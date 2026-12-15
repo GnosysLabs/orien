@@ -28,6 +28,14 @@ export class Mailbox {
   latest = $state.raw<Notice>();
   private heard?: number;
   private revision = 0;
+  private nextPreview = 0;
+
+  async waitForPreview() {
+    // Share the budget across quick exits from and returns to Messages.
+    const now = performance.now();
+    this.nextPreview = Math.max(now, this.nextPreview) + 400;
+    await new Promise(resolve => setTimeout(resolve, this.nextPreview - now));
+  }
 
   private key() { return 'orien-messages-v2-' + (this.viewer ?? 'guest'); }
 

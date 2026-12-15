@@ -94,6 +94,8 @@
   const pictures = new Map<string, Promise<string>>();
   const cache = new Map<string, Thread>();
   const attempted = new Map<string, number>();
+  const previews: (() => Promise<void>)[] = [];
+  let translatingPreviews = false;
   function picture(name: string) {
     const known = mailbox.gifs.cachedImage(name) ?? pictures.get(name);
     if (known) return known;
@@ -120,7 +122,7 @@
     translating = syncingRead = false;
     serverRead = 0;
     translations = {};
-    attempted.clear();
+    attempted.clear(); previews.length = 0;
     pictures.clear();
     cache.clear();
     clearRobots();
@@ -179,6 +181,8 @@
     warm = true;
     try {
       for (const item of inbox.conversations.slice(0, 12)) {
+        // Leave room for the active chat and for navigation away from Messages.
+        await new Promise(resolve => setTimeout(resolve, 650));
         if (disposed || document.hidden || id !== session) break;
         const chat = { kind: 'direct', id: item.id } as const;
         const name = chatKey(chat);
@@ -191,6 +195,20 @@
     finally { warm = false; }
   }
 
+  // A preview costs a translation and an account check. Use one worker
+  // across inbox updates. Opening a chat takes its message out of the queue.
+  async function translatePreviews() {
+    if (translatingPreviews) return;
+    translatingPreviews = true;
+    try {
+      while (!disposed && previews.length) {
+        await mailbox.waitForPreview();
+        if (disposed || document.hidden || !translating) break;
+        await previews.shift()?.();
+      }
+    } finally { translatingPreviews = false; }
+  }
+
   // Translate message IDs, never drafts. A failed translation leaves the original visible.
   $effect(() => {
     if (!translating || !inbox) return;
@@ -201,7 +219,9 @@
       if (item.last && chatKey(item.chat) !== key) tasks.push([item.chat, [item.last]]);
     }
     untrack(() => {
-      const requests: (() => Promise<void>)[] = [];
+      previews.length = 0;
+      const version = session;
+      const current = () => !disposed && session === version && translating && settings.language === lang;
       for (const [chat, messages] of tasks) {
         if (chat.kind !== 'room' && chat.kind !== 'direct') continue;
         const pending: TranslationSource[] = [];
@@ -213,19 +233,19 @@
           if (pending.length === 25) break;
         }
         if (!pending.length) continue;
-        for (const m of pending) attempted.set(translationKey(chat, m, lang), Date.now());
-        requests.push(async () => {
+        async function translate() {
+          if (!current()) return;
+          for (const m of pending) attempted.set(translationKey(chat, m, lang), Date.now());
           try {
             const result = await act({ kind: 'translate', chat, ids: pending.map(m => m.id), lang });
+            if (!current()) return;
             for (const m of pending) translations[translationKey(chat, m, lang)] = result.translations[m.id] ?? null;
           } catch { /* Either participant can turn off translation. */ }
-        });
+        }
+        if (chatKey(chat) === key) void translate();
+        else previews.push(translate);
       }
-      const version = session;
-      async function translate() {
-        while (!disposed && session === version && translating && requests.length) await requests.shift()!();
-      }
-      for (let i = 0; i < 4; i++) void translate();
+      void translatePreviews();
     });
   });
 
@@ -234,7 +254,7 @@
     try {
       if (viewer) await act({ kind: 'preference', on });
       translating = on;
-      if (!on) { translations = {}; attempted.clear(); }
+      if (!on) { translations = {}; attempted.clear(); previews.length = 0; }
     } catch (error) { if (!expired(error)) issue = problem(error); }
   }
 
@@ -355,7 +375,7 @@
         ++session;
         choose();
         translations = {};
-        attempted.clear();
+        attempted.clear(); previews.length = 0;
         cache.clear();
       }
       mailbox.account(next.me);

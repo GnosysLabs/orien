@@ -16719,8 +16719,10 @@
     if (++cmPreviewTries > 15) return;
     cmPreviewTimer = setTimeout(() => { if (!$("community").hidden) cmLoad(false); }, 3000);
   }
-  async function cmLoadYou() {
+  async function cmLoadYou(feed) {
     try { const found = await cmCall("GET", "/board"); cm.you = found.you || null; cm.board = found.board || null; } catch { cm.you = null; }
+    // Feed and account reads start together. Sidebar suggestions can wait.
+    if (feed) await feed;
     await cmLoadSocialRail();
     cmPaintYou();
     cmPaintRail();
@@ -16853,7 +16855,8 @@
   async function openCommunity() {
     const first = !cm.posts.length;
     if (first) covered(true);
-    const loaded = Promise.all([cmLoad(false), cmLoadYou()]);
+    const feed = cmLoad(false);
+    const loaded = Promise.all([feed, cmLoadYou(feed)]);
     if (first) await Promise.race([loaded, new Promise((done) => setTimeout(done, 4000))]);
     show("community");
     cmFitRail();
@@ -18898,11 +18901,11 @@
   }
   // Each row's last message in the reader's language too, as it reads in
   // the conversation: the group chat's, then the newest conversations',
-  // four at a time.
+  // paced so that switching to Community leaves room for the feed.
   let inboxTranslating = false;
   async function inboxTranslate() {
     if (inboxTranslating || !translateOn || $("inbox").hidden) return;
-    const lang = roomLang(), now = Date.now();
+    const lang = roomLang(), now = Date.now(), viewer = board.me?.id;
     const kept = chat.tr[lang] || (chat.tr[lang] = {}), tried = chat.trTried[lang] || (chat.trTried[lang] = {});
     const rKept = room.tr[lang] || (room.tr[lang] = {}), rTried = room.trTried[lang] || (room.trTried[lang] = {});
     const m = room.last, roomAsk = m && m.body && !m.envelope && !(m.id in rKept) && !(now - (rTried[m.id] || 0) < 60000) ? m.id : null;
@@ -18916,14 +18919,17 @@
         rTried[roomAsk] = now;
         try { const a = await mk("POST", "/room/translate", { lang, ids: [roomAsk] }); for (const [id, t] of Object.entries(a.translations || {})) { rKept[id] = t; got = got || typeof t === "string"; } } catch {}
       }
-      for (let i = 0; i < asks.length; i += 4) {
-        await Promise.all(asks.slice(i, i + 4).map(async (c) => {
-          tried[c.last.id] = now;
-          try {
-            const a = await mk("POST", `/conversations/${c.id}/translate`, { lang, ids: [c.last.id] });
-            for (const [id, t] of Object.entries(a.translations || {})) { kept[id] = t; got = got || typeof t === "string"; }
-          } catch (e) { if (/translation is off/i.test(String((e && e.message) || e))) chat.trOff.add(c.id); }
-        }));
+      for (const c of asks) {
+        await new Promise(done => setTimeout(done, 400));
+        if ($("inbox").hidden || document.hidden || !translateOn || lang !== roomLang() || board.me?.id !== viewer) break;
+        const id = c.last.id;
+        if (id in kept || chat.trOff.has(c.id)) continue;
+        tried[id] = Date.now();
+        try {
+          const a = await mk("POST", `/conversations/${c.id}/translate`, { lang, ids: [id] });
+          if (board.me?.id !== viewer) break;
+          for (const [key, t] of Object.entries(a.translations || {})) { kept[key] = t; got = got || typeof t === "string"; }
+        } catch (e) { if (/translation is off/i.test(String((e && e.message) || e))) chat.trOff.add(c.id); }
       }
     } finally { inboxTranslating = false; }
     if (got && !$("inbox").hidden) paintInbox();
@@ -19075,11 +19081,20 @@
     await picReady(answer.conversation && answer.conversation.with_picture);
     return answer;
   }
+  let preloadingChats = false;
   async function preloadChats(list) {
-    for (const c of (list || []).slice(0, 12)) {
-      if (chatCache.has(c.id)) continue;
-      try { await fetchChat(c.id, true); } catch { return; }
-    }
+    if (preloadingChats) return;
+    preloadingChats = true;
+    const viewer = board.me?.id;
+    try {
+      for (const c of (list || []).slice(0, 12)) {
+        if (chatCache.has(c.id)) continue;
+        await new Promise(done => setTimeout(done, 650));
+        if ($("inbox").hidden || document.hidden || board.me?.id !== viewer) break;
+        if (chatCache.has(c.id) || chat.id === c.id) continue;
+        try { await fetchChat(c.id, true); } catch { return; }
+      }
+    } finally { preloadingChats = false; }
   }
   async function openChat(id, from) {
     logPinned = true;
