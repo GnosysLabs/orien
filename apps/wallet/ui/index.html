@@ -16146,6 +16146,7 @@
     if (phone) invoke("push_sync").catch(() => {});
     board.me = null;
     inbox.pet = inbox.petOwner = null;
+    inbox.petRead = 0;
     rySignedOut();
     board.waiting = [];
     linking.done = false;
@@ -18668,7 +18669,7 @@
     setBadge();
     const n = ((board.me && board.me.unread) || 0) + ((board.me && board.me.group_unread) || 0);
     // Messages' dot: a conversation with something new, or the group chat.
-    $("market-unread").hidden = !(n || roomNew || (board.me && inbox.petOwner === board.me.id && inbox.pet?.unread));
+    $("market-unread").hidden = !(n || roomNew || petUnread());
     // Direct messages already have a dot on Messages.
     $("go-notices").hidden = $("hd-notices").hidden = !board.me;
     $("notices-dot").hidden = $("hd-notices-dot").hidden = !(board.me && nt.account === board.me.id && nt.unread);
@@ -18873,7 +18874,12 @@
   };
 
   // The list of conversations, newest first.
-  const inbox = { items: [], pet: null, petOwner: null, petRequest: 0 };
+  const inbox = { items: [], pet: null, petOwner: null, petRequest: 0, petRead: 0 };
+  function petUnread() {
+    if (!board.me || inbox.petOwner !== board.me.id || !inbox.pet?.unread) return false;
+    if (document.querySelector(".v1-addon-host .pet-host")) return false;
+    return !inbox.pet.last || inbox.pet.last.id > inbox.petRead;
+  }
   // Keep the row's HTML stable across polls. The shared renderer draws the
   // egg or the dressed face when a row actually enters the document.
   function petFace(pet, size, name = pet?.name) {
@@ -18884,7 +18890,7 @@
     if (!phone || !board.me || !window.OrienV1) return "";
     const pet = inbox.petOwner === board.me.id ? inbox.pet : null;
     const last = pet?.last;
-    return `<button class="ib-row${pet?.unread ? " unread" : ""}" data-pet-chat>
+    return `<button class="ib-row${petUnread() ? " unread" : ""}" data-pet-chat>
       ${petFace(pet, 40)}
       <div class="mw0"><div class="nm"><b data-no-i18n>${esc(pet?.name || say("Adopt an Orien"))}</b><span class="when">${last ? esc(ago(last.at)) : ""}</span></div>
         <div class="last" data-no-i18n>${esc(last ? last.kind === "note" ? say(last.body) : last.body : say(pet?.name ? "Say hi." : "Your own AI friend"))}</div></div>
@@ -18898,6 +18904,7 @@
       const { pet } = await mk("GET", "/pets/summary");
       if (board.me?.id !== viewer || request !== inbox.petRequest) return;
       if (inbox.petOwner === viewer && JSON.stringify(inbox.pet) === JSON.stringify(pet)) return;
+      if (inbox.petOwner !== viewer) inbox.petRead = 0;
       inbox.petOwner = viewer;
       inbox.pet = pet;
       if (!$("inbox").hidden) paintInbox();
@@ -18906,11 +18913,28 @@
   }
   function openPet() {
     if (!board.me || !window.OrienV1) return;
+    const viewer = board.me.id;
+    function repaint() {
+      if (!$("inbox").hidden) paintInbox();
+      paintUnread();
+    }
     OrienV1.openShop({
       language: document.documentElement.lang || "en",
-      pet: { changed: petPreview },
-      onClose: petPreview,
+      pet: { changed(readThrough) {
+        if (board.me?.id !== viewer) return;
+        if (readThrough) {
+          if (inbox.petOwner !== viewer) {
+            inbox.petOwner = viewer;
+            inbox.pet = null;
+            inbox.petRead = 0;
+          }
+          inbox.petRead = Math.max(inbox.petRead, readThrough);
+        }
+        void petPreview();
+      } },
+      onClose() { repaint(); void petPreview(); },
     });
+    repaint();
   }
   // Private groups (below, with the chat): their state and icon, here
   // because Messages paints them.
@@ -18923,7 +18947,7 @@
     $("ib-new").hidden = !signedIn || grp.off;
     const rows = inbox.items.map((c) => {
           const last = c.last ? (c.last.kind === "request" ? "Payment request" : c.last.kind === "paid" ? "Marked as paid" : c.last.kind === "envelope" ? "Sent a red envelope" : c.last.kind === "gif" ? "Sent a GIF" : dmBody(c.last)) : "";
-          return `<button class="ib-row${c.unread ? " unread" : ""}${c.id === chat.id ? " on" : ""}" data-chat="${c.id}">
+          return `<button class="ib-row${c.unread && ($("chat").hidden || chat.id !== c.id) ? " unread" : ""}${c.id === chat.id ? " on" : ""}" data-chat="${c.id}">
             ${mkAvatar(c.with_name, c.with_picture, c.with_look !== undefined ? c.with_look : lookFor({ id: c.with, name: c.with_name }), 40)}
             <div class="mw0"><div class="nm"><b>${lookName(c.with_name, c.with_look !== undefined ? c.with_look : lookFor({ id: c.with, name: c.with_name }))}${lookEmblem(c.with_look !== undefined ? c.with_look : lookFor({ id: c.with, name: c.with_name }), 14)}</b><span class="when">${esc(ago(c.updated))}</span></div>
               ${c.listing_title ? `<div class="what">${esc(c.listing_title)}</div>` : ""}<div class="last">${esc(last)}</div></div>
@@ -21513,7 +21537,7 @@
   function grpRow(g) {
     const m = g.last, who = m && m.author ? (m.mine ? "You" : m.author.name || "Someone") : "";
     const line = !m ? `<span>${esc(`${g.count} members`)}</span>` : who ? `<span>${esc(who)}</span>: <span>${esc(grpLast(m))}</span>` : `<span data-no-i18n>${esc(grpNote(m.body))}</span>`;
-    return `<button class="ib-row${g.unread ? " unread" : ""}${chat.grp === g.id ? " on" : ""}" data-group="${g.id}">
+    return `<button class="ib-row${g.unread && ($("chat").hidden || chat.grp !== g.id) ? " unread" : ""}${chat.grp === g.id ? " on" : ""}" data-group="${g.id}">
       <span class="avatar rm-icon gp-icon">${GROUP_ICON}</span>
       <div class="mw0"><div class="nm"><b data-no-i18n>${esc(g.name)}</b><span class="when">${esc(ago(g.updated))}</span></div>
         <div class="last">${line}</div></div>

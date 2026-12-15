@@ -24,7 +24,7 @@
   import { OUTFIT_SLOTS, type Outfit } from './outfits.ts';
 
   let { act, narrow, back, changed, closed = false }: {
-    act: Act; narrow: boolean; back: () => void; changed: () => void; closed?: boolean;
+    act: Act; narrow: boolean; back: () => void; changed: (readThrough?: number) => void; closed?: boolean;
   } = $props();
   const { t, tr, format, settings, lookName } = display();
   const lang = () => settings.language;
@@ -66,7 +66,7 @@
     issue = typeof error === 'string' && /\s/.test(error) ? error : problem(error);
   }
 
-  async function load(open = true) {
+  async function load(open = !document.hidden) {
     try {
       const next = await act({ kind: 'pet', tz: zone(), open, lang: lang() });
       if (disposed) return;
@@ -76,7 +76,7 @@
       // An egg paid for while this was open hatches in front of you.
       if (next.pet && before && !before.pet) void hatch();
       if (next.pet?.name && (next.pet.last?.id ?? 0) > (messages.at(-1)?.id ?? 0)) await history();
-      if (open) changed();
+      if (open && !disposed) changed(next.pet?.last?.id);
     } catch (error) {
       if (error === 'not-found' || error === 'pet-closed') shut = true;
       else fail(error);
@@ -120,6 +120,19 @@
     changed();
   }
 
+  // The Market marks the chat read on an open /pets/me request. Replies to
+  // naming, feeding and chatting arrive directly, outside that read path.
+  async function displayed(replies: PetMessage[]) {
+    await tick();
+    if (disposed || document.hidden) return;
+    const last = replies.at(-1);
+    if (last && !last.mine) {
+      // Leave the preview and composer responsive. The next poll retries a failed read.
+      void act({ kind: 'pet', tz: zone(), open: true, lang: lang() }).catch(() => {});
+    }
+    changed(last?.id);
+  }
+
   async function give() {
     const chosen = naming.trim().replace(/^@/, '');
     if (busy || !/^[A-Za-z0-9_]{3,20}$/.test(chosen)) { issue = problem('name-shape'); return; }
@@ -129,7 +142,7 @@
       const answer = await act({ kind: 'petname', name: chosen, tz: zone(), lang: lang() });
       view = answer.state;
       messages = [...messages, ...answer.messages];
-      changed();
+      void displayed(answer.messages);
       void tick().then(() => { bottom(); input?.focus(); });
     } catch (error) { fail(error); }
     finally { busy = false; }
@@ -146,7 +159,7 @@
       const answer = await act({ kind: 'petfeed', tz: zone(), lang: lang() });
       view = answer.state;
       messages = [...messages, ...answer.messages];
-      changed();
+      void displayed(answer.messages);
       void tick().then(() => { bottom(); input?.focus(); });
     } catch (error) { fail(error); void load(false); }
     finally { busy = false; typing = false; }
@@ -167,7 +180,7 @@
       messages = [...messages.filter(m => m !== mine), ...answer.messages];
       view = answer.state;
       if (answer.messages.length < 2) issue = format('{0} didn’t answer this time. Try again in a moment.', pet?.name ?? '');
-      changed();
+      void displayed(answer.messages);
     } catch (error) {
       if (disposed) return;
       messages = messages.filter(m => m !== mine);
@@ -197,8 +210,14 @@
     if (closed) shut = true;
     void load();
     // Notes come in the morning, and its mood changes at midnight.
-    const timer = setInterval(() => { if (!document.hidden && !typing && !busy) void load(); }, 30_000);
-    return () => { disposed = true; clearInterval(timer); };
+    const check = () => { if (!document.hidden && !typing && !busy) void load(); };
+    const timer = setInterval(check, 30_000);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+    };
   });
 
   const moods: Record<string, Label> = {

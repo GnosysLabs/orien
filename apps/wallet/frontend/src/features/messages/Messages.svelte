@@ -5,7 +5,7 @@
   import Languages from '@lucide/svelte/icons/languages';
   import { setupRobots } from '../../services/robots.ts';
   import { display } from '../../preferences.svelte.ts';
-  import { chatKey, mergeThread, rows, type Act, type Chat, type Inbox,
+  import { chatKey, mergeThread, rows, threadUnread, type Act, type Chat, type Inbox,
     type Messenger, type Person, type Thread, type ThreadRow } from '../../services/messages.ts';
   import { canTranslate, deliver, personRow, problem, resetEdit, translationKey, translationSources,
     validDraft, type Panel, type TranslationSource } from './model.ts';
@@ -78,9 +78,7 @@
   const key = $derived(selected ? chatKey(selected.chat) : '');
   const active = $derived(items.find(row => chatKey(row.chat) === key) ?? selected);
   const viewer = $derived(inbox?.me ?? null);
-  const unread = (row: ThreadRow) => row.chat.kind === 'room'
-    ? !mailbox.muted && !row.last?.mine && (row.last?.id ?? 0) > mailbox.read
-    : !!row.unread && (!row.last || (seen[chatKey(row.chat)] ?? 0) < row.last.id);
+  const unread = (row: ThreadRow) => threadUnread(row, key, seen, mailbox);
   $effect(() => { if (inbox) mailbox.unread = !!viewer && items.some(unread); });
 
   let inboxVersion = 0;
@@ -151,6 +149,12 @@
     void act({ kind: 'read', id }).then(() => serverRead = Math.max(id, serverRead))
       .catch(() => {}).finally(() => { if (version === session) syncingRead = false; });
   }
+  function petChanged(readThrough?: number) {
+    if (disposed || key !== 'pet') return;
+    if (readThrough) seen.pet = Math.max(seen.pet ?? 0, readThrough);
+    void refresh(false);
+  }
+
   function markSeen() {
     if (!page || !selected || document.hidden || !document.hasFocus()) return;
     const last = page.messages.at(-1);
@@ -373,6 +377,7 @@
       if (!Array.isArray(next.conversations) || !Array.isArray(next.groups) || !Array.isArray(next.room.messages)) throw 'unavailable';
       if (!first && prior !== next.me) {
         ++session;
+        seen = {};
         choose();
         translations = {};
         attempted.clear(); previews.length = 0;
@@ -542,7 +547,7 @@
           create={inbox.groupsOff ? undefined : () => panel = { kind: 'create' }}/>
       {/if}
       {#if active?.chat.kind === 'pet'}
-        <Pet {act} {narrow} back={() => choose()} closed={!!inbox.petsOff} changed={() => void refresh(false)}/>
+        <Pet {act} {narrow} back={() => choose()} closed={!!inbox.petsOff} changed={petChanged}/>
       {:else if active && page}
         {#key key}
           <Conversation bind:this={conversation} quick={inbox.room.reactions} {active} {viewer} you={inbox.room.you} {page} {picture} {loading} {loadingOlder} {olderFailed} {act} {client}

@@ -185,6 +185,15 @@ export function chatKey(chat: Chat) {
   return chat.kind === 'room' || chat.kind === 'pet' ? chat.kind : chat.kind + ':' + chat.id;
 }
 
+// Both the sidebar dot and the Unread filter use the same per-thread decision.
+// An inbox response can predate a reply already displayed in the open chat.
+export function threadUnread(row: ThreadRow, current: string, seen: Record<string, number>, room: { muted: boolean; read: number }) {
+  const key = chatKey(row.chat);
+  if (key === current) return false;
+  if (row.chat.kind === 'room') return !room.muted && !row.last?.mine && (row.last?.id ?? 0) > room.read;
+  return !!row.unread && (!row.last || (seen[key] ?? 0) < row.last.id);
+}
+
 /** An Orien's message as the Messages list shows it. Notes are the Market's
  *  own English, shown translated. */
 export function petMessage(message: PetMessage): Message {
