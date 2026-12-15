@@ -13,6 +13,7 @@ pub struct Network {
 
 // https://developers.circle.com/stablecoins/usdc-contract-addresses
 // https://tether.to/en/supported-protocols/
+const ARBITRUM_RPC: &str = "https://arb1.arbitrum.io/rpc";
 const USDT: &str = "dac17f958d2ee523a2206206994597c13d831ec7";
 pub const CHAINS: &[Network] = &[
     Network {
@@ -117,21 +118,54 @@ fn number(v: Value) -> Result<u128> {
 }
 
 impl Network {
-    fn rpc(&self, method: &str, params: Value) -> Result<Value> {
-        Self::rpc_at(
-            &format!("https://{}-rpc.publicnode.com", self.host),
+    // PublicNode can classify an older or absent hash as an archive request.
+    // Only these two reads may send a public transaction hash to another RPC.
+    fn lookup_fallback(&self, method: &str) -> Option<&'static str> {
+        if !matches!(
             method,
-            params,
-        )
+            "eth_getTransactionReceipt" | "eth_getTransactionByHash"
+        ) {
+            return None;
+        }
+        match self.id {
+            10 => Some("https://mainnet.optimism.io"),
+            56 => Some("https://bsc-dataseed.bnbchain.org"),
+            137 => Some("https://polygon.drpc.org"),
+            8453 => Some("https://mainnet.base.org"),
+            42161 => Some(ARBITRUM_RPC),
+            _ => None,
+        }
     }
 
-    fn rpc_at(url: &str, method: &str, params: Value) -> Result<Value> {
-        let res: Value = client()
+    fn rpc(&self, method: &str, params: Value) -> Result<Value> {
+        let url = format!("https://{}-rpc.publicnode.com", self.host);
+        match Self::request(&url, method, &params) {
+            Err(ureq::Error::Status(403, _)) => {
+                let fallback = self.lookup_fallback(method).ok_or(OFFLINE)?;
+                self.checked_rpc(fallback, method, &params)
+            }
+            response => Self::result(response.map_err(|_| OFFLINE)?),
+        }
+    }
+
+    fn checked_rpc(&self, url: &str, method: &str, params: &Value) -> Result<Value> {
+        let chain = Self::request(url, "eth_chainId", &json!([])).map_err(|_| OFFLINE)?;
+        ensure!(number(Self::result(chain)?)? == self.id as u128, OFFLINE);
+        Self::result(Self::request(url, method, params).map_err(|_| OFFLINE)?)
+    }
+
+    fn request(
+        url: &str,
+        method: &str,
+        params: &Value,
+    ) -> std::result::Result<ureq::Response, ureq::Error> {
+        client()
             .post(url)
             .send_json(json!({"jsonrpc":"2.0","method":method,"params":params,"id":1}))
-            .map_err(|_| OFFLINE)?
-            .into_json()
-            .map_err(|_| OFFLINE)?;
+    }
+
+    fn result(response: ureq::Response) -> Result<Value> {
+        let res: Value = response.into_json().map_err(|_| OFFLINE)?;
         ensure!(
             res["id"] == 1 && res.get("error").is_none(),
             "Network request failed. Check the balance and try again."
@@ -352,12 +386,7 @@ impl Network {
         // PublicNode treats Arbitrum finalized state as a restricted archive
         // query. Check the official endpoint's chain before trusting its count.
         if self.id == 42161 && tag == "finalized" {
-            const ARB: &str = "https://arb1.arbitrum.io/rpc";
-            ensure!(
-                number(Self::rpc_at(ARB, "eth_chainId", json!([]))?)? == self.id as u128,
-                OFFLINE
-            );
-            return number(Self::rpc_at(ARB, "eth_getTransactionCount", params)?);
+            return number(self.checked_rpc(ARBITRUM_RPC, "eth_getTransactionCount", &params)?);
         }
         number(self.rpc("eth_getTransactionCount", params)?)
     }
@@ -460,6 +489,24 @@ impl Plan {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn restricted_lookups_only_fall_back_for_transaction_hashes() {
+        for net in CHAINS {
+            let supported = matches!(net.id, 10 | 56 | 137 | 8453 | 42161);
+            for method in ["eth_getTransactionReceipt", "eth_getTransactionByHash"] {
+                assert_eq!(net.lookup_fallback(method).is_some(), supported);
+            }
+            for method in [
+                "eth_sendRawTransaction",
+                "eth_call",
+                "eth_getTransactionCount",
+                "eth_getBalance",
+            ] {
+                assert_eq!(net.lookup_fallback(method), None);
+            }
+        }
+    }
+
     #[test]
     fn missing_receipt_needs_finalized_nonce_and_a_second_lookup() {
         let check = |latest, finalized, receipt| {

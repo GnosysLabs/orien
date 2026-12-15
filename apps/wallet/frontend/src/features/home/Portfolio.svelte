@@ -456,7 +456,7 @@
         }}/>
       <div class="sources">
         <p>Estimates use CoinGecko and the latest ORN/SOL trade within 24 hours. Totals exclude unpriced assets, unavailable balances and staked ORN. Bitcoin includes confirmed funds only.</p>
-        <p>Balances use Blockstream, PublicNode and Orien’s Solana relay. Activity checks public addresses with Blockscout, Routescan, Binplorer or SQD. Missing Arbitrum payments may also require an address check with Arbitrum’s public RPC.</p>
+        <p>Balances use Blockstream, PublicNode and Orien’s Solana relay. Activity checks public addresses with Blockscout, Routescan, Binplorer or SQD. Payment status may share a transaction ID with the network’s public RPC or dRPC on Polygon. Missing Arbitrum payments may also require an address check with Arbitrum’s public RPC.</p>
       </div>
     {:else}
       <div class="asset-actions">
