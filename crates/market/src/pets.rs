@@ -1,8 +1,8 @@
 //! Orien pets: a small AI creature someone adopts in Messages, called an
 //! Orien.
 //!
-//! Adopting costs 30 ORN, which includes three meals: one eaten at hatching,
-//! two left in the pantry. Food is bought in packs (1, 7 or 30 meals at 3 ORN
+//! Adopting costs 10 ORN, which includes three meals: one eaten at hatching,
+//! two left in the pantry. Food is bought in packs (1, 7 or 30 meals at 1 ORN
 //! each) and feeding is a free tap, once a day. An Orien only chats on days
 //! it has been fed; a day runs to midnight in the owner's time zone (the app
 //! sends its offset with every call). It grows by days fed, never by ORN
@@ -57,11 +57,11 @@ const DAY: u64 = 24 * 3600;
 /// ORN's smallest units in one ORN.
 pub const UNIT: u64 = 1_000_000_000;
 /// What adopting costs, three meals included.
-pub const ADOPT: u64 = 30 * UNIT;
+pub const ADOPT: u64 = 10 * UNIT;
 /// Meals that come with the egg; the first is eaten at hatching.
 pub const FIRST_MEALS: i64 = 3;
 /// What one day's food costs.
-pub const MEAL: u64 = 3 * UNIT;
+pub const MEAL: u64 = UNIT;
 /// The food packs, in meals.
 pub const PACKS: [i64; 3] = [1, 7, 30];
 /// The most meals a pantry holds.
@@ -1764,7 +1764,7 @@ mod tests {
         assert!(store.pet_order(maya, "food", 7, &wallet_of("maya"), 4, TZ, 10, AT).unwrap_err().to_string().contains("Adopt"));
         let order = store.pet_order(maya, "adopt", 0, &wallet_of("maya"), 4, TZ, 10, AT).unwrap();
         let view = store.pet_order_view(order, maya).unwrap();
-        assert_eq!((view["orn"].as_str(), view["status"].as_str()), (Some("30"), Some("waiting")));
+        assert_eq!((view["orn"].as_str(), view["status"].as_str()), (Some("10"), Some("waiting")));
         assert!(store.pet_order_view(order, sam).is_err(), "only yours");
         assert!(store.pet(maya).unwrap().is_none(), "nothing until paid");
 
@@ -1780,8 +1780,8 @@ mod tests {
         assert!(again.contains("already have"), "{again}");
         // Food packs fill the pantry.
         let food = store.pet_order(maya, "food", 7, &wallet_of("maya"), 5, TZ, 10, AT).unwrap();
-        assert_eq!(store.pet_order_view(food, maya).unwrap()["orn"], "21");
-        store.pet_order_settle(food, 21 * UNIT, 12, AT).unwrap();
+        assert_eq!(store.pet_order_view(food, maya).unwrap()["orn"], "7");
+        store.pet_order_settle(food, 7 * MEAL, 12, AT).unwrap();
         assert_eq!(store.pet(maya).unwrap().unwrap().meals, 9);
         assert!(store.pet_order(maya, "food", 5, &wallet_of("maya"), 6, TZ, 10, AT).is_err(), "only the packs");
     }
@@ -1799,12 +1799,12 @@ mod tests {
         assert_eq!(store.pet_order_view(second, maya).unwrap()["status"], "refunded");
         // Short: nothing given, all back. Over: given, change back.
         let short = store.pet_order(maya, "food", 1, &pay, 3, TZ, 1, AT).unwrap();
-        store.pet_order_settle(short, UNIT, 2, AT).unwrap();
+        store.pet_order_settle(short, MEAL / 2, 2, AT).unwrap();
         let over = store.pet_order(maya, "food", 1, &pay, 4, TZ, 1, AT).unwrap();
-        store.pet_order_settle(over, 4 * UNIT, 2, AT).unwrap();
+        store.pet_order_settle(over, MEAL + UNIT / 2, 2, AT).unwrap();
         assert_eq!(store.pet(maya).unwrap().unwrap().meals, 3);
         let refunds: Vec<u64> = store.pet_refunds_unpaid().unwrap().into_iter().map(|r| r.2).collect();
-        assert_eq!(refunds, vec![ADOPT, UNIT, UNIT]);
+        assert_eq!(refunds, vec![ADOPT, MEAL / 2, UNIT / 2]);
         let id = store.pet_refunds_unpaid().unwrap()[0].0;
         store.pet_refund_paid(id, 7).unwrap();
         assert!(store.pet_sequences().unwrap().contains(&7));
@@ -1812,9 +1812,9 @@ mod tests {
         // The same payment is one order; never paid, it ends.
         let unpaid = store.pet_order(maya, "food", 1, &pay, 9, TZ, 1, AT).unwrap();
         assert_eq!(store.pet_order(maya, "food", 30, &pay, 9, TZ, 1, AT).unwrap(), unpaid);
-        assert_eq!(store.pet_order_view(unpaid, maya).unwrap()["orn"], "90");
+        assert_eq!(store.pet_order_view(unpaid, maya).unwrap()["orn"], "30");
         assert_eq!(store.pet_orders_expire(AT + ORDER_FOR).unwrap(), 1);
-        store.pet_order_settle(unpaid, 90 * UNIT, 3, AT).unwrap();
+        store.pet_order_settle(unpaid, 30 * MEAL, 3, AT).unwrap();
         assert_eq!(store.pet_order_view(unpaid, maya).unwrap()["status"], "expired");
     }
 
