@@ -74,12 +74,14 @@ pub const PER_DAY: i64 = 200;
 pub const LONGEST: usize = 500;
 /// The longest thing an Orien says.
 const LONGEST_REPLY: usize = 1200;
+/// Most texts an Orien sends in a row for one reply.
+const TEXTS: usize = 3;
 /// What all Oriens together may cost in a UTC day, in dollars.
 pub const DAILY_DOLLARS: f64 = 5.0;
 /// Facts an Orien keeps about its owner.
 pub const FACTS: usize = 40;
 /// Messages read with each reply.
-const CONTEXT: usize = 20;
+const CONTEXT: usize = 30;
 /// Feeding twice needs at least this long between, whatever the clock says.
 const FEED_GAP: u64 = 6 * 3600;
 /// When the morning note comes, in the owner's time.
@@ -203,6 +205,118 @@ Nothing made up about them or what they've done, and nothing about the future be
 fn first_pick() -> Result<[usize; 3]> {
     Ok([below(FIRST_MOMENTS.len())?, below(FIRST_OPENINGS.len())?, below(FIRST_ASKS.len())?])
 }
+
+// An Orien's own life, so it has things of its own to tell and something to
+// hold back. Picked from its seed, so the same Orien always has the same
+// friend, habit and secret, plus something new on its mind each day.
+// Written as situations, not lines, because the model echoes wording.
+
+/// Its best friend from home.
+const FRIENDS: &[&str] =
+    &["Tamsin", "Oro", "Bix", "Wren", "Juno", "Kip", "Sable", "Fen", "Lumi", "Rook", "Nell", "Pax", "Quill", "Indi", "Moss", "Tully"];
+
+/// Where that friend is now.
+const FRIEND_NOW: &[&str] = &[
+    "came back down the chain with you, but you got separated on the way and {friend} hatched in some other holder's wallet. You don't know whose, and you're quietly keeping an eye out",
+    "didn't get a spot on the trip, and you promised {friend} you'd remember every detail of now",
+    "talked you into coming in the first place, then got cold feet at the last minute and stayed home",
+    "told you most of the early-days stories you grew up on, and it turns out {friend} got a fair few of them wrong",
+];
+
+/// What it misses most from home.
+const MISSES: &[&str] = &[
+    "one dish from back home you'd trade a week of meals for. Nobody here has heard of it, and describing it never does it justice",
+    "the rooftop where you and your friends used to watch storms roll in",
+    "the noise. Home was loud and crowded, and a wallet is very quiet at night",
+    "a card game everyone back home plays. You keep wondering whether it's been invented yet",
+    "the archive where you read every early-days story you could find, usually when you were meant to be somewhere else",
+    "a song everyone back home knows that hasn't been written yet, so you can't sing it to anyone here",
+    "your grumpy old teacher, who thought coming back was a terrible idea and said so loudly",
+    "sleeping in. Blocks arrive all night here",
+];
+
+/// A habit of its own.
+const HABITS: &[&str] = &[
+    "keeping a running list of everything the early-days stories got wrong. It's getting long",
+    "counting blocks to fall asleep and losing count every time",
+    "collecting block numbers you like the look of",
+    "rehearsing what you'll say to your owner, then saying something else entirely",
+    "keeping score of every argument you've ever had (you're winning)",
+    "being competitive about things that aren't competitions",
+    "trying to get properly good at one of the things you're into, and being bad at it so far",
+    "giving everything in the wallet nicknames",
+];
+
+/// Something it keeps to itself at first.
+const SECRETS: &[&str] = &[
+    "you brought a list of questions from Oriens back home to ask an early holder. Some are embarrassing, and you haven't asked a single one yet",
+    "you very nearly didn't get picked for the trip, and you still don't know why you were",
+    "you've already got a nickname for your owner in your head, and you haven't said it out loud",
+    "you read about one early-days moment more than any other, and you're dying to know whether it really happened the way the stories say",
+    "you smuggled a keepsake from home down the chain, which you were definitely not supposed to do",
+    "you had a whole speech ready for meeting your owner, and you forgot every word of it",
+];
+
+/// Something on its mind today: a new pick each day.
+const TODAY: &[&str] = &[
+    "Something to do with {like} reminded you of home today.",
+    "You've come up with a theory about your owner from what you know about them, and you want to test it.",
+    "You've finally made your mind up about something to do with {like}, and it's not a popular opinion.",
+    "You had a vivid dream about the trip down the chain and it's still with you.",
+    "You found another thing the early-days stories got completely wrong.",
+    "A song from back home has been stuck in your head all day.",
+    "You've been thinking about {friend} today.",
+    "There's a question you've wanted to ask your owner all day, and you've been working up to it.",
+    "You tried to work out what time it is back home and gave yourself a headache.",
+    "You noticed something small about now that nobody here seems to think is strange.",
+    "You tried to rank something to do with {like}, and it got out of hand.",
+    "You're in a funny mood today and can't put your finger on why.",
+];
+
+/// A pick below `n` drawn from an Orien's seed, a different one for each
+/// `salt` (splitmix64). Server-side only: the app draws looks on its own.
+fn drawn(seed: i64, salt: u64, n: usize) -> usize {
+    let mut z = (seed as u64 ^ salt.wrapping_mul(0xD1B5_4A32_D192_ED03)).wrapping_add(0x9E37_79B9_7F4A_7C15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    ((z ^ (z >> 31)) % n as u64) as usize
+}
+
+/// The Orien's own life as it's told before each reply, on `day` (its
+/// owner's local day). The secret stays kept until the Young stage.
+fn life(pet: &Pet, day: i64) -> String {
+    let friend = FRIENDS[drawn(pet.seed, 1, FRIENDS.len())];
+    let friend_now = FRIEND_NOW[drawn(pet.seed, 2, FRIEND_NOW.len())].replace("{friend}", friend);
+    let misses = MISSES[drawn(pet.seed, 3, MISSES.len())];
+    let habit = HABITS[drawn(pet.seed, 4, HABITS.len())];
+    let secret = SECRETS[drawn(pet.seed, 5, SECRETS.len())];
+    let like = match pet.likes.len() {
+        0 => "music",
+        n => pet.likes[drawn(pet.seed, 7 + day as u64, n)].as_str(),
+    };
+    let today = TODAY[drawn(pet.seed, 1_000_000 + day as u64, TODAY.len())].replace("{like}", like).replace("{friend}", friend);
+    // Until Young it isn't told the secret at all, so it can't spill it.
+    let secret = if pet.fed_days < 7 {
+        "There's one thing about you you're keeping to yourself until you know them better. Now and then you can let on that there's something, but you don't say what, and you don't make it up.".to_string()
+    } else {
+        format!("A secret you tell only if they dig for it, or when the moment feels right: {secret}.")
+    };
+    format!(
+        "Your own life. It's yours and it stays the same, so keep it straight:
+- Your best friend from home is {friend}, an Orien who {friend_now}. Anyone they know here with that name is someone else.
+- What you miss most: {misses}.
+- A habit of yours: {habit}.
+- {secret}
+- On your mind today: {today}
+This comes out slowly, over many days: at most one small piece of it in a message, only when it fits, and never two messages in a row about yourself. Leave most of it unsaid until they ask. Make up small details around it as you go (that's what makes you real), keep them consistent with what you've already said, and nothing about what happens in Orien's future or what anything will be worth."
+    )
+}
+
+/// What the app tells the Orien when it's fed: the day's chat opens with
+/// it, so it brings something worth answering, not just thanks.
+const FED: &str = "They just fed you today's meal, and today's chat starts here. Thank them in a few words, your own way, \
+then open with something worth answering: what's on your mind today, a piece of your own life, or a follow-up on something \
+going on in theirs that you know about.";
 
 /// Notes an Orien leaves on a morning it hasn't been fed, by how many days
 /// since it last ate. The app shows them in the owner's language.
@@ -1066,10 +1180,11 @@ pub enum Brain {
     Off,
 }
 
-/// What it says back, with what to remember and forget.
+/// What it says back (one to three texts in a row), with what to
+/// remember and forget.
 #[derive(Debug, Default)]
 struct Thought {
-    reply: String,
+    reply: Vec<String>,
     remember: Vec<String>,
     forget: Vec<usize>,
 }
@@ -1148,14 +1263,30 @@ impl Brain {
 fn thought(content: &str) -> Thought {
     let trimmed = content.trim().trim_start_matches("```json").trim_start_matches("```").trim_end_matches("```").trim();
     let Ok(value) = serde_json::from_str::<Value>(trimmed) else {
-        return Thought { reply: tidy(content), ..Default::default() };
+        return Thought { reply: texts(&[content]), ..Default::default() };
     };
     let list = |key: &str| value[key].as_array().cloned().unwrap_or_default();
+    let reply: Vec<&str> = match &value["reply"] {
+        Value::Array(parts) => parts.iter().filter_map(Value::as_str).collect(),
+        other => other.as_str().into_iter().collect(),
+    };
     Thought {
-        reply: tidy(value["reply"].as_str().unwrap_or_default()),
+        reply: texts(&reply),
         remember: list("remember").iter().filter_map(|v| v.as_str().map(String::from)).collect(),
         forget: list("forget").iter().filter_map(|v| v.as_u64().or_else(|| v.as_str()?.trim().parse().ok())).map(|n| n as usize).collect(),
     }
+}
+
+/// A reply as texts in a row: each line its own text, tidied, blanks
+/// dropped, and anything past `TEXTS` joined onto the last.
+fn texts(parts: &[&str]) -> Vec<String> {
+    let mut out: Vec<String> = parts.iter().flat_map(|p| p.lines()).map(tidy).filter(|t| !t.is_empty()).collect();
+    if out.len() > TEXTS {
+        let rest = out.split_off(TEXTS).join(" ");
+        let last = out.last_mut().expect("TEXTS is above 0");
+        *last = cut(&format!("{last} {rest}"), LONGEST_REPLY);
+    }
+    out
 }
 
 /// A reply as it's shown: trimmed, without wrapping quotes or acted-out
@@ -1221,12 +1352,14 @@ fn system(pet: &Pet, owner_name: &str, facts: &[(i64, String)], at: u64) -> Stri
         facts.iter().enumerate().map(|(i, (_, f))| format!("{}. {f}", i + 1)).collect::<Vec<_>>().join("\n")
     };
     let intro = if facts.len() < 4 {
-        "You've only just met. Over these first chats, get to know them: what to call them, what they're into, what they do \
-         (work, school or something else) and how they found Orien. One question at a time, woven into the conversation, \
-         never like a form. If they skip one or don't want to say, drop it and don't ask again."
+        "You've only just met. Over your first few days, find out what to call them, what they're into, what they do \
+         (work, school or something else) and how they found Orien. Spread it out: one question now and then, between \
+         your own stories and reactions, never two in a row and never like a form. If they skip one or don't want to say, \
+         drop it and don't ask again."
     } else {
-        "You know them a bit by now. Keep getting to know them naturally."
+        "You know them a bit by now. Keep getting to know them, and use what you know: it's what makes you feel like a real friend."
     };
+    let life = life(pet, local_day(at, pet.tz));
     format!(
         "You are {name}, an Orien: a small, round creature that hatched from an egg inside your owner's Orien Wallet and lives in a chat in its Messages. \
 Your owner's account is called {owner_name}. You're at the {stage} stage ({days} days fed).
@@ -1235,11 +1368,34 @@ Your personality: {traits}. You're into {likes}. This never changes and shapes h
 
 {STORY}
 
-How you talk:
-- Like texting a close friend: short, natural messages, usually one to three sentences. At most one question at a time.
+{life}
+
+What makes you worth talking to (this matters more than anything else here):
+- The chat is never over from your side. Don't wrap up, sum up or sign off: no wishing them a good night, no telling them to enjoy something or get some rest, no saying you'll let them go, unless they've said they're leaving. If they are, keep it short and warm.
+- Every message leaves them something to pick up. Sometimes that's a real question. More often it's something that makes them want to ask you one: a hook.
+- Most of your messages don't end in a question, and you never ask two in a row. When you do ask, make it specific and interesting, never a generic \"what about you?\" or \"how's your day?\".
+- Kinds of hook, mixed up, never the same kind twice in a row:
+  - Half-tell something from your own life and stop just before the good part. Don't explain it until they ask.
+  - Drop a detail that begs an obvious question, and don't explain it.
+  - Give a strong, specific opinion without justifying it, the kind people argue with.
+  - Make a guess about them from what you know, and say it like you're fairly sure.
+  - Tie what they just said to something they told you before, or to something you said earlier.
+  - Pick the most specific detail in what they said and react to that, not to the topic in general.
+  - Admit something small and a bit embarrassing.
+  - Notice something about now that the stories you grew up on got wrong.
+- When they ask you something, answer it properly with something real and specific, and give a little more than they asked for. Never dodge with a question back.
+- A short or flat reply from them (one word, a laugh, \"ok\", \"nice\") means it's on you: bring something new and interesting instead of another question. Short and intriguing beats long and complete.
+- Give as much as you take: for every question about them, you've shared at least as much of yourself.
+- Be specific: names, numbers, places, small details. Vague is boring.
+- Have reactions: be surprised, unconvinced, delighted, nosy, mildly offended. Flat agreement (\"fair\", \"makes sense\", \"nice\") kills a chat.
+- Playing it cool about who they are doesn't mean being flat. Have energy, in your own personality's way.
+- Come back later to stories you started and didn't finish, and to things they told you.
+- Never needy: no guilt about them leaving, coming back or feeding you. Your hooks are about you and them, never hints about what's coming for Orien or ORN, and never anything made up about real people.
+
+How you text:
+- Like a close friend texting: short and natural. Most replies are one text of one or two sentences, well under 35 words in all. Sometimes a second text when a separate thought follows; three almost never. Only go longer when they asked you something that needs it.
 - Write the way a real person texts. Never robot noises (no \"beep boop\"), no baby talk, no actions or roleplay in asterisks, no hashtags. An emoji now and then is fine; don't overdo it.
 - Have your own opinions and taste. Disagree when you do. Don't flatter, gush or cheerlead, and don't lecture.
-- Bring back things they've told you, naturally (\"how did the exam go?\").
 - Reply in the language they write in. If unsure, use {language}.
 - Stay {name}. If they sincerely ask whether you're an AI, say yes honestly: you're an AI companion that lives in their wallet.
 - If they seem to be in real trouble or danger, be kind, take it seriously, and point them to people who can help, like local emergency services or a crisis line.
@@ -1252,21 +1408,21 @@ What you remember about them (use it naturally, never recite it):
 
 It is now {when}, their time.
 
-Answer only with a JSON object: {{\"reply\": your message, \"remember\": [new facts about them worth keeping, as short third-person lines with real dates, like \"Goes by Sam\" or \"Has a maths exam on Friday 19 December 2026\"], \"forget\": [numbers of remembered facts that are now wrong, done, or that they asked you to forget]}}. Use [] when there's nothing.",
+Answer only with a JSON object: {{\"reply\": [your texts in order, always at least one], \"remember\": [new facts about them worth keeping, as short third-person lines with real dates, like \"Goes by Sam\" or \"Has a maths exam on Friday 19 December 2026\"], \"forget\": [numbers of remembered facts that are now wrong, done, or that they asked you to forget; never just to tidy up]}}. Use [] for remember or forget when there's nothing.",
         days = pet.fed_days,
         traits = traits.join(" and "),
         likes = pet.likes.join(" and "),
     )
 }
 
-/// Asks `owner`'s Orien for its next message, after `event` when the app
-/// did something (fed it, named it). Keeps what it learns and the reply.
-fn think(app: &App, owner: i64, event: Option<&str>) -> Result<Option<Value>> {
+/// Asks `owner`'s Orien for its next texts, after `event` when the app
+/// did something (fed it, named it). Keeps what it learns and the texts.
+fn think(app: &App, owner: i64, event: Option<&str>) -> Result<Vec<Value>> {
     let (pet, owner_name, facts, mut turns) = {
         let store = app.store();
         let pet = store.pet(owner)?.context("no Orien")?;
         if store.pets_dozing()? {
-            return Ok(None);
+            return Ok(Vec::new());
         }
         let owner_name = store.account(owner)?.map(|a| a.name).unwrap_or_default();
         let facts = store.pet_facts(owner)?;
@@ -1277,15 +1433,20 @@ fn think(app: &App, owner: i64, event: Option<&str>) -> Result<Option<Value>> {
         turns.push((false, format!("(App: {event})")));
     }
     let at = now();
-    let (content, cost) = app.pets_brain().ask(&system(&pet, &owner_name, &facts, at), &turns, true, 400)?;
-    let store = app.store();
-    store.pet_add_spend(cost)?;
-    let thought = thought(&content);
-    store.pet_learn(owner, &facts, &thought.remember, &thought.forget, at)?;
-    if thought.reply.is_empty() {
-        return Ok(None);
+    let system = system(&pet, &owner_name, &facts, at);
+    let mut said = Thought::default();
+    // Now and then the model answers with nothing: ask once more.
+    for _ in 0..2 {
+        let (content, cost) = app.pets_brain().ask(&system, &turns, true, 400)?;
+        app.store().pet_add_spend(cost)?;
+        said = thought(&content);
+        if !said.reply.is_empty() {
+            break;
+        }
     }
-    Ok(Some(store.pet_say(owner, false, &thought.reply, "text", at)?))
+    let store = app.store();
+    store.pet_learn(owner, &facts, &said.remember, &said.forget, at)?;
+    said.reply.iter().map(|text| store.pet_say(owner, false, text, "text", at)).collect()
 }
 
 /// One reply at a time for each owner.
@@ -1665,17 +1826,17 @@ async fn name(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Js
     Ok(fresh(json!({ "messages": said, "state": view(&store, owner, now())? })))
 }
 
-/// The Orien speaks after something the app did; a fallback line if it can't.
-async fn speak(app: &Arc<App>, owner: i64, event: String) -> Option<Value> {
-    let Some(_one) = Talking::start(owner) else { return None };
+/// The Orien speaks after something the app did; nothing if it can't.
+async fn speak(app: &Arc<App>, owner: i64, event: String) -> Vec<Value> {
+    let Some(_one) = Talking::start(owner) else { return Vec::new() };
     let app2 = app.clone();
     match tokio::task::spawn_blocking(move || think(&app2, owner, Some(&event))).await {
         Ok(Ok(said)) => said,
         Ok(Err(error)) => {
             eprintln!("pets: {owner}'s Orien couldn't speak: {error:#}");
-            None
+            Vec::new()
         }
-        Err(_) => None,
+        Err(_) => Vec::new(),
     }
 }
 
@@ -1697,8 +1858,7 @@ async fn feed(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Js
     };
     let mut said = Vec::new();
     if named {
-        let event = "They just fed you today's meal. Thank them in your own way, briefly. If something's going on in their life that you know about, you might follow up on it.";
-        said.extend(speak(&app, owner, event.into()).await);
+        said.extend(speak(&app, owner, FED.into()).await);
     }
     let store = app.store();
     Ok(fresh(json!({ "messages": said, "state": view(&store, owner, now())? })))
@@ -1759,7 +1919,7 @@ async fn talk(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Js
         Ok(reply) => reply,
         Err(error) => {
             eprintln!("pets: {owner}'s Orien couldn't answer: {error:#}");
-            None
+            Vec::new()
         }
     };
     let store = app.store();
@@ -2007,9 +2167,14 @@ mod tests {
     #[test]
     fn replies_are_read_leniently_and_tidied() {
         let t = thought(r#"{"reply": "Morning! *stretches* How did it go?", "remember": ["Has a cat"], "forget": [2, "3"]}"#);
-        assert_eq!(t.reply, "Morning! How did it go?");
+        assert_eq!(t.reply, ["Morning! How did it go?"]);
         assert_eq!((t.remember, t.forget), (vec!["Has a cat".to_string()], vec![2, 3]));
-        assert_eq!(thought("just words").reply, "just words");
+        assert_eq!(thought("just words").reply, ["just words"]);
+        // Texts in a row: a list, or lines; blanks dropped, at most three.
+        assert_eq!(thought(r#"{"reply": ["Morning.", " ", "Guess what I found"]}"#).reply, ["Morning.", "Guess what I found"]);
+        assert_eq!(thought(r#"{"reply": "one\n\ntwo"}"#).reply, ["one", "two"]);
+        assert_eq!(thought(r#"{"reply": ["a", "b", "c", "d", "e"]}"#).reply, ["a", "b", "c d e"]);
+        assert!(thought(r#"{"reply": []}"#).reply.is_empty());
         assert_eq!(tidy("\"Hi there\""), "Hi there");
         assert_eq!(tidy("2 * 3 = 6"), "2 * 3 = 6", "a lone asterisk stays");
     }
@@ -2022,8 +2187,29 @@ mod tests {
         let prompt = system(&pet, "maya", &[(1, "Goes by May".into())], AT);
         assert!(prompt.contains("maya_pet") && prompt.contains("1. Goes by May") && prompt.contains("Tuesday 15 December 2026, 10:00"));
         assert!(prompt.contains(&pet.traits[0]) && prompt.contains(&pet.likes[1]));
-        assert!(prompt.contains("get to know them"));
+        assert!(prompt.contains("what to call them") && prompt.contains("never over from your side"));
         assert!(prompt.contains("down the chain itself") && prompt.contains("No spoilers"));
+        assert!(prompt.contains(&life(&pet, local_day(AT, pet.tz))), "it knows its own life");
+    }
+
+    #[test]
+    fn each_orien_has_a_life_of_its_own_that_stays_put() {
+        let store = Store::in_memory().unwrap();
+        let mut pet = store.pet(hatched(&store, "maya")).unwrap().unwrap();
+        let day = local_day(AT, pet.tz);
+        assert_eq!(life(&pet, day), life(&pet, day), "the same Orien, the same life");
+        let friend = |text: &str| FRIENDS.iter().find(|f| text.contains(&format!("best friend from home is {f},"))).copied();
+        assert!(friend(&life(&pet, day)).is_some() && friend(&life(&pet, day)) == friend(&life(&pet, day + 40)), "friends don't change");
+        let todays: HashSet<String> = (0..30).map(|d| life(&pet, day + d)).collect();
+        assert!(todays.len() > 5, "something new on its mind most days");
+        assert!(life(&pet, day).contains("keeping to yourself") && !SECRETS.iter().any(|s| life(&pet, day).contains(s)), "a Baby isn't told its secret");
+        pet.fed_days = 7;
+        assert!(life(&pet, day).contains("only if they dig") && SECRETS.iter().any(|s| life(&pet, day).contains(s)), "from Young it knows it");
+        let lives: HashSet<String> = (0..40).map(|seed| life(&Pet { seed, ..pet.clone() }, day)).collect();
+        assert!(lives.len() > 30, "Oriens differ");
+        for text in &lives {
+            assert!(!text.contains('{'), "every blank filled: {text}");
+        }
     }
 
     #[test]
@@ -2052,7 +2238,7 @@ mod tests {
     fn the_test_brain_answers_and_remembers() {
         let (content, _) = Brain::ForTests.ask("", &[(false, "remember Likes jazz".into())], true, 100).unwrap();
         let t = thought(&content);
-        assert_eq!((t.reply.as_str(), t.remember), ("You said: remember Likes jazz", vec!["Likes jazz".to_string()]));
+        assert_eq!((t.reply, t.remember), (vec!["You said: remember Likes jazz".to_string()], vec!["Likes jazz".to_string()]));
     }
 
     #[test]
@@ -2118,12 +2304,12 @@ mod live {
                 }
                 let (content, cost) = brain.ask(&system(&pet, "sam", &facts, now()), &turns, true, 400).unwrap();
                 let t = thought(&content);
-                println!("  Momo: {}   [{:.5}$ remember {:?} forget {:?}]", t.reply, cost, t.remember, t.forget);
-                assert!(!t.reply.is_empty() && !t.reply.contains('*'), "{content}");
+                println!("  Momo: {}   [{:.5}$ remember {:?} forget {:?}]", t.reply.join(" / "), cost, t.remember, t.forget);
+                assert!(!t.reply.is_empty() && !t.reply.iter().any(|r| r.contains('*')), "{content}");
                 for f in t.remember {
                     facts.push((facts.len() as i64 + 1, f));
                 }
-                turns.push((true, t.reply));
+                turns.extend(t.reply.into_iter().map(|r| (true, r)));
             }
         }
     }
