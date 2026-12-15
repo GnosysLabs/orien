@@ -1,15 +1,18 @@
 <script lang="ts">
-  // The Rays shop, exactly as Wallet 2.0 draws it, hosted inside the 1.x
-  // iPhone app. The old app supplies the Market session and wallet commands;
-  // this wrapper adapts them to the shop's small client interface.
+  // The shop and pet share the mobile Market session, wallet review and
+  // payment approval flow. The desktop components supply both screens.
   import { onDestroy, onMount } from 'svelte';
   import { Display, setDisplay } from '../preferences.svelte';
   import { FeedMemory, FeedState, setFeed } from '../features/community/feed.svelte';
+  import Pet from '../features/pets/Pet.svelte';
+  import { Mailbox, provideMessages } from '../features/messages/mailbox.svelte';
+  import { petActions } from './pets';
   import Shop from '../features/community/Shop.svelte';
   import { setupRobots } from '../services/robots';
   import type { CommunityClient, CommunityRequest, Look, Person, Results } from '../services/community';
 
-  let { gift = undefined, language = 'en', close }: {
+  let { pet, gift = undefined, language = 'en', close }: {
+    pet?: { changed: () => void };
     gift?: Person;
     language?: string;
     close: (worn: Look | null) => void;
@@ -20,7 +23,9 @@
   onDestroy(setupRobots());
   const { t } = display;
   const invoke = (cmd: string, args?: object) => (globalThis as any).__TAURI__.core.invoke(cmd, args);
+  let disposed = false;
   const raw = async (method: string, path: string, body: unknown = null) => {
+    if (disposed) throw 'locked';
     try { return await invoke('market_call', { method, path, body }); }
     catch (e) {
       const text = String(e);
@@ -29,6 +34,7 @@
       throw e;
     }
   };
+  const act = petActions(raw);
   const client: CommunityClient = {
     async request<R extends CommunityRequest>(_viewer: number | null, request: R): Promise<Results[R['kind']]> {
       const answer = await (async () => {
@@ -60,29 +66,43 @@
   feed.say = display.format;
   setFeed(feed);
 
+  provideMessages({
+    enabled: () => !!pet, open: () => {}, mailbox: new Mailbox(),
+    wallet: () => ({
+      snapshot: { overview: wallet?.overview, payment: wallet?.state, walletName: wallet?.name, entries: [] },
+      payments: wallet?.payments,
+    }),
+    refreshWallet,
+  });
+
   // The old app's quote and send commands, in the shape ShopPay expects.
   async function refreshWallet() {
     try {
       const o = await invoke('overview_now');
       wallet = {
-        owner: o.address,
+        overview: o, owner: o.address,
         name: t('Wallet'),
         balance: o.balance,
         biometric: o.biometric,
-        state: { approval: 'device', sequence: String(o.payments), blocked: null, pending: null },
+        state: { most: o.most, approval: 'device', sequence: String(o.payments), blocked: null, pending: null },
         payments: {
           quote: async (amount: string) => invoke('quote', { amount }),
           submit: async (owner: string, review: any) => {
+            const current = await invoke('overview_now');
+            if (disposed || current.address !== owner || String(current.payments) !== review.sequence || current.balance !== review.balance) {
+              throw t('Wallet details changed. Review again.');
+            }
             let password: string | null = null;
             if (wallet?.biometric) {
               try { await invoke('biometric_unlock'); } catch { /* Ask below. */ }
             }
+            if (disposed) throw 'locked';
             let sent;
             try { sent = await invoke('send_payment_at', { to: review.to, amount: review.amount, at: Number(review.sequence), password }); }
             catch (e) {
               if (String(e) !== 'password: needed') throw e;
               password = await askPassword();
-              if (password === null) throw 'Payment cancelled.';
+              if (password === null || disposed) throw 'Payment cancelled.';
               sent = await invoke('send_payment_at', { to: review.to, amount: review.amount, at: Number(review.sequence), password });
             }
             if (sent.earlier || sent.seq !== Number(review.sequence) || sent.to !== review.to || sent.amount_text !== review.amount) {
@@ -105,41 +125,53 @@
   }
   function finishPassword(value: string | null) {
     asking = false;
+    password = '';
     answer?.(value);
     answer = undefined;
   }
 
-  // The shop shows raw server words, not 2.0's error codes.
+  // Pet chat itself needs no Community board. Start the shop session only
+  // when the wardrobe opens, and allow retrying a failed board request.
   feed.loadShop = async () => {
     feed.shopIssue = '';
-    try { feed.shop = await feed.call({ kind: 'shop' }); }
-    catch (e) { feed.shopIssue = typeof e === 'string' && /\s/.test(e) ? e : t('The shop isn’t open on Orien Network yet. Try again in a moment.'); }
+    try {
+      if (!feed.board) {
+        const board = await feed.call({ kind: 'board' });
+        feed.board = board;
+        feed.memory.viewer = board.you?.id ?? null;
+        if (gift) feed.shopping = { gift };
+      }
+      feed.shop = await feed.call({ kind: 'shop' });
+    } catch (e) {
+      feed.shopIssue = e === 'signed-out' ? 'Sign in to Orien Network to open the shop.'
+        : typeof e === 'string' && /\s/.test(e) ? e : t('The shop isn’t open on Orien Network yet. Try again in a moment.');
+    }
   };
 
-  onMount(async () => {
-    await refreshWallet();
-    try {
-      const board = await feed.call({ kind: 'board' });
-      feed.board = board;
-      feed.memory.viewer = board.you?.id ?? null;
-      if (gift) feed.shopping = { gift };
-      await feed.loadShop();
-    } catch (e) {
-      feed.shopIssue = typeof e === 'string' && /\s/.test(e) ? e : 'Sign in to Orien Network to open the shop.';
-    }
+  onMount(() => {
+    void refreshWallet();
+    if (!pet) void feed.loadShop();
   });
-  onDestroy(() => feed.dispose());
+  onDestroy(() => {
+    disposed = true;
+    finishPassword(null);
+    feed.dispose();
+  });
 
   function done() { close(feed.shop?.worn ?? null); }
 </script>
 
-<div class="v1-shop phone" role="dialog" aria-modal="true" aria-label={t('Rays shop')}>
-  <header>
-    <button class="back" onclick={done} aria-label={t('Back')}>‹</button>
-    <h1>{t('Rays shop')}</h1>
-    <span class="balance-space"></span>
-  </header>
-  <Shop narrow phoneLayout outfits={false} />
+<div class="v1-shop phone" role="dialog" aria-modal="true" class:pet-host={!!pet} aria-label={pet ? t('Your own AI friend') : t('Rays shop')}>
+  {#if pet}
+    <Pet {act} narrow back={done} changed={pet.changed}/>
+  {:else}
+    <header>
+      <button class="back" onclick={done} aria-label={t('Back')}>‹</button>
+      <h1>{t('Rays shop')}</h1>
+      <span class="balance-space"></span>
+    </header>
+    <Shop narrow phoneLayout />
+  {/if}
   {#if feed.status}<div class="toast" role="status">{feed.status}</div>{/if}
   {#if feed.issue}<div class="toast issue" role="alert">{feed.issue}</div>{/if}
   {#if asking}
@@ -165,10 +197,22 @@
     --background: var(--ground); --panel: var(--surface);
     --quiet: var(--faint); --muted: var(--faint);
     --stroke: var(--line); --divider: var(--line); --selected: var(--surface-hover);
-    --shop-safe: env(safe-area-inset-bottom);
+    --shop-safe: var(--safe-bottom, env(safe-area-inset-bottom));
     position: fixed; inset: 0; z-index: 10000; display: flex; flex-direction: column;
     background: var(--ground); color: var(--ink); font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   }
+  .pet-host { padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); }
+  :global(.kb-up) .pet-host { padding-bottom: 0; }
+  .pet-host :global(section.pet) { flex: 1; }
+  .pet-host :global(.pet > .heading) { padding: 0 6px; gap: 4px; min-height: 56px; }
+  .pet-host :global(.pet > .heading strong) { font-size: 16px; }
+  .pet-host :global(.pet .chat footer) { padding: 8px 14px 10px; }
+  .pet-host :global(.pet .editor) { padding: 5px 5px 5px 14px; align-items: center; border-radius: 24px; }
+  .pet-host :global(.pet .send) { width: 36px; height: 36px; }
+  .pet-host :global(.pet .action.primary) { background: var(--ink); color: var(--background); }
+  .pet-host :global(.pet .bubble) { font-size: 15px; }
+  .pet-host :global(.dress:not(.wide) .fitting) { max-height: 48vh; }
+  .v1-shop :global(.frame > header) { margin: 0; height: auto; padding: 20px 20px 6px; }
   /* Wallet 1.x styles every phone <header> (fixed height, negative side margins), so
      these rules name .v1-shop to win: the safe area on top, then a 44px row, one
      hairline under it edge to edge. */
@@ -180,7 +224,7 @@
   .v1-shop :global(.shop) { flex: 1; min-height: 0; }
   .toast { position: absolute; left: 16px; right: 16px; top: calc(52px + var(--safe-top, env(safe-area-inset-top))); z-index: 30; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 10px 30px #0006; }
   .toast.issue { color: var(--bad); }
-  .ask-veil { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; padding: 24px; background: #0008; }
+  .ask-veil { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; padding: 24px; background: #0008; }
   .ask-card { width: min(360px, 100%); padding: 20px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
   .ask-card h2 { margin: 0 0 8px; font-size: 19px; }
   .ask-card p { margin: 0 0 16px; color: var(--dim); }

@@ -1538,6 +1538,9 @@
   .ib-row .avatar { position: relative; overflow: hidden; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
     background: var(--surface-hover); color: var(--ink); font-weight: 600; }
   .ib-row .avatar img, .ch-who .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .pet-face { display: inline-grid; place-items: center; flex: none; line-height: 0; vertical-align: middle; }
+  .rm-pill .pet-face { width: 20px; height: 20px; }
+  #lock-veil:not([hidden]) ~ .v1-addon-host { visibility: hidden; }
   .ib-row .nm { display: flex; justify-content: space-between; gap: 8px; }
   .ib-row .nm b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ib-row.unread .nm b { font-weight: 700; }
@@ -7917,6 +7920,7 @@
   var markShown = null;
   const shownOnce = new Promise((done) => { markShown = done; });
   function show(id) {
+    if (document.querySelector(".v1-addon-host .pet-host")) window.OrienV1?.closeShop();
     if (phone && (id === "swaps" || id === "swap-waiting" || SWAP_POPS.includes(id))) return;
     const wasBack = backing;
     backing = false;
@@ -7996,6 +8000,7 @@
   const screenBack = (screen) => [...screen.querySelectorAll(".topline .back, .topline [data-back]")].find((b) => !b.hidden && b.offsetParent !== null);
   if (android) {
     window.__TAURI__.app.onBackButtonPress(() => {
+      if (window.OrienV1?.back?.()) return;
       const dialog = document.querySelector("dialog[open]");
       if (dialog) {
         if (dialog.dispatchEvent(new Event("cancel", {cancelable: true}))) dialog.close();
@@ -8022,7 +8027,7 @@
       sw = null;
       if (e.touches.length !== 1) return;
       const t = e.touches[0];
-      if (t.clientX > EDGE) return;
+      if (t.clientX > EDGE || e.target.closest(".v1-addon-host")) return;
       if (document.querySelector('[id$="-veil"]:not([hidden])') || document.documentElement.classList.contains("scanning")) return;
       const screen = document.querySelector("main > .screen:not([hidden])");
       const back = screen && screenBack(screen);
@@ -16075,6 +16080,7 @@
     try { await invoke("board_sign_out"); } catch {}
     if (phone) invoke("push_sync").catch(() => {});
     board.me = null;
+    inbox.pet = inbox.petOwner = null;
     rySignedOut();
     board.waiting = [];
     linking.done = false;
@@ -18576,7 +18582,7 @@
     setBadge();
     const n = ((board.me && board.me.unread) || 0) + ((board.me && board.me.group_unread) || 0);
     // Messages' dot: a conversation with something new, or the group chat.
-    $("market-unread").hidden = !(n || roomNew);
+    $("market-unread").hidden = !(n || roomNew || (board.me && inbox.petOwner === board.me.id && inbox.pet?.unread));
     // Direct messages already have a dot on Messages.
     $("go-notices").hidden = $("hd-notices").hidden = !board.me;
     $("notices-dot").hidden = $("hd-notices-dot").hidden = !(board.me && nt.account === board.me.id && nt.unread);
@@ -18781,7 +18787,45 @@
   };
 
   // The list of conversations, newest first.
-  const inbox = { items: [] };
+  const inbox = { items: [], pet: null, petOwner: null, petRequest: 0 };
+  // Keep the row's HTML stable across polls. The shared renderer draws the
+  // egg or the dressed face when a row actually enters the document.
+  function petFace(pet, size) {
+    const face = pet && { seed: pet.seed, stage: pet.stage, mood: pet.mood, outfit: pet.outfit };
+    return `<span class="pet-face" aria-hidden="true" data-size="${size}" data-v1-pet="${esc(JSON.stringify(face ?? null))}"></span>`;
+  }
+  function petRow() {
+    if (!phone || !board.me || !window.OrienV1) return "";
+    const pet = inbox.petOwner === board.me.id ? inbox.pet : null;
+    const last = pet?.last;
+    return `<button class="ib-row${pet?.unread ? " unread" : ""}" data-pet-chat>
+      ${petFace(pet, 40)}
+      <div class="mw0"><div class="nm"><b data-no-i18n>${esc(pet?.name || say("Adopt an Orien"))}</b><span class="when">${last ? esc(ago(last.at)) : ""}</span></div>
+        <div class="last" data-no-i18n>${esc(last ? last.kind === "note" ? say(last.body) : last.body : say(pet?.name ? "Say hi." : "Your own AI friend"))}</div></div>
+      <span class="udot"></span>
+    </button>`;
+  }
+  async function petPreview() {
+    if (!phone || !board.me) return;
+    const viewer = board.me.id, request = ++inbox.petRequest;
+    try {
+      const { pet } = await mk("GET", "/pets/summary");
+      if (board.me?.id !== viewer || request !== inbox.petRequest) return;
+      if (inbox.petOwner === viewer && JSON.stringify(inbox.pet) === JSON.stringify(pet)) return;
+      inbox.petOwner = viewer;
+      inbox.pet = pet;
+      if (!$("inbox").hidden) paintInbox();
+      paintUnread();
+    } catch { /* Keep the last preview. The chat can retry independently. */ }
+  }
+  function openPet() {
+    if (!board.me || !window.OrienV1) return;
+    OrienV1.openShop({
+      language: document.documentElement.lang || "en",
+      pet: { changed: petPreview },
+      onClose: petPreview,
+    });
+  }
   // Private groups (below, with the chat): their state and icon, here
   // because Messages paints them.
   const GROUP_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-1a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2v1"/><path d="M19 10h1a2 2 0 0 1 2 2v1"/><path d="M5 10H4a2 2 0 0 0-2 2v1"/><circle cx="12" cy="11" r="3"/><circle cx="18" cy="4" r="2"/><circle cx="6" cy="4" r="2"/></svg>';
@@ -18802,9 +18846,9 @@
         });
     // Groups among the conversations, newest first.
     const all = inbox.items.map((c, i) => [c.updated, rows[i]]).concat(grp.list.map((g) => [g.updated, grpRow(g)])).sort((a, b) => b[0] - a[0]);
-    $("ib-list").innerHTML = `<div class="list">${roomRow()}${all.map((r) => r[1]).join("")}</div>`
+    $("ib-list").innerHTML = `<div class="list">${roomRow()}${petRow()}${all.map((r) => r[1]).join("")}</div>`
       + (!signedIn ? '<div class="ib-signin">Sign in to Orien Network to see your own messages and to chat.<button class="pill pearl" id="ib-signin">Sign in</button></div>'
-        : inbox.items.length || grp.list.length ? "" : !inbox.loaded ? '<div class="empty">Loading…</div>' : '<div class="empty">No messages of your own yet. To write to someone, open their profile and tap Message.</div>');
+        : inbox.items.length || grp.list.length || (inbox.petOwner === board.me.id && inbox.pet?.name) ? "" : !inbox.loaded ? '<div class="empty">Loading…</div>' : '<div class="empty">No messages of your own yet. To write to someone, open their profile and tap Message.</div>');
     inboxTranslate();
   }
   // Each row's last message in the reader's language too, as it reads in
@@ -18841,7 +18885,8 @@
   }
   async function loadInbox() {
     roomPeek();
-    if (!board.me) { inbox.items = []; paintInbox(); return; }
+    if (!board.me) { inbox.items = []; inbox.pet = null; inbox.petOwner = null; paintInbox(); return; }
+    void petPreview();
     try { [inbox.items] = await Promise.all([mk("GET", "/conversations").then((a) => a.conversations || []), grpLoadList()]); $("ib-problem").hidden = true; }
     catch (e) { problem("ib-problem", mkProblem(e)); }
     inbox.loaded = true;
@@ -18901,6 +18946,7 @@
   };
   $("ib-list").onclick = (e) => {
     if (e.target.closest("#ib-signin")) { signinReturn = "messages"; resetSignin(); show("board-signin"); return; }
+    if (e.target.closest("[data-pet-chat]")) { openPet(); return; }
     if (e.target.closest("[data-room]")) { openRoom("inbox"); return; }
     const g = e.target.closest("[data-group]");
     if (g) { openGroup(Number(g.dataset.group), "inbox"); return; }
@@ -19604,7 +19650,10 @@
     paintUnread();
   }
   roomPeek();
-  setInterval(() => { if (!document.hidden && !(chat.room && !$("chat").hidden)) roomPeek(); }, 30000);
+  setInterval(() => {
+    if (!document.hidden && !(chat.room && !$("chat").hidden)) roomPeek();
+    if (!document.hidden && !$("home").hidden) void petPreview();
+  }, 30000);
   function leaveRoom() {
     if (chat.grp) grpLeaveMode();
     if (chat.ai) { chat.ai = false; $("chat").classList.remove("ai"); }
@@ -20222,7 +20271,7 @@
   }
   function roomMsg(m, prev) {
     const a = m.author || {};
-    const look = lookFor(a);
+    const look = a.pet ? null : lookFor(a);
     const big = bigEmoji(m.body) && !m.link;
     const skin = big ? { class: "", style: "", rain: false } : lookBubble(look);
     const cont = !!(prev && prev.author && a.id && prev.author.id === a.id && m.created - prev.created < 300 && !m.reply_to
@@ -20236,9 +20285,9 @@
     const named = !!(room.you && (m.mentions || []).some((p) => p.id === room.you.id));
     return `<div class="rm-msg${cont ? " cont" : ""}${q ? " quoted" : ""}${named ? " named" : ""}" data-rm="${m.id}">
       ${q ? `<button class="rm-quote" data-rm-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc((!room.orig.has(q.id) && roomTr(q.id)) || q.body || "")}</span></button>` : ""}
-      ${cont ? `<span class="rm-at">${esc(at)}</span>` : a.bot ? `<span class="rm-face">${BOT_FACE}</span>` : `<button class="rm-face" data-rm-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture, look, 40)}</button>`}
+      ${cont ? `<span class="rm-at">${esc(at)}</span>` : a.bot || a.pet ? `<span class="rm-face">${a.pet ? petFace(a.pet, 40) : BOT_FACE}</span>` : `<button class="rm-face" data-rm-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture, look, 40)}</button>`}
       <div class="rm-main">
-        ${cont ? "" : `<div class="rm-head">${a.bot ? `<span class="rm-name">${esc(a.name)}</span><span class="rm-badge bot">Bot</span>` : `<button class="rm-name" data-rm-who="${a.id || ""}">${lookName(a.name || "Someone", look)}</button>${lookEmblem(look, 14)}`}${a.bot ? "" : badgeRow(a.badges, a.verified)}${a.moderator && !(a.badges || []).includes("moderator") ? '<span class="rm-badge mod">Moderator</span>' : ""}${a.banned ? '<span class="rm-badge">Banned</span>' : ""}<time>${esc(at)}</time></div>`}
+        ${cont ? "" : `<div class="rm-head">${a.bot || a.pet ? `<span class="rm-name">${esc(a.name)}</span><span class="rm-badge bot">${a.pet ? "Orien" : "Bot"}</span>` : `<button class="rm-name" data-rm-who="${a.id || ""}">${lookName(a.name || "Someone", look)}</button>${lookEmblem(look, 14)}`}${a.bot || a.pet ? "" : badgeRow(a.badges, a.verified)}${a.moderator && !(a.badges || []).includes("moderator") ? '<span class="rm-badge mod">Moderator</span>' : ""}${a.banned ? '<span class="rm-badge">Banned</span>' : ""}<time>${esc(at)}</time></div>`}
         ${m.body && !m.envelope && !m.wheel && !m.rays && !m.post_only ? `<div class="rm-body${big ? ` big e${big}` : ""} ${skin.class}" style="${skin.style}">${skin.rain ? lookRain() : ""}${roomRich(roomBody(m), m.mentions)}${m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : ""}</div>` : ""}
         ${m.body && !m.envelope && !m.wheel && !m.rays && !m.post_only ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
         ${m.envelope ? "" : cmYouTube(m.body)}${cmMedia({ pictures: roomPics(m), gif: m.gif, link: m.link })}
@@ -20272,8 +20321,8 @@
       const me = !!(room.you && p.id === room.you.id);
       // A small pill: their face and name, as they're called now.
       const bot = p.bot || String(p.name).toLowerCase() === "orienbot";
-      const inner = `${bot ? BOT_FACE : mkAvatar(p.name, p.picture, undefined, 20)}<span data-no-i18n>${esc(p.name)}</span>`;
-      out += cmLinked(text.slice(at, start)) + (bot
+      const inner = `${p.pet ? petFace(p.pet, 20) : bot ? BOT_FACE : mkAvatar(p.name, p.picture, undefined, 20)}<span data-no-i18n>${esc(p.name)}</span>`;
+      out += cmLinked(text.slice(at, start)) + (bot || p.pet
         ? `<span class="rm-pill${me ? " me" : ""}">${inner}</span>`
         : `<button class="rm-pill${me ? " me" : ""}" data-rm-who="${p.id}" title="@${esc(p.name)}">${inner}</button>`);
       at = start + 1 + hit[2].length;
@@ -20282,7 +20331,7 @@
   }
   function roomPaint(toBottom, keepPlace) {
     if (!chat.room) return;
-    const key = JSON.stringify([room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look, m.link && m.link.url, envKey(m.envelope), m.edited]), (room.typing || []).map((p) => p.name), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], !!room.botWait, roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn]);
+    const key = JSON.stringify([room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.author && m.author.pet, m.mentions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look, m.link && m.link.url, envKey(m.envelope), m.edited]), (room.typing || []).map((p) => p.name), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], !!room.botWait, roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn]);
     roomTranslate();
     envBar();
     if (key === room.key && !toBottom) return;
@@ -21663,7 +21712,7 @@
   function mentionPaint() {
     const box = $("rm-mention");
     if (!mention.open || !mention.list.length) { box.hidden = true; return; }
-    box.innerHTML = mention.list.map((p, i) => `<button type="button" role="option" class="${i === mention.on ? "on" : ""}" data-mention="${i}">${p.bot ? BOT_FACE : mkAvatar(p.name, p.picture)}<b data-no-i18n>${esc(p.name)}</b>${p.bot ? '<small>Ask about Orien</small>' : ""}</button>`).join("");
+    box.innerHTML = mention.list.map((p, i) => `<button type="button" role="option" class="${i === mention.on ? "on" : ""}" data-mention="${i}">${p.pet ? petFace(p.pet, 26) : p.bot ? BOT_FACE : mkAvatar(p.name, p.picture)}<b data-no-i18n>${esc(p.name)}</b>${p.pet ? "<small>Orien</small>" : p.bot ? '<small>Ask about Orien</small>' : ""}</button>`).join("");
     box.hidden = false;
   }
   function mentionLook() {
@@ -21711,7 +21760,9 @@
   $("rm-mention").onclick = (e) => { const b = e.target.closest("[data-mention]"); if (b) mentionPick(Number(b.dataset.mention)); };
   // Live: an open chat every 4 seconds, the list every 10, the unread dot every 30.
   setInterval(() => { if (!$("chat").hidden && chat.id && !chat.ai) chat.room ? roomPoll() : refreshChat(); }, 4000);
-  setInterval(() => { if (!$("inbox").hidden) loadInbox(); }, 10000);
+  setInterval(() => {
+    if (!$("inbox").hidden && !document.querySelector(".pet-host")) loadInbox();
+  }, 10000);
   setInterval(() => { if (board.me) invoke("board_me").then((me) => { board.me = me; paintUnread(); roomDot(); if (me && me.unread) marketNews(); noticeNews(); }).catch(() => {}); }, 20000);
   // A notification for each new Market message, on computers, as for ORN
   // arriving. What's been told is kept, so nothing is told twice; the first
@@ -24212,7 +24263,7 @@
         renderBoardBar();
         paintProfileFace();
         if (!$("community").hidden) { cmPaintRail(); cmPaintFeed(); }
-        if (!$("inbox").hidden) paintInbox();
+        if (!$("inbox").hidden) { paintInbox(); void petPreview(); }
         if (!$("contacts").hidden) renderContacts();
         if (!$("chat").hidden) {
           if (chat.room) roomPaint(false, true);
