@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { SolanaPages } from '../activity/solanaPages.svelte.ts';
+  import SolanaMore from '../activity/SolanaMore.svelte';
   import Portfolio from '../home/Portfolio.svelte';
   import Layers from '@lucide/svelte/icons/layers';
   import type { Identity } from '../account/account.svelte.ts';
@@ -171,7 +173,10 @@
   const exchangeSession = $derived(controls?.exchanges?.orien && owner ? new ExchangeSession(controls.exchanges.orien) : undefined);
   const profiles = $derived(new ActivityProfiles(owner, controls));
   provideProfiles(() => profiles);
-  const rows = $derived(indexActivity(asset.entries, snapshot.contacts));
+  const cursor = $derived(asset.next);
+  const activeUnit = $derived(asset.unit);
+  const older = $derived(new SolanaPages(owner, activeUnit, cursor));
+  const rows = $derived(indexActivity(older.entries.length ? [...asset.entries, ...older.entries] : asset.entries, snapshot.contacts));
   const filter = $derived(asset.unit === 'ORN' ? settings.filter : tokenFilter);
   const filtered = $derived.by(() => {
     if (settings.hidden) return [];
@@ -564,7 +569,8 @@
         <p class="notice" role="status">{asset.notice}</p>
       {/if}
       {#key asset.unit}
-        <Activity {profiles} unit={asset.unit} entries={filtered} loading={asset.loading} unavailable={!!asset.notice || !!asset.incomplete} {select} bind:period {filter} {setFilter} {clearFilters}
+        {#snippet olderActivity()}<SolanaMore pages={older} client={controls?.portfolio}/>{/snippet}
+        <Activity footer={olderActivity} emptyText={older.next && !asset.notice ? 'No payments in this range' : undefined} {profiles} unit={asset.unit} entries={filtered} loading={asset.loading} unavailable={!!asset.notice || !!asset.incomplete} {select} bind:period {filter} {setFilter} {clearFilters}
           {party} partyName={party ? snapshot.contacts?.[party] : undefined} clearParty={() => party = undefined}
           selected={shown === 'Payment details' ? selected?.key : undefined}/>
       {/key}

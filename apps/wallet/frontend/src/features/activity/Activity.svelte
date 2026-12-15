@@ -14,11 +14,11 @@
   import { phone } from '../../platform.ts';
 
   let { entries, profiles, unit, selected, select, filter, setFilter, period = $bindable(),
-    party, partyName, clearParty, clearFilters, unavailable = false, loading = false }: {
+    party, partyName, clearParty, clearFilters, unavailable = false, loading = false, footer, emptyText }: {
     entries: Row[]; profiles?: ActivityProfiles; unit: string; selected?: string;
     select: (entry: Row) => void; unavailable?: boolean;
     /** Still reading: a loader, never the copy saved last time. */
-    loading?: boolean;
+    loading?: boolean; footer?: import('svelte').Snippet; emptyText?: string;
     filter: Filter; setFilter: (next: Filter) => void; period: Period;
     party?: string; partyName?: string; clearParty: () => void; clearFilters: () => void;
   } = $props();
@@ -29,7 +29,7 @@
   const active = $derived(!!party || filter !== 'All' || period !== 'All time');
   $effect(() => {
     // Start on the first page after a change to the filters or order.
-    void [party, filter, period, oldest];
+    void [unit, party, filter, period, oldest];
     limit = pageSize;
   });
   const visible = $derived(oldest ? entries.slice(-limit).reverse() : entries.slice(0, limit));
@@ -49,7 +49,7 @@
 
 <section aria-labelledby="activity-title">
   <header>
-    <h2 id="activity-title">{t('Activity')}{#if !profiles && entries.length && !settings.hidden}<span>Sent from this device</span>{/if}{#if active && !settings.hidden && !loading}<span aria-live="polite">{entries.length}</span>{/if}</h2>
+    <h2 id="activity-title">{t('Activity')}{#if active && !settings.hidden && !loading}<span aria-live="polite">{entries.length}</span>{/if}</h2>
     <div class="controls">
     <Dropdown variant="compact" label={t('Filter')} icon={ListFilter} value={filter} onchange={setFilter}
       filtered={filter !== 'All'} text={filter === 'All' ? t('Filter') : undefined}
@@ -89,9 +89,9 @@
         {/each}
       </div>
     {:else}
-      <div class="empty"><History size={23}/>{!profiles && !active && !unavailable ? 'No sends on this device' : t(unavailable ? 'Not available' : active ? 'No results' : 'No payments yet')}</div>
+      <div class="empty"><History size={23}/>{active && !unavailable ? t('No results') : emptyText ?? t(unavailable ? 'Not available' : 'No payments yet')}</div>
     {/each}
-    {#if limit < entries.length}<button class="action more" onclick={() => limit += pageSize}>{t('Show more')}</button>{/if}
+    {#if limit < entries.length}<button class="action more" onclick={() => limit += pageSize}>{t('Show more')}</button>{:else}{@render footer?.()}{/if}
   {/if}
 </section>
 

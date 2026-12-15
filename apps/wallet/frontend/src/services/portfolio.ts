@@ -15,8 +15,34 @@ export interface NetworkHome {
   send: () => void; receive: () => void;
 }
 export interface Receipt { time?: number; history?: Receipt[]; summary: Summary; hash: string; status: string }
+export interface Payment {
+  hash: string; time: number; sent: boolean; amount: string; peer: string | null;
+  fee: string | null; finalized: boolean;
+}
+export interface HistoryPage {
+  entries: Payment[]; next: string | null; incomplete: boolean; since: number | null; through: number | null;
+}
+
+// Local receipts can predate the fetched page or the explorer's index.
+// Always prefer the chain timestamp and amount when the two overlap.
+export function payments(page: HistoryPage | undefined, receipt: Receipt | null | undefined, unit?: string) {
+  const rows = new Map<string, Payment>();
+  for (const r of receipt ? [receipt, ...(receipt.history ?? [])] : []) {
+    if (r.time && r.summary.unit === unit && (r.status === 'Confirmed' || r.status === 'finalized')) {
+      rows.set(r.hash, { hash: r.hash, time: r.time, amount: r.summary.amount, peer: r.summary.recipient,
+        fee: null, sent: true, finalized: true });
+    }
+  }
+  for (const row of page?.entries ?? []) {
+    const local = rows.get(row.hash);
+    rows.set(row.hash, row.sent && !row.peer && local?.amount === row.amount ? { ...row, peer: local.peer } : row);
+  }
+  return [...rows.values()].sort((a, b) => b.time - a.time);
+}
+
 export type Balances = Record<string, string | null>;
 type Request = { kind: 'catalog' | 'prices' | 'setup' | 'solana_usdt' }
+  | { kind: 'history'; chain: number; unit: string; cursor: string | null }
   | { kind: 'balances' | 'receipt'; chain: number }
   | { kind: 'quote'; chain: number; unit: string; amount: string; to: string }
   | { kind: 'rebroadcast'; chain: number; hash: string }

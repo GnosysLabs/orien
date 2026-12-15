@@ -6,7 +6,7 @@
   import Activity from '../activity/Activity.svelte';
   import { indexActivity, matches, startOfPeriod, type Filter, type Period } from '../activity/activity.ts';
   import { formatAmount } from '../../services/amount.ts';
-  import type { NetworkHome } from '../../services/portfolio.ts';
+  import { payments, type HistoryPage, type Payment, type NetworkHome } from '../../services/portfolio.ts';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import ArrowDownLeft from '@lucide/svelte/icons/arrow-down-left';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
@@ -82,7 +82,7 @@
       if (Array.isArray(prefs.hidden)) hidden = prefs.hidden.filter((s: unknown) => typeof s === 'string');
     } catch { /* defaults show everything */ }
     void refresh();
-    return () => { revision++; lookup++; };
+    return () => { revision++; lookup++; historyId++; };
   });
 
   export async function refresh() {
@@ -131,6 +131,8 @@
   }
   function choose(row: Holding) {
     clearFilters();
+    historyId++;
+    historyPage = undefined; historyError = ''; reading = false; detail = undefined;
     selected = key(row); mode = 'asset'; amount = ''; to = ''; error = ''; receipt = undefined;
     void status(row);
   }
@@ -140,6 +142,7 @@
   }
   async function status(row: Holding) {
     const id = ++lookup;
+    if (tab !== undefined && row.address && !row.existing) void readHistory(row);
     if (row.existing || !catalog?.canSend) return;
     try {
       if (row.chain === solana) {
@@ -183,14 +186,46 @@
   }
   let filter = $state<Filter>('All');
   let period = $state<Period>('All time');
-  let detail = $state.raw<Receipt>();
+  let detail = $state.raw<Payment>();
+  let historyId = 0;
+  let historyPage = $state.raw<HistoryPage>();
+  let historyError = $state('');
+  let retryCursor = $state<string | null>(null);
+  let reading = $state(false);
+  async function readHistory(row: Holding, cursor: string | null = null) {
+    const id = ++historyId;
+    reading = true;
+    historyError = '';
+    try {
+      const page = await client.request<HistoryPage>(owner, { kind: 'history', chain: row.chain, unit: row.unit, cursor });
+      if (id !== historyId) return;
+      if (!Array.isArray(page?.entries) || (cursor && page.next === cursor)) throw 'Invalid history';
+      historyPage = cursor && historyPage ? {
+        ...page, entries: [...historyPage.entries, ...page.entries], incomplete: historyPage.incomplete || page.incomplete,
+        through: historyPage.through,
+      } : page;
+    } catch (e) {
+      if (id !== historyId) return;
+      retryCursor = cursor;
+      historyError = /unknown variant.*history|invalid args.*chain_request/i.test(String(e))
+        ? 'Update the native wallet to load network activity.'
+        : cursor ? 'Could not load older activity.' : 'Network activity unavailable.';
+    } finally {
+      if (id === historyId) reading = false;
+    }
+  }
   const settled = (r: Receipt) => r.status === 'Confirmed' || r.status === 'finalized';
-  const records = $derived(receipt ? [receipt, ...(receipt.history ?? [])]
-    .filter(r => r.time && r.summary.unit === asset?.unit && settled(r)) : []);
+  const records = $derived(payments(historyPage, receipt, asset?.unit));
   const entries = $derived(indexActivity(records.map(r => ({
-    direction: 'sent', counterparty: r.summary.recipient, kind: 'payment', amount: r.summary.amount,
-    fee: null, time: r.time!, note: null, reference: r.hash, finalized: true,
+    direction: r.sent ? 'sent' : 'received', counterparty: r.peer, kind: 'payment', amount: r.amount,
+    fee: r.fee, time: r.time, note: null, reference: r.hash, finalized: r.finalized,
   }))).filter(row => matches(row, filter) && row.time >= startOfPeriod(period)));
+  const loadingHistory = $derived((loading && !catalog) || (reading && !historyPage && !records.length));
+  const emptyText = $derived(!asset?.address || historyError || historyPage?.incomplete ? t('Not available')
+    : historyPage?.next ? 'No payments in this range' : t('No payments yet'));
+  function date(seconds: number) {
+    return new Date(seconds * 1000).toLocaleString(settings.language, { dateStyle: 'medium', timeStyle: 'short' });
+  }
   function clearFilters() { filter = 'All'; period = 'All time'; }
   const canSend = $derived(!!catalog?.canSend && !busy && !pending && !!asset?.address);
   function open(next: string) {
@@ -246,6 +281,31 @@
   {/if}
 {/snippet}
 
+{#snippet historyFooter()}
+  {#if asset && asset.address && (historyError || historyPage?.next || historyPage?.incomplete || reading || historyPage?.since)}
+    <div class="history-footer">
+      {#if historyPage?.since && historyPage.through}
+        <small>Network activity · {date(historyPage.since)} – {date(historyPage.through)}</small>
+      {/if}
+      {#if historyError}
+        <p role="status">{historyError} {historyPage ? 'Showing previously loaded activity.' : records.length ? 'Showing sends saved on this device.' : ''}</p>
+      {:else if historyPage?.incomplete}
+        <p role="status">Some payments could not be loaded.</p>
+      {/if}
+      {#if reading}
+        <small role="status">{t('Loading…')}</small>
+      {:else}
+        {#if historyError || historyPage?.incomplete}
+          <button class="action" onclick={() => readHistory(asset!, historyError ? retryCursor : null)}>Retry</button>
+        {/if}
+        {#if historyPage?.next && !historyError}
+          <button class="action" onclick={() => readHistory(asset!, historyPage?.next)}>Load older activity</button>
+        {/if}
+      {/if}
+    </div>
+  {/if}
+{/snippet}
+
 {#if tab !== undefined}
   <div class="network">
     {#if !present}
@@ -277,24 +337,37 @@
     {#if present}
       <div class="list">
         {#each records as record (record.hash)}
-          <button class="holding" onclick={() => detail = record}>{t('Sent')} · {record.summary.amount} {record.summary.unit}</button>
+          <button class="holding" onclick={() => detail = record}>
+            <span>{t(record.sent ? 'Sent' : 'Received')}<small>{date(record.time)}</small></span>
+            <span class:credit={!record.sent}>{record.sent ? '−' : '+'}{record.amount} {asset?.unit}</span>
+          </button>
         {:else}
-          <div class="empty">{loading ? t('Loading…') : 'No sends on this device'}</div>
+          <div class="empty">{loadingHistory ? t('Loading…') : emptyText}</div>
         {/each}
+        {#if !loadingHistory}{@render historyFooter()}{/if}
       </div>
     {:else}
       <Activity unit={asset?.unit ?? ''} {entries} {filter} bind:period setFilter={next => filter = next}
-        {clearFilters} clearParty={() => {}} loading={loading && !catalog} unavailable={!catalog}
-        select={row => detail = records.find(r => r.hash === row.reference)}/>
+        {clearFilters} clearParty={() => {}} loading={loadingHistory} unavailable={!!historyError || !asset?.address}
+        {emptyText} footer={historyFooter} select={row => detail = records.find(r => r.hash === row.reference)}/>
     {/if}
   </div>
 {/if}
-{#if detail}
-  <Modal size="lg" title={t('Payment details')} close={() => detail = undefined} z={30}>
-    <small>{detail.summary.network} · {detail.status}</small>
-    <b>{detail.summary.amount} {detail.summary.unit}</b>
-    <code>{detail.summary.recipient}</code>
-    <small>Transaction ID</small><code>{detail.hash}</code>
+{#if detail && asset}
+  <Modal size="lg" title={t('Payment details')} subtitle={asset.name + ' · ' + date(detail.time)} close={() => detail = undefined} z={30}>
+    <div class="portfolio-layout">
+      <div class="context">
+        <div><small>{t(detail.sent ? 'Sent' : 'Received')}</small>
+          <b class:credit={!detail.sent}>{detail.amount} {asset.unit}</b>
+        </div>
+        <small>{asset.chain === solana && detail.finalized ? 'Finalized' : 'Confirmed'}</small>
+        {#if detail.fee}<div><small>Network fee</small>{detail.fee} {asset.unit}</div>{/if}
+      </div>
+      <div class="asset-actions">
+        {#if detail.peer}<div><small>{detail.sent ? 'To' : 'From'}</small><code>{detail.peer}</code></div>{/if}
+        <div><small>Transaction ID</small><code>{detail.hash}</code></div>
+      </div>
+    </div>
   </Modal>
 {/if}
 {#if tab === undefined || mode === 'send' || mode === 'receive' || mode === 'review'}
@@ -355,7 +428,7 @@
         }}/>
       <div class="sources">
         <p>Estimates use CoinGecko and the latest ORN/SOL trade within 24 hours. Totals exclude unpriced assets, unavailable balances and staked ORN. Bitcoin includes confirmed funds only.</p>
-        <p>Balances cover supported tokens. This view checks public addresses with Blockstream, PublicNode and Orien’s Solana relay.</p>
+        <p>Balances use Blockstream, PublicNode and Orien’s Solana relay. Activity also checks public addresses with Blockscout, Routescan, Binplorer or SQD.</p>
       </div>
     {:else}
       <div class="asset-actions">
@@ -432,6 +505,11 @@
   .sources { padding-top: 16px; border-top: 1px solid var(--stroke); gap: 12px; }
   .asset-actions .action { min-height: 40px; border-radius: 10px; }
   .list { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .history-footer { display: grid; justify-items: center; gap: 8px; padding: 12px 0 18px; text-align: center; }
+  .history-footer .action { min-height: 38px; }
+  .credit { color: var(--good); }
+  .holding span:last-child { margin-left: auto; text-align: right; overflow-wrap: anywhere; }
+  .context b { overflow-wrap: anywhere; }
   .holding { min-height: 56px; text-align: left; padding: 7px 4px; font-weight: 570; border-bottom: 1px solid var(--stroke); }
   .holding:hover, .holding:focus-visible { background: color-mix(in srgb, var(--ink) 4%, transparent); }
   p, small { display: block; margin: 0; color: var(--dim); font-size: 12px; font-weight: 440; line-height: 1.5; }

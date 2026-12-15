@@ -1,5 +1,7 @@
 <script lang="ts">
   import CurrencyTabs from '../home/CurrencyTabs.svelte';
+  import { SolanaPages } from '../activity/solanaPages.svelte.ts';
+  import SolanaMore from '../activity/SolanaMore.svelte';
   import Portfolio from '../home/Portfolio.svelte';
   // The iPhone app, designed for the phone instead of squeezed from the
   // desktop: one job per screen, a tab bar in thumb reach, the wallet as a
@@ -96,7 +98,10 @@
   const canSend = $derived(!!controls?.payments && !!snapshot.payment &&
     (asset.unit === 'ORN' || !!controls.payments.transfers));
   const pending = $derived(asset.unit === 'ORN' && canSend && !!snapshot.payment?.pending);
-  const rows = $derived(indexActivity(asset.entries, settings.hidden ? undefined : snapshot.contacts));
+  const cursor = $derived(asset.next);
+  const activeUnit = $derived(asset.unit);
+  const older = $derived(new SolanaPages(owner, activeUnit, cursor));
+  const rows = $derived(indexActivity(older.entries.length ? [...asset.entries, ...older.entries] : asset.entries, settings.hidden ? undefined : snapshot.contacts));
   let filter = $state<Filter>('All');
   let party = $state<string>();
   const filtered = $derived(settings.hidden ? [] : rows.filter(row =>
@@ -447,8 +452,9 @@
               <button class="action more" onclick={() => limit += pageSize}>{t('Show more')}</button>
             {/if}
           {:else}
-            <div class="empty"><History size={23}/>{t(asset.notice ? 'Not available' : party || filter !== 'All' ? 'No results' : 'No payments yet')}</div>
+            <div class="empty"><History size={23}/>{t(asset.notice ? 'Not available' : party || filter !== 'All' || older.next ? 'No results' : 'No payments yet')}</div>
           {/if}
+          {#if !settings.hidden && limit >= filtered.length}<SolanaMore pages={older} client={controls?.portfolio}/>{/if}
         </section>
         {/if}
         </div>

@@ -8272,7 +8272,7 @@
     if (chipGlyph && chipGlyph.classList.contains("sol") !== preview) chipGlyph.outerHTML = walletGlyph(preview ? "SOL" : "ORN");
     $("home").classList.toggle("asset-devnet", preview);
     $("solana-recent").hidden = !preview;
-    $("solana-all").hidden = !preview || !solAll.length;
+    $("solana-all").hidden = !preview || (!solAll.length && !devnetAssets.history?.next);
     if (preview) paintDevnetHistory();
     $("asset-network-label").textContent = preview && solTest ? solNetName() : "Balance";
     $("asset-unit").hidden = preview && !phone;
@@ -8392,7 +8392,7 @@
     // A conversion appears on both sides. Keep unidentified network events on SOL.
     const sorted = combined.filter(row => row.received || row.pending === "swap" || (row.asset || "SOL") === walletAsset).sort((a, b) => (b.time || 0) - (a.time || 0));
     solAll = sorted;
-    $("solana-all").hidden = walletAsset === "ORN" || !sorted.length;
+    $("solana-all").hidden = walletAsset === "ORN" || (!sorted.length && !history?.next);
     const solRow = (entry, when) => {
       if (entry.received || entry.pending === "swap") {
         const amounts = entry.received
@@ -8423,7 +8423,7 @@
     let note = "";
     if (unavailable) note = rows ? "Some activity could not be refreshed." : "Couldn’t load Solana activity.";
     else if (!history) note = state.locked ? "Unlock Solana to view activity." : state.error ? "Couldn’t load Solana activity." : "Loading…";
-    else if (!rows) note = "No Solana transactions yet";
+    else if (!rows) note = history.next ? "No payments in this range" : "No Solana transactions yet";
     const retry = unavailable && !state.historyBusy ? '<button type="button" class="link" data-sol-retry>Try again</button>' : "";
     const html = rows + (note ? `<div class="empty"><span>${note}</span> ${retry}</div>` : "");
     if (html !== lastHistoryHTML) {
@@ -8438,7 +8438,7 @@
   const solCacheKey = (address) => `sol-cache:${solTest ? "devnet" : "mainnet"}:${address}`;
   function saveSolCache(state) {
     if (!state.address) return;
-    try { localStorage.setItem(solCacheKey(state.address), JSON.stringify({ balances: state.balances, history: state.history?.incomplete ? null : state.history })); } catch {}
+    try { localStorage.setItem(solCacheKey(state.address), JSON.stringify({ balances: state.balances, history: state.history?.incomplete ? null : (state.recentHistory || state.history) })); } catch {}
   }
   function restoreSolCache(state) {
     if (!state.address || (state.balances && state.history)) return;
@@ -8458,6 +8458,26 @@
       if ([...seen()].some(signature => !known.has(signature))) return;
     }
   }
+  async function olderSolana(state) {
+    const history = state.history;
+    if (!history?.next || state.olderBusy) return;
+    state.olderBusy = true;
+    state.olderError = false;
+    renderAll();
+    try {
+      const page = await invoke("solana_devnet_history", { address: state.address, before: history.next });
+      if (state !== devnetAssets || state.history !== history) return;
+      const known = new Set(history.rows.map(row => row.signature));
+      history.rows.push(...page.rows.filter(row => !known.has(row.signature)));
+      history.next = page.next;
+      history.incomplete ||= page.incomplete;
+    } catch {
+      state.olderError = true;
+    } finally {
+      state.olderBusy = false;
+      if (state === devnetAssets && walletAsset !== "ORN") paintDevnetHistory();
+    }
+  }
   async function loadDevnetHistory(state) {
     if (!state.address || state.historyBusy) return;
     state.historyBusy = true;
@@ -8475,10 +8495,19 @@
       for (const row of result.rows) {
         if (row.asset || row.failed) state.trackedTransactions.delete(row.signature);
       }
+      const previous = state.history;
+      state.recentHistory = { ...result, rows: result.rows.slice() };
       state.history = result;
       state.historyAt = Date.now();
       state.historyError = false;
       if (!result.incomplete) saveSolCache(state);
+      // Keep older pages in memory only, while the latest page overlaps.
+      const known = new Set(result.rows.map(row => row.signature));
+      if (previous?.rows.some(row => known.has(row.signature)) && previous.rows.length > result.rows.length) {
+        result.rows.push(...previous.rows.filter(row => !known.has(row.signature)));
+        result.next = previous.next;
+        result.incomplete ||= previous.incomplete;
+      }
     } catch {
       state.historyError = true;
     } finally {
@@ -13409,6 +13438,11 @@
         group.push(solRowOf(e, (x) => clock(x.time)));
       }
       flush();
+      if (devnetAssets.history?.next) {
+        const label = devnetAssets.olderBusy ? "Loading…" : devnetAssets.olderError ? "Try again" : "Load older activity";
+        html += `<button type="button" class="link" data-sol-older ${devnetAssets.olderBusy ? "disabled" : ""}>${label}</button>`;
+      }
+      if (devnetAssets.history?.incomplete) html += '<div class="empty">Some activity could not be refreshed.</div>';
       $("all-activity").innerHTML = html || '<div class="empty">No Solana transactions yet</div>';
       return;
     }
@@ -23380,6 +23414,7 @@
     if (e.target.closest(".tx[data-sk-own]")) { openStaking("own"); return; }
     const v = e.target.closest(".tx[data-sk-v]");
     if (v) openStaking(skBehind(v.dataset.skV) || !(sk.now && sk.now.behind.length) ? "mine" : "all");
+    if (actSol && e.target.closest("[data-sol-older]")) return olderSolana(devnetAssets);
     const sol = e.target.closest(".tx[data-sol-tx]");
     if (sol) openSolanaExplorer("tx", sol.dataset.solTx);
   });

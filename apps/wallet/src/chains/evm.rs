@@ -137,7 +137,7 @@ impl Network {
         );
         Ok(())
     }
-    fn contract(&self, unit: &str) -> Result<Option<&'static str>> {
+    pub(super) fn contract(&self, unit: &str) -> Result<Option<&'static str>> {
         match unit {
             "USDC" if self.usdc.is_some() => Ok(self.usdc),
             "USDT" if self.id == 1 => Ok(Some(USDT)),

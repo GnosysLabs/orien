@@ -32,6 +32,7 @@ macro_rules! ensure {
 }
 mod btc;
 mod evm;
+mod history;
 
 fn client() -> &'static ureq::Agent {
     static HTTP: OnceLock<ureq::Agent> = OnceLock::new();
@@ -147,6 +148,11 @@ pub enum Request {
     Setup,
     Prices,
     SolanaUsdt,
+    History {
+        chain: i64,
+        unit: String,
+        cursor: Option<String>,
+    },
     Balances {
         chain: u64,
     },
@@ -241,6 +247,10 @@ pub fn run(host: &impl Host, generation: u64, owner: &str, request: Request) -> 
     let record = |chain: u64| records.join(chain.to_string());
     match request {
         Request::Prices => prices(),
+        Request::History { chain, unit, cursor } => {
+            let page = history::read(host, addresses, chain, &unit, cursor.as_deref())?;
+            Ok(json!(page))
+        }
         Request::SolanaUsdt => {
             use orien_swap::solana::{self, Solana};
             let address = host.solana_address().ok_or(SETUP)?;

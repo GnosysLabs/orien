@@ -103,6 +103,7 @@ pub struct ActivityRow {
 #[derive(Serialize)]
 pub struct DevnetHistory {
     rows: Vec<ActivityRow>,
+    next: Option<String>,
     incomplete: bool,
 }
 
@@ -128,14 +129,14 @@ pub async fn solana_devnet_transaction_activity(address: String, signature: Stri
 }
 
 #[tauri::command]
-pub async fn solana_devnet_history(address: String) -> Result<DevnetHistory, String> {
+pub async fn solana_devnet_history(address: String, before: Option<String>) -> Result<DevnetHistory, String> {
     let owner = solana::address(&address).map_err(|error| error.to_string())?;
     tauri::async_runtime::spawn_blocking(move || {
         let network = crate::solswaps::network();
         let mint = solana::address(network.usdc).expect("valid USDC mint");
-        let history = network.recent_history(&owner, &mint).map_err(|error| error.to_string())?;
+        let history = network.history_before(&owner, &mint, before.as_deref()).map_err(|error| error.to_string())?;
         let rows = history.entries.into_iter().map(activity_row).collect();
-        Ok(DevnetHistory { rows, incomplete: history.incomplete })
+        Ok(DevnetHistory { rows, next: history.next, incomplete: history.incomplete })
     }).await.map_err(|error| error.to_string())?
 }
 

@@ -44,6 +44,7 @@ export type Unit = 'ORN' | 'SOL' | 'USDC';
 export interface Asset {
   unit: Unit;
   incomplete?: boolean;
+  next?: string | null;
   /** Still being read: show a loader, not old or empty activity. */
   loading?: boolean;
   notice?: string;

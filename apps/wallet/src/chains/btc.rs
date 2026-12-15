@@ -26,7 +26,7 @@ pub fn validate(raw: &str) -> Result<Address> {
         .and_then(|a| a.require_network(Network::Bitcoin).ok())
         .ok_or_else(|| "Enter a Bitcoin mainnet address.".into())
 }
-fn get(path: &str) -> Result<ureq::Response> {
+pub(super) fn get(path: &str) -> Result<ureq::Response> {
     client()
         .get(&format!("{API}/{path}"))
         .call()
