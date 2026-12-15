@@ -1,5 +1,7 @@
 //! SOL and USDC transfers for the wallet's built-in Solana account.
 
+#[path = "solana_send/conversion.rs"]
+mod conversion;
 #[path = "solana_swap.rs"]
 pub mod swap;
 

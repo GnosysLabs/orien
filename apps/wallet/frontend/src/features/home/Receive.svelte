@@ -9,13 +9,13 @@
   import Mark from '../../components/Mark.svelte';
   import { display } from '../../preferences.svelte.ts';
   import type { Unit } from '../../services/wallet.ts';
-  import { assets } from './panels.ts';
+  import { assets, networkOf } from './panels.ts';
 
   let { unit, name, icon, address }: {
     unit: Unit; name: string; icon?: string | null; address?: string | null;
   } = $props();
   const { t } = display();
-  const network = $derived(unit === 'ORN' ? 'ORN' : 'SOL');
+  const network = $derived(networkOf(unit));
   const sample = $derived(import.meta.env.MODE !== 'desktop' && address?.startsWith('sample-'));
   const destination = $derived(address && (sample || (unit === 'ORN'
     ? /^[a-f0-9]{64}$/.test(address)
@@ -89,6 +89,9 @@
 
 <div class="line"><span>{t('Your wallet')}</span><strong>{#if icon}<span aria-hidden="true">{icon}</span>{:else}<Wallet size={15}/>{/if}{name}</strong></div>
 <div class="line"><span>{t('Network')}</span><strong><Mark unit={network}/>{assets[network]}</strong></div>
+{#if network === 'SOL'}
+  <div class="line"><span>{t('Currency')}</span><strong><Mark {unit}/>{unit}</strong></div>
+{/if}
 {#if destination}
   <div class="address">
     {#if qr && !qrFailed}
@@ -116,7 +119,7 @@
 {:else}
   <div class="empty">
     <Mark unit={network} size={25}/>
-    <p>{network === 'SOL' ? 'No public Solana address is saved for this wallet. Open Solana in Orien Wallet 1.x, then refresh here.' : t('Not available')}</p>
+    <p>{network === 'SOL' ? 'Choose Send or Swap to set up this wallet’s Solana address.' : t('Not available')}</p>
   </div>
 {/if}
 

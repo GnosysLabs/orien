@@ -81,7 +81,24 @@ export interface TransferReceipt {
   signature: string;
   state: 'pending' | 'confirmed' | 'finalized' | 'failed' | 'expired';
 }
+export interface SwapQuote {
+  id: number;
+  pay: string;
+  receive: string;
+  minimum: string;
+  fee: string;
+  deposit: string;
+}
+
+export interface Swaps {
+  max(owner: string, asset: SolanaUnit): Promise<string>;
+  quote(owner: string, asset: SolanaUnit, amount: string): Promise<SwapQuote>;
+  approve(owner: string, id: number): Promise<TransferReceipt>;
+  status(owner: string): Promise<TransferReceipt | null>;
+}
+
 export interface Transfers {
+  swap?: Swaps;
   setup(owner: string): Promise<void>;
   quote(owner: string, asset: SolanaUnit, to: string, amount: string | null): Promise<TransferQuote>;
   send(owner: string, id: number): Promise<TransferReceipt>;

@@ -6,6 +6,10 @@
   // Workspace; everything below the shell (feed, chats, explorer, staking,
   // settings) is the same screens, filling the phone.
   import { onDestroy, onMount, tick, untrack, type Snippet } from 'svelte';
+  import SolanaSwap from '../home/SolanaSwap.svelte';
+  import SolanaAssets from '../home/SolanaAssets.svelte';
+  import { networkOf } from '../home/panels.ts';
+  import ArrowRightLeft from '@lucide/svelte/icons/arrow-right-left';
   import ArrowDownLeft from '@lucide/svelte/icons/arrow-down-left';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
   import Bell from '@lucide/svelte/icons/bell';
@@ -79,6 +83,10 @@
     ...(snapshot.otherAssets ?? []),
   ]);
   const asset = $derived(choices.find(a => a.unit === unit) ?? choices[0]!);
+  let swapping = $state(false);
+  const transfers = $derived(controls?.payments?.transfers);
+  const canSwap = $derived(asset.unit !== 'ORN' && !!transfers?.swap);
+  $effect(() => { if (!canSwap || settings.hidden) swapping = false; });
   const canSend = $derived(!!controls?.payments && !!snapshot.payment &&
     (asset.unit === 'ORN' || !!controls.payments.transfers));
   const pending = $derived(asset.unit === 'ORN' && canSend && !!snapshot.payment?.pending);
@@ -284,7 +292,15 @@
   {/if}
 {/snippet}
 
-<div class="phone-app" bind:this={shell}>
+{#if swapping && transfers?.swap && asset.unit !== 'ORN' && !settings.hidden}
+  {#key owner}
+    <SolanaSwap {owner} initial={asset.unit} {choices} client={transfers.swap}
+      setup={snapshot.solanaAddress ? undefined : () => transfers!.setup(owner)}
+      openLink={controls?.community ? url => controls!.community!.request(null, { kind: 'open', url }) : undefined}
+      {refreshWallet} close={() => swapping = false}/>
+  {/key}
+{/if}
+<div class="phone-app" bind:this={shell} inert={swapping}>
   {#if mailbox.notice && !sending}
     {@const notice = mailbox.notice}
     <button class="action message-alert" onclick={() => openMessages(notice)}><Bell size={14}/>{t('New message')}</button>
@@ -338,13 +354,16 @@
             {/if}
           </div>
           {#if choices.length > 1}
-            <div class="segmented" role="tablist" aria-label={t('Currency')}>
-              {#each choices as choice (choice.unit)}
-                <button role="tab" aria-selected={unit === choice.unit} onclick={() => changeUnit(choice.unit)}>
-                  <Mark unit={choice.unit} size={15}/>{choice.unit}
+            <div class="segmented" role="tablist" aria-label={t('Wallet networks')}>
+              {#each choices.filter(a => networkOf(a.unit) === a.unit) as choice (choice.unit)}
+                <button role="tab" aria-selected={networkOf(asset.unit) === choice.unit} onclick={() => { if (networkOf(asset.unit) !== choice.unit) changeUnit(choice.unit); }}>
+                  <Mark unit={choice.unit} size={15}/>{choice.unit === 'SOL' ? 'Solana' : choice.unit}
                 </button>
               {/each}
             </div>
+          {/if}
+          {#if networkOf(asset.unit) === 'SOL'}
+            <SolanaAssets {choices} active={asset.unit} change={changeUnit}/>
           {/if}
         </section>
 
@@ -358,9 +377,15 @@
           <button onclick={() => openPanel('Contacts')}>
             <span class="disc"><BookUser size={21}/></span>{t('Contacts')}
           </button>
-          <button disabled={!controls?.staking} onclick={() => open('Staking')}>
-            <span class="disc"><ShieldUser size={21}/></span>{t('Staking')}
-          </button>
+          {#if canSwap}
+            <button disabled={settings.hidden} onclick={() => swapping = true}>
+              <span class="disc"><ArrowRightLeft size={21}/></span>{t('Swap')}
+            </button>
+          {:else}
+            <button disabled={!controls?.staking} onclick={() => open('Staking')}>
+              <span class="disc"><ShieldUser size={21}/></span>{t('Staking')}
+            </button>
+          {/if}
         </nav>
 
         <section class="activity" aria-labelledby="phone-activity-title">

@@ -6,6 +6,9 @@ use tauri::AppHandle;
 
 include!("../../../src/solana_send/transfer.rs");
 
+#[path = "../../../src/solana_send/conversion.rs"]
+mod conversion;
+
 fn receipt_path(dir: &Path, owner: &str) -> PathBuf {
     dir.join("solana-sends-v1").join(owner)
 }
@@ -16,14 +19,27 @@ struct Review {
     quote: DevnetQuote,
 }
 
+static SWAP: Mutex<Option<(u64, conversion::Review)>> = Mutex::new(None);
+const EXPIRED: &str = "Your quote expired. Review the current rate to continue.";
 static REVIEW: Mutex<Option<Review>> = Mutex::new(None);
 const AGAIN: &str = "This quote expired. Review the payment again.";
-const CHANGED: &str = "The wallet changed. Open Send again.";
+const CHANGED: &str = "The wallet changed. Review the transaction again.";
 
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Request {
     Setup,
+    SwapMax {
+        asset: SendAsset,
+    },
+    SwapQuote {
+        asset: SendAsset,
+        amount: String,
+    },
+    SwapApprove {
+        id: u64,
+    },
+    SwapStatus,
     Quote {
         asset: SendAsset,
         to: String,
@@ -44,10 +60,14 @@ pub async fn transfer(
 ) -> Result<serde_json::Value, String> {
     check_session(app.clone(), generation)?;
     let task = app.clone();
+    let failure = match &request {
+        Request::SwapApprove { .. } => "Check the swap status in Swap before trying again.",
+        _ => "Check the transfer status in Send before trying again.",
+    };
     let result =
         tauri::async_runtime::spawn_blocking(move || run(task, generation, owner, request))
             .await
-            .map_err(|_| "Check the transfer status in Send before trying again.")?;
+            .map_err(|_| failure)?;
     check_session(app, generation)?;
     result
 }
@@ -64,7 +84,89 @@ fn run(
     let profile = payments::current(&app, generation, &owner)?;
     let network = Solana::mainnet().first_answer();
     let record = receipt_path(&profile.root, &owner);
+    let swap_record = conversion::record(&profile.root, &owner, false);
+    let payer = || {
+        let address = profile
+            .solana_address()
+            .ok_or("Set up Solana for this wallet first.")?;
+        solana::address(&address).map_err(|error| error.to_string())
+    };
     match request {
+        Request::SwapStatus => {
+            if !swap_record.exists() {
+                return Ok(serde_json::Value::Null);
+            }
+            let _writer = payments::writer(&profile)?;
+            Ok(serde_json::json!(refresh_receipt(&network, &swap_record)?))
+        }
+        Request::SwapMax { asset } => {
+            crate::session(&app).check_payment(generation, &owner)?;
+            Ok(serde_json::json!(conversion::maximum(
+                &network,
+                payer()?,
+                asset
+            )?))
+        }
+        Request::SwapQuote { asset, amount } => {
+            crate::session(&app).check_payment(generation, &owner)?;
+            let _writer = payments::writer(&profile)?;
+            let mut swap = SWAP.lock().map_err(|_| EXPIRED)?;
+            *swap = None;
+            conversion::ready(&network, &swap_record)?;
+            let plan = conversion::prepare(&network, payer()?, owner, asset, &amount, false)?;
+            crate::session(&app).check_payment(generation, &plan.owner)?;
+            let quote = serde_json::json!(plan.quote);
+            *swap = Some((generation, plan));
+            Ok(quote)
+        }
+        Request::SwapApprove { id } => {
+            crate::session(&app).check_payment(generation, &owner)?;
+            let _writer = payments::writer(&profile)?;
+            let (_, plan) = SWAP
+                .lock()
+                .map_err(|_| EXPIRED)?
+                .take()
+                .filter(|(g, p)| *g == generation && p.owner == owner && p.quote.id == id)
+                .ok_or(EXPIRED)?;
+            conversion::ready(&network, &swap_record)?;
+            if plan.payer != payer()? {
+                return Err(CHANGED.into());
+            }
+            plan.valid(&network).map_err(|_| EXPIRED)?;
+            let q = &plan.quote;
+            let prompt = format!(
+                "swap {} for about {} (minimum {}) via Jupiter from {} with a fee of {} and a USDC account deposit of {}",
+                q.pay,
+                q.receive,
+                q.minimum,
+                solana::text(&plan.payer),
+                q.fee,
+                q.deposit
+            );
+            crate::session(&app).check_payment(generation, &owner)?;
+            authenticate(&prompt).map_err(|_| "Swap approval cancelled.")?;
+            crate::session(&app).check_payment(generation, &owner)?;
+            let wallet = payments::open_wallet(&app, generation, &profile, &prompt)?;
+            let signer = Keypair::from_secret(&wallet.solana_devnet_secret());
+            drop(wallet);
+            plan.valid(&network).map_err(|_| EXPIRED)?;
+            let current = payments::current(&app, generation, &owner)?;
+            if current.file != profile.file
+                || current.solana_address() != Some(solana::text(&plan.payer))
+                || signer.pubkey() != plan.payer
+            {
+                return Err(CHANGED.into());
+            }
+            payments::available(&profile.file)?;
+            crate::session(&app).check_payment(generation, &owner)?;
+            let wire = plan.signed(&signer).map_err(|_| EXPIRED)?;
+            crate::session(&app).check_payment(generation, &owner)?;
+            Ok(serde_json::json!(plan.broadcast(
+                &network,
+                &swap_record,
+                &wire
+            )?))
+        }
         Request::Setup => {
             if profile.solana_address().is_none() {
                 let _writer = payments::writer(&profile)?;

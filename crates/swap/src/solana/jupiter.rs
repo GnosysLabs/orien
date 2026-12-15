@@ -78,6 +78,16 @@ fn agent() -> ureq::Agent {
     ureq::AgentBuilder::new().timeout(Duration::from_secs(20)).user_agent("orien-wallet").build()
 }
 
+fn check_quote(found: &Value, input: &str, output: &str, amount: u64) -> Result<(u64, u64)> {
+    let number = |key: &str| found[key].as_str().and_then(|n| n.parse::<u64>().ok()).with_context(|| format!("The swap quote has no {key}."));
+    let (out, minimum) = (number("outAmount")?, number("otherAmountThreshold")?);
+    anyhow::ensure!(number("inAmount")? == amount && found["swapMode"] == "ExactIn", "The swap quote doesn't match the amount.");
+    anyhow::ensure!(found["inputMint"] == input && found["outputMint"] == output, "The swap quote uses a different token.");
+    let floor = u128::from(out) * u128::from(10_000 - SLIPPAGE_BPS) / 10_000;
+    anyhow::ensure!(minimum > 0 && minimum <= out && u128::from(minimum) >= floor, "The swap quote is invalid.");
+    Ok((out, minimum))
+}
+
 /// A quote for paying `amount` (lamports, or USDC's millionths), signed into
 /// a transaction that has been simulated and checked.
 pub fn quote(network: &Solana, payer: Pubkey, sol_in: bool, amount: u64) -> Result<Swap> {
@@ -99,10 +109,7 @@ pub fn quote(network: &Solana, payer: Pubkey, sol_in: bool, amount: u64) -> Resu
             other => anyhow!("Couldn't reach the swap service. Try again in a moment. ({other})"),
         })?
         .into_json()?;
-    let number = |key: &str| found[key].as_str().and_then(|n| n.parse::<u64>().ok()).with_context(|| format!("The swap quote has no {key}."));
-    let (out, minimum) = (number("outAmount")?, number("otherAmountThreshold")?);
-    anyhow::ensure!(number("inAmount")? == amount && found["swapMode"] == "ExactIn", "The swap quote doesn't match the amount.");
-    anyhow::ensure!(minimum > 0 && minimum <= out, "The swap quote is invalid.");
+    let (out, minimum) = check_quote(&found, input, output, amount)?;
 
     let built: Value = agent()
         .post(BUILD)
@@ -156,12 +163,23 @@ pub fn quote(network: &Solana, payer: Pubkey, sol_in: bool, amount: u64) -> Resu
     let (sol_change, usdc_change) = (sol_after - sol_before, usdc_after - usdc_before);
     // The network fee, as Solana's own simulation counts it; the deposit is
     // a new USDC account's, kept in this wallet's own account.
-    let fee = i128::from(value["fee"].as_u64().unwrap_or(5_000));
+    // Older RPC nodes omit the simulated fee. Price the exact versioned
+    // message instead of assuming a base fee and ignoring priority fees.
+    let fee = match value["fee"].as_u64() {
+        Some(fee) => fee,
+        None => network.first(|rpc| {
+            let encoded = STANDARD.encode(&wire[message.clone()]);
+            let result = rpc.call("getFeeForMessage", json!([encoded, {"commitment":"confirmed"}]), None)?;
+            result["value"].as_u64().context("Solana could not quote the swap fee.")
+        })?,
+    };
+    let fee = i128::from(fee);
+    anyhow::ensure!(fee <= MAX_FEES, "The swap fee is too high. Refused.");
     let deposit = if sol_in && usdc_existing.is_none() { i128::from(network.rent(165)?) } else { 0 };
     let amount = i128::from(amount);
     if sol_in {
         anyhow::ensure!(usdc_change >= i128::from(minimum), "The swap would give less USDC than quoted. Refused.");
-        anyhow::ensure!(-sol_change >= amount && -sol_change <= amount + deposit + fee.max(MAX_FEES), "The swap would take more SOL than shown. Refused.");
+        anyhow::ensure!(-sol_change >= amount && -sol_change <= amount + deposit + fee, "The swap would take more SOL than shown. Refused.");
     } else {
         anyhow::ensure!(-usdc_change == amount, "The swap would take a different amount of USDC. Refused.");
         anyhow::ensure!(sol_change + fee >= i128::from(minimum), "The swap would give less SOL than quoted. Refused.");
@@ -182,6 +200,18 @@ pub fn quote(network: &Solana, payer: Pubkey, sol_in: bool, amount: u64) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn swap_quotes_bind_the_pair_amount_and_minimum() {
+        let quote = json!({"inputMint":"a", "outputMint":"b", "swapMode":"ExactIn",
+            "inAmount":"123", "outAmount":"10000", "otherAmountThreshold":"9950"});
+        assert_eq!(check_quote(&quote, "a", "b", 123).unwrap(), (10000, 9950));
+        assert!(check_quote(&quote, "b", "a", 123).is_err());
+        assert!(check_quote(&quote, "a", "b", 124).is_err());
+        let mut low = quote;
+        low["otherAmountThreshold"] = json!("9949");
+        assert!(check_quote(&low, "a", "b", 123).is_err());
+    }
 
     #[test]
     fn signs_only_a_transaction_this_wallet_alone_pays_for() {
