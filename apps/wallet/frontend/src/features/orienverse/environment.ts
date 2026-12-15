@@ -1,0 +1,332 @@
+import { type paint, bark, wood, cream, red, lite, leaf, ink } from './paint.ts';
+import { type Period, type Walker, type Layout, W, H, river, width, dice, turnSeconds } from './world.ts';
+const { sin, cos, abs, hypot, PI, floor, max } = Math;
+const colors = ['#ff7763', '#ffc147', '#68efe8', '#ffa0c8'];
+type Inside = (x: number, y: number, margin?: number) => boolean;
+export function environment(pen: ReturnType<typeof paint>, map: Layout, inside: Inside) {
+  const { box, line, disk } = pen;
+  const dock = map.nodes.filter((n) => n.tag === 'fish')[1]!;
+  const { r } = dice(2533);
+  const wildlife = Array.from({ length: 92 }, () => ({ x: r(W), y: r(H), phase: r(200) }));
+  function ground(period: Period, time: number, people: Walker[]) {
+    const { season, event, weather } = period;
+    for (const p of people) {
+      const { x, y } = p.home;
+      if (inside(x, y)) {
+        // Each garden grows on its own cycle, even with the map closed.
+        box(x - 29, y - 3, 18, 6, bark);
+        box(x - 28, y - 2, 16, 4, '#9a5539');
+        for (let j = 0; j < 3; j++) {
+          const height = 2 + ((floor(time / turnSeconds) + p.resident.seed + j * 2) % 7);
+          const u = x - 26 + 6 * j;
+          if (season === 'winter') {
+            disk(u, y - 3, 3, 1, '#fff');
+            continue;
+          }
+          box(u, y - height, 1, height, leaf);
+          box(u - 2, y - height + 1, 2, 2, '#63ba35');
+          box(u + 1, y - height + 2, 2, 1, leaf);
+          if (height > 4) {
+            disk(u, y - height - 1, 1.7, 1.7, colors[(p.resident.seed + j) % 4]!);
+            box(u, y - height - 1, 1, 1, cream);
+          }
+        }
+        if (p.plan?.kind === 'birthday') {
+          for (let i = 0; i < 3; i++) {
+            const u = x + 18 + i * 6 + sin(time + i) * 2,
+              v = y - 29 - (i % 2) * 6 + cos(time + i);
+            line(x + 21, y, u, v, cream);
+            disk(u, v, 4, 5, colors[i]!);
+            box(u - 2, v - 3, 1, 2, '#fff');
+          }
+          box(x + 14, y - 6, 12, 6, '#cb5772');
+          box(x + 14, y - 7, 12, 3, cream);
+          box(x + 20, y - 11, 1, 4, red);
+          disk(x + 20, y - 12, 1, 1, lite);
+        }
+      }
+      if (!p.door || !inside(p.n.x, p.n.y)) continue;
+      const u = p.n.x,
+        v = p.n.y - 7;
+      if (!p.indoors) {
+        disk(u, v, 12, 5, '#ffc76060');
+        box(u - 5, v - 14, 10, 14, '#ffca5e');
+        box(u - 5, v - 14, 10, 9, cream);
+        box(u - 5, v - 14, 3, 14, bark);
+      } else if (p.plan?.kind === 'sleep') {
+        for (let i = 0; i < 2; i++) {
+          const h = (time * 4 + i * 8) % 16;
+          const a = u + 17 + h / 2,
+            b = v - 37 - h;
+          box(a, b, 4, 1, ink);
+          line(a + 3, b, a, b + 3, ink);
+          box(a, b + 3, 4, 1, ink);
+        }
+      }
+    }
+    // React to nearby footsteps without depending on which camera is watching.
+    for (const [i, { x, y, phase }] of wildlife.entries()) {
+      if (!inside(x, y, 90) || abs(x - river(y)) < width(y) + 23) continue;
+      const t = time + phase;
+      let a = x + 12 * sin(t * 0.54),
+        b = y + 6 * cos(t * 0.81);
+      let flight = 0;
+      for (const p of people) if (!p.indoors) flight = max(flight, 1 - hypot(a - p.pos.x, b - p.pos.y) / 34);
+      if (i % 4 === 0) {
+        if (weather === 'storm') continue;
+        const side = sin(phase) > 0 ? 1 : -1;
+        a += side * flight * 17;
+        b -= flight * 10;
+        disk(a, b, 5, 1, '#38453e55');
+        b -= abs(sin(t * 4)) * 3;
+        disk(a, b - 3, 4, 3, '#b47752');
+        disk(a - side * 4, b - 3, 2, 2, cream);
+        disk(a + side * 3, b - 5, 2, 2, '#df996b');
+        for (const j of [1, 3]) box(a + j * side, b - 11, 1.5, 5, bark);
+        box(a + side * 4, b - 6, 1, 1, ink);
+      } else if (i % 4 === 1) {
+        a += sin(t * 0.28) * 40;
+        b -= flight * 23;
+        const wing = 2 * sin(t * 8);
+        for (const s of [-1, 1]) line(a, b, a + s * 4, b - wing, ink);
+        box(a, b, 2, 1, cream);
+      } else if (season !== 'winter' && weather !== 'storm' && weather !== 'rain') {
+        b -= 16 * flight;
+        const wing = 1 + sin(t * 11) * 0.8;
+        for (const s of [-1, 1]) disk(a + s * wing, b, wing * 0.7, 1.4, i % 2 ? cream : '#e898ff');
+        box(a, b, 1, 2, ink);
+      }
+    }
+    if (!event) return;
+    const { x, y } = event === 'derby' ? dock : map.green;
+    if (!inside(x, y, 120)) return;
+    if (event === 'festival' || event === 'derby') {
+      const start = event === 'derby' ? x - 78 : x - 48;
+      const end = start + 96;
+      const height = event === 'festival' ? 65 : 54;
+      for (const u of [start, end]) {
+        box(u - 1, y - height - 1, 3, height, bark);
+        box(u, y - height - 2, 1, height, wood);
+        disk(u, y - height - 1, 2, 2, lite);
+      }
+      let v = y - height;
+      for (let i = 1; i <= 8; i++) {
+        const u = start + 12 * i,
+          h = y - height + sin((PI * i) / 8) * 9;
+        line(u - 12, v, u, h, ink);
+        v = h;
+        if (i === 8) break;
+        const color = colors[i % 4]!;
+        if (event === 'derby') {
+          for (let j = 0; j < 6; j++) box(u - 3 + j * 0.5, h + j + 1, 7 - j, 1, color);
+        } else {
+          disk(u, h + 6, 9, 10, '#ffd85035');
+          disk(u, h + 6, 4, 5, color);
+          box(u - 3, h, 7, 2, bark);
+          box(u - 3, h + 10, 7, 2, bark);
+          box(u - 1, h + 3, 3, 6, cream);
+          box(u, h + 12, 1, 3, lite);
+        }
+      }
+    }
+    if (event === 'bonfire') {
+      disk(x, y, 22, 10, '#fa913b44');
+      for (let i = 0; i < 10; i++)
+        disk(x + cos((i * PI) / 5) * 11, y + sin((i * PI) / 5) * 5, 3, 2, i % 2 ? '#987376' : '#6a5360');
+      for (const s of [-1, 1]) line(x + 7 * s, y - 3, x - 7 * s, y + 1, bark, 3);
+      for (let i = -6; i <= 6; i++) {
+        const h = (8 - abs(i)) * (2 + 0.6 * sin(time * 8 + i));
+        box(x + i, y - h, 1, h, '#ff702b');
+        box(x + i, y - h * 0.69, 1, h * 0.69, '#ffc238');
+        box(x + i, y - h * 0.36, 1, h * 0.36, cream);
+      }
+    }
+    if (event === 'merchant') {
+      for (const s of [-1, 1]) {
+        disk(x + 10 * s, y, 5, 5, ink);
+        disk(x + 10 * s, y, 3, 3, wood);
+        disk(x + 10 * s, y, 1, 1, lite);
+        box(x + 13 * s, y - 24, 2, 20, bark);
+      }
+      box(x - 16, y - 12, 33, 9, bark);
+      box(x - 15, y - 10, 31, 6, wood);
+      for (let i = -3; i <= 3; i++) {
+        box(x + i * 5 - 2, y - 27, 5, 8, i % 2 ? red : cream);
+        disk(x + i * 5, y - 20, 2, 2, i % 2 ? red : cream);
+        disk(x + i * 4, y - 13 + sin(time + i), 2, 2, colors[(i + 3) % 4]!);
+      }
+      disk(x, y - 16, 5, 5, '#ffd59c');
+      box(x - 6, y - 20, 13, 3, '#5c416c');
+      for (const s of [-1, 1]) box(x + s * 2, y - 16, 1, 2, ink);
+    }
+    if (event === 'visitor') {
+      const u = x + sin(time * 0.6) * 17,
+        v = y - 10 + cos(time * 2) * 5;
+      disk(u, y, 6, 2, '#31534762');
+      disk(u, v, 15, 15, '#94fff867');
+      for (const s of [-1, 1]) line(u + s * 3, v - 5, u + s * 7, v - 10, '#b4ffef', 2);
+      disk(u, v, 7, 7, '#6ae5cd');
+      disk(u, v - 1, 6, 5, '#dbfff0');
+      for (const s of [-1, 1]) box(u + s * 3, v - 1, 1, 2, '#295b67');
+      disk(u + 1, v - 8, 2, 1, leaf);
+    }
+  }
+  // A thin band of sky above the treetops. Use fractions of the viewport
+  // so zooming in on a cottage never enlarges a distant star.
+  function shootingStars(time: number, left: number, top: number, w: number, h: number) {
+    const unit = Math.min(w / 850, h / 480);
+    const alpha = (color: string, opacity: number) =>
+      color +
+      Math.round(255 * Math.min(1, max(0, opacity)))
+        .toString(16)
+        .padStart(2, '0');
+    const veil = h * 0.36;
+    for (let i = 0; i < 48; i++) {
+      const t = i / 48;
+      box(left, top + veil * t, w + 1, veil / 48, alpha('#101339', 0.87 * (1 - t) ** 1.6));
+    }
+    const field = dice(4217);
+    for (let i = 0; i < 85; i++) {
+      const u = field.random(),
+        v = field.random();
+      const x = left + ((w * u - left * 0.025 + w * 10) % w),
+        y = top + v * h * 0.23;
+      const glow = (1 - v * v) * (0.62 + 0.32 * sin(i + time * 1.6));
+      const color = alpha('#e1ebff', glow);
+      box(x, y, unit * 1.3, unit * 1.3, color);
+      if (i % 13 === 0) {
+        box(x - 1.5 * unit, y, 4 * unit, unit, color);
+        box(x, y - 1.5 * unit, unit, 4 * unit, color);
+      }
+    }
+    // Each streak has a brief bright head and a fine tapered trail.
+    const cycle = floor(time / 1.65);
+    for (let i = cycle - 1; i <= cycle; i++) {
+      const seed = Math.imul(i, 0x45d9f3b);
+      const rng = dice(seed ^ (seed >>> 16));
+      const elapsed = time - i * 1.65 - rng.random() * 0.55;
+      const t = elapsed / (0.57 + rng.random() * 0.38);
+      if (t < 0 || t > 1.4) continue;
+      const x = left + w * (0.33 + rng.random() * 0.64);
+      const y = top + h * (0.008 + rng.random() * 0.057);
+      const dx = (126 + rng.random() * 118) * unit,
+        dy = (38 + rng.random() * 40) * unit;
+      const length = 0.24 + rng.random() * 0.14;
+      const fade = (p: number) => Math.min(1, p * 5, (1 - p) * 3.4);
+      for (let j = 0; j < 48; j++) {
+        const f = j / 48,
+          p = t - f * length;
+        if (p <= 0 || p >= 1) continue;
+        const a = x - p * dx,
+          b = y + p * dy;
+        const brightness = fade(p) * (1 - f) ** 1.8;
+        const thickness = (1.45 - f) * unit;
+        box(a, b, (dx * length) / 48 + unit * 0.3, thickness, alpha('#b8edff', brightness));
+        if (j % 7 === 0) box(a, b + unit * sin(j) * 3, unit, unit, alpha('#ffe9ba', brightness * 0.72));
+      }
+      if (t < 1) {
+        const a = x - t * dx,
+          b = y + t * dy,
+          light = fade(t);
+        for (let j = 1; j <= 3; j++) {
+          const radius = unit * j * 1.8;
+          disk(a, b, radius, radius, alpha('#83daff', light * 0.13));
+        }
+        const c = alpha('#fff9da', light);
+        box(a - unit * 2, b, unit * 5, unit, c);
+        box(a, b - unit * 2, unit, unit * 5, c);
+        box(a - unit * 0.6, b - unit * 0.6, unit * 2.2, unit * 2.2, c);
+      }
+    }
+  }
+  function air(period: Period, time: number, left: number, top: number, w: number, h: number) {
+    const { event, weather, season } = period;
+    const storm = weather === 'storm',
+      rain = storm || weather === 'rain';
+    const cover = (color: string) => box(left, top, w + 1, h + 1, color);
+    if (rain) cover(storm ? '#18204462' : '#33507332');
+    if (weather === 'fog') {
+      cover('#eef8ff35');
+      for (let i = 0; i < 76; i++) {
+        const x = ((i * 371 + time * 7) % (W + 320)) - 160,
+          y = ((i * 257) % H) + 10 * sin(time * 0.2 + i);
+        if (inside(x, y, 150)) disk(x, y, 137, 13, '#f1faff24');
+      }
+    }
+    if (storm && time % 13 < 0.36) {
+      let x = left + w * (0.25 + 0.2 * (floor(time / 13) % 3)),
+        y = top;
+      const random = dice(floor(time / 13));
+      for (let i = 0; i < 8; i++) {
+        const u = x + (i % 2 ? 1 : -1) * (random.r(15) + 3),
+          v = y + h * 0.035;
+        line(x, y, u, v, '#d9d4ff55', 3);
+        line(x, y, u, v, '#e6f8ffda');
+        x = u;
+        y = v;
+      }
+    }
+    if (rain || weather === 'snow' || weather === 'wind') {
+      const snow = weather === 'snow',
+        speed = rain ? 152 : snow ? 19 : 8;
+      const count = storm ? 1900 : rain ? 1250 : snow ? 920 : 300;
+      for (let i = 0; i < count; i++) {
+        const x = ((i * 379 + time * (storm ? 94 : rain ? 48 : snow ? 11 : 82)) % W) + sin(i + time * 2) * (rain ? 0 : 4);
+        const y = ((i * 223 + time * speed) % H) + (rain ? 0 : 4 * cos(i + time * 3));
+        if (!inside(x, y, 8)) continue;
+        if (rain) {
+          line(x, y, x + (storm ? 3 : 1.5), y + 5, '#c9efff99', 0.6);
+          if ((time * 4 + i * 0.31) % 1 < 0.12) box(x + 1, y + 6, 3, 1, '#d4f6ff9a');
+        } else if (snow) {
+          box(x, y, (i % 2) + 1, (i % 2) + 1, '#ffffffce');
+        } else {
+          box(x, y, 3, 1, season === 'autumn' ? '#ff8b31' : season === 'spring' ? '#ffe0da' : '#f5ffbd');
+          box(x + 1, y - 1, 2, 1, '#fcffdbab');
+        }
+      }
+    }
+    if (event === 'bonfire') {
+      const { x, y } = map.green;
+      disk(x, y - 8, 27, 21, '#ffae4630');
+      for (let i = 0; i < 13; i++) {
+        const d = (time * 17 + 7 * i) % 32;
+        box(x + sin(time * 3 + i) * 6, y - 5 - d, 1.3, 1.6, d > 20 ? '#ff9a3b' : cream);
+      }
+    }
+    if (event === 'festival') {
+      for (let i = 1; i < 8; i++) {
+        const u = map.green.x - 48 + i * 12,
+          v = map.green.y - 59 + sin((PI * i) / 8) * 9;
+        disk(u, v, 8, 9, '#ffd76039');
+        disk(u, v, 4, 5, colors[i % 4] + 'b5');
+        box(u - 1, v - 3, 3, 6, cream);
+        box(u, v + 6, 1, 3, lite);
+      }
+    }
+    if (event === 'meteors') shootingStars(time, left, top, w, h);
+    if (event === 'festival') {
+      for (let i = 0; i < 3; i++) {
+        const clock = time * 0.55 + i * 0.43,
+          t = clock % 1;
+        const { r } = dice(Math.imul(floor(clock), 33581) + i * 337);
+        const x = left + w * (0.14 + r(72) / 100),
+          y = top + h * (0.08 + r(28) / 100);
+        if (t < 0.22) {
+          box(x, y + (0.22 - t) * 200, 1.4, 5, cream);
+        } else if (t < 0.87) {
+          const f = (t - 0.22) / 0.65,
+            c = colors[r(4)]!;
+          for (let j = 0; j < 16; j++) {
+            const a = (j * PI) / 8,
+              d = (1 - (1 - f) ** 3) * (j % 2 ? 19 : 32);
+            const u = x + d * cos(a),
+              v = y + d * sin(a) + 15 * f * f;
+            if (f < 0.66) line(u, v, u - 3 * cos(a), v - 3 * sin(a), c);
+            box(u, v, 2 - f, 2 - f, j % 2 ? cream : c);
+          }
+        }
+      }
+    }
+  }
+  return { ground, air, dock };
+}

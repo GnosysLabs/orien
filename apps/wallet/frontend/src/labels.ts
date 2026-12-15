@@ -636,6 +636,10 @@ export const labels = [
   'Home now', 'Away', 'At home', 'Heading home', 'Out for a walk', 'Watering seedlings',
   'Picking daisies', 'Fishing', 'Choosing a peach', 'Visiting the mill', 'Picking up bread',
   'Humming a tune', 'Having a picnic', 'Visiting with {0}', 'another Orien',
+  'Sleeping', 'Taking shelter', 'Playing chase', 'Exchanging gifts', 'Birthday party', 'Traveling merchant',
+  'Fishing tournament', 'Forest visitor', 'Bonfire', 'Lantern festival', 'Meteor shower', 'Close friends',
+  'Spring', 'Summer', 'Autumn', 'Winter', 'Clear skies', 'Wind',
+  'Rain', 'Fog', 'Thunderstorm', 'Snow',
   'Drag to explore. Select an Orien or a house to follow its resident.',
 ] as const;
 

@@ -1,12 +1,49 @@
-import { layout, journeys, river, limit, H, W, type World, type Resident, type Point, type Walker } from './world.ts';
+import { environment } from './environment.ts';
+import {
+  followFrame,
+  localPeriod,
+  turnSeconds,
+  daylight,
+  type Period,
+  layout,
+  journeys,
+  river,
+  limit,
+  H,
+  W,
+  type World,
+  type Resident,
+  type Point,
+  type Walker,
+} from './world.ts';
 import { landscape } from './landscape.ts';
 import { paint, ink, bark, lite, wood, cream } from './paint.ts';
 import { prepare, spritePainter, type Coat } from './sprites.ts';
 
 const { min, max, sin, cos, round: rnd, floor, PI, hypot, abs } = Math;
-export type Selection = { resident: Resident; home: boolean; activity: string; friend?: string; focused: boolean };
+export type Selection = {
+  resident: Resident;
+  home: boolean;
+  activity: string;
+  friend?: string;
+  close?: boolean;
+  focused: boolean;
+};
 export type Target = { plot: number; home: boolean };
-const activities = {
+export const activities = {
+  green: 'Out for a walk',
+  sleep: 'Sleeping',
+  shelter: 'Taking shelter',
+  chase: 'Playing chase',
+  gift: 'Exchanging gifts',
+  visit: 'Visiting with {0}',
+  birthday: 'Birthday party',
+  merchant: 'Traveling merchant',
+  derby: 'Fishing tournament',
+  visitor: 'Forest visitor',
+  bonfire: 'Bonfire',
+  festival: 'Lantern festival',
+  meteors: 'Meteor shower',
   road: 'Out for a walk',
   garden: 'Watering seedlings',
   flowers: 'Picking daisies',
@@ -19,11 +56,36 @@ const activities = {
   home: 'At home',
 };
 
-export function scene(cv: HTMLCanvasElement, world: World, update: (selected: Selection | null) => void) {
+function description(p: Walker, home: boolean) {
+  if (home && (p.walking || p.n !== p.home)) return 'Away';
+  const kind = p.plan?.kind;
+  if (p.indoors && kind) return activities[kind];
+  if (home) return 'Home now';
+  if (p.returning) return 'Heading home';
+  if (p.walking) return activities.road;
+  if (p.friend) return kind === 'gift' ? activities.gift : activities.visit;
+  if (p.busy && kind && kind !== 'visit' && kind !== 'gift') return activities[kind];
+  return activities[p.n.tag];
+}
+
+export function scene(
+  cv: HTMLCanvasElement,
+  world: World,
+  update: (selected: Selection | null) => void,
+  weather?: (period: Period) => void,
+) {
   const g = cv.getContext('2d', { alpha: false })!;
   const map = layout(world.district),
     sample = journeys(map, world.residents);
-  const { land, smokes, mills, sparkles, blooms, ducks, lights } = landscape(map, world);
+  let schedule = world.timeline;
+  let period: Period;
+  function periodAt(time: number) {
+    const turn = floor(time / turnSeconds);
+    return schedule?.find((s) => s.turn === turn) ?? (period?.turn === turn ? period : localPeriod(turn, world.residents));
+  }
+  period = periodAt(world.time / 1000);
+  weather?.(period);
+  let { land, smokes, mills, sparkles, blooms, ducks, lights } = landscape(map, world, period.season);
   const pen = paint(g);
   const { box, line, disk, pixel } = pen;
   let disposed = false,
@@ -36,14 +98,16 @@ export function scene(cv: HTMLCanvasElement, world: World, update: (selected: Se
         dirty = true;
       }),
     );
+  const nature = environment(pen, map, inside);
   const sprite = spritePainter(g, coats, pen);
   let people: Walker[] = [];
+  let manualZoom = false;
   let focus: Target | null = null,
     pointer: Point | null = null,
     previous = '';
   // Frame both riverbank cottages. In a brand-new neighborhood, open
   // near its first resident even if they've walked out of town.
-  const first = world.residents.length === 1 ? sample(world.time / 1000)[0] : undefined;
+  const first = world.residents.length === 1 ? sample(world.time / 1000, period)[0] : undefined;
   const initial = first
     ? { x: (first.home.x + first.pos.x) / 2, y: (first.home.y + first.pos.y) / 2 - 15, z: 1.82 }
     : { x: 666, y: 449, z: 1.82 };
@@ -75,16 +139,26 @@ export function scene(cv: HTMLCanvasElement, world: World, update: (selected: Se
   function draw() {
     if (!vw || !vh || disposed) return;
     const time = now();
-    people = sample(time);
+    const next = periodAt(time);
+    if (next !== period) {
+      if (next.season !== period.season)
+        ({ land, smokes, mills, sparkles, blooms, ducks, lights } = landscape(map, world, next.season));
+      period = next;
+      weather?.(period);
+    }
+    const dusk = 1 - daylight(time);
+    const wind = period.weather === 'wind' || period.weather === 'storm';
+    people = sample(time, period);
     zoom = limit(camera.z * limit(vw / 960, 0.69, 1.25), max(vw / W, vh / H, 0.65), 7);
-    const w = vw / zoom,
-      h = vh / zoom;
     const followed = focus && people.find((p) => p.resident.plot === focus?.plot);
     if (focus && followed) {
-      const target = focus.home ? followed.home : followed.pos;
+      const target = followFrame(followed, focus.home, coats.get(focus.plot)?.height || 24, vw, vh);
       camera.x = target.x;
-      camera.y = target.y - (focus.home ? 20 : 10);
+      camera.y = target.y;
+      if (!manualZoom) zoom = max(zoom, target.fit);
     }
+    const w = vw / zoom,
+      h = vh / zoom;
     camera.x = limit(camera.x, w / 2, W - w / 2);
     camera.y = limit(camera.y, h / 2, H - h / 2);
     // Draw straight to the display. The same translation applies to terrain,
@@ -101,20 +175,14 @@ export function scene(cv: HTMLCanvasElement, world: World, update: (selected: Se
     const selected = hover && hover.plot !== focus?.plot ? hover : focus;
     const focused = !!focus && selected === focus;
     const picked = selected && people.find((p) => p.resident.plot === selected.plot);
-    const activity = picked
-      ? selected?.home
-        ? picked.n === picked.home && !picked.walking
-          ? 'Home now'
-          : 'Away'
-        : picked.friend
-          ? 'Visiting with {0}'
-          : picked.returning
-            ? 'Heading home'
-            : picked.walking
-              ? 'Out for a walk'
-              : activities[picked.n.tag]
+    const activity = picked && selected ? description(picked, selected.home) : '';
+    const friend =
+      picked?.friend ??
+      (picked?.indoors && picked.plan?.peer ? people.find((p) => p.resident.plot === picked.plan?.peer) : undefined);
+    const close = !selected?.home && !!friend && (picked?.plan?.bond ?? 0) >= 3;
+    const key = picked
+      ? [picked.resident.plot, selected?.home, activity, friend?.resident.plot, close, focused].join('-')
       : '';
-    const key = picked ? [picked.resident.plot, activity, picked.friend?.resident.plot, focused].join('-') : '';
     if (previous !== key) {
       previous = key;
       update(
@@ -123,7 +191,8 @@ export function scene(cv: HTMLCanvasElement, world: World, update: (selected: Se
               resident: picked.resident,
               home: selected.home,
               activity,
-              friend: picked.friend?.resident.name || undefined,
+              friend: friend?.resident.name || undefined,
+              close,
               focused,
             }
           : null,
@@ -154,12 +223,12 @@ export function scene(cv: HTMLCanvasElement, world: World, update: (selected: Se
       if (inside(x, y))
         for (let i = 0; i < 4; i++) {
           let v = (time * 7 + i * 7) % 28;
-          disk(x + v * 0.45 + 2 * sin(v * 0.3 + x), y - v, 2 + floor(v / 8), 2 + floor(v / 11), '#fff5ce68');
+          disk(x + v * (wind ? 1.25 : 0.45) + 2 * sin(v * 0.3 + x), y - v, 2 + floor(v / 8), 2 + floor(v / 11), '#fff5ce68');
         }
     for (let [x, y] of mills)
       if (inside(x, y)) {
         for (let k = 0; k < 4; k++) {
-          let a = time * 0.62 + (k * PI) / 2,
+          let a = time * (wind ? 1.3 : 0.62) + (k * PI) / 2,
             c = cos(a),
             s = sin(a);
           line(x, y, x + 28 * c, y + 28 * s, bark, 2);
@@ -172,17 +241,39 @@ export function scene(cv: HTMLCanvasElement, world: World, update: (selected: Se
         disk(x, y, 4, 4, bark);
         disk(x, y, 2, 2, lite);
       }
+    nature.ground(period, time, people);
+    if (focus && followed && !focus.home && !followed.indoors) {
+      const { x, y } = followed.pos;
+      const radius = 13 + sin(time * 3) * 0.8;
+      for (const stroke of [1.8, 1]) {
+        for (let i = 0; i < 104; i++) {
+          const angle = (i * PI) / 52;
+          const a = x + cos(angle) * radius, b = y + sin(angle) * 4;
+          box(a - stroke / 2, b - stroke / 2, stroke, stroke, stroke === 1 ? '#ffe881' : ink);
+        }
+      }
+    }
     people
       .slice()
       .sort((a, b) => a.pos.y - b.pos.y)
       .forEach((p) => {
-        if (inside(p.pos.x, p.pos.y, 38)) sprite(p, time);
+        if (!p.indoors && inside(p.pos.x, p.pos.y, 38)) {
+          if (p.door) g.globalAlpha = 1 - p.door;
+          sprite(p, time);
+          g.globalAlpha = 1;
+        }
       });
     for (let [x, y] of blooms)
       if (inside(x, y))
         for (let i = 0; i < 3; i++) {
           let v = (time * 7 + i * 12 + x) % 35;
-          box(x + v * 0.45 + sin(v * 0.38) * 4 - 5, y - 4 + v, 2, 1, '#ffbfc0');
+          box(
+            x + v * 0.45 + sin(v * 0.38) * 4 - 5,
+            y - 4 + v,
+            2,
+            1,
+            period.season === 'autumn' ? '#f99346' : period.season === 'winter' ? '#fff' : '#ffbfc0',
+          );
         }
     for (let i = 0; i < 22; i++) {
       let u = 120 + ((i * 483 + time * 6) % (W + 320)) - 260,
@@ -194,13 +285,13 @@ export function scene(cv: HTMLCanvasElement, world: World, update: (selected: Se
       disk(u + 46, v + 6, 42, 19, '#354063');
       g.globalAlpha = 1;
     }
-    let dusk = 0.5 - 0.5 * cos(time * 0.023);
+    const occupied = new Set(people.filter((p) => p.indoors || (!p.walking && p.n.tag === 'home')).map((p) => p.n));
     if (dusk > 0.38) {
       g.globalAlpha = (dusk - 0.38) * 0.84;
       box(originX, originY, w, h, '#252062');
       g.globalAlpha = 1;
       for (let [n, t] of lights)
-        if (t !== 5 && inside(n.x, n.y))
+        if ((n.tag !== 'home' || occupied.has(n)) && inside(n.x, n.y))
           for (let i of [-1, 1]) {
             let x = n.x + i * (t === 4 ? 13 : 16),
               y = n.y - 19;
@@ -220,12 +311,25 @@ export function scene(cv: HTMLCanvasElement, world: World, update: (selected: Se
         }
       }
     }
+    nature.air(period, time, originX, originY, w, h);
+    if (followed?.indoors && focus && !focus.home) {
+      // Keep their identity visible when the door closes, even at a friend's home.
+      const coat = coats.get(focus.plot);
+      const { x, y } = followed.n;
+      if (coat?.frame) {
+        disk(x, y - 30, 13, 13, ink);
+        disk(x, y - 30, 12, 12, '#ffe881');
+        disk(x, y - 30, 11, 11, '#534056');
+        const top = y - 30 - (35 - coat.height / 2) * 0.6;
+        g.drawImage(coat.frame.close, pixel(x - 12), pixel(top), pixel(24), pixel(24));
+      }
+    }
     if (selected && picked) {
-      const q = selected.home ? picked.home : picked.pos,
+      const q = selected.home ? picked.home : picked.indoors ? picked.n : picked.pos,
         x = q.x,
         y =
           q.y -
-          (selected.home ? 66 : (coats.get(selected.plot)?.height || 27) + (picked.friend ? 21 : 11)) +
+          (selected.home || picked.indoors ? 66 : (coats.get(selected.plot)?.height || 27) + (picked.friend ? 21 : 11)) +
           rnd(sin(time * 4));
       for (let i = 0; i < 5; i++) {
         box(x - 5 + i, y + i, 11 - i * 2, 1, ink);
@@ -253,6 +357,7 @@ export function scene(cv: HTMLCanvasElement, world: World, update: (selected: Se
     let best: Target | null = null,
       dist = max(12, 16 / zoom);
     for (const p of people) {
+      if (p.indoors) continue;
       const plot = p.resident.plot;
       const d = hypot(p.pos.x - x, (p.pos.y - (coats.get(plot)?.height || 22) * 0.5 - y) * 0.79);
       if (d < dist) {
@@ -267,7 +372,8 @@ export function scene(cv: HTMLCanvasElement, world: World, update: (selected: Se
   function changeZoom(k: number, anchor?: Point) {
     const factor = limit(vw / 960, 0.69, 1.25);
     const minimum = max(vw / W, vh / H, 0.65);
-    const current = limit(camera.z * factor, minimum, 7);
+    const current = zoom;
+    manualZoom = true;
     const next = limit(current * k, minimum, 7);
     if (anchor && !focus) {
       camera.x += (anchor.x - vw / 2) * (1 / current - 1 / next);
@@ -280,7 +386,8 @@ export function scene(cv: HTMLCanvasElement, world: World, update: (selected: Se
   function select(obj: Target | null) {
     pointer = null;
     focus = obj;
-    if (obj) camera.z = max(obj.home ? 3.3 : 4.55, camera.z);
+    manualZoom = false;
+    if (obj) camera.z = max(obj.home ? 3.3 : 5.2, camera.z);
     dirty = true;
     draw();
   }
@@ -364,7 +471,13 @@ export function scene(cv: HTMLCanvasElement, world: World, update: (selected: Se
     select,
     pan,
     zoom: changeZoom,
-    sync(ms: number) {
+    gathering() {
+      const q = period.event === 'derby' ? nature.dock : map.green;
+      camera = { x: q.x - (q === nature.dock ? 32 : 0), y: q.y - 19, z: 3.45 };
+      select(null);
+    },
+    sync(ms: number, timeline?: Period[]) {
+      schedule = timeline;
       offset = ms - performance.now();
       dirty = true;
     },
@@ -373,10 +486,11 @@ export function scene(cv: HTMLCanvasElement, world: World, update: (selected: Se
       dirty = true;
     },
     position() {
-      return { camera: { ...camera }, focus };
+      return { camera: { ...camera }, focus, manualZoom };
     },
-    restore(state: { camera: typeof camera; focus: Target | null }) {
+    restore(state: { camera: typeof camera; focus: Target | null; manualZoom?: boolean }) {
       camera = state.camera;
+      manualZoom = !!state.manualZoom;
       focus = people.some((p) => p.resident.plot === state.focus?.plot) ? state.focus : null;
       dirty = true;
       draw();

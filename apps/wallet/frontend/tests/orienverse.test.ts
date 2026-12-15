@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { districtOf, journeys, layout, size, type Resident } from '../src/features/orienverse/world.ts';
+import { districtOf, followFrame, H, journeys, layout, size, W, type Resident } from '../src/features/orienverse/world.ts';
 
 function residents(district: number): Resident[] {
   return Array.from({ length: size }, (_, i) => ({
@@ -35,4 +35,53 @@ test('joining late and changing an outfit keep the same location on the shared c
   assert.notDeepEqual(before, view(time + 5).map(p => p.pos));
   const changed = all.map(p => ({ ...p, outfit: { hat: 'hat-crown' } }));
   assert.deepEqual(journeys(layout(0), changed)(time).map(p => p.pos), before);
+});
+
+test('neighbors visit the same cottage, go inside together and return to separate homes', () => {
+  const all = residents(0).slice(0, 2);
+  const sample = journeys(layout(0), all);
+  const visit = {
+    turn: 3, weather: 'clear', season: 'spring', event: null,
+    plans: all.map(({ plot }) => ({ plot, peer: 3 - plot, kind: 'visit' as const, bond: 3 })),
+  } as const;
+  const at = (seconds: number) => sample(270 + seconds, visit);
+  const guests = at(40);
+  assert.equal(guests[0]!.friend, guests[1]);
+  assert.equal(guests[1]!.n, guests[0]!.home);
+  assert.ok(at(45).every(p => p.indoors));
+  assert.ok(at(50).every(p => !p.indoors));
+  assert.ok(at(89.99).every(p => p.n === p.home));
+  const sleep = { ...visit, turn: 4, plans: all.map(({ plot }) => ({ plot, kind: 'sleep' as const })) };
+  assert.ok(sample(404, sleep).every(p => p.indoors && p.n === p.home && !p.friend));
+});
+
+test('a late viewer sees the same event and moving participants as a viewer already there', () => {
+  const all = residents(0).slice(0, 8);
+  const period = {
+    turn: 5, weather: 'wind', season: 'autumn', event: 'festival',
+    plans: all.map(({plot}) => ({plot, kind: 'festival' as const})),
+  } as const;
+  const view = journeys(layout(0), all);
+  view(440);
+  view(455, period);
+  const inPerson = view(495, period);
+  assert.ok(inPerson.every(p => p.n.tag === 'green' && p.busy));
+  assert.deepEqual(inPerson.map(p => p.pos), journeys(layout(0), all)(495, period).map(p => p.pos));
+});
+
+test('follow keeps the body or occupied cottage centered even on the outermost plots', () => {
+  const all = residents(0);
+  const sample = journeys(layout(0), all);
+  const turn = 7;
+  for (const kind of ['sleep', 'festival'] as const) {
+    const plans = all.map(({ plot }) => ({ plot, kind }));
+    const people = sample(90 * turn + 14, { turn, season: 'spring', weather: 'clear', event: null, plans });
+    for (const p of people) {
+      const { x, y, fit } = followFrame(p, false, 24, 1920, 1080);
+      assert.equal(x, p.indoors ? p.n.x : p.pos.x);
+      assert.equal(y, p.indoors ? p.n.y - 30 : p.pos.y - 12);
+      assert.ok(Math.min(x, W - x) * fit >= 960 - 1e-6);
+      assert.ok(Math.min(y, H - y) * fit >= 540 - 1e-6);
+    }
+  }
 });

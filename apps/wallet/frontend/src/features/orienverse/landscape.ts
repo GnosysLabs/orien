@@ -1,11 +1,13 @@
 import { looks } from '../pets/orien.ts';
-import { dice, W, H, width, river, limit, size, type Place, type Layout, type World } from './world.ts';
+import { dice, W, H, width, river, limit, size, type Place, type Layout, type World, type Season } from './world.ts';
 import { paint, layer, bark, ink, wood, lite, leaf, cream, shade, red } from './paint.ts';
 const { round: rnd, abs, sin, cos, sqrt, hypot, PI } = Math;
 type Pair = [number, number];
 // Pre-render the static pixel art once per neighborhood. Drawing the same
 // terrain under each vacant plot keeps the forest stable as houses appear.
-export function landscape(map: Layout, world: World) {
+export function landscape(map: Layout, world: World, season: Season = 'spring') {
+  const winter = season === 'winter',
+    fall = season === 'autumn';
   const { paths, buildings, nodes, towns, ducks, homes } = map;
   const residents = new Map(world.residents.map((r) => [homes[(r.plot - 1) % size]!, r]));
   // Three samples per world unit keep the entire district under 4096px wide.
@@ -16,19 +18,29 @@ export function landscape(map: Layout, world: World) {
     mills: Pair[] = [],
     blooms: Pair[] = [],
     sparkles: [number, number, number][] = [],
-    noTree: [number, number, number, number][] = [];
+    noTree: [number, number, number, number][] = [[map.green.x, map.green.y, 42, 31]];
   const lights: [Place, number][] = [];
   const Y = [193, 455, 717];
   let { r, pick, random } = dice(14834 + world.district);
   const water = (x: number, y: number, margin = 0) => Math.abs(x - river(y)) < width(y) + margin;
   // Meadow, broad shifts in the grass and little clusters of wildflowers.
-  box(0, 0, W, H, '#91c958');
+  const meadow = {
+    spring: ['#91c958', '#86c454', '#85c254', '#96cd5a', '#9bce5a', '#8cc658'],
+    summer: ['#74bf59', '#76c85d', '#70b951', '#77c75e', '#87cf57', '#74bb55'],
+    autumn: ['#d4b558', '#d2ac51', '#c5ac4b', '#e3c063', '#cdb457', '#d7b85e'],
+    winter: ['#d8eff4', '#cde7ef', '#d1e9ef', '#e4f4fa', '#cde8f2', '#d5eff9'],
+  }[season];
+  box(0, 0, W, H, meadow[0]!);
   for (let i = 0; i < 4000; i++) {
     let x = r(W),
       y = r(H);
-    disk(x, y, r(29) + 4, r(15) + 2, pick(['#86c454', '#85c254', '#96cd5a', '#9bce5a', '#8cc658']));
+    disk(x, y, r(29) + 4, r(15) + 2, pick(meadow));
   }
   function flower(x: number, y: number, c: string) {
+    if (winter) {
+      box(x, y, 1, 1, '#fff');
+      return;
+    }
     box(x + 1 / 3, y, 1 / 3, 3, leaf);
     line(x - 2 / 3, y + 1, x, y + 5 / 3, leaf, 2 / 3);
     line(x + 1 / 3, y + 2, x + 1, y + 4 / 3, '#4a983c', 2 / 3);
@@ -45,7 +57,13 @@ export function landscape(map: Layout, world: World) {
   for (let i = 0; i < 34000; i++) {
     let x = r(W),
       y = r(H),
-      c = pick(['#72b553', '#bddd68', '#aedf64', '#72b553', '#5fa14c']);
+      c = pick(
+        winter
+          ? ['#b4d8eb', '#ecfaff', '#fff']
+          : fall
+            ? ['#c69545', '#e9d272', '#bda143']
+            : ['#72b553', '#bddd68', '#aedf64', '#72b553', '#5fa14c'],
+      );
     const blade = r(3) + 1;
     box(x, y, blade, 2 / 3, c);
     if (r(5) === 0) {
@@ -64,12 +82,12 @@ export function landscape(map: Layout, world: World) {
         a = river(v),
         b = width(v) + ripple;
       for (let [n, c] of [
-        [6, '#71af52'],
+        [6, winter ? '#effaff' : fall ? '#b08744' : '#71af52'],
         [4, '#538a4c'],
         [3, '#a2734e'],
         [1, '#e5ad67'],
-        [0, '#88dfbb'],
-        [-2, '#4fc9bc'],
+        [0, winter ? '#ecfaff' : '#88dfbb'],
+        [-2, winter ? '#a5e9f9' : '#4fc9bc'],
         [-5, '#30adc1'],
         [-10, '#2399b9'],
       ] as const)
@@ -355,15 +373,24 @@ export function landscape(map: Layout, world: World) {
   }
   for (let row of towns) for (let a of row) post(a.x + 14, a.y + 15);
   function tree(x: number, y: number, k: number) {
-    let [base, low, body, top, shine] = (
-        [
-          ['#1b5947', '#20724d', '#389849', '#79bd43', '#aed955'],
-          ['#194f51', '#236652', '#26875a', '#4dac57', '#85cb5c'],
-          ['#783f56', '#b84d63', '#e66a7d', '#ff9c99', '#ffdbad'],
-          ['#2a5843', '#367144', '#639735', '#a6c342', '#e1db53'],
-        ] as const
-      )[k]!,
-      a = r(6) + 13;
+    const canopy = (
+      [
+        ['#1b5947', '#20724d', '#389849', '#79bd43', '#aed955'],
+        ['#194f51', '#236652', '#26875a', '#4dac57', '#85cb5c'],
+        ['#783f56', '#b84d63', '#e66a7d', '#ff9c99', '#ffdbad'],
+        ['#2a5843', '#367144', '#639735', '#a6c342', '#e1db53'],
+      ] as const
+    )[season === 'summer' && k === 2 ? 0 : k]!;
+    const [base, low, body, top, shine]: readonly [string, string, string, string, string] = winter
+      ? k % 2
+        ? ['#274962', '#35707a', '#7bb8c1', '#b9e4ef', '#f5ffff']
+        : ['#21574f', '#388271', '#73ad98', '#ceeaf0', '#fff']
+      : fall && k !== 1
+        ? k === 0
+          ? ['#823e30', '#b25b32', '#db8336', '#f7ad39', '#ffe37c']
+          : ['#733944', '#a83a35', '#d85933', '#ed8140', '#ffb352']
+        : canopy;
+    const a = r(6) + 13;
     let cy = y - a - 10;
     disk(x + 3, y, a + 1, 5, shade);
     disk(x + 2, y, a - 5, 3, '#366840');
@@ -397,7 +424,7 @@ export function landscape(map: Layout, world: World) {
         yy = cy + sin(d) * b;
       box(xx, yy, 2 + r(2), 1 + r(2), yy < cy ? pick([top, shine, body]) : pick([body, low, top]));
     }
-    if (k === 2) blooms.push([x, cy]);
+    if (k === 2 && season !== 'summer') blooms.push([x, cy]);
     if (k === 0 && !r(3))
       for (let j = 0; j < 6; j++) {
         let xx = x + r(22) - 11,

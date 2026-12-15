@@ -1,5 +1,12 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
+  import Moon from '@lucide/svelte/icons/moon';
+  import Sun from '@lucide/svelte/icons/sun';
+  import Wind from '@lucide/svelte/icons/wind';
+  import Fog from '@lucide/svelte/icons/cloud-fog';
+  import Lightning from '@lucide/svelte/icons/cloud-lightning';
+  import Snowflake from '@lucide/svelte/icons/snowflake';
+  import Drizzle from '@lucide/svelte/icons/cloud-rain';
   import Orbit from '@lucide/svelte/icons/orbit';
   import Locate from '@lucide/svelte/icons/locate-fixed';
   import House from '@lucide/svelte/icons/house';
@@ -16,8 +23,8 @@
   import Rain from '../looks/Rain.svelte';
   import { bubbleOf, effectOf } from '../looks/looks.ts';
   import Orien from '../pets/Orien.svelte';
-  import { districtOf, size, type World } from './world.ts';
-  import { scene, type Selection } from './scene.ts';
+  import { districtOf, size, type Period, type World } from './world.ts';
+  import { activities, scene, type Selection } from './scene.ts';
 
   let { read, picture, viewer, menu, banner, signIn, adopt, exit }: {
     picture?: Messenger['picture'];
@@ -27,6 +34,10 @@
   const { t, tr, format } = display();
   let canvas: HTMLCanvasElement;
   let current: ReturnType<typeof scene> | undefined;
+  let period = $state.raw<Period>();
+  const weather = { clear: Sun, wind: Wind, rain: Drizzle, fog: Fog, storm: Lightning, snow: Snowflake };
+  const sky = { clear: 'Clear skies', wind: 'Wind', rain: 'Rain', fog: 'Fog', storm: 'Thunderstorm', snow: 'Snow' } as const;
+  const seasons = { spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter' } as const;
   let world = $state.raw<World>();
   let selected = $state.raw<Selection | null>(null);
   let busy = $state(false);
@@ -58,11 +69,11 @@
       if (!same || !current || JSON.stringify(data.residents) !== JSON.stringify(world?.residents)) {
         const previous = same ? current?.position() : undefined;
         clear();
-        current = scene(canvas, data, s => selected = s);
+        current = scene(canvas, data, s => selected = s, p => period = p);
         current.pause(paused);
         if (previous) current.restore(previous);
       }
-      current.sync(performance.now() + offset);
+      current.sync(performance.now() + offset, data.timeline);
       world = data;
       error = undefined;
       if (find && data.mine) current.select({ plot: data.mine, home: false });
@@ -138,6 +149,13 @@
             {/each}
           </select>
         {:else}Ornlandia{/if}
+        {#if period}
+          {@const Weather = period.weather === 'clear' && period.turn % 8 >= 5 ? Moon : weather[period.weather]}
+          <span class="season" title={t(sky[period.weather])}><Weather size={15} aria-label={t(sky[period.weather])}/>{t(seasons[period.season])}</span>
+          {#if period.event}
+            <button class="outing" onclick={() => current?.gathering()}><Locate size={14}/>{tr(activities[period.event])}</button>
+          {/if}
+        {/if}
       </div>
       {#if selected}
         {@const pet = selected.resident}
@@ -146,7 +164,7 @@
             <Orien seed={pet.seed} stage={pet.stage} outfit={pet.outfit} size={54} portrait/>
             <div class="description">
               <strong>{pet.name || 'Orien'}</strong>
-              <span>{selected.activity === 'Visiting with {0}' ? format('Visiting with {0}', selected.friend || t('another Orien')) : tr(selected.activity)}</span>
+              <span>{#if selected.close}<b title={t('Close friends')}>♥</b> {/if}{selected.activity === 'Visiting with {0}' ? format('Visiting with {0}', selected.friend || t('another Orien')) : tr(selected.activity)}</span>
             </div>
           </div>
           {#if pet.owner}
@@ -205,6 +223,10 @@
   canvas.visible { opacity: 1; }
   .hud { position: absolute; background: var(--panel); color: var(--ink); box-shadow: 0 3px 12px #20112333; border: 1px solid var(--stroke); border-radius: 14px; font-size: 13px; }
   .location { left: 18px; top: 18px; padding: 10px 14px; }
+  .season, .outing { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); border-inline-start: 1px solid var(--stroke); padding-inline-start: 10px; }
+  .outing { cursor: pointer; color: var(--ink); font: inherit; }
+  .outing:hover { text-decoration: underline; }
+  .description b { color: #eb6784; }
   select { background: var(--panel); color: inherit; font: inherit; cursor: pointer; border: none; }
   .tools { right: 18px; bottom: 18px; padding: 4px; gap: 2px; }
   .tools button { color: var(--ink); }

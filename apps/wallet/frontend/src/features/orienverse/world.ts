@@ -8,6 +8,7 @@ export type Resident = Pick<PetFace, 'seed' | 'stage' | 'outfit'> & {
 };
 export type World = {
   layout: 1;
+  timeline?: Period[];
   time: number;
   district: number;
   districts: number;
@@ -19,7 +20,7 @@ export const size = 40,
   H = 920;
 export const districtOf = (plot: number) => Math.floor((plot - 1) / size);
 export type Point = { x: number; y: number };
-type Tag = 'road' | 'home' | 'garden' | 'mill' | 'fish' | 'market' | 'bakery' | 'picnic' | 'music' | 'flowers';
+type Tag = 'green' | 'road' | 'home' | 'garden' | 'mill' | 'fish' | 'market' | 'bakery' | 'picnic' | 'music' | 'flowers';
 export type Place = Point & { tag: Tag; near: Place[]; i: number };
 const { floor, round: rnd, sin, cos, hypot, abs, min, max } = Math;
 export const limit = (v: number, a: number, b: number) => max(a, min(b, v));
@@ -59,6 +60,7 @@ export function layout(district: number) {
     paths.push([a, b, w]);
   }
   const towns: Place[][] = [];
+  const dockPaths: Place[] = [];
   for (let [j, y] of Y.entries()) {
     let row = X.map((x, i) => node(x + (i === 3 || i === 4 ? 0 : r(17) - 8), y + ([3, 4].includes(i) ? 0 : r(29) - 14)));
     towns.push(row);
@@ -94,6 +96,7 @@ export function layout(district: number) {
         buildings.push([m, 5]);
         let f = node(a.x - 1, y + 46, 'road');
         join(a, f, 5);
+        dockPaths.push(f);
         let d = node(rnd(river(y + 46) - width(y + 46) + 6), y + 46, 'fish');
         join(f, d, 5);
         ducks.push([d.x + 14, d.y + 12]);
@@ -119,7 +122,10 @@ export function layout(district: number) {
     }
   // The bakery and mill are public. Give the first two residents cottages
   // of their own on either side of the main bridge.
-  for (const [x, column] of [[453, 2], [878, 4]] as const) {
+  for (const [x, column] of [
+    [453, 2],
+    [878, 4],
+  ] as const) {
     const turn = node(x, 455);
     const cottage = node(x, 418, 'home');
     join(towns[1]![column]!, turn, 6);
@@ -129,7 +135,16 @@ export function layout(district: number) {
   const homes = nodes.filter((n) => n.tag === 'home');
   const distance = (n: Point) => (n.x - 670) ** 2 + (n.y - 440) ** 2;
   homes.sort((a, b) => distance(a) - distance(b) || a.i - b.i);
-  return { homes, nodes, paths, buildings, towns, ducks };
+  // Leave plot numbering intact. Reserve a riverside green for gatherings.
+  const green = node(592, 515, 'green');
+  join(dockPaths[1]!, green, 5);
+  for (const [i, tag] of (['garden', 'flowers', 'music', 'picnic'] as const).entries()) {
+    if (!nodes.some((n) => n.tag === tag)) {
+      const a = towns[i % 2 === 0 ? 0 : 2]![i < 2 ? 1 : 5]!;
+      join(a, node(a.x - 45, a.y + 36, tag), 4);
+    }
+  }
+  return { homes, nodes, paths, buildings, towns, ducks, green };
 }
 export type Layout = ReturnType<typeof layout>;
 export type Walker = {
@@ -141,8 +156,22 @@ export type Walker = {
   flip: boolean;
   returning: boolean;
   friend?: Walker;
+  plan?: Plan;
+  busy?: boolean;
+  indoors: boolean;
+  door: number;
 };
-type Trip = { stops: Place[]; distances: number[]; length: number };
+// Aim at the visible body, or the actual cottage the Orien entered.
+// Near a boundary, fit the viewport around the target before clamping it.
+export function followFrame(p: Walker, home: boolean, height: number, vw: number, vh: number) {
+  const location = home ? p.home : p.indoors ? p.n : p.pos;
+  const x = location.x;
+  const y = location.y - (home || p.indoors ? 30 : height / 2);
+  const fit = max(vw / (2 * max(1, min(x, W - x))), vh / (2 * max(1, min(y, H - y))));
+  return { x, y, fit };
+}
+
+type Trip = { end: Place; stops: Place[]; distances: number[]; length: number };
 function routes(home: Place) {
   const cost = new Map([[home, 0]]),
     prev = new Map<Place, Place>(),
@@ -160,23 +189,79 @@ function routes(home: Place) {
   }
   const destinations: Trip[] = [];
   for (const [n, length] of cost) {
-    if (n === home || n.tag === 'road' || n.tag === 'home' || length > 450) continue;
+    if (n === home || n.tag === 'road') continue;
     const stops = [n];
     for (let u = n; u !== home; ) {
       u = prev.get(u)!;
       stops.unshift(u);
     }
-    destinations.push({ stops, distances: stops.map((s) => cost.get(s)!), length });
+    destinations.push({ end: n, stops, distances: stops.map((s) => cost.get(s)!), length });
   }
   return destinations;
 }
 
-// No local simulation history. Each trip starts and ends at home, with
-// deterministic destinations and a phase offset so neighbors keep different hours.
+export const turnSeconds = 90;
+export type Weather = 'clear' | 'wind' | 'rain' | 'storm' | 'snow' | 'fog';
+export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
+export type Occasion = 'merchant' | 'derby' | 'visitor' | 'bonfire' | 'festival' | 'meteors';
+export type Activity =
+  | Exclude<Tag, 'road' | 'home' | 'green'>
+  | Occasion
+  | 'sleep'
+  | 'shelter'
+  | 'birthday'
+  | 'gift'
+  | 'visit'
+  | 'chase';
+export type Plan = { plot: number; kind: Activity; peer?: number | null; bond?: number };
+export type Period = { turn: number; weather: Weather; season: Season; event: Occasion | null; plans: Plan[] };
+
+// Used by the offline preview, and while reconnecting after missing both
+// scheduled turns. Never infer another owner's relationships on the client.
+export function localPeriod(turn: number, residents: Resident[]): Period {
+  const part = turn % 8;
+  const season = (['spring', 'summer', 'autumn', 'winter'] as const)[Math.floor(turn / 960) % 4]!;
+  const event =
+    part === 2
+      ? (['merchant', 'derby', 'visitor'] as const)[Math.floor(turn / 8) % 3]!
+      : part === 5
+        ? (['bonfire', 'festival', 'meteors'] as const)[Math.floor(turn / 8) % 3]!
+        : null;
+  const weather = event
+    ? 'clear'
+    : dice(Math.imul(turn, 374761393)).pick([
+        'clear',
+        'wind',
+        'clear',
+        'rain',
+        'fog',
+        'storm',
+        season === 'winter' ? 'snow' : 'clear',
+      ] as const);
+  const plans = residents.map(({ plot, seed }, i): Plan => {
+    const { pick } = dice(Math.imul(plot, 883) ^ seed ^ Math.imul(turn, 374761393));
+    const kind =
+      part === 7 && i % 3 !== 0
+        ? 'sleep'
+        : weather === 'storm' && i % 4 !== 0
+          ? 'shelter'
+          : event && i < 6
+            ? event
+            : pick(['fish', 'market', 'music', 'picnic', 'garden', 'flowers', 'bakery', 'mill'] as const);
+    return { plot, kind };
+  });
+  return { turn, season, event, weather, plans };
+}
+
+export function daylight(seconds: number) {
+  // Sunrise, four daylight outings, sunset, then two night outings.
+  return (1 + cos(((seconds / turnSeconds - 2.7) * Math.PI) / 4)) / 2;
+}
+
 export function journeys(map: Layout, residents: Resident[]) {
-  const schedules = residents.map((resident) => {
+  const people: Walker[] = residents.map((resident) => {
     const home = map.homes[(resident.plot - 1) % size]!;
-    const p: Walker = {
+    return {
       resident,
       home,
       n: home,
@@ -184,59 +269,142 @@ export function journeys(map: Layout, residents: Resident[]) {
       walking: false,
       returning: false,
       flip: false,
+      indoors: false,
+      door: 0,
     };
-    const trips = routes(home);
-    const { r } = dice(resident.seed ^ Math.imul(resident.plot, 0x9e3779b9));
-    const offset = r(120),
-      speed = 14 + r(6);
-    let cycle = 0;
-    const plan = Array.from({ length: 16 }, () => {
-      const trip = trips[r(trips.length)]!;
-      const duration = max(5, trip.length / speed),
-        start = cycle;
-      cycle += duration * 2 + 21;
-      return { trip, duration, start, end: cycle };
-    });
-    return { p, offset, cycle, plan };
   });
-  const people = schedules.map((s) => s.p);
-  return (seconds: number) => {
-    for (const { p, offset, cycle, plan } of schedules) {
-      const clock = (seconds + offset) % cycle;
-      const { trip, duration, start: departure } = plan.find((item) => clock < item.end)!;
-      const t = clock - departure;
-      const visit = 13 + duration;
-      const elapsed = t < duration ? t : t < visit ? duration : max(0, duration - (t - visit));
-      // Thirteen seconds at each stop, eight at home between trips.
-      const progress = limit(elapsed / duration, 0, 1);
-      const d = progress * trip.length;
-      let i = 1;
-      while (i < trip.stops.length - 1 && trip.distances[i]! < d) i++;
-      const a = trip.stops[i - 1]!,
-        b = trip.stops[i]!,
-        start = trip.distances[i - 1]!;
-      const ratio = (d - start) / (trip.distances[i]! - start);
-      p.pos.x = a.x + (b.x - a.x) * ratio;
-      p.pos.y = a.y + (b.y - a.y) * ratio;
-      p.walking = progress > 0 && progress < 1;
-      p.returning = t >= visit && p.walking;
-      p.n = progress === 0 ? p.home : trip.stops[trip.stops.length - 1]!;
-      p.flip = p.walking && (p.returning ? b.x > a.x : b.x < a.x);
+  const byPlot = new Map(people.map((p) => [p.resident.plot, p]));
+  const paths = people.map((p) => routes(p.home));
+  const stage = map.green;
+  const docks = map.nodes.filter((n) => n.tag === 'fish');
+  function destination(plan: Plan, p: Walker, i: number, turn: number) {
+    const { kind, peer } = plan;
+    const plot = p.resident.plot;
+    const friend = peer && byPlot.get(peer);
+    const host = friend && (turn % 2 ? friend.resident.plot < plot : friend.resident.plot > plot) ? friend : p;
+    if (kind === 'sleep' || kind === 'shelter' || kind === 'birthday') return p.home;
+    if (kind === 'visit' || kind === 'gift') return host.home;
+    if (kind === 'derby') return docks[1]!;
+    if (kind === 'chase' || isOccasion(kind)) return stage;
+    // Both members of a pair choose the same stop even across a river.
+    const from = friend ? people.indexOf(host) : i;
+    const options = paths[from]!.filter((route) => route.end.tag === kind).sort((a, b) => a.length - b.length);
+    const r = dice(host.resident.seed ^ Math.imul(turn, 547)).r;
+    return options[r(min(2, options.length))]?.end ?? stage;
+  }
+  function prepare(period: Period) {
+    const plans = new Map(period.plans.map((p) => [p.plot, p]));
+    const seats = new Map<number, number>();
+    return people.map((p, i) => {
+      const plan = plans.get(p.resident.plot) ?? { plot: p.resident.plot, kind: 'market' as const };
+      const n = destination(plan, p, i, period.turn);
+      const trip = paths[i]!.find((t) => t.end === n);
+      const seat = seats.get(n.i) ?? 0;
+      seats.set(n.i, seat + 1);
+      const { r } = dice(Math.imul(period.turn, 487) ^ p.resident.seed);
+      const start = r(9),
+        end = turnSeconds - r(8);
+      const duration = trip ? limit(trip.length / (14 + r(7)), 4, 31) : 0;
+      return { plan, n, trip, seat, start, end, duration };
+    });
+  }
+  let current: Period | undefined, trips: ReturnType<typeof prepare>;
+  return (seconds: number, period?: Period) => {
+    const turn = floor(seconds / turnSeconds);
+    if (!current || turn !== current.turn || (period && period !== current)) {
+      current = period ?? localPeriod(turn, residents);
+      trips = prepare(current);
+    }
+    const t = seconds - turn * turnSeconds;
+    for (const [i, p] of people.entries()) {
+      const { plan, n, trip, seat, start, end, duration } = trips![i]!;
+      const { kind, peer } = plan;
+      const fraction = duration ? limit(min(t - start, end - t) / duration, 0, 1) : 1;
+      p.n = fraction === 0 ? p.home : n;
+      p.walking = fraction > 0 && fraction < 1;
+      p.returning = p.walking && t > end - duration;
       p.friend = undefined;
+      p.flip = false;
+      p.plan = plan;
+      p.busy = fraction === 1;
+      p.door = 0;
+      p.indoors = false;
+      if (trip) {
+        const d = fraction * trip.length;
+        let k = 1;
+        while (k < trip.stops.length - 1 && trip.distances[k]! < d) k++;
+        const a = trip.stops[k - 1]!,
+          b = trip.stops[k]!;
+        const ratio = (d - trip.distances[k - 1]!) / (trip.distances[k]! - trip.distances[k - 1]!);
+        p.pos.x = a.x + (b.x - a.x) * ratio;
+        p.pos.y = a.y + (b.y - a.y) * ratio;
+        p.flip = p.walking && (p.returning ? b.x > a.x : b.x < a.x);
+      } else {
+        p.pos.x = n.x;
+        p.pos.y = n.y;
+      }
+      if (kind === 'sleep' || kind === 'shelter' || kind === 'visit') {
+        // Walk through a lit doorway. A host stays out to greet its guest.
+        const enter = kind === 'visit' ? 41 : start + 2,
+          leave = kind === 'visit' ? 50 : end - 3;
+        const threshold = min(t - enter, leave - t);
+        if (threshold > 0) {
+          p.door = limit(threshold / 1.3, 0, 1);
+          p.indoors = threshold > 1.3;
+          p.pos.y -= p.door * 10;
+        }
+      }
+      if (!p.busy || p.door > 0) continue;
+      const spread = limit(min(t - start, end - t) - duration, 0, 2) / 2;
+      if (n === stage) {
+        const angle = ((seat % 8) * Math.PI) / 4 + 0.35;
+        p.pos.x += cos(angle) * 37 * spread;
+        p.pos.y += (sin(angle) * 24 + 8) * spread;
+        p.flip = p.pos.x > n.x;
+        if (kind === 'festival') p.pos.y -= abs(sin(seconds * 5 + seat)) * 4 * spread;
+        if (kind === 'chase') {
+          const phase = seconds * 1.6 + (peer && p.resident.plot < peer ? Math.PI : 0);
+          p.pos.x = n.x + cos(phase) * 35 * spread;
+          p.pos.y = n.y + sin(phase) * 19 * spread;
+          p.flip = sin(phase) > 0;
+        }
+      } else if (kind === 'derby') {
+        p.pos.x -= (seat % 4) * 23 * spread;
+        p.pos.y += (floor(seat / 4) * 14 - 4) * spread;
+      }
+    }
+    for (const p of people) {
+      const q = p.plan?.peer && byPlot.get(p.plan.peer);
+      if (
+        q &&
+        p.busy &&
+        q.busy &&
+        !p.door &&
+        !q.door &&
+        p.n === q.n &&
+        q.plan?.peer === p.resident.plot &&
+        p.plan?.kind !== 'chase'
+      ) {
+        p.friend = q;
+        p.flip = p.resident.plot > q.resident.plot;
+      }
     }
     separate(people);
     return people;
   };
 }
+export const isOccasion = (kind: Activity): kind is Occasion =>
+  ['merchant', 'derby', 'visitor', 'bonfire', 'festival', 'meteors'].includes(kind);
 function separate(people: Walker[]) {
   for (let pass = 0; pass < 4; pass++)
     for (let i = 0; i < people.length; i++) {
       const p = people[i]!,
         a = p.pos;
+      if (p.door > 0) continue;
       for (let j = i + 1; j < people.length; j++) {
         const q = people[j]!,
           b = q.pos;
-        if (abs(a.x - b.x) > 30 || abs(a.y - b.y) > 30) continue;
+        if (q.door > 0 || abs(a.x - b.x) > 30 || abs(a.y - b.y) > 30) continue;
         const dock = (!p.walking && p.n.tag === 'fish') || (!q.walking && q.n.tag === 'fish');
         let dx = b.x - a.x,
           dy = b.y - a.y;
@@ -247,12 +415,6 @@ function separate(people: Walker[]) {
         const dist = hypot(dx, dy),
           space = p.resident.outfit?.back || q.resident.outfit?.back ? 27 : 23;
         if (dist >= space) continue;
-        if (!p.friend && !q.friend && !p.walking && !q.walking && p.n === q.n) {
-          p.friend = q;
-          q.friend = p;
-          p.flip = dx < 0;
-          q.flip = !p.flip;
-        }
         const push = (0.5 * (space - dist)) / dist;
         a.x -= dx * push;
         b.x += dx * push;

@@ -1,5 +1,5 @@
 import { drawOrien, looks } from '../pets/orien.ts';
-import { type paint, layer, ink, bark, cream, red, leaf } from './paint.ts';
+import { type paint, layer, ink, bark, cream, lite, red, leaf } from './paint.ts';
 import type { Resident, Walker } from './world.ts';
 const { min, max, round: rnd, sin, cos, floor, PI, abs } = Math;
 type Frame = { small: HTMLCanvasElement; close: HTMLCanvasElement };
@@ -145,7 +145,7 @@ export function spritePainter(g: CanvasRenderingContext2D, coats: Map<number, Co
   }
   return (p: Walker, time: number) => {
     const c = coats.get(p.resident.plot)!;
-    let walk = p.walking && !p.friend,
+    let walk = (p.walking || p.plan?.kind === 'chase') && !p.friend,
       hop = walk ? rnd(2 * abs(sin(time * 8 + p.resident.plot))) : sin(time * 2 + p.resident.plot) > 0.8 ? 1 : 0;
     let x = p.pos.x,
       y = p.pos.y - hop,
@@ -166,13 +166,22 @@ export function spritePainter(g: CanvasRenderingContext2D, coats: Map<number, Co
     if (p.friend && p.friend.resident.plot > p.resident.plot) {
       let u = rnd((p.pos.x + p.friend.pos.x) / 2),
         v = min(y, p.friend.pos.y) - max(c.height, coats.get(p.friend.resident.plot)!.height || 26) - 7 + rnd(sin(time * 4));
-      disk(u, v, 5, 4, '#fff9dc');
+      if (p.plan?.kind === 'gift') {
+        const a = u + 6 * sin(time * 1.8),
+          b = y - 6 - abs(cos(time * 1.8)) * 5;
+        box(a - 4, b - 3, 9, 7, red);
+        box(a - 5, b - 4, 11, 2, '#ff8070');
+        box(a - 1, b - 4, 2, 8, lite);
+        for (const side of [-1, 1]) disk(a + side * 2, b - 5, 1.4, 1.3, cream);
+      }
+      disk(u, v, 5, 4, (p.plan?.bond ?? 0) >= 3 ? '#ffcc82' : '#fff9dc');
       box(u - 2, v - 2, 2, 2, red);
       box(u + 1, v - 2, 2, 2, red);
       box(u - 2, v - 1, 5, 1, red);
       box(u - 1, v, 3, 1, red);
       box(u, v + 1, 1, 1, red);
-    } else if (!walk && !p.friend && p.n.tag === 'fish') {
+    }
+    if (!walk && p.n.tag === 'fish') {
       line(x + 4, y - 4, x + 14, y - 15, bark);
       line(x + 14, y - 15, x + 20, y + 3, '#fdf3c1');
       box(x + 19, y + 3, 3, 2, red);
