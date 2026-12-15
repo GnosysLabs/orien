@@ -23,7 +23,7 @@
   let { title, subtitle, close, busy = false, size = 'md', z = 12, bare = false, popover = false, anchor, label, submit,
     leaving = false, header, children, footer, frame = $bindable() }: {
     title: string; subtitle?: string; close: () => void; busy?: boolean; leaving?: boolean;
-    z?: number; size?: 'sm' | 'md' | 'lg' | 'xl' | 'fit'; bare?: boolean; popover?: boolean; anchor?: { left: number; top: number; right: number; bottom: number };
+    z?: number; size?: 'sm' | 'md' | 'lg' | 'xl' | 'wide' | 'fit'; bare?: boolean; popover?: boolean; anchor?: { left: number; top: number; right: number; bottom: number };
     label?: string; submit?: () => void;
     header?: Snippet; children: Snippet; footer?: Snippet; frame?: HTMLDivElement;
   } = $props();
@@ -118,6 +118,7 @@
   .frame.sm { width: min(360px, 100%); }
   .frame.lg { width: min(560px, 100%); }
   .frame.xl { width: min(720px, 100%); }
+  .frame.wide { width: min(1020px, 100%); }
   .frame.fit { width: fit-content; max-width: 100%; }
   .frame.popover { position: fixed; width: max-content; min-width: 200px; max-width: calc(100vw - 16px); max-height: none; padding: 6px;
     border-radius: 16px; box-shadow: 0 14px 40px -8px #0008, 0 3px 10px #0004; }

@@ -282,7 +282,7 @@
   </div>
 {/if}
 {#if detail}
-  <Modal title={t('Payment details')} close={() => detail = undefined} z={30}>
+  <Modal size="lg" title={t('Payment details')} close={() => detail = undefined} z={30}>
     <small>{detail.summary.network} · {detail.status}</small>
     <b>{detail.summary.amount} {detail.summary.unit}</b>
     <code>{detail.summary.recipient}</code>
@@ -291,101 +291,120 @@
 {/if}
 {#if tab === undefined || mode === 'send' || mode === 'receive' || mode === 'review'}
   <Modal title={mode === 'review' ? t('Review payment') : mode === 'send' ? t('Send') : mode === 'receive' ? t('Receive') : t('Portfolio')}
-  subtitle={snapshot.walletName} close={tab === undefined ? close : () => { mode = 'asset'; review = undefined; error = ''; }} {busy} z={30}>
+    size={asset ? 'xl' : 'wide'} subtitle={snapshot.walletName} close={tab === undefined ? close : () => { mode = 'asset'; review = undefined; error = ''; }} {busy} z={30}>
     {@render content()}
   </Modal>
 {/if}
 
 {#snippet content()}
-  {#if mode !== 'list' && !(tab !== undefined && mode === 'asset')}
-    <button class="back" disabled={busy} onclick={back}><ArrowLeft size={15}/>{t('Back')}</button>
-  {/if}
-  {#if !asset}
-    <div class="top">
-      <div><small>{value.partial ? 'Priced assets' : 'Portfolio value'} · USD</small>
-        <strong>{value.total === null ? '—' : dollars.format(value.total)}</strong></div>
-      <button class="icon" aria-label={t('Refresh')} disabled={loading} onclick={refresh}><Refresh size={16} class={loading ? 'spin' : ''}/></button>
-      <button class="icon" aria-label="Asset visibility" aria-pressed={mode === 'edit'} onclick={() => mode = mode === 'edit' ? 'list' : 'edit'}><Sliders size={17}/></button>
-    </div>
-    {#if catalog && !catalog.addresses}
-      <p>Unlock once to save your public Bitcoin and EVM addresses on this device.</p>
-      <button class="action primary" disabled={busy || loading} onclick={() => run(setup)}>Unlock addresses</button>
-    {/if}
-    {#if mode === 'edit'}
-      <label class="option"><input type="checkbox" checked={hideEmpty} onchange={e => { hideEmpty = e.currentTarget.checked; save(); }}/>Hide zero balances</label>
-    {:else if mode === 'list' && shown.length < rows.length}
-      <button class="back" onclick={() => mode = 'all'}>Show all assets for sending and receiving</button>
-    {/if}
-    <div class="list">
-      {#each shown as row (key(row))}
-        {@const n = quantity(row.balance)}
-        {@const price = prices[row.unit]}
-        <button class="holding" disabled={mode === 'edit' && row.unit === 'ORN'}
-          onclick={() => {
-            if (mode !== 'edit') return choose(row);
-            hidden = hidden.includes(key(row)) ? hidden.filter(k => k !== key(row)) : [...hidden, key(row)]; save();
-          }}>
-          <span class="coin" style:background={colors[row.unit] ?? 'var(--stroke)'}>
-            <Mark unit={logo(row)} size={20}/>
-          </span>
-          <span>{row.unit}<small>{row.name}</small></span>
-          <span class="right">{#if mode === 'edit'}{row.unit === 'ORN' ? 'Pinned' : hidden.includes(key(row)) ? 'Hidden' : 'Visible'}
-            {:else}{row.balance ?? (loading ? '…' : '—')}
-              {#if n !== null && price}<small>{dollars.format(n * price)}</small>{/if}
-            {/if}</span>
-        </button>
-      {/each}
-    </div>
-    <p>Estimates use CoinGecko and the latest ORN/SOL trade within 24 hours. Missing prices, unavailable balances and staked ORN are excluded. Bitcoin shows confirmed funds.</p>
-    <p>Only supported tokens appear. Opening this view checks public addresses with Blockstream, PublicNode and Orien’s Solana relay.</p>
-  {:else}
-    <div class="detail">
-      <small class="network-name"><Mark unit={networkTabs.find(n => n.id === asset?.chain)?.logo ?? (asset.chain === -1 ? 'SOL' : 'ORN')} size={17}/>{asset.name} · {t('Available balance')}</small>
-      <strong>{asset.balance ?? (loading ? '…' : '—')} <span>{asset.unit}</span></strong>
-      {#if prices[asset.unit] && quantity(asset.balance) !== null}
-        <small>{dollars.format(quantity(asset.balance)! * prices[asset.unit]!)} USD</small>
+  <div class="portfolio-layout" class:overview={!asset}>
+    <div class="context">
+      {#if mode !== 'list' && !(tab !== undefined && mode === 'asset')}
+        <button class="back" disabled={busy} onclick={back}><ArrowLeft size={15}/>{t('Back')}</button>
       {/if}
-    </div>
-    {#if mode === 'asset'}
-      {#if asset.existing}
-        <button class="action" onclick={() => asset?.existing && select(asset.existing)}>View activity</button>
-      {/if}
-      {#if !asset.address && asset.chain >= 0}
-        <p>Unlock once to derive the public addresses for this wallet.</p>
-        <button class="action primary" disabled={busy || loading} onclick={() => run(setup)}>Unlock addresses</button>
-      {:else if !asset.address && asset.chain === solana}
-        <button class="action" onclick={() => select('SOL', 'Send')}>Set up Solana</button>
-      {:else}
-        <div class="actions">
-          <button class="action primary" disabled={busy || pending || !catalog?.canSend} onclick={() => asset && action(asset, 'Send')}><ArrowUpRight size={16}/>{t('Send')}</button>
-          <button class="action" disabled={busy} onclick={() => asset && action(asset, 'Receive')}><ArrowDownLeft size={16}/>{t('Receive')}</button>
+      {#if !asset}
+        <div class="total">
+          <small>{value.partial ? 'Priced assets' : 'Portfolio value'} · USD</small>
+          <strong>{value.total === null ? '—' : dollars.format(value.total)}</strong>
         </div>
-        {#if !catalog?.canSend}<p>Sending is unavailable in this build.</p>{/if}
+        <div class="tools">
+          <button class="action" disabled={loading} onclick={refresh}>
+            <Refresh size={15} class={loading ? 'spin' : ''}/>{t('Refresh')}
+          </button>
+          <button class="action" aria-label="Asset visibility" aria-pressed={mode === 'edit'} onclick={() => mode = mode === 'edit' ? 'list' : 'edit'}>
+            <Sliders size={15}/>Visibility
+          </button>
+        </div>
+        {#if catalog && !catalog.addresses}
+          <p>Unlock once to save your public Bitcoin and EVM addresses on this device.</p>
+          <button class="action primary" disabled={busy || loading} onclick={() => run(setup)}>Unlock addresses</button>
+        {/if}
+        {#if mode === 'edit'}
+          <label class="option"><input type="checkbox" checked={hideEmpty} onchange={e => { hideEmpty = e.currentTarget.checked; save(); }}/>Hide zero balances</label>
+        {:else if mode === 'list' && shown.length < rows.length}
+          <button class="back" onclick={() => mode = 'all'}>Show all assets</button>
+        {/if}
+      {:else}
+        <div class="detail">
+          <small class="network-name"><Mark unit={networkTabs.find(n => n.id === asset?.chain)?.logo ?? (asset.chain === -1 ? 'SOL' : 'ORN')} size={17}/>{asset.name} · {t('Available balance')}</small>
+          <strong>{asset.balance ?? (loading ? '…' : '—')} <span>{asset.unit}</span></strong>
+          {#if prices[asset.unit] && quantity(asset.balance) !== null}
+            <small>{dollars.format(quantity(asset.balance)! * prices[asset.unit]!)} USD</small>
+          {/if}
+        </div>
+        {#if mode === 'receive' && asset.address}
+          <p>Send only {asset.unit} on {asset.name} to this address.</p>
+          <code>{asset.address}</code>
+        {/if}
       {/if}
-      {@render latest()}
-    {:else if mode === 'receive' && asset.address}
-      <p>Send only {asset.unit} on {asset.name} to this address.</p>
-      <img src={qr} alt={asset.name + ' ' + t('Your address')} width="210" height="210"/>
-      <code>{asset.address}</code>
-      <button class="action primary" onclick={() => run(async () => { await navigator.clipboard.writeText(asset!.address!); copied = true; })}>
-        <Copy size={16}/>{copied ? t('Copied') : t('Copy address')}
-      </button>
-    {:else if mode === 'send'}
-      <label>{asset.name} recipient<input bind:value={to} autocomplete="off" autocapitalize="off" spellcheck="false" disabled={busy}/></label>
-      <label>{t('Amount')} · {asset.unit}<input bind:value={amount} inputmode="decimal" autocomplete="off" disabled={busy}/></label>
-      <button class="action primary" disabled={busy || !to.trim() || !amount.trim()} onclick={() => run(() => quote(asset!))}>{busy ? t('Loading…') : t('Review payment')}</button>
-    {:else if mode === 'review' && review}
-      {@const q = review.summary}
-      <div class="summary">
-        <small>{t('Network')}</small><b>{q.network}</b>
-        <small>{t('From')}</small><code>{asset.address}</code>
-        <small>{t('To')}</small><code>{q.recipient}</code>
-        <small>{t('Amount')}</small><b>{q.amount} {q.unit}</b>
-        <small>{q.estimate ? 'Estimated network fee' : asset.chain > 0 ? 'Maximum network fee' : 'Network fee'}</small><b>{q.fee}</b>
+    </div>
+    {#if !asset}
+      <div class="list">
+        {#each shown as row (key(row))}
+          {@const n = quantity(row.balance)}
+          {@const price = prices[row.unit]}
+          <button class="holding" disabled={mode === 'edit' && row.unit === 'ORN'}
+            onclick={() => {
+              if (mode !== 'edit') return choose(row);
+              hidden = hidden.includes(key(row)) ? hidden.filter(k => k !== key(row)) : [...hidden, key(row)]; save();
+            }}>
+            <span class="coin" style:background={colors[row.unit] ?? 'var(--stroke)'}>
+              <Mark unit={logo(row)} size={20}/>
+            </span>
+            <span>{row.unit}<small>{row.name}</small></span>
+            <span class="right">{#if mode === 'edit'}{row.unit === 'ORN' ? 'Pinned' : hidden.includes(key(row)) ? 'Hidden' : 'Visible'}
+              {:else}{row.balance ?? (loading ? '…' : '—')}
+                {#if n !== null && price}<small>{dollars.format(n * price)}</small>{/if}
+              {/if}</span>
+          </button>
+        {/each}
       </div>
-      <button class="action primary" disabled={busy} onclick={() => run(() => approve(asset!, review!.id))}>{busy ? t('Loading…') : t('Send') + ' ' + q.amount + ' ' + q.unit}</button>
+      <div class="sources">
+        <p>Estimates use CoinGecko and the latest ORN/SOL trade within 24 hours. Totals exclude unpriced assets, unavailable balances and staked ORN. Bitcoin includes confirmed funds only.</p>
+        <p>Balances cover supported tokens. This view checks public addresses with Blockstream, PublicNode and Orien’s Solana relay.</p>
+      </div>
+    {:else}
+      <div class="asset-actions">
+        {#if mode === 'asset'}
+          {#if asset.existing}
+            <button class="action" onclick={() => asset?.existing && select(asset.existing)}>View activity</button>
+          {/if}
+          {#if !asset.address && asset.chain >= 0}
+            <p>Unlock once to derive the public addresses for this wallet.</p>
+            <button class="action primary" disabled={busy || loading} onclick={() => run(setup)}>Unlock addresses</button>
+          {:else if !asset.address && asset.chain === solana}
+            <button class="action" onclick={() => select('SOL', 'Send')}>Set up Solana</button>
+          {:else}
+            <div class="actions">
+              <button class="action primary" disabled={busy || pending || !catalog?.canSend} onclick={() => asset && action(asset, 'Send')}><ArrowUpRight size={16}/>{t('Send')}</button>
+              <button class="action" disabled={busy} onclick={() => asset && action(asset, 'Receive')}><ArrowDownLeft size={16}/>{t('Receive')}</button>
+            </div>
+            {#if !catalog?.canSend}<p>Sending is unavailable in this build.</p>{/if}
+          {/if}
+          {@render latest()}
+        {:else if mode === 'receive' && asset.address}
+          <img src={qr} alt={asset.name + ' ' + t('Your address')} width="210" height="210"/>
+          <button class="action primary" onclick={() => run(async () => { await navigator.clipboard.writeText(asset!.address!); copied = true; })}>
+            <Copy size={16}/>{copied ? t('Copied') : t('Copy address')}
+          </button>
+        {:else if mode === 'send'}
+          <label>{asset.name} recipient<input bind:value={to} autocomplete="off" autocapitalize="off" spellcheck="false" disabled={busy}/></label>
+          <label>{t('Amount')} · {asset.unit}<input bind:value={amount} inputmode="decimal" autocomplete="off" disabled={busy}/></label>
+          <button class="action primary" disabled={busy || !to.trim() || !amount.trim()} onclick={() => run(() => quote(asset!))}>{busy ? t('Loading…') : t('Review payment')}</button>
+        {:else if mode === 'review' && review}
+          {@const q = review.summary}
+          <div class="summary">
+            <small>{t('Network')}</small><b>{q.network}</b>
+            <small>{t('From')}</small><code>{asset.address}</code>
+            <small>{t('To')}</small><code>{q.recipient}</code>
+            <small>{t('Amount')}</small><b>{q.amount} {q.unit}</b>
+            <small>{q.estimate ? 'Estimated network fee' : asset.chain > 0 ? 'Maximum network fee' : 'Network fee'}</small><b>{q.fee}</b>
+          </div>
+          <button class="action primary" disabled={busy} onclick={() => run(() => approve(asset!, review!.id))}>{busy ? t('Loading…') : t('Send') + ' ' + q.amount + ' ' + q.unit}</button>
+        {/if}
+      </div>
     {/if}
-  {/if}
+  </div>
   {#if error}<p role="alert">{error}</p>{/if}
 {/snippet}
 
@@ -405,12 +424,20 @@
   .detail strong span { font-size: .61em; color: var(--dim); letter-spacing: -.01em; }
   .action.primary { color: var(--background); background: var(--ink); }
 
-  .top, .holding, .actions, .back, .option { display: flex; align-items: center; gap: 10px; }
-  .top > div { flex: 1; }
-  .top strong, .detail strong { display: block; margin-top: 4px; font-size: 27px; font-weight: 560; letter-spacing: -.035em; overflow-wrap: anywhere; }
+  .holding, .actions, .back, .option { display: flex; align-items: center; gap: 10px; }
+  .total strong, .detail strong { display: block; margin-top: 4px; font-size: 27px; font-weight: 560; letter-spacing: -.035em; overflow-wrap: anywhere; }
+  .portfolio-layout, .context, .asset-actions, .sources {
+    display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px;
+  }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tools .action { padding-inline: 10px; }
+  @media (pointer: fine) { .tools .action { min-height: 34px; } }
+  .tools .action[aria-pressed="true"] { color: var(--background); background: var(--ink); }
+  .sources { padding-top: 16px; border-top: 1px solid var(--stroke); gap: 12px; }
+  .asset-actions .action { min-height: 40px; border-radius: 10px; }
   .list { display: grid; grid-template-columns: minmax(0, 1fr); }
   .holding { min-height: 56px; text-align: left; padding: 7px 4px; font-weight: 570; border-bottom: 1px solid var(--stroke); }
-  .holding:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+  .holding:hover, .holding:focus-visible { background: color-mix(in srgb, var(--ink) 4%, transparent); }
   .coin { width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-content: center; font-size: 19px; }
   .holding:nth-child(n+2) .coin { color: white; }
   .right { margin-left: auto; min-width: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; max-width: 53%; }
@@ -424,6 +451,30 @@
   input:not([type="checkbox"]) { width: 100%; min-width: 0; font-size: 16px; border: 1px solid var(--stroke); background: transparent; color: var(--ink); padding: 12px; border-radius: 12px; }
   .option input { accent-color: var(--accent); }
   [role="alert"] { color: var(--ink); }
-  .top :global(.spin) { animation: spin 1s linear infinite; }
+  .tools :global(.spin) { animation: spin 1s linear infinite; }
+  @media (min-width: 680px) {
+    .portfolio-layout {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: 24px;
+    }
+    .portfolio-layout > .context { padding: 4px 0; }
+    .asset-actions { border-left: 1px solid var(--stroke); padding-left: 24px; }
+    .overview {
+      grid-template-columns: 236px minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+    }
+    .overview > .list {
+      grid-column: 2; grid-row: 1 / 3; align-content: start;
+      border-left: 1px solid var(--stroke); padding-left: 18px;
+      max-height: clamp(200px, 100dvh - 182px, 500px); overflow-y: auto; overscroll-behavior: contain;
+    }
+    .sources { align-self: end; }
+    .overview .holding { min-width: 0; min-height: 50px; padding: 5px 7px; }
+    .overview .holding small { line-height: 1.35; }
+    .overview .holding > span:nth-child(2) { min-width: 0; }
+    .total strong { font-size: 32px; }
+  }
+  @media (min-width: 940px) {
+    .overview > .list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 22px; }
+  }
   @keyframes spin { to { transform: rotate(360deg); } }
 </style>
