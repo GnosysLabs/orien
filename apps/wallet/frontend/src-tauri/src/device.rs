@@ -97,7 +97,7 @@ pub fn patch(path: &Path, change: impl FnOnce(&mut Value) -> Result<()>) -> Resu
     result
 }
 
-#[derive(Deserialize, Serialize, Default, Clone, Copy)]
+#[derive(Deserialize, Serialize, Clone, Copy)]
 #[serde(default)]
 pub struct Prefs {
     skip_launch_lock: bool,
@@ -109,6 +109,22 @@ pub struct Prefs {
     pub mining: bool,
     pub messages: bool,
     pub community: bool,
+}
+
+// Message notifications are on until turned off, as in 1.x.
+impl Default for Prefs {
+    fn default() -> Self {
+        Self {
+            skip_launch_lock: false,
+            background: None,
+            awake: false,
+            updates: None,
+            received: false,
+            mining: false,
+            messages: true,
+            community: false,
+        }
+    }
 }
 
 impl Prefs {
@@ -682,6 +698,15 @@ mod tests {
         assert_eq!(fs::read(&path).unwrap(), b"bad");
         fs::remove_file(path).unwrap();
         assert!(!Prefs::default().skip_launch_lock);
+    }
+
+    #[test]
+    fn message_notifications_are_on_until_turned_off() {
+        assert!(Prefs::default().messages);
+        let old: Prefs = serde_json::from_value(json!({"mining": true})).unwrap();
+        assert!(old.messages && old.mining);
+        let off: Prefs = serde_json::from_value(json!({"messages": false})).unwrap();
+        assert!(!off.messages);
     }
 }
 
