@@ -17,7 +17,8 @@ fn account(owner: &str, file: &Path) -> String {
 }
 
 // Settings can inspect the choice without asking the OS for any password.
-// On Mac also check item attributes to include existing 1.x enrollments.
+// On Mac and iPhone also check item attributes to include existing 1.x
+// enrollments (1.x's Touch ID / Face ID password).
 fn preference_id(owner: &str, file: &Path) -> String {
     blake3::hash(account(owner, file).as_bytes())
         .to_hex()
@@ -26,7 +27,7 @@ fn preference_id(owner: &str, file: &Path) -> String {
 
 pub(crate) fn remembered(app: &tauri::AppHandle, owner: &str, file: &Path) -> crate::Result<bool> {
     let choice = crate::device::orn_preference(app, &preference_id(owner, file))?;
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
         if store::present(&account(owner, file))? {
             // A false choice distinguishes the empty opt-out item from a password.
@@ -34,7 +35,7 @@ pub(crate) fn remembered(app: &tauri::AppHandle, owner: &str, file: &Path) -> cr
         }
         Ok(crate::biometric::enabled(file))
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
     Ok(choice == Some(true))
 }
 
@@ -67,7 +68,7 @@ pub(crate) fn save(app: &tauri::AppHandle, owner: &str, file: &Path, password: &
 pub(crate) fn disable(app: &tauri::AppHandle, owner: &str, file: &Path) -> bool {
     // Do not remove an enrollment used for other actions or by Wallet 1.x.
     // An empty value shadows it for ORN only, never a usable password.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     if crate::biometric::enabled(file) {
         if !store::save(&account(owner, file), "") {
             return false;
@@ -86,7 +87,7 @@ pub(crate) fn forget(app: &tauri::AppHandle, owner: &str, file: &Path) -> bool {
     true
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 mod store {
     use security_framework::passwords::{
         delete_generic_password, get_generic_password, set_generic_password,
@@ -204,7 +205,7 @@ mod store {
     }
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "ios")))]
 mod store {
     pub(super) fn read(_: &str) -> Option<zeroize::Zeroizing<String>> {
         None

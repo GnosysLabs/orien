@@ -64,4 +64,6 @@
   [role=alert] { color: var(--danger, #e5675d); }
   label { display: grid; gap: 6px; }
   div { display: flex; gap: 8px; }
+  :global(.phone) form { max-width: none; }
+  :global(.phone) div .action { flex: 1; justify-content: center; }
 </style>

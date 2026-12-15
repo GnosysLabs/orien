@@ -1054,6 +1054,10 @@ pub struct RecipientProfile {
     name: String,
     wallet_name: Option<String>,
     picture: Option<String>,
+    /// What they wear from the Rays shop, when the Market says so (left
+    /// out when it doesn't, so the app keeps what it has seen elsewhere).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    look: Option<serde_json::Value>,
 }
 
 #[derive(Deserialize)]

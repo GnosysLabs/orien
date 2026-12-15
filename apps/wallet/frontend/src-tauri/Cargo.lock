@@ -2805,7 +2805,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2a180dd8642fa45cdb7dd721cd4c11b1cadd4929ce112ebd8b9f5803cc79d536"
 dependencies = [
  "bitflags 2.13.2",
+ "block2",
  "dispatch2",
+ "libc",
  "objc2",
 ]
 
@@ -3094,6 +3096,7 @@ dependencies = [
  "orien-ledger",
  "serde",
  "serde_json",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3115,7 +3118,7 @@ dependencies = [
 
 [[package]]
 name = "orien-wallet"
-version = "2.0.3"
+version = "2.0.5"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -3128,8 +3131,10 @@ dependencies = [
  "hex",
  "objc2",
  "objc2-app-kit",
+ "objc2-core-foundation",
  "objc2-foundation",
  "objc2-service-management",
+ "objc2-ui-kit",
  "objc2-user-notifications",
  "orien-crypto",
  "orien-ledger",

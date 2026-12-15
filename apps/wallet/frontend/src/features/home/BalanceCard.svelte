@@ -72,4 +72,9 @@
     .amount.long { font-size: 23px; }
     .actions { margin-top: 8px; }
   }
+  /* iPhone: the balance block and two equal buttons filling the row. */
+  :global(.phone) section { display: block; padding: 20px var(--gutter, 16px) 22px; margin-inline: calc(var(--gutter, 0px) * -1); }
+  :global(.phone) .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+  :global(.phone) .actions .action { justify-content: center; min-height: 48px; border-radius: 12px; font-size: 15px; gap: 8px; }
+  :global(.phone) .stake { min-height: 32px; }
 </style>

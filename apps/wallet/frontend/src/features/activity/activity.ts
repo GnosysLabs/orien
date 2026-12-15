@@ -95,7 +95,7 @@ export function indexActivity(entries: readonly ActivityEntry[], contacts?: Snap
 }
 
 export type Row = ReturnType<typeof indexActivity>[number] & {
-  avatar?: { name: string; file?: string | null; load?: Messenger['picture']; kind?: 'room' };
+  avatar?: { name: string; file?: string | null; load?: Messenger['picture']; kind?: 'room'; id?: number; look?: null };
 };
 
 export function shortName(entry: ActivityEntry) {

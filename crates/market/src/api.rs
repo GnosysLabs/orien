@@ -548,6 +548,9 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/me/shop", get(crate::shop::shop))
         .route("/api/market/me/shop/buy", post(crate::shop::buy))
         .route("/api/market/me/shop/wear", post(crate::shop::wear))
+        .route("/api/market/me/shop/gift/{id}", get(crate::shop::gift_for))
+        .route("/api/market/me/shop/orn", post(crate::shop::order))
+        .route("/api/market/me/shop/orn/{id}", post(crate::shop::paid))
         .route("/api/market/me/wallet/remove", post(remove_verified_wallet))
         .route("/api/market/wallets/lookup", post(lookup_wallets).options(open_preflight))
         .route("/api/market/wallets/{address}", get(wallet_profile).options(open_preflight))
@@ -2491,8 +2494,10 @@ async fn wallet_profile(State(app): State<Arc<App>>, headers: HeaderMap, Path(ad
     let (_, profile) = found?.into_iter().next().ok_or(Failure::NotFound)?;
     // The badges too, as in the lookup of many wallets.
     let badges = app.store.lock().unwrap().badges(profile.id).unwrap_or_default();
+    let look = app.store.lock().unwrap().look(profile.id).unwrap_or(serde_json::Value::Null);
     let mut profile = public_wallet_profile(app.origin(), profile);
     profile["badges"] = json!(badges);
+    profile["look"] = look;
     Ok(([(header::CACHE_CONTROL, cache_for(viewer, 60)), (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*".to_string())], Json(profile)).into_response())
 }
 
@@ -2569,8 +2574,10 @@ async fn lookup_wallets(State(app): State<Arc<App>>, headers: HeaderMap, Json(re
             .into_iter()
             .map(|(address, profile)| {
                 let badges = store.badges(profile.id).unwrap_or_default();
+                let look = store.look(profile.id).unwrap_or(serde_json::Value::Null);
                 let mut shown = public_wallet_profile(app.origin(), profile);
                 shown["badges"] = json!(badges);
+                shown["look"] = look;
                 (address, shown)
             })
             .collect()
@@ -2814,9 +2821,10 @@ async fn block_account(State(app): State<Arc<App>>, headers: HeaderMap, Path(id)
 
 async fn picture(State(app): State<Arc<App>>, Path(name): Path<String>) -> Answer {
     let bytes = app.images.read(&name).ok_or(Failure::NotFound)?;
+    let kind = if name.ends_with(".gif") { "image/gif" } else { "image/jpeg" };
     // Names are never reused, so a picture can be kept for good.
     Ok((
-        [(header::CONTENT_TYPE, "image/jpeg"), (header::CACHE_CONTROL, "public, max-age=31536000, immutable")],
+        [(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, "public, max-age=31536000, immutable")],
         bytes,
     )
         .into_response())

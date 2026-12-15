@@ -14,16 +14,22 @@ pub(super) fn photo_name(name: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
 }
 
-// Picked files are re-encoded by the composer. No file paths reach this command.
+// Picked files are re-encoded by the composer; a GIF is sent whole. No file paths reach this command.
 pub(super) fn upload(network: &Network, data: &str) -> Result<Value> {
-    let encoded = data
-        .strip_prefix("data:image/jpeg;base64,")
-        .ok_or("invalid")?;
+    let (gif, encoded) = match data.strip_prefix("data:image/gif;base64,") {
+        Some(encoded) => (true, encoded),
+        None => (false, data.strip_prefix("data:image/jpeg;base64,").ok_or("invalid")?),
+    };
     if encoded.len() > 12 * 1024 * 1024 {
         return Err("invalid");
     }
     let bytes = STANDARD.decode(encoded).map_err(|_| "invalid")?;
-    if bytes.len() > 8 * 1024 * 1024 || !bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+    let kind = if gif {
+        bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a")
+    } else {
+        bytes.starts_with(&[0xff, 0xd8, 0xff])
+    };
+    if bytes.len() > 8 * 1024 * 1024 || !kind {
         return Err("invalid");
     }
     decode(

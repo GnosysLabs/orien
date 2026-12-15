@@ -7,13 +7,14 @@
   import { units } from '../../services/community.ts';
   import { shortAddress } from '../../services/explorer.ts';
   import Avatar from '../messages/Avatar.svelte';
+  import { lookOf } from '../looks/known.svelte.ts';
   import { named } from '../looks/looks.ts';
   import Sign from '../looks/Sign.svelte';
   import { feed } from './feed.svelte.ts';
   import People from './People.svelte';
 
   const f = feed();
-  const { t } = display();
+  const { t, tr, format } = display();
   const miners = $derived(f.board?.board?.miners ?? []);
   const rays = $derived(f.rays);
 </script>
@@ -42,15 +43,16 @@
   {@const balance = Math.round((rays.balance + rays.pending) * 100) / 100}
   <section class="group">
     <button class="line name" onclick={() => f.dialog = {kind:'rays'}}>
-      <Ray size={22}/><h2>{balance} Rays</h2>
+      <Ray size={22}/><h2>{format('{0} Rays', balance)}</h2>
     </button>
-    <p>{rays.reason || (rays.pending ? `${rays.balance.toLocaleString()} ready · ${rays.pending.toLocaleString()} on hold` : `${rays.balance.toLocaleString()} ready to spend or cash out`)}</p>
+    <p>{rays.reason ? tr(rays.reason) : rays.pending ? format('{0} ready · {1} on hold', rays.balance, rays.pending)
+      : format('{0} ready to spend or cash out', rays.balance)}</p>
     <div class="line muted">{t('Today')}<progress class="grow" max={rays.daily_cap} value={rays.today}></progress>{rays.today} / {rays.daily_cap}</div>
-    <div class="line muted streak">Streak {#each rays.streak as lit}<i class:lit></i>{/each}</div>
-    {#if rays.today >= rays.daily_cap}<p>Full sun today. Back tomorrow.</p>{/if}
+    <div class="line muted streak">{t('Streak')} {#each rays.streak as lit}<i class:lit></i>{/each}</div>
+    {#if rays.today >= rays.daily_cap}<p>{t('Full sun today. Back tomorrow.')}</p>{/if}
     <div class="line spend">
-      <button class="action tiny" onclick={() => f.openShop()}><Store size={14}/>Shop</button>
-      <button class="action tiny" onclick={() => f.dialog = {kind:'rays', cash:true}}><Wallet size={14}/>Cash out</button>
+      <button class="action tiny" onclick={() => f.openShop()}><Store size={14}/>{t('Shop')}</button>
+      <button class="action tiny" onclick={() => f.dialog = {kind:'rays', cash:true}}><Wallet size={14}/>{t('Cash out')}</button>
     </div>
   </section>
 {/if}
@@ -75,8 +77,8 @@
     {@const name = miner.name || shortAddress(miner.address ?? '')}
     <button class="row" disabled={!miner.name} onclick={() => f.profile(name)}>
       <small>{['🥇','🥈','🥉'][miner.rank-1] ?? miner.rank}</small>
-      <Avatar {name} file={miner.picture} load={f.picture} size={26}/>
-      <div class="grow crop">{name}{#if miner.streak}<div class="muted">{miner.streak}h streak</div>{/if}</div>
+      <Avatar {name} file={miner.picture} look={miner.name ? lookOf(miner.name) : null} load={f.picture} size={26}/>
+      <div class="grow crop"><span use:named={miner.name ? lookOf(miner.name) : undefined}>{name}</span>{#if miner.streak}<div class="muted">{miner.streak}h streak</div>{/if}</div>
       <small>{units(miner.mined)} ORN</small>
     </button>
   {:else}

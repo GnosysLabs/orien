@@ -55,6 +55,17 @@ export class Display {
 
   t = (key: Label) => this.pack.labels[key] ?? key;
 
+  /** Text made at run time (a server's or a service's own words): translated
+   *  when it is one of the labels, otherwise shown as it came. */
+  tr = (text: string) => this.pack.labels[text as Label] ?? text;
+
+  /** A Rays shop word from looks.ts: an item, its group, a tab or a slot. */
+  lookName = (text: string) => this.pack.looks?.[text] ?? text;
+
+  /** Sentences in a row: Chinese and Japanese put no space between them. */
+  join = (...sentences: (string | false | undefined)[]) =>
+    sentences.filter(Boolean).join(/^(zh|ja)/.test(this.settings.language) ? '' : ' ');
+
   format = (key: Template, ...values: (number | string | undefined)[]) =>
     this.t(key).replace(/\{(\d+)\}/g, (_, index) => {
       const value = values[Number(index)];

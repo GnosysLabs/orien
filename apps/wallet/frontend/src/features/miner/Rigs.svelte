@@ -9,6 +9,7 @@
   import { dateTime, hashrate } from '../../services/explorer.ts';
   import { validCode, type Rig, type RigEdit } from '../../services/miner.ts';
   import type { MiningSession } from './session.svelte.ts';
+  import { phone } from '../../platform.ts';
 
   let { miner, address, net }: { miner: MiningSession; address: string; net: number } = $props();
   const { t, settings } = display();
@@ -81,7 +82,7 @@
   {#if fleet}
     <div class="head">
       <div><h2>{t('Machines')} · {miner.rows.length + Number(miner.missingLocal)}</h2>
-        <p>{t('Machines mining')} {mining} · {hashrate(miner.total)}{#if net && miner.total}{' · '}{t('Shares an hour')} ≈ {(miner.total * fleet.wanted / net).toLocaleString(settings.language, { maximumFractionDigits: 1 })}{/if}</p>
+        <p>{t('Machines mining')} {mining} · {hashrate(miner.total)}{#if net && miner.total}{' · '}<span class="nowrap">{t('Shares an hour')} ≈ {(miner.total * fleet.wanted / net).toLocaleString(settings.language, { maximumFractionDigits: 1 })}</span>{/if}</p>
       </div>
       <button class="action" aria-expanded={miner.pairing} disabled={miner.editing}
         onclick={() => { clear(); void miner.loadRigs(!miner.pairing, true); }}>
@@ -137,6 +138,11 @@
               <button class="icon" disabled={!editable} aria-label={t('Rename') + ' ' + rig.name} onclick={() => rename(rig)}><Pencil size={13}/></button>
             </div>
           {/if}
+          {#if phone}
+            <!-- One line on the iPhone: the dot already says mining or not. -->
+            <p class="detail">{!rig.online ? (rig.last_seen ? t('Offline') + ' · ' + dateTime(rig.last_seen, settings.language) : t('Waiting for its first report'))
+              : rig.mining ? t('Cores in use') + ' ' + rig.threads : t('Not mining')}{os ? ' · ' + (systems[os] ?? os) : ''}</p>
+          {:else}
           <p>
             {#if !rig.online}
               {rig.last_seen ? t('Offline') + ' · ' + dateTime(rig.last_seen, settings.language) : t('Waiting for its first report')}
@@ -145,10 +151,12 @@
             {:else}{t('Not mining')}{/if}
             · {rig.kind === 'app' ? 'Orien Wallet' : 'orien ' + (rig.version ?? '')}{os ? ' · ' + (systems[os] ?? os) : ''}
           </p>
+          {/if}
         </div>
-        {#if editId !== rig.id}
-          <div class="speed">{rig.mining ? hashrate(rig.tries_per_second) : '—'}
-            {#if perHour > 0}<p>{t('Shares an hour')} ≈ {perHour < .75 ? '<1' : Math.round(perHour).toLocaleString(settings.language)}</p>{/if}
+        {#if editId !== rig.id && (rig.mining || !phone)}
+          {@const shares = perHour < .75 ? '<1' : Math.round(perHour).toLocaleString(settings.language)}
+          <div class="speed"><span class="value">{rig.mining ? hashrate(rig.tries_per_second) : '—'}</span>
+            {#if perHour > 0}<p aria-label={t('Shares an hour') + ' ≈ ' + shares}>{phone ? '≈ ' + shares + ' / h' : t('Shares an hour') + ' ≈ ' + shares}</p>{/if}
           </div>
         {/if}
       </div>
@@ -181,4 +189,26 @@
   .note, .warning { margin-top: 20px; }
   .head button { flex-shrink: 0; }
   @media (max-width: 540px) { .speed { max-width: 36%; } }
+
+  /* iPhone: header as a title with its button beside it and the totals under
+     both; each rig one row: dot on the name's line, the name with its edit
+     button, one line of detail, the speed on the right with shares under it. */
+  .nowrap { white-space: nowrap; }
+  :global(.phone) .head { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; padding: 20px 0 14px; }
+  :global(.phone) .head > div { display: contents; }
+  :global(.phone) .head h2 { grid-area: 1 / 1; margin: 0; }
+  :global(.phone) .head p { grid-area: 2 / 1 / 3 / 3; margin-top: -2px; line-height: 1.45; }
+  :global(.phone) .head button { grid-area: 1 / 2; }
+  :global(.phone) .machine { align-items: flex-start; min-height: 0; padding-block: 11px; gap: 12px; }
+  :global(.phone) .machine i { width: 8px; height: 8px; margin-top: 10px; }
+  :global(.phone) .name { height: 28px; gap: 2px; min-width: 0; }
+  :global(.phone) .name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  :global(.phone) .name .icon { min-width: 36px; min-height: 36px; margin: -4px 0 -4px -6px; flex-shrink: 0; color: var(--dim); }
+  :global(.phone) .detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; margin-top: 1px; }
+  :global(.phone) .speed { max-width: none; flex-shrink: 0; }
+  :global(.phone) .speed .value { display: block; line-height: 28px; font-variant-numeric: tabular-nums; }
+  :global(.phone) .speed p { margin-top: 1px; line-height: 1.4; white-space: nowrap; }
+  :global(.phone) .machine:has(form) i { margin-top: 16px; }
+  :global(.phone) .identity form { margin-bottom: 4px; }
+  :global(.phone) .identity input { flex: 1 1 100%; width: 100%; min-height: 40px; font-size: 1rem; }
 </style>

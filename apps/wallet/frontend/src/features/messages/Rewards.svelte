@@ -6,6 +6,9 @@
   import { useMessages } from './mailbox.svelte.ts';
   import type { Panel } from './model.ts';
   import Avatar from './Avatar.svelte';
+  import { named } from '../looks/looks.ts';
+  import { lookOf } from '../looks/known.svelte.ts';
+  import Sign from '../looks/Sign.svelte';
   import EnvelopeCard from './Envelope.svelte';
   import Gift from './Gift.svelte';
   import WheelDialog from './Wheel.svelte';
@@ -82,8 +85,8 @@
         {:else if envelope.yours}<p>{t("Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.")}</p>{/if}
         {#each envelope.claims as claim}
           <div class="claim">
-            <Avatar name={claim.name} file={claim.picture} load={client.picture} size={30}/>
-            <div>{claim.name}{#if claim.luckiest}<small class="lucky">👑 {t('Luckiest')}</small>{/if}</div>
+            <Avatar name={claim.name} id={claim.id} file={claim.picture} load={client.picture} size={30}/>
+            <div><span use:named={lookOf(claim)}>{claim.name}</span><Sign look={lookOf(claim)} size={14}/>{#if claim.luckiest}<small class="lucky">👑 {t('Luckiest')}</small>{/if}</div>
             <b>{orn(claim.orn)} ORN</b>
           </div>
         {/each}

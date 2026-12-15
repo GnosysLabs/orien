@@ -1,0 +1,529 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		05CB13C51636AA9E70638230 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 711A2ADE50EB45547A42F1C7 /* UIKit.framework */; };
+		26D8ABD6EABC01AEC5F85308 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B95974A89795AE8C0DE8AA5D /* QuartzCore.framework */; };
+		2CA936018B7770B40B13AD16 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5CF86A05795158388F53D2EF /* WebKit.framework */; };
+		3617EDD92EC3B0F30DEB89A3 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BF6CA79DD2429D52AE633AF3 /* Security.framework */; };
+		422BE147056E48DC5885E446 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = C3DA90301B0B8FE9593CADD4 /* LaunchScreen.storyboard */; };
+		4976534D080A84371113CB43 /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6B08043D5F6B5565E607C05B /* CoreGraphics.framework */; };
+		8E2E95A7389840DA3DF8BDB1 /* main.mm in Sources */ = {isa = PBXBuildFile; fileRef = F83E4F3362D19D0ED7FEBA2F /* main.mm */; };
+		B12582440E1E713500ADE1E5 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 19D411B3DF6753F9D975B047 /* Assets.xcassets */; };
+		BE02FC55491C26106F64E4F3 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 583A55FD8BBD1D240CD24E4A /* Metal.framework */; };
+		C6F39B4BC8A071577A791D5B /* assets in Resources */ = {isa = PBXBuildFile; fileRef = B5428A2689241198DF5FD8D5 /* assets */; };
+		C80D4CF13CA6930ACAD139BF /* libapp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = F69440AD37D49C9F933D75AD /* libapp.a */; };
+		DC777C1157226DFFCD9DD3A4 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 918F1A110943DDCB37B1B4B3 /* MetalKit.framework */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0040B0471843A52BD07E6B36 /* pair.rs */ = {isa = PBXFileReference; path = pair.rs; sourceTree = "<group>"; };
+		01C59355EB056226A1825B33 /* contacts.rs */ = {isa = PBXFileReference; path = contacts.rs; sourceTree = "<group>"; };
+		02318765192DE23217246E4C /* approval.rs */ = {isa = PBXFileReference; path = approval.rs; sourceTree = "<group>"; };
+		046FFD929D9AE458E0CD948C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		0A29C9C65B1B8AC816ACB784 /* board.rs */ = {isa = PBXFileReference; path = board.rs; sourceTree = "<group>"; };
+		111EDF52E85E15064CBC60DD /* mining.rs */ = {isa = PBXFileReference; path = mining.rs; sourceTree = "<group>"; };
+		19D411B3DF6753F9D975B047 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		1C18FDC514525CEEA146DFFB /* swaps.rs */ = {isa = PBXFileReference; path = swaps.rs; sourceTree = "<group>"; };
+		1C397E7BACDC4E47C9211A6F /* firefox.rs */ = {isa = PBXFileReference; path = firefox.rs; sourceTree = "<group>"; };
+		27628B332DD64B92B0669CBB /* extension.rs */ = {isa = PBXFileReference; path = extension.rs; sourceTree = "<group>"; };
+		286B176CA7FC9CB2D61F3513 /* sitesignin.rs */ = {isa = PBXFileReference; path = sitesignin.rs; sourceTree = "<group>"; };
+		3182D5012861F7A6C9B5C428 /* large_pages.rs */ = {isa = PBXFileReference; path = large_pages.rs; sourceTree = "<group>"; };
+		352C348EF08CA6A5A90FC3B5 /* mine_guard.rs */ = {isa = PBXFileReference; path = mine_guard.rs; sourceTree = "<group>"; };
+		3AFCC31947A322791F7A73F6 /* vault.rs */ = {isa = PBXFileReference; path = vault.rs; sourceTree = "<group>"; };
+		563E4BCA7BB34576CDA75441 /* awake.rs */ = {isa = PBXFileReference; path = awake.rs; sourceTree = "<group>"; };
+		583A55FD8BBD1D240CD24E4A /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
+		5AD10665622075AABEFBC099 /* background.rs */ = {isa = PBXFileReference; path = background.rs; sourceTree = "<group>"; };
+		5CF86A05795158388F53D2EF /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
+		6B08043D5F6B5565E607C05B /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
+		711A2ADE50EB45547A42F1C7 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
+		78EEAC50447E795EA9B48DCE /* lib.rs */ = {isa = PBXFileReference; path = lib.rs; sourceTree = "<group>"; };
+		7E6B3F14BE41CF7FA32F28D0 /* exchanges.rs */ = {isa = PBXFileReference; path = exchanges.rs; sourceTree = "<group>"; };
+		83A59362EA23E9650C9147BB /* miniapps.rs */ = {isa = PBXFileReference; path = miniapps.rs; sourceTree = "<group>"; };
+		8A742654B1DD01584A113257 /* money.rs */ = {isa = PBXFileReference; path = money.rs; sourceTree = "<group>"; };
+		918F1A110943DDCB37B1B4B3 /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
+		92530AFB0977D5A12A09ECC8 /* haptics.rs */ = {isa = PBXFileReference; path = haptics.rs; sourceTree = "<group>"; };
+		995213DCEADAF30B107C22EC /* orders.rs */ = {isa = PBXFileReference; path = orders.rs; sourceTree = "<group>"; };
+		A0A19ED5E831046E828B4A1E /* push.rs */ = {isa = PBXFileReference; path = push.rs; sourceTree = "<group>"; };
+		A0AE6D9575338DFBF7351610 /* update.rs */ = {isa = PBXFileReference; path = update.rs; sourceTree = "<group>"; };
+		A2B98D66D0088FCB3A028884 /* main.rs */ = {isa = PBXFileReference; path = main.rs; sourceTree = "<group>"; };
+		A53C01E0791BB76CDD1C8819 /* solana_swap.rs */ = {isa = PBXFileReference; path = solana_swap.rs; sourceTree = "<group>"; };
+		A92EC4D2658E1D4DA09DC808 /* solswaps.rs */ = {isa = PBXFileReference; path = solswaps.rs; sourceTree = "<group>"; };
+		A9B37B8DCCB93D39A0013DAD /* assets.rs */ = {isa = PBXFileReference; path = assets.rs; sourceTree = "<group>"; };
+		B5428A2689241198DF5FD8D5 /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets; sourceTree = SOURCE_ROOT; };
+		B614313A8DAC47E9922885A1 /* update_android.rs */ = {isa = PBXFileReference; path = update_android.rs; sourceTree = "<group>"; };
+		B95974A89795AE8C0DE8AA5D /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
+		BB675830C02175709110902A /* biometric.rs */ = {isa = PBXFileReference; path = biometric.rs; sourceTree = "<group>"; };
+		BF6CA79DD2429D52AE633AF3 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
+		C3DA90301B0B8FE9593CADD4 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
+		C4C38426F40B4B1DB570FCB1 /* bindings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bindings.h; sourceTree = "<group>"; };
+		C7DC928402A7B41E4F9E8B77 /* solana_send.rs */ = {isa = PBXFileReference; path = solana_send.rs; sourceTree = "<group>"; };
+		C9252AAE714A25B1D67E1FA6 /* activity.rs */ = {isa = PBXFileReference; path = activity.rs; sourceTree = "<group>"; };
+		D1645DB9966C20BBCB06573C /* linux.rs */ = {isa = PBXFileReference; path = linux.rs; sourceTree = "<group>"; };
+		D5C5CE1D4F3B41C5C27E599E /* orien-wallet_iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "orien-wallet_iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		E5F33BA51838174297256A5A /* java.rs */ = {isa = PBXFileReference; path = java.rs; sourceTree = "<group>"; };
+		ED11D05292B528F611B70878 /* orien-wallet_iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "orien-wallet_iOS.entitlements"; sourceTree = "<group>"; };
+		F24121289D85E14E7FFF4B5D /* send.rs */ = {isa = PBXFileReference; path = send.rs; sourceTree = "<group>"; };
+		F69440AD37D49C9F933D75AD /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
+		F83E4F3362D19D0ED7FEBA2F /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
+		FC09E5CEAA0C45A90C861F2C /* profile_link.rs */ = {isa = PBXFileReference; path = profile_link.rs; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		FEB860FD4D24D57FE64C1CC8 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C80D4CF13CA6930ACAD139BF /* libapp.a in Frameworks */,
+				4976534D080A84371113CB43 /* CoreGraphics.framework in Frameworks */,
+				BE02FC55491C26106F64E4F3 /* Metal.framework in Frameworks */,
+				DC777C1157226DFFCD9DD3A4 /* MetalKit.framework in Frameworks */,
+				26D8ABD6EABC01AEC5F85308 /* QuartzCore.framework in Frameworks */,
+				3617EDD92EC3B0F30DEB89A3 /* Security.framework in Frameworks */,
+				05CB13C51636AA9E70638230 /* UIKit.framework in Frameworks */,
+				2CA936018B7770B40B13AD16 /* WebKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		16DFFBF8C2F4206C7C401302 /* src */ = {
+			isa = PBXGroup;
+			children = (
+				C9252AAE714A25B1D67E1FA6 /* activity.rs */,
+				02318765192DE23217246E4C /* approval.rs */,
+				A9B37B8DCCB93D39A0013DAD /* assets.rs */,
+				563E4BCA7BB34576CDA75441 /* awake.rs */,
+				5AD10665622075AABEFBC099 /* background.rs */,
+				BB675830C02175709110902A /* biometric.rs */,
+				0A29C9C65B1B8AC816ACB784 /* board.rs */,
+				01C59355EB056226A1825B33 /* contacts.rs */,
+				7E6B3F14BE41CF7FA32F28D0 /* exchanges.rs */,
+				27628B332DD64B92B0669CBB /* extension.rs */,
+				1C397E7BACDC4E47C9211A6F /* firefox.rs */,
+				92530AFB0977D5A12A09ECC8 /* haptics.rs */,
+				E5F33BA51838174297256A5A /* java.rs */,
+				3182D5012861F7A6C9B5C428 /* large_pages.rs */,
+				78EEAC50447E795EA9B48DCE /* lib.rs */,
+				D1645DB9966C20BBCB06573C /* linux.rs */,
+				A2B98D66D0088FCB3A028884 /* main.rs */,
+				352C348EF08CA6A5A90FC3B5 /* mine_guard.rs */,
+				83A59362EA23E9650C9147BB /* miniapps.rs */,
+				111EDF52E85E15064CBC60DD /* mining.rs */,
+				8A742654B1DD01584A113257 /* money.rs */,
+				995213DCEADAF30B107C22EC /* orders.rs */,
+				0040B0471843A52BD07E6B36 /* pair.rs */,
+				FC09E5CEAA0C45A90C861F2C /* profile_link.rs */,
+				A0A19ED5E831046E828B4A1E /* push.rs */,
+				F24121289D85E14E7FFF4B5D /* send.rs */,
+				286B176CA7FC9CB2D61F3513 /* sitesignin.rs */,
+				C7DC928402A7B41E4F9E8B77 /* solana_send.rs */,
+				A53C01E0791BB76CDD1C8819 /* solana_swap.rs */,
+				A92EC4D2658E1D4DA09DC808 /* solswaps.rs */,
+				1C18FDC514525CEEA146DFFB /* swaps.rs */,
+				B614313A8DAC47E9922885A1 /* update_android.rs */,
+				A0AE6D9575338DFBF7351610 /* update.rs */,
+				3AFCC31947A322791F7A73F6 /* vault.rs */,
+			);
+			name = src;
+			path = ../../src;
+			sourceTree = "<group>";
+		};
+		233EAE367B437F768C04D3C6 /* Externals */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = Externals;
+			sourceTree = "<group>";
+		};
+		5E7760EF985871DEF20D33DF /* orien-wallet_iOS */ = {
+			isa = PBXGroup;
+			children = (
+				046FFD929D9AE458E0CD948C /* Info.plist */,
+				ED11D05292B528F611B70878 /* orien-wallet_iOS.entitlements */,
+			);
+			path = "orien-wallet_iOS";
+			sourceTree = "<group>";
+		};
+		617585964AAB4D5201DB6A91 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				6B08043D5F6B5565E607C05B /* CoreGraphics.framework */,
+				F69440AD37D49C9F933D75AD /* libapp.a */,
+				583A55FD8BBD1D240CD24E4A /* Metal.framework */,
+				918F1A110943DDCB37B1B4B3 /* MetalKit.framework */,
+				B95974A89795AE8C0DE8AA5D /* QuartzCore.framework */,
+				BF6CA79DD2429D52AE633AF3 /* Security.framework */,
+				711A2ADE50EB45547A42F1C7 /* UIKit.framework */,
+				5CF86A05795158388F53D2EF /* WebKit.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		71F4DFC6ADA859D8D6192951 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D5C5CE1D4F3B41C5C27E599E /* orien-wallet_iOS.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		8F9A6B5D0D239DCB26C59D45 = {
+			isa = PBXGroup;
+			children = (
+				B5428A2689241198DF5FD8D5 /* assets */,
+				19D411B3DF6753F9D975B047 /* Assets.xcassets */,
+				C3DA90301B0B8FE9593CADD4 /* LaunchScreen.storyboard */,
+				233EAE367B437F768C04D3C6 /* Externals */,
+				5E7760EF985871DEF20D33DF /* orien-wallet_iOS */,
+				AECA5B37A06EE593D2AAF133 /* Sources */,
+				16DFFBF8C2F4206C7C401302 /* src */,
+				617585964AAB4D5201DB6A91 /* Frameworks */,
+				71F4DFC6ADA859D8D6192951 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		AECA5B37A06EE593D2AAF133 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				C33A7BEB120235700AC60CA2 /* orien-wallet */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		C33A7BEB120235700AC60CA2 /* orien-wallet */ = {
+			isa = PBXGroup;
+			children = (
+				F83E4F3362D19D0ED7FEBA2F /* main.mm */,
+				C93FAFF7CE418B091846DBDC /* bindings */,
+			);
+			path = "orien-wallet";
+			sourceTree = "<group>";
+		};
+		C93FAFF7CE418B091846DBDC /* bindings */ = {
+			isa = PBXGroup;
+			children = (
+				C4C38426F40B4B1DB570FCB1 /* bindings.h */,
+			);
+			path = bindings;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		393E5D873E4BCD0CD53C0468 /* orien-wallet_iOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 21F3D096541A58B4F6300572 /* Build configuration list for PBXNativeTarget "orien-wallet_iOS" */;
+			buildPhases = (
+				C086E0D580597E3AABD77131 /* Build Rust Code */,
+				D88359E85EB98A2AB3196ACF /* Sources */,
+				C63FA3FB0E5A9265A0C38F97 /* Resources */,
+				FEB860FD4D24D57FE64C1CC8 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "orien-wallet_iOS";
+			packageProductDependencies = (
+			);
+			productName = "orien-wallet_iOS";
+			productReference = D5C5CE1D4F3B41C5C27E599E /* orien-wallet_iOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		95754A5ADD42352B6DC2CF3C /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					393E5D873E4BCD0CD53C0468 = {
+						DevelopmentTeam = 4PDUNTF69S;
+					};
+				};
+			};
+			buildConfigurationList = 9DBD6EC2EEB19F42B8F3C64B /* Build configuration list for PBXProject "orien-wallet" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 8F9A6B5D0D239DCB26C59D45;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 71F4DFC6ADA859D8D6192951 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				393E5D873E4BCD0CD53C0468 /* orien-wallet_iOS */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		C63FA3FB0E5A9265A0C38F97 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B12582440E1E713500ADE1E5 /* Assets.xcassets in Resources */,
+				422BE147056E48DC5885E446 /* LaunchScreen.storyboard in Resources */,
+				C6F39B4BC8A071577A791D5B /* assets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		C086E0D580597E3AABD77131 /* Build Rust Code */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build Rust Code";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(SRCROOT)/Externals/x86_64/${CONFIGURATION}/libapp.a",
+				"$(SRCROOT)/Externals/arm64/${CONFIGURATION}/libapp.a",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "cargo tauri ios xcode-script -v --platform ${PLATFORM_DISPLAY_NAME:?} --sdk-root ${SDKROOT:?} --framework-search-paths \"${FRAMEWORK_SEARCH_PATHS:?}\" --header-search-paths \"${HEADER_SEARCH_PATHS:?}\" --gcc-preprocessor-definitions \"${GCC_PREPROCESSOR_DEFINITIONS:-}\" --configuration ${CONFIGURATION:?} ${FORCE_COLOR} ${ARCHS:?}";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		D88359E85EB98A2AB3196ACF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8E2E95A7389840DA3DF8BDB1 /* main.mm in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		59968F38FFF408137A738999 /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = debug;
+		};
+		5F71CBFAEDF047CE2F1CED1B /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = release;
+		};
+		8C2C931C9FB893467BF14858 /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ARCHS = (
+					arm64,
+				);
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "orien-wallet_iOS/orien-wallet_iOS.entitlements";
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = "4PDUNTF69S";
+				ENABLE_BITCODE = NO;
+				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\".\"",
+				);
+				INFOPLIST_FILE = "orien-wallet_iOS/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = network.orien.wallet;
+				PRODUCT_NAME = "Orien Wallet";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALID_ARCHS = arm64;
+			};
+			name = debug;
+		};
+		FD28F196418865000FF97902 /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ARCHS = (
+					arm64,
+				);
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "orien-wallet_iOS/orien-wallet_iOS.entitlements";
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = "4PDUNTF69S";
+				ENABLE_BITCODE = NO;
+				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\".\"",
+				);
+				INFOPLIST_FILE = "orien-wallet_iOS/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = network.orien.wallet;
+				PRODUCT_NAME = "Orien Wallet";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALID_ARCHS = arm64;
+			};
+			name = release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		21F3D096541A58B4F6300572 /* Build configuration list for PBXNativeTarget "orien-wallet_iOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8C2C931C9FB893467BF14858 /* debug */,
+				FD28F196418865000FF97902 /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+		9DBD6EC2EEB19F42B8F3C64B /* Build configuration list for PBXProject "orien-wallet" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				59968F38FFF408137A738999 /* debug */,
+				5F71CBFAEDF047CE2F1CED1B /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 95754A5ADD42352B6DC2CF3C /* Project object */;
+}

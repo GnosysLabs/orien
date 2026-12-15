@@ -1,5 +1,9 @@
 import sample from '../../../../ui/sounds/rays.wav?inline';
+import type { Template } from '../../labels.ts';
 import type { Rays } from '../../services/community.ts';
+
+type Say = (key: Template, ...values: (number | string)[]) => string;
+const english: Say = (key, ...values) => key.replace(/\{(\d+)\}/g, (_, i) => String(values[Number(i)]));
 
 // Only the opaque IDs already announced and the chime preference persist.
 // Never serialize names, post bodies, account IDs or amounts.
@@ -22,7 +26,8 @@ export function chime(on: boolean) {
   void sound.play().catch(() => { /* Autoplay may require a user gesture. */ });
 }
 
-export function rewards(previous: Rays | undefined, next: Rays) {
+/** What to tell someone about Rays that just came in or went out, in their language. */
+export function rewards(previous: Rays | undefined, next: Rays, say: Say = english) {
   const events = seen('rays-seen');
   const paid = seen('rays-paid-seen') ?? new Set<number>();
   const known = events ?? new Set(previous?.events.map(e => e.id));
@@ -37,8 +42,8 @@ export function rewards(previous: Rays | undefined, next: Rays) {
     localStorage.setItem('rays-paid-seen',JSON.stringify([...paid].slice(-30)));
   } catch { /* Use in-memory totals when storage is disabled. */ }
   if (payout && !previous?.payouts.some(p => p.id === payout.id)) {
-    return (payout.status === 'paid' ? 'Cashed out ' : 'Cashing out ') + payout.orn + ' ORN for ' + payout.rays + ' Rays';
+    return say(payout.status === 'paid' ? 'Cashed out {0} ORN for {1} Rays' : 'Cashing out {0} ORN for {1} Rays', payout.orn, payout.rays);
   }
-  if ((events || previous) && received > 0) return '+' + received.toLocaleString() + ' Rays';
-  if (gave) return gave.rays + ' Rays for ' + gave.to;
+  if ((events || previous) && received > 0) return say('+{0} Rays', received);
+  if (gave) return say('{0} Rays for {1}', gave.rays, gave.to);
 }

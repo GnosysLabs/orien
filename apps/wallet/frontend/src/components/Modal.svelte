@@ -135,7 +135,7 @@
   @keyframes pop { from { opacity: 0; transform: scale(.96); } }
   @media (max-width: 560px) {
     .layer:not(.popover) { align-items: end; padding: 0; }
-    .frame:not(.popover) { width: 100%; max-height: calc(100dvh - 24px - env(safe-area-inset-top)); border-radius: 24px 24px 0 0; border-bottom: 0; }
+    .frame:not(.popover) { width: 100%; max-height: calc(100dvh - 24px - env(safe-area-inset-top)); border-radius: 24px 24px 0 0; border-width: 0; }
     .frame:not(.popover) footer { padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
     @media (prefers-reduced-motion: no-preference) {
       .frame:not(.popover) { animation: sheet .28s cubic-bezier(.2, .8, .2, 1) both; }

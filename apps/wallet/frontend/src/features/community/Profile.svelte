@@ -18,7 +18,7 @@
   let { profile, social, details = false, mini = false }: { profile: Profile; social?: Social; details?: boolean; mini?: boolean } = $props();
   const manageWallets = useWalletSettings();
   const f = feed();
-  const { t } = display();
+  const { t, format } = display();
   const p = $derived(profile.account);
   const wallets = $derived(profile.wallets.filter(w => /^[0-9a-f]{64}$/i.test(w.address)));
   const verified = $derived(wallets.map(w => w.address.toLowerCase()));
@@ -41,6 +41,7 @@
     {#if mini}
       <div class="top">
         <div class="banner">{#if p.banner}<Picture file={p.banner} load={f.picture}/>{/if}</div>
+        {#if p.banner}<div class="reflect" aria-hidden="true"><Picture file={p.banner} load={f.picture}/></div>{/if}
         <div class="face look-seat"><Avatar name={p.name} file={p.picture} look={p.look} size={64} load={f.picture}/></div>
         {#if effectOf(p.look)}<Effect item={effectOf(p.look)!}/>{/if}
       </div>
@@ -61,11 +62,14 @@
             if (recipient && f.verify(false)) f.dialog = { kind:'tip', name:p.name, picture:p.picture, to:recipient };
           }}>{t('Tip')}</button>
         {/if}
+        {#if mini && f.mention}
+          <button class="action" onclick={() => { f.dialog = undefined; f.mention?.(p.name); }}>{t('Mention')}</button>
+        {/if}
         {#if profile.takes_messages !== false}
           <button class="action" onclick={() => { if (f.verify(false)) f.actions.message({person:p}); }}>{t('Message')}</button>
         {/if}
         {#if !mini && f.rays?.active}
-          <button class="action" title="Buy {p.name} something from the Rays shop" onclick={() => f.openShop(p)}>Gift</button>
+          <button class="action" title={format('Buy {0} something from the Rays shop', p.name)} onclick={() => f.openShop(p)}>{t('Gift')}</button>
         {/if}
         <button class="icon" aria-label={t('More')} onclick={() => f.dialog = {kind:'moderate', person:p}}><Ellipsis size={16}/></button>
       {:else}
@@ -155,6 +159,16 @@
   .joined { display: block; margin-top: 9px; }
   .hero.mini { padding: 0 16px 16px; }
   .top { position: relative; margin: 0 -16px; padding-bottom: 32px; }
+  /* The banner mirrored just under itself, like a reflection in water, fading out
+     by the bottom of the avatar. Only the part inside the header shows. */
+  .reflect { position: absolute; left: 0; right: 0; top: 93px; bottom: 0; overflow: hidden; pointer-events: none; }
+  .reflect :global(span) { height: 99px; transform: scaleY(-1); opacity: .9;
+    /* Only the bottom 35px of this box shows. It fades slowly, and unevenly across the width,
+       so it reads as water rather than a ruler line. */
+    --fade: linear-gradient(to top, #000, #000c 7%, #0008 15%, #0004 24%, #0001 31%, transparent 36%);
+    --uneven: linear-gradient(90deg, #000, #000b 14%, #000 29%, #0007 47%, #000e 62%, #0009 80%, #000);
+    -webkit-mask-image: var(--fade), var(--uneven); mask-image: var(--fade), var(--uneven);
+    -webkit-mask-composite: source-in; mask-composite: intersect; }
   .banner { height: 96px; overflow: hidden; background: linear-gradient(135deg, var(--selected), var(--panel)); }
   .face { position: absolute; left: 16px; bottom: 0; border-radius: 50%; box-shadow: 0 0 0 4px var(--rail); line-height: 0; }
   .who { margin: 8px 0 12px; min-width: 0; }
@@ -167,4 +181,9 @@
   .full { margin-top: 14px; }
   .row.mutual { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: flex-start; }
   .row strong { text-transform: capitalize; }
+  /* iPhone: the profile's buttons share the width evenly, each easy to tap. */
+  :global(.phone) .hero .actions { flex-wrap: nowrap; gap: 8px; margin-top: 4px; }
+  :global(.phone) .actions .action { flex: 1 1 0; min-width: 0; min-height: 38px; padding: 0 4px; justify-content: center;
+    font-size: .875rem; font-weight: 560; border-radius: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :global(.phone) .actions .icon { flex: none; min-width: 38px; min-height: 38px; }
 </style>

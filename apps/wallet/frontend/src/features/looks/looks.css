@@ -18,10 +18,11 @@
 .orien:is([data-theme="sakura"], [data-theme="riviera"], [data-theme="groove"], [data-theme="citrus"], [data-theme="drift"]) .look-name {
   filter: brightness(.62) saturate(1.5);
 }
-/* Metal and Starlight: a glint passes over a polished gradient. */
-.look-fx-metal, .look-fx-starlight { background-size: 250% 100%, 100% 100% !important; animation: look-glint 3.8s ease-in-out infinite; }
-@keyframes look-glint { 0%, 30% { background-position: 130% 0, 0 0; } 75%, 100% { background-position: -30% 0, 0 0; } }
-.look-fx-starlight { animation: look-glint 3s ease-in-out infinite, look-twinkle-glow 1.6s ease-in-out infinite alternate; }
+/* Metal and Starlight: a glint glides over a polished gradient and back.
+   It turns just past each end, so it never jumps back to the start. */
+.look-fx-metal, .look-fx-starlight { background-size: 250% 100%, 100% 100% !important; animation: look-glint 3.2s ease-in-out infinite alternate; }
+@keyframes look-glint { from { background-position: 93% 0, 0 0; } to { background-position: 7% 0, 0 0; } }
+.look-fx-starlight { animation: look-glint 2.8s ease-in-out infinite alternate, look-twinkle-glow 1.6s ease-in-out infinite alternate; }
 @keyframes look-twinkle-glow { from { filter: drop-shadow(0 0 .08em #fff6); } to { filter: drop-shadow(0 0 .32em #ffe7a8) drop-shadow(0 0 .1em #fff); } }
 /* Neon: a glowing tube that sometimes flickers. */
 .look-fx-neon { text-shadow: 0 0 .06em #fff8, 0 0 .22em var(--look-tone), 0 0 .55em var(--look-tone), 0 0 1em color-mix(in srgb, var(--look-tone) 60%, transparent);
@@ -46,6 +47,22 @@
 /* Holo: pastel foil that catches the light. */
 .look-fx-holo { background-size: 300% 300% !important; animation: look-holo 4s ease-in-out infinite alternate; filter: drop-shadow(0 0 .14em #c9f7ff88); }
 @keyframes look-holo { from { background-position: 0 0; } to { background-position: 100% 100%; } }
+/* Glowing names light up past their letters, but a name that crops when it
+   is long (overflow hidden, for the ellipsis) cuts anything outside its box,
+   which left the glow as a hard-edged rectangle. So a glowing name keeps a
+   ring of room for its light, handed back with a negative margin so nothing
+   moves; gradients stay laid over the letters (content-box). Pointer events
+   pass through to whatever holds the name, so that room never takes a click
+   or a hover from the row above or the picture beside it. */
+.look-fx-neon, .look-fx-glitch, .look-fx-inferno, .look-fx-plasma, .look-fx-holo, .look-fx-starlight {
+  --look-room: .5em; padding: var(--look-room); margin: calc(var(--look-room) * -1); background-origin: content-box; pointer-events: none; }
+.look-fx-neon { --look-room: 1.1em; }
+/* The same room, one level up. A glowing name's own padding spills past the
+   box that holds it, and a holder that crops (overflow hidden, for the ellipsis)
+   cut the light off at its sides. Any holder with a glowing name directly in it
+   gets room of its own, taken back with a negative margin so nothing moves. */
+:has(> :is(.look-fx-neon, .look-fx-glitch, .look-fx-inferno, .look-fx-plasma, .look-fx-holo, .look-fx-starlight)) {
+  padding-inline: 1.8em; margin-inline: -1.8em; padding-block: .8em; margin-block: -.8em; }
 
 /* Fonts for names, loaded only when someone wears one. One file each, so
    every weight maps to it rather than being faked. */
@@ -325,8 +342,10 @@
   radial-gradient(1.5px 1.5px at 58px 14px, #fff, transparent) 0 0 / 74px 52px, radial-gradient(1px 1px at 26px 41px, #fff9, transparent) 0 0 / 74px 52px,
   radial-gradient(1px 1px at 66px 44px, #fffa, transparent) 0 0 / 74px 52px, #161c3f; }
 .look-sweep { --skin: linear-gradient(110deg, var(--surface) 38%, color-mix(in oklab, var(--look-tone) 42%, var(--surface)) 50%, var(--surface) 62%) 0 0 / 260% 100%;
-  animation: look-sweep 3.4s linear infinite; }
-@keyframes look-sweep { from { background-position: 140% 0; } to { background-position: -110% 0; } }
+  animation: look-sweep 3.4s ease-in-out infinite alternate; }
+/* A light that glides across and back, turning just past each edge so it
+   never restarts from one side. Used by Light sweep and Gold leaf. */
+@keyframes look-sweep { from { background-position: 90% 0; } to { background-position: 10% 0; } }
 .look-borealis { --skin: linear-gradient(115deg, #53eca64d, #44e0d84d, #a3adff59, #d9a1ff4d, #53eca64d) 0 0 / 400% 400%, var(--surface);
   animation: look-drift 7s ease-in-out infinite alternate; }
 @keyframes look-drift { from { background-position: 0 50%, 0 0; } to { background-position: 100% 50%, 0 0; } }
@@ -355,26 +374,10 @@
     radial-gradient(1.5px 1.5px at 94% 70%, #fff, transparent), radial-gradient(1.5px 1.5px at 10% 20%, #fff, transparent);
   animation: look-twinkle 1.7s ease-in-out -.8s infinite alternate; }
 @keyframes look-twinkle { from { opacity: .1; } to { opacity: 1; } }
-/* Data rain: columns of glyphs, lit by drops that fall at their own speeds,
-   each with a bright head and a fading trail. Columns are 8px wide, and the
-   drops are tiled on multiples of that so each lights one column. */
-.look-rain { --skin: #06140c; --skin-edge: inset 0 0 0 1px #69efab38, 0 0 18px -9px #69efab; }
-.look-rain::after { content: 'N9Z34=6T<3ЯD25ΔΣ4F5+Δ3*7E::<3*<Z3E2+8LΣ9=7*M+B6<*:CT6+4*3|DЖ=ΔNΨ<ΨTMFBF5*MФЖPΩL>47ЯΣAP9ЖΣ24+*NPR>Ж<Ψ45KΞ43M*ΩLXR1ΨRA|7Ж3DL8FZZЖ5AΩZ+K8Δ+KΣRXE95B9EE0Ж<BHL09Σ=T|*N8Я|3Ψ+ZZZZ6Ξ:Z3C4DΩA7P>360*9=6T|14D|X9:HR>TΞ77ЖΨΞΞM596PHΞAФ1DФT9=1ФM5HФTARE==ЯP:E|CFZECФЖR11KΞHC>RΩRT5E6EΞCPDΞ||0ΞR57XCΞBΔ:P5ZΨZ5AA819<Ψ9|>ΞR9++8106Ф8ΔCD1HDLЯF<NH=Σ83RΨ<ФΣЯ8=9ФЯ1ΩB>09B9Ξ|7+3NФФ+Ξ6+3FCK26ЯΩ+14ΩN|Я>ЯCKΩЯ=ΞЯFФH+CΩ8Σ7ZΩN4FΔ4DM79T9H8ΨE6ZЖAEAΔЯZPΣCRN5T1P+ΨΩ1XPФ|LЯ47E65HK2BK8ΔHZ9=Я*ЖN5K3BΔ4K1:5H5>E4H7Ψ0P+ΣK|82ФF7AH3BCM:MФDLΩЯBKR1H201Я+CЯΞFΩ6ΔЖ=ZЯMDEPC:8ZR3804:HΔA35XЯL>FL2ΨBAKΩ0HTP+NF2MDRB0PX5ΞKЯCFЯ05H59Z<2Z1MM:E5<Ф9>XNЖ9L|92Я:ΔЯ8ФЯ*1<E5128:T6XΩ+3:1:=FЖH0Ψ4Я=5Ф4ΞH4H';
-  position: absolute; inset: 0; z-index: -1; border-radius: inherit; overflow: hidden; padding: 0 2px;
-  writing-mode: vertical-lr; text-orientation: upright; word-break: break-all; white-space: normal;
-  font: 600 7px/8px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 1px; text-align: start;
-  color: transparent;
-  background:
-    radial-gradient(2.5px 26px at 4px 100%, #e9fff1, #7cf0b4 16%, #3ddc9760 55%, transparent) 2px 0 / 24px 60px,
-    radial-gradient(2.5px 34px at 4px 100%, #e9fff1, #7cf0b4 14%, #3ddc9760 55%, transparent) 10px 25px / 32px 80px,
-    radial-gradient(2.5px 20px at 4px 100%, #e9fff1, #7cf0b4 18%, #3ddc9760 55%, transparent) 18px 40px / 40px 52px,
-    radial-gradient(2.5px 40px at 4px 100%, #e9fff1, #7cf0b4 12%, #3ddc9760 55%, transparent) 34px 10px / 56px 100px,
-    linear-gradient(#3ddc9718, #3ddc9718);
-  -webkit-background-clip: text; background-clip: text; animation: look-rain 2.6s linear infinite; }
-@keyframes look-rain {
-  from { background-position: 2px 0, 10px 25px, 18px 40px, 34px 10px, 0 0; }
-  to { background-position: 2px 60px, 10px 105px, 18px 92px, 34px 110px, 0 0; }
-}
+/* Data rain: the falling glyphs are drawn by Rain.svelte, on a canvas behind
+   the words. A soft dark halo keeps the words clear of the glyphs. */
+.look-rain { --skin: #06140c; --skin-edge: inset 0 0 0 1px #69efab38, 0 0 18px -9px #69efab;
+  text-shadow: 0 0 2px #06140c, 0 0 7px #06140ccc; }
 /* Lava: slow warm blobs. */
 .look-lava { --skin:
   radial-gradient(circle at 20% 30%, #ff6a2b70, transparent 32%) 0 0 / 200% 200%,
@@ -393,17 +396,18 @@
   radial-gradient(ellipse at 60% 45%, #ff6fb540, transparent 50%) 0 0 / 200% 200%, #0e0b28;
   --skin-edge: inset 0 0 0 1px #a36bff66, 0 0 22px -8px #a36bff; animation: look-nebula 8s ease-in-out infinite alternate; }
 @keyframes look-nebula { from { background-position: 0 0, 100% 100%, 50% 50%, 0 0; } to { background-position: 100% 60%, 0 20%, 0 100%, 0 0; } }
-/* Holo foil: pastel foil, a turning rainbow edge, and a sheen. */
+/* Holo foil: pastel foil, a turning rainbow edge, and a sheen. The sheen
+   and the colours glide one way and back, like tilting a card. */
 .look-holo { --skin:
   linear-gradient(110deg, transparent 35%, #ffffff30 50%, transparent 65%) 0 0 / 260% 100%,
   linear-gradient(115deg, #ff9ad540, #7fd3ff40, #c6fa6138, #ffd27a40, #a36bff40, #ff9ad540) 0 0 / 300% 100%, var(--surface);
-  --skin-edge: 0 0 18px -7px #c9f7ff; animation: look-foil 4s ease-in-out infinite; }
-@keyframes look-foil { from { background-position: 140% 0, 0 0, 0 0; } to { background-position: -110% 0, 100% 0, 0 0; } }
-/* Gold leaf: dark gold with a glint. */
+  --skin-edge: 0 0 18px -7px #c9f7ff; animation: look-foil 3.6s ease-in-out infinite alternate; }
+@keyframes look-foil { from { background-position: 90% 0, 0 0, 0 0; } to { background-position: 10% 0, 100% 0, 0 0; } }
+/* Gold leaf: dark gold with a glint that glides across and back. */
 .look-goldleaf { --skin:
   linear-gradient(110deg, transparent 40%, #fff3c455 50%, transparent 60%) 0 0 / 260% 100%,
   linear-gradient(160deg, #6e4c12, #3d2a08 55%, #5c3f0f);
-  --skin-edge: inset 0 0 0 1px #ffd166b3, 0 0 18px -8px #ffd166; animation: look-sweep 3.6s ease-in-out infinite; }
+  --skin-edge: inset 0 0 0 1px #ffd166b3, 0 0 18px -8px #ffd166; animation: look-sweep 3.6s ease-in-out infinite alternate; }
 
 @media (prefers-reduced-motion: reduce) {
   .look-shimmer, [class*="look-fx-"], .look-bubble, .look-bubble::after, .look-bubble::before,

@@ -103,6 +103,8 @@ pub struct Conversation {
     pub with: i64,
     pub with_name: String,
     pub with_picture: Option<String>,
+    /// What the other side wears from the Rays shop (null: nothing).
+    pub with_look: serde_json::Value,
     /// Whether this account is the buyer (always false in a direct conversation).
     pub buying: bool,
     pub last: Option<Message>,
@@ -815,9 +817,10 @@ impl Store {
             self.db.execute(&format!("UPDATE conversations SET {read} = MAX({read}, ?2), {told} = 0 WHERE id = ?1"), params![conversation, last])?;
         }
         // Deleted, with nothing new since: gone for them.
-        let Some(conversation) = self.conversations(account)?.into_iter().find(|c| c.id == conversation) else {
+        let Some(mut conversation) = self.conversation_rows(account)?.into_iter().find(|c| c.id == conversation) else {
             bail!("there is no such conversation of yours");
         };
+        conversation.with_look = self.look(conversation.with)?;
         Ok((conversation, messages))
     }
 
@@ -845,8 +848,18 @@ impl Store {
         Ok(())
     }
 
-    /// Every conversation of `account`, most recent first.
+    /// Every conversation of `account`, most recent first, with what each
+    /// other side wears.
     pub fn conversations(&self, account: i64) -> Result<Vec<Conversation>> {
+        let mut conversations = self.conversation_rows(account)?;
+        for conversation in &mut conversations {
+            conversation.with_look = self.look(conversation.with)?;
+        }
+        Ok(conversations)
+    }
+
+    /// Every conversation of `account`, most recent first, without looks.
+    pub(crate) fn conversation_rows(&self, account: i64) -> Result<Vec<Conversation>> {
         let mut statement = self.db.prepare(
             "SELECT c.id, c.listing, l.title, c.buyer, c.seller, c.updated,
                     CASE WHEN c.buyer = ?1 THEN c.buyer_read ELSE c.seller_read END,
@@ -898,6 +911,7 @@ impl Store {
                 with: row.get(7)?,
                 with_name: row.get(8)?,
                 with_picture: row.get(9)?,
+                with_look: serde_json::Value::Null,
                 last,
                 unread,
                 blocked: row.get(14)?,
@@ -908,7 +922,7 @@ impl Store {
 
     /// How many conversations have messages `account` has not read.
     pub fn unread(&self, account: i64) -> Result<usize> {
-        Ok(self.conversations(account)?.iter().filter(|c| c.unread).count())
+        Ok(self.conversation_rows(account)?.iter().filter(|c| c.unread).count())
     }
 
     /// Blocks or unblocks the other side of a conversation.

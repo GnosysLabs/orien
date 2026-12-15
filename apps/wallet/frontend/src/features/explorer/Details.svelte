@@ -155,4 +155,31 @@
   .movements button { color: var(--ink); }
   .movements button:hover { color: var(--accent); }
   .movements button:focus-visible { background: var(--selected); border-radius: 4px; }
+  /* iPhone: no sideways scrolling. Activity takes two lines: what and how much,
+     then when and with whom. */
+  /* iPhone: the checkpoint's name and time stacked, Previous and Next beside them. */
+  :global(.phone) .title { padding-block: 16px; }
+  :global(.phone) .title:has(time) { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 8px; row-gap: 2px; }
+  :global(.phone) .title time { grid-area: 2 / 1; margin: 0; }
+  :global(.phone) .title:has(time) h2 { grid-area: 1 / 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :global(.phone) .title:has(time) .action { grid-row: 1 / 3; white-space: nowrap; padding-inline: 10px; gap: 2px; }
+  /* An address: the face and name with the full address, then Send across. */
+  :global(.phone) .title:not(:has(time)) { flex-wrap: wrap; align-items: flex-start; column-gap: 12px; row-gap: 14px; }
+  :global(.phone) .account { flex: 1; }
+  :global(.phone) .account + .action { flex: 1 1 100%; justify-content: center; margin: 0; }
+  :global(.phone) .payouts { grid-template-columns: 1.5rem minmax(0, 1fr) auto 14px; }
+  :global(.phone) .payouts > :global(:first-child) { white-space: nowrap; }
+  :global(.phone) .line.head.payouts > :global(:nth-child(3)) { overflow: visible; }
+  :global(.phone) .hash { gap: 12px; }
+  :global(.phone) .hash code { overflow-wrap: anywhere; }
+  :global(.phone) .validators { grid-template-columns: minmax(0, 1fr) auto auto 14px; }
+  :global(.phone) .validators > :global(:nth-child(2)) { display: none; }
+  :global(.phone) .line.head.movements { display: none; }
+  :global(.phone) .line.movements { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "kind amount" "date who"; row-gap: 3px; }
+  :global(.phone) .line.movements > :global(:nth-child(1)) { grid-area: kind; }
+  :global(.phone) .line.movements > :global(:nth-child(2)) { grid-area: date; text-align: left; font-size: 12px; }
+  :global(.phone) .line.movements > :global(:nth-child(3)) { display: none; }
+  :global(.phone) .line.movements > :global(:nth-child(4)) { grid-area: who; justify-self: end; max-width: 100%; }
+  :global(.phone) .line.movements > :global(span:nth-child(4)) { visibility: hidden; }
+  :global(.phone) .line.movements > :global(:nth-child(5)) { grid-area: amount; }
 </style>

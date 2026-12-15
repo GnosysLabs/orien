@@ -1,7 +1,9 @@
 //! Settings owned by this installation. Only the two mini-app preferences
 //! and the Network login belong to the shared wallet profile.
 use crate::payment_auth::Remember;
-use crate::{Result, alerts, authenticate, check_session, power::Awake};
+#[cfg(desktop)]
+use crate::power::Awake;
+use crate::{Result, authenticate, check_session};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
@@ -13,16 +15,20 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
 };
+use tauri::{AppHandle, Manager};
+#[cfg(desktop)]
 use tauri::{
-    AppHandle, Manager,
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
+#[cfg(desktop)]
 use tauri_plugin_updater::UpdaterExt;
 
 static WRITING: Mutex<()> = Mutex::new(());
+#[cfg(desktop)]
 static AWAKE: Mutex<Option<Awake>> = Mutex::new(None);
 static BACKGROUND: AtomicBool = AtomicBool::new(true);
+#[cfg(desktop)]
 static UPDATING: tauri::async_runtime::Mutex<()> = tauri::async_runtime::Mutex::const_new(());
 
 pub fn root(app: &AppHandle) -> Result<PathBuf> {
@@ -179,25 +185,95 @@ pub fn read(app: &AppHandle) -> Result<Value> {
     result["lockAvailable"] = json!(!cfg!(any(windows, target_os = "linux")));
     result["developer"] = json!(shared["developer_mode"].as_bool().unwrap_or(false));
     result["sync"] = json!(!shared["apps_unsynced"].as_bool().unwrap_or(false));
-    result["systemAlerts"] = json!(cfg!(target_os = "macos"));
-    result["login"] = json!(crate::login::enabled(app));
-    result["background"] = json!(background());
-    result["awake"] = json!(AWAKE.lock().map_err(|_| "awake")?.is_some());
+    result["systemAlerts"] = json!(cfg!(any(target_os = "macos", target_os = "ios")));
+    #[cfg(desktop)]
+    {
+        result["login"] = json!(crate::login::enabled(app));
+        result["background"] = json!(background());
+        result["awake"] = json!(AWAKE.lock().map_err(|_| "awake")?.is_some());
+        result["update"] = json!(LAST_UPDATE.lock().map_err(|_| "update")?.clone());
+    }
+    // An iPhone's alerts come from the Market server, as in 1.x: on unless
+    // turned off, kept in 1.x's own file so the choices carry over.
+    #[cfg(target_os = "ios")]
+    {
+        let off = muted(app);
+        for (key, kind) in PUSHED {
+            result[key] = json!(!off.iter().any(|k| k == kind));
+        }
+    }
     result["version"] = json!(app.package_info().version.to_string());
     result["live"] = json!(cfg!(feature = "live"));
-    result["update"] = json!(LAST_UPDATE.lock().map_err(|_| "update")?.clone());
     Ok(result)
+}
+
+/// The settings' alert keys and the kinds the Market server knows them by.
+#[cfg(target_os = "ios")]
+const PUSHED: [(&str, &str); 4] = [
+    ("received", "received"),
+    ("mining", "mining"),
+    ("messages", "market"),
+    ("community", "community"),
+];
+
+/// The kinds of notification turned off on this phone (1.x's file).
+#[cfg(mobile)]
+pub fn muted(app: &AppHandle) -> Vec<String> {
+    root(app)
+        .ok()
+        .and_then(|dir| fs::read(dir.join("notifications-off.json")).ok())
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
+}
+
+#[cfg(target_os = "ios")]
+fn set_pushed(app: &AppHandle, key: Key, on: bool) -> Result<()> {
+    let name = json!(key);
+    let name = name.as_str().ok_or("invalid")?;
+    let (_, kind) = PUSHED.iter().find(|(k, _)| *k == name).ok_or("invalid")?;
+    let mut off = muted(app);
+    off.retain(|k| k != kind);
+    if !on {
+        off.push((*kind).to_owned());
+    }
+    off.sort();
+    let dir = root(app)?;
+    fs::create_dir_all(&dir).map_err(|_| "storage")?;
+    orien_net::store::write_replacing(
+        &dir.join("notifications-off.json"),
+        &serde_json::to_vec(&off).map_err(|_| "storage")?,
+        true,
+    )
+    .map_err(|_| "storage")?;
+    std::thread::spawn(crate::push::sync);
+    Ok(())
 }
 
 pub fn set(app: &AppHandle, generation: u64, key: Key, on: bool) -> Result<Value> {
     match key {
         Key::Lock if !on => authenticate("turn off authentication at startup for Orien Wallet 2.0")
             .map_err(|_| "cancelled")?,
-        Key::Received | Key::Mining | Key::Messages | Key::Community if on => alerts::permission()?,
+        #[cfg(not(target_os = "ios"))]
+        Key::Received | Key::Mining | Key::Messages | Key::Community if on => crate::alerts::permission()?,
+        #[cfg(target_os = "ios")]
+        Key::Received | Key::Mining | Key::Messages | Key::Community
+            if on && !crate::push::permission() =>
+        {
+            return Err("permission");
+        }
+        // Phones don't open at login, run in a tray, update themselves or
+        // keep awake.
+        #[cfg(mobile)]
+        Key::Login | Key::Background | Key::Updates | Key::Awake => return Err("unavailable"),
         _ => (),
     }
     check_session(app.clone(), generation)?;
     match key {
+        #[cfg(target_os = "ios")]
+        Key::Received | Key::Mining | Key::Messages | Key::Community => {
+            set_pushed(app, key, on)?
+        }
+        #[cfg(desktop)]
         Key::Login => {
             crate::login::set(app, on).map_err(|_| "login")?;
             if crate::login::enabled(app) != Some(on) {
@@ -214,6 +290,7 @@ pub fn set(app: &AppHandle, generation: u64, key: Key, on: bool) -> Result<Value
         _ => {
             let path = path(app)?;
             let old = prefs(app)?;
+            #[cfg(desktop)]
             if matches!(key, Key::Awake) {
                 set_awake(on)?;
             }
@@ -225,6 +302,7 @@ pub fn set(app: &AppHandle, generation: u64, key: Key, on: bool) -> Result<Value
                 }
                 Ok(())
             }) {
+                #[cfg(desktop)]
                 if matches!(key, Key::Awake) {
                     let _ = set_awake(old.awake);
                 }
@@ -238,6 +316,7 @@ pub fn set(app: &AppHandle, generation: u64, key: Key, on: bool) -> Result<Value
     read(app)
 }
 
+#[cfg(desktop)]
 fn set_awake(on: bool) -> Result<()> {
     let mut hold = AWAKE.lock().map_err(|_| "awake")?;
     if on && hold.is_none() {
@@ -248,10 +327,12 @@ fn set_awake(on: bool) -> Result<()> {
     Ok(())
 }
 
+#[cfg_attr(mobile, allow(dead_code))]
 pub fn background() -> bool {
     BACKGROUND.load(Ordering::Acquire)
 }
 
+#[cfg(desktop)]
 pub fn show(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
@@ -262,6 +343,7 @@ pub fn show(app: &AppHandle) {
 
 // Keep a way to show or explicitly quit the wallet even when only mining
 // requires it to stay open. Closing a window never tears down the tray.
+#[cfg(desktop)]
 fn install_tray(app: &AppHandle) -> tauri::Result<()> {
     let show_item = MenuItem::with_id(app, "show", "Show Orien Wallet", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Orien Wallet", true, None::<&str>)?;
@@ -299,8 +381,16 @@ fn install_tray(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+#[cfg(desktop)]
 static LAST_UPDATE: Mutex<Option<Value>> = Mutex::new(None);
 
+/// iPhone copies come from the App Store, which updates them.
+#[cfg(mobile)]
+pub async fn update(_app: AppHandle, _install: bool, _generation: Option<u64>) -> Result<Value> {
+    Ok(json!({"current": true}))
+}
+
+#[cfg(desktop)]
 pub async fn update(app: AppHandle, install: bool, generation: Option<u64>) -> Result<Value> {
     let _guard = UPDATING.try_lock().map_err(|_| "checking")?;
     let answer = check_update(&app, install && !cfg!(feature = "live"), generation).await;
@@ -309,6 +399,7 @@ pub async fn update(app: AppHandle, install: bool, generation: Option<u64>) -> R
     answer
 }
 
+#[cfg(desktop)]
 async fn check_update(app: &AppHandle, install: bool, generation: Option<u64>) -> Result<Value> {
     // A test build would install the real Orien Wallet over itself.
     if crate::profile::TEST_ID.is_some() {
@@ -368,6 +459,7 @@ async fn check_update(app: &AppHandle, install: bool, generation: Option<u64>) -
     Ok(json!({"version":update.version, "installed":install}))
 }
 
+#[cfg(desktop)]
 fn remember_window(app: &AppHandle) {
     use tauri_plugin_window_state::{AppHandleExt, StateFlags};
     if app
@@ -382,6 +474,7 @@ fn remember_window(app: &AppHandle) {
 // How the window was when an update installed by itself, so the new copy
 // comes back the same way: "hidden" (closed to the menu bar or tray),
 // "minimized", or "behind" (open, under other windows).
+#[cfg(desktop)]
 fn window_now(app: &AppHandle) -> &'static str {
     let Some(window) = app.get_webview_window("main") else {
         return "hidden";
@@ -395,6 +488,7 @@ fn window_now(app: &AppHandle) -> &'static str {
     }
 }
 
+#[cfg(desktop)]
 fn reopen_as(app: &AppHandle) -> Option<String> {
     let file = root(app).ok()?.join("reopen-as");
     let how = fs::read_to_string(&file).ok();
@@ -405,6 +499,7 @@ fn reopen_as(app: &AppHandle) -> Option<String> {
 // The same hand-over as 1.x: Tauri's own restart starts a second copy while
 // this one still runs, which on a Mac gets a Dock icon of its own and on Linux
 // finds this copy and quits. So close first, and open the new copy after.
+#[cfg(desktop)]
 fn relaunch(app: &AppHandle, quiet: bool) {
     #[cfg(unix)]
     {
@@ -469,6 +564,7 @@ fn relaunch(app: &AppHandle, quiet: bool) {
 // Where the window should go at launch. Started at login, or back from an
 // update that installed by itself while the person was away: out of sight (or
 // minimized, or behind), never in front.
+#[cfg(desktop)]
 fn show_window(app: &AppHandle) {
     let how = reopen_as(app);
     let tray = app.tray_by_id("wallet").is_some();
@@ -494,6 +590,7 @@ fn show_window(app: &AppHandle) {
     show(app);
 }
 
+#[cfg(desktop)]
 fn is_away(app: &AppHandle) -> bool {
     app.get_webview_window("main").is_none_or(|w| {
         !w.is_visible().unwrap_or(false)
@@ -502,6 +599,12 @@ fn is_away(app: &AppHandle) -> bool {
     })
 }
 
+/// Phones: nothing to start here. The iPhone's alerts come from the Market
+/// server (push.rs), not from watching in the app.
+#[cfg(mobile)]
+pub fn start(_app: &AppHandle) {}
+
+#[cfg(desktop)]
 pub fn start(app: &AppHandle) {
     let options = prefs(app).unwrap_or_default();
     if options.awake {
@@ -532,10 +635,11 @@ pub fn start(app: &AppHandle) {
             }
         });
     }
-    alerts::start(app.clone());
+    crate::alerts::start(app.clone());
     crate::exchange_cmd::watch(app.clone());
 }
 
+#[cfg(desktop)]
 async fn tokio_sleep(seconds: u64) {
     let _ = tauri::async_runtime::spawn_blocking(move || {
         std::thread::sleep(std::time::Duration::from_secs(seconds))
@@ -604,9 +708,9 @@ fn secure_input_as(kind: crate::prompt::Kind, title: &str, detail: String) -> Re
     crate::prompt::ask(kind, title, detail, false, Vec::new()).map(|a| a.secret.to_string())
 }
 
-// Remembering is offered only where this computer can keep the password
-// (Keychain on Mac, Credential Manager on Windows).
-const CAN_REMEMBER: bool = cfg!(any(windows, target_os = "macos"));
+// Remembering is offered only where this device can keep the password
+// (Keychain on Mac and iPhone, Credential Manager on Windows).
+const CAN_REMEMBER: bool = cfg!(any(windows, target_os = "macos", target_os = "ios"));
 
 fn remembered(answer: crate::prompt::Answer) -> (String, Remember) {
     let choice = if answer.remember {

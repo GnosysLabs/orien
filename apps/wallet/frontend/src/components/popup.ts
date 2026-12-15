@@ -10,6 +10,16 @@ export function menuKey(event: KeyboardEvent & { currentTarget: HTMLButtonElemen
   }
 }
 
+// Move a popup to the end of the wallet's root, outside every scrolling panel.
+// A fixed popup left inside a chat transcript gets clipped at the transcript's
+// edges in the Mac app's WebView, so its top hides under the chat header (or
+// its bottom behind the composer). The root still carries the theme and
+// language, so the popup looks the same.
+export function lift(panel: HTMLElement) {
+  (panel.closest('.orien') ?? document.body).append(panel);
+  return { destroy() { panel.remove(); } };
+}
+
 // Keep popups in the wallet's theme and outside the scrolling panel's clipping area.
 export function popup(panel: HTMLElement, { trigger, close, align = 'start', position }: Popup) {
   const menu = panel.getAttribute('role') === 'menu';

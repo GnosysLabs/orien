@@ -527,7 +527,10 @@ impl Store {
         let rows = statement.query_map(params![group, viewer], |row| {
             Ok(json!({ "id": row.get::<_, i64>(0)?, "name": row.get::<_, String>(1)?, "picture": row.get::<_, Option<String>>(2)? }))
         })?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
+        let mut faces = Value::Array(rows.collect::<rusqlite::Result<_>>()?);
+        self.dress(&mut faces)?;
+        let Value::Array(faces) = faces else { unreachable!("an array stays one") };
+        Ok(faces)
     }
 
     /// The group as `viewer` sees it: its name, members and the latest
@@ -551,11 +554,15 @@ impl Store {
             "SELECT a.id, a.name, a.picture, m.admin FROM group_members m JOIN accounts a ON a.id = m.account
              WHERE m.grp = ?1 ORDER BY m.admin DESC, lower(a.name)",
         )?;
-        let members: Vec<Value> = statement
+        let mut members: Vec<Value> = statement
             .query_map([group], |row| {
                 Ok(json!({ "id": row.get::<_, i64>(0)?, "name": row.get::<_, String>(1)?, "picture": row.get::<_, Option<String>>(2)?, "admin": row.get::<_, bool>(3)? }))
             })?
             .collect::<rusqlite::Result<_>>()?;
+        // What each member wears, for their frame and name.
+        for member in &mut members {
+            self.dress(member)?;
+        }
         Ok(json!({
             "group": { "id": group, "name": name, "created": created, "admin": admin, "count": members.len(), "max": MAX_MEMBERS },
             "members": members,
@@ -700,7 +707,7 @@ impl Store {
             if out.len() >= 10 || out.iter().any(|p| p["id"] == id) || !self.takes_messages(viewer, id)? {
                 continue;
             }
-            out.push(json!({ "id": id, "name": name, "picture": picture }));
+            out.push(json!({ "id": id, "name": name, "picture": picture, "look": self.look(id)? }));
         }
         Ok(out)
     }

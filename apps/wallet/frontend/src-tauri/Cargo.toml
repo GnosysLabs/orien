@@ -2,13 +2,19 @@
 # Same program name as 1.x, so an update replaces the program in place (and the
 # login entry, which names the program, keeps working on Windows and Linux).
 name = "orien-wallet"
-version = "2.0.3"
+version = "2.0.5"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 description = "Orien Wallet 2.0 desktop preview"
 
 # Independent entry point and bundle. Do not initialize the 1.x app or its services.
 [workspace]
+
+# The library is the whole app: the desktop program calls it, and the iPhone
+# app is built from it (Xcode links it as libapp.a).
+[lib]
+name = "orien_wallet_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
 
 [features]
 # Only the local Live app runs a Vite child process.
@@ -19,14 +25,10 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = ["tray-icon", "image-png"] }
-tauri-plugin-autostart = "2"
-tauri-plugin-single-instance = "2"
-tauri-plugin-updater = "2"
 spake2 = "0.4"
 chacha20poly1305 = "0.10"
 blake3 = "1"
 zeroize = "1"
-tauri-plugin-window-state = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 zip = { version = "2", default-features = false, features = ["deflate"] }
@@ -38,14 +40,27 @@ borsh = "1.5"
 hex = "0.4"
 ureq = { version = "2", features = ["json"] }
 orien-ledger = { path = "../../../../crates/ledger", default-features = false }
-orien-net = { path = "../../../../crates/net", features = ["randomx"] }
+# RandomX, for mining, only where the app mines: never on iPhones.
+orien-net = { path = "../../../../crates/net", default-features = false }
 getrandom = "0.3"
 # Shared Solana RPC, history and transfer instructions.
 orien-swap = { path = "../../../../crates/swap" }
 anyhow = "1"
 
-# Touch ID on Mac. Never on Windows or Linux: the wallet there asks only for
-# its own password, never Windows Hello, polkit or an administrator password.
+# Computers only: updates, opening at login, one copy at a time, and the
+# window's remembered size. iPhone copies come from the App Store.
+[target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dependencies]
+tauri-plugin-autostart = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
+tauri-plugin-window-state = "2"
+
+# Mining (RandomX) everywhere but iPhones: Apple doesn't allow it there.
+[target.'cfg(not(target_os = "ios"))'.dependencies]
+orien-net = { path = "../../../../crates/net", features = ["randomx"] }
+
+# Touch ID on Mac, Face ID on iPhone. Never on Windows or Linux: the wallet there asks only
+# for its own password, never Windows Hello, polkit or an administrator password.
 [target.'cfg(not(any(windows, target_os = "linux")))'.dependencies]
 robius-authentication = "0.3"
 
@@ -57,6 +72,17 @@ security-framework = "3"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["NSRunningApplication", "NSAlert", "NSApplication", "NSWindow", "NSButton", "NSCell", "NSControl", "NSView", "NSResponder", "NSSecureTextField", "NSTextField"] }
 objc2-foundation = { version = "0.3", features = ["NSProcessInfo", "NSString", "NSBundle", "NSError", "NSAppleEventManager", "NSAppleEventDescriptor", "objc2-core-services", "block2"] }
 objc2-service-management = { version = "0.3", features = ["SMAppService", "SMErrors"] }
+
+# iPhone: the Keychain (the wallet's Face ID password, shared with 1.x), and
+# signing up with Apple for notifications when ORN arrives.
+[target.'cfg(target_os = "ios")'.dependencies]
+security-framework = "3"
+objc2 = "0.6"
+block2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSData", "NSError", "NSString", "NSNotification", "NSDictionary", "NSValue", "NSOperation", "block2"] }
+objc2-user-notifications = { version = "0.3", features = ["UNUserNotificationCenter", "block2"] }
+objc2-ui-kit = { version = "0.3", features = ["UIApplication", "UIResponder", "UIWindow", "UIGeometry", "UIView", "UIScrollView", "objc2-core-foundation"] }
+objc2-core-foundation = { version = "0.3", features = ["CFCGTypes"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"

@@ -10,15 +10,7 @@
   // colours, so the page waits unseen until it has (never more than 1.5 s).
   try {
     var t = localStorage.getItem("theme");
-    if (t) {
-      document.documentElement.dataset.theme = t;
-      if (t.indexOf("c-") === 0) {
-        var own = (JSON.parse(localStorage.getItem("custom-themes") || "[]") || []).filter(function (x) { return x && x.id === t; })[0];
-        if (own) document.documentElement.dataset.base = own.base === "light" ? "light" : "dark";
-        document.documentElement.classList.add("theming");
-        setTimeout(function () { document.documentElement.classList.remove("theming"); }, 3500);
-      }
-    }
+    document.documentElement.dataset.theme = t === "daylight" ? "daylight" : "obsidian";
   } catch (e) {}
 </script>
 <script type="module" src="vendor/robot.js"></script>
@@ -80,6 +72,8 @@
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; }
+  /* Names used by the Rays look styles (shared with Wallet 2.0). */
+  html { --panel: var(--surface); --quiet: var(--faint); --muted: var(--faint); --stroke: var(--line); --divider: var(--line); --selected: var(--surface-hover); --background: var(--ground); }
   body {
     margin: 0; padding: 0 28px 28px;
     display: flex; flex-direction: column;
@@ -719,6 +713,9 @@
   .asset-picker .pill[aria-pressed="true"] { background: var(--pearl); background-size: 300% 100%;
     color: var(--pearl-ink); border-color: transparent; box-shadow: inset 0 1px 0 #ffffffa0, 0 3px 9px rgba(var(--shade), var(--shade-a)); }
   html[data-base="dark"] body .asset-picker .pill[aria-pressed="true"] { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 3px 9px rgba(var(--shade), var(--shade-a)); }
+  /* On phones the Rays pill joins this row, at the pills' height. */
+  .asset-picker .rays-chip { height: 44px; padding: 0 16px 0 10px; gap: 6px; font-size: 14px; border-radius: 22px; }
+  .asset-picker .rays-chip .rays-sun { width: 22px; height: 22px; }
   .asset-picker .pill[aria-pressed="true"] .sol-mark { filter: drop-shadow(0 1px 1px #21173770); }
   /* Same pill as the currency button beside the eye. */
   .card .asset-menu-toggle { display: inline-flex; align-items: center; align-self: center; gap: 4px; height: 28px; padding: 0 9px 0 11px; border: 0; border-radius: 14px;
@@ -1330,6 +1327,8 @@
   body.phone .home-left { gap: 10px; }
   body.phone .home-left .wallet-chip { height: 44px; padding: 0 14px; border-radius: 22px; }
   .me-face { padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
+  /* A shop frame's glow reaches past the face: room for it inside the screen's edge. */
+  body.phone .me-face:has(.look-frame) { margin-right: 10px; }
   .me-face .avatar { transition: box-shadow .15s; }
   @media (hover: hover) { .me-face:hover .avatar { box-shadow: 0 0 0 2px var(--line); } }
   .account .avatar { position: relative; overflow: hidden; width: 32px; height: 32px; border-radius: 50%;
@@ -1403,6 +1402,7 @@
     -webkit-mask-image: linear-gradient(#000, #000); mask-image: linear-gradient(#000, #000); }
   .sl-hero.banner { padding-top: 96px; }
   .sl-art { position: absolute; inset: 0 0 auto 0; height: 150px; z-index: -1; pointer-events: none; }
+  .sl-look-effect { position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit; }
   .sl-art img { width: 100%; height: 100%; object-fit: cover; opacity: 0.9;
     -webkit-mask-image: linear-gradient(to bottom, black 35%, transparent); mask-image: linear-gradient(to bottom, black 35%, transparent); }
   .sl-hero .sl-face { flex: none; width: 96px; height: 96px; font-size: 36px; box-shadow: 0 0 0 4px var(--surface); }
@@ -1411,14 +1411,14 @@
   .sl-name .badges { font-size: 26px; }
   /* The name as the wordmark: spaced capitals in Jost with the pearl sheen
      drifting, a soft shadow keeping it clear of any banner. */
-  .sl-hero .sl-name span { font: 500 34px/1.1 "Jost", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; overflow-wrap: anywhere;
+  .sl-hero .sl-name > span:first-child { font: 500 34px/1.1 "Jost", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; overflow-wrap: anywhere;
     background: var(--pearl); background-size: 300% 100%; animation: drift 24s linear infinite;
     -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none !important;
     filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.55)); }
-  :is([data-theme="daylight"], [data-base="light"]) .sl-hero .sl-name span { background-image: var(--brand); filter: none; }
+  :is([data-theme="daylight"], [data-base="light"]) .sl-hero .sl-name > span:first-child { background-image: var(--brand); filter: none; }
   @media (min-width: 720px) {
     .sl-hero { flex-direction: row; align-items: center; gap: 28px; padding: 28px; text-align: left; }
-    .sl-hero .sl-name span { font-size: 50px; }
+    .sl-hero .sl-name > span:first-child { font-size: 50px; }
     .sl-hero.banner { padding-top: 28px; min-height: 224px; }
     .sl-art { inset: 0 0 0 auto; width: 75%; height: auto; }
     .sl-art img { -webkit-mask-image: linear-gradient(to left, black 30%, transparent); mask-image: linear-gradient(to left, black 30%, transparent); }
@@ -1645,7 +1645,9 @@
   .mp-art.plain { background: var(--pearl); background-size: 300% 100%; animation: drift 24s linear infinite; opacity: 0.16;
     -webkit-mask-image: linear-gradient(to bottom, black 10%, transparent); mask-image: linear-gradient(to bottom, black 10%, transparent); }
   .mp.sheet .mp-art { height: 150px; }
-  .mp-top { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 44px 20px 0; text-align: center; }
+  .mp-look-effect { position: absolute; inset: 0 0 auto 0; height: 128px; z-index: 0; overflow: hidden; pointer-events: none; }
+  .mp.sheet .mp-look-effect { height: 150px; }
+  .mp-top { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 44px 20px 0; text-align: center; }
   .mp.sheet .mp-top { padding-top: 58px; }
   .mp-top .avatar { position: relative; overflow: hidden; flex: none; width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center;
     background: var(--surface-hover); color: var(--ink); font-size: 32px; font-weight: 600; box-shadow: 0 0 0 4px var(--surface); }
@@ -1708,8 +1710,7 @@
   .menu-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 10px 12px;
     border: 0; border-radius: 11px; background: none; color: var(--ink); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
   .menu-row + .menu-row { position: relative; }
-  /* Only between rows that show: a hidden row above leaves no line on top. */
-  .menu-row:not([hidden]) ~ .menu-row::before { content: ""; position: absolute; left: 12px; right: 12px; top: 0; height: 0.5px; background: rgba(var(--tint), 0.12); }
+  .menu-row + .menu-row::before { content: ""; position: absolute; left: 12px; right: 12px; top: 0; height: 0.5px; background: rgba(var(--tint), 0.12); }
   .menu-row:active { background: rgba(var(--tint), 0.08); }
   @media (hover: hover) { .menu-row:hover { background: rgba(var(--tint), 0.08); } }
   @media (hover: hover) { .menu-row:hover + .menu-row::before, .menu-row:hover::before { opacity: 0; } }
@@ -1938,13 +1939,13 @@
   .rm-main { min-width: 0; }
   .rm-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
   .rm-head .badges { align-self: center; font-size: 15px; }
-  .rm-rays { display: inline-flex; align-items: center; gap: 4px; align-self: center; flex: none; font-size: 11.5px; color: var(--rays-ink); }
-  .rm-rays .rays-sun { width: 12px; height: 12px; }
-  .rm-reacts .rm-rays { margin-left: 4px; }
   .rm-name { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   @media (hover: hover) { .rm-name:hover { text-decoration: underline; } }
   .rm-head time { flex: none; font-size: 11px; color: var(--faint); }
+  /* A shop-styled name keeps its room; the badges give way first. */
+  .rm-head .rm-name { flex-shrink: 0; max-width: 62%; }
+  .rm-head .badges { min-width: 0; overflow: hidden; }
   .rm-body { margin-top: 2px; font-size: 14px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
   .rm-msg.cont .rm-body { margin-top: 0; }
   /* A video or a link's preview in a chat message: no wider than a
@@ -2110,12 +2111,14 @@
   /* The banner, 3 wide to 1 tall as the marketplace makes it, with the
      picture sitting over its lower edge. */
   .pf-banner { position: relative; overflow: hidden; width: 100%; aspect-ratio: 3 / 1; border-radius: 18px; padding: 0;
+    border: 0; background: var(--cover); color: var(--ink); cursor: pointer; }
+  .pf-look-effect { position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit; overflow: hidden; }
     background: linear-gradient(135deg, var(--surface-hover), var(--surface)); border: 1px solid var(--line); cursor: pointer; }
   .pf-banner img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .pf-face-go { position: relative; margin-top: -44px; padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
   .profile-pic .face { width: 88px; height: 88px; font-size: 32px; box-shadow: 0 0 0 4px var(--ground-deep); }
   /* Point at the banner or the picture: a camera shows; click to change it. */
-  .editable .cam { position: absolute; inset: 0; display: grid; place-items: center; color: #fff;
+  .editable .cam { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; z-index: 2;
     background: #00000066; opacity: 0; transition: opacity .15s; border-radius: inherit; }
   @media (hover: hover) { .editable:hover .cam, .editable:focus-visible .cam { opacity: 1; } }
   .editable:disabled .cam { opacity: 1; background: #00000088; }
@@ -5152,6 +5155,7 @@
   #rays-title { font-size: 15px; }
   .rays-sheet-top b { font: 500 26px/1.1 Jost, sans-serif; font-variant-numeric: tabular-nums; }
   .rays-sheet-top .rays-sub { line-height: 1.4; margin-top: 3px; }
+  .rays-shop-open { flex: none; align-self: center; margin-left: auto; margin-right: 36px; min-height: 36px; padding: 0 14px; }
   #rays-close { position: absolute; top: 18px; right: 20px; display: grid; place-items: center; width: 32px; height: 32px;
     padding: 0; border: 0; border-radius: 50%; background: rgba(var(--tint), 0.06); color: var(--dim);
     transition: background .15s, color .15s; }
@@ -5169,14 +5173,15 @@
     body:not(.phone) .rays-sheet-top b { font-size: 30px; }
     body:not(.phone) .rays-body { display: contents; }
     body:not(.phone) .rays-guide { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-    body:not(.phone) :is(#rays-activity-title, .rays-activity) { margin: 0 0 0 24px; padding-left: 24px; }
+    body:not(.phone) :is(#rays-activity-title, .rays-activity) { margin: 0 0 0 24px; padding-left: 24px; border-left: 1px solid var(--line); }
     body:not(.phone) #rays-activity-title { grid-area: 1 / 2; display: flex; align-items: center; padding: 2px 44px 18px 24px;
       font: 600 19px/1.2 Jost, sans-serif; letter-spacing: 0.01em; overflow-wrap: anywhere; }
     body:not(.phone) .rays-activity { grid-area: 2 / 2; min-height: 0; display: flex; flex-direction: column; }
     body:not(.phone) .rays-list { overflow-y: auto; overscroll-behavior: contain; }
-    body:not(.phone) .rays-list:empty + .rays-empty { display: block; margin: 0; padding-top: 4px; font-size: 14px; color: var(--dim); }
+    body:not(.phone) .rays-list:empty + .rays-empty { display: block; margin: 0; padding-top: 16px;
+      border-top: 1px solid var(--line); font-size: 14px; color: var(--dim); }
   }
-  .rays-how { font-size: 13px; }
+  .rays-how { border-top: 1px solid var(--line); font-size: 13px; }
   .rays-how summary { display: flex; align-items: center; justify-content: space-between; gap: 8px;
     padding: 12px 0; font-size: 14px; font-weight: 550; cursor: pointer; list-style: none; }
   .rays-how summary::-webkit-details-marker { display: none; }
@@ -5200,7 +5205,9 @@
   .rays-terms:first-of-type > div:first-child dt { font-weight: 550; color: var(--ink); }
   .rays-how p { margin: 0 0 8px; font-size: 12px; line-height: 1.35; }
   .rays-how .rays-terms + p { margin-top: -7px; }
+  .rays-list:not(:empty) { border-top: 1px solid var(--line); padding-top: 6px; }
   .rays-list .rays-row { padding-inline: 0; }
+  .rays-list .rays-row + .rays-row { border-top: 1px solid var(--line); border-radius: 0; }
   .rays-row { display: flex; align-items: center; gap: 10px; padding: 9px 8px; border-radius: 12px; font-size: 14px; }
   .rays-row .face { width: 30px; height: 30px; flex: none; }
   .rays-row .rays-what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -5287,6 +5294,8 @@
   @media (prefers-reduced-motion: reduce) { .rays-fill { animation: none; } .rays-shine { animation: none; color: #f9dda4; } }
   .rays-defs { position: absolute; width: 0; height: 0; }
 </style>
+<link rel="stylesheet" href="v2-addons.css">
+<script src="v2-addons.js"></script>
 </head>
 <body>
   <div id="scanner" aria-live="polite">
@@ -5429,8 +5438,7 @@
       <button class="secondary" id="pl-cancel" data-gap="sm">Cancel</button>
       </div>
       <div class="st-page" data-page="appearance" hidden>
-      <p class="hint st-hint">Your theme follows you to your other devices.</p>
-      <button class="ts-entry" id="st-store"><span class="ts-entry-ico icon pearl"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/></svg></span><span class="ts-entry-txt"><b>Theme Store</b><small>Themes made by the Orien community</small></span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+      <button class="ts-entry" id="st-store" hidden style="display:none"><span class="ts-entry-ico icon pearl"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/></svg></span><span class="ts-entry-txt"><b>Theme Store</b><small>Themes made by the Orien community</small></span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
       <div class="theme-grid" id="theme-grid"></div>
       <div class="set-group" data-gap="xl">
         <label class="set-row"><span class="set-txt"><b>Show scroll arrow</b><small>A small arrow on screens with more below</small></span><input type="checkbox" class="switch" id="st-arrow"></label>
@@ -6091,7 +6099,8 @@
       </div>
       <div class="sl-hero" id="sl-hero">
         <div class="sl-art" id="sl-banner"></div>
-        <div class="sl-actions" id="sl-actions" hidden><button class="pill pearl sl-follow" id="sl-follow" hidden>Follow</button><button class="sl-act main" id="sl-message" title="Message" aria-label="Message"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg></button><button class="sl-act main" id="sl-send" title="Send ORN" aria-label="Send ORN" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></button></div>
+        <div class="sl-look-effect" id="sl-effect"></div>
+        <div class="sl-actions" id="sl-actions" hidden><button class="pill pearl sl-follow" id="sl-follow" hidden>Follow</button><button class="pill pearl sl-gift" id="sl-gift" hidden>Gift</button><button class="sl-act main" id="sl-message" title="Message" aria-label="Message"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg></button><button class="sl-act main" id="sl-send" title="Send ORN" aria-label="Send ORN" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></button></div>
         <span class="face sl-face" id="sl-face"></span>
         <div class="sl-info">
           <div class="sl-name" id="sl-name"></div>
@@ -6127,7 +6136,7 @@
     <section class="screen" id="profile" hidden>
       <div class="topline"><button class="back" id="pf-back" aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>Edit Profile</h2><span class="pf-saved" id="pf-saved" role="status"></span></div>
       <div class="profile-pic">
-        <button class="pf-banner editable" id="pf-banner-go" aria-label="Change banner" title="Change banner"><span id="pf-banner"></span><span class="cam" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg></span></button>
+        <button class="pf-banner editable" id="pf-banner-go" aria-label="Change banner" title="Change banner"><span id="pf-banner"></span><span class="pf-look-effect" id="pf-effect"></span><span class="cam" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg></span></button>
         <button class="pf-face-go editable" id="pf-picture" aria-label="Change picture" title="Change picture"><span class="face" id="pf-face"></span><span class="cam" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg></span></button>
         <strong id="pf-identity" data-no-i18n></strong>
       </div>
@@ -7236,6 +7245,7 @@
 <!-- Rays: the activity sheet, toasts, sparkles and Sunday's payout scene. -->
 <div id="rays-veil" hidden><div id="rays-sheet" role="dialog" aria-modal="true" aria-labelledby="rays-title">
   <div class="rays-sheet-top"><svg class="rays-sun" id="rays-sheet-sun" viewBox="-20 -20 40 40" aria-hidden="true"><use class="rays" href="#rays-emblem"/></svg><div class="mw0"><div id="rays-title"><b id="rays-sheet-num" data-no-i18n>0</b> <span>Rays</span></div><div class="rays-sub" id="rays-sheet-sub"></div></div>
+    <button class="pill pearl rays-shop-open" id="rays-shop-open">Shop</button>
   </div>
   <h2 id="rays-activity-title">Activity</h2>
   <button id="rays-close" aria-label="Close" title="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
@@ -7335,12 +7345,57 @@
     "plugin:barcode-scanner|request_permissions", "biometric_unlock", "biometric_enable", "app_unlock", "notifications_ask", "validator_picture_pick"]);
   const invoke = (cmd, args) => {
     const call = window.__TAURI__.core.invoke(cmd, args);
-    if (!SHEETS.has(cmd)) return call;
+    if (!SHEETS.has(cmd)) { call.then(rememberLooks, () => {}); return call; }
     systemSheet++;
     const done = () => setTimeout(() => { systemSheet = Math.max(0, systemSheet - 1); }, 1200);
+    call.then(rememberLooks, () => {});
     call.then(done, done);
     return call;
   };
+  // Rays shop looks ride along in the Market's ordinary answers. Keep them
+  // by account id, name and address so every old renderer can find the one
+  // it already has data for, without changing the server calls.
+  const lookCache = new Map();
+  const lookKey = (kind, value) => `${kind}:${String(value).toLowerCase()}`;
+  const rememberLook = (key, look) => { if (key && (look === null || typeof look === "object")) lookCache.set(key, look); };
+  function rememberLooks(value) {
+    if (!value || typeof value !== "object") return;
+    if (Array.isArray(value)) { for (const v of value) rememberLooks(v); return; }
+    if (value.look !== undefined) {
+      if (value.id != null) rememberLook(lookKey("id", value.id), value.look);
+      if (value.name) rememberLook(lookKey("name", value.name), value.look);
+      if (value.address) rememberLook(lookKey("address", value.address), value.look);
+    }
+    if (value.with_name && value.with_look !== undefined) rememberLook(lookKey("name", value.with_name), value.with_look);
+    if (value.looks && typeof value.looks === "object") {
+      for (const [id, look] of Object.entries(value.looks)) rememberLook(lookKey("id", id), look);
+    }
+    for (const v of Object.values(value)) rememberLooks(v);
+  }
+  const lookFor = (who) => {
+    if (!who) return null;
+    if (who.look !== undefined) return who.look;
+    if (who.id != null && lookCache.has(lookKey("id", who.id))) return lookCache.get(lookKey("id", who.id));
+    if (who.name && lookCache.has(lookKey("name", who.name))) return lookCache.get(lookKey("name", who.name));
+    if (who.address && lookCache.has(lookKey("address", who.address))) return lookCache.get(lookKey("address", who.address));
+    return null;
+  };
+  const lookName = (name, look) => window.OrienV1 ? OrienV1.nameHtml(name, look) : esc(name);
+  const lookFrame = (inner, look, size) => window.OrienV1 ? OrienV1.frameHtml(inner, look, size) : inner;
+  const lookEmblem = (look, size) => window.OrienV1 ? OrienV1.emblemHtml(look, size) : "";
+  const lookRain = () => window.OrienV1 ? OrienV1.rainHtml() : "";
+  const lookEffect = (look) => window.OrienV1 ? OrienV1.effectHtml(look) : "";
+  const lookBubble = (look) => window.OrienV1 ? OrienV1.bubbleInfo(look) : { class: "", style: "", rain: false };
+  const hydrateLooks = (root) => { if (window.OrienV1) OrienV1.hydrate(root); };
+  // The old app renders by setting innerHTML in many places; one observer
+  // mounts the animated pieces wherever they land.
+  if (window.MutationObserver) {
+    new MutationObserver((records) => {
+      for (const record of records) for (const node of record.addedNodes) {
+        if (node.nodeType === 1) hydrateLooks(node);
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  }
   // Windows draws its own title bar above the window, so the top bar there
   // needs no room for the Mac's window buttons.
   // Windows and Linux: no system bar; the app's own – and ✕ instead.
@@ -7374,6 +7429,8 @@
   const android = /Android/i.test(navigator.userAgent);
   const ios = /iPhone|iPod/.test(navigator.userAgent) || ipad;
   const phone = ios || android;
+  // Phones: the Rays pill sits on Home beside the ORN and SOL pills, not in the header.
+  if (phone) document.querySelector("#home .asset-picker").append(document.getElementById("rays-chip"));
   // Phones say phone where computers say computer.
   if (phone) {
     document.getElementById("pw-lede").textContent = "A password protects the wallet on this phone. Without it, anyone who gets into this phone's files can spend from it. You will type it each time you send.";
@@ -7596,7 +7653,7 @@
     return network === "SOL" ? '<span class="wallet-glyph sol" role="img" aria-label="Solana" title="Solana"></span>' :
       '<span class="wallet-glyph orn" role="img" aria-label="Orien" title="Orien"></span>';
   }
-  function walletLabel(name, network = "ORN") { return walletGlyph(network) + esc(name); }
+  function walletLabel(name, network = "ORN", look) { return walletGlyph(network) + (look ? lookName(name, look) : esc(name)); }
   const profileLabel = (p) => p && (p.wallet_name ? `${p.name} – ${p.wallet_name}` : p.name);
   // Asks for any of `addresses` not asked yet; true if a profile turned up.
   // What's known of a wallet's owner, added to rather than replaced: a
@@ -7651,12 +7708,13 @@
     return `<span class="face ex-ident">${window.orienIdenticon ? `<img alt="" src="${window.orienIdenticon(seed)}">` : `<img alt="" data-ident="${esc(seed)}" hidden>`}</span>`;
   };
   if (window.orienRobot) fillRobots(); else window.addEventListener("orien-robots", fillRobots, { once: true });
-  function face(address, name) {
+  function face(address, name, size = 38, attrs = "") {
     if (official(address)) return '<span class="face official"><span class="mark"></span></span>';
     const p = profileOf(address);
     const initial = esc((name || (p && p.name) || "?").slice(0, 1).toUpperCase());
     const img = p && p.picture ? picImg(p.picture) : robot(p && p.name);
-    return `<span class="face">${initial}${img}</span>`;
+    const look = p ? (p.look !== undefined ? p.look : lookFor({ address })) : null;
+    return lookFrame(`<span class="face"${attrs}>${initial}${img}</span>`, look, size);
   }
   const initial = (name) => name.trim().charAt(0).toUpperCase();
   const esc = (t) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -10396,17 +10454,18 @@
 
 
   // ---- Themes ----
-  const THEMES = [["pearl", "Pearl"], ["daylight", "Daylight"], ["obsidian", "Obsidian"], ["midnight", "Midnight"], ["aurora", "Aurora"], ["amethyst", "Amethyst"], ["rose", "Rosé"], ["ruby", "Ruby"], ["ember", "Ember"]];
+  // The phones offer two themes: Obsidian (the default) and Daylight.
+  const THEMES = [["obsidian", "Obsidian"], ["daylight", "Daylight"]];
   // ---- Themes you build: one to three colours and a picture ----
   // Kept on this device: the list (names and colours) here, the pictures in
   // the app's own database, too big for this store. Everything else a theme
   // has is made from the colours, kept dark and readable whatever they are.
-  const customThemes = () => { try { return JSON.parse(localStorage.getItem("custom-themes") || "[]"); } catch { return []; } };
+  const customThemes = () => [];
   const isCustomTheme = (name) => /^c-/.test(name || "");
   // Pearl, Daylight and Obsidian are built into every picker; Orien's other
   // themes come from the Theme Store, and stay once you get them (on all your
   // devices). One you were already wearing counts as got.
-  const KEEP_THEMES = ["pearl", "daylight", "obsidian"];
+  const KEEP_THEMES = ["obsidian", "daylight"];
   const gotThemes = () => { try { return JSON.parse(localStorage.getItem("got-themes") || "[]"); } catch { return []; } };
   function gotTheme(id) {
     if (KEEP_THEMES.includes(id) || isCustomTheme(id) || !THEMES.some(([t]) => t === id) || gotThemes().includes(id)) return;
@@ -10415,7 +10474,7 @@
     invoke("set_app_pref", { name: "builtins", value: JSON.stringify(list) }).catch(() => {});
   }
   const pickerThemes = () => THEMES.filter(([id]) => KEEP_THEMES.includes(id) || gotThemes().includes(id) || id === document.documentElement.dataset.theme);
-  const knownTheme = (name) => THEMES.some(([id]) => id === name) || customThemes().some((t) => t.id === name) ? name : "pearl";
+  const knownTheme = (name) => THEMES.some(([id]) => id === name) || customThemes().some((t) => t.id === name) ? name : "obsidian";
   function hexHsl(hex) {
     const n = parseInt(hex.slice(1), 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
     const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
@@ -10613,11 +10672,11 @@
   function paintBackdrop() {
     const color = getComputedStyle(document.documentElement).getPropertyValue("--ground-deep").trim();
     const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color);
-    const light = (document.documentElement.dataset.theme || "pearl") === "daylight" || document.documentElement.dataset.base === "light";
+    const light = (document.documentElement.dataset.theme || "obsidian") === "daylight" || document.documentElement.dataset.base === "light";
     if (m) invoke("set_backdrop", { red: parseInt(m[1], 16), green: parseInt(m[2], 16), blue: parseInt(m[3], 16), light }).catch(() => {});
   }
   function paintThemeGrid() {
-    const now = document.documentElement.dataset.theme || "pearl";
+    const now = document.documentElement.dataset.theme || "obsidian";
     for (const card of document.querySelectorAll(".theme-card")) card.classList.toggle("on", card.dataset.pick === now);
   }
   // The first time it runs it always paints: the page may already carry the
@@ -10625,7 +10684,7 @@
   let themePainted = false;
   function applyTheme(name, animate) {
     name = knownTheme(name);
-    if (themePainted && (document.documentElement.dataset.theme || "pearl") === name) return;
+    if (themePainted && (document.documentElement.dataset.theme || "obsidian") === name) return;
     themePainted = true;
     gotTheme(name);
     const set = () => { document.documentElement.dataset.theme = name; paintOwnTheme(); paintThemeGrid(); };
@@ -10692,9 +10751,9 @@
       localStorage.setItem("scenes-shared", JSON.stringify(sharedScenes().filter((x) => x !== id)));
       // The theme in use: back to the one chosen on your devices.
       if (document.documentElement.dataset.theme === id) {
-        let back = "pearl";
-        try { back = (await invoke("app_theme")) || "pearl"; } catch {}
-        applyTheme(isCustomTheme(back) ? "pearl" : back, true);
+        let back = "obsidian";
+        try { back = (await invoke("app_theme")) || "obsidian"; } catch {}
+        applyTheme(isCustomTheme(back) ? "obsidian" : back, true);
         invoke("set_app_theme", { theme: document.documentElement.dataset.theme }).catch(() => {});
       }
       paintThemeCards();
@@ -10869,7 +10928,7 @@
   async function tsTry(t) {
     if (ts.trying && String(ts.trying.id) === String(t.id)) { tsUndo(); return; }
     const was = ts.trying, turn = ++tsTurn;
-    if (!was) ts.before = document.documentElement.dataset.theme || "pearl";
+    if (!was) ts.before = document.documentElement.dataset.theme || "obsidian";
     ts.trying = t;
     const html = document.documentElement;
     if (tsBuiltin(t)) {
@@ -10901,7 +10960,7 @@
     if (!ts.trying) return;
     const was = ts.trying;
     ts.trying = null; tsTurn++;
-    const back = ts.before || "pearl";
+    const back = ts.before || "obsidian";
     ts.before = null;
     applyTheme(back, false);
     tsMarkAll();
@@ -11064,7 +11123,7 @@
     fetchScenes();
   }
   // As this device last had it, at once; then as chosen on any device.
-  try { applyTheme(localStorage.getItem("theme") || "pearl", false); } catch { paintBackdrop(); }
+  try { applyTheme(localStorage.getItem("theme") || "obsidian", false); } catch { paintBackdrop(); }
   // Painted: the page can be seen. A theme you built waits for its own
   // picture too (read and drawn, at most 3 s), so no other theme's shows
   // first, also when the page comes back after the window sat hidden.
@@ -12790,7 +12849,7 @@
         for (const w of p.wallets || []) {
           const address = (w.address || "").toLowerCase();
           if (!/^[0-9a-f]{64}$/.test(address) || (view && address === view.address)) continue;
-          const info = { name: p.name, picture: p.picture, wallet_name: w.name || null };
+          const info = { name: p.name, picture: p.picture, look: p.look, wallet_name: w.name || null };
           keepProfile(address, info);
           const sol = w.solana_devnet || null;
           if (sol) keepProfile(sol.toLowerCase(), info);
@@ -13007,7 +13066,8 @@
     // validator.
     const mineV = !sent && e.kind === "fees" && !e.counterparty && view && skListed(view.address) ? view.address : null;
     const who = staking ? null : e.counterparty && nameOf(e.counterparty);
-    const party = staking ? esc(vWho.name) : e.counterparty && (who ? walletLabel(who) : short(e.counterparty));
+    const partyLook = e.counterparty ? (profileOf(e.counterparty) || {}).look : null;
+    const party = staking ? esc(vWho.name) : e.counterparty && (who ? walletLabel(who, "ORN", partyLook) : short(e.counterparty));
     // An order to stake, to unstake or to set a commission is not a
     // payment: the last two cost only their fee.
     const feeOnly = sent && (e.note === "unstake" || e.note === "commission");
@@ -13168,7 +13228,7 @@
       const a = answer.account || {};
       for (const w of answer.wallets || []) {
         const address = (w.address || "").toLowerCase();
-        if (address) keepProfile(address, { id: a.id, name: a.name, picture: a.picture, wallet_name: w.name || null, ...(a.banner ? { banner: a.banner } : {}) });
+        if (address) keepProfile(address, { id: a.id, name: a.name, picture: a.picture, look: a.look, wallet_name: w.name || null, ...(a.banner ? { banner: a.banner } : {}) });
       }
       return answer;
     } catch (e) {
@@ -13223,13 +13283,14 @@
         const n = info ? (info.wallets || []).length : null;
         const sub = info && info.gone ? "Not available" : n === null ? "Orien Network" : n ? `${n} linked wallet${n === 1 ? "" : "s"}` : "No linked wallets yet";
         const picture = a.picture || (g.addresses[0] && (profileOf(g.addresses[0]) || {}).picture);
+        const look = a.look !== undefined ? a.look : lookFor({ id: g.id, name: g.name });
         return { key: g.name.toLowerCase(), html: `<div class="tx contact" data-member="${g.id}">
-          <span class="face">${esc((g.name || "?").slice(0, 1).toUpperCase())}${picture ? picImg(picture) : robot(a.name || (g.addresses[0] && (profileOf(g.addresses[0]) || {}).name))}</span>
-          <div class="tx-main"><div class="title">${esc(g.name)}</div><div class="sub">${esc(sub)}</div></div>${CHEVRON}</div>` };
+          ${lookFrame(`<span class="face">${esc((g.name || "?").slice(0, 1).toUpperCase())}${picture ? picImg(picture) : robot(a.name || (g.addresses[0] && (profileOf(g.addresses[0]) || {}).name))}</span>`, look, phone ? 36 : 40)}
+          <div class="tx-main"><div class="title">${lookName(g.name, look)}${lookEmblem(look, 15)}</div><div class="sub">${esc(sub)}</div></div>${CHEVRON}</div>` };
       }),
       ...loose.map((c) => ({ key: c.name.toLowerCase(), html: `<div class="tx contact" data-address="${c.address}">
-          ${face(c.address, c.name)}
-          <div class="tx-main"><div class="title">${esc(profileLabel(profileOf(c.address)) || c.name)}</div><div class="sub">${short(c.address)}</div></div>${CHEVRON}</div>` })),
+          ${face(c.address, c.name, phone ? 36 : 40)}
+          <div class="tx-main"><div class="title">${lookName(profileLabel(profileOf(c.address)) || c.name, (profileOf(c.address) || {}).look)}</div><div class="sub">${short(c.address)}</div></div>${CHEVRON}</div>` })),
       ...solBook.filter((c) => !blockedName(c.name)).map((c) => ({ key: c.name.toLowerCase(), html: `<div class="tx contact" data-address="${c.address}">
           <span class="face">${esc(c.name.slice(0, 1).toUpperCase())}</span>
           <div class="tx-main"><div class="title">${walletLabel(c.name, "SOL")}</div><div class="sub">${short(c.address)}</div></div>${CHEVRON}</div>` })),
@@ -13303,7 +13364,7 @@
         }
         // Their address has an Orien Network profile: they can be written to.
         $("ct-message").hidden = !(p && p.name);
-        $("ct-face").outerHTML = face(contact.address, contact.name).replace('<span class="face">', '<span class="face ct-face" id="ct-face">');
+        $("ct-face").outerHTML = face(contact.address, contact.name, 84, ' id="ct-face"');
         $("ct-addr").textContent = short(contact.address);
         $("ct-orn-glyph").innerHTML = walletGlyph("ORN");
         // The Solana address linked with this wallet on their profile.
@@ -13344,7 +13405,7 @@
       const p = profileOf(address);
       $("c-face").hidden = !p;
       if (!p) { if ($("c-saved").textContent.startsWith("From their")) $("c-saved").textContent = ""; return; }
-      $("c-face").outerHTML = face(address, p.name).replace('<span class="face">', '<span class="face" id="c-face">');
+      $("c-face").outerHTML = face(address, p.name, 40, ' id="c-face"');
       // Their name is theirs, from their profile, and isn't edited here.
       if ($("c-name").value !== profileLabel(p).slice(0, 40)) { $("c-name").value = profileLabel(p).slice(0, 40); checkContact(); }
       $("c-name").disabled = true;
@@ -13414,10 +13475,12 @@
     const id = mb.id, info = memberInfo.get(id), a = (info && info.account) || {};
     const group = contactGroups().people.find((g) => g.id === id) || { name: "", addresses: [] };
     const name = a.name || group.name || "Contact";
+    const look = a.look !== undefined ? a.look : lookFor({ id, name });
     $("mb-title").textContent = name;
-    $("mb-face").innerHTML = esc(name.slice(0, 1).toUpperCase()) + (a.picture ? picImg(a.picture) : robot(a.name));
+    $("mb-face").outerHTML = lookFrame(`<span class="face" id="mb-face">${esc(name.slice(0, 1).toUpperCase())}${a.picture ? picImg(a.picture) : robot(a.name)}</span>`, look, 72);
     const verified = (info && info.wallets) || [];
-    $("mb-name").innerHTML = `<span>${esc(name)}</span>` + badgeRow(a.badges, verified.length, true);
+    $("mb-name").innerHTML = `${lookName(name, look)}${lookEmblem(look, 18)}` + badgeRow(a.badges, verified.length, true);
+    hydrateLooks($("member"));
     $("mb-message").hidden = !!(board.me && board.me.id === id) || (info && (info.takes_messages === false || info.gone));
     $("mb-profile").hidden = !!(info && info.gone);
     // Each linked wallet's ORN address, with its Solana address right under
@@ -14576,7 +14639,8 @@
   // picture has loaded, and stays if it can't.
   function avatar(o) {
     const initial = esc((o.seller_name || "?").slice(0, 1).toUpperCase());
-    return `<div class="avatar">${initial}${o.seller_picture ? picImg(o.seller_picture) : robot(o.seller_name)}</div>`;
+    const look = o.look !== undefined ? o.look : lookFor({ name: o.seller_name });
+    return lookFrame(`<div class="avatar">${initial}${o.seller_picture ? picImg(o.seller_picture) : robot(o.seller_name)}</div>`, look, 32);
   }
   // A picture that can't load is removed, leaving the initial. One listener
   // for all, as onerror="" attributes are blocked in the built app.
@@ -16053,7 +16117,10 @@
   const BADGES_SHOWN = 3;
   // On a profile (every), all of them.
   // A narrow list can ask for fewer before the "+" (limit).
-  function badgeRow(badges, verified, every, limit) {
+  // Badges no longer sit beside names (as on desktop 2.0): they show in the
+  // About of a profile (slPaintBadges). Shop emblems and Moderator tags stay.
+  function badgeRow() { return ""; }
+  function badgeRowAll(badges, verified, every, limit) {
     const all = (Array.isArray(badges) ? badges : verified ? ["verified"] : []).filter((k) => BADGES[k]);
     if (!all.length) return "";
     let shown = every ? all.length : limit || BADGES_SHOWN;
@@ -16121,14 +16188,17 @@
   const since = (t) => t ? `Member since ${new Date(t * 1000).toLocaleDateString([], { month: "long", year: "numeric" })}` : "";
   // A face with no name behind it (an address-only row) gets the robot
   // seeded "orien", as on the website.
-  const mkAvatar = (name, picture) => `<span class="avatar">${esc((name || "?").slice(0, 1).toUpperCase())}${picture ? picImg(picture) : robot(name || "orien")}</span>`;
+  const mkAvatar = (name, picture, look, size = 40) => {
+    const inner = `<span class="avatar">${esc((name || "?").slice(0, 1).toUpperCase())}${picture ? picImg(picture) : robot(name || "orien")}</span>`;
+    return lookFrame(inner, look === undefined ? lookFor({ name }) : look, size);
+  };
   function card(l) {
     return `<button class="mk-card" data-listing="${l.id}">
       <div class="mk-cover">${l.pictures && l.pictures[0] ? picImg(l.pictures[0]) : catIcon(l.category)}${l.open === false ? '<span class="mk-closed">Closed</span>' : ""}</div>
       <div class="mk-body">
         <div class="mk-title">${esc(l.title)}</div>
         <div class="mk-price">${priceHtml(l)}</div>
-        <div class="mk-who">${mkAvatar(l.seller_name, l.seller_picture)}<span>${esc(l.seller_name || "")}</span></div>
+        <div class="mk-who">${mkAvatar(l.seller_name, l.seller_picture, undefined, 20)}<span>${esc(l.seller_name || "")}</span></div>
       </div>
     </button>`;
   }
@@ -16215,8 +16285,8 @@
   const CM_KINDS = "swap,supply,validator,repost";
   // Each kind of post has its own picture, in community/.
   const CM_ART = {};
-  const cmFace = (person) => person && person.name
-    ? `<span class="face">${esc(person.name.slice(0, 1).toUpperCase())}${person.picture ? picImg(person.picture) : robot(person.name)}</span>`
+  const cmFace = (person, size = 42) => person && person.name
+    ? lookFrame(`<span class="face">${esc(person.name.slice(0, 1).toUpperCase())}${person.picture ? picImg(person.picture) : robot(person.name)}</span>`, lookFor(person), size)
     : '<span class="cm-net"><span class="mark"></span></span>';
   const cmOrn = (units) => (Number(units || 0) / 1e9).toLocaleString(undefined, { maximumFractionDigits: 2 });
   // A post's words with each web address as a link, opened in the browser
@@ -16252,7 +16322,7 @@
   }
   function cmNames(faces, count) {
     // Each name opens that person's profile.
-    const named = faces.filter((f) => f.name).map((f) => `<b data-user="${esc(f.name)}">${esc(f.name)}</b>`);
+    const named = faces.filter((f) => f.name).map((f) => `<b data-user="${esc(f.name)}">${lookName(f.name, lookFor(f))}</b>${lookEmblem(lookFor(f), 14)}${badgeRow(f.badges)}`);
     if (!named.length) return "";
     const list = named.slice(0, 3), rest = named.length - list.length + (count - named.length);
     const head = list.length === 1 ? list[0] : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
@@ -16266,7 +16336,7 @@
         return `<div class="cm-news"><div class="cm-big">${esc(String(d.miners))}</div><div class="cm-line">miners paid this hour, the most ever</div><div class="cm-small">The record before was ${esc(String(d.before))}. Checkpoint ${esc(String(d.epoch))}.</div></div>`;
       case "welcome": {
         const faces = d.miners || [], count = Number(d.count) || faces.length, who = cmNames(faces, count);
-        const shown = faces.slice(0, 5).map((f) => f.name ? `<span data-user="${esc(f.name)}">${cmFace(f)}</span>` : cmFace(null)).join("");
+        const shown = faces.slice(0, 5).map((f) => f.name ? `<span data-user="${esc(f.name)}">${cmFace(f, 40)}</span>` : cmFace(null)).join("");
         const more = count - Math.min(faces.length, 5);
         return `<div class="cm-news"><div class="cm-faces">${shown}${more > 0 ? `<span class="face">+${more}</span>` : ""}</div>
           <div class="cm-line"><b>${count === 1 ? "A new miner joined" : `${count} new miners joined`} in the last six hours</b></div>
@@ -16275,19 +16345,19 @@
       case "milestone": {
         if (!post.subject) return "";
         const first = Number(d.orn) === 1;
-        return `<div class="cm-news row"><span data-user="${esc(post.subject.name)}">${cmFace(post.subject)}</span><div><div class="cm-big">${first ? "First ORN" : `${Number(d.orn).toLocaleString()} ORN`}</div>
-          <div class="cm-line"><b data-user="${esc(post.subject.name)}">${esc(post.subject.name)}</b> ${first ? "mined their first ORN." : "passed it mining."} 🎉</div><div class="cm-small">Checkpoint ${esc(String(d.epoch))}</div></div></div>`;
+        return `<div class="cm-news row"><span data-user="${esc(post.subject.name)}">${cmFace(post.subject, 52)}</span><div><div class="cm-big">${first ? "First ORN" : `${Number(d.orn).toLocaleString()} ORN`}</div>
+          <div class="cm-line"><b data-user="${esc(post.subject.name)}">${lookName(post.subject.name, lookFor(post.subject))}</b>${lookEmblem(lookFor(post.subject), 16)}${badgeRow(post.subject.badges)} ${first ? "mined their first ORN." : "passed it mining."} 🎉</div><div class="cm-small">Checkpoint ${esc(String(d.epoch))}</div></div></div>`;
       }
       case "streak": {
         if (!post.subject) return "";
         const hours = Number(d.hours);
-        return `<div class="cm-news row"><span data-user="${esc(post.subject.name)}">${cmFace(post.subject)}</span><div><div class="cm-big">${hours} hours in a row 🔥</div>
-          <div class="cm-line"><b data-user="${esc(post.subject.name)}">${esc(post.subject.name)}</b> has been paid at every checkpoint for ${hours} hours.</div></div></div>`;
+        return `<div class="cm-news row"><span data-user="${esc(post.subject.name)}">${cmFace(post.subject, 52)}</span><div><div class="cm-big">${hours} hours in a row 🔥</div>
+          <div class="cm-line"><b data-user="${esc(post.subject.name)}">${lookName(post.subject.name, lookFor(post.subject))}</b>${lookEmblem(lookFor(post.subject), 16)}${badgeRow(post.subject.badges)} has been paid at every checkpoint for ${hours} hours.</div></div></div>`;
       }
       case "top_day": {
         const m = d.miner || {};
         const day = new Date(`${d.day}T00:00:00Z`).toLocaleDateString([], { day: "numeric", month: "long", timeZone: "UTC" });
-        return `<div class="cm-news row">${m.name ? `<span data-user="${esc(m.name)}">${cmFace(m)}</span>` : cmFace(null)}<div><div class="cm-line"><b${m.name ? ` data-user="${esc(m.name)}"` : ""}>${m.name ? esc(m.name) : esc(short(m.address || ""))}</b> mined the most of Orien Network’s members on ${esc(day)}</div>
+        return `<div class="cm-news row">${m.name ? `<span data-user="${esc(m.name)}">${cmFace(m, 52)}</span>` : cmFace(null)}<div><div class="cm-line"><b${m.name ? ` data-user="${esc(m.name)}"` : ""}>${m.name ? lookName(m.name, lookFor(m)) : esc(short(m.address || ""))}</b>${m.name ? lookEmblem(lookFor(m), 16) : ""}${badgeRow(m.badges)} mined the most of Orien Network’s members on ${esc(day)}</div>
           <div class="cm-big mt6">${cmOrn(d.mined)} ORN</div><div class="cm-small">Of ${cmOrn(d.total)} ORN paid to ${esc(String(d.miners))} miners that day.</div></div></div>`;
       }
       case "supply":
@@ -16408,7 +16478,7 @@
       : post.author && post.author.banner ? picImg(post.author.banner).replace("<img ", '<img class="cm-art" ') : "";
     const head = network
       ? `${cmFace(null)}<div class="cm-who"><div class="cm-eyebrow pearl-text">${esc(EYEBROWS[post.kind] || "Orien Network")}</div><div class="cm-when"><b class="ink">Orien Network</b> · ${ago(post.created)}</div></div>`
-      : `<span data-user="${esc((post.author && post.author.name) || "")}">${cmFace(post.author)}</span><div class="cm-who"><div class="cm-name-row"><div class="cm-name" data-user="${esc((post.author && post.author.name) || "")}">${esc((post.author && post.author.name) || "")}</div></div><div class="cm-when">${ago(post.created)}</div></div>${!post.mine ? `<button class="cm-more" data-post-menu="${post.id}" aria-label="More" title="More"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>` : ""}${post.mine ? `<button class="cm-del" data-del="${post.id}" aria-label="Delete" title="Delete"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>` : ""}`;
+      : `<span data-user="${esc((post.author && post.author.name) || "")}">${cmFace(post.author, 42)}</span><div class="cm-who"><div class="cm-name-row"><div class="cm-name" data-user="${esc((post.author && post.author.name) || "")}">${lookName((post.author && post.author.name) || "", lookFor(post.author))}</div>${lookEmblem(lookFor(post.author), 16)}${badgeRow(post.author && post.author.badges)}</div><div class="cm-when">${ago(post.created)}</div></div>${!post.mine ? `<button class="cm-more" data-post-menu="${post.id}" aria-label="More" title="More"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>` : ""}${post.mine ? `<button class="cm-del" data-del="${post.id}" aria-label="Delete" title="Delete"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>` : ""}`;
     const chips = (post.reactions || []).map((r) => `<button class="cm-chip${r.me ? " on" : ""}" data-react="${post.id}" data-emoji="${esc(r.emoji)}"${reactWho(r)}><span>${esc(r.emoji)}</span><b>${r.count}</b></button>`).join("");
     const replies = inThread || post.parent ? "" : `<button class="cm-chip${cm.open.has(post.id) ? " on" : ""}" data-open="${post.id}">${REPLY_ICON}${post.replies ? `<b>${post.replies}</b>` : ""}</button>`;
     const top = !inThread && !post.parent;
@@ -16416,7 +16486,7 @@
       <div class="cm-in">${post.reposted_by ? cmRepostedBy(post) : ""}<div class="cm-head">${head}</div>
       ${network ? cmNews(post) : `${post.body ? `<div class="cm-text">${cmLinked(cmBody(post), post.mentions || [])}</div>${cmTrPill(post)}` : ""}${cmYouTube(post.body)}${cmMedia(post)}${post.quote ? cmQuote(post.quote) : ""}`}
       <div class="cm-foot">${replies}${top ? cmRepostChip(post) : ""}${chips}<button class="cm-chip" data-pick="${post.id}" aria-label="React" title="React">${SMILE_ICON}</button>${!network && !post.mine && post.author && post.author.tip_to ? `<button class="cm-chip" data-tip="${post.id}" title="Tip ${esc(post.author.name || "")} some ORN">${COINS_ICON}<span>Tip</span></button>` : ""}${network ? "" : cmTips(post)}${top ? cmShareChip(post) : ""}</div>
-      ${!network ? ryPostTag(post.id, post.rays) : ""}
+      ${post.mine && !network ? ryPostTag(post.id) : ""}
       ${!post.parent && !inThread && cm.open.has(post.id) ? cmInline(post) : ""}</div></article>`;
   }
   // A post's replies, opened inside its card as on the website, and a box
@@ -16433,14 +16503,15 @@
     const writing = cm.answering.get(post.id);
     const one = (r, root) => {
       const name = (r.author && r.author.name) || "";
+      const look = lookFor(r.author);
       return `<div class="cm-reply-row" data-post="${r.id}">
-        <span data-user="${esc(name)}">${cmFace(r.author)}</span>
-        <div class="cm-reply-main"><div class="cm-reply-head"><b data-user="${esc(name)}">${esc(name)}</b><span class="cm-when">· ${ago(r.created)}</span>${!r.mine ? `<button class="cm-more" data-post-menu="${r.id}" aria-label="More" title="More"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>` : ""}${r.mine ? `<button class="cm-del" data-del="${r.id}" data-parent="${post.id}" aria-label="Delete" title="Delete"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>` : ""}</div>
+        <span data-user="${esc(name)}">${cmFace(r.author, 34)}</span>
+        <div class="cm-reply-main"><div class="cm-reply-head"><b data-user="${esc(name)}">${lookName(name, look)}</b>${lookEmblem(look, 14)}${badgeRow(r.author && r.author.badges)}<span class="cm-when">· ${ago(r.created)}</span>${!r.mine ? `<button class="cm-more" data-post-menu="${r.id}" aria-label="More" title="More"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>` : ""}${r.mine ? `<button class="cm-del" data-del="${r.id}" data-parent="${post.id}" aria-label="Delete" title="Delete"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>` : ""}</div>
         ${r.body ? `<div class="cm-text">${cmLinked(cmBody(r), r.mentions || [])}</div>${cmTrPill(r)}` : ""}${cmYouTube(r.body)}${cmMedia(r)}
         <div class="cm-foot">${(r.reactions || []).map((x) => `<button class="cm-chip${x.me ? " on" : ""}" data-react="${r.id}" data-parent="${post.id}" data-emoji="${esc(x.emoji)}"${reactWho(x)}><span>${esc(x.emoji)}</span><b>${x.count}</b></button>`).join("")}<button class="cm-chip bare" data-pick="${r.id}" data-parent="${post.id}" aria-label="React" title="React">${SMILE_ICON}</button>${r.id === root ? `<button class="cm-chip bare" data-answer="${post.id}:${root}:${esc(name)}" title="Reply to ${esc(name)}">${REPLY_ARROW}<span>Reply</span></button>` : ""}${!r.mine && r.author && r.author.tip_to ? `<button class="cm-chip bare" data-tip="${r.id}" title="Tip ${esc(name)} some ORN">${COINS_ICON}<span>Tip</span></button>` : ""}${cmTips(r)}</div></div></div>`;
     };
     const box = (key, placeholder, small) => you && you.verified
-      ? `<div class="cm-inline-write${small ? " sub" : ""}">${cmFace(you)}<div class="cm-write"><textarea data-reply-box="${key}" rows="1" maxlength="500" placeholder="${esc(placeholder)}">${esc((cm.rdraft.get(key) || {}).body || "")}</textarea><div class="cm-attach" data-rattach="${key}"${rdraftHtml(key) ? "" : " hidden"}>${rdraftHtml(key)}</div><div class="cm-send"><div class="cm-tools"><button class="cm-tool" data-rphoto="${key}" aria-label="Add photos" title="Photos"${rdraftOf(key).gif || rdraftOf(key).photos.length >= 4 ? " disabled" : ""}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></button><button class="cm-tool" data-rgif="${key}" aria-label="Add a GIF" title="GIF"${rdraftOf(key).gif || rdraftOf(key).photos.length ? " disabled" : ""}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7.5H6.25A3.25 3.25 0 0 0 3 10.75v2.5a3.25 3.25 0 0 0 3.25 3.25H9V12H7"/><path d="M12.5 7.5v9"/><path d="M20.75 7.5h-4v9"/><path d="M16.75 12h3.25"/></svg></button></div>${small ? `<button class="pill" data-answer-cancel="${post.id}">Cancel</button>` : ""}<button class="pill pearl" data-reply-send="${key}"${rdraftReady(key) ? "" : " disabled"}>Reply</button></div></div></div>`
+      ? `<div class="cm-inline-write${small ? " sub" : ""}">${cmFace(you, 40)}<div class="cm-write"><textarea data-reply-box="${key}" rows="1" maxlength="500" placeholder="${esc(placeholder)}">${esc((cm.rdraft.get(key) || {}).body || "")}</textarea><div class="cm-attach" data-rattach="${key}"${rdraftHtml(key) ? "" : " hidden"}>${rdraftHtml(key)}</div><div class="cm-send"><div class="cm-tools"><button class="cm-tool" data-rphoto="${key}" aria-label="Add photos" title="Photos"${rdraftOf(key).gif || rdraftOf(key).photos.length >= 4 ? " disabled" : ""}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></button><button class="cm-tool" data-rgif="${key}" aria-label="Add a GIF" title="GIF"${rdraftOf(key).gif || rdraftOf(key).photos.length ? " disabled" : ""}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7.5H6.25A3.25 3.25 0 0 0 3 10.75v2.5a3.25 3.25 0 0 0 3.25 3.25H9V12H7"/><path d="M12.5 7.5v9"/><path d="M20.75 7.5h-4v9"/><path d="M16.75 12h3.25"/></svg></button></div>${small ? `<button class="pill" data-answer-cancel="${post.id}">Cancel</button>` : ""}<button class="pill pearl" data-reply-send="${key}"${rdraftReady(key) ? "" : " disabled"}>Reply</button></div></div></div>`
       : `<div class="cm-inline-join"><button class="pill pearl" data-join>${you ? "Link a wallet" : "Sign in"}</button><span>to reply.</span></div>`;
     const open0 = !!(writing && top.some((r) => r.id === writing.id) && you && you.verified);
     const list = top.map((r) => {
@@ -16500,6 +16571,7 @@
       if (el === at) at = at.nextElementSibling;
       else box.insertBefore(el, at);
     }
+    hydrateLooks(box);
   }
   function paintKeeping(box, html) {
     const old = new Map();
@@ -16518,6 +16590,7 @@
       img.replaceWith(keep);
     }
     box.replaceChildren(t.content);
+    hydrateLooks(box);
   }
   function cmPaintFeed() {
     // A post opened from a notification, as on the website: that post alone,
@@ -16540,7 +16613,7 @@
     for (const [box, join, text, go, me] of [["cm-compose", "cm-join", "cm-join-text", "cm-join-go", "cm-me"], ["cm-reply-box", "cm-reply-join", "cm-reply-join-text", "cm-reply-join-go", "cm-me2"]]) {
       $(box).hidden = !verified;
       $(join).hidden = !!verified;
-      if (verified) $(me).innerHTML = `${esc(you.name.slice(0, 1).toUpperCase())}${you.picture ? picImg(you.picture) : robot(you.name)}`;
+      if (verified) $(me).outerHTML = lookFrame(`<span class="face cm-me" id="${me}">${esc(you.name.slice(0, 1).toUpperCase())}${you.picture ? picImg(you.picture) : robot(you.name)}</span>`, lookFor(you), 40);
       $(text).textContent = you ? "Link one of your wallets to your Orien Network profile to post, reply and react." : "Sign in to Orien Network to post, reply and react.";
       $(go).textContent = you ? "Link a wallet" : "Sign in";
     }
@@ -16589,12 +16662,16 @@
   }
   // The sidebar, as on the website: you, and the top miners.
   const MEDALS = ["🥇", "🥈", "🥉"];
-  const cmPerson = (name, picture) => `<span class="face">${esc((name || "?").slice(0, 1).toUpperCase())}${picture ? picImg(picture) : robot(name || "orien")}</span>`;
+  const cmPerson = (name, picture, look, size = 32) => {
+    const inner = `<span class="face">${esc((name || "?").slice(0, 1).toUpperCase())}${picture ? picImg(picture) : robot(name || "orien")}</span>`;
+    return lookFrame(inner, look === undefined ? lookFor({ name }) : look, size);
+  };
   function cmPaintRail() {
     const you = cm.you;
+    const myLook = lookFor(you);
     $("cm-you").innerHTML = !you
       ? '<b>New here?</b><p>Sign in to Orien Network to post and react.</p><button class="pill pearl" data-rail-go="signin">Sign in</button>'
-      : `<div class="cm-me-row" data-user="${esc(you.name)}">${cmPerson(you.name, you.picture)}<div class="mw0"><div class="cm-name">${esc(you.name)}</div><div class="cm-when">${you.verified ? "Your profile" : "No linked wallet yet"}</div></div></div>`
+      : `<div class="cm-me-row" data-user="${esc(you.name)}">${cmPerson(you.name, you.picture, myLook, 44)}<div class="mw0"><div class="cm-name">${lookName(you.name, myLook)}${lookEmblem(myLook, 18)}</div><div class="cm-when">${you.verified ? "Your profile" : "No linked wallet yet"}</div></div></div>`
         + cmCountsHtml(you)
         + (you.stats ? `<div class="cm-mine">⛏️ <b>#${you.stats.rank}</b> miner · <b>${cmOrn(you.stats.mined)}</b> ORN${you.stats.streak > 0 ? ` · 🔥 <b>${you.stats.streak}h</b>` : ""}</div>` : "")
         + (you.verified ? "" : '<p>Link a wallet to post, follow people and see your mining here.</p><button class="pill pearl" data-rail-go="verify">Link a wallet</button>');
@@ -16602,7 +16679,7 @@
     const miners = (cm.board && cm.board.miners) || [];
     const rows = cm.allMiners ? miners : miners.slice(0, 5);
     $("cm-board").innerHTML = '<h3><span class="pearl-text">🏆</span> Top miners</h3>'
-      + (rows.length ? rows.map((r) => `<button class="cm-row" ${r.name ? `data-user="${esc(r.name)}"` : ""}><span class="cm-rank">${r.rank <= 3 ? MEDALS[r.rank - 1] : r.rank}</span>${cmPerson(r.name, r.picture)}<span class="cm-rname"><span class="cm-rline"><span class="cm-rtext">${esc(r.name || "")}</span></span>${r.streak > 0 ? `<span class="cm-rsub">🔥 ${r.streak}h</span>` : ""}</span><span class="cm-amt">${cmOrn(r.mined)}</span></button>`).join("")
+      + (rows.length ? rows.map((r) => `<button class="cm-row" ${r.name ? `data-user="${esc(r.name)}"` : ""}><span class="cm-rank">${r.rank <= 3 ? MEDALS[r.rank - 1] : r.rank}</span>${cmPerson(r.name, r.picture, lookFor(r), 32)}<span class="cm-rname"><span class="cm-rline"><span class="cm-rtext">${lookName(r.name || "", lookFor(r))}</span>${lookEmblem(lookFor(r), 14)}${badgeRow(r.badges, false, false, 1)}</span>${r.streak > 0 ? `<span class="cm-rsub">🔥 ${r.streak}h</span>` : ""}</span><span class="cm-amt">${cmOrn(r.mined)}</span></button>`).join("")
         : '<p class="cm-none">Nobody with a linked wallet has been paid for mining yet.</p>')
       + (miners.length > 5 ? `<button class="cm-showall" data-rail-go="all"><span class="pearl-text">${cm.allMiners ? "Show less" : "Show more"}</span></button>` : "")
       + '<p class="cm-note">Miners who have linked a wallet on their Orien Network account, by ORN mined. Link your wallet on your account to be on the list.</p>';
@@ -16659,7 +16736,7 @@
       $("cm-found").hidden = false;
       return;
       $("cm-found").innerHTML = found.length
-        ? found.map((m) => `<button class="cm-row" data-user="${esc(m.name)}">${cmPerson(m.name, m.picture)}<span class="cm-rname"><span class="cm-rline"><span class="cm-rtext">${esc(m.name)}</span></span></span>${m.rank ? `<span class="cm-when">${m.rank <= 3 ? MEDALS[m.rank - 1] : "#" + m.rank} miner</span>` : ""}</button>`).join("")
+        ? found.map((m) => `<button class="cm-row" data-user="${esc(m.name)}">${cmPerson(m.name, m.picture, lookFor(m), 32)}<span class="cm-rname"><span class="cm-rline"><span class="cm-rtext">${lookName(m.name, lookFor(m))}</span>${lookEmblem(lookFor(m), 14)}${badgeRow(m.badges, false, false, 1)}</span></span>${m.rank ? `<span class="cm-when">${m.rank <= 3 ? MEDALS[m.rank - 1] : "#" + m.rank} miner</span>` : ""}</button>`).join("")
         : '<p class="cm-none">Nobody by that name.</p>';
       $("cm-found").hidden = false;
     }, 200);
@@ -17515,13 +17592,13 @@
     const rp = post.reposters;
     if (rp && (rp.people || []).length) {
       const people = rp.people, others = Math.max(0, (rp.count || people.length) - people.length);
-      const name = (p) => p.you ? "You" : `<b data-user="${esc(p.name)}">${esc(p.name)}</b>`;
+      const name = (p) => p.you ? "You" : `<b data-user="${esc(p.name)}">${lookName(p.name, lookFor(p))}</b>${lookEmblem(lookFor(p), 13)}`;
       const names = people.map(name);
       const list = others ? `${names.join(", ")} and ${others} ${others === 1 ? "other" : "others"}` : names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
-      return `<div class="cm-reposted many">${CM_REPOST_ICON}<span class="sl-faces">${people.map((p) => `<span data-user="${esc(p.name)}">${cmPerson(p.name, p.picture)}</span>`).join("")}</span><span>Reposted by ${list}</span></div>`;
+      return `<div class="cm-reposted many">${CM_REPOST_ICON}<span class="sl-faces">${people.map((p) => `<span data-user="${esc(p.name)}">${cmPerson(p.name, p.picture, lookFor(p), 22)}</span>`).join("")}</span><span>Reposted by ${list}</span></div>`;
     }
     const by = post.reposted_by || {};
-    const who = post.reposted_mine ? "You reposted" : `${esc(by.name || "")} reposted`;
+    const who = post.reposted_mine ? "You reposted" : `${lookName(by.name || "", lookFor(by))} reposted`;
     return `<div class="cm-reposted"${by.name && !post.reposted_mine ? ` data-user="${esc(by.name)}"` : ""}>${CM_REPOST_ICON}<span>${who}</span></div>`;
   }
   function cmRepostChip(post) {
@@ -17533,10 +17610,10 @@
     if (!q || q.gone) return '<div class="cm-quote gone">This post is no longer available.</div>';
     const network = q.kind !== "post";
     const name = network ? "Orien Network" : (q.author && q.author.name) || "";
-    const face = network ? cmFace(null) : cmPerson(name, q.author && q.author.picture);
+    const face = network ? cmFace(null) : cmPerson(name, q.author && q.author.picture, lookFor(q.author), 22);
     const text = network ? (EYEBROWS[q.kind] || "Orien Network") : cmBody(q) || "";
     const pic = q.pictures && q.pictures[0] ? picImg(q.pictures[0].name).replace("<img ", '<img class="cm-quote-pic" ') : q.gif ? `<img class="cm-quote-pic" src="${esc(q.gif.preview || q.gif.url)}" alt="">` : "";
-    return `<${still ? "div" : "button"} class="cm-quote"${still ? "" : ` data-quote-open="${q.id}"`}>${cmArtOf(q)}<div class="cm-quote-head">${face}<b>${esc(name)}</b><span class="cm-when">· ${ago(q.created)}</span></div>${text ? `<div class="cm-quote-text">${esc(text)}</div>` : ""}${pic}</${still ? "div" : "button"}>`;
+    return `<${still ? "div" : "button"} class="cm-quote"${still ? "" : ` data-quote-open="${q.id}"`}>${cmArtOf(q)}<div class="cm-quote-head">${face}<b>${lookName(name, lookFor(q.author))}</b>${network ? "" : lookEmblem(lookFor(q.author), 13)}<span class="cm-when">· ${ago(q.created)}</span></div>${text ? `<div class="cm-quote-text">${esc(text)}</div>` : ""}${pic}</${still ? "div" : "button"}>`;
   }
   // Any post we have, wherever it shows.
   function cmPostById(id) {
@@ -17705,7 +17782,7 @@
     if (!q || q.gone) return '<div class="rm-post gone">This post is no longer available.</div>';
     const network = q.kind !== "post";
     const name = network ? "Orien Network" : (q.author && q.author.name) || "";
-    const face = network ? cmFace(null) : cmPerson(name, q.author && q.author.picture);
+    const face = network ? cmFace(null) : cmPerson(name, q.author && q.author.picture, lookFor(q.author), 26);
     const text = network ? (EYEBROWS[q.kind] || "Orien Network") : q.body || "";
     // What the post carries shows as it does in the feed: its video, photos,
     // GIF or link preview (a poll is voted on in the Community).
@@ -17766,14 +17843,14 @@
     if (kp.length) {
       const names = kp.map((p) => `<b>${esc(p.name)}</b>`), others = Math.max(0, (known.count || kp.length) - kp.length);
       const list = others ? `${names.join(", ")} and ${others} ${others === 1 ? "other" : "others"}` : names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
-      $("sl-known").innerHTML = `<h3>Followed by people you know</h3><button class="sl-known-line" data-fl="followers"><span class="sl-faces">${kp.map((p) => cmPerson(p.name, p.picture)).join("")}</span><span>Followed by ${list} you follow</span></button>`;
+      $("sl-known").innerHTML = `<h3>Followed by people you know</h3><button class="sl-known-line" data-fl="followers"><span class="sl-faces">${kp.map((p) => cmPerson(p.name, p.picture, lookFor(p), 28)).join("")}</span><span>Followed by ${list} you follow</span></button>`;
     }
     const photos = (s.photos || []).slice(0, 6);
     $("sl-photos").hidden = !photos.length;
     $("sl-photos").innerHTML = photos.length ? `<h3>Photos</h3><div class="sl-gallery">${photos.map((p) => `<div>${picImg(p.name).replace("<img ", `<img data-big="${esc(p.name)}" `)}</div>`).join("")}</div>` : "";
     const similar = s.similar || [];
     $("sl-similar").hidden = !similar.length;
-    $("sl-similar").innerHTML = similar.length ? "<h3>Similar people to follow</h3>" + similar.map((p) => `<div class="cm-row"><span data-user="${esc(p.name)}">${cmPerson(p.name, p.picture)}</span><span class="cm-rname"><span class="cm-rline"><span class="cm-rtext" data-user="${esc(p.name)}">${esc(p.name)}</span></span>${p.bio ? `<span class="cm-rsub">${esc(cmShort(p.bio, 48))}</span>` : ""}</span>${p.you ? "" : `<button class="pill pearl cm-follow${p.you_follow ? " on" : ""}" data-follow="${p.id}">${p.you_follow ? "Following" : "Follow"}</button>`}</div>`).join("") : "";
+    $("sl-similar").innerHTML = similar.length ? "<h3>Similar people to follow</h3>" + similar.map((p) => `<div class="cm-row"><span data-user="${esc(p.name)}">${cmPerson(p.name, p.picture, lookFor(p), 32)}</span><span class="cm-rname"><span class="cm-rline"><span class="cm-rtext" data-user="${esc(p.name)}">${lookName(p.name, lookFor(p))}</span>${lookEmblem(lookFor(p), 14)}${badgeRow(p.badges, false, false, 1)}</span>${p.bio ? `<span class="cm-rsub">${esc(cmShort(p.bio, 48))}</span>` : ""}</span>${p.you ? "" : `<button class="pill pearl cm-follow${p.you_follow ? " on" : ""}" data-follow="${p.id}">${p.you_follow ? "Following" : "Follow"}</button>`}</div>`).join("") : "";
   }
   // Their badges, each with what it means, as in the card a badge opens.
   function slPaintBadges(a, verified) {
@@ -17804,6 +17881,7 @@
     if (who) { if (mpFace(e)) miniOpen({ name: who.dataset.user }, who); else openPerson(who.dataset.user); }
   });
   $("sl-follow").onclick = () => { if (sl.id) cmFollow(sl.id, $("sl-follow").classList.contains("on"), $("sl-follow")); };
+  $("sl-gift").onclick = () => { if (sl.id) openRaysShop({ id: sl.id, name: sl.name, picture: sl.picture, look: sl.look }); };
   // Who follows someone, or whom they follow: a card over the app.
   async function flOpen(id, which, name) {
     $("fl-title").textContent = which === "followers" ? `Following ${name}` : `${name} follows`;
@@ -17811,7 +17889,7 @@
     $("fl-veil").hidden = false;
     let people = [];
     try { people = (await cmCall("GET", `/people/${id}/${which}`)).people || []; } catch (err) { $("fl-list").innerHTML = `<p class="cm-none">${esc(String(err).replace(/^Error: /, ""))}</p>`; return; }
-    $("fl-list").innerHTML = people.length ? people.map((p) => `<div class="cm-row"><span data-user="${esc(p.name)}">${cmPerson(p.name, p.picture)}</span><span class="cm-rname"><span class="cm-rline"><span class="cm-rtext" data-user="${esc(p.name)}">${esc(p.name)}</span></span>${p.bio ? `<span class="cm-rsub">${esc(cmShort(p.bio, 60))}</span>` : ""}</span>${p.you ? "" : `<button class="pill pearl cm-follow${p.you_follow ? " on" : ""}" data-follow="${p.id}">${p.you_follow ? "Following" : "Follow"}</button>`}</div>`).join("")
+    $("fl-list").innerHTML = people.length ? people.map((p) => `<div class="cm-row"><span data-user="${esc(p.name)}">${cmPerson(p.name, p.picture, lookFor(p), 32)}</span><span class="cm-rname"><span class="cm-rline"><span class="cm-rtext" data-user="${esc(p.name)}">${lookName(p.name, lookFor(p))}</span>${lookEmblem(lookFor(p), 14)}${badgeRow(p.badges, false, false, 1)}</span>${p.bio ? `<span class="cm-rsub">${esc(cmShort(p.bio, 60))}</span>` : ""}</span>${p.you ? "" : `<button class="pill pearl cm-follow${p.you_follow ? " on" : ""}" data-follow="${p.id}">${p.you_follow ? "Following" : "Follow"}</button>`}</div>`).join("")
       : `<p class="cm-none">${which === "followers" ? "No followers yet." : "Not following anyone yet."}</p>`;
   }
   const flClose = () => { $("fl-veil").hidden = true; };
@@ -17839,15 +17917,15 @@
       + tags.map((t, i) => `<button class="cm-row" data-tag="${esc(t.tag)}"><span class="cm-rank">${i + 1}</span><span class="cm-rname"><span class="cm-rtext" data-no-i18n>#${esc(t.tag)}</span></span><span class="cm-when">${t.posts.toLocaleString()} ${t.posts === 1 ? "post" : "posts"}</span></button>`).join("") + '<div class="cm-rows-end"></div>' : "";
     $("cm-suggest").hidden = !people.length;
     $("cm-suggest").innerHTML = people.length ? '<h3>Who to follow</h3>'
-      + people.map((p) => `<div class="cm-row"><span data-user="${esc(p.name)}">${cmPerson(p.name, p.picture)}</span><span class="cm-rname"><span class="cm-rline"><span class="cm-rtext" data-user="${esc(p.name)}">${esc(p.name)}</span></span><span class="cm-rsub">${p.bio ? esc(cmShort(p.bio, 40)) : `${p.followers.toLocaleString()} ${p.followers === 1 ? "follower" : "followers"}`}</span></span><button class="pill pearl cm-follow" data-follow="${p.id}">Follow</button></div>`).join("") + '<div class="cm-rows-end"></div>' : "";
+      + people.map((p) => `<div class="cm-row"><span data-user="${esc(p.name)}">${cmPerson(p.name, p.picture, lookFor(p), 32)}</span><span class="cm-rname"><span class="cm-rline"><span class="cm-rtext" data-user="${esc(p.name)}">${lookName(p.name, lookFor(p))}</span>${lookEmblem(lookFor(p), 14)}${badgeRow(p.badges, false, false, 1)}</span><span class="cm-rsub">${p.bio ? esc(cmShort(p.bio, 40)) : `${p.followers.toLocaleString()} ${p.followers === 1 ? "follower" : "followers"}`}</span></span><button class="pill pearl cm-follow" data-follow="${p.id}">Follow</button></div>`).join("") + '<div class="cm-rows-end"></div>' : "";
   }
   // The search's answer: people, tags and posts, each under a heading.
   function cmSearchHtml(all) {
     const people = all.people || [], tags = all.tags || [], posts = all.posts || [];
     let html = "";
-    if (people.length) html += '<div class="cm-found-h">People</div>' + people.map((m) => `<button class="cm-row" data-user="${esc(m.name)}">${cmPerson(m.name, m.picture)}<span class="cm-rname"><span class="cm-rline"><span class="cm-rtext">${esc(m.name)}</span></span></span>${m.rank ? `<span class="cm-when">${m.rank <= 3 ? MEDALS[m.rank - 1] : "#" + m.rank} miner</span>` : ""}</button>`).join("");
+    if (people.length) html += '<div class="cm-found-h">People</div>' + people.map((m) => `<button class="cm-row" data-user="${esc(m.name)}">${cmPerson(m.name, m.picture, lookFor(m), 32)}<span class="cm-rname"><span class="cm-rline"><span class="cm-rtext">${lookName(m.name, lookFor(m))}</span>${lookEmblem(lookFor(m), 14)}${badgeRow(m.badges, false, false, 1)}</span></span>${m.rank ? `<span class="cm-when">${m.rank <= 3 ? MEDALS[m.rank - 1] : "#" + m.rank} miner</span>` : ""}</button>`).join("");
     if (tags.length) html += '<div class="cm-found-h">Tags</div>' + tags.map((t) => `<button class="cm-row" data-tag="${esc(t.tag)}"><span class="cm-hash">#</span><span class="cm-rname"><span class="cm-rtext" data-no-i18n>#${esc(t.tag)}</span><span class="cm-rsub">${t.posts.toLocaleString()} ${t.posts === 1 ? "post" : "posts"}</span></span></button>`).join("");
-    if (posts.length) html += '<div class="cm-found-h">Posts</div>' + posts.map((p) => `<button class="cm-row" data-quote-open="${p.id}">${cmPerson(p.author && p.author.name, p.author && p.author.picture)}<span class="cm-rname"><span class="cm-rtext">${esc((p.author && p.author.name) || "")}</span><span class="cm-snip">${esc(cmShort(p.body, 90))}</span></span></button>`).join("");
+    if (posts.length) html += '<div class="cm-found-h">Posts</div>' + posts.map((p) => `<button class="cm-row" data-quote-open="${p.id}">${cmPerson(p.author && p.author.name, p.author && p.author.picture, lookFor(p.author), 32)}<span class="cm-rname"><span class="cm-rtext">${lookName((p.author && p.author.name) || "", lookFor(p.author))}</span>${lookEmblem(lookFor(p.author), 14)}<span class="cm-snip">${esc(cmShort(p.body, 90))}</span></span></button>`).join("");
     return html;
   }
   // @ in the composer offers people by name; picking one writes @Name.
@@ -17920,7 +17998,7 @@
     if (!fresh.length) return;
     cmFreshPage = page;
     const faces = [...new Map(fresh.map((p) => [(p.reposted_by || p.author || {}).name || "Orien", p.reposted_by || p.author])).values()].slice(0, 3);
-    $("cm-fresh").innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg><span class="faces">${faces.map((a) => a ? cmPerson(a.name, a.picture) : cmFace(null)).join("")}</span><span>${fresh.length === 1 ? "1 new post" : `${fresh.length >= 30 ? "30+" : fresh.length} new posts`}</span>`;
+    $("cm-fresh").innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg><span class="faces">${faces.map((a) => a ? cmPerson(a.name, a.picture, lookFor(a), 22) : cmFace(null)).join("")}</span><span>${fresh.length === 1 ? "1 new post" : `${fresh.length >= 30 ? "30+" : fresh.length} new posts`}</span>`;
     $("cm-fresh").hidden = false;
   }
   $("cm-fresh").onclick = () => {
@@ -17990,8 +18068,8 @@
     showPicture(0);
     $("ls-title").textContent = l.title;
     $("ls-price").innerHTML = priceHtml(l);
-    $("ls-seller").innerHTML = `${mkAvatar(seller.name || l.seller_name, seller.picture || l.seller_picture)}
-      <div><div class="nm">${esc(seller.name || l.seller_name || "")}</div><div class="sub">${esc(since(seller.created))}</div></div>
+    $("ls-seller").innerHTML = `${mkAvatar(seller.name || l.seller_name, seller.picture || l.seller_picture, undefined, 40)}
+      <div><div class="nm">${esc(seller.name || l.seller_name || "")}${badgeRow(seller.badges, seller.wallet_verified) ? " " + badgeRow(seller.badges, seller.wallet_verified) : ""}</div><div class="sub">${esc(since(seller.created))}</div></div>
       <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`;
     const who = esc(seller.name || l.seller_name || "the seller");
     $("ls-note").innerHTML = market.mine
@@ -18025,11 +18103,15 @@
   function showSeller(answer) {
     $("sl-problem").hidden = true;
     const a = answer.account || {};
+    const look = lookFor(a);
     $("sl-banner").innerHTML = a.banner ? picImg(a.banner) : "";
     $("sl-hero").classList.toggle("banner", !!a.banner);
-    $("sl-face").innerHTML = esc((a.name || "?").slice(0, 1).toUpperCase()) + (a.picture ? picImg(a.picture) : robot(a.name));
+    const face = `<span class="face sl-face" id="sl-face">${esc((a.name || "?").slice(0, 1).toUpperCase())}${a.picture ? picImg(a.picture) : robot(a.name)}</span>`;
+    $("sl-face").outerHTML = lookFrame(face, look, innerWidth >= 860 ? 112 : 96);
+    $("sl-effect").innerHTML = lookEffect(look);
     // Their badges have their own card in the side column, explained.
-    $("sl-name").innerHTML = `<span>${esc(a.name || "")}</span>`;
+    $("sl-name").innerHTML = `${lookName(a.name || "", look)}${lookEmblem(look, 22)}`;
+    hydrateLooks($("sl-hero"));
     $("sl-since").textContent = since(a.created);
     $("sl-bio").textContent = a.bio || "";
     $("sl-bio").hidden = !a.bio;
@@ -18156,13 +18238,14 @@
     // Another person's page starts on their own posts.
     if (a.id !== sl.id) { sl.only = "people"; $("seller").classList.remove("about"); slPaintFilter(); }
     $("sl-only-name").textContent = a.name || "Posts";
-    sl.id = a.id; sl.name = a.name || ""; sl.blocked = !!answer.blocked; sl.armed = false;
+    sl.id = a.id; sl.name = a.name || ""; sl.blocked = !!answer.blocked; sl.armed = false; sl.look = a.look;
     $("sl-tools").hidden = !board.me || board.me.id === a.id;
     sl.picture = a.picture;
     // Anyone can be written to from their page, not only about a listing.
     // Not for someone who isn't taking new messages (unless the two already talk).
     $("sl-actions").hidden = !a.name || (board.me && board.me.id === a.id);
     $("sl-message").hidden = answer.takes_messages === false;
+    $("sl-gift").hidden = !board.me || board.me.id === a.id;
     // Send: to their Market wallet when it's verified, or their first
     // verified wallet; none, no button.
     // No wallet addresses on the banner: Send finds people by name.
@@ -18172,7 +18255,7 @@
     const market = (a.wallet || "").toLowerCase();
     const to = verified.find((w) => w.address === market) || verified[0];
     sl.sendTo = to ? to.address : null;
-    for (const w of verified) keepProfile(w.address, { id: a.id, name: a.name, picture: a.picture, wallet_name: w.name, ...(a.banner ? { banner: a.banner } : {}) });
+    for (const w of verified) keepProfile(w.address, { id: a.id, name: a.name, picture: a.picture, look: a.look, wallet_name: w.name, ...(a.banner ? { banner: a.banner } : {}) });
     // No Send on profiles: people are paid from Send, found by name.
     $("sl-send").hidden = true;
     $("sl-menu").hidden = true;
@@ -18460,7 +18543,7 @@
   }
   // ---- Notifications: the website's bell, in the app ----
   const ntNames = (people, others) => {
-    const list = (people || []).map((p) => `<b>${esc(p.name)}</b>`);
+    const list = (people || []).map((p) => `<b data-no-i18n>${lookName(p.name, lookFor(p))}</b>`);
     if (others > 0) list.push(`${others} other${others === 1 ? "" : "s"}`);
     if (list.length <= 1) return list[0] || "Someone";
     return `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
@@ -18486,7 +18569,7 @@
   function ntLine(l) {
     if (l.kind === "network") return `<b>Orien Network</b> posted about you: <b>${esc(EYEBROWS[l.post_kind] || "news")}</b>`;
     // A tip names one person: each tip is its own line.
-    if (l.kind === "tip") return `<b>${esc(l.name || "Someone")}</b> tipped you ${cmOrn(l.orn)} ORN for your post`;
+    if (l.kind === "tip") return `<b data-no-i18n>${l.name ? lookName(l.name, lookFor(l)) : "Someone"}</b> tipped you ${cmOrn(l.orn)} ORN for your post`;
     return `${ntNames(l.people, l.others)} ${ntSaid(l)}`;
   }
   function paintNotices() {
@@ -18668,8 +18751,8 @@
     const rows = inbox.items.map((c) => {
           const last = c.last ? (c.last.kind === "request" ? "Payment request" : c.last.kind === "paid" ? "Marked as paid" : c.last.kind === "envelope" ? "Sent a red envelope" : c.last.kind === "gif" ? "Sent a GIF" : dmBody(c.last)) : "";
           return `<button class="ib-row${c.unread ? " unread" : ""}${c.id === chat.id ? " on" : ""}" data-chat="${c.id}">
-            ${mkAvatar(c.with_name, c.with_picture)}
-            <div class="mw0"><div class="nm"><b>${esc(c.with_name)}</b><span class="when">${esc(ago(c.updated))}</span></div>
+            ${mkAvatar(c.with_name, c.with_picture, c.with_look !== undefined ? c.with_look : lookFor({ id: c.with, name: c.with_name }), 40)}
+            <div class="mw0"><div class="nm"><b>${lookName(c.with_name, c.with_look !== undefined ? c.with_look : lookFor({ id: c.with, name: c.with_name }))}${lookEmblem(c.with_look !== undefined ? c.with_look : lookFor({ id: c.with, name: c.with_name }), 14)}</b><span class="when">${esc(ago(c.updated))}</span></div>
               ${c.listing_title ? `<div class="what">${esc(c.listing_title)}</div>` : ""}<div class="last">${esc(last)}</div></div>
             <span class="udot"></span>
           </button>`;
@@ -18940,7 +19023,8 @@
   }
   function paintChat() {
     const c = chat.conv, other = esc(c.with_name);
-    $("ch-who").innerHTML = `${mkAvatar(c.with_name, c.with_picture)}<div class="mw0"><b>${other}</b>${c.listing ? `<small>${c.buying ? "Seller" : "Buyer"}</small>` : ""}</div>`;
+    const otherLook = lookFor({ id: c.with, name: c.with_name });
+    $("ch-who").innerHTML = `${mkAvatar(c.with_name, c.with_picture, otherLook, 32)}<div class="mw0"><b>${lookName(c.with_name, otherLook)}${lookEmblem(otherLook, 14)}</b>${c.listing ? `<small>${c.buying ? "Seller" : "Buyer"}</small>` : ""}</div>`;
     // A direct conversation is about nothing in particular: no listing, no payment requests.
     $("ch-about").hidden = !c.listing;
     $("ch-about").innerHTML = c.listing ? `<b>About ${esc(c.listing_title)}</b><span>${priceHtml(c)}</span>` : "";
@@ -18966,6 +19050,8 @@
       const d = new Date(m.created * 1000).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
       if (d !== day) { blocks.push([`day:${d}`, `<div class="ch-day">${esc(d)}</div>`]); day = d; }
       const mine = m.sender === chat.me;
+      const look = mine ? lookFor(cm.you || board.me) : lookFor({ id: m.sender, name: c.with_name });
+      const skin = lookBubble(look);
       const at = new Date(m.created * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
       // Not a GIF's own url we trust: it shows as words.
       const plain = !["request", "envelope", "paid", "photo"].includes(m.kind) && !(m.kind === "gif" && m.gif && fromKlipy(m.gif.url));
@@ -18997,13 +19083,14 @@
         const big = !embed && bigEmoji(m.body);
         const edited = m.edited ? `<span class="dm-edited">${esc(say("edited"))}</span>` : "";
         if (big) html += `<div class="dm-big e${big}${mine ? " mine" : ""}"><span class="dm-text">${esc(m.body.replace(/\s+/g, ""))}</span><time>${edited}${esc(at)}</time></div>`;
-        else html += `<div class="bubble${mine ? " mine" : ""}${embed ? " embeds" : ""}"><span class="dm-text">${cmLinked(dmBody(m))}</span>${embed}${trPill(m.id, m.body, chat.trPending.has(m.id), !!dmTr(m.id), !chat.orig.has(m.id), "data-dm-orig")}<time>${edited}${esc(at)}</time></div>`;
+        else html += `<div class="bubble${mine ? " mine" : ""}${embed ? " embeds" : ""} ${skin.class}" style="${skin.style}">${skin.rain ? lookRain() : ""}<span class="dm-text">${cmLinked(dmBody(m))}</span>${embed}${trPill(m.id, m.body, chat.trPending.has(m.id), !!dmTr(m.id), !chat.orig.has(m.id), "data-dm-orig")}<time>${edited}${esc(at)}</time></div>`;
       }
       blocks.push([`d:${m.id}`, dmRow(m, html, mine, plain)]);
     }
     if (!blocks.length) blocks.push(["empty", `<div class="empty">Say hello to ${other}.</div>`]);
     if (chat.typing && !c.blocked) blocks.push(["typing", `<div class="dm-typing">${esc(c.with_name)} is typing<i></i><i></i><i></i></div>`]);
     paintLog($("ch-log"), blocks);
+    hydrateLooks($("ch-log"));
     $("ch-log").scrollTop = $("ch-log").scrollHeight;
     const pw = document.getElementById("ch-pay-pw");
     if (pw) pw.focus();
@@ -19521,7 +19608,7 @@
       sub.dataset.key = key;
       sub.classList.toggle("rm-here-sub", !!people.length);
       sub.innerHTML = people.length
-        ? `<span class="rm-here-dot"></span><span>${count} here</span><span class="rm-here-faces">${people.slice(0, 3).map((p) => `<span class="rm-here-face">${mkAvatar(p.name, p.picture)}</span>`).join("")}</span>`
+        ? `<span class="rm-here-dot"></span><span>${count} here</span><span class="rm-here-faces">${people.slice(0, 3).map((p) => `<span class="rm-here-face">${mkAvatar(p.name, p.picture, p.look, 26)}</span>`).join("")}</span>`
         : "Everyone on Orien Network";
       if (!people.length) hereClose(); else if (hereFor === "all" && !herePop.hidden) hereAll();
       return;
@@ -19535,7 +19622,7 @@
     if (box.dataset.key !== key) {
       box.dataset.key = key;
       box.innerHTML = (phone ? "" : `<button class="rm-here-n" data-here-all><span class="rm-here-dot"></span><span>${count} here</span></button>`)
-        + `<span class="rm-here-faces">${shown.map((p) => `<button class="rm-here-face" data-here="${p.id}" aria-label="${esc(p.name)}">${mkAvatar(p.name, p.picture)}</button>`).join("")}`
+        + `<span class="rm-here-faces">${shown.map((p) => `<button class="rm-here-face" data-here="${p.id}" aria-label="${esc(p.name)}">${mkAvatar(p.name, p.picture, p.look, 26)}</button>`).join("")}`
         + (more > 0 ? `<button class="rm-here-more" data-here-all aria-label="${count} here">+${more}</button>` : "") + "</span>";
     }
     box.hidden = false;
@@ -19557,7 +19644,7 @@
     hereFor = "all";
     herePop.className = "here-pop";
     herePop.innerHTML = `<div class="hp-title">${count} here</div>`
-      + people.map((p) => `<button class="hp-row" data-here-open="${p.id}">${mkAvatar(p.name, p.picture)}<span>${esc(p.name || "Someone")}</span>`
+      + people.map((p) => `<button class="hp-row" data-here-open="${p.id}">${mkAvatar(p.name, p.picture, undefined, 30)}<span>${esc(p.name || "Someone")}</span>`
         + (p.me ? '<span class="hp-you">You</span>' : "")
         + `<span class="badges">${hereBadges(p).slice(0, 3).map((k) => `<span class="badge" title="${esc(BADGES[k].title)}">${badgeIcon(k)}</span>`).join("")}</span></button>`).join("")
       + (count > people.length ? `<div class="hp-more">${count - people.length} more</div>` : "");
@@ -19621,6 +19708,7 @@
     const id = a.id || w.id || null;
     const me = !!(board.me && (id ? board.me.id === Number(id) : name && board.me.name && name.toLowerCase() === board.me.name.toLowerCase()));
     const badges = ans ? (Array.isArray(a.badges) ? a.badges : a.wallet_verified || (ans.wallets || []).length ? ["verified"] : []) : w.badges || [];
+    const look = a.look !== undefined ? a.look : lookFor({ id, name });
     const inRoom = chat.room && !$("chat").hidden;
     const inDm = !$("chat").hidden && !chat.room && !chat.ai && chat.conv && !chat.conv.listing && id && chat.conv.with === Number(id);
     const canMessage = !me && !mp.failed && !!name && !inDm && !(ans && ans.takes_messages === false);
@@ -19637,8 +19725,9 @@
       !me && inRoom && ["mention", MP_ICON.mention, "Mention"],
     ].filter(Boolean);
     mpCard.innerHTML = '<div class="mp-grab"></div>'
+      + `<div class="mp-look-effect">${lookEffect(look)}</div>`
       + (banner ? `<div class="mp-art">${picImg(banner)}</div>` : '<div class="mp-art plain"></div>')
-      + `<div class="mp-top">${mkAvatar(name, picture)}<div class="mp-name" data-no-i18n>${esc(name || "Someone")}</div>`
+      + `<div class="mp-top">${mkAvatar(name, picture, look, mp.sheet ? 96 : 84)}<div class="mp-name" data-no-i18n>${lookName(name || "Someone", look)}${lookEmblem(look, 20)}</div>`
       + (tags ? `<div class="mp-tags">${tags}</div>` : "")
       + (mp.failed ? `<p class="mp-gone">${esc(mp.failed)}</p>` : "")
       + (a.bio ? `<p class="mp-bio" data-no-i18n>${esc(a.bio)}</p>` : "")
@@ -19648,6 +19737,7 @@
       + (main || follow ? `<div class="mp-acts">${main}${follow}</div>` : "")
       + `<div class="mp-tools${tools.length ? "" : " empty"}">${tools.map(([k, icon, label]) => `<button data-mp="${k}" title="${label}">${icon}<span>${label}</span></button>`).join("")}</div>`;
     mpCard.setAttribute("aria-label", name || "Profile");
+    hydrateLooks(mpCard);
   }
   // Beside the face, as on Discord: to its right, else its left, else under
   // or over it; never off the window.
@@ -19930,9 +20020,6 @@
   async function openRoom(from) {
     logPinned = true;
     if (chat.ai) { chat.ai = false; $("chat").classList.remove("ai"); }
-    // Out of a private group first, or its row stays highlighted beside
-    // this one and its member tools stay on screen.
-    if (chat.grp) grpLeaveMode();
     if (!chat.room) swapDraft("room");
     chat.fromNotice = false;
     chat.room = true; chat.id = "room"; chat.from = from || "inbox"; chat.conv = null; chat.draft = null; chat.direct = null; chat.paying = null;
@@ -20022,8 +20109,8 @@
     if (!by.size) return;
     for (const m of room.msgs) {
       const a = m.author, p = a && by.get(String(a.id));
-      if (!p || (a.picture === p.picture && a.name === p.name)) continue;
-      m.author = { ...a, name: p.name, picture: p.picture ?? null };
+      if (!p || (a.picture === p.picture && a.name === p.name && a.look === p.look)) continue;
+      m.author = { ...a, name: p.name, picture: p.picture ?? null, look: p.look ?? null };
     }
   }
   async function roomOlder() {
@@ -20050,10 +20137,11 @@
     new ResizeObserver(stick).observe(log);
   }
   $("ch-log").addEventListener("scroll", () => { if (chat.room && $("ch-log").scrollTop < 300) roomOlder(); }, { passive: true });
-  // What a message has earned its author in Rays: everyone sees it.
-  const rmRays = (m) => m.earned ? `<span class="rm-rays">${rySun()}<span data-no-i18n>+${ryAmount(m.earned)}</span></span>` : "";
   function roomMsg(m, prev) {
     const a = m.author || {};
+    const look = lookFor(a);
+    const big = bigEmoji(m.body) && !m.link;
+    const skin = big ? { class: "", style: "", rain: false } : lookBubble(look);
     const cont = !!(prev && prev.author && a.id && prev.author.id === a.id && m.created - prev.created < 300 && !m.reply_to
       && new Date(prev.created * 1000).toDateString() === new Date(m.created * 1000).toDateString());
     const at = new Date(m.created * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -20065,14 +20153,14 @@
     const named = !!(room.you && (m.mentions || []).some((p) => p.id === room.you.id));
     return `<div class="rm-msg${cont ? " cont" : ""}${q ? " quoted" : ""}${named ? " named" : ""}" data-rm="${m.id}">
       ${q ? `<button class="rm-quote" data-rm-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc((!room.orig.has(q.id) && roomTr(q.id)) || q.body || "")}</span></button>` : ""}
-      ${cont ? `<span class="rm-at">${esc(at)}</span>` : a.bot ? `<span class="rm-face">${BOT_FACE}</span>` : `<button class="rm-face" data-rm-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture)}</button>`}
+      ${cont ? `<span class="rm-at">${esc(at)}</span>` : a.bot ? `<span class="rm-face">${BOT_FACE}</span>` : `<button class="rm-face" data-rm-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture, look, 40)}</button>`}
       <div class="rm-main">
-        ${cont ? "" : `<div class="rm-head">${a.bot ? `<span class="rm-name">${esc(a.name)}</span><span class="rm-badge bot">Bot</span>` : `<button class="rm-name" data-rm-who="${a.id || ""}">${esc(a.name || "Someone")}</button>`}${a.moderator ? '<span class="rm-badge mod">Moderator</span>' : ""}${a.banned ? '<span class="rm-badge">Banned</span>' : ""}<time>${esc(at)}</time></div>`}
-        ${m.body && !m.envelope && !m.wheel && !m.rays && !m.post_only ? `<div class="rm-body${bigEmoji(m.body) && !m.link ? ` big e${bigEmoji(m.body)}` : ""}">${roomRich(roomBody(m), m.mentions)}${m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : ""}</div>` : ""}
+        ${cont ? "" : `<div class="rm-head">${a.bot ? `<span class="rm-name">${esc(a.name)}</span><span class="rm-badge bot">Bot</span>` : `<button class="rm-name" data-rm-who="${a.id || ""}">${lookName(a.name || "Someone", look)}</button>${lookEmblem(look, 14)}`}${a.bot ? "" : badgeRow(a.badges, a.verified)}${a.moderator && !(a.badges || []).includes("moderator") ? '<span class="rm-badge mod">Moderator</span>' : ""}${a.banned ? '<span class="rm-badge">Banned</span>' : ""}<time>${esc(at)}</time></div>`}
+        ${m.body && !m.envelope && !m.wheel && !m.rays && !m.post_only ? `<div class="rm-body${big ? ` big e${big}` : ""} ${skin.class}" style="${skin.style}">${skin.rain ? lookRain() : ""}${roomRich(roomBody(m), m.mentions)}${m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : ""}</div>` : ""}
         ${m.body && !m.envelope && !m.wheel && !m.rays && !m.post_only ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
         ${m.envelope ? "" : cmYouTube(m.body)}${cmMedia({ pictures: roomPics(m), gif: m.gif, link: m.link })}
         ${envCard(m.envelope)}${whCard(m.wheel)}${m.rays ? ryWeekCard(m.rays) : ""}${m.post ? rmPostCard(m.post) : ""}
-        ${chips || m.earned ? `<div class="rm-reacts">${chips}${rmRays(m)}</div>` : ""}
+        ${chips ? `<div class="rm-reacts">${chips}</div>` : ""}
       </div>
       <div class="rm-tools">
         <button data-rm-pick="${m.id}" title="React" aria-label="React">${SMILE_ICON}</button>
@@ -20101,7 +20189,7 @@
       const me = !!(room.you && p.id === room.you.id);
       // A small pill: their face and name, as they're called now.
       const bot = p.bot || String(p.name).toLowerCase() === "orienbot";
-      const inner = `${bot ? BOT_FACE : mkAvatar(p.name, p.picture)}<span data-no-i18n>${esc(p.name)}</span>`;
+      const inner = `${bot ? BOT_FACE : mkAvatar(p.name, p.picture, undefined, 20)}<span data-no-i18n>${esc(p.name)}</span>`;
       out += cmLinked(text.slice(at, start)) + (bot
         ? `<span class="rm-pill${me ? " me" : ""}">${inner}</span>`
         : `<button class="rm-pill${me ? " me" : ""}" data-rm-who="${p.id}" title="@${esc(p.name)}">${inner}</button>`);
@@ -20111,7 +20199,7 @@
   }
   function roomPaint(toBottom, keepPlace) {
     if (!chat.room) return;
-    const key = JSON.stringify([room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.author && m.author.picture, m.author && m.author.name, m.link && m.link.url, envKey(m.envelope), m.edited]), (room.typing || []).map((p) => p.name), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], !!room.botWait, roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn]);
+    const key = JSON.stringify([room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look, m.link && m.link.url, envKey(m.envelope), m.edited]), (room.typing || []).map((p) => p.name), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], !!room.botWait, roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn]);
     roomTranslate();
     envBar();
     if (key === room.key && !toBottom) return;
@@ -20148,6 +20236,7 @@
     if (!blocks.length) blocks.push(["empty", '<div class="empty">No messages yet. Say hello to everyone.</div>']);
     const open = document.querySelector("#ch-log .report-box");
     paintLog(log, blocks);
+    hydrateLooks(log);
     if (open) { const host = log.querySelector(`[data-rm="${open.dataset.for}"]`); if (host) host.appendChild(open); }
     if (atBottom && !keepPlace) log.scrollTop = log.scrollHeight;
     if (!$("chat").hidden) { roomMarkRead(); if (!$("inbox").hidden) paintInbox(); }
@@ -20492,11 +20581,13 @@
       : say(reason);
     $("wh-odds").textContent = `Prizes ${s.prizes[0].orn} to ${s.prizes[s.prizes.length - 1].orn} ORN, paid to your linked wallet. ${s.remaining} of today’s ${s.daily_budget} ORN left.`;
   }
-  // The red dots on + and on Lucky wheel: on while a spin is waiting (or +
-  // has never been opened), off the moment the last one is used.
+  // The red dots on + and on Lucky wheel: on only while a spin is waiting AND
+  // the wheel is offered in this chat (group chats), off the moment the last
+  // one is used. DMs have no wheel, so + never shows a dot there.
   function whDot() {
-    $("rm-plus-wheel").classList.toggle("due", wh.due);
-    $("rm-plus").classList.toggle("new", wh.due || !localStorage.getItem("rm-plus-seen"));
+    const here = !$("ch-wheel").hidden;
+    $("rm-plus-wheel").classList.toggle("due", wh.due && here);
+    $("rm-plus").classList.toggle("new", wh.due && here && $("rm-plus-menu").hidden);
   }
   async function whCheck() {
     try { wh.status = await mk("GET", "/me/wheel"); } catch { return; }
@@ -20572,7 +20663,7 @@
       const sum = round(wins.reduce((n, m) => n + Number(m.wheel.orn || 0), 0));
       const title = wins.length === 1 ? `${name} won ${wins[0].wheel.orn} ORN at ${at(wins[0])}` : `${name} won ${sum} ORN in ${wins.length} spins: ${wins.map((m) => m.wheel.orn).join(" + ")}`;
       const pips = wins.length > 1 ? `<span class="wh-pips">${wins.map((m) => `<i class="${m.wheel.slot === 5 ? "jackpot" : ""}">${esc(m.wheel.orn)}</i>`).join("")}</span><em>×${wins.length}</em>` : "";
-      return `<button class="wh-win${jackpot ? " jackpot" : ""}${wins.length > 1 ? " multi" : ""}" data-rm-who="${a.id || ""}" title="${esc(title)}">${mkAvatar(a.name, a.picture)}<span>${esc(name)}</span>${pips}<b>${jackpot ? "🏆 " : ""}${esc(wins.length > 1 ? sum : wins[0].wheel.orn)}</b></button>`;
+      return `<button class="wh-win${jackpot ? " jackpot" : ""}${wins.length > 1 ? " multi" : ""}" data-rm-who="${a.id || ""}" title="${esc(title)}">${mkAvatar(a.name, a.picture, undefined, 22)}<span>${esc(name)}</span>${pips}<b>${jackpot ? "🏆 " : ""}${esc(wins.length > 1 ? sum : wins[0].wheel.orn)}</b></button>`;
     }).join("");
     const hidden = people.length - shown.length;
     const head = run.length === 1 ? "1 win" : people.length === 1 ? `${run.length} spins · ${round(total)} ORN` : people.length === run.length ? `${run.length} wins · ${round(total)} ORN` : `${run.length} spins by ${people.length} people · ${round(total)} ORN`;
@@ -20598,14 +20689,13 @@
   // follows its button's hidden and disabled state.
   {
     const tools = [["rm-photo", "rm-plus-photo"], ["rm-gif", "rm-plus-gif"], ["ch-env", "rm-plus-env"], ["ch-wheel", "rm-plus-wheel"]];
-    const PLUS_SEEN = "rm-plus-seen";
     const plusSync = () => {
       $("rm-plus").hidden = tools.every(([b]) => $(b).hidden);
       for (const [b, row] of tools) { $(row).hidden = $(b).hidden; $(row).disabled = $(b).disabled; }
       if ($("rm-plus").hidden) plusClose();
+      whDot();
     };
     const plusClose = () => { $("rm-plus-menu").hidden = true; $("rm-plus").classList.remove("open"); };
-    $("rm-plus").classList.toggle("new", !localStorage.getItem(PLUS_SEEN) || wh.due);
     const watch = new MutationObserver(plusSync);
     for (const [b] of tools) watch.observe($(b), { attributes: true, attributeFilter: ["hidden", "disabled"] });
     plusSync();
@@ -20623,8 +20713,7 @@
       m.style.left = `${Math.round(Math.max(8, b.left - 4))}px`;
       m.hidden = false;
       $("rm-plus").classList.add("open");
-      $("rm-plus").classList.toggle("new", wh.due);
-      try { localStorage.setItem(PLUS_SEEN, "1"); } catch {}
+      $("rm-plus").classList.remove("new");
       feel("light");
     };
     // Any other way the menu closes (a tap elsewhere, Escape, a scroll) turns the + back.
@@ -20693,7 +20782,7 @@
       ? `${claims.length} of ${e.shares} opened · ${envOrn(e.left_orn)} ORN went back to ${esc((e.sender && e.sender.name) || "the sender")}`
       : e.left > 0 && e.state !== "done" ? `${claims.length} of ${e.shares} opened · ${envOrn(e.orn - (e.left_orn || 0))} of ${envOrn(e.orn)} ORN`
       : `All ${e.shares} opened · ${envOrn(e.orn)} ORN`;
-    return `<div class="eo-sum">${head}</div>` + claims.map((c) => `<div class="eo-who${c.luckiest ? " luckiest" : ""}">${mkAvatar(c.name, c.picture)}
+    return `<div class="eo-sum">${head}</div>` + claims.map((c) => `<div class="eo-who${c.luckiest ? " luckiest" : ""}">${mkAvatar(c.name, c.picture, undefined, 30)}
       <div class="mw0"><b>${esc(c.name || "Someone")}${c.luckiest ? '<span class="eo-crown" title="Luckiest" data-no-i18n>👑</span>' : ""}</b>
       <small>${esc(new Date((c.at || 0) * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }))}</small></div>
       <span class="amt">${envOrn(c.orn)} ORN</span></div>`).join("");
@@ -20704,7 +20793,7 @@
     const canOpen = e.state === "open" && e.mine == null && e.left > 0 && !mineSent;
     box.className = "eo-env";
     const from = (e.sender && e.sender.name) || "Someone";
-    $("eo-from").innerHTML = `${mkAvatar(e.sender && e.sender.name, e.sender && e.sender.picture)}<b>From ${esc(from)}</b><span>${e.shares > 1 ? `${e.shares} shares · ${envOrn(e.orn)} ORN` : `${envOrn(e.orn)} ORN`}</span>`;
+    $("eo-from").innerHTML = `${mkAvatar(e.sender && e.sender.name, e.sender && e.sender.picture, undefined, 34)}<b>From ${esc(from)}</b><span>${e.shares > 1 ? `${e.shares} shares · ${envOrn(e.orn)} ORN` : `${envOrn(e.orn)} ORN`}</span>`;
     $("eo-seal").disabled = !canOpen;
     $("eo-bits").innerHTML = "";
     let note = "";
@@ -20853,7 +20942,7 @@
     const box = $("rm-bans");
     let list = [];
     try { list = (await mk("GET", "/room/bans")).bans || []; } catch (e) { problem("ch-problem", mkProblem(e)); return; }
-    box.innerHTML = '<div class="rm-bans-head">Banned from the group chat</div><div class="rm-bans-body">' + (list.length ? list.map((b) => `<div class="ib-row">${mkAvatar(b.name, b.picture)}
+    box.innerHTML = '<div class="rm-bans-head">Banned from the group chat</div><div class="rm-bans-body">' + (list.length ? list.map((b) => `<div class="ib-row">${mkAvatar(b.name, b.picture, undefined, 36)}
       <div class="mw0"><div class="nm"><b>${esc(b.name || "Someone")}</b></div><div class="last">Banned ${esc(ago(b.banned_at))}${b.by ? ` by ${esc(b.by)}` : ""}</div></div>
       <button class="pill" data-rm-unban="${b.account}">Unban</button></div>`).join("") : '<div class="empty">Nobody is banned.</div>') + "</div>";
     if (box.hidden) {
@@ -21125,6 +21214,8 @@
   $("ch-log").addEventListener("scroll", () => { if (chat.grp && $("ch-log").scrollTop < 300) grpOlder(); }, { passive: true });
   function grpMsg(m, prev) {
     const a = m.author || {};
+    const look = lookFor(a);
+    const skin = lookBubble(look);
     const cont = !!(prev && prev.author && a.id && prev.author.id === a.id && m.created - prev.created < 300 && !m.reply_to);
     const at = new Date(m.created * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     const admin = !!(grp.data && grp.data.group.admin), mine = !!m.mine, gone = m.kind === "deleted";
@@ -21134,14 +21225,14 @@
     const big = m.kind === "text" && bigEmoji(m.body);
     const edited = m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : "";
     const body = gone ? `<div class="rm-body gone">${esc(say("This message was deleted"))}</div>`
-      : m.kind === "text" ? `<div class="rm-body${big ? ` big e${big}` : ""}">${cmLinked(m.body)}${edited}</div>${cmYouTube(m.body)}`
+      : m.kind === "text" ? `<div class="rm-body${big ? ` big e${big}` : ""}${big ? "" : ` ${skin.class}`}" style="${big ? "" : skin.style}">${big || !skin.rain ? "" : lookRain()}${cmLinked(m.body)}${edited}</div>${cmYouTube(m.body)}`
       : m.kind === "photo" ? cmMedia({ pictures: m.pictures || [] })
       : m.kind === "gif" && m.gif && fromKlipy(m.gif.url) ? cmMedia({ gif: m.gif }) : `<div class="rm-body">${esc(m.body || "")}</div>`;
     return `<div class="rm-msg${cont ? " cont" : ""}${q ? " quoted" : ""}" data-g="${m.id}">
       ${q ? `<button class="rm-quote" data-g-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc(q.body || "")}</span></button>` : ""}
-      ${cont ? `<span class="rm-at">${esc(at)}</span>` : `<button class="rm-face" data-g-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture)}</button>`}
+      ${cont ? `<span class="rm-at">${esc(at)}</span>` : `<button class="rm-face" data-g-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture, look, 40)}</button>`}
       <div class="rm-main">
-        ${cont ? "" : `<div class="rm-head"><button class="rm-name" data-g-who="${a.id || ""}">${esc(a.name || "Someone")}</button><time>${esc(at)}</time></div>`}
+        ${cont ? "" : `<div class="rm-head"><button class="rm-name" data-g-who="${a.id || ""}">${lookName(a.name || "Someone", look)}</button>${lookEmblem(look, 14)}${badgeRow(a.badges)}<time>${esc(at)}</time></div>`}
         ${body}
         ${chips ? `<div class="rm-reacts">${chips}</div>` : ""}
       </div>
@@ -21157,7 +21248,7 @@
     const a = grp.data;
     if (!chat.grp || !a) return;
     const msgs = grpMsgs();
-    const key = JSON.stringify([msgs.map((m) => [m.id, m.kind, m.body, m.edited, m.reactions, m.author && m.author.picture, m.author && m.author.name]), grp.typing.map((p) => p.name), grp.armed, a.group.admin, grp.olderMore]);
+    const key = JSON.stringify([msgs.map((m) => [m.id, m.kind, m.body, m.edited, m.reactions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look]), grp.typing.map((p) => p.name), grp.armed, a.group.admin, grp.olderMore]);
     if (key === grp.key && !toBottom) return;
     grp.key = key;
     const log = $("ch-log");
@@ -21179,6 +21270,7 @@
     }
     if (!blocks.length) blocks.push(["empty", '<div class="empty">No messages yet. Say hello.</div>']);
     paintLog(log, blocks);
+    hydrateLooks(log);
     if (atBottom) log.scrollTop = log.scrollHeight;
     if (!$("inbox").hidden) paintInbox();
   }
@@ -21345,7 +21437,7 @@
   }
   function grpPickedPaint() {
     const box = $("gp-picked");
-    box.innerHTML = grp.picked.map((p, i) => `<button class="gp-chip" data-gp-unpick="${i}" aria-label="Remove">${mkAvatar(p.name, p.picture)}<span data-no-i18n>${esc(p.name)}</span><i>✕</i></button>`).join("");
+    box.innerHTML = grp.picked.map((p, i) => `<button class="gp-chip" data-gp-unpick="${i}" aria-label="Remove">${mkAvatar(p.name, p.picture, undefined, 22)}<span data-no-i18n>${esc(p.name)}</span><i>✕</i></button>`).join("");
     box.hidden = !grp.picked.length;
     grpReady();
   }
@@ -21669,10 +21761,13 @@
   function paintProfileFace() {
     const me = board.me;
     if (!me) return;
+    const look = lookFor(me);
     const img = me.picture ? picImg(me.picture) : robot(me.name);
-    $("pf-face").innerHTML = esc((me.name || "?").slice(0, 1).toUpperCase()) + img;
+    $("pf-face").outerHTML = lookFrame(`<span class="face" id="pf-face">${esc((me.name || "?").slice(0, 1).toUpperCase())}${img}</span>`, look, 88);
     $("pf-banner").innerHTML = picImg(me.banner);
-    $("pf-identity").textContent = me.name;
+    $("pf-effect").innerHTML = lookEffect(look);
+    $("pf-identity").innerHTML = `${lookName(me.name, look)}${lookEmblem(look, 20)}`;
+    hydrateLooks($("profile"));
   }
   const profileTabs = Array.from(document.querySelectorAll(".pf-nav [role=tab]"));
   function selectProfileTab(tab, focus = false) {
@@ -22416,7 +22511,7 @@
     const plain = !name && !profileOf(address) && !official(address);
     const nick = plain ? nicknameOf(address) : null;
     return { name, nick, label: name || nick || short(address),
-      html: name ? `${walletLabel(name)}${officialTag(address)}` : nick ? `<span class="ex-nick">${esc(nick)}</span>` : `<span class="mono">${short(address)}</span>`,
+      html: name ? `${walletLabel(name, "ORN", (profileOf(address) || {}).look)}${officialTag(address)}${badgeRow((profileOf(address) || {}).badges)}` : nick ? `<span class="ex-nick">${esc(nick)}</span>` : `<span class="mono">${short(address)}</span>`,
       face: nick ? identiconFace(address) : plain ? `<span class="face ex-anon">${EX_WALLET}</span>` : face(address, name) };
   }
   // What the explorer learns, Home's Network card knows at once: its overview,
@@ -22482,7 +22577,7 @@
     for (const p of found) for (const w of p.wallets || []) {
       const address = (w.address || "").toLowerCase();
       if (!/^[0-9a-f]{64}$/.test(address)) continue;
-      const info = { name: p.name, picture: p.picture, wallet_name: w.name || null };
+      const info = { name: p.name, picture: p.picture, look: p.look, wallet_name: w.name || null };
       keepProfile(address, info);
       rows.push({ address, label: profileLabel(info), exact: p.name.toLowerCase() === q });
     }
@@ -23702,8 +23797,6 @@
     fresh: !localStorage.getItem("rays-seen"),
     paidSeen: new Set(JSON.parse(localStorage.getItem("rays-paid-seen") || "[]")),
     byPost: new Map(),
-    // Every post's Rays as the Market last gave them: shown to everyone.
-    public: new Map(),
   };
   const ryCalm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const ryChimeOn = () => localStorage.getItem("rays-chime") !== "off";
@@ -23918,8 +24011,6 @@
   const ryOwed = (s) => Math.round(((s.balance || 0) + (s.pending || 0)) * 100) / 100;
   function ryAbout(s, owed) {
     if (!s.eligible) return "";
-    // Since the Rays shop, nothing is paid on Sundays: Rays are ready after a hold, then spent or cashed out on desktop.
-    if (s.cash_out) return s.pending ? `${ryShort(s.balance)} ready · ${ryShort(s.pending)} on hold` : `${ryShort(s.balance)} ready to spend or cash out`;
     if (owed >= s.payout_min) return `about ${ryShort(Math.floor(owed) / s.rate)} ORN on Sunday`;
     return `${ryShort(Math.max(0, s.payout_min - owed))} Rays to payout`;
   }
@@ -23949,16 +24040,13 @@
     if (!$("rays-veil").hidden) ryPaintSheet();
     ryPaintTags();
   }
-  // Yours count live from your own Rays; anyone's come with the feed.
-  const ryPostRays = (id) => Math.max(ry.byPost.get(Number(id)) || 0, ry.public.get(Number(id)) || 0);
-  function ryPostTag(id, server) {
-    if (typeof server === "number") ry.public.set(Number(id), server);
-    const n = ryPostRays(id);
+  function ryPostTag(id) {
+    const n = ry.byPost.get(Number(id)) || 0;
     return `<div class="rays-earn" data-ry-post="${id}"${n ? "" : " hidden"}>${rySun()}<span data-no-i18n>+${ryAmount(n)}</span></div>`;
   }
   function ryPaintTags() {
     for (const tag of document.querySelectorAll("[data-ry-post]")) {
-      const n = ryPostRays(tag.dataset.ryPost);
+      const n = ry.byPost.get(Number(tag.dataset.ryPost)) || 0;
       tag.hidden = !n;
       const num = tag.querySelector("[data-no-i18n]");
       if (num && num.textContent !== `+${ryAmount(n)}`) { num.textContent = `+${ryAmount(n)}`; ryShine(num); }
@@ -23975,7 +24063,7 @@
     const rows = [];
     for (const p of s.payouts || []) rows.push({ at: p.at, html: `<div class="rays-row"><span class="rays-ico">${rySun()}</span><div class="rays-what"><span>${ryPayoutLabel(p)}</span><small>${RY_WHEN(p.at)}</small></div></div>` });
     for (const e of s.events || []) {
-      const face = e.from ? cmPerson(e.from.name, e.from.picture) : `<span class="rays-ico">${rySun()}</span>`;
+      const face = e.from ? cmPerson(e.from.name, e.from.picture, lookFor(e.from), 30) : `<span class="rays-ico">${rySun()}</span>`;
       rows.push({ at: e.at, html: `<div class="rays-row${e.status === "dropped" ? " dropped" : ""}">${face}<div class="rays-what"><span>${esc(rySay(e))}</span><small>${e.status === "dropped" && e.reason ? `<span>${esc(e.reason)}</span> · ` : ""}<span>${RY_WHEN(e.at)}</span></small></div><span class="rays-amt" data-no-i18n>+${ryShort(e.rays)}</span></div>` });
     }
     rows.sort((a, b) => b.at - a.at);
@@ -23992,6 +24080,38 @@
     $("rays-list").scrollTop = 0;
   }
   const ryClose = () => { $("rays-veil").hidden = true; };
+  // The shop is Wallet 2.0's own, hosted over the 1.x app. It hands the
+  // equipped look back so every 1.x screen can repaint with it.
+  function openRaysShop(gift) {
+    if (!window.OrienV1) return;
+    ryClose();
+    OrienV1.openShop({
+      gift,
+      language: document.documentElement.lang || "en",
+      onClose: (worn) => {
+        // Opened from home, Community may not have loaded yet: the signed-in
+        // account is board.me then.
+        if (cm.you) cm.you.look = worn;
+        if (board.me) board.me.look = worn;
+        const who = cm.you || board.me;
+        if (who) {
+          rememberLook(lookKey("id", who.id), worn);
+          rememberLook(lookKey("name", who.name), worn);
+        }
+        renderBoardBar();
+        paintProfileFace();
+        if (!$("community").hidden) { cmPaintRail(); cmPaintFeed(); }
+        if (!$("inbox").hidden) paintInbox();
+        if (!$("contacts").hidden) renderContacts();
+        if (!$("chat").hidden) {
+          if (chat.room) roomPaint(false, true);
+          else if (chat.grp) grpPaint(false);
+          else if (chat.id) paintChat();
+        }
+      },
+    });
+  }
+  $("rays-shop-open").onclick = () => openRaysShop();
   $("rays-chip").onclick = () => ryOpen(false);
   $("rays-card").addEventListener("click", (e) => { if (e.target.closest("[data-rays-open]")) ryOpen(false); });
   $("rays-close").onclick = ryClose;
@@ -24157,7 +24277,7 @@
     scheme.title = "Preview wallet theme";
     scheme.setAttribute("aria-label", scheme.title);
     for (const [id, name] of THEMES) scheme.add(new Option(name, id));
-    scheme.value = document.documentElement.dataset.theme || "pearl";
+    scheme.value = document.documentElement.dataset.theme || "obsidian";
     scheme.onchange = () => applyTheme(scheme.value, false);
     $("offline-left").appendChild(scheme);
     const tools = $("offline-right");
@@ -24255,7 +24375,7 @@
       const a = (i * 120 - 90) * Math.PI / 180;
       h += `<g transform="translate(${(Math.cos(a) * 42).toFixed(1)} ${(Math.sin(a) * 42).toFixed(1)})"><circle r="12" fill="${cols[i]}" stroke="#2a2b31" stroke-width="2"/><text y="4.5" text-anchor="middle" font-size="12" font-weight="700" fill="#1b1c1f">${esc((t.name || "?").slice(0, 1).toUpperCase())}</text></g>`;
     });
-    return `<button class="rays-week" data-rays-week><svg viewBox="-60 -60 120 120" aria-hidden="true">${h}</svg><span><b>${w.rays != null ? `This week ${w.people} people earned ${esc(String(w.rays))} Rays.` : `This week ${w.people} people earned ${esc(w.orn)} ORN in Rays.`}</b>${top.length ? `<small><span>Top:</span> <span data-no-i18n>${top.map((t) => esc(t.name)).join(", ")}</span></small>` : ""}</span></button>`;
+    return `<button class="rays-week" data-rays-week><svg viewBox="-60 -60 120 120" aria-hidden="true">${h}</svg><span><b>This week ${w.people} people earned ${esc(w.orn)} ORN in Rays.</b>${top.length ? `<small><span>Top:</span> <span data-no-i18n>${top.map((t) => esc(t.name)).join(", ")}</span></small>` : ""}</span></button>`;
   }
   document.addEventListener("click", (e) => { if (e.target.closest("[data-rays-week]")) { e.stopPropagation(); if (ry.s && ry.s.active) ryOpen(true); } }, true);
 
