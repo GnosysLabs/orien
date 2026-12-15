@@ -1,4 +1,4 @@
-import type { Snapshot, WalletControls } from '../../services/wallet.ts';
+import type { Snapshot } from '../../services/wallet.ts';
 
 // Narrow subset of Send's contracts. A host can include Community without
 // providing payments. All arithmetic, approval and signing belong to Send.
@@ -20,7 +20,7 @@ interface Payments {
   submit(owner: string, review: Review): Promise<Receipt>;
 }
 
-export function tipWallet(controls: (WalletControls & { payments?: Payments }) | undefined,
+export function tipWallet(controls: { payments?: Payments } | undefined,
   snapshot: Snapshot & { payment?: PaymentState }) {
   if (!controls?.payments || !snapshot.payment) return;
   return {

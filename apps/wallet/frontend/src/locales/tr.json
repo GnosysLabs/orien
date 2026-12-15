@@ -762,5 +762,17 @@
   "Visitor": "Ziyaretçi",
   "Local": "Yerli",
   "Regular": "Müdavim",
-  "Legend": "Efsane"
+  "Legend": "Efsane",
+  "No hat": "Şapka yok",
+  "Nothing on its face": "Yüzünde bir şey yok",
+  "Nothing round its neck": "Boynunda bir şey yok",
+  "Nothing on its back": "Sırtında bir şey yok",
+  "No aura": "Aura yok",
+  "Dress {0}": "{0} adlı Orien’i giydir",
+  "{0} has on: {1}.": "{0} üzerinde: {1}.",
+  "Outfit": "Kıyafet",
+  "Nothing on yet": "Henüz bir şey giymiyor",
+  "Dress": "Giydir",
+  "Shown on a sample Orien. Adopt your own in Messages to dress it.": "Örnek bir Orien üzerinde gösteriliyor. Giydirmek için Mesajlar’da kendi Orien’ini sahiplen.",
+  "Outfits are worn by your Orien.": "Kıyafetleri Orien’in giyer."
 }

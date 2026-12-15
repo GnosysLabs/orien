@@ -762,5 +762,17 @@
   "Visitor": "Visitante",
   "Local": "Morador",
   "Regular": "Veterano",
-  "Legend": "Lenda"
+  "Legend": "Lenda",
+  "No hat": "Sem chapéu",
+  "Nothing on its face": "Nada no rosto",
+  "Nothing round its neck": "Nada no pescoço",
+  "Nothing on its back": "Nada nas costas",
+  "No aura": "Sem aura",
+  "Dress {0}": "Vestir {0}",
+  "{0} has on: {1}.": "{0} está usando: {1}.",
+  "Outfit": "Roupa",
+  "Nothing on yet": "Nada ainda",
+  "Dress": "Vestir",
+  "Shown on a sample Orien. Adopt your own in Messages to dress it.": "Mostrado em um Orien de exemplo. Adote o seu em Mensagens para vesti-lo.",
+  "Outfits are worn by your Orien.": "As roupas são usadas pelo seu Orien."
 }

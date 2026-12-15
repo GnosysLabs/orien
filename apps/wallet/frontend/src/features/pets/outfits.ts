@@ -43,7 +43,6 @@ function star5(x: number, y: number, outer: number, inner: number) {
 }
 const heart = (x: number, y: number, s: number) =>
   `M${f1(x)},${f1(y + s * .9)}C${f1(x - s * 1.6)},${f1(y - s * .1)} ${f1(x - s * .9)},${f1(y - s * 1.3)} ${f1(x)},${f1(y - s * .45)}C${f1(x + s * .9)},${f1(y - s * 1.3)} ${f1(x + s * 1.6)},${f1(y - s * .1)} ${f1(x)},${f1(y + s * .9)}Z`;
-const INK = '#1f1830';
 const GOLD = ['#fff4c2', '#ffd34d', '#d99a06'];
 
 /** The height on top of the head where the body is `w` wide each side. */
@@ -356,7 +355,7 @@ function wings(F: Fit, kind: 'bat' | 'fairy' | 'feather'): Partial<Layers> {
 }
 
 function jetpack(F: Fit): Partial<Layers> {
-  const { cx, cy, rx, ry } = F, g = F.id + 'jp', flick = F.still ? '' : ' class="flick"';
+  const { cx, cy, ry } = F, g = F.id + 'jp', flick = F.still ? '' : ' class="flick"';
   const tank = (s: number) => {
     const x = cx + s * (F.span(cy - ry * .1) + 2) - 10, top = cy - ry * .55, h = ry * .95;
     return `<rect x="${f1(x)}" y="${f1(top)}" width="20" height="${f1(h)}" rx="10" fill="url(#${g})"/>`

@@ -1,8 +1,9 @@
 import { cursor, type CommunityClient, type CommunityRequest, type Face, type Notice, type Person,
-  type Look, type Post, type Results, type Shop, type ShopOrder, type Social } from '../services/community.ts';
+  type Look, type Post, type Results, type Shop, type ShopOrder, type Slot, type Social } from '../services/community.ts';
 import { RAYS_WALLET } from '../features/community/shopPay.ts';
 import { items as catalog } from '../features/looks/looks.ts';
 import { ogLink, ogPicture } from './og.ts';
+import { dressSample, outfitNow, sampleOrien, sampleOwned } from './wardrobe.ts';
 import { squareGif, tallGif, wideGif } from './gif.ts';
 
 // Synthetic accounts, photos and receipts. This module never imports the
@@ -31,13 +32,23 @@ export function sampleCommunity(
   const all = [me, ...people];
   // The Rays shop: rowan owns a few things and wears them.
   let ready = 214;
-  const owned = new Map<string, string | undefined>([['name-mint', undefined], ['frame-mint', undefined], ['sign-sagittarius', undefined], ['sign-pisces', 'mira']]);
+  const owned = new Map<string, string | undefined>([['name-mint', undefined], ['frame-mint', undefined], ['sign-sagittarius', undefined], ['sign-pisces', 'mira'],
+    ...sampleOwned.map(id => [id, undefined] as [string, undefined])]);
+  // ?pet=egg: no Orien yet, so outfits show on a sample one.
+  const orien = typeof location !== 'undefined' && new URLSearchParams(location.search).get('pet') === 'egg' ? null : sampleOrien;
+  // Wearing it: you, or your Orien for an outfit.
+  function put(slot: Slot, id: string | null) {
+    if (dressSample(slot, id)) return;
+    worn = { ...worn, [slot]: id };
+    me.look = worn;
+  }
   // The same as in the sample chats (preview/messages.ts).
   let worn: Look = { name: 'name-mint', frame: 'frame-mint', emblem: 'sign-sagittarius' };
   me.look = worn;
   const shop = (): Shop => ({
     items: catalog.map(i => ({ id: i.id, slot: i.slot, price: i.price, owned: owned.has(i.id), ...(owned.get(i.id) ? { gift_from: owned.get(i.id) } : {}) })),
     worn: Object.values(worn).some(Boolean) ? worn : null, balance: ready, on_hold: earned, free: false, eligible: mode === 'verified',
+    outfit: outfitNow(), orien,
     // Main wallet and Savings are verified; Mining isn't, to show what that says.
     orn: { to: RAYS_WALLET ?? null, per_ray: '1', wallets: mode === 'verified' ? ['sample-main-only', 'sample-savings-only'] : [] },
   });
@@ -170,7 +181,7 @@ export function sampleCommunity(
         if (ready < item.price) throw 'short';
         ready -= item.price;
         if (theirs) given.set(r.to!, theirs.add(item.id));
-        else { owned.set(item.id, undefined); worn = { ...worn, [item.slot]: item.id }; me.look = worn; }
+        else { owned.set(item.id, undefined); put(item.slot, item.id); }
         bought.unshift({ id: bought.length + 1, item: item.id, rays: item.price, at: Math.floor(Date.now() / 1000),
           to: r.to ? all.find(p => p.id === r.to) : null });
         return shop();
@@ -200,7 +211,7 @@ export function sampleCommunity(
           for (const id of order.items) {
             const item = catalog.find(i => i.id === id)!;
             if (theirs) given.set(order.to!.id, theirs.add(id));
-            else { owned.set(id, undefined); worn = { ...worn, [item.slot]: id }; me.look = worn; }
+            else { owned.set(id, undefined); put(item.slot, id); }
             bought.unshift({ id: bought.length + 1, item: id, rays: 0, orn: String(item.price), at: Math.floor(Date.now() / 1000),
               to: order.to ? all.find(p => p.id === order.to!.id) : null });
           }
@@ -211,8 +222,7 @@ export function sampleCommunity(
       }
       case 'wear':
         if (r.item && !owned.has(r.item)) throw 'refused';
-        worn = { ...worn, [r.slot]: r.item };
-        me.look = worn;
+        put(r.slot, r.item);
         return shop();
       case 'cash_out':
         if (r.rays < 50 || r.rays > ready) throw 'refused';

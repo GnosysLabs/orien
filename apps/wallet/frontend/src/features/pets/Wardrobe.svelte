@@ -24,6 +24,7 @@
   } = $props();
   const { t, tr, format, join, lookName, settings } = display();
   const numbers = $derived(new Intl.NumberFormat(settings.language, { maximumFractionDigits: 2 }));
+  const list = $derived(new Intl.ListFormat(settings.language, { type: 'unit' }));
   const { wallet: current } = useMessages();
 
   let slot = $state<OutfitSlot>('hat');
@@ -174,7 +175,7 @@
       {:else}
         {#if note}<p class="done" role="status">{note}</p>{/if}
         <p class="hint">{wearing.length
-          ? format('{0} has on: {1}.', pet.name ?? '', wearing.map(id => lookName(byId.get(id)!.label)).join(', '))
+          ? format('{0} has on: {1}.', pet.name ?? '', list.format(wearing.map(id => lookName(byId.get(id)!.label))))
           : join(t('Pick items to try them on together. Nothing is bought until you say so.'), !!shop && !shop.free && t('Pay with Rays or ORN.'))}</p>
       {/each}
       {#if choosing && shop}
@@ -219,7 +220,7 @@
 
 <style>
   .dress { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .dress.wide { grid-template-columns: minmax(0, 1fr) clamp(270px, 28%, 330px); grid-template-rows: minmax(0, 1fr); }
+  .dress.wide { grid-template-columns: minmax(0, 1fr) clamp(300px, 36%, 360px); grid-template-rows: minmax(0, 1fr); }
   .rack { --gutter: clamp(18px, 2.2vw, 30px); min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; }
   .dress:not(.wide) .rack { grid-row: 2; }
   /* Tabs, then a table of hairlines, each edge to edge. */
@@ -257,18 +258,18 @@
   .hint, .done { margin: 0; font-size: 12.5px; color: var(--dim); line-height: 1.45; }
   .done { color: var(--accent); }
   .buttons { display: flex; gap: 8px; margin-top: 4px; }
-  .buttons .primary { flex: 1; min-height: 38px; }
+  .buttons .primary { flex: 1; min-width: 0; min-height: 38px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .checkout small { text-align: center; color: var(--dim); font-size: 11.5px; }
   /* Pay with: two halves split by a hairline, the chosen one underlined like a tab. */
   .pay { display: grid; grid-template-columns: 1fr 1fr; margin: 6px calc(var(--gutter) * -1) 0; border-block: 1px solid var(--divider); }
   .dress:not(.wide) .pay { margin-inline: -8px -16px; }
-  .pay button { display: flex; align-items: center; gap: 10px; padding: 11px var(--gutter); text-align: left; color: var(--quiet); min-width: 0;
+  .pay button { display: flex; align-items: center; gap: 9px; padding: 11px 14px 11px var(--gutter); text-align: left; color: var(--quiet); min-width: 0;
     box-shadow: inset 0 -2px 0 transparent; }
   .pay button + button { border-left: 1px solid var(--divider); }
   .pay button:hover { background: color-mix(in oklab, var(--surface) 55%, transparent); }
   .pay button[aria-checked=true] { color: var(--ink); background: color-mix(in oklab, var(--accent) 7%, transparent); box-shadow: inset 0 -2px 0 var(--accent); }
   .pay span { display: grid; min-width: 0; }
-  .pay b { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .pay b { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .pay small { font-size: 11.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
   .pay small.off { color: var(--quiet); opacity: .75; }
   @media (max-width: 520px) {

@@ -18,7 +18,7 @@
   import { level } from './orien.ts';
   import PetPay from './PetPay.svelte';
   import Wardrobe from './Wardrobe.svelte';
-  import { feed } from '../community/feed.svelte.ts';
+  import { feed as feedState } from '../community/feed.svelte.ts';
   import { byId } from '../looks/looks.ts';
   import { OUTFIT_SLOTS, type Outfit } from './outfits.ts';
 
@@ -27,8 +27,9 @@
   } = $props();
   const { t, tr, format, settings, lookName } = display();
   const lang = () => settings.language;
+  const list = $derived(new Intl.ListFormat(settings.language, { type: 'unit' }));
   // Outfits are bought through the Rays shop, which Messages reaches when Community is in this build.
-  const shop = (() => { try { return feed(); } catch { return undefined; } })();
+  const shop = (() => { try { return feedState(); } catch { return undefined; } })();
 
   let view = $state.raw<PetState>();
   let shut = $state(false);
@@ -225,7 +226,7 @@
     </div>
     <dl>
       {#if shop}
-        <div class="outfit"><dt>{t('Outfit')}</dt><dd>{worn.length ? worn.map(id => lookName(byId.get(id)!.label)).join(', ') : t('Nothing on yet')}
+        <div class="outfit"><dt>{t('Outfit')}</dt><dd>{worn.length ? list.format(worn.map(id => lookName(byId.get(id)!.label))) : t('Nothing on yet')}
           <button class="action tiny" onclick={() => { dressing = true; showing = false; }}><Shirt size={13}/>{t('Dress')}</button></dd></div>
       {/if}
       <div><dt>{t('Mood')}</dt><dd>{t(moods[p.mood] ?? 'Hungry')}</dd></div>

@@ -762,5 +762,17 @@
   "Visitor": "Du khách",
   "Local": "Dân địa phương",
   "Regular": "Khách quen",
-  "Legend": "Huyền thoại"
+  "Legend": "Huyền thoại",
+  "No hat": "Không mũ",
+  "Nothing on its face": "Không đeo gì trên mặt",
+  "Nothing round its neck": "Không đeo gì ở cổ",
+  "Nothing on its back": "Không đeo gì trên lưng",
+  "No aura": "Không vầng sáng",
+  "Dress {0}": "Mặc đồ cho {0}",
+  "{0} has on: {1}.": "{0} đang mặc: {1}.",
+  "Outfit": "Trang phục",
+  "Nothing on yet": "Chưa mặc gì",
+  "Dress": "Mặc đồ",
+  "Shown on a sample Orien. Adopt your own in Messages to dress it.": "Hiển thị trên một Orien mẫu. Hãy nhận nuôi Orien của bạn trong Tin nhắn để mặc đồ cho nó.",
+  "Outfits are worn by your Orien.": "Trang phục do Orien của bạn mặc."
 }

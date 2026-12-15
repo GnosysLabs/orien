@@ -762,5 +762,17 @@
   "Visitor": "방문객",
   "Local": "현지인",
   "Regular": "단골",
-  "Legend": "전설"
+  "Legend": "전설",
+  "No hat": "모자 없음",
+  "Nothing on its face": "얼굴 장식 없음",
+  "Nothing round its neck": "목 장식 없음",
+  "Nothing on its back": "등 장식 없음",
+  "No aura": "오라 없음",
+  "Dress {0}": "{0} 꾸미기",
+  "{0} has on: {1}.": "{0} 착용 중: {1}",
+  "Outfit": "의상",
+  "Nothing on yet": "아직 착용한 것 없음",
+  "Dress": "꾸미기",
+  "Shown on a sample Orien. Adopt your own in Messages to dress it.": "예시 Orien에 표시됩니다. 메시지에서 나만의 Orien을 입양하면 꾸밀 수 있어요.",
+  "Outfits are worn by your Orien.": "의상은 내 Orien이 착용합니다."
 }

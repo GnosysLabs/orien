@@ -762,5 +762,17 @@
   "Visitor": "Гость",
   "Local": "Местный",
   "Regular": "Завсегдатай",
-  "Legend": "Легенда"
+  "Legend": "Легенда",
+  "No hat": "Без шапки",
+  "Nothing on its face": "Ничего на лице",
+  "Nothing round its neck": "Ничего на шее",
+  "Nothing on its back": "Ничего на спине",
+  "No aura": "Без ауры",
+  "Dress {0}": "Нарядить {0}",
+  "{0} has on: {1}.": "На {0}: {1}.",
+  "Outfit": "Наряд",
+  "Nothing on yet": "Пока ничего",
+  "Dress": "Нарядить",
+  "Shown on a sample Orien. Adopt your own in Messages to dress it.": "Показано на примере Orien. Заведите своего в Сообщениях, чтобы наряжать его.",
+  "Outfits are worn by your Orien.": "Наряды носит ваш Orien."
 }

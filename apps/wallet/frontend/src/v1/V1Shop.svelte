@@ -139,7 +139,7 @@
     <h1>{t('Rays shop')}</h1>
     <span class="balance-space"></span>
   </header>
-  <Shop narrow phoneLayout />
+  <Shop narrow phoneLayout outfits={false} />
   {#if feed.status}<div class="toast" role="status">{feed.status}</div>{/if}
   {#if feed.issue}<div class="toast issue" role="alert">{feed.issue}</div>{/if}
   {#if asking}

@@ -2,6 +2,7 @@ import type { Post } from '../services/community.ts';
 import { ogLink, ogPicture } from './og.ts';
 import { squareGif, tallGif } from './gif.ts';
 import type { PetMessage, PetState } from '../services/pets.ts';
+import { outfitNow } from './wardrobe.ts';
 import { chatKey, type Action, type Chat, type Envelope, type Group, type Result, type Wheel, type Inbox, type Message, type Messenger, type Person, type Thread } from '../services/messages.ts';
 
 // Entirely in memory. The preview has no native messaging commands or network access.
@@ -40,7 +41,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   room.messages.push(question,
     { ...message(orienBot, 1, 'Every checkpoint, about once an hour. Your share shows in Mining as soon as it lands.'), reply_to: { id: question.id, body: question.body, author_name: 'river' } });
   // Someone's Orien answering in the group chat when @mentioned.
-  const biscuit: Person = { id: 40, name: 'Biscuit', pet: { seed: 2718, stage: 'Local', owner: 'jules' } };
+  const biscuit: Person = { id: 40, name: 'Biscuit', pet: { seed: 2718, stage: 'Local', owner: 'jules', outfit: { hat: 'hat-party', face: 'face-shades' } } };
   const asked = { ...message(people[3]!, 1, '@Biscuit settle this, mountains or beach?'), mentions: [biscuit] };
   room.messages.push(asked,
     { ...message(biscuit, 1, 'Beach, obviously. Mountains are just beaches that forgot the water.'), reply_to: { id: asked.id, body: asked.body, author_name: 'jules' } });
@@ -81,7 +82,8 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     pet.pet!.last = petLog.at(-1)!;
     pet.pet!.unread = petMode === 'hungry';
   }
-  inbox.pet = pet.pet && { name: pet.pet.name, seed: pet.pet.seed, stage: pet.pet.stage, mood: pet.pet.mood, last: pet.pet.last, unread: pet.pet.unread };
+  if (pet.pet) pet.pet.outfit = outfitNow();
+  inbox.pet = pet.pet && { name: pet.pet.name, seed: pet.pet.seed, stage: pet.pet.stage, mood: pet.pet.mood, last: pet.pet.last, unread: pet.pet.unread, outfit: pet.pet.outfit };
   function petAnswer(body: string) {
     const replies = ['Fair enough. Tell me more.', 'Ha, I like that. What happened next?', 'Noted. I’m keeping that one.',
       'You always say that, and I always believe you.'];
@@ -90,8 +92,8 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   }
   function petSummary() {
     const p = pet.pet;
-    if (p) { p.last = petLog.at(-1) ?? null; p.unread = false; }
-    inbox.pet = p && { name: p.name, seed: p.seed, stage: p.stage, mood: p.mood, last: p.last, unread: false };
+    if (p) { p.last = petLog.at(-1) ?? null; p.unread = false; p.outfit = outfitNow(); }
+    inbox.pet = p && { name: p.name, seed: p.seed, stage: p.stage, mood: p.mood, last: p.last, unread: false, outfit: p.outfit };
   }
   const threads = new Map<string, Thread>([['room', room]]);
   function direct(person: Person, messages: Message[], unread = false) {

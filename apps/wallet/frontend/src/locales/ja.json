@@ -762,5 +762,17 @@
   "Visitor": "ビジター",
   "Local": "地元っ子",
   "Regular": "常連",
-  "Legend": "レジェンド"
+  "Legend": "レジェンド",
+  "No hat": "帽子なし",
+  "Nothing on its face": "顔まわりなし",
+  "Nothing round its neck": "首まわりなし",
+  "Nothing on its back": "背中なし",
+  "No aura": "オーラなし",
+  "Dress {0}": "{0}を着せ替え",
+  "{0} has on: {1}.": "{0}の着用中：{1}",
+  "Outfit": "衣装",
+  "Nothing on yet": "まだ何も着ていません",
+  "Dress": "着せ替え",
+  "Shown on a sample Orien. Adopt your own in Messages to dress it.": "見本のOrienで表示しています。メッセージで自分のOrienを迎えると着せ替えできます。",
+  "Outfits are worn by your Orien.": "衣装はあなたのOrienが身につけます。"
 }

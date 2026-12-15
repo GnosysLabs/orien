@@ -476,8 +476,12 @@ impl Request {
             }
             ShopPaid { id } => ("POST", format!("me/shop/orn/{id}"), json!({})),
             Wear { slot, item }
-                if matches!(slot.as_str(), "name" | "font" | "size" | "frame" | "bubble" | "emblem" | "effect")
-                    && item.as_deref().is_none_or(shop_item) =>
+                if matches!(
+                    slot.as_str(),
+                    "name" | "font" | "size" | "frame" | "bubble" | "emblem" | "effect"
+                        // What your Orien wears.
+                        | "hat" | "face" | "neck" | "back" | "aura"
+                ) && item.as_deref().is_none_or(shop_item) =>
             {
                 (
                     "POST",

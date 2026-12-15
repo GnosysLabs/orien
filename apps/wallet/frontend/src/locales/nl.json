@@ -762,5 +762,17 @@
   "Visitor": "Bezoeker",
   "Local": "Inwoner",
   "Regular": "Stamgast",
-  "Legend": "Legende"
+  "Legend": "Legende",
+  "No hat": "Geen hoed",
+  "Nothing on its face": "Niets op het gezicht",
+  "Nothing round its neck": "Niets om de nek",
+  "Nothing on its back": "Niets op de rug",
+  "No aura": "Geen aura",
+  "Dress {0}": "{0} aankleden",
+  "{0} has on: {1}.": "{0} draagt: {1}.",
+  "Outfit": "Outfit",
+  "Nothing on yet": "Nog niets aan",
+  "Dress": "Aankleden",
+  "Shown on a sample Orien. Adopt your own in Messages to dress it.": "Getoond op een voorbeeld-Orien. Adopteer je eigen in Berichten om hem aan te kleden.",
+  "Outfits are worn by your Orien.": "Outfits worden gedragen door je Orien."
 }
