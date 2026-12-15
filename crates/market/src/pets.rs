@@ -2055,6 +2055,89 @@ mod tests {
         assert_eq!((t.reply.as_str(), t.remember), ("You said: remember Likes jazz", vec!["Likes jazz".to_string()]));
     }
 
+    /// Waits up to five seconds for the Orien's answer to group chat
+    /// message `asked`.
+    fn answer_to(app: &Arc<App>, pet: i64, asked: i64) -> Option<String> {
+        for _ in 0..100 {
+            let found: Option<String> = app
+                .store()
+                .db
+                .query_row("SELECT body FROM room_messages WHERE author = ?1 AND reply_to = ?2", [pet, asked], |r| r.get(0))
+                .optional()
+                .unwrap();
+            if found.is_some() {
+                return found;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        None
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn named_in_the_group_chat_on_its_hatch_day_it_answers_anyone_its_owner_too() {
+        let store = Store::in_memory().unwrap();
+        let at = now();
+        let maya = signed_up(&store, "maya");
+        let order = store.pet_order(maya, "adopt", 0, &wallet_of("maya"), 1, TZ, 1, at).unwrap();
+        store.pet_order_settle(order, ADOPT, 1, at).unwrap();
+        store.pet_name(maya, "Pip", at).unwrap();
+        let sam = signed_up(&store, "sam");
+        let pet = store.pet(maya).unwrap().unwrap().account.unwrap();
+        let mut random = [0u8; 8];
+        getrandom::fill(&mut random).unwrap();
+        let folder = crate::images::Folder::open(&std::env::temp_dir().join(format!("orien-pets-test-{}", hex::encode(random)))).unwrap();
+        let app = Arc::new(
+            App::new(
+                store,
+                folder,
+                "https://orien.network",
+                true,
+                crate::mail::Mailer::log_only(),
+                crate::screen::Screener::refusing_for_tests("scam"),
+                Arc::new(crate::wallets::Fake::default()),
+                "0000000000000000000000000000000000000000000000000000000000000abc",
+            )
+            .unwrap()
+            .with_pets_brain(Brain::ForTests),
+        );
+        for (author, words) in [(sam, "@pip hi there"), (maya, "hey @Pip, say hi to everyone")] {
+            let sent = app.store().room_send_with(author, words, &[], None, None).unwrap();
+            assert_eq!(sent.named, vec![pet]);
+            room_asked(&app, author, sent.id, &sent.named, None);
+            let answer = answer_to(&app, pet, sent.id).unwrap_or_else(|| panic!("no answer to {words:?}"));
+            assert!(answer.ends_with(words), "{answer}");
+        }
+    }
+
+    #[test]
+    fn the_mention_picker_offers_your_own_orien_before_it_ever_wrote() {
+        let store = Store::in_memory().unwrap();
+        let maya = hatched(&store, "maya");
+        let sam = signed_up(&store, "sam");
+        let ana = hatched(&store, "ana");
+        store.room_send(sam, "hi", &[], None, None).unwrap();
+        let names = |viewer: i64, q: &str| -> Vec<String> {
+            store.room_people(Some(viewer), q).unwrap().iter().map(|p| p["name"].as_str().unwrap().to_string()).collect()
+        };
+        // Neither Orien has written in the chat: yours comes right after the
+        // bot, others' only once their name is typed.
+        assert_eq!(names(maya, ""), vec!["OrienBot", "maya_pet", "sam"]);
+        assert_eq!(names(maya, "@may"), vec!["maya_pet"]);
+        assert_eq!(names(maya, "an"), vec!["ana_pet"]);
+        assert_eq!(names(sam, ""), vec!["OrienBot"], "not yourself, and nobody's Orien unasked");
+        let picked = store.room_people(Some(maya), "maya").unwrap();
+        assert_eq!(picked[0]["pet"]["owner"], "maya", "drawn as an Orien");
+        // Once it has written there it shows once, not twice.
+        let pet = store.pet(maya).unwrap().unwrap().account.unwrap();
+        let hi = store.room_send(sam, "@maya_pet hi", &[], None, None).unwrap();
+        store.pet_room_post(pet, hi, "Hey.").unwrap();
+        assert_eq!(names(maya, ""), vec!["OrienBot", "maya_pet", "sam"]);
+        assert_eq!(names(sam, ""), vec!["OrienBot", "maya_pet"]);
+        // An Orien of someone you blocked stays out.
+        store.block_account(maya, ana, true).unwrap();
+        assert!(names(maya, "ana").is_empty());
+    }
+
     #[test]
     fn in_the_group_chat_it_reads_the_thread_and_has_limits() {
         let store = Store::in_memory().unwrap();
