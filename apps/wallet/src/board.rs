@@ -954,13 +954,13 @@ pub fn image(dir: &Path, name: &str) -> Option<String> {
         Err(_) => {
             let response = agent().get(&format!("{}/api/market/images/{name}", base())).call().ok()?;
             let mut bytes = Vec::new();
-            std::io::Read::read_to_end(&mut std::io::Read::take(response.into_reader(), 5 * 1024 * 1024), &mut bytes).ok()?;
+            std::io::Read::read_to_end(&mut std::io::Read::take(response.into_reader(), 9 * 1024 * 1024), &mut bytes).ok()?;
             let _ = std::fs::create_dir_all(&kept);
             let _ = std::fs::write(&file, &bytes);
             bytes
         }
     };
-    let kind = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) { "image/png" } else if bytes.starts_with(b"RIFF") { "image/webp" } else { "image/jpeg" };
+    let kind = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) { "image/png" } else if bytes.starts_with(b"RIFF") { "image/webp" } else if bytes.starts_with(b"GIF8") { "image/gif" } else { "image/jpeg" };
     Some(format!("data:{kind};base64,{}", base64::engine::general_purpose::STANDARD.encode(&bytes)))
 }
 
@@ -975,7 +975,7 @@ pub fn passing_image(name: &str) -> Option<String> {
     let response = agent().get(&format!("{}/api/market/images/{name}", base())).call().ok()?;
     let mut bytes = Vec::new();
     std::io::Read::read_to_end(&mut std::io::Read::take(response.into_reader(), 8 * 1024 * 1024), &mut bytes).ok()?;
-    let kind = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) { "image/png" } else if bytes.starts_with(b"RIFF") { "image/webp" } else { "image/jpeg" };
+    let kind = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) { "image/png" } else if bytes.starts_with(b"RIFF") { "image/webp" } else if bytes.starts_with(b"GIF8") { "image/gif" } else { "image/jpeg" };
     Some(format!("data:{kind};base64,{}", base64::engine::general_purpose::STANDARD.encode(&bytes)))
 }
 

@@ -142,14 +142,21 @@
     picking = true;
     try {
       for (const source of files) {
-        if (!/^image\/(png|jpeg|webp)$/i.test(source.type) || source.size > 8 * 1024 * 1024) throw 'invalid';
+        if (!/^image\/(png|jpeg|webp|gif)$/i.test(source.type) || source.size > 8 * 1024 * 1024) throw 'invalid';
         const img = new Image();
-        img.src = await new Promise<string>((resolve, reject) => {
+        const url = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve(String(reader.result));
           reader.onerror = reject;
           reader.readAsDataURL(source);
         });
+        // A GIF goes up as it is, so it keeps moving; the server cuts it to size and checks it.
+        if (/^image\/gif$/i.test(source.type)) {
+          draft.gif = undefined;
+          draft.photos = [...(draft.photos ?? []), { data: url }];
+          continue;
+        }
+        img.src = url;
         await img.decode();
         if (!alive) return;
         const ratio = Math.min(1, 1920 / Math.max(img.width, img.height));
@@ -164,7 +171,7 @@
         draft.gif = undefined;
         draft.photos = [...(draft.photos ?? []), { data: canvas.toDataURL('image/jpeg', .88) }];
       }
-    } catch { draft.issue = 'Choose a JPEG, PNG or WebP image under 8 MB.'; }
+    } catch { draft.issue = 'Choose a JPEG, PNG, WebP or GIF image under 8 MB.'; }
     finally { picking = false; if (file) file.value = ''; }
   }
 
@@ -247,7 +254,7 @@
     </div>
   {/if}
   <div class="editor">
-    <input hidden bind:this={file} type="file" multiple accept="image/jpeg,image/png,image/webp"
+    <input hidden bind:this={file} type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif"
       onchange={() => attach(Array.from(file.files ?? []))}/>
     {#if !draft.edit}
       <button class="icon plus" class:due class:open={plus} aria-label={t('More')} aria-expanded={plus} disabled={draft.sending || picking}
