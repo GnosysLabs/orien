@@ -467,12 +467,13 @@
   onMount(() => {
     void refresh();
     const poll = () => {
-      if (document.hidden || !document.hasFocus() || !inbox || loading || loadingOlder || drafts[key]?.sending) return;
+      // Visible is enough: a second screen keeps updating without focus.
+      if (document.hidden || !inbox || loading || loadingOlder || drafts[key]?.sending) return;
       void loadThread();
     };
     const threadTimer = setInterval(poll, 4000);
     const inboxTimer = setInterval(() => {
-      if (!document.hidden && document.hasFocus() && inbox && !drafts[key]?.sending) void refresh(false);
+      if (!document.hidden && inbox && !drafts[key]?.sending) void refresh(false);
     }, 10_000);
     window.addEventListener('focus', poll);
     return () => {
