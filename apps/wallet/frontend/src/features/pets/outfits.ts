@@ -26,9 +26,9 @@ export type Fit = {
   still: boolean;
 };
 
-/** Where each piece goes: under everything (behind its glow), behind the
- *  body, in front of the body (moving with it), and over the whole scene. */
-export type Layers = { defs: string; under: string; back: string; front: string; over: string; top: number };
+/** Where each piece goes: behind the body, in front of it, or over the scene.
+ *  Extra width and height keep the full outfit inside a square avatar. */
+export type Layers = { defs: string; radius: number; back: string; front: string; over: string; top: number };
 
 const f1 = (n: number) => n.toFixed(1);
 const star4 = (x: number, y: number, s: number) =>
@@ -321,6 +321,7 @@ function cape(F: Fit): Partial<Layers> {
     + ` L${f1(cx + rx * .85)},${Y(1.02)} Q${f1(cx + rx * 1.12)},${Y(.4)} ${f1(cx + rx * .55)},${f1(top)}Z`;
   return {
     defs: `<linearGradient id="${g}" x1="1" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ff6b72"/><stop offset=".55" stop-color="#e5484d"/><stop offset="1" stop-color="#9c1f2b"/></linearGradient>`,
+    radius: rx * 1.8,
     back: `<g class="sway"><path d="${d}" fill="url(#${g})"/>`
       + `<path d="M${X(.75)},${Y(-.3)} Q${X(1.3)},${Y(-.1)} ${X(1.45)},${Y(.35)}M${X(.7)},${Y(0)} Q${X(1.05)},${Y(.3)} ${X(1.1)},${Y(.62)}" stroke="#7d1620" stroke-width="2.2" fill="none" opacity=".45" stroke-linecap="round"/>`
       + `<path d="M${X(1.65)},${Y(.05)} Q${X(1.7)},${Y(.2)} ${X(1.68)},${Y(.3)}" stroke="#ffb0b4" stroke-width="2" fill="none" opacity=".6" stroke-linecap="round"/></g>`,
@@ -351,7 +352,7 @@ function wings(F: Fit, kind: 'bat' | 'fairy' | 'feather'): Partial<Layers> {
     }
     return `<g class="${flap}${s < 0 ? 'l' : 'r'}">${rows}</g>`;
   };
-  return { back: side(-1) + side(1) };
+  return { radius: rx + 56, back: side(-1) + side(1) };
 }
 
 function jetpack(F: Fit): Partial<Layers> {
@@ -386,6 +387,7 @@ function orbit(F: Fit, key: string, count: number, R: number, r: number, oy: num
     return `<g>${make(i)}<animateMotion dur="${seconds}s" begin="${f1(-at * seconds)}s" repeatCount="indefinite" path="${path}"/></g>`;
   }).join('');
   return {
+    radius: R + 13,
     defs: `<clipPath id="${back}"><rect x="-60" y="-60" width="320" height="${oy + 60}"/></clipPath><clipPath id="${front}"><rect x="-60" y="${oy}" width="320" height="300"/></clipPath>`,
     back: `<g clip-path="url(#${back})">${ring}</g>`,
     front: `<g clip-path="url(#${front})">${ring}</g>`,
@@ -395,6 +397,7 @@ function orbit(F: Fit, key: string, count: number, R: number, r: number, oy: num
 function sparkles(F: Fit): Partial<Layers> {
   const { cx, cy } = F;
   return {
+    radius: 98, top: cy - 96,
     over: [[-80, -30, 9, 0], [76, -48, 7, .4], [84, 24, 10, .8], [-72, 40, 7, 1.2], [-34, -84, 6, .6], [44, -86, 8, 1]]
       .map(([x, y, s, d]) => `<path class="tw" style="animation-delay:${d}s" d="${star4(cx + x!, cy + y!, s!)}" fill="#fff8d6"/>`).join(''),
   };
@@ -409,6 +412,7 @@ function notes(F: Fit): Partial<Layers> {
       : `${one(x)}<path d="M${x + 3.8},${y - 17} q6,3 5,10 q-1,-5 -5,-6Z" fill="${c}"/>`;
   };
   return {
+    radius: 104, top: cy - 96,
     over: [[-84, -10, 0], [70, -54, 1.1], [80, 18, 2.2], [-60, -66, 3.3]].map(([x, y, d], i) =>
       `<g class="drift" style="animation-delay:${d}s">${note(cx + x!, cy + y!, i, i % 2 === 1)}</g>`).join(''),
   };
@@ -434,13 +438,6 @@ function blocks(F: Fit): Partial<Layers> {
   const R = 92, r = 20, oy = F.cy + 4, cx = F.cx;
   const ring = (sweep: 0 | 1) => `<path d="M${cx + R},${oy} A${R} ${r} 0 0 ${sweep} ${cx - R},${oy}" stroke="#ffffff" stroke-width="1.2" stroke-dasharray="5 4" fill="none" opacity=".35"/>`;
   return { ...o, back: ring(0) + o.back, front: ring(1) + o.front };
-}
-
-function sunrays(F: Fit): Partial<Layers> {
-  const { cx, cy } = F;
-  let s = '';
-  for (let i = 0; i < 12; i++) s += `<rect x="${cx - 4}" y="${cy - 110}" width="8" height="${i % 2 ? 26 : 34}" rx="4" fill="${F.gl}" opacity=".5" transform="rotate(${i * 30} ${cx} ${cy})"/>`;
-  return { under: `<g class="spin" style="transform-origin:${cx}px ${cy}px">${s}</g>` };
 }
 
 /** Every piece by its shop id. */
@@ -474,7 +471,6 @@ export const PIECES: Record<string, Piece> = {
   'aura-sparkles': { slot: 'aura', draw: sparkles },
   'aura-moon': { slot: 'aura', draw: moon },
   'aura-blocks': { slot: 'aura', draw: blocks },
-  'aura-sunrays': { slot: 'aura', draw: sunrays },
 };
 
 /** The Orien outfits are shown on when there's none of your own to dress. */
@@ -486,24 +482,26 @@ export const isOutfitSlot = (slot: string): slot is OutfitSlot => (OUTFIT_SLOTS 
 export function outfitOf(look: Record<string, string | null | undefined> | null | undefined): Outfit | null {
   if (!look) return null;
   const out: Outfit = {};
-  for (const slot of OUTFIT_SLOTS) if (look[slot]) out[slot] = look[slot];
+  for (const slot of OUTFIT_SLOTS) {
+    const id = look[slot];
+    if (id && PIECES[id]?.slot === slot) out[slot] = id;
+  }
   return Object.keys(out).length ? out : null;
 }
 
-/** The outfit drawn for one creature. `close` (small faces in lists) keeps
- *  only what's on its head, face and neck. Neck before face before hat, so
- *  a hat's brim sits over glasses and glasses over a scarf's top. */
-export function dress(outfit: Outfit | null | undefined, F: Fit, close = false): Layers {
-  const out: Layers = { defs: '', under: '', back: '', front: '', over: '', top: Infinity };
+/** Draw all five slots at every size. The orbit passes behind the wings
+ *  on its far side and in front of the glasses and hat on its near side. */
+export function dress(outfit: Outfit | null | undefined, F: Fit): Layers {
+  const out: Layers = { defs: '', radius: 0, back: '', front: '', over: '', top: Infinity };
   if (!outfit) return out;
-  const order: OutfitSlot[] = close ? ['neck', 'face', 'hat'] : ['aura', 'back', 'neck', 'face', 'hat'];
+  const order: OutfitSlot[] = ['back', 'neck', 'face', 'hat', 'aura'];
   for (const slot of order) {
     const id = outfit[slot], piece = id ? PIECES[id] : undefined;
     if (!piece || piece.slot !== slot) continue;
     const drawn = piece.draw(F);
     out.defs += drawn.defs ?? '';
-    out.under += drawn.under ?? '';
-    out.back += drawn.back ?? '';
+    out.radius = Math.max(out.radius, drawn.radius ?? 0);
+    out.back = (drawn.back ?? '') + out.back;
     out.front += drawn.front ?? '';
     out.over += drawn.over ?? '';
     if (drawn.top != null) out.top = Math.min(out.top, drawn.top);

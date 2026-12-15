@@ -174,7 +174,7 @@ pub const ITEMS: &[Item] = &[
     item("back-backpack", "back", 150), item("back-cape", "back", 300), item("back-bat", "back", 350),
     item("back-fairy", "back", 400), item("back-jetpack", "back", 450), item("back-feathers", "back", 500),
     item("aura-notes", "aura", 250), item("aura-hearts", "aura", 250), item("aura-sparkles", "aura", 300),
-    item("aura-moon", "aura", 350), item("aura-blocks", "aura", 400), item("aura-sunrays", "aura", 600),
+    item("aura-moon", "aura", 350), item("aura-blocks", "aura", 400),
 ];
 
 pub fn find(id: &str) -> Option<&'static Item> {
@@ -310,7 +310,10 @@ impl Store {
         )?;
         let worn: Map<String, Value> = query
             .query_map([account], |r| Ok((r.get::<_, String>(0)?, Value::String(r.get(1)?))))?
-            .filter(|row| row.as_ref().map_or(true, |(slot, _)| OUTFIT.contains(&slot.as_str()) == outfit))
+            // Keep purchase history, but never send retired outfits to older clients.
+            .filter(|row| row.as_ref().map_or(true, |(slot, id)| {
+                OUTFIT.contains(&slot.as_str()) == outfit && (!outfit || id.as_str().and_then(find).is_some())
+            }))
             .collect::<rusqlite::Result<_>>()?;
         Ok(if worn.is_empty() { Value::Null } else { Value::Object(worn) })
     }
@@ -547,28 +550,43 @@ impl Store {
                  ON CONFLICT(account, slot) DO UPDATE SET item = ?3",
                 params![account, item.slot, id],
             )?;
+            if OUTFIT.contains(&item.slot) {
+                self.outfit_changed(account)?;
+            }
         }
         tx.commit()?;
         self.shop(account)
     }
 
+    // The owner buys the pieces, but the pet's own account wrote the
+    // messages. Invalidate those avatars for clients already in the room.
+    fn outfit_changed(&self, owner: i64) -> Result<()> {
+        if let Some(author) = self.pet(owner)?.and_then(|pet| pet.account) {
+            self.bump_room_author(author)?;
+        }
+        Ok(())
+    }
+
     /// Wears `id` in `slot`, or with no id takes that slot off.
     pub fn shop_wear(&self, account: i64, slot: &str, id: Option<&str>) -> Result<Value> {
         ensure!(SLOTS.contains(&slot), "there is no {slot} slot");
-        match id {
+        let changed = match id {
             Some(id) => {
                 let Some(item) = find(id) else { bail!("that item isn't in the shop") };
                 ensure!(item.slot == slot, "that doesn't go there");
                 ensure!(self.shop_owns(account, id)?, "Buy it first.");
                 self.db.execute(
                     "INSERT INTO shop_worn (account, slot, item) VALUES (?1, ?2, ?3)
-                     ON CONFLICT(account, slot) DO UPDATE SET item = ?3",
+                     ON CONFLICT(account, slot) DO UPDATE SET item = ?3 WHERE item != ?3",
                     params![account, slot, id],
-                )?;
+                )?
             }
             None => {
-                self.db.execute("DELETE FROM shop_worn WHERE account = ?1 AND slot = ?2", params![account, slot])?;
+                self.db.execute("DELETE FROM shop_worn WHERE account = ?1 AND slot = ?2", params![account, slot])?
             }
+        };
+        if changed > 0 && OUTFIT.contains(&slot) {
+            self.outfit_changed(account)?;
         }
         self.shop(account)
     }
@@ -576,7 +594,7 @@ impl Store {
     /// Takes everything off an account, from the dashboard.
     pub fn shop_strip(&self, account: i64) -> Result<()> {
         self.db.execute("DELETE FROM shop_worn WHERE account = ?1", [account])?;
-        Ok(())
+        self.outfit_changed(account)
     }
 
     /// Why `account` can't get `id` for `owner` now, in the shop's own
@@ -783,6 +801,9 @@ impl Store {
                     params![account, slot, item],
                 )?;
             }
+        }
+        if owner == account && give.iter().any(|(id, _)| find(id).is_some_and(|i| OUTFIT.contains(&i.slot))) {
+            self.outfit_changed(owner)?;
         }
         // Under 0.001 ORN isn't worth a payment.
         if back >= UNIT / 1000 {

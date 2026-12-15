@@ -233,13 +233,13 @@ export function drawOrien(seed: number, options: { stage?: Stage; mood?: Mood; e
   const limbs = [-1, 1].map(s => `<ellipse cx="${cx + s * 22}" cy="${cy + ry - 3}" rx="13" ry="8" fill="${dk}"/><ellipse cx="${cx + s * (rx - 3)}" cy="${cy + 12}" rx="9" ry="13" transform="rotate(${s * -24} ${cx + s * (rx - 3)} ${cy + 12})" fill="${dk}"/>`).join('');
   const cheeks = [-1, 1].map(s => `<ellipse cx="${cx + s * 33}" cy="${fy + 10}" rx="8" ry="5" fill="#ff7fa6" opacity=".42"/>`).join('');
   const wear = dress(options.outfit, { cx, cy, rx, ry, ty, fy, gl: pal.g, a: pal.a, eyes: T.eyes, little: G.little, id,
-    span: spanOf(T.shape, cx, cy, rx, ry), still: !!options.still }, close);
-  // Close up: the body and its ears fill a square frame, with room for a hat.
-  const top = Math.min(ty - 26, wear.top - 3), side = Math.max(2 * rx + 40, cy + ry + 8 - top), middle = (top + cy + ry + 8) / 2;
+    span: spanOf(T.shape, cx, cy, rx, ry), still: !!options.still });
+  // Close up: leave room above for hats and on both sides for wings and orbits.
+  const top = Math.min(ty - 26, wear.top - 3), side = Math.max(2 * rx + 40, 2 * wear.radius, cy + ry + 8 - top), middle = (top + cy + ry + 8) / 2;
   const view = close ? `${f1(cx - side / 2)} ${f1(middle - side / 2)} ${f1(side)} ${f1(side)}` : '0 0 200 210';
   return `<svg class="pet ${stage} ${mood}${options.eat ? ' eat' : ''}" viewBox="${view}" aria-hidden="true"><defs>${defs}${wear.defs}</defs>`
     + `<g transform="translate(100 196) scale(${k}) translate(-100 -196)">`
-    + (close ? '' : `<ellipse class="glow" cx="${cx}" cy="${cy}" rx="98" ry="92" fill="url(#${id}g)"/>${wear.under}<ellipse cx="${cx}" cy="194" rx="${rx * .85}" ry="7" fill="#000" opacity=".4"/>`)
+    + (close ? '' : `<ellipse class="glow" cx="${cx}" cy="${cy}" rx="98" ry="92" fill="url(#${id}g)"/><ellipse cx="${cx}" cy="194" rx="${rx * .85}" ry="7" fill="#000" opacity=".4"/>`)
     + `<g class="bod">${wear.back}${close ? '' : tailOf(T, G, 'back')}${earsOf(T, G)}${limbs}<path d="${body}" fill="url(#${id}b)"/>`
     + `<g clip-path="url(#${id}k)">${cosmic}${markOf(T, G)}<ellipse cx="${cx + rx * .3}" cy="${cy + ry * .75}" rx="${rx * .9}" ry="${ry * .45}" fill="#000" opacity=".12"/><ellipse cx="${cx - rx * .35}" cy="${cy - ry * .55}" rx="${rx * .28}" ry="${ry * .16}" fill="#fff" opacity=".3" transform="rotate(-25 ${cx - rx * .35} ${cy - ry * .55})"/></g>`
     + `${cheeks}${eyeSet(T, G, mood)}${mouthOf(T, G, mood, !!options.eat)}${close ? '' : tailOf(T, G, 'front')}${wear.front}${zz}</g>${wear.over}${radiant}</g></svg>`;

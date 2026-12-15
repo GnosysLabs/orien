@@ -71,24 +71,32 @@ test('levels the Market named before the rename still show under their new names
 
 test('every outfit the shop sells is drawn on an Orien, in its own slot, and only there', () => {
   const sold = items.filter(item => (OUTFIT_SLOTS as readonly string[]).includes(item.slot));
-  assert.equal(sold.length, 30);
+  assert.equal(sold.length, 29);
   assert.deepEqual(sold.map(item => item.id).sort(), Object.keys(PIECES).sort());
   for (const item of sold) assert.equal(PIECES[item.id]!.slot, item.slot, item.id);
   const bare = drawOrien(2718).replace(/orien\d+/g, '');
   for (const item of sold) {
     const worn = drawOrien(2718, { outfit: { [item.slot]: item.id } }).replace(/orien\d+/g, '');
     assert.notEqual(worn, bare, item.id + ' draws nothing');
+    const avatar = (outfit = {}) => drawOrien(2718, { close: true, outfit }).replace(/orien\d+/g, '');
+    assert.notEqual(avatar({ [item.slot]: item.id }), avatar(), item.id + ' missing from avatar');
     // On the wrong slot, or unknown to this app: nothing changes.
     const elsewhere = OUTFIT_SLOTS.find(slot => slot !== item.slot)!;
     assert.equal(drawOrien(2718, { outfit: { [elsewhere]: item.id } }).replace(/orien\d+/g, ''), bare, item.id + ' worn elsewhere');
   }
   assert.equal(drawOrien(2718, { outfit: { hat: 'hat-from-the-future' } }).replace(/orien\d+/g, ''), bare);
-  // Small faces keep the hat in frame, and leave wings and auras out.
+  // Small faces keep the full outfit in frame.
   const view = (svg: string) => svg.match(/viewBox="([^"]+)"/)![1]!.split(' ').map(Number);
   const [, top] = view(drawOrien(31337, { close: true })), [, hatted] = view(drawOrien(31337, { close: true, outfit: { hat: 'hat-wizard' } }));
   assert.ok(hatted! < top!, 'the frame grows upward for a tall hat');
-  assert.equal(drawOrien(31337, { close: true, outfit: { back: 'back-feathers', aura: 'aura-moon' } }).replace(/orien\d+/g, ''),
-    drawOrien(31337, { close: true }).replace(/orien\d+/g, ''));
+  for (const close of [true, false]) {
+    const svg = drawOrien(31337, { close, outfit: { back: 'back-feathers', aura: 'aura-moon', face: 'face-glasses' } });
+    const glasses = svg.indexOf('#2a2236');
+    assert.ok(svg.includes('#c9c0ff') && glasses > 0);
+    assert.ok(svg.indexOf('#f4f1d0') < glasses && svg.lastIndexOf('#f4f1d0') > glasses);
+    if (close) assert.ok(view(svg)[2]! >= 220);
+  }
+  assert.equal(outfitOf({ aura: 'aura-sunrays' }), null);
   // Reduced motion: nothing moves on its own.
   assert.ok(!drawOrien(31337, { still: true, outfit: { aura: 'aura-hearts', back: 'back-fairy' } }).includes('animateMotion'));
   assert.deepEqual(outfitOf({ frame: 'frame-halo', hat: 'hat-crown', aura: null }), { hat: 'hat-crown' });

@@ -2427,7 +2427,16 @@ mod tests {
                 params![maya, 1000 * crate::rays::RAY],
             )
             .unwrap();
+        let hi = store.room_send(maya, "@maya_pet hi", &[], None, None).unwrap();
+        let reply = store.pet_room_post(account, hi, "Hey.", &HashSet::new()).unwrap().unwrap().0;
+        let before = store.room_page(None, &Default::default()).unwrap();
         let shop = store.shop_buy(maya, "hat-crown", None, AT).unwrap();
+        let poll = |page: &Value| {
+            let ask = serde_json::from_value(json!({ "after": reply, "changes": page["version"] })).unwrap();
+            store.room_page(None, &ask).unwrap()
+        };
+        let dressed = poll(&before);
+        assert_eq!(dressed["changed"][0]["author"]["pet"]["outfit"]["hat"], "hat-crown");
         assert_eq!(shop["outfit"], json!({ "hat": "hat-crown" }), "worn at once");
         assert_eq!(shop["worn"], Value::Null, "never on the owner's own look");
         assert_eq!(shop["orien"]["seed"], store.pet(maya).unwrap().unwrap().seed);
@@ -2439,6 +2448,8 @@ mod tests {
         assert_eq!(store.pet_view(maya, AT).unwrap()["outfit"], json!({ "hat": "hat-crown" }));
         // Off, and on another slot; only owned pieces go on.
         store.shop_wear(maya, "hat", None).unwrap();
+        assert_eq!(poll(&dressed)["changed"][0]["id"], reply);
+        store.db.execute("INSERT INTO shop_worn VALUES (?1, 'aura', 'aura-sunrays')", [maya]).unwrap();
         assert_eq!(store.outfit(maya).unwrap(), Value::Null);
         assert!(store.shop_wear(maya, "aura", Some("aura-moon")).is_err(), "not owned");
         assert!(store.shop_wear(maya, "aura", Some("hat-crown")).is_err(), "wrong slot");

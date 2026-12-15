@@ -51,14 +51,13 @@
   .creature :global(.pet .tw) { transform-box: fill-box; transform-origin: center; animation: twinkle 1.8s ease-in-out infinite; }
   .creature :global(.pet .flick) { transform-box: fill-box; transform-origin: center bottom; animation: flick .5s ease-in-out infinite alternate; }
   /* What it wears moves with it: wings flap from the shoulder, a cape sways,
-     a halo floats, notes drift up, rays turn, a visor scans. */
+     a halo floats, notes drift up, a visor scans. */
   .creature :global(.pet .flap) { transform-box: fill-box; animation: flap 1.9s ease-in-out infinite; }
   .creature :global(.pet .flap.l) { transform-origin: 100% 70%; }
   .creature :global(.pet .flap.r) { transform-origin: 0% 70%; animation-name: flapr; }
   .creature :global(.pet .sway) { transform-box: fill-box; transform-origin: 50% 0; animation: sway 3.4s ease-in-out infinite; }
   .creature :global(.pet .float) { animation: float 2.6s ease-in-out infinite; }
   .creature :global(.pet .drift) { transform-box: fill-box; transform-origin: center; opacity: 0; animation: drift 4.4s ease-in-out infinite; }
-  .creature :global(.pet .spin) { animation: spin 40s linear infinite; }
   .creature :global(.pet .scan) { animation: scan 2.2s ease-in-out infinite; }
   @keyframes flap { 50% { transform: rotate(-9deg); } }
   @keyframes flapr { 50% { transform: rotate(9deg); } }
