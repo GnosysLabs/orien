@@ -207,11 +207,12 @@ export function face(mood: Mood | undefined) {
 /**
  * The whole creature as SVG markup (viewBox 0 0 200 210), standing on its
  * shadow. `close` draws only the head and body filling the frame, for small
- * faces in lists and beside messages.
+ * faces in lists and beside messages. `portrait` frames the full creature
+ * and its outfit at any level, including the tail, shadow and motion.
  */
-export function drawOrien(seed: number, options: { stage?: Stage; mood?: Mood; eat?: boolean; close?: boolean; still?: boolean; outfit?: Outfit | null } = {}) {
+export function drawOrien(seed: number, options: { stage?: Stage; mood?: Mood; eat?: boolean; close?: boolean; portrait?: boolean; still?: boolean; outfit?: Outfit | null } = {}) {
   const T = looks(seed), id = 'orien' + (++ids), stage = level(options.stage ?? 'Regular'), mood = face(options.mood);
-  const close = !!options.close, k = close ? 1 : SCALE[stage] ?? 1;
+  const close = !!options.close, k = close || options.portrait ? 1 : SCALE[stage] ?? 1;
   const [rx, ry, tk] = DIM[T.shape]!, cx = 100, cy = 186 - ry, ty = cy - ry * tk, fy = T.shape === 'bun' ? cy - 2 : cy - 6;
   const pal = T.pal, b = pal.b;
   const G: Geometry = { cx, cy, rx, ry, ty, fy, b, a: pal.a, gl: pal.g, id, seed: T.seed, little: stage === 'Visitor' };
@@ -234,9 +235,21 @@ export function drawOrien(seed: number, options: { stage?: Stage; mood?: Mood; e
   const cheeks = [-1, 1].map(s => `<ellipse cx="${cx + s * 33}" cy="${fy + 10}" rx="8" ry="5" fill="#ff7fa6" opacity=".42"/>`).join('');
   const wear = dress(options.outfit, { cx, cy, rx, ry, ty, fy, gl: pal.g, a: pal.a, eyes: T.eyes, little: G.little, id,
     span: spanOf(T.shape, cx, cy, rx, ry), still: !!options.still });
-  // Close up: leave room above for hats and on both sides for wings and orbits.
-  const top = Math.min(ty - 26, wear.top - 3), side = Math.max(2 * rx + 40, 2 * wear.radius, cy + ry + 8 - top), middle = (top + cy + ry + 8) / 2;
-  const view = close ? `${f1(cx - side / 2)} ${f1(middle - side / 2)} ${f1(side)} ${f1(side)}` : '0 0 200 210';
+  // Center the pet horizontally. Fit the tallest accessory and widest
+  // animation at rest so the frame never shifts as the pet moves.
+  let view = '0 0 200 210';
+  if (close || options.portrait) {
+    let top = Math.min(ty - 26, wear.top - 3), radius = Math.max(rx + 20, wear.radius);
+    if (!close) {
+      const ears = T.ears === 'bunny' ? 46 : T.ears === 'antenna' ? 36 : 30;
+      const tail = T.tail === 'comet' ? rx * .82 + 66 : T.tail === 'none' ? 0 : 96;
+      radius = Math.max(radius, tail, radiant ? 96 : 0);
+      top = Math.min(top, ty - ears, radiant ? cy - 86 : Infinity, zz ? ty - 44 : Infinity) - 6;
+    }
+    const bottom = close ? cy + ry + 8 : 201; // include the ground shadow in portraits
+    const side = Math.max(2 * radius, bottom - top);
+    view = `${f1(cx - side / 2)} ${f1((top + bottom - side) / 2)} ${f1(side)} ${f1(side)}`;
+  }
   return `<svg class="pet ${stage} ${mood}${options.eat ? ' eat' : ''}" viewBox="${view}" aria-hidden="true"><defs>${defs}${wear.defs}</defs>`
     + `<g transform="translate(100 196) scale(${k}) translate(-100 -196)">`
     + (close ? '' : `<ellipse class="glow" cx="${cx}" cy="${cy}" rx="98" ry="92" fill="url(#${id}g)"/><ellipse cx="${cx}" cy="194" rx="${rx * .85}" ry="7" fill="#000" opacity=".4"/>`)

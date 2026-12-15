@@ -50,7 +50,7 @@
 </span>
 
 {#snippet enlarged()}
-  <Orien {...drawing} size={184}/>
+  <Orien {...drawing} portrait size={212}/>
   {#if name}<strong>{name}</strong>{/if}
 {/snippet}
 
@@ -68,13 +68,14 @@
   .zoom { padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 50%; }
   .portrait {
     position: fixed; inset: 0; margin: auto; width: fit-content; height: fit-content;
-    padding: 24px 28px 18px; text-align: center; overflow: visible;
+    padding: 14px 14px 18px; text-align: center; overflow: hidden;
     color: #f7f6ff; background: radial-gradient(ellipse at 50% 44%, #343049, #181720 75%);
     border: 1px solid #ffffff26; border-radius: 24px; box-shadow: 0 14px 44px #08041250;
     cursor: zoom-out; line-height: 0;
   }
-  .portrait[popover] { display: block; inset: auto; margin: 0; pointer-events: none; }
+  .portrait[popover], .portrait[open] { display: grid; justify-items: center; gap: 8px; }
+  .portrait[popover] { inset: auto; margin: 0; pointer-events: none; }
   dialog.portrait::backdrop { background: #09081566; }
   .portrait[popover]::backdrop { background: transparent; pointer-events: none; }
-  strong { display: block; margin-top: 8px; font: 600 15px/1.3 system-ui; overflow-wrap: anywhere; max-width: 184px; }
+  strong { display: block; font: 600 15px/1.3 system-ui; overflow-wrap: anywhere; max-width: 212px; }
 </style>
