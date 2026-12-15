@@ -34,11 +34,18 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     { ...message(me, 1, ''), gif: squareGif },
   ] };
   room.messages[1]!.earned = 2;
+  // OrienBot answering when @mentioned, as the group chat shows it.
+  const orienBot: Person = { id: 39, name: 'OrienBot', bot: true };
+  const question = { ...message(people[2]!, 1, '@OrienBot how often do mining rewards land?'), mentions: [orienBot] };
+  room.messages.push(question,
+    { ...message(orienBot, 1, 'Every checkpoint, about once an hour. Your share shows in Mining as soon as it lands.'), reply_to: { id: question.id, body: question.body, author_name: 'river' } });
   // Someone's Orien answering in the group chat when @mentioned.
   const biscuit: Person = { id: 40, name: 'Biscuit', pet: { seed: 2718, stage: 'Young', owner: 'jules' } };
-  const asked = message(people[3]!, 1, '@Biscuit settle this, mountains or beach?');
+  const asked = { ...message(people[3]!, 1, '@Biscuit settle this, mountains or beach?'), mentions: [biscuit] };
   room.messages.push(asked,
     { ...message(biscuit, 1, 'Beach, obviously. Mountains are just beaches that forgot the water.'), reply_to: { id: asked.id, body: asked.body, author_name: 'jules' } });
+  // Whom the @ picker offers, as the server does: OrienBot first, then those who wrote lately.
+  const mentionable = [orienBot, biscuit, ...people];
   const inbox: Inbox = { roomRead: 0, name: me.name, me: me.id, room, conversations: [], groups: [] };
   // Your own Orien. ?pet=egg shows adopting (free in the preview), ?pet=hungry an unfed day.
   const petMode = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('pet') ?? '';
@@ -311,7 +318,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       if (row && open && !before) row.unread = false;
       return copy(get(chat));
     },
-    async people(_, term) { return { people: copy(people.filter(p => p.name.includes(term.toLowerCase()))) }; },
+    async people(_, term) { return { people: copy(mentionable.filter(p => p.name.toLowerCase().includes(term.toLowerCase()))) }; },
     async picture(name) {
       if (name.startsWith('data:image/')) return name;
       const image = images.get(name);
@@ -333,7 +340,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
         sent.pictures = pictures.map(name => ({ name, width: 320, height: 240 }));
         if (chat.kind !== 'room') sent.kind = 'photo';
       }
-      sent.mentions = people.filter(person => body.includes('@' + person.name));
+      sent.mentions = mentionable.filter(person => body.includes('@' + person.name));
       const quote = data.messages.find(m => m.id === replyTo);
       const writer = quote && (quote.author ?? [me, ...people].find(p => p.id === quote.sender));
       if (quote) sent.reply_to = { id: quote.id, body: quote.body, author_name: writer?.name ?? '' };

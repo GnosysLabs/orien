@@ -204,7 +204,7 @@
   {#if draft.reply || draft.edit}
     <div class="quote">
       {#if !draft.edit && replyAuthor}
-        <Avatar name={replyAuthor.name} id={replyAuthor.id} file={replyAuthor.picture} kind={replyAuthor.bot ? 'room' : 'direct'} look={replyAuthor.bot ? null : lookOf(replyAuthor)} load={picture} size={22}/>
+        <Avatar name={replyAuthor.name} id={replyAuthor.id} file={replyAuthor.picture} kind={replyAuthor.bot ? 'room' : 'direct'} look={replyAuthor.bot ? null : lookOf(replyAuthor)} load={picture} size={22} pet={replyAuthor.pet}/>
       {/if}
       <span title={replyText}>{#if draft.edit}<b>{t('Editing your message')}</b>{:else}{t('Replying to')} <b use:named={replyAuthor && !replyAuthor.bot ? lookOf(replyAuthor) : undefined}>{draft.reply!.author}</b>{/if}</span>
       <button class="icon" disabled={draft.sending} aria-label={t('Cancel')} onclick={() => { if (draft.edit) resetEdit(draft); else draft.reply = undefined; }}><X size={14}/></button>
@@ -248,7 +248,7 @@
     <div class="mentions">
       {#each choices as person, i}
         <button class:highlight={highlighted === i} onmousedown={event => event.preventDefault()} onclick={() => pick(person)}>
-          <Avatar name={person.name} id={person.id} file={person.picture} size={22} load={picture} pet={person.pet}/><span use:named={person.bot ? undefined : lookOf(person)}>@{person.name}</span>{person.bot ? ' · Bot' : ''}
+          <Avatar name={person.name} id={person.id} file={person.picture} kind={person.bot ? 'room' : 'direct'} size={22} load={picture} pet={person.pet}/><span use:named={person.bot ? undefined : lookOf(person)}>@{person.name}</span>{person.bot ? ' · Bot' : ''}
         </button>
       {/each}
     </div>

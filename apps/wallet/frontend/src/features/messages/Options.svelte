@@ -186,7 +186,12 @@
       </button>
     {:else if panel.kind === 'profile'}
       {@const p = profile?.account ?? panel.person}
-      <div class="line"><Avatar name={p.name} id={p.id} file={p.picture} load={picture} size={56}/><Sign look={lookOf(p)} size={22}/></div>
+      <!-- OrienBot wears the Orien mark and an Orien its own face, as on their messages.
+           An @mention may not say which it is; their messages in this chat do. -->
+      {@const seen = page?.messages.find(m => m.author?.id === p.id)?.author}
+      {@const bot = !!(p.bot || panel.person.bot || seen?.bot)}
+      <div class="line"><Avatar name={p.name} id={p.id} file={p.picture} kind={bot ? 'room' : 'direct'} load={picture} size={56}
+        pet={p.pet ?? panel.person.pet ?? seen?.pet}/>{#if !bot}<Sign look={lookOf(p)} size={22}/>{/if}</div>
       {#if p.bio}<p>{p.bio}</p>{/if}
       {#if profile}
         <small>{profile.wallets?.length ? t('Linked wallet') + ' · ' : ''}{profile.swaps_done ?? 0} swaps</small>

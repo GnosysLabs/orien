@@ -578,8 +578,17 @@ impl Store {
             Ok(json!({ "id": row.get::<_, i64>(0)?, "name": row.get::<_, String>(1)?, "picture": row.get::<_, Option<String>>(2)? }))
         })?;
         let mut people: Vec<Value> = rows.collect::<rusqlite::Result<_>>()?;
+        let bot = self.room_bot_id()?;
         for person in &mut people {
             self.dress(person)?;
+            // OrienBot and Oriens (pets) are drawn as on their own messages.
+            let id = person["id"].as_i64();
+            if id.is_some() && id == bot {
+                person["bot"] = json!(true);
+            }
+            if let Some(face) = id.map(|id| self.pet_face(id)).transpose()?.flatten() {
+                person["pet"] = face;
+            }
         }
         Ok(people)
     }

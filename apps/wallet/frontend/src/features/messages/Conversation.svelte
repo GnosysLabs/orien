@@ -363,7 +363,7 @@
           {/if}
           <div class="here-faces">
             {#each faces as person (person.id)}
-              <button title={person.name} aria-label={person.name} data-mp-name={person.bot ? undefined : person.name} data-mp-id={person.id} onclick={() => open({ kind: 'profile', person })}>
+              <button title={person.name} aria-label={person.name} data-mp-name={person.bot || person.pet ? undefined : person.name} data-mp-id={person.id} onclick={() => open({ kind: 'profile', person })}>
                 <Avatar name={person.name} id={person.id} file={person.picture} look={person.look} load={picture} size={26} pet={person.pet}/>
               </button>
             {/each}
@@ -432,7 +432,7 @@
             <!-- Every chat, direct ones too, shows both sides' faces the same way, once per run of
                  messages, so whatever is drawn on people (pictures, frames) shows on you as well. -->
             <div class="face">{#if !same && person}
-              <button disabled={person.bot} aria-label={person.name} data-mp-name={person.bot ? undefined : person.name} data-mp-id={person.id} onclick={() => open({ kind: 'profile', person })}>
+              <button disabled={person.bot} aria-label={person.name} data-mp-name={person.bot || person.pet ? undefined : person.name} data-mp-id={person.id} onclick={() => open({ kind: 'profile', person })}>
                 <Avatar name={person.name} kind={person.bot ? 'room' : 'direct'} file={person.picture} look={lookOf(message)} size={28} load={picture} pet={person.pet}/>
               </button>
             {/if}</div>
@@ -547,6 +547,8 @@
   article { position: relative; margin-top: 15px; gap: 9px; align-items: end; }
   article.same { margin-top: 4px; }
   .face { align-self: start; width: 28px; padding-top: 2px; flex: none; }
+  /* OrienBot's face can't be opened, but stays at full strength, like everyone's. */
+  .face button:disabled { opacity: 1; cursor: default; }
   .content { max-width: min(76%, 740px); min-width: 0; }
   .byline { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; margin: 0 0 5px 3px; font-size: 12px; }
   .byline b { color: var(--quiet); font-weight: 550; }
