@@ -11,7 +11,8 @@
   import type { Unit } from '../../services/wallet.ts';
   import { assets, networkOf } from './panels.ts';
 
-  let { unit, name, icon, address }: {
+  let { unit, name, icon, address, setup }: {
+    setup?: () => Promise<void>;
     unit: Unit; name: string; icon?: string | null; address?: string | null;
   } = $props();
   const { t } = display();
@@ -35,6 +36,16 @@
   });
   const canShare = $derived(network === 'ORN' && typeof navigator.share === 'function');
   let picture = $state.raw<File>();
+  let unlocking = $state(false);
+  let issue = $state('');
+  async function unlock() {
+    if (!setup || unlocking) return;
+    unlocking = true;
+    issue = '';
+    try { await setup(); }
+    catch (error) { issue = String(error); }
+    finally { unlocking = false; }
+  }
   let sharing = $state(false);
   let shareError = $state(false);
   let qrFailed = $state(false);
@@ -119,7 +130,13 @@
 {:else}
   <div class="empty">
     <Mark unit={network} size={25}/>
-    <p>{network === 'SOL' ? 'Choose Send or Swap to set up this wallet’s Solana address.' : t('Not available')}</p>
+    {#if setup}
+      <p>Unlock to verify this wallet’s addresses for this session.</p>
+      <button class="action primary" disabled={unlocking} onclick={unlock}>{unlocking ? t('Loading…') : 'Unlock addresses'}</button>
+      {#if issue}<p role="alert">{issue}</p>{/if}
+    {:else}
+      <p>{t('Not available')}</p>
+    {/if}
   </div>
 {/if}
 

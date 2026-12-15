@@ -31,6 +31,8 @@ test('partial pricing distinguishes unknown balances, missing prices and known z
   assert.deepEqual(valuation([missing, eth], {}), { total: null, partial: true });
   assert.deepEqual(valuation([empty, sol], { SOL: 100 }), { total: 150, partial: false });
   assert.deepEqual(valuation([empty], { BNB: 500 }), { total: 0, partial: false });
+  assert.deepEqual(valuation([asset(-2, 'ORN', '275'), empty], { BNB: 500 }), { total: null, partial: true });
+  assert.deepEqual(valuation([missing, empty], { BNB: 500 }), { total: null, partial: true });
   assert.deepEqual(visible([empty, eth, missing], true, [], false), [eth, missing]);
 });
 

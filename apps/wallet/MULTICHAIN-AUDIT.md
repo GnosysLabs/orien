@@ -4,7 +4,15 @@
 
 The review covered the shared multichain engine and the desktop and mobile wallet paths at `44088078`. The relevant chain engine and portfolio sources were unchanged at `e16a5e54`. This was a source and fixture audit. No installed wallet, user profile, device keychain, real funds or live broadcasts were used. The working checkout also contained separate authentication and packaging edits. Repeat the signed upgrade checks on the exact candidate that will ship.
 
-## Release blockers
+## Fixes checked locally
+
+- **Receive addresses** — An unlocked wallet now derives Bitcoin, EVM and Solana addresses together. The app keeps these public addresses in memory per profile and ORN owner until exit. After restarting, verify the wallet again to use those addresses. The legacy cache files remain untouched. Profile links cannot populate Receive.
+- **Missing transactions** — [Receipt recovery](src/chains/recovery.rs) checks the stored transaction against the active wallet. For a missing Bitcoin ID, a different confirmed spend must consume an original input. On EVM, the current and finalized sender counters must both pass the signed nonce before a second receipt lookup can establish a consumed nonce with unknown outcome. Either case may have paid the recipient. The review screen asks for acknowledgment before sending the same asset to that recipient again. A timeout or an unresolved absence still blocks a fresh send on that network. Only a fresh missing result with no prior resolved observation permits resubmitting the original signed bytes.
+- **Portfolio value** — An incomplete subtotal of zero displays a dash. A fully priced empty portfolio still displays zero.
+
+Nine chain tests and ten frontend tests passed. Desktop and phone frontend builds, the mobile add-ons and iOS and Android library checks completed. A temporary offline transport fixture simulated a restart, a failed lookup, an identical retry, Bitcoin replacement, EVM nonce consumption and a separate network remaining usable. An isolated WebKit component fixture covered locked and canceled setup, verified Receive, stale and ambiguous receipts, retry visibility, settled activity, phone layout and incompatible address data. These checks used synthetic data. Signed builds and live settlement remain unchecked.
+
+## Original release blockers at audit time
 
 ### 1. Verify receive addresses against the selected wallet
 
@@ -22,7 +30,7 @@ In an isolated copy with the transport replaced by local fixtures, an unacknowle
 
 **Exit check** Distinguish a lookup outage from a resolved conflict. Reconcile the original transaction with evidence of a confirmed replacement or conflicting spend. Preserve the original ID and previously observed state with freshness information. Never unlock spending solely because time passed or one service returned no result. Verify restart, same-payment retry, delayed confirmation, conflicting spend, replacement, provider outage and recovery. Confirm other networks remain usable. Relevant interfaces include [Ethereum JSON-RPC](https://ethereum.org/en/developers/apis/json-rpc/) and [Esplora transaction and output status](https://github.com/Blockstream/esplora/blob/master/API.md).
 
-## Other findings
+## Other findings at audit time
 
 - **Portfolio** — [Valuation](frontend/src/services/portfolio.ts#L72) counts a priced zero balance as known. A fixture with 275 unpriced ORN and zero BTC returned a partial total of zero. The UI says “Priced assets” but the large dollar figure can still imply the wallet is empty. Prefer an unavailable value when every funded asset lacks a price. Keep a genuine, fully known zero visible.
 - **Recovery scope** — [Desktop recovery](frontend/src-tauri/src/wallets.rs#L349) and [phone recovery](src/lib.rs#L1017) use account 1. Pairing preserves the account number. A second account derived different addresses. Check the recovery instructions and provide a verified route for any supported non-first accounts before promising complete restoration.
@@ -40,7 +48,7 @@ In an isolated copy with the transport replaced by local fixtures, an unacknowle
 
 Before shipping, rerun the focused tests on the candidate. From `apps/wallet/frontend` use `node --experimental-strip-types --test tests/portfolio.test.ts tests/payments.test.ts`. From `apps/wallet/frontend/src-tauri` use `cargo test --release --lib --locked chains::`.
 
-- [ ] Close both blockers with automated regression cases.
+- [x] Implement both fixes and cover the core decisions with automated regression cases.
 - [ ] Exercise signed upgrades, rollback, returning-user authentication and canceled approvals on disposable desktop and phone profiles. Include legacy 1.x and 2.0.7. Follow the [desktop release checks](frontend/README.md).
 - [ ] Verify actual receive, settlement, fee differences and restored balances on isolated test infrastructure. Include Solana USDT account creation, BTC change, EVM stablecoins and the extra fee estimates on Base and Optimism.
 - [ ] Verify history bounds, incomplete data, partial pricing and network labels on the release builds. Record the exact commit, build numbers and platforms checked.

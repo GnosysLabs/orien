@@ -87,7 +87,7 @@
       }));
     }
     const loading = !!profile?.solanaAddress && loadingTokens;
-    const notice = !profile?.solanaAddress ? 'Choose Send or Swap to set up this wallet’s Solana address.'
+    const notice = !profile?.solanaAddress ? 'Unlock in Receive, Send or Swap to verify this wallet’s addresses.'
       : loading ? undefined : t('Not available');
     return (['SOL', 'USDC'] as const).map(unit => ({ unit, balance: null, entries: [], notice, loading }));
   });
@@ -236,6 +236,11 @@
   const controls: WalletControls = {
     portfolio: {
       request: (owner, request) => payment('chain_request', { owner, request }),
+      verifiedSolana(owner, address) {
+        if (profile?.overview.address !== owner || profile.solanaAddress === address) return;
+        tokens = undefined;
+        profile = { ...profile, solanaAddress: address };
+      },
       refreshSolana: readTokens,
       history: () => network('exchange_market', { path: 'swaps/history' }),
       usdt: (owner, request) => payment('transfer', { owner, request }),

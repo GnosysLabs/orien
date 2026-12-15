@@ -1,6 +1,6 @@
 //! Native sends and issuer contracts only. No arbitrary calldata or RPC URLs from the UI.
 use super::*;
-use alloy_rlp::{Encodable, Header};
+use alloy_rlp::{Decodable, Encodable, Header};
 use sha3::{Digest, Keccak256};
 
 pub struct Network {
@@ -267,23 +267,112 @@ impl Network {
         self.rpc("eth_sendRawTransaction", json!([format!("0x{raw}")]))
             .is_ok_and(|v| v == hash)
     }
-    pub fn status(&self, hash: &str) -> Result<&'static str> {
-        self.check()?;
+    // Recover the sender and counter from the original signed EIP-155 payload.
+    // This also handles pre-upgrade receipts, which store no separate nonce.
+    fn signed_nonce(&self, wire: &[u8], hash: &str, owner: &str) -> Result<u128> {
+        use bitcoin::secp256k1::{
+            Message,
+            ecdsa::{RecoverableSignature, RecoveryId},
+        };
+        ensure!(
+            format!("0x{}", hex::encode(Keccak256::digest(wire))) == hash,
+            RECORD
+        );
+        let mut input = wire;
+        let mut fields = Header::decode_bytes(&mut input, true).map_err(|_| RECORD)?;
+        ensure!(input.is_empty(), RECORD);
+        let nonce = u128::decode(&mut fields).map_err(|_| RECORD)?;
+        let price = u128::decode(&mut fields).map_err(|_| RECORD)?;
+        let limit = u128::decode(&mut fields).map_err(|_| RECORD)?;
+        let target = Header::decode_bytes(&mut fields, false)
+            .map_err(|_| RECORD)?
+            .to_vec();
+        let value = u128::decode(&mut fields).map_err(|_| RECORD)?;
+        let data = Header::decode_bytes(&mut fields, false)
+            .map_err(|_| RECORD)?
+            .to_vec();
+        let v = u64::decode(&mut fields).map_err(|_| RECORD)?;
+        let parity = v
+            .checked_sub(self.id * 2 + 35)
+            .filter(|p| *p <= 1)
+            .ok_or(RECORD)?;
+        let mut compact = [0u8; 64];
+        for half in compact.chunks_mut(32) {
+            let part = Header::decode_bytes(&mut fields, false).map_err(|_| RECORD)?;
+            ensure!(!part.is_empty() && part.len() <= 32 && part[0] != 0, RECORD);
+            half[32 - part.len()..].copy_from_slice(part);
+        }
+        ensure!(fields.is_empty() && target.len() == 20, RECORD);
+        let plan = Plan {
+            chain: self.id,
+            nonce,
+            price,
+            limit,
+            target,
+            value,
+            data,
+        };
+        let digest = Message::from_digest(Keccak256::digest(plan.payload(None)?).into());
+        let id = RecoveryId::from_i32(parity as i32).map_err(|_| RECORD)?;
+        let signature = RecoverableSignature::from_compact(&compact, id).map_err(|_| RECORD)?;
+        let public = Secp256k1::new()
+            .recover_ecdsa(&digest, &signature)
+            .map_err(|_| RECORD)?
+            .serialize_uncompressed();
+        ensure!(
+            checksum(&Keccak256::digest(&public[1..])[12..]) == owner,
+            RECORD
+        );
+        Ok(nonce)
+    }
+
+    fn mined(&self, hash: &str) -> Result<Option<Outcome>> {
         let receipt = self.rpc("eth_getTransactionReceipt", json!([hash]))?;
         if receipt.is_null() {
-            let pending = self.rpc("eth_getTransactionByHash", json!([hash]))?;
-            return Ok(if pending["hash"] == hash {
-                "Pending"
-            } else {
-                "Unknown"
-            });
+            return Ok(None);
         }
         ensure!(receipt["transactionHash"] == hash, OFFLINE);
         match receipt["status"].as_str() {
-            Some("0x1") => Ok("Confirmed"),
-            Some("0x0") => Ok("Failed"),
+            Some("0x1") => Ok(Some(Outcome::Confirmed)),
+            Some("0x0") => Ok(Some(Outcome::Failed)),
             _ => Err(OFFLINE.into()),
         }
+    }
+
+    pub(super) fn status(&self, hash: &str, wire: &[u8], owner: &str) -> Result<Outcome> {
+        let nonce = self.signed_nonce(wire, hash, owner)?;
+        self.check()?;
+        if let Some(result) = self.mined(hash)? {
+            return Ok(result);
+        }
+        let pending = self.rpc("eth_getTransactionByHash", json!([hash]))?;
+        ensure!(pending.is_null() || pending["hash"] == hash, OFFLINE);
+        let count = |tag: &str| number(self.rpc("eth_getTransactionCount", json!([owner, tag]))?);
+        Self::reconcile(nonce, pending.is_null(), count, || self.mined(hash))
+    }
+
+    fn reconcile(
+        nonce: u128,
+        missing: bool,
+        count: impl Fn(&str) -> Result<u128>,
+        recheck: impl FnOnce() -> Result<Option<Outcome>>,
+    ) -> Result<Outcome> {
+        // A newer pending transaction is not proof. Require both the current
+        // and finalized account counters, then recheck the original receipt.
+        let latest = count("latest")?;
+        if latest > nonce {
+            let finalized = count("finalized")?;
+            ensure!(finalized <= latest, OFFLINE);
+            if finalized > nonce {
+                return Ok(recheck()?.unwrap_or(Outcome::NonceUsed));
+            }
+            return Ok(Outcome::Pending);
+        }
+        Ok(if missing {
+            Outcome::Unknown
+        } else {
+            Outcome::Pending
+        })
     }
 }
 
@@ -349,6 +438,25 @@ impl Plan {
 mod tests {
     use super::*;
     #[test]
+    fn missing_receipt_needs_finalized_nonce_and_a_second_lookup() {
+        let check = |latest, finalized, receipt| {
+            Network::reconcile(
+                9,
+                true,
+                |tag| Ok(if tag == "latest" { latest } else { finalized }),
+                || Ok(receipt),
+            )
+        };
+        assert_eq!(check(9, 9, None).unwrap(), Outcome::Unknown);
+        assert_eq!(check(10, 9, None).unwrap(), Outcome::Pending);
+        assert_eq!(check(10, 10, None).unwrap(), Outcome::NonceUsed);
+        assert_eq!(
+            check(10, 10, Some(Outcome::Confirmed)).unwrap(),
+            Outcome::Confirmed
+        );
+        assert!(check(10, 11, None).is_err());
+    }
+    #[test]
     fn eip155_reference_and_network_binding() {
         let key = SecretKey::from_slice(&[0x46; 32]).unwrap();
         let mut plan = Plan {
@@ -364,6 +472,18 @@ mod tests {
         assert_eq!(
             hex::encode(&wire),
             "f86c098504a817c800825208943535353535353535353535353535353535353535880de0b6b3a76400008025a028ef61340bd939bc2195fe537567866003e1a15d3c71ff63e1590620aa636276a067cbe9d8997f761aecb703304b3800ccf555c9f3dc64214b297fb1966a3b6d83"
+        );
+        let hash = format!("0x{}", hex::encode(Keccak256::digest(&wire)));
+        let owner = address(&key);
+        let eth = network(1).unwrap();
+        assert_eq!(eth.signed_nonce(&wire, &hash, &owner).unwrap(), 9);
+        assert!(eth.signed_nonce(&wire, "wrong", &owner).is_err());
+        assert!(eth.signed_nonce(&wire, &hash, "wrong").is_err());
+        assert!(
+            network(8453)
+                .unwrap()
+                .signed_nonce(&wire, &hash, &owner)
+                .is_err()
         );
         plan.chain = 8453;
         assert_ne!(plan.payload(Some(&key)).unwrap(), wire);

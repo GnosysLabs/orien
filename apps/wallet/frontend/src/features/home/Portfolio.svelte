@@ -43,7 +43,13 @@
   let review = $state.raw<Review>();
   let receipt = $state.raw<Receipt | null>();
   // One receipt guards sends across a network. Only its own token can show the details.
-  const pending = $derived(!!receipt && ['Unknown', 'Pending', 'pending', 'confirmed'].includes(receipt.status));
+  let checking = $state(false);
+  let statusError = $state('');
+  const pending = $derived(!!receipt && !receipt.stale && ['Unknown', 'Pending', 'pending', 'confirmed'].includes(receipt.status));
+  const repeatPayment = $derived(!!review && !!receipt && (receipt.status === 'NonceUsed' || receipt.status === 'Replaced')
+    && receipt.summary.unit === review.summary.unit
+    && receipt.summary.recipient.toLowerCase() === review.summary.recipient.toLowerCase());
+  let acknowledged = $state(false);
   let error = $state('');
   let busy = $state(false);
   let loading = $state(false);
@@ -54,7 +60,7 @@
   const rows = $derived.by((): Holding[] => {
     const list: Holding[] = [{ chain: -2, unit: 'ORN', name: 'Orien', balance: snapshot.overview.balance, existing: 'ORN', address: owner }];
     for (const unit of ['SOL', 'USDC', 'USDT'] as const) {
-      list.push({ chain: solana, unit, name: 'Solana', address: snapshot.solanaAddress,
+      list.push({ chain: solana, unit, name: 'Solana', address: catalog?.addresses?.solana,
         balance: unit === 'USDT' ? balances[solana]?.USDT ?? null : snapshot.otherAssets?.find(a => a.unit === unit)?.balance ?? null,
         existing: unit === 'USDT' ? undefined : unit });
     }
@@ -93,13 +99,15 @@
     try {
       const info = await client.request<Catalog>(owner, { kind: 'catalog' });
       if (id !== revision) return;
+      if (info.addresses && !info.addresses.solana) throw 'Update the native wallet to verify receive addresses.';
+      if (info.addresses) client.verifiedSolana(owner, info.addresses.solana);
       catalog = info;
       if (tab !== undefined) {
         const initial = tokens.find(row => key(row) === selected) ?? (tab === solana ? tokens.find(row => row.unit === 'USDT') : tokens[0]);
         if (!initial) throw 'This network is unavailable.';
         if (!selected) choose(initial);
         else if (mode === 'asset') void status(initial);
-      }
+      } else if (mode === 'asset' && asset) void status(asset);
       balances = {};
       prices = {};
       const rates = tab !== undefined ? Promise.resolve<Record<string, number | null>>({}) : client.request<Record<string, number | null>>(owner, { kind: 'prices' });
@@ -113,7 +121,7 @@
         const result = await client.request<Balances>(owner, { kind: 'balances', chain });
         if (id === revision) balances[chain] = result;
       }) : [];
-      if ((tab === undefined || tab === solana) && snapshot.solanaAddress) jobs.push(client.refreshSolana(), client.request<string>(owner, { kind: 'solana_usdt' })
+      if ((tab === undefined || tab === solana) && info.addresses?.solana) jobs.push(client.refreshSolana(), client.request<string>(owner, { kind: 'solana_usdt' })
         .then(USDT => { if (id === revision) balances[solana] = { USDT }; }));
       await Promise.allSettled([...jobs, usd]);
     } catch (e) {
@@ -142,8 +150,11 @@
   }
   async function status(row: Holding) {
     const id = ++lookup;
+    checking = false;
+    statusError = '';
     if (tab !== undefined && row.address && !row.existing) void readHistory(row);
-    if (row.existing || !catalog?.canSend) return;
+    if (!row.address || row.existing || !catalog?.canSend) return;
+    checking = true;
     try {
       if (row.chain === solana) {
         const last = await client.usdt<TransferReceipt | null>(owner, { kind: 'receipt' });
@@ -152,7 +163,8 @@
         const last = await client.request<Receipt | null>(owner, { kind: 'receipt', chain: row.chain });
         if (lookup === id) receipt = last;
       }
-    } catch (e) { if (lookup === id) error = String(e); }
+    } catch (e) { if (lookup === id) statusError = String(e); }
+    finally { if (lookup === id) checking = false; }
   }
   async function run(operation: () => Promise<void>) {
     if (busy) return;
@@ -172,10 +184,12 @@
     } else {
       review = await client.request<Review>(owner, { kind: 'quote', chain: row.chain, unit: row.unit, to, amount });
     }
+    acknowledged = false;
     mode = 'review';
   }
   async function approve(row: Holding, id: number) {
     lookup++;
+    checking = false;
     try {
       receipt = row.chain === solana ? convert(await client.usdt<TransferReceipt>(owner, { kind: 'send', id }))
         : await client.request<Receipt>(owner, { kind: 'send', id });
@@ -227,17 +241,18 @@
     return new Date(seconds * 1000).toLocaleString(settings.language, { dateStyle: 'medium', timeStyle: 'short' });
   }
   function clearFilters() { filter = 'All'; period = 'All time'; }
-  const canSend = $derived(!!catalog?.canSend && !busy && !pending && !!asset?.address);
+  const canSend = $derived(!!catalog?.canSend && !busy && !checking && !statusError && !pending && !receipt?.stale && !!asset?.address
+    && (!!asset.existing || receipt !== undefined));
   function open(next: string) {
     if (!asset || busy || (next !== 'Send' && next !== 'Receive')) return;
     if (!asset.address) {
-      if (asset.chain === solana) select('SOL', 'Send');
-      else if (catalog && !loading) void run(setup);
+      if (catalog && !loading) void run(setup);
       return;
     }
     if (next === 'Receive' || canSend) action(asset, next);
   }
   function pick(token: Holding) {
+    if (busy) return;
     if (token.existing) select(token.existing);
     else if (key(token) !== selected) choose(token);
   }
@@ -256,24 +271,37 @@
 </script>
 
 {#snippet latest()}
-  {#if receipt && asset && receipt.summary.unit !== asset.unit}
-    {#if pending}
+  {#if statusError && asset}
+    <div class="network-pending" role="alert">
+      <p>{statusError} Sending is paused on this network.</p>
+      <button class="action" disabled={busy || checking} onclick={() => asset && run(() => status(asset!))}>Check status</button>
+    </div>
+  {:else if receipt && asset && receipt.summary.unit !== asset.unit}
+    {#if pending || receipt.stale}
       <div class="network-pending" role="status">
-        <p>A {receipt.summary.unit} transfer on {receipt.summary.network} is awaiting confirmation. Sending is paused on this network.</p>
-        <button class="action" disabled={busy} onclick={() => asset && run(() => status(asset!))}>Check status</button>
+        <p>A {receipt.summary.unit} transfer on {receipt.summary.network} needs a status check. Sending is paused on this network.</p>
+        <button class="action" disabled={busy || checking} onclick={() => asset && run(() => status(asset!))}>Check status</button>
       </div>
     {/if}
   {:else if receipt && asset}
     <div class="summary">
-      <small>Last send on {receipt.summary.network} · {receipt.status}</small>
+      <small>Last send on {receipt.summary.network} · {receipt.status === 'NonceUsed' ? 'Outcome unknown' : receipt.status}</small>
+      {#if receipt.stale}
+        <p role="status">Could not verify current status. {receipt.observedAt ? 'Last saved verification ' + date(receipt.observedAt) + '.' : ''} Sending is paused on this network.</p>
+      {:else if receipt.status === 'NonceUsed'}
+        <p>The network finalized a transaction with this nonce. This payment may have succeeded. Check with the recipient before paying again.</p>
+      {:else if receipt.status === 'Replaced'}
+        <p>Another confirmed transaction spent the same Bitcoin. Check its outputs before paying again.</p>
+        <small>Replacement transaction ID</small><code>{receipt.replacedBy}</code>
+      {/if}
       <b>{receipt.summary.amount} {receipt.summary.unit}</b>
       <code>{receipt.summary.recipient}</code>
       <small>Transaction ID</small><code>{receipt.hash}</code>
-      {#if ['Unknown', 'Pending', 'pending'].includes(receipt.status)}<p>Wait for confirmation before sending again.</p>{/if}
-      <button class="action" disabled={busy} onclick={() => asset && run(() => status(asset!))}>Check status</button>
-      {#if receipt.status === 'Unknown' && asset.chain >= 0}
+      {#if !receipt.stale && ['Unknown', 'Pending', 'pending'].includes(receipt.status)}<p>Wait for confirmation before sending again.</p>{/if}
+      <button class="action" disabled={busy || checking} onclick={() => asset && run(() => status(asset!))}>Check status</button>
+      {#if receipt.canRetry && !receipt.stale && receipt.status === 'Unknown' && asset.chain >= 0}
         <p>The network has not acknowledged this payment. You can submit the same signed transaction again with the original ID and fee.</p>
-        <button class="action" disabled={busy} onclick={() => run(async () => {
+        <button class="action" disabled={busy || checking} onclick={() => run(async () => {
           receipt = await client.request<Receipt>(owner, { kind: 'rebroadcast', chain: asset!.chain, hash: receipt!.hash });
         })}>Resubmit original transaction</button>
       {/if}
@@ -326,13 +354,13 @@
     {#if mode === 'asset' || mode === 'list'}
       {#if asset && !asset.address}
         <button class="action setup" disabled={busy || loading} onclick={() => open('Receive')}>
-          {asset.chain === solana ? 'Set up Solana' : 'Unlock addresses'}
+          Unlock addresses
         </button>
       {:else if asset && !loading && asset.balance === null}
         <p class="notice">Balance unavailable. Refresh to try again.</p>
       {/if}
       {#if error}<p role="alert">{error}</p>{/if}
-      {#if receipt && !settled(receipt)}{@render latest()}{/if}
+      {#if statusError || (receipt && (receipt.stale || !settled(receipt)))}{@render latest()}{/if}
     {/if}
     {#if present}
       <div class="list">
@@ -397,7 +425,7 @@
           </button>
         </div>
         {#if catalog && !catalog.addresses}
-          <p>Unlock once to save your public Bitcoin and EVM addresses on this device.</p>
+          <p>Unlock to verify Bitcoin, EVM and Solana addresses until you quit the app.</p>
           <button class="action primary" disabled={busy || loading} onclick={() => run(setup)}>Unlock addresses</button>
         {/if}
         {#if mode === 'edit'}
@@ -436,14 +464,12 @@
           {#if asset.existing}
             <button class="action" onclick={() => asset?.existing && select(asset.existing)}>View activity</button>
           {/if}
-          {#if !asset.address && asset.chain >= 0}
-            <p>Unlock once to derive the public addresses for this wallet.</p>
+          {#if !asset.address}
+            <p>Unlock to verify this wallet’s addresses for this session.</p>
             <button class="action primary" disabled={busy || loading} onclick={() => run(setup)}>Unlock addresses</button>
-          {:else if !asset.address && asset.chain === solana}
-            <button class="action" onclick={() => select('SOL', 'Send')}>Set up Solana</button>
           {:else}
             <div class="actions">
-              <button class="action primary" disabled={busy || pending || !catalog?.canSend} onclick={() => asset && action(asset, 'Send')}><ArrowUpRight size={16}/>{t('Send')}</button>
+              <button class="action primary" disabled={!canSend} onclick={() => asset && action(asset, 'Send')}><ArrowUpRight size={16}/>{t('Send')}</button>
               <button class="action" disabled={busy} onclick={() => asset && action(asset, 'Receive')}><ArrowDownLeft size={16}/>{t('Receive')}</button>
             </div>
             {#if !catalog?.canSend}<p>Sending is unavailable in this build.</p>{/if}
@@ -467,7 +493,10 @@
             <small>{t('Amount')}</small><b>{q.amount} {q.unit}</b>
             <small>{q.estimate ? 'Estimated network fee' : asset.chain > 0 ? 'Maximum network fee' : 'Network fee'}</small><b>{q.fee}</b>
           </div>
-          <button class="action primary" disabled={busy} onclick={() => run(() => approve(asset!, review!.id))}>{busy ? t('Loading…') : t('Send') + ' ' + q.amount + ' ' + q.unit}</button>
+          {#if repeatPayment}
+            <label class="ack"><input type="checkbox" bind:checked={acknowledged}/>I checked the previous payment to this recipient. I want to send again.</label>
+          {/if}
+          <button class="action primary" disabled={!canSend || (repeatPayment && !acknowledged)} onclick={() => run(() => approve(asset!, review!.id))}>{busy ? t('Loading…') : t('Send') + ' ' + q.amount + ' ' + q.unit}</button>
         {/if}
       </div>
     {/if}
@@ -476,6 +505,8 @@
 {/snippet}
 
 <style>
+  label.ack { display: flex; align-items: center; gap: 8px; }
+  label.ack input { width: auto; }
   .notice, .setup { margin-top: 16px; }
   .network-pending { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .network > .network-pending, .network > .summary { margin-top: 16px; }

@@ -202,16 +202,82 @@ pub fn broadcast(raw: &str, hash: &str) -> bool {
         .is_some_and(|s| s.trim() == hash)
 }
 
-pub fn status(hash: &str) -> Result<&'static str> {
-    let txid = hash.parse::<Txid>().map_err(|_| BAD)?;
-    let status: Status = get(&format!("tx/{txid}/status"))?
-        .into_json()
-        .map_err(|_| OFFLINE)?;
-    Ok(if status.confirmed {
-        "Confirmed"
-    } else {
-        "Pending"
-    })
+#[derive(Deserialize)]
+struct Outspend {
+    spent: bool,
+    txid: Option<Txid>,
+    status: Option<Status>,
+}
+
+fn conflict(
+    input: OutPoint,
+    id: Txid,
+    spent: Outspend,
+    fetch: impl FnOnce(Txid) -> Result<Transaction>,
+) -> Result<Option<Txid>> {
+    if !spent.spent || !spent.status.is_some_and(|s| s.confirmed) {
+        return Ok(None);
+    }
+    let other = spent.txid.ok_or(OFFLINE)?;
+    if other == id {
+        return Ok(None);
+    }
+    let replacement = fetch(other)?;
+    ensure!(
+        replacement.compute_txid() == other
+            && replacement.input.iter().any(|i| i.previous_output == input),
+        OFFLINE
+    );
+    Ok(Some(other))
+}
+
+pub(super) fn status(hash: &str, wire: &[u8], owner: &str) -> Result<Outcome> {
+    let tx: Transaction = consensus::deserialize(wire).map_err(|_| RECORD)?;
+    let id = tx.compute_txid();
+    ensure!(
+        id.to_string() == hash && (1..=32).contains(&tx.input.len()),
+        RECORD
+    );
+    for input in &tx.input {
+        let key = CompressedPublicKey::from_slice(input.witness.last().ok_or(RECORD)?)
+            .map_err(|_| RECORD)?;
+        ensure!(
+            Address::p2wpkh(&key, Network::Bitcoin).to_string() == owner,
+            RECORD
+        );
+    }
+    // Only a genuine missing transaction warrants an input search. An
+    // unavailable service cannot clear the guard or authorize a resubmit.
+    match client().get(&format!("{API}/tx/{id}/status")).call() {
+        Ok(response) => {
+            let status: Status = response.into_json().map_err(|_| OFFLINE)?;
+            return Ok(if status.confirmed {
+                Outcome::Confirmed
+            } else {
+                Outcome::Pending
+            });
+        }
+        Err(ureq::Error::Status(404, _)) => (),
+        Err(_) => return Err(OFFLINE.into()),
+    }
+    let started = Instant::now();
+    for input in tx.input {
+        ensure!(started.elapsed() < Duration::from_secs(15), OFFLINE);
+        let prev = input.previous_output;
+        let spent: Outspend = get(&format!("tx/{}/outspend/{}", prev.txid, prev.vout))?
+            .into_json()
+            .map_err(|_| OFFLINE)?;
+        if let Some(other) = conflict(prev, id, spent, |other| {
+            let raw = get(&format!("tx/{other}/hex"))?
+                .into_string()
+                .map_err(|_| OFFLINE)?;
+            consensus::deserialize(&hex::decode(raw.trim()).map_err(|_| OFFLINE)?)
+                .map_err(|_| OFFLINE.into())
+        })? {
+            return Ok(Outcome::Replaced(other.to_string()));
+        }
+    }
+    Ok(Outcome::Unknown)
 }
 
 #[cfg(test)]
@@ -262,5 +328,27 @@ mod tests {
         assert!(verify(&tx).is_ok());
         tx.output[0].value = Amount::from_sat(88999);
         assert!(verify(&tx).is_err());
+
+        let original = id.parse().unwrap();
+        let input = tx.input[0].previous_output;
+        let other = tx.compute_txid();
+        let spend = |confirmed| Outspend {
+            spent: true,
+            txid: Some(other),
+            status: Some(Status { confirmed }),
+        };
+        assert_eq!(
+            conflict(input, original, spend(false), |_| panic!()).unwrap(),
+            None
+        );
+        assert_eq!(
+            conflict(input, other, spend(true), |_| panic!()).unwrap(),
+            None
+        );
+        assert!(conflict(OutPoint::null(), original, spend(true), |_| Ok(tx.clone())).is_err());
+        assert_eq!(
+            conflict(input, original, spend(true), |_| Ok(tx)).unwrap(),
+            Some(other)
+        );
     }
 }

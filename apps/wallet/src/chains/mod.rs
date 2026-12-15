@@ -6,8 +6,9 @@ use orien_net::{keys::Wallet, store::write_replacing};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
+    collections::HashMap,
     fs,
-    path::Path,
+    path::{Path, PathBuf},
     sync::{
         Mutex, OnceLock,
         atomic::{AtomicU64, Ordering},
@@ -20,7 +21,7 @@ use zeroize::Zeroizing;
 type Result<T> = std::result::Result<T, String>;
 const OFFLINE: &str = "Network unavailable. Refresh to try again.";
 const EXPIRED: &str = "Transfer changed or expired. Review again.";
-const SETUP: &str = "Unlock once to derive the public addresses for this wallet.";
+const SETUP: &str = "Unlock to verify addresses for this session.";
 const RECORD: &str =
     "Could not verify the last transfer. Check the transaction before sending again.";
 macro_rules! ensure {
@@ -33,6 +34,8 @@ macro_rules! ensure {
 mod btc;
 mod evm;
 mod history;
+mod recovery;
+use recovery::{Outcome, inspect, ready};
 
 fn client() -> &'static ureq::Agent {
     static HTTP: OnceLock<ureq::Agent> = OnceLock::new();
@@ -71,8 +74,17 @@ fn show(value: u128, decimals: usize) -> String {
         .into()
 }
 
-#[derive(Serialize, Deserialize, PartialEq)]
+// Only the unlocked wallet can populate this process-local public address book.
+// Never promote legacy files or profile links to verified receive addresses.
+type Verified = HashMap<(PathBuf, String), Addresses>;
+static VERIFIED: OnceLock<Mutex<Verified>> = OnceLock::new();
+fn verified() -> &'static Mutex<Verified> {
+    VERIFIED.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+#[derive(Clone, Serialize, PartialEq)]
 struct Addresses {
+    solana: String,
     bitcoin: String,
     evm: String,
 }
@@ -95,24 +107,35 @@ fn with_key<T>(
 impl Addresses {
     fn new(wallet: &Wallet) -> Result<Self> {
         Ok(Self {
+            solana: {
+                use orien_swap::solana::{self, Keypair};
+                let key = Keypair::from_secret(&wallet.solana_devnet_secret());
+                solana::text(&key.pubkey())
+            },
             bitcoin: with_key(wallet, true, |k| Ok(btc::address(k).to_string()))?,
             evm: with_key(wallet, false, |k| Ok(evm::address(k)))?,
         })
     }
     fn load(root: &Path, owner: &str) -> Option<Self> {
-        let raw = fs::read(root.join("chains-v1").join(owner)).ok()?;
-        let a: Self = serde_json::from_slice(&raw).ok()?;
-        (btc::validate(&a.bitcoin).ok()?.script_pubkey().is_p2wpkh()
-            && evm::recipient(&a.evm).ok()? == a.evm)
-            .then_some(a)
+        verified()
+            .lock()
+            .ok()?
+            .get(&(root.to_owned(), owner.to_owned()))
+            .cloned()
     }
 }
+
+pub fn verified_solana(root: &Path, owner: &str) -> Option<String> {
+    Addresses::load(root, owner).map(|a| a.solana)
+}
+
 pub fn cache(root: &Path, wallet: &Wallet) -> Result<()> {
-    let dir = root.join("chains-v1");
-    let bytes = serde_json::to_vec(&Addresses::new(wallet)?).map_err(|_| SETUP)?;
-    fs::create_dir_all(&dir)
-        .and_then(|_| write_replacing(&dir.join(wallet.address().to_string()), &bytes, true))
-        .map_err(|_| SETUP.into())
+    let addresses = Addresses::new(wallet)?;
+    verified()
+        .lock()
+        .map_err(|_| SETUP)?
+        .insert((root.to_owned(), wallet.address().to_string()), addresses);
+    Ok(())
 }
 
 #[derive(Serialize)]
@@ -201,33 +224,6 @@ fn prices() -> Result<Value> {
     Ok(out)
 }
 
-fn receipt(path: &Path, chain: u64) -> Result<Value> {
-    let raw = match fs::read(path) {
-        Ok(bytes) => bytes,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Value::Null),
-        Err(_) => return Err(RECORD.into()),
-    };
-    let mut last: Value = serde_json::from_slice(&raw).map_err(|_| RECORD)?;
-    // The signed wire is only for recovering a lost submission. Never return it to JS.
-    last.as_object_mut().ok_or(RECORD)?.remove("wire");
-    let hash = last["hash"].as_str().ok_or(RECORD)?;
-    let status = if chain == 0 {
-        btc::status(hash)
-    } else {
-        evm::network(chain)?.status(hash)
-    };
-    last["status"] = json!(status.unwrap_or("Unknown"));
-    Ok(last)
-}
-fn ready(path: &Path, chain: u64) -> Result<Value> {
-    let last = receipt(path, chain)?;
-    ensure!(
-        last.is_null() || matches!(last["status"].as_str(), Some("Confirmed" | "Failed")),
-        "Check the previous payment on this network before sending again."
-    );
-    Ok(last)
-}
-
 pub trait Host {
     fn root(&self) -> &Path;
     fn solana_address(&self) -> Option<String>;
@@ -247,7 +243,11 @@ pub fn run(host: &impl Host, generation: u64, owner: &str, request: Request) -> 
     let record = |chain: u64| records.join(chain.to_string());
     match request {
         Request::Prices => prices(),
-        Request::History { chain, unit, cursor } => {
+        Request::History {
+            chain,
+            unit,
+            cursor,
+        } => {
             let page = history::read(host, addresses, chain, &unit, cursor.as_deref())?;
             Ok(json!(page))
         }
@@ -271,11 +271,12 @@ pub fn run(host: &impl Host, generation: u64, owner: &str, request: Request) -> 
             Ok(json!({"networks":networks,"addresses":addresses,"canSend":host.can_send()}))
         }
         Request::Setup => {
-            // Only public metadata is written here. Payment commands still require writer().
+            // Approval derives public addresses only.
             let _writer = host.writer(false)?;
-            let prompt = "derive this wallet’s public Bitcoin and Ethereum-compatible addresses";
+            let prompt = "verify this wallet’s Bitcoin, EVM and Solana addresses for this session";
             let wallet = host.unlock(prompt)?;
             check()?;
+            ensure!(wallet.address().to_string() == owner, EXPIRED);
             cache(root, &wallet)?;
             Ok(Value::Null)
         }
@@ -287,31 +288,23 @@ pub fn run(host: &impl Host, generation: u64, owner: &str, request: Request) -> 
                 evm::network(chain)?.balances(&addresses.evm)
             }
         }
-        Request::Receipt { chain } => receipt(&record(chain), chain),
+        Request::Receipt { chain } => {
+            Ok(
+                inspect(&record(chain), chain, addresses.as_ref().ok_or(SETUP)?)?
+                    .map_or(Value::Null, |last| last.view),
+            )
+        }
         Request::Rebroadcast { chain, hash } => {
             let _writer = host.writer(true)?;
             let path = record(chain);
-            let mut last = receipt(&path, chain)?;
+            let checked =
+                inspect(&path, chain, addresses.as_ref().ok_or(SETUP)?)?.ok_or(EXPIRED)?;
+            let mut last = checked.view;
             ensure!(last["hash"] == hash, EXPIRED);
-            if !matches!(last["status"].as_str(), Some("Unknown" | "Pending")) {
+            if !checked.retry {
                 return Ok(last);
             }
-            let saved: Value = serde_json::from_slice(&fs::read(&path).map_err(|_| RECORD)?)
-                .map_err(|_| RECORD)?;
-            let raw = saved["wire"].as_str().ok_or(RECORD)?;
-            let bytes = hex::decode(raw).map_err(|_| RECORD)?;
-            if chain == 0 {
-                let tx: bitcoin::Transaction =
-                    bitcoin::consensus::deserialize(&bytes).map_err(|_| RECORD)?;
-                ensure!(tx.compute_txid().to_string() == hash, RECORD);
-            } else {
-                use sha3::{Digest, Keccak256};
-                ensure!(
-                    format!("0x{}", hex::encode(Keccak256::digest(&bytes))) == hash,
-                    RECORD
-                );
-                evm::network(chain)?.check()?;
-            }
+            let raw = &checked.wire;
             host.available()?;
             check()?;
             let accepted = if chain == 0 {
@@ -324,6 +317,7 @@ pub fn run(host: &impl Host, generation: u64, owner: &str, request: Request) -> 
                 "No acknowledgement. Check the original transaction ID before trying again."
             );
             last["status"] = json!("Pending");
+            last["canRetry"] = json!(false);
             Ok(last)
         }
         Request::Quote {
@@ -333,7 +327,7 @@ pub fn run(host: &impl Host, generation: u64, owner: &str, request: Request) -> 
             amount,
         } => {
             let addresses = addresses.ok_or(SETUP)?;
-            ready(&record(chain), chain)?;
+            ready(&record(chain), chain, &addresses)?;
             let (plan, summary) = if chain == 0 {
                 ensure!(unit == "BTC", "Invalid asset.");
                 let (p, s) = btc::prepare(&addresses.bitcoin, to.trim(), amount.trim())?;
@@ -376,7 +370,7 @@ pub fn run(host: &impl Host, generation: u64, owner: &str, request: Request) -> 
                 })
                 .ok_or(EXPIRED)?;
             let path = record(r.chain);
-            let mut previous = ready(&path, r.chain)?;
+            let mut previous = ready(&path, r.chain, &r.addresses)?;
             let mut history = previous
                 .get_mut("history")
                 .and_then(Value::as_array_mut)
@@ -466,9 +460,12 @@ mod tests {
         assert!(Addresses::load(&root, &owner).unwrap() == expected);
 
         let words = original.phrase().unwrap().join(" ");
-        let restored =
-            Wallet::from_master(&root.join("restored"), phrase::from_words(&words).unwrap(), 1)
-                .unwrap();
+        let restored = Wallet::from_master(
+            &root.join("restored"),
+            phrase::from_words(&words).unwrap(),
+            1,
+        )
+        .unwrap();
         assert!(original.address() == restored.address());
         assert!(solana(&original) == solana(&restored));
         assert!(Addresses::new(&restored).unwrap() == expected);
@@ -488,10 +485,28 @@ mod tests {
             |path: &str, index| Wallet::from_master(&root.join(path), [27; 32], index).unwrap();
         let a = make("a", 1);
         let addresses = Addresses::new(&a).unwrap();
+        let owner = a.address().to_string();
+        let other = Addresses::new(&make("b", 2)).unwrap();
+        for (dir, bytes) in [
+            (
+                "chains-v1",
+                serde_json::to_vec(&json!({"bitcoin":other.bitcoin, "evm":other.evm})).unwrap(),
+            ),
+            (
+                "solana-devnet-addresses-v1",
+                other.solana.as_bytes().to_vec(),
+            ),
+        ] {
+            fs::create_dir(root.join(dir)).unwrap();
+            fs::write(root.join(dir).join(&owner), bytes).unwrap();
+        }
+        assert!(Addresses::load(&root, &owner).is_none());
+        assert!(verified_solana(&root, &owner).is_none());
         cache(&root, &a).unwrap();
+        assert!(Addresses::load(&root.join("different-profile"), &owner).is_none());
+        assert_eq!(verified_solana(&root, &owner).unwrap(), addresses.solana);
         assert!(Addresses::load(&root, &a.address().to_string()).unwrap() == addresses);
         assert!(Addresses::new(&make("restored", 1)).unwrap() == addresses);
-        let other = Addresses::new(&make("b", 2)).unwrap();
         assert!(other.bitcoin != addresses.bitcoin && other.evm != addresses.evm);
         fs::remove_dir_all(root).unwrap();
     }

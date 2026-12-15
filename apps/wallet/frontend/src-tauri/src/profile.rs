@@ -422,10 +422,7 @@ impl Profile {
     }
 
     fn cached_address(root: &Path, address: &str) -> Option<String> {
-        let path = root.join("solana-devnet-addresses-v1").join(address);
-        let raw = fs::read_to_string(path).ok()?;
-        let key = orien_swap::solana::address(raw.trim()).ok()?;
-        orien_swap::solana::is_wallet_key(&key).then(|| orien_swap::solana::text(&key))
+        crate::chains::verified_solana(root, address)
     }
 
     pub fn snapshot(&self, online: bool) -> Result<Snapshot> {

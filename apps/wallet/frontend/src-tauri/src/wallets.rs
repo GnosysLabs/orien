@@ -14,7 +14,6 @@ use crate::{
 use orien_net::{
     keys::{Wallet, random_seed},
     phrase,
-    store::write_replacing,
 };
 use orien_swap::solana;
 use serde::Deserialize;
@@ -386,19 +385,8 @@ fn create(
 }
 
 pub(crate) fn cache_address(root: &Path, wallet: &Wallet) -> Result<solana::Keypair, String> {
-    let _ = crate::chains::cache(root, wallet);
-    let key = solana::Keypair::from_secret(&wallet.solana_devnet_secret());
-    let dir = root.join("solana-devnet-addresses-v1");
-    fs::create_dir_all(&dir)
-        .and_then(|_| {
-            write_replacing(
-                &dir.join(wallet.address().to_string()),
-                solana::text(&key.pubkey()).as_bytes(),
-                true,
-            )
-        })
-        .map_err(|_| "Could not save the public Solana address.")?;
-    Ok(key)
+    crate::chains::cache(root, wallet)?;
+    Ok(solana::Keypair::from_secret(&wallet.solana_devnet_secret()))
 }
 
 fn show_backup(app: &AppHandle, words: &[&str]) -> Result<(), String> {

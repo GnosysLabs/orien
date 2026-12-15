@@ -6,8 +6,9 @@
   import type { PortfolioClient, NetworkHome } from '../services/portfolio.ts';
   import type { Snapshot, Unit } from '../services/wallet.ts';
 
-  let { language, close, initial, tab, present, privacy, invoke, history, current, select, biometric, locked }: {
+  let { language, close, initial, tab, present, privacy, verified, invoke, history, current, select, biometric, locked }: {
     tab?: number; present?: (state: NetworkHome) => void; privacy?: () => void; language: string; close: () => void; initial: Snapshot;
+    verified: (address: string) => void;
     invoke: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
     history: PortfolioClient['history']; current: () => boolean;
     select: (unit: Unit, action?: 'Send' | 'Receive') => void; biometric: boolean; locked: boolean;
@@ -55,6 +56,12 @@
       return invoke('solana_devnet_receipt', { walletAddress });
     },
     history: () => history(),
+    verifiedSolana(owner, address) {
+      check();
+      if (owner !== snapshot.overview.address) throw 'The open wallet changed. Review again.';
+      verified(address);
+      if (snapshot.solanaAddress !== address) snapshot = { ...snapshot, solanaAddress: address, otherAssets: undefined };
+    },
     async refreshSolana() {
       check();
       const amounts = await invoke<{sol: string | null; usdc: string | null}>('solana_devnet_balances', { address: snapshot.solanaAddress });

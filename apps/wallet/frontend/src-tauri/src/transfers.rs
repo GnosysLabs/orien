@@ -170,17 +170,12 @@ fn run(
         Request::Setup => {
             if profile.solana_address().is_none() {
                 let _writer = payments::writer(&profile)?;
-                let prompt = format!("save the public Solana address for {owner} on this Mac");
+                let prompt = format!("verify public wallet addresses for {owner} for this session");
                 authenticate(&prompt).map_err(|_| "Address setup cancelled.")?;
                 check_session(app.clone(), generation)?;
                 let wallet = payments::open_wallet(&app, generation, &profile, &prompt)?;
-                let signer = Keypair::from_secret(&wallet.solana_devnet_secret());
-                let address = solana::text(&signer.pubkey());
-                let dir = profile.root.join("solana-devnet-addresses-v1");
                 check_session(app, generation)?;
-                fs::create_dir_all(&dir)
-                    .and_then(|()| write_replacing(&dir.join(&owner), address.as_bytes(), true))
-                    .map_err(|_| "Could not save the public Solana address.")?;
+                crate::chains::cache(&profile.root, &wallet)?;
             }
             Ok(serde_json::Value::Null)
         }

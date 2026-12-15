@@ -4,7 +4,7 @@ import type { Unit } from './wallet.ts';
 export interface Network { chain: number; name: string; units: string[] }
 export interface Catalog {
   networks: Network[];
-  addresses: { bitcoin: string; evm: string } | null;
+  addresses: { bitcoin: string; evm: string; solana: string } | null;
   canSend: boolean;
 }
 export interface Summary { network: string; unit: string; recipient: string; amount: string; fee: string; estimate: boolean }
@@ -14,7 +14,10 @@ export interface NetworkHome {
   tokens: { unit: string; select: () => void }[];
   send: () => void; receive: () => void;
 }
-export interface Receipt { time?: number; history?: Receipt[]; summary: Summary; hash: string; status: string }
+export interface Receipt {
+  time?: number; history?: Receipt[]; summary: Summary; hash: string; status: string;
+  stale?: boolean; observedAt?: number | null; canRetry?: boolean; replacedBy?: string;
+}
 export interface Payment {
   hash: string; time: number; sent: boolean; amount: string; peer: string | null;
   fee: string | null; finalized: boolean;
@@ -50,6 +53,7 @@ type Request = { kind: 'catalog' | 'prices' | 'setup' | 'solana_usdt' }
 
 export interface PortfolioClient {
   request<T>(owner: string, request: Request): Promise<T>;
+  verifiedSolana(owner: string, address: string): void;
   refreshSolana(): Promise<void>;
   history(): Promise<{ swaps?: unknown }>;
   usdt<T extends TransferQuote | TransferReceipt | null>(owner: string, request:
@@ -77,7 +81,7 @@ export function valuation(rows: Holding[], prices: Record<string, number | null>
     if (amount === null || (amount !== 0 && !price)) { partial = true; continue; }
     if (price) { sum += amount * price; known = true; }
   }
-  return { total: known ? sum : null, partial };
+  return { total: known && (!partial || sum !== 0) ? sum : null, partial };
 }
 
 export function visible(rows: Holding[], hideEmpty: boolean, hidden: string[], all: boolean) {

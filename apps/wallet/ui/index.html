@@ -7127,7 +7127,7 @@
 </dialog>
 <dialog id="sol-unlock-dialog" aria-labelledby="sol-unlock-title" aria-describedby="sol-unlock-description">
   <div class="sol-swap-head"><h2 id="sol-unlock-title">Unlock Solana</h2><button type="button" class="pill icon" id="sol-unlock-close" aria-label="Close">✕</button></div>
-  <p id="sol-unlock-description">Unlock this wallet once to get its Solana address. Orien saves the public address on this device so you can check your SOL and USDC balances anytime.</p>
+  <p id="sol-unlock-description">Unlock to verify your addresses and check your Solana balances. Orien remembers the public addresses until you quit the app.</p>
   <form id="sol-unlock-form">
     <div class="field" id="asset-devnet-password-field">
       <label for="asset-devnet-password">Wallet password</label>
@@ -8305,7 +8305,7 @@
     if (devnetAssets.pending && !devnetAssets.balances) status = "Loading balances…";
     else if (!view) status = "Waiting for this wallet…";
     else if (devnetAssets.error) status = devnetAssets.error;
-    else if (devnetAssets.locked) status = "Unlock once to remember this wallet’s public Solana address.";
+    else if (devnetAssets.locked) status = "Unlock to verify this wallet’s addresses for this session.";
     else if (devnetAssets.stale) status = "Some Solana balances could not refresh.";
     $("asset-devnet-status").textContent = status;
     $("asset-devnet-status").hidden = !status;
@@ -8712,6 +8712,12 @@
       initial: {
         overview: { ...view }, entries: [], walletName: wallet?.name,
         solanaAddress: devnetAssets.address || wallet?.solana_address,
+      },
+      verified(address) {
+        if (!current()) return;
+        devnetAssets.address = address;
+        devnetAssets.locked = false;
+        if (wallet) wallet.solana_address = address;
       },
       biometric: view.biometric, locked: view.locked, invoke, current,
       history: () => mk("GET", "/swaps/history"),

@@ -67,8 +67,12 @@
       {/if}
     {/key}
   {:else if panel === 'Receive'}
-    {#key unit === 'ORN' ? snapshot.overview.address : unit + snapshot.solanaAddress}
-      <Receive {unit} {name} {icon} address={unit === 'ORN' ? snapshot.overview.address : snapshot.solanaAddress}/>
+    {#key snapshot.overview.address + unit + snapshot.solanaAddress}
+      <Receive {unit} {name} {icon} setup={unit !== 'ORN' && payments?.transfers ? async () => {
+        const owner = snapshot.overview.address;
+        await payments!.transfers!.setup(owner);
+        if (snapshot.overview.address === owner) await refreshWallet();
+      } : undefined} address={unit === 'ORN' ? snapshot.overview.address : snapshot.solanaAddress}/>
     {/key}
   {:else if panel === 'Your wallet'}
     <h3>{#if icon}<span aria-hidden="true">{icon}</span>{:else}<Mark size={20}/>{/if}{name}</h3>
