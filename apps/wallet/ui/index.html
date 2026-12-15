@@ -20086,6 +20086,17 @@
       if (!room.msgs.length || room.version === null) { await roomLoad(); roomPaint(false); return; }
       const a = await mk("GET", `/room/messages?after=${room.newest}&changes=${encodeURIComponent(room.version)}&limit=100${roomHereAsk()}`);
       if (!chat.room) return;
+      // Away long enough that more than a page came in: don't crawl
+      // forward from the old spot, jump straight to the newest messages.
+      if (a.more) {
+        const log = $("ch-log");
+        await roomLoad();
+        if (!chat.room) return;
+        roomPaint(true);
+        log.scrollTop = log.scrollHeight;
+        envOpenFetch();
+        return;
+      }
       roomTake(a);
       for (const c of a.changed || []) {
         if (c.removed) room.msgs = room.msgs.filter((m) => m.id !== c.id);
