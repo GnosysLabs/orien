@@ -2,7 +2,7 @@
   import Mark from '../../components/Mark.svelte';
   import { display } from '../../preferences.svelte.ts';
   import type { Asset, Unit } from '../../services/wallet.ts';
-  import { assets } from './panels.ts';
+  import { assets, networkOf } from './panels.ts';
 
   let { choices, active, panelId, change }: {
     choices: readonly Asset[];
@@ -12,11 +12,13 @@
   } = $props();
 
   const { t } = display();
+  const networks = $derived(choices.filter(a => networkOf(a.unit) === a.unit));
+  const selected = $derived(networkOf(active));
   const buttons = $state<HTMLButtonElement[]>([]);
 
   function navigate(event: KeyboardEvent, index: number) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const count = choices.length;
+    const count = networks.length;
     let next: number;
     switch (event.key) {
       case 'ArrowLeft': next = (index + count - 1) % count; break;
@@ -31,14 +33,14 @@
   }
 </script>
 
-<div role="tablist" aria-label={t('Currency')}>
-  {#each choices as { unit }, index (unit)}
+<div role="tablist" aria-label={t('Wallet networks')}>
+  {#each networks as { unit }, index (unit)}
     <button role="tab" id={panelId + '-' + unit} aria-controls={panelId}
-      aria-selected={active === unit} tabindex={active === unit ? 0 : -1}
+      aria-selected={selected === unit} tabindex={selected === unit ? 0 : -1}
       title={assets[unit]} bind:this={buttons[index]}
       onkeydown={event => navigate(event, index)}
-      onclick={() => { if (active !== unit) change(unit); }}>
-      <Mark {unit} size={17}/>{unit}
+      onclick={() => { if (selected !== unit) change(unit); }}>
+      <Mark {unit} size={17}/>{unit === 'SOL' ? assets.SOL : unit}
     </button>
   {/each}
 </div>

@@ -5,4 +5,6 @@ export type Panel = 'Payment details' | 'Receive' | 'Send' | 'Settings' | 'Conta
 
 export type Destination = Panel | 'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Community' | 'Exchange' | 'More';
 
+// Home tabs represent networks. Token selection stays inside the network.
+export const networkOf = (unit: Unit) => unit === 'USDC' ? 'SOL' : unit;
 export const assets: Record<Unit, string> = { ORN: 'Orien', SOL: 'Solana', USDC: 'USD Coin' };

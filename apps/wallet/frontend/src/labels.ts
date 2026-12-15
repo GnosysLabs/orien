@@ -2,6 +2,13 @@ import { engineTexts } from './features/exchange/engine.ts';
 
 // Only UI copy is translated. Names, addresses and quantities never enter the dictionary.
 export const labels = [
+  "Not enough SOL to swap and pay Solana's fees.", 'No USDC to swap.',
+  'Enter an amount, such as 12 or 0.25.',
+  'Swap', 'Swap SOL and USDC', 'Review swap', 'You pay', 'Minimum received', 'Estimated receive',
+  'USDC account deposit', 'Swap complete.', 'Swap confirmed.', 'Checking…', 'Submitting…',
+  'Your quote expired. Review the current rate to continue.', 'View transaction ↗', 'Wallet networks',
+  'The swap failed. No exchange took place.', 'The transaction expired before confirmation.',
+  'Unlock once to remember this wallet’s public Solana address.', 'Available',
   'Finish setup on your new device. The originals remain on this computer.',
   'On your new device, open Orien Wallet and choose {0}. Enter the code shown there. Only use a code from a device you own.',
   'On your other device, open Orien Wallet, go to', 'and choose', '. Then scan this code, or type it.',

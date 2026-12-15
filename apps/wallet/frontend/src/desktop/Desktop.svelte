@@ -87,7 +87,7 @@
       }));
     }
     const loading = !!profile?.solanaAddress && loadingTokens;
-    const notice = !profile?.solanaAddress ? 'Choose Send to set up this wallet’s Solana address.'
+    const notice = !profile?.solanaAddress ? 'Choose Send or Swap to set up this wallet’s Solana address.'
       : loading ? undefined : t('Not available');
     return (['SOL', 'USDC'] as const).map(unit => ({ unit, balance: null, entries: [], notice, loading }));
   });
@@ -280,6 +280,12 @@
     },
     payments: {
       transfers: {
+        swap: {
+          max: (owner, asset) => payment('transfer', { owner, request: { kind: 'swap_max', asset } }),
+          quote: (owner, asset, amount) => payment('transfer', { owner, request: { kind: 'swap_quote', asset, amount } }),
+          approve: (owner, id) => payment('transfer', { owner, request: { kind: 'swap_approve', id } }),
+          status: owner => payment('transfer', { owner, request: { kind: 'swap_status' } }),
+        },
         setup: owner => payment('transfer', { owner, request: { kind: 'setup' } }),
         quote: (owner, asset, to, amount) => payment('transfer', { owner, request: { kind: 'quote', asset, to, amount } }),
         send: (owner, id) => payment('transfer', { owner, request: { kind: 'send', id } }),

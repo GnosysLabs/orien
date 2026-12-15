@@ -476,8 +476,7 @@
   body.phone { padding: var(--safe-top) max(20px, var(--safe-right)) calc(14px + var(--safe-bottom)) max(20px, var(--safe-left));
     -webkit-tap-highlight-color: transparent; }
   body.phone header { height: 52px; margin: 0 -20px 10px; -webkit-app-region: no-drag; }
-  /* iPhones use the Market; mining and swaps stay on computers, which keep
-     the wallet running while a swap needs it. */
+  /* Keep the long-running ORN exchange separate from single-transaction Solana swaps. */
   body:is(.phone, .ipad) :is(#go-swap, #swap-alert, #choose, .update) { display: none !important; }
   /* Orien Exchange is gone from the app: its alerts never show. */
   #swap-alert { display: none !important; }
@@ -724,7 +723,16 @@
     opacity: 0.7; cursor: pointer; white-space: nowrap; transition: opacity 0.15s, background 0.15s; }
   .asset-menu-toggle svg { flex: none; }
   .asset-menu-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-  body.phone .card .asset-menu-toggle { height: 30px; }
+  /* Phones and tablets keep both tokens visible below the Solana balance. */
+  #solana-assets { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+  #solana-assets .asset-token-list { flex: 1; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #solana-assets .set-row { display: grid; grid-template-columns: 21px minmax(0, 1fr); gap: 2px 7px; min-height: 52px;
+    padding: 8px 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+  #solana-assets .set-row[aria-pressed="true"] { border-color: var(--accent); background: var(--surface-hover); }
+  #solana-assets .asset-token-icon { width: 21px; height: 21px; grid-row: span 2; }
+  #solana-assets .set-txt small { color: var(--ink); font-size: 13px; font-weight: 600; }
+  #solana-assets .asset-token-balance { text-align: left; color: var(--dim); font-size: 12.5px; font-weight: 450; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #solana-assets .set-row::before, #solana-assets :is(.set-txt b, .asset-token-selected) { display: none; }
   @media (hover: hover) { .card .asset-menu-toggle:hover { opacity: 0.95; background: rgba(0, 0, 0, 0.09); } }
   .card .asset-menu-toggle[aria-expanded="true"] { opacity: 0.95; }
   .asset-tokens { position: absolute; z-index: 4; top: calc(100% - 10px); left: 16px; width: min(340px, calc(100% - 32px));
@@ -1059,6 +1067,10 @@
   }
   /* Staking: ORN behind validators, the validators to choose from, and
      for someone who runs one, how theirs stands. */
+  /* Use the ORN staking slot for the Solana pair on phones. */
+  #home.asset-devnet #go-staking { display: none; }
+  body.phone #home.asset-devnet .actions.five { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+  body.phone #home.asset-devnet .actions.five .tile .icon { width: min(13vw, 50px); height: min(13vw, 50px); }
   body:not(.staking-open) #go-staking { display: none !important; }
   /* A small window on a computer: Articles sits up top, left of Contacts,
      so the row of round buttons has room for Staking. */
@@ -5704,7 +5716,7 @@
       </button>
       <div class="asset-picker" role="group" aria-label="Wallet networks">
         <button class="pill" type="button" data-wallet-asset="ORN" aria-pressed="true"><span class="chain-mark mark" aria-hidden="true"></span>ORN</button>
-        <button class="pill" type="button" data-wallet-asset="SOL" aria-pressed="false"><span class="chain-mark sol-mark" aria-hidden="true"></span>SOL</button>
+        <button class="pill" type="button" data-wallet-asset="SOL" aria-pressed="false"><span class="chain-mark sol-mark" aria-hidden="true"></span>Solana</button>
       </div>
       <div class="card pearl">
         <div class="label" id="asset-network-label">Balance</div>
@@ -5749,6 +5761,7 @@
         </section>
       </div>
 
+      <div id="solana-assets" role="group" aria-label="Solana assets" hidden></div>
       <div class="actions five">
         <div class="tile-tip" id="tile-tip" aria-hidden="true"><div class="tt-move"><div class="tt-blob"><span></span></div></div></div>
         <button class="tile" id="go-send" aria-label="Send" title="Send">
@@ -5758,6 +5771,10 @@
         <button class="tile" id="go-receive" aria-label="Receive" title="Receive">
           <span class="icon pearl"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 7 7 17"/><path d="M17 17H7V7"/></svg></span>
           Receive
+        </button>
+        <button class="tile" id="go-sol-swap" aria-label="Swap SOL and USDC" title="Swap SOL and USDC" hidden>
+          <span class="icon pearl"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"/></svg></span>
+          Swap
         </button>
         <button class="tile" id="go-swap" aria-label="Exchange" title="Exchange">
           <span class="icon pearl"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg></span>
@@ -7953,6 +7970,7 @@
       setAssetMenu(false);
       devnetAssets.promptUnlock = false;
       devnetAssets.receive = null;
+      if ($("sol-swap-dialog").open) $("sol-swap-dialog").close();
       if ($("sol-unlock-dialog").open) $("sol-unlock-dialog").close();
     }
     if (leaveStore && id !== "theme-store") leaveStore();
@@ -8184,6 +8202,9 @@
   let devnetAssets = newDevnetAssets();
   const assetButtons = document.querySelectorAll("[data-wallet-asset]");
   const solanaAssetButtons = document.querySelectorAll("[data-solana-asset]");
+  if (phone) {
+    $("solana-assets").append(document.querySelector("#asset-token-menu .asset-token-list"), $("asset-devnet-refresh"));
+  }
   function setAssetMenu(open, refocus = false) {
     const toggle = $("asset-menu-toggle");
     const menu = $("asset-token-menu");
@@ -8207,8 +8228,10 @@
     $("solana-all").hidden = !preview || !solAll.length;
     if (preview) paintDevnetHistory();
     $("asset-network-label").textContent = preview && solTest ? solNetName() : "Balance";
-    $("asset-unit").hidden = preview;
-    $("asset-menu-toggle").hidden = !preview;
+    $("asset-unit").hidden = preview && !phone;
+    $("asset-unit").textContent = walletAsset;
+    $("asset-menu-toggle").hidden = !preview || phone;
+    $("solana-assets").hidden = !phone || !preview;
     $("asset-menu-toggle").setAttribute("aria-label", `Choose Solana asset, ${walletAsset} selected`);
     $("asset-menu-unit").textContent = walletAsset;
     $("go-send").disabled = preview && !devnetAssets.address;
@@ -8219,7 +8242,8 @@
     for (const button of solanaAssetButtons) button.setAttribute("aria-pressed", String(button.dataset.solanaAsset === walletAsset));
     $("asset-devnet-unlock").hidden = !devnetAssets.locked || devnetAssets.pending;
 
-    $("asset-swap-open").hidden = phone;
+    $("go-sol-swap").hidden = !phone || !preview;
+    $("go-sol-swap").disabled = !devnetAssets.address;
     $("asset-swap-open").disabled = !devnetAssets.address;
     $("asset-devnet-refresh").disabled = !view || devnetAssets.locked || devnetAssets.pending;
     $("asset-devnet-refresh").setAttribute("aria-busy", String(devnetAssets.pending));
@@ -8311,7 +8335,8 @@
     // Payments first, so their leftovers (newer, listed above) are known too.
     for (const entry of combined) if (entry.sent && entry.peer) solActivityLabel(entry);
     loadMarketOrders();
-    const sorted = combined.sort((a, b) => (b.time || 0) - (a.time || 0));
+    // A conversion appears on both sides. Keep unidentified network events on SOL.
+    const sorted = combined.filter(row => row.received || row.pending === "swap" || (row.asset || "SOL") === walletAsset).sort((a, b) => (b.time || 0) - (a.time || 0));
     solAll = sorted;
     $("solana-all").hidden = walletAsset === "ORN" || !sorted.length;
     const solRow = (entry, when) => {
@@ -8415,7 +8440,7 @@
     if (state !== devnetAssets || !state.address || state.trackedTransactions.has(signature)
         || state.history?.rows.some(row => row.signature === signature && (row.asset || row.failed))) return;
     const started = Date.now();
-    state.trackedTransactions.set(signature, { signature, time: Math.floor(started / 1000), pending: kind, sent: kind === "send", peer: receipt.recipient });
+    state.trackedTransactions.set(signature, { signature, time: Math.floor(started / 1000), pending: kind, asset: receipt.asset, sent: kind === "send", peer: receipt.recipient });
     if (walletAsset !== "ORN") paintDevnetHistory();
     while (state === devnetAssets && state.trackedTransactions.get(signature)?.pending) {
       try {
@@ -8566,11 +8591,13 @@
     else if (walletAsset === "SOL" && devnetAssets.locked) showSolUnlock();
     else refreshVisibleDevnet();
   }
-  for (const button of assetButtons) button.onclick = () => selectWalletAsset(button.dataset.walletAsset);
+  for (const button of assetButtons) button.onclick = () => {
+    if (button.getAttribute("aria-pressed") !== "true") selectWalletAsset(button.dataset.walletAsset);
+  };
   for (const button of solanaAssetButtons) button.onclick = () => {
     walletAsset = button.dataset.solanaAsset;
     devnetAssets.receive = null;
-    setAssetMenu(false, true);
+    if (!phone) setAssetMenu(false, true);
     paintWalletAsset();
   };
   const swapDialog = $("sol-swap-dialog");
@@ -8605,7 +8632,9 @@
       $("sol-swap-deposit").textContent = quote.deposit;
     }
     $("sol-swap-submit").textContent = busy ? (quote ? "Submitting…" : "Checking…") : quote ? "Swap " + quote.pay : "Review swap";
-    $("sol-swap-submit").disabled = busy || !(Number($("sol-swap-amount").value) > 0) || !!over || (quote && s.password && !$("sol-swap-password").value);
+    const amount = $("sol-swap-amount").value.trim();
+    const valid = (asset === "SOL" ? /^\d*(?:\.\d{0,9})?$/ : /^\d*(?:\.\d{0,6})?$/).test(amount) && /[1-9]/.test(amount);
+    $("sol-swap-submit").disabled = busy || !valid || !!over || (quote && s.password && !$("sol-swap-password").value);
   }
   // What an amount is worth, in the currency picked for prices (dollars
   // when that's SOL itself): SOL at the Exchange's price, USDC as dollars.
@@ -8626,14 +8655,17 @@
   // The most this wallet can swap now, from Orien Wallet's own reckoning.
   async function loadSwapMax(s) {
     s.max = null;
+    const asset = s.asset;
+    paintPoolSwap(s);
     try {
       const text = String(await invoke("devnet_swap_max", { walletAddress: s.owner, asset: s.asset })).replace(/,/g, "");
-      if (swapActive(s) && Number.isFinite(Number(text))) { s.max = Number(text); s.maxText = text; }
+      if (swapActive(s) && asset === s.asset && Number.isFinite(Number(text))) { s.max = Number(text); s.maxText = text; }
     } catch {}
     if (swapActive(s)) paintPoolSwap(s);
   }
   function resetPoolQuote() {
     if (!swapActive(poolSwap) || poolSwap.busy) return;
+    clearTimeout(poolSwap.expiry);
     poolSwap.quote = null;
     $("sol-swap-password").value = "";
     swapMessage("");
@@ -8663,8 +8695,8 @@
       }
     }
   }
-  $("asset-swap-open").onclick = async () => {
-    if (phone) return;
+  $("go-sol-swap").onclick = $("asset-swap-open").onclick = async () => {
+    if (walletAsset === "ORN" || swapDialog.open) return;
     if (!view || !devnetAssets.address) return;
     setAssetMenu(false);
     const s = poolSwap = { owner: view.address, asset: walletAsset, busy: true, quote: null, receipt: null, password: view.locked && !view.biometric };
@@ -8684,18 +8716,16 @@
   $("sol-swap-close").onclick = () => swapDialog.close();
   swapDialog.onclose = () => {
     clearTimeout(poolSwap?.timer);
+    clearTimeout(poolSwap?.expiry);
     poolSwap = null;
     $("sol-swap-form").reset();
-    if (!$("home").hidden && !$("asset-menu-toggle").hidden) $("asset-menu-toggle").focus();
+    if (!$("home").hidden && walletAsset !== "ORN") $(phone ? "go-sol-swap" : "asset-menu-toggle").focus();
   };
   $("sol-swap-explorer").onclick = () => openSolanaExplorer("tx", poolSwap?.receipt?.signature);
   $("sol-swap-amount").oninput = () => {
     const field = $("sol-swap-amount");
-    const places = poolSwap?.asset === "USDC" ? 6 : 9;
-    let v = field.value.replace(/,/g, ".").replace(/[^\d.]/g, "");
-    const dot = v.indexOf(".");
-    if (dot >= 0) v = v.slice(0, dot + 1) + v.slice(dot + 1).replace(/\./g, "").slice(0, places);
-    if (v !== field.value) field.value = v;
+    // Keep invalid pasted input visible. Never silently turn "-1" or "1e2" into another payment.
+    field.value = field.value.replace(",", ".");
     resetPoolQuote();
   };
   $("sol-swap-max").onclick = () => {
@@ -8715,7 +8745,7 @@
   $("sol-swap-form").onsubmit = async (event) => {
     event.preventDefault();
     const s = poolSwap;
-    if (!swapActive(s) || s.busy || s.receipt) return;
+    if (!swapActive(s) || s.busy || s.receipt || $("sol-swap-submit").disabled) return;
     const password = $("sol-swap-password").value;
     $("sol-swap-password").value = "";
     s.busy = true;
@@ -8724,7 +8754,14 @@
     try {
       if (!s.quote) {
         const q = await invoke("devnet_swap_quote", { walletAddress: s.owner, asset: s.asset, amount: $("sol-swap-amount").value.trim() });
-        if (swapActive(s)) s.quote = q;
+        if (swapActive(s)) {
+          s.quote = q;
+          s.expiry = setTimeout(() => {
+            if (!swapActive(s) || s.busy || s.receipt || s.quote !== q) return;
+            resetPoolQuote();
+            swapMessage("Your quote expired. Review the current rate to continue.");
+          }, 60_000);
+        }
       } else {
         if (view.biometric && !password) await invoke("biometric_unlock");
         if (!swapActive(s)) return;

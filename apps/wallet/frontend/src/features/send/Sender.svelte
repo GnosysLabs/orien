@@ -18,6 +18,9 @@
 
 {#if snapshot.payment?.approval === 'preview'}<p>Preview only. No {unit} will move.</p>{/if}
 <div><span>{t('From')}</span><strong>{#if icon}<span aria-hidden="true">{icon}</span>{:else}<Wallet size={14}/>{/if}{snapshot.walletName || t('Your wallet')}</strong></div>
+{#if unit !== 'ORN'}
+  <div><span>{t('Network')}</span><strong>Solana · {unit}</strong></div>
+{/if}
 {#if !receipt}
   <div><span>{t('Available balance')}</span><strong>{balance ?? '—'} {unit}</strong></div>
 {/if}
