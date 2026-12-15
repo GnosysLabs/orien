@@ -411,7 +411,7 @@ export function cottage(
     if (!prev) continue;
     const y = Math.max(prev.floor, b.floor);
     const length = min(prev.bottom, b.bottom) - 5 - y;
-    box(b.left - 2, y, 4, length, planks[0]);
+    box(b.left - 2, y, 4, length, planks[0]!);
     box(b.left - 1, y, 1, length, '#ffc073a3');
     for (const v of [y + 2, y + length - 3]) box(b.left, v, 1, 1, bark);
   }
