@@ -280,7 +280,15 @@ pub fn checks(seen: &Seen) -> Vec<Check> {
     let mut check = |id, ok: bool, says: String| checks.push(Check { id, ok, says });
 
     match seen.probe {
-        Some(_) => check("reachable", true, "Wallets can reach it.".into()),
+        Some(probe) if !probe.refuses_wallets => check("reachable", true, "Wallets can reach it.".into()),
+        Some(_) => check(
+            "reachable",
+            false,
+            format!(
+                "This validator answers at {} but hangs up when a wallet asks for an account, so wallets can't use it. Check that it runs the current release and that nothing in front of it (a firewall, proxy or rate limit) cuts off wallet requests.",
+                operator.address
+            ),
+        ),
         None => check(
             "reachable",
             false,
@@ -447,7 +455,7 @@ impl Validators {
         // Every validator is asked at once, as a wallet would ask it.
         let probes: Vec<Option<Probe>> = std::thread::scope(|scope| {
             let asks: Vec<_> =
-                listed.operators.iter().map(|operator| scope.spawn(|| payments.probe(&operator.address))).collect();
+                listed.operators.iter().map(|operator| scope.spawn(|| payments.probe(&operator.address, &operator.account))).collect();
             asks.into_iter().map(|ask| ask.join().ok().flatten()).collect()
         });
         let newest = probes
@@ -619,7 +627,7 @@ mod tests {
 
     #[test]
     fn a_healthy_validator_passes_every_check() {
-        let (operator, member, probe) = (operator(), member(), Probe { release: Some("1.11.0".into()) });
+        let (operator, member, probe) = (operator(), member(), Probe { release: Some("1.11.0".into()), refuses_wallets: false });
         let seen = Seen {
             operator: &operator,
             member: Some(&member),
@@ -642,7 +650,7 @@ mod tests {
 
     #[test]
     fn each_failing_says_what_is_wrong() {
-        let (healthy, member, probe) = (operator(), member(), Probe { release: Some("1.11.0".into()) });
+        let (healthy, member, probe) = (operator(), member(), Probe { release: Some("1.11.0".into()), refuses_wallets: false });
         let seen = |operator: &'static Operator| Seen {
             operator,
             member: None,
@@ -674,11 +682,16 @@ mod tests {
         assert_eq!(with(&|seen| (seen.served, seen.agreed) = (12, 11)), Vec::<&str>::new());
         assert_eq!(with(&|seen| (seen.served, seen.agreed) = (2, 2)), ["agreeing"], "too new to tell");
         // On the release before: fine while the newest is fresh, not after.
-        let older: &'static Probe = Box::leak(Box::new(Probe { release: Some("1.10.12".into()) }));
+        let older: &'static Probe = Box::leak(Box::new(Probe { release: Some("1.10.12".into()), refuses_wallets: false }));
         assert_eq!(with(&|seen| seen.probe = Some(older)), ["current"]);
         assert_eq!(with(&|seen| (seen.probe, seen.settled) = (Some(older), false)), Vec::<&str>::new());
-        let silent: &'static Probe = Box::leak(Box::new(Probe { release: None }));
+        let silent: &'static Probe = Box::leak(Box::new(Probe { release: None, refuses_wallets: false }));
         assert_eq!(with(&|seen| seen.probe = Some(silent)), ["current"]);
+        // Answers the hello but hangs up on a wallet's question: not offered.
+        let half: &'static Probe = Box::leak(Box::new(Probe { release: Some("1.11.0".into()), refuses_wallets: true }));
+        assert_eq!(with(&|seen| seen.probe = Some(half)), ["reachable"]);
+        let found = checks(&Seen { member: Some(&member), probe: Some(half), named: Some("Aurora"), ..seen(leaked) });
+        assert!(found[0].says.contains("hangs up when a wallet asks"), "{}", found[0].says);
 
         let full: &'static Operator = Box::leak(Box::new(Operator { delegated: 200_000 * COIN, ..healthy.clone() }));
         assert_eq!(with(&|seen| seen.operator = full), ["room"]);

@@ -128,9 +128,9 @@ pub trait Payments: Send + Sync {
         0
     }
 
-    /// Asks the validator at `address` what a wallet would. None when it
-    /// does not answer for this network.
-    fn probe(&self, _address: &str) -> Option<Probe> {
+    /// Asks the validator at `address` what a wallet would, for `account`.
+    /// None when it does not answer for this network at all.
+    fn probe(&self, _address: &str, _account: &AccountId) -> Option<Probe> {
         None
     }
 
@@ -159,6 +159,8 @@ pub trait Payments: Send + Sync {
 pub struct Probe {
     /// The release it runs, if it is one that says.
     pub release: Option<String>,
+    /// It answered the hello but not a wallet's question about an account.
+    pub refuses_wallets: bool,
 }
 
 /// Mining's rules for one epoch, for the explorer.
@@ -376,19 +378,23 @@ impl Payments for Network {
         self.min_stake
     }
 
-    fn probe(&self, address: &str) -> Option<Probe> {
+    fn probe(&self, address: &str, account: &AccountId) -> Option<Probe> {
         use orien_net::wire::{Request, Response};
         let wait = std::time::Duration::from_secs(5);
         match orien_net::client::rpc(address, &Request::Info, wait) {
             Ok(Response::Info(info)) if info.network == self.network => {}
             _ => return None,
         }
+        // Then what every wallet asks first: an account. A validator can
+        // answer the hello above and still hang up on this (validator 6,
+        // 2026-12-15), and then no wallet can use it.
+        let refuses_wallets = !matches!(orien_net::client::rpc(address, &Request::Account(*account), wait), Ok(Response::Account(_)));
         // A validator from before this request existed hangs up instead.
         let release = match orien_net::client::rpc(address, &Request::Release, wait) {
             Ok(Response::Release(release)) => Some(release),
             _ => None,
         };
-        Some(Probe { release })
+        Some(Probe { release, refuses_wallets })
     }
 
     fn tokenomics(&self) -> Result<Tokenomics> {
@@ -570,6 +576,8 @@ pub struct Fake {
     pub members: Mutex<Vec<orien_ledger::Member>>,
     /// The validators that answer, by address, with the release each runs.
     pub answering: Mutex<Vec<(String, Option<String>)>>,
+    /// Addresses among `answering` that hang up on a wallet's questions.
+    pub refusing_wallets: Mutex<Vec<String>>,
     /// While set, no lock can be read from Orien.
     pub locks_unreadable: Mutex<bool>,
     /// While set, locks are proven only by their certificate: no proof of
@@ -636,9 +644,10 @@ impl Payments for Fake {
         10_000_000_000_000
     }
 
-    fn probe(&self, address: &str) -> Option<Probe> {
+    fn probe(&self, address: &str, _account: &AccountId) -> Option<Probe> {
         let answering = self.answering.lock().unwrap();
-        answering.iter().find(|(at, _)| at == address).map(|(_, release)| Probe { release: release.clone() })
+        let refuses_wallets = self.refusing_wallets.lock().unwrap().iter().any(|at| at == address);
+        answering.iter().find(|(at, _)| at == address).map(|(_, release)| Probe { release: release.clone(), refuses_wallets })
     }
 
     fn has_held(&self, account: &AccountId) -> Result<bool> {
