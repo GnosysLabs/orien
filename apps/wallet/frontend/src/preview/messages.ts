@@ -158,13 +158,14 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     const row = summary(chat);
     if (row) { row.last = m; row.updated = m.created; row.unread = false; }
   }
-  let helpedDay = -1;
+  let nextHelp = 0;
   const sites = new Map<number, import('../features/orienverse/world.ts').Projects['items']>();
   function village(district = 0) {
     const data = sampleWorld(pet.pet, district, [me, ...people]);
     const board = data.village!.projects;
     board.items = sites.get(district) ?? board.items;
-    board.helped = helpedDay === board.day;
+    board.retryAfter = Math.max(0, Math.ceil((nextHelp - Date.now()) / 1000));
+    board.helped = board.retryAfter > 0;
     return data;
   }
   function action(a: Action): unknown {
@@ -306,7 +307,8 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
         const site = board.items.find(item => item.kind === a.project);
         if (site && !board.helped && a.day === board.day && site.progress < site.goal) {
           board.helped = true;
-          helpedDay = board.day;
+          board.retryAfter = 86_400;
+          nextHelp = Date.now() + board.retryAfter * 1000;
           if (++site.progress === site.goal) site.finished = Math.floor(Date.now()/90000);
           sites.set(a.district, board.items);
         }

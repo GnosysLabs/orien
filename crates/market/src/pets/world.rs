@@ -117,7 +117,7 @@ fn neighborhood(store: &Store, viewer: i64, requested: Option<u32>) -> Result<Va
     let timeline = life::timeline(store, district, at, &mut residents)?;
     let turn = at as i64 / life::TURN;
     let mut village = life::history::read(store, district, turn, &residents)?;
-    village["projects"] = projects::status(store, viewer, district, turn)?;
+    village["projects"] = projects::status(store, viewer, district, at as i64)?;
     Ok(
         json!({"layout": 1, "district": district, "districts": districts, "mine": mine,
               "residents": residents, "timeline": timeline, "village": village}),

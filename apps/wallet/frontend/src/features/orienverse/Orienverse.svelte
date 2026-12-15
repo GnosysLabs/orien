@@ -48,6 +48,17 @@
   let canvas: HTMLCanvasElement;
   let shot = $state.raw<Snapshot>();
   let reading = $state(false);
+  let helpDue = $state(0);
+  // Anchor the server's remaining seconds when they arrive, even if the
+  // Gazette is closed. A phone's clock and time zone never set eligibility.
+  $effect(() => {
+    const board = world?.village?.projects;
+    const delay = board?.helped && board.retryAfter ? board.retryAfter * 1000 : 0;
+    helpDue = delay ? performance.now() + delay : 0;
+    if (!delay) return;
+    const timer = setTimeout(() => { if (!document.hidden) void refresh(); }, delay);
+    return () => clearTimeout(timer);
+  });
   async function contribute(project: Project) {
     if (busy || !world?.village || (!chat && !legacy)) throw 'unavailable';
     const { district, village } = world;
@@ -300,7 +311,7 @@
     {/if}
   </main>
   {#if reading && world?.village}
-    <Gazette village={world.village} residents={world.residents} district={world.district} {busy} {contribute}
+    <Gazette {helpDue} village={world.village} residents={world.residents} district={world.district} {busy} {contribute}
       close={()=>reading=false}
       follow={plot=>{reading=false; current?.select({plot,home:false});}}
       locate={key=>{reading=false; current?.site(key);}}/>

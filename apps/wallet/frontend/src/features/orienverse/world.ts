@@ -19,6 +19,7 @@ export type Project = keyof typeof sites;
 export type Projects = {
   day: number;
   helped: boolean;
+  retryAfter?: number; // Seconds remaining from the Market clock.
   items: { kind: Project; progress: number; goal: number; finished: number | null }[];
 };
 export type Chronicle = {

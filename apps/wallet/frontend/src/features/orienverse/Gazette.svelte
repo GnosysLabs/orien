@@ -10,8 +10,8 @@
   import { paint } from './paint.ts';
   import { activities } from './scene.ts';
 
-  let { village, residents, district, close, follow, locate, contribute, busy }: {
-    village: Chronicle; residents: Resident[]; district: number; close: () => void;
+  let { village, helpDue, residents, district, close, follow, locate, contribute, busy }: {
+    village: Chronicle; helpDue: number; residents: Resident[]; district: number; close: () => void;
     follow: (plot: number) => void; locate: (site: Project) => void;
     contribute: (site: Project) => Promise<void>; busy: boolean;
   } = $props();
@@ -35,6 +35,16 @@
   };
   const date = $derived(new Intl.DateTimeFormat(preferences.settings.language,{hour:'numeric',minute:'2-digit'}));
   const board = $derived(village.projects);
+  let now = $state(performance.now());
+  $effect(() => {
+    if (!helpDue) return;
+    now = performance.now();
+    const timer = setInterval(() => now = performance.now(), 1000);
+    return () => clearInterval(timer);
+  });
+  const seconds = $derived(Math.max(0, Math.ceil((helpDue - now) / 1000)));
+  const clock = $derived([Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map(part => String(part).padStart(2, '0')).join(':'));
   const people = $derived(new Map(residents.map(r=>[r.plot,r])));
   let projects = $state(false);
   let sending = $state<Project>();
@@ -88,7 +98,11 @@
       </section>
       <section class="projects">
         <h3>{t('Village projects')}</h3>
-        <p role="status">{board.helped?t('You helped today'):t('One free contribution per village day')}</p>
+        {#if board.helped && helpDue}
+          <p class="cooldown"><Check size={15}/>{t('Help again in')} <span role="timer">{clock}</span></p>
+        {:else}
+          <p role="status">{board.helped ? t('You helped today') : t('One free contribution every 24 hours')}</p>
+        {/if}
         {#if failed}<p role="alert">{t('Couldn’t reach Orien Network. Try again.')}</p>{/if}
         {#each board.items as item (item.kind)}
           {@const kind=item.kind}
@@ -132,6 +146,8 @@
   .archive {padding-inline-end:19px;}
   .projects {border-inline-start:1px solid #a6865e75;padding:4px 0 0 24px;}
   .projects p {font-size:13px;margin:3px 0 10px;color:#715744;}
+  .projects .cooldown {display:flex;align-items:center;gap:6px;color:#275841;font-weight:600;}
+  .cooldown span {font-variant-numeric:tabular-nums;letter-spacing:.03em;}
   .row,.site,.story,.done {display:flex;align-items:center;gap:10px;}
   .story {gap:18px;width:100%;padding:14px 8px;border-bottom:1px solid #90684055;font-size:16px;line-height:1.25;}
   .story:first-child {font-size:20px;}
