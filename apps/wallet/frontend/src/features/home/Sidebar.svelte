@@ -12,7 +12,7 @@
   import Message from '@lucide/svelte/icons/message-circle';
   import Users from '@lucide/svelte/icons/users-round';
   import Blocks from '@lucide/svelte/icons/blocks';
-  import Orbit from '@lucide/svelte/icons/orbit';
+  import Planet from '../orienverse/Planet.svelte';
   import Settings from '@lucide/svelte/icons/settings';
   import PanelLeft from '@lucide/svelte/icons/panel-left';
   import Chevrons from '@lucide/svelte/icons/chevrons-up-down';
@@ -53,7 +53,7 @@
   const groups = [
     { title: null, links: [['Wallet', Wallet], ['Contacts', BookUser], ['Exchange', ArrowLeftRight]] },
     { title: 'Network', links: [['Mining', Pickaxe], ['Staking', ShieldUser], ['Explorer', Telescope]] },
-    { title: 'Social', links: [['Messages', Message], ['Community', Users], ['Orienverse', Orbit], ['Apps', Blocks]] },
+    { title: 'Social', links: [['Messages', Message], ['Community', Users], ['Orienverse', Planet], ['Apps', Blocks]] },
   ] as const;
 </script>
 
