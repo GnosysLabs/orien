@@ -26,7 +26,7 @@
 {#if kind && isOutfitSlot(kind)}
   <!-- Head, face and neck read best close up; wings and auras need the whole Orien. -->
   {@const near = kind === 'hat' || kind === 'face' || kind === 'neck'}
-  <Orien seed={orien?.seed ?? SAMPLE_ORIEN} stage={orien?.stage ?? 'Grown'} outfit={item ? { [kind]: item.id } : null} close={near}
+  <Orien seed={orien?.seed ?? SAMPLE_ORIEN} stage={orien?.stage ?? 'Regular'} outfit={item ? { [kind]: item.id } : null} close={near}
     size={near ? size * 1.15 : size * 1.4}/>
 {:else if kind === 'name' || kind === 'font' || kind === 'size'}
   <span class="name" style:font-size="{Math.max(15, size / 2.3)}px"><span class="crop" use:named={item ? { [item.slot]: item.id } : null}>{text ?? name}</span></span>

@@ -35,7 +35,7 @@
   .creature :global(svg) { display: block; width: 100%; height: 100%; overflow: visible; }
   .close :global(svg) { overflow: hidden; }
   .creature :global(.pet .bod) { transform-box: view-box; transform-origin: 100px 190px; animation: bob 2.6s ease-in-out infinite; }
-  .creature :global(.pet.Baby .bod) { animation-duration: 1.7s; }
+  .creature :global(.pet.Visitor .bod) { animation-duration: 1.7s; }
   .creature :global(.pet.hungry .bod) { animation-duration: 3.8s; }
   .creature :global(.pet.asleep .bod) { animation: breathe 4.2s ease-in-out infinite; }
   .hop :global(.pet .bod) { animation: hop .7s cubic-bezier(.3, 1.6, .5, 1); }

@@ -5,7 +5,12 @@
 
 import { dress, type Outfit } from './outfits.ts';
 
-export type Stage = 'Baby' | 'Young' | 'Grown' | 'Radiant';
+/** Its level by days fed: Visitor, Local at 7, Regular at 30, Legend at 100. */
+export type Stage = 'Visitor' | 'Local' | 'Regular' | 'Legend';
+// A Market from before the levels were renamed still sends these.
+const RENAMED: Record<string, Stage> = { Baby: 'Visitor', Young: 'Local', Grown: 'Regular', Radiant: 'Legend' };
+/** The level as this app names it, whichever name the Market sent. */
+export const level = (stage: string): Stage => RENAMED[stage] ?? stage as Stage;
 /** The Market's moods: fed today, or 1, 2, 3 and 4+ days without food. */
 export type Mood = 'fed' | 'hungry' | 'missed' | 'sleepy' | 'asleep';
 
@@ -63,7 +68,7 @@ export function looks(seed: number): Looks {
 }
 
 type Geometry = { cx: number; cy: number; rx: number; ry: number; ty: number; fy: number; b: string; a: string; gl: string;
-  id: string; seed: number; baby: boolean };
+  id: string; seed: number; little: boolean };
 const DIM: Record<string, [number, number, number]> = {
   orb: [58, 54, 1], bean: [55, 58, 1], drop: [54, 56, 1.18], bun: [66, 46, 1], star: [58, 56, 1.13], cloud: [60, 52, 1.05],
 };
@@ -118,7 +123,7 @@ function eyeSet(T: Looks, G: Geometry, face: 'happy' | 'hungry' | 'asleep') {
     if (type === 'sleepy') s += `<path d="M${x - 12 * k},${y - 1} Q${x},${y - 15 * k} ${x + 12 * k},${y - 1} L${x + 12 * k},${y - 16 * k} L${x - 12 * k},${y - 16 * k}Z" fill="${T.pal.b}"/><path d="M${x - 11.5 * k},${y - 1} Q${x},${y - 4 * k} ${x + 11.5 * k},${y - 1}" stroke="${INK}" stroke-width="2" fill="none"/>`;
     return s;
   };
-  const k = G.baby ? 1.15 : 1;
+  const k = G.little ? 1.15 : 1;
   if (T.eyes === 'cyclops') out.push(one(cx, ey - 2, 1.35 * k, 'cyclops'));
   else if (T.eyes === 'mismatch') { out.push(one(cx - dx, ey, 1.12 * k, 'round')); out.push(one(cx + dx, ey + 1, .7 * k, 'round')); }
   else for (const s of [-1, 1]) out.push(one(cx + s * dx, ey, k, T.eyes));
@@ -191,7 +196,7 @@ function markOf(T: Looks, G: Geometry) {
   return '';
 }
 
-const SCALE: Record<Stage, number> = { Baby: .64, Young: .82, Grown: 1, Radiant: 1 };
+const SCALE: Record<Stage, number> = { Visitor: .64, Local: .82, Regular: 1, Legend: 1 };
 let ids = 0;
 
 /** The face an Orien shows for its mood. */
@@ -205,18 +210,18 @@ export function face(mood: Mood | undefined) {
  * faces in lists and beside messages.
  */
 export function drawOrien(seed: number, options: { stage?: Stage; mood?: Mood; eat?: boolean; close?: boolean; still?: boolean; outfit?: Outfit | null } = {}) {
-  const T = looks(seed), id = 'orien' + (++ids), stage = options.stage ?? 'Grown', mood = face(options.mood);
+  const T = looks(seed), id = 'orien' + (++ids), stage = level(options.stage ?? 'Regular'), mood = face(options.mood);
   const close = !!options.close, k = close ? 1 : SCALE[stage] ?? 1;
   const [rx, ry, tk] = DIM[T.shape]!, cx = 100, cy = 186 - ry, ty = cy - ry * tk, fy = T.shape === 'bun' ? cy - 2 : cy - 6;
   const pal = T.pal, b = pal.b;
-  const G: Geometry = { cx, cy, rx, ry, ty, fy, b, a: pal.a, gl: pal.g, id, seed: T.seed, baby: stage === 'Baby' };
+  const G: Geometry = { cx, cy, rx, ry, ty, fy, b, a: pal.a, gl: pal.g, id, seed: T.seed, little: stage === 'Visitor' };
   const body = bodyPath(T.shape, cx, cy, rx, ry);
   let defs = `<radialGradient id="${id}b" cx="36%" cy="28%" r="80%"><stop offset="0" stop-color="${mix(b, '#ffffff', .42)}"/><stop offset=".55" stop-color="${b}"/><stop offset="1" stop-color="${mix(b, '#000000', .28)}"/></radialGradient>`;
   if (pal.rare === 'prism') {
     const turn = options.still ? '' : '<animateTransform attributeName="gradientTransform" type="rotate" from="0 .5 .5" to="360 .5 .5" dur="8s" repeatCount="indefinite"/>';
     defs = `<linearGradient id="${id}b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb3e1"/><stop offset=".25" stop-color="#ffe29a"/><stop offset=".5" stop-color="#9ff7d9"/><stop offset=".75" stop-color="#9fc4ff"/><stop offset="1" stop-color="#d6a8ff"/>${turn}</linearGradient>`;
   }
-  defs += `<radialGradient id="${id}g"><stop offset="0" stop-color="${pal.g}" stop-opacity="${stage === 'Radiant' ? .75 : .38}"/><stop offset="1" stop-color="${pal.g}" stop-opacity="0"/></radialGradient><clipPath id="${id}k"><path d="${body}"/></clipPath><linearGradient id="${id}c" x1="0" x2="1"><stop offset="0" stop-color="${pal.g}"/><stop offset="1" stop-color="${pal.g}" stop-opacity="0"/></linearGradient>`;
+  defs += `<radialGradient id="${id}g"><stop offset="0" stop-color="${pal.g}" stop-opacity="${stage === 'Legend' ? .75 : .38}"/><stop offset="1" stop-color="${pal.g}" stop-opacity="0"/></radialGradient><clipPath id="${id}k"><path d="${body}"/></clipPath><linearGradient id="${id}c" x1="0" x2="1"><stop offset="0" stop-color="${pal.g}"/><stop offset="1" stop-color="${pal.g}" stop-opacity="0"/></linearGradient>`;
   let cosmic = '';
   if (pal.rare === 'cosmic') {
     const r = rng(T.seed + 3);
@@ -224,10 +229,10 @@ export function drawOrien(seed: number, options: { stage?: Stage; mood?: Mood; e
   }
   const dk = mix(b, '#000000', .2);
   const zz = !close && mood === 'asleep' ? [0, 1, 2].map(i => `<text class="zz" x="${cx + 34}" y="${ty + 6}" font-size="${14 + i * 3}" font-weight="700" fill="#cfd0ff">z</text>`).join('') : '';
-  const radiant = !close && stage === 'Radiant' ? [[-86, -20], [80, -60], [90, 30], [-60, -80]].map(([x, y], i) => `<path class="tw" style="animation-delay:${i * .45}s" d="${star4(cx + x!, cy + y!, 6)}" fill="#fff"/>`).join('') : '';
+  const radiant = !close && stage === 'Legend' ? [[-86, -20], [80, -60], [90, 30], [-60, -80]].map(([x, y], i) => `<path class="tw" style="animation-delay:${i * .45}s" d="${star4(cx + x!, cy + y!, 6)}" fill="#fff"/>`).join('') : '';
   const limbs = [-1, 1].map(s => `<ellipse cx="${cx + s * 22}" cy="${cy + ry - 3}" rx="13" ry="8" fill="${dk}"/><ellipse cx="${cx + s * (rx - 3)}" cy="${cy + 12}" rx="9" ry="13" transform="rotate(${s * -24} ${cx + s * (rx - 3)} ${cy + 12})" fill="${dk}"/>`).join('');
   const cheeks = [-1, 1].map(s => `<ellipse cx="${cx + s * 33}" cy="${fy + 10}" rx="8" ry="5" fill="#ff7fa6" opacity=".42"/>`).join('');
-  const wear = dress(options.outfit, { cx, cy, rx, ry, ty, fy, gl: pal.g, a: pal.a, eyes: T.eyes, baby: G.baby, id,
+  const wear = dress(options.outfit, { cx, cy, rx, ry, ty, fy, gl: pal.g, a: pal.a, eyes: T.eyes, little: G.little, id,
     span: spanOf(T.shape, cx, cy, rx, ry), still: !!options.still }, close);
   // Close up: the body and its ears fill a square frame, with room for a hat.
   const top = Math.min(ty - 26, wear.top - 3), side = Math.max(2 * rx + 40, cy + ry + 8 - top), middle = (top + cy + ry + 8) / 2;

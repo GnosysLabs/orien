@@ -18,7 +18,7 @@ export type Fit = {
   /** Its glow and accent colours, for pieces that match its coat. */
   gl: string; a: string;
   /** How its eyes are drawn, and a Baby's bigger eyes. */
-  eyes: string; baby: boolean;
+  eyes: string; little: boolean;
   /** A prefix that keeps this drawing's ids apart from others on the page. */
   id: string;
   /** Half the body's width at height y. */
@@ -57,7 +57,7 @@ function seat(F: Fit, w: number) {
 }
 /** Where the eyes are: centre, size (lens radius) and kind. */
 function eyesOf(F: Fit) {
-  const k = F.baby ? 1.15 : 1, ey = F.fy - 4;
+  const k = F.little ? 1.15 : 1, ey = F.fy - 4;
   if (F.eyes === 'cyclops') return [{ x: F.cx, y: ey - 2, r: 23 * k }];
   if (F.eyes === 'mismatch') return [{ x: F.cx - 21, y: ey, r: 17 * k }, { x: F.cx + 21, y: ey + 1, r: 11.5 * k }];
   return [{ x: F.cx - 21, y: ey, r: 15 * k }, { x: F.cx + 21, y: ey, r: 15 * k }];
