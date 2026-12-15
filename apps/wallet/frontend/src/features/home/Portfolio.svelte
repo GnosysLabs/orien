@@ -41,6 +41,7 @@
   let to = $state('');
   let review = $state.raw<Review>();
   let receipt = $state.raw<Receipt | null>();
+  // One receipt guards sends across a network. Only its own token can show the details.
   const pending = $derived(!!receipt && ['Unknown', 'Pending', 'pending', 'confirmed'].includes(receipt.status));
   let error = $state('');
   let busy = $state(false);
@@ -220,7 +221,14 @@
 </script>
 
 {#snippet latest()}
-  {#if receipt && asset}
+  {#if receipt && asset && receipt.summary.unit !== asset.unit}
+    {#if pending}
+      <div class="network-pending" role="status">
+        <p>A {receipt.summary.unit} transfer on {receipt.summary.network} is awaiting confirmation. Sending is paused on this network.</p>
+        <button class="action" disabled={busy} onclick={() => asset && run(() => status(asset!))}>Check status</button>
+      </div>
+    {/if}
+  {:else if receipt && asset}
     <div class="summary">
       <small>Last send on {receipt.summary.network} · {receipt.status}</small>
       <b>{receipt.summary.amount} {receipt.summary.unit}</b>
@@ -264,7 +272,7 @@
         <p class="notice">Balance unavailable. Refresh to try again.</p>
       {/if}
       {#if error}<p role="alert">{error}</p>{/if}
-      {#if receipt && (!settled(receipt) || !receipt.time)}{@render latest()}{/if}
+      {#if receipt && !settled(receipt)}{@render latest()}{/if}
     {/if}
     {#if present}
       <div class="list">
@@ -410,6 +418,8 @@
 
 <style>
   .notice, .setup { margin-top: 16px; }
+  .network-pending { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .network > .network-pending, .network > .summary { margin-top: 16px; }
   .tokens { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 18px; }
   .tokens > button { display: flex; gap: 7px; align-items: center; padding: 10px 13px; border: 1px solid var(--stroke);
     border-radius: 12px; font-size: 13px; font-weight: 540; min-height: 42px; }
