@@ -26,6 +26,7 @@ export function cottage(
   time: number,
   ratio: number,
   collection: Partial<Record<Activity, number>> = {},
+  touch = false,
 ) {
   let plan = interiors.get(host.resident);
   if (!plan) {
@@ -34,7 +35,15 @@ export function cottage(
   }
   const { wallpaper, wood: floorStyle, panes, quilt, readingSeat, seats } = plan;
   const { width, height, bays, bed, rug, bench } = plan;
-  const scale = min((g.canvas.width - 36 * ratio) / (width + 10), (g.canvas.height - 150 * ratio) / (height + 10));
+  // Leave the room clear of the resident card below it, or beside it on a
+  // rotated phone. The photo pass uses the full view without the controls.
+  const vw = g.canvas.width / ratio,
+    vh = g.canvas.height / ratio;
+  const beside = touch && vw > vh && vh <= 516;
+  const side = beside ? min(310, vw * 0.38) + 10 : 0;
+  const above = touch ? 60 : 59;
+  const below = touch ? (beside ? 84 : min(236, vh * 0.43)) : 91;
+  const scale = ratio * min((vw - side - 36) / (width + 10), (vh - above - below) / (height + 10));
   if (scale <= 0) return;
   const { box, disk, line, pixel } = paint(g, scale);
   const { seed, decor, friends } = host.resident;
@@ -48,8 +57,8 @@ export function cottage(
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.fillStyle = '#161124ce';
   g.fillRect(0, 0, g.canvas.width, g.canvas.height);
-  const left = round(g.canvas.width / 2 - pixel(width / 2)),
-    top = round(g.canvas.height / 2 - pixel(height / 2) - 16 * ratio);
+  const left = round(((vw + side) * ratio) / 2 - pixel(width / 2)),
+    top = round(((vh + above - below) * ratio) / 2 - pixel(height / 2));
   g.translate(left, top);
   const faces: { plot: number; x: number; y: number; half: number }[] = [];
   function frame(x: number, y: number, w: number, h: number, color: string, border = ink) {

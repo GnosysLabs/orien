@@ -999,11 +999,11 @@ pub fn listings(dir: &Path, category: &str, text: &str, offset: u32) -> Result<V
 /// Allow only the Market routes used by the wallet with its session cookie.
 pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
     let number = |prefix: &str| path.strip_prefix(prefix).is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()));
-    // Only the owner's pet, its chat, orders and memories. Query parameters
-    // are for the reader's language, local day, read marker and pagination.
+    // The shared village accepts a numeric district. Pet queries also carry
+    // the reader's language, local day, read marker and pagination.
     let pets = match method {
-        "GET" => path == "/pets/summary" || matches!(path.split('?').next(), Some("/pets/me" | "/pets/messages")),
-        "POST" => matches!(path, "/pets/messages" | "/pets/name" | "/pets/feed" | "/pets/orders" | "/pets/forget")
+        "GET" => path == "/pets/summary" || path == "/pets/world" || number("/pets/world?district=") || matches!(path.split('?').next(), Some("/pets/me" | "/pets/messages")),
+        "POST" => matches!(path, "/pets/world/help" | "/pets/messages" | "/pets/name" | "/pets/feed" | "/pets/orders" | "/pets/forget")
             || number("/pets/orders/"),
         "DELETE" => number("/pets/facts/"),
         _ => false,

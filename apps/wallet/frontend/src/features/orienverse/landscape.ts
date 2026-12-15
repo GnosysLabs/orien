@@ -26,13 +26,13 @@ export function landscape(
   season: Season = 'spring',
   wear = new Map<number, number>(),
   turn = Math.floor(world.time / 90000),
+  detail = 3,
 ) {
   const winter = season === 'winter',
     fall = season === 'autumn';
   const { paths, buildings, nodes, towns, ducks, homes } = map;
   const residents = new Map(world.residents.map((r) => [homes[(r.plot - 1) % size]!, r]));
-  // Three samples per unit, including the camera margin around the village.
-  const detail = 3;
+  // Phones use two samples per unit to stay within mobile canvas budgets.
   const land = layer((W + 2 * border) * detail, (H + 2 * border) * detail),
     { box, line, disk } = paint(land, detail);
   land.translate(border * detail, border * detail);

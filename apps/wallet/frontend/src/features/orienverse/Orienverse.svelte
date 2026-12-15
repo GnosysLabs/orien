@@ -1,5 +1,9 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
+  import { phone, haptic } from '../../platform.ts';
+  import Heart from '@lucide/svelte/icons/heart';
+  import Planet from './Planet.svelte';
+  import type { PhoneVillage } from './phone.ts';
   import Gazette from './Gazette.svelte';
   import Newspaper from '@lucide/svelte/icons/newspaper';
   import type { Project } from './world.ts';
@@ -33,22 +37,24 @@
   import { districtOf, readWorld, type Period, type World } from './world.ts';
   import { activities, scene, type Selection } from './scene.ts';
 
-  let { read, picture, viewer, chat, community, menu, banner, signIn, adopt, exit }: {
-    chat?: Messenger; community?: CommunityClient;
+  let { read, picture, viewer, legacy, chat, community, menu, banner, signIn, adopt, exit }: {
+    legacy?: PhoneVillage; chat?: Messenger; community?: CommunityClient;
     picture?: Messenger['picture'];
     read: NonNullable<Messenger['world']>; viewer?: number; menu: Snippet;
     banner?: Snippet<[boolean?, boolean?]>; signIn: () => void; adopt: () => void; exit: () => void;
   } = $props();
   const { t, tr, format } = display();
+  const touch = $derived(phone || !!legacy);
   let canvas: HTMLCanvasElement;
   let shot = $state.raw<Snapshot>();
   let reading = $state(false);
   async function contribute(project: Project) {
-    if (busy || !world?.village || !chat) throw 'unavailable';
+    if (busy || !world?.village || (!chat && !legacy)) throw 'unavailable';
     const { district, village } = world;
     busy = true;
     try {
-      const projects = await chat.action(viewer ?? null, {kind:'worldhelp', district, project, day:village.projects.day});
+      const projects = legacy ? await legacy.help(district, project, village.projects.day)
+        : await chat!.action(viewer ?? null, {kind:'worldhelp', district, project, day:village.projects.day});
       if (disposed || world?.district !== district) return;
       world = { ...world, village: { ...village, projects } };
       current?.village(world.village);
@@ -58,6 +64,7 @@
   function capture() {
     try {
       shot = current?.snapshot();
+      if (shot) haptic();
       captureFailed = !shot;
     } catch {
       captureFailed = true;
@@ -97,7 +104,7 @@
       if (!same || !current || JSON.stringify(data.residents) !== JSON.stringify(world?.residents)) {
         const previous = same ? current?.position() : undefined;
         clear();
-        current = scene(canvas, data, s => selected = s, p => period = p);
+        current = scene(canvas, data, s => selected = s, p => period = p, touch);
         current.pause(paused);
         if (previous) current.restore(previous);
       }
@@ -121,6 +128,10 @@
     else void visit(districtOf(plot), true);
   }
   export function refresh() { return visit(world?.district); }
+  export function back() {
+    if (selected?.focused) current?.select(null);
+    else exit();
+  }
   export function home() { current?.reset(); }
   export function keyboard(event: KeyboardEvent) {
     if (reading || shot || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -151,20 +162,30 @@
   });
 </script>
 
-<div class="verse">
+{#snippet newspaper()}
+  {#if world?.village && world.residents.length}
+    <button class="hud gazette" onclick={() => reading=true} title={t('Gazette')} aria-label={t('Gazette')}>
+      <Newspaper size={17}/><span>{t('Gazette')}</span>
+      {#if !world.village.projects.helped && world.village.projects.items.some(item=>item.finished==null)}<i></i>{/if}
+    </button>
+  {/if}
+{/snippet}
+
+<div class="verse" class:touch>
   <header data-tauri-drag-region>
     {@render menu()}
-    <h1><Orbit size={17}/>Orienverse</h1>
+    <h1><Planet size={19}/>Orienverse</h1>
     <div class="drag" data-tauri-drag-region></div>
-    {#if world && !world.mine}
+    {#if world && !world.mine && !touch}
       <button class="action" onclick={adopt}>{t('Adopt an Orien')}</button>
     {/if}
+    {#if touch}{@render newspaper()}{/if}
     {@render banner?.(busy)}
   </header>
   <main aria-label="Orienverse" aria-busy={busy}>
     <canvas bind:this={canvas} aria-label={t('Drag to explore. Select an Orien or a house to follow its resident.')} class:visible={!!world}></canvas>
     {#if world}
-      <div class="hud location">
+      <div class="hud location" class:linked={!!selected?.focused && !!selected?.resident.friends?.length}>
         <Orbit size={18}/>
         {#if world.districts > 1}
           <select aria-label={t('Neighborhood')} value={world.district} disabled={busy}
@@ -178,22 +199,17 @@
           {@const Weather = period.weather === 'clear' && period.turn % 8 >= 5 ? Moon : weather[period.weather]}
           <span class="season" title={t(sky[period.weather])}><Weather size={15} aria-label={t(sky[period.weather])}/>{t(seasons[period.season])}</span>
           {#if period.event}
-            <button class="outing" onclick={() => current?.gathering()}><Locate size={14}/>{tr(activities[period.event])}</button>
+            <button class="outing" onclick={() => current?.gathering()}><Locate size={14}/><span>{tr(activities[period.event])}</span></button>
           {/if}
         {/if}
       </div>
-      {#if world.village && world.residents.length}
-        <button class="hud gazette" onclick={() => reading=true}>
-          <Newspaper size={17}/>{t('Gazette')}
-          {#if !world.village.projects.helped && world.village.projects.items.some(item=>item.finished==null)}<i></i>{/if}
-        </button>
-      {/if}
+      {#if !touch}{@render newspaper()}{/if}
       {#if selected?.focused && selected.resident.friends?.length}
         <div class="hud friends">
           {#each selected.resident.friends as link}
             {@const peer = world.residents.find(p => p.plot === link.plot)}
             {#if peer}
-              <button class="jump" title={t(relationships[link.kind]) + " · " + (peer.name || "Orien")} onclick={() => current?.select({ plot: peer.plot, home: false })}>
+              <button class="jump" aria-label={t(relationships[link.kind]) + ' · ' + (peer.name || 'Orien')} title={t(relationships[link.kind]) + " · " + (peer.name || "Orien")} onclick={() => current?.select({ plot: peer.plot, home: false })}>
                 <Orien seed={peer.seed} stage={peer.stage} outfit={peer.outfit} size={32} portrait/>
                 <span><small>{t(relationships[link.kind])}</small>{peer.name || 'Orien'}</span>
               </button>
@@ -202,7 +218,7 @@
         </div>
       {/if}
       {@const toggle = t(paused ? 'Return to live view' : 'Pause view')}
-      <footer>
+      <footer class:visiting={selected?.room}>
         {#if selected}
           {@const pet = selected.resident}
           <div class="hud resident" class:hint={!selected.focused} aria-live="polite">
@@ -239,10 +255,10 @@
             {/if}
           </div>
         {/if}
-        <div class="controls">
+        <div class="controls" class:indoors={selected?.room}>
           <div class="hud tools">
             {#if selected?.room}
-              <button class="jump" onclick={() => current?.select(null)}><Orbit size={15}/>{t('Back to village')}</button>
+              <button class="jump" aria-label={t('Back to village')} onclick={() => current?.select(null)}><Orbit size={17}/><span>{t('Back to village')}</span></button>
             {:else}
               <button class="icon" aria-label={t('Zoom out')} title={t('Zoom out')} onclick={() => current?.zoom(.8)}><Minus size={18}/></button>
               <button class="icon" aria-label={t('Zoom in')} title={t('Zoom in')} onclick={() => current?.zoom(1.25)}><Plus size={18}/></button>
@@ -255,8 +271,12 @@
             <Camera size={19} strokeWidth={2.25}/><span>{t('Take a snapshot')}</span>
           </button>
           {#if world.mine}
-            <button class="finder" onclick={findMine} disabled={busy}>
-              <Locate size={18} strokeWidth={2.25}/>{t('Find My Orien')}
+            <button class="finder" onclick={findMine} disabled={busy} aria-label={t('Find My Orien')}>
+              <Locate size={18} strokeWidth={2.25}/><span>{t('Find My Orien')}</span>
+            </button>
+          {:else if touch}
+            <button class="finder" onclick={adopt} aria-label={t('Adopt an Orien')}>
+              <Heart size={18}/><span>{t('Adopt an Orien')}</span>
             </button>
           {/if}
         </div>
@@ -288,7 +308,7 @@
   {#if shot}
     {@const where = shot.district === 0 ? 'Ornlandia' : t('Neighborhood') + ' ' + (shot.district + 1)}
     {@const occasion = shot.period.event ? tr(activities[shot.period.event]) : t(sky[shot.period.weather])}
-    <Postcard {shot} {chat} {community} {viewer} close={() => shot = undefined}
+    <Postcard {legacy} {shot} {chat} {community} {viewer} close={() => shot = undefined}
       line={[where, t(seasons[shot.period.season]), occasion].join('   ·   ')}/>
   {/if}
 </div>
@@ -355,4 +375,70 @@
   .description span { color: var(--dim); font-size: 12px; }
   .jump { gap: 6px; padding: 8px; border-radius: 8px; white-space: nowrap; }
   .jump:hover { background: var(--stroke); }
+  .touch { grid-template-rows:52px minmax(0,1fr); }
+  .touch > header { padding:0 10px 0 4px; gap:5px; }
+  .touch h1 { font-size:16px; font-weight:650; gap:6px; }
+  .touch .gazette { position:relative; inset:auto; padding:0 12px; height:40px; gap:6px; box-shadow:none; }
+  .touch .gazette i { position:absolute; right:-1px; top:0; width:9px; height:9px; border:1px solid #ffe9c5; }
+  .touch button { touch-action:manipulation; }
+  .touch .hud { border-radius:16px; }
+  .touch .icon, .touch .jump { min-width:44px; min-height:44px; justify-content:center; }
+  .touch .location { inset:10px auto auto 10px; padding:0 12px; min-height:44px; max-width:calc(100% - 20px); gap:6px; }
+  .touch .location > :global(svg) { display:none; }
+  .touch .location select { min-height:42px; min-width:0; max-width:42vw; }
+  .touch .season { white-space:nowrap; padding-inline-start:8px; }
+  .touch .outing { position:absolute; top:50px; left:0; padding:0 12px; min-height:44px; max-width:calc(100vw - 32px); white-space:nowrap; border:1px solid var(--stroke); border-radius:15px; background:var(--panel); box-shadow:0 2px 8px #20112333; }
+  .touch .outing span { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  .touch .friends { inset:10px 10px auto auto; max-width:40%; padding:0; }
+  .touch .friends .jump { padding:3px; }
+  .touch .friends span { display:none; }
+  @media(min-width:375px) {
+    .touch .friends .jump:only-child { padding-inline-end:10px; }
+    .touch .friends .jump:only-child span { display:block; max-width:21vw; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+  }
+  .touch footer { inset:auto 10px calc(10px + var(--safe-bottom,0px)); gap:8px; }
+  .touch .controls { flex:1; gap:7px; justify-content:flex-end; }
+  .touch .tools { padding:1px; gap:0; }
+  .touch .tools .jump span, .touch .shutter span { display:none; }
+  .touch .controls.indoors .tools .jump { color:#ffe6aa; background:#443354; border-radius:14px; }
+  @media(min-width:375px) and (orientation:portrait) {
+    .touch .controls.indoors .finder span { display:none; }
+    .touch .controls.indoors .tools .jump span { display:inline; max-width:30vw; overflow:hidden; text-overflow:ellipsis; }
+  }
+  .touch .shutter { min-width:48px; min-height:48px; padding:0; justify-content:center; }
+  .touch .finder { min-height:48px; min-width:48px; justify-content:center; padding:0 12px; gap:6px; max-width:45vw; }
+  .touch .finder span { overflow:hidden; text-overflow:ellipsis; }
+  .touch .resident { width:100%; padding:8px; display:grid; grid-template-columns:minmax(0,1fr) auto 44px; gap:5px; }
+  .touch .resident .pet { grid-column:1; grid-row:1; }
+  .touch .resident .owner { grid-column:1 / 3; grid-row:2; padding:5px 8px; border-radius:12px; border:0; }
+  .touch .resident .owner.plain { background:var(--surface); }
+  .touch .resident .jump { grid-column:2 / 4; grid-row:1; font-size:12px; padding:4px 8px; }
+  .touch .resident .icon { grid-column:3; grid-row:2; }
+  .touch .resident .identity { overflow:hidden; padding:4px 0; }
+  .touch .resident .identity :global(.look-name) { max-width:100%; }
+  .touch .status { width:max-content; max-width:calc(100% - 32px); flex-wrap:wrap; justify-content:center; }
+  @media(max-width:374px) {
+    .touch .gazette span, .touch .finder span { display:none; }
+    .touch .location.linked .season { display:none; }
+    .touch .controls { justify-content:space-between; }
+  }
+  @media(max-width:520px) {
+    .touch .location.linked { max-width:calc(59% - 22px); }
+    .touch .location.linked select { flex:1; }
+    .touch .friends { border-radius:22px; }
+    .touch .location.linked .season { font-size:11px; }
+  }
+  @media(orientation:landscape) and (max-height:560px) {
+    .touch { grid-template-rows:44px minmax(0,1fr); }
+    .touch footer { align-items:flex-end; bottom:max(6px,var(--safe-bottom,0px)); flex-wrap:nowrap; }
+    .touch .resident { max-width:310px; }
+    .touch .visiting .resident { max-width:min(38%,310px); }
+    .touch .visiting .resident .jump { padding-inline:4px; }
+    .touch .tools .jump span { display:none; }
+    .touch .finder span { display:none; }
+    .touch .location { top:6px; }
+    .touch .friends { top:6px; }
+    .touch .controls { flex:0 0 auto; align-self:end; }
+    .touch .resident .pet { overflow:hidden; }
+  }
 </style>

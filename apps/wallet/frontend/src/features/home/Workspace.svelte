@@ -269,7 +269,7 @@
       showExchanges = !!controls?.exchanges;
       return;
     }
-    if (next === 'Orienverse' && (phone || !controls?.messages?.world)) return;
+    if (next === 'Orienverse' && !controls?.messages?.world) return;
     if (next === 'Apps' || next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Community' || next === 'Orienverse' || next === 'Settings' || next === 'More' || (next === 'Exchange' && !!exchangeSession) || (next === 'Staking' && controls?.staking)) {
       if (next === page) {
         if (next === 'Mining') ++miningVisit;
@@ -340,7 +340,7 @@
 
   // Which tab of the iPhone's bar is lit: the pages reached from More keep
   // More lit, and Back on them returns there.
-  const fromMore = ['Mining', 'Staking', 'Settings', 'Apps', 'More'] as const;
+  const fromMore = ['Mining', 'Staking', 'Settings', 'Apps', 'Orienverse', 'More'] as const;
   const tab = $derived<Tab>(!page ? (paneFromMore && shown ? 'More' : 'Wallet') : (fromMore as readonly string[]).includes(page) ? 'More' : page as Tab);
   let switching = $state(false);
   let switcher = $state<HTMLButtonElement>();
@@ -462,7 +462,7 @@
   {#snippet menu()}
     {#if phone}
       {#if page && page !== 'More' && tab === 'More'}
-        <button class="icon back" aria-label={t('Back')} title={t('Back')} onclick={() => page = 'More'}><ChevronLeft size={20}/></button>
+        <button class="icon back" aria-label={t('Back')} title={t('Back')} onclick={() => { if (page === 'Orienverse') world?.back(); else page = 'More'; }}><ChevronLeft size={20}/></button>
       {/if}
     {:else if slim || !split}
       <button class="icon" disabled={sending} aria-label={t('Open') + ' · ' + t('Wallet')} aria-expanded="false"
@@ -500,9 +500,9 @@
         {#key exchangeSession}
           <Exchange bind:this={exchange} {menu} {banner} session={exchangeSession} others={controls?.exchanges} {snapshot} exit={leavePage} {refreshWallet}/>
         {/key}
-      {:else if page === 'Orienverse' && !phone && controls?.messages?.world}
+      {:else if page === 'Orienverse' && controls?.messages?.world}
         {#key viewer}
-          <Orienverse bind:this={world} {menu} {banner} {viewer} {chat} community={network} read={controls.messages.world} picture={profiles.picture} exit={leavePage}
+          <Orienverse bind:this={world} {menu} {banner} {viewer} {chat} community={network} read={controls.messages.world} picture={profiles.picture} exit={() => { if (phone) page = 'More'; else void leavePage(); }}
             signIn={editProfile} adopt={() => openMessages({ pet: true })}/>
         {/key}
       {:else if page === 'Community' && controls?.community}

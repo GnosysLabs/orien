@@ -7,6 +7,8 @@ import { mount, unmount } from 'svelte';
 export { networkTabs } from '../services/portfolio.ts';
 import V1Portfolio from './V1Portfolio.svelte';
 import type { ComponentProps } from 'svelte';
+import { packs } from '../preferences.svelte.ts';
+import V1World from './V1World.svelte';
 import V1Shop from './V1Shop.svelte';
 import Hosted from './Hosted.svelte';
 import Orien from '../features/pets/Orien.svelte';
@@ -65,7 +67,33 @@ export function openShop(options: { pet?: { changed: (readThrough?: number) => v
   shop = { host, app };
 }
 
+let village: { host: HTMLElement; app: ReturnType<typeof mount> & { back(): void } } | undefined;
+export function closeWorld() {
+  if (!village) return;
+  const { app, host } = village;
+  village = undefined;
+  void unmount(app);
+  host.remove();
+}
+export function worldLabel() {
+  const labels = packs[language()]?.labels;
+  return [labels?.Gazette || 'Gazette', labels?.['Village projects'] || 'Village projects'].join(' · ');
+}
+export function openWorld(options: Omit<ComponentProps<typeof V1World>, 'language' | 'close'>) {
+  if (village || shop || portfolio) return;
+  const host = document.createElement('div');
+  host.className = 'orien v1-addon-host';
+  host.setAttribute('data-no-i18n','');
+  document.body.appendChild(host);
+  const app = mount(V1World, { target: host, props: { ...options, language: language(), close: closeWorld } });
+  village = { host, app };
+}
 export function back() {
+  if (village) {
+    const veil = village.host.querySelector<HTMLButtonElement>('.layer .veil');
+    if (veil) veil.click(); else village.app.back();
+    return true;
+  }
   if (portfolio) {
     const buttons = portfolio.host.querySelectorAll<HTMLButtonElement>('.layer .veil');
     if (buttons.length) buttons[buttons.length - 1]?.click(); else closePortfolio();
@@ -161,5 +189,5 @@ export function hydrate(root: ParentNode = document) {
 export { byId, items, slots, tabs, wear, type Item, type Look, type Slot };
 
 if (typeof window !== 'undefined') {
-  (window as any).OrienV1 = { openShop, closeShop, back, nameHtml, frameHtml, bubbleInfo, emblemHtml, effectHtml, rainHtml, hydrate, items, byId, slots, tabs, wear };
+  (window as any).OrienV1 = { worldLabel, openWorld, closeWorld, openShop, closeShop, back, nameHtml, frameHtml, bubbleInfo, emblemHtml, effectHtml, rainHtml, hydrate, items, byId, slots, tabs, wear };
 }

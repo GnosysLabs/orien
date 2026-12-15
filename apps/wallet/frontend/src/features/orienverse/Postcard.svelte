@@ -1,5 +1,8 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import Share from '@lucide/svelte/icons/share';
+  import { phone } from '../../platform.ts';
+  import type { PhoneVillage } from './phone.ts';
   import X from '@lucide/svelte/icons/x';
   import Check from '@lucide/svelte/icons/check';
   import Download from '@lucide/svelte/icons/download';
@@ -14,9 +17,10 @@
   import { deliver, problem as chatProblem } from '../messages/model.ts';
   import { postcard, type Frame, type Snapshot } from './postcard.ts';
 
-  let { shot, line, viewer, chat, community, close }: {
-    shot: Snapshot; line: string; viewer?: number; chat?: Messenger; community?: CommunityClient; close: () => void;
+  let { shot, line, viewer, legacy, chat, community, close }: {
+    legacy?: PhoneVillage; shot: Snapshot; line: string; viewer?: number; chat?: Messenger; community?: CommunityClient; close: () => void;
   } = $props();
+  const shareSheet = $derived(legacy?.shareSheet ?? (phone && !!chat?.savePostcard));
   const { t, tr } = display();
   let style = $state<Frame>('airmail');
   let caption = $state('');
@@ -50,7 +54,9 @@
     busy = 'save';
     error = '';
     try {
-      if (chat?.savePostcard) {
+      if (legacy) {
+        if (!await legacy.save(card.png)) return;
+      } else if (chat?.savePostcard) {
         if (!await chat.savePostcard(card.png)) return;
       } else {
         const link = document.createElement('a');
@@ -58,7 +64,7 @@
         link.download = 'Orienverse-' + shot.date.getTime() + '.png';
         link.click();
       }
-      saved = style;
+      if (!shareSheet) saved = style;
     } catch { error = t('Couldn’t save the postcard. Try again.'); }
     finally { busy = undefined; }
   }
@@ -72,7 +78,22 @@
     const current = () => alive && viewer === id;
     const body = caption.trim();
     try {
-      if (to === 'chat' && chat) {
+      if (legacy) {
+        const you = await legacy.check(to);
+        if (!current() || you?.id !== id) throw 'account-changed';
+        if (to === 'chat' && you.banned) { error = t('Banned from the group chat'); return; }
+        if (!you.verified) {
+          error = t(to === 'chat' ? 'Link one of your wallets to chat, reply or react.' : 'Link one of your wallets to your Orien Network profile to post, reply and react.');
+          return;
+        }
+        const cached = to === 'chat' ? photo?.uploaded : picture;
+        const name = cached || await legacy.upload(card.png);
+        if (!current() || !name) throw 'unconfirmed';
+        if (to === 'chat') photo = { data: card.png, uploaded: name };
+        else picture = name;
+        await legacy.post(to, body, name);
+        if (to === 'chat') sent = true; else posted = true;
+      } else if (to === 'chat' && chat) {
         const room = { kind: 'room' } as const;
         const { you } = await chat.thread(id, room);
         if (!current() || you?.id !== id) throw 'account-changed';
@@ -121,19 +142,19 @@
         </button>
       </div>
       <button class="action download" disabled={!!busy || !card} onclick={download}>
-        {#if saved === style}<Check size={17}/>{t('Saved')}{:else}<Download size={17}/>{t('Download PNG')}{/if}
+        {#if shareSheet}<Share size={17}/>{t('Share')}{:else if saved === style}<Check size={17}/>{t('Saved')}{:else}<Download size={17}/>{t('Download PNG')}{/if}
       </button>
-      {#if chat || community}
+      {#if legacy || chat || community}
         <div class="label"><Globe size={14}/>{t('Public')} · {t('Orien Network')}</div>
         <textarea rows="2" maxlength="500" placeholder={t('Add a caption (optional)')} aria-label={t('Add a caption (optional)')}
           disabled={!!busy || (sent && posted)} bind:value={caption}></textarea>
-        {#if chat}
+        {#if legacy || chat}
           <button class="action send" disabled={!card || !!busy || sent} onclick={() => share('chat')}>
             {#if sent}<Check size={16}/>{t('Sent')} · {t('Orien Group Chat')}
             {:else}<Send size={16}/>{busy === 'chat' ? t('Sending…') : t('Send to group chat')}{/if}
           </button>
         {/if}
-        {#if community}
+        {#if legacy || community}
           <button class="action publish" disabled={!card || !!busy || posted} onclick={() => share('community')}>
             {#if posted}<Check size={16}/>{t('Posted to Community')}
             {:else}<Globe size={16}/>{busy === 'community' ? t('Posting') : t('Post to Community')}{/if}
@@ -172,5 +193,30 @@
   @media(prefers-reduced-motion:no-preference) {
     img { animation:develop .46s ease-out both; }
     @keyframes develop { from { opacity:.35; transform:translateY(12px) rotate(2deg) scale(.97); } }
+  }
+  @media (max-width: 640px) and (orientation:portrait) {
+    .studio { display:flex; flex-direction:column; overscroll-behavior:contain; }
+    .stage { padding:14px; flex:none; }
+    img { height:min(31dvh,290px); }
+    .options { padding:12px 16px max(16px,var(--safe-bottom,env(safe-area-inset-bottom))); gap:8px; flex:none; }
+    .options .action, .styles button, header .icon { min-height:44px; }
+    header .icon { width:44px; }
+    .label { margin:0; padding-top:8px; }
+    textarea { font-size:16px; padding:8px 10px; height:58px; }
+  }
+  @media (orientation:portrait) and (max-height:680px) {
+    .stage { padding:8px; }
+    img { height:clamp(100px,calc(100dvh - 440px),194px); }
+    .options { padding-top:4px; gap:5px; }
+    textarea { height:44px; }
+  }
+  @media (orientation:landscape) and (max-height:520px) {
+    .studio { overscroll-behavior:contain; }
+    .options { gap:5px; padding:8px 14px max(10px,var(--safe-bottom,env(safe-area-inset-bottom))); justify-content:flex-start; }
+    .options .action, .styles button { min-height:44px; }
+    .label { margin:0; padding-top:5px; }
+    textarea { height:44px; padding:8px; }
+    .stage { position:sticky; top:0; height:calc(100dvh - 44px); }
+    textarea { font-size:16px; }
   }
 </style>

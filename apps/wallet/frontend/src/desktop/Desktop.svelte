@@ -327,8 +327,8 @@
       // referrer of its own and needs a host that allows the player subframe.
       youtube: location.protocol !== 'http:' ? 'orien' : import.meta.env.VITE_ORIEN_LIVE_VIDEO === 'true' ? 'direct' : undefined,
       inbox: viewer => readMessages(viewer, { kind: 'inbox' }),
-      savePostcard: !phone ? png => network('save_postcard', { png }) : undefined,
-      world: !phone ? (viewer, district) => readMessages(viewer, { kind: 'world', district }) : undefined,
+      savePostcard: png => network('save_postcard', { png }),
+      world: (viewer, district) => readMessages(viewer, { kind: 'world', district }),
       status: () => readMessages(null, { kind: 'status' }),
       thread: (viewer, chat, before, cursor, open) => readMessages(viewer, { kind: 'thread', chat, before, cursor, open }),
       people: (viewer, term, room) => readMessages(viewer, { kind: 'people', term, room }),

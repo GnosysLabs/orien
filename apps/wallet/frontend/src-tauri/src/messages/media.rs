@@ -5,6 +5,19 @@ use serde_json::{Value, json};
 use std::{io::Read, time::Duration};
 use tauri::AppHandle;
 
+#[cfg(target_os = "ios")]
+#[tauri::command]
+pub async fn save_postcard(app: AppHandle, generation: u64, png: String) -> Result<bool> {
+    check_session(app.clone(), generation)?;
+    let image = crate::community::image_bytes(&png)?;
+    if !image.starts_with(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR") {
+        return Err("invalid");
+    }
+    app.run_on_main_thread(move || crate::ios::share("Orienverse", Some(&image)))
+        .map_err(|_| "unavailable")?;
+    Ok(true)
+}
+
 // Only the native picker chooses a path. The webview supplies the rendered card.
 #[cfg(desktop)]
 #[tauri::command]

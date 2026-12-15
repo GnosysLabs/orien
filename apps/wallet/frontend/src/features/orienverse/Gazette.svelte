@@ -36,6 +36,7 @@
   const date = $derived(new Intl.DateTimeFormat(preferences.settings.language,{hour:'numeric',minute:'2-digit'}));
   const board = $derived(village.projects);
   const people = $derived(new Map(residents.map(r=>[r.plot,r])));
+  let projects = $state(false);
   let sending = $state<Project>();
   let failed = $state(false);
   async function help(kind: Project) {
@@ -59,7 +60,11 @@
       <h2>Orienverse <em>{t('Gazette')}</em></h2>
       <button aria-label={t('Close')} onclick={close} disabled={!!sending}><X size={19}/></button>
     </div>
-    <div class="spread">
+    <nav>
+      <button aria-pressed={!projects} onclick={()=>projects=false}>{t('Gazette')}</button>
+      <button aria-pressed={projects} onclick={()=>projects=true}>{t('Village projects')}</button>
+    </nav>
+    <div class="spread" class:building={projects}>
       <section class="archive">
         {#each village.news as article}
           {@const pet=people.get(article.plot)}
@@ -148,4 +153,28 @@
   .help:enabled:hover {background:#397558;}
   .help:disabled {opacity:.6;}
   @media(max-width:850px){.paper {padding:12px;}.projects {padding-inline-start:14px;}.site {gap:4px;}canvas {width:35px;height:40px;}.help{padding:8px;}.story{font-size:14px;}.mast small {letter-spacing:0;}}
+  nav { display:none; }
+  @media (max-width:700px) {
+    .paper { padding:14px 12px max(var(--safe-bottom,env(safe-area-inset-bottom)),12px); }
+    .mast { grid-template-columns:1fr auto; gap:5px; padding:5px 0; margin-bottom:8px; }
+    .mast small { display:none; }
+    h2 { font-size:clamp(21px,6.8vw,32px); text-align:start; }
+    .mast button { width:44px; height:44px; display:grid; place-items:center; border:0; }
+    nav { display:flex; flex:none; padding:3px; border-radius:13px; margin-bottom:6px; background:#62381916; }
+    nav button { flex:1; font-weight:650; font-size:13px; min-height:42px; padding:4px; text-align:center; border-radius:10px; }
+    nav button[aria-pressed=true] { background:#fffaf0; box-shadow:0 1px 4px #62381930; color:#88392d; }
+    .spread { display:flex; flex-direction:column; height:min(62dvh,540px); min-height:0; }
+    .archive, .projects { padding:0; border:0; overscroll-behavior:contain; }
+    .building .archive, .spread:not(.building) .projects, h3 { display:none; }
+    .story { padding:14px 6px; font-size:16px; }
+    .story:first-child { font-size:18px; }
+    .site { min-height:62px; }
+    .site strong { font-size:13px; }
+    .help { text-align:center; min-height:44px; max-width:34%; }
+  }
+  @media (max-height:500px) and (orientation:landscape) {
+    .mast { padding:0; margin-bottom:4px; }
+    .spread { height:calc(100dvh - 130px); }
+    .help { min-height:40px; }
+  }
 </style>

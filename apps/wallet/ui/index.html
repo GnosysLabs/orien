@@ -699,10 +699,13 @@
   .bal-glyph[data-coin="SOL"] { -webkit-mask-image: url("chains/solana.svg"); mask-image: url("chains/solana.svg"); }
   .bal-glyph[data-coin="USDC"] { -webkit-mask-image: url("chains/usdc-glyph.svg"); mask-image: url("chains/usdc-glyph.svg"); }
 
-  #home .asset-picker.multichain { min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; padding: 3px 0; }
-  #home .asset-picker.multichain::-webkit-scrollbar { display: none; }
-  #home .asset-picker.multichain { gap: 0; justify-content: space-between; }
-  #home .asset-picker.multichain > .pill { flex: 1 0 44px; min-width: 44px; max-width: 52px; height: 44px; padding: 0 10px; }
+  /* Keep Portfolio in reach while the network list scrolls. */
+  #home .asset-picker.multichain { min-width: 0; max-width: 100%; gap: 8px; align-items: center; }
+  .asset-picker .network-strip { display: flex; flex: 1; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none;
+    overscroll-behavior-x: contain; padding: 3px 0; justify-content: space-between; }
+  .asset-picker .network-strip::-webkit-scrollbar { display: none; }
+  #home .asset-picker.multichain .pill { flex: 1 0 44px; min-width: 44px; max-width: 52px; height: 44px; padding: 0 10px; }
+  #home .asset-picker.multichain #portfolio-open { flex: 0 0 44px; background: var(--surface-hover); border: 1px solid var(--line); }
   .asset-picker.multichain .network-name { display: none; }
   .asset-picker.multichain [data-chain]::before { content: ""; width: 19px; height: 19px; flex: none; background: currentColor;
     -webkit-mask: var(--network-logo) center / 116% no-repeat; mask: var(--network-logo) center / 116% no-repeat; }
@@ -1562,6 +1565,9 @@
   .report-box { margin-top: 14px; }
   .ib-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 12px 14px;
     border: 0; border-top: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .ib-planet { display:grid; place-items:center; width:40px; height:40px; color:#ffe6a9;
+    background:radial-gradient(circle at 28% 16%,#976be4,#483487 64%,#252051); border-radius:14px; }
+  .ib-row[data-village] > svg { color:var(--faint); }
   .ib-row:first-child { border-top: 0; }
   @media (hover: hover) { .ib-row:hover { background: rgba(var(--tint), 0.024); } }
   .ib-row .avatar { position: relative; overflow: hidden; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
@@ -7408,7 +7414,7 @@
   // The app's own system sheets (pickers, Face ID, saving a file) aren't
   // leaving the app: the lock doesn't close in while one is up.
   let systemSheet = 0;
-  const SHEETS = new Set(["board_picture_pick", "market_pick_pictures", "save_phrase", "plugin:barcode-scanner|scan",
+  const SHEETS = new Set(["save_postcard", "board_picture_pick", "market_pick_pictures", "save_phrase", "plugin:barcode-scanner|scan",
     "plugin:barcode-scanner|request_permissions", "biometric_unlock", "biometric_enable", "app_unlock", "notifications_ask", "validator_picture_pick"]);
   const invoke = (cmd, args) => {
     const call = window.__TAURI__.core.invoke(cmd, args);
@@ -7971,6 +7977,7 @@
   const shownOnce = new Promise((done) => { markShown = done; });
   function show(id) {
     if (androidPlay && id === "mine") return;
+    window.OrienV1?.closeWorld?.();
     if (document.querySelector(".v1-addon-host .pet-host")) window.OrienV1?.closeShop();
     if (phone && (id === "swaps" || id === "swap-waiting" || SWAP_POPS.includes(id))) return;
     const wasBack = backing;
@@ -8213,6 +8220,10 @@
       picker.classList.add("multichain");
       document.querySelector("#home .home-top .account").prepend($("rays-chip"));
       $("solana-assets").append($("usdt-open"));
+      const strip = document.createElement("div");
+      strip.className = "network-strip";
+      strip.append(...picker.querySelectorAll("[data-wallet-asset]"));
+      picker.prepend(strip);
       for (const item of OrienV1.networkTabs) {
         const button = document.createElement("button");
         button.className = "pill";
@@ -8224,7 +8235,7 @@
         button.title = item.label;
         button.setAttribute("aria-label", item.label);
         button.onclick = () => openPortfolio(item.id, button);
-        picker.insertBefore(button, $("portfolio-open"));
+        strip.append(button);
       }
     }
     for (const el of document.querySelectorAll("[data-sol-net]")) el.textContent = solNetName();
@@ -12172,6 +12183,7 @@
   const lockOn = () => touch && localStorage.getItem("app-lock") === "on";
   async function lockApp() {
     if (!lockOn() || unlocking) return;
+    window.OrienV1?.closeWorld?.();
     window.OrienV1?.closePortfolio?.();
     $("lock-veil").hidden = false;
     unlocking = true;
@@ -12190,7 +12202,7 @@
     if (document.hidden) {
       if (systemSheet || unlocking) return;
       hiddenAt = Date.now();
-      if (phone) { window.OrienV1?.closePortfolio?.(); $("lock-veil").hidden = false; }
+      if (phone) { window.OrienV1?.closeWorld?.(); window.OrienV1?.closePortfolio?.(); $("lock-veil").hidden = false; }
       return;
     }
     if (!hiddenAt) return;
@@ -19090,6 +19102,24 @@
       paintUnread();
     } catch { /* Keep the last preview. The chat can retry independently. */ }
   }
+  function villageRow() {
+    if (!phone || !window.OrienV1?.openWorld) return "";
+    return `<button class="ib-row" data-village>
+      <span class="ib-planet"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+        <circle cx="12" cy="12" r="7.5"/><path transform="rotate(-30 12 12)" d="M5 9.4C2.3 10 .5 10.9 .5 12c0 4.4 23 4.4 23 0 0-1.1-1.8-2-4.5-2.6"/></svg></span>
+      <div class="mw0"><div class="nm"><b>Orienverse</b></div><div class="last" data-no-i18n>${esc(OrienV1.worldLabel())}</div></div>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg>
+    </button>`;
+  }
+  function openVillage() {
+    const signIn = () => { signinReturn = "village"; resetSignin(); show("board-signin"); };
+    if (!board.me) return signIn();
+    const viewer = board.me.id;
+    feel("selection");
+    OrienV1.openWorld({ viewer, ios, invoke, sendId, signIn,
+      current: () => board.me?.id === viewer && $("lock-veil").hidden,
+      adopt: () => { OrienV1.closeWorld(); openPet(); } });
+  }
   function openPet() {
     if (!board.me || !window.OrienV1) return;
     const viewer = board.me.id;
@@ -19135,7 +19165,7 @@
         });
     // Groups among the conversations, newest first.
     const all = inbox.items.map((c, i) => [c.updated, rows[i]]).concat(grp.list.map((g) => [g.updated, grpRow(g)])).sort((a, b) => b[0] - a[0]);
-    $("ib-list").innerHTML = `<div class="list">${roomRow()}${petRow()}${all.map((r) => r[1]).join("")}</div>`
+    $("ib-list").innerHTML = `<div class="list">${roomRow()}${petRow()}${villageRow()}${all.map((r) => r[1]).join("")}</div>`
       + (!signedIn ? '<div class="ib-signin">Sign in to Orien Network to see your own messages and to chat.<button class="pill pearl" id="ib-signin">Sign in</button></div>'
         : inbox.items.length || grp.list.length || (inbox.petOwner === board.me.id && inbox.pet?.name) ? "" : !inbox.loaded ? '<div class="empty">Loading…</div>' : '<div class="empty">No messages of your own yet. To write to someone, open their profile and tap Message.</div>');
     inboxTranslate();
@@ -19238,6 +19268,7 @@
   };
   $("ib-list").onclick = (e) => {
     if (e.target.closest("#ib-signin")) { signinReturn = "messages"; resetSignin(); show("board-signin"); return; }
+    if (e.target.closest("[data-village]")) { openVillage(); return; }
     if (e.target.closest("[data-pet-chat]")) { openPet(); return; }
     if (e.target.closest("[data-room]")) { openRoom("inbox"); return; }
     const g = e.target.closest("[data-group]");
@@ -22905,6 +22936,7 @@
         if (signinReturn === "mine") { signinReturn = "swaps"; await loadBoard(); show("mine"); mnTab("rigs"); return; }
         if (signinReturn === "staking") { signinReturn = "swaps"; await loadBoard(); openStaking("own"); return; }
         if (signinReturn === "community") { signinReturn = "swaps"; await loadBoard(); openCommunity(); return; }
+        if (signinReturn === "village") { signinReturn = "swaps"; await loadBoard(); await openInbox(); if (board.me && !$("inbox").hidden) openVillage(); return; }
         if (signinReturn === "messages") { signinReturn = "swaps"; await loadBoard(); openInbox(); return; }
         if (signinReturn === "message-person") { signinReturn = "swaps"; await loadBoard(); const m = messageAfterSignin; messageAfterSignin = null; if (m) messagePerson(m.person, m.from); else openInbox(); return; }
         if (signinReturn === "listing") { signinReturn = "swaps"; await loadBoard(); if (market.listing) openListing(market.listing.id, market.from); return; }

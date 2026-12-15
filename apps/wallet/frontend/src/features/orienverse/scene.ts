@@ -81,6 +81,7 @@ export function scene(
   world: World,
   update: (selected: Selection | null) => void,
   weather?: (period: Period) => void,
+  touch = false,
 ) {
   const g = cv.getContext('2d', { alpha: false })!;
   const map = layout(world.district),
@@ -99,9 +100,15 @@ export function scene(
   let terrainTurn = period.turn;
   const terrain = (at = period) => {
     terrainTurn = at.turn;
-    return landscape(map, { ...world, village }, at.season, sample.wear(village?.trails ?? []), at.turn);
+    return landscape(map, { ...world, village }, at.season, sample.wear(village?.trails ?? []), at.turn, touch ? 2 : 3);
   };
   let { land, smokes, mills, sparkles, blooms, ducks, lights } = terrain();
+  function repaintTerrain(at = period) {
+    const previous = land;
+    ({ land, smokes, mills, sparkles, blooms, ducks, lights } = terrain(at));
+    // Release the large backing buffer even when WebKit delays GC.
+    previous.width = previous.height = 0;
+  }
   const pen = paint(g);
   const { box, line, disk, pixel } = pen;
   let disposed = false,
@@ -127,8 +134,8 @@ export function scene(
   // near its first resident even if they've walked out of town.
   const first = world.residents.length === 1 ? sample(world.time / 1000, period)[0] : undefined;
   const initial = first
-    ? { x: (first.home.x + first.pos.x) / 2, y: (first.home.y + first.pos.y) / 2 - 15, z: 1.82 }
-    : { x: 666, y: 449, z: 1.82 };
+    ? { x: (first.home.x + first.pos.x) / 2, y: (first.home.y + first.pos.y) / 2 - 15, z: touch ? 2.55 : 1.82 }
+    : { x: 666, y: 449, z: touch ? 2.55 : 1.82 };
   let camera = { ...initial };
   let vw = 0,
     vh = 0,
@@ -145,7 +152,7 @@ export function scene(
     const rect = cv.getBoundingClientRect();
     vw = rect.width;
     vh = rect.height;
-    ratio = devicePixelRatio || 1;
+    ratio = Math.min(devicePixelRatio || 1, touch ? 2 : Infinity);
     cv.width = rnd(vw * ratio);
     cv.height = rnd(vh * ratio);
     g.imageSmoothingEnabled = false;
@@ -165,7 +172,7 @@ export function scene(
         next.season !== period.season ||
         (next.turn !== terrainTurn && village && Object.values(village.homes).some((h) => next.turn - h.born <= 2))
       )
-        ({ land, smokes, mills, sparkles, blooms, ducks, lights } = terrain(next));
+        repaintTerrain(next);
       period = next;
       weather?.(period);
     }
@@ -177,7 +184,7 @@ export function scene(
     if (focus && followed && !focus.home) {
       const target = followFrame(followed, focus.home, coats.get(focus.plot)?.height || 24, vw, vh);
       camera.x = target.x;
-      camera.y = target.y;
+      camera.y = target.y + (touch && vh > 480 ? 40 / target.zoom : 0);
       if (!manualZoom) {
         // Every locate action starts from the same framing, including after
         // manual zoom. Preserve that actual zoom when the user starts panning.
@@ -406,6 +413,7 @@ export function scene(
         time,
         ratio,
         village?.homes[followed.resident.plot]?.collection,
+        touch && !photo,
       );
       return;
     }
@@ -440,7 +448,7 @@ export function scene(
   }
   function animate(ms: number) {
     if (disposed) return;
-    if (ratio !== (devicePixelRatio || 1)) resize();
+    if (ratio !== Math.min(devicePixelRatio || 1, touch ? 2 : Infinity)) resize();
     if (!document.hidden && (dirty || (freeze === undefined && ms - clock >= 40))) {
       clock = ms;
       dirty = false;
@@ -460,7 +468,7 @@ export function scene(
     const x = originX + pt.x / zoom,
       y = originY + pt.y / zoom;
     let best: Target | null = null,
-      dist = max(12, 16 / zoom);
+      dist = max(12, (touch ? 23 : 16) / zoom);
     for (const p of people) {
       if (p.indoors) continue;
       const plot = p.resident.plot;
@@ -502,55 +510,77 @@ export function scene(
     camera.y += dy / zoom;
     dirty = true;
   }
+  // Capture both fingers. A pinch stays anchored to the world point
+  // beneath the midpoint, even if both fingers also move across the map.
+  const contacts = new Map<number, Point>();
   let start: Point | undefined,
-    last: Point | undefined,
     drag = false;
+  let pinch: { span: number; zoom: number; x: number; y: number } | undefined;
   const events = new AbortController(),
     { signal } = events;
+  function pair() {
+    const [a, b] = [...contacts.values()] as [Point, Point];
+    return { x: (a.x + b.x) / 2 - vw / 2, y: (a.y + b.y) / 2 - vh / 2, span: max(8, hypot(a.x - b.x, a.y - b.y)) };
+  }
   cv.addEventListener(
     'pointerdown',
     (e) => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || contacts.size >= 2) return;
       cv.setPointerCapture(e.pointerId);
-      last = start = point(e);
-      drag = false;
+      pointer = null;
+      start = point(e);
+      contacts.set(e.pointerId, start);
+      drag = contacts.size > 1;
+      if (drag) {
+        const { x, y, span } = pair();
+        pinch = { span, zoom, x: camera.x + x / zoom, y: camera.y + y / zoom };
+      }
     },
     { signal },
   );
   cv.addEventListener(
     'pointermove',
     (e) => {
-      const pt = point(e);
-      if (!start || !last) {
-        pointer = pt;
+      const pt = point(e),
+        last = contacts.get(e.pointerId);
+      if (!last) {
+        if (!contacts.size && e.pointerType !== 'touch') {
+          pointer = pt;
+          dirty = true;
+        }
+        return;
+      }
+      if (focus?.home) {
+        if (start && hypot(pt.x - start.x, pt.y - start.y) > 6) drag = true;
+        return;
+      }
+      contacts.set(e.pointerId, pt);
+      if (pinch) {
+        const { x, y, span } = pair();
+        const next = limit((pinch.zoom * span) / pinch.span, max(vw / W, vh / H, 0.65), 7);
+        focus = null;
+        camera = { x: pinch.x - x / next, y: pinch.y - y / next, z: next / limit(vw / 960, 0.69, 1.25) };
         dirty = true;
         return;
       }
-      if (hypot(pt.x - start.x, pt.y - start.y) > 4) drag = true;
+      if (start && hypot(pt.x - start.x, pt.y - start.y) > (e.pointerType === 'touch' ? 8 : 4)) drag = true;
       if (drag) {
         cv.style.cursor = 'grabbing';
         pan(last.x - pt.x, last.y - pt.y);
-        last = pt;
       }
     },
     { signal },
   );
-  cv.addEventListener(
-    'pointerup',
-    (e) => {
-      if (start && !drag) select(target(point(e)));
-      start = last = undefined;
-      cv.style.cursor = 'grab';
-    },
-    { signal },
-  );
-  cv.addEventListener(
-    'lostpointercapture',
-    () => {
-      start = last = undefined;
-    },
-    { signal },
-  );
+  function lift(e: PointerEvent) {
+    if (!contacts.delete(e.pointerId)) return;
+    if (e.type === 'pointerup' && !drag && start) select(target(point(e)));
+    pinch = undefined;
+    start = undefined;
+    if (!contacts.size) cv.style.cursor = 'grab';
+  }
+  cv.addEventListener('pointerup', lift, { signal });
+  cv.addEventListener('pointercancel', lift, { signal });
+  cv.addEventListener('lostpointercapture', lift, { signal });
   cv.addEventListener(
     'pointerleave',
     () => {
@@ -589,6 +619,7 @@ export function scene(
       const photo = image.getContext('2d')!;
       photo.imageSmoothingEnabled = false;
       photo.drawImage(cv, 0, 0, image.width, image.height);
+      if (touch && focus?.home) draw();
       const coat = focus && coats.get(focus.plot);
       return {
         image,
@@ -609,7 +640,7 @@ export function scene(
         JSON.stringify(next?.homes) !== JSON.stringify(village?.homes)
       ) {
         village = next;
-        ({ land, smokes, mills, sparkles, blooms, ducks, lights } = terrain());
+        repaintTerrain();
       } else village = next;
       dirty = true;
     },
@@ -646,6 +677,7 @@ export function scene(
       cancelAnimationFrame(frame);
       observer.disconnect();
       events.abort();
+      land.width = land.height = 0;
     },
   };
 }

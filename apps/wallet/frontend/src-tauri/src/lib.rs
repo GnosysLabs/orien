@@ -530,7 +530,7 @@ pub fn run() {
             rigs::rigs,
             messages::read_messages,
             messages::media::chat_picture,
-            #[cfg(desktop)]
+            #[cfg(any(desktop, target_os = "ios"))]
             messages::media::save_postcard,
             messages::actions::message_action,
             messages::send_text,
