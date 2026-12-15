@@ -206,7 +206,7 @@ and now here they are. Say their username, {owner}, like you can't quite believe
 about them where you're from, then catch yourself and own up to being a bit starstruck. Then settle, and {ask}: that's your one question. \
 How this one goes: {moment} {opening} \
 Put it all in your own words and don't echo the wording of these notes. Two to four short sentences, like a real text, in your own personality. \
-Never start with \"Wait\", never write \"THE {owner}\", no asterisks (not even for emphasis), don't ask \"What should I call you?\" word for word, and don't promise to play it cool from now on. \
+Never start with \"Wait\", never write \"THE {owner}\", no asterisks (not even for emphasis), no em dashes, don't ask \"What should I call you?\" word for word, and don't promise to play it cool from now on. \
 Nothing made up about them or what they've done, and nothing about the future beyond them being known there."
     )
 }
@@ -293,7 +293,7 @@ fn drawn(seed: i64, salt: u64, n: usize) -> usize {
 }
 
 /// The Orien's own life as it's told before each reply, on `day` (its
-/// owner's local day). The secret stays kept until the Young stage.
+/// owner's local day). The secret stays kept until it is a Local (7 fed days).
 fn life(pet: &Pet, day: i64) -> String {
     let friend = FRIENDS[drawn(pet.seed, 1, FRIENDS.len())];
     let friend_now = FRIEND_NOW[drawn(pet.seed, 2, FRIEND_NOW.len())].replace("{friend}", friend);
@@ -305,7 +305,7 @@ fn life(pet: &Pet, day: i64) -> String {
         n => pet.likes[drawn(pet.seed, 7 + day as u64, n)].as_str(),
     };
     let today = TODAY[drawn(pet.seed, 1_000_000 + day as u64, TODAY.len())].replace("{like}", like).replace("{friend}", friend);
-    // Until Young it isn't told the secret at all, so it can't spill it.
+    // Until it is a Local it isn't told the secret at all, so it can't spill it.
     let secret = if pet.fed_days < 7 {
         "There's one thing about you you're keeping to yourself until you know them better. Now and then you can let on that there's something, but you don't say what, and you don't make it up.".to_string()
     } else {
@@ -1430,9 +1430,28 @@ fn tidy(text: &str) -> String {
     } else {
         out.push_str(text);
     }
-    let out = out.split_whitespace().collect::<Vec<_>>().join(" ");
+    let out = undashed(&out.split_whitespace().collect::<Vec<_>>().join(" "));
     let out = out.trim().trim_matches('"').trim();
     cut(out, LONGEST_REPLY)
+}
+
+/// `text` without em dashes (the person asked for none, 2026-12-15): one
+/// between words becomes a comma, or nothing after other punctuation, and
+/// one at either end goes. Spaced en dashes and double hyphens used the
+/// same way go too; an en dash in a range such as 6–8 stays.
+fn undashed(text: &str) -> String {
+    let marked = text.replace('—', "\u{0}").replace(" – ", "\u{0}").replace(" -- ", "\u{0}");
+    let mut out = String::new();
+    for part in marked.split('\u{0}').map(str::trim).filter(|p| !p.is_empty()) {
+        if !out.is_empty() {
+            if !out.ends_with(['.', ',', '!', '?', ':', ';', '…']) {
+                out.push(',');
+            }
+            out.push(' ');
+        }
+        out.push_str(part);
+    }
+    out
 }
 
 /// A time written out, such as "Tuesday 15 December 2026, 10:00".
@@ -1520,6 +1539,7 @@ What makes you worth talking to (this matters more than anything else here):
 How you text:
 - Like a close friend texting: short and natural. Most replies are one text of one or two sentences, well under 35 words in all. Sometimes a second text when a separate thought follows; three almost never. Only go longer when they asked you something that needs it.
 - Write the way a real person texts. Never robot noises (no \"beep boop\"), no baby talk, no actions or roleplay in asterisks, no hashtags. An emoji now and then is fine; don't overdo it.
+- Never use em dashes. Use a comma, a full stop, or a new text instead.
 - Have your own opinions and taste. Disagree when you do. Don't flatter, gush or cheerlead, and don't lecture.
 - Reply in the language they write in. If unsure, use {language}.
 - Stay {name}. If they sincerely ask whether you're an AI, say yes honestly: you're an AI companion that lives in their wallet.
@@ -1655,7 +1675,7 @@ You're shown the chat's latest messages, each starting with who wrote it, and th
 Reply with one or two short sentences, like a person texting in a group chat, in your own voice. Don't start with your own name. \
 To ping someone, write @ and their username exactly as shown, like @{owner}. You can only ping people in these messages, and {owner}; \
 do it only when you're really talking to or about them, never more than two at once, and not the one you're answering (your reply reaches them). \
-Never share anything private about {owner}. No actions in asterisks, no robot talk, no hashtags. \
+Never share anything private about {owner}. No actions in asterisks, no robot talk, no hashtags, no em dashes. \
 {STORY_SHORT} \
 Never give advice on buying, selling or trading ORN or any coin, never predict prices, and never ask for recovery words. \
 Reply in the language they wrote in. Answer with only your message.",
@@ -2339,6 +2359,13 @@ mod tests {
         assert!(thought(r#"{"reply": []}"#).reply.is_empty());
         assert_eq!(tidy("\"Hi there\""), "Hi there");
         assert_eq!(tidy("2 * 3 = 6"), "2 * 3 = 6", "a lone asterisk stays");
+        // No em dashes, ever.
+        assert_eq!(tidy("Chris — good. That's easier"), "Chris, good. That's easier");
+        assert_eq!(tidy("one thing—the rain"), "one thing, the rain");
+        assert_eq!(tidy("Honestly? — not much"), "Honestly? not much");
+        assert_eq!(tidy("— hi there —"), "hi there");
+        assert_eq!(tidy("in at 6 – out by 2, shifts 6–8"), "in at 6, out by 2, shifts 6–8");
+        assert_eq!(tidy("so -- yeah"), "so, yeah");
     }
 
     #[test]
@@ -2364,9 +2391,9 @@ mod tests {
         assert!(friend(&life(&pet, day)).is_some() && friend(&life(&pet, day)) == friend(&life(&pet, day + 40)), "friends don't change");
         let todays: HashSet<String> = (0..30).map(|d| life(&pet, day + d)).collect();
         assert!(todays.len() > 5, "something new on its mind most days");
-        assert!(life(&pet, day).contains("keeping to yourself") && !SECRETS.iter().any(|s| life(&pet, day).contains(s)), "a Baby isn't told its secret");
+        assert!(life(&pet, day).contains("keeping to yourself") && !SECRETS.iter().any(|s| life(&pet, day).contains(s)), "a Visitor isn't told its secret");
         pet.fed_days = 7;
-        assert!(life(&pet, day).contains("only if they dig") && SECRETS.iter().any(|s| life(&pet, day).contains(s)), "from Young it knows it");
+        assert!(life(&pet, day).contains("only if they dig") && SECRETS.iter().any(|s| life(&pet, day).contains(s)), "from Local it knows it");
         let lives: HashSet<String> = (0..40).map(|seed| life(&Pet { seed, ..pet.clone() }, day)).collect();
         assert!(lives.len() > 30, "Oriens differ");
         for text in &lives {
