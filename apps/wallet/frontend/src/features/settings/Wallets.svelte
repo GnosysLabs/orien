@@ -195,8 +195,8 @@
     <div class="line">
       <span class="glyph">{#if wallet?.icon}{wallet.icon}{:else}<Mark size={20}/>{/if}</span>
       <h3>{title}</h3>
-      {#if current}<small>{t('Current')}</small>{:else if !wallet}<small>{t('Profile only')}</small>{/if}
-      {#if links}<span class="status" class:linked>{#if linked}<BadgeCheck size={15}/>{/if}{status}</span>{/if}
+      {#if current}<small class="ui-chip">{t('Current')}</small>{:else if !wallet}<small class="ui-chip">{t('Profile only')}</small>{/if}
+      {#if links}<span class="status ui-chip" class:linked>{#if linked}<BadgeCheck size={15}/>{/if}{status}</span>{/if}
     </div>
     {@render addressLine('ORN', address)}
     {#if sol}{@render addressLine('SOL / USDC', sol)}{/if}
@@ -290,7 +290,7 @@
   h3 { font-size: 15px; }
   small, .status, .link { font-size: 12px; }
   .status { margin-left: auto; gap: 5px; }
-  .linked { color: var(--good); }
+  .linked { color: var(--good); background: color-mix(in srgb, var(--good) 12%, transparent); }
   .address { display: grid; grid-template-columns: 74px minmax(0,1fr) 28px; align-items: center; gap: 7px; font-size: 11.5px; }
   .line + .address, .actions, .feedback, .detail { margin-top: 10px; }
   code { font: 11.5px/1.55 ui-monospace, Menlo, monospace; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; color: var(--ink); }

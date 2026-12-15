@@ -370,14 +370,14 @@
         <button class="cell" aria-pressed={!look[slot]} onclick={() => bare(slot)}>
           <span class="sample">{#if who}<Sample {slot} name={who.name} picture={who.picture} load={f.picture} size={48} orien={sample(slot)}/>{/if}</span>
           <span class="label">{plain[slot]}</span>
-          <span class="state" class:have={!worn}>{worn ? t('Take off') : t('Wearing')}</span>
+          <span class="state ui-chip" class:have={!worn}>{worn ? t('Take off') : t('Wearing')}</span>
         </button>
         {#each held as item (item.id)}
           {@const gifted = sold.get(item.id)?.gift_from}
           <button class="cell" data-id={item.id} aria-pressed={(look[slot] ?? null) === item.id} onclick={() => pick(item)}>
             <span class="sample">{#if who}<Sample {item} name={who.name} picture={who.picture} load={f.picture} size={48} orien={sample(item.slot)}/>{/if}</span>
             <span class="label">{lookName(item.label)}</span>
-            <span class="state" class:have={worn === item.id || !!gifted}>{worn === item.id ? t('Wearing') : gifted ? format('Gift from {0}', gifted) : lookName(item.group)}</span>
+            <span class="state ui-chip" class:have={worn === item.id || !!gifted}>{worn === item.id ? t('Wearing') : gifted ? format('Gift from {0}', gifted) : lookName(item.group)}</span>
           </button>
         {/each}
       </div>
@@ -403,7 +403,7 @@
           </span>
           <span class="label">{lookName(item.label)}</span>
           {#if item.dates}<span class="state">{dates(item)}</span>{/if}
-          <span class="state" class:have={owns(item.id) || (!gift && shop?.free)}>{status(item)}</span>
+          <span class="state ui-chip" class:have={owns(item.id) || (!gift && shop?.free)}>{status(item)}</span>
         </button>
       {/each}
     </div>
@@ -421,15 +421,15 @@
 {#snippet tabRow(choose: (label: string) => void, cls: string)}
   <!-- All and Owned span every slot; a hairline sets them apart from the sections. -->
   <div class={cls} role="tablist">
-    <button role="tab" aria-selected={view === 'All'} onclick={() => choose('All')}>{lookName('All')}</button>
+    <button class="ui-chip" role="tab" aria-selected={view === 'All'} onclick={() => choose('All')}>{lookName('All')}</button>
     {#if !gift}
-      <button role="tab" aria-selected={view === OWNED} onclick={() => choose(OWNED)}>
+      <button class="ui-chip" role="tab" aria-selected={view === OWNED} onclick={() => choose(OWNED)}>
         {t('Owned')}{#if shop && !shop.free}<small>{numbers.format(mine.length)}</small>{/if}
       </button>
     {/if}
     <span class="split" aria-hidden="true"></span>
     {#each sections.map(s => s.label) as label}
-      <button role="tab" aria-selected={view === label} onclick={() => choose(label)}>{lookName(label)}</button>
+      <button class="ui-chip" role="tab" aria-selected={view === label} onclick={() => choose(label)}>{lookName(label)}</button>
     {/each}
   </div>
 {/snippet}
@@ -639,14 +639,13 @@
   .for > span { color: var(--dim); }
   .ask .field { width: 160px; padding: 5px 9px; }
   .gifting { gap: 6px; }
-  .tabs, .ptabs { display: flex; gap: 18px; border-bottom: 1px solid var(--stroke); position: sticky; top: 0; z-index: 2; background: var(--background);
+  .tabs, .ptabs { display: flex; gap: 6px; padding-block: 8px; border-bottom: 1px solid var(--stroke); position: sticky; top: 0; z-index: 2; background: var(--background);
     overflow-x: auto; scrollbar-width: none; }
   .tabs::-webkit-scrollbar, .ptabs::-webkit-scrollbar { display: none; }
   /* Room after the last tab when the row scrolls sideways on a phone. */
   .tabs::after, .ptabs::after { content: ''; flex: none; width: 1px; }
-  .tabs button, .ptabs button { flex: none; padding: 14px 2px 12px; font-weight: 520; font-size: 13px; color: var(--dim); border-bottom: 2px solid transparent; }
-  .tabs button[aria-selected=true], .ptabs button[aria-selected=true] { color: var(--ink); border-color: var(--accent); }
-  .tabs small, .ptabs small { margin-left: 6px; font-size: 11.5px; color: var(--quiet); font-variant-numeric: tabular-nums; }
+  .tabs button, .ptabs button { flex: none; }
+  .tabs small, .ptabs small { font-size: 11.5px; color: var(--quiet); font-variant-numeric: tabular-nums; }
   .split { flex: none; width: 1px; margin-block: 12px; background: var(--divider); }
   .note, .empty { margin: 0; padding-block: 16px; font-size: 12.5px; color: var(--dim); line-height: 1.45; }
   .note { margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); border-bottom: 1px solid var(--divider); }
@@ -663,7 +662,8 @@
   .sample { height: 64px; width: 100%; display: flex; align-items: center; margin-bottom: 4px; min-width: 0; }
   .label { font-size: 13px; font-weight: 550; color: var(--ink); }
   .state { font-size: 11.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
-  .state.have { color: var(--accent); }
+  .state.ui-chip { min-height: 21px; padding: 2px 7px; }
+  .state.have { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
   .title { display: flex; align-items: center; gap: 12px; padding-block: 18px 12px; border-bottom: 1px solid var(--divider); }
   .title .link { font-size: 12px; }
   .stage { position: relative; }
@@ -719,7 +719,6 @@
   @media (prefers-reduced-motion: reduce) { .burst { display: none; } .party section { animation: none; } }
   @media (max-width: 740px) {
     main { --gutter: 15px; }
-    .tabs { gap: 14px; }
     .grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
   }
 

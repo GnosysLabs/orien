@@ -338,8 +338,8 @@
   </div>
   <div class="body">
     <div class="kinds" role="group">
-      <button type="button" aria-pressed={kind === 'market'} onclick={() => setKind('market')}>{t('Market order')}</button>
-      <button type="button" aria-pressed={kind === 'limit'} onclick={() => setKind('limit')}>{t('Limit order')}</button>
+      <button class="ui-chip" type="button" aria-pressed={kind === 'market'} onclick={() => setKind('market')}>{t('Market order')}</button>
+      <button class="ui-chip" type="button" aria-pressed={kind === 'limit'} onclick={() => setKind('limit')}>{t('Limit order')}</button>
     </div>
 
     {#if buying && kind === 'market'}
@@ -398,7 +398,7 @@
   .sides button:hover, .sides button[aria-pressed=true], .kinds button:hover, .kinds button[aria-pressed=true] { color: var(--ink); }
   .sides button[aria-pressed=true]::after { content: ''; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--accent); }
   .body { display: flex; flex-direction: column; padding: 0 var(--gx) var(--gx); }
-  .kinds { gap: 18px; min-height: 40px; font-size: 12.5px; }
+  .kinds { flex-wrap: wrap; gap: 6px; padding-block: 8px; }
   .kinds button[aria-pressed=true] { font-weight: 560; }
   .field { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; border-top: 1px solid var(--divider); color: var(--dim); }
   .field input { flex: 1; min-width: 0; text-align: right; outline: none; color: var(--ink); font-size: 14px; font-weight: 500; }

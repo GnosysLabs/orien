@@ -66,7 +66,7 @@
   </dl>
   <div class="sections">
     {#each tabs as item}
-      <button aria-pressed={item === tab} onclick={() => { tab = item; limit = 50; }}>{t(item)}</button>
+      <button class="ui-chip" aria-pressed={item === tab} onclick={() => { tab = item; limit = 50; }}>{t(item)}</button>
     {/each}
     {#if rewards?.math}<span class="context">{rewards.math}</span>{/if}
   </div>
