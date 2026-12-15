@@ -442,6 +442,39 @@ pub fn run(host: &impl Host, generation: u64, owner: &str, request: Request) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn encrypted_wallet_upgrade_and_phrase_restore_preserve_addresses() {
+        use orien_net::phrase;
+        use orien_swap::solana::Keypair;
+
+        let root = std::env::temp_dir().join(format!("orien-upgrade-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let file = root.join("fixture");
+        let password = Some("disposable test fixture");
+        let original = Wallet::from_master_with_password(&file, [97; 32], 1, password).unwrap();
+        let owner = original.address().to_string();
+        let expected = Addresses::new(&original).unwrap();
+        let solana = |w: &Wallet| Keypair::from_secret(&w.solana_devnet_secret()).pubkey();
+
+        // Existing installations have an encrypted wallet but no chain cache.
+        let before = fs::read(&file).unwrap();
+        assert!(Addresses::load(&root, &owner).is_none());
+        let reopened = Wallet::open(&file, password).unwrap();
+        cache(&root, &reopened).unwrap();
+        assert!(fs::read(&file).unwrap() == before);
+        assert!(Addresses::load(&root, &owner).unwrap() == expected);
+
+        let words = original.phrase().unwrap().join(" ");
+        let restored =
+            Wallet::from_master(&root.join("restored"), phrase::from_words(&words).unwrap(), 1)
+                .unwrap();
+        assert!(original.address() == restored.address());
+        assert!(solana(&original) == solana(&restored));
+        assert!(Addresses::new(&restored).unwrap() == expected);
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn precision_and_restore() {
         assert_eq!(parse("0.000000000000000001", 18).unwrap(), 1);
