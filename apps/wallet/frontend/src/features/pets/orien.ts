@@ -2,6 +2,12 @@
 // keeps only the seed and the name; every app draws the same creature from
 // it. Never reorder or change the draws below: that would change how every
 // Orien already hatched looks. What it wears (outfits.ts) is drawn over it.
+//
+// The Market runs this file and outfits.ts too (types stripped, in
+// crates/market/src/pet_draw.js) to make each Orien's face its profile
+// picture, for wallets that can't draw Oriens (1.x, the iPhone and Android
+// apps). After changing either, run scripts/pet-faces.ts; tests/
+// pet-face.test.ts fails until you do.
 
 import { dress, type Outfit } from './outfits.ts';
 

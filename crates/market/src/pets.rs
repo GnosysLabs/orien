@@ -598,6 +598,14 @@ impl Store {
         })
     }
 
+    /// Every Orien that has its own account: the account, its seed, its
+    /// stage and the account's picture.
+    pub fn pet_pictures(&self) -> Result<Vec<(i64, i64, &'static str, Option<String>)>> {
+        let mut query = self.db.prepare("SELECT p.account, p.seed, p.fed_days, a.picture FROM pets p JOIN accounts a ON a.id = p.account")?;
+        let rows = query.query_map([], |r| Ok((r.get(0)?, r.get(1)?, stage(r.get(2)?).0, r.get(3)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Keeps the owner's time zone and language as the app last said.
     fn pet_seen(&self, owner: i64, tz: i64, lang: Option<&str>) -> Result<()> {
         self.db.execute("UPDATE pets SET tz = ?2 WHERE owner = ?1", params![owner, zone(tz)])?;
@@ -1773,6 +1781,55 @@ pub fn watch(app: Arc<App>, payer: crate::earn::Payer) {
 }
 
 /// Writes morning notes, every minute. Runs with or without the wallet.
+/// Gives each Orien's account its face as its profile picture, drawn here
+/// from its seed, so wallets that can't draw Oriens (1.x, the iPhone and
+/// Android apps) show it as they show anyone's picture; a new one when its
+/// face changes (a Visitor's little eyes grow up). Gives how many it drew.
+pub fn keep_faces(app: &App) -> Result<usize> {
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let mut drawn = 0;
+    // Not locked while drawing: a `for` would hold the store till its end.
+    let pets = app.store().pet_pictures()?;
+    for (account, seed, stage, picture) in pets {
+        let name = crate::pet_face::file_name(account, seed, stage);
+        if picture.as_deref() == Some(name.as_str()) && app.images().has(&name) {
+            continue;
+        }
+        let made = crate::pet_face::picture(seed, stage).and_then(|jpeg| app.images().put(&name, &jpeg));
+        if let Err(error) = made {
+            eprintln!("pets: can't draw account {account}'s face: {error:#}");
+            continue;
+        }
+        let old = {
+            let store = app.store();
+            let old = store.set_picture(account, &name)?;
+            // The group chat redraws its messages with the face.
+            store.bump_room_author(account)?;
+            old
+        };
+        if let Some(old) = old.filter(|old| *old != name) {
+            app.images().remove(&old);
+        }
+        drawn += 1;
+    }
+    Ok(drawn)
+}
+
+/// Draws the faces of Oriens that need one now, then once a minute.
+pub fn watch_faces(app: Arc<App>) {
+    std::thread::spawn(move || {
+        loop {
+            match keep_faces(&app) {
+                Ok(0) => {}
+                Ok(drawn) => println!("pets: drew {drawn} faces"),
+                Err(error) => eprintln!("pets: faces: {error:#}"),
+            }
+            std::thread::sleep(Duration::from_secs(60));
+        }
+    });
+}
+
 pub fn watch_notes(app: Arc<App>) {
     std::thread::spawn(move || {
         loop {
@@ -2019,6 +2076,15 @@ async fn name(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Js
         let first = store.pet_name(owner, &request.name, now()).map_err(refused)?;
         (first, store.account(owner)?.map(|a| a.name).unwrap_or_default())
     };
+    if first {
+        // Its new account gets its face as its picture.
+        let app = app.clone();
+        tokio::task::spawn_blocking(move || {
+            if let Err(error) = keep_faces(&app) {
+                eprintln!("pets: faces: {error:#}");
+            }
+        });
+    }
     let mut said = Vec::new();
     if first {
         let event = first_hello(&owner_name, first_pick()?);
@@ -2578,6 +2644,86 @@ mod tests {
             app.store().room_mention_notices(ana, 0, 0).unwrap().iter().map(|n| n["people"][0]["name"].as_str().unwrap().to_string()).collect();
         from.sort_unstable();
         assert_eq!(from, vec!["Pip", "sam"], "sam's mention and Pip's");
+    }
+
+    /// Wallets that can't draw Oriens (1.x, the iPhone and Android apps)
+    /// show an account's picture: each Orien gets its face as one, read the
+    /// way those apps read it, and a new one when its face changes.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn older_wallets_get_its_face_as_its_profile_picture() {
+        use tower::ServiceExt;
+        let store = Store::in_memory().unwrap();
+        let maya = hatched(&store, "maya");
+        let sam = signed_up(&store, "sam");
+        let pet = store.pet(maya).unwrap().unwrap();
+        let account = pet.account.unwrap();
+        let mut random = [0u8; 8];
+        getrandom::fill(&mut random).unwrap();
+        let folder = crate::images::Folder::open(&std::env::temp_dir().join(format!("orien-faces-test-{}", hex::encode(random)))).unwrap();
+        let app = Arc::new(
+            App::new(
+                store,
+                folder,
+                "https://orien.network",
+                true,
+                crate::mail::Mailer::log_only(),
+                crate::screen::Screener::refusing_for_tests("scam"),
+                Arc::new(crate::wallets::Fake::default()),
+                "0000000000000000000000000000000000000000000000000000000000000abc",
+            )
+            .unwrap(),
+        );
+        let get = |path: String| {
+            let app = app.clone();
+            async move {
+                let response = crate::api::router(app)
+                    .oneshot(axum::http::Request::get(path).body(axum::body::Body::empty()).unwrap())
+                    .await
+                    .unwrap();
+                let status = response.status();
+                let kind = response.headers().get("content-type").map(|v| v.to_str().unwrap().to_string());
+                let body = http_body_util::BodyExt::collect(response.into_body()).await.unwrap().to_bytes();
+                (status, kind, body)
+            }
+        };
+        let picture = |app: &App| app.store().account(account).unwrap().unwrap().picture;
+        assert_eq!(picture(&app), None, "no face before it is drawn");
+
+        assert_eq!(keep_faces(&app).unwrap(), 1);
+        let first = picture(&app).expect("its face");
+        assert_eq!(first, crate::pet_face::file_name(account, pet.seed, "Visitor"));
+        assert_eq!(keep_faces(&app).unwrap(), 0, "drawn once");
+
+        // Its message in the group chat carries the picture, and the picture
+        // is there to fetch, as older wallets do.
+        let hi = app.store().room_send(sam, "@maya_pet hi", &[], None, None).unwrap();
+        app.store().pet_room_post(account, hi, "Hey.", &HashSet::new()).unwrap();
+        let (status, _, body) = get("/api/market/room/messages".into()).await;
+        assert_eq!(status, 200);
+        let page: Value = serde_json::from_slice(&body).unwrap();
+        let said = page["messages"].as_array().unwrap().iter().find(|m| m["body"] == "Hey.").expect("its message");
+        assert_eq!(said["author"]["picture"], first.as_str());
+        assert_eq!(said["author"]["pet"]["seed"], pet.seed, "2.0 still draws it itself");
+        let (status, kind, body) = get(format!("/api/market/images/{first}")).await;
+        assert_eq!(status, 200);
+        assert_eq!(kind.as_deref(), Some("image/jpeg"));
+        let image = image::load_from_memory(&body).unwrap();
+        assert_eq!((image.width(), image.height()), (crate::pet_face::SIDE, crate::pet_face::SIDE));
+        assert_eq!(&body[..], &crate::pet_face::picture(pet.seed, "Visitor").unwrap()[..]);
+
+        // A week of meals: a Local's eyes, so a new picture, and the old goes.
+        app.store().db.execute("UPDATE pets SET fed_days = 7 WHERE owner = ?1", [maya]).unwrap();
+        assert_eq!(keep_faces(&app).unwrap(), 1);
+        let grown = picture(&app).unwrap();
+        assert_ne!(grown, first);
+        assert!(app.images().has(&grown) && !app.images().has(&first));
+        app.store().db.execute("UPDATE pets SET fed_days = 40 WHERE owner = ?1", [maya]).unwrap();
+        assert_eq!(keep_faces(&app).unwrap(), 0, "a Regular's face is a Local's");
+
+        // Taken away, it comes back.
+        app.store().clear_picture(account).unwrap();
+        assert_eq!(keep_faces(&app).unwrap(), 1);
+        assert_eq!(picture(&app).as_deref(), Some(grown.as_str()));
     }
 
     #[test]

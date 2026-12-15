@@ -549,6 +549,7 @@ async fn main() -> Result<()> {
         orien_market::wheel::watch(app.clone(), payer);
     }
     orien_market::pets::watch_notes(app.clone());
+    orien_market::pets::watch_faces(app.clone());
     if let Some(wallet) = &args.pets_wallet {
         let Some(program) = &args.orien else { anyhow::bail!("--pets-wallet needs --orien: it pays with it") };
         let home = args.pets_home.clone().unwrap_or_else(|| wallet.with_file_name("orien-pets-home"));

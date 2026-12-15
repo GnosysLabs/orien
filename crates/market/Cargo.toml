@@ -27,6 +27,11 @@ orien-ledger = { workspace = true, features = ["randomx"] }
 orien-swap = { path = "../swap" }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
+# Draws Oriens (the pets) from their seed for wallets that cannot draw them.
+resvg = { version = "0.51", default-features = false }
+# Runs the wallet's own drawing code (pet_draw.js) to draw them the same:
+# QuickJS, a small JavaScript engine.
+rquickjs = { version = "0.15", default-features = false, features = ["std"] }
 base64 = "0.22"
 borsh.workspace = true
 ureq = { version = "3", features = ["json"] }

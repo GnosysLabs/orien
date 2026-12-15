@@ -203,10 +203,28 @@ impl Folder {
         Ok(name)
     }
 
+    /// Saves a picture under a name of our own making (a "jpg"), whole or
+    /// not at all: one that is being fetched is never half written.
+    pub fn put(&self, name: &str, bytes: &[u8]) -> Result<()> {
+        anyhow::ensure!(Self::ours(name), "not a picture's name: {name}");
+        let part = self.dir.join(format!("{name}.part"));
+        std::fs::write(&part, bytes)?;
+        std::fs::rename(&part, self.dir.join(name))?;
+        Ok(())
+    }
+
+    /// Whether a picture of ours called `name` is kept.
+    pub fn has(&self, name: &str) -> bool {
+        Self::ours(name) && self.dir.join(name).is_file()
+    }
+
+    fn ours(name: &str) -> bool {
+        name.len() == 36 && (name.ends_with(".jpg") || name.ends_with(".gif")) && name[..32].bytes().all(|b| b.is_ascii_hexdigit())
+    }
+
     /// A saved picture, if `name` is one of ours.
     pub fn read(&self, name: &str) -> Option<Vec<u8>> {
-        let ours = name.len() == 36 && (name.ends_with(".jpg") || name.ends_with(".gif")) && name[..32].bytes().all(|b| b.is_ascii_hexdigit());
-        ours.then(|| std::fs::read(self.dir.join(name)).ok()).flatten()
+        Self::ours(name).then(|| std::fs::read(self.dir.join(name)).ok()).flatten()
     }
 
     /// A folder of its own beside this one, for pictures that are never

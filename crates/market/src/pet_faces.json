@@ -1,0 +1,1133 @@
+{
+ "about": "Made by apps/wallet/frontend/scripts/pet-faces.ts; the Market must draw the same.",
+ "cases": [
+  {
+   "seed": 678658038,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "4574c71721b6f015e791268d8bddf91626985133248993d4818073da336358ae"
+  },
+  {
+   "seed": 3631128567,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "6199fec547df0aaa30caa13439ae7b2f7d0786a01ed8db462e40fe2fa6de3197"
+  },
+  {
+   "seed": 1273073252,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "e56469cad8f3caf4b4cf69ce1427e81179a7fcab7910be93585d9147e0801a4c"
+  },
+  {
+   "seed": 2378451149,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "1fc80136a0644001cc2ff383b12cf6afd1b78ca80bb453fe12838a3fe5ad83a1"
+  },
+  {
+   "seed": 2253366658,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "93bda17e90516b126b672e848995dbc8ad9b32335aa3f089fa4f750cd7435c9f"
+  },
+  {
+   "seed": 2028160147,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "74024e3344102de4cad3eb39de49e6cbe54ee25c51afa33be0603fe71f48dbbd"
+  },
+  {
+   "seed": 341519568,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "c80574f6f869e31b5593e5fd3bb196a276344affcc8219a6b3d9ae0927079aa3"
+  },
+  {
+   "seed": 3948520649,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "2d505c8f3cd6b37706b26dde401ba1938b0441d6303b5539384c6108acb659b1"
+  },
+  {
+   "seed": 30840782,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "47eda2a8980b730690ad948649867c61c07f8ca14e85306c128018a42f43b8bf"
+  },
+  {
+   "seed": 3790837487,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "f50ea23ab0409eb357c37366012cb1c7dd2d298da7aa3d716298774c4cb6064e"
+  },
+  {
+   "seed": 3633202684,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "2656a51d7f90174264b645807263cd36044fbbb670ed78146d1f4dfaef3c8258"
+  },
+  {
+   "seed": 2865677445,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "9d23f256d1202c0178e0ae647b99293b6beb7e347dbbeacf591eb10988395e30"
+  },
+  {
+   "seed": 2110284506,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "f64e2b6d6696f244cee43042e0a9b96524097372de1b8c3407a88462bd1b28b3"
+  },
+  {
+   "seed": 1795994379,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "60923baeaf34e2ac7bce666e9372a6e892b4b7c7e4981ae22ac7b9c8d322443a"
+  },
+  {
+   "seed": 3094857192,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "b63c8e62e8a66f308c7aa28dcc6951b6e0fbed2483be378a55556e8b00563746"
+  },
+  {
+   "seed": 45884417,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "9407a081845ad3d77aa90c5331b001f7cb3884427f429eac66dc63c0dfc06da1"
+  },
+  {
+   "seed": 2530857638,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "7f52bc1fff0789c8f28019c5db8ab0e1f27d1966e1afa4a8d47a581e541e58db"
+  },
+  {
+   "seed": 2874242279,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "a5ff1adc9f2943a58162c8b326e8a1d66a63b7090b87d59fd6b08ce0585c9294"
+  },
+  {
+   "seed": 3572979860,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "7e9e9329dd839d5acf205a4e319e7fa7eb537a13219cf8b4ab33446e96c7b8cc"
+  },
+  {
+   "seed": 549846845,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "0aaa4bb00c9b007d40d0da1bc6b465287e0bfc5660e5bed1e2482f386132614e"
+  },
+  {
+   "seed": 775975730,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "e9568f6dd27145bd95fe53c2ba31cc2ccc05e470baad7a598feb09beb231472f"
+  },
+  {
+   "seed": 523663491,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "983ae8eed7fb1b09d1bc306245412d907436cdb9a72bd13e6e5322e72580ab47"
+  },
+  {
+   "seed": 1530620416,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "24e24a6f488bc660bba4df868528f17c980f57455fbb68e870faa39a0bc56a17"
+  },
+  {
+   "seed": 4002959929,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "27fe686d4cbe585665047c307d223c627e3cfbaccef1d36cd1fb2b2b35d3eb0a"
+  },
+  {
+   "seed": 285118590,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "98d558f3c76abf0af9144b20bf838aa4ea12765411912bb11a51b1c031c0729d"
+  },
+  {
+   "seed": 2346588639,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "aa056d8e3c41323ae6bf12b2dfed9c36bae06d8ec4493fd3802efeebb16dad13"
+  },
+  {
+   "seed": 3672974892,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "90378ffe6f135be08c63a8a345aa1832c0a4066c857bf368aa7af257a9e84a41"
+  },
+  {
+   "seed": 715315445,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "e31896ea7b4266e572dfef854f843aa49b6a1c26f32ac9719d6d71a33fc95973"
+  },
+  {
+   "seed": 3354343050,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "a0387868dbf287f95ea6ec6474c7bab52459e3d29902643a2ebd5b946c308eb0"
+  },
+  {
+   "seed": 1010070779,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "fe4cc50c3694c6328c017067947443ba5b4af7098c520e39184c38f3a8a3923b"
+  },
+  {
+   "seed": 3541858584,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "60269ecac6be64dd4bcce43fe71134a82a63900296ff340e15393d5234fe2f93"
+  },
+  {
+   "seed": 1351946097,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "13b2e8f34a5787c15e8a82dbf249d6f6538e38c76c1fbb5ffe05890ffd509f77"
+  },
+  {
+   "seed": 1553084758,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "545eef55032939af1fb7da15d7a7428270d848c3757c66421048b4cac154832c"
+  },
+  {
+   "seed": 4090193367,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "02ca472c2ba24cac26148677c826073339f2be1186e1026a0051878a3a4ea26e"
+  },
+  {
+   "seed": 569118404,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "6840a9635c063d834aa463bfe29a33c5600187172dab5ca23fc3461f39e25e37"
+  },
+  {
+   "seed": 2375692717,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "c0cc9676ddccf043580dab54a17f538948d4ecaf8752be6e87fe5cd1afcb06ae"
+  },
+  {
+   "seed": 2660764898,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "7265ff2fa5838202beab15080c1247c425e01b7b7886e6862d91e47facd77d7d"
+  },
+  {
+   "seed": 863406195,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "028afd05b0e3ebb5f6fe5609c1ec816a8f633bff8f843c583eb13a066374fb93"
+  },
+  {
+   "seed": 3271381808,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "ca8f167fc126b603a1684e0bccbc4e36e2f77ded15146bac5719e352a5fad4bd"
+  },
+  {
+   "seed": 3159702441,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "cf1a824ccb64b6494fc91f8146fa2b0f24a89745ac68ad1da47067595fe233a7"
+  },
+  {
+   "seed": 908989742,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "b0a5d1ee1366431aaca8deec155a817f6dd6c744f929dcce875e20e2526bf580"
+  },
+  {
+   "seed": 732379343,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "c457420404d2080be5afecc2ae4266204d9d81750f4f26eb2827d78f82084ee5"
+  },
+  {
+   "seed": 144470620,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "00b2d7cafcc9ef09ff144aab25bd0d7262b30c376ee8133b914241759589f86d"
+  },
+  {
+   "seed": 614263141,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "0c7965be425cace866accebed00838374905d5d9067f680c5032d632f5f3a541"
+  },
+  {
+   "seed": 2399819322,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "8e0914d9c652a5704fb6cf2b3659e53f72bb8736f24ca21cb14f3472345ee920"
+  },
+  {
+   "seed": 2022216427,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "cf4abcf4ea0343d11af171ec1efc661d72e8b399dfcc5e31b2b2801ea417013c"
+  },
+  {
+   "seed": 1001150536,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "1e66d33532bc40b49e2c458d2fdd2718049773abfc5cb45beeb8f288b74477e5"
+  },
+  {
+   "seed": 2063054561,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "a0179e722f9fe206bc414f76b165122cbc9f4ee9cd96546e5b5d527300c18549"
+  },
+  {
+   "seed": 1748474886,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "eb7cd1e93b9dfc6f4919f21ac366b6730d3ad2b3491afabc5c7e52a0481e6967"
+  },
+  {
+   "seed": 2212197063,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "1525a8d6c2bea32dc33424251bf63e3e75e166110f54cc1eedab8256ef5fcae0"
+  },
+  {
+   "seed": 1314042100,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "75ed70e12a410ebf03084f21d4839c0fc55fafd4289d1af3498c7a5ba48beb91"
+  },
+  {
+   "seed": 1540874269,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "0e67ea138aea1c11e7fc0f7c71e7da62e7f6fa334d17ec1c6742f0d22b26c03b"
+  },
+  {
+   "seed": 2493608594,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "ad7b98b81813420bdc33a0979c30daee916ab2e7049d7ca2226ab9d1882af326"
+  },
+  {
+   "seed": 680686691,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "ed4e1014251336d1c287945547d62492598f7b6c87d608a38e08c7c8e2bfe6ee"
+  },
+  {
+   "seed": 224651360,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "93df1bc44c0d4dec79717d5e8be1ccb10fb9375b4df26d6ab7ca6f1530579020"
+  },
+  {
+   "seed": 1050108185,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "d17025da6bbec78eba8ed042414061ab74e4c93d9875db2518b902fa655a361f"
+  },
+  {
+   "seed": 945825246,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "6b1b5da1f1c08965c60e50b6478f499718c835b7a4fb4ac40d58f27398ab2300"
+  },
+  {
+   "seed": 4096652223,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "2217496e772a5409d7e285791ad08d5dc4344775698fbac5f10bca062a2cfb6d"
+  },
+  {
+   "seed": 4237240972,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "78d5f1459ac3b0c42d9aa8b25e07a937ccc39cdb34bd0ece4b451d1b765d1133"
+  },
+  {
+   "seed": 2620650965,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "a75c0d337071294d9ae66d37cfa9ef3457ac628280623bf53293c671421c296f"
+  },
+  {
+   "seed": 2395259370,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "25c7e135292a826bdf2fc87816472b5949b08b61270d9ff9809e765625f22867"
+  },
+  {
+   "seed": 567807195,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "cacc076b2a3c7440382253c8211172d47d617b93f2f0632e7a5211cfb66d41f4"
+  },
+  {
+   "seed": 3377095544,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "8d8fb240f18845256fc4fba20e0a6af0cc7a519061bbc36a31c30e23683ebd6b"
+  },
+  {
+   "seed": 3318422097,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "a391d86e71cd2e73b6b762fa22b266fc1782ed5159896191f1e2874a5a851720"
+  },
+  {
+   "seed": 86315702,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "9ae80a1f2280c3c1fba88610fa47a39aad703c6978e43ade732cb8cd709a1fb1"
+  },
+  {
+   "seed": 725654455,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "7f660136fd95310a03bf80279e1600f1fb9540cb0f477e8ae282a8f49c8fbe74"
+  },
+  {
+   "seed": 8273700,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "d47eff1aacc74ddda695743bfff87aba862bbb9a091939ff8046c7455fb9b25e"
+  },
+  {
+   "seed": 2799045261,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "a7f02dbccca4f7f5afa0710fc6ced39f1fcf5a9701e3128e2612a775d5e0ebcd"
+  },
+  {
+   "seed": 912761922,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "33e2dbb49ec1e33352e8b8e4ac6576e73f0d76f2e19c6037b913bf110dd6d305"
+  },
+  {
+   "seed": 2335784019,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "9e353508a1a2524dc3e05aad380c90d2399b58e2a965fd103863275efeb2a3cd"
+  },
+  {
+   "seed": 1928472976,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "c383c8668bb2d038d2c313ef68983ad178377ae8bffa149a6e149c12d52f3a74"
+  },
+  {
+   "seed": 1864745609,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "9711e81208f8045bb8a064392f6fb5e5dc8891e57ef67169019c8cd3759bfd53"
+  },
+  {
+   "seed": 323994254,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "41a261bb5ad846461604f2175ab8fbcc2a053f7d279bc5b0d8cb17815223d6ce"
+  },
+  {
+   "seed": 236014255,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "ba489bd2a40f53927c6e53672b92f85c4132d1bbb83d65efd3c4983f3b3e6c7f"
+  },
+  {
+   "seed": 1954041532,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "b2fd058a36266b9da35f387c79487de72585d3182ca3e7016e7e474b84919c0a"
+  },
+  {
+   "seed": 3768516165,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "a6a53ba439439e4981e56dac7bd37f42a5881b47463fc5456c064adcb043461b"
+  },
+  {
+   "seed": 1133083034,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "eb59eb35f597156428634010e7ce3b195aef2ed8c8b0ab0e527c8d350753665c"
+  },
+  {
+   "seed": 3417432779,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "d3a611b42b21fefe9c5db699db704cc25b1e4f70f953395ff01a9d911b5b6d54"
+  },
+  {
+   "seed": 3789134504,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "f7d5ae23ccd283ab70eb654fa5ccc8389e960951c049aebdffbf4ff76bbb3e45"
+  },
+  {
+   "seed": 3166058945,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "07a00d6e77e4485d81488186959e4495e066d7f047eb167449625c6f910dc05c"
+  },
+  {
+   "seed": 2339738982,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "9a8b42d158df2a73659d0b93fef82a663381951ebf3b494a6b3c91aaa2171bcd"
+  },
+  {
+   "seed": 2809782439,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "acd1f651750f0efbecd74810a80cd094a064095ab4263a3dab9e99ddd6844979"
+  },
+  {
+   "seed": 2575415636,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "96b0e765b056b8ff70376b10f88b94fdf8cc0d68f8864a3ecdb977b2ac1c376b"
+  },
+  {
+   "seed": 2376839421,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "e3e914b844b9dedcd6d2b41e2efa9cbdf3ce7c8adbee800f0b43fd4ae74256a8"
+  },
+  {
+   "seed": 3266683378,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "b5967fb052a51d4c343a3b917febe25d32b6e7f97d399671756aa468d593dd92"
+  },
+  {
+   "seed": 4057587779,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "40ae9c732fbbbed777d384cbea22ff76856fa0a601b67bcb4cafd3d8a3526ea2"
+  },
+  {
+   "seed": 3538622144,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "95c74e40fad7161a9c9ff1ee83f10ee51de4ee985c0a9d9794b25baae82e69d6"
+  },
+  {
+   "seed": 3347537913,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "5ea423878730fe21497fdac932e89eb3a3ec276db2bfa21811eec3a95afb7317"
+  },
+  {
+   "seed": 2809654078,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "7bc6844a284c3390b03e5b2905b05ebcf526dd13299173938a194126814216b3"
+  },
+  {
+   "seed": 2276474271,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "2ad34f5d92030edfe9983c87c54b978ddc9cf763b0abb53dac59041d0bc2c900"
+  },
+  {
+   "seed": 2160778988,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "b22e3ad9eab6b9160428129957a9ad7fc18ed150dac005709b9c9586f9c1cb68"
+  },
+  {
+   "seed": 4241818293,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "1fb750794b3fce5e53a6359938710ee9ab5518b56df0c788fe0cb438d9b7698d"
+  },
+  {
+   "seed": 2592308554,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "1d3fa97ed1eaf0d753d7eb8174c4f9f7c88fb3754484ba6944869b3744acdcaf"
+  },
+  {
+   "seed": 2338657467,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "d93caa4e1e84dd9aa07388a3e2a6837e5427f6dcc22cdf77a35210ffc29229dc"
+  },
+  {
+   "seed": 2851929560,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "74d96eb459609d761e7009e337c9e4fb3ba3168bb85a88dccca382a6ddd0e1d5"
+  },
+  {
+   "seed": 2736788785,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "bcc8f7194a4846ef0fc485c7c8ddbc8f7331abc9d7164842c78fc50b997e553f"
+  },
+  {
+   "seed": 268706838,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "139efb03f9f2459a60619cda97d1a80e6475cd8ff09037bba732a76ec3f95a10"
+  },
+  {
+   "seed": 2479243671,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "8876140328c8aea4af82d814f84dec897ad57783b45fc9bab3a57e72ee465490"
+  },
+  {
+   "seed": 1697652612,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "5948fd808aaa586c43a08a48a55ef647f3a2005685e3c1a5805e164429f7373a"
+  },
+  {
+   "seed": 2737820525,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "374c4434c52c66c9ebac0dff5995899e93d443c9939bd43c1e1126f13b862e06"
+  },
+  {
+   "seed": 1091988386,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "875c88d1dec101f458f2bce4e6eb3ebd31b888184d83a842e8b4c20b9d350857"
+  },
+  {
+   "seed": 3970129971,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "2916c7c16a13ea13c3b0c115188790a9219d9d744eff505e90521b2e00c9c14d"
+  },
+  {
+   "seed": 3813781488,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "d6dffd99d90456bcae05596f01e871066e9fbc2f235561bbf5b2b452c3e5ff56"
+  },
+  {
+   "seed": 2969778537,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "13bee0ec8a44536e8ef4a5399c749636711e10e08febaec5733b68f08f19995d"
+  },
+  {
+   "seed": 1779671022,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "9fef83f59fbaf17bef4559e6faace85e32a9c4a8af8f8bd0f0c21d0ad7316f4c"
+  },
+  {
+   "seed": 1160367247,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "3232fb3d027384678aaff682e30a8ed341c1676db4ac592da5a33fbe7f7d3f67"
+  },
+  {
+   "seed": 3032079132,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "35a8abdddd88c549a38d9534af0daaf6a07ce981b4f8e113cfbe9e23b75809aa"
+  },
+  {
+   "seed": 663552805,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "8b4846aa6385b27d7400b331eb2b9aaed2ae3cb351fcac19e3c92a58c45db632"
+  },
+  {
+   "seed": 2711473402,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "9dc95888554c994a44f8173e25618760b9656c118dc3b296b3810e19a7b1f00b"
+  },
+  {
+   "seed": 3892355755,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "8bd88549ad068563c225122df098994f07bd938d478915728d57bdd01bceaebd"
+  },
+  {
+   "seed": 890735880,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "c1a1fb766d6c343c18587a4b494647945457cea9eee69780a66b326f297ca94d"
+  },
+  {
+   "seed": 3828329633,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "59563e3883751340dff6a662c605627583c79f6daf622aac55c3ac0034516c7b"
+  },
+  {
+   "seed": 342605510,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "6b0cd90d9d96efb1485e4af1c7d91746cc649a3b0bba2051ab91b7729a3a6399"
+  },
+  {
+   "seed": 1495580295,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "1fddf815a53a9bfe264efb26ab11265a18bb4812e3d7d08d24784c1c8061f38c"
+  },
+  {
+   "seed": 3390861748,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "7cf6e8f81ec56edaa222d0d3d57a0ea995e2f212b2dbcd978d7f6036d6263a3c"
+  },
+  {
+   "seed": 1576628701,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "1e6d854fa75b1cfd14e0886aadfc202ce182eea0f503e6fec1efada456e5d1c1"
+  },
+  {
+   "seed": 836043090,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "ef81af38f7310eced18245a466b58a9792d9f21896a8a4f91c95678b14edb404"
+  },
+  {
+   "seed": 4119116835,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "130581b3e3efc8b726703d7430171a2ab389151a20d3607d6efe1f6a035212b2"
+  },
+  {
+   "seed": 1625879840,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "03bec44f1a18fe888d326e1eb2387a6dc24d58d668a6483718f1c6637fded5db"
+  },
+  {
+   "seed": 4104146649,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "4b83c66792115cd6b4af8f6a5ddb540ef18e66f2a65715bc13501a81c5bd4bbe"
+  },
+  {
+   "seed": 0,
+   "stage": "Visitor",
+   "outfit": null,
+   "sha256": "9d904d8990bfccec11557c47aaa8d194ed346017a32dc8c74d8bba7b1f866488"
+  },
+  {
+   "seed": 1,
+   "stage": "Regular",
+   "outfit": null,
+   "sha256": "00d4291b18aa4065d852d0af4d95873d9119b689aacfe8a19b16d4a20d3e6825"
+  },
+  {
+   "seed": 7,
+   "stage": "Local",
+   "outfit": null,
+   "sha256": "68a7f5553401413c174d720e7f635e699338e906831feb9c1b2b23c6f8711533"
+  },
+  {
+   "seed": 4294967295,
+   "stage": "Legend",
+   "outfit": null,
+   "sha256": "d09da8a847dfef7e3ad071f75752db025b6747da9dd3e89b9aa55fe8f6859e33"
+  },
+  {
+   "seed": 678658038,
+   "stage": "Visitor",
+   "outfit": {
+    "hat": "hat-party"
+   },
+   "sha256": "d7a04cac2903963f6228d5ccd5c53a01058cbca55a87148f3b5dba5c24932cbb"
+  },
+  {
+   "seed": 2378451149,
+   "stage": "Regular",
+   "outfit": {
+    "hat": "hat-beanie"
+   },
+   "sha256": "d21775313b6fa6974ff1d944c1a718360a19026250bfa95a1b97889e40fc73fd"
+  },
+  {
+   "seed": 341519568,
+   "stage": "Local",
+   "outfit": {
+    "hat": "hat-flowers"
+   },
+   "sha256": "48cfa13a2be54678665ba9e069dd2f30b5392fad8408012cfbed99ef9bcf85af"
+  },
+  {
+   "seed": 3790837487,
+   "stage": "Legend",
+   "outfit": {
+    "hat": "hat-wizard"
+   },
+   "sha256": "f5fedeef358f3c669e08f62d1a3a9d3ac412392ee9b98bd15d507a32ef4a53e8"
+  },
+  {
+   "seed": 2110284506,
+   "stage": "Visitor",
+   "outfit": {
+    "hat": "hat-halo"
+   },
+   "sha256": "d25ece1dc552fdd92ba730d4e3ed55c78ae1183824f9a9f2d164939f6d6bae54"
+  },
+  {
+   "seed": 45884417,
+   "stage": "Regular",
+   "outfit": {
+    "hat": "hat-crown"
+   },
+   "sha256": "d6368f26d70f1f4070415fe17475aeed2e755d8c63cf47a643a58509203b7bf2"
+  },
+  {
+   "seed": 3572979860,
+   "stage": "Local",
+   "outfit": {
+    "face": "face-glasses"
+   },
+   "sha256": "52045810c1d4010292ebf069eba4787411220a38f8f655d4ec0c9a9922eb1650"
+  },
+  {
+   "seed": 523663491,
+   "stage": "Legend",
+   "outfit": {
+    "face": "face-mask"
+   },
+   "sha256": "d4d9c2280c13e5e75cec67a72bcdda1f28c0b6add4743684f7ba989380008d9e"
+  },
+  {
+   "seed": 285118590,
+   "stage": "Visitor",
+   "outfit": {
+    "face": "face-shades"
+   },
+   "sha256": "f61163cb1bd71730056ecf34b3ff9f5e3a9e4b4ae0dc13023c0aee33494bc2d2"
+  },
+  {
+   "seed": 715315445,
+   "stage": "Regular",
+   "outfit": {
+    "face": "face-stars"
+   },
+   "sha256": "7e239732baeb65894aa15f6e82628472b36b5166980719796f12fe6d259c1dba"
+  },
+  {
+   "seed": 3541858584,
+   "stage": "Local",
+   "outfit": {
+    "face": "face-monocle"
+   },
+   "sha256": "d6bd2309dd8c8520c7558cfd0951e358a4ed667c35eb960c91d21dc51f4afdf8"
+  },
+  {
+   "seed": 4090193367,
+   "stage": "Legend",
+   "outfit": {
+    "face": "face-visor"
+   },
+   "sha256": "350df76a1b080f8cf2c8b7490606bc852b297701a7923dd87d45aaf9d7f80fa1"
+  },
+  {
+   "seed": 2660764898,
+   "stage": "Visitor",
+   "outfit": {
+    "neck": "neck-bow"
+   },
+   "sha256": "722706db0f8f55f1290d9792cb66f220f957ce28f3a5e4dc48552621b6997031"
+  },
+  {
+   "seed": 3159702441,
+   "stage": "Regular",
+   "outfit": {
+    "neck": "neck-scarf"
+   },
+   "sha256": "422517f463a36d1fc7d276fc5c3d1371287f9ecf242056061fa3be168a63a452"
+  },
+  {
+   "seed": 144470620,
+   "stage": "Local",
+   "outfit": {
+    "neck": "neck-bell"
+   },
+   "sha256": "0164c614f34e778648c12238f95c8ae5cc8bde9df52d9bf2ffcddc7aa75bada6"
+  },
+  {
+   "seed": 2022216427,
+   "stage": "Legend",
+   "outfit": {
+    "neck": "neck-pearls"
+   },
+   "sha256": "60c0669913efec1a5a2a0e0bf10ea45e96b70ed1070c97650676077d4e4915f5"
+  },
+  {
+   "seed": 1748474886,
+   "stage": "Visitor",
+   "outfit": {
+    "neck": "neck-pendant"
+   },
+   "sha256": "65e6507cf7dea705d3ad57f3e2727cb20c125af4aa97480b719dca9610157173"
+  },
+  {
+   "seed": 1540874269,
+   "stage": "Regular",
+   "outfit": {
+    "neck": "neck-medal"
+   },
+   "sha256": "6f27941db06124f2c11c09eaef70fc2b88e863b0041b3b2e762d640f44fda283"
+  },
+  {
+   "seed": 224651360,
+   "stage": "Local",
+   "outfit": {
+    "back": "back-backpack"
+   },
+   "sha256": "93df1bc44c0d4dec79717d5e8be1ccb10fb9375b4df26d6ab7ca6f1530579020"
+  },
+  {
+   "seed": 4096652223,
+   "stage": "Legend",
+   "outfit": {
+    "back": "back-cape"
+   },
+   "sha256": "4768113ada6585cebc5e356c2d66ee5276c577be044b753cc6e899dc7f67a3a7"
+  },
+  {
+   "seed": 2395259370,
+   "stage": "Visitor",
+   "outfit": {
+    "back": "back-bat"
+   },
+   "sha256": "25c7e135292a826bdf2fc87816472b5949b08b61270d9ff9809e765625f22867"
+  },
+  {
+   "seed": 3318422097,
+   "stage": "Regular",
+   "outfit": {
+    "back": "back-fairy"
+   },
+   "sha256": "d831bb28c7ccae4aa06425a615a668c97f2d9a480fe405d83474de807cb8d811"
+  },
+  {
+   "seed": 8273700,
+   "stage": "Local",
+   "outfit": {
+    "back": "back-jetpack"
+   },
+   "sha256": "d47eff1aacc74ddda695743bfff87aba862bbb9a091939ff8046c7455fb9b25e"
+  },
+  {
+   "seed": 2335784019,
+   "stage": "Legend",
+   "outfit": {
+    "back": "back-feathers"
+   },
+   "sha256": "394e4446dc3185abcbe43c7eca7e3682e91cbeaf1f69b5568d46d20cc02de355"
+  },
+  {
+   "seed": 323994254,
+   "stage": "Visitor",
+   "outfit": {
+    "aura": "aura-notes"
+   },
+   "sha256": "41a261bb5ad846461604f2175ab8fbcc2a053f7d279bc5b0d8cb17815223d6ce"
+  },
+  {
+   "seed": 3768516165,
+   "stage": "Regular",
+   "outfit": {
+    "aura": "aura-hearts"
+   },
+   "sha256": "6e8a99e0137d6ce8f47326090606f79ca3ac7f0ce04d6a770a9cdac2b4de4dae"
+  },
+  {
+   "seed": 3789134504,
+   "stage": "Local",
+   "outfit": {
+    "aura": "aura-sparkles"
+   },
+   "sha256": "f7d5ae23ccd283ab70eb654fa5ccc8389e960951c049aebdffbf4ff76bbb3e45"
+  },
+  {
+   "seed": 2809782439,
+   "stage": "Legend",
+   "outfit": {
+    "aura": "aura-moon"
+   },
+   "sha256": "ba9e58ea161d9e83412b7e2a37a1ea845c94d4eb57d35bba9a9080a3538e101c"
+  },
+  {
+   "seed": 3266683378,
+   "stage": "Visitor",
+   "outfit": {
+    "aura": "aura-blocks"
+   },
+   "sha256": "b5967fb052a51d4c343a3b917febe25d32b6e7f97d399671756aa468d593dd92"
+  },
+  {
+   "seed": 3347537913,
+   "stage": "Regular",
+   "outfit": {
+    "aura": "aura-sunrays"
+   },
+   "sha256": "eb3f6d680ec72ef914c36754e681d3f207c7bd3ae2701708e1c5ea4d243155e9"
+  },
+  {
+   "seed": 3631128567,
+   "stage": "Local",
+   "outfit": {
+    "hat": "hat-party",
+    "face": "face-mask",
+    "neck": "neck-bell",
+    "back": "back-backpack",
+    "aura": "aura-notes"
+   },
+   "sha256": "ca395a7cf1f87a9d47db5002b6d300669752d27bbcdc2bb499dce698b56e0676"
+  },
+  {
+   "seed": 341519568,
+   "stage": "Legend",
+   "outfit": {
+    "hat": "hat-beanie",
+    "face": "face-shades",
+    "neck": "neck-pearls",
+    "back": "back-cape",
+    "aura": "aura-hearts"
+   },
+   "sha256": "17089f7899dd7110536ac757517371b63f12824d6ea6383ac2f72ec5caa1b513"
+  },
+  {
+   "seed": 2865677445,
+   "stage": "Visitor",
+   "outfit": {
+    "hat": "hat-flowers",
+    "face": "face-stars",
+    "neck": "neck-pendant",
+    "back": "back-bat",
+    "aura": "aura-sparkles"
+   },
+   "sha256": "26f870b866647725c333c623978a2be1e7bc9ebc82042db8b9eb8ae7d221a644"
+  },
+  {
+   "seed": 2530857638,
+   "stage": "Regular",
+   "outfit": {
+    "hat": "hat-wizard",
+    "face": "face-monocle",
+    "neck": "neck-medal",
+    "back": "back-fairy",
+    "aura": "aura-moon"
+   },
+   "sha256": "5fa6280def564aa5c3f8780c3c18b959e54d64457dd3693515fa1c45f7dd0b11"
+  },
+  {
+   "seed": 523663491,
+   "stage": "Local",
+   "outfit": {
+    "hat": "hat-halo",
+    "face": "face-visor",
+    "neck": "neck-bow",
+    "back": "back-jetpack",
+    "aura": "aura-blocks"
+   },
+   "sha256": "6be26c949b8d95d497dfd197462069471d950c8de853da6ebe8a483be9d3103c"
+  },
+  {
+   "seed": 3672974892,
+   "stage": "Legend",
+   "outfit": {
+    "hat": "hat-crown",
+    "face": "face-glasses",
+    "neck": "neck-scarf",
+    "back": "back-feathers",
+    "aura": "aura-sunrays"
+   },
+   "sha256": "db5a7ed93eca7b6bc1603f27a6a71f8ee497c4f6cf7575a4abdd7ff777a2c097"
+  },
+  {
+   "seed": 1351946097,
+   "stage": "Visitor",
+   "outfit": {
+    "hat": "hat-party",
+    "face": "face-mask",
+    "neck": "neck-bell",
+    "back": "back-backpack",
+    "aura": "aura-notes"
+   },
+   "sha256": "d193a15c752d78c2ad37b32500571661857c81cafddefb7cc40af1ee176381b5"
+  },
+  {
+   "seed": 2660764898,
+   "stage": "Regular",
+   "outfit": {
+    "hat": "hat-beanie",
+    "face": "face-shades",
+    "neck": "neck-pearls",
+    "back": "back-cape",
+    "aura": "aura-hearts"
+   },
+   "sha256": "6cd42f235566601cbb33fecbcfee05cde26b37679a0536653a892e7d12c23434"
+  },
+  {
+   "seed": 732379343,
+   "stage": "Local",
+   "outfit": {
+    "hat": "hat-flowers",
+    "face": "face-stars",
+    "neck": "neck-pendant",
+    "back": "back-bat",
+    "aura": "aura-sparkles"
+   },
+   "sha256": "1197732ff788537d1442782d9107473bfb6513f3e83a0863b2f055cd68e5b6ea"
+  },
+  {
+   "seed": 1001150536,
+   "stage": "Legend",
+   "outfit": {
+    "hat": "hat-wizard",
+    "face": "face-monocle",
+    "neck": "neck-medal",
+    "back": "back-fairy",
+    "aura": "aura-moon"
+   },
+   "sha256": "b3428f8be493e2b53ffc39d9a211b7ad04c3c5cfdf973050f6e8cbe77c66a0dd"
+  },
+  {
+   "seed": 1540874269,
+   "stage": "Visitor",
+   "outfit": {
+    "hat": "hat-halo",
+    "face": "face-visor",
+    "neck": "neck-bow",
+    "back": "back-jetpack",
+    "aura": "aura-blocks"
+   },
+   "sha256": "97c1918d21cf043e6cd0aeb00f6f1148dea6b29eaaef0143a932816a48a3e2d6"
+  },
+  {
+   "seed": 945825246,
+   "stage": "Regular",
+   "outfit": {
+    "hat": "hat-crown",
+    "face": "face-glasses",
+    "neck": "neck-scarf",
+    "back": "back-feathers",
+    "aura": "aura-sunrays"
+   },
+   "sha256": "a9f6c9b9c2e7048cb1edd5c9daacd43df30678f1aa3c1e4a682130ba785c1d69"
+  }
+ ]
+}

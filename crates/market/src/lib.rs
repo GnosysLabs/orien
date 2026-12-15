@@ -31,6 +31,7 @@ pub mod moderation;
 pub mod notices;
 pub mod pair;
 pub mod pets;
+pub mod pet_face;
 pub mod prices;
 pub mod proofs;
 mod sol_profile;
