@@ -131,7 +131,8 @@
     }
     void tick().then(() => {
       if (!frame || prompt?.id !== id || frame.contains(document.activeElement) && document.activeElement !== frame) return;
-      (frame.querySelector<HTMLElement>('[data-autofocus]') ?? frame.querySelector<HTMLElement>('.go:enabled') ?? frame).focus({ preventScroll: true });
+      // Never the button on the words to write down: a held Enter would skip them.
+      (frame.querySelector<HTMLElement>('[data-autofocus]') ?? frame).focus({ preventScroll: true });
     });
   });
 </script>
