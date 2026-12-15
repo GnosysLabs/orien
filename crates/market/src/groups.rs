@@ -812,10 +812,17 @@ pub struct NewMessage {
     #[serde(default)]
     pictures: Vec<String>,
     reply_to: Option<i64>,
+    #[serde(default)]
+    client_id: Option<String>,
 }
 
 async fn send(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(given): Json<NewMessage>) -> Result<Response, Failure> {
     let sender = app.signed_in(&headers)?;
+    let once = crate::once::client_id(&given.client_id);
+    app.sends.once(sender, once, &format!("g{id}"), send_once(app.clone(), sender, id, given)).await
+}
+
+async fn send_once(app: Arc<App>, sender: i64, id: i64, given: NewMessage) -> Result<Response, Failure> {
     // Photos were screened as they were uploaded; a GIF comes from KLIPY's
     // filtered search. Words are read first.
     if given.pictures.is_empty() && given.gif.is_none() {

@@ -537,6 +537,29 @@ async fn anyone_messages_anyone_by_name() {
 }
 
 #[tokio::test]
+async fn pressing_send_again_with_the_same_message_id_never_posts_twice() {
+    let market = Market::screened("stolen");
+    let maya = sign_in_for_tests(&market.app, "Maya");
+    let sam = sign_in_for_tests(&market.app, "Sam");
+    let path = "/api/market/users/maya/messages";
+    let first = json!({ "body": "Hi Maya", "client_id": "a1-b2" });
+    let (status, one) = market.ask("POST", path, Some(&sam), Some(first.clone())).await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, two) = market.ask("POST", path, Some(&sam), Some(first)).await;
+    assert_eq!((status, &two), (StatusCode::OK, &one), "the same answer again");
+    let conversation = one["conversation"].as_i64().unwrap();
+    let (_, read) = market.ask("GET", &format!("/api/market/conversations/{conversation}"), Some(&sam), None).await;
+    assert_eq!(read["messages"].as_array().unwrap().len(), 1, "posted once");
+    // A new id is a new message, and a refused one can be tried again.
+    let (_, three) = market.ask("POST", path, Some(&sam), Some(json!({ "body": "Hi again", "client_id": "c3" }))).await;
+    assert_ne!(three["message"]["id"], one["message"]["id"]);
+    let bad = json!({ "body": "Want some stolen accounts?", "client_id": "d4" });
+    assert_eq!(market.ask("POST", path, Some(&sam), Some(bad.clone())).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(market.ask("POST", path, Some(&sam), Some(bad)).await.0, StatusCode::BAD_REQUEST);
+    let _ = maya;
+}
+
+#[tokio::test]
 async fn a_seller_adds_pictures_to_a_listing() {
     let market = Market::screened("never");
     let maya = sign_in_for_tests(&market.app, "Maya");

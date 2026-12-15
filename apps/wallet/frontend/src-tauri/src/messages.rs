@@ -470,6 +470,14 @@ fn guard_words(body: &str) -> Result<()> {
     Ok(())
 }
 
+/// How long a message is sent again by itself while it can't get through.
+const RETRY_FOR: Duration = Duration::from_secs(5 * 60);
+
+/// A fresh id for one message, so the Market can tell a resend from a new message.
+fn message_id() -> String {
+    format!("{:016x}{:016x}", getrandom::u64().unwrap_or_default(), getrandom::u64().unwrap_or_default())
+}
+
 #[tauri::command]
 pub async fn send_text(
     app: AppHandle,
@@ -511,14 +519,28 @@ pub async fn send_text(
             }
         }
         still_current(&app, generation, &network)?;
-        let result = decode(
-            network
-                .request("POST", &path)
-                .send_json(json!({"body":body,"reply_to":reply_to,"gif":gif,"pictures":pictures})),
-            true,
-        );
-        still_current(&app, generation, &network)?;
-        let answer = result?;
+        // The message has an id of its own, so sending it again never posts
+        // it twice. While the Market can't be reached, or its content check
+        // is down, it is sent again by itself (the box stays in "sending")
+        // until it goes through, instead of failing.
+        let client_id = message_id();
+        let started = std::time::Instant::now();
+        let mut wait = Duration::from_secs(2);
+        let answer = loop {
+            let result = decode(
+                network.request("POST", &path).send_json(json!({"body":body,"reply_to":reply_to,"gif":gif,"pictures":pictures,"client_id":client_id})),
+                true,
+            );
+            still_current(&app, generation, &network)?;
+            match result {
+                Err("unconfirmed") if started.elapsed() < RETRY_FOR => {
+                    std::thread::sleep(wait);
+                    wait = (wait * 2).min(Duration::from_secs(15));
+                    still_current(&app, generation, &network)?;
+                }
+                other => break other?,
+            }
+        };
         let (id, conversation) = match chat {
             Chat::Direct { .. } | Chat::Person { .. } => (
                 answer["message"]["id"].as_u64(),
