@@ -175,7 +175,7 @@
   .row.offset { padding-left: 57px; min-height: 62px; }
   .row:hover { background: var(--surface); }
   .row[aria-current] { background: var(--selected); }
-  .row[aria-current] :global(span[aria-hidden=true]:not(.room)) { background: var(--surface); }
+  .row[aria-current] :global(span[aria-hidden=true]:not(.room, .pet, .creature)) { background: var(--surface); }
   .info { min-width: 0; flex: 1; }
   .info > span { justify-content: space-between; gap: 5px; }
   .info > span + span { margin-top: 4px; }

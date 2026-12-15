@@ -194,7 +194,7 @@
 </script>
 
 {#snippet face(size = 30)}
-  {#if pet}<Orien seed={pet.seed} stage={pet.stage} mood={pet.mood} close {size}/>{:else}<Orien {size} egg="still"/>{/if}
+  {#if pet}<Orien seed={pet.seed} stage={pet.stage} mood={pet.mood} close {size}/>{:else}<Orien size={size * 120 / 150} egg="still"/>{/if}
 {/snippet}
 
 {#snippet panel(p: Pet)}
@@ -371,12 +371,16 @@
   .heading { padding: 0 22px; min-height: 65px; border-bottom: 1px solid var(--stroke); }
   .who { flex: 1; min-width: 0; }
   .who > span:last-child { min-width: 0; }
-  .avatar { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--selected); overflow: hidden; flex: none; }
+  /* The egg or the Orien stands free at full size, no circle. */
+  .avatar { display: grid; place-items: center; width: 34px; height: 34px; flex: none; }
   .who strong, .who small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .who strong { font-size: 14px; letter-spacing: -.018em; font-weight: 550; }
   small, .dim { font-size: 11.5px; color: var(--dim); }
-  .center { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  /* Centred, but a short window scrolls from the top instead of cutting off the egg. */
+  .center { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: center;
     gap: 12px; padding: 30px clamp(22px, 4vw, 56px); text-align: center; }
+  .center > :global(:first-child) { margin-top: auto; }
+  .center > :global(:last-child) { margin-bottom: auto; }
   .center h2 { font-size: 22px; font-weight: 600; letter-spacing: -.03em; margin: 4px 0 0; }
   .lead { max-width: 430px; color: var(--quiet); font-size: 13.5px; line-height: 1.55; margin: 0; }
   /* Three facts in a column of hairlines, edge to edge across it. */
