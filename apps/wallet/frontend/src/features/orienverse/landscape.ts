@@ -8,8 +8,10 @@ type Pair = [number, number];
 export function landscape(map: Layout, world: World) {
   const { paths, buildings, nodes, towns, ducks, homes } = map;
   const residents = new Map(world.residents.map((r) => [homes[(r.plot - 1) % size]!, r]));
-  const land = layer(W, H),
-    { box, line, disk } = paint(land);
+  // Three samples per world unit keep the entire district under 4096px wide.
+  const detail = 3;
+  const land = layer(W * detail, H * detail),
+    { box, line, disk } = paint(land, detail);
   const smokes: Pair[] = [],
     mills: Pair[] = [],
     blooms: Pair[] = [],
@@ -27,20 +29,28 @@ export function landscape(map: Layout, world: World) {
     disk(x, y, r(29) + 4, r(15) + 2, pick(['#86c454', '#85c254', '#96cd5a', '#9bce5a', '#8cc658']));
   }
   function flower(x: number, y: number, c: string) {
-    box(x, y, 1, 3, leaf);
-    box(x - 1, y + 1, 1, 1, leaf);
-    box(x - 1, y - 1, 3, 2, c);
-    box(x, y - 2, 1, 2, c);
-    box(x, y, 1, 1, '#ffb93f');
+    box(x + 1 / 3, y, 1 / 3, 3, leaf);
+    line(x - 2 / 3, y + 1, x, y + 5 / 3, leaf, 2 / 3);
+    line(x + 1 / 3, y + 2, x + 1, y + 4 / 3, '#4a983c', 2 / 3);
+    for (const [dx, dy] of [
+      [0, -1],
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+    ] as const)
+      disk(x + dx, y + dy - 2 / 3, 0.15, 0.15, c);
+    box(x, y - 1, 1, 1, '#ffb93f');
+    box(x, y - 1, 2 / 3, 1 / 3, cream);
   }
   for (let i = 0; i < 34000; i++) {
     let x = r(W),
       y = r(H),
       c = pick(['#72b553', '#bddd68', '#aedf64', '#72b553', '#5fa14c']);
-    box(x, y, r(3) + 1, 1, c);
+    const blade = r(3) + 1;
+    box(x, y, blade, 2 / 3, c);
     if (r(5) === 0) {
-      box(x, y - 1, 1, 2, c);
-      box(x + 2, y - 1, 1, 1, c);
+      line(x + 2 / 3, y, x, y - 1, c, 2 / 3);
+      line(x + blade - 1, y, x + blade - 1 / 3, y - 4 / 3, c, 2 / 3);
     }
     if (i < 1300) {
       let hue = pick(['#ffffcb', '#ffe76b', '#ff96a1', '#f9efb2', '#b8adff']);
@@ -48,21 +58,32 @@ export function landscape(map: Layout, world: World) {
     }
   }
   for (let y = 0; y < H; y++) {
-    let a = river(y),
-      b = width(y) + r(3) * 0.55;
-    for (let [n, c] of [
-      [6, '#71af52'],
-      [4, '#538a4c'],
-      [3, '#a2734e'],
-      [1, '#e5ad67'],
-      [0, '#88dfbb'],
-      [-2, '#4fc9bc'],
-      [-5, '#30adc1'],
-      [-10, '#2399b9'],
-    ] as const)
-      box(a - b - n, y, 2 * (b + n), 1, c);
+    const ripple = r(3) * 0.55;
+    for (let row = 0; row < detail; row++) {
+      const v = y + row / detail,
+        a = river(v),
+        b = width(v) + ripple;
+      for (let [n, c] of [
+        [6, '#71af52'],
+        [4, '#538a4c'],
+        [3, '#a2734e'],
+        [1, '#e5ad67'],
+        [0, '#88dfbb'],
+        [-2, '#4fc9bc'],
+        [-5, '#30adc1'],
+        [-10, '#2399b9'],
+      ] as const)
+        box(a - b - n, v, 2 * (b + n), 1 / detail, c);
+    }
+    const a = river(y),
+      b = width(y) + ripple;
     for (let i = 0; i < 3; i++) box(a - b + r(2 * b - 8) + 2, y, r(7) + 1, 1, pick(['#56c8cd', '#3ab9bf', '#259db3']));
-    if (r(4) === 0) sparkles.push([a + r(38) - 19, y, r(100)]);
+    if (r(4) === 0) {
+      const x = a + r(38) - 19,
+        phase = r(100);
+      if (!Y.some((bridge) => abs(y - bridge) < 17 || (x < a + 9 && abs(y - bridge - 46) < 15)))
+        sparkles.push([x, y, phase]);
+    }
   }
   for (let i = 0; i < 180; i++) {
     let y = r(H),
@@ -71,6 +92,8 @@ export function landscape(map: Layout, world: World) {
     box(x - 2, y - 1, 4, 1, '#99ce54');
     if (!r(4)) flower(x, y - 2, '#ffa3bc');
   }
+  // Fill all of the paths over their borders so intersections join cleanly.
+  const pathFill: [number, number, number, number][] = [];
   function road(a: Place, b: Place, w: number) {
     let length = hypot(b.x - a.x, b.y - a.y);
     for (let t = 0; t < length; t += 2) {
@@ -82,10 +105,11 @@ export function landscape(map: Layout, world: World) {
     for (let t = 0; t < length; t++) {
       let x = a.x + ((b.x - a.x) * t) / length,
         y = a.y + ((b.y - a.y) * t) / length;
-      if (!water(x, y, w + 2)) disk(x, y, w + r(2) - 1, w - 2 + r(2), '#f2cf84');
+      if (!water(x, y, w + 2)) pathFill.push([x, y, w + r(2) - 1, w - 2 + r(2)]);
     }
   }
   paths.forEach((v) => road(...v));
+  for (const spot of pathFill) disk(...spot, '#f2cf84');
   for (let [a, b, w] of paths)
     for (let i = 0; i < hypot(a.x - b.x, a.y - b.y); i++) {
       let k = random(),
@@ -109,6 +133,10 @@ export function landscape(map: Layout, world: World) {
     for (let i = 0; i < n; i += 5) {
       box(x + i, y - 9, 4, 19, pick(['#ca7a47', '#b76b44', '#db9050']));
       box(x + i, y - 9, 1, 19, '#ffbc67');
+      for (const dy of [-7, 7]) {
+        box(x + i + 2, y + dy, 1, 1, bark);
+        box(x + i + 2, y + dy, 2 / 3, 1 / 3, lite);
+      }
       box(x + i + 2, y - 6 + r(9), 1, 4, '#a45c40');
     }
     if (bridge) {
@@ -165,6 +193,10 @@ export function landscape(map: Layout, world: World) {
     box(x - 4, y - 5, 8, 10, '#534463');
     box(x - 4, y - 4, 8, 8, '#ffb447');
     box(x - 3, y - 4, 6, 6, cream);
+    for (const dx of [-4, 1]) {
+      line(x + dx, y - 2, x + dx + 2, y - 4, '#fff7cd', 2 / 3);
+      line(x + dx, y + 3, x + dx + 2, y + 1, '#ffdb7d', 2 / 3);
+    }
     box(x - 1, y - 6, 2, 11, wood);
     box(x - 5, y - 1, 10, 1, wood);
     box(x - 7, y + 5, 14, 2, bark);
@@ -216,6 +248,17 @@ export function landscape(map: Layout, world: World) {
     box(x - 5, y - 14, 10, 14, wood);
     box(x - 5, y - 14, 10, 3, bark);
     box(x + 2, y - 7, 2, 2, lite);
+    for (let i = -3; i <= 3; i += 2) {
+      box(x + i, y - 11, 1 / 3, 11, '#8c483a');
+      box(x + i + 1 / 3, y - 11, 1 / 3, 11, '#d68e53');
+    }
+    for (const dy of [-10, -3]) {
+      box(x - 5, y + dy, 2, 1, bark);
+      box(x - 4, y + dy, 1 / 3, 1 / 3, cream);
+    }
+    disk(x + 2.5, y - 6, 0.8, 0.8, bark);
+    disk(x + 2.5, y - 6.3, 0.45, 0.45, lite);
+    box(x + 2.5, y - 6.6, 2 / 3, 2 / 3, cream);
     for (let i of [-1, 1]) windowpane(x + i * (mill ? 13 : 16), y - 12);
     let h = mill ? 34 : 22;
     if (!mill) {
@@ -223,21 +266,29 @@ export function landscape(map: Layout, world: World) {
       box(x + 11, y - 47, 5, 19, '#c37857');
       box(x + 9, y - 49, 10, 4, ink);
       box(x + 10, y - 48, 8, 2, '#e59b66');
+      for (let i = 0; i < 4; i++) {
+        box(x + 11, y - 45 + i * 3, 5, 1 / 3, '#944a38');
+        box(x + 12 + (i % 2) * 2, y - 45 + i * 3, 1 / 3, 3, '#944a38');
+      }
       smokes.push([x + 14, y - 49]);
     }
     let by = y - 21;
     box(x - w - 5, by, 2 * w + 10, 3, ink);
-    for (let i = 0; i < h; i++) {
-      let hw = rnd((w + 5) * (1 - (i / h) * (mill ? 0.92 : 0.61)));
-      box(x - hw - 1, by - i, 2 * hw + 3, 1, ink);
-      box(x - hw + 1, by - i, 2 * hw - 1, 1, i % 5 === 0 ? edge : i % 5 === 1 ? dark : mid);
-      if (i % 5 === 2)
-        for (let j = -hw + 2; j < hw - 4; j += 6) {
-          box(x + j, by - i, 1, 3, dark);
-          box(x + j + 1, by - i, 3, 1, lit);
-        }
-      box(x - hw, by - i, 2, 1, lit);
-      box(x + hw - 2, by - i, 3, 1, dark);
+    for (let row = 0; row < h * detail; row++) {
+      const i = row / detail,
+        yy = by - i,
+        step = 1 / detail;
+      const hw = (w + 5) * (1 - (i / h) * (mill ? 0.92 : 0.61));
+      const band = i % 5;
+      box(x - hw - 1, yy, 2 * hw + 3, step, ink);
+      box(x - hw + 1, yy, 2 * hw - 1, step, band < 1 ? edge : band < 2 ? dark : mid);
+      for (let j = -w + (Math.floor(i / 5) % 2) * 3; j < hw - 3; j += 6) {
+        if (j < -hw + 2) continue;
+        if (band >= 1) box(x + j, yy, 2 / 3, step, dark);
+        if (band >= 2 && band < 3) box(x + j + 2 / 3, yy, Math.min(4, hw - j - 2), step, lit);
+      }
+      box(x - hw, yy, 2, step, lit);
+      box(x + hw - 2, yy, 3, step, dark);
     }
     if (!mill) {
       box(x - 12, by - h - 1, 25, 3, edge);
@@ -245,13 +296,13 @@ export function landscape(map: Layout, world: World) {
       box(x - 8, by - 5, 16, 9, bark);
       box(x - 7, by - 6, 14, 9, '#e7b36f');
       windowpane(x, by - 4);
-      for (let i = 0; i < 12; i++) {
-        let k = 11 - i,
-          yy = by - 8 - i;
-        box(x - k - 2, yy, 2 * k + 5, 1, ink);
-        box(x - k, yy, 2 * k + 1, 1, i % 3 ? lite : wood);
-        box(x - k - 1, yy, 2, 1, lit);
-        box(x + k, yy, 2, 1, dark);
+      for (let i = 0; i <= 11 * detail; i++) {
+        let k = 11 - i / detail,
+          yy = by - 8 - i / detail;
+        box(x - k - 2, yy, 2 * k + 5, 1 / detail, ink);
+        box(x - k, yy, 2 * k + 1, 1 / detail, i % (3 * detail) >= detail ? lite : wood);
+        box(x - k - 1, yy, 2, 1 / detail, lit);
+        box(x + k, yy, 2, 1 / detail, dark);
       }
       disk(x, by - 11, 3, 3, bark);
       disk(x, by - 11, 2, 2, cream);
@@ -299,7 +350,8 @@ export function landscape(map: Layout, world: World) {
     box(x - 5, y - 13, 11, 6, bark);
     box(x - 4, y - 12, 9, 4, lite);
     box(x - 2, y - 11, 4, 1, wood);
-    box(x + 1, y - 10, 2, 1, wood);
+    line(x + 1, y - 12, x + 2.5, y - 10.5, wood, 2 / 3);
+    line(x + 1, y - 9, x + 2.5, y - 10.5, wood, 2 / 3);
   }
   for (let row of towns) for (let a of row) post(a.x + 14, a.y + 15);
   function tree(x: number, y: number, k: number) {
@@ -399,7 +451,9 @@ export function landscape(map: Layout, world: World) {
     box(x - 1, y - 7, 2, 8, bark);
     box(x - 4, y - 10, 8, 6, ink);
     box(x - 3, y - 9, 6, 4, color);
-    box(x - 2, y - 9, 3, 1, cream);
+    box(x - 2, y - 9, 4, 1, cream);
+    box(x - 2, y - 8, 4, 1 / 3, ink);
+    box(x - 1, y - 7, 2, 1 / 3, bark);
     box(x + 2, y - 12, 1, 5, bark);
     box(x + 2, y - 12, 3, 2, red);
   }

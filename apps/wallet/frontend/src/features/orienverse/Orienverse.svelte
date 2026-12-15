@@ -10,11 +10,17 @@
   import Close from '@lucide/svelte/icons/x';
   import { display } from '../../preferences.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
+  import Avatar from '../messages/Avatar.svelte';
+  import Name from '../looks/Name.svelte';
+  import Effect from '../looks/Effect.svelte';
+  import Rain from '../looks/Rain.svelte';
+  import { bubbleOf, effectOf } from '../looks/looks.ts';
   import Orien from '../pets/Orien.svelte';
   import { districtOf, size, type World } from './world.ts';
   import { scene, type Selection } from './scene.ts';
 
-  let { read, viewer, menu, banner, signIn, adopt, exit }: {
+  let { read, picture, viewer, menu, banner, signIn, adopt, exit }: {
+    picture?: Messenger['picture'];
     read: NonNullable<Messenger['world']>; viewer?: number; menu: Snippet;
     banner?: Snippet<[boolean?, boolean?]>; signIn: () => void; adopt: () => void; exit: () => void;
   } = $props();
@@ -136,11 +142,27 @@
       {#if selected}
         {@const pet = selected.resident}
         <div class="hud resident" class:hint={!selected.focused} aria-live="polite">
-          <Orien seed={pet.seed} stage={pet.stage} outfit={pet.outfit} size={54} portrait/>
-          <div class="description">
-            <strong>{pet.name || 'Orien'}</strong>
-            <span>{selected.activity === 'Visiting with {0}' ? format('Visiting with {0}', selected.friend || t('another Orien')) : tr(selected.activity)}</span>
+          <div class="pet">
+            <Orien seed={pet.seed} stage={pet.stage} outfit={pet.outfit} size={54} portrait/>
+            <div class="description">
+              <strong>{pet.name || 'Orien'}</strong>
+              <span>{selected.activity === 'Visiting with {0}' ? format('Visiting with {0}', selected.friend || t('another Orien')) : tr(selected.activity)}</span>
+            </div>
           </div>
+          {#if pet.owner}
+            {@const owner = pet.owner}
+            {@const effect = effectOf(owner.look)}
+            {@const skin = bubbleOf(owner.look)}
+            <div class="owner {skin?.class ?? ''}" style={skin?.style} class:plain={!skin}>
+              {#if skin?.rain}<Rain cell={10} under/>{/if}
+              {#if effect}<Effect item={effect} dense={0.45}/>{/if}
+              <Avatar name={owner.name} file={owner.picture} load={picture} look={owner.look} size={42}/>
+              <div class="identity">
+                <small>{t('Owner')}</small>
+                <Name name={'@' + owner.name} look={owner.look} sign={19}/>
+              </div>
+            </div>
+          {/if}
           {#if selected.focused}
             <button class="jump" onclick={() => current?.select({ plot: pet.plot, home: !selected?.home })}>
               {#if selected.home}<Locate size={15}/>{t('Follow')}{:else}<House size={15}/>{t('See home')}{/if}
@@ -187,14 +209,20 @@
   .tools { right: 18px; bottom: 18px; padding: 4px; gap: 2px; }
   .tools button { color: var(--ink); }
   .status { top: 50%; left: 50%; transform: translate(-50%,-50%); padding: 12px 18px; }
-  .resident { left: 18px; bottom: 18px; padding: 6px 10px; max-width: calc(100% - 190px); }
+  .resident { left: 18px; bottom: 18px; padding: 6px 10px; max-width: calc(100% - 190px); flex-wrap: wrap; }
   .hint { pointer-events: none; }
+  .pet, .owner { display: flex; align-items: center; min-width: 0; gap: 9px; }
+  .pet { padding-right: 5px; }
+  .owner { position: relative; border-radius: 10px; padding: 6px 12px; }
+  .owner.plain { border-inline-start: 1px solid var(--stroke); border-radius: 0; padding-inline-start: 16px; }
+  .identity { position: relative; display: flex; flex-direction: column; align-items: flex-start; min-width: 0; font-size: 14px; font-weight: 600; }
+  .identity small { color: var(--dim); font-weight: 450; }
   .description { display: grid; gap: 3px; min-width: 0; }
   .description strong, .description span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .description span { color: var(--dim); font-size: 12px; }
   .jump { gap: 6px; padding: 8px; border-radius: 8px; white-space: nowrap; }
   .jump:hover { background: var(--stroke); }
-  @container (max-width: 590px) {
-    .resident { bottom: 78px; max-width: calc(100% - 36px); flex-wrap: wrap; }
+  @container (max-width: 780px) {
+    .resident { bottom: 78px; max-width: calc(100% - 36px); }
   }
 </style>

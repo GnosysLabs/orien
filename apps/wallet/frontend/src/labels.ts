@@ -631,7 +631,7 @@ export const labels = [
   'No hat', 'Nothing on its face', 'Nothing round its neck', 'Nothing on its back', 'No aura', 'Dress {0}', '{0} has on: {1}.',
   'Outfit', 'Nothing on yet', 'Dress', 'Shown on a sample Orien. Adopt your own in Messages to dress it.',
   'Outfits are worn by your Orien.',
-  'Find My Orien', 'Neighborhood', 'See home', 'Orienverse is unavailable right now.',
+  'Find My Orien', 'Neighborhood', 'See home', 'Owner', 'Orienverse is unavailable right now.',
   'No Oriens live here yet.', 'Zoom out', 'Zoom in', 'Return to live view', 'Pause view',
   'Home now', 'Away', 'At home', 'Heading home', 'Out for a walk', 'Watering seedlings',
   'Picking daisies', 'Fishing', 'Choosing a peach', 'Visiting the mill', 'Picking up bread',

@@ -1,6 +1,6 @@
 import { layout, journeys, river, limit, H, W, type World, type Resident, type Point, type Walker } from './world.ts';
 import { landscape } from './landscape.ts';
-import { layer, paint, ink, bark, lite, wood, cream } from './paint.ts';
+import { paint, ink, bark, lite, wood, cream } from './paint.ts';
 import { prepare, spritePainter, type Coat } from './sprites.ts';
 
 const { min, max, sin, cos, round: rnd, floor, PI, hypot, abs } = Math;
@@ -20,13 +20,12 @@ const activities = {
 };
 
 export function scene(cv: HTMLCanvasElement, world: World, update: (selected: Selection | null) => void) {
-  const screen = cv.getContext('2d')!;
+  const g = cv.getContext('2d', { alpha: false })!;
   const map = layout(world.district),
     sample = journeys(map, world.residents);
   const { land, smokes, mills, sparkles, blooms, ducks, lights } = landscape(map, world);
-  const view = layer(1, 1),
-    g = view,
-    { box, line, disk } = paint(g);
+  const pen = paint(g);
+  const { box, line, disk, pixel } = pen;
   let disposed = false,
     dirty = true;
   const coats = new Map<number, Coat>();
@@ -37,10 +36,10 @@ export function scene(cv: HTMLCanvasElement, world: World, update: (selected: Se
         dirty = true;
       }),
     );
-  const sprite = spritePainter(g, coats);
+  const sprite = spritePainter(g, coats, pen);
   let people: Walker[] = [];
   let focus: Target | null = null,
-    hover: Target | null = null,
+    pointer: Point | null = null,
     previous = '';
   // Frame both riverbank cottages. In a brand-new neighborhood, open
   // near its first resident even if they've walked out of town.
@@ -54,34 +53,53 @@ export function scene(cv: HTMLCanvasElement, world: World, update: (selected: Se
     originX = 0,
     originY = 0,
     zoom = 1,
-    unit = 2,
+    ratio = 1,
     frame = 0,
     clock = -100;
   let offset = world.time - performance.now(),
     freeze: number | undefined;
   const now = () => freeze ?? (performance.now() + offset) / 1000;
   function resize() {
-    vw = cv.clientWidth;
-    vh = cv.clientHeight;
-    const ratio = min(devicePixelRatio || 1, 2);
+    const rect = cv.getBoundingClientRect();
+    vw = rect.width;
+    vh = rect.height;
+    ratio = devicePixelRatio || 1;
     cv.width = rnd(vw * ratio);
     cv.height = rnd(vh * ratio);
-    screen.imageSmoothingEnabled = false;
+    g.imageSmoothingEnabled = false;
     dirty = true;
   }
   function inside(x: number, y: number, k = 60) {
-    return (
-      x >= originX - k &&
-      x < originX + view.canvas.width / unit + k &&
-      y >= originY - k &&
-      y < originY + view.canvas.height / unit + k
-    );
+    return x >= originX - k && x < originX + vw / zoom + k && y >= originY - k && y < originY + vh / zoom + k;
   }
   function draw() {
     if (!vw || !vh || disposed) return;
     const time = now();
     people = sample(time);
-    const selected = focus ?? hover;
+    zoom = limit(camera.z * limit(vw / 960, 0.69, 1.25), max(vw / W, vh / H, 0.65), 7);
+    const w = vw / zoom,
+      h = vh / zoom;
+    const followed = focus && people.find((p) => p.resident.plot === focus?.plot);
+    if (focus && followed) {
+      const target = focus.home ? followed.home : followed.pos;
+      camera.x = target.x;
+      camera.y = target.y - (focus.home ? 20 : 10);
+    }
+    camera.x = limit(camera.x, w / 2, W - w / 2);
+    camera.y = limit(camera.y, h / 2, H - h / 2);
+    // Draw straight to the display. The same translation applies to terrain,
+    // residents and hit testing, even when the window moves between screens.
+    pen.scale = ratio * zoom;
+    const left = min(pixel(camera.x - w / 2), pixel(W) - cv.width);
+    const top = min(pixel(camera.y - h / 2), pixel(H) - cv.height);
+    originX = left / pen.scale;
+    originY = top / pen.scale;
+    // Check under the pointer again as residents walk past. Inspecting
+    // another resident temporarily leaves the camera following its target.
+    const hover = pointer && target(pointer);
+    if (pointer) cv.style.cursor = hover ? 'zoom-in' : 'grab';
+    const selected = hover && hover.plot !== focus?.plot ? hover : focus;
+    const focused = !!focus && selected === focus;
     const picked = selected && people.find((p) => p.resident.plot === selected.plot);
     const activity = picked
       ? selected?.home
@@ -96,7 +114,7 @@ export function scene(cv: HTMLCanvasElement, world: World, update: (selected: Se
               ? 'Out for a walk'
               : activities[picked.n.tag]
       : '';
-    const key = picked ? [picked.resident.plot, activity, picked.friend?.resident.plot, !!focus].join('-') : '';
+    const key = picked ? [picked.resident.plot, activity, picked.friend?.resident.plot, focused].join('-') : '';
     if (previous !== key) {
       previous = key;
       update(
@@ -106,31 +124,13 @@ export function scene(cv: HTMLCanvasElement, world: World, update: (selected: Se
               home: selected.home,
               activity,
               friend: picked.friend?.resident.name || undefined,
-              focused: !!focus,
+              focused,
             }
           : null,
       );
     }
-    zoom = limit(camera.z * limit(vw / 960, 0.69, 1.25), max(vw / W, vh / H, 0.65), 7);
-    let w = Math.ceil(vw / zoom),
-      h = Math.ceil(vh / zoom);
-    unit = zoom < 1.3 ? 1 : 2;
-    if (view.canvas.width !== w * unit || view.canvas.height !== h * unit) {
-      view.canvas.width = w * unit;
-      view.canvas.height = h * unit;
-    }
-    if (focus && picked) {
-      const target = focus.home ? picked.home : picked.pos;
-      camera.x = target.x;
-      camera.y = target.y - (focus.home ? 20 : 10);
-    }
-    camera.x = limit(camera.x, w / 2, W - w / 2);
-    camera.y = limit(camera.y, h / 2, H - h / 2);
-    originX = rnd(camera.x - w / 2);
-    originY = rnd(camera.y - h / 2);
-    g.imageSmoothingEnabled = false;
-    g.setTransform(unit, 0, 0, unit, -originX * unit, -originY * unit);
-    g.drawImage(land, 0, 0);
+    g.setTransform(1, 0, 0, 1, -left, -top);
+    g.drawImage(land, 0, 0, pixel(W), pixel(H));
     for (let [x, y, k] of sparkles)
       if (inside(x, y) && sin(time * 2 + k) > 0.22) {
         let a = x + sin(time * 2 + k) * 2;
@@ -232,10 +232,10 @@ export function scene(cv: HTMLCanvasElement, world: World, update: (selected: Se
         if (i < 4) box(x - 3 + i, y + i, 7 - i * 2, 1, '#ffe881');
       }
     }
-    screen.drawImage(view.canvas, 0, 0, cv.width, cv.height);
   }
   function animate(ms: number) {
     if (disposed) return;
+    if (ratio !== (devicePixelRatio || 1)) resize();
     if (!document.hidden && (dirty || (freeze === undefined && ms - clock >= 40))) {
       clock = ms;
       dirty = false;
@@ -248,8 +248,8 @@ export function scene(cv: HTMLCanvasElement, world: World, update: (selected: Se
     return { x: e.clientX - b.left, y: e.clientY - b.top };
   }
   function target(pt: Point): Target | null {
-    const x = originX + (pt.x * view.canvas.width) / (unit * vw),
-      y = originY + (pt.y * view.canvas.height) / (unit * vh);
+    const x = originX + pt.x / zoom,
+      y = originY + pt.y / zoom;
     let best: Target | null = null,
       dist = max(12, 16 / zoom);
     for (const p of people) {
@@ -266,24 +266,26 @@ export function scene(cv: HTMLCanvasElement, world: World, update: (selected: Se
   }
   function changeZoom(k: number, anchor?: Point) {
     const factor = limit(vw / 960, 0.69, 1.25);
-    const next = limit(zoom * k, max(vw / W, vh / H, 0.65), 7);
+    const minimum = max(vw / W, vh / H, 0.65);
+    const current = limit(camera.z * factor, minimum, 7);
+    const next = limit(current * k, minimum, 7);
     if (anchor && !focus) {
-      camera.x += (anchor.x - vw / 2) * (1 / zoom - 1 / next);
-      camera.y += (anchor.y - vh / 2) * (1 / zoom - 1 / next);
+      camera.x += (anchor.x - vw / 2) * (1 / current - 1 / next);
+      camera.y += (anchor.y - vh / 2) * (1 / current - 1 / next);
     }
     camera.z = next / factor;
-    hover = null;
+    pointer = null;
     dirty = true;
   }
   function select(obj: Target | null) {
-    hover = null;
+    pointer = null;
     focus = obj;
     if (obj) camera.z = max(obj.home ? 3.3 : 4.55, camera.z);
     dirty = true;
     draw();
   }
   function pan(dx: number, dy: number) {
-    focus = hover = null;
+    focus = pointer = null;
     camera.x += dx / zoom;
     camera.y += dy / zoom;
     dirty = true;
@@ -308,8 +310,7 @@ export function scene(cv: HTMLCanvasElement, world: World, update: (selected: Se
     (e) => {
       const pt = point(e);
       if (!start || !last) {
-        hover = target(pt);
-        cv.style.cursor = hover ? 'zoom-in' : 'grab';
+        pointer = pt;
         dirty = true;
         return;
       }
@@ -341,7 +342,7 @@ export function scene(cv: HTMLCanvasElement, world: World, update: (selected: Se
   cv.addEventListener(
     'pointerleave',
     () => {
-      hover = null;
+      pointer = null;
       dirty = true;
     },
     { signal },

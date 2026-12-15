@@ -51,18 +51,20 @@ const styles = [
 ];
 
 // Offline preview only. Nova follows the preview owner's wardrobe in Messages.
-export function sampleWorld(pet: Pet | null, district = 0): World {
+export function sampleWorld(pet: Pet | null, district = 0, people: NonNullable<Resident['owner']>[] = []): World {
   const residents: Resident[] = [];
   const mine = pet ? 1 : null;
   for (let i = 0; i < (district ? 13 : size); ++i) {
     const plot = district * size + i + 1;
+    const person = people[plot - 1];
+    const owner = person ? { name: person.name, picture: person.picture, look: person.look } : { name: 'neighbor_' + plot };
     if (plot === 1) {
-      if (pet) residents.push({ plot, name: pet.name, seed: pet.seed, stage: pet.stage, outfit: outfitNow() });
+      if (pet) residents.push({ plot, name: pet.name, owner, seed: pet.seed, stage: pet.stage, outfit: outfitNow() });
       continue;
     }
     const outfit: Outfit = {};
     for (const item of styles[i]!.split(' ')) outfit[PIECES[item]!.slot] = item;
-    residents.push({ plot, seed: plot, name: names[plot - 1]!, stage: i % 7 ? 'Regular' : 'Legend', outfit });
+    residents.push({ plot, seed: plot, name: names[plot - 1]!, owner, stage: i % 7 ? 'Regular' : 'Legend', outfit });
   }
   return { layout: 1, time: Date.now(), district, districts: 2, mine, residents };
 }

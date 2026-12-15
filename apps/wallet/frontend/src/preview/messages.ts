@@ -315,7 +315,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       return shared.id;
     },
     async inbox() { return copy(inbox); },
-    async world(_viewer, district) { return sampleWorld(pet.pet, district); },
+    async world(_viewer, district) { return sampleWorld(pet.pet, district, [me, ...people]); },
     async status() {
       const latest = room.messages.at(-1);
       const unread = inbox.conversations.find(c => c.unread && c.last);

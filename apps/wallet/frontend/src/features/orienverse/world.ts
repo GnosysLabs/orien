@@ -1,6 +1,11 @@
+import type { Face } from '../../services/community.ts';
 import type { PetFace } from '../../services/pets.ts';
 
-export type Resident = Pick<PetFace, 'seed' | 'stage' | 'outfit'> & { plot: number; name: string | null };
+export type Resident = Pick<PetFace, 'seed' | 'stage' | 'outfit'> & {
+  plot: number;
+  name: string | null;
+  owner?: Pick<Face, 'name' | 'picture' | 'look'>;
+};
 export type World = {
   layout: 1;
   time: number;

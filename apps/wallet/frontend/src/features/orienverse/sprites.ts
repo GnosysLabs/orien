@@ -1,66 +1,77 @@
 import { drawOrien, looks } from '../pets/orien.ts';
-import { paint, layer, ink, bark, cream, red, leaf } from './paint.ts';
+import { type paint, layer, ink, bark, cream, red, leaf } from './paint.ts';
 import type { Resident, Walker } from './world.ts';
 const { min, max, round: rnd, sin, cos, floor, PI, abs } = Math;
-export type Coat = Resident & { height: number; frame?: HTMLCanvasElement; blink?: HTMLCanvasElement };
-// Render a supersampled, unlit version of the original vector. Its feet
-// stay on row 70 regardless of hat height, wings, body type or growth stage.
-const tile = 80;
-function makePixels(svg: string, done: (image: HTMLCanvasElement, top: number) => void) {
+type Frame = { small: HTMLCanvasElement; close: HTMLCanvasElement };
+export type Coat = Resident & { height: number; frame?: Frame; blink?: Frame };
+// Both pixel grids come from the same outfit SVG, aligned at the feet.
+// Keep the original bold outlines for small sprites and finer features for close-ups.
+const source = 320;
+function raster(raw: Uint8ClampedArray, tile: 80 | 160) {
+  const step = source / tile;
+  const samples = step * step;
+  const shadeStep = tile === 80 ? 17 : 8;
+  const out = layer(tile, tile);
+  const pixels = out.createImageData(tile, tile),
+    rgba = pixels.data;
+  let top = (tile * 7) / 8;
+  for (let y = 0; y < tile; y++)
+    for (let x = 0; x < tile; x++) {
+      let red = 0,
+        green = 0,
+        blue = 0,
+        a = 0,
+        shadows = 0;
+      for (let j = 0; j < step; j++)
+        for (let i = 0; i < step; i++) {
+          let k = ((y * step + j) * source + x * step + i) * 4,
+            w = raw[k + 3]!;
+          red += w * raw[k]!;
+          green += w * raw[k + 1]!;
+          blue += w * raw[k + 2]!;
+          a += w;
+          if (raw[k]! < 50 && raw[k + 1]! < 45 && raw[k + 2]! < 63) shadows += w;
+        }
+      if (a < 57.5 * samples) continue;
+      top = min(top, y);
+      let k = (x + y * tile) * 4,
+        channels: [number, number, number] = [red / a, green / a, blue / a];
+      // Keep small pupils and thin mouths legible even on the lightest coats.
+      if (shadows > a * 0.41) channels = [32, 22, 46];
+      let value = 0.3 * channels[0] + 0.5 * channels[1] + 0.2 * channels[2];
+      for (let j = 0; j < 3; j++) rgba[k + j] = rnd((channels[j]! * 1.1 - value * 0.1) / shadeStep) * shadeStep;
+      rgba[k + 3] = a < 119 * samples ? 206 : 255;
+    }
+  for (let k = 0; k < rgba.length; k += 4) {
+    if (rgba[k + 3]) continue;
+    const a = k + 3,
+      stride = tile * 4;
+    if (rgba[a - 4]! >= 205 || rgba[a + 4]! >= 205 || rgba[a - stride]! >= 205 || rgba[a + stride]! >= 205) {
+      rgba[k] = 54;
+      rgba[k + 1] = 35;
+      rgba[k + 2] = 62;
+      rgba[k + 3] = 204;
+    }
+  }
+  out.putImageData(pixels, 0, 0);
+  return { image: out.canvas, top };
+}
+function makePixels(svg: string, done: (frame: Frame, height: number) => void) {
   const img = new Image();
   img.onload = () => {
-    const src = layer(tile * 4, tile * 4),
-      out = layer(tile, tile);
+    const src = layer(source, source);
     src.drawImage(img, 0, 0);
-    const raw = src.getImageData(0, 0, tile * 4, tile * 4).data,
-      pixels = out.createImageData(tile, tile),
-      rgba = pixels.data;
-    let top = 70;
-    for (let y = 0; y < tile; y++)
-      for (let x = 0; x < tile; x++) {
-        let red = 0,
-          green = 0,
-          blue = 0,
-          a = 0,
-          shadows = 0;
-        for (let j = 0; j < 4; j++)
-          for (let i = 0; i < 4; i++) {
-            let k = ((y * 4 + j) * tile * 4 + x * 4 + i) * 4,
-              w = raw[k + 3]!;
-            red += w * raw[k]!;
-            green += w * raw[k + 1]!;
-            blue += w * raw[k + 2]!;
-            a += w;
-            if (raw[k]! < 50 && raw[k + 1]! < 45 && raw[k + 2]! < 63) shadows += w;
-          }
-        if (a < 920) continue;
-        top = min(top, y);
-        let k = (x + y * tile) * 4,
-          channels: [number, number, number] = [red / a, green / a, blue / a];
-        // Keep small pupils and thin mouths legible even on the lightest coats.
-        if (shadows > a * 0.41) channels = [32, 22, 46];
-        let value = 0.3 * channels[0] + 0.5 * channels[1] + 0.2 * channels[2];
-        for (let j = 0; j < 3; j++) rgba[k + j] = rnd((channels[j]! * 1.1 - value * 0.1) / 17) * 17;
-        rgba[k + 3] = a < 1900 ? 206 : 255;
-      }
-    for (let k = 0; k < rgba.length; k += 4) {
-      if (rgba[k + 3]) continue;
-      if ([4, -4, tile * 4, -tile * 4].some((d) => rgba[k + 3 + d]! >= 205)) {
-        rgba[k] = 54;
-        rgba[k + 1] = 35;
-        rgba[k + 2] = 62;
-        rgba[k + 3] = 204;
-      }
-    }
-    out.putImageData(pixels, 0, 0);
-    done(out.canvas, top);
+    const raw = src.getImageData(0, 0, source, source).data;
+    const small = raster(raw, 80);
+    const close = raster(raw, 160);
+    done({ small: small.image, close: close.image }, Math.ceil((70 - small.top) / 2));
   };
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 export function prepare(resident: Resident, ready: () => void) {
   const c: Coat = { ...resident, height: 27 };
   const svg = drawOrien(c.seed, { stage: c.stage, outfit: { ...c.outfit, aura: null }, still: true })
-    .replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" ')
+    .replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" width="${source}" height="${source}" `)
     .replace('viewBox="0 0 200 210"', 'viewBox="-28 -28 256 256"')
     .replace(/<ellipse class="glow".*?<g class="bod">/, '<g class="bod">');
   const eyeHeight = { bun: 134, bean: 118, drop: 120, orb: 122, cloud: 124, star: 120 }[looks(c.seed).shape];
@@ -68,9 +79,9 @@ export function prepare(resident: Resident, ready: () => void) {
     '<g class="eyes">',
     '<g class="eyes" transform="translate(0 ' + eyeHeight + ') scale(1 .14) translate(0 -' + eyeHeight + ')">',
   );
-  makePixels(svg, (image, top) => {
+  makePixels(svg, (image, height) => {
     c.frame = image;
-    c.height = Math.ceil((70 - top) / 2);
+    c.height = height;
     ready();
     makePixels(blink, (image) => {
       c.blink = image;
@@ -78,8 +89,8 @@ export function prepare(resident: Resident, ready: () => void) {
   });
   return c;
 }
-export function spritePainter(g: CanvasRenderingContext2D, coats: Map<number, Coat>) {
-  const { box, line, disk } = paint(g);
+export function spritePainter(g: CanvasRenderingContext2D, coats: Map<number, Coat>, pen: ReturnType<typeof paint>) {
+  const { box, line, disk, pixel } = pen;
   function effect(c: Coat, x: number, y: number, front: boolean, time: number) {
     let id = c.outfit?.aura;
     if (!id) return;
@@ -136,17 +147,17 @@ export function spritePainter(g: CanvasRenderingContext2D, coats: Map<number, Co
     const c = coats.get(p.resident.plot)!;
     let walk = p.walking && !p.friend,
       hop = walk ? rnd(2 * abs(sin(time * 8 + p.resident.plot))) : sin(time * 2 + p.resident.plot) > 0.8 ? 1 : 0;
-    let x = rnd(p.pos.x),
-      y = rnd(p.pos.y) - hop,
+    let x = p.pos.x,
+      y = p.pos.y - hop,
       s = p.flip ? -1 : 1;
     let frame = ((time + p.resident.plot * 3) % 5 < 0.15 && c.blink) || c.frame;
     if (!frame) return;
     disk(x, p.pos.y, c.stage === 'Visitor' ? 6 : 9, 2, '#42283e63');
     effect(c, x, y, false, time);
     g.save();
-    g.translate(x, y);
+    g.translate(pixel(x), pixel(y));
     g.scale(s, 1);
-    g.drawImage(frame, -20, -35, 40, 40);
+    g.drawImage(pen.scale >= 3.5 ? frame.close : frame.small, -pixel(20), -pixel(35), pixel(40), pixel(40));
     g.restore();
     effect(c, x, y, true, time);
     function rect(a: number, b: number, u: number, v: number, c: string) {
