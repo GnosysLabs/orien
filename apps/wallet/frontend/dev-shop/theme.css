@@ -1,0 +1,34 @@
+  :root, [data-theme="pearl"] {
+    color-scheme: dark;
+    --ground: #26272b;
+    --ground-deep: #1b1c1f;
+    --surface: #2e2f34;
+    --surface-hover: #35363c;
+    --field: #202125;
+    --ink: #eceef2;
+    --dim: #9a9ca3;
+    --faint: #84868c;
+    --line: #3a3b41;
+    --pearl-ink: #2b2c31;
+    --good: #a6e3c6;
+    --bad: #f1a9a9;
+    --radius: 14px;
+    /* Colours the themes change, beyond the ground and the pearl. */
+    --focus: #8f8aa8;
+    --select: #cdc6ffaa;
+    --accent: #b8c7ff;
+    --cover: linear-gradient(135deg, #2c2d33, #24252a);
+    --glass: rgba(48, 49, 55, 0.72);
+    --glass-button: rgba(40, 41, 46, 0.8);
+    --veil: rgba(15, 16, 18, 0.55);
+    --bubble-mine: #3a3850;
+    --chip-icon: #d6cdf3;
+    --on-pearl-dim: #4a4b52;
+    --glow: none;
+    /* Faint washes over the ground (hovers, hairlines): white on dark
+       themes, ink on light ones. */
+    --tint: 255, 255, 255;
+    /* The pearl: the website's own (orien.network's living pearl), rose,
+       periwinkle, lilac, mint and gold. */
+    --pearl: linear-gradient(115deg, #f4b6d4 0%, #b8c7ff 20%, #d3b6ff 38%, #a6ead6 56%, #f9dda4 74%, #f4b6d4 100%);
+  }

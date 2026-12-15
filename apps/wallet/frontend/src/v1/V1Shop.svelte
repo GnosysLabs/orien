@@ -137,7 +137,7 @@
   <header>
     <button class="back" onclick={done} aria-label={t('Back')}>‹</button>
     <h1>{t('Rays shop')}</h1>
-    <button class="close" onclick={done} aria-label={t('Close')}>×</button>
+    <span class="balance-space"></span>
   </header>
   <Shop narrow phoneLayout />
   {#if feed.status}<div class="toast" role="status">{feed.status}</div>{/if}
@@ -159,20 +159,23 @@
 
 <style>
   .v1-shop {
-    /* Wallet 1.x's tokens, named as the shop expects them. */
-    --background: var(--ground); --panel: var(--surface); --field: var(--field);
-    --ink: var(--ink); --dim: var(--dim); --quiet: var(--faint); --muted: var(--faint);
+    /* Wallet 1.x's tokens (--ink, --dim, --field, --good, --bad, --accent come straight
+       from the page), under the names the shop expects. A name set to itself is
+       invalid CSS, so only the renamed ones are listed. */
+    --background: var(--ground); --panel: var(--surface);
+    --quiet: var(--faint); --muted: var(--faint);
     --stroke: var(--line); --divider: var(--line); --selected: var(--surface-hover);
-    --good: var(--good); --bad: var(--bad); --accent: var(--accent);
+    --shop-safe: env(safe-area-inset-bottom);
     position: fixed; inset: 0; z-index: 10000; display: flex; flex-direction: column;
     background: var(--ground); color: var(--ink); font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   }
-  header { flex: none; display: flex; align-items: center; gap: 10px; min-height: 54px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; border-bottom: 1px solid var(--line); }
-  header h1 { flex: 1; margin: 0; font-size: 18px; font-weight: 650; text-align: center; }
-  header button { width: 40px; height: 40px; border: 0; border-radius: 12px; background: none; color: var(--ink); font-size: 30px; line-height: 1; }
+  header { flex: none; display: flex; align-items: center; gap: 4px; min-height: 44px; padding: env(safe-area-inset-top) 6px 0; border-bottom: 1px solid var(--line); }
+  header h1 { flex: 1; margin: 0; font-size: 17px; font-weight: 600; text-align: center; }
+  .balance-space { width: 44px; flex: none; }
+  header button { width: 44px; height: 44px; border: 0; border-radius: 12px; background: none; color: var(--ink); font-size: 32px; line-height: 1; padding-bottom: 4px; }
   header button:active { background: var(--surface-hover); }
   .v1-shop :global(.shop) { flex: 1; min-height: 0; }
-  .toast { position: absolute; left: 16px; right: 16px; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 5; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 10px 30px #0006; }
+  .toast { position: absolute; left: 16px; right: 16px; top: calc(52px + env(safe-area-inset-top)); z-index: 30; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 10px 30px #0006; }
   .toast.issue { color: var(--bad); }
   .ask-veil { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; padding: 24px; background: #0008; }
   .ask-card { width: min(360px, 100%); padding: 20px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
