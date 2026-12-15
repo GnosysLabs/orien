@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { labels } from '../src/labels.ts';
 import { chatKey, rows, type Inbox } from '../src/services/messages.ts';
-import { drawOrien, looks } from '../src/features/pets/orien.ts';
+import { drawOrien, level, looks } from '../src/features/pets/orien.ts';
 import { matches, PETS_WALLET, payIssue } from '../src/features/pets/pay.ts';
 import type { PetState } from '../src/services/pets.ts';
 
@@ -12,7 +12,7 @@ test('an Orien looks the same from its seed, every time and on every computer', 
   assert.deepEqual({ ...looks(31337), pal: looks(31337).pal.b }, {
     seed: 31337, pal: '#9d86ff', shape: 'bun', eyes: 'cyclops', mouth: 'cat', ears: 'none', mark: 'spots', tail: 'leaf',
   });
-  assert.equal(drawOrien(2718, { stage: 'Young' }).replace(/orien\d+/g, ''), drawOrien(2718, { stage: 'Young' }).replace(/orien\d+/g, ''));
+  assert.equal(drawOrien(2718, { stage: 'Local' }).replace(/orien\d+/g, ''), drawOrien(2718, { stage: 'Local' }).replace(/orien\d+/g, ''));
   assert.notEqual(looks(1).shape + looks(1).pal.b + looks(1).eyes, looks(2).shape + looks(2).pal.b + looks(2).eyes);
 });
 
@@ -22,7 +22,7 @@ test('your Orien sits right under the group chat, or its egg until you adopt one
   assert.deepEqual(rows(base, 'Group', 'Adopt').map(r => chatKey(r.chat)), ['room']);
   const egg = rows({ ...base, pet: null }, 'Group', 'Adopt');
   assert.deepEqual(egg.map(r => [chatKey(r.chat), r.name]), [['room', 'Group'], ['pet', 'Adopt']]);
-  const named = rows({ ...base, pet: { name: 'Nova', seed: 5, stage: 'Baby', mood: 'fed', unread: true,
+  const named = rows({ ...base, pet: { name: 'Nova', seed: 5, stage: 'Visitor', mood: 'fed', unread: true,
     last: { id: 9, mine: false, body: 'Hi', kind: 'text', at: 100 } } }, 'Group', 'Adopt');
   assert.equal(named[1]!.name, 'Nova');
   assert.equal(named[1]!.last?.created, 100);
@@ -56,5 +56,13 @@ test('every word the Market sends about an Orien is translated', () => {
   assert.ok(words.length >= 35, String(words.length));
   const known = new Set<string>(labels);
   for (const word of words) assert.ok(known.has(word), 'not a label: ' + word);
-  for (const stage of ['Baby', 'Young', 'Grown', 'Radiant']) assert.ok(known.has(stage));
+  const levels = [...server.slice(server.indexOf('pub fn stage'), server.indexOf('fn today')).matchAll(/\("([A-Z]\w+)"/g)].map(m => m[1]!);
+  assert.deepEqual([...new Set(levels)], ['Visitor', 'Local', 'Regular', 'Legend']);
+  for (const stage of levels) assert.ok(known.has(stage), 'not a label: ' + stage);
+});
+
+test('levels the Market named before the rename still show under their new names', () => {
+  assert.deepEqual(['Baby', 'Young', 'Grown', 'Radiant'].map(level), ['Visitor', 'Local', 'Regular', 'Legend']);
+  assert.equal(level('Legend'), 'Legend');
+  assert.equal(drawOrien(9, { stage: 'Baby' as never }).replace(/orien\d+/g, ''), drawOrien(9, { stage: 'Visitor' }).replace(/orien\d+/g, ''));
 });

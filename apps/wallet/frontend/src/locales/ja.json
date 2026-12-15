@@ -661,12 +661,12 @@
   "Messages can’t be checked right now, so nothing was sent. Try again in a few minutes.": "現在メッセージを確認できないため、何も送信されませんでした。数分後にもう一度お試しください。",
   "Orien Network didn’t accept that. Check the details and try again.": "Orien Network に受け付けられませんでした。内容を確認してもう一度お試しください。",
   "{0} didn’t answer this time. Try again in a moment.": "{0}は今回返事をしませんでした。少ししてからもう一度お試しください。",
-  "Fully grown": "すっかり大人",
+  "Already at the top": "もう最高レベル",
   "{0} after 1 more fed day": "あと1日ごはんをあげると{0}",
   "{0} after {1} more fed days": "あと{1}日ごはんをあげると{0}",
   "{0} Orien · day {1}": "{0}のOrien · {1}日目",
   "Mood": "きもち",
-  "Grows": "成長",
+  "Next level": "次のレベル",
   "Pantry": "ごはんの在庫",
   "1 day of food": "1日分のごはん",
   "{0} days of food": "{0}日分のごはん",
@@ -759,8 +759,8 @@
   "You didn't come by yesterday. I'm hungry and a bit put out, honestly.": "昨日来てくれなかったね。おなかすいたし、正直ちょっとすねてる。",
   "Getting really sleepy without food. Come feed me?": "ごはんがなくて、すごく眠くなってきた。ごはんくれる？",
   "Two days without breakfast. I'm fading here.": "朝ごはんなしで二日目。消えちゃいそう。",
-  "Baby": "ベビー",
-  "Young": "ヤング",
-  "Grown": "おとな",
-  "Radiant": "かがやき"
+  "Visitor": "ビジター",
+  "Local": "地元っ子",
+  "Regular": "常連",
+  "Legend": "レジェンド"
 }

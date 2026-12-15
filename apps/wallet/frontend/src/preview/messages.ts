@@ -40,7 +40,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   room.messages.push(question,
     { ...message(orienBot, 1, 'Every checkpoint, about once an hour. Your share shows in Mining as soon as it lands.'), reply_to: { id: question.id, body: question.body, author_name: 'river' } });
   // Someone's Orien answering in the group chat when @mentioned.
-  const biscuit: Person = { id: 40, name: 'Biscuit', pet: { seed: 2718, stage: 'Young', owner: 'jules' } };
+  const biscuit: Person = { id: 40, name: 'Biscuit', pet: { seed: 2718, stage: 'Local', owner: 'jules' } };
   const asked = { ...message(people[3]!, 1, '@Biscuit settle this, mountains or beach?'), mentions: [biscuit] };
   room.messages.push(asked,
     { ...message(biscuit, 1, 'Beach, obviously. Mountains are just beaches that forgot the water.'), reply_to: { id: asked.id, body: asked.body, author_name: 'jules' } });
@@ -55,8 +55,8 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   const said = (mine: boolean, body: string, minutes = 0, kind: 'text' | 'note' = 'text'): PetMessage =>
     ({ id: ++next, mine, body, kind, at: now - minutes * 60 });
   function hatch(name: string | null) {
-    pet.pet = { name, account: name ? 41 : null, seed: 31337, stage: 'Young', mood: 'fed', traits: ['dry-humoured', 'curious'],
-      likes: ['space', 'old films'], next: { stage: 'Grown', days: 21 }, fed_days: 9, meals: 12, fed_today: true, can_feed: false,
+    pet.pet = { name, account: name ? 41 : null, seed: 31337, stage: 'Local', mood: 'fed', traits: ['dry-humoured', 'curious'],
+      likes: ['space', 'old films'], next: { stage: 'Regular', days: 21 }, fed_days: 9, meals: 12, fed_today: true, can_feed: false,
       full: false, chat: !!name, dozing: false, hatched: now - 9 * 86400, last: null, unread: false, said: 6, limit: 200,
       facts: [{ id: 1, fact: 'Their name is Rowan.' }, { id: 2, fact: 'Mines on a Mac mini at home.' },
         { id: 3, fact: 'Found Orien through a friend on Discord.' }, { id: 4, fact: 'Works as a nurse, mostly night shifts.' },
@@ -263,7 +263,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       case 'pet': petSummary(); return pet;
       case 'pethistory': return { messages: petLog, more: false };
       case 'petorder':
-        if (a.item === 'adopt') { hatch(null); pet.pet!.fed_days = 1; pet.pet!.stage = 'Baby'; pet.pet!.next = { stage: 'Young', days: 6 }; pet.pet!.facts = []; pet.pet!.meals = 2; }
+        if (a.item === 'adopt') { hatch(null); pet.pet!.fed_days = 1; pet.pet!.stage = 'Visitor'; pet.pet!.next = { stage: 'Local', days: 6 }; pet.pet!.facts = []; pet.pet!.meals = 2; }
         else pet.pet!.meals += a.meals;
         petSummary();
         return { order: null, state: pet };

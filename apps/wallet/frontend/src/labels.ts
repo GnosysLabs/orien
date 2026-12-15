@@ -582,9 +582,9 @@ export const labels = [
   "OrienBot doesn't take part", "this account can't earn Rays right now", 'verify a wallet to earn Rays', 'account suspended',
   'post removed', 'reply removed', 'reaction taken back', 'repost taken back', 'unfollowed', 'message removed', 'answer removed',
   // Oriens (the AI pet in Messages): its screens, the Market's refusals, its
-  // temperaments, interests and stages, and the notes it leaves when unfed.
-  '{0} didn’t answer this time. Try again in a moment.', 'Fully grown', '{0} after 1 more fed day',
-  '{0} after {1} more fed days', '{0} Orien · day {1}', 'Mood', 'Grows', 'Pantry', '1 day of food', '{0} days of food',
+  // temperaments, interests and levels, and the notes it leaves when unfed.
+  '{0} didn’t answer this time. Try again in a moment.', 'Already at the top', '{0} after 1 more fed day',
+  '{0} after {1} more fed days', '{0} Orien · day {1}', 'Mood', 'Next level', 'Pantry', '1 day of food', '{0} days of food',
   'Personality', 'Into', 'Buy food', 'What {0} remembers', 'Forget this',
   '{0} forgets everything about you and your chats so far. This can’t be undone.', 'Forget everything',
   'Nothing yet. Tell it about yourself and it remembers.',
@@ -612,7 +612,7 @@ export const labels = [
   "Morning! Breakfast first, then I'm all yours.", "Morning. I'm starving, just so you know.",
   "Hey, morning. Feed me and let's talk.", 'Missed you yesterday. Also, very hungry.',
   "You didn't come by yesterday. I'm hungry and a bit put out, honestly.", 'Getting really sleepy without food. Come feed me?',
-  "Two days without breakfast. I'm fading here.", 'Baby', 'Young', 'Grown', 'Radiant',
+  "Two days without breakfast. I'm fading here.", 'Visitor', 'Local', 'Regular', 'Legend',
 ] as const;
 
 // Product and theme names retain their spelling across languages.
