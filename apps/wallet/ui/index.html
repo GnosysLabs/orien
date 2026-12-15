@@ -19315,7 +19315,7 @@
       // An answer goes with the first of them.
       let reply = chat.reply && chat.id ? chat.reply.id : null;
       const answering = (msg) => { if (reply) { msg.reply_to = reply; reply = null; } return msg; };
-      if (body) { await post(answering({ body })); $("ch-text").value = ""; growText(); }
+      if (body) { await post(answering({ body })); clearSent(body); }
       if (gif) {
         await post(answering({ gif: { id: gif.id, url: gif.url, preview: gif.preview, width: gif.width, height: gif.height } }));
         chat.gif = null; dmAttachPaint();
@@ -21084,6 +21084,13 @@
     } catch (err) { problem("ch-problem", err); }
   };
   $("rm-gif").onclick = () => gifOpen(chat.room ? "room" : "dm");
+  // Clear the box after a send, but keep any words typed while it was sending.
+  function clearSent(sent) {
+    const t = $("ch-text"), v = t.value;
+    if (v.trim() === sent) t.value = "";
+    else { const i = v.indexOf(sent); t.value = i === 0 ? v.slice(sent.length).replace(/^\s+/, "") : v; }
+    growText();
+  }
   async function roomSend() {
     const body = $("ch-text").value.trim();
     if (!body && !room.photos.length && !room.gif) return;
@@ -21105,7 +21112,7 @@
       mentionClose();
       if (sent && sent.bot === "thinking") room.botWait = { id: sent.id, at: Date.now() };
       else if (sent && sent.bot === "busy") setTimeout(() => problem("ch-problem", "OrienBot has answered you a lot just now. Try again in a few minutes."), 0);
-      $("ch-text").value = ""; growText();
+      clearSent(body);
       room.reply = null; $("rm-reply").hidden = true;
       room.photos = []; room.gif = null; roomAttachPaint();
       drafts.delete("room");
@@ -21353,7 +21360,7 @@
       // first; an answer goes with the first of them.
       let reply = chat.reply ? chat.reply.id : null;
       const answering = (msg) => { if (reply) { msg.reply_to = reply; reply = null; } return msg; };
-      if (body) { await post(answering({ body })); $("ch-text").value = ""; growText(); drafts.delete(`g${id}`); }
+      if (body) { await post(answering({ body })); clearSent(body); if (!$("ch-text").value) drafts.delete(`g${id}`); }
       if (gif) { await post(answering({ gif: { id: gif.id, url: gif.url, preview: gif.preview, width: gif.width, height: gif.height } })); chat.gif = null; dmAttachPaint(); }
       if (photos.length) {
         const names = [];
