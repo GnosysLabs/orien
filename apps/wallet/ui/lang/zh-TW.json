@@ -1,4 +1,9 @@
 {
+  "Only copy wallets to a computer you trust.": "請只將錢包複製到你信任的電腦上。",
+  "On the new computer, sign in to the same Orien Network account. No pairing code needed.": "在新電腦上登入同一個 Orien Network 帳號，無需配對碼。",
+  "Check the payout address before you start mining. Signing in does not copy your wallets.": "開始挖礦前請核對收款地址。登入不會複製你的錢包。",
+  "Command line or HiveOS": "命令列或 HiveOS",
+  "Run this command once on the new computer to mine for the selected wallet. Keep the code private.": "在新電腦上執行一次此指令，即可為所選錢包挖礦。請勿透露配對碼。",
   "Here now": "正在這裡",
   "You, here now": "你，正在這裡",
   "Click to see their profile": "點擊查看個人檔案",

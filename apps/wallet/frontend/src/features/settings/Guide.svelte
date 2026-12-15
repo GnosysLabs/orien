@@ -34,6 +34,12 @@
       ['Wallets', 'Link wallet'],
       'Review the fee before linking your public addresses. Return here to finish linking if needed.',
     ] },
+    { group: 'Your wallet', title: 'Use my other device', steps: [
+      'Only copy wallets to a computer you trust.',
+      ['Settings', 'Wallets', 'Use my other device'],
+      ['Settings', 'Link a new device'],
+      'Only send if you see the same three emoji, in the same order.',
+    ] },
     { group: 'Your wallet', title: 'Payment details', steps: [
       'Select the currency at the top of the wallet.',
       ['Wallet', 'Activity', 'Filter'],
@@ -46,10 +52,14 @@
       ['Mining', 'Stop mining'],
     ] },
     { group: 'Getting ORN', title: 'Your rigs', steps: [
+      'On the new computer, sign in to the same Orien Network account. No pairing code needed.',
       ['Settings', 'Edit Profile'],
-      'Sign in to Orien Network. Every computer running Orien Wallet and signed in to the same account joins the list by itself.',
+      'Check the payout address before you start mining. Signing in does not copy your wallets.',
       ['Mining', 'Your rigs'],
-      'In <b>Your rigs</b>, click <b>Add a rig</b>. It shows your pairing code and the command to run.',
+    ] },
+    { group: 'Getting ORN', title: 'Command line or HiveOS', steps: [
+      ['Mining', 'Your rigs', 'Add a rig', 'Command line or HiveOS'],
+      'Run this command once on the new computer to mine for the selected wallet. Keep the code private.',
     ] },
     { group: 'Getting ORN', title: 'Staking', steps: [
       ['Staking', 'Validators'],
@@ -91,8 +101,6 @@
     'Click the wallet name at the top of the sidebar.': 'Tap the wallet name at the top of the Wallet screen.',
     'Create or restore a wallet, or edit its name and icon. Forgetting a wallet leaves its file on this computer.':
       'Create or restore a wallet, or edit its name and icon. Forgetting a wallet leaves its file on this iPhone.',
-    'In <b>Your rigs</b>, click <b>Add a rig</b>. It shows your pairing code and the command to run.':
-      'In <b>Your rigs</b>, tap <b>Add a rig</b>. It shows your pairing code and the command to run.',
     'Under a post you like, click <b>Tip</b>.': 'Under a post you like, tap <b>Tip</b>.',
     'Below them, click <b>Checkpoints</b>, <b>Top wallets</b> or <b>Validators</b>, and click any row to open it.':
       'Below them, tap <b>Checkpoints</b>, <b>Top wallets</b> or <b>Validators</b>, and tap any row to open it.',

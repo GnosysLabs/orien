@@ -424,7 +424,7 @@
     <div class="page" inert={overlay}>
       {#key miningVisit}
         <Mining bind:this={mining} {menu} {banner} {snapshot} {miner} read={controls?.explore}
-          exit={leavePage} rewards={showMiningRewards}/>
+          exit={leavePage} {editProfile} rewards={showMiningRewards}/>
       {/key}
     </div>
   {:else if page}
