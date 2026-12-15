@@ -106,3 +106,20 @@ test('every outfit the shop sells is drawn on an Orien, in its own slot, and onl
   assert.deepEqual(outfitOf({ frame: 'frame-halo', hat: 'hat-crown', aura: null }), { hat: 'hat-crown' });
   assert.equal(outfitOf({ frame: 'frame-halo' }), null);
 });
+
+test('portraits frame the complete outfit at full size without changing normal growth', () => {
+  const outfit = { hat: 'hat-wizard', back: 'back-feathers', aura: 'aura-moon' };
+  const frame = (svg: string) => svg.match(/viewBox="([^"]+)"/)![1]!.split(' ').map(Number);
+  const seed = 83560;
+  const expected = frame(drawOrien(seed, { portrait: true, outfit }));
+  for (const stage of ['Visitor', 'Local', 'Regular', 'Legend'] as const) {
+    const svg = drawOrien(seed, { portrait: true, stage, outfit });
+    assert.match(svg, /translate\(100 196\) scale\(1\)/);
+    assert.deepEqual(frame(svg), expected);
+    assert.ok(svg.includes('class="glow"') && svg.includes('data-orbit'));
+  }
+  const [left, top, width, height] = expected;
+  assert.equal(left! + width! / 2, 100);
+  assert.ok(width! >= 220 && top! + height! >= 201);
+  assert.match(drawOrien(seed, { stage: 'Visitor', outfit }), /scale\(0.64\)/);
+});
