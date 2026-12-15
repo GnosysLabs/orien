@@ -2,6 +2,7 @@
   import UserLabel from '../messages/UserLabel.svelte';
   import { useWalletSettings } from '../settings/navigation.ts';
   import Badge from '@lucide/svelte/icons/badge-check';
+  import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import { display } from '../../preferences.svelte.ts';
   import { units, type Profile, type Social } from '../../services/community.ts';
@@ -82,11 +83,28 @@
       <small class="joined">Joined {new Date(p.created * 1000).toLocaleDateString(undefined,{month:'long', year:'numeric'})}</small>
     {/if}
     <People person={p} counts={social}/>
-    {#if p.contact}
-      <div class="line wrap muted">
-        {#if p.contact.telegram}<button class="link" onclick={() => contact('https://t.me/',p.contact!.telegram!)}>Telegram · {p.contact.telegram}</button>{/if}
-        {#if p.contact.x}<button class="link" onclick={() => contact('https://x.com/',p.contact!.x!)}>X · {p.contact.x}</button>{/if}
-        {#if p.contact.discord}<span class="line">Discord · {p.contact.discord}<CopyButton text={p.contact.discord} label={t('Copy')}/></span>{/if}
+    {#if p.contact?.telegram || p.contact?.x || p.contact?.discord}
+      <div class="chip-row contacts">
+        {#each ['telegram', 'x'] as platform}
+          {@const telegram = platform === 'telegram'}
+          {@const handle = (telegram ? p.contact.telegram : p.contact.x)?.replace(/^@/, '')}
+          {#if handle}
+            {@const label = (telegram ? 'Telegram' : 'X') + ' · @' + handle}
+            <button class="ui-chip contact-chip" title={label} aria-label={label}
+              onclick={() => contact(telegram ? 'https://t.me/' : 'https://x.com/', handle)}>
+              <span class="contact-mark {platform}" aria-hidden="true"></span>
+              <bdi class="chip-text" dir="ltr">@{handle}</bdi>
+              <ArrowUpRight size={13}/>
+            </button>
+          {/if}
+        {/each}
+        {#if p.contact.discord}
+          {@const handle = p.contact.discord.replace(/^@/, '')}
+          <CopyButton text={handle} label={t('Copy') + ' · Discord · ' + handle}>
+            <span class="contact-mark discord" aria-hidden="true"></span>
+            <bdi class="chip-text" dir="ltr">{handle}</bdi>
+          </CopyButton>
+        {/if}
       </div>
     {/if}
     {#if mini}<button class="action full" onclick={() => f.profile(p.name)}>View profile</button>{/if}
@@ -95,7 +113,11 @@
   {#if profile.mining}
     {@const mining = profile.mining}
     <section class="group"><h3>{t('Mining')}</h3>
-      <strong>#{mining.rank} · {units(mining.mined)} ORN</strong><p>{mining.streak} hours in a row</p>
+      <div class="chip-row">
+        <span class="ui-chip"><b>#{mining.rank}</b></span>
+        <span class="ui-chip"><b>{units(mining.mined)}</b> ORN</span>
+        <span class="ui-chip">{mining.streak} hours in a row</span>
+      </div>
     </section>
   {/if}
   {#if social?.known?.people.length}
@@ -121,7 +143,10 @@
         <section class="group">
           <h3>{t('Validator')}</h3>
           <strong>{orn(String(BigInt(operator.own_stake) + BigInt(operator.staked_behind)))} {t('ORN staked')}</strong>
-          <p>{operator.commission_set === false ? '—' : operator.commission_percent + '%'} commission · {operator.backers} backers</p>
+          <div class="chip-row metrics">
+            <span class="ui-chip">{operator.commission_set === false ? '—' : operator.commission_percent + '%'} commission</span>
+            <span class="ui-chip">{operator.backers} backers</span>
+          </div>
           <p>{operator.stakeable ? 'Runs a validator for Orien Network.' : 'Not taking new stake right now.'}</p>
         </section>
       {/if}
@@ -131,7 +156,7 @@
     <section class="group"><h3>{t('Wallets')}</h3>
       {#each wallets as w}
         <button class="row" title={w.address} onclick={() => f.actions.explorer(w.address.toLowerCase())}>
-          <strong class="grow">{w.name || t('Wallet')}</strong><small>{shortAddress(w.address)}</small>
+          <strong class="grow">{w.name || t('Wallet')}</strong><span class="ui-chip">{shortAddress(w.address)}<ArrowUpRight size={13}/></span>
         </button>
       {/each}
     </section>
@@ -152,6 +177,7 @@
 {/if}
 
 <style>
+  .metrics, .contacts { margin-top: 10px; }
   .hero { padding: 20px 0 4px; }
   .hero:not(.mini) { border-bottom: 1px solid var(--divider); padding-bottom: 14px; }
   .hero .actions { gap: 5px; }

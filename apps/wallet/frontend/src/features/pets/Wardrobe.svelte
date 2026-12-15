@@ -128,7 +128,7 @@
   <div class="rack">
     <div class="tabs" data-sticky-header role="tablist" aria-label={format('Dress {0}', pet.name ?? '')}>
       {#each OUTFIT_SLOTS as s (s)}
-        <button role="tab" aria-selected={slot === s} onclick={() => slot = s}>
+        <button class="ui-chip" role="tab" aria-selected={slot === s} onclick={() => slot = s}>
           {lookName(slotName[s])}
           {#if (look[s] ?? null) !== (base[s] ?? null)}<i class="dot" aria-hidden="true"></i>{/if}
         </button>
@@ -144,7 +144,7 @@
             <Orien seed={pet.seed} stage={pet.stage} outfit={{ ...look, [slot]: null }} close={near(slot)} size={near(slot) ? 66 : 92}/>
           </span>
           <span class="label">{plain[slot]}</span>
-          <span class="state" class:have={!base[slot]}>{base[slot] ? t('Take off') : t('Wearing')}</span>
+          <span class="state ui-chip" class:have={!base[slot]}>{base[slot] ? t('Take off') : t('Wearing')}</span>
         </button>
         {#each rack as item (item.id)}
           <button class="cell" data-id={item.id} aria-pressed={(look[slot] ?? null) === item.id} onclick={() => pick(item)}>
@@ -152,7 +152,7 @@
               <Orien seed={pet.seed} stage={pet.stage} outfit={{ ...look, [slot]: item.id }} close={near(slot)} size={near(slot) ? 66 : 92}/>
             </span>
             <span class="label">{lookName(item.label)}</span>
-            <span class="state" class:have={owns(item.id) || (base[slot] ?? null) === item.id}>{status(item)}</span>
+            <span class="state ui-chip" class:have={owns(item.id) || (base[slot] ?? null) === item.id}>{status(item)}</span>
           </button>
         {/each}
       </div>
@@ -224,12 +224,10 @@
   .rack { --gutter: clamp(18px, 2.2vw, 30px); min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; }
   .dress:not(.wide) .rack { grid-row: 2; }
   /* Tabs, then a table of hairlines, each edge to edge. */
-  .tabs { display: flex; gap: 20px; padding: 0 var(--gutter); border-bottom: 1px solid var(--stroke); z-index: 2;
+  .tabs { display: flex; gap: 6px; padding: 8px var(--gutter); border-bottom: 1px solid var(--stroke); z-index: 2;
     overflow-x: auto; scrollbar-width: none; }
   .tabs::-webkit-scrollbar { display: none; }
-  .tabs button { flex: none; display: flex; align-items: center; gap: 6px; padding: 14px 2px 12px; font-size: 13px; font-weight: 520;
-    color: var(--dim); border-bottom: 2px solid transparent; }
-  .tabs button[aria-selected=true] { color: var(--ink); border-color: var(--accent); }
+  .tabs button { flex: none; }
   .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); overflow: hidden; }
   .cell { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; text-align: left;
@@ -240,7 +238,8 @@
   .sample.near { align-items: center; }
   .label { font-size: 13px; font-weight: 550; color: var(--ink); }
   .state { font-size: 11.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
-  .state.have { color: var(--accent); }
+  .state.ui-chip { min-height: 21px; padding: 2px 7px; }
+  .state.have { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
   .quiet { display: flex; align-items: center; gap: 10px; padding: 18px var(--gutter); margin: 0; color: var(--dim); font-size: 12.5px; }
   /* The fitting: the Orien in what's picked, then what it costs. */
   .fitting { --gutter: 22px; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; background: var(--panel); }

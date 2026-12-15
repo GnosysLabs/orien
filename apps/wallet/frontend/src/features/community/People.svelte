@@ -7,19 +7,19 @@
   import { feed } from './feed.svelte.ts';
 
   let { people, person, counts, blocked }: { people?: Person[]; person?: Person; counts?: Social; blocked?: boolean } = $props();
-  const { t } = display();
+  const { t, settings } = display();
   const f = feed();
 </script>
 
 {#if counts && person}
-  <div class="line wrap counts">
-    <button onclick={() => f.dialog = {kind:'list',person:person!,which:'following'}}>
+  <div class="chip-row counts">
+    <button class="ui-chip" onclick={() => f.dialog = {kind:'list',person:person!,which:'following'}}>
       <b>{counts.following.toLocaleString()}</b> {t('Following')}
     </button>
-    <button onclick={() => f.dialog = {kind:'list',person:person!,which:'followers'}}>
-      <b>{counts.followers.toLocaleString()}</b> {t('Followers')}
+    <button class="ui-chip" onclick={() => f.dialog = {kind:'list',person:person!,which:'followers'}}>
+      <b>{counts.followers.toLocaleString()}</b> {counts.followers === 1 && settings.language === 'en' ? 'Follower' : t('Followers')}
     </button>
-    {#if counts.follows_you}<small>Follows you</small>{/if}
+    {#if counts.follows_you}<span class="ui-chip">Follows you</span>{/if}
   </div>
 {/if}
 {#each people ?? [] as p (p.id)}
@@ -44,8 +44,8 @@
 {/each}
 
 <style>
-  .counts { font-size: 12px; color: var(--dim); gap: 12px; margin: 12px 0 6px; }
-  b { color: var(--ink); }
+  .counts { margin: 12px 0 6px; }
+  .counts button { color: var(--dim); }
   small { display: block; font-weight: 400; }
   /* The name crops itself; cropping the whole button cut a glowing name's light. */
   .who { min-width: 0; overflow: visible; }

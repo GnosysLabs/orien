@@ -49,7 +49,7 @@
 
 <section aria-labelledby="activity-title">
   <header>
-    <h2 id="activity-title">{t('Activity')}{#if active && !settings.hidden && !loading}<span aria-live="polite">{entries.length}</span>{/if}</h2>
+    <h2 id="activity-title">{t('Activity')}{#if active && !settings.hidden && !loading}<span class="ui-chip" aria-live="polite">{entries.length}</span>{/if}</h2>
     <div class="controls">
     <Dropdown variant="compact" label={t('Filter')} icon={ListFilter} value={filter} onchange={setFilter}
       filtered={filter !== 'All'} text={filter === 'All' ? t('Filter') : undefined}
@@ -66,7 +66,7 @@
     {#if active && !settings.hidden}
       {#if party}
         <div class="applied">
-          <button class="action filtered" title={party} onclick={clearParty}>
+          <button class="ui-chip filtered" title={party} onclick={clearParty}>
             <span>{partyName ? partyName + ' · ' : ''}{compact(party)}</span><X size={12}/>
           </button>
         </div>
@@ -100,7 +100,6 @@
   h2 { font-size: 15px; font-weight: 560; letter-spacing: -.015em; margin-right: auto; }
   h2 span { color: var(--dim); font-weight: 440; font-size: 12px; margin-left: 8px; }
   .applied { display: flex; width: 100%; }
-  .applied .action { min-width: 0; font-size: 12px; min-height: 26px; padding: 0 7px; }
   .applied span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .clear { font-size: 12px; color: var(--dim); min-height: 26px; }
   .clear:hover { color: var(--ink); }

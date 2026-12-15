@@ -114,8 +114,8 @@
     </div>
   {:else}
     {#if viewer}
-      <div class="tabs">{#each tabs as tab}
-        <button aria-pressed={filter === tab} onclick={() => filter = tab}>{t(tab)}</button>
+      <div class="tabs chip-row">{#each tabs as tab}
+        <button class="ui-chip" aria-pressed={filter === tab} onclick={() => filter = tab}>{t(tab)}</button>
       {/each}</div>
     {/if}
     <div class="list">
@@ -165,9 +165,6 @@
   input, input:focus-visible { min-width: 0; flex: 1; color: var(--ink); font-size: 12.5px; outline: none; }
   .tabs, h2 { padding: 0 17px 8px; gap: 4px; }
   h2 { color: var(--dim); font-size: 12px; font-weight: 500; }
-  .tabs button { min-height: 26px; padding: 0 9px; border-radius: 6px; font-size: 12px; color: var(--dim); }
-  .tabs button:hover { color: var(--ink); }
-  .tabs button[aria-pressed=true] { background: var(--selected); color: var(--ink); }
   .list { overflow: auto; padding: 2px 9px 12px; }
   .row { gap: 11px; width: 100%; padding: 13px 10px; border-radius: 7px; text-align: left; margin-bottom: 2px; }
   .chat { position: relative; }
@@ -194,7 +191,6 @@
   :global(.phone) .search { padding: 12px 6px 10px 16px; gap: 2px; }
   :global(.phone) .field { min-height: 38px; border-radius: 10px; margin-right: 4px; }
   :global(.phone) .tabs, :global(.phone) h2 { padding: 0 16px 8px; gap: 8px; }
-  :global(.phone) .tabs button { min-height: 34px; padding: 0 14px; border-radius: 17px; font-size: 13px; background: var(--surface); }
   :global(.phone) .list { padding: 2px 6px 12px; }
   :global(.phone) .row { padding-top: 12px; padding-bottom: 12px; }
   /* iPhone: the list is the whole screen, so no divider on its edge. */
