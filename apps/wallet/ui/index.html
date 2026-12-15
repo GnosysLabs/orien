@@ -16125,7 +16125,10 @@
   const BADGES_SHOWN = 3;
   // On a profile (every), all of them.
   // A narrow list can ask for fewer before the "+" (limit).
-  function badgeRow(badges, verified, every, limit) {
+  // Badges no longer sit beside names (as on desktop 2.0): they show in the
+  // About of a profile (slPaintBadges). Shop emblems and Moderator tags stay.
+  function badgeRow() { return ""; }
+  function badgeRowAll(badges, verified, every, limit) {
     const all = (Array.isArray(badges) ? badges : verified ? ["verified"] : []).filter((k) => BADGES[k]);
     if (!all.length) return "";
     let shown = every ? all.length : limit || BADGES_SHOWN;
