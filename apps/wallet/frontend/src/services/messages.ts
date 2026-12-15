@@ -138,6 +138,7 @@ export type Action =
   | { kind: 'petpaid'; id: number }
   | { kind: 'petname'; name: string; tz: number; lang: string }
   | { kind: 'petfeed'; tz: number; lang: string }
+  | { kind: 'worldhelp'; district: number; project: string; day: number }
   | { kind: 'petforget'; id?: number };
 export interface EnvelopeConfig {
   address: string; min_orn: string; min_share: string; max_shares: number; allowance_per_mille: number; hours: number;
@@ -166,6 +167,7 @@ interface Results {
   petpaid: { order: PetOrder; state: PetState };
   petname: PetSaid;
   petfeed: PetSaid;
+  worldhelp: import('../features/orienverse/world.ts').Projects;
   petforget: PetState;
 }
 export type Result<K> = K extends keyof Results ? Results[K] : unknown;

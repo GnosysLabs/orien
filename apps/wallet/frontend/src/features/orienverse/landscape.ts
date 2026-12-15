@@ -1,11 +1,32 @@
 import { looks } from '../pets/orien.ts';
-import { dice, W, H, border, width, river, limit, size, type Place, type Layout, type World, type Season } from './world.ts';
+import {
+  pathKey,
+  sites,
+  dice,
+  W,
+  H,
+  border,
+  width,
+  river,
+  limit,
+  size,
+  type Place,
+  type Layout,
+  type World,
+  type Season,
+} from './world.ts';
 import { paint, layer, bark, ink, wood, lite, leaf, cream, shade, red } from './paint.ts';
 const { round: rnd, abs, sin, cos, sqrt, hypot, PI } = Math;
 type Pair = [number, number];
 // Pre-render the static pixel art once per neighborhood. Drawing the same
 // terrain under each vacant plot keeps the forest stable as houses appear.
-export function landscape(map: Layout, world: World, season: Season = 'spring') {
+export function landscape(
+  map: Layout,
+  world: World,
+  season: Season = 'spring',
+  wear = new Map<number, number>(),
+  turn = Math.floor(world.time / 90000),
+) {
   const winter = season === 'winter',
     fall = season === 'autumn';
   const { paths, buildings, nodes, towns, ducks, homes } = map;
@@ -20,6 +41,7 @@ export function landscape(map: Layout, world: World, season: Season = 'spring') 
     blooms: Pair[] = [],
     sparkles: [number, number, number][] = [],
     noTree: [number, number, number, number][] = [[map.green.x, map.green.y, 62, 49]];
+  if (world.village) for (const { x, y } of Object.values(sites)) noTree.push([x, y - 25, 38, 40]);
   const lights: [Place, number][] = [];
   const Y = [193, 455, 717];
   let { r, pick, random } = dice(14834 + world.district);
@@ -138,6 +160,39 @@ export function landscape(map: Layout, world: World, season: Season = 'spring') 
         x = a.x + (b.x - a.x) * k + r(w * 2) - w,
         y = a.y + (b.y - a.y) * k + r(w * 2) - w;
       if (!water(x, y, w + 1)) box(x, y, r(3) + 1, 1, pick(['#e8b96e', '#e3b46c', '#ffe19a']));
+    }
+  // Let the packed center widen with use. Leave the river and bridges
+  // alone, and keep the scenery RNG independent of traffic.
+  for (const [a, b, w] of paths) {
+    const count = wear.get(pathKey(a, b)) ?? 0;
+    if (count < 2) continue;
+    const radius = Math.min(w - 1, 1 + Math.floor(Math.sqrt(count)));
+    const length = hypot(a.x - b.x, a.y - b.y);
+    for (let i = 0; i < length; i += 2) {
+      const u = a.x + ((b.x - a.x) * i) / length,
+        v = a.y + ((b.y - a.y) * i) / length;
+      if (water(u, v, w + 2)) continue;
+      disk(u, v, radius, radius - 1, '#e7b56f');
+      if ((i + a.i) % 7 === 0) box(u - 1, v, 2, 1, '#d49f60');
+    }
+  }
+  // Short gravel approaches connect the civic clearings to the roads.
+  // They are scenery, so they never change an existing route or plot ID.
+  if (world.village)
+    for (const site of Object.values(sites)) {
+      const closest = nodes
+        .filter((n) => n.tag === 'road' || n.tag === 'home')
+        .sort((a, b) => hypot(site.x - a.x, site.y - a.y) - hypot(site.x - b.x, site.y - b.y))[0]!;
+      const distance = hypot(site.x - closest.x, site.y - closest.y);
+      for (let i = 0; i < distance; i += 3) {
+        const k = i / distance;
+        const x = site.x + (closest.x - site.x) * k,
+          y = site.y + (closest.y - site.y) * k + sin(PI * k) * 7;
+        if (water(x, y, 5)) continue;
+        disk(x, y, 4, 3, '#ebc47e');
+        box(x + sin(i) * 3, y, 2, 1, '#ffe29c');
+        if (i % 12 === 0) noTree.push([x, y, 5, 5]);
+      }
     }
   function fence(x: number, y: number, n: number) {
     box(x, y - 5, n, 2, bark);
@@ -358,7 +413,8 @@ export function landscape(map: Layout, world: World, season: Season = 'spring') 
       box(x - 9, y - 7, 5, 4, lite);
     } else if (n.tag === 'garden' || n.tag === 'flowers') {
       for (let i = -15; i <= 15; i += 3)
-        for (let j = 0; j < 3; j++) flower(x + i, y - 6 - j * 3 + r(3), pick(['#ff7566', '#fff3bd', '#ffbc43', '#e68aff']));
+        for (let j = 0; j < 3; j++)
+          flower(x + i, y - 6 - j * 3 + r(3), pick(['#ff7566', '#fff3bd', '#ffbc43', '#e68aff']));
     } else if (n.tag === 'music') {
       for (let k of [-9, 7]) box(x + k, y - 7, 2, 5, bark);
       box(x - 11, y - 12, 22, 6, bark);
@@ -484,7 +540,25 @@ export function landscape(map: Layout, world: World, season: Season = 'spring') 
       if (!water(u, v, 22)) tree(u, v, r(4));
     }
   ({ r, pick, random } = village);
-  forest.sort((a, b) => a[1] - b[1]).forEach((p) => tree(...p));
+  const born = Object.values(world.village?.homes ?? {}).map((h) => h.born);
+  const age = born.length ? Math.max(0, turn - Math.min(...born)) : 96;
+  forest
+    .sort((a, b) => a[1] - b[1])
+    .forEach(([x, y, k]) => {
+      // Stagger young trees near occupied plots. Keep their footprint and
+      // random sequence stable when a sapling becomes a full canopy.
+      const home = homes.find((h) => abs(x - h.x) < 94 && abs(y - h.y) < 72);
+      const plot = home && residents.get(home)?.plot;
+      const planted = plot && world.village?.homes[plot]?.born;
+      const days = (planted ? Math.max(0, turn - planted) : age) / 8;
+      const growth = (x + y) % 4 === 0 ? limit(0.35 + days * 0.12, 0.35, 1) : 1;
+      land.save();
+      land.translate(x * detail, y * detail);
+      land.scale(growth, growth);
+      land.translate(-x * detail, -y * detail);
+      tree(x, y, k);
+      land.restore();
+    });
   for (let i = 0; i < 650; i++) {
     let x = r(W),
       y = r(H);
@@ -501,8 +575,25 @@ export function landscape(map: Layout, world: World, season: Season = 'spring') 
     const resident = residents.get(n);
     if (!resident && n.tag === 'home') continue;
     ({ r, pick, random } = dice(n.i * 33 + world.district));
-    house(n, type);
-    if (type !== 5) lights.push([n, type]);
+    const built = resident && world.village?.homes[resident.plot];
+    const age = built ? turn - built.born : 3;
+    if (age < 2) {
+      const { x, y } = n;
+      disk(x, y - 6, 29, 7, shade);
+      box(x - 25, y - 12, 51, 7, bark);
+      for (const dx of [-23, -9, 8, 21]) box(x + dx, y - 34, 3, 27, wood);
+      for (let i = 0; i < (age === 0 ? 2 : 5); i++) {
+        box(x - 24, y - 14 - i * 4, 49, 4, bark);
+        box(x - 24, y - 14 - i * 4, 49, 3, lite);
+      }
+      for (const s of [-1, 1]) line(x, y - 52, x + s * 29, y - 31, bark, 4);
+      box(x - 5, y - 24, 11, 18, ink);
+      for (const dx of [13, 21]) line(x + dx, y - 4, x + dx + 5, y - 37, wood, 2);
+      for (let i = 0; i < 6; i++) box(x + 13 + i, y - 7 - i * 5, 9, 2, cream);
+    } else {
+      house(n, type);
+      if (type !== 5) lights.push([n, type]);
+    }
     if (!resident) continue;
     const color = looks(resident.seed).pal.b;
     let x = n.x + 12,
@@ -515,6 +606,28 @@ export function landscape(map: Layout, world: World, season: Season = 'spring') 
     box(x - 1, y - 7, 2, 1 / 3, bark);
     box(x + 2, y - 12, 1, 5, bark);
     box(x + 2, y - 12, 3, 2, red);
+    if (age < 2) continue;
+    if (winter) {
+      disk(x + 10, y - 5, 5, 5, '#cbe6f6');
+      disk(x + 10, y - 12, 4, 4, '#fff');
+      box(x + 6, y - 9, 9, 2, red);
+      box(x + 8, y - 13, 1, 1, ink);
+      box(x + 11, y - 13, 1, 1, ink);
+      box(x + 7, y - 11, 4, 1, '#f38322');
+    } else if (fall) {
+      for (const dx of [7, 11, 15]) disk(x + dx, y - 5, 3, 4, dx === 11 ? '#ff9a29' : '#ce5c20');
+      box(x + 10, y - 11, 2, 3, leaf);
+    } else {
+      for (let j = 0; j < 9; j++) {
+        const v = y - 34 + rnd(4 * sin((PI * j) / 8));
+        box(x - 35 + j * 5, v, 5, 1, bark);
+        if (season === 'spring') disk(x - 34 + j * 5, v + 1, 2, 2, j % 2 ? cream : '#ff92ad');
+        else {
+          box(x - 35 + j * 5, v + 1, 4, 3, [red, cream, '#51c7d5'][j % 3]!);
+          box(x - 34 + j * 5, v + 4, 2, 1, cream);
+        }
+      }
+    }
   }
   return { land: land.canvas, smokes, mills, blooms, sparkles, lights, ducks };
 }

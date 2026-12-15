@@ -1,3 +1,6 @@
+import { greetings } from './greetings.ts';
+import { landmark } from './landmarks.ts';
+import { sites, type Project } from './world.ts';
 import { cottage } from './cottage.ts';
 import { environment } from './environment.ts';
 import {
@@ -86,11 +89,19 @@ export function scene(
   let period: Period;
   function periodAt(time: number) {
     const turn = floor(time / turnSeconds);
-    return schedule?.find((s) => s.turn === turn) ?? (period?.turn === turn ? period : localPeriod(turn, world.residents));
+    return (
+      schedule?.find((s) => s.turn === turn) ?? (period?.turn === turn ? period : localPeriod(turn, world.residents))
+    );
   }
   period = periodAt(world.time / 1000);
   weather?.(period);
-  let { land, smokes, mills, sparkles, blooms, ducks, lights } = landscape(map, world, period.season);
+  let village = world.village;
+  let terrainTurn = period.turn;
+  const terrain = (at = period) => {
+    terrainTurn = at.turn;
+    return landscape(map, { ...world, village }, at.season, sample.wear(village?.trails ?? []), at.turn);
+  };
+  let { land, smokes, mills, sparkles, blooms, ducks, lights } = terrain();
   const pen = paint(g);
   const { box, line, disk, pixel } = pen;
   let disposed = false,
@@ -105,6 +116,7 @@ export function scene(
     );
   const nature = environment(pen, map, inside);
   const sprite = spritePainter(g, coats, pen);
+  const greet = greetings(g, pen, coats);
   let people: Walker[] = [];
   let roomHit: ReturnType<typeof cottage>;
   let manualZoom = false;
@@ -149,8 +161,11 @@ export function scene(
     displayedTime = time;
     const next = periodAt(time);
     if (next !== period) {
-      if (next.season !== period.season)
-        ({ land, smokes, mills, sparkles, blooms, ducks, lights } = landscape(map, world, next.season));
+      if (
+        next.season !== period.season ||
+        (next.turn !== terrainTurn && village && Object.values(village.homes).some((h) => next.turn - h.born <= 2))
+      )
+        ({ land, smokes, mills, sparkles, blooms, ducks, lights } = terrain(next));
       period = next;
       weather?.(period);
     }
@@ -224,7 +239,13 @@ export function scene(
       );
     }
     g.setTransform(1, 0, 0, 1, -left, -top);
-    g.drawImage(land, -pixel(border), -pixel(border), pixel(W + border) + pixel(border), pixel(H + border) + pixel(border));
+    g.drawImage(
+      land,
+      -pixel(border),
+      -pixel(border),
+      pixel(W + border) + pixel(border),
+      pixel(H + border) + pixel(border),
+    );
     for (let [x, y, k] of sparkles)
       if (inside(x, y) && sin(time * 2 + k) > 0.22) {
         let a = x + sin(time * 2 + k) * 2;
@@ -248,7 +269,13 @@ export function scene(
       if (inside(x, y))
         for (let i = 0; i < 4; i++) {
           let v = (time * 7 + i * 7) % 28;
-          disk(x + v * (wind ? 1.25 : 0.45) + 2 * sin(v * 0.3 + x), y - v, 2 + floor(v / 8), 2 + floor(v / 11), '#fff5ce68');
+          disk(
+            x + v * (wind ? 1.25 : 0.45) + 2 * sin(v * 0.3 + x),
+            y - v,
+            2 + floor(v / 8),
+            2 + floor(v / 11),
+            '#fff5ce68',
+          );
         }
     for (let [x, y] of mills)
       if (inside(x, y)) {
@@ -266,7 +293,11 @@ export function scene(
         disk(x, y, 4, 4, bark);
         disk(x, y, 2, 2, lite);
       }
-    nature.ground(period, time, people);
+    nature.ground(period, time, people, village);
+    for (const item of village?.projects.items ?? []) {
+      const site = sites[item.kind];
+      if (site && inside(site.x, site.y, 74)) landmark(pen, item, time);
+    }
     if (!photo && focus && followed && !focus.home && !followed.indoors) {
       const { x, y } = followed.pos;
       const radius = 13 + sin(time * 3) * 0.8;
@@ -285,10 +316,11 @@ export function scene(
       .forEach((p) => {
         if (!p.indoors && inside(p.pos.x, p.pos.y, 38)) {
           if (p.door) g.globalAlpha = 1 - p.door;
-          sprite(p, time);
+          sprite(p, time, period);
           g.globalAlpha = 1;
         }
       });
+    const waving = greet(people, time);
     for (let [x, y] of blooms)
       if (inside(x, y))
         for (let i = 0; i < 3; i++) {
@@ -328,6 +360,20 @@ export function scene(
             box(x - 3, y - 4, 3, 7, cream);
             box(x + 1, y - 4, 3, 7, cream);
           }
+      for (const item of village?.projects.items ?? []) {
+        if (item.finished == null) continue;
+        const site = sites[item.kind];
+        if (!site || !inside(site.x, site.y, 74)) continue;
+        const { x, y } = site;
+        const v = y - { carnival: 32, lighthouse: 53, observatory: 12, fountain: 36, playground: 32 }[item.kind];
+        disk(x, v, 17, 15, '#ffbd4933');
+        if (item.kind === 'lighthouse') disk(x + 4 * cos(time * 1.5), v, 3, 4, cream);
+        if (item.kind === 'carnival')
+          for (let j = 0; j < 10; j++) {
+            const angle = ((j + 0.5) * PI) / 5 + time * 0.23;
+            disk(x + 24 * cos(angle), v + 24 * sin(angle), 1, 1, sin(j + time * 3) > 0 ? cream : lite);
+          }
+      }
       for (let i = 0; i < 300; i++) {
         let x = ((137 * i) % W) + sin(i + time) * 5,
           y = ((197 * i) % H) + cos(i + time) * 4;
@@ -351,7 +397,16 @@ export function scene(
       }
     }
     if (focus?.home && followed) {
-      roomHit = cottage(g, coats, followed, people, period, time, ratio);
+      roomHit = cottage(
+        g,
+        coats,
+        followed,
+        people,
+        period,
+        time,
+        ratio,
+        village?.homes[followed.resident.plot]?.collection,
+      );
       return;
     }
     if (!photo && selected && picked) {
@@ -359,8 +414,24 @@ export function scene(
         x = q.x,
         y =
           q.y -
-          (selected.home || picked.indoors ? 66 : (coats.get(selected.plot)?.height || 27) + (picked.friend ? 21 : 11)) +
+          (selected.home || picked.indoors
+            ? 66
+            : (coats.get(selected.plot)?.height || 27) + (picked.friend ? 21 : 11)) +
           rnd(sin(time * 4));
+      // The focus ring remains visible. Let greetings and passing faces
+      // take priority over the little arrow in the same space.
+      if (
+        waving.has(selected.plot) ||
+        people.some(
+          (other) =>
+            other !== picked &&
+            !other.indoors &&
+            abs(other.pos.x - x) < 16 &&
+            y <= other.pos.y &&
+            y + 5 >= other.pos.y - (coats.get(other.resident.plot)?.height ?? 27),
+        )
+      )
+        return;
       for (let i = 0; i < 5; i++) {
         box(x - 5 + i, y + i, 11 - i * 2, 1, ink);
         if (i < 4) box(x - 3 + i, y + i, 7 - i * 2, 1, '#ffe881');
@@ -526,6 +597,21 @@ export function scene(
         date: new Date(),
         portrait: coat?.frame && { image: coat.frame.close, height: coat.height },
       };
+    },
+    site(key: Project) {
+      const { x, y } = sites[key];
+      camera = { x, y: y - 22, z: 4 };
+      select(null);
+    },
+    village(next: World['village']) {
+      if (
+        JSON.stringify(next?.trails) !== JSON.stringify(village?.trails) ||
+        JSON.stringify(next?.homes) !== JSON.stringify(village?.homes)
+      ) {
+        village = next;
+        ({ land, smokes, mills, sparkles, blooms, ducks, lights } = terrain());
+      } else village = next;
+      dirty = true;
     },
     gathering() {
       const q = period.event === 'derby' ? nature.dock : map.green;

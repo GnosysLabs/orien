@@ -158,6 +158,15 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     const row = summary(chat);
     if (row) { row.last = m; row.updated = m.created; row.unread = false; }
   }
+  let helpedDay = -1;
+  const sites = new Map<number, import('../features/orienverse/world.ts').Projects['items']>();
+  function village(district = 0) {
+    const data = sampleWorld(pet.pet, district, [me, ...people]);
+    const board = data.village!.projects;
+    board.items = sites.get(district) ?? board.items;
+    board.helped = helpedDay === board.day;
+    return data;
+  }
   function action(a: Action): unknown {
     switch (a.kind) {
       case 'translation': return { on: translate };
@@ -292,6 +301,17 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
         petSummary();
         return { messages: [mine, reply], state: pet };
       }
+      case 'worldhelp': {
+        const board = village(a.district).village!.projects;
+        const site = board.items.find(item => item.kind === a.project);
+        if (site && !board.helped && a.day === board.day && site.progress < site.goal) {
+          board.helped = true;
+          helpedDay = board.day;
+          if (++site.progress === site.goal) site.finished = Math.floor(Date.now()/90000);
+          sites.set(a.district, board.items);
+        }
+        return copy(board);
+      }
       case 'petforget':
         pet.pet!.facts = a.id ? pet.pet!.facts.filter(f => f.id !== a.id) : [];
         return pet;
@@ -315,7 +335,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       return shared.id;
     },
     async inbox() { return copy(inbox); },
-    async world(_viewer, district) { return sampleWorld(pet.pet, district, [me, ...people]); },
+    async world(_viewer, district) { return copy(village(district)); },
     async status() {
       const latest = room.messages.at(-1);
       const unread = inbox.conversations.find(c => c.unread && c.last);

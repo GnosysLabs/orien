@@ -634,6 +634,8 @@ export const labels = [
   'Take a snapshot', 'Postcard', 'Airmail', 'Starlight', 'Download PNG',
   'Add a caption (optional)', 'Send to group chat', 'Post to Community', 'Posted to Community',
   'Couldn’t save the postcard. Try again.', 'Couldn’t create the postcard. Try again.',
+  'Gazette', 'Village projects', 'Lend a hand', 'One free contribution per village day', 'You helped today',
+  'Fountain', 'Playground', 'Observatory', 'Lighthouse', 'Carnival', 'New neighbor', 'Big catch', 'No news yet',
   'Find My Orien', 'Neighborhood', 'See home', 'Owner', 'Orienverse is unavailable right now.',
   'No Oriens live here yet.', 'Zoom out', 'Zoom in', 'Return to live view', 'Pause view',
   'Home now', 'Away', 'At home', 'Heading home', 'Out for a walk', 'Watering seedlings',

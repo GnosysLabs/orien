@@ -149,6 +149,11 @@ pub enum Action {
         tz: i64,
         lang: String,
     },
+    WorldHelp {
+        district: u32,
+        project: String,
+        day: u64,
+    },
     PetForget {
         id: Option<u64>,
     },
@@ -357,6 +362,10 @@ impl Network {
             PetFeed { tz, lang } => post(
                 "pets/feed".into(),
                 json!({"tz":tz,"lang":place(tz, &lang)?}),
+            ),
+            WorldHelp { district, project, day } => post(
+                "pets/world/help".into(),
+                json!({"district":district,"project":project,"day":day}),
             ),
             PetForget { id: Some(id) } if id > 0 => delete(format!("pets/facts/{id}")),
             PetForget { id: None } => post("pets/forget".into(), json!({})),

@@ -1,5 +1,17 @@
 import { type paint, bark, wood, cream, red, lite, leaf, ink } from './paint.ts';
-import { type Period, type Walker, type Layout, W, H, border, river, width, dice, turnSeconds } from './world.ts';
+import {
+  type Chronicle,
+  type Period,
+  type Walker,
+  type Layout,
+  W,
+  H,
+  border,
+  river,
+  width,
+  dice,
+  turnSeconds,
+} from './world.ts';
 const { sin, cos, abs, hypot, PI, floor, max } = Math;
 const colors = ['#ff7763', '#ffc147', '#68efe8', '#ffa0c8'];
 type Inside = (x: number, y: number, margin?: number) => boolean;
@@ -50,16 +62,22 @@ export function environment(pen: ReturnType<typeof paint>, map: Layout, inside: 
       line(x - slope * length, y - length, x, y, color, 0.4 + d.depth * 0.35);
     }
   }
-  function ground(period: Period, time: number, people: Walker[]) {
+  function ground(period: Period, time: number, people: Walker[], village?: Chronicle) {
     const { season, event, weather } = period;
     for (const p of people) {
       const { x, y } = p.home;
       if (inside(x, y)) {
+        const home = village?.homes[p.resident.plot];
+        const care = (home?.collection.garden ?? 0) + (home?.collection.flowers ?? 0);
         // Each garden grows on its own cycle, even with the map closed.
         box(x - 29, y - 3, 18, 6, bark);
         box(x - 28, y - 2, 16, 4, '#9a5539');
         for (let j = 0; j < 3; j++) {
-          const height = 2 + ((floor(time / turnSeconds) + p.resident.seed + j * 2) % 7);
+          const age = floor(time / turnSeconds) - (home?.born ?? 0);
+          const height =
+            2 +
+            Math.min(3, Math.floor(Math.sqrt(care))) +
+            Math.min(Math.max(age, 0), (age + p.resident.seed + j * 2) % 7);
           const u = x - 26 + 6 * j;
           if (season === 'winter') {
             disk(u, y - 3, 3, 1, '#fff');

@@ -1,6 +1,6 @@
 import { cottagePlan, type Bay } from './cottagePlan.ts';
 import { paint, ink, wood, bark, cream, lite, red } from './paint.ts';
-import { daylight, dice, type Walker, type Period } from './world.ts';
+import { daylight, dice, type Walker, type Period, type Activity } from './world.ts';
 import type { Coat } from './sprites.ts';
 
 const { min, round, sin, cos, abs } = Math;
@@ -25,6 +25,7 @@ export function cottage(
   period: Period,
   time: number,
   ratio: number,
+  collection: Partial<Record<Activity, number>> = {},
 ) {
   let plan = interiors.get(host.resident);
   if (!plan) {
@@ -174,7 +175,13 @@ export function cottage(
         const length = snow ? 1 : 2 + drops.r(3);
         const v = (drops.r(h) + time * (snow ? 6 + drops.r(6) : 21 + drops.r(23))) % (h - 5);
         const u = (drops.r(w) + (snow ? 0 : v * 0.18)) % (w - 5);
-        line(x + 2 + u, y + 1 + v, x + 2 + u + (snow ? 0 : 0.7), y + v + length, drops.pick(['#fffaf065', '#fffaf0aa']));
+        line(
+          x + 2 + u,
+          y + 1 + v,
+          x + 2 + u + (snow ? 0 : 0.7),
+          y + v + length,
+          drops.pick(['#fffaf065', '#fffaf0aa']),
+        );
       }
     }
     for (let j = 1; j < panes; j++) box(x + round((w * j) / panes) - 1, y, 3, h, bark);
@@ -190,17 +197,30 @@ export function cottage(
     if (style === 'garden') pot(x + w - 10, y + h, 1);
   }
   function gallery(b: Bay) {
-    const portraits = [host.resident.plot, ...(friends ?? []).map((f) => f.plot)].slice(0, 3);
-    const spacing = min(25, (b.width - 36) / 2);
+    const portraits = friends?.length ? friends.slice(0, 2).map((f) => f.plot) : [host.resident.plot];
+    const spacing = min(34, (b.width - 34) / 2);
     const y = b.top + 24;
     portraits.forEach((plot, i) => {
       const x = b.center + spacing * (i - (portraits.length - 1) / 2);
-      frame(x - 10, y, 20, 22, bark);
-      frame(x - 8, y + 2, 16, 18, pale, lite);
-      portrait(plot, x, y + 17, 19);
+      // Frame both friends together. The bond and the subjects are
+      // resolved by the Market on every visit, including after a block.
+      const pair = plot !== host.resident.plot;
+      const radius = pair ? 15 : 10;
+      frame(x - radius, y, radius * 2, 22, bark);
+      frame(x - radius + 2, y + 2, radius * 2 - 4, 18, pale, lite);
+      box(x - radius + 2, y + 14, radius * 2 - 4, 6, '#78af65');
+      disk(x + radius - 6, y + 6, 2, 2, cream);
+      if (pair) portrait(host.resident.plot, x - 6, y + 18, 18);
+      portrait(plot, x + (pair ? 6 : 0), y + 18, 18, pair);
+      if (pair) {
+        box(x - 2, y + 3, 2, 2, red);
+        box(x + 1, y + 3, 2, 2, red);
+        box(x - 1, y + 5, 3, 1, red);
+        box(x, y + 6, 1, 1, red);
+      }
     });
     beam(b.center - 29, y + 25, 58, 3);
-    if (portraits.length === 1) {
+    if (portraits.length === 1 && !friends?.length) {
       pot(b.center - 21, y + 25, 0);
       books(b.center + 15, y + 24, 3);
     }
@@ -377,6 +397,59 @@ export function cottage(
   function workshop(b: Bay) {
     const { x, y } = bench;
     const side = x < b.center ? 1 : -1;
+    const hobbies = {
+      music: 'music',
+      garden: 'garden',
+      stars: 'meteors',
+      studio: 'flowers',
+      library: 'mill',
+      kitchen: 'bakery',
+    } as const;
+    const finds = collection[hobbies[style]] ?? 0;
+    if (collection.derby || collection.festival || finds) {
+      const u = b.center,
+        v = b.floor + 10;
+      beam(u - 33, v, 66, 4);
+      if (collection.derby) {
+        const gold = collection.derby > 2 ? '#ffbd36' : lite;
+        for (const d of [-1, 1]) disk(u - 22 + d * 5, v - 10, 3, 3, wood);
+        frame(u - 27, v - 14, 11, 8, gold);
+        box(u - 23, v - 6, 3, 5, gold);
+        box(u - 27, v - 2, 11, 2, bark);
+        box(u - 26, v - 13, 2, 5, cream);
+      }
+      if (collection.festival) {
+        for (let j = 0; j < min(2, collection.festival); j++) {
+          const a = u + 16 + j * 11;
+          disk(a, v - 8, 4, 6, red);
+          box(a - 2, v - 12, 4, 8, '#ff9451');
+          box(a - 3, v - 14, 7, 2, bark);
+          box(a - 3, v - 3, 7, 2, bark);
+          box(a, v - 10, 1, 4, cream);
+        }
+      }
+      // A growing set of pressed flowers, records, star charts, etc.
+      for (let j = 0; j < min(3, Math.ceil(Math.sqrt(finds))); j++) {
+        const a = u - 9 + j * 8;
+        frame(a - 3, v - 9, 7, 9, cream);
+        if (style === 'music') {
+          disk(a, v - 5, 3, 3, ink);
+          box(a, v - 5, 1, 1, lite);
+        } else if (style === 'stars') {
+          box(a - 2, v - 8, 5, 7, deep);
+          box(a - 1, v - 5, 3, 1, cream);
+          box(a, v - 7, 1, 5, cream);
+        } else if (style === 'kitchen') disk(a, v - 5, 2, 2, wood);
+        else if (style === 'library') {
+          box(a - 2, v - 8, 5, 7, mid);
+          box(a - 1, v - 7, 3, 1, lite);
+        } else {
+          box(a, v - 5, 1, 4, '#318551');
+          disk(a, v - 6, 2, 2, j % 2 ? mid : red);
+          box(a, v - 6, 1, 1, lite);
+        }
+      }
+    }
     pot(x + side * 34, y - 4, 2);
     frame(x - 22, y - 22, 45, 22, bark);
     beam(x - 24, y - 24, 49, 4);

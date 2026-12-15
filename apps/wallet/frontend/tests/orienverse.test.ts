@@ -246,3 +246,23 @@ test('roads bend around buildings and market stands while door paths stay access
       }
   }
 });
+
+test('path wear counts only recorded routes and keeps the live walkers in place', () => {
+  const map = layout(0);
+  const walk = journeys(map, residents(0));
+  const now = walk(452);
+  const before = now.map((p) => ({ ...p.pos }));
+  const one = walk.wear([[1, 1, 'bakery', null]]);
+  const twice = walk.wear([
+    [1, 1, 'bakery', null],
+    [2, 1, 'bakery', null],
+  ]);
+  assert.ok(one.size > 0);
+  assert.equal(one.size, twice.size);
+  for (const [key, n] of one) assert.equal(twice.get(key), 2 * n);
+  assert.equal(walk.wear([]).size, 0);
+  assert.deepEqual(
+    now.map((p) => p.pos),
+    before,
+  );
+});

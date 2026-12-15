@@ -1,6 +1,6 @@
 import { drawOrien, looks } from '../pets/orien.ts';
 import { type paint, layer, ink, bark, cream, lite, red, leaf } from './paint.ts';
-import type { Resident, Walker } from './world.ts';
+import type { Resident, Walker, Period } from './world.ts';
 const { min, max, round: rnd, sin, cos, floor, PI, abs } = Math;
 type Frame = { small: HTMLCanvasElement; close: HTMLCanvasElement };
 export type Coat = Resident & { height: number; frame?: Frame; blink?: Frame };
@@ -143,10 +143,30 @@ export function spritePainter(g: CanvasRenderingContext2D, coats: Map<number, Co
       }
     }
   }
-  return (p: Walker, time: number) => {
+  return (p: Walker, time: number, period: Period) => {
     const c = coats.get(p.resident.plot)!;
     let walk = (p.walking || p.plan?.kind === 'chase') && !p.friend,
       hop = walk ? rnd(2 * abs(sin(time * 8 + p.resident.plot))) : sin(time * 2 + p.resident.plot) > 0.8 ? 1 : 0;
+    const { plot } = p.resident;
+    const kind = p.plan?.kind;
+    const beat = time % 90;
+    const dance = p.busy && (kind === 'music' || kind === 'festival');
+    const flutter = p.busy && kind === 'flowers' && period.weather === 'clear' && period.season !== 'winter';
+    const puddle =
+      period.weather === 'rain' && p.busy && !p.friend && ['garden', 'flowers', 'picnic'].includes(kind ?? '');
+    const splash = (time + plot) % 4;
+    if (dance || flutter) hop += rnd(3 * abs(sin(time * 5 + plot)));
+    if (puddle) {
+      disk(p.pos.x, p.pos.y, 13, 4, '#488ebc99');
+      box(p.pos.x - 9, p.pos.y + 2, 7, 1, '#c5ffff');
+      if (splash < 0.7) hop += rnd(8 * sin((PI * splash) / 0.7));
+      else if (splash < 1.2)
+        for (const side of [-1, 1]) {
+          const rise = sin(2 * PI * (splash - 0.7));
+          for (let i = 0; i < 3; i++)
+            box(p.pos.x + side * (7 + i * 3 + rise * 3), p.pos.y - rise * (7 - i * 2), 1.5, 2, '#b7fcff');
+        }
+    }
     let x = p.pos.x,
       y = p.pos.y - hop,
       s = p.flip ? -1 : 1;
@@ -157,15 +177,72 @@ export function spritePainter(g: CanvasRenderingContext2D, coats: Map<number, Co
     g.save();
     g.translate(pixel(x), pixel(y));
     g.scale(s, 1);
+    if (dance) g.rotate(0.14 * sin(time * 5 + plot));
     g.drawImage(pen.scale >= 3.5 ? frame.close : frame.small, -pixel(20), -pixel(35), pixel(40), pixel(40));
     g.restore();
     effect(c, x, y, true, time);
     function rect(a: number, b: number, u: number, v: number, c: string) {
       box(x + (s === 1 ? a : -a - u + 1), y + b, u, v, c);
     }
+    if (flutter) {
+      const u = p.n.x + 15 * sin(time * 1.7 + plot + 0.55),
+        v = y - 22 + 5 * cos(time * 3);
+      for (const side of [-1, 1]) {
+        disk(u + side * 2, v - 1, 1 + abs(cos(time * 10)), 2, '#fb7793');
+        disk(u + side, v + 1, 1, 1, lite);
+      }
+      box(u, v - 1, 1, 4, bark);
+    }
+    const squabble = kind === 'chase' && beat >= 41 && beat < 50;
+    const thought = squabble
+      ? beat < 45
+        ? 'grump'
+        : 'love'
+      : p.busy && !p.friend && (time + plot * 7) % 17 < 3
+        ? dance
+          ? 'note'
+          : kind === 'fish' || kind === 'derby'
+            ? 'fish'
+            : flutter
+              ? 'flower'
+              : 'love'
+        : '';
+    if (thought && pen.scale >= 1.4) {
+      const u = x + 7 * s,
+        v = y - max(c.height, 20) - 10 + rnd(sin(time * 3));
+      disk(u - 5 * s, v + 9, 1, 1, cream);
+      disk(u - 3 * s, v + 6, 2, 2, cream);
+      disk(u, v, 8, 6, ink);
+      disk(u, v, 7, 5, '#fff8df');
+      if (thought === 'love') {
+        for (const dx of [-2, 2]) disk(u + dx, v - 1, 1.5, 1.5, '#e44362');
+        for (let i = 0; i < 4; i++) box(u - 3 + i, v + i, 7 - 2 * i, 1, '#e44362');
+      } else if (thought === 'grump') {
+        for (const d of [-1, 1]) {
+          line(u + d * 4, v - 3, u + d, v - 1, red, 1.5);
+          box(u + d * 2, v, 1, 2, bark);
+        }
+        box(u - 1, v + 2, 3, 1, ink);
+      } else if (thought === 'note') {
+        box(u, v - 3, 1, 6, ink);
+        box(u + 1, v - 3, 3, 2, ink);
+        disk(u - 1, v + 2, 2, 1, ink);
+      } else if (thought === 'fish') {
+        disk(u + 1, v, 3, 2, '#308aba');
+        box(u - 4, v - 2, 2, 5, '#59c9cc');
+        box(u + 2, v - 1, 1, 1, ink);
+      } else {
+        for (const dx of [-2, 2]) for (const dy of [-2, 2]) disk(u + dx, v + dy, 1.5, 1.5, red);
+        disk(u, v, 1.5, 1.5, lite);
+      }
+    }
     if (p.friend && p.friend.resident.plot > p.resident.plot) {
       let u = rnd((p.pos.x + p.friend.pos.x) / 2),
-        v = min(y, p.friend.pos.y) - max(c.height, coats.get(p.friend.resident.plot)!.height || 26) - 7 + rnd(sin(time * 4));
+        v =
+          min(y, p.friend.pos.y) -
+          max(c.height, coats.get(p.friend.resident.plot)!.height || 26) -
+          7 +
+          rnd(sin(time * 4));
       if (p.plan?.kind === 'gift') {
         const a = u + 6 * sin(time * 1.8),
           b = y - 6 - abs(cos(time * 1.8)) * 5;
@@ -185,6 +262,13 @@ export function spritePainter(g: CanvasRenderingContext2D, coats: Map<number, Co
       line(x + 4, y - 4, x + 14, y - 15, bark);
       line(x + 14, y - 15, x + 20, y + 3, '#fdf3c1');
       box(x + 19, y + 3, 3, 2, red);
+      if (beat > 42 && beat < 48 && (period.turn + plot * 7) % 5 === 0) {
+        const v = y - 21 * sin(((beat - 42) * PI) / 6);
+        disk(x + 20, v, 7, 4, '#268799');
+        disk(x + 20, v - 1, 6, 3, '#66e4e0');
+        box(x + 26, v - 3, 3, 7, '#4688bd');
+        box(x + 16, v - 2, 2, 2, ink);
+      }
     } else if (!walk && !p.friend && p.n.tag === 'music') {
       rect(12, -23, 1, 5, ink);
       rect(13, -23, 3, 2, ink);

@@ -8,7 +8,27 @@ export type Resident = Pick<PetFace, 'seed' | 'stage' | 'outfit'> & {
   friends?: { plot: number; kind: 'best' | 'friends' | 'rivals' }[];
   owner?: Pick<Face, 'name' | 'picture' | 'look'>;
 };
+export const sites = {
+  fountain: { x: 73, y: 198 },
+  playground: { x: 1261, y: 471 },
+  observatory: { x: 68, y: 735 },
+  lighthouse: { x: 625, y: 855 },
+  carnival: { x: 1255, y: 202 },
+} as const;
+export type Project = keyof typeof sites;
+export type Projects = {
+  day: number;
+  helped: boolean;
+  items: { kind: Project; progress: number; goal: number; finished: number | null }[];
+};
+export type Chronicle = {
+  homes: Record<number, { born: number; collection: Partial<Record<Activity, number>> }>;
+  trails: [number, number, Activity, number | null][];
+  news: { turn: number; plot: number; kind: string; peer?: number | null }[];
+  projects: Projects;
+};
 export type World = {
+  village?: Chronicle;
   layout: 1;
   timeline?: Period[];
   time: number;
@@ -48,7 +68,18 @@ export function readWorld(data: WorldResponse): World {
 }
 
 export type Point = { x: number; y: number };
-type Tag = 'green' | 'road' | 'home' | 'garden' | 'mill' | 'fish' | 'market' | 'bakery' | 'picnic' | 'music' | 'flowers';
+type Tag =
+  | 'green'
+  | 'road'
+  | 'home'
+  | 'garden'
+  | 'mill'
+  | 'fish'
+  | 'market'
+  | 'bakery'
+  | 'picnic'
+  | 'music'
+  | 'flowers';
 export type Place = Point & { tag: Tag; near: Place[]; i: number };
 const { floor, round: rnd, sin, cos, hypot, abs, min, max } = Math;
 export const limit = (v: number, a: number, b: number) => max(a, min(b, v));
@@ -90,7 +121,9 @@ export function layout(district: number) {
   const towns: Place[][] = [];
   const dockPaths: Place[] = [];
   for (let [j, y] of Y.entries()) {
-    let row = X.map((x, i) => node(x + (i === 3 || i === 4 ? 0 : r(17) - 8), y + ([3, 4].includes(i) ? 0 : r(29) - 14)));
+    let row = X.map((x, i) =>
+      node(x + (i === 3 || i === 4 ? 0 : r(17) - 8), y + ([3, 4].includes(i) ? 0 : r(29) - 14)),
+    );
     towns.push(row);
     for (let i = 0; i < row.length; i++) {
       let a = row[i]!,
@@ -346,7 +379,7 @@ export function journeys(map: Layout, residents: Resident[]) {
     const r = dice(host.resident.seed ^ Math.imul(turn, 547)).r;
     return options[r(min(2, options.length))]?.end ?? stage;
   }
-  function prepare(period: Period) {
+  function prepare(period: Pick<Period, 'turn' | 'plans'>) {
     const plans = new Map(period.plans.map((p) => [p.plot, p]));
     const seats = new Map<number, number>();
     const outings = people.map((p, i) => {
@@ -375,7 +408,28 @@ export function journeys(map: Layout, residents: Resident[]) {
     return outings.map((route) => ({ ...route, count: seats.get(route.n.i)! }));
   }
   let current: Period | undefined, trips: ReturnType<typeof prepare>;
-  return (seconds: number, period?: Period) => {
+  // Replay only the route choices from the last village day. Direction
+  // doesn't matter for wear, and a missing plan never contributes a trip.
+  function wear(history: Chronicle['trails']) {
+    const days = new Map<number, Plan[]>();
+    const counts = new Map<number, number>();
+    for (const [turn, plot, kind, peer] of history) {
+      if (!days.has(turn)) days.set(turn, []);
+      days.get(turn)!.push({ plot, kind, peer });
+    }
+    for (const [turn, plans] of days) {
+      const active = new Set(plans.map((p) => p.plot));
+      for (const { plan, trip } of prepare({ turn, plans })) {
+        if (!trip || !active.has(plan.plot)) continue;
+        for (let i = 1; i < trip.stops.length; i++) {
+          const edge = pathKey(trip.stops[i - 1]!, trip.stops[i]!);
+          counts.set(edge, (counts.get(edge) ?? 0) + 1);
+        }
+      }
+    }
+    return counts;
+  }
+  function sample(seconds: number, period?: Period) {
     const turn = floor(seconds / turnSeconds);
     if (!current || turn !== current.turn || (period && period !== current)) {
       current = period ?? localPeriod(turn, residents);
@@ -448,6 +502,9 @@ export function journeys(map: Layout, residents: Resident[]) {
         p.pos.x += (place - 1) * 22 * spread;
         p.pos.y += (place === 1 ? 17 : 0) * spread;
         p.flip = place === 2;
+      } else if (kind === 'flowers' && !peer && current.season !== 'winter' && current.weather === 'clear') {
+        p.pos.x += chaseFlutter(seconds, p.resident.plot) * spread;
+        if (spread) p.flip = cos(seconds * 1.7 + p.resident.plot) < 0;
       } else if (n === stage) {
         const angle = ((seat % 8) * Math.PI) / 4 + 0.35;
         if (kind === 'merchant') {
@@ -475,10 +532,13 @@ export function journeys(map: Layout, residents: Resident[]) {
         p.flip = p.pos.x > n.x;
         if (kind === 'festival') p.pos.y -= abs(sin(seconds * 5 + seat)) * 4 * spread;
         if (kind === 'chase') {
-          const phase = seconds * 1.6 + (peer && p.resident.plot < peer ? Math.PI : 0);
-          p.pos.x = n.x + cos(phase) * 35 * spread;
+          // Slow to a face-off, sulk, then make up before the walk home.
+          const phase =
+            (t < 41 ? (t - 41) * 1.6 : max(0, t - 50) * 1.6) + (peer && p.resident.plot < peer ? Math.PI : 0);
+          const pause = limit(min(t - 39, 52 - t) / 2, 0, 1);
+          p.pos.x = n.x + cos(phase) * (35 - 19 * pause) * spread;
           p.pos.y = n.y + sin(phase) * 19 * spread;
-          p.flip = sin(phase) > 0;
+          p.flip = pause === 1 ? cos(phase) > 0 : sin(phase) > 0;
         }
       } else if (kind === 'derby') {
         p.pos.x -= (seat % 4) * 23 * spread;
@@ -503,7 +563,10 @@ export function journeys(map: Layout, residents: Resident[]) {
       }
     }
     return people;
-  };
+  }
+  return Object.assign(sample, { wear });
 }
+export const pathKey = (a: Place, b: Place) => min(a.i, b.i) * 65536 + max(a.i, b.i);
+export const chaseFlutter = (time: number, plot: number) => sin(time * 1.7 + plot) * 5;
 export const isOccasion = (kind: Activity): kind is Occasion =>
   ['merchant', 'derby', 'visitor', 'bonfire', 'festival', 'meteors'].includes(kind);

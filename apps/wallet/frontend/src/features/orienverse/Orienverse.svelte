@@ -1,5 +1,8 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
+  import Gazette from './Gazette.svelte';
+  import Newspaper from '@lucide/svelte/icons/newspaper';
+  import type { Project } from './world.ts';
   import Camera from '@lucide/svelte/icons/camera';
   import Postcard from './Postcard.svelte';
   import type { Snapshot } from './postcard.ts';
@@ -39,6 +42,18 @@
   const { t, tr, format } = display();
   let canvas: HTMLCanvasElement;
   let shot = $state.raw<Snapshot>();
+  let reading = $state(false);
+  async function contribute(project: Project) {
+    if (busy || !world?.village || !chat) throw 'unavailable';
+    const { district, village } = world;
+    busy = true;
+    try {
+      const projects = await chat.action(viewer ?? null, {kind:'worldhelp', district, project, day:village.projects.day});
+      if (disposed || world?.district !== district) return;
+      world = { ...world, village: { ...village, projects } };
+      current?.village(world.village);
+    } finally { busy = false; }
+  }
   let captureFailed = $state(false);
   function capture() {
     try {
@@ -86,6 +101,7 @@
         current.pause(paused);
         if (previous) current.restore(previous);
       }
+      current.village(data.village);
       current.sync(performance.now() + offset, data.timeline);
       world = data;
       error = undefined;
@@ -93,7 +109,7 @@
     } catch (e) {
       if (disposed) return;
       const login = e === 'signed-out' || e === 'account-changed' || e === 'locked';
-      if (login) { shot = undefined; clear(); }
+      if (login) { reading = false; shot = undefined; clear(); }
       error = login ? 'login' : 'unavailable';
     } finally { busy = false; }
   }
@@ -107,7 +123,7 @@
   export function refresh() { return visit(world?.district); }
   export function home() { current?.reset(); }
   export function keyboard(event: KeyboardEvent) {
-    if (shot || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (reading || shot || event.ctrlKey || event.metaKey || event.altKey) return;
     switch (event.key) {
       case 'Escape': if (selected) current?.select(null); else exit(); break;
       case '+': case '=': current?.zoom(1.25); break;
@@ -166,6 +182,12 @@
           {/if}
         {/if}
       </div>
+      {#if world.village && world.residents.length}
+        <button class="hud gazette" onclick={() => reading=true}>
+          <Newspaper size={17}/>{t('Gazette')}
+          {#if !world.village.projects.helped && world.village.projects.items.some(item=>item.finished==null)}<i></i>{/if}
+        </button>
+      {/if}
       {#if selected?.focused && selected.resident.friends?.length}
         <div class="hud friends">
           {#each selected.resident.friends as link}
@@ -257,6 +279,12 @@
       </div>
     {/if}
   </main>
+  {#if reading && world?.village}
+    <Gazette village={world.village} residents={world.residents} district={world.district} {busy} {contribute}
+      close={()=>reading=false}
+      follow={plot=>{reading=false; current?.select({plot,home:false});}}
+      locate={key=>{reading=false; current?.site(key);}}/>
+  {/if}
   {#if shot}
     {@const where = shot.district === 0 ? 'Ornlandia' : t('Neighborhood') + ' ' + (shot.district + 1)}
     {@const occasion = shot.period.event ? tr(activities[shot.period.event]) : t(sky[shot.period.weather])}
@@ -275,6 +303,9 @@
   canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; touch-action: none; opacity: 0; cursor: grab; }
   canvas.visible { opacity: 1; }
   .hud { position: absolute; background: var(--panel); color: var(--ink); box-shadow: 0 3px 12px #20112333; border: 1px solid var(--stroke); border-radius: 14px; font-size: 13px; }
+  .gazette { left:18px; top:69px; padding:10px 14px; font-weight:650; color:#442d2b; background:#fff0cd; }
+  .gazette:hover { background:#fffae7; }
+  .gazette i { width:7px; height:7px; border-radius:50%; background:#b7492b; }
   .location { left: 18px; top: 18px; padding: 10px 14px; }
   .season, .outing { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); border-inline-start: 1px solid var(--stroke); padding-inline-start: 10px; }
   .outing { cursor: pointer; color: var(--ink); font: inherit; }
