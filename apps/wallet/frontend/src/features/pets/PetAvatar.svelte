@@ -29,7 +29,8 @@
     const signal = events.signal;
     window.addEventListener('keydown', e => { if (e.key === 'Escape') close(); }, { signal });
     window.addEventListener('resize', close, { signal });
-    window.addEventListener('scroll', close, { capture: true, signal });
+    // A tap opens a centered modal. Only the hover preview follows a chat row.
+    if (mode === 'hover') window.addEventListener('scroll', close, { capture: true, signal });
     // The legacy mobile thread can replace a whole row outside Svelte.
     const removed = new MutationObserver(() => { if (!node.isConnected) close(); });
     removed.observe(document.body, { childList: true, subtree: true });
