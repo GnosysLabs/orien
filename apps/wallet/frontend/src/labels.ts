@@ -193,7 +193,7 @@ export const labels = [
   'Clear', 'Copy', 'Copied', 'Copy address', 'Currency', 'Connected to the network',
   'Order ID', 'Signature', 'All time', '7 days', '30 days', 'Saved', 'Finalized',
   'Available balance', 'Payment details', 'Search', 'Filter', 'Oldest first', 'Newest first',
-  'Hourly payout', 'Network fee', 'Date', 'Apps',
+  'Hourly payout', 'Network fee', 'Date', 'Apps', 'Jump to newest',
   'Balance', 'Hide balance', 'Show balance', 'Tap to see every decimal',
   'Tap for the shorter balance', 'ORN staked', 'Network', 'Validators',
   'Checkpoint', 'Connected', 'Connecting', 'Catching up', 'Offline',
