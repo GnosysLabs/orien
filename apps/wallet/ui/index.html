@@ -4360,7 +4360,7 @@
   #emo-body { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
     -webkit-mask-image: linear-gradient(transparent 8px, #000 8px); mask-image: linear-gradient(transparent 8px, #000 8px); }
   #emo-body::-webkit-scrollbar { width: 0; }
-  .emo-head { position: sticky; top: 0; z-index: 1; padding: 20px 4px 6px; background: var(--surface);
+  .emo-head { padding: 20px 4px 6px;
     font-size: 11.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--faint); }
   .emo-grid { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 1px; padding-bottom: 6px; }
   .emo-grid button { display: grid; place-items: center; aspect-ratio: 1; padding: 0; border: 0; border-radius: 8px; background: transparent;
@@ -4908,7 +4908,7 @@
   /* Its own rounded box, edge to edge: its corners already clip what
      scrolls, so no inset rounding on top. */
   html body #all-activity { -webkit-mask: none; mask: none; }
-  #all-activity .day { position: sticky; top: 0; z-index: 1; margin: 0; padding: 12px 14px 6px; background: var(--surface); }
+  #all-activity .day { margin: 0; padding: 12px 14px 6px; }
   #all-activity .act-day + .act-day .day { border-top: 1px solid var(--line); }
   #all-activity .list { border: 0; border-radius: 0; background: none; overflow: visible; }
   .scroll { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -8px; padding: 0 8px 16px; }
@@ -13399,7 +13399,7 @@
   paintActTabs();
   function renderAll() {
     let html = "", day = null, group = [];
-    const flush = () => { if (group.length) html += `<section class="act-day"><div class="day">${day}</div><div class="list">${group.join("")}</div></section>`; group = []; };
+    const flush = () => { if (group.length) html += `<section class="act-day"><div class="day" data-sticky-header="surface">${day}</div><div class="list">${group.join("")}</div></section>`; group = []; };
     // SOL has no rewards: one list, no tabs.
     $("act-tabs").hidden = actSol;
     if (actSol) {
@@ -17670,7 +17670,7 @@
     if (!often.length) often = emo.quick.map((e) => byEmoji.get(e) || [e, e, ""]);
     emo.sections = (often.length ? [["often", "Frequently used", often]] : [])
       .concat(emo.list.filter(([id]) => EMO_SECTIONS[id]).map(([id, list]) => [id, EMO_SECTIONS[id][0], list]));
-    body.innerHTML = emo.sections.map(([id, label, list]) => `<div data-emo-section="${id}"><div class="emo-head">${esc(label)}</div>${emoCells(list)}</div>`).join("");
+    body.innerHTML = emo.sections.map(([id, label, list]) => `<div data-emo-section="${id}"><div class="emo-head" data-sticky-header="surface">${esc(label)}</div>${emoCells(list)}</div>`).join("");
     emoTabs();
     body.scrollTop = 0;
   }

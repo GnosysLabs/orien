@@ -334,7 +334,7 @@
   <main class="screen">
     {#if tab === 'Wallet'}
       <div class="wallet" bind:this={walletScroll}>
-        <header class="top">
+        <header class="top" data-sticky-header>
           <button bind:this={switcher} class="switcher" disabled={sending}
             aria-haspopup={canSwitch ? 'dialog' : undefined} aria-expanded={canSwitch ? switching : undefined}
             onclick={() => { if (canSwitch) switching = !switching; else openPanel('Your wallet'); }}>
@@ -523,8 +523,7 @@
 
   /* Wallet home: one scrolling page of grouped cards, 16pt margins. */
   .wallet { height: 100%; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
-  .top { display: flex; align-items: center; gap: 4px; padding: 10px 8px 2px 10px; position: sticky; top: 0; z-index: 3;
-    background: color-mix(in oklab, var(--background) 82%, transparent); backdrop-filter: blur(18px) saturate(1.5); }
+  .top { display: flex; align-items: center; gap: 4px; padding: 10px 8px 2px 10px; z-index: 3; }
   .switcher { display: flex; align-items: center; gap: 8px; min-height: 44px; max-width: 62%; padding: 0 10px 0 6px;
     color: var(--ink); border-radius: 12px; }
   .switcher span { font-size: 19px; }

@@ -1,6 +1,7 @@
 @import './themes.css';
 @import '../features/looks/looks.css';
 @import './phone.css';
+@import './sticky-header.css';
 
 .orien, .orien * { box-sizing: border-box; }
 .orien {

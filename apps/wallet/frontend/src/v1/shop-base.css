@@ -1,3 +1,5 @@
+@import '../styles/sticky-header.css';
+
 /* 2.0's base control styles (styles/base.css and phone.css), only inside the
    shop's host, so the 1.x page keeps its own look. 2.0's themes and page-wide
    rules stay out. */

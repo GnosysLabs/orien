@@ -75,7 +75,7 @@
     {@render fingerprint(t("State after it: every account's balance, as one fingerprint"), c.state)}
     {#if c.epoch > 0 && data.previous}{@render fingerprint(t('The checkpoint before it'), data.previous)}{/if}
   {:else if tab === 'Validators'}
-    <div class="line head validators"><span>{t('Validator')}</span><span>{t('Wallet')}</span><span>{t('ORN staked')}</span><span>{t('Agreed')}</span></div>
+    <div data-sticky-header="rail" class="line head validators"><span>{t('Validator')}</span><span>{t('Wallet')}</span><span>{t('ORN staked')}</span><span>{t('Agreed')}</span></div>
     {#each data.validators as v (v.seat)}
       <button class="line validators" disabled={!v.account} onclick={() => v.account && open({ kind: 'address', address: v.account })}>
         <strong>{v.known_as || t(v.account ? 'Validator' : 'Launch validator') + ' ' + (v.seat + 1)}</strong>
@@ -88,7 +88,7 @@
   {:else if !rewards?.known}
     <div class="empty">{t('Not recorded')}</div>
   {:else}
-    <div class="line head payouts"><span>#</span><span>{t('Wallet')}</span><span>{t('Amount')} · ORN</span></div>
+    <div data-sticky-header="rail" class="line head payouts"><span>#</span><span>{t('Wallet')}</span><span>{t('Amount')} · ORN</span></div>
     {#each payments.slice(0, limit) as p, i}
       <button class="line payouts" onclick={() => open({ kind: 'address', address: p.address })}>
         <span>{i + 1}</span><WalletLabel address={p.address} name={wallets.get(p.address)}/><b class="good">+{orn(p.amount)}</b><ChevronRight size={14}/>
@@ -117,7 +117,7 @@
   <div class="sections"><strong>{t('Activity')}</strong>
     <span class="context">{data.more ? t('The latest 500') : data.activity.length}</span>
   </div>
-  <div class="line head movements"><span>{t('Activity')}</span><span>{t('Date')}</span><span>{t('Checkpoint')}</span><span>{t('Wallet')}</span><span>{t('Amount')} · ORN</span></div>
+  <div data-sticky-header="rail" class="line head movements"><span>{t('Activity')}</span><span>{t('Date')}</span><span>{t('Checkpoint')}</span><span>{t('Wallet')}</span><span>{t('Amount')} · ORN</span></div>
   {#each data.activity.slice(0, limit) as item}
     <div class="line movements">
       <strong>{t(kinds[item.kind])}</strong>

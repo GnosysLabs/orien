@@ -71,9 +71,8 @@
   .holdings { min-width: 0; }
   table { table-layout: fixed; width: 100%; border-spacing: 0; text-align: right; font-size: 13px; }
   th, td { padding: 0; border-bottom: 1px solid var(--stroke); }
-  th:first-child { text-align: left; width: 29%; }
-  th:nth-child(2) { width: 29%; }
-  thead th { position: sticky; top: 0; z-index: 1; background: var(--panel); color: var(--dim);
+  th:first-child { text-align: left; }
+  thead th { color: var(--dim);
     font-weight: 500; font-size: 12px; padding: 0 8px 10px; }
   .name, .heading { display: flex; align-items: center; gap: 9px; }
   .heading { justify-content: flex-end; gap: 5px; }
@@ -93,6 +92,16 @@
   @media (min-width: 680px) {
     .holdings { grid-column: 2; grid-row: 1 / 3; border-left: 1px solid var(--stroke); padding-left: 18px;
       max-height: clamp(200px, 100dvh - 182px, 510px); overflow-y: auto; overscroll-behavior: contain; }
+  }
+  @media (min-width: 940px) {
+    /* Only rows scroll. The header and body use the same fixed column widths
+       but have disjoint paint areas, even at fractional window sizes. */
+    .holdings { overflow: hidden; }
+    th:first-child, th:nth-child(2), td:nth-child(2) { width: 29%; }
+    table { display: grid; grid-template-rows: auto minmax(0, 1fr); max-height: inherit; }
+    thead, tbody tr { display: table; table-layout: fixed; width: 100%; border-spacing: 0; }
+    tbody { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+    tbody::-webkit-scrollbar { display: none; }
   }
   @media (max-width: 939px) {
     table, tbody, tr, th:first-child, td { display: block; width: 100%; }
