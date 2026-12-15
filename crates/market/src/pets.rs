@@ -59,6 +59,7 @@ use crate::api::{App, Failure, refused};
 use crate::store::{Store, now, orien_address, orn};
 
 mod figures;
+mod world;
 pub(crate) use figures::Live;
 
 const DAY: u64 = 24 * 3600;
@@ -577,7 +578,7 @@ impl Store {
              );
              CREATE INDEX IF NOT EXISTS pet_room_asks_by ON pet_room_asks(pet, at);",
         )?;
-        Ok(())
+        world::create_homes(self)
     }
 
     fn pet_from(row: &rusqlite::Row) -> rusqlite::Result<Pet> {
@@ -2009,6 +2010,7 @@ pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/api/market/pets/me", get(me))
         .route("/api/market/pets/summary", get(summary))
+        .route("/api/market/pets/world", get(world::read))
         .route("/api/market/pets/messages", get(messages).post(talk))
         .route("/api/market/pets/orders", post(order))
         .route("/api/market/pets/orders/{id}", post(paid))

@@ -100,6 +100,7 @@ export type ThreadRow = {
 };
 export type MessageQuery =
   | { kind: 'inbox' | 'status' }
+  | { kind: 'world'; district?: number }
   | { kind: 'thread'; chat: Chat; before?: number; cursor?: Cursor; open?: boolean }
   | { kind: 'people'; term: string; room?: boolean };
 export type Cursor = { after: number; changes: number };
@@ -173,6 +174,7 @@ export interface Messenger {
   // No remote frames in the offline preview.
   youtube?: 'orien' | 'direct';
   inbox(viewer: number | null): Promise<Inbox>;
+  world?(viewer: number | null, district?: number): Promise<import('../features/orienverse/world.ts').World>;
   status(): Promise<Status>;
   thread(viewer: number | null, chat: Chat, before?: number, cursor?: Cursor, open?: boolean): Promise<Thread>;
   people(viewer: number, term: string, room?: boolean): Promise<{ people: Person[] }>;

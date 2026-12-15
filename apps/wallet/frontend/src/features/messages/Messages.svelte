@@ -343,6 +343,7 @@
       }
       const row = 'conversation' in target ? items.find(item => item.chat.kind === 'direct' && item.chat.id === target.conversation)
         : 'group' in target ? items.find(item => item.chat.kind === 'group' && item.chat.id === target.group)
+        : 'pet' in target ? items.find(item => item.chat.kind === 'pet')
         : target.room ? items[0] : items.find(unread) ?? items[0];
       if (!row) { issue = problem('not-found'); return; }
       choose(row);

@@ -1,0 +1,407 @@
+import { looks } from '../pets/orien.ts';
+import { dice, W, H, width, river, limit, size, type Place, type Layout, type World } from './world.ts';
+import { paint, layer, bark, ink, wood, lite, leaf, cream, shade, red } from './paint.ts';
+const { round: rnd, abs, sin, cos, sqrt, hypot, PI } = Math;
+type Pair = [number, number];
+// Pre-render the static pixel art once per neighborhood. Drawing the same
+// terrain under each vacant plot keeps the forest stable as houses appear.
+export function landscape(map: Layout, world: World) {
+  const { paths, buildings, nodes, towns, ducks, homes } = map;
+  const residents = new Map(world.residents.map((r) => [homes[(r.plot - 1) % size]!, r]));
+  const land = layer(W, H),
+    { box, line, disk } = paint(land);
+  const smokes: Pair[] = [],
+    mills: Pair[] = [],
+    blooms: Pair[] = [],
+    sparkles: [number, number, number][] = [],
+    noTree: [number, number, number, number][] = [];
+  const lights: [Place, number][] = [];
+  const Y = [193, 455, 717];
+  let { r, pick, random } = dice(14834 + world.district);
+  const water = (x: number, y: number, margin = 0) => Math.abs(x - river(y)) < width(y) + margin;
+  // Meadow, broad shifts in the grass and little clusters of wildflowers.
+  box(0, 0, W, H, '#91c958');
+  for (let i = 0; i < 4000; i++) {
+    let x = r(W),
+      y = r(H);
+    disk(x, y, r(29) + 4, r(15) + 2, pick(['#86c454', '#85c254', '#96cd5a', '#9bce5a', '#8cc658']));
+  }
+  function flower(x: number, y: number, c: string) {
+    box(x, y, 1, 3, leaf);
+    box(x - 1, y + 1, 1, 1, leaf);
+    box(x - 1, y - 1, 3, 2, c);
+    box(x, y - 2, 1, 2, c);
+    box(x, y, 1, 1, '#ffb93f');
+  }
+  for (let i = 0; i < 34000; i++) {
+    let x = r(W),
+      y = r(H),
+      c = pick(['#72b553', '#bddd68', '#aedf64', '#72b553', '#5fa14c']);
+    box(x, y, r(3) + 1, 1, c);
+    if (r(5) === 0) {
+      box(x, y - 1, 1, 2, c);
+      box(x + 2, y - 1, 1, 1, c);
+    }
+    if (i < 1300) {
+      let hue = pick(['#ffffcb', '#ffe76b', '#ff96a1', '#f9efb2', '#b8adff']);
+      for (let j = 0; j < 4; j++) flower(x + r(13), y + r(9), hue);
+    }
+  }
+  for (let y = 0; y < H; y++) {
+    let a = river(y),
+      b = width(y) + r(3) * 0.55;
+    for (let [n, c] of [
+      [6, '#71af52'],
+      [4, '#538a4c'],
+      [3, '#a2734e'],
+      [1, '#e5ad67'],
+      [0, '#88dfbb'],
+      [-2, '#4fc9bc'],
+      [-5, '#30adc1'],
+      [-10, '#2399b9'],
+    ] as const)
+      box(a - b - n, y, 2 * (b + n), 1, c);
+    for (let i = 0; i < 3; i++) box(a - b + r(2 * b - 8) + 2, y, r(7) + 1, 1, pick(['#56c8cd', '#3ab9bf', '#259db3']));
+    if (r(4) === 0) sparkles.push([a + r(38) - 19, y, r(100)]);
+  }
+  for (let i = 0; i < 180; i++) {
+    let y = r(H),
+      x = river(y) + pick([-1, 1]) * (width(y) - r(6));
+    disk(x, y, 3, 1, '#238884');
+    box(x - 2, y - 1, 4, 1, '#99ce54');
+    if (!r(4)) flower(x, y - 2, '#ffa3bc');
+  }
+  function road(a: Place, b: Place, w: number) {
+    let length = hypot(b.x - a.x, b.y - a.y);
+    for (let t = 0; t < length; t += 2) {
+      let x = a.x + ((b.x - a.x) * t) / length,
+        y = a.y + ((b.y - a.y) * t) / length;
+      if (water(x, y, w + 2)) continue;
+      disk(x, y, w + r(3), w - 1 + r(2), '#d5ad65');
+    }
+    for (let t = 0; t < length; t++) {
+      let x = a.x + ((b.x - a.x) * t) / length,
+        y = a.y + ((b.y - a.y) * t) / length;
+      if (!water(x, y, w + 2)) disk(x, y, w + r(2) - 1, w - 2 + r(2), '#f2cf84');
+    }
+  }
+  paths.forEach((v) => road(...v));
+  for (let [a, b, w] of paths)
+    for (let i = 0; i < hypot(a.x - b.x, a.y - b.y); i++) {
+      let k = random(),
+        x = a.x + (b.x - a.x) * k + r(w * 2) - w,
+        y = a.y + (b.y - a.y) * k + r(w * 2) - w;
+      if (!water(x, y, w + 1)) box(x, y, r(3) + 1, 1, pick(['#e8b96e', '#e3b46c', '#ffe19a']));
+    }
+  function fence(x: number, y: number, n: number) {
+    box(x, y - 5, n, 2, bark);
+    box(x, y - 6, n, 1, lite);
+    box(x, y - 3, n, 1, wood);
+    for (let i = 0; i <= n; i += 9) {
+      box(x + i - 1, y - 8, 4, 9, bark);
+      box(x + i, y - 7, 2, 7, wood);
+      box(x + i - 1, y - 8, 4, 2, lite);
+    }
+  }
+  function plank(x: number, y: number, n: number, bridge: boolean) {
+    box(x - 2, y - 9, n + 4, 23, '#236873');
+    box(x - 2, y - 10, n + 4, 21, ink);
+    for (let i = 0; i < n; i += 5) {
+      box(x + i, y - 9, 4, 19, pick(['#ca7a47', '#b76b44', '#db9050']));
+      box(x + i, y - 9, 1, 19, '#ffbc67');
+      box(x + i + 2, y - 6 + r(9), 1, 4, '#a45c40');
+    }
+    if (bridge) {
+      fence(x, y - 7, n);
+      fence(x, y + 10, n);
+    } else for (let i of [-9, 9]) box(x + n - 3, y + i - 4, 4, 6, bark);
+  }
+  for (let [j, y] of Y.entries()) {
+    let l = rnd(river(y) - width(y)) - 19;
+    plank(l, y, 108, true);
+    let d = ducks[j]!;
+    plank(644, y + 46, rnd(d[0] - 644) - 4, false);
+  }
+  function plot(x: number, y: number, n: number, m: number, gold: number) {
+    noTree.push([x + n / 2, y + m / 2, n / 2 + 6, m / 2 + 3]);
+    box(x - 2, y - 2, n + 4, m + 4, '#78aa44');
+    box(x, y, n, m, '#ac6744');
+    for (let i = 0; i < m; i += 6) {
+      box(x, y + i, n, 2, '#7f503e');
+      for (let j = 2; j < n - 2; j += gold ? 3 : 6) {
+        let xx = x + j,
+          yy = y + i + r(2);
+        if (gold) {
+          box(xx, yy - 4, 1, 6, '#ffdb59');
+          box(xx - 1, yy - 4, 3, 3, pick(['#ffed75', '#f4a636', '#e39030']));
+          box(xx, yy - 5, 1, 2, cream);
+        } else {
+          disk(xx, yy, 2, 2, '#38653c');
+          box(xx - 2, yy - 2, 4, 2, '#76b53e');
+          box(xx - 1, yy - 2, 2, 2, '#ec5e33');
+          box(xx, yy - 3, 1, 1, '#faff83');
+        }
+      }
+    }
+    fence(x, y + m + 3, n);
+  }
+  for (const [j, a] of towns.entries()) {
+    for (let i of [0, 1, 2, 4, 5, 6]) {
+      let t = a[i]!,
+        dx = i === 4 ? 51 : -92;
+      // Keep the doorsteps of both bridge cottages clear of crops and fences.
+      if (i === 5 || (j === 1 && (i === 2 || i === 4))) continue;
+      plot(t.x + dx, t.y - 61, 45, 36, (i + j) % 2);
+    }
+  }
+  const roofs: [string, string, string, string][] = [
+    ['#872f3d', '#c54238', '#f36a3a', '#ffab52'],
+    ['#25445b', '#28647a', '#3d9c9b', '#74d5b4'],
+    ['#513057', '#794477', '#ab6191', '#fa9a9f'],
+    ['#8c4531', '#c77b31', '#efa736', '#ffe886'],
+  ];
+  function windowpane(x: number, y: number) {
+    box(x - 6, y - 6, 12, 13, bark);
+    box(x - 4, y - 5, 8, 10, '#534463');
+    box(x - 4, y - 4, 8, 8, '#ffb447');
+    box(x - 3, y - 4, 6, 6, cream);
+    box(x - 1, y - 6, 2, 11, wood);
+    box(x - 5, y - 1, 10, 1, wood);
+    box(x - 7, y + 5, 14, 2, bark);
+    box(x - 7, y + 4, 14, 1, lite);
+  }
+  function shrub(x: number, y: number, a = 7) {
+    disk(x, y, a + 2, 3, shade);
+    disk(x, y - 3, a, 5, '#23644a');
+    disk(x - 1, y - 5, a - 1, 4, '#368548');
+    disk(x - 2, y - 7, a - 3, 3, '#68ac40');
+    for (let j = 0; j < 6; j++) box(x + r(a * 2) - a, y - r(6) - 4, 2, 1, pick(['#adda56', '#7fc83f', '#489c3c']));
+  }
+  function house(t: Place, type: number) {
+    let x = t.x,
+      y = t.y - 7;
+    if (type === 5) {
+      disk(x + 2, y, 21, 5, shade);
+      for (let i of [-14, 12]) box(x + i, y - 20, 3, 20, bark);
+      box(x - 16, y - 7, 32, 9, ink);
+      box(x - 15, y - 6, 30, 6, wood);
+      box(x - 15, y - 5, 30, 1, lite);
+      for (let i = -13; i < 15; i += 5) {
+        disk(x + i, y - 9, 2, 2, i < 0 ? '#ee503d' : '#ffa431');
+        box(x + i - 1, y - 11, 2, 1, leaf);
+      }
+      for (let i = 0; i < 7; i++) {
+        let xx = x - 17 + i * 5;
+        box(xx - 1, y - 24, 7, 12, bark);
+        box(xx, y - 23, 5, 9, i % 2 ? cream : '#f15a48');
+        box(xx, y - 17, 5, 4, i % 2 ? '#e7b774' : '#bc3b40');
+        box(xx + 1, y - 13, 3, 1, i % 2 ? cream : red);
+      }
+      return;
+    }
+    let mill = type === 4,
+      [edge, dark, mid, lit] = roofs[mill ? 1 : type]!,
+      w = mill ? 20 : 25;
+    disk(x + 6, y, w + 9, 7, shade);
+    box(x - w, y - 31, 2 * w, 33, ink);
+    box(x - w + 2, y - 30, 2 * w - 4, 30, '#ffe2a0');
+    box(x - w + 2, y - 30, 2 * w - 4, 16, '#e3a565');
+    box(x - w + 1, y - 4, 2 * w - 2, 4, '#995440');
+    for (let i = -w + 3; i < w - 3; i += 6) box(x + i, y - 3, 5, 2, '#c48151');
+    for (let i of [-w + 1, w - 4, -8, 6]) {
+      box(x + i, y - 24, 3, 22, bark);
+      box(x + i, y - 23, 1, 20, wood);
+    }
+    box(x - 6, y - 15, 12, 16, ink);
+    box(x - 5, y - 14, 10, 14, wood);
+    box(x - 5, y - 14, 10, 3, bark);
+    box(x + 2, y - 7, 2, 2, lite);
+    for (let i of [-1, 1]) windowpane(x + i * (mill ? 13 : 16), y - 12);
+    let h = mill ? 34 : 22;
+    if (!mill) {
+      box(x + 10, y - 48, 8, 20, bark);
+      box(x + 11, y - 47, 5, 19, '#c37857');
+      box(x + 9, y - 49, 10, 4, ink);
+      box(x + 10, y - 48, 8, 2, '#e59b66');
+      smokes.push([x + 14, y - 49]);
+    }
+    let by = y - 21;
+    box(x - w - 5, by, 2 * w + 10, 3, ink);
+    for (let i = 0; i < h; i++) {
+      let hw = rnd((w + 5) * (1 - (i / h) * (mill ? 0.92 : 0.61)));
+      box(x - hw - 1, by - i, 2 * hw + 3, 1, ink);
+      box(x - hw + 1, by - i, 2 * hw - 1, 1, i % 5 === 0 ? edge : i % 5 === 1 ? dark : mid);
+      if (i % 5 === 2)
+        for (let j = -hw + 2; j < hw - 4; j += 6) {
+          box(x + j, by - i, 1, 3, dark);
+          box(x + j + 1, by - i, 3, 1, lit);
+        }
+      box(x - hw, by - i, 2, 1, lit);
+      box(x + hw - 2, by - i, 3, 1, dark);
+    }
+    if (!mill) {
+      box(x - 12, by - h - 1, 25, 3, edge);
+      box(x - 11, by - h - 1, 23, 1, lit);
+      box(x - 8, by - 5, 16, 9, bark);
+      box(x - 7, by - 6, 14, 9, '#e7b36f');
+      windowpane(x, by - 4);
+      for (let i = 0; i < 12; i++) {
+        let k = 11 - i,
+          yy = by - 8 - i;
+        box(x - k - 2, yy, 2 * k + 5, 1, ink);
+        box(x - k, yy, 2 * k + 1, 1, i % 3 ? lite : wood);
+        box(x - k - 1, yy, 2, 1, lit);
+        box(x + k, yy, 2, 1, dark);
+      }
+      disk(x, by - 11, 3, 3, bark);
+      disk(x, by - 11, 2, 2, cream);
+    } else mills.push([x, by - 14]);
+    if (type === 0) {
+      for (let i = -3; i <= 3; i++) {
+        box(x + i * 4 - 2, y - 18, 4, 5, i % 2 ? red : cream);
+        box(x + i * 4 - 1, y - 13, 3, 1, i % 2 ? red : cream);
+      }
+      box(x - 31, y - 20, 2, 22, bark);
+      box(x - 35, y - 18, 12, 10, bark);
+      disk(x - 29, y - 13, 4, 2, '#ffbd51');
+      box(x - 31, y - 15, 1, 3, cream);
+      box(x - 28, y - 15, 1, 3, cream);
+    }
+    for (let k of [-1, 1]) {
+      shrub(x + k * w, y, 6);
+      for (let j = 0; j < 6; j++) flower(x + k * 13 + r(8) - 4, y + r(4) - 3, pick(['#ff6359', '#fff8be', '#ffa5bf']));
+    }
+    box(x - 7, y + 1, 14, 2, '#996245');
+    box(x - 7, y + 1, 14, 1, lite);
+  }
+  function picnic(n: Place) {
+    let x = n.x,
+      y = n.y;
+    if (n.tag === 'picnic') {
+      for (let j = 0; j < 4; j++)
+        for (let i = 0; i < 6; i++) box(x - 12 + i * 4, y - 6 + j * 3, 4, 3, (i + j) % 2 ? '#fff2c0' : '#e36457');
+      box(x - 10, y - 6, 7, 4, bark);
+      box(x - 9, y - 7, 5, 4, lite);
+    } else if (n.tag === 'garden' || n.tag === 'flowers') {
+      for (let i = -15; i <= 15; i += 3)
+        for (let j = 0; j < 3; j++) flower(x + i, y - 6 - j * 3 + r(3), pick(['#ff7566', '#fff3bd', '#ffbc43', '#e68aff']));
+    } else if (n.tag === 'music') {
+      for (let k of [-9, 7]) box(x + k, y - 7, 2, 5, bark);
+      box(x - 11, y - 12, 22, 6, bark);
+      box(x - 11, y - 11, 22, 3, wood);
+      box(x - 11, y - 6, 22, 2, lite);
+    }
+  }
+  nodes.forEach(picnic);
+  function post(x: number, y: number) {
+    box(x - 1, y - 13, 3, 14, bark);
+    box(x, y - 12, 1, 11, wood);
+    box(x - 5, y - 13, 11, 6, bark);
+    box(x - 4, y - 12, 9, 4, lite);
+    box(x - 2, y - 11, 4, 1, wood);
+    box(x + 1, y - 10, 2, 1, wood);
+  }
+  for (let row of towns) for (let a of row) post(a.x + 14, a.y + 15);
+  function tree(x: number, y: number, k: number) {
+    let [base, low, body, top, shine] = (
+        [
+          ['#1b5947', '#20724d', '#389849', '#79bd43', '#aed955'],
+          ['#194f51', '#236652', '#26875a', '#4dac57', '#85cb5c'],
+          ['#783f56', '#b84d63', '#e66a7d', '#ff9c99', '#ffdbad'],
+          ['#2a5843', '#367144', '#639735', '#a6c342', '#e1db53'],
+        ] as const
+      )[k]!,
+      a = r(6) + 13;
+    let cy = y - a - 10;
+    disk(x + 3, y, a + 1, 5, shade);
+    disk(x + 2, y, a - 5, 3, '#366840');
+    box(x - 4, y - 21, 9, 22, ink);
+    box(x - 3, y - 20, 6, 21, bark);
+    box(x - 3, y - 12, 2, 11, '#9c5638');
+    line(x - 4, y - 4, x - 7, y, bark, 2);
+    line(x + 2, y - 4, x + 6, y, bark, 2);
+    for (let s of [-1, 1]) line(x, y - 9, x + s * 10, y - 17, bark, 3);
+    disk(x, cy, a, a, base);
+    for (let j = 0; j < 8; j++) {
+      let d = (j * PI) / 4;
+      disk(x + rnd(cos(d) * a * 0.79), cy + rnd(sin(d) * a * 0.73), 7, 7, base);
+    }
+    for (let j = 0; j < 18; j++) {
+      let d = random() * 2 * PI,
+        b = sqrt(random()) * a * 0.85,
+        xx = x + rnd(cos(d) * b),
+        yy = cy + rnd(sin(d) * b) - 1;
+      disk(xx, yy, 6, 5, low);
+      disk(xx - 1, yy - 2, 5, 4, body);
+      if (yy < cy + 4) {
+        disk(xx - 2, yy - 4, 4, 3, top);
+        box(xx - 4, yy - 6, 3, 2, shine);
+      }
+    }
+    for (let i = 0; i < 45; i++) {
+      let d = random() * PI * 2,
+        b = random() * a;
+      let xx = x + cos(d) * b,
+        yy = cy + sin(d) * b;
+      box(xx, yy, 2 + r(2), 1 + r(2), yy < cy ? pick([top, shine, body]) : pick([body, low, top]));
+    }
+    if (k === 2) blooms.push([x, cy]);
+    if (k === 0 && !r(3))
+      for (let j = 0; j < 6; j++) {
+        let xx = x + r(22) - 11,
+          yy = cy + r(17) - 8;
+        disk(xx, yy, 2, 2, '#bc3734');
+        box(xx - 1, yy - 1, 2, 2, '#ff8660');
+      }
+  }
+  function gap(x: number, y: number, a: Place, b: Place) {
+    let t = limit(((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / ((b.x - a.x) ** 2 + (b.y - a.y) ** 2), 0, 1);
+    return hypot(a.x + (b.x - a.x) * t - x, a.y + (b.y - a.y) * t - y);
+  }
+  let forest: [number, number, number][] = [];
+  for (let i = 0; i < 5400; i++) {
+    let x = r(W),
+      y = r(H);
+    if (
+      water(x, y, 21) ||
+      buildings.some(([n]) => abs(n.x - x) < 54 && y > n.y - 78 && y < n.y + 45) ||
+      noTree.some(([u, v, a, b]) => abs(x - u) < a + 15 && abs(y - v - 8) < b + 23)
+    )
+      continue;
+    if (paths.some(([a, b, w]) => gap(x, y - 11, a, b) < w + 26)) continue;
+    if (forest.some(([u, v]) => abs(x - u) < 23 && abs(y - v) < 17)) continue;
+    let k = x > 1030 || y < 250 ? pick([2, 2, 1, 0]) : pick([0, 0, 1, 1, 2, 3]);
+    forest.push([x, y, k]);
+  }
+  forest.sort((a, b) => a[1] - b[1]).forEach((p) => tree(...p));
+  for (let i = 0; i < 650; i++) {
+    let x = r(W),
+      y = r(H);
+    if (
+      water(x, y, 9) ||
+      paths.some(([a, b, w]) => gap(x, y, a, b) < w + 9) ||
+      buildings.some(([n]) => abs(n.x - x) < 42 && abs(n.y - y + 25) < 39) ||
+      noTree.some(([u, v, a, b]) => abs(x - u) < a && abs(y - v) < b)
+    )
+      continue;
+    shrub(x, y);
+  }
+  for (const [n, type] of buildings) {
+    const resident = residents.get(n);
+    if (!resident && n.tag === 'home') continue;
+    ({ r, pick, random } = dice(n.i * 33 + world.district));
+    house(n, type);
+    if (type !== 5) lights.push([n, type]);
+    if (!resident) continue;
+    const color = looks(resident.seed).pal.b;
+    let x = n.x + 12,
+      y = n.y;
+    box(x - 1, y - 7, 2, 8, bark);
+    box(x - 4, y - 10, 8, 6, ink);
+    box(x - 3, y - 9, 6, 4, color);
+    box(x - 2, y - 9, 3, 1, cream);
+    box(x + 2, y - 12, 1, 5, bark);
+    box(x + 2, y - 12, 3, 2, red);
+  }
+  return { land: land.canvas, smokes, mills, blooms, sparkles, lights, ducks };
+}

@@ -3,6 +3,7 @@ import { ogLink, ogPicture } from './og.ts';
 import { squareGif, tallGif } from './gif.ts';
 import type { PetMessage, PetState } from '../services/pets.ts';
 import { outfitNow } from './wardrobe.ts';
+import { sampleWorld } from './world.ts';
 import { chatKey, type Action, type Chat, type Envelope, type Group, type Result, type Wheel, type Inbox, type Message, type Messenger, type Person, type Thread } from '../services/messages.ts';
 
 // Entirely in memory. The preview has no native messaging commands or network access.
@@ -314,6 +315,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       return shared.id;
     },
     async inbox() { return copy(inbox); },
+    async world(_viewer, district) { return sampleWorld(pet.pet, district); },
     async status() {
       const latest = room.messages.at(-1);
       const unread = inbox.conversations.find(c => c.unread && c.last);

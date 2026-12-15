@@ -3,7 +3,7 @@ import { GifCache } from '../../services/gifs.ts';
 import type { Snapshot, WalletControls } from '../../services/wallet.ts';
 import type { Action, Draft, Messenger, Notice, Person, Status } from '../../services/messages.ts';
 
-export type MessageTarget = { address: string } | { person: Person } | { conversation: number } | { group: number } | { room: number };
+export type MessageTarget = { address: string } | { person: Person } | { conversation: number } | { group: number } | { room: number } | { pet: true };
 export const [useMessages, provideMessages] = createContext<{
   enabled: () => boolean; open: (target: MessageTarget) => void; mailbox: Mailbox;
   wallet: () => { snapshot: Snapshot; payments?: WalletControls['payments'] };

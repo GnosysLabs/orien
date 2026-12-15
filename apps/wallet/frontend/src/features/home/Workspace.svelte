@@ -18,6 +18,7 @@
   import { setupRobots } from '../../services/robots.ts';
   import { indexActivity, matches, startOfPeriod, type Filter, type Period, type Row } from '../activity/activity.ts';
   import Apps from '../apps/Apps.svelte';
+  import Orienverse from '../orienverse/Orienverse.svelte';
   import Community from '../community/Community.svelte';
   import Notices from '../community/Notices.svelte';
   import { tipWallet } from '../community/tips.ts';
@@ -72,7 +73,8 @@
   let main = $state<HTMLElement>();
   let shell = $state<HTMLDivElement>();
   let apps = $state<Apps>();
-  let page = $state<'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Community' | 'Staking' | 'Exchange' | 'Settings' | 'More'>();
+  let page = $state<'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Community' | 'Orienverse' | 'Staking' | 'Exchange' | 'Settings' | 'More'>();
+  let world = $state<Orienverse>();
   let exchange = $state<Exchange>();
   let staking = $state<Staking>();
   let community = $state<Community>();
@@ -132,7 +134,7 @@
   export function refreshPage() {
     if (networkPanel && !page) { void networkPanel.refresh(); return true; }
     if (settingsPanel) { settingsPanel.refresh(); return true; }
-    const active = apps ?? community ?? messages ?? explorer ?? mining ?? staking ?? exchange;
+    const active = apps ?? community ?? messages ?? world ?? explorer ?? mining ?? staking ?? exchange;
     if (!active) return false;
     void active.refresh();
     // Mining also needs a fresh wallet snapshot for rewards and connectivity.
@@ -262,13 +264,15 @@
       showExchanges = !!controls?.exchanges;
       return;
     }
-    if (next === 'Apps' || next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Community' || next === 'Settings' || next === 'More' || (next === 'Exchange' && !!exchangeSession) || (next === 'Staking' && controls?.staking)) {
+    if (next === 'Orienverse' && (phone || !controls?.messages?.world)) return;
+    if (next === 'Apps' || next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Community' || next === 'Orienverse' || next === 'Settings' || next === 'More' || (next === 'Exchange' && !!exchangeSession) || (next === 'Staking' && controls?.staking)) {
       if (next === page) {
         if (next === 'Mining') ++miningVisit;
         else if (next === 'Apps') apps?.home();
         else if (next === 'Explorer') explorer?.home();
         else if (next === 'Messages') messages?.home();
         else if (next === 'Community') community?.home();
+        else if (next === 'Orienverse') world?.home();
         return;
       }
       sharedPost = undefined;
@@ -397,7 +401,7 @@
     if (event.defaultPrevented || event.isComposing || event.target instanceof HTMLSelectElement) return;
     if (page) {
       if (overlay && event.key === 'Escape') drawer = false;
-      else if (!overlay) (apps ?? community ?? messages ?? explorer ?? mining ?? staking ?? exchange)?.keyboard(event);
+      else if (!overlay) (apps ?? community ?? messages ?? world ?? explorer ?? mining ?? staking ?? exchange)?.keyboard(event);
       return;
     }
     if (event.key === 'Escape') {
@@ -490,6 +494,11 @@
       {:else if page === 'Exchange' && exchangeSession}
         {#key exchangeSession}
           <Exchange bind:this={exchange} {menu} {banner} session={exchangeSession} others={controls?.exchanges} {snapshot} exit={leavePage} {refreshWallet}/>
+        {/key}
+      {:else if page === 'Orienverse' && !phone && controls?.messages?.world}
+        {#key viewer}
+          <Orienverse bind:this={world} {menu} {banner} {viewer} read={controls.messages.world} exit={leavePage}
+            signIn={editProfile} adopt={() => openMessages({ pet: true })}/>
         {/key}
       {:else if page === 'Community' && controls?.community}
         <Community bind:this={community} {menu} {banner} client={network!} memory={feedMemory}

@@ -46,6 +46,7 @@ pub enum Chat {
 pub enum Query {
     Inbox {},
     Status {},
+    World { district: Option<u32> },
     Thread {
         chat: Chat,
         before: Option<u64>,
@@ -217,6 +218,15 @@ impl Network {
 
     fn read(&self, query: Query, viewer: Option<u64>) -> Result<Value> {
         match query {
+            Query::World { district } => {
+                if viewer.is_some() {
+                    self.require_cached(viewer)?;
+                }
+                match district {
+                    Some(id) => self.get(&format!("pets/world?district={id}")),
+                    None => self.get("pets/world"),
+                }
+            }
             Query::Status {} => {
                 let room = self.get("room/messages?limit=1")?;
                 let me = room["you"]["id"].as_u64();

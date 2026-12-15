@@ -1,0 +1,200 @@
+<script lang="ts">
+  import { onMount, type Snippet } from 'svelte';
+  import Orbit from '@lucide/svelte/icons/orbit';
+  import Locate from '@lucide/svelte/icons/locate-fixed';
+  import House from '@lucide/svelte/icons/house';
+  import Play from '@lucide/svelte/icons/play';
+  import Pause from '@lucide/svelte/icons/pause';
+  import Minus from '@lucide/svelte/icons/minus';
+  import Plus from '@lucide/svelte/icons/plus';
+  import Close from '@lucide/svelte/icons/x';
+  import { display } from '../../preferences.svelte.ts';
+  import type { Messenger } from '../../services/messages.ts';
+  import Orien from '../pets/Orien.svelte';
+  import { districtOf, size, type World } from './world.ts';
+  import { scene, type Selection } from './scene.ts';
+
+  let { read, viewer, menu, banner, signIn, adopt, exit }: {
+    read: NonNullable<Messenger['world']>; viewer?: number; menu: Snippet;
+    banner?: Snippet<[boolean?, boolean?]>; signIn: () => void; adopt: () => void; exit: () => void;
+  } = $props();
+  const { t, tr, format } = display();
+  let canvas: HTMLCanvasElement;
+  let current: ReturnType<typeof scene> | undefined;
+  let world = $state.raw<World>();
+  let selected = $state.raw<Selection | null>(null);
+  let busy = $state(false);
+  let error = $state<'login' | 'unavailable'>();
+  let paused = $state(matchMedia('(prefers-reduced-motion: reduce)').matches);
+  let disposed = false;
+
+  function clear() {
+    current?.destroy();
+    current = undefined;
+    selected = null;
+    world = undefined;
+  }
+
+  async function visit(district?: number, find = false) {
+    if (busy || disposed) return;
+    busy = true;
+    const start = performance.now();
+    try {
+      const data = await read(viewer ?? null, district);
+      if (disposed) return;
+      if (data.layout !== 1 || !Number.isFinite(data.time) || !Number.isSafeInteger(data.districts) ||
+        data.districts < 1 || data.districts > 100000 || !Number.isInteger(data.district) ||
+        data.district < 0 || data.district >= data.districts || data.residents.length > size ||
+        data.residents.some(p => !Number.isSafeInteger(p.plot) || districtOf(p.plot) !== data.district)) throw 'unavailable';
+      // Align the local monotonic clock with the server, allowing for the return trip.
+      const offset = data.time - (start + performance.now()) / 2;
+      const same = world?.district === data.district;
+      if (!same || !current || JSON.stringify(data.residents) !== JSON.stringify(world?.residents)) {
+        const previous = same ? current?.position() : undefined;
+        clear();
+        current = scene(canvas, data, s => selected = s);
+        current.pause(paused);
+        if (previous) current.restore(previous);
+      }
+      current.sync(performance.now() + offset);
+      world = data;
+      error = undefined;
+      if (find && data.mine) current.select({ plot: data.mine, home: false });
+    } catch (e) {
+      if (disposed) return;
+      const login = e === 'signed-out' || e === 'account-changed' || e === 'locked';
+      if (login) clear();
+      error = login ? 'login' : 'unavailable';
+    } finally { busy = false; }
+  }
+
+  function findMine() {
+    if (!world?.mine) return;
+    const district = districtOf(world.mine);
+    if (district === world.district) current?.select({ plot: world.mine, home: false });
+    else void visit(district, true);
+  }
+  export function refresh() { return visit(world?.district); }
+  export function home() { current?.reset(); }
+  export function keyboard(event: KeyboardEvent) {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    switch (event.key) {
+      case 'Escape': if (selected) current?.select(null); else exit(); break;
+      case '+': case '=': current?.zoom(1.25); break;
+      case '-': current?.zoom(.8); break;
+      case 'ArrowUp': current?.pan(0, -56); break;
+      case 'ArrowDown': current?.pan(0, 56); break;
+      case 'ArrowRight': current?.pan(56, 0); break;
+      case 'ArrowLeft': current?.pan(-56, 0); break;
+      default: return;
+    }
+    event.preventDefault();
+  }
+
+  onMount(() => {
+    void refresh();
+    const wake = () => { if (!document.hidden) void refresh(); };
+    const timer = setInterval(wake, 30000);
+    document.addEventListener('visibilitychange', wake);
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', wake);
+      current?.destroy();
+    };
+  });
+</script>
+
+<div class="verse">
+  <header data-tauri-drag-region>
+    {@render menu()}
+    <h1><Orbit size={17}/>Orienverse</h1>
+    <div class="drag" data-tauri-drag-region></div>
+    {#if world}
+      {#if world.mine}
+        <button class="action" onclick={findMine} disabled={busy}><Locate size={15}/>{t('Find My Orien')}</button>
+      {:else}
+        <button class="action" onclick={adopt}>{t('Adopt an Orien')}</button>
+      {/if}
+    {/if}
+    {@render banner?.(busy)}
+  </header>
+  <main aria-label="Orienverse" aria-busy={busy}>
+    <canvas bind:this={canvas} aria-label={t('Drag to explore. Select an Orien or a house to follow its resident.')} class:visible={!!world}></canvas>
+    {#if world}
+      <div class="hud location">
+        <Orbit size={18}/>
+        {#if world.districts > 1}
+          <select aria-label={t('Neighborhood')} value={world.district} disabled={busy}
+            onchange={event => void visit(Number(event.currentTarget.value))}>
+            {#each Array(world.districts) as _, i}
+              <option value={i}>{i === 0 ? 'Ornlandia' : t('Neighborhood') + ' ' + (i + 1)}</option>
+            {/each}
+          </select>
+        {:else}Ornlandia{/if}
+      </div>
+      {#if selected}
+        {@const pet = selected.resident}
+        <div class="hud resident" class:hint={!selected.focused} aria-live="polite">
+          <Orien seed={pet.seed} stage={pet.stage} outfit={pet.outfit} size={54} portrait/>
+          <div class="description">
+            <strong>{pet.name || 'Orien'}</strong>
+            <span>{selected.activity === 'Visiting with {0}' ? format('Visiting with {0}', selected.friend || t('another Orien')) : tr(selected.activity)}</span>
+          </div>
+          {#if selected.focused}
+            <button class="jump" onclick={() => current?.select({ plot: pet.plot, home: !selected?.home })}>
+              {#if selected.home}<Locate size={15}/>{t('Follow')}{:else}<House size={15}/>{t('See home')}{/if}
+            </button>
+            <button class="icon" aria-label={t('Close')} onclick={() => current?.select(null)}><Close size={16}/></button>
+          {/if}
+        </div>
+      {/if}
+      {@const toggle = t(paused ? 'Return to live view' : 'Pause view')}
+      <div class="hud tools">
+        <button class="icon" aria-label={t('Zoom out')} title={t('Zoom out')} onclick={() => current?.zoom(.8)}><Minus size={18}/></button>
+        <button class="icon" aria-label={t('Zoom in')} title={t('Zoom in')} onclick={() => current?.zoom(1.25)}><Plus size={18}/></button>
+        <button class="icon" aria-label={toggle} title={toggle} onclick={() => { paused = !paused; current?.pause(paused); }}>
+          {#if paused}<Play size={16}/>{:else}<Pause size={16}/>{/if}
+        </button>
+      </div>
+    {/if}
+    {#if error || !world || !world.residents.length}
+      <div class="hud status" role="status">
+        {#if error === 'login'}
+          <button class="action" onclick={signIn}>{t('Sign in to Orien Network')}</button>
+        {:else if error}
+          {t('Orienverse is unavailable right now.')}
+          <button class="action" disabled={busy} onclick={refresh}>{t('Try again')}</button>
+        {:else if !world}{t('Loading…')}
+        {:else}{t('No Oriens live here yet.')}{/if}
+      </div>
+    {/if}
+  </main>
+</div>
+
+<style>
+  .verse { height: 100%; display: grid; grid-template-rows: 50px minmax(0,1fr); grid-template-columns: minmax(0,1fr); }
+  header, h1, .hud, .jump { display: flex; align-items: center; gap: 9px; }
+  header { border-bottom: 1px solid var(--stroke); padding: 0 20px 0 var(--traffic,26px); color: var(--dim); }
+  h1, .location { font-size: 13px; font-weight: 540; color: var(--ink); }
+  .drag { flex: 1; align-self: stretch; }
+  main { position: relative; overflow: hidden; container-type: inline-size; }
+  canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; touch-action: none; opacity: 0; cursor: grab; }
+  canvas.visible { opacity: 1; }
+  .hud { position: absolute; background: var(--panel); color: var(--ink); box-shadow: 0 3px 12px #20112333; border: 1px solid var(--stroke); border-radius: 14px; font-size: 13px; }
+  .location { left: 18px; top: 18px; padding: 10px 14px; }
+  select { background: var(--panel); color: inherit; font: inherit; cursor: pointer; border: none; }
+  .tools { right: 18px; bottom: 18px; padding: 4px; gap: 2px; }
+  .tools button { color: var(--ink); }
+  .status { top: 50%; left: 50%; transform: translate(-50%,-50%); padding: 12px 18px; }
+  .resident { left: 18px; bottom: 18px; padding: 6px 10px; max-width: calc(100% - 190px); }
+  .hint { pointer-events: none; }
+  .description { display: grid; gap: 3px; min-width: 0; }
+  .description strong, .description span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .description span { color: var(--dim); font-size: 12px; }
+  .jump { gap: 6px; padding: 8px; border-radius: 8px; white-space: nowrap; }
+  .jump:hover { background: var(--stroke); }
+  @container (max-width: 590px) {
+    .resident { bottom: 78px; max-width: calc(100% - 36px); flex-wrap: wrap; }
+  }
+</style>
