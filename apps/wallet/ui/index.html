@@ -1851,7 +1851,7 @@
   .dm-msg.mine .rm-reacts { justify-content: flex-end; }
   .rm-tools.dm-tools { position: static; flex: none; box-shadow: none; }
   @media (hover: hover) { .dm-msg:hover .dm-tools { display: flex; } }
-  .dm-msg.tools .dm-tools, .dm-msg.picking .dm-tools { display: flex; }
+  .dm-msg.picking .dm-tools { display: flex; }
   /* One to three emoji on their own: big, with no bubble. */
   .dm-big { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; -webkit-user-select: text; user-select: text; }
   .dm-big.mine { align-items: flex-end; }
@@ -2000,7 +2000,7 @@
   .rm-tools { position: absolute; top: -14px; right: 10px; z-index: 5; display: none; gap: 2px; padding: 3px; border: 1px solid var(--line);
     border-radius: 12px; background: var(--surface); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3); }
   @media (hover: hover) { .rm-msg:hover .rm-tools { display: flex; } }
-  .rm-msg.tools .rm-tools, .rm-msg.picking .rm-tools { display: flex; }
+  .rm-msg.picking .rm-tools { display: flex; }
   .rm-tools button { width: 30px; height: 28px; padding: 0; border: 0; border-radius: 8px; display: grid; place-items: center;
     background: none; color: var(--dim); cursor: pointer; }
   @media (hover: hover) { .rm-tools button:hover { color: var(--ink); background: rgba(var(--tint), 0.07); } }
@@ -2009,15 +2009,17 @@
   #rm-mute.muted { color: var(--faint); }
   .rm-muted { display: inline-grid; place-items: center; margin: 0 auto 0 -2px; color: var(--faint); }
   .rm-muted svg { width: 13px; height: 13px; }
-  /* iPhones: the tapped message is marked, and its buttons are finger-sized. */
-  body.phone .rm-msg.tools { background: rgba(var(--tint), 0.05); }
-  body.phone .rm-tools { position: static; grid-column: 2; justify-self: start; margin-top: 8px; gap: 4px; padding: 4px; border-radius: 14px; }
-  body.phone .rm-tools button { width: 42px; height: 38px; border-radius: 10px; }
-  body.phone .rm-tools svg { width: 19px; height: 19px; }
+  /* The phone menu lives outside the masked, scrolling message list. */
+  body:is(.phone, .ipad) #ch-log .rm-tools { display: none; }
+  body:is(.phone, .ipad) #ch-log :is(.rm-body:not(.gone), .bubble:not(.gone), .dm-big, .cm-media) {
+    -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  #msg-menu { overflow-y: auto; width: min(232px, 100vw - 24px); }
+  #msg-menu.compact { width: min(340px, 100vw - 24px); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #msg-menu.compact .menu-row { gap: 6px; padding: 9px 10px; overflow-wrap: anywhere; }
+  #msg-menu.compact .menu-row:nth-child(2)::before { display: none; }
+  #msg-menu.compact .menu-row:nth-child(even) { border-left: 1px solid rgba(var(--tint), 0.12); border-radius: 0 11px 11px 0; }
+  #msg-menu [data-armed] { background: rgba(255, 69, 58, 0.14); }
   .rm-msg .cm-picker { top: -52px; right: 10px; }
-  /* iPhones: the reactions open in line, under the message's buttons. */
-  body.phone .rm-msg .cm-picker { position: static; grid-column: 2; justify-self: start; margin-top: 8px; padding: 4px; }
-  body.phone .rm-msg .cm-picker button { width: 42px; height: 42px; font-size: 21px; }
   .rm-msg .report-box { grid-column: 2; margin-top: 8px; }
   .rm-more { align-self: center; margin: 4px 0 10px; }
   .rm-start { align-self: center; margin: 18px 0 8px; font-size: 12.5px; color: var(--faint); text-align: center; }
@@ -7145,6 +7147,7 @@
   <button class="menu-row" id="help-guide" role="menuitem"><span>User Guide</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg></button>
   <button class="menu-row" id="help-report" role="menuitem"><span>Report a Problem</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v-9"/><path d="M14 7a4 4 0 0 1 4 4v3a6 6 0 0 1-12 0v-3a4 4 0 0 1 4-4z"/><path d="M14.12 3.88 16 2"/><path d="M21 21a4 4 0 0 0-3.81-4"/><path d="M21 5a4 4 0 0 1-3.55 3.97"/><path d="M22 13h-4"/><path d="M3 21a4 4 0 0 1 3.81-4"/><path d="M3 5a4 4 0 0 0 3.55 3.97"/><path d="M6 13H2"/><path d="m8 2 1.88 1.88"/><path d="M9 7.13V6a3 3 0 1 1 6 0v1.13"/></svg></button>
 </div>
+<div class="ch-menu" id="msg-menu" role="menu" hidden></div>
 <div class="ch-menu" id="cm-post-menu" role="menu" hidden>
   <button class="menu-row" id="cm-report"><span>Report post</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/></svg></button>
   <button class="menu-row bad" id="cm-block"><span>Block</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M4.929 4.929 19.07 19.071"/></svg></button>
@@ -8001,6 +8004,7 @@
   if (android) {
     window.__TAURI__.app.onBackButtonPress(() => {
       if (window.OrienV1?.back?.()) return;
+      if (!$("msg-menu").hidden) { $("msg-menu").hidden = true; return; }
       const dialog = document.querySelector("dialog[open]");
       if (dialog) {
         if (dialog.dispatchEvent(new Event("cancel", {cancelable: true}))) dialog.close();
@@ -19092,7 +19096,7 @@
   }
   // A message with what the group chat gives one: the message it answers
   // quoted above, its reactions under it, and React and Reply beside it
-  // (on a hover, or a tap on phones).
+  // (on a hover, or a long press on phones).
   function dmRow(m, html, mine, plain) {
     const q = m.reply_to;
     const chips = (m.reactions || []).map((r) => `<button class="cm-chip${rmMine(r) ? " on" : ""}" data-dm-react="${m.id}" data-emoji="${esc(r.emoji)}"${reactWho(r)}><span>${esc(r.emoji)}</span><b>${r.count}</b></button>`).join("");
@@ -19256,18 +19260,153 @@
     } catch (e) { problem("ch-problem", mkProblem(e)); }
     finally { $("ch-ask-send").disabled = false; }
   };
-  // React, reply and the reactions on a message, as in the group chat.
-  // Gives whether the tap was one of these.
-  function dmClick(e) {
-    const t = e.target.closest("[data-dm-pick],[data-dm-react],[data-dm-reply],[data-dm-jump],[data-dm-edit],[data-dm-del]");
-    if (!t) {
-      if (e.target.closest("button, a, input, [data-post-url], .cm-video, .cm-media")) return false;
-      // Phones: a tap on a message shows what can be done with it.
-      const row = phone && e.target.closest(".dm-msg");
-      for (const r of document.querySelectorAll(".dm-msg.tools")) if (r !== row) r.classList.remove("tools");
-      if (row) { row.classList.toggle("tools"); return true; }
+  // A phone hold opens the same actions as a desktop hover. Keep the menu
+  // outside the log so even a narrow bubble keeps its width and position.
+  if (phone) {
+    const log = $("ch-log"), menu = $("msg-menu");
+    let timer, start, held = false;
+    function cancelHold() {
+      clearTimeout(timer);
+      start = null;
+    }
+    function messageAt(target) {
+      if (target.closest("button, a, input, textarea, .report-box, .cm-video, [data-post-url]")) return;
+      return target.closest(".rm-msg, .dm-msg")?.querySelector(".rm-tools");
+    }
+    document.addEventListener("touchstart", cancelHold, { capture: true, passive: true });
+    log.addEventListener("touchstart", (e) => {
+      const tools = messageAt(e.target);
+      if (!tools || e.touches.length !== 1) return;
+      start = e.touches[0];
+      timer = setTimeout(() => {
+        if (!tools.isConnected || !tools.closest(".screen:not([hidden])")) return;
+        openActions(tools, start.clientX, start.clientY);
+        held = true;
+        feel("light");
+      }, 450);
+    }, { passive: true });
+    log.addEventListener("touchmove", (e) => {
+      const p = e.touches[0];
+      if (start && Math.hypot(p.clientX - start.clientX, p.clientY - start.clientY) > 10) cancelHold();
+    }, { passive: true });
+    log.addEventListener("touchend", (e) => {
+      cancelHold();
+      // Releasing a held photo must not also open the viewer.
+      if (held && e.cancelable) e.preventDefault();
+      held = false;
+    }, { passive: false });
+    log.addEventListener("touchcancel", () => { cancelHold(); held = false; });
+    log.addEventListener("scroll", cancelHold, { passive: true });
+    log.addEventListener("contextmenu", (e) => { if (messageAt(e.target)) e.preventDefault(); });
+    function dismiss() { cancelHold(); held = false; menu.hidden = true; }
+    window.addEventListener("blur", dismiss);
+    window.visualViewport?.addEventListener("resize", dismiss);
+
+    // Keep the keyboard steady while choosing or confirming an action.
+    menu.addEventListener("mousedown", e => e.preventDefault());
+    function openActions(tools, x, y) {
+      const row = tools.closest(".rm-msg, .dm-msg");
+      const click = chat.room ? roomClick : chat.grp ? grpClick : dmClick;
+      const buttons = [...tools.querySelectorAll("button")].map(source => {
+        const button = source.cloneNode(true);
+        button.classList.add("menu-row");
+        button.setAttribute("role", "menuitem");
+        const label = document.createElement("span");
+        label.textContent = say(source.getAttribute("aria-label"));
+        button.removeAttribute("aria-label");
+        button.prepend(label);
+        return button;
+      });
+      // Holding text replaces the native selection gesture. Copy the version
+      // currently on screen, including mentions but not the time or byline.
+      const id = Number(row.dataset.rm || row.dataset.dm || row.dataset.g);
+      const messages = chat.room ? room.msgs : chat.grp ? grpMsgs() : chat.messages;
+      const message = messages.find(m => m.id === id);
+      const text = message && (chat.room ? roomBody(message) : chat.grp ? message.body : dmBody(message));
+      if (text && row.querySelector(".rm-body, .dm-text")) {
+        const copy = document.createElement("button");
+        copy.className = "menu-row";
+        copy.setAttribute("role", "menuitem");
+        copy.dataset.copy = "";
+        copy.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/></svg>';
+        copy.prepend(say("Copy"));
+        buttons.splice(2, 0, copy);
+      }
+      menu.replaceChildren(...buttons);
+      menu.onclick = (event) => {
+        const button = event.target.closest("button");
+        if (!button || !row.isConnected) return;
+        if (button.hasAttribute("data-copy")) {
+          copyText(text).then(() => feel("success")).catch(() => problem("ch-problem", "Could not copy the message."));
+        } else click(event, row);
+        if (!button.hasAttribute("data-armed")) menu.hidden = true;
+      };
+      // Live chat can replace a row while the menu is open.
+      const watch = new MutationObserver(() => {
+        if (!row.isConnected) menu.hidden = true;
+        if (menu.hidden) {
+          watch.disconnect();
+          menu.onclick = null;
+          menu.replaceChildren();
+        }
+      });
+      watch.observe(log, { childList: true });
+      watch.observe(menu, { attributes: true, attributeFilter: ["hidden"] });
+
+      const view = window.visualViewport;
+      const style = getComputedStyle(document.documentElement);
+      const inset = side => (parseFloat(style.getPropertyValue("--safe-" + side)) || 0) + 10;
+      const top = (view?.offsetTop || 0) + inset("top");
+      const bottom = Math.min(innerHeight, (view?.height || innerHeight) + (view?.offsetTop || 0)) - inset("bottom");
+      const at = (row.querySelector(".rm-body, .bubble, .dm-big, .cm-media") || row).getBoundingClientRect();
+      // Beside a tall message, use the finger as the anchor instead.
+      const above = Math.min(y - 12, Math.max(at.top - 8, y - 72));
+      const below = Math.max(y + 12, Math.min(at.bottom + 8, y + 72));
+      const up = above - top >= bottom - below;
+      menu.style.maxHeight = Math.max(56, up ? above - top : bottom - below) + "px";
+      menu.style.transformOrigin = up ? "bottom center" : "top center";
+      // With the keyboard up, a moderator's six actions may need two columns.
+      menu.classList.remove("compact");
+      menu.hidden = false;
+      if (menu.scrollHeight > menu.clientHeight) menu.classList.add("compact");
+      menu.scrollTop = 0;
+      const left = Math.min(x - menu.offsetWidth / 2, innerWidth - menu.offsetWidth - inset("right"));
+      menu.style.left = Math.max(inset("left"), left) + "px";
+      menu.style.top = (up ? above - menu.offsetHeight : below) + "px";
+    }
+  }
+
+  // Confirm destructive actions in the open menu. Repainting the message
+  // would dismiss it, and closing it should discard any pending confirmation.
+  function confirmMessageAction(button, state, key, id, paint) {
+    const menu = button.closest("#msg-menu");
+    if (menu) {
+      const armed = menu.querySelector("[data-armed]");
+      if (armed) {
+        armed.querySelector("span").textContent = armed.dataset.armed;
+        delete armed.dataset.armed;
+      }
+      if (armed === button) return true;
+      const label = button.querySelector("span");
+      button.dataset.armed = label.textContent;
+      label.textContent = say(key === "armed" ? "Tap again to delete" : "Tap again to ban");
+      clearTimeout(menu.confirmTimer);
+      menu.confirmTimer = setTimeout(() => {
+        if (button.dataset.armed) label.textContent = button.dataset.armed;
+        delete button.dataset.armed;
+      }, 4000);
       return false;
     }
+    if (state[key] === id) { state[key] = null; return true; }
+    state[key] = id;
+    paint();
+    setTimeout(() => { if (state[key] === id) { state[key] = null; paint(); } }, 4000);
+    return false;
+  }
+
+  function dmClick(e, row = e.target.closest(".dm-msg")) {
+    const t = e.target.closest("[data-dm-pick],[data-dm-react],[data-dm-reply],[data-dm-jump],[data-dm-edit],[data-dm-del]");
+    if (!t) return false;
     if (t.dataset.dmJump) {
       const row = $("ch-log").querySelector(`[data-dm="${t.dataset.dmJump}"]`);
       if (row) { row.scrollIntoView({ block: "center", behavior: "smooth" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1200); }
@@ -19277,13 +19416,12 @@
     if (!conv) return true;
     if (t.dataset.dmEdit) {
       const m = chat.messages.find((x) => x.id === id);
-      if (m) { t.closest(".dm-msg").classList.remove("tools"); editStart(id, m.body); }
+      if (m) editStart(id, m.body);
       return true;
     }
     if (t.dataset.dmDel) {
       // Asks twice: the first tap arms it for a few seconds.
-      if (chat.armed !== id) { chat.armed = id; paintChat(); setTimeout(() => { if (chat.armed === id) { chat.armed = null; paintChat(); } }, 4000); return true; }
-      chat.armed = null;
+      if (!confirmMessageAction(t, chat, "armed", id, () => paintChat())) return true;
       (async () => {
         try { await mk("DELETE", `/conversations/${conv}/messages/${id}`); feel("success"); }
         catch (err) { problem("ch-problem", mkProblem(err)); }
@@ -19299,9 +19437,8 @@
     };
     if (t.dataset.dmPick) {
       // Every emoji, in the group chat's small card beside the button.
-      const row = t.closest(".dm-msg");
-      row.classList.add("picking");
-      emoOpen(t, react, room.reactions || cm.reactions, () => row.classList.remove("picking"));
+      if (!phone) row.classList.add("picking");
+      emoOpen(phone ? row : t, react, room.reactions || cm.reactions, () => row.classList.remove("picking"));
       return true;
     }
     if (t.dataset.dmReply) {
@@ -19312,7 +19449,6 @@
       const who = m.sender === chat.me ? "yourself" : ((chat.conv && chat.conv.with_name) || "Someone");
       $("rm-reply-text").innerHTML = `Replying to <b>${esc(who)}</b>`;
       $("rm-reply").hidden = false;
-      t.closest(".dm-msg").classList.remove("tools");
       $("ch-text").focus();
       return true;
     }
@@ -20380,17 +20516,9 @@
     problem("ch-problem", board.me ? "Link one of your wallets to chat, reply or react." : "Sign in to Orien Network to chat, reply or react.");
     return false;
   }
-  async function roomClick(e) {
+  async function roomClick(e, row = e.target.closest(".rm-msg")) {
     const t = e.target.closest("[data-rm-orig],[data-rm-who],[data-rm-jump],[data-rm-pick],[data-rm-emoji],[data-rm-react],[data-rm-reply],[data-rm-edit],[data-rm-del],[data-rm-report],[data-rm-report-send],[data-rm-ban],[data-rm-unban]");
-    if (!t) {
-      // A link, its preview or a video opens or plays; it isn't a tap on the message.
-      if (e.target.closest("[data-post-url], .cm-video")) return;
-      // Phones: a tap on a message shows what can be done with it.
-      const row = phone && e.target.closest(".rm-msg");
-      for (const r of document.querySelectorAll(".rm-msg.tools")) if (r !== row) r.classList.remove("tools");
-      if (row) row.classList.toggle("tools");
-      return;
-    }
+    if (!t) return;
     if (t.dataset.rmOrig) {
       const id = Number(t.dataset.rmOrig);
       if (room.orig.has(id)) room.orig.delete(id); else room.orig.add(id);
@@ -20417,18 +20545,13 @@
       if (!board.me) { problem("ch-problem", "Sign in to Orien Network to report a message."); return; }
       const old = document.querySelector("#ch-log .report-box");
       if (old) { const same = old.dataset.for === t.dataset.rmReport; old.remove(); if (same) return; }
-      const row = t.closest(".rm-msg");
       row.insertAdjacentHTML("beforeend", `<div class="report-box" data-for="${t.dataset.rmReport}"><textarea rows="2" maxlength="1000" placeholder="What is wrong with this message?"></textarea><div class="ls-ask-row"><span class="hint"></span><button class="pill" data-rm-report-send="${t.dataset.rmReport}">Send report</button></div></div>`);
       row.querySelector(".report-box textarea").focus();
       return;
     }
     if (t.dataset.rmBan || t.dataset.rmUnban) {
       const who = Number(t.dataset.rmBan || t.dataset.rmUnban);
-      if (t.dataset.rmBan && room.banArmed !== who) {
-        room.banArmed = who; roomPaint(false);
-        setTimeout(() => { if (room.banArmed === who) { room.banArmed = null; roomPaint(false); } }, 4000);
-        return;
-      }
+      if (t.dataset.rmBan && !confirmMessageAction(t, room, "banArmed", who, () => roomPaint(false))) return;
       room.banArmed = null;
       try {
         if (t.dataset.rmBan) await mk("POST", "/room/bans", { account: who }); else await mk("DELETE", `/room/bans/${who}`);
@@ -20442,11 +20565,9 @@
     if (!roomCan(t)) return;
     const id = Number(t.dataset.rmPick || t.dataset.rmEmoji || t.dataset.rmReact || t.dataset.rmReply || t.dataset.rmDel);
     if (t.dataset.rmPick) {
-      // Every emoji, in a small card beside the button (as Koven's); the
-      // message keeps its tools showing while it's open.
-      const row = t.closest(".rm-msg");
-      row.classList.add("picking");
-      emoOpen(t, async (emoji) => {
+      // On phones the menu closes, so anchor the picker to the message.
+      if (!phone) row.classList.add("picking");
+      emoOpen(phone ? row : t, async (emoji) => {
         try { await mk("POST", `/room/messages/${id}/react`, { emoji }); ryGave(t); } catch (err) { problem("ch-problem", mkProblem(err)); }
         roomPoll();
       }, room.reactions || cm.reactions, () => row.classList.remove("picking"));
@@ -20454,7 +20575,7 @@
     }
     if (t.dataset.rmEdit) {
       const m = room.msgs.find((x) => x.id === Number(t.dataset.rmEdit));
-      if (m) { t.closest(".rm-msg").classList.remove("tools"); editStart(m.id, m.body); }
+      if (m) editStart(m.id, m.body);
       return;
     }
     if (t.dataset.rmReply) {
@@ -20469,8 +20590,7 @@
     }
     try {
       if (t.dataset.rmDel) {
-        if (room.armed !== id) { room.armed = id; roomPaint(false); setTimeout(() => { if (room.armed === id) { room.armed = null; roomPaint(false); } }, 4000); return; }
-        room.armed = null;
+        if (!confirmMessageAction(t, room, "armed", id, () => roomPaint(false))) return;
         await mk("DELETE", `/room/messages/${id}`);
         room.msgs = room.msgs.filter((m) => m.id !== id);
         feel("success");
@@ -21434,16 +21554,9 @@
     if (atBottom) log.scrollTop = log.scrollHeight;
     if (!$("inbox").hidden) paintInbox();
   }
-  async function grpClick(e) {
+  async function grpClick(e, row = e.target.closest(".rm-msg")) {
     const t = e.target.closest("[data-g-who],[data-g-jump],[data-g-pick],[data-g-react],[data-g-reply],[data-g-edit],[data-g-del]");
-    if (!t) {
-      if (e.target.closest("[data-post-url], .cm-video")) return;
-      // Phones: a tap on a message shows what can be done with it.
-      const row = phone && e.target.closest(".rm-msg");
-      for (const r of document.querySelectorAll(".rm-msg.tools")) if (r !== row) r.classList.remove("tools");
-      if (row) row.classList.toggle("tools");
-      return;
-    }
+    if (!t) return;
     const group = chat.grp, base = `/groups/${group}/messages`;
     if (t.dataset.gWho) {
       const p = ((grp.data && grp.data.members) || []).find((x) => String(x.id) === t.dataset.gWho)
@@ -21459,9 +21572,8 @@
     const id = Number(t.dataset.gPick || t.dataset.gReact || t.dataset.gReply || t.dataset.gEdit || t.dataset.gDel);
     const m = grpMsgs().find((x) => x.id === id);
     if (t.dataset.gPick) {
-      const row = t.closest(".rm-msg");
-      row.classList.add("picking");
-      emoOpen(t, async (emoji) => {
+      if (!phone) row.classList.add("picking");
+      emoOpen(phone ? row : t, async (emoji) => {
         try { await mk("POST", `${base}/${id}/react`, { emoji }); } catch (err) { problem("ch-problem", mkProblem(err)); }
         grpRefresh(false);
       }, room.reactions || cm.reactions, () => row.classList.remove("picking"));
@@ -21482,12 +21594,11 @@
       return;
     }
     if (t.dataset.gEdit) {
-      if (m) { t.closest(".rm-msg").classList.remove("tools"); editStart(m.id, m.body); }
+      if (m) editStart(m.id, m.body);
       return;
     }
     if (t.dataset.gDel) {
-      if (grp.armed !== id) { grp.armed = id; grpPaint(false); setTimeout(() => { if (grp.armed === id) { grp.armed = null; grpPaint(false); } }, 4000); return; }
-      grp.armed = null;
+      if (!confirmMessageAction(t, grp, "armed", id, () => grpPaint(false))) return;
       try { await mk("DELETE", `${base}/${id}`); feel("success"); } catch (err) { problem("ch-problem", mkProblem(err)); }
       grpRefresh(false);
     }
