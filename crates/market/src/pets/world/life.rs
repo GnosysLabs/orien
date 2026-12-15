@@ -1,6 +1,7 @@
 //! Shared 90-second outings. A row is fixed once planned, even if another
 //! Orien hatches later or a different viewer opens the neighborhood.
 mod friends;
+pub(super) mod history;
 use super::SIZE;
 use crate::pets::drawn;
 use crate::store::Store;
@@ -10,8 +11,8 @@ use rusqlite::params;
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 
-const TURN: i64 = 90;
-const DAY: i64 = 8;
+pub(super) const TURN: i64 = 90;
+pub(super) const DAY: i64 = 8;
 // 96 turns = twelve Orienverse days. Keep visits bounded per home.
 const KEEP: i64 = 96;
 
@@ -34,7 +35,7 @@ pub(super) fn create(store: &Store) -> Result<()> {
             PRIMARY KEY(a,b), CHECK(a<b)
          ) WITHOUT ROWID;",
     )?;
-    Ok(())
+    history::create(store)
 }
 
 struct Neighbor {
@@ -310,6 +311,7 @@ fn plan(
 fn prepare(store: &Store, district: i64, turn: i64, people: &[Neighbor]) -> Result<Friends> {
     let tx = store.db.unchecked_transaction()?;
     friends::settle(store, district, turn)?;
+    history::settle(store, district, turn)?;
     let graph = Friends::read(store, district)?;
     for slot in turn..=turn + 1 {
         plan(store, district, slot, people, &graph)?;
@@ -384,6 +386,7 @@ pub(super) fn timeline(
 
 // A reset clears memories without cancelling an outing another Orien is on.
 pub(crate) fn forget(store: &Store, owner: i64, at: u64) -> Result<()> {
+    store.db.execute("DELETE FROM orien_keepsakes WHERE plot=(SELECT plot FROM orien_homes WHERE owner=?1)", [owner])?;
     store.db.execute(
         "DELETE FROM orien_bonds WHERE (SELECT plot FROM orien_homes WHERE owner=?1) IN (a,b)",
         [owner],

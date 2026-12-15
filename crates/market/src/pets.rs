@@ -1947,6 +1947,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/market/pets/me", get(me))
         .route("/api/market/pets/summary", get(summary))
         .route("/api/market/pets/world", get(world::read))
+        .route("/api/market/pets/world/help", post(world::projects::help))
         .route("/api/market/pets/messages", get(messages).post(talk))
         .route("/api/market/pets/orders", post(order))
         .route("/api/market/pets/orders/{id}", post(paid))
