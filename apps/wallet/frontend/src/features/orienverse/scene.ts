@@ -142,9 +142,11 @@ export function scene(
   function inside(x: number, y: number, k = 60) {
     return x >= originX - k && x < originX + vw / zoom + k && y >= originY - k && y < originY + vh / zoom + k;
   }
-  function draw() {
+  let displayedTime = now();
+  function draw(photo = false) {
     if (!vw || !vh || disposed) return;
-    const time = now();
+    const time = photo ? displayedTime : now();
+    displayedTime = time;
     const next = periodAt(time);
     if (next !== period) {
       if (next.season !== period.season)
@@ -265,7 +267,7 @@ export function scene(
         disk(x, y, 2, 2, lite);
       }
     nature.ground(period, time, people);
-    if (focus && followed && !focus.home && !followed.indoors) {
+    if (!photo && focus && followed && !focus.home && !followed.indoors) {
       const { x, y } = followed.pos;
       const radius = 13 + sin(time * 3) * 0.8;
       for (const stroke of [1.8, 1]) {
@@ -336,7 +338,7 @@ export function scene(
       }
     }
     nature.air(period, time, originX, originY, w, h);
-    if (followed?.indoors && focus && !focus.home) {
+    if (!photo && followed?.indoors && focus && !focus.home) {
       // Keep their identity visible when the door closes, even at a friend's home.
       const coat = coats.get(focus.plot);
       const { x, y } = followed.n;
@@ -352,7 +354,7 @@ export function scene(
       roomHit = cottage(g, coats, followed, people, period, time, ratio);
       return;
     }
-    if (selected && picked) {
+    if (!photo && selected && picked) {
       const q = selected.home ? picked.home : picked.indoors ? picked.n : picked.pos,
         x = q.x,
         y =
@@ -503,6 +505,28 @@ export function scene(
     select,
     pan,
     zoom: changeZoom,
+    snapshot() {
+      // Render the displayed instant without selection marks. Copy it before
+      // the next live frame so editing the postcard never moves its subjects.
+      if (!cv.width || !cv.height) throw new Error('Empty view');
+      draw(true);
+      dirty = true;
+      const image = document.createElement('canvas');
+      const scale = Math.min(1, 1920 / Math.max(cv.width, cv.height));
+      image.width = Math.max(1, rnd(cv.width * scale));
+      image.height = Math.max(1, rnd(cv.height * scale));
+      const photo = image.getContext('2d')!;
+      photo.imageSmoothingEnabled = false;
+      photo.drawImage(cv, 0, 0, image.width, image.height);
+      const coat = focus && coats.get(focus.plot);
+      return {
+        image,
+        district: world.district,
+        period,
+        date: new Date(),
+        portrait: coat?.frame && { image: coat.frame.close, height: coat.height },
+      };
+    },
     gathering() {
       const q = period.event === 'derby' ? nature.dock : map.green;
       camera = { x: q.x - (q === nature.dock ? 32 : 0), y: q.y - 19, z: 3.45 };

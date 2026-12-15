@@ -5,6 +5,41 @@ use serde_json::{Value, json};
 use std::{io::Read, time::Duration};
 use tauri::AppHandle;
 
+// Only the native picker chooses a path. The webview supplies the rendered card.
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn save_postcard(app: AppHandle, generation: u64, png: String) -> Result<bool> {
+    use tauri_plugin_dialog::DialogExt;
+    tauri::async_runtime::spawn_blocking(move || {
+        check_session(app.clone(), generation)?;
+        let bytes = crate::community::image_bytes(&png)?;
+        if !bytes.starts_with(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR") {
+            return Err("invalid");
+        }
+        let Some(file) = app
+            .dialog()
+            .file()
+            .set_file_name("Orienverse.png")
+            .add_filter("PNG", &["png"])
+            .blocking_save_file()
+        else {
+            return Ok(false);
+        };
+        let path = file.into_path().map_err(|_| "invalid")?;
+        if !path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("png"))
+        {
+            return Err("invalid");
+        }
+        check_session(app, generation)?;
+        std::fs::write(path, bytes).map_err(|_| "unavailable")?;
+        Ok(true)
+    })
+    .await
+    .map_err(|_| "unavailable")?
+}
+
 pub(super) fn photo_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 100

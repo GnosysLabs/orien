@@ -1,5 +1,9 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
+  import Camera from '@lucide/svelte/icons/camera';
+  import Postcard from './Postcard.svelte';
+  import type { Snapshot } from './postcard.ts';
+  import type { CommunityClient } from '../../services/community.ts';
   import Moon from '@lucide/svelte/icons/moon';
   import Sun from '@lucide/svelte/icons/sun';
   import Wind from '@lucide/svelte/icons/wind';
@@ -26,13 +30,24 @@
   import { districtOf, size, type Period, type World } from './world.ts';
   import { activities, scene, type Selection } from './scene.ts';
 
-  let { read, picture, viewer, menu, banner, signIn, adopt, exit }: {
+  let { read, picture, viewer, chat, community, menu, banner, signIn, adopt, exit }: {
+    chat?: Messenger; community?: CommunityClient;
     picture?: Messenger['picture'];
     read: NonNullable<Messenger['world']>; viewer?: number; menu: Snippet;
     banner?: Snippet<[boolean?, boolean?]>; signIn: () => void; adopt: () => void; exit: () => void;
   } = $props();
   const { t, tr, format } = display();
   let canvas: HTMLCanvasElement;
+  let shot = $state.raw<Snapshot>();
+  let captureFailed = $state(false);
+  function capture() {
+    try {
+      shot = current?.snapshot();
+      captureFailed = !shot;
+    } catch {
+      captureFailed = true;
+    }
+  }
   let current: ReturnType<typeof scene> | undefined;
   let period = $state.raw<Period>();
   const relationships = { best: 'Best friends', rivals: 'Friendly rivals', friends: 'Friends' } as const;
@@ -81,7 +96,7 @@
     } catch (e) {
       if (disposed) return;
       const login = e === 'signed-out' || e === 'account-changed' || e === 'locked';
-      if (login) clear();
+      if (login) { shot = undefined; clear(); }
       error = login ? 'login' : 'unavailable';
     } finally { busy = false; }
   }
@@ -95,7 +110,7 @@
   export function refresh() { return visit(world?.district); }
   export function home() { current?.reset(); }
   export function keyboard(event: KeyboardEvent) {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (shot || event.ctrlKey || event.metaKey || event.altKey) return;
     switch (event.key) {
       case 'Escape': if (selected) current?.select(null); else exit(); break;
       case '+': case '=': current?.zoom(1.25); break;
@@ -213,6 +228,9 @@
               <button class="icon" aria-label={t('Zoom out')} title={t('Zoom out')} onclick={() => current?.zoom(.8)}><Minus size={18}/></button>
               <button class="icon" aria-label={t('Zoom in')} title={t('Zoom in')} onclick={() => current?.zoom(1.25)}><Plus size={18}/></button>
             {/if}
+            <button class="icon shutter" title={t('Take a snapshot')} aria-label={t('Take a snapshot')} onclick={capture}>
+              <Camera size={19}/>
+            </button>
             <button class="icon" aria-label={toggle} title={toggle} onclick={() => { paused = !paused; current?.pause(paused); }}>
               {#if paused}<Play size={16}/>{:else}<Pause size={16}/>{/if}
             </button>
@@ -236,7 +254,18 @@
         {:else}{t('No Oriens live here yet.')}{/if}
       </div>
     {/if}
+    {#if captureFailed}
+      <div role="alert" class="hud status">{t('Couldn’t create the postcard. Try again.')}
+        <button class="icon" aria-label={t('Close')} onclick={() => captureFailed = false}><Close size={16}/></button>
+      </div>
+    {/if}
   </main>
+  {#if shot}
+    {@const where = shot.district === 0 ? 'Ornlandia' : t('Neighborhood') + ' ' + (shot.district + 1)}
+    {@const occasion = shot.period.event ? tr(activities[shot.period.event]) : t(sky[shot.period.weather])}
+    <Postcard {shot} {chat} {community} {viewer} close={() => shot = undefined}
+      line={[where, t(seasons[shot.period.season]), occasion].join('   ·   ')}/>
+  {/if}
 </div>
 
 <style>
@@ -277,6 +306,8 @@
   .finder:focus-visible { outline: 3px solid #402e40; outline-offset: 2px; }
   .tools { padding: 4px; gap: 2px; }
   .tools button { color: var(--ink); }
+  .tools .shutter { color: #392947; background: #ffe8af; border-radius: 9px; }
+  .tools .shutter:hover { background: #fff4cd; }
   .status { top: 50%; left: 50%; transform: translate(-50%,-50%); padding: 12px 18px; }
   .resident { margin-right: auto; padding: 6px 10px; max-width: 100%; flex-wrap: wrap; pointer-events: auto; }
   .hint { pointer-events: none; }

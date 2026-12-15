@@ -502,7 +502,7 @@
         {/key}
       {:else if page === 'Orienverse' && !phone && controls?.messages?.world}
         {#key viewer}
-          <Orienverse bind:this={world} {menu} {banner} {viewer} read={controls.messages.world} picture={profiles.picture} exit={leavePage}
+          <Orienverse bind:this={world} {menu} {banner} {viewer} {chat} community={network} read={controls.messages.world} picture={profiles.picture} exit={leavePage}
             signIn={editProfile} adopt={() => openMessages({ pet: true })}/>
         {/key}
       {:else if page === 'Community' && controls?.community}
