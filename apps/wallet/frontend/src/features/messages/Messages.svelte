@@ -35,6 +35,19 @@
   if (cards && viewProfile) cards.profile = name => viewProfile(name);
   // Share the chats' pictures, so a face already in the list is instant on the card.
   if (cards) { cards.picture = name => picture(name); cards.say = format; }
+  // Clicking a face or name opens the same small profile card as hovering does.
+  function showPerson(person: { name: string }) {
+    if (!cards) return false;
+    cards.dialog = { kind: 'card', name: person.name };
+    return true;
+  }
+  $effect(() => {
+    if (!cards) return;
+    const d = drafts[key];
+    cards.mention = active?.chat.kind === 'room' && page?.you?.verified && !page.you.banned && d && !d.edit && !d.sending
+      ? name => { d.body += (d.body && !/\s$/.test(d.body) ? ' ' : '') + '@' + name + ' '; void tick().then(() => conversation?.focus()); }
+      : undefined;
+  });
   let inbox = $state.raw<Inbox>();
   let selected = $state.raw<ThreadRow>();
   let page = $state.raw<Thread>();
@@ -490,7 +503,7 @@
     <main>
       {#if !narrow || !selected}
         <Chats bind:this={chats} {items} {viewer} {client} {picture} choose={row => choose(row)}
-          profile={person => panel = { kind: 'profile', person }} {drafts} {unread} {translated} muted={mailbox.muted} failure={expired} current={key}
+          profile={person => showPerson(person) || (panel = { kind: 'profile', person })} {drafts} {unread} {translated} muted={mailbox.muted} failure={expired} current={key}
           signIn={manageWallets}
           create={inbox.groupsOff ? undefined : () => panel = { kind: 'create' }}/>
       {/if}
@@ -499,7 +512,7 @@
           <Conversation bind:this={conversation} quick={inbox.room.reactions} {active} {viewer} you={inbox.room.you} {page} {picture} {loading} {loadingOlder} {olderFailed} {act} {client}
             thinking={key === 'room' && !!botWait} translated={threadTranslation} {send} {narrow} back={() => choose()}
             {translating} translate={toggleTranslation}
-            open={value => { if (value.kind === 'post' && openPost) openPost(value.id); else panel = value; }}
+            open={value => { if (value.kind === 'post' && openPost) openPost(value.id); else if (value.kind === 'profile' && showPerson(value.person)) return; else panel = value; }}
             muted={mailbox.muted} mute={() => mailbox.save(mailbox.read, !mailbox.muted)}
             older={() => loadThread(true)} bind:draft={drafts[key]!} reload={id => changed(false, undefined, id)}/>
         {/key}
@@ -515,7 +528,7 @@
     {#if panel}
       {#key panel}
         <Options {names} {panel} {active} {page} {owner} {viewer} {client} {act} {picture} {changed}
-          close={() => panel = undefined} open={value => panel = value}
+          close={() => panel = undefined} open={value => value.kind === 'profile' && showPerson(value.person) ? (panel = undefined) : (panel = value)}
           compose={person => choose(personRow(items, person))} draft={drafts[key]}
           focus={() => conversation?.focus()}/>
       {/key}

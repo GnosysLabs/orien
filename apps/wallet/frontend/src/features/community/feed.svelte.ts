@@ -72,6 +72,8 @@ export class FeedState {
   issue = $state('');
   status = $state('');
   /** Words for messages made here, in the person's language (Community sets it). */
+  // Set by the group chat: adds an @mention of this person to the message being written.
+  mention?: (name: string) => void;
   say: Display['format'] = (key, ...values) => key.replace(/\{(\d+)\}/g, (_, i) => String(values[Number(i)] ?? ''));
   fresh = $state<Post[]>([]);
   now = $state(currentTime());

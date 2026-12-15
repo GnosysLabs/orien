@@ -168,7 +168,7 @@ export const labels = [
   'Following', 'Followers', 'Who to follow', 'Trending', 'Top miners', 'Show less', 'Explore', 'About',
   'Add photos', 'Add a GIF', 'Poll', 'Add a choice', 'Poll length', 'Final results', 'Post', 'Posting',
   'What’s happening?', 'Ask a question', 'Post your reply', 'Repost', 'Undo repost', 'Quote',
-  'Share', 'Tip', 'Follow', 'Manage blocks',
+  'Share', 'Tip', 'Mention', 'Follow', 'Manage blocks',
   'Your profile', 'New posts', 'Badges', 'Wallets', 'Search people, posts and #tags',
   'Back to top', 'Refresh', 'No emoji found', 'Search emoji', 'Find an emoji', 'Choose a reaction',
   'Frequently used', 'Smileys & People', 'Animals & Nature', 'Food & Drink', 'Travel & Places', 'Objects', 'Symbols', 'Flags',
