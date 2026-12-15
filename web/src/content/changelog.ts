@@ -30,6 +30,7 @@ export const CHANGELOG: Entry[] = [
     products: ['wallet'],
     version: '2.0.6',
     title: 'Orien Wallet 2.0.6',
+    unreleased: true,
     changes: [
       'The exchange never buys or sells twice, and never takes your offers off the board, when Windows briefly holds one of the wallet’s files.',
       'A part of a sell offer you bought is always paid for. If the wallet ever lacks your approval for it, the order asks you to approve it instead of waiting with nothing to do.',
