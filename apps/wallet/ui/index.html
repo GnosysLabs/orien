@@ -10,15 +10,7 @@
   // colours, so the page waits unseen until it has (never more than 1.5 s).
   try {
     var t = localStorage.getItem("theme");
-    if (t) {
-      document.documentElement.dataset.theme = t;
-      if (t.indexOf("c-") === 0) {
-        var own = (JSON.parse(localStorage.getItem("custom-themes") || "[]") || []).filter(function (x) { return x && x.id === t; })[0];
-        if (own) document.documentElement.dataset.base = own.base === "light" ? "light" : "dark";
-        document.documentElement.classList.add("theming");
-        setTimeout(function () { document.documentElement.classList.remove("theming"); }, 3500);
-      }
-    }
+    document.documentElement.dataset.theme = t === "daylight" ? "daylight" : "obsidian";
   } catch (e) {}
 </script>
 <script type="module" src="vendor/robot.js"></script>
@@ -5446,8 +5438,7 @@
       <button class="secondary" id="pl-cancel" data-gap="sm">Cancel</button>
       </div>
       <div class="st-page" data-page="appearance" hidden>
-      <p class="hint st-hint">Your theme follows you to your other devices.</p>
-      <button class="ts-entry" id="st-store"><span class="ts-entry-ico icon pearl"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/></svg></span><span class="ts-entry-txt"><b>Theme Store</b><small>Themes made by the Orien community</small></span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+      <button class="ts-entry" id="st-store" hidden style="display:none"><span class="ts-entry-ico icon pearl"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/></svg></span><span class="ts-entry-txt"><b>Theme Store</b><small>Themes made by the Orien community</small></span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
       <div class="theme-grid" id="theme-grid"></div>
       <div class="set-group" data-gap="xl">
         <label class="set-row"><span class="set-txt"><b>Show scroll arrow</b><small>A small arrow on screens with more below</small></span><input type="checkbox" class="switch" id="st-arrow"></label>
@@ -10463,17 +10454,18 @@
 
 
   // ---- Themes ----
-  const THEMES = [["pearl", "Pearl"], ["daylight", "Daylight"], ["obsidian", "Obsidian"], ["midnight", "Midnight"], ["aurora", "Aurora"], ["amethyst", "Amethyst"], ["rose", "Rosé"], ["ruby", "Ruby"], ["ember", "Ember"]];
+  // The phones offer two themes: Obsidian (the default) and Daylight.
+  const THEMES = [["obsidian", "Obsidian"], ["daylight", "Daylight"]];
   // ---- Themes you build: one to three colours and a picture ----
   // Kept on this device: the list (names and colours) here, the pictures in
   // the app's own database, too big for this store. Everything else a theme
   // has is made from the colours, kept dark and readable whatever they are.
-  const customThemes = () => { try { return JSON.parse(localStorage.getItem("custom-themes") || "[]"); } catch { return []; } };
+  const customThemes = () => [];
   const isCustomTheme = (name) => /^c-/.test(name || "");
   // Pearl, Daylight and Obsidian are built into every picker; Orien's other
   // themes come from the Theme Store, and stay once you get them (on all your
   // devices). One you were already wearing counts as got.
-  const KEEP_THEMES = ["pearl", "daylight", "obsidian"];
+  const KEEP_THEMES = ["obsidian", "daylight"];
   const gotThemes = () => { try { return JSON.parse(localStorage.getItem("got-themes") || "[]"); } catch { return []; } };
   function gotTheme(id) {
     if (KEEP_THEMES.includes(id) || isCustomTheme(id) || !THEMES.some(([t]) => t === id) || gotThemes().includes(id)) return;
@@ -10482,7 +10474,7 @@
     invoke("set_app_pref", { name: "builtins", value: JSON.stringify(list) }).catch(() => {});
   }
   const pickerThemes = () => THEMES.filter(([id]) => KEEP_THEMES.includes(id) || gotThemes().includes(id) || id === document.documentElement.dataset.theme);
-  const knownTheme = (name) => THEMES.some(([id]) => id === name) || customThemes().some((t) => t.id === name) ? name : "pearl";
+  const knownTheme = (name) => THEMES.some(([id]) => id === name) || customThemes().some((t) => t.id === name) ? name : "obsidian";
   function hexHsl(hex) {
     const n = parseInt(hex.slice(1), 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
     const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
@@ -10680,11 +10672,11 @@
   function paintBackdrop() {
     const color = getComputedStyle(document.documentElement).getPropertyValue("--ground-deep").trim();
     const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color);
-    const light = (document.documentElement.dataset.theme || "pearl") === "daylight" || document.documentElement.dataset.base === "light";
+    const light = (document.documentElement.dataset.theme || "obsidian") === "daylight" || document.documentElement.dataset.base === "light";
     if (m) invoke("set_backdrop", { red: parseInt(m[1], 16), green: parseInt(m[2], 16), blue: parseInt(m[3], 16), light }).catch(() => {});
   }
   function paintThemeGrid() {
-    const now = document.documentElement.dataset.theme || "pearl";
+    const now = document.documentElement.dataset.theme || "obsidian";
     for (const card of document.querySelectorAll(".theme-card")) card.classList.toggle("on", card.dataset.pick === now);
   }
   // The first time it runs it always paints: the page may already carry the
@@ -10692,7 +10684,7 @@
   let themePainted = false;
   function applyTheme(name, animate) {
     name = knownTheme(name);
-    if (themePainted && (document.documentElement.dataset.theme || "pearl") === name) return;
+    if (themePainted && (document.documentElement.dataset.theme || "obsidian") === name) return;
     themePainted = true;
     gotTheme(name);
     const set = () => { document.documentElement.dataset.theme = name; paintOwnTheme(); paintThemeGrid(); };
@@ -10759,9 +10751,9 @@
       localStorage.setItem("scenes-shared", JSON.stringify(sharedScenes().filter((x) => x !== id)));
       // The theme in use: back to the one chosen on your devices.
       if (document.documentElement.dataset.theme === id) {
-        let back = "pearl";
-        try { back = (await invoke("app_theme")) || "pearl"; } catch {}
-        applyTheme(isCustomTheme(back) ? "pearl" : back, true);
+        let back = "obsidian";
+        try { back = (await invoke("app_theme")) || "obsidian"; } catch {}
+        applyTheme(isCustomTheme(back) ? "obsidian" : back, true);
         invoke("set_app_theme", { theme: document.documentElement.dataset.theme }).catch(() => {});
       }
       paintThemeCards();
@@ -10936,7 +10928,7 @@
   async function tsTry(t) {
     if (ts.trying && String(ts.trying.id) === String(t.id)) { tsUndo(); return; }
     const was = ts.trying, turn = ++tsTurn;
-    if (!was) ts.before = document.documentElement.dataset.theme || "pearl";
+    if (!was) ts.before = document.documentElement.dataset.theme || "obsidian";
     ts.trying = t;
     const html = document.documentElement;
     if (tsBuiltin(t)) {
@@ -10968,7 +10960,7 @@
     if (!ts.trying) return;
     const was = ts.trying;
     ts.trying = null; tsTurn++;
-    const back = ts.before || "pearl";
+    const back = ts.before || "obsidian";
     ts.before = null;
     applyTheme(back, false);
     tsMarkAll();
@@ -11131,7 +11123,7 @@
     fetchScenes();
   }
   // As this device last had it, at once; then as chosen on any device.
-  try { applyTheme(localStorage.getItem("theme") || "pearl", false); } catch { paintBackdrop(); }
+  try { applyTheme(localStorage.getItem("theme") || "obsidian", false); } catch { paintBackdrop(); }
   // Painted: the page can be seen. A theme you built waits for its own
   // picture too (read and drawn, at most 3 s), so no other theme's shows
   // first, also when the page comes back after the window sat hidden.
@@ -24285,7 +24277,7 @@
     scheme.title = "Preview wallet theme";
     scheme.setAttribute("aria-label", scheme.title);
     for (const [id, name] of THEMES) scheme.add(new Option(name, id));
-    scheme.value = document.documentElement.dataset.theme || "pearl";
+    scheme.value = document.documentElement.dataset.theme || "obsidian";
     scheme.onchange = () => applyTheme(scheme.value, false);
     $("offline-left").appendChild(scheme);
     const tools = $("offline-right");
