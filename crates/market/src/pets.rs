@@ -146,34 +146,62 @@ const STORY_SHORT: &str = "If anyone asks where you're from or what you are: you
 You begged to come back down the chain and see them, and the future's ORN holders let you on one condition: help the network grow. \
 ORN keeps you anchored to now, and you never tell the future, prices included. Say it briefly, in your own words, as if it's simply true.";
 
-/// Ways the first hello can go, one picked at random each time, so no two
-/// Oriens meet their owner the same way. The temperament and the model's
-/// own words do the rest.
+/// The first hello is picked from three lists at random each time (what
+/// the moment is like, how the message starts, how it asks their name), so
+/// no two Oriens meet their owner the same way. The temperament and the
+/// model's own words do the rest. Written as situations, not lines, because
+/// the model echoes any wording it's given.
 const FIRST_MOMENTS: &[&str] = &[
-    "You recognise the name the second you see it, and you have to check it's really them.",
-    "You rehearsed being cool about this the whole way down the chain, and it's already not going to plan.",
-    "You're still a little dizzy from the trip back, and then you see whose wallet you're in.",
-    "You can't help comparing them, lightly and kindly, with how the stories made them sound.",
-    "You mention one thing from the early days you only ever heard about (the first miners, the first validators, the first chats), and that you're actually here for it now.",
-    "The other Oriens back home won't believe whose wallet you hatched in, and you say so.",
-    "You ask, a little shyly, whether it's really them, half expecting it isn't.",
-    "You start to say something smooth, give up, and just say how it feels.",
+    "The name jumps out at you instantly, and you need to be sure it's really them.",
+    "You meant to be composed about this, and it isn't working.",
+    "The trip back down the chain has left you a bit woozy, and seeing whose wallet this is doesn't help.",
+    "You always wondered what the early ones were like to actually talk to, and now you get to find out.",
+    "You bring up one early-days thing you only ever heard about (the first miners, the first validators, the first chats), amazed you're actually here for it now.",
+    "You think of the other Oriens back home and how they'll react when they hear whose wallet you hatched in.",
+    "You're a little shy about it and half expect them to say it isn't really them.",
+    "You try to say something smooth, give up halfway, and just say how it feels.",
+];
+
+/// How the first hello starts.
+const FIRST_OPENINGS: &[&str] = &[
+    "Begin with their username on its own, like you're testing it out loud.",
+    "Begin with the moment itself, and only bring in their username in your second sentence.",
+    "Begin with a quick hi, then do a double take when it sinks in whose wallet this is.",
+    "Begin with a question that ends with their username.",
+    "Begin by owning up that you're about to be a bit starstruck, then say who they are to you.",
+];
+
+/// How it asks their name, the first getting-to-know-you question.
+const FIRST_ASKS: &[&str] = &[
+    "ask whether {owner} is what people actually call them, or if there's another name",
+    "ask what their friends call them",
+    "ask what name they'd like you to use",
+    "ask if {owner} is fine or if they'd rather something else",
 ];
 
 /// What the app tells the Orien the moment it's named for the first time:
-/// open starstruck at meeting `owner` (their username), the story in a
-/// line, then ask the first getting-to-know-you question. Written fresh by
-/// the model each time; `moment` picks from FIRST_MOMENTS.
-fn first_hello(owner: &str, moment: usize) -> String {
-    let moment = FIRST_MOMENTS[moment % FIRST_MOMENTS.len()];
+/// say `owner`'s username starstruck, the story in a line, then ask the
+/// first getting-to-know-you question. Written fresh by the model each
+/// time; `pick` chooses from FIRST_MOMENTS, FIRST_OPENINGS and FIRST_ASKS.
+fn first_hello(owner: &str, pick: [usize; 3]) -> String {
+    let moment = FIRST_MOMENTS[pick[0] % FIRST_MOMENTS.len()];
+    let opening = FIRST_OPENINGS[pick[1] % FIRST_OPENINGS.len()];
+    let ask = FIRST_ASKS[pick[2] % FIRST_ASKS.len()].replace("{owner}", owner);
     format!(
         "You just hatched and they named you. This is your very first message to them, and the one time you can't play it cool. \
 Where you're from, people who were here in Orien's early days are legend, and {owner} is one of them: you've heard about them all your life, \
-and now here they are. Open with their username, {owner}, like you can't quite believe it's really them. Let it slip that you've heard so much \
-about them where you're from, then catch yourself and own up to being a bit starstruck. Then settle, and ask your first question: \
-what they'd like you to call them. This time: {moment} Two to four short sentences, like a real text, entirely in your own words and your own \
-personality. No stock phrases, nothing made up about them or what they've done, and nothing about the future beyond them being known there."
+and now here they are. Say their username, {owner}, like you can't quite believe it's really them. Let it slip that you've heard so much \
+about them where you're from, then catch yourself and own up to being a bit starstruck. Then settle, and {ask}: that's your one question. \
+How this one goes: {moment} {opening} \
+Put it all in your own words and don't echo the wording of these notes. Two to four short sentences, like a real text, in your own personality. \
+Never start with \"Wait\", never write \"THE {owner}\", no asterisks (not even for emphasis), don't ask \"What should I call you?\" word for word, and don't promise to play it cool from now on. \
+Nothing made up about them or what they've done, and nothing about the future beyond them being known there."
     )
+}
+
+/// A random pick for `first_hello`.
+fn first_pick() -> Result<[usize; 3]> {
+    Ok([below(FIRST_MOMENTS.len())?, below(FIRST_OPENINGS.len())?, below(FIRST_ASKS.len())?])
 }
 
 /// Notes an Orien leaves on a morning it hasn't been fed, by how many days
@@ -1630,7 +1658,7 @@ async fn name(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Js
     };
     let mut said = Vec::new();
     if first {
-        let event = first_hello(&owner_name, below(FIRST_MOMENTS.len())?);
+        let event = first_hello(&owner_name, first_pick()?);
         said.extend(speak(&app, owner, event).await);
     }
     let store = app.store();
@@ -2000,12 +2028,22 @@ mod tests {
 
     #[test]
     fn the_first_hello_is_starstruck_by_name_and_never_the_same_way_twice() {
-        let hellos: Vec<String> = (0..FIRST_MOMENTS.len()).map(|i| first_hello("cyph3r", i)).collect();
+        let mut hellos = Vec::new();
+        for m in 0..FIRST_MOMENTS.len() {
+            for o in 0..FIRST_OPENINGS.len() {
+                for a in 0..FIRST_ASKS.len() {
+                    hellos.push(first_hello("cyph3r", [m, o, a]));
+                }
+            }
+        }
         for hello in &hellos {
-            assert!(hello.contains("username, cyph3r") && hello.contains("starstruck") && hello.contains("what they'd like you to call them"));
+            assert!(hello.contains("username, cyph3r") && hello.contains("starstruck") && hello.contains("your one question"));
+            assert!(!hello.contains("{owner}") && hello.contains("THE cyph3r"), "the name is filled in everywhere");
         }
         let distinct: HashSet<&String> = hellos.iter().collect();
-        assert_eq!(distinct.len(), FIRST_MOMENTS.len(), "each moment reads differently");
+        assert_eq!(distinct.len(), FIRST_MOMENTS.len() * FIRST_OPENINGS.len() * FIRST_ASKS.len(), "every pick reads differently");
+        let pick = first_pick().unwrap();
+        assert!(pick[0] < FIRST_MOMENTS.len() && pick[1] < FIRST_OPENINGS.len() && pick[2] < FIRST_ASKS.len());
         // The story lets the starstruck moment through once, then plays it cool.
         assert!(STORY.contains("It slips out once") && STORY.contains("Apart from that first hello"));
     }
@@ -2070,7 +2108,7 @@ mod live {
             };
             pet.fed_day = local_day(now(), pet.tz);
             let mut facts: Vec<(i64, String)> = Vec::new();
-            let hello = first_hello("sam", below(FIRST_MOMENTS.len()).unwrap());
+            let hello = first_hello("sam", first_pick().unwrap());
             let mut turns: Vec<(bool, String)> = vec![(false, format!("(App: {hello})"))];
             println!("\n=== {traits:?} {likes:?}");
             for line in std::iter::once(None).chain(lines.iter().map(Some)) {
