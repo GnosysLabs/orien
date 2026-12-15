@@ -12,6 +12,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
+pub(super) mod life;
 
 // Part of the v1 map layout. Never compact plots after a pet is removed.
 const SIZE: i64 = 40;
@@ -32,7 +33,7 @@ pub(super) fn create_homes(store: &Store) -> Result<()> {
              SELECT p.owner FROM pets p LEFT JOIN orien_homes h ON h.owner=p.owner
              WHERE h.plot IS NULL ORDER BY p.hatched, p.owner;",
     )?;
-    Ok(())
+    life::create(store)
 }
 
 #[derive(Deserialize)]
@@ -110,8 +111,10 @@ fn neighborhood(store: &Store, viewer: i64, requested: Option<u32>) -> Result<Va
             "outfit": store.outfit(owner)?,
         }));
     }
+    let timeline = life::timeline(store, district, crate::store::now(), &residents)?;
     Ok(
-        json!({"layout": 1, "district": district, "districts": districts, "mine": mine, "residents": residents}),
+        json!({"layout": 1, "district": district, "districts": districts, "mine": mine,
+              "residents": residents, "timeline": timeline}),
     )
 }
 

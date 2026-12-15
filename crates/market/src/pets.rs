@@ -839,6 +839,7 @@ impl Store {
             }
             None => {
                 self.db.execute("DELETE FROM pet_facts WHERE owner = ?1", [owner])?;
+                world::life::forget(self, owner, now())?;
                 self.db.execute(
                     "UPDATE pets SET context_from = COALESCE((SELECT MAX(id) FROM pet_messages WHERE owner = ?1), 0) + 1 WHERE owner = ?1",
                     [owner],
@@ -1706,7 +1707,7 @@ fn compose(mut system: String, mut draft: impl FnMut(&str) -> Result<Thought>) -
 /// Asks `owner`'s Orien for its next texts, after `event` when the app
 /// did something (fed it, named it). Keeps what it learns and the texts.
 fn think(app: &Arc<App>, owner: i64, event: Option<&str>) -> Result<Vec<Value>> {
-    let (pet, owner_name, facts, mut turns) = {
+    let (pet, owner_name, facts, mut turns, village) = {
         let store = app.store();
         let pet = store.pet(owner)?.context("no Orien")?;
         if store.pets_dozing()? {
@@ -1715,13 +1716,14 @@ fn think(app: &Arc<App>, owner: i64, event: Option<&str>) -> Result<Vec<Value>> 
         let owner_name = store.account(owner)?.map(|a| a.name).unwrap_or_default();
         let facts = store.pet_facts(owner)?;
         let turns = store.pet_recent(owner, pet.context_from)?;
-        (pet, owner_name, facts, turns)
+        let village = world::life::recall(&store, owner, now()).unwrap_or_default();
+        (pet, owner_name, facts, turns, village)
     };
     if let Some(event) = event {
         turns.push((false, format!("(App: {event})")));
     }
     let at = now();
-    let system = system(&pet, &owner_name, &facts, at, &figures::snapshot(app));
+    let system = system(&pet, &owner_name, &facts, at, &figures::snapshot(app)) + &village;
     let said = compose(system, |prompt| {
         let (content, cost) = app.pets_brain().ask(prompt, &turns, true, 400)?;
         app.store().pet_add_spend(cost)?;
@@ -1913,6 +1915,9 @@ pub fn watch_notes(app: Arc<App>) {
         loop {
             if let Err(error) = app.store().pet_notes(now()) {
                 eprintln!("pets: notes: {error:#}");
+            }
+            if let Err(error) = world::life::advance(&app.store(), now()) {
+                eprintln!("pets: Orienverse: {error:#}");
             }
             std::thread::sleep(Duration::from_secs(60));
         }
