@@ -1,5 +1,7 @@
 <script lang="ts">
   import X from '@lucide/svelte/icons/x';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import { phone } from '../../platform.ts';
   import type { ActivityProfiles } from '../activity/profiles.ts';
   import Contacts from './Contacts.svelte';
   import type { Snapshot, Unit } from '../../services/wallet.ts';
@@ -40,10 +42,18 @@
 </script>
 
 <aside aria-label={t(panel)}>
-  <header>
-    <h2>{heading}</h2>
-    <button class="icon" aria-label={t('Close')} disabled={sending} onclick={close}><X size={16}/></button>
-  </header>
+  {#if phone}
+    <!-- On the iPhone the pane is a screen of its own: Back on the leading edge. -->
+    <header class="bar">
+      <button class="icon back" aria-label={t('Back')} disabled={sending} onclick={close}><ChevronLeft size={20}/></button>
+      <h2>{heading}</h2>
+    </header>
+  {:else}
+    <header>
+      <h2>{heading}</h2>
+      <button class="icon" aria-label={t('Close')} disabled={sending} onclick={close}><X size={16}/></button>
+    </header>
+  {/if}
   {#if panel === 'Settings'}
     <Appearance/>
   {:else if settings.hidden}
@@ -92,6 +102,11 @@
   aside { min-width: 0; overflow-y: auto; height: 100%; background: var(--panel); border-left: 1px solid var(--stroke); --gutter: 24px; padding: 0 var(--gutter); }
   header, h3, .line { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   header { min-height: 63px; margin-right: -7px; }
+  /* Same bar as every other iPhone screen: 50pt, line edge to edge, sticky. */
+  .bar { position: sticky; top: 0; z-index: 2; min-height: 50px; justify-content: start; gap: 6px; margin: 0 calc(var(--gutter) * -1) 10px;
+    padding: 0 var(--gutter) 0 calc(var(--gutter) - 12px); background: var(--background); border-bottom: 1px solid var(--stroke); }
+  .bar h2 { font-size: 1.0625rem; font-weight: 600; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .back { color: var(--ink); }
   h2 { font-size: 13px; font-weight: 565; letter-spacing: -.018em; }
   h3 { font-weight: 520; font-size: 16px; margin-bottom: 14px; justify-content: start; }
   .line { min-height: 45px; padding: 8px 0; font-size: 13px; width: 100%; text-align: left; border-bottom: 1px solid var(--stroke); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); width: calc(100% + var(--gutter, 0px) * 2); }

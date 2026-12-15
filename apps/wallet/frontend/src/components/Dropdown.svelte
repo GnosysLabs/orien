@@ -4,12 +4,14 @@
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import { popup } from './popup.ts';
 
-  let { label, options, value, onchange, text, icon: Icon, disabled = false, filtered = false, variant = 'field' }: {
+  let { label, options, value, onchange, text, icon: Icon, disabled = false, filtered = false, variant = 'field', bare = false }: {
     label: string;
     options: readonly { value: T; label: string; lang?: string }[];
     value: T; onchange: (value: T) => void;
     text?: string; icon?: typeof ChevronDown; disabled?: boolean; filtered?: boolean;
     variant?: 'compact' | 'field' | 'plain';
+    /** Only the icon shows; the label stays for screen readers. */
+    bare?: boolean;
   } = $props();
 
   const id = $props.id();
@@ -82,13 +84,13 @@
 </script>
 
 <button type="button" class="select" class:action={variant !== 'plain'} class:compact={variant === 'compact'}
-  class:full={variant === 'field'} class:plain={variant === 'plain'} class:filtered
+  class:full={variant === 'field'} class:plain={variant === 'plain'} class:bare={bare && !!Icon} class:filtered
   bind:this={trigger} disabled={disabled || !options.length} role="combobox" aria-label={label}
   aria-expanded={open} aria-controls={open ? id : undefined} aria-activedescendant={open ? id + '-' + active : undefined}
   onclick={() => open ? close() : show()} onkeydown={keyboard}>
   {#if Icon}<Icon size={14}/>{/if}
   <span lang={options[selected]?.lang}>{text ?? options[selected]?.label ?? label}</span>
-  <ChevronDown size={variant === 'compact' ? 12 : 14}/>
+  {#if !bare || !Icon}<ChevronDown size={variant === 'compact' ? 12 : 14}/>{/if}
 </button>
 
 {#if open && trigger}
@@ -110,8 +112,10 @@
   .compact { padding: 0 8px; gap: 6px; font-size: 12px; font-weight: 460; min-height: 26px; color: var(--quiet); border-radius: 5px; }
   .full { width: 100%; min-width: 0; justify-content: space-between; padding: 0 10px; min-height: 38px; color: var(--ink); font-size: 13px; font-weight: 440; }
   .plain { font-size: 12px; gap: 6px; }
-  .select :global(svg:last-child) { color: var(--dim); }
-  .select[aria-expanded="true"] :global(svg:last-child) { transform: rotate(180deg); }
+  .bare { padding: 0; justify-content: center; }
+  .bare span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .select:not(.bare) :global(svg:last-child) { color: var(--dim); }
+  .select:not(.bare)[aria-expanded="true"] :global(svg:last-child) { transform: rotate(180deg); }
   .filtered, .select[aria-expanded="true"] { color: var(--ink); background: var(--selected); }
   .select:focus-visible { border-color: var(--accent); }
   .dropdown { min-width: min(max(168px, var(--trigger-width)), calc(100vw - 16px)); }

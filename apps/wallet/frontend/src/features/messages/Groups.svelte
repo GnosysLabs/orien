@@ -2,6 +2,9 @@
   import UserLabel from './UserLabel.svelte';
   import { untrack } from 'svelte';
   import { display } from '../../preferences.svelte.ts';
+  import { named } from '../looks/looks.ts';
+  import { lookOf } from '../looks/known.svelte.ts';
+  import Sign from '../looks/Sign.svelte';
   import type { Act, Messenger, Person, Thread, ThreadRow } from '../../services/messages.ts';
   import Avatar from './Avatar.svelte';
 
@@ -96,7 +99,7 @@
     <input aria-label={t('Add people by name')} placeholder={t('Add people by name')} bind:value={term} autocomplete="off"/>
     <div class="results">
       {#each available as p}
-        <button class="person" disabled={busy} onclick={() => add(p)}><Avatar name={p.name} file={p.picture} size={24} load={picture}/> {p.name} <span>＋</span></button>
+        <button class="person" disabled={busy} onclick={() => add(p)}><Avatar name={p.name} id={p.id} file={p.picture} size={24} load={picture}/> <span class="who"><b class="name" use:named={lookOf(p)}>{p.name}</b><Sign look={lookOf(p)} size={14}/></span> <span>＋</span></button>
       {:else}<small>{t(finding ? 'Loading…' : failed ? 'Not available' : term ? 'No results' : 'Find members')}</small>{/each}
     </div>
   {/if}
@@ -108,7 +111,7 @@
   {#each members as p (p.id)}
     <div class="line">
       <button class="person" onclick={() => profile(p)}>
-        <Avatar name={p.name} file={p.picture} size={26} load={picture}/>{p.name} {p.admin ? '· ' + t('Admin') : ''}
+        <Avatar name={p.name} id={p.id} file={p.picture} size={26} load={picture}/><span class="who"><b class="name" use:named={lookOf(p)}>{p.name}</b><Sign look={lookOf(p)} size={14}/></span> {p.admin ? '· ' + t('Admin') : ''}
       </button>
       {#if group.admin && p.id !== viewer}
         <button class="action" disabled={busy} onclick={() => run(async () => {
@@ -126,4 +129,6 @@
   .results { max-height: 152px; overflow-y: auto; }
   .chips { display: flex; gap: 4px; flex-wrap: wrap; }
   .person span { margin-left: auto; }
+  .who { display: inline-flex; align-items: center; min-width: 0; }
+  .name { font-weight: inherit; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

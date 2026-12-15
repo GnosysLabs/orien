@@ -11,6 +11,7 @@
   import { compact, directions, filters, groupDays, periods, type Filter, type Period, type Row } from './activity.ts';
   import type { ActivityProfiles } from './profiles.ts';
   import ActivityRow from './ActivityRow.svelte';
+  import { phone } from '../../platform.ts';
 
   let { entries, profiles, unit, selected, select, filter, setFilter, period = $bindable(),
     party, partyName, clearParty, clearFilters, unavailable = false }: {
@@ -47,15 +48,20 @@
 <section aria-labelledby="activity-title">
   <header>
     <h2 id="activity-title">{t('Activity')}{#if active && !settings.hidden}<span aria-live="polite">{entries.length}</span>{/if}</h2>
+    <div class="controls">
     <Dropdown variant="compact" label={t('Filter')} icon={ListFilter} value={filter} onchange={setFilter}
       filtered={filter !== 'All'} text={filter === 'All' ? t('Filter') : undefined}
       options={(unit === 'ORN' ? filters : directions).map(value => ({ value, label: t(value) }))}/>
     <Dropdown variant="compact" label={t('Date')} icon={Calendar} value={period} onchange={value => period = value}
       filtered={period !== 'All time'} options={periods.map(value => ({ value, label: t(value) }))}/>
     <Dropdown variant="compact" label={t('Sort by')} icon={Sort} value={oldest} onchange={value => oldest = value}
+      bare={phone} filtered={phone && oldest}
       options={[{ value: false, label: t('Newest first') }, { value: true, label: t('Oldest first') }]}/>
     {#if active && !settings.hidden}
       <button class="clear" onclick={clearFilters} aria-label={t('Clear') + ' · ' + t('Filter')}>{t('Clear')}</button>
+    {/if}
+    </div>
+    {#if active && !settings.hidden}
       {#if party}
         <div class="applied">
           <button class="action filtered" title={party} onclick={clearParty}>
@@ -98,4 +104,15 @@
   h3 { display: flex; gap: 8px; align-items: center; font-size: 12px; font-weight: 550; color: var(--quiet); min-height: 32px; margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); background: var(--rail); border-block: 1px solid var(--stroke); }
   h3 span { font-weight: 420; color: var(--dim); }
   .more { display: block; margin: 16px auto; }
+  .controls { display: contents; }
+  /* iPhone: the title, then the filters as one row of chips that fits the
+     width (sort is just its icon). Never a sideways scroll. */
+  :global(.phone) header { padding: 20px 0 12px; gap: 10px; }
+  :global(.phone) h2 { width: 100%; font-size: 1.25rem; font-weight: 650; letter-spacing: -.02em; }
+  :global(.phone) h2 span { font-size: .875rem; }
+  :global(.phone) .controls { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 100%; min-width: 0; }
+  :global(.phone) .controls :global(.select) { flex: none; max-width: 100%; min-height: 36px; padding: 0 12px; border-radius: 18px; font-size: .875rem; }
+  :global(.phone) .controls :global(.select.bare) { width: 36px; padding: 0; }
+  :global(.phone) .clear { flex: none; min-height: 36px; padding: 0 10px; font-size: .875rem; color: var(--accent); }
+  :global(.phone) h3 { min-height: 34px; font-size: 12.5px; }
 </style>

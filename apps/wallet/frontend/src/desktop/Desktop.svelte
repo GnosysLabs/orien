@@ -4,6 +4,7 @@
   import PasswordPrompt, { type PromptHost } from './PasswordPrompt.svelte';
   import Lock from '@lucide/svelte/icons/lock-keyhole';
   import Refresh from '@lucide/svelte/icons/refresh-cw';
+  import ScanFace from '@lucide/svelte/icons/scan-face';
   import Mark from '../components/Mark.svelte';
   import AddWallet from '../features/settings/AddWallet.svelte';
   import type { WalletManager } from '../services/management.ts';
@@ -16,6 +17,7 @@
   import type { Order } from '../services/staking.ts';
   import type { Asset, Snapshot, Unit, WalletControls } from '../services/wallet.ts';
   import '../styles/base.css';
+  import { phone } from '../platform.ts';
 
   type Profile = Snapshot & {
     hidden: boolean; language?: string; historyLocal: boolean;
@@ -24,9 +26,15 @@
   type Bridge = {
     core: { invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> };
     window?: { getCurrentWindow(): DesktopWindow };
+    event?: { listen<T>(name: string, handler: (event: { payload: T }) => void): Promise<() => void> };
   };
   const bridge = (window as Window & { __TAURI__?: Bridge }).__TAURI__;
-  const mainWindow = bridge?.window?.getCurrentWindow();
+  const mainWindow = phone ? undefined : bridge?.window?.getCurrentWindow();
+  // iPhone: the keyboard is up (the page then ends at its top edge), and a
+  // cover while the app is away when Face ID guards opening it.
+  let keyboardUp = $state(false);
+  let veiled = $state(false);
+  let lockOnOpen = false;
   let frameless = $state(false);
   // Native code asks for wallet passwords and recovery words through this.
   const prompts: PromptHost | undefined = bridge && {
@@ -96,7 +104,7 @@
     lock();
     switch (error) {
       case 'locked': issue = 'Locked. Unlock to continue.'; break;
-      case 'missing': issue = 'The selected Orien wallet could not be found on this computer.'; break;
+      case 'missing': issue = phone ? 'The selected Orien wallet could not be found on this iPhone.' : 'The selected Orien wallet could not be found on this computer.'; break;
       case 'changed': issue = 'Your active wallet changed. Unlock to reload it.'; break;
       case 'history': issue = 'Local history could not be read. Your files are unchanged.'; break;
       default: issue = 'Couldn’t read your Orien profile. Try again.';
@@ -130,6 +138,7 @@
       Object.assign(settings, prefs.settings);
       profile = initial;
       void refresh();
+      void readLockPref();
     } catch (error) {
       if (generation && error === 'empty') firstWallet = true;
       else failure(error);
@@ -204,7 +213,8 @@
     settings: {
       request: request => network('settings_request', { request }),
     },
-    exchanges: {
+    // No Exchange and no mini apps on the iPhone, as in 1.x.
+    exchanges: phone ? undefined : {
       list: () => network('list_exchanges', {}),
       open: id => network('open_exchange', { id }),
       orien: {
@@ -224,7 +234,7 @@
         market: path => network('exchange_market', { path }),
       },
     },
-    apps: {
+    apps: phone ? undefined : {
       library: () => network('apps_request', { request: { kind: 'installed' } }),
       discover: () => network('apps_request', { request: { kind: 'discover' } }),
       artwork: path => network('apps_request', { request: { kind: 'artwork', path } }),
@@ -399,26 +409,74 @@
     }
   }
 
+  // iPhone, with "Face ID to open" on: covered as the app is left (so the app
+  // switcher shows nothing) and locked, then Face ID again on return, as 1.x.
+  async function readLockPref() {
+    if (!phone || !bridge || !generation) return;
+    try {
+      const device = await bridge.core.invoke<{ lock?: boolean }>('settings_request', { generation, request: { kind: 'device' } });
+      lockOnOpen = !!device.lock;
+    } catch { /* Keep the last known choice. */ }
+  }
+
+  function visibility() {
+    if (!phone || unlocking) return;
+    if (document.hidden) {
+      if (generation && lockOnOpen) veiled = true;
+      return;
+    }
+    if (!generation) { veiled = false; return; }
+    void readLockPref().then(() => {
+      if (lockOnOpen && generation) { lock(); void unlock(); }
+      veiled = false;
+    });
+  }
+
+  // The colour behind the page and around it (and the clock dark on a light
+  // theme), so the moment the keyboard moves shows no band of another colour.
+  let root = $state<HTMLDivElement>();
+  $effect(() => {
+    if (!phone || !bridge || !root) return;
+    void settings.theme;
+    const colour = getComputedStyle(root).backgroundColor.match(/\d+(\.\d+)?/g)?.map(Number) ?? [0, 0, 0];
+    const [red = 0, green = 0, blue = 0] = colour;
+    const light = (red * 299 + green * 587 + blue * 114) / 1000 > 140;
+    void bridge.core.invoke('phone_backdrop', { red, green, blue, light }).catch(() => {});
+  });
+
   onMount(() => {
+    const keyboard = phone ? bridge?.event?.listen<number>('keyboard', event => { keyboardUp = event.payload > 0; }) : undefined;
+    if (phone) document.addEventListener('visibilitychange', visibility);
+    // iOS shows a pressed state (:active) only on pages that listen for touches.
+    const touch = () => {};
+    if (phone) document.addEventListener('touchstart', touch, { passive: true });
     void mainWindow?.isDecorated().then(decorated => { frameless = !decorated; });
     void launch();
     const poll = setInterval(() => { if (document.hasFocus() && !document.hidden) void refresh(); }, 60_000);
-    // Orders and offers keep moving whatever page is open: someone may take a sell offer while this wallet sits on another screen.
-    const keep = setInterval(() => {
+    // Orders and offers keep moving whatever page is open: someone may take a sell offer while this wallet sits on another screen. Computers only.
+    const keep = phone ? undefined : setInterval(() => {
       if (profile && !stepping) {
         stepping = true;
         void network('exchange_mine', { owner: profile.overview.address }).catch(() => undefined).finally(() => { stepping = false; });
       }
     }, 20_000);
-    return () => { clearInterval(poll); clearInterval(keep); };
+    return () => {
+      clearInterval(poll);
+      if (keep) clearInterval(keep);
+      document.removeEventListener('visibilitychange', visibility);
+      document.removeEventListener('touchstart', touch);
+      void keyboard?.then(stop => stop()).catch(() => {});
+    };
   });
   let stepping = false;
 </script>
 
 <svelte:window onfocus={onFocus} onkeydown={shortcut}/>
-<div class="orien desktop" class:frameless data-theme={settings.theme} lang={settings.language}>
+<div class="orien" class:desktop={!phone} class:phone class:kb-up={keyboardUp} class:frameless bind:this={root}
+  data-theme={settings.theme} lang={settings.language}>
   {#if frameless && mainWindow}<WindowControls window={mainWindow}/>{/if}
-  {#if !profile}<div class="drag" data-tauri-drag-region></div>{/if}
+  {#if !profile && !phone}<div class="drag" data-tauri-drag-region></div>{/if}
+  {#if veiled}<div class="veil" aria-hidden="true"><Mark size={46}/></div>{/if}
   {#if prompts}<PasswordPrompt host={prompts}/>{/if}
   {#if profile}
     {@const account = controls.community && new Account(controls.community)}
@@ -428,9 +486,9 @@
         {@const busy = pageBusy ?? (refreshing || loadingTokens)}
         <div class="tools">
           {#if pageBusy === undefined && profile?.historyLocal && !refreshing && currency === 'ORN'}<span>{t('Local history')}</span>{/if}
-          <button class="icon" disabled={busy} aria-label={t('Refresh')}
-            title={t('Refresh') + (frameless ? ' (Ctrl+R)' : ' (⌘R)')} onclick={manualRefresh}><Refresh size={15} class={busy ? 'turn' : ''}/></button>
-          <button class="icon" title={t('Lock')} aria-label={t('Lock')} onclick={lock}><Lock size={15}/></button>
+          {#if !phone}<button class="icon" disabled={busy} aria-label={t('Refresh')}
+            title={t('Refresh') + (frameless ? ' (Ctrl+R)' : ' (⌘R)')} onclick={manualRefresh}><Refresh size={15} class={busy ? 'turn' : ''}/></button>{/if}
+          {#if !phone}<button class="icon" title={t('Lock')} aria-label={t('Lock')} onclick={lock}><Lock size={15}/></button>{/if}
           {#if account}
             <AccountMenu {account} onWallets={() => workspace?.manageWallets()}
               onView={name => workspace?.showProfile(name)} onEdit={() => workspace?.editProfile()}
@@ -455,7 +513,7 @@
         <p>Live updates unavailable. Using the bundled interface.</p>
       {/if}
       <button class="action unlock" onclick={() => unlock()} disabled={unlocking || !bridge}>
-        <Lock size={15}/>{unlocking ? 'Opening…' : 'Unlock'}
+        {#if phone}<ScanFace size={17}/>{:else}<Lock size={15}/>{/if}{unlocking ? 'Opening…' : 'Unlock'}
       </button>
       {#if !bridge || issue}<p role="status">{bridge ? issue : 'Open the Orien Wallet 2.0 desktop app.'}</p>{/if}
     </div>
@@ -464,6 +522,12 @@
 
 <style>
   .setup { width: min(340px, 90vw); margin: 28px auto 0; text-align: left; }
+  /* iPhone: the tab bar covers the home indicator's strip itself. */
+  .phone { padding-bottom: 0; position: relative; }
+  .phone .locked { padding-bottom: env(safe-area-inset-bottom); }
+  .phone .unlock { min-height: 46px; padding-inline: 30px; font-size: 15px; border-radius: 10px; }
+  .phone .tools { gap: 0; }
+  .veil { position: absolute; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--background); }
   .desktop { position: relative; }
   .frameless { --window-button: 42px; }
   .desktop.frameless :global(header[data-tauri-drag-region]) { padding-right: calc(3 * var(--window-button) + 14px); }

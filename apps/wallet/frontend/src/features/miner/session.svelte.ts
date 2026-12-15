@@ -1,3 +1,4 @@
+import { phone } from '../../platform.ts';
 import { checkFleet, checkView, machines, record, speed, validThreads,
   type Fleet, type Miner, type MinerAction, type MinerView, type Point, type RigEdit } from '../../services/miner.ts';
 
@@ -62,7 +63,8 @@ export class MiningSession {
   }
 
   async refresh() {
-    if (this.disposed || this.pending || this.polling) return;
+    // An iPhone has no miner of its own to ask: only its rigs are shown.
+    if (phone || this.disposed || this.pending || this.polling) return;
     this.polling = true;
     const id = this.serial;
     try {

@@ -198,5 +198,9 @@
   .link:focus-visible { background: var(--selected); border-radius: 4px; }
   .primary { background: var(--ink); color: var(--background); }
   .primary:enabled:hover { background: var(--accent); color: var(--background); }
+  /* iPhone: the same side margin as the Wallet tab. */
+  :global(.phone) main { --gutter: 16px; }
+  :global(.phone) .cards { gap: 0; padding-top: 6px; }
+  :global(.phone) .cards > :global(article:first-child) { border-top: 1px solid var(--stroke); }
   @media (max-width: 640px) { .figs { grid-template-columns: repeat(3, minmax(0, 1fr)); } .figs div + div { padding-left: 12px; } }
 </style>

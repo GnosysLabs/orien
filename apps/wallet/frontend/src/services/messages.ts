@@ -50,6 +50,8 @@ export interface Message {
 interface Summary { id: number; updated: number; unread: boolean; last: Message | null }
 export interface Conversation extends Summary {
   with: number; with_name: string; with_picture?: string | null;
+  /** What they wear from the Rays shop, when Orien Network sends it with the list. */
+  with_look?: Look | null;
   listing_title?: string | null; blocked: boolean; listing?: number | null;
   buying?: boolean; price?: string; unit?: string;
 }
@@ -84,7 +86,7 @@ export type Attachment = { data: string; uploaded?: string };
 export type Draft = { body: string; photos?: Attachment[]; gif?: Gif; edit?: { id: number; original: string }; reply?: { id: number; author: string; body: string }; sending?: boolean; issue?: string };
 export type ThreadRow = {
   chat: Chat; name: string; picture?: string | null; last?: Message | null; unread?: boolean;
-  updated?: number; peer?: number; listing?: string | null; blocked?: boolean; count?: number;
+  updated?: number; peer?: number; listing?: string | null; blocked?: boolean; count?: number; look?: Look | null;
 };
 export type MessageQuery =
   | { kind: 'inbox' | 'status' }
@@ -160,7 +162,7 @@ export function chatKey(chat: Chat) {
 export function rows(inbox: Inbox, room: string): ThreadRow[] {
   const others: ThreadRow[] = [
     ...inbox.conversations.map(c => ({
-      chat: { kind: 'direct' as const, id: c.id }, name: c.with_name, peer: c.with, picture: c.with_picture,
+      chat: { kind: 'direct' as const, id: c.id }, name: c.with_name, peer: c.with, picture: c.with_picture, look: c.with_look,
       last: c.last, updated: c.updated, unread: c.unread, listing: c.listing_title, blocked: c.blocked,
     })),
     ...inbox.groups.map(g => ({

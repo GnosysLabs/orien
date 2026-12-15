@@ -290,6 +290,7 @@ pub fn me(dir: &Path) -> Result<Option<Value>, String> {
                 "id": account["id"],
                 "name": account["name"],
                 "picture": account["picture"],
+                "look": account["look"],
                 "bio": account["bio"],
                 "banner": account["banner"],
                 "contact": account["contact"],
@@ -953,13 +954,13 @@ pub fn image(dir: &Path, name: &str) -> Option<String> {
         Err(_) => {
             let response = agent().get(&format!("{}/api/market/images/{name}", base())).call().ok()?;
             let mut bytes = Vec::new();
-            std::io::Read::read_to_end(&mut std::io::Read::take(response.into_reader(), 5 * 1024 * 1024), &mut bytes).ok()?;
+            std::io::Read::read_to_end(&mut std::io::Read::take(response.into_reader(), 9 * 1024 * 1024), &mut bytes).ok()?;
             let _ = std::fs::create_dir_all(&kept);
             let _ = std::fs::write(&file, &bytes);
             bytes
         }
     };
-    let kind = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) { "image/png" } else if bytes.starts_with(b"RIFF") { "image/webp" } else { "image/jpeg" };
+    let kind = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) { "image/png" } else if bytes.starts_with(b"RIFF") { "image/webp" } else if bytes.starts_with(b"GIF8") { "image/gif" } else { "image/jpeg" };
     Some(format!("data:{kind};base64,{}", base64::engine::general_purpose::STANDARD.encode(&bytes)))
 }
 
@@ -974,7 +975,7 @@ pub fn passing_image(name: &str) -> Option<String> {
     let response = agent().get(&format!("{}/api/market/images/{name}", base())).call().ok()?;
     let mut bytes = Vec::new();
     std::io::Read::read_to_end(&mut std::io::Read::take(response.into_reader(), 8 * 1024 * 1024), &mut bytes).ok()?;
-    let kind = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) { "image/png" } else if bytes.starts_with(b"RIFF") { "image/webp" } else { "image/jpeg" };
+    let kind = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) { "image/png" } else if bytes.starts_with(b"RIFF") { "image/webp" } else if bytes.starts_with(b"GIF8") { "image/gif" } else { "image/jpeg" };
     Some(format!("data:{kind};base64,{}", base64::engine::general_purpose::STANDARD.encode(&bytes)))
 }
 
@@ -1011,8 +1012,16 @@ pub fn listings(dir: &Path, category: &str, text: &str, offset: u32) -> Result<V
 /// A signed-in Market call for the Market screens: listings, messages and
 /// reports only, so the page can't reach anything else with the cookie.
 pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
+    let number = |prefix: &str| path.strip_prefix(prefix).is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()));
+    // The Rays shop and cash-out, exactly the calls the shop makes. The
+    // Market checks every item, price and wallet again on its side.
+    let shop = (path == "/me/shop" && method == "GET")
+        || (number("/me/shop/gift/") && method == "GET")
+        || (matches!(path, "/me/shop/buy" | "/me/shop/wear" | "/me/shop/orn" | "/me/rays/cashout") && method == "POST")
+        || (number("/me/shop/orn/") && method == "POST");
     if ((path == "/me/referrals" || path == "/me/wheel") && matches!(method, "GET" | "POST"))
         || (path == "/me/rays" && method == "GET")
+        || shop
         || (path == "/me/wallet/sol-devnet" && method == "DELETE")
     {
         if load(dir).cookie.is_none() {

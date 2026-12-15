@@ -43,7 +43,7 @@
     <span class="value" class:long={amount.length > 10}>{amount} <span>ORN</span></span>
     <span class="caption">
       {t('Red envelope')}<span class="dot">{' · '}</span>{#if detail && gift}<span class="sender">
-        <Avatar name={gift.sender.name} file={gift.sender.picture} load={picture} size={18}/>{status}
+        <Avatar name={gift.sender.name} id={gift.sender.id} file={gift.sender.picture} look={gift.sender.look} load={picture} size={18}/>{status}
       </span>{:else}{status}{/if}
     </span>
   {:else}

@@ -372,13 +372,13 @@ fn image(app: &AppHandle, name: &str) -> Option<String> {
         Err(_) => {
             let response = Network::new(app).ok()?.request("GET", &format!("images/{name}")).call().ok()?;
             let mut bytes = Vec::new();
-            response.into_reader().take(5 * 1024 * 1024).read_to_end(&mut bytes).ok()?;
+            response.into_reader().take(9 * 1024 * 1024).read_to_end(&mut bytes).ok()?;
             let _ = std::fs::create_dir_all(&kept);
             let _ = std::fs::write(&file, &bytes);
             bytes
         }
     };
-    let kind = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) { "image/png" } else if bytes.starts_with(b"RIFF") { "image/webp" } else { "image/jpeg" };
+    let kind = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) { "image/png" } else if bytes.starts_with(b"RIFF") { "image/webp" } else if bytes.starts_with(b"GIF8") { "image/gif" } else { "image/jpeg" };
     Some(format!("data:{kind};base64,{}", base64::engine::general_purpose::STANDARD.encode(&bytes)))
 }
 

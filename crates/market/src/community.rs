@@ -1841,13 +1841,16 @@ pub(crate) fn preview(app: &App, link: &str) {
 async fn add_picture(State(app): State<Arc<App>>, headers: HeaderMap, body: axum::body::Bytes) -> Result<Response, Failure> {
     let author = app.signed_in(&headers)?;
     app.store().may_post(author).map_err(refused)?;
-    let (jpeg, width, height) = tokio::task::spawn_blocking(move || crate::images::post_picture(&body))
+    let media = tokio::task::spawn_blocking(move || crate::images::post_media(&body))
         .await
         .map_err(|e| Failure::Broken(e.into()))?
         .map_err(refused)?;
-    let checked = jpeg.clone();
-    screened(&app, "picture", move |s| s.picture(&checked)).await?;
-    let name = app.images().save(&jpeg)?;
+    let (width, height) = (media.width, media.height);
+    // A moving GIF is checked by frames spread through it; any one refused
+    // refuses it.
+    let looks = media.looks;
+    screened(&app, "picture", move |s| s.animation(&looks)).await?;
+    let name = app.images().save_as(&media.bytes, media.extension)?;
     app.store().add_post_picture(author, &name, width, height)?;
     Ok(Json(json!({ "name": name, "width": width, "height": height })).into_response())
 }

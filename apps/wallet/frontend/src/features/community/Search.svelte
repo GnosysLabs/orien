@@ -5,7 +5,10 @@
   import { problem, visible, type Search as Results } from '../../services/community.ts';
   import { feed } from './feed.svelte.ts';
   import Avatar from '../messages/Avatar.svelte';
+  import Name from '../looks/Name.svelte';
+  import { lookOf } from '../looks/known.svelte.ts';
 
+  let { picked }: { picked?: () => void } = $props();
   const f = feed();
   const { t } = display();
   let input: HTMLInputElement;
@@ -53,19 +56,19 @@
       {:else}
         {#if results.people.length}<h3>{t('People')}</h3>{/if}
         {#each results.people as person}
-          <button class="row" onclick={() => { escape(); f.profile(person.name); }}>
-            <Avatar name={person.name} file={person.picture} load={f.picture} size={27}/>{person.name}
+          <button class="row" onclick={() => { escape(); f.profile(person.name); picked?.(); }}>
+            <Avatar name={person.name} file={person.picture} look={lookOf(person)} load={f.picture} size={27}/><Name name={person.name} look={lookOf(person)}/>
           </button>
         {/each}
         {#if results.tags.length}<h3>Tags</h3>{/if}
         {#each results.tags as item}
-          <button class="row" onclick={() => { escape(); f.tag(item.tag); }}>#{item.tag}<small>{item.posts}</small></button>
+          <button class="row" onclick={() => { escape(); f.tag(item.tag); picked?.(); }}>#{item.tag}<small>{item.posts}</small></button>
         {/each}
         {#if results.posts.length}<h3>Posts</h3>{/if}
         {#each results.posts.filter(visible) as post}
-          <button class="row" onclick={() => { escape(); f.post(post.id); }}>
-            <Avatar name={post.author?.name ?? 'Orien'} load={f.picture} file={post.author?.picture} size={27}/>
-            <div class="grow"><strong>{post.author?.name}</strong><div class="crop">{post.body || t('Post')}</div></div>
+          <button class="row" onclick={() => { escape(); f.post(post.id); picked?.(); }}>
+            <Avatar name={post.author?.name ?? 'Orien'} id={post.author?.id} look={post.author ? post.author.look : null} load={f.picture} file={post.author?.picture} size={27}/>
+            <div class="grow"><strong>{#if post.author}<Name name={post.author.name} look={lookOf(post.author)} sign={13}/>{/if}</strong><div class="crop">{post.body || t('Post')}</div></div>
           </button>
         {/each}
         {#if !results.people.length && !results.tags.length && !results.posts.length}<p>{t('No results')}</p>{/if}
@@ -87,4 +90,12 @@
     .results { position: fixed; left: 10px; right: 10px; width: auto; top: 49px; }
     kbd { display: none; }
   }
+  /* iPhone: a full-width field in the navigation bar, results in a panel under it. */
+  :global(.phone) .search { position: static; flex: 1; height: 36px; border-radius: 10px; padding: 0 4px 0 10px; gap: 6px; background: var(--surface); border-color: transparent; }
+  :global(.phone) .search:focus-within { border-color: var(--accent); }
+  :global(.phone) input { flex: 1; width: auto; }
+  :global(.phone) .search > .icon { min-width: 32px; min-height: 32px; }
+  :global(.phone) .results { position: absolute; left: 0; right: 0; top: 100%; width: auto; max-height: min(70vh, 560px);
+    padding: 4px 16px 12px; border-width: 0 0 1px; border-radius: 0 0 14px 14px; box-shadow: 0 16px 32px #0006; }
+  :global(.phone) .results .row { min-height: 44px; }
 </style>

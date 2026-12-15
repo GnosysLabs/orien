@@ -13,6 +13,7 @@
   import Chats from './Chats.svelte';
   import Conversation from './Conversation.svelte';
   import Options from './Options.svelte';
+  import { phone } from '../../platform.ts';
   import HoverCard from '../community/HoverCard.svelte';
   import Dialog from '../community/Dialog.svelte';
   import { FeedState, setFeed, type FeedMemory } from '../community/feed.svelte.ts';
@@ -34,6 +35,19 @@
   if (cards && viewProfile) cards.profile = name => viewProfile(name);
   // Share the chats' pictures, so a face already in the list is instant on the card.
   if (cards) { cards.picture = name => picture(name); cards.say = format; }
+  // Clicking a face or name opens the same small profile card as hovering does.
+  function showPerson(person: { name: string }) {
+    if (!cards) return false;
+    cards.dialog = { kind: 'card', name: person.name };
+    return true;
+  }
+  $effect(() => {
+    if (!cards) return;
+    const d = drafts[key];
+    cards.mention = active?.chat.kind === 'room' && page?.you?.verified && !page.you.banned && d && !d.edit && !d.sending
+      ? name => { d.body += (d.body && !/\s$/.test(d.body) ? ' ' : '') + '@' + name + ' '; void tick().then(() => conversation?.focus()); }
+      : undefined;
+  });
   let inbox = $state.raw<Inbox>();
   let selected = $state.raw<ThreadRow>();
   let page = $state.raw<Thread>();
@@ -471,7 +485,8 @@
 
 <svelte:window bind:innerWidth={width}/>
 <div class="messages">
-  <header data-tauri-drag-region>
+  <!-- iPhone: inside a conversation its own bar is the navigation bar. -->
+  <header data-tauri-drag-region hidden={phone && narrow && !!selected}>
     {@render menu()}
     <h1><MessageCircle size={17}/>{t('Messages')}</h1>
     <div class="drag" data-tauri-drag-region></div>
@@ -488,7 +503,7 @@
     <main>
       {#if !narrow || !selected}
         <Chats bind:this={chats} {items} {viewer} {client} {picture} choose={row => choose(row)}
-          profile={person => panel = { kind: 'profile', person }} {drafts} {unread} {translated} muted={mailbox.muted} failure={expired} current={key}
+          profile={person => showPerson(person) || (panel = { kind: 'profile', person })} {drafts} {unread} {translated} muted={mailbox.muted} failure={expired} current={key}
           signIn={manageWallets}
           create={inbox.groupsOff ? undefined : () => panel = { kind: 'create' }}/>
       {/if}
@@ -496,7 +511,8 @@
         {#key key}
           <Conversation bind:this={conversation} quick={inbox.room.reactions} {active} {viewer} you={inbox.room.you} {page} {picture} {loading} {loadingOlder} {olderFailed} {act} {client}
             thinking={key === 'room' && !!botWait} translated={threadTranslation} {send} {narrow} back={() => choose()}
-            open={value => { if (value.kind === 'post' && openPost) openPost(value.id); else panel = value; }}
+            {translating} translate={toggleTranslation}
+            open={value => { if (value.kind === 'post' && openPost) openPost(value.id); else if (value.kind === 'profile' && showPerson(value.person)) return; else panel = value; }}
             muted={mailbox.muted} mute={() => mailbox.save(mailbox.read, !mailbox.muted)}
             older={() => loadThread(true)} bind:draft={drafts[key]!} reload={id => changed(false, undefined, id)}/>
         {/key}
@@ -512,7 +528,7 @@
     {#if panel}
       {#key panel}
         <Options {names} {panel} {active} {page} {owner} {viewer} {client} {act} {picture} {changed}
-          close={() => panel = undefined} open={value => panel = value}
+          close={() => panel = undefined} open={value => value.kind === 'profile' && showPerson(value.person) ? (panel = undefined) : (panel = value)}
           compose={person => choose(personRow(items, person))} draft={drafts[key]}
           focus={() => conversation?.focus()}/>
       {/key}
@@ -525,6 +541,7 @@
 <style>
   .messages { height: 100%; display: flex; flex-direction: column; }
   header, h1, .warning { display: flex; align-items: center; gap: 10px; }
+  header[hidden] { display: none; }
   header { min-height: 50px; padding: 0 20px 0 var(--traffic, 26px); border-bottom: 1px solid var(--stroke); }
   .drag { flex: 1; align-self: stretch; }
   h1 { font-size: 13px; font-weight: 540; }

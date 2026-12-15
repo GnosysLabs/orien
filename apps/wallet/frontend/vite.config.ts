@@ -1,4 +1,6 @@
 import { readPacks } from './scripts/packs.ts';
+import { typeScale } from './scripts/type-scale.ts';
+import { touchStates } from './scripts/touch-hover.ts';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
@@ -10,6 +12,10 @@ const banner = '/*! Bottts Neutral by Pablo Stanley · DiceBear\n' +
 
 export default defineConfig(({ mode }) => ({
   plugins: [
+    // iPhone type sizes (src/styles/phone.css). The desktop build keeps its CSS as written.
+    (mode === 'phone' || mode === 'preview' || mode === 'development') && typeScale(),
+    // iPhone: nothing stays highlighted after a tap (scripts/touch-hover.ts).
+    mode === 'phone' && touchStates(),
     svelte(),
     {
       name: 'orien-avatar-license',
@@ -20,7 +26,7 @@ export default defineConfig(({ mode }) => ({
         }
       },
     },
-    mode === 'desktop' && {
+    (mode === 'desktop' || mode === 'phone') && {
       name: 'orien-desktop-entry',
       transformIndexHtml: {
         order: 'pre',
@@ -35,7 +41,7 @@ export default defineConfig(({ mode }) => ({
   build: {
     // Explicitly target the WebViews we support instead of Vite's newer defaults.
     target: ['safari15.2', 'ios16', 'chrome96', 'edge96', 'firefox102'],
-    outDir: mode === 'desktop' ? 'dist-desktop' : 'dist',
+    outDir: mode === 'desktop' ? 'dist-desktop' : mode === 'phone' ? 'dist-phone' : 'dist',
     ...(mode === 'host' ? {
       outDir: 'dist-host',
       rolldownOptions: {

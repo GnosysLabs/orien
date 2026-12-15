@@ -86,6 +86,10 @@ fn notify(body: &str) {
 fn notify(_: &str) {}
 
 /// The app icon's badge: how many exchange orders need the person (none: no badge).
+#[cfg(mobile)]
+pub fn badge(_app: &AppHandle, _count: usize) {}
+
+#[cfg(desktop)]
 pub fn badge(app: &AppHandle, count: usize) {
     use tauri::Manager;
     static LAST: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -113,7 +117,10 @@ static ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new
 pub fn tell(app: &AppHandle, body: &str) {
     use tauri::Manager;
     if let Some(window) = app.get_webview_window("main") {
+        #[cfg(desktop)]
         let _ = window.request_user_attention(Some(tauri::UserAttentionType::Informational));
+        #[cfg(mobile)]
+        let _ = window;
     }
     #[cfg(target_os = "macos")]
     {

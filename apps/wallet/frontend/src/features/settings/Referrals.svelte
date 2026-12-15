@@ -145,4 +145,15 @@
   form { display: flex; gap: 10px; margin-bottom: 14px; }
   .field { flex: 1; max-width: 220px; text-transform: uppercase; color: var(--ink); background: var(--background); padding: 8px 10px; border: 1px solid var(--stroke); border-radius: 6px; font: inherit; }
   progress { width: 100%; max-width: 320px; }
+  /* iPhone: tabs 44 pt tall; the code and link buttons share the row; the
+     code field takes the room beside Apply. */
+  :global(.phone) nav button { min-height: 44px; }
+  :global(.phone) .share > * { flex: 1 1 0; min-height: 44px; justify-content: center; text-align: center; }
+  :global(.phone) .field { max-width: none; min-height: 44px; min-width: 0; }
+  :global(.phone) progress { max-width: none; }
+  /* iPhone: the three figures sit between two lines that reach both screen
+     edges, as the Explorer's facts do, instead of in an outlined box. */
+  :global(.phone) .stats { border-width: 1px 0; border-radius: 0; margin-inline: calc(var(--gutter, 16px) * -1); padding-inline: var(--gutter, 16px); margin-bottom: 18px; }
+  :global(.phone) .stats div { padding: 14px 0 14px 14px; }
+  :global(.phone) .stats div:first-child { padding-left: 0; }
 </style>

@@ -7,6 +7,7 @@
   import { units } from '../../services/community.ts';
   import { shortAddress } from '../../services/explorer.ts';
   import Avatar from '../messages/Avatar.svelte';
+  import { lookOf } from '../looks/known.svelte.ts';
   import { named } from '../looks/looks.ts';
   import Sign from '../looks/Sign.svelte';
   import { feed } from './feed.svelte.ts';
@@ -76,8 +77,8 @@
     {@const name = miner.name || shortAddress(miner.address ?? '')}
     <button class="row" disabled={!miner.name} onclick={() => f.profile(name)}>
       <small>{['🥇','🥈','🥉'][miner.rank-1] ?? miner.rank}</small>
-      <Avatar {name} file={miner.picture} load={f.picture} size={26}/>
-      <div class="grow crop">{name}{#if miner.streak}<div class="muted">{miner.streak}h streak</div>{/if}</div>
+      <Avatar {name} file={miner.picture} look={miner.name ? lookOf(miner.name) : null} load={f.picture} size={26}/>
+      <div class="grow crop"><span use:named={miner.name ? lookOf(miner.name) : undefined}>{name}</span>{#if miner.streak}<div class="muted">{miner.streak}h streak</div>{/if}</div>
       <small>{units(miner.mined)} ORN</small>
     </button>
   {:else}

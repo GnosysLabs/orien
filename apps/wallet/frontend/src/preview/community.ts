@@ -25,11 +25,15 @@ export function sampleCommunity(
   people[1]!.look = { name: 'name-neon-pink', font: 'font-pacifico', size: 'size-larger', frame: 'frame-halo', bubble: 'bubble-rainbow', emblem: 'sign-aquarius' };
   people[3]!.look = { name: 'name-lagoon', frame: 'frame-hexagon', bubble: 'bubble-lagoon' };
   people[4]!.look = { name: 'name-gold-leaf', font: 'font-cinzel', frame: 'frame-black-hole', bubble: 'bubble-galaxy', emblem: 'planet-saturn', effect: 'effect-aurora' };
+  // Jules from the wallet's contacts (preview/payments.ts), so payments show a look too.
+  people.push({ id: 31, name: 'jules_park', created: now - 120 * 86400, badges: ['verified'],
+    look: { name: 'name-prism', frame: 'frame-orbit', emblem: 'sign-gemini', bubble: 'bubble-dawn' } });
   const all = [me, ...people];
-  // The Rays shop: rowan owns a couple of things and wears one.
+  // The Rays shop: rowan owns a few things and wears them.
   let ready = 214;
-  const owned = new Map<string, string | undefined>([['name-mint', undefined], ['sign-pisces', 'mira']]);
-  let worn: Look = { name: 'name-mint' };
+  const owned = new Map<string, string | undefined>([['name-mint', undefined], ['frame-mint', undefined], ['sign-sagittarius', undefined], ['sign-pisces', 'mira']]);
+  // The same as in the sample chats (preview/messages.ts).
+  let worn: Look = { name: 'name-mint', frame: 'frame-mint', emblem: 'sign-sagittarius' };
   me.look = worn;
   const shop = (): Shop => ({
     items: catalog.map(i => ({ id: i.id, slot: i.slot, price: i.price, owned: owned.has(i.id), ...(owned.get(i.id) ? { gift_from: owned.get(i.id) } : {}) })),
@@ -53,12 +57,14 @@ export function sampleCommunity(
   const payments: number[] = [];
   const miners = people.map((p,i) => ({ name:p.name, rank:i+1, mined:String((5900 - i*763)*1e9), streak:45-i*5 }));
   const tags = [{tag:'mining',posts:3},{tag:'sunrise',posts:2},{tag:'explorer',posts:1}];
+  // As the server does: a notice names people by name and picture only.
+  const face = ({ name, picture }: Person) => ({ name, picture });
   const notices: Notice[] = [
-    {kind:'reply',post:98,time:now-120,people:[people[0]!],unseen:true,text:'That’s a great milestone.'},
-    {kind:'room_reply',message:16,time:now-240,people:[people[0]!],unseen:true,text:'Nice. I’m going to try mine after work.'},
-    {kind:'message',conversation:2,time:now-660,people:[people[0]!],text:'Six works for me. See you there!'},
-    {kind:'react',post:98,time:now-1800,people:people.slice(1,3),others:2,emojis:['❤️','🎉']},
-    {kind:'follow',time:now-7200,people:[people[3]!]},
+    {kind:'reply',post:98,time:now-120,people:[face(people[0]!)],unseen:true,text:'That’s a great milestone.'},
+    {kind:'room_reply',message:16,time:now-240,people:[face(people[0]!)],unseen:true,text:'Nice. I’m going to try mine after work.'},
+    {kind:'message',conversation:2,time:now-660,people:[face(people[0]!)],text:'Six works for me. See you there!'},
+    {kind:'react',post:98,time:now-1800,people:people.slice(1,3).map(face),others:2,emojis:['❤️','🎉']},
+    {kind:'follow',time:now-7200,people:[face(people[3]!)]},
     {kind:'network',post:88,time:now-90000,post_kind:'milestone'},
   ];
   let translation = true;

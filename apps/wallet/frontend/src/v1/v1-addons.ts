@@ -1,0 +1,109 @@
+// Wallet 1.x's bridge to the Rays shop and its looks. Built as one plain
+// script (v2-addons.js) and loaded by ui/index.html before the old app's own
+// script, so the 1.x UI can draw the same items without becoming Wallet 2.0.
+import './v1-addons.css';
+import './shop-base.css';
+import { mount, unmount } from 'svelte';
+import V1Shop from './V1Shop.svelte';
+import Hosted from './Hosted.svelte';
+import Emblem from '../features/looks/Emblem.svelte';
+import Effect from '../features/looks/Effect.svelte';
+import Rain from '../features/looks/Rain.svelte';
+import {
+  bubbleOf, byId, effectOf, emblemOf, frameOf, items, named, slots, tabs, wear,
+  type Item,
+} from '../features/looks/looks';
+import type { Look, Person, Slot } from '../services/community';
+
+let shop: { host: HTMLElement; app: ReturnType<typeof mount> } | undefined;
+
+export function openShop(options: { gift?: Person; language?: string; onClose?: (worn: Look | null) => void } = {}) {
+  if (shop) return;
+  const host = document.createElement('div');
+  host.className = 'orien v1-addon-host';
+  document.body.appendChild(host);
+  const close = (worn: Look | null) => {
+    if (!shop) return;
+    unmount(shop.app);
+    shop.host.remove();
+    shop = undefined;
+    options.onClose?.(worn);
+  };
+  const app = mount(V1Shop, {
+    target: host,
+    props: { gift: options.gift, language: options.language || 'en', close },
+  });
+  shop = { host, app };
+}
+
+export function closeShop() {
+  if (!shop) return;
+  unmount(shop.app);
+  shop.host.remove();
+  shop = undefined;
+}
+
+/** A name painted with its shop colour/font/size, as an HTML string. */
+export function nameHtml(name: string, look?: Look | null) {
+  const el = document.createElement('span');
+  el.textContent = name;
+  named(el, look);
+  return el.outerHTML;
+}
+
+/** An avatar's contents inside its shop frame, if it wears one. */
+export function frameHtml(inner: string, look: Look | null | undefined, size: number) {
+  const frame = frameOf(look);
+  if (!frame) return inner;
+  return `<span class="look-frame look-${frame.art}${frame.shaped ? ' look-shaped' : ''}" style="--s:${size}px;--look-tone:${frame.tone};width:${size}px;height:${size}px">${inner}</span>`;
+}
+
+/** Classes and inline custom properties for a chat bubble's shop skin. */
+export function bubbleInfo(look?: Look | null) {
+  const bubble = bubbleOf(look);
+  return bubble ? { class: bubble.class, style: bubble.style, rain: bubble.rain } : { class: '', style: '', rain: false };
+}
+
+/** Placeholders are mounted by hydrate(), after the old UI sets innerHTML. */
+export function emblemHtml(look: Look | null | undefined, size = 15) {
+  const item = emblemOf(look);
+  return item ? `<span class="v1-emblem" data-v1-emblem="${item.id}" data-size="${size}"></span>` : '';
+}
+export function effectHtml(look: Look | null | undefined) {
+  const item = effectOf(look);
+  return item ? `<span class="v1-effect" data-v1-effect="${item.id}"></span>` : '';
+}
+export function rainHtml() {
+  return '<span class="v1-rain" data-v1-rain></span>';
+}
+
+const language = () => document.documentElement.lang || 'en';
+const place = (target: HTMLElement, piece: any, props: Record<string, unknown>) => {
+  try { mount(Hosted, { target, props: { piece, props, language: language() } }); } catch (e) { console.warn('look piece', e); }
+};
+
+/** Mount the animated pieces in a freshly rendered piece of the 1.x UI. */
+export function hydrate(root: ParentNode = document) {
+  for (const el of root.querySelectorAll<HTMLElement>('[data-v1-emblem]:not([data-v1-mounted])')) {
+    const item = byId.get(el.dataset.v1Emblem || '');
+    if (!item) continue;
+    el.dataset.v1Mounted = '1';
+    place(el, Emblem, { item, size: Number(el.dataset.size) || 15 });
+  }
+  for (const el of root.querySelectorAll<HTMLElement>('[data-v1-effect]:not([data-v1-mounted])')) {
+    const item = byId.get(el.dataset.v1Effect || '');
+    if (!item) continue;
+    el.dataset.v1Mounted = '1';
+    place(el, Effect, { item });
+  }
+  for (const el of root.querySelectorAll<HTMLElement>('[data-v1-rain]:not([data-v1-mounted])')) {
+    el.dataset.v1Mounted = '1';
+    place(el, Rain, { cell: 11, under: true });
+  }
+}
+
+export { byId, items, slots, tabs, wear, type Item, type Look, type Slot };
+
+if (typeof window !== 'undefined') {
+  (window as any).OrienV1 = { openShop, closeShop, nameHtml, frameHtml, bubbleInfo, emblemHtml, effectHtml, rainHtml, hydrate, items, byId, slots, tabs, wear };
+}

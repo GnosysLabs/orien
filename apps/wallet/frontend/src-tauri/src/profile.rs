@@ -211,8 +211,27 @@ fn shared_file_for(
     Ok(home.join("wallet"))
 }
 
+/// An iPhone app may write only inside its own folder, and no `orien`
+/// command shares the wallet there: 1.x keeps it in the app's support
+/// folder (backed up with the phone), at `Library/Application Support/orien/
+/// wallet`. 2.0 must read that very file, or an update would lose the
+/// person's wallet. A test build has its own folder beside it.
+fn phone_file_for(test: Option<&str>, home: Option<std::ffi::OsString>) -> Result<PathBuf> {
+    let folder = match test {
+        Some(id) => format!("{id}-wallet"),
+        None => "orien".to_owned(),
+    };
+    Ok(PathBuf::from(home.ok_or("profile")?)
+        .join("Library/Application Support")
+        .join(folder)
+        .join("wallet"))
+}
+
 impl Profile {
     pub fn shared_file() -> Result<PathBuf> {
+        if cfg!(target_os = "ios") {
+            return phone_file_for(TEST_ID, std::env::var_os("HOME"));
+        }
         shared_file_for(
             TEST_ID,
             std::env::var_os("ORIEN_HOME"),
@@ -229,18 +248,28 @@ impl Profile {
         genesis.validate().map_err(|_| "network")?;
         let mut settings: Settings = json(&root.join("settings.json"))?;
         // Follow 1.x's wallet ordering, local relocations and network check.
+        // An iPhone moves an app's folder each time the app is installed, so
+        // the paths 1.x saved point into the old folder: find each file in
+        // the folder as it is now, by name. That covers the main wallet too
+        // (`orien/wallet`), which the open wallet usually is.
         let resolve = |path: &mut PathBuf| {
-            if !path.is_file()
-                && path
-                    .parent()
-                    .and_then(Path::file_name)
-                    .is_some_and(|name| name == "wallets")
+            if path.is_file() {
+                return;
+            }
+            let folder = path.parent().and_then(Path::file_name);
+            if folder.is_some_and(|name| name == "wallets")
                 && let Some(file) = path.file_name()
             {
                 let local = root.join("wallets").join(file);
                 if local.is_file() {
                     *path = local;
                 }
+            } else if folder.is_some()
+                && folder == shared.parent().and_then(Path::file_name)
+                && path.file_name() == shared.file_name()
+                && shared.is_file()
+            {
+                *path = shared.to_owned();
             }
         };
         for named in &mut settings.wallets {
@@ -271,8 +300,12 @@ impl Profile {
                 continue;
             };
             let address = id.to_string();
+            // 1.x on the iPhone opened the first wallet when the open one was
+            // gone; the desktop never switches account by itself.
+            let stale = cfg!(target_os = "ios")
+                && settings.current.as_ref().is_some_and(|path| !path.is_file());
             if settings.current.as_deref() == Some(path)
-                || (settings.current.is_none() && current.is_none())
+                || ((settings.current.is_none() || stale) && current.is_none())
             {
                 current = Some(address.clone());
             }
@@ -571,6 +604,57 @@ mod tests {
             shared_file_for(id, Some("/Users/someone/.orien".into()), home).unwrap(),
             PathBuf::from("/Users/someone/.network.orien.wallet.test/wallet")
         );
+    }
+
+    /// The iPhone wallet is the very file 1.x keeps (an update over 1.x must
+    /// find it), and a test build's is somewhere else.
+    #[test]
+    fn the_iphone_wallet_is_where_1x_keeps_it() {
+        let home = Some("/var/mobile/Containers/Data/Application/ABC".into());
+        assert_eq!(
+            phone_file_for(None, home.clone()).unwrap(),
+            PathBuf::from("/var/mobile/Containers/Data/Application/ABC/Library/Application Support/orien/wallet")
+        );
+        let test = phone_file_for(Some("network.orien.wallet.test"), home).unwrap();
+        assert!(!test.starts_with("/var/mobile/Containers/Data/Application/ABC/Library/Application Support/orien"));
+        assert!(phone_file_for(None, None).is_err());
+    }
+
+    /// After an update the iPhone gives the app a new folder, so every path
+    /// 1.x saved points into the old one. The open wallet (the main one, or
+    /// one in `wallets/`) must still be found, by name.
+    #[test]
+    fn iphone_paths_from_an_old_app_folder_are_found() {
+        let dir = std::env::temp_dir().join(format!("orien-moved-test-{}", std::process::id()));
+        let root = dir.join(REAL_FOLDER);
+        fs::create_dir_all(root.join("wallets")).unwrap();
+        fs::create_dir_all(dir.join("orien")).unwrap();
+        let shared = dir.join("orien/wallet");
+        let main = "ab".repeat(32);
+        let extra = "cd".repeat(32);
+        fs::write(&shared, json!({"address": main, "next_seq": 1}).to_string()).unwrap();
+        fs::write(root.join("wallets/wallet-1.wallet"), json!({"address": extra, "next_seq": 2}).to_string()).unwrap();
+        let old = PathBuf::from("/var/mobile/Containers/Data/Application/OLD/Library/Application Support");
+        let settings = |current: PathBuf| {
+            json!({"current": current, "wallets": [
+                {"path": old.join("orien/wallet"), "name": "Spending"},
+                {"path": old.join("network.orien.wallet/wallets/wallet-1.wallet"), "name": "Savings"}]})
+        };
+        fs::write(root.join("settings.json"), settings(old.join("orien/wallet")).to_string()).unwrap();
+        let profile = Profile::from_paths(&root, &shared, None).unwrap();
+        assert_eq!(profile.address.to_string(), main);
+        assert_eq!(profile.name, "Spending");
+        assert_eq!(profile.wallets.len(), 2);
+        assert_eq!(profile.wallets[1].name, "Savings");
+        fs::write(
+            root.join("settings.json"),
+            settings(old.join("network.orien.wallet/wallets/wallet-1.wallet")).to_string(),
+        )
+        .unwrap();
+        let profile = Profile::from_paths(&root, &shared, None).unwrap();
+        assert_eq!(profile.address.to_string(), extra);
+        assert_eq!(profile.name, "Savings");
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

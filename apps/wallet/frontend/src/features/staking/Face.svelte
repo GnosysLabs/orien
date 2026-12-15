@@ -29,7 +29,7 @@
 </script>
 
 {#if personal && !src}
-  <UserAvatar {name} {file} {load} {size}/>
+  <UserAvatar {name} {file} {load} {size} look={null}/>
 {:else}
   <span class="face" style:width="{size}px" style:height="{size}px" style:font-size="{Math.round(size * .42)}px">
     {#if src}<img {src} alt=""/>{:else}{letter}{/if}

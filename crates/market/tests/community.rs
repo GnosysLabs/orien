@@ -495,6 +495,24 @@ async fn upload(app: &Arc<App>, path: &str, cookie: &str, bytes: Vec<u8>) -> (St
 }
 
 #[tokio::test]
+async fn an_uploaded_gif_keeps_moving_and_is_served_as_a_gif() {
+    let app = market();
+    let alice = sign_in_for_tests(&app, "Alice");
+    let mut gif = Vec::new();
+    {
+        let mut encoder = image::codecs::gif::GifEncoder::new(&mut gif);
+        for i in 0..4u8 {
+            let pixels = image::RgbaImage::from_pixel(1000, 500, image::Rgba([i * 60, 90, 30, 255]));
+            encoder.encode_frame(image::Frame::from_parts(pixels, 0, 0, image::Delay::from_numer_denom_ms(80, 1))).unwrap();
+        }
+    }
+    let (status, photo) = upload(&app, "/api/market/community/pictures", &alice, gif).await;
+    assert_eq!(status, StatusCode::OK, "{photo}");
+    assert!(photo["name"].as_str().unwrap().ends_with(".gif"));
+    assert_eq!((photo["width"].as_u64(), photo["height"].as_u64()), (Some(800), Some(400)));
+}
+
+#[tokio::test]
 async fn posts_carry_photos_or_a_poll() {
     let app = market();
     let alice = sign_in_for_tests(&app, "Alice");

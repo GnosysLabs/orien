@@ -1,0 +1,30 @@
+/* 2.0's base control styles (styles/base.css and phone.css), only inside the
+   shop's host, so the 1.x page keeps its own look. 2.0's themes and page-wide
+   rules stay out. */
+.v1-addon-host, .v1-addon-host * { box-sizing: border-box; }
+.v1-addon-host .v1-shop { font: 14px/1.4 system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; letter-spacing: -0.012em; overflow-wrap: anywhere; isolation: isolate;
+  -webkit-tap-highlight-color: transparent; touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; --rail: var(--surface); }
+:where(.v1-addon-host) :where(button, input) { appearance: none; -webkit-appearance: none; padding: 0; border: none; margin: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; }
+:where(.v1-addon-host) :where(button:enabled) { cursor: pointer; touch-action: manipulation; }
+:where(.v1-addon-host) textarea { resize: none; }
+:where(.v1-addon-host) button:disabled { cursor: not-allowed; opacity: .62; }
+:where(.v1-addon-host) svg { display: block; flex-shrink: 0; stroke-width: 1.65; }
+:where(.v1-addon-host) :where(h1, h2, h3, p, dl, dd) { margin: 0; }
+.v1-addon-host :focus, .v1-addon-host :focus-visible, .v1-addon-host :focus-within { outline: none; }
+.v1-addon-host :where(input, textarea):focus { border-color: var(--accent); }
+:where(.v1-addon-host) :where(.action, .select, .icon) { display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-size: 12.5px; font-weight: 490; border-radius: 6px; min-height: 44px; min-width: 36px; padding: 0 12px; }
+:where(.v1-addon-host) .action { border: 1px solid var(--stroke); }
+:where(.v1-addon-host) :where(.icon, .select) { padding: 0 6px; color: var(--dim); }
+:where(.v1-addon-host) .empty { display: grid; justify-items: center; align-content: center; gap: 16px; min-height: 210px; font-size: 13px; color: var(--dim); }
+.v1-addon-host .v1-shop :where(button, [role="button"], [role="tab"], header, label) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.v1-addon-host .v1-shop :where(button, [role="button"]):where(:active:not(:disabled)) { opacity: .55; }
+.v1-addon-host .v1-shop :where(button.icon) { min-width: 44px; min-height: 44px; }
+.v1-addon-host .v1-shop .action.primary { min-height: 46px; border-radius: 10px; font-weight: 600; }
+.v1-addon-host .v1-shop :where(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea) { font-size: max(16px, 1em); }
+.v1-addon-host .v1-shop * { scrollbar-width: none; }
+.v1-addon-host .v1-shop *::-webkit-scrollbar { display: none; }
+/* The 1.x page styles .face and .bubble for its own lists; 2.0's pieces use
+   the same class names, so undo the 1.x sizes inside the shop. */
+:where(.v1-addon-host) .face { width: auto; height: auto; overflow: visible; display: block; background: none; color: inherit; font-size: inherit; font-weight: inherit; place-items: normal; }
+:where(.v1-addon-host) .face img { position: static; inset: auto; }
+:where(.v1-addon-host) .bubble { max-width: none; align-self: auto; font-size: inherit; line-height: inherit; }
