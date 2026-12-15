@@ -1518,13 +1518,7 @@
   .sl-hero.banner :is(.sl-name, .sl-since, .sl-bio) { text-shadow: 0 0 2px var(--surface), 0 0 8px var(--surface), 0 0 18px var(--surface), 0 0 30px var(--surface); }
   .sl-hero.banner :is(.sl-since, .sl-bio) { color: color-mix(in srgb, var(--ink) 82%, var(--surface)); }
   .sl-contact:empty { display: none; }
-  .sl-chip { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px;
-    background: var(--ground-deep); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; max-width: 100%; }
-  .sl-chip:active { background: var(--surface-hover); }
-  @media (hover: hover) { .sl-chip:hover { background: var(--surface-hover); } }
-  .sl-chip svg { flex: none; width: 16px; height: 16px; color: var(--chip-icon); }
-  .sl-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  body.phone .sl-chip { height: 44px; font-size: 14px; }
+  .sl-hero.banner .ui-chip { background: var(--surface); }
   /* Selling */
   .field .se-desc { display: block; width: 100%; min-height: 120px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius);
     background: var(--field); color: var(--ink); font: inherit; font-size: 14px; letter-spacing: normal; resize: none; outline: none; }
@@ -1713,12 +1707,9 @@
   .mp-fy, .mp-mod { padding: 2px 8px; border-radius: 8px; background: var(--surface-hover); color: var(--dim); font-size: 12px; }
   .mp-bio { margin: 0; max-width: 100%; color: var(--dim); font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
     display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-  .mp-counts { display: flex; justify-content: center; gap: 18px; font-size: 13px; color: var(--dim); }
-  .mp-counts > * { display: flex; align-items: baseline; gap: 5px; padding: 0; border: 0; background: none; color: inherit; font: inherit; }
-  .mp-counts button { cursor: pointer; }
-  @media (hover: hover) { .mp-counts button:hover { color: var(--ink); } }
-  .mp-counts b { color: var(--ink); font-size: 14px; font-weight: 700; }
-  .mp-counts.wait { height: 19px; width: 70%; border-radius: 8px; background: var(--surface-hover); opacity: 0.6; }
+  .mp-counts { justify-content: center; }
+  .mp-counts > .ui-chip { padding-inline: 8px; }
+  .mp-counts.wait { height: 40px; width: 70%; border-radius: 8px; background: var(--surface-hover); opacity: 0.6; }
   .mp-since { color: var(--faint); font-size: 12px; }
   .mp-gone { margin: 0; color: var(--dim); font-size: 13px; }
   .mp-acts { display: flex; gap: 8px; padding: 18px 16px 0; }
@@ -4029,12 +4020,9 @@
       max-height: var(--rail-h, calc(100vh - 150px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 18px; }
     .cm-rail::-webkit-scrollbar { display: none; }
   }
-  .cm-filter { display: flex; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
-  .cm-filter button { position: relative; flex: 1; height: 40px; border: 0; background: transparent; color: var(--dim); font-weight: 600; font-size: 13.5px; cursor: pointer; }
-  .cm-filter button.on { color: var(--ink); }
-  #sl-filter button { min-width: 0; padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .cm-filter button.on::after { content: ""; position: absolute; left: 36%; right: 36%; bottom: 0; height: 3px; border-radius: 3px;
-    background: var(--pearl); background-size: 300% 100%; }
+  .cm-filter { margin-bottom: 14px; }
+  .cm-filter button { flex: 1 0 auto; }
+  #sl-filter button { flex-basis: 0; padding-inline: 10px; }
   .cm-box { border: 1px solid var(--line); border-radius: 18px; background: var(--surface); overflow: hidden; }
   .cm-find { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; color: var(--dim); }
   .cm-find input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--ink); font: inherit; font-size: 14px; }
@@ -4072,10 +4060,7 @@
   .cm-found-h { padding: 12px 14px 4px; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--faint); }
   .cm-found .cm-hash { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--surface-hover); font-weight: 700; color: var(--dim); }
   .cm-found .cm-snip { display: block; font-weight: 400; font-size: 12.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .cm-counts { display: flex; gap: 16px; margin-top: 12px; font-size: 13px; color: var(--dim); }
-  .cm-counts button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-  .cm-counts b { color: var(--ink); font-weight: 700; margin-right: 4px; }
-  @media (hover: hover) { .cm-counts button:hover { text-decoration: underline; text-underline-offset: 2px; } }
+  .cm-counts { margin-top: 12px; }
   .cm-mine { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--dim); }
   .cm-mine b { color: var(--ink); }
   .cm-trend .cm-row .cm-hash, .cm-suggest .cm-row .face { flex: none; }
@@ -4116,7 +4101,7 @@
   .cm-fresh .faces .face:first-child { margin-left: 0; }
   /* Small windows: the profile's cards are their own tab, About, beside
      the posts, so the posts aren't below a long column of cards. */
-  .sl-about-tab { display: none; }
+  #sl-filter .sl-about-tab { display: none; }
   @media (max-width: 859px) {
     #sl-filter .sl-about-tab { display: block; }
     .sl-main { order: 1; }
@@ -4130,11 +4115,9 @@
   .sl-about > :not(h3) { padding: 0 14px; }
   .sl-side .sl-bio { margin: 6px 0 0; text-align: left; font-size: 13.5px; color: var(--ink); }
   .sl-side .sl-since { margin-top: 8px; text-align: left; font-size: 12.5px; }
-  .sl-side .sl-counts { justify-content: flex-start; align-items: center; margin-top: 10px; padding-left: 14px; padding-right: 14px; gap: 6px 14px; font-size: 13px; }
+  .sl-side .sl-counts { justify-content: flex-start; align-items: center; margin-top: 10px; padding-left: 14px; padding-right: 14px; gap: 6px; font-size: 13px; }
   .sl-badge-row .badge { margin-top: 2px; }
   .sl-side .sl-contact { justify-content: flex-start; margin-top: 12px; gap: 6px; }
-  .sl-side .sl-chip { height: 32px; padding: 0 10px; border-radius: 10px; font-size: 12.5px; }
-  .sl-side .sl-chip svg { width: 14px; height: 14px; }
   .sl-known-line { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 14px 14px; border: 0; background: none; color: var(--dim);
     font: inherit; font-size: 13px; line-height: 1.4; text-align: left; cursor: pointer; }
   .sl-known-line b { color: var(--ink); font-weight: 600; }
@@ -4156,11 +4139,7 @@
   .sl-val .cm-note { padding: 0; border: 0; }
   #sl-similar .cm-row .cm-follow { margin-left: auto; }
   #sl-similar { padding-bottom: 6px; }
-  .sl-counts { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 8px; font-size: 13.5px; color: var(--dim); }
-  .sl-counts button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-  .sl-counts b { color: var(--ink); margin-right: 4px; }
-  .sl-counts .sl-fy { padding: 2px 8px; border-radius: 8px; background: var(--surface-hover); font-size: 12px; }
-  @media (hover: hover) { .sl-counts button:hover { text-decoration: underline; text-underline-offset: 2px; } }
+  .sl-counts { margin-top: 8px; }
   .sl-follow { height: 40px; min-width: 104px; padding: 0 18px; }
   .sl-follow.on { background: color-mix(in srgb, var(--surface) 72%, transparent); color: var(--ink); border: 1px solid rgba(var(--tint), 0.14); animation: none; }
   /* Following stays dark under the pointer, just a little lighter, and fades
@@ -5939,7 +5918,7 @@
       <div class="tabs cm-tabs" role="tablist"><button class="tab on" data-cm-tab="community" role="tab">Feed</button><button class="tab cm-miners-tab" data-cm-tab="miners" role="tab">Explore</button></div>
       <div class="cm-layout">
         <div class="cm-main">
-          <div class="cm-filter" role="tablist"><button class="on" data-only="people">People</button><button data-only="following">Following</button><button data-only="network">Network</button></div>
+          <div class="cm-filter chip-row" role="tablist"><button class="ui-chip on" data-only="people">People</button><button class="ui-chip" data-only="following">Following</button><button class="ui-chip" data-only="network">Network</button></div>
           <div class="cm-tagbar" id="cm-tagbar" hidden><b class="pearl-text" id="cm-tag-name" data-no-i18n></b><span class="cm-tag-sub">Posts with this tag</span><button class="cm-tool" id="cm-tag-clear" aria-label="Back to all posts" title="Back to all posts"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
         <div class="cm-compose" id="cm-compose" hidden>
           <span class="face cm-me" id="cm-me"></span>
@@ -6185,7 +6164,7 @@
           <div class="cm-box cm-board sl-about" id="sl-about"><h3>About</h3>
             <div class="sl-bio" id="sl-bio"></div>
             <div class="sl-since" id="sl-since"></div>
-            <div class="sl-counts" id="sl-counts" hidden></div>
+            <div class="sl-counts chip-row" id="sl-counts" hidden></div>
             <div class="sl-contact" id="sl-contact"></div>
             <div class="sl-contact" id="sl-sol-wallets" hidden></div>
           </div>
@@ -6198,7 +6177,7 @@
           <div class="cm-box cm-board" id="sl-similar" hidden></div>
         </aside>
         <div class="sl-main">
-          <div class="cm-filter" id="sl-filter" role="tablist"><button class="on" data-sl-only="people">Posts</button><button data-sl-only="network">Network</button><button class="sl-about-tab" id="sl-about-tab">About</button></div>
+          <div class="cm-filter chip-row" id="sl-filter" role="tablist"><button class="ui-chip on" data-sl-only="people">Posts</button><button class="ui-chip" data-sl-only="network">Network</button><button class="sl-about-tab ui-chip" id="sl-about-tab">About</button></div>
           <div class="cm-feed" id="sl-feed"></div>
           <button class="pill mk-more" id="sl-feed-more" hidden>Show more</button>
         </div>
@@ -18118,7 +18097,7 @@
   function cmCountsHtml(you) {
     const s = you.social;
     if (!s) return "";
-    return `<div class="cm-counts"><button data-fl="following"><b>${s.following.toLocaleString()}</b>Following</button><button data-fl="followers"><b>${s.followers.toLocaleString()}</b>${s.followers === 1 ? "Follower" : "Followers"}</button><span><b>${s.posts.toLocaleString()}</b>${s.posts === 1 ? "Post" : "Posts"}</span></div>`;
+    return `<div class="cm-counts chip-row"><button class="ui-chip" data-fl="following"><b>${s.following.toLocaleString()}</b>Following</button><button class="ui-chip" data-fl="followers"><b>${s.followers.toLocaleString()}</b>${s.followers === 1 ? "Follower" : "Followers"}</button><span class="ui-chip"><b>${s.posts.toLocaleString()}</b>${s.posts === 1 ? "Post" : "Posts"}</span></div>`;
   }
   async function slLoadSocial(id) {
     const counts = $("sl-counts"), follow = $("sl-follow");
@@ -18128,7 +18107,7 @@
     let s;
     try { s = await cmCall("GET", `/people/${id}`); } catch { return; }
     if (sl.id !== id) return;
-    counts.innerHTML = `<button data-fl="following"><b>${s.following.toLocaleString()}</b>Following</button><button data-fl="followers"><b>${s.followers.toLocaleString()}</b>${s.followers === 1 ? "Follower" : "Followers"}</button><span><b>${s.posts.toLocaleString()}</b>${s.posts === 1 ? "Post" : "Posts"}</span>${s.follows_you ? '<span class="sl-fy">Follows you</span>' : ""}`;
+    counts.innerHTML = `<button class="ui-chip" data-fl="following"><b>${s.following.toLocaleString()}</b>Following</button><button class="ui-chip" data-fl="followers"><b>${s.followers.toLocaleString()}</b>${s.followers === 1 ? "Follower" : "Followers"}</button><span class="ui-chip"><b>${s.posts.toLocaleString()}</b>${s.posts === 1 ? "Post" : "Posts"}</span>${s.follows_you ? '<span class="sl-fy ui-chip">Follows you</span>' : ""}`;
     counts.hidden = false;
     const me = cm.you && cm.you.id === id;
     follow.hidden = !!me;
@@ -18420,10 +18399,20 @@
     // As on the website: a chip for each way to reach them, with its icon.
     const tg = (c.telegram || "").replace(/^@/, ""), xh = (c.x || "").replace(/^@/, ""), dc = (c.discord || "").replace(/^@/, "");
     $("sl-contact").innerHTML = [
-      tg && ["telegram", tg, `@${esc(tg)} on Telegram`, '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>'],
-      xh && ["x", xh, `@${esc(xh)} on X`, '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>'],
-      dc && ["discord", dc, `${esc(dc)} on Discord`, '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>'],
-    ].filter(Boolean).map(([kind, value, label, icon]) => `<button class="sl-chip" data-kind="${kind}" data-value="${esc(value)}">${icon}<span>${label}</span></button>`).join("");
+      ["telegram", tg, "Telegram"], ["x", xh, "X"], ["discord", dc, "Discord"]
+    ].filter(([, value]) => value).map(([kind, value, platform]) => {
+      const copy = kind === "discord";
+      const handle = (copy ? "" : "@") + esc(value);
+      const label = (copy ? "Copy " : "") + platform + " · " + handle;
+      const action = copy
+        ? '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/>'
+        : '<path d="M7 17 17 7M7 7h10v10"/>';
+      return `<button class="sl-chip ui-chip contact-chip" data-kind="${kind}" data-value="${esc(value)}" title="${label}" aria-label="${label}">
+        <span class="contact-mark ${kind}" aria-hidden="true"></span>
+        <bdi class="chip-text" dir="ltr" data-no-i18n>${handle}</bdi>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">${action}</svg>
+      </button>`;
+    }).join("");
     // Their mining, as on the website: rank, ORN mined, hours in a row.
     const m = answer.mining;
     $("sl-mining").hidden = !m;
@@ -18596,7 +18585,7 @@
     // Discord has no page for a username: the chip copies it instead.
     if (chip.dataset.kind === "discord") {
       copyText(chip.dataset.value).then(() => {
-        const label = chip.querySelector("span"), was = label.textContent;
+        const label = chip.querySelector(".chip-text"), was = chip.dataset.value;
         label.textContent = "Copied"; feel("success");
         setTimeout(() => { label.textContent = was; }, 1400);
       }).catch(() => {});
@@ -20265,7 +20254,7 @@
     const canMessage = !me && !mp.failed && !!name && !inDm && !(ans && ans.takes_messages === false);
     const tags = [badgeRow(badges, false, true), w.moderator && !badges.includes("moderator") ? '<span class="mp-mod">Moderator</span>' : "", s && s.follows_you && !me ? '<span class="mp-fy">Follows you</span>' : ""].filter(Boolean).join("");
     const counts = s
-      ? `<div class="mp-counts"><button data-mp-fl="following"><b>${s.following.toLocaleString()}</b><span>Following</span></button><button data-mp-fl="followers"><b>${s.followers.toLocaleString()}</b><span>${s.followers === 1 ? "Follower" : "Followers"}</span></button><span><b>${s.posts.toLocaleString()}</b><span>${s.posts === 1 ? "Post" : "Posts"}</span></span></div>`
+      ? `<div class="mp-counts chip-row"><button class="ui-chip" data-mp-fl="following"><b>${s.following.toLocaleString()}</b><span>Following</span></button><button class="ui-chip" data-mp-fl="followers"><b>${s.followers.toLocaleString()}</b><span>${s.followers === 1 ? "Follower" : "Followers"}</span></button><span class="ui-chip"><b>${s.posts.toLocaleString()}</b><span>${s.posts === 1 ? "Post" : "Posts"}</span></span></div>`
       : mp.failed || mp.noSocial ? "" : '<div class="mp-counts wait"></div>';
     const main = me ? `<button class="pill pearl mp-main" data-mp="edit">${MP_ICON.edit}<span>Edit profile</span></button>`
       : canMessage ? `<button class="pill pearl mp-main" data-mp="message">${MP_ICON.message}<span>Message</span></button>` : "";
