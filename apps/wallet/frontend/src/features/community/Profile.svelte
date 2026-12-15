@@ -39,6 +39,7 @@
 {#if !details}
   <div class="hero" class:mini>
     {#if mini}
+      {#if p.banner}<div class="reflect" aria-hidden="true"><Picture file={p.banner} load={f.picture}/></div>{/if}
       <div class="top">
         <div class="banner">{#if p.banner}<Picture file={p.banner} load={f.picture}/>{/if}</div>
         <div class="face look-seat"><Avatar name={p.name} file={p.picture} look={p.look} size={64} load={f.picture}/></div>
@@ -153,7 +154,12 @@
   .hero .actions { gap: 5px; }
   .actions .action { min-height: 30px; font-size: 12px; padding: 0 8px; }
   .joined { display: block; margin-top: 9px; }
-  .hero.mini { padding: 0 16px 16px; }
+  .hero.mini { padding: 0 16px 16px; position: relative; }
+  /* The banner mirrored below itself like a reflection in water, fading out
+     into the card so the text on top stays easy to read. */
+  .reflect { position: absolute; inset: 96px 0 0; z-index: 0; pointer-events: none; transform: scaleY(-1); opacity: .55;
+    -webkit-mask-image: linear-gradient(to top, #000, transparent 92%); mask-image: linear-gradient(to top, #000, transparent 92%); }
+  .hero.mini > :not(.reflect) { position: relative; z-index: 1; }
   .top { position: relative; margin: 0 -16px; padding-bottom: 32px; }
   .banner { height: 96px; overflow: hidden; background: linear-gradient(135deg, var(--selected), var(--panel)); }
   .face { position: absolute; left: 16px; bottom: 0; border-radius: 50%; box-shadow: 0 0 0 4px var(--rail); line-height: 0; }
