@@ -57,6 +57,12 @@
 .look-fx-neon, .look-fx-glitch, .look-fx-inferno, .look-fx-plasma, .look-fx-holo, .look-fx-starlight {
   --look-room: .5em; padding: var(--look-room); margin: calc(var(--look-room) * -1); background-origin: content-box; pointer-events: none; }
 .look-fx-neon { --look-room: 1.1em; }
+/* The same room, one level up. A glowing name's own padding spills past the
+   box that holds it, and a holder that crops (overflow hidden, for the ellipsis)
+   cut the light off at its sides. Any holder with a glowing name directly in it
+   gets room of its own, taken back with a negative margin so nothing moves. */
+:has(> :is(.look-fx-neon, .look-fx-glitch, .look-fx-inferno, .look-fx-plasma, .look-fx-holo, .look-fx-starlight)) {
+  padding-inline: 1.8em; margin-inline: -1.8em; padding-block: .8em; margin-block: -.8em; }
 
 /* Fonts for names, loaded only when someone wears one. One file each, so
    every weight maps to it rather than being faked. */
