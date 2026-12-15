@@ -1,5 +1,6 @@
-//! Local notifications contain no amounts, names or message bodies. The
-//! first observation after starting or changing accounts is a baseline.
+//! Local notifications for ORN and mining contain no amounts. Message
+//! notifications name who wrote and show the text, as 1.x did. The first
+//! observation after starting or changing accounts is a baseline.
 use crate::{
     Result,
     device::{self, Prefs},
@@ -8,7 +9,8 @@ use crate::{
 };
 use orien_ledger::Income;
 use orien_net::history::MAX_ENTRIES;
-use std::{collections::HashSet, sync::Mutex, time::Duration};
+use serde_json::Value;
+use std::{collections::{HashMap, HashSet}, sync::Mutex, time::Duration};
 use tauri::AppHandle;
 
 static OWNER: Mutex<Option<String>> = Mutex::new(None);
@@ -43,7 +45,7 @@ pub fn permission() -> Result<()> {
 }
 
 #[cfg(target_os = "macos")]
-fn notify(body: &str) {
+fn notify_system(_app: &AppHandle, title: &str, body: &str) {
     use objc2_foundation::{NSBundle, NSString};
     use objc2_user_notifications::{
         UNMutableNotificationContent, UNNotificationRequest, UNNotificationSound,
@@ -53,7 +55,7 @@ fn notify(body: &str) {
         return;
     }
     let content = UNMutableNotificationContent::new();
-    content.setTitle(&NSString::from_str("Orien Wallet"));
+    content.setTitle(&NSString::from_str(title));
     content.setBody(&NSString::from_str(body));
     content.setSound(Some(&UNNotificationSound::defaultSound()));
     let id = NSString::from_str(&format!("orien-{}", getrandom::u64().unwrap_or_default()));
@@ -67,9 +69,9 @@ pub fn permission() -> Result<()> {
     Err("permission")
 }
 #[cfg(target_os = "linux")]
-fn notify(body: &str) {
+fn notify_system(_app: &AppHandle, title: &str, body: &str) {
     // The desktop's own notifications (freedesktop), as 1.x on Linux.
-    let body = body.to_string();
+    let (title, body) = (title.to_string(), body.to_string());
     std::thread::spawn(move || {
         let Ok(bus) = zbus::blocking::Connection::session() else { return };
         let hints: std::collections::HashMap<&str, zbus::zvariant::Value> = std::collections::HashMap::new();
@@ -78,22 +80,73 @@ fn notify(body: &str) {
             "/org/freedesktop/Notifications",
             Some("org.freedesktop.Notifications"),
             "Notify",
-            &("Orien Wallet", 0u32, "network.orien.wallet", "Orien Wallet", body.as_str(), Vec::<&str>::new(), hints, -1i32),
+            &("Orien Wallet", 0u32, "network.orien.wallet", title.as_str(), body.as_str(), Vec::<&str>::new(), hints, -1i32),
         );
     });
 }
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
-fn notify(_: &str) {}
+#[cfg(windows)]
+fn notify_system(app: &AppHandle, title: &str, body: &str) {
+    use tauri_plugin_notification::NotificationExt;
+    let _ = app.notification().builder().title(title).body(body).show();
+}
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
+fn notify_system(_: &AppHandle, _: &str, _: &str) {}
 
-/// The app icon's badge: how many exchange orders need the person (none: no badge).
+/// Shows one system notification. Macs ask for permission once a run, off
+/// this thread (the system's question can wait on the person); answered
+/// already, the system doesn't ask again.
+fn notify_as(app: &AppHandle, title: &str, body: &str) {
+    #[cfg(target_os = "macos")]
+    if !ASKED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        let (app, title, body) = (app.clone(), title.to_string(), body.to_string());
+        std::thread::spawn(move || {
+            let _ = permission();
+            notify_system(&app, &title, &body);
+        });
+        return;
+    }
+    notify_system(app, title, body);
+}
+
+fn notify(app: &AppHandle, body: &str) {
+    notify_as(app, "Orien Wallet", body);
+}
+
+/// The number on the Dock or taskbar icon: exchange orders that need the
+/// person plus unread direct and group messages, as 1.x showed.
 #[cfg(mobile)]
 pub fn badge(_app: &AppHandle, _count: usize) {}
+#[cfg(mobile)]
+fn badge_messages(_app: &AppHandle, _count: usize) {}
 
 #[cfg(desktop)]
+static ORDERS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+#[cfg(desktop)]
+static UNREAD: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// How many exchange orders need the person.
+#[cfg(desktop)]
 pub fn badge(app: &AppHandle, count: usize) {
+    use std::sync::atomic::Ordering::Relaxed;
+    let before = ORDERS.swap(count, Relaxed) + UNREAD.load(Relaxed);
+    show_badge(app, before);
+}
+
+#[cfg(desktop)]
+fn badge_messages(app: &AppHandle, count: usize) {
+    use std::sync::atomic::Ordering::Relaxed;
+    let before = ORDERS.load(Relaxed) + UNREAD.swap(count, Relaxed);
+    show_badge(app, before);
+}
+
+#[cfg(desktop)]
+fn show_badge(app: &AppHandle, before: usize) {
+    use std::sync::atomic::Ordering::Relaxed;
     use tauri::Manager;
-    static LAST: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let before = LAST.swap(count, std::sync::atomic::Ordering::Relaxed);
+    let count = ORDERS.load(Relaxed) + UNREAD.load(Relaxed);
+    if count == before {
+        return;
+    }
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.set_badge_count((count > 0).then_some(count as i64));
         // Windows has no number on the taskbar button: it flashes instead
@@ -108,6 +161,7 @@ pub fn badge(app: &AppHandle, count: usize) {
     }
 }
 
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 static ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Tells the person something about their exchange orders, as 1.x did:
@@ -122,38 +176,14 @@ pub fn tell(app: &AppHandle, body: &str) {
         #[cfg(mobile)]
         let _ = window;
     }
-    #[cfg(target_os = "macos")]
-    {
-        // Asked once a run, off this thread (the system's question can wait
-        // on the person); answered already, the system doesn't ask again.
-        if !ASKED.swap(true, std::sync::atomic::Ordering::Relaxed) {
-            let body = body.to_string();
-            std::thread::spawn(move || {
-                let _ = permission();
-                notify(&body);
-            });
-        } else {
-            notify(body);
-        }
-    }
-    #[cfg(windows)]
-    {
-        use tauri_plugin_notification::NotificationExt;
-        let _ = ASKED.swap(true, std::sync::atomic::Ordering::Relaxed);
-        let _ = app.notification().builder().title("Orien Wallet").body(body).show();
-    }
-    #[cfg(target_os = "linux")]
-    {
-        let _ = ASKED.swap(true, std::sync::atomic::Ordering::Relaxed);
-        notify(body);
-    }
-    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
-    let _ = (body, &ASKED);
+    notify(app, body);
 }
 
 #[derive(Default)]
 struct Watch {
-    social: Option<(u64, u64, u64)>,
+    social: Option<(u64, u64)>,
+    /// The newest message already told about, per direct chat (false) and group (true).
+    heard: HashMap<(bool, u64), u64>,
     owner: String,
     epoch: Option<u64>,
     payments: HashSet<(u64, String)>,
@@ -162,31 +192,88 @@ struct Watch {
 
 impl Watch {
     fn network(&mut self, app: &AppHandle, prefs: Prefs) -> Result<()> {
-        if !(prefs.messages || prefs.community) {
-            self.social = None;
-            return Ok(());
-        }
         let network = Network::new(app)?;
         if !network.signed_in() {
             self.social = None;
+            self.heard.clear();
+            badge_messages(app, 0);
             return Ok(());
         }
         let me = network.get("me")?;
         let id = me["account"]["id"].as_u64().ok_or("unavailable")?;
-        let unread = me["unread"]
-            .as_u64()
-            .unwrap_or_default()
-            .saturating_add(me["group_unread"].as_u64().unwrap_or_default());
+        let unread = me["unread"].as_u64().unwrap_or_default();
+        let groups = me["group_unread"].as_u64().unwrap_or_default();
         let notices = me["notices"].as_u64().unwrap_or_default();
+        badge_messages(app, unread.saturating_add(groups) as usize);
         let saved = device::prefs(app)?;
-        if let Some((old, messages, community)) = self.social.replace((id, unread, notices))
-            && old == id
-        {
-            if prefs.messages && saved.messages && unread > messages {
-                notify("You have new messages.");
+        let (old, community) = match self.social.replace((id, notices)) {
+            Some((old, community)) if old == id => (true, community),
+            _ => (false, 0),
+        };
+        if !old {
+            self.heard.clear();
+        }
+        if prefs.community && saved.community && old && notices > community {
+            notify(app, "New activity in Community.");
+        }
+        if !prefs.messages {
+            self.heard.clear();
+            return Ok(());
+        }
+        // The first look only learns what is already there. After that each
+        // chat with something new says who wrote and what, once.
+        let mut fresh = Vec::new();
+        let mut seen = |key: (bool, u64), last: &Value, from: String, body: String| {
+            let Some(last_id) = last["id"].as_u64() else { return };
+            if self.heard.insert(key, last_id).is_some_and(|before| before >= last_id) || !old {
+                return;
             }
-            if prefs.community && saved.community && notices > community {
-                notify("New activity in Community.");
+            fresh.push((from, body));
+        };
+        if unread > 0 || !old {
+            for c in network.get("conversations")?["conversations"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|c| c["unread"] == true)
+            {
+                let last = &c["last"];
+                let what = match last["kind"].as_str() {
+                    Some("request") => format!("asks you to pay {} ORN", orn(&last["amount"])),
+                    Some("paid") => format!("says they paid {} ORN", orn(&last["amount"])),
+                    Some("envelope") => "sent you a red envelope".to_string(),
+                    Some("gif") => "sent you a GIF".to_string(),
+                    Some("photo") => "sent you a photo".to_string(),
+                    _ => last["body"].as_str().unwrap_or_default().to_string(),
+                };
+                seen((false, c["id"].as_u64().unwrap_or_default()), last,
+                    c["with_name"].as_str().unwrap_or("Orien Wallet").to_string(), what);
+            }
+        }
+        if groups > 0 || !old {
+            // A group chat may be off for this account (not-found): not an error.
+            if let Ok(list) = network.get("groups") {
+                for g in list["groups"].as_array().into_iter().flatten().filter(|g| g["unread"] == true) {
+                    let last = &g["last"];
+                    let who = last["author"]["name"].as_str();
+                    let what = match last["kind"].as_str() {
+                        Some("gif") => "sent a GIF",
+                        Some("photo") => "sent a photo",
+                        _ => last["body"].as_str().unwrap_or_default(),
+                    };
+                    let body = match who {
+                        Some(who) => format!("{who}: {what}"),
+                        None => what.to_string(),
+                    };
+                    seen((true, g["id"].as_u64().unwrap_or_default()), last,
+                        g["name"].as_str().unwrap_or("Group chat").to_string(), body);
+                }
+            }
+        }
+        // Looking at the app already shows what is new.
+        if saved.messages && !watching(app) {
+            for (from, body) in fresh {
+                notify_as(app, &from, &clip(&body));
             }
         }
         Ok(())
@@ -255,10 +342,10 @@ impl Watch {
             let saved = device::prefs(app)?;
             if !baseline {
                 if prefs.received && saved.received && !payments.is_subset(&self.payments) {
-                    notify("You received ORN.");
+                    notify(app, "You received ORN.");
                 }
                 if prefs.mining && saved.mining && !rewards.is_subset(&self.rewards) {
-                    notify("You earned a mining reward.");
+                    notify(app, "You earned a mining reward.");
                 }
             } else {
                 self.payments.clear();
@@ -278,15 +365,49 @@ impl Watch {
     }
 }
 
+/// Whether the person is looking at the wallet right now.
+fn watching(app: &AppHandle) -> bool {
+    use tauri::Manager;
+    #[cfg(desktop)]
+    return app.get_webview_window("main").is_some_and(|w| {
+        w.is_focused().unwrap_or(false) && w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false)
+    });
+    #[cfg(mobile)]
+    return {
+        let _ = app;
+        true
+    };
+}
+
+fn orn(amount: &Value) -> String {
+    amount.as_u64().map_or_else(|| amount.to_string(), |a| a.to_string())
+}
+
+/// One line of a message, short enough for a notification.
+fn clip(text: &str) -> String {
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if text.chars().count() > 120 {
+        format!("{}…", text.chars().take(117).collect::<String>())
+    } else {
+        text
+    }
+}
+
 pub fn start(app: AppHandle) {
     std::thread::spawn(move || {
         let mut watch = Watch::default();
+        let mut tick = 0u32;
         loop {
             if let Ok(options) = device::prefs(&app) {
+                // Messages and the count on the icon every 10 seconds, the
+                // heavier payment history every 30.
                 let _ = watch.network(&app, options);
-                let _ = watch.history(&app, options);
+                if tick % 3 == 0 {
+                    let _ = watch.history(&app, options);
+                }
             }
-            std::thread::sleep(Duration::from_secs(30));
+            tick = tick.wrapping_add(1);
+            std::thread::sleep(Duration::from_secs(10));
         }
     });
 }
