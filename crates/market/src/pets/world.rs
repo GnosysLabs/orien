@@ -85,8 +85,9 @@ fn neighborhood(store: &Store, viewer: i64, requested: Option<u32>) -> Result<Va
              UNION SELECT blocker FROM blocks WHERE blocked=?1
              UNION SELECT blocked FROM blocks WHERE blocker=?1
          )
-         SELECT h.plot, p.owner, a.name, p.seed, p.fed_days
+         SELECT h.plot, p.owner, a.name, p.seed, p.fed_days, owner.name, owner.picture
          FROM orien_homes h JOIN pets p ON p.owner=h.owner
+         JOIN accounts owner ON owner.id=p.owner
          LEFT JOIN accounts a ON a.id=p.account
          WHERE h.plot>?2 AND h.plot<=?3
            AND NOT EXISTS (SELECT 1 FROM hidden WHERE id=p.owner OR id=p.account)
@@ -99,6 +100,11 @@ fn neighborhood(store: &Store, viewer: i64, requested: Option<u32>) -> Result<Va
         residents.push(json!({
             "plot": row.get::<_, i64>(0)?,
             "name": row.get::<_, Option<String>>(2)?,
+            "owner": {
+                "name": row.get::<_, String>(5)?,
+                "picture": row.get::<_, Option<String>>(6)?,
+                "look": store.look(owner)?,
+            },
             "seed": row.get::<_, i64>(3)?,
             "stage": stage(row.get(4)?).0,
             "outfit": store.outfit(owner)?,
@@ -128,16 +134,26 @@ mod tests {
         let initial = neighborhood(&store, sam, None).unwrap();
         assert_eq!(initial["mine"], 2);
         assert_eq!(initial["residents"][0]["name"], "maya_pet");
-        assert_eq!(initial["residents"][0].as_object().unwrap().len(), 5);
+        assert_eq!(initial["residents"][0]["owner"]["name"], "maya");
+        assert_eq!(initial["residents"][0].as_object().unwrap().len(), 6);
         store
             .db
             .execute("INSERT INTO shop_free(account) VALUES (?1)", [maya])
             .unwrap();
         store.shop_wear(maya, "hat", Some("hat-crown")).unwrap();
+        store
+            .shop_wear(maya, "frame", Some("frame-aurora"))
+            .unwrap();
+        store.shop_wear(maya, "name", Some("name-aurora")).unwrap();
+        store.set_picture(maya, "portrait.jpg").unwrap();
         store.pet_name(maya, "sunbeam", 123).unwrap();
         let after = neighborhood(&store, sam, None).unwrap();
         let pet = &after["residents"][0];
         assert_eq!(pet["name"], "sunbeam");
+        assert_eq!(
+            pet["owner"],
+            json!({"name":"maya", "picture":"portrait.jpg", "look":{"frame":"frame-aurora","name":"name-aurora"}})
+        );
         assert_eq!(pet["plot"], 1);
         assert_eq!(pet["outfit"], json!({"hat":"hat-crown"}));
         assert_eq!(
