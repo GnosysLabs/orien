@@ -186,7 +186,7 @@ export const items: Item[] = [
   wears('back', 'jetpack', 'Jetpack', 'Magic', 450), wears('back', 'feathers', 'Feather wings', 'Magic', 500),
   wears('aura', 'notes', 'Music notes', 'Everyday', 250), wears('aura', 'hearts', 'Orbiting hearts', 'Everyday', 250),
   wears('aura', 'sparkles', 'Sparkles', 'Magic', 300), wears('aura', 'moon', 'Pet moon', 'Magic', 350),
-  wears('aura', 'blocks', 'Chain blocks', 'Magic', 400), wears('aura', 'sunrays', 'Sun rays', 'Magic', 600),
+  wears('aura', 'blocks', 'Chain blocks', 'Magic', 400),
 ];
 export const byId = new Map(items.map(item => [item.id, item]));
 /** The shop's tabs: names gather colour, font and size. */

@@ -41,7 +41,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   room.messages.push(question,
     { ...message(orienBot, 1, 'Every checkpoint, about once an hour. Your share shows in Mining as soon as it lands.'), reply_to: { id: question.id, body: question.body, author_name: 'river' } });
   // Someone's Orien answering in the group chat when @mentioned.
-  const biscuit: Person = { id: 40, name: 'Biscuit', pet: { seed: 2718, stage: 'Local', owner: 'jules', outfit: { hat: 'hat-party', face: 'face-shades' } } };
+  const biscuit: Person = { id: 40, name: 'Biscuit', pet: { seed: 2718, stage: 'Local', owner: 'jules', outfit: { hat: 'hat-party', face: 'face-shades', back: 'back-feathers', aura: 'aura-moon' } } };
   const asked = { ...message(people[3]!, 1, '@Biscuit settle this, mountains or beach?'), mentions: [biscuit] };
   room.messages.push(asked,
     { ...message(biscuit, 1, 'Beach, obviously. Mountains are just beaches that forgot the water.'), reply_to: { id: asked.id, body: asked.body, author_name: 'jules' } });

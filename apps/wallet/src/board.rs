@@ -229,9 +229,15 @@ fn slow_agent() -> ureq::Agent {
 /// Asks the board, sending the session cookie and keeping any renewed one.
 fn call(dir: &Path, method: &str, path: &str, body: Option<Value>) -> Result<Value, Failed> {
     let mut saved = load(dir);
-    // An AI Support answer is written while the person waits, up to a
-    // minute; a problem report's screenshots are sent, then each checked.
-    let agent = if path.starts_with("/support") || path.starts_with("/app-reports") { slow_agent() } else { agent() };
+    // AI support and pet replies can take a minute. Reports also need
+    // time to upload and check screenshots.
+    let agent = if path.starts_with("/support") || path.starts_with("/app-reports")
+        || (method == "POST" && matches!(path, "/pets/messages" | "/pets/name" | "/pets/feed"))
+    {
+        slow_agent()
+    } else {
+        agent()
+    };
     let mut request = agent.request(method, &format!("{}/api/market{path}", base()));
     if let Some(cookie) = &saved.cookie {
         request = request.set("Cookie", &format!("{COOKIE}={cookie}"));
@@ -1018,10 +1024,18 @@ pub fn listings(dir: &Path, category: &str, text: &str, offset: u32) -> Result<V
     market_get(dir, "/listings", &[("category", category), ("q", text.trim()), ("offset", &offset)])
 }
 
-/// A signed-in Market call for the Market screens: listings, messages and
-/// reports only, so the page can't reach anything else with the cookie.
+/// Allow only the Market routes used by the wallet with its session cookie.
 pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
     let number = |prefix: &str| path.strip_prefix(prefix).is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()));
+    // Only the owner's pet, its chat, orders and memories. Query parameters
+    // are for the reader's language, local day, read marker and pagination.
+    let pets = match method {
+        "GET" => path == "/pets/summary" || matches!(path.split('?').next(), Some("/pets/me" | "/pets/messages")),
+        "POST" => matches!(path, "/pets/messages" | "/pets/name" | "/pets/feed" | "/pets/orders" | "/pets/forget")
+            || number("/pets/orders/"),
+        "DELETE" => number("/pets/facts/"),
+        _ => false,
+    };
     // The Rays shop and cash-out, exactly the calls the shop makes. The
     // Market checks every item, price and wallet again on its side.
     let shop = (path == "/me/shop" && method == "GET")
@@ -1031,6 +1045,7 @@ pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) ->
     if ((path == "/me/referrals" || path == "/me/wheel") && matches!(method, "GET" | "POST"))
         || (path == "/me/rays" && method == "GET")
         || shop
+        || pets
         || (path == "/me/wallet/sol-devnet" && method == "DELETE")
     {
         if load(dir).cookie.is_none() {

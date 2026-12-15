@@ -28,3 +28,33 @@
 :where(.v1-addon-host) .face { width: auto; height: auto; overflow: visible; display: block; background: none; color: inherit; font-size: inherit; font-weight: inherit; place-items: normal; }
 :where(.v1-addon-host) .face img { position: static; inset: auto; }
 :where(.v1-addon-host) .bubble { max-width: none; align-self: auto; font-size: inherit; line-height: inherit; }
+
+/* The old app's full-width primary button would squeeze the name field
+   and the wardrobe's Reset button out of their rows. */
+.v1-addon-host .pet-host .pet .primary { width: auto; height: auto; min-width: 0; margin: 0; flex-shrink: 0; }
+.v1-addon-host .pet-host .pet .name input { width: 0; padding: 8px 0; border: none; background: transparent; }
+.v1-addon-host .pet-host .pet .center { padding: 16px 20px; }
+.v1-addon-host .pet-host .pet .adopt .primary { width: min(100%, 430px); }
+.v1-addon-host .pet-host .pet .adopt .creature { width: min(170px, 19vh) !important; height: min(212.5px, 23.75vh) !important; }
+.v1-addon-host .pet-host .pet .facts { margin: 2px 0; }
+.v1-addon-host .pet-host .pet .facts li { padding: 9px 0; }
+.v1-addon-host .pet-host .hero span:not(.creature) { align-self: center; }
+@media (max-height: 700px) {
+  .v1-addon-host .pet-host .pet .center { gap: 8px; }
+  .v1-addon-host .pet-host .pet .facts li { padding: 7px 0; }
+}
+
+/* On a narrow screen keep both payment choices and the full price visible. */
+@media (max-width: 520px) {
+  .v1-addon-host .pet-host .dress .mirror { padding: 10px 0 10px 8px; align-self: start; }
+  .v1-addon-host .pet-host .dress .mirror .creature { width: 30vw !important; height: 31.5vw !important; }
+  .v1-addon-host .pet-host .dress .checkout { margin-block: auto; padding: 12px; gap: 6px; }
+  .v1-addon-host .pet-host .dress .change { gap: 6px; }
+  .v1-addon-host .pet-host .dress .change .slot { display: none; }
+  .v1-addon-host .pet-host .dress .pay { margin-inline: -6px; }
+  .v1-addon-host .pet-host .dress .pay button { padding: 8px 4px; gap: 4px; }
+  .v1-addon-host .pet-host .dress .pay b { font-size: 12px; }
+  .v1-addon-host .pet-host .dress .buttons { flex-wrap: wrap; gap: 4px; }
+  .v1-addon-host .pet-host .dress .buttons .primary { flex: 1 0 auto; max-width: 100%; white-space: normal; padding: 6px 10px; }
+  .v1-addon-host .pet-host .dress .buttons .action:not(.primary) { flex: 1 0 auto; }
+}

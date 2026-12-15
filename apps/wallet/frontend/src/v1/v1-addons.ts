@@ -1,4 +1,4 @@
-// Wallet 1.x's bridge to the Rays shop and its looks. Built as one plain
+// Wallet 1.x's bridge to pets, the Rays shop and its looks. Built as one plain
 // script (v2-addons.js) and loaded by ui/index.html before the old app's own
 // script, so the 1.x UI can draw the same items without becoming Wallet 2.0.
 import './v1-addons.css';
@@ -6,6 +6,8 @@ import './shop-base.css';
 import { mount, unmount } from 'svelte';
 import V1Shop from './V1Shop.svelte';
 import Hosted from './Hosted.svelte';
+import Orien from '../features/pets/Orien.svelte';
+import PetAvatar from '../features/pets/PetAvatar.svelte';
 import Emblem from '../features/looks/Emblem.svelte';
 import Effect from '../features/looks/Effect.svelte';
 import Rain from '../features/looks/Rain.svelte';
@@ -18,10 +20,11 @@ import type { Look, Person, Slot } from '../services/community';
 
 let shop: { host: HTMLElement; app: ReturnType<typeof mount> } | undefined;
 
-export function openShop(options: { gift?: Person; language?: string; onClose?: (worn: Look | null) => void } = {}) {
+export function openShop(options: { pet?: { changed: () => void }; gift?: Person; language?: string; onClose?: (worn: Look | null) => void } = {}) {
   if (shop) return;
   const host = document.createElement('div');
   host.className = 'orien v1-addon-host';
+  host.setAttribute('data-no-i18n', '');
   document.body.appendChild(host);
   const close = (worn: Look | null) => {
     if (!shop) return;
@@ -32,9 +35,20 @@ export function openShop(options: { gift?: Person; language?: string; onClose?: 
   };
   const app = mount(V1Shop, {
     target: host,
-    props: { gift: options.gift, language: options.language || 'en', close },
+    props: { pet: options.pet, gift: options.gift, language: options.language || 'en', close },
   });
   shop = { host, app };
+}
+
+export function back() {
+  const portrait = document.querySelector<HTMLDialogElement>('dialog[data-pet-portrait][open]');
+  if (portrait) { portrait.close(); return true; }
+  if (!shop) return false;
+  const find = (selector: string) => shop?.host.querySelector<HTMLButtonElement>(selector);
+  const button = find('.ask-card button[type=button]') ?? find('.layer .veil') ??
+    find('.pet > .heading [aria-pressed=true]') ?? find('.pet > .heading button') ?? find('header .back');
+  button?.click();
+  return true;
 }
 
 export function closeShop() {
@@ -87,6 +101,13 @@ const place = (target: HTMLElement, piece: any, props: Record<string, unknown>) 
 /** Mount the animated pieces in a freshly rendered piece of the 1.x UI,
  *  and fit its names (looks/fit.ts). */
 export function hydrate(root: ParentNode = document) {
+  for (const el of root.querySelectorAll<HTMLElement>('[data-v1-pet]:not([data-v1-mounted])')) {
+    el.dataset.v1Mounted = '1';
+    const pet = JSON.parse(el.dataset.v1Pet!);
+    const size = Number(el.dataset.size);
+    if (pet) place(el, PetAvatar, { pet, size, name: pet.name, standalone: !el.closest('button') });
+    else place(el, Orien, { size: size * .8, egg: 'still', close: true });
+  }
   if (root instanceof HTMLElement && root.dataset.fit) track(root);
   for (const el of root.querySelectorAll<HTMLElement>('[data-fit]')) track(el);
   for (const el of root.querySelectorAll<HTMLElement>('[data-v1-emblem]:not([data-v1-mounted])')) {
@@ -110,5 +131,5 @@ export function hydrate(root: ParentNode = document) {
 export { byId, items, slots, tabs, wear, type Item, type Look, type Slot };
 
 if (typeof window !== 'undefined') {
-  (window as any).OrienV1 = { openShop, closeShop, nameHtml, frameHtml, bubbleInfo, emblemHtml, effectHtml, rainHtml, hydrate, items, byId, slots, tabs, wear };
+  (window as any).OrienV1 = { openShop, closeShop, back, nameHtml, frameHtml, bubbleInfo, emblemHtml, effectHtml, rainHtml, hydrate, items, byId, slots, tabs, wear };
 }
