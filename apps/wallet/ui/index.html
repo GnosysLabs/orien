@@ -18718,7 +18718,7 @@
     chat.messages = []; chat.me = null;
     $("ch-askbox").hidden = true; $("ch-menu").hidden = true; $("ch-problem").hidden = true;
     await picReady(chat.conv.with_picture);
-    paintChat();
+    paintChat(true);
     show("chat");
     $("ch-text").focus();
   };
@@ -18842,7 +18842,7 @@
     chat.messages = []; chat.me = null;
     $("ch-askbox").hidden = true; $("ch-menu").hidden = true; $("ch-problem").hidden = true;
     await picReady(chat.conv.with_picture);
-    paintChat();
+    paintChat(true);
     show("chat");
     $("ch-text").focus();
   }
@@ -18960,7 +18960,7 @@
     const kept = chatCache.get(id);
     if (kept) {
       chat.conv = kept.conversation; chat.messages = kept.messages || []; chat.me = kept.me; chat.key = chatKey(kept); chat.typing = false;
-      paintChat();
+      paintChat(true);
       show("chat");
       $("ch-text").focus();
       refreshChat(false);
@@ -18985,7 +18985,7 @@
     const changed = force || key !== chat.key;
     chat.key = key;
     chat.conv = answer.conversation; chat.messages = answer.messages || []; chat.me = answer.me; chat.typing = !!answer.typing;
-    if (changed) paintChat();
+    if (changed) paintChat(force);
     typingSoon(chat.typing);
     // Reading it clears its unread mark.
     if (board.me && board.me.unread) invoke("board_me").then((me) => { board.me = me; paintUnread(); }).catch(() => {});
@@ -19021,7 +19021,11 @@
     const quote = q ? `<button class="rm-quote" data-dm-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc((!chat.orig.has(q.id) && dmTr(q.id)) || q.body || "")}</span></button>` : "";
     return `<div class="dm-msg${mine ? " mine" : ""}${plain ? "" : " dm-card"}" data-dm="${m.id}">${quote}<div class="dm-line">${html}${tools}</div>${chips ? `<div class="rm-reacts">${chips}</div>` : ""}</div>`;
   }
-  function paintChat() {
+  // toBottom: a conversation just opened, so start on its newest. Otherwise a
+  // repaint (they typed, reacted, edited) keeps the reader where they are and
+  // only follows to the bottom when they were already there.
+  function paintChat(toBottom) {
+    const logEl = $("ch-log"), stick = !!toBottom || logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 80, keepTop = logEl.scrollTop;
     const c = chat.conv, other = esc(c.with_name);
     const otherLook = lookFor({ id: c.with, name: c.with_name });
     $("ch-who").innerHTML = `${mkAvatar(c.with_name, c.with_picture, otherLook, 32)}<div class="mw0"><b>${lookName(c.with_name, otherLook)}${lookEmblem(otherLook, 14)}</b>${c.listing ? `<small>${c.buying ? "Seller" : "Buyer"}</small>` : ""}</div>`;
@@ -19091,7 +19095,7 @@
     if (chat.typing && !c.blocked) blocks.push(["typing", `<div class="dm-typing">${esc(c.with_name)} is typing<i></i><i></i><i></i></div>`]);
     paintLog($("ch-log"), blocks);
     hydrateLooks($("ch-log"));
-    $("ch-log").scrollTop = $("ch-log").scrollHeight;
+    logEl.scrollTop = stick ? logEl.scrollHeight : keepTop;
     const pw = document.getElementById("ch-pay-pw");
     if (pw) pw.focus();
     dmTranslate();
