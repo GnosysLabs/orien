@@ -1,7 +1,14 @@
 import type { CommunityClient, Results } from '../../services/community.ts';
 
 type Channel = Results['nexus_youtube'];
-type Entry = { channel?: Channel; checked: number; failed?: boolean };
+type Entry = { channel?: Channel; checked: number; failed?: string };
+
+export const updateWallet = 'This wallet version can’t load YouTube. Open the latest desktop build.';
+export function channelProblem(e: unknown) {
+  if (/unknown variant.*nexus_youtube|invalid args.*community_request/i.test(String(e))) return updateWallet;
+  if (e === 'invalid' || e === 'not-found') return 'Channel not found. Try its YouTube channel ID.';
+  return 'Couldn’t reach the YouTube feed. Try again in a moment.';
+}
 
 // Never send a user-supplied URL to the network. Native code only accepts IDs and handles.
 export function channelKey(text: string) {
@@ -42,8 +49,8 @@ export class Uploads {
       while (queue.length && active() && !document.hidden) {
         const id = queue.shift()!;
         try { await this.load(client, id); }
-        catch {
-          this.entries = { ...this.entries, [id]: { channel: this.entries[id]?.channel, checked: Date.now(), failed: true } };
+        catch (error) {
+          this.entries = { ...this.entries, [id]: { channel: this.entries[id]?.channel, checked: Date.now(), failed: channelProblem(error) } };
         }
       }
     };

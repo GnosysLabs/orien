@@ -5,7 +5,7 @@
   import X from '@lucide/svelte/icons/x';
   import ExternalLink from '@lucide/svelte/icons/external-link';
   import type { NexusSession } from './session.svelte.ts';
-  import { channelKey } from './uploads.svelte.ts';
+  import { channelKey, channelProblem, updateWallet } from './uploads.svelte.ts';
 
   let { session, full, playing, play, visit }: {
     session: NexusSession; full: boolean; playing: string;
@@ -15,6 +15,7 @@
   const ids = $derived(session.channels);
   const feeds = $derived(session.uploads.entries);
   const failures = $derived(ids.filter(id => feeds[id]?.failed));
+  const outdated = $derived(failures.some(id => feeds[id]?.failed === updateWallet));
   const videos = $derived(ids.flatMap(id => {
     const channel = feeds[id]?.channel;
     return channel ? channel.videos.filter(v => Number.isFinite(Date.parse(v.date)))
@@ -63,7 +64,7 @@
       input = '';
       filter = '';
     } catch (e) {
-      error = e === 'not-found' ? 'Channel not found. Try its YouTube channel ID.' : 'Couldn’t load this channel. Check the link or try again later.';
+      error = channelProblem(e);
     } finally { adding = false; }
   }
   function remove(id: string) {
@@ -113,14 +114,14 @@
     </div>
   {/if}
 {/if}
-{#if failures.length}
+{#if failures.length && !error}
   <div class="warning">
-    <small>{failures.some(id => feeds[id]?.channel) ? 'Some uploads may be out of date' : 'Channel feed unavailable'}</small>
-    {#if full}<button class="action" onclick={() => retry++}>Retry</button>{/if}
+    <span>{outdated ? updateWallet : failures.some(id => feeds[id]?.channel) ? 'Some uploads may be out of date' : 'Channel feed unavailable'}</span>
+    {#if full && !outdated}<button class="action" onclick={() => retry++}>Retry</button>{/if}
   </div>
 {/if}
 {#if !ids.length}
-  <p>{full ? 'Enter a channel above to see new uploads here.' : 'Open YouTube to follow a channel.'}</p>
+  {#if !error && !adding}<p>{full ? 'Enter a channel above to see new uploads here.' : 'Open YouTube to follow a channel.'}</p>{/if}
 {:else if videos.length}
   <div class="uploads" class:expanded={full}>
     {#each (full ? videos.filter(v => !filter || v.channel === filter) : videos.slice(0,3)) as video (video.id)}
