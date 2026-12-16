@@ -1,5 +1,5 @@
 export const trackers = {
-  orn: ['ORN market', 'ORIEN', 'ORIEN Exchange', 'Latest trade, bid, ask and 24h volume'],
+  orn: ['ORN market', 'ORIEN', 'Xendris or ORIEN Exchange', 'Latest trade, bid, ask and 24h volume'],
   watch: ['Watchlist', 'Markets', 'CoinLore', 'Prices and seven-day trends for your stars'],
   top: ['Top coins', 'Markets', 'CoinLore', 'Top 100 by market cap'],
   alerts: ['Price alerts', 'Markets', 'CoinLore', 'Up to three desktop price alerts'],
@@ -15,7 +15,9 @@ export const trackers = {
 export type Tile = keyof typeof trackers;
 export const tiles = Object.keys(trackers) as Tile[];
 export type Alert = { coin: number; above: boolean; usd: number; fired: boolean };
+export type OrnSource = 'xendris' | 'orien';
 export type NexusBoard = {
+  orn_source?: OrnSource;
   tiles: Tile[]; stars: number[]; alerts: Alert[]; cities: string[]; clocks: string[]; fahrenheit: boolean;
 };
 export function defaults(): NexusBoard {
@@ -38,6 +40,8 @@ export type Story = { title: string; date: string; url: string };
 export type Forecast = [string, number, string][];
 export type Feed<T> = { data: T | null; at: number; loading: boolean; stale: boolean };
 export type Feeds = {
+  xendris?: Feed<{ last: number; bid: number | null; ask: number | null; volume: number | null; change: number | null }>;
+  xendris_trades?: Feed<{ time: number; price: number; orn: number }[]>;
   markets?: Feed<{ coins: Coin[]; synced: string }>;
   cities?: [string, string][];
   weather?: Record<string, Feed<Forecast>>;

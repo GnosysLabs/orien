@@ -16,6 +16,7 @@ function restore(key: string): Saved {
 // when the page is closed. A failed upload stays local until reconciliation.
 export class NexusSession {
   board = $state.raw<NexusBoard>(defaults());
+  source = $derived(this.board.orn_source ?? 'xendris');
   feeds = $state.raw<Feeds>({});
   state = $state<'local' | 'loading' | 'synced' | 'pending' | 'conflict'>('local');
   offline = $state(false);
@@ -113,7 +114,7 @@ export class NexusSession {
       return;
     }
     const has = (kind: NexusBoard['tiles'][number]) => this.board.tiles.includes(kind);
-    const markets = alertOnly || showMarkets || has('top') || has('watch') || has('alerts') || this.board.alerts.some(a => !a.fired);
+    const markets = this.source === 'xendris' || alertOnly || showMarkets || has('top') || has('watch') || has('alerts') || this.board.alerts.some(a => !a.fired);
     const cities = !alertOnly && has('weather') ? this.board.cities : [];
     const news = !alertOnly && has('crypto');
     if (!markets && !news && !cities.length && this.feeds.cities) return;
@@ -125,7 +126,9 @@ export class NexusSession {
       this.feeds = { ...this.feeds, ...feeds };
       this.offline = false;
       const loading = [feeds.markets, feeds.bitcoin, feeds.ethereum, ...Object.values(feeds.weather ?? {})];
-      if (this.active && loading.some(feed => feed?.loading && !feed.data)) {
+      const waitingForOrn = this.source === 'xendris' && [feeds.xendris, feeds.xendris_trades]
+        .some(feed => feed?.loading && !feed.data);
+      if (this.active && (waitingForOrn || loading.some(feed => feed?.loading && !feed.data))) {
         clearTimeout(this.retry);
         this.retry = setTimeout(() => void this.refresh(false, showMarkets), 2500);
       }

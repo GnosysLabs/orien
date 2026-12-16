@@ -4,6 +4,20 @@
 
 <script lang="ts">
   import { onMount, tick, untrack, type Snippet } from 'svelte';
+  import Chart from '@lucide/svelte/icons/chart-line';
+  import Star from '@lucide/svelte/icons/star';
+  import TrendingUp from '@lucide/svelte/icons/trending-up';
+  import Bell from '@lucide/svelte/icons/bell';
+  import Network from '@lucide/svelte/icons/network';
+  import Pickaxe from '@lucide/svelte/icons/pickaxe';
+  import Layers from '@lucide/svelte/icons/layers';
+  import Sun from '@lucide/svelte/icons/sun';
+  import Weather from '@lucide/svelte/icons/cloud-sun';
+  import Newspaper from '@lucide/svelte/icons/newspaper';
+  import Radio from '@lucide/svelte/icons/radio';
+  import Globe from '@lucide/svelte/icons/globe';
+  import Search from '@lucide/svelte/icons/search';
+  import Check from '@lucide/svelte/icons/check';
   import Dashboard from '@lucide/svelte/icons/layout-dashboard';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import ArrowRight from '@lucide/svelte/icons/arrow-right';
@@ -22,6 +36,8 @@
   import type { ExchangeSession } from '../exchange/session.svelte.ts';
   import { move, tiles, trackers, type Tile, type Story } from './board.ts';
   import type { NexusSession } from './session.svelte.ts';
+  import Dropdown from '../../components/Dropdown.svelte';
+  import OrnMarket from './OrnMarket.svelte';
   import Markets from './Markets.svelte';
   import Cities from './Cities.svelte';
   import Orien from './Orien.svelte';
@@ -46,6 +62,14 @@
   let scroller = $state<HTMLElement>();
   const board = $derived(session.board);
   const feeds = $derived(session.feeds);
+  const sources = [
+    { value: 'xendris', label: 'Xendris · ORN/USDT' },
+    { value: 'orien', label: 'ORIEN Exchange · ORN/SOL' },
+  ] as const;
+  const icons = {
+    orn: Chart, watch: Star, top: TrendingUp, alerts: Bell, network: Network, mining: Pickaxe,
+    staking: Layers, rays: Sun, weather: Weather, crypto: Newspaper, news: Radio, clocks: Globe,
+  };
   const categories = ['All', ...new Set(tiles.map(t => trackers[t][1]))];
   const filtered = $derived(tiles.filter(t => (family === 'All' || trackers[t][1] === family) &&
     trackers[t].join(' ').toLowerCase().includes(query.trim().toLowerCase())));
@@ -120,7 +144,7 @@
       void refresh();
     }
   }
-  const selected = $derived(board.tiles.join() + board.cities.join());
+  const selected = $derived(board.tiles.join() + board.cities.join() + session.source);
   $effect(() => {
     if (!settings.hidden && selected && screen !== 'add') untrack(() => void refresh());
   });
@@ -137,8 +161,19 @@
   });
 </script>
 
+{#snippet sourcePicker()}
+  <div class="source">
+    <Dropdown label="ORN market source" variant="compact" value={session.source} options={sources}
+      text={session.source === 'xendris' ? 'Xendris' : 'ORIEN Exchange'}
+      onchange={orn_source => session.update({orn_source})}/>
+  </div>
+{/snippet}
+
 {#snippet content(tile:Tile, full:boolean)}
-  {#if tile === 'watch' || tile === 'top' || tile === 'alerts'}
+  {#if tile === 'orn'}
+    {#if full}<div class="tools"><b>Price source</b>{@render sourcePicker()}</div>{/if}
+    <OrnMarket {session} {now} {full} {exchange} exchanges={controls?.exchanges} {open}/>
+  {:else if tile === 'watch' || tile === 'top' || tile === 'alerts'}
     <Markets {session} kind={tile} {now} {full} {go} rates={exchange?.rates ?? {}} currency={exchange?.money ?? 'usd'}/>
   {:else if tile === 'weather' || tile === 'clocks'}
     <Cities {session} {full} {now} weather={tile === 'weather'}/>
@@ -146,8 +181,8 @@
     {@const list = tile === 'news' ? news : crypto}
     {#each list.slice(0,full ? 30 : 3) as item}
       {#snippet story()}
-        <div><b>{item.title}</b><small>{publisher(item.url)}</small></div>
-        <small>{new Date(item.date).toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'})}</small>
+        <b title={item.title}>{item.title}</b>
+        <small>{publisher(item.url)}<span aria-hidden="true">·</span><time datetime={item.date}>{new Date(item.date).toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'})}</time></small>
       {/snippet}
       {#if full}<button class="line story" onclick={() => visit(item.url)}>{@render story()}</button>
       {:else}<div class="line story">{@render story()}</div>{/if}
@@ -158,7 +193,7 @@
       {/each}
     {/if}
   {:else}
-    <Orien kind={tile} {now} {full} {overview} {snapshot} {exchange} {miner} {rays} {open} signedIn={!!session.viewer}/>
+    <Orien kind={tile} {now} {full} {overview} {snapshot} {miner} {rays} {open} signedIn={!!session.viewer}/>
   {/if}
 {/snippet}
 
@@ -170,9 +205,9 @@
     <ChevronRight size={13}/><b>{screen === 'board' ? 'My board' : screen === 'add' ? 'Add tracker' : trackers[screen][0]}</b>
     <div class="drag" data-tauri-drag-region></div>
     {#if !settings.hidden && (screen === 'board' || screen === 'add')}
-      <small>{board.tiles.length} {board.tiles.length === 1 ? 'tracker' : 'trackers'}</small>
-      <button class="action" onclick={() => { const edit = !editing; home(); editing = edit; }}><Pencil size={13}/>{editing ? 'Done' : 'Edit board'}</button>
-      {#if screen === 'board' && !editing}<button class="primary" onclick={() => go('add')}><Plus size={14}/>Add tracker</button>{/if}
+      <small class="count">{board.tiles.length} {board.tiles.length === 1 ? 'tracker' : 'trackers'}</small>
+      <button class="action" onclick={() => { const edit = !editing; home(); editing = edit; }}>{#if editing}<Check size={15}/>Done{:else}<Pencil size={14}/>Edit board{/if}</button>
+      {#if screen === 'board' && !editing}<button class="action primary" onclick={() => go('add')}><Plus size={16}/>Add tracker</button>{/if}
     {/if}
     {@render banner?.(false)}
   </header>
@@ -188,7 +223,8 @@
       {#if screen === 'board'}
         <div class="grid">
           {#each board.tiles as tile, i (tile)}
-            <section class="tile" class:editing class:dragging={dragged === i}
+            {@const Icon = icons[tile]}
+            <section class="tile" data-tracker={tile} class:editing class:dragging={dragged === i}
               style:--span={span(i,board.tiles.length)}
               draggable={editing && i > 0} aria-label={trackers[tile][0]}
               ondragstart={e => { dragged = i; e.dataTransfer?.setData('text/plain',tile); }}
@@ -207,26 +243,30 @@
                     </div>
                   {/if}
                 {:else}
-                  <button class="cover" onclick={() => go(tile)}>{trackers[tile][0]} <ChevronRight size={13}/></button>
-                  <small>{trackers[tile][2]}</small>
+                  <button class="cover" onclick={() => go(tile)}>
+                    <Icon size={16}/>{trackers[tile][0]}<ChevronRight size={15}/>
+                  </button>
+                  {#if tile === 'orn'}{@render sourcePicker()}{/if}
                 {/if}
               </div>
-              <div inert={editing}>{@render content(tile,false)}</div>
+              <div class="tile-body" inert={editing}>{@render content(tile,false)}</div>
             </section>
           {/each}
         </div>
       {:else if screen === 'add'}
         <div class="catalog">
           <div class="tools">
-            {#each categories as name}<button class:chosen={family===name} onclick={() => family=name}>{name}</button>{/each}
-            <input aria-label="Search trackers" placeholder="Search trackers" bind:value={query}/>
+            {#each categories as name}<button aria-pressed={family===name} class:chosen={family===name} onclick={() => family=name}>{name}</button>{/each}
+            <label class="search"><Search size={15}/><input type="search" aria-label="Search trackers" placeholder="Search trackers" bind:value={query}/></label>
           </div>
           {#each filtered as tile}
+            {@const Icon = icons[tile]}
             <div class="line">
+              <Icon size={18}/>
               <div><b>{trackers[tile][0]}</b><small>{trackers[tile][3]}</small></div>
               <small>{trackers[tile][2]}</small>
               {#if board.tiles.includes(tile)}
-                <button class="on" onclick={() => go(tile)}>On board <ChevronRight size={13}/></button>
+                <button class="on" onclick={() => go(tile)}><Check size={14}/>On board</button>
               {:else}
                 <button class="action" aria-label={'Add ' + trackers[tile][0]} onclick={() => add(tile)}><Plus size={14}/> Add</button>
               {/if}
@@ -237,7 +277,7 @@
         {#key screen}<section class="detail">{@render content(screen,true)}</section>{/key}
       {/if}
       <footer>
-        <span>{session.state === 'synced' ? 'Synced' : session.state === 'pending' ? 'Saving…' : session.state === 'loading' ? 'Syncing…' : 'On this device'}</span>
+        <span class="sync" class:synced={session.state === 'synced'}>{session.state === 'synced' ? 'Synced' : session.state === 'pending' ? 'Saving…' : session.state === 'loading' ? 'Syncing…' : 'On this device'}</span>
         {#if session.viewer && session.state === 'local'}<button onclick={() => session.sync()}>Retry sync</button>{/if}
         {#if session.offline || readError}<button onclick={refresh}>Some feeds unavailable · Retry</button>{/if}
         <div class="drag"></div>

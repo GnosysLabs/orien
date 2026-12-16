@@ -1,5 +1,6 @@
 <script lang="ts">
   import Mark from '../../components/Mark.svelte';
+  import Search from '@lucide/svelte/icons/search';
   import Star from '@lucide/svelte/icons/star';
   import Bell from '@lucide/svelte/icons/bell';
   import X from '@lucide/svelte/icons/x';
@@ -82,9 +83,9 @@
   </div>
   <div class="tools">
     {#each ['watch','top','alerts'] as tab}
-      <button class:chosen={kind === tab} onclick={() => go(tab as typeof kind)}>{tab === 'watch' ? 'Watchlist' : tab === 'top' ? 'Top coins' : 'Price alerts'}</button>
+      <button aria-pressed={kind === tab} class:chosen={kind === tab} onclick={() => go(tab as typeof kind)}>{tab === 'watch' ? 'Watchlist' : tab === 'top' ? 'Top coins' : 'Price alerts'}</button>
     {/each}
-    {#if kind !== 'alerts'}<input placeholder="Search coins" aria-label="Search coins" bind:value={query}/>{/if}
+    {#if kind !== 'alerts'}<label class="search"><Search size={15}/><input type="search" placeholder="Search coins" aria-label="Search coins" bind:value={query}/></label>{/if}
   </div>
 {/if}
 {#if kind === 'alerts'}
@@ -109,7 +110,7 @@
       {:else}
         <select aria-label="Direction" bind:value={direction}><option value="above">Above</option><option value="below">Below</option></select>
         <input type="number" min="0" step="any" placeholder="Price in USD" aria-label="Price in USD" bind:value={amount}/>
-        <button class="primary" disabled={!valid}>Set alert</button>
+        <button class="action primary" disabled={!valid}>Set alert</button>
       {/if}
       <button type="button" class="icon" aria-label="Cancel alert" onclick={() => selected = undefined}><X size={15}/></button>
     </form>
@@ -163,12 +164,19 @@
 <style>
   .table { overflow:auto; }
   .row { display:grid; grid-template-columns:minmax(72px,1.6fr) 1fr minmax(72px,1.25fr) 60px; gap:9px; align-items:center; min-height:32px; font-size:12px; text-align:right; }
-  .row + .row { border-top:1px solid var(--stroke); }
-  .full .row { min-width:775px; grid-template-columns:27px minmax(125px,2fr) 1.3fr 1fr 1fr 1fr 1.25fr 1.2fr 1fr 28px 28px; min-height:49px; }
+  .row + .row { border-top:1px solid var(--nx-rule); }
+  .row:not(.labels) { min-height:35px; }
+  .row > span { white-space:nowrap; }
+  .table:not(.full) .labels span:nth-child(2) { text-align:center; }
+  @container tracker (max-width: 360px) {
+    .table:not(.full) .name { display:none; }
+    .table:not(.full) .row { gap:6px; grid-template-columns:minmax(62px,1fr) minmax(36px,.9fr) minmax(78px,1.1fr) 56px; }
+  }
+  .table.full .row { min-width:775px; grid-template-columns:27px minmax(125px,2fr) 1.3fr 1fr 1fr 1fr 1.25fr 1.2fr 1fr 28px 28px; min-height:49px; }
   .coin { display:flex; align-items:center; gap:7px; min-width:0; text-align:left; }
   .coin div { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  i { display:grid; place-items:center; flex:none; border-radius:50%; width:18px; height:18px; font:600 11px system-ui; background:hsl(var(--hue) 55% 73%); color:#19191d; }
-  .labels, .full .labels { min-height:25px; font-size:11px; color:var(--dim); }
+  i { display:grid; place-items:center; flex:none; border-radius:50%; width:20px; height:20px; font:600 11px system-ui; background:hsl(var(--hue) 55% 73%); color:#19191d; }
+  .labels, .table.full .labels { min-height:25px; font-size:11px; color:var(--dim); }
   .labels span:first-of-type { text-align:left; }
   .labels button { text-align:right; }
   .name { margin-left: 5px; }
