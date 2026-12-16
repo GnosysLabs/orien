@@ -5,6 +5,8 @@ export interface LinkedWallet {
   address: string;
   name?: string | null;
   solanaAddress?: string | null;
+  bitcoin?: string | null;
+  evm?: string | null;
   verified: boolean;
   submitted: boolean;
 }

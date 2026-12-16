@@ -1,5 +1,5 @@
-//! Orien Network links an ORN proof payment and a Solana challenge to the
-//! same account. Use the 1.x receipt format so either app can resume a link.
+//! One approval for the parent ORN payment and all network signatures.
+//! Use the 1.x receipt format so either app can resume a link.
 use super::{Request, cache_address};
 use crate::{
     authenticate, board, check_session,
@@ -10,7 +10,6 @@ use crate::{
 };
 use orien_ledger::{AccountId, Kind};
 use orien_net::{store::write_replacing, unlock::Signing};
-use orien_swap::solana;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
@@ -32,6 +31,8 @@ struct Proof {
     orn: String,
     verified: bool,
     solana_devnet: Option<String>,
+    bitcoin: Option<String>,
+    evm: Option<String>,
     name: Option<String>,
 }
 
@@ -56,6 +57,13 @@ fn read(file: &Path) -> Result<Option<String>, String> {
 }
 
 impl Proof {
+    fn linked(&self) -> bool {
+        self.verified
+            && self.solana_devnet.is_some()
+            && self.bitcoin.is_some()
+            && self.evm.is_some()
+    }
+
     fn fingerprint(&self) -> String {
         format!("{} {} {}", board::base(), self.to, self.orn)
     }
@@ -125,6 +133,7 @@ pub(super) fn run(
             let file = receipt(&active.root, account, &p.address)?;
             rows.push(
                 json!({"address":p.address,"name":p.name,"solanaAddress":p.solana_devnet,
+                "bitcoin":p.bitcoin, "evm":p.evm,
                 "verified":p.verified,"submitted":!p.verified && p.submitted(&file)?}),
             );
         }
@@ -182,13 +191,14 @@ pub(super) fn run(
     if p.to != *to || payment.as_ref().is_some_and(|a| a != &p.orn) {
         return Err(CHANGED.into());
     }
-    if p.verified && p.solana_devnet.is_some() {
+    if p.linked() {
         return Ok(Value::Null);
     }
     let cost = p.cost(&profile, &file)?;
     let (wallet_name, destination) = payments::payment_names(app, &profile, orn, &p.to);
-    let mut prompt =
-        format!("link {wallet_name} to @{name} on Orien Network and sign its Solana address");
+    let mut prompt = format!(
+        "link {wallet_name} to @{name} on Orien Network and publish its ORN, Solana, Bitcoin and EVM addresses"
+    );
     if let Some((amount, fee)) = cost {
         if payment.as_ref() != Some(&p.orn) {
             return Err(CHANGED.into());
@@ -208,7 +218,13 @@ pub(super) fn run(
     let opened = modified()?;
     let wallet = payments::open_wallet(app, generation, &profile, &prompt)?;
     still_current(app, generation, &net)?;
-    let key = cache_address(&profile.root, &wallet)?;
+    cache_address(&profile.root, &wallet)?;
+    let challenge = post(
+        &net,
+        "me/wallet/chains/challenge",
+        json!({"account":account,"orn":orn}),
+    )?;
+    let signed = crate::chains::profile_proof(&wallet, board::base(), account, orn, &challenge)?;
     let fingerprint = p.fingerprint();
     let checked = || -> Result<Proof, String> {
         still_current(app, generation, &net)?;
@@ -248,20 +264,11 @@ pub(super) fn run(
     if !current.verified {
         return Err(WAIT.into());
     }
-    if current.solana_devnet.is_none() {
-        let mut link = json!({"account":account,"orn":orn,"sol":solana::text(&key.pubkey())});
-        let challenge = post(&net, "me/wallet/sol-devnet/challenge", link.clone())?;
-        let mut nonce = [0; 32];
-        hex::decode_to_slice(challenge["nonce"].as_str().unwrap_or(""), &mut nonce)
-            .map_err(|_| "Invalid challenge for linking this wallet.")?;
-        still_current(app, generation, &net)?;
-        if payments::current(app, generation, orn)?.file != profile.file {
-            return Err(CHANGED.into());
-        }
-        let signature = solana::profile::sign(&key, board::base(), account, orn, &nonce);
-        link["signature"] = json!(hex::encode(signature));
-        post(&net, "me/wallet/sol-devnet/confirm", link)?;
+    still_current(app, generation, &net)?;
+    if payments::current(app, generation, orn)?.file != profile.file {
+        return Err(CHANGED.into());
     }
+    post(&net, "me/wallet/chains/confirm", signed)?;
     check_session(app.clone(), generation)?;
     let _ = fs::remove_file(file.with_extension("attempt"));
     let _ = fs::remove_file(file);
@@ -367,6 +374,8 @@ mod tests {
             orn: "0.00021".into(),
             verified: false,
             solana_devnet: None,
+            bitcoin: None,
+            evm: None,
             name: None,
         };
         let fees = money::fees(crate::profile::GENESIS);

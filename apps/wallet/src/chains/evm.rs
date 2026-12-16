@@ -74,23 +74,10 @@ pub fn network(id: u64) -> Result<&'static Network> {
         .ok_or_else(|| "Unknown network.".into())
 }
 
-fn checksum(bytes: &[u8]) -> String {
-    let lower = hex::encode(bytes);
-    let digest = Keccak256::digest(lower.as_bytes());
-    let mut out = String::from("0x");
-    for (i, c) in lower.chars().enumerate() {
-        out.push(if digest[i / 2] & (if i % 2 == 0 { 128 } else { 8 }) != 0 {
-            c.to_ascii_uppercase()
-        } else {
-            c
-        });
-    }
-    out
-}
+use orien_swap::profile::checksum;
 
 pub fn address(key: &SecretKey) -> String {
-    let public = key.public_key(&Secp256k1::new()).serialize_uncompressed();
-    checksum(&Keccak256::digest(&public[1..])[12..])
+    orien_swap::profile::evm_address(&key.public_key(&Secp256k1::new()))
 }
 
 pub fn recipient(raw: &str) -> Result<String> {

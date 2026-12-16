@@ -54,13 +54,13 @@
       const wallet = local.find(w => w.address === address);
       const link = links?.wallets.find(w => w.address === address);
       const sol = wallet?.solanaAddress ?? (address === owner ? snapshot.solanaAddress : null) ?? link?.solanaAddress;
-      const linked = !!(link?.verified && link.solanaAddress);
+      const linked = !!(link?.verified && link.solanaAddress && link.bitcoin && link.evm);
       const status = linked ? t('Linked') : link?.verified ? t('ORN linked') : link?.submitted ? t('Awaiting confirmation')
         : link ? t('In progress') : t('Not linked yet');
       return { address, wallet, link, sol, linked, status, title: wallet?.name || link?.name || t('Network wallet') };
     });
   });
-  const matches = $derived(rows.filter(r => [r.title, r.address, r.sol].join(' ').toLowerCase().includes(query.trim().toLowerCase())));
+  const matches = $derived(rows.filter(r => [r.title, r.address, r.sol, r.link?.bitcoin, r.link?.evm].join(' ').toLowerCase().includes(query.trim().toLowerCase())));
   const disabled = $derived(adding || !!busy);
   const icons = ['', '💎', '🌙', '⚡️', '🌱', '🔑', '🪐', '💼', '🚀', '⭐️', '🦊', '🌊'];
 
@@ -199,7 +199,9 @@
       {#if links}<span class="status ui-chip" class:linked>{#if linked}<BadgeCheck size={15}/>{/if}{status}</span>{/if}
     </div>
     {@render addressLine('ORN', address)}
-    {#if sol}{@render addressLine('SOL / USDC', sol)}{/if}
+    {#if sol}{@render addressLine('Solana', sol)}{/if}
+    {#if link?.bitcoin}{@render addressLine('Bitcoin', link.bitcoin)}{/if}
+    {#if link?.evm}{@render addressLine('EVM', link.evm)}{/if}
     {#if active && mode === 'edit'}
       <form class="detail" onsubmit={e => { e.preventDefault(); void apply(); }}>
         <input class="field" aria-label={t('Wallet name')} maxlength="24" autocomplete="off" disabled={!!busy} bind:this={editor} bind:value={name}/>
@@ -224,7 +226,7 @@
           <Avatar name={links.name} file={picture} load={loadPicture} size={26}/>
           {format('Link {0} to {1}', title, '@' + links.name)}
         </strong>
-        <p>{t('Link your ORN and Solana addresses publicly. This computer will sign a Solana challenge. No SOL or USDC will move.')}</p>
+        <p>{t('Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.')}</p>
         {#if review.payment}
           {@render addressLine(t('Send to'), review.to)}
           <dl>

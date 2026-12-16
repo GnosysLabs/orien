@@ -130,7 +130,7 @@
   "Default icon": "デフォルトのアイコン",
   "Forget wallet": "一覧から削除",
   "Link {0} to {1}": "{0} を {1} にリンク",
-  "Link your ORN and Solana addresses publicly. This computer will sign a Solana challenge. No SOL or USDC will move.": "ORN と Solana のアドレスを公開で連携します。このコンピュータで Solana のチャレンジに署名します。SOL や USDC は移動しません。",
+  "Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.": "ORN、Solana、Bitcoin の各アドレスと EVM ネットワーク共通のアドレスがユーザー名とともに公開されます。残高は誰でも確認できます。",
   "Send to": "送信先",
   "Wallet linking fee": "ウォレットのリンク手数料",
   "Your ORN payment was submitted.": "ORN の支払いを送信しました。",

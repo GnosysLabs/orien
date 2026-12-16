@@ -1,7 +1,6 @@
-//! One approval links the two public addresses of one local wallet.
+//! One approval links all receiving addresses of one local wallet.
 use crate::{Signing, biometric, board, folder, known, money, open_signing, peek};
 use orien_net::store::write_replacing;
-use orien_swap::solana::Keypair;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
@@ -18,6 +17,8 @@ struct Proof {
     orn: String,
     verified: bool,
     solana_devnet: Option<String>,
+    bitcoin: Option<String>,
+    evm: Option<String>,
 }
 
 pub(crate) fn check_account(dir: &Path, account: i64) -> Result<(), String> {
@@ -51,6 +52,13 @@ fn read_proof(dir: &Path, orn: &str) -> Result<Proof, String> {
 }
 
 impl Proof {
+    fn linked(&self) -> bool {
+        self.verified
+            && self.solana_devnet.is_some()
+            && self.bitcoin.is_some()
+            && self.evm.is_some()
+    }
+
     fn fingerprint(&self) -> String {
         format!("{} {} {}", board::base(), self.to, self.orn)
     }
@@ -80,8 +88,8 @@ pub async fn profile_link_quote(
         }
         let paid = p.verified || p.submitted(&receipt(&dir, account, &orn));
         Ok(
-            json!({"to":p.to, "payment":if paid { None } else { Some(p.orn) },
-                  "linked":p.solana_devnet.is_some(), "biometric":biometric::enabled(&path),
+            json!({"to":p.to, "payment":if paid { None } else { Some(&p.orn) },
+                  "linked":p.linked(), "biometric":biometric::enabled(&path),
                   "locked":crate::has_password(&path) && biometric::unlocked(&path).is_none()}),
         )
     })
@@ -176,25 +184,29 @@ pub async fn profile_link_confirm(
     let path = known(&dir, &path)?;
     tauri::async_runtime::spawn_blocking(move || {
         let file = receipt(&dir, account, &orn);
-        let (key, mut ready, fingerprint) = {
+        let (signed, mut ready, fingerprint) = {
             let _turn = crate::TURNS.lock().unwrap_or_else(|e| e.into_inner());
             if peek(&path)?.0.to_string() != orn {
                 return Err("The wallet changed.".into());
             }
             check_account(&dir, account)?;
             let p = read_proof(&dir, &orn)?;
-            if p.solana_devnet.is_some() {
+            if p.linked() {
                 return Ok(());
             }
             let mut signing = open_signing(&path, password.as_deref())?;
             drop(password);
             let Signing::Here(wallet) = &signing else {
-                return Err("Unlock this local wallet to link both addresses.".into());
+                return Err("Unlock this local wallet to link all addresses.".into());
             };
             if wallet.address().to_string() != orn {
                 return Err("The wallet changed.".into());
             }
-            let key = Keypair::from_secret(&wallet.solana_devnet_secret());
+            let challenge =
+                board::chain_link(&dir, "challenge", json!({"account":account, "orn":orn}))?;
+            let signed =
+                crate::chains::profile_proof(wallet, &board::base(), account, &orn, &challenge)?;
+            check_account(&dir, account)?;
             crate::assets::remember_devnet_address(&dir, wallet);
             if !p.verified && !p.submitted(&file) {
                 if to != p.to || payment.as_deref() != Some(&p.orn) {
@@ -202,7 +214,7 @@ pub async fn profile_link_confirm(
                 }
                 send_proof(&dir, &file, &p, &mut signing)?;
             }
-            (key, p.verified, p.fingerprint())
+            (signed, p.verified, p.fingerprint())
         };
         // Release the ORN signer and payment lock before waiting for Network.
         // An interruption can be resumed by confirming the same card without another payment.
@@ -216,7 +228,7 @@ pub async fn profile_link_confirm(
             if p.fingerprint() != fingerprint {
                 return Err("The link request changed.".into());
             }
-            if p.solana_devnet.is_some() {
+            if p.linked() {
                 return Ok(());
             }
             ready = p.verified;
@@ -227,7 +239,11 @@ pub async fn profile_link_confirm(
                     .into(),
             );
         }
-        board::finish_devnet_link(&dir, account, &orn, &key)?;
+        check_account(&dir, account)?;
+        if peek(&path)?.0.to_string() != orn {
+            return Err("The wallet changed.".into());
+        }
+        board::chain_link(&dir, "confirm", signed)?;
         clear_attempt(&dir, account, &orn);
         Ok(())
     })

@@ -737,33 +737,8 @@ pub fn wallet_states(dir: &Path) -> Result<Value, String> {
     Ok(call(dir, "GET", "/me/wallet", None)?["wallets"].clone())
 }
 
-/// Sign only the locally constructed profile-link statement, using the open wallet's devnet key.
-pub fn link_devnet_sol(dir: &Path, account: i64, orn: &str, password: Option<&str>) -> Result<(), String> {
-    use orien_swap::solana;
-    let path = crate::wallet_file(dir).ok_or("No wallet is open.")?;
-    if crate::peek(&path)?.0.to_string() != orn {
-        return Err("The open wallet changed. Open your profile again.".into());
-    }
-    let orien_net::unlock::Signing::Here(wallet) = crate::open_signing(&path, password)? else {
-        return Err("Unlock this wallet to link Solana.".into());
-    };
-    if wallet.address().to_string() != orn {
-        return Err("The open wallet changed.".into());
-    }
-    let key = solana::Keypair::from_secret(&wallet.solana_devnet_secret());
-    finish_devnet_link(dir, account, orn, &key)
-}
-
-pub(crate) fn finish_devnet_link(dir: &Path, account: i64, orn: &str, key: &orien_swap::solana::Keypair) -> Result<(), String> {
-    use orien_swap::solana;
-    let mut link = json!({ "account": account, "orn": orn, "sol": solana::text(&key.pubkey()) });
-    let challenge = call(dir, "POST", "/me/wallet/sol-devnet/challenge", Some(link.clone()))?;
-    let mut nonce = [0; 32];
-    hex::decode_to_slice(challenge["nonce"].as_str().unwrap_or(""), &mut nonce).map_err(|_| "Invalid wallet-link challenge.")?;
-    let signature = solana::profile::sign(key, &base(), account, orn, &nonce);
-    link["signature"] = json!(hex::encode(signature));
-    call(dir, "POST", "/me/wallet/sol-devnet/confirm", Some(link))?;
-    Ok(())
+pub(crate) fn chain_link(dir: &Path, step: &str, body: Value) -> Result<Value, String> {
+    Ok(call(dir, "POST", &format!("/me/wallet/chains/{step}"), Some(body))?)
 }
 
 /// This account's mining machines, its pairing code and the network's

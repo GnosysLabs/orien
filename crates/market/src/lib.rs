@@ -34,6 +34,7 @@ pub mod pets;
 pub mod prices;
 pub mod proofs;
 mod sol_profile;
+mod chain_profile;
 mod rigs;
 pub mod solana_relay;
 pub mod push;

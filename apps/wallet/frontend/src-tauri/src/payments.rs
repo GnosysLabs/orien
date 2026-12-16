@@ -970,12 +970,7 @@ pub struct Recipient {
 }
 
 #[tauri::command]
-pub async fn find_recipients(
-    app: AppHandle,
-    generation: u64,
-    term: String,
-    solana: Option<bool>,
-) -> Result<Vec<Recipient>> {
+pub async fn payment_profiles(app: AppHandle, generation: u64, term: String) -> Result<serde_json::Value> {
     check_session(app.clone(), generation)?;
     if !(2..=20).contains(&term.len())
         || !term.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
@@ -983,7 +978,7 @@ pub async fn find_recipients(
         return Err("invalid".into());
     }
     let login = messages::login(&app)?;
-    let results = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<Recipient>> {
+    let results = tauri::async_runtime::spawn_blocking(move || -> Result<serde_json::Value> {
         let agent = ureq::AgentBuilder::new()
             .redirects(0)
             .timeout(Duration::from_secs(10))
@@ -995,50 +990,62 @@ pub async fn find_recipients(
             get = get.set("Cookie", &format!("orien_market={cookie}"));
         }
         let response = get.call().map_err(|_| "unavailable")?;
-        let body: serde_json::Value =
+        let mut body: serde_json::Value =
             serde_json::from_reader(response.into_reader().take(512 * 1024))
                 .map_err(|_| "unavailable")?;
-        let mut results = Vec::new();
-        for profile in body["profiles"].as_array().ok_or("unavailable")? {
-            let Some(person) = profile["name"].as_str() else {
-                continue;
-            };
-            for wallet in profile["wallets"].as_array().into_iter().flatten() {
-                // Only select the verified address for this rail. The same
-                // case-sensitive Solana wallet receives both SOL and USDC.
-                let address = if solana.unwrap_or(false) {
-                    wallet["solana_devnet"]
-                        .as_str()
-                        .filter(|s| {
-                            orien_swap::solana::address(s)
-                                .is_ok_and(|key| orien_swap::solana::is_wallet_key(&key))
-                        })
-                        .map(str::to_owned)
-                } else {
-                    wallet["address"]
-                        .as_str()
-                        .filter(|a| contacts::is_orien(a))
-                        .map(str::to_ascii_lowercase)
-                };
-                let Some(address) = address else { continue };
-                let name = wallet["name"]
-                    .as_str()
-                    .filter(|s| !s.is_empty())
-                    .map_or_else(|| person.to_owned(), |w| format!("{person} · {w}"));
-                results.push(Recipient {
-                    name,
-                    address,
-                    picture: profile["picture"].as_str().map(str::to_owned),
-                });
-            }
+        if !body["profiles"].is_array() {
+            return Err("unavailable".into());
         }
-        Ok(results)
-    })
-    .await
-    .map_err(|_| "unavailable")?;
+        Ok(body["profiles"].take())
+    }).await.map_err(|_| "unavailable")??;
+    check_session(app, generation)?;
+    Ok(results)
+}
+
+#[tauri::command]
+pub async fn find_recipients(
+    app: AppHandle,
+    generation: u64,
+    term: String,
+    solana: Option<bool>,
+) -> Result<Vec<Recipient>> {
+    let profiles = payment_profiles(app.clone(), generation, term).await?;
+    let mut results = Vec::new();
+    for profile in profiles.as_array().ok_or("unavailable")? {
+        let Some(person) = profile["name"].as_str() else {
+            continue;
+        };
+        for wallet in profile["wallets"].as_array().into_iter().flatten() {
+            // Only select the verified address for this rail. The same
+            // case-sensitive Solana wallet receives both SOL and USDC.
+            let address = if solana.unwrap_or(false) {
+                wallet["solana_devnet"]
+                    .as_str()
+                    .filter(|s| {
+                        orien_swap::solana::address(s)
+                            .is_ok_and(|key| orien_swap::solana::is_wallet_key(&key))
+                    })
+                    .map(str::to_owned)
+            } else {
+                wallet["address"]
+                    .as_str()
+                    .filter(|a| contacts::is_orien(a))
+                    .map(str::to_ascii_lowercase)
+            };
+            let Some(address) = address else { continue };
+            let name = wallet["name"]
+                .as_str()
+                .filter(|s| !s.is_empty())
+                .map_or_else(|| person.to_owned(), |w| format!("{person} · {w}"));
+            results.push(Recipient {
+                name,
+                address,
+                picture: profile["picture"].as_str().map(str::to_owned),
+            });
+        }
+    }
     let mut state = crate::session(&app);
     state.check(generation)?;
-    let results = results?;
     for recipient in &results {
         state
             .payment_names

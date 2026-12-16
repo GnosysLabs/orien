@@ -852,7 +852,6 @@
   #sol-unlock-form { display: grid; gap: 14px; }
   #sol-unlock-form .field, #sol-unlock-form .primary { margin: 0; }
   #sol-unlock-go { justify-self: center; width: fit-content; max-width: 100%; padding-inline: 28px; }
-  #sol-link-note { text-align: center; margin: 3px 0 0; }
   #sol-unlock-error { margin: 0; font-size: 14px; }
   #home.asset-devnet :is(#vw-card, #recent, #view-all) { display: none; }
   #go-send:disabled { cursor: default; }
@@ -4966,6 +4965,9 @@
   /* Names to pick from as the To box is typed in: contacts and the
      person's other wallets. */
   .suggest { margin-top: 8px; }
+  #network-find { margin-top: 8px; min-height: 44px; }
+  #network-results .sub { overflow-wrap: anywhere; white-space: normal; }
+  #network-results .title { white-space: normal; overflow-wrap: anywhere; }
   /* The recipient, once chosen: their name, or the address's two ends. */
   .chosen { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; overflow: hidden; white-space: nowrap; }
   .chosen .who { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
@@ -6418,6 +6420,8 @@
           <button class="chip" id="network-paste" type="button">Paste</button>
             <button class="chip scan-chip" id="network-scan" type="button" aria-label="Scan a QR code" title="Scan a QR code"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg></button>
         </div>
+        <button class="pill" type="button" id="network-find" hidden>Search Orien Network</button>
+        <div class="list suggest" id="network-results" aria-live="polite" hidden></div>
       </div>
       <div class="field">
         <div class="label-row"><label for="network-amount">Amount</label><span class="send-available" id="network-available"></span></div>
@@ -7188,7 +7192,7 @@
     </div>
     <p id="sol-unlock-error" role="alert" hidden></p>
     <button type="submit" class="primary pearl" id="sol-unlock-go">Unlock Solana</button>
-    <p class="vc-text" id="sol-link-note" hidden>Your ORN address is linked to your profile, so your Solana address joins it there.</p>
+
   </form>
 </dialog>
 <dialog id="sol-swap-dialog" aria-labelledby="sol-swap-title">
@@ -8623,7 +8627,6 @@
   $("solana-all").onclick = () => { actSol = true; renderAll(); show("activity"); };
 
   const solUnlockDialog = $("sol-unlock-dialog");
-  let unlockOffer = null;
   function showSolUnlock() {
     if (!view || !devnetAssets.locked || walletAsset === "ORN" || $("home").hidden || solUnlockDialog.open) return;
     const biometric = !!view.biometric;
@@ -8631,27 +8634,11 @@
     $("asset-devnet-password").disabled = biometric;
     $("sol-unlock-error").hidden = true;
     $("sol-unlock-go").disabled = false;
-    const offer = {account: board.me?.id, orn: view.address, state: devnetAssets};
-    unlockOffer = offer;
-    $("sol-link-note").hidden = true;
     $("sol-unlock-go").textContent = "Unlock Solana";
     solUnlockDialog.showModal();
-    // A wallet whose ORN address is linked to the account links its Solana
-    // address too, as it unlocks: one wallet, never half linked. The button
-    // waits for the answer, so an unlock never slips in before it.
-    if (offer.account) {
-      $("sol-unlock-go").disabled = true;
-      invoke("board_wallet_states").then(states => {
-        if (unlockOffer !== offer || board.me?.id !== offer.account || view?.address !== offer.orn || !solUnlockDialog.open || offer.state !== devnetAssets || devnetAssets.pending) return;
-        if (states.some(p => p.address === offer.orn && p.verified && !p.solana_devnet)) {
-          offer.link = true;
-          $("sol-link-note").hidden = false;
-        }
-      }).catch(() => {}).finally(() => { if (unlockOffer === offer) $("sol-unlock-go").disabled = false; });
-    }
     (biometric ? $("sol-unlock-go") : $("asset-devnet-password")).focus();
   }
-  async function loadDevnetAssets(unlock = false, offer = null) {
+  async function loadDevnetAssets(unlock = false) {
     if (!view || devnetAssets.pending || (devnetAssets.locked && !unlock)) return;
     const wallet = view;
     const state = devnetAssets;
@@ -8674,10 +8661,6 @@
         restoreSolCache(state);
         paintWalletAsset();
         if (walletAsset !== "ORN") paintDevnetHistory();
-      }
-      if (state !== devnetAssets || view?.address !== wallet.address) return;
-      if (offer && offer === unlockOffer && offer.account === board.me?.id && solUnlockDialog.open) {
-        await invoke("link_devnet_sol", {account:offer.account, orn:wallet.address, password:password || null});
       }
       if (state !== devnetAssets || view?.address !== wallet.address) return;
       state.locked = false;
@@ -9063,10 +9046,10 @@
     event.preventDefault();
     dismissSolUnlock();
   };
-  solUnlockDialog.onclose = () => { if (!solUnlockDialog.open) unlockOffer = null; $("asset-devnet-password").value = ""; };
+  solUnlockDialog.onclose = () => { $("asset-devnet-password").value = ""; };
   $("sol-unlock-form").onsubmit = (event) => {
     event.preventDefault();
-    void loadDevnetAssets(true, unlockOffer?.link ? unlockOffer : null);
+    void loadDevnetAssets(true);
   };
   $("asset-devnet-refresh").onclick = () => {
     if (!$("chain-home").hidden) return chainHome?.refresh();
@@ -11923,7 +11906,7 @@
     const COIN = "<b>SOL</b> or <b>USDC</b> beside the balance";
     add("Solana", "solana", "Your Solana wallet", [
       `On Home, ${tap} <b>SOL</b> above your balance.`,
-      `The first time, ${tap} <b>Unlock Solana</b>. ${confirm} If this wallet is linked to your profile, its Solana address joins it there.`,
+      `The first time, ${tap} <b>Unlock Solana</b>. ${confirm} Use Link wallet in your profile to receive by username across all networks.`,
       `Your SOL balance shows on the card. To see USDC, ${tap} ${COIN} and pick <b>USD Coin</b>.`,
       `${Tap} <b>ORN</b> above the balance to go back to your ORN.`,
     ], "Each wallet has its own Solana address, made from its recovery phrase: restoring the wallet restores it too.");
@@ -12899,7 +12882,7 @@
   // As a name is typed: your other wallets and people whose linked wallets
   // have a Solana address, by name, as on Send ORN.
   function solSuggest(text) {
-    const q = text.trim().toLowerCase();
+    const q = text.trim().replace(/^@/, "").toLowerCase();
     const list = $("sol-send-suggest");
     if (!q || solAddressPattern.test(text.trim())) { list.hidden = true; list.innerHTML = ""; return; }
     const words = (name) => name.toLowerCase().split(/[\s\-–—_.]+/).filter(Boolean);
@@ -12907,7 +12890,7 @@
     const mine = walletList.filter((w) => !w.current && w.solana_address).map((w) => ({ name: w.name, address: w.solana_address, sub: "Your wallet", mine: true }));
     const saved = solBook.filter((c) => c.address !== devnetAssets.address).map((c) => ({ name: c.name, address: c.address, sub: short(c.address), mine: false }));
     const people = (marketHits.q === q ? marketHits.rows : []).filter((r) => r.sol && r.sol !== devnetAssets.address).map((r) => ({ name: r.label, address: r.sol, sub: short(r.sol), mine: false }));
-    if (q.length >= 2 && marketHits.q !== q) searchMarket(q);
+    if (/^[a-z0-9_]{2,20}$/.test(q) && marketHits.q !== q) searchMarket(q);
     const first = [...mine, ...saved].filter((p) => score(p) < 3).sort((a, b) => score(a) - score(b));
     const found = [...first, ...people.filter((p) => !first.some((m) => m.address === p.address))].slice(0, 6);
     list.hidden = !found.length;
@@ -13026,35 +13009,87 @@
     $("network-unit").textContent = row.unit;
     $("network-available").textContent = row.balance != null ? row.balance + " " + row.unit + " available" : "";
     max.hidden = !row.balance || !["USDT", "USDC"].includes(row.unit);
-    to.placeholder = row.name + " address";
+    const find = $("network-find"), results = $("network-results");
+    let person, request = 0;
+    const term = () => OrienV1.usernameTerm(to.value);
+    to.placeholder = "Name or " + row.name + " address";
+    function resetSearch() {
+      request++;
+      person = undefined;
+      results.replaceChildren();
+      results.hidden = true;
+      find.disabled = false;
+    }
+    resetSearch();
+    find.onclick = async () => {
+      if (!active() || !term() || find.disabled) return;
+      resetSearch();
+      const version = request, query = term();
+      find.disabled = true;
+      $("network-error").hidden = true;
+      try {
+        const profiles = await invoke("market_search", {text:query});
+        if (!active() || request !== version) return;
+        const hits = OrienV1.linkedRecipients(profiles, query, row);
+        if (!hits.length) {
+          problem("network-error", "No verified " + row.name + " destination found. Enter an address instead.");
+          return;
+        }
+        for (const hit of hits) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "tx";
+          const avatar = hit.picture ? picImg(hit.picture) : robot(hit.name);
+          button.innerHTML = '<span class="face">' + avatar + '</span><div class="tx-main"><div class="title"><bdi>@' +
+            esc(hit.name) + '</bdi>' + (hit.wallet ? ' · <bdi>' + esc(hit.wallet) + '</bdi>' : '') +
+            '</div><div class="sub">' + esc(hit.address) + '</div></div>';
+          button.onclick = () => {
+            if (!active() || request !== version) return;
+            person = hit;
+            to.value = hit.address;
+            results.replaceChildren(button);
+            button.disabled = true;
+            update();
+            amount.focus();
+          };
+          results.append(button);
+        }
+        results.hidden = false;
+      } catch (e) {
+        if (active() && version === request) problem("network-error", "Couldn’t search Orien Network. Try again.");
+      } finally { if (version === request && review.onclick === submit) find.disabled = false; }
+    };
+    to.onkeydown = e => { if (e.key === "Enter" && term()) { e.preventDefault(); find.click(); } };
     to.value = amount.value = "";
     function update(busy = false) {
       $("network-error").hidden = true;
       for (const input of [to, amount, paste, scan, max]) input.disabled = busy;
       paste.hidden = scan.hidden = !!to.value;
-      review.disabled = busy || !to.value.trim() || !amount.value.trim();
+      find.hidden = !term();
+      review.disabled = busy || !!term() || !to.value.trim() || !amount.value.trim();
       review.textContent = busy ? "Checking…" : "Review payment";
     }
     async function fill(camera) {
       try {
         const value = camera ? await scanQr("Scan a " + row.name + " address") : await pasteText();
         if (!active() || !value || to.value) return;
+        resetSearch();
         to.value = value.trim();
         update();
-        amount.focus();
+        if (!term()) amount.focus();
       } catch (e) { if (active()) problem("network-error", e); }
     }
     async function submit() {
       if (!active() || review.disabled) return;
       update(true);
       try {
-        await quote(to.value.trim(), amount.value.trim(), active);
+        await quote(to.value.trim(), amount.value.trim(), active, person);
         if (active()) { update(); show("home"); }
       } catch (err) {
         if (active()) { update(); problem("network-error", err); }
       }
     }
-    to.oninput = () => update();
+    to.oninput = () => { resetSearch(); update(); };
     amount.oninput = () => {
       if ((1.5).toLocaleString()[1] === ",") amount.value = amount.value.replace(",", ".");
       update();
@@ -13252,7 +13287,7 @@
   // of whose address) matches, names starting with it first. Nothing while the box is empty
   // or holds a whole address.
   function suggest(text) {
-    const q = text.trim().toLowerCase();
+    const q = text.trim().replace(/^@/, "").toLowerCase();
     const list = $("suggest");
     if (!q || isAddress(q)) { list.hidden = true; list.innerHTML = ""; return 0; }
     const places = [
@@ -13276,7 +13311,7 @@
     // the picture and the wallet's address.
     const known = new Set(found.map((p) => p.address));
     const market = (marketHits.q === q ? marketHits.rows : []).filter((r) => !known.has(r.address));
-    if (q.length >= 2 && marketHits.q !== q) searchMarket(q);
+    if (/^[a-z0-9_]{2,20}$/.test(q) && marketHits.q !== q) searchMarket(q);
     list.hidden = found.length + market.length === 0;
     // Each with its face: a contact's picture (or letter), a wallet's icon.
     if (found.some((p) => !p.mine && !profiles.has(p.address))) loadProfiles(found.filter((p) => !p.mine).map((p) => p.address)).then((got) => got && suggest($("to").value));
@@ -13308,8 +13343,8 @@
         }
       }
       marketHits = { q, rows };
-      if ($("to").value.trim().toLowerCase() === q) suggest(q);
-      if ($("sol-send-to").value.trim().toLowerCase() === q) solSuggest(q);
+      if ($("to").value.trim().replace(/^@/, "").toLowerCase() === q) suggest(q);
+      if ($("sol-send-to").value.trim().replace(/^@/, "").toLowerCase() === q) solSuggest(q);
     }, 250);
   }
   $("suggest").onclick = (event) => {
@@ -22690,14 +22725,14 @@
     const orn = wallet.address;
     const sol = proof?.solana_devnet || wallet.solana_address || (wallet.current && devnetAssets.address);
     const busy = profileLinkBusy.has(linkKey(account, orn));
-    const linked = !!proof?.solana_devnet && proof.verified;
+    const linked = !!(proof?.verified && proof.solana_devnet && proof.bitcoin && proof.evm);
     const status = busy ? "Linking…" : linked ? "Linked" : proof?.verified ? "ORN linked" : "Not linked yet";
     const action = wallet.path && !linked ? (proof?.verified ? "Finish linking" : "Link wallet") : "";
-    const search = [wallet.name, orn, sol || ""].join(" ").toLowerCase();
-    const network = (ticker, address) => `<div class="pf-wallet-chain"><span>${walletGlyph(ticker)}${ticker}</span><code data-no-i18n title="${esc(address || "")}">${address ? esc(short(address)) : "—"}</code></div>`;
+    const search = [wallet.name, orn, sol || "", proof?.bitcoin || "", proof?.evm || ""].join(" ").toLowerCase();
+    const network = (ticker, address) => `<div class="pf-wallet-chain"><span>${ticker === "BTC" || ticker === "EVM" ? "" : walletGlyph(ticker)}${ticker}</span><code data-no-i18n title="${esc(address || "")}">${address ? esc(short(address)) : "—"}</code></div>`;
     return `<article class="pf-wallet-group" data-owner="${esc(orn)}" data-search="${esc(search)}">
       <div class="pf-wallet-head"><span class="pf-wallet-avatar" aria-hidden="true">${esc(iconOf(orn) || Array.from(wallet.name)[0] || "◇")}</span><h4 class="pf-wallet-title" data-no-i18n>${esc(wallet.name)}</h4></div>
-      <div>${network("ORN", orn)}${network("SOL", sol)}</div>
+      <div>${network("ORN", orn)}${network("SOL", sol)}${proof?.bitcoin ? network("BTC", proof.bitcoin) : ""}${proof?.evm ? network("EVM", proof.evm) : ""}</div>
       <footer class="pf-wallet-actions"><span class="pf-wallet-state${linked ? " linked" : ""}" role="status">${status}</span>
       ${!busy && proof ? '<button class="pill" data-unlink>Unlink</button>' : ""}
       ${!busy && action ? `<button class="pill pearl" data-wallet-link>${action}</button>` : ""}</footer></article>`;
@@ -22909,7 +22944,7 @@
       if (q.payment && address === view?.address && Number(String(view.most ?? "NaN").replace(/,/g,"")) < Number(q.payment)) { vwShort(); return; }
       $("vw-say").replaceChildren();
       const privacy = document.createElement("span"), fee = document.createElement("span");
-      privacy.textContent = "Your ORN and Solana addresses and balances will be public on your profile.";
+      privacy.textContent = "Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.";
       fee.textContent = q.payment ? "Less than 0.001 ORN, fee included." : "No payment needed.";
       $("vw-say").append(privacy, document.createTextNode(" "), fee);
       $("vw-yes").textContent = q.payment ? `Send ${q.payment} ORN and link` : "Finish linking";

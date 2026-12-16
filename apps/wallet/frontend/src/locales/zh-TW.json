@@ -130,7 +130,7 @@
   "Default icon": "預設圖示",
   "Forget wallet": "忘記錢包",
   "Link {0} to {1}": "將 {0} 連結至 {1}",
-  "Link your ORN and Solana addresses publicly. This computer will sign a Solana challenge. No SOL or USDC will move.": "公開連結你的 ORN 和 Solana 地址。這台電腦會為 Solana 驗證要求簽章。不會轉出 SOL 或 USDC。",
+  "Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.": "你的 ORN、Solana、比特幣地址和各 EVM 網路共用的地址將以你的使用者名稱公開。任何人都能查詢餘額。",
   "Send to": "傳送至",
   "Wallet linking fee": "錢包連結費",
   "Your ORN payment was submitted.": "已提交 ORN 付款。",

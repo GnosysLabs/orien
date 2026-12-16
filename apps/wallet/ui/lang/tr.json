@@ -3233,7 +3233,7 @@
   "Unlock only": "Yalnızca kilidi aç",
   "Unlock & link Solana": "Kilidi aç ve Solana’yı bağla",
   "Your ORN address is linked. You can also show your Solana address on the same public profile.": "ORN adresin bağlı. Solana adresini de aynı herkese açık profilde gösterebilirsin.",
-  "Your ORN and Solana addresses and balances will be public on your profile.": "ORN ve Solana adreslerin ve bakiyeleri profilinde herkese açık olacak.",
+  "Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.": "ORN, Solana ve Bitcoin adresleriniz ile EVM ağları için ortak adresiniz kullanıcı adınızla birlikte herkese açık olacak. Bakiyeleri herkes görebilir.",
   "Less than 0.001 ORN, fee included.": "Ücret dahil 0,001 ORN’den az.",
   "No payment needed.": "Ödeme gerekmez.",
   "Send only SOL or USDC on Solana to this address.": "Bu adrese yalnızca Solana üzerinde SOL veya USDC gönder.",

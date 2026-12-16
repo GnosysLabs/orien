@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  groupHoldings, payments, valuation, visible,
+  groupHoldings, payments, valuation, visible, checkPayee, linkedRecipients, usernameTerm, networkTabs,
   type HistoryPage, type Holding, type Receipt,
 } from '../src/services/portfolio.ts';
 
@@ -59,4 +59,45 @@ test('activity merges overlapping pages with settled receipts for the selected t
     [['in', false, 24, null], ['out', true, 20, 'recipient']]);
   assert.deepEqual(payments(undefined, latest, 'USDT').map(p => p.hash), ['out']);
   assert.deepEqual(payments(undefined, latest, 'SOL'), []);
+});
+
+const linked = {
+  address: 'a'.repeat(64), name: 'Savings', bitcoin: 'bc1q' + 'p'.repeat(38),
+  evm: '0x' + 'aB'.repeat(20), solana_devnet: '1'.repeat(32),
+};
+const maya = { id: 42, name: 'Maya', wallets: [linked] };
+
+test('username payments use the selected network, including stablecoins, with no address fallback', () => {
+  assert.equal(usernameTerm(' @MaYa '), 'maya');
+  for (const address of [linked.address, linked.bitcoin, linked.evm, linked.solana_devnet]) {
+    assert.equal(usernameTerm(address), '');
+  }
+  for (const {id, unit} of networkTabs) {
+    const row = asset(id, unit, '1');
+    const expected = id === 0 ? linked.bitcoin : linked.evm;
+    assert.equal(linkedRecipients([maya], '@Maya', row)[0]?.address, expected);
+    assert.deepEqual(linkedRecipients([maya], 'maya', { ...row, address: expected }), []);
+    if (id > 0) assert.equal(linkedRecipients([maya], 'maya', { ...row, unit: 'USDC' })[0]?.address, linked.evm);
+  }
+  assert.equal(linkedRecipients([maya], 'maya', asset(-1, 'USDT', '1'))[0]?.address, linked.solana_devnet);
+  const old = { ...maya, wallets: [{ address: linked.address, solana_devnet: linked.solana_devnet }] };
+  const similar = { ...maya, name: 'Maya2', id: 43 };
+  for (const chain of [0, 1, 9999]) {
+    assert.deepEqual(linkedRecipients([old, similar], 'maya', asset(chain, 'BTC', '1')), []);
+  }
+});
+
+test('distinct wallets stay selectable and a changed profile cannot redirect an approved name', async () => {
+  const row = asset(10, 'ETH', '1');
+  const other = { ...linked, address: 'b'.repeat(64), name: 'Spending', evm: '0x' + 'c'.repeat(40) };
+  const profile = { ...maya, wallets: [linked, other] };
+  const hits = linkedRecipients([profile], 'may', row);
+  assert.deepEqual(hits.map(h => h.wallet), ['Savings', 'Spending']);
+  const person = hits[1]!;
+  await checkPayee({ profiles: async () => [profile] }, row, person, other.evm);
+  for (const updated of [maya, { ...profile, id: 100 }, { ...profile, name: 'Maya2' },
+    { ...profile, wallets: [{ ...other, evm: linked.evm }] }]) {
+    await assert.rejects(checkPayee({ profiles: async () => [updated] }, row, person, other.evm), /changed/);
+  }
+  await assert.rejects(checkPayee({ profiles: async () => [profile] }, { ...row, chain: 1 }, person, other.evm), /changed/);
 });

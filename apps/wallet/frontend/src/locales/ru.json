@@ -130,7 +130,7 @@
   "Default icon": "Значок по умолчанию",
   "Forget wallet": "Забыть кошелёк",
   "Link {0} to {1}": "Привязать {0} к {1}",
-  "Link your ORN and Solana addresses publicly. This computer will sign a Solana challenge. No SOL or USDC will move.": "Адреса ORN и Solana будут публично привязаны к профилю. Этот компьютер подпишет проверочный запрос Solana. SOL и USDC переводиться не будут.",
+  "Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.": "Ваши адреса ORN, Solana и Bitcoin и общий для сетей EVM адрес будут опубликованы под вашим именем пользователя. Любой сможет проверить балансы.",
   "Send to": "Получатель",
   "Wallet linking fee": "Комиссия за привязку кошелька",
   "Your ORN payment was submitted.": "Ваш платёж в ORN отправлен.",

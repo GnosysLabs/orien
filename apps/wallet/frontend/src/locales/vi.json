@@ -130,7 +130,7 @@
   "Default icon": "Biểu tượng mặc định",
   "Forget wallet": "Quên ví",
   "Link {0} to {1}": "Liên kết {0} với {1}",
-  "Link your ORN and Solana addresses publicly. This computer will sign a Solana challenge. No SOL or USDC will move.": "Liên kết công khai địa chỉ ORN và Solana của bạn. Máy tính này sẽ ký yêu cầu xác minh của Solana. Không có SOL hay USDC nào được chuyển.",
+  "Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.": "Địa chỉ ORN, Solana, Bitcoin và địa chỉ dùng chung cho các mạng EVM sẽ được công khai cùng tên người dùng của bạn. Bất kỳ ai cũng có thể xem số dư.",
   "Send to": "Gửi tới",
   "Wallet linking fee": "Phí liên kết ví",
   "Your ORN payment was submitted.": "Đã gửi khoản thanh toán ORN của bạn.",

@@ -235,6 +235,8 @@
 
   const controls: WalletControls = {
     portfolio: {
+      profiles: term => payment('payment_profiles', { term }),
+      picture: name => network('chat_picture', { name }),
       request: (owner, request) => payment('chain_request', { owner, request }),
       verifiedSolana(owner, address) {
         if (profile?.overview.address !== owner || profile.solanaAddress === address) return;
@@ -379,7 +381,7 @@
     },
   };
 
-  async function payment<T>(command: 'chain_request' | 'transfer' | 'find_recipients' | 'recipient_pictures' | 'payment_quote' | 'submit_payment' | 'save_recipient'
+  async function payment<T>(command: 'chain_request' | 'transfer' | 'payment_profiles' | 'find_recipients' | 'recipient_pictures' | 'payment_quote' | 'submit_payment' | 'save_recipient'
     | 'refresh_contacts',
     args: Record<string, unknown>): Promise<T> {
     if (!bridge || !profile || settings.hidden || (args.owner && args.owner !== profile.overview.address)) throw 'locked';

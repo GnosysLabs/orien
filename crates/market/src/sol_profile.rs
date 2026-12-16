@@ -207,6 +207,15 @@ pub(crate) async fn unlink(
     let account = app.signed_in(&headers)?;
     let mut store = app.store();
     link.check(&store, account).map_err(refused)?;
+    // Older clients can remove a legacy Solana-only link. A combined link
+    // is always removed through its parent wallet.
+    let combined: bool = store.db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM chain_links WHERE account=? AND orn=?)",
+        params![account, link.orn], |row| row.get(0),
+    ).map_err(anyhow::Error::from)?;
+    if combined {
+        return Err(Failure::Refused("Unlink the wallet to remove all its addresses together.".into()));
+    }
     let tx = store.db.transaction().map_err(anyhow::Error::from)?;
     tx.execute(
         "DELETE FROM sol_devnet_challenges WHERE account=? AND orn=?",

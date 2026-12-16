@@ -130,7 +130,7 @@
   "Default icon": "Varsayılan simge",
   "Forget wallet": "Cüzdanı unut",
   "Link {0} to {1}": "{0} cüzdanını {1} hesabına bağla",
-  "Link your ORN and Solana addresses publicly. This computer will sign a Solana challenge. No SOL or USDC will move.": "ORN ve Solana adresleriniz herkese açık olarak bağlanır. Bu bilgisayar bir Solana doğrulama isteğini imzalar. SOL veya USDC aktarılmaz.",
+  "Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.": "ORN, Solana ve Bitcoin adresleriniz ile EVM ağları için ortak adresiniz kullanıcı adınızla birlikte herkese açık olacak. Bakiyeleri herkes görebilir.",
   "Send to": "Alıcı",
   "Wallet linking fee": "Cüzdan bağlama ücreti",
   "Your ORN payment was submitted.": "ORN ödemeniz gönderildi.",

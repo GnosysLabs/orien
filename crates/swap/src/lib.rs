@@ -3,6 +3,7 @@ pub mod book;
 pub mod chain;
 pub mod htlc;
 pub mod order;
+pub mod profile;
 pub mod sol;
 pub mod solana;
 pub mod swap;

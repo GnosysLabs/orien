@@ -1,4 +1,5 @@
 import type { TransferQuote, TransferReceipt } from './payments.ts';
+import { isSolanaAddress } from './payments.ts';
 import type { Unit } from './wallet.ts';
 
 export interface Network { chain: number; name: string; units: string[] }
@@ -13,7 +14,7 @@ export interface TransferTarget { chain: number; unit: string; action: 'Send' | 
 export interface PhoneTransfers {
   edit: () => void;
   receive: (row: Holding) => void;
-  send: (row: Holding, quote: (recipient: string, amount: string, active: () => boolean) => Promise<void>) => void;
+  send: (row: Holding, quote: (recipient: string, amount: string, active: () => boolean, person?: Payee) => Promise<void>) => void;
 }
 export interface NetworkHome {
   balance: string | null; unit: string; canSend: boolean;
@@ -58,7 +59,18 @@ type Request = { kind: 'catalog' | 'prices' | 'setup' | 'solana_usdt' }
   | { kind: 'rebroadcast'; chain: number; hash: string }
   | { kind: 'send'; id: number };
 
+export interface PayableProfile {
+  id: number; name: string; picture?: string | null;
+  wallets: { address: string; name?: string | null; solana_devnet?: string; bitcoin?: string; evm?: string }[];
+}
+export interface Payee {
+  id: number; name: string; picture?: string | null; wallet?: string | null;
+  orn: string; address: string; chain: number;
+}
+
 export interface PortfolioClient {
+  profiles(term: string): Promise<PayableProfile[]>;
+  picture(name: string): Promise<string>;
   request<T>(owner: string, request: Request): Promise<T>;
   verifiedSolana(owner: string, address: string): void;
   refreshSolana(): Promise<void>;
@@ -107,6 +119,44 @@ export const networkTabs = [
   { id: 43114, label: 'Avalanche', unit: 'AVAX', logo: 'avalanche' },
   { id: 10, label: 'Optimism', unit: 'ETH', logo: 'optimism' },
 ] as const;
+
+export function usernameTerm(text: string) {
+  const term = text.trim().replace(/^@/, '').toLowerCase();
+  return /^[a-z0-9_]{2,20}$/.test(term) ? term : '';
+}
+
+// Only select the verified receiving field for this network. Native quote
+// validation remains authoritative for address checksums and transaction rules.
+export function linkedRecipients(profiles: PayableProfile[], term: string, row: Holding): Payee[] {
+  const query = usernameTerm(term);
+  if (!query || !Array.isArray(profiles)) return [];
+  const exact = profiles.filter(p => p.name?.toLowerCase() === query);
+  return (exact.length ? exact : profiles).flatMap(p => {
+    if (!Number.isSafeInteger(p.id) || !/^[a-z0-9_]{3,20}$/i.test(p.name)
+        || !p.name.toLowerCase().includes(query) || !Array.isArray(p.wallets)) return [];
+    return p.wallets.flatMap(w => {
+      if (!/^[a-f0-9]{64}$/.test(w.address)) return [];
+      const chain = row.chain;
+      const address = chain === -1 ? w.solana_devnet : chain === 0 ? w.bitcoin
+        : networkTabs.some(n => n.id === chain) ? w.evm : undefined;
+      if (!address || (chain === -1 ? !isSolanaAddress(address) : chain === 0
+        ? !/^bc1q[ac-hj-np-z02-9]{38}$/.test(address) : !/^0x[0-9a-fA-F]{40}$/.test(address))) return [];
+      if (chain > 0 ? address.toLowerCase() === row.address?.toLowerCase() : address === row.address) return [];
+      return [{ id: p.id, name: p.name, picture: p.picture, wallet: w.name, orn: w.address, address, chain }];
+    });
+  });
+}
+
+export async function checkPayee(client: Pick<PortfolioClient, 'profiles'>, row: Holding, person: Payee, address: string) {
+  const changed = 'This wallet link changed. Search for the recipient again.';
+  const term = usernameTerm(person.name);
+  if (!term || person.address !== address || person.chain !== row.chain) throw changed;
+  let profiles: PayableProfile[];
+  try { profiles = await client.profiles(term); }
+  catch { throw 'Couldn’t check this wallet link. Try again.'; }
+  if (!linkedRecipients(profiles, term, row).some(next => next.id === person.id && next.name === person.name
+    && next.orn === person.orn && next.address === address && next.wallet === person.wallet)) throw changed;
+}
 
 // Group after filtering so a hidden balance cannot affect the visible order.
 // Stable sort keeps the wallet tab order within each funding tier.

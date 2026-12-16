@@ -29,7 +29,7 @@ export const labels = [
   'Linked wallets appear on {0}’s Orien Network profile.',
   'Sign in to Orien Network to link a wallet.', 'Current', 'Profile only', 'Wallet name', 'Default icon',
   'Recovery phrase', 'Waiting for approval…', 'Forget wallet', 'Link {0} to {1}',
-  'Link your ORN and Solana addresses publicly. This computer will sign a Solana challenge. No SOL or USDC will move.',
+  'Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.',
   'Send to', 'Wallet linking fee', 'Your ORN payment was submitted.', 'ORN is already linked.',
   'No additional payment is needed.', 'Send and link', 'Finish linking',
   'Remove this wallet from the list on this computer? Its file and Network link will stay in place. Make sure you have a backup.',

@@ -3233,7 +3233,7 @@
   "Unlock only": "ロック解除のみ",
   "Unlock & link Solana": "ロックを解除して Solana をリンク",
   "Your ORN address is linked. You can also show your Solana address on the same public profile.": "ORN アドレスはリンク済みです。同じ公開プロフィールに Solana のアドレスも表示できます。",
-  "Your ORN and Solana addresses and balances will be public on your profile.": "ORN と Solana のアドレスと残高がプロフィールで公開されます。",
+  "Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.": "ORN、Solana、Bitcoin の各アドレスと EVM ネットワーク共通のアドレスがユーザー名とともに公開されます。残高は誰でも確認できます。",
   "Less than 0.001 ORN, fee included.": "手数料込みで 0.001 ORN 未満です。",
   "No payment needed.": "支払いは不要です。",
   "Send only SOL or USDC on Solana to this address.": "このアドレスには Solana 上の SOL または USDC のみを送ってください。",

@@ -40,7 +40,7 @@ export function sampleManager(): WalletManager {
   const links: Links = {
     account: 7, name: 'alex_m', picture: null,
     wallets: [
-      { address: 'sample-main-only', name: 'Main wallet', solanaAddress: 'sample-sol-main', verified: true, submitted: true },
+      { address: 'sample-main-only', name: 'Main wallet', solanaAddress: 'sample-sol-main', bitcoin: 'sample-btc-main', evm: 'sample-evm-main', verified: true, submitted: true },
       { address: 'sample-savings-only', name: 'Savings', verified: false, submitted: false },
     ],
   };

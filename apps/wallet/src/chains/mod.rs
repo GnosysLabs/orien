@@ -109,6 +109,29 @@ fn with_key<T>(
     key.non_secure_erase();
     result
 }
+
+/// Sign only the fixed, domain-separated statement for this local wallet.
+/// The approval may outlive the unlock while the original ORN payment settles.
+pub(crate) fn profile_proof(
+    wallet: &Wallet,
+    origin: &str,
+    account: i64,
+    orn: &str,
+    challenge: &Value,
+) -> Result<Value> {
+    ensure!(wallet.address().to_string() == orn, "The wallet changed.");
+    let mut nonce = [0; 32];
+    hex::decode_to_slice(challenge["nonce"].as_str().unwrap_or(""), &mut nonce)
+        .map_err(|_| "Invalid wallet link challenge.")?;
+    let sol = orien_swap::solana::Keypair::from_secret(&wallet.solana_devnet_secret());
+    with_key(wallet, true, |btc| {
+        with_key(wallet, false, |evm| {
+            let proof = orien_swap::profile::sign(origin, account, orn, &nonce, &sol, btc, evm);
+            Ok(json!({"account":account, "orn":orn, "proof":proof}))
+        })
+    })
+}
+
 impl Addresses {
     fn new(wallet: &Wallet) -> Result<Self> {
         Ok(Self {
@@ -503,6 +526,27 @@ mod tests {
         assert!(original.address() == restored.address());
         assert!(solana(&original) == solana(&restored));
         assert!(Addresses::new(&restored).unwrap() == expected);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn profile_proof_matches_receive_for_the_selected_wallet() {
+        let root = std::env::temp_dir().join(format!("orien-link-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let wallet = Wallet::from_master(&root.join("fixture"), [72; 32], 2).unwrap();
+        let owner = wallet.address().to_string();
+        let expected = Addresses::new(&wallet).unwrap();
+        let challenge = json!({"nonce":hex::encode([7;32])});
+        let origin = "https://orien.network";
+        assert!(profile_proof(&wallet, origin, 42, "different", &challenge).is_err());
+        let mut body = profile_proof(&wallet, origin, 42, &owner, &challenge).unwrap();
+        let proof: orien_swap::profile::Proof =
+            serde_json::from_value(body["proof"].take()).unwrap();
+        let (sol, btc, evm) = proof.verify(origin, 42, &owner, &[7; 32]).unwrap();
+        assert_eq!(
+            (sol, btc, evm),
+            (expected.solana, expected.bitcoin, expected.evm)
+        );
         fs::remove_dir_all(root).unwrap();
     }
 

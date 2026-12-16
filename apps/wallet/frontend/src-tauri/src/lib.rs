@@ -500,6 +500,7 @@ pub fn run() {
             payments::save_recipient,
             payments::refresh_contacts,
             payments::find_recipients,
+            payments::payment_profiles,
             payments::recipient_pictures,
             exchange_cmd::exchange_book,
             exchange_cmd::exchange_market,

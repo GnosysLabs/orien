@@ -130,7 +130,7 @@
   "Default icon": "Standardsymbol",
   "Forget wallet": "Wallet vergessen",
   "Link {0} to {1}": "{0} mit {1} verknüpfen",
-  "Link your ORN and Solana addresses publicly. This computer will sign a Solana challenge. No SOL or USDC will move.": "Verknüpfe deine ORN- und Solana-Adressen öffentlich. Dieser Computer signiert eine Solana-Anfrage. Dabei werden keine SOL oder USDC übertragen.",
+  "Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.": "Deine Adressen für ORN, Solana und Bitcoin sowie deine gemeinsame EVM-Adresse werden unter deinem Benutzernamen veröffentlicht. Jeder kann die Guthaben einsehen.",
   "Send to": "Senden an",
   "Wallet linking fee": "Gebühr für die Verknüpfung",
   "Your ORN payment was submitted.": "Deine ORN-Zahlung wurde übermittelt.",

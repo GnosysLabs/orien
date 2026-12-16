@@ -3233,7 +3233,7 @@
   "Unlock only": "仅解锁",
   "Unlock & link Solana": "解锁并关联 Solana",
   "Your ORN address is linked. You can also show your Solana address on the same public profile.": "你的 ORN 地址已关联。你也可以在同一公开个人资料中显示 Solana 地址。",
-  "Your ORN and Solana addresses and balances will be public on your profile.": "你的 ORN 和 Solana 地址及其余额将在个人资料中公开显示。",
+  "Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.": "你的 ORN、Solana、比特币地址和各 EVM 网络共用的地址将以你的用户名公开。任何人都可以查询余额。",
   "Less than 0.001 ORN, fee included.": "含手续费低于 0.001 ORN。",
   "No payment needed.": "无需付款。",
   "Send only SOL or USDC on Solana to this address.": "请只向此地址发送 Solana 上的 SOL 或 USDC。",

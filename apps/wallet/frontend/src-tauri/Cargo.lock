@@ -3135,6 +3135,7 @@ dependencies = [
  "orien-ledger",
  "serde",
  "serde_json",
+ "sha3",
  "ureq",
 ]
 

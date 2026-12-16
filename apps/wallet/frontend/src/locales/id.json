@@ -130,7 +130,7 @@
   "Default icon": "Ikon bawaan",
   "Forget wallet": "Lupakan dompet",
   "Link {0} to {1}": "Tautkan {0} ke {1}",
-  "Link your ORN and Solana addresses publicly. This computer will sign a Solana challenge. No SOL or USDC will move.": "Tautkan alamat ORN dan Solana Anda secara publik. Komputer ini akan menandatangani permintaan verifikasi Solana. Tidak ada SOL atau USDC yang dipindahkan.",
+  "Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.": "Alamat ORN, Solana, Bitcoin, dan alamat bersama untuk jaringan EVM akan ditampilkan secara publik dengan nama pengguna Anda. Siapa pun dapat melihat saldonya.",
   "Send to": "Kirim ke",
   "Wallet linking fee": "Biaya penautan dompet",
   "Your ORN payment was submitted.": "Pembayaran ORN Anda telah dikirim.",

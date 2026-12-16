@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
+  import { setupRobots } from '../services/robots.ts';
   import Portfolio from '../features/home/Portfolio.svelte';
   import Modal from '../components/Modal.svelte';
   import { Display, setDisplay } from '../preferences.svelte';
@@ -14,6 +15,7 @@
     history: PortfolioClient['history']; current: () => boolean;
     select: (unit: Unit, action?: 'Send' | 'Receive') => void; biometric: boolean; locked: boolean;
   } = $props();
+  onDestroy(setupRobots());
   const display = new Display({ language: untrack(() => language) });
   setDisplay(display);
   const { t } = display;
@@ -40,6 +42,8 @@
     return result;
   }
   const client: PortfolioClient = {
+    profiles: text => { check(); return invoke('market_search', { text }); },
+    picture: name => invoke('market_image', { name }),
     async request(owner, request) {
       check();
       const password = request.kind === 'setup' || request.kind === 'send' ? await approval() : null;

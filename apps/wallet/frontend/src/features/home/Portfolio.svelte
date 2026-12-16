@@ -4,6 +4,8 @@
   import Receive from './Receive.svelte';
   import SendFields from '../send/SendFields.svelte';
   import NetworkRecipient from '../send/NetworkRecipient.svelte';
+  import Avatar from '../messages/Avatar.svelte';
+  import { checkPayee, usernameTerm, type Payee } from '../../services/portfolio.ts';
   import type { PhoneTransfers, TransferTarget } from '../../services/portfolio.ts';
   import PortfolioHoldings from './PortfolioHoldings.svelte';
   import BalanceCard from './BalanceCard.svelte';
@@ -46,6 +48,7 @@
   let selected = $state('');
   let amount = $state('');
   let to = $state('');
+  let payee = $state.raw<Payee>();
   let review = $state.raw<Review>();
   let receipt = $state.raw<Receipt | null>();
   // One receipt guards sends across a network. Only its own token can show the details.
@@ -147,7 +150,7 @@
     clearFilters();
     historyId++;
     historyPage = undefined; historyError = ''; reading = false; detail = undefined;
-    selected = key(row); mode = 'asset'; amount = ''; to = ''; error = ''; receipt = undefined;
+    selected = key(row); mode = 'asset'; amount = ''; to = ''; payee = undefined; error = ''; receipt = undefined;
     review = undefined;
     const ready = status(row);
     const request = lookup;
@@ -189,6 +192,8 @@
     await refresh();
   }
   async function quote(row: Holding, active?: () => boolean) {
+    const person = payee;
+    if (person && (person.address !== to || person.chain !== row.chain)) throw 'Choose the recipient again.';
     let result: Review;
     if (row.chain === solana) {
       const q = await client.usdt<TransferQuote>(owner, { kind: 'quote', asset: 'USDT', amount: amount.trim(), to: to.trim() });
@@ -198,17 +203,25 @@
       result = await client.request<Review>(owner, { kind: 'quote', chain: row.chain, unit: row.unit, to, amount });
     }
     if (active && !active()) return;
+    if (person && (person !== payee || result.summary.recipient !== person.address)) throw 'Choose the recipient again.';
     review = result;
     acknowledged = false;
     mode = 'review';
   }
   async function approve(row: Holding, id: number) {
+    if (payee) {
+      if (review?.id !== id || !eligible) throw 'Review this payment again.';
+      const version = revision;
+      await checkPayee(client, row, payee, review.summary.recipient);
+      if (version !== revision) throw 'Review this payment again.';
+      if (key(row) !== selected || review?.id !== id || !eligible) throw 'Review this payment again.';
+    }
     lookup++;
     checking = false;
     try {
       receipt = row.chain === solana ? convert(await client.usdt<TransferReceipt>(owner, { kind: 'send', id }))
         : await client.request<Receipt>(owner, { kind: 'send', id });
-      amount = ''; to = '';
+      amount = ''; to = ''; payee = undefined;
       void refresh();
     } catch (e) { void status(row); throw e; }
     finally { review = undefined; mode = 'asset'; }
@@ -256,8 +269,9 @@
     return new Date(seconds * 1000).toLocaleString(settings.language, { dateStyle: 'medium', timeStyle: 'short' });
   }
   function clearFilters() { filter = 'All'; period = 'All time'; }
-  const canSend = $derived(!!catalog?.canSend && !busy && !checking && !statusError && !pending && !receipt?.stale && !!asset?.address
+  const eligible = $derived(!!catalog?.canSend && !checking && !statusError && !pending && !receipt?.stale && !!asset?.address
     && (!!asset.existing || receipt !== undefined));
+  const canSend = $derived(!busy && eligible);
   function open(next: string) {
     if (!asset || busy || (next !== 'Send' && next !== 'Receive')) return;
     if (!asset.address) {
@@ -284,9 +298,10 @@
     error = '';
     if (phoneTransfers) {
       if (next === 'Receive') return phoneTransfers.receive(row);
-      return phoneTransfers.send(row, async (recipient, value, active) => {
+      return phoneTransfers.send(row, async (recipient, value, active, person) => {
         if (busy || !canSend || key(row) !== selected) throw 'Review this payment again.';
         to = recipient;
+        payee = person;
         amount = value;
         busy = true;
         try { await quote(row, active); } finally { busy = false; }
@@ -302,7 +317,7 @@
   }
   function dismiss() {
     if (busy) return;
-    mode = 'asset'; review = undefined; error = ''; to = ''; amount = '';
+    mode = 'asset'; review = undefined; error = ''; to = ''; payee = undefined; amount = '';
   }
 </script>
 
@@ -538,11 +553,11 @@
   {:else if asset && mode === 'send'}
     <div class="transfer">
       <div class="available"><span>{asset.name}</span><span>{asset.balance ?? '—'} {asset.unit}</span></div>
-      <SendFields unit={asset.unit} bind:amount ready={canSend && !!to.trim() && !!amount.trim()} {busy} disabled={busy}
+      <SendFields unit={asset.unit} bind:amount ready={canSend && !!to.trim() && !usernameTerm(to) && !!amount.trim()} {busy} disabled={busy}
         max={asset.balance && (asset.unit === 'USDT' || asset.unit === 'USDC') ? () => amount = asset!.balance!.replaceAll(',', '') : undefined}
         canMax={!!asset.balance && !busy} review={() => run(() => quote(asset!))}>
         {#snippet destination(focusAmount)}
-          <NetworkRecipient network={asset!.name} bind:text={to} {focusAmount}/>
+          <NetworkRecipient row={asset!} {client} bind:person={payee} bind:text={to} {focusAmount}/>
         {/snippet}
       </SendFields>
     </div>
@@ -552,7 +567,15 @@
       <div class="summary">
         <small>{t('Network')}</small><b>{q.network}</b>
         <small>{t('From')}</small><code>{asset.address}</code>
-        <small>{t('To')}</small><code>{q.recipient}</code>
+        <small>{t('To')}</small>
+        <div>
+          {#if payee}
+            <div class="payee"><Avatar name={payee.name} file={payee.picture} load={client.picture} size={26}/>
+              <bdi>@{payee.name}</bdi>{#if payee.wallet}<bdi>· {payee.wallet}</bdi>{/if}
+            </div>
+          {/if}
+          <code>{q.recipient}</code>
+        </div>
         <small>{t('Amount')}</small><b>{q.amount} {q.unit}</b>
         <small>{q.estimate ? 'Estimated network fee' : asset.chain > 0 ? 'Maximum network fee' : 'Network fee'}</small><b>{q.fee}</b>
       </div>
@@ -575,6 +598,7 @@
   .transfer { color: var(--dim); font-size: 12.5px; padding-bottom: 28px; font-variant-numeric: tabular-nums; }
   .available { display: flex; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
   .payment-review { display: grid; gap: 12px; }
+  .payee { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 5px; color: var(--ink); overflow-wrap: anywhere; }
   .payment-review b, .payment-review code { color: var(--ink); overflow-wrap: anywhere; }
   .payment-review .action { min-height: 36px; }
   label.ack { display: flex; align-items: center; gap: 8px; }

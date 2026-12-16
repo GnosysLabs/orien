@@ -13,6 +13,14 @@ Desktop 2.0.8 shipped from `0dbcf8ca4983ca156811da11bbfcdcf594125514`. The earli
 
 One wallet unlock derives the public receiving addresses together. The [local cache](src/chains/address_book.rs) authenticates the addresses, profile and ORN owner with a device-local key. A missing key or invalid record requires verification again. Legacy records and linked profile addresses remain excluded. If storage is unavailable the wallet retains the verified addresses in memory and retries persistence on the next derivation. Spending still requires the existing transaction review and approval.
 
+### Username payments
+
+Deploy the Market update before distributing these clients. **Link wallet** publishes the selected wallet’s ORN, Solana, Bitcoin and shared EVM addresses together. A legacy verified wallet can use **Finish linking** without another ORN payment. The app asks for approval before publishing the additional addresses. Other local wallets remain separate. Removing the ORN link removes all of its destinations.
+
+The challenge is requested before any proof payment. The client signs while the wallet is open, then releases the signer while it waits for ORN verification. Market checks all three signatures and saves the destinations in one transaction. A failed or interrupted confirmation can be resumed from the same wallet card. The public directory is only a source of recipient suggestions. It never supplies this wallet’s own Receive addresses.
+
+Before release, use disposable accounts to check a fresh link, a legacy link, and a canceled link on each platform. Compare each suggested address against the recipient’s Receive screen. Unlink during review and confirm that a named Bitcoin or EVM transfer stops before signing.
+
 ## Original assessment
 
 The review covered the shared multichain engine and the desktop and mobile wallet paths at `44088078`. The relevant chain engine and portfolio sources were unchanged at `e16a5e54`. This was a source and fixture audit. No installed wallet, user profile, device keychain, real funds or live broadcasts were used. The working checkout also contained separate authentication and packaging edits. Repeat the signed upgrade checks on the exact candidate that will ship.

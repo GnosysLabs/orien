@@ -3233,7 +3233,7 @@
   "Unlock only": "Alleen ontgrendelen",
   "Unlock & link Solana": "Ontgrendel en koppel Solana",
   "Your ORN address is linked. You can also show your Solana address on the same public profile.": "Je ORN-adres is gekoppeld. Je kunt ook je Solana-adres op hetzelfde openbare profiel tonen.",
-  "Your ORN and Solana addresses and balances will be public on your profile.": "Je ORN- en Solana-adressen en hun saldi worden zichtbaar op je openbare profiel.",
+  "Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.": "Je ORN-, Solana- en Bitcoin-adressen en je gedeelde adres voor EVM-netwerken worden openbaar onder je gebruikersnaam. Iedereen kan de saldi bekijken.",
   "Less than 0.001 ORN, fee included.": "Minder dan 0,001 ORN inclusief kosten.",
   "No payment needed.": "Geen betaling nodig.",
   "Send only SOL or USDC on Solana to this address.": "Stuur naar dit adres alleen SOL of USDC op Solana.",

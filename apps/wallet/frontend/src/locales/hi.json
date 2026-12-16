@@ -130,7 +130,7 @@
   "Default icon": "डिफ़ॉल्ट आइकन",
   "Forget wallet": "वॉलेट भूलें",
   "Link {0} to {1}": "{0} को {1} से लिंक करें",
-  "Link your ORN and Solana addresses publicly. This computer will sign a Solana challenge. No SOL or USDC will move.": "अपने ORN और Solana पते सार्वजनिक रूप से लिंक करें। यह कंप्यूटर Solana के सत्यापन अनुरोध पर हस्ताक्षर करेगा। कोई SOL या USDC ट्रांसफ़र नहीं होगा।",
+  "Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.": "आपके ORN, Solana और Bitcoin पते और सभी EVM नेटवर्क का साझा पता आपके यूज़रनेम के साथ सार्वजनिक होंगे। कोई भी उनका बैलेंस देख सकेगा।",
   "Send to": "प्राप्तकर्ता",
   "Wallet linking fee": "वॉलेट लिंक करने का शुल्क",
   "Your ORN payment was submitted.": "आपका ORN भुगतान भेज दिया गया है।",

@@ -4,7 +4,7 @@
 import './v1-addons.css';
 import './shop-base.css';
 import { mount, unmount } from 'svelte';
-export { networkTabs } from '../services/portfolio.ts';
+export { networkTabs, linkedRecipients, usernameTerm } from '../services/portfolio.ts';
 export { matchesMessage } from '../services/messages.ts';
 import V1Portfolio from './V1Portfolio.svelte';
 import type { ComponentProps } from 'svelte';

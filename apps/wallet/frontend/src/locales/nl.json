@@ -130,7 +130,7 @@
   "Default icon": "Standaardpictogram",
   "Forget wallet": "Wallet vergeten",
   "Link {0} to {1}": "{0} koppelen aan {1}",
-  "Link your ORN and Solana addresses publicly. This computer will sign a Solana challenge. No SOL or USDC will move.": "Koppel je ORN- en Solana-adressen openbaar. Deze computer ondertekent een verificatieverzoek van Solana. Er worden geen SOL of USDC overgemaakt.",
+  "Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.": "Je ORN-, Solana- en Bitcoin-adressen en je gedeelde adres voor EVM-netwerken worden openbaar onder je gebruikersnaam. Iedereen kan de saldi bekijken.",
   "Send to": "Verzenden naar",
   "Wallet linking fee": "Kosten voor het koppelen van de wallet",
   "Your ORN payment was submitted.": "Je ORN-betaling is verstuurd.",
