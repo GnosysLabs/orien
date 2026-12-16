@@ -5387,26 +5387,33 @@
   body.iphone-grid main > #home { overflow-y:auto; overscroll-behavior:contain; padding-bottom:calc(18px + var(--safe-bottom)) !important; }
   /* Let the artwork use only spare height, including the home indicator inset.
      The minimum is the original bottom padding, so short screens scroll as before. */
-  .home-wave { display:none; }
+  .home-horizon { display:none; }
   :is([data-theme="obsidian"],[data-theme="daylight"]) body.iphone-grid main > #home:not(.chain-history) {
     margin-inline:-16px; padding-inline:16px; padding-bottom:0 !important;
     --it:16px; --ib:0px; --rb:0px;
   }
-  :is([data-theme="obsidian"],[data-theme="daylight"]) body.iphone-grid #home:not(.chain-history) > .home-wave {
-    display:block; flex:1 0 calc(18px + var(--safe-bottom)); margin-inline:-16px;
-    pointer-events:none; container:home-wave / size;
+  :is([data-theme="obsidian"],[data-theme="daylight"]) body.iphone-grid #home:not(.chain-history) > .home-horizon {
+    display:block; flex:1 0 calc(18px + var(--safe-bottom)); max-height:48vw; margin:auto -16px 0;
+    position:relative; pointer-events:none; container:home-horizon / size;
   }
-  @container home-wave (min-height:80px) {
-    .home-wave::before {
+  @container home-horizon (min-height:90px) {
+    .home-horizon::before {
       content:""; display:block; height:100%;
-      background:linear-gradient(112deg,#aaa5cd,#f2f2ff 35%,#aeb6cf 55%,#ddd6ff 78%,#929db5);
-      -webkit-mask:url(scenes/home-wave.svg) center / 100% 100% no-repeat;
-      mask:url(scenes/home-wave.svg) center / 100% 100% no-repeat;
-      opacity:.72;
+      background:linear-gradient(105deg,#a7a8ec,#bdbaff 29%,#f8b9d8 50%,#92befa 69%,#8de2ca);
+      -webkit-mask:url(scenes/orien-horizon.svg) center / 100% 100% no-repeat;
+      mask:url(scenes/orien-horizon.svg) center / 100% 100% no-repeat;
+      opacity:.68;
     }
-    [data-theme="daylight"] .home-wave::before {
-      background:linear-gradient(110deg,#c377a9,#9972d8 34%,#7392dc 65%,#459fa8);
-      opacity:.76;
+    [data-theme="daylight"] .home-horizon::before {
+      background:linear-gradient(110deg,#7970bf,#a381de 34%,#d777a6 51%,#7185d8 70%,#459fa8);
+      opacity:.62;
+    }
+    /* Anchor the base of the sun (298 in the 512-unit mark) to the lake. */
+    .home-horizon::after {
+      content:""; position:absolute; left:50%; top:54.118%; transform:translate(-50%,-58.203%);
+      width:min(20cqw,48cqh); aspect-ratio:1; background:var(--brand);
+      -webkit-mask:url(mark.svg) center / contain no-repeat;
+      mask:url(mark.svg) center / contain no-repeat;
     }
   }
   body.phone.iphone-grid #home .actions.five {
@@ -5985,7 +5992,7 @@
         </div>
       </aside>
       </div>
-      <div class="home-wave" aria-hidden="true"></div>
+      <div class="home-horizon" aria-hidden="true"></div>
     </section>
 
     <!-- Activity -->
