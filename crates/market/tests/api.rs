@@ -1206,7 +1206,7 @@ async fn a_wallet_is_verified_by_a_small_payment_and_then_named() {
 
     // A wrong amount, or the right one from another wallet, proves nothing.
     let pay = |from: &str, amount: u64| payments.payments.lock().unwrap().push((id(MARKET), Incoming { from: id(from), amount, epoch: 40 }));
-    pay(&wallet, amount + 1_000);
+    pay(&wallet, amount + 1);
     pay(&"11".repeat(32), amount);
     orien_market::proofs::check_once(&market.app).unwrap();
     let (_, body) = market.ask("GET", "/api/market/me/wallet", Some(&maya), None).await;
@@ -1218,6 +1218,11 @@ async fn a_wallet_is_verified_by_a_small_payment_and_then_named() {
     assert_eq!(body["verified"], true);
     let (_, body) = market.ask("GET", "/api/market/me/wallet", Some(&eve), None).await;
     assert_eq!(body["verified"], false, "Eve never paid from it");
+    // Competing payment challenges stop working as soon as a wallet is verified.
+    pay(&wallet, theirs["proof"]["amount"].as_u64().unwrap());
+    assert_eq!(orien_market::proofs::check_once(&market.app).unwrap(), 0);
+    let (status, _) = market.ask("POST", "/api/market/me/wallet/verify", Some(&eve), None).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
 
     let (status, body) = market.ask("GET", &format!("/api/market/wallets/{}", wallet.to_uppercase()), None, None).await;
     assert_eq!(status, StatusCode::OK, "{body}");

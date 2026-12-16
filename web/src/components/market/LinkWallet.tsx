@@ -124,6 +124,7 @@ export function LinkWallet({ account, linked }: { account: Account; linked: () =
       <h3 className="font-semibold text-ink">Link a wallet to @{account.name}</h3>
       <p className="text-sm leading-relaxed text-muted">
         Your ORN, Solana, Bitcoin and shared EVM addresses will be public. Anyone can look up their balances.
+        This wallet will also be able to sign in to your account. Each ORN address can be linked to one account at a time.
         Linking with WalletConnect is free and requires an ORIEN Wallet build with profile signing.
         If you have an older version, link from your wallet’s profile and review the verification payment there.
       </p>

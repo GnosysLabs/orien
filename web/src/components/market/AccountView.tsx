@@ -46,7 +46,7 @@ export function AccountView() {
   )
 }
 
-type Step = 'email' | 'code' | 'name'
+type Step = 'email' | 'code' | 'name' | 'wallet'
 
 export function SignIn({
   onDone,
@@ -60,7 +60,7 @@ export function SignIn({
   /** For signing in on the way to something else, such as another website. */
   title?: string
   blurb?: React.ReactNode
-  /** Offer signing in with Orien Wallet, through its browser extension. */
+  /** Offer a one-time WalletConnect sign-in for a linked ORIEN wallet. */
   wallet?: boolean
 }) {
   const [step, setStep] = useState<Step>('email')
@@ -106,7 +106,11 @@ export function SignIn({
 
   return (
     <section className="mx-auto max-w-[440px] rounded-2xl border border-line bg-surface p-6 sm:p-8">
-      <Mail className="mb-4 h-6 w-6 text-pearl" strokeWidth={1.75} aria-hidden />
+      {step === 'wallet' ? (
+        <WalletSignIn onDone={onDone} back={() => setStep('email')} />
+      ) : (
+        <Mail className="mb-4 h-6 w-6 text-pearl" strokeWidth={1.75} aria-hidden />
+      )}
       {step === 'email' && (
         <form onSubmit={sendCode} className="space-y-4">
           <h1 className="text-2xl font-bold tracking-tight text-ink">{title}</h1>
@@ -119,7 +123,14 @@ export function SignIn({
           </p>
           {wallet && (
             <>
-              <WalletSignIn className={button} after={<p className="text-center text-sm text-muted">or with your email</p>} />
+              <button type="button" disabled={busy} className={button + ' gap-2.5'} onClick={() => {
+                setTrouble('')
+                setStep('wallet')
+              }}>
+                <span className="orien-mark shrink-0 bg-bg" style={{ width: 28, height: 28 }} aria-hidden />
+                Sign in with ORIEN
+              </button>
+              <p className="text-center text-sm text-muted">or with your email</p>
             </>
           )}
           <div className="space-y-2">

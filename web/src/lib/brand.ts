@@ -45,10 +45,6 @@ export const CHROME_EXTENSION = 'https://chromewebstore.google.com/detail/orien-
 /** Orien Wallet's extension on Firefox Add-ons. */
 export const FIREFOX_EXTENSION = 'https://addons.mozilla.org/firefox/addon/orien-wallet/'
 
-/** Whether everyone sees Sign in with Orien Wallet. Until Orien Wallet's
- * release with it, only people who already have its extension do. */
-export const WALLET_SIGN_IN_FOR_EVERYONE = true
-
 /** Whether the Sign in with Orien Wallet developer docs (/developers/sign-in/
  * and its demo) are linked from the menus, the Developers page and the
  * sitemap, and open to search engines. */

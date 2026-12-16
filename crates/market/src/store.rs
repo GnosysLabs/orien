@@ -339,6 +339,7 @@ impl Store {
         store.create_push_tables()?;
         store.create_account_wallet_table()?;
         store.create_proof_table()?;
+        store.create_wallet_signins()?;
         store.create_validator_pages()?;
         store.create_sol_links()?;
         store.create_chain_links()?;

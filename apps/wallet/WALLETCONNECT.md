@@ -19,6 +19,21 @@ WalletKit maintains sessions in the wallet webview. Local Rust code controls pri
 
 The opt-in Cargo feature `native-walletconnect` adds ORIEN connections, website sign-in, profile linking and individual ORN payments to both wallet hosts. It is off by default. This uses the provisional `orien:mainnet` chain identifier and `orien:mainnet:<64 lowercase hex characters>` account format. No registry listing or third-party adoption is implied.
 
+### Sign in to an existing ORIEN Network account
+
+Select **Sign in with ORIEN** on orien.network. Open ORIEN Wallet, copy the link or scan the private QR code. The website requests only `orien_signIn` on `orien:mainnet` and disconnects after the attempt. The extension cannot intercept this button. Email and existing extension pass links remain available.
+
+The Market API creates a two-minute challenge at `POST /api/market/wallet/sign-in/challenge` for a single verified ORN owner. The wallet sees a random nonce. A separate HttpOnly cookie stays in the browser. `POST /api/market/wallet/sign-in/finish` verifies the signed origin, address, nonce and times, then consumes the challenge, rechecks ownership and suspension, and issues a normal account session in one transaction. A successful sign-in grants access to the existing account. No account or wallet link is created.
+
+An account may verify multiple wallets. Each ORN address may be verified on only one account at a time. Pending payments and payout preferences do not establish ownership. Conflicting historical links are preserved and excluded from wallet login and address-to-profile lookup. Use email to access those accounts and remove unwanted links. Before rollout, count conflicts with this read-only query on the Market database.
+
+```sql
+SELECT COUNT(*) AS disputed_addresses FROM (
+  SELECT address FROM verified_wallets WHERE proven IS NOT NULL
+  GROUP BY address HAVING COUNT(*) > 1
+);
+```
+
 ### Link a public ORIEN Network profile
 
 In the wallet, select **Link wallet** in your profile and review the username. One approval publishes the selected wallet’s ORN, Solana, Bitcoin and shared EVM receiving addresses together. This works with zero ORN and uses no spending keys or validator calls.
