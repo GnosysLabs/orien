@@ -28,6 +28,20 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-16',
     products: ['wallet'],
+    version: '2.0.11',
+    title: 'Orien Wallet 2.0.11 for Windows, Mac, Linux and Android',
+    changes: [
+      'Build a free Nexus board with live prices, network stats, weather, world clocks, news and YouTube uploads. Choose Xendris or ORIEN Exchange for the ORN price.',
+      'Swipe between shortcuts on your phone. Open Activity from Home and tap the token symbol beside your balance to switch tokens. On Android, Mine includes Your rigs.',
+      'Connect to supported apps with ORIEN and EVM networks in one WalletConnect session. Review ORN payment requests and sign in to ORIEN Network with a linked wallet.',
+      'Link your wallet in one approval to publish your receiving addresses on your ORIEN Network profile.',
+      'Search community chat in the original messages and their available translations.',
+      'On Mac, choose whether Touch ID can approve routine requests for each wallet.',
+    ],
+  },
+  {
+    date: '2026-12-16',
+    products: ['wallet'],
     version: '2.0.10',
     title: 'Orien Wallet 2.0.10 for Windows, Mac, Linux and Android',
     changes: [
