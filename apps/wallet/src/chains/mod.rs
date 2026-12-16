@@ -33,6 +33,7 @@ macro_rules! ensure {
 }
 mod address_book;
 mod btc;
+mod dapp_icon;
 mod evm;
 mod history;
 mod recovery;
@@ -227,6 +228,10 @@ static NEXT: AtomicU64 = AtomicU64::new(1);
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Request {
+    DappIcon {
+        origin: String,
+        icons: Vec<String>,
+    },
     DappReview {
         call: evm::dapp::Call,
     },
@@ -309,6 +314,7 @@ pub fn run(host: &impl Host, generation: u64, owner: &str, request: Request) -> 
     let records = root.join("chain-sends-v1").join(owner);
     let record = |chain: u64| records.join(chain.to_string());
     match request {
+        Request::DappIcon { origin, icons } => Ok(json!(dapp_icon::load(&origin, &icons))),
         Request::Prices => prices(),
         Request::History {
             chain,

@@ -1,19 +1,22 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, type Snippet } from 'svelte';
   import type { IWalletKit } from '@reown/walletkit';
   import type { SessionTypes, PendingRequestTypes, ProposalTypes } from '@walletconnect/types';
   import type { Catalog, DappRequest, Review } from '../../services/portfolio.ts';
   import { scanImage } from '../home/qr.ts';
-  import { checks, connect, links, subscribe } from './client.ts';
+  import { checks, connect, links, subscribe, payId } from './client.ts';
   import { authorized, expired, namespaces, pairing, site, switchTarget, unsupported } from './protocol.ts';
-  import license from './LICENSE.md?raw';
   import ConnectMark from './Mark.svelte';
-  import FileText from '@lucide/svelte/icons/file-text';
-  import ChevronDown from '@lucide/svelte/icons/chevron-down';
-  import Scan from '@lucide/svelte/icons/scan-qr-code';
+  import Pay from './Pay.svelte';
+  import { payLink } from './pay.ts';
+  import Connections from './Connections.svelte';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import X from '@lucide/svelte/icons/x';
 
-  let { request, mobile = false, scan, current, passwordRequired = false }: {
+  let { walletName, navigate, exit, request, mobile = false, scan, current, passwordRequired = false }: {
+    walletName?: string;
+    navigate: () => void;
+    exit?: () => void;
     request: <T>(data: DappRequest, password?: string) => Promise<T>;
     current: () => boolean;
     mobile?: boolean;
@@ -32,12 +35,14 @@
 
   const enabled = 'orien.walletconnect.enabled';
   const reason = { code: 5000, message: 'User rejected the request.' };
-  let kit: IWalletKit | undefined;
+  let kit = $state.raw<IWalletKit>();
   let dialog: HTMLDialogElement;
-  let file = $state<HTMLInputElement>();
+  let checkout = $state('');
+  let pay = $state<Pay>();
+  let managing = $state(false);
   let uri = $state('');
   let password = $state('');
-  let open = $state(false);
+  let open = $state(false); // Only incoming requests enter the browser's top layer.
   let busy = $state(false);
   let error = $state('');
   let note = $state('');
@@ -62,12 +67,29 @@
     if (!dialog.open) dialog.showModal();
   }
   export function back() {
+    if (pay) return pay.back();
     if (!open || !dialog.open) return false;
     if (!busy) {
       if (prompt) void decide(false);
-      else { dialog.close(); open = false; uri = password = error = note = ''; }
+      else { dialog.close(); open = false; password = error = note = ''; }
     }
     return true;
+  }
+  // Never load remote icons inside the wallet webview. Only established
+  // sessions reach the native same-origin image loader.
+  const icons = new Map<string, Promise<string | null>>();
+  function icon(session: Session) {
+    const peer = session.peer.metadata;
+    const origin = new URL(peer.url).origin;
+    let result = icons.get(origin);
+    if (!result) {
+      if (icons.size >= 64) icons.delete(icons.keys().next().value!);
+      result = request<string | null>({
+        kind: 'dapp_icon', origin, icons: Array.isArray(peer.icons) ? peer.icons.slice(0, 6).filter(value => typeof value === 'string' && value.length <= 1024) : [],
+      }).catch(() => null);
+      icons.set(origin, result);
+    }
+    return result;
   }
   function connected(client: IWalletKit) {
     return Object.values(client.getActiveSessions()).filter(session =>
@@ -85,41 +107,74 @@
   async function run(fn: () => Promise<void>) {
     if (busy) return;
     busy = true;
-    error = '';
+    error = note = '';
     try { valid(); await fn(); }
-    catch (e) { if (alive && current()) { show(); failed(e); } }
+    catch (e) { if (alive && current()) failed(e); }
     finally { busy = false; if (alive) setTimeout(refresh, 0); }
   }
   export function manage(link = '') {
     if (!alive) { void tick().then(() => { if (alive) manage(link); }); return; }
-    if (busy || prompt || !current()) return;
-    show();
+    if (!current() || open || checkout) return;
+    managing = true;
+    navigate();
+    if (busy) return;
+    note = '';
+    uri = '';
     void run(async () => {
-      if (link) uri = pairing(link);
+      if (link) uri = payLink(link) ?? pairing(link);
       await init();
     });
   }
-  async function pair(input: string) {
+  // The listener outlives the page. The workspace renders this snippet in
+  // its regular navigation slot without restarting the relay on tab changes.
+  export function page() { return management; }
+  export function leave() {
+    managing = false;
+    uri = '';
+    if (!open) error = note = '';
+  }
+  function visit() {
+    if (!managing) {
+      managing = true;
+      if (!busy && !open) void run(init);
+    }
+    return leave;
+  }
+  async function pair(input: string, payOnly = false) {
+    const payment = payLink(input);
+    if (payment) {
+      if (!payId || !kit?.pay) throw 'WalletConnect Pay is not enabled in this build.';
+      if (!address || !managing) throw 'Verify your account before paying.';
+      uri = '';
+      checkout = payment;
+      return;
+    }
+    if (payOnly) throw 'Scan or paste a WalletConnect Pay link.';
     const value = pairing(input);
     if (!value) throw 'Paste a new WalletConnect link.';
     await init();
     uri = '';
+    clearTimeout(timer);
     note = 'Waiting for the app to request a connection…';
     await kit!.pair({ uri: value });
-    clearTimeout(timer);
     timer = setTimeout(() => {
       if (!prompt && note.startsWith('Waiting')) note = 'No request received. Try a fresh link from the app.';
     }, 45000);
   }
-  function scanCode() {
-    if (!scan) { file?.click(); return; }
+  function scanCode(payOnly: boolean, image?: File) {
     void run(async () => {
-      dialog.close();
-      try {
-        const result = await scan();
-        valid();
-        if (result) await pair(result);
-      } finally { if (alive && current()) show(); }
+      const result = image ? await scanImage(image) : await scan?.();
+      valid();
+      if (!managing) return;
+      if (image && !result) throw 'No WalletConnect QR code found in this image.';
+      if (result) await pair(result, payOnly);
+    });
+  }
+  function disconnect(topic: string) {
+    void run(async () => {
+      if (!kit || !connected(kit).some(session => session.topic === topic)) throw expired;
+      await kit.disconnectSession({ topic, reason: { code: 6000, message: 'User disconnected.' } });
+      note = 'Disconnected. Existing token approvals remain on-chain.';
     });
   }
   // The desktop password sheet is rendered in the same window. A modal
@@ -129,11 +184,10 @@
     try {
       return await request<T>(data, pass);
     } finally {
-      if (alive && current()) show();
+      if (open && alive && current()) show();
     }
   }
-  async function unlock() {
-    const pass = password;
+  async function unlock(pass = password) {
     password = '';
     await authenticate({kind:'setup'}, pass);
     await init();
@@ -168,7 +222,7 @@
   }
   let stalled = '';
   function refresh() {
-    if (!alive || !current() || !kit || busy || document.hidden) return;
+    if (!alive || !current() || !kit || busy || checkout || document.hidden) return;
     sessions = connected(kit);
     if (prompt) {
       if (active(prompt)) return;
@@ -275,7 +329,14 @@
         }
       }
       prompt = undefined;
-      note = approve ? (p.type === 'proposal' ? 'Connected. Return to the app.' : 'Approved. Return to the app.') : 'Request declined.';
+      dialog.close();
+      open = false;
+      uri = '';
+      if (managing) {
+        note = approve ? (p.type === 'proposal' ? 'Connected. Return to the app.' : 'Approved. Return to the app.') : 'Request declined.';
+        clearTimeout(timer);
+        timer = setTimeout(() => { if (!open && !busy) note = ''; }, 4500);
+      }
     });
   }
 
@@ -294,6 +355,28 @@
     };
   });
 </script>
+
+{#snippet management(menu?: Snippet, banner?: Snippet<[boolean?, boolean?]>)}
+  <Connections {menu} {banner} {mobile} {walletName} legacy={!!exit} {visit}
+    {address} {sessions} {icon} {chainName} ready={!!catalog && !!kit} {busy}
+    error={open ? '' : error} note={open ? '' : note} {passwordRequired}
+    verify={pass => run(() => unlock(pass))} retry={() => run(init)}
+    canPay={!!payId && !!kit?.pay} proposing={prompt?.type === 'proposal' || !!checkout} camera={!!scan} {scanCode} bind:uri submit={payOnly => run(() => pair(uri, payOnly))} {disconnect}/>
+{/snippet}
+
+{#if exit}
+  <section class="screen" id="walletconnect" data-no-i18n hidden>
+    <div class="topline"><button class="back" aria-label="Back" onclick={exit}><ChevronLeft size={20}/></button>
+      <ConnectMark size={23}/><h2>WalletConnect</h2>
+    </div>
+    {#if managing}{@render management()}{/if}
+  </section>
+{/if}
+
+{#if checkout && kit && catalog && address}
+  <Pay bind:this={pay} gateway={kit.pay} link={checkout} networks={catalog.networks} account={address}
+    {current} {request} {passwordRequired} {consumed} close={() => { checkout = ''; void tick().then(refresh); }}/>
+{/if}
 
 <dialog bind:this={dialog} class="wc-sheet" aria-label="WalletConnect" data-no-i18n
   oncancel={event => { event.preventDefault(); back(); }}>
@@ -333,43 +416,8 @@
       <h2>Verify your account</h2>
       <p>Unlock once to verify this wallet’s Ethereum address.</p>
       {#if passwordRequired}<input type="password" autocomplete="off" placeholder="Wallet password" aria-label="Wallet password" bind:value={password}/>{/if}
-      <button class="wc-primary" disabled={busy} onclick={() => run(unlock)}>Verify account</button>
-    {:else if catalog}
-      <h2>Connect an app</h2>
-      <code>{address}</code>
-      <p>{scan || mobile ? "Scan a WalletConnect QR code" : "Open a WalletConnect QR image"} or paste the connection link from the app you want to use.</p>
-      <input type="file" hidden capture={mobile ? "environment" : undefined} accept="image/png,image/jpeg,image/webp" bind:this={file} onchange={() => {
-        if (!file) return; const image = file.files?.[0]; file.value = '';
-        if (image) void run(async () => pair(await scanImage(image) || ''));
-      }}/>
-      <button disabled={busy} onclick={scanCode}><Scan size={18}/>{scan || mobile ? 'Scan QR code' : 'Open QR image'}</button>
-      <div class="wc-row">
-        <input type="password" placeholder="Paste wc: link" aria-label="WalletConnect link" autocomplete="off" autocapitalize="off" spellcheck="false" bind:value={uri}/>
-        <button class="wc-primary" disabled={busy || !uri.trim()} onclick={() => run(() => pair(uri))}>Connect</button>
-      </div>
-      <h2>Connected apps</h2>
-      {#if !sessions.length}<p>No connected apps.</p>{/if}
-      {#each sessions as session (session.topic)}
-        <article>
-          <strong>{new URL(session.peer.metadata.url).origin}</strong>
-          <small>{networks(session.namespaces)}</small>
-          <code>{session.namespaces.eip155?.accounts[0]?.split(':')[2]}</code>
-          <small>Expires {new Date(session.expiry*1000).toLocaleDateString()}</small>
-          <button disabled={busy} onclick={() => run(async () => {
-            await kit!.disconnectSession({topic:session.topic,reason:{code:6000,message:'User disconnected.'}});
-            note = 'Disconnected. Existing token approvals remain on-chain.';
-          })}>Disconnect</button>
-        </article>
-      {/each}
-      <details class="wc-license">
-        <summary><FileText size={17}/>WalletConnect license<ChevronDown size={16}/></summary>
-        <small>Portions © 2025 Reown, Inc. All Rights Reserved</small>
-        {#each license.trim().split(/\n\s*\n/) as paragraph}
-          <p>{#each paragraph.replaceAll('\\.', '.').split('**') as part, i}{#if i % 2}<strong>{part}</strong>{:else}{part}{/if}{/each}</p>
-        {/each}
-      </details>
-    {:else if busy}<p>Connecting…</p>
-    {:else}<button onclick={() => manage()}>Retry</button>{/if}
+      <button class="wc-primary" disabled={busy} onclick={() => run(() => unlock())}>Verify account</button>
+    {:else if !error && !note}<p>Checking the request…</p>{/if}
   </section>
   {#if prompt}
     <div class="wc-actions">
@@ -382,36 +430,28 @@
 
 <style>
   dialog.wc-sheet { position:fixed; inset:0; margin:auto; padding:0; width:min(440px, calc(100vw - 24px)); max-width:none; max-height:calc(100% - 52px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow:hidden;
-    background:#181b21; border:1px solid #ffffff20; color:#f4f6fb; border-radius:22px; box-shadow:0 18px 60px #0006; font: 15px/1.45 system-ui,sans-serif; text-align:left; color-scheme:dark; }
+    background:var(--ground); border:1px solid var(--line); color:var(--ink); border-radius:22px; box-shadow:0 18px 60px #0006; font: 15px/1.45 system-ui,sans-serif; text-align:left; }
   dialog.wc-sheet[open] { display:flex; flex-direction:column; }
   .wc-sheet::backdrop { background:#060a14a8; backdrop-filter:blur(6px); }
-  .wc-sheet :is(.wc-titlebar,.wc-actions,.wc-row) { display:flex; align-items:center; gap:10px; flex-shrink:0; }
+  #walletconnect .topline { gap:9px; }
+  #walletconnect .topline :global(> svg) { color:#439cff; }
+  .wc-sheet :is(.wc-titlebar,.wc-actions) { display:flex; align-items:center; gap:10px; flex-shrink:0; }
   .wc-sheet .wc-titlebar :global(svg:first-child) { color:#439cff; }
-  .wc-sheet .wc-titlebar { padding:16px 20px; border-bottom:1px solid #ffffff12; font-size:17px; }
+  .wc-sheet .wc-titlebar { padding:16px 20px; border-bottom:1px solid var(--line); font-size:17px; }
   .wc-sheet section { display:block; overflow:auto; padding:20px; overflow-wrap:anywhere; overscroll-behavior:contain; }
-  .wc-sheet .wc-actions { padding:14px 20px; border-top:1px solid #ffffff18; }
+  .wc-sheet .wc-actions { padding:14px 20px; border-top:1px solid var(--line); }
   .wc-sheet h2 { font:bold 19px/1.25 system-ui; margin:22px 0 10px; letter-spacing:-.4px; }
   .wc-sheet h2:first-child { margin-top:0; }
-  .wc-sheet p { color:#c6ceda; font-size:14px; line-height:1.5; margin:8px 0 14px; }
-  .wc-sheet small { display:block; color:#a9b7ca; font-size:13px; margin:12px 0 4px; }
-  .wc-license summary { display:flex; align-items:center; gap:9px; padding:0 13px; min-height:44px; border-radius:13px; cursor:pointer; background:#222832; border:1px solid #ffffff16; color:#d8e4f5; font:550 14px/1.3 system-ui; }
-  .wc-license summary::-webkit-details-marker { display:none; }
-  .wc-license summary:is(:hover,:focus-visible) { background:#303743; }
-  .wc-license summary :global(svg:first-child) { color:#65afff; }
-  .wc-license summary :global(svg:last-child) { margin-left:auto; color:#a9b7ca; }
-  .wc-license[open] summary :global(svg:last-child) { transform:rotate(180deg); }
-  .wc-sheet .wc-license p { font-size:13px; user-select:text; }
-  .wc-license strong { color:#f4f6fb; }
-  .wc-sheet :is(pre,code) { display:block; color:#edf2fb; font:13px/1.5 ui-monospace,monospace; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; direction:ltr; }
-  .wc-sheet pre,.wc-sheet .wc-warning,.wc-sheet article { background:#101319; border-radius:12px; padding:12px; margin:10px 0; }
-  .wc-sheet .wc-warning { color:#ffce8b; background:#fba82914; }
+  .wc-sheet p { color:var(--dim); font-size:14px; line-height:1.5; margin:8px 0 14px; }
+  .wc-sheet small { display:block; color:var(--dim); font-size:13px; margin:12px 0 4px; }
+  .wc-sheet :is(pre,code) { display:block; color:var(--ink); font:13px/1.5 ui-monospace,monospace; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; direction:ltr; }
+  .wc-sheet pre,.wc-sheet .wc-warning { background:var(--ground-deep); border-radius:12px; padding:12px; margin:10px 0; }
+  .wc-sheet .wc-warning { color:var(--ink); background:#fba8291f; border-left:3px solid #e39732; }
   .wc-sheet .wc-domain { font-size:17px; }
-  .wc-sheet button,.wc-sheet input:not([hidden]) { display:flex; justify-content:center; align-items:center; gap:8px; min-width:0; width:100%; box-sizing:border-box; border:0; border-radius:13px; background:#303743; color:inherit; padding:11px 14px; min-height:44px; font:600 14px/1.3 system-ui; cursor:pointer; }
-  .wc-sheet input:not([hidden]) { background:#0d1118; font:16px system-ui; cursor:text; }
+  .wc-sheet button,.wc-sheet input:not([hidden]) { display:flex; justify-content:center; align-items:center; gap:8px; min-width:0; width:100%; box-sizing:border-box; border:0; border-radius:13px; background:var(--surface-hover); color:inherit; padding:11px 14px; min-height:44px; font:600 14px/1.3 system-ui; cursor:pointer; }
+  .wc-sheet input:not([hidden]) { background:var(--field,var(--ground-deep)); font:16px system-ui; cursor:text; }
   .wc-sheet button:disabled { opacity:.45; cursor:default; }
   .wc-sheet button.wc-primary { background:#439cff; color:#061427; }
   .wc-sheet button.wc-close { margin-left:auto; border-radius:50%; padding:0; width:32px; min-height:32px; }
-  .wc-sheet .wc-row,.wc-sheet article button,.wc-sheet input+button { margin-top:10px; }
-  .wc-sheet .wc-row input { flex:1 1 0; }
-  .wc-sheet .wc-row button { flex:none; width:auto; white-space:nowrap; margin:0; }
+  .wc-sheet input+button { margin-top:10px; }
 </style>

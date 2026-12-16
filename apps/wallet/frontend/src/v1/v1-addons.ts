@@ -25,21 +25,13 @@ import {
 import { track } from '../features/looks/fit';
 import type { Look, Person, Slot } from '../services/community';
 
-let wc: { host: HTMLElement; app: ReturnType<typeof mount> & { back(): boolean; manage(): void } } | undefined;
+let wc: WalletConnect | undefined;
 export function walletConnect(options?: ComponentProps<typeof WalletConnect>) {
-  if (wc) {
-    void unmount(wc.app);
-    wc.host.remove();
-    wc = undefined;
-  }
-  if (options) {
-    const host = document.createElement('div');
-    host.setAttribute('data-no-i18n', '');
-    document.body.appendChild(host);
-    wc = { host, app: mount(WalletConnect, { target: host, props: options }) };
-  }
+  if (wc) void unmount(wc);
+  wc = options ? mount(WalletConnect, { target: document.querySelector('main')!, props: options }) : undefined;
 }
-export function openWalletConnect() { wc?.app.manage(); }
+export function openWalletConnect() { wc?.manage(); }
+export function leaveWalletConnect() { wc?.leave(); }
 
 let shop: { host: HTMLElement; app: ReturnType<typeof mount> } | undefined;
 
@@ -110,7 +102,7 @@ export function openWorld(options: Omit<ComponentProps<typeof V1World>, 'languag
   village = { host, app };
 }
 export function back() {
-  if (wc?.app.back()) return true;
+  if (wc?.back()) return true;
   if (village) {
     const veil = village.host.querySelector<HTMLButtonElement>('.layer .veil');
     if (veil) veil.click(); else village.app.back();

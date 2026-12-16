@@ -2,6 +2,10 @@
 import type { IWalletKit } from '@reown/walletkit';
 import type { Verify } from '@walletconnect/types';
 
+// Public WalletConnect Pay ID only. A merchant API key must never be embedded.
+const projectId = '7123402497972642469bc57e91876031';
+export const payId = import.meta.env.VITE_WALLETCONNECT_PAY_ID?.trim() ?? projectId;
+
 let opening: Promise<IWalletKit> | undefined;
 const listeners = new Set<() => void>();
 export const checks = new Map<number, Verify.Context>();
@@ -15,12 +19,17 @@ export function connect() {
   return opening ??= start().catch(error => { opening = undefined; throw error; });
 }
 async function start() {
+  // Pay's WASM loader uses Buffer.from for its Brotli-compressed module.
+  if (payId && !('Buffer' in globalThis)) {
+    const { Buffer } = await import('buffer/');
+    Object.assign(globalThis, { Buffer });
+  }
   const [{ Core }, { WalletKit }] = await Promise.all([import('@walletconnect/core'), import('@reown/walletkit')]);
   const core = new Core({
-    projectId: '7123402497972642469bc57e91876031',
+    projectId,
     telemetryEnabled: false, logger: 'silent', customStoragePrefix: 'orien-wallet-v1',
   });
-  const kit = await WalletKit.init({ core, metadata: {
+  const kit = await WalletKit.init({ core, payConfig: payId ? { appId: payId, logger: 'silent' } : undefined, metadata: {
     name: 'Orien Wallet', description: 'Orien Wallet', url: 'https://orien.network',
     icons: ['https://orien.network/icon-rounded-192.png'], redirect: { native: 'orienwallet://wc' },
   } });

@@ -79,7 +79,7 @@
   let main = $state<HTMLElement>();
   let shell = $state<HTMLDivElement>();
   let apps = $state<Apps>();
-  let page = $state<'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Community' | 'Orienverse' | 'Staking' | 'Exchange' | 'Settings' | 'More'>();
+  let page = $state<'WalletConnect' | 'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Community' | 'Orienverse' | 'Staking' | 'Exchange' | 'Settings' | 'More'>();
   let world = $state<Orienverse>();
   let exchange = $state<Exchange>();
   let staking = $state<Staking>();
@@ -289,7 +289,7 @@
       return;
     }
     if (next === 'Orienverse' && !controls?.messages?.world) return;
-    if (next === 'Apps' || next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Community' || next === 'Orienverse' || next === 'Settings' || next === 'More' || (next === 'Exchange' && !!exchangeSession) || (next === 'Staking' && controls?.staking)) {
+    if (next === 'WalletConnect' || next === 'Apps' || next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Community' || next === 'Orienverse' || next === 'Settings' || next === 'More' || (next === 'Exchange' && !!exchangeSession) || (next === 'Staking' && controls?.staking)) {
       if (next === page) {
         if (next === 'Mining') ++miningVisit;
         else if (next === 'Apps') apps?.home();
@@ -426,6 +426,7 @@
     if (event.defaultPrevented || event.isComposing || event.target instanceof HTMLSelectElement) return;
     if (page) {
       if (overlay && event.key === 'Escape') drawer = false;
+      else if (page === 'WalletConnect' && event.key === 'Escape') void leavePage();
       else if (!overlay) (apps ?? community ?? messages ?? world ?? explorer ?? mining ?? staking ?? exchange)?.keyboard(event);
       return;
     }
@@ -448,7 +449,7 @@
 {#if controls?.portfolio && !settings.hidden}
   {#key owner}
     {@const selected = owner}
-    <WalletConnect bind:this={wc} mobile={phone} current={() => !settings.hidden && owner === selected}
+    <WalletConnect bind:this={wc} mobile={phone} walletName={snapshot.walletName} navigate={() => open('WalletConnect')} current={() => !settings.hidden && owner === selected}
       request={data => controls!.portfolio!.request(selected, data)}/>
   {/key}
 {/if}
@@ -511,7 +512,14 @@
     </div>
   {:else if page}
     <div class="page" inert={overlay}>
-      {#if page === 'Settings'}
+      {#if page === 'WalletConnect'}
+        {#if wc}
+          {@const content = wc.page()}
+          {@render content(menu, banner)}
+        {:else}
+          <button class="action" onclick={leavePage}>{t('Back')}</button>
+        {/if}
+      {:else if page === 'Settings'}
         <Settings bind:this={settingsPanel} connect={wc ? () => wc?.manage() : undefined} {identity} {menu} {banner} service={controls?.settings} community={network}
           {snapshot} {controls} {refreshWallet} bind:section={settingsSection} onProfileSaved={profileSaved}/>
       {:else if page === 'Apps' && controls?.apps}

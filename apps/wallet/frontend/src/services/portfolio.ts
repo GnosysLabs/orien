@@ -53,6 +53,7 @@ export function payments(page: HistoryPage | undefined, receipt: Receipt | null 
 
 export type Balances = Record<string, string | null>;
 export type DappRequest = { kind: 'catalog' | 'setup' }
+  | { kind: 'dapp_icon'; origin: string; icons: string[] }
   | { kind: 'dapp_review'; call: { chain: number; account: string; method: string; origin: string; params: unknown; binding: string; expires: number } }
   | { kind: 'dapp_approve'; id: number; binding: string };
 type Request = DappRequest | { kind: 'prices' | 'solana_usdt' }

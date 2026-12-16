@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type Tab = 'Wallet' | 'Messages' | 'Community' | 'Explorer' | 'More';
+  export type Tab = 'Wallet' | 'Messages' | 'Community' | 'Explorer' | 'WalletConnect' | 'More';
 </script>
 
 <script lang="ts">
@@ -19,11 +19,11 @@
 </script>
 
 <!-- The iPhone tab bar: a floating frosted pill in thumb reach, the way
-     current iOS bars float over the content. WalletConnect opens as a sheet above the current tab. With the keyboard up it steps aside. -->
+     current iOS bars float over the content. With the keyboard up it steps aside. -->
 <nav class="tabs" aria-label={t('Wallet')}>
   {#each tabs as [label, Icon]}
     {#if label === 'More'}
-      <button aria-label="WalletConnect" aria-haspopup="dialog" disabled={!connect} onclick={() => { haptic(); connect?.(); }}>
+      <button aria-label="WalletConnect" aria-current={current === 'WalletConnect' ? 'page' : undefined} disabled={!connect} onclick={() => { haptic(); connect?.(); }}>
         <span class="glyph"><ConnectMark size={23}/></span><span>Connect</span>
       </button>
     {/if}

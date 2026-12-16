@@ -110,7 +110,8 @@
           </div>
         {/each}
         {#if group.title === 'Network'}
-          <button class="link" aria-label="WalletConnect" title="WalletConnect" aria-haspopup="dialog"
+          <button class="link" aria-label="WalletConnect" title="WalletConnect" class:current={panel === 'WalletConnect'}
+            aria-current={panel === 'WalletConnect' ? 'page' : undefined}
             disabled={!connect} onclick={connect}>
             <ConnectMark size={slim ? 19 : 17}/>{#if !slim}<span>WalletConnect</span>{/if}
           </button>

@@ -187,6 +187,7 @@
   let recipient = $state('');
   /** A page reached from More, or a sheet, by the shared destination words. */
   function open(to: Destination) {
+    if (to === 'WalletConnect') { wc?.manage(); return; }
     if (sending) return;
     if (to === 'Send') { if (canSend) sendTo(''); return; }
     if (to === 'Explorer') { tab = 'Explorer'; morePage = undefined; return; }
@@ -299,10 +300,11 @@
     void refreshWallet();
   }
   function keyboard(event: KeyboardEvent) {
-    if (sending) return;
+    if (sending || document.querySelector('dialog.wc-sheet[open]')) return;
     if (event.key === 'Escape') {
       if (shown) closeSheet();
       else if (morePage) backFromMore();
+      else if (tab === 'WalletConnect') chooseTab('Wallet');
       return;
     }
     const active = tab === 'Messages' ? messages : tab === 'Community' ? community
@@ -325,7 +327,7 @@
 {#if controls?.portfolio && !settings.hidden}
   {#key owner}
     {@const selected = owner}
-    <WalletConnect bind:this={wc} mobile current={() => !settings.hidden && owner === selected}
+    <WalletConnect bind:this={wc} mobile walletName={snapshot.walletName} navigate={() => chooseTab('WalletConnect')} current={() => !settings.hidden && owner === selected}
       request={data => controls!.portfolio!.request(selected, data)}/>
   {/key}
 {/if}
@@ -492,6 +494,13 @@
         initialPost={sharedPost} exit={() => tab = 'Wallet'} tip={() => tipWallet(controls, snapshot)}
         message={openMessages}
         explore={address => { tab = 'Explorer'; morePage = undefined; void tick().then(() => explorer?.open({ kind: 'address', address })); }}/>
+    {:else if tab === 'WalletConnect'}
+      {#if wc}
+        {@const content = wc.page()}
+        {@render content(navMenu, banner)}
+      {:else}
+        <button class="action" onclick={() => chooseTab('Wallet')}>{t('Back')}</button>
+      {/if}
     {:else if tab === 'Explorer'}
       <Explorer bind:this={explorer} menu={navMenu} {banner} read={controls?.explore} picture={profiles.picture}
         contacts={settings.hidden ? undefined : snapshot.contacts} exit={() => tab = 'Wallet'}
