@@ -7,7 +7,8 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vite';
 
 const ui = resolve(import.meta.dirname, '../ui');
-const banner = '/*! Web3Icons · @web3icons/core 4.0.62 · https://github.com/0xa3k5/web3icons\n' +
+const banner = '/*! Jost · ' + readFileSync(resolve(ui, 'fonts/Jost-OFL.txt'), 'utf8') + '*/\n' +
+  '/*! Web3Icons · @web3icons/core 4.0.62 · https://github.com/0xa3k5/web3icons\n' +
   readFileSync(resolve(ui, 'chains/web3icons/LICENCE'), 'utf8') + '*/\n/*! Bottts Neutral by Pablo Stanley · DiceBear\n' +
   readFileSync(resolve(ui, 'vendor/dicebear/LICENSE'), 'utf8') + '*/\n/*! Emoji Mart data\n' + readFileSync(resolve(ui, 'vendor/emoji-mart-data.LICENSE'), 'utf8') + '*/';
 

@@ -42,6 +42,7 @@
   const prompts: PromptHost | undefined = bridge && {
     next: after => bridge.core.invoke('password_prompt', { after }),
     waiting: () => bridge.core.invoke('password_waiting'),
+    saveBackup: id => bridge.core.invoke('save_backup', { id }),
     answer: (id, reply) => bridge.core.invoke('password_answer', { id, reply }),
   };
   const displayKey = 'orien-wallet-2-appearance';
@@ -553,7 +554,7 @@
   {:else if firstWallet}
     <div class="locked">
       <Mark size={42}/>
-      <h1>Orien Wallet</h1>
+      <h1>ORIEN Wallet</h1>
       <div class="setup"><AddWallet first receive={manager.receive} save={startWallet}/></div>
     </div>
   {:else if starting || generation}
@@ -561,7 +562,7 @@
   {:else}
     <div class="locked">
       <Mark size={42}/>
-      <h1>Orien Wallet</h1>
+      <h1>ORIEN Wallet</h1>
       {#if import.meta.env.PROD && import.meta.env.VITE_ORIEN_LIVE === 'true'}
         <p>Live updates unavailable. Using the bundled interface.</p>
       {/if}
@@ -587,7 +588,13 @@
   @media (max-width: 1100px) { .frameless { --window-button: 36px; } }
   .drag { position: absolute; inset: 0 0 auto; height: 50px; }
   .locked { display: grid; justify-items: center; align-content: safe center; overflow-y: auto; height: 100%; text-align: center; }
-  h1 { margin-top: 20px; font-size: 25px; font-weight: 545; letter-spacing: -.045em; }
+  @font-face {
+    font-family: 'Jost';
+    src: url('../../../ui/fonts/Jost.ttf') format('truetype');
+    font-weight: 100 900;
+    font-display: swap;
+  }
+  .locked h1 { margin-top: 20px; font: 600 25px/1.2 'Jost', sans-serif; letter-spacing: .01em; }
   p, .tools { color: var(--dim); }
   p { font-size: 13px; line-height: 1.55; max-width: 285px; margin-top: 9px; }
   .unlock { background: var(--ink); color: var(--background); min-height: 35px; padding-inline: 23px; margin: 24px 0 10px; }

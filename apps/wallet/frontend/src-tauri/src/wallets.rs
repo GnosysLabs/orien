@@ -412,8 +412,9 @@ pub(crate) fn cache_address(root: &Path, wallet: &Wallet) -> Result<solana::Keyp
 fn show_backup(app: &AppHandle, words: &[&str], account: u32) -> Result<(), String> {
     device::show_words(
         app,
-        "Write down your 24 recovery words",
+        "Back up your 24 recovery words",
         format!("Account {account}. Keep this number and the words in order offline. Anyone with the words can spend your funds."),
+        account,
         words.iter().map(|w| w.to_string()).collect(),
     )
     .map_err(|_| "Cancelled.".into())

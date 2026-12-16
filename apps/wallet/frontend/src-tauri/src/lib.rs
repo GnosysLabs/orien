@@ -490,6 +490,8 @@ pub fn run() {
             prompt::password_prompt,
             prompt::password_waiting,
             prompt::password_answer,
+            #[cfg(desktop)]
+            prompt::backup::save_backup,
             wallets::setup::needs_setup,
             wallets::setup::create_first_wallet,
             wallets::receive::receive_wallets,

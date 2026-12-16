@@ -117,6 +117,8 @@ export const labels = [
   'My Apps', 'Discover', 'In development', 'Load a folder', 'Explore Discover', 'Screenshots',
   'Add', 'Update', 'Permissions', 'Servers', 'Read a folder you choose', 'Search apps',
   'Remember wallet password',
+  'Save as .txt', 'This file is unencrypted. Anyone with it can spend your funds.',
+  'That file already exists. Choose a new name.', 'Couldn’t save the file. Try again.',
   'Remember on this computer', 'Show password', 'Hide password', 'I saved my words', '{0} of 24 words', 'Recovery words',
   'Send ORN from “{0}” with just Touch ID or your Mac password.',
   'Send ORN from “{0}” without typing your wallet password, even after restarting.',

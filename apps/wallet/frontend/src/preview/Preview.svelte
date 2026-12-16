@@ -18,7 +18,7 @@
     password: { kind: 'password', title: 'Wallet password', detail: 'Unlock your wallet to stake 25 ORN.', remember: false, words: [] },
     remember: { kind: 'password', title: 'Wallet password', detail: 'Unlock your wallet to send 1 ORN.', remember: true, words: [] },
     words: { kind: 'words', title: 'Restore Orien wallet', detail: 'Enter all 24 Orien recovery words in order, separated by spaces. This restores the first account.', remember: false, words: [] },
-    backup: { kind: 'backup', title: 'Write down your 24 recovery words', detail: 'Store these words offline, in order. Anyone with them can spend your funds.', remember: false, words: words.split(' ') },
+    backup: { kind: 'backup', title: 'Back up your 24 recovery words', detail: 'Account 1. Keep this number and the words in order offline. Anyone with the words can spend your funds.', remember: false, words: words.split(' ') },
   } satisfies Record<string, Step>;
   // ?prompt=restore|create plays the real step order of wallet.rs, each step
   // opening a moment after the last answer, as the native side does.
@@ -45,6 +45,7 @@
         }
       },
       waiting: async () => open.map(item => item.id),
+      saveBackup: async () => false, // Sample data never writes a file.
       async answer(id, reply) {
         open = open.filter(item => item.id !== id);
         const step = rest[id - 1];

@@ -13,6 +13,7 @@
   export type PromptHost = {
     next(after: number): Promise<Prompt | null>;
     waiting(): Promise<number[]>;
+    saveBackup(id: number): Promise<boolean>;
     answer(id: number, reply: Reply): Promise<void>;
   };
 </script>
@@ -24,6 +25,8 @@
   import Eye from '@lucide/svelte/icons/eye';
   import EyeOff from '@lucide/svelte/icons/eye-off';
   import LockKeyhole from '@lucide/svelte/icons/lock-keyhole';
+  import FileDown from '@lucide/svelte/icons/file-down';
+  import Check from '@lucide/svelte/icons/check';
   import KeyRound from '@lucide/svelte/icons/key-round';
   import Modal, { LEAVE } from '../components/Modal.svelte';
   import { display } from '../preferences.svelte.ts';
@@ -53,6 +56,10 @@
   let remember = $state(false);
   let visible = $state(false);
   let sending = $state(false);
+  let saving = $state(false);
+  let saved = $state(false);
+  let saveError = $state<Label>();
+  const busy = $derived(sending || saving);
   let frame = $state<HTMLDivElement>();
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -89,11 +96,29 @@
     clear();
   }
 
-  function clear() { secret = ''; remember = false; visible = false; sending = false; }
+  function clear() {
+    secret = ''; remember = false; visible = false; sending = false;
+    saved = false; saveError = undefined;
+  }
+
+  async function saveBackup() {
+    const current = queue[0];
+    if (current?.kind !== 'backup' || busy) return;
+    saving = true;
+    saveError = undefined;
+    try {
+      if (await host.saveBackup(current.id)) saved = true;
+    } catch (error) {
+      saveError = error === 'exists' ? 'That file already exists. Choose a new name.'
+        : 'Couldn’t save the file. Try again.';
+    } finally {
+      saving = false;
+    }
+  }
 
   async function reply(answer: Reply) {
     const current = queue[0];
-    if (!current || sending) return;
+    if (!current || busy) return;
     sending = true;
     try { await host.answer(current.id, answer).catch(() => {}); }
     finally {
@@ -138,7 +163,7 @@
 </script>
 
 {#if prompt}
-  <Modal title={prompt.title} close={cancel} busy={sending} bare z={60} size={prompt.kind === 'backup' ? 'md' : 'sm'} {leaving}
+  <Modal title={prompt.title} close={cancel} {busy} bare z={60} size={prompt.kind === 'backup' ? (phone ? 'md' : 'lg') : 'sm'} {leaving}
     submit={prompt.kind === 'words' ? undefined : submit} bind:frame>
     {#key prompt.id}
       <div class="prompt" class:wide={prompt.kind === 'backup'} in:fly={{ y: 6, duration: calm ? 0 : 220, easing: cubicOut }}>
@@ -180,11 +205,24 @@
               <li><span>{String(i + 1).padStart(2, '0')}</span>{word}</li>
             {/each}
           </ol>
+          {#if !phone}
+            <div class="backup">
+              <button type="button" class="action" onclick={saveBackup} disabled={busy} aria-describedby="backup-warning">
+                <FileDown size={16}/>{saving ? t('Saving…') : t('Save as .txt')}
+              </button>
+              <p id="backup-warning">{t('This file is unencrypted. Anyone with it can spend your funds.')}</p>
+              {#if saveError}
+                <p role="alert">{t(saveError)}</p>
+              {:else if saved}
+                <p role="status"><Check size={14}/>{t('Saved')}</p>
+              {/if}
+            </div>
+          {/if}
         {/if}
 
         <footer>
-          <button type="button" class="cancel" onclick={cancel} disabled={sending}>{t('Cancel')}</button>
-          <button type="button" class="go" onclick={submit} disabled={!ready || sending}>
+          <button type="button" class="cancel" onclick={cancel} disabled={busy}>{t('Cancel')}</button>
+          <button type="button" class="go" onclick={submit} disabled={!ready || busy}>
             {prompt.kind === 'backup' ? t('I saved my words') : t('Continue')}
           </button>
         </footer>
@@ -219,7 +257,15 @@
   .remember { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 24px;
     color: var(--quiet); font-size: 13px; cursor: pointer; }
 
-  .grid { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; padding: 0; list-style: none; }
+  .wide { overflow-y: auto; }
+  .wide header, .backup, footer { flex: none; }
+  .backup { display: grid; gap: 8px; padding: 14px 24px; border-top: 1px solid var(--divider); }
+  .backup button { min-height: 42px; }
+  .backup p { font-size: 12.5px; line-height: 1.4; color: var(--dim); text-align: center; }
+  .backup [role=alert] { color: var(--danger, #e5675d); }
+  .backup [role=status] { display: flex; align-items: center; justify-content: center; gap: 5px; color: var(--good); }
+
+  .grid { flex: 1 1 auto; overflow-y: auto; min-height: 100px; display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; padding: 0; list-style: none; }
   .grid li { display: flex; align-items: baseline; gap: 9px; padding: 11px 14px; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
     font-size: 13.5px; color: var(--ink); border-bottom: 1px solid var(--divider); border-right: 1px solid var(--divider); user-select: text; }
   .grid li:nth-child(4n) { border-right: 0; }
