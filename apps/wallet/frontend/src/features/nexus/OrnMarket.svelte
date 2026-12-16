@@ -3,13 +3,13 @@
   import { bookRows, bookUnit, dayStats, offerSales, ornText, priceIn } from '../../services/market.ts';
   import type { WalletControls } from '../../services/wallet.ts';
   import type { Destination } from '../home/panels.ts';
-  import type { ExchangeSession } from '../exchange/session.svelte.ts';
+  import type { MarketView } from './Nexus.svelte';
   import type { NexusSession } from './session.svelte.ts';
   import Spark from './Spark.svelte';
 
-  let { session, exchange, exchanges, now, full, open }: {
-    session: NexusSession; exchange?: ExchangeSession; exchanges?: WalletControls['exchanges'];
-    now: number; full: boolean; open: (d:Destination) => void;
+  let { session, exchange, exchanges, now, full, open, mobile }: {
+    session: NexusSession; exchange?: MarketView; exchanges?: WalletControls['exchanges'];
+    mobile?: boolean; now: number; full: boolean; open: (d:Destination) => void;
   } = $props();
   const external = $derived(session.source === 'xendris');
   const summary = $derived(session.feeds.xendris);
@@ -38,7 +38,7 @@
       exchange.offersKnown ? offerSales(exchange.offers) : exchange.sales);
     return {
       last: trades[0] && exchange ? priceIn(trades[0].price, exchange.money, exchange.rates) : null,
-      unit:'per ORN', change:day.change, bid:book?.bids[0]?.price, ask:book?.asks[0]?.price,
+      unit:'per ORN', change:day.change, bid:book?.bids[0]?.price ?? exchange?.bestBid, ask:book?.asks[0]?.price,
       volume: trades.length ? day.orn : null, prices:recent.map(t => t.price).reverse(),
       trades:trades.slice(0,30).map(t => ({ time:t.at*1000, price:t.price, orn:t.orn })),
     };
@@ -97,7 +97,7 @@
     <b>Latest trades · {external ? 'ORN/USDT' : 'ORN/SOL'}</b>
     {#if external}
       {#if exchanges}<button class="action" disabled={opening} onclick={visitXendris}>Open Xendris <ExternalLink size={14}/></button>{/if}
-    {:else}<button class="action" onclick={() => open('Exchange')}>Open Exchange</button>{/if}
+    {:else if !mobile}<button class="action" onclick={() => open('Exchange')}>Open Exchange</button>{/if}
   </div>
   {#if external && failed}<p role="alert">Couldn’t open Xendris. Try again in a moment.</p>{/if}
   {#each market.trades.slice(0,30) as trade}

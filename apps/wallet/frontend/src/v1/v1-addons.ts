@@ -10,6 +10,7 @@ import WalletConnect from '../features/walletconnect/WalletConnect.svelte';
 import V1Portfolio from './V1Portfolio.svelte';
 import type { ComponentProps } from 'svelte';
 import { packs } from '../preferences.svelte.ts';
+import V1Nexus from './V1Nexus.svelte';
 import V1World from './V1World.svelte';
 import V1Shop from './V1Shop.svelte';
 import Hosted from './Hosted.svelte';
@@ -75,6 +76,24 @@ export function openShop(options: { pet?: { changed: (readThrough?: number) => v
     props: { pet: options.pet, gift: options.gift, language: options.language || 'en', close },
   });
   shop = { host, app };
+}
+
+let nexus: { host: HTMLElement; app: ReturnType<typeof mount> } | undefined;
+export function closeNexus() {
+  if (!nexus) return;
+  const { host, app } = nexus;
+  nexus = undefined;
+  void unmount(app);
+  host.remove();
+}
+export function openNexus(options: Omit<ComponentProps<typeof V1Nexus>, 'language' | 'close'>) {
+  if (nexus || shop || village) return;
+  const host = document.createElement('div');
+  host.className = 'orien v1-addon-host';
+  host.setAttribute('data-no-i18n', '');
+  document.body.appendChild(host);
+  const app = mount(V1Nexus, { target: host, props: { ...options, language: language(), close: closeNexus } });
+  nexus = { host, app };
 }
 
 let village: { host: HTMLElement; app: ReturnType<typeof mount> & { back(): void } } | undefined;

@@ -1,4 +1,6 @@
 <script module lang="ts">
+  export type MarketView = Pick<import('../exchange/session.svelte.ts').ExchangeSession,
+    'book' | 'sales' | 'offers' | 'offersKnown' | 'rates' | 'trades' | 'problem' | 'loading' | 'money'> & { bestBid?: number; refresh: () => unknown };
   declare const __NEXUS_RELEASES__: {title:string;date:string}[];
 </script>
 
@@ -22,6 +24,8 @@
   import Check from '@lucide/svelte/icons/check';
   import Dashboard from '@lucide/svelte/icons/layout-dashboard';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+  import ArrowUp from '@lucide/svelte/icons/arrow-up';
+  import ArrowDown from '@lucide/svelte/icons/arrow-down';
   import ArrowRight from '@lucide/svelte/icons/arrow-right';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Pencil from '@lucide/svelte/icons/pencil';
@@ -35,7 +39,6 @@
   import type { Rays } from '../../services/community.ts';
   import type { Destination } from '../home/panels.ts';
   import type { MiningSession } from '../miner/session.svelte.ts';
-  import type { ExchangeSession } from '../exchange/session.svelte.ts';
   import { move, tiles, trackers, type Tile, type Story } from './board.ts';
   import type { NexusSession } from './session.svelte.ts';
   import Dropdown from '../../components/Dropdown.svelte';
@@ -45,9 +48,10 @@
   import Orien from './Orien.svelte';
   import './nexus.css';
 
-  let { session, menu, banner, snapshot, controls, exchange, miner, open, manageRigs }: {
+  let { session, menu, banner, snapshot, controls, exchange, miner, open, manageRigs, exit, rigs }: {
     session:NexusSession; menu:Snippet; banner?:Snippet<[boolean?, boolean?]>;
-    snapshot:Snapshot; controls?:WalletControls; exchange?:ExchangeSession; miner?:MiningSession;
+    snapshot:Snapshot; controls?:Pick<WalletControls,'explore' | 'exchanges'>; exchange?:MarketView;
+    exit?:() => void; rigs?:Snippet<[boolean]>; miner?:MiningSession;
     open:(d:Destination) => void; manageRigs:() => void;
   } = $props();
   const { settings } = display();
@@ -64,6 +68,10 @@
   let scroller = $state<HTMLElement>();
   const board = $derived(session.board);
   const feeds = $derived(session.feeds);
+  const phoneDescriptions: Partial<Record<Tile, string>> = {
+    mining: 'Remote rigs, status and hashrate',
+    alerts: 'Up to three alerts while Nexus is open',
+  };
   const sources = [
     { value: 'xendris', label: 'Xendris · ORN/USDT' },
     { value: 'orien', label: 'ORIEN Exchange · ORN/SOL' },
@@ -98,6 +106,11 @@
     void tick().then(() => scroller?.scrollTo(0, next === 'board' ? boardScroll : 0));
   }
   export function home() { go('board'); }
+  export function back() {
+    if (editing) editing = false;
+    else if (screen !== 'board') home();
+    else exit?.();
+  }
   async function add(tile:Tile) {
     if (board.tiles.includes(tile)) return;
     session.update({tiles:[...board.tiles,tile]});
@@ -176,11 +189,13 @@
 {#snippet content(tile:Tile, full:boolean)}
   {#if tile === 'orn'}
     {#if full}<div class="tools"><b>Price source</b>{@render sourcePicker()}</div>{/if}
-    <OrnMarket {session} {now} {full} {exchange} exchanges={controls?.exchanges} {open}/>
+    <OrnMarket mobile={!!exit} {session} {now} {full} {exchange} exchanges={controls?.exchanges} {open}/>
   {:else if tile === 'watch' || tile === 'top' || tile === 'alerts'}
-    <Markets {session} kind={tile} {now} {full} {go} rates={exchange?.rates ?? {}} currency={exchange?.money ?? 'usd'}/>
+    <Markets mobile={!!exit} {session} kind={tile} {now} {full} {go} rates={exchange?.rates ?? {}} currency={exchange?.money ?? 'usd'}/>
   {:else if tile === 'weather' || tile === 'clocks'}
     <Cities {session} {full} {now} weather={tile === 'weather'}/>
+  {:else if tile === 'mining' && rigs}
+    {@render rigs(full)}
   {:else if tile === 'youtube'}
     <YouTube {session} {full} {playing} {visit} play={id => {
       if (!full) go('youtube');
@@ -210,11 +225,19 @@
 <div class="nexus">
   <header data-tauri-drag-region>
     {@render menu()}
+    {#if exit}
+      <button class="icon" aria-label={editing ? 'Finish editing' : screen === 'board' ? 'Back to wallet' : 'Back to board'} onclick={back}><ArrowLeft size={21}/></button>
+      <h1>{screen === 'board' ? 'Nexus' : screen === 'add' ? 'Add tracker' : trackers[screen][0]}</h1>
+    {:else}
     {#if screen !== 'board'}<button class="icon" aria-label="Back to board" onclick={home}><ArrowLeft size={16}/></button>{/if}
     <h1><Dashboard size={16}/> Nexus</h1>
     <ChevronRight size={13}/><b>{screen === 'board' ? 'My board' : screen === 'add' ? 'Add tracker' : trackers[screen][0]}</b>
+    {/if}
     <div class="drag" data-tauri-drag-region></div>
-    {#if !settings.hidden && (screen === 'board' || screen === 'add')}
+    {#if exit && !settings.hidden && screen === 'board'}
+      <button class="action" onclick={() => editing = !editing}>{editing ? 'Done' : 'Edit'}</button>
+      {#if !editing}<button class="action primary" onclick={() => go('add')}><Plus size={15}/>Add tracker</button>{/if}
+    {:else if !exit && !settings.hidden && (screen === 'board' || screen === 'add')}
       <small class="count">{board.tiles.length} {board.tiles.length === 1 ? 'tracker' : 'trackers'}</small>
       <button class="action" onclick={() => { const edit = !editing; home(); editing = edit; }}>{#if editing}<Check size={15}/>Done{:else}<Pencil size={14}/>Edit board{/if}</button>
       {#if screen === 'board' && !editing}<button class="action primary" onclick={() => go('add')}><Plus size={16}/>Add tracker</button>{/if}
@@ -236,19 +259,19 @@
             {@const Icon = icons[tile]}
             <section class="tile" data-tracker={tile} class:editing class:dragging={dragged === i}
               style:--span={span(i,board.tiles.length)}
-              draggable={editing && i > 0} aria-label={trackers[tile][0]}
+              draggable={!exit && editing && i > 0} aria-label={trackers[tile][0]}
               ondragstart={e => { dragged = i; e.dataTransfer?.setData('text/plain',tile); }}
               ondragend={() => dragged = -1}
               ondragover={e => { if (dragged > 0 && i > 0) e.preventDefault(); }}
               ondrop={e => { if (dragged > 0 && i > 0) { e.preventDefault(); reorder(dragged,i); } }}>
               <div class="title">
                 {#if editing}
-                  {#if i}<Grip size={15}/>{:else}<Pin size={13}/>{/if}
+                  {#if i}{#if !exit}<Grip size={15}/>{/if}{:else}<Pin size={13}/>{/if}
                   <b>{trackers[tile][0]}</b>
                   {#if i}
                     <div class="moves">
-                      <button class="icon" aria-label={'Move ' + trackers[tile][0] + ' earlier'} disabled={i===1} onclick={() => reorder(i,i-1)}><ArrowLeft size={14}/></button>
-                      <button class="icon" aria-label={'Move ' + trackers[tile][0] + ' later'} disabled={i===board.tiles.length-1} onclick={() => reorder(i,i+1)}><ArrowRight size={14}/></button>
+                      <button class="icon" aria-label={'Move ' + trackers[tile][0] + ' earlier'} disabled={i===1} onclick={() => reorder(i,i-1)}>{#if exit}<ArrowUp size={18}/>{:else}<ArrowLeft size={14}/>{/if}</button>
+                      <button class="icon" aria-label={'Move ' + trackers[tile][0] + ' later'} disabled={i===board.tiles.length-1} onclick={() => reorder(i,i+1)}>{#if exit}<ArrowDown size={18}/>{:else}<ArrowRight size={14}/>{/if}</button>
                       <button class="icon" aria-label={'Remove ' + trackers[tile][0]} onclick={() => session.update({tiles:board.tiles.filter(t => t !== tile)})}><X size={15}/></button>
                     </div>
                   {/if}
@@ -273,7 +296,7 @@
             {@const Icon = icons[tile]}
             <div class="line">
               <Icon size={18}/>
-              <div><b>{trackers[tile][0]}</b><small>{trackers[tile][3]}</small></div>
+              <div><b>{trackers[tile][0]}</b><small>{(exit && phoneDescriptions[tile]) || trackers[tile][3]}</small></div>
               <small>{trackers[tile][2]}</small>
               {#if board.tiles.includes(tile)}
                 <button class="on" onclick={() => go(tile)}><Check size={14}/>On board</button>

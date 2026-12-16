@@ -1739,3 +1739,52 @@ pub fn drive_sol(orien: &AppOrien, dir: &Path, mine: &Value, sol: &mut Vec<crate
     solswaps::save(dir, sol)?;
     save(dir, &saved)
 }
+
+#[cfg(target_os = "ios")]
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum NexusRequest {
+    Nexus { markets: bool, cities: Vec<String>, directory: bool, news: bool },
+    NexusBoard { viewer: i64 },
+    NexusSave { viewer: i64, revision: u32, board: Value },
+    NexusYoutube { channel: String },
+    Trades,
+}
+
+// Only board sync uses an account. Pin both the identity check and the update
+// to the same session even if the user signs out during a refresh.
+#[cfg(target_os = "ios")]
+pub fn nexus(dir: &Path, request: NexusRequest) -> Result<Value, String> {
+    use NexusRequest::*;
+    let client = agent();
+    let root = format!("{}/api/market", base());
+    let decode = |reply: Result<ureq::Response, ureq::Error>| -> Result<Value, String> {
+        reply.map_err(|_| "Nexus unavailable")?.into_json().map_err(|_| "Invalid Nexus data".into())
+    };
+    let (viewer, update) = match request {
+        Nexus { markets, cities, directory, news } => {
+            if cities.len() > 2 || cities.iter().any(|s| s.len() > 64) { return Err("invalid".into()); }
+            let mut req = client.get(&format!("{root}/nexus?markets={markets}&directory={directory}&news={news}"));
+            for (key, city) in ["first", "second"].into_iter().zip(cities) {
+                req = req.query(key, &city);
+            }
+            return decode(req.call());
+        }
+        Trades => return decode(client.get(&format!("{root}/swaps/history")).call()),
+        NexusYoutube { channel } => return crate::youtube::uploads(&channel).map_err(String::from),
+        NexusBoard { viewer } => (viewer, None),
+        NexusSave { viewer, revision, board } => (viewer, Some(json!({"revision":revision,"board":board}))),
+    };
+    let cookie = load(dir).cookie.ok_or("signed-out")?;
+    let auth = format!("{COOKIE}={cookie}");
+    let current = || load(dir).cookie.as_ref() == Some(&cookie);
+    let me = decode(client.get(&format!("{root}/me")).set("Cookie", &auth).call())?;
+    if me["account"]["id"].as_i64() != Some(viewer) || !current() { return Err("account-changed".into()); }
+    let path = format!("{root}/me/nexus");
+    let result = match update {
+        Some(body) => decode(client.post(&path).set("Cookie", &auth).send_json(body)),
+        None => decode(client.get(&path).set("Cookie", &auth).call()),
+    };
+    if !current() { return Err("account-changed".into()); }
+    result
+}

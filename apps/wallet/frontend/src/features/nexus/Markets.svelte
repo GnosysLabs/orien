@@ -9,8 +9,8 @@
   import type { NexusSession } from './session.svelte.ts';
   import Spark from './Spark.svelte';
 
-  let { session, kind, full, now, rates, currency, go }: {
-    session: NexusSession; kind: 'watch' | 'top' | 'alerts'; full: boolean; now: number;
+  let { mobile = false, session, kind, full, now, rates, currency, go }: {
+    mobile?:boolean; session: NexusSession; kind: 'watch' | 'top' | 'alerts'; full: boolean; now: number;
     rates: Rates; currency: Money; go: (kind: 'watch' | 'top' | 'alerts') => void;
   } = $props();
   const board = $derived(session.board);
@@ -98,7 +98,7 @@
     </div>
   {:else}<p>Use the bell beside a coin to set your first price alert.</p>{/each}
   {#if full}
-    <p>Alerts use USD prices and run while this wallet is unlocked with privacy mode off. Each alert fires once. Only the current top 100 coins are tracked.</p>
+    <p>Alerts use USD prices and run {mobile ? 'while Nexus is open on this phone' : 'while this wallet is unlocked with privacy mode off'}. Each alert fires once. Only the current top 100 coins are tracked.</p>
     <button class="action" onclick={() => go('top')}>Browse coins</button>
   {/if}
 {:else}
@@ -116,18 +116,19 @@
     </form>
   {/if}
   {#if rows.length}
-    <div class="table" class:full>
+    <div class="table" class:full class:compact={mobile && full}>
       <div class="row labels">
-        {#if full}{@render heading('rank')}{/if}
+        {#if full && !mobile}{@render heading('rank')}{/if}
         <span>Coin</span>
-        {#if full}{@render heading('price')}{@render heading('hour')}{@render heading('day')}{@render heading('week')}{@render heading('cap')}{@render heading('volume')}{/if}
-        <span>7 days</span>
+        {#if full && mobile}{@render heading('price')}{@render heading('day')}
+        {:else if full}{@render heading('price')}{@render heading('hour')}{@render heading('day')}{@render heading('week')}{@render heading('cap')}{@render heading('volume')}{/if}
+        {#if !full || !mobile}<span>7 days</span>{/if}
         {#if full}<span></span><span></span>{:else}<span>Price</span><span>24h</span>{/if}
       </div>
       {#each rows as c (c.id)}
         {@const mark = marks[c.id as keyof typeof marks]}
         <div class="row">
-          {#if full}<small>{c.rank}</small>{/if}
+          {#if full && !mobile}<small>{c.rank}</small>{/if}
           <div class="coin">
             {#if mark}
               <i style:background={mark[1]} style:color="white"><Mark unit={mark[0]} size={13}/></i>
@@ -138,11 +139,14 @@
           </div>
           {#if full}
             <span>{money(c.price * factor,fiat)}</span>
-            {@render change(c.hour)}{@render change(c.day)}{@render change(c.week)}
-            <span>{c.cap === null ? '—' : compact.format(c.cap * factor)}</span>
-            <span>{c.volume === null ? '—' : compact.format(c.volume * factor)}</span>
+            {#if mobile}{@render change(c.day)}
+            {:else}
+              {@render change(c.hour)}{@render change(c.day)}{@render change(c.week)}
+              <span>{c.cap === null ? '—' : compact.format(c.cap * factor)}</span>
+              <span>{c.volume === null ? '—' : compact.format(c.volume * factor)}</span>
+            {/if}
           {/if}
-          <Spark values={c.line ? [...c.line,c.price] : []}/>
+          {#if !full || !mobile}<Spark values={c.line ? [...c.line,c.price] : []}/>{/if}
           {#if full}
             <button class="icon" disabled={board.stars.length >= 100 && !board.stars.includes(c.id)} title="Watchlist" aria-label={'Star ' + c.symbol} aria-pressed={board.stars.includes(c.id)} onclick={() => toggle(c.id)}><Star size={15} fill={board.stars.includes(c.id) ? 'currentColor' : 'none'}/></button>
             <button class="icon" title="Set price alert" aria-label={'Alert for ' + c.symbol} onclick={() => choose(c)}><Bell size={15}/></button>
@@ -173,6 +177,10 @@
     .table:not(.full) .row { gap:6px; grid-template-columns:minmax(62px,1fr) minmax(36px,.9fr) minmax(78px,1.1fr) 56px; }
   }
   .table.full .row { min-width:775px; grid-template-columns:27px minmax(125px,2fr) 1.3fr 1fr 1fr 1fr 1.25fr 1.2fr 1fr 28px 28px; min-height:49px; }
+  .table.full.compact .row { min-width:0; grid-template-columns:minmax(0,1fr) auto 56px 44px 44px; gap:0; }
+  .table.compact .coin .name { display:block; margin:0; overflow:hidden; text-overflow:ellipsis; }
+  .table.compact .row > button.icon { width:44px; height:44px; }
+  .table.compact .labels button { min-height:40px; }
   .coin { display:flex; align-items:center; gap:7px; min-width:0; text-align:left; }
   .coin div { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   i { display:grid; place-items:center; flex:none; border-radius:50%; width:20px; height:20px; font:600 11px system-ui; background:hsl(var(--hue) 55% 73%); color:#19191d; }

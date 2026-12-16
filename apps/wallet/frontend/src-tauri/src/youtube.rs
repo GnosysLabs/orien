@@ -1,5 +1,5 @@
 //! Public YouTube uploads for Nexus. No wallet headers, Network cookies or arbitrary URLs.
-use crate::Result;
+type Result<T> = std::result::Result<T, &'static str>;
 use serde_json::{Value, json};
 use std::{io::Read, time::Duration};
 

@@ -5153,7 +5153,7 @@
   body.phone.at-home .hd-end .rays-chip { max-width: 25vw; overflow: hidden; }
   body.phone.at-home .wm-wrap .status { position: relative; left: auto; top: auto; transform: none; }
   @media (max-width: 364px) {
-    body.phone.at-home:has(#rays-chip:not([hidden])) #wm-home .word { display: none; }
+    body.phone.at-home:not(.iphone-grid):has(#rays-chip:not([hidden])) #wm-home .word { display: none; }
   }
   /* iPhones and iPads: Referrals lives in Settings, not on Home. */
   body:is(.phone, .ipad) :is(#go-referrals, #hd-referrals) { display: none !important; }
@@ -5374,6 +5374,40 @@
   .rays-card .rays-unit { font-size: 15px; color: var(--dim); }
   @media (prefers-reduced-motion: reduce) { .rays-fill { animation: none; } .rays-shine { animation: none; color: #f9dda4; } }
   .rays-defs { position: absolute; width: 0; height: 0; }
+  /* iPhone home. Keep the four columns stable across assets and let short screens scroll. */
+  body.iphone-grid:not(.at-home) > header #rays-chip { display:none; }
+  body.iphone-grid.at-home > header .wm-wrap { margin-inline:26%; }
+  body.iphone-grid.at-home > header #rays-chip { position:absolute; left:12px; min-height:36px; padding:5px 8px; gap:3px; font-size:13px; }
+  body.iphone-grid #rays-chip .rays-sun { width:18px; height:18px; }
+  body.iphone-grid #rays-chip-num:has(.d:nth-child(8)) { display:none; }
+  body.iphone-grid.at-home > header .hd-end { position:absolute; right:12px; }
+  body.iphone-grid #home #asset-devnet-refresh { margin-right:0; }
+  body.iphone-grid.at-home :is(#hd-settings,#hd-articles,#go-explorer),
+  body.iphone-grid #home :is(#go-contacts,#recent,#solana-recent,.section-head) { display:none !important; }
+  body.iphone-grid main > #home { overflow-y:auto; overscroll-behavior:contain; padding-bottom:calc(18px + var(--safe-bottom)) !important; }
+  body.phone.iphone-grid #home .actions.five {
+    display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); grid-auto-flow:row;
+    gap:clamp(15px,2.6vh,26px) 0; margin:16px -6px 20px;
+  }
+  body.phone.iphone-grid #home .actions.five :is(#go-settings-tile,#go-explorer-tile,#go-contacts-tile,#go-articles) { display:flex !important; }
+  body.phone.iphone-grid #home .actions.five .tile {
+    min-width:0; gap:8px; padding:0; justify-content:flex-start; color:var(--ink);
+    font-size:clamp(11px,3.1vw,13px); line-height:1.2; font-weight:500; letter-spacing:-.02em;
+  }
+  body.phone.iphone-grid #home .actions.five .tile .icon { width:clamp(46px,13.5vw,56px); max-width:none; height:auto; position:relative; }
+  body.phone.iphone-grid #home .actions.five .dot { right:0; top:0; }
+  body.iphone-grid .grid-label { display:block; max-width:100%; overflow-wrap:anywhere; }
+  body.iphone-grid #go-wc .grid-label { font-size:clamp(10px,3vw,13px); letter-spacing:-.045em; white-space:nowrap; }
+  body.iphone-grid #home .network-action { padding:0 8px; font-size:13px; color:var(--accent); border:0; background:transparent; }
+  body.iphone-grid #home .network-action .icon { display:none; }
+  body.iphone-grid #home .home-left { gap:3px; min-width:0; }
+  body.iphone-grid #home .wallet-chip { min-width:0; }
+  body.iphone-grid #home:not(.chain-history) #chain-home .phone-activity { display:none; }
+  body.iphone-grid #home:not(.chain-history) #chain-home { flex:0 0 auto; }
+  body.iphone-grid main > #home.chain-history { overflow:hidden; }
+  body.iphone-grid #home.chain-history .home-main > :not(#phone-chain-back,#chain-home),
+  body.iphone-grid #home.chain-history .home-top { display:none !important; }
+  body.iphone-grid #home.chain-history #chain-home { flex:1 1 0; }
 </style>
 <link rel="stylesheet" href="v2-addons.css">
 <script src="v2-addons.js"></script>
@@ -5385,8 +5419,7 @@
     <button class="sc-cancel" id="sc-cancel" type="button">Cancel</button>
   </div>
   <header data-tauri-drag-region>
-    <!-- iPhone, on the home screen: Settings and Notifications sit at the
-         top corners, beside the wordmark, so the bar below has room. -->
+    <!-- Phone Home moves secondary controls into the header beside the wordmark. -->
     <button class="pill icon hd-btn hd-left" id="hd-settings" aria-label="Settings"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     <button class="pill icon hd-btn" id="hd-referrals" aria-label="Referrals" title="Referrals"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"/><path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"/><path d="m2 16 6 6"/><circle cx="16" cy="9" r="2.9"/><circle cx="6" cy="5" r="3"/></svg></button>
     <button class="pill icon hd-btn" id="hd-articles" aria-label="Articles"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18h-5"/><path d="M18 14h-8"/><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><rect width="8" height="4" x="10" y="6" rx="1"/></svg><span class="dot" id="hd-articles-dot" hidden></span></button>
@@ -5815,7 +5848,23 @@
 
       <div id="chain-tokens" role="group" aria-label="Assets" hidden data-no-i18n></div>
 
+      <div id="phone-chain-back" class="topline" hidden>
+        <button class="back" aria-label="Back"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 5-7 7 7 7"/></svg></button>
+        <h2>Activity</h2>
+      </div>
       <div class="actions five">
+        <button class="tile" id="go-activity" hidden>
+          <span class="icon pearl"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v5h5M3.6 9a9 9 0 1 1 .6 7M12 7v5l3 2"/></svg></span>
+          Activity
+        </button>
+        <button class="tile" id="go-world" hidden>
+          <span class="icon pearl"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="7.5"/><path transform="rotate(-30 12 12)" d="M5 9.4C2.3 10 .5 10.9 .5 12c0 4.4 23 4.4 23 0 0-1.1-1.8-2-4.5-2.6"/></svg></span>
+          Orienverse
+        </button>
+        <button class="tile" id="go-nexus" hidden>
+          <span class="icon pearl"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="11" rx="1"/><rect x="14" y="3" width="7" height="6" rx="1"/><rect x="3" y="18" width="7" height="3" rx="1"/><rect x="14" y="13" width="7" height="8" rx="1"/></svg></span>
+          Nexus
+        </button>
         <div class="tile-tip" id="tile-tip" aria-hidden="true"><div class="tt-move"><div class="tt-blob"><span></span></div></div></div>
         <button class="tile" id="go-send" aria-label="Send" title="Send">
           <span class="icon pearl"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span>
@@ -7584,8 +7633,10 @@
   const androidPlay = android && window.OrienAndroid?.isPlayBuild?.() === true;
   const ios = /iPhone|iPod/.test(navigator.userAgent) || ipad;
   const phone = ios || android;
-  // Phones: the Rays pill sits on Home beside the ORN and SOL pills, not in the header.
-  if (phone) document.querySelector("#home .asset-picker").append(document.getElementById("rays-chip"));
+  const iphone = ios && !ipad;
+  // iPhone keeps Rays in the left header slot freed by Settings.
+  if (iphone) document.querySelector(".wm-wrap").before(document.getElementById("rays-chip"));
+  else if (phone) document.querySelector("#home .asset-picker").append(document.getElementById("rays-chip"));
   // Phones say phone where computers say computer.
   if (phone) {
     document.getElementById("pw-lede").textContent = "A password protects the wallet on this phone. Without it, anyone who gets into this phone's files can spend from it. You will type it each time you send.";
@@ -7639,6 +7690,7 @@
   if (ios) invoke("biometry_kind").then((kind) => { if (kind) bio = kind; }).catch(() => {});
   if (phone) {
     document.body.classList.add(ipad ? "ipad" : "phone");
+    if (iphone) document.body.classList.add("iphone-grid");
     const explorer = document.getElementById("go-explorer");
     document.getElementById(ipad ? "go-notices" : "hd-notices").before(explorer);
     if (!ipad) explorer.classList.add("hd-btn");
@@ -7697,6 +7749,41 @@
     }
   }
   const $ = (id) => document.getElementById(id);
+  if (iphone) {
+    const grid = document.querySelector("#home .actions.five");
+    for (const id of ["activity", "world", "nexus"]) $("go-" + id).hidden = false;
+    // Keep the original controls, handlers and unread badges. Move network-specific actions
+    // beside the wallet selector so changing assets never rearranges the grid.
+    for (const id of ["staking", "sol-swap"]) {
+      const button = $("go-" + id);
+      button.className = "pill network-action";
+      $("go-rigs").before(button);
+    }
+    for (const id of ["send","receive","activity","wc","messages","market","world","contacts-tile","nexus","explorer-tile","articles","settings-tile"]) {
+      const button = $("go-" + id);
+      const label = document.createElement("span");
+      label.className = "grid-label";
+      label.textContent = button.textContent.trim();
+      for (const node of [...button.childNodes]) if (node.nodeType === Node.TEXT_NODE) node.remove();
+      button.append(label);
+      grid.append(button);
+    }
+    $("go-world").onclick = openVillage;
+    $("go-activity").onclick = () => {
+      if (!$("chain-home").hidden) {
+        $("phone-chain-back").hidden = false;
+        $("home").classList.add("chain-history");
+        $("home").scrollTop = $("chain-home").scrollTop = 0;
+      } else if (walletAsset !== "ORN") $("solana-all").click();
+      else $("view-all").click();
+    };
+    $("phone-chain-back").querySelector("button").onclick = closeChainHistory;
+    $("go-nexus").onclick = openNexus;
+  }
+  function closeChainHistory() {
+    $("phone-chain-back").hidden = true;
+    $("home").classList.remove("chain-history");
+  }
   // Copy and paste. Android's web view refuses the page's clipboard, so
   // there they go through the app; elsewhere the page's, with the old
   // select-and-copy as a last try.
@@ -8060,6 +8147,7 @@
   const shownOnce = new Promise((done) => { markShown = done; });
   function show(id) {
     if (androidPlay && id === "mine") return;
+    window.OrienV1?.closeNexus?.();
     window.OrienV1?.closeWorld?.();
     if (document.querySelector(".v1-addon-host .pet-host")) window.OrienV1?.closeShop();
     if (phone && (id === "swaps" || id === "swap-waiting" || SWAP_POPS.includes(id))) return;
@@ -8303,7 +8391,7 @@
     if (!$("portfolio-open").hidden) {
       const picker = $("portfolio-open").parentElement;
       picker.classList.add("multichain");
-      document.querySelector("#home .home-top .account").prepend($("rays-chip"));
+      if (!iphone) document.querySelector("#home .home-top .account").prepend($("rays-chip"));
       const strip = document.createElement("div");
       strip.className = "network-strip";
       strip.append(...picker.querySelectorAll("[data-wallet-asset]"));
@@ -8332,7 +8420,8 @@
   const assetButtons = document.querySelectorAll("[data-wallet-asset]");
   const solanaAssetButtons = document.querySelectorAll("[data-solana-asset]");
   if (phone) {
-    $("solana-all").after($("asset-devnet-refresh"));
+    if (iphone) $("go-rigs").before($("asset-devnet-refresh"));
+    else $("solana-all").after($("asset-devnet-refresh"));
   }
   function setAssetMenu(open, refocus = false) {
     const toggle = $("asset-menu-toggle");
@@ -8754,7 +8843,7 @@
   function syncWalletConnect() {
     const active = phone && view && !solTest && !prefs.hide && $("lock-veil").hidden;
     $("st-wc").hidden = !active;
-    $("go-wc").hidden = !phone || solTest;
+    $("go-wc").hidden = !phone || (solTest && !iphone);
     $("go-wc").disabled = !active;
     const profile = active ? [view.address,view.biometric,view.locked].join("/") : "";
     if (profile === wcProfile) return;
@@ -8811,6 +8900,7 @@
     });
   }
   $("chain-home").addEventListener("network-closed", () => {
+    if (iphone) closeChainHistory();
     chainHome = null;
     if (!$("network-send").hidden) show("home");
     $("network-to").value = $("network-amount").value = "";
@@ -12341,6 +12431,7 @@
   const lockOn = () => touch && localStorage.getItem("app-lock") === "on";
   async function lockApp() {
     if (!lockOn() || unlocking) return;
+    window.OrienV1?.closeNexus?.();
     window.OrienV1?.closeWorld?.();
     window.OrienV1?.closePortfolio?.();
     $("lock-veil").hidden = false;
@@ -12360,7 +12451,7 @@
     if (document.hidden) {
       if (systemSheet || unlocking) return;
       hiddenAt = Date.now();
-      if (phone) { window.OrienV1?.closeWorld?.(); window.OrienV1?.closePortfolio?.(); $("lock-veil").hidden = false; }
+      if (phone) { window.OrienV1?.closeNexus?.(); window.OrienV1?.closeWorld?.(); window.OrienV1?.closePortfolio?.(); $("lock-veil").hidden = false; }
       return;
     }
     if (!hiddenAt) return;
@@ -19374,13 +19465,30 @@
     } catch { /* Keep the last preview. The chat can retry independently. */ }
   }
   function villageRow() {
-    if (!phone || !window.OrienV1?.openWorld) return "";
+    if (iphone || !phone || !window.OrienV1?.openWorld) return "";
     return `<button class="ib-row" data-village>
       <span class="ib-planet"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
         <circle cx="12" cy="12" r="7.5"/><path transform="rotate(-30 12 12)" d="M5 9.4C2.3 10 .5 10.9 .5 12c0 4.4 23 4.4 23 0 0-1.1-1.8-2-4.5-2.6"/></svg></span>
       <div class="mw0"><div class="nm"><b>Orienverse</b></div><div class="last" data-no-i18n>${esc(OrienV1.worldLabel())}</div></div>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg>
     </button>`;
+  }
+  function openNexus() {
+    if (!iphone || !view || !$("lock-veil").hidden) return;
+    const address = view.address;
+    const viewer = board.me?.id;
+    const hidden = !!prefs.hide;
+    const current = () => view?.address === address && board.me?.id === viewer && !!prefs.hide === hidden && $("lock-veil").hidden && !$("home").hidden;
+    OrienV1.openNexus({
+      current, viewer, invoke, hidden,
+      snapshot: () => ({ overview: { ...view }, entries: entries.slice(), walletName: walletList.find(w => w.address === address)?.name }),
+      navigate(page) {
+        if (!current()) return;
+        if (page === "Mining") $("go-rigs").click();
+        if (page === "Explorer") openExplorer();
+        if (page === "Staking") openStaking();
+      },
+    });
   }
   function openVillage() {
     const signIn = () => { signinReturn = "village"; resetSignin(); show("board-signin"); };
@@ -23239,7 +23347,9 @@
         if (signinReturn === "mine") { signinReturn = "swaps"; await loadBoard(); show("mine"); mnTab("rigs"); return; }
         if (signinReturn === "staking") { signinReturn = "swaps"; await loadBoard(); openStaking("own"); return; }
         if (signinReturn === "community") { signinReturn = "swaps"; await loadBoard(); openCommunity(); return; }
-        if (signinReturn === "village") { signinReturn = "swaps"; await loadBoard(); await openInbox(); if (board.me && !$("inbox").hidden) openVillage(); return; }
+        if (signinReturn === "village") { signinReturn = "swaps"; await loadBoard();
+          if (iphone) { await home(); if (board.me && !$("home").hidden) openVillage(); }
+          else { await openInbox(); if (board.me && !$("inbox").hidden) openVillage(); } return; }
         if (signinReturn === "messages") { signinReturn = "swaps"; await loadBoard(); openInbox(); return; }
         if (signinReturn === "message-person") { signinReturn = "swaps"; await loadBoard(); const m = messageAfterSignin; messageAfterSignin = null; if (m) messagePerson(m.person, m.from); else openInbox(); return; }
         if (signinReturn === "listing") { signinReturn = "swaps"; await loadBoard(); if (market.listing) openListing(market.listing.id, market.from); return; }
