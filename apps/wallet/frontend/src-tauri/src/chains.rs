@@ -82,7 +82,6 @@ impl engine::Host for Desktop<'_> {
     fn orn_terms(&self) -> Result<(orien_ledger::Fees, u64, i128)> {
         self.available()?;
         let client = self.profile.client();
-        client.follow();
         let status = client.account(&self.profile.address, self.profile.next());
         Ok((self.profile.genesis.fee, status.seq, status.spendable.ok_or("Could not verify the ORN balance.")?))
     }

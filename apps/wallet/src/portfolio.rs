@@ -67,7 +67,7 @@ impl chains::Host for Phone {
     fn orn_terms(&self) -> Result<(orien_ledger::Fees, u64, i128)> {
         self.check()?;
         let (owner, next) = peek(&self.file)?;
-        let client = crate::connect(&crate::genesis_file(&self.root)?)?;
+        let client = crate::wallet_client(&crate::genesis_file(&self.root)?)?;
         let status = client.account(&owner, next);
         Ok((
             crate::money::fees(crate::GENESIS),
@@ -92,7 +92,7 @@ impl chains::Host for Phone {
         }
         let mut signing = Signing::Here(self.unlock(payment.origin())?);
         let genesis = crate::genesis_file(&self.root)?;
-        let client = crate::connect(&genesis)?;
+        let client = crate::wallet_client(&genesis)?;
         let fees = crate::money::fees(crate::GENESIS);
         let kind = orien_ledger::Kind::Payment;
         if fees.on(&kind, payment.amount) != payment.fee {
@@ -118,7 +118,6 @@ impl chains::Host for Phone {
                 Ok(())
             },
         );
-        let _ = client.head().save(&crate::head_file(&genesis));
         let sent = sent.map_err(|_| "Payment unconfirmed. Check Activity before trying again.")?;
         crate::record_sent(&self.root, &self.owner, &sent);
         Ok(())
