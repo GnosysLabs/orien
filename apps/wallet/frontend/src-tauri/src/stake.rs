@@ -6,16 +6,17 @@
 //! order first (through `staking::check`), because an order the validators
 //! refuse holds the account up: its one-time key cannot sign another.
 use crate::{
-    activity, authenticate, biometric, check_session,
+    activity, check_session,
     messages::Network,
     payments,
     profile::{GENESIS, Profile},
     send, staking,
 };
-use orien_net::{
-    keys::{OpenError, Wallet},
-    unlock::Signing,
-};
+use orien_net::unlock::Signing;
+#[cfg(not(target_os = "macos"))]
+use orien_net::keys::{OpenError, Wallet};
+#[cfg(not(target_os = "macos"))]
+use crate::{authenticate, biometric};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, fs, io::Read};
@@ -149,6 +150,7 @@ fn submit(
     let _writer = payments::writer(&profile)?;
     let asked = staking::asked(&action, &profile.address, validator.as_deref(), amount.as_deref(), percent.as_deref())?;
     let prompt = format!("{} from {owner}", describe(&action, &validator, &amount, &percent));
+    #[cfg(not(target_os = "macos"))]
     authenticate(&prompt).map_err(|_| "Staking approval cancelled.".to_string())?;
     check_session(task.clone(), generation)?;
     let modified = || {
@@ -159,21 +161,30 @@ fn submit(
     let opened = modified()?;
 
     // Never reuse the app unlock or an earlier order's authentication.
-    let typed = password.filter(|p| !p.is_empty());
-    let saved = if typed.is_none() && biometric::enabled(&profile.file) {
-        biometric::kept_password(&profile.file)
-    } else {
-        None
+    #[cfg(target_os = "macos")]
+    let wallet = {
+        drop(password);
+        payments::open_wallet(&task, generation, &profile, &prompt)?
     };
-    let wallet = Wallet::open(&profile.file, typed.as_deref().or(saved.as_deref())).map_err(|e| {
-        match e.downcast_ref::<OpenError>() {
-            Some(OpenError::NeedsPassword) => "password: needed",
-            Some(OpenError::WrongPassword) => "password: wrong",
-            None => "Could not open the selected wallet.",
-        }
-        .to_string()
-    })?;
-    drop(saved);
+    #[cfg(not(target_os = "macos"))]
+    let wallet = {
+        let typed = password.filter(|p| !p.is_empty());
+        let saved = if typed.is_none() && biometric::enabled(&profile.file) {
+            biometric::kept_password(&profile.file)
+        } else {
+            None
+        };
+        let wallet = Wallet::open(&profile.file, typed.as_deref().or(saved.as_deref())).map_err(|e| {
+            match e.downcast_ref::<OpenError>() {
+                Some(OpenError::NeedsPassword) => "password: needed",
+                Some(OpenError::WrongPassword) => "password: wrong",
+                None => "Could not open the selected wallet.",
+            }
+            .to_string()
+        })?;
+        drop(saved);
+        wallet
+    };
     if wallet.address() != profile.address {
         return Err("The wallet changed. Check Activity and try again.".into());
     }

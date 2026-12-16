@@ -1,6 +1,8 @@
 //! SOL and USDC share one mainnet account and outstanding receipt with 1.x.
 //! Keep the exact quoted transaction in Rust until its one-time approval.
-use crate::{authenticate, check_session, payments};
+#[cfg(not(target_os = "macos"))]
+use crate::authenticate;
+use crate::{check_session, payments};
 use std::sync::Mutex;
 use tauri::AppHandle;
 
@@ -144,6 +146,7 @@ fn run(
                 q.deposit
             );
             crate::session(&app).check_payment(generation, &owner)?;
+            #[cfg(not(target_os = "macos"))]
             authenticate(&prompt).map_err(|_| "Swap approval cancelled.")?;
             crate::session(&app).check_payment(generation, &owner)?;
             let wallet = payments::open_wallet(&app, generation, &profile, &prompt)?;
@@ -171,6 +174,7 @@ fn run(
             if profile.solana_address().is_none() {
                 let _writer = payments::writer(&profile)?;
                 let prompt = format!("verify and save public receiving addresses for {owner} on this device");
+                #[cfg(not(target_os = "macos"))]
                 authenticate(&prompt).map_err(|_| "Address setup cancelled.")?;
                 check_session(app.clone(), generation)?;
                 let wallet = payments::open_wallet(&app, generation, &profile, &prompt)?;
@@ -242,6 +246,7 @@ fn run(
                 plan.amount, quote.fee
             );
             check_session(app.clone(), generation)?;
+            #[cfg(not(target_os = "macos"))]
             authenticate(&prompt).map_err(|_| "Payment approval cancelled.")?;
             check_session(app.clone(), generation)?;
             let wallet = payments::open_wallet(&app, generation, &profile, &prompt)?;

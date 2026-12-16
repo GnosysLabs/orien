@@ -103,6 +103,18 @@ pub async fn wallet_request(
     result
 }
 
+pub(crate) fn encrypted(path: &Path) -> crate::Result<bool> {
+    #[derive(Deserialize)]
+    struct Header {
+        sealed: Option<serde::de::IgnoredAny>,
+    }
+    let header: Header = fs::File::open(path)
+        .ok()
+        .and_then(|file| serde_json::from_reader(file).ok())
+        .ok_or("storage")?;
+    Ok(header.sealed.is_some())
+}
+
 fn run(
     app: &AppHandle,
     generation: u64,
@@ -119,15 +131,7 @@ fn run(
         }
         let owner = profile.address.to_string();
         crate::session(app).check_payment(generation, &owner)?;
-        #[derive(Deserialize)]
-        struct Header {
-            sealed: Option<serde::de::IgnoredAny>,
-        }
-        let header: Header = fs::File::open(&profile.file)
-            .ok()
-            .and_then(|file| serde_json::from_reader(file).ok())
-            .ok_or("storage")?;
-        if header.sealed.is_none() {
+        if !encrypted(&profile.file)? {
             return Ok(Value::Null);
         }
         let enabled = payment_auth::remembered(app, &owner, &profile.file)?;
@@ -146,9 +150,15 @@ fn run(
     if let Request::Recovery { address } = &request {
         let target = payments::current(app, generation, address)?;
         payments::available(&target.file)?;
-        authenticate(&format!("show the recovery words of {address}")).map_err(|_| "Cancelled.")?;
-        check_session(app.clone(), generation)?;
-        let wallet = payments::open_wallet(app, generation, &target, "show its recovery words")?;
+        let prompt = format!("show the recovery words of {address}");
+        #[cfg(target_os = "macos")]
+        let wallet = payments::mac::open(app, generation, &target, &prompt, payments::mac::Purpose::Recovery)?.wallet;
+        #[cfg(not(target_os = "macos"))]
+        let wallet = {
+            authenticate(&prompt).map_err(|_| "Cancelled.")?;
+            check_session(app.clone(), generation)?;
+            payments::open_wallet(app, generation, &target, &prompt)?
+        };
         let words = wallet
             .phrase()
             .ok_or("This wallet was brought in from a file, so it has no recovery phrase.")?;
@@ -293,9 +303,7 @@ fn add(
         _ => Err("The wallet list changed. Unlock again."),
     };
     known()?;
-    let action = if restore.number().is_some() { "restore" } else { "create" };
-    authenticate(&format!("{action} a wallet on this computer")).map_err(|_| "Cancelled.")?;
-    create(app, &root, name, restore, |pending| {
+    create(app, &root, name, restore, true, |pending| {
         check_session(app.clone(), generation)?;
         if let Some((_, address)) = pending {
             if known()?.iter().any(|w| w.address == address) {
@@ -358,8 +366,19 @@ fn create(
     root: &Path,
     name: &str,
     restore: Restore,
+    confirm: bool,
     check: impl Fn(Option<(&Path, &str)>) -> Result<(), String>,
 ) -> Result<String, String> {
+    let approve = || -> Result<(), String> {
+        if confirm {
+            let action = if restore.number().is_some() { "restore" } else { "create" };
+            authenticate(&format!("{action} a wallet on this computer")).map_err(|_| "Cancelled.")?;
+            check(None)?;
+        }
+        Ok(())
+    };
+    #[cfg(not(target_os = "macos"))]
+    approve()?;
     let master = if let Some(account) = restore.number() {
         check(None)?;
         let words = Zeroizing::new(device::recovery_words(
@@ -377,6 +396,8 @@ fn create(
         "Choose a password to encrypt this wallet. Keep it safe even if you use system approval.",
         || check(None),
     )?;
+    #[cfg(target_os = "macos")]
+    approve()?;
     if restore.number().is_none() {
         show_backup(app, &phrase::to_words(&master), 1)?;
     }
