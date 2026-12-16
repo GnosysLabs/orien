@@ -1,6 +1,11 @@
 //! Portfolio RPC lives behind the same wallet-only guard as native payments.
 //! Only public addresses and review summaries cross the webview boundary.
 
+// Both wallet hosts use this catalog. Without ORIEN, website verification
+// cannot even reach the profile challenge review.
+#[cfg(all(not(debug_assertions), not(feature = "native-walletconnect")))]
+compile_error!("Wallet releases require native-walletconnect for ORIEN verification.");
+
 use bitcoin::secp256k1::{Secp256k1, SecretKey};
 use orien_net::{keys::Wallet, store::write_replacing};
 use orien_swap::profile::{Challenge as ProfileChallenge, Publication};

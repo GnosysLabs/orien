@@ -2,7 +2,7 @@
 # Same program name as 1.x, so an update replaces the program in place (and the
 # login entry, which names the program, keeps working on Windows and Linux).
 name = "orien-wallet"
-version = "2.0.11"
+version = "2.0.12"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 description = "Orien Wallet 2.0 desktop preview"
@@ -17,7 +17,8 @@ name = "orien_wallet_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [features]
-# Experimental native Orien WalletConnect sessions. Off in release builds by default.
+# Profile verification needs the ORIEN namespace, including in packaged builds.
+default = ["native-walletconnect"]
 native-walletconnect = []
 # Only the local Live app runs a Vite child process.
 live = []

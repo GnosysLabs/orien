@@ -2,7 +2,7 @@
 
 ## 16 December 2026 UTC · Wallet 2.0.11 and TestFlight 1.8.11.34
 
-All five builds came from `2867864314d03d82bcdb92d45c0cc37057b852c3`. This release includes Nexus, the two-page phone Home screen, ORIEN WalletConnect support and chat search updates. WalletConnect stays in the desktop sidebar and on phone Home. Its Settings shortcut was removed.
+All five builds came from `2867864314d03d82bcdb92d45c0cc37057b852c3`. This release includes Nexus, the two-page phone Home screen and chat search updates. Correction: the release builds omitted the native-walletconnect feature, so ORIEN verification through WalletConnect was unavailable. WalletConnect stays in the desktop sidebar and on phone Home. Its Settings shortcut was removed.
 
 - The Mac, Windows, Linux and direct Android public feeds served 2.0.11. All four update signatures verified against the 2.0.10 key. All ten public download checks matched the build hashes.
 - Apple notarized the Mac app and disk image. The Windows installer, application and uninstaller had valid signatures. The Linux AppImage unpacked successfully.
