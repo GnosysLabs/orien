@@ -26,7 +26,6 @@
 
 .orien[data-theme="alpenglow"] {
   color-scheme: dark;
-  --scene: url('../assets/themes/alpenglow.svg');
   --background: #190f20;
   --rail: #2e162d;
   --panel: #221124;
@@ -46,7 +45,6 @@
 
 .orien[data-theme="lagoon"] {
   color-scheme: dark;
-  --scene: url('../assets/themes/lagoon.svg');
   --background: #021922;
   --rail: #062a38;
   --panel: #06212d;
@@ -66,7 +64,6 @@
 
 .orien[data-theme="nebula"] {
   color-scheme: dark;
-  --scene: url('../assets/themes/nebula.svg');
   --background: #100d27;
   --rail: #1d1643;
   --panel: #15112f;
@@ -86,7 +83,6 @@
 
 .orien[data-theme="canopy"] {
   color-scheme: dark;
-  --scene: url('../assets/themes/canopy.svg');
   --background: #081c15;
   --rail: #102d20;
   --panel: #0b241a;
@@ -106,7 +102,6 @@
 
 .orien[data-theme="gilded"] {
   color-scheme: dark;
-  --scene: url('../assets/themes/gilded.svg');
   --background: #17110d;
   --rail: #271c12;
   --panel: #21170f;
@@ -126,7 +121,6 @@
 
 .orien[data-theme="sakura"] {
   color-scheme: light;
-  --scene: url('../assets/themes/sakura.svg');
   --background: #fff6f9;
   --rail: #ffe1ec;
   --panel: #ffedf3;
@@ -146,7 +140,6 @@
 
 .orien[data-theme="riviera"] {
   color-scheme: light;
-  --scene: url('../assets/themes/riviera.svg');
   --background: #f1f8ff;
   --rail: #d9ebff;
   --panel: #e8f3ff;
@@ -166,7 +159,6 @@
 
 .orien[data-theme="groove"] {
   color-scheme: light;
-  --scene: url('../assets/themes/groove.svg');
   --background: #fff8e6;
   --rail: #ffeac4;
   --panel: #fff1d3;
@@ -186,7 +178,6 @@
 
 .orien[data-theme="moonrise"] {
   color-scheme: dark;
-  --scene: url('../assets/themes/moonrise.svg');
   --background: #070a10;
   --rail: #0e1420;
   --panel: #0b101a;
@@ -206,7 +197,6 @@
 
 .orien[data-theme="san-francisco"] {
   color-scheme: dark;
-  --scene: url('../assets/themes/san-francisco.svg');
   --background: #0b1923;
   --rail: #112938;
   --panel: #0e212e;
@@ -226,7 +216,6 @@
 
 .orien[data-theme="koi"] {
   color-scheme: dark;
-  --scene: url('../assets/themes/koi.svg');
   --background: #081516;
   --rail: #102727;
   --panel: #0d2020;
@@ -246,7 +235,6 @@
 
 .orien[data-theme="mesa"] {
   color-scheme: dark;
-  --scene: url('../assets/themes/mesa.svg');
   --background: #210e0b;
   --rail: #391b15;
   --panel: #2e1612;
@@ -266,7 +254,6 @@
 
 .orien[data-theme="citrus"] {
   color-scheme: light;
-  --scene: url('../assets/themes/citrus.svg');
   --background: #fdffe9;
   --rail: #f1f6c4;
   --panel: #f7fbdb;
@@ -286,7 +273,6 @@
 
 .orien[data-theme="drift"] {
   color-scheme: light;
-  --scene: url('../assets/themes/drift.svg');
   --background: #faf7ff;
   --rail: #eee5ff;
   --panel: #f4efff;

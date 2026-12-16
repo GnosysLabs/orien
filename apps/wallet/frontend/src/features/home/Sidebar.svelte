@@ -76,7 +76,7 @@
   {#if expanded && controls && canSwitch && trigger}
     <WalletMenu {snapshot} {controls} {trigger} {slim} close={closeMenu}/>
   {/if}
-  <div class="sections" class:artwork={view.showsArtwork()}>
+  <div class="sections">
     <div class="links">
       {#each groups as group}
         {#if group.title}
@@ -138,14 +138,6 @@
   .rail-head { height: 50px; display: flex; align-items: center; justify-content: end; padding: 0 13px; flex: none; }
   .sections { flex: 1; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; }
   .links { flex: none; }
-  /* Let the scene shrink to the exact space left by navigation, even in the icon rail. */
-  .sections.artwork::after {
-    content: ''; flex: 1; max-height: 260px; margin-top: auto; pointer-events: none;
-    background: var(--scene, none) center / cover no-repeat;
-    -webkit-mask-image: linear-gradient(transparent, #000 21%, #000 76%, transparent);
-    mask-image: linear-gradient(transparent, #000 21%, #000 76%, transparent);
-  }
-  .slim .sections::after { max-height: 190px; }
   .link, .wallet, .connection { display: flex; align-items: center; text-align: left; gap: 10px; color: var(--dim); flex: none; }
   .wallet { margin: 11px 14px 15px; padding: 6px; border-radius: 5px; }
   strong { flex: 1; color: var(--ink); font-size: 14px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -212,6 +204,19 @@
   .slim .connection::after { left: 68px; }
   .slim button:hover::after { visibility: visible; transition: visibility 0s .3s; }
   .slim button:focus-visible::after { visibility: visible; }
-  @media (min-height: 560px) { .slim .sections { overflow: visible; } }
+  @media (max-height: 736px) {
+    h2 { margin-top: 12px; margin-bottom: 5px; }
+    .rail-head { height: 42px; }
+    .link { min-height: 30px; }
+    .wallet { margin-block: 5px 9px; }
+    .connection { margin-top: 4px; min-height: 40px; }
+  }
+  @media (max-height: 650px) {
+    .slim .link { height: 32px; min-height: 32px; margin-block: 2px; }
+    .slim .wallet { margin-block: 6px; }
+    hr { margin-block: 6px; }
+    h2 { margin-block: 8px 3px; }
+  }
+  @media (min-height: 600px) { .slim .sections { overflow: visible; } }
   @media (max-width: 740px) { .link { min-height: 42px; } }
 </style>

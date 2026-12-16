@@ -25,9 +25,7 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import Check from '@lucide/svelte/icons/check';
-  import Mark from '../../components/Mark.svelte';
   import { display, packs, themes, type Theme } from '../../preferences.svelte.ts';
-  import ThemeArtwork from '../../components/ThemeArtwork.svelte';
   import { enabled as chimeOn, chime as playChime } from '../community/rewards.ts';
   import type { CommunityClient } from '../../services/community.ts';
   import { settingsProblem, type Device, type DeviceKey, type SettingsService } from '../../services/settings.ts';
@@ -324,7 +322,6 @@
             <button class="icon" aria-label={t('Back')} onclick={() => { social = false; guideOpen = false; }}><ChevronLeft size={16}/></button>
           {/if}
           <h2>{t(social ? 'Social Links' : current.title)}</h2>
-          {#if page === 'appearance'}<ThemeArtwork/>{/if}
         </div>
 
         {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
@@ -356,9 +353,8 @@
           <div class="themes">
             {#each Object.entries(themes) as [key, name]}
               {@const theme = key as Theme}
-              <button class="theme orien" class:plain={!view.showsArtwork(theme)} data-theme={theme} aria-pressed={settings.theme === theme}
+              <button class="theme orien" data-theme={theme} aria-pressed={settings.theme === theme}
                 onclick={() => settings.theme = theme}>
-                <span class="art" aria-hidden="true">{#if theme === 'obsidian'}<Mark size={38}/>{/if}</span>
                 <span class="name">
                   {t(name)}
                   {#if settings.theme === theme}<Check size={14}/>{/if}
@@ -531,15 +527,10 @@
   }
   .theme.orien[data-theme]:hover { border-color: var(--accent); }
   .theme:focus-visible, .theme[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .art { display: block; width: 100%; aspect-ratio: 1.56; max-height: 115px; background: var(--scene) center / cover; }
-  /* Let the swatches wrap out of view when the theme name needs the space. */
+
   .name {
     display: flex; align-items: center; gap: 3px; padding: 0 10px;
-    flex-wrap: wrap; white-space: nowrap; height: 36px; line-height: 36px; overflow: hidden;
-  }
-  .plain .art {
-    display: grid; place-items: center; color: var(--accent);
-    background: var(--canvas-light), var(--rail-light) var(--rail);
+    flex-wrap: wrap; min-height: 48px; padding-block: 8px;
   }
   .name :global(svg) { color: var(--accent); }
   .swatches { margin-left: auto; display: flex; }
@@ -566,11 +557,7 @@
   .phone nav button:hover { background: none; }
   .phone nav button:active { background: var(--surface); }
   .phone main { --gutter: 16px; padding-top: 16px; }
-  /* The bar already names the section: no second title, only the artwork switch. */
-  .phone .head h2 { display: none; }
-  .phone .head { margin-bottom: 12px; }
-  .phone .head:not(:has(label)) { display: none; }
-  .phone .head :global(label) { flex: 1; }
+  .phone .head { display: none; }
   .phone .row { min-height: 44px; }
   .phone .txt b { font-size: 15.5px; font-weight: 450; }
   .phone .group { margin-bottom: 24px; }

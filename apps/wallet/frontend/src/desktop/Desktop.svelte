@@ -70,8 +70,8 @@
 
   $effect(() => {
     if (!profile) return;
-    const { theme, hiddenArtwork, language, hidden, filter, collapsed } = settings;
-    try { localStorage.setItem(displayKey, JSON.stringify({ theme, hiddenArtwork, language, hidden, filter, collapsed })); }
+    const { theme, language, hidden, filter, collapsed } = settings;
+    try { localStorage.setItem(displayKey, JSON.stringify({ theme, language, hidden, filter, collapsed })); }
     catch { /* Appearance is optional. Wallet data never goes into local storage. */ }
   });
 

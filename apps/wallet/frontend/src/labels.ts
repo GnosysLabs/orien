@@ -265,7 +265,7 @@ export const labels = [
   'Already saved as {0}.', 'Add to contacts', 'From their Orien Network profile, with all their wallets.',
   '{0} wallets',
   'Mining continues while locked. Signed-in computers report their speed and payout address to {0}.',
-  'Choose a theme for this computer.', 'Show artwork for {0}',
+  'Choose a theme for this computer.',
   'Translate messages and posts into your selected language across your Network account.',
   'Translate public posts on this device. Sign in under Edit Profile to sync with Messages.',
   'Require authentication when you open the app. You can lock the wallet manually at any time.',
