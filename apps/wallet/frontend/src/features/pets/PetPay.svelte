@@ -98,7 +98,7 @@
   {close} busy={stage === 'paying'} submit={stage === 'review' && payment ? pay : undefined} footer={foot}>
   <div class="hero" class:waiting={stage === 'settling'}>
     {#if what === 'adopt'}<Orien size={74}/>{/if}
-    <strong>{new Intl.NumberFormat(settings.language).format(cost)}</strong><span>ORN</span>
+    <strong>{new Intl.NumberFormat(settings.language).format(cost)} <span>ORN</span></strong>
   </div>
   <div class="lines">
     <div class="line">
@@ -134,8 +134,8 @@
 
 <style>
   .hero { display: flex; align-items: center; justify-content: center; gap: 9px; padding: 0; }
-  .hero strong { font-size: 46px; font-weight: 600; letter-spacing: -.04em; line-height: 1.1; font-variant-numeric: tabular-nums; }
-  .hero span { color: var(--dim); font-size: 15px; font-weight: 600; align-self: baseline; }
+  .hero strong { white-space: nowrap; font-size: 46px; font-weight: 600; letter-spacing: -.04em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .hero strong span { color: var(--dim); font-size: 15px; letter-spacing: normal; }
   .hero.waiting strong { animation: breathe 1.6s ease-in-out infinite; }
   @keyframes breathe { 50% { opacity: .55; } }
   /* Hairline rows run edge to edge across the dialog; text keeps the gutter. */
