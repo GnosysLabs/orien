@@ -1629,6 +1629,16 @@
   .nt-row .when { display: block; margin-top: 4px; }
   .nt-row.unread { background: rgba(var(--tint), 0.03); }
   .ch-top { gap: 6px; }
+  body:not(.phone) #rm-bans-go svg, body.phone #rm-bans-go span { display:none; }
+  body.phone #chat.room .ch-top:has(#rm-bans-go:not([hidden])) { gap:4px; }
+  body.phone #chat.room .ch-top:has(#rm-bans-go:not([hidden])) .account { gap:4px; flex:none; }
+  body.phone #chat.room .ch-top:has(#rm-bans-go:not([hidden])) .ch-who { padding-inline:0; gap:8px; }
+  @media (max-width: 384px) {
+    body.phone #chat.room .ch-top:has(#rm-bans-go:not([hidden])) .ch-who b { font-size:min(14px,3.7vw); }
+  }
+  @media (max-width: 374px) {
+    body.phone #chat.room .ch-top:has(#rm-bans-go:not([hidden])) .rm-icon { display:none; }
+  }
   #chat:not(.room):not(.grp) #ch-find { display: none; }
   #ch-search { flex: none; padding: 6px 12px; text-align: center; }
   #ch-query { font-size: 16px; }
@@ -5161,7 +5171,8 @@
   body.phone main > #home, body.phone main > #activity { overflow: hidden; padding-bottom: 16px !important; border-radius: 0; }
   /* Apple's smallest comfortable tap: 44 points, for every small button. */
   body.phone .pill, body.phone .linkish, body.phone .link { height: 44px; padding: 0 18px; border-radius: 22px; font-size: 14px; }
-  body.phone .pill.icon { width: 44px; padding: 0; }
+  body.phone .pill.icon, body.phone #rm-bans-go { width: 44px; padding: 0; }
+  body.phone #rm-bans-go { color: var(--dim); }
   body.phone .account .avatar, body.phone .me-face .avatar { width: 44px; height: 44px; font-size: 16px; }
   body.phone .back { width: 44px; height: 44px; }
   body.phone .mk-cats button { height: 36px; padding: 0 14px; font-size: 13.5px; }
@@ -6265,7 +6276,10 @@
           <button class="pill" id="ch-ask" hidden>Ask for payment</button>
           <button class="pill icon" id="ch-find" title="Search messages" aria-label="Search messages" aria-expanded="false" aria-controls="ch-search"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg></button>
           <button class="pill icon" id="rm-mute" hidden></button>
-          <button class="pill" id="rm-bans-go" hidden>Banned</button>
+          <button class="pill" id="rm-bans-go" title="Banned from the group chat" aria-label="Banned from the group chat" aria-controls="rm-bans" hidden>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m5.64 5.64 12.72 12.72"/></svg>
+            <span>Banned</span>
+          </button>
           <button class="pill icon" id="ch-more" title="More" aria-label="More"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
         </div>
       </div>
