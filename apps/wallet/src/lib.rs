@@ -534,7 +534,7 @@ mod update {
 }
 
 use orien_ledger::AccountId;
-use orien_net::client::{Client, Head};
+use orien_net::client::Client;
 use orien_net::keys::{OpenError, Wallet, load_genesis};
 use orien_net::unlock::Signing;
 use serde::{Deserialize, Serialize};
@@ -815,18 +815,18 @@ fn head_file(genesis: &Path) -> PathBuf {
     PathBuf::from(name)
 }
 
-/// A client caught up with the network's checkpoints, starting from
-/// wherever this computer last followed it to.
-fn connect(genesis_file: &Path) -> Result<Client, String> {
+/// Account reads (including the pre-signing read) already follow the
+/// network. Start those from the cache without an extra round trip.
+fn wallet_client(genesis_file: &Path) -> Result<Client, String> {
     let genesis =
         load_genesis(genesis_file).map_err(|error| format!("could not read the network file: {error}"))?;
-    let client = match Head::load(&head_file(genesis_file), &genesis) {
-        Some(head) => Client::resume(&genesis, head),
-        None => Client::new(&genesis),
-    };
-    if client.follow() > 0 {
-        let _ = client.head().save(&head_file(genesis_file));
-    }
+    Ok(Client::cached(&genesis, head_file(genesis_file), &[]))
+}
+
+/// Operations that need a current committee before any account read.
+fn connect(genesis_file: &Path) -> Result<Client, String> {
+    let client = wallet_client(genesis_file)?;
+    client.follow();
     Ok(client)
 }
 
@@ -838,7 +838,7 @@ fn peek(wallet_file: &Path) -> Result<(AccountId, u64), String> {
 
 fn overview(wallet_file: &Path, genesis_file: &Path) -> Result<(Overview, Client, AccountId), String> {
     let (address, next_seq) = peek(wallet_file)?;
-    let client = connect(genesis_file)?;
+    let client = wallet_client(genesis_file)?;
 
     let status = client.account(&address, next_seq);
     let answered = status.views.iter().flatten().count();
@@ -1267,12 +1267,11 @@ async fn wallet_balances(app: AppHandle) -> Result<std::collections::BTreeMap<St
     let genesis = genesis_file(&dir)?;
     let addresses: Vec<AccountId> = known_wallets(&dir).iter().filter_map(|w| Wallet::peek(&w.path).ok().map(|(a, _)| a)).collect();
     tauri::async_runtime::spawn_blocking(move || {
-        let client = connect(&genesis)?;
+        let client = wallet_client(&genesis)?;
         let balances = addresses
             .iter()
             .filter_map(|address| client.account(address, 0).spendable.map(|units| (address.to_string(), money::show(units))))
             .collect();
-        let _ = client.head().save(&head_file(&genesis));
         Ok(balances)
     })
     .await
@@ -2104,9 +2103,8 @@ async fn send_payment_inner(app: AppHandle, to: String, amount: String, at: Opti
         if to == wallet.address() {
             return Err("That is this wallet's own address.".into());
         }
-        let client = connect(&genesis)?;
+        let client = wallet_client(&genesis)?;
         let sent = send::send_order_at(&client, &mut wallet, money::fees(GENESIS), orien_ledger::Kind::Payment, to, amount, at);
-        let _ = client.head().save(&head_file(&genesis));
         if let Ok(sent) = &sent {
             record_sent(&dir, &wallet.address().to_string(), sent);
         }
@@ -2208,7 +2206,6 @@ async fn staking_send(
         let balance = *LAST_BALANCE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         staking::check(&client, &address, &asked, balance, GENESIS)?;
         let sent = send::send_order(&client, &mut wallet, money::fees(GENESIS), asked.kind, asked.to, asked.amount);
-        let _ = client.head().save(&head_file(&genesis));
         if let Ok(sent) = &sent {
             record_sent(&dir, &address.to_string(), sent);
         }
@@ -2242,9 +2239,7 @@ fn with_swaps<T: Send + 'static>(
             network: network_id().unwrap_or_default(),
             epoch_seconds: serde_json::from_str::<orien_ledger::Genesis>(GENESIS).map_or(3_600, |genesis| genesis.epoch_seconds),
         };
-        let result = work(&dir, &orien);
-        let _ = client.head().save(&head_file(&genesis));
-        result
+        work(&dir, &orien)
     })
 }
 

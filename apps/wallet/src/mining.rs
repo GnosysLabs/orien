@@ -207,7 +207,7 @@ pub fn start_with_activity<G>(
                 s.taken += taken;
             }),
         });
-        let _ = client.head().save(&crate::head_file(&genesis));
+        let _ = client.head().save_if_newer(&crate::head_file(&genesis));
         set(|s| s.running = false);
     });
     *RUNNING.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(Running { stop, threads: count, thread, _busy: Busy::begin() });
