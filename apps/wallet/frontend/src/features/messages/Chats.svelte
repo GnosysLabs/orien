@@ -156,7 +156,8 @@
       {#if viewer && items.length === 1 && filter === 'All' && !term}
         <p class="empty">{t('Nothing here yet.')}<button class="action" onclick={start}>{t('New message')}</button></p>
       {:else if !viewer && !term}
-        <p class="empty">Sign in to Orien Network to open private chats.
+        <p class="empty sign-in">
+          <span>Sign in to Orien Network to open private chats.</span>
           <button class="action" onclick={signIn}>{t('Sign in')}</button>
         </p>
       {/if}
@@ -173,6 +174,7 @@
   input, input:focus-visible { min-width: 0; flex: 1; color: var(--ink); font-size: 12.5px; outline: none; }
   .tabs, h2 { padding: 0 17px 8px; gap: 4px; }
   h2 { color: var(--dim); font-size: 12px; font-weight: 500; }
+  .sign-in span { max-width: 25ch; text-align: center; text-wrap: balance; }
   .list { overflow: auto; padding: 2px 9px 12px; }
   .row { gap: 11px; width: 100%; padding: 13px 10px; border-radius: 7px; text-align: left; margin-bottom: 2px; }
   .chat { position: relative; }
