@@ -38,6 +38,16 @@ The Live bundle starts its own Vite server on `127.0.0.1:14202` in desktop mode.
 
 Saving a Svelte component or CSS updates the open window. Replacing a component can reset its own state. A full page reload clears in-memory drafts and returns to setup on an empty installation or to the lock screen for an existing profile. Rebuild Live after changes to Rust, Tauri settings or the launcher. The regular `pnpm build:mac` app always uses embedded assets.
 
+## Local build storage
+
+The Mac and iPhone build scripts trim old Cargo intermediate files when this checkout's compiler cache exceeds 6 GiB. Active Cargo profiles are skipped. App bundles, signed packages, source and wallet data stay in place. Local debug and test builds keep line numbers in backtraces while omitting full debugger symbols and incremental compilation caches.
+
+To audit compiler caches in older checkouts, pass their directories to the script. Add `--apply` to remove the reported intermediates.
+
+```sh
+python3 scripts/trim-cargo-cache.py /path/to/old-checkout
+```
+
 ## First wallet
 
 A fresh installation opens Create wallet and Restore wallet directly. The native setup prompts collect the new wallet password and handle recovery words. The session stays closed until the encrypted wallet is saved. Existing profile data or a shared CLI wallet keeps the normal unlock path.

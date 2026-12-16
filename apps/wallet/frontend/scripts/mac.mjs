@@ -6,7 +6,7 @@
 // a network.orien.wallet.test bundle without one refuses to start. Use only
 // --test builds for click-through checks, and only in a throwaway macOS user
 // (with its own login Keychain), never the person's own account.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -69,3 +69,9 @@ if (test) {
 run('codesign', ['--force', '--sign', '-', '--timestamp=none', '--entitlements', resolve(root, '../../Entitlements.plist'), bundle]);
 run('codesign', ['--verify', '--strict', '--deep', bundle]);
 console.log(bundle);
+
+const trim = spawnSync('python3', [
+  fileURLToPath(new URL('./trim-cargo-cache.py', import.meta.url)),
+  '--apply', '--keep-gib', '6',
+], { stdio: 'inherit' });
+if (trim.error || trim.status !== 0) console.warn('Could not trim the local Cargo cache.');
