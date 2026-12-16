@@ -68,6 +68,10 @@
 .nexus .tile-body > .stake { margin-block: auto; }
 .nexus .tile-body > .quotes { padding-top: 8px; }
 .nexus .tile-body > svg.tall { flex: 1; min-height: 52px; max-height: 128px; }
+.nexus .tile[data-tracker="orn"] svg.tall {
+  margin-inline: calc(-1 * var(--pad));
+  width: calc(100% + 2 * var(--pad));
+}
 .nexus .tile[data-tracker="mining"] svg.tall { color: var(--accent); height: 48px; min-height: 40px; max-height: 62px; margin-block: 8px; }
 .nexus .tile-body > .mining-controls { padding-top: 8px; }
 .nexus .tile-body > .mining-controls .action { padding-inline: 10px; }
@@ -124,7 +128,7 @@
 .nexus .synced::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--good); }
 .nexus footer button:hover { color: var(--ink); text-decoration: underline; }
 @container (max-width: 1075px) {
-  .nexus .tile { padding-inline: 17px; }
+  .nexus .tile { --pad: 17px; }
 }
 @container (max-width: 955px) {
   .nexus .tile { grid-column: span 6; }
