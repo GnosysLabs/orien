@@ -21,7 +21,7 @@ The opt-in Cargo feature `native-walletconnect` adds ORIEN connections, website 
 
 ### Sign in to an existing ORIEN Network account
 
-Open the invitation in a signed-out browser and select **Sign in with ORIEN** on the private preview page. Open ORIEN Wallet, copy the link or scan the private QR code. The website requests only `orien_signIn` on `orien:mainnet` and disconnects after the attempt. The extension cannot intercept this button. Email and existing extension pass links remain available.
+Open the invitation in a signed-out browser and select **Sign in with ORIEN** on the private preview page. Open ORIEN Wallet, copy the link or scan the private QR code. The website requests only `orien_signIn` on `orien:mainnet`. The SDK keeps that connection in the same browser after sign-out. Each new sign-in still requires approving a fresh challenge. With multiple eligible wallets, select the one to use. To remove the connection, disconnect ORIEN Network in WalletConnect. Pair again after disconnecting, expiry or clearing browser storage. Closing a private browsing session may clear the connection. The extension cannot intercept this button. Email and existing extension pass links remain available.
 
 The preview uses the same WalletSignIn component as the experimental account page. Deploy only the standalone build to the persistent `/wallet/sign-in-test/` directory. The public account page keeps its email and extension flow. From the repository root, after installing the web and wallet frontend dependencies, run
 

@@ -24,6 +24,33 @@ async function start() {
   })
 }
 
+type Client = Awaited<ReturnType<typeof start>>
+type Session = ReturnType<Client['session']['getAll']>[number]
+type Wallet = { topic: string; address: string }
+type Attempt = { fresh?: boolean; topic?: string }
+
+// Only restore a sign-in session for this site. Never borrow a connection
+// with profile publication, payment or other network permissions.
+function loginWallet(session: Session): Wallet | undefined {
+  const ns = session.namespaces?.orien
+  const id = ns?.accounts?.[0]
+  if (!session.acknowledged || !session.topic || session.self?.metadata?.url !== SITE_URL ||
+      !Number.isSafeInteger(session.expiry) || session.expiry * 1000 <= Date.now() ||
+      !ns || Object.keys(session.namespaces).length !== 1 || ns.accounts?.length !== 1 ||
+      !id || !/^orien:mainnet:[0-9a-f]{64}$/.test(id) ||
+      ns.methods?.length !== 1 || ns.methods[0] !== method || ns.events?.length !== 0 ||
+      (ns.chains && (ns.chains.length !== 1 || ns.chains[0] !== chainId))) return
+  return { topic: session.topic, address: id.slice(chainId.length + 1) }
+}
+
+function wallets(client: Client) {
+  return client.session.getAll().map(loginWallet).filter((w): w is Wallet => !!w)
+}
+
+function short(address: string) {
+  return address.slice(0, 8) + '…' + address.slice(-6)
+}
+
 let opening: ReturnType<typeof start> | undefined
 const primary = 'pearl-fill flex h-11 w-full items-center justify-center rounded-xl px-4 text-sm font-bold transition hover:brightness-105'
 const secondary = 'flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-line text-sm font-semibold text-ink hover:border-pearl'
@@ -34,75 +61,101 @@ const labels = {
   verifying: 'Verifying your signature…',
 }
 
-// Mounted only after the visitor chooses wallet sign-in. Each attempt gets a
-// new session, isolated from the account page's profile-publication permission.
+// Only mounted on an explicit sign-in. The SDK persists the connection,
+// while each account login requires a new challenge and wallet signature.
 export function WalletSignIn({ onDone, back }: { onDone: () => void; back: () => void }) {
-  const [attempt, setAttempt] = useState(0)
+  const [attempt, setAttempt] = useState<Attempt>({})
+  const [choices, setChoices] = useState<Wallet[]>([])
+  const [wallet, setWallet] = useState<Wallet>()
   const [pair, setPair] = useState<Pair>()
   const [status, setStatus] = useState<Status>('opening')
   const [error, setError] = useState('')
   const [copy, setCopy] = useState('Copy link')
   const complete = useEffectEvent(onDone)
 
+  function retry(next: Attempt = {}) {
+    setError('')
+    setPair(undefined)
+    setWallet(undefined)
+    setChoices([])
+    setStatus('opening')
+    setCopy('Copy link')
+    setAttempt(next)
+  }
+
   useEffect(() => {
     const run = new AbortController()
     const { signal } = run
-    const expire = () => {
+    const stop = (message: string) => {
+      if (signal.aborted) return
       run.abort()
       setPair(undefined)
-      setError('Sign-in timed out. Start again to get a new code.')
+      setError(message)
     }
-    let timer = window.setTimeout(expire, 300_000)
+    let timer = window.setTimeout(() => stop('Sign-in timed out. Try again.'), 300_000)
     async function signIn() {
       if (location.origin !== SITE_URL) throw new MarketError('Open orien.network to sign in with your wallet.', 403)
-      const [client, { renderSVG }] = await Promise.all([
-        opening ??= start().catch(e => { opening = undefined; throw e }),
-        import('uqr'),
-      ])
+      const client = await (opening ??= start().catch(e => { opening = undefined; throw e }))
       if (signal.aborted) return
-      const { uri, approval } = await client.connect({
-        requiredNamespaces: { orien: { chains: [chainId], methods: [method], events: [] } },
-      })
-      // Even after cancellation, disconnect a session that arrives late.
-      const approved = approval()
-      if (uri && !signal.aborted) {
-        setPair({ uri, qr: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(renderSVG(uri, { border: 4 })) })
+      const saved = attempt.fresh ? [] : wallets(client)
+      if (!attempt.topic && saved.length > 1) {
+        setChoices(saved)
+        return
       }
-      const session = await approved
-      let closed = false
-      function close() {
-        if (closed) return
-        closed = true
-        void client.disconnect({ topic: session.topic, reason: { code: 6000, message: 'Sign-in ended' } }).catch(() => {})
-      }
-      signal.addEventListener('abort', close, { once: true })
-      try {
+      let selected = attempt.topic ? saved.find(w => w.topic === attempt.topic) : saved[0]
+      if (!selected) {
+        const { renderSVG } = await import('uqr')
         if (signal.aborted) return
-        setPair(undefined)
-        setStatus('connecting')
-        const ns = session.namespaces.orien
-        const id = ns?.accounts[0]
-        if (!id || ns.accounts.length !== 1 || !/^orien:mainnet:[0-9a-f]{64}$/.test(id) ||
-            !ns.methods.includes(method) || !(session.expiry * 1000 > Date.now())) {
+        const { uri, approval } = await client.connect({
+          requiredNamespaces: { orien: { chains: [chainId], methods: [method], events: [] } },
+        })
+        if (uri && !signal.aborted) {
+          setPair({ uri, qr: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(renderSVG(uri, { border: 4 })) })
+        }
+        const session = await approval()
+        selected = loginWallet(session)
+        // An abandoned proposal must not become a saved sign-in connection.
+        if (signal.aborted || !selected) {
+          void client.disconnect({ topic: session.topic, reason: { code: 6000, message: 'Sign-in cancelled' } }).catch(() => {})
+          if (signal.aborted) return
           throw new MarketError('Choose a wallet that supports ORIEN sign-in.', 400)
         }
-        const address = id.slice(chainId.length + 1)
+      }
+      const { topic, address } = selected
+      setPair(undefined)
+      setWallet(selected)
+      setStatus('connecting')
+      const changed = ({ topic: other }: { topic: string }) => {
+        if (topic === other) stop('The wallet connection changed. Please try again.')
+      }
+      const check = () => {
+        if (!wallets(client).some(w => w.topic === topic && w.address === address)) {
+          throw new MarketError('The wallet connection expired or changed. Please try again.', 400)
+        }
+      }
+      const events = ['session_delete', 'session_expire', 'session_update'] as const
+      for (const event of events) client.on(event, changed)
+      const cleanup = () => { for (const event of events) client.off(event, changed) }
+      signal.addEventListener('abort', cleanup, { once: true })
+      try {
         const challenge = await ask<Challenge>('/wallet/sign-in/challenge', 'POST', { address }, signal)
         if (signal.aborted) return
         if (challenge.address !== address || !/^[0-9a-f]{64}$/.test(challenge.nonce)) {
           throw new MarketError('Could not start sign-in. Try again.', 400)
         }
         window.clearTimeout(timer)
-        timer = window.setTimeout(expire, 120_000)
+        timer = window.setTimeout(() => stop('Sign-in timed out. Try again for a fresh request.'), 120_000)
+        check()
         const { nonce } = challenge
         setStatus('signing')
         const signed = await client.request<Signature>({
-          topic: session.topic, chainId, request: { method, params: { account: address, nonce } },
+          topic, chainId, request: { method, params: { account: address, nonce } },
         })
         if (signal.aborted) return
         if (signed?.address !== address || typeof signed.proof !== 'string' || !signed.proof || signed.proof.length > 65536) {
           throw new MarketError('The wallet response did not match this sign-in. Try again.', 400)
         }
+        check()
         setStatus('verifying')
         const result = await ask<{ signedIn: boolean }>('/wallet/sign-in/finish', 'POST',
           { address, nonce, proof: signed.proof }, signal)
@@ -110,8 +163,8 @@ export function WalletSignIn({ onDone, back }: { onDone: () => void; back: () =>
         if (result.signedIn !== true) throw new MarketError('Could not confirm sign-in. Try again.', 400)
         complete()
       } finally {
-        signal.removeEventListener('abort', close)
-        close()
+        signal.removeEventListener('abort', cleanup)
+        cleanup()
       }
     }
     void signIn().catch(e => {
@@ -132,12 +185,13 @@ export function WalletSignIn({ onDone, back }: { onDone: () => void; back: () =>
       {error ? (
         <>
           <p role="alert" className="text-sm leading-relaxed text-warn">{error}</p>
-          <button type="button" className={primary} onClick={() => {
-            setError('')
-            setStatus('opening')
-            setCopy('Copy link')
-            setAttempt(i => i + 1)
-          }}>Try again</button>
+          <button type="button" className={primary} onClick={() => retry(wallet ? { topic: wallet.topic } : {})}>Try again</button>
+        </>
+      ) : choices.length ? (
+        <>
+          <p className="text-sm text-muted">Choose a connected wallet to sign in.</p>
+          {choices.map(w => <button key={w.topic} type="button" className={secondary}
+            onClick={() => retry({ topic: w.topic })}>{short(w.address)}</button>)}
         </>
       ) : pair ? (
         <>
@@ -157,7 +211,11 @@ export function WalletSignIn({ onDone, back }: { onDone: () => void; back: () =>
         <div role="status" className="flex flex-col items-center gap-3 py-6 text-sm text-muted">
           <LoaderCircle className="motion-safe:animate-spin text-pearl" aria-hidden />
           {labels[status]}
+          {wallet && <span>{short(wallet.address)}</span>}
         </div>
+      )}
+      {(wallet || choices.length > 0) && (error || status !== 'verifying') && (
+        <button type="button" className={secondary} onClick={() => retry({ fresh: true })}>Connect another wallet</button>
       )}
       {(error || status !== 'verifying') && (
         <button type="button" className="text-sm font-semibold text-muted hover:text-ink" onClick={back}>Back to email sign-in</button>

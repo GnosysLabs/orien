@@ -6,7 +6,21 @@ import { ask, me, MarketError } from '@/lib/market'
 const root = createRoot(document.getElementById('login')!)
 const primary = 'pearl-fill flex h-11 w-full items-center justify-center rounded-xl px-4 text-sm font-bold transition hover:brightness-105'
 
-function Card({ title, detail, start }: { title: string; detail: string; start?: () => void }) {
+function Card({ title, detail, start, signedIn }: { title: string; detail: string; start?: () => void; signedIn?: boolean }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(false)
+  async function signOut() {
+    setBusy(true)
+    setError(false)
+    try {
+      await ask('/signout', 'POST')
+      await checkAccount(false)
+    } catch {
+      setError(true)
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="flex flex-col items-center gap-4 text-center">
       <h1 className="text-xl font-bold tracking-tight text-ink">{title}</h1>
@@ -15,6 +29,9 @@ function Card({ title, detail, start }: { title: string; detail: string; start?:
         <button className={primary} onClick={start}>Sign in with ORIEN</button>
         <a className="text-sm font-semibold text-muted hover:text-ink" href="/account/">Use email instead</a>
       </> : <a className={primary} href="/account/">Go to account</a>}
+      {signedIn && <button className="text-sm font-semibold text-muted hover:text-ink" disabled={busy}
+        onClick={signOut}>{busy ? 'Signing out…' : 'Sign out'}</button>}
+      {error && <p role="alert">Couldn’t sign out. Please try again.</p>}
     </div>
   )
 }
@@ -30,9 +47,9 @@ async function checkAccount(afterApproval: boolean) {
   try {
     const session = await me()
     if (session) {
-      root.render(<Card title={'Signed in as @' + session.account.name} detail={afterApproval
-        ? 'Your wallet signature was verified. You can continue in this browser.'
-        : 'You’re already signed in. To test wallet sign-in separately, open the original invitation in a private window.'} />)
+      root.render(<Card signedIn title={'Signed in as @' + session.account.name} detail={afterApproval
+        ? 'Your wallet is connected. Next time, just approve a new sign-in request.'
+        : 'Signing out here keeps your WalletConnect connection available in this browser.'} />)
     } else if (!afterApproval) {
       root.render(<SignIn />)
     } else {
