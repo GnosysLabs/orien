@@ -2493,3 +2493,29 @@ async fn a_stored_take_is_answered_as_taken_even_when_lookups_after_it_fail() {
     let (_, mine) = market.ask("GET", "/api/market/swaps/mine", Some(&maya), None).await;
     assert!(mine["swaps"].as_array().unwrap().iter().any(|s| s["offer"]["id"] == id && s["taker_name"] == "Sam"), "{mine}");
 }
+
+#[tokio::test]
+async fn nexus_boards_are_private_and_reject_stale_writes() {
+    let market = Market::new();
+    let maya = sign_in_for_tests(&market.app, "Maya");
+    let sam = sign_in_for_tests(&market.app, "Sam");
+    let path = "/api/market/me/nexus";
+    assert_eq!(market.ask("GET", path, None, None).await.0, StatusCode::UNAUTHORIZED);
+    let mut update = json!({"revision":0,"board":{
+        "tiles":["orn","watch","weather"],"stars":[90,80],"cities":["London"],
+        "clocks":["Tokyo"],"alerts":[{"coin":90,"usd":50000.0,"above":true,"fired":false}],
+        "fahrenheit":false
+    }});
+    let (_, saved) = market.ask("POST", path, Some(&maya), Some(update.clone())).await;
+    assert_eq!(saved, json!({"revision":1,"saved":true}));
+    let (_, other) = market.ask("GET", path, Some(&sam), None).await;
+    assert_eq!(other, json!({"revision":0,"board":null}));
+    let (_, read) = market.ask("GET", path, Some(&maya), None).await;
+    assert_eq!(read["board"], update["board"]);
+    update["board"]["stars"] = json!([]);
+    let (_, stale) = market.ask("POST", path, Some(&maya), Some(update.clone())).await;
+    assert_eq!(stale["saved"], false);
+    update["revision"] = json!(1);
+    let (_, saved) = market.ask("POST", path, Some(&maya), Some(update)).await;
+    assert_eq!(saved, json!({"revision":2,"saved":true}));
+}
