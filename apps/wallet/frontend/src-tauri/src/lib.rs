@@ -33,6 +33,8 @@ mod community;
 mod device;
 use chains::next_sign_in_key;
 mod linking;
+#[cfg(all(target_os = "macos", feature = "native-walletconnect"))]
+mod mac_wallet_link;
 #[cfg(desktop)]
 mod login;
 #[allow(dead_code)]
@@ -546,6 +548,8 @@ pub fn run() {
             messages::media::save_postcard,
             messages::actions::message_action,
             messages::send_text,
+            #[cfg(all(target_os = "macos", feature = "native-walletconnect"))]
+            mac_wallet_link::take_wallet_link,
             read_profile,
             wallet_balances,
             read_solana,
@@ -562,6 +566,10 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { .. } = _event {
                 device::show(_app);
+            }
+            #[cfg(all(target_os = "macos", feature = "native-walletconnect"))]
+            if let tauri::RunEvent::Opened { urls } = _event {
+                mac_wallet_link::opened(_app, urls);
             }
         });
 }

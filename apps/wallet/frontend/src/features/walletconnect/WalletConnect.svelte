@@ -4,7 +4,7 @@
   import type { SessionTypes, PendingRequestTypes, ProposalTypes } from '@walletconnect/types';
   import type { Catalog, DappRequest, Review } from '../../services/portfolio.ts';
   import { scanImage } from '../home/qr.ts';
-  import { checks, connect, links, subscribe, payId } from './client.ts';
+  import { checks, connect, links, macLinks, subscribe, payId } from './client.ts';
   import type { ProfileChallenge } from '../../services/management.ts';
   import { checkLinkSite, nativeLink, sameLink, linkMethod, authorized, expired, namespaces, nativeChallenge, nativePayment, orienChain, pairing, paymentMethod, requestsEvm, requestsOrien, sessionChains, sessionMatches, signInMethod, site, switchTarget, unsupported } from './protocol.ts';
   import ConnectMark from './Mark.svelte';
@@ -439,7 +439,7 @@
   onMount(() => {
     alive = true;
     const stop = subscribe(refresh);
-    const unlisten = mobile ? links(manage) : undefined;
+    const unlisten = mobile ? links(manage) : macLinks(manage);
     const poll = setInterval(() => { if (kit) refresh(); }, 2000);
     if (localStorage.getItem(enabled)) {
       void init().then(refresh).catch(() => { /* A manual open retries offline startup. */ });

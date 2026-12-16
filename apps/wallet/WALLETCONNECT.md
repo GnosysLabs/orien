@@ -2,7 +2,7 @@
 
 On a phone, use the WalletConnect mark in the wallet action row or the Connect tab. On desktop use Network → WalletConnect. Settings also has a WalletConnect shortcut. The telescope immediately to the left of Notifications opens Explorer. Unlock the wallet and make balances visible first.
 
-Scan the app's WalletConnect v2 QR, open its QR image on a computer, or paste the connection link. The same-device mobile target is `orienwallet://wc?uri=<percent-encoded-WalletConnect-URI>`. Treat the URI as private. The wallet displays the requesting origin, account, networks and methods. Check those before connecting. Return to the requesting app after deciding. Orien does not follow arbitrary return URLs.
+Scan the app's WalletConnect v2 QR, open its QR image on a computer, or paste the connection link. The same-device link for mobile and the experimental Mac build is `orienwallet://wc?uri=<percent-encoded-WalletConnect-URI>`. Treat the URI as private. The wallet displays the requesting origin, account, networks and methods. Check those before connecting. Return to the requesting app after deciding. Orien does not follow arbitrary return URLs.
 
 ## Scope
 
@@ -59,6 +59,8 @@ On Mac, select the wallet and open **Settings → Privacy and security → Use T
 Each routine approval requires a fresh Touch ID check. With the switch off or Touch ID unavailable, an encrypted wallet asks for its password directly. Cancellation or a stale saved password stops the request. Turn the setting off and on to replace a stale password. Turning it off or forgetting the wallet removes the saved signing password.
 
 [Open the hosted sign-in demo](https://orien.network/wallet/connect-demo/). Use the isolated Mac build with a disposable identity. Published wallet builds currently lack this opt-in feature. The demo lives under the persistent wallet directory so regular website deployments leave it in place. Only the generated HTML and hashed JavaScript are served there.
+
+On the experimental Mac build, quit older copies of Orien Wallet Connect Test before trying **Open ORIEN Wallet** in Safari. The main wallet window opens WalletConnect and fills in the link. Choose **Connect** to start pairing, then review the app and sign-in request. If no compatible app is registered, use **Copy link** and paste it into WalletConnect. The regular desktop release does not register the scheme.
 
 From `apps/wallet/frontend`, run `pnpm install --frozen-lockfile` and then `node scripts/mac.mjs --test --native-walletconnect`. The Mac test bundle uses `network.orien.wallet.test.connect` with separate profile and keychain names. Use disposable accounts. The flag also works on the phone host through Cargo's feature list. Keep the existing platform features, including `android-mining` for direct Android builds.
 

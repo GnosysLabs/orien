@@ -60,3 +60,25 @@ export function links(receive: (link: string) => void) {
   void off.then(() => tauri.core.invoke('plugin:deep-link|get_current')).then(read).catch(() => {});
   return () => { active = false; void off.then(stop => stop()).catch(() => {}); };
 }
+
+// A cold launch can deliver the URL before the wallet mounts. A running
+// wallet receives a wake-up signal. Only the main window can fetch the URL.
+export function macLinks(receive: (link: string) => void) {
+  if (import.meta.env.VITE_ORIEN_MAC_WALLETCONNECT !== 'true') return;
+  const tauri = (window as unknown as { __TAURI__?: {
+    core: { invoke: (name: string) => Promise<string | null> };
+  } }).__TAURI__;
+  if (!tauri) return;
+  let active = true;
+  const read = () => {
+    void tauri.core.invoke('take_wallet_link').then(link => {
+      if (active && link) receive(link);
+    }).catch(() => {});
+  };
+  window.addEventListener('orien-wallet-link', read);
+  read();
+  return () => {
+    active = false;
+    window.removeEventListener('orien-wallet-link', read);
+  };
+}
