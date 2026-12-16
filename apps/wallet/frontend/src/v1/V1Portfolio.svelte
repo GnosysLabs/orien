@@ -16,7 +16,12 @@
     select: (unit: Unit, action?: 'Send' | 'Receive') => void; biometric: boolean; locked: boolean;
   } = $props();
   onDestroy(setupRobots());
-  const display = new Display({ language: untrack(() => language) });
+  // Keep the selected network mounted when the Home balance eye changes.
+  const balancesHidden = () => document.documentElement.classList.contains('hide-bal');
+  const display = new Display({ language: untrack(() => language), hidden: balancesHidden() });
+  const privacyObserver = new MutationObserver(() => { display.settings.hidden = balancesHidden(); });
+  privacyObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  onDestroy(() => privacyObserver.disconnect());
   setDisplay(display);
   const { t } = display;
   let snapshot = $state.raw(untrack(() => initial));

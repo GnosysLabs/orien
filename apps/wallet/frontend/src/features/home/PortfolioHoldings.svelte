@@ -7,7 +7,7 @@
     rows: Holding[]; prices: Record<string, number | null>; dollars: Intl.NumberFormat;
     loading: boolean; editing: boolean; hidden: string[]; choose: (row: Holding) => void;
   } = $props();
-  const { t } = display();
+  const { t, settings } = display();
   const groups = $derived(groupHoldings(rows));
   const stablecoins = $derived(['USDC', 'USDT'].filter(unit => rows.some(row => row.unit === unit)));
   const colors: Record<string, string> = {
@@ -45,7 +45,7 @@
                 {@const amount = quantity(row.balance)}
                 {@const price = prices[unit]}
                 {@const visibility = unit === 'ORN' ? 'Pinned' : hidden.includes(key(row)) ? 'Hidden' : 'Visible'}
-                {@const balance = row.balance ?? (loading ? '…' : t('Not available'))}
+                {@const balance = settings.hidden ? '••••' : row.balance ?? (loading ? '…' : t('Not available'))}
                 <button class="position" class:zero={!editing && amount === 0}
                   disabled={editing && unit === 'ORN'} title={group.name + ' · ' + unit}
                   aria-label={group.name + ' · ' + unit + ' · ' + (editing ? visibility : balance)}

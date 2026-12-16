@@ -714,7 +714,6 @@
   .asset-picker.multichain .network-name { display: none; }
   .asset-picker.multichain [data-chain]::before { content: ""; width: 19px; height: 19px; flex: none; background: currentColor;
     -webkit-mask: var(--network-logo) center / 116% no-repeat; mask: var(--network-logo) center / 116% no-repeat; }
-  .hide-bal .asset-picker [data-chain] { display: none; }
   #home.chain-active :is(#recent, #solana-recent, #view-all, #solana-all, #vw-card, #bal-staked) { display: none; }
   #home #chain-home { z-index: 1; min-height: 0; overflow-y: auto; flex: 1 1 0; border-radius: 18px 18px 39px 39px;
     background: var(--surface); border: 1px solid var(--line); }
@@ -736,7 +735,6 @@
   body.phone #home #chain-home .tx-side { max-width: 55%; overflow-wrap: anywhere; }
   body.phone #home :is(#recent, #solana-recent):has(> .empty:only-child),
   body.phone #home #chain-home:has(.phone-note:only-child, .setup) { flex: 0 1 auto; border-radius: 18px; padding-bottom: 0; --rb: 18px; }
-  .hide-bal #portfolio-open { display: none; }
   .asset-picker { display: flex; gap: 7px; margin: 0 0 12px; }
   /* Both drift from the start, so the one chosen later is in step with the
      other pearl elements rather than starting its own sweep. */
@@ -5469,7 +5467,7 @@
   body.iphone-grid #home .home-left { gap:3px; min-width:0; }
   body.iphone-grid #home .wallet-chip { min-width:0; }
   body.iphone-grid #home:not(.chain-history) #chain-home .phone-activity { display:none; }
-  body.iphone-grid #home:not(.chain-history) #chain-home { flex:0 0 auto; }
+  body.iphone-grid #home:not(.chain-history) #chain-home { flex:0 0 auto; border:0; background:transparent; }
   body.iphone-grid main > #home.chain-history { overflow:hidden; }
   body.iphone-grid #home.chain-history .home-main > :not(#phone-chain-back,#chain-home),
   body.iphone-grid #home.chain-history .home-top { display:none !important; }
@@ -9038,10 +9036,10 @@
     if (view) paintWalletAsset();
   });
   function openPortfolio(tab, button, start) {
-    if (!phone || !view || solTest || prefs.hide || !$("lock-veil").hidden) return;
+    if (!phone || !view || solTest || !$("lock-veil").hidden) return;
     const owner = view.address;
     const wallet = walletList.find(w => w.address === owner);
-    const current = () => view?.address === owner && !prefs.hide && $("lock-veil").hidden;
+    const current = () => view?.address === owner && $("lock-veil").hidden;
     OrienV1.closePortfolio();
     if (tab !== undefined) { walletAsset = "ORN"; $("chain-home").scrollTop = 0; }
     $("chain-home").dataset.tab = String(tab);
@@ -12486,7 +12484,6 @@
     if (!$("settings").hidden) paintSettings();
   }
   const setPref = (name, on) => {
-    if (name === "hide" && on) window.OrienV1?.closePortfolio?.();
     prefs[name] = on;
     paintBalance();
     invoke("set_app_pref", { name, value: on ? "on" : "off" }).catch(() => {});
@@ -13275,7 +13272,7 @@
     $("network-send-title").textContent = "Send " + row.unit;
     networkBadge($("network-send-name"), row.name, row.chain);
     $("network-unit").textContent = row.unit;
-    $("network-available").textContent = row.balance != null ? row.balance + " " + row.unit + " available" : "";
+    $("network-available").textContent = !prefs.hide && row.balance != null ? row.balance + " " + row.unit + " available" : "";
     max.hidden = !row.balance || !["USDT", "USDC"].includes(row.unit);
     const find = $("network-find"), results = $("network-results");
     let person, request = 0;
@@ -13441,7 +13438,7 @@
 
   function validate() {
     const has = view && view.balance !== null;
-    $("available").textContent = has ? `${shortBalance(view.balance)} available` : "";
+    $("available").textContent = has && !prefs.hide ? `${shortBalance(view.balance)} available` : "";
     $("all").hidden = !has || view.most === "0";
 
     const to = $("to").value.trim();
@@ -13496,7 +13493,7 @@
     if (ready) {
       $("r-amount").textContent = `${quoted.total} ORN`;
       $("r-fee").textContent = `incl. ${quoted.fee} fee`;
-      $("r-after").textContent = quoted.after ? `${quoted.after} ORN` : "—";
+      $("r-after").textContent = prefs.hide ? "••••" : quoted.after ? `${quoted.after} ORN` : "—";
     }
     // With Touch ID or Face ID set up, no password box: the system asks.
     $("r-pw-field").hidden = !(ready && view && view.locked && !view.biometric) && !passwordAsked;

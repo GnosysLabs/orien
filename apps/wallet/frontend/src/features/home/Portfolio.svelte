@@ -78,7 +78,10 @@
     }
     return list;
   });
-  const shown = $derived(visible(rows, hideEmpty, hidden, mode !== 'list'));
+  // Keep the real amounts for transfers, but don't let zero filtering or
+  // funded-first sorting reveal holdings while balances are hidden.
+  const displayRows = $derived(settings.hidden ? rows.map(row => ({ ...row, balance: null })) : rows);
+  const shown = $derived(visible(displayRows, hideEmpty, hidden, mode !== 'list'));
   const value = $derived(valuation(rows, prices));
   const tokens = $derived(rows.filter(row => row.chain === tab));
   const asset = $derived(rows.find(row => key(row) === selected));
@@ -345,7 +348,7 @@
         <p>Another confirmed transaction spent the same Bitcoin. Check its outputs before paying again.</p>
         <small>Replacement transaction ID</small><code>{receipt.replacedBy}</code>
       {/if}
-      <b>{receipt.summary.amount} {receipt.summary.unit}</b>
+      <b>{settings.hidden ? '••••' : receipt.summary.amount} {receipt.summary.unit}</b>
       <code>{receipt.summary.recipient}</code>
       <small>Transaction ID</small><code>{receipt.hash}</code>
       {#if !receipt.stale && ['Unknown', 'Pending', 'pending'].includes(receipt.status)}<p>Wait for confirmation before sending again.</p>{/if}
@@ -425,7 +428,7 @@
               <span class="sub">{shortAddress(record.peer || record.hash)}</span>
             </span>
             <span class="tx-side">
-              <span class="amt" class:received={!record.sent}>{record.sent ? '−' : '+'}{record.amount} {asset?.unit}</span>
+              <span class="amt" class:received={!record.sent}>{record.sent ? '−' : '+'}{settings.hidden ? '••••' : record.amount} {asset?.unit}</span>
               <span class="sub">{new Date(record.time * 1000).toLocaleDateString(settings.language, { month: 'short', day: 'numeric' })}</span>
             </span>
           </button>
@@ -448,10 +451,10 @@
     <div class="portfolio-layout">
       <div class="context">
         <div><small>{t(detail.sent ? 'Sent' : 'Received')}</small>
-          <b class:credit={!detail.sent}>{detail.amount} {asset.unit}</b>
+          <b class:credit={!detail.sent}>{settings.hidden ? '••••' : detail.amount} {asset.unit}</b>
         </div>
         <small>{asset.chain === solana && detail.finalized ? 'Finalized' : 'Confirmed'}</small>
-        {#if detail.fee}<div><small>Network fee</small>{detail.fee} {asset.unit}</div>{/if}
+        {#if detail.fee}<div><small>Network fee</small>{settings.hidden ? '••••' : detail.fee} {asset.unit}</div>{/if}
       </div>
       <div class="asset-actions">
         {#if detail.peer}<div><small>{detail.sent ? 'To' : 'From'}</small><code>{detail.peer}</code></div>{/if}
@@ -481,8 +484,8 @@
       {/if}
       {#if !asset}
         <div class="total">
-          <small>{value.partial ? 'Priced assets' : 'Portfolio value'} · USD</small>
-          <strong>{value.total === null ? '—' : dollars.format(value.total)}</strong>
+          <small>{!settings.hidden && value.partial ? 'Priced assets' : 'Portfolio value'} · USD</small>
+          <strong>{settings.hidden ? '••••' : value.total === null ? '—' : dollars.format(value.total)}</strong>
         </div>
         <div class="tools">
           <button class="action" disabled={loading} onclick={refresh}>
@@ -504,8 +507,8 @@
       {:else}
         <div class="detail">
           <small class="network-name"><Mark unit={networkTabs.find(n => n.id === asset?.chain)?.logo ?? (asset.chain === -1 ? 'SOL' : 'ORN')} size={17}/>{asset.name} · {t('Available balance')}</small>
-          <strong>{asset.balance ?? (loading ? '…' : '—')} <span>{asset.unit}</span></strong>
-          {#if prices[asset.unit] && quantity(asset.balance) !== null}
+          <strong>{settings.hidden ? '••••' : asset.balance ?? (loading ? '…' : '—')} <span>{asset.unit}</span></strong>
+          {#if !settings.hidden && prices[asset.unit] && quantity(asset.balance) !== null}
             <small>{dollars.format(quantity(asset.balance)! * prices[asset.unit]!)} USD</small>
           {/if}
         </div>
@@ -552,7 +555,7 @@
       icon={snapshot.wallets?.find(w => w.address === owner)?.icon}/>
   {:else if asset && mode === 'send'}
     <div class="transfer">
-      <div class="available"><span>{asset.name}</span><span>{asset.balance ?? '—'} {asset.unit}</span></div>
+      <div class="available"><span>{asset.name}</span><span>{settings.hidden ? '••••' : asset.balance ?? '—'} {asset.unit}</span></div>
       <SendFields unit={asset.unit} bind:amount ready={canSend && !!to.trim() && !usernameTerm(to) && !!amount.trim()} {busy} disabled={busy}
         max={asset.balance && (asset.unit === 'USDT' || asset.unit === 'USDC') ? () => amount = asset!.balance!.replaceAll(',', '') : undefined}
         canMax={!!asset.balance && !busy} review={() => run(() => quote(asset!))}>
