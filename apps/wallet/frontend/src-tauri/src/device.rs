@@ -773,8 +773,15 @@ pub fn recovery_words(_: &AppHandle, title: &'static str, detail: String) -> Res
 }
 
 /// Shows new recovery words to write down. Ok only after "I saved my words".
-pub fn show_words(_: &AppHandle, title: &'static str, detail: String, words: Vec<String>) -> Result<()> {
-    crate::prompt::ask(crate::prompt::Kind::Backup, title, detail, false, words).map(|_| ())
+pub fn show_words(
+    _: &AppHandle,
+    title: &'static str,
+    detail: String,
+    account: u32,
+    words: Vec<String>,
+) -> Result<()> {
+    crate::prompt::ask(crate::prompt::Kind::Backup { account }, title, detail, false, words)
+        .map(|_| ())
 }
 
 fn secure_input_as(kind: crate::prompt::Kind, title: &str, detail: String) -> Result<String> {
