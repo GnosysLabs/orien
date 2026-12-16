@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Dashboard from '@lucide/svelte/icons/layout-dashboard';
   import BookUser from '@lucide/svelte/icons/book-user';
   import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
   import Wallet from '@lucide/svelte/icons/wallet';
@@ -53,7 +54,7 @@
     if (focus) trigger?.focus({ preventScroll: true });
   }
   const groups = [
-    { title: null, links: [['Wallet', Wallet], ['Contacts', BookUser], ['Exchange', ArrowLeftRight]] },
+    { title: null, links: [['Wallet', Wallet], ['Nexus', Dashboard], ['Contacts', BookUser], ['Exchange', ArrowLeftRight]] },
     { title: 'Network', links: [['Mining', Pickaxe], ['Staking', ShieldUser], ['Explorer', Telescope]] },
     { title: 'Social', links: [['Messages', Message], ['Community', Users], ['Orienverse', Planet], ['Apps', Blocks]] },
   ] as const;
@@ -83,6 +84,7 @@
           {#if slim}<hr/>{:else}<h2>{t(group.title)}</h2>{/if}
         {/if}
         {#each group.links as [label, Icon]}
+          {@const caption = label === 'Nexus' ? label : t(label)}
           {@const future = (label === 'Community' && !controls?.community) || (label === 'Exchange' && !controls?.exchanges)
             || (label === 'Orienverse' && !controls?.messages?.world)
             || (label === 'Staking' && !controls?.staking) || (label === 'Apps' && !controls?.apps)}
@@ -90,12 +92,12 @@
           {@const unread = label === 'Messages' && messagesUnread}
           <div class:quick={label === 'Mining' && !!quick}>
             <button class="link" class:current class:unread class:mining={label === 'Mining' && !!miner?.active && !settings.hidden} aria-current={current ? 'page' : undefined}
-              aria-label={unread ? t(label) + ' · ' + t('Unread') : slim ? t(label) : undefined} disabled={future}
-              title={slim ? t(label) : future ? t('Not available') : undefined}
+              aria-label={unread ? caption + ' · ' + t('Unread') : slim ? caption : undefined} disabled={future}
+              title={slim ? caption : future ? t('Not available') : undefined}
               onclick={() => { if (label === 'Wallet') reset(); else if (!future) open(label); }}>
               <Icon size={slim ? 18 : 16}/>
               {#if !slim}
-                <span>{t(label)}</span>
+                <span>{caption}</span>
                 {#if label === 'Mining' && rate && !settings.hidden}
                   <small title={rate}>{rate}</small>
                 {/if}

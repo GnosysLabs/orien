@@ -1,0 +1,238 @@
+<script module lang="ts">
+  declare const __NEXUS_RELEASES__: {title:string;date:string}[];
+</script>
+
+<script lang="ts">
+  import { onMount, untrack, type Snippet } from 'svelte';
+  import Dashboard from '@lucide/svelte/icons/layout-dashboard';
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+  import ArrowRight from '@lucide/svelte/icons/arrow-right';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import Pencil from '@lucide/svelte/icons/pencil';
+  import Plus from '@lucide/svelte/icons/plus';
+  import X from '@lucide/svelte/icons/x';
+  import Grip from '@lucide/svelte/icons/grip-vertical';
+  import Pin from '@lucide/svelte/icons/pin';
+  import { display } from '../../preferences.svelte.ts';
+  import { loadPage, type Overview } from '../../services/explorer.ts';
+  import type { Snapshot, WalletControls } from '../../services/wallet.ts';
+  import type { Rays } from '../../services/community.ts';
+  import type { Destination } from '../home/panels.ts';
+  import type { MiningSession } from '../miner/session.svelte.ts';
+  import type { ExchangeSession } from '../exchange/session.svelte.ts';
+  import { move, tiles, trackers, type Tile, type Story } from './board.ts';
+  import type { NexusSession } from './session.svelte.ts';
+  import Markets from './Markets.svelte';
+  import Cities from './Cities.svelte';
+  import Orien from './Orien.svelte';
+  import './nexus.css';
+
+  let { session, menu, banner, snapshot, controls, exchange, miner, open }: {
+    session:NexusSession; menu:Snippet; banner?:Snippet<[boolean?, boolean?]>;
+    snapshot:Snapshot; controls?:WalletControls; exchange?:ExchangeSession; miner?:MiningSession;
+    open:(d:Destination) => void;
+  } = $props();
+  const { settings } = display();
+  let screen = $state<Tile | 'add' | 'board'>('board');
+  let editing = $state(false);
+  let dragged = $state(-1);
+  let query = $state('');
+  let family = $state('All');
+  let now = $state(Date.now());
+  let overview = $state.raw<Overview>();
+  let rays = $state.raw<Rays>();
+  let articles = $state.raw<Story[]>([]);
+  let readError = $state(false);
+  let scroller = $state<HTMLElement>();
+  const board = $derived(session.board);
+  const feeds = $derived(session.feeds);
+  const categories = ['All', ...new Set(tiles.map(t => trackers[t][1]))];
+  const filtered = $derived(tiles.filter(t => (family === 'All' || trackers[t][1] === family) &&
+    trackers[t].join(' ').toLowerCase().includes(query.trim().toLowerCase())));
+  const chronological = (a:Story,b:Story) => Date.parse(b.date) - Date.parse(a.date);
+  const crypto = $derived([...(feeds.bitcoin?.data ?? []), ...(feeds.ethereum?.data ?? [])].sort(chronological));
+  const news = $derived([...articles,...__NEXUS_RELEASES__.map(e => ({...e,url:'https://orien.network/changelog/'}))].sort(chronological));
+  function go(next:typeof screen) {
+    editing = false;
+    screen = next;
+    query = '';
+    family = 'All';
+    scroller?.scrollTo(0,0);
+  }
+  export function home() { go('board'); }
+  function add(tile:Tile) {
+    if (board.tiles.length < 6 && !board.tiles.includes(tile)) {
+      session.update({tiles:[...board.tiles,tile]});
+      home();
+    }
+  }
+  function reorder(from:number,to:number) {
+    session.update({tiles:move(board.tiles,from,to)});
+    dragged = -1;
+  }
+  function visit(url:string) {
+    void session.client?.request(null, {kind:'open',url}).catch(() => {});
+  }
+  function publisher(url:string) {
+    if (url.includes('/changelog/')) return 'Release notes';
+    if (url.startsWith('https://orien.network/')) return 'ORIEN';
+    if (url.startsWith('https://bitcoinops.org/')) return 'Bitcoin Optech';
+    return 'Ethereum Foundation';
+  }
+  let reading = false;
+  let queued = false;
+  let lastArticles = 0;
+  async function refresh() {
+    if (settings.hidden || document.hidden) return;
+    now = Date.now();
+    void session.refresh(false,['watch','top','alerts'].includes(screen));
+    void exchange?.refresh();
+    if (reading) { queued = true; return; }
+    reading = true;
+    const tasks: Promise<unknown>[] = [];
+    if (controls?.explore && (board.tiles.includes('network') || board.tiles.includes('staking')))
+      tasks.push(loadPage(controls.explore,{kind:'overview'}).then(data => overview = data));
+    if (session.viewer && session.client && board.tiles.includes('rays'))
+      tasks.push(session.client.request(session.viewer,{kind:'rays'}).then(data => rays = data));
+    if (session.client && board.tiles.includes('news') && now - lastArticles > 300000)
+      tasks.push(session.client.request(null,{kind:'nexus_articles'}).then(data => {
+        articles = data.articles.map(a => ({title:a.title,date:new Date(a.published*1000).toISOString(),
+          url:'https://orien.network/articles/' + encodeURIComponent(a.slug) + '/'}));
+        lastArticles = now;
+      }));
+    readError = (await Promise.allSettled(tasks)).some(v => v.status === 'rejected');
+    reading = false;
+    if (queued && scroller?.isConnected) {
+      queued = false;
+      void refresh();
+    }
+  }
+  const selected = $derived(board.tiles.join() + board.cities.join());
+  $effect(() => {
+    if (!settings.hidden && selected && screen !== 'add') untrack(() => void refresh());
+  });
+  onMount(() => {
+    session.setActive(true);
+    if (!settings.hidden) void session.sync();
+    const timer = setInterval(refresh,15000);
+    document.addEventListener('visibilitychange',refresh);
+    return () => {
+      session.setActive(false);
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange',refresh);
+    };
+  });
+</script>
+
+{#snippet content(tile:Tile, full:boolean)}
+  {#if tile === 'watch' || tile === 'top' || tile === 'alerts'}
+    <Markets {session} kind={tile} {now} {full} {go} rates={exchange?.rates ?? {}} currency={exchange?.money ?? 'usd'}/>
+  {:else if tile === 'weather' || tile === 'clocks'}
+    <Cities {session} {full} {now} weather={tile === 'weather'}/>
+  {:else if tile === 'news' || tile === 'crypto'}
+    {@const list = tile === 'news' ? news : crypto}
+    {#each list.slice(0,full ? 30 : 3) as item}
+      {#snippet story()}
+        <div><b>{item.title}</b><small>{publisher(item.url)}</small></div>
+        <small>{new Date(item.date).toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'})}</small>
+      {/snippet}
+      {#if full}<button class="line story" onclick={() => visit(item.url)}>{@render story()}</button>
+      {:else}<div class="line story">{@render story()}</div>{/if}
+    {:else}<p>{feeds.ethereum?.loading || feeds.bitcoin?.loading ? 'Checking for headlines…' : 'Headlines unavailable'}</p>{/each}
+    {#if tile === 'crypto' && (feeds.bitcoin?.stale || feeds.ethereum?.stale)}
+      {#each [feeds.bitcoin, feeds.ethereum] as feed, i}
+        {#if feed?.stale && !feed.loading}<small>{i ? 'Ethereum Foundation' : 'Bitcoin Optech'} · {feed.at ? new Date(feed.at*1000).toLocaleString() : 'Unavailable'} </small>{/if}
+      {/each}
+    {/if}
+  {:else}
+    <Orien kind={tile} {now} {full} {overview} {snapshot} {exchange} {miner} {rays} {open} signedIn={!!session.viewer}/>
+  {/if}
+{/snippet}
+
+<div class="nexus">
+  <header data-tauri-drag-region>
+    {@render menu()}
+    {#if screen !== 'board'}<button class="icon" aria-label="Back to board" onclick={home}><ArrowLeft size={16}/></button>{/if}
+    <h1><Dashboard size={16}/> Nexus</h1>
+    <ChevronRight size={13}/><b>{screen === 'board' ? 'My board' : screen === 'add' ? 'Add tracker' : trackers[screen][0]}</b>
+    <div class="drag" data-tauri-drag-region></div>
+    {#if !settings.hidden && (screen === 'board' || screen === 'add')}
+      <small>{board.tiles.length} of 6 tiles</small>
+      <button class="action" onclick={() => { const edit = !editing; home(); editing = edit; }}><Pencil size={13}/>{editing ? 'Done' : 'Edit board'}</button>
+      {#if screen === 'board' && !editing}<button class="primary" onclick={() => go('add')}><Plus size={14}/>Add tracker</button>{/if}
+    {/if}
+    {@render banner?.(false)}
+  </header>
+  <main bind:this={scroller}>
+    {#if settings.hidden}
+      <p class="notice">Nexus is hidden while privacy mode is on.</p>
+    {:else}
+      {#if session.state === 'conflict'}
+        <div class="notice">This board changed on another device. Your edits are saved here only.
+          <button class="action" onclick={() => session.sync(true)}>Load account board</button></div>
+      {/if}
+      {#if session.storageError}<div class="notice">This device couldn’t save your board.</div>{/if}
+      {#if screen === 'board'}
+        <div class="grid">
+          {#each board.tiles as tile, i (tile)}
+            <section class="tile" class:editing class:dragging={dragged === i}
+              style:--span={i < 2 ? (board.tiles.length === 1 ? 12 : 6) : i === 5 ? 12 : 12/Math.min(3,board.tiles.length - 2)}
+              draggable={editing && i > 0} aria-label={trackers[tile][0]}
+              ondragstart={e => { dragged = i; e.dataTransfer?.setData('text/plain',tile); }}
+              ondragend={() => dragged = -1}
+              ondragover={e => { if (dragged > 0 && i > 0) e.preventDefault(); }}
+              ondrop={e => { if (dragged > 0 && i > 0) { e.preventDefault(); reorder(dragged,i); } }}>
+              <div class="title">
+                {#if editing}
+                  {#if i}<Grip size={15}/>{:else}<Pin size={13}/>{/if}
+                  <b>{trackers[tile][0]}</b>
+                  {#if i}
+                    <div class="moves">
+                      <button class="icon" aria-label={'Move ' + trackers[tile][0] + ' earlier'} disabled={i===1} onclick={() => reorder(i,i-1)}><ArrowLeft size={14}/></button>
+                      <button class="icon" aria-label={'Move ' + trackers[tile][0] + ' later'} disabled={i===board.tiles.length-1} onclick={() => reorder(i,i+1)}><ArrowRight size={14}/></button>
+                      <button class="icon" aria-label={'Remove ' + trackers[tile][0]} onclick={() => session.update({tiles:board.tiles.filter(t => t !== tile)})}><X size={15}/></button>
+                    </div>
+                  {/if}
+                {:else}
+                  <button class="cover" onclick={() => go(tile)}>{trackers[tile][0]} <ChevronRight size={13}/></button>
+                  <small>{trackers[tile][2]}</small>
+                {/if}
+              </div>
+              <div inert={editing}>{@render content(tile,false)}</div>
+            </section>
+          {/each}
+        </div>
+      {:else if screen === 'add'}
+        <div class="catalog">
+          {#if board.tiles.length >= 6}<div class="notice">All six tiles are in use. Remove a tracker in Edit board to make room.</div>{/if}
+          <div class="tools">
+            {#each categories as name}<button class:chosen={family===name} onclick={() => family=name}>{name}</button>{/each}
+            <input aria-label="Search trackers" placeholder="Search trackers" bind:value={query}/>
+          </div>
+          {#each filtered as tile}
+            <div class="line">
+              <div><b>{trackers[tile][0]}</b><small>{trackers[tile][3]}</small></div>
+              <small>{trackers[tile][2]}</small>
+              {#if board.tiles.includes(tile)}
+                <button class="on" onclick={() => go(tile)}>On board <ChevronRight size={13}/></button>
+              {:else}
+                <button class="action" aria-label={'Add ' + trackers[tile][0]} disabled={board.tiles.length>=6} onclick={() => add(tile)}><Plus size={14}/> Add</button>
+              {/if}
+            </div>
+          {:else}<p>No trackers match your search.</p>{/each}
+        </div>
+      {:else}
+        {#key screen}<section class="detail">{@render content(screen,true)}</section>{/key}
+      {/if}
+      <footer>
+        <span>{session.state === 'synced' ? 'Synced' : session.state === 'pending' ? 'Saving…' : session.state === 'loading' ? 'Syncing…' : 'On this device'}</span>
+        {#if session.viewer && session.state === 'local'}<button onclick={() => session.sync()}>Retry sync</button>{/if}
+        {#if session.offline || readError}<button onclick={refresh}>Some feeds unavailable · Retry</button>{/if}
+        <div class="drag"></div>
+        <button onclick={() => visit('https://www.coinlore.com/cryptocurrency-data-api')}>Prices by CoinLore</button>
+        <button onclick={() => visit('https://www.met.no/en')}>Forecasts adapted from MET Norway</button>
+        <button onclick={() => visit('https://creativecommons.org/licenses/by/4.0/')}>CC BY 4.0</button>
+      </footer>
+    {/if}
+  </main>
+</div>

@@ -104,6 +104,23 @@ impl Post {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Request {
     Board {},
+    Nexus {
+        markets: bool,
+        news: bool,
+        cities: Vec<String>,
+        directory: bool,
+    },
+    NexusArticles {},
+    NexusBoard {},
+    NexusSave {
+        revision: u32,
+        board: Value,
+    },
+    NexusAlert {
+        symbol: String,
+        above: bool,
+        usd: f64,
+    },
     Feed {
         only: String,
         before: Option<Id>,
@@ -388,6 +405,39 @@ impl Request {
         use Request::*;
         match self {
             Board {} => return network.get("community/board"),
+            NexusArticles {} => return network.get("articles"),
+            Nexus {
+                markets,
+                news,
+                cities,
+                directory,
+            } => {
+                if cities.len() > 2 || cities.iter().any(|name| name.len() > 64) {
+                    return Err("invalid");
+                }
+                let path = format!("nexus?markets={markets}&news={news}&directory={directory}");
+                let mut req = network.request("GET", &path);
+                for (key, name) in ["first", "second"].iter().zip(cities) {
+                    req = req.query(key, &name);
+                }
+                return decode(req.call(), false);
+            }
+            NexusAlert { symbol, above, usd } => {
+                if symbol.is_empty()
+                    || symbol.len() > 24
+                    || !symbol.chars().all(|c| c.is_alphanumeric() || c == '-')
+                    || !usd.is_finite()
+                    || usd <= 0.
+                {
+                    return Err("invalid");
+                }
+                let direction = if above { "above" } else { "below" };
+                crate::alerts::tell(
+                    app,
+                    &format!("Nexus · {symbol} went {direction} ${usd} USD"),
+                );
+                return Ok(Value::Null);
+            }
             SignOut {} => return sign_out(app, network),
             _ => {}
         }
@@ -398,6 +448,8 @@ impl Request {
                 Blocked {}
                     | Notices {}
                     | Rays {}
+                    | NexusBoard {}
+                    | NexusSave { .. }
                     | Shop {}
                     | GiftFor { .. }
                     | Preference {}
@@ -435,6 +487,16 @@ impl Request {
             Blocked {} => return network.get("me/blocked"),
             Notices {} => return network.get("notices?room=1&reacts=1&mentions=1&social=1"),
             Rays {} => return network.get("me/rays"),
+            NexusBoard {} => return network.get("me/nexus"),
+            NexusSave { revision, board }
+                if board.is_object() && board.to_string().len() <= 7800 =>
+            {
+                (
+                    "POST",
+                    "me/nexus".into(),
+                    json!({"revision": revision, "board": board}),
+                )
+            }
             Shop {} => return network.get("me/shop"),
             GiftFor { id } => return network.get(&format!("me/shop/gift/{id}")),
             Preference {} => return network.get("translation"),

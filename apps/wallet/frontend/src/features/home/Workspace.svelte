@@ -46,6 +46,8 @@
   import Mark from '../../components/Mark.svelte';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import Chevrons from '@lucide/svelte/icons/chevrons-up-down';
+  import Nexus from '../nexus/Nexus.svelte';
+  import { NexusSession } from '../nexus/session.svelte.ts';
   import WalletConnect from '../walletconnect/WalletConnect.svelte';
   import WalletMenu from './WalletMenu.svelte';
   import PhoneTabs, { type Tab } from '../phone/PhoneTabs.svelte';
@@ -79,7 +81,7 @@
   let main = $state<HTMLElement>();
   let shell = $state<HTMLDivElement>();
   let apps = $state<Apps>();
-  let page = $state<'WalletConnect' | 'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Community' | 'Orienverse' | 'Staking' | 'Exchange' | 'Settings' | 'More'>();
+  let page = $state<'Nexus' | 'WalletConnect' | 'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Community' | 'Orienverse' | 'Staking' | 'Exchange' | 'Settings' | 'More'>();
   let world = $state<Orienverse>();
   let exchange = $state<Exchange>();
   let staking = $state<Staking>();
@@ -184,6 +186,12 @@
     (asset.unit === 'ORN' || !!controls.payments.transfers));
   onDestroy(setupRobots());
   const owner = $derived(snapshot.overview.address);
+  let nexusPage = $state<Nexus>();
+  const nexus = $derived(!phone && new NexusSession(controls?.community, viewer, owner));
+  $effect(() => {
+    const session = nexus;
+    if (session) return untrack(() => session.watch(() => settings.hidden));
+  });
   const stakingSession = $derived(controls?.staking && new StakingSession(controls.staking, () => snapshot.entries, owner));
   const exchangeSession = $derived(controls?.exchanges?.orien && owner ? new ExchangeSession(controls.exchanges.orien) : undefined);
   const profiles = $derived(new ActivityProfiles(owner, controls));
@@ -289,9 +297,11 @@
       return;
     }
     if (next === 'Orienverse' && !controls?.messages?.world) return;
-    if (next === 'WalletConnect' || next === 'Apps' || next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Community' || next === 'Orienverse' || next === 'Settings' || next === 'More' || (next === 'Exchange' && !!exchangeSession) || (next === 'Staking' && controls?.staking)) {
+    if (phone && next === 'Nexus') return;
+    if (next === 'Nexus' || next === 'WalletConnect' || next === 'Apps' || next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Community' || next === 'Orienverse' || next === 'Settings' || next === 'More' || (next === 'Exchange' && !!exchangeSession) || (next === 'Staking' && controls?.staking)) {
       if (next === page) {
-        if (next === 'Mining') ++miningVisit;
+        if (next === 'Nexus') nexusPage?.home();
+        else if (next === 'Mining') ++miningVisit;
         else if (next === 'Apps') apps?.home();
         else if (next === 'Explorer') explorer?.home();
         else if (next === 'Messages') messages?.home();
@@ -426,6 +436,7 @@
     if (event.defaultPrevented || event.isComposing || event.target instanceof HTMLSelectElement) return;
     if (page) {
       if (overlay && event.key === 'Escape') drawer = false;
+      else if (page === 'Nexus' && event.key === 'Escape') nexusPage?.home();
       else if (page === 'WalletConnect' && event.key === 'Escape') void leavePage();
       else if (!overlay) (apps ?? community ?? messages ?? world ?? explorer ?? mining ?? staking ?? exchange)?.keyboard(event);
       return;
@@ -512,7 +523,11 @@
     </div>
   {:else if page}
     <div class="page" inert={overlay}>
-      {#if page === 'WalletConnect'}
+      {#if page === 'Nexus' && nexus}
+        {#key nexus}
+          <Nexus bind:this={nexusPage} session={nexus} {menu} {banner} {snapshot} {miner} {controls} {open} exchange={exchangeSession}/>
+        {/key}
+      {:else if page === 'WalletConnect'}
         {#if wc}
           {@const content = wc.page()}
           {@render content(menu, banner)}
