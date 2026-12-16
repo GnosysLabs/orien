@@ -2502,7 +2502,9 @@ async fn nexus_boards_are_private_and_reject_stale_writes() {
     let path = "/api/market/me/nexus";
     assert_eq!(market.ask("GET", path, None, None).await.0, StatusCode::UNAUTHORIZED);
     let mut update = json!({"revision":0,"board":{
-        "tiles":["orn","watch","weather"],"stars":[90,80],"cities":["London"],
+        "tiles":["orn","watch","network","mining","weather","crypto",
+                 "top","alerts","staking","rays","news","clocks"],
+        "stars":[90,80],"cities":["London"],
         "clocks":["Tokyo"],"alerts":[{"coin":90,"usd":50000.0,"above":true,"fired":false}],
         "fahrenheit":false
     }});
