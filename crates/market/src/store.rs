@@ -341,6 +341,7 @@ impl Store {
         store.create_proof_table()?;
         store.create_validator_pages()?;
         store.create_sol_links()?;
+        store.create_chain_links()?;
         store.create_referral_tables()?;
         store.create_earn_tables()?;
         store.create_wheel_tables()?;

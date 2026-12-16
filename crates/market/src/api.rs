@@ -555,6 +555,8 @@ pub fn router(app: Arc<App>) -> Router {
                 .layer(axum::extract::DefaultBodyLimit::max(images::MAX_UPLOAD)),
         )
         .route("/api/market/me/wallet", get(wallet).post(link_wallet))
+        .route("/api/market/me/wallet/chains/challenge", post(crate::chain_profile::challenge))
+        .route("/api/market/me/wallet/chains/confirm", post(crate::chain_profile::confirm))
         .route("/api/market/me/wallet/sol-devnet", axum::routing::delete(crate::sol_profile::unlink))
         .route("/api/market/me/wallet/sol-devnet/challenge", post(crate::sol_profile::challenge))
         .route("/api/market/me/wallet/sol-devnet/confirm", post(crate::sol_profile::confirm))
@@ -2511,7 +2513,7 @@ struct ProfileSearch {
 async fn search_profiles(State(app): State<Arc<App>>, headers: HeaderMap, Query(search): Query<ProfileSearch>) -> Answer {
     let viewer = app.signed_in(&headers).ok();
     let profiles = app.store.lock().unwrap().search_payable(&search.q, viewer)?;
-    Ok(([(header::CACHE_CONTROL, cache_for(viewer, 30))], Json(json!({ "profiles": profiles }))).into_response())
+    Ok(([(header::CACHE_CONTROL, "private, no-store")], Json(json!({ "profiles": profiles }))).into_response())
 }
 
 /// The public profile of the account whose verified wallet this is. Any

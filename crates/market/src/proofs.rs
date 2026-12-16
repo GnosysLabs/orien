@@ -30,6 +30,10 @@ pub struct Proof {
     pub address: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub solana_devnet: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bitcoin: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub evm: Option<String>,
     /// Its name in the account's Orien Wallet, if an app has said.
     pub name: Option<String>,
     /// The amount to send, in ORN's smallest units, and written out.
@@ -46,6 +50,10 @@ pub struct VerifiedWallet {
     pub address: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub solana_devnet: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bitcoin: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub evm: Option<String>,
     /// Its name in the owner's Orien Wallet, such as "Savings".
     pub name: Option<String>,
 }
@@ -79,8 +87,9 @@ pub struct WalletProfile {
     pub contact: crate::store::Contact,
 }
 
-/// The wallet's newest name in any of the account's apps.
+const CHAINS: &str = "LEFT JOIN chain_links c ON c.account=v.account AND c.orn=v.address";
 const SOL_LINK: &str = "(SELECT s.sol FROM sol_devnet_links s WHERE s.account=v.account AND s.orn=v.address)";
+/// The wallet's newest name in any of the account's apps.
 const NAME: &str = "(SELECT w.name FROM account_wallets w WHERE w.account = v.account AND w.address = v.address
                     ORDER BY w.updated DESC LIMIT 1)";
 
@@ -162,7 +171,7 @@ impl Store {
     /// Every wallet `account` verified or asked to, verified ones first.
     pub fn proofs(&self, account: i64, to: &str) -> Result<Vec<Proof>> {
         let mut query = self.db.prepare(&format!(
-            "SELECT v.address, {NAME}, v.amount, v.proven, {SOL_LINK} FROM verified_wallets v WHERE v.account = ?1
+            "SELECT v.address, {NAME}, v.amount, v.proven, {SOL_LINK}, c.bitcoin, c.evm FROM verified_wallets v {CHAINS} WHERE v.account = ?1
              ORDER BY v.proven IS NULL, v.created"
         ))?;
         let rows = query.query_map([account], |row| {
@@ -170,6 +179,8 @@ impl Store {
             Ok(Proof {
                 address: row.get(0)?,
                 solana_devnet: row.get(4)?,
+                bitcoin: row.get(5)?,
+                evm: row.get(6)?,
                 name: row.get(1)?,
                 amount,
                 orn: crate::store::orn(amount),
@@ -241,9 +252,17 @@ impl Store {
     /// `account`'s verified wallets, as its profile shows them.
     pub fn verified_wallets(&self, account: i64) -> Result<Vec<VerifiedWallet>> {
         let mut query = self.db.prepare(&format!(
-            "SELECT v.address, {NAME}, {SOL_LINK} FROM verified_wallets v WHERE v.account = ?1 AND v.proven IS NOT NULL ORDER BY v.proven"
+            "SELECT v.address, {NAME}, {SOL_LINK}, c.bitcoin, c.evm FROM verified_wallets v {CHAINS} WHERE v.account = ?1 AND v.proven IS NOT NULL ORDER BY v.proven"
         ))?;
-        let rows = query.query_map([account], |row| Ok(VerifiedWallet { address: row.get(0)?, name: row.get(1)?, solana_devnet: row.get(2)? }))?;
+        let rows = query.query_map([account], |row| {
+            Ok(VerifiedWallet {
+                address: row.get(0)?,
+                name: row.get(1)?,
+                solana_devnet: row.get(2)?,
+                bitcoin: row.get(3)?,
+                evm: row.get(4)?,
+            })
+        })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
@@ -395,7 +414,7 @@ mod tests {
         store.db.execute_batch("DELETE FROM verified_wallets; CREATE TABLE wallet_proofs (account INTEGER PRIMARY KEY, address TEXT NOT NULL, amount INTEGER NOT NULL, epoch INTEGER NOT NULL, created INTEGER NOT NULL, proven INTEGER);").unwrap();
         store.db.execute("INSERT INTO wallet_proofs VALUES (?1, ?2, 417000, 30, 1, 2)", params![maya, wallet]).unwrap();
         store.create_proof_table().unwrap();
-        assert_eq!(store.verified_wallets(maya).unwrap(), [VerifiedWallet { address: wallet, name: None, solana_devnet: None }]);
+        assert_eq!(store.verified_wallets(maya).unwrap(), [VerifiedWallet { address: wallet, name: None, solana_devnet: None, bitcoin: None, evm: None }]);
         let gone: bool = store.db.query_row("SELECT COUNT(*) = 0 FROM sqlite_master WHERE name = 'wallet_proofs'", [], |r| r.get(0)).unwrap();
         assert!(gone);
     }
