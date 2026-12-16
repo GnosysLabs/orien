@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="referrer" content="no-referrer">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="robots" content="noindex,nofollow">
   <title>Sign in with Orien · WalletConnect demo</title>
   <style>
     * { box-sizing:border-box }
@@ -25,14 +26,14 @@
   <main>
     <header><svg width="29" height="29" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="none" stroke="#70b7ff" stroke-width="5"/></svg>Orien · WalletConnect demo</header>
     <h1>Sign in with Orien</h1>
-    <p id="status" role="status">Connect your test wallet, then approve a separate sign-in request.</p>
+    <p id="status" role="status">Use Orien Wallet Connect Test. Connect first, then approve a separate sign-in request.</p>
     <img id="qr" hidden alt="Private WalletConnect pairing code">
     <code id="account" hidden></code>
     <button id="connect">Connect Orien Wallet</button>
     <button id="copy" hidden>Copy connection link</button>
     <button id="signin" hidden>Sign in</button>
     <button id="disconnect" hidden>Disconnect</button>
-    <footer>This demo checks your proof in this browser. It cannot request ORN payments or create a server login.</footer>
+    <footer>The public wallet release doesn’t support this demo yet. Your browser verifies the proof locally. No payments or server login.</footer>
   </main>
   <script type="module" src="./demo.js"></script>
 </body>

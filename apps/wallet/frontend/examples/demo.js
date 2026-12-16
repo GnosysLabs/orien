@@ -24,8 +24,8 @@ function reset() {
   status.textContent = 'Disconnected.';
 }
 async function start() {
-  const sdk = await SignClient.init({ projectId, logger:'silent', telemetryEnabled:false,
-    metadata:{ name:'Orien sign-in demo', url:location.origin, description:'Verify your Orien address', icons:[] } });
+  const sdk = await SignClient.init({ projectId, customStoragePrefix:'orien-connect-demo-v1', logger:'silent', telemetryEnabled:false,
+    metadata:{ name:'Orien sign-in demo', url:location.origin, description:'Verify your Orien address', icons:[location.origin + '/icon-rounded-192.png'] } });
   for (const event of ['session_delete','session_expire']) {
     sdk.on(event, ({topic}) => { if (topic === session?.topic) reset(); });
   }

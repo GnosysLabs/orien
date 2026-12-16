@@ -21,6 +21,8 @@ The opt-in Cargo feature `native-walletconnect` adds connection and website sign
 
 ### Try the isolated build
 
+[Open the hosted sign-in demo](https://orien.network/wallet/connect-demo/). Use the isolated Mac build with a disposable identity. Published wallet builds currently lack this opt-in feature. The demo lives under the persistent wallet directory so regular website deployments leave it in place. Only the generated HTML and hashed JavaScript are served there.
+
 From `apps/wallet/frontend`, run `pnpm install --frozen-lockfile` and then `node scripts/mac.mjs --test --native-walletconnect`. The Mac test bundle uses `network.orien.wallet.test.connect` with separate profile and keychain names. Use disposable accounts. The flag also works on the phone host through Cargo's feature list. Keep the existing platform features, including `android-mining` for direct Android builds.
 
 Build the separate demo with `VITE_ORIEN_DEMO_PROJECT_ID=<public-app-project-id> pnpm build:connect-demo` after substituting the website's public WalletConnect project ID. Serve only `dist/connect-demo/` on the intended HTTPS origin. The browser must be able to reach WalletConnect Verify. The demo creates a fresh challenge and verifies the proof locally. It creates no server session.
