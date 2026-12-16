@@ -1,6 +1,6 @@
 {
-  "Touch ID for WalletConnect sign-ins": "Touch ID für WalletConnect-Anmeldungen",
-  "Save the password for “{0}” in Keychain to approve ORIEN sign-ins with Touch ID.": "Speichere das Passwort für „{0}“ im Schlüsselbund, um ORIEN-Anmeldungen mit Touch ID zu bestätigen.",
+  "Use Touch ID": "Touch ID verwenden",
+  "Save the password for “{0}” in Keychain to approve payments, sign-ins and other signatures.": "Speichere das Passwort für „{0}“ im Schlüsselbund, um Zahlungen, Anmeldungen und andere Signaturen zu bestätigen.",
   "Remember wallet password": "Wallet-Passwort merken",
   "Send ORN from “{0}” with just Touch ID or your Mac password.": "Sende ORN aus „{0}“ nur mit Touch ID oder deinem Mac-Passwort.",
   "Send ORN from “{0}” without typing your wallet password, even after restarting.": "Sende ORN aus „{0}“ ohne dein Wallet-Passwort einzugeben, auch nach einem Neustart.",

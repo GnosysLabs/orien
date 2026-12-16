@@ -172,6 +172,7 @@ pub enum Key {
 }
 
 // Display-only, scoped to this installation. Never used to unlock or sign.
+#[cfg(not(target_os = "macos"))]
 pub fn orn_preference(app: &AppHandle, id: &str) -> Result<Option<bool>> {
     let prefs = load(bytes(&path(app)?)?.as_deref())?;
     Ok(prefs["remember_orn"][id].as_bool())
@@ -788,9 +789,8 @@ fn secure_input_as(kind: crate::prompt::Kind, title: &str, detail: String) -> Re
     crate::prompt::ask(kind, title, detail, false, Vec::new()).map(|a| a.secret.to_string())
 }
 
-// Remembering is offered only where this device can keep the password
-// (Keychain on Mac and iPhone, Credential Manager on Windows).
-const CAN_REMEMBER: bool = cfg!(any(windows, target_os = "macos", target_os = "ios"));
+// Mac signing requires a separate, explicit Touch ID enrollment in Settings.
+const CAN_REMEMBER: bool = cfg!(any(windows, target_os = "ios"));
 
 fn remembered(answer: crate::prompt::Answer) -> (String, Remember) {
     let choice = if answer.remember {
@@ -801,6 +801,7 @@ fn remembered(answer: crate::prompt::Answer) -> (String, Remember) {
     (answer.secret.to_string(), choice)
 }
 
+#[cfg(not(target_os = "macos"))]
 pub fn payment_password(_: &AppHandle, detail: String) -> Result<(String, Remember)> {
     crate::prompt::ask(
         crate::prompt::Kind::Password,

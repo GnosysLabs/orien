@@ -9,10 +9,12 @@ use crate::{
     approval, check_session,
     exchange::{self, APPROVAL, Env, KeptOrder, Market, NewBuy, OrderRole, OrderStage, View, offers},
     messages::Network,
-    money, payment_auth::Remember, payments,
+    money, payments,
     profile::Profile,
     send,
 };
+#[cfg(not(target_os = "macos"))]
+use crate::payment_auth::Remember;
 use orien_crypto::Hash32;
 use orien_ledger::{Fees, Kind};
 use orien_net::{
@@ -349,10 +351,7 @@ fn unlocked_in(app: &AppHandle, generation: u64, profile: &Profile, prompt: &str
 #[cfg(target_os = "macos")]
 fn unlocked_now(app: &AppHandle, generation: u64, profile: &Profile, prompt: &str, _password: Option<String>) -> Result<(Wallet, Option<Zeroizing<String>>)> {
     // Use only the native approval prompt on Mac, never a webview password.
-    let opened = payments::mac::open(app, generation, profile, &alert_text(prompt), payments::mac::Purpose::Orn)?;
-    if opened.remember != Remember::Never && let Some(secret) = &opened.password {
-        payments::keep_password(app, generation, &profile.address.to_string(), profile, opened.remember, secret);
-    }
+    let opened = payments::mac::open(app, generation, profile, &alert_text(prompt), payments::mac::Purpose::Signing)?;
     Ok((opened.wallet, opened.password))
 }
 

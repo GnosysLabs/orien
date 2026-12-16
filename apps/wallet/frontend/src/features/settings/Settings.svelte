@@ -92,7 +92,7 @@
   let deviceError = $state('');
   let changing = $state<DeviceKey>();
   let checking = $state(false);
-  let approving = $state<'payment' | 'signIn'>();
+  let approving = $state(false);
   let approval = $state<OrnApproval | null>();
   let approvalError = $state('');
   let approvalReload = $state(0);
@@ -120,22 +120,20 @@
     return () => { active = false; };
   });
 
-  async function changeApproval(enabled: boolean, purpose: 'payment' | 'signIn' = 'payment') {
+  async function changeApproval(enabled: boolean) {
     const owner = approvalOwner;
-    const manage = purpose === 'signIn' ? controls?.manager?.manageWalletConnectSignIn : controls?.manager?.manageOrnApproval;
+    const manage = approval?.touchId ? controls?.manager?.manageTouchId : controls?.manager?.manageOrnApproval;
     if (approving || !owner || !approval || !manage) return;
-    approving = purpose;
+    approving = true;
     problem = '';
     try {
       await manage(owner, enabled);
       if (approvalOwner === owner && approval) {
-        approval = purpose === 'signIn'
-          ? { ...approval, walletConnectSignIn: enabled }
-          : { ...approval, enabled, temporary: false };
+        approval = { ...approval, enabled, temporary: false };
       }
     } catch (error) {
       if (approvalOwner === owner && error !== 'Cancelled.') problem = walletProblem(error, t);
-    } finally { approving = undefined; }
+    } finally { approving = false; }
   }
 
   function setChime(on: boolean) {
@@ -396,23 +394,20 @@
             {#if approvalOwner && approval !== null}
               {#if approval}
                 {@const name = snapshot.walletName || t('Your wallet')}
-                {@const note = approval.temporary
-                  ? format('For “{0}”, the password is saved only for this session. Turn this on to keep it after restarting.', name)
-                  : phone
-                    ? format('Send ORN from “{0}” with just Face ID.' as Template, name)
-                  : !approval.windows
-                    ? format('Send ORN from “{0}” with just Touch ID or your Mac password.', name)
-                    : format('Send ORN from “{0}” without typing your wallet password, even after restarting.', name)}
-                {@render toggle('Remember wallet password', approving === 'payment' ? t('Saving…') : note,
-                  approval.enabled, changeApproval, !!approving)}
-                {#if approval.walletConnectSignIn != null && controls?.manager?.manageWalletConnectSignIn}
-                  {@render toggle('Touch ID for WalletConnect sign-ins', approving === 'signIn' ? t('Saving…')
-                    : format('Save the password for “{0}” in Keychain to approve ORIEN sign-ins with Touch ID.', name),
-                    approval.walletConnectSignIn, enabled => changeApproval(enabled, 'signIn'), !!approving)}
-                {/if}
+                {@const note = approval.touchId
+                  ? format('Save the password for “{0}” in Keychain to approve payments, sign-ins and other signatures.', name)
+                  : approval.temporary
+                    ? format('For “{0}”, the password is saved only for this session. Turn this on to keep it after restarting.', name)
+                    : phone
+                      ? format('Send ORN from “{0}” with just Face ID.' as Template, name)
+                      : !approval.windows
+                        ? format('Send ORN from “{0}” with just Touch ID or your Mac password.', name)
+                        : format('Send ORN from “{0}” without typing your wallet password, even after restarting.', name)}
+                {@render toggle(approval.touchId ? 'Use Touch ID' : 'Remember wallet password',
+                  approving ? t('Saving…') : note, approval.enabled, changeApproval, approving)}
               {:else}
                 <div class="row">
-                  <span class="txt"><b>{t('Remember wallet password')}</b><small role="status">{approvalError || t('Loading…')}</small></span>
+                  <span class="txt"><b>{t(!phone && device.lockAvailable ? 'Use Touch ID' : 'Remember wallet password')}</b><small role="status">{approvalError || t('Loading…')}</small></span>
                   {#if approvalError}<button class="action" onclick={() => approvalReload++}>{t('Try again')}</button>{/if}
                 </div>
               {/if}

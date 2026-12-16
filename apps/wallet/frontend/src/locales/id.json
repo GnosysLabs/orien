@@ -1,6 +1,6 @@
 {
-  "Touch ID for WalletConnect sign-ins": "Touch ID untuk masuk dengan WalletConnect",
-  "Save the password for “{0}” in Keychain to approve ORIEN sign-ins with Touch ID.": "Simpan kata sandi “{0}” di Rantai Kunci untuk menyetujui proses masuk ORIEN dengan Touch ID.",
+  "Use Touch ID": "Gunakan Touch ID",
+  "Save the password for “{0}” in Keychain to approve payments, sign-ins and other signatures.": "Simpan kata sandi “{0}” di Rantai Kunci untuk menyetujui pembayaran, proses masuk, dan tanda tangan lainnya.",
   "Remember wallet password": "Ingat kata sandi dompet",
   "Send ORN from “{0}” with just Touch ID or your Mac password.": "Kirim ORN dari “{0}” cukup dengan Touch ID atau kata sandi Mac Anda.",
   "Send ORN from “{0}” without typing your wallet password, even after restarting.": "Kirim ORN dari “{0}” tanpa mengetik kata sandi dompet Anda, bahkan setelah komputer dimulai ulang.",

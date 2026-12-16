@@ -39,7 +39,7 @@ type Change = { address: string } & (
 );
 
 export interface OrnApproval {
-  walletConnectSignIn?: boolean | null;
+  touchId?: boolean;
   windows: boolean;
   enabled: boolean;
   temporary: boolean;
@@ -51,7 +51,7 @@ export type ReceiveWallets = (progress: (step: Invitation) => void, signal: Abor
 export interface WalletManager {
   receive?: ReceiveWallets;
   ornApproval?(owner: string): Promise<OrnApproval | null>;
-  manageWalletConnectSignIn?(owner: string, enabled: boolean): Promise<void>;
+  manageTouchId?(owner: string, enabled: boolean): Promise<void>;
   manageOrnApproval?(owner: string, enabled: boolean): Promise<void>;
   add(name: string, restore: false | { account: number }): Promise<string>;
   list(): Promise<Links>;

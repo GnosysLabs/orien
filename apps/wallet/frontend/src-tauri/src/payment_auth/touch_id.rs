@@ -1,16 +1,21 @@
-//! Mac-only enrollment for the native WalletConnect orien_signIn method.
-//! Neither the ORN payment password nor legacy biometric entries grant access.
+//! A separate opt-in for routine Mac signing. Neither the old payment
+//! password nor the old sign-in password grants this broader permission.
 use super::store;
-use orien_net::keys::Wallet;
 use robius_authentication::{AndroidText, Context, Error, PolicyBuilder, Text, WindowsText};
 use std::{path::Path, sync::mpsc, time::Duration};
 use zeroize::Zeroizing;
 
 type Result<T> = std::result::Result<T, String>;
 const CANCELLED: &str = "Approval cancelled.";
-const STALE: &str = "The saved sign-in password is unavailable or out of date. Turn off Touch ID for WalletConnect sign-ins in Settings and retry.";
+const STALE: &str =
+    "The saved wallet password is unavailable. Turn off Use Touch ID in Settings and try again.";
 
 fn account(owner: &str, file: &Path) -> String {
+    let path = blake3::hash(file.as_os_str().as_encoded_bytes());
+    format!("Orien Wallet 2.0/TouchID/signing/{owner}/{path}")
+}
+
+fn old_sign_in(owner: &str, file: &Path) -> String {
     let path = blake3::hash(file.as_os_str().as_encoded_bytes());
     format!("Orien Wallet 2.0/WalletConnect/orien_signIn/{owner}/{path}")
 }
@@ -19,12 +24,15 @@ pub(crate) fn enabled(owner: &str, file: &Path) -> crate::Result<bool> {
     store::present(&account(owner, file))
 }
 
-pub(crate) fn save(owner: &str, file: &Path, password: &str) -> bool {
-    !password.is_empty() && store::save(&account(owner, file), password)
+pub(crate) fn save(app: &tauri::AppHandle, owner: &str, file: &Path, password: &str) -> bool {
+    !password.is_empty()
+        && store::forget(&old_sign_in(owner, file))
+        && super::forget(app, owner, file)
+        && store::save(&account(owner, file), password)
 }
 
 pub(crate) fn forget(owner: &str, file: &Path) -> bool {
-    store::forget(&account(owner, file))
+    store::forget(&account(owner, file)) && store::forget(&old_sign_in(owner, file))
 }
 
 // Ok(false) permits a typed wallet password, never a Keychain read.
@@ -36,14 +44,13 @@ fn outcome(answer: robius_authentication::Result<()>) -> Result<bool> {
             Error::Unavailable
             | Error::NotEnrolled
             | Error::BiometryDisconnected
-            | Error::NotPaired
-            | Error::UserFallback,
+            | Error::NotPaired,
         ) => Ok(false),
         Err(_) => Err(CANCELLED.into()),
     }
 }
 
-fn touch_id(reason: &str) -> Result<bool> {
+pub(crate) fn approve(reason: &str) -> Result<bool> {
     let text = Text {
         android: AndroidText {
             title: "ORIEN Wallet",
@@ -51,7 +58,7 @@ fn touch_id(reason: &str) -> Result<bool> {
             description: None,
         },
         apple: reason,
-        windows: WindowsText::new("ORIEN Wallet", reason).ok_or(CANCELLED)?,
+        windows: WindowsText::new("ORIEN Wallet", "Approve this request").ok_or(CANCELLED)?,
     };
     let policy = PolicyBuilder::new()
         .password(false)
@@ -84,41 +91,20 @@ fn approved_password(
     Ok(None)
 }
 
-pub(crate) fn unlock(
-    app: &tauri::AppHandle,
+pub(crate) fn password(
     owner: &str,
     file: &Path,
     prompt: &str,
     check: impl Fn() -> Result<()>,
-) -> Result<Wallet> {
-    let saved = approved_password(
-        enabled(owner, file).unwrap_or(false),
-        || touch_id(prompt),
+) -> Result<Option<Zeroizing<String>>> {
+    approved_password(
+        enabled(owner, file).map_err(|_| STALE)?,
+        || approve(prompt),
         || {
             check()?;
             Ok(store::read(&account(owner, file)))
         },
-    )?;
-    check()?;
-    if let Some(password) = saved {
-        let wallet = Wallet::open(file, Some(&password)).map_err(|_| STALE)?;
-        if !wallet.has_password() || wallet.address().to_string() != owner {
-            return Err("The wallet changed. Review again.".into());
-        }
-        check()?;
-        return Ok(wallet);
-    }
-    let password = Zeroizing::new(
-        crate::device::wallet_password(app, format!("Unlock your wallet to {prompt}."))
-            .map_err(|_| CANCELLED)?,
-    );
-    check()?;
-    let wallet = Wallet::open(file, Some(&password))
-        .map_err(|_| "Could not unlock this wallet. Check your password.")?;
-    if !wallet.has_password() {
-        return Err("The wallet changed. Review again.".into());
-    }
-    Ok(wallet)
+    )
 }
 
 #[cfg(test)]
@@ -126,10 +112,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn walletconnect_credentials_are_separate_and_per_wallet() {
+    fn only_the_explicit_mac_setting_can_request_enrollment() {
+        for (kind, accepted) in [
+            ("orn_approval", false),
+            ("wallet_connect_sign_in", false),
+            ("touch_id_approval", true),
+        ] {
+            let request = serde_json::json!({"kind": kind, "enabled": true});
+            assert_eq!(
+                serde_json::from_value::<crate::wallets::Request>(request).is_ok(),
+                accepted,
+            );
+        }
+    }
+
+    #[test]
+    fn signing_credentials_are_separate_and_per_wallet() {
         let file = Path::new("one.wallet");
         let key = account("a", file);
         assert_ne!(key, super::super::account("a", file));
+        assert_ne!(key, old_sign_in("a", file));
         assert_ne!(key, account("b", file));
         assert_ne!(key, account("a", Path::new("two.wallet")));
     }
@@ -142,7 +144,7 @@ mod tests {
                 .unwrap()
                 .is_none()
         );
-        for error in [Error::Unavailable, Error::UserFallback] {
+        for error in [Error::Unavailable, Error::NotEnrolled] {
             assert!(
                 approved_password(true, || outcome(Err(error)), denied)
                     .unwrap()
@@ -150,6 +152,7 @@ mod tests {
             );
         }
         for error in [
+            Error::UserFallback,
             Error::Exhausted,
             Error::Authentication,
             Error::UserCanceled,

@@ -1,6 +1,6 @@
 {
-  "Touch ID for WalletConnect sign-ins": "使用触控 ID 通过 WalletConnect 登录",
-  "Save the password for “{0}” in Keychain to approve ORIEN sign-ins with Touch ID.": "将“{0}”的密码存储到钥匙串中，即可使用触控 ID 批准 ORIEN 登录。",
+  "Use Touch ID": "使用触控 ID",
+  "Save the password for “{0}” in Keychain to approve payments, sign-ins and other signatures.": "将“{0}”的密码保存在钥匙串中，用于批准付款、登录和其他签名请求。",
   "Remember wallet password": "记住钱包密码",
   "Send ORN from “{0}” with just Touch ID or your Mac password.": "从“{0}”发送 ORN 时，只需使用触控 ID 或 Mac 密码确认。",
   "Send ORN from “{0}” without typing your wallet password, even after restarting.": "从“{0}”发送 ORN 时无需输入钱包密码，重启后依然有效。",

@@ -66,11 +66,10 @@ pub enum Request {
     },
     List,
     OrnApprovalStatus,
-    #[cfg(all(target_os = "macos", feature = "native-walletconnect"))]
-    WalletConnectSignIn {
-        enabled: bool,
-    },
-    OrnApproval {
+    // An old ORN-only request must never grant broader signing permission.
+    #[cfg_attr(target_os = "macos", serde(rename = "touch_id_approval"))]
+    #[cfg_attr(not(target_os = "macos"), serde(rename = "orn_approval"))]
+    SigningApproval {
         enabled: bool,
     },
     Quote {
@@ -137,26 +136,20 @@ fn run(
         if !encrypted(&profile.file)? {
             return Ok(Value::Null);
         }
+        #[cfg(target_os = "macos")]
+        let enabled = payment_auth::touch_id::enabled(&owner, &profile.file)?;
+        #[cfg(not(target_os = "macos"))]
         let enabled = payment_auth::remembered(app, &owner, &profile.file)?;
-        #[cfg(all(target_os = "macos", feature = "native-walletconnect"))]
-        let sign_in = Some(payment_auth::signin::enabled(&owner, &profile.file)?);
-        #[cfg(not(all(target_os = "macos", feature = "native-walletconnect")))]
-        let sign_in: Option<bool> = None;
         let state = crate::session(app);
         state.check_payment(generation, &owner)?;
         #[cfg(windows)]
         let temporary = !enabled && state.payment_unlock.remembers(&owner, &profile.file);
         #[cfg(not(windows))]
         let temporary = false;
-        return Ok(json!({ "windows": cfg!(windows), "enabled": enabled, "temporary": temporary, "walletConnectSignIn": sign_in }));
+        return Ok(json!({ "windows": cfg!(windows), "enabled": enabled, "temporary": temporary, "touchId": cfg!(target_os = "macos") }));
     }
-    if let Request::OrnApproval { enabled } = request {
-        payments::manage_approval(app, generation, &profile, enabled, payments::Approval::Orn)?;
-        return Ok(Value::Null);
-    }
-    #[cfg(all(target_os = "macos", feature = "native-walletconnect"))]
-    if let Request::WalletConnectSignIn { enabled } = request {
-        payments::manage_approval(app, generation, &profile, enabled, payments::Approval::WalletConnectSignIn)?;
+    if let Request::SigningApproval { enabled } = request {
+        payments::manage_approval(app, generation, &profile, enabled)?;
         return Ok(Value::Null);
     }
     if let Request::Recovery { address } = &request {
@@ -214,9 +207,9 @@ fn run(
                 return Err("The wallet changed.".into());
             }
             payments::available(file)?;
-            #[cfg(all(target_os = "macos", feature = "native-walletconnect"))]
-            if !payment_auth::signin::forget(address, file) {
-                return Err("Could not remove the saved sign-in password. Try again.".into());
+            #[cfg(target_os = "macos")]
+            if !payment_auth::touch_id::forget(address, file) {
+                return Err("Could not remove the Touch ID password. Try again.".into());
             }
             if !payment_auth::forget(app, address, file) {
                 return Err("Could not remove the saved wallet password. Try again.".into());

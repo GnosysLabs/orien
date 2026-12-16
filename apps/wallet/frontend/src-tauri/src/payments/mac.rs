@@ -1,50 +1,42 @@
-//! Choose the approval before asking macOS. A successful device approval
-//! never falls through to a password dialog, even if Keychain has changed.
-use super::{CHANGED, Profile, Remember, Result, authenticate, check_session, payment_auth};
+//! A routine action gets either a fresh Touch ID approval or one wallet
+//! password prompt. An approved but stale credential fails this request.
+use super::{CHANGED, Profile, Result, authenticate, check_session, payment_auth};
 use crate::{biometric, device, wallets};
 use orien_net::keys::Wallet;
 use tauri::AppHandle;
 use zeroize::Zeroizing;
 
+type Secret = Zeroizing<String>;
+
 pub(crate) struct Approved {
     pub wallet: Wallet,
-    pub password: Option<Zeroizing<String>>,
-    pub remember: Remember,
+    pub password: Option<Secret>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Purpose {
-    Orn,
-    Other,
+    Signing,
     Recovery,
 }
 
 const CANCEL: &str = "Payment approval cancelled.";
-const STALE: &str = "The saved password couldn’t unlock this wallet. Check Keychain or turn off Remember wallet password and try again.";
-
-type Secret = Zeroizing<String>;
+const STALE: &str = "The saved password couldn’t unlock this wallet. Check Keychain or turn off Use Touch ID in Settings and try again.";
 
 fn credential(
-    encrypted: bool,
-    remembered: bool,
-    approve: impl FnOnce() -> Result<()>,
-    read: impl FnOnce() -> Result<Option<Secret>>,
-    ask: impl FnOnce() -> Result<(Secret, Remember)>,
-) -> Result<(Option<Secret>, Remember)> {
-    if encrypted && !remembered {
-        let (password, remember) = ask()?;
-        if password.is_empty() {
-            return Err(CANCEL.into());
+    saved: impl FnOnce() -> Result<Option<Secret>>,
+    ask: impl FnOnce() -> Result<Secret>,
+) -> Result<(Secret, bool)> {
+    if let Some(secret) = saved()? {
+        if secret.is_empty() {
+            return Err(STALE.into());
         }
-        return Ok((Some(password), remember));
+        return Ok((secret, true));
     }
-    approve()?;
-    let password = if encrypted {
-        Some(read()?.filter(|s| !s.is_empty()).ok_or(STALE)?)
-    } else {
-        None
-    };
-    Ok((password, Remember::Never))
+    let password = ask()?;
+    if password.is_empty() {
+        return Err(CANCEL.into());
+    }
+    Ok((password, false))
 }
 
 pub(crate) fn open(
@@ -55,9 +47,11 @@ pub(crate) fn open(
     purpose: Purpose,
 ) -> Result<Approved> {
     let owner = profile.address.to_string();
-    let orn = purpose == Purpose::Orn;
     let check = || -> Result<()> {
         check_session(app.clone(), generation)?;
+        if purpose == Purpose::Signing {
+            crate::session(app).check_payment(generation, &owner)?;
+        }
         if super::current(app, generation, &owner)?.file != profile.file {
             return Err(CHANGED.into());
         }
@@ -65,33 +59,34 @@ pub(crate) fn open(
     };
     check()?;
     let encrypted = wallets::encrypted(&profile.file)?;
-    // Inspect attributes only. ORN enrollment must never authorize another purpose.
-    let remembered = encrypted
-        && if orn {
-            payment_auth::remembered(app, &owner, &profile.file).unwrap_or(false)
-        } else {
-            biometric::enabled(&profile.file)
-        };
     let approve = || authenticate(prompt).map_err(|_| CANCEL.to_string());
-    let (password, remember) = credential(
-        encrypted,
-        remembered,
-        approve,
-        || {
-            check()?;
-            super::password_sources(app, generation, profile, &owner, None, orn)
-        },
-        || {
-            let detail = format!("Enter your wallet password to {prompt}.");
-            let (value, choice) = if orn {
-                device::payment_password(app, detail)
-            } else {
-                device::wallet_password(app, detail).map(|s| (s, Remember::Never))
-            }
-            .map_err(|_| CANCEL)?;
-            Ok((Zeroizing::new(value), choice))
-        },
-    )?;
+    let (password, remembered) = if encrypted {
+        let (secret, saved) = credential(
+            || match purpose {
+                Purpose::Signing => {
+                    payment_auth::touch_id::password(&owner, &profile.file, prompt, check)
+                }
+                // Only legacy general-purpose entries can unlock recovery.
+                Purpose::Recovery if biometric::enabled(&profile.file) => {
+                    approve()?;
+                    check()?;
+                    let password = biometric::kept_password(&profile.file).ok_or(STALE)?;
+                    Ok(Some(Zeroizing::new(password)))
+                }
+                Purpose::Recovery => Ok(None),
+            },
+            || {
+                check()?;
+                device::wallet_password(app, format!("Enter your wallet password to {prompt}."))
+                    .map(Zeroizing::new)
+                    .map_err(|_| CANCEL.into())
+            },
+        )?;
+        (Some(secret), saved)
+    } else {
+        approve()?;
+        (None, false)
+    };
     check()?;
     let wallet =
         Wallet::open(&profile.file, password.as_deref().map(String::as_str)).map_err(|_| {
@@ -104,17 +99,11 @@ pub(crate) fn open(
     if wallet.address() != profile.address || wallet.has_password() != encrypted {
         return Err(CHANGED.into());
     }
-    // Recovery export retains its independent Mac confirmation. Collect
-    // any necessary decryption password before that confirmation.
     if purpose == Purpose::Recovery && encrypted && !remembered {
         approve()?;
     }
     check()?;
-    Ok(Approved {
-        wallet,
-        password,
-        remember,
-    })
+    Ok(Approved { wallet, password })
 }
 
 #[cfg(test)]
@@ -124,40 +113,18 @@ mod tests {
     #[test]
     fn mac_approval_chooses_only_one_prompt() {
         let unexpected = || panic!("unexpected second prompt");
-        let no_read = || panic!("unexpected Keychain read");
-        let typed = || Ok((Zeroizing::new("typed".into()), Remember::Device));
-        let (secret, remember) = credential(
-            true,
-            false,
-            || panic!("unexpected Touch ID"),
-            no_read,
-            typed,
-        )
-        .unwrap();
-        assert_eq!(secret.unwrap().as_str(), "typed");
-        assert!(remember == Remember::Device);
-        let saved = || Ok(Some(Zeroizing::new("saved".into())));
-        let (secret, remember) = credential(true, true, || Ok(()), saved, unexpected).unwrap();
-        assert_eq!(secret.unwrap().as_str(), "saved");
-        assert!(remember == Remember::Never);
-        assert!(credential(true, true, || Err(CANCEL.into()), no_read, unexpected).is_err());
-        assert!(credential(true, true, || Ok(()), || Ok(None), unexpected).is_err());
-        assert!(
-            credential(
-                true,
-                true,
-                || Ok(()),
-                || Ok(Some(Zeroizing::new(String::new()))),
-                unexpected
-            )
-            .is_err()
-        );
-        assert!(credential(false, false, || Err(CANCEL.into()), no_read, unexpected).is_err());
-        assert!(
-            credential(false, false, || Ok(()), no_read, unexpected)
-                .unwrap()
-                .0
-                .is_none()
-        );
+        let (typed, saved) =
+            credential(|| Ok(None), || Ok(Zeroizing::new("typed".into()))).unwrap();
+        assert_eq!(typed.as_str(), "typed");
+        assert!(!saved);
+        let secret = || Ok(Some(Zeroizing::new("saved".into())));
+        let (value, saved) = credential(secret, unexpected).unwrap();
+        assert_eq!(value.as_str(), "saved");
+        assert!(saved);
+        for error in [CANCEL, STALE] {
+            assert!(credential(|| Err(error.into()), unexpected).is_err());
+        }
+        assert!(credential(|| Ok(Some(Zeroizing::new(String::new()))), unexpected).is_err());
+        assert!(credential(|| Ok(None), || Ok(Zeroizing::new(String::new()))).is_err());
     }
 }

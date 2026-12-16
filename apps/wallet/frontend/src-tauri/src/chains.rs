@@ -71,15 +71,6 @@ impl engine::Host for Desktop<'_> {
         self.check()?;
         payments::open_wallet(self.app, self.generation, &self.profile, prompt)
     }
-    #[cfg(all(target_os = "macos", feature = "native-walletconnect"))]
-    fn unlock_sign_in(&self, prompt: &str) -> Result<Wallet> {
-        self.available()?;
-        if !crate::wallets::encrypted(&self.profile.file)? {
-            // A wallet without a password still requires explicit Mac approval.
-            return self.unlock(prompt);
-        }
-        crate::payment_auth::signin::unlock(self.app, self.owner, &self.profile.file, prompt, || self.available())
-    }
     #[cfg(feature = "native-walletconnect")]
     fn orn_terms(&self) -> Result<(orien_ledger::Fees, u64, i128)> {
         self.available()?;
