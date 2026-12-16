@@ -555,6 +555,8 @@ pub fn router(app: Arc<App>) -> Router {
                 .layer(axum::extract::DefaultBodyLimit::max(images::MAX_UPLOAD)),
         )
         .route("/api/market/me/wallet", get(wallet).post(link_wallet))
+        .route("/api/market/me/wallet/link/challenge", post(crate::chain_profile::start_link))
+        .route("/api/market/me/wallet/link/confirm", post(crate::chain_profile::confirm_link))
         .route("/api/market/me/wallet/chains/challenge", post(crate::chain_profile::challenge))
         .route("/api/market/me/wallet/chains/confirm", post(crate::chain_profile::confirm))
         .route("/api/market/me/wallet/sol-devnet", axum::routing::delete(crate::sol_profile::unlink))

@@ -1,4 +1,4 @@
-//! Proving that wallets are an account's own: each wallet sends the
+//! New clients sign a profile challenge in chain_profile. Legacy clients send the
 //! Market's wallet a tiny amount, different for each waiting proof, and once
 //! that payment is final the wallet is verified. An account may verify as
 //! many wallets as it likes, each by choice. Verified wallets carry their
@@ -216,6 +216,7 @@ impl Store {
                 }
             }
         }
+        self.db.execute("DELETE FROM profile_challenges WHERE account = ?1 AND orn = ?2", params![account, address])?;
         self.db.execute("DELETE FROM verified_wallets WHERE account = ?1 AND address = ?2", params![account, address])?;
         Ok(())
     }
@@ -278,20 +279,27 @@ impl Store {
     /// yet is paid at this one from now on, so it can sell straight away.
     pub fn mark_proven(&self, account: i64, address: &str) -> Result<()> {
         let tx = self.db.unchecked_transaction()?;
+        self.finish_verification(account, address)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Called within the payment or signed publication transaction.
+    pub(crate) fn finish_verification(&self, account: i64, address: &str) -> Result<()> {
         let at = now();
-        let changed = tx.execute(
-            "UPDATE verified_wallets SET proven = ?3 WHERE account = ?1 AND address = ?2",
+        let changed = self.db.execute(
+            "UPDATE verified_wallets SET proven = ?3 WHERE account = ?1 AND address = ?2 AND proven IS NULL",
             params![account, address, at],
         )?;
-        if changed != 0 {
-            self.note_referral_wallet(account, address, at)?;
+        if changed == 0 {
+            return Ok(());
         }
+        self.note_referral_wallet(account, address, at)?;
         let unpaid: bool =
             self.db.query_row("SELECT payout IS NULL FROM accounts WHERE id = ?1", [account], |row| row.get(0)).optional()?.unwrap_or(false);
         if unpaid {
             self.set_wallet(account, address)?;
         }
-        tx.commit()?;
         Ok(())
     }
 
