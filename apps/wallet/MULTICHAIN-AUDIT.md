@@ -1,5 +1,14 @@
 # Multichain release audit
 
+## 16 December 2026 UTC · Wallet 2.0.10 and TestFlight 1.8.11.33
+
+All five builds came from `1bc32b7d95108730e54706e1c0da66e363666336`. This release adds WalletConnect on seven EVM networks, connected app icons and WalletConnect Pay. Market stayed on its existing deployment.
+
+- The desktop and direct Android feeds served 2.0.10. All four update signatures verified with the 2.0.9 public key. All five versioned downloads and five current links matched the [desktop checksums](https://orien.network/wallet/2.0.10/SHA256SUMS) and [Android checksum](https://orien.network/wallet/android/2.0.10/SHA256SUMS).
+- Apple notarized the Mac release. The app and disk image passed ticket validation. Windows verified the installer, app and uninstaller signatures. The Linux AppImage unpacked with 1,058 files on both hosts. Android version code 2000010 matched the previous release certificate.
+- App Store Connect reported iOS 1.8.11 build 1.8.11.33 as VALID and IN_BETA_TESTING with the external Beta Testers group assigned.
+- WalletConnect Pay passed a simulated checkout. Live merchant payments and on-device upgrades of these release builds remain unverified.
+
 ## 16 December 2026 UTC · Wallet 2.0.9 and TestFlight 1.8.11.32
 
 All five builds came from `9552aa23ebf23b0266964ffebaebbc006c05157c`. Market deployed `dffcf17c1f77a1f13047a74fdbec3bec5651baaf` on top of the previous live server before client distribution. The deployment suite passed 333 tests with seven ignored. Public profile search returned HTTP 200 with private, no-store caching. The validators endpoint also returned HTTP 200.
