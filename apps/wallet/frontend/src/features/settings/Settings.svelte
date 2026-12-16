@@ -12,6 +12,7 @@
   import Palette from '@lucide/svelte/icons/palette';
   import Globe from '@lucide/svelte/icons/globe';
   import Lock from '@lucide/svelte/icons/lock';
+  import ConnectMark from '../walletconnect/Mark.svelte';
   import Bell from '@lucide/svelte/icons/bell';
   import HandHeart from '@lucide/svelte/icons/hand-heart';
   import Monitor from '@lucide/svelte/icons/monitor';
@@ -42,7 +43,8 @@
   import pkg from '../../../package.json';
   import { phone } from '../../platform.ts';
 
-  let { menu, banner, snapshot, controls, refreshWallet, service, community, section = $bindable(), onProfileSaved, identity }: {
+  let { connect, menu, banner, snapshot, controls, refreshWallet, service, community, section = $bindable(), onProfileSaved, identity }: {
+    connect?: () => void;
     identity?: Identity | null;
     snapshot: Snapshot; controls?: WalletControls; refreshWallet: () => Promise<void> | undefined;
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
@@ -303,6 +305,9 @@
   <div class="split" class:phone class:listing>
     {#if !phone || listing}
     <nav aria-label={t('Settings')}>
+      {#if connect}
+        <button onclick={connect}><ConnectMark size={phone ? 19 : 16}/><span>WalletConnect</span>{#if phone}<ChevronRight size={16}/>{/if}</button>
+      {/if}
       {#each sections as s}
         <button aria-label={t(s.title)} title={phone ? undefined : t(s.title)} class:on={!phone && page === s.id} aria-current={!phone && page === s.id ? 'page' : undefined} onclick={() => choose(s.id)}>
           <s.icon size={phone ? 19 : 16}/><span>{t(s.title)}</span>{#if phone}<ChevronRight size={16}/>{/if}

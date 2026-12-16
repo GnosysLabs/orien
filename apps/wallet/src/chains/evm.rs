@@ -1,4 +1,5 @@
-//! Native sends and issuer contracts only. No arbitrary calldata or RPC URLs from the UI.
+//! Local transfers and explicitly decoded dApp calls. RPCs always come from this module.
+pub(super) mod dapp;
 use super::*;
 use alloy_rlp::{Decodable, Encodable, Header};
 use sha3::{Digest, Keccak256};
@@ -251,11 +252,33 @@ impl Network {
             chain: self.id,
             nonce,
             price,
+            tip: None,
             limit,
             target: hex::decode(&target[2..]).map_err(|_| OFFLINE)?,
             value,
             data: hex::decode(data).map_err(|_| OFFLINE)?,
         };
+        let (fee, op) = self.fees(&plan)?;
+        ensure!(
+            fee <= native - value,
+            "Insufficient balance for network fees."
+        );
+        Ok((
+            plan,
+            Summary {
+                network: self.name,
+                unit: unit.into(),
+                amount: show(amount, decimals),
+                recipient,
+                fee: format!("{} {}", show(fee, 18), self.coin),
+                estimate: op,
+            },
+        ))
+    }
+
+    fn fees(&self, plan: &Plan) -> Result<(u128, bool)> {
+        let limit = plan.limit;
+        let price = plan.price;
         // OP Stack charges L1 data separately, outside the execution gas limit.
         let op = matches!(self.id, 10 | 8453);
         let mut fee = limit * price;
@@ -276,21 +299,7 @@ impl Network {
                 fee = fee.checked_add(cost).ok_or(OFFLINE)?;
             }
         }
-        ensure!(
-            fee <= native - value,
-            "Insufficient balance for network fees."
-        );
-        Ok((
-            plan,
-            Summary {
-                network: self.name,
-                unit: unit.into(),
-                amount: show(amount, decimals),
-                recipient,
-                fee: format!("{} {}", show(fee, 18), self.coin),
-                estimate: op,
-            },
-        ))
+        Ok((fee, op))
     }
     pub fn broadcast(&self, raw: &str, hash: &str) -> bool {
         self.rpc("eth_sendRawTransaction", json!([format!("0x{raw}")]))
@@ -307,10 +316,22 @@ impl Network {
             format!("0x{}", hex::encode(Keccak256::digest(wire))) == hash,
             RECORD
         );
-        let mut input = wire;
+        let typed = wire.first() == Some(&2);
+        let mut input = if typed { &wire[1..] } else { wire };
         let mut fields = Header::decode_bytes(&mut input, true).map_err(|_| RECORD)?;
         ensure!(input.is_empty(), RECORD);
+        if typed {
+            ensure!(
+                u64::decode(&mut fields).map_err(|_| RECORD)? == self.id,
+                RECORD
+            );
+        }
         let nonce = u128::decode(&mut fields).map_err(|_| RECORD)?;
+        let tip = if typed {
+            Some(u128::decode(&mut fields).map_err(|_| RECORD)?)
+        } else {
+            None
+        };
         let price = u128::decode(&mut fields).map_err(|_| RECORD)?;
         let limit = u128::decode(&mut fields).map_err(|_| RECORD)?;
         let target = Header::decode_bytes(&mut fields, false)
@@ -320,9 +341,17 @@ impl Network {
         let data = Header::decode_bytes(&mut fields, false)
             .map_err(|_| RECORD)?
             .to_vec();
+        if typed {
+            ensure!(
+                Header::decode_bytes(&mut fields, true)
+                    .map_err(|_| RECORD)?
+                    .is_empty(),
+                RECORD
+            );
+        }
         let v = u64::decode(&mut fields).map_err(|_| RECORD)?;
         let parity = v
-            .checked_sub(self.id * 2 + 35)
+            .checked_sub(if typed { 0 } else { self.id * 2 + 35 })
             .filter(|p| *p <= 1)
             .ok_or(RECORD)?;
         let mut compact = [0u8; 64];
@@ -336,6 +365,7 @@ impl Network {
             chain: self.id,
             nonce,
             price,
+            tip,
             limit,
             target,
             value,
@@ -419,6 +449,7 @@ pub struct Plan {
     chain: u64,
     nonce: u128,
     price: u128,
+    tip: Option<u128>,
     limit: u128,
     target: Vec<u8>,
     value: u128,
@@ -426,15 +457,24 @@ pub struct Plan {
 }
 
 impl Plan {
-    // EIP-155 legacy transfers. RLP integers use minimal big-endian encoding.
+    // EIP-155 legacy transfers and EIP-1559 with empty access lists. RLP integers use minimal big-endian encoding.
     fn payload(&self, key: Option<&SecretKey>) -> Result<Vec<u8>> {
         let mut fields = Vec::new();
+        if self.tip.is_some() {
+            self.chain.encode(&mut fields);
+        }
         self.nonce.encode(&mut fields);
+        if let Some(tip) = self.tip {
+            tip.encode(&mut fields);
+        }
         self.price.encode(&mut fields);
         self.limit.encode(&mut fields);
         self.target.as_slice().encode(&mut fields);
         self.value.encode(&mut fields);
         self.data.as_slice().encode(&mut fields);
+        if self.tip.is_some() {
+            fields.push(0xc0);
+        }
         if let Some(key) = key {
             let msg = bitcoin::secp256k1::Message::from_digest(
                 Keccak256::digest(self.payload(None)?).into(),
@@ -443,16 +483,24 @@ impl Plan {
                 .sign_ecdsa_recoverable(&msg, key)
                 .serialize_compact();
             ensure!(rec.to_i32() < 2, "Unexpected signature.");
-            (self.chain * 2 + 35 + rec.to_i32() as u64).encode(&mut fields);
+            let base = if self.tip.is_some() {
+                0
+            } else {
+                self.chain * 2 + 35
+            };
+            (base + rec.to_i32() as u64).encode(&mut fields);
             for half in sig.chunks_exact(32) {
                 half[half.iter().take_while(|&&b| b == 0).count()..].encode(&mut fields);
             }
-        } else {
+        } else if self.tip.is_none() {
             self.chain.encode(&mut fields);
             0u8.encode(&mut fields);
             0u8.encode(&mut fields);
         }
         let mut out = Vec::new();
+        if self.tip.is_some() {
+            out.push(2);
+        }
         Header {
             list: true,
             payload_length: fields.len(),
@@ -520,6 +568,7 @@ mod tests {
             chain: 1,
             nonce: 9,
             price: 20_000_000_000,
+            tip: None,
             limit: 21_000,
             target: vec![0x35; 20],
             value: 1_000_000_000_000_000_000,

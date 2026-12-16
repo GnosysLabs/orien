@@ -6,6 +6,7 @@ import './shop-base.css';
 import { mount, unmount } from 'svelte';
 export { networkTabs, linkedRecipients, usernameTerm } from '../services/portfolio.ts';
 export { matchesMessage } from '../services/messages.ts';
+import WalletConnect from '../features/walletconnect/WalletConnect.svelte';
 import V1Portfolio from './V1Portfolio.svelte';
 import type { ComponentProps } from 'svelte';
 import { packs } from '../preferences.svelte.ts';
@@ -23,6 +24,22 @@ import {
 } from '../features/looks/looks';
 import { track } from '../features/looks/fit';
 import type { Look, Person, Slot } from '../services/community';
+
+let wc: { host: HTMLElement; app: ReturnType<typeof mount> & { back(): boolean; manage(): void } } | undefined;
+export function walletConnect(options?: ComponentProps<typeof WalletConnect>) {
+  if (wc) {
+    void unmount(wc.app);
+    wc.host.remove();
+    wc = undefined;
+  }
+  if (options) {
+    const host = document.createElement('div');
+    host.setAttribute('data-no-i18n', '');
+    document.body.appendChild(host);
+    wc = { host, app: mount(WalletConnect, { target: host, props: options }) };
+  }
+}
+export function openWalletConnect() { wc?.app.manage(); }
 
 let shop: { host: HTMLElement; app: ReturnType<typeof mount> } | undefined;
 
@@ -93,6 +110,7 @@ export function openWorld(options: Omit<ComponentProps<typeof V1World>, 'languag
   village = { host, app };
 }
 export function back() {
+  if (wc?.app.back()) return true;
   if (village) {
     const veil = village.host.querySelector<HTMLButtonElement>('.layer .veil');
     if (veil) veil.click(); else village.app.back();

@@ -52,7 +52,10 @@ export function payments(page: HistoryPage | undefined, receipt: Receipt | null 
 }
 
 export type Balances = Record<string, string | null>;
-type Request = { kind: 'catalog' | 'prices' | 'setup' | 'solana_usdt' }
+export type DappRequest = { kind: 'catalog' | 'setup' }
+  | { kind: 'dapp_review'; call: { chain: number; account: string; method: string; origin: string; params: unknown; binding: string; expires: number } }
+  | { kind: 'dapp_approve'; id: number; binding: string };
+type Request = DappRequest | { kind: 'prices' | 'solana_usdt' }
   | { kind: 'history'; chain: number; unit: string; cursor: string | null }
   | { kind: 'balances' | 'receipt'; chain: number }
   | { kind: 'quote'; chain: number; unit: string; amount: string; to: string }

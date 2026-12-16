@@ -390,6 +390,8 @@ pub fn run() {
         context
     };
     let builder = tauri::Builder::default();
+    #[cfg(mobile)]
+    let builder = builder.plugin(tauri_plugin_deep_link::init());
     // Reopening a hidden wallet must bring back the same miner.
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| device::show(app)));

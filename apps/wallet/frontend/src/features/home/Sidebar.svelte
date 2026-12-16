@@ -8,7 +8,7 @@
   import type { MiningSession } from '../miner/session.svelte.ts';
   import { hashrate } from '../../services/explorer.ts';
   import ShieldUser from '@lucide/svelte/icons/shield-user';
-  import Telescope from '@lucide/svelte/icons/telescope';
+  import ConnectMark from '../walletconnect/Mark.svelte';
   import Message from '@lucide/svelte/icons/message-circle';
   import Users from '@lucide/svelte/icons/users-round';
   import Blocks from '@lucide/svelte/icons/blocks';
@@ -22,7 +22,8 @@
   import { display } from '../../preferences.svelte.ts';
   import type { Destination } from './panels.ts';
 
-  let { snapshot, slim, panel, open, close, reset, controls, miner, messagesUnread = false }: {
+  let { connect, snapshot, slim, panel, open, close, reset, controls, miner, messagesUnread = false }: {
+    connect?: () => void;
     miner?: MiningSession;
     messagesUnread?: boolean;
     snapshot: Snapshot; controls?: WalletControls; slim: boolean; panel: Destination | null; open: (panel: Destination) => void;
@@ -52,7 +53,7 @@
   }
   const groups = [
     { title: null, links: [['Wallet', Wallet], ['Contacts', BookUser], ['Exchange', ArrowLeftRight]] },
-    { title: 'Network', links: [['Mining', Pickaxe], ['Staking', ShieldUser], ['Explorer', Telescope]] },
+    { title: 'Network', links: [['Mining', Pickaxe], ['Staking', ShieldUser]] },
     { title: 'Social', links: [['Messages', Message], ['Community', Users], ['Orienverse', Planet], ['Apps', Blocks]] },
   ] as const;
 </script>
@@ -107,6 +108,12 @@
             {/if}
           </div>
         {/each}
+        {#if group.title === 'Network'}
+          <button class="link" aria-label="WalletConnect" title="WalletConnect" aria-haspopup="dialog"
+            disabled={!connect} onclick={connect}>
+            <ConnectMark size={slim ? 19 : 17}/>{#if !slim}<span>WalletConnect</span>{/if}
+          </button>
+        {/if}
       {/each}
     </div>
   </div>

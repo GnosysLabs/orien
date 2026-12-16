@@ -480,12 +480,11 @@
   body:is(.phone, .ipad) :is(#go-swap, #swap-alert, #choose, .update) { display: none !important; }
   /* Orien Exchange is gone from the app: its alerts never show. */
   #swap-alert { display: none !important; }
-  /* Android phones mine (iPhones may not): Mine joins Home's row of
-     buttons, and the explorer moves up beside Contacts to make room. */
+  /* Explorer lives beside the bell on phones. Android also fits Mine in the action row. */
   body:is(.ipad, .phone:not(.android)) #go-mine { display: none !important; }
   body.android-play :is(#go-mine, #go-rigs, #hs-mine, #mine) { display: none !important; }
-  body.phone.android #go-explorer-tile { display: none !important; }
-  body.phone.android #home #go-explorer { display: inline-flex !important; }
+  body:is(.phone,.ipad) #go-explorer-tile { display: none !important; }
+  body.ipad #home #go-explorer { display: inline-flex !important; }
   /* iPhones may not mine, but show Your rigs: a pickaxe beside Contacts
      opens the list of machines mining for this account, and only that. */
   #home #go-rigs { display: none !important; }
@@ -878,7 +877,7 @@
   .actions.five .tile { flex-direction: column; gap: 6px; height: auto; padding: 12px 2px; font-size: 12px; }
   /* Home's actions are round buttons, their glyphs alone, with no box or
      word around them (each keeps its name for VoiceOver, and as a tip on
-     computers). On iPhones the explorer moves down here from the top row. */
+     computers). On phones WalletConnect takes the Explorer slot. */
   .actions.five .tile { position: relative; height: auto; padding: 0; border: 0; background: none; box-shadow: none; font-size: 0; }
   .actions.five .tile .icon { width: 54px; height: 54px; box-shadow: 0 5px 14px rgba(0, 0, 0, 0.26); transition: transform 0.15s ease, filter 0.15s ease; }
   .actions.five .tile .icon svg { width: 22px; height: 22px; }
@@ -1112,6 +1111,13 @@
   /* Phones: six round buttons to the row once Staking joins them. */
   body.phone.staking-open .actions.five { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
   body.phone.staking-open .actions.five .tile .icon { width: 50px; height: 50px; }
+  body.phone #home .actions.five {
+    grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px;
+  }
+  body.phone #home .actions.five .tile .icon {
+    width: min(100%, 54px); height: auto; aspect-ratio: 1; flex: none;
+  }
+  body.phone #home.asset-devnet .actions.five .tile .icon { max-width: 50px; }
   /* Under the balance: what is staked, which the balance leaves out. A
      plain line that starts where the amount starts, on the line the
      balance's worth would take (ORN has none), so the card keeps its height. */
@@ -5140,7 +5146,11 @@
   /* Let the wordmark use the space between the two sets of controls. */
   body.phone.at-home header { padding-inline: 12px; }
   body.phone.at-home header .hd-btn, body.phone.at-home header .hd-end { position: static; transform: none; flex: none; }
-  body.phone.at-home .wm-wrap { min-width: 0; margin-inline: auto; align-items: center; }
+  body.phone.at-home .wm-wrap { min-width: 0; margin-inline: auto; align-items: center; container-type: inline-size; flex: 1; justify-content: center; }
+  @container (max-width: 112px) { #wm-home { font-size: 14px; } }
+  @container (max-width: 94px) { #wm-home .word { display: none; } }
+  @container (max-width: 48px) { #status { padding-inline: 3px; } }
+  body.phone.at-home .hd-end .rays-chip { max-width: 25vw; overflow: hidden; }
   body.phone.at-home .wm-wrap .status { position: relative; left: auto; top: auto; transform: none; }
   @media (max-width: 364px) {
     body.phone.at-home:has(#rays-chip:not([hidden])) #wm-home .word { display: none; }
@@ -5473,6 +5483,7 @@
         <div class="account"><button class="pill pearl wl-add" id="st-build" hidden><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Build a theme</button></div></div>
       <div class="set-group" id="st-menu" data-gap="lg">
         <button class="set-row st-cat" data-page="link" id="st-link"><span class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h8"/><path d="M10 19v-3.96 3.15"/><path d="M7 19h5"/><rect width="6" height="10" x="16" y="12" rx="2"/></svg></span><span class="set-txt"><b>Link a new device</b><small>Send your wallets to your other phone or computer</small></span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+        <button class="set-row st-cat" id="st-wc" hidden><span class="st-ico"><svg width="20" height="20" viewBox="42 38 396 256" fill="currentColor"><use href="#walletconnect-symbol"/></svg></span><span class="set-txt"><b>WalletConnect</b><small>Connect and manage Ethereum-compatible apps</small></span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
         <button class="set-row st-cat" data-page="appearance" id="st-cat-appearance"><span class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/></svg></span><span class="set-txt"><b>Appearance</b></span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
         <button class="set-row st-cat" data-page="language" id="st-cat-language"><span class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg></span><span class="set-txt"><b>Language</b><small id="st-lang-cur" data-no-i18n>English</small></span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
         <button class="set-row st-cat" data-page="privacy" id="st-cat-privacy"><span class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span><span class="set-txt"><b>Privacy and security</b></span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
@@ -5837,6 +5848,10 @@
         <button class="tile" id="go-market" aria-label="Community" title="Community">
           <span class="icon pearl"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-1a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2v1"/><path d="M19 10h1a2 2 0 0 1 2 2v1"/><path d="M5 10H4a2 2 0 0 0-2 2v1"/><circle cx="12" cy="11" r="3"/><circle cx="18" cy="4" r="2"/><circle cx="6" cy="4" r="2"/></svg></span>
           Community
+        </button>
+        <button class="tile" id="go-wc" aria-label="WalletConnect" title="WalletConnect" aria-haspopup="dialog" hidden>
+          <span class="icon pearl"><svg viewBox="42 38 396 256" fill="currentColor" aria-hidden="true"><path id="walletconnect-symbol" d="m126.613 93.9842c62.622-61.3123 164.152-61.3123 226.775 0l7.536 7.3788c3.131 3.066 3.131 8.036 0 11.102l-25.781 25.242c-1.566 1.533-4.104 1.533-5.67 0l-10.371-10.154c-43.687-42.7734-114.517-42.7734-158.204 0l-11.107 10.874c-1.565 1.533-4.103 1.533-5.669 0l-25.781-25.242c-3.132-3.066-3.132-8.036 0-11.102zm280.093 52.2038 22.946 22.465c3.131 3.066 3.131 8.036 0 11.102l-103.463 101.301c-3.131 3.065-8.208 3.065-11.339 0l-73.432-71.896c-.783-.767-2.052-.767-2.835 0l-73.43 71.896c-3.131 3.065-8.208 3.065-11.339 0l-103.4657-101.302c-3.1311-3.066-3.1311-8.036 0-11.102l22.9456-22.466c3.1311-3.065 8.2077-3.065 11.3388 0l73.4333 71.897c.782.767 2.051.767 2.834 0l73.429-71.897c3.131-3.065 8.208-3.065 11.339 0l73.433 71.897c.783.767 2.052.767 2.835 0l73.431-71.895c3.132-3.066 8.208-3.066 11.339 0z"/></svg></span>
+          WalletConnect
         </button>
         <button class="tile ex-tile" id="go-explorer-tile" aria-label="Explorer" title="Explorer">
           <span class="icon pearl"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m10.065 12.493-6.18 1.318a.934.934 0 0 1-1.108-.702l-.537-2.15a1.07 1.07 0 0 1 .691-1.265l13.504-4.44"/><path d="m13.56 11.747 4.332-.924"/><path d="m16 21-3.105-6.21"/><path d="M16.485 5.94a2 2 0 0 1 1.455-2.425l1.09-.272a1 1 0 0 1 1.212.727l1.515 6.06a1 1 0 0 1-.727 1.213l-1.09.272a2 2 0 0 1-2.425-1.455z"/><path d="m6.158 8.633 1.114 4.456"/><path d="m8 21 3.105-6.21"/><circle cx="12" cy="13" r="2"/></svg></span>
@@ -7624,10 +7639,12 @@
   if (ios) invoke("biometry_kind").then((kind) => { if (kind) bio = kind; }).catch(() => {});
   if (phone) {
     document.body.classList.add(ipad ? "ipad" : "phone");
+    const explorer = document.getElementById("go-explorer");
+    document.getElementById(ipad ? "go-notices" : "hd-notices").before(explorer);
+    if (!ipad) explorer.classList.add("hd-btn");
     if (android) {
       document.body.classList.add("android");
       if (androidPlay) document.body.classList.add("android-play");
-      document.getElementById("go-contacts").after(document.getElementById("go-explorer"));
     }
     if (!ipad && !android) document.querySelector("#mine .topline h2").textContent = "Your rigs";
     // The keyboard opens only when a box is tapped, never by itself as a
@@ -8732,6 +8749,33 @@
     else if (walletAsset === "SOL" && devnetAssets.locked) showSolUnlock();
     else refreshVisibleDevnet();
   }
+  let wcProfile = "";
+  function syncWalletConnect() {
+    const active = phone && view && !solTest && !prefs.hide && $("lock-veil").hidden;
+    $("st-wc").hidden = !active;
+    $("go-wc").hidden = !phone || solTest;
+    $("go-wc").disabled = !active;
+    const profile = active ? [view.address,view.biometric,view.locked].join("/") : "";
+    if (profile === wcProfile) return;
+    wcProfile = profile;
+    if (!active) { OrienV1.walletConnect(); return; }
+    const {address: owner, biometric, locked} = view;
+    const current = () => wcProfile === profile && view?.address === owner && !prefs.hide && $("lock-veil").hidden;
+    OrienV1.walletConnect({
+      mobile: true, current, passwordRequired: locked && !biometric,
+      scan: () => scanQr("Scan the WalletConnect QR code"),
+      async request(request, password) {
+        if (!current()) throw "Wallet locked or changed.";
+        if (biometric && (request.kind === "dapp_approve" || request.kind === "setup")) {
+          await invoke("biometric_unlock");
+        }
+        if (!current()) throw "Wallet locked or changed.";
+        return invoke("chain_request", {owner, request, password:password || null});
+      }
+    });
+  }
+  $("go-wc").onclick = $("st-wc").onclick = () => OrienV1.openWalletConnect();
+  new MutationObserver(syncWalletConnect).observe($("lock-veil"), {attributes:true,attributeFilter:["hidden"]});
   $("portfolio-open").onclick = () => openPortfolio();
   function paintPhoneTokens() {
     if (!phone) return;
@@ -9096,6 +9140,7 @@
   async function refresh() {
     try {
       view = await invoke("overview_now");
+      syncWalletConnect();
       paintBalance();
       refreshVisibleDevnet();
       // Enough ORN to verify just arrived (or went): the Home card follows.
@@ -9244,6 +9289,7 @@
     window.OrienV1?.closePortfolio?.();
     adding = null;
     view = null;
+    syncWalletConnect();
     lastBalance = null;
     shownOffers = "";
     board.waiting = [];
@@ -12197,6 +12243,7 @@
     let all = {};
     try { all = (await invoke("app_prefs")) || {}; } catch {}
     prefs.hide = all.hide === "on"; prefs.noarrow = all.arrow === "off";
+    syncWalletConnect();
     // The themes you built, as on your other devices (their pictures stay on
     // the computer that has them); then the theme chosen on any of them.
     // Before built themes followed you, picking one stayed on its computer:

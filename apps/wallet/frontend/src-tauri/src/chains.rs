@@ -14,6 +14,7 @@ struct Desktop<'a> {
     generation: u64,
     owner: &'a str,
     profile: Profile,
+    mobile_dapp: bool,
 }
 impl engine::Host for Desktop<'_> {
     fn root(&self) -> &Path {
@@ -23,7 +24,7 @@ impl engine::Host for Desktop<'_> {
         self.profile.solana_address()
     }
     fn can_send(&self) -> bool {
-        payments::CAN_SEND_ORN
+        payments::CAN_SEND_ORN || self.mobile_dapp
     }
     fn check(&self) -> Result<()> {
         session(self.app)
@@ -31,7 +32,7 @@ impl engine::Host for Desktop<'_> {
             .map_err(String::from)
     }
     fn writer(&self, payment: bool) -> Result<std::fs::File> {
-        if payment {
+        if payment && !self.mobile_dapp {
             payments::writer(&self.profile)
         } else {
             payments::lock_profile(&self.profile.root)
@@ -47,6 +48,10 @@ impl engine::Host for Desktop<'_> {
         self.check()?;
         if payments::current(self.app, self.generation, self.owner)?.file != self.profile.file {
             return Err("The wallet changed.".into());
+        }
+        if self.mobile_dapp {
+            // The separate phone shell has no CLI or desktop payment enrollment.
+            return Ok(());
         }
         payments::available(&self.profile.file)
     }
@@ -72,6 +77,11 @@ pub async fn chain_request(
             generation,
             owner: &address,
             profile,
+            mobile_dapp: cfg!(target_os = "ios")
+                && matches!(
+                    &request,
+                    Request::DappReview { .. } | Request::DappApprove { .. }
+                ),
         };
         engine::run(&host, generation, &address, request)
     })

@@ -6,23 +6,27 @@
   import Wallet from '@lucide/svelte/icons/wallet';
   import Message from '@lucide/svelte/icons/message-circle';
   import Users from '@lucide/svelte/icons/users-round';
-  import Compass from '@lucide/svelte/icons/compass';
+  import ConnectMark from '../walletconnect/Mark.svelte';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import { display } from '../../preferences.svelte.ts';
   import { haptic } from '../../platform.ts';
 
-  let { current, unread = false, choose }: {
-    current: Tab; unread?: boolean; choose: (tab: Tab) => void;
+  let { current, unread = false, choose, connect }: {
+    connect?: () => void; current: Tab; unread?: boolean; choose: (tab: Tab) => void;
   } = $props();
   const { t } = display();
-  const tabs = [['Wallet', Wallet], ['Messages', Message], ['Community', Users], ['Explorer', Compass], ['More', Ellipsis]] as const;
+  const tabs = [['Wallet', Wallet], ['Messages', Message], ['Community', Users], ['More', Ellipsis]] as const;
 </script>
 
 <!-- The iPhone tab bar: a floating frosted pill in thumb reach, the way
-     current iOS bars float over the content. Tabs are never disabled; an
-     empty section says why. With the keyboard up it steps aside. -->
+     current iOS bars float over the content. WalletConnect opens as a sheet above the current tab. With the keyboard up it steps aside. -->
 <nav class="tabs" aria-label={t('Wallet')}>
   {#each tabs as [label, Icon]}
+    {#if label === 'More'}
+      <button aria-label="WalletConnect" aria-haspopup="dialog" disabled={!connect} onclick={() => { haptic(); connect?.(); }}>
+        <span class="glyph"><ConnectMark size={23}/></span><span>Connect</span>
+      </button>
+    {/if}
     <button aria-current={current === label ? 'page' : undefined}
       onclick={() => { if (current !== label) haptic(); choose(label); }}>
       <span class="glyph">

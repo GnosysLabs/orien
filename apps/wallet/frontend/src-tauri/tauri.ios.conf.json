@@ -17,7 +17,7 @@
         "identifier": "phone",
         "description": "The iPhone page hears where the keyboard is (ios.rs). Nothing else.",
         "windows": ["main"],
-        "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+        "permissions": ["deep-link:allow-get-current", "core:event:allow-listen", "core:event:allow-unlisten"]
       }]
     }
   },

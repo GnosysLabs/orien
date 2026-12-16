@@ -178,7 +178,13 @@ pub fn cache(root: &Path, wallet: &Wallet) -> Result<()> {
         // A storage failure must not prevent access to an unlocked wallet.
         // Never substitute a plain file if protected storage is unavailable.
         let persisted = address_book::save(root, &owner, &addresses).is_some();
-        book.insert(id, VerifiedEntry { addresses, persisted });
+        book.insert(
+            id,
+            VerifiedEntry {
+                addresses,
+                persisted,
+            },
+        );
     }
     Ok(())
 }
@@ -202,6 +208,7 @@ struct Summary {
 enum Plan {
     Bitcoin(btc::Plan),
     Evm(evm::Plan),
+    Message([u8; 32]),
 }
 struct Review {
     id: u64,
@@ -211,6 +218,7 @@ struct Review {
     addresses: Addresses,
     summary: Summary,
     plan: Plan,
+    dapp: Option<evm::dapp::Call>,
     at: Instant,
 }
 static REVIEW: Mutex<Option<Review>> = Mutex::new(None);
@@ -219,6 +227,13 @@ static NEXT: AtomicU64 = AtomicU64::new(1);
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Request {
+    DappReview {
+        call: evm::dapp::Call,
+    },
+    DappApprove {
+        id: u64,
+        binding: String,
+    },
     Catalog,
     Setup,
     Prices,
@@ -404,11 +419,41 @@ pub fn run(host: &impl Host, generation: u64, owner: &str, request: Request) -> 
                 addresses,
                 summary,
                 plan,
+                dapp: None,
                 at: Instant::now(),
             });
             Ok(view)
         }
-        Request::Send { id } => {
+        Request::DappReview { call } => {
+            ensure!(host.can_send(), "Signing is unavailable in this build.");
+            let addresses = addresses.ok_or(SETUP)?;
+            let chain = call.chain;
+            let (plan, summary, details) = call.prepare(&addresses.evm)?;
+            if matches!(plan, Plan::Evm(_)) {
+                ready(&record(chain), chain, &addresses)?;
+            }
+            check()?;
+            ensure!(evm::dapp::current(call.expires), EXPIRED);
+            let id = NEXT.fetch_add(1, Ordering::Relaxed);
+            let view = json!({"id":id,"summary":summary,"details":details});
+            *REVIEW.lock().map_err(|_| EXPIRED)? = Some(Review {
+                id,
+                owner: owner.into(),
+                generation,
+                chain,
+                addresses,
+                summary,
+                plan,
+                dapp: Some(call),
+                at: Instant::now(),
+            });
+            Ok(view)
+        }
+        Request::Send { id } | Request::DappApprove { id, .. } => {
+            let binding = match &request {
+                Request::DappApprove { binding, .. } => Some(binding.as_str()),
+                _ => None,
+            };
             let _writer = host.writer(true)?;
             let r = REVIEW
                 .lock()
@@ -418,9 +463,29 @@ pub fn run(host: &impl Host, generation: u64, owner: &str, request: Request) -> 
                     r.generation == generation
                         && r.owner == owner
                         && r.id == id
+                        && r.dapp.as_ref().map(|c| c.binding.as_str()) == binding
                         && addresses.as_ref() == Some(&r.addresses)
                 })
                 .ok_or(EXPIRED)?;
+            let live = || {
+                r.at.elapsed() < Duration::from_secs(120)
+                    && r.dapp
+                        .as_ref()
+                        .is_none_or(|c| evm::dapp::current(c.expires))
+            };
+            ensure!(live(), EXPIRED);
+            if let Plan::Message(hash) = r.plan {
+                host.available()?;
+                let call = r.dapp.as_ref().ok_or(EXPIRED)?;
+                let wallet = host.unlock(&format!(
+                    "sign {} for {} on {}",
+                    call.method, call.origin, r.summary.network
+                ))?;
+                ensure!(Addresses::new(&wallet)? == r.addresses, EXPIRED);
+                check()?;
+                ensure!(live(), EXPIRED);
+                return with_key(&wallet, false, |k| evm::dapp::sign(hash, k));
+            }
             let path = record(r.chain);
             let mut previous = ready(&path, r.chain, &r.addresses)?;
             let mut history = previous
@@ -447,17 +512,26 @@ pub fn run(host: &impl Host, generation: u64, owner: &str, request: Request) -> 
                 },
                 q.fee
             );
+            let prompt = if let Some(call) = &r.dapp {
+                format!(
+                    "approve the reviewed transaction for {} on {} to {} with fees of {}",
+                    call.origin, q.network, q.recipient, q.fee
+                )
+            } else {
+                prompt
+            };
             check()?;
-            ensure!(r.at.elapsed() < Duration::from_secs(120), EXPIRED);
+            ensure!(live(), EXPIRED);
             let wallet = host.unlock(&prompt)?;
             ensure!(Addresses::new(&wallet)? == r.addresses, EXPIRED);
             check()?;
             let (hash, wire) = with_key(&wallet, r.chain == 0, |k| match r.plan {
                 Plan::Bitcoin(p) => p.sign(k),
                 Plan::Evm(p) => p.sign(k),
+                Plan::Message(_) => Err(EXPIRED.into()),
             })?;
             drop(wallet);
-            ensure!(r.at.elapsed() < Duration::from_secs(120), EXPIRED);
+            ensure!(live(), EXPIRED);
             host.available()?;
             check()?;
             // A timeout is ambiguous. Save the local hash durably before the

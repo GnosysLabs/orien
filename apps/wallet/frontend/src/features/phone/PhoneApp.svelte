@@ -17,6 +17,8 @@
   import ArrowRightLeft from '@lucide/svelte/icons/arrow-right-left';
   import ArrowDownLeft from '@lucide/svelte/icons/arrow-down-left';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
+  import Telescope from '@lucide/svelte/icons/telescope';
+  import WalletConnect from '../walletconnect/WalletConnect.svelte';
   import Bell from '@lucide/svelte/icons/bell';
   import BookUser from '@lucide/svelte/icons/book-user';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -90,6 +92,7 @@
   const asset = $derived(choices.find(a => a.unit === unit) ?? choices[0]!);
   const panelId = $props.id();
   let chain = $state<number>();
+  let wc = $state<WalletConnect>();
   let portfolio = $state(false);
   $effect(() => { if (settings.hidden) { portfolio = false; chain = undefined; } });
   let swapping = $state(false);
@@ -319,6 +322,13 @@
   {/if}
 {/snippet}
 
+{#if controls?.portfolio && !settings.hidden}
+  {#key owner}
+    {@const selected = owner}
+    <WalletConnect bind:this={wc} mobile current={() => !settings.hidden && owner === selected}
+      request={data => controls!.portfolio!.request(selected, data)}/>
+  {/key}
+{/if}
 {#if portfolio && controls?.portfolio && !settings.hidden}
   {#key owner}
     <Portfolio {snapshot} client={controls.portfolio} close={() => portfolio = false}
@@ -356,6 +366,7 @@
             {#if canSwitch}<Chevrons size={14}/>{/if}
           </button>
           <div class="grow"></div>
+          <button class="icon" disabled={sending} aria-label={t('Explorer')} onclick={() => chooseTab('Explorer')}><Telescope size={17}/></button>
           {#if controls?.community && viewer}
             {#key viewer}
               <Notices client={network!} {viewer} picture={profiles.picture} disabled={sending}
@@ -505,7 +516,7 @@
             openLink={controls.community ? url => controls.community!.request(null, { kind: 'open', url }) : undefined}/>
         {/key}
       {:else if morePage === 'Settings'}
-        <Settings bind:this={settingsPanel} {identity} menu={navMenu} {banner} service={controls?.settings} community={network}
+        <Settings bind:this={settingsPanel} connect={wc ? () => wc?.manage() : undefined} {identity} menu={navMenu} {banner} service={controls?.settings} community={network}
           {snapshot} {controls} {refreshWallet} bind:section={settingsSection}/>
       {:else}
         <PhoneMore {snapshot} {controls} {miner} {open} {banner}/>
@@ -524,7 +535,7 @@
   {/if}
 
   {#if !sending}
-    <PhoneTabs current={tab} unread={mailbox.unread} choose={chooseTab}/>
+    <PhoneTabs connect={wc ? () => wc?.manage() : undefined} current={tab} unread={mailbox.unread} choose={chooseTab}/>
   {/if}
 </div>
 
@@ -544,7 +555,7 @@
   /* Wallet home: one scrolling page of grouped cards, 16pt margins. */
   .wallet { height: 100%; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   .top { display: flex; align-items: center; gap: 4px; padding: 10px 8px 2px 10px; z-index: 3; }
-  .switcher { display: flex; align-items: center; gap: 8px; min-height: 44px; max-width: 62%; padding: 0 10px 0 6px;
+  .switcher { min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; max-width: 62%; padding: 0 10px 0 6px;
     color: var(--ink); border-radius: 12px; }
   .switcher span { font-size: 19px; }
   .switcher strong { font-size: 16px; font-weight: 600; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

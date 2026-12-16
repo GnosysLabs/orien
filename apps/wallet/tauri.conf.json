@@ -27,8 +27,8 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; font-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: https://orien.network https://*.klipy.com; frame-src https://orien.network",
-      "devCsp": "default-src 'self'; font-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: https://orien.network https://*.klipy.com http://localhost:7200; frame-src https://orien.network"
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost wss://relay.walletconnect.com wss://relay.walletconnect.org https://verify.walletconnect.com https://verify.walletconnect.org https://pulse.walletconnect.org; font-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: https://orien.network https://*.klipy.com; frame-src https://orien.network",
+      "devCsp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost wss://relay.walletconnect.com wss://relay.walletconnect.org https://verify.walletconnect.com https://verify.walletconnect.org https://pulse.walletconnect.org; font-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: https://orien.network https://*.klipy.com http://localhost:7200; frame-src https://orien.network"
     },
     "withGlobalTauri": true
   },
@@ -64,6 +64,7 @@
     }
   },
   "plugins": {
+    "deep-link": { "mobile": [{ "scheme": ["orienwallet"], "host": "wc", "appLink": false }] },
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEMwNTE1RTgyNDBEMzk1MzAKUldRd2xkTkFnbDVSd0QyVWk2cHJBemZyOTNDZ0tpUFdQaVRESS8vVWhqOVBDcklNb1VCNnBhc2YK",
       "endpoints": [

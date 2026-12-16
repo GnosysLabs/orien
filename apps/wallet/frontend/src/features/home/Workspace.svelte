@@ -7,6 +7,7 @@
   import type { Identity } from '../account/account.svelte.ts';
   import { onDestroy, onMount, tick, untrack, type Snippet } from 'svelte';
   import { provideWalletSettings } from '../settings/navigation.ts';
+  import Telescope from '@lucide/svelte/icons/telescope';
   import Bell from '@lucide/svelte/icons/bell';
   import PanelLeft from '@lucide/svelte/icons/panel-left';
   import type { Asset, Snapshot, Unit, WalletControls } from '../../services/wallet.ts';
@@ -45,6 +46,7 @@
   import Mark from '../../components/Mark.svelte';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import Chevrons from '@lucide/svelte/icons/chevrons-up-down';
+  import WalletConnect from '../walletconnect/WalletConnect.svelte';
   import WalletMenu from './WalletMenu.svelte';
   import PhoneTabs, { type Tab } from '../phone/PhoneTabs.svelte';
   import PhoneMore from '../phone/PhoneMore.svelte';
@@ -62,6 +64,7 @@
   // Every answer from Orien Network leaves the looks it carries for the places that lack them.
   const network = $derived(controls?.community && watching(controls.community));
   const chat = $derived(controls?.messages && watching(controls.messages));
+  let wc = $state<WalletConnect>();
   const panelId = $props.id();
   let width = $state(window.innerWidth);
   let drawer = $state(false);
@@ -419,7 +422,7 @@
   }
 
   function keyboard(event: KeyboardEvent) {
-    if (sending || portfolio || swapping || showExchanges) return;
+    if (sending || portfolio || swapping || showExchanges || document.querySelector("dialog.wc-sheet[open]")) return;
     if (event.defaultPrevented || event.isComposing || event.target instanceof HTMLSelectElement) return;
     if (page) {
       if (overlay && event.key === 'Escape') drawer = false;
@@ -442,6 +445,13 @@
 </script>
 
 <svelte:window bind:innerWidth={width} onkeydown={keyboard}/>
+{#if controls?.portfolio && !settings.hidden}
+  {#key owner}
+    {@const selected = owner}
+    <WalletConnect bind:this={wc} mobile={phone} current={() => !settings.hidden && owner === selected}
+      request={data => controls!.portfolio!.request(selected, data)}/>
+  {/key}
+{/if}
 {#if portfolio && controls?.portfolio && !settings.hidden}
   {#key owner}
     <Portfolio {snapshot} client={controls.portfolio} close={() => portfolio = false}
@@ -472,7 +482,7 @@
   {#if !phone && (split || drawer)}
     {#if overlay}<button class="backdrop" aria-label={t('Close')} onclick={() => drawer = false}></button>{/if}
     <div class="rail" class:overlay inert={sending}>
-      <Sidebar messagesUnread={mailbox.unread} {snapshot} {slim} {controls} {miner} panel={page ?? shown} {open} reset={() => page ? leavePage() : reset()}
+      <Sidebar connect={wc ? () => { drawer = false; wc?.manage(); } : undefined} messagesUnread={mailbox.unread} {snapshot} {slim} {controls} {miner} panel={page ?? shown} {open} reset={() => page ? leavePage() : reset()}
         close={() => { if (compact) drawer = false; else settings.collapsed = true; }}/>
     </div>
   {/if}
@@ -502,7 +512,7 @@
   {:else if page}
     <div class="page" inert={overlay}>
       {#if page === 'Settings'}
-        <Settings bind:this={settingsPanel} {identity} {menu} {banner} service={controls?.settings} community={network}
+        <Settings bind:this={settingsPanel} connect={wc ? () => wc?.manage() : undefined} {identity} {menu} {banner} service={controls?.settings} community={network}
           {snapshot} {controls} {refreshWallet} bind:section={settingsSection} onProfileSaved={profileSaved}/>
       {:else if page === 'Apps' && controls?.apps}
         <Apps bind:this={apps} {menu} {banner} client={controls.apps} exit={leavePage}/>
@@ -558,6 +568,8 @@
     {/if}
     <div class="spacer" data-tauri-drag-region></div>
     {@render banner?.()}
+    <button class="icon explorer" disabled={sending} title={t('Explorer')} aria-label={t('Explorer')}
+      onclick={() => open('Explorer')}><Telescope size={17}/></button>
     {#if controls?.community && viewer}
       {#key viewer}
         <Notices client={network!} {viewer} picture={profiles.picture} disabled={sending}
@@ -606,12 +618,13 @@
   </div>
   {/if}
   {#if phone && !sending}
-    <PhoneTabs current={tab} unread={mailbox.unread} choose={chooseTab}/>
+    <PhoneTabs connect={wc ? () => wc?.manage() : undefined} current={tab} unread={mailbox.unread} choose={chooseTab}/>
   {/if}
   <EmojiZoom/>
 </div>
 
 <style>
+  header .explorer { flex: none; }
   .portfolio { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px;
     padding: 0 9px; border-radius: 10px; color: var(--ink); font-size: 13px; font-weight: 540; }
   .portfolio:hover { background: var(--stroke); }
@@ -629,7 +642,7 @@
   .slim { --left: 60px; }
   .slim .rail { grid-row-start: 2; }
   .slim header { grid-column-start: 1; padding-left: var(--left); --tab-leading-inset: 0px; }
-  .slim header > .icon {
+  .slim header > .icon:not(.explorer) {
     position: absolute; left: calc(var(--left) / 2); transform: translateX(-50%);
   }
   .details { --right: 344px; }
