@@ -761,8 +761,6 @@
     opacity: 0.7; cursor: pointer; white-space: nowrap; transition: opacity 0.15s, background 0.15s; }
   .asset-menu-toggle svg { flex: none; }
   .asset-menu-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-  /* Phones and tablets keep both tokens visible below the Solana balance. */
-
   @media (hover: hover) { .card .asset-menu-toggle:hover { opacity: 0.95; background: rgba(0, 0, 0, 0.09); } }
   .card .asset-menu-toggle[aria-expanded="true"] { opacity: 0.95; }
   .asset-tokens { position: absolute; z-index: 4; top: calc(100% - 10px); left: 16px; width: min(340px, calc(100% - 32px));
@@ -5444,14 +5442,30 @@
     font-size:clamp(11px,3.1vw,13px); line-height:1.2; font-weight:500; letter-spacing:-.02em;
   }
   body.phone.iphone-grid #home .actions.five .tile .icon { width:clamp(46px,13.5vw,56px); max-width:none; height:auto; aspect-ratio:1; flex:none; position:relative; }
-  /* Make room for the token selector without shrinking the touch targets. */
-  body.iphone-grid #home:has(#chain-tokens:not([hidden])) .card { padding-block:13px; }
-  body.iphone-grid #home #chain-tokens { margin-top:8px; }
-  body.iphone-grid #home:has(#chain-tokens:not([hidden])) .actions.five {
-    row-gap:clamp(10px,1.35vh,16px); padding-block:10px 6px;
+  /* Reserve the same space for staking, a quote, or an empty value line. */
+  body.iphone-grid #home .card { height:156px; }
+  body.iphone-grid #home .card .label { line-height:18px; }
+  body.iphone-grid #home .card .amount:has(.asset-menu-toggle:not([hidden])) { flex-wrap:nowrap; align-items:center; }
+  body.iphone-grid #home .card .unit { flex:none; }
+  body.iphone-grid #home .card .balance { white-space:nowrap; overflow-x:auto; scrollbar-width:none; }
+  body.iphone-grid #home .asset-menu-toggle {
+    height:44px; border-block:9px solid transparent; background-clip:padding-box;
+    padding-inline:10px 8px; border-radius:22px;
   }
-  body.iphone-grid #home:has(#chain-tokens:not([hidden])) .actions.five .tile { gap:5px; }
-  body.iphone-grid #home:has(#chain-tokens:not([hidden])) .asset-picker { margin-bottom:8px; }
+  body.iphone-grid #chain-tokens {
+    display:block; margin:0;
+    max-height:40vh; overflow-y:auto; overscroll-behavior:contain;
+  }
+  body.iphone-grid #chain-tokens button {
+    width:100%; grid-template-columns:20px auto minmax(0,1fr) 16px; gap:10px;
+    min-height:48px; border:0; border-radius:10px; font-size:15px;
+  }
+  body.iphone-grid #chain-tokens button::before { grid-row:auto; }
+  body.iphone-grid #chain-tokens small { font-size:14px; text-align:right; }
+  body.iphone-grid #chain-tokens button[aria-pressed="true"]::after {
+    content:""; width:6px; height:11px; justify-self:center; margin-bottom:3px;
+    border:solid var(--accent); border-width:0 2px 2px 0; transform:rotate(45deg);
+  }
   body.phone.iphone-grid #home .actions.five .dot { right:0; top:0; }
   body.iphone-grid .grid-label { display:block; max-width:100%; overflow-wrap:anywhere; }
   body.iphone-grid #go-wc .grid-label { font-size:clamp(10px,3vw,13px); letter-spacing:-.045em; white-space:nowrap; }
@@ -8514,15 +8528,22 @@
   let devnetAssets = newDevnetAssets();
   const assetButtons = document.querySelectorAll("[data-wallet-asset]");
   const solanaAssetButtons = document.querySelectorAll("[data-solana-asset]");
+  const assetMenu = iphone ? $("chain-tokens") : $("asset-token-menu");
+  if (iphone) {
+    // Reuse the phone's network-specific tokens in the card's picker.
+    assetMenu.classList.add("asset-tokens");
+    $("asset-menu-toggle").closest(".amount").after(assetMenu);
+    $("asset-menu-toggle").setAttribute("aria-controls", assetMenu.id);
+  }
   if (phone) {
     if (iphone) $("go-sol-swap").after($("asset-devnet-refresh"));
     else $("solana-all").after($("asset-devnet-refresh"));
   }
   function setAssetMenu(open, refocus = false) {
     const toggle = $("asset-menu-toggle");
-    const menu = $("asset-token-menu");
+    const menu = assetMenu;
     menu.hidden = !open;
-    // Opens just under the SOL/USDC button, lined up with it.
+    // Keep the picker below the token button and inside the card's width.
     if (open) {
       const card = menu.offsetParent;
       const left = Math.max(16, Math.min(toggle.offsetLeft - 8, (card?.clientWidth || 0) - menu.offsetWidth - 16));
@@ -8541,13 +8562,15 @@
     $("solana-all").hidden = !preview || (!solAll.length && !devnetAssets.history?.next);
     if (preview) paintDevnetHistory();
     $("asset-network-label").textContent = preview && solTest ? solNetName() : "Balance";
-    $("asset-unit").hidden = preview && !phone;
     const networkOpen = !$("chain-home").hidden;
     $("home").classList.toggle("chain-active", networkOpen);
     $("asset-unit").textContent = networkOpen ? (chainHome?.unit ?? "") : walletAsset;
-    $("asset-menu-toggle").hidden = !preview || phone;
-    $("asset-menu-toggle").setAttribute("aria-label", `Choose Solana asset, ${walletAsset} selected`);
-    $("asset-menu-unit").textContent = walletAsset;
+    if (!phone) {
+      $("asset-unit").hidden = preview;
+      $("asset-menu-toggle").hidden = !preview;
+      $("asset-menu-toggle").setAttribute("aria-label", `Choose Solana asset, ${walletAsset} selected`);
+      $("asset-menu-unit").textContent = walletAsset;
+    }
     $("go-send").disabled = networkOpen ? !chainHome?.canSend : preview && !devnetAssets.address;
     $("go-receive").disabled = networkOpen && !chainHome;
     // Their names, for the bubble under Home's buttons (no system tooltip).
@@ -8580,7 +8603,7 @@
     $("asset-devnet-status").textContent = status;
     $("asset-devnet-status").hidden = !status;
     $("asset-devnet-tools").hidden = !preview || (!status && $("asset-devnet-unlock").hidden);
-    if (!preview) setAssetMenu(false);
+    if (!iphone && !preview) setAssetMenu(false);
     paintBalance();
   }
 
@@ -8974,8 +8997,18 @@
       unit, balance: unit === "USDT" ? devnetAssets.usdt : devnetAssets.balances?.[unit.toLowerCase()],
       select: () => unit === "USDT" ? openPortfolio(-1) : selectWalletAsset(unit),
     }));
-    group.hidden = tokens.length < 2;
-    if (group.hidden) { group.replaceChildren(); return; }
+    const selected = network ? chainHome?.unit : walletAsset;
+    const multiple = tokens.length > 1;
+    if (iphone) {
+      const toggle = $("asset-menu-toggle");
+      $("asset-unit").hidden = multiple;
+      toggle.hidden = !multiple;
+      if (multiple) {
+        $("asset-menu-unit").textContent = selected;
+        toggle.setAttribute("aria-label", `Choose token, ${selected} selected`);
+      } else setAssetMenu(false);
+    } else group.hidden = !multiple;
+    if (!multiple) { group.replaceChildren(); return; }
     while (group.childElementCount > tokens.length) group.lastElementChild.remove();
     tokens.forEach(({unit, balance, select}, i) => {
       let button = group.children[i];
@@ -8990,8 +9023,11 @@
       button.style.setProperty("--logo", 'url("chains/' + icon + '.svg")');
       button.firstElementChild.textContent = unit;
       button.lastElementChild.textContent = displayBalance(balance);
-      button.setAttribute("aria-pressed", String(unit === (network ? chainHome?.unit : walletAsset)));
-      button.onclick = select;
+      button.setAttribute("aria-pressed", String(unit === selected));
+      button.onclick = () => {
+        if (iphone) setAssetMenu(false, true);
+        select();
+      };
     });
   }
   $("chain-home").addEventListener("network-closed", () => {
@@ -9260,12 +9296,12 @@
       if (swapActive(s)) paintPoolSwap(s);
     }
   };
-  $("asset-menu-toggle").onclick = () => setAssetMenu($("asset-token-menu").hidden);
+  $("asset-menu-toggle").onclick = () => setAssetMenu(assetMenu.hidden);
   document.addEventListener("pointerdown", (event) => {
-    if (!$("asset-token-menu").hidden && !event.target.closest("#asset-token-menu, #asset-menu-toggle")) setAssetMenu(false);
+    if (!assetMenu.hidden && !assetMenu.contains(event.target) && !event.target.closest("#asset-menu-toggle")) setAssetMenu(false);
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !$("asset-token-menu").hidden) setAssetMenu(false, true);
+    if (event.key === "Escape" && !assetMenu.hidden) setAssetMenu(false, true);
   });
   $("asset-devnet-unlock").onclick = showSolUnlock;
   function dismissSolUnlock() {
@@ -9302,22 +9338,23 @@
     // blown up to fill the card.
     if (balance.textContent === "—") {
       balance.style.fontSize = "40px";
-      unit.style.fontSize = "14px";
+      unit.style.fontSize = unit.classList.contains("asset-menu-toggle") ? "" : "14px";
       glyph.style.fontSize = "40px";
       return;
     }
     const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
     // The number and asset symbol scale together; the gap does not, nor
-    // does the SOL / USDC menu, a pill of its own size.
+    // does the token picker, a pill of its own size.
     const pill = unit.classList.contains("asset-menu-toggle");
     const width = (size) => {
       balance.style.fontSize = size + "px";
       glyph.style.fontSize = size + "px";
       unit.style.fontSize = pill ? "" : Math.max(12, size / 3) + "px";
-      return glyph.getBoundingClientRect().width + balance.getBoundingClientRect().width + unit.getBoundingClientRect().width + 2 * gap;
+      const digits = iphone ? balance.scrollWidth : balance.getBoundingClientRect().width;
+      return glyph.getBoundingClientRect().width + digits + unit.getBoundingClientRect().width + 2 * gap;
     };
     // The largest size, to half a point, that keeps it all on one line.
-    let low = 20, high = 52;
+    let low = iphone ? 14 : 20, high = 52;
     if (width(high) <= inner) low = high;
     else while (high - low > 0.5) {
       const mid = (low + high) / 2;
