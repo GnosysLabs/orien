@@ -10,6 +10,7 @@ export const trackers = {
   weather: ['Weather', 'Weather', 'MET Norway', 'Hourly and seven-day forecasts for two cities'],
   crypto: ['Crypto headlines', 'News', 'Bitcoin Optech & Ethereum Foundation', 'Updates from Bitcoin and Ethereum'],
   news: ['ORIEN news', 'News', 'ORIEN Network', 'Articles and release notes'],
+  youtube: ['YouTube', 'Social', 'YouTube', 'Follow channels and watch their latest uploads'],
   clocks: ['World clocks', 'Time', 'Device clock', 'Local time in up to eight cities'],
 } as const;
 export type Tile = keyof typeof trackers;
@@ -18,6 +19,7 @@ export type Alert = { coin: number; above: boolean; usd: number; fired: boolean 
 export type OrnSource = 'xendris' | 'orien';
 export type NexusBoard = {
   orn_source?: OrnSource;
+  youtube?: string[];
   tiles: Tile[]; stars: number[]; alerts: Alert[]; cities: string[]; clocks: string[]; fahrenheit: boolean;
 };
 export function defaults(): NexusBoard {

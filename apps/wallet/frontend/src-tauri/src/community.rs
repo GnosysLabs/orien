@@ -110,6 +110,8 @@ pub enum Request {
         cities: Vec<String>,
         directory: bool,
     },
+    #[cfg(desktop)]
+    NexusYoutube { channel: String },
     NexusArticles {},
     NexusBoard {},
     NexusSave {
@@ -647,6 +649,12 @@ pub async fn community_request(
         // Browser links are local actions, even when the social profile is unavailable.
         if let Request::Open { url } = request {
             return open_link(&url);
+        }
+        #[cfg(desktop)]
+        if let Request::NexusYoutube { channel } = request {
+            let feed = crate::youtube::uploads(&channel)?;
+            check_session(app, generation)?;
+            return Ok(feed);
         }
         let network = Network::new(&app)?;
         // Signing out changes the saved session on purpose.

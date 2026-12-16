@@ -30,6 +30,8 @@ mod chains;
 #[path = "../../../src/signin_slots.rs"]
 mod signin_slots;
 mod community;
+#[cfg(desktop)]
+mod youtube;
 mod device;
 use chains::next_sign_in_key;
 mod linking;

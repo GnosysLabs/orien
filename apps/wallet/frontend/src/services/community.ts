@@ -103,6 +103,7 @@ export type MessageTarget = { person: Person } | { conversation: number } | { ro
 
 export type CommunityRequest =
   | { kind: 'nexus'; markets: boolean; news: boolean; cities: string[]; directory: boolean }
+  | { kind: 'nexus_youtube'; channel: string }
   | { kind: 'nexus_board' | 'nexus_articles' }
   | { kind: 'nexus_save'; revision: number; board: NexusBoard }
   | { kind: 'nexus_alert'; symbol: string; above: boolean; usd: number }
@@ -134,6 +135,7 @@ export type CommunityRequest =
   | { kind: 'sign_out' };
 
 export type Results = {
+  nexus_youtube: { id: string; name: string; videos: { id: string; title: string; date: string }[] };
   nexus: Feeds; nexus_board: { revision: number; board: NexusBoard | null };
   nexus_save: { saved: boolean; revision: number }; nexus_alert: unknown;
   nexus_articles: { articles: { slug: string; title: string; published: number }[] };

@@ -4,6 +4,8 @@
 
 <script lang="ts">
   import { onMount, tick, untrack, type Snippet } from 'svelte';
+  import Play from '@lucide/svelte/icons/square-play';
+  import YouTube from './YouTube.svelte';
   import Chart from '@lucide/svelte/icons/chart-line';
   import Star from '@lucide/svelte/icons/star';
   import TrendingUp from '@lucide/svelte/icons/trending-up';
@@ -68,7 +70,7 @@
   ] as const;
   const icons = {
     orn: Chart, watch: Star, top: TrendingUp, alerts: Bell, network: Network, mining: Pickaxe,
-    staking: Layers, rays: Sun, weather: Weather, crypto: Newspaper, news: Radio, clocks: Globe,
+    staking: Layers, rays: Sun, weather: Weather, crypto: Newspaper, news: Radio, clocks: Globe, youtube: Play,
   };
   const categories = ['All', ...new Set(tiles.map(t => trackers[t][1]))];
   const filtered = $derived(tiles.filter(t => (family === 'All' || trackers[t][1] === family) &&
@@ -85,9 +87,11 @@
   }
 
   let boardScroll = 0;
+  let playing = $state('');
   function go(next:typeof screen) {
     if (screen === 'board') boardScroll = scroller?.scrollTop ?? 0;
     editing = false;
+    playing = '';
     screen = next;
     query = '';
     family = 'All';
@@ -177,6 +181,12 @@
     <Markets {session} kind={tile} {now} {full} {go} rates={exchange?.rates ?? {}} currency={exchange?.money ?? 'usd'}/>
   {:else if tile === 'weather' || tile === 'clocks'}
     <Cities {session} {full} {now} weather={tile === 'weather'}/>
+  {:else if tile === 'youtube'}
+    <YouTube {session} {full} {playing} {visit} play={id => {
+      if (!full) go('youtube');
+      playing = id;
+      scroller?.scrollTo(0,0);
+    }}/>
   {:else if tile === 'news' || tile === 'crypto'}
     {@const list = tile === 'news' ? news : crypto}
     {#each list.slice(0,full ? 30 : 3) as item}

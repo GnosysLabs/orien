@@ -1,4 +1,5 @@
 import type { CommunityClient } from '../../services/community.ts';
+import { Uploads } from './uploads.svelte.ts';
 import { defaults, fresh, reached, tiles, type Feeds, type NexusBoard } from './board.ts';
 
 type Saved = { revision: number; board: NexusBoard; dirty: boolean };
@@ -16,6 +17,8 @@ function restore(key: string): Saved {
 // when the page is closed. A failed upload stays local until reconciliation.
 export class NexusSession {
   board = $state.raw<NexusBoard>(defaults());
+  uploads = new Uploads();
+  channels = $derived(this.board.youtube ?? ['UCyzIILxPmYH94f15MBIXHog']);
   source = $derived(this.board.orn_source ?? 'xendris');
   feeds = $state.raw<Feeds>({});
   state = $state<'local' | 'loading' | 'synced' | 'pending' | 'conflict'>('local');
