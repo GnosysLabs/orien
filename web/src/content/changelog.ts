@@ -28,6 +28,19 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-16',
     products: ['wallet'],
+    version: '2.0.10',
+    title: 'Orien Wallet 2.0.10 for Windows, Mac, Linux and Android',
+    changes: [
+      'Connect apps with WalletConnect on Ethereum, Base, Arbitrum One, OP Mainnet, Polygon, Avalanche C-Chain and BNB Smart Chain. Scan a QR code on your phone, open a QR image on desktop or paste a link.',
+      'See connected apps, domains, networks and expiry dates in one place. Expand an app to disconnect it. Existing token approvals stay active on the network.',
+      'Review the website, account and request before signing. Orien asks for approval for each signature or transaction.',
+      'Use WalletConnect Pay to review a supported checkout, choose a token and network, and approve each step.',
+      'Find WalletConnect below Explorer in the desktop sidebar. On phones, Explorer is beside the notification bell.',
+    ],
+  },
+  {
+    date: '2026-12-16',
+    products: ['wallet'],
     version: '2.0.9',
     title: 'Orien Wallet 2.0.9 for Windows, Mac, Linux and Android',
     changes: [
