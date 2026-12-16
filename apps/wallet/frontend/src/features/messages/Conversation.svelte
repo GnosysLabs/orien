@@ -512,7 +512,9 @@
     {:else if !viewer || (room && !page.you?.banned)}
       <p>{!viewer ? 'Sign in to Orien Network to write here.' : t('Link one of your wallets to chat, reply or react.')}
         <button class="action" onclick={manageWallets}>{t(viewer ? 'Link a wallet' : 'Sign in')}</button>
-        <button class="action" onclick={() => reload()}>{t('Try again')}</button>
+        {#if !viewer}
+          <button class="action" onclick={() => reload()}>{t('Try again')}</button>
+        {/if}
       </p>
     {:else if room}<p>{t('Banned from the group chat')}</p>
     {:else}<p>{t('Blocked')} <button class="action" onclick={() => open({ kind: 'details' })}>{t('Unblock')}</button></p>{/if}
