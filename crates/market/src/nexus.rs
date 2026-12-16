@@ -40,6 +40,9 @@ struct Board {
     // Older boards have no preference. The wallet defaults to Xendris.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     orn_source: Option<OrnSource>,
+    // Absent uses the starter channel. An explicit empty list follows nobody.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    youtube: Option<Vec<String>>,
 }
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -81,7 +84,19 @@ impl Board {
                         | "crypto"
                         | "news"
                         | "clocks"
+                        | "youtube"
                 )
+            })
+            && self.youtube.as_ref().is_none_or(|channels| {
+                channels.len() <= 12
+                    && unique(channels)
+                    && channels.iter().all(|id| {
+                        id.len() == 24
+                            && id.starts_with("UC")
+                            && id
+                                .bytes()
+                                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
+                    })
             })
             && self.stars.len() <= 100
             && unique(&self.stars)
@@ -569,7 +584,15 @@ mod tests {
             alerts: vec![],
             fahrenheit: false,
             orn_source: None,
+            youtube: None,
         };
+        assert!(board.valid());
+        board.tiles.push("youtube".into());
+        board.youtube = Some(vec!["UCyzIILxPmYH94f15MBIXHog".into()]);
+        assert!(board.valid());
+        board.youtube = Some(vec!["https://example.org".into()]);
+        assert!(!board.valid());
+        board.youtube = Some(vec![]);
         assert!(board.valid());
         board.cities.push("Tokyo".into());
         assert!(board.valid());

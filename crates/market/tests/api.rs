@@ -2514,6 +2514,8 @@ async fn nexus_boards_are_private_and_reject_stale_writes() {
     assert_eq!(other, json!({"revision":0,"board":null}));
     let (_, read) = market.ask("GET", path, Some(&maya), None).await;
     assert_eq!(read["board"], update["board"]);
+    update["board"]["tiles"].as_array_mut().unwrap().push(json!("youtube"));
+    update["board"]["youtube"] = json!(["UCyzIILxPmYH94f15MBIXHog"]);
     update["board"]["orn_source"] = json!("orien");
     let (_, stale) = market.ask("POST", path, Some(&maya), Some(update.clone())).await;
     assert_eq!(stale["saved"], false);
@@ -2521,5 +2523,6 @@ async fn nexus_boards_are_private_and_reject_stale_writes() {
     let (_, saved) = market.ask("POST", path, Some(&maya), Some(update)).await;
     assert_eq!(saved, json!({"revision":2,"saved":true}));
     let (_, read) = market.ask("GET", path, Some(&maya), None).await;
+    assert_eq!(read["board"]["youtube"], json!(["UCyzIILxPmYH94f15MBIXHog"]));
     assert_eq!(read["board"]["orn_source"], "orien");
 }
