@@ -642,7 +642,10 @@ mod tests {
         let store = Store::in_memory().unwrap();
         let wallet = "c".repeat(64);
         let first = signed_up(&store, "first", &wallet);
+        // Seed a shared wallet from before the single-owner rule, then migrate.
+        store.db.execute_batch("DROP TRIGGER verified_orn_insert").unwrap();
         let second = signed_up(&store, "second", &wallet);
+        store.create_proof_table().unwrap();
         assert!(store.earn_status(Some(first), "x").unwrap().wallet.is_some());
         assert!(store.earn_status(Some(second), "x").unwrap().wallet.is_none());
     }
