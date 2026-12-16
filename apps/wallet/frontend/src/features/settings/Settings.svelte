@@ -122,11 +122,12 @@
 
   async function changeApproval(enabled: boolean) {
     const owner = approvalOwner;
-    if (approving || !owner || !approval || !controls?.manager?.manageOrnApproval) return;
+    const manage = approval?.touchId ? controls?.manager?.manageTouchId : controls?.manager?.manageOrnApproval;
+    if (approving || !owner || !approval || !manage) return;
     approving = true;
     problem = '';
     try {
-      await controls.manager.manageOrnApproval(owner, enabled);
+      await manage(owner, enabled);
       if (approvalOwner === owner && approval) {
         approval = { ...approval, enabled, temporary: false };
       }
@@ -393,18 +394,20 @@
             {#if approvalOwner && approval !== null}
               {#if approval}
                 {@const name = snapshot.walletName || t('Your wallet')}
-                {@const note = approval.temporary
-                  ? format('For “{0}”, the password is saved only for this session. Turn this on to keep it after restarting.', name)
-                  : phone
-                    ? format('Send ORN from “{0}” with just Face ID.' as Template, name)
-                  : !approval.windows
-                    ? format('Send ORN from “{0}” with just Touch ID or your Mac password.', name)
-                    : format('Send ORN from “{0}” without typing your wallet password, even after restarting.', name)}
-                {@render toggle('Remember wallet password', approving ? t('Saving…') : note,
-                  approval.enabled, changeApproval, approving)}
+                {@const note = approval.touchId
+                  ? format('Save the password for “{0}” in Keychain to approve payments, sign-ins and other signatures.', name)
+                  : approval.temporary
+                    ? format('For “{0}”, the password is saved only for this session. Turn this on to keep it after restarting.', name)
+                    : phone
+                      ? format('Send ORN from “{0}” with just Face ID.' as Template, name)
+                      : !approval.windows
+                        ? format('Send ORN from “{0}” with just Touch ID or your Mac password.', name)
+                        : format('Send ORN from “{0}” without typing your wallet password, even after restarting.', name)}
+                {@render toggle(approval.touchId ? 'Use Touch ID' : 'Remember wallet password',
+                  approving ? t('Saving…') : note, approval.enabled, changeApproval, approving)}
               {:else}
                 <div class="row">
-                  <span class="txt"><b>{t('Remember wallet password')}</b><small role="status">{approvalError || t('Loading…')}</small></span>
+                  <span class="txt"><b>{t(!phone && device.lockAvailable ? 'Use Touch ID' : 'Remember wallet password')}</b><small role="status">{approvalError || t('Loading…')}</small></span>
                   {#if approvalError}<button class="action" onclick={() => approvalReload++}>{t('Try again')}</button>{/if}
                 </div>
               {/if}

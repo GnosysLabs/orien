@@ -4,12 +4,36 @@ mod engine;
 #[cfg(not(target_os = "macos"))]
 use crate::authenticate;
 use crate::{payments, profile::Profile, session};
-pub(crate) use engine::{Request, cache, forget, profile_proof, verified_solana};
+#[cfg(feature = "native-walletconnect")]
+pub(crate) use engine::OrnPayment;
+pub(crate) use engine::{Request, cache, check_profile, forget, profile_proof, verified_solana};
 use orien_net::keys::Wallet;
 use serde_json::Value;
 use std::path::Path;
 use tauri::AppHandle;
 type Result<T> = std::result::Result<T, String>;
+
+/// The next one-time key this device uses for `address`, counted and saved
+/// before it signs. A new random bottom tree once one is used up (or on the
+/// first sign-in), so devices sharing a wallet never share a key.
+pub(crate) fn next_sign_in_key(root: &Path, address: &str) -> Result<(u32, u32)> {
+    let mut used = (0, 0);
+    crate::device::patch(&root.join("settings.json"), |saved| {
+        let count = &mut saved["sign_ins"][address];
+        let mut slot = count["slot"].as_u64().unwrap_or(0) as u32;
+        let mut next = count["next"].as_u64().unwrap_or(0) as u32;
+        if next == 0 || next >= 1 << orien_crypto::signin::BOTTOM_HEIGHT {
+            let random = orien_net::keys::random_seed();
+            slot = u32::from_le_bytes([random[0], random[1], random[2], 0]);
+            next = 0;
+        }
+        used = (slot, next);
+        count["slot"] = slot.into();
+        count["next"] = (next + 1).into();
+        Ok(())
+    })?;
+    Ok(used)
+}
 
 struct Desktop<'a> {
     app: &'a AppHandle,
@@ -47,6 +71,17 @@ impl engine::Host for Desktop<'_> {
         self.check()?;
         payments::open_wallet(self.app, self.generation, &self.profile, prompt)
     }
+    #[cfg(feature = "native-walletconnect")]
+    fn orn_terms(&self) -> Result<(orien_ledger::Fees, u64, i128)> {
+        self.available()?;
+        let client = self.profile.client();
+        let status = client.account(&self.profile.address, self.profile.next());
+        Ok((self.profile.genesis.fee, status.seq, status.spendable.ok_or("Could not verify the ORN balance.")?))
+    }
+    #[cfg(feature = "native-walletconnect")]
+    fn pay_orn(&self, payment: &OrnPayment) -> Result<()> {
+        payments::walletconnect_payment(self.app, self.generation, self.owner, payment)
+    }
     fn available(&self) -> Result<()> {
         self.check()?;
         if payments::current(self.app, self.generation, self.owner)?.file != self.profile.file {
@@ -75,17 +110,13 @@ pub async fn chain_request(
         if profile.address.to_string() != address {
             return Err("The wallet changed.".into());
         }
-        let host = Desktop {
-            app: &task,
-            generation,
-            owner: &address,
-            profile,
-            mobile_dapp: cfg!(target_os = "ios")
-                && matches!(
-                    &request,
-                    Request::DappReview { .. } | Request::DappApprove { .. }
-                ),
+        let mobile_dapp = match &request {
+            Request::DappReview { .. } | Request::DappApprove { .. } => cfg!(target_os = "ios"),
+            #[cfg(feature = "native-walletconnect")]
+            Request::OrienApprove { .. } | Request::OrienLinkApprove { .. } => cfg!(mobile),
+            _ => false,
         };
+        let host = Desktop { app: &task, generation, owner: &address, profile, mobile_dapp };
         engine::run(&host, generation, &address, request)
     })
     .await

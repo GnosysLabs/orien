@@ -46,12 +46,12 @@ export function AccountView() {
   )
 }
 
-type Step = 'email' | 'code' | 'name'
+type Step = 'email' | 'code' | 'name' | 'wallet'
 
 export function SignIn({
   onDone,
   trouble: first,
-  title = 'Sign in to Orien Network',
+  title = 'Sign in to ORIEN Network',
   blurb,
   wallet = false,
 }: {
@@ -60,7 +60,7 @@ export function SignIn({
   /** For signing in on the way to something else, such as another website. */
   title?: string
   blurb?: React.ReactNode
-  /** Offer signing in with Orien Wallet, through its browser extension. */
+  /** Offer WalletConnect sign-in for a linked ORIEN wallet. */
   wallet?: boolean
 }) {
   const [step, setStep] = useState<Step>('email')
@@ -106,20 +106,31 @@ export function SignIn({
 
   return (
     <section className="mx-auto max-w-[440px] rounded-2xl border border-line bg-surface p-6 sm:p-8">
-      <Mail className="mb-4 h-6 w-6 text-pearl" strokeWidth={1.75} aria-hidden />
+      {step === 'wallet' ? (
+        <WalletSignIn onDone={onDone} back={() => setStep('email')} />
+      ) : step === 'email' && wallet ? (
+        <span className="orien-mark pearl-fill mx-auto mb-4 block" style={{ display: 'block', width: 48, height: 48 }} aria-hidden />
+      ) : (
+        <Mail className="mb-4 h-6 w-6 text-pearl" strokeWidth={1.75} aria-hidden />
+      )}
       {step === 'email' && (
         <form onSubmit={sendCode} className="space-y-4">
-          <h1 className="text-2xl font-bold tracking-tight text-ink">{title}</h1>
-          <p className="leading-relaxed text-muted">
-            {blurb ?? (
-              <>
-                One account for all of Orien Network.
-              </>
-            )}
-          </p>
+          <h1 className="text-balance text-center text-2xl font-bold tracking-tight text-ink">{title}</h1>
+          {blurb && <p className="text-center text-sm leading-relaxed text-muted">{blurb}</p>}
           {wallet && (
             <>
-              <WalletSignIn className={button} after={<p className="text-center text-sm text-muted">or with your email</p>} />
+              <button type="button" disabled={busy} className={button} onClick={() => {
+                setTrouble('')
+                setStep('wallet')
+              }}>
+                Sign in with ORIEN
+              </button>
+              <p className="text-balance text-center text-sm leading-relaxed text-muted">
+                Use a linked wallet that supports ORIEN sign-in through WalletConnect.
+              </p>
+              <div className="flex items-center gap-3 text-sm text-muted">
+                <span className="h-px flex-1 bg-line" />or use email<span className="h-px flex-1 bg-line" />
+              </div>
             </>
           )}
           <div className="space-y-2">
@@ -128,18 +139,19 @@ export function SignIn({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              autoFocus
+              autoFocus={!wallet}
+              aria-label="Email address"
               autoComplete="email"
               placeholder="you@example.com"
               className={field}
             />
-            <p className="px-1 text-sm leading-relaxed text-muted">
-              New here? Your first code makes your account. No password.
-            </p>
+            <button type="submit" disabled={busy} className="h-11 w-full rounded-xl border border-line bg-raised text-sm font-bold text-ink transition hover:border-pearl disabled:opacity-60">
+              {busy ? 'Sending…' : 'Email me a code'}
+            </button>
           </div>
-          <button type="submit" disabled={busy} className={button}>
-            {busy ? 'Sending…' : 'Email me a code'}
-          </button>
+          <p className="text-balance text-center text-sm leading-relaxed text-muted">
+            New here? Use email to create your account.
+          </p>
         </form>
       )}
       {step === 'code' && (

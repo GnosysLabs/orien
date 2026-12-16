@@ -8,7 +8,7 @@ export type Account = {
   /** A wide picture across the top of the profile. */
   banner?: string | null
   wallet: string | null
-  /** Whether that wallet proved it is theirs, by a small payment. */
+  /** Whether that wallet proved it is theirs. */
   wallet_verified?: boolean
   /** Their badges, in the order they're shown (see Badges.tsx). */
   badges?: string[]
@@ -24,11 +24,13 @@ export type MessagesFrom = 'everyone' | 'talked' | 'nobody'
 export type Contact = { telegram: string; x: string; discord: string }
 
 /** A wallet its owner proved is theirs, by its name in their Orien Wallet. */
-export type VerifiedWallet = { address: string; name: string | null; solana_devnet?: string }
+export type VerifiedWallet = { address: string; name: string | null; solana_devnet?: string; bitcoin?: string; evm?: string }
 
-/** What verifying a wallet takes: `amount` from `address` to `to`. */
+/** Linked and pending wallets. Payment fields are for legacy clients. */
 export type WalletProof = {
   solana_devnet?: string
+  bitcoin?: string
+  evm?: string
   address: string
   /** Its name in your Orien Wallet, if an app has said. */
   name: string | null
@@ -178,9 +180,10 @@ export class MarketError extends Error {
   }
 }
 
-export async function ask<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+export async function ask<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`/api/market${path}`, {
     method,
+    signal,
     credentials: 'same-origin',
     headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),

@@ -7,8 +7,12 @@
 //! The sign-in key and its counters live in the same `settings.json` Wallet
 //! 1.x keeps them in, so a person never signs in twice with one key.
 
-use crate::{bridge, device, payment_auth, payments};
+use crate::signin_slots::reserve;
+use crate::{bridge, device, payments};
+#[cfg(not(target_os = "macos"))]
+use crate::payment_auth;
 use orien_crypto::{Hash32, keytree::TreeSignature, signin};
+#[cfg(not(target_os = "macos"))]
 use orien_net::keys::{OpenError, Wallet};
 use serde_json::{Value, json};
 use std::path::Path;
@@ -52,68 +56,63 @@ fn keep(root: &Path, address: &str, made: &Kept) -> Result<(), String> {
     Ok(())
 }
 
-/// The next one-time key this device uses for `address`, counted and saved
-/// before it signs. A new random bottom tree once one is used up (or on the
-/// first sign-in), so devices sharing a wallet never share a key.
-fn next_key(root: &Path, address: &str) -> Result<(u32, u32), String> {
-    let mut used = (0, 0);
-    device::patch(&root.join("settings.json"), |saved| {
-        let count = &mut saved["sign_ins"][address];
-        let mut slot = count["slot"].as_u64().unwrap_or(0) as u32;
-        let mut next = count["next"].as_u64().unwrap_or(0) as u32;
-        if next == 0 || next >= 1 << signin::BOTTOM_HEIGHT {
-            let random = orien_net::keys::random_seed();
-            slot = u32::from_le_bytes([random[0], random[1], random[2], 0]);
-            next = 0;
-        }
-        used = (slot, next);
-        count["slot"] = slot.into();
-        count["next"] = (next + 1).into();
-        Ok(())
-    })?;
-    Ok(used)
-}
-
-/// A request the person already approved in the extension's window, as
-/// Phantom asks in the browser: signed at once. A password is needed only
-/// the first time on this device ("password: needed").
+/// The extension has approved the website. Mac also requires one fresh
+/// wallet approval, even when this device already has a site sign-in key.
 pub fn approved(app: &tauri::AppHandle, origin: String, nonce: String, password: Option<String>) -> Result<Value, String> {
     use base64::Engine;
     check(&origin, &nonce)?;
     let _signing = bridge::Signing::start();
     let profile = bridge::current(app).ok_or("Make a wallet in Orien Wallet first.")?;
-    let (root, file, address) = (profile.root.clone(), profile.file.clone(), profile.address);
+    let (root, address) = (profile.root.clone(), profile.address);
+    #[cfg(target_os = "macos")]
+    let (mut wallet, _writer, generation) = {
+        drop(password);
+        let (generation, owner) = crate::unlocked_wallet(app).ok_or("Unlock ORIEN Wallet first.")?;
+        if owner != address.to_string() {
+            return Err("The wallet changed. Review again.".into());
+        }
+        let writer = payments::lock_profile(&root)?;
+        let wallet = payments::open_wallet(app, generation, &profile, &format!("sign in to {origin}"))?;
+        (wallet, writer, generation)
+    };
     let (key, binding, first_key) = match kept(&root, &address.to_string()) {
         Some(kept) => kept,
         // The first sign-in on this device: the wallet makes its sign-in
         // key, once, which needs its seed (and writes the wallet file).
         None => {
-            let _writer = payments::lock_profile(&root)?;
-            let password = password.filter(|p| !p.is_empty());
-            let open = |password: Option<&str>| Wallet::open(&file, password);
-            // Without a password first: a wallet without one must never
-            // reach into the keychain. Then a password this device keeps.
-            let mut opened = open(password.as_deref());
-            if password.is_none() && matches!(&opened, Err(e) if matches!(e.downcast_ref::<OpenError>(), Some(OpenError::NeedsPassword))) {
-                let saved = payment_auth::after_approval(app, &address.to_string(), &file)
-                    .map(|p| p.to_string())
-                    .filter(|p| !p.is_empty())
-                    .or_else(|| crate::biometric::enabled(&file).then(|| crate::biometric::kept_password(&file)).flatten());
-                if saved.is_some() {
-                    opened = open(saved.as_deref());
+            #[cfg(not(target_os = "macos"))]
+            let (mut wallet, _writer) = {
+                let file = profile.file.clone();
+                let _writer = payments::lock_profile(&root)?;
+                let password = password.filter(|p| !p.is_empty());
+                let open = |password: Option<&str>| Wallet::open(&file, password);
+                // Without a password first: a wallet without one must never
+                // reach into the keychain. Then a password this device keeps.
+                let mut opened = open(password.as_deref());
+                if password.is_none() && matches!(&opened, Err(e) if matches!(e.downcast_ref::<OpenError>(), Some(OpenError::NeedsPassword))) {
+                    let saved = payment_auth::after_approval(app, &address.to_string(), &file)
+                        .map(|p| p.to_string())
+                        .filter(|p| !p.is_empty())
+                        .or_else(|| crate::biometric::enabled(&file).then(|| crate::biometric::kept_password(&file)).flatten());
+                    if saved.is_some() {
+                        opened = open(saved.as_deref());
+                    }
                 }
-            }
-            let mut wallet = opened.map_err(|error| match error.downcast_ref::<OpenError>() {
-                Some(OpenError::NeedsPassword) => "password: needed".to_string(),
-                Some(OpenError::WrongPassword) => "password: wrong".to_string(),
-                None => format!("could not open the wallet: {error}"),
-            })?;
+                let wallet = opened.map_err(|error| match error.downcast_ref::<OpenError>() {
+                    Some(OpenError::NeedsPassword) => "password: needed".to_string(),
+                    Some(OpenError::WrongPassword) => "password: wrong".to_string(),
+                    None => format!("could not open the wallet: {error}"),
+                })?;
+                (wallet, _writer)
+            };
             let made = wallet.sign_in_key().map_err(|error| error.to_string())?;
             keep(&root, &address.to_string(), &made)?;
             made
         }
     };
-    let (slot, leaf) = next_key(&root, &address.to_string())?;
+    #[cfg(target_os = "macos")]
+    crate::session(app).check_payment(generation, &address.to_string())?;
+    let (slot, leaf) = reserve(&root, &address.to_string())?;
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     let message = signin::Message { origin, address, nonce, issued: now, expires: now + GOOD_FOR };
     let proof = key.sign(slot, leaf, message, binding, first_key);

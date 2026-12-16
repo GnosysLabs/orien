@@ -1,7 +1,10 @@
-//! Device-local enrollment for ORN payments. The webview never supplies or
-//! receives this secret. A saved password is not authorization to sign.
+//! Device-local wallet password storage. Saving a password does not authorize signing.
 use std::path::Path;
+#[cfg(not(target_os = "macos"))]
 use zeroize::Zeroizing;
+
+#[cfg(target_os = "macos")]
+pub(crate) mod touch_id;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Remember {
@@ -17,17 +20,17 @@ fn account(owner: &str, file: &Path) -> String {
 }
 
 // Settings can inspect the choice without asking the OS for any password.
-// On Mac and iPhone also check item attributes to include existing 1.x
-// enrollments (1.x's Touch ID / Face ID password).
+// On iPhone also check item attributes to include existing 1.x enrollments.
 fn preference_id(owner: &str, file: &Path) -> String {
     blake3::hash(account(owner, file).as_bytes())
         .to_hex()
         .to_string()
 }
 
+#[cfg(not(target_os = "macos"))]
 pub(crate) fn remembered(app: &tauri::AppHandle, owner: &str, file: &Path) -> crate::Result<bool> {
     let choice = crate::device::orn_preference(app, &preference_id(owner, file))?;
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    #[cfg(target_os = "ios")]
     {
         if store::present(&account(owner, file))? {
             // A false choice distinguishes the empty opt-out item from a password.
@@ -35,10 +38,11 @@ pub(crate) fn remembered(app: &tauri::AppHandle, owner: &str, file: &Path) -> cr
         }
         Ok(crate::biometric::enabled(file))
     }
-    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+    #[cfg(not(target_os = "ios"))]
     Ok(choice == Some(true))
 }
 
+#[cfg(not(target_os = "macos"))]
 pub(crate) fn after_approval(
     app: &tauri::AppHandle,
     owner: &str,
@@ -65,10 +69,11 @@ pub(crate) fn save(app: &tauri::AppHandle, owner: &str, file: &Path, password: &
     true
 }
 
+#[cfg(not(target_os = "macos"))]
 pub(crate) fn disable(app: &tauri::AppHandle, owner: &str, file: &Path) -> bool {
     // Do not remove an enrollment used for other actions or by Wallet 1.x.
     // An empty value shadows it for ORN only, never a usable password.
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    #[cfg(target_os = "ios")]
     if crate::biometric::enabled(file) {
         if !store::save(&account(owner, file), "") {
             return false;

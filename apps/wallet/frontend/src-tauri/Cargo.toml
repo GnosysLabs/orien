@@ -17,6 +17,8 @@ name = "orien_wallet_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [features]
+# Experimental native Orien WalletConnect sessions. Off in release builds by default.
+native-walletconnect = []
 # Only the local Live app runs a Vite child process.
 live = []
 

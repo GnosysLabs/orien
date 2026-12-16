@@ -202,6 +202,7 @@
       }
     } : undefined,
     ornApproval: owner => network('wallet_request', { owner, request: { kind: 'orn_approval_status' } }),
+    manageTouchId: (owner, enabled) => network('wallet_request', { owner, request: { kind: 'touch_id_approval', enabled } }),
     manageOrnApproval: (owner, enabled) => network('wallet_request', { owner, request: { kind: 'orn_approval', enabled } }),
     add: (name, restore) => network('wallet_request', { owner: profile?.overview.address, request: { kind: 'add', name, restore } }),
     list: () => network('wallet_request', { owner: profile?.overview.address, request: { kind: 'list' } }),

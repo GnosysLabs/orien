@@ -10,10 +10,12 @@
   "dependencies": {
     "@dicebear/core": "10.7.0",
     "@dicebear/styles": "10.6.0",
+    "@walletconnect/sign-client": "2.26.1",
     "lucide-react": "^1.65.0",
     "next": "16.4.6",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "uqr": "0.1.2"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",

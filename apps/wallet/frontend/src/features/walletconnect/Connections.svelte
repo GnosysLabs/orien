@@ -10,16 +10,17 @@
   import Scan from '@lucide/svelte/icons/scan-qr-code';
   import Clipboard from '@lucide/svelte/icons/clipboard';
   import Unlink from '@lucide/svelte/icons/unlink';
+  import { sessionChains } from './protocol.ts';
   import ConnectMark from './Mark.svelte';
   import license from './LICENSE.md?raw';
 
-  let { menu, banner, walletName, mobile, legacy, visit, sessions, icon, chainName, address, busy, ready,
+  let { menu, banner, walletName, mobile, legacy, visit, sessions, icon, chainName, address, orien, busy, ready,
     error, note, canPay, proposing, camera, scanCode, uri = $bindable(), submit, disconnect, passwordRequired, verify, retry }: {
     menu?: Snippet; banner?: Snippet<[boolean?, boolean?]>;
     mobile: boolean; legacy: boolean; walletName?: string;
     visit: () => () => void;
     icon: (session: SessionTypes.Struct) => Promise<string | null>;
-    sessions: SessionTypes.Struct[]; chainName: (id: string) => string; address: string;
+    sessions: SessionTypes.Struct[]; chainName: (id: string) => string; address: string; orien: string;
     busy: boolean; ready: boolean; error: string; note: string;
     canPay: boolean; proposing: boolean; camera: boolean; scanCode: (payOnly: boolean, image?: File) => void; uri: string; submit: (payOnly: boolean) => void;
     disconnect: (topic: string) => void; passwordRequired: boolean;
@@ -41,12 +42,9 @@
   let terms: HTMLDetailsElement;
   const date = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   const dots: Record<string, string> = {
-    '1': '#879aff', '137': '#a071f2', '42161': '#31a6ed', '10': '#fd5462',
-    '8453': '#337aff', '56': '#efbc34', '43114': '#e94a56',
+    'orien:mainnet': '#85dacf', 'eip155:1': '#879aff', 'eip155:137': '#a071f2', 'eip155:42161': '#31a6ed', 'eip155:10': '#fd5462',
+    'eip155:8453': '#337aff', 'eip155:56': '#efbc34', 'eip155:43114': '#e94a56',
   };
-  const networks = (session: SessionTypes.Struct) => [...new Set(
-    (session.namespaces.eip155?.accounts ?? []).map(account => account.split(':')[1]!)
-  )];
   function togglePairing() {
     adding = !(adding || uri);
     payOnly = pasting = false;
@@ -61,6 +59,14 @@
     if (terms.open) terms.querySelector('summary')?.scrollIntoView({ block: 'start' });
   }
 </script>
+
+{#snippet verifyEvm()}
+  <p>Unlock once to verify this wallet’s Ethereum address.</p>
+  <form onsubmit={event => { event.preventDefault(); verify(password); password = ''; }}>
+    {#if passwordRequired}<input type="password" autocomplete="off" placeholder="Wallet password" aria-label="Wallet password" bind:value={password}/>{/if}
+    <button class="wc-add" disabled={busy || (passwordRequired && !password)}>Verify account</button>
+  </form>
+{/snippet}
 
 <div class="wc-page" class:mobile class:legacy data-no-i18n>
   {#if !legacy}
@@ -77,10 +83,11 @@
           {#if !legacy}<h1><ConnectMark size={30}/>WalletConnect</h1>{/if}
           <div class="wc-account">
             <Wallet size={16}/><span>{walletName || 'Your wallet'}</span>
-            {#if address}<code>{address.slice(0,6)}…{address.slice(-4)}</code>{/if}
+            {#if orien}<code>ORN {orien.slice(0,6)}…{orien.slice(-4)}</code>
+            {:else if address}<code>{address.slice(0,6)}…{address.slice(-4)}</code>{/if}
           </div>
         </div>
-        {#if address && ready}
+        {#if (address || orien) && ready}
           <div class="wc-launch">
             {#if canPay && !adding && !uri}
               <button disabled={busy} onclick={() => { adding = payOnly = true; }}><CreditCard size={17}/>Pay</button>
@@ -97,13 +104,9 @@
       {#if !ready}
         {#if busy}<p role="status">Connecting…</p>
         {:else}<button disabled={busy} onclick={retry}>Retry</button>{/if}
-      {:else if !address}
+      {:else if !address && !orien}
         <h2>Verify your account</h2>
-        <p>Unlock once to verify this wallet’s Ethereum address.</p>
-        <form onsubmit={event => { event.preventDefault(); verify(password); password = ''; }}>
-          {#if passwordRequired}<input type="password" autocomplete="off" placeholder="Wallet password" aria-label="Wallet password" bind:value={password}/>{/if}
-          <button class="wc-add" disabled={busy || (passwordRequired && !password)}>Verify account</button>
-        </form>
+        {@render verifyEvm()}
       {:else}
         {#if adding || uri}
           <div class="wc-pair">
@@ -139,7 +142,7 @@
         {#each sessions as session (session.topic)}
           {@const domain = new URL(session.peer.metadata.url).host}
           {@const name = String(session.peer.metadata.name || '').trim().slice(0,120) || domain}
-          {@const chains = networks(session)}
+          {@const chains = sessionChains(session.namespaces)}
           {@const active = expanded === session.topic}
           <article>
             <button class="wc-row" aria-expanded={active} onclick={() => {
@@ -164,12 +167,13 @@
               <div class="wc-info">
                 <div class="wc-chains">
                   {#each chains as id}
-                    <span style:--dot={dots[id]}>{chainName('eip155:' + id)}</span>
+                    <span style:--dot={dots[id]}>{chainName(id)}</span>
                   {/each}
                 </div>
-                <small>Account</small><code>{address}</code>
+                {#if session.namespaces.orien}<small>ORIEN account</small><code>{orien}</code>{/if}
+                {#if session.namespaces.eip155}<small>EVM account</small><code>{address}</code>{/if}
                 {#if confirming === session.topic}
-                  <p>Disconnect from <bdi>{domain}</bdi>? Existing token approvals will remain active.</p>
+                  <p>Disconnect from <bdi>{domain}</bdi>?{session.namespaces.eip155 ? ' Existing token approvals will remain active.' : ''}</p>
                   <div class="wc-options">
                     <button disabled={busy} onclick={() => confirming = ''}>Cancel</button>
                     <button class="wc-remove" disabled={busy} onclick={() => {
@@ -183,6 +187,12 @@
             {/if}
           </article>
         {/each}
+        {#if !address}
+          <details>
+            <summary><Layers size={16}/>Ethereum networks and Pay<ChevronDown size={15}/></summary>
+            {@render verifyEvm()}
+          </details>
+        {/if}
       {/if}
       <details bind:this={terms} ontoggle={showTerms}>
         <summary><FileText size={16}/>WalletConnect license<ChevronDown size={15}/></summary>

@@ -22,7 +22,7 @@ export function ReferralInvite() {
       </p>
       <p className="text-sm leading-relaxed text-muted">
         <span>You and your inviter each earn 7 ORN after your verified wallet earns mining rewards in 10 hourly checkpoints.</span>{' '}
-        <span>Wallet verification uses less than 0.001 ORN from your wallet.</span>
+        <span>Linking with WalletConnect is free.</span>
       </p>
       <CopyText text={code} label="Referral code" />
     </section>

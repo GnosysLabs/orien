@@ -2911,7 +2911,7 @@
       "steps": [
         "Melde dich an und öffne die Wallet, die du verknüpfen möchtest.",
         "Klicke auf Start auf der Karte <b>Verknüpfen</b> unter deinem Guthaben auf <b>Verknüpfen</b>. (Oder klicke oben rechts auf dein Bild, dann auf <b>Profil bearbeiten</b> → <b>Wallets</b> und anschließend neben der Wallet auf <b>Verknüpfen</b>.)",
-        "Klicke zum Bestätigen auf <b>Verknüpfen</b>. Dabei werden weniger als 0,001 ORN inklusive Gebühr von dieser Wallet gesendet.",
+        "Klicke zum Bestätigen auf <b>Verknüpfen</b>. Die Verknüpfung ist kostenlos. Es werden keine ORN gesendet.",
         "Innerhalb einer Minute erscheint <b>Verknüpft</b>."
       ],
       "note": "Die Verknüpfung zeigt allen, dass die Wallet dir gehört, inklusive Guthaben. Damit kannst du posten, verkaufen, tauschen und Trinkgelder erhalten."
@@ -3234,7 +3234,7 @@
   "Unlock & link Solana": "Entsperren und Solana verknüpfen",
   "Your ORN address is linked. You can also show your Solana address on the same public profile.": "Deine ORN-Adresse ist verknüpft. Du kannst auch deine Solana-Adresse im selben öffentlichen Profil anzeigen.",
   "Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.": "Deine Adressen für ORN, Solana und Bitcoin sowie deine gemeinsame EVM-Adresse werden unter deinem Benutzernamen veröffentlicht. Jeder kann die Guthaben einsehen.",
-  "Less than 0.001 ORN, fee included.": "Weniger als 0,001 ORN inklusive Gebühr.",
+  "Linking is free. No ORN will be sent.": "Die Verknüpfung ist kostenlos. Es werden keine ORN gesendet.",
   "No payment needed.": "Keine Zahlung erforderlich.",
   "Send only SOL or USDC on Solana to this address.": "Sende an diese Adresse nur SOL oder USDC über Solana.",
   "Your ORN address is linked to your profile, so your Solana address joins it there.": "Deine ORN-Adresse ist mit deinem Profil verknüpft, daher kommt deine Solana-Adresse dort hinzu.",

@@ -3,6 +3,7 @@
 
 use bitcoin::secp256k1::{Secp256k1, SecretKey};
 use orien_net::{keys::Wallet, store::write_replacing};
+use orien_swap::profile::{Challenge as ProfileChallenge, Publication};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
@@ -36,6 +37,10 @@ mod btc;
 mod dapp_icon;
 mod evm;
 mod history;
+#[cfg(feature = "native-walletconnect")]
+mod orien;
+#[cfg(feature = "native-walletconnect")]
+pub(crate) use orien::payment::OrnPayment;
 mod recovery;
 use recovery::{Outcome, inspect, ready};
 
@@ -111,25 +116,67 @@ fn with_key<T>(
     result
 }
 
-/// Sign only the fixed, domain-separated statement for this local wallet.
-/// The approval may outlive the unlock while the original ORN payment settles.
-pub(crate) fn profile_proof(
-    wallet: &Wallet,
-    origin: &str,
+pub(crate) fn check_profile(
+    c: &ProfileChallenge,
     account: i64,
-    orn: &str,
-    challenge: &Value,
-) -> Result<Value> {
-    ensure!(wallet.address().to_string() == orn, "The wallet changed.");
-    let mut nonce = [0; 32];
-    hex::decode_to_slice(challenge["nonce"].as_str().unwrap_or(""), &mut nonce)
-        .map_err(|_| "Invalid wallet link challenge.")?;
+    name: &str,
+    owner: &str,
+) -> Result<u64> {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|_| EXPIRED)?
+        .as_secs();
+    ensure!(
+        c.account == account
+            && account > 0
+            && c.name == name
+            && c.orn == owner
+            && (3..=20).contains(&name.len())
+            && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+            && c.nonce_bytes().is_ok()
+            && c.expires > now
+            && c.expires <= now + 420,
+        "This profile link changed or expired. Review it again."
+    );
+    Ok(now)
+}
+
+/// Sign exactly the reviewed group. Reserve an ORN identity key before use,
+/// even if submission subsequently fails. Never create a spending order.
+pub(crate) fn profile_proof(
+    root: &Path,
+    wallet: &mut Wallet,
+    origin: &str,
+    challenge: ProfileChallenge,
+) -> Result<Publication> {
+    use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+    let owner = wallet.address().to_string();
+    let now = check_profile(&challenge, challenge.account, &challenge.name, &owner)?;
+    let nonce = challenge.nonce_bytes().map_err(|_| EXPIRED)?;
     let sol = orien_swap::solana::Keypair::from_secret(&wallet.solana_devnet_secret());
-    with_key(wallet, true, |btc| {
+    let proof = with_key(wallet, true, |btc| {
         with_key(wallet, false, |evm| {
-            let proof = orien_swap::profile::sign(origin, account, orn, &nonce, &sol, btc, evm);
-            Ok(json!({"account":account, "orn":orn, "proof":proof}))
+            Ok(orien_swap::profile::sign(
+                origin,
+                challenge.account,
+                &owner,
+                &nonce,
+                &sol,
+                btc,
+                evm,
+            ))
         })
+    })?;
+    let (purpose, digest) = challenge.statement(origin, &proof);
+    let (slot, leaf) = crate::signin_slots::reserve(root, &owner)?;
+    let signature = wallet
+        .sign_in(slot, leaf, &purpose, &digest, now, challenge.expires)
+        .map_err(|_| "Could not sign the profile link with this wallet.")?;
+    let signature = URL_SAFE_NO_PAD.encode(borsh::to_vec(&signature).map_err(|_| EXPIRED)?);
+    Ok(Publication {
+        challenge,
+        proof,
+        signature,
     })
 }
 
@@ -228,6 +275,33 @@ static NEXT: AtomicU64 = AtomicU64::new(1);
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Request {
+    #[cfg(feature = "native-walletconnect")]
+    OrienReview {
+        call: orien::Challenge,
+    },
+    #[cfg(feature = "native-walletconnect")]
+    OrienLinkReview {
+        call: orien::link::Call,
+    },
+    #[cfg(feature = "native-walletconnect")]
+    OrienLinkApprove {
+        id: u64,
+        binding: String,
+    },
+    #[cfg(feature = "native-walletconnect")]
+    OrienPaymentReview {
+        call: orien::payment::Call,
+    },
+    #[cfg(feature = "native-walletconnect")]
+    OrienPaymentApprove {
+        id: u64,
+        binding: String,
+    },
+    #[cfg(feature = "native-walletconnect")]
+    OrienApprove {
+        id: u64,
+        binding: String,
+    },
     DappIcon {
         origin: String,
         icons: Vec<String>,
@@ -303,6 +377,22 @@ pub trait Host {
     fn check(&self) -> Result<()>;
     fn writer(&self, payment: bool) -> Result<fs::File>;
     fn unlock(&self, prompt: &str) -> Result<Wallet>;
+    #[cfg(feature = "native-walletconnect")]
+    fn unlock_profile(&self, prompt: &str) -> Result<Wallet> {
+        self.unlock(prompt)
+    }
+    #[cfg(feature = "native-walletconnect")]
+    fn unlock_sign_in(&self, prompt: &str) -> Result<Wallet> {
+        self.unlock(prompt)
+    }
+    #[cfg(feature = "native-walletconnect")]
+    fn orn_terms(&self) -> Result<(orien_ledger::Fees, u64, i128)> {
+        Err("ORN payments unavailable.".into())
+    }
+    #[cfg(feature = "native-walletconnect")]
+    fn pay_orn(&self, _payment: &OrnPayment) -> Result<()> {
+        Err("ORN payments unavailable.".into())
+    }
     fn available(&self) -> Result<()>;
 }
 
@@ -314,6 +404,26 @@ pub fn run(host: &impl Host, generation: u64, owner: &str, request: Request) -> 
     let records = root.join("chain-sends-v1").join(owner);
     let record = |chain: u64| records.join(chain.to_string());
     match request {
+        #[cfg(feature = "native-walletconnect")]
+        Request::OrienLinkReview { call } => orien::link::review(owner, generation, call),
+        #[cfg(feature = "native-walletconnect")]
+        Request::OrienLinkApprove { id, binding } => {
+            orien::link::approve(host, owner, generation, id, &binding)
+        }
+        #[cfg(feature = "native-walletconnect")]
+        Request::OrienReview { call } => orien::review(owner, generation, call),
+        #[cfg(feature = "native-walletconnect")]
+        Request::OrienPaymentReview { call } => {
+            orien::payment::review(host, owner, generation, call)
+        }
+        #[cfg(feature = "native-walletconnect")]
+        Request::OrienPaymentApprove { id, binding } => {
+            orien::payment::approve(host, owner, generation, id, &binding)
+        }
+        #[cfg(feature = "native-walletconnect")]
+        Request::OrienApprove { id, binding } => {
+            orien::approve(host, owner, generation, id, &binding)
+        }
         Request::DappIcon { origin, icons } => Ok(json!(dapp_icon::load(&origin, &icons))),
         Request::Prices => prices(),
         Request::History {
@@ -341,7 +451,10 @@ pub fn run(host: &impl Host, generation: u64, owner: &str, request: Request) -> 
                     .iter()
                     .map(|n| json!({"chain":n.id,"name":n.name,"units":n.units()})),
             );
-            Ok(json!({"networks":networks,"addresses":addresses,"canSend":host.can_send()}))
+            Ok(
+                json!({"networks":networks,"addresses":addresses,"canSend":host.can_send(),
+                "orien": cfg!(feature = "native-walletconnect").then_some(owner)}),
+            )
         }
         Request::Setup => {
             // Approval derives public addresses only.
@@ -613,15 +726,35 @@ mod tests {
     fn profile_proof_matches_receive_for_the_selected_wallet() {
         let root = std::env::temp_dir().join(format!("orien-link-{}", std::process::id()));
         fs::create_dir(&root).unwrap();
-        let wallet = Wallet::from_master(&root.join("fixture"), [72; 32], 2).unwrap();
+        let mut wallet = Wallet::from_master(&root.join("fixture"), [72; 32], 2).unwrap();
         let owner = wallet.address().to_string();
         let expected = Addresses::new(&wallet).unwrap();
-        let challenge = json!({"nonce":hex::encode([7;32])});
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let mut challenge = ProfileChallenge {
+            account: 42,
+            name: "Maya".into(),
+            orn: "different".into(),
+            nonce: hex::encode([7; 32]),
+            expires: now + 300,
+        };
         let origin = "https://orien.network";
-        assert!(profile_proof(&wallet, origin, 42, "different", &challenge).is_err());
-        let mut body = profile_proof(&wallet, origin, 42, &owner, &challenge).unwrap();
-        let proof: orien_swap::profile::Proof =
-            serde_json::from_value(body["proof"].take()).unwrap();
+        assert!(profile_proof(&root, &mut wallet, origin, challenge.clone()).is_err());
+        challenge.orn = owner.clone();
+        let publication = profile_proof(&root, &mut wallet, origin, challenge).unwrap();
+        let proof = publication.proof;
+        use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+        let signature =
+            borsh::from_slice(&URL_SAFE_NO_PAD.decode(publication.signature).unwrap()).unwrap();
+        let (purpose, digest) = publication.challenge.statement(origin, &proof);
+        assert_eq!(
+            orien_crypto::signin::verify(&signature, &purpose, &digest, now)
+                .unwrap()
+                .to_string(),
+            owner
+        );
         let (sol, btc, evm) = proof.verify(origin, 42, &owner, &[7; 32]).unwrap();
         assert_eq!(
             (sol, btc, evm),

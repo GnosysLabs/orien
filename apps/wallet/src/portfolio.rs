@@ -63,6 +63,73 @@ impl chains::Host for Phone {
         }
         Ok(wallet)
     }
+    #[cfg(feature = "native-walletconnect")]
+    fn unlock_profile(&self, prompt: &str) -> Result<Wallet> {
+        if self.password.as_ref().is_none_or(|p| p.is_empty()) && crate::has_password(&self.file)
+            && (!crate::biometric::enabled(&self.file) || !crate::biometric::take_fresh(&self.file)) {
+            return Err("Approve this profile link again.".into());
+        }
+        self.unlock(prompt)
+    }
+    #[cfg(feature = "native-walletconnect")]
+    fn orn_terms(&self) -> Result<(orien_ledger::Fees, u64, i128)> {
+        self.check()?;
+        let (owner, next) = peek(&self.file)?;
+        let client = crate::wallet_client(&crate::genesis_file(&self.root)?)?;
+        let status = client.account(&owner, next);
+        Ok((
+            crate::money::fees(crate::GENESIS),
+            status.seq,
+            status
+                .spendable
+                .ok_or("Could not verify the ORN balance.")?,
+        ))
+    }
+    #[cfg(feature = "native-walletconnect")]
+    fn pay_orn(&self, payment: &chains::OrnPayment) -> Result<()> {
+        // Serialize with Send and require fresh approval, even if a swap
+        // already has a temporary unlock for its own later steps.
+        let _turn = crate::TURNS.lock().unwrap_or_else(|e| e.into_inner());
+        self.check()?;
+        payment.check()?;
+        if self.password.as_ref().is_none_or(|p| p.is_empty())
+            && crate::biometric::enabled(&self.file)
+            && !crate::biometric::take_fresh(&self.file)
+        {
+            return Err("password: needed".into());
+        }
+        let mut signing = Signing::Here(self.unlock(payment.origin())?);
+        let genesis = crate::genesis_file(&self.root)?;
+        let client = crate::wallet_client(&genesis)?;
+        let fees = crate::money::fees(crate::GENESIS);
+        let kind = orien_ledger::Kind::Payment;
+        if fees.on(&kind, payment.amount) != payment.fee {
+            return Err(CHANGED.into());
+        }
+        let sent = crate::send::send_order_checked(
+            &client,
+            &mut signing,
+            fees,
+            kind,
+            payment.to,
+            payment.amount,
+            Some(payment.sequence),
+            |status, pending| {
+                self.check()?;
+                payment.check()?;
+                if status.seq != payment.sequence
+                    || !pending.is_empty()
+                    || status.spendable != Some(payment.balance)
+                {
+                    return Err("Payment changed. Check Activity before trying again.".into());
+                }
+                Ok(())
+            },
+        );
+        let sent = sent.map_err(|_| "Payment unconfirmed. Check Activity before trying again.")?;
+        crate::record_sent(&self.root, &self.owner, &sent);
+        Ok(())
+    }
     fn available(&self) -> Result<()> {
         self.check()
     }
@@ -89,6 +156,11 @@ pub async fn chain_request(
     };
     tauri::async_runtime::spawn_blocking(move || {
         use chains::Host;
+        // The first identity signature persists a key binding in the wallet
+        // file. Serialize that write with direct profile links and ORN sends.
+        #[cfg(feature = "native-walletconnect")]
+        let _link_turn = matches!(&request, Request::OrienLinkApprove { .. })
+            .then(|| crate::TURNS.lock().unwrap_or_else(|e| e.into_inner()));
         let result = chains::run(&phone, 0, &phone.owner, request)?;
         phone.check()?;
         Ok(result)

@@ -20,7 +20,7 @@ export type WalletProfile = {
 const OFFICIAL: Record<string, { name: string; official_note: string }> = {
   '74fa1ab82c45ebeed539b03146243ddfc6f0ccb5163f45ea87d21692ba774b7a': {
     name: 'Orien Verify',
-    official_note: 'Wallet verification sends a small payment to this address.',
+    official_note: 'Older wallet versions send verification payments to this address.',
   },
   'a597e2f8dd3e4502ef6c8f7dc6a19e0387598ca33f124d59828a9694f56b7684': {
     name: 'Orien Referrals',

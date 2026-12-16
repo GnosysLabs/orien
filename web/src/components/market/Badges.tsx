@@ -14,7 +14,7 @@ type Def = { title: string; text: string; colors: string[]; ink: string; shape: 
 const BADGES: Record<string, Def> = {
   verified: {
     title: "Verified",
-    text: "This profile linked a wallet and proved it’s theirs, with a small payment only the wallet’s owner could make.",
+    text: "This profile proved ownership of a linked wallet.",
     colors: ["#4fc27f", "#378859", "#4bb879", "#2e714a", "#4fc27f", "#337c51", "#42a36b", "#4fc27f"],
     ink: '#000000',
     shape: null,

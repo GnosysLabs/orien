@@ -1,7 +1,7 @@
 //! Wallet 2.0 ORN payments. A review is bound to one account and order number.
 //! Never treat a request to finish a payment as permission to sign a new one.
 use crate::{
-    activity, authenticate, biometric, check_session, contacts, messages, money,
+    activity, authenticate, check_session, contacts, messages, money,
     payment_auth::{self, Remember},
     profile::{GENESIS, Profile},
     send,
@@ -14,6 +14,8 @@ use orien_net::{
 };
 #[cfg(not(target_os = "macos"))]
 use orien_net::keys::OpenError;
+#[cfg(not(target_os = "macos"))]
+use crate::biometric;
 #[cfg(target_os = "macos")]
 pub(crate) mod mac;
 use serde::{Deserialize, Serialize};
@@ -361,6 +363,7 @@ pub(crate) fn open_wallet(
 /// then the device's (ORN enrollment), then 1.x's biometric entry. An empty
 /// entry from a closer source is an opt-out and hides the farther ones; it
 /// resolves to none. Pure, so the order is tested.
+#[cfg(any(test, not(target_os = "macos")))]
 pub(crate) fn resolve_password(
     typed: Option<Zeroizing<String>>,
     session: Option<Zeroizing<String>>,
@@ -376,6 +379,7 @@ pub(crate) fn resolve_password(
 
 /// Reads every place a remembered wallet password can live, in the order an
 /// ORN payment uses. `devices` is false for actions that keep the old policy.
+#[cfg(not(target_os = "macos"))]
 pub(crate) fn password_sources(
     app: &AppHandle,
     generation: u64,
@@ -435,19 +439,10 @@ fn unlock(
     generation: u64,
     profile: &Profile,
     prompt: &str,
-    orn_payment: bool,
+    _orn_payment: bool,
 ) -> Result<(Wallet, Option<Enrollment>)> {
-    let purpose = if orn_payment {
-        crate::session(app).check_payment(generation, &profile.address.to_string())?;
-        mac::Purpose::Orn
-    } else {
-        mac::Purpose::Other
-    };
-    let opened = mac::open(app, generation, profile, prompt, purpose)?;
-    let enrollment = opened.password
-        .filter(|_| opened.remember != Remember::Never)
-        .map(|password| (opened.remember, password));
-    Ok((opened.wallet, enrollment))
+    let opened = mac::open(app, generation, profile, prompt, mac::Purpose::Signing)?;
+    Ok((opened.wallet, None))
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -461,7 +456,7 @@ fn unlock(
     check_session(app.clone(), generation)?;
     let owner = profile.address.to_string();
     // Only the reviewed ORN path may use its own enrollment. Other actions
-    // retain the previous password policy, including legacy Mac opt-ins.
+    // retain the previous password policy.
     if orn_payment {
         crate::session(app).check_payment(generation, &owner)?;
     }
@@ -521,9 +516,10 @@ pub(crate) fn manage_approval(
     } else {
         "stop remembering"
     };
+    let purpose = if cfg!(target_os = "macos") { "Touch ID approvals" } else { "ORN payments" };
     let confirm = || -> Result<()> {
         authenticate(&format!(
-            "{action} the wallet password on this computer for ORN payments from {owner}"
+            "{action} the wallet password on this computer for {purpose} from {owner}"
         ))
         .map_err(|_| "Cancelled.")?;
         check()
@@ -534,18 +530,46 @@ pub(crate) fn manage_approval(
     if !enabled {
         #[cfg(windows)]
         crate::session(app).payment_unlock.clear();
-        return payment_auth::disable(app, &owner, &profile.file)
-            .then_some(())
+        #[cfg(target_os = "macos")]
+        let removed = payment_auth::touch_id::forget(&owner, &profile.file)
+            && payment_auth::forget(app, &owner, &profile.file);
+        #[cfg(not(target_os = "macos"))]
+        let removed = payment_auth::disable(app, &owner, &profile.file);
+        return removed.then_some(())
             .ok_or_else(|| "Could not remove the saved wallet password.".into());
     }
-    let detail = if cfg!(windows) {
-        "Enter your wallet password once to remember it on this computer for ORN payments."
-    } else {
-        "Enter your wallet password once to save it in Keychain. You’ll still approve each ORN payment with your Mac."
+    #[cfg(target_os = "macos")]
+    let confirm_touch = || -> Result<()> {
+        if !payment_auth::touch_id::approve(&format!(
+            "enable Touch ID for payments, sign-ins and other signatures from {owner}"
+        )).map_err(|_| "Cancelled.")? {
+            return Err("Set up Touch ID on this Mac first.".into());
+        }
+        check()
     };
-    let password = Zeroizing::new(
-        crate::device::wallet_password(app, detail.into()).map_err(|_| "Cancelled.")?,
-    );
+    #[cfg(target_os = "macos")]
+    let legacy = crate::biometric::enabled(&profile.file);
+    #[cfg(target_os = "macos")]
+    let password = if legacy {
+        // Some 1.x wallets use a generated password that nobody has seen.
+        // Import it only after explicit enrollment and a fresh Touch ID check.
+        confirm_touch()?;
+        Zeroizing::new(crate::biometric::kept_password(&profile.file)
+            .ok_or("Could not read this wallet’s original Keychain password.")?)
+    } else {
+        Zeroizing::new(crate::device::wallet_password(app,
+            "Enter your wallet password once to save it in Keychain. Use Touch ID for payments, swaps, staking, sign-ins, profile links and other signatures.".into(),
+        ).map_err(|_| "Cancelled.")?)
+    };
+    #[cfg(not(target_os = "macos"))]
+    let password = {
+        let detail = if cfg!(windows) {
+            "Enter your wallet password once to remember it on this computer for ORN payments."
+        } else {
+            "Enter your wallet password once to save it in Keychain. You’ll still approve each ORN payment with your Mac."
+        };
+        Zeroizing::new(crate::device::wallet_password(app, detail.into()).map_err(|_| "Cancelled.")?)
+    };
     check()?;
     let wallet = Wallet::open(&profile.file, Some(&password))
         .map_err(|_| "Could not unlock this wallet. Check your password.")?;
@@ -557,10 +581,16 @@ pub(crate) fn manage_approval(
     }
     drop(wallet);
     check()?;
-    // Confirm enrollment only after validating the password, never before asking for it.
     #[cfg(target_os = "macos")]
-    confirm()?;
-    if !payment_auth::save(app, &owner, &profile.file, &password) {
+    let saved = {
+        if !legacy {
+            confirm_touch()?;
+        }
+        payment_auth::touch_id::save(app, &owner, &profile.file, &password)
+    };
+    #[cfg(not(target_os = "macos"))]
+    let saved = payment_auth::save(app, &owner, &profile.file, &password);
+    if !saved {
         return Err("Could not save the wallet password on this computer.".into());
     }
     #[cfg(windows)]
@@ -665,7 +695,37 @@ pub(crate) fn payment_names(
     (approval_label(from, sender), approval_label(to, recipient))
 }
 
+#[cfg(feature = "native-walletconnect")]
+pub(crate) fn walletconnect_payment(
+    app: &AppHandle,
+    generation: u64,
+    owner: &str,
+    payment: &crate::chains::OrnPayment,
+) -> Result<()> {
+    let review = Review {
+        to: payment.to.to_string(),
+        amount: money::show(payment.amount.into()),
+        fee: money::show(payment.fee.into()),
+        sequence: payment.sequence.to_string(),
+        balance: Some(money::show(payment.balance)),
+        resume: None,
+    };
+    submit_checked(app.clone(), generation, owner.into(), review, Some(payment.origin()), || payment.check())?;
+    Ok(())
+}
+
 pub(crate) fn submit(task: AppHandle, generation: u64, owner: String, review: Review) -> Result<Receipt> {
+    submit_checked(task, generation, owner, review, None, || Ok(()))
+}
+
+fn submit_checked(
+    task: AppHandle,
+    generation: u64,
+    owner: String,
+    review: Review,
+    origin: Option<&str>,
+    check_request: impl Fn() -> Result<()>,
+) -> Result<Receipt> {
     crate::session(&task).check_payment(generation, &owner)?;
     let profile = current(&task, generation, &owner)?;
     payment_available(&profile.file)?;
@@ -687,6 +747,11 @@ pub(crate) fn submit(task: AppHandle, generation: u64, owner: String, review: Re
         "{action} {} ORN from {sender} to {recipient} with a fee of {} ORN",
         review.amount, review.fee
     );
+    let prompt = match origin {
+        Some(site) => format!("{prompt} at the request of {site}"),
+        None => prompt,
+    };
+    check_request()?;
     #[cfg(not(target_os = "macos"))]
     authenticate(&prompt).map_err(|_| "Payment approval cancelled.")?;
     // The native Windows password field has a short caption. Authentication
@@ -702,6 +767,9 @@ pub(crate) fn submit(task: AppHandle, generation: u64, owner: String, review: Re
     let opened = modified()?;
 
     let (wallet, enrollment) = unlock(&task, generation, &profile, &prompt, true)?;
+    if wallet.address() != profile.address {
+        return Err(CHANGED.into());
+    }
     let mut signing = Signing::Here(wallet);
     let client = profile.client();
     let sent = send::send_order_checked(
@@ -713,6 +781,7 @@ pub(crate) fn submit(task: AppHandle, generation: u64, owner: String, review: Re
         amount,
         Some(review.sequence.parse().map_err(|_| CHANGED)?),
         |status, pending| {
+            check_request()?;
             review.check(status, pending)?;
             if current(&task, generation, &owner)?.file != profile.file || opened != modified()? {
                 return Err(CHANGED.into());

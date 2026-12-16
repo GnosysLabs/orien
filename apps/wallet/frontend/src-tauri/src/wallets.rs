@@ -66,7 +66,10 @@ pub enum Request {
     },
     List,
     OrnApprovalStatus,
-    OrnApproval {
+    // An old ORN-only request must never grant broader signing permission.
+    #[cfg_attr(target_os = "macos", serde(rename = "touch_id_approval"))]
+    #[cfg_attr(not(target_os = "macos"), serde(rename = "orn_approval"))]
+    SigningApproval {
         enabled: bool,
     },
     Quote {
@@ -76,8 +79,7 @@ pub enum Request {
     Confirm {
         address: String,
         account: i64,
-        to: String,
-        payment: Option<String>,
+        challenge: orien_swap::profile::Challenge,
     },
     Unlink {
         address: String,
@@ -134,6 +136,9 @@ fn run(
         if !encrypted(&profile.file)? {
             return Ok(Value::Null);
         }
+        #[cfg(target_os = "macos")]
+        let enabled = payment_auth::touch_id::enabled(&owner, &profile.file)?;
+        #[cfg(not(target_os = "macos"))]
         let enabled = payment_auth::remembered(app, &owner, &profile.file)?;
         let state = crate::session(app);
         state.check_payment(generation, &owner)?;
@@ -141,9 +146,9 @@ fn run(
         let temporary = !enabled && state.payment_unlock.remembers(&owner, &profile.file);
         #[cfg(not(windows))]
         let temporary = false;
-        return Ok(json!({ "windows": cfg!(windows), "enabled": enabled, "temporary": temporary }));
+        return Ok(json!({ "windows": cfg!(windows), "enabled": enabled, "temporary": temporary, "touchId": cfg!(target_os = "macos") }));
     }
-    if let Request::OrnApproval { enabled } = request {
+    if let Request::SigningApproval { enabled } = request {
         payments::manage_approval(app, generation, &profile, enabled)?;
         return Ok(Value::Null);
     }
@@ -202,6 +207,10 @@ fn run(
                 return Err("The wallet changed.".into());
             }
             payments::available(file)?;
+            #[cfg(target_os = "macos")]
+            if !payment_auth::touch_id::forget(address, file) {
+                return Err("Could not remove the Touch ID password. Try again.".into());
+            }
             if !payment_auth::forget(app, address, file) {
                 return Err("Could not remove the saved wallet password. Try again.".into());
             }

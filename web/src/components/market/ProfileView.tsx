@@ -100,9 +100,11 @@ export function ProfileView() {
               {wallets.map(w => <li key={w.address} className={w.solana_devnet ? 'network-wallet-pair flex flex-col items-start gap-1' : ''}>{[
                 { address: w.address, network: 'ORN' as const, href: `/explorer/address/?a=${w.address}` },
                 ...(w.solana_devnet ? [{ address: w.solana_devnet, network: 'SOL' as const, href: `https://explorer.solana.com/address/${w.solana_devnet}?cluster=devnet` }] : []),
+                ...(w.bitcoin ? [{ address: w.bitcoin, network: 'BTC' as const, href: `https://mempool.space/address/${w.bitcoin}` }] : []),
+                ...(w.evm ? [{ address: w.evm, network: 'EVM' as const, href: `https://etherscan.io/address/${w.evm}` }] : []),
               ].map(({address, network, href}) => (
                 <a key={network + address} href={href} title={address} className="inline-flex items-center rounded-xl border border-line px-3 py-1 text-sm text-ink hover:border-pearl">
-                  <WalletNetworkGlyph network={network} />{w.name || 'Wallet'}
+                  {network === 'BTC' || network === 'EVM' ? <span className="me-1.5 text-xs font-bold">{network}</span> : <WalletNetworkGlyph network={network} />}{w.name || 'Wallet'}
                 </a>
               ))}</li>)}
             </ul>

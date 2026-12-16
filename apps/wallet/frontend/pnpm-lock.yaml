@@ -36,6 +36,9 @@ importers:
       '@types/node':
         specifier: '22'
         version: 22.20.8
+      '@walletconnect/sign-client':
+        specifier: 2.26.1
+        version: 2.26.1(typescript@6.0.3)
       jsqr:
         specifier: 1.4.0
         version: 1.4.0

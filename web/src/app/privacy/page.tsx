@@ -87,11 +87,10 @@ export default function PrivacyPage() {
             listings and swap offers, and the Orien address you are paid at. Everyone can see these.
           </li>
           <li>
-            <strong>The wallets you verify.</strong> If you verify a wallet, by sending a tiny amount from it to Orien
-            Network, it shows as yours on your profile, and your name, your picture and the wallet&apos;s name in your
+            <strong>The wallets you verify.</strong> When you link a wallet, its ORN, Solana, Bitcoin and shared EVM
+            addresses appear on your public profile. Your name, your picture and the wallet&apos;s name in your
             Orien Wallet show beside its address in other people&apos;s Orien Wallet, for example when they pay you.
-            Anyone can then see that wallet&apos;s balance and payments are yours. Remove it under Verified wallets to
-            stop it.
+            Anyone can then see that wallet&apos;s balance and payments are yours. Unlink the wallet under Your wallets to remove those addresses from your profile.
           </li>
           <li>
             <strong>Your messages,</strong> so both of you can read them. We do not read them as a matter of course, but we
@@ -106,13 +105,19 @@ export default function PrivacyPage() {
             <strong>Reports you make,</strong> and what we did about them.
           </li>
           <li>
-            <strong>One cookie,</strong> which keeps you signed in. Its contents mean nothing to anyone but our server.
+            <strong>Sign-in cookies.</strong> One keeps you signed in. When you sign in with a linked wallet,
+            a separate cookie ties the request to your browser for up to two minutes.
           </li>
         </ul>
       </Section>
 
       <Section title="Who else sees some of it">
         <ul>
+          <li>
+            <strong>WalletConnect</strong> relays requests between your browser and wallet when you use it.
+            Your browser remembers the connection after you sign out. Each sign-in still requires wallet approval.
+            To end the connection, disconnect ORIEN Network in your wallet.
+          </li>
           <li>
             <strong>Resend</strong> delivers our emails, so it handles your email address and the emails we send you.
           </li>

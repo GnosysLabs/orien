@@ -40,8 +40,8 @@ export function sampleManager(): WalletManager {
   const links: Links = {
     account: 7, name: 'alex_m', picture: null,
     wallets: [
-      { address: 'sample-main-only', name: 'Main wallet', solanaAddress: 'sample-sol-main', bitcoin: 'sample-btc-main', evm: 'sample-evm-main', verified: true, submitted: true },
-      { address: 'sample-savings-only', name: 'Savings', verified: false, submitted: false },
+      { address: 'sample-main-only', name: 'Main wallet', solanaAddress: 'sample-sol-main', bitcoin: 'sample-btc-main', evm: 'sample-evm-main', verified: true },
+      { address: 'sample-savings-only', name: 'Savings', verified: false },
     ],
   };
   return {
@@ -49,7 +49,7 @@ export function sampleManager(): WalletManager {
     async manageOrnApproval() {},
     async add() { return 'sample-new-only'; },
     async list() { return links; },
-    async quote(address) { return { to: address, payment: null, fee: null, total: null, waiting: false }; },
+    async quote(address) { return { challenge: { account: links.account, name: links.name, orn: address, nonce: "preview", expires: 0 } }; },
     async change() {},
   };
 }
