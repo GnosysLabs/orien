@@ -5384,48 +5384,60 @@
   body.iphone-grid #home #asset-devnet-refresh { margin-right:0; }
   body.iphone-grid.at-home :is(#hd-settings,#hd-articles,#go-explorer),
   body.iphone-grid #home :is(#go-contacts,#recent,#solana-recent,.section-head) { display:none !important; }
-  body.iphone-grid main > #home { overflow-y:auto; overscroll-behavior:contain; padding-bottom:calc(18px + var(--safe-bottom)) !important; }
-  /* Let the artwork use only spare height, including the home indicator inset.
-     The minimum is the original bottom padding, so short screens scroll as before. */
-  .home-horizon { display:none; }
-  :is([data-theme="obsidian"],[data-theme="daylight"]) body.iphone-grid main > #home:not(.chain-history) {
-    margin-inline:-16px; padding-inline:16px; padding-bottom:0 !important;
-    --it:16px; --ib:0px; --rb:0px;
+  body.iphone-grid main > #home:not(.chain-history) {
+    overflow-y:auto; overscroll-behavior:contain; padding-bottom:0 !important;
   }
-  :is([data-theme="obsidian"],[data-theme="daylight"]) body.iphone-grid #home:not(.chain-history) > .home-horizon {
-    display:block; flex:1 0 calc(18px + var(--safe-bottom)); max-height:48vw; margin:auto -16px 0;
-    position:relative; pointer-events:none; container:home-horizon / size;
+  /* Keep this row outside the coin scroller. Extra tokens, notices and history
+     can change the content height without displacing the sunrise. */
+  .home-bottom, .home-horizon { display:none; }
+  body.iphone-grid.at-home #home:not([hidden],.chain-history) + .home-bottom {
+    display:grid; position:relative; align-items:center;
+    flex:0 0 max(calc(92px + var(--safe-bottom)), min(19vh, 46vw));
+    padding-bottom:var(--safe-bottom);
   }
-  @container home-horizon (min-height:90px) {
-    .home-horizon::before {
-      content:""; display:block; height:100%;
-      background:linear-gradient(105deg,#a7a8ec,#bdbaff 29%,#f8b9d8 50%,#92befa 69%,#8de2ca);
-      -webkit-mask:url(scenes/orien-horizon.svg) center / 100% 100% no-repeat;
-      mask:url(scenes/orien-horizon.svg) center / 100% 100% no-repeat;
-      opacity:.68;
-    }
-    [data-theme="daylight"] .home-horizon::before {
-      background:linear-gradient(110deg,#7970bf,#a381de 34%,#d777a6 51%,#7185d8 70%,#459fa8);
-      opacity:.62;
-    }
-    /* Anchor the base of the sun (298 in the 512-unit mark) to the lake. */
-    .home-horizon::after {
-      content:""; position:absolute; left:50%; top:54.118%; transform:translate(-50%,-58.203%);
-      width:min(20cqw,48cqh); aspect-ratio:1; background:var(--brand);
-      -webkit-mask:url(mark.svg) center / contain no-repeat;
-      mask:url(mark.svg) center / contain no-repeat;
-    }
+  :is([data-theme="obsidian"],[data-theme="daylight"]) .home-horizon {
+    display:block; position:absolute; inset:0 -16px; pointer-events:none;
+    container-type:size;
   }
-  body.phone.iphone-grid #home .actions.five {
+  .home-horizon::before {
+    content:""; display:block; height:100%;
+    background:linear-gradient(105deg,#a7a8ec,#bdbaff 29%,#f8b9d8 50%,#92befa 69%,#8de2ca);
+    -webkit-mask:url(scenes/orien-horizon.svg) center / 100% 100% no-repeat;
+    mask:url(scenes/orien-horizon.svg) center / 100% 100% no-repeat;
+    opacity:.68;
+  }
+  [data-theme="daylight"] .home-horizon::before {
+    background:linear-gradient(110deg,#7970bf,#a381de 34%,#d777a6 51%,#7185d8 70%,#459fa8);
+    opacity:.62;
+  }
+  /* Anchor the base of the sun (298 in the 512-unit mark) to the lake. */
+  .home-horizon::after {
+    content:""; position:absolute; left:50%; top:54.118%; transform:translate(-50%,-58.203%);
+    width:min(20cqw,48cqh); aspect-ratio:1; background:var(--brand);
+    -webkit-mask:url(mark.svg) center / contain no-repeat;
+    mask:url(mark.svg) center / contain no-repeat;
+  }
+  body.phone.iphone-grid :is(#home,.home-bottom) .actions.five {
     display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); grid-auto-flow:row;
-    gap:clamp(15px,2.6vh,26px) 0; margin:16px -6px 20px;
+    gap:clamp(15px,2.6vh,26px) 0; margin:16px -6px 12px;
   }
   body.phone.iphone-grid #home .actions.five :is(#go-settings-tile,#go-explorer-tile,#go-contacts-tile,#go-articles) { display:flex !important; }
-  body.phone.iphone-grid #home .actions.five .tile {
+  body.phone.iphone-grid :is(#home,.home-bottom) .actions.five .tile {
     min-width:0; gap:8px; padding:0; justify-content:flex-start; color:var(--ink);
     font-size:clamp(11px,3.1vw,13px); line-height:1.2; font-weight:500; letter-spacing:-.02em;
   }
-  body.phone.iphone-grid #home .actions.five .tile .icon { width:clamp(46px,13.5vw,56px); max-width:none; height:auto; position:relative; }
+  body.phone.iphone-grid :is(#home,.home-bottom) .actions.five .tile .icon { width:clamp(46px,13.5vw,56px); max-width:none; height:auto; aspect-ratio:1; flex:none; position:relative; }
+  body.phone.iphone-grid #home + .home-bottom .actions.five { margin-block:0; }
+  /* Make room for the token selector without shrinking the touch targets. */
+  body.iphone-grid #home:has(#chain-tokens:not([hidden])) .card { padding-block:13px; }
+  body.iphone-grid #home #chain-tokens { margin-top:8px; }
+  body.iphone-grid #home:has(#chain-tokens:not([hidden])) .actions.five {
+    row-gap:clamp(10px,1.35vh,16px); margin-block:10px 6px;
+  }
+  body.iphone-grid #home:has(#chain-tokens:not([hidden])) .actions.five .tile { gap:5px; }
+  body.iphone-grid #home:has(#chain-tokens:not([hidden])) .asset-picker { margin-bottom:8px; }
+  .home-bottom #go-rigs { grid-column:4; }
+  .home-bottom .grid-label { text-shadow:0 1px 4px var(--ground); }
   body.phone.iphone-grid #home .actions.five .dot { right:0; top:0; }
   body.iphone-grid .grid-label { display:block; max-width:100%; overflow-wrap:anywhere; }
   body.iphone-grid #go-wc .grid-label { font-size:clamp(10px,3vw,13px); letter-spacing:-.045em; white-space:nowrap; }
@@ -5992,8 +6004,11 @@
         </div>
       </aside>
       </div>
-      <div class="home-horizon" aria-hidden="true"></div>
     </section>
+    <div class="home-bottom">
+      <div class="home-horizon" aria-hidden="true"></div>
+      <div class="actions five"></div>
+    </div>
 
     <!-- Activity -->
     <!-- iPhone: the ways to get ORN, in place of swapping. -->
@@ -7784,22 +7799,30 @@
   if (iphone) {
     const grid = document.querySelector("#home .actions.five");
     for (const id of ["activity", "world", "nexus"]) $("go-" + id).hidden = false;
-    // Keep the original controls, handlers and unread badges. Move network-specific actions
-    // beside the wallet selector so changing assets never rearranges the grid.
-    for (const id of ["staking", "sol-swap"]) {
-      const button = $("go-" + id);
-      button.className = "pill network-action";
-      $("go-rigs").before(button);
-    }
-    for (const id of ["send","receive","activity","wc","messages","market","world","contacts-tile","nexus","explorer-tile","articles","settings-tile"]) {
+    // Move the existing controls so handlers, network availability and badges stay intact.
+    $("go-sol-swap").className = "pill network-action";
+    $("go-rigs").before($("go-sol-swap"));
+    const bottom = document.querySelector(".home-bottom .actions");
+    const rigs = $("go-rigs");
+    rigs.className = "tile";
+    const icon = document.createElement("span");
+    icon.className = "icon pearl";
+    icon.append(rigs.querySelector("svg"));
+    rigs.append(icon);
+    function addShortcut(row, id) {
       const button = $("go-" + id);
       const label = document.createElement("span");
       label.className = "grid-label";
-      label.textContent = button.textContent.trim();
+      label.textContent = button.textContent.trim() || button.getAttribute("aria-label");
       for (const node of [...button.childNodes]) if (node.nodeType === Node.TEXT_NODE) node.remove();
       button.append(label);
-      grid.append(button);
+      row.append(button);
     }
+    for (const id of ["send","receive","activity","wc","messages","market","world","contacts-tile","nexus","explorer-tile","articles","settings-tile"]) {
+      addShortcut(grid, id);
+    }
+    addShortcut(bottom, "staking");
+    addShortcut(bottom, "rigs");
     $("go-world").onclick = openVillage;
     $("go-activity").onclick = () => {
       if (!$("chain-home").hidden) {
@@ -8452,7 +8475,7 @@
   const assetButtons = document.querySelectorAll("[data-wallet-asset]");
   const solanaAssetButtons = document.querySelectorAll("[data-solana-asset]");
   if (phone) {
-    if (iphone) $("go-rigs").before($("asset-devnet-refresh"));
+    if (iphone) $("go-sol-swap").after($("asset-devnet-refresh"));
     else $("solana-all").after($("asset-devnet-refresh"));
   }
   function setAssetMenu(open, refocus = false) {
