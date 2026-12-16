@@ -99,7 +99,7 @@ pub async fn create_first_wallet(
             state.lock();
             state.generation
         };
-        let address = create(&app, &root, name, restore, |pending| {
+        let address = create(&app, &root, name, restore, false, |pending| {
             let state = session(&app);
             if state.open || state.generation != generation {
                 return Err(LOCKED.into());

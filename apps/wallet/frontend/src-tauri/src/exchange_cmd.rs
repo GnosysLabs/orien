@@ -6,7 +6,7 @@
 //! "Find my funds". Everything else (reading the book, stepping orders,
 //! cancelling, returning leftovers from the journal) needs no approval.
 use crate::{
-    approval, authenticate, check_session,
+    approval, check_session,
     exchange::{self, APPROVAL, Env, KeptOrder, Market, NewBuy, OrderRole, OrderStage, View, offers},
     messages::Network,
     money, payment_auth::Remember, payments,
@@ -346,10 +346,21 @@ fn unlocked_in(app: &AppHandle, generation: u64, profile: &Profile, prompt: &str
     Ok((wallet, used))
 }
 
+#[cfg(target_os = "macos")]
+fn unlocked_now(app: &AppHandle, generation: u64, profile: &Profile, prompt: &str, _password: Option<String>) -> Result<(Wallet, Option<Zeroizing<String>>)> {
+    // Use only the native approval prompt on Mac, never a webview password.
+    let opened = payments::mac::open(app, generation, profile, &alert_text(prompt), payments::mac::Purpose::Orn)?;
+    if opened.remember != Remember::Never && let Some(secret) = &opened.password {
+        payments::keep_password(app, generation, &profile.address.to_string(), profile, opened.remember, secret);
+    }
+    Ok((opened.wallet, opened.password))
+}
+
+#[cfg(not(target_os = "macos"))]
 fn unlocked_now(app: &AppHandle, generation: u64, profile: &Profile, prompt: &str, password: Option<String>) -> Result<(Wallet, Option<Zeroizing<String>>)> {
     // In the person's language, as the alerts are (`exchange_alert_language`).
     let prompt = &alert_text(prompt);
-    authenticate(prompt).map_err(|_| "Approval cancelled.".to_string())?;
+    crate::authenticate(prompt).map_err(|_| "Approval cancelled.".to_string())?;
     check_session(app.clone(), generation)?;
     let owner = profile.address.to_string();
     let typed = password.filter(|p| !p.is_empty()).map(Zeroizing::new);

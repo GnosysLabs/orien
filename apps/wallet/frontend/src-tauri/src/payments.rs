@@ -9,9 +9,13 @@ use crate::{
 use orien_ledger::{AccountId, FEES, FORFEITED, Kind, MINT, REWARDS, SignedOrder};
 use orien_net::{
     client::{AccountStatus, Client, Unfinished},
-    keys::{OpenError, Wallet},
+    keys::Wallet,
     unlock::{Signing, session_path},
 };
+#[cfg(not(target_os = "macos"))]
+use orien_net::keys::OpenError;
+#[cfg(target_os = "macos")]
+pub(crate) mod mac;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
@@ -341,8 +345,8 @@ pub(crate) fn record(profile: &Profile, owner: &str, sent: &send::Sent, referenc
     present()
 }
 
-// Callers authenticate the exact action before opening the wallet. Passwords
-// and the choice to remember one stay in native controls, including in Live.
+// On Mac the native password dialog itself can approve the exact action.
+// Keep passwords and enrollment in native controls, including in Live.
 pub(crate) fn open_wallet(
     app: &AppHandle,
     generation: u64,
@@ -400,7 +404,7 @@ pub(crate) fn password_sources(
     } else {
         None
     };
-    let biometric = (biometric::enabled(&profile.file))
+    let biometric = (session.is_none() && device.is_none() && biometric::enabled(&profile.file))
         .then(|| biometric::kept_password(&profile.file).map(Zeroizing::new))
         .flatten();
     Ok(resolve_password(None, session, device, biometric))
@@ -425,6 +429,28 @@ pub(crate) fn keep_password(
 
 type Enrollment = (Remember, Zeroizing<String>);
 
+#[cfg(target_os = "macos")]
+fn unlock(
+    app: &AppHandle,
+    generation: u64,
+    profile: &Profile,
+    prompt: &str,
+    orn_payment: bool,
+) -> Result<(Wallet, Option<Enrollment>)> {
+    let purpose = if orn_payment {
+        crate::session(app).check_payment(generation, &profile.address.to_string())?;
+        mac::Purpose::Orn
+    } else {
+        mac::Purpose::Other
+    };
+    let opened = mac::open(app, generation, profile, prompt, purpose)?;
+    let enrollment = opened.password
+        .filter(|_| opened.remember != Remember::Never)
+        .map(|password| (opened.remember, password));
+    Ok((opened.wallet, enrollment))
+}
+
+#[cfg(not(target_os = "macos"))]
 fn unlock(
     app: &AppHandle,
     generation: u64,
@@ -507,11 +533,16 @@ pub(crate) fn manage_approval(
         #[cfg(all(target_os = "macos", feature = "native-walletconnect"))]
         Approval::WalletConnectSignIn => "ORIEN WalletConnect sign-ins",
     };
-    authenticate(&format!(
-        "{action} the wallet password on this computer for {purpose} from {owner}"
-    ))
-    .map_err(|_| "Cancelled.")?;
-    check()?;
+    let confirm = || -> Result<()> {
+        authenticate(&format!(
+            "{action} the wallet password on this computer for {purpose} from {owner}"
+        ))
+        .map_err(|_| "Cancelled.")?;
+        check()
+    };
+    if !enabled || !cfg!(target_os = "macos") {
+        confirm()?;
+    }
     if !enabled {
         #[cfg(windows)]
         crate::session(app).payment_unlock.clear();
@@ -543,6 +574,9 @@ pub(crate) fn manage_approval(
     }
     drop(wallet);
     check()?;
+    // Confirm enrollment only after validating the password, never before asking for it.
+    #[cfg(target_os = "macos")]
+    confirm()?;
     let saved = match approval {
         Approval::Orn => payment_auth::save(app, &owner, &profile.file, &password),
         #[cfg(all(target_os = "macos", feature = "native-walletconnect"))]
@@ -710,6 +744,7 @@ fn submit_checked(
         None => prompt,
     };
     check_request()?;
+    #[cfg(not(target_os = "macos"))]
     authenticate(&prompt).map_err(|_| "Payment approval cancelled.")?;
     // The native Windows password field has a short caption. Authentication
     // above identifies the validated order even for unsealed wallets.

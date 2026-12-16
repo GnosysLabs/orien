@@ -1,13 +1,14 @@
 //! Mac-only enrollment for the native WalletConnect orien_signIn method.
 //! Neither the ORN payment password nor legacy biometric entries grant access.
 use super::store;
-use orien_net::keys::{OpenError, Wallet};
+use orien_net::keys::Wallet;
 use robius_authentication::{AndroidText, Context, Error, PolicyBuilder, Text, WindowsText};
 use std::{path::Path, sync::mpsc, time::Duration};
 use zeroize::Zeroizing;
 
 type Result<T> = std::result::Result<T, String>;
 const CANCELLED: &str = "Approval cancelled.";
+const STALE: &str = "The saved sign-in password is unavailable or out of date. Turn off Touch ID for WalletConnect sign-ins in Settings and retry.";
 
 fn account(owner: &str, file: &Path) -> String {
     let path = blake3::hash(file.as_os_str().as_encoded_bytes());
@@ -36,9 +37,7 @@ fn outcome(answer: robius_authentication::Result<()>) -> Result<bool> {
             | Error::NotEnrolled
             | Error::BiometryDisconnected
             | Error::NotPaired
-            | Error::Exhausted
-            | Error::UserFallback
-            | Error::Authentication,
+            | Error::UserFallback,
         ) => Ok(false),
         Err(_) => Err(CANCELLED.into()),
     }
@@ -77,7 +76,10 @@ fn approved_password(
     read: impl FnOnce() -> Result<Option<Zeroizing<String>>>,
 ) -> Result<Option<Zeroizing<String>>> {
     if enrolled && approve()? {
-        return read();
+        return read()?
+            .filter(|p| !p.is_empty())
+            .map(Some)
+            .ok_or_else(|| STALE.into());
     }
     Ok(None)
 }
@@ -99,15 +101,12 @@ pub(crate) fn unlock(
     )?;
     check()?;
     if let Some(password) = saved {
-        match Wallet::open(file, Some(&password)) {
-            Ok(wallet) => return Ok(wallet),
-            Err(e)
-                if matches!(
-                    e.downcast_ref::<OpenError>(),
-                    Some(OpenError::WrongPassword)
-                ) => {}
-            Err(_) => return Err("Could not open the selected wallet.".into()),
+        let wallet = Wallet::open(file, Some(&password)).map_err(|_| STALE)?;
+        if !wallet.has_password() || wallet.address().to_string() != owner {
+            return Err("The wallet changed. Review again.".into());
         }
+        check()?;
+        return Ok(wallet);
     }
     let password = Zeroizing::new(
         crate::device::wallet_password(app, format!("Unlock your wallet to {prompt}."))
@@ -143,7 +142,7 @@ mod tests {
                 .unwrap()
                 .is_none()
         );
-        for error in [Error::Unavailable, Error::UserFallback, Error::Exhausted] {
+        for error in [Error::Unavailable, Error::UserFallback] {
             assert!(
                 approved_password(true, || outcome(Err(error)), denied)
                     .unwrap()
@@ -151,17 +150,15 @@ mod tests {
             );
         }
         for error in [
+            Error::Exhausted,
+            Error::Authentication,
             Error::UserCanceled,
             Error::SystemCanceled,
             Error::AppCanceled,
         ] {
             assert!(approved_password(true, || outcome(Err(error)), denied).is_err());
         }
-        assert!(
-            approved_password(true, || outcome(Ok(())), || Ok(None))
-                .unwrap()
-                .is_none()
-        );
+        assert!(approved_password(true, || outcome(Ok(())), || Ok(None)).is_err());
         let saved = approved_password(
             true,
             || outcome(Ok(())),

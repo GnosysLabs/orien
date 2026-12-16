@@ -1,7 +1,9 @@
 //! Only the wallet webview can invoke this command.
 #[path = "../../../src/chains/mod.rs"]
 mod engine;
-use crate::{authenticate, payments, profile::Profile, session};
+#[cfg(not(target_os = "macos"))]
+use crate::authenticate;
+use crate::{payments, profile::Profile, session};
 #[cfg(feature = "native-walletconnect")]
 pub(crate) use engine::OrnPayment;
 pub(crate) use engine::{Request, cache, forget, profile_proof, verified_solana};
@@ -65,6 +67,7 @@ impl engine::Host for Desktop<'_> {
     }
     fn unlock(&self, prompt: &str) -> Result<Wallet> {
         self.check()?;
+        #[cfg(not(target_os = "macos"))]
         authenticate(prompt).map_err(|_| "Approval cancelled.")?;
         self.check()?;
         payments::open_wallet(self.app, self.generation, &self.profile, prompt)

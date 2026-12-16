@@ -21,7 +21,9 @@ The opt-in Cargo feature `native-walletconnect` adds ORIEN connections, website 
 
 ### Try the isolated build
 
-In the Mac test build, Settings → Privacy and security → Touch ID for WalletConnect sign-ins stores a separate Keychain item for the selected wallet. It starts off. Enabling it requires Mac approval and the wallet password once. Each native sign-in then needs a fresh Touch ID approval. With the switch off or Touch ID unavailable, enter the wallet password. Cancel rejects the request. Turning off the switch or forgetting the wallet removes the item. ORN payment settings and EVM signatures are independent.
+In the Mac test build, Settings → Privacy and security → Touch ID for WalletConnect sign-ins stores a separate Keychain item for the selected wallet. It starts off. To enable it, enter the wallet password once and then confirm on your Mac. Each native sign-in then needs a fresh Touch ID approval. With the switch off or Touch ID unavailable, enter the wallet password. Cancel rejects the request. Turning off the switch or forgetting the wallet removes the item. ORN payment settings and EVM signatures are independent.
+
+For ORN requests, the Mac test build uses **Remember wallet password** in the same settings panel. With a saved payment password, approve each payment on the Mac. Otherwise, approve an encrypted wallet’s payment by entering its password directly. If the saved password fails after device approval, that request stops. Check the setting before starting a fresh request.
 
 [Open the hosted sign-in demo](https://orien.network/wallet/connect-demo/). Use the isolated Mac build with a disposable identity. Published wallet builds currently lack this opt-in feature. The demo lives under the persistent wallet directory so regular website deployments leave it in place. Only the generated HTML and hashed JavaScript are served there.
 

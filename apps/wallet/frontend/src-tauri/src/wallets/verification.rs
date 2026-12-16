@@ -208,6 +208,7 @@ pub(super) fn run(
             money::show((amount + fee).into())
         ));
     }
+    #[cfg(not(target_os = "macos"))]
     authenticate(&prompt).map_err(|_| "Cancelled.")?;
     still_current(app, generation, &net)?;
     let modified = || {
