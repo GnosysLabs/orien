@@ -21,12 +21,14 @@ use std::sync::Arc;
 
 const BROWSER: &str = "__Host-orien_wallet_login";
 const LIFETIME: u64 = 120;
+const PREVIEW: &str = "__Host-orien_login_preview";
 const LINK: &str = "Use a wallet verified on exactly one ORIEN account, or sign in with email.";
 const STALE: &str = "This sign-in expired or changed. Start again from the same browser.";
 const INVALID: &str = "Could not verify this wallet signature. Start a new sign-in.";
 
 pub(crate) fn routes() -> Router<Arc<App>> {
     Router::new()
+        .route("/api/market/wallet/sign-in/preview", post(preview))
         .route("/api/market/wallet/sign-in/challenge", post(challenge))
         .route("/api/market/wallet/sign-in/finish", post(finish))
         .layer(DefaultBodyLimit::max(68 * 1024))
@@ -123,12 +125,80 @@ impl Store {
     }
 }
 
-fn browser_request(app: &App, headers: &HeaderMap) -> Result<(), Failure> {
+// Private rollout only. Missing, malformed, rotated or expired configuration
+// disables both the preview and the API, including outstanding challenges.
+// Only the SHA-256 digest of a random invitation lives on the server.
+fn preview_access(app: &App, ticket: &str) -> Result<u64, Failure> {
+    if ticket.len() != 64 || !ticket.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(Failure::NotFound);
+    }
+    let config = std::fs::read_to_string(app.data_dir().join("wallet-signin-preview"))
+        .map_err(|_| Failure::NotFound)?;
+    let (expiry, digest) = config.trim().split_once(' ').ok_or(Failure::NotFound)?;
+    let ttl = expiry
+        .parse::<u64>()
+        .unwrap_or_default()
+        .saturating_sub(now());
+    if ttl == 0
+        || !openssl::memcmp::eq(
+            &openssl::sha::sha256(ticket.as_bytes()),
+            &hex::decode(digest)
+                .ok()
+                .and_then(|v| <[u8; 32]>::try_from(v).ok())
+                .ok_or(Failure::NotFound)?,
+        )
+    {
+        return Err(Failure::NotFound);
+    }
+    Ok(ttl.min(3600))
+}
+
+fn check_origin(app: &App, headers: &HeaderMap) -> Result<(), Failure> {
     if !app.origin().starts_with("https://")
         || headers.get(header::ORIGIN).and_then(|h| h.to_str().ok()) != Some(app.origin())
     {
         return Err(Failure::Forbidden("Open sign-in on ORIEN Network.".into()));
     }
+    Ok(())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Invite {
+    ticket: Option<String>,
+}
+
+async fn preview(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    Json(request): Json<Invite>,
+) -> Result<Response, Failure> {
+    check_origin(&app, &headers)?;
+    let ticket = request
+        .ticket
+        .or_else(|| named_cookie(&headers, PREVIEW))
+        .ok_or(Failure::NotFound)?;
+    let ttl = preview_access(&app, &ticket)?;
+    let cookie = HeaderValue::from_str(&format!(
+        "{PREVIEW}={ticket}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age={ttl}"
+    ))
+    .map_err(|_| Failure::NotFound)?;
+    Ok((
+        [
+            (header::SET_COOKIE, cookie),
+            (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
+        ],
+        Json(json!({ "access": true })),
+    )
+        .into_response())
+}
+
+fn browser_request(app: &App, headers: &HeaderMap) -> Result<(), Failure> {
+    check_origin(app, headers)?;
+    preview_access(
+        app,
+        &named_cookie(headers, PREVIEW).ok_or(Failure::NotFound)?,
+    )?;
     match app.signed_in(headers) {
         Ok(_) => Err(Failure::Refused(
             "Already signed in. Refresh this page.".into(),
@@ -292,6 +362,39 @@ mod tests {
             .unwrap(),
         );
         let begin = json!({"address":address});
+        let file = root.join("wallet-signin-preview");
+        let ticket = "3".repeat(64);
+        let digest = hex::encode(openssl::sha::sha256(ticket.as_bytes()));
+        let invite = json!({"ticket": ticket});
+        assert_eq!(
+            post(&app, "preview", "", SITE, invite.clone()).await.0,
+            StatusCode::NOT_FOUND
+        );
+        std::fs::write(&file, format!("{} {digest}", now() - 1)).unwrap();
+        assert_eq!(
+            post(&app, "preview", "", SITE, invite.clone()).await.0,
+            StatusCode::NOT_FOUND
+        );
+        std::fs::write(&file, format!("{} {digest}", now() + 3600)).unwrap();
+        assert_eq!(
+            post(&app, "preview", "", SITE, json!({"ticket":"4".repeat(64)}))
+                .await
+                .0,
+            StatusCode::NOT_FOUND
+        );
+        assert_eq!(
+            post(&app, "challenge", "", SITE, begin.clone()).await.0,
+            StatusCode::NOT_FOUND
+        );
+        let (status, headers, _) = post(&app, "preview", "", SITE, invite).await;
+        assert_eq!(status, StatusCode::OK);
+        let access = headers[header::SET_COOKIE]
+            .to_str()
+            .unwrap()
+            .split(';')
+            .next()
+            .unwrap();
+
         assert_eq!(
             post(
                 &app,
@@ -304,11 +407,13 @@ mod tests {
             .0,
             StatusCode::FORBIDDEN
         );
-        let (status, headers, challenge) = post(&app, "challenge", "", SITE, begin.clone()).await;
+        let (status, headers, challenge) =
+            post(&app, "challenge", access, SITE, begin.clone()).await;
         assert_eq!(status, StatusCode::OK, "{challenge}");
         let cookie = headers[header::SET_COOKIE].to_str().unwrap();
         assert!(cookie.contains("Secure; HttpOnly; SameSite=Strict"));
-        let cookie = cookie.split(';').next().unwrap();
+        let cookie = format!("{access}; {}", cookie.split(';').next().unwrap());
+        let cookie = cookie.as_str();
         let nonce = challenge["nonce"].as_str().unwrap();
         let signed = |wallet: &mut Wallet, origin: &str, leaf| {
             let proof = wallet
@@ -320,7 +425,11 @@ mod tests {
         let valid = signed(&mut wallet, SITE, 1);
         let mut other = Wallet::from_master(&root.join("other-wallet"), [48; 32], 1).unwrap();
         let wrong_signer = signed(&mut other, SITE, 0);
-        let wrong_browser = format!("{BROWSER}={}", "1".repeat(64));
+        let wrong_browser = format!("{access}; {BROWSER}={}", "1".repeat(64));
+        assert_eq!(
+            post(&app, "finish", "", SITE, valid.clone()).await.0,
+            StatusCode::NOT_FOUND
+        );
         let mut tampered = valid.clone();
         tampered["proof"] = json!("invalid");
         let mut wrong_nonce = valid.clone();
@@ -328,7 +437,7 @@ mod tests {
         let mut wrong_address = valid.clone();
         wrong_address["address"] = json!("c".repeat(64));
         for (browser, answer) in [
-            ("", valid.clone()),
+            (access, valid.clone()),
             (wrong_browser.as_str(), valid.clone()),
             (cookie, wrong_signer),
             (cookie, wrong),
@@ -363,7 +472,15 @@ mod tests {
             StatusCode::BAD_REQUEST
         );
         assert_eq!(
-            post(&app, "challenge", session, SITE, begin).await.0,
+            post(
+                &app,
+                "challenge",
+                &format!("{access}; {session}"),
+                SITE,
+                begin
+            )
+            .await
+            .0,
             StatusCode::BAD_REQUEST
         );
         std::fs::remove_dir_all(root).unwrap();
@@ -401,12 +518,10 @@ mod tests {
             .unwrap();
         store.db.execute(duplicate, params![b, address]).unwrap();
         store.create_proof_table().unwrap();
-        assert!(
-            store
-                .wallet_profiles(std::slice::from_ref(&address), None)
-                .unwrap()
-                .is_empty()
-        );
+        // Preserve both existing links and the public lookup policy. Neither
+        // the payout setting nor the public lookup is a login decision.
+        assert!(store.is_verified_wallet(a, &address).unwrap());
+        assert!(store.is_verified_wallet(b, &address).unwrap());
         assert!(start().is_err());
         assert!(store.finish_login(&browser, &address, &nonce).is_err());
         store.remove_proof(b, &address).unwrap();
