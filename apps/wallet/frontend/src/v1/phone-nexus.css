@@ -8,9 +8,14 @@
   --selected: var(--surface-hover); --danger: var(--bad);
 }
 .phone-nexus .nexus { --pad: 16px; grid-template-rows: 56px minmax(0,1fr); font-size: 14px; }
-.phone-nexus .nexus > header { height: auto; margin: 0; padding: 0 12px 0 4px; gap: 6px; }
+.phone-nexus .nexus > header { height: auto; margin: 0; padding: 0 11px 0 4px; gap: 2px; }
 .phone-nexus .nexus > header h1 { color: var(--ink); font-size: 17px; font-weight: 600; }
-.phone-nexus .nexus > header .action { width: auto; padding-inline: 10px; min-height: 38px; border-radius: 10px; }
+/* A 34px circle inside a 44px touch target. */
+.phone-nexus .board-tool {
+  display: grid; place-items: center; width: 44px; height: 44px;
+  border: 5px solid transparent; border-radius: 50%; background: color-mix(in srgb, var(--ink) 9%, var(--ground)) padding-box; color: var(--ink);
+}
+.phone-nexus .board-done { height: 44px; padding-inline: 6px; font-size: 15px; font-weight: 600; color: var(--accent); }
 .phone-nexus .nexus > main { width: 100%; height: auto; margin: 0; padding: 0; overscroll-behavior: contain; }
 .phone-nexus .nexus .grid { grid-template-columns: minmax(0,1fr); align-content: start; }
 .phone-nexus .nexus .grid .tile {
@@ -36,9 +41,20 @@
 .phone-nexus .nexus footer { padding-block: 18px; }
 .phone-nexus .nexus :is(.action,.on) { min-height: 42px; }
 .phone-nexus .nexus .tools button:not(.icon) { min-height: 38px; }
-.phone-nexus .nexus .catalog .tools { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; }
-.phone-nexus .nexus .catalog .tools button { text-align: center; padding-inline: 2px; }
-.phone-nexus .nexus .catalog .tools .search { grid-column: 1 / -1; width: 100%; margin-top: 6px; }
+.phone-nexus .nexus .catalog .tools { padding-bottom: 6px; }
+.phone-nexus .nexus .catalog .search { order: -1; width: 100%; border-radius: 12px; }
+.phone-nexus .nexus .catalog .categories {
+  display: flex; flex: 1 0 100%; min-width: 0; gap: 4px; overflow-x: auto; overscroll-behavior-x: contain;
+  margin-inline: calc(-1 * var(--pad)); padding-inline: var(--pad);
+  mask-image: linear-gradient(to right, transparent, black var(--pad), black calc(100% - var(--pad)), transparent);
+}
+.phone-nexus .nexus .catalog .categories button {
+  flex: none; display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 12px;
+  border-block: 5px solid transparent; border-radius: 24px; white-space: nowrap; font-size: 14px;
+}
+.phone-nexus .nexus .catalog .categories button[aria-pressed="true"] {
+  color: var(--ground); background: var(--ink) padding-box;
+}
 .phone-nexus .nexus .detail .city-head .actions { flex-basis: auto; }
 .phone-nexus .nexus .detail .watch .line, .phone-nexus .nexus .notice { flex-wrap: wrap; }
 .phone-nexus .nexus .line > div { min-width: 0; overflow-wrap: anywhere; }

@@ -235,8 +235,12 @@
     {/if}
     <div class="drag" data-tauri-drag-region></div>
     {#if exit && !settings.hidden && screen === 'board'}
-      <button class="action" onclick={() => editing = !editing}>{editing ? 'Done' : 'Edit'}</button>
-      {#if !editing}<button class="action primary" onclick={() => go('add')}><Plus size={15}/>Add tracker</button>{/if}
+      {#if editing}
+        <button class="board-done" onclick={() => editing = false}>Done</button>
+      {:else}
+        <button class="board-tool" aria-label="Edit board" onclick={() => editing = true}><Pencil size={17}/></button>
+        <button class="board-tool" aria-label="Add tracker" onclick={() => go('add')}><Plus size={22}/></button>
+      {/if}
     {:else if !exit && !settings.hidden && (screen === 'board' || screen === 'add')}
       <small class="count">{board.tiles.length} {board.tiles.length === 1 ? 'tracker' : 'trackers'}</small>
       <button class="action" onclick={() => { const edit = !editing; home(); editing = edit; }}>{#if editing}<Check size={15}/>Done{:else}<Pencil size={14}/>Edit board{/if}</button>
@@ -289,7 +293,14 @@
       {:else if screen === 'add'}
         <div class="catalog">
           <div class="tools">
-            {#each categories as name}<button aria-pressed={family===name} class:chosen={family===name} onclick={() => family=name}>{name}</button>{/each}
+            <div class="categories" role="group" aria-label="Tracker categories">
+              {#each categories as name}
+                <button aria-pressed={family===name} class:chosen={family===name} onclick={event => {
+                  family = name;
+                  if (exit) event.currentTarget.scrollIntoView({block:'nearest', inline:'center'});
+                }}>{name}</button>
+              {/each}
+            </div>
             <label class="search"><Search size={15}/><input type="search" aria-label="Search trackers" placeholder="Search trackers" bind:value={query}/></label>
           </div>
           {#each filtered as tile}

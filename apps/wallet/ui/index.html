@@ -1097,7 +1097,7 @@
   /* Staking: ORN behind validators, the validators to choose from, and
      for someone who runs one, how theirs stands. */
   /* Use the ORN staking slot for the Solana pair on phones. */
-  #home.asset-devnet #go-staking { display: none; }
+  body:not(.iphone-grid) #home.asset-devnet #go-staking { display: none; }
   body.phone #home.asset-devnet .actions.five { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
   body.phone #home.asset-devnet .actions.five .tile .icon { width: min(13vw, 50px); height: min(13vw, 50px); }
   body:not(.staking-open) #go-staking { display: none !important; }
@@ -4630,8 +4630,8 @@
   .off-tag svg { flex: none; }
   .face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   body.phone .tx .face { width: 36px; height: 36px; }
-  .chosen { align-items: center; }
-  .chosen .face { width: 22px; height: 22px; font-size: 10.5px; }
+  .chosen-recipient { align-items: center; }
+  .chosen-recipient .face { width: 22px; height: 22px; font-size: 10.5px; }
   .ct-hero { display: flex; flex-direction: column; align-items: center; margin: 4px 0 26px; }
   .ct-hero .ct-face { width: 84px; height: 84px; font-size: 32px; font-family: "Jost", sans-serif; font-weight: 700; }
   .ct-hero .ct-face:not(:has(img)) { background: var(--pearl); background-size: 300% 100%; animation: drift 24s linear infinite; color: var(--pearl-ink);
@@ -4974,11 +4974,11 @@
   #network-results .sub { overflow-wrap: anywhere; white-space: normal; }
   #network-results .title { white-space: normal; overflow-wrap: anywhere; }
   /* The recipient, once chosen: their name, or the address's two ends. */
-  .chosen { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; overflow: hidden; white-space: nowrap; }
-  .chosen .who { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
-  .chosen .addr { font: 12.5px ui-monospace, "SF Mono", monospace; color: var(--faint); }
-  .chosen .addr.solo { color: var(--ink); }
-  body.phone .chosen .addr { font-size: 15px; }
+  .chosen-recipient { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; overflow: hidden; white-space: nowrap; }
+  .chosen-recipient .who { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+  .chosen-recipient .addr { font: 12.5px ui-monospace, "SF Mono", monospace; color: var(--faint); }
+  .chosen-recipient .addr.solo { color: var(--ink); }
+  body.phone .chosen-recipient .addr { font-size: 15px; }
   .suggest .tx { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   @media (hover: hover) { .suggest .tx:hover, .suggest .tx:active { background: rgba(var(--tint), 0.031); } }
   .suggest .avatar.mine { background: var(--surface-hover); color: var(--ink); }
@@ -5387,16 +5387,32 @@
   body.iphone-grid main > #home:not(.chain-history) {
     overflow-y:auto; overscroll-behavior:contain; padding-bottom:0 !important;
   }
-  /* Keep this row outside the coin scroller. Extra tokens, notices and history
-     can change the content height without displacing the sunrise. */
+  /* The coin strip and shortcuts scroll independently. Both app pages take
+     the taller grid's height, so a swipe never moves the rest of Home. */
+  .shortcut-pages {
+    display:flex; margin-inline:-6px; overflow-x:auto; overflow-y:hidden;
+    scroll-snap-type:x mandatory; overscroll-behavior-x:contain; scrollbar-width:none;
+  }
+  .shortcut-pages::-webkit-scrollbar { display:none; }
+  /* The indicator and sunrise sit outside both scrollers. */
   .home-bottom, .home-horizon { display:none; }
   body.iphone-grid.at-home #home:not([hidden],.chain-history) + .home-bottom {
-    display:grid; position:relative; align-items:center;
+    display:flex; position:relative; justify-content:center; align-items:flex-start;
     flex:0 0 max(calc(92px + var(--safe-bottom)), min(19vh, 46vw));
-    padding-bottom:var(--safe-bottom);
   }
+  .shortcut-dots { display:flex; position:relative; margin-top:-4px; }
+  .shortcut-dots button {
+    display:grid; place-items:center; width:44px; height:44px; padding:0; border:0;
+    background:transparent; color:var(--ink);
+  }
+  .shortcut-dots button::before {
+    content:""; width:7px; height:7px; border-radius:50%; background:currentColor;
+    transform:translateX(14px); opacity:.25;
+  }
+  .shortcut-dots button:last-child::before { transform:translateX(-14px); }
+  .shortcut-dots button[aria-current="page"]::before { opacity:.9; }
   :is([data-theme="obsidian"],[data-theme="daylight"]) .home-horizon {
-    display:block; position:absolute; inset:0 -16px; pointer-events:none;
+    display:block; position:absolute; inset:16px -16px 0; pointer-events:none;
     container-type:size;
   }
   .home-horizon::before {
@@ -5417,27 +5433,25 @@
     -webkit-mask:url(mark.svg) center / contain no-repeat;
     mask:url(mark.svg) center / contain no-repeat;
   }
-  body.phone.iphone-grid :is(#home,.home-bottom) .actions.five {
+  body.phone.iphone-grid #home .actions.five {
     display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); grid-auto-flow:row;
-    gap:clamp(15px,2.6vh,26px) 0; margin:16px -6px 12px;
+    flex:0 0 100%; min-width:0; align-content:start; scroll-snap-align:start;
+    gap:clamp(15px,2.6vh,26px) 0; margin:0; padding-block:16px 12px;
   }
   body.phone.iphone-grid #home .actions.five :is(#go-settings-tile,#go-explorer-tile,#go-contacts-tile,#go-articles) { display:flex !important; }
-  body.phone.iphone-grid :is(#home,.home-bottom) .actions.five .tile {
+  body.phone.iphone-grid #home .actions.five .tile {
     min-width:0; gap:8px; padding:0; justify-content:flex-start; color:var(--ink);
     font-size:clamp(11px,3.1vw,13px); line-height:1.2; font-weight:500; letter-spacing:-.02em;
   }
-  body.phone.iphone-grid :is(#home,.home-bottom) .actions.five .tile .icon { width:clamp(46px,13.5vw,56px); max-width:none; height:auto; aspect-ratio:1; flex:none; position:relative; }
-  body.phone.iphone-grid #home + .home-bottom .actions.five { margin-block:0; }
+  body.phone.iphone-grid #home .actions.five .tile .icon { width:clamp(46px,13.5vw,56px); max-width:none; height:auto; aspect-ratio:1; flex:none; position:relative; }
   /* Make room for the token selector without shrinking the touch targets. */
   body.iphone-grid #home:has(#chain-tokens:not([hidden])) .card { padding-block:13px; }
   body.iphone-grid #home #chain-tokens { margin-top:8px; }
   body.iphone-grid #home:has(#chain-tokens:not([hidden])) .actions.five {
-    row-gap:clamp(10px,1.35vh,16px); margin-block:10px 6px;
+    row-gap:clamp(10px,1.35vh,16px); padding-block:10px 6px;
   }
   body.iphone-grid #home:has(#chain-tokens:not([hidden])) .actions.five .tile { gap:5px; }
   body.iphone-grid #home:has(#chain-tokens:not([hidden])) .asset-picker { margin-bottom:8px; }
-  .home-bottom #go-rigs { grid-column:4; }
-  .home-bottom .grid-label { text-shadow:0 1px 4px var(--ground); }
   body.phone.iphone-grid #home .actions.five .dot { right:0; top:0; }
   body.iphone-grid .grid-label { display:block; max-width:100%; overflow-wrap:anywhere; }
   body.iphone-grid #go-wc .grid-label { font-size:clamp(10px,3vw,13px); letter-spacing:-.045em; white-space:nowrap; }
@@ -6007,7 +6021,10 @@
     </section>
     <div class="home-bottom">
       <div class="home-horizon" aria-hidden="true"></div>
-      <div class="actions five"></div>
+      <div class="shortcut-dots" role="group" aria-label="Shortcut pages">
+        <button type="button" aria-label="Shortcuts page 1 of 2" aria-current="page"></button>
+        <button type="button" aria-label="Shortcuts page 2 of 2"></button>
+      </div>
     </div>
 
     <!-- Activity -->
@@ -6483,7 +6500,7 @@
         <label for="to">To</label>
         <div class="box">
           <input id="to" placeholder="Name or address" spellcheck="false" autocomplete="off">
-          <div class="chosen" id="to-chosen" hidden></div>
+          <div class="chosen-recipient" id="to-chosen" hidden></div>
           <button class="chip" id="paste" type="button">Paste</button>
           <button class="chip scan-chip" id="scan-to" type="button" aria-label="Scan a QR code" title="Scan a QR code"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg></button>
         </div>
@@ -6562,7 +6579,7 @@
           <label for="sol-send-to">To</label>
           <div class="box">
             <input id="sol-send-to" placeholder="Name or Solana address" spellcheck="false" autocomplete="off" autocapitalize="none" required>
-            <div class="chosen" id="sol-to-chosen" hidden></div>
+            <div class="chosen-recipient" id="sol-to-chosen" hidden></div>
             <button class="chip" id="sol-send-paste" type="button">Paste</button>
             <button class="chip scan-chip" id="sol-send-scan" type="button" aria-label="Scan a QR code" title="Scan a QR code"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg></button>
           </div>
@@ -7802,7 +7819,12 @@
     // Move the existing controls so handlers, network availability and badges stay intact.
     $("go-sol-swap").className = "pill network-action";
     $("go-rigs").before($("go-sol-swap"));
-    const bottom = document.querySelector(".home-bottom .actions");
+    const pages = document.createElement("div");
+    pages.className = "shortcut-pages";
+    const more = document.createElement("div");
+    more.className = "actions five";
+    grid.before(pages);
+    pages.append(grid, more);
     const rigs = $("go-rigs");
     rigs.className = "tile";
     const icon = document.createElement("span");
@@ -7821,8 +7843,26 @@
     for (const id of ["send","receive","activity","wc","messages","market","world","contacts-tile","nexus","explorer-tile","articles","settings-tile"]) {
       addShortcut(grid, id);
     }
-    addShortcut(bottom, "staking");
-    addShortcut(bottom, "rigs");
+    addShortcut(more, "staking");
+    addShortcut(more, "rigs");
+
+    const dots = document.querySelectorAll(".shortcut-dots button");
+    let selected = 0;
+    dots.forEach((dot, index) => {
+      dot.onclick = () => pages.scrollTo({
+        left: index * pages.clientWidth,
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      });
+    });
+    pages.addEventListener("scroll", () => {
+      if (!pages.clientWidth) return;
+      const index = pages.scrollLeft >= pages.clientWidth / 2 ? 1 : 0;
+      if (index === selected) return;
+      dots[selected].removeAttribute("aria-current");
+      dots[index].setAttribute("aria-current", "page");
+      selected = index;
+      feel("selection");
+    }, { passive:true });
     $("go-world").onclick = openVillage;
     $("go-activity").onclick = () => {
       if (!$("chain-home").hidden) {
@@ -7883,7 +7923,7 @@
     document.addEventListener("click", (event) => {
       const el = event.target.closest("button, a, label, input[type=checkbox], input[type=radio], select, [data-back], [onclick]") ||
         [...event.composedPath()].find((n) => n instanceof Element && getComputedStyle(n).cursor === "pointer");
-      if (!el || el.disabled) return;
+      if (!el || el.disabled || el.closest(".shortcut-dots")) return;
       if (el.matches(".tab, input[type=checkbox], input[type=radio], label")) feel("select");
       else feel("light");
     }, true);
