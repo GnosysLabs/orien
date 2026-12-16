@@ -26,6 +26,20 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-12-16',
+    products: ['wallet'],
+    version: '2.0.9',
+    title: 'Orien Wallet 2.0.9 for Windows, Mac, Linux and Android',
+    changes: [
+      'Link a wallet once to receive payments by Orien name on every supported network. Use Finish linking for an existing link without another ORN payment.',
+      'Review the network and receiving address before sending. Wallet checks the destination again before submitting a payment.',
+      'Keep verified receiving addresses between sessions. Existing wallets may need one verification after updating.',
+      'Search group messages and translations alongside usernames.',
+      'On desktop, find the profile menu in the banner and let signed updates install after ten minutes of inactivity.',
+      'On phones, find Portfolio at the end of the network row and see more space below View all in Activity.',
+    ],
+  },
+  {
     date: '2026-12-15',
     products: ['wallet'],
     version: '2.0.8',
