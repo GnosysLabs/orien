@@ -3,7 +3,7 @@
 </script>
 
 <script lang="ts">
-  import { onMount, untrack, type Snippet } from 'svelte';
+  import { onMount, tick, untrack, type Snippet } from 'svelte';
   import Dashboard from '@lucide/svelte/icons/layout-dashboard';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import ArrowRight from '@lucide/svelte/icons/arrow-right';
@@ -52,19 +52,32 @@
   const chronological = (a:Story,b:Story) => Date.parse(b.date) - Date.parse(a.date);
   const crypto = $derived([...(feeds.bitcoin?.data ?? []), ...(feeds.ethereum?.data ?? [])].sort(chronological));
   const news = $derived([...articles,...__NEXUS_RELEASES__.map(e => ({...e,url:'https://orien.network/changelog/'}))].sort(chronological));
+  // Start with two large trackers. Subsequent rows share their space
+  // between up to three trackers, including a partially filled last row.
+  function span(index:number, count:number) {
+    if (index < 2) return count === 1 ? 12 : 6;
+    const rowStart = index - (index - 2) % 3;
+    return 12 / Math.min(3, count - rowStart);
+  }
+
+  let boardScroll = 0;
   function go(next:typeof screen) {
+    if (screen === 'board') boardScroll = scroller?.scrollTop ?? 0;
     editing = false;
     screen = next;
     query = '';
     family = 'All';
-    scroller?.scrollTo(0,0);
+    void tick().then(() => scroller?.scrollTo(0, next === 'board' ? boardScroll : 0));
   }
   export function home() { go('board'); }
-  function add(tile:Tile) {
-    if (board.tiles.length < 6 && !board.tiles.includes(tile)) {
-      session.update({tiles:[...board.tiles,tile]});
-      home();
-    }
+  async function add(tile:Tile) {
+    if (board.tiles.includes(tile)) return;
+    session.update({tiles:[...board.tiles,tile]});
+    home();
+    await tick();
+    const added = scroller?.querySelector<HTMLElement>('.tile:last-child');
+    added?.querySelector('button')?.focus({preventScroll:true});
+    added?.scrollIntoView({block:'nearest'});
   }
   function reorder(from:number,to:number) {
     session.update({tiles:move(board.tiles,from,to)});
@@ -157,7 +170,7 @@
     <ChevronRight size={13}/><b>{screen === 'board' ? 'My board' : screen === 'add' ? 'Add tracker' : trackers[screen][0]}</b>
     <div class="drag" data-tauri-drag-region></div>
     {#if !settings.hidden && (screen === 'board' || screen === 'add')}
-      <small>{board.tiles.length} of 6 tiles</small>
+      <small>{board.tiles.length} {board.tiles.length === 1 ? 'tracker' : 'trackers'}</small>
       <button class="action" onclick={() => { const edit = !editing; home(); editing = edit; }}><Pencil size={13}/>{editing ? 'Done' : 'Edit board'}</button>
       {#if screen === 'board' && !editing}<button class="primary" onclick={() => go('add')}><Plus size={14}/>Add tracker</button>{/if}
     {/if}
@@ -176,7 +189,7 @@
         <div class="grid">
           {#each board.tiles as tile, i (tile)}
             <section class="tile" class:editing class:dragging={dragged === i}
-              style:--span={i < 2 ? (board.tiles.length === 1 ? 12 : 6) : i === 5 ? 12 : 12/Math.min(3,board.tiles.length - 2)}
+              style:--span={span(i,board.tiles.length)}
               draggable={editing && i > 0} aria-label={trackers[tile][0]}
               ondragstart={e => { dragged = i; e.dataTransfer?.setData('text/plain',tile); }}
               ondragend={() => dragged = -1}
@@ -204,7 +217,6 @@
         </div>
       {:else if screen === 'add'}
         <div class="catalog">
-          {#if board.tiles.length >= 6}<div class="notice">All six tiles are in use. Remove a tracker in Edit board to make room.</div>{/if}
           <div class="tools">
             {#each categories as name}<button class:chosen={family===name} onclick={() => family=name}>{name}</button>{/each}
             <input aria-label="Search trackers" placeholder="Search trackers" bind:value={query}/>
@@ -216,7 +228,7 @@
               {#if board.tiles.includes(tile)}
                 <button class="on" onclick={() => go(tile)}>On board <ChevronRight size={13}/></button>
               {:else}
-                <button class="action" aria-label={'Add ' + trackers[tile][0]} disabled={board.tiles.length>=6} onclick={() => add(tile)}><Plus size={14}/> Add</button>
+                <button class="action" aria-label={'Add ' + trackers[tile][0]} onclick={() => add(tile)}><Plus size={14}/> Add</button>
               {/if}
             </div>
           {:else}<p>No trackers match your search.</p>{/each}
