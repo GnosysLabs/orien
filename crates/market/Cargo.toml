@@ -30,6 +30,8 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 base64 = "0.22"
 borsh.workspace = true
 ureq = { version = "3", features = ["json"] }
+httpdate = "1"
+roxmltree = "0.21"
 tower-http = { version = "0.6", features = ["fs"] }
 # Articles are written in Markdown; the pages and the app get its HTML.
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }

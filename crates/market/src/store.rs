@@ -339,6 +339,9 @@ impl Store {
         store.create_push_tables()?;
         store.create_account_wallet_table()?;
         store.create_proof_table()?;
+        store.db.execute_batch("CREATE TABLE IF NOT EXISTS nexus_boards (
+            account INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+            revision INTEGER NOT NULL, board TEXT NOT NULL);")?;
         store.create_wallet_signins()?;
         store.create_validator_pages()?;
         store.create_sol_links()?;

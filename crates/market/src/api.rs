@@ -650,6 +650,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/listings/{id}", get(listing).put(edit_listing))
         .route("/api/market/listings/{id}/open", post(open_listing))
         .merge(crate::oidc::routes())
+        .merge(crate::nexus::routes())
         .merge(crate::wallet_signin::routes())
         .merge(crate::community::routes())
         .merge(crate::social::routes())
