@@ -568,8 +568,10 @@
     {/if}
     <div class="spacer" data-tauri-drag-region></div>
     {@render banner?.()}
-    <button class="icon explorer" disabled={sending} title={t('Explorer')} aria-label={t('Explorer')}
-      onclick={() => open('Explorer')}><Telescope size={17}/></button>
+    {#if phone}
+      <button class="icon explorer" disabled={sending} title={t('Explorer')} aria-label={t('Explorer')}
+        onclick={() => open('Explorer')}><Telescope size={17}/></button>
+    {/if}
     {#if controls?.community && viewer}
       {#key viewer}
         <Notices client={network!} {viewer} picture={profiles.picture} disabled={sending}

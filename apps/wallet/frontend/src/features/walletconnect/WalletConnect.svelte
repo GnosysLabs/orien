@@ -8,6 +8,8 @@
   import { authorized, expired, namespaces, pairing, site, switchTarget, unsupported } from './protocol.ts';
   import license from './LICENSE.md?raw';
   import ConnectMark from './Mark.svelte';
+  import FileText from '@lucide/svelte/icons/file-text';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Scan from '@lucide/svelte/icons/scan-qr-code';
   import X from '@lucide/svelte/icons/x';
 
@@ -359,7 +361,13 @@
           })}>Disconnect</button>
         </article>
       {/each}
-      <details><summary>WalletConnect license</summary><small>Portions © 2025 Reown, Inc. All Rights Reserved</small><pre>{license}</pre></details>
+      <details class="wc-license">
+        <summary><FileText size={17}/>WalletConnect license<ChevronDown size={16}/></summary>
+        <small>Portions © 2025 Reown, Inc. All Rights Reserved</small>
+        {#each license.trim().split(/\n\s*\n/) as paragraph}
+          <p>{#each paragraph.replaceAll('\\.', '.').split('**') as part, i}{#if i % 2}<strong>{part}</strong>{:else}{part}{/if}{/each}</p>
+        {/each}
+      </details>
     {:else if busy}<p>Connecting…</p>
     {:else}<button onclick={() => manage()}>Retry</button>{/if}
   </section>
@@ -385,8 +393,15 @@
   .wc-sheet h2 { font:bold 19px/1.25 system-ui; margin:22px 0 10px; letter-spacing:-.4px; }
   .wc-sheet h2:first-child { margin-top:0; }
   .wc-sheet p { color:#c6ceda; font-size:14px; line-height:1.5; margin:8px 0 14px; }
-  .wc-sheet small, .wc-sheet summary { display:block; color:#a9b7ca; font-size:13px; margin:12px 0 4px; }
-  .wc-sheet summary { cursor:pointer; }
+  .wc-sheet small { display:block; color:#a9b7ca; font-size:13px; margin:12px 0 4px; }
+  .wc-license summary { display:flex; align-items:center; gap:9px; padding:0 13px; min-height:44px; border-radius:13px; cursor:pointer; background:#222832; border:1px solid #ffffff16; color:#d8e4f5; font:550 14px/1.3 system-ui; }
+  .wc-license summary::-webkit-details-marker { display:none; }
+  .wc-license summary:is(:hover,:focus-visible) { background:#303743; }
+  .wc-license summary :global(svg:first-child) { color:#65afff; }
+  .wc-license summary :global(svg:last-child) { margin-left:auto; color:#a9b7ca; }
+  .wc-license[open] summary :global(svg:last-child) { transform:rotate(180deg); }
+  .wc-sheet .wc-license p { font-size:13px; user-select:text; }
+  .wc-license strong { color:#f4f6fb; }
   .wc-sheet :is(pre,code) { display:block; color:#edf2fb; font:13px/1.5 ui-monospace,monospace; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; direction:ltr; }
   .wc-sheet pre,.wc-sheet .wc-warning,.wc-sheet article { background:#101319; border-radius:12px; padding:12px; margin:10px 0; }
   .wc-sheet .wc-warning { color:#ffce8b; background:#fba82914; }
@@ -397,5 +412,6 @@
   .wc-sheet button.wc-primary { background:#439cff; color:#061427; }
   .wc-sheet button.wc-close { margin-left:auto; border-radius:50%; padding:0; width:32px; min-height:32px; }
   .wc-sheet .wc-row,.wc-sheet article button,.wc-sheet input+button { margin-top:10px; }
-  .wc-sheet .wc-row button { width:auto; margin:0; }
+  .wc-sheet .wc-row input { flex:1 1 0; }
+  .wc-sheet .wc-row button { flex:none; width:auto; white-space:nowrap; margin:0; }
 </style>
