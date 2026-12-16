@@ -4,7 +4,7 @@ export const trackers = {
   top: ['Top coins', 'Markets', 'CoinLore', 'Top 100 by market cap'],
   alerts: ['Price alerts', 'Markets', 'CoinLore', 'Up to three desktop price alerts'],
   network: ['Network', 'ORIEN', 'Explorer', 'Hashrate, miners, validators and epoch'],
-  mining: ['My mining', 'ORIEN', 'Wallet miner', 'Speed, shares and mining rewards'],
+  mining: ['My mining', 'ORIEN', 'Wallet miner', 'Rigs, hashrate and mining rewards'],
   staking: ['Staking', 'ORIEN', 'Explorer', 'Your stake and the next epoch'],
   rays: ['Rays', 'ORIEN', 'Community', 'Balance, streak and pending Rays'],
   weather: ['Weather', 'Weather', 'MET Norway', 'Hourly and seven-day forecasts for two cities'],

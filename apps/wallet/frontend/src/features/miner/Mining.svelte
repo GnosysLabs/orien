@@ -77,6 +77,8 @@
     } finally { if (id === serial) loading = false; }
   }
 
+  export function showRigs() { machines = true; }
+
   export function refresh() {
     void miner?.refresh();
     if (machines && !settings.hidden) void miner?.loadRigs();

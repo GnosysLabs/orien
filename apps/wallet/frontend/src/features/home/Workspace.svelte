@@ -525,7 +525,8 @@
     <div class="page" inert={overlay}>
       {#if page === 'Nexus' && nexus}
         {#key nexus}
-          <Nexus bind:this={nexusPage} session={nexus} {menu} {banner} {snapshot} {miner} {controls} {open} exchange={exchangeSession}/>
+          <Nexus bind:this={nexusPage} session={nexus} {menu} {banner} {snapshot} {miner} {controls} {open} exchange={exchangeSession}
+            manageRigs={async () => { open('Mining'); await tick(); mining?.showRigs(); }}/>
         {/key}
       {:else if page === 'WalletConnect'}
         {#if wc}

@@ -5,13 +5,13 @@
   container-type: inline-size; font-size: 13px; font-variant-numeric: tabular-nums;
   color: var(--ink); overflow-wrap: normal;
 }
-.nexus header, .nexus h1, .nexus .title, .nexus .moves, .nexus .tools, .nexus .lead,
+.nexus > header, .nexus h1, .nexus .title, .nexus .moves, .nexus .tools, .nexus .lead,
 .nexus .line, .nexus footer, .nexus .notice { display: flex; align-items: center; gap: 10px; }
-.nexus header { padding: 0 20px 0 var(--traffic, 26px); border-bottom: 1px solid var(--stroke); color: var(--dim); white-space: nowrap; }
+.nexus > header { padding: 0 20px 0 var(--traffic, 26px); border-bottom: 1px solid var(--stroke); color: var(--dim); white-space: nowrap; }
 .nexus .drag { flex: 1; align-self: stretch; }
 .nexus h1, .nexus b, .nexus strong { font-size: inherit; font-weight: 550; color: var(--ink); }
-.nexus header h1 { color: var(--quiet); font-weight: 500; gap: 8px; }
-.nexus header .count { margin-right: 5px; }
+.nexus > header h1 { color: var(--quiet); font-weight: 500; gap: 8px; }
+.nexus > header .count { margin-right: 5px; }
 .nexus small, .nexus p, .nexus footer, .nexus .notice { font-size: 12px; font-weight: 420; color: var(--dim); }
 .nexus p { line-height: 1.65; margin: 18px 0; }
 .nexus .gain { color: var(--good); }
@@ -63,7 +63,6 @@
 .nexus .pairs b { font-size: 17px; letter-spacing: -.025em; }
 .nexus .tile-body > .facts, .nexus .tile-body > .mining-controls { margin-top: auto; }
 .nexus .tile-body > .facts:only-child { flex: 1; margin-top: 0; align-content: space-around; }
-.nexus .tile-body > .forecast { flex: 1; }
 .nexus .tile-body > .story { flex: 1; justify-content: center; }
 .nexus .tile-body > .stake { margin-block: auto; }
 .nexus .tile-body > .quotes { padding-top: 8px; }
@@ -133,11 +132,11 @@
 @container (max-width: 955px) {
   .nexus .tile { grid-column: span 6; }
   .nexus .tile:last-child:nth-child(odd) { grid-column: span 12; }
-  .nexus header .count { display: none; }
+  .nexus > header .count { display: none; }
 }
 @container (max-width: 745px) {
   .nexus .tile { grid-column: span 12; }
-  .nexus header { gap: 6px; }
+  .nexus > header { gap: 6px; }
   .nexus .catalog .line { grid-template-columns: 22px 1fr 106px; }
   .nexus .catalog .line > small { display: none; }
 }

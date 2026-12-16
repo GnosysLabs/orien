@@ -45,10 +45,10 @@
   import Orien from './Orien.svelte';
   import './nexus.css';
 
-  let { session, menu, banner, snapshot, controls, exchange, miner, open }: {
+  let { session, menu, banner, snapshot, controls, exchange, miner, open, manageRigs }: {
     session:NexusSession; menu:Snippet; banner?:Snippet<[boolean?, boolean?]>;
     snapshot:Snapshot; controls?:WalletControls; exchange?:ExchangeSession; miner?:MiningSession;
-    open:(d:Destination) => void;
+    open:(d:Destination) => void; manageRigs:() => void;
   } = $props();
   const { settings } = display();
   let screen = $state<Tile | 'add' | 'board'>('board');
@@ -203,7 +203,7 @@
       {/each}
     {/if}
   {:else}
-    <Orien kind={tile} {now} {full} {overview} {snapshot} {miner} {rays} {open} signedIn={!!session.viewer}/>
+    <Orien kind={tile} {now} {full} {overview} {snapshot} {miner} {rays} {open} {manageRigs} signedIn={!!session.viewer}/>
   {/if}
 {/snippet}
 

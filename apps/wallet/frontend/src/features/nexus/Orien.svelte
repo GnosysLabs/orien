@@ -8,16 +8,17 @@
   import type { MiningSession } from '../miner/session.svelte.ts';
   import Play from '@lucide/svelte/icons/play';
   import Square from '@lucide/svelte/icons/square';
+  import MiningDetail from './MiningDetail.svelte';
   import Spark from './Spark.svelte';
 
-  let { kind, full, now, overview, snapshot, miner, rays, open, signedIn }: {
+  let { kind, full, now, overview, snapshot, miner, rays, open, manageRigs, signedIn }: {
     kind:'network' | 'mining' | 'staking' | 'rays'; full:boolean; now:number;
     overview?: Overview; snapshot:Snapshot; miner?: MiningSession; rays?: Rays;
-    open:(d:Destination) => void; signedIn:boolean;
+    open:(d:Destination) => void; signedIn:boolean; manageRigs:() => void;
   } = $props();
   const status = $derived(miner?.view?.status);
   const start = $derived(new Date(now).setHours(0,0,0,0)/1000);
-  const rewards = $derived(snapshot.entries.filter(e => e.kind === 'mining' && e.time >= start));
+  const rewards = $derived(snapshot.entries.filter(e => e.kind === 'mining' && e.direction === 'received' && e.time >= start));
   const total = $derived(plain(rewards.reduce((n,e) => n + (toUnits(e.amount) ?? 0n), 0n)));
   const until = $derived(overview && Math.ceil((overview.epoch_started + overview.epoch_seconds - now/1000)/60));
   const elapsed = $derived(overview && overview.epoch_seconds > 0
@@ -51,23 +52,20 @@
   </div>
   {#if full}<div class="line"><button class="action" onclick={() => open('Staking')}>Open Staking</button></div>{/if}
 {:else if kind === 'mining'}
-  {#if miner?.view && status}
+  {#if full && miner}
+    <MiningDetail {miner} {snapshot} {rewards} {total} {toggle} {manageRigs} settings={() => open('Mining')}/>
+  {:else if miner?.view && status}
     <div class="lead"><strong>{miner.stale ? '—' : hashrate(miner.total)}</strong>{#if status.running}<small>{status.threads} threads</small>{/if}</div>
     {#if miner.active && miner.points.length > 1}<Spark neutral tall values={miner.points.slice(-60).map(p => p.speed)}/>{/if}
     <div class="line mining-controls">
       <div>
         <small>{miner.stale ? 'Miner unavailable' : miner.view.paused ? 'Paused' : status.running ? status.epoch !== null ? status.taken + ' shares this hour' : 'Mining' : 'Idle'}</small>
-        <b>{full ? total : ornText(Number(total),undefined,4)} ORN today</b>
+        <b>{ornText(Number(total),undefined,4)} ORN today</b>
       </div>
       {#if miner.active || miner.view.configured}
         <button class="action" disabled={!!miner.pending || miner.stale || (!miner.active && snapshot.overview.offline)} onclick={toggle}>{#if miner.active}<Square size={11}/>Stop{:else}<Play size={12}/>Start{/if}</button>
       {:else}<button class="action" onclick={() => open('Mining')}>Set up</button>{/if}
     </div>
-    {#if full}
-      <div class="line"><b>Today’s mining activity</b><button class="action" onclick={() => open('Mining')}>Open Mining</button></div>
-      {#each rewards as r}<div class="line">{new Date(r.time * 1000).toLocaleTimeString()} <span class="gain">+{r.amount} ORN</span></div>
-      {:else}<p>No mining rewards yet today.</p>{/each}
-    {/if}
   {:else}<p>Miner unavailable</p>{/if}
 {:else if rays}
   <div class="lead"><strong>{rays.balance}</strong><small>Rays</small></div>
