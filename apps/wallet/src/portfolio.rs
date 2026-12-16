@@ -63,6 +63,66 @@ impl chains::Host for Phone {
         }
         Ok(wallet)
     }
+    #[cfg(feature = "native-walletconnect")]
+    fn orn_terms(&self) -> Result<(orien_ledger::Fees, u64, i128)> {
+        self.check()?;
+        let (owner, next) = peek(&self.file)?;
+        let client = crate::connect(&crate::genesis_file(&self.root)?)?;
+        let status = client.account(&owner, next);
+        Ok((
+            crate::money::fees(crate::GENESIS),
+            status.seq,
+            status
+                .spendable
+                .ok_or("Could not verify the ORN balance.")?,
+        ))
+    }
+    #[cfg(feature = "native-walletconnect")]
+    fn pay_orn(&self, payment: &chains::OrnPayment) -> Result<()> {
+        // Serialize with Send and require fresh approval, even if a swap
+        // already has a temporary unlock for its own later steps.
+        let _turn = crate::TURNS.lock().unwrap_or_else(|e| e.into_inner());
+        self.check()?;
+        payment.check()?;
+        if self.password.as_ref().is_none_or(|p| p.is_empty())
+            && crate::biometric::enabled(&self.file)
+            && !crate::biometric::take_fresh(&self.file)
+        {
+            return Err("password: needed".into());
+        }
+        let mut signing = Signing::Here(self.unlock(payment.origin())?);
+        let genesis = crate::genesis_file(&self.root)?;
+        let client = crate::connect(&genesis)?;
+        let fees = crate::money::fees(crate::GENESIS);
+        let kind = orien_ledger::Kind::Payment;
+        if fees.on(&kind, payment.amount) != payment.fee {
+            return Err(CHANGED.into());
+        }
+        let sent = crate::send::send_order_checked(
+            &client,
+            &mut signing,
+            fees,
+            kind,
+            payment.to,
+            payment.amount,
+            Some(payment.sequence),
+            |status, pending| {
+                self.check()?;
+                payment.check()?;
+                if status.seq != payment.sequence
+                    || !pending.is_empty()
+                    || status.spendable != Some(payment.balance)
+                {
+                    return Err("Payment changed. Check Activity before trying again.".into());
+                }
+                Ok(())
+            },
+        );
+        let _ = client.head().save(&crate::head_file(&genesis));
+        let sent = sent.map_err(|_| "Payment unconfirmed. Check Activity before trying again.")?;
+        crate::record_sent(&self.root, &self.owner, &sent);
+        Ok(())
+    }
     fn available(&self) -> Result<()> {
         self.check()
     }

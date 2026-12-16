@@ -15,9 +15,9 @@ The seven EVM mainnets come from the Rust network catalog. They are Ethereum, Ba
 
 WalletKit maintains sessions in the wallet webview. Local Rust code controls private keys and binds approval to a reviewed payload. Open the wallet to handle requests. There is no background push integration. Disconnect in Connected apps to end the session. Disconnecting does not revoke on-chain approvals. After a timeout check the original hash in Activity before retrying.
 
-## Experimental native Orien sign-in
+## Experimental ORIEN connections and payments
 
-The opt-in Cargo feature `native-walletconnect` adds connection and website sign-in to both wallet hosts. It is off by default. This uses the provisional `orien:mainnet` chain identifier and `orien:mainnet:<64 lowercase hex characters>` account format. No registry listing or third-party adoption is implied.
+The opt-in Cargo feature `native-walletconnect` adds ORIEN connections, website sign-in and individual ORN payments to both wallet hosts. It is off by default. This uses the provisional `orien:mainnet` chain identifier and `orien:mainnet:<64 lowercase hex characters>` account format. No registry listing or third-party adoption is implied.
 
 ### Try the isolated build
 
@@ -34,13 +34,23 @@ Build the separate demo with `VITE_ORIEN_DEMO_PROJECT_ID=<public-app-project-id>
 3. Select **Sign in** on the site. Check the origin, account and challenge and approve or decline in the wallet. A missing or mismatched domain verification blocks signing.
 4. Disconnect on either side. A website with a real login must handle its own logout.
 
+The example defaults to sign-in only. On an HTTPS site serving this revised build, append `?mixed=1` to request ORIEN and read-only access to all seven EVM networks together. Verify the wallet’s EVM address first if needed. Check both addresses at Connect. The payment form starts blank. **Approving a payment sends real mainnet ORN.** To exercise review without spending, enter another valid recipient and an affordable amount, then decline in the wallet.
+
 ### Website integration
 
-Use [the TypeScript example](frontend/examples/orien-walletconnect.ts) with a WalletConnect SignClient. Request a dedicated session with `requiredNamespaces: { orien: { chains: ['orien:mainnet'], methods: ['orien_signIn'], events: [] } }`. An empty methods list permits address sharing only. Keep EVM requests in their own session.
+Use [the TypeScript example](frontend/examples/orien-walletconnect.ts) with a WalletConnect SignClient. `connectOrien(client)` requests only `orien_signIn`. Add `payments: true` to request `orien_sendTransaction`. Include `evmChains` and optionally `evmMethods` in the same options object for a combined session. For example, `connectOrien(client, { evmChains: [1, 8453], payments: true })` requests ORIEN sign-in and payments alongside Ethereum and Base address access. The site can associate the two addresses. Request only the permissions you need.
 
-The only native method is `orien_signIn`. Pass exactly `{ account, nonce }` with the bare address and a fresh 16–128 character challenge containing only letters, digits, underscores or hyphens. The wallet takes the HTTPS origin from verified session metadata. It returns `{ address, proof }` after a separate approval. The review expires in at most two minutes. No native transfers or arbitrary signatures are available.
+SignClient 2.26 can transmit required namespaces as optional. When the required list is empty, the test wallet includes ORIEN alongside EVM only for explicit supported ORIEN methods. When EVM is required and ORIEN is separately optional, the wallet shares only EVM. Check the returned session for every required account, chain and method. Existing connections need to reconnect to add permissions.
+
+For `orien_signIn`, pass exactly `{ account, nonce }` with the bare address and a fresh 16–128 character challenge containing only letters, digits, underscores or hyphens. The wallet takes the HTTPS origin from verified session metadata. It returns `{ address, proof }` after a separate approval. The review expires in at most two minutes.
 
 For a real login, generate the challenge on the server with `newNonce()` from [Orien's verifier](../../web/public/orien-sign-in.js). Bind it to the intended account and browser session. Use the configured website origin and the stored challenge in `verifySignIn(proof, { origin, nonce })`. Compare the returned address to the expected address and atomically consume the challenge once before creating a login. The proof expires after five minutes. A connection alone never establishes identity.
+
+### Native ORN payments
+
+Call `requestOrnPayment(client, session, to, amount)` only after a user action. The method `orien_sendTransaction` accepts exactly `{ account, to, amount }` on `orien:mainnet`. Both addresses are bare, lowercase 64-character hex strings. Send the positive amount as a decimal string with up to nine fractional digits and no trailing fractional zeros, such as `"1.25"`. The site cannot choose the fee or order number.
+
+Each request requires a verified site and a separate confirmation showing recipient, sender, amount, fee and total. The wallet uses its ordinary ORN payment approval settings and rechecks the order before signing. A review expires within two minutes. The wallet returns `{ reference: "<sender>/<sequence>" }` after finality. Merchants must verify the final order, amount and recipient independently and apply each order once. If the response is lost, check Activity and pending orders before requesting another transfer. Never retry automatically. This method is independent of WalletConnect Pay checkout.
 
 ## Delivery notes
 

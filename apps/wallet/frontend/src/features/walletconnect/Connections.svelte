@@ -10,6 +10,7 @@
   import Scan from '@lucide/svelte/icons/scan-qr-code';
   import Clipboard from '@lucide/svelte/icons/clipboard';
   import Unlink from '@lucide/svelte/icons/unlink';
+  import { sessionChains } from './protocol.ts';
   import ConnectMark from './Mark.svelte';
   import license from './LICENSE.md?raw';
 
@@ -44,10 +45,6 @@
     'orien:mainnet': '#85dacf', 'eip155:1': '#879aff', 'eip155:137': '#a071f2', 'eip155:42161': '#31a6ed', 'eip155:10': '#fd5462',
     'eip155:8453': '#337aff', 'eip155:56': '#efbc34', 'eip155:43114': '#e94a56',
   };
-  const networks = (session: SessionTypes.Struct) => [...new Set(
-    (session.namespaces.orien?.accounts ?? session.namespaces.eip155?.accounts ?? [])
-      .map(account => account.split(':').slice(0,2).join(':'))
-  )];
   function togglePairing() {
     adding = !(adding || uri);
     payOnly = pasting = false;
@@ -145,7 +142,7 @@
         {#each sessions as session (session.topic)}
           {@const domain = new URL(session.peer.metadata.url).host}
           {@const name = String(session.peer.metadata.name || '').trim().slice(0,120) || domain}
-          {@const chains = networks(session)}
+          {@const chains = sessionChains(session.namespaces)}
           {@const active = expanded === session.topic}
           <article>
             <button class="wc-row" aria-expanded={active} onclick={() => {
@@ -173,9 +170,10 @@
                     <span style:--dot={dots[id]}>{chainName(id)}</span>
                   {/each}
                 </div>
-                <small>Account</small><code>{session.namespaces.orien ? orien : address}</code>
+                {#if session.namespaces.orien}<small>ORIEN account</small><code>{orien}</code>{/if}
+                {#if session.namespaces.eip155}<small>EVM account</small><code>{address}</code>{/if}
                 {#if confirming === session.topic}
-                  <p>Disconnect from <bdi>{domain}</bdi>?{session.namespaces.orien ? '' : ' Existing token approvals will remain active.'}</p>
+                  <p>Disconnect from <bdi>{domain}</bdi>?{session.namespaces.eip155 ? ' Existing token approvals will remain active.' : ''}</p>
                   <div class="wc-options">
                     <button disabled={busy} onclick={() => confirming = ''}>Cancel</button>
                     <button class="wc-remove" disabled={busy} onclick={() => {

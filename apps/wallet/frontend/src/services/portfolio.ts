@@ -58,6 +58,8 @@ export type DappRequest = { kind: 'catalog' | 'setup' }
   | { kind: 'dapp_review'; call: { chain: number; account: string; method: string; origin: string; params: unknown; binding: string; expires: number } }
   | { kind: 'orien_review'; call: { account: string; origin: string; nonce: string; binding: string; expires: number } }
   | { kind: 'orien_approve'; id: number; binding: string }
+  | { kind: 'orien_payment_review'; call: { account: string; origin: string; to: string; amount: string; binding: string; expires: number } }
+  | { kind: 'orien_payment_approve'; id: number; binding: string }
   | { kind: 'dapp_approve'; id: number; binding: string };
 type Request = DappRequest | { kind: 'prices' | 'solana_usdt' }
   | { kind: 'history'; chain: number; unit: string; cursor: string | null }

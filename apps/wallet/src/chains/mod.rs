@@ -38,6 +38,8 @@ mod evm;
 mod history;
 #[cfg(feature = "native-walletconnect")]
 mod orien;
+#[cfg(feature = "native-walletconnect")]
+pub(crate) use orien::payment::OrnPayment;
 mod recovery;
 use recovery::{Outcome, inspect, ready};
 
@@ -233,6 +235,10 @@ pub enum Request {
     #[cfg(feature = "native-walletconnect")]
     OrienReview { call: orien::Challenge },
     #[cfg(feature = "native-walletconnect")]
+    OrienPaymentReview { call: orien::payment::Call },
+    #[cfg(feature = "native-walletconnect")]
+    OrienPaymentApprove { id: u64, binding: String },
+    #[cfg(feature = "native-walletconnect")]
     OrienApprove { id: u64, binding: String },
     DappIcon {
         origin: String,
@@ -313,6 +319,14 @@ pub trait Host {
     fn unlock_sign_in(&self, prompt: &str) -> Result<Wallet> {
         self.unlock(prompt)
     }
+    #[cfg(feature = "native-walletconnect")]
+    fn orn_terms(&self) -> Result<(orien_ledger::Fees, u64, i128)> {
+        Err("ORN payments unavailable.".into())
+    }
+    #[cfg(feature = "native-walletconnect")]
+    fn pay_orn(&self, _payment: &OrnPayment) -> Result<()> {
+        Err("ORN payments unavailable.".into())
+    }
     fn available(&self) -> Result<()>;
 }
 
@@ -326,6 +340,12 @@ pub fn run(host: &impl Host, generation: u64, owner: &str, request: Request) -> 
     match request {
         #[cfg(feature = "native-walletconnect")]
         Request::OrienReview { call } => orien::review(owner, generation, call),
+        #[cfg(feature = "native-walletconnect")]
+        Request::OrienPaymentReview { call } => orien::payment::review(host, owner, generation, call),
+        #[cfg(feature = "native-walletconnect")]
+        Request::OrienPaymentApprove { id, binding } => {
+            orien::payment::approve(host, owner, generation, id, &binding)
+        }
         #[cfg(feature = "native-walletconnect")]
         Request::OrienApprove { id, binding } => orien::approve(host, owner, generation, id, &binding),
         Request::DappIcon { origin, icons } => Ok(json!(dapp_icon::load(&origin, &icons))),

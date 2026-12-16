@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ISignClient, ProposalTypes } from '@walletconnect/types';
-import { connectOrien, orienAddress, signInWithOrien } from '../examples/orien-walletconnect.ts';
-import { authorized, namespaces, nativeChallenge, nativeNamespace, orienChain, requestsOrien, signInMethod, site }
+import { connectOrien, orienAddress, requestOrnPayment, signInWithOrien } from '../examples/orien-walletconnect.ts';
+import { authorized, namespaces, nativeChallenge, nativeNamespace, nativePayment, orienChain, paymentMethod, requestsOrien, sessionChains, sessionMatches, signInMethod, site }
   from '../src/features/walletconnect/protocol.ts';
 
 const account = 'a'.repeat(64);
@@ -30,14 +30,14 @@ test('website requests only native Orien and receives a matching challenge respo
   assert.deepEqual(await signInWithOrien({request}, session, nonce), {address:account, proof:'fixture'});
 });
 
-test('an Orien address is never included in an EVM grant or a mixed proposal', () => {
+test('a required EVM namespace with separately optional ORIEN shares only EVM', () => {
   const eip155 = {chains:['eip155:1'], methods:['personal_sign'], events:[]};
   const evm = proposal({eip155},{orien});
   assert.equal(requestsOrien(evm),false);
-  assert.deepEqual(Object.keys(namespaces(evm,[{chain:1,name:'Ethereum',units:['ETH']}],'0x'+'b'.repeat(40))),['eip155']);
+  assert.deepEqual(Object.keys(namespaces(evm,[{chain:1,name:'Ethereum',units:['ETH']}],'0x'+'b'.repeat(40), account)),['eip155']);
   assert.throws(() => nativeNamespace(proposal({eip155,orien}),account));
   assert.throws(() => nativeNamespace(proposal({orien}), ''));
-  assert.throws(() => nativeNamespace(proposal({orien:{...orien,methods:['orien_sendTransaction']}}),account));
+  assert.throws(() => nativeNamespace(proposal({orien:{...orien,methods:['orien_signTransaction']}}),account));
   assert.throws(() => nativeNamespace(proposal({orien:{...orien,chains:['orien:testnet']}}),account));
 });
 
@@ -57,4 +57,53 @@ test('sign-in requires a verified origin, exact account and bounded nonce', () =
   for (const params of [null,[],{nonce},{account,nonce:'short'},{account,nonce:'a'.repeat(129)},
     {account,nonce:nonce+'\n'},{account,nonce,origin},{account:'b'.repeat(64),nonce},{account,nonce,amount:5}])
     assert.throws(() => nativeChallenge(params,account,peer));
+});
+
+test('one session exposes only approved addresses and methods across ORIEN and all seven EVM chains', async () => {
+  const evmChains = [1, 137, 42161, 10, 8453, 56, 43114];
+  const networks = evmChains.map(chain => ({chain,name:'Network',units:[]}));
+  const address = '0x'+'b'.repeat(40);
+  const connect = (async ({requiredNamespaces}: {requiredNamespaces:ProposalTypes.RequiredNamespaces}) => ({
+    approval: async () => ({topic:'combined', expiry:Date.now()/1000+90,
+      namespaces:namespaces(proposal(requiredNamespaces),networks,address,account)}),
+  })) as ISignClient['connect'];
+  const session = await (await connectOrien({connect},{evmChains,evmMethods:['personal_sign'],payments:true})).approval();
+  const ns = session.namespaces;
+  // SignClient 2.26 transmits these as optional, including explicit ORIEN methods.
+  const eip155 = {chains:evmChains.map(id => 'eip155:'+id),methods:['personal_sign'],events:[]};
+  const normalized = proposal({}, {orien:{...orien,methods:[signInMethod,paymentMethod]},eip155});
+  assert.deepEqual(namespaces(normalized,networks,address,account),ns);
+  assert.deepEqual(Object.keys(namespaces(normalized,networks,address)),['eip155']);
+  assert.deepEqual(Object.keys(namespaces(proposal({}, {eip155,orien:{...orien,methods:[]}}),networks,address,account)),['eip155']);
+  assert.equal(sessionChains(ns).length,8);
+  assert.ok(sessionMatches(ns,account,address));
+  assert.ok(!sessionMatches(ns,'c'.repeat(64),address));
+  assert.ok(!sessionMatches(ns,account,'0x'+'d'.repeat(40)));
+  authorized(session,account,orienChain,signInMethod);
+  authorized(session,account,orienChain,paymentMethod);
+  for (const id of evmChains) authorized(session,address,'eip155:'+id,'personal_sign');
+  for (const method of [signInMethod,paymentMethod,'eth_sendTransaction'])
+    assert.throws(() => authorized(session,address,'eip155:1',method));
+  assert.throws(() => authorized(session,account,orienChain,'personal_sign'));
+  assert.throws(() => authorized(session,address,orienChain,paymentMethod));
+  const to = 'd'.repeat(64);
+  const request = (async ({topic,chainId,request}: Parameters<ISignClient['request']>[0]) => {
+    assert.equal(topic, session.topic);
+    assert.equal(chainId, orienChain);
+    assert.equal(request.method,paymentMethod);
+    assert.deepEqual(nativePayment(request.params,account,peer), {origin,account,to,amount:'0.25'});
+    return {reference:account+'/12'};
+  }) as ISignClient['request'];
+  assert.equal(await requestOrnPayment({request},session,to,'0.25'),account+'/12');
+  const signInOnly = await (await connectOrien({connect},{evmChains})).approval();
+  assert.throws(() => authorized(signInOnly,account,orienChain,paymentMethod));
+  await assert.rejects(requestOrnPayment({request},signInOnly,to,'0.25'));
+});
+
+test('native transfers require verified origin, explicit account and exact decimal strings', () => {
+  const valid = {account, to:'c'.repeat(64), amount:'0.000000001'};
+  assert.throws(() => nativePayment(valid,account,site(origin)));
+  for (const params of [null,[valid],{...valid,fee:'0'}, {...valid,to:account},{...valid,to:'short'},
+    {...valid,account:'a'}, ...[0,1,'0','1.0','1e2','0.0000000001','-2','1,000'].map(amount=>({...valid,amount}))])
+    assert.throws(() => nativePayment(params,account,peer));
 });

@@ -653,7 +653,37 @@ pub(crate) fn payment_names(
     (approval_label(from, sender), approval_label(to, recipient))
 }
 
+#[cfg(feature = "native-walletconnect")]
+pub(crate) fn walletconnect_payment(
+    app: &AppHandle,
+    generation: u64,
+    owner: &str,
+    payment: &crate::chains::OrnPayment,
+) -> Result<()> {
+    let review = Review {
+        to: payment.to.to_string(),
+        amount: money::show(payment.amount.into()),
+        fee: money::show(payment.fee.into()),
+        sequence: payment.sequence.to_string(),
+        balance: Some(money::show(payment.balance)),
+        resume: None,
+    };
+    submit_checked(app.clone(), generation, owner.into(), review, Some(payment.origin()), || payment.check())?;
+    Ok(())
+}
+
 pub(crate) fn submit(task: AppHandle, generation: u64, owner: String, review: Review) -> Result<Receipt> {
+    submit_checked(task, generation, owner, review, None, || Ok(()))
+}
+
+fn submit_checked(
+    task: AppHandle,
+    generation: u64,
+    owner: String,
+    review: Review,
+    origin: Option<&str>,
+    check_request: impl Fn() -> Result<()>,
+) -> Result<Receipt> {
     crate::session(&task).check_payment(generation, &owner)?;
     let profile = current(&task, generation, &owner)?;
     payment_available(&profile.file)?;
@@ -675,6 +705,11 @@ pub(crate) fn submit(task: AppHandle, generation: u64, owner: String, review: Re
         "{action} {} ORN from {sender} to {recipient} with a fee of {} ORN",
         review.amount, review.fee
     );
+    let prompt = match origin {
+        Some(site) => format!("{prompt} at the request of {site}"),
+        None => prompt,
+    };
+    check_request()?;
     authenticate(&prompt).map_err(|_| "Payment approval cancelled.")?;
     // The native Windows password field has a short caption. Authentication
     // above identifies the validated order even for unsealed wallets.
@@ -689,6 +724,9 @@ pub(crate) fn submit(task: AppHandle, generation: u64, owner: String, review: Re
     let opened = modified()?;
 
     let (wallet, enrollment) = unlock(&task, generation, &profile, &prompt, true)?;
+    if wallet.address() != profile.address {
+        return Err(CHANGED.into());
+    }
     let mut signing = Signing::Here(wallet);
     let client = profile.client();
     let sent = send::send_order_checked(
@@ -700,6 +738,7 @@ pub(crate) fn submit(task: AppHandle, generation: u64, owner: String, review: Re
         amount,
         Some(review.sequence.parse().map_err(|_| CHANGED)?),
         |status, pending| {
+            check_request()?;
             review.check(status, pending)?;
             if current(&task, generation, &owner)?.file != profile.file || opened != modified()? {
                 return Err(CHANGED.into());

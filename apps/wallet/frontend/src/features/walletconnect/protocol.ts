@@ -35,30 +35,46 @@ export function site(url: string, verify?: Verify.Context) {
   return { origin: parsed.origin, verified: check?.validation === 'VALID' };
 }
 
-// Experimental native sessions are explicit and single-network. Never leak
-// an Orien address to an EVM app that lists it as an optional capability.
+// SignClient 2.26 moves required namespaces into optionalNamespaces.
+// In that format only include ORIEN alongside EVM for explicit ORIEN methods.
+// With real required namespaces, never add a second, optional address.
 export const orienChain = 'orien:mainnet';
 export const signInMethod = 'orien_signIn';
+export const paymentMethod = 'orien_sendTransaction';
+const nativeMethods = [signInMethod, paymentMethod];
 const orienAccount = /^[0-9a-f]{64}$/;
+function requested(proposal: ProposalTypes.Struct) {
+  return Object.keys(proposal.requiredNamespaces).length ? proposal.requiredNamespaces : proposal.optionalNamespaces ?? {};
+}
 export function requestsOrien(proposal: ProposalTypes.Struct) {
-  const required = Object.keys(proposal.requiredNamespaces);
-  const keys = required.length ? required : Object.keys(proposal.optionalNamespaces ?? {});
-  return keys.length === 1 && (keys[0] === 'orien' || keys[0] === orienChain);
+  const entries = Object.entries(requested(proposal));
+  return entries.some(([key, ns]) => (key === 'orien' || key === orienChain) &&
+    (entries.length === 1 || Object.keys(proposal.requiredNamespaces).length > 0 ||
+      (Array.isArray(ns.methods) && ns.methods.some(method => nativeMethods.includes(method)))));
 }
 
-export function nativeNamespace(proposal: ProposalTypes.Struct, account: string): SessionTypes.Namespaces {
-  if (!requestsOrien(proposal) || !orienAccount.test(account)) throw unsupported;
-  try {
-    const id = orienChain + ':' + account;
-    const approved = buildApprovedNamespaces({ proposal, supportedNamespaces: {
-      orien: { chains: [orienChain], accounts: [id], methods: [signInMethod], events: [] },
-    } });
-    const ns = approved.orien;
-    if (Object.keys(approved).length !== 1 || ns?.accounts.length !== 1 || ns.accounts[0] !== id ||
-      ns.chains?.some(chain => chain !== orienChain) || ns.events.length ||
-      ns.methods.some(method => method !== signInMethod)) throw unsupported;
-    return approved;
-  } catch { throw unsupported; }
+export function requestsEvm(proposal: ProposalTypes.Struct) {
+  return !requestsOrien(proposal) || Object.keys(requested(proposal))
+    .some(key => key === 'eip155' || key.startsWith('eip155:'));
+}
+
+export function sessionMatches(ns: SessionTypes.Namespaces, account: string, address: string) {
+  const keys = Object.keys(ns);
+  return keys.length > 0 && keys.every(key => key === 'orien' || key === 'eip155')
+    && (!ns.orien || (orienAccount.test(account) && ns.orien.accounts.length === 1
+      && ns.orien.accounts[0] === orienChain + ':' + account))
+    && (!ns.eip155 || (!!address && ns.eip155.accounts.length > 0
+      && ns.eip155.accounts.every(id => id.startsWith('eip155:') && id.endsWith(':' + address))));
+}
+
+export function sessionChains(ns: SessionTypes.Namespaces) {
+  return [...new Set([...(ns.orien?.accounts ?? []), ...(ns.eip155?.accounts ?? [])]
+    .map(id => id.split(':').slice(0, 2).join(':')))];
+}
+
+export function nativeNamespace(proposal: ProposalTypes.Struct, account: string) {
+  if (!requestsOrien(proposal) || requestsEvm(proposal)) throw unsupported;
+  return namespaces(proposal, [], '', account);
 }
 
 export function nativeChallenge(params: unknown, account: string, peer: ReturnType<typeof site>) {
@@ -70,15 +86,32 @@ export function nativeChallenge(params: unknown, account: string, peer: ReturnTy
   return { account, origin: peer.origin, nonce: data.nonce };
 }
 
-export function namespaces(proposal: ProposalTypes.Struct, networks: Network[], address: string) {
+export function nativePayment(params: unknown, account: string, peer: ReturnType<typeof site>) {
+  if (!peer.verified) throw 'WalletConnect could not verify this website. Payment blocked.';
+  if (!params || typeof params !== 'object' || Array.isArray(params)) throw unsupported;
+  const data = params as Record<string, unknown>;
+  if (Object.keys(data).length !== 3 || data.account !== account || !orienAccount.test(account) ||
+      typeof data.to !== 'string' || data.to === account || !orienAccount.test(data.to) ||
+      typeof data.amount !== 'string' || data.amount === '0' ||
+      !/^(0|[1-9][0-9]{0,10})(\.[0-9]{0,8}[1-9])?$/.test(data.amount)) throw unsupported;
+  return { account, origin: peer.origin, to: data.to, amount: data.amount };
+}
+
+export function namespaces(proposal: ProposalTypes.Struct, networks: Network[], address: string, account = '') {
   const chains = networks.filter(n => n.chain > 0).map(n => 'eip155:' + n.chain);
+  const evm = requestsEvm(proposal);
+  const native = requestsOrien(proposal) && (!!account || !evm || Object.keys(proposal.requiredNamespaces).length > 0);
+  if ((native && !orienAccount.test(account)) || (evm && !address)) throw unsupported;
   try {
     const approved = buildApprovedNamespaces({ proposal, supportedNamespaces: {
-      eip155: { chains, accounts: chains.map(c => c + ':' + address), methods: [...methods], events: ['accountsChanged', 'chainChanged'] },
+      ...(native ? { orien: { chains: [orienChain], accounts: [orienChain + ':' + account], methods: nativeMethods, events: [] } } : {}),
+      ...(evm ? { eip155: { chains, accounts: chains.map(c => c + ':' + address), methods: [...methods], events: ['accountsChanged', 'chainChanged'] } } : {}),
     } });
-    const ns = approved.eip155;
-    if (!ns?.accounts.length || Object.keys(approved).length !== 1 || !ns.methods.every(m => methods.includes(m)) ||
-      !ns.accounts.every(a => chains.some(c => a === c + ':' + address))) throw unsupported;
+    const {orien, eip155} = approved;
+    if (!sessionMatches(approved, account, address) || !!orien !== native || !!eip155 !== evm ||
+        (orien && (orien.chains?.some(c => c !== orienChain) || orien.events.length || orien.methods.some(m => !nativeMethods.includes(m)))) ||
+        (eip155 && (!eip155.methods.every(m => methods.includes(m)) ||
+          !eip155.accounts.every(a => chains.some(c => a === c + ':' + address))))) throw unsupported;
     return approved;
   } catch { throw unsupported; }
 }
@@ -87,12 +120,12 @@ export function authorized(session: Pick<SessionTypes.Struct, 'expiry' | 'namesp
   if (!session || session.expiry * 1000 <= Date.now()) throw expired;
   if (chain === orienChain) {
     const native = session.namespaces.orien;
-    if (Object.keys(session.namespaces).length !== 1 || !orienAccount.test(address) ||
+    if (!orienAccount.test(address) ||
       native?.accounts.length !== 1 || native.accounts[0] !== chain + ':' + address ||
-      method !== signInMethod || !native.methods.includes(method)) throw unsupported;
+      !nativeMethods.includes(method) || !native.methods.includes(method)) throw unsupported;
     return;
   }
-  if (!chain.startsWith('eip155:') || session.namespaces.orien) throw unsupported;
+  if (!chain.startsWith('eip155:')) throw unsupported;
   const ns = session.namespaces.eip155;
   if (!ns?.accounts.includes(chain + ':' + address)) throw 'This wallet or network is not connected to the app.';
   if (!ns.methods.includes(method) || !methods.includes(method)) throw unsupported;

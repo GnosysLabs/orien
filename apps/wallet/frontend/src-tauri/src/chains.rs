@@ -2,6 +2,8 @@
 #[path = "../../../src/chains/mod.rs"]
 mod engine;
 use crate::{authenticate, payments, profile::Profile, session};
+#[cfg(feature = "native-walletconnect")]
+pub(crate) use engine::OrnPayment;
 pub(crate) use engine::{Request, cache, forget, profile_proof, verified_solana};
 use orien_net::keys::Wallet;
 use serde_json::Value;
@@ -75,6 +77,18 @@ impl engine::Host for Desktop<'_> {
             return self.unlock(prompt);
         }
         crate::payment_auth::signin::unlock(self.app, self.owner, &self.profile.file, prompt, || self.available())
+    }
+    #[cfg(feature = "native-walletconnect")]
+    fn orn_terms(&self) -> Result<(orien_ledger::Fees, u64, i128)> {
+        self.available()?;
+        let client = self.profile.client();
+        client.follow();
+        let status = client.account(&self.profile.address, self.profile.next());
+        Ok((self.profile.genesis.fee, status.seq, status.spendable.ok_or("Could not verify the ORN balance.")?))
+    }
+    #[cfg(feature = "native-walletconnect")]
+    fn pay_orn(&self, payment: &OrnPayment) -> Result<()> {
+        payments::walletconnect_payment(self.app, self.generation, self.owner, payment)
     }
     fn available(&self) -> Result<()> {
         self.check()?;

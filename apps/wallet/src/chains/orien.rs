@@ -1,6 +1,7 @@
-//! Native WalletConnect accepts only a website sign-in challenge. There is no
-//! arbitrary message, transaction, network URL or payment key in this protocol.
+//! Native WalletConnect supports sign-in challenges and reviewed ORN payments.
+//! The site cannot supply an arbitrary payload to sign or a network URL.
 use super::*;
+pub(super) mod payment;
 use base64::Engine;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -33,20 +34,48 @@ fn now() -> Result<u64> {
         .map_err(|_| STALE.into())
 }
 
+fn validate_request(
+    owner: &str,
+    account: &str,
+    binding: &str,
+    origin: &str,
+    expires: u64,
+) -> Result<()> {
+    let hex = |s: &str| {
+        s.len() == 64
+            && s.bytes()
+                .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+    };
+    ensure!(hex(owner) && account == owner, "Invalid ORIEN request.");
+    ensure!(
+        binding
+            .split_once(':')
+            .is_some_and(|(topic, id)| hex(topic) && id.parse::<u64>().is_ok()),
+        "Invalid ORIEN request."
+    );
+    ensure!(
+        origin.len() <= 200
+            && tauri::Url::parse(origin)
+                .is_ok_and(|u| u.scheme() == "https" && u.origin().ascii_serialization() == origin),
+        "Invalid ORIEN request."
+    );
+    let time = now()?;
+    ensure!(
+        expires > time && expires <= time + 125,
+        "This request expired."
+    );
+    Ok(())
+}
+
 impl Challenge {
     fn validate(&self, owner: &str) -> Result<()> {
-        let hex = |s: &str| {
-            s.len() == 64
-                && s.bytes()
-                    .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
-        };
-        ensure!(hex(owner) && self.account == owner, INVALID);
-        ensure!(
-            self.binding
-                .split_once(':')
-                .is_some_and(|(topic, id)| hex(topic) && id.parse::<u64>().is_ok()),
-            INVALID
-        );
+        validate_request(
+            owner,
+            &self.account,
+            &self.binding,
+            &self.origin,
+            self.expires,
+        )?;
         ensure!(
             (16..=128).contains(&self.nonce.len())
                 && self
@@ -55,15 +84,6 @@ impl Challenge {
                     .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'),
             INVALID
         );
-        ensure!(
-            self.origin.len() <= 200
-                && tauri::Url::parse(&self.origin)
-                    .is_ok_and(|u| u.scheme() == "https"
-                        && u.origin().ascii_serialization() == self.origin),
-            INVALID
-        );
-        let time = now()?;
-        ensure!(self.expires > time && self.expires <= time + 125, STALE);
         Ok(())
     }
 }
