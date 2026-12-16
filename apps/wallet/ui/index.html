@@ -5385,6 +5385,30 @@
   body.iphone-grid.at-home :is(#hd-settings,#hd-articles,#go-explorer),
   body.iphone-grid #home :is(#go-contacts,#recent,#solana-recent,.section-head) { display:none !important; }
   body.iphone-grid main > #home { overflow-y:auto; overscroll-behavior:contain; padding-bottom:calc(18px + var(--safe-bottom)) !important; }
+  /* Let the artwork use only spare height, including the home indicator inset.
+     The minimum is the original bottom padding, so short screens scroll as before. */
+  .home-wave { display:none; }
+  :is([data-theme="obsidian"],[data-theme="daylight"]) body.iphone-grid main > #home:not(.chain-history) {
+    margin-inline:-16px; padding-inline:16px; padding-bottom:0 !important;
+    --it:16px; --ib:0px; --rb:0px;
+  }
+  :is([data-theme="obsidian"],[data-theme="daylight"]) body.iphone-grid #home:not(.chain-history) > .home-wave {
+    display:block; flex:1 0 calc(18px + var(--safe-bottom)); margin-inline:-16px;
+    pointer-events:none; container:home-wave / size;
+  }
+  @container home-wave (min-height:80px) {
+    .home-wave::before {
+      content:""; display:block; height:100%;
+      background:linear-gradient(112deg,#aaa5cd,#f2f2ff 35%,#aeb6cf 55%,#ddd6ff 78%,#929db5);
+      -webkit-mask:url(scenes/home-wave.svg) center / 100% 100% no-repeat;
+      mask:url(scenes/home-wave.svg) center / 100% 100% no-repeat;
+      opacity:.72;
+    }
+    [data-theme="daylight"] .home-wave::before {
+      background:linear-gradient(110deg,#c377a9,#9972d8 34%,#7392dc 65%,#459fa8);
+      opacity:.76;
+    }
+  }
   body.phone.iphone-grid #home .actions.five {
     display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); grid-auto-flow:row;
     gap:clamp(15px,2.6vh,26px) 0; margin:16px -6px 20px;
@@ -5961,6 +5985,7 @@
         </div>
       </aside>
       </div>
+      <div class="home-wave" aria-hidden="true"></div>
     </section>
 
     <!-- Activity -->
