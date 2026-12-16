@@ -37,6 +37,15 @@ struct Board {
     clocks: Vec<String>,
     alerts: Vec<Alert>,
     fahrenheit: bool,
+    // Older boards have no preference. The wallet defaults to Xendris.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    orn_source: Option<OrnSource>,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum OrnSource {
+    Xendris,
+    Orien,
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -240,6 +249,16 @@ async fn feeds(Query(q): Query<Feeds>) -> Answer {
         out["cities"] = json!(CITIES.iter().map(|c| (c.0, c.1)).collect::<Vec<_>>());
     }
     if q.markets {
+        // Keep price and trade history independent: an empty tape or a slow
+        // history response should never hide a good quote.
+        out["xendris"] = cached("xendris", || {
+            let data = get_json("https://xendris.com/api/public/v1/summary")?;
+            Ok((xendris_quote(&data)?, 15))
+        });
+        out["xendris_trades"] = cached("xendris_trades", || {
+            let data = get_json("https://xendris.com/api/public/v1/trades/ORN_USDT")?;
+            Ok((xendris_trades(&data)?, 15))
+        });
         out["markets"] = cached("markets", quotes);
         let history = HISTORY.lock().unwrap();
         if let Some(rows) = out
@@ -314,6 +333,49 @@ fn number(value: &Value) -> Option<f64> {
         .or_else(|| value.as_str()?.parse().ok())
         .filter(|v| v.is_finite())
 }
+// Xendris public v1: only ORN/USDT, volume in base units, time in ms.
+// A zero bid or ask means the book has no orders on that side.
+fn xendris_quote(data: &Value) -> Result<Value> {
+    let pair = data
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|row| {
+            row["trading_pairs"] == "ORN_USDT"
+                && row["base_currency"] == "ORN"
+                && row["quote_currency"] == "USDT"
+        })
+        .ok_or_else(|| anyhow::anyhow!("no ORN/USDT summary"))?;
+    let positive = |field: &str| number(&pair[field]).filter(|n| *n > 0.);
+    let price = positive("last_price").ok_or_else(|| anyhow::anyhow!("invalid ORN price"))?;
+    Ok(json!({
+        "last": price, "bid": positive("highest_bid"), "ask": positive("lowest_ask"),
+        "volume": number(&pair["base_volume"]).filter(|n| *n >= 0.),
+        "change": number(&pair["price_change_percent_24h"])
+    }))
+}
+
+fn xendris_trades(data: &Value) -> Result<Value> {
+    let rows = data
+        .as_array()
+        .ok_or_else(|| anyhow::anyhow!("no ORN trades array"))?;
+    // Limit the wallet payload independently of the exchange's daily limit.
+    let trades: Vec<_> = rows
+        .iter()
+        .filter_map(|row| {
+            let time = row["timestamp"]
+                .as_u64()
+                .filter(|t| (1_000_000_000_000..10_000_000_000_000).contains(t))?;
+            let price = number(&row["price"]).filter(|n| *n > 0.)?;
+            let orn = number(&row["base_volume"]).filter(|n| *n > 0.)?;
+            Some(json!({"time": time, "price": price, "orn": orn}))
+        })
+        .take(120)
+        .collect();
+    ensure!(rows.is_empty() || !trades.is_empty());
+    Ok(json!(trades))
+}
+
 fn coin(v: &Value) -> Option<Value> {
     let id = v["id"].as_str()?.parse::<u32>().ok()?;
     let price = number(&v["price_usd"])?;
@@ -480,6 +542,24 @@ fn parse_news(xml: &str, host: &str) -> Result<Value> {
 mod tests {
     use super::*;
     #[test]
+    fn xendris_uses_only_orn_usdt_and_never_displays_empty_orders_as_zero() {
+        let data = json!([
+            {"trading_pairs":"BTC_USDT","last_price":60000},
+            {"trading_pairs":"ORN_USDT","base_currency":"ORN","quote_currency":"USDT",
+             "last_price":0.006,"lowest_ask":"0.007","highest_bid":0,"base_volume":90,
+             "quote_volume":0.54,"price_change_percent_24h":-1.25}
+        ]);
+        let q = xendris_quote(&data).unwrap();
+        assert_eq!(
+            q,
+            json!({"last":0.006,"ask":0.007,"bid":null,"volume":90.0,"change":-1.25})
+        );
+        assert!(xendris_quote(&json!([data[0]])).is_err());
+        let trades = json!([{"timestamp":1797430654192_u64,"price":"0.006","base_volume":"4.25"}]);
+        assert_eq!(xendris_trades(&trades).unwrap()[0]["orn"], 4.25);
+        assert!(xendris_trades(&json!([{"price":"oops"}])).is_err());
+    }
+    #[test]
     fn free_board_limits() {
         let mut board = Board {
             tiles: vec!["orn".into(), "network".into()],
@@ -488,6 +568,7 @@ mod tests {
             clocks: vec!["Tokyo".into()],
             alerts: vec![],
             fahrenheit: false,
+            orn_source: None,
         };
         assert!(board.valid());
         board.cities.push("Tokyo".into());
