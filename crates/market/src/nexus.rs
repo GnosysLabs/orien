@@ -47,15 +47,15 @@ struct Alert {
     fired: bool,
 }
 
-fn unique<T: Eq + std::hash::Hash>(items: &[T], max: usize) -> bool {
-    items.len() <= max && items.iter().collect::<HashSet<_>>().len() == items.len()
+fn unique<T: Eq + std::hash::Hash>(items: &[T]) -> bool {
+    items.iter().collect::<HashSet<_>>().len() == items.len()
 }
 fn city(name: &str) -> Option<&'static City> {
     CITIES.iter().find(|c| c.0 == name)
 }
 impl Board {
     fn valid(&self) -> bool {
-        unique(&self.tiles, 6)
+        unique(&self.tiles)
             && self.tiles.first().is_some_and(|v| v == "orn")
             && self.tiles.iter().all(|t| {
                 matches!(
@@ -74,12 +74,15 @@ impl Board {
                         | "clocks"
                 )
             })
-            && unique(&self.stars, 100)
+            && self.stars.len() <= 100
+            && unique(&self.stars)
             && self.stars.iter().all(|&id| id > 0 && id <= u32::MAX as u64)
             && !self.cities.is_empty()
-            && unique(&self.cities, 2)
+            && self.cities.len() <= 2
+            && unique(&self.cities)
             && !self.clocks.is_empty()
-            && unique(&self.clocks, 8)
+            && self.clocks.len() <= 8
+            && unique(&self.clocks)
             && self
                 .cities
                 .iter()
