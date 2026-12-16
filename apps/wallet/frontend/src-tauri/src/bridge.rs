@@ -44,7 +44,7 @@ static REFRESHING: AtomicBool = AtomicBool::new(false);
 /// browser lost on the way (Safari sometimes drops one), which it asks again.
 static SIGNING: Mutex<(bool, Option<Instant>)> = Mutex::new((false, None));
 
-fn confirming() -> bool {
+pub(crate) fn confirming() -> bool {
     let (running, when) = *SIGNING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     running || when.is_some_and(|when| when.elapsed() < Duration::from_secs(5))
 }

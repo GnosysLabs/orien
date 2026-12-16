@@ -27,7 +27,7 @@
   "New replies, reactions and other Network activity": "Neue Antworten, Reaktionen und weitere Aktivitäten im Netzwerk",
   "Close to the tray or menu bar. While mining, the wallet always stays open. Choose Quit to exit.": "Beim Schließen in den Infobereich oder die Menüleiste verschieben. Beim Mining läuft die Wallet immer weiter. Wähle zum Beenden „Beenden“.",
   "Prevent idle sleep even when you’re not mining. The screen can still turn off.": "Ruhezustand bei Inaktivität auch ohne Mining verhindern. Der Bildschirm kann sich weiterhin ausschalten.",
-  "Check for signed Wallet 2 updates at startup and install them for the next launch.": "Beim Start nach signierten Wallet-2-Updates suchen und sie für den nächsten Start installieren.",
+  "Install signed updates at startup or after 10 minutes of inactivity.": "Signierte Updates beim Start oder nach 10 Minuten Inaktivität installieren.",
   "Live builds use your local code.": "Live-Versionen verwenden deinen lokalen Code.",
   "Version {0} installed. Quit and reopen the app to use it.": "Version {0} installiert. Beende die App und öffne sie erneut.",
   "Version {0} is available.": "Version {0} ist verfügbar.",

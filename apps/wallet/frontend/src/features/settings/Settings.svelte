@@ -425,7 +425,7 @@
           <div class="group">
             {@render preference('login', 'Open at login', t('Start Orien Wallet when you log in'))}
             {@render preference('background', 'Keep running when closed', t('Close to the tray or menu bar. While mining, the wallet always stays open. Choose Quit to exit.'))}
-            {@render preference('updates', device.live ? 'Check for updates' : 'Update automatically', t(device.live ? 'Live builds use your local code.' : 'Check for signed Wallet 2 updates at startup and install them for the next launch.'))}
+            {@render preference('updates', device.live ? 'Check for updates' : 'Update automatically', t(device.live ? 'Live builds use your local code.' : 'Install signed updates at startup or after 10 minutes of inactivity.'))}
             {@render preference('awake', 'Keep this computer awake', t('Prevent idle sleep even when you’re not mining. The screen can still turn off.'))}
             {@render updates()}
           </div>

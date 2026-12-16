@@ -27,7 +27,7 @@
   "New replies, reactions and other Network activity": "Новые ответы, реакции и другие события сети",
   "Close to the tray or menu bar. While mining, the wallet always stays open. Choose Quit to exit.": "При закрытии сворачивать в трей или строку меню. Во время майнинга кошелёк всегда остаётся открытым. Для выхода выберите «Выйти».",
   "Prevent idle sleep even when you’re not mining. The screen can still turn off.": "Не переходить в спящий режим при простое даже без майнинга. Экран по-прежнему может выключаться.",
-  "Check for signed Wallet 2 updates at startup and install them for the next launch.": "При запуске проверять наличие подписанных обновлений Wallet 2 и устанавливать их для следующего запуска.",
+  "Install signed updates at startup or after 10 minutes of inactivity.": "Устанавливать подписанные обновления при запуске или после 10 минут бездействия.",
   "Live builds use your local code.": "Сборки Live используют локальный код.",
   "Version {0} installed. Quit and reopen the app to use it.": "Версия {0} установлена. Закройте приложение и откройте его снова.",
   "Version {0} is available.": "Доступна версия {0}.",

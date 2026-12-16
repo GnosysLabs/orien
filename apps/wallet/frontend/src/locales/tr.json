@@ -27,7 +27,7 @@
   "New replies, reactions and other Network activity": "Yeni yanıtlar, tepkiler ve diğer ağ etkinlikleri",
   "Close to the tray or menu bar. While mining, the wallet always stays open. Choose Quit to exit.": "Kapatınca sistem tepsisine veya menü çubuğuna küçültün. Madencilik sırasında cüzdan açık kalır. Kapatmak için Çık’ı seçin.",
   "Prevent idle sleep even when you’re not mining. The screen can still turn off.": "Madencilik yapmıyorken de otomatik uykuyu önleyin. Ekran yine de kapanabilir.",
-  "Check for signed Wallet 2 updates at startup and install them for the next launch.": "Başlangıçta imzalı Wallet 2 güncellemelerini denetleyip bir sonraki açılış için yükleyin.",
+  "Install signed updates at startup or after 10 minutes of inactivity.": "İmzalı güncellemeleri başlangıçta veya 10 dakika işlem yapılmadığında yükle.",
   "Live builds use your local code.": "Live sürümleri yerel kodunuzu kullanır.",
   "Version {0} installed. Quit and reopen the app to use it.": "{0} sürümü yüklendi. Kullanmak için uygulamadan çıkıp yeniden açın.",
   "Version {0} is available.": "{0} sürümü mevcut.",

@@ -27,7 +27,7 @@
   "New replies, reactions and other Network activity": "Nieuwe antwoorden, reacties en andere netwerkactiviteit",
   "Close to the tray or menu bar. While mining, the wallet always stays open. Choose Quit to exit.": "Bij sluiten naar het systeemvak of de menubalk. Tijdens het minen blijft de wallet altijd open. Kies Afsluiten om te stoppen.",
   "Prevent idle sleep even when you’re not mining. The screen can still turn off.": "Voorkom de slaapstand bij inactiviteit, ook als je niet minet. Het scherm kan nog steeds uitgaan.",
-  "Check for signed Wallet 2 updates at startup and install them for the next launch.": "Zoek bij het starten naar ondertekende Wallet 2-updates en installeer ze voor de volgende keer.",
+  "Install signed updates at startup or after 10 minutes of inactivity.": "Installeer ondertekende updates bij het opstarten of na 10 minuten inactiviteit.",
   "Live builds use your local code.": "Live-versies gebruiken je lokale code.",
   "Version {0} installed. Quit and reopen the app to use it.": "Versie {0} is geïnstalleerd. Sluit de app af en open deze opnieuw.",
   "Version {0} is available.": "Versie {0} is beschikbaar.",

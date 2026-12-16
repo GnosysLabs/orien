@@ -479,6 +479,10 @@ pub fn run() {
         })
         .invoke_handler(apps::wallet_only(tauri::generate_handler![
             apps::apps_request,
+            #[cfg(desktop)]
+            device::prepare_update,
+            #[cfg(desktop)]
+            device::install_ready_update,
             unlock,
             auto_unlock,
             prompt::password_prompt,

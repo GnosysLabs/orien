@@ -22,7 +22,7 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
 #[cfg(desktop)]
-use tauri_plugin_updater::UpdaterExt;
+use tauri_plugin_updater::{Update, UpdaterExt};
 
 static WRITING: Mutex<()> = Mutex::new(());
 #[cfg(desktop)]
@@ -400,6 +400,18 @@ fn install_tray(app: &AppHandle) -> tauri::Result<()> {
 #[cfg(desktop)]
 static LAST_UPDATE: Mutex<Option<Value>> = Mutex::new(None);
 
+// Keep one signature-checked download, never an installer path or bytes from JS.
+// The main window asks to apply it only after checking for activity and drafts.
+#[cfg(desktop)]
+static READY: Mutex<Option<(Update, Vec<u8>)>> = Mutex::new(None);
+
+#[cfg(desktop)]
+fn automatic(app: &AppHandle) -> bool {
+    !cfg!(feature = "live")
+        && crate::profile::TEST_ID.is_none()
+        && prefs(app).is_ok_and(|p| p.updates.unwrap_or(true))
+}
+
 /// iPhone copies come from the App Store, which updates them.
 #[cfg(mobile)]
 pub async fn update(_app: AppHandle, _install: bool, _generation: Option<u64>) -> Result<Value> {
@@ -429,50 +441,120 @@ async fn check_update(app: &AppHandle, install: bool, generation: Option<u64>) -
         .build()
         .map_err(|_| "update")?;
     let Some(update) = updater.check().await.map_err(|_| "update")? else {
+        *READY.lock().map_err(|_| "update")? = None;
         return Ok(json!({"current": true}));
     };
+    let version = update.version.clone();
+    // A replaced release (including the same version with a different
+    // signature) invalidates the previous download.
+    let cached = {
+        let mut ready = READY.lock().map_err(|_| "update")?;
+        if ready
+            .as_ref()
+            .is_some_and(|(old, _)| old.version != version || old.signature != update.signature)
+        {
+            *ready = None;
+        }
+        if install { ready.take() } else { None }
+    };
     if install {
-        let data = update
-            .download(|_, _| {}, || {})
-            .await
-            .map_err(|_| "update")?;
+        let data = match cached {
+            Some((_, bytes)) => bytes,
+            None => update
+                .download(|_, _| {}, || {})
+                .await
+                .map_err(|_| "update")?,
+        };
         if let Some(generation) = generation {
             check_session(app.clone(), generation)?;
-        } else if !prefs(app)?.updates.unwrap_or(true) {
-            return Err("cancelled");
-        }
-        // Installing ends this copy (at once on Windows, where the installer
-        // opens the new one). Not while a payment, swap or stake is still
-        // going: wait up to 90 seconds for it, then hold off, and keep new
-        // ones from starting until this copy is gone.
-        let quiet = generation.is_none();
-        let dir = root(app)?;
-        let waiting = dir.clone();
-        let _quiet = tauri::async_runtime::spawn_blocking(move || {
-            for _ in 0..180 {
-                if let Ok(held) = crate::payments::lock_profile(&waiting) {
-                    return Some(held);
+            // Manual installs may wait for an in-flight payment to finish.
+            let waiting = root(app)?;
+            let _quiet = tauri::async_runtime::spawn_blocking(move || {
+                for _ in 0..180 {
+                    if let Ok(held) = crate::payments::lock_profile(&waiting) {
+                        return Some(held);
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(500));
                 }
-                std::thread::sleep(std::time::Duration::from_millis(500));
-            }
-            None
-        })
-        .await
-        .map_err(|_| "update")?
-        .ok_or("busy")?;
-        remember_window(app);
-        crate::miner::remember_for_update(app);
-        if quiet {
-            let _ = fs::write(dir.join("reopen-as"), window_now(app));
+                None
+            })
+            .await
+            .map_err(|_| "update")?
+            .ok_or("busy")?;
+            check_session(app.clone(), generation)?;
+            apply_update(app, update, data, false)?;
+        } else if automatic(app) {
+            *READY.lock().map_err(|_| "update")? = Some((update, data));
         }
-        if update.install(data).is_err() {
-            crate::miner::forget_resume(app);
-            let _ = fs::remove_file(dir.join("reopen-as"));
-            return Err("update");
-        }
-        relaunch(app, quiet);
     }
-    Ok(json!({"version":update.version, "installed":install}))
+    Ok(json!({"version":version, "installed":install && generation.is_some()}))
+}
+
+#[cfg(desktop)]
+fn apply_update(app: &AppHandle, update: Update, data: Vec<u8>, quiet: bool) -> Result<()> {
+    let dir = root(app)?;
+    remember_window(app);
+    crate::miner::remember_for_update(app);
+    if quiet {
+        let _ = fs::write(dir.join("reopen-as"), window_now(app));
+    }
+    if update.install(data).is_err() {
+        crate::miner::forget_resume(app);
+        let _ = fs::remove_file(dir.join("reopen-as"));
+        return Err("update");
+    }
+    relaunch(app, quiet);
+    Ok(())
+}
+
+/// Check at launch, when idle and hourly. The UI rechecks input *after* a slow download.
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn prepare_update(app: AppHandle) -> Result<bool> {
+    if prefs(&app)?.updates.unwrap_or(true) {
+        if let Err(error) = update(app, true, None).await {
+            // Don't apply an older cached release when the feed couldn't be refreshed.
+            if error != "checking" {
+                *READY.lock().map_err(|_| "update")? = None;
+            }
+            return Err(error);
+        }
+    } else {
+        *READY.lock().map_err(|_| "update")? = None;
+    }
+    Ok(READY.lock().map_err(|_| "update")?.is_some())
+}
+
+/// Never wait on a busy wallet here: the person could be back by the time
+/// the lock opens. The window will check again next minute.
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn install_ready_update(app: AppHandle) -> Result<()> {
+    let _guard = UPDATING.try_lock().map_err(|_| "checking")?;
+    let mut ready = READY.lock().map_err(|_| "update")?;
+    if ready.is_none() {
+        return Ok(());
+    }
+    if !automatic(&app) {
+        *ready = None;
+        return Ok(());
+    }
+    if !crate::prompt::password_waiting().is_empty()
+        || crate::bridge::confirming()
+        || crate::mining::status().bench.is_some()
+        || crate::exchange_cmd::moving_orders()
+        || app.webview_windows().keys().any(|label| label != "main")
+    {
+        return Ok(());
+    }
+    let Ok(_quiet) = crate::payments::lock_profile(&root(&app)?) else {
+        return Ok(());
+    };
+    if let Some((update, data)) = ready.take() {
+        drop(ready);
+        apply_update(&app, update, data, true)?;
+    }
+    Ok(())
 }
 
 #[cfg(desktop)]
@@ -606,15 +688,6 @@ fn show_window(app: &AppHandle) {
     show(app);
 }
 
-#[cfg(desktop)]
-fn is_away(app: &AppHandle) -> bool {
-    app.get_webview_window("main").is_none_or(|w| {
-        !w.is_visible().unwrap_or(false)
-            || w.is_minimized().unwrap_or(false)
-            || !w.is_focused().unwrap_or(false)
-    })
-}
-
 /// Phones: nothing to start here. The iPhone's alerts come from the Market
 /// server (push.rs), not from watching in the app.
 #[cfg(mobile)]
@@ -634,33 +707,8 @@ pub fn start(app: &AppHandle) {
     show_window(app);
     // An update that restarted the app stopped the miner: start it again, once.
     crate::miner::resume(app);
-    {
-        let handle = app.clone();
-        tauri::async_runtime::spawn(async move {
-            // Right at launch, then every few hours; a later check installs
-            // only while the window is left alone.
-            let mut first = true;
-            loop {
-                if prefs(&handle).map_or(true, |p| p.updates.unwrap_or(true))
-                    && (first || is_away(&handle))
-                {
-                    let _ = update(handle.clone(), true, None).await;
-                }
-                first = false;
-                tokio_sleep(6 * 60 * 60).await;
-            }
-        });
-    }
     crate::alerts::start(app.clone());
     crate::exchange_cmd::watch(app.clone());
-}
-
-#[cfg(desktop)]
-async fn tokio_sleep(seconds: u64) {
-    let _ = tauri::async_runtime::spawn_blocking(move || {
-        std::thread::sleep(std::time::Duration::from_secs(seconds))
-    })
-    .await;
 }
 
 #[cfg(test)]

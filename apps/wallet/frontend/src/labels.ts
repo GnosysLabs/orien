@@ -271,7 +271,7 @@ export const labels = [
   'Unread direct and group messages on Orien Network', 'New replies, reactions and other Network activity',
   'Close to the tray or menu bar. While mining, the wallet always stays open. Choose Quit to exit.',
   'Prevent idle sleep even when you’re not mining. The screen can still turn off.',
-  'Check for signed Wallet 2 updates at startup and install them for the next launch.',
+  'Install signed updates at startup or after 10 minutes of inactivity.',
   'Live builds use your local code.', 'Version {0} installed. Quit and reopen the app to use it.',
   'Version {0} is available.', 'Install update',
   'Choose your browser. The extension needs Wallet 1.x running on this computer to connect.',

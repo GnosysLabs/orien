@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { watchUpdates } from './idleUpdates.ts';
   import WindowControls, { type DesktopWindow } from './WindowControls.svelte';
   import PasswordPrompt, { type PromptHost } from './PasswordPrompt.svelte';
   import Lock from '@lucide/svelte/icons/lock-keyhole';
@@ -499,6 +500,10 @@
     if (phone) document.addEventListener('touchstart', touch, { passive: true });
     void mainWindow?.isDecorated().then(decorated => { frameless = !decorated; });
     void launch();
+    const stopUpdates = !phone && bridge ? watchUpdates(
+      command => bridge.core.invoke(command),
+      () => starting || unlocking || firstWallet || !!workspace?.updateBlocked()
+    ) : undefined;
     const poll = setInterval(() => { if (document.hasFocus() && !document.hidden) void refresh(); }, 60_000);
     // Orders and offers keep moving whatever page is open: someone may take a sell offer while this wallet sits on another screen. Computers only.
     const keep = phone ? undefined : setInterval(() => {
@@ -508,6 +513,7 @@
       }
     }, 20_000);
     return () => {
+      stopUpdates?.();
       clearInterval(poll);
       if (keep) clearInterval(keep);
       document.removeEventListener('visibilitychange', visibility);

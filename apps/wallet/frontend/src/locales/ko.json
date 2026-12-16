@@ -27,7 +27,7 @@
   "New replies, reactions and other Network activity": "새 답글, 반응 및 기타 네트워크 활동",
   "Close to the tray or menu bar. While mining, the wallet always stays open. Choose Quit to exit.": "창을 닫으면 트레이나 메뉴 막대로 이동합니다. 채굴 중에는 지갑이 계속 실행됩니다. 끝내려면 종료를 선택하세요.",
   "Prevent idle sleep even when you’re not mining. The screen can still turn off.": "채굴하지 않을 때도 자동 절전 모드를 방지합니다. 화면은 꺼질 수 있습니다.",
-  "Check for signed Wallet 2 updates at startup and install them for the next launch.": "시작할 때 서명된 Wallet 2 업데이트를 확인하고 다음 실행을 위해 설치합니다.",
+  "Install signed updates at startup or after 10 minutes of inactivity.": "시작 시 또는 10분 동안 활동이 없을 때 서명된 업데이트를 설치합니다.",
   "Live builds use your local code.": "Live 빌드는 로컬 코드를 사용합니다.",
   "Version {0} installed. Quit and reopen the app to use it.": "버전 {0}이 설치되었습니다. 앱을 종료한 후 다시 열어 주세요.",
   "Version {0} is available.": "버전 {0}을 사용할 수 있습니다.",

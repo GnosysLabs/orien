@@ -27,7 +27,7 @@
   "New replies, reactions and other Network activity": "新回覆、表情回應和其他網路動態",
   "Close to the tray or menu bar. While mining, the wallet always stays open. Choose Quit to exit.": "關閉時縮到系統匣或選單列。挖礦時錢包會持續執行。選擇「結束」即可關閉。",
   "Prevent idle sleep even when you’re not mining. The screen can still turn off.": "即使未挖礦，也防止電腦閒置時自動睡眠。螢幕仍可關閉。",
-  "Check for signed Wallet 2 updates at startup and install them for the next launch.": "啟動時檢查已簽署的 Wallet 2 更新並安裝，下次啟動時生效。",
+  "Install signed updates at startup or after 10 minutes of inactivity.": "啟動時或閒置 10 分鐘後安裝已簽署的更新。",
   "Live builds use your local code.": "Live 版本使用本機程式碼。",
   "Version {0} installed. Quit and reopen the app to use it.": "已安裝版本 {0}。請結束並重新開啟應用程式以使用新版本。",
   "Version {0} is available.": "有可用版本 {0}。",

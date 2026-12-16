@@ -137,6 +137,14 @@
   let start = $state<TransferTarget>();
   let launchId = $state(0);
   const transfer = $derived(networkPanel?.inspector());
+  // Drafts survive navigation but not a restart, including attachments
+  // and replies in conversations that are no longer on screen.
+  export function updateBlocked() {
+    return sending || shown === 'Send' || swapping || !!exchangeSession?.paying || mailbox.funding
+      || Object.values(mailbox.drafts).some(d => d.sending || d.body.trim() || d.photos?.length || d.gif || d.edit || d.reply)
+      || Object.values(feedMemory.drafts).some(d => d.sending || d.body.trim() || d.photos.length || d.gif || d.poll || d.quote);
+  }
+
   export function refreshPage() {
     if (networkPanel && !page) { void networkPanel.refresh(); return true; }
     if (settingsPanel) { settingsPanel.refresh(); return true; }

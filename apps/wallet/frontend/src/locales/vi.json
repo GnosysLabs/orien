@@ -27,7 +27,7 @@
   "New replies, reactions and other Network activity": "Phản hồi, cảm xúc mới và hoạt động khác trên mạng",
   "Close to the tray or menu bar. While mining, the wallet always stays open. Choose Quit to exit.": "Thu vào khay hệ thống hoặc thanh menu khi đóng. Ví luôn chạy khi đang đào. Chọn Thoát để đóng hẳn.",
   "Prevent idle sleep even when you’re not mining. The screen can still turn off.": "Ngăn máy tự ngủ ngay cả khi không đào. Màn hình vẫn có thể tắt.",
-  "Check for signed Wallet 2 updates at startup and install them for the next launch.": "Kiểm tra bản cập nhật Wallet 2 có chữ ký khi khởi động và cài cho lần mở tiếp theo.",
+  "Install signed updates at startup or after 10 minutes of inactivity.": "Cài đặt bản cập nhật có chữ ký khi khởi động hoặc sau 10 phút không hoạt động.",
   "Live builds use your local code.": "Bản Live dùng mã nguồn trên máy của bạn.",
   "Version {0} installed. Quit and reopen the app to use it.": "Đã cài phiên bản {0}. Thoát và mở lại ứng dụng để sử dụng.",
   "Version {0} is available.": "Đã có phiên bản {0}.",

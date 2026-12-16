@@ -27,7 +27,7 @@
   "New replies, reactions and other Network activity": "Balasan, reaksi, dan aktivitas jaringan lainnya yang baru",
   "Close to the tray or menu bar. While mining, the wallet always stays open. Choose Quit to exit.": "Saat ditutup, pindahkan ke baki sistem atau bilah menu. Dompet tetap terbuka saat menambang. Pilih Keluar untuk menutupnya.",
   "Prevent idle sleep even when you’re not mining. The screen can still turn off.": "Cegah komputer tidur saat tidak aktif meskipun tidak menambang. Layar tetap bisa mati.",
-  "Check for signed Wallet 2 updates at startup and install them for the next launch.": "Saat mulai, periksa pembaruan Wallet 2 bertanda tangan dan pasang untuk peluncuran berikutnya.",
+  "Install signed updates at startup or after 10 minutes of inactivity.": "Instal pembaruan bertanda tangan saat aplikasi dibuka atau setelah 10 menit tanpa aktivitas.",
   "Live builds use your local code.": "Versi Live menggunakan kode lokal Anda.",
   "Version {0} installed. Quit and reopen the app to use it.": "Versi {0} terpasang. Keluar dan buka kembali aplikasi untuk menggunakannya.",
   "Version {0} is available.": "Versi {0} tersedia.",

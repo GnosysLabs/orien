@@ -27,7 +27,7 @@
   "New replies, reactions and other Network activity": "新しい返信、リアクション、その他のネットワーク上の動き",
   "Close to the tray or menu bar. While mining, the wallet always stays open. Choose Quit to exit.": "閉じるとトレイまたはメニューバーに格納します。マイニング中は常に動作し続けます。終了するには「終了」を選びます。",
   "Prevent idle sleep even when you’re not mining. The screen can still turn off.": "マイニングをしていないときも自動スリープを防ぎます。画面は消灯できます。",
-  "Check for signed Wallet 2 updates at startup and install them for the next launch.": "起動時に Wallet 2 の署名済みアップデートを確認し、次回の起動用にインストールします。",
+  "Install signed updates at startup or after 10 minutes of inactivity.": "起動時または10分間操作がないときに、署名済みのアップデートをインストールします。",
   "Live builds use your local code.": "Live ビルドはローカルのコードを使用します。",
   "Version {0} installed. Quit and reopen the app to use it.": "バージョン {0} をインストールしました。アプリを終了して開き直してください。",
   "Version {0} is available.": "バージョン {0} が利用可能です。",

@@ -627,6 +627,10 @@ fn moving(view: &View) -> bool {
     !matches!(view.stage, "done" | "cancelled" | "open")
 }
 
+pub(crate) fn moving_orders() -> bool {
+    LATEST.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|(_, _, orders, _)| orders.iter().any(moving))
+}
+
 fn latest(owner: &str) -> Option<Mine> {
     let kept = LATEST.lock().unwrap_or_else(|e| e.into_inner());
     kept.as_ref().filter(|(o, ..)| o == owner).map(|(_, signed_in, orders, problem)| Mine { signed_in: *signed_in, orders: orders.clone(), recovered: None, problem: problem.clone() })
@@ -991,7 +995,7 @@ pub fn watch(app: AppHandle) {
         loop {
             // Every 3 seconds while a swap or order is under way, so each
             // step shows as it happens; every 15 otherwise.
-            let busy = LATEST.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|(_, _, orders, _)| orders.iter().any(moving));
+            let busy = moving_orders();
             let gap = if busy { 3 } else { 15 };
             std::thread::sleep(Duration::from_secs(if busy { 3 } else { 5 }));
             let open = crate::unlocked_wallet(&app);

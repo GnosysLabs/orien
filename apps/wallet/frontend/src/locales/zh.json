@@ -27,7 +27,7 @@
   "New replies, reactions and other Network activity": "新回复、回应和其他网络动态",
   "Close to the tray or menu bar. While mining, the wallet always stays open. Choose Quit to exit.": "关闭时最小化到托盘或菜单栏。挖矿时钱包始终保持运行。选择“退出”可彻底关闭。",
   "Prevent idle sleep even when you’re not mining. The screen can still turn off.": "即使未挖矿，也阻止电脑在空闲时自动睡眠。屏幕仍可关闭。",
-  "Check for signed Wallet 2 updates at startup and install them for the next launch.": "启动时检查已签名的 Wallet 2 更新并安装，下次启动时生效。",
+  "Install signed updates at startup or after 10 minutes of inactivity.": "启动时或闲置 10 分钟后安装已签名的更新。",
   "Live builds use your local code.": "Live 版本使用本地代码。",
   "Version {0} installed. Quit and reopen the app to use it.": "已安装版本 {0}。请退出并重新打开应用以使用新版本。",
   "Version {0} is available.": "有可用版本 {0}。",
