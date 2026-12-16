@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Sign in with Orien · WalletConnect demo</title>
+  <style>
+    * { box-sizing:border-box }
+    body { margin:0; min-height:100svh; display:grid; place-items:center; padding:20px; background:#0e1116; color:#f4f7ff; font:16px/1.5 system-ui,sans-serif }
+    main { max-width:430px; width:100%; background:#191d24; border:1px solid #323945; border-radius:24px; padding:clamp(20px,5vw,34px) }
+    header { display:flex; align-items:center; gap:12px; font-weight:620 }
+    h1 { font-size:clamp(24px,6vw,30px); letter-spacing:-.04em; margin:24px 0 8px }
+    p,footer { color:#b3bfce; margin:0 0 22px }
+    img { display:block; width:min(100%,260px); margin:0 auto 20px; border-radius:14px; background:white }
+    code { display:block; overflow-wrap:anywhere; padding:14px; background:#10141b; border-radius:12px; margin-bottom:18px }
+    button { width:100%; font:inherit; font-weight:620; border:0; color:#071521; background:#70b7ff; border-radius:14px; padding:12px; cursor:pointer }
+    button:disabled { opacity:.6; cursor:wait }
+    #disconnect { background:transparent; color:#bbcadd; margin-top:6px }
+    footer { font-size:13px; margin:20px 0 0; border-top:1px solid #343943; padding-top:16px }
+    [hidden] { display:none }
+  </style>
+</head>
+<body>
+  <main>
+    <header><svg width="29" height="29" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="none" stroke="#70b7ff" stroke-width="5"/></svg>Orien · WalletConnect demo</header>
+    <h1>Sign in with Orien</h1>
+    <p id="status" role="status">Connect your test wallet, then approve a separate sign-in request.</p>
+    <img id="qr" hidden alt="Private WalletConnect pairing code">
+    <code id="account" hidden></code>
+    <button id="connect">Connect Orien Wallet</button>
+    <button id="copy" hidden>Copy connection link</button>
+    <button id="signin" hidden>Sign in</button>
+    <button id="disconnect" hidden>Disconnect</button>
+    <footer>This demo checks your proof in this browser. It cannot request ORN payments or create a server login.</footer>
+  </main>
+  <script type="module" src="./demo.js"></script>
+</body>
+</html>

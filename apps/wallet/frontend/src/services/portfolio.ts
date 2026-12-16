@@ -4,6 +4,7 @@ import type { Unit } from './wallet.ts';
 
 export interface Network { chain: number; name: string; units: string[] }
 export interface Catalog {
+  orien?: string | null;
   networks: Network[];
   addresses: { bitcoin: string; evm: string; solana: string } | null;
   canSend: boolean;
@@ -55,6 +56,8 @@ export type Balances = Record<string, string | null>;
 export type DappRequest = { kind: 'catalog' | 'setup' }
   | { kind: 'dapp_icon'; origin: string; icons: string[] }
   | { kind: 'dapp_review'; call: { chain: number; account: string; method: string; origin: string; params: unknown; binding: string; expires: number } }
+  | { kind: 'orien_review'; call: { account: string; origin: string; nonce: string; binding: string; expires: number } }
+  | { kind: 'orien_approve'; id: number; binding: string }
   | { kind: 'dapp_approve'; id: number; binding: string };
 type Request = DappRequest | { kind: 'prices' | 'solana_usdt' }
   | { kind: 'history'; chain: number; unit: string; cursor: string | null }

@@ -7,6 +7,10 @@
 //! The sign-in key and its counters live in the same `settings.json` Wallet
 //! 1.x keeps them in, so a person never signs in twice with one key.
 
+#[cfg(feature = "native-walletconnect")]
+use crate::signin_slots::reserve;
+#[cfg(not(feature = "native-walletconnect"))]
+use crate::next_sign_in_key as reserve;
 use crate::{bridge, device, payment_auth, payments};
 use orien_crypto::{Hash32, keytree::TreeSignature, signin};
 use orien_net::keys::{OpenError, Wallet};
@@ -52,28 +56,6 @@ fn keep(root: &Path, address: &str, made: &Kept) -> Result<(), String> {
     Ok(())
 }
 
-/// The next one-time key this device uses for `address`, counted and saved
-/// before it signs. A new random bottom tree once one is used up (or on the
-/// first sign-in), so devices sharing a wallet never share a key.
-fn next_key(root: &Path, address: &str) -> Result<(u32, u32), String> {
-    let mut used = (0, 0);
-    device::patch(&root.join("settings.json"), |saved| {
-        let count = &mut saved["sign_ins"][address];
-        let mut slot = count["slot"].as_u64().unwrap_or(0) as u32;
-        let mut next = count["next"].as_u64().unwrap_or(0) as u32;
-        if next == 0 || next >= 1 << signin::BOTTOM_HEIGHT {
-            let random = orien_net::keys::random_seed();
-            slot = u32::from_le_bytes([random[0], random[1], random[2], 0]);
-            next = 0;
-        }
-        used = (slot, next);
-        count["slot"] = slot.into();
-        count["next"] = (next + 1).into();
-        Ok(())
-    })?;
-    Ok(used)
-}
-
 /// A request the person already approved in the extension's window, as
 /// Phantom asks in the browser: signed at once. A password is needed only
 /// the first time on this device ("password: needed").
@@ -113,7 +95,7 @@ pub fn approved(app: &tauri::AppHandle, origin: String, nonce: String, password:
             made
         }
     };
-    let (slot, leaf) = next_key(&root, &address.to_string())?;
+    let (slot, leaf) = reserve(&root, &address.to_string())?;
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     let message = signin::Message { origin, address, nonce, issued: now, expires: now + GOOD_FOR };
     let proof = key.sign(slot, leaf, message, binding, first_key);

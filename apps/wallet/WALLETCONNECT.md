@@ -6,7 +6,7 @@ Scan the app's WalletConnect v2 QR, open its QR image on a computer, or paste th
 
 ## Scope
 
-The seven EVM mainnets come from the Rust network catalog. They are Ethereum, Base, Arbitrum One, Optimism, Polygon, Avalanche C-Chain and BNB Smart Chain. The wallet advertises only the supported intersection with the proposal. Native ORN, Solana, Bitcoin, custom RPCs and testnets are outside this integration.
+The seven EVM mainnets come from the Rust network catalog. They are Ethereum, Base, Arbitrum One, Optimism, Polygon, Avalanche C-Chain and BNB Smart Chain. The wallet advertises only the supported intersection with the proposal. Standard builds exclude native Orien, Solana, Bitcoin, custom RPCs and testnets.
 
 - `personal_sign` supports readable UTF-8 messages. Sign-in messages must match the origin, account and chain.
 - `eth_signTypedData_v4` supports bounded EIP-712 data with a matching chain ID. Review the entire message, especially permits and spending limits.
@@ -14,6 +14,29 @@ The seven EVM mainnets come from the Rust network catalog. They are Ethereum, Ba
 - `wallet_switchEthereumChain` requires a connected destination. Each request is independently scoped to a network and account.
 
 WalletKit maintains sessions in the wallet webview. Local Rust code controls private keys and binds approval to a reviewed payload. Open the wallet to handle requests. There is no background push integration. Disconnect in Connected apps to end the session. Disconnecting does not revoke on-chain approvals. After a timeout check the original hash in Activity before retrying.
+
+## Experimental native Orien sign-in
+
+The opt-in Cargo feature `native-walletconnect` adds connection and website sign-in to both wallet hosts. It is off by default. This uses the provisional `orien:mainnet` chain identifier and `orien:mainnet:<64 lowercase hex characters>` account format. No registry listing or third-party adoption is implied.
+
+### Try the isolated build
+
+From `apps/wallet/frontend`, run `pnpm install --frozen-lockfile` and then `node scripts/mac.mjs --test --native-walletconnect`. The Mac test bundle uses `network.orien.wallet.test.connect` with separate profile and keychain names. Use disposable accounts. The flag also works on the phone host through Cargo's feature list. Keep the existing platform features, including `android-mining` for direct Android builds.
+
+Build the separate demo with `VITE_ORIEN_DEMO_PROJECT_ID=<public-app-project-id> pnpm build:connect-demo` after substituting the website's public WalletConnect project ID. Serve only `dist/connect-demo/` on the intended HTTPS origin. The browser must be able to reach WalletConnect Verify. The demo creates a fresh challenge and verifies the proof locally. It creates no server session.
+
+1. Select **Connect Orien Wallet** in the demo. Scan the QR code or paste the private link into the wallet.
+2. Check the website and Orien address. Approve the connection. Ethereum setup is optional.
+3. Select **Sign in** on the site. Check the origin, account and challenge and approve or decline in the wallet. A missing or mismatched domain verification blocks signing.
+4. Disconnect on either side. A website with a real login must handle its own logout.
+
+### Website integration
+
+Use [the TypeScript example](frontend/examples/orien-walletconnect.ts) with a WalletConnect SignClient. Request a dedicated session with `requiredNamespaces: { orien: { chains: ['orien:mainnet'], methods: ['orien_signIn'], events: [] } }`. An empty methods list permits address sharing only. Keep EVM requests in their own session.
+
+The only native method is `orien_signIn`. Pass exactly `{ account, nonce }` with the bare address and a fresh 16–128 character challenge containing only letters, digits, underscores or hyphens. The wallet takes the HTTPS origin from verified session metadata. It returns `{ address, proof }` after a separate approval. The review expires in at most two minutes. No native transfers or arbitrary signatures are available.
+
+For a real login, generate the challenge on the server with `newNonce()` from [Orien's verifier](../../web/public/orien-sign-in.js). Bind it to the intended account and browser session. Use the configured website origin and the stored challenge in `verifySignIn(proof, { origin, nonce })`. Compare the returned address to the expected address and atomically consume the challenge once before creating a login. The proof expires after five minutes. A connection alone never establishes identity.
 
 ## Delivery notes
 

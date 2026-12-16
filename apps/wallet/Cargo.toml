@@ -10,6 +10,8 @@ description = "The Orien wallet, as a desktop app"
 [workspace]
 
 [features]
+# Experimental native Orien WalletConnect sessions. Off in release builds by default.
+native-walletconnect = []
 # Enabled by tauri.android.conf.json for the direct-download APK.
 android-mining = ["orien-net/randomx", "orien-ledger/randomx"]
 

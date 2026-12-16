@@ -8770,7 +8770,7 @@
       scan: () => scanQr("Scan the WalletConnect QR code"),
       async request(request, password) {
         if (!current()) throw "Wallet locked or changed.";
-        if (biometric && (request.kind === "dapp_approve" || request.kind === "setup")) {
+        if (biometric && (request.kind === "dapp_approve" || request.kind === "orien_approve" || request.kind === "setup")) {
           await invoke("biometric_unlock");
         }
         if (!current()) throw "Wallet locked or changed.";

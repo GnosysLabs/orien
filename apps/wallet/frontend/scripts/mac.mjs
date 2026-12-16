@@ -17,8 +17,10 @@ const target = resolve(root, 'target');
 const live = process.argv.includes('--live');
 const test = process.argv.includes('--test');
 if (live && test) throw new Error('Pick --live or --test, not both.');
-const productName = test ? 'Orien Wallet Test' : live ? 'Orien Wallet 2.0 Live' : 'Orien Wallet 2.0';
-const identifier = test ? 'network.orien.wallet.test' : live ? 'network.orien.wallet2.live' : 'network.orien.wallet2.preview';
+const native = process.argv.includes('--native-walletconnect');
+if (native && !test) throw new Error('Use --test for native WalletConnect experiments.');
+const productName = native ? 'Orien Wallet Connect Test' : test ? 'Orien Wallet Test' : live ? 'Orien Wallet 2.0 Live' : 'Orien Wallet 2.0';
+const identifier = native ? 'network.orien.wallet.test.connect' : test ? 'network.orien.wallet.test' : live ? 'network.orien.wallet2.live' : 'network.orien.wallet2.preview';
 const bundle = resolve(target, 'release/bundle/macos', productName + '.app');
 const env = { ...process.env, CARGO_TARGET_DIR: target };
 for (const key of Object.keys(env)) {
@@ -32,6 +34,7 @@ function run(tool, args) {
 // builds keep their own name and ID so they never replace or log out the
 // installed wallet.
 const args = ['tauri', 'build', '--ci', '--bundles', 'app', '--no-sign', '--config', JSON.stringify({ productName, identifier, bundle: { createUpdaterArtifacts: false } })];
+if (native) args.push('--features', 'native-walletconnect');
 if (live) {
   env.ORIEN_LIVE_NODE = execFileSync('which', ['node'], { encoding: 'utf8' }).trim();
   env.VITE_ORIEN_LIVE = 'true';

@@ -36,6 +36,8 @@ mod btc;
 mod dapp_icon;
 mod evm;
 mod history;
+#[cfg(feature = "native-walletconnect")]
+mod orien;
 mod recovery;
 use recovery::{Outcome, inspect, ready};
 
@@ -228,6 +230,10 @@ static NEXT: AtomicU64 = AtomicU64::new(1);
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Request {
+    #[cfg(feature = "native-walletconnect")]
+    OrienReview { call: orien::Challenge },
+    #[cfg(feature = "native-walletconnect")]
+    OrienApprove { id: u64, binding: String },
     DappIcon {
         origin: String,
         icons: Vec<String>,
@@ -314,6 +320,10 @@ pub fn run(host: &impl Host, generation: u64, owner: &str, request: Request) -> 
     let records = root.join("chain-sends-v1").join(owner);
     let record = |chain: u64| records.join(chain.to_string());
     match request {
+        #[cfg(feature = "native-walletconnect")]
+        Request::OrienReview { call } => orien::review(owner, generation, call),
+        #[cfg(feature = "native-walletconnect")]
+        Request::OrienApprove { id, binding } => orien::approve(host, owner, generation, id, &binding),
         Request::DappIcon { origin, icons } => Ok(json!(dapp_icon::load(&origin, &icons))),
         Request::Prices => prices(),
         Request::History {
@@ -341,7 +351,8 @@ pub fn run(host: &impl Host, generation: u64, owner: &str, request: Request) -> 
                     .iter()
                     .map(|n| json!({"chain":n.id,"name":n.name,"units":n.units()})),
             );
-            Ok(json!({"networks":networks,"addresses":addresses,"canSend":host.can_send()}))
+            Ok(json!({"networks":networks,"addresses":addresses,"canSend":host.can_send(),
+                "orien": cfg!(feature = "native-walletconnect").then_some(owner)}))
         }
         Request::Setup => {
             // Approval derives public addresses only.

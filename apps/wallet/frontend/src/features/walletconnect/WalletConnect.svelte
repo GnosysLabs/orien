@@ -5,7 +5,7 @@
   import type { Catalog, DappRequest, Review } from '../../services/portfolio.ts';
   import { scanImage } from '../home/qr.ts';
   import { checks, connect, links, subscribe, payId } from './client.ts';
-  import { authorized, expired, namespaces, pairing, site, switchTarget, unsupported } from './protocol.ts';
+  import { authorized, expired, namespaces, nativeChallenge, nativeNamespace, orienChain, pairing, requestsOrien, signInMethod, site, switchTarget, unsupported } from './protocol.ts';
   import ConnectMark from './Mark.svelte';
   import Pay from './Pay.svelte';
   import { payLink } from './pay.ts';
@@ -28,9 +28,10 @@
   type Pending = PendingRequestTypes.Struct;
   type Proposal = ProposalTypes.Struct;
   type Prepared = Review & { details: string };
+  type SignIn = { id: number; origin: string; account: string; nonce: string };
   type Prompt = ReturnType<typeof site> & { expires: number; address: string } & (
     { type: 'proposal'; proposal: Proposal; approved: SessionTypes.Namespaces } |
-    { type: 'request'; item: Pending; network: string; binding: string; review?: Prepared; target?: number }
+    { type: 'request'; item: Pending; network: string; binding: string; signIn?: SignIn; review?: Prepared; target?: number }
   );
 
   const enabled = 'orien.walletconnect.enabled';
@@ -49,12 +50,13 @@
   let sessions = $state.raw<Session[]>([]);
   let catalog = $state.raw<Catalog>();
   let address = $derived(catalog?.addresses?.evm ?? '');
+  let orien = $derived(catalog?.orien ?? '');
   let prompt = $state.raw<Prompt>();
   let alive = false;
   let timer: ReturnType<typeof setTimeout>;
-  const chainName = (chain: string) => catalog?.networks.find(n => 'eip155:' + n.chain === chain)?.name ?? chain;
+  const chainName = (chain: string) => chain === orienChain ? 'Orien' : catalog?.networks.find(n => 'eip155:' + n.chain === chain)?.name ?? chain;
   const networks = (ns: SessionTypes.Namespaces) =>
-    (ns.eip155?.accounts ?? []).map(a => chainName(a.split(':').slice(0, 2).join(':'))).join(' · ');
+    (ns.orien?.accounts ?? ns.eip155?.accounts ?? []).map(a => chainName(a.split(':').slice(0, 2).join(':'))).join(' · ');
   function valid() {
     if (!alive || !current()) throw 'The wallet changed or locked.';
   }
@@ -93,7 +95,9 @@
   }
   function connected(client: IWalletKit) {
     return Object.values(client.getActiveSessions()).filter(session =>
-      session.namespaces.eip155?.accounts.some(a => a.endsWith(':' + address)));
+      session.namespaces.orien
+        ? !!orien && session.namespaces.orien.accounts.includes(orienChain + ':' + orien)
+        : !!address && session.namespaces.eip155?.accounts.some(a => a.endsWith(':' + address)));
   }
   async function init() {
     const data = await request<Catalog>({ kind: 'catalog' });
@@ -172,9 +176,10 @@
   }
   function disconnect(topic: string) {
     void run(async () => {
-      if (!kit || !connected(kit).some(session => session.topic === topic)) throw expired;
+      const session = kit && connected(kit).find(session => session.topic === topic);
+      if (!kit || !session) throw expired;
       await kit.disconnectSession({ topic, reason: { code: 6000, message: 'User disconnected.' } });
-      note = 'Disconnected. Existing token approvals remain on-chain.';
+      note = session.namespaces.orien ? 'Disconnected.' : 'Disconnected. Existing token approvals remain on-chain.';
     });
   }
   // The desktop password sheet is rendered in the same window. A modal
@@ -213,7 +218,7 @@
   const usedKey = 'orien.walletconnect.consumed';
   function consumed(binding: string, until?: number) {
     const entries: Record<string,number> = JSON.parse(localStorage.getItem(usedKey) || '{}');
-    if (entries[binding]) throw 'Already handled. Check Activity before trying again.';
+    if (entries[binding]) throw 'This request was already handled. Request a fresh one from the app.';
     if (until) {
       for (const [id, time] of Object.entries(entries)) if (time * 1000 < Date.now()) delete entries[id];
       entries[binding] = until;
@@ -231,7 +236,7 @@
       password = '';
       if (!error) failed(expired);
       if (old.type === 'request' && kit.getPendingSessionRequests().some(r => r.id === old.item.id && r.topic === old.item.topic)) {
-        stalled = 'r' + old.item.id;
+        stalled = 'r' + old.item.topic + ':' + old.item.id;
         void respond(old.item, null, expired).catch(() => {});
         return;
       }
@@ -239,12 +244,14 @@
     const proposal = Object.values(kit.getPendingSessionProposals())[0];
     const item = kit.getPendingSessionRequests()[0];
     if (!proposal && !item) return;
-    const key = proposal ? 'p'+proposal.id : 'r'+item!.id;
+    const key = proposal ? 'p'+proposal.id : 'r'+item!.topic+':'+item!.id;
     if (stalled === key) return;
     show();
     note = '';
-    if (!catalog?.addresses) return;
-    const account = catalog.addresses.evm;
+    if (!catalog) return;
+    const native = proposal ? requestsOrien(proposal) : item?.params.chainId === orienChain;
+    if (!native && !address) return;
+    const account = native ? orien : address;
     const chains = catalog.networks;
     void run(async () => {
       try {
@@ -253,30 +260,39 @@
           const verified = checks.get(proposal.id);
           if (!verified) throw 'Reconnect using a fresh QR code to verify the website.';
           const peer = site(proposal.proposer.metadata.url, verified);
-          const approved = namespaces(proposal, chains, account);
+          const approved = native ? nativeNamespace(proposal, account) : namespaces(proposal, chains, account);
           prompt = { ...peer, type: 'proposal', address: account, approved, proposal, expires: proposal.expiryTimestamp };
         } else if (item) {
           const peer = validate(item, account);
           const { chainId, request: rpc } = item.params;
           const binding = item.topic + ':' + item.id;
           const net = chains.find(n => n.chain > 0 && chainId === 'eip155:' + n.chain);
-          if (!net) throw unsupported;
+          if (!native && !net) throw unsupported;
           consumed(binding);
           const expires = Math.min(kit!.getActiveSessions()[item.topic]!.expiry,
             rpc.expiryTimestamp ?? Math.floor(Date.now()/1000) + 300, Math.floor(Date.now()/1000) + 120);
-          let review: Prepared | undefined;
-          let target: number | undefined;
-          if (rpc.method === 'wallet_switchEthereumChain') {
-            target = switchTarget(rpc.params, chains).chain;
-            authorized(kit!.getActiveSessions()[item.topic],account,'eip155:'+target,rpc.method);
-          } else {
-            note = 'Checking the request…';
-            review = await request<Prepared>({ kind:'dapp_review', call:{
-              method: rpc.method, origin: peer.origin, params: rpc.params, account, chain: net.chain, binding, expires,
-            }});
+          if (!Number.isSafeInteger(expires) || expires * 1000 <= Date.now()) throw expired;
+          if (native) {
+            const challenge = nativeChallenge(rpc.params, account, peer);
+            const signIn = await request<SignIn>({ kind:'orien_review', call:{ ...challenge, binding, expires } });
             valid();
+            if (signIn.origin !== peer.origin || signIn.account !== account || signIn.nonce !== challenge.nonce) throw expired;
+            prompt = { ...peer, type:'request', network:'Orien', address:account, item, binding, signIn, expires };
+          } else if (net) {
+            let review: Prepared | undefined;
+            let target: number | undefined;
+            if (rpc.method === 'wallet_switchEthereumChain') {
+              target = switchTarget(rpc.params, chains).chain;
+              authorized(kit!.getActiveSessions()[item.topic],account,'eip155:'+target,rpc.method);
+            } else {
+              note = 'Checking the request…';
+              review = await request<Prepared>({ kind:'dapp_review', call:{
+                method: rpc.method, origin: peer.origin, params: rpc.params, account, chain: net.chain, binding, expires,
+              }});
+              valid();
+            }
+            prompt = { ...peer, type:'request', network:net.name, address:account, item, binding, review, target, expires };
           }
-          prompt = { ...peer, type:'request', network:net.name, address:account, item, binding, review, target, expires };
         }
         note = '';
         await tick();
@@ -296,7 +312,8 @@
     const pass = password;
     password = '';
     void run(async () => {
-      if (!active(p) || p.address !== address) throw expired;
+      const native = p.type === 'proposal' ? !!p.approved.orien : !!p.signIn;
+      if (!active(p) || p.address !== (native ? orien : address)) throw expired;
       if (p.type === 'proposal') {
         const id = p.proposal.id;
         if (approve) await kit!.approveSession({id, namespaces:p.approved});
@@ -304,8 +321,25 @@
         checks.delete(id);
       } else if (!approve) await respond(p.item,null,reason.message);
       else {
-        validate(p.item,p.address);
-        if (p.target) {
+        const peer = validate(p.item,p.address);
+        if (p.signIn) {
+          const challenge = nativeChallenge(p.item.params.request.params, p.address, peer);
+          if (challenge.origin !== p.signIn.origin || challenge.nonce !== p.signIn.nonce) throw expired;
+          consumed(p.binding, kit!.getActiveSessions()[p.item.topic]!.expiry);
+          try {
+            const result = await authenticate<{address:string;proof:string}>(
+              {kind:'orien_approve',id:p.signIn.id,binding:p.binding}, pass);
+            valid();
+            if (!active(p) || result.address !== p.address || !result.proof) throw expired;
+            const currentPeer = validate(p.item,p.address);
+            if (!currentPeer.verified || currentPeer.origin !== p.signIn.origin) throw expired;
+            await respond(p.item, { address: result.address, proof: result.proof });
+          } catch (e) {
+            if (active(p)) await respond(p.item,null,'Sign-in cancelled or expired.').catch(() => {});
+            prompt = undefined;
+            throw e;
+          }
+        } else if (p.target) {
           if (kit!.getActiveSessions()[p.item.topic]?.namespaces.eip155?.events.includes('chainChanged'))
             await kit!.emitSessionEvent({topic:p.item.topic,chainId:p.item.params.chainId,
             event:{name:'chainChanged',data:p.target}});
@@ -358,10 +392,10 @@
 
 {#snippet management(menu?: Snippet, banner?: Snippet<[boolean?, boolean?]>)}
   <Connections {menu} {banner} {mobile} {walletName} legacy={!!exit} {visit}
-    {address} {sessions} {icon} {chainName} ready={!!catalog && !!kit} {busy}
+    {address} {orien} {sessions} {icon} {chainName} ready={!!catalog && !!kit} {busy}
     error={open ? '' : error} note={open ? '' : note} {passwordRequired}
     verify={pass => run(() => unlock(pass))} retry={() => run(init)}
-    canPay={!!payId && !!kit?.pay} proposing={prompt?.type === 'proposal' || !!checkout} camera={!!scan} {scanCode} bind:uri submit={payOnly => run(() => pair(uri, payOnly))} {disconnect}/>
+    canPay={!!address && !!payId && !!kit?.pay} proposing={prompt?.type === 'proposal' || !!checkout} camera={!!scan} {scanCode} bind:uri submit={payOnly => run(() => pair(uri, payOnly))} {disconnect}/>
 {/snippet}
 
 {#if exit}
@@ -389,15 +423,23 @@
     {#if error}<p class="wc-warning" role="alert">{error}</p>{/if}
     {#if note}<p role="status">{note}</p>{/if}
     {#if prompt}
-      <h2>{prompt.type === 'proposal' ? 'Connect to this app?' : prompt.target ? 'Switch network?' : prompt.review?.summary.fee ? 'Review transaction' : 'Review signature'}</h2>
+      <h2>{prompt.type === 'proposal' ? 'Connect to this app?' : prompt.signIn ? 'Sign in with Orien?' : prompt.target ? 'Switch network?' : prompt.review?.summary.fee ? 'Review transaction' : 'Review signature'}</h2>
       <strong class="wc-domain">{prompt.origin}</strong>
       {#if prompt.verified}<small>Domain matched by WalletConnect Verify</small>
       {:else}<p class="wc-warning">Unverified website. Only continue if you recognize this exact domain.</p>{/if}
       <small>Account</small><code>{prompt.address}</code>
       {#if prompt.type === 'proposal'}
         <small>Networks</small><p>{networks(prompt.approved)}</p>
-        <small>Requested permissions</small><code>{prompt.approved.eip155?.methods.join(', ') || 'View account'}</code>
-        <p>The app can see your address and balances. Each signature and transaction needs your approval.</p>
+        {#if prompt.approved.orien}
+          <p>This app can see your public Orien address.{prompt.approved.orien.methods.includes(signInMethod) ? ' It can ask you to sign in. You’ll approve each sign-in separately.' : ''} It cannot request payments.</p>
+        {:else}
+          <small>Requested permissions</small><code>{prompt.approved.eip155?.methods.join(', ') || 'View account'}</code>
+          <p>The app can see your address and balances. Each signature and transaction needs your approval.</p>
+        {/if}
+      {:else if prompt.signIn}
+        <p>Prove you own this Orien address to the website above. No ORN will move.</p>
+        <small>One-time challenge</small><code>{prompt.signIn.nonce}</code>
+        {#if passwordRequired}<input type="password" autocomplete="off" placeholder="Wallet password" aria-label="Wallet password" bind:value={password}/>{/if}
       {:else if prompt.target}
         <p>{prompt.network} → {chainName('eip155:'+prompt.target)}</p>
       {:else if prompt.review}
@@ -412,7 +454,7 @@
         {/if}
         {#if passwordRequired}<input type="password" autocomplete="off" placeholder="Wallet password" aria-label="Wallet password" bind:value={password}/>{/if}
       {/if}
-    {:else if catalog && !catalog.addresses}
+    {:else if catalog && !catalog.addresses && !error && !busy}
       <h2>Verify your account</h2>
       <p>Unlock once to verify this wallet’s Ethereum address.</p>
       {#if passwordRequired}<input type="password" autocomplete="off" placeholder="Wallet password" aria-label="Wallet password" bind:value={password}/>{/if}
@@ -422,8 +464,8 @@
   {#if prompt}
     <div class="wc-actions">
       <button disabled={busy} onclick={() => decide(false)}>Decline</button>
-      <button class="wc-primary" disabled={busy || (passwordRequired && prompt.type==='request' && !!prompt.review && !password)}
-        onclick={() => decide(true)}>{busy ? 'Please wait…' : prompt.type==='proposal' ? 'Connect' : prompt.target ? 'Switch' : prompt.review?.summary.fee ? 'Confirm' : 'Sign'}</button>
+      <button class="wc-primary" disabled={busy || (passwordRequired && prompt.type==='request' && !!(prompt.review || prompt.signIn) && !password)}
+        onclick={() => decide(true)}>{busy ? 'Please wait…' : prompt.type==='proposal' ? 'Connect' : prompt.signIn ? 'Sign in' : prompt.target ? 'Switch' : prompt.review?.summary.fee ? 'Confirm' : 'Sign'}</button>
     </div>
   {/if}
 </dialog>

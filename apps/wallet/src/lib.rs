@@ -155,6 +155,8 @@ mod miniapps {
     }
 }
 mod chains;
+#[cfg(feature = "native-walletconnect")]
+mod signin_slots;
 mod portfolio;
 mod solana_send;
 
