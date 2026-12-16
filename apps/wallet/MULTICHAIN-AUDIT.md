@@ -1,6 +1,15 @@
 # Multichain release audit
 
-15 December 2026 · **Desktop 2.0.8 published**
+## 16 December 2026 UTC · Wallet 2.0.9 and TestFlight 1.8.11.32
+
+All five builds came from `9552aa23ebf23b0266964ffebaebbc006c05157c`. Market deployed `dffcf17c1f77a1f13047a74fdbec3bec5651baaf` on top of the previous live server before client distribution. The deployment suite passed 333 tests with seven ignored. Public profile search returned HTTP 200 with private, no-store caching. The validators endpoint also returned HTTP 200.
+
+- macOS, Windows and Linux ship through the desktop feed. Android ships through its separate direct APK feed as 2.0.9, version code 2000009. The [release checksums](https://orien.network/wallet/SHA256SUMS) matched all five versioned downloads and five current links. All four update signatures verified with the previous release’s public key.
+- Apple notarized the Mac build. Both the disk image and application passed ticket validation. Windows verified the installer, application and uninstaller signatures. The Linux AppImage unpacked with 1,058 files on both hosts. Android passed release certificate and package checks.
+- Apple reported iOS 1.8.11 build 1.8.11.32 as IN_BETA_TESTING. The external Beta Testers group had 33 members at assignment. This is a TestFlight release.
+- Ten focused tests passed for portfolio, username payments and idle updates. Live transfers, on-device upgrades and the full linking flow remain unverified for these builds.
+
+## 15 December 2026 · Desktop 2.0.8 published
 
 Desktop 2.0.8 shipped from `0dbcf8ca4983ca156811da11bbfcdcf594125514`. The earlier hold recommendation was overridden for desktop. Mobile releases were unchanged.
 
@@ -9,17 +18,17 @@ Desktop 2.0.8 shipped from `0dbcf8ca4983ca156811da11bbfcdcf594125514`. The earli
 - All three update signatures verified against the public key from 2.0.7. The desktop feeds served 2.0.8 and the Android feed was unchanged. All four versioned files and the four current download links matched the [release checksums](https://orien.network/wallet/2.0.8/SHA256SUMS).
 - Real device launch, signed upgrades and rollback, authentication prompts, recovery and packaged payment review remain unverified. The open checks at the end of this audit still apply.
 
-## After 2.0.8 · unreleased
+## Receiving addresses in 2.0.9
 
 One wallet unlock derives the public receiving addresses together. The [local cache](src/chains/address_book.rs) authenticates the addresses, profile and ORN owner with a device-local key. A missing key or invalid record requires verification again. Legacy records and linked profile addresses remain excluded. If storage is unavailable the wallet retains the verified addresses in memory and retries persistence on the next derivation. Spending still requires the existing transaction review and approval.
 
 ### Username payments
 
-Deploy the Market update before distributing these clients. **Link wallet** publishes the selected wallet’s ORN, Solana, Bitcoin and shared EVM addresses together. A legacy verified wallet can use **Finish linking** without another ORN payment. The app asks for approval before publishing the additional addresses. Other local wallets remain separate. Removing the ORN link removes all of its destinations.
+**Link wallet** publishes the selected wallet’s ORN, Solana, Bitcoin and shared EVM addresses together. A legacy verified wallet can use **Finish linking** without another ORN payment. The app asks for approval before publishing the additional addresses. Other local wallets remain separate. Removing the ORN link removes all of its destinations.
 
 The challenge is requested before any proof payment. The client signs while the wallet is open, then releases the signer while it waits for ORN verification. Market checks all three signatures and saves the destinations in one transaction. A failed or interrupted confirmation can be resumed from the same wallet card. The public directory is only a source of recipient suggestions. It never supplies this wallet’s own Receive addresses.
 
-Before release, use disposable accounts to check a fresh link, a legacy link, and a canceled link on each platform. Compare each suggested address against the recipient’s Receive screen. Unlink during review and confirm that a named Bitcoin or EVM transfer stops before signing.
+Remaining device checks include using disposable accounts to check a fresh link, a legacy link, and a canceled link on each platform. Compare each suggested address against the recipient’s Receive screen. Unlink during review and confirm that a named Bitcoin or EVM transfer stops before signing.
 
 ## Original assessment
 
