@@ -487,7 +487,7 @@
   body.ipad #home #go-explorer { display: inline-flex !important; }
   /* iPhones can manage remote rigs. The Play build omits mining entirely. */
   #home #go-rigs { display: none !important; }
-  body.phone:not(.android-play) #home #go-rigs { display: inline-flex !important; }
+  body.phone:not(.android) #home #go-rigs { display: inline-flex !important; }
   body.phone:not(.android) #mine :is(.mn-tabs, #mn-here) { display: none !important; }
   /* iPads: the big-window layout, below the status bar and above the home
      bar, with no window to resize and no mining panel. */
@@ -6023,7 +6023,7 @@
         </button>
         <button class="tile" id="go-mine" aria-label="Mine" title="Mine">
           <span class="icon pearl"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 13-8.381 8.38a1 1 0 0 1-3.001-3L11 9.999"/><path d="M15.973 4.027A13 13 0 0 0 5.902 2.373c-1.398.342-1.092 2.158.277 2.601a19.9 19.9 0 0 1 5.822 3.024"/><path d="M16.001 11.999a19.9 19.9 0 0 1 3.024 5.824c.444 1.369 2.26 1.676 2.603.278A13 13 0 0 0 20 8.069"/><path d="M18.352 3.352a1.205 1.205 0 0 0-1.704 0l-5.296 5.296a1.205 1.205 0 0 0 0 1.704l2.296 2.296a1.205 1.205 0 0 0 1.704 0l5.296-5.296a1.205 1.205 0 0 0 0-1.704z"/></svg></span>
-          <span id="mine-label">Mine</span>
+          <span id="mine-label" class="grid-label">Mine</span>
         </button>
         <button class="tile" id="go-settings-tile" aria-label="Settings" title="Settings">
           <span class="icon pearl"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
@@ -7882,12 +7882,6 @@
     more.className = "actions five";
     grid.before(pages);
     pages.append(grid, more);
-    const rigs = $("go-rigs");
-    rigs.className = "tile";
-    const icon = document.createElement("span");
-    icon.className = "icon pearl";
-    icon.append(rigs.querySelector("svg"));
-    rigs.append(icon);
     function addShortcut(row, id) {
       const button = $("go-" + id);
       const label = document.createElement("span");
@@ -7901,8 +7895,18 @@
       addShortcut(grid, id);
     }
     addShortcut(more, "staking");
-    if (!androidPlay) addShortcut(more, "rigs");
-    if (android && !androidPlay) addShortcut(more, "mine");
+    if (!android) {
+      const rigs = $("go-rigs");
+      rigs.className = "tile";
+      const icon = document.createElement("span");
+      icon.className = "icon pearl";
+      icon.append(rigs.querySelector("svg"));
+      rigs.append(icon);
+      addShortcut(more, "rigs");
+    } else if (!androidPlay) {
+      // Mine already has a live label and opens both This phone and Your rigs.
+      more.append($("go-mine"));
+    }
 
     const dots = document.querySelectorAll(".shortcut-dots button");
     let selected = 0;
