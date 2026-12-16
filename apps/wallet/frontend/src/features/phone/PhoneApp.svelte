@@ -525,7 +525,7 @@
             openLink={controls.community ? url => controls.community!.request(null, { kind: 'open', url }) : undefined}/>
         {/key}
       {:else if morePage === 'Settings'}
-        <Settings bind:this={settingsPanel} connect={wc ? () => wc?.manage() : undefined} {identity} menu={navMenu} {banner} service={controls?.settings} community={network}
+        <Settings bind:this={settingsPanel} {identity} menu={navMenu} {banner} service={controls?.settings} community={network}
           {snapshot} {controls} {refreshWallet} bind:section={settingsSection}/>
       {:else}
         <PhoneMore {snapshot} {controls} {miner} {open} {banner}/>

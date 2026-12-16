@@ -12,8 +12,8 @@
 
   import './phone-nexus.css';
 
-  let { language, viewer, hidden, current, snapshot, invoke, navigate, close }: {
-    language:string; viewer?:number; hidden:boolean; current:() => boolean; snapshot:() => Snapshot;
+  let { language, viewer, hidden, rigsEnabled, current, snapshot, invoke, navigate, close }: {
+    language:string; viewer?:number; hidden:boolean; rigsEnabled:boolean; current:() => boolean; snapshot:() => Snapshot;
     invoke:<T>(name:string,args?:Record<string,unknown>) => Promise<T>;
     navigate:(page:Destination) => void; close:() => void;
   } = $props();
@@ -90,7 +90,7 @@
   const rows = $derived(fleet ? machines(fleet,undefined,now) : []);
   const active = $derived(rows.filter(r => r.mining));
   async function refreshRigs() {
-    if (!viewer || hidden || !session.board.tiles.includes('mining') || checking || document.hidden) return;
+    if (!rigsEnabled || !viewer || hidden || !session.board.tiles.includes('mining') || checking || document.hidden) return;
     checking = true;
     try {
       const data = await read<Fleet | null>('rigs_list');
@@ -121,7 +121,7 @@
 </script>
 
 <div class="v1-shop phone-nexus">
-  <Nexus {session} snapshot={wallet} {controls} exchange={market} {open} exit={close} manageRigs={() => open('Mining')}>
+  <Nexus {session} {rigsEnabled} snapshot={wallet} {controls} exchange={market} {open} exit={close} manageRigs={() => open('Mining')}>
     {#snippet menu()}{/snippet}
     {#snippet rigs(full)}
       {#if !viewer || fleet === null}<p>Sign in to ORIEN Network to see your rigs.</p>

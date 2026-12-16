@@ -536,7 +536,7 @@
           <button class="action" onclick={leavePage}>{t('Back')}</button>
         {/if}
       {:else if page === 'Settings'}
-        <Settings bind:this={settingsPanel} connect={wc ? () => wc?.manage() : undefined} {identity} {menu} {banner} service={controls?.settings} community={network}
+        <Settings bind:this={settingsPanel} {identity} {menu} {banner} service={controls?.settings} community={network}
           {snapshot} {controls} {refreshWallet} bind:section={settingsSection} onProfileSaved={profileSaved}/>
       {:else if page === 'Apps' && controls?.apps}
         <Apps bind:this={apps} {menu} {banner} client={controls.apps} exit={leavePage}/>

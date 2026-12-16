@@ -480,15 +480,14 @@
   body:is(.phone, .ipad) :is(#go-swap, #swap-alert, #choose, .update) { display: none !important; }
   /* Orien Exchange is gone from the app: its alerts never show. */
   #swap-alert { display: none !important; }
-  /* Explorer lives beside the bell on phones. Android also fits Mine in the action row. */
+  /* Only the direct Android build offers local mining on phones. */
   body:is(.ipad, .phone:not(.android)) #go-mine { display: none !important; }
   body.android-play :is(#go-mine, #go-rigs, #hs-mine, #mine) { display: none !important; }
   body:is(.phone,.ipad) #go-explorer-tile { display: none !important; }
   body.ipad #home #go-explorer { display: inline-flex !important; }
-  /* iPhones may not mine, but show Your rigs: a pickaxe beside Contacts
-     opens the list of machines mining for this account, and only that. */
+  /* iPhones can manage remote rigs. The Play build omits mining entirely. */
   #home #go-rigs { display: none !important; }
-  body.phone:not(.android) #home #go-rigs { display: inline-flex !important; }
+  body.phone:not(.android-play) #home #go-rigs { display: inline-flex !important; }
   body.phone:not(.android) #mine :is(.mn-tabs, #mn-here) { display: none !important; }
   /* iPads: the big-window layout, below the status bar and above the home
      bar, with no window to resize and no mining panel. */
@@ -1089,7 +1088,7 @@
   /* Staking: ORN behind validators, the validators to choose from, and
      for someone who runs one, how theirs stands. */
   /* Use the ORN staking slot for the Solana pair on phones. */
-  body:not(.iphone-grid) #home.asset-devnet #go-staking { display: none; }
+  body:not(.handset-grid) #home.asset-devnet #go-staking { display: none; }
   body.phone #home.asset-devnet .actions.five { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
   body.phone #home.asset-devnet .actions.five .tile .icon { width: min(13vw, 50px); height: min(13vw, 50px); }
   body:not(.staking-open) #go-staking { display: none !important; }
@@ -5185,7 +5184,7 @@
   body.phone.at-home .hd-end .rays-chip { max-width: 25vw; overflow: hidden; }
   body.phone.at-home .wm-wrap .status { position: relative; left: auto; top: auto; transform: none; }
   @media (max-width: 364px) {
-    body.phone.at-home:not(.iphone-grid):has(#rays-chip:not([hidden])) #wm-home .word { display: none; }
+    body.phone.at-home:not(.handset-grid):has(#rays-chip:not([hidden])) #wm-home .word { display: none; }
   }
   /* iPhones and iPads: Referrals lives in Settings, not on Home. */
   body:is(.phone, .ipad) :is(#go-referrals, #hd-referrals) { display: none !important; }
@@ -5407,17 +5406,17 @@
   .rays-card .rays-unit { font-size: 15px; color: var(--dim); }
   @media (prefers-reduced-motion: reduce) { .rays-fill { animation: none; } .rays-shine { animation: none; color: #f9dda4; } }
   .rays-defs { position: absolute; width: 0; height: 0; }
-  /* iPhone home. Keep the four columns stable across assets and let short screens scroll. */
-  body.iphone-grid:not(.at-home) > header #rays-chip { display:none; }
-  body.iphone-grid.at-home > header .wm-wrap { margin-inline:26%; }
-  body.iphone-grid.at-home > header #rays-chip { position:absolute; left:12px; min-height:36px; padding:5px 8px; gap:3px; font-size:13px; }
-  body.iphone-grid #rays-chip .rays-sun { width:18px; height:18px; }
-  body.iphone-grid #rays-chip-num:has(.d:nth-child(8)) { display:none; }
-  body.iphone-grid.at-home > header .hd-end { position:absolute; right:12px; }
-  body.iphone-grid #home #asset-devnet-refresh { margin-right:0; }
-  body.iphone-grid.at-home :is(#hd-settings,#hd-articles,#go-explorer),
-  body.iphone-grid #home :is(#go-contacts,#recent,#solana-recent,.section-head) { display:none !important; }
-  body.iphone-grid main > #home:not(.chain-history) {
+  /* Phone home. Keep the four columns stable across assets and let short screens scroll. */
+  body.handset-grid:not(.at-home) > header #rays-chip { display:none; }
+  body.handset-grid.at-home > header .wm-wrap { margin-inline:26%; }
+  body.handset-grid.at-home > header #rays-chip { position:absolute; left:12px; min-height:36px; padding:5px 8px; gap:3px; font-size:13px; }
+  body.handset-grid #rays-chip .rays-sun { width:18px; height:18px; }
+  body.handset-grid #rays-chip-num:has(.d:nth-child(8)) { display:none; }
+  body.handset-grid.at-home > header .hd-end { position:absolute; right:12px; }
+  body.handset-grid #home #asset-devnet-refresh { margin-right:0; }
+  body.handset-grid.at-home :is(#hd-settings,#hd-articles,#go-explorer),
+  body.handset-grid #home :is(#go-contacts,#recent,#solana-recent,.section-head) { display:none !important; }
+  body.handset-grid main > #home:not(.chain-history) {
     overflow-y:auto; overscroll-behavior:contain; padding-bottom:0 !important;
   }
   /* The coin strip and shortcuts scroll independently. Both app pages take
@@ -5429,7 +5428,7 @@
   .shortcut-pages::-webkit-scrollbar { display:none; }
   /* The indicator and sunrise sit outside both scrollers. */
   .home-bottom, .home-horizon { display:none; }
-  body.iphone-grid.at-home #home:not([hidden],.chain-history) + .home-bottom {
+  body.handset-grid.at-home #home:not([hidden],.chain-history) + .home-bottom {
     display:flex; position:relative; justify-content:center; align-items:flex-start;
     flex:0 0 max(calc(92px + var(--safe-bottom)), min(19vh, 46vw));
   }
@@ -5466,53 +5465,53 @@
     -webkit-mask:url(mark.svg) center / contain no-repeat;
     mask:url(mark.svg) center / contain no-repeat;
   }
-  body.phone.iphone-grid #home .actions.five {
+  body.phone.handset-grid #home .actions.five {
     display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); grid-auto-flow:row;
     flex:0 0 100%; min-width:0; align-content:start; scroll-snap-align:start;
     gap:clamp(15px,2.6vh,26px) 0; margin:0; padding-block:16px 12px;
   }
-  body.phone.iphone-grid #home .actions.five :is(#go-settings-tile,#go-explorer-tile,#go-contacts-tile,#go-articles) { display:flex !important; }
-  body.phone.iphone-grid #home .actions.five .tile {
+  body.phone.handset-grid #home .actions.five :is(#go-settings-tile,#go-explorer-tile,#go-contacts-tile,#go-articles) { display:flex !important; }
+  body.phone.handset-grid #home .actions.five .tile {
     min-width:0; gap:8px; padding:0; justify-content:flex-start; color:var(--ink);
     font-size:clamp(11px,3.1vw,13px); line-height:1.2; font-weight:500; letter-spacing:-.02em;
   }
-  body.phone.iphone-grid #home .actions.five .tile .icon { width:clamp(46px,13.5vw,56px); max-width:none; height:auto; aspect-ratio:1; flex:none; position:relative; }
+  body.phone.handset-grid #home .actions.five .tile .icon { width:clamp(46px,13.5vw,56px); max-width:none; height:auto; aspect-ratio:1; flex:none; position:relative; }
   /* Reserve the same space for staking, a quote, or an empty value line. */
-  body.iphone-grid #home .card { height:156px; }
-  body.iphone-grid #home .card .label { line-height:18px; }
-  body.iphone-grid #home .card .amount:has(.asset-menu-toggle:not([hidden])) { flex-wrap:nowrap; align-items:center; }
-  body.iphone-grid #home .card .unit { flex:none; }
-  body.iphone-grid #home .card .balance { white-space:nowrap; overflow-x:auto; scrollbar-width:none; }
+  body.handset-grid #home .card { height:156px; }
+  body.handset-grid #home .card .label { line-height:18px; }
+  body.handset-grid #home .card .amount:has(.asset-menu-toggle:not([hidden])) { flex-wrap:nowrap; align-items:center; }
+  body.handset-grid #home .card .unit { flex:none; }
+  body.handset-grid #home .card .balance { white-space:nowrap; overflow-x:auto; scrollbar-width:none; }
   /* Extend taps to 44px without stretching the visible pill's rounded ends. */
-  body.iphone-grid #home .asset-menu-toggle { position:relative; }
-  body.iphone-grid #home .asset-menu-toggle::after { content:""; position:absolute; inset:-9px 0; }
-  body.iphone-grid #chain-tokens {
+  body.handset-grid #home .asset-menu-toggle { position:relative; }
+  body.handset-grid #home .asset-menu-toggle::after { content:""; position:absolute; inset:-9px 0; }
+  body.handset-grid #chain-tokens {
     display:block; margin:0;
     max-height:40vh; overflow-y:auto; overscroll-behavior:contain;
   }
-  body.iphone-grid #chain-tokens button {
+  body.handset-grid #chain-tokens button {
     width:100%; grid-template-columns:20px auto minmax(0,1fr) 16px; gap:10px;
     min-height:48px; border:0; border-radius:10px; font-size:15px;
   }
-  body.iphone-grid #chain-tokens button::before { grid-row:auto; }
-  body.iphone-grid #chain-tokens small { font-size:14px; text-align:right; }
-  body.iphone-grid #chain-tokens button[aria-pressed="true"]::after {
+  body.handset-grid #chain-tokens button::before { grid-row:auto; }
+  body.handset-grid #chain-tokens small { font-size:14px; text-align:right; }
+  body.handset-grid #chain-tokens button[aria-pressed="true"]::after {
     content:""; width:6px; height:11px; justify-self:center; margin-bottom:3px;
     border:solid var(--accent); border-width:0 2px 2px 0; transform:rotate(45deg);
   }
-  body.phone.iphone-grid #home .actions.five .dot { right:0; top:0; }
-  body.iphone-grid .grid-label { display:block; max-width:100%; overflow-wrap:anywhere; }
-  body.iphone-grid #go-wc .grid-label { font-size:clamp(10px,3vw,13px); letter-spacing:-.045em; white-space:nowrap; }
-  body.iphone-grid #home .network-action { padding:0 8px; font-size:13px; color:var(--accent); border:0; background:transparent; }
-  body.iphone-grid #home .network-action .icon { display:none; }
-  body.iphone-grid #home .home-left { gap:3px; min-width:0; }
-  body.iphone-grid #home .wallet-chip { min-width:0; }
-  body.iphone-grid #home:not(.chain-history) #chain-home .phone-activity { display:none; }
-  body.iphone-grid #home:not(.chain-history) #chain-home { flex:0 0 auto; border:0; background:transparent; }
-  body.iphone-grid main > #home.chain-history { overflow:hidden; }
-  body.iphone-grid #home.chain-history .home-main > :not(#phone-chain-back,#chain-home),
-  body.iphone-grid #home.chain-history .home-top { display:none !important; }
-  body.iphone-grid #home.chain-history #chain-home { flex:1 1 0; }
+  body.phone.handset-grid #home .actions.five .dot { right:0; top:0; }
+  body.handset-grid .grid-label { display:block; max-width:100%; overflow-wrap:anywhere; }
+  body.handset-grid #go-wc .grid-label { font-size:clamp(10px,3vw,13px); letter-spacing:-.045em; white-space:nowrap; }
+  body.handset-grid #home .network-action { padding:0 8px; font-size:13px; color:var(--accent); border:0; background:transparent; }
+  body.handset-grid #home .network-action .icon { display:none; }
+  body.handset-grid #home .home-left { gap:3px; min-width:0; }
+  body.handset-grid #home .wallet-chip { min-width:0; }
+  body.handset-grid #home:not(.chain-history) #chain-home .phone-activity { display:none; }
+  body.handset-grid #home:not(.chain-history) #chain-home { flex:0 0 auto; border:0; background:transparent; }
+  body.handset-grid main > #home.chain-history { overflow:hidden; }
+  body.handset-grid #home.chain-history .home-main > :not(#phone-chain-back,#chain-home),
+  body.handset-grid #home.chain-history .home-top { display:none !important; }
+  body.handset-grid #home.chain-history #chain-home { flex:1 1 0; }
 </style>
 <link rel="stylesheet" href="v2-addons.css">
 <script src="v2-addons.js"></script>
@@ -5621,7 +5620,6 @@
         <div class="account"><button class="pill pearl wl-add" id="st-build" hidden><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Build a theme</button></div></div>
       <div class="set-group" id="st-menu" data-gap="lg">
         <button class="set-row st-cat" data-page="link" id="st-link"><span class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h8"/><path d="M10 19v-3.96 3.15"/><path d="M7 19h5"/><rect width="6" height="10" x="16" y="12" rx="2"/></svg></span><span class="set-txt"><b>Link a new device</b><small>Send your wallets to your other phone or computer</small></span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
-        <button class="set-row st-cat" id="st-wc" hidden><span class="st-ico"><svg width="20" height="20" viewBox="42 38 396 256" fill="currentColor"><use href="#walletconnect-symbol"/></svg></span><span class="set-txt"><b>WalletConnect</b><small>Connect and manage Ethereum-compatible apps</small></span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
         <button class="set-row st-cat" data-page="appearance" id="st-cat-appearance"><span class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/></svg></span><span class="set-txt"><b>Appearance</b></span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
         <button class="set-row st-cat" data-page="language" id="st-cat-language"><span class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg></span><span class="set-txt"><b>Language</b><small id="st-lang-cur" data-no-i18n>English</small></span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
         <button class="set-row st-cat" data-page="privacy" id="st-cat-privacy"><span class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span><span class="set-txt"><b>Privacy and security</b></span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
@@ -7759,9 +7757,9 @@
   const androidPlay = android && window.OrienAndroid?.isPlayBuild?.() === true;
   const ios = /iPhone|iPod/.test(navigator.userAgent) || ipad;
   const phone = ios || android;
-  const iphone = ios && !ipad;
-  // iPhone keeps Rays in the left header slot freed by Settings.
-  if (iphone) document.querySelector(".wm-wrap").before(document.getElementById("rays-chip"));
+  const handset = phone && !ipad;
+  // Home keeps Rays in the left header slot freed by Settings.
+  if (handset) document.querySelector(".wm-wrap").before(document.getElementById("rays-chip"));
   else if (phone) document.querySelector("#home .asset-picker").append(document.getElementById("rays-chip"));
   // Phones say phone where computers say computer.
   if (phone) {
@@ -7779,9 +7777,6 @@
     };
     window.orienInsets();
   }
-  // A phone-sized screen: iPhones. iPads open pop-ups and side-by-side
-  // views in big windows, as computers do.
-  const handset = phone && !ipad;
   // Touch ID on Macs, Face ID on iPhones; Windows and Linux keep the password.
   const apple = ios || /Macintosh/.test(navigator.userAgent);
   // Unlocking with the body: Touch ID or Face ID on Apple devices, a
@@ -7816,7 +7811,7 @@
   if (ios) invoke("biometry_kind").then((kind) => { if (kind) bio = kind; }).catch(() => {});
   if (phone) {
     document.body.classList.add(ipad ? "ipad" : "phone");
-    if (iphone) document.body.classList.add("iphone-grid");
+    if (handset) document.body.classList.add("handset-grid");
     const explorer = document.getElementById("go-explorer");
     document.getElementById(ipad ? "go-notices" : "hd-notices").before(explorer);
     if (!ipad) explorer.classList.add("hd-btn");
@@ -7875,7 +7870,7 @@
     }
   }
   const $ = (id) => document.getElementById(id);
-  if (iphone) {
+  if (handset) {
     const grid = document.querySelector("#home .actions.five");
     for (const id of ["activity", "world", "nexus"]) $("go-" + id).hidden = false;
     // Move the existing controls so handlers, network availability and badges stay intact.
@@ -7906,7 +7901,8 @@
       addShortcut(grid, id);
     }
     addShortcut(more, "staking");
-    addShortcut(more, "rigs");
+    if (!androidPlay) addShortcut(more, "rigs");
+    if (android && !androidPlay) addShortcut(more, "mine");
 
     const dots = document.querySelectorAll(".shortcut-dots button");
     let selected = 0;
@@ -8548,7 +8544,7 @@
     if (!$("portfolio-open").hidden) {
       const picker = $("portfolio-open").parentElement;
       picker.classList.add("multichain");
-      if (!iphone) document.querySelector("#home .home-top .account").prepend($("rays-chip"));
+      if (!handset) document.querySelector("#home .home-top .account").prepend($("rays-chip"));
       const strip = document.createElement("div");
       strip.className = "network-strip";
       strip.append(...picker.querySelectorAll("[data-wallet-asset]"));
@@ -8576,15 +8572,15 @@
   let devnetAssets = newDevnetAssets();
   const assetButtons = document.querySelectorAll("[data-wallet-asset]");
   const solanaAssetButtons = document.querySelectorAll("[data-solana-asset]");
-  const assetMenu = iphone ? $("chain-tokens") : $("asset-token-menu");
-  if (iphone) {
+  const assetMenu = handset ? $("chain-tokens") : $("asset-token-menu");
+  if (handset) {
     // Reuse the phone's network-specific tokens in the card's picker.
     assetMenu.classList.add("asset-tokens");
     $("asset-menu-toggle").closest(".amount").after(assetMenu);
     $("asset-menu-toggle").setAttribute("aria-controls", assetMenu.id);
   }
   if (phone) {
-    if (iphone) $("go-sol-swap").after($("asset-devnet-refresh"));
+    if (handset) $("go-sol-swap").after($("asset-devnet-refresh"));
     else $("solana-all").after($("asset-devnet-refresh"));
   }
   function setAssetMenu(open, refocus = false) {
@@ -8651,7 +8647,7 @@
     $("asset-devnet-status").textContent = status;
     $("asset-devnet-status").hidden = !status;
     $("asset-devnet-tools").hidden = !preview || (!status && $("asset-devnet-unlock").hidden);
-    if (!iphone && !preview) setAssetMenu(false);
+    if (!handset && !preview) setAssetMenu(false);
     paintBalance();
   }
 
@@ -9008,8 +9004,7 @@
   let wcProfile = "";
   function syncWalletConnect() {
     const active = phone && view && !solTest && !prefs.hide && $("lock-veil").hidden;
-    $("st-wc").hidden = !active;
-    $("go-wc").hidden = !phone || (solTest && !iphone);
+    $("go-wc").hidden = !phone || (solTest && !handset);
     $("go-wc").disabled = !active;
     const profile = active ? [view.address,view.biometric,view.locked].join("/") : "";
     if (profile === wcProfile) return;
@@ -9033,7 +9028,7 @@
       }
     });
   }
-  $("go-wc").onclick = $("st-wc").onclick = () => OrienV1.openWalletConnect();
+  $("go-wc").onclick = () => OrienV1.openWalletConnect();
   new MutationObserver(syncWalletConnect).observe($("lock-veil"), {attributes:true,attributeFilter:["hidden"]});
   $("portfolio-open").onclick = () => openPortfolio();
   function paintPhoneTokens() {
@@ -9047,7 +9042,7 @@
     }));
     const selected = network ? chainHome?.unit : walletAsset;
     const multiple = tokens.length > 1;
-    if (iphone) {
+    if (handset) {
       const toggle = $("asset-menu-toggle");
       $("asset-unit").hidden = multiple;
       toggle.hidden = !multiple;
@@ -9073,13 +9068,13 @@
       button.lastElementChild.textContent = displayBalance(balance);
       button.setAttribute("aria-pressed", String(unit === selected));
       button.onclick = () => {
-        if (iphone) setAssetMenu(false, true);
+        if (handset) setAssetMenu(false, true);
         select();
       };
     });
   }
   $("chain-home").addEventListener("network-closed", () => {
-    if (iphone) closeChainHistory();
+    if (handset) closeChainHistory();
     chainHome = null;
     if (!$("network-send").hidden) show("home");
     $("network-to").value = $("network-amount").value = "";
@@ -9398,11 +9393,11 @@
       balance.style.fontSize = size + "px";
       glyph.style.fontSize = size + "px";
       unit.style.fontSize = pill ? "" : Math.max(12, size / 3) + "px";
-      const digits = iphone ? balance.scrollWidth : balance.getBoundingClientRect().width;
+      const digits = handset ? balance.scrollWidth : balance.getBoundingClientRect().width;
       return glyph.getBoundingClientRect().width + digits + unit.getBoundingClientRect().width + 2 * gap;
     };
     // The largest size, to half a point, that keeps it all on one line.
-    let low = iphone ? 14 : 20, high = 52;
+    let low = handset ? 14 : 20, high = 52;
     if (width(high) <= inner) low = high;
     else while (high - low > 0.5) {
       const mid = (low + high) / 2;
@@ -19644,7 +19639,7 @@
     } catch { /* Keep the last preview. The chat can retry independently. */ }
   }
   function villageRow() {
-    if (iphone || !phone || !window.OrienV1?.openWorld) return "";
+    if (handset || !phone || !window.OrienV1?.openWorld) return "";
     return `<button class="ib-row" data-village>
       <span class="ib-planet"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
         <circle cx="12" cy="12" r="7.5"/><path transform="rotate(-30 12 12)" d="M5 9.4C2.3 10 .5 10.9 .5 12c0 4.4 23 4.4 23 0 0-1.1-1.8-2-4.5-2.6"/></svg></span>
@@ -19653,17 +19648,17 @@
     </button>`;
   }
   function openNexus() {
-    if (!iphone || !view || !$("lock-veil").hidden) return;
+    if (!handset || !view || !$("lock-veil").hidden) return;
     const address = view.address;
     const viewer = board.me?.id;
     const hidden = !!prefs.hide;
     const current = () => view?.address === address && board.me?.id === viewer && !!prefs.hide === hidden && $("lock-veil").hidden && !$("home").hidden;
     OrienV1.openNexus({
-      current, viewer, invoke, hidden,
+      current, viewer, invoke, hidden, rigsEnabled: !androidPlay,
       snapshot: () => ({ overview: { ...view }, entries: entries.slice(), walletName: walletList.find(w => w.address === address)?.name }),
       navigate(page) {
         if (!current()) return;
-        if (page === "Mining") $("go-rigs").click();
+        if (page === "Mining" && !androidPlay) $("go-rigs").click();
         if (page === "Explorer") openExplorer();
         if (page === "Staking") openStaking();
       },
@@ -23554,7 +23549,7 @@
         if (signinReturn === "staking") { signinReturn = "swaps"; await loadBoard(); openStaking("own"); return; }
         if (signinReturn === "community") { signinReturn = "swaps"; await loadBoard(); openCommunity(); return; }
         if (signinReturn === "village") { signinReturn = "swaps"; await loadBoard();
-          if (iphone) { await home(); if (board.me && !$("home").hidden) openVillage(); }
+          if (handset) { await home(); if (board.me && !$("home").hidden) openVillage(); }
           else { await openInbox(); if (board.me && !$("inbox").hidden) openVillage(); } return; }
         if (signinReturn === "messages") { signinReturn = "swaps"; await loadBoard(); openInbox(); return; }
         if (signinReturn === "message-person") { signinReturn = "swaps"; await loadBoard(); const m = messageAfterSignin; messageAfterSignin = null; if (m) messagePerson(m.person, m.from); else openInbox(); return; }

@@ -1740,7 +1740,7 @@ pub fn drive_sol(orien: &AppOrien, dir: &Path, mine: &Value, sol: &mut Vec<crate
     save(dir, &saved)
 }
 
-#[cfg(target_os = "ios")]
+#[cfg(any(target_os = "ios", target_os = "android"))]
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum NexusRequest {
@@ -1753,7 +1753,7 @@ pub enum NexusRequest {
 
 // Only board sync uses an account. Pin both the identity check and the update
 // to the same session even if the user signs out during a refresh.
-#[cfg(target_os = "ios")]
+#[cfg(any(target_os = "ios", target_os = "android"))]
 pub fn nexus(dir: &Path, request: NexusRequest) -> Result<Value, String> {
     use NexusRequest::*;
     let client = agent();

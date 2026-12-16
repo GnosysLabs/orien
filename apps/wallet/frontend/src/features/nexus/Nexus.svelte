@@ -48,10 +48,10 @@
   import Orien from './Orien.svelte';
   import './nexus.css';
 
-  let { session, menu, banner, snapshot, controls, exchange, miner, open, manageRigs, exit, rigs }: {
+  let { session, menu, banner, snapshot, controls, exchange, miner, open, manageRigs, exit, rigs, rigsEnabled = true }: {
     session:NexusSession; menu:Snippet; banner?:Snippet<[boolean?, boolean?]>;
     snapshot:Snapshot; controls?:Pick<WalletControls,'explore' | 'exchanges'>; exchange?:MarketView;
-    exit?:() => void; rigs?:Snippet<[boolean]>; miner?:MiningSession;
+    exit?:() => void; rigs?:Snippet<[boolean]>; rigsEnabled?:boolean; miner?:MiningSession;
     open:(d:Destination) => void; manageRigs:() => void;
   } = $props();
   const { settings } = display();
@@ -81,7 +81,10 @@
     staking: Layers, rays: Sun, weather: Weather, crypto: Newspaper, news: Radio, clocks: Globe, youtube: Play,
   };
   const categories = ['All', ...new Set(tiles.map(t => trackers[t][1]))];
-  const filtered = $derived(tiles.filter(t => (family === 'All' || trackers[t][1] === family) &&
+  // Keep unavailable trackers on the synced board when editing from another platform.
+  const available = (tile:Tile) => rigsEnabled || tile !== 'mining';
+  const visible = $derived(board.tiles.filter(available));
+  const filtered = $derived(tiles.filter(t => available(t) && (family === 'All' || trackers[t][1] === family) &&
     trackers[t].join(' ').toLowerCase().includes(query.trim().toLowerCase())));
   const chronological = (a:Story,b:Story) => Date.parse(b.date) - Date.parse(a.date);
   const crypto = $derived([...(feeds.bitcoin?.data ?? []), ...(feeds.ethereum?.data ?? [])].sort(chronological));
@@ -121,7 +124,9 @@
     added?.scrollIntoView({block:'nearest'});
   }
   function reorder(from:number,to:number) {
-    session.update({tiles:move(board.tiles,from,to)});
+    const ordered = move(visible,from,to);
+    let next = 0;
+    session.update({tiles:board.tiles.map(t => available(t) ? ordered[next++] ?? t : t)});
     dragged = -1;
   }
   function visit(url:string) {
@@ -242,7 +247,7 @@
         <button class="board-tool" aria-label="Add tracker" onclick={() => go('add')}><Plus size={22}/></button>
       {/if}
     {:else if !exit && !settings.hidden && (screen === 'board' || screen === 'add')}
-      <small class="count">{board.tiles.length} {board.tiles.length === 1 ? 'tracker' : 'trackers'}</small>
+      <small class="count">{visible.length} {visible.length === 1 ? 'tracker' : 'trackers'}</small>
       <button class="action" onclick={() => { const edit = !editing; home(); editing = edit; }}>{#if editing}<Check size={15}/>Done{:else}<Pencil size={14}/>Edit board{/if}</button>
       {#if screen === 'board' && !editing}<button class="action primary" onclick={() => go('add')}><Plus size={16}/>Add tracker</button>{/if}
     {/if}
@@ -259,10 +264,10 @@
       {#if session.storageError}<div class="notice">This device couldn’t save your board.</div>{/if}
       {#if screen === 'board'}
         <div class="grid">
-          {#each board.tiles as tile, i (tile)}
+          {#each visible as tile, i (tile)}
             {@const Icon = icons[tile]}
             <section class="tile" data-tracker={tile} class:editing class:dragging={dragged === i}
-              style:--span={span(i,board.tiles.length)}
+              style:--span={span(i,visible.length)}
               draggable={!exit && editing && i > 0} aria-label={trackers[tile][0]}
               ondragstart={e => { dragged = i; e.dataTransfer?.setData('text/plain',tile); }}
               ondragend={() => dragged = -1}
@@ -275,7 +280,7 @@
                   {#if i}
                     <div class="moves">
                       <button class="icon" aria-label={'Move ' + trackers[tile][0] + ' earlier'} disabled={i===1} onclick={() => reorder(i,i-1)}>{#if exit}<ArrowUp size={18}/>{:else}<ArrowLeft size={14}/>{/if}</button>
-                      <button class="icon" aria-label={'Move ' + trackers[tile][0] + ' later'} disabled={i===board.tiles.length-1} onclick={() => reorder(i,i+1)}>{#if exit}<ArrowDown size={18}/>{:else}<ArrowRight size={14}/>{/if}</button>
+                      <button class="icon" aria-label={'Move ' + trackers[tile][0] + ' later'} disabled={i===visible.length-1} onclick={() => reorder(i,i+1)}>{#if exit}<ArrowDown size={18}/>{:else}<ArrowRight size={14}/>{/if}</button>
                       <button class="icon" aria-label={'Remove ' + trackers[tile][0]} onclick={() => session.update({tiles:board.tiles.filter(t => t !== tile)})}><X size={15}/></button>
                     </div>
                   {/if}
