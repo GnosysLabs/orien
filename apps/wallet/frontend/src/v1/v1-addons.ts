@@ -104,7 +104,7 @@ export function closeWorld() {
   void unmount(app);
   host.remove();
 }
-export function chatSearchLabel(key: 'Search messages' | 'Search older messages' | 'No results') {
+export function chatSearchLabel(key: 'Search messages' | 'Search older messages' | 'No results' | 'Messages' | 'Clear' | 'Cancel' | 'Loading…') {
   return packs[language()]?.labels[key] || key;
 }
 export function worldLabel() {

@@ -1640,10 +1640,40 @@
     body.phone #chat.room .ch-top:has(#rm-bans-go:not([hidden])) .rm-icon { display:none; }
   }
   #chat:not(.room):not(.grp) #ch-find { display: none; }
-  #ch-search { flex: none; padding: 6px 12px; text-align: center; }
-  #ch-query { font-size: 16px; }
-  #ch-count { font-size: 12px; color: var(--dim); }
-  #ch-older { margin-top: 6px; }
+  #ch-search { flex:none; padding:0 0 4px; }
+  body.split #ch-search { padding:12px 16px 0; }
+  #ch-search .search-row, #ch-results { display:flex; align-items:center; gap:12px; }
+  #ch-search .search-box {
+    display:flex; align-items:center; flex:1; min-width:0; gap:8px; height:44px; padding-left:12px;
+    background:var(--surface); color:var(--dim); border-radius:13px;
+    box-shadow:inset 0 0 0 1px var(--line);
+  }
+  #ch-search .search-box > svg { flex:none; }
+  #ch-query {
+    appearance:none; -webkit-appearance:none; flex:1; min-width:0; height:100%; padding:0; border:0;
+    background:transparent; color:var(--ink); caret-color:var(--accent); font:inherit; font-size:16px;
+    outline:none; -webkit-user-select:text; user-select:text;
+  }
+  #ch-query::placeholder { color:var(--dim); }
+  #ch-query::-webkit-search-cancel-button { -webkit-appearance:none; }
+  #ch-search .search-box:has(:focus-visible) { box-shadow:inset 0 0 0 1px var(--focus); }
+  #ch-search button {
+    display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px;
+    border:0; padding:0; background:none; color:var(--accent); font:inherit; font-weight:500; cursor:pointer;
+  }
+  #ch-search #ch-search-clear { flex:none; width:44px; color:var(--dim); }
+  #ch-query:placeholder-shown + #ch-search-clear { display:none; }
+  #ch-search #ch-search-close { font-size:15px; }
+  #ch-results {
+    justify-content:space-between; flex-wrap:wrap; row-gap:0; min-height:44px; padding:0 2px;
+    border-bottom:1px solid var(--line); font-size:13px; color:var(--dim);
+  }
+  #ch-count { font-variant-numeric:tabular-nums; }
+  #ch-older { margin-left:auto; }
+  #ch-older:disabled { color:var(--dim); cursor:wait; }
+  @media (prefers-reduced-motion:no-preference) { #ch-older:disabled svg { animation:spin 1s linear infinite; } }
+  #ch-search button:active { opacity:.65; }
+  #ch-search:not([hidden]) + #ch-log { margin-top:0; padding-top:4px; }
   .ch-who { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 4px 8px 4px 4px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   @media (hover: hover) { .ch-who:hover { background: rgba(var(--tint), 0.04); } }
   /* The group chat's name leads nowhere: no hover, no pointer. */
@@ -6294,13 +6324,24 @@
       <button class="env-bar" id="env-bar" hidden></button>
       <div class="rm-bans" id="rm-bans" hidden></div>
       <div class="rm-bans gp-panel" id="gp-panel" hidden></div>
-      <div class="field" id="ch-search" role="search" hidden>
-        <div class="box plain">
-          <input type="search" id="ch-query" aria-label="Search messages" placeholder="Search messages" autocomplete="off" autocapitalize="off" spellcheck="false">
-          <span id="ch-count" role="status"></span>
-          <button class="pill icon" id="ch-search-close" aria-label="Close">×</button>
+      <div id="ch-search" role="search" hidden>
+        <div class="search-row">
+          <div class="search-box">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
+            <input type="search" id="ch-query" aria-label="Search messages" placeholder="Search messages" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <button type="button" id="ch-search-clear" aria-label="Clear">
+              <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="currentColor"/><path d="m7 7 6 6m0-6-6 6" stroke="var(--surface)" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+          <button type="button" id="ch-search-close">Cancel</button>
         </div>
-        <button class="pill" id="ch-older" hidden>Search older messages</button>
+        <div id="ch-results" hidden>
+          <span id="ch-count" role="status"></span>
+          <button type="button" id="ch-older" hidden>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4v5h5M3.5 9a9 9 0 1 1 .6 7M12 7v5l3 2"/></svg>
+            <span>Search older messages</span>
+          </button>
+        </div>
       </div>
       <div class="scroll ch-log" id="ch-log"></div>
       <button class="ch-jump" id="ch-jump" type="button" aria-label="Jump to newest" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg><b id="ch-jump-n" hidden></b></button>
@@ -19705,7 +19746,16 @@
     try {
       if (roomAsk) {
         rTried[roomAsk] = now;
-        try { const a = await mk("POST", "/room/translate", { lang, ids: [roomAsk] }); for (const [id, t] of Object.entries(a.translations || {})) { rKept[id] = t; got = got || typeof t === "string"; } } catch {}
+        room.trPending.add(roomAsk);
+        try {
+          const a = await mk("POST", "/room/translate", { lang, ids: [roomAsk] });
+          for (const [id, t] of Object.entries(a.translations || {})) { rKept[id] = t; got = got || typeof t === "string"; }
+          if (got) room.trv++;
+        } catch {} finally {
+          // The reader may have opened the room while its preview translated.
+          room.trPending.delete(roomAsk);
+          if (chat.room) roomPaint(false);
+        }
       }
       for (const c of asks) {
         await new Promise(done => setTimeout(done, 400));
@@ -20665,15 +20715,27 @@
     const label = OrienV1.chatSearchLabel("Search messages");
     $("ch-query").placeholder = label;
     $("ch-query").setAttribute("aria-label", label);
-    $("ch-older").textContent = OrienV1.chatSearchLabel("Search older messages");
+    $("ch-search-clear").setAttribute("aria-label", OrienV1.chatSearchLabel("Clear"));
+    $("ch-search-close").textContent = OrienV1.chatSearchLabel("Cancel");
+    $("ch-older").querySelector("span").textContent = OrienV1.chatSearchLabel("Search older messages");
     $("ch-search").hidden = false;
     $("ch-find").setAttribute("aria-expanded", "true");
     paintChatSearch();
     $("ch-query").focus();
   };
   $("ch-query").oninput = paintChatSearch;
-  $("ch-query").onkeydown = e => {
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeChatSearch(); }
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || $("ch-search").hidden || $("chat").hidden) return;
+    // Paging can remove the focused button when there is no older history.
+    if (e.target !== document.body && !$("ch-search").contains(e.target)) return;
+    e.preventDefault();
+    closeChatSearch();
+    $("ch-find").focus({ preventScroll:true });
+  });
+  $("ch-search-clear").onclick = () => {
+    $("ch-query").value = "";
+    paintChatSearch();
+    $("ch-query").focus();
   };
   $("ch-search-close").onclick = closeChatSearch;
   $("ch-older").onclick = async () => {
@@ -20683,7 +20745,15 @@
   };
   function chatResults(messages, query, more) {
     const matches = query ? messages.filter(m => OrienV1.matchesMessage(m, query, chat.room ? roomTr : undefined)) : messages;
-    $("ch-count").textContent = query ? String(matches.length) : "";
+    $("ch-results").hidden = !query;
+    const translating = query && chat.room && translateOn && room.trPending.size &&
+      messages.some(m => room.trPending.has(m.id) || room.trPending.has(m.reply_to?.id));
+    let status = "";
+    if (query && !matches.length) status = OrienV1.chatSearchLabel(translating ? "Loading…" : "No results");
+    else if (query) status = roomLang() === "en"
+      ? (matches.length === 1 ? "1 match" : matches.length + " matches")
+      : OrienV1.chatSearchLabel("Messages") + " · " + matches.length;
+    if ($("ch-count").textContent !== status) $("ch-count").textContent = status;
     $("ch-older").hidden = !query || !more;
     return matches;
   }
@@ -21391,7 +21461,6 @@
       run = [];
     };
     const matches = chatResults(room.msgs, query, room.more);
-    if (query && !matches.length) blocks.push(["empty", `<div class="empty">${esc(OrienV1.chatSearchLabel("No results"))}</div>`]);
     for (const m of matches) {
       const d = new Date(m.created * 1000).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
       if (d !== day) { flush(); blocks.push([`day:${d}`, `<div class="ch-day">${esc(d)}</div>`]); day = d; prev = null; }
@@ -21409,7 +21478,7 @@
       const words = t.length === 1 ? `${t[0]} is typing` : t.length === 2 ? `${t[0]} and ${t[1]} are typing` : "Several people are typing";
       blocks.push(["typing", `<div class="rm-typing">${esc(words)}<i></i><i></i><i></i></div>`]);
     }
-    if (!blocks.length) blocks.push(["empty", '<div class="empty">No messages yet. Say hello to everyone.</div>']);
+    if (!query && !blocks.length) blocks.push(["empty", '<div class="empty">No messages yet. Say hello to everyone.</div>']);
     const open = document.querySelector("#ch-log .report-box");
     paintLog(log, blocks);
     hydrateLooks(log);
@@ -22455,13 +22524,12 @@
       blocks.push([`g:${m.id}`, grpMsg(m, prev)]);
       prev = m;
     }
-    if (query && !msgs.length) blocks.push(["empty", `<div class="empty">${esc(OrienV1.chatSearchLabel("No results"))}</div>`]);
     if (grp.typing.length) {
       const t = grp.typing.map((p) => p.name);
       const words = t.length === 1 ? `${t[0]} is typing` : t.length === 2 ? `${t[0]} and ${t[1]} are typing` : "Several people are typing";
       blocks.push(["typing", `<div class="rm-typing">${esc(words)}<i></i><i></i><i></i></div>`]);
     }
-    if (!blocks.length) blocks.push(["empty", '<div class="empty">No messages yet. Say hello.</div>']);
+    if (!query && !blocks.length) blocks.push(["empty", '<div class="empty">No messages yet. Say hello.</div>']);
     paintLog(log, blocks);
     hydrateLooks(log);
     positionChatLog(log, atBottom ? log.scrollHeight : null);
