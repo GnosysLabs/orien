@@ -181,7 +181,7 @@ export function WalletSignIn({ onDone, back }: { onDone: () => void; back: () =>
 
   return (
     <div className="flex flex-col items-center gap-4 text-center">
-      <h1 className="text-xl font-bold tracking-tight text-ink">Sign in with ORIEN</h1>
+      <h1 className="px-5 text-xl font-bold tracking-tight text-ink">Sign in with ORIEN</h1>
       {error ? (
         <>
           <p role="alert" className="text-sm leading-relaxed text-warn">{error}</p>
@@ -195,10 +195,12 @@ export function WalletSignIn({ onDone, back }: { onDone: () => void; back: () =>
         </>
       ) : pair ? (
         <>
-          <p className="text-sm leading-relaxed text-muted">Scan with WalletConnect in ORIEN Wallet using a wallet linked to your account.</p>
+          <p className="text-sm leading-relaxed text-muted">Scan with WalletConnect in ORIEN Wallet or copy the link. If your version doesn’t support ORIEN sign-in, use email.</p>
           <img src={pair.qr} width={210} height={210} alt="Private WalletConnect sign-in code" className="max-w-full rounded-xl bg-white" />
           <div className="w-full space-y-2">
-            <a className={primary} href={'orienwallet://wc?uri=' + encodeURIComponent(pair.uri)}>Open ORIEN Wallet</a>
+            {/Macintosh|iPhone|iPad|Android/.test(navigator.userAgent) && (
+              <a className={primary} href={'orienwallet://wc?uri=' + encodeURIComponent(pair.uri)}>Open ORIEN Wallet</a>
+            )}
             <button type="button" className={secondary} onClick={async () => {
               try { await navigator.clipboard.writeText(pair.uri); setCopy('Copied') }
               catch { setCopy('Copy unavailable') }

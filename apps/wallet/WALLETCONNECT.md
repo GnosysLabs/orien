@@ -21,9 +21,9 @@ The opt-in Cargo feature `native-walletconnect` adds ORIEN connections, website 
 
 ### Sign in to an existing ORIEN Network account
 
-Open the invitation in a signed-out browser and select **Sign in with ORIEN** on the private preview page. Open ORIEN Wallet, copy the link or scan the private QR code. The website requests only `orien_signIn` on `orien:mainnet`. The SDK keeps that connection in the same browser after sign-out. Each new sign-in still requires approving a fresh challenge. With multiple eligible wallets, select the one to use. To remove the connection, disconnect ORIEN Network in WalletConnect. Pair again after disconnecting, expiry or clearing browser storage. Closing a private browsing session may clear the connection. The extension cannot intercept this button. Email and existing extension pass links remain available.
+Go to [Your account](https://orien.network/account/) and select **Sign in with ORIEN**. You need a verified wallet and a build with native ORIEN support. Email remains available for all accounts. Open ORIEN Wallet, copy the link or scan the private QR code. The website requests only `orien_signIn` on `orien:mainnet`. The SDK keeps that connection in the same browser after sign-out. Each new sign-in still requires approving a fresh challenge. With multiple eligible wallets, select the one to use. To remove the connection, disconnect ORIEN Network in WalletConnect. Pair again after disconnecting, expiry or clearing browser storage. Closing a private browsing session may clear the connection. The button no longer asks the extension to handle the click. Existing extension pass links remain available.
 
-The preview uses the same WalletSignIn component as the experimental account page. Deploy only the standalone build to the persistent `/wallet/sign-in-test/` directory. The public account page keeps its email and extension flow. From the repository root, after installing the web and wallet frontend dependencies, run
+The separate preview uses the same WalletSignIn component as the main site. Only its standalone build belongs in the persistent `/wallet/sign-in-test/` directory. From the repository root, after installing the web and wallet frontend dependencies, run
 
 ```sh
 (cd web && pnpm build)
@@ -31,7 +31,7 @@ preview=$(mktemp -d)
 apps/wallet/frontend/node_modules/.bin/vite build web/sign-in-preview --outDir "$preview/page"
 ```
 
-The invite URL ends in `/wallet/sign-in-test/#<ticket>`. Use 32 random bytes encoded as 64 lowercase hex digits. Keep the ticket out of source control and deployed assets. In Market’s data directory, `wallet-signin-preview` contains the expiry in Unix seconds, a space and the lowercase SHA-256 digest of the ASCII ticket. The browser removes the fragment and exchanges the ticket for a Secure, HttpOnly cookie valid for at most an hour. Both login endpoints recheck the invitation. Removing the file or letting it expire disables new wallet logins and pending challenges. Existing account sessions continue normally.
+The invite URL ends in `/wallet/sign-in-test/#<ticket>`. Use 32 random bytes encoded as 64 lowercase hex digits. Keep the ticket out of source control and deployed assets. In Market’s data directory, `wallet-signin-preview` contains the expiry in Unix seconds, a space and the lowercase SHA-256 digest of the ASCII ticket. The browser removes the fragment and exchanges the ticket for a Secure, HttpOnly cookie valid for at most an hour. Removing the file or letting it expire closes the standalone preview. Public sign-in and account sessions are independent of this invitation.
 
 The Market API creates a two-minute challenge at `POST /api/market/wallet/sign-in/challenge` for a single verified ORN owner. The wallet sees a random nonce. A separate HttpOnly cookie stays in the browser. `POST /api/market/wallet/sign-in/finish` verifies the signed origin, address, nonce and times, then consumes the challenge, rechecks ownership and suspension, and issues a normal account session in one transaction. A successful sign-in grants access to the existing account. No account or wallet link is created.
 

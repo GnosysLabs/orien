@@ -105,13 +105,19 @@ export default function PrivacyPage() {
             <strong>Reports you make,</strong> and what we did about them.
           </li>
           <li>
-            <strong>One cookie,</strong> which keeps you signed in. Its contents mean nothing to anyone but our server.
+            <strong>Sign-in cookies.</strong> One keeps you signed in. When you sign in with a linked wallet,
+            a separate cookie ties the request to your browser for up to two minutes.
           </li>
         </ul>
       </Section>
 
       <Section title="Who else sees some of it">
         <ul>
+          <li>
+            <strong>WalletConnect</strong> relays requests between your browser and wallet when you use it.
+            Your browser remembers the connection after you sign out. Each sign-in still requires wallet approval.
+            To end the connection, disconnect ORIEN Network in your wallet.
+          </li>
           <li>
             <strong>Resend</strong> delivers our emails, so it handles your email address and the emails we send you.
           </li>
