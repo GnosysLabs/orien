@@ -1,5 +1,14 @@
 # Multichain release audit
 
+## 16 December 2026 UTC · Wallet 2.0.12 and TestFlight 1.8.11.35
+
+All five builds came from `8b6129c1f44ca06f49a786c33385673da1a788c6`. Both wallet hosts enable `native-walletconnect` by default. Release builds fail if the feature is missing. The signed Mac app registers the `orienwallet` URL scheme.
+
+- The live account page requests `orien_linkProfile` on `orien:mainnet`. All five release builds included the native feature and profile verification code. All seven focused WalletConnect checks passed. No live account was linked during release verification.
+- The four public update feeds served 2.0.12. Signatures verified against the previous updater key and all ten public downloads matched the build hashes.
+- Apple notarized the Mac app and disk image. The Windows installer, app and uninstaller passed Authenticode checks. The Linux AppImage unpacked successfully. Direct Android build 2000012 retained the previous signing certificate.
+- App Store Connect reported build 1.8.11.35 as VALID and IN_BETA_TESTING with the external Beta Testers group assigned.
+
 ## 16 December 2026 UTC · Wallet 2.0.11 and TestFlight 1.8.11.34
 
 All five builds came from `2867864314d03d82bcdb92d45c0cc37057b852c3`. This release includes Nexus, the two-page phone Home screen and chat search updates. Correction: the release builds omitted the native-walletconnect feature, so ORIEN verification through WalletConnect was unavailable. WalletConnect stays in the desktop sidebar and on phone Home. Its Settings shortcut was removed.
