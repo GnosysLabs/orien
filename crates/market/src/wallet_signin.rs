@@ -125,9 +125,8 @@ impl Store {
     }
 }
 
-// Private rollout only. Missing, malformed, rotated or expired configuration
-// disables both the preview and the API, including outstanding challenges.
-// Only the SHA-256 digest of a random invitation lives on the server.
+// Only the standalone test page still uses invitations. Their expiration
+// has no effect on public logins or existing account sessions.
 fn preview_access(app: &App, ticket: &str) -> Result<u64, Failure> {
     if ticket.len() != 64 || !ticket.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(Failure::NotFound);
@@ -195,10 +194,6 @@ async fn preview(
 
 fn browser_request(app: &App, headers: &HeaderMap) -> Result<(), Failure> {
     check_origin(app, headers)?;
-    preview_access(
-        app,
-        &named_cookie(headers, PREVIEW).ok_or(Failure::NotFound)?,
-    )?;
     match app.signed_in(headers) {
         Ok(_) => Err(Failure::Refused(
             "Already signed in. Refresh this page.".into(),
@@ -340,6 +335,54 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn standalone_preview_still_requires_a_valid_invite() {
+        let root =
+            std::env::temp_dir().join(format!("orien-preview-{}", getrandom::u64().unwrap()));
+        let app = Arc::new(
+            App::new(
+                Store::in_memory().unwrap(),
+                Folder::open(&root.join("images")).unwrap(),
+                SITE,
+                true,
+                Mailer::log_only(),
+                Screener::off(),
+                Arc::new(Fake::default()),
+                &"a".repeat(64),
+            )
+            .unwrap(),
+        );
+        let file = root.join("wallet-signin-preview");
+        let ticket = "3".repeat(64);
+        let digest = hex::encode(openssl::sha::sha256(ticket.as_bytes()));
+        let invite = json!({"ticket": ticket});
+        assert_eq!(
+            post(&app, "preview", "", SITE, invite.clone()).await.0,
+            StatusCode::NOT_FOUND
+        );
+        std::fs::write(&file, format!("{} {digest}", now() - 1)).unwrap();
+        assert_eq!(
+            post(&app, "preview", "", SITE, invite.clone()).await.0,
+            StatusCode::NOT_FOUND
+        );
+        std::fs::write(&file, format!("{} {digest}", now() + 3600)).unwrap();
+        assert_eq!(
+            post(&app, "preview", "", SITE, json!({"ticket":"4".repeat(64)}))
+                .await
+                .0,
+            StatusCode::NOT_FOUND
+        );
+        let (status, headers, _) = post(&app, "preview", "", SITE, invite).await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(
+            headers[header::SET_COOKIE]
+                .to_str()
+                .unwrap()
+                .starts_with(PREVIEW)
+        );
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
     async fn signed_challenge_opens_only_the_linked_browser_account_once() {
         let root = std::env::temp_dir().join(format!("orien-login-{}", getrandom::u64().unwrap()));
         let images = Folder::open(&root.join("images")).unwrap();
@@ -362,39 +405,8 @@ mod tests {
             .unwrap(),
         );
         let begin = json!({"address":address});
-        let file = root.join("wallet-signin-preview");
-        let ticket = "3".repeat(64);
-        let digest = hex::encode(openssl::sha::sha256(ticket.as_bytes()));
-        let invite = json!({"ticket": ticket});
-        assert_eq!(
-            post(&app, "preview", "", SITE, invite.clone()).await.0,
-            StatusCode::NOT_FOUND
-        );
-        std::fs::write(&file, format!("{} {digest}", now() - 1)).unwrap();
-        assert_eq!(
-            post(&app, "preview", "", SITE, invite.clone()).await.0,
-            StatusCode::NOT_FOUND
-        );
-        std::fs::write(&file, format!("{} {digest}", now() + 3600)).unwrap();
-        assert_eq!(
-            post(&app, "preview", "", SITE, json!({"ticket":"4".repeat(64)}))
-                .await
-                .0,
-            StatusCode::NOT_FOUND
-        );
-        assert_eq!(
-            post(&app, "challenge", "", SITE, begin.clone()).await.0,
-            StatusCode::NOT_FOUND
-        );
-        let (status, headers, _) = post(&app, "preview", "", SITE, invite).await;
-        assert_eq!(status, StatusCode::OK);
-        let access = headers[header::SET_COOKIE]
-            .to_str()
-            .unwrap()
-            .split(';')
-            .next()
-            .unwrap();
-
+        // Public sign-in needs no invite, but still requires the original
+        // browser, exact website origin, a fresh signature and one owner.
         assert_eq!(
             post(
                 &app,
@@ -407,13 +419,11 @@ mod tests {
             .0,
             StatusCode::FORBIDDEN
         );
-        let (status, headers, challenge) =
-            post(&app, "challenge", access, SITE, begin.clone()).await;
+        let (status, headers, challenge) = post(&app, "challenge", "", SITE, begin.clone()).await;
         assert_eq!(status, StatusCode::OK, "{challenge}");
         let cookie = headers[header::SET_COOKIE].to_str().unwrap();
         assert!(cookie.contains("Secure; HttpOnly; SameSite=Strict"));
-        let cookie = format!("{access}; {}", cookie.split(';').next().unwrap());
-        let cookie = cookie.as_str();
+        let cookie = cookie.split(';').next().unwrap();
         let nonce = challenge["nonce"].as_str().unwrap();
         let signed = |wallet: &mut Wallet, origin: &str, leaf| {
             let proof = wallet
@@ -425,10 +435,18 @@ mod tests {
         let valid = signed(&mut wallet, SITE, 1);
         let mut other = Wallet::from_master(&root.join("other-wallet"), [48; 32], 1).unwrap();
         let wrong_signer = signed(&mut other, SITE, 0);
-        let wrong_browser = format!("{access}; {BROWSER}={}", "1".repeat(64));
+        let wrong_browser = format!("{BROWSER}={}", "1".repeat(64));
         assert_eq!(
-            post(&app, "finish", "", SITE, valid.clone()).await.0,
-            StatusCode::NOT_FOUND
+            post(
+                &app,
+                "finish",
+                cookie,
+                "https://other.example",
+                valid.clone()
+            )
+            .await
+            .0,
+            StatusCode::FORBIDDEN
         );
         let mut tampered = valid.clone();
         tampered["proof"] = json!("invalid");
@@ -437,7 +455,7 @@ mod tests {
         let mut wrong_address = valid.clone();
         wrong_address["address"] = json!("c".repeat(64));
         for (browser, answer) in [
-            (access, valid.clone()),
+            ("", valid.clone()),
             (wrong_browser.as_str(), valid.clone()),
             (cookie, wrong_signer),
             (cookie, wrong),
@@ -472,15 +490,7 @@ mod tests {
             StatusCode::BAD_REQUEST
         );
         assert_eq!(
-            post(
-                &app,
-                "challenge",
-                &format!("{access}; {session}"),
-                SITE,
-                begin
-            )
-            .await
-            .0,
+            post(&app, "challenge", session, SITE, begin).await.0,
             StatusCode::BAD_REQUEST
         );
         std::fs::remove_dir_all(root).unwrap();
