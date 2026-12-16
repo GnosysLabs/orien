@@ -104,7 +104,7 @@ fn send_proof(dir: &Path, file: &Path, p: &Proof, signing: &mut Signing) -> Resu
     if recipient == signing.address() || amount == 0 || amount >= money::read("0.001")? {
         return Err("Invalid wallet-link payment.".into());
     }
-    let client = crate::connect(&genesis)?;
+    let client = crate::wallet_client(&genesis)?;
     let fees = money::fees(crate::GENESIS);
     let kind = orien_ledger::Kind::Payment;
     if amount.saturating_add(fees.on(&kind, amount)) >= money::read("0.001")? {
@@ -148,10 +148,8 @@ fn send_proof(dir: &Path, file: &Path, p: &Proof, signing: &mut Signing) -> Resu
         }
         // A matching certificate means we can wait for the profile to catch up.
     } else {
-        let result =
-            crate::send::send_order_at(&client, signing, fees, kind, recipient, amount, Some(seq));
-        let _ = client.head().save(&crate::head_file(&genesis));
-        let sent = result?;
+        let sent =
+            crate::send::send_order_at(&client, signing, fees, kind, recipient, amount, Some(seq))?;
         crate::activity::sent(
             dir,
             &p.address,

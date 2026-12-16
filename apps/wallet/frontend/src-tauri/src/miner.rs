@@ -151,7 +151,7 @@ fn start(
             {
                 return Err("offline".into());
             }
-            let _ = head.save(&cache);
+            let _ = head.save_if_newer(&cache);
             Ok(client)
         },
         dir.to_owned(),

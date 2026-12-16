@@ -68,7 +68,7 @@ use std::fmt;
 use std::fs;
 use std::io;
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, RwLock};
 use std::thread;
@@ -234,12 +234,34 @@ impl Head {
 
     /// Reads a head saved earlier, if it belongs to this network.
     pub fn load(path: &Path, genesis: &Genesis) -> Option<Head> {
+        Self::read_for(path, &genesis.id())
+    }
+
+    fn read_for(path: &Path, network: &Hash32) -> Option<Head> {
         let head: Head = borsh::from_slice(&fs::read(path).ok()?).ok()?;
-        (head.network == genesis.id() && !head.validators.is_empty()).then_some(head)
+        (&head.network == network
+            && head.validators.first()?.0 == 0
+            && head.validators.last()?.0 <= head.epoch
+            && head.validators.iter().all(|(_, members)| !members.is_empty())
+            && head.validators.windows(2).all(|pair| pair[0].0 < pair[1].0))
+            .then_some(head)
     }
 
     pub fn save(&self, path: &Path) -> io::Result<()> {
         write_replacing(path, &borsh::to_vec(self)?, false)
+    }
+
+    /// Wallet readers, signers and miners can finish in any order. Lock a
+    /// stable sibling across the comparison and atomic replacement only.
+    pub fn save_if_newer(&self, path: &Path) -> io::Result<()> {
+        let mut name = path.as_os_str().to_owned();
+        name.push(".lock");
+        let lock = fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(name)?;
+        lock.lock()?;
+        if Self::read_for(path, &self.network).is_some_and(|saved| saved.epoch >= self.epoch) {
+            return Ok(());
+        }
+        self.save(path)
     }
 
     /// The validators that served `epoch`, if this head reaches that far.
@@ -274,6 +296,8 @@ pub struct Client {
     /// The accounts as the genesis file sets them up.
     genesis_state: State,
     head: RwLock<Head>,
+    /// Opt-in checkpoint progress only. Account state always comes from live requests.
+    checkpoint_file: Option<PathBuf>,
     /// Set when a validator answers that an epoch is closing or has closed.
     changing: AtomicBool,
     /// Where to reach the validators of the head's epoch. Replaced as the
@@ -403,11 +427,28 @@ impl Client {
             origin: Committee::new(genesis),
             genesis_state: State::from_genesis(genesis),
             head: RwLock::new(head),
+            checkpoint_file: None,
             changing: AtomicBool::new(false),
             endpoints: RwLock::new(endpoints),
             timeout: Duration::from_secs(5),
             idle: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// Resume the newest local checkpoint for this network. Only the
+    /// primary file is updated. The other paths are read-only migration
+    /// sources from this same wallet installation.
+    pub fn cached(genesis: &Genesis, path: PathBuf, sources: &[PathBuf]) -> Client {
+        let network = genesis.id();
+        let head = sources
+            .iter()
+            .chain([&path])
+            .filter_map(|file| Head::read_for(file, &network))
+            .max_by_key(|head| head.epoch)
+            .unwrap_or_else(|| Head::genesis(genesis));
+        let mut client = Client::resume(genesis, head);
+        client.checkpoint_file = Some(path);
+        client
     }
 
     pub fn head(&self) -> Head {
@@ -481,6 +522,11 @@ impl Client {
             }
             if best.epoch == head.epoch {
                 return moved;
+            }
+            // Only advance() above can get us here. Persist each verified
+            // page even if the next one times out or the app is closed.
+            if let Some(path) = &self.checkpoint_file {
+                let _ = best.save_if_newer(path);
             }
             moved += best.epoch - head.epoch;
             *self.endpoints.write().unwrap() = addresses(&best);
@@ -1486,5 +1532,26 @@ mod tests {
         assert!(head.advance(&next, &decide(&next, 7, &second, &[0, 1, 2])));
         assert_eq!(head.epoch, 2);
         assert_eq!(head.validators.len(), 2, "the validators did not change again");
+
+        // A late writer cannot undo progress. Stale, corrupt and foreign
+        // caches must not mask a newer checkpoint from this wallet.
+        let dir = std::env::temp_dir().join(format!("orien-head-test-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let path = dir.join("wallet.head");
+        let seeds = [dir.join("old.head")];
+        start.save(&seeds[0]).unwrap();
+        let resume = || Client::cached(&genesis, path.clone(), &seeds).head();
+        head.save_if_newer(&path).unwrap();
+        start.save_if_newer(&path).unwrap();
+        assert_eq!(resume(), head);
+        assert_eq!(Head::load(&seeds[0], &genesis).unwrap(), start);
+        head.save(&seeds[0]).unwrap();
+        fs::write(&path, b"partial").unwrap();
+        assert_eq!(resume(), head);
+        Head { network: Hash32([5; 32]), epoch: 99, ..head.clone() }.save(&path).unwrap();
+        assert_eq!(resume(), head);
+        fs::remove_file(&seeds[0]).unwrap();
+        assert_eq!(resume(), start);
+        fs::remove_dir_all(dir).unwrap();
     }
 }
