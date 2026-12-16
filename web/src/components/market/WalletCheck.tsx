@@ -190,7 +190,7 @@ function WalletRow({
           </div>
         )
       )}
-      {waiting && <p className="text-sm text-muted">You can finish linking this wallet below without sending ORN.</p>}
+      {waiting && <p className="text-sm text-muted">You can finish linking for free with a wallet that supports profile signing.</p>}
     </li>
   )
 }
