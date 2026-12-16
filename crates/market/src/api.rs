@@ -1,6 +1,6 @@
 //! What the marketplace pages ask the server, under /api/market.
 //!
-//! Signing in uses a code sent by email; the server answers with a cookie
+//! Email codes and linked wallet signatures both issue a session cookie
 //! that keeps the browser signed in. Changes need that cookie; reading
 //! listings does not.
 
@@ -426,10 +426,14 @@ impl App {
 }
 
 fn cookie(headers: &HeaderMap) -> Option<String> {
+    named_cookie(headers, COOKIE)
+}
+
+pub(crate) fn named_cookie(headers: &HeaderMap, key: &str) -> Option<String> {
     headers.get_all(header::COOKIE).iter().filter_map(|value| value.to_str().ok()).find_map(|cookies| {
         cookies.split(';').find_map(|pair| {
             let (name, value) = pair.trim().split_once('=')?;
-            (name == COOKIE).then(|| value.to_string())
+            (name == key).then(|| value.to_string())
         })
     })
 }
@@ -646,6 +650,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/listings/{id}", get(listing).put(edit_listing))
         .route("/api/market/listings/{id}/open", post(open_listing))
         .merge(crate::oidc::routes())
+        .merge(crate::wallet_signin::routes())
         .merge(crate::community::routes())
         .merge(crate::social::routes())
         .merge(crate::notices::routes())

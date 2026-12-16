@@ -125,6 +125,7 @@ impl Store {
     fn start_link(&self, account: i64, link: &Link) -> Result<Challenge> {
         ensure!(account == link.account, "the signed-in profile changed");
         ensure!(orien_address(&link.orn)? == link.orn, "invalid ORN address");
+        self.ensure_orn_available(account, &link.orn)?;
         let name = self
             .account(account)?
             .ok_or_else(|| anyhow::anyhow!("sign in again"))?
@@ -332,6 +333,10 @@ mod tests {
         };
         let challenge = store.start_link(account, &link).unwrap();
         assert!(store.waiting_proofs().unwrap().is_empty());
+        let second = store.create_account("Zoe", "zoe").unwrap().id;
+        let competing = Link { account: second, orn: link.orn.clone() };
+        store.start_link(second, &competing).unwrap();
+        store.start_proof(second, Some(&link.orn), 0, "to").unwrap();
         let make = |byte| {
             sign(
                 origin,
@@ -380,6 +385,10 @@ mod tests {
         store.confirm_link(origin, account, &publication).unwrap();
         assert!(store.wallet_verified(account).unwrap());
         assert!(store.waiting_proofs().unwrap().is_empty());
+        assert!(store.start_link(second, &competing).is_err());
+        assert!(store.start_proof(second, Some(&link.orn), 0, "to").is_err());
+        assert!(store.mark_proven(second, &link.orn).is_err());
+        assert!(store.verified_wallets(second).unwrap().is_empty());
         let wallets = &store.search_payable("maya", None).unwrap()[0].wallets;
         assert_eq!(wallets.len(), 1);
         assert_eq!(wallets[0].address, link.orn);

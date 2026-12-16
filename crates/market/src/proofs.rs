@@ -117,6 +117,19 @@ impl Store {
                  DROP TABLE wallet_proofs;",
             )?;
         }
+        // An unconditional unique index would make a database with legacy
+        // conflicts impossible to open. Enforce the rule on all new writes
+        // without deciding which of two historical claims should survive.
+        self.db.execute_batch(
+            "CREATE TRIGGER IF NOT EXISTS verified_orn_insert BEFORE INSERT ON verified_wallets
+             WHEN NEW.proven IS NOT NULL AND EXISTS (
+               SELECT 1 FROM verified_wallets WHERE address=NEW.address AND account<>NEW.account AND proven IS NOT NULL
+             ) BEGIN SELECT RAISE(ABORT, 'ORN wallet already verified on another account'); END;
+             CREATE TRIGGER IF NOT EXISTS verified_orn_update BEFORE UPDATE OF proven, address, account ON verified_wallets
+             WHEN NEW.proven IS NOT NULL AND EXISTS (
+               SELECT 1 FROM verified_wallets WHERE address=NEW.address AND account<>NEW.account AND proven IS NOT NULL
+             ) BEGIN SELECT RAISE(ABORT, 'ORN wallet already verified on another account'); END;",
+        )?;
         // Accounts that verified a wallet before that also made it the one
         // they're paid at.
         self.db.execute_batch(
@@ -125,6 +138,16 @@ impl Store {
              WHERE payout IS NULL
                AND EXISTS (SELECT 1 FROM verified_wallets v WHERE v.account = accounts.id AND v.proven IS NOT NULL);",
         )?;
+        Ok(())
+    }
+
+    /// Unverified payout choices and pending challenges cannot reserve an address.
+    pub(crate) fn ensure_orn_available(&self, account: i64, address: &str) -> Result<()> {
+        let taken: bool = self.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM verified_wallets WHERE address=? AND account<>? AND proven IS NOT NULL)",
+            params![address, account], |row| row.get(0),
+        )?;
+        anyhow::ensure!(!taken, "This ORN wallet is linked to another account. Unlink it there first.");
         Ok(())
     }
 
@@ -139,6 +162,7 @@ impl Store {
                 None => return Ok(None),
             },
         };
+        self.ensure_orn_available(account, &address)?;
         if let Some(proof) = self.proofs(account, to)?.into_iter().find(|p| p.address == address) {
             return Ok(Some(proof));
         }
@@ -270,7 +294,10 @@ impl Store {
     /// Proofs still waiting for their payment: account, wallet, amount, and
     /// the epoch they were asked for in.
     pub fn waiting_proofs(&self) -> Result<Vec<(i64, String, u64, u64)>> {
-        let mut query = self.db.prepare("SELECT account, address, amount, epoch FROM verified_wallets WHERE proven IS NULL")?;
+        let mut query = self.db.prepare(
+            "SELECT account, address, amount, epoch FROM verified_wallets v WHERE proven IS NULL
+             AND NOT EXISTS (SELECT 1 FROM verified_wallets other WHERE other.address=v.address AND other.proven IS NOT NULL)"
+        )?;
         let rows = query.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get::<_, i64>(2)? as u64, row.get::<_, i64>(3)? as u64)))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
@@ -286,6 +313,7 @@ impl Store {
 
     /// Called within the payment or signed publication transaction.
     pub(crate) fn finish_verification(&self, account: i64, address: &str) -> Result<()> {
+        self.ensure_orn_available(account, address)?;
         let at = now();
         let changed = self.db.execute(
             "UPDATE verified_wallets SET proven = ?3 WHERE account = ?1 AND address = ?2 AND proven IS NULL",
@@ -294,6 +322,9 @@ impl Store {
         if changed == 0 {
             return Ok(());
         }
+        // An earlier pending claim must not spring back to life after an unlink.
+        self.db.execute("DELETE FROM verified_wallets WHERE address=? AND proven IS NULL", [address])?;
+        self.db.execute("DELETE FROM profile_challenges WHERE orn=? AND account<>?", params![address, account])?;
         self.note_referral_wallet(account, address, at)?;
         let unpaid: bool =
             self.db.query_row("SELECT payout IS NULL FROM accounts WHERE id = ?1", [account], |row| row.get(0)).optional()?.unwrap_or(false);
@@ -391,8 +422,16 @@ pub fn check_once(app: &crate::api::App) -> Result<usize> {
     for (account, address, amount, epoch) in waiting {
         let paid = received.iter().any(|p| p.amount == amount && p.epoch >= epoch && hex::encode(p.from.as_bytes()) == address);
         if paid {
-            app.store().mark_proven(account, &address)?;
-            proven += 1;
+            // Another verification may have won while the network was queried.
+            let store = app.store();
+            let pending: bool = store.db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM verified_wallets WHERE account=? AND address=? AND amount=? AND epoch=? AND proven IS NULL)",
+                params![account, address, amount, epoch], |r| r.get(0),
+            )?;
+            if pending {
+                store.mark_proven(account, &address)?;
+                proven += 1;
+            }
         }
     }
     Ok(proven)
