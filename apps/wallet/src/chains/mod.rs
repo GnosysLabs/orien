@@ -309,6 +309,10 @@ pub trait Host {
     fn check(&self) -> Result<()>;
     fn writer(&self, payment: bool) -> Result<fs::File>;
     fn unlock(&self, prompt: &str) -> Result<Wallet>;
+    #[cfg(feature = "native-walletconnect")]
+    fn unlock_sign_in(&self, prompt: &str) -> Result<Wallet> {
+        self.unlock(prompt)
+    }
     fn available(&self) -> Result<()>;
 }
 

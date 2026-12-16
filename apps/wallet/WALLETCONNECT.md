@@ -21,6 +21,8 @@ The opt-in Cargo feature `native-walletconnect` adds connection and website sign
 
 ### Try the isolated build
 
+In the Mac test build, Settings → Privacy and security → Touch ID for WalletConnect sign-ins stores a separate Keychain item for the selected wallet. It starts off. Enabling it requires Mac approval and the wallet password once. Each native sign-in then needs a fresh Touch ID approval. With the switch off or Touch ID unavailable, enter the wallet password. Cancel rejects the request. Turning off the switch or forgetting the wallet removes the item. ORN payment settings and EVM signatures are independent.
+
 [Open the hosted sign-in demo](https://orien.network/wallet/connect-demo/). Use the isolated Mac build with a disposable identity. Published wallet builds currently lack this opt-in feature. The demo lives under the persistent wallet directory so regular website deployments leave it in place. Only the generated HTML and hashed JavaScript are served there.
 
 From `apps/wallet/frontend`, run `pnpm install --frozen-lockfile` and then `node scripts/mac.mjs --test --native-walletconnect`. The Mac test bundle uses `network.orien.wallet.test.connect` with separate profile and keychain names. Use disposable accounts. The flag also works on the phone host through Cargo's feature list. Keep the existing platform features, including `android-mining` for direct Android builds.

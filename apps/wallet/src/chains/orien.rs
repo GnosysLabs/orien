@@ -102,7 +102,7 @@ pub(super) fn approve(
     check()?;
     host.available()?;
     let _writer = host.writer(false)?;
-    let mut wallet = host.unlock(&format!("sign in to {} with Orien", call.origin))?;
+    let mut wallet = host.unlock_sign_in(&format!("sign in to {} with Orien", call.origin))?;
     check()?;
     ensure!(wallet.address().to_string() == owner, STALE);
 

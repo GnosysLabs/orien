@@ -1,4 +1,6 @@
 {
+  "Touch ID for WalletConnect sign-ins": "Touch ID để đăng nhập qua WalletConnect",
+  "Save the password for “{0}” in Keychain to approve ORIEN sign-ins with Touch ID.": "Lưu mật khẩu của “{0}” vào Chuỗi khóa để phê duyệt đăng nhập ORIEN bằng Touch ID.",
   "Remember wallet password": "Ghi nhớ mật khẩu ví",
   "Send ORN from “{0}” with just Touch ID or your Mac password.": "Gửi ORN từ “{0}” chỉ bằng Touch ID hoặc mật khẩu máy Mac.",
   "Send ORN from “{0}” without typing your wallet password, even after restarting.": "Gửi ORN từ “{0}” mà không cần nhập mật khẩu ví, ngay cả sau khi khởi động lại.",

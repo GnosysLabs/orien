@@ -1,4 +1,6 @@
 {
+  "Touch ID for WalletConnect sign-ins": "WalletConnect girişleri için Touch ID",
+  "Save the password for “{0}” in Keychain to approve ORIEN sign-ins with Touch ID.": "ORIEN girişlerini Touch ID ile onaylamak için “{0}” parolasını Anahtar Zinciri’ne kaydedin.",
   "Remember wallet password": "Cüzdan parolasını hatırla",
   "Send ORN from “{0}” with just Touch ID or your Mac password.": "“{0}” cüzdanından yalnızca Touch ID veya Mac parolanızla ORN gönderin.",
   "Send ORN from “{0}” without typing your wallet password, even after restarting.": "Yeniden başlattıktan sonra bile cüzdan parolanızı yazmadan “{0}” cüzdanından ORN gönderin.",

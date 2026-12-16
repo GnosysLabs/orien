@@ -1,7 +1,10 @@
-//! Device-local enrollment for ORN payments. The webview never supplies or
+//! Device-local enrollment for ORN payments and, separately, WalletConnect sign-ins. The webview never supplies or
 //! receives this secret. A saved password is not authorization to sign.
 use std::path::Path;
 use zeroize::Zeroizing;
+
+#[cfg(all(target_os = "macos", feature = "native-walletconnect"))]
+pub(crate) mod signin;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Remember {

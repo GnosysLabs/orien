@@ -66,6 +66,10 @@ pub enum Request {
     },
     List,
     OrnApprovalStatus,
+    #[cfg(all(target_os = "macos", feature = "native-walletconnect"))]
+    WalletConnectSignIn {
+        enabled: bool,
+    },
     OrnApproval {
         enabled: bool,
     },
@@ -103,6 +107,18 @@ pub async fn wallet_request(
     result
 }
 
+pub(crate) fn encrypted(path: &Path) -> crate::Result<bool> {
+    #[derive(Deserialize)]
+    struct Header {
+        sealed: Option<serde::de::IgnoredAny>,
+    }
+    let header: Header = fs::File::open(path)
+        .ok()
+        .and_then(|file| serde_json::from_reader(file).ok())
+        .ok_or("storage")?;
+    Ok(header.sealed.is_some())
+}
+
 fn run(
     app: &AppHandle,
     generation: u64,
@@ -119,28 +135,29 @@ fn run(
         }
         let owner = profile.address.to_string();
         crate::session(app).check_payment(generation, &owner)?;
-        #[derive(Deserialize)]
-        struct Header {
-            sealed: Option<serde::de::IgnoredAny>,
-        }
-        let header: Header = fs::File::open(&profile.file)
-            .ok()
-            .and_then(|file| serde_json::from_reader(file).ok())
-            .ok_or("storage")?;
-        if header.sealed.is_none() {
+        if !encrypted(&profile.file)? {
             return Ok(Value::Null);
         }
         let enabled = payment_auth::remembered(app, &owner, &profile.file)?;
+        #[cfg(all(target_os = "macos", feature = "native-walletconnect"))]
+        let sign_in = Some(payment_auth::signin::enabled(&owner, &profile.file)?);
+        #[cfg(not(all(target_os = "macos", feature = "native-walletconnect")))]
+        let sign_in: Option<bool> = None;
         let state = crate::session(app);
         state.check_payment(generation, &owner)?;
         #[cfg(windows)]
         let temporary = !enabled && state.payment_unlock.remembers(&owner, &profile.file);
         #[cfg(not(windows))]
         let temporary = false;
-        return Ok(json!({ "windows": cfg!(windows), "enabled": enabled, "temporary": temporary }));
+        return Ok(json!({ "windows": cfg!(windows), "enabled": enabled, "temporary": temporary, "walletConnectSignIn": sign_in }));
     }
     if let Request::OrnApproval { enabled } = request {
-        payments::manage_approval(app, generation, &profile, enabled)?;
+        payments::manage_approval(app, generation, &profile, enabled, payments::Approval::Orn)?;
+        return Ok(Value::Null);
+    }
+    #[cfg(all(target_os = "macos", feature = "native-walletconnect"))]
+    if let Request::WalletConnectSignIn { enabled } = request {
+        payments::manage_approval(app, generation, &profile, enabled, payments::Approval::WalletConnectSignIn)?;
         return Ok(Value::Null);
     }
     if let Request::Recovery { address } = &request {
@@ -192,6 +209,10 @@ fn run(
                 return Err("The wallet changed.".into());
             }
             payments::available(file)?;
+            #[cfg(all(target_os = "macos", feature = "native-walletconnect"))]
+            if !payment_auth::signin::forget(address, file) {
+                return Err("Could not remove the saved sign-in password. Try again.".into());
+            }
             if !payment_auth::forget(app, address, file) {
                 return Err("Could not remove the saved wallet password. Try again.".into());
             }

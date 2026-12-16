@@ -92,7 +92,7 @@
   let deviceError = $state('');
   let changing = $state<DeviceKey>();
   let checking = $state(false);
-  let approving = $state(false);
+  let approving = $state<'payment' | 'signIn'>();
   let approval = $state<OrnApproval | null>();
   let approvalError = $state('');
   let approvalReload = $state(0);
@@ -120,19 +120,22 @@
     return () => { active = false; };
   });
 
-  async function changeApproval(enabled: boolean) {
+  async function changeApproval(enabled: boolean, purpose: 'payment' | 'signIn' = 'payment') {
     const owner = approvalOwner;
-    if (approving || !owner || !approval || !controls?.manager?.manageOrnApproval) return;
-    approving = true;
+    const manage = purpose === 'signIn' ? controls?.manager?.manageWalletConnectSignIn : controls?.manager?.manageOrnApproval;
+    if (approving || !owner || !approval || !manage) return;
+    approving = purpose;
     problem = '';
     try {
-      await controls.manager.manageOrnApproval(owner, enabled);
+      await manage(owner, enabled);
       if (approvalOwner === owner && approval) {
-        approval = { ...approval, enabled, temporary: false };
+        approval = purpose === 'signIn'
+          ? { ...approval, walletConnectSignIn: enabled }
+          : { ...approval, enabled, temporary: false };
       }
     } catch (error) {
       if (approvalOwner === owner && error !== 'Cancelled.') problem = walletProblem(error, t);
-    } finally { approving = false; }
+    } finally { approving = undefined; }
   }
 
   function setChime(on: boolean) {
@@ -400,8 +403,13 @@
                   : !approval.windows
                     ? format('Send ORN from “{0}” with just Touch ID or your Mac password.', name)
                     : format('Send ORN from “{0}” without typing your wallet password, even after restarting.', name)}
-                {@render toggle('Remember wallet password', approving ? t('Saving…') : note,
-                  approval.enabled, changeApproval, approving)}
+                {@render toggle('Remember wallet password', approving === 'payment' ? t('Saving…') : note,
+                  approval.enabled, changeApproval, !!approving)}
+                {#if approval.walletConnectSignIn != null && controls?.manager?.manageWalletConnectSignIn}
+                  {@render toggle('Touch ID for WalletConnect sign-ins', approving === 'signIn' ? t('Saving…')
+                    : format('Save the password for “{0}” in Keychain to approve ORIEN sign-ins with Touch ID.', name),
+                    approval.walletConnectSignIn, enabled => changeApproval(enabled, 'signIn'), !!approving)}
+                {/if}
               {:else}
                 <div class="row">
                   <span class="txt"><b>{t('Remember wallet password')}</b><small role="status">{approvalError || t('Loading…')}</small></span>

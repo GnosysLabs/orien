@@ -472,6 +472,12 @@ fn unlock(
     Ok((wallet, enrollment))
 }
 
+pub(crate) enum Approval {
+    Orn,
+    #[cfg(all(target_os = "macos", feature = "native-walletconnect"))]
+    WalletConnectSignIn,
+}
+
 // An existing encrypted wallet can enroll without making a test payment.
 // The caller cannot pass a password or authorize a transfer with this command.
 pub(crate) fn manage_approval(
@@ -479,6 +485,7 @@ pub(crate) fn manage_approval(
     generation: u64,
     profile: &Profile,
     enabled: bool,
+    approval: Approval,
 ) -> Result<()> {
     let owner = profile.address.to_string();
     let check = || -> Result<()> {
@@ -495,22 +502,32 @@ pub(crate) fn manage_approval(
     } else {
         "stop remembering"
     };
+    let purpose = match approval {
+        Approval::Orn => "ORN payments",
+        #[cfg(all(target_os = "macos", feature = "native-walletconnect"))]
+        Approval::WalletConnectSignIn => "ORIEN WalletConnect sign-ins",
+    };
     authenticate(&format!(
-        "{action} the wallet password on this computer for ORN payments from {owner}"
+        "{action} the wallet password on this computer for {purpose} from {owner}"
     ))
     .map_err(|_| "Cancelled.")?;
     check()?;
     if !enabled {
         #[cfg(windows)]
         crate::session(app).payment_unlock.clear();
-        return payment_auth::disable(app, &owner, &profile.file)
-            .then_some(())
+        let removed = match approval {
+            Approval::Orn => payment_auth::disable(app, &owner, &profile.file),
+            #[cfg(all(target_os = "macos", feature = "native-walletconnect"))]
+            Approval::WalletConnectSignIn => payment_auth::signin::forget(&owner, &profile.file),
+        };
+        return removed.then_some(())
             .ok_or_else(|| "Could not remove the saved wallet password.".into());
     }
-    let detail = if cfg!(windows) {
-        "Enter your wallet password once to remember it on this computer for ORN payments."
-    } else {
-        "Enter your wallet password once to save it in Keychain. You’ll still approve each ORN payment with your Mac."
+    let detail = match approval {
+        Approval::Orn if cfg!(windows) => "Enter your wallet password once to remember it on this computer for ORN payments.",
+        Approval::Orn => "Enter your wallet password once to save it in Keychain. You’ll still approve each ORN payment with your Mac.",
+        #[cfg(all(target_os = "macos", feature = "native-walletconnect"))]
+        Approval::WalletConnectSignIn => "Enter your wallet password once to save it in Keychain for ORIEN WalletConnect sign-ins. Approve each sign-in with Touch ID.",
     };
     let password = Zeroizing::new(
         crate::device::wallet_password(app, detail.into()).map_err(|_| "Cancelled.")?,
@@ -526,7 +543,12 @@ pub(crate) fn manage_approval(
     }
     drop(wallet);
     check()?;
-    if !payment_auth::save(app, &owner, &profile.file, &password) {
+    let saved = match approval {
+        Approval::Orn => payment_auth::save(app, &owner, &profile.file, &password),
+        #[cfg(all(target_os = "macos", feature = "native-walletconnect"))]
+        Approval::WalletConnectSignIn => payment_auth::signin::save(&owner, &profile.file, &password),
+    };
+    if !saved {
         return Err("Could not save the wallet password on this computer.".into());
     }
     #[cfg(windows)]
