@@ -2911,7 +2911,7 @@
       "steps": [
         "Connectez-vous et ouvrez le portefeuille que vous souhaitez lier.",
         "Sur l'Accueil, cliquez sur <b>Lier</b> sur la carte <b>Lier</b> sous votre solde. (Ou cliquez sur votre photo en haut à droite, puis sur <b>Modifier le profil</b> → <b>Portefeuilles</b>, puis sur <b>Lier</b> à côté du portefeuille.)",
-        "Cliquez sur <b>Lier</b> pour confirmer. Cela envoie moins de 0,001 ORN depuis ce portefeuille, frais inclus.",
+        "Cliquez sur <b>Lier</b> pour confirmer. L’association est gratuite. Aucun ORN ne sera envoyé.",
         "En moins d'une minute, il affiche <b>Lié</b>."
       ],
       "note": "La liaison montre à tout le monde que le portefeuille vous appartient, y compris son solde. Elle vous permet de publier, vendre, échanger et recevoir des pourboires."
@@ -3234,7 +3234,7 @@
   "Unlock & link Solana": "Déverrouiller et lier Solana",
   "Your ORN address is linked. You can also show your Solana address on the same public profile.": "Ton adresse ORN est liée. Tu peux aussi afficher ton adresse Solana sur le même profil public.",
   "Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.": "Vos adresses ORN, Solana et Bitcoin ainsi que votre adresse commune aux réseaux EVM seront publiques sous votre nom d’utilisateur. Tout le monde pourra consulter leurs soldes.",
-  "Less than 0.001 ORN, fee included.": "Moins de 0,001 ORN, frais inclus.",
+  "Linking is free. No ORN will be sent.": "L’association est gratuite. Aucun ORN ne sera envoyé.",
   "No payment needed.": "Aucun paiement nécessaire.",
   "Send only SOL or USDC on Solana to this address.": "N’envoie à cette adresse que des SOL ou des USDC sur Solana.",
   "Your ORN address is linked to your profile, so your Solana address joins it there.": "Ton adresse ORN est liée à ton profil, donc ton adresse Solana l'y rejoint.",

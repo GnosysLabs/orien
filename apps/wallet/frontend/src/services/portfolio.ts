@@ -1,3 +1,4 @@
+import type { ProfileChallenge } from './management.ts';
 import type { TransferQuote, TransferReceipt } from './payments.ts';
 import { isSolanaAddress } from './payments.ts';
 import type { Unit } from './wallet.ts';
@@ -57,6 +58,8 @@ export type DappRequest = { kind: 'catalog' | 'setup' }
   | { kind: 'dapp_icon'; origin: string; icons: string[] }
   | { kind: 'dapp_review'; call: { chain: number; account: string; method: string; origin: string; params: unknown; binding: string; expires: number } }
   | { kind: 'orien_review'; call: { account: string; origin: string; nonce: string; binding: string; expires: number } }
+  | { kind: 'orien_link_review'; call: { challenge: ProfileChallenge; origin: string; binding: string; expires: number } }
+  | { kind: 'orien_link_approve'; id: number; binding: string }
   | { kind: 'orien_approve'; id: number; binding: string }
   | { kind: 'orien_payment_review'; call: { account: string; origin: string; to: string; amount: string; binding: string; expires: number } }
   | { kind: 'orien_payment_approve'; id: number; binding: string }

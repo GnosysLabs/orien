@@ -2911,7 +2911,7 @@
       "steps": [
         "Entre na sua conta e abra a carteira que você deseja vincular.",
         "No Início, clique em <b>Vincular</b> no cartão <b>Vincular</b> abaixo do seu saldo. (Ou clique na sua foto no canto superior direito, depois em <b>Editar perfil</b> → <b>Carteiras</b> e em <b>Vincular</b> ao lado da carteira.)",
-        "Clique em <b>Vincular</b> para confirmar. Isso envia menos de 0,001 ORN dessa carteira, taxa incluída.",
+        "Clique em <b>Vincular</b> para confirmar. A vinculação é gratuita. Nenhum ORN será enviado.",
         "Em cerca de um minuto aparece <b>Vinculada</b>."
       ],
       "note": "Vincular mostra a todos que a carteira é sua, incluindo o saldo. Isso permite publicar, vender, trocar e receber gorjetas."
@@ -3234,7 +3234,7 @@
   "Unlock & link Solana": "Desbloquear e vincular Solana",
   "Your ORN address is linked. You can also show your Solana address on the same public profile.": "Seu endereço ORN está vinculado. Você também pode mostrar seu endereço Solana no mesmo perfil público.",
   "Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.": "Seus endereços de ORN, Solana e Bitcoin e o endereço comum às redes EVM ficarão públicos com seu nome de usuário. Qualquer pessoa poderá consultar os saldos.",
-  "Less than 0.001 ORN, fee included.": "Menos de 0,001 ORN, incluindo a taxa.",
+  "Linking is free. No ORN will be sent.": "A vinculação é gratuita. Nenhum ORN será enviado.",
   "No payment needed.": "Nenhum pagamento necessário.",
   "Send only SOL or USDC on Solana to this address.": "Envie para este endereço apenas SOL ou USDC na Solana.",
   "Your ORN address is linked to your profile, so your Solana address joins it there.": "Seu endereço ORN está vinculado ao seu perfil, então seu endereço Solana também é adicionado lá.",

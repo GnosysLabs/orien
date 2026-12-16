@@ -7,10 +7,7 @@
 //! The sign-in key and its counters live in the same `settings.json` Wallet
 //! 1.x keeps them in, so a person never signs in twice with one key.
 
-#[cfg(feature = "native-walletconnect")]
 use crate::signin_slots::reserve;
-#[cfg(not(feature = "native-walletconnect"))]
-use crate::next_sign_in_key as reserve;
 use crate::{bridge, device, payment_auth, payments};
 use orien_crypto::{Hash32, keytree::TreeSignature, signin};
 use orien_net::keys::{OpenError, Wallet};

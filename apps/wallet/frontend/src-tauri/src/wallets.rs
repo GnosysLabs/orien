@@ -80,8 +80,7 @@ pub enum Request {
     Confirm {
         address: String,
         account: i64,
-        to: String,
-        payment: Option<String>,
+        challenge: orien_swap::profile::Challenge,
     },
     Unlink {
         address: String,

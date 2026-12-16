@@ -2911,7 +2911,7 @@
       "steps": [
         "로그인한 뒤 연결할 지갑을 여세요.",
         "홈 화면 잔액 아래의 <b>연결</b> 카드에서 <b>연결</b>을 클릭하세요. (또는 오른쪽 상단의 내 사진을 클릭한 뒤 <b>프로필 편집</b> → <b>지갑</b>에서 해당 지갑 옆의 <b>연결</b>을 클릭하세요.)",
-        "확인하려면 <b>연결</b>을 클릭하세요. 수수료를 포함해 해당 지갑에서 0.001 ORN 미만이 전송됩니다.",
+        "확인하려면 <b>연결</b>을 클릭하세요. 연결은 무료입니다. ORN은 전송되지 않습니다.",
         "1분 이내에 <b>연결됨</b>으로 표시됩니다."
       ],
       "note": "연결하면 지갑과 잔액이 본인 소유임이 모두에게 공개됩니다. 게시물 작성, 판매, 스왑, 팁 수령이 가능해집니다."
@@ -3234,7 +3234,7 @@
   "Unlock & link Solana": "잠금 해제 후 Solana 연결",
   "Your ORN address is linked. You can also show your Solana address on the same public profile.": "ORN 주소가 연결되어 있습니다. 같은 공개 프로필에 Solana 주소도 표시할 수 있습니다.",
   "Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.": "ORN, Solana, Bitcoin 주소와 EVM 네트워크 공용 주소가 사용자 이름과 함께 공개됩니다. 누구나 잔액을 확인할 수 있습니다.",
-  "Less than 0.001 ORN, fee included.": "수수료 포함 0.001 ORN 미만입니다.",
+  "Linking is free. No ORN will be sent.": "연결은 무료입니다. ORN은 전송되지 않습니다.",
   "No payment needed.": "결제가 필요하지 않습니다.",
   "Send only SOL or USDC on Solana to this address.": "이 주소로는 Solana의 SOL 또는 USDC만 보내세요.",
   "Your ORN address is linked to your profile, so your Solana address joins it there.": "ORN 주소가 프로필에 연결되어 있으므로 Solana 주소도 함께 추가됩니다.",

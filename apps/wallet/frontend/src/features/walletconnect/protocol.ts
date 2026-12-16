@@ -1,3 +1,4 @@
+import type { ProfileChallenge } from '../../services/management.ts';
 import { buildApprovedNamespaces } from '@walletconnect/utils';
 import type { ProposalTypes, SessionTypes, Verify } from '@walletconnect/types';
 import type { Network } from '../../services/portfolio.ts';
@@ -41,7 +42,8 @@ export function site(url: string, verify?: Verify.Context) {
 export const orienChain = 'orien:mainnet';
 export const signInMethod = 'orien_signIn';
 export const paymentMethod = 'orien_sendTransaction';
-const nativeMethods = [signInMethod, paymentMethod];
+export const linkMethod = 'orien_linkProfile';
+const nativeMethods = [signInMethod, paymentMethod, linkMethod];
 const orienAccount = /^[0-9a-f]{64}$/;
 function requested(proposal: ProposalTypes.Struct) {
   return Object.keys(proposal.requiredNamespaces).length ? proposal.requiredNamespaces : proposal.optionalNamespaces ?? {};
@@ -84,6 +86,28 @@ export function nativeChallenge(params: unknown, account: string, peer: ReturnTy
   if (Object.keys(data).length !== 2 || data.account !== account || !orienAccount.test(account) ||
     typeof data.nonce !== 'string' || !/^[A-Za-z0-9_-]{16,128}$/.test(data.nonce)) throw unsupported;
   return { account, origin: peer.origin, nonce: data.nonce };
+}
+
+export function checkLinkSite(peer: ReturnType<typeof site>) {
+  if (!peer.verified || peer.origin !== 'https://orien.network')
+    throw 'Only the verified ORIEN Network website can request a profile link.';
+}
+
+export function nativeLink(params: unknown, owner: string, peer: ReturnType<typeof site>): ProfileChallenge {
+  checkLinkSite(peer);
+  if (!params || typeof params !== 'object' || Array.isArray(params)) throw unsupported;
+  const c = params as ProfileChallenge;
+  if (Object.keys(c).length !== 5 || c.orn !== owner || !orienAccount.test(owner) ||
+      !Number.isSafeInteger(c.account) || c.account < 1 || typeof c.name !== 'string' ||
+      !/^[a-zA-Z0-9_]{3,20}$/.test(c.name) || typeof c.nonce !== 'string' || !orienAccount.test(c.nonce))
+    throw unsupported;
+  if (!Number.isSafeInteger(c.expires) || c.expires * 1000 <= Date.now() || c.expires * 1000 > Date.now() + 420000)
+    throw expired;
+  return { account:c.account, name:c.name, orn:owner, nonce:c.nonce, expires:c.expires };
+}
+
+export function sameLink(a: ProfileChallenge, b: ProfileChallenge) {
+  return a.account === b.account && a.name === b.name && a.orn === b.orn && a.nonce === b.nonce && a.expires === b.expires;
 }
 
 export function nativePayment(params: unknown, account: string, peer: ReturnType<typeof site>) {

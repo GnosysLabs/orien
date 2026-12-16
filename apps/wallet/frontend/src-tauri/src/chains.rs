@@ -6,14 +6,13 @@ use crate::authenticate;
 use crate::{payments, profile::Profile, session};
 #[cfg(feature = "native-walletconnect")]
 pub(crate) use engine::OrnPayment;
-pub(crate) use engine::{Request, cache, forget, profile_proof, verified_solana};
+pub(crate) use engine::{Request, cache, check_profile, forget, profile_proof, verified_solana};
 use orien_net::keys::Wallet;
 use serde_json::Value;
 use std::path::Path;
 use tauri::AppHandle;
 type Result<T> = std::result::Result<T, String>;
 
-#[cfg(any(desktop, feature = "native-walletconnect"))]
 /// The next one-time key this device uses for `address`, counted and saved
 /// before it signs. A new random bottom tree once one is used up (or on the
 /// first sign-in), so devices sharing a wallet never share a key.
@@ -123,7 +122,7 @@ pub async fn chain_request(
         let mobile_dapp = match &request {
             Request::DappReview { .. } | Request::DappApprove { .. } => cfg!(target_os = "ios"),
             #[cfg(feature = "native-walletconnect")]
-            Request::OrienApprove { .. } => cfg!(mobile),
+            Request::OrienApprove { .. } | Request::OrienLinkApprove { .. } => cfg!(mobile),
             _ => false,
         };
         let host = Desktop { app: &task, generation, owner: &address, profile, mobile_dapp };

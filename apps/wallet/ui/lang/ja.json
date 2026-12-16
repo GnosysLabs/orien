@@ -2911,7 +2911,7 @@
       "steps": [
         "サインインし、連携したいウォレットを開きます。",
         "ホーム画面の残高の下にある<b>連携</b>カードで<b>連携</b>をクリックします（または右上のアイコンから<b>プロフィールを編集</b> → <b>ウォレット</b>を開き、対象ウォレットの横の<b>連携</b>をクリックしても構いません）。",
-        "<b>連携</b>をクリックして確定します。手数料を含めて 0.001 ORN 未満がそのウォレットから送金されます。",
+        "<b>連携</b>をクリックして確定します。 連携は無料です。ORNは送信されません。",
         "1分以内に<b>連携済み</b>と表示されます。"
       ],
       "note": "連携すると、残高を含めてそのウォレットがあなたのものであることが公開され、投稿、出品、スワップ、チップの受取ができるようになります。"
@@ -3234,7 +3234,7 @@
   "Unlock & link Solana": "ロックを解除して Solana をリンク",
   "Your ORN address is linked. You can also show your Solana address on the same public profile.": "ORN アドレスはリンク済みです。同じ公開プロフィールに Solana のアドレスも表示できます。",
   "Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.": "ORN、Solana、Bitcoin の各アドレスと EVM ネットワーク共通のアドレスがユーザー名とともに公開されます。残高は誰でも確認できます。",
-  "Less than 0.001 ORN, fee included.": "手数料込みで 0.001 ORN 未満です。",
+  "Linking is free. No ORN will be sent.": "連携は無料です。ORNは送信されません。",
   "No payment needed.": "支払いは不要です。",
   "Send only SOL or USDC on Solana to this address.": "このアドレスには Solana 上の SOL または USDC のみを送ってください。",
   "Your ORN address is linked to your profile, so your Solana address joins it there.": "ORN アドレスはプロフィールにリンク済みのため、Solana アドレスもそこに追加されます。",

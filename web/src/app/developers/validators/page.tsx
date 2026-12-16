@@ -379,8 +379,7 @@ export default function ValidatorsPage() {
             if you staked with the orien command), and sign in to Orien Network.
           </li>
           <li>
-            Link that wallet to your profile. It takes a tiny payment only that wallet can sign, which shows the
-            validator is yours.
+            Link that wallet to your profile. Approve the signature in ORIEN Wallet to show that the validator is yours.
           </li>
           <li>
             Open Staking, then “Your validator”, and fill in the name (3 to 32 letters, numbers and spaces), its website if it has one (an https address), up to 300 characters about it, and a picture.

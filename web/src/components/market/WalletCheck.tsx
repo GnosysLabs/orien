@@ -2,9 +2,9 @@
 
 import { WalletNetworkGlyph } from '@/components/WalletNetworkGlyph'
 import { useEffect, useRef, useState } from 'react'
-import { MoreHorizontal, Plus, Wallet } from 'lucide-react'
+import { MoreHorizontal, Wallet } from 'lucide-react'
 import { Badge } from './Badges'
-import { CopyText } from '@/components/CopyText'
+import { LinkWallet } from './LinkWallet'
 import { ask, sentence, type Account, type WalletProof } from '@/lib/market'
 import { Notice } from './Shell'
 
@@ -22,7 +22,7 @@ type Named = { address: string; name: string }
 type Row = { address: string; name: string | null; proof: WalletProof | null }
 
 /** Your wallets, in one place: which ones are proven yours, which one buyers
- * pay, and adding another, which proves it with one tiny payment. */
+ * pay, and linking another by signature. */
 export function YourWallets({ account, onChange, proofs, setProofs }: {
   account: Account
   onChange: () => void
@@ -30,7 +30,6 @@ export function YourWallets({ account, onChange, proofs, setProofs }: {
   setProofs: (wallets: WalletProof[]) => void
 }) {
   const [named, setNamed] = useState<Named[]>([])
-  const [adding, setAdding] = useState(false)
   const [trouble, setTrouble] = useState('')
 
   // A link to /account/#wallets: this section comes after the page loads,
@@ -102,33 +101,13 @@ export function YourWallets({ account, onChange, proofs, setProofs }: {
             <WalletRow
               key={row.address}
               row={row}
-              onVerify={() => act(() => ask('/me/wallet/verify', 'POST', { address: row.address }))}
               onRemove={() => act(() => ask('/me/wallet/remove', 'POST', { address: row.address }))}
             />
           ))}
         </ul>
       )}
 
-      {adding ? (
-        <AddWallet
-          offered={named.filter((n) => !rows.some((r) => r.address === n.address))}
-          onAdd={(address) =>
-            act(async () => {
-              await ask('/me/wallet/verify', 'POST', { address })
-              setAdding(false)
-            })
-          }
-          onCancel={() => setAdding(false)}
-        />
-      ) : (
-        <button
-          type="button"
-          onClick={() => setAdding(true)}
-          className="flex h-10 items-center gap-2 rounded-xl border border-line bg-bg px-4 text-sm font-semibold text-ink transition hover:border-pearl"
-        >
-          <Plus className="h-4 w-4" aria-hidden /> Add a wallet
-        </button>
-      )}
+      <LinkWallet key={account.id + ':' + account.name} account={account} linked={() => { void load(); onChange() }} />
       {trouble && <Notice tone="bad">{trouble}</Notice>}
     </section>
   )
@@ -136,11 +115,9 @@ export function YourWallets({ account, onChange, proofs, setProofs }: {
 
 function WalletRow({
   row,
-  onVerify,
   onRemove,
 }: {
   row: Row
-  onVerify: () => void
   onRemove: () => void
 }) {
   const [menu, setMenu] = useState(false)
@@ -164,16 +141,11 @@ function WalletRow({
         {verified ? (
           <VerifiedBadge />
         ) : waiting ? (
-          <span className="text-xs font-semibold text-muted">Waiting for its payment</span>
+          <span className="text-xs font-semibold text-muted">Link pending</span>
         ) : (
           <span className="text-xs font-semibold text-warn">Not verified yet</span>
         )}
         <span className="ml-auto flex items-center gap-3">
-          {row.proof === null && (
-            <button type="button" onClick={onVerify} className="flex h-8 items-center rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-ink transition hover:border-pearl">
-              Verify
-            </button>
-          )}
           {row.proof !== null && (
             <div ref={box} className="relative">
               <button
@@ -209,74 +181,16 @@ function WalletRow({
           <VerifiedBadge />
         </div>
       )}
-      {waiting && row.proof && (
-        <div className="space-y-3">
-          <p className="text-sm leading-relaxed text-muted">
-            In Orien Wallet, tap <strong className="text-ink">Verify</strong> and it sends this for you. Or send it yourself,{' '}
-            <strong className="text-ink">from this wallet</strong>: exactly{' '}
-            <strong className="num text-ink">{row.proof.orn} ORN</strong> to Orien Network. This shows Verified within
-            seconds of the payment.
-          </p>
-          <CopyText label="Orien Network's address" text={row.proof.to} />
-          <CopyText label="Amount, in ORN" text={row.proof.orn} />
-        </div>
+      {([['Bitcoin', row.proof?.bitcoin], ['EVM', row.proof?.evm]] as const).map(([network, address]) =>
+        address && (
+          <div key={network} className="flex flex-wrap items-center gap-3 border-t border-line pt-3">
+            <span className="font-semibold text-ink">{network}</span>
+            <code title={address} className="num text-xs text-muted">{short(address)}</code>
+            <VerifiedBadge />
+          </div>
+        )
       )}
+      {waiting && <p className="text-sm text-muted">You can finish linking this wallet below without sending ORN.</p>}
     </li>
-  )
-}
-
-/** Adding a wallet: one from your Orien Wallet apps, or an address. */
-function AddWallet({ offered, onAdd, onCancel }: { offered: Named[]; onAdd: (address: string) => void; onCancel: () => void }) {
-  const [choice, setChoice] = useState(offered[0]?.address ?? 'other')
-  const [typed, setTyped] = useState('')
-  const address = choice === 'other' ? typed.trim() : choice
-  return (
-    <div className="space-y-3 rounded-xl border border-line bg-bg p-4">
-      <h3 className="font-semibold text-ink">Add a wallet</h3>
-      <p className="text-sm leading-relaxed text-muted">
-        The wallet proves it&apos;s yours by sending a tiny amount from its balance to Orien Network: less than 0.001 ORN,
-        fee included.{' '}
-        <strong className="text-ink">Everyone will then see it&apos;s yours, including its balance.</strong> Don&apos;t
-        have any ORN yet? Mine for an hour in Orien Wallet, or buy a little on Buy &amp; sell.
-      </p>
-      <div className="flex flex-wrap items-center gap-3">
-        {offered.length > 0 && (
-          <label className="inline-flex items-center"><WalletNetworkGlyph /><select aria-label="Orien wallet"
-            value={choice}
-            onChange={(e) => setChoice(e.target.value)}
-            className="h-10 rounded-xl border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-pearl/60"
-          >
-            {offered.map((w) => (
-              <option key={w.address} value={w.address}>
-                {w.name} ({short(w.address)})
-              </option>
-            ))}
-            <option value="other">Another address…</option>
-          </select></label>
-        )}
-        {choice === 'other' && (
-          <input
-            value={typed}
-            onChange={(e) => setTyped(e.target.value)}
-            spellCheck={false}
-            placeholder="Orien address: 64 letters and digits"
-            className="num h-10 min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-pearl/60"
-          />
-        )}
-      </div>
-      <div className="flex items-center gap-4">
-        <button
-          type="button"
-          onClick={() => onAdd(address)}
-          disabled={!address}
-          className="pearl-fill flex h-10 items-center rounded-xl px-5 text-sm font-bold transition hover:brightness-105 disabled:opacity-40"
-        >
-          Verify this wallet
-        </button>
-        <button type="button" onClick={onCancel} className="text-sm font-semibold text-muted hover:text-ink">
-          Cancel
-        </button>
-      </div>
-    </div>
   )
 }

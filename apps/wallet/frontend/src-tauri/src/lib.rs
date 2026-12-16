@@ -27,12 +27,10 @@ mod bridge;
 #[path = "../../../src/browser.rs"]
 mod browser;
 mod chains;
-#[cfg(feature = "native-walletconnect")]
 #[path = "../../../src/signin_slots.rs"]
 mod signin_slots;
 mod community;
 mod device;
-#[cfg(any(desktop, feature = "native-walletconnect"))]
 use chains::next_sign_in_key;
 mod linking;
 #[cfg(desktop)]

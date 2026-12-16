@@ -17,7 +17,15 @@ WalletKit maintains sessions in the wallet webview. Local Rust code controls pri
 
 ## Experimental ORIEN connections and payments
 
-The opt-in Cargo feature `native-walletconnect` adds ORIEN connections, website sign-in and individual ORN payments to both wallet hosts. It is off by default. This uses the provisional `orien:mainnet` chain identifier and `orien:mainnet:<64 lowercase hex characters>` account format. No registry listing or third-party adoption is implied.
+The opt-in Cargo feature `native-walletconnect` adds ORIEN connections, website sign-in, profile linking and individual ORN payments to both wallet hosts. It is off by default. This uses the provisional `orien:mainnet` chain identifier and `orien:mainnet:<64 lowercase hex characters>` account format. No registry listing or third-party adoption is implied.
+
+### Link a public ORIEN Network profile
+
+In the wallet, select **Link wallet** in your profile and review the username. One approval publishes the selected wallet’s ORN, Solana, Bitcoin and shared EVM receiving addresses together. This works with zero ORN and uses no spending keys or validator calls.
+
+On the website, **Account → Your wallets → Link with WalletConnect** uses an isolated session requesting only `orien_linkProfile`. The wallet requires WalletConnect Verify to match `https://orien.network` and asks for explicit publication approval. The browser closes the session after the request. Disconnecting a session leaves the public profile intact. Use **Unlink** to remove the addresses.
+
+Deploy the Market service before updating the clients. The authenticated `/api/market/me/wallet/link/challenge` endpoint creates a five-minute challenge for one username, account and ORN wallet. A new challenge replaces that account’s previous challenge. The wallet binds the ORN identity proof to the complete set of signed receiving keys and the profile using a dedicated signing purpose. The `/api/market/me/wallet/link/confirm` endpoint checks the current account, username and signatures, consumes the challenge and publishes all addresses in one transaction. Earlier clients can still complete payment-based links.
 
 ### Try the isolated build
 

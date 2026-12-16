@@ -5,10 +5,7 @@
 //! website checks the proof itself. No ORN moves and no payment key is
 //! used.
 
-#[cfg(feature = "native-walletconnect")]
 use crate::signin_slots::reserve;
-#[cfg(not(feature = "native-walletconnect"))]
-use crate::next_sign_in_key as reserve;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Mutex;

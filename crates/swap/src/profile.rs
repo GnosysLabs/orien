@@ -127,3 +127,39 @@ impl Proof {
         ))
     }
 }
+
+/// The exact profile and wallet reviewed by the user. The server keeps one
+/// short-lived challenge per account, including for wallets with no ORN yet.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Challenge {
+    pub account: i64,
+    pub name: String,
+    pub orn: String,
+    pub nonce: String,
+    pub expires: u64,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Publication {
+    pub challenge: Challenge,
+    pub proof: Proof,
+    pub signature: String,
+}
+
+impl Challenge {
+    pub fn nonce_bytes(&self) -> Result<[u8; 32]> {
+        let mut bytes = [0; 32];
+        hex::decode_to_slice(&self.nonce, &mut bytes)?;
+        Ok(bytes)
+    }
+
+    /// This purpose cannot be an HTTPS sign-in origin. Bind the ORN signature
+    /// to the entire signed set so even another valid set cannot be swapped in.
+    pub fn statement(&self, origin: &str, proof: &Proof) -> (String, String) {
+        let purpose = format!("orien-profile-link:v1:{}", origin.trim_end_matches('/'));
+        let body = serde_json::to_vec(&(self, proof)).expect("serialize profile link");
+        (purpose, sha256::Hash::hash(&body).to_string())
+    }
+}

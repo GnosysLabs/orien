@@ -64,6 +64,14 @@ impl chains::Host for Phone {
         Ok(wallet)
     }
     #[cfg(feature = "native-walletconnect")]
+    fn unlock_profile(&self, prompt: &str) -> Result<Wallet> {
+        if self.password.as_ref().is_none_or(|p| p.is_empty()) && crate::has_password(&self.file)
+            && (!crate::biometric::enabled(&self.file) || !crate::biometric::take_fresh(&self.file)) {
+            return Err("Approve this profile link again.".into());
+        }
+        self.unlock(prompt)
+    }
+    #[cfg(feature = "native-walletconnect")]
     fn orn_terms(&self) -> Result<(orien_ledger::Fees, u64, i128)> {
         self.check()?;
         let (owner, next) = peek(&self.file)?;
@@ -148,6 +156,11 @@ pub async fn chain_request(
     };
     tauri::async_runtime::spawn_blocking(move || {
         use chains::Host;
+        // The first identity signature persists a key binding in the wallet
+        // file. Serialize that write with direct profile links and ORN sends.
+        #[cfg(feature = "native-walletconnect")]
+        let _link_turn = matches!(&request, Request::OrienLinkApprove { .. })
+            .then(|| crate::TURNS.lock().unwrap_or_else(|e| e.into_inner()));
         let result = chains::run(&phone, 0, &phone.owner, request)?;
         phone.check()?;
         Ok(result)

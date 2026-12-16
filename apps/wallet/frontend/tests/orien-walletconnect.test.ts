@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ISignClient, ProposalTypes } from '@walletconnect/types';
 import { connectOrien, orienAddress, requestOrnPayment, signInWithOrien } from '../examples/orien-walletconnect.ts';
-import { authorized, namespaces, nativeChallenge, nativeNamespace, nativePayment, orienChain, paymentMethod, requestsOrien, sessionChains, sessionMatches, signInMethod, site }
+import { linkMethod, nativeLink, authorized, namespaces, nativeChallenge, nativeNamespace, nativePayment, orienChain, paymentMethod, requestsOrien, sessionChains, sessionMatches, signInMethod, site }
   from '../src/features/walletconnect/protocol.ts';
 
 const account = 'a'.repeat(64);
@@ -106,4 +106,22 @@ test('native transfers require verified origin, explicit account and exact decim
   for (const params of [null,[valid],{...valid,fee:'0'}, {...valid,to:account},{...valid,to:'short'},
     {...valid,account:'a'}, ...[0,1,'0','1.0','1e2','0.0000000001','-2','1,000'].map(amount=>({...valid,amount}))])
     assert.throws(() => nativePayment(params,account,peer));
+});
+
+test('profile publication requires its own permission, verified ORIEN origin and the reviewed wallet', () => {
+  const expiry = Math.floor(Date.now()/1000) + 100;
+  const c = { account: 12, name:'maya', orn:account, nonce:'f'.repeat(64), expires:expiry };
+  const origin = 'https://orien.network';
+  const verified = site(origin, { verified: { origin, verifyUrl:'', validation:'VALID' } });
+  const connection = (methods:string[]) => ({expiry,namespaces:nativeNamespace(proposal({orien:{...orien,methods}}),account)});
+  assert.throws(() => authorized(connection([signInMethod]),account,orienChain,linkMethod));
+  const session = connection([linkMethod]);
+  authorized(session,account,orienChain,linkMethod);
+  assert.throws(() => authorized(session,account,orienChain,paymentMethod));
+  assert.deepEqual(nativeLink(c,account,verified),c);
+  assert.throws(() => nativeLink(c,account,peer));
+  assert.throws(() => nativeLink(c,account,site(origin)));
+  assert.throws(() => nativeLink(c,'b'.repeat(64),verified));
+  assert.throws(() => nativeLink({...c,expires:0},account,verified));
+  assert.throws(() => nativeLink({...c,name:'x\nPay'},account,verified));
 });

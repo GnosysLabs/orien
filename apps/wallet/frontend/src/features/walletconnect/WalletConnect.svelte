@@ -5,7 +5,8 @@
   import type { Catalog, DappRequest, Review } from '../../services/portfolio.ts';
   import { scanImage } from '../home/qr.ts';
   import { checks, connect, links, subscribe, payId } from './client.ts';
-  import { authorized, expired, namespaces, nativeChallenge, nativePayment, orienChain, pairing, paymentMethod, requestsEvm, requestsOrien, sessionChains, sessionMatches, signInMethod, site, switchTarget, unsupported } from './protocol.ts';
+  import type { ProfileChallenge } from '../../services/management.ts';
+  import { checkLinkSite, nativeLink, sameLink, linkMethod, authorized, expired, namespaces, nativeChallenge, nativePayment, orienChain, pairing, paymentMethod, requestsEvm, requestsOrien, sessionChains, sessionMatches, signInMethod, site, switchTarget, unsupported } from './protocol.ts';
   import ConnectMark from './Mark.svelte';
   import Pay from './Pay.svelte';
   import { payLink } from './pay.ts';
@@ -32,7 +33,7 @@
   type OrnPayment = { id: number; origin: string; account: string; to: string; amount: string; fee: string; total: string; sequence: string };
   type Prompt = ReturnType<typeof site> & { expires: number; address: string } & (
     { type: 'proposal'; proposal: Proposal; approved: SessionTypes.Namespaces } |
-    { type: 'request'; item: Pending; network: string; binding: string; signIn?: SignIn; payment?: OrnPayment; review?: Prepared; target?: number }
+    { type: 'request'; item: Pending; network: string; binding: string; link?: {id:number; challenge:ProfileChallenge}; signIn?: SignIn; payment?: OrnPayment; review?: Prepared; target?: number }
   );
 
   const enabled = 'orien.walletconnect.enabled';
@@ -263,6 +264,7 @@
           if (!verified) throw 'Reconnect using a fresh QR code to verify the website.';
           const peer = site(proposal.proposer.metadata.url, verified);
           const approved = namespaces(proposal, chains, address, orien);
+          if (approved.orien?.methods.includes(linkMethod)) checkLinkSite(peer);
           prompt = { ...peer, type: 'proposal', address: account, approved, proposal, expires: proposal.expiryTimestamp };
         } else if (item) {
           const peer = validate(item, account);
@@ -274,7 +276,16 @@
           const expires = Math.min(kit!.getActiveSessions()[item.topic]!.expiry,
             rpc.expiryTimestamp ?? Math.floor(Date.now()/1000) + 300, Math.floor(Date.now()/1000) + 120);
           if (!Number.isSafeInteger(expires) || expires * 1000 <= Date.now()) throw expired;
-          if (native && rpc.method === paymentMethod) {
+          if (native && rpc.method === linkMethod) {
+            const challenge = nativeLink(rpc.params, account, peer);
+            const until = Math.min(expires, challenge.expires);
+            const link = await request<{id:number;challenge:ProfileChallenge}>({
+              kind:'orien_link_review', call:{challenge,origin:peer.origin,binding,expires:until}
+            });
+            valid();
+            if (!sameLink(link.challenge, challenge) || until * 1000 <= Date.now()) throw expired;
+            prompt = { ...peer, type:'request', network:'ORIEN', address:account, item, binding, link, expires:until };
+          } else if (native && rpc.method === paymentMethod) {
             const details = nativePayment(rpc.params, account, peer);
             note = 'Checking ORN balance and fee…';
             const payment = await request<OrnPayment>({ kind:'orien_payment_review', call:{ ...details, binding, expires } });
@@ -333,7 +344,24 @@
       } else if (!approve) await respond(p.item,null,reason.message);
       else {
         const peer = validate(p.item,p.address);
-        if (p.payment) {
+        if (p.link) {
+          const rpc = p.item.params.request;
+          const challenge = nativeLink(rpc.params, p.address, peer);
+          if (rpc.method !== linkMethod || !sameLink(challenge, p.link.challenge)) throw expired;
+          consumed(p.binding, kit!.getActiveSessions()[p.item.topic]!.expiry);
+          try {
+            const result = await authenticate<{challenge:ProfileChallenge; proof:unknown; signature:string}>(
+              {kind:'orien_link_approve',id:p.link.id,binding:p.binding}, pass);
+            valid();
+            if (!active(p) || !sameLink(result.challenge, challenge) || !result.signature || !result.proof) throw expired;
+            checkLinkSite(validate(p.item, p.address));
+            await respond(p.item, result);
+          } catch (e) {
+            if (active(p)) await respond(p.item,null,'Profile link cancelled or expired.').catch(() => {});
+            prompt = undefined;
+            throw e;
+          }
+        } else if (p.payment) {
           const rpc = p.item.params.request;
           const details = nativePayment(rpc.params, p.address, peer);
           if (rpc.method !== paymentMethod || peer.origin !== p.payment.origin ||
@@ -457,7 +485,7 @@
     {#if error}<p class="wc-warning" role="alert">{error}</p>{/if}
     {#if note}<p role="status">{note}</p>{/if}
     {#if prompt}
-      <h2>{prompt.type === 'proposal' ? 'Connect to this app?' : prompt.payment ? 'Review ORN payment' : prompt.signIn ? 'Sign in with Orien?' : prompt.target ? 'Switch network?' : prompt.review?.summary.fee ? 'Review transaction' : 'Review signature'}</h2>
+      <h2>{prompt.type === 'proposal' ? 'Connect to this app?' : prompt.link ? 'Link wallet to @' + prompt.link.challenge.name + '?' : prompt.payment ? 'Review ORN payment' : prompt.signIn ? 'Sign in with Orien?' : prompt.target ? 'Switch network?' : prompt.review?.summary.fee ? 'Review transaction' : 'Review signature'}</h2>
       <strong class="wc-domain">{prompt.origin}</strong>
       {#if prompt.verified}<small>Domain matched by WalletConnect Verify</small>
       {:else}<p class="wc-warning">Unverified website. Only continue if you recognize this exact domain.</p>{/if}
@@ -468,6 +496,9 @@
         <small>Requested networks</small><p>{sessionChains(prompt.approved).map(chainName).join(' · ')}</p>
         {#if prompt.approved.orien}
           <small>ORIEN account</small><code>{orien}</code>
+          {#if prompt.approved.orien.methods.includes(linkMethod)}
+            <p>You’ll review the username before publishing your receiving addresses.</p>
+          {/if}
           <p>This app can see your ORIEN address.{prompt.approved.orien.methods.includes(signInMethod) ? ' It can request sign-ins.' : ''}{prompt.approved.orien.methods.includes(paymentMethod) ? ' It can request ORN payments.' : ' It cannot request ORN payments.'}</p>
         {/if}
         {#if prompt.approved.eip155}
@@ -482,6 +513,11 @@
         <div class="wc-cost"><span>Network fee</span><span>{prompt.payment.fee} ORN</span></div>
         <div class="wc-cost"><strong>Total</strong><strong>{prompt.payment.total} ORN</strong></div>
         <p class="wc-warning">Check the recipient. Sending ORN cannot be undone.</p>
+        {#if passwordRequired}<input type="password" autocomplete="off" placeholder="Wallet password" aria-label="Wallet password" bind:value={password}/>{/if}
+      {:else if prompt.link}
+        <small>{walletName || 'ORIEN wallet'}</small><code>{prompt.address}</code>
+        <p>Your ORN, Solana, Bitcoin and shared EVM addresses will be public under <strong>@{prompt.link.challenge.name}</strong>. Anyone can look up their balances.</p>
+        <p>Linking is free. No ORN will be sent.</p>
         {#if passwordRequired}<input type="password" autocomplete="off" placeholder="Wallet password" aria-label="Wallet password" bind:value={password}/>{/if}
       {:else if prompt.signIn}
         <small>Account</small><code>{prompt.address}</code>
@@ -514,8 +550,8 @@
   {#if prompt}
     <div class="wc-actions">
       <button disabled={busy} onclick={() => decide(false)}>Decline</button>
-      <button class="wc-primary" disabled={busy || (passwordRequired && prompt.type==='request' && !!(prompt.review || prompt.signIn || prompt.payment) && !password)}
-        onclick={() => decide(true)}>{busy ? 'Please wait…' : prompt.type==='proposal' ? 'Connect' : prompt.payment ? 'Send ORN' : prompt.signIn ? 'Sign in' : prompt.target ? 'Switch' : prompt.review?.summary.fee ? 'Confirm' : 'Sign'}</button>
+      <button class="wc-primary" disabled={busy || (passwordRequired && prompt.type==='request' && !!(prompt.review || prompt.signIn || prompt.payment || prompt.link) && !password)}
+        onclick={() => decide(true)}>{busy ? 'Please wait…' : prompt.type==='proposal' ? 'Connect' : prompt.link ? 'Link wallet' : prompt.payment ? 'Send ORN' : prompt.signIn ? 'Sign in' : prompt.target ? 'Switch' : prompt.review?.summary.fee ? 'Confirm' : 'Sign'}</button>
     </div>
   {/if}
 </dialog>

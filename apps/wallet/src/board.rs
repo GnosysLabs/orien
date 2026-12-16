@@ -703,12 +703,6 @@ pub fn take_buy(dir: &Path, wallet: &Path, offer: i64, orn: u64, payout: &str, p
     Ok(())
 }
 
-/// What proving the payout wallet takes: send `orn` ORN from `address` to
-/// `to`. The same amount until it's paid.
-pub fn verify(dir: &Path, address: &str) -> Result<Value, String> {
-    Ok(call(dir, "POST", "/me/wallet/verify", Some(json!({ "address": address.trim().to_lowercase() })))?["proof"].clone())
-}
-
 /// Makes `address` the wallet Market buyers pay (a verified one, once the
 /// account has any).
 pub fn set_paid_wallet(dir: &Path, address: &str) -> Result<(), String> {
@@ -737,8 +731,8 @@ pub fn wallet_states(dir: &Path) -> Result<Value, String> {
     Ok(call(dir, "GET", "/me/wallet", None)?["wallets"].clone())
 }
 
-pub(crate) fn chain_link(dir: &Path, step: &str, body: Value) -> Result<Value, String> {
-    Ok(call(dir, "POST", &format!("/me/wallet/chains/{step}"), Some(body))?)
+pub(crate) fn profile_link(dir: &Path, step: &str, body: Value) -> Result<Value, String> {
+    Ok(call(dir, "POST", &format!("/me/wallet/link/{step}"), Some(body))?)
 }
 
 /// This account's mining machines, its pairing code and the network's

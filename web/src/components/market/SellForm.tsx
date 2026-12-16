@@ -77,8 +77,7 @@ export function SellForm() {
         <Link href="/account/" className="font-semibold text-ink underline underline-offset-4">
           add and verify a wallet
         </Link>{' '}
-        under Your wallets, so buyers know their payments reach you. Verifying sends less than 0.001 ORN from it; don&apos;t
-        have any yet? Mine for an hour in Orien Wallet, or buy a little on Buy &amp; sell.
+        under Your wallets, so buyers know their payments reach you. Linking is free.
       </Notice>
     )
   }

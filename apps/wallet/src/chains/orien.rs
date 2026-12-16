@@ -2,6 +2,7 @@
 //! The site cannot supply an arbitrary payload to sign or a network URL.
 use super::*;
 pub(super) mod payment;
+pub(super) mod link;
 use base64::Engine;
 use std::time::{SystemTime, UNIX_EPOCH};
 

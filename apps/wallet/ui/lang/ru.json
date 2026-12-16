@@ -2911,7 +2911,7 @@
       "steps": [
         "Войдите и откройте кошелёк, который хотите привязать.",
         "На Главной нажмите <b>Привязать</b> на карточке <b>Привязать</b> под балансом. (Или нажмите на своё фото в правом верхнем углу, затем <b>Редактировать профиль</b> → <b>Кошельки</b> и <b>Привязать</b> рядом с кошельком.)",
-        "Нажмите <b>Привязать</b> для подтверждения. С кошелька отправится меньше 0,001 ORN с учётом комиссии.",
+        "Нажмите <b>Привязать</b> для подтверждения. Привязка бесплатна. ORN не отправляются.",
         "В течение минуты появится статус <b>Привязан</b>."
       ],
       "note": "Привязка показывает всем, что кошелёк ваш, включая его баланс. Это даёт возможность публиковать, продавать, обменивать и получать чаевые."
@@ -3234,7 +3234,7 @@
   "Unlock & link Solana": "Разблокировать и привязать Solana",
   "Your ORN address is linked. You can also show your Solana address on the same public profile.": "Ваш адрес ORN привязан. Вы также можете показать адрес Solana в этом публичном профиле.",
   "Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.": "Ваши адреса ORN, Solana и Bitcoin и общий для сетей EVM адрес будут опубликованы под вашим именем пользователя. Любой сможет проверить балансы.",
-  "Less than 0.001 ORN, fee included.": "Меньше 0,001 ORN с учётом комиссии.",
+  "Linking is free. No ORN will be sent.": "Привязка бесплатна. ORN не отправляются.",
   "No payment needed.": "Оплата не требуется.",
   "Send only SOL or USDC on Solana to this address.": "Отправляйте на этот адрес только SOL или USDC в сети Solana.",
   "Your ORN address is linked to your profile, so your Solana address joins it there.": "Ваш адрес ORN привязан к профилю, поэтому адрес Solana тоже добавится туда.",
