@@ -63,6 +63,10 @@ struct Options {
     /// How long a staked validator may fail to answer at its address
     /// before the others count it as out of reach.
     patience: Duration,
+    /// How often validators check each other the way a wallet would.
+    check: Duration,
+    /// How many shares must carry miners' reports before they count.
+    least_reports: u64,
 }
 
 impl Default for Options {
@@ -90,6 +94,8 @@ impl Default for Options {
             resilience_from: None,
             unstake_epochs: 168,
             patience: Duration::from_secs(15 * 60),
+            check: Duration::from_secs(1),
+            least_reports: 500,
         }
     }
 }
@@ -250,6 +256,8 @@ impl TestNet {
         config.key_reserve = self.options.key_reserve;
         config.limits = self.options.limits;
         config.reach_patience = self.options.patience;
+        config.check_every = self.options.check;
+        config.least_reports = self.options.least_reports;
         config
     }
 
@@ -426,10 +434,15 @@ impl TestNet {
     /// Waits until every running validator is in the same epoch, between
     /// checkpoints, holding the same accounts. Returns that epoch.
     fn wait_until_level(&self) -> u64 {
+        self.wait_until_level_among(&self.running())
+    }
+
+    /// `wait_until_level`, asking only `validators`.
+    fn wait_until_level_among(&self, validators: &[usize]) -> u64 {
         let mut epoch = 0;
         wait_until("every validator is in the same epoch with the same accounts", || {
-            let infos: Vec<NodeInfo> = self.running().iter().map(|v| self.info(*v)).collect();
-            let roots: Vec<Response> = self.running().iter().map(|v| self.ask(*v, &Request::Root)).collect();
+            let infos: Vec<NodeInfo> = validators.iter().map(|v| self.info(*v)).collect();
+            let roots: Vec<Response> = validators.iter().map(|v| self.ask(*v, &Request::Root)).collect();
             epoch = infos[0].epoch;
             let same_root = roots.iter().all(|root| match (root, &roots[0]) {
                 (Response::Root(one), Response::Root(first)) => one == first,
@@ -2172,12 +2185,18 @@ fn connections_are_counted_per_address_and_in_total() {
     assert!(admission.admit(two, false) && admission.admit(two, false));
     assert!(admission.admit(three, false));
     assert!(!admission.admit(three, false), "five in all is the limit");
-    // A validator is never turned away, even when everything is full.
+    // A validator is never turned away, even when everything is full; but
+    // a wallet new to it would be now, which is what a validator's address
+    // asking what wallets ask is held to.
+    assert!(admission.turns_away_newcomers());
     assert!(admission.admit(three, true));
     // Closing a connection makes room again.
     admission.release(one);
     admission.release(three);
+    assert!(!admission.turns_away_newcomers());
     assert!(admission.admit(one, false));
+    // One that takes nobody from any one address takes no wallet at all.
+    assert!(Admission::new(Limits { total: 5, per_address: 0, idle: Duration::from_secs(1) }).turns_away_newcomers());
 }
 
 #[test]
@@ -2933,6 +2952,7 @@ fn a_validator_that_cannot_be_reached_or_was_not_there_earns_nothing() {
         cap: orien_ledger::release::CAP,
         delegation_from: Some(0),
         patience: Duration::from_secs(1),
+        check: Duration::from_millis(100),
         ..Options::default()
     };
     let mut net = TestNet::start_with("reach", options);
@@ -3015,6 +3035,186 @@ fn a_validator_that_cannot_be_reached_or_was_not_there_earns_nothing() {
     // Back again, it earns again.
     net.restart(1);
     wait_until("v2 is paid again", || proven_holdings(&client, &bob) > after[1]);
+}
+
+/// Three staked validators on two-second epochs that release about a coin
+/// each, with nobody mining: v1 (alice's, heavy enough to close an epoch on
+/// its own), v2 (bob's) and v3 (w0's), whose stake names a door that leads
+/// to it, as a server's public address leads to the validator behind its
+/// firewall. Each validator counts another out of reach after a second of
+/// failing its checks.
+fn three_staked(name: &str) -> (TestNet, Proxy) {
+    let options = Options {
+        crowd: 1,
+        epoch: 2,
+        min_stake: 10,
+        cap: orien_ledger::release::CAP,
+        delegation_from: Some(0),
+        patience: Duration::from_secs(1),
+        check: Duration::from_millis(100),
+        least_reports: 20,
+        ..Options::default()
+    };
+    let net = TestNet::start_with(name, options);
+    let door = Proxy::start(net.direct[2].clone());
+    net.stake("alice", 0, 600);
+    net.stake("bob", 1, 150);
+    net.stake_for("w0", &net.keys[2], door.address.clone(), 100);
+    let client = net.client();
+    let ids = [net.address("alice"), net.address("bob"), net.address("w0")];
+    wait_until("the three staked validators are the list", || {
+        client.follow();
+        client.committee().members().iter().filter_map(|member| member.account).collect::<Vec<_>>() == ids
+    });
+    (net, door)
+}
+
+/// What each of the three staked validators of `three_staked` earned over
+/// the next `checkpoints` checkpoints, read when v1 and v2 agree.
+fn three_earned(net: &TestNet, checkpoints: u64) -> [i128; 3] {
+    let client = net.client();
+    let ids = [net.address("alice"), net.address("bob"), net.address("w0")];
+    let holdings = |client: &Client| {
+        net.wait_until_level_among(&[0, 1]);
+        ids.map(|id| proven_holdings(client, &id))
+    };
+    let before = holdings(&client);
+    client.follow();
+    let from = client.epoch();
+    wait_until("a few more checkpoints go by", || {
+        client.follow();
+        client.epoch() >= from + checkpoints
+    });
+    let after = holdings(&client);
+    [0, 1, 2].map(|who| after[who] - before[who])
+}
+
+#[test]
+fn a_validator_that_turns_wallets_away_but_lets_validators_in_earns_nothing() {
+    let (mut net, door) = three_staked("turns-away");
+    wait_until("each of the three is paid", || three_earned(&net, 2).iter().all(|earned| *earned > 0));
+
+    // v3 starts again with a limit on connections that the other
+    // validators' own fill: it lets them in, and turns every wallet away.
+    // Here everyone, the test's wallets too, comes from 127.0.0.1, which is
+    // a validator's address.
+    net.stop(2);
+    let mut config = net.config(2);
+    config.limits = Limits { total: 0, ..Limits::default() };
+    let listener = TcpListener::bind(&net.direct[2]).unwrap();
+    net.nodes[2] = Some(Node::start(config, Some(listener)).unwrap());
+    // It still answers what validators ask each other: it keeps up and
+    // signs every checkpoint.
+    let asked = Request::Checkpoints { from: u64::MAX, max: 0 };
+    assert!(matches!(rpc(&door.address, &asked, Duration::from_secs(5)), Ok(Response::Checkpoints(_))));
+    // But not what a wallet asks, even from a validator's address: how the
+    // others check it. So it is paid nothing, and the two others share
+    // what it would have had.
+    assert!(!orien_net::client::answers_wallets(&door.address, &net.network, Duration::from_secs(5)));
+    wait_until("v3 is paid nothing, turning wallets away", || {
+        let [to_alice, to_bob, to_w0] = three_earned(&net, 2);
+        to_alice > 0 && to_bob > 0 && to_w0 == 0
+    });
+    let [to_alice, to_bob, to_w0] = three_earned(&net, 4);
+    assert_eq!(to_w0, 0, "v3 was paid while turning wallets away");
+    assert!(to_alice > 0 && to_bob > 0);
+    let client = net.client();
+    client.follow();
+    assert!(client.committee().members().iter().any(|member| member.address == door.address), "it is still a validator");
+
+    // With room for wallets again, it earns again.
+    net.stop(2);
+    net.restart(2);
+    assert!(orien_net::client::answers_wallets(&door.address, &net.network, Duration::from_secs(5)));
+    wait_until("v3 is paid again", || three_earned(&net, 2)[2] > 0);
+}
+
+/// Sets its flag when dropped, panicking or not, so that a thread a test
+/// started stops with the test.
+struct StopsOnDrop<'a>(&'a std::sync::atomic::AtomicBool);
+
+impl Drop for StopsOnDrop<'_> {
+    fn drop(&mut self) {
+        self.0.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+#[test]
+fn a_validator_most_miners_cannot_reach_earns_nothing() {
+    use orien_ledger::close::Share;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let (net, door) = three_staked("miners-say");
+    wait_until("each of the three is paid", || three_earned(&net, 2).iter().all(|earned| *earned > 0));
+
+    // v3 answers the other validators, and the checks that look like a
+    // wallet's. But carol, mining, says in every share she finds that she
+    // could not reach it: as miners would of a validator whose firewall
+    // lets in only the validators.
+    let carol = net.address("carol");
+    let done = AtomicBool::new(false);
+    let client = net.client();
+    thread::scope(|scope| {
+        let _stops = StopsOnDrop(&done);
+        scope.spawn(|| {
+            let mut count = 0u64;
+            while !done.load(Ordering::SeqCst) {
+                client.follow();
+                let (epoch, seed, target) = client.followed_work();
+                let math = client.committee().work().math(epoch);
+                let place = client.committee().members().iter().position(|member| member.address == door.address);
+                let says = orien_net::reach::prefix(&place.map(|place| vec![place as u16]).unwrap_or_default());
+                let shares: Vec<Share> = (count..)
+                    .map(|count| Share { account: carol, nonce: says | count })
+                    .filter(|share| share.counts(math, &seed, target))
+                    .take(40)
+                    .collect();
+                count = shares.last().map_or(count, |share| (share.nonce & orien_net::reach::COUNT_MASK) + 1);
+                for share in shares {
+                    client.submit_share(share);
+                }
+                thread::sleep(Duration::from_millis(100));
+            }
+        });
+        wait_until("v3 is paid nothing, out of the miners' reach", || {
+            let [to_alice, to_bob, to_w0] = three_earned(&net, 2);
+            to_alice > 0 && to_bob > 0 && to_w0 == 0
+        });
+        let [to_alice, to_bob, to_w0] = three_earned(&net, 4);
+        assert_eq!(to_w0, 0, "v3 was paid, though the miners could not reach it");
+        assert!(to_alice > 0 && to_bob > 0);
+        // Once miners reach it again, it earns again.
+    });
+    wait_until("v3 is paid again", || three_earned(&net, 2)[2] > 0);
+}
+
+#[test]
+fn a_miner_reports_the_validators_that_did_not_take_its_shares() {
+    use std::sync::atomic::AtomicBool;
+    // One try in a million makes a share: a few a second.
+    let options = Options { first_target: u64::MAX >> 20, ..Options::default() };
+    let mut net = TestNet::start_with("miner-reports", options);
+    // v4 goes away; the other three carry on without it.
+    net.stop(3);
+    let carol = net.address("carol");
+    let client = net.client();
+    client.follow();
+    let epoch = client.epoch();
+    let stop = AtomicBool::new(false);
+    thread::scope(|scope| {
+        let _stops = StopsOnDrop(&stop);
+        scope.spawn(|| orien_net::miner::run(&client, carol, 1, &stop, |_, _| {}));
+        // The shares v1 holds: the first ones carry no report, as the miner
+        // has yet to learn who takes them. Those after name v4, and only v4.
+        wait_up_to(60, "the miner's shares report that v4 did not take them", || {
+            let held = match net.ask(0, &Request::Shares { epoch, after: None, max: 20_000 }) {
+                Response::Shares { shares, .. } => shares,
+                other => panic!("unexpected answer: {other:?}"),
+            };
+            let reports: Vec<_> = held.iter().filter_map(|share| orien_net::reach::read(share.nonce)).collect();
+            assert!(reports.iter().all(|named| named.iter().all(|place| *place == 3)), "{reports:?}");
+            reports.iter().filter(|named| named.contains(&3)).count() >= 5
+        });
+    });
 }
 
 #[test]

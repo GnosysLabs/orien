@@ -361,7 +361,8 @@ enum Command {
         #[arg(long, default_value_t = orien_net::node::Limits::default().total)]
         max_connections: usize,
         /// The most connections it takes from one internet address. Other
-        /// validators are never turned away
+        /// validators are never turned away from what they ask each other;
+        /// what wallets ask, they are turned away from like wallets
         #[arg(long, default_value_t = orien_net::node::Limits::default().per_address)]
         max_per_address: usize,
         /// Test networks only, for rehearsing an upgrade: apply the rules

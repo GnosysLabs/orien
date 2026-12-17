@@ -18,7 +18,7 @@
 //! profile's.
 
 use crate::api::{App, Failure};
-use crate::wallets::{Payments, Probe};
+use crate::wallets::{MinersSay, Payments, Probe};
 use axum::Json;
 use axum::extract::State;
 use axum::http::header;
@@ -261,6 +261,8 @@ pub struct Seen<'a> {
     pub agreed: usize,
     /// What it said when asked as a wallet asks; None when it did not.
     pub probe: Option<&'a Probe>,
+    /// What miners report about reaching it this hour.
+    pub miners: MinersSay,
     /// The newest release any validator runs, and whether it has been out
     /// long enough that every validator should be on it.
     pub newest: Option<&'a str>,
@@ -280,6 +282,17 @@ pub fn checks(seen: &Seen) -> Vec<Check> {
     let mut check = |id, ok: bool, says: String| checks.push(Check { id, ok, says });
 
     match seen.probe {
+        // It answers this server, whose address is a validator's, but the
+        // miners say it does not answer them: it lets in only validators.
+        Some(_) if seen.miners.out_of_reach => check(
+            "reachable",
+            false,
+            format!(
+                "Most miners can't reach this validator at {}: {} of {} reports this hour. Open that port to \
+                 everyone, not only the other validators.",
+                operator.address, seen.miners.against, seen.miners.reports
+            ),
+        ),
         Some(_) => check("reachable", true, "Wallets can reach it.".into()),
         None => check(
             "reachable",
@@ -444,6 +457,7 @@ impl Validators {
         let members = payments.members();
         let total: u128 = members.iter().map(|member| member.stake as u128).sum();
         let agreement = app.explorer().agreement(payments);
+        let miners = payments.miners_report();
         // Every validator is asked at once, as a wallet would ask it.
         let probes: Vec<Option<Probe>> = std::thread::scope(|scope| {
             let asks: Vec<_> =
@@ -524,6 +538,7 @@ impl Validators {
                     served,
                     agreed,
                     probe: probe.as_ref(),
+                    miners: miners.get(&account).copied().unwrap_or_default(),
                     newest,
                     settled,
                     named: page.map(|page| page.name.as_str()).or(profile.map(|profile| profile.name.as_str())),
@@ -628,6 +643,7 @@ mod tests {
             served: 24,
             agreed: 22,
             probe: Some(&probe),
+            miners: MinersSay { reports: 900, against: 3, out_of_reach: false },
             newest: Some("1.11.0"),
             settled: true,
             named: Some("Aurora"),
@@ -651,6 +667,7 @@ mod tests {
             served: 24,
             agreed: 24,
             probe: None,
+            miners: MinersSay::default(),
             newest: Some("1.11.0"),
             settled: true,
             named: None,
@@ -679,6 +696,11 @@ mod tests {
         assert_eq!(with(&|seen| (seen.probe, seen.settled) = (Some(older), false)), Vec::<&str>::new());
         let silent: &'static Probe = Box::leak(Box::new(Probe { release: None }));
         assert_eq!(with(&|seen| seen.probe = Some(silent)), ["current"]);
+        // It answers this server, but most miners say it does not answer them.
+        let shut = MinersSay { reports: 900, against: 700, out_of_reach: true };
+        assert_eq!(with(&|seen| seen.miners = shut), ["reachable"]);
+        let found = checks(&Seen { member: Some(&member), probe: Some(&probe), named: Some("Aurora"), miners: shut, ..seen(leaked) });
+        assert!(found[0].says.contains("Most miners can't reach") && found[0].says.contains("700 of 900"), "{}", found[0].says);
 
         let full: &'static Operator = Box::leak(Box::new(Operator { delegated: 200_000 * COIN, ..healthy.clone() }));
         assert_eq!(with(&|seen| seen.operator = full), ["room"]);
