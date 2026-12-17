@@ -118,22 +118,41 @@ impl Default for Limits {
     }
 }
 
+/// Local counters since node startup. Contains no peer identifiers and is
+/// never serialized into statements, shares or checkpoints.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ConnectionStats {
+    pub open: usize,
+    pub peak: usize,
+    pub total_limit: u64,
+    pub address_limit: u64,
+    pub wallet_probe_refused: u64,
+    pub accept_errors: u64,
+    pub clone_errors: u64,
+    pub thread_errors: u64,
+    pub timeouts: u64,
+}
+
 /// Counts open connections, to turn away the ones over the limits.
 pub struct Admission {
     limits: Limits,
     open: HashMap<IpAddr, usize>,
-    total: usize,
+    stats: ConnectionStats,
 }
 
 impl Admission {
     pub fn new(limits: Limits) -> Admission {
-        Admission { limits, open: HashMap::new(), total: 0 }
+        Admission { limits, open: HashMap::new(), stats: ConnectionStats::default() }
+    }
+
+    pub fn stats(&self) -> ConnectionStats {
+        self.stats
     }
 
     /// Whether a wallet connecting for the first time from an address with
     /// nothing open here would be turned away now.
     pub fn turns_away_newcomers(&self) -> bool {
-        self.total >= self.limits.total || self.limits.per_address == 0
+        self.stats.open >= self.limits.total || self.limits.per_address == 0
     }
 
     /// Takes a connection from `from`, unless that would pass a limit.
@@ -141,11 +160,17 @@ impl Admission {
     /// turned away.
     pub fn admit(&mut self, from: IpAddr, exempt: bool) -> bool {
         let mine = self.open.get(&from).copied().unwrap_or(0);
-        if !exempt && (self.total >= self.limits.total || mine >= self.limits.per_address) {
+        if !exempt && self.stats.open >= self.limits.total {
+            self.stats.total_limit += 1;
+            return false;
+        }
+        if !exempt && mine >= self.limits.per_address {
+            self.stats.address_limit += 1;
             return false;
         }
         self.open.insert(from, mine + 1);
-        self.total += 1;
+        self.stats.open += 1;
+        self.stats.peak = self.stats.peak.max(self.stats.open);
         true
     }
 
@@ -156,7 +181,7 @@ impl Admission {
             if *count == 0 {
                 self.open.remove(&from);
             }
-            self.total -= 1;
+            self.stats.open -= 1;
         }
     }
 }
@@ -1965,10 +1990,15 @@ fn accept_loop(listener: TcpListener, shared: Arc<Shared>) {
                     move || serve(stream, shared, from, held)
                 });
                 if spawned.is_err() {
-                    shared.admission.lock().unwrap().release(from);
+                    let mut admission = shared.admission.lock().unwrap();
+                    admission.stats.thread_errors += 1;
+                    admission.release(from);
                 }
             }
-            Err(_) => thread::sleep(Duration::from_millis(20)),
+            Err(_) => {
+                shared.admission.lock().unwrap().stats.accept_errors += 1;
+                thread::sleep(Duration::from_millis(20));
+            }
         }
     }
 }
@@ -1984,8 +2014,14 @@ fn serve(stream: TcpStream, shared: Arc<Shared>, from: IpAddr, held: bool) {
     let id = shared.next_connection.fetch_add(1, Ordering::Relaxed);
     if let Ok(handle) = stream.try_clone() {
         shared.connections.lock().unwrap().insert(id, handle);
+    } else {
+        shared.admission.lock().unwrap().stats.clone_errors += 1;
     }
-    let _ = serve_requests(&stream, &shared, held);
+    if let Err(error) = serve_requests(&stream, &shared, held) {
+        if matches!(error.kind(), io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock) {
+            shared.admission.lock().unwrap().stats.timeouts += 1;
+        }
+    }
     shared.connections.lock().unwrap().remove(&id);
     shared.admission.lock().unwrap().release(from);
 }
@@ -1996,7 +2032,10 @@ fn serve_requests(stream: &TcpStream, shared: &Shared, mut held: bool) -> io::Re
     while let Some(frame) = read_frame(&mut reader)? {
         let response = match borsh::from_slice::<Request>(&frame) {
             // Closed unanswered, as a wallet's connection would have been.
-            Ok(request) if held && !between_validators(&request) => return Ok(()),
+            Ok(request) if held && !between_validators(&request) => {
+                shared.admission.lock().unwrap().stats.wallet_probe_refused += 1;
+                return Ok(());
+            }
             Ok(request) => {
                 held = false;
                 shared.handle(request)
@@ -2403,6 +2442,10 @@ pub struct Node {
 }
 
 impl Node {
+    pub fn connection_stats(&self) -> ConnectionStats {
+        self.shared.admission.lock().unwrap().stats()
+    }
+
     /// Starts a validator. Pass a listener to use a socket that is already
     /// bound; otherwise the configured or genesis address is bound.
     pub fn start(config: NodeConfig, listener: Option<TcpListener>) -> Result<Node> {

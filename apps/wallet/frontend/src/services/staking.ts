@@ -21,6 +21,9 @@ export interface Check { id: string; ok: boolean; says: string }
 export interface Page { name?: string; bio?: string; website?: string | null; picture?: string | null }
 export interface Operator { id?: number; name?: string; picture?: string | null }
 export interface Listed {
+  served?: number; agreed?: number; node_epoch?: number | null;
+  public_access?: { tested: number; answered: number; current: number; oldest: number | null };
+  miner_reports?: { against: number; reports: number; shares: number; observed_at: number; out_of_reach: boolean } | null;
   account: string; address: string; own_stake: string; staked_behind: string; backers: number; room: string;
   commission_percent: string; commission_set: boolean | null; raise: { from_epoch: number; percent: string } | null;
   profile: Page | null; own_page: boolean; operator: Operator | null; checks: Check[]; stakeable: boolean;
@@ -83,7 +86,10 @@ export const brief = (text: string | null | undefined) => text ? formatAmount(te
 // Each check in the app's own words. The operator also sees what Orien
 // Network found, in full.
 export const failing: Record<string, Label> = {
-  reachable: "Wallets can't reach it.",
+  reachable: 'A connection check failed.',
+  sync: 'Out of sync.',
+  public: 'Public access is limited.',
+  suspended: 'Voting power suspended.',
   agreeing: 'It is new, or it has missed recent checkpoints.',
   current: 'It runs an old release.',
   chosen: "It isn't one of this hour's validators, so ORN behind it would earn nothing.",
@@ -93,7 +99,7 @@ export const failing: Record<string, Label> = {
   steady: 'Its commission is about to rise.',
 };
 export const passing: Record<string, Label> = {
-  reachable: 'Wallets can reach it.',
+  reachable: 'The directory received a reply.',
   agreeing: 'It keeps up with the checkpoints.',
   current: 'It runs a current release.',
   chosen: "It is one of this hour's validators.",
@@ -114,6 +120,25 @@ export function directoryRateSet(listed?: Listed): boolean | null {
 export function checkLabel(check: Check, status: boolean | null): Label | undefined {
   if (!check.ok && check.id === 'priced' && status !== false) return 'The commission status is temporarily unavailable.';
   return (check.ok ? passing : failing)[check.id];
+}
+
+// A report represents a share, not a distinct miner or a wallet. Show
+// partial failures even when the directory still allows staking.
+export function healthRows(v?: Listed, all = false) {
+  const rows: { label: Label; count: string; warn: boolean }[] = [];
+  function count(label: Label, n: number, total: number, warn: boolean) {
+    if (Number.isSafeInteger(n) && Number.isSafeInteger(total) && n >= 0 && n <= total && total > 0)
+      rows.push({ label, count: n.toLocaleString() + ' / ' + total.toLocaleString(), warn });
+  }
+  if (!v) return rows;
+  const a = v.public_access, m = v.miner_reports;
+  if (a?.tested) {
+    if (all || a.answered < a.tested) count('External checks answered', a.answered, a.tested, a.answered < a.tested);
+    if (a.current < a.answered) count('Up-to-date replies', a.current, a.answered, true);
+  } else if (all) rows.push({ label: 'No recent external checks', count: '', warn: false });
+  if (m && (all || m.against > 0)) count('Miner reports of failed connections', m.against, m.reports, m.against > 0);
+  if (all && v.served && v.agreed != null) count('Checkpoint participation', v.agreed, v.served, false);
+  return rows;
 }
 
 export function website(listed: Listed | undefined): string | null {

@@ -18,6 +18,7 @@
 //! profile's.
 
 use crate::api::{App, Failure};
+use crate::validator_health::{self, Access};
 use crate::wallets::{MinersSay, Payments, Probe};
 use axum::Json;
 use axum::extract::State;
@@ -178,11 +179,14 @@ pub struct Listed {
     pub weight: Option<String>,
     pub vote_share: Option<f64>,
     /// Of the latest checkpoints, how many it was a validator for and how
-    /// many of those it holds.
+    /// many included its statement.
     pub served: usize,
     pub agreed: usize,
     /// The release it runs, if it says.
     pub release: Option<String>,
+    pub node_epoch: Option<u64>,
+    pub public_access: Access,
+    pub miner_reports: Option<MinersSay>,
     /// What it goes by: the name, the words about it and the picture its
     /// operator gave it, or their own Orien Network profile when they gave
     /// it none. None until they have verified the validator's wallet.
@@ -220,6 +224,7 @@ pub struct Directory {
 /// What the directory remembers between looks.
 #[derive(Default)]
 pub struct Validators {
+    refresh: Mutex<()>,
     known: Mutex<Option<Known>>,
     /// The newest release seen, and when it was first seen.
     newest: Mutex<Option<(String, Instant)>>,
@@ -298,17 +303,17 @@ pub fn checks(seen: &Seen) -> Vec<Check> {
             "reachable",
             false,
             format!(
-                "Most miners can't reach this validator at {}: {} of {} reports this hour. Open that port to \
+                "Miner connections to {} failed in {} of {} reports this hour. Check access for \
                  everyone, not only the other validators.",
                 operator.address, seen.miners.against, seen.miners.reports
             ),
         ),
-        Some(_) => check("reachable", true, "Wallets can reach it.".into()),
+        Some(_) => check("reachable", true, "It answered the directory server.".into()),
         None => check(
             "reachable",
             false,
             format!(
-                "Wallets can't reach this validator at {}. Open that port to the internet, or check the firewall.",
+                "The directory server could not reach {}. Check public access and server limits.",
                 operator.address
             ),
         ),
@@ -419,6 +424,25 @@ pub fn checks(seen: &Seen) -> Vec<Check> {
     checks
 }
 
+// Directory eligibility only. One failed outside observer cannot veto a listing.
+fn availability(checks: &mut Vec<Check>, network: u64, reported: Option<u64>, access: Access, member: Option<&Member>) {
+    if let Some(epoch) = reported.filter(|epoch| *epoch != network) {
+        checks.push(Check { id: "sync", ok: false, says: format!(
+            "This validator reports epoch {epoch}. The network is on epoch {network}. Check synchronization and the running release."
+        ) });
+    }
+    if access.tested.saturating_sub(access.current) >= 2 {
+        checks.push(Check { id: "public", ok: false, says: format!(
+            "{} of {} outside networks received a current response. Check public access and server limits.",
+            access.current, access.tested
+        ) });
+    }
+    if member.is_some_and(|m| m.stake == orien_ledger::attendance::OUT_WEIGHT && m.account.is_some()) {
+        checks.push(Check { id: "suspended", ok: false, says:
+            "Voting weight is suspended. Six consecutive checkpoints must include its statement to restore it.".into() });
+    }
+}
+
 impl Validators {
     /// Forgets the last look, so that the next one shows a page an operator
     /// just changed.
@@ -429,6 +453,8 @@ impl Validators {
     /// The list, looked up afresh at most once a minute; this hour's stakes
     /// on it every few seconds.
     pub(crate) fn directory(&self, app: &App) -> anyhow::Result<Directory> {
+        // Coalesce simultaneous requests, including the full share scan.
+        let _refresh = self.refresh.lock().unwrap();
         let payments = app.payments();
         let base = match self.known.lock().unwrap().as_ref() {
             Some(known) if known.at.elapsed() < FRESH => {
@@ -467,7 +493,8 @@ impl Validators {
         let members = payments.members();
         let total: u128 = members.iter().map(|member| member.stake as u128).sum();
         let agreement = app.explorer().agreement(payments);
-        let miners = payments.miners_report();
+        let miners = payments.miners_report(listed.epoch);
+        let samples = payments.public_observations(listed.epoch);
         // Every validator is asked at once, as a wallet would ask it.
         let probes: Vec<Option<Probe>> = std::thread::scope(|scope| {
             let asks: Vec<_> =
@@ -541,7 +568,7 @@ impl Validators {
                 let profile = profiles.get(&account.to_string());
                 // Only a page whose writer is still the wallet's owner shows.
                 let page = pages.get(&account.to_string()).filter(|_| profile.is_some());
-                let checks = checks(&Seen {
+                let mut checks = checks(&Seen {
                     operator,
                     member,
                     validators: members.len(),
@@ -555,7 +582,13 @@ impl Validators {
                     named: page.map(|page| page.name.as_str()).or(profile.map(|profile| profile.name.as_str())),
                     priced: *priced,
                 });
+                let public_access = validator_health::access(&samples, &operator.address);
+                let node_epoch = probe.as_ref().and_then(|p| p.epoch);
+                availability(&mut checks, listed.epoch, node_epoch, public_access, member);
                 Listed {
+                    public_access,
+                    node_epoch,
+                    miner_reports: miners.get(&account).copied(),
                     account: account.to_string(),
                     address: operator.address.clone(),
                     own_stake: operator.own.to_string(),
@@ -645,7 +678,7 @@ mod tests {
 
     #[test]
     fn a_healthy_validator_passes_every_check() {
-        let (operator, member, probe) = (operator(), member(), Probe { release: Some("1.11.0".into()) });
+        let (operator, member, probe) = (operator(), member(), Probe { epoch: None, release: Some("1.11.0".into()) });
         let seen = Seen {
             operator: &operator,
             member: Some(&member),
@@ -654,7 +687,7 @@ mod tests {
             served: 24,
             agreed: 22,
             probe: Some(&probe),
-            miners: MinersSay { reports: 900, against: 3, out_of_reach: false },
+            miners: MinersSay { shares: 900, observed_at: 1, reports: 900, against: 3, out_of_reach: false },
             newest: Some("1.11.0"),
             settled: true,
             named: Some("Aurora"),
@@ -669,7 +702,7 @@ mod tests {
 
     #[test]
     fn each_failing_says_what_is_wrong() {
-        let (healthy, member, probe) = (operator(), member(), Probe { release: Some("1.11.0".into()) });
+        let (healthy, member, probe) = (operator(), member(), Probe { epoch: None, release: Some("1.11.0".into()) });
         let seen = |operator: &'static Operator| Seen {
             operator,
             member: None,
@@ -702,16 +735,16 @@ mod tests {
         assert_eq!(with(&|seen| (seen.served, seen.agreed) = (12, 11)), Vec::<&str>::new());
         assert_eq!(with(&|seen| (seen.served, seen.agreed) = (2, 2)), ["agreeing"], "too new to tell");
         // On the release before: fine while the newest is fresh, not after.
-        let older: &'static Probe = Box::leak(Box::new(Probe { release: Some("1.10.12".into()) }));
+        let older: &'static Probe = Box::leak(Box::new(Probe { epoch: None, release: Some("1.10.12".into()) }));
         assert_eq!(with(&|seen| seen.probe = Some(older)), ["current"]);
         assert_eq!(with(&|seen| (seen.probe, seen.settled) = (Some(older), false)), Vec::<&str>::new());
-        let silent: &'static Probe = Box::leak(Box::new(Probe { release: None }));
+        let silent: &'static Probe = Box::leak(Box::new(Probe { epoch: None, release: None }));
         assert_eq!(with(&|seen| seen.probe = Some(silent)), ["current"]);
         // It answers this server, but most miners say it does not answer them.
-        let shut = MinersSay { reports: 900, against: 700, out_of_reach: true };
+        let shut = MinersSay { shares: 900, observed_at: 1, reports: 900, against: 700, out_of_reach: true };
         assert_eq!(with(&|seen| seen.miners = shut), ["reachable"]);
         let found = checks(&Seen { member: Some(&member), probe: Some(&probe), named: Some("Aurora"), miners: shut, ..seen(leaked) });
-        assert!(found[0].says.contains("Most miners can't reach") && found[0].says.contains("700 of 900"), "{}", found[0].says);
+        assert!(found[0].says.contains("Miner connections") && found[0].says.contains("700 of 900"), "{}", found[0].says);
 
         let full: &'static Operator = Box::leak(Box::new(Operator { delegated: 200_000 * COIN, ..healthy.clone() }));
         assert_eq!(with(&|seen| seen.operator = full), ["room"]);
@@ -809,4 +842,17 @@ mod tests {
         assert_eq!((raise.commission, raise.raise), (50_000, None), "a raise waits, as the list shows");
         assert_eq!(with_fresh(&operator(), None), operator());
     }
+}
+
+#[test]
+fn one_bad_region_is_advisory_and_a_lagging_node_fails() {
+    let mut checks = vec![];
+    let mut access = Access { tested: 3, current: 2, ..Access::default() };
+    availability(&mut checks, 786, Some(786), access, None);
+    assert!(checks.is_empty());
+    availability(&mut checks, 786, Some(779), access, None);
+    assert_eq!(checks[0].id, "sync");
+    access.current = 1;
+    availability(&mut checks, 786, Some(786), access, None);
+    assert_eq!(checks[1].id, "public");
 }

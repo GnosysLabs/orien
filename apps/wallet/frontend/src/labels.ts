@@ -2,6 +2,18 @@ import { engineTexts } from './features/exchange/engine.ts';
 
 // Only UI copy is translated. Names, addresses and quantities never enter the dictionary.
 export const labels = [
+  'The directory received a reply.',
+  'A connection check failed.',
+  'Out of sync.',
+  'Public access is limited.',
+  'Voting power suspended.',
+  'Miner reports of failed connections',
+  'External checks answered',
+  'Up-to-date replies',
+  'No recent external checks',
+  'Checkpoint participation',
+  'Eligible for staking',
+
   'Portfolio',
   "Not enough SOL to swap and pay Solana's fees.", 'No USDC to swap.',
   'Enter an amount, such as 12 or 0.25.',

@@ -19,6 +19,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 mod autoupdate;
+mod capacity;
 mod release;
 mod rig;
 mod touchid;
@@ -2350,6 +2351,7 @@ fn node(
     let mut config = NodeConfig::new(genesis.clone(), key, data);
     config.listen = listen;
     config.log = true;
+    capacity::check(limits);
     config.limits = limits;
     config.resilience_from = resilience_from;
     config.exit_on_fault = true;
@@ -2366,7 +2368,8 @@ fn node(
         println!("[{}] not updating itself (--no-auto-update)", node.name);
     }
     loop {
-        thread::park();
+        thread::park_timeout(Duration::from_secs(60));
+        capacity::report(&node, limits);
     }
 }
 

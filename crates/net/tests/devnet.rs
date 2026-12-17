@@ -175,7 +175,7 @@ impl TestNet {
         TestNet::start_with(name, Options::default())
     }
 
-    fn start_with(name: &str, options: Options) -> TestNet {
+    fn prepare(name: &str, options: Options) -> (TestNet, Vec<TcpListener>) {
         let dir = std::env::temp_dir().join(format!("orien-net-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
@@ -238,7 +238,11 @@ impl TestNet {
             resilience_from: options.resilience_from,
         };
         let network = genesis.id();
-        let mut net = TestNet { dir, genesis, network, keys, nodes: Vec::new(), options, direct, proxies };
+        (TestNet { dir, genesis, network, keys, nodes: Vec::new(), options, direct, proxies }, listeners)
+    }
+
+    fn start_with(name: &str, options: Options) -> TestNet {
+        let (mut net, listeners) = Self::prepare(name, options);
         for (i, listener) in listeners.into_iter().enumerate() {
             let node = Node::start(net.config(i), Some(listener)).unwrap();
             net.nodes.push(Some(node));
@@ -2190,6 +2194,9 @@ fn connections_are_counted_per_address_and_in_total() {
     // asking what wallets ask is held to.
     assert!(admission.turns_away_newcomers());
     assert!(admission.admit(three, true));
+    let stats = admission.stats();
+    assert_eq!((stats.open, stats.peak), (6, 6));
+    assert_eq!((stats.total_limit, stats.address_limit), (1, 1));
     // Closing a connection makes room again.
     admission.release(one);
     admission.release(three);
@@ -3111,6 +3118,7 @@ fn a_validator_that_turns_wallets_away_but_lets_validators_in_earns_nothing() {
     // others check it. So it is paid nothing, and the two others share
     // what it would have had.
     assert!(!orien_net::client::answers_wallets(&door.address, &net.network, Duration::from_secs(5)));
+    assert!(net.nodes[2].as_ref().unwrap().connection_stats().wallet_probe_refused > 0);
     wait_until("v3 is paid nothing, turning wallets away", || {
         let [to_alice, to_bob, to_w0] = three_earned(&net, 2);
         to_alice > 0 && to_bob > 0 && to_w0 == 0
@@ -3532,3 +3540,6 @@ fn a_validator_on_the_old_rules_cannot_stall_or_split_the_network() {
     current.stop();
     stale.stop();
 }
+
+#[path = "devnet/scale.rs"]
+mod scale;

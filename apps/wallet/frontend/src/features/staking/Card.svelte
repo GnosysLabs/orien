@@ -11,7 +11,7 @@
   import { menuKey, popup } from '../../components/popup.ts';
   import type { MessageTarget } from '../messages/mailbox.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
-  import { brief, checkLabel, grouped, site } from '../../services/staking.ts';
+  import { brief, checkLabel, healthRows, grouped, site } from '../../services/staking.ts';
   import { stakingTime } from './copy.ts';
   import Avatar from './Face.svelte';
   import Skeleton from '../../components/Skeleton.svelte';
@@ -103,10 +103,13 @@
   {/if}
   {#if fresh}<p class="note"><Clock size={15}/><span>{format('{0} ORN of this starts earning next hour.', brief(fresh))}</span></p>{/if}
   {#if net?.raise}<p class="note warn"><CircleAlert size={15}/><span>{rise(net.raise, true)}</span></p>{/if}
+  {#each healthRows(listed) as row}
+    <p class="note warn"><CircleAlert size={15}/><span>{t(row.label)} <strong>{row.count}</strong></span></p>
+  {/each}
   {#if reasons.length}
     <ul>{#each reasons as reason}<li><CircleAlert size={15}/><span>{reason}</span></li>{/each}</ul>
   {:else if listed?.stakeable}
-    <p class="note good"><CircleCheck size={15}/><span>{t('Passes every check')}</span></p>
+    <p class="note good"><CircleCheck size={15}/><span>{t('Eligible for staking')}</span></p>
   {/if}
   {#if acts || own}
     <div class="acts">{#if own}<button class="action" onclick={own}>{t('Manage')}</button>{/if}{@render acts?.()}</div>

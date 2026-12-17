@@ -60,6 +60,7 @@ pub mod themes;
 pub mod tokenomics;
 pub mod traffic;
 pub mod validator_pages;
+mod validator_health;
 pub mod validators;
 pub mod vaults;
 pub mod wallets;
