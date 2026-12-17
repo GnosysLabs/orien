@@ -8,6 +8,7 @@ cd apps/wallet
 if [[ "$PLATFORM" == windows || "$PLATFORM" == mac ]]; then
     cd frontend
     pnpm install --frozen-lockfile
+    if [[ "$PLATFORM" == mac ]]; then export VITE_ORIEN_MAC_WALLETCONNECT=true; fi
     pnpm build:desktop
     cd src-tauri
     if [[ "$PLATFORM" == windows ]]; then
@@ -15,10 +16,12 @@ if [[ "$PLATFORM" == windows || "$PLATFORM" == mac ]]; then
         cp target/release/orien-wallet.exe "$out/"
     else
         test "$(uname -m)" = arm64
-        tauri build --ci --bundles app --no-sign --config no-updater.json --config no-frontend.json -- --locked
+        tauri build --ci --bundles app --no-sign --config no-updater.json --config no-frontend.json \
+            --config '{"plugins":{"deep-link":{"desktop":{"schemes":["orienwallet"]}}}}' -- --locked
         app="target/release/bundle/macos/Orien Wallet.app"
         test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$VERSION"
-        lipo -verify_arch arm64 "$app/Contents/MacOS/orien-wallet"
+        lipo "$app/Contents/MacOS/orien-wallet" -verify_arch arm64
+        plutil -extract CFBundleURLTypes json -o - "$app/Contents/Info.plist" | grep -F orienwallet
         ditto -c -k --keepParent "$app" "$out/mac.zip"
     fi
 else
@@ -58,7 +61,7 @@ SH
         test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = network.orien.wallet
         lib=Externals/arm64/release/libapp.a
         test -s "$lib"
-        lipo -verify_arch arm64 "$lib"
+        lipo "$lib" -verify_arch arm64
         # The Mac links this precompiled library in a fresh signed Xcode archive.
         cp "$lib" "$out/"
         cp "$app/Info.plist" "$out/ios.plist"

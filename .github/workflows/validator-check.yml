@@ -1,8 +1,6 @@
 name: Check public validator replies
 on:
   workflow_dispatch:
-  push:
-    branches: [codex/validator-observer-check]
 permissions:
   contents: read
 jobs:
