@@ -175,10 +175,14 @@
   .entry, .review { display: grid; gap: 14px; padding: 16px; background: var(--surface); border-radius: 16px;
     border: 1px solid var(--stroke); font-variant-numeric: tabular-nums; }
   .row { color: var(--dim); font-size: 13px; }
+  .entry .row:first-child { flex-wrap: wrap; row-gap: 4px; }
+  .entry .row span { margin-inline-start: auto; }
+  .entry b, .entry button { flex: none; white-space: nowrap; }
   .row span, strong { text-align: right; }
   strong, b { font-weight: 540; color: var(--ink); }
   .review .row:nth-child(2) { padding-bottom: 14px; border-bottom: 1px solid var(--stroke); }
-  input { min-width: 0; width: 100%; font-size: 24px; background: none; border: 0; color: var(--ink); }
+  /* Keep WebKit's default text field width out of the grid's minimum size. */
+  input { flex: 1; width: 0; min-width: 0; font-size: 24px; background: none; border: 0; color: var(--ink); }
   input[aria-invalid="true"] { color: var(--danger, #e35c53); }
   p { line-height: 1.5; overflow-wrap: anywhere; }
   [role="alert"] { color: var(--danger, #e35c53); font-size: 13px; }
