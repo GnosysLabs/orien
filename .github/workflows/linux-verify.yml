@@ -1,0 +1,26 @@
+name: Verify Linux release renderer
+on:
+  push:
+    branches: [codex/linux-render-verify]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Fetch the original release candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 50099905769 -n linux-candidate
+          echo 'b855711ef22368fae3b3477f545102a4f810ea4002c049b2fccabeadc995efd9  Orien-Wallet.AppImage' | sha256sum -c -
+      - name: Verify the bundled rendering engine on a virtual display
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev xvfb xauth squashfs-tools dbus
+          bash apps/wallet/tools/check-linux-render.sh Orien-Wallet.AppImage
