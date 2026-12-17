@@ -23,6 +23,8 @@ The reader ignores future, malformed, oversized, wrong-network, wrong-epoch and 
 
 ## Operator troubleshooting
 
+Each observer records the reason for a missing reply in `failures`. A refusal means the connection was rejected. A reset or close means the connection ended before a complete answer arrived. A timeout means the request ran out of time. A wrong-network or unexpected reply means the endpoint responded but did not provide usable Orien information. Compare those observations with the node counters for the same minute. These labels alone cannot identify the cause and never affect the weight of a report.
+
 Look for the minute-by-minute connection log. Open and peak are gauges. Other counters are cumulative since the last start, so compare successive lines.
 
 - Rising total_limit means new connections hit the configured total. Rising per_ip_limit with spare capacity suggests many clients behind one public address.

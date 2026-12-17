@@ -1,8 +1,17 @@
 //! Run off the validator network. Only the verified committee supplies targets.
 //! Output one JSON snapshot on stdout. No wallet, signatures or server keys.
-use orien_net::observation::{Observation, wallet_epoch};
+use orien_net::observation::{Observation, wallet_reply};
+use std::collections::BTreeMap;
 use std::net::{IpAddr, SocketAddr};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+// Market reads only Observation. The optional detail is for operators.
+#[derive(serde::Serialize)]
+struct Report {
+    #[serde(flatten)]
+    observation: Observation,
+    failures: BTreeMap<String, &'static str>,
+}
 
 fn public(address: &str) -> bool {
     let Ok(addr) = address.parse::<SocketAddr>() else {
@@ -39,7 +48,9 @@ fn main() -> anyhow::Result<()> {
     let committee = client.committee();
     let network = genesis.id();
     let observed_at = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
-    let answers = std::thread::scope(|scope| {
+    let mut answers = BTreeMap::new();
+    let mut failures = BTreeMap::new();
+    std::thread::scope(|scope| {
         let probes: Vec<_> = committee
             .members()
             .iter()
@@ -47,22 +58,28 @@ fn main() -> anyhow::Result<()> {
             .map(|m| {
                 (
                     &m.address,
-                    scope.spawn(|| wallet_epoch(&m.address, &network, Duration::from_secs(4))),
+                    scope.spawn(|| wallet_reply(&m.address, &network, Duration::from_secs(4))),
                 )
             })
             .collect();
-        probes
-            .into_iter()
-            .map(|(a, h)| (a.clone(), h.join().unwrap()))
-            .collect()
+        for (address, probe) in probes {
+            let result = probe.join().unwrap();
+            if let Err(reason) = result {
+                failures.insert(address.clone(), reason);
+            }
+            answers.insert(address.clone(), result.ok());
+        }
     });
     println!(
         "{}",
-        serde_json::to_string(&Observation {
-            network: network.to_string(),
-            epoch: committee.epoch(),
-            observed_at,
-            answers
+        serde_json::to_string(&Report {
+            observation: Observation {
+                network: network.to_string(),
+                epoch: committee.epoch(),
+                observed_at,
+                answers,
+            },
+            failures,
         })?
     );
     Ok(())

@@ -20,7 +20,8 @@ jobs:
           sample = json.load(open(sys.argv[1]))
           print('Epoch', sample['epoch'], 'time', sample['observed_at'])
           for name, epoch in sample['answers'].items():
-              print('Reply', hashlib.sha256(name.encode()).hexdigest()[:12], epoch)
+              result = epoch if epoch is not None else sample['failures'][name]
+              print('Reply', hashlib.sha256(name.encode()).hexdigest()[:12], result)
           if sample['epoch'] not in sample['answers'].values():
               raise SystemExit('No current reference reply. This observation is inconclusive.')
           PY
