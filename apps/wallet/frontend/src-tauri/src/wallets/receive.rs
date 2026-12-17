@@ -135,6 +135,7 @@ fn receive(
     if known(&[])? != (file.clone(), existing.clone()) {
         return Err("changed".into());
     }
+    #[cfg(not(target_os = "macos"))]
     if !invite.first {
         authenticate("add wallets from your other device").map_err(|_| "cancelled")?;
     }
@@ -145,6 +146,11 @@ fn receive(
         ),
         check,
     )?;
+    #[cfg(target_os = "macos")]
+    if !invite.first {
+        authenticate("add wallets from your other device").map_err(|_| "cancelled")?;
+        check()?;
+    }
     let mut batch = Batch::default();
     batch.stage(&root, parcels, &password, &existing, check)?;
     check()?;

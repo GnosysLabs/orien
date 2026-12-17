@@ -9,17 +9,31 @@
   import Mark from '../../components/Mark.svelte';
   import { display } from '../../preferences.svelte.ts';
   import type { Unit } from '../../services/wallet.ts';
+  import { networkTabs, type Holding } from '../../services/portfolio.ts';
   import { assets, networkOf } from './panels.ts';
 
-  let { unit, name, icon, address }: {
-    unit: Unit; name: string; icon?: string | null; address?: string | null;
+  let { unit, chain, name, icon, address, setup }: {
+    setup?: () => Promise<void>;
+    unit?: Unit; chain?: Holding; name: string; icon?: string | null; address?: string | null;
   } = $props();
   const { t } = display();
-  const network = $derived(networkOf(unit));
+  const network = $derived(chain
+    ? chain.chain === -1 ? 'SOL' : networkTabs.find(n => n.id === chain.chain)?.logo
+    : unit && networkOf(unit));
+  const networkName = $derived(chain?.name ?? (unit ? assets[networkOf(unit)] : ''));
+  const currency = $derived(chain?.unit ?? unit);
+  const token = $derived(currency === 'USDT' ? 'usdt' : currency === 'USDC' ? 'USDC' : network);
   const sample = $derived(import.meta.env.MODE !== 'desktop' && address?.startsWith('sample-'));
-  const destination = $derived(address && (sample || (unit === 'ORN'
-    ? /^[a-f0-9]{64}$/.test(address)
-    : /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address))) ? address : null);
+  const destination = $derived.by(() => {
+    if (!address || !network) return null;
+    if (sample) return address;
+    // Only display the formats derived by this wallet for the selected network.
+    const pattern = network === 'ORN' ? /^[a-f0-9]{64}$/
+      : network === 'SOL' ? /^[1-9A-HJ-NP-Za-km-z]{32,44}$/
+      : network === 'bitcoin' ? /^bc1q[a-z0-9]{38}$/
+      : /^0x[0-9a-fA-F]{40}$/;
+    return pattern.test(address) ? address : null;
+  });
 
   // Keep the QR, selectable text and clipboard on one exact, unformatted string.
   const qr = $derived.by(() => {
@@ -33,13 +47,23 @@
       };
     } catch { return null; }
   });
-  const canShare = $derived(network === 'ORN' && typeof navigator.share === 'function');
+  const canShare = $derived(typeof navigator.share === 'function');
   let picture = $state.raw<File>();
+  let unlocking = $state(false);
+  let issue = $state('');
+  async function unlock() {
+    if (!setup || unlocking) return;
+    unlocking = true;
+    issue = '';
+    try { await setup(); }
+    catch (error) { issue = String(error); }
+    finally { unlocking = false; }
+  }
   let sharing = $state(false);
   let shareError = $state(false);
   let qrFailed = $state(false);
   $effect(() => {
-    if (!canShare || !destination || !qr || !navigator.canShare) return;
+    if (network !== 'ORN' || !canShare || !destination || !qr || !navigator.canShare) return;
     let current = true;
     void sharePicture(destination, qr.src, qr.modules).then(file => {
       if (current) picture = file;
@@ -53,7 +77,7 @@
     shareError = false;
     try {
       const data: ShareData = { text: destination };
-      if (picture && navigator.canShare?.({ ...data, files: [picture] })) data.files = [picture];
+      if (network === 'ORN' && picture && navigator.canShare?.({ ...data, files: [picture] })) data.files = [picture];
       await navigator.share(data);
     } catch (error) {
       shareError = !(error instanceof Error && error.name === 'AbortError');
@@ -88,14 +112,14 @@
 </script>
 
 <div class="line"><span>{t('Your wallet')}</span><strong>{#if icon}<span aria-hidden="true">{icon}</span>{:else}<Wallet size={15}/>{/if}{name}</strong></div>
-<div class="line"><span>{t('Network')}</span><strong><Mark unit={network}/>{assets[network]}</strong></div>
-{#if network === 'SOL'}
-  <div class="line"><span>{t('Currency')}</span><strong><Mark {unit}/>{unit}</strong></div>
+<div class="line"><span>{t('Network')}</span><strong><Mark unit={network}/>{networkName}</strong></div>
+{#if network === 'SOL' || (chain && token !== network)}
+  <div class="line"><span>{t('Currency')}</span><strong><Mark unit={token}/>{currency}</strong></div>
 {/if}
 {#if destination}
   <div class="address">
     {#if qr && !qrFailed}
-      <img src={qr.src} alt={t('Your address') + ' · ' + assets[network]} width={qr.size} height={qr.size} onerror={() => qrFailed = true}/>
+      <img src={qr.src} alt={t('Your address') + ' · ' + networkName} width={qr.size} height={qr.size} onerror={() => qrFailed = true}/>
     {:else}
       <p role="status">QR code unavailable. Copy the address below.</p>
     {/if}
@@ -111,15 +135,21 @@
   </button>
   {#if sample}
     <p>Sample address for preview only.</p>
-  {:else if network === 'SOL'}
-    <p>{t('Send only SOL or USDC on Solana to this address.')}</p>
+  {:else if network !== 'ORN'}
+    <p>Send only {currency} on {networkName} to this address.</p>
   {:else}
     <p>{t('Safe to share: an address can only receive ORN.')}</p>
   {/if}
 {:else}
   <div class="empty">
     <Mark unit={network} size={25}/>
-    <p>{network === 'SOL' ? 'Choose Send or Swap to set up this wallet’s Solana address.' : t('Not available')}</p>
+    {#if setup}
+      <p>Unlock once to verify your receiving addresses on this device.</p>
+      <button class="action primary" disabled={unlocking} onclick={unlock}>{unlocking ? t('Loading…') : 'Unlock addresses'}</button>
+      {#if issue}<p role="alert">{issue}</p>{/if}
+    {:else}
+      <p>{t('Not available')}</p>
+    {/if}
   </div>
 {/if}
 

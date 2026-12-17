@@ -5,8 +5,8 @@
   import Languages from '@lucide/svelte/icons/languages';
   import { setupRobots } from '../../services/robots.ts';
   import { display } from '../../preferences.svelte.ts';
-  import { chatKey, mergeThread, rows, threadUnread, type Act, type Chat, type Inbox,
-    type Messenger, type Person, type Thread, type ThreadRow } from '../../services/messages.ts';
+  import { chatKey, matchesMessage, mergeThread, messageText, rows, threadUnread, type Act, type Chat, type Inbox,
+    type Message, type Messenger, type Person, type Thread, type ThreadRow } from '../../services/messages.ts';
   import { canTranslate, deliver, personRow, problem, resetEdit, translationKey, translationSources,
     validDraft, type Panel, type TranslationSource } from './model.ts';
   import type { Mailbox, MessageTarget } from './mailbox.svelte.ts';
@@ -178,6 +178,32 @@
     return active && source ? translated(active.chat, source) : undefined;
   }
 
+  // Only search history already available to this account. Looking in the
+  // inbox must not open a private group or mark any messages read.
+  const roomHistory = $derived.by(() => {
+    if (key === 'room' && page) return page.messages;
+    const cached = cache.get('room');
+    if (!inbox) return [];
+    if (cached && (cached.version ?? 0) > (inbox.room.version ?? 0)) return cached.messages;
+    return mergeThread(cached, inbox.room).messages;
+  });
+  const roomSources = $derived(translating ? (key === 'room' ? sources : translationSources(roomHistory)) : undefined);
+
+  function groupMatch(row: ThreadRow, query: string) {
+    const name = chatKey(row.chat);
+    const messages = name === 'room' ? roomHistory : (name === key ? page : cache.get(name))?.messages ?? [];
+    const translation = (id: number) => {
+      const source = roomSources?.get(id);
+      return source && translated(row.chat, source);
+    };
+    const matches = (m: Message) =>
+      matchesMessage(m, query, name === 'room' ? translation : undefined, m.mine ? t('You') : undefined, messageText(m, t));
+    if (row.last && row.last.id > (messages.at(-1)?.id ?? 0) && matches(row.last)) return row.last;
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (matches(messages[i]!)) return messages[i];
+    }
+  }
+
   // Read one recent direct thread at a time. Peeking never clears its unread mark.
   async function preload() {
     if (warm || !viewer || !client || !inbox) return;
@@ -307,10 +333,14 @@
     }
   }
 
-  function choose(row?: ThreadRow) {
-    ++navigation;
+  async function choose(row?: ThreadRow, search?: string) {
+    const id = ++navigation;
     panel = undefined;
-    if (row && selected && key === chatKey(row.chat) && page) { conversation?.focus(); return; }
+    if (row && selected && key === chatKey(row.chat) && page) {
+      if (search) void conversation?.find(search);
+      else conversation?.focus();
+      return;
+    }
     ++threadVersion;
     if (drafts[key] && !drafts[key]!.sending) resetEdit(drafts[key]!);
     loading = loadingOlder = olderFailed = false;
@@ -323,9 +353,13 @@
     else {
       page = cache.get(key) ?? (key === 'room' ? inbox?.room : undefined);
       if (key === 'room') markSeen();
-      void loadThread();
+      const pending = loadThread();
+      if (!page) await pending;
     }
-    void tick().then(() => { if (!narrow) conversation?.focus(); });
+    await tick();
+    if (id !== navigation) return;
+    if (search) void conversation?.find(search);
+    else if (!narrow) conversation?.focus();
   }
 
   export async function navigate(target: MessageTarget) {
@@ -347,6 +381,7 @@
       }
       const row = 'conversation' in target ? items.find(item => item.chat.kind === 'direct' && item.chat.id === target.conversation)
         : 'group' in target ? items.find(item => item.chat.kind === 'group' && item.chat.id === target.group)
+        : 'pet' in target ? items.find(item => item.chat.kind === 'pet')
         : target.room ? items[0] : items.find(unread) ?? items[0];
       if (!row) { issue = problem('not-found'); return; }
       choose(row);
@@ -541,7 +576,7 @@
   {#if inbox && client}
     <main>
       {#if !narrow || !selected}
-        <Chats bind:this={chats} {items} {viewer} {client} {picture} choose={row => choose(row)}
+        <Chats bind:this={chats} {items} {viewer} {client} {picture} {choose} {groupMatch}
           profile={person => showPerson(person) || (panel = { kind: 'profile', person })} {drafts} {unread} {translated} muted={mailbox.muted} failure={expired} current={key}
           signIn={manageWallets}
           create={inbox.groupsOff ? undefined : () => panel = { kind: 'create' }}/>

@@ -1,41 +1,21 @@
 use orien_net::keys::Wallet;
-use orien_net::store::write_replacing;
 use orien_net::unlock::Signing;
 use orien_swap::solana::{self, Keypair};
 use serde::Serialize;
+#[cfg(test)]
 use std::fs;
 use std::path::Path;
-use std::sync::Mutex;
 use tauri::AppHandle;
 
-static DEVNET_ADDRESSES: Mutex<()> = Mutex::new(());
-
-/// Reading this public address for the switcher never unlocks a wallet.
 pub(crate) fn cached_devnet_address(dir: &Path, owner: &str) -> Option<String> {
-    let raw = fs::read_to_string(dir.join("solana-devnet-addresses-v1").join(owner)).ok()?;
-    solana::address(&raw).ok().map(|key| solana::text(&key))
+    crate::chains::verified_solana(dir, owner)
 }
 
-/// Keep only the public Solana address, so balances work after the wallet locks.
+/// Derive and remember this wallet’s verified public receiving addresses.
 pub(crate) fn remember_devnet_address(dir: &Path, wallet: &Wallet) -> String {
+    let _ = crate::chains::cache(dir, wallet);
     let key = Keypair::from_secret(&wallet.solana_devnet_secret());
-    let address = solana::text(&key.pubkey());
-    save_devnet_address(dir, &wallet.address().to_string(), &address);
-    address
-}
-
-/// Keeps `address` as the public Solana address of Orien wallet `owner`.
-pub(crate) fn save_devnet_address(dir: &Path, owner: &str, address: &str) {
-    let _cache = DEVNET_ADDRESSES.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    if cached_devnet_address(dir, owner).as_deref() != Some(address) {
-        let cache_dir = dir.join("solana-devnet-addresses-v1");
-        let result = fs::create_dir_all(&cache_dir)
-            .and_then(|()| write_replacing(&cache_dir.join(owner), address.as_bytes(), true));
-        if let Err(error) = result {
-            // The wallet and its recovery phrase must stay available even if a cache write fails.
-            eprintln!("Could not save the public Solana address: {error}");
-        }
-    }
+    solana::text(&key.pubkey())
 }
 
 pub(crate) fn devnet_address(dir: &Path, path: &Path, wallet_address: &str, password: Option<&str>) -> Result<String, String> {
@@ -43,8 +23,6 @@ pub(crate) fn devnet_address(dir: &Path, path: &Path, wallet_address: &str, pass
     if owner.to_string() != wallet_address {
         return Err("The open wallet changed. Try again.".into());
     }
-    // Only the public key is cached on this device, so checking a balance
-    // after a restart never needs to open the secret again.
     if let Some(address) = cached_devnet_address(dir, wallet_address) {
         return Ok(address);
     }
@@ -102,6 +80,7 @@ pub struct ActivityRow {
 #[derive(Serialize)]
 pub struct DevnetHistory {
     rows: Vec<ActivityRow>,
+    next: Option<String>,
     incomplete: bool,
 }
 
@@ -127,14 +106,14 @@ pub async fn solana_devnet_transaction_activity(address: String, signature: Stri
 }
 
 #[tauri::command]
-pub async fn solana_devnet_history(address: String) -> Result<DevnetHistory, String> {
+pub async fn solana_devnet_history(address: String, before: Option<String>) -> Result<DevnetHistory, String> {
     let owner = solana::address(&address).map_err(|error| error.to_string())?;
     tauri::async_runtime::spawn_blocking(move || {
         let network = crate::solswaps::network();
         let mint = solana::address(network.usdc).expect("valid USDC mint");
-        let history = network.recent_history(&owner, &mint).map_err(|error| error.to_string())?;
+        let history = network.history_before(&owner, &mint, before.as_deref()).map_err(|error| error.to_string())?;
         let rows = history.entries.into_iter().map(activity_row).collect();
-        Ok(DevnetHistory { rows, incomplete: history.incomplete })
+        Ok(DevnetHistory { rows, next: history.next, incomplete: history.incomplete })
     }).await.map_err(|error| error.to_string())?
 }
 

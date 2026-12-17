@@ -6,7 +6,6 @@
   import ListFilter from '@lucide/svelte/icons/list-filter';
   import Sort from '@lucide/svelte/icons/arrow-down-up';
   import Dropdown from '../../components/Dropdown.svelte';
-  import type { Unit } from '../../services/wallet.ts';
   import { display } from '../../preferences.svelte.ts';
   import { compact, directions, filters, groupDays, periods, type Filter, type Period, type Row } from './activity.ts';
   import type { ActivityProfiles } from './profiles.ts';
@@ -15,11 +14,11 @@
   import { phone } from '../../platform.ts';
 
   let { entries, profiles, unit, selected, select, filter, setFilter, period = $bindable(),
-    party, partyName, clearParty, clearFilters, unavailable = false, loading = false }: {
-    entries: Row[]; profiles: ActivityProfiles; unit: Unit; selected?: string;
+    party, partyName, clearParty, clearFilters, unavailable = false, loading = false, footer, emptyText }: {
+    entries: Row[]; profiles?: ActivityProfiles; unit: string; selected?: string;
     select: (entry: Row) => void; unavailable?: boolean;
     /** Still reading: a loader, never the copy saved last time. */
-    loading?: boolean;
+    loading?: boolean; footer?: import('svelte').Snippet; emptyText?: string;
     filter: Filter; setFilter: (next: Filter) => void; period: Period;
     party?: string; partyName?: string; clearParty: () => void; clearFilters: () => void;
   } = $props();
@@ -30,11 +29,11 @@
   const active = $derived(!!party || filter !== 'All' || period !== 'All time');
   $effect(() => {
     // Start on the first page after a change to the filters or order.
-    void [party, filter, period, oldest];
+    void [unit, party, filter, period, oldest];
     limit = pageSize;
   });
   const visible = $derived(oldest ? entries.slice(-limit).reverse() : entries.slice(0, limit));
-  $effect(() => { if (!settings.hidden && !loading) profiles.lookup(visible); });
+  $effect(() => { if (!settings.hidden && !loading) profiles?.lookup(visible); });
   const days = $derived(groupDays(visible));
   const clock = $derived(new Intl.DateTimeFormat(settings.language, { hour: 'numeric', minute: '2-digit' }));
 
@@ -86,13 +85,13 @@
           month: 'short', day: 'numeric', year: day.date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
         })}</span></h3>
         {#each day.entries as entry (entry.key)}
-          <ActivityRow entry={profiles.identify(entry)} {clock} {unit} {select} selected={entry.key === selected} />
+          <ActivityRow entry={profiles?.identify(entry) ?? entry} {clock} {unit} {select} selected={entry.key === selected} />
         {/each}
       </div>
     {:else}
-      <div class="empty"><History size={23}/>{t(unavailable ? 'Not available' : active ? 'No results' : 'No payments yet')}</div>
+      <div class="empty"><History size={23}/>{active && !unavailable ? t('No results') : emptyText ?? t(unavailable ? 'Not available' : 'No payments yet')}</div>
     {/each}
-    {#if limit < entries.length}<button class="action more" onclick={() => limit += pageSize}>{t('Show more')}</button>{/if}
+    {#if limit < entries.length}<button class="action more" onclick={() => limit += pageSize}>{t('Show more')}</button>{:else}{@render footer?.()}{/if}
   {/if}
 </section>
 

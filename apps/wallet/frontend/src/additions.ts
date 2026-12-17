@@ -61,12 +61,26 @@ const exchangeLabels: Record<string, [string, string, string]> = {
   'zh-TW': ['交易所', '獨立交易所', '社交'],
 };
 
+const searchOlder: Record<string, string> = {
+  de: 'Ältere Nachrichten durchsuchen', es: 'Buscar en mensajes anteriores', fr: 'Rechercher dans les anciens messages',
+  hi: 'पुराने संदेशों में खोजें', id: 'Cari di pesan lama', ja: '過去のメッセージを検索',
+  ko: '이전 메시지 검색', nl: 'Oudere berichten doorzoeken', pt: 'Pesquisar em mensagens anteriores',
+  ru: 'Искать в старых сообщениях', tr: 'Eski mesajlarda ara', vi: 'Tìm trong tin nhắn cũ',
+  zh: '搜索更早的消息', 'zh-TW': '搜尋更早的訊息',
+};
+
 const jumpToNewest: Record<string, string> = {
   de: 'Zur neuesten springen', es: 'Ir a lo más reciente', fr: 'Aller au plus récent',
   hi: 'नवीनतम पर जाएँ', id: 'Lompat ke terbaru', ja: '最新へ移動',
   ko: '최신으로 이동', nl: 'Naar nieuwste springen', pt: 'Ir para o mais recente',
   ru: 'К новым сообщениям', tr: 'En yeniye git', vi: 'Chuyển đến mới nhất',
   zh: '跳到最新', 'zh-TW': '跳到最新',
+};
+
+const portfolio: Record<string, string> = {
+  de: 'Portfolio', es: 'Cartera', fr: 'Portefeuille', hi: 'पोर्टफोलियो', id: 'Portofolio',
+  ja: 'ポートフォリオ', ko: '포트폴리오', nl: 'Portefeuille', pt: 'Carteira', ru: 'Портфель',
+  tr: 'Portföy', vi: 'Danh mục', zh: '资产组合', 'zh-TW': '資產組合',
 };
 
 export function additionalLabels(code: string) {
@@ -78,7 +92,9 @@ export function additionalLabels(code: string) {
   return {
     ...Object.fromEntries(keys.map((key, i) => [key, words[i]!])),
     'Lock on startup': startupLock[code]!,
+    Portfolio: portfolio[code]!,
     'Jump to newest': jumpToNewest[code]!,
+    'Search older messages': searchOlder[code]!,
     Exchanges: exchanges, 'Independent exchange': independent, Social: social,
     'Review payment': review, 'Review pending payment': pending, 'Resume payment': resume,
   };

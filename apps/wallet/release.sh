@@ -227,7 +227,9 @@ echo "Building the Safari extension"
     && xcodebuild -quiet -project OrienSafari.xcodeproj -target OrienWalletSafari -configuration Release SYMROOT=build \
         ${APPLE_SIGNING_IDENTITY:+CODE_SIGN_IDENTITY="$APPLE_SIGNING_IDENTITY"})
 # (Paths in this file are relative to the folder of tauri.conf.json.)
-SAFARI='{"bundle":{"macOS":{"files":{"PlugIns/Orien Wallet Safari.appex":"../../safari/build/Release/Orien Wallet Safari.appex"}}}}'
+# The verification page opens orienwallet://wc on this Mac.
+export VITE_ORIEN_MAC_WALLETCONNECT=true
+SAFARI='{"plugins":{"deep-link":{"desktop":{"schemes":["orienwallet"]}}},"bundle":{"macOS":{"files":{"PlugIns/Orien Wallet Safari.appex":"../../safari/build/Release/Orien Wallet Safari.appex"}}}}'
 
 echo "Building Orien $VERSION for Macs with Apple chips"
 rustup target add $TARGET >/dev/null
@@ -242,6 +244,8 @@ rustup target add $TARGET >/dev/null
 
 BUNDLE=${CARGO_TARGET_DIR:-$TAURI/target}/release/bundle
 rm -rf "$OUT" && mkdir -p "$OUT"
+plutil -extract CFBundleURLTypes json -o - "$BUNDLE/macos/Orien Wallet.app/Contents/Info.plist" |
+    python3 -c 'import json,sys; sys.exit(0 if any("orienwallet" in t.get("CFBundleURLSchemes", []) for t in json.load(sys.stdin)) else "Missing ORIEN WalletConnect URL scheme")'
 if [ -n "${TEST_NO_APPLE:-}" ]; then
     # Same RandomX JIT entitlement as a real build.
     codesign --force --deep --sign - --timestamp=none --entitlements "$APP/Entitlements.plist" "$BUNDLE/macos/Orien Wallet.app"

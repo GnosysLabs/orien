@@ -362,7 +362,7 @@
     {/if}
     {#each wardrobe as { slot, items: held } (slot)}
       {@const worn = base?.[slot] ?? null}
-      <h3 class="head">
+      <h3 class="head" data-sticky-header={phoneLayout ? '' : undefined}>
         <span>{lookName(slotName[slot])}</span>
         {#if !shop?.free}<small>{format('{0} owned', held.length)}</small>{/if}
       </h3>
@@ -390,7 +390,7 @@
     {/each}
   {/if}
   {#each view === OWNED ? [] : groups as group (group.slot + group.group)}
-    <h3 class="head">
+    <h3 class="head" data-sticky-header={phoneLayout ? '' : undefined}>
       <span>{view === 'All' || (tabs.find(t => t.label === view)?.slots.length ?? 0) > 1 ? lookName(slotName[group.slot]) + ' · ' : ''}{lookName(group.group)}</span>
       <small>{shop?.free ? t('Free') : priced(group)}</small>
     </h3>
@@ -420,7 +420,7 @@
 
 {#snippet tabRow(choose: (label: string) => void, cls: string)}
   <!-- All and Owned span every slot; a hairline sets them apart from the sections. -->
-  <div class={cls} role="tablist">
+  <div class={cls} role="tablist" data-sticky-header>
     <button class="ui-chip" role="tab" aria-selected={view === 'All'} onclick={() => choose('All')}>{lookName('All')}</button>
     {#if !gift}
       <button class="ui-chip" role="tab" aria-selected={view === OWNED} onclick={() => choose(OWNED)}>
@@ -639,7 +639,7 @@
   .for > span { color: var(--dim); }
   .ask .field { width: 160px; padding: 5px 9px; }
   .gifting { gap: 6px; }
-  .tabs, .ptabs { display: flex; gap: 6px; padding-block: 8px; border-bottom: 1px solid var(--stroke); position: sticky; top: 0; z-index: 2; background: var(--background);
+  .tabs, .ptabs { display: flex; gap: 6px; padding-block: 8px; border-bottom: 1px solid var(--stroke); z-index: 2;
     overflow-x: auto; scrollbar-width: none; }
   .tabs::-webkit-scrollbar, .ptabs::-webkit-scrollbar { display: none; }
   /* Room after the last tab when the row scrolls sideways on a phone. */
@@ -762,7 +762,7 @@
   .pshop .scroll { margin: 0; border-radius: 0; -webkit-mask: none; mask: none; padding: 0 var(--gutter) 24px; }
   .scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--gutter) 24px; -webkit-overflow-scrolling: touch; }
   /* A section's name stays under the tabs while its items scroll. */
-  .scroll .head { position: sticky; top: 0; z-index: 1; background: var(--background); padding-block: 14px 8px; }
+  .scroll .head { padding-block: 14px 8px; }
   .pshop .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .pshop .cell { min-height: 124px; padding: 12px 8px 11px var(--gutter); }
   .pshop .cell .sample { height: 58px; }

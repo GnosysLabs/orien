@@ -290,7 +290,7 @@ pub fn app_send(app: &AppHandle, quote_id: u64, password: Option<&str>) -> Resul
         _ => {}
     }
     Ok(serde_json::json!({
-        "currency": match asset { SendAsset::Sol => "SOL", SendAsset::Usdc => "USDC" },
+        "currency": match asset { SendAsset::Sol => "SOL", SendAsset::Usdc => "USDC", SendAsset::Usdt => "USDT" },
         "from": solana::text(&payer),
         "to": recipient,
         "amount": amount,

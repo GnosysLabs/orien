@@ -126,6 +126,7 @@ fn swap_units(asset: SendAsset, amount: &str) -> Result<u64, String> {
     }
     let units = crate::money::read(amount)?;
     match asset {
+        SendAsset::Usdt => Err("USDT swaps are unavailable.".into()),
         SendAsset::Sol => Ok(units),
         SendAsset::Usdc if units % 1000 == 0 => Ok(units / 1000),
         SendAsset::Usdc => Err("USDC supports up to six decimal places.".into()),
@@ -188,6 +189,7 @@ pub fn maximum(
     payer: solana::Pubkey,
     asset: SendAsset,
 ) -> Result<String, String> {
+    if matches!(asset, SendAsset::Usdt) { return Err("USDT swaps are unavailable.".into()); }
     if matches!(asset, SendAsset::Usdc) {
         let mint = solana::address(network.usdc).map_err(|e| e.to_string())?;
         let units = network

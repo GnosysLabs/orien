@@ -2,3 +2,6 @@
 /devnet
 /net
 /programs/*/target
+
+# macOS Finder metadata
+.DS_Store

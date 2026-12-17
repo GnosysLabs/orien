@@ -1,6 +1,5 @@
 <script lang="ts">
   import Dropdown from './Dropdown.svelte';
-  import ThemeArtwork from './ThemeArtwork.svelte';
   import { display, packs, themes, type Theme } from '../preferences.svelte.ts';
   const { settings, t } = display();
 </script>
@@ -10,7 +9,6 @@
     <span>{t('Theme')}</span>
     <Dropdown label={t('Theme')} value={settings.theme} onchange={value => settings.theme = value}
       options={Object.entries(themes).map(([key, name]) => ({ value: key as Theme, label: t(name) }))}/>
-    <ThemeArtwork/>
   </section>
   <section>
     <span>{t('Language')}</span>

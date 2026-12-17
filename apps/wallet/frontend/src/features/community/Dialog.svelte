@@ -220,8 +220,9 @@
   .danger:enabled:hover { background: #d9453c !important; }
   .photo, img { display: block; max-width: 85vw; max-height: 75vh; object-fit: contain; border-radius: 18px; }
   .notice { color: var(--dim); }
-  .minicard > p { margin: 16px; }
-  .closer { position: absolute; right: 8px; top: 8px; z-index: 2; }
-  .closer :global(.icon) { background: #0009; color: #fff; }
+  .minicard > p { margin: 0; padding: 20px 16px 20px 60px; }
+  .closer { position: absolute; left: 8px; top: 8px; z-index: 2; }
+  .closer :global(.icon) { width: 32px; height: 32px; border-radius: 50%; background: #0009; color: #fff; }
+  @media (pointer: coarse) { .closer :global(.icon) { width: 44px; height: 44px; } }
   .field { width: 100%; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--stroke); color: var(--ink); font: inherit; line-height: 1.5; }
 </style>

@@ -1,0 +1,33 @@
+@import 'site.css';
+
+:root { --font-geist-sans: Geist; --font-jost: Jost; }
+body {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  background: radial-gradient(ellipse at top, #211e32, transparent 65%), #0b0b0f;
+  padding: 24px 16px;
+}
+main { width: min(100%, 400px); min-width: 0; text-align: center; }
+header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: 500 24px/1 Jost, system-ui, sans-serif;
+  letter-spacing: .095em;
+  margin-bottom: 24px;
+}
+header .orien-mark { font-size: 34px; }
+#login {
+  padding: clamp(20px, 6vw, 32px);
+  border: 1px solid #302f3d;
+  background: #14141bf5;
+  border-radius: 24px;
+  box-shadow: 0 18px 54px #0003;
+  overflow-wrap: anywhere;
+}
+#login p:not([role=alert]) { color: #b5b5c5; text-wrap: pretty; }
+#login button { cursor: pointer; }
+footer { margin-top: 20px; font-size: 13px; color: #9999ad; }

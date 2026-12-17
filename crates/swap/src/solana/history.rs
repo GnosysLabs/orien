@@ -35,6 +35,7 @@ pub enum Movement {
 
 pub struct History {
     pub entries: Vec<HistoryEntry>,
+    pub next: Option<String>,
     pub incomplete: bool,
 }
 
@@ -73,12 +74,21 @@ impl Solana {
     }
 
     pub fn recent_history(&self, owner: &Pubkey, mint: &Pubkey) -> Result<History> {
+        self.history_before(owner, mint, None)
+    }
+
+    /// Paginate by the last signature examined, even when the page contained
+    /// only failed transactions or movements of another token.
+    pub fn history_before(&self, owner: &Pubkey, mint: &Pubkey, before: Option<&str>) -> Result<History> {
+        if let Some(id) = before {
+            anyhow::ensure!(id.len() <= 88 && bs58::decode(id).into_vec()?.len() == 64, "Invalid cursor");
+        }
         let (owner, mint) = (text(owner), text(mint));
         // The first service that answers is enough: asking the rest only
         // made history slower.
         let mut last = None;
         for rpc in &self.rpcs {
-            match recent(rpc, &owner, &mint) {
+            match recent(rpc, &owner, &mint, before) {
                 Ok(history) => return Ok(history),
                 Err(error) => last = Some(error),
             }
@@ -91,7 +101,7 @@ fn transaction_params(signature: &str) -> Value {
     json!([signature, {"encoding":"jsonParsed","commitment":"confirmed","maxSupportedTransactionVersion":1}])
 }
 
-fn recent(rpc: &Rpc, owner: &str, mint: &str) -> Result<History> {
+fn recent(rpc: &Rpc, owner: &str, mint: &str, before: Option<&str>) -> Result<History> {
     let mut addresses = vec![owner.to_owned()];
     let mut incomplete;
     // A token deposit may mention only the receiving token account, never its owner.
@@ -118,11 +128,15 @@ fn recent(rpc: &Rpc, owner: &str, mint: &str) -> Result<History> {
     }
     let mut signatures = Vec::new();
     let mut responded = false;
+    let mut options = json!({"limit": RECENT, "commitment":"confirmed"});
+    if let Some(id) = before {
+        options["before"] = json!(id);
+    }
     for address in &addresses {
         let page = rpc
             .call(
                 "getSignaturesForAddress",
-                json!([address, {"limit": RECENT, "commitment":"confirmed"}]),
+                json!([address, options]),
                 Some(FRESH),
             )
             .and_then(|value| Ok(serde_json::from_value::<Vec<Signature>>(value)?));
@@ -172,7 +186,11 @@ fn recent(rpc: &Rpc, owner: &str, mint: &str) -> Result<History> {
             movement,
         });
     }
+    let next = entries.last()
+        .filter(|e| entries.len() == RECENT && Some(e.signature.as_str()) != before)
+        .map(|e| e.signature.clone());
     Ok(History {
+        next,
         entries,
         incomplete,
     })

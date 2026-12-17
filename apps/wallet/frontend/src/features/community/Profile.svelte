@@ -37,6 +37,11 @@
   }
 </script>
 
+{#snippet more()}
+  <button class="icon" class:corner={mini} aria-label={t('More')} title={t('More')}
+    onclick={() => f.dialog = {kind:'moderate', person:p}}><Ellipsis size={mini ? 19 : 16}/></button>
+{/snippet}
+
 {#if !details}
   <div class="hero" class:mini>
     {#if mini}
@@ -45,6 +50,7 @@
         {#if p.banner}<div class="reflect" aria-hidden="true"><Picture file={p.banner} load={f.picture}/></div>{/if}
         <div class="face look-seat"><Avatar name={p.name} file={p.picture} look={p.look} size={64} load={f.picture}/></div>
         {#if effectOf(p.look)}<Effect item={effectOf(p.look)!}/>{/if}
+        {#if p.id !== f.you?.id}{@render more()}{/if}
       </div>
       <div class="who">
         <h2><span use:named={p.look}>{p.name}</span>{#if emblemOf(p.look)}<Emblem item={emblemOf(p.look)!} size={21}/>{/if}</h2>
@@ -72,7 +78,7 @@
         {#if !mini && f.rays?.active}
           <button class="action" title={format('Buy {0} something from the Rays shop', p.name)} onclick={() => f.openShop(p)}>{t('Gift')}</button>
         {/if}
-        <button class="icon" aria-label={t('More')} onclick={() => f.dialog = {kind:'moderate', person:p}}><Ellipsis size={16}/></button>
+        {#if !mini}{@render more()}{/if}
       {:else}
         <button class="action" onclick={manageWallets}>Manage wallets</button>
         <button class="action" onclick={() => f.dialog = {kind:'blocked'}}>{t('Manage blocks')}</button>
@@ -196,6 +202,11 @@
     -webkit-mask-image: var(--fade), var(--uneven); mask-image: var(--fade), var(--uneven);
     -webkit-mask-composite: source-in; mask-composite: intersect; }
   .banner { height: 96px; overflow: hidden; background: linear-gradient(135deg, var(--selected), var(--panel)); }
+  .corner { position: absolute; z-index: 2; top: 8px; right: 8px; width: 32px; height: 32px;
+    border-radius: 50%; color: #fff; background: #0009; }
+  .corner:enabled:hover { background: #000c; color: #fff; }
+  .corner:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+  @media (pointer: coarse) { .corner { width: 44px; height: 44px; } }
   .face { position: absolute; left: 16px; bottom: 0; border-radius: 50%; box-shadow: 0 0 0 4px var(--rail); line-height: 0; }
   .who { margin: 8px 0 12px; min-width: 0; }
   .who h2 { overflow-wrap: anywhere; display: flex; align-items: center; gap: 7px; }

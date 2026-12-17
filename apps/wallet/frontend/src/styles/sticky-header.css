@@ -1,0 +1,13 @@
+/* Flush headers share one opaque surface. WebKit can round a sticky layer
+   and its scroll clip to different pixels. Extend the same fill above the
+   edge without shifting the header, its hit targets or its divider. */
+[data-sticky-header] {
+  --header-fill: var(--background);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--header-fill);
+  box-shadow: 0 -2px 0 var(--header-fill);
+}
+[data-sticky-header="rail"] { --header-fill: var(--rail); }
+[data-sticky-header="surface"] { --header-fill: var(--surface); }

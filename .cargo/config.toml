@@ -1,0 +1,9 @@
+# Keep local Cargo checkouts small. Retain file and line numbers in backtraces.
+# For full debugger symbols: CARGO_PROFILE_DEV_DEBUG=2 cargo build
+[profile.dev]
+debug = "line-tables-only"
+incremental = false
+
+[profile.test]
+debug = "line-tables-only"
+incremental = false

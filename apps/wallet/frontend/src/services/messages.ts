@@ -100,6 +100,7 @@ export type ThreadRow = {
 };
 export type MessageQuery =
   | { kind: 'inbox' | 'status' }
+  | { kind: 'world'; district?: number }
   | { kind: 'thread'; chat: Chat; before?: number; cursor?: Cursor; open?: boolean }
   | { kind: 'people'; term: string; room?: boolean };
 export type Cursor = { after: number; changes: number };
@@ -137,6 +138,7 @@ export type Action =
   | { kind: 'petpaid'; id: number }
   | { kind: 'petname'; name: string; tz: number; lang: string }
   | { kind: 'petfeed'; tz: number; lang: string }
+  | { kind: 'worldhelp'; district: number; project: string; day: number }
   | { kind: 'petforget'; id?: number };
 export interface EnvelopeConfig {
   address: string; min_orn: string; min_share: string; max_shares: number; allowance_per_mille: number; hours: number;
@@ -165,6 +167,7 @@ interface Results {
   petpaid: { order: PetOrder; state: PetState };
   petname: PetSaid;
   petfeed: PetSaid;
+  worldhelp: import('../features/orienverse/world.ts').Projects;
   petforget: PetState;
 }
 export type Result<K> = K extends keyof Results ? Results[K] : unknown;
@@ -173,6 +176,8 @@ export interface Messenger {
   // No remote frames in the offline preview.
   youtube?: 'orien' | 'direct';
   inbox(viewer: number | null): Promise<Inbox>;
+  savePostcard?(png: string): Promise<boolean>;
+  world?(viewer: number | null, district?: number): Promise<import('../features/orienverse/world.ts').WorldResponse>;
   status(): Promise<Status>;
   thread(viewer: number | null, chat: Chat, before?: number, cursor?: Cursor, open?: boolean): Promise<Thread>;
   people(viewer: number, term: string, room?: boolean): Promise<{ people: Person[] }>;
@@ -230,6 +235,20 @@ export function messageText(message: Message, t: (key: Label) => string): string
   if (message.kind === 'gif' || message.gif) return t('Sent a GIF');
   if (message.kind === 'photo' || message.pictures?.length) return message.body && message.body !== 'Photo' ? message.body : t('Sent a picture');
   return message.body;
+}
+
+// The inbox summary can replace a caption with "Sent a GIF". Search the
+// original and translated words independently of that summary.
+export function matchesMessage(message: Message, query: string,
+  translated?: (id: number) => string | null | undefined, author?: string, summary?: string) {
+  const contains = (text?: string | null) => !!text?.toLowerCase().includes(query);
+  const named = (name?: string | null) => !!name && contains('@' + name);
+  if (named(message.author?.name) || named(author) || contains(summary)) return true;
+  if (message.kind === 'deleted') return false;
+  if (contains(message.body) || contains(translated?.(message.id))) return true;
+  const quote = message.reply_to;
+  if (quote && quote.kind !== 'deleted' && (contains(quote.body) || contains(translated?.(quote.id)))) return true;
+  return !message.post?.gone && contains(message.post?.body);
 }
 
 // A fresh page replaces the overlapping range, including edits and removals.

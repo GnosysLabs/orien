@@ -54,13 +54,13 @@
       const wallet = local.find(w => w.address === address);
       const link = links?.wallets.find(w => w.address === address);
       const sol = wallet?.solanaAddress ?? (address === owner ? snapshot.solanaAddress : null) ?? link?.solanaAddress;
-      const linked = !!(link?.verified && link.solanaAddress);
-      const status = linked ? t('Linked') : link?.verified ? t('ORN linked') : link?.submitted ? t('Awaiting confirmation')
+      const linked = !!(link?.verified && link.solanaAddress && link.bitcoin && link.evm);
+      const status = linked ? t('Linked') : link?.verified ? t('ORN linked')
         : link ? t('In progress') : t('Not linked yet');
       return { address, wallet, link, sol, linked, status, title: wallet?.name || link?.name || t('Network wallet') };
     });
   });
-  const matches = $derived(rows.filter(r => [r.title, r.address, r.sol].join(' ').toLowerCase().includes(query.trim().toLowerCase())));
+  const matches = $derived(rows.filter(r => [r.title, r.address, r.sol, r.link?.bitcoin, r.link?.evm].join(' ').toLowerCase().includes(query.trim().toLowerCase())));
   const disabled = $derived(adding || !!busy);
   const icons = ['', '💎', '🌙', '⚡️', '🌱', '🔑', '🪐', '💼', '🚀', '⭐️', '🦊', '🌊'];
 
@@ -144,7 +144,7 @@
       } else if (links && action === 'unlink') {
         await manager.change({ kind: 'unlink', account: links.account, address });
       } else if (links && review && action === 'review') {
-        await manager.change({ kind: 'confirm', account: links.account, address, to: review.to, payment: review.payment });
+        await manager.change({ kind: 'confirm', account: links.account, address, challenge: review.challenge });
       }
       reset();
       if (action === 'review' || action === 'unlink') onChanged?.();
@@ -199,7 +199,9 @@
       {#if links}<span class="status ui-chip" class:linked>{#if linked}<BadgeCheck size={15}/>{/if}{status}</span>{/if}
     </div>
     {@render addressLine('ORN', address)}
-    {#if sol}{@render addressLine('SOL / USDC', sol)}{/if}
+    {#if sol}{@render addressLine('Solana', sol)}{/if}
+    {#if link?.bitcoin}{@render addressLine('Bitcoin', link.bitcoin)}{/if}
+    {#if link?.evm}{@render addressLine('EVM', link.evm)}{/if}
     {#if active && mode === 'edit'}
       <form class="detail" onsubmit={e => { e.preventDefault(); void apply(); }}>
         <input class="field" aria-label={t('Wallet name')} maxlength="24" autocomplete="off" disabled={!!busy} bind:this={editor} bind:value={name}/>
@@ -221,22 +223,13 @@
     {:else if active && mode === 'review' && review && links}
       <div class="detail">
         <strong class="line">
-          <Avatar name={links.name} file={picture} load={loadPicture} size={26}/>
-          {format('Link {0} to {1}', title, '@' + links.name)}
+          <Avatar name={review.challenge.name} file={picture} load={loadPicture} size={26}/>
+          {format('Link {0} to {1}', title, '@' + review.challenge.name)}
         </strong>
-        <p>{t('Link your ORN and Solana addresses publicly. This computer will sign a Solana challenge. No SOL or USDC will move.')}</p>
-        {#if review.payment}
-          {@render addressLine(t('Send to'), review.to)}
-          <dl>
-            <dt>{t('Wallet linking fee')}</dt><dd>{review.payment} ORN</dd>
-            <dt>{t('Network fee')}</dt><dd>{review.fee} ORN</dd>
-            <dt>{t('Total')}</dt><dd>{review.total} ORN</dd>
-          </dl>
-        {:else}
-          <p>{review.waiting ? t('Your ORN payment was submitted.') : t('ORN is already linked.')} {t('No additional payment is needed.')}</p>
-        {/if}
+        <p>{t('Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.')}</p>
+        <p>{t('Linking is free. No ORN will be sent.')}</p>
         <div class="line">
-          <button class="action primary" disabled={!!busy} onclick={apply}>{review.payment ? t('Send and link') : t('Finish linking')}</button>
+          <button class="action primary" disabled={!!busy} onclick={apply}>{t('Link wallet')}</button>
           <button class="action" disabled={!!busy} onclick={() => { reset(); void load(); }}>{t('Cancel')}</button>
         </div>
       </div>
@@ -245,7 +238,7 @@
         {#if mode === 'forget'}
           <p>{phone ? t('Remove this wallet from the list on this iPhone? Its file and Network link will stay in place. Make sure you have a backup.' as Label) : t('Remove this wallet from the list on this computer? Its file and Network link will stay in place. Make sure you have a backup.')}</p>
         {:else if links}
-          {@const [before, after] = t('Remove this wallet from {0}’s profile? Your local wallet and funds stay in place. Linking again may require a new payment.').split('{0}')}
+          {@const [before, after] = t('Remove this wallet from {0}’s profile? Your local wallet and funds stay in place.').split('{0}')}
           <p>{before}<UserLabel person={{ name: links.name, picture }} load={loadPicture} label={'@' + links.name} size={22}/>{after}</p>
         {/if}
         <div class="line">
@@ -257,7 +250,7 @@
       <div class="line actions">
         {#if wallet && links && !linked}
           <button class="action" disabled={disabled || loading} onclick={() => quote(address)}>
-            {link?.verified || link?.submitted ? t('Finish linking') : t('Link wallet')}
+            {link?.verified ? t('Finish linking') : t('Link wallet')}
           </button>
         {/if}
         {#if wallet && !current}<button class="action" disabled={disabled} onclick={() => choose(address)}>{t('Switch to wallet')}</button>{/if}
@@ -280,7 +273,7 @@
 <style>
   .network { margin: 16px 0 20px; }
   .network button { margin-top: 10px; }
-  p, small, .status, .address, .link, dt { color: var(--dim); }
+  p, small, .status, .address, .link { color: var(--dim); }
   p { line-height: 1.55; }
   strong, h3 { color: var(--ink); font-weight: 540; }
   .search { margin-bottom: 12px; }
@@ -302,9 +295,6 @@
   .icons { gap: 4px; }
   .icons button { font-size: 16px; }
   .danger, [role=alert] { color: var(--danger, #e5675d); }
-  dl { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
-  dd { text-align: right; font-variant-numeric: tabular-nums; }
-  dt:last-of-type, dd:last-of-type { font-weight: 560; color: var(--ink); }
   /* iPhone: labels on one line, copy buttons in line with the address. */
   :global(.phone) .address { grid-template-columns: 88px minmax(0, 1fr) 36px; }
   :global(.phone) .address span { white-space: nowrap; }

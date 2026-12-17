@@ -5,8 +5,9 @@ export interface LinkedWallet {
   address: string;
   name?: string | null;
   solanaAddress?: string | null;
+  bitcoin?: string | null;
+  evm?: string | null;
   verified: boolean;
-  submitted: boolean;
 }
 
 export interface Links {
@@ -16,12 +17,16 @@ export interface Links {
   wallets: LinkedWallet[];
 }
 
+export interface ProfileChallenge {
+  account: number;
+  name: string;
+  orn: string;
+  nonce: string;
+  expires: number;
+}
+
 export interface Review {
-  to: string;
-  payment: string | null;
-  fee: string | null;
-  total: string | null;
-  waiting: boolean;
+  challenge: ProfileChallenge;
 }
 
 type Change = { address: string } & (
@@ -30,10 +35,11 @@ type Change = { address: string } & (
   | { kind: 'forget' }
   | { kind: 'recovery' }
   | { kind: 'unlink'; account: number }
-  | { kind: 'confirm'; account: number; to: string; payment: string | null }
+  | { kind: 'confirm'; account: number; challenge: ProfileChallenge }
 );
 
 export interface OrnApproval {
+  touchId?: boolean;
   windows: boolean;
   enabled: boolean;
   temporary: boolean;
@@ -45,8 +51,9 @@ export type ReceiveWallets = (progress: (step: Invitation) => void, signal: Abor
 export interface WalletManager {
   receive?: ReceiveWallets;
   ornApproval?(owner: string): Promise<OrnApproval | null>;
+  manageTouchId?(owner: string, enabled: boolean): Promise<void>;
   manageOrnApproval?(owner: string, enabled: boolean): Promise<void>;
-  add(name: string, restore: boolean): Promise<string>;
+  add(name: string, restore: false | { account: number }): Promise<string>;
   list(): Promise<Links>;
   quote(address: string, account: number): Promise<Review>;
   change(request: Change): Promise<void>;

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { watchUpdates } from './idleUpdates.ts';
   import WindowControls, { type DesktopWindow } from './WindowControls.svelte';
   import PasswordPrompt, { type PromptHost } from './PasswordPrompt.svelte';
   import Lock from '@lucide/svelte/icons/lock-keyhole';
@@ -41,6 +42,7 @@
   const prompts: PromptHost | undefined = bridge && {
     next: after => bridge.core.invoke('password_prompt', { after }),
     waiting: () => bridge.core.invoke('password_waiting'),
+    saveBackup: id => bridge.core.invoke('save_backup', { id }),
     answer: (id, reply) => bridge.core.invoke('password_answer', { id, reply }),
   };
   const displayKey = 'orien-wallet-2-appearance';
@@ -68,8 +70,8 @@
 
   $effect(() => {
     if (!profile) return;
-    const { theme, hiddenArtwork, language, hidden, filter, collapsed } = settings;
-    try { localStorage.setItem(displayKey, JSON.stringify({ theme, hiddenArtwork, language, hidden, filter, collapsed })); }
+    const { theme, language, hidden, filter, collapsed } = settings;
+    try { localStorage.setItem(displayKey, JSON.stringify({ theme, language, hidden, filter, collapsed })); }
     catch { /* Appearance is optional. Wallet data never goes into local storage. */ }
   });
 
@@ -87,7 +89,7 @@
       }));
     }
     const loading = !!profile?.solanaAddress && loadingTokens;
-    const notice = !profile?.solanaAddress ? 'Choose Send or Swap to set up this wallet’s Solana address.'
+    const notice = !profile?.solanaAddress ? 'Unlock in Receive, Send or Swap to verify this wallet’s addresses.'
       : loading ? undefined : t('Not available');
     return (['SOL', 'USDC'] as const).map(unit => ({ unit, balance: null, entries: [], notice, loading }));
   });
@@ -156,7 +158,7 @@
     if (!workspace?.refreshPage()) void refresh();
   }
 
-  async function network<T>(command: 'list_exchanges' | 'open_exchange' | 'exchange_book' | 'exchange_mine' | 'exchange_buy' | 'exchange_sell' | 'exchange_cancel' | 'exchange_finish' | 'exchange_offers' | 'exchange_post_offer' | 'exchange_take_offer' | 'exchange_cancel_offer' | 'exchange_finish_offer' | 'exchange_plan_buy' | 'exchange_update' | 'exchange_market' | 'apps_request' | 'community_request' | 'read_messages' | 'send_text' | 'chat_picture' | 'message_action' | 'miner' | 'rigs' | 'staking_now' | 'staking_validators' | 'staking_check' | 'staking_send'
+  async function network<T>(command: 'list_exchanges' | 'open_exchange' | 'exchange_book' | 'exchange_mine' | 'exchange_buy' | 'exchange_sell' | 'exchange_cancel' | 'exchange_finish' | 'exchange_offers' | 'exchange_post_offer' | 'exchange_take_offer' | 'exchange_cancel_offer' | 'exchange_finish_offer' | 'exchange_plan_buy' | 'exchange_update' | 'exchange_market' | 'apps_request' | 'community_request' | 'read_messages' | 'send_text' | 'chat_picture' | 'save_postcard' | 'message_action' | 'miner' | 'rigs' | 'staking_now' | 'staking_validators' | 'staking_check' | 'staking_send'
     | 'validator_page_read' | 'validator_page_save' | 'validator_picture_remove' | 'settings_request' | 'wallet_request',
     args: Record<string, unknown>): Promise<T> {
     if (!bridge || !profile) throw 'locked';
@@ -200,6 +202,7 @@
       }
     } : undefined,
     ornApproval: owner => network('wallet_request', { owner, request: { kind: 'orn_approval_status' } }),
+    manageTouchId: (owner, enabled) => network('wallet_request', { owner, request: { kind: 'touch_id_approval', enabled } }),
     manageOrnApproval: (owner, enabled) => network('wallet_request', { owner, request: { kind: 'orn_approval', enabled } }),
     add: (name, restore) => network('wallet_request', { owner: profile?.overview.address, request: { kind: 'add', name, restore } }),
     list: () => network('wallet_request', { owner: profile?.overview.address, request: { kind: 'list' } }),
@@ -207,7 +210,7 @@
     change: request => network('wallet_request', { owner: profile?.overview.address, request }),
   };
 
-  async function startWallet(name: string, restore: boolean) {
+  async function startWallet(name: string, restore: false | { account: number }) {
     if (!bridge || !firstWallet) throw 'locked';
     const version = revision;
     try {
@@ -234,6 +237,19 @@
   }
 
   const controls: WalletControls = {
+    portfolio: {
+      profiles: term => payment('payment_profiles', { term }),
+      picture: name => network('chat_picture', { name }),
+      request: (owner, request) => payment('chain_request', { owner, request }),
+      verifiedSolana(owner, address) {
+        if (profile?.overview.address !== owner || profile.solanaAddress === address) return;
+        tokens = undefined;
+        profile = { ...profile, solanaAddress: address };
+      },
+      refreshSolana: readTokens,
+      history: () => network('exchange_market', { path: 'swaps/history' }),
+      usdt: (owner, request) => payment('transfer', { owner, request }),
+    },
     manager,
     settings: {
       request: request => network('settings_request', { request }),
@@ -316,6 +332,8 @@
       // referrer of its own and needs a host that allows the player subframe.
       youtube: location.protocol !== 'http:' ? 'orien' : import.meta.env.VITE_ORIEN_LIVE_VIDEO === 'true' ? 'direct' : undefined,
       inbox: viewer => readMessages(viewer, { kind: 'inbox' }),
+      savePostcard: png => network('save_postcard', { png }),
+      world: (viewer, district) => readMessages(viewer, { kind: 'world', district }),
       status: () => readMessages(null, { kind: 'status' }),
       thread: (viewer, chat, before, cursor, open) => readMessages(viewer, { kind: 'thread', chat, before, cursor, open }),
       people: (viewer, term, room) => readMessages(viewer, { kind: 'people', term, room }),
@@ -366,7 +384,7 @@
     },
   };
 
-  async function payment<T>(command: 'transfer' | 'find_recipients' | 'recipient_pictures' | 'payment_quote' | 'submit_payment' | 'save_recipient'
+  async function payment<T>(command: 'chain_request' | 'transfer' | 'payment_profiles' | 'find_recipients' | 'recipient_pictures' | 'payment_quote' | 'submit_payment' | 'save_recipient'
     | 'refresh_contacts',
     args: Record<string, unknown>): Promise<T> {
     if (!bridge || !profile || settings.hidden || (args.owner && args.owner !== profile.overview.address)) throw 'locked';
@@ -484,6 +502,10 @@
     if (phone) document.addEventListener('touchstart', touch, { passive: true });
     void mainWindow?.isDecorated().then(decorated => { frameless = !decorated; });
     void launch();
+    const stopUpdates = !phone && bridge ? watchUpdates(
+      command => bridge.core.invoke(command),
+      () => starting || unlocking || firstWallet || !!workspace?.updateBlocked()
+    ) : undefined;
     const poll = setInterval(() => { if (document.hasFocus() && !document.hidden) void refresh(); }, 60_000);
     // Orders and offers keep moving whatever page is open: someone may take a sell offer while this wallet sits on another screen. Computers only.
     const keep = phone ? undefined : setInterval(() => {
@@ -493,6 +515,7 @@
       }
     }, 20_000);
     return () => {
+      stopUpdates?.();
       clearInterval(poll);
       if (keep) clearInterval(keep);
       document.removeEventListener('visibilitychange', visibility);
@@ -532,7 +555,7 @@
   {:else if firstWallet}
     <div class="locked">
       <Mark size={42}/>
-      <h1>Orien Wallet</h1>
+      <h1>ORIEN Wallet</h1>
       <div class="setup"><AddWallet first receive={manager.receive} save={startWallet}/></div>
     </div>
   {:else if starting || generation}
@@ -540,7 +563,7 @@
   {:else}
     <div class="locked">
       <Mark size={42}/>
-      <h1>Orien Wallet</h1>
+      <h1>ORIEN Wallet</h1>
       {#if import.meta.env.PROD && import.meta.env.VITE_ORIEN_LIVE === 'true'}
         <p>Live updates unavailable. Using the bundled interface.</p>
       {/if}
@@ -566,7 +589,13 @@
   @media (max-width: 1100px) { .frameless { --window-button: 36px; } }
   .drag { position: absolute; inset: 0 0 auto; height: 50px; }
   .locked { display: grid; justify-items: center; align-content: safe center; overflow-y: auto; height: 100%; text-align: center; }
-  h1 { margin-top: 20px; font-size: 25px; font-weight: 545; letter-spacing: -.045em; }
+  @font-face {
+    font-family: 'Jost';
+    src: url('../../../ui/fonts/Jost.ttf') format('truetype');
+    font-weight: 100 900;
+    font-display: swap;
+  }
+  .locked h1 { margin-top: 20px; font: 600 25px/1.2 'Jost', sans-serif; letter-spacing: .01em; }
   p, .tools { color: var(--dim); }
   p { font-size: 13px; line-height: 1.55; max-width: 285px; margin-top: 9px; }
   .unlock { background: var(--ink); color: var(--background); min-height: 35px; padding-inline: 23px; margin: 24px 0 10px; }

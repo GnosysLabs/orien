@@ -260,7 +260,7 @@ if [ "$MODE" = deploy ]; then
         step "warning: live commit ${LIVE:0:8} unknown here (--force)"
     elif ! git merge-base --is-ancestor "$LIVE" "$SHA"; then
         step "the live Market (${LIVE:0:8}) has commits that $SHORT lacks:"
-        git log --oneline --no-decorate "$SHA..$LIVE" | head -10 | sed 's/^/          /'
+        git log --oneline --no-decorate "$SHA..$LIVE" | head -10 | sed 's/^/          /' || true
         [ "$FORCE" = 1 ] || die "deploying $SHORT would take them off the server. Merge them into it and push, or use --force"
         step "deploying anyway (--force)"
     else

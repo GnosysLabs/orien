@@ -1,8 +1,8 @@
 # When validators go down
 
-Status: **built, switched off.** The rules below apply from the epoch named
-by `LIVE_RESILIENCE_FROM` in `crates/ledger/src/work.rs`, which stays
-"never" until a release names one. Test networks name it with
+Status: **on from epoch 779** (orien 1.11.4), which begins on 17
+December 2026 at about 08:30 UTC. The rules below apply from the epoch
+named by `LIVE_RESILIENCE_FROM` in `crates/ledger/src/work.rs`. Test networks name it with
 `orien devnet init --resilience-from N`. The code is
 `crates/ledger/src/attendance.rs`.
 

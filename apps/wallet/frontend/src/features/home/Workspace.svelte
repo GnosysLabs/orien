@@ -1,7 +1,13 @@
 <script lang="ts">
+  import { SolanaPages } from '../activity/solanaPages.svelte.ts';
+  import SolanaMore from '../activity/SolanaMore.svelte';
+  import type { TransferTarget } from '../../services/portfolio.ts';
+  import Portfolio from '../home/Portfolio.svelte';
+  import Layers from '@lucide/svelte/icons/layers';
   import type { Identity } from '../account/account.svelte.ts';
   import { onDestroy, onMount, tick, untrack, type Snippet } from 'svelte';
   import { provideWalletSettings } from '../settings/navigation.ts';
+  import Telescope from '@lucide/svelte/icons/telescope';
   import Bell from '@lucide/svelte/icons/bell';
   import PanelLeft from '@lucide/svelte/icons/panel-left';
   import type { Asset, Snapshot, Unit, WalletControls } from '../../services/wallet.ts';
@@ -16,6 +22,7 @@
   import { setupRobots } from '../../services/robots.ts';
   import { indexActivity, matches, startOfPeriod, type Filter, type Period, type Row } from '../activity/activity.ts';
   import Apps from '../apps/Apps.svelte';
+  import Orienverse from '../orienverse/Orienverse.svelte';
   import Community from '../community/Community.svelte';
   import Notices from '../community/Notices.svelte';
   import { tipWallet } from '../community/tips.ts';
@@ -39,6 +46,9 @@
   import Mark from '../../components/Mark.svelte';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import Chevrons from '@lucide/svelte/icons/chevrons-up-down';
+  import Nexus from '../nexus/Nexus.svelte';
+  import { NexusSession } from '../nexus/session.svelte.ts';
+  import WalletConnect from '../walletconnect/WalletConnect.svelte';
   import WalletMenu from './WalletMenu.svelte';
   import PhoneTabs, { type Tab } from '../phone/PhoneTabs.svelte';
   import PhoneMore from '../phone/PhoneMore.svelte';
@@ -56,6 +66,7 @@
   // Every answer from Orien Network leaves the looks it carries for the places that lack them.
   const network = $derived(controls?.community && watching(controls.community));
   const chat = $derived(controls?.messages && watching(controls.messages));
+  let wc = $state<WalletConnect>();
   const panelId = $props.id();
   let width = $state(window.innerWidth);
   let drawer = $state(false);
@@ -70,7 +81,8 @@
   let main = $state<HTMLElement>();
   let shell = $state<HTMLDivElement>();
   let apps = $state<Apps>();
-  let page = $state<'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Community' | 'Staking' | 'Exchange' | 'Settings' | 'More'>();
+  let page = $state<'Nexus' | 'WalletConnect' | 'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Community' | 'Orienverse' | 'Staking' | 'Exchange' | 'Settings' | 'More'>();
+  let world = $state<Orienverse>();
   let exchange = $state<Exchange>();
   let staking = $state<Staking>();
   let community = $state<Community>();
@@ -126,9 +138,22 @@
   export function manageWallets() { settingsSection = 'wallets'; open('Settings'); }
   provideWalletSettings(manageWallets);
   export function editProfile() { settingsSection = 'profile'; open('Settings'); }
+  let networkPanel = $state<Portfolio>();
+  let start = $state<TransferTarget>();
+  let launchId = $state(0);
+  const transfer = $derived(networkPanel?.inspector());
+  // Drafts survive navigation but not a restart, including attachments
+  // and replies in conversations that are no longer on screen.
+  export function updateBlocked() {
+    return sending || shown === 'Send' || swapping || !!exchangeSession?.paying || mailbox.funding
+      || Object.values(mailbox.drafts).some(d => d.sending || d.body.trim() || d.photos?.length || d.gif || d.edit || d.reply)
+      || Object.values(feedMemory.drafts).some(d => d.sending || d.body.trim() || d.photos.length || d.gif || d.poll || d.quote);
+  }
+
   export function refreshPage() {
+    if (networkPanel && !page) { void networkPanel.refresh(); return true; }
     if (settingsPanel) { settingsPanel.refresh(); return true; }
-    const active = apps ?? community ?? messages ?? explorer ?? mining ?? staking ?? exchange;
+    const active = apps ?? community ?? messages ?? world ?? explorer ?? mining ?? staking ?? exchange;
     if (!active) return false;
     void active.refresh();
     // Mining also needs a fresh wallet snapshot for rewards and connectivity.
@@ -150,6 +175,9 @@
     ...(snapshot.otherAssets ?? []),
   ]);
   const asset = $derived(choices.find(a => a.unit === unit) ?? choices[0]!);
+  let chain = $state<number>();
+  let portfolio = $state(false);
+  $effect(() => { if (settings.hidden) { portfolio = false; chain = undefined; } });
   let swapping = $state(false);
   const transfers = $derived(controls?.payments?.transfers);
   const canSwap = $derived(asset.unit !== 'ORN' && !!transfers?.swap);
@@ -158,11 +186,20 @@
     (asset.unit === 'ORN' || !!controls.payments.transfers));
   onDestroy(setupRobots());
   const owner = $derived(snapshot.overview.address);
+  let nexusPage = $state<Nexus>();
+  const nexus = $derived(!phone && new NexusSession(controls?.community, viewer, owner));
+  $effect(() => {
+    const session = nexus;
+    if (session) return untrack(() => session.watch(() => settings.hidden));
+  });
   const stakingSession = $derived(controls?.staking && new StakingSession(controls.staking, () => snapshot.entries, owner));
   const exchangeSession = $derived(controls?.exchanges?.orien && owner ? new ExchangeSession(controls.exchanges.orien) : undefined);
   const profiles = $derived(new ActivityProfiles(owner, controls));
   provideProfiles(() => profiles);
-  const rows = $derived(indexActivity(asset.entries, snapshot.contacts));
+  const cursor = $derived(asset.next);
+  const activeUnit = $derived(asset.unit);
+  const older = $derived(new SolanaPages(owner, activeUnit, cursor));
+  const rows = $derived(indexActivity(older.entries.length ? [...asset.entries, ...older.entries] : asset.entries, snapshot.contacts));
   const filter = $derived(asset.unit === 'ORN' ? settings.filter : tokenFilter);
   const filtered = $derived.by(() => {
     if (settings.hidden) return [];
@@ -197,7 +234,7 @@
     const entry = filtered.find(row => row.key === key);
     return entry && profiles.identify(entry);
   });
-  const shown = $derived(panel === 'Payment details' && !selected ? null : panel);
+  const shown = $derived(transfer?.panel ?? (panel === 'Payment details' && !selected ? null : panel));
 
   let toggle = $state<HTMLButtonElement>();
   let inspector = $state<HTMLDivElement>();
@@ -208,6 +245,7 @@
 
   function closeInspector() {
     if (!shown || sending) return;
+    transfer?.close();
     const toMore = paneFromMore;
     panel = null;
     if (toMore) { page = 'More'; return; }
@@ -216,6 +254,13 @@
     }
   }
 
+  function switchChain(id: number, target?: TransferTarget) {
+    if (sending) return;
+    reset();
+    if (target) launchId++;
+    start = target;
+    chain = id;
+  }
   function changeUnit(next: Unit) {
     if (sending) return;
     const restorePanel = shown;
@@ -225,6 +270,8 @@
 
   function reset(next: Unit = 'ORN') {
     if (sending) return;
+    start = undefined;
+    chain = undefined;
     recipient = '';
     unit = next;
     onCurrency?.(next);
@@ -249,13 +296,17 @@
       showExchanges = !!controls?.exchanges;
       return;
     }
-    if (next === 'Apps' || next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Community' || next === 'Settings' || next === 'More' || (next === 'Exchange' && !!exchangeSession) || (next === 'Staking' && controls?.staking)) {
+    if (next === 'Orienverse' && !controls?.messages?.world) return;
+    if (phone && next === 'Nexus') return;
+    if (next === 'Nexus' || next === 'WalletConnect' || next === 'Apps' || next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Community' || next === 'Orienverse' || next === 'Settings' || next === 'More' || (next === 'Exchange' && !!exchangeSession) || (next === 'Staking' && controls?.staking)) {
       if (next === page) {
-        if (next === 'Mining') ++miningVisit;
+        if (next === 'Nexus') nexusPage?.home();
+        else if (next === 'Mining') ++miningVisit;
         else if (next === 'Apps') apps?.home();
         else if (next === 'Explorer') explorer?.home();
         else if (next === 'Messages') messages?.home();
         else if (next === 'Community') community?.home();
+        else if (next === 'Orienverse') world?.home();
         return;
       }
       sharedPost = undefined;
@@ -276,6 +327,7 @@
       if (asset.unit !== 'ORN') reset();
     }
     if (next === 'Exchange') return;
+    transfer?.close();
     panel = next;
     paneFromMore = fromMorePage && next === 'Contacts';
   }
@@ -318,7 +370,7 @@
 
   // Which tab of the iPhone's bar is lit: the pages reached from More keep
   // More lit, and Back on them returns there.
-  const fromMore = ['Mining', 'Staking', 'Settings', 'Apps', 'More'] as const;
+  const fromMore = ['Mining', 'Staking', 'Settings', 'Apps', 'Orienverse', 'More'] as const;
   const tab = $derived<Tab>(!page ? (paneFromMore && shown ? 'More' : 'Wallet') : (fromMore as readonly string[]).includes(page) ? 'More' : page as Tab);
   let switching = $state(false);
   let switcher = $state<HTMLButtonElement>();
@@ -380,11 +432,13 @@
   }
 
   function keyboard(event: KeyboardEvent) {
-    if (sending || swapping || showExchanges) return;
+    if (sending || portfolio || swapping || showExchanges || document.querySelector("dialog.wc-sheet[open]")) return;
     if (event.defaultPrevented || event.isComposing || event.target instanceof HTMLSelectElement) return;
     if (page) {
       if (overlay && event.key === 'Escape') drawer = false;
-      else if (!overlay) (apps ?? community ?? messages ?? explorer ?? mining ?? staking ?? exchange)?.keyboard(event);
+      else if (page === 'Nexus' && event.key === 'Escape') nexusPage?.home();
+      else if (page === 'WalletConnect' && event.key === 'Escape') void leavePage();
+      else if (!overlay) (apps ?? community ?? messages ?? world ?? explorer ?? mining ?? staking ?? exchange)?.keyboard(event);
       return;
     }
     if (event.key === 'Escape') {
@@ -403,6 +457,24 @@
 </script>
 
 <svelte:window bind:innerWidth={width} onkeydown={keyboard}/>
+{#if controls?.portfolio && !settings.hidden}
+  {#key owner}
+    {@const selected = owner}
+    <WalletConnect bind:this={wc} mobile={phone} walletName={snapshot.walletName} navigate={() => open('WalletConnect')} current={() => !settings.hidden && owner === selected}
+      request={data => controls!.portfolio!.request(selected, data)}/>
+  {/key}
+{/if}
+{#if portfolio && controls?.portfolio && !settings.hidden}
+  {#key owner}
+    <Portfolio {snapshot} client={controls.portfolio} close={() => portfolio = false}
+      launch={target => { portfolio = false; switchChain(target.chain, target); }}
+      select={(next, action) => {
+        portfolio = false;
+        reset(next);
+        if (action) open(action);
+      }}/>
+  {/key}
+{/if}
 {#if swapping && transfers?.swap && asset.unit !== 'ORN' && !settings.hidden}
   {#key owner}
     <SolanaSwap {owner} initial={asset.unit} {choices} client={transfers.swap}
@@ -414,7 +486,7 @@
 {#if showExchanges && controls?.exchanges}
   <Exchanges client={controls.exchanges} close={() => showExchanges = false}/>
 {/if}
-<div class="workspace" bind:this={shell} inert={showExchanges || swapping} class:phone class:sending={phone && sending} class:wide={!compact && !settings.collapsed} class:details={!page && !!shown && split} class:pane={phone && !page && !!shown} class:slim>
+<div class="workspace" bind:this={shell} inert={showExchanges || swapping || portfolio} class:phone class:sending={phone && sending} class:wide={!compact && !settings.collapsed} class:details={!page && !!shown && split} class:pane={phone && !page && !!shown} class:slim>
   {#if mailbox.notice && !sending}
     {@const notice = mailbox.notice}
     <button class="action message-alert" onclick={() => openMessages(notice)}><Bell size={14}/>{t('New message')}</button>
@@ -422,7 +494,7 @@
   {#if !phone && (split || drawer)}
     {#if overlay}<button class="backdrop" aria-label={t('Close')} onclick={() => drawer = false}></button>{/if}
     <div class="rail" class:overlay inert={sending}>
-      <Sidebar messagesUnread={mailbox.unread} {snapshot} {slim} {controls} {miner} panel={page ?? shown} {open} reset={() => page ? leavePage() : reset()}
+      <Sidebar connect={wc ? () => { drawer = false; wc?.manage(); } : undefined} messagesUnread={mailbox.unread} {snapshot} {slim} {controls} {miner} panel={page ?? shown} {open} reset={() => page ? leavePage() : reset()}
         close={() => { if (compact) drawer = false; else settings.collapsed = true; }}/>
     </div>
   {/if}
@@ -430,7 +502,7 @@
   {#snippet menu()}
     {#if phone}
       {#if page && page !== 'More' && tab === 'More'}
-        <button class="icon back" aria-label={t('Back')} title={t('Back')} onclick={() => page = 'More'}><ChevronLeft size={20}/></button>
+        <button class="icon back" aria-label={t('Back')} title={t('Back')} onclick={() => { if (page === 'Orienverse') world?.back(); else page = 'More'; }}><ChevronLeft size={20}/></button>
       {/if}
     {:else if slim || !split}
       <button class="icon" disabled={sending} aria-label={t('Open') + ' · ' + t('Wallet')} aria-expanded="false"
@@ -451,7 +523,19 @@
     </div>
   {:else if page}
     <div class="page" inert={overlay}>
-      {#if page === 'Settings'}
+      {#if page === 'Nexus' && nexus}
+        {#key nexus}
+          <Nexus bind:this={nexusPage} session={nexus} {menu} {banner} {snapshot} {miner} {controls} {open} exchange={exchangeSession}
+            manageRigs={async () => { open('Mining'); await tick(); mining?.showRigs(); }}/>
+        {/key}
+      {:else if page === 'WalletConnect'}
+        {#if wc}
+          {@const content = wc.page()}
+          {@render content(menu, banner)}
+        {:else}
+          <button class="action" onclick={leavePage}>{t('Back')}</button>
+        {/if}
+      {:else if page === 'Settings'}
         <Settings bind:this={settingsPanel} {identity} {menu} {banner} service={controls?.settings} community={network}
           {snapshot} {controls} {refreshWallet} bind:section={settingsSection} onProfileSaved={profileSaved}/>
       {:else if page === 'Apps' && controls?.apps}
@@ -467,6 +551,11 @@
       {:else if page === 'Exchange' && exchangeSession}
         {#key exchangeSession}
           <Exchange bind:this={exchange} {menu} {banner} session={exchangeSession} others={controls?.exchanges} {snapshot} exit={leavePage} {refreshWallet}/>
+        {/key}
+      {:else if page === 'Orienverse' && controls?.messages?.world}
+        {#key viewer}
+          <Orienverse bind:this={world} {menu} {banner} {viewer} {chat} community={network} read={controls.messages.world} picture={profiles.picture} exit={() => { if (phone) page = 'More'; else void leavePage(); }}
+            signIn={editProfile} adopt={() => openMessages({ pet: true })}/>
         {/key}
       {:else if page === 'Community' && controls?.community}
         <Community bind:this={community} {menu} {banner} client={network!} memory={feedMemory}
@@ -495,9 +584,18 @@
       {/if}
     {/if}
     {@render menu()}
-    <CurrencyTabs {choices} active={asset.unit} {panelId} change={changeUnit}/>
+    <CurrencyTabs {choices} active={asset.unit} {panelId} change={changeUnit} {chain}
+      switchChain={controls?.portfolio && !settings.hidden ? switchChain : undefined}/>
+    {#if controls?.portfolio && !settings.hidden}
+      <button class="portfolio" title={t('Portfolio')} aria-label={t('Portfolio')} aria-haspopup="dialog"
+        disabled={sending} onclick={() => portfolio = true}><Layers size={18}/></button>
+    {/if}
     <div class="spacer" data-tauri-drag-region></div>
     {@render banner?.()}
+    {#if phone}
+      <button class="icon explorer" disabled={sending} title={t('Explorer')} aria-label={t('Explorer')}
+        onclick={() => open('Explorer')}><Telescope size={17}/></button>
+    {/if}
     {#if controls?.community && viewer}
       {#key viewer}
         <Notices client={network!} {viewer} picture={profiles.picture} disabled={sending}
@@ -506,26 +604,39 @@
     {/if}
   </header>
 
-  <div role="tabpanel" id={panelId} aria-labelledby={panelId + '-' + networkOf(asset.unit)} inert={overlay}>
+  <div role="tabpanel" id={panelId} aria-labelledby={panelId + '-' + (chain === -1 ? 'SOL' : chain ?? networkOf(asset.unit))} inert={overlay}>
     <main bind:this={main} class:hidden={!split && !!shown} inert={sending}>
-      {#if networkOf(asset.unit) === 'SOL'}
-        <SolanaAssets {choices} active={asset.unit} change={changeUnit}/>
-      {/if}
+      {#if chain !== undefined && controls?.portfolio && !settings.hidden}
+        {#key owner + '/' + chain + '/' + launchId}
+          <Portfolio bind:this={networkPanel} inspect bind:sending bind:start {snapshot} client={controls.portfolio} tab={chain} privacy={togglePrivacy}
+            close={() => chain = undefined} select={(next, action) => {
+              changeUnit(next);
+              if (action) open(action);
+            }}/>
+        {/key}
+      {:else}
       <BalanceCard {asset} swap={canSwap ? () => swapping = true : undefined} staked={snapshot.overview.staked} {open} {togglePrivacy} {canSend}
         pending={asset.unit === 'ORN' && canSend && !!snapshot.payment?.pending}/>
+      {#if networkOf(asset.unit) === 'SOL'}
+        <SolanaAssets {choices} active={asset.unit} change={changeUnit} client={controls?.portfolio}
+          owner={snapshot.overview.address} address={snapshot.solanaAddress}
+          usdt={controls?.portfolio && !settings.hidden ? () => switchChain(-1) : undefined}/>
+      {/if}
       {#if !settings.hidden && asset.notice}
         <p class="notice" role="status">{asset.notice}</p>
       {/if}
       {#key asset.unit}
-        <Activity {profiles} unit={asset.unit} entries={filtered} loading={asset.loading} unavailable={!!asset.notice || !!asset.incomplete} {select} bind:period {filter} {setFilter} {clearFilters}
+        {#snippet olderActivity()}<SolanaMore pages={older} client={controls?.portfolio}/>{/snippet}
+        <Activity footer={olderActivity} emptyText={older.next && !asset.notice ? 'No payments in this range' : undefined} {profiles} unit={asset.unit} entries={filtered} loading={asset.loading} unavailable={!!asset.notice || !!asset.incomplete} {select} bind:period {filter} {setFilter} {clearFilters}
           {party} partyName={party ? snapshot.contacts?.[party] : undefined} clearParty={() => party = undefined}
           selected={shown === 'Payment details' ? selected?.key : undefined}/>
       {/key}
+      {/if}
     </main>
     {#if shown}
       <div class="inspector" bind:this={inspector}>
         {#key shown}
-          <Inspector {profiles} panel={shown} {snapshot} unit={asset.unit} {rows} {selected} {select} {showParty} close={closeInspector}
+          <Inspector {transfer} {profiles} panel={shown} {snapshot} unit={asset.unit} {rows} {selected} {select} {showParty} close={closeInspector}
             payments={controls?.payments} {recipient} sendTo={canSend ? sendTo : undefined} {showReceipt} {refreshWallet} bind:sending/>
         {/key}
       </div>
@@ -533,12 +644,17 @@
   </div>
   {/if}
   {#if phone && !sending}
-    <PhoneTabs current={tab} unread={mailbox.unread} choose={chooseTab}/>
+    <PhoneTabs connect={wc ? () => wc?.manage() : undefined} current={tab} unread={mailbox.unread} choose={chooseTab}/>
   {/if}
   <EmojiZoom/>
 </div>
 
 <style>
+  header .explorer { flex: none; }
+  .portfolio { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px;
+    padding: 0 9px; border-radius: 10px; color: var(--ink); font-size: 13px; font-weight: 540; }
+  .portfolio:hover { background: var(--stroke); }
+
   .workspace {
     --left: 0px; --right: 0px;
     height: 100%; display: grid; position: relative;
@@ -552,7 +668,7 @@
   .slim { --left: 60px; }
   .slim .rail { grid-row-start: 2; }
   .slim header { grid-column-start: 1; padding-left: var(--left); --tab-leading-inset: 0px; }
-  .slim header > .icon {
+  .slim header > .icon:not(.explorer) {
     position: absolute; left: calc(var(--left) / 2); transform: translateX(-50%);
   }
   .details { --right: 344px; }
@@ -569,7 +685,7 @@
   .notice { margin-top: 16px; color: var(--dim); font-size: 13px; }
   .inspector { grid-area: 1 / 1; min-height: 0; }
   .details .inspector { grid-area: 1 / 2; }
-  header { display: flex; align-items: center; gap: 8px; grid-area: 1 / 2 / 2 / -1; border-bottom: 1px solid var(--stroke); padding: 0 20px 0 26px; color: var(--dim); font-size: 13px; }
+  header { min-width: 0; display: flex; align-items: center; gap: 8px; grid-area: 1 / 2 / 2 / -1; border-bottom: 1px solid var(--stroke); padding: 0 20px 0 26px; color: var(--dim); font-size: 13px; }
   /* Keep the toggle in the flow after the native Mac window controls. */
   :global(.desktop:not(.frameless)) .workspace:not(.wide) header { padding-left: 96px; --tab-leading-inset: 3px; }
   :global(.desktop:not(.frameless)) .slim header > .icon { position: static; transform: none; }

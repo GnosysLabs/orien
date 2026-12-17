@@ -274,6 +274,16 @@ impl Wallet {
         blake3::derive_key("orien wallet solana 2026-11-16 ed25519", &self.seed)
     }
 
+    /// Stable per-account keys. Orien recovery words encode the master directly,
+    /// not a BIP39 passphrase. Never reuse the Solana or ORN signing material.
+    pub fn bitcoin_secret(&self) -> [u8; 32] {
+        blake3::derive_key("orien wallet bitcoin mainnet v1 secp256k1", &self.seed)
+    }
+
+    pub fn evm_secret(&self) -> [u8; 32] {
+        blake3::derive_key("orien wallet evm v1 secp256k1", &self.seed)
+    }
+
     /// The one-time key of the wallet's `index`th Solana buy order, made from
     /// its seed, so it can never be lost with a file: restoring the recovery
     /// phrase gives every one back, and a scan of the first indexes finds any

@@ -11,7 +11,7 @@ static NEXT_REVIEW: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "UPPERCASE")]
-pub enum SendAsset { Sol, Usdc }
+pub enum SendAsset { Sol, Usdc, Usdt }
 
 struct Prepared {
     id: u64,
@@ -54,6 +54,8 @@ impl State {
 
 #[derive(Serialize, Deserialize)]
 pub struct DevnetReceipt {
+    #[serde(default)]
+    time: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     asset: Option<SendAsset>,
     signature: String,
@@ -137,18 +139,25 @@ fn prepare_transfer(
             let after = balance.checked_sub(total).ok_or("You don’t have enough SOL for this amount and the network fee.")?;
             (vec![solana::transfer(&payer, &recipient, units)], crate::money::show(units.into()), fee, crate::money::show(total.into()), crate::money::show(after.into()), None)
         }
-        SendAsset::Usdc => {
+        SendAsset::Usdc | SendAsset::Usdt => {
+            let usdt = matches!(asset, SendAsset::Usdt);
+            let name = if usdt { "USDT" } else { "USDC" };
             if requested.is_some_and(|n| n % 1000 != 0) {
-                return Err("USDC supports up to six decimal places.".into());
+                return Err(format!("{name} supports up to six decimal places."));
             }
-            let transfer = solana::devnet_usdc::transfer(network, payer, recipient, requested.map(|n| n / 1000)).map_err(|e| format!("{e:#}"))?;
+            let units = requested.map(|n| n / 1000);
+            let transfer = if usdt {
+                solana::devnet_usdc::transfer_usdt(network, payer, recipient, units)
+            } else {
+                solana::devnet_usdc::transfer(network, payer, recipient, units)
+            }.map_err(|e| format!("{e:#}").replace("USDC", name))?;
             let fee = network.fee_for_message(&payer, &transfer.instructions, blockhash).map_err(|e| e.to_string())?;
             if balance < fee.checked_add(transfer.deposit).ok_or("That amount is too large.")? {
-                return Err(if transfer.deposit > 0 { "You need more SOL for the network fee and the recipient’s USDC account deposit." }
+                return Err(if transfer.deposit > 0 { "You need more SOL for the network fee and the recipient’s token account deposit." }
                     else { "You need SOL to pay the network fee." }.into());
             }
             let check = network.simulate_unsigned(&payer, &transfer.instructions, blockhash).map_err(|e| format!("{e:#}"))?;
-            if !check["err"].is_null() { return Err(format!("Solana could not complete this USDC transfer in preflight ({}).", check["err"])); }
+            if !check["err"].is_null() { return Err(format!("Solana could not complete this {name} transfer in preflight ({}).", check["err"])); }
             let show = |units: u64| crate::money::show(i128::from(units) * 1000);
             (transfer.instructions, show(transfer.amount), fee, show(transfer.amount), show(transfer.balance_after),
                 (transfer.deposit > 0).then(|| crate::money::show(transfer.deposit.into())))
@@ -161,6 +170,7 @@ fn prepare_transfer(
 
 fn broadcast(network: &Solana, record: &Path, wire: &[u8], recipient: String, amount: String, asset: Option<SendAsset>, last_valid_height: u64) -> Result<DevnetReceipt, String> {
     let mut receipt = DevnetReceipt {
+        time: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs(),
         signature: solana::signature_of(wire), recipient, amount, asset, last_valid_height,
         state: State::Pending, acknowledged: false,
     };

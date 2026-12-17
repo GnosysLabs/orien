@@ -2911,7 +2911,7 @@
       "steps": [
         "Giriş yapın ve bağlamak istediğiniz cüzdanı açın.",
         "Ana Sayfa'da bakiyenizin altındaki <b>Bağla</b> kartında <b>Bağla</b>'ya tıklayın. (Veya sağ üstteki resminize, ardından <b>Profili Düzenle</b> → <b>Cüzdanlar</b>'ye ve cüzdanın yanındaki <b>Bağla</b>'ya tıklayın.)",
-        "Onaylamak için <b>Bağla</b>'ya tıklayın. Bu cüzdandan ücret dahil 0.001 ORN'den az bir tutar gönderilir.",
+        "Onaylamak için <b>Bağla</b>'ya tıklayın. Bağlantı ücretsizdir. ORN gönderilmez.",
         "Bir dakika içinde <b>Bağlandı</b> görünür."
       ],
       "note": "Bağlama, bakiyesi dahil bu cüzdanın size ait olduğunu herkese gösterir. Paylaşım yapmanıza, satış yapmanıza, takas etmenize ve bahşiş almanıza olanak tanır."
@@ -3233,8 +3233,8 @@
   "Unlock only": "Yalnızca kilidi aç",
   "Unlock & link Solana": "Kilidi aç ve Solana’yı bağla",
   "Your ORN address is linked. You can also show your Solana address on the same public profile.": "ORN adresin bağlı. Solana adresini de aynı herkese açık profilde gösterebilirsin.",
-  "Your ORN and Solana addresses and balances will be public on your profile.": "ORN ve Solana adreslerin ve bakiyeleri profilinde herkese açık olacak.",
-  "Less than 0.001 ORN, fee included.": "Ücret dahil 0,001 ORN’den az.",
+  "Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.": "ORN, Solana ve Bitcoin adresleriniz ile EVM ağları için ortak adresiniz kullanıcı adınızla birlikte herkese açık olacak. Bakiyeleri herkes görebilir.",
+  "Linking is free. No ORN will be sent.": "Bağlantı ücretsizdir. ORN gönderilmez.",
   "No payment needed.": "Ödeme gerekmez.",
   "Send only SOL or USDC on Solana to this address.": "Bu adrese yalnızca Solana üzerinde SOL veya USDC gönder.",
   "Your ORN address is linked to your profile, so your Solana address joins it there.": "ORN adresin profiline bağlı, bu yüzden Solana adresin de oraya eklenir.",

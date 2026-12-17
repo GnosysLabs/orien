@@ -21,6 +21,7 @@ struct Asset {
     balance: Option<String>,
     entries: Vec<Row>,
     incomplete: bool,
+    next: Option<String>,
 }
 
 impl Asset {
@@ -60,6 +61,7 @@ pub fn read(profile: Profile) -> Result<Assets> {
         unit: "SOL",
         entries: vec![],
         incomplete: true,
+        next: None,
         balance: network
             .shown_balance(&owner)
             .ok()
@@ -69,12 +71,15 @@ pub fn read(profile: Profile) -> Result<Assets> {
         unit: "USDC",
         entries: vec![],
         incomplete: true,
+        next: None,
         balance: network
             .token_balance(&owner, &mint)
             .ok()
             .map(|v| money::show(i128::from(v) * 1000)),
     };
     if let Ok(history) = network.recent_history(&owner, &mint) {
+        sol.next = history.next.clone();
+        usdc.next = history.next;
         sol.incomplete = history.incomplete;
         usdc.incomplete = history.incomplete;
         for item in history.entries {

@@ -4,6 +4,14 @@
 import './v1-addons.css';
 import './shop-base.css';
 import { mount, unmount } from 'svelte';
+export { networkTabs, linkedRecipients, usernameTerm } from '../services/portfolio.ts';
+export { matchesMessage } from '../services/messages.ts';
+import WalletConnect from '../features/walletconnect/WalletConnect.svelte';
+import V1Portfolio from './V1Portfolio.svelte';
+import type { ComponentProps } from 'svelte';
+import { packs } from '../preferences.svelte.ts';
+import V1Nexus from './V1Nexus.svelte';
+import V1World from './V1World.svelte';
 import V1Shop from './V1Shop.svelte';
 import Hosted from './Hosted.svelte';
 import Orien from '../features/pets/Orien.svelte';
@@ -18,7 +26,37 @@ import {
 import { track } from '../features/looks/fit';
 import type { Look, Person, Slot } from '../services/community';
 
+let wc: WalletConnect | undefined;
+export function walletConnect(options?: ComponentProps<typeof WalletConnect>) {
+  if (wc) void unmount(wc);
+  wc = options ? mount(WalletConnect, { target: document.querySelector('main')!, props: options }) : undefined;
+}
+export function openWalletConnect() { wc?.manage(); }
+export function leaveWalletConnect() { wc?.leave(); }
+
 let shop: { host: HTMLElement; app: ReturnType<typeof mount> } | undefined;
+
+let portfolio: { host: HTMLElement; app: ReturnType<typeof mount> } | undefined;
+export function closePortfolio() {
+  if (!portfolio) return;
+  unmount(portfolio.app);
+  if (portfolio.host.id === 'chain-home') {
+    portfolio.host.hidden = true;
+    portfolio.host.className = '';
+    portfolio.host.dispatchEvent(new Event('network-closed'));
+  } else portfolio.host.remove();
+  portfolio = undefined;
+}
+export function openPortfolio(options: Omit<ComponentProps<typeof V1Portfolio>, 'language' | 'close'>) {
+  if (shop || portfolio) return;
+  const host = options.tab === undefined ? document.createElement('div') : document.getElementById('chain-home')!;
+  host.hidden = false;
+  host.className = 'orien v1-addon-host';
+  host.setAttribute('data-no-i18n', '');
+  if (options.tab === undefined) document.body.appendChild(host);
+  const app = mount(V1Portfolio, { target: host, props: { ...options, language: language(), close: closePortfolio } });
+  portfolio = { host, app };
+}
 
 export function openShop(options: { pet?: { changed: (readThrough?: number) => void }; gift?: Person; language?: string; onClose?: (worn: Look | null) => void } = {}) {
   if (shop) return;
@@ -40,7 +78,60 @@ export function openShop(options: { pet?: { changed: (readThrough?: number) => v
   shop = { host, app };
 }
 
+let nexus: { host: HTMLElement; app: ReturnType<typeof mount> } | undefined;
+export function closeNexus() {
+  if (!nexus) return;
+  const { host, app } = nexus;
+  nexus = undefined;
+  void unmount(app);
+  host.remove();
+}
+export function openNexus(options: Omit<ComponentProps<typeof V1Nexus>, 'language' | 'close'>) {
+  if (nexus || shop || village) return;
+  const host = document.createElement('div');
+  host.className = 'orien v1-addon-host';
+  host.setAttribute('data-no-i18n', '');
+  document.body.appendChild(host);
+  const app = mount(V1Nexus, { target: host, props: { ...options, language: language(), close: closeNexus } });
+  nexus = { host, app };
+}
+
+let village: { host: HTMLElement; app: ReturnType<typeof mount> & { back(): void } } | undefined;
+export function closeWorld() {
+  if (!village) return;
+  const { app, host } = village;
+  village = undefined;
+  void unmount(app);
+  host.remove();
+}
+export function chatSearchLabel(key: 'Search messages' | 'Search older messages' | 'No results' | 'Messages' | 'Clear' | 'Cancel' | 'Loading…') {
+  return packs[language()]?.labels[key] || key;
+}
+export function worldLabel() {
+  const labels = packs[language()]?.labels;
+  return [labels?.Gazette || 'Gazette', labels?.['Village projects'] || 'Village projects'].join(' · ');
+}
+export function openWorld(options: Omit<ComponentProps<typeof V1World>, 'language' | 'close'>) {
+  if (village || shop || portfolio) return;
+  const host = document.createElement('div');
+  host.className = 'orien v1-addon-host';
+  host.setAttribute('data-no-i18n','');
+  document.body.appendChild(host);
+  const app = mount(V1World, { target: host, props: { ...options, language: language(), close: closeWorld } });
+  village = { host, app };
+}
 export function back() {
+  if (wc?.back()) return true;
+  if (village) {
+    const veil = village.host.querySelector<HTMLButtonElement>('.layer .veil');
+    if (veil) veil.click(); else village.app.back();
+    return true;
+  }
+  if (portfolio) {
+    const buttons = portfolio.host.querySelectorAll<HTMLButtonElement>('.layer .veil');
+    if (buttons.length) buttons[buttons.length - 1]?.click(); else closePortfolio();
+    return true;
+  }
   const portrait = document.querySelector<HTMLDialogElement>('dialog[data-pet-portrait][open]');
   if (portrait) { portrait.close(); return true; }
   if (!shop) return false;
@@ -131,5 +222,5 @@ export function hydrate(root: ParentNode = document) {
 export { byId, items, slots, tabs, wear, type Item, type Look, type Slot };
 
 if (typeof window !== 'undefined') {
-  (window as any).OrienV1 = { openShop, closeShop, back, nameHtml, frameHtml, bubbleInfo, emblemHtml, effectHtml, rainHtml, hydrate, items, byId, slots, tabs, wear };
+  (window as any).OrienV1 = { worldLabel, openWorld, closeWorld, openShop, closeShop, back, nameHtml, frameHtml, bubbleInfo, emblemHtml, effectHtml, rainHtml, hydrate, items, byId, slots, tabs, wear };
 }

@@ -17,8 +17,9 @@
   import { describe, displayedAmount, matches, shortName, type Row } from '../activity/activity.ts';
   import type { Panel } from './panels.ts';
 
-  let { profiles, panel, snapshot, unit, rows, selected, select, showParty, close,
+  let { profiles, transfer, panel, snapshot, unit, rows, selected, select, showParty, close,
     payments, recipient, sendTo, showReceipt, refreshWallet, sending = $bindable() }: {
+    transfer?: { unit: string; body: import('svelte').Snippet } | null;
     payments?: Payments; recipient: string; sending: boolean; sendTo?: (address: string) => void;
     showReceipt: (reference: string, address: string) => void;
     refreshWallet: () => Promise<void> | undefined;
@@ -30,6 +31,7 @@
   const name = $derived(snapshot.walletName || t('Your wallet'));
   const icon = $derived(snapshot.wallets?.find(w => w.address === snapshot.overview.address)?.icon);
   const heading = $derived.by(() => {
+    if (transfer) return t(panel) + ' ' + transfer.unit;
     if (panel === 'Receive') return t('Receive') + ' ' + unit;
     if (panel === 'Send') return t('Send') + ' ' + unit;
     if (panel === 'Payment details' && selected?.name) {
@@ -44,7 +46,7 @@
 <aside aria-label={t(panel)}>
   {#if phone}
     <!-- On the iPhone the pane is a screen of its own: Back on the leading edge. -->
-    <header class="bar">
+    <header class="bar" data-sticky-header>
       <button class="icon back" aria-label={t('Back')} disabled={sending} onclick={close}><ChevronLeft size={20}/></button>
       <h2>{heading}</h2>
     </header>
@@ -58,6 +60,8 @@
     <Appearance/>
   {:else if settings.hidden}
     <div class="empty"><button class="action" onclick={() => settings.hidden = false}>{t('Show balance')}</button></div>
+  {:else if transfer}
+    {@render transfer.body()}
   {:else if panel === 'Send' && payments && snapshot.payment}
     {#key snapshot.overview.address + unit}
       {#if unit === 'ORN'}
@@ -67,8 +71,12 @@
       {/if}
     {/key}
   {:else if panel === 'Receive'}
-    {#key unit === 'ORN' ? snapshot.overview.address : unit + snapshot.solanaAddress}
-      <Receive {unit} {name} {icon} address={unit === 'ORN' ? snapshot.overview.address : snapshot.solanaAddress}/>
+    {#key snapshot.overview.address + unit + snapshot.solanaAddress}
+      <Receive {unit} {name} {icon} setup={unit !== 'ORN' && payments?.transfers ? async () => {
+        const owner = snapshot.overview.address;
+        await payments!.transfers!.setup(owner);
+        if (snapshot.overview.address === owner) await refreshWallet();
+      } : undefined} address={unit === 'ORN' ? snapshot.overview.address : snapshot.solanaAddress}/>
     {/key}
   {:else if panel === 'Your wallet'}
     <h3>{#if icon}<span aria-hidden="true">{icon}</span>{:else}<Mark size={20}/>{/if}{name}</h3>
@@ -103,8 +111,8 @@
   header, h3, .line { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   header { min-height: 63px; margin-right: -7px; }
   /* Same bar as every other iPhone screen: 50pt, line edge to edge, sticky. */
-  .bar { position: sticky; top: 0; z-index: 2; min-height: 50px; justify-content: start; gap: 6px; margin: 0 calc(var(--gutter) * -1) 10px;
-    padding: 0 var(--gutter) 0 calc(var(--gutter) - 12px); background: var(--background); border-bottom: 1px solid var(--stroke); }
+  .bar { z-index: 2; min-height: 50px; justify-content: start; gap: 6px; margin: 0 calc(var(--gutter) * -1) 10px;
+    padding: 0 var(--gutter) 0 calc(var(--gutter) - 12px); border-bottom: 1px solid var(--stroke); }
   .bar h2 { font-size: 1.0625rem; font-weight: 600; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .back { color: var(--ink); }
   h2 { font-size: 13px; font-weight: 565; letter-spacing: -.018em; }

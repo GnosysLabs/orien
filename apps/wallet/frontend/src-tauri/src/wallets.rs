@@ -14,7 +14,6 @@ use crate::{
 use orien_net::{
     keys::{Wallet, random_seed},
     phrase,
-    store::write_replacing,
 };
 use orien_swap::solana;
 use serde::Deserialize;
@@ -23,12 +22,31 @@ use std::{collections::BTreeMap, fs, path::Path};
 use tauri::AppHandle;
 use zeroize::Zeroizing;
 
+// Keep boolean requests from older frontends. New restores carry the account
+// inside the existing argument so an older native host cannot ignore it.
+#[derive(Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+pub enum Restore {
+    Legacy(bool),
+    Account { account: std::num::NonZeroU32 },
+}
+
+impl Restore {
+    fn number(&self) -> Option<u32> {
+        match self {
+            Self::Legacy(false) => None,
+            Self::Legacy(true) => Some(1),
+            Self::Account { account } => Some(account.get()),
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Request {
     Add {
         name: String,
-        restore: bool,
+        restore: Restore,
     },
     Rename {
         address: String,
@@ -48,7 +66,10 @@ pub enum Request {
     },
     List,
     OrnApprovalStatus,
-    OrnApproval {
+    // An old ORN-only request must never grant broader signing permission.
+    #[cfg_attr(target_os = "macos", serde(rename = "touch_id_approval"))]
+    #[cfg_attr(not(target_os = "macos"), serde(rename = "orn_approval"))]
+    SigningApproval {
         enabled: bool,
     },
     Quote {
@@ -58,8 +79,7 @@ pub enum Request {
     Confirm {
         address: String,
         account: i64,
-        to: String,
-        payment: Option<String>,
+        challenge: orien_swap::profile::Challenge,
     },
     Unlink {
         address: String,
@@ -85,6 +105,18 @@ pub async fn wallet_request(
     result
 }
 
+pub(crate) fn encrypted(path: &Path) -> crate::Result<bool> {
+    #[derive(Deserialize)]
+    struct Header {
+        sealed: Option<serde::de::IgnoredAny>,
+    }
+    let header: Header = fs::File::open(path)
+        .ok()
+        .and_then(|file| serde_json::from_reader(file).ok())
+        .ok_or("storage")?;
+    Ok(header.sealed.is_some())
+}
+
 fn run(
     app: &AppHandle,
     generation: u64,
@@ -101,17 +133,12 @@ fn run(
         }
         let owner = profile.address.to_string();
         crate::session(app).check_payment(generation, &owner)?;
-        #[derive(Deserialize)]
-        struct Header {
-            sealed: Option<serde::de::IgnoredAny>,
-        }
-        let header: Header = fs::File::open(&profile.file)
-            .ok()
-            .and_then(|file| serde_json::from_reader(file).ok())
-            .ok_or("storage")?;
-        if header.sealed.is_none() {
+        if !encrypted(&profile.file)? {
             return Ok(Value::Null);
         }
+        #[cfg(target_os = "macos")]
+        let enabled = payment_auth::touch_id::enabled(&owner, &profile.file)?;
+        #[cfg(not(target_os = "macos"))]
         let enabled = payment_auth::remembered(app, &owner, &profile.file)?;
         let state = crate::session(app);
         state.check_payment(generation, &owner)?;
@@ -119,22 +146,28 @@ fn run(
         let temporary = !enabled && state.payment_unlock.remembers(&owner, &profile.file);
         #[cfg(not(windows))]
         let temporary = false;
-        return Ok(json!({ "windows": cfg!(windows), "enabled": enabled, "temporary": temporary }));
+        return Ok(json!({ "windows": cfg!(windows), "enabled": enabled, "temporary": temporary, "touchId": cfg!(target_os = "macos") }));
     }
-    if let Request::OrnApproval { enabled } = request {
+    if let Request::SigningApproval { enabled } = request {
         payments::manage_approval(app, generation, &profile, enabled)?;
         return Ok(Value::Null);
     }
     if let Request::Recovery { address } = &request {
         let target = payments::current(app, generation, address)?;
         payments::available(&target.file)?;
-        authenticate(&format!("show the recovery words of {address}")).map_err(|_| "Cancelled.")?;
-        check_session(app.clone(), generation)?;
-        let wallet = payments::open_wallet(app, generation, &target, "show its recovery words")?;
+        let prompt = format!("show the recovery words of {address}");
+        #[cfg(target_os = "macos")]
+        let wallet = payments::mac::open(app, generation, &target, &prompt, payments::mac::Purpose::Recovery)?.wallet;
+        #[cfg(not(target_os = "macos"))]
+        let wallet = {
+            authenticate(&prompt).map_err(|_| "Cancelled.")?;
+            check_session(app.clone(), generation)?;
+            payments::open_wallet(app, generation, &target, &prompt)?
+        };
         let words = wallet
             .phrase()
             .ok_or("This wallet was brought in from a file, so it has no recovery phrase.")?;
-        show_backup(app, &words)?;
+        show_backup(app, &words, wallet.account_number().ok_or("Missing account number.")?)?;
         return Ok(Value::Null);
     }
     let address = match &request {
@@ -174,14 +207,19 @@ fn run(
                 return Err("The wallet changed.".into());
             }
             payments::available(file)?;
+            #[cfg(target_os = "macos")]
+            if !payment_auth::touch_id::forget(address, file) {
+                return Err("Could not remove the Touch ID password. Try again.".into());
+            }
             if !payment_auth::forget(app, address, file) {
                 return Err("Could not remove the saved wallet password. Try again.".into());
             }
             register(&profile.root, file, None)?;
+            crate::chains::forget(&profile.root, address);
             biometric::forget(file);
             let key = biometric::name(file);
             #[cfg(target_os = "macos")]
-            let _ = security_framework::passwords::delete_generic_password(
+            let _ = crate::keychain::passwords::delete_generic_password(
                 &crate::profile::keychain("network.orien.wallet.vault"),
                 &key,
             );
@@ -260,7 +298,7 @@ fn add(
     generation: u64,
     owner: Option<&str>,
     name: &str,
-    restore: bool,
+    restore: Restore,
 ) -> Result<Value, String> {
     let root = device::root(app)?;
     let file = match owner {
@@ -274,9 +312,7 @@ fn add(
         _ => Err("The wallet list changed. Unlock again."),
     };
     known()?;
-    let action = if restore { "restore" } else { "create" };
-    authenticate(&format!("{action} a wallet on this computer")).map_err(|_| "Cancelled.")?;
-    create(app, &root, name, restore, |pending| {
+    create(app, &root, name, restore, true, |pending| {
         check_session(app.clone(), generation)?;
         if let Some((_, address)) = pending {
             if known()?.iter().any(|w| w.address == address) {
@@ -338,15 +374,26 @@ fn create(
     app: &AppHandle,
     root: &Path,
     name: &str,
-    restore: bool,
+    restore: Restore,
+    confirm: bool,
     check: impl Fn(Option<(&Path, &str)>) -> Result<(), String>,
 ) -> Result<String, String> {
-    let master = if restore {
+    let approve = || -> Result<(), String> {
+        if confirm {
+            let action = if restore.number().is_some() { "restore" } else { "create" };
+            authenticate(&format!("{action} a wallet on this computer")).map_err(|_| "Cancelled.")?;
+            check(None)?;
+        }
+        Ok(())
+    };
+    #[cfg(not(target_os = "macos"))]
+    approve()?;
+    let master = if let Some(account) = restore.number() {
         check(None)?;
         let words = Zeroizing::new(device::recovery_words(
             app,
             "Restore Orien wallet",
-            "Enter all 24 Orien recovery words in order, separated by spaces. This restores the first account.".into(),
+            format!("Restoring account {account}. Enter all 24 Orien recovery words in order, separated by spaces."),
         )
         .map_err(|_| "Cancelled.")?);
         phrase::from_words(words.trim()).map_err(|_| "Check the 24 words and their order.")?
@@ -358,12 +405,14 @@ fn create(
         "Choose a password to encrypt this wallet. Keep it safe even if you use system approval.",
         || check(None),
     )?;
-    if !restore {
-        show_backup(app, &phrase::to_words(&master))?;
+    #[cfg(target_os = "macos")]
+    approve()?;
+    if restore.number().is_none() {
+        show_backup(app, &phrase::to_words(&master), 1)?;
     }
     check(None)?;
     let path = new_wallet_path(root)?;
-    let wallet = Wallet::from_master_with_password(&path, master, 1, Some(&password))
+    let wallet = Wallet::from_master_with_password(&path, master, restore.number().unwrap_or(1), Some(&password))
         .map_err(|_| "Could not create the encrypted wallet.")?;
     let address = wallet.address().to_string();
     let commit = || -> Result<(), String> {
@@ -386,25 +435,16 @@ fn create(
 }
 
 pub(crate) fn cache_address(root: &Path, wallet: &Wallet) -> Result<solana::Keypair, String> {
-    let key = solana::Keypair::from_secret(&wallet.solana_devnet_secret());
-    let dir = root.join("solana-devnet-addresses-v1");
-    fs::create_dir_all(&dir)
-        .and_then(|_| {
-            write_replacing(
-                &dir.join(wallet.address().to_string()),
-                solana::text(&key.pubkey()).as_bytes(),
-                true,
-            )
-        })
-        .map_err(|_| "Could not save the public Solana address.")?;
-    Ok(key)
+    crate::chains::cache(root, wallet)?;
+    Ok(solana::Keypair::from_secret(&wallet.solana_devnet_secret()))
 }
 
-fn show_backup(app: &AppHandle, words: &[&str]) -> Result<(), String> {
+fn show_backup(app: &AppHandle, words: &[&str], account: u32) -> Result<(), String> {
     device::show_words(
         app,
-        "Write down your 24 recovery words",
-        "Store these words offline, in order. Anyone with them can spend your funds.".into(),
+        "Back up your 24 recovery words",
+        format!("Account {account}. Keep this number and the words in order offline. Anyone with the words can spend your funds."),
+        account,
         words.iter().map(|w| w.to_string()).collect(),
     )
     .map_err(|_| "Cancelled.".into())
@@ -413,6 +453,18 @@ fn show_backup(app: &AppHandle, words: &[&str]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn recovery_account_is_explicit_and_never_defaults_on_invalid_input() {
+        let parse = |value| serde_json::from_value::<Restore>(value).map(|r| r.number());
+        assert_eq!(parse(json!(false)).unwrap(), None);
+        assert_eq!(parse(json!(true)).unwrap(), Some(1));
+        assert_eq!(parse(json!({"account": 2})).unwrap(), Some(2));
+        for bad in [json!({}), json!({"account":0}), json!({"account":4294967296u64}),
+                    json!({"account":1.5}), json!({"account":2,"words":"invalid"})] {
+            assert!(parse(bad).is_err());
+        }
+    }
+
     #[test]
     fn edits_preserve_other_settings_and_forget_leaves_the_file() {
         let root = std::env::temp_dir().join(format!("orien-list-{}", getrandom::u64().unwrap()));

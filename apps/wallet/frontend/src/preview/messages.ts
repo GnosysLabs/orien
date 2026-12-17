@@ -3,6 +3,7 @@ import { ogLink, ogPicture } from './og.ts';
 import { squareGif, tallGif } from './gif.ts';
 import type { PetMessage, PetState } from '../services/pets.ts';
 import { outfitNow } from './wardrobe.ts';
+import { sampleWorld } from './world.ts';
 import { chatKey, type Action, type Chat, type Envelope, type Group, type Result, type Wheel, type Inbox, type Message, type Messenger, type Person, type Thread } from '../services/messages.ts';
 
 // Entirely in memory. The preview has no native messaging commands or network access.
@@ -157,6 +158,16 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     const row = summary(chat);
     if (row) { row.last = m; row.updated = m.created; row.unread = false; }
   }
+  let nextHelp = 0;
+  const sites = new Map<number, import('../features/orienverse/world.ts').Projects['items']>();
+  function village(district = 0) {
+    const data = sampleWorld(pet.pet, district, [me, ...people]);
+    const board = data.village!.projects;
+    board.items = sites.get(district) ?? board.items;
+    board.retryAfter = Math.max(0, Math.ceil((nextHelp - Date.now()) / 1000));
+    board.helped = board.retryAfter > 0;
+    return data;
+  }
   function action(a: Action): unknown {
     switch (a.kind) {
       case 'translation': return { on: translate };
@@ -291,6 +302,18 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
         petSummary();
         return { messages: [mine, reply], state: pet };
       }
+      case 'worldhelp': {
+        const board = village(a.district).village!.projects;
+        const site = board.items.find(item => item.kind === a.project);
+        if (site && !board.helped && a.day === board.day && site.progress < site.goal) {
+          board.helped = true;
+          board.retryAfter = 86_400;
+          nextHelp = Date.now() + board.retryAfter * 1000;
+          if (++site.progress === site.goal) site.finished = Math.floor(Date.now()/90000);
+          sites.set(a.district, board.items);
+        }
+        return copy(board);
+      }
       case 'petforget':
         pet.pet!.facts = a.id ? pet.pet!.facts.filter(f => f.id !== a.id) : [];
         return pet;
@@ -314,6 +337,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       return shared.id;
     },
     async inbox() { return copy(inbox); },
+    async world(_viewer, district) { return copy(village(district)); },
     async status() {
       const latest = room.messages.at(-1);
       const unread = inbox.conversations.find(c => c.unread && c.last);

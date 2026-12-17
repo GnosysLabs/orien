@@ -1206,7 +1206,7 @@ async fn a_wallet_is_verified_by_a_small_payment_and_then_named() {
 
     // A wrong amount, or the right one from another wallet, proves nothing.
     let pay = |from: &str, amount: u64| payments.payments.lock().unwrap().push((id(MARKET), Incoming { from: id(from), amount, epoch: 40 }));
-    pay(&wallet, amount + 1_000);
+    pay(&wallet, amount + 1);
     pay(&"11".repeat(32), amount);
     orien_market::proofs::check_once(&market.app).unwrap();
     let (_, body) = market.ask("GET", "/api/market/me/wallet", Some(&maya), None).await;
@@ -1218,6 +1218,11 @@ async fn a_wallet_is_verified_by_a_small_payment_and_then_named() {
     assert_eq!(body["verified"], true);
     let (_, body) = market.ask("GET", "/api/market/me/wallet", Some(&eve), None).await;
     assert_eq!(body["verified"], false, "Eve never paid from it");
+    // Competing payment challenges stop working as soon as a wallet is verified.
+    pay(&wallet, theirs["proof"]["amount"].as_u64().unwrap());
+    assert_eq!(orien_market::proofs::check_once(&market.app).unwrap(), 0);
+    let (status, _) = market.ask("POST", "/api/market/me/wallet/verify", Some(&eve), None).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
 
     let (status, body) = market.ask("GET", &format!("/api/market/wallets/{}", wallet.to_uppercase()), None, None).await;
     assert_eq!(status, StatusCode::OK, "{body}");
@@ -2487,4 +2492,37 @@ async fn a_stored_take_is_answered_as_taken_even_when_lookups_after_it_fail() {
     // The take stands: the seller's wallet sees it taken.
     let (_, mine) = market.ask("GET", "/api/market/swaps/mine", Some(&maya), None).await;
     assert!(mine["swaps"].as_array().unwrap().iter().any(|s| s["offer"]["id"] == id && s["taker_name"] == "Sam"), "{mine}");
+}
+
+#[tokio::test]
+async fn nexus_boards_are_private_and_reject_stale_writes() {
+    let market = Market::new();
+    let maya = sign_in_for_tests(&market.app, "Maya");
+    let sam = sign_in_for_tests(&market.app, "Sam");
+    let path = "/api/market/me/nexus";
+    assert_eq!(market.ask("GET", path, None, None).await.0, StatusCode::UNAUTHORIZED);
+    let mut update = json!({"revision":0,"board":{
+        "tiles":["orn","watch","network","mining","weather","crypto",
+                 "top","alerts","staking","rays","news","clocks"],
+        "stars":[90,80],"cities":["London"],
+        "clocks":["Tokyo"],"alerts":[{"coin":90,"usd":50000.0,"above":true,"fired":false}],
+        "fahrenheit":false
+    }});
+    let (_, saved) = market.ask("POST", path, Some(&maya), Some(update.clone())).await;
+    assert_eq!(saved, json!({"revision":1,"saved":true}));
+    let (_, other) = market.ask("GET", path, Some(&sam), None).await;
+    assert_eq!(other, json!({"revision":0,"board":null}));
+    let (_, read) = market.ask("GET", path, Some(&maya), None).await;
+    assert_eq!(read["board"], update["board"]);
+    update["board"]["tiles"].as_array_mut().unwrap().push(json!("youtube"));
+    update["board"]["youtube"] = json!(["UCyzIILxPmYH94f15MBIXHog"]);
+    update["board"]["orn_source"] = json!("orien");
+    let (_, stale) = market.ask("POST", path, Some(&maya), Some(update.clone())).await;
+    assert_eq!(stale["saved"], false);
+    update["revision"] = json!(1);
+    let (_, saved) = market.ask("POST", path, Some(&maya), Some(update)).await;
+    assert_eq!(saved, json!({"revision":2,"saved":true}));
+    let (_, read) = market.ask("GET", path, Some(&maya), None).await;
+    assert_eq!(read["board"]["youtube"], json!(["UCyzIILxPmYH94f15MBIXHog"]));
+    assert_eq!(read["board"]["orn_source"], "orien");
 }

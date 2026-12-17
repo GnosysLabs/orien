@@ -75,7 +75,8 @@ export interface TransferQuote {
   account_deposit: string | null;
 }
 export interface TransferReceipt {
-  asset?: SolanaUnit;
+  time?: number;
+  asset?: SolanaUnit | 'USDT';
   amount: string;
   recipient: string;
   signature: string;

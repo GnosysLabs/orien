@@ -5,6 +5,7 @@
 //! website checks the proof itself. No ORN moves and no payment key is
 //! used.
 
+use crate::signin_slots::reserve;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -209,7 +210,7 @@ fn sign(app: &AppHandle, asked: &Asked, password: Option<String>) -> Result<serd
         }
     };
     // The next one-time key, counted before it signs so it is never used twice.
-    let (slot, leaf) = crate::next_sign_in_key(&dir, &address.to_string())?;
+    let (slot, leaf) = reserve(&dir, &address.to_string())?;
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     let message = orien_crypto::signin::Message {
         origin: asked.origin.clone(),

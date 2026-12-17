@@ -2911,7 +2911,7 @@
       "steps": [
         "साइन इन करें, और वह वॉलेट खोलें जिसे आप लिंक करना चाहते हैं।",
         "होम पर, अपने बैलेंस के नीचे <b>लिंक करें</b> कार्ड पर <b>लिंक करें</b> क्लिक करें। (या ऊपर दाईं ओर अपनी तस्वीर पर क्लिक करें, फिर <b>प्रोफ़ाइल संपादित करें</b> → <b>वॉलेट्स</b>, फिर वॉलेट के बगल में <b>लिंक करें</b> पर क्लिक करें।)",
-        "पुष्टि करने के लिए <b>लिंक करें</b> पर क्लिक करें। यह शुल्क सहित उस वॉलेट से 0.001 ORN से कम भेजता है।",
+        "पुष्टि करने के लिए <b>लिंक करें</b> पर क्लिक करें। लिंक करना मुफ़्त है। कोई ORN नहीं भेजा जाएगा।",
         "एक मिनट के भीतर यह <b>लिंक</b> दिखाता है।"
       ],
       "note": "लिंक करने से सभी को दिखता है कि वॉलेट आपका है, जिसमें उसका बैलेंस भी शामिल है। इससे आप पोस्ट कर सकते हैं, बेच सकते हैं, स्वैप कर सकते हैं और टिप्स प्राप्त कर सकते हैं।"
@@ -3233,8 +3233,8 @@
   "Unlock only": "केवल अनलॉक करें",
   "Unlock & link Solana": "अनलॉक करके Solana लिंक करें",
   "Your ORN address is linked. You can also show your Solana address on the same public profile.": "आपका ORN पता लिंक है। आप इसी सार्वजनिक प्रोफ़ाइल पर अपना Solana पता भी दिखा सकते हैं।",
-  "Your ORN and Solana addresses and balances will be public on your profile.": "आपके ORN और Solana पते और उनके बैलेंस आपकी प्रोफ़ाइल पर सार्वजनिक होंगे।",
-  "Less than 0.001 ORN, fee included.": "शुल्क सहित 0.001 ORN से कम।",
+  "Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.": "आपके ORN, Solana और Bitcoin पते और सभी EVM नेटवर्क का साझा पता आपके यूज़रनेम के साथ सार्वजनिक होंगे। कोई भी उनका बैलेंस देख सकेगा।",
+  "Linking is free. No ORN will be sent.": "लिंक करना मुफ़्त है। कोई ORN नहीं भेजा जाएगा।",
   "No payment needed.": "भुगतान की आवश्यकता नहीं है।",
   "Send only SOL or USDC on Solana to this address.": "इस पते पर केवल Solana पर SOL या USDC भेजें।",
   "Your ORN address is linked to your profile, so your Solana address joins it there.": "आपका ORN पता आपकी प्रोफ़ाइल से लिंक है, इसलिए आपका Solana पता भी वहाँ जुड़ जाता है।",

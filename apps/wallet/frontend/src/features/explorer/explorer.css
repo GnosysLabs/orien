@@ -28,7 +28,7 @@
 }
 .xp .line > :nth-child(n+3) { text-align: right; }
 .xp .line > :is(svg, span) { color: var(--dim); }
-.xp .line.head { position: sticky; top: 0; z-index: 1; min-height: 33px; font-size: 12px; background: var(--rail); border-bottom: 1px solid var(--stroke); }
+.xp .line.head { min-height: 33px; font-size: 12px; border-bottom: 1px solid var(--stroke); }
 .xp button.line:disabled { opacity: 1; cursor: default; }
 .xp button.line:enabled:hover { background: var(--surface); }
 .xp .line .good { color: var(--good); }

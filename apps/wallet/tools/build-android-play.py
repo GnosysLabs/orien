@@ -30,6 +30,7 @@ SOURCE_DIRS = (
 )
 SOURCE_FILES = {
     "Cargo.toml", "Cargo.lock", GENESIS,
+    "apps/wallet/frontend/src-tauri/src/youtube.rs",
     *(f"apps/wallet/{name}" for name in (
         "Cargo.toml", "Cargo.lock", "build.rs", "tauri.conf.json", "tauri.android.conf.json",
     )),

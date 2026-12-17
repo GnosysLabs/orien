@@ -3,7 +3,7 @@
 //! Native code asks from a worker thread and waits. The desktop window polls
 //! `password_prompt`, shows the prompt in the wallet's own design and sends
 //! the answer back with `password_answer`. Only the main window can call
-//! either command (see `apps::wallet_only`), and an answer is accepted only
+//! these commands (see `apps::wallet_only`), and an answer is accepted only
 //! for a prompt that native code opened and is still waiting on.
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -12,20 +12,27 @@ use std::sync::{Condvar, Mutex, mpsc};
 use std::time::Duration;
 use zeroize::Zeroizing;
 
+#[cfg(desktop)]
+pub mod backup;
+
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Kind {
     /// A masked wallet password.
     Password,
     /// The 24 recovery words, to restore a wallet.
     Words,
-    /// The 24 recovery words of a new wallet, to write down.
-    Backup,
+    /// The account number belongs to the native backup, never to the save request.
+    Backup {
+        #[serde(skip)]
+        account: u32,
+    },
 }
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Prompt {
     id: u64,
+    #[serde(flatten)]
     kind: Kind,
     title: String,
     detail: String,
@@ -128,7 +135,7 @@ pub fn password_answer(id: u64, reply: Option<Reply>) -> Result<(), &'static str
     let Some((secret, remember)) = reply else {
         return Ok(()); // Dropping the sender cancels the waiting caller.
     };
-    let empty_ok = waiting.prompt.kind == Kind::Backup;
+    let empty_ok = matches!(waiting.prompt.kind, Kind::Backup { .. });
     if (!empty_ok && secret.trim().is_empty()) || secret.contains('\0') {
         return Ok(());
     }

@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Orien Wallet",
   "identifier": "network.orien.wallet",
-  "version": "2.0.7",
+  "version": "2.0.13",
   "build": {
     "beforeBuildCommand": "pnpm build:desktop",
     "frontendDist": "../dist-desktop"
@@ -30,7 +30,7 @@
     ],
     "withGlobalTauri": true,
     "security": {
-      "csp": "default-src 'none'; script-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data: https://orien.network/api/market/apps/ https://*.klipy.com; media-src data:; font-src 'self' data:; frame-src https://orien.network/embed/youtube/; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'",
+      "csp": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src ipc: http://ipc.localhost wss://relay.walletconnect.com wss://relay.walletconnect.org https://verify.walletconnect.com https://verify.walletconnect.org https://pulse.walletconnect.org https://api.pay.walletconnect.com; img-src 'self' data: https://orien.network/api/market/apps/ https://*.klipy.com https://i.ytimg.com/vi/; media-src data:; font-src 'self' data:; frame-src https://pay.walletconnect.com https://*.pay.walletconnect.com https://orien.network/embed/youtube/; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'",
       "capabilities": [{
         "identifier": "desktop",
         "windows": ["main"],
@@ -47,6 +47,7 @@
     }
   },
   "plugins": {
+    "deep-link": { "mobile": [{ "scheme": ["orienwallet"], "host": "wc", "appLink": false }] },
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEMwNTE1RTgyNDBEMzk1MzAKUldRd2xkTkFnbDVSd0QyVWk2cHJBemZyOTNDZ0tpUFdQaVRESS8vVWhqOVBDcklNb1VCNnBhc2YK",
       "endpoints": [

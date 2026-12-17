@@ -6,13 +6,15 @@
 //! "Find my funds". Everything else (reading the book, stepping orders,
 //! cancelling, returning leftovers from the journal) needs no approval.
 use crate::{
-    approval, authenticate, check_session,
+    approval, check_session,
     exchange::{self, APPROVAL, Env, KeptOrder, Market, NewBuy, OrderRole, OrderStage, View, offers},
     messages::Network,
-    money, payment_auth::Remember, payments,
+    money, payments,
     profile::Profile,
     send,
 };
+#[cfg(not(target_os = "macos"))]
+use crate::payment_auth::Remember;
 use orien_crypto::Hash32;
 use orien_ledger::{Fees, Kind};
 use orien_net::{
@@ -346,10 +348,18 @@ fn unlocked_in(app: &AppHandle, generation: u64, profile: &Profile, prompt: &str
     Ok((wallet, used))
 }
 
+#[cfg(target_os = "macos")]
+fn unlocked_now(app: &AppHandle, generation: u64, profile: &Profile, prompt: &str, _password: Option<String>) -> Result<(Wallet, Option<Zeroizing<String>>)> {
+    // Use only the native approval prompt on Mac, never a webview password.
+    let opened = payments::mac::open(app, generation, profile, &alert_text(prompt), payments::mac::Purpose::Signing)?;
+    Ok((opened.wallet, opened.password))
+}
+
+#[cfg(not(target_os = "macos"))]
 fn unlocked_now(app: &AppHandle, generation: u64, profile: &Profile, prompt: &str, password: Option<String>) -> Result<(Wallet, Option<Zeroizing<String>>)> {
     // In the person's language, as the alerts are (`exchange_alert_language`).
     let prompt = &alert_text(prompt);
-    authenticate(prompt).map_err(|_| "Approval cancelled.".to_string())?;
+    crate::authenticate(prompt).map_err(|_| "Approval cancelled.".to_string())?;
     check_session(app.clone(), generation)?;
     let owner = profile.address.to_string();
     let typed = password.filter(|p| !p.is_empty()).map(Zeroizing::new);
@@ -625,6 +635,10 @@ static LATEST: Mutex<Option<(String, bool, Vec<View>, Option<String>)>> = Mutex:
 /// shown every few seconds rather than every 15).
 fn moving(view: &View) -> bool {
     !matches!(view.stage, "done" | "cancelled" | "open")
+}
+
+pub(crate) fn moving_orders() -> bool {
+    LATEST.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|(_, _, orders, _)| orders.iter().any(moving))
 }
 
 fn latest(owner: &str) -> Option<Mine> {
@@ -991,7 +1005,7 @@ pub fn watch(app: AppHandle) {
         loop {
             // Every 3 seconds while a swap or order is under way, so each
             // step shows as it happens; every 15 otherwise.
-            let busy = LATEST.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|(_, _, orders, _)| orders.iter().any(moving));
+            let busy = moving_orders();
             let gap = if busy { 3 } else { 15 };
             std::thread::sleep(Duration::from_secs(if busy { 3 } else { 5 }));
             let open = crate::unlocked_wallet(&app);
@@ -1231,7 +1245,7 @@ pub async fn exchange_finish(app: AppHandle, generation: u64, owner: String, id:
             &format!("lock {} ORN for the buyer to finish your sale", money::show(order.orn as i128)),
             password,
         )?;
-        approval::approve(&ctx.profile.root, exchange::sale_approval(&id), 0, &ctx.profile.file, used.as_ref().map(|p| p.as_str()))?;
+        approval::approve_interactive(&ctx.profile.root, exchange::sale_approval(&id), 0, &ctx.profile.file, used.as_ref().map(|p| p.as_str()))?;
         scan_quietly(&ctx, &owner, generation, &wallet);
         drive(&ctx, &owner, wallet, &id)
     })

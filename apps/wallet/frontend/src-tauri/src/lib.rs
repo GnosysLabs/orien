@@ -18,14 +18,25 @@ mod approval;
 #[allow(dead_code)]
 #[path = "../../../src/biometric.rs"]
 mod biometric;
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[path = "../../../src/keychain.rs"]
+mod keychain;
 // The browser extension's local bridge: computers only.
 #[cfg(desktop)]
 mod bridge;
 #[path = "../../../src/browser.rs"]
 mod browser;
+mod chains;
+#[path = "../../../src/signin_slots.rs"]
+mod signin_slots;
 mod community;
+#[cfg(desktop)]
+mod youtube;
 mod device;
+use chains::next_sign_in_key;
 mod linking;
+#[cfg(all(target_os = "macos", feature = "native-walletconnect"))]
+mod mac_wallet_link;
 #[cfg(desktop)]
 mod login;
 #[allow(dead_code)]
@@ -386,6 +397,8 @@ pub fn run() {
         context
     };
     let builder = tauri::Builder::default();
+    #[cfg(mobile)]
+    let builder = builder.plugin(tauri_plugin_deep_link::init());
     // Reopening a hidden wallet must bring back the same miner.
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| device::show(app)));
@@ -475,11 +488,17 @@ pub fn run() {
         })
         .invoke_handler(apps::wallet_only(tauri::generate_handler![
             apps::apps_request,
+            #[cfg(desktop)]
+            device::prepare_update,
+            #[cfg(desktop)]
+            device::install_ready_update,
             unlock,
             auto_unlock,
             prompt::password_prompt,
             prompt::password_waiting,
             prompt::password_answer,
+            #[cfg(desktop)]
+            prompt::backup::save_backup,
             wallets::setup::needs_setup,
             wallets::setup::create_first_wallet,
             wallets::receive::receive_wallets,
@@ -491,10 +510,12 @@ pub fn run() {
             payments::payment_quote,
             payments::submit_payment,
             transfers::transfer,
+            chains::chain_request,
             wallets::wallet_request,
             payments::save_recipient,
             payments::refresh_contacts,
             payments::find_recipients,
+            payments::payment_profiles,
             payments::recipient_pictures,
             exchange_cmd::exchange_book,
             exchange_cmd::exchange_market,
@@ -525,8 +546,12 @@ pub fn run() {
             rigs::rigs,
             messages::read_messages,
             messages::media::chat_picture,
+            #[cfg(any(desktop, target_os = "ios"))]
+            messages::media::save_postcard,
             messages::actions::message_action,
             messages::send_text,
+            #[cfg(all(target_os = "macos", feature = "native-walletconnect"))]
+            mac_wallet_link::take_wallet_link,
             read_profile,
             wallet_balances,
             read_solana,
@@ -543,6 +568,10 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { .. } = _event {
                 device::show(_app);
+            }
+            #[cfg(all(target_os = "macos", feature = "native-walletconnect"))]
+            if let tauri::RunEvent::Opened { urls } = _event {
+                mac_wallet_link::opened(_app, urls);
             }
         });
 }

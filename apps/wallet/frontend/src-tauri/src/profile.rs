@@ -2,7 +2,7 @@
 use crate::{Result, activity, money, payments, staking};
 use orien_ledger::{AccountId, Genesis, Kind};
 use orien_net::{
-    client::{Client, Head},
+    client::Client,
     history::MAX_ENTRIES,
     keys::Wallet,
 };
@@ -383,21 +383,17 @@ impl Profile {
     }
 
     pub fn client(&self) -> Client {
-        match Head::load(&self.root.join("genesis.json.head"), &self.genesis) {
-            Some(head) => Client::resume(&self.genesis, head),
-            None => Client::new(&self.genesis),
-        }
+        self.mining_client(&self.root.join("mining.head"))
     }
 
-    // Prefer the newest verified checkpoint, without ever writing to the 1.x cache.
+    // The 1.x checkpoint is read-only. Live and preview builds may also
+    // have a separate mining directory. Never look outside this profile.
     pub fn mining_client(&self, cache: &Path) -> Client {
-        let client = self.client();
-        if let Some(head) = Head::load(cache, &self.genesis)
-            && head.epoch > client.epoch()
-        {
-            return Client::resume(&self.genesis, head);
-        }
-        client
+        Client::cached(
+            &self.genesis,
+            self.root.join("wallet-v2.head"),
+            &[self.root.join("genesis.json.head"), cache.to_owned()],
+        )
     }
 
     // Other balances are requested only while opening the switcher.
@@ -422,10 +418,7 @@ impl Profile {
     }
 
     fn cached_address(root: &Path, address: &str) -> Option<String> {
-        let path = root.join("solana-devnet-addresses-v1").join(address);
-        let raw = fs::read_to_string(path).ok()?;
-        let key = orien_swap::solana::address(raw.trim()).ok()?;
-        orien_swap::solana::is_wallet_key(&key).then(|| orien_swap::solana::text(&key))
+        crate::chains::verified_solana(root, address)
     }
 
     pub fn snapshot(&self, online: bool) -> Result<Snapshot> {

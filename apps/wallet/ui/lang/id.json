@@ -2911,7 +2911,7 @@
       "steps": [
         "Masuk, lalu buka dompet yang ingin Anda tautkan.",
         "Di Beranda, klik <b>Tautkan</b> pada kartu <b>Tautkan</b> di bawah saldo Anda. (Atau klik foto Anda di kanan atas, lalu <b>Edit Profil</b> → <b>Dompet</b>, kemudian <b>Tautkan</b> di samping dompet.)",
-        "Klik <b>Tautkan</b> untuk mengonfirmasi. Ini mengirim kurang dari 0,001 ORN dari dompet tersebut, termasuk biaya.",
+        "Klik <b>Tautkan</b> untuk mengonfirmasi. Penautan gratis. Tidak ada ORN yang dikirim.",
         "Dalam satu menit akan tampil <b>Tertaut</b>."
       ],
       "note": "Menautkan dompet menunjukkan kepada semua orang bahwa dompet ini milik Anda, termasuk saldonya. Ini memungkinkan Anda memposting, menjual, menukar, dan menerima tip."
@@ -3233,8 +3233,8 @@
   "Unlock only": "Buka kunci saja",
   "Unlock & link Solana": "Buka kunci dan tautkan Solana",
   "Your ORN address is linked. You can also show your Solana address on the same public profile.": "Alamat ORN Anda sudah tertaut. Anda juga dapat menampilkan alamat Solana di profil publik yang sama.",
-  "Your ORN and Solana addresses and balances will be public on your profile.": "Alamat ORN dan Solana beserta saldonya akan terlihat di profil publik Anda.",
-  "Less than 0.001 ORN, fee included.": "Kurang dari 0,001 ORN termasuk biaya.",
+  "Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.": "Alamat ORN, Solana, Bitcoin, dan alamat bersama untuk jaringan EVM akan ditampilkan secara publik dengan nama pengguna Anda. Siapa pun dapat melihat saldonya.",
+  "Linking is free. No ORN will be sent.": "Penautan gratis. Tidak ada ORN yang dikirim.",
   "No payment needed.": "Tidak perlu membayar.",
   "Send only SOL or USDC on Solana to this address.": "Kirim hanya SOL atau USDC di Solana ke alamat ini.",
   "Your ORN address is linked to your profile, so your Solana address joins it there.": "Alamat ORN Anda tertaut ke profil Anda, jadi alamat Solana Anda ikut ditambahkan di sana.",

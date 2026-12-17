@@ -1,3 +1,4 @@
+import { CHANGELOG } from '../../../web/src/content/changelog.ts';
 import { readPacks } from './scripts/packs.ts';
 import { typeScale } from './scripts/type-scale.ts';
 import { touchStates } from './scripts/touch-hover.ts';
@@ -7,7 +8,9 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vite';
 
 const ui = resolve(import.meta.dirname, '../ui');
-const banner = '/*! Bottts Neutral by Pablo Stanley · DiceBear\n' +
+const banner = '/*! Jost · ' + readFileSync(resolve(ui, 'fonts/Jost-OFL.txt'), 'utf8') + '*/\n' +
+  '/*! Web3Icons · @web3icons/core 4.0.62 · https://github.com/0xa3k5/web3icons\n' +
+  readFileSync(resolve(ui, 'chains/web3icons/LICENCE'), 'utf8') + '*/\n/*! Bottts Neutral by Pablo Stanley · DiceBear\n' +
   readFileSync(resolve(ui, 'vendor/dicebear/LICENSE'), 'utf8') + '*/\n/*! Emoji Mart data\n' + readFileSync(resolve(ui, 'vendor/emoji-mart-data.LICENSE'), 'utf8') + '*/';
 
 export default defineConfig(({ mode }) => ({
@@ -37,7 +40,10 @@ export default defineConfig(({ mode }) => ({
   ],
   base: './',
   server: { host: '127.0.0.1', fs: { allow: [import.meta.dirname, ui, resolve(import.meta.dirname, '../../../web/src/lib/explorer-data.ts')] } },
-  define: { __ORIEN_PACKS__: JSON.stringify(readPacks()) },
+  define: {
+    __NEXUS_RELEASES__: JSON.stringify(mode === 'phone' ? [] : CHANGELOG.filter(e => !e.unreleased)
+      .slice(0, 12).map(({ date, title }) => ({ date, title }))),
+    __ORIEN_PACKS__: JSON.stringify(readPacks()) },
   build: {
     // Explicitly target the WebViews we support instead of Vite's newer defaults.
     target: ['safari15.2', 'ios16', 'chrome96', 'edge96', 'firefox102'],

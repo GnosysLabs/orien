@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Sign in with Orien · WalletConnect demo</title>
+  <style>
+    * { box-sizing:border-box }
+    body { margin:0; min-height:100svh; display:grid; place-items:center; padding:20px; background:#0e1116; color:#f4f7ff; font:16px/1.5 system-ui,sans-serif }
+    main { max-width:430px; width:100%; background:#191d24; border:1px solid #323945; border-radius:24px; padding:clamp(20px,5vw,34px) }
+    header { display:flex; align-items:center; gap:12px; font-weight:620 }
+    h1 { font-size:clamp(24px,6vw,30px); letter-spacing:-.04em; margin:24px 0 8px }
+    p,footer { color:#b3bfce; margin:0 0 22px }
+    img { display:block; width:min(100%,260px); margin:0 auto 20px; border-radius:14px; background:white }
+    code { display:block; white-space:pre-wrap; overflow-wrap:anywhere; padding:14px; background:#10141b; border-radius:12px; margin-bottom:18px }
+    button { width:100%; font:inherit; font-weight:620; border:0; color:#071521; background:#70b7ff; border-radius:14px; padding:12px; cursor:pointer }
+    button:disabled { opacity:.6; cursor:wait }
+    form { border-top:1px solid #343943; margin-top:20px; padding-top:16px }
+    input { display:block; width:100%; margin:6px 0 14px; border-radius:10px; padding:12px; border:1px solid #454d59; background:#10141b; color:inherit; font:inherit }
+    form p { color:#ffd49e; font-size:14px; margin-bottom:12px }
+    #disconnect { background:transparent; color:#bbcadd; margin-top:6px }
+    footer { font-size:13px; margin:20px 0 0; border-top:1px solid #343943; padding-top:16px }
+    [hidden] { display:none }
+  </style>
+</head>
+<body>
+  <main>
+    <header><svg width="29" height="29" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="none" stroke="#70b7ff" stroke-width="5"/></svg>Orien · WalletConnect demo</header>
+    <h1>Sign in with Orien</h1>
+    <p id="status" role="status">Use Orien Wallet Connect Test. Connect first, then approve a separate sign-in request.</p>
+    <img id="qr" hidden alt="Private WalletConnect pairing code">
+    <code id="account" hidden></code>
+    <button id="connect">Connect Orien Wallet</button>
+    <button id="copy" hidden>Copy connection link</button>
+    <button id="signin" hidden>Sign in</button>
+    <code id="receipt" hidden></code>
+    <form id="payment" autocomplete="off" hidden>
+      <label>Recipient address<input id="to" required pattern="[0-9a-f]{64}" placeholder="64 lowercase hex characters" spellcheck="false" autocapitalize="off"></label>
+      <label>Amount in ORN<input id="amount" required inputmode="decimal" pattern="(0|[1-9][0-9]{0,10})(\.[0-9]{0,8}[1-9])?" title="Use up to 9 decimal places with no trailing fractional zeros" placeholder="e.g. 0.25"></label>
+      <p>Approving in your wallet sends real ORN. Decline to test without sending.</p>
+      <button id="send" type="submit">Request ORN payment</button>
+    </form>
+    <button id="disconnect" hidden>Disconnect</button>
+    <footer>The public wallet release doesn’t support this demo yet. Your browser verifies the proof locally. No payments or server login.</footer>
+  </main>
+  <script type="module" src="./demo.js"></script>
+</body>
+</html>

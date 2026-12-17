@@ -1,6 +1,6 @@
 //! What the marketplace pages ask the server, under /api/market.
 //!
-//! Signing in uses a code sent by email; the server answers with a cookie
+//! Email codes and linked wallet signatures both issue a session cookie
 //! that keeps the browser signed in. Changes need that cookie; reading
 //! listings does not.
 
@@ -426,10 +426,14 @@ impl App {
 }
 
 fn cookie(headers: &HeaderMap) -> Option<String> {
+    named_cookie(headers, COOKIE)
+}
+
+pub(crate) fn named_cookie(headers: &HeaderMap, key: &str) -> Option<String> {
     headers.get_all(header::COOKIE).iter().filter_map(|value| value.to_str().ok()).find_map(|cookies| {
         cookies.split(';').find_map(|pair| {
             let (name, value) = pair.trim().split_once('=')?;
-            (name == COOKIE).then(|| value.to_string())
+            (name == key).then(|| value.to_string())
         })
     })
 }
@@ -555,6 +559,10 @@ pub fn router(app: Arc<App>) -> Router {
                 .layer(axum::extract::DefaultBodyLimit::max(images::MAX_UPLOAD)),
         )
         .route("/api/market/me/wallet", get(wallet).post(link_wallet))
+        .route("/api/market/me/wallet/link/challenge", post(crate::chain_profile::start_link))
+        .route("/api/market/me/wallet/link/confirm", post(crate::chain_profile::confirm_link))
+        .route("/api/market/me/wallet/chains/challenge", post(crate::chain_profile::challenge))
+        .route("/api/market/me/wallet/chains/confirm", post(crate::chain_profile::confirm))
         .route("/api/market/me/wallet/sol-devnet", axum::routing::delete(crate::sol_profile::unlink))
         .route("/api/market/me/wallet/sol-devnet/challenge", post(crate::sol_profile::challenge))
         .route("/api/market/me/wallet/sol-devnet/confirm", post(crate::sol_profile::confirm))
@@ -642,6 +650,8 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/listings/{id}", get(listing).put(edit_listing))
         .route("/api/market/listings/{id}/open", post(open_listing))
         .merge(crate::oidc::routes())
+        .merge(crate::nexus::routes())
+        .merge(crate::wallet_signin::routes())
         .merge(crate::community::routes())
         .merge(crate::social::routes())
         .merge(crate::notices::routes())
@@ -2511,7 +2521,7 @@ struct ProfileSearch {
 async fn search_profiles(State(app): State<Arc<App>>, headers: HeaderMap, Query(search): Query<ProfileSearch>) -> Answer {
     let viewer = app.signed_in(&headers).ok();
     let profiles = app.store.lock().unwrap().search_payable(&search.q, viewer)?;
-    Ok(([(header::CACHE_CONTROL, cache_for(viewer, 30))], Json(json!({ "profiles": profiles }))).into_response())
+    Ok(([(header::CACHE_CONTROL, "private, no-store")], Json(json!({ "profiles": profiles }))).into_response())
 }
 
 /// The public profile of the account whose verified wallet this is. Any

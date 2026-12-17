@@ -1,4 +1,5 @@
-//! Transfers of Circle USDC, on whichever Solana network is given.
+//! Checked transfers of six-decimal SPL stablecoins.
+pub const MAINNET_USDT: &str = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
 use super::*;
 use bitcoin::hashes::{Hash, sha256};
 
@@ -55,11 +56,15 @@ pub(super) fn create_associated(
 }
 
 pub(super) fn accounts(network: &Solana, owner: Pubkey) -> Result<Vec<(Pubkey, u64, bool)>> {
+    token_accounts(network, owner, network.usdc)
+}
+
+fn token_accounts(network: &Solana, owner: Pubkey, mint: &str) -> Result<Vec<(Pubkey, u64, bool)>> {
     let owner = text(&owner);
     let response = network.answers(|rpc| {
         rpc.call(
             "getTokenAccountsByOwner",
-            json!([owner, {"mint":network.usdc}, {"commitment":"confirmed","encoding":"jsonParsed"}]),
+            json!([owner, {"mint":mint}, {"commitment":"confirmed","encoding":"jsonParsed"}]),
             None,
         )
     })?;
@@ -70,7 +75,7 @@ pub(super) fn accounts(network: &Solana, owner: Pubkey) -> Result<Vec<(Pubkey, u
         .map(|row| {
             let info = &row["account"]["data"]["parsed"]["info"];
             anyhow::ensure!(
-                row["account"]["owner"] == TOKEN && info["owner"] == owner && info["mint"] == network.usdc,
+                row["account"]["owner"] == TOKEN && info["owner"] == owner && info["mint"] == mint,
                 "Unexpected USDC account."
             );
             let key = address(
@@ -100,7 +105,15 @@ pub fn transfer(
     recipient: Pubkey,
     requested: Option<u64>,
 ) -> Result<Transfer> {
-    let mut sources = accounts(network, payer)?;
+    transfer_token(network, payer, recipient, requested, network.usdc)
+}
+
+pub fn transfer_usdt(network: &Solana, payer: Pubkey, recipient: Pubkey, requested: Option<u64>) -> Result<Transfer> {
+    transfer_token(network, payer, recipient, requested, MAINNET_USDT)
+}
+
+fn transfer_token(network: &Solana, payer: Pubkey, recipient: Pubkey, requested: Option<u64>, mint: &str) -> Result<Transfer> {
+    let mut sources = token_accounts(network, payer, mint)?;
     let mut balance = 0_u64;
     let mut spendable = 0_u64;
     for &(_, units, available) in &sources {
@@ -116,7 +129,7 @@ pub fn transfer(
         amount > 0 && amount <= spendable,
         "You don’t have enough spendable USDC."
     );
-    let mint = address(network.usdc)?;
+    let mint = address(mint)?;
     let token = address(TOKEN)?;
     let program = address(ASSOCIATED)?;
     let destination = associated(recipient, mint, token, program)?;
@@ -158,7 +171,7 @@ pub fn transfer(
             continue;
         }
         let part = remaining.min(units);
-        // SPL Token TransferChecked, using Circle USDC’s six decimal places.
+        // SPL Token TransferChecked, using six decimal places.
         instructions.push(Instruction {
             program: token,
             accounts: vec![

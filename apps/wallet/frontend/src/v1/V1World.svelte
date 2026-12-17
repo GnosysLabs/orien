@@ -1,0 +1,78 @@
+<script lang="ts">
+  import { onDestroy, untrack } from 'svelte';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import { Display, setDisplay } from '../preferences.svelte.ts';
+  import { setupRobots } from '../services/robots.ts';
+  import Orienverse from '../features/orienverse/Orienverse.svelte';
+  import type { PhoneVillage } from '../features/orienverse/phone.ts';
+
+  let { viewer, language, ios, current, invoke, signIn, adopt, close, sendId }: {
+    viewer: number; language: string; ios: boolean; current: () => boolean;
+    invoke: (cmd: string, args: object) => Promise<any>;
+    signIn: () => void; adopt: () => void; close: () => void; sendId: () => string;
+  } = $props();
+  const { t } = setDisplay(new Display({ language: untrack(() => language) }));
+  onDestroy(setupRobots());
+  let view: Orienverse;
+  let alive = true;
+  onDestroy(() => { alive = false; });
+  function guard() {
+    if (!alive || !current()) throw 'account-changed';
+  }
+  async function request(cmd: string, args: object) {
+    guard();
+    try {
+      const reply = await invoke(cmd, args);
+      guard();
+      return reply;
+    } catch (err) {
+      if (/sign in|signin|signed-out/i.test(String(err))) throw 'signed-out';
+      throw err;
+    }
+  }
+  const call = (path: string, body?: object) => request('market_call', { method: body ? 'POST' : 'GET', path, body: body ?? null });
+  // A lost reply can leave a successful chat send looking retryable.
+  let pending: { name: string; body: string; id: string } | undefined;
+  const legacy: PhoneVillage = {
+    get shareSheet() { return ios; },
+    help: (district, project, day) => call('/pets/world/help', { district, project, day }),
+    save: png => request('save_postcard', { png }),
+    check: async to => (await call(to === 'chat' ? '/room/messages?limit=1' : '/community/board')).you,
+    upload: async png => (await request('upload_postcard', { viewer, png })).name,
+    async post(to, body, name) {
+      if (to === 'chat' && (pending?.name !== name || pending.body !== body)) {
+        pending = { name, body, id: sendId() };
+      }
+      const reply = await call(to === 'chat' ? '/room/messages' : '/community/posts',
+        { body, pictures: [name], ...(to === 'chat' ? { client_id: pending?.id } : {}) });
+      if (!reply?.id) throw 'unconfirmed';
+      if (to === 'chat') pending = undefined;
+    }
+  };
+  export function back() { view?.back(); }
+</script>
+
+<div class="v1-shop village">
+  <Orienverse bind:this={view} {viewer} {legacy} {signIn} {adopt} exit={close}
+    picture={name => request('market_image', {name})}
+    read={(_, district) => call('/pets/world' + (district === undefined ? '' : '?district='+district))}>
+    {#snippet menu()}
+      <button class="return" aria-label={t('Back')} onclick={back}><ChevronLeft size={22}/></button>
+    {/snippet}
+  </Orienverse>
+</div>
+
+<style>
+  .village {
+    position:fixed; inset:0; z-index:10000; isolation:isolate; background:var(--ground); color:var(--ink);
+    padding:var(--safe-top) var(--safe-right) 0 var(--safe-left);
+    --background:var(--ground); --panel:var(--surface); --stroke:var(--line); --quiet:var(--faint);
+    --muted:var(--faint); --divider:var(--line); --selected:var(--surface-hover);
+  }
+  .return { display:grid; place-items:center; min-width:44px; min-height:44px; }
+  .village :global(.verse > header) { height:auto; margin:0; padding:0 12px 0 0; }
+  .village :global(.verse > main) { margin:0; padding:0; height:auto; min-height:0; width:100%; }
+  .village :global(.studio header) { height:auto; margin:0; padding:0; }
+  .village :global(.verse .layer) { padding-inline:var(--safe-left) var(--safe-right); }
+  .village :global(.verse .frame.bare) { max-height:calc(100% - var(--safe-top) - 8px); }
+</style>

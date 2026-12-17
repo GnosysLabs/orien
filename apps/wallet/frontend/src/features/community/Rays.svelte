@@ -139,7 +139,7 @@
   {#each rows as entry, i (entry.type + entry.row.id)}
     {@const date = entry.date}
     {#if date.toDateString() !== rows[i - 1]?.date.toDateString()}
-      <h3 class="day">{day(date)}</h3>
+      <h3 class="day" data-sticky-header="rail">{day(date)}</h3>
     {/if}
     {#if entry.type === 'event'}
       {@const row = entry.row}
@@ -228,8 +228,7 @@
   section { margin-inline: calc(var(--gutter) * -1); padding: 18px var(--gutter); border-bottom: 1px solid var(--divider); }
   section p { margin-top: 6px; font-size: 13px; line-height: 1.5; color: var(--quiet); }
   section p + h3 { margin-top: 15px; }
-  .history .day { position: sticky; top: 0; z-index: 1; background: var(--rail);
-    margin-inline: calc(var(--gutter) * -1); padding: 16px var(--gutter) 6px;
+  .history .day { margin-inline: calc(var(--gutter) * -1); padding: 16px var(--gutter) 6px;
     font-size: 12px; font-weight: 550; color: var(--dim); }
   .event { gap: 12px; padding: 9px 0; }
   .symbol { width: 36px; height: 36px; flex: none; display: grid; place-items: center; background: var(--surface); border-radius: 50%; }

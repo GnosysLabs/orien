@@ -3,7 +3,6 @@
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
   import Layers from '@lucide/svelte/icons/layers';
   import Pickaxe from '@lucide/svelte/icons/pickaxe';
-  import type { Unit } from '../../services/wallet.ts';
   import { formatAmount } from '../../services/amount.ts';
   import { display } from '../../preferences.svelte.ts';
   import Avatar from '../messages/Avatar.svelte';
@@ -12,7 +11,7 @@
   import { describe, displayedAmount, shortName, type Row } from './activity.ts';
 
   let { entry, clock, unit, selected, select }: {
-    entry: Row; clock: Intl.DateTimeFormat; unit: Unit;
+    entry: Row; clock: Intl.DateTimeFormat; unit: string;
     selected: boolean; select: (entry: Row) => void;
   } = $props();
   const view = display();

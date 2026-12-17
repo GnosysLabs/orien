@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Dashboard from '@lucide/svelte/icons/layout-dashboard';
   import BookUser from '@lucide/svelte/icons/book-user';
   import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
   import Wallet from '@lucide/svelte/icons/wallet';
@@ -9,9 +10,11 @@
   import { hashrate } from '../../services/explorer.ts';
   import ShieldUser from '@lucide/svelte/icons/shield-user';
   import Telescope from '@lucide/svelte/icons/telescope';
+  import ConnectMark from '../walletconnect/Mark.svelte';
   import Message from '@lucide/svelte/icons/message-circle';
   import Users from '@lucide/svelte/icons/users-round';
   import Blocks from '@lucide/svelte/icons/blocks';
+  import Planet from '../orienverse/Planet.svelte';
   import Settings from '@lucide/svelte/icons/settings';
   import PanelLeft from '@lucide/svelte/icons/panel-left';
   import Chevrons from '@lucide/svelte/icons/chevrons-up-down';
@@ -21,7 +24,8 @@
   import { display } from '../../preferences.svelte.ts';
   import type { Destination } from './panels.ts';
 
-  let { snapshot, slim, panel, open, close, reset, controls, miner, messagesUnread = false }: {
+  let { connect, snapshot, slim, panel, open, close, reset, controls, miner, messagesUnread = false }: {
+    connect?: () => void;
     miner?: MiningSession;
     messagesUnread?: boolean;
     snapshot: Snapshot; controls?: WalletControls; slim: boolean; panel: Destination | null; open: (panel: Destination) => void;
@@ -50,9 +54,9 @@
     if (focus) trigger?.focus({ preventScroll: true });
   }
   const groups = [
-    { title: null, links: [['Wallet', Wallet], ['Contacts', BookUser], ['Exchange', ArrowLeftRight]] },
+    { title: null, links: [['Wallet', Wallet], ['Nexus', Dashboard], ['Contacts', BookUser], ['Exchange', ArrowLeftRight]] },
     { title: 'Network', links: [['Mining', Pickaxe], ['Staking', ShieldUser], ['Explorer', Telescope]] },
-    { title: 'Social', links: [['Messages', Message], ['Community', Users], ['Apps', Blocks]] },
+    { title: 'Social', links: [['Messages', Message], ['Community', Users], ['Orienverse', Planet], ['Apps', Blocks]] },
   ] as const;
 </script>
 
@@ -73,25 +77,27 @@
   {#if expanded && controls && canSwitch && trigger}
     <WalletMenu {snapshot} {controls} {trigger} {slim} close={closeMenu}/>
   {/if}
-  <div class="sections" class:artwork={view.showsArtwork()}>
+  <div class="sections">
     <div class="links">
       {#each groups as group}
         {#if group.title}
           {#if slim}<hr/>{:else}<h2>{t(group.title)}</h2>{/if}
         {/if}
         {#each group.links as [label, Icon]}
+          {@const caption = label === 'Nexus' ? label : t(label)}
           {@const future = (label === 'Community' && !controls?.community) || (label === 'Exchange' && !controls?.exchanges)
+            || (label === 'Orienverse' && !controls?.messages?.world)
             || (label === 'Staking' && !controls?.staking) || (label === 'Apps' && !controls?.apps)}
           {@const current = label === panel || (label === 'Wallet' && (!panel || panel === 'Payment details'))}
           {@const unread = label === 'Messages' && messagesUnread}
           <div class:quick={label === 'Mining' && !!quick}>
             <button class="link" class:current class:unread class:mining={label === 'Mining' && !!miner?.active && !settings.hidden} aria-current={current ? 'page' : undefined}
-              aria-label={unread ? t(label) + ' · ' + t('Unread') : slim ? t(label) : undefined} disabled={future}
-              title={slim ? t(label) : future ? t('Not available') : undefined}
+              aria-label={unread ? caption + ' · ' + t('Unread') : slim ? caption : undefined} disabled={future}
+              title={slim ? caption : future ? t('Not available') : undefined}
               onclick={() => { if (label === 'Wallet') reset(); else if (!future) open(label); }}>
               <Icon size={slim ? 18 : 16}/>
               {#if !slim}
-                <span>{t(label)}</span>
+                <span>{caption}</span>
                 {#if label === 'Mining' && rate && !settings.hidden}
                   <small title={rate}>{rate}</small>
                 {/if}
@@ -105,6 +111,13 @@
             {/if}
           </div>
         {/each}
+        {#if group.title === 'Network'}
+          <button class="link" aria-label="WalletConnect" title="WalletConnect" class:current={panel === 'WalletConnect'}
+            aria-current={panel === 'WalletConnect' ? 'page' : undefined}
+            disabled={!connect} onclick={connect}>
+            <ConnectMark size={slim ? 19 : 17}/>{#if !slim}<span>WalletConnect</span>{/if}
+          </button>
+        {/if}
       {/each}
     </div>
   </div>
@@ -127,14 +140,6 @@
   .rail-head { height: 50px; display: flex; align-items: center; justify-content: end; padding: 0 13px; flex: none; }
   .sections { flex: 1; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; }
   .links { flex: none; }
-  /* Let the scene shrink to the exact space left by navigation, even in the icon rail. */
-  .sections.artwork::after {
-    content: ''; flex: 1; max-height: 260px; margin-top: auto; pointer-events: none;
-    background: var(--scene, none) center / cover no-repeat;
-    -webkit-mask-image: linear-gradient(transparent, #000 21%, #000 76%, transparent);
-    mask-image: linear-gradient(transparent, #000 21%, #000 76%, transparent);
-  }
-  .slim .sections::after { max-height: 190px; }
   .link, .wallet, .connection { display: flex; align-items: center; text-align: left; gap: 10px; color: var(--dim); flex: none; }
   .wallet { margin: 11px 14px 15px; padding: 6px; border-radius: 5px; }
   strong { flex: 1; color: var(--ink); font-size: 14px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -201,6 +206,19 @@
   .slim .connection::after { left: 68px; }
   .slim button:hover::after { visibility: visible; transition: visibility 0s .3s; }
   .slim button:focus-visible::after { visibility: visible; }
-  @media (min-height: 560px) { .slim .sections { overflow: visible; } }
+  @media (max-height: 736px) {
+    h2 { margin-top: 12px; margin-bottom: 5px; }
+    .rail-head { height: 42px; }
+    .link { min-height: 30px; }
+    .wallet { margin-block: 5px 9px; }
+    .connection { margin-top: 4px; min-height: 40px; }
+  }
+  @media (max-height: 650px) {
+    .slim .link { height: 32px; min-height: 32px; margin-block: 2px; }
+    .slim .wallet { margin-block: 6px; }
+    hr { margin-block: 6px; }
+    h2 { margin-block: 8px 3px; }
+  }
+  @media (min-height: 600px) { .slim .sections { overflow: visible; } }
   @media (max-width: 740px) { .link { min-height: 42px; } }
 </style>

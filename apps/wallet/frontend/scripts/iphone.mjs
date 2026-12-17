@@ -15,7 +15,7 @@
 //
 // Build the real app, install it, or upload it to TestFlight only on the
 // person's go.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -94,3 +94,9 @@ if (test) {
 } else {
   console.log(built);
 }
+
+const trim = spawnSync('python3', [
+  fileURLToPath(new URL('./trim-cargo-cache.py', import.meta.url)),
+  '--apply', '--keep-gib', '6',
+], { stdio: 'inherit' });
+if (trim.error || trim.status !== 0) console.warn('Could not trim the local Cargo cache.');

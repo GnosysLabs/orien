@@ -2093,7 +2093,7 @@ pub fn approve_open(env: &Env, owner: &str, wallet_file: &Path, offer: i64, pass
     let mine = fetch_mine(env.market)?;
     let items = mine.as_array().cloned().unwrap_or_default();
     if let Some((_, orn)) = own_open(&items, owner).find(|(id, _)| *id == offer) {
-        approval::approve(env.dir, offer, orn, wallet_file, password)?;
+        approval::approve_interactive(env.dir, offer, orn, wallet_file, password)?;
     }
     // A take of this wallet's whose approval wasn't kept: kept now, so the
     // steps pay it.
@@ -2101,7 +2101,7 @@ pub fn approve_open(env: &Env, owner: &str, wallet_file: &Path, offer: i64, pass
         Ok(lists.links.links.iter().find(|l| l.offer == offer && l.owner == owner && !l.selling && !l.finished && l.taken.is_some()).map(|l| l.orn))
     })?;
     if let Some(orn) = take {
-        approval::approve(env.dir, offer, orn, wallet_file, password)?;
+        approval::approve_interactive(env.dir, offer, orn, wallet_file, password)?;
     }
     Ok(())
 }

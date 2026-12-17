@@ -1,3 +1,4 @@
+import type { PortfolioClient } from './portfolio.ts';
 import type { AppsClient } from './apps.ts';
 import type { CommunityClient } from './community.ts';
 import type { Messenger } from './messages.ts';
@@ -43,6 +44,7 @@ export type Unit = 'ORN' | 'SOL' | 'USDC';
 export interface Asset {
   unit: Unit;
   incomplete?: boolean;
+  next?: string | null;
   /** Still being read: show a loader, not old or empty activity. */
   loading?: boolean;
   notice?: string;
@@ -67,6 +69,7 @@ export interface Exchange {
 }
 
 export interface WalletControls {
+  portfolio?: PortfolioClient;
   exchanges?: {
     list(): Promise<Exchange[]>;
     open(id: string): Promise<void>;

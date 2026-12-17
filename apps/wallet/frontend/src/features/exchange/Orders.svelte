@@ -57,7 +57,7 @@
 </script>
 
 <section aria-label={t('Your orders')}>
-  <nav class="kinds">
+  <nav class="kinds" data-sticky-header>
     {#each tabs as item (item.id)}
       <button type="button" aria-pressed={tab === item.id} onclick={() => tab = item.id}>{item.label}{#if item.count}<sup>{item.count}</sup>{/if}</button>
     {/each}
@@ -116,7 +116,7 @@
 
 <style>
   section { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow-y: auto; font-size: 13px; font-variant-numeric: tabular-nums; }
-  .kinds { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 25px; flex: none; padding: 0 var(--gx); background: var(--background); border-bottom: 1px solid var(--stroke); color: var(--dim); }
+  .kinds { display: flex; align-items: center; gap: 25px; flex: none; padding: 0 var(--gx); border-bottom: 1px solid var(--stroke); color: var(--dim); }
   .kinds button { position: relative; min-height: 42px; font-weight: 490; }
   .kinds button:hover, .kinds button[aria-pressed=true] { color: var(--ink); }
   .kinds button[aria-pressed=true]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); }

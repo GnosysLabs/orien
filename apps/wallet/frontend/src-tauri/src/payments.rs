@@ -1,7 +1,7 @@
 //! Wallet 2.0 ORN payments. A review is bound to one account and order number.
 //! Never treat a request to finish a payment as permission to sign a new one.
 use crate::{
-    activity, authenticate, biometric, check_session, contacts, messages, money,
+    activity, authenticate, check_session, contacts, messages, money,
     payment_auth::{self, Remember},
     profile::{GENESIS, Profile},
     send,
@@ -9,9 +9,15 @@ use crate::{
 use orien_ledger::{AccountId, FEES, FORFEITED, Kind, MINT, REWARDS, SignedOrder};
 use orien_net::{
     client::{AccountStatus, Client, Unfinished},
-    keys::{OpenError, Wallet},
+    keys::Wallet,
     unlock::{Signing, session_path},
 };
+#[cfg(not(target_os = "macos"))]
+use orien_net::keys::OpenError;
+#[cfg(not(target_os = "macos"))]
+use crate::biometric;
+#[cfg(target_os = "macos")]
+pub(crate) mod mac;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
@@ -341,8 +347,8 @@ pub(crate) fn record(profile: &Profile, owner: &str, sent: &send::Sent, referenc
     present()
 }
 
-// Callers authenticate the exact action before opening the wallet. Passwords
-// and the choice to remember one stay in native controls, including in Live.
+// On Mac the native password dialog itself can approve the exact action.
+// Keep passwords and enrollment in native controls, including in Live.
 pub(crate) fn open_wallet(
     app: &AppHandle,
     generation: u64,
@@ -357,6 +363,7 @@ pub(crate) fn open_wallet(
 /// then the device's (ORN enrollment), then 1.x's biometric entry. An empty
 /// entry from a closer source is an opt-out and hides the farther ones; it
 /// resolves to none. Pure, so the order is tested.
+#[cfg(any(test, not(target_os = "macos")))]
 pub(crate) fn resolve_password(
     typed: Option<Zeroizing<String>>,
     session: Option<Zeroizing<String>>,
@@ -372,6 +379,7 @@ pub(crate) fn resolve_password(
 
 /// Reads every place a remembered wallet password can live, in the order an
 /// ORN payment uses. `devices` is false for actions that keep the old policy.
+#[cfg(not(target_os = "macos"))]
 pub(crate) fn password_sources(
     app: &AppHandle,
     generation: u64,
@@ -400,7 +408,7 @@ pub(crate) fn password_sources(
     } else {
         None
     };
-    let biometric = (biometric::enabled(&profile.file))
+    let biometric = (session.is_none() && device.is_none() && biometric::enabled(&profile.file))
         .then(|| biometric::kept_password(&profile.file).map(Zeroizing::new))
         .flatten();
     Ok(resolve_password(None, session, device, biometric))
@@ -425,6 +433,19 @@ pub(crate) fn keep_password(
 
 type Enrollment = (Remember, Zeroizing<String>);
 
+#[cfg(target_os = "macos")]
+fn unlock(
+    app: &AppHandle,
+    generation: u64,
+    profile: &Profile,
+    prompt: &str,
+    _orn_payment: bool,
+) -> Result<(Wallet, Option<Enrollment>)> {
+    let opened = mac::open(app, generation, profile, prompt, mac::Purpose::Signing)?;
+    Ok((opened.wallet, None))
+}
+
+#[cfg(not(target_os = "macos"))]
 fn unlock(
     app: &AppHandle,
     generation: u64,
@@ -435,7 +456,7 @@ fn unlock(
     check_session(app.clone(), generation)?;
     let owner = profile.address.to_string();
     // Only the reviewed ORN path may use its own enrollment. Other actions
-    // retain the previous password policy, including legacy Mac opt-ins.
+    // retain the previous password policy.
     if orn_payment {
         crate::session(app).check_payment(generation, &owner)?;
     }
@@ -495,26 +516,60 @@ pub(crate) fn manage_approval(
     } else {
         "stop remembering"
     };
-    authenticate(&format!(
-        "{action} the wallet password on this computer for ORN payments from {owner}"
-    ))
-    .map_err(|_| "Cancelled.")?;
-    check()?;
+    let purpose = if cfg!(target_os = "macos") { "Touch ID approvals" } else { "ORN payments" };
+    let confirm = || -> Result<()> {
+        authenticate(&format!(
+            "{action} the wallet password on this computer for {purpose} from {owner}"
+        ))
+        .map_err(|_| "Cancelled.")?;
+        check()
+    };
+    if !enabled || !cfg!(target_os = "macos") {
+        confirm()?;
+    }
     if !enabled {
         #[cfg(windows)]
         crate::session(app).payment_unlock.clear();
-        return payment_auth::disable(app, &owner, &profile.file)
-            .then_some(())
+        #[cfg(target_os = "macos")]
+        let removed = payment_auth::touch_id::forget(&owner, &profile.file)
+            && payment_auth::forget(app, &owner, &profile.file);
+        #[cfg(not(target_os = "macos"))]
+        let removed = payment_auth::disable(app, &owner, &profile.file);
+        return removed.then_some(())
             .ok_or_else(|| "Could not remove the saved wallet password.".into());
     }
-    let detail = if cfg!(windows) {
-        "Enter your wallet password once to remember it on this computer for ORN payments."
-    } else {
-        "Enter your wallet password once to save it in Keychain. You’ll still approve each ORN payment with your Mac."
+    #[cfg(target_os = "macos")]
+    let confirm_touch = || -> Result<()> {
+        if !payment_auth::touch_id::approve(&format!(
+            "enable Touch ID for payments, sign-ins and other signatures from {owner}"
+        )).map_err(|_| "Cancelled.")? {
+            return Err("Set up Touch ID on this Mac first.".into());
+        }
+        check()
     };
-    let password = Zeroizing::new(
-        crate::device::wallet_password(app, detail.into()).map_err(|_| "Cancelled.")?,
-    );
+    #[cfg(target_os = "macos")]
+    let legacy = crate::biometric::enabled(&profile.file);
+    #[cfg(target_os = "macos")]
+    let password = if legacy {
+        // Some 1.x wallets use a generated password that nobody has seen.
+        // Import it only after explicit enrollment and a fresh Touch ID check.
+        confirm_touch()?;
+        Zeroizing::new(crate::biometric::kept_password(&profile.file)
+            .ok_or("Could not read this wallet’s original Keychain password.")?)
+    } else {
+        Zeroizing::new(crate::device::wallet_password(app,
+            "Enter your wallet password once to save it in Keychain. Use Touch ID for payments, swaps, staking, sign-ins, profile links and other signatures.".into(),
+        ).map_err(|_| "Cancelled.")?)
+    };
+    #[cfg(not(target_os = "macos"))]
+    let password = {
+        let detail = if cfg!(windows) {
+            "Enter your wallet password once to remember it on this computer for ORN payments."
+        } else {
+            "Enter your wallet password once to save it in Keychain. You’ll still approve each ORN payment with your Mac."
+        };
+        Zeroizing::new(crate::device::wallet_password(app, detail.into()).map_err(|_| "Cancelled.")?)
+    };
     check()?;
     let wallet = Wallet::open(&profile.file, Some(&password))
         .map_err(|_| "Could not unlock this wallet. Check your password.")?;
@@ -526,7 +581,16 @@ pub(crate) fn manage_approval(
     }
     drop(wallet);
     check()?;
-    if !payment_auth::save(app, &owner, &profile.file, &password) {
+    #[cfg(target_os = "macos")]
+    let saved = {
+        if !legacy {
+            confirm_touch()?;
+        }
+        payment_auth::touch_id::save(app, &owner, &profile.file, &password)
+    };
+    #[cfg(not(target_os = "macos"))]
+    let saved = payment_auth::save(app, &owner, &profile.file, &password);
+    if !saved {
         return Err("Could not save the wallet password on this computer.".into());
     }
     #[cfg(windows)]
@@ -631,7 +695,37 @@ pub(crate) fn payment_names(
     (approval_label(from, sender), approval_label(to, recipient))
 }
 
+#[cfg(feature = "native-walletconnect")]
+pub(crate) fn walletconnect_payment(
+    app: &AppHandle,
+    generation: u64,
+    owner: &str,
+    payment: &crate::chains::OrnPayment,
+) -> Result<()> {
+    let review = Review {
+        to: payment.to.to_string(),
+        amount: money::show(payment.amount.into()),
+        fee: money::show(payment.fee.into()),
+        sequence: payment.sequence.to_string(),
+        balance: Some(money::show(payment.balance)),
+        resume: None,
+    };
+    submit_checked(app.clone(), generation, owner.into(), review, Some(payment.origin()), || payment.check())?;
+    Ok(())
+}
+
 pub(crate) fn submit(task: AppHandle, generation: u64, owner: String, review: Review) -> Result<Receipt> {
+    submit_checked(task, generation, owner, review, None, || Ok(()))
+}
+
+fn submit_checked(
+    task: AppHandle,
+    generation: u64,
+    owner: String,
+    review: Review,
+    origin: Option<&str>,
+    check_request: impl Fn() -> Result<()>,
+) -> Result<Receipt> {
     crate::session(&task).check_payment(generation, &owner)?;
     let profile = current(&task, generation, &owner)?;
     payment_available(&profile.file)?;
@@ -653,6 +747,12 @@ pub(crate) fn submit(task: AppHandle, generation: u64, owner: String, review: Re
         "{action} {} ORN from {sender} to {recipient} with a fee of {} ORN",
         review.amount, review.fee
     );
+    let prompt = match origin {
+        Some(site) => format!("{prompt} at the request of {site}"),
+        None => prompt,
+    };
+    check_request()?;
+    #[cfg(not(target_os = "macos"))]
     authenticate(&prompt).map_err(|_| "Payment approval cancelled.")?;
     // The native Windows password field has a short caption. Authentication
     // above identifies the validated order even for unsealed wallets.
@@ -667,6 +767,9 @@ pub(crate) fn submit(task: AppHandle, generation: u64, owner: String, review: Re
     let opened = modified()?;
 
     let (wallet, enrollment) = unlock(&task, generation, &profile, &prompt, true)?;
+    if wallet.address() != profile.address {
+        return Err(CHANGED.into());
+    }
     let mut signing = Signing::Here(wallet);
     let client = profile.client();
     let sent = send::send_order_checked(
@@ -678,6 +781,7 @@ pub(crate) fn submit(task: AppHandle, generation: u64, owner: String, review: Re
         amount,
         Some(review.sequence.parse().map_err(|_| CHANGED)?),
         |status, pending| {
+            check_request()?;
             review.check(status, pending)?;
             if current(&task, generation, &owner)?.file != profile.file || opened != modified()? {
                 return Err(CHANGED.into());
@@ -970,12 +1074,7 @@ pub struct Recipient {
 }
 
 #[tauri::command]
-pub async fn find_recipients(
-    app: AppHandle,
-    generation: u64,
-    term: String,
-    solana: Option<bool>,
-) -> Result<Vec<Recipient>> {
+pub async fn payment_profiles(app: AppHandle, generation: u64, term: String) -> Result<serde_json::Value> {
     check_session(app.clone(), generation)?;
     if !(2..=20).contains(&term.len())
         || !term.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
@@ -983,7 +1082,7 @@ pub async fn find_recipients(
         return Err("invalid".into());
     }
     let login = messages::login(&app)?;
-    let results = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<Recipient>> {
+    let results = tauri::async_runtime::spawn_blocking(move || -> Result<serde_json::Value> {
         let agent = ureq::AgentBuilder::new()
             .redirects(0)
             .timeout(Duration::from_secs(10))
@@ -995,50 +1094,62 @@ pub async fn find_recipients(
             get = get.set("Cookie", &format!("orien_market={cookie}"));
         }
         let response = get.call().map_err(|_| "unavailable")?;
-        let body: serde_json::Value =
+        let mut body: serde_json::Value =
             serde_json::from_reader(response.into_reader().take(512 * 1024))
                 .map_err(|_| "unavailable")?;
-        let mut results = Vec::new();
-        for profile in body["profiles"].as_array().ok_or("unavailable")? {
-            let Some(person) = profile["name"].as_str() else {
-                continue;
-            };
-            for wallet in profile["wallets"].as_array().into_iter().flatten() {
-                // Only select the verified address for this rail. The same
-                // case-sensitive Solana wallet receives both SOL and USDC.
-                let address = if solana.unwrap_or(false) {
-                    wallet["solana_devnet"]
-                        .as_str()
-                        .filter(|s| {
-                            orien_swap::solana::address(s)
-                                .is_ok_and(|key| orien_swap::solana::is_wallet_key(&key))
-                        })
-                        .map(str::to_owned)
-                } else {
-                    wallet["address"]
-                        .as_str()
-                        .filter(|a| contacts::is_orien(a))
-                        .map(str::to_ascii_lowercase)
-                };
-                let Some(address) = address else { continue };
-                let name = wallet["name"]
-                    .as_str()
-                    .filter(|s| !s.is_empty())
-                    .map_or_else(|| person.to_owned(), |w| format!("{person} · {w}"));
-                results.push(Recipient {
-                    name,
-                    address,
-                    picture: profile["picture"].as_str().map(str::to_owned),
-                });
-            }
+        if !body["profiles"].is_array() {
+            return Err("unavailable".into());
         }
-        Ok(results)
-    })
-    .await
-    .map_err(|_| "unavailable")?;
+        Ok(body["profiles"].take())
+    }).await.map_err(|_| "unavailable")??;
+    check_session(app, generation)?;
+    Ok(results)
+}
+
+#[tauri::command]
+pub async fn find_recipients(
+    app: AppHandle,
+    generation: u64,
+    term: String,
+    solana: Option<bool>,
+) -> Result<Vec<Recipient>> {
+    let profiles = payment_profiles(app.clone(), generation, term).await?;
+    let mut results = Vec::new();
+    for profile in profiles.as_array().ok_or("unavailable")? {
+        let Some(person) = profile["name"].as_str() else {
+            continue;
+        };
+        for wallet in profile["wallets"].as_array().into_iter().flatten() {
+            // Only select the verified address for this rail. The same
+            // case-sensitive Solana wallet receives both SOL and USDC.
+            let address = if solana.unwrap_or(false) {
+                wallet["solana_devnet"]
+                    .as_str()
+                    .filter(|s| {
+                        orien_swap::solana::address(s)
+                            .is_ok_and(|key| orien_swap::solana::is_wallet_key(&key))
+                    })
+                    .map(str::to_owned)
+            } else {
+                wallet["address"]
+                    .as_str()
+                    .filter(|a| contacts::is_orien(a))
+                    .map(str::to_ascii_lowercase)
+            };
+            let Some(address) = address else { continue };
+            let name = wallet["name"]
+                .as_str()
+                .filter(|s| !s.is_empty())
+                .map_or_else(|| person.to_owned(), |w| format!("{person} · {w}"));
+            results.push(Recipient {
+                name,
+                address,
+                picture: profile["picture"].as_str().map(str::to_owned),
+            });
+        }
+    }
     let mut state = crate::session(&app);
     state.check(generation)?;
-    let results = results?;
     for recipient in &results {
         state
             .payment_names

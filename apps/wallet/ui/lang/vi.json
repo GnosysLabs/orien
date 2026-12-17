@@ -2911,7 +2911,7 @@
       "steps": [
         "Đăng nhập và mở ví bạn muốn liên kết.",
         "Ở Trang chủ, nhấn <b>Liên kết</b> trên thẻ <b>Liên kết</b> ngay dưới số dư của bạn. (Hoặc nhấn vào ảnh đại diện ở góc trên bên phải, chọn <b>Chỉnh sửa hồ sơ</b> → <b>Các ví</b>, rồi nhấn <b>Liên kết</b> bên cạnh ví.)",
-        "Nhấn <b>Liên kết</b> để xác nhận. Thao tác này gửi ít hơn 0,001 ORN từ ví đó, đã bao gồm phí.",
+        "Nhấn <b>Liên kết</b> để xác nhận. Liên kết miễn phí. Không có ORN nào được gửi.",
         "Trong vòng một phút sẽ hiển thị <b>Đã liên kết</b>."
       ],
       "note": "Việc liên kết cho mọi người thấy ví này là của bạn, bao gồm cả số dư. Nó cho phép bạn đăng bài, bán hàng, hoán đổi và nhận tiền tip."
@@ -3233,8 +3233,8 @@
   "Unlock only": "Chỉ mở khóa",
   "Unlock & link Solana": "Mở khóa và liên kết Solana",
   "Your ORN address is linked. You can also show your Solana address on the same public profile.": "Địa chỉ ORN của bạn đã được liên kết. Bạn cũng có thể hiển thị địa chỉ Solana trên cùng hồ sơ công khai.",
-  "Your ORN and Solana addresses and balances will be public on your profile.": "Địa chỉ ORN và Solana cùng số dư của bạn sẽ hiển thị công khai trên hồ sơ.",
-  "Less than 0.001 ORN, fee included.": "Dưới 0,001 ORN, đã gồm phí.",
+  "Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.": "Địa chỉ ORN, Solana, Bitcoin và địa chỉ dùng chung cho các mạng EVM sẽ được công khai cùng tên người dùng của bạn. Bất kỳ ai cũng có thể xem số dư.",
+  "Linking is free. No ORN will be sent.": "Liên kết miễn phí. Không có ORN nào được gửi.",
   "No payment needed.": "Không cần thanh toán.",
   "Send only SOL or USDC on Solana to this address.": "Chỉ gửi SOL hoặc USDC trên Solana đến địa chỉ này.",
   "Your ORN address is linked to your profile, so your Solana address joins it there.": "Địa chỉ ORN của bạn đã liên kết với hồ sơ, nên địa chỉ Solana cũng được thêm vào đó.",

@@ -116,7 +116,7 @@
       <CopyButton text={receipt.signature} label={t('Copy')}/></div>
     {#if openLink}<button class="link" onclick={explore}>{t('View transaction ↗')}</button>{/if}
   {:else if setup}
-    <p>{t('Unlock once to remember this wallet’s public Solana address.')}</p>
+    <p>Unlock once to verify your receiving addresses on this device.</p>
   {:else}
     <div class="pairing">
       <span><Mark unit={asset} size={24}/>{asset}</span>

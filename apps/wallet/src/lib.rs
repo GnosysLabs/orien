@@ -18,7 +18,12 @@ mod awake;
 #[cfg(desktop)]
 mod background;
 mod board;
+#[cfg(any(target_os = "ios", target_os = "android"))]
+#[path = "../frontend/src-tauri/src/youtube.rs"]
+mod youtube;
 mod biometric;
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+mod keychain;
 mod browser;
 mod contacts;
 mod haptics;
@@ -152,6 +157,9 @@ mod miniapps {
         Ok(())
     }
 }
+mod chains;
+mod signin_slots;
+mod portfolio;
 mod solana_send;
 
 /// iPhones: no "previous / next / done" bar above the keyboard. Web views
@@ -528,7 +536,7 @@ mod update {
 }
 
 use orien_ledger::AccountId;
-use orien_net::client::{Client, Head};
+use orien_net::client::Client;
 use orien_net::keys::{OpenError, Wallet, load_genesis};
 use orien_net::unlock::Signing;
 use serde::{Deserialize, Serialize};
@@ -809,18 +817,18 @@ fn head_file(genesis: &Path) -> PathBuf {
     PathBuf::from(name)
 }
 
-/// A client caught up with the network's checkpoints, starting from
-/// wherever this computer last followed it to.
-fn connect(genesis_file: &Path) -> Result<Client, String> {
+/// Account reads (including the pre-signing read) already follow the
+/// network. Start those from the cache without an extra round trip.
+fn wallet_client(genesis_file: &Path) -> Result<Client, String> {
     let genesis =
         load_genesis(genesis_file).map_err(|error| format!("could not read the network file: {error}"))?;
-    let client = match Head::load(&head_file(genesis_file), &genesis) {
-        Some(head) => Client::resume(&genesis, head),
-        None => Client::new(&genesis),
-    };
-    if client.follow() > 0 {
-        let _ = client.head().save(&head_file(genesis_file));
-    }
+    Ok(Client::cached(&genesis, head_file(genesis_file), &[]))
+}
+
+/// Operations that need a current committee before any account read.
+fn connect(genesis_file: &Path) -> Result<Client, String> {
+    let client = wallet_client(genesis_file)?;
+    client.follow();
     Ok(client)
 }
 
@@ -832,7 +840,7 @@ fn peek(wallet_file: &Path) -> Result<(AccountId, u64), String> {
 
 fn overview(wallet_file: &Path, genesis_file: &Path) -> Result<(Overview, Client, AccountId), String> {
     let (address, next_seq) = peek(wallet_file)?;
-    let client = connect(genesis_file)?;
+    let client = wallet_client(genesis_file)?;
 
     let status = client.account(&address, next_seq);
     let answered = status.views.iter().flatten().count();
@@ -1007,18 +1015,37 @@ async fn create_wallet(app: AppHandle) -> Result<Vec<String>, String> {
     Ok(words)
 }
 
-/// Remakes a wallet from its 24-word recovery phrase, as `orien wallet
-/// restore` does: the same wallet, address and ORN as on any other computer.
+// Keep the account and phrase together through the two-step add flow.
+// An older host that expects only a string must reject a numbered request.
+#[derive(Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+enum RecoveryInput {
+    Legacy(String),
+    Numbered { phrase: String, account: std::num::NonZeroU32 },
+}
+
+impl RecoveryInput {
+    fn decode(self) -> Result<([u8; 32], u32), String> {
+        let (words, account) = match self {
+            Self::Legacy(words) => (words, 1),
+            Self::Numbered { phrase, account } => (phrase, account.get()),
+        };
+        phrase_check_master(&words).map(|master| (master, account))
+    }
+}
+
+#[derive(Serialize)]
+struct RecoveryBackup {
+    words: Vec<String>,
+    account: u32,
+}
+
 #[tauri::command]
-async fn restore_wallet(app: AppHandle, words: String) -> Result<(), String> {
-    let master = orien_net::phrase::from_words(&words).map_err(|error| {
-        let text = error.to_string();
-        let mut chars = text.chars();
-        chars.next().map(|first| first.to_uppercase().chain(chars).collect::<String>() + ".").unwrap_or(text)
-    })?;
+async fn restore_wallet(app: AppHandle, words: RecoveryInput) -> Result<(), String> {
+    let (master, account) = words.decode()?;
     let dir = folder(&app)?;
     let path = make_home(&dir)?;
-    tauri::async_runtime::spawn_blocking(move || initialize_wallet(&dir, &path, Some(master), 1).map(|_| ()))
+    tauri::async_runtime::spawn_blocking(move || initialize_wallet(&dir, &path, Some(master), account).map(|_| ()))
         .await
         .map_err(|error| error.to_string())??;
     use_shared(&app)
@@ -1027,7 +1054,11 @@ async fn restore_wallet(app: AppHandle, words: String) -> Result<(), String> {
 /// Whether `words` are a whole, valid recovery phrase, said plainly if not.
 #[tauri::command]
 fn phrase_check(words: String) -> Result<(), String> {
-    orien_net::phrase::from_words(&words).map(|_| ()).map_err(|error| {
+    phrase_check_master(&words).map(|_| ())
+}
+
+fn phrase_check_master(words: &str) -> Result<[u8; 32], String> {
+    orien_net::phrase::from_words(words.trim()).map_err(|error| {
         let text = error.to_string();
         let mut chars = text.chars();
         chars.next().map(|first| first.to_uppercase().chain(chars).collect::<String>() + ".").unwrap_or(text)
@@ -1130,15 +1161,16 @@ async fn biometric_enable(app: AppHandle, password: Option<String>) -> Result<()
 /// chooses: through the save window on a computer, or the Files app on an
 /// iPhone. Returns false if they closed it.
 #[tauri::command]
-async fn save_phrase(app: AppHandle, words: Vec<String>) -> Result<bool, String> {
+async fn save_phrase(app: AppHandle, words: Vec<String>, account: Option<std::num::NonZeroU32>) -> Result<bool, String> {
     if words.len() != 24 {
         return Err("There is no recovery phrase to save.".into());
     }
-    let mut text = String::from("Orien Wallet recovery phrase\n\n");
+    let account = account.map_or(1, |n| n.get());
+    let mut text = format!("Orien Wallet recovery phrase\nAccount {account}\n\n");
     for (n, word) in words.iter().enumerate() {
         text.push_str(&format!("{:>2}. {word}\n", n + 1));
     }
-    text.push_str("\nAnyone with these 24 words can spend this wallet's ORN. Keep this file private.\n");
+    text.push_str("\nAnyone with these 24 words can spend funds from all accounts under this phrase. Keep this file private.\n");
     let name = "Orien recovery phrase.txt";
     tauri::async_runtime::spawn_blocking(move || {
         // An iPhone can only hand a finished file to the Files app: written
@@ -1237,12 +1269,11 @@ async fn wallet_balances(app: AppHandle) -> Result<std::collections::BTreeMap<St
     let genesis = genesis_file(&dir)?;
     let addresses: Vec<AccountId> = known_wallets(&dir).iter().filter_map(|w| Wallet::peek(&w.path).ok().map(|(a, _)| a)).collect();
     tauri::async_runtime::spawn_blocking(move || {
-        let client = connect(&genesis)?;
+        let client = wallet_client(&genesis)?;
         let balances = addresses
             .iter()
             .filter_map(|address| client.account(address, 0).spendable.map(|units| (address.to_string(), money::show(units))))
             .collect();
-        let _ = client.head().save(&head_file(&genesis));
         Ok(balances)
     })
     .await
@@ -1297,26 +1328,25 @@ fn wallets_folder(dir: &Path) -> Result<PathBuf, String> {
 /// Adds a wallet: a new one, whose 24 words it returns, or one rebuilt
 /// from `words`. It opens at once. Never overwrites a file.
 #[tauri::command]
-async fn add_wallet(app: AppHandle, name: String, words: Option<String>) -> Result<Vec<String>, String> {
+async fn add_wallet(app: AppHandle, name: String, words: Option<RecoveryInput>) -> Result<Vec<String>, String> {
     let dir = folder(&app)?;
     let name = name.trim().to_string();
     if name.is_empty() || name.chars().count() > 24 {
         return Err("Give the wallet a name of 1 to 24 characters.".into());
     }
-    let master = match words.as_deref().map(str::trim).filter(|w| !w.is_empty()) {
-        Some(words) => Some(orien_net::phrase::from_words(words).map_err(|error| {
-            let text = error.to_string();
-            let mut chars = text.chars();
-            chars.next().map(|first| first.to_uppercase().chain(chars).collect::<String>() + ".").unwrap_or(text)
-        })?),
-        None => None,
+    let (master, account) = match words {
+        Some(input) => {
+            let (master, account) = input.decode()?;
+            (Some(master), account)
+        }
+        None => (None, 1),
     };
     let folder = wallets_folder(&dir)?;
     let path = (1..10_000).map(|n| folder.join(format!("wallet-{n}.wallet"))).find(|p| !p.exists()).ok_or("too many wallets")?;
     let made = path.clone();
     let cache_dir = dir.clone();
     let words = tauri::async_runtime::spawn_blocking(move || {
-        let wallet = initialize_wallet(&cache_dir, &made, master, 1)?;
+        let wallet = initialize_wallet(&cache_dir, &made, master, account)?;
         let words = if master.is_some() { Vec::new() } else {
             wallet.phrase().unwrap_or_default().into_iter().map(str::to_string).collect()
         };
@@ -1349,6 +1379,7 @@ fn forget_wallet(app: AppHandle, path: String) -> Result<(), String> {
     }
     biometric::forget(&path);
     vault::forget(&dir, &path);
+    if let Ok((owner, _)) = peek(&path) { chains::forget(&dir, &owner.to_string()); }
     let mut settings = settings(&dir);
     settings.wallets.retain(|w| w.path != path);
     if settings.wallet.as_ref() == Some(&path) {
@@ -2074,9 +2105,8 @@ async fn send_payment_inner(app: AppHandle, to: String, amount: String, at: Opti
         if to == wallet.address() {
             return Err("That is this wallet's own address.".into());
         }
-        let client = connect(&genesis)?;
+        let client = wallet_client(&genesis)?;
         let sent = send::send_order_at(&client, &mut wallet, money::fees(GENESIS), orien_ledger::Kind::Payment, to, amount, at);
-        let _ = client.head().save(&head_file(&genesis));
         if let Ok(sent) = &sent {
             record_sent(&dir, &wallet.address().to_string(), sent);
         }
@@ -2178,7 +2208,6 @@ async fn staking_send(
         let balance = *LAST_BALANCE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         staking::check(&client, &address, &asked, balance, GENESIS)?;
         let sent = send::send_order(&client, &mut wallet, money::fees(GENESIS), asked.kind, asked.to, asked.amount);
-        let _ = client.head().save(&head_file(&genesis));
         if let Ok(sent) = &sent {
             record_sent(&dir, &address.to_string(), sent);
         }
@@ -2212,9 +2241,7 @@ fn with_swaps<T: Send + 'static>(
             network: network_id().unwrap_or_default(),
             epoch_seconds: serde_json::from_str::<orien_ledger::Genesis>(GENESIS).map_or(3_600, |genesis| genesis.epoch_seconds),
         };
-        let result = work(&dir, &orien);
-        let _ = client.head().save(&head_file(&genesis));
-        result
+        work(&dir, &orien)
     })
 }
 
@@ -2492,6 +2519,57 @@ async fn klipy_gifs(app: AppHandle, q: String, page: u32) -> Result<serde_json::
     tauri::async_runtime::spawn_blocking(move || board::klipy(&dir, &q, page)).await.map_err(|error| error.to_string())?
 }
 
+// The phone renders postcards in memory. No paths from the webview and
+// no broad photo-library permissions are needed to export or post one.
+#[cfg(mobile)]
+fn postcard_bytes(png: &str) -> Result<Vec<u8>, String> {
+    use base64::Engine;
+    let payload = png.strip_prefix("data:image/png;base64,").ok_or("invalid")?;
+    if payload.len() > 11_184_812 { return Err("invalid".into()); }
+    let data = base64::engine::general_purpose::STANDARD.decode(payload).map_err(|_| "invalid")?;
+    if data.len() > 8 * 1024 * 1024 || !data.starts_with(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR") {
+        return Err("invalid".into());
+    }
+    Ok(data)
+}
+
+#[cfg(mobile)]
+#[tauri::command]
+async fn upload_postcard(app: AppHandle, viewer: i64, png: String) -> Result<serde_json::Value, String> {
+    let dir = folder(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let image = postcard_bytes(&png)?;
+        let account = board::me(&dir)?.ok_or("signed-out")?;
+        if account["id"].as_i64() != Some(viewer) { return Err("account-changed".into()); }
+        board::community_picture(&dir, &image)
+    }).await.map_err(|_| "unavailable")?
+}
+
+#[cfg(mobile)]
+#[tauri::command]
+async fn save_postcard(app: AppHandle, png: String) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let bytes = postcard_bytes(&png)?;
+        #[cfg(target_os = "ios")]
+        {
+            app.run_on_main_thread(move || keyboard::share("Orienverse", Some(&bytes)))
+                .map_err(|_| "unavailable")?;
+        }
+        #[cfg(target_os = "android")]
+        {
+            use std::io::Write;
+            use tauri_plugin_fs::{FsExt, OpenOptions};
+            let Some(file) = app.dialog().file().set_file_name("Orienverse.png")
+                .add_filter("PNG", &["png"]).blocking_save_file() else { return Ok(false) };
+            let mut options = OpenOptions::new();
+            options.write(true).truncate(true);
+            let mut output = app.fs().open(file, options).map_err(|e| e.to_string())?;
+            output.write_all(&bytes).map_err(|e| e.to_string())?;
+        }
+        Ok(true)
+    }).await.map_err(|_| "unavailable")?
+}
+
 /// Sends a picked picture for a Community post.
 #[tauri::command]
 async fn community_picture(app: AppHandle, path: String) -> Result<serde_json::Value, String> {
@@ -2623,19 +2701,11 @@ async fn board_banner_remove(app: AppHandle) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || board::remove_banner(&dir)).await.map_err(|error| error.to_string())?
 }
 
-/// What proving the profile's wallet takes: a tiny payment, its amount and
-/// where it goes.
+#[cfg(any(target_os = "ios", target_os = "android"))]
 #[tauri::command]
-async fn board_verify(app: AppHandle, address: String) -> Result<serde_json::Value, String> {
+async fn nexus_request(app: AppHandle, request: board::NexusRequest) -> Result<serde_json::Value, String> {
     let dir = folder(&app)?;
-    tauri::async_runtime::spawn_blocking(move || board::verify(&dir, &address)).await.map_err(|error| error.to_string())?
-}
-
-#[tauri::command]
-async fn link_devnet_sol(app: AppHandle, account: i64, orn: String, password: Option<String>) -> Result<(), String> {
-    let dir = folder(&app)?;
-    tauri::async_runtime::spawn_blocking(move || board::link_devnet_sol(&dir, account, &orn, password.as_deref()))
-        .await.map_err(|error| error.to_string())?
+    tauri::async_runtime::spawn_blocking(move || board::nexus(&dir, request)).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -2783,7 +2853,7 @@ fn rebuild_wallet(app: &AppHandle, parcel: pair::Parcel) -> Result<String, Strin
 /// A wallet's 24-word recovery phrase, to show its owner: needs the wallet
 /// unlocked (Touch ID or Face ID a moment before, or its password).
 #[tauri::command]
-async fn wallet_phrase(app: AppHandle, path: String, password: Option<String>) -> Result<Vec<String>, String> {
+async fn wallet_phrase(app: AppHandle, path: String, password: Option<String>) -> Result<RecoveryBackup, String> {
     let dir = folder(&app)?;
     let path = known(&dir, &path)?;
     tauri::async_runtime::spawn_blocking(move || {
@@ -2792,7 +2862,10 @@ async fn wallet_phrase(app: AppHandle, path: String, password: Option<String>) -
             _ => Wallet::open(&path, password.as_deref()).map_err(|_| "password: needed".to_string())?,
         };
         let words = wallet.phrase().ok_or("This wallet was brought in from a file, so it has no recovery phrase.")?;
-        Ok(words.into_iter().map(str::to_string).collect())
+        Ok(RecoveryBackup {
+            account: wallet.account_number().ok_or("Missing account number.")?,
+            words: words.into_iter().map(str::to_string).collect(),
+        })
     })
     .await
     .map_err(|error| error.to_string())?
@@ -3506,7 +3579,7 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_haptics::init()).plugin(tauri_plugin_notification::init()).plugin(tauri_plugin_opener::init());
     // iPhones scan the QR code another device shows, to move a wallet here.
     #[cfg(mobile)]
-    let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
+    let builder = builder.plugin(tauri_plugin_barcode_scanner::init()).plugin(tauri_plugin_deep_link::init());
     // Desktop copies update themselves; iPhone copies come from the App Store.
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build()).plugin(
@@ -3554,8 +3627,8 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(guarded(tauri::generate_handler![exchanges::exchanges_list, exchanges::exchange_open, miniapps::apps_installed, miniapps::apps_discover, miniapps::app_add, miniapps::app_remove, miniapps::app_report, miniapps::developer_mode, miniapps::app_load_folder, miniapps::app_widen, miniapps::app_open, miniapps::app_close, miniapps::app_pay_answer, miniapps::app_account_answer, miniapps::app_board, miniapps::app_pop_out, miniapps::app_focus_popped, miniapps::app_freshen, miniapps::apps_sync, miniapps::apps_sync_setting, miniapps::app_order, miniapps::app_data_pull, miniapps::app_preview, miniapps::app_load_demo, share_address, biometry_kind, assets::solana_devnet_address, assets::solana_devnet_balances, assets::solana_devnet_history, assets::solana_devnet_transaction_activity, solana_send::solana_devnet_quote, solana_send::solana_devnet_send, solana_send::solana_devnet_receipt, solana_send::swap::devnet_swap_quote, solana_send::swap::devnet_swap_max, solana_send::swap::devnet_swap_approve, solana_send::swap::devnet_swap_status, has_wallet, create_wallet, save_phrase, restore_wallet, set_password, choose_wallet, overview_now, send_payment, send_payment_at, staking_now, staking_validators, staking_check, staking_send, activity, quote, contacts, save_contact, delete_contact, contacts_sync, members, save_member, delete_member, biometric_unlock, biometric_enable, #[cfg(not(android_play))] update::check_update, #[cfg(not(android_play))] update::install_update, #[cfg(not(android_play))] update::download_update, #[cfg(not(android_play))] update::away_seconds, #[cfg(not(android_play))] mine_start, #[cfg(not(android_play))] mine_stop, #[cfg(not(android_play))] mine_resume, #[cfg(not(android_play))] mine_set, #[cfg(not(android_play))] mine_status, #[cfg(not(android_play))] mine_on_battery, #[cfg(not(android_play))] mine_benchmark, #[cfg(not(android_play))] mine_benchmark_cancel, #[cfg(not(android_play))] large_pages_state, #[cfg(not(android_play))] large_pages_set_up, wallets, wallet_balances, use_wallet, rename_wallet, add_wallet, forget_wallet, swap_list, swap_sell, swap_buy, swap_accept, swap_step, swap_smallest, board_offers, board_me, board_here, board_email_start, board_email_finish, board_sign_out, board_post, board_take, board_withdraw, board_link, notifications_ask, push_sync, open_network_map, board_wallets_sync, board_post_sol, board_take_sol, board_post_buy, board_post_buy_sol, board_take_buy, board_take_buy_sol, order_list, order_create_buy, order_fill_buy, order_fill_book, order_cancel_buy, sol_open, sol_cluster, sol_payout_check, open_site, qr_code, address_qr, wallet_profiles, board_profile_save, board_picture_pick, validator_picture_pick, board_verify, link_devnet_sol, profile_link::profile_link_quote, profile_link::profile_link_confirm, board_wallet_states, articles_list, article_get, #[cfg(not(android_play))] rigs_list, #[cfg(not(android_play))] rigs_new_code, #[cfg(not(android_play))] rig_rename, #[cfg(not(android_play))] rig_remove, #[cfg(not(android_play))] rig_report, market_image,
-            theme_store_picture, board_banner_remove, market_search, market_listings, market_listing, market_profile, market_call, market_pick_pictures, market_listing_picture, community_picture, klipy_gifs, dock_badge, mac_notify, board_delete_account, wallet_icons, set_wallet_icon, vault_ready, vault_unlock, open_contact, pair_offer, pair_offer_wait, pair_offer_send, pair_join, pair_join_wait, pair_invite, pair_invite_wait, pair_accept, pair_wallets, pair_accept_send, pair_cancel, wallet_phrase, phrase_check, app_theme, set_app_theme, set_backdrop, theme_picture_save, theme_picture_load, theme_picture_delete, explorer, window_wide, window_ready, app_prefs, set_app_pref, app_unlock, computer_settings, set_computer_setting, notifications_muted, set_notification, open_legal, open_post_link, open_extension, haptics::haptic, haptics::haptic_ready, sitesignin::site_signin_answer, board_paid_wallet, board_wallet_remove]))
+        .invoke_handler(guarded(tauri::generate_handler![exchanges::exchanges_list, exchanges::exchange_open, miniapps::apps_installed, miniapps::apps_discover, miniapps::app_add, miniapps::app_remove, miniapps::app_report, miniapps::developer_mode, miniapps::app_load_folder, miniapps::app_widen, miniapps::app_open, miniapps::app_close, miniapps::app_pay_answer, miniapps::app_account_answer, miniapps::app_board, miniapps::app_pop_out, miniapps::app_focus_popped, miniapps::app_freshen, miniapps::apps_sync, miniapps::apps_sync_setting, miniapps::app_order, miniapps::app_data_pull, miniapps::app_preview, miniapps::app_load_demo, share_address, biometry_kind, portfolio::chain_request, assets::solana_devnet_address, assets::solana_devnet_balances, assets::solana_devnet_history, assets::solana_devnet_transaction_activity, solana_send::solana_devnet_quote, solana_send::solana_devnet_send, solana_send::solana_devnet_receipt, solana_send::swap::devnet_swap_quote, solana_send::swap::devnet_swap_max, solana_send::swap::devnet_swap_approve, solana_send::swap::devnet_swap_status, has_wallet, create_wallet, save_phrase, restore_wallet, set_password, choose_wallet, overview_now, send_payment, send_payment_at, staking_now, staking_validators, staking_check, staking_send, activity, quote, contacts, save_contact, delete_contact, contacts_sync, members, save_member, delete_member, biometric_unlock, biometric_enable, #[cfg(not(android_play))] update::check_update, #[cfg(not(android_play))] update::install_update, #[cfg(not(android_play))] update::download_update, #[cfg(not(android_play))] update::away_seconds, #[cfg(not(android_play))] mine_start, #[cfg(not(android_play))] mine_stop, #[cfg(not(android_play))] mine_resume, #[cfg(not(android_play))] mine_set, #[cfg(not(android_play))] mine_status, #[cfg(not(android_play))] mine_on_battery, #[cfg(not(android_play))] mine_benchmark, #[cfg(not(android_play))] mine_benchmark_cancel, #[cfg(not(android_play))] large_pages_state, #[cfg(not(android_play))] large_pages_set_up, wallets, wallet_balances, use_wallet, rename_wallet, add_wallet, forget_wallet, swap_list, swap_sell, swap_buy, swap_accept, swap_step, swap_smallest, board_offers, board_me, board_here, board_email_start, board_email_finish, board_sign_out, board_post, board_take, board_withdraw, board_link, notifications_ask, push_sync, open_network_map, board_wallets_sync, board_post_sol, board_take_sol, board_post_buy, board_post_buy_sol, board_take_buy, board_take_buy_sol, order_list, order_create_buy, order_fill_buy, order_fill_book, order_cancel_buy, sol_open, sol_cluster, sol_payout_check, open_site, qr_code, address_qr, wallet_profiles, #[cfg(any(target_os = "ios", target_os = "android"))] nexus_request, board_profile_save, board_picture_pick, validator_picture_pick, profile_link::profile_link_quote, profile_link::profile_link_confirm, board_wallet_states, articles_list, article_get, #[cfg(not(android_play))] rigs_list, #[cfg(not(android_play))] rigs_new_code, #[cfg(not(android_play))] rig_rename, #[cfg(not(android_play))] rig_remove, #[cfg(not(android_play))] rig_report, market_image,
+            theme_store_picture, board_banner_remove, market_search, market_listings, market_listing, market_profile, market_call, market_pick_pictures, market_listing_picture, community_picture, #[cfg(mobile)] save_postcard, #[cfg(mobile)] upload_postcard, klipy_gifs, dock_badge, mac_notify, board_delete_account, wallet_icons, set_wallet_icon, vault_ready, vault_unlock, open_contact, pair_offer, pair_offer_wait, pair_offer_send, pair_join, pair_join_wait, pair_invite, pair_invite_wait, pair_accept, pair_wallets, pair_accept_send, pair_cancel, wallet_phrase, phrase_check, app_theme, set_app_theme, set_backdrop, theme_picture_save, theme_picture_load, theme_picture_delete, explorer, window_wide, window_ready, app_prefs, set_app_pref, app_unlock, computer_settings, set_computer_setting, notifications_muted, set_notification, open_legal, open_post_link, open_extension, haptics::haptic, haptics::haptic_ready, sitesignin::site_signin_answer, board_paid_wallet, board_wallet_remove]))
         .build(tauri::generate_context!())
         .expect("the wallet window could not start")
         .run(|_app, _event| {
@@ -3569,6 +3642,19 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn recovery_inputs_preserve_numbered_and_legacy_accounts() {
+        let master = [33; 32];
+        let phrase = orien_net::phrase::to_words(&master).join(" ");
+        let decode = |value| serde_json::from_value::<super::RecoveryInput>(value).unwrap().decode().unwrap();
+        assert!(decode(serde_json::json!(phrase)) == (master, 1));
+        assert!(decode(serde_json::json!({"phrase":phrase,"account":2})) == (master, 2));
+        for account in [serde_json::json!(0), serde_json::json!(-1), serde_json::json!(4294967296_u64)] {
+            let input = serde_json::json!({"phrase":phrase,"account":account});
+            assert!(serde_json::from_value::<super::RecoveryInput>(input).is_err());
+        }
+    }
+
     /// Installed again, an iPhone app finds itself in a new folder: the
     /// wallets it made are found there, under the names they were given.
     #[test]

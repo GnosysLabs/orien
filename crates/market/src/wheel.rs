@@ -724,7 +724,10 @@ mod tests {
         );
         assert!(store.wheel_spin(id, None, true, 0, 1, NOW).is_err());
         // The wallet passed to a second account doesn't spin again.
+        // Seed a shared wallet from before the single-owner rule, then migrate.
+        store.db.execute_batch("DROP TRIGGER verified_orn_insert").unwrap();
         let second = signed_up(&store, "second", &wallet);
+        store.create_proof_table().unwrap();
         assert!(
             store
                 .wheel_status(Some(second), None, true, NOW)

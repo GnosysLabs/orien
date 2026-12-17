@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { phone } from '../../platform.ts';
   import { onMount, untrack } from 'svelte';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
   import Check from '@lucide/svelte/icons/circle-check';
@@ -142,7 +141,7 @@
     <button class="action primary" disabled={saving} onclick={close}>{t('Done')}</button>
   {:else if !payer}
     <h3>Set up Solana</h3>
-    <p>Save this wallet’s public Solana address on this {phone ? 'iPhone' : 'computer'} to use SOL and USDC. No funds will move.</p>
+    <p>Unlock once to verify your receiving addresses on this device. No funds will move.</p>
     <button class="action primary" disabled={sending || loading} onclick={setup}>{sending ? t('Loading…') : t('Set up')}</button>
   {:else if review}
     <h3>{t('Payment details')}</h3>

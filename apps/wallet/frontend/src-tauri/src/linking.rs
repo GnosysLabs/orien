@@ -73,34 +73,57 @@ pub fn send(app: &AppHandle, generation: u64, token: String) -> Result<Value> {
         Ok(())
     };
     valid()?;
-    authenticate(&format!("copy your wallets to the device showing {}. Only approve if those emoji match on your other device",task.emoji))
-        .map_err(|_| "cancelled")?;
-    valid()?;
     let items = Profile::open(&device::root(app)?, None)?.wallets;
     if items.iter().map(|w| &w.address).ne(&task.addresses) {
         return Err("changed");
     }
+    // Ask for missing decryption passwords before the independent export
+    // approval. A missing/stale Keychain item after approval ends this attempt.
+    #[cfg(target_os = "macos")]
+    let mut entered = std::collections::BTreeMap::new();
+    #[cfg(target_os = "macos")]
+    for item in &items {
+        valid()?;
+        if crate::wallets::encrypted(&item.file)? && !biometric::enabled(&item.file) {
+            let secret = device::wallet_password(
+                app,
+                format!("Unlock {} ({}) to copy it to your other device.", item.name, item.address),
+            )?;
+            entered.insert(item.file.clone(), zeroize::Zeroizing::new(secret));
+        }
+    }
+    valid()?;
+    authenticate(&format!("copy your wallets to the device showing {}. Only approve if those emoji match on your other device",task.emoji))
+        .map_err(|_| "cancelled")?;
+    valid()?;
     let mut wallets = Vec::new();
     for item in items {
         valid()?;
-        let kept = if biometric::enabled(&item.file) {
-            biometric::kept_password(&item.file)
-        } else {
-            None
-        };
-        let wallet = match Wallet::open(&item.file, kept.as_deref()) {
+        #[cfg(target_os = "macos")]
+        let typed = entered.remove(&item.file);
+        #[cfg(not(target_os = "macos"))]
+        let typed: Option<zeroize::Zeroizing<String>> = None;
+        let kept = typed.or_else(|| {
+            biometric::enabled(&item.file)
+                .then(|| biometric::kept_password(&item.file))
+                .flatten()
+                .map(zeroize::Zeroizing::new)
+        });
+        let wallet = match Wallet::open(&item.file, kept.as_deref().map(String::as_str)) {
             Ok(w) => w,
             Err(error) if error.downcast_ref::<OpenError>().is_some() => {
-                valid()?;
-                let entered = device::wallet_password(
-                    app,
-                    format!(
-                        "Unlock {} ({}) to copy it to your other device.",
-                        item.name, item.address
-                    ),
-                )?;
-                valid()?;
-                Wallet::open(&item.file, Some(&entered)).map_err(|_| "wrong-password")?
+                #[cfg(target_os = "macos")]
+                return Err("wrong-password");
+                #[cfg(not(target_os = "macos"))]
+                {
+                    valid()?;
+                    let entered = device::wallet_password(
+                        app,
+                        format!("Unlock {} ({}) to copy it to your other device.", item.name, item.address),
+                    )?;
+                    valid()?;
+                    Wallet::open(&item.file, Some(&entered)).map_err(|_| "wrong-password")?
+                }
             }
             Err(_) => return Err("profile"),
         };

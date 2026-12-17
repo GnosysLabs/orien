@@ -703,12 +703,6 @@ pub fn take_buy(dir: &Path, wallet: &Path, offer: i64, orn: u64, payout: &str, p
     Ok(())
 }
 
-/// What proving the payout wallet takes: send `orn` ORN from `address` to
-/// `to`. The same amount until it's paid.
-pub fn verify(dir: &Path, address: &str) -> Result<Value, String> {
-    Ok(call(dir, "POST", "/me/wallet/verify", Some(json!({ "address": address.trim().to_lowercase() })))?["proof"].clone())
-}
-
 /// Makes `address` the wallet Market buyers pay (a verified one, once the
 /// account has any).
 pub fn set_paid_wallet(dir: &Path, address: &str) -> Result<(), String> {
@@ -720,49 +714,6 @@ pub fn set_paid_wallet(dir: &Path, address: &str) -> Result<(), String> {
 pub fn remove_wallet(dir: &Path, address: &str) -> Result<(), String> {
     call(dir, "POST", "/me/wallet/remove", Some(json!({ "address": address.trim().to_lowercase() })))?;
     Ok(())
-}
-
-/// The account's wallets and where each stands: verified, or waiting for
-/// its payment.
-/// When this device last asked the account for linked Solana addresses.
-static ASKED_LINKED: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
-
-/// This device's wallets whose Solana address it hasn't seen yet take it
-/// from the account, where the wallet was linked on another device: proven
-/// by a payment from the ORN wallet and a signature by its Solana key. So
-/// showing their SOL and USDC needs no unlocking here. Unlocking later
-/// works the address out again and keeps that one.
-fn adopt_linked_sol(dir: &Path) {
-    let missing: Vec<String> = crate::known_wallets(dir)
-        .into_iter()
-        .filter_map(|w| orien_net::keys::Wallet::peek(&w.path).ok().map(|(own, _)| own.to_string()))
-        .filter(|own| crate::assets::cached_devnet_address(dir, own).is_none())
-        .collect();
-    if missing.is_empty() || load(dir).cookie.is_none() {
-        return;
-    }
-    {
-        let mut asked = ASKED_LINKED.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        if asked.is_some_and(|at| at.elapsed() < std::time::Duration::from_secs(600)) {
-            return;
-        }
-        *asked = Some(std::time::Instant::now());
-    }
-    let Ok(states) = wallet_states(dir) else { return };
-    for proof in states.as_array().into_iter().flatten() {
-        if proof["verified"].as_bool() != Some(true) {
-            continue;
-        }
-        let (Some(owner), Some(sol)) = (proof["address"].as_str(), proof["solana_devnet"].as_str()) else { continue };
-        if !missing.iter().any(|own| own == owner) {
-            continue;
-        }
-        if let Ok(key) = orien_swap::solana::address(sol)
-            && orien_swap::solana::is_wallet_key(&key)
-        {
-            crate::assets::save_devnet_address(dir, owner, &orien_swap::solana::text(&key));
-        }
-    }
 }
 
 /// Articles from Orien, newest first (anyone may read them).
@@ -780,33 +731,8 @@ pub fn wallet_states(dir: &Path) -> Result<Value, String> {
     Ok(call(dir, "GET", "/me/wallet", None)?["wallets"].clone())
 }
 
-/// Sign only the locally constructed profile-link statement, using the open wallet's devnet key.
-pub fn link_devnet_sol(dir: &Path, account: i64, orn: &str, password: Option<&str>) -> Result<(), String> {
-    use orien_swap::solana;
-    let path = crate::wallet_file(dir).ok_or("No wallet is open.")?;
-    if crate::peek(&path)?.0.to_string() != orn {
-        return Err("The open wallet changed. Open your profile again.".into());
-    }
-    let orien_net::unlock::Signing::Here(wallet) = crate::open_signing(&path, password)? else {
-        return Err("Unlock this wallet to link Solana.".into());
-    };
-    if wallet.address().to_string() != orn {
-        return Err("The open wallet changed.".into());
-    }
-    let key = solana::Keypair::from_secret(&wallet.solana_devnet_secret());
-    finish_devnet_link(dir, account, orn, &key)
-}
-
-pub(crate) fn finish_devnet_link(dir: &Path, account: i64, orn: &str, key: &orien_swap::solana::Keypair) -> Result<(), String> {
-    use orien_swap::solana;
-    let mut link = json!({ "account": account, "orn": orn, "sol": solana::text(&key.pubkey()) });
-    let challenge = call(dir, "POST", "/me/wallet/sol-devnet/challenge", Some(link.clone()))?;
-    let mut nonce = [0; 32];
-    hex::decode_to_slice(challenge["nonce"].as_str().unwrap_or(""), &mut nonce).map_err(|_| "Invalid wallet-link challenge.")?;
-    let signature = solana::profile::sign(key, &base(), account, orn, &nonce);
-    link["signature"] = json!(hex::encode(signature));
-    call(dir, "POST", "/me/wallet/sol-devnet/confirm", Some(link))?;
-    Ok(())
+pub(crate) fn profile_link(dir: &Path, step: &str, body: Value) -> Result<Value, String> {
+    Ok(call(dir, "POST", &format!("/me/wallet/link/{step}"), Some(body))?)
 }
 
 /// This account's mining machines, its pairing code and the network's
@@ -1042,11 +968,11 @@ pub fn listings(dir: &Path, category: &str, text: &str, offset: u32) -> Result<V
 /// Allow only the Market routes used by the wallet with its session cookie.
 pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
     let number = |prefix: &str| path.strip_prefix(prefix).is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()));
-    // Only the owner's pet, its chat, orders and memories. Query parameters
-    // are for the reader's language, local day, read marker and pagination.
+    // The shared village accepts a numeric district. Pet queries also carry
+    // the reader's language, local day, read marker and pagination.
     let pets = match method {
-        "GET" => path == "/pets/summary" || matches!(path.split('?').next(), Some("/pets/me" | "/pets/messages")),
-        "POST" => matches!(path, "/pets/messages" | "/pets/name" | "/pets/feed" | "/pets/orders" | "/pets/forget")
+        "GET" => path == "/pets/summary" || path == "/pets/world" || number("/pets/world?district=") || matches!(path.split('?').next(), Some("/pets/me" | "/pets/messages")),
+        "POST" => matches!(path, "/pets/world/help" | "/pets/messages" | "/pets/name" | "/pets/feed" | "/pets/orders" | "/pets/forget")
             || number("/pets/orders/"),
         "DELETE" => number("/pets/facts/"),
         _ => false,
@@ -1427,7 +1353,6 @@ pub fn drive_on(
 ) -> Result<Value, String> {
     let mine = mine(dir)?;
     let mine = if merge_own_sales(dir, &mine) { self::mine(dir)? } else { mine };
-    adopt_linked_sol(dir);
     let device = device(dir)?;
     let mut saved = load(dir);
     for item in mine.as_array().into_iter().flatten() {
@@ -1813,4 +1738,53 @@ pub fn drive_sol(orien: &AppOrien, dir: &Path, mine: &Value, sol: &mut Vec<crate
     }
     solswaps::save(dir, sol)?;
     save(dir, &saved)
+}
+
+#[cfg(any(target_os = "ios", target_os = "android"))]
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum NexusRequest {
+    Nexus { markets: bool, cities: Vec<String>, directory: bool, news: bool },
+    NexusBoard { viewer: i64 },
+    NexusSave { viewer: i64, revision: u32, board: Value },
+    NexusYoutube { channel: String },
+    Trades,
+}
+
+// Only board sync uses an account. Pin both the identity check and the update
+// to the same session even if the user signs out during a refresh.
+#[cfg(any(target_os = "ios", target_os = "android"))]
+pub fn nexus(dir: &Path, request: NexusRequest) -> Result<Value, String> {
+    use NexusRequest::*;
+    let client = agent();
+    let root = format!("{}/api/market", base());
+    let decode = |reply: Result<ureq::Response, ureq::Error>| -> Result<Value, String> {
+        reply.map_err(|_| "Nexus unavailable")?.into_json().map_err(|_| "Invalid Nexus data".into())
+    };
+    let (viewer, update) = match request {
+        Nexus { markets, cities, directory, news } => {
+            if cities.len() > 2 || cities.iter().any(|s| s.len() > 64) { return Err("invalid".into()); }
+            let mut req = client.get(&format!("{root}/nexus?markets={markets}&directory={directory}&news={news}"));
+            for (key, city) in ["first", "second"].into_iter().zip(cities) {
+                req = req.query(key, &city);
+            }
+            return decode(req.call());
+        }
+        Trades => return decode(client.get(&format!("{root}/swaps/history")).call()),
+        NexusYoutube { channel } => return crate::youtube::uploads(&channel).map_err(String::from),
+        NexusBoard { viewer } => (viewer, None),
+        NexusSave { viewer, revision, board } => (viewer, Some(json!({"revision":revision,"board":board}))),
+    };
+    let cookie = load(dir).cookie.ok_or("signed-out")?;
+    let auth = format!("{COOKIE}={cookie}");
+    let current = || load(dir).cookie.as_ref() == Some(&cookie);
+    let me = decode(client.get(&format!("{root}/me")).set("Cookie", &auth).call())?;
+    if me["account"]["id"].as_i64() != Some(viewer) || !current() { return Err("account-changed".into()); }
+    let path = format!("{root}/me/nexus");
+    let result = match update {
+        Some(body) => decode(client.post(&path).set("Cookie", &auth).send_json(body)),
+        None => decode(client.get(&path).set("Cookie", &auth).call()),
+    };
+    if !current() { return Err("account-changed".into()); }
+    result
 }

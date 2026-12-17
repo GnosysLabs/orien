@@ -1,3 +1,4 @@
+import type { NexusBoard, Feeds } from '../features/nexus/board.ts';
 // Public Network data only. A request has one specific result, and the
 // desktop resolves the signed-in viewer separately from the selected wallet.
 export type Filter = 'people' | 'following' | 'network';
@@ -101,6 +102,11 @@ export type ShopOrder = {
 export type MessageTarget = { person: Person } | { conversation: number } | { room: number };
 
 export type CommunityRequest =
+  | { kind: 'nexus'; markets: boolean; news: boolean; cities: string[]; directory: boolean }
+  | { kind: 'nexus_youtube'; channel: string }
+  | { kind: 'nexus_board' | 'nexus_articles' }
+  | { kind: 'nexus_save'; revision: number; board: NexusBoard }
+  | { kind: 'nexus_alert'; symbol: string; above: boolean; usd: number }
   | { kind: 'board' | 'tags' | 'suggested' | 'blocked' | 'notices' | 'seen' | 'rays' | 'shop' | 'preference' | 'validators' }
   | { kind: 'buy'; item: string; to?: number }
   | { kind: 'shop_order'; items: string[]; to?: number; from: string; seq: number }
@@ -129,6 +135,10 @@ export type CommunityRequest =
   | { kind: 'sign_out' };
 
 export type Results = {
+  nexus_youtube: { id: string; name: string; videos: { id: string; title: string; date: string }[] };
+  nexus: Feeds; nexus_board: { revision: number; board: NexusBoard | null };
+  nexus_save: { saved: boolean; revision: number }; nexus_alert: unknown;
+  nexus_articles: { articles: { slug: string; title: string; published: number }[] };
   board: Board; feed: Page; thread: Thread; search: Search; tags: { tags: Tag[] };
   validators: { validators: Operator[] };
   suggested: { people: Person[] }; members: { members: Face[] }; profile: Profile;

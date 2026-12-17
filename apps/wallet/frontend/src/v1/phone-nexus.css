@@ -1,0 +1,64 @@
+/* Keep the phone shell and its home tile styles outside the shared board. */
+.v1-addon-host .v1-shop.phone-nexus {
+  position: fixed; inset: 0; z-index: 10000; isolation: isolate;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  background: var(--ground); color: var(--ink);
+  --background: var(--ground); --panel: var(--surface); --stroke: var(--line);
+  --quiet: var(--dim); --muted: var(--faint); --divider: var(--line);
+  --selected: var(--surface-hover); --danger: var(--bad);
+}
+.phone-nexus .nexus { --pad: 16px; grid-template-rows: 56px minmax(0,1fr); font-size: 14px; }
+.phone-nexus .nexus > header { height: auto; margin: 0; padding: 0 11px 0 4px; gap: 2px; }
+.phone-nexus .nexus > header h1 { color: var(--ink); font-size: 17px; font-weight: 600; }
+/* A 34px circle inside a 44px touch target. */
+.phone-nexus .board-tool {
+  display: grid; place-items: center; width: 44px; height: 44px;
+  border: 5px solid transparent; border-radius: 50%; background: color-mix(in srgb, var(--ink) 9%, var(--ground)) padding-box; color: var(--ink);
+}
+.phone-nexus .board-done { height: 44px; padding-inline: 6px; font-size: 15px; font-weight: 600; color: var(--accent); }
+.phone-nexus .nexus > main { width: 100%; height: auto; margin: 0; padding: 0; overscroll-behavior: contain; }
+.phone-nexus .nexus .grid { grid-template-columns: minmax(0,1fr); align-content: start; }
+.phone-nexus .nexus .grid .tile {
+  grid-column: 1 / -1; height: auto; border: 0; border-radius: 0; box-shadow: inset 0 -1px var(--stroke);
+  align-items: stretch; justify-content: flex-start; background: transparent; transform: none;
+  font-weight: 400; gap: 0; padding: 18px var(--pad) 20px;
+}
+.phone-nexus .nexus .title { font-size: 16px; }
+.phone-nexus .nexus .tile button.icon { width: 44px; height: 44px; color: var(--dim); }
+.phone-nexus .nexus .moves button:last-child { color: var(--danger); }
+.phone-nexus .nexus .source .select { min-height: 36px; font-size: 13px; }
+.phone-nexus .nexus .catalog .line { grid-template-columns: 18px minmax(0,1fr) 82px; gap: 10px; }
+.phone-nexus .nexus .catalog .line > small { display: none; }
+.phone-nexus .nexus .tools .search { flex: 1 0 100%; min-height: 44px; }
+.phone-nexus .nexus .tools .search input { width: 100%; max-width: none; }
+.phone-nexus .nexus .detail .facts b { font-size: 16px; }
+.phone-nexus .nexus .detail .facts:not(.pairs) { grid-auto-flow: row; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.phone-nexus .nexus .detail .facts > div:nth-child(odd) { padding-left: 0; border-left: none; }
+.phone-nexus .nexus .detail :is(.world,.city-head) { flex-wrap: wrap; }
+.phone-nexus .nexus .detail .actions { margin: 0; flex-basis: 100%; justify-content: flex-end; }
+.phone-nexus .nexus .detail .actions button { min-width: 44px; min-height: 44px; }
+.phone-nexus .nexus .detail .day { margin: 0; }
+.phone-nexus .nexus footer { padding-block: 18px; }
+.phone-nexus .nexus :is(.action,.on) { min-height: 42px; }
+.phone-nexus .nexus .tools button:not(.icon) { min-height: 38px; }
+.phone-nexus .nexus .catalog .tools { padding-bottom: 6px; }
+.phone-nexus .nexus .catalog .search { order: -1; width: 100%; border-radius: 12px; }
+.phone-nexus .nexus .catalog .categories {
+  display: flex; flex: 1 0 100%; min-width: 0; gap: 4px; overflow-x: auto; overscroll-behavior-x: contain;
+  margin-inline: calc(-1 * var(--pad)); padding-inline: var(--pad);
+  mask-image: linear-gradient(to right, transparent, black var(--pad), black calc(100% - var(--pad)), transparent);
+}
+.phone-nexus .nexus .catalog .categories button {
+  flex: none; display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 12px;
+  border-block: 5px solid transparent; border-radius: 24px; white-space: nowrap; font-size: 14px;
+}
+.phone-nexus .nexus .catalog .categories button[aria-pressed="true"] {
+  color: var(--ground); background: var(--ink) padding-box;
+}
+.phone-nexus .nexus .detail .city-head .actions { flex-basis: auto; }
+.phone-nexus .nexus .detail .watch .line, .phone-nexus .nexus .notice { flex-wrap: wrap; }
+.phone-nexus .nexus .line > div { min-width: 0; overflow-wrap: anywhere; }
+.phone-nexus .nexus .tile-body > svg.tall { max-height: 112px; }
+.phone-nexus .nexus .tile[data-tracker="orn"] .quotes { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.phone-nexus .nexus .tile[data-tracker="orn"] .quotes > div + div { grid-column: auto; border-left: 1px solid var(--nx-rule); padding-left: 8px; }
+.phone-nexus .nexus .quotes b { overflow-wrap: anywhere; }

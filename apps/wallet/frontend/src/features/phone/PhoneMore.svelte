@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import Planet from '../orienverse/Planet.svelte';
   import BookUser from '@lucide/svelte/icons/book-user';
   import Pickaxe from '@lucide/svelte/icons/pickaxe';
   import ShieldUser from '@lucide/svelte/icons/shield-user';
@@ -34,6 +35,7 @@
   let trigger = $state<HTMLButtonElement>();
   let switching = $state(false);
   const rows = $derived([
+    ['Orienverse', Planet, !!controls?.messages?.world, undefined],
     ['Contacts', BookUser, true, undefined],
     ['Staking', ShieldUser, !!controls?.staking, staked],
     ['Mining', Pickaxe, !!controls?.miner, rate],
