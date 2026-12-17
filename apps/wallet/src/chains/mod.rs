@@ -834,7 +834,7 @@ mod tests {
                 .remove(&(root.clone(), owner.clone()));
         };
         let file = root
-            .join("receive-v2")
+            .join(address_book::RECORDS)
             .join(blake3::hash(owner.as_bytes()).to_hex().as_str());
         let saved = fs::read_to_string(&file).unwrap();
         cold();
@@ -844,7 +844,7 @@ mod tests {
         let second = b.address().to_string();
         cache(&root, &b).unwrap();
         let second_file = root
-            .join("receive-v2")
+            .join(address_book::RECORDS)
             .join(blake3::hash(second.as_bytes()).to_hex().as_str());
         fs::copy(second_file, &file).unwrap();
         assert!(Addresses::load(&root, &owner).is_none());

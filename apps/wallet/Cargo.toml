@@ -13,6 +13,9 @@ description = "The Orien wallet, as a desktop app"
 # Profile verification needs the ORIEN namespace, including in packaged builds.
 default = ["native-walletconnect"]
 native-walletconnect = []
+# Never on in this app. Only the 2.0 Live app (frontend/src-tauri) turns it on;
+# code shared with 2.0 (chains/address_book.rs) checks it.
+live = []
 # Enabled by tauri.android.conf.json for the direct-download APK.
 android-mining = ["orien-net/randomx", "orien-ledger/randomx"]
 

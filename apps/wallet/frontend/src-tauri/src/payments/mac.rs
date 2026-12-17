@@ -103,6 +103,7 @@ pub(crate) fn open(
         approve()?;
     }
     check()?;
+    super::verify_addresses(profile, &wallet);
     Ok(Approved { wallet, password })
 }
 

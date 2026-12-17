@@ -392,6 +392,7 @@ fn unlocked_now(app: &AppHandle, generation: u64, profile: &Profile, prompt: &st
     if wallet.address() != profile.address {
         return Err("The wallet changed. Try again.".into());
     }
+    payments::verify_addresses(profile, &wallet);
     Ok((wallet, used))
 }
 

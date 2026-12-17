@@ -358,6 +358,18 @@ pub(crate) fn open_wallet(
     unlock(app, generation, profile, prompt, false).map(|(wallet, _)| wallet)
 }
 
+/// A password (or Touch ID) that just opened this wallet for any action
+/// (sending, staking, the exchange, signing in) also verifies its Bitcoin,
+/// EVM and Solana receiving addresses on this device, so the separate
+/// "Unlock addresses" step is rarely needed. The addresses come from this
+/// same unlocked wallet; only they are saved, never the password. A storage
+/// failure never blocks the action itself.
+pub(crate) fn verify_addresses(profile: &Profile, wallet: &Wallet) {
+    if wallet.address() == profile.address {
+        let _ = crate::chains::cache(&profile.root, wallet);
+    }
+}
+
 
 /// The first password source that has one: typed, then this session's (Windows),
 /// then the device's (ORN enrollment), then 1.x's biometric entry. An empty
@@ -490,6 +502,7 @@ fn unlock(
     if wallet.address() != profile.address {
         return Err(CHANGED.into());
     }
+    verify_addresses(profile, &wallet);
     Ok((wallet, enrollment))
 }
 
@@ -579,6 +592,7 @@ pub(crate) fn manage_approval(
     if !wallet.has_password() {
         return Err("This wallet has no password to remember.".into());
     }
+    verify_addresses(profile, &wallet);
     drop(wallet);
     check()?;
     #[cfg(target_os = "macos")]

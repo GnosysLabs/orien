@@ -183,6 +183,7 @@ fn submit(
             .to_string()
         })?;
         drop(saved);
+        payments::verify_addresses(&profile, &wallet);
         wallet
     };
     if wallet.address() != profile.address {
