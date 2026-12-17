@@ -27,6 +27,17 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-17',
+    products: ['orien', 'validators'],
+    version: '1.11.5',
+    title: 'Check a running validator and see why it refuses connections',
+    changes: [
+      'Run orien validator health on the validator host to see recent refusals, connection counts and the running version. Use --offline for local checks. Public access stays unknown without a recent outside check.',
+      'The terminal and service logs now warn when the node refuses connections. Linux operators also see which file or task limits are too low and where to adjust them.',
+      'Voting, staking and reward rules are unchanged.',
+    ],
+  },
+  {
+    date: '2026-12-17',
     products: ['wallet'],
     version: '2.0.15',
     title: 'Orien Wallet 2.0.15 for Windows, Mac, Linux and Android',
