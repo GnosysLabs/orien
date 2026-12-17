@@ -1226,7 +1226,9 @@ mod tests {
         let reposts: i64 = store.rays_sum("SELECT COUNT(*) FROM rays_events WHERE kind = 'got_repost'", []).unwrap();
         assert!(reposts > 0);
         let week = week_of(at);
-        let after = week_start(week + 1) + 60;
+        // Settle once the hold is over for everything in the week, her own
+        // post too (it is written at the real time, maybe late in the week).
+        let after = week_start(week + 1) + HOLD + 60;
         assert_eq!(store.rays_settle(after).unwrap(), vec![week]);
         let dropped: i64 = store.rays_sum("SELECT COUNT(*) FROM rays_events WHERE status = 'dropped' AND reason = 'post removed'", []).unwrap();
         assert_eq!(dropped, reposts);
