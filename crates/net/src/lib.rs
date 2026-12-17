@@ -9,6 +9,7 @@ pub mod machine;
 pub mod miner;
 pub mod node;
 pub mod phrase;
+pub mod reach;
 pub mod store;
 pub mod unlock;
 pub mod vault;
