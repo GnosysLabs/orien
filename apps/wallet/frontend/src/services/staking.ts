@@ -26,6 +26,20 @@ export interface Listed {
   profile: Page | null; own_page: boolean; operator: Operator | null; checks: Check[]; stakeable: boolean;
 }
 export interface Directory { epoch: number; open: boolean; validators: Listed[] }
+
+/** Keep the owner and existing positions out of the discovery lists. */
+export function stakingGroups(now: Pick<Staking, 'address' | 'behind'>, wallet: string, directory: Listed[]) {
+  const held = now.behind.map(b => b.validator);
+  const excluded = new Set([wallet, now.address, ...held]);
+  const size = (v: Listed) => BigInt(v.own_stake || '0') + BigInt(v.staked_behind || '0');
+  const others = directory.filter(v => !excluded.has(v.account))
+    .sort((a, b) => size(b) > size(a) ? 1 : size(b) < size(a) ? -1 : 0);
+  return {
+    accounts: [...held, ...others.filter(v => v.stakeable).map(v => v.account)],
+    unavailable: others.filter(v => !v.stakeable).map(v => v.account),
+  };
+}
+
 export interface Checked { caution: string | null; fee?: string }
 export interface Sent { earlier?: boolean }
 export type Order =
@@ -43,7 +57,7 @@ export interface Stakes {
   /** Orien Network's own page for this validator, when this wallet is signed in. */
   page?(account: string): Promise<ValidatorPage | null>;
   save?(account: string, page: { name: string; bio: string; website: string }): Promise<ValidatorPage>;
-  picture?(account: string): Promise<ValidatorPage | null>;
+  picture?(account: string, data: string): Promise<ValidatorPage>;
   removePicture?(account: string): Promise<ValidatorPage>;
 }
 

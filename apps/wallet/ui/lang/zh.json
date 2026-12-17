@@ -3727,6 +3727,7 @@
   "Stake more": "追加质押",
   "Unstake": "取消质押",
   "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "目前无法检查验证节点，所以暂时不能新增质押。请稍后再试。",
+  "Unavailable validators": "暂不可用的验证节点",
   "No validators to stake behind yet.": "还没有可以质押的验证节点。",
   "Staking hasn't opened yet.": "质押尚未开放。",
   "Run by": "运营者",

@@ -1,11 +1,15 @@
 <script lang="ts">
   import { onMount, tick, type Snippet } from 'svelte';
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import { phone } from '../../platform.ts';
   import ShieldUser from '@lucide/svelte/icons/shield-user';
   import Face from './Face.svelte';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Clock from '@lucide/svelte/icons/clock';
   import { display } from '../../preferences.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
-  import { brief, grouped } from '../../services/staking.ts';
+  import { brief, grouped, stakingGroups } from '../../services/staking.ts';
   import type { Snapshot } from '../../services/wallet.ts';
   import type { MessageTarget } from '../messages/mailbox.svelte.ts';
   import { stakingTime, stakingMessage } from './copy.ts';
@@ -28,16 +32,24 @@
     try { await launch?.(url); }
     catch { linkError = format('Couldn’t open {0}.', url); }
   }
-  let managing = $state(false);
-  let editor = $state<HTMLElement>();
-  async function manage() {
-    managing = true;
-    await tick();
-    editor?.focus();
-    editor?.scrollIntoView({ block: 'start' });
-  }
   let ask = $state.raw<Ask>();
   const now = $derived(session.now);
+  let opener = $state<HTMLButtonElement>();
+  let backButton = $state<HTMLButtonElement>();
+  const managing = $derived(!!opener && !!now?.own);
+  async function manage(event: MouseEvent) {
+    opener = event.currentTarget as HTMLButtonElement;
+    await tick();
+    backButton?.focus({ preventScroll: true });
+  }
+  export function back() {
+    if (ask) return true;
+    if (!managing) return false;
+    const button = opener;
+    opener = undefined;
+    void tick().then(() => button?.focus({ preventScroll: true }));
+    return true;
+  }
   // Ownership is independent of whether other wallets can delegate.
   const hasOwn = $derived(!!now && !!(now.own_stake || now.own || session.listed(now.address)));
 
@@ -45,35 +57,42 @@
   export function keyboard(event: KeyboardEvent) {
     if (event.key !== 'Escape' || ask) return;
     event.preventDefault();
-    exit();
+    if (!back()) exit();
   }
   onMount(() => {
     session.open();
     const timer = setInterval(() => { if (!document.hidden && !ask) void session.load(); }, refreshInterval);
     return () => clearInterval(timer);
   });
-  // Holdings stay first even when a validator drops out of the directory.
-  const size = (v: { own_stake: string; staked_behind: string }) => BigInt(v.own_stake || '0') + BigInt(v.staked_behind || '0');
-  const accounts = $derived.by(() => {
-    if (!now) return [];
-    const held = now.behind.map(b => b.validator);
-    const available = (session.dir?.validators ?? [])
-      .filter(v => v.stakeable && v.account !== snapshot.overview.address && v.account !== now.address && !held.includes(v.account))
-      .sort((a, b) => size(b) > size(a) ? 1 : size(b) < size(a) ? -1 : 0);
-    return [...held, ...available.map(v => v.account)];
-  });
+  let expanded = $state(false);
+  const { accounts, unavailable } = $derived(now
+    ? stakingGroups(now, snapshot.overview.address, session.dir?.validators ?? [])
+    : { accounts: [], unavailable: [] });
   const hidden = $derived(settings.hidden);
   const mask = (text: string) => hidden ? '••••' : text;
 </script>
 
 <div class="staking">
   <header data-tauri-drag-region>
-    {@render menu()}
-    <h1><ShieldUser size={17}/>{t('Staking')}</h1>
+    {#if managing}
+      <button class="icon" bind:this={backButton} title={t('Back')} aria-label={t('Back')} onclick={back}>
+        {#if phone}<ChevronLeft size={20}/>{:else}<ArrowLeft size={16}/>{/if}
+      </button>
+      <h1>{t('Your validator')}</h1>
+    {:else}
+      {@render menu()}
+      <h1><ShieldUser size={17}/>{t('Staking')}</h1>
+    {/if}
     <div class="drag" data-tauri-drag-region></div>
     {@render banner?.(session.loading)}
   </header>
-  <main>
+  {#if managing}
+    <main aria-label={t('Your validator')}>
+      <Own {session} {picture} commission={() => ask = { action: 'commission' }}/>
+    </main>
+  {/if}
+  <!-- Keep the directory mounted so Back restores the same position and expanded cards. -->
+  <main hidden={managing}>
     <div class="figs">
       <div><span>{t('Staked')}</span><b>{now ? mask(brief(now.staked)) : '—'}</b></div>
       <div><span>{t('Coming back')}</span><b>{now ? mask(brief(now.coming)) : '—'}</b></div>
@@ -84,15 +103,6 @@
       {#if session.problem}<p class="problem" role="alert">{stakingMessage(session.problem, t, format)}</p>
       {:else}<p class="empty"><Loading/></p>{/if}
     {:else}
-      {#if now.own && managing}
-        <section bind:this={editor} tabindex="-1" aria-label={t('Your validator')}>
-          <div class="manage">
-            <h2>{t('Your validator')}</h2>
-            <button class="action" onclick={() => managing = false}>{t('Done')}</button>
-          </div>
-          <Own {session} {picture} commission={() => ask = { action: 'commission' }}/>
-        </section>
-      {/if}
       {#if !hasOwn && !now.behind.length && accounts.length}
         <p class="lede">{t("Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.")}</p>
       {/if}
@@ -103,7 +113,7 @@
         <div class="cards">
           {#if hasOwn}
             <Card {session} {picture} {message} {profile} {explore} account={now.address} amount={now.own_stake?.amount}
-              fresh={now.own_stake?.fresh} yours openLink={launch ? openLink : undefined} own={now.own && !managing ? manage : undefined}/>
+              fresh={now.own_stake?.fresh} yours openLink={launch ? openLink : undefined} own={now.own ? manage : undefined}/>
           {/if}
           {#each accounts as account (account)}
             {@const held = session.behind(account)}
@@ -124,10 +134,25 @@
             </Card>
           {/each}
         </div>
-      {:else if session.dir}
+      {:else if session.dir && !unavailable.length}
         <p class="empty">{t('No validators to stake behind yet.')}</p>
-      {:else if !session.dirProblem}
+      {:else if !session.dir && !session.dirProblem}
         <p class="empty"><Loading/></p>
+      {/if}
+      {#if unavailable.length}
+        <button class="action unavailable" aria-expanded={expanded} aria-controls="unavailable-validators"
+          onclick={() => expanded = !expanded}>
+          {t('Unavailable validators')} ({unavailable.length}) <ChevronDown size={15}/>
+        </button>
+        <div id="unavailable-validators" hidden={!expanded}>
+          {#if expanded}
+            <div class="cards">
+              {#each unavailable as account (account)}
+                <Card {session} {picture} {message} {profile} {explore} {account} openLink={launch ? openLink : undefined}/>
+              {/each}
+            </div>
+          {/if}
+        </div>
       {/if}
       {#if now.returning.length}
         <h2>{t('Coming back')}</h2>
@@ -169,8 +194,8 @@
   h1 { color: var(--ink); font-weight: 540; font-size: 13px; }
   /* Text keeps the gutter; dividing lines reach both edges. */
   main { overflow: auto; margin-left: var(--inset, 0px); --gutter: clamp(22px, 3vw, 54px); padding: 0 var(--gutter) 32px; }
-  .manage { display: flex; align-items: center; justify-content: space-between; padding-top: 18px; }
-  .manage h2 { margin: 0; }
+  .unavailable { display: flex; align-items: center; gap: 6px; margin: 16px auto 0; min-height: 38px; }
+  .unavailable[aria-expanded="true"] :global(svg) { transform: rotate(180deg); }
   .figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-block: 22px; border-bottom: 1px solid var(--stroke); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }
   .figs div + div { padding-left: clamp(16px, 2.4vw, 42px); border-left: 1px solid var(--stroke); }
   .figs span { display: block; color: var(--dim); font-size: 12px; }

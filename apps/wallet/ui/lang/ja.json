@@ -3727,6 +3727,7 @@
   "Stake more": "追加でステーク",
   "Unstake": "アンステーク",
   "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "現在バリデータを確認できないため、新しくステークできません。しばらくしてからもう一度お試しください。",
+  "Unavailable validators": "利用できないバリデーター",
   "No validators to stake behind yet.": "ステークできるバリデータはまだありません。",
   "Staking hasn't opened yet.": "ステーキングはまだ始まっていません。",
   "Run by": "運営者",

@@ -1120,7 +1120,6 @@
   .bal-staked svg { flex: none; width: 13px; height: 13px; margin-left: -1px; }
   .bal-staked:active { opacity: 0.95; }
   @media (hover: hover) { .bal-staked:hover { opacity: 0.95; } }
-  #sk-own { margin-bottom: 18px; }
   .sk-figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
   .sk-figs.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .sk-figs.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -1133,6 +1132,8 @@
   .sk-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 18px 4px 10px; }
   .sk-head b { font-size: 14px; }
   .sk-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; }
+  #sk-toggle { display: flex; gap: 6px; margin: 16px auto; min-height: 38px; }
+  #sk-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
   .sk-list .empty { grid-column: 1 / -1; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
   .sk-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
   /* A validator the app does not offer: there to see, set back. */
@@ -6779,45 +6780,51 @@
       <div class="topline"><button class="back" data-back aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>Staking</h2></div>
       <div class="problem" id="sk-problem" hidden></div>
       <div class="sk-figs"><div><span>Staked</span><b id="sk-total" data-no-i18n>—</b></div><div><span>Coming back</span><b id="sk-coming" data-no-i18n>—</b></div><div><span>Earned</span><b id="sk-earned" data-no-i18n>—</b></div></div>
-      <div id="sk-own" hidden tabindex="-1">
-        <div class="sk-head"><b>Your validator</b><button class="pill" id="sk-own-done">Done</button></div>
-        <div class="sk-figs five"><div><span>Your stake</span><b id="sk-own-stake" data-no-i18n>—</b></div><div><span>Staked behind you</span><b id="sk-own-behind" data-no-i18n>—</b></div><div><span>Backers</span><b id="sk-own-backers" data-no-i18n>—</b></div><div><span>Room left</span><b id="sk-own-room" data-no-i18n>—</b></div><div><span>Earned</span><b id="sk-own-earned" data-no-i18n>—</b></div></div>
-        <div class="sk-box">
-          <b>Commission</b>
-          <p>The share you keep of what ORN staked behind you earn.</p>
-          <div class="sk-rate"><div class="bt"><b id="sk-own-rate" data-no-i18n>—</b><span id="sk-own-raise" hidden></span></div><button class="pill" id="sk-rate-go">Change</button></div>
-        </div>
-        <div class="sk-box">
-          <b>How your validator appears</b>
-          <p>A name, a few words and a picture of its own, apart from your profile. Shown to everyone choosing a validator.</p>
-          <div id="sk-page-out" hidden><button class="pill pearl" id="sk-page-signin">Sign in</button></div>
-          <div id="sk-page-link" hidden><button class="pill pearl" id="sk-page-verify">Link wallet</button></div>
-          <div class="sk-page" id="sk-page" hidden>
-            <div class="sk-pic"><span id="sk-page-face"></span><button class="pill" id="sk-page-pic">Change picture</button><button class="pill" id="sk-page-pic-x" hidden>Remove</button></div>
-            <div>
-              <div class="field"><label for="sk-page-name">Name</label><div class="box plain"><input id="sk-page-name" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Such as Aurora Node"></div></div>
-              <div class="field"><label for="sk-page-bio">About your validator</label><textarea id="sk-page-bio" maxlength="300" placeholder="Where it runs, who looks after it, why people can rely on it"></textarea></div>
-              <div class="field"><label for="sk-page-web">Website</label><div class="box plain"><input id="sk-page-web" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" placeholder="https://" data-no-i18n></div></div>
-              <div class="sk-page-foot"><span id="sk-page-say"></span></div>
-            </div>
-          </div>
-          <p id="sk-page-why" hidden></p>
-        </div>
-        <div class="sk-box">
-          <div class="sk-head" style="margin:0"><b>Health checks</b><button class="pill" id="sk-recheck">Check again</button></div>
-          <p>People can stake behind your validator only while it passes every check.</p>
-          <ul class="sk-why" id="sk-own-checks"></ul>
-        </div>
-      </div>
       <p class="lede" id="sk-intro" hidden>Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.</p>
       <div class="problem" id="sk-dir-problem" hidden></div>
       <div class="sk-list" id="sk-cards"></div>
+      <button class="pill" id="sk-toggle" type="button" aria-expanded="false" aria-controls="sk-unavailable" hidden>
+        <span>Unavailable validators</span><span id="sk-count" data-no-i18n></span>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div class="sk-list" id="sk-unavailable" hidden></div>
       <div id="sk-returning-box" hidden>
         <div class="sk-head"><b>Coming back</b></div>
         <div class="list" id="sk-returning"></div>
       </div>
       <p class="fineprint" id="sk-mine-note">Staked ORN are not part of your balance. Unstaking takes about a week.</p>
       <p class="fineprint">Orien checks every validator before the app offers it. <a href="#" id="sk-guide">How to run a validator</a></p>
+    </section>
+
+    <section class="screen" id="sk-own" hidden>
+      <div class="topline"><button class="back" data-back aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>Your validator</h2></div>
+      <div class="sk-figs five"><div><span>Your stake</span><b id="sk-own-stake" data-no-i18n>—</b></div><div><span>Staked behind you</span><b id="sk-own-behind" data-no-i18n>—</b></div><div><span>Backers</span><b id="sk-own-backers" data-no-i18n>—</b></div><div><span>Room left</span><b id="sk-own-room" data-no-i18n>—</b></div><div><span>Earned</span><b id="sk-own-earned" data-no-i18n>—</b></div></div>
+      <div class="sk-box">
+        <b>Commission</b>
+        <p>The share you keep of what ORN staked behind you earn.</p>
+        <div class="sk-rate"><div class="bt"><b id="sk-own-rate" data-no-i18n>—</b><span id="sk-own-raise" hidden></span></div><button class="pill" id="sk-rate-go">Change</button></div>
+      </div>
+      <div class="sk-box">
+        <b>How your validator appears</b>
+        <p>A name, a few words and a picture of its own, apart from your profile. Shown to everyone choosing a validator.</p>
+        <div id="sk-page-out" hidden><button class="pill pearl" id="sk-page-signin">Sign in</button></div>
+        <div id="sk-page-link" hidden><button class="pill pearl" id="sk-page-verify">Link wallet</button></div>
+        <div class="sk-page" id="sk-page" hidden>
+          <div class="sk-pic"><span id="sk-page-face"></span><button class="pill" id="sk-page-pic">Change picture</button><button class="pill" id="sk-page-pic-x" hidden>Remove</button></div>
+          <div>
+            <div class="field"><label for="sk-page-name">Name</label><div class="box plain"><input id="sk-page-name" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Such as Aurora Node"></div></div>
+            <div class="field"><label for="sk-page-bio">About your validator</label><textarea id="sk-page-bio" maxlength="300" placeholder="Where it runs, who looks after it, why people can rely on it"></textarea></div>
+            <div class="field"><label for="sk-page-web">Website</label><div class="box plain"><input id="sk-page-web" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" placeholder="https://" data-no-i18n></div></div>
+            <div class="sk-page-foot"><span id="sk-page-say"></span></div>
+          </div>
+        </div>
+        <p id="sk-page-why" hidden></p>
+      </div>
+      <div class="sk-box">
+        <div class="sk-head" style="margin:0"><b>Health checks</b><button class="pill" id="sk-recheck">Check again</button></div>
+        <p>People can stake behind your validator only while it passes every check.</p>
+        <ul class="sk-why" id="sk-own-checks"></ul>
+      </div>
     </section>
 
     <!-- Wallets: switching, naming, adding -->
@@ -24559,24 +24566,34 @@
   }
   $("go-staking").onclick = () => openStaking();
   $("bal-staked").onclick = () => openStaking();
-  $("sk-own-done").onclick = () => { $("sk-own").hidden = true; skPaint(); };
+  $("sk-own").querySelector("[data-back]").onclick = () => {
+    goBack("sk-own");
+    skMores();
+    $("sk-cards").querySelector("[data-sk-own]")?.focus({ preventScroll: true });
+  };
 
   function skManage() {
     if (!sk.now?.own || $("staking").hidden) return;
-    $("sk-own").hidden = false;
-    $("sk-own").focus();
-    $("sk-own").scrollIntoView({ block: "start" });
+    show("sk-own");
+    $("sk-own").scrollTop = 0;
+    $("sk-own").querySelector("[data-back]").focus({ preventScroll: true });
     skLoadPage();
   }
   $("sk-guide").onclick = (e) => { e.preventDefault(); invoke("open_site", { path: "/developers/validators/" }).catch(() => {}); };
 
+  $("sk-toggle").onclick = () => {
+    $("sk-toggle").setAttribute("aria-expanded", String($("sk-unavailable").hidden));
+    $("sk-unavailable").hidden = !$("sk-unavailable").hidden;
+    skMores();
+  };
+
   async function openStaking(manage = false) {
+    $("sk-toggle").setAttribute("aria-expanded", "false");
     show("staking");
-    $("sk-own").hidden = true;
     if (sk.now && sk.now.address !== view?.address) { sk.now = null; sk.page = null; }
     skPaint();
     clearInterval(sk.timer);
-    sk.timer = setInterval(() => { if ($("staking").hidden) clearInterval(sk.timer); else if (!document.hidden && !sk.sheet) skLoad(); }, 60000);
+    sk.timer = setInterval(() => { if ($("staking").hidden && $("sk-own").hidden) clearInterval(sk.timer); else if (!document.hidden && !sk.sheet) skLoad(); }, 60000);
     await skLoad();
     if (manage) skManage();
   }
@@ -24603,12 +24620,14 @@
     $("sk-coming").textContent = n ? skBrief(n.coming) : "—";
     $("sk-earned").textContent = n ? skBrief(skShow(skEarned())) : "—";
     const box = $("sk-cards");
+    const toggle = $("sk-toggle"), other = $("sk-unavailable");
     $("sk-dir-problem").hidden = !sk.dirError || !!sk.dir;
     if (!$("sk-dir-problem").hidden) $("sk-dir-problem").textContent = "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.";
     $("sk-returning-box").hidden = !n?.returning.length;
     $("sk-mine-note").hidden = !n || !(n.behind.length || n.returning.length || n.own_stake);
-    if (!n?.own) $("sk-own").hidden = true;
+    if (!n?.own && !$("sk-own").hidden) goBack("sk-own");
     if (!n) {
+      toggle.hidden = other.hidden = true;
       $("sk-intro").hidden = true;
       box.innerHTML = $("sk-problem").hidden ? '<div class="empty">Loading…</div>' : "";
       return;
@@ -24649,12 +24668,18 @@
       </div>`;
     }).join("");
     const size = (v) => BigInt(v.own_stake || "0") + BigInt(v.staked_behind || "0");
-    const available = (sk.dir?.validators || [])
-      .filter(v => v.stakeable && v.account !== view?.address && v.account !== n.address && !skBehind(v.account))
-      .sort((a, b) => size(b) > size(a) ? 1 : size(b) < size(a) ? -1 : 0)
+    const candidates = (sk.dir?.validators || [])
+      .filter(v => v.account !== view?.address && v.account !== n.address && !skBehind(v.account))
+      .sort((a, b) => size(b) > size(a) ? 1 : size(b) < size(a) ? -1 : 0);
+    const unavailable = candidates.filter(v => !v.stakeable);
+    toggle.hidden = !unavailable.length;
+    other.hidden = toggle.hidden || toggle.getAttribute("aria-expanded") !== "true";
+    $("sk-count").textContent = `(${unavailable.length})`;
+    other.innerHTML = unavailable.map(v => skCard(v, {})).join("");
+    const available = candidates.filter(v => v.stakeable)
       .map(v => skCard(v, { acts: `<button class="pill pearl" data-sk-stake="${v.account}">Stake</button>` })).join("");
     $("sk-intro").hidden = !!(mine || held || !available);
-    box.innerHTML = mine + held + available || (sk.dir ? '<div class="empty">No validators to stake behind yet.</div>'
+    box.innerHTML = mine + held + available || (unavailable.length ? "" : sk.dir ? '<div class="empty">No validators to stake behind yet.</div>'
       : sk.dirError ? "" : '<div class="empty">Loading…</div>');
     $("sk-returning").innerHTML = n.returning.map((r) => `<div class="tx"><span class="tx-icon received">${SK_CLOCK}</span>
       <div class="tx-main"><div class="title"><span data-no-i18n>${esc(skBrief(r.amount))}</span> ORN</div><div class="sub">${esc("From " + skWho(r.validator).name)}</div></div>
@@ -24688,7 +24713,7 @@
 
   // "Show more" only under words that don't fit in two lines.
   function skMores() {
-    for (const more of document.querySelectorAll("#sk-cards [data-sk-more]")) {
+    for (const more of document.querySelectorAll("#staking [data-sk-more]")) {
       const words = more.previousElementSibling;
       more.hidden = !sk.more.has(more.dataset.skMore) && words.scrollHeight <= words.clientHeight + 1;
     }

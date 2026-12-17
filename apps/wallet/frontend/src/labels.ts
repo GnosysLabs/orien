@@ -63,7 +63,7 @@ export const labels = [
   'Unstake', 'From {0}', 'Staked ORN are not part of your balance. Unstaking takes about a week.',
   "Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.",
   "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.",
-  'No validators to stake behind yet.', 'Stake', 'Orien checks every validator before the app offers it.',
+  'Unavailable validators', 'No validators to stake behind yet.', 'Stake', 'Orien checks every validator before the app offers it.',
   'How to run a validator',
   'Sign in to Orien Network to give your validator a name, a few words, a website and a picture.',
   'Link this wallet to your profile first. That shows the validator is yours.',

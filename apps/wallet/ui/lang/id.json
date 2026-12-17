@@ -3727,6 +3727,7 @@
   "Stake more": "Tambah stake",
   "Unstake": "Cabut stake",
   "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "Validator tidak dapat diperiksa saat ini, jadi tidak ada stake baru yang bisa dibuat. Coba lagi sebentar lagi.",
+  "Unavailable validators": "Validator yang tidak tersedia",
   "No validators to stake behind yet.": "Belum ada validator untuk di-stake.",
   "Staking hasn't opened yet.": "Staking belum dibuka.",
   "Run by": "Dijalankan oleh",

@@ -334,6 +334,16 @@ pub async fn validator_page_save(
     .await
 }
 
+/// Uploads the selected image to the validator page, separate from the operator profile.
+#[tauri::command]
+pub async fn validator_picture_upload(app: AppHandle, generation: u64, owner: String, data: String) -> Result<Value> {
+    page(app, generation, owner, move |network, account| {
+        let bytes = crate::community::image_bytes(&data)?;
+        market(network.request("POST", &format!("me/validators/{account}/picture")).send_bytes(&bytes))
+    })
+    .await
+}
+
 /// Takes the validator's own picture away. Answers the saved `page`.
 #[tauri::command]
 pub async fn validator_picture_remove(app: AppHandle, generation: u64, owner: String) -> Result<Value> {
