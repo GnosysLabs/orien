@@ -7,17 +7,17 @@ on:
         required: true
         type: string
   push:
-    branches: [codex/linux-release-integrity]
+    branches: [codex/linux-depot-comparison]
 permissions:
   contents: read
 jobs:
   linux:
-    runs-on: ubuntu-24.04
+    runs-on: depot-ubuntu-24.04-16
     timeout-minutes: 60
     env:
       VERSION: ${{ inputs.version || '2.0.16' }}
       CARGO_INCREMENTAL: '0'
-      CARGO_BUILD_JOBS: '4'
+      CARGO_BUILD_JOBS: '16'
       NO_STRIP: 'true'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
