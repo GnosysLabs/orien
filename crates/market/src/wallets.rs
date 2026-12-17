@@ -134,6 +134,12 @@ pub trait Payments: Send + Sync {
         None
     }
 
+    /// What miners report, in this hour's shares, about reaching each staked
+    /// validator, by its account (see `orien_net::reach`).
+    fn miners_report(&self) -> std::collections::HashMap<AccountId, MinersSay> {
+        std::collections::HashMap::new()
+    }
+
     fn proven_lock(&self, _from: &AccountId, _seq: u64) -> Result<Option<orien_net::client::ProvenLock>> {
         Ok(None)
     }
@@ -153,6 +159,21 @@ pub trait Payments: Send + Sync {
         anyhow::bail!("claiming Orien locks is not supported here")
     }
 }
+
+/// What miners say, in this hour's shares, about reaching one validator.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MinersSay {
+    /// Shares others mined that carry a report, and of those, how many say
+    /// the miner could not reach it.
+    pub reports: u64,
+    pub against: u64,
+    /// Whether that is enough for validators to count it out of reach.
+    pub out_of_reach: bool,
+}
+
+/// How many reports the validators wait for before they count (the node's
+/// `least_reports`).
+const LEAST_REPORTS: u64 = 500;
 
 /// What a validator said when asked the way a wallet asks.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -221,6 +242,9 @@ pub struct Network {
     launch_seats: Vec<orien_ledger::Member>,
     /// Worked out once per epoch: the snapshot only changes at a checkpoint.
     tokenomics: Mutex<Option<Tokenomics>>,
+    /// This hour's shares read so far, as far as the last one, and what
+    /// their miners report: the epoch they are for.
+    reports: Mutex<Option<(u64, Option<orien_ledger::close::Share>, orien_net::reach::Tally)>>,
 }
 
 impl Network {
@@ -237,6 +261,7 @@ impl Network {
             fees: genesis.fee,
             launch_seats: orien_ledger::Committee::new(&genesis).members().to_vec(),
             tokenomics: Mutex::new(None),
+            reports: Mutex::new(None),
         })
     }
 }
@@ -376,12 +401,57 @@ impl Payments for Network {
         self.min_stake
     }
 
+    fn miners_report(&self) -> std::collections::HashMap<AccountId, MinersSay> {
+        use orien_net::wire::{Request, Response};
+        self.client.follow();
+        let committee = self.client.committee();
+        let epoch = committee.epoch();
+        let mut reports = self.reports.lock().unwrap();
+        if reports.as_ref().is_none_or(|(known, ..)| *known != epoch) {
+            *reports = Some((epoch, None, orien_net::reach::Tally::default()));
+        }
+        let (_, after, tally) = reports.as_mut().expect("set above");
+        // Validators hold nearly the same shares: the first that answers
+        // will do. Read on from the last share read, a few pages at most.
+        let wait = std::time::Duration::from_secs(10);
+        'asking: for member in committee.members() {
+            for _ in 0..8 {
+                let request = Request::Shares { epoch, after: *after, max: 20_000 };
+                let Ok(Response::Shares { epoch: theirs, shares }) = orien_net::client::rpc(&member.address, &request, wait)
+                else {
+                    continue 'asking;
+                };
+                if theirs != epoch || shares.is_empty() {
+                    break 'asking;
+                }
+                for share in &shares {
+                    tally.add(&share.account, share.nonce);
+                }
+                *after = shares.last().copied();
+            }
+            break;
+        }
+        committee
+            .members()
+            .iter()
+            .enumerate()
+            .filter_map(|(place, member)| Some((place as u16, member.account?)))
+            .map(|(place, account)| {
+                let (_, reports, against) = tally.of(place, &account);
+                let out_of_reach = tally.out_of_reach(place, &account, LEAST_REPORTS);
+                (account, MinersSay { reports, against, out_of_reach })
+            })
+            .collect()
+    }
+
     fn probe(&self, address: &str) -> Option<Probe> {
         use orien_net::wire::{Request, Response};
         let wait = std::time::Duration::from_secs(5);
-        match orien_net::client::rpc(address, &Request::Info, wait) {
-            Ok(Response::Info(info)) if info.network == self.network => {}
-            _ => return None,
+        // Asked as a wallet asks. Validators running 1.11.4 or later turn it
+        // away where they turn wallets away, though this server's address
+        // is a validator's.
+        if !orien_net::client::answers_wallets(address, &self.network, wait) {
+            return None;
         }
         // A validator from before this request existed hangs up instead.
         let release = match orien_net::client::rpc(address, &Request::Release, wait) {

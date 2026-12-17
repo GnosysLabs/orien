@@ -26,6 +26,19 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-12-17',
+    products: ['network', 'orien', 'validators'],
+    version: '1.11.4',
+    title: 'Validators that turn wallets away earn nothing',
+    changes: [
+      'Before, a validator that let the other validators in but turned wallets and miners away still passed the network\'s reachability check, and was paid. Validators now check each other the way a wallet does, with no special treatment.',
+      'Miners now report, inside each work share they find, the validators that did not take their shares. A validator that most of the reporting mining work cannot reach earns nothing for that hour, and neither do the coins staked behind it. A validator\'s own mining does not count toward its own report.',
+      'Orien Wallet greys out such a validator in the Staking list, with the reason.',
+      'Validators and miners that update themselves need do nothing. If your validator limits connections or filters addresses, make sure wallets and miners from anywhere can reach the address in its stake.',
+    ],
+    unreleased: true,
+  },
+  {
     date: '2026-12-15',
     products: ['wallet'],
     version: '2.0.7',

@@ -4,6 +4,7 @@
 //! checkpoints the client checks itself.
 
 use crate::client::Client;
+use crate::reach;
 use orien_crypto::Hash32;
 use orien_ledger::AccountId;
 use orien_ledger::close::Share;
@@ -84,6 +85,10 @@ struct Workers {
     seed: Hash32,
     target: u64,
     threads: usize,
+    /// The report every nonce searched carries (see `reach`), if any, and
+    /// the nonce the search began at.
+    report: Option<u64>,
+    first: u64,
     halt: Arc<AtomicBool>,
     tries: Arc<AtomicU64>,
     handles: Vec<thread::JoinHandle<()>>,
@@ -93,7 +98,15 @@ struct Workers {
 impl Workers {
     /// Starts `threads` threads searching from nonce `next`, each taking
     /// every `threads`th nonce.
-    fn start(ready: &Arc<Prepared>, account: AccountId, seed: Hash32, target: u64, threads: usize, next: u64) -> Workers {
+    fn start(
+        ready: &Arc<Prepared>,
+        account: AccountId,
+        seed: Hash32,
+        target: u64,
+        threads: usize,
+        next: u64,
+        report: Option<u64>,
+    ) -> Workers {
         let batch = ready.batch();
         let halt = Arc::new(AtomicBool::new(false));
         let tries = Arc::new(AtomicU64::new(0));
@@ -119,7 +132,14 @@ impl Workers {
                 })
             })
             .collect();
-        Workers { seed, target, threads, halt, tries, handles, shares }
+        Workers { seed, target, threads, report, first: next, halt, tries, handles, shares }
+    }
+
+    /// Whether the search is about to count out of the bits below its
+    /// report, into the report itself.
+    fn running_out(&self) -> bool {
+        self.report.is_some()
+            && (self.first & reach::COUNT_MASK) + self.tries.load(Ordering::Relaxed) >= reach::COUNT_MASK / 4 * 3
     }
 
     /// Stops the threads, and gives the nonce to carry on from and any
@@ -181,7 +201,9 @@ pub fn run_adjustable(
     mut report: impl FnMut(&Client, Event),
 ) {
     // Two machines mining for one account must not find the same shares.
-    let mut next = u64::from_le_bytes(crate::keys::random_seed()[..8].try_into().expect("8 bytes"));
+    let random = || u64::from_le_bytes(crate::keys::random_seed()[..8].try_into().expect("8 bytes"));
+    let mut next = reach::plain(random());
+    let mut rounds = 0u64;
     let mut shown_epoch = None;
     let mut prepared: Option<(Hash32, Arc<Prepared>)> = None;
     let mut workers: Option<Workers> = None;
@@ -205,8 +227,22 @@ pub fn run_adjustable(
         let math = client.committee().work().math(epoch);
         let want = threads.load(Ordering::Relaxed).clamp(1, cores());
         let fresh = prepared.as_ref().is_none_or(|(key, ready)| *key != seed || ready.math() != math);
-        // Other work, or another number of threads: the old threads stop.
-        if workers.as_ref().is_some_and(|w| fresh || w.seed != seed || w.target != target || w.threads != want) {
+        // What the shares found next report: the validators that did not
+        // take this miner's last ones, by their place in the list. Three
+        // fit; when more missed, which three changes every minute or so.
+        let says = client.missed_shares().map(|mut missed| {
+            if !missed.is_empty() {
+                let turn = (rounds / 12) as usize % missed.len();
+                missed.rotate_left(turn);
+            }
+            reach::prefix(&missed)
+        });
+        rounds += 1;
+        // Other work, another number of threads or another report: the old
+        // threads stop.
+        if workers.as_ref().is_some_and(|w| {
+            fresh || w.seed != seed || w.target != target || w.threads != want || w.report != says || w.running_out()
+        }) {
             let batch = prepared.as_ref().map_or(1, |(_, ready)| ready.batch());
             let (carry_on, left) = workers.take().expect("checked above").stop(next, batch);
             next = carry_on;
@@ -230,7 +266,15 @@ pub fn run_adjustable(
             }
         }
         let ready = &prepared.as_ref().expect("set above").1;
-        let running = workers.get_or_insert_with(|| Workers::start(ready, account, seed, target, want, next));
+        let running = workers.get_or_insert_with(|| {
+            // Under a report, from a random place in the bits below it,
+            // with room to spare.
+            next = match says {
+                Some(says) => says | (random() & (reach::COUNT_MASK >> 2)),
+                None => reach::plain(next),
+            };
+            Workers::start(ready, account, seed, target, want, next, says)
+        });
         // Search for a few seconds, then check the epoch again.
         let (started, before) = (Instant::now(), running.tries.load(Ordering::Relaxed));
         while started.elapsed() < ROUND && !stop.load(Ordering::Relaxed) {

@@ -156,9 +156,15 @@ impl Updater {
                 continue;
             }
             // Never while another validator is away, perhaps restarting too.
+            // Asked the way validators ask each other, which one that turns
+            // wallets away still answers: whether it is up is the question.
             let client = Client::new(&self.genesis);
             client.follow();
-            if client.info().iter().any(|answer| answer.is_err()) {
+            let up = |address: &String| {
+                let request = Request::Checkpoints { from: u64::MAX, max: 0 };
+                matches!(rpc(address, &request, Duration::from_secs(5)), Ok(Response::Checkpoints(_)))
+            };
+            if !client.endpoints().iter().all(up) {
                 continue;
             }
             self.say(&format!("restarting on orien {version}"));

@@ -102,12 +102,40 @@ every validator must agree on.
 
 **It can be reached.** The address in a validator's stake is the one
 wallets and miners are given, so a validator that cannot be reached there
-is no use to them, however well it votes. Validators already ask each
-other for news about every second (`sync_with_peer` in
-`crates/net/src/node.rs`); each now notes since when a staked validator has
-not answered at its staked address. After `reach_patience` (15 minutes) of
-no answers it counts that validator as out of reach, until it answers
-again. Then, in `crates/net/src/closer.rs`:
+is no use to them, however well it votes. Two things tell the others.
+
+*It answers what a wallet asks.* Every half minute each validator checks
+each other one the way a wallet does (`check_like_a_wallet` in
+`crates/net/src/node.rs`): a fresh connection to its staked address,
+asking what a wallet asks first. It notes since when a staked validator has
+not answered that. After `reach_patience` (15 minutes) of no answers it
+counts that validator as out of reach, until it answers again. Until
+release 1.11.4 the answers validators give each other while keeping up
+counted instead, and those prove nothing of the kind: a validator lets the
+others in past the limits that keep a flood out, so one whose limits turned
+every wallet away still answered them. Now a connection from a validator's
+address that a wallet would have been turned away from is served only if it
+opens with something validators ask each other (`between_validators`); one
+that opens with a wallet's question is closed as a wallet's would be.
+
+*Miners can reach it.* A validator whose firewall lets in only the other
+validators' addresses still answers every check they make. Miners find it
+out. A miner hands every share to every validator, and from 1.11.4 writes
+up to three of those that did not take its last shares into the top bits
+of each share's nonce (`crates/net/src/reach.rs`). The work is done over
+the nonce, so a report counts for exactly as much work as the share it
+rides on and cannot be changed or moved to another share without redoing
+the work. Every validator holds nearly all of the hour's shares, so each
+tallies nearly the same reports. A staked validator that more than half of
+the reports name is out of reach for the close, once at least 500 shares
+(`least_reports`) and a quarter of the hour's shares carry reports. Shares
+mined by the validator's own account are left out of the count for it. This
+rests on the miners' word, weighted by their work: whoever holds most of the
+reporting hashrate decides, the same trust mining already carries. The
+Staking list in Orien Wallet reads the same reports from a validator's
+shares and greys out a validator most miners cannot reach.
+
+Then, in `crates/net/src/closer.rs`:
 
 - When it **proposes** a checkpoint, it leaves out the statements of the
   validators it counts as out of reach, as long as the rest still hold more

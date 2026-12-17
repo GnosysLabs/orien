@@ -73,6 +73,12 @@ pub struct NodeConfig {
     /// stake names before this one counts it as out of reach, and leaves
     /// its statement out of the checkpoints it puts forward.
     pub reach_patience: Duration,
+    /// How often this validator checks, as a wallet would, that each other
+    /// validator answers at its address.
+    pub check_every: Duration,
+    /// How many of the hour's shares must carry miners' reports of the
+    /// validators they reach before those reports count (see `reach`).
+    pub least_reports: u64,
     pub log: bool,
     /// Limits that keep one sender from tying a validator up.
     pub limits: Limits,
@@ -124,6 +130,12 @@ impl Admission {
         Admission { limits, open: HashMap::new(), total: 0 }
     }
 
+    /// Whether a wallet connecting for the first time from an address with
+    /// nothing open here would be turned away now.
+    pub fn turns_away_newcomers(&self) -> bool {
+        self.total >= self.limits.total || self.limits.per_address == 0
+    }
+
     /// Takes a connection from `from`, unless that would pass a limit.
     /// `exempt` addresses, the other validators', count but are never
     /// turned away.
@@ -164,6 +176,8 @@ impl NodeConfig {
             close_pace: Duration::from_millis(500),
             clock_tolerance: 30,
             reach_patience: Duration::from_secs(15 * 60),
+            check_every: Duration::from_secs(30),
+            least_reports: 500,
             log: false,
             limits: Limits::default(),
             resilience_from: None,
@@ -257,10 +271,11 @@ struct Shared {
     /// reached by name is known when it connects.
     validator_ips: RwLock<std::collections::HashSet<IpAddr>>,
     /// Since when each other validator has not answered at its address,
-    /// for those that are not answering now. Kept by `sync_with_peer`,
-    /// which asks each of them every second or so.
+    /// for those that are not answering now. Kept by `check_like_a_wallet`,
+    /// which asks each of them the way a wallet does every half minute.
     failing: Mutex<HashMap<String, Instant>>,
     reach_patience: Duration,
+    check_every: Duration,
 }
 
 /// Fetches the current epoch's work shares from another validator and
@@ -345,6 +360,15 @@ fn catch_up_once(shared: &Shared, me: Option<u16>, name: &str, log: bool) -> Opt
 /// Opens the current epoch's share log, putting the shares already in it
 /// into `shares` and what checking each found back in the remembered
 /// judgments, as if they had just arrived.
+/// What the miners of `shares` report about reaching validators.
+fn tally_of(shares: &BTreeSet<Share>) -> crate::reach::Tally {
+    let mut tally = crate::reach::Tally::default();
+    for share in shares {
+        tally.add(&share.account, share.nonce);
+    }
+    tally
+}
+
 fn open_share_log(epochs: &Epochs, seed: &Hash32, durable: bool, shares: &mut BTreeSet<Share>) -> io::Result<Journal> {
     let (log, records) = Journal::open(&epochs.shares(), durable)?;
     for record in records {
@@ -462,7 +486,8 @@ impl Shared {
         self.committee.read().unwrap().clone()
     }
 
-    /// Notes whether the validator at `address` answered just now.
+    /// Notes whether the validator at `address` answered a wallet's
+    /// question just now (see `check_like_a_wallet`).
     fn heard_from(&self, address: &str, answered: bool) {
         let mut failing = self.failing.lock().unwrap();
         if answered {
@@ -472,9 +497,9 @@ impl Shared {
         }
     }
 
-    /// The staked validators of `committee` that have not answered at the
-    /// address their stake names for as long as this validator's patience
-    /// lasts, by their place in the list. That address is the one wallets
+    /// The staked validators of `committee` that have not answered as they
+    /// would answer a wallet, at the address their stake names, for as long
+    /// as this validator's patience lasts, by their place in the list. That address is the one wallets
     /// and miners are given, so a validator that cannot be reached there is
     /// no use to them, however well it votes. Launch seats are never among
     /// them: they earn nothing to begin with.
@@ -757,6 +782,9 @@ struct Core {
     caught: Vec<u16>,
     /// Work shares taken this epoch.
     shares: BTreeSet<Share>,
+    /// What the miners of those shares report about reaching validators.
+    reach: crate::reach::Tally,
+    least_reports: u64,
     /// The same shares on disk, each with what checking it found, so that
     /// a restart forgets none of them and checks none again.
     share_log: Journal,
@@ -907,13 +935,32 @@ impl Core {
         }
     }
 
+    /// The staked validators that more than half of the miners' reports in
+    /// this hour's shares say they could not reach, by their place in the
+    /// list. A validator that lets in only the other validators answers
+    /// their checks, but not the miners, nor the wallets. Launch seats are
+    /// never among them: they earn nothing to begin with.
+    fn miners_cannot_reach(&self) -> BTreeSet<u16> {
+        self.committee
+            .members()
+            .iter()
+            .enumerate()
+            .filter(|(_, member)| member.seat.is_none())
+            .filter_map(|(place, member)| Some((place as u16, member.account?)))
+            .filter(|(place, account)| self.reach.out_of_reach(*place, account, self.least_reports))
+            .map(|(place, _)| place)
+            .collect()
+    }
+
     /// Runs one step of the closer, lending it what it needs from here.
     fn close_step<R>(&mut self, step: impl FnOnce(&mut Closer, &mut Env) -> R) -> R {
+        let miners_cannot_reach = self.miners_cannot_reach();
         let Core { closer, committee, start, previous, previous_time, tree, leaves, index, held, applied, shared, .. } =
             self;
         let (committee, tree, held, applied): (&Committee, &KeyTree, &HashMap<Hash32, u32>, &Vec<Order>) =
             (committee, tree, held, applied);
-        let unreached = shared.unreached(committee);
+        let mut unreached = shared.unreached(committee);
+        unreached.extend(miners_cannot_reach);
         // A validator outside the list is never asked to sign.
         let mut sign = |items: &[Hash32]| sign_batch(tree, leaves, committee, index.unwrap_or(u16::MAX), items);
         let order = |digest: &Hash32| held.get(digest).map(|place| &applied[*place as usize]);
@@ -977,6 +1024,10 @@ impl Core {
                 let _ = essential(format!("{}-sync-{address}", self.name), self.exit_on_fault, move || {
                     sync_with_peer(shared, syncing, interval)
                 });
+                let (shared, checking) = (self.shared.clone(), address.clone());
+                let _ = thread::Builder::new()
+                    .name(format!("{}-check-{address}", self.name))
+                    .spawn(move || check_like_a_wallet(shared, checking));
             }
             self.peers.insert(address, queue);
         }
@@ -1232,6 +1283,7 @@ impl Core {
         self.caught.clear();
         // Shares are for the epoch whose seed they were found against.
         self.shares.clear();
+        self.reach.clear();
         self.share_log = open_share_log(&self.epochs, &self.previous, self.durable, &mut BTreeSet::new())
             .expect("cannot open the share log; stopping");
         self.root = None;
@@ -1663,6 +1715,7 @@ impl Core {
             return Response::Unavailable("this epoch has all the shares it takes".into());
         }
         self.shares.insert(share);
+        self.reach.add(&share.account, share.nonce);
         let number = orien_ledger::work::judged(math, &self.previous, &share).unwrap_or(0);
         let record = borsh::to_vec(&(share, number)).expect("writing to memory cannot fail");
         // Not forced to disk share by share: a crash loses at most the last
@@ -1892,14 +1945,24 @@ fn accept_loop(listener: TcpListener, shared: Arc<Shared>) {
                     .iter()
                     .any(|m| m.address.parse::<SocketAddr>().is_ok_and(|address| address.ip() == from))
                     || shared.validator_ips.read().unwrap().contains(&from);
-                if !shared.admission.lock().unwrap().admit(from, validator) {
+                // Only for what validators say to each other, though. When a
+                // wallet would be turned away, a validator's address asking
+                // what wallets ask is turned away too: that is how other
+                // validators check that wallets can reach this one, and a
+                // check that is let in where wallets are not proves nothing.
+                let (admitted, held) = {
+                    let mut admission = shared.admission.lock().unwrap();
+                    let held = validator && admission.turns_away_newcomers();
+                    (admission.admit(from, validator), held)
+                };
+                if !admitted {
                     // Dropping the stream closes it.
                     continue;
                 }
                 let shared = shared.clone();
                 let spawned = thread::Builder::new().spawn({
                     let shared = shared.clone();
-                    move || serve(stream, shared, from)
+                    move || serve(stream, shared, from, held)
                 });
                 if spawned.is_err() {
                     shared.admission.lock().unwrap().release(from);
@@ -1910,7 +1973,10 @@ fn accept_loop(listener: TcpListener, shared: Arc<Shared>) {
     }
 }
 
-fn serve(stream: TcpStream, shared: Arc<Shared>, from: IpAddr) {
+/// Serves one connection. `held` is one from a validator's address that
+/// would have been turned away as a wallet's: it is served only if it opens
+/// with something validators ask each other.
+fn serve(stream: TcpStream, shared: Arc<Shared>, from: IpAddr, held: bool) {
     let _ = stream.set_nodelay(true);
     // Silence or a reader that does not read ends the connection.
     let _ = stream.set_read_timeout(Some(shared.idle));
@@ -1919,17 +1985,22 @@ fn serve(stream: TcpStream, shared: Arc<Shared>, from: IpAddr) {
     if let Ok(handle) = stream.try_clone() {
         shared.connections.lock().unwrap().insert(id, handle);
     }
-    let _ = serve_requests(&stream, &shared);
+    let _ = serve_requests(&stream, &shared, held);
     shared.connections.lock().unwrap().remove(&id);
     shared.admission.lock().unwrap().release(from);
 }
 
-fn serve_requests(stream: &TcpStream, shared: &Shared) -> io::Result<()> {
+fn serve_requests(stream: &TcpStream, shared: &Shared, mut held: bool) -> io::Result<()> {
     let mut reader = BufReader::new(stream);
     let mut writer = stream;
     while let Some(frame) = read_frame(&mut reader)? {
         let response = match borsh::from_slice::<Request>(&frame) {
-            Ok(request) => shared.handle(request),
+            // Closed unanswered, as a wallet's connection would have been.
+            Ok(request) if held && !between_validators(&request) => return Ok(()),
+            Ok(request) => {
+                held = false;
+                shared.handle(request)
+            }
             Err(_) => {
                 // Junk ends the connection: an honest client never sends it.
                 let _ = write_frame(&mut writer, &borsh::to_vec(&Response::Invalid("malformed request".into()))?);
@@ -1939,6 +2010,48 @@ fn serve_requests(stream: &TcpStream, shared: &Shared) -> io::Result<()> {
         write_frame(&mut writer, &borsh::to_vec(&response)?)?;
     }
     Ok(())
+}
+
+/// Whether a connection may open with `request` from a validator's address
+/// that has gone past the limits wallets are held to: only what validators
+/// send each other to keep up, close epochs and pass shares on. What
+/// wallets, miners and the Market ask is turned away as theirs would be.
+fn between_validators(request: &Request) -> bool {
+    matches!(
+        request,
+        Request::Sync { .. }
+            | Request::Close { .. }
+            | Request::Log { .. }
+            | Request::Payments { .. }
+            | Request::Snapshot { .. }
+            | Request::Checkpoints { .. }
+            | Request::Shares { .. }
+            | Request::SubmitShare(_)
+    )
+}
+
+/// Checks, every `check_every` for as long as it is one of the current
+/// validators, that the validator at `address` answers wallets there: over
+/// a fresh connection, asking what a wallet asks first. That address is the
+/// one its stake names and wallets and miners are given. The answers it
+/// gives this validator over their own connections prove nothing of the
+/// kind: a validator lets the others in where it may turn wallets away.
+/// (One that lets in only the validators' addresses passes this check all
+/// the same; what miners report finds it out: see `MinersReach`.)
+fn check_like_a_wallet(shared: Arc<Shared>, address: String) {
+    const WAIT: Duration = Duration::from_secs(10);
+    let member = || shared.committee().members().iter().any(|m| m.address == address);
+    // What was known of it the last time it was a validator is long stale.
+    shared.failing.lock().unwrap().remove(&address);
+    while member() && !shared.stopping.load(Ordering::SeqCst) {
+        let network = *shared.committee().network();
+        let answered = crate::client::answers_wallets(&address, &network, WAIT);
+        shared.heard_from(&address, answered);
+        let slept = Instant::now();
+        while slept.elapsed() < shared.check_every && member() && !shared.stopping.load(Ordering::SeqCst) {
+            thread::sleep(Duration::from_millis(200));
+        }
+    }
 }
 
 /// Keeps this validator caught up with one other. Every round it asks the
@@ -1960,8 +2073,6 @@ fn sync_with_peer(shared: Arc<Shared>, address: String, interval: Duration) {
     // Its place in the current list, if it is still in it.
     let place = || shared.committee().members().iter().position(|m| m.address == address).map(|p| p as u16);
     let stopping = || shared.stopping.load(Ordering::SeqCst) || place().is_none();
-    // What was known of it the last time it was a validator is long stale.
-    shared.failing.lock().unwrap().remove(&address);
     let (mut epoch, mut certs, mut messages) = (u64::MAX, 0u64, 0u64);
     loop {
         // While an epoch is closing, every moment of delay is a moment in
@@ -1992,8 +2103,6 @@ fn sync_with_peer(shared: Arc<Shared>, address: String, interval: Duration) {
             }
             let request = Request::Sync { epoch, certs, messages, max: 256 };
             let answer = rpc(&address, &request, TIMEOUT);
-            // Any answer shows that it is there, where its stake says it is.
-            shared.heard_from(&address, answer.is_ok());
             let Ok(Response::Sync { epoch: theirs, certs: got, certs_total, messages: heard, messages_total, decided }) =
                 answer
             else {
@@ -2467,6 +2576,7 @@ impl Node {
             validator_ips: RwLock::new(std::collections::HashSet::new()),
             failing: Mutex::new(HashMap::new()),
             reach_patience: config.reach_patience,
+            check_every: config.check_every,
         });
         let mut core = Core {
             name: name.clone(),
@@ -2503,7 +2613,9 @@ impl Node {
             key_uses: HashMap::new(),
             cheats: Vec::new(),
             caught: Vec::new(),
+            reach: tally_of(&shares),
             shares,
+            least_reports: config.least_reports,
             share_log,
             shared: shared.clone(),
             sync_interval: config.sync_interval,

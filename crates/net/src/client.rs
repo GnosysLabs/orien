@@ -172,6 +172,13 @@ pub fn rpc(address: &str, request: &Request, timeout: Duration) -> io::Result<Re
     exchange(&mut connect(address, timeout)?, request)
 }
 
+/// Asks the validator at `address` what any wallet asks first, over a fresh
+/// connection, and says whether it answered for `network`.
+pub fn answers_wallets(address: &str, network: &Hash32, timeout: Duration) -> bool {
+    let answer = rpc(address, &Request::Info, timeout);
+    matches!(answer, Ok(Response::Info(info)) if info.network == *network)
+}
+
 /// True for errors that mean the connection was cut, not that the validator
 /// is down or refused the request.
 fn was_dropped(error: &io::Error) -> bool {
@@ -285,6 +292,10 @@ pub struct Client {
     /// linger in the operating system and a busy client runs out of local
     /// ports.
     idle: Mutex<HashMap<String, Vec<TcpStream>>>,
+    /// Whether each validator, by address, took the last work share this
+    /// client handed it: what a miner reports in the shares it finds next
+    /// (see `reach`).
+    took_shares: Mutex<HashMap<String, bool>>,
 }
 
 /// The addresses of the validators serving the head's epoch.
@@ -407,6 +418,7 @@ impl Client {
             endpoints: RwLock::new(endpoints),
             timeout: Duration::from_secs(5),
             idle: Mutex::new(HashMap::new()),
+            took_shares: Mutex::new(HashMap::new()),
         }
     }
 
@@ -899,10 +911,32 @@ impl Client {
 
     /// Hands a work share to every validator. Returns how many took it.
     pub fn submit_share(&self, share: Share) -> usize {
-        self.ask_all(&Request::SubmitShare(share))
-            .into_iter()
-            .filter(|answer| matches!(answer, Ok(Response::Share { .. })))
-            .count()
+        let endpoints = self.endpoints();
+        let answers = self.ask_all(&Request::SubmitShare(share));
+        // Any answer at all shows that it can be reached: one that already
+        // holds all the shares it takes still answered.
+        if answers.len() == endpoints.len() {
+            let mut took = self.took_shares.lock().unwrap();
+            for (address, answer) in endpoints.into_iter().zip(&answers) {
+                took.insert(address, answer.is_ok());
+            }
+        }
+        answers.into_iter().filter(|answer| matches!(answer, Ok(Response::Share { .. }))).count()
+    }
+
+    /// The places, in the current list of validators, of those that did not
+    /// answer when last handed a share by this client. None until it has
+    /// handed one to every validator now on the list.
+    pub fn missed_shares(&self) -> Option<Vec<u16>> {
+        let took = self.took_shares.lock().unwrap();
+        let endpoints = self.endpoints();
+        let mut missed = Vec::new();
+        for (place, address) in endpoints.iter().enumerate() {
+            if !*took.get(address)? {
+                missed.push(place as u16);
+            }
+        }
+        Some(missed)
     }
 
     pub fn validators(&self) -> usize {
