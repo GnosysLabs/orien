@@ -1,0 +1,28 @@
+name: Check public validator replies
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/validator-observer-check]
+permissions:
+  contents: read
+jobs:
+  observe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check the verified committee from a fresh network
+        run: |
+          cargo build --locked --release -p orien-net --example public_probe --no-default-features
+          target/release/examples/public_probe web/public/network/genesis.json > "$RUNNER_TEMP/observer.json"
+          python3 - "$RUNNER_TEMP/observer.json" <<'PY'
+          import hashlib, json, sys
+          sample = json.load(open(sys.argv[1]))
+          print('Epoch', sample['epoch'], 'time', sample['observed_at'])
+          for name, epoch in sample['answers'].items():
+              print('Reply', hashlib.sha256(name.encode()).hexdigest()[:12], epoch)
+          if sample['epoch'] not in sample['answers'].values():
+              raise SystemExit('No current reference reply. This observation is inconclusive.')
+          PY
