@@ -52,7 +52,7 @@
   $effect(() => { who.bio; if (words && !open) tall = words.scrollHeight > words.clientHeight + 1; });
 </script>
 
-<article class:off={listed ? !listed.stakeable : false}>
+<article class:off={!!session.dir && !listed?.stakeable}>
   <div class="who">
     <div class="face">
       {#if waiting}<Skeleton width={phone ? '52px' : '74px'} height={phone ? '52px' : '74px'} round/>
@@ -101,7 +101,7 @@
   {#if net?.raise}<p class="note warn"><CircleAlert size={15}/><span>{rise(net.raise, true)}</span></p>{/if}
   {#if reasons.length}
     <ul>{#each reasons as reason}<li><CircleAlert size={15}/><span>{reason}</span></li>{/each}</ul>
-  {:else if listed}
+  {:else if listed?.stakeable}
     <p class="note good"><CircleCheck size={15}/><span>{t('Passes every check')}</span></p>
   {/if}
   {#if acts || own}
