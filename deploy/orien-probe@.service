@@ -1,0 +1,18 @@
+[Unit]
+Description=Collect wallet reachability from independent observer %i
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=orien-probe
+Group=orien-market
+Environment=ORIEN_PUBLIC_PROBES=/var/lib/orien-probe
+StateDirectory=orien-probe
+StateDirectoryMode=0750
+ExecStart=/bin/bash /usr/local/lib/orien-probe/collect-validator-probe.sh %i
+TimeoutStartSec=55
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=read-only

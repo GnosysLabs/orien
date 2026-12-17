@@ -35,3 +35,9 @@ Look for the minute-by-minute connection log. Open and peak are gauges. Other co
 Run `cargo test --locked -p orien-net --test devnet scale::committees -- --ignored --exact --nocapture` separately from other network tests. The harness uses temporary keys and loopback sockets. With 8 clients and committees of 8, 16 and 33 processes, 52 payments per size settled with matching balances and every first checkpoint closed in round zero. Median latencies in one run were 84, 142 and 308 ms. The 95th percentiles were 108, 147 and 438 ms.
 
 The first 33-node trial exhausted the shared local ephemeral port pool. The successful run reused monitoring connections and spaced background sync requests four seconds apart between closes. It is not a production throughput estimate. Separate tests exercise floods, refused wallet connections, loss of rewards and recovery. Internet latency, regional partitions and thousands of simultaneous clients remain unmeasured.
+
+## Optional Linux collector
+
+The supplied systemd timer templates are opt-in. Keep the observer login and key separate from the Market service. Give the local `orien-probe` user a private SSH configuration outside the directory shared with Market. Define `orien-probe-1` through `orien-probe-3` for the actual independent hosts, pin their host keys and restrict each key on the remote end to the observer command. Never deploy a signing key to an observer.
+
+Install the collector at `/usr/local/lib/orien-probe/collect-validator-probe.sh` and the service and timer from `deploy/`. Start only the configured timer instances. The service creates `/var/lib/orien-probe` with read access for the Market group. Set `ORIEN_PUBLIC_PROBES=/var/lib/orien-probe` for Market after checking the local snapshots. Stop the timers and remove the Market environment setting to disable collection. The manual GitHub check is a diagnostic only and cannot write into Market.

@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh wallet reachability from observer %i
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+RandomizedDelaySec=4
+AccuracySec=1
+Persistent=false
+
+[Install]
+WantedBy=timers.target
