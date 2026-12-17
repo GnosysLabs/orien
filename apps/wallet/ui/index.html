@@ -4758,13 +4758,13 @@
   body:not(.phone) #explorer.ex-one .ex-facts.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .ex-panel { display: flex; flex-direction: column; margin-top: 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); overflow: hidden; }
   /* The tabs sit above the card, as everywhere else in the app. */
-  .tabs.ex-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); flex: none; margin: 16px 0 12px; }
+  .ex-tabs { flex: none; margin: 16px 0 12px; }
+  .ex-tabs button.ui-chip { flex: 1 0 auto; padding-inline: clamp(5px, 1.75vw, 12px); }
   .ex-tabs + .ex-panel { margin-top: 0 !important; }
   /* A checkpoint in a big window: validators and fingerprints side by side,
      under one tab. */
   .ex-and, .ex-two .ex-panel-head, .ex-col-prints { display: none; }
   @media (min-width: 860px) {
-    body:not(.phone) .tabs.ex-cp-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     body:not(.phone) .ex-cp-tabs [data-ex-tab="check"] { display: none; }
     body:not(.phone) .ex-and { display: inline; }
     /* Two cards of their own, side by side, each scrolling inside itself. */
@@ -24002,10 +24002,10 @@
         ${exFact("Network hashrate", o.hashrate ? exRate(o.hashrate.per_second) : "—", o.hashrate ? `Estimated, over the last ${o.hashrate.hours === 1 ? "hour" : `${o.hashrate.hours} hours`}` : "")}
         ${exFact("Wallets holding ORN", sup.holding != null ? sup.holding.toLocaleString() : "—", sup.holding_one != null ? `${sup.holding_one.toLocaleString()} hold at least 1 ORN` : "")}
       </div>
-      <div class="tabs ex-tabs" role="tablist">
-        <button class="tab" data-ex-tab="cps" role="tab">Checkpoints</button>
-        <button class="tab" data-ex-tab="top" role="tab">Top wallets</button>
-        <button class="tab" data-ex-tab="vals" role="tab">Validators</button>
+      <div class="chip-row ex-tabs" role="tablist">
+        <button class="ui-chip" data-ex-tab="cps" role="tab">Checkpoints</button>
+        <button class="ui-chip" data-ex-tab="top" role="tab">Top wallets</button>
+        <button class="ui-chip" data-ex-tab="vals" role="tab">Validators</button>
       </div>
       <div class="ex-panel">
         <div class="ex-pane" id="ex-pane">
@@ -24027,7 +24027,7 @@
     const kind = ex.at.kind;
     if (tab === "check" && !handset && wide.matches) tab = "vals";
     ex.tabs[kind] = tab;
-    for (const b of document.querySelectorAll("[data-ex-tab]")) b.classList.toggle("on", b.dataset.exTab === tab);
+    for (const b of document.querySelectorAll("[data-ex-tab]")) b.setAttribute("aria-selected", String(b.dataset.exTab === tab));
     for (const p of pane.querySelectorAll("[data-ex-pane]")) p.hidden = p.dataset.exPane !== tab;
     // A checkpoint's validators and fingerprints: two cards, not one.
     pane.parentElement.classList.toggle("ex-split", kind === "checkpoint" && tab === "vals");
@@ -24060,10 +24060,10 @@
         ${exFact("Made", exAgo(c.time), exWhen(c.time))}
       </div>
       <div class="ex-steps">${epoch > 0 ? `<button class="pill" data-ex-cp="${epoch - 1}" data-ex-step>← Checkpoint ${epoch - 1}</button>` : "<span></span>"}${d.latest != null && epoch < d.latest ? `<button class="pill" data-ex-cp="${epoch + 1}" data-ex-step>Checkpoint ${epoch + 1} →</button>` : ""}</div>
-      <div class="tabs ex-tabs ex-cp-tabs" role="tablist">
-        <button class="tab" data-ex-tab="rewards" role="tab">Rewards</button>
-        <button class="tab" data-ex-tab="vals" role="tab">Validators<span class="ex-and"> and fingerprints</span></button>
-        <button class="tab" data-ex-tab="check" role="tab">Fingerprints</button>
+      <div class="chip-row ex-tabs ex-cp-tabs" role="tablist">
+        <button class="ui-chip" data-ex-tab="rewards" role="tab">Rewards</button>
+        <button class="ui-chip" data-ex-tab="vals" role="tab">Validators<span class="ex-and"> and fingerprints</span></button>
+        <button class="ui-chip" data-ex-tab="check" role="tab">Fingerprints</button>
       </div>
       <div class="ex-panel">
         <div class="ex-pane" id="ex-pane">

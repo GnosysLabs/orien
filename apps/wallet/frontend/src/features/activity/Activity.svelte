@@ -66,7 +66,7 @@
     {#if active && !settings.hidden}
       {#if party}
         <div class="applied">
-          <button class="ui-chip filtered" title={party} onclick={clearParty}>
+          <button class="ui-chip on" title={party} onclick={clearParty}>
             <span>{partyName ? partyName + ' · ' : ''}{compact(party)}</span><X size={12}/>
           </button>
         </div>
@@ -96,6 +96,7 @@
 </section>
 
 <style>
+  .day { container: activity / inline-size; }
   header { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; padding: 21px 0 16px; }
   h2 { font-size: 15px; font-weight: 560; letter-spacing: -.015em; margin-right: auto; }
   h2 span { color: var(--dim); font-weight: 440; font-size: 12px; margin-left: 8px; }
@@ -103,7 +104,6 @@
   .applied span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .clear { font-size: 12px; color: var(--dim); min-height: 26px; }
   .clear:hover { color: var(--ink); }
-  .filtered { background: var(--selected); color: var(--ink); }
   h3 { display: flex; gap: 8px; align-items: center; font-size: 12px; font-weight: 550; color: var(--quiet); min-height: 32px; margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); background: var(--rail); border-block: 1px solid var(--stroke); }
   h3 span { font-weight: 420; color: var(--dim); }
   .more { display: block; margin: 16px auto; }

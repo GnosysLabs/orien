@@ -32,28 +32,43 @@
 }
 
 button.ui-chip {
+  /* These two colors exist in every desktop and phone palette. Keep the
+     tint relative to the surface underneath, including on nested panels. */
+  --chip-tone: var(--ink);
+  --chip-fill: 7%;
+  --chip-hover: 11%;
+  --chip-press: 15%;
   min-height: 30px;
-  padding: 4px 11px;
-  border-color: var(--line);
-  background: color-mix(in srgb, var(--ink) 4%, transparent);
-  color: var(--ink);
+  padding: 5px 12px;
+  border: 0;
+  background: color-mix(in srgb, var(--chip-tone) var(--chip-fill), transparent);
+  color: color-mix(in srgb, var(--ink) 87%, var(--surface));
   cursor: pointer;
   touch-action: manipulation;
 }
 .ui-chip > svg { flex: none; }
 .ui-chip > .chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-chip > b { color: var(--ink); font-weight: 620; }
-@media (hover: hover) {
-  button.ui-chip:enabled:hover { background: var(--surface-hover); border-color: color-mix(in srgb, var(--ink) 26%, transparent); }
-}
 button.ui-chip:is([aria-pressed="true"], [aria-selected="true"], .on) {
-  background: color-mix(in srgb, var(--accent) 15%, var(--surface));
-  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+  --chip-tone: var(--accent);
+  --chip-fill: 23%;
+  --chip-hover: 27%;
+  --chip-press: 31%;
   color: var(--ink);
   font-weight: 600;
 }
+@media (hover: hover) {
+  button.ui-chip:enabled:hover { --chip-fill: var(--chip-hover); color: var(--ink); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button.ui-chip { transition: background-color .14s ease, color .14s ease; }
+}
+button.ui-chip:enabled:active { --chip-fill: var(--chip-press); }
 button.ui-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-button.ui-chip:active { background: var(--surface-hover); }
+@media (forced-colors: active) {
+  button.ui-chip { border: 1px solid ButtonText; }
+  button.ui-chip:is([aria-pressed="true"], [aria-selected="true"], .on) { border: 2px solid Highlight; }
+}
 :is(.phone, .ipad) button.ui-chip { min-height: 40px; font-size: 13px; }
 
 button.ui-chip.contact-chip { gap: 5px; padding-inline: 8px; min-height: 33px; font-size: 12.5px; }

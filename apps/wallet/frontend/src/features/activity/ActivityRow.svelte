@@ -47,7 +47,10 @@
 
 <style>
   button {
-    display: grid; width: 100%; grid-template-columns: 35% 25% 15% 25%; align-items: center;
+    /* The name's glow extends into its padding. Keep the gap between tracks
+       so it survives name fitting and every font and glow combination. */
+    display: grid; grid-template-columns: minmax(0, 35fr) minmax(0, 25fr) minmax(0, 15fr) minmax(0, 25fr);
+    column-gap: 16px; align-items: center;
     min-height: 47px; font-size: 13.5px; position: relative; text-align: left;
     border-bottom: 1px solid var(--divider); scroll-margin: 40px;
     /* Row lines run edge to edge; the columns keep the page gutter. */
@@ -60,14 +63,14 @@
   .selected::after { content: ''; position: absolute; left: 0; height: 22px; width: 2px; border-radius: 2px; background: var(--accent); }
   .who { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .symbol { display: grid; place-items: center; flex: 0 0 28px; color: var(--dim); }
-  strong, .type, time { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 9px; }
+  strong, .type, time { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   strong { font-weight: 475; }
   .type, time { color: var(--dim); font-size: 12.5px; }
   .figure { text-align: right; font-weight: 480; font-size: 13px; font-variant-numeric: tabular-nums; letter-spacing: -.002em; }
   small { font-size: 11px; color: var(--dim); font-weight: 420; margin-left: 2px; }
   .received { color: var(--good); }
-  @media (max-width: 740px) {
-    button { grid-template-columns: 55% 45%; min-height: 62px; padding-block: 9px; row-gap: 3px; }
+  @container activity (max-width: 520px) {
+    button { grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); min-height: 62px; padding-block: 9px; gap: 3px 12px; }
     .who { gap: 8px; }
     .figure { grid-column: 2; grid-row: 1; }
     .type { padding-left: 36px; }

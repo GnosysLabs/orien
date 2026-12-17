@@ -468,7 +468,7 @@
           <div class="activity-head">
             <h2 id="phone-activity-title">{t('Activity')}{#if (party || filter !== 'All') && !settings.hidden}<span>{filtered.length}</span>{/if}</h2>
             {#if party}
-              <button class="chip party" onclick={() => party = undefined} title={party}>
+              <button class="ui-chip party on" onclick={() => party = undefined} title={party}>
                 <span>{partyName ? partyName + ' · ' : ''}{party.length > 24 ? party.slice(0, 8) + '…' + party.slice(-6) : party}</span><X size={12}/>
               </button>
             {/if}
@@ -476,7 +476,7 @@
           {#if !settings.hidden}
             <div class="chips" role="group" aria-label={t('Filter')}>
               {#each chips as chip (chip)}
-                <button class="chip" aria-pressed={filter === chip} onclick={() => filter = chip}>{t(chip)}</button>
+                <button class="ui-chip" aria-pressed={filter === chip} onclick={() => filter = chip}>{t(chip)}</button>
               {/each}
             </div>
           {/if}
@@ -616,18 +616,15 @@
   .quick .disc { transition: transform .12s ease-out; }
 
   /* Activity: title, filter chips, then the rows. */
-  .activity { padding: 14px 16px 0; }
+  .activity { container: activity / inline-size; padding: 14px 16px 0; }
   .locked { --gutter: 16px; padding: 0 var(--gutter); }
   .activity-head { display: flex; align-items: center; gap: 10px; min-height: 40px; }
   .activity-head h2 { font-size: 20px; font-weight: 650; letter-spacing: -.02em; margin-right: auto; }
   .activity-head h2 span { color: var(--dim); font-weight: 440; font-size: 14px; margin-left: 8px; font-variant-numeric: tabular-nums; }
   .chips { display: flex; gap: 8px; overflow-x: auto; padding: 6px 0 12px; scrollbar-width: none; }
   .chips::-webkit-scrollbar { display: none; }
-  .chip { flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 15px; border-radius: 18px;
-    border: 1px solid var(--stroke); background: var(--surface); color: var(--dim); font-size: 14px; font-weight: 540; }
-  .chip[aria-pressed="true"] { background: var(--ink); border-color: transparent; color: var(--background); }
-  .chip.party { color: var(--ink); background: var(--selected); }
-  .chip.party span { max-width: 55vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chips .ui-chip { flex: none; padding-inline: 15px; }
+  .party span { max-width: 55vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .activity :global(.empty) { min-height: 150px; }
   .activity .more { display: block; margin: 18px auto 4px; min-height: 44px; padding: 0 20px; border-radius: 12px; }
 
