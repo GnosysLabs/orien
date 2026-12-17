@@ -9,6 +9,7 @@
   import type { PhoneTransfers, TransferTarget } from '../../services/portfolio.ts';
   import PortfolioHoldings from './PortfolioHoldings.svelte';
   import BalanceCard from './BalanceCard.svelte';
+  import SolanaSwapAction from './SolanaSwapAction.svelte';
   import Activity from '../activity/Activity.svelte';
   import { indexActivity, matches, startOfPeriod, type Filter, type Period } from '../activity/activity.ts';
   import { formatAmount } from '../../services/amount.ts';
@@ -27,9 +28,10 @@
   import type { TransferQuote, TransferReceipt } from '../../services/payments.ts';
   import type { Snapshot, Unit } from '../../services/wallet.ts';
 
-  let { snapshot, client, close, select, tab, privacy, present, phoneTransfers, inspect = false,
+  let { snapshot, client, close, select, tab, privacy, present, phoneTransfers, swap, inspect = false,
     sending = $bindable(false), launch, start = $bindable() }: {
     phoneTransfers?: PhoneTransfers; inspect?: boolean; sending?: boolean;
+    swap?: () => void;
     launch?: (target: TransferTarget) => void; start?: TransferTarget;
     present?: (state: NetworkHome) => void;
     tab?: number; privacy?: () => void;
@@ -432,6 +434,7 @@
               <span>{token.balance === null ? '—' : formatAmount(token.balance, false)}</span>
             </button>
           {/each}
+          {#if tab === solana && swap}<SolanaSwapAction {swap}/>{/if}
         </div>
       {/if}
     {/if}

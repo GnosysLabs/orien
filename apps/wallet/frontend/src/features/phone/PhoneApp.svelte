@@ -14,7 +14,6 @@
   import SolanaSwap from '../home/SolanaSwap.svelte';
   import SolanaAssets from '../home/SolanaAssets.svelte';
   import { networkOf } from '../home/panels.ts';
-  import ArrowRightLeft from '@lucide/svelte/icons/arrow-right-left';
   import ArrowDownLeft from '@lucide/svelte/icons/arrow-down-left';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
   import Telescope from '@lucide/svelte/icons/telescope';
@@ -105,8 +104,10 @@
     await transfers!.setup(wallet);
     if (owner === wallet) await refreshWallet();
   }
-  const canSwap = $derived(asset.unit !== 'ORN' && !!transfers?.swap);
-  $effect(() => { if (!canSwap || settings.hidden) swapping = false; });
+  // The USDT panel belongs to Solana, whose swap pair is SOL/USDC.
+  const swapInput = $derived(chain === -1 ? 'SOL' : asset.unit);
+  const swap = $derived(swapInput !== 'ORN' && transfers?.swap ? () => { swapping = true; } : undefined);
+  $effect(() => { if (!swap || settings.hidden) swapping = false; });
   const canSend = $derived(!!controls?.payments && !!snapshot.payment &&
     (asset.unit === 'ORN' || !!controls.payments.transfers));
   const pending = $derived(asset.unit === 'ORN' && canSend && !!snapshot.payment?.pending);
@@ -353,9 +354,9 @@
       }}/>
   {/key}
 {/if}
-{#if swapping && transfers?.swap && asset.unit !== 'ORN' && !settings.hidden}
+{#if swapping && transfers?.swap && swapInput !== 'ORN' && !settings.hidden}
   {#key owner}
-    <SolanaSwap {owner} initial={asset.unit} {choices} client={transfers.swap}
+    <SolanaSwap {owner} initial={swapInput} {choices} client={transfers.swap}
       setup={addressesLocked ? unlockAddresses : undefined}
       openLink={controls?.community ? url => controls!.community!.request(null, { kind: 'open', url }) : undefined}
       {refreshWallet} close={() => swapping = false}/>
@@ -405,7 +406,7 @@
         <div id={panelId} role="tabpanel" aria-labelledby={panelId + '-' + (chain === -1 ? 'SOL' : chain ?? networkOf(asset.unit))}>
         {#if chain !== undefined && controls?.portfolio && !settings.hidden}
         {#key owner + '/' + chain + '/' + launchId}
-          <Portfolio bind:this={networkPanel} inspect bind:sending bind:start {snapshot} client={controls.portfolio} tab={chain} privacy={togglePrivacy}
+          <Portfolio bind:this={networkPanel} inspect bind:sending bind:start {snapshot} {swap} client={controls.portfolio} tab={chain} privacy={togglePrivacy}
             close={() => chain = undefined} select={(next, action) => {
               changeUnit(next);
               if (action) open(action);
@@ -433,7 +434,7 @@
             {/if}
           </div>
           {#if networkOf(asset.unit) === 'SOL'}
-            <SolanaAssets {choices} active={asset.unit} change={changeUnit} client={controls?.portfolio}
+            <SolanaAssets {choices} {swap} active={asset.unit} change={changeUnit} client={controls?.portfolio}
               owner={snapshot.overview.address} address={snapshot.solanaAddress}
               usdt={controls?.portfolio && !settings.hidden ? () => switchChain(-1) : undefined}/>
           {/if}
@@ -449,15 +450,9 @@
           <button onclick={() => openPanel('Contacts')}>
             <span class="disc"><BookUser size={21}/></span>{t('Contacts')}
           </button>
-          {#if canSwap}
-            <button disabled={settings.hidden} onclick={() => swapping = true}>
-              <span class="disc"><ArrowRightLeft size={21}/></span>{t('Swap')}
-            </button>
-          {:else}
-            <button disabled={!controls?.staking} onclick={() => open('Staking')}>
-              <span class="disc"><ShieldUser size={21}/></span>{t('Staking')}
-            </button>
-          {/if}
+          <button disabled={!controls?.staking} onclick={() => open('Staking')}>
+            <span class="disc"><ShieldUser size={21}/></span>{t('Staking')}
+          </button>
         </nav>
 
         {#if !settings.hidden && networkOf(asset.unit) === 'SOL' && addressesLocked}

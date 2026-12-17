@@ -5,8 +5,10 @@
   import { formatAmount } from '../../services/amount.ts';
   import type { Asset, Unit } from '../../services/wallet.ts';
   import { assets } from './panels.ts';
+  import SolanaSwapAction from './SolanaSwapAction.svelte';
 
-  let { choices, active, change, usdt, client, owner, address }: {
+  let { choices, active, change, usdt, client, owner, address, swap }: {
+    swap?: () => void;
     client?: PortfolioClient; owner: string; address?: string | null;
     usdt?: () => void; choices: readonly Asset[]; active: Unit; change: (unit: Unit) => void;
   } = $props();
@@ -37,6 +39,7 @@
       <span>{settings.hidden ? '••••' : usdtBalance === null ? '—' : formatAmount(usdtBalance, false)}</span>
     </button>
   {/if}
+  {#if swap}<SolanaSwapAction {swap}/>{/if}
 </div>
 
 <style>

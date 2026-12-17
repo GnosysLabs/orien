@@ -181,7 +181,9 @@
   $effect(() => { if (settings.hidden) { portfolio = false; chain = undefined; } });
   let swapping = $state(false);
   const transfers = $derived(controls?.payments?.transfers);
-  const canSwap = $derived(asset.unit !== 'ORN' && !!transfers?.swap);
+  const swapInput = $derived(phone && chain === -1 ? 'SOL' : asset.unit);
+  const canSwap = $derived(swapInput !== 'ORN' && !!transfers?.swap);
+  const pickerSwap = $derived(phone && canSwap ? () => { swapping = true; } : undefined);
   $effect(() => { if (!canSwap || settings.hidden) swapping = false; });
   const canSend = $derived(!!controls?.payments && !!snapshot.payment &&
     (asset.unit === 'ORN' || !!controls.payments.transfers));
@@ -484,9 +486,9 @@
       }}/>
   {/key}
 {/if}
-{#if swapping && transfers?.swap && asset.unit !== 'ORN' && !settings.hidden}
+{#if swapping && transfers?.swap && swapInput !== 'ORN' && !settings.hidden}
   {#key owner}
-    <SolanaSwap {owner} initial={asset.unit} {choices} client={transfers.swap}
+    <SolanaSwap {owner} initial={swapInput} {choices} client={transfers.swap}
       setup={addressesLocked ? unlockAddresses : undefined}
       openLink={controls?.community ? url => controls!.community!.request(null, { kind: 'open', url }) : undefined}
       {refreshWallet} close={() => swapping = false}/>
@@ -617,17 +619,17 @@
     <main bind:this={main} class:hidden={!split && !!shown} inert={sending}>
       {#if chain !== undefined && controls?.portfolio && !settings.hidden}
         {#key owner + '/' + chain + '/' + launchId}
-          <Portfolio bind:this={networkPanel} inspect bind:sending bind:start {snapshot} client={controls.portfolio} tab={chain} privacy={togglePrivacy}
+          <Portfolio bind:this={networkPanel} inspect bind:sending bind:start {snapshot} swap={pickerSwap} client={controls.portfolio} tab={chain} privacy={togglePrivacy}
             close={() => chain = undefined} select={(next, action) => {
               changeUnit(next);
               if (action) open(action);
             }}/>
         {/key}
       {:else}
-      <BalanceCard {asset} swap={canSwap ? () => swapping = true : undefined} staked={snapshot.overview.staked} {open} {togglePrivacy} {canSend}
+      <BalanceCard {asset} swap={!phone && canSwap ? () => swapping = true : undefined} staked={snapshot.overview.staked} {open} {togglePrivacy} {canSend}
         pending={asset.unit === 'ORN' && canSend && !!snapshot.payment?.pending}/>
       {#if networkOf(asset.unit) === 'SOL'}
-        <SolanaAssets {choices} active={asset.unit} change={changeUnit} client={controls?.portfolio}
+        <SolanaAssets {choices} swap={pickerSwap} active={asset.unit} change={changeUnit} client={controls?.portfolio}
           owner={snapshot.overview.address} address={snapshot.solanaAddress}
           usdt={controls?.portfolio && !settings.hidden ? () => switchChain(-1) : undefined}/>
       {/if}
