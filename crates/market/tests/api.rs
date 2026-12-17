@@ -2525,4 +2525,20 @@ async fn nexus_boards_are_private_and_reject_stale_writes() {
     let (_, read) = market.ask("GET", path, Some(&maya), None).await;
     assert_eq!(read["board"]["youtube"], json!(["UCyzIILxPmYH94f15MBIXHog"]));
     assert_eq!(read["board"]["orn_source"], "orien");
+
+    // An older phone must not receive unknown tiles or erase them on save.
+    let v2 = "/api/market/me/nexus?layout=2";
+    let mut expanded = read.clone();
+    expanded["board"]["tiles"].as_array_mut().unwrap().insert(1, json!("earth"));
+    expanded["board"]["tiles"].as_array_mut().unwrap().push(json!("system"));
+    let (_, saved) = market.ask("POST", v2, Some(&maya), Some(expanded.clone())).await;
+    assert_eq!(saved["saved"], true);
+    let (_, mut older) = market.ask("GET", path, Some(&maya), None).await;
+    assert_eq!(older["board"], read["board"]);
+    older["board"]["fahrenheit"] = json!(true);
+    let (_, saved) = market.ask("POST", path, Some(&maya), Some(older)).await;
+    assert_eq!(saved["saved"], true);
+    let (_, current) = market.ask("GET", v2, Some(&maya), None).await;
+    assert_eq!(current["board"]["tiles"], expanded["board"]["tiles"]);
+    assert_eq!(current["board"]["fahrenheit"], true);
 }

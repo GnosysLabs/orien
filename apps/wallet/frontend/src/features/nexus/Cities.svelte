@@ -14,13 +14,54 @@
   import Down from '@lucide/svelte/icons/arrow-down';
   import Modal from '../../components/Modal.svelte';
   import X from '@lucide/svelte/icons/x';
+  import Forecast from './Forecast.svelte';
+  import {locations,presets,type Place} from './places.ts';
+  import {read} from './live.svelte.ts';
   import { forecast } from './board.ts';
   import type { NexusSession } from './session.svelte.ts';
 
   let { session, full, weather, now }: { session:NexusSession; full:boolean; weather:boolean; now:number } = $props();
   const board = $derived(session.board);
-  const cities = $derived(weather ? board.cities : board.clocks);
-  const directory = $derived(new Map(session.feeds.cities));
+  let local = $state.raw<Place[] | null>();
+  const places = $derived(locations(session,local));
+  const cities = $derived(weather ? places.map(p=>p.name) : board.clocks);
+  type Result = {name:string; country?:string; admin1?:string; latitude:number; longitude:number; timezone:string};
+  let results = $state.raw<Place[]>([]);
+  let status = $state('');
+  let sequence = 0;
+  function alreadySelected(place:Place) {
+    return places.some(p=>p.name===place.name ||
+      (p.zone===place.zone && Math.abs(p.lat-place.lat)<0.01 && Math.abs(p.lon-place.lon)<0.01));
+  }
+  function knownZone(zone:string) {
+    if (!zone) return false;
+    try { new Intl.DateTimeFormat(undefined,{timeZone:zone}); return true; }
+    catch { return false; }
+  }
+  async function search() {
+    const id = ++sequence;
+    status = 'Searching…';
+    results = [];
+    try {
+      const reply = await read<{results?:Result[]}>(session,{kind:'places',query:query.trim()});
+      if (sequence !== id) return;
+      results = (reply.results ?? []).filter(r=>knownZone(r.timezone)).map(r=>({
+        name:[...new Set([r.name,r.admin1,r.country].filter(Boolean))].join(', '),
+        zone:r.timezone,lat:r.latitude,lon:r.longitude
+      })).filter(r=>!alreadySelected(r));
+      status = results.length ? '' : 'No new locations found.';
+    } catch { if (sequence === id) status = 'Location search unavailable.'; }
+  }
+  function setPlace(i:number,place?:Place) {
+    const next = places.slice();
+    next.splice(i,1,...(place?[place]:[]));
+    const custom = next.some(p=>!presets.some(c=>c.name===p.name));
+    session.store('places',custom?next:null);
+    local = custom ? next : null;
+    if (!custom) session.update({cities:next.map(p=>p.name)});
+    picking = null;
+  }
+  const directory = $derived(new Map(weather ? presets.map(p=>[p.name,p.zone] as const) : session.feeds.cities));
   const temp = (v:number) => Math.round(board.fahrenheit ? v*1.8+32 : v) + '°';
   const icon = (s:string) => /snow|sleet/.test(s) ? Snowflake : /rain|thunder/.test(s) ? CloudRain :
     s.includes('fog') ? Haze : /partly|fair/.test(s) ? s.includes('night') ? CloudMoon : CloudSun :
@@ -30,18 +71,23 @@
       .replace('showers',' showers').replace('andthunder',' and thunder');
   }
   function edit(index:number, value?:string) {
+    if (weather) return setPlace(index,presets.find(p=>p.name===value));
     const next = cities.slice();
     next.splice(index,1,...(value ? [value] : []));
-    session.update(weather ? {cities:next} : {clocks:next});
+    session.update({clocks:next});
   }
   const limit = $derived(weather ? 2 : 8);
   let picking = $state<string | null>(null);
   let query = $state('');
   let editing = $state(false);
   const clean = (s:string) => s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
-  const matches = $derived([...directory].filter(([name]) => !cities.includes(name) && clean(name).includes(clean(query))));
+  const matches = $derived([...directory].filter(([name]) => !cities.includes(name) && clean(name).includes(clean(query))
+    && (!weather || !alreadySelected(presets.find(p=>p.name===name)!))));
   function pick(city = '') {
     query = '';
+    sequence++;
+    status = '';
+    results = [];
     picking = city;
   }
   function choose(name?: string) {
@@ -111,14 +157,27 @@
       <button class="action primary" onclick={() => pick()}><Plus size={15}/>Add city</button>
     {/if}
   </div>
+  {#if weather && places.some(p=>!presets.some(c=>c.name===p.name))}
+    <div class="line"><small>Locations on this device</small>
+      <button class="action" onclick={()=>{session.store('places',null);local=null;}}>Use board cities</button>
+    </div>
+  {/if}
   {#if picking !== null}
-    <Modal title={picking ? 'Replace ' + picking : 'Add city'} close={() => picking = null} submit={() => choose(matches[0]?.[0])}>
-      <label class="search city-search"><Search size={16}/><input type="search" bind:value={query} aria-label="Search cities" placeholder="Search cities"/></label>
+    <Modal title={picking ? 'Replace ' + picking : 'Add city'} close={() => picking = null} submit={() => weather && query.trim().length>=2 ? void search() : choose(matches[0]?.[0])}>
+      <label class="search city-search"><Search size={16}/><input type="search" bind:value={query} aria-label="Search cities" maxlength="100" oninput={()=>{sequence++;status="";results=[];}} placeholder={weather?"City or postal code":"Search cities"}/></label>
+      {#if weather}
+        <p>Custom locations stay on this device. Search uses Open-Meteo and GeoNames.</p>
+        <button class="action" disabled={status==='Searching…' || query.trim().length<2} onclick={search}>Search worldwide</button>
+        <p aria-live="polite">{status}</p>
+      {/if}
       <div class="results">
+        {#each results as p}
+          <button class="line" onclick={()=>setPlace(picking?cities.indexOf(picking):cities.length,p)}><b>{p.name}</b><small>{time(now,p.zone)}</small><Plus size={15}/></button>
+        {/each}
         {#each matches as [name,zone] (name)}
           <button class="line" onclick={() => choose(name)}><b>{name}</b><small>{time(now,zone)}</small><Plus size={15}/></button>
         {:else}
-          {#if directory.size}<p>No matching cities available.</p>
+          {#if directory.size}{#if !weather}<p>No matching cities available.</p>{/if}
           {:else if session.checking}<p>Loading cities…</p>
           {:else}<p>City list unavailable.</p><button class="action" onclick={() => session.refresh()}>Retry</button>{/if}
         {/each}
@@ -130,7 +189,7 @@
 {#if weather}
   <div class="forecasts" class:full class:double={cities.length === 2}>
     {#each cities as city, i (city)}
-      {@const zone = directory.get(city)}
+      {@const zone = places[i]?.zone}
       {@const feed = session.feeds.weather?.[city]}
       {@const data = forecast(feed?.data ?? [],zone ?? 'UTC',now)}
       {@const current = data.hours[0]}
@@ -141,7 +200,9 @@
             {@render actions(city,i)}
           </div>
         {/if}
+        <Forecast {session} {full} {now} place={places[i]!} single={cities.length===1}>
         {#if current && zone}
+          <small>MET Norway · Backup forecast</small>
           {@const Icon = icon(current.symbol)}
           <div class="forecast">
             <Icon size={full ? 37 : 25}/>
@@ -176,8 +237,9 @@
           {/if}
         {:else}
           <p>{full ? '' : city + ' · '}{feed?.loading || session.checking ? 'Updating forecast…' : 'Forecast unavailable'}</p>
-          {#if full && !feed?.loading && !session.checking}<button class="action" onclick={() => session.refresh()}>Retry</button>{/if}
+          {#if full && feed && !feed.loading && !session.checking}<button class="action" onclick={() => session.refresh()}>Retry</button>{/if}
         {/if}
+        </Forecast>
       </section>
     {/each}
   </div>
@@ -232,7 +294,8 @@
   .search.city-search { width:100%; padding:11px; }
   .search.city-search input { width:100%; max-width:none; }
   .results { height:min(42vh,360px); overflow-y:auto; }
-  .results button { padding-inline:8px; }
+  .results button { padding-inline:8px; overflow-wrap:anywhere; }
+  .city-head > div:first-child { min-width:0; overflow-wrap:anywhere; }
   .results button:hover { background:var(--surface); }
   .results small { margin-left:auto; }
   .results :global(svg) { color:var(--accent); }

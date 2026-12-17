@@ -1748,6 +1748,7 @@ pub enum NexusRequest {
     NexusBoard { viewer: i64 },
     NexusSave { viewer: i64, revision: u32, board: Value },
     NexusYoutube { channel: String },
+    NexusRead { source: crate::nexus_tools::Source },
     Trades,
 }
 
@@ -1771,6 +1772,7 @@ pub fn nexus(dir: &Path, request: NexusRequest) -> Result<Value, String> {
             return decode(req.call());
         }
         Trades => return decode(client.get(&format!("{root}/swaps/history")).call()),
+        NexusRead { source } => return source.read().map_err(String::from),
         NexusYoutube { channel } => return crate::youtube::uploads(&channel).map_err(String::from),
         NexusBoard { viewer } => (viewer, None),
         NexusSave { viewer, revision, board } => (viewer, Some(json!({"revision":revision,"board":board}))),
@@ -1780,7 +1782,7 @@ pub fn nexus(dir: &Path, request: NexusRequest) -> Result<Value, String> {
     let current = || load(dir).cookie.as_ref() == Some(&cookie);
     let me = decode(client.get(&format!("{root}/me")).set("Cookie", &auth).call())?;
     if me["account"]["id"].as_i64() != Some(viewer) || !current() { return Err("account-changed".into()); }
-    let path = format!("{root}/me/nexus");
+    let path = format!("{root}/me/nexus?layout=2");
     let result = match update {
         Some(body) => decode(client.post(&path).set("Cookie", &auth).send_json(body)),
         None => decode(client.get(&path).set("Cookie", &auth).call()),
