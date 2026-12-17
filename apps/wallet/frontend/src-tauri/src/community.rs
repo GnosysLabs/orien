@@ -112,6 +112,8 @@ pub enum Request {
     },
     #[cfg(desktop)]
     NexusYoutube { channel: String },
+    #[cfg(desktop)]
+    NexusRead { source: crate::nexus_tools::Source },
     NexusArticles {},
     NexusBoard {},
     NexusSave {
@@ -489,13 +491,13 @@ impl Request {
             Blocked {} => return network.get("me/blocked"),
             Notices {} => return network.get("notices?room=1&reacts=1&mentions=1&social=1"),
             Rays {} => return network.get("me/rays"),
-            NexusBoard {} => return network.get("me/nexus"),
+            NexusBoard {} => return network.get("me/nexus?layout=2"),
             NexusSave { revision, board }
                 if board.is_object() && board.to_string().len() <= 7800 =>
             {
                 (
                     "POST",
-                    "me/nexus".into(),
+                    "me/nexus?layout=2".into(),
                     json!({"revision": revision, "board": board}),
                 )
             }
@@ -655,6 +657,12 @@ pub async fn community_request(
             let feed = crate::youtube::uploads(&channel)?;
             check_session(app, generation)?;
             return Ok(feed);
+        }
+        #[cfg(desktop)]
+        if let Request::NexusRead { source } = request {
+            let result = source.read()?;
+            check_session(app, generation)?;
+            return Ok(result);
         }
         let network = Network::new(&app)?;
         // Signing out changes the saved session on purpose.

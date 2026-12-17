@@ -38,7 +38,7 @@
         case 'nexus_board': case 'nexus_save':
           if (!viewer || viewer !== user) throw 'account-changed';
           return read('nexus_request',{request:{...request,viewer}});
-        case 'nexus': case 'nexus_youtube': return read('nexus_request',{request});
+        case 'nexus': case 'nexus_read': case 'nexus_youtube': return read('nexus_request',{request});
         case 'nexus_articles': return read('articles_list');
         case 'open': return read('open_post_link',{url:request.url});
         case 'rays': return read('market_call',{method:'GET',path:'/me/rays',body:null});
@@ -52,13 +52,14 @@
   const session = untrack(() => new NexusSession(client,viewer,wallet.overview.address));
   onDestroy(session.watch(() => hidden || document.hidden || !current()));
   onDestroy(() => { live = false; });
-  const controls: Pick<WalletControls,'explore'> = {
+  const controls: Pick<WalletControls,'explore'> & {messages:Pick<NonNullable<WalletControls['messages']>,'world'>} = {
+    messages:{world:(_, district) => read('market_call',{method:'GET',path:'/pets/world' + (district === undefined ? '' : '?district='+district),body:null})},
     explore: () => read('explorer',{path:'/overview'}),
   };
   const market: MarketView = $state({
     book:undefined, sales:[], offers:[], offersKnown:false, rates:{}, trades:[], problem:'', loading:false, money:'usd',
     async refresh() {
-      if (market.loading || session.source !== 'orien') return;
+      if (market.loading || (session.source !== 'orien' && !session.board.tiles.includes('converter'))) return;
       market.loading = true;
       try {
         const [book,history] = await Promise.all([

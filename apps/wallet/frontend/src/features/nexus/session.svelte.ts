@@ -1,4 +1,5 @@
 import type { CommunityClient } from '../../services/community.ts';
+import type { Place } from './places.ts';
 import { Uploads } from './uploads.svelte.ts';
 import { defaults, fresh, reached, tiles, type Feeds, type NexusBoard } from './board.ts';
 
@@ -56,6 +57,14 @@ export class NexusSession {
   setActive(active: boolean) {
     this.active = active;
     if (!active) { this.queued = undefined; clearTimeout(this.retry); }
+  }
+  local<T>(part: string, fallback: T): T {
+    try { return JSON.parse(localStorage.getItem(this.key + ':' + part) ?? 'null') ?? fallback; }
+    catch { return fallback; }
+  }
+  store(part: string, value: unknown) {
+    try { localStorage.setItem(this.key + ':' + part, JSON.stringify(value)); }
+    catch { this.storageError = true; }
   }
   private persist() {
     try {
@@ -117,8 +126,10 @@ export class NexusSession {
       return;
     }
     const has = (kind: NexusBoard['tiles'][number]) => this.board.tiles.includes(kind);
-    const markets = this.source === 'xendris' || alertOnly || showMarkets || has('top') || has('watch') || has('alerts') || this.board.alerts.some(a => !a.fired);
-    const cities = !alertOnly && has('weather') ? this.board.cities : [];
+    const markets = this.source === 'xendris' || alertOnly || showMarkets || has('heatmap') || has('converter') || has('top') || has('watch') || has('alerts') || this.board.alerts.some(a => !a.fired);
+    const local = this.local<Place[] | null>('places',null);
+    const cities = !alertOnly && has('weather')
+      ? this.board.cities.filter(name => !local || local.some(p => p.name === name)) : [];
     const news = !alertOnly && has('crypto');
     if (!markets && !news && !cities.length && this.feeds.cities) return;
     this.checking = true;

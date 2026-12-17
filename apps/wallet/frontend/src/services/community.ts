@@ -103,6 +103,7 @@ export type MessageTarget = { person: Person } | { conversation: number } | { ro
 
 export type CommunityRequest =
   | { kind: 'nexus'; markets: boolean; news: boolean; cities: string[]; directory: boolean }
+  | { kind: 'nexus_read'; source: import('../features/nexus/live.svelte.ts').Source }
   | { kind: 'nexus_youtube'; channel: string }
   | { kind: 'nexus_board' | 'nexus_articles' }
   | { kind: 'nexus_save'; revision: number; board: NexusBoard }
@@ -135,6 +136,7 @@ export type CommunityRequest =
   | { kind: 'sign_out' };
 
 export type Results = {
+  nexus_read: unknown;
   nexus_youtube: { id: string; name: string; videos: { id: string; title: string; date: string }[] };
   nexus: Feeds; nexus_board: { revision: number; board: NexusBoard | null };
   nexus_save: { saved: boolean; revision: number }; nexus_alert: unknown;

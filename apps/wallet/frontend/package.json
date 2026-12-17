@@ -38,6 +38,7 @@
     "@walletconnect/types": "2.26.1",
     "@walletconnect/utils": "2.26.1",
     "buffer": "6.0.3",
-    "lightweight-charts": "5.3.0"
+    "lightweight-charts": "5.3.0",
+    "suncalc": "2.1.4"
   }
 }

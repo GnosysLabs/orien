@@ -32,6 +32,8 @@ mod signin_slots;
 mod community;
 #[cfg(desktop)]
 mod youtube;
+#[cfg(desktop)]
+mod nexus_tools;
 mod device;
 use chains::next_sign_in_key;
 mod linking;

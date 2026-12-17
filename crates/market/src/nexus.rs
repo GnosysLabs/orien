@@ -65,6 +65,26 @@ fn unique<T: Eq + std::hash::Hash>(items: &[T]) -> bool {
 fn city(name: &str) -> Option<&'static City> {
     CITIES.iter().find(|c| c.0 == name)
 }
+const EXTRA: &[&str] = &[
+    "earth",
+    "moon",
+    "sunrise",
+    "daylight",
+    "heatmap",
+    "converter",
+    "village",
+    "pet",
+    "validators",
+    "activity",
+    "goals",
+    "rss",
+    "hacker",
+    "countdowns",
+    "system",
+    "internet",
+    "bookmarks",
+];
+
 impl Board {
     fn valid(&self) -> bool {
         unique(&self.tiles)
@@ -85,7 +105,7 @@ impl Board {
                         | "news"
                         | "clocks"
                         | "youtube"
-                )
+                ) || EXTRA.contains(&t.as_str())
             })
             && self.youtube.as_ref().is_none_or(|channels| {
                 channels.len() <= 12
@@ -125,7 +145,16 @@ struct Update {
     board: Board,
 }
 
-async fn load(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
+#[derive(Deserialize)]
+struct Layout {
+    layout: Option<u8>,
+}
+
+async fn load(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    Query(version): Query<Layout>,
+) -> Answer {
     let user = app.signed_in(&headers)?;
     let row = app
         .store()
@@ -138,20 +167,49 @@ async fn load(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
         .optional()
         .map_err(anyhow::Error::from)?;
     let (revision, board) = row.unwrap_or((0, "null".into()));
-    let board: Value = serde_json::from_str(&board).map_err(anyhow::Error::from)?;
+    let mut board: Value = serde_json::from_str(&board).map_err(anyhow::Error::from)?;
+    // Older wallets index their icon table using every returned tile.
+    if version.layout != Some(2) {
+        if let Some(tiles) = board.get_mut("tiles").and_then(Value::as_array_mut) {
+            tiles.retain(|t| !EXTRA.contains(&t.as_str().unwrap_or_default()));
+        }
+    }
     Ok(Json(json!({"revision":revision,"board":board})).into_response())
 }
 async fn save(
     State(app): State<Arc<App>>,
     headers: HeaderMap,
-    Json(update): Json<Update>,
+    Query(version): Query<Layout>,
+    Json(mut update): Json<Update>,
 ) -> Answer {
     let user = app.signed_in(&headers)?;
     if !update.board.valid() {
         return Err(Failure::Refused("Invalid Nexus board".into()));
     }
-    let data = serde_json::to_string(&update.board).map_err(anyhow::Error::from)?;
     let store = app.store();
+    if version.layout != Some(2) && update.revision > 0 {
+        let previous: Option<String> = store
+            .db
+            .query_row(
+                "SELECT board FROM nexus_boards WHERE account=?1 AND revision=?2",
+                (user, update.revision),
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(anyhow::Error::from)?;
+        if let Some(data) = previous {
+            let old: Board = serde_json::from_str(&data).map_err(anyhow::Error::from)?;
+            for (index, tile) in old.tiles.into_iter().enumerate() {
+                if EXTRA.contains(&tile.as_str()) && !update.board.tiles.contains(&tile) {
+                    update
+                        .board
+                        .tiles
+                        .insert(index.min(update.board.tiles.len()), tile);
+                }
+            }
+        }
+    }
+    let data = serde_json::to_string(&update.board).map_err(anyhow::Error::from)?;
     let changed = if update.revision == 0 {
         store.db.execute(
             "INSERT OR IGNORE INTO nexus_boards VALUES (?1,1,?2)",

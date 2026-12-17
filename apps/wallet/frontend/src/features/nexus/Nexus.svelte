@@ -46,11 +46,34 @@
   import Markets from './Markets.svelte';
   import Cities from './Cities.svelte';
   import Orien from './Orien.svelte';
+  import EarthIcon from '@lucide/svelte/icons/earth';
+  import MoonIcon from '@lucide/svelte/icons/moon';
+  import SunriseIcon from '@lucide/svelte/icons/sunrise';
+  import DaylightIcon from '@lucide/svelte/icons/map';
+  import HeatmapIcon from '@lucide/svelte/icons/grid-2x2';
+  import ConverterIcon from '@lucide/svelte/icons/arrow-left-right';
+  import VillageIcon from '@lucide/svelte/icons/orbit';
+  import PetIcon from '@lucide/svelte/icons/paw-print';
+  import ValidatorsIcon from '@lucide/svelte/icons/shield-check';
+  import ActivityIcon from '@lucide/svelte/icons/activity';
+  import GoalsIcon from '@lucide/svelte/icons/flag';
+  import RssIcon from '@lucide/svelte/icons/rss';
+  import HackerIcon from '@lucide/svelte/icons/code';
+  import CountdownsIcon from '@lucide/svelte/icons/timer';
+  import SystemIcon from '@lucide/svelte/icons/cpu';
+  import InternetIcon from '@lucide/svelte/icons/wifi';
+  import BookmarksIcon from '@lucide/svelte/icons/bookmark';
+  import Sky from './Sky.svelte';
+  import Quotes from './Quotes.svelte';
+  import Village from './Village.svelte';
+  import Chain from './Chain.svelte';
+  import Personal from './Personal.svelte';
+  import Monitor from './Monitor.svelte';
   import './nexus.css';
 
   let { session, menu, banner, snapshot, controls, exchange, miner, open, manageRigs, exit, rigs, rigsEnabled = true }: {
     session:NexusSession; menu:Snippet; banner?:Snippet<[boolean?, boolean?]>;
-    snapshot:Snapshot; controls?:Pick<WalletControls,'explore' | 'exchanges'>; exchange?:MarketView;
+    snapshot:Snapshot; controls?:Pick<WalletControls,'explore' | 'exchanges'> & {messages?:Pick<NonNullable<WalletControls['messages']>,'world'>}; exchange?:MarketView;
     exit?:() => void; rigs?:Snippet<[boolean]>; rigsEnabled?:boolean; miner?:MiningSession;
     open:(d:Destination) => void; manageRigs:() => void;
   } = $props();
@@ -77,12 +100,29 @@
     { value: 'orien', label: 'ORIEN Exchange · ORN/SOL' },
   ] as const;
   const icons = {
+    earth: EarthIcon,
+    moon: MoonIcon,
+    sunrise: SunriseIcon,
+    daylight: DaylightIcon,
+    heatmap: HeatmapIcon,
+    converter: ConverterIcon,
+    village: VillageIcon,
+    pet: PetIcon,
+    validators: ValidatorsIcon,
+    activity: ActivityIcon,
+    goals: GoalsIcon,
+    rss: RssIcon,
+    hacker: HackerIcon,
+    countdowns: CountdownsIcon,
+    system: SystemIcon,
+    internet: InternetIcon,
+    bookmarks: BookmarksIcon,
     orn: Chart, watch: Star, top: TrendingUp, alerts: Bell, network: Network, mining: Pickaxe,
     staking: Layers, rays: Sun, weather: Weather, crypto: Newspaper, news: Radio, clocks: Globe, youtube: Play,
   };
   const categories = ['All', ...new Set(tiles.map(t => trackers[t][1]))];
   // Keep unavailable trackers on the synced board when editing from another platform.
-  const available = (tile:Tile) => rigsEnabled || tile !== 'mining';
+  const available = (tile:Tile) => (rigsEnabled || tile !== 'mining') && (!exit || tile !== 'system');
   const visible = $derived(board.tiles.filter(available));
   const filtered = $derived(tiles.filter(t => available(t) && (family === 'All' || trackers[t][1] === family) &&
     trackers[t].join(' ').toLowerCase().includes(query.trim().toLowerCase())));
@@ -144,12 +184,12 @@
   async function refresh() {
     if (settings.hidden || document.hidden) return;
     now = Date.now();
-    void session.refresh(false,['watch','top','alerts'].includes(screen));
+    void session.refresh(false,['watch','top','alerts','heatmap','converter'].includes(screen));
     void exchange?.refresh();
     if (reading) { queued = true; return; }
     reading = true;
     const tasks: Promise<unknown>[] = [];
-    if (controls?.explore && (board.tiles.includes('network') || board.tiles.includes('staking')))
+    if (controls?.explore && board.tiles.some(t => ['network','staking','validators','activity'].includes(t)))
       tasks.push(loadPage(controls.explore,{kind:'overview'}).then(data => overview = data));
     if (session.viewer && session.client && board.tiles.includes('rays'))
       tasks.push(session.client.request(session.viewer,{kind:'rays'}).then(data => rays = data));
@@ -197,8 +237,23 @@
     <OrnMarket mobile={!!exit} {session} {now} {full} {exchange} exchanges={controls?.exchanges} {open}/>
   {:else if tile === 'watch' || tile === 'top' || tile === 'alerts'}
     <Markets mobile={!!exit} {session} kind={tile} {now} {full} {go} rates={exchange?.rates ?? {}} currency={exchange?.money ?? 'usd'}/>
-  {:else if tile === 'weather' || tile === 'clocks'}
-    <Cities {session} {full} {now} weather={tile === 'weather'}/>
+  {:else if tile === 'clocks'}
+    <Cities {session} {full} {now} weather={false}/>
+  {:else if tile === 'weather'}
+    <Cities {session} {full} {now} weather/>
+    {#if full}<button class="action" onclick={() => visit('https://www.geonames.org/')}>Locations by GeoNames</button>{/if}
+  {:else if tile === 'moon' || tile === 'earth' || tile === 'daylight' || tile === 'sunrise'}
+    <Sky {session} {full} {now} kind={tile} {visit}/>
+  {:else if tile === 'heatmap' || tile === 'converter'}
+    <Quotes {session} {full} {now} kind={tile} rates={exchange?.rates ?? {}}/>
+  {:else if tile === 'village' || tile === 'pet'}
+    <Village {session} {full} pet={tile === 'pet'} read={controls?.messages?.world} {open}/>
+  {:else if tile === 'activity' || tile === 'validators'}
+    <Chain {overview} kind={tile} {full} {now} {open}/>
+  {:else if tile === 'internet' || tile === 'system'}
+    <Monitor {session} {full} kind={tile}/>
+  {:else if tile === 'countdowns' || tile === 'goals' || tile === 'bookmarks' || tile === 'rss' || tile === 'hacker'}
+    <Personal {session} {full} {now} kind={tile} {snapshot} {visit}/>
   {:else if tile === 'mining' && rigs}
     {@render rigs(full)}
   {:else if tile === 'youtube'}
@@ -331,7 +386,8 @@
         {#if session.offline || readError}<button onclick={refresh}>Some feeds unavailable · Retry</button>{/if}
         <div class="drag"></div>
         <button onclick={() => visit('https://www.coinlore.com/cryptocurrency-data-api')}>Prices by CoinLore</button>
-        <button onclick={() => visit('https://www.met.no/en')}>Forecasts adapted from MET Norway</button>
+        <button onclick={() => visit('https://open-meteo.com/')}>Weather by Open-Meteo</button>
+        <button onclick={() => visit('https://www.met.no/en')}>MET Norway</button>
         <button onclick={() => visit('https://creativecommons.org/licenses/by/4.0/')}>CC BY 4.0</button>
       </footer>
     {/if}

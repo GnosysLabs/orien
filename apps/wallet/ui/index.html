@@ -19662,6 +19662,7 @@
       snapshot: () => ({ overview: { ...view }, entries: entries.slice(), walletName: walletList.find(w => w.address === address)?.name }),
       navigate(page) {
         if (!current()) return;
+        if (page === "Orienverse") openVillage();
         if (page === "Mining" && !androidPlay) $("go-rigs").click();
         if (page === "Explorer") openExplorer();
         if (page === "Staking") openStaking();

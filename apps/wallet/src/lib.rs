@@ -21,6 +21,9 @@ mod board;
 #[cfg(any(target_os = "ios", target_os = "android"))]
 #[path = "../frontend/src-tauri/src/youtube.rs"]
 mod youtube;
+#[cfg(any(target_os = "ios", target_os = "android"))]
+#[path = "../frontend/src-tauri/src/nexus_tools.rs"]
+mod nexus_tools;
 mod biometric;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod keychain;
