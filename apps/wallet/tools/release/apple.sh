@@ -47,9 +47,9 @@ mac)
     ;;
 ios)
     cd "$wallet/gen/apple"
-    mkdir -p assets Externals/arm64/Release
-    cp "$root/ios/libapp.a" Externals/arm64/Release/
-    lipo Externals/arm64/Release/libapp.a -verify_arch arm64
+    mkdir -p assets Externals/arm64/release
+    cp "$root/ios/libapp.a" Externals/arm64/release/
+    lipo Externals/arm64/release/libapp.a -verify_arch arm64
     python3 - "$root/ios/ios.plist" "$IOS_BUILD" <<'PY'
 import plistlib, sys, re
 from pathlib import Path
@@ -63,14 +63,14 @@ info.update(plistlib.loads(Path('../../Info.ios.plist').read_bytes()))
 app.write_bytes(plistlib.dumps(info))
 # The release library was compiled by GitHub. Avoid invoking a second Rust build.
 proj=Path('orien-wallet.xcodeproj/project.pbxproj')
-s,n=re.subn(r'(?m)^([ \t]*)shellScript = .*cargo tauri ios xcode-script.*$',r'\1shellScript = "test -s Externals/arm64/Release/libapp.a";',proj.read_text())
+s,n=re.subn(r'(?m)^([ \t]*)shellScript = .*cargo tauri ios xcode-script.*$',r'\1shellScript = "test -s Externals/arm64/release/libapp.a";',proj.read_text())
 if n!=1: raise SystemExit('Unexpected Xcode build phases')
 proj.write_text(s)
 PY
     archive="$root/ios/Wallet.xcarchive"
     flags=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
     if [[ "$MODE" = publish ]]; then flags=(-allowProvisioningUpdates); fi
-    xcodebuild -quiet -project orien-wallet.xcodeproj -scheme orien-wallet_iOS -configuration Release \
+    xcodebuild -quiet -project orien-wallet.xcodeproj -scheme orien-wallet_iOS -configuration release \
         -destination 'generic/platform=iOS' -derivedDataPath "$root/ios/derived" -archivePath "$archive" "${flags[@]}" archive
     app="$archive/Products/Applications/Orien Wallet.app"
     test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = "1.8.11.$IOS_BUILD"

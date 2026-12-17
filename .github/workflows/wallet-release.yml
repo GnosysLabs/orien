@@ -1,8 +1,6 @@
 name: Wallet release candidates
-run-name: Wallet ${{ inputs.version || '2.0.17' }} / iOS ${{ inputs.ios_build || '39' }} / ${{ inputs.ticket || 'rehearsal' }}
+run-name: Wallet ${{ inputs.version }} / iOS ${{ inputs.ios_build }} / ${{ inputs.ticket }}
 on:
-  push:
-    branches: [codex/wallet-release-automation]
   workflow_dispatch:
     inputs:
       version:
@@ -23,7 +21,7 @@ jobs:
   linux:
     uses: ./.github/workflows/linux-wallet.yml
     with:
-      version: ${{ inputs.version || '2.0.17' }}
+      version: ${{ inputs.version }}
   build:
     name: Build ${{ matrix.platform }}
     strategy:
@@ -38,8 +36,8 @@ jobs:
     timeout-minutes: 60
     env:
       PLATFORM: ${{ matrix.platform }}
-      VERSION: ${{ inputs.version || '2.0.17' }}
-      IOS_BUILD: ${{ inputs.ios_build || '39' }}
+      VERSION: ${{ inputs.version }}
+      IOS_BUILD: ${{ inputs.ios_build }}
       CARGO_INCREMENTAL: '0'
       CARGO_BUILD_JOBS: '4'
       CARGO_TERM_COLOR: never

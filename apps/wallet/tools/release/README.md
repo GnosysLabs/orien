@@ -1,0 +1,31 @@
+# Orien Wallet releases
+
+Start on the release Mac, in a clean checkout of the latest merged main revision. Use the existing Mac Terminal for a live release. The default action is a rehearsal. The scripts never operate an installed wallet or read a user profile.
+
+## Rehearse without signing or publishing
+
+```sh
+bash apps/wallet/release.sh 2.0.17 --ios-build 39
+```
+
+Use the desired desktop and direct Android version plus a separate TestFlight build number. This dispatches the five read-only GitHub Actions jobs and downloads the verified artifacts to a unique directory under `~/.orien-release/runs`. Signed builds cannot reuse a rehearsal. To inspect an existing successful rehearsal within the two-day artifact retention window, add `--rehearse-run RUN_ID` with the same version and build number.
+
+The Mac fetches only reviewed source from Git, checks the GitHub archive digests, source IDs, versions and checksums, then checks packaging on the Mac and Windows PC. No credentials used for distributing apps are needed for this path. It needs authenticated GitHub CLI and SSH access to the packaging PC. The checks include WebKit drawing known pixels, Android's minified startup bridge, Apple architectures and versions, and Windows installer packaging. They do not prove that the full application launches on real devices.
+
+## Publish an authorized release
+
+Sign in to SimplySign Desktop on the Windows PC when packaging approaches. Run the following in the Mac Terminal with the approved version and notes. The iPhone build number defaults to the next number on TestFlight.
+
+```sh
+bash apps/wallet/release.sh VERSION --publish --notes "Approved release notes"
+```
+
+The Mac asks once for the updater password after platform packaging. The GitHub workflow itself has no signing or publication step. It never receives private signing keys. The Mac builds the small Safari extension and packages and notarizes the Mac application. It relinks the GitHub iOS library into a locally signed Xcode archive for TestFlight. The Android APK uses the existing Android key. The Windows PC signs the app, uninstaller and installer. Only then does the Mac sign and independently verify the four direct updates. This workflow does not submit an App Store release or a Google Play bundle.
+
+The Mac stages files outside the download directory and checks them against the local manifest. TestFlight distribution to the existing Beta Testers group is a real release. The direct downloads switch after TestFlight succeeds. Apple and the website cannot share an atomic transaction. A failure after Apple accepts a build can leave it on TestFlight alone. Inspect the run directory, current feeds and App Store Connect before retrying. Do not reuse an uploaded iPhone build number. The website uses a lock, restores previous feeds on an origin check failure, and the Mac confirms the public downloads. A public verification failure after the switch requires checking the live state.
+
+## Local prerequisites
+
+- Keep the existing Apple Developer ID, notarization profile, Xcode provisioning, App Store Connect credentials, Android release keystore and update key on the release Mac. Keep SimplySign and the Windows SDK on the Windows PC. Configure SSH host aliases in the private `~/.config/orien/release-hosts.json` file using fields `windows` and `web`.
+- Use Python 3.11 or newer, GitHub CLI, Rust and Tauri CLI, Xcode and XcodeGen, Android build tools 35 with Java 21, rsync and SSH on the Mac. The deployment host uses the existing Orien layout, nginx feed map, flock, Python and unsquashfs. A desktop-only development build can still be made with `--local-desktop VERSION`. It cannot publish or contact the old Linux build PC.
+- Linux hotfixes and Android have independent feeds. Every full release must be newer than all public desktop and Android versions. The iPhone stays on the existing TestFlight version train. The standard release does not modify the source checkout to bump versions. Each release records the exact commit, run, platform checksums and build number.

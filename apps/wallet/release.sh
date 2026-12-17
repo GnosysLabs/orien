@@ -1,65 +1,16 @@
 #!/usr/bin/env bash
-# Builds, signs and publishes a new version of Orien Wallet: the desktop app
-# (Wallet 2.0, built from frontend/src-tauri; it replaces 1.x in place, with
-# the same name, bundle ID, update key and update file). Android and iPhone
-# stay on 1.x: build those from the 1.x branch, and this script leaves
-# "android-aarch64" out of latest.json (an Android copy would otherwise be
-# offered a 2.x version it cannot install).
+# Standard five-platform releases use GitHub builds and local signing.
+# See tools/release/README.md. The default is an unsigned rehearsal.
+#   bash apps/wallet/release.sh VERSION --ios-build NUMBER
+#   bash apps/wallet/release.sh VERSION --publish --notes "What changed"
 #
-# Usage, from anywhere:
-#   bash apps/wallet/release.sh 0.2.0                 build and publish
-#   bash apps/wallet/release.sh 0.2.0 --minimum 0.2.0 also tell older copies
-#                                                      they no longer work
-#   bash apps/wallet/release.sh 0.2.0 --no-publish    build only, to check
-#   bash apps/wallet/release.sh 0.2.0 --sign-window   build only; a Terminal
-#                                     window asks for the update key password
-#                                     at the start and signs the moment every
-#                                     copy is built (sign-release.sh --wait)
-#   bash apps/wallet/release.sh 0.2.0 --no-android    (the default; Android is not built here)
-#   bash apps/wallet/release.sh 0.2.0 --windows SETUP.exe --linux APP.AppImage
-#                                     also publish Windows and Linux copies of
-#                                     the same version, built on those systems
-#                                     with: cargo tauri build --bundles nsis
-#                                     --config windows-signing.json (or
-#                                     --bundles appimage --config
-#                                     no-updater.json on Linux)
-#
-# With no --windows or --linux, and a private/wallet-builds.sh in the
-# repository (kept out of git: it names the build machines), the Windows and
-# Linux copies are built by that script on their own machines while the Mac
-# copy builds here, and published with it. It is run as
-#   bash private/wallet-builds.sh VERSION SOURCE.tar OUTPUT-FOLDER
-# and leaves Orien-Wallet_VERSION_x64-setup.exe and
-# Orien-Wallet_VERSION_amd64.AppImage in OUTPUT-FOLDER. Nothing is published
-# unless all three build.
-#
-# Windows copies are signed as they are built, with the Certum code-signing
-# certificate (in Matthew Gregorini's name), on a PC where SimplySign Desktop
-# is installed and signed in with a code from the SimplySign phone app.
-# windows-signing.json has Tauri sign the program, the uninstaller and the
-# installer, so the installer reaching this script is already signed and the
-# update signature made here covers the signed file.
-#
-# What it does:
-#   1. Sets the version in tauri.conf.json and Cargo.toml.
-#   2. Builds Orien Wallet.app and its .dmg for Macs with Apple chips, for the
-#      live network. Intel Macs are not supported.
-#   3. Signs the update with the Orien update key, which never leaves this
-#      Mac: ~/.orien-release/wallet-update.key, or $ORIEN_UPDATE_KEY. It asks
-#      for the key's password.
-#   4. If Apple signing is set up (see below), signs the app as Orien's and
-#      has Apple check it, so Macs open it without a warning.
-#   5. Signs the Windows installer and the Linux AppImage given, if any, with
-#      the same update key, so those copies update themselves too.
-#   6. Builds the Android APK here, signed with Orien's Android release key
-#      (~/.config/orien/android-release.p12, set up in
-#      gen/android/app/build.gradle.kts; checked here to be that key, as
-#      phones refuse updates signed with any other), and signs it with the
-#      update key too, which the Android app checks before installing.
-#   7. Uploads to https://orien.network/wallet/<version>/, then replaces
-#      https://orien.network/wallet/latest.json, which is what copies of the
-#      app ask. Until that last step nobody is offered the new version.
-#
+# Keep explicit old local *desktop* commands available for development only.
+# No automatic fallback to a private workstation for Linux or Windows.
+if [[ "${1:-}" != "--local-desktop" ]]; then
+    exec python3 -B "$(dirname "$0")/tools/release/release.py" "$@"
+fi
+shift
+
 # Apple signing uses what is already on this Mac, nothing in this repository:
 #   - the "Developer ID Application" certificate in the login keychain,
 #     found automatically (or name it in APPLE_SIGNING_IDENTITY);
@@ -83,7 +34,6 @@ TAURI=$APP/frontend/src-tauri
 VERSION=${1:?"say which version, such as: bash apps/wallet/release.sh 0.2.0"}
 shift
 MINIMUM=""
-PUBLISH=1
 ANDROID=0
 WINDOWS=""
 LINUX=""
@@ -95,13 +45,13 @@ SIGN_WINDOW=0
 while [ $# -gt 0 ]; do
     case $1 in
         --minimum) MINIMUM=${2:?"--minimum needs a version"}; shift 2 ;;
-        --no-publish) PUBLISH=0; shift ;;
+        --no-publish) :; shift ;;
         --no-android) ANDROID=0; shift ;;
-        --sign-later) SIGN_LATER=1; PUBLISH=0; shift ;;
+        --sign-later) SIGN_LATER=1; shift ;;
         # --sign-window: --sign-later, plus a Terminal.app window that asks
         # for the password now and signs as soon as every copy is built.
-        --sign-window) SIGN_LATER=1; SIGN_WINDOW=1; PUBLISH=0; shift ;;
-        --android) echo "Android stays on 1.x: build it from the 1.x branch." >&2; exit 1 ;;
+        --sign-window) SIGN_LATER=1; SIGN_WINDOW=1; shift ;;
+        --android) echo "Use the standard GitHub release to build Android." >&2; exit 1 ;;
         --windows) WINDOWS=$(cd "$(dirname "${2:?--windows needs a file}")" && pwd)/$(basename "$2"); shift 2 ;;
         --linux) LINUX=$(cd "$(dirname "${2:?--linux needs a file}")" && pwd)/$(basename "$2"); shift 2 ;;
         *) echo "unknown option: $1" >&2; exit 1 ;;
@@ -117,10 +67,8 @@ OUT=${TEST_RELEASE_DIR:-$APP/target/release-$VERSION}
 # With --sign-later, "sign-release.sh --wait" can be started at the same time
 # as this script: it asks for the password at once and signs the moment this
 # leaves BUILT_OK in $OUT (or gives up when it finds BUILD_FAILED there).
-OTHERS_PID=""
 finish() {
     local status=$?
-    [ -z "$OTHERS_PID" ] || kill "$OTHERS_PID" 2>/dev/null || true
     if [ $SIGN_LATER = 1 ] && [ $status != 0 ]; then
         mkdir -p "$OUT" && echo "$status" > "$OUT/BUILD_FAILED"
     fi
@@ -137,25 +85,11 @@ if [ $SIGN_WINDOW = 1 ]; then
     echo "A Terminal window asks for the update key's password now; it signs when the builds finish."
 fi
 
-HOST=root@cyphers-vps
-WEB_ROOT=/var/www/orien.network
 BASE_URL=${TEST_BASE_URL:-https://orien.network/wallet}
-SSH="ssh -o BatchMode=yes -o ConnectTimeout=10"
 TARGET=aarch64-apple-darwin
 
 KEY=${ORIEN_UPDATE_KEY:-$HOME/.orien-release/wallet-update.key}
 [ -f "$KEY" ] || { echo "no update key at $KEY" >&2; exit 1; }
-# TEST_CONFIG, TEST_RELEASE_DIR, TEST_BASE_URL and TEST_NO_APPLE are for local
-# update tests only, never with publishing.
-if [ $PUBLISH = 1 ] && [ -n "${TEST_CONFIG:-}${TEST_RELEASE_DIR:-}${TEST_BASE_URL:-}${TEST_NO_APPLE:-}" ]; then
-    echo "The TEST_ settings are for --no-publish builds only." >&2
-    exit 1
-fi
-if [ $PUBLISH = 1 ] && [ -n "$(git -C "$ROOT" status --porcelain -- apps/wallet)" ]; then
-    echo "apps/wallet has uncommitted changes; commit them first, so every release is in git" >&2
-    exit 1
-fi
-
 echo "Setting the version to $VERSION"
 python3 - "$VERSION" "$TAURI" <<'PY'
 import json, re, sys
@@ -202,22 +136,6 @@ if [ -n "$APPLE_SIGNING_IDENTITY" ]; then
     }
 else
     echo "Note: no Developer ID certificate on this Mac, so Macs will warn before opening the downloaded app."
-fi
-
-# Windows and Linux, built on their own machines at the same time as the Mac
-# copy, from exactly this source (the version just set included).
-OTHERS=$APP/target/others-$VERSION
-if [ -z "$WINDOWS$LINUX" ] && [ -f "$ROOT/private/wallet-builds.sh" ]; then
-    rm -rf "$OTHERS" && mkdir -p "$OTHERS"
-    (cd "$ROOT" && git archive -o "$OTHERS/source.tar" "$(git stash create 2>/dev/null || true)" 2>/dev/null \
-        || git archive -o "$OTHERS/source.tar" HEAD)
-    # 2.0's Svelte frontend is built here, once, and carried in the tar, so the
-    # Windows and Linux machines need no node (they build with no-frontend.json).
-    (cd "$APP/frontend" && { [ -n "${SKIP_PNPM_INSTALL:-}" ] || pnpm install --frozen-lockfile >/dev/null; } && pnpm build:desktop >/dev/null) || { echo "The Svelte frontend didn't build." >&2; exit 1; }
-    tar -rf "$OTHERS/source.tar" -s ',^dist-desktop,apps/wallet/frontend/dist-desktop,' -C "$APP/frontend" dist-desktop
-    echo "Building the Windows and Linux copies at the same time (log: $OTHERS/build.log)"
-    bash "$ROOT/private/wallet-builds.sh" "$VERSION" "$OTHERS/source.tar" "$OTHERS" >"$OTHERS/build.log" 2>&1 &
-    OTHERS_PID=$!
 fi
 
 echo "Building the Safari extension"
@@ -291,21 +209,6 @@ if [ $ANDROID = 1 ]; then
     ANDROID_SIGNATURE=$(cat "$OUT/Orien-Wallet.apk.sig")
     FILES+=(Orien-Wallet.apk)
 fi
-if [ -n "$OTHERS_PID" ]; then
-    echo "Waiting for the Windows and Linux copies"
-    if ! wait "$OTHERS_PID"; then
-        OTHERS_PID=""
-        tail -20 "$OTHERS/build.log" >&2
-        echo "The Windows or Linux build failed, so nothing was published; see $OTHERS/build.log" >&2
-        exit 1
-    fi
-    OTHERS_PID=""
-    WINDOWS="$OTHERS/Orien-Wallet_${VERSION}_x64-setup.exe"
-    LINUX="$OTHERS/Orien-Wallet_${VERSION}_amd64.AppImage"
-    for file in "$WINDOWS" "$LINUX"; do
-        [ -f "$file" ] || { tail -20 "$OTHERS/build.log" >&2; echo "no file at $file, so nothing was published" >&2; exit 1; }
-    done
-fi
 # Windows and Linux: the installer and the AppImage are their own updates.
 WINDOWS_SIGNATURE=""
 LINUX_SIGNATURE=""
@@ -361,68 +264,4 @@ PY
 
 echo "Built in $OUT:"
 cat "$OUT/SHA256SUMS"
-if [ $PUBLISH = 0 ]; then
-    echo "Not published (--no-publish)."
-    exit 0
-fi
-
-echo "Uploading to $HOST:$WEB_ROOT/wallet/$VERSION"
-$SSH "$HOST" "mkdir -p '$WEB_ROOT/wallet/$VERSION'"
-rsync -az --chmod=a+rX "${FILES[@]/#/$OUT/}" "$OUT/SHA256SUMS" "$HOST:$WEB_ROOT/wallet/$VERSION/"
-rsync -az --chmod=a+rX "$OUT/latest.json" "$HOST:$WEB_ROOT/wallet/latest.json.new"
-$SSH "$HOST" bash -s -- "$WEB_ROOT" "$VERSION" <<'REMOTE'
-set -euo pipefail
-WEB_ROOT=$1
-VERSION=$2
-chmod -R a+rX "$WEB_ROOT/wallet"
-# The download links on the website always point at the newest.
-cd "$WEB_ROOT/wallet"
-ln -sfn "$VERSION/Orien-Wallet.dmg" Orien-Wallet.dmg
-if [ -f "$VERSION/Orien-Wallet-setup.exe" ]; then
-    ln -sfn "$VERSION/Orien-Wallet-setup.exe" Orien-Wallet-setup.exe
-    ln -sfn "$VERSION/Orien-Wallet-setup.exe" Orien-setup.exe
-fi
-[ ! -f "$VERSION/Orien-Wallet.AppImage" ] || ln -sfn "$VERSION/Orien-Wallet.AppImage" Orien-Wallet.AppImage
-[ ! -f "$VERSION/Orien-Wallet.apk" ] || ln -sfn "$VERSION/Orien-Wallet.apk" Orien-Wallet.apk
-ln -sfn "$VERSION/SHA256SUMS" SHA256SUMS
-# The website is served from its newest release; link the wallet folder in.
-ln -sfn "$WEB_ROOT/wallet" "$WEB_ROOT/current/wallet"
-# Before anything sees it: every file arrived exactly as built here, and
-# the Linux AppImage unpacks in full on this server. (1.10.0's AppImage was
-# damaged on its way from the build machine and went out so: a check on the
-# machine that built it isn't enough.)
-(cd "$WEB_ROOT/wallet/$VERSION" && sha256sum -c --quiet SHA256SUMS) || { echo "Not published: a file on the server isn't the one built" >&2; rm -f "$WEB_ROOT/wallet/latest.json.new"; exit 1; }
-if [ -f "$VERSION/Orien-Wallet.AppImage" ]; then
-    T=$(mktemp -d)
-    cp "$VERSION/Orien-Wallet.AppImage" "$T/check.AppImage" && chmod +x "$T/check.AppImage"
-    (cd "$T" && ./check.AppImage --appimage-extract >/dev/null 2>err) || true
-    e=$(cat "$T/err"); n=$(find "$T/squashfs-root" -type f 2>/dev/null | wc -l); rm -rf "$T"
-    if [ -n "$e" ] || [ "$n" -lt 1000 ]; then
-        echo "Not published: the Linux AppImage doesn't unpack in full on the server ($n files; $e)" >&2
-        rm -f "$WEB_ROOT/wallet/latest.json.new"; exit 1
-    fi
-    echo "The Linux AppImage unpacks in full on the server ($n files)."
-fi
-# Last, and in one step: copies of the app now see the new version.
-mv "$WEB_ROOT/wallet/latest.json.new" "$WEB_ROOT/wallet/latest.json"
-# A standalone Linux repair may have its own feed. Once this release
-# includes Linux, let nginx fall back to the new shared desktop feed.
-if [ -f "$VERSION/Orien-Wallet.AppImage" ] && [ -L linux/current ]; then
-    unlink linux/current
-fi
-REMOTE
-
-# The Discord bot and Orien AI Support answer from the app's User Guide,
-# which only reaches them in the bot's knowledge file: bring it up to date.
-echo "Updating the User Guide the Discord bot and AI Support answer from"
-if (cd "$ROOT" && python3 discord-bot/build-knowledge.py >/dev/null \
-    && scp -q discord-bot/knowledge.md "$HOST:/etc/orien-discord/knowledge.md" \
-    && $SSH "$HOST" 'chown orien-discord:orien-discord /etc/orien-discord/knowledge.md && chmod 600 /etc/orien-discord/knowledge.md && systemctl restart orien-discord'); then
-    echo "The bot knows this version's User Guide."
-else
-    echo "Note: the bot's User Guide could not be updated; run: bash discord-bot/deploy.sh" >&2
-fi
-
-git -C "$ROOT" add apps/wallet/frontend/src-tauri/tauri.conf.json apps/wallet/frontend/src-tauri/Cargo.toml apps/wallet/frontend/src-tauri/Cargo.lock
-git -C "$ROOT" commit -q -m "Wallet app $VERSION" || true
-echo "Published Orien $VERSION: $BASE_URL/latest.json"
+echo "Local desktop build finished. Nothing published."
