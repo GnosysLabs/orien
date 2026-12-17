@@ -152,17 +152,29 @@ test('buy and sell pressure add up to 100 and are empty without orders', () => {
   assert.deepEqual(pressure({ asks: [row(5)], bids: [] }), { buy: 0, sell: 100 });
 });
 
-test('the last day: change, high, low and volume count only trades within 24 hours of the newest', () => {
+test('the 24h figures roll back from now, as exchanges count them', () => {
   const day = 86_400;
   const at = (n: number, price: number, orn = 10) => ({ at: n, orn, sol: orn * price, price });
-  const stats = dayStats([at(3 * day, 1), at(10 * day, 2), at(10 * day + 100, 4), at(10 * day + 200, 3)]);
-  assert.equal(stats.high, 4);
-  assert.equal(stats.low, 2);
+  const trades = [at(3 * day, 1), at(9 * day, 2), at(10 * day, 3), at(10 * day + 100, 5), at(10 * day + 200, 4)];
+  // Change runs from the last trade before the window (price 2) to the latest (4).
+  const stats = dayStats(trades, 10 * day + 300);
+  assert.equal(stats.high, 5);
+  assert.equal(stats.low, 3);
   assert.equal(stats.orn, 30);
-  assert.equal(stats.sol, 90);
-  assert.equal(stats.change, 50);
-  assert.deepEqual(dayStats([]), { change: null, high: null, low: null, orn: 0, sol: 0 });
-  assert.equal(dayStats([at(5, 1)]).change, null);
+  assert.equal(stats.sol, 120);
+  assert.equal(stats.change, 100);
+  // A day later only the newest two are still inside.
+  const later = dayStats(trades, 11 * day + 50);
+  assert.deepEqual([later.high, later.low, later.orn], [5, 4, 20]);
+  assert.ok(Math.abs(later.change! - 100 / 3) < 1e-9);
+  // A quiet day: no range, no volume, the price unchanged since the last trade.
+  assert.deepEqual(dayStats(trades, 12 * day), { change: 0, high: null, low: null, orn: 0, sol: 0 });
+  // A market younger than a day opens at its first trade.
+  assert.equal(dayStats([at(5, 2), at(50, 3)], 100).change, 50);
+  assert.deepEqual(dayStats([], 100), { change: null, high: null, low: null, orn: 0, sol: 0 });
+  assert.equal(dayStats([at(5, 1)], 10).change, null);
+  // Out of order input is fine.
+  assert.equal(dayStats([...trades].reverse(), 10 * day + 300).change, 100);
 });
 
 test('a typed amount lights the quick share it equals, within one step of rounding, or none', () => {

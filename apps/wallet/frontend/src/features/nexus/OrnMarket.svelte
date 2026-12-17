@@ -1,6 +1,6 @@
 <script lang="ts">
   import ExternalLink from '@lucide/svelte/icons/external-link';
-  import { bookRows, bookUnit, dayStats, offerSales, ornText, priceIn } from '../../services/market.ts';
+  import { bookRows, bookUnit, DAY, dayStats, offerSales, ornText, priceIn } from '../../services/market.ts';
   import type { WalletControls } from '../../services/wallet.ts';
   import type { Destination } from '../home/panels.ts';
   import type { MarketView } from './Nexus.svelte';
@@ -32,8 +32,8 @@
       };
     }
     const trades = exchange?.trades ?? [];
-    const recent = trades.filter(t => t.at > now / 1000 - 86400);
-    const day = dayStats(recent);
+    const recent = trades.filter(t => t.at > now / 1000 - DAY);
+    const day = dayStats(trades, now / 1000);
     const book = exchange && bookRows(exchange.book?.offers ?? [],
       exchange.offersKnown ? offerSales(exchange.offers) : exchange.sales);
     return {

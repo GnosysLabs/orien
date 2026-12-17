@@ -242,16 +242,27 @@ export function pressure(book: Book): { buy: number; sell: number } | null {
   const share = Math.round(buy / (buy + sell) * 100);
   return { buy: share, sell: 100 - share };
 }
-/** The last day of trades up to the newest: where the price moved, its range and the volume. */
-export function dayStats(trades: readonly Trade[]): { change: number | null; high: number | null; low: number | null; orn: number; sol: number } {
-  const latest = trades.reduce<Trade | undefined>((a, b) => !a || b.at > a.at ? b : a, undefined);
+/** A day, in seconds. */
+export const DAY = 86_400;
+/**
+ * The 24 hours up to `now` (in seconds), as exchanges show them: the change
+ * from the price a day ago (the last trade before the window, else the first
+ * trade in it) to the latest trade, and the range and volume of the trades in
+ * the window. With no trade in the window there is no range, the volume is 0
+ * and the price has not moved.
+ */
+export function dayStats(trades: readonly Trade[], now: number): { change: number | null; high: number | null; low: number | null; orn: number; sol: number } {
+  const sorted = [...trades].sort((a, b) => a.at - b.at);
+  const latest = sorted[sorted.length - 1];
   if (!latest) return { change: null, high: null, low: null, orn: 0, sol: 0 };
-  const within = trades.filter(x => x.at >= latest.at - 86_400).sort((a, b) => a.at - b.at);
-  const first = within[0]!;
+  const from = now - DAY;
+  const within = sorted.filter(x => x.at > from);
+  const before = sorted.filter(x => x.at <= from).pop();
+  const open = before ?? within[0]!;
   const prices = within.map(x => x.price);
   return {
-    change: within.length > 1 ? (latest.price / first.price - 1) * 100 : null,
-    high: Math.max(...prices), low: Math.min(...prices),
+    change: before || within.length > 1 ? (latest.price / open.price - 1) * 100 : null,
+    high: prices.length ? Math.max(...prices) : null, low: prices.length ? Math.min(...prices) : null,
     orn: within.reduce((sum, x) => sum + x.orn, 0), sol: within.reduce((sum, x) => sum + x.sol, 0),
   };
 }

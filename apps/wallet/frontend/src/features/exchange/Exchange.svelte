@@ -40,9 +40,11 @@
   const found = $derived(detail ? session.order(detail) : undefined);
   $effect(() => { if (detail && found) last = { for: detail, order: found }; });
   const order = $derived(found ?? (detail && last?.for === detail ? last.order : undefined));
-  // The last day of trades: where the price moved, its range and what changed hands.
-  const day = $derived(dayStats(session.trades));
-  const sign = (n: number) => (n >= 0 ? '+' : '') + n.toFixed(2) + '%';
+  // The 24 hours up to now, as exchanges count them: where the price moved, its range and what
+  // changed hands. The clock moves on so a quiet hour lets old trades fall out of the window.
+  let now = $state(Date.now() / 1000);
+  const day = $derived(dayStats(session.trades, now));
+  const sign = (n: number) => (n > 0 ? '+' : '') + n.toFixed(2) + '%';
   const options = $derived(moneyMenu(session.rates).map(code => ({
     value: code, label: code === 'sol' ? 'SOL' : `${name(code)} · ${code.toUpperCase()}`,
   })));
@@ -60,7 +62,8 @@
   }
   onMount(() => {
     session.start();
-    return () => session.stop();
+    const clock = setInterval(() => now = Date.now() / 1000, 30_000);
+    return () => { clearInterval(clock); session.stop(); };
   });
 
   function pick(row: Row, side: Side) {
@@ -96,8 +99,8 @@
           <div><dt>{t('24h change')}</dt><dd class:up={(day.change ?? 0) > 0} class:down={(day.change ?? 0) < 0}>{day.change === null ? '—' : sign(day.change)}</dd></div>
           <div><dt>{t('24h high')}</dt><dd>{day.high !== null ? price(day.high) : '—'}</dd></div>
           <div><dt>{t('24h low')}</dt><dd>{day.low !== null ? price(day.low) : '—'}</dd></div>
-          <div><dt>{t('24h volume')} <small>ORN</small></dt><dd>{day.orn ? ornText(day.orn, settings.language, 0) : '—'}</dd></div>
-          <div><dt>{t('24h volume')} <small>SOL</small></dt><dd>{day.sol ? ornText(day.sol, settings.language, 2) : '—'}</dd></div>
+          <div><dt>{t('24h volume')} <small>ORN</small></dt><dd>{latest ? ornText(day.orn, settings.language, 0) : '—'}</dd></div>
+          <div><dt>{t('24h volume')} <small>SOL</small></dt><dd>{latest ? ornText(day.sol, settings.language, 2) : '—'}</dd></div>
         </dl>
         <div class="tools">
           <Dropdown variant="compact" label={t('Currency')} value={shownMoney} options={options}
