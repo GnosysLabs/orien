@@ -405,6 +405,11 @@ if [ -f "$VERSION/Orien-Wallet.AppImage" ]; then
 fi
 # Last, and in one step: copies of the app now see the new version.
 mv "$WEB_ROOT/wallet/latest.json.new" "$WEB_ROOT/wallet/latest.json"
+# A standalone Linux repair may have its own feed. Once this release
+# includes Linux, let nginx fall back to the new shared desktop feed.
+if [ -f "$VERSION/Orien-Wallet.AppImage" ] && [ -L linux/current ]; then
+    unlink linux/current
+fi
 REMOTE
 
 # The Discord bot and Orien AI Support answer from the app's User Guide,
