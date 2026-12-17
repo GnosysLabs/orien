@@ -21,7 +21,7 @@
   const { t, format } = display();
   let { session, picture, account, amount, fresh, notes = [], yours = false, acts, openLink, own, profile, message, explore }: {
     session: StakingSession; picture?: Messenger['picture']; account: string; amount?: string | null; fresh?: string | null;
-    notes?: string[]; yours?: boolean; acts?: Snippet; openLink?: (url: string) => void; own?: () => void;
+    notes?: string[]; yours?: boolean; acts?: Snippet; openLink?: (url: string) => void; own?: (event: MouseEvent) => void;
     profile?: (name: string) => void; message?: (target: MessageTarget) => void; explore?: (address: string) => void;
   } = $props();
   const { rise } = stakingTime(t, format);
@@ -50,7 +50,9 @@
   function go(action: () => void) { menu = false; action(); }
   let tall = $state(false);
   let words = $state<HTMLElement>();
-  $effect(() => { who.bio; if (words && !open) tall = words.scrollHeight > words.clientHeight + 1; });
+  // A bio may change while the directory is hidden behind the validator page.
+  let bioWidth = $state(0);
+  $effect(() => { who.bio; if (words && bioWidth && !open) tall = words.scrollHeight > words.clientHeight + 1; });
 </script>
 
 <article class:off={!yours && !!session.dir && !listed?.stakeable}>
@@ -72,7 +74,7 @@
       {:else}
       <b>{who.name}</b>
       {#if who.bio}
-        <small class="bio" class:open bind:this={words}>{who.bio.replace(/\s+/g, " ").trim()}</small>
+        <small class="bio" class:open bind:this={words} bind:clientWidth={bioWidth}>{who.bio.replace(/\s+/g, " ").trim()}</small>
         {#if tall || open}<button class="more" onclick={() => open = !open}>{open ? t('Show less') : t('Show more')}</button>{/if}
       {:else if who.operator}
         <small><UserLabel person={who.operator} load={picture} label={format('Run by {0}', who.operator.name)}/></small>

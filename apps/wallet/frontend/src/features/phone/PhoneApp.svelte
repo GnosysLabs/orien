@@ -244,7 +244,10 @@
   const status = $derived(snapshot.overview.offline ? 'Offline' : snapshot.overview.quorum ? 'Connected'
     : snapshot.overview.balance === null ? 'Catching up' : 'Connecting');
 
-  function backFromMore() { morePage = undefined; haptic(); }
+  function backFromMore() {
+    if (!staking?.back()) morePage = undefined;
+    haptic();
+  }
   function closeSheet() { if (!sending) { transfer?.close(); sheet = undefined; } }
 
   let walletScroll = $state<HTMLElement>();
