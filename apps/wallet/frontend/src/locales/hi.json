@@ -123,6 +123,7 @@
   "Network wallet": "नेटवर्क वॉलेट",
   "Copy {0} address": "{0} का पता कॉपी करें",
   "Checking Orien Network…": "Orien Network की जाँच हो रही है…",
+  "Linked wallet names are public.": "लिंक किए गए वॉलेट के नाम सार्वजनिक होते हैं।",
   "Linked wallets appear on {0}’s Orien Network profile.": "लिंक किए गए वॉलेट {0} की Orien Network प्रोफ़ाइल पर दिखाई देते हैं।",
   "Sign in to Orien Network to link a wallet.": "वॉलेट लिंक करने के लिए Orien Network में साइन इन करें।",
   "Current": "मौजूदा",

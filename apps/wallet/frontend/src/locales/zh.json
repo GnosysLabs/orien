@@ -123,6 +123,7 @@
   "Network wallet": "网络钱包",
   "Copy {0} address": "复制 {0} 地址",
   "Checking Orien Network…": "正在查询 Orien Network…",
+  "Linked wallet names are public.": "已关联的钱包名称会公开显示。",
   "Linked wallets appear on {0}’s Orien Network profile.": "已关联的钱包会显示在 {0} 的 Orien Network 个人资料中。",
   "Sign in to Orien Network to link a wallet.": "登录 Orien Network 即可关联钱包。",
   "Current": "当前钱包",

@@ -23276,7 +23276,7 @@
       intent.quote = q;
       $("vw-title").textContent = `Link ${wallet.name} to @${q.challenge.name}?`;
       const privacy = document.createElement("span"), cost = document.createElement("span");
-      privacy.textContent = "Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.";
+      privacy.textContent = "Your wallet name and your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.";
       cost.textContent = "Linking is free. No ORN will be sent.";
       $("vw-say").replaceChildren(privacy, document.createTextNode(" "), cost);
       $("vw-pw-box").hidden = !(q.locked && !q.biometric);

@@ -227,6 +227,7 @@ fn sign_in(
         obj["email"] = json!(email);
         Ok(())
     })?;
+    crate::wallets::names::schedule(app, generation, true, None);
     Ok(json!({"needsName":false}))
 }
 

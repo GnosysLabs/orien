@@ -123,6 +123,7 @@
   "Network wallet": "Ví trên mạng",
   "Copy {0} address": "Sao chép địa chỉ {0}",
   "Checking Orien Network…": "Đang kiểm tra Orien Network…",
+  "Linked wallet names are public.": "Tên của các ví đã liên kết sẽ được công khai.",
   "Linked wallets appear on {0}’s Orien Network profile.": "Ví đã liên kết sẽ xuất hiện trên hồ sơ Orien Network của {0}.",
   "Sign in to Orien Network to link a wallet.": "Đăng nhập vào Orien Network để liên kết ví.",
   "Current": "Hiện tại",
