@@ -94,6 +94,14 @@ pub struct Genesis {
     /// delegation, has its own in `work`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delegation_from: Option<u64>,
+    /// The first epoch whose checkpoint keeps the network going when
+    /// validators go down (see `attendance`): no staked validator votes with
+    /// more than an eighth, one that stops signing leaves the vote, and the
+    /// launch seats wait for steady validators before they leave. None for
+    /// a network that never does; the live network, made before this, has
+    /// its own in `work`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resilience_from: Option<u64>,
 }
 
 /// When the launch seats move to new addresses, and those addresses.
@@ -252,6 +260,7 @@ impl Genesis {
             randomx: None,
             seat_addresses: None,
             delegation_from: None,
+            resilience_from: None,
         }
     }
 
@@ -312,6 +321,10 @@ impl Genesis {
             bytes.extend_from_slice(b"delegation");
             bytes.extend_from_slice(&epoch.to_le_bytes());
         }
+        if let Some(epoch) = self.resilience_from {
+            bytes.extend_from_slice(b"resilience");
+            bytes.extend_from_slice(&epoch.to_le_bytes());
+        }
         hash(Tag::Genesis, &[&bytes])
     }
 
@@ -323,6 +336,17 @@ impl Genesis {
             crate::work::LIVE_DELEGATION_FROM
         } else {
             self.delegation_from.unwrap_or(u64::MAX)
+        }
+    }
+
+    /// The first epoch whose checkpoint applies the rules of `attendance`:
+    /// on the live network the one set in `work`, on any other the one its
+    /// genesis file names, and never without one.
+    pub fn resilience_from(&self) -> u64 {
+        if self.id().to_string() == crate::work::LIVE_NETWORK {
+            crate::work::LIVE_RESILIENCE_FROM
+        } else {
+            self.resilience_from.unwrap_or(u64::MAX)
         }
     }
 
@@ -461,6 +485,9 @@ pub struct Committee {
     /// The first epoch in which coins may be staked behind someone else's
     /// validator (never, as u64::MAX).
     delegation_from: u64,
+    /// The first epoch whose checkpoint applies the rules of `attendance`
+    /// (never, as u64::MAX).
+    resilience_from: u64,
 }
 
 impl Committee {
@@ -520,6 +547,7 @@ impl Committee {
             genesis.seat_addresses.clone()
         };
         let delegation_from = genesis.delegation_from();
+        let resilience_from = genesis.resilience_from();
         Committee {
             network,
             epoch: 0,
@@ -530,6 +558,7 @@ impl Committee {
             seats,
             seat_addresses,
             delegation_from,
+            resilience_from,
         }
     }
 
@@ -550,6 +579,26 @@ impl Committee {
     /// for trying an upgrade on a network that does not name one.
     pub fn with_delegation_from(&self, epoch: u64) -> Committee {
         Committee { delegation_from: epoch, ..self.clone() }
+    }
+
+    /// The first epoch whose checkpoint applies the rules of `attendance`
+    /// on this network (never, as u64::MAX).
+    pub fn resilience_from(&self) -> u64 {
+        self.resilience_from
+    }
+
+    /// Whether the checkpoint closing this validator set's epoch applies the
+    /// rules of `attendance`: it notes who signed, and weighs the next
+    /// epoch's validators by them.
+    pub fn resilient(&self) -> bool {
+        self.epoch >= self.resilience_from
+    }
+
+    /// The same validators on a network that applies the rules of
+    /// `attendance` from `epoch`: for trying an upgrade on a network that
+    /// does not name one, as a validator built before it would not.
+    pub fn with_resilience_from(&self, epoch: u64) -> Committee {
+        Committee { resilience_from: epoch, ..self.clone() }
     }
 
     /// Where launch seat `seat` is reached in `epoch`, if it has moved from
@@ -620,6 +669,7 @@ impl Committee {
             seats: self.seats.clone(),
             seat_addresses: self.seat_addresses.clone(),
             delegation_from: self.delegation_from,
+            resilience_from: self.resilience_from,
         }
     }
 
