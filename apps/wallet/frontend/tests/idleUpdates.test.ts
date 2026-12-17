@@ -11,6 +11,36 @@ test('an untouched launch can install right away', async () => {
   assert.equal(installs, 1);
 });
 
+test('initial focus and pointer movement do not cancel a signed startup update', async () => {
+  let installs = 0;
+  const schedule = updateSchedule(() => 0, () => false, async () => true, async () => { installs++; });
+  const check = schedule.tick();
+  schedule.input('focus');
+  schedule.input('pointermove');
+  await check;
+  assert.equal(installs, 1);
+});
+
+test('a fast download waits for startup and rechecks user activity and blockers', async () => {
+  for (const state of ['ready', 'clicked', 'busy', 'stopped']) {
+    let loaded = false;
+    let installs = 0;
+    let finish!: () => void;
+    const startup = new Promise<void>(resolve => { finish = resolve; });
+    const schedule = updateSchedule(() => 0, () => !loaded || state === 'busy',
+      async () => true, async () => { installs++; }, startup);
+    const check = schedule.tick();
+    await Promise.resolve();
+    assert.equal(installs, 0);
+    if (state === 'clicked') schedule.input('pointerdown');
+    if (state === 'stopped') schedule.stop();
+    loaded = true;
+    finish();
+    await check;
+    assert.equal(installs, state === 'ready' ? 1 : 0, state);
+  }
+});
+
 test('activity during a download and later input each restart the ten-minute delay', async () => {
   let now = 0;
   let installs = 0;
