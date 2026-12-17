@@ -19,7 +19,7 @@ export type Social = {
 };
 export type Operator = {
   account: string; own_stake: string; staked_behind: string; stakeable: boolean; backers: number;
-  commission_set: boolean; commission_percent: string;
+  commission_set: boolean | null; commission_percent: string;
 };
 export type Profile = {
   account: Person & { wallet?: string | null }; wallets: { address: string; name?: string }[]; mining?: Stats | null;

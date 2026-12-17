@@ -5,7 +5,7 @@
   import CircleCheck from '@lucide/svelte/icons/circle-check';
   import { display } from '../../preferences.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
-  import { brief, failing, grouped, passing, type Page } from '../../services/staking.ts';
+  import { brief, checkLabel, grouped, type Page } from '../../services/staking.ts';
   import { stakingTime, stakingMessage } from './copy.ts';
   import Loading from '../../components/Loading.svelte';
   import Avatar from './Face.svelte';
@@ -17,7 +17,7 @@
   const own = $derived(session.now!.own!);
   const live = $derived(session.listed(own.account));
   const units = (text: string | undefined) => brief(grouped(BigInt(text || '0')));
-  const rated = $derived(session.now!.rate_set !== false);
+  const rated = $derived(session.rateSet(own.account));
   const stakes = $derived(session.stakes);
   const canEdit = $derived(!!stakes.page && !!stakes.save);
 
@@ -87,7 +87,7 @@
   <h3>{t('Commission')}</h3>
   <p>{t('The share you keep of what ORN staked behind you earn.')}</p>
   <div class="rate">
-    <div><b>{rated ? session.rate(own.account) + '%' : t('Not set')}</b>{#if own.raise}<small>{rise(own.raise)}</small>{/if}</div>
+    <div><b>{rated === null ? t('The commission status is temporarily unavailable.') : rated ? session.rate(own.account) + '%' : t('Not set')}</b>{#if own.raise}<small>{rise(own.raise)}</small>{/if}</div>
     <button class="action" onclick={commission}>{rated ? t('Change') : t('Set commission')}</button>
   </div>
 </section>
@@ -125,7 +125,7 @@
   <ul>
     {#if live}
       {#each live.checks as check}
-        {@const label = (check.ok ? passing : failing)[check.id]}
+        {@const label = checkLabel(check, rated)}
         {@const detail = !check.ok && check.says ? stakingMessage(check.says, t, format) : ''}
         <li><span class:ok={check.ok}>{#if check.ok}<CircleCheck size={15}/>{:else}<CircleAlert size={15}/>{/if}</span>
           <div>{label ? t(label) : check.says}

@@ -23,7 +23,7 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::header;
 use axum::response::IntoResponse;
-use orien_ledger::delegation::WEIGHT_CAP;
+use orien_ledger::delegation::{MAX_COMMISSION, WEIGHT_CAP};
 use orien_ledger::{AccountId, Kind, Member, Operator, coins};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -50,6 +50,17 @@ pub(crate) fn names(app: &App, accounts: &[String]) -> HashMap<String, String> {
         })
         .filter(|(_, name)| !name.trim().is_empty())
         .collect()
+}
+
+/// An unset commission always charges the maximum. A lower rate agreed
+/// by quorum (including zero) proves the operator chose it. At the cap
+/// the record is needed to distinguish an explicit choice from the default.
+fn checkpoint_commission(operator: &Operator, agreed: bool, lookup: impl FnOnce() -> Option<bool>) -> Option<bool> {
+    if agreed && operator.commission < MAX_COMMISSION {
+        Some(true)
+    } else {
+        lookup()
+    }
 }
 
 /// A validator with a commission set since the last checkpoint, as the
@@ -159,9 +170,8 @@ pub struct Listed {
     /// How many more units behind it would still count.
     pub room: String,
     pub commission_percent: String,
-    /// Whether its operator has ever set that commission. Until they do it
-    /// is the most allowed, and a wallet shows it as not set.
-    pub commission_set: bool,
+    /// None means temporarily unverified. Only an established absence is false.
+    pub commission_set: Option<bool>,
     pub raise: Option<Raise>,
     /// Its weight in this epoch's vote and its share of it, from 0 to 1.
     /// None when it is not one of this epoch's validators.
@@ -483,7 +493,6 @@ impl Validators {
                 (None, _) => false,
             }
         };
-        // Whether each has set its commission, which the list cannot say.
         // A commission set since the last checkpoint counts at once, as the
         // network applies it: so a validator is offered as soon as its
         // operator has set one, not an hour later.
@@ -493,7 +502,9 @@ impl Validators {
                 .iter()
                 .map(|operator| {
                     scope.spawn(|| {
-                        let set = payments.commission_set(&operator.account);
+                        let set = checkpoint_commission(operator, listed.agreed, || {
+                            payments.commission_set(&operator.account)
+                        });
                         let fresh = if set == Some(true) && operator.raise.is_none() {
                             None
                         } else {
@@ -552,7 +563,7 @@ impl Validators {
                     backers: operator.backers,
                     room: operator.room().to_string(),
                     commission_percent: percent(operator.commission),
-                    commission_set: *priced == Some(true),
+                    commission_set: *priced,
                     raise: operator.raise.map(|(from_epoch, rate)| Raise { from_epoch, percent: percent(rate) }),
                     weight: member.map(|member| member.stake.to_string()),
                     vote_share: member.map(|member| if total == 0 { 0.0 } else { member.stake as f64 / total as f64 }),
@@ -773,6 +784,20 @@ mod tests {
         assert_eq!(now.delegated, (50_000 + 150 - 500 + 10) * COIN, "an unstake takes no more than was there");
         assert_eq!(now.backers, 12, "Ana joined, Ben left, Cy stayed");
         assert_eq!(Hour::read(&payments, &[]).apply(&operator()), operator());
+    }
+
+    #[test]
+    fn commission_requires_evidence_and_keeps_an_unavailable_check_distinct() {
+        for rate in [0, 200_000] {
+            let op = Operator { commission: rate, ..operator() };
+            assert_eq!(checkpoint_commission(&op, true, || panic!("redundant lookup")), Some(true));
+            assert_eq!(checkpoint_commission(&op, false, || None), None);
+            assert_eq!(checkpoint_commission(&op, false, || Some(true)), Some(true));
+        }
+        let cap = Operator { commission: MAX_COMMISSION, ..operator() };
+        for status in [None, Some(false), Some(true)] {
+            assert_eq!(checkpoint_commission(&cap, true, || status), status);
+        }
     }
 
     #[test]

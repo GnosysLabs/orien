@@ -1,5 +1,5 @@
 import { shortAddress } from '../../services/explorer.ts';
-import { toUnits, website, type Behind, type Directory, type Listed, type NetValidator, type Staking, type Stakes } from '../../services/staking.ts';
+import { directoryRateSet, toUnits, website, type Behind, type Directory, type Listed, type NetValidator, type Staking, type Stakes } from '../../services/staking.ts';
 import type { ActivityEntry } from '../../services/wallet.ts';
 
 export interface Who {
@@ -62,6 +62,15 @@ export class StakingSession {
   listed = (account: string): Listed | undefined => this.dir?.validators.find(v => v.account === account);
   net = (account: string): NetValidator | undefined => this.now?.validators.find(v => v.account === account);
   behind = (account: string): Behind | undefined => this.now?.behind.find(b => b.validator === account);
+
+  rateSet(account: string): boolean | null {
+    const listed = directoryRateSet(this.listed(account));
+    const own = this.now?.address === account ? this.now.rate_set : null;
+    if (listed || own) return true;
+    const net = this.net(account);
+    if (this.now?.agreed && net && Number(net.commission) < Number(this.now.most_commission)) return true;
+    return own ?? listed;
+  }
 
   /** The commission in force: Orien Network's list counts one set since the last checkpoint. */
   rate(account: string): string | null {

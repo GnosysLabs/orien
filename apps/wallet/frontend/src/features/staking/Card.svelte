@@ -11,7 +11,7 @@
   import { menuKey, popup } from '../../components/popup.ts';
   import type { MessageTarget } from '../messages/mailbox.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
-  import { brief, failing, grouped, site } from '../../services/staking.ts';
+  import { brief, checkLabel, grouped, site } from '../../services/staking.ts';
   import { stakingTime } from './copy.ts';
   import Avatar from './Face.svelte';
   import Skeleton from '../../components/Skeleton.svelte';
@@ -30,9 +30,10 @@
   const waiting = $derived(session.waiting(account));
   const net = $derived(session.net(account));
   const size = $derived(listed ? BigInt(listed.own_stake || '0') + BigInt(listed.staked_behind || '0') : 0n);
+  const rated = $derived(session.rateSet(account));
   const reasons = $derived.by(() => {
     const list = (listed?.checks ?? []).filter(c => !c.ok).map(c => {
-      const label = failing[c.id];
+      const label = checkLabel(c, rated);
       return label ? t(label) : c.says;
     });
     if (listed && !list.length && session.dir && !session.dir.open) list.push(t("Staking hasn't opened yet."));
@@ -52,7 +53,7 @@
   $effect(() => { who.bio; if (words && !open) tall = words.scrollHeight > words.clientHeight + 1; });
 </script>
 
-<article class:off={!!session.dir && !listed?.stakeable}>
+<article class:off={!yours && !!session.dir && !listed?.stakeable}>
   <div class="who">
     <div class="face">
       {#if waiting}<Skeleton width={phone ? '52px' : '74px'} height={phone ? '52px' : '74px'} round/>
@@ -65,6 +66,7 @@
       {/if}
     </div>
     <div class="name">
+      {#if yours}<small>{t('Your validator')}</small>{/if}
       {#if waiting}
         <div class="bones" role="status" aria-label={t('Loading…')}><Skeleton width="55%" height="16px"/><Skeleton width="85%" height="12px"/></div>
       {:else}
@@ -91,7 +93,7 @@
   {/if}
   {#if listed || net}
     <div class="nums">
-      <span>{t('Commission')} <b>{listed && !listed.commission_set ? t('Not set') : (rate ?? '—') + '%'}</b></span>
+      <span>{t('Commission')} <b>{rated === false ? t('Not set') : rated && rate != null ? rate + '%' : '—'}</b></span>
       {#if listed}<span>{t('Staked')} <b>{brief(grouped(size))}</b></span><span>{t('Backers')} <b>{listed.backers}</b></span>{/if}
       {#if earned > 0n}<span>{t('Earned')} <b>{brief(grouped(earned))}</b></span>{/if}
       {#if who.website}<span class="web">{t('Website')} {#if openLink}<button class="link" title={who.website} onclick={() => openLink?.(who.website!)}>{site(who.website)}</button>{:else}{site(who.website)}{/if}</span>{/if}

@@ -32,6 +32,7 @@
   const behind = $derived(validator ? session.behind(validator) : undefined);
   const net = $derived(validator ? session.net(validator) : undefined);
   const fee = $derived(now.fee);
+  const rated = $derived(now.own ? session.rateSet(now.own.account) : null);
 
   // The most the box can hold: the balance less the fee, or what is behind the validator.
   const most = $derived.by(() => {
@@ -130,7 +131,7 @@
       </Party>
     {/if}
     <Amount bind:value={text} unit={ask.action === 'commission' ? '%' : 'ORN'} disabled={busy} invalid={!!wrong} label={t(ask.action === 'commission' ? 'Commission' : 'Amount')}
-      placeholder={ask.action === 'commission' && now.own && now.rate_set ? session.rate(now.own.account) ?? '0' : '0'} oninput={edit}
+      placeholder={ask.action === 'commission' && now.own && rated ? session.rate(now.own.account) ?? '0' : '0'} oninput={edit}
       max={ask.action !== 'commission' ? { label: t('Max'), pick: fill, disabled: busy || most === null } : undefined}
       note={wrong || (ask.action === 'stake' && balance ? format('{0} ORN available', ornText(balance)) : ask.action === 'unstake' && behind ? format('{0} ORN staked', ornText(behind.amount)) : undefined)}/>
     <dl>
@@ -143,10 +144,12 @@
         <div><dt>{t('Back in your balance')}</dt><dd>{when(now.wait_hours)}</dd></div>
         <div><dt>{t('Earns until')}</dt><dd>{t('The end of this hour')}</dd></div>
       {:else}
-        {#if now.own && now.rate_set}
+        {#if now.own && rated}
           <div><dt>{t('Current rate')}</dt><dd>{session.rate(now.own.account)}%</dd></div>
           <div><dt>{t('A cut starts')}</dt><dd>{t('From the next hour')}</dd></div>
           <div><dt>{t('A raise starts')}</dt><dd>{when(now.raise_hours)}</dd></div>
+        {:else if rated === null}
+          <div><dt>{t('Current rate')}</dt><dd>{t('The commission status is temporarily unavailable.')}</dd></div>
         {:else}
           <div><dt>{t('Current rate')}</dt><dd>{t('Not set')}</dd></div>
           <div><dt>{t('Your first rate starts')}</dt><dd>{t('From the next hour')}</dd></div>
