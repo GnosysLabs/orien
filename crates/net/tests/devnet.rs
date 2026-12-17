@@ -94,7 +94,7 @@ impl Default for Options {
             resilience_from: None,
             unstake_epochs: 168,
             patience: Duration::from_secs(15 * 60),
-            check: Duration::from_millis(100),
+            check: Duration::from_secs(1),
             least_reports: 500,
         }
     }
@@ -2952,6 +2952,7 @@ fn a_validator_that_cannot_be_reached_or_was_not_there_earns_nothing() {
         cap: orien_ledger::release::CAP,
         delegation_from: Some(0),
         patience: Duration::from_secs(1),
+        check: Duration::from_millis(100),
         ..Options::default()
     };
     let mut net = TestNet::start_with("reach", options);
@@ -3050,6 +3051,7 @@ fn three_staked(name: &str) -> (TestNet, Proxy) {
         cap: orien_ledger::release::CAP,
         delegation_from: Some(0),
         patience: Duration::from_secs(1),
+        check: Duration::from_millis(100),
         least_reports: 20,
         ..Options::default()
     };
