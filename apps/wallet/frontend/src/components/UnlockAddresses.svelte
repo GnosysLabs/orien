@@ -10,9 +10,11 @@
    * lies flat across its column (hairline above and below, edge to edge)
    * and stacks itself when the column is narrow, like a side sheet.
    */
-  let { unlock, disabled = false }: {
+  let { unlock, disabled = false, flush = false }: {
     unlock: () => Promise<unknown> | unknown;
     disabled?: boolean;
+    /** Right under another full-width line: share it rather than draw a second one. */
+    flush?: boolean;
   } = $props();
   const { t, tr } = display();
   let working = $state(false);
@@ -28,7 +30,7 @@
   }
 </script>
 
-<section class="unlock" aria-label={t('Addresses locked on this device')}>
+<section class="unlock" class:flush aria-label={t('Addresses locked on this device')}>
   <div class="row">
     <span class="glyph" aria-hidden="true"><LockKeyhole size={17}/></span>
     <div class="copy">
@@ -50,6 +52,7 @@
     padding: 18px var(--gutter, 0px);
     border-block: 1px solid var(--stroke);
   }
+  .flush { margin-top: 0; border-top: 0; }
   .row {
     display: grid; align-items: center; gap: 4px 14px;
     grid-template-columns: auto minmax(0, 1fr) auto;

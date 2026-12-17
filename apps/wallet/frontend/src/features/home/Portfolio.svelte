@@ -422,7 +422,7 @@
     {/if}
     {#if mode === 'asset' || mode === 'list'}
       {#if locked}
-        <UnlockAddresses unlock={unlockAddresses} disabled={loading}/>
+        <UnlockAddresses unlock={unlockAddresses} disabled={loading} flush={!present && tokens.length < 2}/>
       {:else if asset && !loading && asset.balance === null}
         <p class="notice">Balance unavailable. Refresh to try again.</p>
       {/if}
@@ -561,11 +561,14 @@
 {/snippet}
 
 {#snippet transferBody()}
-  {#if asset && !asset.address && (mode === 'receive' || mode === 'send')}
-    <UnlockAddresses unlock={unlockAddresses} disabled={loading}/>
-  {:else if asset && mode === 'receive'}
+  {#if asset && mode === 'receive'}
     <Receive chain={asset} address={asset.address} name={snapshot.walletName || t('Your wallet')}
-      icon={snapshot.wallets?.find(w => w.address === owner)?.icon}/>
+      icon={snapshot.wallets?.find(w => w.address === owner)?.icon} setup={asset.address ? undefined : unlockAddresses}/>
+  {:else if asset && mode === 'send' && !asset.address}
+    <div class="transfer">
+      <div class="available"><span>{asset.name}</span><span>{settings.hidden ? '••••' : asset.balance ?? '—'} {asset.unit}</span></div>
+      <UnlockAddresses unlock={unlockAddresses} disabled={loading}/>
+    </div>
   {:else if asset && mode === 'send'}
     <div class="transfer">
       <div class="available"><span>{asset.name}</span><span>{settings.hidden ? '••••' : asset.balance ?? '—'} {asset.unit}</span></div>
