@@ -1,6 +1,7 @@
-//! Solana for Orien Wallet. The wallet's SOL and USDC reads and sends come
-//! here, and go on to a Solana service whose key stays on this server: free
-//! public services refuse an app that checks balances often.
+//! Solana for Orien Wallet, as a backup. The wallet asks free public Solana
+//! services first and comes here when they turn it away; requests go on to a
+//! Solana service whose key stays on this server. Swaps also compare its
+//! answers with the public services'.
 use crate::api::App;
 use axum::{
     Router,

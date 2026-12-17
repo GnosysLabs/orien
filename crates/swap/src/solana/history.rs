@@ -84,11 +84,20 @@ impl Solana {
             anyhow::ensure!(id.len() <= 88 && bs58::decode(id).into_vec()?.len() == 64, "Invalid cursor");
         }
         let (owner, mint) = (text(owner), text(mint));
+        // A token deposit may mention only the receiving token account, never
+        // its owner. Not every free service lists token accounts (publicnode
+        // wants a paid token for it), so they come from the first that does.
+        let (accounts, incomplete) = match self.first(|rpc| token_accounts(rpc, &owner, &mint)) {
+            Ok(found) => found,
+            Err(_) => (Vec::new(), true),
+        };
+        let mut addresses = vec![owner.clone()];
+        addresses.extend(accounts);
         // The first service that answers is enough: asking the rest only
         // made history slower.
         let mut last = None;
         for rpc in &self.rpcs {
-            match recent(rpc, &owner, &mint, before) {
+            match recent(rpc, &owner, &mint, &addresses, incomplete, before) {
                 Ok(history) => return Ok(history),
                 Err(error) => last = Some(error),
             }
@@ -97,42 +106,50 @@ impl Solana {
     }
 }
 
+/// The owner's token accounts for `mint`, at most [`MAX_TOKEN_ACCOUNTS`], and
+/// whether there are more.
+fn token_accounts(rpc: &Rpc, owner: &str, mint: &str) -> Result<(Vec<String>, bool)> {
+    let result = rpc.call(
+        "getTokenAccountsByOwner",
+        json!([owner, {"mint": mint}, {"commitment":"confirmed","encoding":"jsonParsed"}]),
+        Some(FRESH),
+    )?;
+    let accounts = result["value"]
+        .as_array()
+        .ok_or_else(|| anyhow!("missing token accounts"))?;
+    let listed = accounts
+        .iter()
+        .take(MAX_TOKEN_ACCOUNTS)
+        .map(|account| {
+            account["pubkey"]
+                .as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| anyhow!("missing token address"))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok((listed, accounts.len() > MAX_TOKEN_ACCOUNTS))
+}
+
 fn transaction_params(signature: &str) -> Value {
     json!([signature, {"encoding":"jsonParsed","commitment":"confirmed","maxSupportedTransactionVersion":1}])
 }
 
-fn recent(rpc: &Rpc, owner: &str, mint: &str, before: Option<&str>) -> Result<History> {
-    let mut addresses = vec![owner.to_owned()];
-    let mut incomplete;
-    // A token deposit may mention only the receiving token account, never its owner.
-    match rpc.call(
-        "getTokenAccountsByOwner",
-        json!([owner, {"mint": mint}, {"commitment":"confirmed","encoding":"jsonParsed"}]),
-        Some(FRESH),
-    ) {
-        Ok(result) => {
-            let accounts = result["value"]
-                .as_array()
-                .ok_or_else(|| anyhow!("missing token accounts"))?;
-            incomplete = accounts.len() > MAX_TOKEN_ACCOUNTS;
-            for account in accounts.iter().take(MAX_TOKEN_ACCOUNTS) {
-                addresses.push(
-                    account["pubkey"]
-                        .as_str()
-                        .ok_or_else(|| anyhow!("missing token address"))?
-                        .to_owned(),
-                );
-            }
-        }
-        Err(_) => incomplete = true,
-    }
+/// `addresses` is the owner, then their token accounts for `mint`.
+fn recent(
+    rpc: &Rpc,
+    owner: &str,
+    mint: &str,
+    addresses: &[String],
+    mut incomplete: bool,
+    before: Option<&str>,
+) -> Result<History> {
     let mut signatures = Vec::new();
     let mut responded = false;
     let mut options = json!({"limit": RECENT, "commitment":"confirmed"});
     if let Some(id) = before {
         options["before"] = json!(id);
     }
-    for address in &addresses {
+    for address in addresses {
         let page = rpc
             .call(
                 "getSignaturesForAddress",

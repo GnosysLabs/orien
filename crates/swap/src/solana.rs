@@ -242,6 +242,11 @@ pub struct TransactionStatus {
 /// orien.network's Solana relay, for Orien Wallet.
 pub const RELAY: &str = "https://orien.network/api/market/solana";
 
+/// Free public Solana services, asked straight from the wallet the way its
+/// Bitcoin and Ethereum balances are: each wallet uses its own free
+/// allowance, so no shared plan can run out for everyone at once.
+pub const MAINNET_PUBLIC: [&str; 2] = ["https://solana-rpc.publicnode.com", "https://api.mainnet-beta.solana.com"];
+
 /// Circle USDC on Solana's main network.
 pub const MAINNET_USDC: &str = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 
@@ -255,22 +260,28 @@ pub struct Solana {
     /// Take the first service's answer rather than comparing several: see
     /// [`Solana::first_answer`].
     one: bool,
-    /// The first service's answer is enough when the others give none: see
+    /// Orien's own service's answer is enough when the others give none: see
     /// [`Solana::ours_alone_will_do`].
     ours_will_do: bool,
+    /// Which service is Orien's own: the first, unless said otherwise.
+    ours: usize,
 }
 
 impl Solana {
-    /// Solana's main network, through the public services that answer with
-    /// no account. orien-lock isn't on it yet.
+    /// Solana's main network: the free public services first, then
+    /// orien.network's relay (to a paid service, Helius) as the backup.
+    ///
+    /// Balances, history and sends take the first service that answers, so
+    /// the relay is only asked when both free services turn the wallet away
+    /// or can't be reached. With the relay first, every wallet shared one
+    /// Helius plan, and when its credits ran out nobody's SOL, USDC or USDT
+    /// showed. Swaps still compare every service, where the relay's answer
+    /// stands alone if the public ones give none.
     pub fn mainnet() -> Solana {
-        // Only orien.network's relay, to a paid Solana service (Helius) that
-        // doesn't refuse an app checking often. The free public services
-        // turn the wallet away when busy, for minutes at a time, and held
-        // swaps up; they are not asked. While the relay can't be reached
-        // (the Market restarting), it is asked again within seconds.
-        let mut network = Solana::with(&[RELAY], Some(address(MAINNET_LOCK_PROGRAM).expect("a valid address")));
+        let [publicnode, solana] = MAINNET_PUBLIC;
+        let mut network = Solana::with(&[publicnode, solana, RELAY], Some(address(MAINNET_LOCK_PROGRAM).expect("a valid address")));
         network.usdc = MAINNET_USDC;
+        network.ours = 2;
         network.ours_alone_will_do()
     }
 
@@ -282,7 +293,7 @@ impl Solana {
     pub fn with(bases: &[&str], lock_program: Option<Pubkey>) -> Solana {
         let alone = bases.len() == 1;
         let rpcs = bases.iter().map(|base| Rpc { alone, ..Rpc::at(base) }).collect();
-        Solana { rpcs, lock_program, usdc: devnet_usdc::USDC, one: false, ours_will_do: false }
+        Solana { rpcs, lock_program, usdc: devnet_usdc::USDC, one: false, ours_will_do: false, ours: 0 }
     }
 
     /// For sending your own SOL or USDC: go by the first service that
@@ -298,12 +309,12 @@ impl Solana {
         self
     }
 
-    /// Where most services must agree, the first one's answer stands by
-    /// itself when the others give none. The first is orien.network's own
-    /// relay; the others are free public services, which some countries
-    /// block. Without this, nobody there could buy or sell ORN for SOL.
-    /// Answers are still compared whenever the others do answer, and a
-    /// public service's answer never stands alone.
+    /// Where most services must agree, Orien's own one's answer stands by
+    /// itself when the others give none. Ours is orien.network's relay; the
+    /// others are free public services, which some countries block.
+    /// Without this, nobody there could buy or sell ORN for SOL. Answers
+    /// are still compared whenever the others do answer, and a public
+    /// service's answer never stands alone.
     pub fn ours_alone_will_do(mut self) -> Solana {
         self.ours_will_do = true;
         self
@@ -356,13 +367,27 @@ impl Solana {
         Ok(answers)
     }
 
-    /// The first service that answers, for what the wallet only shows.
+    /// The first service that answers, in order, for what the wallet only
+    /// shows. One that couldn't be reached before another answered is then
+    /// left alone for a while, so where a country blocks the free services
+    /// each read doesn't wait on them first.
     fn first<T>(&self, ask: impl Fn(&Rpc) -> Result<T>) -> Result<T> {
         let mut last = None;
+        let mut unreached = Vec::new();
         for rpc in &self.rpcs {
             match ask(rpc) {
-                Ok(answer) => return Ok(answer),
-                Err(error) => last = Some(error),
+                Ok(answer) => {
+                    for base in unreached {
+                        rest(base, UNREACHABLE_REST);
+                    }
+                    return Ok(answer);
+                }
+                Err(error) => {
+                    if unreachable(&error) {
+                        unreached.push(&rpc.base);
+                    }
+                    last = Some(error);
+                }
             }
         }
         Err(last.unwrap_or_else(|| anyhow!("no Solana service is set")))
@@ -374,7 +399,7 @@ impl Solana {
             return self.first(ask).map(|answer| vec![answer]);
         }
         let results = self.all(ask);
-        let ours_stands = self.ours_will_do && results.first().is_some_and(Result::is_ok);
+        let ours_stands = self.ours_will_do && results.get(self.ours).is_some_and(Result::is_ok);
         let (mut answers, mut last) = (Vec::new(), None);
         for result in results {
             match result {
@@ -1018,6 +1043,58 @@ mod tests {
         let (ours, low, high) = (service(Some(50)), service(Some(40)), service(Some(60)));
         let network = Solana::with(&[&ours, &low, &high], None).ours_alone_will_do();
         assert_eq!(network.balance(&[4; 32]).unwrap(), 40);
+    }
+
+    #[test]
+    fn mainnet_asks_the_free_services_first_and_the_relay_last() {
+        let network = Solana::mainnet();
+        let bases: Vec<&str> = network.rpcs.iter().map(|rpc| rpc.base.as_str()).collect();
+        assert_eq!(bases, [MAINNET_PUBLIC[0], MAINNET_PUBLIC[1], RELAY]);
+        // Swaps still let the relay's answer stand alone: it's the one
+        // marked as ours, though it's asked last.
+        assert!(network.ours_will_do);
+        assert_eq!(network.rpcs[network.ours].base, RELAY);
+    }
+
+    #[test]
+    fn a_shown_balance_falls_back_to_the_last_service() {
+        // The free services refuse (one can't be reached, one wants a paid
+        // token): the backup at the end answers.
+        let refusing = {
+            use std::io::{Read, Write};
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let at = format!("http://{}", listener.local_addr().unwrap());
+            std::thread::spawn(move || {
+                for stream in listener.incoming() {
+                    let Ok(mut stream) = stream else { continue };
+                    let mut chunk = [0u8; 2048];
+                    let _ = stream.read(&mut chunk);
+                    let _ = write!(stream, "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                }
+            });
+            at
+        };
+        let (gone, backup) = (nowhere(), service(Some(11)));
+        let network = Solana::with(&[&gone, &refusing, &backup], None);
+        assert_eq!(network.shown_balance(&[10; 32]).unwrap(), 11);
+        // The one that couldn't be reached isn't waited on again for a while;
+        // one that answered, even with a refusal, isn't rested.
+        assert!(resting(&gone).is_some());
+        assert!(resting(&refusing).is_none());
+    }
+
+    #[test]
+    fn ours_stands_alone_wherever_it_is_in_the_list() {
+        let (blocked_one, blocked_two, ours) = (nowhere(), nowhere(), service(Some(8_000)));
+        let mut network = Solana::with(&[&blocked_one, &blocked_two, &ours], None);
+        network.ours = 2;
+        let network = network.ours_alone_will_do();
+        assert_eq!(network.balance(&[11; 32]).unwrap(), 8_000);
+        // A public service first in the list never stands alone.
+        let (public, gone_one, gone_two) = (service(Some(9)), nowhere(), nowhere());
+        let mut network = Solana::with(&[&public, &gone_one, &gone_two], None);
+        network.ours = 2;
+        assert!(network.ours_alone_will_do().balance(&[12; 32]).is_err());
     }
 
     #[test]
