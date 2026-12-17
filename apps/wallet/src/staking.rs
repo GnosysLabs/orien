@@ -138,7 +138,12 @@ pub fn fresh(client: &Client, address: &AccountId, from: u64, until: Option<u64>
     let mut found = Fresh::default();
     let last = until.unwrap_or(u64::MAX).min(from.saturating_add(MOST_FRESH));
     for seq in from..last {
-        let Some(certificate) = client.certificate(address, seq) else { break };
+        let certificate = if until.is_none() {
+            client.staking_certificate(address, seq)
+        } else {
+            client.certificate(address, seq)
+        };
+        let Some(certificate) = certificate else { break };
         let order = certificate.order;
         match order.kind {
             Kind::Delegate => add(&mut found.behind, &order.to, order.amount),

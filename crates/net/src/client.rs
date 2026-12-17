@@ -1204,9 +1204,21 @@ impl Client {
 
     /// A certificate from the current epoch for this payment number.
     pub fn certificate(&self, id: &AccountId, seq: u64) -> Option<Certificate> {
+        self.find_certificate(id, seq, false)
+    }
+
+    /// When reading this hour's stake, the final lookup is usually a miss.
+    /// Try one validator first (the common hit), then overlap the remaining
+    /// reads instead of waiting one round trip per validator to learn that
+    /// there is no next order. A single empty reply never ends the search.
+    pub fn staking_certificate(&self, id: &AccountId, seq: u64) -> Option<Certificate> {
+        self.find_certificate(id, seq, true)
+    }
+
+    fn find_certificate(&self, id: &AccountId, seq: u64, overlap_misses: bool) -> Option<Certificate> {
         let request = Request::GetCertificate { account: *id, seq };
         let committee = self.committee();
-        (0..self.validators()).find_map(|index| match self.call(index, &request) {
+        let verified = |answer| match answer {
             Ok(Response::Certificate(Some(certificate)))
                 if certificate.order.from == *id
                     && certificate.order.seq == seq
@@ -1215,6 +1227,19 @@ impl Client {
                 Some(certificate)
             }
             _ => None,
+        };
+        let mut indices = 0..self.validators();
+        let first = verified(self.call(indices.next()?, &request));
+        if first.is_some() {
+            return first;
+        }
+        if !overlap_misses {
+            return indices.find_map(|index| verified(self.call(index, &request)));
+        }
+        thread::scope(|scope| {
+            let request = &request;
+            let rest: Vec<_> = indices.map(|index| scope.spawn(move || self.call(index, request))).collect();
+            rest.into_iter().find_map(|worker| verified(worker.join().ok()?))
         })
     }
 

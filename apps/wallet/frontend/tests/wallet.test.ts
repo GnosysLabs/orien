@@ -42,6 +42,15 @@ test('activity keeps saved names and stable keys when a payment settles', () => 
   assert.equal(indexActivity([{ ...sent, time: sent.time + 30 }])[0]?.key, sent.key);
 });
 
+test('the public staking list is ready before wallet proofs, with the owner kept separate', async () => {
+  const { validators } = await sampleStakes().validators();
+  const [mine, available, unavailable] = validators;
+  const cards = [{ ...mine!, stakeable: false }, { ...available!, stakeable: true }, { ...unavailable!, stakeable: false }];
+  assert.deepEqual(stakingGroups(undefined, mine!.account, cards), {
+    accounts: [available!.account], unavailable: [unavailable!.account],
+  });
+});
+
 test('staking keeps held and owned validators out of the unavailable group', async () => {
   const sample = sampleStakes();
   const now = await sample.now();

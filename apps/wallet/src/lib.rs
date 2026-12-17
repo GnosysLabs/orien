@@ -2140,10 +2140,16 @@ async fn staking_now(app: AppHandle) -> Result<staking::Staking, String> {
         if UPDATING.load(std::sync::atomic::Ordering::Relaxed) {
             return Err("The app is updating.".into());
         }
-        let _turn = TURNS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        // This view reads the public address and network proofs only. It never
+        // records activity or signs an order, so a balance/history refresh need
+        // not block it. Check the selection again after the network round trips.
         let (address, _) = peek(&wallet)?;
         let client = connect(&genesis)?;
-        staking::now(&client, &address, GENESIS)
+        let snapshot = staking::now(&client, &address, GENESIS)?;
+        if wallet_file(&dir).as_ref() != Some(&wallet) || peek(&wallet)?.0 != address {
+            return Err("The selected wallet changed.".into());
+        }
+        Ok(snapshot)
     })
     .await
     .map_err(|error| error.to_string())?

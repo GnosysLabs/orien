@@ -39,7 +39,7 @@
     if (listed && !list.length && session.dir && !session.dir.open) list.push(t("Staking hasn't opened yet."));
     return [...list, ...notes];
   });
-  const earned = $derived(amount || yours ? session.earned(account) : 0n);
+  const earned = $derived(session.now && (amount || yours) ? session.earned(account) : 0n);
   const rate = $derived(session.rate(account));
   let open = $state(false);
   // The face opens a small menu: who runs it, and where to go from here.
@@ -111,7 +111,7 @@
   {:else if listed?.stakeable}
     <p class="note good"><CircleCheck size={15}/><span>{t('Eligible for staking')}</span></p>
   {/if}
-  {#if acts || own}
+  {#if session.now && (acts || own)}
     <div class="acts">{#if own}<button class="action" onclick={own}>{t('Manage')}</button>{/if}{@render acts?.()}</div>
   {/if}
 </article>

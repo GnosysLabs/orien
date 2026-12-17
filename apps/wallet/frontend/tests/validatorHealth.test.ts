@@ -18,7 +18,7 @@ test('a directory answer makes no promise about ordinary wallets', () => {
 test('missing observations are unknown and never appear as successful checks', () => {
   const older = {} as Listed;
   assert.deepEqual(healthRows(older), []);
-  assert.equal(healthRows(older, true)[0].label, 'No recent external checks');
+  assert.equal(healthRows(older, true)[0]?.label, 'No recent external checks');
   const none = { ...older, public_access: {tested: 3, answered: 0, current: 0, oldest: 123} };
   assert.deepEqual(healthRows(none).map(r => r.count), ['0 / 3']);
 });

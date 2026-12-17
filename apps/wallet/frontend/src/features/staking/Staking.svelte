@@ -51,7 +51,8 @@
     return true;
   }
   // Ownership is independent of whether other wallets can delegate.
-  const hasOwn = $derived(!!now && !!(now.own_stake || now.own || session.listed(now.address)));
+  const owner = $derived(now?.address ?? snapshot.overview.address);
+  const hasOwn = $derived(!!(now?.own_stake || now?.own || session.listed(owner)));
 
   export function refresh() { void session.load(); }
   export function keyboard(event: KeyboardEvent) {
@@ -65,9 +66,7 @@
     return () => clearInterval(timer);
   });
   let expanded = $state(false);
-  const { accounts, unavailable } = $derived(now
-    ? stakingGroups(now, snapshot.overview.address, session.dir?.validators ?? [])
-    : { accounts: [], unavailable: [] });
+  const { accounts, unavailable } = $derived(stakingGroups(now, snapshot.overview.address, session.dir?.validators ?? []));
   const hidden = $derived(settings.hidden);
   const mask = (text: string) => hidden ? '••••' : text;
 </script>
@@ -93,38 +92,41 @@
   {/if}
   <!-- Keep the directory mounted so Back restores the same position and expanded cards. -->
   <main hidden={managing}>
-    <div class="figs">
+    <div class="figs" aria-busy={!now && session.loading}>
       <div><span>{t('Staked')}</span><b>{now ? mask(brief(now.staked)) : '—'}</b></div>
       <div><span>{t('Coming back')}</span><b>{now ? mask(brief(now.coming)) : '—'}</b></div>
       <div><span>{t('Earned')}</span><b>{now ? mask(brief(grouped(session.earned()))) : '—'}</b></div>
     </div>
 
-    {#if !now}
-      {#if session.problem}<p class="problem" role="alert">{stakingMessage(session.problem, t, format)}</p>
-      {:else}<p class="empty"><Loading/></p>{/if}
+    {#if !now && session.problem}
+      <p class="problem" role="alert">{stakingMessage(session.problem, t, format)}</p>
+    {/if}
+    {#if !now && !session.dir && !session.problem}
+      <p class="empty"><Loading/></p>
     {:else}
-      {#if !hasOwn && !now.behind.length && accounts.length}
+      <!-- Directory cards can render before this wallet's proofs arrive. -->
+      {#if !hasOwn && !now?.behind.length && accounts.length}
         <p class="lede">{t("Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.")}</p>
       {/if}
-      {#if session.dirProblem && !session.dir}
+      {#if session.dirProblem}
         <p class="problem" role="alert">{t("Validators can't be checked right now, so nothing new can be staked. Try again in a moment.")}</p>
       {/if}
       {#if hasOwn || accounts.length}
         <div class="cards">
           {#if hasOwn}
-            <Card {session} {picture} {message} {profile} {explore} account={now.address} amount={now.own_stake?.amount}
-              fresh={now.own_stake?.fresh} yours openLink={launch ? openLink : undefined} own={now.own ? manage : undefined}/>
+            <Card {session} {picture} {message} {profile} {explore} account={owner} amount={now?.own_stake?.amount}
+              fresh={now?.own_stake?.fresh} yours openLink={launch ? openLink : undefined} own={now?.own ? manage : undefined}/>
           {/if}
           {#each accounts as account (account)}
             {@const held = session.behind(account)}
             {@const net = session.net(account)}
             {@const notes = [
-              ...(held && !net && now.agreed ? [t('This validator has stopped. Unstake to get your ORN back.')] : []),
+              ...(held && !net && now?.agreed ? [t('This validator has stopped. Unstake to get your ORN back.')] : []),
               ...(held && net && !net.chosen ? [t("It isn't one of this hour's validators, so your ORN behind it earn nothing right now.")] : []),
             ]}
             <Card {session} {picture} {message} {profile} {explore} {account} amount={held?.amount} fresh={held?.fresh} {notes} openLink={launch ? openLink : undefined}>
               {#snippet acts()}
-                {#if session.listed(account)?.stakeable}
+                {#if now && !session.dirProblem && session.listed(account)?.stakeable}
                   <button class="action primary" onclick={() => ask = { action: 'stake', validator: account }}>{held ? t('Stake more') : t('Stake')}</button>
                 {/if}
                 {#if held}
@@ -134,9 +136,9 @@
             </Card>
           {/each}
         </div>
-      {:else if session.dir && !unavailable.length}
+      {:else if now && session.dir && !unavailable.length}
         <p class="empty">{t('No validators to stake behind yet.')}</p>
-      {:else if !session.dir && !session.dirProblem}
+      {:else if !session.problem && !session.dirProblem}
         <p class="empty"><Loading/></p>
       {/if}
       {#if unavailable.length}
@@ -154,7 +156,7 @@
           {/if}
         </div>
       {/if}
-      {#if now.returning.length}
+      {#if now?.returning.length}
         <h2>{t('Coming back')}</h2>
         <ul class="back">
           {#each now.returning as r}
@@ -170,7 +172,7 @@
           {/each}
         </ul>
       {/if}
-      {#if now.own_stake || now.behind.length || now.returning.length}
+      {#if now && (now.own_stake || now.behind.length || now.returning.length)}
         <p class="fine">{t('Staked ORN are not part of your balance. Unstaking takes about a week.')}</p>
       {/if}
     {/if}
