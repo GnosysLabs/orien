@@ -856,5 +856,9 @@
   "Friendly rivals": "Rival akrab",
   "Peek inside": "Intip ke dalam",
   "Back to village": "Kembali ke desa",
-  "Picnic with friends": "Piknik bersama teman"
+  "Picnic with friends": "Piknik bersama teman",
+  "Addresses locked on this device": "Alamat terkunci di perangkat ini",
+  "Unlock once to show balances, activity and receiving addresses for every network. No funds move.": "Buka sekali untuk menampilkan saldo, aktivitas, dan alamat penerimaan di setiap jaringan. Tidak ada dana yang berpindah.",
+  "Unlock addresses": "Buka alamat",
+  "Unlocking…": "Membuka…"
 }

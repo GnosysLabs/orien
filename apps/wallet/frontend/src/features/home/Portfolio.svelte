@@ -20,6 +20,7 @@
   import Sliders from '@lucide/svelte/icons/sliders-horizontal';
   import Modal from '../../components/Modal.svelte';
   import Mark from '../../components/Mark.svelte';
+  import UnlockAddresses from '../../components/UnlockAddresses.svelte';
   import { display } from '../../preferences.svelte.ts';
   import { parseTrades } from '../../services/market.ts';
   import { key, networkTabs, quantity, valuation, visible, type Balances, type Catalog, type Holding, type PortfolioClient, type Receipt, type Review } from '../../services/portfolio.ts';
@@ -194,6 +195,14 @@
     await client.request(owner, { kind: 'setup' });
     await refresh();
   }
+  // The shared unlock strip shows its own progress and errors.
+  async function unlockAddresses() {
+    if (busy) return;
+    busy = true; error = '';
+    if (inspect) sending = true;
+    try { await setup(); }
+    finally { busy = false; if (inspect) sending = false; }
+  }
   async function quote(row: Holding, active?: () => boolean) {
     const person = payee;
     if (person && (person.address !== to || person.chain !== row.chain)) throw 'Choose the recipient again.';
@@ -275,10 +284,15 @@
   const eligible = $derived(!!catalog?.canSend && !checking && !statusError && !pending && !receipt?.stale && !!asset?.address
     && (!!asset.existing || receipt !== undefined));
   const canSend = $derived(!busy && eligible);
+  // This wallet's addresses aren't verified on this device yet.
+  const locked = $derived(!!asset && !asset.address && !!catalog);
   function open(next: string) {
     if (!asset || busy || (next !== 'Send' && next !== 'Receive')) return;
     if (!asset.address) {
-      if (catalog && !loading) void run(setup);
+      if (!catalog || loading) return;
+      // Send and Receive open as usual; the sheet then shows the unlock strip.
+      if (inspect && !phoneTransfers) { error = ''; mode = next === 'Send' ? 'send' : 'receive'; }
+      else void run(setup);
       return;
     }
     if (next === 'Receive' || canSend) action(asset, next);
@@ -393,7 +407,8 @@
     {#if !present}
       {@const fallback = networkTabs.find(n => n.id === tab)}
       <BalanceCard asset={{ unit: asset?.unit ?? (tab === solana ? 'USDT' : fallback?.unit ?? ''), balance: asset?.balance ?? null, loading }}
-        staked={null} {open} togglePrivacy={privacy ?? close} {canSend} {pending} canReceive={!!asset?.address && !busy}/>
+        staked={null} {open} togglePrivacy={privacy ?? close} canSend={canSend || (locked && !!catalog?.canSend && !busy)} {pending}
+        canReceive={(!!asset?.address || locked) && !busy}/>
       {#if tokens.length > 1}
         <div class="tokens" role="group" aria-label={asset?.name + ' · ' + t('Currency')}>
           {#each tokens as token (key(token))}
@@ -406,10 +421,8 @@
       {/if}
     {/if}
     {#if mode === 'asset' || mode === 'list'}
-      {#if asset && !asset.address}
-        <button class="action setup" disabled={busy || loading} onclick={() => open('Receive')}>
-          Unlock addresses
-        </button>
+      {#if locked}
+        <UnlockAddresses unlock={unlockAddresses} disabled={loading}/>
       {:else if asset && !loading && asset.balance === null}
         <p class="notice">Balance unavailable. Refresh to try again.</p>
       {/if}
@@ -496,8 +509,7 @@
           </button>
         </div>
         {#if catalog && !catalog.addresses}
-          <p>Unlock once to verify your Bitcoin, EVM and Solana receiving addresses on this device.</p>
-          <button class="action primary" disabled={busy || loading} onclick={() => run(setup)}>Unlock addresses</button>
+          <UnlockAddresses unlock={unlockAddresses} disabled={loading}/>
         {/if}
         {#if mode === 'edit'}
           <label class="option"><input type="checkbox" checked={hideEmpty} onchange={e => { hideEmpty = e.currentTarget.checked; save(); }}/>Hide zero balances</label>
@@ -532,8 +544,7 @@
             <button class="action" onclick={() => asset?.existing && select(asset.existing)}>View activity</button>
           {/if}
           {#if !asset.address}
-            <p>Unlock once to verify your receiving addresses on this device.</p>
-            <button class="action primary" disabled={busy || loading} onclick={() => run(setup)}>Unlock addresses</button>
+            <UnlockAddresses unlock={unlockAddresses} disabled={loading}/>
           {:else}
             <div class="actions">
               <button class="action primary" disabled={!canSend} onclick={() => asset && action(asset, 'Send')}><ArrowUpRight size={16}/>{t('Send')}</button>
@@ -550,7 +561,9 @@
 {/snippet}
 
 {#snippet transferBody()}
-  {#if asset && mode === 'receive'}
+  {#if asset && !asset.address && (mode === 'receive' || mode === 'send')}
+    <UnlockAddresses unlock={unlockAddresses} disabled={loading}/>
+  {:else if asset && mode === 'receive'}
     <Receive chain={asset} address={asset.address} name={snapshot.walletName || t('Your wallet')}
       icon={snapshot.wallets?.find(w => w.address === owner)?.icon}/>
   {:else if asset && mode === 'send'}
@@ -606,7 +619,7 @@
   .payment-review .action { min-height: 36px; }
   label.ack { display: flex; align-items: center; gap: 8px; }
   label.ack input { width: auto; }
-  .notice, .setup { margin-top: 16px; }
+  .notice { margin-top: 16px; }
   .network-pending { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .network > .network-pending, .network > .summary { margin-top: 16px; }
   .tokens { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 18px; }

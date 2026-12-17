@@ -856,5 +856,9 @@
   "Friendly rivals": "Rivales amistosos",
   "Peek inside": "Mirar dentro",
   "Back to village": "Volver al pueblo",
-  "Picnic with friends": "Pícnic con amigos"
+  "Picnic with friends": "Pícnic con amigos",
+  "Addresses locked on this device": "Direcciones bloqueadas en este dispositivo",
+  "Unlock once to show balances, activity and receiving addresses for every network. No funds move.": "Desbloquea una vez para ver saldos, actividad y direcciones de recepción de todas las redes. No se mueven fondos.",
+  "Unlock addresses": "Desbloquear direcciones",
+  "Unlocking…": "Desbloqueando…"
 }

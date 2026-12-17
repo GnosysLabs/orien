@@ -89,7 +89,8 @@
       }));
     }
     const loading = !!profile?.solanaAddress && loadingTokens;
-    const notice = !profile?.solanaAddress ? 'Unlock in Receive, Send or Swap to verify this wallet’s addresses.'
+    // The tab shows the unlock strip in place of this; Activity just stays empty.
+    const notice = !profile?.solanaAddress ? t('Addresses locked on this device')
       : loading ? undefined : t('Not available');
     return (['SOL', 'USDC'] as const).map(unit => ({ unit, balance: null, entries: [], notice, loading }));
   });

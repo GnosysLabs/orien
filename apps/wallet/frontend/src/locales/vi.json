@@ -856,5 +856,9 @@
   "Friendly rivals": "Đối thủ thân thiện",
   "Peek inside": "Nhìn vào trong",
   "Back to village": "Trở về làng",
-  "Picnic with friends": "Dã ngoại cùng bạn bè"
+  "Picnic with friends": "Dã ngoại cùng bạn bè",
+  "Addresses locked on this device": "Địa chỉ đang bị khóa trên thiết bị này",
+  "Unlock once to show balances, activity and receiving addresses for every network. No funds move.": "Mở khóa một lần để xem số dư, hoạt động và địa chỉ nhận trên mọi mạng. Không có khoản tiền nào bị chuyển.",
+  "Unlock addresses": "Mở khóa địa chỉ",
+  "Unlocking…": "Đang mở khóa…"
 }

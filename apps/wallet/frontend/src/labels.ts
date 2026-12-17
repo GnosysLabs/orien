@@ -653,6 +653,9 @@ export const labels = [
   'Rain', 'Fog', 'Thunderstorm', 'Snow',
   'Friends', 'Best friends', 'Friendly rivals', 'Peek inside', 'Back to village', 'Picnic with friends',
   'Drag to explore. Select an Orien or a house to follow its resident.',
+  'Addresses locked on this device',
+  'Unlock once to show balances, activity and receiving addresses for every network. No funds move.',
+  'Unlock addresses', 'Unlocking…',
 ] as const;
 
 // Product and theme names retain their spelling across languages.

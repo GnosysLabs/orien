@@ -856,5 +856,9 @@
   "Friendly rivals": "दोस्ताना प्रतिद्वंद्वी",
   "Peek inside": "अंदर झाँकें",
   "Back to village": "गाँव लौटें",
-  "Picnic with friends": "दोस्तों के साथ पिकनिक"
+  "Picnic with friends": "दोस्तों के साथ पिकनिक",
+  "Addresses locked on this device": "इस डिवाइस पर पते लॉक हैं",
+  "Unlock once to show balances, activity and receiving addresses for every network. No funds move.": "हर नेटवर्क के बैलेंस, गतिविधि और प्राप्ति पते देखने के लिए एक बार अनलॉक करें। कोई फ़ंड नहीं हिलेगा।",
+  "Unlock addresses": "पते अनलॉक करें",
+  "Unlocking…": "अनलॉक हो रहा है…"
 }

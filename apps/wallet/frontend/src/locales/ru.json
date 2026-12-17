@@ -856,5 +856,9 @@
   "Friendly rivals": "Дружеские соперники",
   "Peek inside": "Заглянуть внутрь",
   "Back to village": "В деревню",
-  "Picnic with friends": "Пикник с друзьями"
+  "Picnic with friends": "Пикник с друзьями",
+  "Addresses locked on this device": "Адреса заблокированы на этом устройстве",
+  "Unlock once to show balances, activity and receiving addresses for every network. No funds move.": "Разблокируйте один раз, чтобы видеть балансы, активность и адреса для получения во всех сетях. Средства не перемещаются.",
+  "Unlock addresses": "Разблокировать адреса",
+  "Unlocking…": "Разблокировка…"
 }

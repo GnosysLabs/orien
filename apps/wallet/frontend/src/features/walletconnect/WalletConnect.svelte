@@ -541,10 +541,10 @@
         {#if passwordRequired}<input type="password" autocomplete="off" placeholder="Wallet password" aria-label="Wallet password" bind:value={password}/>{/if}
       {/if}
     {:else if catalog && !catalog.addresses && !error && !busy}
-      <h2>Verify your account</h2>
-      <p>Unlock once to verify this wallet’s Ethereum address.</p>
+      <h2>Addresses locked on this device</h2>
+      <p>Unlock once to show balances, activity and receiving addresses for every network. No funds move.</p>
       {#if passwordRequired}<input type="password" autocomplete="off" placeholder="Wallet password" aria-label="Wallet password" bind:value={password}/>{/if}
-      <button class="wc-primary" disabled={busy} onclick={() => run(() => unlock())}>Verify account</button>
+      <button class="wc-primary" disabled={busy} onclick={() => run(() => unlock())}>Unlock addresses</button>
     {:else if !error && !note}<p>Checking the request…</p>{/if}
   </section>
   {#if prompt}

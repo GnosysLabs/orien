@@ -856,5 +856,9 @@
   "Friendly rivals": "友好對手",
   "Peek inside": "看看屋內",
   "Back to village": "返回村莊",
-  "Picnic with friends": "和朋友野餐"
+  "Picnic with friends": "和朋友野餐",
+  "Addresses locked on this device": "此裝置上的地址已鎖定",
+  "Unlock once to show balances, activity and receiving addresses for every network. No funds move.": "解鎖一次，即可查看所有網路的餘額、動態和收款地址。資金不會移動。",
+  "Unlock addresses": "解鎖地址",
+  "Unlocking…": "正在解鎖…"
 }

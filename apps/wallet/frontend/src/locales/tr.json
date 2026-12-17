@@ -856,5 +856,9 @@
   "Friendly rivals": "Dost rakipler",
   "Peek inside": "İçeri bak",
   "Back to village": "Köye dön",
-  "Picnic with friends": "Arkadaşlarla piknik"
+  "Picnic with friends": "Arkadaşlarla piknik",
+  "Addresses locked on this device": "Adresler bu cihazda kilitli",
+  "Unlock once to show balances, activity and receiving addresses for every network. No funds move.": "Her ağın bakiyelerini, etkinliğini ve alma adreslerini görmek için bir kez kilidi açın. Hiçbir fon taşınmaz.",
+  "Unlock addresses": "Adreslerin kilidini aç",
+  "Unlocking…": "Kilit açılıyor…"
 }
