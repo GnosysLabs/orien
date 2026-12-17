@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# GitHub only. No signing, no release service credentials, no user profile.
+set -euo pipefail
+unset ORIEN_GENESIS ORIEN_TEST_ID ORIEN_ANDROID_PLAY
+root="$PWD"
+out="$root/candidate"
+cd apps/wallet
+if [[ "$PLATFORM" == windows || "$PLATFORM" == mac ]]; then
+    cd frontend
+    pnpm install --frozen-lockfile
+    pnpm build:desktop
+    cd src-tauri
+    if [[ "$PLATFORM" == windows ]]; then
+        tauri build --ci --no-bundle --config no-updater.json --config no-frontend.json -- --locked
+        cp target/release/orien-wallet.exe "$out/"
+    else
+        test "$(uname -m)" = arm64
+        tauri build --ci --bundles app --no-sign --config no-updater.json --config no-frontend.json -- --locked
+        app="target/release/bundle/macos/Orien Wallet.app"
+        test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$VERSION"
+        lipo -verify_arch arm64 "$app/Contents/MacOS/orien-wallet"
+        ditto -c -k --keepParent "$app" "$out/mac.zip"
+    fi
+else
+    # The checked-in Gradle and Xcode hooks invoke cargo tauri. Keep them on
+    # the exact same CLI as their parent, including the Tauri build session.
+    mkdir -p "$HOME/.cargo/bin"
+    cat > "$HOME/.cargo/bin/cargo-tauri" <<'SH'
+#!/bin/bash
+set -eu
+if [ "${1:-}" = tauri ]; then shift; fi
+exec tauri "$@"
+SH
+    chmod +x "$HOME/.cargo/bin/cargo-tauri"
+    export PATH="$HOME/.cargo/bin:$PATH"
+    cargo tauri --version
+    if [[ "$PLATFORM" == android ]]; then
+        export JAVA_HOME="$JAVA_HOME_21_X64"
+        export PATH="$JAVA_HOME/bin:$ANDROID_HOME/build-tools/35.0.0:$PATH"
+        export NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+        "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;35.0.0' 'ndk;28.2.13676358'
+        rustup target add aarch64-linux-android
+        chmod +x gen/android/gradlew
+        cargo tauri android build --ci --apk --features android-mining --target aarch64 --config "{\"version\":\"$VERSION\"}"
+        apk=gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk
+        aapt dump badging "$apk" > "$out/badging.txt"
+        grep -F "versionName='$VERSION'" "$out/badging.txt"
+        bash tools/check-android-startup.sh "$apk"
+        cp "$apk" "$out/android.apk"
+    elif [[ "$PLATFORM" == ios ]]; then
+        rustup target add aarch64-apple-ios
+        mkdir -p gen/apple/assets gen/apple/Externals/arm64/release
+        xcodebuild -version
+        cargo tauri ios build --ci --target aarch64 --no-sign --archive-only --config '{"version":"1.8.11"}' --build-number "$IOS_BUILD"
+        cd gen/apple
+        app='build/orien-wallet_iOS.xcarchive/Products/Applications/Orien Wallet.app'
+        test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = "1.8.11.$IOS_BUILD"
+        test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = network.orien.wallet
+        lib=Externals/arm64/release/libapp.a
+        test -s "$lib"
+        lipo -verify_arch arm64 "$lib"
+        # The Mac links this precompiled library in a fresh signed Xcode archive.
+        cp "$lib" "$out/"
+        cp "$app/Info.plist" "$out/ios.plist"
+    else
+        exit 1
+    fi
+fi
+cd "$out"
+python3 - "$PLATFORM" "$GITHUB_SHA" "$VERSION" "$IOS_BUILD" <<'PY'
+import hashlib, json, sys
+from pathlib import Path
+Path('build.json').write_text(json.dumps(dict(zip(('platform','commit','version','ios_build'),sys.argv[1:]))))
+with open('SHA256SUMS','w') as sums:
+    for p in sorted(Path('.').iterdir()):
+        if p.name != sums.name:
+            with p.open('rb') as data:
+                print(hashlib.file_digest(data, 'sha256').hexdigest(), p.name, sep='  ', file=sums)
+PY

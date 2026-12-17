@@ -1,5 +1,10 @@
 name: Linux wallet integrity
 on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       version:
@@ -39,18 +44,7 @@ jobs:
       - name: Build unsigned Linux candidate
         working-directory: apps/wallet/frontend/src-tauri
         run: |
-          python3 - <<'PY'
-          import json,os,re
-          from pathlib import Path
-          version = os.environ['VERSION']
-          assert re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version)
-          old = json.loads(Path('tauri.conf.json').read_text())['version']
-          for name, pattern in [('tauri.conf.json','"version": "{}"'),('Cargo.toml','version = "{}"'),('Cargo.lock','name = "orien-wallet"\nversion = "{}"')]:
-              path = Path(name)
-              content = path.read_text()
-              assert pattern.format(old) in content
-              path.write_text(content.replace(pattern.format(old),pattern.format(version),1))
-          PY
+          (cd "$GITHUB_WORKSPACE" && python3 apps/wallet/tools/release/version.py "$VERSION" 1)
           tauri build --ci --bundles appimage --config no-updater.json --config no-frontend.json -- --locked
       - name: Check the final AppImage against original binaries
         run: |

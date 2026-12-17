@@ -1,0 +1,71 @@
+name: Wallet release candidates
+run-name: Wallet ${{ inputs.version || '2.0.17' }} / iOS ${{ inputs.ios_build || '39' }} / ${{ inputs.ticket || 'rehearsal' }}
+on:
+  push:
+    branches: [codex/wallet-release-automation]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Desktop and direct Android version
+        required: true
+        type: string
+      ios_build:
+        description: Next TestFlight build number
+        required: true
+        type: string
+      ticket:
+        description: Unique release request
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  linux:
+    uses: ./.github/workflows/linux-wallet.yml
+    with:
+      version: ${{ inputs.version || '2.0.17' }}
+  build:
+    name: Build ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {platform: android, runner: ubuntu-24.04}
+          - {platform: windows, runner: windows-2025}
+          - {platform: mac, runner: macos-15}
+          - {platform: ios, runner: macos-15}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      PLATFORM: ${{ matrix.platform }}
+      VERSION: ${{ inputs.version || '2.0.17' }}
+      IOS_BUILD: ${{ inputs.ios_build || '39' }}
+      CARGO_INCREMENTAL: '0'
+      CARGO_BUILD_JOBS: '4'
+      CARGO_TERM_COLOR: never
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Set up build tools
+        run: |
+          npm install -g pnpm@10.30.3 @tauri-apps/cli@2.12.4
+          rustup update stable --no-self-update
+          rustup default stable
+          python apps/wallet/tools/release/version.py "$VERSION" "$IOS_BUILD"
+          mkdir candidate
+      - name: Build and inspect the unsigned candidate
+        run: bash apps/wallet/tools/release/build.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ matrix.platform }}-candidate
+          retention-days: 2
+          compression-level: 0
+          if-no-files-found: error
+          path: candidate/
