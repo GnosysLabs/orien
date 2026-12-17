@@ -103,6 +103,7 @@ pub fn approved(app: &tauri::AppHandle, origin: String, nonce: String, password:
                     Some(OpenError::WrongPassword) => "password: wrong".to_string(),
                     None => format!("could not open the wallet: {error}"),
                 })?;
+                payments::verify_addresses(&profile, &wallet);
                 (wallet, _writer)
             };
             let made = wallet.sign_in_key().map_err(|error| error.to_string())?;

@@ -6,6 +6,16 @@ use std::io::Read;
 
 type Key = Zeroizing<[u8; 32]>;
 const DOMAIN: &str = "network.orien.wallet.receive.v2";
+// Live (the Mac hot-reload app, `--features live`) is signed again, ad hoc,
+// on every Rust rebuild, so macOS no longer lets it read the Keychain key it
+// saved, and it shares the installed wallet's profile folder. It keeps its
+// own key file and its own records, so a rebuild keeps them and the installed
+// wallet's records are never replaced by ones it can't check.
+pub(super) const RECORDS: &str = if cfg!(feature = "live") {
+    "receive-v2-live"
+} else {
+    "receive-v2"
+};
 
 fn profile(root: &Path) -> String {
     // iOS relocates the container on updates.
@@ -19,7 +29,7 @@ fn profile(root: &Path) -> String {
 }
 
 fn location(root: &Path, owner: &str) -> PathBuf {
-    root.join("receive-v2")
+    root.join(RECORDS)
         .join(blake3::hash(owner.as_bytes()).to_hex().as_str())
 }
 
@@ -29,7 +39,11 @@ fn fresh_key() -> Option<Key> {
     Some(key)
 }
 
-#[cfg(all(not(test), any(target_os = "ios", target_os = "macos")))]
+#[cfg(all(
+    not(test),
+    not(feature = "live"),
+    any(target_os = "ios", target_os = "macos")
+))]
 fn installation_key(root: &Path, create: bool) -> Option<Key> {
     use security_framework::passwords::{get_generic_password, set_generic_password};
     let id = blake3::hash(profile(root).as_bytes()).to_hex();
@@ -50,16 +64,29 @@ fn installation_key(root: &Path, create: bool) -> Option<Key> {
     }
 }
 
-#[cfg(any(test, not(any(target_os = "ios", target_os = "macos"))))]
+#[cfg(any(
+    test,
+    feature = "live",
+    not(any(target_os = "ios", target_os = "macos"))
+))]
 fn installation_key(root: &Path, create: bool) -> Option<Key> {
     use std::io::Write;
     #[cfg(test)]
     let dir = root.join(".test-state");
-    #[cfg(all(not(test), target_os = "android"))]
+    // Live's own app folder, outside the shared profile folder.
+    #[cfg(all(not(test), feature = "live"))]
+    let dir = PathBuf::from(std::env::var_os("HOME")?)
+        .join("Library/Application Support/network.orien.wallet2.live")
+        .join(DOMAIN);
+    #[cfg(all(not(test), not(feature = "live"), target_os = "android"))]
     let dir = root.parent()?.join("no_backup").join(DOMAIN);
-    #[cfg(all(not(test), windows))]
+    #[cfg(all(not(test), not(feature = "live"), windows))]
     let dir = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join(DOMAIN);
-    #[cfg(all(not(test), not(any(windows, target_os = "android"))))]
+    #[cfg(all(
+        not(test),
+        not(feature = "live"),
+        not(any(windows, target_os = "android"))
+    ))]
     let dir = std::env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
