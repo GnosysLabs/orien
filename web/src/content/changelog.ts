@@ -33,7 +33,9 @@ export const CHANGELOG: Entry[] = [
     changes: [
       'Nexus adds 16 trackers, including Earth Live, a crypto heatmap, My Orien, validator health, RSS, bookmarks and a desktop system monitor. Desktop rows now line up more evenly.',
       'Weather shows precipitation in 15-minute intervals, hourly forecasts, a seven-day outlook, humidity, wind and UV.',
-      'Browse validators, stake more or unstake on one page. Validators closed to new stakes stay visible when you have ORN staked with them.',
+      'Your validator appears in Staking as soon as you stake. Validators you already back stay visible, and you can expand Unavailable validators to see the rest.',
+      'Choose Manage to open a page just for your validator. Change its picture, edit its profile, set commission and check its health. Use the back arrow to return to your list.',
+      'The wallet now distinguishes an unset commission from a rate it could not verify.',
       'Linked wallets now share their names on Orien Network. Missing names fill in automatically when you sign in with the updated wallet.',
       'On Mac you can link another saved wallet without switching to it first.',
     ],
