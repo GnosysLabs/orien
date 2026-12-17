@@ -9,6 +9,8 @@ The existing direct APK release workflow still uses `tauri.android.conf.json`, w
 
 ## Direct APK updates
 
+Before distributing an APK, put the Android SDK build-tools directory on PATH and run `bash tools/check-android-startup.sh path/to/Orien-Wallet.apk`. This checks the JNI startup method in the final DEX after shrinking. Confirm a cold launch on a test device as well.
+
 Build with `cargo tauri android build --ci --apk --features android-mining --target aarch64`. Check the release certificate and increasing version code, then sign the APK with the wallet update key. Stage the APK, its checksums and its signed update metadata in `wallet/android/<version>/`. The metadata must include `platforms.android-aarch64` and the immutable APK URL for that version.
 
 The app checks `/wallet/latest.json?…&os=android`. Nginx serves `wallet/android/current/latest.json` for that query and falls back to the shared feed when the Android file is absent. The download link `wallet/Orien-Wallet.apk` points to `android/current/Orien-Wallet.apk`. After verifying the upload, atomically switch the `android/current` symlink to the version directory to update both paths. Keep the desktop feed independent.
