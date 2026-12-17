@@ -130,6 +130,58 @@ pub(super) struct Network {
     cookie: Option<String>,
 }
 
+static VERIFIED: std::sync::Mutex<Option<(String, u64, std::time::Instant)>> =
+    std::sync::Mutex::new(None);
+
+// Read the public room first. It identifies the viewer without updating
+// presence, and is the only request a guest or expired login needs.
+fn load_inbox(viewer: Option<u64>, get: impl Fn(&str) -> Result<Value> + Sync) -> Result<Value> {
+    let room = get("room/messages?limit=60")?;
+    let user = &room["you"];
+    let me = user["id"].as_u64();
+    if viewer.is_some() && me != viewer {
+        return Err("account-changed");
+    }
+    let mut inbox =
+        json!({"me":me, "name":user["name"], "room": room, "conversations":[], "groups":[]});
+    if me.is_none() {
+        return Ok(inbox);
+    }
+
+    // All four reads use the same immutable login. Keep one on the current
+    // blocking worker and overlap the others, including on slow connections.
+    let (conversations, groups, account, pet) = std::thread::scope(|scope| {
+        let conversations = scope.spawn(|| get("conversations"));
+        let groups = scope.spawn(|| get("groups"));
+        let pet = scope.spawn(|| get("pets/summary"));
+        let account = get("me");
+        (
+            conversations.join().unwrap_or(Err("unavailable")),
+            groups.join().unwrap_or(Err("unavailable")),
+            account,
+            pet.join().unwrap_or(Err("unavailable")),
+        )
+    });
+    let mut account = account?;
+    if account["account"]["id"].as_u64() != me {
+        return Err("account-changed");
+    }
+    inbox["roomRead"] = account["room_read"].take();
+    inbox["conversations"] = conversations?["conversations"].take();
+    match groups {
+        Ok(mut response) => inbox["groups"] = response["groups"].take(),
+        Err("not-found") => inbox["groupsOff"] = json!(true),
+        Err(e) => return Err(e),
+    }
+    // A Market without pets yet still shows the row, closed.
+    match pet {
+        Ok(mut response) => inbox["pet"] = response["pet"].take(),
+        Err("not-found") => inbox["petsOff"] = json!(true),
+        Err(_) => {}
+    }
+    Ok(inbox)
+}
+
 impl Network {
     pub(super) fn check_login(&self, app: &AppHandle) -> Result<()> {
         if login(app)? != self.cookie { return Err("account-changed"); }
@@ -183,13 +235,21 @@ impl Network {
         Ok(())
     }
 
+    fn remember_viewer(&self, viewer: Option<u64>) {
+        if let Ok(mut v) = VERIFIED.lock() {
+            *v = self
+                .cookie
+                .as_ref()
+                .zip(viewer)
+                .map(|(cookie, id)| (cookie.clone(), id, std::time::Instant::now()));
+        }
+    }
+
     // Same check as `require`, for the 4-second chat refresh. The sign-in cookie
     // identifies the account, so a verified (cookie, account) pair is reused for
     // a few minutes. A new sign-in or account switch changes the cookie and
     // forces a fresh lookup; any failure drops the cached pair.
     fn require_cached(&self, viewer: Option<u64>) -> Result<()> {
-        static VERIFIED: std::sync::Mutex<Option<(String, u64, std::time::Instant)>> =
-            std::sync::Mutex::new(None);
         const FRESH: Duration = Duration::from_secs(300);
         if let (Some(cookie), Some(id)) = (&self.cookie, viewer) {
             let known = VERIFIED.lock().is_ok_and(|v| {
@@ -199,11 +259,7 @@ impl Network {
                 return Ok(());
             }
             let result = self.require(viewer);
-            if let Ok(mut v) = VERIFIED.lock() {
-                *v = result
-                    .is_ok()
-                    .then(|| (cookie.clone(), id, std::time::Instant::now()));
-            }
+            self.remember_viewer(result.is_ok().then_some(id));
             return result;
         }
         self.require(viewer)
@@ -259,31 +315,11 @@ impl Network {
                 )
             }
             Query::Inbox {} => {
-                // No presence update. An expired login can still read the public room.
-                let room = self.get("room/messages?limit=60")?;
-                let user = &room["you"];
-                let me = user["id"].as_u64();
-                if viewer.is_some() && me != viewer {
-                    return Err("account-changed");
-                }
-                let mut inbox = json!({"me":me, "name":user["name"], "room": room, "conversations":[], "groups":[]});
-                if me.is_some() {
-                    inbox["conversations"] = self.get("conversations")?["conversations"].take();
-                    match self.get("groups") {
-                        Ok(mut response) => inbox["groups"] = response["groups"].take(),
-                        Err("not-found") => inbox["groupsOff"] = json!(true),
-                        Err(e) => return Err(e),
-                    }
-                    inbox["roomRead"] = self.get("me")?["room_read"].take();
-                    // The Orien (pet) row under the group chat. A Market
-                    // without pets yet still shows the row, closed.
-                    match self.get("pets/summary") {
-                        Ok(mut response) => inbox["pet"] = response["pet"].take(),
-                        Err("not-found") => inbox["petsOff"] = json!(true),
-                        Err(_) => {}
-                    }
-                }
-                Ok(inbox)
+                let result = load_inbox(viewer, |path| self.get(path));
+                // The inbox already checked /me. Reuse that check when the
+                // first chat opens, with the same cookie and expiry as refresh.
+                self.remember_viewer(result.as_ref().ok().and_then(|v| v["me"].as_u64()));
+                result
             }
             Query::Thread {
                 chat,
@@ -655,6 +691,59 @@ pub async fn send_text(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inbox_overlaps_private_reads_after_identifying_the_viewer() {
+        // Withhold every private response until all four requests have
+        // started. A serial implementation must time out rather than hang.
+        let started = std::sync::Mutex::new(0);
+        let ready = std::sync::Condvar::new();
+        let inbox = load_inbox(None, |path| {
+            if path == "room/messages?limit=60" {
+                assert_eq!(*started.lock().unwrap(), 0);
+                return Ok(json!({"you":{"id":7, "name":"test"}, "messages":[]}));
+            }
+            let mut count = started.lock().unwrap();
+            *count += 1;
+            ready.notify_all();
+            let (count, _) = ready
+                .wait_timeout_while(count, Duration::from_secs(2), |n| *n < 4)
+                .unwrap();
+            if *count != 4 {
+                return Err("unavailable");
+            }
+            match path {
+                "me" => Ok(json!({"account":{"id":7}, "room_read":12})),
+                "conversations" => Ok(json!({"conversations":[{"id":8}]})),
+                "groups" => Err("not-found"),
+                "pets/summary" => Err("not-found"),
+                _ => panic!("unexpected request"),
+            }
+        })
+        .unwrap();
+        assert_eq!(inbox["roomRead"], 12);
+        assert_eq!(inbox["conversations"][0]["id"], 8);
+        assert_eq!(inbox["groups"], json!([]));
+        assert_eq!(inbox["groupsOff"], true);
+        assert_eq!(inbox["petsOff"], true);
+    }
+
+    #[test]
+    fn inbox_keeps_guest_and_switched_accounts_separate() {
+        let guest = |path: &str| {
+            assert_eq!(path, "room/messages?limit=60");
+            Ok(json!({"you":null, "messages":[]}))
+        };
+        assert_eq!(load_inbox(None, guest).unwrap()["me"], Value::Null);
+        assert_eq!(load_inbox(Some(7), guest), Err("account-changed"));
+        let result = load_inbox(Some(7), |path| match path {
+            "room/messages?limit=60" => Ok(json!({"you":{"id":7}})),
+            "me" => Ok(json!({"account":{"id":8}})),
+            _ => Ok(json!({})),
+        });
+        assert_eq!(result, Err("account-changed"));
+    }
+
     #[test]
     fn pet_refusals_are_told_apart() {
         assert_eq!(
