@@ -679,6 +679,9 @@
   /* What the balance is worth, with the currency it's shown in beside it. */
   .bal-value { display: flex; align-items: center; gap: 8px; height: 26px; margin-top: 2px; }
   .bal-value .bal-fiat { flex: 0 1 auto; min-width: 0; margin-top: 0; }
+  #bal-status { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; opacity: .8; }
+  #bal-retry { position: relative; opacity: 1; padding-inline: 12px; }
+  #bal-retry::after { content: ""; position: absolute; inset: -7px 0; }
   /* What the balance is worth. Always takes its line, so the card never
      changes height as prices load. */
   .bal-fiat { height: 20px; margin-top: 2px; font-size: 15px; opacity: 0.65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -5915,6 +5918,8 @@
         </div>
         <div class="bal-value">
           <div class="bal-fiat" id="bal-fiat" data-no-i18n></div>
+          <span id="bal-status" role="status" hidden></span>
+          <button id="bal-retry" type="button" class="bal-cur" hidden>Retry</button>
           <button class="bal-cur" id="bal-cur" aria-haspopup="menu" title="Currency"><span id="bal-cur-name">USD</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
         </div>
         <!-- ORN behind validators: not in the balance, so said beside it. -->
@@ -9352,6 +9357,9 @@
     event.preventDefault();
     void loadDevnetAssets(true);
   };
+  $("bal-retry").onclick = () => {
+    if (!$("chain-home").hidden && chainHome && !chainHome.loading && !chainHome.locked) chainHome.refresh();
+  };
   $("asset-devnet-refresh").onclick = () => {
     if (!$("chain-home").hidden) return chainHome?.refresh();
     devnetAssets.usdtAt = 0;
@@ -12435,6 +12443,12 @@
     // ORN has no market deep enough to price it: no value, no currency.
     try { if (walletAsset !== "ORN") text = balanceValue(b); } catch {}
     const line = $("bal-fiat");
+    const missing = !$("chain-home").hidden && chainHome && !chainHome.locked && b == null;
+    const status = $("bal-status");
+    status.hidden = !missing;
+    status.textContent = missing ? (chainHome.loading ? "Loading balance…" : "Balance unavailable") : "";
+    $("bal-retry").hidden = !missing || chainHome.loading;
+    line.hidden = !!missing;
     line.textContent = text ? (prefs.hide ? "≈ ••••" : text) : "";
     line.classList.toggle("none", !text);
     $("bal-cur").hidden = walletAsset === "ORN";
@@ -24654,7 +24668,7 @@
     const open = !!(view && view.staking);
     $("go-staking").hidden = !open;
     document.body.classList.toggle("staking-open", open);
-    const staked = open && view.staked && walletAsset === "ORN" ? view.staked : null;
+    const staked = open && view.staked && walletAsset === "ORN" && $("chain-home").hidden ? view.staked : null;
     $("bal-staked").hidden = !staked;
     if (staked) $("bal-staked-amt").textContent = prefs.hide ? "••••" : skBrief(staked);
   }

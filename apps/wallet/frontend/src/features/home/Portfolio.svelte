@@ -12,7 +12,7 @@
   import Activity from '../activity/Activity.svelte';
   import { indexActivity, matches, startOfPeriod, type Filter, type Period } from '../activity/activity.ts';
   import { formatAmount } from '../../services/amount.ts';
-  import { payments, type HistoryPage, type Payment, type NetworkHome } from '../../services/portfolio.ts';
+  import { loadNetworkBalances, payments, type HistoryPage, type Payment, type NetworkHome } from '../../services/portfolio.ts';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import ArrowDownLeft from '@lucide/svelte/icons/arrow-down-left';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
@@ -63,6 +63,7 @@
   let error = $state('');
   let busy = $state(false);
   let loading = $state(false);
+  const lifetime = new AbortController();
   let revision = 0;
   let lookup = 0;
 
@@ -98,17 +99,20 @@
       if (Array.isArray(prefs.hidden)) hidden = prefs.hidden.filter((s: unknown) => typeof s === 'string');
     } catch { /* defaults show everything */ }
     void refresh();
-    return () => { revision++; lookup++; historyId++; };
+    return () => { revision++; lookup++; historyId++; lifetime.abort(); };
   });
 
   export async function refresh() {
-    if (loading) return;
+    if (loading || lifetime.signal.aborted) return;
     const id = ++revision;
+    const address = owner;
+    const network = tab;
+    const current = () => id === revision && owner === address && tab === network;
     loading = true;
     error = '';
     try {
-      const info = await client.request<Catalog>(owner, { kind: 'catalog' });
-      if (id !== revision) return;
+      const info = await client.request<Catalog>(address, { kind: 'catalog' });
+      if (!current()) return;
       if (info.addresses && !info.addresses.solana) throw 'Update the native wallet to verify receive addresses.';
       if (info.addresses) client.verifiedSolana(owner, info.addresses.solana);
       catalog = info;
@@ -130,12 +134,23 @@
         if (p.SOL && trade && trade.at >= Date.now() / 1000 - 86400) p.ORN = p.SOL * trade.price;
         prices = p;
       });
-      const jobs = info.addresses ? info.networks.filter(n => tab === undefined || n.chain === tab).map(async ({ chain }) => {
-        const result = await client.request<Balances>(owner, { kind: 'balances', chain });
-        if (id === revision) balances[chain] = result;
-      }) : [];
-      if ((tab === undefined || tab === solana) && info.addresses?.solana) jobs.push(client.refreshSolana(), client.request<string>(owner, { kind: 'solana_usdt' })
-        .then(USDT => { if (id === revision) balances[solana] = { USDT }; }));
+      const jobs: Promise<void>[] = [];
+      if (info.addresses && network !== undefined) {
+        const units = network === solana ? ['USDT'] : tokens.map(token => token.unit);
+        jobs.push(loadNetworkBalances(client, address, network, units, result => {
+          if (current()) balances[network] = result;
+        }, lifetime.signal));
+        // SOL and USDC have their own refresh. Don't hold USDT's retry button
+        // hostage to the other two balances.
+        if (network === solana) void client.refreshSolana().catch(() => {});
+      } else if (info.addresses) {
+        for (const { chain } of info.networks) {
+          jobs.push(client.request<Balances>(address, { kind: 'balances', chain })
+            .then(result => { if (current()) balances[chain] = result; }));
+        }
+        jobs.push(client.refreshSolana(), client.request<string>(address, { kind: 'solana_usdt' })
+          .then(USDT => { if (current()) balances[solana] = { USDT }; }));
+      }
       await Promise.allSettled([...jobs, usd]);
     } catch (e) {
       if (id === revision) error = /chain_request.*not found/i.test(String(e))
@@ -304,7 +319,7 @@
   }
   $effect(() => {
     if (present && asset) present({
-      balance: asset.balance, unit: asset.unit, canSend, refresh, loading: loading || busy,
+      balance: asset.balance, unit: asset.unit, canSend, locked, refresh, loading: loading || busy,
       send: () => open('Send'), receive: () => open('Receive'),
       tokens: tokens.map(token => ({ unit: token.unit, balance: token.balance, select: () => pick(token) })),
     });
@@ -423,8 +438,11 @@
     {#if mode === 'asset' || mode === 'list'}
       {#if locked}
         <UnlockAddresses unlock={unlockAddresses} disabled={loading} flush={!present && tokens.length < 2}/>
-      {:else if asset && !loading && asset.balance === null}
-        <p class="notice">Balance unavailable. Refresh to try again.</p>
+      {:else if !loading && ((!present && asset?.balance === null) || (!asset && error))}
+        <div class="notice" role="status">
+          <span>Balance unavailable</span>
+          <button class="action" disabled={busy} onclick={refresh}>{t('Refresh')}</button>
+        </div>
       {/if}
       {#if error}<p role="alert">{error}</p>{/if}
       {#if statusError || (receipt && (receipt.stale || !settled(receipt)))}{@render latest()}{/if}
@@ -622,7 +640,7 @@
   .payment-review .action { min-height: 36px; }
   label.ack { display: flex; align-items: center; gap: 8px; }
   label.ack input { width: auto; }
-  .notice { margin-top: 16px; }
+  .notice { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
   .network-pending { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .network > .network-pending, .network > .summary { margin-top: 16px; }
   .tokens { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 18px; }

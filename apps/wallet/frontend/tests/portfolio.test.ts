@@ -2,12 +2,61 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   groupHoldings, payments, valuation, visible, checkPayee, linkedRecipients, usernameTerm, networkTabs,
-  type HistoryPage, type Holding, type Receipt,
+  loadNetworkBalances, type Balances, type HistoryPage, type Holding, type Receipt,
 } from '../src/services/portfolio.ts';
 
 function asset(chain: number, unit: string, balance: string | null): Holding {
   return { chain, unit, balance, name: String(chain) };
 }
+
+const settle = () => new Promise<void>(resolve => setImmediate(resolve));
+
+test('a failed network read and a partial reply recover without dropping zero balances', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const seen: Balances[] = [];
+  const requests: unknown[] = [];
+  const load = loadNetworkBalances({
+    async request<T>(owner: string, request: unknown) {
+      requests.push([owner, request]);
+      if (requests.length === 1) throw Error('offline');
+      return (requests.length === 2 ? { ETH: null, USDC: '0' } : { ETH: '0.03', USDC: null }) as T;
+    },
+  }, 'owner', 1, ['ETH', 'USDC'], values => seen.push(values), new AbortController().signal);
+  await settle();
+  t.mock.timers.tick(800);
+  await settle();
+  assert.deepEqual(seen, [{ USDC: '0' }]);
+  t.mock.timers.tick(2500);
+  await load;
+  assert.deepEqual(seen[1], { USDC: '0', ETH: '0.03' });
+  assert.deepEqual(requests, Array(3).fill(['owner', { kind: 'balances', chain: 1 }]));
+});
+
+test('leaving a network cancels retries and a stalled read cannot publish after timeout', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const screen = new AbortController();
+  let calls = 0;
+  const load = loadNetworkBalances({
+    async request() { calls++; throw Error('offline'); },
+  }, 'owner', 0, ['BTC'], () => assert.fail(), screen.signal);
+  await settle();
+  screen.abort();
+  await load;
+  t.mock.timers.tick(5000);
+  assert.equal(calls, 1);
+
+  let finish!: (value: string) => void;
+  const late = new Promise<string>(resolve => { finish = resolve; });
+  const reports: Balances[] = [];
+  const stalled = loadNetworkBalances({
+    request<T>() { return late as Promise<T>; },
+  }, 'owner', -1, ['USDT'], values => reports.push(values), new AbortController().signal);
+  t.mock.timers.tick(20_000);
+  await stalled;
+  finish('2');
+  await settle();
+  assert.deepEqual(reports, []);
+});
 
 test('USD totals include each network once and preserve supported fractional amounts', () => {
   const balances = [

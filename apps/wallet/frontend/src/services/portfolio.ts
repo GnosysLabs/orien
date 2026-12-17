@@ -19,7 +19,7 @@ export interface PhoneTransfers {
   send: (row: Holding, quote: (recipient: string, amount: string, active: () => boolean, person?: Payee) => Promise<void>) => void;
 }
 export interface NetworkHome {
-  balance: string | null; unit: string; canSend: boolean;
+  balance: string | null; unit: string; canSend: boolean; locked: boolean;
   refresh: () => void; loading: boolean;
   tokens: { unit: string; balance: string | null; select: () => void }[];
   send: () => void; receive: () => void;
@@ -93,6 +93,50 @@ export interface PortfolioClient {
 
 export interface Holding {
   chain: number; name: string; unit: string; balance: string | null; address?: string | null; existing?: Unit;
+}
+
+// Only the open network retries. The portfolio overview already queries every
+// network at once. Never replay an unlock, transfer, or receipt lookup here.
+export async function loadNetworkBalances(
+  client: Pick<PortfolioClient, 'request'>, owner: string, chain: number, units: string[],
+  publish: (values: Balances) => void, signal: AbortSignal,
+) {
+  if (signal.aborted) return;
+  const read = async (): Promise<Balances> => chain === -1
+    ? { USDT: await client.request<string>(owner, { kind: 'solana_usdt' }) }
+    : client.request<Balances>(owner, { kind: 'balances', chain });
+  const values: Balances = {};
+  let stop!: () => void;
+  const stopped = new Promise<void>(resolve => { stop = resolve; });
+  signal.addEventListener('abort', stop, { once: true });
+  // Bound the whole read, including a native call that never settles. Its late
+  // result must not replace a newer balance after the user presses Retry.
+  const deadline = setTimeout(stop, 20_000);
+  let pause: ReturnType<typeof setTimeout> | undefined;
+  try {
+    for (const delay of [0, 800, 2500]) {
+      if (delay) {
+        const ready = new Promise<boolean>(resolve => { pause = setTimeout(() => resolve(true), delay); });
+        if (!await Promise.race([ready, stopped])) return;
+      }
+      if (signal.aborted) return;
+      const result = await Promise.race([read().catch(() => null), stopped]);
+      if (signal.aborted || result === undefined) return;
+      if (!result) continue;
+      // EVM can return a partial set. A missed token on a later attempt
+      // must not erase one we already obtained during this refresh.
+      for (const unit of units) {
+        const amount = result[unit];
+        if (amount != null) values[unit] = amount;
+      }
+      publish({ ...values });
+      if (units.every(unit => values[unit] != null)) return;
+    }
+  } finally {
+    clearTimeout(pause);
+    clearTimeout(deadline);
+    signal.removeEventListener('abort', stop);
+  }
 }
 
 export const key = (row: Holding) => row.chain + '/' + row.unit;
