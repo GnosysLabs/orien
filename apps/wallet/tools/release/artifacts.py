@@ -32,8 +32,29 @@ def digest(path):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
+def github_read(route, destination=None):
+    """Retry transient failures only on read-only GitHub requests."""
+    cmd = ["gh", "api", "--method", "GET", f"repos/{REPO}/actions/{route}"]
+    transient = ("timeout", "timed out", "connection reset", "unexpected eof",
+                 "temporary failure", "http 502", "http 503", "http 504")
+    for delay in (3, 8, 20, 0):
+        if destination is None:
+            result = subprocess.run(cmd, capture_output=True)
+        else:
+            # Truncate any partial download before each attempt.
+            with destination.open("wb") as out:
+                result = subprocess.run(cmd, stdout=out, stderr=subprocess.PIPE)
+        if result.returncode == 0:
+            return result.stdout
+        error = result.stderr.decode(errors="replace").strip()
+        if not delay or not any(cause in error.lower() for cause in transient):
+            raise RuntimeError(f"GitHub read failed for {route}. {error}")
+        print(f"Interrupted GitHub read. Retrying in {delay} seconds.", flush=True)
+        time.sleep(delay)
+
+
 def api(route):
-    return json.loads(command("gh", "api", f"repos/{REPO}/actions/{route}"))
+    return json.loads(github_read(route))
 
 
 def dispatch(req):
@@ -74,8 +95,7 @@ def download(req, platform, item, out):
     target = Path(out) / platform
     target.mkdir(exist_ok=True)
     archive = target / "download.zip"
-    with archive.open("wb") as dest:
-        subprocess.run(["gh", "api", f"repos/{REPO}/actions/artifacts/{item['id']}/zip"], stdout=dest, check=True)
+    github_read(f"artifacts/{item['id']}/zip", archive)
     require("sha256:" + digest(archive) == item["digest"], "GitHub artifact digest mismatch")
     with zipfile.ZipFile(archive) as z:
         expected = FILES[platform] | {"SHA256SUMS"}
