@@ -577,26 +577,26 @@ impl Client {
         })
     }
 
-    /// Whether `operator` has ever set its commission. Until it does its
-    /// validator takes the most allowed, which the list of operators cannot
-    /// tell from that rate chosen on purpose. `None` when no validator
-    /// answers.
+    /// A proven record settles the question. Absence has no Merkle proof,
+    /// so require the current committee's quorum before reporting "unset".
     pub fn commission_set(&self, operator: &AccountId) -> Option<bool> {
-        let root = self.head().state;
-        let mut said = None;
-        for answer in self.ask_all(&Request::Delegations(*operator)) {
+        let head = self.head();
+        let committee = self.origin.with(head.epoch, head.members(head.epoch)?.clone());
+        let mut absent = 0;
+        for (index, answer) in self.ask_all(&Request::Delegations(*operator)).into_iter().enumerate() {
             match answer {
-                Ok(Response::Delegations { record: Some((record, path)), .. }) => {
-                    if root.is_some() && delegations_root(operator, &record, &path) == root {
-                        return Some(record.commission.is_some());
-                    }
+                Ok(Response::Delegations { record: Some((record, path)), .. })
+                    if head.state.is_some() && delegations_root(operator, &record, &path) == head.state =>
+                {
+                    return Some(record.commission.is_some());
                 }
-                // No record at all: nothing was ever set.
-                Ok(Response::Delegations { record: None, .. }) => said = Some(false),
+                Ok(Response::Delegations { epoch, record: None }) if epoch == head.epoch => {
+                    absent += committee.members().get(index).map_or(0, |member| member.stake);
+                }
                 _ => {}
             }
         }
-        said
+        committee.has_quorum(absent).then_some(false)
     }
 
     /// The orders of the hour under way, final already: this epoch's

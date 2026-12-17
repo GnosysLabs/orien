@@ -13,7 +13,7 @@ export interface Returning { validator: string; amount: string; hours: number }
 export interface Staking {
   open: boolean; opens_at: number | null; epoch: number; agreed: boolean; address: string;
   behind: Behind[]; returning: Returning[]; staked: string; coming: string;
-  validators: NetValidator[]; own: NetValidator | null; own_stake: Behind | null; rate_set: boolean;
+  validators: NetValidator[]; own: NetValidator | null; own_stake: Behind | null; rate_set: boolean | null;
   fee: string; least: string; most_validators: number; wait_hours: number; raise_hours: number;
   weight_cap: number; most_commission: string;
 }
@@ -22,7 +22,7 @@ export interface Page { name?: string; bio?: string; website?: string | null; pi
 export interface Operator { id?: number; name?: string; picture?: string | null }
 export interface Listed {
   account: string; address: string; own_stake: string; staked_behind: string; backers: number; room: string;
-  commission_percent: string; commission_set: boolean; raise: { from_epoch: number; percent: string } | null;
+  commission_percent: string; commission_set: boolean | null; raise: { from_epoch: number; percent: string } | null;
   profile: Page | null; own_page: boolean; operator: Operator | null; checks: Check[]; stakeable: boolean;
 }
 export interface Directory { epoch: number; open: boolean; validators: Listed[] }
@@ -88,6 +88,19 @@ export const passing: Record<string, Label> = {
   priced: 'Its commission is set.',
   steady: 'No commission raise is on the way.',
 };
+
+// Older directories folded a failed read into false. The check detail
+// still distinguishes it from a confirmed unset commission.
+export function directoryRateSet(listed?: Listed): boolean | null {
+  if (listed?.commission_set !== false) return listed?.commission_set ?? null;
+  const check = listed.checks?.find(c => c.id === 'priced' && !c.ok);
+  return check?.says === 'Whether its operator has set a commission could not be read just now.' ? null : false;
+}
+
+export function checkLabel(check: Check, status: boolean | null): Label | undefined {
+  if (!check.ok && check.id === 'priced' && status !== false) return 'The commission status is temporarily unavailable.';
+  return (check.ok ? passing : failing)[check.id];
+}
 
 export function website(listed: Listed | undefined): string | null {
   const url = listed?.own_page ? listed.profile?.website : null;

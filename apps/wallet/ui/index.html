@@ -18681,7 +18681,7 @@
     if (!v) return;
     const size = BigInt(v.own_stake || "0") + BigInt(v.staked_behind || "0");
     const canStake = v.stakeable && document.body.classList.contains("staking-open") && !(board.me && board.me.id === id);
-    $("sl-validator").innerHTML = `<h3>Validator</h3><div class="sl-val"><div class="sl-stats"><div><b data-no-i18n>${v.commission_set === false ? "—" : esc(String(v.commission_percent)) + "%"}</b><span>commission</span></div><div><b data-no-i18n>${esc(skBrief(skShow(size)))}</b><span>ORN staked</span></div><div><b data-no-i18n>${Number(v.backers) || 0}</b><span>backers</span></div></div>`
+    $("sl-validator").innerHTML = `<h3>Validator</h3><div class="sl-val"><div class="sl-stats"><div><b data-no-i18n>${v.commission_set ? esc(String(v.commission_percent)) + "%" : "—"}</b><span>commission</span></div><div><b data-no-i18n>${esc(skBrief(skShow(size)))}</b><span>ORN staked</span></div><div><b data-no-i18n>${Number(v.backers) || 0}</b><span>backers</span></div></div>`
       + (canStake ? `<button class="pill pearl" data-sl-stake="${esc(v.account)}">Stake with ${esc(sl.name)}</button>` : `<p class="cm-note">${v.stakeable ? "Runs a validator for Orien Network." : "Not taking new stake right now."}</p>`) + "</div>";
     $("sl-validator").hidden = false;
   }
@@ -24491,6 +24491,18 @@
   // The commission in force. Orien Network's list counts one set since the
   // last checkpoint, as the network does; the network's own list, read from
   // that checkpoint, catches up an hour later.
+  const skRateUnavailable = "The commission status is temporarily unavailable.";
+  const skRateSet = (account) => {
+    const listed = skListed(account), net = skNet(account);
+    const own = sk.now?.address === account ? sk.now.rate_set : null;
+    if (listed?.commission_set || own) return true;
+    if (sk.now?.agreed && net && Number(net.commission) < Number(sk.now.most_commission)) return true;
+    // Older directories sent false even when the lookup failed.
+    const failed = listed?.checks?.some(c => c.id === "priced" && !c.ok && c.says === "Whether its operator has set a commission could not be read just now.");
+    return own ?? (failed ? null : listed?.commission_set ?? null);
+  };
+  const skCheckLabel = (c, rated) => !c.ok && c.id === "priced" && rated !== false
+    ? skRateUnavailable : (c.ok ? SK_PASS : SK_FAIL)[c.id];
   const skRate = (account) => {
     const listed = skListed(account), net = skNet(account);
     if (listed && listed.commission_set && listed.commission_percent != null) return String(listed.commission_percent);
@@ -24628,7 +24640,7 @@
       }
       const earned = skEarned(b.validator);
       return `<div class="sk-card${sk.dir ? " off" : ""}">
-        <div class="sk-who">${skFace(b.validator)}<div class="sk-name"><b data-no-i18n>${esc(who.name)}</b><small>${net ? `<span>Commission</span> <span data-no-i18n>${esc(skRate(b.validator))}%</span>` : ""}</small></div>
+        <div class="sk-who">${skFace(b.validator)}<div class="sk-name"><b data-no-i18n>${esc(who.name)}</b><small>${net ? `<span>Commission</span> <span data-no-i18n>${skRateSet(b.validator) ? esc(skRate(b.validator)) + "%" : "—"}</span>` : ""}</small></div>
           <div class="sk-amt"><b data-no-i18n>${esc(skBrief(b.amount))}</b><small>ORN</small></div></div>
         ${earned > 0n ? `<div class="sk-nums"><span><span>Earned</span><b data-no-i18n>${esc(skBrief(skShow(earned)))}</b></span></div>` : ""}
         ${skFresh(b)}
@@ -24658,7 +24670,8 @@
     const who = skWho(v.account);
     const size = BigInt(v.own_stake || "0") + BigInt(v.staked_behind || "0");
     const failing = skFailing(v);
-    const why = failing.map((c) => `<li>${SK_BAD}<div>${SK_FAIL[c.id] || esc(c.says)}</div></li>`);
+    const rated = skRateSet(v.account);
+    const why = failing.map((c) => `<li>${SK_BAD}<div>${skCheckLabel(c, rated) || esc(c.says)}</div></li>`);
     if (!failing.length && !sk.dir.open) why.push(`<li>${SK_BAD}<div>Staking hasn't opened yet.</div></li>`);
     for (const note of o.notes || []) why.push(`<li>${SK_BAD}<div>${note}</div></li>`);
     const earned = o.amount || o.yours ? skEarned(v.account) : 0n;
@@ -24666,7 +24679,7 @@
     const amount = o.yours ? o.amount || (BigInt(v.own_stake || "0") > 0n ? skShow(BigInt(v.own_stake)) : null) : o.amount;
     return `<div class="sk-card${o.yours || v.stakeable ? "" : " off"}">
         <div class="sk-who big">${skFace(v.account)}<div class="sk-name${sk.more.has(v.account) ? " open" : ""}"><b data-no-i18n>${esc(who.name)}</b><small data-no-i18n>${esc(who.bio || (who.named ? short(v.account) : ""))}</small>${who.bio ? `<button class="sk-more" type="button" data-sk-more="${v.account}" hidden>${sk.more.has(v.account) ? "Show less" : "Show more"}</button>` : ""}</div>${o.yours ? '<span class="sk-tag">Yours</span>' : ""}</div>
-        <div class="sk-nums"><span><span>Commission</span>${v.commission_set === false ? "<b>Not set</b>" : `<b data-no-i18n>${esc(v.commission_percent)}%</b>`}</span><span><span>Staked</span><b data-no-i18n>${esc(skBrief(skShow(size)))}</b></span><span><span>Backers</span><b data-no-i18n>${Number(v.backers) || 0}</b></span>${amount ? `<span><span>${o.yours ? "Your stake" : "You"}</span><b data-no-i18n>${esc(skBrief(amount))}</b></span>` : ""}${earned > 0n ? `<span><span>Earned</span><b data-no-i18n>${esc(skBrief(skShow(earned)))}</b></span>` : ""}${who.operator ? `<span><span>Run by</span><b data-no-i18n>${esc(who.operator)}</b></span>` : ""}${skWeb(who)}</div>
+        <div class="sk-nums"><span><span>Commission</span>${rated === false ? "<b>Not set</b>" : rated ? `<b data-no-i18n>${esc(skRate(v.account))}%</b>` : "<b>—</b>"}</span><span><span>Staked</span><b data-no-i18n>${esc(skBrief(skShow(size)))}</b></span><span><span>Backers</span><b data-no-i18n>${Number(v.backers) || 0}</b></span>${amount ? `<span><span>${o.yours ? "Your stake" : "You"}</span><b data-no-i18n>${esc(skBrief(amount))}</b></span>` : ""}${earned > 0n ? `<span><span>Earned</span><b data-no-i18n>${esc(skBrief(skShow(earned)))}</b></span>` : ""}${who.operator ? `<span><span>Run by</span><b data-no-i18n>${esc(who.operator)}</b></span>` : ""}${skWeb(who)}</div>
         ${o.fresh || ""}
         ${why.length ? `<ul class="sk-why">${why.join("")}</ul>` : !v.stakeable ? "" : `<div class="sk-good">${SK_OK}<span>Passes every check</span></div>`}
         ${o.acts ? `<div class="sk-acts">${o.acts}</div>` : ""}
@@ -24696,15 +24709,15 @@
     $("sk-own-earned").textContent = skBrief(skShow(skEarned(own.account)));
     // Never set, the network counts the most there is; that is no rate
     // anyone chose, so it is not shown as one.
-    const rated = sk.now.rate_set !== false;
-    $("sk-own-rate").textContent = rated ? skRate(own.account) + "%" : "Not set";
+    const rated = skRateSet(own.account);
+    $("sk-own-rate").textContent = rated === null ? skRateUnavailable : rated ? skRate(own.account) + "%" : "Not set";
     if (rated) $("sk-own-rate").setAttribute("data-no-i18n", ""); else $("sk-own-rate").removeAttribute("data-no-i18n");
     $("sk-rate-go").textContent = rated ? "Change" : "Set commission";
     $("sk-own-raise").hidden = !own.raise;
     if (own.raise) $("sk-own-raise").textContent = `Rises to ${own.raise.percent}% ${skWhen(own.raise.hours)}`;
     const listed = skListed(own.account);
     $("sk-own-checks").innerHTML = listed
-      ? (listed.checks || []).map((c) => `<li class="${c.ok ? "ok" : ""}">${c.ok ? SK_OK : SK_BAD}<div><span>${(c.ok ? SK_PASS : SK_FAIL)[c.id] || ""}</span>${c.ok ? "" : `<small data-no-i18n>${esc(c.says)}</small>`}</div></li>`).join("")
+      ? (listed.checks || []).map((c) => `<li class="${c.ok ? "ok" : ""}">${c.ok ? SK_OK : SK_BAD}<div><span>${skCheckLabel(c, rated) || ""}</span>${c.ok ? "" : `<small data-no-i18n>${esc(c.says)}</small>`}</div></li>`).join("")
       : `<li>${SK_BAD}<div>The checks can't be loaded right now.</div></li>`;
     if (!$("sk-own").hidden && !sk.page) skLoadPage();
   }
@@ -24836,9 +24849,11 @@
       $("sk-amount-label").textContent = "Commission";
       $("sk-available").textContent = "";
       $("sk-unit").textContent = "%"; $("sk-max").hidden = true;
-      const rated = n.rate_set !== false;
+      const rated = n.own ? skRateSet(n.own.account) : null;
       $("sk-amount").placeholder = n.own && rated ? skRate(n.own.account) : "0";
-      $("sk-terms").innerHTML = rated
+      $("sk-terms").innerHTML = rated === null
+        ? skRow("Current rate", skRateUnavailable) + skRow("Fee", fee)
+        : rated
         ? skRow("Current rate", `<span data-no-i18n>${esc(n.own ? skRate(n.own.account) : "")}%</span>`) + skRow("A cut starts", "From the next hour") + skRow("A raise starts", skWhen(n.raise_hours)) + skRow("Fee", fee)
         : skRow("Current rate", "Not set") + skRow("Your first rate starts", "From the next hour") + skRow("Fee", fee);
       $("sk-terms-note").textContent = "A raise waits, so people staked behind you can leave first.";

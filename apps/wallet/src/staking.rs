@@ -253,10 +253,9 @@ pub struct Staking {
     /// The wallet's own stake, as a validator, when it has one. Counted in
     /// `staked`, as Home counts it.
     pub own_stake: Option<Behind>,
-    /// Whether this wallet has ever set its validator's commission. Until
-    /// it does the validator takes the most allowed, which the screens show
-    /// as not set.
-    pub rate_set: bool,
+    /// None when the checkpoint record could not be verified. The directory
+    /// can still confirm the status independently.
+    pub rate_set: Option<bool>,
     /// The flat fee each of these orders pays.
     pub fee: String,
     /// The least the app stakes at a time, and the most validators one
@@ -303,7 +302,9 @@ pub fn now(client: &Client, address: &AccountId, genesis: &str) -> Result<Stakin
     let listed = client.operators();
     let epoch = client.epoch();
     let from = opens_at(listed.as_ref(), genesis);
-    let mut record = client.proven_delegations(address).unwrap_or_default();
+    let proof = client.proven_delegations(address);
+    let rate_set = proof.as_ref().map(|record| record.commission.is_some());
+    let mut record = proof.unwrap_or_default();
     // The wallet's own stake as a validator lives on its account, beside
     // what it has behind others, and so does what it has unstaked.
     let account = client.proven(address);
@@ -362,7 +363,7 @@ pub fn now(client: &Client, address: &AccountId, genesis: &str) -> Result<Stakin
             plain: orien_ledger::coins(own_staked as i128),
             fresh: (fresh.own > 0).then(|| money::show(fresh.own as i128)),
         }),
-        rate_set: record.commission.is_some() || fresh.rate_set,
+        rate_set: if fresh.rate_set { Some(true) } else { rate_set },
         fee: money::show(fee as i128),
         least: money::show(LEAST as i128),
         most_validators: MAX_BACKED,

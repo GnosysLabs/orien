@@ -150,7 +150,7 @@
           <h3>{t('Validator')}</h3>
           <strong>{orn(String(BigInt(operator.own_stake) + BigInt(operator.staked_behind)))} {t('ORN staked')}</strong>
           <div class="chip-row metrics">
-            <span class="ui-chip">{operator.commission_set === false ? '—' : operator.commission_percent + '%'} commission</span>
+            <span class="ui-chip">{operator.commission_set ? operator.commission_percent + '%' : '—'} commission</span>
             <span class="ui-chip">{operator.backers} backers</span>
           </div>
           <p>{operator.stakeable ? 'Runs a validator for Orien Network.' : 'Not taking new stake right now.'}</p>
