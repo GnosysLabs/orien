@@ -110,6 +110,8 @@ pub enum Tag {
     /// What an account has staked behind other validators, and the terms
     /// its own validator offers, in the state root.
     Delegations = 0x4D,
+    /// Which validators signed the latest checkpoints, in the state root.
+    Attendance = 0x4E,
     /// A website sign-in message.
     SignIn = 0x50,
     /// A sign-in key's upper tree signing the root of a tree below it.

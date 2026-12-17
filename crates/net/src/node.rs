@@ -76,6 +76,13 @@ pub struct NodeConfig {
     pub log: bool,
     /// Limits that keep one sender from tying a validator up.
     pub limits: Limits,
+    /// For rehearsing an upgrade on a test network: the first epoch whose
+    /// checkpoint applies the rules of `orien_ledger::attendance`, in place
+    /// of the one the genesis file names, without changing the network's
+    /// identity. So validators with and without it run one network, as
+    /// releases from before and after the rules do on the live network,
+    /// where it is refused.
+    pub resilience_from: Option<u64>,
     /// End the whole process if a thread the validator cannot work without
     /// stops on a fault, so that the service starting it again brings it
     /// back, instead of it running on unable to answer. Off in tests.
@@ -159,6 +166,7 @@ impl NodeConfig {
             reach_patience: Duration::from_secs(15 * 60),
             log: false,
             limits: Limits::default(),
+            resilience_from: None,
             exit_on_fault: false,
         }
     }
@@ -2290,8 +2298,14 @@ impl Node {
     /// bound; otherwise the configured or genesis address is bound.
     pub fn start(config: NodeConfig, listener: Option<TcpListener>) -> Result<Node> {
         config.genesis.validate().map_err(|e| anyhow!("invalid genesis: {e}"))?;
-        let genesis_committee = Committee::new(&config.genesis);
+        let mut genesis_committee = Committee::new(&config.genesis);
         let network = *genesis_committee.network();
+        if let Some(epoch) = config.resilience_from {
+            if is_live(&network) {
+                bail!("the live network applies its own rules; a rehearsal setting is refused there");
+            }
+            genesis_committee = genesis_committee.with_resilience_from(epoch);
+        }
         let original = KeyTree::generate(config.key.seed, config.key.height);
         // A launch seat is named in the genesis file. Any other validator
         // starts outside the list, follows the checkpoints, and takes part

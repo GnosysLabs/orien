@@ -104,6 +104,21 @@ pub const LIVE_MOST_SHARES: u64 = 50_000;
 /// the rest at the checkpoint that closes 664, the first to pay stakers.
 pub const LIVE_DELEGATION_FROM: u64 = 664;
 
+/// The first epoch on the live network whose checkpoint keeps the network
+/// going when validators go down (see `attendance`): it starts noting who
+/// signed, no staked validator votes with more than an eighth of the whole,
+/// a validator whose statement is in none of six checkpoints in a row leaves
+/// the vote until it is in six in a row again, and the launch seats stay
+/// until ten staked validators have signed reliably for 720 checkpoints.
+///
+/// Never, until a release names it. That release must reach the launch
+/// seats, and the servers that read state snapshots, before this epoch
+/// begins: a validator still on an older release stops agreeing with the
+/// rest at the checkpoint that closes it, whose state root then holds the
+/// first attendance records. It cannot hold up the others, who hold more
+/// than two thirds of the vote without it.
+pub const LIVE_RESILIENCE_FROM: u64 = u64::MAX;
+
 /// The live network's launch seats' names, in genesis order.
 pub const LIVE_SEAT_NAMES: [&str; 4] =
     ["v1.orien.network:7101", "v2.orien.network:7102", "v3.orien.network:7103", "v4.orien.network:7104"];

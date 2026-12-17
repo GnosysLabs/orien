@@ -25,6 +25,7 @@
 //! a spare key.
 
 use crate::agree::Value;
+use crate::attendance;
 use crate::delegation::{self, Earner};
 use crate::genesis::{Committee, Member, VerifyError};
 use crate::release;
@@ -393,8 +394,29 @@ fn replacement(committee: &Committee, statements: &[&Statement], validator: u16)
 /// stakes in the genesis file add up to, less the stake of the validators
 /// chosen, shared in the genesis file's proportions. Once the real stake
 /// reaches that sum the seats leave the set, and they never come back.
+///
+/// From the epoch the network keeps going when validators go down (see
+/// `attendance`), the weights are then set by its rules: a validator that
+/// stopped signing votes with next to nothing, no staked validator votes
+/// with more than an eighth, and the seats leave only once ten staked
+/// validators have signed reliably for 720 checkpoints. Until then no seat
+/// weighs less than an eighth.
 pub fn next_validators(committee: &Committee, statements: &[&Statement], end: &State) -> Vec<Member> {
+    let mut members = chosen(committee, statements, end);
+    if committee.resilient() {
+        let seats_stay = !attendance::seats_may_leave(end.attendance(), committee.epoch());
+        attendance::weigh(&mut members, end.attendance(), seats_stay);
+    }
+    members
+}
+
+/// The validators `next_validators` names, weighed by stake alone.
+fn chosen(committee: &Committee, statements: &[&Statement], end: &State) -> Vec<Member> {
     let rules = committee.staking();
+    // From the epoch the rules of `attendance` apply, the seats also wait
+    // for enough steady validators before they leave.
+    let seats_may_leave =
+        !committee.resilient() || attendance::seats_may_leave(end.attendance(), committee.epoch());
     // A validator caught cheating leaves for good: a launch seat is gone,
     // and staked coins are forfeit (see `outcome`).
     let caught = cheaters(committee, statements);
@@ -466,11 +488,13 @@ pub fn next_validators(committee: &Committee, statements: &[&Statement], end: &S
     let real: u128 = with_seats[seat_count..].iter().map(|m| m.stake as u128).sum::<u128>()
         + backing.iter().map(|stake| *stake as u128).sum::<u128>();
     let seat_total: u128 = committee.seats().iter().map(|share| *share as u128).sum();
-    if seat_count == 0 || real >= seat_total {
+    if seat_count == 0 || (real >= seat_total && seats_may_leave) {
         let all: Vec<_> = stakers.iter().collect();
         return choose(Vec::new(), &all);
     }
-    let remaining = seat_total - real;
+    // Real stake past what the seats weighed at launch, while they wait,
+    // leaves them next to nothing here: `attendance::weigh` lifts them.
+    let remaining = seat_total.saturating_sub(real);
     let mut members = with_seats;
     for (seat, own) in members[..seat_count].iter_mut().zip(&backing) {
         let share = seat.seat.and_then(|n| committee.seats().get(n as usize)).copied().unwrap_or(0);
@@ -700,6 +724,12 @@ fn outcome_of(
         }
     }
     state.settle_stakes(committee.epoch(), committee.staking().unstake_epochs);
+    // Who signed this checkpoint: the validators whose statements it was
+    // built from. What the next epoch's validators weigh hangs on it.
+    if committee.resilient() {
+        let merged: BTreeSet<u16> = statements.iter().map(|statement| statement.validator).collect();
+        state.note_attendance(committee.epoch(), committee.members(), |place| merged.contains(&place));
+    }
     state.set_epoch(committee.epoch() + 1);
     Ok(state)
 }

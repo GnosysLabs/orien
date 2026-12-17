@@ -55,6 +55,9 @@ struct Options {
     /// The first epoch that takes orders to stake behind validators, if
     /// the network ever does.
     delegation_from: Option<u64>,
+    /// The first epoch whose checkpoint keeps the network going when
+    /// validators go down, if the network ever does.
+    resilience_from: Option<u64>,
     /// How many epochs released stake waits.
     unstake_epochs: u64,
     /// How long a staked validator may fail to answer at its address
@@ -84,6 +87,7 @@ impl Default for Options {
             limits: Limits::default(),
             shares: 1_000,
             delegation_from: None,
+            resilience_from: None,
             unstake_epochs: 168,
             patience: Duration::from_secs(15 * 60),
         }
@@ -225,6 +229,7 @@ impl TestNet {
                     .collect(),
             }),
             delegation_from: options.delegation_from,
+            resilience_from: options.resilience_from,
         };
         let network = genesis.id();
         let mut net = TestNet { dir, genesis, network, keys, nodes: Vec::new(), options, direct, proxies };
@@ -3140,4 +3145,190 @@ fn those_behind_a_validator_that_signs_twice_share_its_penalty() {
     let again = net.raw_kind("w0", Kind::Delegate, alice, 5);
     assert!(client.collect_votes(&again).1.iter().all(|(_, reason)| reason.contains("does not run a validator")));
     net.wait_until_level();
+}
+
+/// A validator outside the genesis file, started on `net` with key seed
+/// `seed`, and staked behind by wallet `from` with `amount`. `old` runs it
+/// as a release from before the rules for validators going down would: it
+/// never applies them. Returns it, with its address.
+fn staked_validator(net: &TestNet, seed: u8, from: &str, amount: u64, old: bool) -> (Node, String) {
+    let key = ValidatorKey { seed: [seed; 32], height: net.options.height };
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap().to_string();
+    let config = NodeConfig {
+        sync_interval: net.options.sync,
+        close_pace: net.options.pace,
+        batch_window: net.options.window,
+        key_reserve: net.options.key_reserve,
+        resilience_from: old.then_some(u64::MAX),
+        ..NodeConfig::new(net.genesis.clone(), key.clone(), net.dir.join(format!("data-staked-{seed}")))
+    };
+    let node = Node::start(config, Some(listener)).unwrap();
+    net.stake_for(from, &key, address.clone(), amount);
+    (node, address)
+}
+
+/// The epoch a wallet reaches, following the checkpoints.
+fn epoch_now(client: &Client) -> u64 {
+    client.follow();
+    client.epoch()
+}
+
+fn info_at(address: &str) -> Option<NodeInfo> {
+    match rpc(address, &Request::Info, Duration::from_secs(2)) {
+        Ok(Response::Info(info)) => Some(info),
+        _ => None,
+    }
+}
+
+/// The weights of the epoch a wallet follows to, by the label each member
+/// goes by: "seat N" or the staking wallet's name.
+fn weights_now(net: &TestNet, client: &Client, stakers: &[(&str, AccountId)]) -> Vec<(String, u64)> {
+    let _ = net;
+    client.follow();
+    client
+        .committee()
+        .members()
+        .iter()
+        .map(|member| {
+            let name = match (member.seat, member.account) {
+                (Some(seat), _) => format!("seat {}", seat + 1),
+                (None, Some(account)) => {
+                    stakers.iter().find(|(_, id)| *id == account).map_or("?".to_string(), |(name, _)| name.to_string())
+                }
+                _ => "?".to_string(),
+            };
+            (name, member.stake)
+        })
+        .collect()
+}
+
+fn weight_of(weights: &[(String, u64)], name: &str) -> u64 {
+    weights.iter().find(|(who, _)| who == name).map_or(0, |(_, weight)| *weight)
+}
+
+fn percent(weights: &[(String, u64)]) -> String {
+    let total: u64 = weights.iter().map(|(_, weight)| weight).sum();
+    let shown: Vec<String> =
+        weights.iter().map(|(who, weight)| format!("{who} {:.1}%", 100.0 * *weight as f64 / total as f64)).collect();
+    shown.join(", ")
+}
+
+/// Like the live network: four seats at about 22.6% of the vote each and
+/// two outside validators at about 7% and 2.5%. Seats go down one after
+/// another. Under the old rules the second would stop the network: the
+/// rest hold 55%, not more than two thirds. With the rules on, the first
+/// has left the vote by then, and checkpoints and payments go on.
+#[test]
+fn seats_that_go_down_leave_the_vote_and_the_network_survives_the_next() {
+    let options = Options {
+        epoch: 1,
+        min_stake: 10,
+        seat: 750,
+        delegation_from: Some(0),
+        resilience_from: Some(0),
+        ..Options::default()
+    };
+    let mut net = TestNet::start_with("down", options);
+    let (alice, bob, carol) = (net.address("alice"), net.address("bob"), net.address("carol"));
+    let (seven, _) = staked_validator(&net, 70, "alice", 210, false);
+    let (two, _) = staked_validator(&net, 71, "bob", 75, false);
+    let stakers = [("alice", alice), ("bob", bob)];
+    let client = net.client();
+    wait_until("both outside validators are chosen", || {
+        let weights = weights_now(&net, &client, &stakers);
+        weight_of(&weights, "alice") == 210 && weight_of(&weights, "bob") == 75
+    });
+    println!("{}", percent(&weights_now(&net, &client, &stakers)));
+
+    // Seat 1 goes down. Checkpoints go on without it; after six it has left
+    // the vote.
+    net.stop(0);
+    wait_up_to(60, "seat 1 leaves the vote", || weight_of(&weights_now(&net, &client, &stakers), "seat 1") == 1);
+    println!("seat 1 down: {}", percent(&weights_now(&net, &client, &stakers)));
+
+    // Seat 2 goes down too. The rest still hold more than two thirds.
+    net.stop(1);
+    let from = epoch_now(&client);
+    wait_up_to(60, "checkpoints go on with two seats down", || epoch_now(&client) >= from + 3);
+    net.pay_through("alice", carol, 5);
+    wait_up_to(60, "seat 2 leaves the vote", || weight_of(&weights_now(&net, &client, &stakers), "seat 2") == 1);
+    println!("seat 2 down: {}", percent(&weights_now(&net, &client, &stakers)));
+    net.pay_through("bob", carol, 6);
+
+    // Both come back, catch up, and after six signed checkpoints vote with
+    // their full weight again.
+    net.restart(0);
+    net.restart(1);
+    wait_up_to(90, "both seats are back in the vote", || {
+        let weights = weights_now(&net, &client, &stakers);
+        weight_of(&weights, "seat 1") > 1 && weight_of(&weights, "seat 2") > 1
+    });
+    println!("both back: {}", percent(&weights_now(&net, &client, &stakers)));
+    net.wait_until_level();
+    assert_eq!(net.view(0, &carol).balance, 11);
+    seven.stop();
+    two.stop();
+}
+
+/// A validator that never upgrades, like one whose operator is slow to:
+/// it keeps the old rules, on the same network. Up to the epoch the new
+/// rules switch on at, it agrees with everyone. From the first checkpoint
+/// after, it works out a different result and refuses each one; it can
+/// make none of its own, holding far from two thirds. The others go on
+/// without it. Nothing it does splits the network: every checkpoint it
+/// holds is one the others decided, taken on their two thirds' word, as a
+/// wallet takes them. (A real release from before can't even read the
+/// states the others hand it from then on, so it stops altogether and
+/// leaves the vote after six checkpoints: `deploy/rehearse-resilience.sh`
+/// runs that with the old program itself.)
+#[test]
+fn a_validator_on_the_old_rules_cannot_stall_or_split_the_network() {
+    let from = 6;
+    let options = Options {
+        epoch: 1,
+        min_stake: 10,
+        seat: 750,
+        delegation_from: Some(0),
+        resilience_from: Some(from),
+        ..Options::default()
+    };
+    let net = TestNet::start_with("stale", options);
+    let (alice, bob, carol) = (net.address("alice"), net.address("bob"), net.address("carol"));
+    let (current, _) = staked_validator(&net, 72, "alice", 210, false);
+    let (stale, stale_address) = staked_validator(&net, 73, "bob", 75, true);
+    let stakers = [("alice", alice), ("bob", bob)];
+    let client = net.client();
+    wait_until("both outside validators are chosen", || {
+        let weights = weights_now(&net, &client, &stakers);
+        weight_of(&weights, "alice") == 210 && weight_of(&weights, "bob") == 75
+    });
+    assert!(epoch_now(&client) < from, "the rules switched on before the test got going");
+
+    // The rest go on past the switch, with payments, whatever it does.
+    wait_up_to(60, "the network passes the switch", || epoch_now(&client) >= from + 8);
+    net.pay_through("alice", carol, 9);
+    net.pay_through("bob", carol, 4);
+    let epoch = net.wait_until_level();
+    assert!(epoch >= from + 8);
+    assert_eq!(net.view(0, &carol).balance, 13);
+    println!("{}", percent(&weights_now(&net, &client, &stakers)));
+    assert!(info_at(&stale_address).unwrap().epoch <= epoch);
+
+    // No split: every checkpoint it holds is the one everyone else holds.
+    let theirs = match net.ask(0, &Request::Checkpoints { from: 0, max: 64 }) {
+        Response::Checkpoints(checkpoints) => checkpoints,
+        other => panic!("unexpected answer: {other:?}"),
+    };
+    let its = match rpc(&stale_address, &Request::Checkpoints { from: 0, max: 64 }, Duration::from_secs(5)).unwrap() {
+        Response::Checkpoints(checkpoints) => checkpoints,
+        other => panic!("unexpected answer: {other:?}"),
+    };
+    assert!(!its.is_empty());
+    for decided in &its {
+        let same = theirs.iter().find(|other| other.checkpoint.epoch == decided.checkpoint.epoch);
+        assert_eq!(same.map(|other| other.checkpoint.digest()), Some(decided.checkpoint.digest()));
+    }
+    current.stop();
+    stale.stop();
 }
