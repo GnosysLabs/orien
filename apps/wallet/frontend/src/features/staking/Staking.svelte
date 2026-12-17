@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack, type Snippet } from 'svelte';
+  import { onMount, tick, type Snippet } from 'svelte';
   import ShieldUser from '@lucide/svelte/icons/shield-user';
   import Face from './Face.svelte';
   import Clock from '@lucide/svelte/icons/clock';
@@ -15,9 +15,9 @@
   import Loading from '../../components/Loading.svelte';
   import { refreshInterval, type StakingSession } from './session.svelte.ts';
 
-  let { session, snapshot, picture, menu, banner, exit, openLink: launch, tab: start = 'mine', refreshWallet, message, profile, explore }: {
+  let { session, snapshot, picture, menu, banner, exit, openLink: launch, refreshWallet, message, profile, explore }: {
     session: StakingSession; snapshot: Snapshot; picture?: Messenger['picture']; menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
-    exit: () => void; openLink?: (url: string) => Promise<unknown>; tab?: 'mine' | 'all' | 'own'; refreshWallet?: () => Promise<void> | undefined;
+    exit: () => void; openLink?: (url: string) => Promise<unknown>; refreshWallet?: () => Promise<void> | undefined;
     message?: (target: MessageTarget) => void; profile?: (name: string) => void; explore?: (address: string) => void;
   } = $props();
   const { t, format, settings } = display();
@@ -28,11 +28,16 @@
     try { await launch?.(url); }
     catch { linkError = format('Couldn’t open {0}.', url); }
   }
-  let tab = $state<'mine' | 'all' | 'own'>(untrack(() => start));
+  let managing = $state(false);
+  let editor = $state<HTMLElement>();
+  async function manage() {
+    managing = true;
+    await tick();
+    editor?.focus();
+    editor?.scrollIntoView({ block: 'start' });
+  }
   let ask = $state.raw<Ask>();
   const now = $derived(session.now);
-  const own = $derived(!!now?.own);
-  const active = $derived(tab === 'own' && !own ? 'mine' : tab);
 
   export function refresh() { void session.load(); }
   export function keyboard(event: KeyboardEvent) {
@@ -45,11 +50,16 @@
     const timer = setInterval(() => { if (!document.hidden && !ask) void session.load(); }, refreshInterval);
     return () => clearInterval(timer);
   });
-  // Validators others can stake behind come first, then the biggest.
+  // Holdings stay first even when a validator drops out of the directory.
   const size = (v: { own_stake: string; staked_behind: string }) => BigInt(v.own_stake || '0') + BigInt(v.staked_behind || '0');
-  const list = $derived([...(session.dir?.validators ?? [])].sort((a, b) =>
-    Number(b.stakeable) - Number(a.stakeable) || (size(b) > size(a) ? 1 : size(b) < size(a) ? -1 : 0)));
-  const empty = $derived(!!now && !now.behind.length && !now.returning.length && !now.own_stake);
+  const accounts = $derived.by(() => {
+    if (!now) return [];
+    const held = now.behind.map(b => b.validator);
+    const available = (session.dir?.validators ?? [])
+      .filter(v => v.stakeable && v.account !== snapshot.overview.address && v.account !== now.address && !held.includes(v.account))
+      .sort((a, b) => size(b) > size(a) ? 1 : size(b) < size(a) ? -1 : 0);
+    return [...held, ...available.map(v => v.account)];
+  });
   const hidden = $derived(settings.hidden);
   const mask = (text: string) => hidden ? '••••' : text;
 </script>
@@ -62,95 +72,88 @@
     {@render banner?.(session.loading)}
   </header>
   <main>
-    <nav aria-label={t('Staking')}>
-      <button aria-pressed={active === 'mine'} onclick={() => tab = 'mine'}>{t('Your staking')}</button>
-      <button aria-pressed={active === 'all'} onclick={() => tab = 'all'}>{t('Validators')}</button>
-      {#if own}<button aria-pressed={active === 'own'} onclick={() => tab = 'own'}>{t('Your validator')}</button>{/if}
-    </nav>
-    {#if session.problem && !now}<p class="problem" role="alert">{stakingMessage(session.problem, t, format)}</p>{/if}
+    <div class="figs">
+      <div><span>{t('Staked')}</span><b>{now ? mask(brief(now.staked)) : '—'}</b></div>
+      <div><span>{t('Coming back')}</span><b>{now ? mask(brief(now.coming)) : '—'}</b></div>
+      <div><span>{t('Earned')}</span><b>{now ? mask(brief(grouped(session.earned()))) : '—'}</b></div>
+    </div>
 
-    {#if active === 'mine'}
-      <div class="figs">
-        <div><span>{t('Staked')}</span><b>{now ? mask(brief(now.staked)) : '—'}</b></div>
-        <div><span>{t('Coming back')}</span><b>{now ? mask(brief(now.coming)) : '—'}</b></div>
-        <div><span>{t('Earned')}</span><b>{now ? mask(brief(grouped(session.earned()))) : '—'}</b></div>
-      </div>
-      {#if !now}
-        {#if !session.problem}<p class="empty"><Loading/></p>{/if}
-      {:else if empty}
-        <div class="blank">
-          <span class="ico"><ShieldUser size={22}/></span>
-          <b>{t('Nothing staked yet')}</b>
-          <p>{t("Put ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN.")}</p>
-          <button class="action primary" onclick={() => tab = 'all'}>{t('Choose a validator')}</button>
+    {#if !now}
+      {#if session.problem}<p class="problem" role="alert">{stakingMessage(session.problem, t, format)}</p>
+      {:else}<p class="empty"><Loading/></p>{/if}
+    {:else}
+      {#if now.own && managing}
+        <section bind:this={editor} tabindex="-1" aria-label={t('Your validator')}>
+          <div class="manage">
+            <h2>{t('Your validator')}</h2>
+            <button class="action" onclick={() => managing = false}>{t('Done')}</button>
+          </div>
+          <Own {session} {picture} commission={() => ask = { action: 'commission' }}/>
+        </section>
+      {:else if now.own && !now.own_stake}
+        <div class="manage">
+          <h2>{t('Your validator')}</h2>
+          <button class="action" onclick={manage}>{t('Manage')}</button>
         </div>
-      {:else}
-        <div class="cards">
-          {#if now.own_stake}
-            {@const mine = now.own_stake}
-            <Card {session} {picture} {message} {profile} {explore} account={mine.validator} amount={mine.amount} fresh={mine.fresh} yours openLink={launch ? openLink : undefined}
-              own={now.own ? () => tab = 'own' : undefined}/>
-          {/if}
-          {#each now.behind as b (b.validator)}
-            {@const listed = session.listed(b.validator)}
-            {@const net = session.net(b.validator)}
-            {@const notes = [
-              ...(!net && now.agreed ? [t('This validator has stopped. Unstake to get your ORN back.')] : []),
-              ...(net && !net.chosen ? [t("It isn't one of this hour's validators, so your ORN behind it earn nothing right now.")] : []),
-            ]}
-            <Card {session} {picture} {message} {profile} {explore} account={b.validator} amount={b.amount} fresh={b.fresh} {notes} openLink={launch ? openLink : undefined}>
-              {#snippet acts()}
-                {#if listed?.stakeable}<button class="action primary" onclick={() => ask = { action: 'stake', validator: b.validator }}>{t('Stake more')}</button>{/if}
-                <button class="action" onclick={() => ask = { action: 'unstake', validator: b.validator }}>{t('Unstake')}</button>
-              {/snippet}
-            </Card>
-          {/each}
-        </div>
-        {#if now.returning.length}
-          <h2>{t('Coming back')}</h2>
-          <ul class="back">
-            {#each now.returning as r}
-              {@const who = session.who(r.validator)}
-              <li>
-                {#if who.named}
-                  <Face name={who.name} file={who.picture} load={picture} size={32} personal={who.personal}/>
-                {:else}
-                  <span class="ico small"><Clock size={15}/></span>
-                {/if}
-                <div><b>{mask(brief(r.amount))} ORN</b><small>{format('From {0}', who.name)}</small></div>
-                <small>{when(r.hours)}</small></li>
-            {/each}
-          </ul>
-        {/if}
-        <p class="fine">{t('Staked ORN are not part of your balance. Unstaking takes about a week.')}</p>
       {/if}
-
-    {:else if active === 'all'}
-      <p class="lede">{t("Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.")}</p>
+      {#if !now.own_stake && !now.behind.length && accounts.length}
+        <p class="lede">{t("Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.")}</p>
+      {/if}
       {#if session.dirProblem && !session.dir}
         <p class="problem" role="alert">{t("Validators can't be checked right now, so nothing new can be staked. Try again in a moment.")}</p>
-      {:else if !session.dir}<p class="empty"><Loading/></p>
-      {:else if !list.length}<p class="empty">{t('No validators to stake behind yet.')}</p>
-      {:else}
+      {/if}
+      {#if now.own_stake || accounts.length}
         <div class="cards">
-          {#each list as v (v.account)}
-            {@const yours = v.account === snapshot.overview.address}
-            {@const behind = session.behind(v.account)}
-            <Card {session} {picture} {message} {profile} {explore} account={v.account} amount={behind?.amount} openLink={launch ? openLink : undefined} {yours}>
+          {#if now.own_stake}
+            <Card {session} {picture} {message} {profile} {explore} account={now.own_stake.validator} amount={now.own_stake.amount}
+              fresh={now.own_stake.fresh} yours openLink={launch ? openLink : undefined} own={now.own && !managing ? manage : undefined}/>
+          {/if}
+          {#each accounts as account (account)}
+            {@const held = session.behind(account)}
+            {@const net = session.net(account)}
+            {@const notes = [
+              ...(held && !net && now.agreed ? [t('This validator has stopped. Unstake to get your ORN back.')] : []),
+              ...(held && net && !net.chosen ? [t("It isn't one of this hour's validators, so your ORN behind it earn nothing right now.")] : []),
+            ]}
+            <Card {session} {picture} {message} {profile} {explore} {account} amount={held?.amount} fresh={held?.fresh} {notes} openLink={launch ? openLink : undefined}>
               {#snippet acts()}
-                {#if v.stakeable && !yours}
-                  <button class="action primary" onclick={() => ask = { action: 'stake', validator: v.account }}>{behind ? t('Stake more') : t('Stake')}</button>
+                {#if session.listed(account)?.stakeable}
+                  <button class="action primary" onclick={() => ask = { action: 'stake', validator: account }}>{held ? t('Stake more') : t('Stake')}</button>
+                {/if}
+                {#if held}
+                  <button class="action" onclick={() => ask = { action: 'unstake', validator: account }}>{t('Unstake')}</button>
                 {/if}
               {/snippet}
             </Card>
           {/each}
         </div>
+      {:else if session.dir}
+        <p class="empty">{t('No validators to stake behind yet.')}</p>
+      {:else if !session.dirProblem}
+        <p class="empty"><Loading/></p>
       {/if}
-      <p class="fine">{t('Orien checks every validator before the app offers it.')}{#if launch}{' '}<button class="link" onclick={() => openLink('https://orien.network/developers/validators/')}>{t('How to run a validator')}</button>{/if}</p>
-
-    {:else if now?.own}
-      <Own {session} {picture} commission={() => ask = { action: 'commission' }}/>
+      {#if now.returning.length}
+        <h2>{t('Coming back')}</h2>
+        <ul class="back">
+          {#each now.returning as r}
+            {@const who = session.who(r.validator)}
+            <li>
+              {#if who.named}
+                <Face name={who.name} file={who.picture} load={picture} size={32} personal={who.personal}/>
+              {:else}
+                <span class="ico small"><Clock size={15}/></span>
+              {/if}
+              <div><b>{mask(brief(r.amount))} ORN</b><small>{format('From {0}', who.name)}</small></div>
+              <small>{when(r.hours)}</small></li>
+          {/each}
+        </ul>
+      {/if}
+      {#if now.own_stake || now.behind.length || now.returning.length}
+        <p class="fine">{t('Staked ORN are not part of your balance. Unstaking takes about a week.')}</p>
+      {/if}
     {/if}
+    <p class="fine">{t('Orien checks every validator before the app offers it.')}{#if launch}{' '}<button class="link" onclick={() => openLink('https://orien.network/developers/validators/')}>{t('How to run a validator')}</button>{/if}</p>
+
     {#if linkError}<p class="link-error" role="alert">{linkError}</p>{/if}
   </main>
 </div>
@@ -169,10 +172,8 @@
   h1 { color: var(--ink); font-weight: 540; font-size: 13px; }
   /* Text keeps the gutter; dividing lines reach both edges. */
   main { overflow: auto; margin-left: var(--inset, 0px); --gutter: clamp(22px, 3vw, 54px); padding: 0 var(--gutter) 32px; }
-  nav { display: flex; gap: 25px; border-bottom: 1px solid var(--stroke); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); flex-wrap: wrap; color: var(--dim); }
-  nav button { min-height: 45px; font-weight: 490; position: relative; }
-  nav button:hover, nav button[aria-pressed=true] { color: var(--ink); }
-  nav button[aria-pressed=true]::after { content: ''; position: absolute; inset: auto 0 -1px; background: var(--accent); height: 2px; }
+  .manage { display: flex; align-items: center; justify-content: space-between; padding-top: 18px; }
+  .manage h2 { margin: 0; }
   .figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-block: 22px; border-bottom: 1px solid var(--stroke); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }
   .figs div + div { padding-left: clamp(16px, 2.4vw, 42px); border-left: 1px solid var(--stroke); }
   .figs span { display: block; color: var(--dim); font-size: 12px; }
@@ -184,9 +185,6 @@
   .back li div { flex: 1; display: grid; }
   .ico { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--selected); color: var(--quiet); }
   .ico.small { width: 32px; height: 32px; }
-  .blank { display: grid; gap: 8px; justify-items: center; text-align: center; padding: 56px 20px; }
-  .blank b { font-size: 15px; font-weight: 560; }
-  .blank p { max-width: 380px; margin: 0 0 8px; }
   p { color: var(--dim); font-size: 12.5px; line-height: 1.55; }
   small { color: var(--dim); font-size: 12px; }
   .lede { max-width: 640px; margin: 20px 0 0; }
