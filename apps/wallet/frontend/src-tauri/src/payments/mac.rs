@@ -1,6 +1,6 @@
 //! A routine action gets either a fresh Touch ID approval or one wallet
 //! password prompt. An approved but stale credential fails this request.
-use super::{CHANGED, Profile, Result, authenticate, check_session, payment_auth};
+use super::{CHANGED, Profile, Result, authenticate, payment_auth};
 use crate::{biometric, device, wallets};
 use orien_net::keys::Wallet;
 use tauri::AppHandle;
@@ -14,9 +14,27 @@ pub(crate) struct Approved {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Purpose {
+pub(crate) enum Purpose<'a> {
     Signing,
+    // Manage Wallets can link a different row without switching the active wallet.
+    ProfileLink { active: &'a str, reviewed: &'a str },
     Recovery,
+}
+
+impl Purpose<'_> {
+    fn check(self, session: &crate::Session, generation: u64, owner: &str) -> crate::Result<()> {
+        match self {
+            Self::Signing => session.check_payment(generation, owner),
+            Self::ProfileLink { active, reviewed } => {
+                session.check_payment(generation, active)?;
+                if owner != reviewed {
+                    return Err("The wallet link request changed. Review it again.");
+                }
+                Ok(())
+            }
+            Self::Recovery => session.check(generation),
+        }
+    }
 }
 
 const CANCEL: &str = "Payment approval cancelled.";
@@ -44,14 +62,11 @@ pub(crate) fn open(
     generation: u64,
     profile: &Profile,
     prompt: &str,
-    purpose: Purpose,
+    purpose: Purpose<'_>,
 ) -> Result<Approved> {
     let owner = profile.address.to_string();
     let check = || -> Result<()> {
-        check_session(app.clone(), generation)?;
-        if purpose == Purpose::Signing {
-            crate::session(app).check_payment(generation, &owner)?;
-        }
+        purpose.check(&crate::session(app), generation, &owner)?;
         if super::current(app, generation, &owner)?.file != profile.file {
             return Err(CHANGED.into());
         }
@@ -63,7 +78,7 @@ pub(crate) fn open(
     let (password, remembered) = if encrypted {
         let (secret, saved) = credential(
             || match purpose {
-                Purpose::Signing => {
+                Purpose::Signing | Purpose::ProfileLink { .. } => {
                     payment_auth::touch_id::password(&owner, &profile.file, prompt, check)
                 }
                 // Only legacy general-purpose entries can unlock recovery.
@@ -110,6 +125,26 @@ pub(crate) fn open(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn profile_link_checks_the_active_wallet_and_the_reviewed_row_separately() {
+        let mut session = crate::Session {
+            generation: 3,
+            open: true,
+            payment_owner: Some("main".into()),
+            ..Default::default()
+        };
+        let link = Purpose::ProfileLink {
+            active: "main",
+            reviewed: "second",
+        };
+        assert!(link.check(&session, 3, "second").is_ok());
+        assert!(link.check(&session, 3, "main").is_err());
+        assert!(link.check(&session, 2, "second").is_err());
+        assert!(Purpose::Signing.check(&session, 3, "second").is_err());
+        session.payment_owner = Some("second".into());
+        assert!(link.check(&session, 3, "second").is_err());
+    }
 
     #[test]
     fn mac_approval_chooses_only_one_prompt() {

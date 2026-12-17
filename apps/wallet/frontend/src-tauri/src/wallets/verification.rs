@@ -129,6 +129,21 @@ pub(super) fn run(
     #[cfg(not(target_os = "macos"))]
     authenticate(&prompt).map_err(|_| "Cancelled.")?;
     still_current(app, generation, &net)?;
+    #[cfg(target_os = "macos")]
+    let active_owner = active.address.to_string();
+    #[cfg(target_os = "macos")]
+    let mut wallet = payments::mac::open(
+        app,
+        generation,
+        &profile,
+        &prompt,
+        payments::mac::Purpose::ProfileLink {
+            active: &active_owner,
+            reviewed: &challenge.orn,
+        },
+    )?
+    .wallet;
+    #[cfg(not(target_os = "macos"))]
     let mut wallet = payments::open_wallet(app, generation, &profile, &prompt)?;
     still_current(app, generation, &net)?;
     if payments::current(app, generation, orn)?.file != profile.file
@@ -142,6 +157,8 @@ pub(super) fn run(
         chains::profile_proof(&profile.root, &mut wallet, board::base(), challenge.clone())?;
     drop(wallet);
     still_current(app, generation, &net)?;
+    #[cfg(target_os = "macos")]
+    crate::session(app).check_payment(generation, &active_owner)?;
     post(&net, "me/wallet/link/confirm", json!(signed))?;
     check_session(app.clone(), generation)?;
     let _ = fs::remove_file(file.with_extension("attempt"));
