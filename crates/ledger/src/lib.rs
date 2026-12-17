@@ -8,6 +8,7 @@
 //! only one payment per account and number.
 
 pub mod agree;
+pub mod attendance;
 pub mod close;
 pub mod delegation;
 pub mod genesis;

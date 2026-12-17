@@ -364,6 +364,12 @@ enum Command {
         /// validators are never turned away
         #[arg(long, default_value_t = orien_net::node::Limits::default().per_address)]
         max_per_address: usize,
+        /// Test networks only, for rehearsing an upgrade: apply the rules
+        /// that keep the network going when validators go down from this
+        /// epoch, as a newer release would, without changing the network.
+        /// Refused on the live network
+        #[arg(long, hide = true)]
+        rehearse_resilience_from: Option<u64>,
     },
     /// Create a validator key
     Keygen {
@@ -510,6 +516,12 @@ enum DevnetCommand {
         /// opens it from the start. Left out, the network never takes them.
         #[arg(long)]
         delegation_from: Option<u64>,
+        /// The first epoch whose checkpoint keeps the network going when
+        /// validators go down: no staked validator over an eighth of the
+        /// vote, one that stops signing leaves it, and the launch seats wait
+        /// for steady validators. Left out, the network never does
+        #[arg(long)]
+        resilience_from: Option<u64>,
     },
     /// Run every validator of a local network in this process
     Run {
@@ -750,13 +762,22 @@ fn run(cli: Cli) -> Result<()> {
             }
             mine(&account, threads, &network.file(), paired)
         }
-        Command::Node { key, data, listen, network, no_auto_update, max_connections, max_per_address } => {
+        Command::Node {
+            key,
+            data,
+            listen,
+            network,
+            no_auto_update,
+            max_connections,
+            max_per_address,
+            rehearse_resilience_from,
+        } => {
             let limits = orien_net::node::Limits {
                 total: max_connections,
                 per_address: max_per_address,
                 ..orien_net::node::Limits::default()
             };
-            node(&key, data, listen, &network.file(), !no_auto_update, limits)
+            node(&key, data, listen, &network.file(), !no_auto_update, limits, rehearse_resilience_from)
         }
         Command::Keygen { out, height } => keygen(&out, height),
         Command::Update => release::update(),
@@ -780,12 +801,13 @@ fn run(cli: Cli) -> Result<()> {
             from_nothing,
             bitcoin,
             delegation_from,
+            resilience_from,
         }) => {
             let addresses = match addresses.is_empty() {
                 true => (0..validators).map(|i| format!("{host}:{}", base_port as usize + i)).collect(),
                 false => addresses,
             };
-            let start = Start { epoch_seconds, from_nothing, bitcoin, delegation_from };
+            let start = Start { epoch_seconds, from_nothing, bitcoin, delegation_from, resilience_from };
             devnet_init(&dir, &name, &addresses, height, start)
         }
         Command::Devnet(DevnetCommand::Run { dir }) => devnet_run(&dir),
@@ -2318,6 +2340,7 @@ fn node(
     genesis: &Path,
     auto_update: bool,
     limits: orien_net::node::Limits,
+    resilience_from: Option<u64>,
 ) -> Result<()> {
     // Read before anything could replace it, for starting again after an update.
     let exe = std::env::current_exe()?;
@@ -2327,6 +2350,7 @@ fn node(
     config.listen = listen;
     config.log = true;
     config.limits = limits;
+    config.resilience_from = resilience_from;
     config.exit_on_fault = true;
     println!("building the key tree...");
     let node = Node::start(config, None)?;
@@ -2354,6 +2378,7 @@ struct Start {
     from_nothing: bool,
     bitcoin: Option<BitcoinBlock>,
     delegation_from: Option<u64>,
+    resilience_from: Option<u64>,
 }
 
 /// Reads HEIGHT:HASH.
@@ -2404,6 +2429,7 @@ fn devnet_init(dir: &Path, network: &str, addresses: &[String], height: u8, star
     genesis.start_time = unix_now();
     genesis.bitcoin = start.bitcoin;
     genesis.delegation_from = start.delegation_from;
+    genesis.resilience_from = start.resilience_from;
     genesis.validate().map_err(|e| anyhow!("{e}"))?;
     save_genesis(&dir.join("genesis.json"), &genesis)?;
     println!("network id {}", genesis.id());

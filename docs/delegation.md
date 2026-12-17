@@ -179,7 +179,10 @@ other accounts and "delegating" to itself. What is left of the stake and of
 each delegation is released at once and returns after the usual wait.
 
 Being offline or out of reach is not penalised: such a validator earns
-nothing for those epochs (see "No work, no pay"), and that is all.
+nothing for those epochs (see "No work, no pay"). Once the rules in
+`docs/resilience.md` are switched on, a validator whose statement is
+missing from six checkpoints in a row also leaves the vote, keeping its
+place and its coins, until its statement is in six in a row again.
 
 ## Where it is kept
 

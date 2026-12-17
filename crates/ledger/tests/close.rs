@@ -157,6 +157,7 @@ impl World {
             randomx: None,
             seat_addresses: None,
             delegation_from: None,
+            resilience_from: None,
         };
         genesis.validate().unwrap();
         World {

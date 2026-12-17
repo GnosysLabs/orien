@@ -1,6 +1,7 @@
 //! One validator's view of the ledger, and the two rules it enforces:
 //! when to vote for an order, and how a certified order changes balances.
 
+use crate::attendance::{self, Attendance};
 use crate::delegation::{self, Delegations, Earner, MAX_BACKED, MAX_COMMISSION, MAX_WAITING, Operator, STAKERS_SHARE};
 use crate::genesis::{Fees, Genesis};
 use crate::types::{AccountId, Kind, LOCK_EPOCHS, Order, SPARE_HEIGHT, SignedBy, Validator, address, lock_hash};
@@ -456,6 +457,10 @@ pub struct State {
     /// The first epoch in which coins may be staked behind someone else's
     /// validator. Never, until it is set.
     delegation_from: u64,
+    /// Which of their latest checkpoints each validator signed (see
+    /// `attendance`). Kept from the epoch that switches those rules on;
+    /// part of `root()` once there is any.
+    attendance: Attendance,
     /// Every credit to an account since `record_credits`, when it was
     /// called. Never part of the root or of snapshots, and never read by
     /// the rules.
@@ -484,6 +489,7 @@ impl State {
             open_claims_from: 0,
             delegations: BTreeMap::new(),
             delegation_from: u64::MAX,
+            attendance: Attendance::new(),
             credits: None,
         }
     }
@@ -549,6 +555,12 @@ impl State {
         // And last the delegation records, one leaf each in address order,
         // so that an account's own is proved without the rest.
         leaves.extend(self.delegations.iter().map(|(id, record)| delegations_leaf(id, record)));
+        // After everything, who signed the latest checkpoints, once anyone
+        // is recorded: no place above moves.
+        if !self.attendance.is_empty() {
+            let bytes = borsh::to_vec(&self.attendance).expect("writing to memory cannot fail");
+            leaves.push(hash(Tag::Attendance, &[&bytes]));
+        }
         merkle::Tree::of(merkle::Kind::State, &leaves)
     }
 
@@ -592,6 +604,18 @@ impl State {
     /// before they existed, so that while a network is being upgraded a
     /// validator still on the version before can read it.
     pub fn snapshot(&self) -> Vec<u8> {
+        // Once validators' attendance is kept, it is written last.
+        if !self.attendance.is_empty() {
+            return borsh::to_vec(&(
+                &self.accounts,
+                &self.banned,
+                &self.escrows,
+                &self.revealed,
+                &self.delegations,
+                &self.attendance,
+            ))
+            .expect("writing to memory cannot fail");
+        }
         if self.delegations.is_empty() {
             return borsh::to_vec(&(&self.accounts, &self.banned, &self.escrows, &self.revealed))
                 .expect("writing to memory cannot fail");
@@ -616,14 +640,30 @@ impl State {
             BTreeMap<(AccountId, u64), ([u8; 32], u64)>,
             BTreeMap<AccountId, Delegations>,
         );
-        let (accounts, banned, escrows, revealed, delegations) = match borsh::from_slice::<Now>(bytes) {
-            Ok(now) => now,
-            Err(_) => match borsh::from_slice::<Locks>(bytes) {
-                Ok((accounts, banned, escrows, revealed)) => (accounts, banned, escrows, revealed, BTreeMap::new()),
-                Err(_) => {
-                    let (accounts, banned): Before = borsh::from_slice(bytes)?;
-                    (accounts, banned, BTreeMap::new(), BTreeMap::new(), BTreeMap::new())
+        // And one from after attendance was kept lists it after them.
+        type Kept = (
+            BTreeMap<AccountId, Account>,
+            BTreeSet<Hash32>,
+            BTreeMap<(AccountId, u64), Escrow>,
+            BTreeMap<(AccountId, u64), ([u8; 32], u64)>,
+            BTreeMap<AccountId, Delegations>,
+            Attendance,
+        );
+        let (accounts, banned, escrows, revealed, delegations, attendance) = match borsh::from_slice::<Kept>(bytes) {
+            Ok(kept) => kept,
+            Err(_) => match borsh::from_slice::<Now>(bytes) {
+                Ok((accounts, banned, escrows, revealed, delegations)) => {
+                    (accounts, banned, escrows, revealed, delegations, Attendance::new())
                 }
+                Err(_) => match borsh::from_slice::<Locks>(bytes) {
+                    Ok((accounts, banned, escrows, revealed)) => {
+                        (accounts, banned, escrows, revealed, BTreeMap::new(), Attendance::new())
+                    }
+                    Err(_) => {
+                        let (accounts, banned): Before = borsh::from_slice(bytes)?;
+                        (accounts, banned, BTreeMap::new(), BTreeMap::new(), BTreeMap::new(), Attendance::new())
+                    }
+                },
             },
         };
         // The state keeps no empty record and writes each in one form, so
@@ -643,6 +683,7 @@ impl State {
             open_claims_from: 0,
             delegations,
             delegation_from: u64::MAX,
+            attendance,
             credits: None,
         })
     }
@@ -817,6 +858,17 @@ impl State {
             });
         }
         self.revealed.retain(|_, (_, revealed)| revealed.saturating_add(REVEALED_EPOCHS) > epoch);
+    }
+
+    /// Which of their latest checkpoints each validator signed.
+    pub fn attendance(&self) -> &Attendance {
+        &self.attendance
+    }
+
+    /// Notes who signed the checkpoint closing `epoch`: of `members`, its
+    /// validators, those `merged` names.
+    pub fn note_attendance(&mut self, epoch: u64, members: &[crate::genesis::Member], merged: impl Fn(u16) -> bool) {
+        self.attendance = attendance::noted(&self.attendance, epoch, members, merged);
     }
 
     /// The key trees of validators caught cheating, which are never chosen
