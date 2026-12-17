@@ -52,7 +52,6 @@
   import DaylightIcon from '@lucide/svelte/icons/map';
   import HeatmapIcon from '@lucide/svelte/icons/grid-2x2';
   import ConverterIcon from '@lucide/svelte/icons/arrow-left-right';
-  import VillageIcon from '@lucide/svelte/icons/orbit';
   import PetIcon from '@lucide/svelte/icons/paw-print';
   import ValidatorsIcon from '@lucide/svelte/icons/shield-check';
   import ActivityIcon from '@lucide/svelte/icons/activity';
@@ -65,7 +64,7 @@
   import BookmarksIcon from '@lucide/svelte/icons/bookmark';
   import Sky from './Sky.svelte';
   import Quotes from './Quotes.svelte';
-  import Village from './Village.svelte';
+  import MyOrien from './MyOrien.svelte';
   import Chain from './Chain.svelte';
   import Personal from './Personal.svelte';
   import Monitor from './Monitor.svelte';
@@ -106,7 +105,6 @@
     daylight: DaylightIcon,
     heatmap: HeatmapIcon,
     converter: ConverterIcon,
-    village: VillageIcon,
     pet: PetIcon,
     validators: ValidatorsIcon,
     activity: ActivityIcon,
@@ -246,8 +244,8 @@
     <Sky {session} {full} {now} kind={tile} {visit}/>
   {:else if tile === 'heatmap' || tile === 'converter'}
     <Quotes {session} {full} {now} kind={tile} rates={exchange?.rates ?? {}}/>
-  {:else if tile === 'village' || tile === 'pet'}
-    <Village {session} {full} pet={tile === 'pet'} read={controls?.messages?.world} {open}/>
+  {:else if tile === 'pet'}
+    <MyOrien {session} {full} read={controls?.messages?.world} {open}/>
   {:else if tile === 'activity' || tile === 'validators'}
     <Chain {overview} kind={tile} {full} {now} {open}/>
   {:else if tile === 'internet' || tile === 'system'}

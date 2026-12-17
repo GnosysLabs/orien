@@ -3,10 +3,16 @@ import type { Place } from './places.ts';
 import { Uploads } from './uploads.svelte.ts';
 import { defaults, fresh, reached, tiles, type Feeds, type NexusBoard } from './board.ts';
 
+// Drop the retired preview before validating a local board or comparing it with a synced one.
+function currentBoard(board: NexusBoard): NexusBoard {
+  return { ...board, tiles: board.tiles.filter((tile: string) => tile !== 'village') };
+}
+
 type Saved = { revision: number; board: NexusBoard; dirty: boolean };
 function restore(key: string): Saved {
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? 'null') as Saved | null;
+    if (saved) saved.board = currentBoard(saved.board);
     if (saved?.board.tiles[0] === 'orn' && saved.board.tiles.every(t => tiles.includes(t))
       && Array.isArray(saved.board.alerts) && Array.isArray(saved.board.clocks)
       && Array.isArray(saved.board.stars) && Array.isArray(saved.board.cities)) return saved;
@@ -87,14 +93,15 @@ export class NexusSession {
       const remote = await this.client.request(this.viewer, { kind: 'nexus_board' });
       if (!this.live) return;
       if (useCloud && before !== this.board) { this.state = 'conflict'; return; }
+      const board = remote.board && currentBoard(remote.board);
       if (!useCloud && this.dirty && remote.revision !== this.revision &&
-          JSON.stringify(remote.board) !== JSON.stringify(this.board)) {
+          JSON.stringify(board) !== JSON.stringify(this.board)) {
         this.state = 'conflict';
         return;
       }
       this.revision = remote.revision;
       if (!this.dirty || useCloud) {
-        this.board = remote.board ?? defaults();
+        this.board = board ?? defaults();
         this.dirty = false;
       }
       this.persist();
