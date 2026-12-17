@@ -330,7 +330,7 @@
   header { border-bottom: 1px solid var(--stroke); padding: 0 20px 0 var(--traffic,26px); color: var(--dim); }
   h1, .location { font-size: 13px; font-weight: 540; color: var(--ink); }
   .drag { flex: 1; align-self: stretch; }
-  main { position: relative; overflow: hidden; container-type: inline-size; }
+  main { position: relative; margin-left: var(--inset, 0px); overflow: hidden; container-type: inline-size; }
   canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; touch-action: none; opacity: 0; cursor: grab; }
   canvas.visible { opacity: 1; }
   .hud { position: absolute; background: var(--panel); color: var(--ink); box-shadow: 0 3px 12px #20112333; border: 1px solid var(--stroke); border-radius: 14px; font-size: 13px; }
