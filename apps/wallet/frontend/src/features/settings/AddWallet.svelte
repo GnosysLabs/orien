@@ -90,12 +90,12 @@
         required disabled={busy} bind:value={name}/>
     </label>
     {#if mode === 'restore'}
-      <label>Account number
+      <label>{t('Account number')}
         <input class="field" inputmode="numeric" autocomplete="off" required disabled={busy}
           aria-invalid={!validAccount} bind:value={account}/>
       </label>
-      <p>Use 1 unless your backup lists another account. Each number restores a different wallet. Enter your 24 words when prompted.</p>
-      {#if !validAccount}<p role="alert">Enter a whole number from 1 to 4294967295.</p>{/if}
+      <p>{t('Use 1 unless your backup lists another account. Each number restores a different wallet. Enter your 24 words when prompted.')}</p>
+      {#if !validAccount}<p role="alert">{t('Enter a whole number from 1 to 4294967295.')}</p>{/if}
     {:else}
       <p>{t('Choose a wallet password, then write down your 24 recovery words.')}</p>
     {/if}

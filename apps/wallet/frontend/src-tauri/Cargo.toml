@@ -2,7 +2,7 @@
 # Same program name as 1.x, so an update replaces the program in place (and the
 # login entry, which names the program, keeps working on Windows and Linux).
 name = "orien-wallet"
-version = "2.0.13"
+version = "2.0.14"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 description = "Orien Wallet 2.0 desktop preview"

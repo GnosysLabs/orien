@@ -83,12 +83,30 @@ const portfolio: Record<string, string> = {
   tr: 'Portföy', vi: 'Danh mục', zh: '资产组合', 'zh-TW': '資產組合',
 };
 
+const restoreAccount: Record<string, [string, string, string]> = {
+  de: ['Kontonummer', 'Nimm 1, außer deine Sicherung nennt ein anderes Konto. Jede Nummer stellt eine andere Wallet wieder her. Gib deine 24 Wörter ein, wenn du danach gefragt wirst.', 'Gib eine ganze Zahl von 1 bis 4294967295 ein.'],
+  es: ['Número de cuenta', 'Usa 1 salvo que tu copia de seguridad indique otra cuenta. Cada número restaura una billetera distinta. Introduce tus 24 palabras cuando se te pidan.', 'Introduce un número entero del 1 al 4294967295.'],
+  fr: ['Numéro de compte', 'Utilisez 1, sauf si votre sauvegarde indique un autre compte. Chaque numéro restaure un portefeuille différent. Saisissez vos 24 mots quand ils vous sont demandés.', 'Saisissez un nombre entier de 1 à 4294967295.'],
+  hi: ['खाता संख्या', 'जब तक आपके बैकअप में कोई दूसरा खाता न लिखा हो, 1 डालें। हर संख्या एक अलग वॉलेट वापस लाती है। पूछे जाने पर अपने 24 शब्द दर्ज करें।', '1 से 4294967295 तक कोई पूर्ण संख्या दर्ज करें।'],
+  id: ['Nomor akun', 'Gunakan 1 kecuali cadangan Anda mencantumkan akun lain. Setiap nomor memulihkan dompet yang berbeda. Masukkan 24 kata Anda saat diminta.', 'Masukkan bilangan bulat dari 1 sampai 4294967295.'],
+  ja: ['アカウント番号', 'バックアップに別のアカウントが書かれていなければ 1 を使ってください。番号ごとに別のウォレットが復元されます。求められたら 24 個の単語を入力してください。', '1 から 4294967295 までの整数を入力してください。'],
+  ko: ['계정 번호', '백업에 다른 계정이 적혀 있지 않다면 1을 쓰세요. 번호마다 다른 지갑이 복원됩니다. 요청이 나오면 24개 단어를 입력하세요.', '1부터 4294967295까지의 정수를 입력하세요.'],
+  nl: ['Accountnummer', 'Gebruik 1, tenzij je back-up een ander account noemt. Elk nummer herstelt een andere wallet. Voer je 24 woorden in wanneer daarom wordt gevraagd.', 'Voer een geheel getal van 1 tot en met 4294967295 in.'],
+  pt: ['Número da conta', 'Use 1, a menos que seu backup indique outra conta. Cada número restaura uma carteira diferente. Digite suas 24 palavras quando for solicitado.', 'Digite um número inteiro de 1 a 4294967295.'],
+  ru: ['Номер счёта', 'Укажите 1, если в резервной копии не указан другой счёт. Каждый номер восстанавливает другой кошелёк. Введите свои 24 слова, когда появится запрос.', 'Введите целое число от 1 до 4294967295.'],
+  tr: ['Hesap numarası', 'Yedeğinizde başka bir hesap yazmıyorsa 1 kullanın. Her numara farklı bir cüzdanı geri yükler. İstendiğinde 24 kelimenizi girin.', '1 ile 4294967295 arasında bir tam sayı girin.'],
+  vi: ['Số tài khoản', 'Dùng 1 trừ khi bản sao lưu của bạn ghi một tài khoản khác. Mỗi số khôi phục một ví khác nhau. Nhập 24 từ của bạn khi được yêu cầu.', 'Nhập một số nguyên từ 1 đến 4294967295.'],
+  zh: ['账户编号', '除非备份里写明了其他账户，否则请填 1。每个编号会恢复不同的钱包。出现提示时，输入你的 24 个助记词。', '请输入 1 到 4294967295 之间的整数。'],
+  'zh-TW': ['帳戶編號', '除非備份裡寫明了其他帳戶，否則請填 1。每個編號會還原不同的錢包。出現提示時，輸入你的 24 個助記詞。', '請輸入 1 到 4294967295 之間的整數。'],
+};
+
 export function additionalLabels(code: string) {
   const words = translations[code];
   if (!words) return {};
   if (words.length !== keys.length) throw new Error('Incomplete desktop labels for ' + code);
   const [exchanges, independent, social] = exchangeLabels[code]!;
   const [review, pending, resume] = paymentActions[code]!;
+  const [account, accountHelp, accountRange] = restoreAccount[code]!;
   return {
     ...Object.fromEntries(keys.map((key, i) => [key, words[i]!])),
     'Lock on startup': startupLock[code]!,
@@ -97,5 +115,8 @@ export function additionalLabels(code: string) {
     'Search older messages': searchOlder[code]!,
     Exchanges: exchanges, 'Independent exchange': independent, Social: social,
     'Review payment': review, 'Review pending payment': pending, 'Resume payment': resume,
+    'Account number': account,
+    'Use 1 unless your backup lists another account. Each number restores a different wallet. Enter your 24 words when prompted.': accountHelp,
+    'Enter a whole number from 1 to 4294967295.': accountRange,
   };
 }

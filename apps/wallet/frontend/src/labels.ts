@@ -213,6 +213,8 @@ export const labels = [
   'Order ID', 'Signature', 'All time', '7 days', '30 days', 'Saved', 'Finalized',
   'Available balance', 'Payment details', 'Search', 'Filter', 'Oldest first', 'Newest first',
   'Hourly payout', 'Network fee', 'Date', 'Apps', 'Jump to newest',
+  'Account number', 'Use 1 unless your backup lists another account. Each number restores a different wallet. Enter your 24 words when prompted.',
+  'Enter a whole number from 1 to 4294967295.',
   'Balance', 'Hide balance', 'Show balance', 'Tap to see every decimal',
   'Tap for the shorter balance', 'ORN staked', 'Network', 'Validators',
   'Checkpoint', 'Connected', 'Connecting', 'Catching up', 'Offline',
