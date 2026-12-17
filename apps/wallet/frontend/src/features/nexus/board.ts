@@ -18,7 +18,6 @@ export const trackers = {
   daylight: ['Daylight map', 'Sky', 'SunCalc', 'See day and night across the world'],
   heatmap: ['Crypto heatmap', 'Markets', 'CoinLore', 'Market size and price moves across top coins'],
   converter: ['Crypto converter', 'Markets', 'CoinLore', 'Compare crypto and fiat amounts'],
-  village: ['Orienverse Live', 'ORIEN', 'Orienverse', 'A live window into your village'],
   pet: ['My Orien', 'ORIEN', 'Orienverse', 'Check in on your companion'],
   validators: ['Validator health', 'ORIEN', 'Explorer', 'Online validators, stake and checkpoint agreement'],
   activity: ['Network activity', 'ORIEN', 'Explorer', 'Payments by checkpoint and epoch progress'],
