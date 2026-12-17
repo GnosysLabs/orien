@@ -28,6 +28,19 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-17',
     products: ['wallet'],
+    version: '2.0.15',
+    title: 'Orien Wallet 2.0.15 for Windows, Mac, Linux and Android',
+    changes: [
+      'Nexus adds 16 trackers, including Earth Live, a crypto heatmap, My Orien, validator health, RSS, bookmarks and a desktop system monitor. Desktop rows now line up more evenly.',
+      'Weather shows precipitation in 15-minute intervals, hourly forecasts, a seven-day outlook, humidity, wind and UV.',
+      'Browse validators, stake more or unstake on one page. Validators closed to new stakes stay visible when you have ORN staked with them.',
+      'Linked wallets now share their names on Orien Network. Missing names fill in automatically when you sign in with the updated wallet.',
+      'On Mac you can link another saved wallet without switching to it first.',
+    ],
+  },
+  {
+    date: '2026-12-17',
+    products: ['wallet'],
     version: '2.0.14',
     title: 'Orien Wallet 2.0.14 for Windows, Mac, Linux and Android',
     changes: [
