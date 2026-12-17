@@ -206,8 +206,10 @@ export default function ValidatorsPage() {
                 <li>
                   <strong>Connection reset, or connection closed:</strong> the port is reachable, but something cuts the
                   connection. Look for a firewall, proxy or security service in front of the validator that turns
-                  connections away, and make sure orien is up to date with <Code>orien update</Code>. Then ping again
-                  from another network.
+                  connections away, and make sure orien is up to date with <Code>orien update</Code>. A validator that
+                  hangs up only once it’s busy has run out of connections: run it with our service file, which allows
+                  enough open files, and don’t lower <Code>--max-connections</Code>. Then ping again from another
+                  network.
                 </li>
               </ul>
             </div>
@@ -317,7 +319,8 @@ export default function ValidatorsPage() {
               wallets and miners use: after fifteen minutes without an answer its signature is left out of the
               checkpoint, and it earns nothing until it answers again. The others ask it the way a wallet does, and
               miners report in their work shares the validators they could not reach, so one that lets only other
-              validators in is left out too. What it would have earned goes to the validators that were there.
+              validators in, or too few connections for everyone, is left out too: a quarter of the miners failing
+              to reach it is enough. What it would have earned goes to the validators that were there.
               Nothing is burned, and its stake and the coins behind it are untouched.
             </li>
             <li>

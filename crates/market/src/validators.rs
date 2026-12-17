@@ -293,14 +293,18 @@ pub fn checks(seen: &Seen) -> Vec<Check> {
 
     match seen.probe {
         // It answers this server, whose address is a validator's, but the
-        // miners say it does not answer them: it lets in only validators.
+        // miners say it does not answer them: it lets in only validators, or
+        // too few connections for everyone.
         Some(_) if seen.miners.out_of_reach => check(
             "reachable",
             false,
             format!(
-                "Most miners can't reach this validator at {}: {} of {} reports this hour. Open that port to \
-                 everyone, not only the other validators.",
-                operator.address, seen.miners.against, seen.miners.reports
+                "{} of {} miners ({}% of the mining) could not reach this validator at {} this hour. Open that \
+                 port to everyone, and allow enough connections for all of them.",
+                seen.miners.miners_against,
+                seen.miners.miners,
+                seen.miners.against * 100 / seen.miners.reports.max(1),
+                operator.address
             ),
         ),
         Some(_) => check("reachable", true, "Wallets can reach it.".into()),
@@ -654,7 +658,7 @@ mod tests {
             served: 24,
             agreed: 22,
             probe: Some(&probe),
-            miners: MinersSay { reports: 900, against: 3, out_of_reach: false },
+            miners: MinersSay { reports: 900, against: 3, miners: 40, miners_against: 1, out_of_reach: false },
             newest: Some("1.11.0"),
             settled: true,
             named: Some("Aurora"),
@@ -708,10 +712,10 @@ mod tests {
         let silent: &'static Probe = Box::leak(Box::new(Probe { release: None }));
         assert_eq!(with(&|seen| seen.probe = Some(silent)), ["current"]);
         // It answers this server, but most miners say it does not answer them.
-        let shut = MinersSay { reports: 900, against: 700, out_of_reach: true };
+        let shut = MinersSay { reports: 900, against: 340, miners: 85, miners_against: 61, out_of_reach: true };
         assert_eq!(with(&|seen| seen.miners = shut), ["reachable"]);
         let found = checks(&Seen { member: Some(&member), probe: Some(&probe), named: Some("Aurora"), miners: shut, ..seen(leaked) });
-        assert!(found[0].says.contains("Most miners can't reach") && found[0].says.contains("700 of 900"), "{}", found[0].says);
+        assert!(found[0].says.starts_with("61 of 85 miners (37% of the mining) could not reach"), "{}", found[0].says);
 
         let full: &'static Operator = Box::leak(Box::new(Operator { delegated: 200_000 * COIN, ..healthy.clone() }));
         assert_eq!(with(&|seen| seen.operator = full), ["room"]);

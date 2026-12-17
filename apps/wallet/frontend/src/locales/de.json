@@ -153,6 +153,7 @@
   "Its commission rises to {0}% in about an hour": "Die Provision steigt in etwa einer Stunde auf {0} %",
   "Rises to {0}% in about an hour": "Steigt in etwa einer Stunde auf {0} %",
   "Check the port and firewall for {0}.": "Prüfe Port und Firewall für {0}.",
+  "{0} of {1} miners ({2}% of the mining) could not reach {3} this hour. Open that port to everyone, and allow enough connections for all of them.": "{0} von {1} Minern ({2} % des Minings) konnten {3} in dieser Stunde nicht erreichen. Öffne diesen Port für alle und erlaube genug Verbindungen für alle.",
   "It has not been one of the validators in the last day.": "In den letzten 24 Stunden war er kein Validator.",
   "New validator. It has served at {0} of the {1} checkpoints needed to assess reliability.": "Neuer Validator. Für die Bewertung der Zuverlässigkeit hat er an {0} von {1} nötigen Checkpoints teilgenommen.",
   "It agreed on {0} of the last {1} checkpoints. It is often offline or behind.": "Er hat nur {0} der letzten {1} Checkpoints bestätigt. Er ist oft offline oder im Rückstand.",

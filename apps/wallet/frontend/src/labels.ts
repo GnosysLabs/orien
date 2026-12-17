@@ -44,6 +44,7 @@ export const labels = [
   'Its commission rises to {0}% in about an hour',
   'Rises to {0}% in about an hour',
   'Check the port and firewall for {0}.',
+  '{0} of {1} miners ({2}% of the mining) could not reach {3} this hour. Open that port to everyone, and allow enough connections for all of them.',
   'It has not been one of the validators in the last day.',
   'New validator. It has served at {0} of the {1} checkpoints needed to assess reliability.',
   'It agreed on {0} of the last {1} checkpoints. It is often offline or behind.',

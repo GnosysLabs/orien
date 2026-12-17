@@ -167,6 +167,10 @@ pub struct MinersSay {
     /// the miner could not reach it.
     pub reports: u64,
     pub against: u64,
+    /// Accounts others mined with that count as miners, and of those, how
+    /// many could not reach it in most of their reports.
+    pub miners: u64,
+    pub miners_against: u64,
     /// Whether that is enough for validators to count it out of reach.
     pub out_of_reach: bool,
 }
@@ -242,9 +246,9 @@ pub struct Network {
     launch_seats: Vec<orien_ledger::Member>,
     /// Worked out once per epoch: the snapshot only changes at a checkpoint.
     tokenomics: Mutex<Option<Tokenomics>>,
-    /// This hour's shares read so far, as far as the last one, and what
-    /// their miners report: the epoch they are for.
-    reports: Mutex<Option<(u64, Option<orien_ledger::close::Share>, orien_net::reach::Tally)>>,
+    /// What the miners report in the hour's shares, as last read in full:
+    /// the epoch they are for.
+    reports: Mutex<Option<(u64, orien_net::reach::Tally)>>,
 }
 
 impl Network {
@@ -406,31 +410,44 @@ impl Payments for Network {
         self.client.follow();
         let committee = self.client.committee();
         let epoch = committee.epoch();
-        let mut reports = self.reports.lock().unwrap();
-        if reports.as_ref().is_none_or(|(known, ..)| *known != epoch) {
-            *reports = Some((epoch, None, orien_net::reach::Tally::default()));
-        }
-        let (_, after, tally) = reports.as_mut().expect("set above");
-        // Validators hold nearly the same shares: the first that answers
-        // will do. Read on from the last share read, a few pages at most.
+        // Validators hold nearly the same shares: the first that hands over
+        // all of them will do. All of them, every time: a validator keeps
+        // its shares in order of account and nonce, not as they arrived, so
+        // new ones land anywhere in it and reading on from the last one
+        // read missed most of them. At most once a minute (the directory's
+        // `FRESH`), a few pages of 20,000.
         let wait = std::time::Duration::from_secs(10);
+        let mut read = None;
         'asking: for member in committee.members() {
-            for _ in 0..8 {
-                let request = Request::Shares { epoch, after: *after, max: 20_000 };
+            let (mut tally, mut after) = (orien_net::reach::Tally::default(), None);
+            for _ in 0..16 {
+                let request = Request::Shares { epoch, after, max: 20_000 };
                 let Ok(Response::Shares { epoch: theirs, shares }) = orien_net::client::rpc(&member.address, &request, wait)
                 else {
                     continue 'asking;
                 };
-                if theirs != epoch || shares.is_empty() {
-                    break 'asking;
+                if theirs != epoch {
+                    continue 'asking;
+                }
+                if shares.is_empty() {
+                    break;
                 }
                 for share in &shares {
                     tally.add(&share.account, share.nonce);
                 }
-                *after = shares.last().copied();
+                after = shares.last().copied();
             }
+            read = Some(tally);
             break;
         }
+        let mut reports = self.reports.lock().unwrap();
+        match read {
+            Some(tally) => *reports = Some((epoch, tally)),
+            // Nobody answered: what was read last this hour stands.
+            None if reports.as_ref().is_some_and(|(known, _)| *known == epoch) => {}
+            None => *reports = Some((epoch, orien_net::reach::Tally::default())),
+        }
+        let (_, tally) = reports.as_ref().expect("set above");
         committee
             .members()
             .iter()
@@ -438,8 +455,9 @@ impl Payments for Network {
             .filter_map(|(place, member)| Some((place as u16, member.account?)))
             .map(|(place, account)| {
                 let (_, reports, against) = tally.of(place, &account);
+                let (miners, miners_against) = tally.miners(place, &account);
                 let out_of_reach = tally.out_of_reach(place, &account, LEAST_REPORTS);
-                (account, MinersSay { reports, against, out_of_reach })
+                (account, MinersSay { reports, against, miners, miners_against, out_of_reach })
             })
             .collect()
     }

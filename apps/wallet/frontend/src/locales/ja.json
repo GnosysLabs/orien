@@ -153,6 +153,7 @@
   "Its commission rises to {0}% in about an hour": "約1時間後に手数料率が {0}% に上がります",
   "Rises to {0}% in about an hour": "約1時間後に {0}% に上がります",
   "Check the port and firewall for {0}.": "{0} のポートとファイアウォールを確認してください。",
+  "{0} of {1} miners ({2}% of the mining) could not reach {3} this hour. Open that port to everyone, and allow enough connections for all of them.": "この1時間で、{1} 人中 {0} 人のマイナー（マイニングの {2}%）が {3} に接続できませんでした。そのポートを全員に開放し、全員分の接続数を許可してください。",
   "It has not been one of the validators in the last day.": "過去24時間、バリデーターに選ばれていません。",
   "New validator. It has served at {0} of the {1} checkpoints needed to assess reliability.": "新しいバリデーターです。信頼性の評価に必要なチェックポイント {1} 回のうち {0} 回に参加しました。",
   "It agreed on {0} of the last {1} checkpoints. It is often offline or behind.": "直近 {1} 回のチェックポイントのうち合意したのは {0} 回です。オフラインや遅延が多くなっています。",
