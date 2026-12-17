@@ -6779,7 +6779,6 @@
       <div class="topline"><button class="back" data-back aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>Staking</h2></div>
       <div class="problem" id="sk-problem" hidden></div>
       <div class="sk-figs"><div><span>Staked</span><b id="sk-total" data-no-i18n>—</b></div><div><span>Coming back</span><b id="sk-coming" data-no-i18n>—</b></div><div><span>Earned</span><b id="sk-earned" data-no-i18n>—</b></div></div>
-      <div class="sk-head" id="sk-manage" hidden><b>Your validator</b><button class="pill" data-sk-own>Manage</button></div>
       <div id="sk-own" hidden tabindex="-1">
         <div class="sk-head"><b>Your validator</b><button class="pill" id="sk-own-done">Done</button></div>
         <div class="sk-figs five"><div><span>Your stake</span><b id="sk-own-stake" data-no-i18n>—</b></div><div><span>Staked behind you</span><b id="sk-own-behind" data-no-i18n>—</b></div><div><span>Backers</span><b id="sk-own-backers" data-no-i18n>—</b></div><div><span>Room left</span><b id="sk-own-room" data-no-i18n>—</b></div><div><span>Earned</span><b id="sk-own-earned" data-no-i18n>—</b></div></div>
@@ -24553,7 +24552,6 @@
   function skManage() {
     if (!sk.now?.own || $("staking").hidden) return;
     $("sk-own").hidden = false;
-    $("sk-manage").hidden = true;
     $("sk-own").focus();
     $("sk-own").scrollIntoView({ block: "start" });
     skLoadPage();
@@ -24598,7 +24596,6 @@
     $("sk-returning-box").hidden = !n?.returning.length;
     $("sk-mine-note").hidden = !n || !(n.behind.length || n.returning.length || n.own_stake);
     if (!n?.own) $("sk-own").hidden = true;
-    $("sk-manage").hidden = !n?.own || !!n.own_stake || !$("sk-own").hidden;
     if (!n) {
       $("sk-intro").hidden = true;
       box.innerHTML = $("sk-problem").hidden ? '<div class="empty">Loading…</div>' : "";
@@ -24606,15 +24603,16 @@
     }
     skPaintOwn();
     // Keep current positions first, including ones missing from the directory.
-    const operator = n.own_stake?.validator;
-    const ownListed = operator && skListed(operator);
+    const operator = n.address;
+    const ownListed = skListed(operator);
+    const ownFresh = n.own_stake ? skFresh(n.own_stake) : "";
     const manage = n.own ? '<button class="pill" data-sk-own>Manage</button>' : "";
     const mine = ownListed
-      ? skCard(ownListed, { yours: true, amount: n.own_stake.amount, fresh: skFresh(n.own_stake), acts: manage })
-      : operator ? `<div class="sk-card off">
+      ? skCard(ownListed, { yours: true, amount: n.own_stake?.amount, fresh: ownFresh, acts: manage })
+      : n.own_stake || n.own ? `<div class="sk-card">
         <div class="sk-who">${skFace(operator)}<div class="sk-name"><b data-no-i18n>${esc(skWho(operator).name)}</b><small>Your validator</small></div>
-          <div class="sk-amt"><b data-no-i18n>${esc(skBrief(n.own_stake.amount))}</b><small>ORN</small></div></div>
-        ${skFresh(n.own_stake)}
+          <div class="sk-amt"><b data-no-i18n>${esc(skBrief(n.own_stake?.amount ?? n.own.own))}</b><small>ORN</small></div></div>
+        ${ownFresh}
         ${manage ? `<div class="sk-acts">${manage}</div>` : ""}
       </div>` : "";
     const held = n.behind.map((b) => {
@@ -24666,7 +24664,7 @@
     const earned = o.amount || o.yours ? skEarned(v.account) : 0n;
     // On your own validator, what you have there is your own stake.
     const amount = o.yours ? o.amount || (BigInt(v.own_stake || "0") > 0n ? skShow(BigInt(v.own_stake)) : null) : o.amount;
-    return `<div class="sk-card${v.stakeable ? "" : " off"}">
+    return `<div class="sk-card${o.yours || v.stakeable ? "" : " off"}">
         <div class="sk-who big">${skFace(v.account)}<div class="sk-name${sk.more.has(v.account) ? " open" : ""}"><b data-no-i18n>${esc(who.name)}</b><small data-no-i18n>${esc(who.bio || (who.named ? short(v.account) : ""))}</small>${who.bio ? `<button class="sk-more" type="button" data-sk-more="${v.account}" hidden>${sk.more.has(v.account) ? "Show less" : "Show more"}</button>` : ""}</div>${o.yours ? '<span class="sk-tag">Yours</span>' : ""}</div>
         <div class="sk-nums"><span><span>Commission</span>${v.commission_set === false ? "<b>Not set</b>" : `<b data-no-i18n>${esc(v.commission_percent)}%</b>`}</span><span><span>Staked</span><b data-no-i18n>${esc(skBrief(skShow(size)))}</b></span><span><span>Backers</span><b data-no-i18n>${Number(v.backers) || 0}</b></span>${amount ? `<span><span>${o.yours ? "Your stake" : "You"}</span><b data-no-i18n>${esc(skBrief(amount))}</b></span>` : ""}${earned > 0n ? `<span><span>Earned</span><b data-no-i18n>${esc(skBrief(skShow(earned)))}</b></span>` : ""}${who.operator ? `<span><span>Run by</span><b data-no-i18n>${esc(who.operator)}</b></span>` : ""}${skWeb(who)}</div>
         ${o.fresh || ""}

@@ -95,19 +95,22 @@ impl Fresh {
         }
     }
 
-    /// The wallet's own account with this hour's orders in it.
-    fn apply_to_account(&self, account: &mut Account) {
+    /// A newly funded wallet can already have a certified stake even if
+    /// it didn't exist at the last checkpoint. Replay its orders from zero.
+    fn own_position(&self, account: Option<&Account>) -> (u64, u64) {
+        let (mut staked, mut unstaking) = account.map_or((0, 0), |a| (a.staked, a.unstaking));
         for order in &self.orders {
             match order.kind {
-                Kind::Stake { .. } => account.staked = account.staked.saturating_add(order.amount),
+                Kind::Stake { .. } => staked = staked.saturating_add(order.amount),
                 Kind::Unstake => {
-                    let amount = order.amount.min(account.staked);
-                    account.staked -= amount;
-                    account.unstaking = account.unstaking.saturating_add(amount);
+                    let amount = order.amount.min(staked);
+                    staked -= amount;
+                    unstaking = unstaking.saturating_add(amount);
                 }
                 _ => {}
             }
         }
+        (staked, unstaking)
     }
 }
 
@@ -303,13 +306,9 @@ pub fn now(client: &Client, address: &AccountId, genesis: &str) -> Result<Stakin
     let mut record = client.proven_delegations(address).unwrap_or_default();
     // The wallet's own stake as a validator lives on its account, beside
     // what it has behind others, and so does what it has unstaked.
-    let mut account = client.proven(address);
+    let account = client.proven(address);
     let fresh = fresh(client, address, account.as_ref().map_or(0, |account| account.seq), None);
     fresh.apply_to(&mut record);
-    // An account the checkpoint didn't hold yet has no stake of its own.
-    if let Some(account) = account.as_mut() {
-        fresh.apply_to_account(account);
-    }
     let seconds = parsed.epoch_seconds.max(1);
     let operators = listed.as_ref().map(|listed| listed.operators.as_slice()).unwrap_or_default();
     let fee = money::fees(genesis).on(&Kind::Delegate, 0);
@@ -317,12 +316,12 @@ pub fn now(client: &Client, address: &AccountId, genesis: &str) -> Result<Stakin
     let mut returning: Vec<(u64, AccountId, u64)> = record.releases.clone();
     // Released this hour: dated by the checkpoint that closes it.
     returning.extend(record.leaving.iter().map(|(operator, amount)| (epoch.saturating_add(parsed.unstake_epochs), *operator, *amount)));
-    let own_staked = account.as_ref().map_or(0, |account| account.staked);
+    let (own_staked, unstaking) = fresh.own_position(account.as_ref());
     if let Some(account) = &account {
         returning.extend(account.releases.iter().map(|(until, amount)| (*until, *address, *amount)));
-        if account.unstaking > 0 {
-            returning.push((epoch.saturating_add(parsed.unstake_epochs), *address, account.unstaking));
-        }
+    }
+    if unstaking > 0 {
+        returning.push((epoch.saturating_add(parsed.unstake_epochs), *address, unstaking));
     }
     returning.sort();
     let coming: u128 = returning.iter().map(|(_, _, amount)| *amount as u128).sum();
@@ -531,6 +530,30 @@ mod tests {
         assert_eq!(record.leaving, vec![(id(3), 300)]);
         assert_eq!(fresh.added(), 500);
         assert_eq!(new_part(&fresh.behind, &id(2)).as_deref(), Some("0.0000005"));
+    }
+
+    #[test]
+    fn a_new_wallet_shows_its_first_stake_before_the_checkpoint() {
+        let tree = orien_crypto::keytree::KeyTree::generate([1; 32], 2);
+        let validator = orien_ledger::Validator { root: tree.root(), height: 2, address: "example.org:7100".into() };
+        let proof = orien_ledger::sign_stake_proof(&tree, &id(2), &id(1), &validator.address);
+        let amount = 10_000 * orien_ledger::COIN;
+        let stake = orien_ledger::Order {
+            kind: Kind::Stake { validator, proof },
+            from: id(1),
+            seq: 0,
+            to: id(1),
+            amount,
+            max_fee: 1000,
+            next_key: id(3),
+            spare: id(4),
+        };
+        let mut fresh = Fresh::default();
+        assert_eq!(fresh.own_position(None), (0, 0));
+        fresh.orders.push(stake.clone());
+        assert_eq!(fresh.own_position(None), (amount, 0));
+        fresh.orders.push(orien_ledger::Order { kind: Kind::Unstake, amount: 1, seq: 1, ..stake });
+        assert_eq!(fresh.own_position(None), (amount - 1, 1));
     }
 
     #[test]

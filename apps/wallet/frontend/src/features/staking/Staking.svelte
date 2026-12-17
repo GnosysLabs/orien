@@ -38,6 +38,8 @@
   }
   let ask = $state.raw<Ask>();
   const now = $derived(session.now);
+  // Ownership is independent of whether other wallets can delegate.
+  const hasOwn = $derived(!!now && !!(now.own_stake || now.own || session.listed(now.address)));
 
   export function refresh() { void session.load(); }
   export function keyboard(event: KeyboardEvent) {
@@ -90,23 +92,18 @@
           </div>
           <Own {session} {picture} commission={() => ask = { action: 'commission' }}/>
         </section>
-      {:else if now.own && !now.own_stake}
-        <div class="manage">
-          <h2>{t('Your validator')}</h2>
-          <button class="action" onclick={manage}>{t('Manage')}</button>
-        </div>
       {/if}
-      {#if !now.own_stake && !now.behind.length && accounts.length}
+      {#if !hasOwn && !now.behind.length && accounts.length}
         <p class="lede">{t("Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.")}</p>
       {/if}
       {#if session.dirProblem && !session.dir}
         <p class="problem" role="alert">{t("Validators can't be checked right now, so nothing new can be staked. Try again in a moment.")}</p>
       {/if}
-      {#if now.own_stake || accounts.length}
+      {#if hasOwn || accounts.length}
         <div class="cards">
-          {#if now.own_stake}
-            <Card {session} {picture} {message} {profile} {explore} account={now.own_stake.validator} amount={now.own_stake.amount}
-              fresh={now.own_stake.fresh} yours openLink={launch ? openLink : undefined} own={now.own && !managing ? manage : undefined}/>
+          {#if hasOwn}
+            <Card {session} {picture} {message} {profile} {explore} account={now.address} amount={now.own_stake?.amount}
+              fresh={now.own_stake?.fresh} yours openLink={launch ? openLink : undefined} own={now.own && !managing ? manage : undefined}/>
           {/if}
           {#each accounts as account (account)}
             {@const held = session.behind(account)}

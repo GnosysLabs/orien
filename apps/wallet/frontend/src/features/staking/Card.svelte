@@ -52,7 +52,7 @@
   $effect(() => { who.bio; if (words && !open) tall = words.scrollHeight > words.clientHeight + 1; });
 </script>
 
-<article class:off={!!session.dir && !listed?.stakeable}>
+<article class:off={!yours && !!session.dir && !listed?.stakeable}>
   <div class="who">
     <div class="face">
       {#if waiting}<Skeleton width={phone ? '52px' : '74px'} height={phone ? '52px' : '74px'} round/>
@@ -65,6 +65,7 @@
       {/if}
     </div>
     <div class="name">
+      {#if yours}<small>{t('Your validator')}</small>{/if}
       {#if waiting}
         <div class="bones" role="status" aria-label={t('Loading…')}><Skeleton width="55%" height="16px"/><Skeleton width="85%" height="12px"/></div>
       {:else}
