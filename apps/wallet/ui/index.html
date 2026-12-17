@@ -16853,6 +16853,7 @@
     try { await invoke("board_sign_out"); } catch {}
     if (phone) invoke("push_sync").catch(() => {});
     board.me = null;
+    syncInboxOwner();
     inbox.pet = inbox.petOwner = null;
     inbox.petRead = 0;
     rySignedOut();
@@ -19570,7 +19571,6 @@
       with_picture: seller.picture || l.seller_picture, buying: true, blocked: false };
     chat.messages = []; chat.me = null;
     $("ch-askbox").hidden = true; $("ch-menu").hidden = true; $("ch-problem").hidden = true;
-    await picReady(chat.conv.with_picture);
     paintChat(true);
     show("chat");
     $("ch-text").focus();
@@ -19591,7 +19591,23 @@
   };
 
   // The list of conversations, newest first.
-  const inbox = { items: [], pet: null, petOwner: null, petRequest: 0, petRead: 0 };
+  const inbox = { items: [], viewer: null, loaded: false, pending: null, pet: null, petOwner: null, petRequest: 0, petRead: 0 };
+  // Only reuse previews for the account that loaded them.
+  function syncInboxOwner() {
+    const viewer = board.me?.id ?? null;
+    if (viewer !== inbox.viewer) {
+      inbox.viewer = viewer;
+      inbox.items = [];
+      inbox.loaded = false;
+      inbox.pending = null;
+      grp.list = [];
+      grp.listRequest = null;
+      grp.off = false;
+      chatCache.clear();
+      $("ib-problem").hidden = true;
+    }
+    return viewer;
+  }
   function petUnread() {
     if (!board.me || inbox.petOwner !== board.me.id || !inbox.pet?.unread) return false;
     if (document.querySelector(".v1-addon-host .pet-host")) return false;
@@ -19696,7 +19712,7 @@
     panel: null, picked: [], found: [], ask: 0, timer: 0, leaveArmed: false, memberArmed: null, busy: false };
   const grpLast = (m) => !m ? "" : m.kind === "gif" ? "Sent a GIF" : m.kind === "photo" ? "Sent a photo" : m.kind === "deleted" ? "This message was deleted" : m.body || "";
   function paintInbox() {
-    const signedIn = !!board.me;
+    const signedIn = !!syncInboxOwner();
     $("ib-new").hidden = !signedIn || grp.off;
     const rows = inbox.items.map((c) => {
           const last = c.last ? (c.last.kind === "request" ? "Payment request" : c.last.kind === "paid" ? "Marked as paid" : c.last.kind === "envelope" ? "Sent a red envelope" : c.last.kind === "gif" ? "Sent a GIF" : dmBody(c.last)) : "";
@@ -19711,7 +19727,7 @@
     const all = inbox.items.map((c, i) => [c.updated, rows[i]]).concat(grp.list.map((g) => [g.updated, grpRow(g)])).sort((a, b) => b[0] - a[0]);
     $("ib-list").innerHTML = `<div class="list">${roomRow()}${petRow()}${villageRow()}${all.map((r) => r[1]).join("")}</div>`
       + (!signedIn ? '<div class="ib-signin">Sign in to Orien Network to see your own messages and to chat.<button class="pill pearl" id="ib-signin">Sign in</button></div>'
-        : inbox.items.length || grp.list.length || (inbox.petOwner === board.me.id && inbox.pet?.name) ? "" : !inbox.loaded ? '<div class="empty">Loading…</div>' : '<div class="empty">No messages of your own yet. To write to someone, open their profile and tap Message.</div>');
+        : inbox.items.length || grp.list.length || (inbox.petOwner === board.me.id && inbox.pet?.name) || !$("ib-problem").hidden ? "" : !inbox.loaded ? '<div class="empty">Loading…</div>' : '<div class="empty">No messages of your own yet. To write to someone, open their profile and tap Message.</div>');
     inboxTranslate();
   }
   // Each row's last message in the reader's language too, as it reads in
@@ -19758,19 +19774,38 @@
     } finally { inboxTranslating = false; }
     if (got && !$("inbox").hidden) paintInbox();
   }
-  async function loadInbox() {
-    roomPeek();
-    if (!board.me) { inbox.items = []; inbox.pet = null; inbox.petOwner = null; paintInbox(); return; }
+  function loadInbox() {
+    const viewer = syncInboxOwner();
+    if (inbox.pending) return inbox.pending.done;
+    void roomPeek();
+    if (!viewer) { inbox.pet = null; inbox.petOwner = null; paintInbox(); return; }
     void petPreview();
-    try { [inbox.items] = await Promise.all([mk("GET", "/conversations").then((a) => a.conversations || []), grpLoadList()]); $("ib-problem").hidden = true; }
-    catch (e) { problem("ib-problem", mkProblem(e)); }
-    inbox.loaded = true;
-    paintInbox();
-    preloadChats(inbox.items);
+    const request = inbox.pending = {};
+    const current = () => inbox.pending === request && board.me?.id === viewer;
+    // Render either list as soon as it arrives. Only declare an empty inbox
+    // after both have finished. A second open shares the same requests.
+    let remaining = 2;
+    function arrived() {
+      if (inbox.pending !== request) return;
+      if (board.me?.id !== viewer) { syncInboxOwner(); return; }
+      remaining--;
+      if (!remaining) { inbox.loaded = true; inbox.pending = null; }
+      paintInbox();
+    }
+    const direct = mk("GET", "/conversations").then(a => {
+      if (!current()) return;
+      inbox.items = a.conversations || [];
+      $("ib-problem").hidden = true;
+      void preloadChats(inbox.items);
+    }, e => {
+      if (current()) problem("ib-problem", mkProblem(e));
+    });
+    request.done = Promise.all([direct.finally(arrived), grpLoadList().finally(arrived)]);
+    return request.done;
   }
   async function openInbox() {
     show("inbox");
-    if (!inbox.items.length) $("ib-list").innerHTML = '<div class="empty">Loading…</div>';
+    paintInbox();
     await loadInbox();
   }
   // Messages stands on its own: its own button on the home screen.
@@ -19793,9 +19828,11 @@
   let messageAfterSignin = null;
   async function messagePerson(person, from) {
     if (!board.me) { messageAfterSignin = { person, from }; signinReturn = "message-person"; resetSignin(); show("board-signin"); return; }
+    const viewer = syncInboxOwner();
     const same = (c) => c.listing == null && (person.id ? c.with === person.id : c.with_name.toLowerCase() === person.name.toLowerCase());
     let found = inbox.items.find(same);
     if (!found) try { found = ((await mk("GET", "/conversations")).conversations || []).find(same); } catch {}
+    if (board.me?.id !== viewer) return;
     if (found) return openChat(found.id, from);
     leaveRoom();
     chat.id = null; chat.from = from; chat.paying = null; chat.blockArmed = false; chat.key = null;
@@ -19804,7 +19841,6 @@
     chat.conv = { listing: null, listing_title: null, with: person.id, with_name: person.name, with_picture: person.picture, buying: false, blocked: false };
     chat.messages = []; chat.me = null;
     $("ch-askbox").hidden = true; $("ch-menu").hidden = true; $("ch-problem").hidden = true;
-    await picReady(chat.conv.with_picture);
     paintChat(true);
     show("chat");
     $("ch-text").focus();
@@ -19840,7 +19876,7 @@
   });
 
   // One conversation.
-  const chat = { id: null, from: "inbox", conv: null, messages: [], me: null, paying: null, blockArmed: false,
+  const chat = { id: null, from: "inbox", conv: null, messages: [], dmStart: null, me: null, paying: null, blockArmed: false,
     // Messages in the reader's language, as in the group chat (by language,
     // then message id), your own messages too. `trOff`:
     // conversations where one of the two turned translation off.
@@ -19856,7 +19892,7 @@
     if (!translateOn || !board.me || !id || chat.room || chat.ai || chat.trBusy || chat.trOff.has(id)) return;
     translateSync();
     const kept = chat.tr[lang] || (chat.tr[lang] = {}), tried = chat.trTried[lang] || (chat.trTried[lang] = {});
-    const ids = chat.messages.filter((m) => m.kind === "text" && m.body && !(m.id in kept) && !(Date.now() - (tried[m.id] || 0) < 60000))
+    const ids = chat.messages.slice(chat.dmStart).filter((m) => m.kind === "text" && m.body && !(m.id in kept) && !(Date.now() - (tried[m.id] || 0) < 60000))
       .map((m) => m.id).reverse().slice(0, 25);
     if (!ids.length) return;
     chat.trBusy = true;
@@ -19894,16 +19930,21 @@
     growText();
     requestAnimationFrame(growText);
   }
-  // Conversations as last loaded, so one opens complete at once (as
-  // messaging apps do) while anything new comes in behind it. Recent ones
-  // are loaded ahead, quietly, when the inbox is.
+  // Keep the full reply in memory for quotes and payment requests. Build
+  // rows and fetch media only for the part the reader has opened.
+  const DM_PAGE = 60;
+  const chatDay = new Intl.DateTimeFormat([], { weekday: "long", month: "short", day: "numeric" });
+  const chatTime = new Intl.DateTimeFormat([], { hour: "numeric", minute: "2-digit" });
   const chatCache = new Map();
   const chatKey = (a) => JSON.stringify([a.conversation, !!a.typing, (a.messages || []).map((m) => [m.id, m.kind, m.body, m.edited, m.link && m.link.url, envKey(m.envelope), m.reactions, m.reply_to && [m.reply_to.id, m.reply_to.body]])]);
   // Loading ahead peeks: the conversation stays unread until it's opened.
   async function fetchChat(id, peek) {
+    const viewer = board.me?.id;
     const answer = await mk("GET", `/conversations/${id}${peek ? "?peek=1" : ""}`);
-    chatCache.set(id, answer);
-    await picReady(answer.conversation && answer.conversation.with_picture);
+    if (!viewer || viewer !== board.me?.id || answer.me !== viewer || answer.conversation?.id !== id) return;
+    // The avatar fills itself in via picImg. A late peek must not overwrite
+    // a newer copy from a chat the reader has already opened.
+    if (!peek || !chatCache.has(id)) chatCache.set(id, answer);
     return answer;
   }
   let preloadingChats = false;
@@ -19922,9 +19963,11 @@
     } finally { preloadingChats = false; }
   }
   async function openChat(id, from) {
+    const viewer = syncInboxOwner();
     logPinned = true;
     leaveRoom();
     swapDraft(`c${id}`);
+    chat.dmStart = null;
     chat.fromNotice = false;
     chat.id = id; chat.from = from || "inbox"; chat.paying = null; chat.blockArmed = false; chat.draft = null; chat.direct = null; chat.reply = null;
     // Opened: no longer unread in the list beside it.
@@ -19932,7 +19975,7 @@
     if (listed) listed.unread = false;
     $("ch-askbox").hidden = true; $("ch-menu").hidden = true; $("ch-problem").hidden = true;
     const kept = chatCache.get(id);
-    if (kept) {
+    if (kept && kept.me === viewer) {
       chat.conv = kept.conversation; chat.messages = kept.messages || []; chat.me = kept.me; chat.key = chatKey(kept); chat.typing = false;
       paintChat(true);
       show("chat");
@@ -19940,10 +19983,15 @@
       refreshChat(false);
       return;
     }
-    // Not loaded yet: one spinner, then the whole chat at once.
+    // An error opening this chat must never reveal the previous chat.
+    chat.conv = chat.key = null;
+    chat.messages = [];
+    $("ch-who").textContent = $("ch-log").textContent = "";
+    for (const name of ["ch-compose", "ch-about", "ch-ask", "ch-more", "ch-blocked", "ch-env"]) $(name).hidden = true;
     $("chat").classList.add("loading");
     show("chat");
     await refreshChat(true);
+    if (chat.id !== id || board.me?.id !== viewer) return;
     $("chat").classList.remove("loading");
     $("ch-text").focus();
   }
@@ -19953,8 +20001,8 @@
     const id = chat.id;
     let answer;
     try { answer = await fetchChat(id); }
-    catch (e) { if (force) problem("ch-problem", mkProblem(e)); return; }
-    if (chat.id !== id) return;
+    catch (e) { if (force && chat.id === id) problem("ch-problem", mkProblem(e)); return; }
+    if (!answer || chat.id !== id || answer.me !== board.me?.id) return;
     const key = chatKey(answer);
     const changed = force || key !== chat.key;
     chat.key = key;
@@ -20020,17 +20068,21 @@
     $("rm-reply").hidden = !chat.reply;
     dmAttachPaint();
     $("ch-text").placeholder = `Write to ${c.with_name}`;
+    const tail = Math.max(0, chat.messages.length - DM_PAGE);
+    // Keep the start fixed as replies arrive so the reader never loses a
+    // visible row. A shorter history can move the start back toward zero.
+    chat.dmStart = Math.min(chat.dmStart ?? tail, tail);
     const paidAmounts = chat.messages.filter((m) => m.kind === "paid");
     let day = "";
     const blocks = [];
-    for (const m of chat.messages) {
+    for (const m of chat.messages.slice(chat.dmStart)) {
       let html = "";
-      const d = new Date(m.created * 1000).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
+      const d = chatDay.format(m.created * 1000);
       if (d !== day) { blocks.push([`day:${d}`, `<div class="ch-day">${esc(d)}</div>`]); day = d; }
       const mine = m.sender === chat.me;
       const look = mine ? lookFor(cm.you || board.me) : lookFor({ id: m.sender, name: c.with_name });
       const skin = lookBubble(look);
-      const at = new Date(m.created * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      const at = chatTime.format(m.created * 1000);
       // Not a GIF's own url we trust: it shows as words.
       const plain = !["request", "envelope", "paid", "photo"].includes(m.kind) && !(m.kind === "gif" && m.gif && fromKlipy(m.gif.url));
       if (m.kind === "request") {
@@ -20074,6 +20126,18 @@
     if (pw) pw.focus();
     dmTranslate();
   }
+  function dmOlder(through) {
+    if (!chat.dmStart || !chat.conv || chat.room || chat.grp || chat.ai) return;
+    const log = $("ch-log"), below = log.scrollHeight - log.scrollTop;
+    const start = Math.max(0, chat.dmStart - DM_PAGE);
+    chat.dmStart = through == null ? start : Math.min(start, through);
+    paintChat(false);
+    positionChatLog(log, log.scrollHeight - below);
+  }
+  $("ch-log").addEventListener("scroll", () => {
+    const log = $("ch-log");
+    if (log.clientHeight && log.scrollTop < 300) dmOlder();
+  }, { passive: true });
   // Leaving a conversation takes it off the trail first, so the screen it
   // goes back to never leads back into it (a chat opened from a
   // notification goes back to Messages, whose Back then goes Home).
@@ -20089,6 +20153,7 @@
       await mk("POST", `/conversations/${chat.id}/delete`, {});
       $("ch-menu").hidden = true;
       drafts.delete(`c${chat.id}`); chatCache.delete(chat.id);
+      inbox.pending = null;
       inbox.items = inbox.items.filter((x) => x.id !== chat.id);
       chat.id = null; draftKey = null;
       feel("success");
@@ -20297,6 +20362,8 @@
     const t = e.target.closest("[data-dm-pick],[data-dm-react],[data-dm-reply],[data-dm-jump],[data-dm-edit],[data-dm-del]");
     if (!t) return false;
     if (t.dataset.dmJump) {
+      const index = chat.messages.findIndex(m => m.id === Number(t.dataset.dmJump));
+      if (index >= 0 && index < chat.dmStart) dmOlder(index);
       const row = $("ch-log").querySelector(`[data-dm="${t.dataset.dmJump}"]`);
       if (row) { row.scrollIntoView({ block: "center", behavior: "smooth" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1200); }
       return true;
@@ -20744,6 +20811,7 @@
     return matches;
   }
   function leaveRoom() {
+    $("chat").classList.remove("loading");
     resetChatSearch();
     if (chat.grp) grpLeaveMode();
     if (chat.ai) { chat.ai = false; $("chat").classList.remove("ai"); }
@@ -20754,17 +20822,11 @@
     hereClose();
     mention.open = false; room.botWait = null;
   }
-  // Who you are here: signed in, and whether a wallet of yours is verified.
-  async function roomWho() {
-    if (!board.me) { room.you = null; return; }
-    if (room.you) return;
-    try { const b = await cmCall("GET", "/board"); room.you = b.you ? { ...b.you, id: board.me.id } : null; } catch {}
-  }
   // Every answer says who you are here and what the room allows.
   function roomTake(a) {
     if ("you" in a) {
       const was = JSON.stringify(room.you);
-      room.you = board.me ? a.you || null : null;
+      room.you = board.me && a.you?.id === board.me.id ? a.you : null;
       if (JSON.stringify(room.you) !== was && chat.room) roomGate();
     }
     if (a.reactions && a.reactions.length) room.reactions = a.reactions;
@@ -21219,10 +21281,13 @@
     $("ch-who").innerHTML = `<span class="avatar rm-icon">${ROOM_ICON}</span><div class="mw0"><b>Orien Group Chat</b><small id="rm-sub">Everyone on Orien Network</small></div>`;
     $("ch-text").placeholder = "Message everyone";
     room.key = "";
-    if (room.msgs.length) { roomPaint(true); show("chat"); $("ch-log").scrollTop = $("ch-log").scrollHeight; roomGate(); roomWho().then(roomGate); roomPoll(); envOpenFetch(true); return; }
+    // The room response includes the viewer and posting permissions.
+    if (room.you?.id !== board.me?.id) room.you = null;
+    if (room.msgs.length) { roomPaint(true); show("chat"); $("ch-log").scrollTop = $("ch-log").scrollHeight; roomGate(); roomPoll(); envOpenFetch(true); return; }
     $("chat").classList.add("loading");
     show("chat");
-    await Promise.all([roomLoad(), roomWho()]);
+    await roomLoad();
+    if (!chat.room) return;
     $("chat").classList.remove("loading");
     roomGate();
     roomPaint(true);
@@ -21373,7 +21438,7 @@
     const skin = big ? { class: "", style: "", rain: false } : lookBubble(look);
     const cont = !!(prev && prev.author && a.id && prev.author.id === a.id && m.created - prev.created < 300 && !m.reply_to
       && new Date(prev.created * 1000).toDateString() === new Date(m.created * 1000).toDateString());
-    const at = new Date(m.created * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    const at = chatTime.format(m.created * 1000);
     const mine = m.mine !== undefined ? !!m.mine : !!(room.you && a.id === room.you.id);
     const mod = !!(room.you && room.you.moderator);
     const q = m.reply_to;
@@ -21448,7 +21513,7 @@
     };
     const matches = chatResults(room.msgs, query, room.more);
     for (const m of matches) {
-      const d = new Date(m.created * 1000).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
+      const d = chatDay.format(m.created * 1000);
       if (d !== day) { flush(); blocks.push([`day:${d}`, `<div class="ch-day">${esc(d)}</div>`]); day = d; prev = null; }
       if (m.wheel) { run.push(m); continue; }
       flush();
@@ -22378,9 +22443,16 @@
     </button>`;
   }
   async function grpLoadList() {
-    if (!board.me || grp.off) { grp.list = []; return; }
-    try { grp.list = (await mk("GET", "/groups")).groups || []; }
-    catch (e) { if (/not found|404/i.test(String((e && e.message) || e))) { grp.off = true; grp.list = []; } }
+    const viewer = syncInboxOwner();
+    if (!viewer || grp.off) { grp.list = []; return; }
+    const request = grp.listRequest = {};
+    const current = () => grp.listRequest === request && board.me?.id === viewer;
+    try {
+      const result = await mk("GET", "/groups");
+      if (current()) grp.list = result.groups || [];
+    } catch (e) {
+      if (current() && /not found|404/i.test(String((e && e.message) || e))) { grp.off = true; grp.list = []; }
+    }
   }
   function grpMsgs() { return grp.older.concat((grp.data && grp.data.messages) || []); }
   function grpHead() {
@@ -22463,7 +22535,7 @@
     const look = lookFor(a);
     const skin = lookBubble(look);
     const cont = !!(prev && prev.author && a.id && prev.author.id === a.id && m.created - prev.created < 300 && !m.reply_to);
-    const at = new Date(m.created * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    const at = chatTime.format(m.created * 1000);
     const admin = !!(grp.data && grp.data.group.admin), mine = !!m.mine, gone = m.kind === "deleted";
     const q = m.reply_to;
     const chips = (m.reactions || []).map((r) => `<button class="cm-chip${rmMine(r) ? " on" : ""}" data-g-react="${m.id}" data-emoji="${esc(r.emoji)}"${reactWho(r)}><span>${esc(r.emoji)}</span><b>${r.count}</b></button>`).join("");
@@ -22503,7 +22575,7 @@
     const blocks = [];
     let day = "", prev = null;
     for (const m of msgs) {
-      const d = new Date(m.created * 1000).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
+      const d = chatDay.format(m.created * 1000);
       if (d !== day) { blocks.push([`day:${d}`, `<div class="ch-day">${esc(d)}</div>`]); day = d; prev = null; }
       // What happened to the group itself: made, people added, renamed.
       if (m.kind === "system") { blocks.push([`g:${m.id}`, `<div class="ch-day gp-note" data-no-i18n>${esc(grpNote(m.body))}</div>`]); prev = null; continue; }
@@ -22767,6 +22839,7 @@
       await mk("DELETE", `/groups/${id}/members/${grp.data.me}`);
       feel("success");
       $("gp-panel").hidden = true; $("ch-menu").hidden = true;
+      inbox.pending = grp.listRequest = null;
       grp.list = grp.list.filter((g) => g.id !== id);
       leaveRoom(); chat.id = null;
       openInbox();
@@ -23379,6 +23452,7 @@
       await invoke("board_delete_account", { confirm: me.name });
       if (phone) invoke("push_sync").catch(() => {});
       board.me = null;
+      syncInboxOwner();
       rySignedOut();
       board.waiting = [];
       renderBoardBar();
