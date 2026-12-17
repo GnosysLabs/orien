@@ -66,6 +66,9 @@ pub struct Checkpoint {
     /// there were. The checkpoint keeps only the signatures it needed (more
     /// than two thirds of the stake), so each validator is asked.
     pub agreed: Vec<u16>,
+    /// Statements actually used for attendance and rewards. Holding a copy
+    /// after catch-up does not count as participating in the close.
+    pub merged: Vec<u16>,
     pub of: usize,
     /// The voting round it was settled in.
     pub round: u32,
@@ -447,6 +450,7 @@ impl Explorer {
                     payments: checkpoint.payments,
                     released: checkpoint.released.to_string(),
                     agreed,
+                    merged: checkpoint.merged.iter().map(|(place, _)| *place).collect(),
                     of,
                     round: decided.round,
                     state: hex::encode(checkpoint.state.as_bytes()),
@@ -495,7 +499,7 @@ impl Explorer {
 
     /// For each staked validator, by its operator's account: how many of
     /// the latest checkpoints (up to 24) it was a validator for, and how
-    /// many of those it holds.
+    /// many included its statement.
     pub(crate) fn agreement(&self, payments: &dyn crate::wallets::Payments) -> HashMap<AccountId, (usize, usize)> {
         // Catches up with the checkpoints; with no network there are none.
         let _ = self.overview(payments);
@@ -513,7 +517,7 @@ impl Explorer {
                 let Some(account) = member.account else { continue };
                 let (served, agreed) = found.entry(account).or_default();
                 *served += 1;
-                if checkpoint.agreed.contains(&(seat as u16)) {
+                if checkpoint.merged.contains(&(seat as u16)) {
                     *agreed += 1;
                 }
             }

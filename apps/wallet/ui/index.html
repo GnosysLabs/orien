@@ -24455,7 +24455,10 @@
   // Each check in the app's own words, so they read in every language.
   // The validator's operator also sees what Orien Network found, in full.
   const SK_FAIL = {
-    reachable: "Wallets can't reach it.",
+    reachable: "A connection check failed.",
+    sync: "Out of sync.",
+    public: "Public access is limited.",
+    suspended: "Voting power suspended.",
     agreeing: "It is new, or it has missed recent checkpoints.",
     current: "It runs an old release.",
     chosen: "It isn't one of this hour's validators, so ORN behind it would earn nothing.",
@@ -24465,7 +24468,7 @@
     steady: "Its commission is about to rise.",
   };
   const SK_PASS = {
-    reachable: "Wallets can reach it.",
+    reachable: "The directory received a reply.",
     agreeing: "It keeps up with the checkpoints.",
     current: "It runs a current release.",
     chosen: "It is one of this hour's validators.",
@@ -24508,6 +24511,23 @@
     const failed = listed?.checks?.some(c => c.id === "priced" && !c.ok && c.says === "Whether its operator has set a commission could not be read just now.");
     return own ?? (failed ? null : listed?.commission_set ?? null);
   };
+  function skHealth(v, all = false) {
+    if (!v) return "";
+    const a = v.public_access, m = v.miner_reports;
+    const rows = [];
+    function count(label, n, total, warn) {
+      if (Number.isSafeInteger(n) && Number.isSafeInteger(total) && n >= 0 && n <= total && total > 0)
+        rows.push('<li>' + (warn ? SK_BAD : '') + '<div><span>' + label + '</span> <b data-no-i18n>' +
+          n.toLocaleString() + ' / ' + total.toLocaleString() + '</b></div></li>');
+    }
+    if (a?.tested) {
+      if (all || a.answered < a.tested) count("External checks answered", a.answered, a.tested, a.answered < a.tested);
+      if (a.current < a.answered) count("Up-to-date replies", a.current, a.answered, true);
+    } else if (all) rows.push("<li><div>No recent external checks</div></li>");
+    if (m && (all || m.against > 0)) count("Miner reports of failed connections", m.against, m.reports, m.against > 0);
+    if (all && v.served && v.agreed != null) count("Checkpoint participation", v.agreed, v.served, false);
+    return rows.join("");
+  }
   const skCheckLabel = (c, rated) => !c.ok && c.id === "priced" && rated !== false
     ? skRateUnavailable : (c.ok ? SK_PASS : SK_FAIL)[c.id];
   const skRate = (account) => {
@@ -24696,6 +24716,7 @@
     const size = BigInt(v.own_stake || "0") + BigInt(v.staked_behind || "0");
     const failing = skFailing(v);
     const rated = skRateSet(v.account);
+    const evidence = skHealth(v);
     const why = failing.map((c) => `<li>${SK_BAD}<div>${skCheckLabel(c, rated) || esc(c.says)}</div></li>`);
     if (!failing.length && !sk.dir.open) why.push(`<li>${SK_BAD}<div>Staking hasn't opened yet.</div></li>`);
     for (const note of o.notes || []) why.push(`<li>${SK_BAD}<div>${note}</div></li>`);
@@ -24706,7 +24727,8 @@
         <div class="sk-who big">${skFace(v.account)}<div class="sk-name${sk.more.has(v.account) ? " open" : ""}"><b data-no-i18n>${esc(who.name)}</b><small data-no-i18n>${esc(who.bio || (who.named ? short(v.account) : ""))}</small>${who.bio ? `<button class="sk-more" type="button" data-sk-more="${v.account}" hidden>${sk.more.has(v.account) ? "Show less" : "Show more"}</button>` : ""}</div>${o.yours ? '<span class="sk-tag">Yours</span>' : ""}</div>
         <div class="sk-nums"><span><span>Commission</span>${rated === false ? "<b>Not set</b>" : rated ? `<b data-no-i18n>${esc(skRate(v.account))}%</b>` : "<b>—</b>"}</span><span><span>Staked</span><b data-no-i18n>${esc(skBrief(skShow(size)))}</b></span><span><span>Backers</span><b data-no-i18n>${Number(v.backers) || 0}</b></span>${amount ? `<span><span>${o.yours ? "Your stake" : "You"}</span><b data-no-i18n>${esc(skBrief(amount))}</b></span>` : ""}${earned > 0n ? `<span><span>Earned</span><b data-no-i18n>${esc(skBrief(skShow(earned)))}</b></span>` : ""}${who.operator ? `<span><span>Run by</span><b data-no-i18n>${esc(who.operator)}</b></span>` : ""}${skWeb(who)}</div>
         ${o.fresh || ""}
-        ${why.length ? `<ul class="sk-why">${why.join("")}</ul>` : !v.stakeable ? "" : `<div class="sk-good">${SK_OK}<span>Passes every check</span></div>`}
+        ${evidence ? `<ul class="sk-why">${evidence}</ul>` : ""}
+        ${why.length ? `<ul class="sk-why">${why.join("")}</ul>` : !v.stakeable ? "" : `<div class="sk-good">${SK_OK}<span>Eligible for staking</span></div>`}
         ${o.acts ? `<div class="sk-acts">${o.acts}</div>` : ""}
       </div>`;
   }
@@ -24742,7 +24764,7 @@
     if (own.raise) $("sk-own-raise").textContent = `Rises to ${own.raise.percent}% ${skWhen(own.raise.hours)}`;
     const listed = skListed(own.account);
     $("sk-own-checks").innerHTML = listed
-      ? (listed.checks || []).map((c) => `<li class="${c.ok ? "ok" : ""}">${c.ok ? SK_OK : SK_BAD}<div><span>${skCheckLabel(c, rated) || ""}</span>${c.ok ? "" : `<small data-no-i18n>${esc(c.says)}</small>`}</div></li>`).join("")
+      ? skHealth(listed, true) + (listed.checks || []).map((c) => `<li class="${c.ok ? "ok" : ""}">${c.ok ? SK_OK : SK_BAD}<div><span>${skCheckLabel(c, rated) || ""}</span>${c.ok ? "" : `<small data-no-i18n>${esc(c.says)}</small>`}</div></li>`).join("")
       : `<li>${SK_BAD}<div>The checks can't be loaded right now.</div></li>`;
     if (!$("sk-own").hidden && !sk.page) skLoadPage();
   }

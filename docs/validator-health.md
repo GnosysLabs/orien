@@ -1,0 +1,37 @@
+# Validator connectivity and participation
+
+A reply to Market proves that one client connected from one network. It does not measure the share of all wallets that can connect. The directory uses the statements included in each checkpoint to measure participation over the last 24 checkpoints. A validator that downloads a checkpoint later does not get credit for contributing to it.
+
+## Reading the wallet
+
+- **Miner reports of failed connections** counts reports in other accounts’ shares in this epoch. One miner can submit many shares. The percentage is not a percentage of people. Reports are advisory in the display even below the existing threshold.
+- **External checks answered** counts matching-network replies to fresh connections. **Up-to-date replies** counts how many of those replies match the current epoch. No samples means unknown. The directory's own check is separate.
+- A single failed outside check is shown as a warning. Two independent checks without current replies, a different epoch reported to Market, or a suspended voting weight fail the staking directory checks. None of these new observations change consensus, validator rewards or existing delegations.
+
+## Independent checks
+
+Build the observer with `cargo build --locked --release -p orien-net --example public_probe`. On each of up to three trusted hosts outside the validators’ networks, run it once a minute as an unprivileged user. Use separate providers or networks and accurate clocks. Each observer needs a verified public genesis file and a private scratch directory. It needs no wallet or validator key.
+
+```sh
+umask 077
+target/release/examples/public_probe web/public/network/genesis.json "$HOME/observer.head"
+```
+
+It follows the chain, tests public numeric committee endpoints with new wallet Info requests, and prints JSON. Use authenticated transport to collect each observer's stdout into a temporary file and atomically rename it to `probe-1.json`, `probe-2.json` or `probe-3.json` in a directory readable by Market. Set `ORIEN_PUBLIC_PROBES` to that directory. Assign exactly one slot to each network. Do not copy one sample into multiple slots. A compromised collector can mislead the staking directory. Keep the directory out of the web root, restrict writes to trusted collectors, and never accept reports from public requests.
+
+The reader ignores future, malformed, oversized, wrong-network, wrong-epoch and older-than-two-minute samples. At least one endpoint must have given a current response for a sample to count. A complete observer outage therefore cannot flag every validator. Market refreshes its directory at most once a minute. An unavailable or incomplete share scan produces no count.
+
+## Operator troubleshooting
+
+Look for the minute-by-minute connection log. Open and peak are gauges. Other counters are cumulative since the last start, so compare successive lines.
+
+- Rising total_limit means new connections hit the configured total. Rising per_ip_limit with spare capacity suggests many clients behind one public address.
+- wallet_probe_refused counts a wallet-style opening request that would have been refused at capacity even though the peer has a validator address.
+- Check file limits for clone or accept errors and task limits or available memory for thread errors. The startup warning estimates two files and one thread per connection. Check the service and parent cgroups before increasing capacity.
+- Timeouts include ordinary idle clients. An isolated timeout is not evidence of overload. If the counters are flat during an outage, compare the advertised endpoint, epoch, node version, routing, and firewall rules.
+
+## Rehearsal
+
+Run `cargo test --locked -p orien-net --test devnet scale::committees -- --ignored --exact --nocapture` separately from other network tests. The harness uses temporary keys and loopback sockets. With 8 clients and committees of 8, 16 and 33 processes, 52 payments per size settled with matching balances and every first checkpoint closed in round zero. Median latencies in one run were 84, 142 and 308 ms. The 95th percentiles were 108, 147 and 438 ms.
+
+The first 33-node trial exhausted the shared local ephemeral port pool. The successful run reused monitoring connections and spaced background sync requests four seconds apart between closes. It is not a production throughput estimate. Separate tests exercise floods, refused wallet connections, loss of rewards and recovery. Internet latency, regional partitions and thousands of simultaneous clients remain unmeasured.

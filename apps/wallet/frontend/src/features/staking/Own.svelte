@@ -6,7 +6,7 @@
   import { display } from '../../preferences.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
   import { pictureProblem, pictureTypes, readPicture } from '../../services/profilePicture.ts';
-  import { brief, checkLabel, grouped, type Page } from '../../services/staking.ts';
+  import { brief, checkLabel, healthRows, grouped, type Page } from '../../services/staking.ts';
   import { stakingTime, stakingMessage } from './copy.ts';
   import Loading from '../../components/Loading.svelte';
   import Avatar from './Face.svelte';
@@ -158,6 +158,9 @@
 <section>
   <div class="head"><h3>{t('Health checks')}</h3><button class="action" disabled={session.loading} onclick={() => void session.load()}>{t('Check again')}</button></div>
   <p>{t('People can stake behind your validator only while it passes every check.')}</p>
+  {#each healthRows(live, true) as row}
+    <div class="evidence" class:warning={row.warn}><span>{t(row.label)}</span><b>{row.count}</b></div>
+  {/each}
   <ul>
     {#if live}
       {#each live.checks as check}
@@ -174,6 +177,9 @@
 </section>
 
 <style>
+  .evidence { display:flex; gap:12px; justify-content:space-between; font-size:13px; color:var(--dim); }
+  .evidence b { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .evidence.warning b { color:#f2c57c; }
   .figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 14px 22px; padding-block: 22px; border-bottom: 1px solid var(--stroke); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }
   .figs span { display: block; color: var(--dim); font-size: 12px; }
   .figs b { display: block; margin-top: 4px; font-size: 21px; font-weight: 505; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
