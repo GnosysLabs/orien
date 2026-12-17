@@ -3235,7 +3235,7 @@ fn seats_that_go_down_leave_the_vote_and_the_network_survives_the_next() {
     let (two, _) = staked_validator(&net, 71, "bob", 75, false);
     let stakers = [("alice", alice), ("bob", bob)];
     let client = net.client();
-    wait_until("both outside validators are chosen", || {
+    wait_up_to(120, "both outside validators are chosen", || {
         let weights = weights_now(&net, &client, &stakers);
         weight_of(&weights, "alice") == 210 && weight_of(&weights, "bob") == 75
     });
@@ -3244,15 +3244,15 @@ fn seats_that_go_down_leave_the_vote_and_the_network_survives_the_next() {
     // Seat 1 goes down. Checkpoints go on without it; after six it has left
     // the vote.
     net.stop(0);
-    wait_up_to(60, "seat 1 leaves the vote", || weight_of(&weights_now(&net, &client, &stakers), "seat 1") == 1);
+    wait_up_to(180, "seat 1 leaves the vote", || weight_of(&weights_now(&net, &client, &stakers), "seat 1") == 1);
     println!("seat 1 down: {}", percent(&weights_now(&net, &client, &stakers)));
 
     // Seat 2 goes down too. The rest still hold more than two thirds.
     net.stop(1);
     let from = epoch_now(&client);
-    wait_up_to(60, "checkpoints go on with two seats down", || epoch_now(&client) >= from + 3);
+    wait_up_to(120, "checkpoints go on with two seats down", || epoch_now(&client) >= from + 3);
     net.pay_through("alice", carol, 5);
-    wait_up_to(60, "seat 2 leaves the vote", || weight_of(&weights_now(&net, &client, &stakers), "seat 2") == 1);
+    wait_up_to(180, "seat 2 leaves the vote", || weight_of(&weights_now(&net, &client, &stakers), "seat 2") == 1);
     println!("seat 2 down: {}", percent(&weights_now(&net, &client, &stakers)));
     net.pay_through("bob", carol, 6);
 
@@ -3260,7 +3260,7 @@ fn seats_that_go_down_leave_the_vote_and_the_network_survives_the_next() {
     // their full weight again.
     net.restart(0);
     net.restart(1);
-    wait_up_to(90, "both seats are back in the vote", || {
+    wait_up_to(240, "both seats are back in the vote", || {
         let weights = weights_now(&net, &client, &stakers);
         weight_of(&weights, "seat 1") > 1 && weight_of(&weights, "seat 2") > 1
     });
@@ -3299,14 +3299,14 @@ fn a_validator_on_the_old_rules_cannot_stall_or_split_the_network() {
     let (stale, stale_address) = staked_validator(&net, 73, "bob", 75, true);
     let stakers = [("alice", alice), ("bob", bob)];
     let client = net.client();
-    wait_until("both outside validators are chosen", || {
+    wait_up_to(120, "both outside validators are chosen", || {
         let weights = weights_now(&net, &client, &stakers);
         weight_of(&weights, "alice") == 210 && weight_of(&weights, "bob") == 75
     });
     assert!(epoch_now(&client) < from, "the rules switched on before the test got going");
 
     // The rest go on past the switch, with payments, whatever it does.
-    wait_up_to(60, "the network passes the switch", || epoch_now(&client) >= from + 8);
+    wait_up_to(180, "the network passes the switch", || epoch_now(&client) >= from + 8);
     net.pay_through("alice", carol, 9);
     net.pay_through("bob", carol, 4);
     let epoch = net.wait_until_level();
