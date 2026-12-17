@@ -38,6 +38,10 @@ def package(req, host):
         output = powershell(remote)
         found = re.search(r"(?m)^SETUP=([0-9a-f]{64})$", output)
         require(found, "Windows packaging failed")
+        if mode:
+            signed = re.search(r"(?m)^SIGNEDAPP=([0-9a-f]{64})$", output)
+            require(signed, "Missing signed Windows app checksum")
+            Path("windows/signed-app.sha256").write_text(signed[1] + "\n")
         setup = Path("desktop/Orien-Wallet-setup.exe")
         subprocess.run([*scp, f"{host}:{token}/setup.exe", setup], check=True)
         require(digest(setup) == found[1], "Windows transfer mismatch")

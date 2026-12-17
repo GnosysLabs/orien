@@ -11,7 +11,9 @@ zipalign -c -P 16 4 "$apk" || {
 if [[ "$MODE" = publish ]]; then
     store=${ORIEN_ANDROID_KEYSTORE:-"$HOME/.config/orien/android-release.p12"}
     pass=${ORIEN_ANDROID_KEYPASS:-"$HOME/.config/orien/android-release.pass"}
-    apksigner sign --ks "$store" --ks-type PKCS12 --ks-key-alias orien --ks-pass "file:$pass" --key-pass "file:$pass" \
+    # This PKCS12 store uses the same password for the store and its key.
+    # Passing the same file twice makes apksigner request a second line.
+    apksigner sign --ks "$store" --ks-type PKCS12 --ks-key-alias orien --ks-pass "file:$pass" \
         --out direct/Orien-Wallet.apk "$apk"
     apk=direct/Orien-Wallet.apk
     apksigner verify --print-certs "$apk" >android/cert

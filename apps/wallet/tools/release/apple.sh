@@ -75,7 +75,8 @@ PY
     app="$archive/Products/Applications/Orien Wallet.app"
     test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = "1.8.11.$IOS_BUILD"
     if [[ "$MODE" = publish ]]; then
-        xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$tools/ExportOptions.plist" -exportPath "$root/ios/export" -allowProvisioningUpdates
+        # Xcode's /usr/bin/rsync must find the matching Apple helper on PATH.
+        PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$tools/ExportOptions.plist" -exportPath "$root/ios/export" -allowProvisioningUpdates
         cd "$root/ios"
         ditto -x -k 'export/Orien Wallet.ipa' package
         app='package/Payload/Orien Wallet.app'
