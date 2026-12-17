@@ -25,7 +25,11 @@ The reader ignores future, malformed, oversized, wrong-network, wrong-epoch and 
 
 Each observer records the reason for a missing reply in `failures`. A refusal means the connection was rejected. A reset or close means the connection ended before a complete answer arrived. A timeout means the request ran out of time. A wrong-network or unexpected reply means the endpoint responded but did not provide usable Orien information. Compare those observations with the node counters for the same minute. These labels alone cannot identify the cause and never affect the weight of a report.
 
-Look for the minute-by-minute connection log. Open and peak are gauges. Other counters are cumulative since the last start, so compare successive lines.
+The validator prints a prominent warning to standard error when it refuses connections or encounters socket or thread errors. In an interactive terminal the heading is white on red unless color is disabled. For a service, check its journal. The node checks once per second and groups additional events into at most one warning per minute. Warning counts cover new events only. A quiet interval with no warning does not prove that outside wallets can connect.
+
+On Linux, the validator checks open file and task limits at startup and every five minutes. Separate warnings give the current limit, the estimated capacity for the configured connections, and the setting to inspect. Check `LimitNOFILE` for open files, `LimitNPROC` for per-user tasks, and `TasksMax` for the service or its parent group. The estimates include a reserve and count existing connection threads only once. The node never raises any setting automatically.
+
+The regular connection log still appears each minute. Open and peak are gauges. Other counters are cumulative since the last start, so compare successive lines.
 
 - Rising total_limit means new connections hit the configured total. Rising per_ip_limit with spare capacity suggests many clients behind one public address.
 - wallet_probe_refused counts a wallet-style opening request that would have been refused at capacity even though the peer has a validator address.

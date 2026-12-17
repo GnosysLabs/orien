@@ -2367,10 +2367,7 @@ fn node(
     } else if live {
         println!("[{}] not updating itself (--no-auto-update)", node.name);
     }
-    loop {
-        thread::park_timeout(Duration::from_secs(60));
-        capacity::report(&node, limits);
-    }
+    capacity::monitor(&node, limits)
 }
 
 /// The voting weight the launch seats share on a new test network.
