@@ -651,6 +651,33 @@ mod tests {
     }
 
     #[test]
+    fn a_wallet_password_also_verifies_its_receiving_addresses() {
+        let dir = std::env::temp_dir().join(format!("orien-verify-{}", getrandom::u64().unwrap()));
+        let root = dir.join(REAL_FOLDER);
+        fs::create_dir_all(&root).unwrap();
+        let shared = dir.join("wallet");
+        let password = Some("disposable test fixture");
+        Wallet::from_master_with_password(&shared, [61; 32], 1, password).unwrap();
+        let other = Wallet::from_master(&dir.join("other"), [62; 32], 1).unwrap();
+        let profile = Profile::from_paths(&root, &shared, None).unwrap();
+        // Nothing verified on this device yet: the strip shows.
+        assert!(profile.solana_address().is_none());
+        // Another wallet's unlock never verifies this one's addresses.
+        crate::payments::verify_addresses(&profile, &other);
+        assert!(profile.solana_address().is_none());
+        assert!(crate::chains::verified_solana(&root, &other.address().to_string()).is_none());
+        // Opening this wallet with its password for any action does.
+        let opened = Wallet::open(&shared, password).unwrap();
+        crate::payments::verify_addresses(&profile, &opened);
+        use orien_swap::solana::{Keypair, text};
+        let expected = text(&Keypair::from_secret(&opened.solana_devnet_secret()).pubkey());
+        assert_eq!(profile.solana_address().as_deref(), Some(expected.as_str()));
+        let reread = Profile::from_paths(&root, &shared, None).unwrap().snapshot(false).unwrap();
+        assert_eq!(reread.solana_address.as_deref(), Some(expected.as_str()));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn bundle_id_and_build_must_agree() {
         let test = Some("network.orien.wallet.test");
         assert!(identity_problem(None, "network.orien.wallet").is_none());
