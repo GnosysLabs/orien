@@ -160,7 +160,7 @@
   }
 
   async function network<T>(command: 'list_exchanges' | 'open_exchange' | 'exchange_book' | 'exchange_mine' | 'exchange_buy' | 'exchange_sell' | 'exchange_cancel' | 'exchange_finish' | 'exchange_offers' | 'exchange_post_offer' | 'exchange_take_offer' | 'exchange_cancel_offer' | 'exchange_finish_offer' | 'exchange_plan_buy' | 'exchange_update' | 'exchange_market' | 'apps_request' | 'community_request' | 'read_messages' | 'send_text' | 'chat_picture' | 'save_postcard' | 'message_action' | 'miner' | 'rigs' | 'staking_now' | 'staking_validators' | 'staking_check' | 'staking_send'
-    | 'validator_page_read' | 'validator_page_save' | 'validator_picture_remove' | 'settings_request' | 'wallet_request',
+    | 'validator_page_read' | 'validator_page_save' | 'validator_picture_upload' | 'validator_picture_remove' | 'settings_request' | 'wallet_request',
     args: Record<string, unknown>): Promise<T> {
     if (!bridge || !profile) throw 'locked';
     const version = revision;
@@ -326,7 +326,12 @@
         catch (error) { if (error === 'signed-out') return null; throw error; }
       },
       save: (_account, page) => network('validator_page_save', { owner: profile?.overview.address, ...page }),
-      removePicture: () => network('validator_picture_remove', { owner: profile?.overview.address }),
+      picture: (owner, data) => {
+        // The selected wallet can change while the file is being read.
+        if (owner !== profile?.overview.address) return Promise.reject('locked');
+        return network('validator_picture_upload', { owner, data });
+      },
+      removePicture: owner => network('validator_picture_remove', { owner }),
     },
     messages: {
       // The Orien wrapper accepts the bundled Tauri origin. Live has an HTTP

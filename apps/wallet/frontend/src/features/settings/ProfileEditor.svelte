@@ -12,6 +12,7 @@
   import Camera from '@lucide/svelte/icons/camera';
   import Avatar from '../messages/Avatar.svelte';
   import { setupRobots } from '../../services/robots.ts';
+  import { pictureProblem, pictureTypes, readPicture } from '../../services/profilePicture.ts';
   import { settingsProblem, type Me, type ProfileFields, type SettingsService } from '../../services/settings.ts';
 
   const { t } = display();
@@ -133,16 +134,11 @@
     if (input) input.value = '';
     if (!file || !me || busy) return;
     saved = false;
-    if (file.size > 8 << 20) { problem = t('That picture is too big. Pick one under 8 MB.'); return; }
-    if (!/^image\/(jpeg|png|gif|webp)$/.test(file.type)) { problem = t('Pick a JPEG, PNG, GIF or WebP picture.'); return; }
+    const issue = pictureProblem(file);
+    if (issue) { problem = t(issue); return; }
     busy = target; problem = '';
     try {
-      const data = await new Promise<string>((done, fail) => {
-        const reader = new FileReader();
-        reader.onload = () => done(String(reader.result));
-        reader.onerror = () => fail('invalid');
-        reader.readAsDataURL(file);
-      });
+      const data = await readPicture(file);
       updateImages(await service.request({ kind: 'picture', viewer: me.id, data, banner: target === 'banner' }));
       onSaved?.();
     } catch (e) { problem = e === 'refused' ? t('That picture couldn’t be used.') : t(settingsProblem(e)); }
@@ -157,7 +153,7 @@
   }
 </script>
 
-<input type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden bind:this={input} onchange={chosen}/>
+<input type="file" accept={pictureTypes} hidden bind:this={input} onchange={chosen}/>
 {#if loading && !me}<p class="dim">{t('Loading your profile…')}</p>
 {:else if signedOut}
   <SignIn {service} onSignedIn={() => { onSaved?.(); void load(); }}/>

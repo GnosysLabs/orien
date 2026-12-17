@@ -57,7 +57,7 @@ export interface Stakes {
   /** Orien Network's own page for this validator, when this wallet is signed in. */
   page?(account: string): Promise<ValidatorPage | null>;
   save?(account: string, page: { name: string; bio: string; website: string }): Promise<ValidatorPage>;
-  picture?(account: string): Promise<ValidatorPage | null>;
+  picture?(account: string, data: string): Promise<ValidatorPage>;
   removePicture?(account: string): Promise<ValidatorPage>;
 }
 

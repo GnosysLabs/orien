@@ -541,6 +541,7 @@ pub fn run() {
             stake::staking_send,
             stake::validator_page_read,
             stake::validator_page_save,
+            stake::validator_picture_upload,
             stake::validator_picture_remove,
             community::community_request,
             settings::settings_request,

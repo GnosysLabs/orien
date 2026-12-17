@@ -5,6 +5,7 @@
   import CircleCheck from '@lucide/svelte/icons/circle-check';
   import { display } from '../../preferences.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
+  import { pictureProblem, pictureTypes, readPicture } from '../../services/profilePicture.ts';
   import { brief, checkLabel, grouped, type Page } from '../../services/staking.ts';
   import { stakingTime, stakingMessage } from './copy.ts';
   import Loading from '../../components/Loading.svelte';
@@ -59,19 +60,47 @@
     busy = true; note(t('Saving…'));
     try {
       const saved = await stakes.save(own.account, { name: n, bio: b, website: w });
-      refused = ''; page = saved.page ?? page; note(t('Saved')); void session.load();
+      // A concurrent picture change owns its own field, even if this save returns last.
+      if (saved.page) page = { ...saved.page, picture: page.picture };
+      refused = ''; note(t('Saved')); void session.load();
     } catch (error) { refused = asked; note(stakingMessage(message(error), t, format), true); }
     busy = false;
     if (again) { again = false; void save(false); }
   }
   function typing() { note(''); clearTimeout(timer); timer = setTimeout(() => void save(false), 1500); }
-  async function pick() {
-    try { const found = await stakes.picture?.(own.account); if (found) { show(found.page); note(t('Saved')); void session.load(); } }
-    catch (error) { note(stakingMessage(message(error), t, format), true); }
+  let input = $state<HTMLInputElement>();
+  let changingPicture = $state(false);
+  let pictureError = $state('');
+  function chosen() {
+    if (!input) return;
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) void changePicture(file);
   }
-  async function remove() {
-    try { const saved = await stakes.removePicture?.(own.account); if (saved) { show(saved.page); note(''); void session.load(); } }
-    catch (error) { note(stakingMessage(message(error), t, format), true); }
+  async function changePicture(file?: File) {
+    if (changingPicture) return;
+    const owner = own.account;
+    pictureError = '';
+    changingPicture = true;
+    try {
+      let saved;
+      if (file) {
+        if (!stakes.picture) return;
+        const issue = pictureProblem(file);
+        if (issue) { pictureError = t(issue); return; }
+        saved = await stakes.picture(owner, await readPicture(file));
+      } else {
+        if (!stakes.removePicture) return;
+        saved = await stakes.removePicture(owner);
+      }
+      // Keep any edits still being typed or saved in the text fields.
+      page = { ...page, picture: saved.page?.picture ?? null };
+      void session.load();
+    } catch (error) {
+      pictureError = error === 'invalid' ? t('That picture couldn’t be used.')
+        : error === 'signed-out' ? t('Sign in to Orien Network first.')
+        : stakingMessage(message(error), t, format);
+    } finally { changingPicture = false; }
   }
 </script>
 
@@ -102,8 +131,15 @@
       <div class="page">
         <div class="pic">
           <Avatar name={name || '?'} file={page?.picture} load={picture} size={64}/>
-          <button class="action" onclick={pick}>{t('Change picture')}</button>
-          {#if page?.picture}<button class="action" onclick={remove}>{t('Remove')}</button>{/if}
+          {#if stakes.picture}
+            <input type="file" accept={pictureTypes} hidden bind:this={input} onchange={chosen}/>
+            <button class="action" disabled={changingPicture} onclick={() => input?.click()}>{t('Change picture')}</button>
+          {/if}
+          {#if page?.picture && stakes.removePicture}
+            <button class="action" disabled={changingPicture} onclick={() => changePicture()}>{t('Remove')}</button>
+          {/if}
+          {#if changingPicture}<small role="status">{t('Saving…')}</small>{/if}
+          {#if pictureError}<small class="bad" role="alert">{pictureError}</small>{/if}
         </div>
         <div class="fields">
           <label>{t('Name')}<input bind:value={name} maxlength="32" autocomplete="off" spellcheck="false" placeholder={t('Such as Aurora Node')} oninput={typing} onblur={() => void save(true)}
@@ -150,6 +186,7 @@
   .rate b { font-size: 20px; font-weight: 505; letter-spacing: -.03em; display: block; }
   .page { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 22px; margin-top: 6px; align-items: start; }
   .pic { display: grid; gap: 8px; justify-items: start; }
+  .pic small { max-width: 20ch; overflow-wrap: anywhere; }
   .fields { display: grid; gap: 12px; }
   label { display: grid; gap: 5px; color: var(--quiet); font-size: 12.5px; }
   input, textarea { padding: 9px 10px; background: var(--surface); border: 1px solid var(--stroke); border-radius: 8px; color: var(--ink); font: inherit; font-size: 13px; }
