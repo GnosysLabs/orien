@@ -501,10 +501,11 @@
     const touch = () => {};
     if (phone) document.addEventListener('touchstart', touch, { passive: true });
     void mainWindow?.isDecorated().then(decorated => { frameless = !decorated; });
-    void launch();
+    const startup = launch();
     const stopUpdates = !phone && bridge ? watchUpdates(
       command => bridge.core.invoke(command),
-      () => starting || unlocking || firstWallet || !!workspace?.updateBlocked()
+      () => starting || unlocking || firstWallet || !!workspace?.updateBlocked(),
+      startup
     ) : undefined;
     const poll = setInterval(() => { if (document.hasFocus() && !document.hidden) void refresh(); }, 60_000);
     // Orders and offers keep moving whatever page is open: someone may take a sell offer while this wallet sits on another screen. Computers only.
