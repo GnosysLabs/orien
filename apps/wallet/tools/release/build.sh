@@ -15,10 +15,16 @@ if [[ "$PLATFORM" == windows || "$PLATFORM" == mac ]]; then
         tauri build --ci --no-bundle --config no-updater.json --config no-frontend.json -- --locked
         cp target/release/orien-wallet.exe "$out/"
     else
-        test "$(uname -m)" = arm64
-        tauri build --ci --bundles app --no-sign --config no-updater.json --config no-frontend.json \
+        target=target/release
+        cpu=()
+        if [[ "$(uname -m)" != arm64 ]]; then
+            rustup target add aarch64-apple-darwin
+            cpu=(--target aarch64-apple-darwin)
+            target=target/aarch64-apple-darwin/release
+        fi
+        tauri build --ci ${cpu[@]+"${cpu[@]}"} --bundles app --no-sign --config no-updater.json --config no-frontend.json \
             --config '{"plugins":{"deep-link":{"desktop":{"schemes":["orienwallet"]}}}}' -- --locked
-        app="target/release/bundle/macos/Orien Wallet.app"
+        app="$target/bundle/macos/Orien Wallet.app"
         test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$VERSION"
         lipo "$app/Contents/MacOS/orien-wallet" -verify_arch arm64
         plutil -extract CFBundleURLTypes json -o - "$app/Contents/Info.plist" | grep -F orienwallet

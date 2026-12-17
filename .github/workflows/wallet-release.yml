@@ -11,6 +11,15 @@ on:
         description: Next TestFlight build number
         required: true
         type: string
+      apple_runner:
+        description: Standard GitHub Mac host (output is always arm64)
+        type: choice
+        required: true
+        default: macos-15
+        options:
+          - macos-15
+          - macos-26
+          - macos-26-intel
       ticket:
         description: Unique release request
         required: true
@@ -30,8 +39,10 @@ jobs:
         include:
           - {platform: android, runner: ubuntu-24.04}
           - {platform: windows, runner: windows-2025}
-          - {platform: mac, runner: macos-15}
-          - {platform: ios, runner: macos-15}
+          - platform: mac
+            runner: ${{ inputs.apple_runner == 'macos-26-intel' && 'macos-26-intel' || inputs.apple_runner == 'macos-26' && 'macos-26' || 'macos-15' }}
+          - platform: ios
+            runner: ${{ inputs.apple_runner == 'macos-26-intel' && 'macos-26-intel' || inputs.apple_runner == 'macos-26' && 'macos-26' || 'macos-15' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
