@@ -4,6 +4,7 @@
   import CopyButton from '../../components/CopyButton.svelte';
   import Mark from '../../components/Mark.svelte';
   import Modal from '../../components/Modal.svelte';
+  import UnlockAddresses from '../../components/UnlockAddresses.svelte';
   import { display } from '../../preferences.svelte.ts';
   import type { SolanaUnit, SwapQuote, Swaps, TransferReceipt } from '../../services/payments.ts';
   import type { Asset } from '../../services/wallet.ts';
@@ -72,7 +73,6 @@
     try {
       if (step === 'setup') {
         await setup?.();
-        if (active) await refreshWallet();
       } else if (step === 'max') {
         amount = (await client.max(owner, asset)).replaceAll(',', '');
         if (amount === '0') {
@@ -116,7 +116,7 @@
       <CopyButton text={receipt.signature} label={t('Copy')}/></div>
     {#if openLink}<button class="link" onclick={explore}>{t('View transaction ↗')}</button>{/if}
   {:else if setup}
-    <p>Unlock once to verify your receiving addresses on this device.</p>
+    <div class="edge"><UnlockAddresses unlock={() => act('setup')} disabled={!checked}/></div>
   {:else}
     <div class="pairing">
       <span><Mark unit={asset} size={24}/>{asset}</span>
@@ -156,7 +156,7 @@
     {#if receipt}
       <button class="action primary" onclick={close}>{t('Done')}</button>
     {:else if setup}
-      <button class="action primary" disabled={!!busy || !checked} onclick={() => act('setup')}>{t(busy || !checked ? 'Checking…' : 'Set up')}</button>
+      <button class="action" disabled={busy === 'setup'} onclick={close}>{t('Cancel')}</button>
     {:else if quote}
       <button class="action primary" disabled={!!busy} onclick={() => act('approve')}>{busy ? t('Submitting…') : t('Swap') + ' ' + quote.pay}</button>
       <button class="action" disabled={!!busy} onclick={reset}>{t('Back')}</button>
@@ -183,4 +183,7 @@
   p { line-height: 1.5; overflow-wrap: anywhere; }
   [role="alert"] { color: var(--danger, #e35c53); font-size: 13px; }
   .link { color: var(--accent); }
+  /* The unlock strip's lines reach the dialog's edges. */
+  .edge { --gutter: 26px; }
+  .edge :global(.unlock) { margin-top: 0; }
 </style>

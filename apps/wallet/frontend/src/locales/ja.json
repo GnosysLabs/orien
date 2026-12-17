@@ -856,5 +856,9 @@
   "Friendly rivals": "良きライバル",
   "Peek inside": "中をのぞく",
   "Back to village": "村に戻る",
-  "Picnic with friends": "友達とピクニック"
+  "Picnic with friends": "友達とピクニック",
+  "Addresses locked on this device": "このデバイスではアドレスがロックされています",
+  "Unlock once to show balances, activity and receiving addresses for every network. No funds move.": "一度ロックを解除すると、すべてのネットワークの残高、アクティビティ、受取アドレスが表示されます。資金は移動しません。",
+  "Unlock addresses": "アドレスのロックを解除",
+  "Unlocking…": "ロック解除中…"
 }

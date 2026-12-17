@@ -856,5 +856,9 @@
   "Friendly rivals": "선의의 경쟁자",
   "Peek inside": "안 들여다보기",
   "Back to village": "마을로 돌아가기",
-  "Picnic with friends": "친구들과 소풍 중"
+  "Picnic with friends": "친구들과 소풍 중",
+  "Addresses locked on this device": "이 기기에서 주소가 잠겨 있습니다",
+  "Unlock once to show balances, activity and receiving addresses for every network. No funds move.": "한 번 잠금 해제하면 모든 네트워크의 잔액, 활동, 받는 주소가 표시됩니다. 자금은 이동하지 않습니다.",
+  "Unlock addresses": "주소 잠금 해제",
+  "Unlocking…": "잠금 해제 중…"
 }

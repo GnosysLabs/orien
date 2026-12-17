@@ -61,10 +61,10 @@
 </script>
 
 {#snippet verifyEvm()}
-  <p>Unlock once to verify this wallet’s Ethereum address.</p>
+  <p><b>Addresses locked on this device</b><br>Unlock once to show balances, activity and receiving addresses for every network. No funds move.</p>
   <form onsubmit={event => { event.preventDefault(); verify(password); password = ''; }}>
     {#if passwordRequired}<input type="password" autocomplete="off" placeholder="Wallet password" aria-label="Wallet password" bind:value={password}/>{/if}
-    <button class="wc-add" disabled={busy || (passwordRequired && !password)}>Verify account</button>
+    <button class="wc-add" disabled={busy || (passwordRequired && !password)}>Unlock addresses</button>
   </form>
 {/snippet}
 

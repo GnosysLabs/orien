@@ -47,6 +47,7 @@
   import Explorer from '../explorer/Explorer.svelte';
   import Inspector from '../home/Inspector.svelte';
   import Mark from '../../components/Mark.svelte';
+  import UnlockAddresses from '../../components/UnlockAddresses.svelte';
   import WalletMenu from '../home/WalletMenu.svelte';
   import Messages from '../messages/Messages.svelte';
   import { Mailbox, provideMessages, type MessageTarget } from '../messages/mailbox.svelte.ts';
@@ -97,6 +98,13 @@
   $effect(() => { if (settings.hidden) { portfolio = false; chain = undefined; } });
   let swapping = $state(false);
   const transfers = $derived(controls?.payments?.transfers);
+  // Same strip and same unlock as the desktop: one unlock covers every network.
+  const addressesLocked = $derived(!snapshot.solanaAddress && !!transfers);
+  async function unlockAddresses() {
+    const wallet = owner;
+    await transfers!.setup(wallet);
+    if (owner === wallet) await refreshWallet();
+  }
   const canSwap = $derived(asset.unit !== 'ORN' && !!transfers?.swap);
   $effect(() => { if (!canSwap || settings.hidden) swapping = false; });
   const canSend = $derived(!!controls?.payments && !!snapshot.payment &&
@@ -345,7 +353,7 @@
 {#if swapping && transfers?.swap && asset.unit !== 'ORN' && !settings.hidden}
   {#key owner}
     <SolanaSwap {owner} initial={asset.unit} {choices} client={transfers.swap}
-      setup={snapshot.solanaAddress ? undefined : () => transfers!.setup(owner)}
+      setup={addressesLocked ? unlockAddresses : undefined}
       openLink={controls?.community ? url => controls!.community!.request(null, { kind: 'open', url }) : undefined}
       {refreshWallet} close={() => swapping = false}/>
   {/key}
@@ -448,6 +456,10 @@
             </button>
           {/if}
         </nav>
+
+        {#if !settings.hidden && networkOf(asset.unit) === 'SOL' && addressesLocked}
+          <div class="locked"><UnlockAddresses unlock={unlockAddresses}/></div>
+        {/if}
 
         <section class="activity" aria-labelledby="phone-activity-title">
           <div class="activity-head">
@@ -602,6 +614,7 @@
 
   /* Activity: title, filter chips, then the rows. */
   .activity { padding: 14px 16px 0; }
+  .locked { --gutter: 16px; padding: 0 var(--gutter); }
   .activity-head { display: flex; align-items: center; gap: 10px; min-height: 40px; }
   .activity-head h2 { font-size: 20px; font-weight: 650; letter-spacing: -.02em; margin-right: auto; }
   .activity-head h2 span { color: var(--dim); font-weight: 440; font-size: 14px; margin-left: 8px; font-variant-numeric: tabular-nums; }

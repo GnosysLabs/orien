@@ -7,6 +7,7 @@
   import Share from '@lucide/svelte/icons/share';
   import { sharePicture } from './qr.ts';
   import Mark from '../../components/Mark.svelte';
+  import UnlockAddresses from '../../components/UnlockAddresses.svelte';
   import { display } from '../../preferences.svelte.ts';
   import type { Unit } from '../../services/wallet.ts';
   import { networkTabs, type Holding } from '../../services/portfolio.ts';
@@ -49,16 +50,6 @@
   });
   const canShare = $derived(typeof navigator.share === 'function');
   let picture = $state.raw<File>();
-  let unlocking = $state(false);
-  let issue = $state('');
-  async function unlock() {
-    if (!setup || unlocking) return;
-    unlocking = true;
-    issue = '';
-    try { await setup(); }
-    catch (error) { issue = String(error); }
-    finally { unlocking = false; }
-  }
   let sharing = $state(false);
   let shareError = $state(false);
   let qrFailed = $state(false);
@@ -140,16 +131,12 @@
   {:else}
     <p>{t('Safe to share: an address can only receive ORN.')}</p>
   {/if}
+{:else if setup}
+  <UnlockAddresses unlock={setup}/>
 {:else}
   <div class="empty">
     <Mark unit={network} size={25}/>
-    {#if setup}
-      <p>Unlock once to verify your receiving addresses on this device.</p>
-      <button class="action primary" disabled={unlocking} onclick={unlock}>{unlocking ? t('Loading…') : 'Unlock addresses'}</button>
-      {#if issue}<p role="alert">{issue}</p>{/if}
-    {:else}
-      <p>{t('Not available')}</p>
-    {/if}
+    <p>{t('Not available')}</p>
   </div>
 {/if}
 

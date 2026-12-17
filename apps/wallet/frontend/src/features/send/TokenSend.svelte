@@ -8,6 +8,7 @@
   import PaymentSummary from './PaymentSummary.svelte';
   import SaveContact from './SaveContact.svelte';
   import CopyButton from '../../components/CopyButton.svelte';
+  import UnlockAddresses from '../../components/UnlockAddresses.svelte';
   import { display } from '../../preferences.svelte.ts';
   import { addressProblem, addressText, amountProblem, destinations, type Payments, type Recipient,
     type SolanaUnit, type TransferQuote, type TransferReceipt, type Transfers } from '../../services/payments.ts';
@@ -73,6 +74,7 @@
     return () => { cancelled = true; clearTimeout(timer); };
   });
 
+  // Errors show inside the unlock strip, like everywhere else it appears.
   async function setup() {
     if (sending) return;
     sending = true;
@@ -80,8 +82,7 @@
     try {
       await transfers.setup(owner);
       if (active) await refreshWallet();
-    } catch (error) { issue = String(error); }
-    finally { sending = false; }
+    } finally { sending = false; }
   }
 
   async function quote(useMax = false) {
@@ -140,9 +141,7 @@
     {/if}
     <button class="action primary" disabled={saving} onclick={close}>{t('Done')}</button>
   {:else if !payer}
-    <h3>Set up Solana</h3>
-    <p>Unlock once to verify your receiving addresses on this device. No funds will move.</p>
-    <button class="action primary" disabled={sending || loading} onclick={setup}>{sending ? t('Loading…') : t('Set up')}</button>
+    <UnlockAddresses unlock={setup} disabled={loading}/>
   {:else if review}
     <h3>{t('Payment details')}</h3>
     <PaymentAddress address={review.recipient} {book} {selected}/>

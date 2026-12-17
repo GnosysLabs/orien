@@ -856,5 +856,9 @@
   "Friendly rivals": "Bevriende rivalen",
   "Peek inside": "Binnenkijken",
   "Back to village": "Terug naar het dorp",
-  "Picnic with friends": "Picknick met vrienden"
+  "Picnic with friends": "Picknick met vrienden",
+  "Addresses locked on this device": "Adressen vergrendeld op dit apparaat",
+  "Unlock once to show balances, activity and receiving addresses for every network. No funds move.": "Ontgrendel één keer om saldi, activiteit en ontvangstadressen voor elk netwerk te zien. Er wordt geen geld verplaatst.",
+  "Unlock addresses": "Adressen ontgrendelen",
+  "Unlocking…": "Ontgrendelen…"
 }

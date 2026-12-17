@@ -44,6 +44,7 @@
   import Inspector from './Inspector.svelte';
   import EmojiZoom from '../../components/EmojiZoom.svelte';
   import Mark from '../../components/Mark.svelte';
+  import UnlockAddresses from '../../components/UnlockAddresses.svelte';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import Chevrons from '@lucide/svelte/icons/chevrons-up-down';
   import Nexus from '../nexus/Nexus.svelte';
@@ -186,6 +187,14 @@
     (asset.unit === 'ORN' || !!controls.payments.transfers));
   onDestroy(setupRobots());
   const owner = $derived(snapshot.overview.address);
+  // SOL and USDC need this wallet's addresses verified on this device first.
+  // One unlock covers Solana, Bitcoin and every EVM network.
+  const addressesLocked = $derived(!snapshot.solanaAddress && !!transfers);
+  async function unlockAddresses() {
+    const wallet = owner;
+    await transfers!.setup(wallet);
+    if (owner === wallet) await refreshWallet();
+  }
   let nexusPage = $state<Nexus>();
   const nexus = $derived(!phone && new NexusSession(controls?.community, viewer, owner));
   $effect(() => {
@@ -478,7 +487,7 @@
 {#if swapping && transfers?.swap && asset.unit !== 'ORN' && !settings.hidden}
   {#key owner}
     <SolanaSwap {owner} initial={asset.unit} {choices} client={transfers.swap}
-      setup={snapshot.solanaAddress ? undefined : () => transfers!.setup(owner)}
+      setup={addressesLocked ? unlockAddresses : undefined}
       openLink={controls?.community ? url => controls!.community!.request(null, { kind: 'open', url }) : undefined}
       {refreshWallet} close={() => swapping = false}/>
   {/key}
@@ -622,7 +631,9 @@
           owner={snapshot.overview.address} address={snapshot.solanaAddress}
           usdt={controls?.portfolio && !settings.hidden ? () => switchChain(-1) : undefined}/>
       {/if}
-      {#if !settings.hidden && asset.notice}
+      {#if !settings.hidden && networkOf(asset.unit) === 'SOL' && addressesLocked}
+        <UnlockAddresses unlock={unlockAddresses}/>
+      {:else if !settings.hidden && asset.notice}
         <p class="notice" role="status">{asset.notice}</p>
       {/if}
       {#key asset.unit}
