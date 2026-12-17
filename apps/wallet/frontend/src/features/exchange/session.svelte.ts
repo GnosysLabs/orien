@@ -1,8 +1,16 @@
 import { errorText, findOrder, Poller, recheckDelay, type Book, type Mine, type OrienExchange, type Order, type SellOffer } from '../../services/exchange.ts';
-import { isFrame, isMoney, mergeTrades, parseRates, parseSales, parseTrades, type Frame, type Money, type Rates, type Sale, type Trade } from '../../services/market.ts';
+import { DAY, isFrame, isMoney, mergeTrades, parseRates, parseSales, parseTrades, type Frame, type Money, type Rates, type Sale, type Trade } from '../../services/market.ts';
 
 const saved = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
 const save = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* not kept */ } };
+
+type HistoryPage = { swaps?: unknown; more?: unknown };
+/** When the oldest row of a history page finished, whatever its coin: where the next page starts. */
+function oldestAt(rows: unknown): number | null {
+  if (!Array.isArray(rows)) return null;
+  const at = rows.map(r => (r as { at?: unknown } | null)?.at).filter((n): n is number => typeof n === 'number' && n > 0);
+  return at.length ? Math.min(...at) : null;
+}
 
 /** What the Orien Exchange screen knows: the order book, the market's prices and trades, and this wallet's orders. */
 export class ExchangeSession {
@@ -106,17 +114,31 @@ export class ExchangeSession {
             rate(page);
             this.marketKnown = true;
           }, () => {}),
-        this.service.market('swaps/history').then(value => {
-          const page = value as { swaps?: unknown; more?: unknown } | null;
-          const first = !this.trades.length;
-          this.trades = mergeTrades(this.trades, parseTrades(page?.swaps));
-          if (first) this.more = !!page?.more;
-        }, () => {}),
+        this.latestTrades().catch(() => {}),
       ]);
       if (this.marketKnown) save('ex-last', JSON.stringify({ trades: this.trades.slice(0, 400), sales: this.sales, rates: this.rates }));
       // The orders and the book matter most: say what failed of them.
       this.problem = failed !== null ? errorText(failed) : (this.mine?.problem ? errorText(this.mine.problem) : '');
     } finally { this.loading = false; }
+  }
+
+  /**
+   * The newest trades, then older pages until the last 24 hours are all known
+   * and one trade before them (the price a day ago), for the 24h figures. A
+   * page that brings nothing new means the rest was already read.
+   */
+  private async latestTrades() {
+    const first = !this.trades.length;
+    const from = Date.now() / 1000 - DAY;
+    let page = await this.service.market('swaps/history') as HistoryPage | null;
+    for (let pages = 1; ; pages++) {
+      const known = this.trades.length;
+      this.trades = mergeTrades(this.trades, parseTrades(page?.swaps));
+      const oldest = oldestAt(page?.swaps);
+      if (!page?.more || oldest === null || oldest <= from || this.trades.length === known || pages >= 20) break;
+      page = await this.service.market('swaps/history?before=' + oldest) as HistoryPage | null;
+    }
+    if (first) this.more = !!page?.more;
   }
 
   /** Older trades, a page more. */
