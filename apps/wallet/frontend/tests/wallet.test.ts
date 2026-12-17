@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { includesAddress, displayedAmount, matches, indexActivity, startOfPeriod } from '../src/features/activity/activity.ts';
 import { ActivityProfiles } from '../src/features/activity/profiles.ts';
+import { stakingGroups } from '../src/services/staking.ts';
 import { sampleStakes } from '../src/preview/staking.ts';
 import { samplePayments } from '../src/preview/payments.ts';
 import { loadPage, orn, searchTarget } from '../src/services/explorer.ts';
@@ -39,6 +40,23 @@ test('activity keeps saved names and stable keys when a payment settles', () => 
   const sent = rows.find(row => row.reference === 'sample-main-only/128')!;
   assert.equal(sent.name, 'Jules Park');
   assert.equal(indexActivity([{ ...sent, time: sent.time + 30 }])[0]?.key, sent.key);
+});
+
+test('staking keeps held and owned validators out of the unavailable group', async () => {
+  const sample = sampleStakes();
+  const now = await sample.now();
+  const { validators } = await sample.validators();
+  const held = validators[0]!, available = validators[1]!, unavailable = validators[2]!;
+  held.stakeable = false;
+  now.address = 'owner';
+  validators.push({ ...unavailable, account: now.address });
+  assert.deepEqual(stakingGroups(now, now.address, validators), {
+    accounts: [held.account, available.account], unavailable: [unavailable.account],
+  });
+  unavailable.stakeable = true;
+  assert.deepEqual(stakingGroups(now, now.address, validators), {
+    accounts: [held.account, available.account, unavailable.account], unavailable: [],
+  });
 });
 
 test('staking uses the validator page while payments to its operator keep the personal avatar', async () => {

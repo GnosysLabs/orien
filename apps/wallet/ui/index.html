@@ -1133,6 +1133,8 @@
   .sk-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 18px 4px 10px; }
   .sk-head b { font-size: 14px; }
   .sk-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; }
+  #sk-toggle { display: flex; gap: 6px; margin: 16px auto; min-height: 38px; }
+  #sk-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
   .sk-list .empty { grid-column: 1 / -1; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
   .sk-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
   /* A validator the app does not offer: there to see, set back. */
@@ -6812,6 +6814,11 @@
       <p class="lede" id="sk-intro" hidden>Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.</p>
       <div class="problem" id="sk-dir-problem" hidden></div>
       <div class="sk-list" id="sk-cards"></div>
+      <button class="pill" id="sk-toggle" type="button" aria-expanded="false" aria-controls="sk-unavailable" hidden>
+        <span>Unavailable validators</span><span id="sk-count" data-no-i18n></span>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div class="sk-list" id="sk-unavailable" hidden></div>
       <div id="sk-returning-box" hidden>
         <div class="sk-head"><b>Coming back</b></div>
         <div class="list" id="sk-returning"></div>
@@ -24570,7 +24577,14 @@
   }
   $("sk-guide").onclick = (e) => { e.preventDefault(); invoke("open_site", { path: "/developers/validators/" }).catch(() => {}); };
 
+  $("sk-toggle").onclick = () => {
+    $("sk-toggle").setAttribute("aria-expanded", String($("sk-unavailable").hidden));
+    $("sk-unavailable").hidden = !$("sk-unavailable").hidden;
+    skMores();
+  };
+
   async function openStaking(manage = false) {
+    $("sk-toggle").setAttribute("aria-expanded", "false");
     show("staking");
     $("sk-own").hidden = true;
     if (sk.now && sk.now.address !== view?.address) { sk.now = null; sk.page = null; }
@@ -24603,12 +24617,14 @@
     $("sk-coming").textContent = n ? skBrief(n.coming) : "—";
     $("sk-earned").textContent = n ? skBrief(skShow(skEarned())) : "—";
     const box = $("sk-cards");
+    const toggle = $("sk-toggle"), other = $("sk-unavailable");
     $("sk-dir-problem").hidden = !sk.dirError || !!sk.dir;
     if (!$("sk-dir-problem").hidden) $("sk-dir-problem").textContent = "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.";
     $("sk-returning-box").hidden = !n?.returning.length;
     $("sk-mine-note").hidden = !n || !(n.behind.length || n.returning.length || n.own_stake);
     if (!n?.own) $("sk-own").hidden = true;
     if (!n) {
+      toggle.hidden = other.hidden = true;
       $("sk-intro").hidden = true;
       box.innerHTML = $("sk-problem").hidden ? '<div class="empty">Loading…</div>' : "";
       return;
@@ -24649,12 +24665,18 @@
       </div>`;
     }).join("");
     const size = (v) => BigInt(v.own_stake || "0") + BigInt(v.staked_behind || "0");
-    const available = (sk.dir?.validators || [])
-      .filter(v => v.stakeable && v.account !== view?.address && v.account !== n.address && !skBehind(v.account))
-      .sort((a, b) => size(b) > size(a) ? 1 : size(b) < size(a) ? -1 : 0)
+    const candidates = (sk.dir?.validators || [])
+      .filter(v => v.account !== view?.address && v.account !== n.address && !skBehind(v.account))
+      .sort((a, b) => size(b) > size(a) ? 1 : size(b) < size(a) ? -1 : 0);
+    const unavailable = candidates.filter(v => !v.stakeable);
+    toggle.hidden = !unavailable.length;
+    other.hidden = toggle.hidden || toggle.getAttribute("aria-expanded") !== "true";
+    $("sk-count").textContent = `(${unavailable.length})`;
+    other.innerHTML = unavailable.map(v => skCard(v, {})).join("");
+    const available = candidates.filter(v => v.stakeable)
       .map(v => skCard(v, { acts: `<button class="pill pearl" data-sk-stake="${v.account}">Stake</button>` })).join("");
     $("sk-intro").hidden = !!(mine || held || !available);
-    box.innerHTML = mine + held + available || (sk.dir ? '<div class="empty">No validators to stake behind yet.</div>'
+    box.innerHTML = mine + held + available || (unavailable.length ? "" : sk.dir ? '<div class="empty">No validators to stake behind yet.</div>'
       : sk.dirError ? "" : '<div class="empty">Loading…</div>');
     $("sk-returning").innerHTML = n.returning.map((r) => `<div class="tx"><span class="tx-icon received">${SK_CLOCK}</span>
       <div class="tx-main"><div class="title"><span data-no-i18n>${esc(skBrief(r.amount))}</span> ORN</div><div class="sub">${esc("From " + skWho(r.validator).name)}</div></div>
@@ -24688,7 +24710,7 @@
 
   // "Show more" only under words that don't fit in two lines.
   function skMores() {
-    for (const more of document.querySelectorAll("#sk-cards [data-sk-more]")) {
+    for (const more of document.querySelectorAll("#staking [data-sk-more]")) {
       const words = more.previousElementSibling;
       more.hidden = !sk.more.has(more.dataset.skMore) && words.scrollHeight <= words.clientHeight + 1;
     }

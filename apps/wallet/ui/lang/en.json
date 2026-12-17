@@ -2245,6 +2245,7 @@
   "Stake more": "Stake more",
   "Unstake": "Unstake",
   "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.",
+  "Unavailable validators": "Unavailable validators",
   "No validators to stake behind yet.": "No validators to stake behind yet.",
   "Staking hasn't opened yet.": "Staking hasn't opened yet.",
   "Run by": "Run by",

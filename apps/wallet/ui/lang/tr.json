@@ -3727,6 +3727,7 @@
   "Stake more": "Daha fazla stake et",
   "Unstake": "Stake'i çöz",
   "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "Doğrulayıcılar şu anda kontrol edilemiyor, bu yüzden yeni stake yapılamıyor. Birazdan yeniden deneyin.",
+  "Unavailable validators": "Kullanılamayan doğrulayıcılar",
   "No validators to stake behind yet.": "Henüz arkasına stake edilecek doğrulayıcı yok.",
   "Staking hasn't opened yet.": "Staking henüz açılmadı.",
   "Run by": "Çalıştıran",

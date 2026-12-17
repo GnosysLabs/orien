@@ -2,10 +2,11 @@
   import { onMount, tick, type Snippet } from 'svelte';
   import ShieldUser from '@lucide/svelte/icons/shield-user';
   import Face from './Face.svelte';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Clock from '@lucide/svelte/icons/clock';
   import { display } from '../../preferences.svelte.ts';
   import type { Messenger } from '../../services/messages.ts';
-  import { brief, grouped } from '../../services/staking.ts';
+  import { brief, grouped, stakingGroups } from '../../services/staking.ts';
   import type { Snapshot } from '../../services/wallet.ts';
   import type { MessageTarget } from '../messages/mailbox.svelte.ts';
   import { stakingTime, stakingMessage } from './copy.ts';
@@ -52,16 +53,10 @@
     const timer = setInterval(() => { if (!document.hidden && !ask) void session.load(); }, refreshInterval);
     return () => clearInterval(timer);
   });
-  // Holdings stay first even when a validator drops out of the directory.
-  const size = (v: { own_stake: string; staked_behind: string }) => BigInt(v.own_stake || '0') + BigInt(v.staked_behind || '0');
-  const accounts = $derived.by(() => {
-    if (!now) return [];
-    const held = now.behind.map(b => b.validator);
-    const available = (session.dir?.validators ?? [])
-      .filter(v => v.stakeable && v.account !== snapshot.overview.address && v.account !== now.address && !held.includes(v.account))
-      .sort((a, b) => size(b) > size(a) ? 1 : size(b) < size(a) ? -1 : 0);
-    return [...held, ...available.map(v => v.account)];
-  });
+  let expanded = $state(false);
+  const { accounts, unavailable } = $derived(now
+    ? stakingGroups(now, snapshot.overview.address, session.dir?.validators ?? [])
+    : { accounts: [], unavailable: [] });
   const hidden = $derived(settings.hidden);
   const mask = (text: string) => hidden ? '••••' : text;
 </script>
@@ -124,10 +119,25 @@
             </Card>
           {/each}
         </div>
-      {:else if session.dir}
+      {:else if session.dir && !unavailable.length}
         <p class="empty">{t('No validators to stake behind yet.')}</p>
-      {:else if !session.dirProblem}
+      {:else if !session.dir && !session.dirProblem}
         <p class="empty"><Loading/></p>
+      {/if}
+      {#if unavailable.length}
+        <button class="action unavailable" aria-expanded={expanded} aria-controls="unavailable-validators"
+          onclick={() => expanded = !expanded}>
+          {t('Unavailable validators')} ({unavailable.length}) <ChevronDown size={15}/>
+        </button>
+        <div id="unavailable-validators" hidden={!expanded}>
+          {#if expanded}
+            <div class="cards">
+              {#each unavailable as account (account)}
+                <Card {session} {picture} {message} {profile} {explore} {account} openLink={launch ? openLink : undefined}/>
+              {/each}
+            </div>
+          {/if}
+        </div>
       {/if}
       {#if now.returning.length}
         <h2>{t('Coming back')}</h2>
@@ -170,6 +180,8 @@
   /* Text keeps the gutter; dividing lines reach both edges. */
   main { overflow: auto; margin-left: var(--inset, 0px); --gutter: clamp(22px, 3vw, 54px); padding: 0 var(--gutter) 32px; }
   .manage { display: flex; align-items: center; justify-content: space-between; padding-top: 18px; }
+  .unavailable { display: flex; align-items: center; gap: 6px; margin: 16px auto 0; min-height: 38px; }
+  .unavailable[aria-expanded="true"] :global(svg) { transform: rotate(180deg); }
   .manage h2 { margin: 0; }
   .figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-block: 22px; border-bottom: 1px solid var(--stroke); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }
   .figs div + div { padding-left: clamp(16px, 2.4vw, 42px); border-left: 1px solid var(--stroke); }

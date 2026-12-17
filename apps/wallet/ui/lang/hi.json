@@ -3727,6 +3727,7 @@
   "Stake more": "और स्टेक करें",
   "Unstake": "अनस्टेक करें",
   "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "अभी वैलिडेटर्स की जाँच नहीं हो पा रही, इसलिए नया स्टेक नहीं किया जा सकता। थोड़ी देर में फिर कोशिश करें।",
+  "Unavailable validators": "अनुपलब्ध वैलिडेटर",
   "No validators to stake behind yet.": "अभी स्टेक करने के लिए कोई वैलिडेटर नहीं है।",
   "Staking hasn't opened yet.": "स्टेकिंग अभी शुरू नहीं हुई है।",
   "Run by": "संचालक",

@@ -3727,6 +3727,7 @@
   "Stake more": "Staker plus",
   "Unstake": "Retirer",
   "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "Les validateurs ne peuvent pas être vérifiés pour l'instant, donc rien de nouveau ne peut être placé. Réessayez dans un instant.",
+  "Unavailable validators": "Validateurs indisponibles",
   "No validators to stake behind yet.": "Aucun validateur disponible pour le staking pour l'instant.",
   "Staking hasn't opened yet.": "Le staking n'est pas encore ouvert.",
   "Run by": "Géré par",

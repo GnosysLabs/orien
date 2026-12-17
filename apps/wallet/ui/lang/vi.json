@@ -3727,6 +3727,7 @@
   "Stake more": "Stake thêm",
   "Unstake": "Hủy stake",
   "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "Hiện không thể kiểm tra các trình xác thực, nên chưa thể stake mới. Hãy thử lại sau giây lát.",
+  "Unavailable validators": "Trình xác thực không khả dụng",
   "No validators to stake behind yet.": "Chưa có trình xác thực nào để stake.",
   "Staking hasn't opened yet.": "Staking chưa mở.",
   "Run by": "Vận hành bởi",

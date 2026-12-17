@@ -3727,6 +3727,7 @@
   "Stake more": "추가 스테이킹",
   "Unstake": "스테이킹 해제",
   "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "지금은 검증인을 점검할 수 없어 새로 스테이킹할 수 없습니다. 잠시 후 다시 시도하세요.",
+  "Unavailable validators": "이용할 수 없는 검증자",
   "No validators to stake behind yet.": "아직 스테이킹할 검증인이 없습니다.",
   "Staking hasn't opened yet.": "스테이킹이 아직 열리지 않았습니다.",
   "Run by": "운영자",

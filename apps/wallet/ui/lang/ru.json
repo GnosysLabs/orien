@@ -3727,6 +3727,7 @@
   "Stake more": "Поставить ещё",
   "Unstake": "Вывести",
   "Validators can't be checked right now, so nothing new can be staked. Try again in a moment.": "Сейчас валидаторов нельзя проверить, поэтому ничего нового поставить нельзя. Повторите попытку через минуту.",
+  "Unavailable validators": "Недоступные валидаторы",
   "No validators to stake behind yet.": "Пока нет валидаторов для стейкинга.",
   "Staking hasn't opened yet.": "Стейкинг ещё не открыт.",
   "Run by": "Оператор",
