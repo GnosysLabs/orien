@@ -2446,6 +2446,20 @@ impl Node {
         self.shared.admission.lock().unwrap().stats()
     }
 
+    /// Read the core's current position without opening a wallet connection.
+    /// Node::index is the original launch seat, not the current member index.
+    pub fn local_membership(&self, wait: Duration) -> Option<(u64, Option<orien_ledger::Member>)> {
+        let (reply, answer) = mpsc::channel();
+        self.shared.commands.send(Command::Query { request: Request::Info, reply }).ok()?;
+        let Response::Info(info) = answer.recv_timeout(wait).ok()? else { return None };
+        let committee = self.shared.committee();
+        if info.epoch != committee.epoch() {
+            return None;
+        }
+        let member = info.validator.and_then(|i| committee.members().get(usize::from(i))).cloned();
+        Some((info.epoch, member))
+    }
+
     /// Starts a validator. Pass a listener to use a socket that is already
     /// bound; otherwise the configured or genesis address is bound.
     pub fn start(config: NodeConfig, listener: Option<TcpListener>) -> Result<Node> {

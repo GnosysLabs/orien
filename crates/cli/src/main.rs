@@ -20,6 +20,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 mod autoupdate;
 mod capacity;
+mod health;
 mod release;
 mod rig;
 mod touchid;
@@ -330,6 +331,9 @@ enum Command {
         #[command(flatten)]
         network: Network,
     },
+    /// Check a validator running on this computer
+    #[command(subcommand)]
+    Validator(ValidatorCommand),
     /// Check that a validator answers: exits with 0 if it does, 1 if not
     Ping {
         /// The validator, as host:port
@@ -392,6 +396,19 @@ enum Command {
     /// Set up and run a local test network
     #[command(subcommand)]
     Devnet(DevnetCommand),
+}
+
+#[derive(Subcommand)]
+enum ValidatorCommand {
+    /// Show recent refusals, server limits and independent wallet checks
+    Health {
+        /// Data folder passed to orien node (default: find a local validator)
+        #[arg(short, long)]
+        data: Option<PathBuf>,
+        /// Skip the public directory lookup and show local information only
+        #[arg(long)]
+        offline: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -718,6 +735,7 @@ fn run(cli: Cli) -> Result<()> {
         }
         Command::Verify { receipt, network } => verify(&receipt, &network.file()),
         Command::Status { network } => status(&network.file()),
+        Command::Validator(ValidatorCommand::Health { data, offline }) => health::show(data, offline),
         Command::Ping { address, wait } => match orien_net::client::rpc(&address, &Request::Info, Duration::from_secs(wait)) {
             Ok(Response::Info(info)) => {
                 println!("{} answers ({address})", info.name);
@@ -2348,7 +2366,7 @@ fn node(
     let exe = std::env::current_exe()?;
     let genesis = load_genesis(genesis)?;
     let key = ValidatorKey::load(key)?;
-    let mut config = NodeConfig::new(genesis.clone(), key, data);
+    let mut config = NodeConfig::new(genesis.clone(), key, data.clone());
     config.listen = listen;
     config.log = true;
     capacity::check(limits);
@@ -2359,7 +2377,8 @@ fn node(
     let node = Node::start(config, None)?;
     println!("validator {} is listening on {}", node.name, node.addr);
     // Releases are made for the live network; a test network keeps its version.
-    let live = orien_net::node::is_live(&genesis.id())
+    let public_network = orien_net::node::is_live(&genesis.id());
+    let live = public_network
         || (cfg!(debug_assertions) && std::env::var_os("ORIEN_AUTOUPDATE_ANY_NETWORK").is_some());
     if auto_update && live {
         let args = std::env::args_os().skip(1).collect();
@@ -2367,7 +2386,7 @@ fn node(
     } else if live {
         println!("[{}] not updating itself (--no-auto-update)", node.name);
     }
-    capacity::monitor(&node, limits)
+    capacity::monitor(&node, limits, &data, public_network)
 }
 
 /// The voting weight the launch seats share on a new test network.

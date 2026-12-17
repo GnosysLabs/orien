@@ -2,6 +2,28 @@
 
 A reply to Market proves that one client connected from one network. It does not measure the share of all wallets that can connect. The directory uses the statements included in each checkpoint to measure participation over the last 24 checkpoints. A validator that downloads a checkpoint later does not get credit for contributing to it.
 
+## Check a running validator
+
+Run this on the validator host under the account that runs the service. The running node and the command both need a build with health reporting.
+
+```sh
+orien validator health
+```
+
+Use `orien validator health --data /home/orien/data` for a specific node. Give it the same data directory you passed to `orien node`. The command looks in the current folder, the usual data folders and the standard Linux service paths. If several match, it lists them and asks you to choose. Never start a second instance to get a report.
+
+The first lines show the running version, listening address, epoch, advertised address when available, open connections, peak load and refusals over roughly the last minute. On Linux, compare open files, per-user tasks and service task limits with the estimates. Warnings identify the settings to inspect. A refusal from one IP can be a traffic limit working as intended. Check the traffic pattern before raising limits.
+
+The node saves a private snapshot in its data folder every five seconds. A stopped node, missing report or report older than 15 seconds produces an error. The command does not need the signing key or a management port.
+
+For a staked validator on the live network, the command fetches the public directory and matches the current epoch, operator and advertised address locally. Only independent observations from the last two minutes count. Missing data means public access is unknown. Use `--offline` to skip the lookup. A local report cannot prove that an outside wallet can connect.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | No warnings in the available checks. Public access can still be unknown. |
+| 1 | No usable local report. Check the service, version, data path and permissions. |
+| 2 | At least one warning. Read the cause and suggested checks. |
+
 ## Reading the wallet
 
 - **Miner reports of failed connections** counts reports in other accounts’ shares in this epoch. One miner can submit many shares. The percentage is not a percentage of people. Reports are advisory in the display even below the existing threshold.

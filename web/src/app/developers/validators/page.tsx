@@ -187,6 +187,13 @@ export default function ValidatorsPage() {
               <Code>data</Code> is the folder where it keeps its records. Leave it running: to keep it going through
               restarts, see <Link href="#service">Keep it running</Link> below.
             </p>
+            <p>Check the running node from a second terminal on the same machine.</p>
+            <CopyText text="orien validator health" />
+            <p>
+              This shows recent connection refusals and, on Linux, the file and task limits of the running service.
+              If you use a custom data folder, add <Code>--data</Code> and the same path you used to start the node.
+              Public access stays unknown until there is a recent independent check.
+            </p>
           </Step>
 
           <Step n={5} title="Check it from outside">
@@ -204,8 +211,8 @@ export default function ValidatorsPage() {
                   router’s port forwarding, and that the validator is running.
                 </li>
                 <li>
-                  <strong>Connection reset, or connection closed:</strong> the port is reachable, but something cuts the
-                  connection. Look for a firewall, proxy or security service in front of the validator that turns
+                  <strong>Connection reset or closed.</strong> Check for refused connections in <Code>orien validator health</Code>.
+                  Look for a firewall, proxy or security service in front of the validator that turns
                   connections away, and make sure orien is up to date with <Code>orien update</Code>. Then ping again
                   from another network.
                 </li>

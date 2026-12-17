@@ -334,6 +334,10 @@ that account: the one-time key for that payment number is already used.
    orien node -g genesis.json -k vN.key -d data --listen 10.0.0.1:7101
    ```
 
+   In a second terminal, run `orien validator health --data data` to inspect
+   that node's limits and recent refusals. See [validator health](docs/validator-health.md)
+   for the independent connection checks and service troubleshooting.
+
 Addresses are not part of the network's identity, but the first checkpoint
 records each launch validator's address and every later one carries it
 forward, so a launch validator's address is fixed once the network has
