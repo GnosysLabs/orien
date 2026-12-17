@@ -18,7 +18,14 @@
 .nexus .loss { color: var(--danger, #f28e80); }
 .nexus main { margin-left: var(--inset, 0px); min-width: 0; overflow: auto; display: flex; flex-direction: column; }
 
-/* Keep a single continuous grid and let each row grow with its content. */
+/* Match row heights on multi-column desktops. Keep the chart and five quotes compact. */
+.page > .nexus { container-name: desktop-nexus; }
+@container desktop-nexus (min-width: 746px) {
+  .nexus .grid { grid-auto-rows: 1fr; }
+  .nexus .tile[data-tracker="orn"] svg.tall { flex-basis: 0px; height: 64px; max-height: 72px; }
+  .nexus .grid .tile .table .row:not(.labels) { min-height: 29px; }
+  .nexus .tile[data-tracker="clocks"] .line p { margin: 0; }
+}
 .nexus .grid { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); flex: 1 0 auto; }
 .nexus .tile {
   grid-column: span var(--span); position: relative; min-width: 0;
