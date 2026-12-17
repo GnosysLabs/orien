@@ -111,13 +111,13 @@ pub const LIVE_DELEGATION_FROM: u64 = 664;
 /// the vote until it is in six in a row again, and the launch seats stay
 /// until ten staked validators have signed reliably for 720 checkpoints.
 ///
-/// Never, until a release names it. That release must reach the launch
-/// seats, and the servers that read state snapshots, before this epoch
-/// begins: a validator still on an older release stops agreeing with the
-/// rest at the checkpoint that closes it, whose state root then holds the
-/// first attendance records. It cannot hold up the others, who hold more
-/// than two thirds of the vote without it.
-pub const LIVE_RESILIENCE_FROM: u64 = u64::MAX;
+/// Epoch 779, which begins at about 2026-12-17 08:30 UTC. Release
+/// 1.11.4, which names it, must reach the launch seats, and the servers that
+/// read state snapshots, before it begins: a validator still on an older
+/// release stops agreeing with the rest at the checkpoint that closes it,
+/// whose state root then holds the first attendance records. It cannot hold
+/// up the others, who hold more than two thirds of the vote without it.
+pub const LIVE_RESILIENCE_FROM: u64 = 779;
 
 /// The live network's launch seats' names, in genesis order.
 pub const LIVE_SEAT_NAMES: [&str; 4] =

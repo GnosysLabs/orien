@@ -34,7 +34,7 @@ const FIGURES: [string, React.ReactNode][] = [
 const CHECKS: [string, React.ReactNode, React.ReactNode][] = [
   [
     'Wallets can reach it',
-    <>The address in your stake answers a wallet’s request from the Orien Network server.</>,
+    <>The address in your stake answers a wallet’s request from the Orien Network server, and most miners can reach it.</>,
     <>Open the port to every address (step 3), and stake with your public address, not a home network one.</>,
   ],
   [
@@ -315,8 +315,17 @@ export default function ValidatorsPage() {
               that did not sign the hour’s checkpoint earns nothing for that hour, and neither do the coins behind it.
               The same goes for one the other validators could not reach at the address it staked with, the one
               wallets and miners use: after fifteen minutes without an answer its signature is left out of the
-              checkpoint, and it earns nothing until it answers again. What it would have earned goes to the
-              validators that were there. Nothing is burned, and its stake and the coins behind it are untouched.
+              checkpoint, and it earns nothing until it answers again. The others ask it the way a wallet does, and
+              miners report in their work shares the validators they could not reach, so one that lets only other
+              validators in is left out too. What it would have earned goes to the validators that were there.
+              Nothing is burned, and its stake and the coins behind it are untouched.
+            </li>
+            <li>
+              <strong>Gone for six hours, out of the vote.</strong> From epoch 779 (orien 1.11.4), a validator whose
+              signature is missing from 6 checkpoints in a row keeps its place in the list but leaves the vote, until
+              it has signed 6 in a row again. No validator outside the launch seats counts for more than an eighth of
+              the vote; the part above is cut, and pay follows the cut weight. This keeps the network going when
+              validators go down.
             </li>
             <li>
               <strong>Commission.</strong> Anything between 0 and 50%. Until you set one it counts as 50% and Orien
