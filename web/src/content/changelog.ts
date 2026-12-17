@@ -28,6 +28,18 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-17',
     products: ['wallet'],
+    version: '2.0.14',
+    title: 'Orien Wallet 2.0.14 for Windows, Mac, Linux and Android',
+    changes: [
+      'SOL, USDC and USDT balances come straight from free public Solana services, the way Bitcoin and Ethereum balances already do, with Orien’s own Solana service as the backup. They no longer go blank when that one service is busy or out of credits.',
+      'The exchange’s 24h price change, high, low and volume now cover the last 24 hours up to now, as on other exchanges. A quiet day shows no volume and no change.',
+      'On computers, an update that’s ready as the wallet opens now installs right away, instead of being put off because the window came to the front or the mouse moved.',
+      'Restoring a wallet by account number is now translated in every language.',
+    ],
+  },
+  {
+    date: '2026-12-17',
+    products: ['wallet'],
     version: '2.0.13',
     title: 'Orien Wallet 2.0.13 for Windows, Mac and Linux',
     changes: [
