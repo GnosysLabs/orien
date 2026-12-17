@@ -27,6 +27,16 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-17',
+    products: ['wallet'],
+    version: '2.0.13',
+    title: 'Orien Wallet 2.0.13 for Windows, Mac and Linux',
+    changes: [
+      'Mining in the wallet now tells the network which validators it couldn’t reach, so validators that turn wallets away stop being paid.',
+      'The Orienverse map and its controls stay clear of the collapsed sidebar.',
+    ],
+  },
+  {
+    date: '2026-12-17',
     products: ['network', 'orien', 'validators'],
     version: '1.11.4',
     title: 'The network keeps going when validators go down',
