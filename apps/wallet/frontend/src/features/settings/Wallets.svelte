@@ -175,7 +175,7 @@
     <p role="status">{t('Checking Orien Network…')}</p>
   {:else if links}
     {@const [before, after] = t('Linked wallets appear on {0}’s Orien Network profile.').split('{0}')}
-    <p>{before}<strong><UserLabel person={{ name: links.name, picture }} load={loadPicture} label={'@' + links.name} size={22}/></strong>{after}</p>
+    <p>{before}<strong><UserLabel person={{ name: links.name, picture }} load={loadPicture} label={'@' + links.name} size={22}/></strong>{after} {t('Linked wallet names are public.')}</p>
   {:else if signedOut && service}
     <SignIn {service} onSignedIn={() => { onChanged?.(); void load(); }}/>
   {:else}

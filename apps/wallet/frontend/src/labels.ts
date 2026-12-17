@@ -26,7 +26,7 @@ export const labels = [
   "People you've talked with", 'No one', 'Save changes', 'Linked', 'ORN linked', 'Awaiting confirmation',
   'Not linked yet', 'Network wallet',
   'Linking…', 'Copy {0} address', 'Checking Orien Network…',
-  'Linked wallets appear on {0}’s Orien Network profile.',
+  'Linked wallets appear on {0}’s Orien Network profile.', 'Linked wallet names are public.',
   'Sign in to Orien Network to link a wallet.', 'Current', 'Profile only', 'Wallet name', 'Default icon',
   'Recovery phrase', 'Waiting for approval…', 'Forget wallet', 'Link {0} to {1}',
   'Your ORN, Solana, Bitcoin and shared EVM addresses will be public under your username. Anyone can look up their balances.',

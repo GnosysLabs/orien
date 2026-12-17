@@ -1,6 +1,7 @@
 //! The webview selects registered wallets by public address. Recovery material
 //! and wallet passwords are typed or shown only in the wallet's own prompt
 //! (prompt.rs), never sent back to the webview after that.
+pub(crate) mod names;
 pub mod receive;
 pub mod setup;
 mod verification;
@@ -95,13 +96,24 @@ pub async fn wallet_request(
     request: Request,
 ) -> Result<Value, String> {
     check_session(app.clone(), generation)?;
+    let changed = matches!(
+        request,
+        Request::Add { .. } | Request::Forget { .. } | Request::Unlink { .. }
+    );
+    let edited = match &request {
+        Request::Rename { address, .. } | Request::Confirm { address, .. } => Some(address.clone()),
+        _ => None,
+    };
     let task = app.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         run(&task, generation, owner.as_deref(), request)
     })
     .await
     .map_err(|_| "Refresh to check the wallet status.")?;
-    check_session(app, generation)?;
+    check_session(app.clone(), generation)?;
+    if result.is_ok() && (changed || edited.is_some()) {
+        names::schedule(&app, generation, true, edited);
+    }
     result
 }
 

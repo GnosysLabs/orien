@@ -123,6 +123,7 @@
   "Network wallet": "Billetera de la red",
   "Copy {0} address": "Copiar dirección de {0}",
   "Checking Orien Network…": "Consultando Orien Network…",
+  "Linked wallet names are public.": "Los nombres de las billeteras vinculadas son públicos.",
   "Linked wallets appear on {0}’s Orien Network profile.": "Las billeteras vinculadas aparecen en el perfil de {0} en Orien Network.",
   "Sign in to Orien Network to link a wallet.": "Inicia sesión en Orien Network para vincular una billetera.",
   "Current": "Actual",

@@ -123,6 +123,7 @@
   "Network wallet": "Dompet jaringan",
   "Copy {0} address": "Salin alamat {0}",
   "Checking Orien Network…": "Memeriksa Orien Network…",
+  "Linked wallet names are public.": "Nama dompet yang ditautkan bersifat publik.",
   "Linked wallets appear on {0}’s Orien Network profile.": "Dompet yang ditautkan muncul di profil Orien Network milik {0}.",
   "Sign in to Orien Network to link a wallet.": "Masuk ke Orien Network untuk menautkan dompet.",
   "Current": "Aktif",

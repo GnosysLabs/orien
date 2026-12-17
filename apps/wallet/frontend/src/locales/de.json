@@ -123,6 +123,7 @@
   "Network wallet": "Netzwerk-Wallet",
   "Copy {0} address": "{0}-Adresse kopieren",
   "Checking Orien Network…": "Orien Network wird abgefragt…",
+  "Linked wallet names are public.": "Die Namen verknüpfter Wallets sind öffentlich.",
   "Linked wallets appear on {0}’s Orien Network profile.": "Verknüpfte Wallets erscheinen im Orien Network-Profil von {0}.",
   "Sign in to Orien Network to link a wallet.": "Melde dich bei Orien Network an, um eine Wallet zu verknüpfen.",
   "Current": "Aktiv",

@@ -516,7 +516,7 @@
         {#if passwordRequired}<input type="password" autocomplete="off" placeholder="Wallet password" aria-label="Wallet password" bind:value={password}/>{/if}
       {:else if prompt.link}
         <small>{walletName || 'ORIEN wallet'}</small><code>{prompt.address}</code>
-        <p>Your ORN, Solana, Bitcoin and shared EVM addresses will be public under <strong>@{prompt.link.challenge.name}</strong>. Anyone can look up their balances.</p>
+        <p>Your wallet name and your ORN, Solana, Bitcoin and shared EVM addresses will be public under <strong>@{prompt.link.challenge.name}</strong>. Anyone can look up their balances.</p>
         <p>Linking is free. No ORN will be sent.</p>
         {#if passwordRequired}<input type="password" autocomplete="off" placeholder="Wallet password" aria-label="Wallet password" bind:value={password}/>{/if}
       {:else if prompt.signIn}

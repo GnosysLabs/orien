@@ -123,6 +123,7 @@
   "Network wallet": "Сетевой кошелёк",
   "Copy {0} address": "Копировать адрес {0}",
   "Checking Orien Network…": "Запрос к Orien Network…",
+  "Linked wallet names are public.": "Названия привязанных кошельков видны всем.",
   "Linked wallets appear on {0}’s Orien Network profile.": "Привязанные кошельки отображаются в профиле {0} в Orien Network.",
   "Sign in to Orien Network to link a wallet.": "Войдите в Orien Network, чтобы привязать кошелёк.",
   "Current": "Текущий",

@@ -123,6 +123,7 @@
   "Network wallet": "Ağ cüzdanı",
   "Copy {0} address": "{0} adresini kopyala",
   "Checking Orien Network…": "Orien Network kontrol ediliyor…",
+  "Linked wallet names are public.": "Bağlı cüzdanların adları herkese açıktır.",
   "Linked wallets appear on {0}’s Orien Network profile.": "Bağlı cüzdanlar {0} adlı kullanıcının Orien Network profilinde görünür.",
   "Sign in to Orien Network to link a wallet.": "Cüzdan bağlamak için Orien Network’e giriş yapın.",
   "Current": "Etkin",

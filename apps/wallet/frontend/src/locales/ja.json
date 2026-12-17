@@ -123,6 +123,7 @@
   "Network wallet": "ネットワーク上のウォレット",
   "Copy {0} address": "{0} アドレスをコピー",
   "Checking Orien Network…": "Orien Network に照会中…",
+  "Linked wallet names are public.": "リンクしたウォレットの名前は公開されます。",
   "Linked wallets appear on {0}’s Orien Network profile.": "リンクしたウォレットは {0} の Orien Network プロフィールに表示されます。",
   "Sign in to Orien Network to link a wallet.": "ウォレットをリンクするには Orien Network にサインインしてください。",
   "Current": "使用中",

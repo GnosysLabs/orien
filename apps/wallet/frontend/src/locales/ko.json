@@ -123,6 +123,7 @@
   "Network wallet": "네트워크 지갑",
   "Copy {0} address": "{0} 주소 복사",
   "Checking Orien Network…": "Orien Network 확인 중…",
+  "Linked wallet names are public.": "연결된 지갑의 이름은 공개됩니다.",
   "Linked wallets appear on {0}’s Orien Network profile.": "연결된 지갑은 {0}님의 Orien Network 프로필에 표시됩니다.",
   "Sign in to Orien Network to link a wallet.": "지갑을 연결하려면 Orien Network에 로그인하세요.",
   "Current": "사용 중",

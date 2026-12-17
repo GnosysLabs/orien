@@ -351,6 +351,7 @@ async fn read_profile(
         #[cfg(windows)]
         state.payment_unlock.select(snapshot.owner());
     }
+    wallets::names::schedule(&app, generation, false, None);
     alerts::select(snapshot.owner());
     Ok(snapshot)
 }
