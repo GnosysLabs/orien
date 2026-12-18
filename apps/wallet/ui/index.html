@@ -23606,8 +23606,10 @@
       if (!(Number(m.id) > since) || !sfxLive(m)) continue;
       // Your own already played as it went.
       const own = !!(sfx.own && sfx.own.scope === scope && sfx.own.effect === m.effect && sfxMine(m) && Date.now() - sfx.own.at < 120000);
+      // A supernova of your own sent without its message's number waits to play from it here.
+      const nova = own && sfx.own.nova;
       if (own) sfx.own = null;
-      if (OrienV1.firstPlay(`${scope}:${m.id}`) && !own) play = m;
+      if (OrienV1.firstPlay(`${scope}:${m.id}`) && (!own || nova)) play = m;
     }
     if (play) sfxPlay(play.effect, sfxFrom(play.id));
   }
@@ -23617,12 +23619,20 @@
     if (id != null && scope && sfxOn()) OrienV1.firstPlay(`${scope}:${id}`);
     else sfx.own = { scope, effect, at: Date.now() };
     if (sfx.armed === effect) sfxArm(null);
-    // From the message itself as soon as it shows (a supernova goes off
-    // behind it), or from the box if the chat hasn't shown it in a moment.
+    // From the message itself as soon as it shows, or from the box if the
+    // chat hasn't shown it in a moment. A supernova goes off behind its
+    // message, so it never plays from the box: it waits for the message
+    // (the chat may take a few seconds to show it), and plays over the chat
+    // as a whole if it never shows.
+    const nova = sfxKind(effect) === "supernova";
+    if (nova && id == null) { sfx.own.nova = true; return; }  // plays when it lands (sfxScan)
     const started = Date.now();
     const look = () => {
-      const from = id != null ? sfxFrom(id) : null;
-      if (from || Date.now() - started > 2500) sfxPlay(effect, from || $("ch-compose"));
+      if ($("chat").hidden) return;
+      const from = sfxFrom(id);
+      if (from) requestAnimationFrame(() => { if (from.isConnected) sfxPlay(effect, from); });
+      else if (!nova && Date.now() - started > 2500) sfxPlay(effect, $("ch-compose"));
+      else if (Date.now() - started > 15000) sfxPlay(effect, null);
       else requestAnimationFrame(look);
     };
     look();
