@@ -1004,5 +1004,14 @@
   "Hours": "Giờ",
   "Goals": "Mục tiêu",
   "Crews aren’t open on Orien Network yet.": "Đội chưa mở trên Orien Network.",
-  "Mining Crew": "Đội đào"
+  "Hold the stake": "Giữ stake",
+  "Keep 500 ORN a member staked all week": "Mỗi thành viên giữ 500 ORN stake cả tuần",
+  "Spread the stake": "Chia stake",
+  "Spread stake across validators, not just one": "Chia stake cho nhiều validator, không chỉ một",
+  "Add 100 ORN a member by Friday and keep it": "Mỗi thành viên thêm 100 ORN trước thứ Sáu và giữ nguyên",
+  "{0} of {1} ORN": "{0} / {1} ORN",
+  "{0} of {1} validators": "{0} / {1} trình xác thực",
+  "Paid when the week ends": "Trả khi tuần kết thúc",
+  "{0} validators": "{0} trình xác thực",
+  "1 validator": "1 trình xác thực"
 }

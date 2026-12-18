@@ -117,7 +117,7 @@
           <span class="symbol"><Ray size={21}/></span>
         {/if}
         <div class="description">
-          <Phrase text={labels[row.kind] ?? '{0} ' + row.kind} values={[row.kind === 'crew_goal' ? t(goalText[(['recruit', 'together', 'clock', 'full_house'] as const)[(row.target % 10) - 1] ?? 'recruit'][0]) : mine ? t('You') : person?.name || t('Someone')]} bold={[0]}/>
+          <Phrase text={labels[row.kind] ?? '{0} ' + row.kind} values={[row.kind === 'crew_goal' ? t(goalText[(['recruit', 'together', 'clock', 'full_house', 'stake_hold', 'stake_spread', 'stake_more'] as const)[(row.target % 10) - 1] ?? 'recruit'][0]) : mine ? t('You') : person?.name || t('Someone')]} bold={[0]}/>
           <div class="meta">
             <time datetime={date.toISOString()}>{clock.format(date)}</time>
             {#if row.reason} · {tr(row.reason)}{:else if row.status === 'pending'} · {t('on hold')}{/if}

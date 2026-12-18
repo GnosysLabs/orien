@@ -1004,5 +1004,14 @@
   "Hours": "Stunden",
   "Goals": "Ziele",
   "Crews aren’t open on Orien Network yet.": "Crews sind auf Orien Network noch nicht geöffnet.",
-  "Mining Crew": "Mining-Crew"
+  "Hold the stake": "Stake halten",
+  "Keep 500 ORN a member staked all week": "500 ORN pro Mitglied die ganze Woche gestaked lassen",
+  "Spread the stake": "Stake verteilen",
+  "Spread stake across validators, not just one": "Stake auf mehrere Validatoren verteilen, nicht nur einen",
+  "Add 100 ORN a member by Friday and keep it": "Bis Freitag 100 ORN pro Mitglied dazu staken und halten",
+  "{0} of {1} ORN": "{0} von {1} ORN",
+  "{0} of {1} validators": "{0} von {1} Validatoren",
+  "Paid when the week ends": "Wird am Ende der Woche ausgezahlt",
+  "{0} validators": "{0} Validatoren",
+  "1 validator": "1 Validator"
 }

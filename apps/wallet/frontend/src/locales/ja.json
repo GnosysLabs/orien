@@ -1004,5 +1004,14 @@
   "Hours": "時間",
   "Goals": "目標",
   "Crews aren’t open on Orien Network yet.": "クルーは Orien Network でまだ始まっていません。",
-  "Mining Crew": "マイニングクルー"
+  "Hold the stake": "ステークを維持",
+  "Keep 500 ORN a member staked all week": "1 人あたり 500 ORN を 1 週間ステークし続ける",
+  "Spread the stake": "ステークを分散",
+  "Spread stake across validators, not just one": "ステークを1つではなく複数のバリデーターに分散",
+  "Add 100 ORN a member by Friday and keep it": "金曜までに 1 人あたり 100 ORN 追加して維持",
+  "{0} of {1} ORN": "{0} / {1} ORN",
+  "{0} of {1} validators": "バリデータ {0} / {1}",
+  "Paid when the week ends": "週の終わりに支払い",
+  "{0} validators": "バリデータ {0} 件",
+  "1 validator": "バリデータ 1 件"
 }

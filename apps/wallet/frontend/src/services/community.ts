@@ -100,17 +100,17 @@ export type ShopOrder = {
 export type MessageTarget = { person: Person } | { conversation: number } | { room: number };
 
 // Mining crews (Market crews.rs). Amounts of ORN are whole-ORN strings.
-export type CrewGoal = { goal: 'recruit' | 'together' | 'clock' | 'full_house'; done: number; target: number; met: number | null; rays: number };
+export type CrewGoal = { goal: 'recruit' | 'together' | 'clock' | 'full_house' | 'stake_hold' | 'stake_spread' | 'stake_more'; done: number; target: number; met: number | null; rays: number };
 export type CrewSummary = {
   id: number; name: string; slug: string; motto: string; emblem: string; public: boolean; level: number;
   tag: string | null; colour: string | null; animated: boolean; created: number; founder: string | null;
-  members: number; seats: number; full: boolean; hours: number; mined: string; mining: number; recruits: number;
+  members: number; seats: number; full: boolean; hours: number; mined: string; mining: number; recruits: number; staked: string; validators: number;
   next_level: { level: number; recruits: number; seats: number } | null;
   rank?: number; crews?: number; group?: number | null; faces?: (Face & { id: number })[]; goals?: CrewGoal[];
 };
 export type CrewMember = Face & {
   id: number; captain: boolean; founder: boolean; joined: number; invited_by: string | null;
-  hours: number; mined: string; mining: boolean; brought: number; new_miner: string | null; you: boolean;
+  hours: number; mined: string; staked: string; validators: number; mining: boolean; brought: number; new_miner: string | null; you: boolean;
 };
 export type CrewInviteRow = Face & {
   id: number; joined: number; status: 'mining' | 'counted' | 'expired' | 'left' | 'shared';

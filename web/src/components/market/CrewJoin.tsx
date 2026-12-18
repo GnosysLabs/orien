@@ -35,7 +35,10 @@ const ownTint: Record<string, string> = {
 }
 const goalNames: Record<string, string> = {
   recruit: 'Bring in new miners', together: 'Mine together', clock: 'Round the clock', full_house: 'Full house',
+  stake_hold: 'Hold the stake', stake_spread: 'Spread the stake', stake_more: 'Stake more',
 }
+// What a goal's numbers count, where they aren't plain counts.
+const goalUnits: Record<string, string> = { together: ' h', stake_hold: ' ORN', stake_spread: ' validators', stake_more: ' ORN' }
 
 function Emblem({ emblem, colour, size }: { emblem: string; colour: string | null; size: number }) {
   const Icon = icons[emblem]
@@ -128,7 +131,7 @@ export function CrewJoin() {
             {crew.goals.map((g) => (
               <li key={g.goal} className="flex items-center justify-between gap-3 py-2.5">
                 <span className="text-ink">{goalNames[g.goal] ?? g.goal}</span>
-                <span className="text-muted">{g.met ? 'Done' : `${g.done} of ${g.target}`} · {g.rays} Rays each</span>
+                <span className="text-muted">{g.met ? 'Done' : `${g.done} of ${g.target}${goalUnits[g.goal] ?? ''}`} · {g.rays} Rays each</span>
               </li>
             ))}
           </ul>

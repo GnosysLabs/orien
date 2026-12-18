@@ -674,6 +674,7 @@ mod tests {
             upto: 100 + hours,
             by_epoch,
             times,
+            stakes: None,
         }
     }
 
@@ -764,6 +765,7 @@ mod tests {
                     upto: 205,
                     by_epoch: next,
                     times,
+                    stakes: None,
                 },
                 tomorrow,
             )

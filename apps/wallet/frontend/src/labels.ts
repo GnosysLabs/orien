@@ -811,7 +811,16 @@ export const labels = [
   'Hours',
   'Goals',
   'Crews aren’t open on Orien Network yet.',
-  'Mining Crew',
+  'Hold the stake',
+  'Keep 500 ORN a member staked all week',
+  'Spread the stake',
+  'Spread stake across validators, not just one',
+  'Add 100 ORN a member by Friday and keep it',
+  '{0} of {1} ORN',
+  '{0} of {1} validators',
+  'Paid when the week ends',
+  '{0} validators',
+  '1 validator',
 ] as const;
 
 // Product and theme names retain their spelling across languages.
