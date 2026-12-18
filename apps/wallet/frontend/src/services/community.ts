@@ -112,15 +112,6 @@ export type Shop = {
   worn: Look | null; balance: number; on_hold?: number; free: boolean; eligible: boolean;
   /** What your Orien has on, and your Orien to dress (null without one; absent from an older Market). */
   outfit?: Look | null; orien?: { seed: number; stage: import('../features/pets/orien.ts').Stage; name: string | null } | null;
-  // Paying in ORN instead, one ORN per Ray: where it goes, and which of your wallets may pay.
-  orn?: { to: string | null; per_ray: string; wallets: string[] };
-};
-// An order paid in ORN: made before paying, given once the network shows the payment.
-export type ShopOrder = {
-  id: number; items: string[]; given: string[]; to: { id: number; name: string } | null;
-  from: string; seq: number; pay_to: string | null; amount: number | string; orn: string;
-  status: 'waiting' | 'done' | 'refunded' | 'expired'; paid: string | null;
-  refund: { orn: string; sent: boolean } | null;
 };
 
 export type MessageTarget = { person: Person } | { conversation: number } | { room: number };
@@ -179,8 +170,6 @@ export type CommunityRequest =
   | { kind: 'board' | 'tags' | 'suggested' | 'blocked' | 'notices' | 'seen' | 'rays' | 'shop' | 'preference' | 'validators' | 'spotlight' }
   | { kind: 'spotlight_buy'; post: number; hours: number }
   | { kind: 'buy'; item: string; to?: number }
-  | { kind: 'shop_order'; items: string[]; to?: number; from: string; seq: number }
-  | { kind: 'shop_paid'; id: number }
   | { kind: 'gift_for'; id: number }
   | { kind: 'wear'; slot: Slot; item: string | null }
   // For you is ranked: it pages by `skip`, with `at` kept from its first page.
@@ -225,7 +214,6 @@ export type Results = {
   social: Social; list: { people: Person[] }; blocked: { blocked: Person[] };
   notices: { notices: Notice[] }; seen: unknown; rays: Rays; preference: { on: boolean };
   shop: Shop; buy: Shop; gift_for: { owned: string[] }; wear: Shop;
-  shop_order: { order: ShopOrder }; shop_paid: { order: ShopOrder; shop: Shop };
   spotlight: SpotlightStatus; spotlight_buy: SpotlightStatus;
   translate: { translations: Record<number, string | null> }; set_translation: unknown;
   gifs: { gifs: Gif[]; next: number | null }; upload: Photo; publish: { id: number };

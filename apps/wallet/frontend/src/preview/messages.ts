@@ -123,12 +123,11 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   const mentionable = [orienBot, biscuit, ...people];
   const inbox: Inbox = { roomRead: 0, name: me.name, me: me.id, room, conversations: [], groups: [] };
   // Your own Orien. ?pet=egg shows adopting (free in the preview), ?pet=hungry an unfed day.
-  // ?petpay=1 pays like everyone else, with sample Rays or ORN.
+  // ?petpay=1 pays in Rays like everyone else, from 24 sample Rays.
   const petMode = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('pet') ?? '';
   const petPays = typeof location !== 'undefined' && new URLSearchParams(location.search).has('petpay');
-  const pet: PetState = { pay_to: null, free: !petPays, wallets: [], waiting: null,
-    prices: { adopt: '10', meal: '1', packs: [{ meals: 1, orn: '1', rays: 1 }, { meals: 7, orn: '7', rays: 7 }, { meals: 30, orn: '30', rays: 30 }],
-      rays: { adopt: 10, meal: 1 } },
+  const pet: PetState = { free: !petPays,
+    prices: { packs: [{ meals: 1, rays: 1 }, { meals: 7, rays: 7 }, { meals: 30, rays: 30 }], rays: { adopt: 10, meal: 1 } },
     rays: { balance: 24, on_hold: 0, reason: null }, pet: null };
   let petLog: PetMessage[] = [];
   const said = (mine: boolean, body: string, minutes = 0, kind: 'text' | 'note' = 'text'): PetMessage =>
@@ -403,8 +402,10 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       case 'pet': petSummary(); return pet;
       case 'pethistory': return { messages: petLog, more: false };
       case 'petorder':
+        // Rays only, as the Market; the free accounts pay nothing.
+        if (!pet.free && !a.rays) throw 'invalid';
         if (a.rays) {
-          const cost = a.item === 'adopt' ? 10 : a.meals;
+          const cost = a.item === 'adopt' ? pet.prices.rays!.adopt : pet.prices.packs.find(p => p.meals === a.meals)!.rays!;
           if (pet.rays!.balance < cost) throw 'short';
           pet.rays!.balance -= cost;
         }

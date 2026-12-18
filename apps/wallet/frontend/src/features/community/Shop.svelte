@@ -3,8 +3,7 @@
   // tabs and the preview shows them together on your post, a chat message
   // and your mini profile. Only a click tries an item on (hovering doesn't);
   // it stays on until another is picked or it's clicked again. Buying wears
-  // them; owned items wear for free. Items cost Rays, or the same number in
-  // ORN paid from a verified wallet (ShopPay); earned Rays are the better deal.
+  // them; owned items wear for free. Items cost Rays, and only Rays.
   // Owned gathers what's yours by slot, with a plain choice first to take one off.
   // Outfits are worn by your Orien (the pet), so trying them on shows it
   // instead of you; without one yet, a sample Orien wears them. Skins are for
@@ -19,10 +18,8 @@
   import Maximize from '@lucide/svelte/icons/maximize-2';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Ray from '../../components/Ray.svelte';
-  import Mark from '../../components/Mark.svelte';
-  import { ornText } from '../../components/format.ts';
   import { display } from '../../preferences.svelte.ts';
-  import { problem, type Face, type Person, type ShopOrder, type Slot } from '../../services/community.ts';
+  import { problem, type Face, type Person, type Slot } from '../../services/community.ts';
   import Avatar from '../messages/Avatar.svelte';
   import Name from '../looks/Name.svelte';
   import { lookOf } from '../looks/known.svelte.ts';
@@ -39,8 +36,6 @@
   import type { Envelope as Sent } from '../../services/messages.ts';
   import { feed } from './feed.svelte.ts';
   import { chime } from './rewards.ts';
-  import ShopPay from './ShopPay.svelte';
-  import { ornIssue } from './shopPay.ts';
   import Orien from '../pets/Orien.svelte';
   import { level } from '../pets/orien.ts';
   import { isOutfitSlot, outfitOf, SAMPLE_ORIEN } from '../pets/outfits.ts';
@@ -53,7 +48,7 @@
     narrow?: boolean; phoneLayout?: boolean; outfits?: boolean; startTab?: string;
   } = $props();
   const f = feed();
-  const { t, tr, format, join, lookName, settings } = display();
+  const { t, tr, format, lookName, settings } = display();
   const numbers = $derived(new Intl.NumberFormat(settings.language, { maximumFractionDigits: 2 }));
   // The sample post's time, written as a real post's is.
   const now = $derived(new Intl.RelativeTimeFormat(settings.language, { numeric: 'auto', style: 'short' }).format(0, 'second'));
@@ -122,10 +117,6 @@
   let root = $state<HTMLElement>();
   let stageBubble = $state<HTMLElement>();
   let stripBubble = $state<HTMLElement>();
-  // Rays or ORN; unpicked, Rays unless they fall short and ORN can pay.
-  let method = $state<'rays' | 'orn' | null>(null);
-  // The ORN payment being reviewed: the items, and owned ones to put on after.
-  let paying = $state<{ items: (Item & { price: number })[]; gift?: Person; wearing: [Slot, string | null][] }>();
 
   const shop = $derived(f.shop);
   const gift = $derived(f.shopping?.gift);
@@ -222,28 +213,25 @@
   const cost = $derived(shop?.free ? 0 : buying.reduce((sum, id) => sum + priceOf(id), 0));
   const short = $derived(Math.max(0, Math.ceil(cost - (shop?.balance ?? 0))));
   const blocked = $derived(!!shop && !shop.free && !shop.eligible && buying.length > 0);
-  // Paying in ORN from the wallet open now: one ORN per Ray of the price.
-  const wallet = $derived(f.actions.tip?.());
-  const ornOff = $derived(ornIssue(shop, wallet, cost));
-  const payWith = $derived(method ?? ((short || blocked) && !ornOff ? 'orn' : 'rays'));
+  // Something to pay for: the free accounts never do.
   const choosing = $derived(!!shop && !shop.free && buying.length > 0);
-  const unit = $derived(choosing && payWith === 'orn' ? 'ORN' : 'Rays');
   const canAct = $derived(picked > 0 && (!gift || buying.length > 0));
-  const locked = $derived(!shop || f.pending.shop || !!paying || (unit === 'ORN' ? !!ornOff : !!short || blocked));
+  const locked = $derived(!shop || f.pending.shop || !!short || blocked);
   const label = $derived(f.pending.shop ? t('Loading…')
-    : gift ? (shop?.free ? t('Send as a gift · Free') : format(unit === 'ORN' ? 'Send as a gift · {0} ORN' : 'Send as a gift · {0} Rays', numbers.format(cost)))
+    : gift ? (shop?.free ? t('Send as a gift · Free') : format('Send as a gift · {0} Rays', numbers.format(cost)))
     : buying.length ? (shop?.free ? t('Wear these') : wearsToo
-      ? format(unit === 'ORN' ? 'Buy and wear · {0} ORN' : 'Buy and wear · {0} Rays', numbers.format(cost))
-      : format(unit === 'ORN' ? 'Buy · {0} ORN' : 'Buy · {0} Rays', numbers.format(cost)))
+      ? format('Buy and wear · {0} Rays', numbers.format(cost))
+      : format('Buy · {0} Rays', numbers.format(cost)))
     : changes.every(c => !c.id) ? t('Take off') : t('Wear these'));
-  // The buy bar's two lines: what is picked, and what it is paid from.
+  // The Rays you have against the price: ready, short, or not usable now.
+  const raysNow = $derived(!shop ? '' : blocked ? t('Can’t use Rays now')
+    : short ? format('{0} more needed', short) : format('{0} ready', numbers.format(shop.balance)));
+  // The buy bar's two lines: what is picked, and the Rays for it.
   const summary = $derived(picked !== 1 ? format('{0} items', picked) : changes[0] ? (changes[0].id ? itemName(changes[0].id) : plain[changes[0].slot])
     : itemName(basket[0]!));
-  const paidFrom = $derived(!choosing || !shop ? [...new Set([...changes.map(c => c.slot), ...basket.map(() => 'send' as const)])].map(slot => lookName(slotName[slot])).join(' · ')
-    : blocked ? t('Can’t use Rays now')
-    : payWith === 'orn' ? (ornOff ? t('Not available') : wallet?.name ? format('from {0}', wallet.name) : t('from this wallet'))
-    : short ? format('{0} more needed', short) : format('{0} ready', numbers.format(shop.balance)));
-  const paidBad = $derived(choosing && (blocked || (payWith === 'orn' ? !!ornOff : !!short)));
+  const paidFrom = $derived(choosing ? raysNow
+    : [...new Set([...changes.map(c => c.slot), ...basket.map(() => 'send' as const)])].map(slot => lookName(slotName[slot])).join(' · '));
+  const paidBad = $derived(choosing && (blocked || !!short));
 
   /** Plays a send effect over the preview, from the message there (once the
    *  preview shows you again, if it was showing your Orien). */
@@ -298,16 +286,10 @@
   }
 
   async function confirm() {
-    if (!shop || f.pending.shop || paying) return;
+    if (!shop || f.pending.shop) return;
     const items = buying, wearing = changes.filter(c => !c.id || owns(c.id)).map(c => [c.slot, c.id] as [Slot, string | null]);
     // A gift sent is theirs now, so trying again sends only the rest.
     const to = gift;
-    if (items.length && payWith === 'orn') {
-      if (ornOff) return;
-      sheet = false;
-      paying = { items: catalog.filter(i => items.includes(i.id)), gift: to, wearing };
-      return;
-    }
     if (items.length && !(await f.buy(items, to, id => { if (to) theirs = new Set([...theirs, id]); }))) {
       if (to) void loadTheirs(to);
       return;
@@ -322,30 +304,6 @@
       chime(f.sound);
       f.toast(gift ? format('Sent to {0}.', gift.name) : items.length === 1 ? format('{0} is yours.', itemName(items[0]!)) : t('They’re yours.'));
     } else f.toast(wearing.every(([, id]) => !id) ? t('Taken off.') : t('Wearing them now.'));
-  }
-
-  /** An ORN order the network has shown paid: what it gave, and any ORN on its way back. */
-  async function paidInOrn(order: ShopOrder, plan: NonNullable<typeof paying>) {
-    if (paying === plan) paying = undefined;
-    const to = plan.gift;
-    if (to && gift?.id === to.id) theirs = new Set([...theirs, ...order.given]);
-    if (order.status !== 'done') {
-      f.toast(order.refund?.orn ? format('That couldn’t be given, so {0} ORN is on its way back to your wallet.', order.refund.orn)
-        : t('That couldn’t be given, so its ORN is on its way back to your wallet.'));
-      if (to) void loadTheirs(to);
-      return;
-    }
-    if (!to && plan.wearing.length) await f.wear(plan.wearing);
-    trying = {};
-    keeping = [];
-    haptic('success');
-    party++;
-    chime(f.sound);
-    const missed = plan.items.length - order.given.length;
-    if (order.refund) {
-      f.toast(missed === 1 ? format('One item couldn’t be given, so {0} ORN is on its way back.', order.refund.orn)
-        : format('{0} items couldn’t be given, so {1} ORN is on its way back.', missed, order.refund.orn));
-    } else f.toast(to ? format('Sent to {0}.', to.name) : order.given.length === 1 ? format('{0} is yours.', itemName(order.given[0]!)) : t('They’re yours.'));
   }
 
   async function find() {
@@ -452,7 +410,7 @@
   {/if}
 {/snippet}
 
-<!-- The changes, how to pay, and the button. -->
+<!-- The changes, what they cost, and the button. -->
 {#snippet checkout()}
   <div class="checkout">
     {#each changes as change (change.slot)}
@@ -461,48 +419,37 @@
         <span class="slot">{lookName(slotName[change.slot])}</span>
         <span class="grow crop">{item ? lookName(item.label) : plain[change.slot]}</span>
         <span class="muted">{!item ? t('Take off') : owns(item.id) ? (gift ? t('They have this') : t('Owned')) : shop?.free ? t('Free')
-          : format(payWith === 'orn' ? '{0} ORN' : '{0} Rays', priceOf(item.id))}</span>
+          : format('{0} Rays', priceOf(item.id))}</span>
       </div>
     {/each}
     {#each basket as id (id)}
       <div class="change">
         <span class="slot">{lookName(slotName.send)}</span>
         <span class="grow crop">{itemName(id)}</span>
-        <span class="muted">{shop?.free ? t('Free') : format(payWith === 'orn' ? '{0} ORN' : '{0} Rays', priceOf(id))}</span>
+        <span class="muted">{shop?.free ? t('Free') : format('{0} Rays', priceOf(id))}</span>
       </div>
     {/each}
     {#if !picked}
-      <p class="hint">{join(gift ? format('Pick something for {0}. It’s theirs to wear when they like.', gift.name)
-        : t('Pick items to try them on together. Nothing is bought until you say so.'), !!shop && !shop.free && t('Pay with Rays or ORN.'))}</p>
+      <p class="hint">{gift ? format('Pick something for {0}. It’s theirs to wear when they like.', gift.name)
+        : t('Pick items to try them on together. Nothing is bought until you say so.')}</p>
     {/if}
     {#if choosing && shop}
-      <div class="pay" role="radiogroup" aria-label={t('Pay with')}>
-        <button role="radio" aria-checked={payWith === 'rays'} onclick={() => method = 'rays'}>
-          <Ray size={18}/>
-          <span><b>{format('{0} Rays', numbers.format(cost))}</b><small class:off={blocked || !!short}>{blocked ? t('Can’t use Rays now')
-            : short ? format('{0} more needed', short) : format('{0} ready', numbers.format(shop.balance))}</small></span>
-        </button>
-        <button role="radio" aria-checked={payWith === 'orn'} onclick={() => method = 'orn'}>
-          <Mark size={18}/>
-          <span><b>{format('{0} ORN', numbers.format(cost))}</b><small class:off={!!ornOff}>{ornOff ? t('Not available')
-            : wallet?.name ? format('from {0}', wallet.name) : t('from this wallet')}</small></span>
-        </button>
+      <!-- The total on one hairline row, edge to edge: the Rays it takes, then the Rays you have for it. -->
+      <div class="total">
+        <Ray size={18}/>
+        <b>{format('{0} Rays', numbers.format(cost))}</b>
+        <small class:bad={blocked || !!short}>{raysNow}</small>
       </div>
     {/if}
-    {#if choosing && payWith === 'orn'}
-      {#if ornOff}<p class="hint" role="alert">{tr(ornOff)}</p>{/if}
-    {:else if blocked}
+    {#if blocked}
       <p class="hint" role="alert">{f.rays?.reason ? format('To shop: {0}.', tr(f.rays.reason)) : t('Your account can’t shop right now.')}</p>
     {:else if short && buying.length}
-      <p class="hint" role="alert">{join(format('You need {0} more ready Rays.', short),
-        !ornOff && t('Or pay with ORN.'))}</p>
+      <p class="hint" role="alert">{format('You need {0} more ready Rays.', short)}</p>
     {/if}
     {#if canAct}
       <button class="action primary" disabled={locked} onclick={confirm}>{label}</button>
     {/if}
-    {#if choosing && payWith === 'orn'}
-      {#if !ornOff}<small>{t('Plus the network fee. Rays you earn are the better deal.')}</small>{/if}
-    {:else if !gift && buying.length && !shop?.free && !short}
+    {#if !gift && buying.length && !shop?.free && !short && !blocked}
       <small>{format('{0} Rays left after. Items are yours for good.', numbers.format((shop?.balance ?? 0) - cost))}</small>
     {/if}
   </div>
@@ -654,15 +601,6 @@
           <div><strong>{t('Rays shop')}</strong><small>{f.shopIssue ? tr(f.shopIssue) : t('Loading…')}</small></div>
         {/if}
       </div>
-      {#if shop && !shop.free && wallet}
-        <div class="balance orn">
-          <Mark size={18}/>
-          <div>
-            <strong>{settings.hidden || !wallet.balance ? 'ORN' : ornText(wallet.balance) + ' ORN'}</strong>
-            <small>{t('1 ORN per Ray')}</small>
-          </div>
-        </div>
-      {/if}
       <div class="grow"></div>
       {#if !gift}
         <button class="icon gifting" aria-label={t('Gift to someone')} title={t('Gift to someone')} aria-pressed={asking} onclick={() => { asking = !asking; notFound = ''; }}><Gift size={20}/></button>
@@ -737,16 +675,6 @@
           <div><strong>{t('Rays shop')}</strong><small>{f.shopIssue ? tr(f.shopIssue) : t('Loading…')}</small></div>
         {/if}
       </div>
-      {#if shop && !shop.free && wallet}
-        <!-- The same items for ORN, one per Ray, from the wallet open now. -->
-        <div class="balance orn">
-          <Mark size={22}/>
-          <div>
-            <strong>{settings.hidden || !wallet.balance ? 'ORN' : ornText(wallet.balance) + ' ORN'}</strong>
-            <small>{wallet.name ? format('in {0} · 1 ORN per Ray', wallet.name) : t('in this wallet · 1 ORN per Ray')}</small>
-          </div>
-        </div>
-      {/if}
       <div class="grow"></div>
       {#if gift}
         <div class="for">
@@ -789,11 +717,6 @@
 </div>
 {/if}
 
-{#if paying}
-  {@const plan = paying}
-  <ShopPay items={plan.items} gift={plan.gift} close={() => { if (paying === plan) paying = undefined; }} done={order => paidInOrn(order, plan)}/>
-{/if}
-
 <style>
   /* The phone's 1.x page has no Community styles around the shop, so the shop says this itself. */
   .grow { flex: 1; min-width: 0; }
@@ -813,9 +736,6 @@
   .balance { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .balance strong { display: block; font-size: 21px; font-weight: 600; letter-spacing: -.035em; }
   .balance small { display: block; margin-top: 1px; }
-  /* A hairline from the band's top to its bottom between the two balances. */
-  .balance.orn { align-self: stretch; margin-block: -14px; padding: 14px 4px 14px 20px; border-left: 1px solid var(--divider); }
-  .balance.orn strong { font-size: 17px; }
   .for, .ask { display: flex; align-items: center; gap: 8px; font-size: 13px; }
   .for > span { color: var(--dim); }
   .ask .field { width: 160px; padding: 5px 9px; }
@@ -893,18 +813,14 @@
   .slot { width: 78px; flex: none; color: var(--dim); font-size: 12px; }
   .hint { margin: 0; font-size: 12.5px; color: var(--dim); line-height: 1.45; }
   .checkout .primary { margin-top: 4px; min-height: 38px; }
-  /* Pay with: two halves split by a hairline, the chosen one underlined like a tab. */
-  .pay { display: grid; grid-template-columns: 1fr 1fr; margin: 6px calc(var(--gutter) * -1) 0; border-block: 1px solid var(--divider); }
-  .pay button { display: flex; align-items: center; gap: 10px; padding: 11px var(--gutter); text-align: left; color: var(--quiet);
-    box-shadow: inset 0 -2px 0 transparent; min-width: 0; }
-  .pay button + button { border-left: 1px solid var(--divider); }
-  .pay button:hover { background: color-mix(in oklab, var(--surface) 55%, transparent); }
-  .pay button[aria-checked=true] { color: var(--ink); background: color-mix(in oklab, var(--accent) 7%, transparent); box-shadow: inset 0 -2px 0 var(--accent); }
-  .pay span { display: grid; min-width: 0; }
-  .pay b { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .pay small { font-size: 11.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pay small.off { color: var(--quiet); opacity: .75; }
-  .checkout small { text-align: center; }
+  /* The total: a hairline above and below, edge to edge; the Rays you have sit at its far end. */
+  .total { display: flex; align-items: center; gap: 10px; margin: 6px calc(var(--gutter) * -1) 0; padding: 12px var(--gutter);
+    border-block: 1px solid var(--divider); background: radial-gradient(ellipse 60% 170% at 0 0, #ffbd5010, transparent); }
+  .total b { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+  .total small { flex: none; max-width: 55%; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .total small.bad { color: var(--danger, var(--bad, #e5675d)); }
+  .checkout > small { text-align: center; }
   /* The purchase moment: a ring of Rays bursting from the preview. */
   .burst { position: absolute; left: 50%; top: 40%; pointer-events: none; }
   .burst i { position: absolute; left: -7px; top: -7px; animation: burst 1.1s cubic-bezier(.2,.7,.3,1) forwards; }
@@ -943,13 +859,10 @@
   .acts { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 0; }
   .acts .link { min-height: 32px; padding-inline: 4px; font-size: 13px; }
   .bal { flex: none; display: flex; align-items: center; gap: 0; padding-block: 8px; border-bottom: 1px solid var(--divider); }
-  .bal .balance { gap: 9px; }
+  .bal .balance { flex: 1 1 auto; min-width: 0; gap: 9px; }
   .bal .balance strong { font-size: 16px; }
   .bal .balance > div { min-width: 0; }
   .bal .balance small { font-size: 11.5px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .bal .balance:not(.orn) { flex: 1 1 auto; min-width: 0; }
-  .bal .balance.orn { flex: none; margin: 0 0 0 12px; padding: 2px 0 2px 12px; align-self: center; }
-  .bal .balance.orn strong { font-size: 14.5px; white-space: nowrap; }
   .bal .grow { flex: none; width: 4px; }
   .gifting { color: var(--ink); min-width: 44px; min-height: 44px; margin-right: -10px; }
   .gifting[aria-pressed=true] { color: var(--accent); }
@@ -981,7 +894,7 @@
   .sum .top { display: flex; align-items: center; gap: 4px; max-width: 100%; font-size: 14px; }
   .sum b { font-weight: 600; }
   .sum small { max-width: 100%; font-size: 11.5px; color: var(--dim); }
-  .sum small.bad { color: var(--bad); }
+  .sum small.bad { color: var(--danger, var(--bad, #e5675d)); }
   .bar .primary { flex: 1; min-width: 0; min-height: 48px; padding-inline: 8px; font-size: 14.5px; line-height: 1.15; background: var(--accent); color: var(--background); border-color: transparent; }
   .veil { position: absolute; inset: 0; z-index: 20; background: #0007; animation: fade .2s ease-out; }
   .sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 21; max-height: 90%; display: flex; flex-direction: column; background: var(--panel);
@@ -994,7 +907,7 @@
   .sbody { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(16px + var(--shop-safe, 0px)); }
   .sbody .checkout { padding-inline: var(--gutter); margin-inline: 0; }
   .sbody .primary { min-height: 48px; background: var(--accent); color: var(--background); border-color: transparent; }
-  .sbody .pay { margin-inline: calc(var(--gutter) * -1); }
+  .sbody .total { margin-inline: calc(var(--gutter) * -1); }
   .sbody .stage section, .sbody .stage { margin-inline: 0; }
   .sbody .stage section { padding-inline: var(--gutter); }
   .sbody .cover { margin-inline: calc(var(--gutter) * -1); }

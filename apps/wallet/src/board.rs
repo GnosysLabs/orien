@@ -974,8 +974,7 @@ pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) ->
     // the reader's language, local day, read marker and pagination.
     let pets = match method {
         "GET" => path == "/pets/summary" || path == "/pets/world" || number("/pets/world?district=") || matches!(path.split('?').next(), Some("/pets/me" | "/pets/messages")),
-        "POST" => matches!(path, "/pets/world/help" | "/pets/messages" | "/pets/name" | "/pets/feed" | "/pets/orders" | "/pets/forget")
-            || number("/pets/orders/"),
+        "POST" => matches!(path, "/pets/world/help" | "/pets/messages" | "/pets/name" | "/pets/feed" | "/pets/orders" | "/pets/forget"),
         "DELETE" => number("/pets/facts/"),
         _ => false,
     };
@@ -983,8 +982,7 @@ pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) ->
     // Market checks every item, price and wallet again on its side.
     let shop = (path == "/me/shop" && method == "GET")
         || (number("/me/shop/gift/") && method == "GET")
-        || (matches!(path, "/me/shop/buy" | "/me/shop/wear" | "/me/shop/orn") && method == "POST")
-        || (number("/me/shop/orn/") && method == "POST");
+        || (matches!(path, "/me/shop/buy" | "/me/shop/wear") && method == "POST");
     // Crews, exactly the calls the desktop app makes. A search term comes
     // URL-encoded; an invite code is 8 hex digits.
     let term = |q: &str| q.len() <= 480 && q.bytes().all(|b| b.is_ascii_alphanumeric() || b"%-_.~+".contains(&b));
