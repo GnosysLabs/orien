@@ -52,8 +52,10 @@
    letter, and tall accents rise above it. A name that crops (overflow hidden,
    for the ellipsis) cut those strokes off flat. So a name in a bought font
    keeps room around its letters, handed back with a negative margin so nothing
-   moves, and so does a holder that crops it. Glowing names below get more. */
-.look-font { padding: .3em .25em .45em; margin: -.3em -.25em -.45em; background-origin: content-box; pointer-events: none; }
+   moves, and so does a holder that crops it. Glowing names below get more.
+   A gradient name is painted only inside its own box (background-clip: text),
+   which left tails that hang below it bare, so the gradient fills the room too. */
+.look-font { padding: .3em .25em .45em; margin: -.3em -.25em -.45em; background-origin: padding-box; pointer-events: none; }
 :has(> .look-font) { padding: .3em .25em .45em; margin: -.3em -.25em -.45em; }
 :root :has(> .look-font) { box-sizing: content-box; }
 
