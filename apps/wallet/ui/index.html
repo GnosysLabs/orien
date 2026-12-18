@@ -20053,8 +20053,8 @@
       }
     } finally { if (note.hasAttribute("data-stays")) { note.removeAttribute("data-stays"); note.hidden = true; } }
   }
-  // A message on its way shows at once in its chat, as it will stay (and
-  // says Sending… only after a couple of seconds), until the server's copy (by the id it answered with) comes
+  // A message on its way shows at once in its chat, as it will stay, with
+  // nothing under it (nothing may move when its copy comes), until the server's copy (by the id it answered with) comes
   // with the next look. One that fails stays, to try again or remove. Each
   // chat sends one at a time, in the order they were written. `scope`: the
   // chat ("room", "g3", "c12", or "n:…" for a conversation the first message
@@ -20077,10 +20077,7 @@
   }
   function pendRun(p) {
     p.failed = false;
-    p.slow = false;
     p.after = null;
-    // Sending… shows only when it takes a while.
-    setTimeout(() => { if (p.id == null && !p.failed && pend.list.includes(p)) { p.slow = true; pendShow(p.scope); } }, 2000);
     p.line.at = (p.line.at || Promise.resolve()).catch(() => {}).then(() => p.post(p).then(() => {
       // An older server gives no id: the look shows it, so it goes.
       if (p.id == null) Promise.resolve(p.after).catch(() => {}).finally(() => pendDrop(p));
@@ -20164,7 +20161,7 @@
   function pendNote(p) {
     return p.failed
       ? `<div class="pend-note bad"><span>${esc(say("Not sent"))}</span><button type="button" data-pend-retry="${p.n}">${esc(say("Try again"))}</button><button type="button" data-pend-drop="${p.n}">${esc(say("Remove"))}</button></div>`
-      : p.slow && p.id == null ? `<div class="pend-note">${esc(say("Sending…"))}</div>` : "";
+      : "";
   }
   // Wraps a drawn row: without its tools (and dimmed, once it failed).
   const pendRow = (p, html) => html.replace(/class="(rm-msg|dm-msg)/, `class="$1 pend${p.failed ? " failed" : ""}`);
