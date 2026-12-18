@@ -85,6 +85,12 @@ pub const ADOPT_RAYS: i64 = (ADOPT / UNIT) as i64;
 pub const MEAL_RAYS: i64 = (MEAL / UNIT) as i64;
 /// An order whose payment the network never shows is dropped after this.
 pub const ORDER_FOR: u64 = 3 * DAY;
+/// How long the app says it's waiting for a payment it said it sent. An
+/// order is made as soon as the pay sheet opens, before anything is paid,
+/// so only a payment the app reported sending shows as waiting, and only
+/// for this long: after that the Adopt or food button is back. A payment
+/// that shows up later still hatches the egg (or goes back if it can't).
+pub const WAITING_SHOWN: u64 = 3600;
 /// Messages one Orien takes in any 24 hours: an anti-abuse ceiling only.
 pub const PER_DAY: i64 = 200;
 /// The longest message to an Orien, in characters.
@@ -592,6 +598,12 @@ impl Store {
              );
              CREATE INDEX IF NOT EXISTS pet_room_asks_by ON pet_room_asks(pet, at);",
         )?;
+        // When the app said it sent the payment (it asks for the order
+        // first, before paying, so an order alone means nothing was paid).
+        let has: bool = self.db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('pet_orders') WHERE name = 'sent'", [], |r| r.get(0))?;
+        if !has {
+            self.db.execute("ALTER TABLE pet_orders ADD COLUMN sent INTEGER", [])?;
+        }
         world::create_homes(self)
     }
 
@@ -1124,6 +1136,26 @@ impl Store {
             .query_row("SELECT payer, seq, epoch, status FROM pet_orders WHERE id = ?1 AND account = ?2", params![id, account], |r| {
                 Ok((r.get(0)?, r.get::<_, i64>(1)? as u64, r.get::<_, i64>(2)? as u64, r.get(3)?))
             })
+            .optional()?)
+    }
+
+    /// The app paid order `id` (it only asks after sending the payment).
+    pub(crate) fn pet_order_sent(&self, id: i64, at: u64) -> Result<()> {
+        self.db.execute("UPDATE pet_orders SET sent = ?2 WHERE id = ?1 AND status = 'waiting' AND sent IS NULL", params![id, at as i64])?;
+        Ok(())
+    }
+
+    /// `account`'s latest order whose payment the app sent within
+    /// `WAITING_SHOWN` and the network doesn't show yet, if any.
+    pub(crate) fn pet_order_shown_waiting(&self, account: i64, at: u64) -> Result<Option<i64>> {
+        Ok(self
+            .db
+            .query_row(
+                "SELECT id FROM pet_orders WHERE account = ?1 AND status = 'waiting' AND sent IS NOT NULL AND sent > ?2
+                 ORDER BY id DESC LIMIT 1",
+                params![account, at.saturating_sub(WAITING_SHOWN) as i64],
+                |r| r.get(0),
+            )
             .optional()?)
     }
 
@@ -2066,10 +2098,7 @@ fn view(store: &Store, account: i64, at: u64) -> Result<Value> {
         "SELECT address FROM verified_wallets WHERE account = ?1 AND proven IS NOT NULL ORDER BY address",
     )?;
     let wallets: Vec<String> = query.query_map([account], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
-    let waiting: Option<i64> = store
-        .db
-        .query_row("SELECT id FROM pet_orders WHERE account = ?1 AND status = 'waiting' ORDER BY id DESC LIMIT 1", [account], |r| r.get(0))
-        .optional()?;
+    let waiting = store.pet_order_shown_waiting(account, at)?;
     Ok(json!({
         "pet": store.pet_view(account, at)?,
         "pay_to": WALLET.get(),
@@ -2179,6 +2208,9 @@ async fn order(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): J
 async fn paid(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Result<Response, Failure> {
     let owner = owner_of(&app, &headers)?;
     let (payer, seq, epoch, status) = app.store().pet_order_payment(id, owner)?.ok_or(Failure::NotFound)?;
+    if status == "waiting" {
+        app.store().pet_order_sent(id, now())?;
+    }
     if status == "waiting"
         && let Some(wallet) = WALLET.get()
     {
@@ -2434,6 +2466,22 @@ mod tests {
         assert_eq!(store.pet_orders_expire(AT + ORDER_FOR).unwrap(), 1);
         store.pet_order_settle(unpaid, 30 * MEAL, 3, AT).unwrap();
         assert_eq!(store.pet_order_view(unpaid, maya).unwrap()["status"], "expired");
+    }
+
+    #[test]
+    fn opening_the_pay_sheet_without_paying_leaves_the_adopt_button() {
+        let store = Store::in_memory().unwrap();
+        let maya = signed_up(&store, "maya");
+        // The sheet opens: an order, nothing paid. Still adoptable.
+        let order = store.pet_order(maya, "adopt", 0, &wallet_of("maya"), 4, TZ, 10, AT).unwrap();
+        assert!(view(&store, maya, AT + 60).unwrap()["waiting"].is_null(), "nothing sent, nothing to wait for");
+        // The app sent the payment: waiting, for a while.
+        store.pet_order_sent(order, AT + 60).unwrap();
+        assert_eq!(view(&store, maya, AT + 120).unwrap()["waiting"]["id"], order);
+        assert!(view(&store, maya, AT + 60 + WAITING_SHOWN).unwrap()["waiting"].is_null(), "the button comes back");
+        // A payment the network shows later still hatches the egg.
+        store.pet_order_settle(order, ADOPT, 11, AT + 2 * WAITING_SHOWN).unwrap();
+        assert!(store.pet(maya).unwrap().is_some());
     }
 
     #[test]
