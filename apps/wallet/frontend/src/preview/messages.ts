@@ -277,6 +277,13 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     hours: 9, hours_required: 3, wallet: 'sample-main-only', today: null,
     tiers: [{ hours: 3, spins: 1 }, { hours: 8, spins: 2 }, { hours: 14, spins: 3 }, { hours: 20, spins: 4 }],
     spins: [], spins_earned: 2, spins_left: 2, can_spin: true, reason: null, next: now + 86400 };
+  // ?wheel=orn: a Market from before the Rays switch, which ignores `?unit=rays`
+  // and answers the old ORN wheel. ?wheel=slow: the wheel takes a while to load.
+  const wheelMode = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('wheel') ?? '';
+  if (wheelMode === 'orn') {
+    delete wheel.unit;
+    wheel.prizes = [['0.5', 500], ['1', 300], ['2', 130], ['5', 50], ['10', 15], ['50', 5]].map(([orn, chance]) => ({ orn: orn as string, chance: chance as number }));
+  }
   let translate = true;
   function summary(chat: Chat) {
     const data = get(chat);
@@ -413,7 +420,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
         envelope.claims.push({ ...me, orn: envelope.orn, luckiest: false });
         return { envelope, wallet: a.wallet, got: envelope.mine };
       }
-      case 'wheel': return wheel;
+      case 'wheel': return wheelMode === 'slow' ? new Promise(done => setTimeout(() => done(wheel), 60_000)) : wheel;
       case 'pet': petSummary(); return pet;
       case 'pethistory': return { messages: petLog, more: false };
       case 'petorder':
@@ -507,13 +514,13 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
         // 50 Rays, then 30.
         const slot = wheel.spins_left--;
         wheel.can_spin = wheel.spins_left > 0;
-        const rays = wheel.prizes[slot]!.rays;
-        const spun = { slot, rays, orn: null, wallet: 'sample-main-only', status: 'added' };
+        const rays = wheel.prizes[slot]!.rays ?? 0, orn = wheel.prizes[slot]!.orn;
+        const spun = orn != null ? { slot, orn, wallet: 'sample-main-only', status: 'paying' } : { slot, rays, orn: null, wallet: 'sample-main-only', status: 'added' };
         wheel.spins.push(spun);
         wheel.today = spun;
         if (!wheel.can_spin) wheel.reason = 'you\'ve used today\'s 2 spins. Mine 5 more hours for another';
-        append({ kind: 'room' }, { ...message(me, 0, '🎡 I won ' + rays.toLocaleString('en') + ' Rays on the lucky wheel!'),
-          wheel: null, wheel_rays: { rays, slot, turn: wheel.spins.length } });
+        append({ kind: 'room' }, orn != null ? { ...message(me, 0, '🎡 I won ' + orn + ' ORN on the lucky wheel!'), wheel: { orn, slot, turn: wheel.spins.length } }
+          : { ...message(me, 0, '🎡 I won ' + rays.toLocaleString('en') + ' Rays on the lucky wheel!'), wheel: null, wheel_rays: { rays, slot, turn: wheel.spins.length } });
         return wheel;
       }
       default: throw 'unavailable';
@@ -548,7 +555,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       if (!image) throw 'not-found';
       return image;
     },
-    async action<A extends Action>(_: number | null, request: A) { return copy(action(request)) as Result<A['kind']>; },
+    async action<A extends Action>(_: number | null, request: A) { return copy(await action(request)) as Result<A['kind']>; },
     async send({ chat, body, replyTo, gif, pictures, effect, shout: shouting, sticker }) {
       // A shout that can't start sends nothing, as the Market does.
       if (shouting) {

@@ -68,6 +68,7 @@
       case 'gifs': return t('Add a GIF');
       case 'stickers': return t('Stickers');
       case 'gift': case 'envelope': return t('Red envelope');
+      case 'wheel': return t('Lucky wheel');
       default: return t('Messages');
     }
   });
@@ -165,7 +166,7 @@
 {#snippet corner()}<div class="bar"><button class="icon" disabled={busy} aria-label={t('Close')} onclick={close}><X size={16}/></button></div>{/snippet}
 <Modal title={heading} subtitle={detail} {close} {busy} bare={envelope} size={panel.kind === 'wheel' ? 'xl' : envelope ? 'fit' : 'md'} label={t(envelope ? 'Red envelope' : 'Messages')} header={envelope ? corner : undefined} bind:frame={frame}>
   <div class="content" class:envelope>
-    {#if busy && !envelope}<small role="status">{t('Loading…')}</small>{/if}
+    {#if busy && !envelope && panel.kind !== 'wheel'}<small role="status">{t('Loading…')}</small>{/if}
     {#if issue && !envelope}<p class="alert" role="alert">{issue}</p>{/if}
     {#if reported}
       <p role="status">Report sent. Thanks for letting us know.</p>

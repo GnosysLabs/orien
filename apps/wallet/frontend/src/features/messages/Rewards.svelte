@@ -67,8 +67,16 @@
 
 {#if panel.kind === 'wheel'}
   {#if !viewer}<p>{t('Sign in')}</p>
-  {:else if wheel}<WheelDialog {names} {wheel} {busy} {close} skin={yours?.wheel} finished={changed} spin={() => act({ kind: 'spin' })}/>
-  {:else if !busy}<button class="action" onclick={load}>{t('Try again')}</button>{/if}
+  {:else if wheel}
+    <!-- An answer the wheel can't draw shows a way out, never an empty dialog. -->
+    <svelte:boundary onerror={error => console.error('lucky wheel:', error)}>
+      <WheelDialog {names} {wheel} {busy} {close} skin={yours?.wheel} finished={changed} spin={() => act({ kind: 'spin' })}/>
+      {#snippet failed()}
+        <div class="wheel-state"><p class="alert" role="alert">{t('Something went wrong.')}</p><button class="action" onclick={() => { wheel = undefined; load(); }}>{t('Try again')}</button></div>
+      {/snippet}
+    </svelte:boundary>
+  {:else if busy}<div class="wheel-state"><Loading/></div>
+  {:else}<div class="wheel-state"><button class="action" onclick={load}>{t('Try again')}</button></div>{/if}
 {:else}
   <div class="stack">
     <EnvelopeArt {...art} picture={client.picture} {fresh}>
@@ -170,6 +178,10 @@
   .side :global(.foot .action.gold) { min-height: 46px; border: 0; color: #4a1606; font-weight: 680; font-size: 15px;
     background: linear-gradient(180deg, #ffe796, #f5bb45 55%, #e29c2b); box-shadow: inset 0 1px #fff6cf, inset 0 -1px #b8711c, 0 6px 18px -6px #f0a83a99; }
   .side :global(.foot .action.gold:enabled:hover) { filter: brightness(1.07) saturate(1.05); }
+
+  /* The wheel loading, or failed: centred in the dialog, never an empty box. */
+  .wheel-state { display: grid; justify-items: center; align-content: center; gap: 14px; min-height: 240px; padding: 24px; text-align: center; }
+  .wheel-state .alert { color: var(--danger, #ff9d9d); font-size: 13px; }
 
   .meter .line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: var(--ink); font-weight: 520; }
   .meter small, .meter .state { color: var(--dim); font-size: 12px; font-weight: 480; text-align: right; }
