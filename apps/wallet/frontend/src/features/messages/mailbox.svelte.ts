@@ -2,6 +2,7 @@ import { createContext } from 'svelte';
 import { GifCache } from '../../services/gifs.ts';
 import type { Snapshot, WalletControls } from '../../services/wallet.ts';
 import type { Action, Draft, Messenger, Notice, Person, Status } from '../../services/messages.ts';
+import type { Outgoing } from './model.ts';
 
 export type MessageTarget = { address: string } | { person: Person } | { conversation: number } | { group: number } | { room: number } | { pet: true };
 export const [useMessages, provideMessages] = createContext<{
@@ -19,6 +20,8 @@ export class Mailbox {
   muted = $state(false);
   unread = $state(false);
   drafts = $state<Record<string, Draft>>({});
+  /** Messages sent but not yet in their chat, by chat: shown at once, in order. */
+  outbox = $state<Record<string, Outgoing[]>>({});
   // Keep the receipt across dialog closes and tab changes. A retry can
   // only post the original chat action, never request a second payment.
   envelopes = $state<Record<string, Extract<Action, { kind: 'gift' }>>>({});
@@ -46,6 +49,7 @@ export class Mailbox {
     this.unread = this.muted = false;
     this.read = 0;
     this.drafts = {};
+    this.outbox = {};
     this.envelopes = {};
     this.latest = this.notice = undefined;
     this.heard = undefined;

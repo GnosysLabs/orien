@@ -43,7 +43,11 @@
   import { isMood, type StickerMood } from '../pets/stickers.ts';
 
   let { active, viewer, you, quick, page, picture, loading, loadingOlder, olderFailed, older, draft = $bindable(), send,
-    muted, mute, back, open, narrow, thinking, client, act, reload, translated, translating, translate, shouted, effects }: {
+    muted, mute, back, open, narrow, thinking, client, act, reload, translated, translating, translate, shouted, effects,
+    outgoing = [], retry, discard }: {
+    /** Your messages on their way, drawn after the chat's own until it shows them. */
+    outgoing?: { message: Message; failed?: string }[];
+    retry?: (local: number) => void; discard?: (local: number) => void;
     translating?: boolean; translate?: () => void;
     /** A shout started or ended here, to show at once. */
     shouted: (shout: Shout | null) => void;
@@ -224,7 +228,8 @@
   // The person a direct chat is with.
   const peerLook = $derived(active.peer ? page.looks?.[String(active.peer)] ?? known({ id: active.peer, name: active.name, look: active.look }) : undefined);
   const results = $derived(query ? page.messages.filter(m =>
-    matchesMessage(m, query, translated, author(m), messageText(m, t))) : page.messages);
+    matchesMessage(m, query, translated, author(m), messageText(m, t))) : outgoing.length ? [...page.messages, ...outgoing.map(out => out.message)] : page.messages);
+  const going = $derived(new Map(outgoing.map(out => [out.message.id, out])));
   // Keep a stable first ID, so incoming messages never push older rows out.
   let firstId = $derived.by(() => {
     void query;
@@ -683,7 +688,8 @@
         {@const invite = message.kind !== 'deleted' && crewCards && !!crewInviteIn(message.body)}
         {@const media = message.kind !== 'deleted' && (!!message.pictures?.length || !!message.gif || invite)}
         {@const privateMedia = media && !room && !group && !invite}
-        {@const showTools = viewer && (allowed || (room && !own)) && !['deleted', 'paid', 'request'].includes(message.kind ?? '')}
+        {@const out = message.id < 0 ? going.get(message.id) : undefined}
+        {@const showTools = !out && viewer && (allowed || (room && !own)) && !['deleted', 'paid', 'request'].includes(message.kind ?? '')}
         {@const bare = big > 0 || sticker || (!!message.envelope && message.kind !== 'deleted')}
         {@const skin = !bare && !media && message.kind !== 'deleted' ? bubbleOf(lookOf(message)) : undefined}
         {@const reactions = chips(message)}
@@ -692,7 +698,7 @@
           <p class="system" data-id={message.id}>{messageText(message, t)}</p>
         {:else}
           <article data-id={message.id} class:own class:same class:tapped={tapped === message.id} class:direct={!!showTools && !room && !group} class:named={mentionsOf(message, members)?.some(person => person.id === viewer)}
-            class:shouted={shout?.message.id === message.id}>
+            class:shouted={shout?.message.id === message.id} class:outgoing={!!out} class:unsent={!!out?.failed}>
             <!-- Every chat, direct ones too, shows both sides' faces the same way, once per run of
                  messages, so whatever is drawn on people (pictures, frames) shows on you as well. -->
             <div class="face">{#if !same && person}
@@ -744,6 +750,16 @@
                 </div>
                 {#if !hasByline || same}{@render tools()}{/if}
               </div>
+              {#if out}
+                <!-- On its way: dimmed with Sending…, or, when it didn't go, Try again and Remove. -->
+                <div class="going" role={out.failed ? 'alert' : 'status'}>
+                  {#if out.failed}
+                    <span title={tr(out.failed)}>{t('Not sent')}</span>
+                    <button onclick={() => retry?.(message.id)}>{t('Try again')}</button>
+                    <button onclick={() => discard?.(message.id)}>{t('Remove')}</button>
+                  {:else}<span>{t('Sending…')}</span>{/if}
+                </div>
+              {/if}
               {#if sentWith}
                 <button class="sent-with" onclick={() => play(message)}><Sparkles size={11}/>{format('Sent with {0}', lookName(sentWith.label))}</button>
               {/if}
@@ -911,6 +927,13 @@
   .sent-with { display: flex; align-items: center; gap: 4px; width: fit-content; margin: 4px 3px 0; font-size: 10.5px; color: var(--dim); }
   .sent-with:hover { color: var(--ink); }
   .own .sent-with { margin-left: auto; }
+  /* A message on its way shows at once, a little faded, until Orien Network has it. */
+  .outgoing .message-line { opacity: .62; transition: opacity .2s; }
+  .unsent .message-line { opacity: .5; }
+  .going { display: flex; align-items: center; gap: 8px; width: fit-content; margin: 4px 3px 0; font-size: 10.5px; color: var(--dim); }
+  .own .going { margin-left: auto; }
+  .unsent .going span { color: var(--danger, #ff6b6b); }
+  .going button { padding: 0; border: 0; background: none; font: inherit; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
   .reactions { margin-top: 4px; gap: 4px; flex-wrap: wrap; }
   .reactions small { display: inline-flex; align-items: center; gap: 3px; }
   .own .reactions { justify-content: end; }

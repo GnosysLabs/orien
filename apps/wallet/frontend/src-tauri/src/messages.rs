@@ -747,6 +747,12 @@ fn message_id() -> String {
     format!("{:016x}{:016x}", getrandom::u64().unwrap_or_default(), getrandom::u64().unwrap_or_default())
 }
 
+/// An id Messages made for a message: the Market takes up to 64 letters,
+/// digits, dashes and underscores.
+fn given_id(id: &str) -> bool {
+    (8..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
 #[tauri::command]
 pub async fn send_text(
     app: AppHandle,
@@ -760,6 +766,7 @@ pub async fn send_text(
     shout: Option<bool>,
     effect: Option<String>,
     sticker: Option<String>,
+    client_id: Option<String>,
 ) -> Result<Value> {
     tauri::async_runtime::spawn_blocking(move || {
         check_session(app.clone(), generation)?;
@@ -805,7 +812,9 @@ pub async fn send_text(
         // it twice. While the Market can't be reached, or its content check
         // is down, it is sent again by itself (the box stays in "sending")
         // until it goes through, instead of failing.
-        let client_id = message_id();
+        // Messages gives one when it may send the same message again (Try
+        // again under a message that didn't go): the Market then posts it once.
+        let client_id = client_id.filter(|id| given_id(id)).unwrap_or_else(message_id);
         let mut message = json!({"body":body,"reply_to":reply_to,"gif":gif,"pictures":pictures,"client_id":client_id});
         if shout {
             message["shout"] = json!(true);
@@ -866,6 +875,15 @@ fn receipt(chat: &Chat, answer: &Value, shout: bool) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_message_id_from_messages_is_kept_only_when_the_market_takes_it() {
+        assert!(given_id("out-1702900000000-ab12cd"));
+        assert!(given_id(&message_id()));
+        assert!(!given_id("short"));
+        assert!(!given_id("has space in it"));
+        assert!(!given_id(&"x".repeat(65)));
+    }
 
     #[test]
     fn inbox_overlaps_private_reads_after_identifying_the_viewer() {

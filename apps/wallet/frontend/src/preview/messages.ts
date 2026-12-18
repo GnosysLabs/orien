@@ -557,6 +557,8 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     },
     async action<A extends Action>(_: number | null, request: A) { return copy(await action(request)) as Result<A['kind']>; },
     async send({ chat, body, replyTo, gif, pictures, effect, shout: shouting, sticker }) {
+      // Orien Network takes a moment, so a message shows as sending first.
+      await new Promise(resolve => setTimeout(resolve, 900));
       // A shout that can't start sends nothing, as the Market does.
       if (shouting) {
         if (chat.kind !== 'room') throw 'invalid';

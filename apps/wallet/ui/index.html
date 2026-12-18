@@ -4040,6 +4040,13 @@
   .dm-line > .dm-sticker { flex: none; }
   .dm-sticker .v1-sticker { margin-top: 2px; }
   .rm-sticker { margin-top: 4px; width: fit-content; }
+  /* A message on its way: dimmed, no tools, how it's going under it. */
+  .pend :is(.dm-line, .rm-face, .rm-head, .rm-at, .rm-quote, .rm-body, .rm-sticker, .cm-media) { opacity: .6; }
+  .pend .rm-tools { display: none !important; }
+  .pend-sticker { display: block; width: 120px; height: 120px; border-radius: 24px; background: rgba(var(--tint), .06); }
+  .pend-note { display: flex; gap: 10px; align-items: center; margin-top: 3px; padding: 0 4px; font-size: 11.5px; color: var(--faint); }
+  .pend-note.bad { color: var(--bad); }
+  .pend-note button { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
   @keyframes env-wobble { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(-6deg) scale(1.03); } 30% { transform: rotate(5deg) scale(1.03); }
     45% { transform: rotate(-4deg); } 60% { transform: rotate(3deg); } 75% { transform: rotate(-1.5deg); } }
   /* Sending one: the tip card's look. */
@@ -20036,6 +20043,131 @@
       }
     } finally { if (note.hasAttribute("data-stays")) { note.removeAttribute("data-stays"); note.hidden = true; } }
   }
+  // A message on its way shows at once in its chat, dimmed, saying
+  // Sending…, until the server's copy (by the id it answered with) comes
+  // with the next look. One that fails stays, to try again or remove. Each
+  // chat sends one at a time, in the order they were written. `scope`: the
+  // chat ("room", "g3", "c12", or "n:…" for a conversation the first message
+  // starts). `base`: the newest message there when it was written.
+  // `var`: a chat can paint before this line runs.
+  var pend = { list: [], n: 0 };
+  // Turned down for its words: they go back in the box instead.
+  const SEND_REWORD = /cannot be posted|change the wording|recovery words|at most \d+ characters|control characters/i;
+  const pendScope = () => chat.room ? "room" : chat.grp ? `g${chat.grp}` : chat.ai ? null : chat.id ? `c${chat.id}` : chat.draft || chat.direct ? `n:${chat.draft}:${chat.direct}` : null;
+  const pendHere = (scope) => !$("chat").hidden && pendScope() === scope;
+  const pendNewest = (msgs) => msgs.reduce((n, m) => Math.max(n, Number(m.id) || 0), 0);
+  // `line`: where the chat's sends wait their turn; `post` sends it, sets
+  // its id, and leaves in `after` the look that brings the server's copy,
+  // which the next send doesn't wait for.
+  function pendAdd(scope, p, line, post) {
+    Object.assign(p, { n: ++pend.n, scope, line, post, viewer: board.me?.id, at: Date.now(), id: null, failed: false });
+    pend.list.push(p);
+    pendRun(p);
+    pendShow(scope, true);
+  }
+  function pendRun(p) {
+    p.failed = false;
+    p.after = null;
+    p.line.at = (p.line.at || Promise.resolve()).catch(() => {}).then(() => p.post(p).then(() => {
+      // An older server gives no id: the look shows it, so it goes.
+      if (p.id == null) Promise.resolve(p.after).catch(() => {}).finally(() => pendDrop(p));
+    }, (e) => pendFailed(p, e)));
+  }
+  function pendDrop(p) {
+    pend.list = pend.list.filter((x) => x !== p);
+    pendShow(p.scope);
+  }
+  function pendFailed(p, e) {
+    if (p.id != null) return;
+    // An effect the server turned down comes off, so trying again sends it without.
+    if (sfxRefused(e) && p.msg) delete p.msg.effect;
+    const why = mkProblem(e), here = pendHere(p.scope);
+    if (here) problem("ch-problem", p.word ? p.word(why) : why);
+    if ((SEND_REWORD.test(why) || p.reword?.test(why)) && pendBack(p)) { p.undo?.(); return pendDrop(p); }
+    p.failed = true;
+    pendShow(p.scope);
+  }
+  // Words (and photos or a GIF) turned down go back in the box, when it's
+  // empty and their chat is open. A sticker has nothing to put back.
+  function pendBack(p) {
+    if (p.mood) return true;
+    if (!pendHere(p.scope)) return false;
+    const box = $("ch-text"), inRoom = p.scope === "room";
+    if (box.value.trim() || (inRoom ? room.gif || room.photos.length : chat.gif || (chat.photos || []).length)) return false;
+    box.value = p.body || ""; growText();
+    if (p.gif || p.photos) {
+      if (inRoom) { room.gif = p.gif || null; room.photos = p.photos || []; roomAttachPaint(); }
+      else { chat.gif = p.gif || null; chat.photos = p.photos || []; dmAttachPaint(); }
+    }
+    return true;
+  }
+  async function pendPictures(photos) {
+    // Each photo is checked by the server as it arrives.
+    const names = [];
+    for (const ph of photos) names.push(ph.name || (ph.name = (await invoke("community_picture", { path: ph.path })).name));
+    return names;
+  }
+  // Redraws the chat if it's the one open.
+  function pendShow(scope, toBottom) {
+    if (!pend || scope !== pendScope()) return;
+    if (chat.room) roomPaint(!!toBottom);
+    else if (chat.grp) grpPaint(!!toBottom);
+    else if (chat.conv) paintChat(!!toBottom);
+  }
+  // The ones to draw after the chat's messages. One whose copy is there (or
+  // was, and is gone: older than the newest) goes; one whose copy came
+  // before its answer did is left out, so a message never shows twice.
+  function pendDraw(scope, msgs, mine) {
+    if (!pend || !scope) return [];
+    const newest = pendNewest(msgs), taken = new Set();
+    pend.list = pend.list.filter((p) => !(p.scope === scope && p.id != null && Number(p.id) <= newest));
+    return pend.list.filter((p) => {
+      if (p.scope !== scope || p.viewer !== board.me?.id) return false;
+      if (p.id != null) return true;
+      const twin = msgs.find((m) => Number(m.id) > p.base && !taken.has(m) && mine(m) && pendSame(p, m));
+      if (twin) taken.add(twin);
+      return !twin;
+    });
+  }
+  const pendSame = (p, m) => p.mood ? m.sticker?.mood === p.mood : p.gif ? m.gif?.url === p.gif.url
+    : !m.sticker && (m.body || "").trim() === (p.body || "") && (m.pictures || []).length === (p.photos || []).length;
+  // A message the chat's own row drawing can draw, standing in for the
+  // server's: your own, now, with what's on its way. A sticker is drawn
+  // with your Orien as your last one showed it; otherwise its place is kept.
+  function pendMsg(p, msgs, author) {
+    let sticker = null;
+    if (p.mood) {
+      const last = msgs.findLast?.((m) => m.sticker && m.mine !== false && stickerOf(m) && (author ? m.author?.id === author.id : m.sender === chat.me));
+      sticker = last ? { ...last.sticker, mood: p.mood } : null;
+    }
+    return { id: `p${p.n}`, pend: p, created: p.at / 1000, mine: true, sender: chat.me, author, body: p.body || "", gif: p.gif || null, pictures: [], sticker,
+      kind: p.gif && !p.body ? "gif" : p.photos && !p.body || p.mood && !sticker ? "photo" : "text", reply_to: p.quote || null };
+  }
+  // Under it: its photos from this phone, a sticker's place, and how it's going.
+  const pendPics = (photos) => `<div class="cm-media sq n${Math.min(4, photos.length)}">${photos.slice(0, 4).map((ph) => `<div><img src="${esc(ph.url || "")}" alt=""></div>`).join("")}</div>`;
+  function pendBits(p, sticker) {
+    return (p.photos ? pendPics(p.photos) : "") + (p.mood && !sticker ? '<div class="rm-sticker"><span class="pend-sticker"></span></div>' : "") + pendNote(p);
+  }
+  function pendNote(p) {
+    return p.failed
+      ? `<div class="pend-note bad"><span>${esc(say("Not sent"))}</span><button type="button" data-pend-retry="${p.n}">${esc(say("Try again"))}</button><button type="button" data-pend-drop="${p.n}">${esc(say("Remove"))}</button></div>`
+      : `<div class="pend-note">${esc(say("Sending…"))}</div>`;
+  }
+  // Wraps a drawn row: dimmed, without its tools.
+  const pendRow = (p, html) => html.replace(/class="(rm-msg|dm-msg)/, `class="$1 pend${p.failed ? " failed" : ""}`);
+  // A message on its way does nothing when tapped; one that failed can be
+  // sent again (the same message, so it's posted once at most) or removed.
+  $("ch-log").addEventListener("click", (e) => {
+    if (!e.target.closest(".pend")) return;
+    e.stopPropagation();
+    const b = e.target.closest("[data-pend-retry],[data-pend-drop]");
+    const p = b && pend.list.find((x) => x.n === Number(b.dataset.pendRetry || b.dataset.pendDrop));
+    if (!p || !p.failed) return;
+    feel("light");
+    if (b.dataset.pendDrop) return pendDrop(p);
+    pendRun(p);
+    pendShow(p.scope);
+  }, true);
 
   const referral = { tab: "invite", phase: "loading", value: null, request: 0, saving: false };
   const refOpen = () => !$("settings").hidden && settingsAt === "referrals";
@@ -21067,6 +21199,19 @@
       }
       blocks.push([`d:${m.id}`, dmRow(m, html, mine, plain, after)]);
     }
+    // Your messages on their way, after the server's.
+    for (const p of pendDraw(pendScope(), chat.messages, (m) => m.sender === chat.me)) {
+      const m = pendMsg(p, chat.messages), sticker = stickerOf(m), at = esc(chatTime.format(p.at));
+      const d = chatDay.format(p.at);
+      if (d !== day) { blocks.push([`day:${d}`, `<div class="ch-day">${esc(d)}</div>`]); day = d; }
+      const skin = lookBubble(lookFor(cm.you || board.me)), big = !p.gif && !p.photos && !p.mood && bigEmoji(p.body);
+      const html = p.gif ? `<div class="env-row dm-gif mine">${cmMedia({ gif: p.gif })}<time>${at}</time></div>`
+        : p.photos ? `<div class="env-row dm-photos mine">${pendPics(p.photos)}<time>${at}</time></div>`
+        : p.mood ? `<div class="env-row dm-sticker mine">${sticker ? stickerHtml(sticker) : '<span class="pend-sticker"></span>'}<time>${at}</time></div>`
+        : big ? `<div class="dm-big e${big} mine"><span class="dm-text">${esc(p.body.replace(/\s+/g, ""))}</span><time>${at}</time></div>`
+        : `<div class="bubble mine ${skin.class}" style="${skin.style}">${skin.rain ? lookRain() : ""}<span class="dm-text">${cmLinked(p.body)}</span><time>${at}</time></div>`;
+      blocks.push([`p:${p.n}`, pendRow(p, dmRow(m, html, true, !p.gif && !p.photos && !p.mood, pendNote(p)))]);
+    }
     if (!blocks.length) blocks.push(["empty", `<div class="empty">Say hello to ${other}.</div>`]);
     if (chat.typing && !c.blocked) blocks.push(["typing", `<div class="dm-typing">${esc(c.with_name)} is typing<i></i><i></i><i></i></div>`]);
     paintLog($("ch-log"), blocks);
@@ -21168,7 +21313,7 @@
     }
     function messageAt(target) {
       if (target.closest("button, a, input, textarea, .report-box, .cm-video, [data-post-url], .crew-invite-slot")) return;
-      return target.closest(".rm-msg, .dm-msg")?.querySelector(".rm-tools");
+      return target.closest(".rm-msg:not(.pend), .dm-msg:not(.pend)")?.querySelector(".rm-tools");
     }
     document.addEventListener("touchstart", cancelHold, { capture: true, passive: true });
     log.addEventListener("touchstart", (e) => {
@@ -21431,57 +21576,65 @@
   // slides to the bottom of the screen, and the finger lifts where Send
   // no longer is, so on phones the tap sent nothing.
   for (const kind of ["pointerdown", "mousedown"]) $("ch-send").addEventListener(kind, (e) => e.preventDefault());
-  // One message in the open direct conversation. The first one starts it.
-  async function dmPost(msg) {
-    let sent;
-    if (chat.draft) {
-      // The first message starts the conversation.
-      sent = await mkSend(`/listings/${chat.draft}/messages`, msg);
-      chat.draft = null; chat.id = sent.conversation; draftKey = `c${sent.conversation}`;
-    } else if (chat.direct) {
-      // The first message to someone directly, by name.
-      sent = await mkSend(`/users/${encodeURIComponent(chat.direct)}/messages`, msg);
-      chat.direct = null; chat.id = sent.conversation; draftKey = `c${sent.conversation}`;
-    } else sent = await mkSend(`/conversations/${chat.id}/messages`, msg);
-    if (msg.effect) sfxSent(`c${chat.id}`, msg.effect, sent && sent.message && sent.message.id);
+  // Where the open direct conversation's messages go, kept with its sends
+  // so those written while the first one is still starting the
+  // conversation go to it too.
+  const dmLines = new Map();
+  function dmTarget() {
+    const scope = pendScope();
+    if (!dmLines.has(scope)) dmLines.set(scope, { id: chat.id, draft: chat.id ? null : chat.draft, direct: chat.id ? null : chat.direct });
+    return [scope, dmLines.get(scope)];
   }
-  $("ch-send").onclick = async () => {
+  // One message in a direct conversation. The first one starts it.
+  async function dmPost(msg, t) {
+    let sent;
+    if (t.id) sent = await mkSend(`/conversations/${t.id}/messages`, msg);
+    else {
+      const from = `n:${t.draft}:${t.direct}`;
+      sent = await mkSend(t.draft ? `/listings/${t.draft}/messages` : `/users/${encodeURIComponent(t.direct)}/messages`, msg);
+      // Still writing there: the chat is that conversation now.
+      if (!chat.id && !chat.room && !chat.grp && chat.draft === t.draft && chat.direct === t.direct) { chat.draft = null; chat.direct = null; chat.id = sent.conversation; draftKey = `c${sent.conversation}`; }
+      t.id = sent.conversation; t.draft = t.direct = null;
+      dmLines.set(`c${t.id}`, t);
+      for (const p of pend.list) if (p.scope === from) p.scope = `c${t.id}`;
+    }
+    if (msg.effect) sfxSent(`c${t.id}`, msg.effect, sent && sent.message && sent.message.id);
+    return sent;
+  }
+  // A pending message in a direct conversation: sent, then the
+  // conversation looked at again to bring the server's copy.
+  const dmPoster = (t) => async (p) => {
+    if (p.photos) p.msg.pictures = await pendPictures(p.photos);
+    const sent = await dmPost(p.msg, t);
+    p.id = (sent && sent.message && sent.message.id) ?? sent?.id ?? null;
+    pendShow(p.scope);
+    if (chat.id === t.id && !chat.room && !chat.grp) p.after = refreshChat(false);
+  };
+  // Said plainly, with their name: the message wasn't sent, and why.
+  const dmWord = (why) => /not taking messages from you/i.test(why) ? `${(chat.conv && chat.conv.with_name) || "This person"} isn't taking messages from you, so this wasn't sent.` : why;
+  // Whom an answer quotes, as the server shows it.
+  const dmQuote = (r) => r && { id: r.id, author_name: r.sender === chat.me ? board.me?.name || "" : (chat.conv && chat.conv.with_name) || "Someone", body: r.body || "" };
+  $("ch-send").onclick = () => {
     if (chat.editing) return editSave();
     typingState.where = null;
     if (chat.room) return roomSend();
     if (chat.grp) return grpSend();
     const body = $("ch-text").value.trim(), gif = chat.gif, photos = chat.photos || [];
     if ((!body && !gif && !photos.length) || !(chat.id || chat.draft || chat.direct)) return;
-    $("ch-send").disabled = true;
-    const post = dmPost;
-    try {
-      // Words and a GIF go as two messages, the words first, as the
-      // group chat shows them.
-      // An answer, and a send effect, go with the first of them.
-      let reply = chat.reply && chat.id ? chat.reply.id : null, effect = sfxArmed();
-      const answering = (msg) => { if (reply) { msg.reply_to = reply; reply = null; } if (effect) { msg.effect = effect; effect = null; } return msg; };
-      if (body) { await post(answering({ body })); clearSent(body); }
-      if (gif) {
-        await post(answering({ gif: { id: gif.id, url: gif.url, preview: gif.preview, width: gif.width, height: gif.height } }));
-        chat.gif = null; dmAttachPaint();
-      }
-      if (photos.length) {
-        // Each photo is checked by the server as it arrives, then they go
-        // together as one message.
-        const names = [];
-        for (const ph of photos) names.push(ph.name || (ph.name = (await invoke("community_picture", { path: ph.path })).name));
-        await post(answering({ pictures: names }));
-        chat.photos = []; dmAttachPaint();
-      }
-      chat.reply = null; $("rm-reply").hidden = true;
-      await refreshChat(true);
-    } catch (e) {
-      // Said plainly, with their name: the message wasn't sent, and why.
-      sfxRefused(e);
-      const why = mkProblem(e), who = (chat.conv && chat.conv.with_name) || "This person";
-      problem("ch-problem", /not taking messages from you/i.test(String(why)) ? `${who} isn't taking messages from you, so this wasn't sent.` : why);
-    }
-    finally { $("ch-send").disabled = false; $("ch-text").focus(); }
+    const [scope, t] = dmTarget(), post = dmPoster(t), base = pendNewest(chat.messages);
+    // Words, a GIF and photos go as messages of their own, the words
+    // first, as the group chat shows them. An answer, and a send effect,
+    // go with the first of them.
+    let reply = chat.reply && chat.id ? chat.reply : null, effect = sfxArmed();
+    if (effect) sfxArm(null);
+    const answering = (p) => { if (reply) { p.msg.reply_to = reply.id; p.quote = dmQuote(reply); reply = null; } if (effect) { p.msg.effect = effect; effect = null; } p.base = base; p.word = dmWord; return p; };
+    if (body) pendAdd(scope, answering({ body, msg: { body } }), t, post);
+    if (gif) pendAdd(scope, answering({ gif, msg: { gif: { id: gif.id, url: gif.url, preview: gif.preview, width: gif.width, height: gif.height } } }), t, post);
+    if (photos.length) pendAdd(scope, answering({ photos, msg: {} }), t, post);
+    $("ch-text").value = ""; growText();
+    chat.gif = null; chat.photos = []; dmAttachPaint();
+    chat.reply = null; $("rm-reply").hidden = true;
+    $("ch-text").focus();
   };
 
   // ---- The group chat: one room for everyone on Orien Network, pinned
@@ -22713,7 +22866,7 @@
         ${sticker ? `<div class="rm-sticker">${stickerHtml(sticker)}</div>` : m.body && !m.envelope && !m.wheel && !m.wheel_rays && !m.rays && !win && !m.post_only ? `<div class="rm-body${big ? ` big e${big}` : ""} ${skin.class}" style="${skin.style}">${skin.rain ? lookRain() : ""}${roomRich(roomBody(m), m.mentions)}${m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : ""}</div>` : ""}
         ${m.body && !sticker && !m.envelope && !m.wheel && !m.wheel_rays && !m.rays && !win && !m.post_only ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
         ${m.envelope ? "" : cmYouTube(m.body)}${cmMedia({ pictures: roomPics(m), gif: m.gif, link: invite ? null : m.link })}${crewSlot(invite)}
-        ${envCard(m.envelope)}${whCard(m.wheel || m.wheel_rays, look)}${m.rays ? ryWeekCard(m.rays) : ""}${win}${m.post ? rmPostCard(m.post) : ""}${sfxTag(m)}
+        ${envCard(m.envelope)}${whCard(m.wheel || m.wheel_rays, look)}${m.rays ? ryWeekCard(m.rays) : ""}${win}${m.post ? rmPostCard(m.post) : ""}${m.pend ? pendBits(m.pend, sticker) : ""}${sfxTag(m)}
         ${chips ? `<div class="rm-reacts">${chips}</div>` : ""}
       </div>
       <div class="rm-tools">
@@ -22761,7 +22914,9 @@
   function roomPaint(toBottom, keepPlace) {
     if (!chat.room) return;
     const query = chatQuery();
-    const key = JSON.stringify([query, room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.author && m.author.pet, m.mentions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look, m.link && m.link.url, envKey(m.envelope), m.edited, !!m.crew]), (room.typing || []).map((p) => p.name), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], !!room.botWait, roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn, shoutedId(), room.shoutArmed, room.shoutCfg.price, room.shoutCfg.free]);
+    const mine = (m) => m.mine !== undefined ? !!m.mine : !!(room.you && m.author && m.author.id === room.you.id);
+    const pends = query ? [] : pendDraw("room", room.msgs, mine);
+    const key = JSON.stringify([query, room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.author && m.author.pet, m.mentions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look, m.link && m.link.url, envKey(m.envelope), m.edited, !!m.crew]), (room.typing || []).map((p) => p.name), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], !!room.botWait, roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn, shoutedId(), room.shoutArmed, room.shoutCfg.price, room.shoutCfg.free, pends.map((p) => [p.n, p.failed])]);
     roomTranslate();
     envBar();
     if (key === room.key && !toBottom) return;
@@ -22789,6 +22944,14 @@
       prev = m;
     }
     flush();
+    // Your messages on their way, as yours look: with your newest face.
+    const me = pends.length && ((room.msgs.findLast?.((m) => mine(m) && m.author) || {}).author || room.you);
+    for (const p of pends) {
+      const m = pendMsg(p, room.msgs, me), d = chatDay.format(p.at);
+      if (d !== day) { blocks.push([`day:${d}`, `<div class="ch-day">${esc(d)}</div>`]); day = d; prev = null; }
+      blocks.push([`p:${p.n}`, pendRow(p, roomMsg(m, prev))]);
+      prev = m;
+    }
     // OrienBot answers in a few seconds; a minute at most.
     if (room.botWait && (Date.now() - room.botWait.at > 60000 || room.msgs.some((m) => m.id > room.botWait.id && m.author && m.author.bot))) room.botWait = null;
     if (room.botWait) blocks.push(["typing", '<div class="rm-typing">OrienBot is writing<i></i><i></i><i></i></div>']);
@@ -23559,6 +23722,7 @@
     if (!/you don.t have that effect yet|that effect isn.t in the shop/i.test(String(e))) return;
     sfx.shop = null;
     sfxArm(null);
+    return true;
   }
   // The open chat, as a key, its messages, and where a message's bubble is.
   const sfxScope = () => chat.room ? "room" : chat.grp ? `g${chat.grp}` : chat.id && chat.conv && !chat.ai ? `c${chat.id}` : null;
@@ -24056,11 +24220,13 @@
     } catch (err) { problem("ch-problem", err); }
   };
   $("rm-gif").onclick = () => gifOpen(chat.room ? "room" : "dm");
-  // Clear the box after a send, but keep any words typed while it was sending.
-  function clearSent(sent) {
+  // Clear the box after a send, but keep any words typed while it was
+  // sending: only what was in the box as it went comes off, and only from
+  // the start, so words written over it stay.
+  function clearSent(typed) {
     const t = $("ch-text"), v = t.value;
-    if (v.trim() === sent) t.value = "";
-    else { const i = v.indexOf(sent); t.value = i === 0 ? v.slice(sent.length).replace(/^\s+/, "") : v; }
+    if (v === typed) t.value = "";
+    else if (typed && v.startsWith(typed)) t.value = v.slice(typed.length).replace(/^\s+/, "");
     growText();
   }
   // ---- Shout: pay Rays and a message glows on top of the group chat for a
@@ -24245,45 +24411,75 @@
     if (sent.shout) { shoutTake(sent.shout); feel("success"); ryLoad(); }
     if (sent.shout_error) problem("ch-problem", sent.shout_error);
   }
-  async function roomSend() {
+  // A message to the group chat shows at once. A shout can be turned down
+  // with nothing sent, so it waits for its answer.
+  function roomSend() {
     const body = $("ch-text").value.trim();
     if (!body && !room.photos.length && !room.gif) return;
     if (!roomCan()) return;
+    if (room.shouting) return roomShout(body);
+    const msg = { body }, reply = room.reply, effect = sfxArmed(), photos = room.photos.length ? room.photos : null, gif = photos ? null : room.gif;
+    if (reply) msg.reply_to = reply.id;
+    if (effect) { msg.effect = effect; sfxArm(null); }
+    if (gif) msg.gif = { id: gif.id, url: gif.url, preview: gif.preview, width: gif.width, height: gif.height };
+    const quote = reply && { id: reply.id, author_name: (reply.author && reply.author.name) || "Someone", body: reply.body || "" };
+    typingState.where = null;
+    mentionClose();
+    closeChatSearch();
+    $("ch-text").value = ""; growText();
+    room.reply = null; $("rm-reply").hidden = true;
+    room.photos = []; room.gif = null; roomAttachPaint();
+    drafts.delete("room");
+    pendAdd("room", { body, msg, photos, gif, quote, base: room.newest }, roomLine, roomPost);
+    $("ch-text").focus();
+  }
+  const roomLine = {};
+  async function roomPost(p) {
+    const msg = p.msg;
+    if (p.photos) msg.pictures = await pendPictures(p.photos);
+    const before = msg.reply_to && ry.s?.active ? new Set(ry.s.gave?.map(g => g.id)) : null;
+    const sent = await mkSend("/room/messages", msg);
+    p.id = sent?.id ?? null;
+    pendShow("room");
+    p.after = roomSent(sent, msg, before);
+  }
+  // Sent: its effect plays, OrienBot starts writing if it was asked, and
+  // the room is looked at until the message is there (then any Rays a
+  // reply earned are said).
+  async function roomSent(sent, msg, before) {
+    if (msg.effect) sfxSent("room", msg.effect, sent && sent.id);
+    const receipt = before && sent?.id && ryLoad();
+    if (sent && sent.bot === "thinking") room.botWait = { id: sent.id, at: Date.now() };
+    else if (sent && sent.bot === "busy") setTimeout(() => problem("ch-problem", "OrienBot has answered you a lot just now. Try again in a few minutes."), 0);
+    if (!chat.room) return;
+    await roomPoll();
+    // A poll already in progress can predate the send (roomPoll hands
+    // back that same poll), so look again until the message is here.
+    for (let i = 0; sent?.id && room.newest < sent.id && chat.room && i < 3; i++) await roomPoll();
+    if (chat.room && receipt) receipt.then(() => ryReplyReceipt(sent.id, msg.reply_to, before));
+  }
+  async function roomShout(body) {
+    const typed = $("ch-text").value;
     $("ch-send").disabled = true;
     try {
-      const msg = { body };
-      const shouting = room.shouting;
-      if (shouting) msg.shout = true;
+      const msg = { body, shout: true };
       if (room.reply) msg.reply_to = room.reply.id;
       const effect = sfxArmed();
       if (effect) msg.effect = effect;
-      if (room.photos.length) {
-        // Each picture is checked by the server as it arrives.
-        const names = [];
-        for (const ph of room.photos) names.push(ph.name || (ph.name = (await invoke("community_picture", { path: ph.path })).name));
-        msg.pictures = names;
-      } else if (room.gif) msg.gif = { id: room.gif.id, url: room.gif.url, preview: room.gif.preview, width: room.gif.width, height: room.gif.height };
+      if (room.photos.length) msg.pictures = await pendPictures(room.photos);
+      else if (room.gif) msg.gif = { id: room.gif.id, url: room.gif.url, preview: room.gif.preview, width: room.gif.width, height: room.gif.height };
       const before = msg.reply_to && ry.s?.active ? new Set(ry.s.gave?.map(g => g.id)) : null;
       const sent = await mkSend("/room/messages", msg);
-      if (msg.effect) sfxSent("room", msg.effect, sent && sent.id);
       typingState.where = null;
-      if (shouting) shoutSent(sent);
-      const receipt = before && sent?.id && ryLoad();
+      shoutSent(sent);
       mentionClose();
-      if (sent && sent.bot === "thinking") room.botWait = { id: sent.id, at: Date.now() };
-      else if (sent && sent.bot === "busy") setTimeout(() => problem("ch-problem", "OrienBot has answered you a lot just now. Try again in a few minutes."), 0);
       closeChatSearch();
-      clearSent(body);
+      clearSent(typed);
       room.reply = null; $("rm-reply").hidden = true;
       room.photos = []; room.gif = null; roomAttachPaint();
       drafts.delete("room");
-      await roomPoll();
-      // A poll already in progress can predate the send (roomPoll hands
-      // back that same poll), so look again until the message is here.
-      for (let i = 0; sent?.id && room.newest < sent.id && chat.room && i < 3; i++) await roomPoll();
-      if (!chat.room) return;
-      $("ch-log").scrollTop = $("ch-log").scrollHeight;
-      if (receipt) receipt.then(() => ryReplyReceipt(sent.id, msg.reply_to, before));
+      await roomSent(sent, msg, before);
+      if (chat.room) $("ch-log").scrollTop = $("ch-log").scrollHeight;
     } catch (e) { sfxRefused(e); problem("ch-problem", mkProblem(e)); }
     finally { $("ch-send").disabled = false; $("ch-text").focus(); }
   }
@@ -24467,7 +24663,7 @@
       ${cont ? `<span class="rm-at">${esc(at)}</span>` : `<button class="rm-face" data-g-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture, look, 40)}</button>`}
       <div class="rm-main">
         ${cont ? "" : `<div class="rm-head"><button class="rm-name" data-g-who="${a.id || ""}">${lookName(a.name || "Someone", look)}</button>${lookEmblem(look, 14)}${badgeRow(a.badges)}<time>${esc(at)}</time></div>`}
-        ${body}${gone ? "" : sfxTag(m)}
+        ${body}${m.pend ? pendBits(m.pend, sticker) : ""}${gone ? "" : sfxTag(m)}
         ${chips ? `<div class="rm-reacts">${chips}</div>` : ""}
       </div>
       ${gone ? "" : `<div class="rm-tools">
@@ -24483,7 +24679,8 @@
     if (!chat.grp || !a) return;
     const query = chatQuery();
     const msgs = chatResults(grpMsgs(), query, grp.olderMore);
-    const key = JSON.stringify([query, msgs.map((m) => [m.id, m.kind, m.body, m.edited, m.reactions, m.mentions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look]), grp.typing.map((p) => p.name), grp.armed, a.group.admin, grp.olderMore, a.me, (a.members || []).map((p) => p && [p.id, p.name, p.picture]),
+    const pends = query ? [] : pendDraw(`g${chat.grp}`, grpMsgs(), (m) => !!m.mine);
+    const key = JSON.stringify([pends.map((p) => [p.n, p.failed]), query, msgs.map((m) => [m.id, m.kind, m.body, m.edited, m.reactions, m.mentions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look]), grp.typing.map((p) => p.name), grp.armed, a.group.admin, grp.olderMore, a.me, (a.members || []).map((p) => p && [p.id, p.name, p.picture]),
       translateOn, roomLang(), grp.trv, [...grp.trPending], [...grp.orig]]);
     if (key === grp.key && !toBottom) return;
     grp.key = key;
@@ -24497,6 +24694,14 @@
       // What happened to the group itself: made, people added, renamed.
       if (m.kind === "system") { blocks.push([`g:${m.id}`, `<div class="ch-day gp-note" data-no-i18n>${esc(grpNote(m.body))}</div>`]); prev = null; continue; }
       blocks.push([`g:${m.id}`, grpMsg(m, prev)]);
+      prev = m;
+    }
+    // Your messages on their way, after the server's.
+    const me = pends.length && (((a.members || []).find((x) => x && String(x.id) === String(a.me))) || (grpMsgs().findLast?.((m) => m.mine && m.author) || {}).author || { id: a.me, name: board.me?.name, picture: board.me?.picture });
+    for (const p of pends) {
+      const m = pendMsg(p, grpMsgs(), me), d = chatDay.format(p.at);
+      if (d !== day) { blocks.push([`day:${d}`, `<div class="ch-day">${esc(d)}</div>`]); day = d; prev = null; }
+      blocks.push([`p:${p.n}`, pendRow(p, grpMsg(m, prev))]);
       prev = m;
     }
     if (grp.typing.length) {
@@ -24571,34 +24776,37 @@
       grpRefresh(false);
     }
   }
-  async function grpSend() {
-    const body = $("ch-text").value.trim(), gif = chat.gif, photos = chat.photos || [], id = chat.grp;
+  function grpSend() {
+    const body = $("ch-text").value.trim(), gif = chat.gif, photos = chat.photos || [], id = chat.grp, scope = `g${id}`;
     if (!body && !gif && !photos.length) return;
-    $("ch-send").disabled = true;
-    const post = async (msg) => {
-      const sent = await mkSend(`/groups/${id}/messages`, msg);
-      if (msg.effect) sfxSent(`g${id}`, msg.effect, sent && sent.id);
-      return sent;
-    };
-    try {
-      // Words, a GIF and photos go as messages of their own, the words
-      // first; an answer, and a send effect, go with the first of them.
-      let reply = chat.reply ? chat.reply.id : null, effect = sfxArmed();
-      const answering = (msg) => { if (reply) { msg.reply_to = reply; reply = null; } if (effect) { msg.effect = effect; effect = null; } return msg; };
-      if (body) { await post(answering({ body })); mentionClose(); clearSent(body); if (!$("ch-text").value) drafts.delete(`g${id}`); }
-      if (gif) { await post(answering({ gif: { id: gif.id, url: gif.url, preview: gif.preview, width: gif.width, height: gif.height } })); chat.gif = null; dmAttachPaint(); }
-      if (photos.length) {
-        const names = [];
-        for (const ph of photos) names.push(ph.name || (ph.name = (await invoke("community_picture", { path: ph.path })).name));
-        await post(answering({ pictures: names }));
-        chat.photos = []; dmAttachPaint();
-      }
-      closeChatSearch();
-      chat.reply = null; $("rm-reply").hidden = true;
-      await grpRefresh(true);
-    } catch (e) { sfxRefused(e); problem("ch-problem", mkProblem(e)); }
-    finally { $("ch-send").disabled = false; $("ch-text").focus(); }
+    const base = pendNewest(grpMsgs()), line = grpLine(id), post = grpPoster(id);
+    // Words, a GIF and photos go as messages of their own, the words
+    // first; an answer, and a send effect, go with the first of them.
+    let reply = chat.reply, effect = sfxArmed();
+    if (effect) sfxArm(null);
+    const answering = (p) => { if (reply) { p.msg.reply_to = reply.id; p.quote = { id: reply.id, author_name: (reply.author && reply.author.name) || "Someone", body: reply.body || "" }; reply = null; } if (effect) { p.msg.effect = effect; effect = null; } p.base = base; return p; };
+    if (body) pendAdd(scope, answering({ body, msg: { body } }), line, post);
+    if (gif) pendAdd(scope, answering({ gif, msg: { gif: { id: gif.id, url: gif.url, preview: gif.preview, width: gif.width, height: gif.height } } }), line, post);
+    if (photos.length) pendAdd(scope, answering({ photos, msg: {} }), line, post);
+    mentionClose();
+    closeChatSearch();
+    $("ch-text").value = ""; growText();
+    drafts.delete(scope);
+    chat.gif = null; chat.photos = []; dmAttachPaint();
+    chat.reply = null; $("rm-reply").hidden = true;
+    $("ch-text").focus();
   }
+  // Each group's sends wait their turn on a line of its own.
+  const grpLines = new Map();
+  const grpLine = (id) => grpLines.get(id) || grpLines.set(id, {}).get(id);
+  const grpPoster = (id) => async (p) => {
+    if (p.photos) p.msg.pictures = await pendPictures(p.photos);
+    const sent = await mkSend(`/groups/${id}/messages`, p.msg);
+    p.id = sent?.id ?? null;
+    if (p.msg.effect) sfxSent(`g${id}`, p.msg.effect, sent && sent.id);
+    pendShow(p.scope);
+    if (chat.grp === id) p.after = grpRefresh(false);
+  };
 
   // Orien stickers, from + in the group chat, a private group or a direct
   // conversation: the picker is Wallet 2.0's own (OrienV1.openStickers), of
@@ -24607,7 +24815,6 @@
   // Whether the pack is yours comes from the Rays shop, kept by the add-on
   // until the shop closes; the Market checks again on every send.
   const stickerChat = () => chat.room ? "room" : chat.grp ? `g${chat.grp}` : `c${chat.id}:${chat.draft}:${chat.direct}`;
-  let stickerSending = false;
   function stickerOpen() {
     if (!window.OrienV1?.openStickers || !board.me || $("chat").hidden || chat.ai) return;
     const viewer = board.me.id, where = stickerChat();
@@ -24624,51 +24831,36 @@
       adopt: () => openPet(),
     });
   }
-  async function stickerSend(mood) {
-    if (stickerSending) return;
+  // It shows at once, as words do, drawn with your Orien as your last
+  // sticker in the chat showed it.
+  function stickerSend(mood) {
     if (chat.room && !roomCan()) return;
     if (!chat.room && !chat.grp && !(chat.id || chat.draft || chat.direct)) return;
-    stickerSending = true;
-    const msg = { sticker: mood }, where = stickerChat();
+    const msg = { sticker: mood }, scope = pendScope();
     // An answer goes with it, unless a message is being edited.
     const reply = chat.editing ? null : chat.room ? room.reply : chat.grp || chat.id ? chat.reply : null;
     if (reply) msg.reply_to = reply.id;
-    const answered = () => {
-      if (!reply || stickerChat() !== where) return;
-      if (chat.room) { if (room.reply === reply) room.reply = null; } else if (chat.reply === reply) chat.reply = null;
+    const quote = !reply ? null : chat.room || chat.grp ? { id: reply.id, author_name: (reply.author && reply.author.name) || "Someone", body: reply.body || "" } : dmQuote(reply);
+    if (reply) {
+      if (chat.room) room.reply = null; else chat.reply = null;
       if (!chat.editing) $("rm-reply").hidden = true;
-    };
-    try {
-      if (chat.room) {
-        const sent = await mkSend("/room/messages", msg);
-        answered();
-        closeChatSearch();
-        await roomPoll();
-        for (let i = 0; sent?.id && room.newest < sent.id && chat.room && i < 3; i++) await roomPoll();
-        if (chat.room) $("ch-log").scrollTop = $("ch-log").scrollHeight;
-      } else if (chat.grp) {
-        await mkSend(`/groups/${chat.grp}/messages`, msg);
-        answered();
-        closeChatSearch();
-        await grpRefresh(true);
-      } else {
-        await dmPost(msg);
-        answered();
-        await refreshChat(true);
-      }
-      feel("selection");
-    } catch (e) {
-      // The Market's own words, as Wallet 2.0 says them; the pack or the
-      // Orien may have changed since the picker last looked.
-      const why = mkProblem(e), who = (chat.conv && chat.conv.with_name) || "This person";
-      if (/sticker pack|own Orien/i.test(why)) OrienV1.forgetStickerShop?.();
-      problem("ch-problem", /sticker pack in the Rays shop/i.test(why) ? "Get the Orien sticker pack in the Rays shop."
-        : /Adopt an Orien first/i.test(why) ? "Adopt an Orien to send stickers."
-        : !chat.room && !chat.grp && /not taking messages from you/i.test(why) ? `${who} isn't taking messages from you, so this wasn't sent.` : why);
-    } finally {
-      stickerSending = false;
-      if (!phone) $("ch-text").focus();
     }
+    // The Market's own words, as Wallet 2.0 says them; the pack or the
+    // Orien may have changed since the picker last looked.
+    const word = (why) => {
+      if (/sticker pack|own Orien/i.test(why)) OrienV1.forgetStickerShop?.();
+      return /sticker pack in the Rays shop/i.test(why) ? "Get the Orien sticker pack in the Rays shop."
+        : /Adopt an Orien first/i.test(why) ? "Adopt an Orien to send stickers." : scope[0] === "g" || scope === "room" ? why : dmWord(why);
+    };
+    // Turned down for the pack or the Orien: it goes, and the answer it was comes back.
+    const undo = () => { if (!reply || !pendHere(scope) || chat.editing || (chat.room ? room.reply : chat.reply)) return; if (chat.room) room.reply = reply; else chat.reply = reply; $("rm-reply").hidden = false; };
+    const p = { mood, msg, quote, word, undo, reword: /sticker pack|own Orien|Adopt an Orien/i };
+    closeChatSearch();
+    if (chat.room) pendAdd(scope, Object.assign(p, { base: room.newest }), roomLine, roomPost);
+    else if (chat.grp) pendAdd(scope, Object.assign(p, { base: pendNewest(grpMsgs()) }), grpLine(chat.grp), grpPoster(chat.grp));
+    else { const [, t] = dmTarget(); pendAdd(scope, Object.assign(p, { base: pendNewest(chat.messages) }), t, dmPoster(t)); }
+    feel("selection");
+    if (!phone) $("ch-text").focus();
   }
 
   // The group panel: making a group (a name and the people in it), or a

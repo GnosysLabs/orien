@@ -8,8 +8,8 @@
   import { chatKey, matchesMessage, mergeThread, messageText, rows, threadUnread, type Act, type Chat, type Inbox,
     type Message, type Messenger, type Person, type Receipt, type Shout, type Thread, type ThreadRow } from '../../services/messages.ts';
   import { notOpen } from './shout.ts';
-  import { canTranslate, deliver, deliverSticker, personRow, problem, resetEdit, translationKey, translationSources,
-    validDraft, type Effects, type Panel, type TranslationSource } from './model.ts';
+  import { canTranslate, deliver, deliverSticker, outgoingMessage, outgoingParts, outgoingSticker, personRow, problem, resetEdit, rewordable,
+    translationKey, translationSources, validDraft, type Effects, type Panel, type TranslationSource } from './model.ts';
   import type { StickerMood } from '../pets/stickers.ts';
   import type { Mailbox, MessageTarget } from './mailbox.svelte.ts';
   import Chats from './Chats.svelte';
@@ -130,6 +130,8 @@
   const previews: (() => Promise<void>)[] = [];
   let translatingPreviews = false;
   function picture(name: string) {
+    // Your own photo on its way, straight from the box.
+    if (name.startsWith('data:image/')) return Promise.resolve(name);
     const known = mailbox.gifs.cachedImage(name) ?? pictures.get(name);
     if (known) return known;
     if (!client?.picture || disposed) return Promise.reject();
@@ -527,21 +529,158 @@
     cache.set(key, page);
   }
 
+  // After Orien Network takes a message: your own effect plays from it,
+  // OrienBot's answer is awaited, a first message moves the chat to its conversation.
+  function afterSend(from: string, chat: Chat, receipt: Receipt, effect?: string) {
+    const id = receipt.id, bot = receipt.bot;
+    // Your own effect plays at once, not when the chat next reads its messages.
+    if (effect) void tick().then(() => { if (!disposed && key === chatKey(chat)) conversation?.sent(effect, id); });
+    if (bot === 'thinking') {
+      botWait = id;
+      clearTimeout(botExpiry);
+      botExpiry = setTimeout(() => botWait = undefined, 60_000);
+    }
+    if (bot === 'busy' && drafts[from]) drafts[from].issue = 'OrienBot is busy. Try again in a few minutes.';
+    const to = chatKey(chat);
+    if (to === from) return;
+    if (key === from && selected) selected = { ...(active ?? selected), chat };
+    if (drafts[from]) { drafts[to] = drafts[from]; delete drafts[from]; }
+    const moving = mailbox.outbox[from] ?? [];
+    for (const out of moving) out.chat = chat;
+    delete mailbox.outbox[from];
+    mailbox.outbox[to] = [...(mailbox.outbox[to] ?? []), ...moving];
+  }
+
+  // Messages on their way go one at a time in each chat, in the order written.
+  // One that doesn't go stays with Try again; the ones after it still go.
+  const flushing = new Set<string>();
+  async function flush(from: string) {
+    if (flushing.has(from) || !client || !viewer) return;
+    flushing.add(from);
+    const version = session, me = viewer, messenger = client;
+    let at = from;
+    try {
+      for (;;) {
+        const out = mailbox.outbox[at]?.find(item => item.id == null && !item.failed);
+        if (!out || disposed || session !== version) return;
+        try {
+          for (const photo of out.photos ?? []) {
+            photo.uploaded ??= (await messenger.action(me, { kind: 'upload', data: photo.data })).name;
+            if (!photo.uploaded) throw 'unconfirmed';
+          }
+          const receipt = await messenger.send({ chat: out.chat, viewer: me, body: out.body, replyTo: out.reply?.id, gif: out.gif,
+            pictures: out.photos?.map(photo => photo.uploaded!), clientId: out.clientId,
+            ...(out.effect ? { effect: out.effect } : {}), ...(out.sticker ? { sticker: out.sticker } : {}) });
+          if (disposed || session !== version) return;
+          if (!receipt.id || (out.chat.kind === 'person' && !receipt.conversation)) throw 'unconfirmed';
+          out.id = receipt.id;
+          const chat = out.chat.kind === 'person' ? { kind: 'direct' as const, id: receipt.conversation! } : out.chat;
+          afterSend(at, chat, receipt, out.effect);
+          // The chat shows it with its next read; until then it stays where it is.
+          if (key === chatKey(chat)) void loadThread(false);
+          void refresh(false);
+          // A first message made the conversation: the rest go there.
+          if (chatKey(chat) !== at) {
+            flushing.delete(at);
+            at = chatKey(chat);
+            if (flushing.has(at)) { at = ''; return; }
+            flushing.add(at);
+          }
+        } catch (error) {
+          if (disposed || session !== version || expired(error)) return;
+          const draft = drafts[at];
+          // What it says has to change: back in the box, when the box is free.
+          if (rewordable(error) && key === at && draft && !draft.body.trim() && !draft.photos?.length && !draft.gif && !draft.edit && !out.sticker) {
+            draft.body = out.body;
+            if (out.photos?.length) draft.photos = out.photos;
+            else if (out.gif) draft.gif = out.gif;
+            draft.reply ??= out.reply;
+            if (out.effect && !/^effect-/.test(String(error))) draft.effect ??= out.effect;
+            mailbox.outbox[at] = (mailbox.outbox[at] ?? []).filter(item => item !== out);
+          } else {
+            // Try again sends it once however it went, so no "refresh first" here.
+            out.failed = problem(error === 'unconfirmed' ? 'offline' : error);
+            // Try again sends it without an effect that isn't yours.
+            if (/^effect-/.test(String(error))) out.effect = undefined;
+          }
+          if (draft) draft.issue = out.failed ?? problem(error);
+        }
+      }
+    } finally { if (at) flushing.delete(at); }
+  }
+
+  function retry(local: number) {
+    const out = mailbox.outbox[key]?.find(item => item.local === local);
+    if (!out?.failed) return;
+    out.failed = undefined;
+    if (drafts[key]) drafts[key].issue = '';
+    void flush(key);
+  }
+  function discard(local: number) {
+    const list = mailbox.outbox[key];
+    if (list) mailbox.outbox[key] = list.filter(item => item.local !== local || !item.failed);
+  }
+
+  // Shown in the open chat after what Orien Network sent, until the chat shows it.
+  // One the chat shows already, but whose receipt isn't back, is left out:
+  // a newer message of yours that says the same, each one standing for one.
+  const sending = $derived.by(() => {
+    const list = mailbox.outbox[key];
+    if (!list?.length || !page || !viewer) return [];
+    const last = page.messages.at(-1)?.id ?? 0;
+    const claimed = new Set<number>();
+    const mine = (m: Message) => m.mine ?? (m.sender ?? m.author?.id) === viewer;
+    const author = page.you ?? inbox?.room.you;
+    return list.filter(out => {
+      if (out.id != null) return out.id > last;
+      const twin = page!.messages.find(m => m.id > out.after && !claimed.has(m.id) && mine(m) && m.body === out.body &&
+        !!m.gif === !!out.gif && !!m.pictures?.length === !!out.photos?.length && (m.sticker?.mood ?? '') === (out.sticker ?? ''));
+      if (twin) claimed.add(twin.id);
+      return !twin;
+    }).map(out => ({ message: outgoingMessage(out, viewer!, author), failed: out.failed }));
+  });
+  // Once the chat shows as far as a message's id, it's there: it leaves the outbox.
+  $effect(() => {
+    const list = mailbox.outbox[key];
+    const last = page?.messages.at(-1)?.id;
+    if (!list?.length || last == null) return;
+    untrack(() => {
+      const kept = list.filter(out => out.id == null || out.id > last);
+      if (kept.length !== list.length) mailbox.outbox[key] = kept;
+    });
+  });
+  const inFlight = (name: string) => !!mailbox.outbox[name]?.some(out => out.id == null && !out.failed);
+
   // What's written, or with a mood, one Orien sticker on its own (the words stay in the draft).
+  // It shows in the chat at once, dimmed until Orien Network has it. Edits and
+  // shouts wait for Orien Network instead: an edit changes a message already
+  // there, and a shout that can't start sends nothing.
   async function send(sticker?: StickerMood) {
     const draft = drafts[key];
     const target = active;
     if (!client || !viewer || !target || !page || !draft || (sticker ? draft.sending || !!draft.edit : !validDraft(draft, key === 'room')) ||
       target.blocked || page.conversation?.blocked || (key === 'room' && (!page.you?.verified || page.you.banned))) return;
+    const shouting = key === 'room' && !!draft.shout && !draft.edit && !sticker;
+    const after = page.messages.at(-1)?.id ?? 0;
+    const mine = (m: Message) => m.mine ?? (m.sender ?? m.author?.id) === viewer;
+    const lastSticker = sticker ? [...page.messages].reverse().find(m => mine(m) && !!m.sticker)?.sticker : undefined;
+    if (!draft.edit && !shouting && (!sticker || lastSticker)) {
+      const parts = sticker ? [outgoingSticker(target.chat, draft, after, sticker, lastSticker)] : outgoingParts(target.chat, draft, after, key === 'room');
+      if (!parts.length) return;
+      // The box is free again at once. A sticker leaves what's written there.
+      if (!sticker) { draft.body = ''; draft.photos = []; draft.gif = undefined; draft.effect = undefined; }
+      draft.reply = undefined;
+      draft.issue = '';
+      mailbox.outbox[key] = [...(mailbox.outbox[key] ?? []), ...parts];
+      void flush(key);
+      return;
+    }
     const edited = sticker ? undefined : draft.edit?.id;
     let sentKey = key;
     const version = session;
     const current = () => !disposed && session === version && drafts[sentKey] === draft;
-    const shouting = key === 'room' && !!draft.shout && !draft.edit && !sticker;
     const sent = (chat: Chat, bot: string | boolean | undefined, id: number, receipt: Receipt, effect?: string) => {
       if (!current()) return;
-      // Your own effect plays at once, not when the chat next reads its messages.
-      if (effect) void tick().then(() => { if (current() && key === chatKey(chat)) conversation?.sent(effect, id); });
       // Sent as a shout: it's on top of the group chat now. An older Market
       // sent it as a normal message; so does one where someone else's shout
       // started a moment before, and no Rays were taken.
@@ -550,18 +689,8 @@
         else if (receipt.shout) shouted(receipt.shout);
         else draft.issue = 'Someone else’s shout started just before yours. Your message went out as usual, and no Rays were taken.';
       }
-      if (bot === 'thinking') {
-        botWait = id;
-        clearTimeout(botExpiry);
-        botExpiry = setTimeout(() => botWait = undefined, 60_000);
-      }
-      if (bot === 'busy') draft.issue = 'OrienBot is busy. Try again in a few minutes.';
-      if (chatKey(chat) !== sentKey) {
-        if (key === sentKey) selected = { ...target, chat };
-        delete drafts[sentKey];
-        sentKey = chatKey(chat);
-        drafts[sentKey] = draft;
-      }
+      afterSend(sentKey, chat, { ...receipt, id, bot }, effect);
+      sentKey = chatKey(chat);
     };
     draft.sending = true;
     draft.issue = '';
@@ -607,7 +736,8 @@
     void refresh();
     const poll = () => {
       // Visible is enough: a second screen keeps updating without focus.
-      if (document.hidden || !inbox || loading || loadingOlder || drafts[key]?.sending) return;
+      // Not while a message here is on its way: a read can't show it twice.
+      if (document.hidden || !inbox || loading || loadingOlder || drafts[key]?.sending || inFlight(key)) return;
       void loadThread();
     };
     const threadTimer = setInterval(poll, 4000);
@@ -667,7 +797,8 @@
             {translating} translate={toggleTranslation} {effects}
             open={value => { if (value.kind === 'post' && openPost) openPost(value.id); else if (value.kind === 'profile' && showPerson(value.person)) return; else panel = value; }}
             muted={mailbox.muted} mute={() => mailbox.save(mailbox.read, !mailbox.muted)}
-            older={() => loadThread(true)} bind:draft={drafts[key]!} reload={id => changed(false, undefined, id)} {shouted}/>
+            older={() => loadThread(true)} bind:draft={drafts[key]!} reload={id => changed(false, undefined, id)} {shouted}
+            outgoing={sending} {retry} {discard}/>
         {/key}
       {:else if !narrow || selected}
         <div class="empty">
