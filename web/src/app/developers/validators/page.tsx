@@ -134,6 +134,7 @@ export default function ValidatorsPage() {
           Validators keep the Orien network running. They vote on every payment, agree on every balance once an hour,
           and share the fees. Anyone with enough ORN can run one, with the orien command, the network’s own program.
         </p>
+        <p className="text-sm text-muted">Already running one? <Link href="#health">Check validator health</Link></p>
       </header>
 
       <Section title="What it takes">
@@ -154,7 +155,7 @@ export default function ValidatorsPage() {
             <CopyText text="curl -fsSL https://orien.network/install.sh | sh" />
             <p>
               It installs the orien command and the network’s genesis file in <Code>~/.orien</Code>, after checking
-              the download against its published checksum.
+              the download against its published checksum. Open a new terminal with the same login before continuing.
             </p>
           </Step>
 
@@ -187,13 +188,36 @@ export default function ValidatorsPage() {
               <Code>data</Code> is the folder where it keeps its records. Leave it running: to keep it going through
               restarts, see <Link href="#service">Keep it running</Link> below.
             </p>
-            <p>Check the running node from a second terminal on the same machine.</p>
-            <CopyText text="orien validator health" />
-            <p>
-              This shows recent connection refusals and, on Linux, the file and task limits of the running service.
-              If you use a custom data folder, add <Code>--data</Code> and the same path you used to start the node.
-              Public access stays unknown until there is a recent independent check.
-            </p>
+            <section id="health" className="scroll-mt-24 space-y-3 pt-2">
+              <h4 className="font-semibold text-ink">Check validator health</h4>
+              <p>
+                Open a second terminal on the validator server. Use the account that runs Orien or an administrator
+                account that can read the validator’s data folder.
+              </p>
+              <CopyText text="orien validator health" />
+              <p>
+                The report shows the running version, current connections, recent refusals and, on Linux, file and
+                task limits. <strong>Public access unknown</strong> means there’s no recent matching outside check.
+                To test it yourself, see step 5.
+              </p>
+              <div className="space-y-2 rounded-xl border border-line bg-bg/60 px-4 py-3 text-sm">
+                <p className="font-semibold text-ink">If the command doesn’t work</p>
+                <p>
+                  <strong>Command not found.</strong> Open a fresh terminal with the login that installed Orien.
+                  Each account has its own command search path, including root.
+                </p>
+                <p>
+                  <strong>Unrecognized command.</strong> Run <Code>orien --version</Code>. Your terminal can use
+                  an older copy than the running validator. If it’s older than 1.11.5, run <Code>orien update</Code>{' '}
+                  as the owner of that copy.
+                </p>
+                <p>
+                  <strong>No health report.</strong> Check the service log. The running node also needs version
+                  1.11.5 or later. Check that your login can read its data folder. For a custom folder or multiple
+                  validators, add <Code>--data</Code> followed by the folder used to start that validator.
+                </p>
+              </div>
+            </section>
           </Step>
 
           <Step n={5} title="Check it from outside">
@@ -449,8 +473,8 @@ export default function ValidatorsPage() {
           <strong>Upgrading from 1.11.5 or earlier?</strong> If a peer stays offline, the old updater can
           install the new file and keep running the old version. Compare <Code>orien --version</Code> with
           the running version in the logs. If they differ, coordinate one service restart with the other
-          operators after a checkpoint, leaving more than two thirds of the vote online. Then run
-          {' '}<Code>orien validator health</Code> as the service user.
+          operators after a checkpoint, leaving more than two thirds of the vote online. Then
+          {' '}<Link href="#health">check validator health</Link> to confirm the running version.
         </p>
         <p>
           <Code>--no-auto-update</Code> turns it off. Then follow the <Link href="/changelog/">changelog</Link> and
