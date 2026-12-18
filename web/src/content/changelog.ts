@@ -27,6 +27,18 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-18',
+    products: ['wallet', 'marketplace'],
+    title: 'The lucky wheel pays Rays, and bigger prizes',
+    changes: [
+      'Every spin of the daily lucky wheel now wins Rays instead of ORN: 20, 30, 50, 100 or 250 Rays, or the 1,000 Ray jackpot, with the same odds as before. That is about 39 Rays a spin.',
+      'The Rays are added to your account right away, ready to spend in the Rays shop. They come on top of the 30 Rays a day you can earn from Community and the group chat.',
+      'The wheel no longer runs out of prizes for the day. Spins still unlock with the hours your verified wallet mines.',
+      'Update Orien Wallet to spin: older versions can’t spin the Rays wheel.',
+    ],
+    unreleased: true,
+  },
+  {
+    date: '2026-12-18',
     products: ['marketplace'],
     title: 'Rays are for the Rays shop',
     changes: [

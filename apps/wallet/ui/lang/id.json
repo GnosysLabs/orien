@@ -2639,6 +2639,46 @@
       "Menang {0} ORN"
     ],
     [
+      "^You won ([0-9.,]+) Rays\\.$",
+      "Anda menang {0} Rays."
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) Rays, added to your Rays at once\\.$",
+      "Hadiah {0} sampai {1} Rays, langsung ditambahkan ke Rays Anda."
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) Rays$",
+      "JACKPOT! Menang {0} Rays"
+    ],
+    [
+      "^Won ([0-9.,]+) Rays$",
+      "Menang {0} Rays"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays at (.+)$",
+      "{0} menang {1} Rays pukul {2}"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays in (\\d+) spins: ([0-9.,+ ]+)$",
+      "{0} menang {1} Rays dalam {2} putaran: {3}"
+    ],
+    [
+      "^1 win · ([0-9.,]+) Rays$",
+      "1 kemenangan · {0} Rays"
+    ],
+    [
+      "^(\\d+) wins · ([0-9.,]+) Rays$",
+      "{0} kemenangan · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) Rays$",
+      "{0} putaran · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) Rays$",
+      "{0} putaran oleh {1} orang · {2} Rays"
+    ],
+    [
       "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
       "Orien Wallet ini terlalu lama untuk aturan jaringan. Perbarui ke {0} agar tetap bisa digunakan. Dompet Anda tetap ada."
     ],
@@ -3703,6 +3743,7 @@
   "Spin again": "Putar lagi",
   "Every spin wins, and the group chat sees what you won.": "Setiap putaran menang, dan obrolan grup melihat apa yang Anda menangkan.",
   "You have 1 more spin today.": "Anda punya 1 putaran lagi hari ini.",
+  "Added to your Rays. Spend them in the Rays shop.": "Ditambahkan ke Rays Anda. Belanjakan di toko Rays.",
   "Staking": "Staking",
   "Your staking": "Staking Anda",
   "Your validator": "Validator Anda",

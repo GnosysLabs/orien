@@ -21,7 +21,7 @@
   import { phone } from '../../platform.ts';
   import { display } from '../../preferences.svelte.ts';
   import { mentionsOf, problem, resetEdit, type Panel } from './model.ts';
-  import { matchesMessage, messageText, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type Thread, type ThreadRow } from '../../services/messages.ts';
+  import { matchesMessage, messageText, wheelWin, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type Thread, type ThreadRow } from '../../services/messages.ts';
   import Avatar from './Avatar.svelte';
   import { bubbleOf, named } from '../looks/looks.ts';
   import Rain from '../looks/Rain.svelte';
@@ -139,7 +139,8 @@
   });
   const start = $derived(firstId == null ? 0 : Math.max(0, results.findIndex(m => m.id >= firstId!)));
   const visible = $derived(start ? results.slice(start) : results);
-  // Wheel wins in a row, with no chat between, share one card.
+  // Wheel wins in a row, with no chat between, share one card. An old ORN win
+  // and a Rays win never share one.
   const entries = $derived.by(() => {
     const out: { id: number; message?: Message; run?: Message[]; prior?: Message; date: string; newDay: boolean }[] = [];
     let midnight = 0, nextDay = 0;
@@ -153,8 +154,9 @@
         nextDay = at.setHours(24, 0, 0, 0) / 1000;
       }
       const tail = out.at(-1);
-      if (message.wheel && tail?.run && !newDay) tail.run.push(message);
-      else if (message.wheel) out.push({ id: message.id, run: [message], date, newDay });
+      const win = wheelWin(message)?.unit;
+      if (win && tail?.run && !newDay && wheelWin(tail.run[0]!)?.unit === win) tail.run.push(message);
+      else if (win) out.push({ id: message.id, run: [message], date, newDay });
       else out.push({ id: message.id, message, prior: tail?.message, date, newDay });
     }
     return out;
@@ -427,7 +429,7 @@
         {@const message = entry.message}
         {@const prior = entry.prior}
         {@const own = mine(message)}
-        {@const big = !message.reply_to && (!message.kind || message.kind === 'text') && !message.envelope && !message.wheel && !message.rays && !message.post && !message.pictures?.length && !message.gif ? emojiCount(message.body) : 0}
+        {@const big = !message.reply_to && (!message.kind || message.kind === 'text') && !message.envelope && !message.wheel && !message.wheel_rays && !message.rays && !message.post && !message.pictures?.length && !message.gif ? emojiCount(message.body) : 0}
         {@const same = !entry.newDay && prior && prior.kind !== 'system' && author(prior) === author(message) && message.created - prior.created < 180}
         {@const hasByline = room || group}
         {@const person = own ? message.author ?? page.you ?? you : message.author ?? peer}

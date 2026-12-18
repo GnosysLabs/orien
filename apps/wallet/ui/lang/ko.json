@@ -2639,6 +2639,46 @@
       "{0} ORN 당첨"
     ],
     [
+      "^You won ([0-9.,]+) Rays\\.$",
+      "{0} Rays 당첨!"
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) Rays, added to your Rays at once\\.$",
+      "상품은 {0}~{1} Rays이며 바로 내 Rays에 추가돼요."
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) Rays$",
+      "잭팟! {0} Rays 당첨"
+    ],
+    [
+      "^Won ([0-9.,]+) Rays$",
+      "{0} Rays 당첨"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays at (.+)$",
+      "{0} 님이 {2}에 {1} Rays 당첨"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays in (\\d+) spins: ([0-9.,+ ]+)$",
+      "{0} 님이 {2}번 돌려 {1} Rays 당첨: {3}"
+    ],
+    [
+      "^1 win · ([0-9.,]+) Rays$",
+      "1번 당첨 · {0} Rays"
+    ],
+    [
+      "^(\\d+) wins · ([0-9.,]+) Rays$",
+      "{0}번 당첨 · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) Rays$",
+      "{0}번 · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) Rays$",
+      "{1}명이 {0}번 · {2} Rays"
+    ],
+    [
       "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
       "이 Orien Wallet은 네트워크 규칙에 비해 너무 오래됐어요. 계속 쓰려면 {0}(으)로 업데이트하세요. 지갑은 그대로 남아요."
     ],
@@ -3703,6 +3743,7 @@
   "Spin again": "다시 돌리기",
   "Every spin wins, and the group chat sees what you won.": "매번 당첨되며, 그룹 채팅에 당첨 내역이 표시됩니다.",
   "You have 1 more spin today.": "오늘 1번 더 돌릴 수 있습니다.",
+  "Added to your Rays. Spend them in the Rays shop.": "내 Rays에 추가됐어요. Rays 상점에서 쓸 수 있어요.",
   "Staking": "스테이킹",
   "Your staking": "내 스테이킹",
   "Your validator": "내 검증인",

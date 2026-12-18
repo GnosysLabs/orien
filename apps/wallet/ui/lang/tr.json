@@ -2639,6 +2639,46 @@
       "{0} ORN kazandı"
     ],
     [
+      "^You won ([0-9.,]+) Rays\\.$",
+      "{0} Rays kazandın."
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) Rays, added to your Rays at once\\.$",
+      "{0} ile {1} Rays arası ödüller, hemen Rays'lerine eklenir."
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) Rays$",
+      "BÜYÜK İKRAMİYE! {0} Rays kazandı"
+    ],
+    [
+      "^Won ([0-9.,]+) Rays$",
+      "{0} Rays kazandı"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays at (.+)$",
+      "{0}, {1} Rays kazandı ({2})"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays in (\\d+) spins: ([0-9.,+ ]+)$",
+      "{0}, {2} çevirmede {1} Rays kazandı: {3}"
+    ],
+    [
+      "^1 win · ([0-9.,]+) Rays$",
+      "1 kazanç · {0} Rays"
+    ],
+    [
+      "^(\\d+) wins · ([0-9.,]+) Rays$",
+      "{0} kazanç · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) Rays$",
+      "{0} çevirme · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) Rays$",
+      "{1} kişiden {0} çevirme · {2} Rays"
+    ],
+    [
       "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
       "Bu Orien Wallet ağın kuralları için çok eski. Kullanmaya devam etmek için {0} sürümüne güncelle. Cüzdanların kalır."
     ],
@@ -3703,6 +3743,7 @@
   "Spin again": "Tekrar çevir",
   "Every spin wins, and the group chat sees what you won.": "Her çevirme kazanır ve grup sohbeti ne kazandığını görür.",
   "You have 1 more spin today.": "Bugün 1 çevirme hakkın daha var.",
+  "Added to your Rays. Spend them in the Rays shop.": "Rays'lerine eklendi. Onları Rays mağazasında harca.",
   "Staking": "Staking",
   "Your staking": "Staking'iniz",
   "Your validator": "Doğrulayıcınız",

@@ -13,7 +13,7 @@ test('wallet forms, staking, gift cards, the exchange and the Rays shop have no 
   const literals = new Set(['ORN', 'SOL', 'ORN/SOL', 'ORN / SOL', 'Telegram', 'X', 'Discord', 'https://', '7-orbit-lantern', 'Rays', 'Orien Rays', 'Aa']);
   for (const name of [
     'settings/LinkDevice', 'settings/ProfileEditor', 'settings/Wallets', 'settings/AddWallet',
-    'staking/Staking', 'staking/Card', 'staking/Sheet', 'staking/Own', 'messages/Envelope',
+    'staking/Staking', 'staking/Card', 'staking/Sheet', 'staking/Own', 'messages/Envelope', 'messages/Wheel', 'messages/Wins',
     'exchange/Exchange', 'exchange/Chart', 'exchange/OrderBook', 'exchange/Ticket', 'exchange/Trades', 'exchange/Orders',
     'exchange/Detail', 'exchange/Others',
     'community/Shop', 'community/ShopPay', 'community/Rays', 'looks/Sample',

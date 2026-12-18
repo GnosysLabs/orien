@@ -2639,6 +2639,46 @@
       "赢得 {0} ORN"
     ],
     [
+      "^You won ([0-9.,]+) Rays\\.$",
+      "你赢了 {0} Rays。"
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) Rays, added to your Rays at once\\.$",
+      "奖品 {0} 到 {1} Rays，立即加到你的 Rays。"
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) Rays$",
+      "大奖！赢得 {0} Rays"
+    ],
+    [
+      "^Won ([0-9.,]+) Rays$",
+      "赢得 {0} Rays"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays at (.+)$",
+      "{0} 在 {2} 赢得 {1} Rays"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays in (\\d+) spins: ([0-9.,+ ]+)$",
+      "{0} 转了 {2} 次赢得 {1} Rays：{3}"
+    ],
+    [
+      "^1 win · ([0-9.,]+) Rays$",
+      "中奖 1 次 · {0} Rays"
+    ],
+    [
+      "^(\\d+) wins · ([0-9.,]+) Rays$",
+      "中奖 {0} 次 · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) Rays$",
+      "{0} 次 · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) Rays$",
+      "{1} 人转了 {0} 次 · {2} Rays"
+    ],
+    [
       "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
       "这个 Orien Wallet 太旧，不符合网络规则。请更新到 {0} 以继续使用。你的钱包都会保留。"
     ],
@@ -3703,6 +3743,7 @@
   "Spin again": "再转一次",
   "Every spin wins, and the group chat sees what you won.": "每次都中奖，群聊会看到你赢了什么。",
   "You have 1 more spin today.": "今天你还能转 1 次。",
+  "Added to your Rays. Spend them in the Rays shop.": "已加到你的 Rays。可在 Rays 商店使用。",
   "Staking": "质押",
   "Your staking": "我的质押",
   "Your validator": "我的验证节点",
