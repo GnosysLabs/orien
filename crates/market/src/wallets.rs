@@ -171,6 +171,11 @@ pub struct MinersSay {
     /// the miner could not reach it.
     pub reports: u64,
     pub against: u64,
+    /// Accounts others mined with that count as miners (see
+    /// `orien_net::reach::MINER_REPORTS`), and of those, how many could not
+    /// reach it in most of their reports.
+    pub miners: u64,
+    pub miners_against: u64,
     /// Whether that is enough for validators to count it out of reach.
     pub out_of_reach: bool,
 }
@@ -428,8 +433,9 @@ impl Payments for Network {
         committee.members().iter().enumerate().filter_map(|(place, member)| {
             let account = member.account?;
             let (shares, reports, against) = tally.of(place as u16, &account);
+            let (miners, miners_against) = tally.miners(place as u16, &account);
             let out_of_reach = tally.out_of_reach(place as u16, &account, LEAST_REPORTS);
-            Some((account, MinersSay { shares, reports, against, observed_at, out_of_reach }))
+            Some((account, MinersSay { shares, reports, against, miners, miners_against, observed_at, out_of_reach }))
         }).collect()
     }
 

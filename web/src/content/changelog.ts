@@ -27,6 +27,19 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-18',
+    products: ['network', 'orien', 'validators'],
+    version: '1.11.7',
+    title: 'Validators that many miners can’t reach are cut out',
+    changes: [
+      'A validator is now left out of the hour’s checkpoint, and earns nothing for it, when at least a quarter of the miners report they couldn’t reach it and their reports make up at least a quarter of the mining. Before, it took more than half of the reporting mining work, so a validator that let in a few connections and hung up on everyone else was still paid: about half the miners couldn’t reach it, but one big miner that could outweighed them.',
+      'A miner counts once its shares this hour carry at least 10 reports, and it says what most of its reports say. Healthy validators are named by about 1% of reports, far below the bar. Making many accounts cuts nobody: the quarter of the mining still has to be there.',
+      'The validator directory now says how many miners couldn’t reach a validator this hour.',
+      'Validators: if yours hangs up on connections once it’s busy, it has run out of them. Check orien validator health for refused connections and the limits to raise.',
+    ],
+    unreleased: true,
+  },
+  {
+    date: '2026-12-18',
     products: ['orien', 'validators'],
     version: '1.11.6',
     title: 'Validator updates can proceed when a peer is offline',

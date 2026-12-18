@@ -126,14 +126,26 @@ of each share's nonce (`crates/net/src/reach.rs`). The work is done over
 the nonce, so a report counts for exactly as much work as the share it
 rides on and cannot be changed or moved to another share without redoing
 the work. Every validator holds nearly all of the hour's shares, so each
-tallies nearly the same reports. A staked validator that more than half of
-the reports name is out of reach for the close, once at least 500 shares
-(`least_reports`) and a quarter of the hour's shares carry reports. Shares
-mined by the validator's own account are left out of the count for it. This
-rests on the miners' word, weighted by their work: whoever holds most of the
-reporting hashrate decides, the same trust mining already carries. The
-Staking list in Orien Wallet reads the same reports from a validator's
-shares and greys out a validator most miners cannot reach.
+tallies nearly the same reports. A staked validator is out of reach for
+the close, once at least 500 shares (`least_reports`) and a quarter of the
+hour's shares carry reports, when at least a quarter of the miners say they
+could not reach it and the reports naming it are at least a quarter of all,
+or when more than half of the reports name it. A miner is an account whose
+shares carry at least 10 reports this hour (`MINER_REPORTS`), and it says
+what most of its own reports say. Shares mined by the validator's own
+account are left out of the count for it.
+
+Counting miners matters because a validator can be half open: one that lets
+in only a few connections and hangs up on the rest is reached by the miners
+that hold a connection open and by nobody new. In epoch 785 one did that:
+37 of 76 miners could not reach it, with 39% of the reports, while healthy
+validators were named by about 1%. Weighted by work alone, one big miner
+that mostly got through outweighed the rest. Accounts are free to make, so
+the miners saying a validator cannot be reached must also carry a quarter of
+the reports: fake accounts cut nobody, and cutting a reachable validator
+takes a quarter of the reporting hashrate. The Staking list in Orien Wallet
+reads the same reports from a validator's shares, says how many miners
+could not reach it, and greys it out.
 
 Then, in `crates/net/src/closer.rs`:
 
