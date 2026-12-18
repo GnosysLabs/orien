@@ -17,12 +17,15 @@
   import UserIcon from '@lucide/svelte/icons/user';
   import Ban from '@lucide/svelte/icons/ban';
   import Settings from '@lucide/svelte/icons/settings-2';
+  import Megaphone from '@lucide/svelte/icons/megaphone';
   import Modal from '../../components/Modal.svelte';
   import { phone } from '../../platform.ts';
   import { display } from '../../preferences.svelte.ts';
   import { mentionsOf, problem, resetEdit, type Panel } from './model.ts';
-  import { matchesMessage, messageText, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type Thread, type ThreadRow } from '../../services/messages.ts';
+  import { matchesMessage, messageText, wheelWin, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type Shout, type ShoutInfo, type Thread, type ThreadRow } from '../../services/messages.ts';
   import Avatar from './Avatar.svelte';
+  import Picture from './Picture.svelte';
+  import { SHOUT_MINUTES, shoutClock, shoutPrice, shoutProblem, shoutRays } from './shout.ts';
   import { bubbleOf, named } from '../looks/looks.ts';
   import Rain from '../looks/Rain.svelte';
   import Sign from '../looks/Sign.svelte';
@@ -37,8 +40,10 @@
   import { boosted, learnRays, superChip, superProblem, superSending, superTitle, type Place } from '../looks/supers.svelte.ts';
 
   let { active, viewer, you, quick, page, picture, loading, loadingOlder, olderFailed, older, draft = $bindable(), send,
-    muted, mute, back, open, narrow, thinking, client, act, reload, translated, translating, translate }: {
+    muted, mute, back, open, narrow, thinking, client, act, reload, translated, translating, translate, shouted }: {
     translating?: boolean; translate?: () => void;
+    /** A shout started or ended here, to show at once. */
+    shouted: (shout: Shout | null) => void;
     thinking: boolean; muted: boolean; mute: () => void; back: () => void; narrow: boolean; client: Messenger; act: Act;
     reload: (id?: number) => Promise<void>; open: (panel: Panel) => void;
     translated: (id: number) => string | null | undefined;
@@ -98,8 +103,73 @@
   let tapped = $state<number>();
   const typing = $derived(Array.isArray(page.typing) ? page.typing.filter(p => p.id !== viewer).map(p => p.name).join(', ') :
     page.typing ? active.name : '');
+  // The group chat's shout, pinned on top while it lasts. It counts down from
+  // the seconds the Market gave with each read, never against this clock.
+  let seenShout: { shout: Shout; at: number } | undefined;
+  const live = $derived.by(() => {
+    const shout = room ? page.shout : undefined;
+    if (!shout?.message) return undefined;
+    if (seenShout?.shout !== shout) seenShout = { shout, at: Date.now() };
+    return seenShout;
+  });
+  let now = $state(Date.now());
+  $effect(() => {
+    if (!live) return;
+    now = Date.now();
+    const timer = setInterval(() => now = Date.now(), 500);
+    return () => clearInterval(timer);
+  });
+  // Ended here: gone at once, before the next read says so.
+  let ended = $state<number>();
+  const shoutLeft = $derived(live ? live.shout.left - (now - live.at) / 1000 : 0);
+  const shout = $derived(live && shoutLeft > 0 && live.shout.id !== ended ? live.shout : undefined);
+  const shoutLength = $derived(shout ? Math.max(shout.ends - shout.started, shout.left, 1) : 1);
+  // What a shout costs you, and for how long, once the Market says.
+  let shoutInfo = $state.raw<ShoutInfo>();
+  const shoutCost = $derived(shoutRays(shoutInfo));
+  const shoutMinutes = $derived(shoutInfo?.minutes || SHOUT_MINUTES);
+  let confirm = $state.raw<{ kind: 'end'; shout: Shout } | { kind: 'shout'; message: Message }>();
+  let confirming = $state(false);
+  let confirmIssue = $state('');
+  const shoutWords = (message: Message) =>
+    message.kind === 'deleted' ? '' : (!originals[message.id] && translated(message.id)) || message.body;
+
+  function showShout() {
+    const id = shout?.message.id;
+    if (id != null && page.messages.some(m => m.id === id)) void jump(id);
+  }
+  function closeConfirm() {
+    if (confirming) return;
+    confirm = undefined;
+    confirmIssue = '';
+  }
+  async function endShout(live: Shout) {
+    confirming = true;
+    confirmIssue = '';
+    try {
+      await act({ kind: 'shoutend' });
+      ended = live.id;
+      confirm = undefined;
+      shouted(null);
+    } catch (error) { confirmIssue = problem(error); }
+    finally { confirming = false; }
+    void reload();
+  }
+  async function shoutMessage(message: Message) {
+    confirming = true;
+    confirmIssue = '';
+    try {
+      const result = await act({ kind: 'shoutmessage', id: message.id });
+      confirm = undefined;
+      if (result?.shout) shouted(result.shout);
+      void reload();
+    } catch (error) { confirmIssue = shoutProblem(error); }
+    finally { confirming = false; }
+  }
+
   onMount(() => {
     if (!viewer || !room) return;
+    if (allowed) void act({ kind: 'shout' }).then(info => shoutInfo = info).catch(() => {});
     const check = () => {
       if (document.hidden) return;
       void act({ kind: 'envelopes' }).then(result => available = result.envelopes).catch(() => {});
@@ -118,6 +188,10 @@
   let finding = $state(false);
   let term = $state('');
   let pinned = $state(true);
+  // The transcript height the ResizeObserver last saw. A scroll event can run
+  // first after a resize (a shout bar appearing, the composer shrinking), and
+  // its numbers then look like the reader scrolled up when nobody did.
+  let seenHeight = 0;
   // Mount older rows in small groups, independently of the server's page size.
   const batch = 20;
   const query = $derived(term.trim().toLowerCase());
@@ -144,7 +218,8 @@
   });
   const start = $derived(firstId == null ? 0 : Math.max(0, results.findIndex(m => m.id >= firstId!)));
   const visible = $derived(start ? results.slice(start) : results);
-  // Wheel wins in a row, with no chat between, share one card.
+  // Wheel wins in a row, with no chat between, share one card. An old ORN win
+  // and a Rays win never share one.
   const entries = $derived.by(() => {
     const out: { id: number; message?: Message; run?: Message[]; prior?: Message; date: string; newDay: boolean }[] = [];
     let midnight = 0, nextDay = 0;
@@ -158,8 +233,9 @@
         nextDay = at.setHours(24, 0, 0, 0) / 1000;
       }
       const tail = out.at(-1);
-      if (message.wheel && tail?.run && !newDay) tail.run.push(message);
-      else if (message.wheel) out.push({ id: message.id, run: [message], date, newDay });
+      const win = wheelWin(message)?.unit;
+      if (win && tail?.run && !newDay && wheelWin(tail.run[0]!)?.unit === win) tail.run.push(message);
+      else if (win) out.push({ id: message.id, run: [message], date, newDay });
       else out.push({ id: message.id, message, prior: tail?.message, date, newDay });
     }
     return out;
@@ -315,6 +391,7 @@
 
   function scrolled() {
     if (!log || !log.clientHeight) return;
+    if (pinned && log.clientHeight !== seenHeight) { seenHeight = log.clientHeight; return; }
     if (!pinned) keepPlace(log);
     pinned = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
     if (pinned) measureShift = undefined;
@@ -343,6 +420,7 @@
     // the reader, including late media and translations, not new messages below.
     const observer = new ResizeObserver(() => {
       if (!box.clientHeight) return;
+      seenHeight = box.clientHeight;
       if (pinned) bottom();
       else keepPlace(box);
       if (!query && box.scrollHeight <= box.clientHeight + 80) void earlier();
@@ -443,6 +521,39 @@
         onclick={() => finding ? closeSearch() : find()}><Search size={16}/></button>
     </div>
   {/if}
+  {#if shout}
+    {@const message = shout.message}
+    {@const own = mine(message)}
+    {@const person = own ? message.author ?? page.you ?? you : message.author}
+    {@const look = lookOf(message)}
+    {@const words = shoutWords(message)}
+    {@const thumb = message.kind === 'deleted' ? undefined : message.gif?.preview ?? message.pictures?.[0]?.name}
+    <!-- Pinned on top while it lasts. The shouter's name takes the keyboard to the message;
+         a click anywhere else on the bar does too, unless it selects words to copy. -->
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <div class="shout" style:--shout-done={1 - Math.min(1, shoutLeft / shoutLength)}
+      onclick={event => { if (!(event.target instanceof Element && event.target.closest('button')) && !window.getSelection()?.toString()) showShout(); }}>
+      <div class="shouter">
+        <button class="who-shouted" data-mp-name={person && !person.bot && !person.pet ? person.name : undefined} data-mp-id={person?.id}
+          title={person?.name ?? author(message)} onclick={showShout}>
+          <Avatar name={person?.name ?? author(message)} kind={person?.bot ? 'room' : 'direct'} file={person?.picture} {look} size={30} load={picture} pet={person?.pet}/>
+          <b><span use:named={look}>{person?.name ?? author(message)}</span><Sign {look}/></b>
+        </button>
+        <span class="shout-mark"><Megaphone size={14} strokeWidth={2.2}/>{t('Shout')}</span>
+        <span class="shout-left" role="timer">{shoutClock(shoutLeft)}</span>
+        {#if page.you?.moderator || own}
+          <button class="icon shout-end" title={t('End shout')} aria-label={t('End shout')}
+            onclick={() => { confirmIssue = ''; confirm = { kind: 'end', shout }; }}><X size={15}/></button>
+        {/if}
+      </div>
+      {#if words || thumb}
+        <div class="shout-body">
+          {#if words}<p class="selectable" dir="auto">{words}</p>{/if}
+          {#if thumb}<span class="shout-thumb"><Picture file={thumb} load={picture} label={message.gif ? 'GIF' : t('Photos')}/></span>{/if}
+        </div>
+      {/if}
+    </div>
+  {/if}
   {#if room && available[0]}
     <button class="notice" onclick={() => { const next = available[0]!; available = available.slice(1); open({ kind: 'envelope', id: next.id }); }}>
       <span class="packet" aria-hidden="true"></span>
@@ -479,7 +590,7 @@
         {@const message = entry.message}
         {@const prior = entry.prior}
         {@const own = mine(message)}
-        {@const big = !message.reply_to && (!message.kind || message.kind === 'text') && !message.envelope && !message.wheel && !message.rays && !message.post && !message.pictures?.length && !message.gif ? emojiCount(message.body) : 0}
+        {@const big = !message.reply_to && (!message.kind || message.kind === 'text') && !message.envelope && !message.wheel && !message.wheel_rays && !message.rays && !message.post && !message.pictures?.length && !message.gif ? emojiCount(message.body) : 0}
         {@const same = !entry.newDay && prior && prior.kind !== 'system' && author(prior) === author(message) && message.created - prior.created < 180}
         {@const hasByline = room || group}
         {@const person = own ? message.author ?? page.you ?? you : message.author ?? peer}
@@ -493,7 +604,8 @@
         {#if message.kind === 'system'}
           <p class="system" data-id={message.id}>{messageText(message, t)}</p>
         {:else}
-          <article data-id={message.id} class:own class:same class:tapped={tapped === message.id} class:direct={!!showTools && !room && !group} class:named={mentionsOf(message, members)?.some(person => person.id === viewer)}>
+          <article data-id={message.id} class:own class:same class:tapped={tapped === message.id} class:direct={!!showTools && !room && !group} class:named={mentionsOf(message, members)?.some(person => person.id === viewer)}
+            class:shouted={shout?.message.id === message.id}>
             <!-- Every chat, direct ones too, shows both sides' faces the same way, once per run of
                  messages, so whatever is drawn on people (pictures, frames) shows on you as well. -->
             <div class="face">{#if !same && person}
@@ -503,7 +615,11 @@
             {/if}</div>
             {#snippet tools()}
               {#if showTools}
+                {@const shoutable = room && own && allowed && message.kind !== 'deleted' && !message.envelope && !message.wheel && !message.rays && !message.crew && !message.post
+                  && shout?.message.id !== message.id}
                 <MessageTools {message} {own} {room} {group} {allowed} {quick}
+                  shout={shoutable ? () => { tapped = undefined; confirmIssue = ''; confirm = { kind: 'shout', message }; } : undefined}
+                  shoutLabel={t('Shout') + ' · ' + shoutPrice(shoutCost, t, format)}
                   moderator={!!page.you?.moderator} admin={!!page.group?.admin} sending={!!draft.sending} busy={updating}
                   reply={() => reply(message)} edit={() => { tapped = undefined; void composer?.edit(message); }}
                   react={(emoji, boost) => react(message, emoji, boost)}
@@ -516,6 +632,7 @@
               {#if hasByline && !same}
                 <div class="byline">
                   <b><span use:named={lookOf(message)}>{own ? person?.name ?? author(message) : author(message)}</span><Sign look={lookOf(message)}/>{person?.moderator ? ' · ' + t('Moderator') : person?.banned ? ' · ' + t('Banned') : person?.bot ? ' · Bot' : person?.pet ? ' · Orien' : ''}</b>
+                  {#if shout?.message.id === message.id}<span class="shout-mark" title={t('Shout')}><Megaphone size={12} strokeWidth={2.2}/>{t('Shout')}</span>{/if}
                   {@render timestamp(message)}
                   {@render tools()}
                 </div>
@@ -573,6 +690,7 @@
     {:else if typing && allowed}<small class="typing">{typing} {typing.includes(', ') ? 'are' : 'is'} typing…</small>{/if}
     {#if allowed && viewer}
       <Composer bind:this={composer} {active} bind:draft {viewer} {client} {picture} {act} {open} {members} due={due && room}
+        shoutCost={room ? shoutCost : undefined} live={shout ? { id: shout.id, left: shoutLeft } : undefined}
         replyText={draft.reply && quoteText(draft.reply)}
         replyAuthor={draft.reply && authors.get(draft.reply.author)}
         send={() => { if (!draft.edit) { closeSearch(); bottom(); } send(); }}/>
@@ -587,6 +705,27 @@
     {:else}<p>{t('Blocked')} <button class="action" onclick={() => open({ kind: 'details' })}>{t('Unblock')}</button></p>{/if}
   </footer>
 </section>
+
+{#if confirm}
+  {@const message = confirm.kind === 'end' ? confirm.shout.message : confirm.message}
+  {@const words = shoutWords(message)}
+  <Modal size="sm" title={confirm.kind === 'end' ? t('End this shout?') : t('Shout this message?')}
+    subtitle={confirm.kind === 'shout' ? format('It glows on top of the group chat for {0} minutes.', shoutMinutes) : undefined}
+    busy={confirming} close={closeConfirm}>
+    {#if words}<p class="confirm-words selectable" dir="auto">{words}</p>{/if}
+    {#if confirmIssue}<p class="confirm-issue" role="alert">{tr(confirmIssue)}</p>{/if}
+    {#snippet footer()}
+      {#if confirm?.kind === 'end'}
+        {@const live = confirm.shout}
+        <button class="action primary" disabled={confirming} onclick={() => endShout(live)}>{t('End shout')}</button>
+      {:else if confirm}
+        {@const chosen = confirm.message}
+        <button class="action primary" disabled={confirming} onclick={() => shoutMessage(chosen)}>{t('Shout') + ' · ' + shoutPrice(shoutCost, t, format)}</button>
+      {/if}
+      <button class="action" disabled={confirming} onclick={closeConfirm}>{t('Cancel')}</button>
+    {/snippet}
+  </Modal>
+{/if}
 
 <style>
   section { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
@@ -675,12 +814,12 @@
   .reactions small { display: inline-flex; align-items: center; gap: 3px; }
   .own .reactions { justify-content: end; }
   .reactions button { font-size: 11px; background: var(--surface); border: 1px solid var(--stroke); border-radius: 12px; color: var(--quiet); padding: 2px 7px; }
-  footer { padding: 14px 20px 18px; position: relative; }
+  footer { --gutter: 20px; padding: 14px var(--gutter) 18px; position: relative; }
   footer p { color: var(--dim); font-size: 12.5px; margin: 0 0 9px; text-align: center; }
   .down { position: absolute; right: 23px; bottom: calc(100% + 4px); background: var(--panel); padding: 0; border-radius: 50%; }
   @media (max-width: 800px) {
     .heading { padding: 0 8px; gap: 4px; }
-    footer { padding: 10px; }
+    footer { --gutter: 10px; padding: 10px; }
     .transcript { padding: 0 10px 8px; }
     .content { max-width: calc(100% - 92px); }
   }
@@ -693,7 +832,7 @@
   :global(.phone) .heading > .icon:last-child { color: var(--ink); }
   :global(.phone) .find { padding: 0 6px 0 16px; min-height: 48px; }
   :global(.phone) .transcript { padding: 0 16px 8px; }
-  :global(.phone) footer { padding: 8px 16px 10px; }
+  :global(.phone) footer { --gutter: 16px; padding: 8px 16px 10px; }
   :global(.phone) .down { right: 16px; width: 44px; height: 44px; }
   :global(.phone) .reactions { gap: 6px; }
   :global(.phone) .reactions button { min-height: 30px; padding: 0 10px; border-radius: 15px; }
@@ -710,4 +849,47 @@
   .sheet .action :global(svg) { flex: none; color: var(--quiet); }
   .sheet em { margin-left: auto; font-style: normal; color: var(--dim); }
   .sheet .action[aria-pressed=true] em { color: var(--accent); }
+
+  /* A shout: pinned on top of the group chat while it lasts, in the warm gold
+     of Rays, edge to edge under the header. Long words scroll inside it, so it
+     never takes more than about a third of the chat. */
+  .shout, article.shouted { --gold: #ffbd50; --gold-ink: #edc07a; }
+  :global(.orien:is([data-theme="sakura"], [data-theme="riviera"], [data-theme="groove"], [data-theme="citrus"], [data-theme="drift"])) :is(.shout, article.shouted) {
+    --gold-ink: #864d06;
+  }
+  .shout { position: relative; flex: none; display: flex; flex-direction: column; gap: 4px; max-height: 33%; padding: 9px 22px 11px;
+    border-bottom: 1px solid color-mix(in oklab, var(--gold) 30%, var(--stroke)); cursor: pointer;
+    background: linear-gradient(100deg, color-mix(in oklab, var(--gold) 14%, transparent), color-mix(in oklab, var(--gold) 5%, transparent) 60%, transparent); }
+  /* The time left: a gold hairline along the bottom edge that shortens to nothing. */
+  .shout::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: var(--gold);
+    transform-origin: left; transform: scaleX(calc(1 - var(--shout-done, 0))); transition: transform .5s linear; }
+  .shouter { flex: none; display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .who-shouted { display: flex; align-items: center; gap: 9px; min-width: 0; text-align: left; }
+  .who-shouted b { display: flex; align-items: center; min-width: 0; font-size: 13px; font-weight: 600; color: var(--ink); letter-spacing: -.01em; }
+  .who-shouted b > span { overflow-wrap: anywhere; }
+  .shout-mark { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--gold-ink); font-size: 11.5px; font-weight: 650; }
+  .shout-mark :global(svg) { filter: drop-shadow(0 0 var(--shout-glow, 4px) color-mix(in srgb, var(--gold) 75%, transparent));
+    animation: shout-breathe 2.6s ease-in-out infinite alternate; }
+  .shout-left { margin-left: auto; flex: none; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--gold-ink); }
+  .shout-end { flex: none; width: 26px; height: 26px; min-height: 26px; margin: -3px -6px -3px 0; }
+  .shout-body { display: flex; align-items: flex-start; gap: 12px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-left: 39px; }
+  .shout-body p { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .shout-thumb { position: sticky; top: 0; flex: none; width: 46px; height: 46px; border-radius: 8px; overflow: hidden; background: var(--surface);
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--gold) 35%, transparent); }
+  :global(.phone) .shout { padding: 9px 16px 11px; }
+  @media (max-width: 800px) { .shout { padding-inline: 12px; } }
+
+  /* The shouted message glows in the chat too: one smooth breath in and out. */
+  @property --shout-glow { syntax: '<length>'; inherits: true; initial-value: 0px; }
+  .byline .shout-mark { font-size: 11px; gap: 3px; }
+  .shouted .message-line { animation: shout-breathe 2.6s ease-in-out infinite alternate; }
+  .shouted .bubble { filter: drop-shadow(0 0 var(--shout-glow, 6px) color-mix(in srgb, var(--gold) 72%, transparent)); }
+  .shouted .content:not(.media) .bubble:not(.bare) { outline: 1px solid color-mix(in srgb, var(--gold) 80%, transparent); outline-offset: 1px; }
+  @keyframes shout-breathe { from { --shout-glow: 3px; } to { --shout-glow: 11px; } }
+  @media (prefers-reduced-motion: reduce) {
+    .shouted .message-line, .shout-mark :global(svg) { animation: none; --shout-glow: 7px; }
+  }
+  .confirm-words { color: var(--quiet); font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
+    max-height: 30vh; overflow-y: auto; border-left: 2px solid #ffbd50; padding-left: 10px; }
+  .confirm-issue { color: var(--danger, #ff7b72); font-size: 12.5px; }
 </style>

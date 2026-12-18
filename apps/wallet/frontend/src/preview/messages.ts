@@ -4,7 +4,10 @@ import { squareGif, tallGif } from './gif.ts';
 import type { PetMessage, PetState } from '../services/pets.ts';
 import { outfitNow } from './wardrobe.ts';
 import { sampleWorld } from './world.ts';
-import { chatKey, type Action, type Announcement, type Announcements, type Chat, type Envelope, type Group, type Result, type Wheel, type Inbox, type Message, type Messenger, type Person, type Thread } from '../services/messages.ts';
+import { chatKey, type Action, type Announcement, type Announcements, type Chat, type Envelope, type Group, type Result, type Shout, type ShoutInfo, type Wheel, type Inbox, type Message, type Messenger, type Person, type Thread } from '../services/messages.ts';
+
+/** Shouts made in the preview, newest first, for the Rays sheet's activity. */
+export const sampleShouts: { id: number; at: number; rays: number; message: string; ended: boolean }[] = [];
 
 // Entirely in memory. The preview has no native messaging commands or network access.
 export function sampleMessenger(): Messenger & { sharePost(post: Post, body: string): number } {
@@ -29,6 +32,12 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     { ...message(me, 165, 'That’s how I found my first mining reward this morning.'), reactions: [{ emoji: '🎉', count: 3, me: false }] },
     message(people[3]!, 76, 'Congrats! How long did you leave it running?'),
     message(me, 72, 'A couple of hours on the Mac mini.'),
+    // Lucky wheel wins: two from the old ORN wheel, then Rays ones (never one card together).
+    { ...message(people[2]!, 70, '🎡 I won 1 ORN on the lucky wheel!'), wheel: { orn: '1', slot: 1, turn: 1 } },
+    { ...message(people[3]!, 69, '🎡 I won 0.5 ORN on the lucky wheel!'), wheel: { orn: '0.5', slot: 0, turn: 1 } },
+    { ...message(people[0]!, 20, '🎡 I won 100 Rays on the lucky wheel!'), wheel: null, wheel_rays: { rays: 100, slot: 3, turn: 1 } },
+    { ...message(people[1]!, 18, '🎡 I won 20 Rays on the lucky wheel!'), wheel: null, wheel_rays: { rays: 20, slot: 0, turn: 1 } },
+    { ...message(people[1]!, 17, '🎡 I won 1,000 Rays on the lucky wheel!'), wheel: null, wheel_rays: { rays: 1000, slot: 5, turn: 2 } },
     message(people[0]!, 4, 'Nice. I’m going to try mine after work.'),
     message(people[1]!, 3, 'Thats true 🦉'),
     message(people[0]!, 3, 'Haha yes'),
@@ -50,6 +59,43 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     { ...message(biscuit, 1, 'Beach, obviously. Mountains are just beaches that forgot the water.'), reply_to: { id: asked.id, body: asked.body, author_name: 'jules' },
       // Super reacted just now: it bursts as the chat opens.
       reactions: [{ emoji: '😂', count: 3, me: false, names: ['jules', 'alex_m', 'mira'], super: 1, super_at: now }] });
+  // A shout glowing on top of the group chat, with a photo. ?shout=none starts
+  // without one; ?shout=free shouts for free, as the two free accounts do.
+  const shoutParam = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('shout') ?? '';
+  const shoutFree = shoutParam === 'free';
+  const shoutPrice = 50, shoutMinutes = 5;
+  let shoutBalance = 120;
+  const party = { ...message(people[4]!, 1, 'Mining party tonight at 21:00 UTC 🎉 Bring your rig, say hi in here, and I’ll drop a red envelope for the first ten miners who show up. Newcomers very welcome, ask anything!'),
+    pictures: [{ ...ogLink.image }] };
+  room.messages.push(party);
+  const clock = () => Math.floor(Date.now() / 1000);
+  let shout: Omit<Shout, 'left'> | null = shoutParam === 'none' ? null
+    : { id: ++next, message: party, started: clock() - 80, ends: clock() - 80 + shoutMinutes * 60 };
+  // The preview is the Market here: its own clock says how long is left.
+  function liveShout(): Shout | null {
+    const left = shout ? shout.ends - clock() : 0;
+    if (!shout || left <= 0) { shout = null; return null; }
+    return { ...shout, message: copy(room.messages.find(m => m.id === shout!.message.id) ?? shout.message), left };
+  }
+  function shoutCheck(): ShoutInfo {
+    const live = liveShout();
+    const short = !shoutFree && shoutBalance < shoutPrice;
+    return { shout: live, price: shoutPrice, minutes: shoutMinutes, free: shoutFree, balance: shoutBalance,
+      can: !live && !short, why: live ? 'busy' : short ? 'short' : null,
+      reason: live ? 'Someone is shouting right now. Try again when it ends.' : short ? 'You need more settled Rays to shout.' : null,
+      wait: live?.left ?? 0, need: short ? shoutPrice - shoutBalance : 0 };
+  }
+  function startShout(m: Message) {
+    const check = shoutCheck();
+    if (check.why === 'busy') throw 'shout-busy';
+    if (check.why === 'short') throw 'shout-short';
+    const rays = shoutFree ? 0 : shoutPrice;
+    shoutBalance -= rays;
+    const started = clock();
+    shout = { id: ++next, message: m, started, ends: started + shoutMinutes * 60 };
+    sampleShouts.unshift({ id: shout.id, at: started, rays, message: m.body, ended: false });
+    return liveShout()!;
+  }
   // Whom the @ picker offers, as the server does: OrienBot first, then those who wrote lately.
   const mentionable = [orienBot, biscuit, ...people];
   const inbox: Inbox = { roomRead: 0, name: me.name, me: me.id, room, conversations: [], groups: [] };
@@ -182,9 +228,12 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     claims: [], state: 'open', expires: now + 86400, sender: people[4]! };
   direct(gift.sender, [{ ...message(gift.sender, 168, 'Red envelope'), kind: 'envelope', envelope: gift }]);
   const envelopes: Envelope[] = [gift];
-  const wheel: Wheel = { prizes: ['1','2','5','10','25','50'].map(orn => ({ orn, chance: 1 })),
-    hours: 8, tiers: [{ hours: 3, spins: 1 }, { hours: 8, spins: 2 }], spins: [], spins_left: 2,
-    can_spin: true, next: now + 86400, remaining: '1000' };
+  // As `me/wheel?unit=rays` answers: Rays prizes, added to your Rays at once.
+  const wheel: Wheel = { unit: 'rays', active: true, signed_in: true,
+    prizes: [[20, 500], [30, 300], [50, 130], [100, 50], [250, 15], [1000, 5]].map(([rays, chance]) => ({ rays: rays!, chance: chance! })),
+    hours: 9, hours_required: 3, wallet: 'sample-main-only', today: null,
+    tiers: [{ hours: 3, spins: 1 }, { hours: 8, spins: 2 }, { hours: 14, spins: 3 }, { hours: 20, spins: 4 }],
+    spins: [], spins_earned: 2, spins_left: 2, can_spin: true, reason: null, next: now + 86400 };
   let translate = true;
   function summary(chat: Chat) {
     const data = get(chat);
@@ -392,13 +441,33 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
         break;
       }
       case 'announceread': news.read = Math.max(news.read, a.upto); settle(); break;
+      case 'shout': return shoutCheck();
+      case 'shoutmessage': {
+        const m = room.messages.find(m => m.id === a.id);
+        if (!m) throw 'shout-gone';
+        if (m.author?.id !== me.id) throw 'shout-own';
+        return { shout: startShout(m) };
+      }
+      case 'shoutend': {
+        const live = liveShout();
+        if (!live || !(me.moderator || live.message.author?.id === me.id)) throw 'not-found';
+        const logged = sampleShouts.find(entry => entry.id === live.id);
+        if (logged) logged.ended = true;
+        shout = null;
+        return { ended: true };
+      }
       case 'spin': {
         if (!wheel.can_spin) throw 'refused';
+        // 50 Rays, then 30.
         const slot = wheel.spins_left--;
         wheel.can_spin = wheel.spins_left > 0;
-        const orn = wheel.prizes[slot]!.orn;
-        wheel.spins.push({ slot, orn, wallet: 'sample-main-only', status: 'paid' });
-        append({ kind: 'room' }, { ...message(me, 0, 'Lucky wheel'), wheel: { orn, turn: slot } });
+        const rays = wheel.prizes[slot]!.rays;
+        const spun = { slot, rays, orn: null, wallet: 'sample-main-only', status: 'added' };
+        wheel.spins.push(spun);
+        wheel.today = spun;
+        if (!wheel.can_spin) wheel.reason = 'you\'ve used today\'s 2 spins. Mine 5 more hours for another';
+        append({ kind: 'room' }, { ...message(me, 0, '🎡 I won ' + rays.toLocaleString('en') + ' Rays on the lucky wheel!'),
+          wheel: null, wheel_rays: { rays, slot, turn: wheel.spins.length } });
         return wheel;
       }
       default: throw 'unavailable';
@@ -411,7 +480,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       room.messages.push(shared);
       return shared.id;
     },
-    async inbox() { return copy(inbox); },
+    async inbox() { return copy({ ...inbox, room: { ...room, shout: liveShout() } }); },
     async world(_viewer, district) { return copy(village(district)); },
     async status() {
       const latest = room.messages.at(-1);
@@ -422,7 +491,9 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     async thread(_, chat, before, _cursor, open) {
       const row = summary(chat);
       if (row && open && !before) row.unread = false;
-      return copy(get(chat));
+      const page = copy(get(chat));
+      if (chat.kind === 'room') page.shout = liveShout();
+      return page;
     },
     async people(_, term) { return { people: copy(mentionable.filter(p => p.name.toLowerCase().includes(term.toLowerCase()))) }; },
     async picture(name) {
@@ -432,7 +503,14 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       return image;
     },
     async action<A extends Action>(_: number | null, request: A) { return copy(action(request)) as Result<A['kind']>; },
-    async send({ chat, body, replyTo, gif, pictures }) {
+    async send({ chat, body, replyTo, gif, pictures, shout: shouting }) {
+      // A shout that can't start sends nothing, as the Market does.
+      if (shouting) {
+        if (chat.kind !== 'room') throw 'invalid';
+        const check = shoutCheck();
+        if (check.why === 'busy') throw 'shout-busy';
+        if (check.why === 'short') throw 'shout-short';
+      }
       if (chat.kind === 'person') {
         if (!threads.has('direct:' + chat.id)) direct({ id: chat.id, name: chat.name }, []);
         chat = { kind: 'direct', id: chat.id };
@@ -453,6 +531,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       if (quote) sent.reply_to = { id: quote.id, body: quote.body, author_name: writer?.name ?? '' };
       if (chat.kind === 'direct') delete sent.author;
       append(chat, sent);
+      if (shouting) return { id: sent.id, shout: startShout(sent) };
       return { id: sent.id, conversation: data.conversation?.id };
     },
   };

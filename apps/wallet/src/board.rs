@@ -998,8 +998,12 @@ pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) ->
         "DELETE" => number("/me/crew/members/"),
         _ => false,
     } && !path.contains("..");
-    if ((path == "/me/referrals" || path == "/me/wheel") && matches!(method, "GET" | "POST"))
+    // The lucky wheel: `?unit=rays` asks for the Rays prizes; the bare path
+    // is the old ORN wheel.
+    if (matches!(path, "/me/referrals" | "/me/wheel" | "/me/wheel?unit=rays") && matches!(method, "GET" | "POST"))
         || (path == "/me/rays" && method == "GET")
+        // Spotlight: where it stands, and putting a post of your own in it.
+        || (path == "/me/spotlight" && matches!(method, "GET" | "POST"))
         || shop
         || crew
         || pets

@@ -6,7 +6,8 @@
   import { setupRobots } from '../../services/robots.ts';
   import { display } from '../../preferences.svelte.ts';
   import { chatKey, matchesMessage, mergeThread, messageText, rows, threadUnread, type Act, type Chat, type Inbox,
-    type Message, type Messenger, type Person, type Thread, type ThreadRow } from '../../services/messages.ts';
+    type Message, type Messenger, type Person, type Shout, type Thread, type ThreadRow } from '../../services/messages.ts';
+  import { notOpen } from './shout.ts';
   import { canTranslate, deliver, personRow, problem, resetEdit, translationKey, translationSources,
     validDraft, type Panel, type TranslationSource } from './model.ts';
   import type { Mailbox, MessageTarget } from './mailbox.svelte.ts';
@@ -494,6 +495,16 @@
     else await refresh(!created);
   }
 
+  // A shout started or ended here shows at once, before the next read of
+  // the group chat. A read already on its way is older: it's dropped.
+  function shouted(shout: Shout | null) {
+    if (disposed || key !== 'room' || !page) return;
+    ++threadVersion;
+    loading = loadingOlder = false;
+    page = { ...page, shout };
+    cache.set(key, page);
+  }
+
   async function send() {
     const draft = drafts[key];
     const target = active;
@@ -505,9 +516,18 @@
     const current = () => !disposed && session === version && drafts[sentKey] === draft;
     draft.sending = true;
     draft.issue = '';
+    const shouting = key === 'room' && !!draft.shout && !draft.edit;
     try {
-      await deliver(client, viewer, target.chat, draft, current, (chat, bot, id) => {
+      await deliver(client, viewer, target.chat, draft, current, (chat, bot, id, receipt) => {
         if (!current()) return;
+        // Sent as a shout: it's on top of the group chat now. An older Market
+        // sent it as a normal message; so does one where someone else's shout
+        // started a moment before, and no Rays were taken.
+        if (shouting) {
+          if (!('shout' in receipt)) draft.issue = notOpen;
+          else if (receipt.shout) shouted(receipt.shout);
+          else draft.issue = 'Someone else’s shout started just before yours. Your message went out as usual, and no Rays were taken.';
+        }
         if (bot === 'thinking') {
           botWait = id;
           clearTimeout(botExpiry);
@@ -522,7 +542,11 @@
         }
       });
     } catch (error) {
-      if (current() && !expired(error)) draft.issue = problem(error);
+      if (current() && !expired(error)) {
+        draft.issue = problem(error);
+        // Nothing was sent. The words stay; a shout that can't start now leaves shout mode.
+        if (shouting && /^(shout-|rays-cant$)/.test(String(error))) draft.shout = undefined;
+      }
     } finally {
       draft.sending = false;
       if (current()) {
@@ -616,7 +640,7 @@
             {translating} translate={toggleTranslation}
             open={value => { if (value.kind === 'post' && openPost) openPost(value.id); else if (value.kind === 'profile' && showPerson(value.person)) return; else panel = value; }}
             muted={mailbox.muted} mute={() => mailbox.save(mailbox.read, !mailbox.muted)}
-            older={() => loadThread(true)} bind:draft={drafts[key]!} reload={id => changed(false, undefined, id)}/>
+            older={() => loadThread(true)} bind:draft={drafts[key]!} reload={id => changed(false, undefined, id)} {shouted}/>
         {/key}
       {:else if !narrow || selected}
         <div class="empty">

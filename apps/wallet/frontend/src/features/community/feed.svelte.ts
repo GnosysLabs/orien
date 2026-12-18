@@ -2,7 +2,7 @@ import { createContext, tick } from 'svelte';
 import { GifCache } from '../../services/gifs.ts';
 import { rewards, chime, enabled } from './rewards.ts';
 import {
-  append, cursor, freshPosts, problem, ready, visible, video,
+  append, cursor, freshPosts, lit, problem, ready, unlit, visible, video,
   type Board, type CommunityClient, type CommunityRequest, type Draft, type Filter,
   type List, type Look, type MessageTarget, type NewPost, type Page, type Person,
   type Post, type Profile, type Query, type Rays, type Results, type Shop, type Slot, type Social, type Tag,
@@ -15,7 +15,7 @@ import { boosted, learnRays, superProblem, superSending, superSource } from '../
 
 export type Dialog =
   | { kind: 'photo'; file: string }
-  | { kind: 'emoji' | 'share' | 'repost' | 'delete'; post: Post }
+  | { kind: 'emoji' | 'share' | 'repost' | 'delete' | 'spotlight'; post: Post }
   | { kind: 'tip'; name: string; picture?: string | null; to: string; post?: Post }
   | { kind: 'gif'; draft: Draft }
   | { kind: 'moderate'; person: Person; post?: Post }
@@ -26,6 +26,8 @@ export type Dialog =
 type ReplyState = { open: boolean; items: Post[]; busy?: boolean; error?: string; answer?: number; serial?: number };
 type View = {
   query: Query; id?: number; posts: Post[]; more: boolean; scroll: number;
+  /** People's first page only: the posts paid to stay on top. */
+  spotlight?: Post[];
   profile?: Profile; social?: Social; about?: boolean; issue?: string; olderError?: string;
 };
 type Actions = {
@@ -103,7 +105,10 @@ export class FeedState {
   private disposed = false;
   private lang: string;
   get you() { return this.board?.you; }
-  get posts() { return this.view.posts.filter(visible); }
+  /** The spotlight posts still on top (People only). */
+  get spotlit() { return lit(this.view.spotlight, this.now); }
+  /** The feed, less what the spotlight already shows above it. */
+  get posts() { return unlit(this.view.posts.filter(visible), this.spotlit); }
   get nested() { return !!(this.shopping || this.view.id || this.view.query.about || this.view.query.tag); }
 
   constructor(client: CommunityClient, memory: FeedMemory, actions: Actions, lang: string) {
@@ -354,6 +359,7 @@ export class FeedState {
     };
     for (const v of [this.view, ...this.history]) {
       v.posts.forEach(paint);
+      v.spotlight?.forEach(paint);
       if (v.profile?.account.id === id) v.profile.account.look = look;
     }
     for (const thread of Object.values(this.replies)) thread.items.forEach(paint);
@@ -385,7 +391,7 @@ export class FeedState {
   async translate() {
     if (!this.translating || this.translatingNow || this.disposed || !this.board) return;
     const ids = new Set<number>();
-    for (const p of this.posts) {
+    for (const p of [...this.spotlit, ...this.posts]) {
       const thread = this.replies[p.id];
       for (const row of [p, thread?.open ? thread.items : []].flat()) {
         if (row.kind === 'post' && row.body) ids.add(row.id);
@@ -409,14 +415,17 @@ export class FeedState {
   }
 
   private accept(page: Page, more: boolean) {
+    this.now = currentTime();
     const data = append(more ? this.view.posts : [], page);
     Object.assign(this.view, data);
+    const { only, tag, about } = this.view.query;
+    if (!more) this.view.spotlight = only === 'people' && !tag && !about && Array.isArray(page.spotlight) ? page.spotlight : undefined;
     if (page.reactions?.length) this.reactions = page.reactions;
     if (page.max) this.max = page.max;
     if (!more) {
       this.fresh = [];
       this.previewTries = 0;
-      for (const p of this.posts) if (this.replies[p.id]?.open) void this.thread(p.id);
+      for (const p of [...this.spotlit, ...this.posts]) if (this.replies[p.id]?.open) void this.thread(p.id);
     }
     this.previews();
     void this.translate();
@@ -577,7 +586,7 @@ export class FeedState {
 
   patch(id: number, changes: Partial<Post>) {
     for (const view of [this.view, ...this.history]) {
-      for (const p of view.posts) {
+      for (const p of [...view.posts, ...view.spotlight ?? []]) {
         if (p.id === id) {
           const feed_id = p.feed_id;
           Object.assign(p, changes);

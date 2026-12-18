@@ -7,7 +7,7 @@
   import { display } from '../../preferences.svelte.ts';
   import { orn } from '../../services/explorer.ts';
   import { banner, video } from '../../services/community.ts';
-  import { messageText, type Message, type Messenger, type Person } from '../../services/messages.ts';
+  import { messageText, wheelWin, type Message, type Messenger, type Person } from '../../services/messages.ts';
   import { emojiCount, mentionsOf, type Panel } from './model.ts';
   import Picture from './Picture.svelte';
   import Media from './Media.svelte';
@@ -24,7 +24,7 @@
     youtube: Messenger['youtube'];
     message: Message; translation?: string | null; picture: Messenger['picture']; open: (panel: Panel) => void;
   } = $props();
-  const { t } = display();
+  const { t, format } = display();
   // Crew invite links get a card with Accept, where Orien Network is signed in.
   const crewFeed: FeedState | undefined = (() => { try { return feedContext(); } catch { return undefined; } })();
   const crewCode = $derived(crewFeed ? crewInviteIn(message.body) : undefined);
@@ -41,6 +41,9 @@
   // A crew invite card also sits outside the bubble, like a photo.
   const caption = $derived(message.kind !== 'deleted' && !!(photos || gif || crewCode) && (showText || !!quote));
   const big = $derived(!message.reply_to && (!message.kind || message.kind === 'text') ? emojiCount(message.body) : 0);
+  // A lucky wheel win: Rays, or ORN on the old wheel in chat history.
+  const win = $derived(wheelWin(message));
+  const prize = $derived(win && format(win.unit === 'rays' ? '{0} Rays' : '{0} ORN', win.amount));
 </script>
 
 {#snippet player(id: string)}
@@ -73,11 +76,11 @@
   <button class="gift" onclick={() => open({ kind: 'envelope', id: envelope.id })}>
     <Envelope gift={envelope}/>
   </button>
-{:else if message.wheel}
-  {@const jackpot = (message.wheel.slot ?? message.wheel.turn) === 5}
+{:else if win}
+  {@const jackpot = win.jackpot}
   <button class="wheel-card" class:jackpot onclick={() => open({ kind: 'wheel' })}>
     <span class="mini" aria-hidden="true">{#if jackpot}🏆{:else}<svg viewBox="-52 -52 104 104"><circle r="49" fill="#2a1d06"/><circle r="45.5" fill="none" stroke="#f2c94c" stroke-width="7"/><path d="M0 0L0 -40A40 40 0 0 1 34.64 -20Z" fill="#f2c94c"/><path d="M0 0L34.64 -20A40 40 0 0 1 34.64 20Z" fill="#e8404a"/><path d="M0 0L34.64 20A40 40 0 0 1 0 40Z" fill="#4f8cff"/><path d="M0 0L0 40A40 40 0 0 1 -34.64 20Z" fill="#3fbf7f"/><path d="M0 0L-34.64 20A40 40 0 0 1 -34.64 -20Z" fill="#a66bff"/><path d="M0 0L-34.64 -20A40 40 0 0 1 0 -40Z" fill="#0d0904"/><circle r="40" fill="none" stroke="#f7d774" stroke-width="1.5"/><circle r="9" fill="#f2c94c" stroke="#7a4f0e" stroke-width="1.5"/></svg>{/if}</span>
-    <span><b>{jackpot ? 'JACKPOT! ' : ''}Won {message.wheel.orn} ORN</b><small>on the lucky wheel. Spin yours</small></span>
+    <span><b>{format(jackpot ? 'JACKPOT! Won {0}' : 'Won {0}', prize)}</b><small>{t('on the lucky wheel. Spin yours')}</small></span>
   </button>
 {:else if message.crew}
   {@const crew = message.crew}

@@ -2639,6 +2639,46 @@
       "Menang {0} ORN"
     ],
     [
+      "^You won ([0-9.,]+) Rays\\.$",
+      "Anda menang {0} Rays."
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) Rays, added to your Rays at once\\.$",
+      "Hadiah {0} sampai {1} Rays, langsung ditambahkan ke Rays Anda."
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) Rays$",
+      "JACKPOT! Menang {0} Rays"
+    ],
+    [
+      "^Won ([0-9.,]+) Rays$",
+      "Menang {0} Rays"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays at (.+)$",
+      "{0} menang {1} Rays pukul {2}"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays in (\\d+) spins: ([0-9.,+ ]+)$",
+      "{0} menang {1} Rays dalam {2} putaran: {3}"
+    ],
+    [
+      "^1 win · ([0-9.,]+) Rays$",
+      "1 kemenangan · {0} Rays"
+    ],
+    [
+      "^(\\d+) wins · ([0-9.,]+) Rays$",
+      "{0} kemenangan · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) Rays$",
+      "{0} putaran · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) Rays$",
+      "{0} putaran oleh {1} orang · {2} Rays"
+    ],
+    [
       "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
       "Orien Wallet ini terlalu lama untuk aturan jaringan. Perbarui ke {0} agar tetap bisa digunakan. Dompet Anda tetap ada."
     ],
@@ -2873,6 +2913,74 @@
     [
       "^super reacted (.+) to your message in the Orien group chat$",
       "memberi reaksi super {0} pada pesan Anda di obrolan grup Orien"
+    ],
+    [
+      "^Spotlight · (\\d+) min left$",
+      "Sorotan · sisa {0} mnt"
+    ],
+    [
+      "^Spotlight · (\\d+) h (\\d+) min left$",
+      "Sorotan · sisa {0} jam {1} mnt"
+    ],
+    [
+      "^Spotlight · (\\d+) h left$",
+      "Sorotan · sisa {0} jam"
+    ],
+    [
+      "^(\\d+) h$",
+      "{0} jam"
+    ],
+    [
+      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
+      "Tetap di paling atas Orang untuk semua orang. Maksimal {0} sekaligus di seluruh Orien."
+    ],
+    [
+      "^(\\d+) of (\\d+) spots open$",
+      "{0} dari {1} slot kosong"
+    ],
+    [
+      "^All (\\d+) spots are taken\\. One opens in (\\d+) min\\.$",
+      "Semua {0} slot terisi. Satu slot kosong dalam {1} mnt."
+    ],
+    [
+      "^All (\\d+) spotlights are taken right now\\.$",
+      "Semua {0} slot sorotan sedang terisi."
+    ],
+    [
+      "^Your post is in the spotlight for (\\d+) more min\\.$",
+      "Postingan Anda disorot {0} mnt lagi."
+    ],
+    [
+      "^Spotlight for (\\d+) Rays$",
+      "Sorot seharga {0} Rays"
+    ],
+    [
+      "^You need ([\\d.,]+) more Rays$",
+      "Anda perlu {0} Rays lagi"
+    ],
+    [
+      "^You need ([\\d.,]+) more settled Rays for this\\.$",
+      "Anda perlu {0} Rays tersedia lagi untuk ini."
+    ],
+    [
+      "^You can't shop right now: (.+)\\.$",
+      "Anda tidak bisa berbelanja saat ini: {0}."
+    ],
+    [
+      "^Shout · (\\d+) Rays$",
+      "Megafon · {0} Rays"
+    ],
+    [
+      "^Your message glows on top of the group chat for (\\d+) minutes?$",
+      "Pesan Anda bersinar di atas obrolan grup selama {0} menit"
+    ],
+    [
+      "^Someone is shouting right now\\. Free again in (\\d+:\\d{2})$",
+      "Seseorang sedang memakai megafon. Bebas lagi dalam {0}"
+    ],
+    [
+      "^You need ([\\d.]+) more Rays? to shout$",
+      "Anda butuh {0} Rays lagi untuk megafon"
     ]
   ],
   "_guides": {
@@ -3727,6 +3835,7 @@
   "Spin again": "Putar lagi",
   "Every spin wins, and the group chat sees what you won.": "Setiap putaran menang, dan obrolan grup melihat apa yang Anda menangkan.",
   "You have 1 more spin today.": "Anda punya 1 putaran lagi hari ini.",
+  "Added to your Rays. Spend them in the Rays shop.": "Ditambahkan ke Rays Anda. Belanjakan di toko Rays.",
   "Staking": "Staking",
   "Your staking": "Staking Anda",
   "Your validator": "Validator Anda",
@@ -3953,5 +4062,36 @@
   "You already super reacted with this.": "Anda sudah memberi reaksi super dengan emoji ini.",
   "Super reactions stay.": "Reaksi super tidak bisa dibatalkan.",
   "You can't super react right now: verify a wallet to earn Rays.": "Anda belum bisa memberi reaksi super: tautkan dompet untuk mendapat Rays.",
-  "You can't super react right now: this account can't earn Rays right now.": "Anda belum bisa memberi reaksi super: akun ini tidak dapat memperoleh Rays saat ini."
+  "You can't super react right now: this account can't earn Rays right now.": "Anda belum bisa memberi reaksi super: akun ini tidak dapat memperoleh Rays saat ini.",
+  "Spotlight": "Sorot",
+  "Spotlight this post": "Sorot postingan ini",
+  "Price": "Harga",
+  "Free for you": "Gratis untuk Anda",
+  "Spotlight for free": "Sorot gratis",
+  "Your post is in the spotlight.": "Postingan Anda sedang disorot.",
+  "How long": "Durasi",
+  "Only your own posts can be in the spotlight.": "Hanya postingan Anda sendiri yang bisa disorot.",
+  "That post isn't up any more.": "Postingan itu sudah tidak ada.",
+  "Replies and reposts can't be in the spotlight.": "Balasan dan posting ulang tidak bisa disorot.",
+  "You already have a post in the spotlight.": "Anda sudah punya postingan yang sedang disorot.",
+  "Pick 1 to 3 hours.": "Pilih 1 sampai 3 jam.",
+  "You can't shop right now: verify a wallet to earn Rays.": "Anda tidak bisa berbelanja saat ini: tautkan dompet untuk mendapat Rays.",
+  "You can't shop right now: this account can't earn Rays right now.": "Anda tidak bisa berbelanja saat ini: akun ini tidak dapat memperoleh Rays sekarang.",
+  "You can't shop right now: OrienBot doesn't take part.": "Anda tidak bisa berbelanja saat ini: OrienBot tidak ikut serta.",
+  "Shout": "Megafon",
+  "Shout · Free": "Megafon · Gratis",
+  "Free": "Gratis",
+  "End this shout?": "Matikan megafon ini?",
+  "End": "Matikan",
+  "Keep": "Biarkan",
+  "End shout": "Matikan megafon",
+  "Cancel shout": "Batalkan megafon",
+  "Tap again to shout": "Ketuk lagi untuk megafon",
+  "Shout to everyone": "Kirim lewat megafon",
+  "You can't shout right now.": "Anda belum bisa memakai megafon sekarang.",
+  "Someone is shouting right now. Try again when it ends.": "Seseorang sedang memakai megafon. Coba lagi setelah selesai.",
+  "You need more settled Rays to shout.": "Anda butuh lebih banyak Rays yang siap dipakai untuk megafon.",
+  "You can only shout your own messages.": "Megafon hanya bisa dipakai untuk pesan Anda sendiri.",
+  "That message is gone.": "Pesan itu sudah tidak ada.",
+  "Shout isn't open on Orien Network yet.": "Megafon belum dibuka di Orien Network."
 }

@@ -2639,6 +2639,46 @@
       "{0} ORN gewonnen"
     ],
     [
+      "^You won ([0-9.,]+) Rays\\.$",
+      "Je hebt {0} Rays gewonnen."
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) Rays, added to your Rays at once\\.$",
+      "Prijzen van {0} tot {1} Rays, meteen bij je Rays opgeteld."
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) Rays$",
+      "JACKPOT! {0} Rays gewonnen"
+    ],
+    [
+      "^Won ([0-9.,]+) Rays$",
+      "{0} Rays gewonnen"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays at (.+)$",
+      "{0} won {1} Rays om {2}"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays in (\\d+) spins: ([0-9.,+ ]+)$",
+      "{0} won {1} Rays in {2} draaien: {3}"
+    ],
+    [
+      "^1 win · ([0-9.,]+) Rays$",
+      "1 prijs · {0} Rays"
+    ],
+    [
+      "^(\\d+) wins · ([0-9.,]+) Rays$",
+      "{0} prijzen · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) Rays$",
+      "{0} draaien · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) Rays$",
+      "{0} draaien door {1} mensen · {2} Rays"
+    ],
+    [
       "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
       "Deze Orien Wallet is te oud voor de regels van het netwerk. Werk bij naar {0} om hem te blijven gebruiken. Je wallets blijven."
     ],
@@ -2873,6 +2913,74 @@
     [
       "^super reacted (.+) to your message in the Orien group chat$",
       "gaf een superreactie {0} op je bericht in de Orien-groepschat"
+    ],
+    [
+      "^Spotlight · (\\d+) min left$",
+      "Spotlight · nog {0} min"
+    ],
+    [
+      "^Spotlight · (\\d+) h (\\d+) min left$",
+      "Spotlight · nog {0} u {1} min"
+    ],
+    [
+      "^Spotlight · (\\d+) h left$",
+      "Spotlight · nog {0} uur"
+    ],
+    [
+      "^(\\d+) h$",
+      "{0} uur"
+    ],
+    [
+      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
+      "Het staat voor iedereen bovenaan bij Mensen. {0} tegelijk in heel Orien."
+    ],
+    [
+      "^(\\d+) of (\\d+) spots open$",
+      "{0} van {1} plekken vrij"
+    ],
+    [
+      "^All (\\d+) spots are taken\\. One opens in (\\d+) min\\.$",
+      "Alle {0} plekken zijn bezet. Over {1} min komt er een vrij."
+    ],
+    [
+      "^All (\\d+) spotlights are taken right now\\.$",
+      "Alle {0} spotlightplekken zijn nu bezet."
+    ],
+    [
+      "^Your post is in the spotlight for (\\d+) more min\\.$",
+      "Je bericht staat nog {0} min in de spotlight."
+    ],
+    [
+      "^Spotlight for (\\d+) Rays$",
+      "In de spotlight voor {0} Rays"
+    ],
+    [
+      "^You need ([\\d.,]+) more Rays$",
+      "Je komt {0} Rays tekort"
+    ],
+    [
+      "^You need ([\\d.,]+) more settled Rays for this\\.$",
+      "Je komt hiervoor {0} beschikbare Rays tekort."
+    ],
+    [
+      "^You can't shop right now: (.+)\\.$",
+      "Je kunt nu niet winkelen: {0}."
+    ],
+    [
+      "^Shout · (\\d+) Rays$",
+      "Megafoon · {0} Rays"
+    ],
+    [
+      "^Your message glows on top of the group chat for (\\d+) minutes?$",
+      "Je bericht licht {0} minuten op bovenaan de groepschat"
+    ],
+    [
+      "^Someone is shouting right now\\. Free again in (\\d+:\\d{2})$",
+      "Iemand gebruikt de megafoon. Weer vrij over {0}"
+    ],
+    [
+      "^You need ([\\d.]+) more Rays? to shout$",
+      "Je hebt nog {0} Rays nodig voor de megafoon"
     ]
   ],
   "_guides": {
@@ -3727,6 +3835,7 @@
   "Spin again": "Nog eens draaien",
   "Every spin wins, and the group chat sees what you won.": "Elke draai wint, en de groepschat ziet wat je hebt gewonnen.",
   "You have 1 more spin today.": "Je hebt vandaag nog 1 draai.",
+  "Added to your Rays. Spend them in the Rays shop.": "Toegevoegd aan je Rays. Geef ze uit in de Rays-winkel.",
   "Staking": "Staking",
   "Your staking": "Jouw staking",
   "Your validator": "Jouw validator",
@@ -3953,5 +4062,36 @@
   "You already super reacted with this.": "Je hebt al een superreactie met deze emoji gegeven.",
   "Super reactions stay.": "Superreacties blijven staan.",
   "You can't super react right now: verify a wallet to earn Rays.": "Je kunt nu geen superreactie geven: koppel een wallet om Rays te krijgen.",
-  "You can't super react right now: this account can't earn Rays right now.": "Je kunt nu geen superreactie geven: dit account kan nu geen Rays krijgen."
+  "You can't super react right now: this account can't earn Rays right now.": "Je kunt nu geen superreactie geven: dit account kan nu geen Rays krijgen.",
+  "Spotlight": "Spotlight",
+  "Spotlight this post": "Dit bericht in de spotlight zetten",
+  "Price": "Prijs",
+  "Free for you": "Gratis voor jou",
+  "Spotlight for free": "Gratis in de spotlight",
+  "Your post is in the spotlight.": "Je bericht staat in de spotlight.",
+  "How long": "Duur",
+  "Only your own posts can be in the spotlight.": "Alleen je eigen berichten kunnen in de spotlight.",
+  "That post isn't up any more.": "Dat bericht staat er niet meer.",
+  "Replies and reposts can't be in the spotlight.": "Reacties en reposts kunnen niet in de spotlight.",
+  "You already have a post in the spotlight.": "Je hebt al een bericht in de spotlight.",
+  "Pick 1 to 3 hours.": "Kies 1 tot 3 uur.",
+  "You can't shop right now: verify a wallet to earn Rays.": "Je kunt nu niet winkelen: koppel een wallet om Rays te krijgen.",
+  "You can't shop right now: this account can't earn Rays right now.": "Je kunt nu niet winkelen: dit account kan nu geen Rays krijgen.",
+  "You can't shop right now: OrienBot doesn't take part.": "Je kunt nu niet winkelen: OrienBot doet niet mee.",
+  "Shout": "Megafoon",
+  "Shout · Free": "Megafoon · Gratis",
+  "Free": "Gratis",
+  "End this shout?": "Deze megafoon uitzetten?",
+  "End": "Uitzetten",
+  "Keep": "Aanlaten",
+  "End shout": "Megafoon uitzetten",
+  "Cancel shout": "Megafoon annuleren",
+  "Tap again to shout": "Tik nogmaals voor de megafoon",
+  "Shout to everyone": "Megafoon voor iedereen",
+  "You can't shout right now.": "Je kunt de megafoon nu niet gebruiken.",
+  "Someone is shouting right now. Try again when it ends.": "Iemand gebruikt de megafoon. Probeer het opnieuw als die klaar is.",
+  "You need more settled Rays to shout.": "Je hebt meer beschikbare Rays nodig voor de megafoon.",
+  "You can only shout your own messages.": "Je kunt de megafoon alleen voor je eigen berichten gebruiken.",
+  "That message is gone.": "Dat bericht bestaat niet meer.",
+  "Shout isn't open on Orien Network yet.": "De megafoon is nog niet open op Orien Network."
 }

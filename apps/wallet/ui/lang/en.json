@@ -1688,6 +1688,46 @@
       "Won {0} ORN"
     ],
     [
+      "^You won ([0-9.,]+) Rays\\.$",
+      "You won {0} Rays."
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) Rays, added to your Rays at once\\.$",
+      "Prizes {0} to {1} Rays, added to your Rays at once."
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) Rays$",
+      "JACKPOT! Won {0} Rays"
+    ],
+    [
+      "^Won ([0-9.,]+) Rays$",
+      "Won {0} Rays"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays at (.+)$",
+      "{0} won {1} Rays at {2}"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays in (\\d+) spins: ([0-9.,+ ]+)$",
+      "{0} won {1} Rays in {2} spins: {3}"
+    ],
+    [
+      "^1 win · ([0-9.,]+) Rays$",
+      "1 win · {0} Rays"
+    ],
+    [
+      "^(\\d+) wins · ([0-9.,]+) Rays$",
+      "{0} wins · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) Rays$",
+      "{0} spins · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) Rays$",
+      "{0} spins by {1} people · {2} Rays"
+    ],
+    [
       "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
       "This Orien Wallet is too old for the network's rules. Update to {0} to keep using it. Your wallets stay."
     ],
@@ -1910,6 +1950,74 @@
     [
       "^super reacted (.+) to your message in the Orien group chat$",
       "super reacted {0} to your message in the Orien group chat"
+    ],
+    [
+      "^Spotlight · (\\d+) min left$",
+      "Spotlight · {0} min left"
+    ],
+    [
+      "^Spotlight · (\\d+) h (\\d+) min left$",
+      "Spotlight · {0} h {1} min left"
+    ],
+    [
+      "^Spotlight · (\\d+) h left$",
+      "Spotlight · {0} h left"
+    ],
+    [
+      "^(\\d+) h$",
+      "{0} h"
+    ],
+    [
+      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
+      "It stays on top of People for everyone. {0} at a time across Orien."
+    ],
+    [
+      "^(\\d+) of (\\d+) spots open$",
+      "{0} of {1} spots open"
+    ],
+    [
+      "^All (\\d+) spots are taken\\. One opens in (\\d+) min\\.$",
+      "All {0} spots are taken. One opens in {1} min."
+    ],
+    [
+      "^All (\\d+) spotlights are taken right now\\.$",
+      "All {0} spotlights are taken right now."
+    ],
+    [
+      "^Your post is in the spotlight for (\\d+) more min\\.$",
+      "Your post is in the spotlight for {0} more min."
+    ],
+    [
+      "^Spotlight for (\\d+) Rays$",
+      "Spotlight for {0} Rays"
+    ],
+    [
+      "^You need ([\\d.,]+) more Rays$",
+      "You need {0} more Rays"
+    ],
+    [
+      "^You need ([\\d.,]+) more settled Rays for this\\.$",
+      "You need {0} more settled Rays for this."
+    ],
+    [
+      "^You can't shop right now: (.+)\\.$",
+      "You can't shop right now: {0}."
+    ],
+    [
+      "^Shout · (\\d+) Rays$",
+      "Shout · {0} Rays"
+    ],
+    [
+      "^Your message glows on top of the group chat for (\\d+) minutes?$",
+      "Your message glows on top of the group chat for {0} minutes"
+    ],
+    [
+      "^Someone is shouting right now\\. Free again in (\\d+:\\d{2})$",
+      "Someone is shouting right now. Free again in {0}"
+    ],
+    [
+      "^You need ([\\d.]+) more Rays? to shout$",
+      "You need {0} more Rays to shout"
     ]
   ],
   "Enter the 12-character invite code.": "Enter the 12-character invite code.",
@@ -2237,6 +2345,7 @@
   "Spin again": "Spin again",
   "Every spin wins, and the group chat sees what you won.": "Every spin wins, and the group chat sees what you won.",
   "You have 1 more spin today.": "You have 1 more spin today.",
+  "Added to your Rays. Spend them in the Rays shop.": "Added to your Rays. Spend them in the Rays shop.",
   "Staking": "Staking",
   "Your staking": "Your staking",
   "Your validator": "Your validator",
@@ -2433,5 +2542,36 @@
   "You already super reacted with this.": "You already super reacted with this.",
   "Super reactions stay.": "Super reactions stay.",
   "You can't super react right now: verify a wallet to earn Rays.": "You can't super react right now: verify a wallet to earn Rays.",
-  "You can't super react right now: this account can't earn Rays right now.": "You can't super react right now: this account can't earn Rays right now."
+  "You can't super react right now: this account can't earn Rays right now.": "You can't super react right now: this account can't earn Rays right now.",
+  "Spotlight": "Spotlight",
+  "Spotlight this post": "Spotlight this post",
+  "Price": "Price",
+  "Free for you": "Free for you",
+  "Spotlight for free": "Spotlight for free",
+  "Your post is in the spotlight.": "Your post is in the spotlight.",
+  "How long": "How long",
+  "Only your own posts can be in the spotlight.": "Only your own posts can be in the spotlight.",
+  "That post isn't up any more.": "That post isn't up any more.",
+  "Replies and reposts can't be in the spotlight.": "Replies and reposts can't be in the spotlight.",
+  "You already have a post in the spotlight.": "You already have a post in the spotlight.",
+  "Pick 1 to 3 hours.": "Pick 1 to 3 hours.",
+  "You can't shop right now: verify a wallet to earn Rays.": "You can't shop right now: verify a wallet to earn Rays.",
+  "You can't shop right now: this account can't earn Rays right now.": "You can't shop right now: this account can't earn Rays right now.",
+  "You can't shop right now: OrienBot doesn't take part.": "You can't shop right now: OrienBot doesn't take part.",
+  "Shout": "Shout",
+  "Shout · Free": "Shout · Free",
+  "Free": "Free",
+  "End this shout?": "End this shout?",
+  "End": "End",
+  "Keep": "Keep",
+  "End shout": "End shout",
+  "Cancel shout": "Cancel shout",
+  "Tap again to shout": "Tap again to shout",
+  "Shout to everyone": "Shout to everyone",
+  "You can't shout right now.": "You can't shout right now.",
+  "Someone is shouting right now. Try again when it ends.": "Someone is shouting right now. Try again when it ends.",
+  "You need more settled Rays to shout.": "You need more settled Rays to shout.",
+  "You can only shout your own messages.": "You can only shout your own messages.",
+  "That message is gone.": "That message is gone.",
+  "Shout isn't open on Orien Network yet.": "Shout isn't open on Orien Network yet."
 }

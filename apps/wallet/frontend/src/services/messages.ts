@@ -21,10 +21,25 @@ export interface Envelope {
   id: number; sender: Person; orn: string; shares: number; left: number; state: string; expires: number;
   mine?: string | null; yours: boolean; claims: (Person & { orn: string; luckiest: boolean })[];
 }
+/** One of today's spins. A Rays spin has `rays` (status "added"); only on the
+ *  day the wheel switched to Rays can an earlier ORN spin (`orn`, paying/paid)
+ *  be among them, and its slot is on the old ORN wheel. */
+export interface WheelSpin { slot: number; rays?: number | null; orn?: string | null; wallet: string; status: string }
+/** The lucky wheel as `me/wheel?unit=rays` answers: it pays Rays, added to the account at once. */
 export interface Wheel {
-  prizes: { orn: string; chance: number }[]; spins: { slot: number; orn: string; wallet: string; status: string }[];
-  hours: number; tiers: { hours: number; spins: number }[]; spins_left: number; can_spin: boolean;
-  reason?: string; next: number; remaining: string;
+  unit?: 'rays'; active?: boolean; signed_in?: boolean;
+  prizes: { rays: number; chance: number }[]; spins: WheelSpin[]; today?: WheelSpin | null;
+  hours: number; hours_required?: number; wallet?: string | null;
+  tiers: { hours: number; spins: number }[]; spins_earned?: number; spins_left: number; can_spin: boolean;
+  reason?: string | null; next: number;
+}
+/** A win line in the group chat, ORN from the old wheel (chat history) or Rays.
+ *  The last slot (5) is the jackpot; the oldest ORN lines name it only by turn. */
+export type WheelWin = { unit: 'orn' | 'rays'; amount: number; jackpot: boolean };
+export function wheelWin(message: Message): WheelWin | undefined {
+  const rays = message.wheel_rays, orn = message.wheel;
+  if (rays) return { unit: 'rays', amount: Number(rays.rays) || 0, jackpot: (rays.slot ?? rays.turn) === 5 };
+  if (orn) return { unit: 'orn', amount: Number(orn.orn) || 0, jackpot: (orn.slot ?? orn.turn) === 5 };
 }
 export interface SharedPost {
   id: number; body?: string; author?: Person | null; gone?: boolean; kind?: string;
@@ -53,13 +68,41 @@ export interface Message {
   envelope?: Envelope | null;
   link?: { url: string; title?: string; description?: string; site?: string; image?: Photo };
   mentions?: Person[];
+  /** An ORN win on the old lucky wheel (chat history). */
   wheel?: { orn: string; turn: number; slot?: number } | null;
+  /** A Rays win on the lucky wheel. */
+  wheel_rays?: { rays: number; slot: number; turn: number } | null;
   rays?: { people: number; orn: string; rays?: number; top?: Person[] } | null;
   earned?: number;
   /** A crew's weekly goal met, as OrienBot posts it in the group chat. */
   crew?: { name: string; slug: string | null; emblem: string; level: number; colour: string | null; goal: string | null; rays: number | null; miners: string[] } | null;
   post?: SharedPost;
   post_only?: boolean;
+}
+/** A shout: someone paid Rays for their group chat message to glow, pinned on
+ *  top of the group chat, for a few minutes. One at a time across the network. */
+export interface Shout {
+  id: number; message: Message; started: number; ends: number;
+  /** Seconds left by the Market's clock when it answered. Count down from it, never against the local clock. */
+  left: number;
+}
+/** Whether you can shout now, and what it costs. */
+export interface ShoutInfo {
+  shout: Shout | null;
+  /** Rays a shout costs. The native side sends prices as exact strings. */
+  price: number | string; minutes: number;
+  /** Shouts cost these accounts nothing. */
+  free: boolean;
+  /** Settled Rays. */
+  balance: number;
+  can: boolean;
+  why: null | 'signin' | 'talk' | 'rays' | 'busy' | 'short';
+  /** The Market's own English. */
+  reason: string | null;
+  /** Seconds until the live shout ends (why = busy). */
+  wait: number;
+  /** Rays short (why = short). */
+  need: number;
 }
 
 interface Summary { id: number; updated: number; unread: boolean; last: Message | null }
@@ -89,6 +132,8 @@ export interface Thread {
   conversation?: Conversation;
   /** In a direct chat, what each side wears from the Rays shop, by account id. */
   looks?: Record<string, Look | null>;
+  /** The group chat's live shout. An older Market leaves it out: none. */
+  shout?: Shout | null;
 }
 /** A post in Orien Announcements. It has no author: the channel itself posts it. */
 export interface Announcement { id: number; body: string; pictures: string[]; created: number; edited: boolean }
@@ -111,7 +156,9 @@ export interface Inbox {
   groups: Group[];
 }
 export type Attachment = { data: string; uploaded?: string };
-export type Draft = { body: string; photos?: Attachment[]; gif?: Gif; edit?: { id: number; original: string }; reply?: { id: number; author: string; body: string }; sending?: boolean; issue?: string };
+export type Draft = { body: string; photos?: Attachment[]; gif?: Gif; edit?: { id: number; original: string }; reply?: { id: number; author: string; body: string }; sending?: boolean; issue?: string;
+  /** Shout mode in the group chat: the next message is sent as a shout, for these Rays (0 when free). */
+  shout?: { rays: number; minutes: number } };
 export type ThreadRow = {
   chat: Chat; name: string; picture?: string | null; last?: Message | null; unread?: boolean;
   updated?: number; peer?: number; listing?: string | null; blocked?: boolean; count?: number; look?: Look | null;
@@ -125,8 +172,13 @@ export type MessageQuery =
   | { kind: 'thread'; chat: Chat; before?: number; cursor?: Cursor; open?: boolean }
   | { kind: 'people'; term: string; room?: boolean };
 export type Cursor = { after: number; changes: number };
-export type TextRequest = { viewer: number; chat: Chat; body: string; replyTo?: number; gif?: Gif; pictures?: string[] };
-export type Receipt = { id: number; conversation?: number | null; bot?: string | boolean };
+export type TextRequest = { viewer: number; chat: Chat; body: string; replyTo?: number; gif?: Gif; pictures?: string[];
+  /** Group chat only: send it as a shout. If the shout can't start, nothing is sent. */
+  shout?: boolean };
+export type Receipt = { id: number; conversation?: number | null; bot?: string | boolean;
+  /** For a message sent as a shout: the shout it started, or null with `shout_error` when someone
+   *  else's started first and it went out as a normal message. Missing: the Market can't shout yet. */
+  shout?: Shout | null; shout_error?: string };
 export type Notice = { conversation: number; message: number };
 export type Status = { notice?: Notice; me: number | null; privateUnread: number; roomRead: number; latest?: number; mine?: boolean };
 export type Action =
@@ -146,6 +198,10 @@ export type Action =
   | { kind: 'admin'; id: number; member: number; on: boolean }
   | { kind: 'ban'; id: number; on: boolean }
   | { kind: 'bans' | 'envelopes' | 'config' | 'wheel' | 'spin' | 'translation' }
+  /** Whether you can shout now and its price; end the live shout (moderators and the shouter). */
+  | { kind: 'shout' | 'shoutend' }
+  /** Shout one of your own group chat messages. */
+  | { kind: 'shoutmessage'; id: number }
   | { kind: 'preference'; on: boolean }
   | { kind: 'translate'; chat: Chat; ids: number[]; lang: string }
   | { kind: 'gifs'; term: string; page: number }
@@ -200,6 +256,9 @@ interface Results {
   petforget: PetState;
   announcements: Announcements;
   announce: { id: number };
+  shout: ShoutInfo;
+  shoutmessage: { shout: Shout };
+  shoutend: { ended: boolean };
 }
 export type Result<K> = K extends keyof Results ? Results[K] : unknown;
 export type Act = <A extends Action>(action: A) => Promise<Result<A['kind']>>;

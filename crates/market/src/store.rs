@@ -354,9 +354,11 @@ impl Store {
         store.create_pet_tables()?;
         store.create_oidc_tables()?;
         store.create_community_tables()?;
+        store.create_spotlight_tables()?;
         store.create_social_tables()?;
         store.create_notice_tables()?;
         store.create_room_tables()?;
+        store.create_shout_tables()?;
         store.create_announcement_tables()?;
         store.create_group_tables()?;
         store.create_super_tables()?;

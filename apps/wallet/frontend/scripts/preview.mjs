@@ -6,7 +6,8 @@ import { build } from 'vite';
 
 const { output } = await build({
   mode: 'preview',
-  build: { write: false, modulePreload: false, assetsInlineLimit: Infinity },
+  // One file: also the crew glyphs, which the app loads one icon at a time.
+  build: { write: false, modulePreload: false, assetsInlineLimit: Infinity, rollupOptions: { output: { codeSplitting: false } } },
 });
 const page = output.find(asset => asset.fileName === 'index.html');
 const scripts = output.filter(asset => asset.type === 'chunk');

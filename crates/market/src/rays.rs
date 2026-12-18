@@ -13,6 +13,9 @@
 //!
 //! Crews (crews.rs) give Rays too, for weekly goals met and new miners
 //! brought in, outside the daily caps and with a weekly cap of their own.
+//! The lucky wheel (wheel.rs) gives Rays outside the daily caps as well: its
+//! spins are limited by hours mined. Wheel Rays don't count toward the
+//! streak or the Sunday card, which stay about taking part.
 //!
 //! Each new reward and its spendable balance update are one atomic insert.
 //! A removed action cannot earn again. On upgrade, pending rewards are
@@ -90,6 +93,8 @@ pub enum Kind {
     /// Someone you brought into your crew counted as a new miner, and gave
     /// it (crews.rs). The target is the crew.
     CrewInvite,
+    /// A lucky wheel prize (wheel.rs). The target is the spin.
+    Wheel,
 }
 
 impl Kind {
@@ -106,6 +111,7 @@ impl Kind {
             Kind::Streak => "streak",
             Kind::CrewGoal => "crew_goal",
             Kind::CrewInvite => "crew_invite",
+            Kind::Wheel => "wheel",
         }
     }
 
@@ -122,6 +128,7 @@ impl Kind {
             "streak" => Kind::Streak,
             "crew_goal" => Kind::CrewGoal,
             "crew_invite" => Kind::CrewInvite,
+            "wheel" => Kind::Wheel,
             _ => return None,
         })
     }
@@ -138,8 +145,8 @@ impl Kind {
             Kind::ChatReply => 50,
             Kind::ChatReaction => 25,
             Kind::Streak => 500,
-            // Set by crews.rs, which gives them with `rays_grant`.
-            Kind::CrewGoal | Kind::CrewInvite => 0,
+            // Set by crews.rs and wheel.rs, which give them with `rays_grant`.
+            Kind::CrewGoal | Kind::CrewInvite | Kind::Wheel => 0,
         }
     }
 
@@ -149,7 +156,7 @@ impl Kind {
 
     /// Earned from your own doing, not given by someone else.
     fn own(self) -> bool {
-        matches!(self, Kind::Post | Kind::Reply | Kind::Streak | Kind::CrewGoal)
+        matches!(self, Kind::Post | Kind::Reply | Kind::Streak | Kind::CrewGoal | Kind::Wheel)
     }
 }
 
@@ -255,12 +262,12 @@ impl Store {
         Ok(self.db.query_row(sql, args, |r| r.get::<_, Option<i64>>(0))?.unwrap_or(0))
     }
 
-    /// What `account` earned on UTC day `day`, not counting the streak or
-    /// crew Rays, which have their own weekly cap.
+    /// What `account` earned on UTC day `day`, not counting the streak,
+    /// crew Rays (which have their own weekly cap) or lucky wheel prizes.
     fn rays_day(&self, account: i64, day: u64) -> Result<i64> {
         self.rays_sum(
             "SELECT SUM(amount) FROM rays_events WHERE account = ?1 AND day = ?2
-               AND kind NOT IN ('streak', 'crew_goal', 'crew_invite') AND status != 'dropped'",
+               AND kind NOT IN ('streak', 'crew_goal', 'crew_invite', 'wheel') AND status != 'dropped'",
             params![account, day],
         )
     }
@@ -547,7 +554,7 @@ impl Store {
             .collect::<rusqlite::Result<_>>()?;
         for week in &weeks {
             let (total, people): (i64, i64) = tx.query_row(
-                "SELECT COALESCE(SUM(amount), 0), COUNT(DISTINCT account) FROM rays_events WHERE week = ?1 AND status != 'dropped'",
+                "SELECT COALESCE(SUM(amount), 0), COUNT(DISTINCT account) FROM rays_events WHERE week = ?1 AND status != 'dropped' AND kind != 'wheel'",
                 [week],
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )?;
@@ -590,7 +597,7 @@ impl Store {
     fn rays_top(&self, week: i64, limit: i64) -> Result<Vec<Value>> {
         let mut query = self.db.prepare(
             "SELECT a.name, a.picture, SUM(e.amount) AS got FROM rays_events e JOIN accounts a ON a.id = e.account
-             WHERE e.week = ?1 AND e.status != 'dropped' GROUP BY e.account ORDER BY got DESC, a.name LIMIT ?2",
+             WHERE e.week = ?1 AND e.status != 'dropped' AND e.kind != 'wheel' GROUP BY e.account ORDER BY got DESC, a.name LIMIT ?2",
         )?;
         let rows = query.query_map(params![week, limit], |r| {
             Ok(json!({ "name": r.get::<_, String>(0)?, "picture": r.get::<_, Option<String>>(1)?, "rays": rays(r.get(2)?) }))
@@ -706,6 +713,7 @@ impl Store {
         let reason = self.rays_why_not(account)?;
         let shop = self.shop_activity(account)?;
         let pets = self.pet_rays_activity(account)?;
+        let spotlights = self.spotlight_activity(account)?;
         Ok(json!({
             "active": active,
             "eligible": reason.is_none(),
@@ -733,6 +741,10 @@ impl Store {
             "shop": shop,
             // Adopting and food for an Orien paid with Rays (pets.rs).
             "pets": pets,
+            // Shouts in the group chat (shout.rs).
+            "shouts": self.shout_activity(account)?,
+            // Posts put in the spotlight with Rays (spotlight.rs).
+            "spotlights": spotlights,
             "gave": gave,
             // Super reactions sent lately, newest first, and what one costs
             // in whole Rays (supers.rs). The free accounts pay nothing.

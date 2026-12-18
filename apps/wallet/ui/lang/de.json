@@ -2639,6 +2639,46 @@
       "{0} ORN gewonnen"
     ],
     [
+      "^You won ([0-9.,]+) Rays\\.$",
+      "Du hast {0} Rays gewonnen."
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) Rays, added to your Rays at once\\.$",
+      "Preise von {0} bis {1} Rays, sofort deinen Rays gutgeschrieben."
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) Rays$",
+      "JACKPOT! {0} Rays gewonnen"
+    ],
+    [
+      "^Won ([0-9.,]+) Rays$",
+      "{0} Rays gewonnen"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays at (.+)$",
+      "{0} hat um {2} {1} Rays gewonnen"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays in (\\d+) spins: ([0-9.,+ ]+)$",
+      "{0} hat {1} Rays in {2} Drehungen gewonnen: {3}"
+    ],
+    [
+      "^1 win · ([0-9.,]+) Rays$",
+      "1 Gewinn · {0} Rays"
+    ],
+    [
+      "^(\\d+) wins · ([0-9.,]+) Rays$",
+      "{0} Gewinne · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) Rays$",
+      "{0} Drehungen · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) Rays$",
+      "{0} Drehungen von {1} Personen · {2} Rays"
+    ],
+    [
       "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
       "Diese Orien Wallet ist zu alt für die Regeln des Netzwerks. Aktualisiere auf {0}, um sie weiter zu nutzen. Deine Wallets bleiben erhalten."
     ],
@@ -2873,6 +2913,74 @@
     [
       "^super reacted (.+) to your message in the Orien group chat$",
       "hat eine Super-Reaktion {0} auf deine Nachricht im Orien-Gruppenchat geschickt"
+    ],
+    [
+      "^Spotlight · (\\d+) min left$",
+      "Spotlight · noch {0} Min."
+    ],
+    [
+      "^Spotlight · (\\d+) h (\\d+) min left$",
+      "Spotlight · noch {0} Std. {1} Min."
+    ],
+    [
+      "^Spotlight · (\\d+) h left$",
+      "Spotlight · noch {0} Std."
+    ],
+    [
+      "^(\\d+) h$",
+      "{0} Std."
+    ],
+    [
+      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
+      "Er steht für alle ganz oben unter „Nutzer“. Höchstens {0} gleichzeitig in ganz Orien."
+    ],
+    [
+      "^(\\d+) of (\\d+) spots open$",
+      "{0} von {1} Plätzen frei"
+    ],
+    [
+      "^All (\\d+) spots are taken\\. One opens in (\\d+) min\\.$",
+      "Alle {0} Plätze sind belegt. In {1} Min. wird einer frei."
+    ],
+    [
+      "^All (\\d+) spotlights are taken right now\\.$",
+      "Alle {0} Spotlight-Plätze sind gerade belegt."
+    ],
+    [
+      "^Your post is in the spotlight for (\\d+) more min\\.$",
+      "Dein Beitrag bleibt noch {0} Min. im Spotlight."
+    ],
+    [
+      "^Spotlight for (\\d+) Rays$",
+      "Ins Spotlight für {0} Rays"
+    ],
+    [
+      "^You need ([\\d.,]+) more Rays$",
+      "Dir fehlen noch {0} Rays"
+    ],
+    [
+      "^You need ([\\d.,]+) more settled Rays for this\\.$",
+      "Dafür fehlen dir noch {0} verfügbare Rays."
+    ],
+    [
+      "^You can't shop right now: (.+)\\.$",
+      "Du kannst gerade nicht einkaufen: {0}."
+    ],
+    [
+      "^Shout · (\\d+) Rays$",
+      "Durchsage · {0} Rays"
+    ],
+    [
+      "^Your message glows on top of the group chat for (\\d+) minutes?$",
+      "Deine Nachricht leuchtet {0} Minuten lang oben im Gruppenchat"
+    ],
+    [
+      "^Someone is shouting right now\\. Free again in (\\d+:\\d{2})$",
+      "Gerade läuft eine Durchsage. Wieder frei in {0}"
+    ],
+    [
+      "^You need ([\\d.]+) more Rays? to shout$",
+      "Dir fehlen noch {0} Rays für eine Durchsage"
     ]
   ],
   "_guides": {
@@ -3727,6 +3835,7 @@
   "Spin again": "Nochmal drehen",
   "Every spin wins, and the group chat sees what you won.": "Jede Drehung gewinnt, und der Gruppenchat sieht, was du gewonnen hast.",
   "You have 1 more spin today.": "Du hast heute noch 1 Drehung.",
+  "Added to your Rays. Spend them in the Rays shop.": "Zu deinen Rays hinzugefügt. Gib sie im Rays-Shop aus.",
   "Staking": "Staking",
   "Your staking": "Dein Staking",
   "Your validator": "Dein Validator",
@@ -3953,5 +4062,36 @@
   "You already super reacted with this.": "Du hast mit diesem Emoji schon eine Super-Reaktion geschickt.",
   "Super reactions stay.": "Super-Reaktionen bleiben bestehen.",
   "You can't super react right now: verify a wallet to earn Rays.": "Du kannst gerade keine Super-Reaktion schicken: Verknüpfe eine Wallet, um Rays zu bekommen.",
-  "You can't super react right now: this account can't earn Rays right now.": "Du kannst gerade keine Super-Reaktion schicken: Dieses Konto kann gerade keine Rays bekommen."
+  "You can't super react right now: this account can't earn Rays right now.": "Du kannst gerade keine Super-Reaktion schicken: Dieses Konto kann gerade keine Rays bekommen.",
+  "Spotlight": "Spotlight",
+  "Spotlight this post": "Diesen Beitrag ins Spotlight stellen",
+  "Price": "Preis",
+  "Free for you": "Für dich kostenlos",
+  "Spotlight for free": "Kostenlos ins Spotlight",
+  "Your post is in the spotlight.": "Dein Beitrag ist jetzt im Spotlight.",
+  "How long": "Dauer",
+  "Only your own posts can be in the spotlight.": "Nur deine eigenen Beiträge können ins Spotlight.",
+  "That post isn't up any more.": "Dieser Beitrag ist nicht mehr online.",
+  "Replies and reposts can't be in the spotlight.": "Antworten und Reposts können nicht ins Spotlight.",
+  "You already have a post in the spotlight.": "Du hast schon einen Beitrag im Spotlight.",
+  "Pick 1 to 3 hours.": "Wähle 1 bis 3 Stunden.",
+  "You can't shop right now: verify a wallet to earn Rays.": "Du kannst gerade nicht einkaufen: Verknüpfe eine Wallet, um Rays zu bekommen.",
+  "You can't shop right now: this account can't earn Rays right now.": "Du kannst gerade nicht einkaufen: Dieses Konto kann gerade keine Rays bekommen.",
+  "You can't shop right now: OrienBot doesn't take part.": "Du kannst gerade nicht einkaufen: OrienBot macht nicht mit.",
+  "Shout": "Durchsage",
+  "Shout · Free": "Durchsage · Gratis",
+  "Free": "Gratis",
+  "End this shout?": "Diese Durchsage beenden?",
+  "End": "Beenden",
+  "Keep": "Behalten",
+  "End shout": "Durchsage beenden",
+  "Cancel shout": "Durchsage abbrechen",
+  "Tap again to shout": "Für die Durchsage erneut tippen",
+  "Shout to everyone": "Durchsage an alle",
+  "You can't shout right now.": "Du kannst gerade keine Durchsage machen.",
+  "Someone is shouting right now. Try again when it ends.": "Gerade läuft eine Durchsage. Versuch es noch mal, wenn sie vorbei ist.",
+  "You need more settled Rays to shout.": "Für eine Durchsage brauchst du mehr verfügbare Rays.",
+  "You can only shout your own messages.": "Du kannst nur deine eigenen Nachrichten als Durchsage senden.",
+  "That message is gone.": "Diese Nachricht gibt es nicht mehr.",
+  "Shout isn't open on Orien Network yet.": "Durchsagen gibt es auf Orien Network noch nicht."
 }
