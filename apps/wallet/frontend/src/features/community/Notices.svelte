@@ -181,10 +181,11 @@
   .entry:is(:hover, :focus-visible) { box-shadow: inset 0 0 0 1px var(--stroke); }
   .faces { position: relative; }
   /* The second face sits small on the first one's corner, in a ring of the
-     sheet's colour. Its frame is drawn at that size and kept inside the
-     circle, so a glow or rays never spill onto the first face. */
+     sheet's colour. Its frame is drawn at that size, whole: its horns, ears,
+     hat or wings may rest on the first face (as in the phone app). */
   .second { position: absolute; bottom: -8px; right: -8px; z-index: 2; display: grid; padding: 2px; border-radius: 50%; background: var(--surface); }
   .second > span { display: grid; border-radius: 50%; clip-path: circle(50%); }
+  .second > span:has(> :global(.look-frame)) { clip-path: none; }
   .body { font-size: 13.5px; color: var(--quiet); }
   .body b { color: var(--ink); font-weight: 600; }
   .body .super-mark { vertical-align: -.12em; margin-inline: 1px 0; }

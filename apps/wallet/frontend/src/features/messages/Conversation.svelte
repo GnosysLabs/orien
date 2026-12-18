@@ -829,6 +829,8 @@
   .here-count:hover { color: var(--ink); }
   .here-faces button { position: relative; border-radius: 50%; border: 2px solid var(--background); background: var(--surface); }
   .here-faces button:not(.more) { isolation: isolate; clip-path: inset(-1px round 50%); }
+  /* A Rays shop frame's art (horns, hats, wings) stands out past the circle: let it show. */
+  .here-faces button:not(.more):has(> :global(.look-frame)) { clip-path: none; }
   .here-faces button + button { margin-left: -8px; }
   .here-faces button:is(:hover, :focus-visible) { z-index: 1; transform: translateY(-2px); }
   .here-faces .more { height: 30px; min-width: 30px; padding: 0 5px; border-radius: 15px; font-size: 11px; }

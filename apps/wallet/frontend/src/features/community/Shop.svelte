@@ -849,6 +849,8 @@
   .cell:hover { background: color-mix(in oklab, var(--surface) 55%, transparent); }
   .cell[aria-pressed=true] { background: color-mix(in oklab, var(--accent) 7%, transparent); box-shadow: inset 0 -2px 0 var(--accent); }
   .sample { height: 64px; width: 100%; display: flex; align-items: center; margin-bottom: 4px; min-width: 0; }
+  /* Frames with ears, hats and wings reach above the face: give them headroom. */
+  .sample:has(:global(.look-frame)) { height: 82px; align-items: flex-end; padding-bottom: 6px; }
   .label { font-size: 13px; font-weight: 550; color: var(--ink); }
   .state { font-size: 11.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
   .state.ui-chip { min-height: 21px; padding: 2px 7px; }
@@ -973,6 +975,7 @@
   .pshop .whole .cell .sample { height: 70px; }
   .pshop .cell { min-height: 124px; padding: 12px 8px 11px var(--gutter); }
   .pshop .cell .sample { height: 58px; }
+  .pshop .cell .sample:has(:global(.look-frame)) { height: 76px; padding-bottom: 4px; }
   .pshop .cell .label { line-height: 1.25; }
   .pshop .cell:active { background: color-mix(in oklab, var(--accent) 10%, transparent); }
   .pshop .cell[aria-pressed=true] .label::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: 1px; }
