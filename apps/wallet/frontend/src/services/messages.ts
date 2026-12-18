@@ -1,7 +1,8 @@
 import { crewNotice, crewWin } from '../features/crew/notices.ts';
 import type { Look, Photo as PostPhoto } from './community.ts';
 import type { Label } from '../labels.ts';
-import type { PetFace, PetMessage, PetOrder, PetSaid, PetState, PetSummary } from './pets.ts';
+import type { PetFace, PetMessage, PetSaid, PetState, PetSummary } from './pets.ts';
+import type { Sticker, StickerMood } from '../features/pets/stickers.ts';
 
 export type Person = { id: number; name: string; picture?: string | null;
   admin?: boolean; banned?: boolean; moderator?: boolean; bot?: boolean; verified?: boolean; bio?: string; look?: Look | null;
@@ -82,6 +83,8 @@ export interface Message {
   post_only?: boolean;
   /** The send effect its sender picked from the Rays shop ("send-confetti"), played as it lands. */
   effect?: string | null;
+  /** An Orien sticker (pets/stickers.ts), drawn in place of `body`: its words are for apps that can't. */
+  sticker?: Sticker | null;
 }
 /** A shout: someone paid Rays for their group chat message to glow, pinned on
  *  top of the group chat, for a few minutes. One at a time across the network. */
@@ -182,7 +185,9 @@ export type TextRequest = { viewer: number; chat: Chat; body: string; replyTo?: 
   /** Group chat only: send it as a shout. If the shout can't start, nothing is sent. */
   shout?: boolean;
   /** A send effect the sender owns ("send-confetti"), played for everyone as it lands. */
-  effect?: string };
+  effect?: string;
+  /** A sticker goes out on its own: an empty body, nothing attached, maybe a reply. */
+  sticker?: StickerMood };
 export type Receipt = { id: number; conversation?: number | null; bot?: string | boolean;
   /** For a message sent as a shout: the shout it started, or null with `shout_error` when someone
    *  else's started first and it went out as a normal message. Missing: the Market can't shout yet. */
@@ -220,8 +225,8 @@ export type Action =
   | { kind: 'pet'; tz: number; open: boolean; lang: string }
   | { kind: 'pethistory'; before?: number }
   | { kind: 'petsay'; body: string; tz: number; lang: string }
-  | { kind: 'petorder'; item: 'adopt' | 'food'; meals: number; from?: string; seq?: string; rays?: boolean; tz: number }
-  | { kind: 'petpaid'; id: number }
+  /** Paid with settled Rays, or free for the shop's own accounts (no `rays`). */
+  | { kind: 'petorder'; item: 'adopt' | 'food'; meals: number; rays?: boolean; tz: number }
   | { kind: 'petname'; name: string; tz: number; lang: string }
   | { kind: 'petfeed'; tz: number; lang: string }
   | { kind: 'worldhelp'; district: number; project: string; day: number }
@@ -256,8 +261,7 @@ interface Results {
   pet: PetState;
   pethistory: { messages: PetMessage[]; more: boolean };
   petsay: PetSaid;
-  petorder: { order: PetOrder | null; state?: PetState };
-  petpaid: { order: PetOrder; state: PetState };
+  petorder: { order: null; state?: PetState };
   petname: PetSaid;
   petfeed: PetSaid;
   worldhelp: import('../features/orienverse/world.ts').Projects;
@@ -345,6 +349,7 @@ export function messageText(message: Message, t: (key: Label) => string): string
   if (message.kind === 'request') return t('Payment request');
   if (message.kind === 'paid') return t('Marked as paid');
   if (message.kind === 'envelope' || message.envelope) return t('Sent a red envelope');
+  if (message.sticker) return t('Sent a sticker');
   if (message.kind === 'gif' || message.gif) return t('Sent a GIF');
   if (message.kind === 'photo' || message.pictures?.length) return message.body && message.body !== 'Photo' ? message.body : t('Sent a picture');
   return message.body;

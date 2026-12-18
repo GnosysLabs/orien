@@ -543,6 +543,8 @@
   "Pending": "Tertunda",
   "Pending in your Bitcoin wallet until Bitcoin confirms it, usually within the hour": "Tertunda di dompet Bitcoin Anda sampai Bitcoin mengonfirmasinya, biasanya dalam satu jam",
   "People": "Orang",
+  "Latest": "Terbaru",
+  "For you": "Untuk Anda",
   "People you block can't message you, and you don't see each other's profiles, posts or listings. Unblock someone to see them again.": "Orang yang Anda blokir tidak dapat mengirim pesan kepada Anda, dan kalian tidak saling melihat profil, postingan, atau iklan. Buka blokir untuk melihat mereka lagi.",
   "People you've talked with": "Orang yang pernah Anda ajak bicara",
   "Philippine peso": "Peso Filipina",
@@ -2933,8 +2935,8 @@
       "{0} jam"
     ],
     [
-      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
-      "Tetap di paling atas Orang untuk semua orang. Maksimal {0} sekaligus di seluruh Orien."
+      "^It stays on top of Latest for everyone\\. (\\d+) at a time across Orien\\.$",
+      "Tetap di paling atas Terbaru untuk semua orang. Maksimal {0} sekaligus di seluruh Orien."
     ],
     [
       "^(\\d+) of (\\d+) spots open$",
@@ -4109,5 +4111,9 @@
   "You need more settled Rays to shout.": "Anda butuh lebih banyak Rays yang siap dipakai untuk megafon.",
   "You can only shout your own messages.": "Megafon hanya bisa dipakai untuk pesan Anda sendiri.",
   "That message is gone.": "Pesan itu sudah tidak ada.",
-  "Shout isn't open on Orien Network yet.": "Megafon belum dibuka di Orien Network."
+  "Shout isn't open on Orien Network yet.": "Megafon belum dibuka di Orien Network.",
+  "Stickers": "Stiker",
+  "Sent a sticker": "Mengirim stiker",
+  "Adopt an Orien to send stickers.": "Adopsi Orien untuk mengirim stiker.",
+  "Get the Orien sticker pack in the Rays shop.": "Dapatkan paket stiker Orien di Toko Rays."
 }

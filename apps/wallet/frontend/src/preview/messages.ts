@@ -2,7 +2,8 @@ import type { Look, Post } from '../services/community.ts';
 import { ogLink, ogPicture } from './og.ts';
 import { squareGif, tallGif } from './gif.ts';
 import type { PetMessage, PetState } from '../services/pets.ts';
-import { outfitNow, sampleEffects } from './wardrobe.ts';
+import { outfitNow, sampleEffects, sampleOrien, stickerPack } from './wardrobe.ts';
+import { EMOJI, type Sticker, type StickerMood } from '../features/pets/stickers.ts';
 import { sampleWorld } from './world.ts';
 import { untrack } from 'svelte';
 import { lookOf } from '../features/looks/known.svelte.ts';
@@ -43,6 +44,12 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     { id: ++next, orn: '3000000000', shares: 3, left: 0, yours: false, state: 'done', expires: now + 85000, sender: people[3]!, skin: people[3]!.look!.envelope,
       mine: '900000000', claims: [opener(people[0]!, '800000000'), opener(people[1]!, '1300000000', true), opener(me, '900000000')] },
   ];
+  // An Orien sticker, as the Market sends it: words for older apps, and the Orien as it was when sent.
+  const mineNow = (): Omit<Sticker, 'mood'> => ({ pack: 'orien', seed: sampleOrien.seed, stage: sampleOrien.stage, outfit: outfitNow() });
+  const miraOrien: Omit<Sticker, 'mood'> = { pack: 'orien', seed: 4242, stage: 'Regular', outfit: { hat: 'hat-flowers', neck: 'neck-pearls' } };
+  function stuck(author: Person, minutes: number, mood: StickerMood, from: Omit<Sticker, 'mood'>): Message {
+    return { ...message(author, minutes, EMOJI[mood] + ' Orien sticker'), sticker: { ...from, mood } };
+  }
   const room: Thread = { you: me, here: { count: 4, people: [me, ...people.slice(0, 3)] }, messages: [
     message(people[0]!, 185, 'Has anyone tried the new Explorer yet?'),
     // A super reaction of yours (the newest one, on Biscuit's answer, bursts as the chat opens).
@@ -82,6 +89,11 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     { ...message(biscuit, 1, 'Beach, obviously. Mountains are just beaches that forgot the water.'), reply_to: { id: asked.id, body: asked.body, author_name: 'jules' },
       // Super reacted just now: it bursts as the chat opens.
       reactions: [{ emoji: '😂', count: 3, me: false, names: ['jules', 'alex_m', 'mira'], super: 1, super_at: now }] });
+  // Stickers: Biscuit's owner answers with one of hers, and you laugh back with one of yours.
+  const beach = room.messages.at(-1)!;
+  const shades = { ...stuck(people[3]!, 0.8, 'cool', { pack: 'orien', seed: 2718, stage: 'Local', outfit: biscuit.pet!.outfit }),
+    reply_to: { id: beach.id, body: beach.body, author_name: biscuit.name } };
+  room.messages.push(shades, stuck(me, 0.5, 'haha', mineNow()));
   // A shout glowing on top of the group chat, with a photo. ?shout=none starts
   // without one; ?shout=free shouts for free, as the two free accounts do.
   const shoutParam = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('shout') ?? '';
@@ -123,12 +135,11 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   const mentionable = [orienBot, biscuit, ...people];
   const inbox: Inbox = { roomRead: 0, name: me.name, me: me.id, room, conversations: [], groups: [] };
   // Your own Orien. ?pet=egg shows adopting (free in the preview), ?pet=hungry an unfed day.
-  // ?petpay=1 pays like everyone else, with sample Rays or ORN.
+  // ?petpay=1 pays in Rays like everyone else, from 24 sample Rays.
   const petMode = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('pet') ?? '';
   const petPays = typeof location !== 'undefined' && new URLSearchParams(location.search).has('petpay');
-  const pet: PetState = { pay_to: null, free: !petPays, wallets: [], waiting: null,
-    prices: { adopt: '10', meal: '1', packs: [{ meals: 1, orn: '1', rays: 1 }, { meals: 7, orn: '7', rays: 7 }, { meals: 30, orn: '30', rays: 30 }],
-      rays: { adopt: 10, meal: 1 } },
+  const pet: PetState = { free: !petPays,
+    prices: { packs: [{ meals: 1, rays: 1 }, { meals: 7, rays: 7 }, { meals: 30, rays: 30 }], rays: { adopt: 10, meal: 1 } },
     rays: { balance: 24, on_hold: 0, reason: null }, pet: null };
   let petLog: PetMessage[] = [];
   const said = (mine: boolean, body: string, minutes = 0, kind: 'text' | 'note' = 'text'): PetMessage =>
@@ -208,7 +219,10 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     { ...pic(message(people[0]!, 6, 'This is the spot by the lake'), 'sample-3'), reply_to: { id: park.id, body: park.body, author_name: me.name } },
     pic(message(people[0]!, 5, ''), 'sample-4'),
     { ...message(me, 3, 'Here’s the link for your brother https://orien.network/try/'), link: ogLink },
-    { ...message(people[0]!, 2, ''), kind: 'gif', gif: tallGif }], true);
+    { ...message(people[0]!, 2, ''), kind: 'gif', gif: tallGif },
+    stuck(people[0]!, 1.5, 'love', miraOrien),
+    { ...stuck(me, 1, 'happy', mineNow()), reply_to: { id: park.id, body: park.body, author_name: me.name } },
+    stuck(people[0]!, 0.5, 'wow', miraOrien)], true);
   direct(people[1]!, [message(people[1]!, 90, 'I’ll send the notes this afternoon.'),
     message(people[1]!, 1, 'Mine ORN with me in Hashbrowns on Orien: https://orien.network/c/hashbrowns?i=7c1e9a04')]);
   direct(people[2]!, [message(people[2]!, 1471, 'Coffee tomorrow?'), message(people[2]!, 1470, 'I’m free any time after ten.'),
@@ -403,8 +417,10 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       case 'pet': petSummary(); return pet;
       case 'pethistory': return { messages: petLog, more: false };
       case 'petorder':
+        // Rays only, as the Market; the free accounts pay nothing.
+        if (!pet.free && !a.rays) throw 'invalid';
         if (a.rays) {
-          const cost = a.item === 'adopt' ? 10 : a.meals;
+          const cost = a.item === 'adopt' ? pet.prices.rays!.adopt : pet.prices.packs.find(p => p.meals === a.meals)!.rays!;
           if (pet.rays!.balance < cost) throw 'short';
           pet.rays!.balance -= cost;
         }
@@ -533,7 +549,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       return image;
     },
     async action<A extends Action>(_: number | null, request: A) { return copy(action(request)) as Result<A['kind']>; },
-    async send({ chat, body, replyTo, gif, pictures, effect, shout: shouting }) {
+    async send({ chat, body, replyTo, gif, pictures, effect, shout: shouting, sticker }) {
       // A shout that can't start sends nothing, as the Market does.
       if (shouting) {
         if (chat.kind !== 'room') throw 'invalid';
@@ -541,6 +557,9 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
         if (check.why === 'busy') throw 'shout-busy';
         if (check.why === 'short') throw 'shout-short';
       }
+      // As the Market does: a sticker needs the pack and an Orien to draw it from.
+      if (sticker && !stickerPack.owned) throw 'sticker-pack';
+      if (sticker && !pet.pet) throw 'pet-none';
       if (chat.kind === 'person') {
         if (!threads.has('direct:' + chat.id)) direct({ id: chat.id, name: chat.name }, []);
         chat = { kind: 'direct', id: chat.id };
@@ -550,7 +569,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       // As the Market does: only a send effect the shop sells, and only one you own.
       if (effect && !effect.startsWith('send-')) throw 'effect-unknown';
       if (effect && !sampleEffects.has(effect)) throw 'effect-unowned';
-      const sent = message(me, 0, body);
+      const sent = sticker ? stuck(me, 0, sticker, mineNow()) : message(me, 0, body);
       sent.created = Math.floor(Date.now() / 1000);
       if (effect) sent.effect = effect;
       if (gif) { sent.gif = gif; sent.kind = chat.kind === 'room' ? 'text' : 'gif'; }

@@ -346,6 +346,8 @@
   "Payments": "Payments",
   "Pending in your Bitcoin wallet until Bitcoin confirms it, usually within the hour": "Pending in your Bitcoin wallet until Bitcoin confirms it, usually within the hour",
   "People": "People",
+  "Latest": "Latest",
+  "For you": "For you",
   "People you block can't message you, and you don't see each other's profiles, posts or listings. Unblock someone to see them again.": "People you block can't message you, and you don't see each other's profiles, posts or listings. Unblock someone to see them again.",
   "People you've talked with": "People you've talked with",
   "Photos": "Photos",
@@ -1970,8 +1972,8 @@
       "{0} h"
     ],
     [
-      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
-      "It stays on top of People for everyone. {0} at a time across Orien."
+      "^It stays on top of Latest for everyone\\. (\\d+) at a time across Orien\\.$",
+      "It stays on top of Latest for everyone. {0} at a time across Orien."
     ],
     [
       "^(\\d+) of (\\d+) spots open$",
@@ -2589,5 +2591,9 @@
   "You need more settled Rays to shout.": "You need more settled Rays to shout.",
   "You can only shout your own messages.": "You can only shout your own messages.",
   "That message is gone.": "That message is gone.",
-  "Shout isn't open on Orien Network yet.": "Shout isn't open on Orien Network yet."
+  "Shout isn't open on Orien Network yet.": "Shout isn't open on Orien Network yet.",
+  "Stickers": "Stickers",
+  "Sent a sticker": "Sent a sticker",
+  "Adopt an Orien to send stickers.": "Adopt an Orien to send stickers.",
+  "Get the Orien sticker pack in the Rays shop.": "Get the Orien sticker pack in the Rays shop."
 }

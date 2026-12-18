@@ -543,6 +543,8 @@
   "Pending": "处理中",
   "Pending in your Bitcoin wallet until Bitcoin confirms it, usually within the hour": "在 Bitcoin 网络确认前会在你的 Bitcoin 钱包中显示为待确认，通常在 1 小时内完成",
   "People": "用户",
+  "Latest": "最新",
+  "For you": "为你推荐",
   "People you block can't message you, and you don't see each other's profiles, posts or listings. Unblock someone to see them again.": "被你屏蔽的人无法给你发消息，双方也看不到彼此的资料、帖子或商品。取消屏蔽后即可恢复查看。",
   "People you've talked with": "聊过天的人",
   "Philippine peso": "菲律宾比索",
@@ -2933,8 +2935,8 @@
       "{0} 小时"
     ],
     [
-      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
-      "它会为所有人显示在“用户”最上方。整个 Orien 同时最多 {0} 条。"
+      "^It stays on top of Latest for everyone\\. (\\d+) at a time across Orien\\.$",
+      "它会为所有人显示在“最新”最上方。整个 Orien 同时最多 {0} 条。"
     ],
     [
       "^(\\d+) of (\\d+) spots open$",
@@ -4109,5 +4111,9 @@
   "You need more settled Rays to shout.": "喊话需要更多可用的 Rays。",
   "You can only shout your own messages.": "只能喊话你自己的消息。",
   "That message is gone.": "那条消息已不存在。",
-  "Shout isn't open on Orien Network yet.": "Orien Network 尚未开放喊话。"
+  "Shout isn't open on Orien Network yet.": "Orien Network 尚未开放喊话。",
+  "Stickers": "贴纸",
+  "Sent a sticker": "发送了一张贴纸",
+  "Adopt an Orien to send stickers.": "领养一只 Orien 才能发送贴纸。",
+  "Get the Orien sticker pack in the Rays shop.": "在 Rays 商店获取 Orien 贴纸包。"
 }

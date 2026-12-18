@@ -186,6 +186,14 @@
     if (community && tab === 'Community') community.profile(name);
     else { pendingProfile = name; tab = 'Community'; morePage = undefined; }
   }
+  // The Rays shop on one of its tabs (the sticker picker asks for Stickers), opened once the feed is up.
+  let pendingShop = $state<{ tab: string }>();
+  $effect(() => { if (community && pendingShop) { community.shop(pendingShop.tab); pendingShop = undefined; } });
+  function showShop(shopTab: string) {
+    if (!controls?.community) return;
+    if (community && tab === 'Community') community.shop(shopTab);
+    else { pendingShop = { tab: shopTab }; tab = 'Community'; morePage = undefined; }
+  }
   let settingsSection = $state<string>();
   function manageWallets() { settingsSection = 'wallets'; tab = 'More'; morePage = 'Settings'; }
   provideWalletSettings(manageWallets);
@@ -504,6 +512,7 @@
         owner={snapshot.overview.address}
         names={Object.fromEntries((snapshot.wallets ?? []).map(w => [w.address, w.name]))}
         menu={navMenu} {banner} client={chat} exit={() => tab = 'Wallet'}
+        openShop={controls?.community ? showShop : undefined}
         openPost={controls?.community ? id => { sharedPost = id; tab = 'Community'; morePage = undefined; } : undefined}/>
     {:else if tab === 'Community' && controls?.community}
       <Community bind:this={community} menu={navMenu} {banner} client={network!} memory={feedMemory}

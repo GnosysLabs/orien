@@ -16,7 +16,7 @@ test('wallet forms, staking, gift cards, the exchange and the Rays shop have no 
     'staking/Staking', 'staking/Card', 'staking/Sheet', 'staking/Own', 'messages/Envelope', 'messages/Wheel', 'messages/Wins',
     'exchange/Exchange', 'exchange/Chart', 'exchange/OrderBook', 'exchange/Ticket', 'exchange/Trades', 'exchange/Orders',
     'exchange/Detail', 'exchange/Others',
-    'community/Shop', 'community/ShopPay', 'community/Rays', 'community/Spotlight', 'looks/Sample',
+    'community/Shop', 'community/Rays', 'community/Spotlight', 'looks/Sample',
   ]) {
     const source = readFileSync(new URL('../src/features/' + name + '.svelte', import.meta.url), 'utf8');
     function visit(node: unknown) {

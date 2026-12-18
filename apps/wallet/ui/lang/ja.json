@@ -346,6 +346,8 @@
   "Payments": "送金",
   "Pending in your Bitcoin wallet until Bitcoin confirms it, usually within the hour": "Bitcoin ネットワークで確認されるまで Bitcoin ウォレットで保留中になります（通常1時間以内）",
   "People": "ユーザー",
+  "Latest": "新着",
+  "For you": "おすすめ",
   "People you block can't message you, and you don't see each other's profiles, posts or listings. Unblock someone to see them again.": "ブロックした相手はあなたにメッセージを送れなくなり、お互いのプロフィール・投稿・出品も非表示になります。ブロックを解除すると再び表示されます。",
   "People you've talked with": "やり取りした相手のみ",
   "Photos": "写真",
@@ -2933,8 +2935,8 @@
       "{0} 時間"
     ],
     [
-      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
-      "全員の「ユーザー」の一番上に表示されます。Orien 全体で同時に {0} 件まで。"
+      "^It stays on top of Latest for everyone\\. (\\d+) at a time across Orien\\.$",
+      "全員の「新着」の一番上に表示されます。Orien 全体で同時に {0} 件まで。"
     ],
     [
       "^(\\d+) of (\\d+) spots open$",
@@ -4109,5 +4111,9 @@
   "You need more settled Rays to shout.": "シャウトするには使える Rays が足りません。",
   "You can only shout your own messages.": "シャウトできるのは自分のメッセージだけです。",
   "That message is gone.": "そのメッセージはもうありません。",
-  "Shout isn't open on Orien Network yet.": "Orien Network ではまだシャウトを利用できません。"
+  "Shout isn't open on Orien Network yet.": "Orien Network ではまだシャウトを利用できません。",
+  "Stickers": "スタンプ",
+  "Sent a sticker": "スタンプを送信しました",
+  "Adopt an Orien to send stickers.": "スタンプを送るにはOrienを迎えましょう。",
+  "Get the Orien sticker pack in the Rays shop.": "RaysショップでOrienスタンプパックを手に入れましょう。"
 }

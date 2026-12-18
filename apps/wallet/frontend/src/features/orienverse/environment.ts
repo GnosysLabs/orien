@@ -12,6 +12,7 @@ import {
   dice,
   turnSeconds,
 } from './world.ts';
+import type { Sky } from './sky.ts';
 const { sin, cos, abs, hypot, PI, floor, max } = Math;
 const colors = ['#ff7763', '#ffc147', '#68efe8', '#ffa0c8'];
 type Inside = (x: number, y: number, margin?: number) => boolean;
@@ -31,8 +32,9 @@ export function environment(pen: ReturnType<typeof paint>, map: Layout, inside: 
     drift: r(14) / 100,
     density: r(100) / 100,
   }));
-  function rainfall(time: number, storm: boolean) {
-    const count = storm ? drops.length : 2150;
+  // Rain thickens drop by drop and leans harder as a storm builds.
+  function rainfall(time: number, rain: number, storm: number) {
+    const count = Math.round(drops.length * rain);
     for (let i = 0; i < count; i++) {
       const d = drops[i]!;
       const clock = time / d.flight + d.phase;
@@ -52,18 +54,18 @@ export function environment(pen: ReturnType<typeof paint>, map: Layout, inside: 
         }
         continue;
       }
-      const slope = (storm ? 0.46 : 0.14) + d.drift + gust * 0.1;
-      const distance = remaining * (95 + d.depth * 104) * (storm ? 1.22 : 1);
+      const slope = 0.14 + 0.32 * storm + d.drift + gust * 0.1;
+      const distance = remaining * (95 + d.depth * 104) * (1 + 0.22 * storm);
       const x = endX - slope * distance,
         y = endY - distance;
       if (!inside(x, y, 12)) continue;
-      const length = (2 + d.depth * 5) * (storm ? 1.3 : 1) * Math.min(1, (clock - cycle) * 8);
+      const length = (2 + d.depth * 5) * (1 + 0.3 * storm) * Math.min(1, (clock - cycle) * 8);
       const color = d.depth < 0.35 ? '#b6deff46' : d.depth < 0.75 ? '#c9efff75' : '#ddf6ffab';
       line(x - slope * length, y - length, x, y, color, 0.4 + d.depth * 0.35);
     }
   }
-  function ground(period: Period, time: number, people: Walker[], village?: Chronicle) {
-    const { season, event, weather } = period;
+  function ground(period: Period, sky: Sky, time: number, people: Walker[], village?: Chronicle) {
+    const { season, event } = period;
     for (const p of people) {
       const { x, y } = p.home;
       if (inside(x, y)) {
@@ -128,12 +130,14 @@ export function environment(pen: ReturnType<typeof paint>, map: Layout, inside: 
     for (const [i, { x, y, phase }] of wildlife.entries()) {
       if (!inside(x, y, 90) || abs(x - river(y)) < width(y) + 23) continue;
       const t = time + phase;
+      // Each animal has its own nerve, so they slip away one at a time.
+      const nerve = ((i * 37) % 100) / 100;
       let a = x + 12 * sin(t * 0.54),
         b = y + 6 * cos(t * 0.81);
       let flight = 0;
       for (const p of people) if (!p.indoors) flight = max(flight, 1 - hypot(a - p.pos.x, b - p.pos.y) / 34);
       if (i % 4 === 0) {
-        if (weather === 'storm') continue;
+        if (sky.storm > nerve) continue;
         const side = sin(phase) > 0 ? 1 : -1;
         a += side * flight * 17;
         b -= flight * 10;
@@ -150,7 +154,7 @@ export function environment(pen: ReturnType<typeof paint>, map: Layout, inside: 
         const wing = 2 * sin(t * 8);
         for (const s of [-1, 1]) line(a, b, a + s * 4, b - wing, ink);
         box(a, b, 2, 1, cream);
-      } else if (season !== 'winter' && weather !== 'storm' && weather !== 'rain') {
+      } else if (season !== 'winter' && sky.rain <= nerve * 0.6) {
         b -= 16 * flight;
         const wing = 1 + sin(t * 11) * 0.8;
         for (const s of [-1, 1]) disk(a + s * wing, b, wing * 0.7, 1.4, i % 2 ? cream : '#e898ff');
@@ -300,21 +304,30 @@ export function environment(pen: ReturnType<typeof paint>, map: Layout, inside: 
       }
     }
   }
-  function air(period: Period, time: number, left: number, top: number, w: number, h: number) {
-    const { event, weather, season } = period;
-    const storm = weather === 'storm',
-      rain = storm || weather === 'rain';
-    const cover = (color: string) => box(left, top, w + 1, h + 1, color);
-    if (rain) cover(storm ? '#18204462' : '#33507332');
-    if (weather === 'fog') {
-      cover('#eef8ff35');
+  function air(period: Period, sky: Sky, time: number, left: number, top: number, w: number, h: number) {
+    const { event, season } = period;
+    const g = pen.g;
+    const veil = (color: string, alpha: number) => {
+      if (alpha <= 0.002) return;
+      g.globalAlpha = Math.min(1, alpha);
+      box(left, top, w + 1, h + 1, color);
+      g.globalAlpha = 1;
+    };
+    // Gathering clouds dim the light before the first drops; a storm darkens further.
+    veil('#335073', 0.196 * Math.min(1, sky.cloud / 0.7) * (1 - sky.storm));
+    veil('#182044', 0.384 * sky.storm);
+    if (sky.fog > 0.002) {
+      veil('#eef8ff', 0.208 * sky.fog);
+      g.globalAlpha = sky.fog;
       for (let i = 0; i < 76; i++) {
         const x = ((i * 371 + time * 7) % (W + 320)) - 160,
           y = ((i * 257) % H) + 10 * sin(time * 0.2 + i);
         if (inside(x, y, 150)) disk(x, y, 137, 13, '#f1faff24');
       }
+      g.globalAlpha = 1;
     }
-    if (storm && time % 13 < 0.36) {
+    // Lightning is rare as a storm arrives and regular once it is overhead.
+    if (sky.storm > 0.3 && time % 13 < 0.36 && dice(floor(time / 13) * 7919 + 17).random() < (sky.storm - 0.3) / 0.7) {
       let x = left + w * (0.25 + 0.2 * (floor(time / 13) % 3)),
         y = top;
       const random = dice(floor(time / 13));
@@ -327,22 +340,20 @@ export function environment(pen: ReturnType<typeof paint>, map: Layout, inside: 
         y = v;
       }
     }
-    if (rain) rainfall(time, storm);
-    if (weather === 'snow' || weather === 'wind') {
-      const snow = weather === 'snow',
-        speed = snow ? 19 : 8;
-      const count = snow ? 920 : 300;
-      for (let i = 0; i < count; i++) {
-        const x = ((i * 379 + time * (snow ? 11 : 82)) % W) + sin(i + time * 2) * 4;
-        const y = ((i * 223 + time * speed) % H) + 4 * cos(i + time * 3);
-        if (!inside(x, y, 8)) continue;
-        if (snow) {
-          box(x, y, (i % 2) + 1, (i % 2) + 1, '#ffffffce');
-        } else {
-          box(x, y, 3, 1, season === 'autumn' ? '#ff8b31' : season === 'spring' ? '#ffe0da' : '#f5ffbd');
-          box(x + 1, y - 1, 2, 1, '#fcffdbab');
-        }
-      }
+    if (sky.rain > 0.002) rainfall(time, sky.rain, sky.storm);
+    const flakes = Math.round(920 * sky.snow),
+      leaves = Math.round(300 * sky.wind * (1 - sky.storm));
+    for (let i = 0; i < flakes; i++) {
+      const x = ((i * 379 + time * 11) % W) + sin(i + time * 2) * 4;
+      const y = ((i * 223 + time * 19) % H) + 4 * cos(i + time * 3);
+      if (inside(x, y, 8)) box(x, y, (i % 2) + 1, (i % 2) + 1, '#ffffffce');
+    }
+    for (let i = 0; i < leaves; i++) {
+      const x = ((i * 379 + time * 82) % W) + sin(i + time * 2) * 4;
+      const y = ((i * 223 + time * 8) % H) + 4 * cos(i + time * 3);
+      if (!inside(x, y, 8)) continue;
+      box(x, y, 3, 1, season === 'autumn' ? '#ff8b31' : season === 'spring' ? '#ffe0da' : '#f5ffbd');
+      box(x + 1, y - 1, 2, 1, '#fcffdbab');
     }
     if (event === 'bonfire') {
       const { x, y } = map.green;

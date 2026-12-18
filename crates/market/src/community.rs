@@ -37,7 +37,7 @@ pub const MAX_OPTION: usize = 25;
 /// How long a poll may run, in hours: a day, three days or a week.
 pub const POLL_HOURS: [u64; 3] = [24, 72, 168];
 const POSTS_AN_HOUR: i64 = 20;
-const PAGE: i64 = 30;
+pub(crate) const PAGE: i64 = 30;
 /// The reactions offered first, one tap away. Any emoji in EMOJI may be
 /// left.
 pub const REACTIONS: [&str; 5] = ["⛏️", "🔥", "❤️", "👏", "😂"];
@@ -492,6 +492,8 @@ impl Store {
                  at INTEGER NOT NULL
              );
              CREATE INDEX IF NOT EXISTS posts_by_author ON posts(author, created);
+             -- For you: the last week's posts.
+             CREATE INDEX IF NOT EXISTS posts_top_by_created ON posts(parent, created);
              CREATE TABLE IF NOT EXISTS reactions (
                  post INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
                  account INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
@@ -781,7 +783,7 @@ impl Store {
     /// Posts matching `filter`, where ?1 is `key`, ?2 the viewer and ?3
     /// `about`. With `kinds`, the newer kinds of network post only where
     /// named there (comma-separated): what the asking app can show.
-    fn posts_where(
+    pub(crate) fn posts_where(
         &self,
         viewer: Option<i64>,
         filter: &str,
@@ -1619,6 +1621,11 @@ pub struct Before {
     about: Option<String>,
     /// Only posts with this #tag.
     tag: Option<String>,
+    /// For you: the time its ranking is worked out at, so pages stay
+    /// stable (unix seconds; now when left out, and never over a day old).
+    at: Option<u64>,
+    /// For you: how many posts of the ranking to skip.
+    skip: Option<usize>,
 }
 
 #[derive(Deserialize)]
@@ -1636,6 +1643,19 @@ async fn members(State(app): State<Arc<App>>, headers: HeaderMap, Query(find): Q
 async fn feed(State(app): State<Arc<App>>, headers: HeaderMap, Query(page): Query<Before>) -> Result<Response, Failure> {
     let me = viewer(&app, &headers);
     let store = app.store();
+    if page.only.as_deref() == Some("foryou") {
+        let now = now();
+        let at = page.at.unwrap_or(now).min(now).max(now.saturating_sub(86_400));
+        let skip = page.skip.unwrap_or(0);
+        let (posts, more) = store.for_you(me, at, skip, &page.kinds)?;
+        // `ranked` tells apps this Market knows For you; an older one
+        // answers with every kind of post, network ones included.
+        let mut answer = json!({ "posts": posts, "more": more, "ranked": true, "reactions": REACTIONS, "max": MAX_POST });
+        if skip == 0 {
+            answer["spotlight"] = json!(store.spotlit(me, now)?);
+        }
+        return Ok(Json(answer).into_response());
+    }
     let about = match &page.about {
         Some(name) => {
             let id = store.account_by_name(name)?.ok_or(Failure::NotFound)?;

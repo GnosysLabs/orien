@@ -2,7 +2,9 @@
 //! skins, emblems and profile effects, bought with Rays and worn for everyone
 //! to see. Outfits for an Orien (the AI pet, pets.rs) sell here too: a hat,
 //! something on its face, at its neck, on its back and around it. Its owner
-//! buys and wears them, and the Orien shows them wherever it appears.
+//! buys and wears them, and the Orien shows them wherever it appears. The
+//! Orien sticker pack sells here too, and is kept rather than worn: its
+//! stickers, of the owner's own Orien, are sent in chats (stickers.rs).
 //!
 //! Everything bought is kept for good, and can be worn or taken off any
 //! time. One item is worn in each slot. Anyone may buy an item for someone
@@ -24,15 +26,13 @@
 //! A few accounts (see `FREE`) own every item without paying, and have no
 //! daily limit on buying or gifting.
 //!
-//! Items can be paid in ORN too, at one ORN for each Ray of the price, so
-//! Rays earned by taking part are the better deal. The app first asks for an
-//! order naming the items, the paying wallet (one of the account's verified
-//! wallets) and the number the payment will have, then pays the order's ORN
-//! to the Orien Rays wallet, the shop's own. Once the network shows that
-//! payment the items are given, here or in the Rays watcher (rays.rs) if the
-//! app is gone by then. An item that can no longer be given (they got it meanwhile, or
-//! blocked the giver) is paid back to the paying wallet. ORN purchases have
-//! no daily limit.
+//! Items are sold for Rays only. Until December 2026 they could be paid in
+//! ORN too, through an order paid to the Orien Rays wallet. ORN orders made
+//! before then still settle: once the network shows the payment the items
+//! are given, here or in the Rays watcher (rays.rs), and an item that can no
+//! longer be given (they got it meanwhile, or blocked the giver) is paid
+//! back to the paying wallet. One never paid ends after `ORDER_FOR`. Items
+//! bought with ORN are kept, and the Rays activity still says what they cost.
 
 use std::sync::Arc;
 
@@ -50,13 +50,11 @@ use crate::rays::RAY;
 use crate::store::{Store, now, orien_address, orn};
 
 const DAY: u64 = 24 * 3600;
-/// ORN's smallest units in one ORN, which is what one Ray of price costs.
+/// ORN's smallest units in one ORN. ORN orders from before Rays only
+/// priced each Ray at one ORN.
 pub const UNIT: u64 = 1_000_000_000;
-/// Most items in one ORN order.
-pub const BASKET: usize = 20;
-/// An ORN order whose payment the network never shows is dropped after
-/// this. The app pays at once after ordering, so this only clears orders
-/// reviewed and never paid.
+/// An ORN order from before Rays only whose payment the network never
+/// shows is dropped after this.
 pub const ORDER_FOR: u64 = 3 * DAY;
 
 /// Purchases, gifts included, one account may make in a UTC day. The free
@@ -79,8 +77,9 @@ pub const SLOTS: [&str; 14] =
 /// the owner's own look.
 pub const OUTFIT: [&str; 5] = ["hat", "face", "neck", "back", "aura"];
 /// Kinds of item that are kept, never worn, so never one of `SLOTS`: send
-/// effects, picked for a message as it's sent.
-pub const KEPT: [&str; 1] = ["send"];
+/// effects, picked for a message as it's sent, and sticker packs, sent in
+/// chats (stickers.rs).
+pub const KEPT: [&str; 2] = ["send", "stickers"];
 
 pub struct Item {
     pub id: &'static str,
@@ -193,6 +192,8 @@ pub const ITEMS: &[Item] = &[
     item("envelope-jade", "envelope", 200), item("envelope-midnight", "envelope", 200),
     item("envelope-sakura", "envelope", 250), item("envelope-aurora", "envelope", 300),
     item("envelope-gold", "envelope", 400), item("envelope-galaxy", "envelope", 500),
+    // Sticker packs, sent in chats.
+    item("stickers-orien", "stickers", 300),
 ];
 
 pub fn find(id: &str) -> Option<&'static Item> {
@@ -223,7 +224,8 @@ impl Store {
                  account INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE
              );
              CREATE TABLE IF NOT EXISTS shop_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-             -- Purchases paid in ORN: what for, and the payment that pays.
+             -- Purchases paid in ORN, from before the shop took Rays only:
+             -- what for, and the payment that pays.
              CREATE TABLE IF NOT EXISTS shop_orders (
                  id INTEGER PRIMARY KEY,
                  -- Who pays, and who gets the items: the same, or a gift's receiver.
@@ -298,7 +300,7 @@ impl Store {
         Ok(self.db.query_row("SELECT EXISTS(SELECT 1 FROM shop_free WHERE account = ?1)", [account], |r| r.get(0))?)
     }
 
-    fn shop_owns(&self, account: i64, item: &str) -> Result<bool> {
+    pub(crate) fn shop_owns(&self, account: i64, item: &str) -> Result<bool> {
         if self.shop_free(account)? {
             return Ok(true);
         }
@@ -462,18 +464,9 @@ impl Store {
             "on_hold": self.shop_on_hold(account)? as f64 / RAY as f64,
             "free": free,
             "eligible": free || self.rays_why_not(account)?.is_none(),
-            "orn": self.shop_orn(account)?,
+            // No `orn` any more: apps from before Rays only then show paying
+            // in ORN as not available.
         }))
-    }
-
-    /// Paying in ORN, as `account` sees it: where the ORN goes (null while
-    /// the Rays wallet isn't known yet) and which of its wallets may pay.
-    fn shop_orn(&self, account: i64) -> Result<Value> {
-        let mut query = self.db.prepare_cached(
-            "SELECT address FROM verified_wallets WHERE account = ?1 AND proven IS NOT NULL ORDER BY address",
-        )?;
-        let wallets: Vec<String> = query.query_map([account], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
-        Ok(json!({ "to": crate::rays::WALLET.get(), "per_ray": "1", "wallets": wallets }))
     }
 
     /// Why `account` can't send `owner` a gift, if it can't.
@@ -525,17 +518,12 @@ impl Store {
                 bail!(reason);
             }
         }
-        let have: bool = self.db.query_row(
-            "SELECT EXISTS(SELECT 1 FROM shop_owned WHERE account = ?1 AND item = ?2) OR EXISTS(SELECT 1 FROM shop_free WHERE account = ?1)",
-            params![owner, id],
-            |r| r.get(0),
-        )?;
-        if have {
-            bail!(if owner == account { "You already own this." } else { "They already own this." });
+        if let Some(reason) = self.shop_cant_have(account, owner, id)? {
+            bail!(reason);
         }
         let since = (at / DAY * DAY) as i64;
         if !free {
-            // Only what Rays paid counts: ORN purchases have no daily limit.
+            // Only what Rays paid counts, not ORN purchases from before.
             let bought: i64 = self.db.query_row(
                 "SELECT COUNT(*) FROM shop_owned WHERE giver = ?1 AND at >= ?2 AND orn IS NULL",
                 params![account, since],
@@ -598,6 +586,7 @@ impl Store {
 
     /// Wears `id` in `slot`, or with no id takes that slot off.
     pub fn shop_wear(&self, account: i64, slot: &str, id: Option<&str>) -> Result<Value> {
+        ensure!(slot != "stickers", "Sticker packs are sent in chats, not worn.");
         ensure!(SLOTS.contains(&slot), "there is no {slot} slot");
         let changed = match id {
             Some(id) => {
@@ -627,78 +616,50 @@ impl Store {
     }
 
     /// Why `account` can't get `id` for `owner` now, in the shop's own
-    /// words, if it can't.
+    /// words, if it can't. The Orien sticker pack is of your own Orien, so
+    /// buying it for yourself takes one; a gift doesn't.
     fn shop_cant_have(&self, account: i64, owner: i64, id: &str) -> Result<Option<String>> {
         let have: bool = self.db.query_row(
             "SELECT EXISTS(SELECT 1 FROM shop_owned WHERE account = ?1 AND item = ?2) OR EXISTS(SELECT 1 FROM shop_free WHERE account = ?1)",
             params![owner, id],
             |r| r.get(0),
         )?;
-        Ok(have.then(|| if owner == account { "You already own this.".into() } else { "They already own this.".into() }))
+        if have {
+            return Ok(Some(if owner == account { "You already own this.".into() } else { "They already own this.".into() }));
+        }
+        if id == crate::stickers::PACK && owner == account && self.pet(account)?.is_none() {
+            return Ok(Some(crate::stickers::NO_ORIEN.into()));
+        }
+        Ok(None)
     }
 
-    /// An order for `items`, for `account` or as gifts to `to`, paid in ORN
-    /// by `account`'s verified wallet `from` with its payment number `seq`.
-    /// The same payment ordered again before it is paid changes that order
-    /// (the basket changed); whoever asks has verified the paying wallet
-    /// too, so it is the same person. Gives the order's id.
+    /// For tests: an ORN order for `items` as made before the shop took Rays
+    /// only, waiting for its payment, at one ORN a Ray. Nothing makes new
+    /// ones any more. Gives the order's id.
+    #[doc(hidden)]
     #[allow(clippy::too_many_arguments)]
-    pub fn shop_order(&self, account: i64, items: &[String], to: Option<i64>, from: &str, seq: u64, epoch: u64, at: u64) -> Result<i64> {
-        let from = orien_address(from)?;
-        ensure!(!self.shop_free(account)?, "Everything in the shop is already yours, for free.");
-        if self.room_bot_id()? == Some(account) || self.is_suspended(account)? {
-            bail!("Your account can't shop right now.");
-        }
-        let mine: bool = self.db.query_row(
-            "SELECT EXISTS(SELECT 1 FROM verified_wallets WHERE account = ?1 AND address = ?2 AND proven IS NOT NULL)",
-            params![account, from],
-            |r| r.get(0),
+    pub fn shop_order_for_tests(&self, account: i64, items: &[&str], to: Option<i64>, from: &str, seq: u64, epoch: u64, at: u64) -> Result<i64> {
+        let prices: Vec<u64> = items.iter().map(|id| find(id).map_or(0, |item| item.price as u64 * UNIT)).collect();
+        self.db.execute(
+            "INSERT INTO shop_orders (account, owner, items, prices, payer, seq, amount, created, epoch)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![
+                account,
+                to.unwrap_or(account),
+                serde_json::to_string(items)?,
+                serde_json::to_string(&prices)?,
+                orien_address(from)?,
+                seq as i64,
+                prices.iter().sum::<u64>() as i64,
+                at as i64,
+                epoch as i64
+            ],
         )?;
-        ensure!(mine, "Pay from one of your verified wallets.");
-        ensure!(!items.is_empty() && items.len() <= BASKET, "Pick 1 to {BASKET} items.");
-        let mut seen = std::collections::HashSet::new();
-        ensure!(items.iter().all(|id| seen.insert(id)), "An item is in there twice.");
-        let owner = to.unwrap_or(account);
-        if owner != account
-            && let Some(reason) = self.shop_gift_refusal(account, owner)?
-        {
-            bail!(reason);
-        }
-        let mut prices = Vec::new();
-        for id in items {
-            let Some(item) = find(id) else { bail!("that item isn't in the shop") };
-            if let Some(reason) = self.shop_cant_have(account, owner, id)? {
-                bail!(reason);
-            }
-            prices.push(item.price as u64 * UNIT);
-        }
-        let amount: u64 = prices.iter().sum();
-        let (list, prices) = (serde_json::to_string(items)?, serde_json::to_string(&prices)?);
-        let existing: Option<(i64, String)> = self
-            .db
-            .query_row("SELECT id, status FROM shop_orders WHERE payer = ?1 AND seq = ?2", params![from, seq as i64], |r| {
-                Ok((r.get(0)?, r.get(1)?))
-            })
-            .optional()?;
-        match existing {
-            Some((id, status)) if status == "waiting" => {
-                self.db.execute(
-                    "UPDATE shop_orders SET account = ?2, owner = ?3, items = ?4, prices = ?5, amount = ?6, created = ?7, epoch = ?8 WHERE id = ?1",
-                    params![id, account, owner, list, prices, amount as i64, at as i64, epoch as i64],
-                )?;
-                Ok(id)
-            }
-            Some(_) => bail!("That payment is already used for another order. Review the payment again."),
-            None => {
-                self.db.execute(
-                    "INSERT INTO shop_orders (account, owner, items, prices, payer, seq, amount, created, epoch)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-                    params![account, owner, list, prices, from, seq as i64, amount as i64, at as i64, epoch as i64],
-                )?;
-                Ok(self.db.last_insert_rowid())
-            }
-        }
+        Ok(self.db.last_insert_rowid())
     }
+
+    // ORN orders, down to their refunds: these only finish orders made
+    // before the shop took Rays only, giving the items or paying back.
 
     /// An order as the account that made it sees it. Not found for anyone else.
     pub fn shop_order_view(&self, id: i64, account: i64) -> Result<Value> {
@@ -784,10 +745,10 @@ impl Store {
         )?)
     }
 
-    /// The network shows `paid` units paid for a waiting order: give what
-    /// can still be given (worn at once when bought for yourself), and pay
-    /// back the rest, any amount over and a payment that came up short.
-    /// Settling again does nothing.
+    /// The network shows `paid` units paid for a waiting order (one made
+    /// before Rays only): give what can still be given (worn at once when
+    /// bought for yourself), and pay back the rest, any amount over and a
+    /// payment that came up short. Settling again does nothing.
     pub fn shop_order_settle(&self, id: i64, paid: u64, epoch: u64, at: u64) -> Result<()> {
         let (account, owner, items, prices, payer, amount, status): (i64, i64, String, String, String, i64, String) = self.db.query_row(
             "SELECT account, owner, items, prices, payer, amount, status FROM shop_orders WHERE id = ?1",
@@ -884,7 +845,7 @@ impl Store {
                 "id": r.get::<_, i64>(0)?,
                 "item": r.get::<_, String>(1)?,
                 "rays": if giver == account { r.get::<_, i64>(2)? } else { 0 },
-                // Paid in ORN instead: how much, written out.
+                // Paid in ORN, before the shop took Rays only: how much, written out.
                 "orn": if giver == account { r.get::<_, Option<i64>>(8)?.map(|units| orn(units as u64)) } else { None },
                 "at": r.get::<_, i64>(3)?,
                 "to": if giver == account && owner != account { other.clone() } else { Value::Null },
@@ -953,33 +914,17 @@ pub(crate) async fn wear(State(app): State<Arc<App>>, headers: HeaderMap, Json(r
     Ok(Json(shop).into_response())
 }
 
-#[derive(Deserialize)]
-pub(crate) struct Order {
-    items: Vec<String>,
-    /// A gift: the receiver's account.
-    to: Option<i64>,
-    /// The paying wallet, and the number its payment will have.
-    from: String,
-    seq: u64,
+/// An ORN order, asked for by apps from before the shop took Rays only:
+/// always refused, so nothing more is paid in ORN.
+pub(crate) async fn order(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Response, Failure> {
+    app.signed_in(&headers)?;
+    Err(Failure::Refused("The Rays shop takes Rays only now. Update Orien Wallet to buy with Rays.".into()))
 }
 
-/// Paying in ORN, step one: an order naming the payment the app is about
-/// to make. Gives the order, with where to pay and how much.
-pub(crate) async fn order(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Json<Order>) -> Result<Response, Failure> {
-    let id = app.signed_in(&headers)?;
-    if crate::rays::WALLET.get().is_none() {
-        return Err(Failure::Unavailable("Paying with ORN isn't open right now. Try again in a few minutes.".into()));
-    }
-    let epoch = crate::api::network(&app, |p| p.epoch()).await?;
-    let store = app.store();
-    let order = store.shop_order(id, &request.items, request.to, &request.from, request.seq, epoch, now()).map_err(refused)?;
-    let order = store.shop_order_view(order, id)?;
-    Ok(([(header::CACHE_CONTROL, "no-store")], Json(json!({ "order": order }))).into_response())
-}
-
-/// Step two, once paid: looks for the order's payment on the network now,
-/// and gives the items when it is there. The app asks again until it is;
-/// the Rays watcher settles it too if the app is gone.
+/// Finishes an ORN order made before the shop took Rays only, once paid:
+/// looks for its payment on the network now, and gives the items when it
+/// is there. The app asks again until it is; the Rays watcher settles it
+/// too if the app is gone.
 pub(crate) async fn paid(State(app): State<Arc<App>>, headers: HeaderMap, Path(order): Path<i64>) -> Result<Response, Failure> {
     let id = app.signed_in(&headers)?;
     let (payer, seq, epoch, status) = app.store().shop_order_payment(order, id)?.ok_or(Failure::NotFound)?;
@@ -1002,8 +947,9 @@ pub(crate) async fn paid(State(app): State<Arc<App>>, headers: HeaderMap, Path(o
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(answer)).into_response())
 }
 
-/// Gives the items of orders whose payment the network now shows, and
-/// drops orders never paid. Run by the Rays watcher, with its wallet.
+/// Gives the items of ORN orders from before Rays only whose payment the
+/// network now shows, and drops orders never paid. Run by the Rays
+/// watcher, with its wallet.
 pub(crate) fn settle(app: &App, wallet: &orien_ledger::AccountId) -> Result<()> {
     let waiting = app.store().shop_orders_waiting()?;
     if let Some(since) = waiting.iter().map(|(.., epoch)| *epoch).min() {
@@ -1022,8 +968,8 @@ pub(crate) fn settle(app: &App, wallet: &orien_ledger::AccountId) -> Result<()> 
     Ok(())
 }
 
-/// Pays back what couldn't be given, from the Rays wallet, the way the old
-/// cash outs were paid. A refund is always at least the cheapest item (60
+/// Pays back what ORN orders from before Rays only couldn't give, from the
+/// Rays wallet, the way the old cash outs were paid. A refund is always at least the cheapest item (60
 /// ORN), more than any one old cash out could be (25 ORN), so the two are
 /// never mistaken for each other on the network; only an overpayment's
 /// change could be.
@@ -1086,6 +1032,7 @@ mod tests {
                 "send" => "send-",
                 "wheel" => "wheel-",
                 "envelope" => "envelope-",
+                "stickers" => "stickers-",
                 outfit => {
                     assert!(OUTFIT.contains(&outfit));
                     outfit
@@ -1141,9 +1088,9 @@ mod tests {
         let supernova = theirs["items"].as_array().unwrap().iter().find(|i| i["id"] == "send-supernova").unwrap().clone();
         assert_eq!((supernova["owned"].as_bool(), supernova["gift_from"].as_str()), (Some(true), Some("maya")));
         assert_eq!(theirs["worn"], Value::Null);
-        // Paid in ORN: given, and still not worn.
+        // Paid in ORN before the shop took Rays only: given, and still not worn.
         let at = now();
-        let order = store.shop_order(sam, &ids(&["send-confetti", "frame-mint"]), None, &wallet_of("sam"), 1, 1, at).unwrap();
+        let order = store.shop_order_for_tests(sam, &["send-confetti", "frame-mint"], None, &wallet_of("sam"), 1, 1, at).unwrap();
         store.shop_order_settle(order, 230 * UNIT, 2, at).unwrap();
         assert_eq!(store.shop_order_view(order, sam).unwrap()["given"], json!(["send-confetti", "frame-mint"]));
         assert_eq!(store.look(sam).unwrap(), json!({ "frame": "frame-mint" }));
@@ -1352,25 +1299,25 @@ mod tests {
         format!("{:0>64}", hex::encode(name))
     }
 
-    fn ids(list: &[&str]) -> Vec<String> {
-        list.iter().map(|id| id.to_string()).collect()
+    #[test]
+    fn the_shop_offers_rays_only() {
+        let store = Store::in_memory().unwrap();
+        let maya = signed_up(&store, "maya");
+        let shop = store.shop(maya).unwrap();
+        assert!(shop.get("orn").is_none(), "no way to pay in ORN: {shop}");
+        assert_eq!(shop["eligible"], true);
     }
 
     #[test]
-    fn orn_orders_pay_one_orn_a_ray_from_your_own_wallet_and_give_once_paid() {
+    fn an_orn_order_from_before_rays_only_still_gives_its_items_once_paid() {
         let store = Store::in_memory().unwrap();
         let maya = signed_up(&store, "maya");
         let sam = signed_up(&store, "sam");
         let at = now();
-        let basket = ids(&["frame-eclipse", "name-ember"]);
-        // Only from one of your own verified wallets.
-        let theirs = store.shop_order(maya, &basket, None, &wallet_of("sam"), 4, 10, at).unwrap_err().to_string();
-        assert!(theirs.contains("verified wallets"), "{theirs}");
-        let order = store.shop_order(maya, &basket, None, &wallet_of("maya"), 4, 10, at).unwrap();
+        let order = store.shop_order_for_tests(maya, &["frame-eclipse", "name-ember"], None, &wallet_of("maya"), 4, 10, at).unwrap();
         let view = store.shop_order_view(order, maya).unwrap();
         assert_eq!((view["orn"].as_str(), view["status"].as_str(), view["seq"].as_i64()), (Some("460"), Some("waiting"), Some(4)));
         assert!(store.shop_order_view(order, sam).is_err(), "only yours");
-        assert_eq!(store.shop(maya).unwrap()["orn"]["wallets"], json!([wallet_of("maya")]));
         assert_eq!(store.shop_orders_waiting().unwrap()[0].0, order);
         assert_eq!(store.look(maya).unwrap(), Value::Null, "nothing until paid");
 
@@ -1384,32 +1331,30 @@ mod tests {
         // Settling again gives and pays back nothing.
         store.shop_order_settle(order, 460 * UNIT, 12, at).unwrap();
         assert!(store.shop_refunds_unpaid().unwrap().is_empty());
-        // The activity says what it cost in ORN.
+        // Kept for good, and the activity still says what it cost in ORN.
         let activity = store.shop_activity(maya).unwrap();
         assert!(activity.iter().any(|a| a["item"] == "frame-eclipse" && a["orn"] == "400" && a["rays"] == 0), "{activity:?}");
-        let again = store.shop_order(maya, &ids(&["frame-eclipse"]), None, &wallet_of("maya"), 5, 10, at).unwrap_err().to_string();
+        let again = store.shop_buy(maya, "frame-eclipse", None, at).unwrap_err().to_string();
         assert!(again.contains("already own"), "{again}");
         let board = store.shop_board().unwrap();
         assert_eq!((board["sold"].as_i64(), board["spent"].as_i64(), board["orn"].as_str()), (Some(2), Some(0), Some("460")));
     }
 
     #[test]
-    fn orn_purchases_have_no_daily_limit_and_leave_the_rays_ones_alone() {
+    fn orn_purchases_from_before_leave_the_daily_limits_alone() {
         let store = Store::in_memory().unwrap();
         let maya = signed_up(&store, "maya");
         let sam = signed_up(&store, "sam");
         give(&store, maya, 1000);
         let at = now();
-        let emblems: Vec<String> = ITEMS.iter().filter(|i| i.slot == "emblem").take(BASKET).map(|i| i.id.to_string()).collect();
+        let emblems: Vec<&str> = ITEMS.iter().filter(|i| i.slot == "emblem").take(20).map(|i| i.id).collect();
         let cost: u64 = emblems.iter().map(|id| find(id).unwrap().price as u64 * UNIT).sum();
-        let order = store.shop_order(maya, &emblems, Some(sam), &wallet_of("maya"), 1, 1, at).unwrap();
+        let order = store.shop_order_for_tests(maya, &emblems, Some(sam), &wallet_of("maya"), 1, 1, at).unwrap();
         store.shop_order_settle(order, cost, 1, at).unwrap();
-        assert_eq!(store.shop_gift_for(maya, sam).unwrap()["owned"].as_array().unwrap().len(), BASKET);
+        assert_eq!(store.shop_gift_for(maya, sam).unwrap()["owned"].as_array().unwrap().len(), 20);
         // Twenty gifts in ORN today, and Rays still buy and gift.
         store.shop_buy(maya, "name-ember", None, at).unwrap();
         store.shop_buy(maya, "name-mint", Some(sam), at).unwrap();
-        let too_many = store.shop_order(maya, &vec!["name-ember".to_string(); 2], None, &wallet_of("maya"), 2, 1, at).unwrap_err().to_string();
-        assert!(too_many.contains("twice"), "{too_many}");
     }
 
     #[test]
@@ -1422,7 +1367,7 @@ mod tests {
         let at = now();
         let pay = wallet_of("maya");
         // Someone else gives Sam one of the two before Maya's payment lands.
-        let both = store.shop_order(maya, &ids(&["sign-leo", "frame-prism"]), Some(sam), &pay, 1, 1, at).unwrap();
+        let both = store.shop_order_for_tests(maya, &["sign-leo", "frame-prism"], Some(sam), &pay, 1, 1, at).unwrap();
         store.shop_buy(abc, "sign-leo", Some(sam), at).unwrap();
         store.shop_order_settle(both, 500 * UNIT, 2, at).unwrap();
         let view = store.shop_order_view(both, maya).unwrap();
@@ -1432,17 +1377,17 @@ mod tests {
         let from = |id: &str| shop["items"].as_array().unwrap().iter().find(|i| i["id"] == id).unwrap()["gift_from"].clone();
         assert_eq!((from("frame-prism"), from("sign-leo")), (json!("maya"), json!("abc")));
         // Sam blocks Maya before her next gift lands: all of it goes back.
-        let blocked = store.shop_order(maya, &ids(&["sign-virgo"]), Some(sam), &pay, 2, 1, at).unwrap();
+        let blocked = store.shop_order_for_tests(maya, &["sign-virgo"], Some(sam), &pay, 2, 1, at).unwrap();
         store.block_account(sam, maya, true).unwrap();
         store.shop_order_settle(blocked, 100 * UNIT, 2, at).unwrap();
         assert_eq!(store.shop_order_view(blocked, maya).unwrap()["status"], "refunded");
         // Paid short: nothing given, all of it back.
-        let short = store.shop_order(maya, &ids(&["name-ember"]), None, &pay, 3, 1, at).unwrap();
+        let short = store.shop_order_for_tests(maya, &["name-ember"], None, &pay, 3, 1, at).unwrap();
         store.shop_order_settle(short, 30 * UNIT, 2, at).unwrap();
         assert_eq!(store.shop_order_view(short, maya).unwrap()["status"], "refunded");
         assert_eq!(store.look(maya).unwrap(), Value::Null);
         // Paid over: given, and the change back.
-        let over = store.shop_order(maya, &ids(&["name-mint"]), None, &pay, 4, 1, at).unwrap();
+        let over = store.shop_order_for_tests(maya, &["name-mint"], None, &pay, 4, 1, at).unwrap();
         store.shop_order_settle(over, 61 * UNIT, 2, at).unwrap();
         assert_eq!(store.look(maya).unwrap(), json!({ "name": "name-mint" }));
         let refunds: Vec<(String, u64)> = store.shop_refunds_unpaid().unwrap().into_iter().map(|r| (r.1, r.2)).collect();
@@ -1455,30 +1400,65 @@ mod tests {
         assert_eq!(store.shop_order_view(both, maya).unwrap()["refund"]["sent"], true);
     }
 
+    fn adopt(store: &Store, owner: i64) {
+        store
+            .db
+            .execute(
+                "INSERT INTO pets (owner, seed, traits, likes, hatched, meals, fed_days, fed_day, fed_at) VALUES (?1, 7, '[]', '[]', 0, 0, 1, 0, 0)",
+                [owner],
+            )
+            .unwrap();
+    }
+
     #[test]
-    fn one_payment_is_one_order_and_unpaid_orders_end() {
+    fn the_sticker_pack_is_for_your_own_orien_and_never_worn() {
         let store = Store::in_memory().unwrap();
-        let cypher = signed_up(&store, "cyph3r");
-        let _face = signed_up(&store, "spaceface");
+        let maya = signed_up(&store, "maya");
+        let sam = signed_up(&store, "sam");
+        give(&store, maya, 1000);
+        let pack = crate::stickers::PACK;
+        assert_eq!(find(pack).map(|i| (i.slot, i.price)), Some(("stickers", 300)));
+        // For yourself, only with an Orien.
+        let none = store.shop_buy(maya, pack, None, now()).unwrap_err().to_string();
+        assert_eq!(none, crate::stickers::NO_ORIEN);
+        // A gift is fine: they may adopt one later.
+        store.shop_buy(maya, pack, Some(sam), now()).unwrap();
+        assert_eq!(store.shop(sam).unwrap()["worn"], Value::Null, "a gift isn't put on");
+        adopt(&store, maya);
+        let shop = store.shop_buy(maya, pack, None, now()).unwrap();
+        assert_eq!(shop["balance"], 400.0);
+        assert!(shop["items"].as_array().unwrap().iter().any(|i| i["id"] == pack && i["owned"] == true));
+        assert_eq!((shop["worn"].clone(), shop["outfit"].clone()), (Value::Null, Value::Null), "kept, not worn");
+        let worn: i64 = store.db.query_row("SELECT COUNT(*) FROM shop_worn WHERE account = ?1", [maya], |r| r.get(0)).unwrap();
+        assert_eq!(worn, 0);
+        let wear = store.shop_wear(maya, "stickers", Some(pack)).unwrap_err().to_string();
+        assert!(wear.contains("not worn"), "{wear}");
+        assert!(store.shop_wear(maya, "stickers", None).is_err());
+        // Even written down by hand, nobody's look shows it.
+        store.db.execute("INSERT INTO shop_worn VALUES (?1, 'stickers', ?2)", params![maya, pack]).unwrap();
+        assert_eq!(store.look(maya).unwrap(), Value::Null);
+        assert_eq!(store.outfit(maya).unwrap(), Value::Null);
+        // An old ORN order paid for yourself doesn't put it on either.
+        let abc = signed_up(&store, "abc");
+        adopt(&store, abc);
+        let order = store.shop_order_for_tests(abc, &[pack, "frame-eclipse"], None, &wallet_of("abc"), 1, 1, now()).unwrap();
+        store.shop_order_settle(order, 700 * UNIT, 1, now()).unwrap();
+        assert_eq!(store.look(abc).unwrap(), json!({ "frame": "frame-eclipse" }));
+        assert_eq!(store.shop_order_view(order, abc).unwrap()["given"].as_array().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn unpaid_orn_orders_end_after_three_days() {
+        let store = Store::in_memory().unwrap();
         let maya = signed_up(&store, "maya");
         let at = now();
-        let pay = wallet_of("maya");
-        // The basket changed before paying: the same payment, the same order.
-        let order = store.shop_order(maya, &ids(&["name-ember"]), None, &pay, 9, 1, at).unwrap();
-        assert_eq!(store.shop_order(maya, &ids(&["name-mint", "name-lime"]), None, &pay, 9, 1, at).unwrap(), order);
-        assert_eq!(store.shop_order_view(order, maya).unwrap()["orn"], "120");
-        store.shop_order_settle(order, 120 * UNIT, 1, at).unwrap();
-        let used = store.shop_order(maya, &ids(&["name-ember"]), None, &pay, 9, 1, at).unwrap_err().to_string();
-        assert!(used.contains("already used"), "{used}");
-        // The free accounts have it all already.
-        let free = store.shop_order(cypher, &ids(&["name-ember"]), None, &wallet_of("cyph3r"), 1, 1, at).unwrap_err().to_string();
-        assert!(free.contains("free"), "{free}");
         // Never paid: dropped after three days, and a late settle gives nothing.
-        let unpaid = store.shop_order(maya, &ids(&["name-ember"]), None, &pay, 10, 1, at).unwrap();
+        let unpaid = store.shop_order_for_tests(maya, &["name-ember"], None, &wallet_of("maya"), 10, 1, at).unwrap();
         assert_eq!(store.shop_orders_expire(at + ORDER_FOR - 1).unwrap(), 0);
         assert_eq!(store.shop_orders_expire(at + ORDER_FOR).unwrap(), 1);
         assert!(store.shop_orders_waiting().unwrap().is_empty());
         store.shop_order_settle(unpaid, 60 * UNIT, 3, at).unwrap();
         assert_eq!(store.shop_order_view(unpaid, maya).unwrap()["status"], "expired");
+        assert_eq!(store.look(maya).unwrap(), Value::Null);
     }
 }

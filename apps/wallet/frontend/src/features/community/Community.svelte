@@ -61,7 +61,7 @@
   const narrow = $derived(width < 790);
   const side = $derived(narrow && f.explore);
   const about = $derived(narrow && v.about);
-  const filters = $derived(v.query.about ? ['people', 'network'] as const : ['people', 'following', 'network'] as const);
+  const filters = $derived(v.query.about ? ['people', 'network'] as const : ['foryou', 'people', 'following', 'network'] as const);
   $effect(() => { if (!narrow) { f.explore = false; v.about = false; } });
 
   export function refresh() { return f.refresh(); }
@@ -181,7 +181,7 @@
               <div class="tabs chip-row">
                 {#each filters as only}
                   <button class="ui-chip" aria-pressed={!about && v.query.only === only} onclick={() => f.filter(only)}>
-                    {only === 'people' ? t(v.query.about ? 'Posts' : 'People') : t(only === 'following' ? 'Following' : 'Network')}
+                    {only === 'people' ? t(v.query.about ? 'Posts' : 'Latest') : t(only === 'foryou' ? 'For you' : only === 'following' ? 'Following' : 'Network')}
                   </button>
                 {/each}
                 {#if narrow && v.query.about}

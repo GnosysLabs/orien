@@ -2,35 +2,26 @@
   // Dressing your Orien, in its chat. Its outfits are Rays shop items (the
   // shop's Outfits tab sells the same ones): pick across the five slots and
   // it tries them on at once, owned or not; nothing is bought until you say
-  // so. Pay in Rays, or the same number in ORN from a verified wallet
-  // (ShopPay). What it has on shows wherever it appears.
+  // so. It's paid for in Rays. What it has on shows wherever it appears.
   import { onMount } from 'svelte';
   import Ray from '../../components/Ray.svelte';
-  import Mark from '../../components/Mark.svelte';
   import { display } from '../../preferences.svelte.ts';
-  import { problem, type ShopOrder, type Slot } from '../../services/community.ts';
+  import { problem, type Slot } from '../../services/community.ts';
   import type { Pet } from '../../services/pets.ts';
   import type { FeedState } from '../community/feed.svelte.ts';
-  import ShopPay from '../community/ShopPay.svelte';
-  import { ornIssue } from '../community/shopPay.ts';
-  import { tipWallet } from '../community/tips.ts';
   import { byId, items, slotName, type Item } from '../looks/looks.ts';
-  import { useMessages } from '../messages/mailbox.svelte.ts';
   import Orien from './Orien.svelte';
   import { OUTFIT_SLOTS, outfitOf, type Outfit, type OutfitSlot } from './outfits.ts';
 
   let { pet, shop: f, wide, done, dressed }: {
     pet: Pet; shop: FeedState; wide: boolean; done: () => void; dressed: (outfit: Outfit | null) => void;
   } = $props();
-  const { t, tr, format, join, lookName, settings } = display();
+  const { t, tr, format, lookName, settings } = display();
   const numbers = $derived(new Intl.NumberFormat(settings.language, { maximumFractionDigits: 2 }));
   const list = $derived(new Intl.ListFormat(settings.language, { type: 'unit' }));
-  const { wallet: current } = useMessages();
 
   let slot = $state<OutfitSlot>('hat');
   let trying = $state<Outfit>({});
-  let method = $state<'rays' | 'orn' | null>(null);
-  let paying = $state<{ items: (Item & { price: number })[]; wearing: [Slot, string | null][] }>();
   let note = $state('');
   let issue = $state('');
   let hop = $state(false);
@@ -52,14 +43,11 @@
   const cost = $derived(shop?.free ? 0 : buying.reduce((sum, id) => sum + priceOf(id), 0));
   const short = $derived(Math.max(0, Math.ceil(cost - (shop?.balance ?? 0))));
   const blocked = $derived(!!shop && !shop.free && !shop.eligible && buying.length > 0);
-  // ORN comes from the wallet open now, as for an Orien's food.
-  const wallet = $derived.by(() => { const { snapshot, payments } = current(); return tipWallet({ payments }, snapshot); });
-  const ornOff = $derived(ornIssue(shop, wallet, cost));
+  // Something to pay for: the free accounts never do.
   const choosing = $derived(!!shop && !shop.free && buying.length > 0);
-  const payWith = $derived(method ?? ((short || blocked) && !ornOff ? 'orn' : 'rays'));
-  const locked = $derived(!shop || !!f.pending.shop || !!paying || (choosing && (payWith === 'orn' ? !!ornOff : !!short || blocked)));
+  const locked = $derived(!shop || !!f.pending.shop || (choosing && (!!short || blocked)));
   const label = $derived(f.pending.shop ? t('Loading…')
-    : buying.length ? (shop?.free ? t('Wear these') : format(payWith === 'orn' ? 'Buy and wear · {0} ORN' : 'Buy and wear · {0} Rays', numbers.format(cost)))
+    : buying.length ? (shop?.free ? t('Wear these') : format('Buy and wear · {0} Rays', numbers.format(cost)))
     : changes.every(c => !c.id) ? t('Take off') : t('Wear these'));
   const plain = $derived<Record<OutfitSlot, string>>({
     hat: t('No hat'), face: t('Nothing on its face'), neck: t('Nothing round its neck'), back: t('Nothing on its back'), aura: t('No aura'),
@@ -82,7 +70,6 @@
 
   function finished(text: string) {
     trying = {};
-    method = null;
     note = text;
     hop = true;
     setTimeout(() => hop = false, 800);
@@ -93,26 +80,10 @@
     if (!shop || locked) return;
     note = issue = '';
     const ids = buying, on = changes.filter(c => !c.id || owns(c.id)).map(c => [c.slot, c.id] as [Slot, string | null]);
-    if (ids.length && payWith === 'orn' && !shop.free) {
-      paying = { items: catalog.filter(i => ids.includes(i.id)), wearing: on };
-      return;
-    }
     if (ids.length && !(await f.buy(ids))) { issue = f.issue || problem('refused'); return; }
     if (on.length && !(await f.wear(on))) { issue = f.issue || problem('refused'); return; }
     finished(ids.length === 1 ? format('{0} is yours.', lookName(byId.get(ids[0]!)?.label ?? '')) : ids.length ? t('They’re yours.')
       : on.every(([, id]) => !id) ? t('Taken off.') : t('Wearing them now.'));
-  }
-
-  /** An ORN order the network has shown paid: what it gave, and any ORN on its way back. */
-  async function paid(order: ShopOrder, plan: NonNullable<typeof paying>) {
-    if (paying === plan) paying = undefined;
-    if (order.status !== 'done') {
-      issue = order.refund?.orn ? format('That couldn’t be given, so {0} ORN is on its way back to your wallet.', order.refund.orn)
-        : t('That couldn’t be given, so its ORN is on its way back to your wallet.');
-      return;
-    }
-    if (plan.wearing.length) await f.wear(plan.wearing);
-    finished(order.given.length === 1 ? format('{0} is yours.', lookName(byId.get(order.given[0]!)?.label ?? '')) : t('They’re yours.'));
   }
 
   function status(item: Item) {
@@ -170,52 +141,39 @@
           <span class="slot">{lookName(slotName[change.slot])}</span>
           <span class="grow">{item ? lookName(item.label) : plain[change.slot]}</span>
           <span class="muted">{!item ? t('Take off') : owns(item.id) ? t('Owned') : shop?.free ? t('Free')
-            : format(payWith === 'orn' ? '{0} ORN' : '{0} Rays', priceOf(item.id))}</span>
+            : format('{0} Rays', priceOf(item.id))}</span>
         </div>
       {:else}
         {#if note}<p class="done" role="status">{note}</p>{/if}
         <p class="hint">{wearing.length
           ? format('{0} has on: {1}.', pet.name ?? '', list.format(wearing.map(id => lookName(byId.get(id)!.label))))
-          : join(t('Pick items to try them on together. Nothing is bought until you say so.'), !!shop && !shop.free && t('Pay with Rays or ORN.'))}</p>
+          : t('Pick items to try them on together. Nothing is bought until you say so.')}</p>
       {/each}
       {#if choosing && shop}
-        <div class="pay" role="radiogroup" aria-label={t('Pay with')}>
-          <button role="radio" aria-checked={payWith === 'rays'} onclick={() => method = 'rays'}>
-            <Ray size={18}/>
-            <span><b>{format('{0} Rays', numbers.format(cost))}</b><small class:off={blocked || !!short}>{blocked ? t('Can’t use Rays now')
-              : short ? format('{0} more needed', short) : format('{0} ready', numbers.format(shop.balance))}</small></span>
-          </button>
-          <button role="radio" aria-checked={payWith === 'orn'} onclick={() => method = 'orn'}>
-            <Mark size={18}/>
-            <span><b>{format('{0} ORN', numbers.format(cost))}</b><small class:off={!!ornOff}>{ornOff ? t('Not available')
-              : wallet?.name ? format('from {0}', wallet.name) : t('from this wallet')}</small></span>
-          </button>
+        <!-- The total on one hairline row, edge to edge: the Rays it takes, then the Rays you have for it. -->
+        <div class="total">
+          <Ray size={18}/>
+          <b>{format('{0} Rays', numbers.format(cost))}</b>
+          <small class:bad={blocked || !!short}>{blocked ? t('Can’t use Rays now')
+            : short ? format('{0} more needed', short) : format('{0} ready', numbers.format(shop.balance))}</small>
         </div>
-        {#if payWith === 'orn' && ornOff}<p class="hint" role="alert">{tr(ornOff)}</p>
-        {:else if payWith === 'rays' && blocked}<p class="hint" role="alert">{t('Your account can’t shop right now.')}</p>
-        {:else if payWith === 'rays' && short}
-          <p class="hint" role="alert">{join(format('You need {0} more ready Rays.', short), !ornOff && t('Or pay with ORN.'))}</p>
+        {#if blocked}<p class="hint" role="alert">{t('Your account can’t shop right now.')}</p>
+        {:else if short}<p class="hint" role="alert">{format('You need {0} more ready Rays.', short)}</p>
         {/if}
       {/if}
       {#if issue}<p class="hint" role="alert">{tr(issue)}</p>{/if}
       <div class="buttons">
         {#if changes.length}
           <button class="action primary" disabled={locked} onclick={confirm}>{label}</button>
-          <button class="action" onclick={() => { trying = {}; method = null; }}>{t('Reset')}</button>
+          <button class="action" onclick={() => trying = {}}>{t('Reset')}</button>
         {:else}
           <button class="action primary" onclick={done}>{t('Done')}</button>
         {/if}
       </div>
-      {#if choosing && payWith === 'orn' && !ornOff}<small>{t('Plus the network fee. Rays you earn are the better deal.')}</small>
-      {:else if choosing && !short && !blocked}<small>{format('{0} Rays left after. Items are yours for good.', numbers.format((shop?.balance ?? 0) - cost))}</small>{/if}
+      {#if choosing && !short && !blocked}<small>{format('{0} Rays left after. Items are yours for good.', numbers.format((shop?.balance ?? 0) - cost))}</small>{/if}
     </div>
   </aside>
 </div>
-
-{#if paying}
-  {@const plan = paying}
-  <ShopPay items={plan.items} payer={() => wallet} close={() => { if (paying === plan) paying = undefined; }} done={order => paid(order, plan)}/>
-{/if}
 
 <style>
   .dress { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
@@ -257,19 +215,15 @@
   .done { color: var(--accent); }
   .buttons { display: flex; gap: 8px; margin-top: 4px; }
   .buttons .primary { flex: 1; min-width: 0; min-height: 38px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .checkout small { text-align: center; color: var(--dim); font-size: 11.5px; }
-  /* Pay with: two halves split by a hairline, the chosen one underlined like a tab. */
-  .pay { display: grid; grid-template-columns: 1fr 1fr; margin: 6px calc(var(--gutter) * -1) 0; border-block: 1px solid var(--divider); }
-  .dress:not(.wide) .pay { margin-inline: -8px -16px; }
-  .pay button { display: flex; align-items: center; gap: 9px; padding: 11px 14px 11px var(--gutter); text-align: left; color: var(--quiet); min-width: 0;
-    box-shadow: inset 0 -2px 0 transparent; }
-  .pay button + button { border-left: 1px solid var(--divider); }
-  .pay button:hover { background: color-mix(in oklab, var(--surface) 55%, transparent); }
-  .pay button[aria-checked=true] { color: var(--ink); background: color-mix(in oklab, var(--accent) 7%, transparent); box-shadow: inset 0 -2px 0 var(--accent); }
-  .pay span { display: grid; min-width: 0; }
-  .pay b { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .pay small { font-size: 11.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
-  .pay small.off { color: var(--quiet); opacity: .75; }
+  .checkout > small { text-align: center; color: var(--dim); font-size: 11.5px; }
+  /* The total: a hairline above and below, edge to edge; the Rays you have sit at its far end. */
+  .total { display: flex; align-items: center; gap: 9px; margin: 6px calc(var(--gutter) * -1) 0; padding: 12px var(--gutter);
+    border-block: 1px solid var(--divider); background: radial-gradient(ellipse 60% 170% at 0 0, #ffbd5010, transparent); }
+  .dress:not(.wide) .total { margin-inline: -8px -16px; padding-inline: 8px 16px; }
+  .total b { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .total small { flex: none; max-width: 55%; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .total small.bad { color: var(--danger, var(--bad, #e5675d)); }
   @media (max-width: 520px) {
     .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .cell { padding-left: 10px; }

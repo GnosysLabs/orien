@@ -543,6 +543,8 @@
   "Pending": "Beklemede",
   "Pending in your Bitcoin wallet until Bitcoin confirms it, usually within the hour": "Bitcoin onaylayana kadar Bitcoin cüzdanınızda beklemede kalır, genellikle bir saat içinde",
   "People": "Kişiler",
+  "Latest": "En yeni",
+  "For you": "Sana özel",
   "People you block can't message you, and you don't see each other's profiles, posts or listings. Unblock someone to see them again.": "Engellediğiniz kişiler size mesaj gönderemez ve birbirinizin profilini, gönderilerini veya ilanlarını göremezsiniz. Birini tekrar görmek için engelini kaldırın.",
   "People you've talked with": "Konuştuğunuz kişiler",
   "Philippine peso": "Filipin pesosu",
@@ -2933,8 +2935,8 @@
       "{0} sa"
     ],
     [
-      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
-      "Herkes için Kişiler'in en üstünde kalır. Orien genelinde aynı anda en fazla {0} gönderi."
+      "^It stays on top of Latest for everyone\\. (\\d+) at a time across Orien\\.$",
+      "Herkes için En yeni sekmesinin en üstünde kalır. Orien genelinde aynı anda en fazla {0} gönderi."
     ],
     [
       "^(\\d+) of (\\d+) spots open$",
@@ -4109,5 +4111,9 @@
   "You need more settled Rays to shout.": "Megafon için daha fazla kullanılabilir Rays gerekiyor.",
   "You can only shout your own messages.": "Megafonu yalnızca kendi mesajların için kullanabilirsin.",
   "That message is gone.": "Bu mesaj artık yok.",
-  "Shout isn't open on Orien Network yet.": "Megafon Orien Network'te henüz açık değil."
+  "Shout isn't open on Orien Network yet.": "Megafon Orien Network'te henüz açık değil.",
+  "Stickers": "Çıkartmalar",
+  "Sent a sticker": "Bir çıkartma gönderdi",
+  "Adopt an Orien to send stickers.": "Çıkartma göndermek için bir Orien sahiplenin.",
+  "Get the Orien sticker pack in the Rays shop.": "Orien çıkartma paketini Rays mağazasından alın."
 }

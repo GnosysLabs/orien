@@ -1,4 +1,7 @@
 <script lang="ts">
+  import Pickaxe from '@lucide/svelte/icons/pickaxe';
+  import Clock from '@lucide/svelte/icons/clock';
+  import Mark from '../../components/Mark.svelte';
   import Ray from '../../components/Ray.svelte';
   import Store from '@lucide/svelte/icons/store';
   import Trophy from '@lucide/svelte/icons/trophy';
@@ -40,7 +43,12 @@
     </button>
     <People person={you} counts={you.social}/>
     {#if you.stats}
-      <p>#{you.stats.rank} miner · {units(you.stats.mined)} ORN {you.stats.streak ? ' · ' + you.stats.streak + 'h streak' : ''}</p>
+      {@const mined = Number(you.stats.mined || 0) / 1e9}
+      <div class="chip-row stats">
+        <span class="ui-chip" title="#{you.stats.rank} miner"><Pickaxe size={12}/><b>#{you.stats.rank}</b><span class="word">miner</span></span>
+        <span class="ui-chip" title="{units(you.stats.mined)} ORN"><Mark size={12}/><b>{mined.toLocaleString(undefined, { notation: 'compact', maximumFractionDigits: mined < 1000 ? 0 : 1 })}</b><span class="word">ORN</span></span>
+        {#if you.stats.streak}<span class="ui-chip" title="{you.stats.streak}h streak"><Clock size={12}/><b>{you.stats.streak}h</b><span class="word">streak</span></span>{/if}
+      </div>
     {/if}
     {#if !you.verified}<button class="action tiny" onclick={() => f.dialog = {kind:'join'}}>{t('Link a wallet')}</button>{/if}
   {:else}
@@ -117,6 +125,12 @@
 <style>
   progress { height: 6px; accent-color: #db9a3c; }
   .streak { margin-top: 9px; }
+  .stats { margin: 0 0 6px; }
+  /* One row always, at every column width: compact figures, and the words
+     drop out (the glyphs say what each is) when the column gets narrow. */
+  .stats { flex-wrap: nowrap; container-type: inline-size; }
+  .stats .ui-chip { flex: 0 1 auto; min-height: 30px; padding: 5px 10px; gap: 4px; color: var(--dim); white-space: nowrap; }
+  @container (max-width: 270px) { .stats .word { display: none; } }
   .spend { margin-top: 13px; gap: 6px; justify-content: center; }
   .spend .action { gap: 6px; }
   i { width: 8px; height: 8px; border-radius: 50%; background: var(--selected); }
