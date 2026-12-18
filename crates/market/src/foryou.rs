@@ -323,11 +323,39 @@ fn rank(candidates: &mut Vec<Candidate>, at: i64) {
             candidates.insert(slot, c);
         }
     }
+    spread(candidates);
+}
+
+/// How many places apart one author's posts must be, where anyone else is
+/// left to fill the gap: never the same person twice in a row.
+const SPREAD: usize = 4;
+
+/// Keeps the order but moves an author's next post down until SPREAD
+/// others have come between, as long as other authors are left.
+fn spread(candidates: &mut Vec<Candidate>) {
+    let mut rest: Vec<Candidate> = std::mem::take(candidates);
+    while !rest.is_empty() {
+        let recent: Vec<i64> = candidates.iter().rev().take(SPREAD).map(|c| c.author).collect();
+        let i = rest.iter().position(|c| !recent.contains(&c.author)).unwrap_or(0);
+        candidates.push(rest.remove(i));
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_author_never_twice_in_a_row() {
+        let c = |id: i64, author: i64, score: f64| Candidate { id, author, created: 0, score, fresh: false };
+        // Seven posts by one person on top, then two others.
+        let mut list: Vec<Candidate> = (1..=7).map(|i| c(i, 1, 100.0 - i as f64)).chain([c(8, 2, 5.0), c(9, 3, 4.0)]).collect();
+        spread(&mut list);
+        let authors: Vec<i64> = list.iter().map(|c| c.author).collect();
+        assert_eq!(&authors[..3], &[1, 2, 3]);
+        assert!(authors.windows(2).take(2).all(|w| w[0] != w[1]));
+        assert_eq!(list.len(), 9);
+    }
 
     const AT: i64 = 1_800_000_000;
     const HOUR: i64 = 3600;
