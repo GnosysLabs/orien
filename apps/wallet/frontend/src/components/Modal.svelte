@@ -140,6 +140,11 @@
   footer :global(.action.primary:disabled) { opacity: .4; }
   footer :global(.action:not(.primary)) { border-color: transparent; background: none; color: var(--quiet); min-height: 40px; font-weight: 500; }
   footer :global(.action:not(.primary):enabled:hover) { color: var(--ink); background: var(--surface); }
+  /* A leave/forget/remove action: a filled pastel red button, not grey text.
+     --danger is pastel on dark themes; the text takes the page colour like primary. */
+  footer :global(.action.danger:not(.primary)) { min-height: 46px; font-weight: 600; color: var(--background); background: var(--danger, #ff9d9d); border-color: transparent; }
+  footer :global(.action.danger:not(.primary):enabled:hover) { color: var(--background); background: color-mix(in srgb, var(--danger, #ff9d9d) 86%, white); }
+  footer :global(.action.danger:not(.primary):disabled) { opacity: .45; }
   footer :global(.pair) { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .frame :global(:is(.field, input, textarea):focus-visible) { border-color: var(--accent); }
 

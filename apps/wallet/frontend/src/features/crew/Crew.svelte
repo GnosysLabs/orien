@@ -570,7 +570,6 @@
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .member { display: flex; align-items: center; gap: 10px; }
   .member b { flex: 1; font-size: 13.5px; font-weight: 550; }
-  .danger { background: #c9393d; color: white; }
   /* Desktop: Toast centres it on the whole window. Phone: it sits over the page. */
   :global(.phone) .problem { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); }
   .problem { margin: 0; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 10px; background: var(--panel); border: 1px solid var(--stroke); font-size: 13px; max-width: 90%; }
