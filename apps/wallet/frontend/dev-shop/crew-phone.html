@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Crew (phone harness)</title>
+<link rel="stylesheet" href="./theme.css">
+<link rel="stylesheet" href="./host-rules.css">
+<style>* { box-sizing: border-box; } html, body { height: 100%; margin: 0; background: var(--ground); color: var(--ink); font-family: -apple-system, system-ui, sans-serif; }
+/* ui/index.html sets all four from env(); host-rules.css only fakes top and bottom.
+   phone-crew.css pads with all four, so without these its padding would drop. */
+:root { --safe-right: 0px; --safe-left: 0px; }</style>
+</head>
+<body class="phone">
+<script type="module" src="./crew-main.ts"></script>
+</body>
+</html>

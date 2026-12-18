@@ -28,6 +28,9 @@
   // A crew link the 1.x app was asked to open: its invite, or the crew itself.
   let pending = $state(untrack(() => link));
   export function follow(next: { slug?: string; code?: string }) { pending = next; }
+  /** Back (the arrow, or Android's back): the leaderboard returns to the
+   *  crew page it opened over; anywhere else Crew closes. */
+  export function back() { if (!crew?.back()) close(); }
   $effect(() => {
     if (!crew || !pending) return;
     const next = pending;
@@ -45,7 +48,7 @@
 <div class="v1-shop phone-crew">
   <Crew bind:this={crew} {client} {viewer} {signIn} openChat={g => { if (current()) { close(); openChat?.(g); } }}>
     {#snippet menu()}
-      <button class="icon back" aria-label={t('Back')} title={t('Back')} onclick={close}><ArrowLeft size={21}/></button>
+      <button class="icon back" aria-label={t('Back')} title={t('Back')} onclick={back}><ArrowLeft size={21}/></button>
     {/snippet}
     {#snippet banner()}
       {#if group && openChat}

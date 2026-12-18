@@ -40,11 +40,12 @@
 .phone-crew .crew .center { min-height: 60vh; }
 .phone-crew .crew :is(.list, .ranked).labels { top: 56px; }
 
-/* Header: back, the title, then its tools, in one 56px row. */
+/* Header: back, the title, then its tools, in one 56px row that stays at the
+   top while the page scrolls under it. */
 .v1-addon-host .phone-crew .crew > header {
   position: sticky; top: 0; z-index: 3; margin: 0; background: var(--ground);
-  display: flex; flex-wrap: wrap; align-items: center; height: auto; min-height: 56px;
-  padding: 6px 8px 6px 4px; gap: 0 4px; white-space: nowrap;
+  display: flex; flex-wrap: nowrap; align-items: center; height: 56px; min-height: 56px;
+  padding: 6px 12px 6px 4px; gap: 0 4px; white-space: nowrap;
 }
 .phone-crew .crew > header :is(h1, .sep, .seats) { display: none; }
 .phone-crew .crew > header b { flex: 0 1 auto; min-width: 0; color: var(--ink); font-size: 17px; font-weight: 600; }
@@ -54,52 +55,32 @@
   display: inline-flex; align-items: center; justify-content: center;
 }
 .phone-crew .crew > header .action { min-height: 36px; height: 36px; padding: 0 12px; border-radius: 18px; font-size: 13px; }
-.phone-crew .crew > header .action.primary { min-height: 36px; height: 36px; margin-left: 4px; }
+/* On the leaderboard the back arrow returns to the crew, so it needs no
+   Leaderboard button of its own. */
+.phone-crew .crew > header .board.on { display: none; }
 
-/* In a crew the header has a second row: the leaderboard, this week's Rays and
-   the seats. Only the first row may stay at the top, so here the header's
-   items join the page's own grid (display: contents) and only those of the
-   first row stick; the second scrolls away with the page. Invite becomes an
-   icon, so the three tools have fixed places at the right. */
-.phone-crew .crew:has(> header .chip) {
-  display: grid; align-content: start;
-  grid-template-columns: 4px 12px 36px 8px minmax(0, 1fr) auto 16px;
-  grid-template-rows: 56px auto;
+/* In a crew: the page names the crew right under the bar, so the bar just
+   says Crew and keeps its four tools as icons at the right: leaderboard,
+   chat, settings, then Invite as a filled circle. */
+.phone-crew .crew > header:has(.name) > .name { display: none; }
+.phone-crew .crew > header:has(.name) > h1 {
+  display: block; flex: 0 1 auto; min-width: 0; padding-left: 4px; color: var(--ink); font-size: 17px; font-weight: 600;
 }
-.phone-crew .crew:has(> header .chip) > :not(header) { grid-column: 1 / -1; grid-row: 3; }
-.phone-crew .crew:has(> header .chip)::before {
-  content: ''; grid-column: 1 / -1; grid-row: 1; align-self: start; position: sticky; top: 0; z-index: 2;
-  height: 56px; background: var(--ground); border-bottom: 1px solid var(--line);
+.phone-crew .crew > header:has(.name) > h1 svg { display: none; }
+.phone-crew .crew > header:has(.name) > .board { order: 1; }
+.phone-crew .crew > header:has(.name) > .chat { order: 2; }
+.phone-crew .crew > header:has(.name) > .icon:not(.back, .chat) { order: 3; }
+.phone-crew .crew > header:has(.name) > .action.primary { order: 4; }
+.phone-crew .crew > header:has(.name) > :is(.board, .action.primary) {
+  width: 44px; min-width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; gap: 0; font-size: 0;
+  display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;
 }
-.v1-addon-host .phone-crew .crew > header:has(.chip) { display: contents; }
-.phone-crew .crew > header:has(.chip) > :is(.back, .name, .icon, .chat, .action.primary) {
-  grid-row: 1; align-self: start; position: sticky; top: 6px; z-index: 3; margin-top: 6px; height: 44px;
+.phone-crew .crew > header:has(.name) > .board { border: 0; background: none; color: var(--ink); }
+.phone-crew .crew > header:has(.name) > .board svg { width: 20px; height: 20px; }
+.phone-crew .crew > header:has(.name) > .action.primary {
+  margin-left: 2px; border: 4px solid transparent; background: var(--ink) padding-box; color: var(--ground);
 }
-.phone-crew .crew > header:has(.chip) > .back { grid-column: 2 / 4; }
-.phone-crew .crew > header:has(.chip) > .name {
-  grid-column: 4 / -1; display: flex; align-items: center; gap: 8px; margin-right: 140px; padding-left: 4px;
-  overflow: hidden; text-overflow: ellipsis;
-}
-.phone-crew .crew > header:has(.chip) > :is(.icon:not(.back), .action.primary) { grid-column: 4 / -1; justify-self: end; }
-.phone-crew .crew > header:has(.chip) > .drag { display: none; }
-.phone-crew .crew > header:has(.chip) > .action.primary {
-  width: 44px; min-width: 44px; min-height: 44px; margin-right: 8px; padding: 0; gap: 0; font-size: 0;
-  border: 4px solid transparent; border-radius: 50%; background: var(--ink) padding-box; color: var(--ground);
-}
-.phone-crew .crew > header:has(.chip) > .icon:not(.chat, .back) { margin-right: 52px; }
-.phone-crew .crew > header:has(.chip) > .chat { margin-right: 96px; }
-.phone-crew .crew > header:has(.chip) > :is(.action:not(.primary), .chip, .seats) { grid-row: 2; align-self: center; margin: 10px 0; }
-.phone-crew .crew > header:has(.chip) > .action:not(.primary) {
-  grid-column: 3; width: 36px; min-width: 36px; padding: 0; gap: 0; font-size: 0; border-radius: 50%;
-}
-.phone-crew .crew > header:has(.chip) > .chip {
-  grid-column: 5; justify-self: start; max-width: 100%; min-width: 0; height: 36px; padding: 0 10px; border-radius: 18px;
-  font-size: 12px; cursor: default; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.phone-crew .crew > header:has(.chip) > .seats { display: block; grid-column: 6; padding-left: 6px; font-size: 12px; white-space: nowrap; }
-.phone-crew .crew:has(> header .chip) > .body { border-top: 1px solid var(--line); }
-/* Finding a crew or the leaderboard: the title, and the leaderboard toggle at the right. */
-.phone-crew .crew > header:not(:has(.chip)) { padding-right: 12px; }
+.phone-crew .crew > header:has(.name) > .action.primary svg { width: 17px; height: 17px; }
 
 /* Finding a crew: the list, then "Start a crew". */
 .phone-crew .crew .body.find > main { padding-bottom: 8px; }
@@ -135,22 +116,29 @@
 
 .phone-crew .crew .stats em { border: 0; padding: 0; border-radius: 0; font-weight: 400; }
 
-/* Goals: the heading's three parts stack; each goal is its icon and text,
-   the bar under them, then the count and the reward on one line. */
+/* Goals: the heading's three parts stack; each goal is its icon and text
+   across the whole width, the bar under them, then the count and the reward
+   on one line. Rows are set too, or 2.0's narrow layout puts two things in
+   one cell. */
 .phone-crew .crew .goals .head { flex-direction: column; align-items: flex-start; gap: 4px; }
 .phone-crew .crew .goals .head h3 { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .phone-crew .crew .goal { grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px 14px; }
-.phone-crew .crew .goal > .what { grid-column: 2 / -1; }
-.phone-crew .crew .goal > .count { grid-column: 2; text-align: left; }
-.phone-crew .crew .goal > :is(.reward, .paid) { grid-column: 3; }
-
-/* Members: the member and this week's hours. */
-.phone-crew .crew .members .row { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
-.phone-crew .crew .members .row.labels span { white-space: nowrap; }
-.phone-crew .crew .members .hours .bar { width: 44px; flex: none; }
+.phone-crew .crew .goal > .glyph { grid-column: 1; grid-row: 1 / span 3; align-self: start; }
+.phone-crew .crew .goal > .what { grid-column: 2 / -1; grid-row: 1; }
+.phone-crew .crew .goal > :is(.bar, .track, .segs) { grid-column: 2 / -1; grid-row: 2; }
+.phone-crew .crew .goal > .count { grid-column: 2; grid-row: 3; text-align: left; }
+.phone-crew .crew .goal > :is(.reward, .paid) { grid-column: 3; grid-row: 3; }
 
 /* Dialogs (Invite, crew settings) clear the notch and home indicator. */
 .phone-crew .layer { padding: calc(var(--safe-top, 0px) + 12px) 12px calc(var(--safe-bottom, 0px) + 12px); }
 .phone-crew .crew .member { flex-wrap: wrap; }
 /* 1.x's own page header rule reaches the dialogs' headers too. */
 .v1-addon-host .phone-crew .layer header { height: auto; margin: 0; padding: 22px 14px 6px 26px; justify-content: flex-start; }
+
+/* Members: each on two lines (2.0's narrow layout), with the hours, ORN and
+   staked figures in fixed columns so they line up down the list, and the
+   hours level with the figures under their labels. */
+.phone-crew .crew .row.m { grid-template-columns: minmax(0, 1fr) 64px 92px; column-gap: 16px; align-items: start; }
+.phone-crew .crew .row.m > :is(.who, .now) { align-self: center; }
+.phone-crew .crew .row.m > .num::before { line-height: 16px; }
+.phone-crew .crew .row.m > .hours { margin-top: 16px; min-height: 20px; }

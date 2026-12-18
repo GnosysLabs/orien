@@ -99,7 +99,7 @@ export function openNexus(options: Omit<ComponentProps<typeof V1Nexus>, 'languag
   nexus = { host, app };
 }
 
-let crew: { host: HTMLElement; app: ReturnType<typeof mount> & { follow(link: CrewLink): void } } | undefined;
+let crew: { host: HTMLElement; app: ReturnType<typeof mount> & { follow(link: CrewLink): void; back(): void } } | undefined;
 export function closeCrew() {
   if (!crew) return;
   const { host, app } = crew;
@@ -187,7 +187,7 @@ export function back() {
   }
   if (crew) {
     const veils = crew.host.querySelectorAll<HTMLButtonElement>('.layer .veil');
-    if (veils.length) veils[veils.length - 1]?.click(); else closeCrew();
+    if (veils.length) veils[veils.length - 1]?.click(); else crew.app.back();
     return true;
   }
   const portrait = document.querySelector<HTMLDialogElement>('dialog[data-pet-portrait][open]');
