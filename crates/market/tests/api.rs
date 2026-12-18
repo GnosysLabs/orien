@@ -2617,3 +2617,65 @@ async fn nexus_boards_are_private_and_reject_stale_writes() {
     assert_eq!(current["board"]["tiles"], expanded["board"]["tiles"]);
     assert_eq!(current["board"]["fahrenheit"], true);
 }
+
+#[tokio::test]
+async fn orien_announcements_are_posted_by_announcers_and_read_by_everyone() {
+    use orien_market::push::check_once;
+    let market = Market::new();
+    let orien = sign_in_for_tests(&market.app, "spaceface");
+    let maya = sign_in_for_tests(&market.app, "Maya");
+
+    // Signed out, the channel reads empty.
+    let (status, body) = market.ask("GET", "/api/market/announcements", None, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body, json!({ "messages": [], "more": false, "can_post": false, "read": 0, "latest": null }));
+
+    // Only announcers post, edit and delete.
+    let news = json!({ "body": "Mainnet launches on Friday." });
+    assert_eq!(market.ask("POST", "/api/market/announcements", None, Some(news.clone())).await.0, StatusCode::UNAUTHORIZED);
+    let (status, body) = market.ask("POST", "/api/market/announcements", Some(&maya), Some(news.clone())).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    assert!(body["error"].as_str().unwrap().contains("only Orien"));
+
+    // Maya's phone hears of a new announcement, from the channel.
+    market.ask("POST", "/api/market/push/register", Some(&maya), Some(json!({ "token": "ab".repeat(32), "addresses": [] }))).await;
+    let (status, body) = market.ask("POST", "/api/market/announcements", Some(&orien), Some(news)).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let id = body["id"].as_i64().unwrap();
+    let notebook = Notebook::default();
+    assert_eq!(check_once(&market.app, &notebook).unwrap(), 1);
+    let payload: Value = serde_json::from_str(&notebook.0.lock().unwrap()[0].2).unwrap();
+    assert_eq!(payload["aps"]["alert"]["title"], "Orien Announcements");
+    assert_eq!(payload["aps"]["alert"]["body"], "Mainnet launches on Friday.");
+    assert_eq!((payload["kind"].as_str(), payload["announcement"].as_i64()), (Some("announcement"), Some(id)));
+
+    let path = format!("/api/market/announcements/{id}");
+    assert_eq!(market.ask("PUT", &path, Some(&maya), Some(json!({ "body": "mine" }))).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(market.ask("DELETE", &path, Some(&maya), None).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(market.ask("PUT", &path, Some(&orien), Some(json!({ "body": "Mainnet launches on Saturday." }))).await.0, StatusCode::OK);
+    let second = market.ask("POST", "/api/market/announcements", Some(&orien), Some(json!({ "body": "Wallet 2.0 is out." }))).await.1["id"].as_i64().unwrap();
+
+    // Signed out: everything to read, nothing unread, nothing to post.
+    let (_, body) = market.ask("GET", "/api/market/announcements", None, None).await;
+    assert_eq!(body["messages"][0], json!({ "id": id, "body": "Mainnet launches on Saturday.", "pictures": [], "created": body["messages"][0]["created"], "edited": true }));
+    assert_eq!((body["latest"].as_i64(), body["can_post"].as_bool()), (Some(second), Some(false)));
+    let (_, body) = market.ask("GET", "/api/market/announcements/summary", None, None).await;
+    assert_eq!((body["latest"]["id"].as_i64(), body["unread"].as_i64()), (Some(second), Some(0)));
+
+    // Maya reads the first; one left unread. Marking back changes nothing.
+    let (_, body) = market.ask("GET", "/api/market/announcements/summary", Some(&maya), None).await;
+    assert_eq!((body["unread"].as_i64(), body["can_post"].as_bool()), (Some(2), Some(false)));
+    let (_, body) = market.ask("POST", "/api/market/announcements/read", Some(&maya), Some(json!({ "upto": id }))).await;
+    assert_eq!(body["read"], id);
+    let (_, body) = market.ask("POST", "/api/market/announcements/read", Some(&maya), Some(json!({ "upto": 0 }))).await;
+    assert_eq!(body["read"], id);
+    assert_eq!(market.ask("GET", "/api/market/announcements/summary", Some(&maya), None).await.1["unread"], 1);
+    assert_eq!(market.ask("GET", "/api/market/announcements", Some(&maya), None).await.1["read"], id);
+    assert_eq!(market.ask("POST", "/api/market/announcements/read", None, Some(json!({ "upto": id }))).await.0, StatusCode::UNAUTHORIZED);
+    let (_, body) = market.ask("GET", "/api/market/announcements", Some(&orien), None).await;
+    assert_eq!(body["can_post"], true);
+
+    assert_eq!(market.ask("DELETE", &path, Some(&orien), None).await.0, StatusCode::OK);
+    assert_eq!(market.ask("DELETE", &path, Some(&orien), None).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(market.ask("GET", "/api/market/announcements/summary", Some(&maya), None).await.1["unread"], 1);
+}

@@ -1014,5 +1014,10 @@
   "Paid when the week ends": "Выплата в конце недели",
   "{0} validators": "Валидаторов: {0}",
   "1 validator": "1 валидатор",
-  "Your Rays this week": "Ваши Rays за неделю"
+  "Your Rays this week": "Ваши Rays за неделю",
+  "Orien Announcements": "Объявления Orien",
+  "Only Orien can post here.": "Публиковать здесь может только Orien.",
+  "Announce to everyone": "Объявить всем",
+  "No announcements yet.": "Объявлений пока нет.",
+  "Channel": "Канал"
 }

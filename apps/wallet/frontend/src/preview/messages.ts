@@ -4,7 +4,7 @@ import { squareGif, tallGif } from './gif.ts';
 import type { PetMessage, PetState } from '../services/pets.ts';
 import { outfitNow } from './wardrobe.ts';
 import { sampleWorld } from './world.ts';
-import { chatKey, type Action, type Chat, type Envelope, type Group, type Result, type Wheel, type Inbox, type Message, type Messenger, type Person, type Thread } from '../services/messages.ts';
+import { chatKey, type Action, type Announcement, type Announcements, type Chat, type Envelope, type Group, type Result, type Wheel, type Inbox, type Message, type Messenger, type Person, type Thread } from '../services/messages.ts';
 
 // Entirely in memory. The preview has no native messaging commands or network access.
 export function sampleMessenger(): Messenger & { sharePost(post: Post, body: string): number } {
@@ -100,6 +100,23 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     if (p) { p.last = petLog.at(-1) ?? null; p.unread = false; p.outfit = outfitNow(); }
     inbox.pet = p && { name: p.name, seed: p.seed, stage: p.stage, mood: p.mood, last: p.last, unread: false, outfit: p.outfit };
   }
+  // Orien Announcements. ?announcer=1 previews it as someone who can post.
+  const announcer = typeof location !== 'undefined' && new URLSearchParams(location.search).has('announcer');
+  const announced = (minutes: number, body: string, pictures: string[] = [], edited = false): Announcement =>
+    ({ id: ++next, body, pictures, created: now - minutes * 60, edited });
+  const news: Announcements = { can_post: announcer, more: false, read: 0, latest: 0, messages: [
+    announced(8 * 1440 + 200, 'Welcome to Orien Announcements. News about Orien Network, Orien Wallet and the Orienverse lands here first, straight from the team.'),
+    announced(3 * 1440 + 75, 'Wallet 2.0 is out for Mac. Update from Settings, or download it from https://orien.network/wallet/', [], true),
+    announced(1440 + 30, 'This week’s Rays leaderboard is up. Congratulations to every crew that met its goal!', ['sample-1']),
+    announced(42, 'Validators: checkpoint 1,200 brings the new reach check. Open port 7101 to everyone before Friday. Details at https://orien.network/docs/validators'),
+  ] };
+  const settle = () => {
+    news.latest = news.messages.at(-1)?.id ?? 0;
+    news.read ||= news.messages.at(-2)?.id ?? 0;
+    const latest = news.messages.at(-1) ?? null;
+    inbox.announcements = { latest, unread: news.messages.filter(m => m.id > news.read).length, can_post: news.can_post };
+  };
+  settle();
   const threads = new Map<string, Thread>([['room', room]]);
   function direct(person: Person, messages: Message[], unread = false) {
     const last = messages[messages.length - 1] ?? null;
@@ -332,6 +349,28 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       case 'petforget':
         pet.pet!.facts = a.id ? pet.pet!.facts.filter(f => f.id !== a.id) : [];
         return pet;
+      case 'announcements': {
+        const page = a.before ? news.messages.filter(m => m.id < a.before!) : news.messages;
+        return { ...news, messages: page.slice(-50), more: page.length > 50 };
+      }
+      case 'announce': {
+        if (!news.can_post) throw 'refused';
+        const post = announced(0, a.body, a.pictures ?? []);
+        post.created = Math.floor(Date.now() / 1000);
+        news.messages.push(post);
+        news.read = post.id;
+        settle();
+        return { id: post.id };
+      }
+      case 'announceedit': case 'announceremove': {
+        const post = news.messages.find(m => m.id === a.id);
+        if (!news.can_post || !post) throw 'not-found';
+        if (a.kind === 'announceedit') Object.assign(post, { body: a.body, edited: true });
+        else news.messages = news.messages.filter(m => m !== post);
+        settle();
+        break;
+      }
+      case 'announceread': news.read = Math.max(news.read, a.upto); settle(); break;
       case 'spin': {
         if (!wheel.can_spin) throw 'refused';
         const slot = wheel.spins_left--;

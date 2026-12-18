@@ -1014,5 +1014,10 @@
   "Paid when the week ends": "本周结束时发放",
   "{0} validators": "{0} 个验证节点",
   "1 validator": "1 个验证节点",
-  "Your Rays this week": "你本周的 Rays"
+  "Your Rays this week": "你本周的 Rays",
+  "Orien Announcements": "Orien 公告",
+  "Only Orien can post here.": "只有 Orien 可以在这里发布。",
+  "Announce to everyone": "向所有人发布公告",
+  "No announcements yet.": "暂无公告。",
+  "Channel": "频道"
 }

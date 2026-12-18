@@ -1,5 +1,6 @@
 <script lang="ts">
   import Users from '@lucide/svelte/icons/users-round';
+  import Megaphone from '@lucide/svelte/icons/megaphone';
   import type { Messenger } from '../../services/messages.ts';
   import { useRobot } from '../../services/robots.ts';
   import Mark from '../../components/Mark.svelte';
@@ -31,9 +32,10 @@
 
 {#snippet bot()}<img src={robot(name)} alt=""/>{/snippet}
 {#snippet face()}
-  <span class="face" aria-hidden="true" style:width={size + 'px'} style:height={size + 'px'} class:room={kind === 'room'}
+  <span class="face" aria-hidden="true" style:width={size + 'px'} style:height={size + 'px'} class:room={kind === 'room' || kind === 'announcements'}
     class:pet={kind === 'pet' || !!pet}>
     {#if kind === 'room'}<Mark size={size * 0.58}/>
+    {:else if kind === 'announcements'}<Megaphone size={size * 0.5}/>
     {:else if pet}<PetAvatar {pet} {size} {name}/>
     {:else if kind === 'pet'}<Orien size={size * 120 / 150} egg="still"/>
     {:else if kind === 'group'}<Users size={size * 0.49}/>
