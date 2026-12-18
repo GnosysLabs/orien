@@ -375,7 +375,11 @@ impl Store {
                  active INTEGER NOT NULL, newcomers INTEGER NOT NULL, retained_four INTEGER,
                  quiet_hours INTEGER NOT NULL, covered INTEGER NOT NULL, largest_share REAL,
                  growth INTEGER NOT NULL, PRIMARY KEY (crew, week)
-             );",
+             );
+             -- Existing Crew members get history too. Preserve read receipts
+             -- and leave the join boundary of private group chats intact.
+             UPDATE group_members SET since = 0
+             WHERE since > 0 AND grp IN (SELECT grp FROM crews WHERE grp IS NOT NULL);",
         )?;
         Ok(())
     }
@@ -790,7 +794,22 @@ impl Store {
             .collect::<rusqlite::Result<_>>()?;
         let mut out = HashMap::new();
         for (account, joined) in members {
-            let from = start.max(joined) as i64;
+            if joined >= end {
+                continue;
+            }
+            // The epoch timestamp belongs to the network, not the member.
+            // A mid-hour joiner's first stake can already be recorded in the
+            // epoch that began before they joined. Include that reading only
+            // when it exists for this member, never an older one.
+            let mut from = start.max(joined);
+            if joined > start {
+                from = self.db.query_row(
+                    "SELECT time FROM crew_stake_epochs e WHERE e.epoch = (
+                         SELECT epoch FROM crew_stake_epochs WHERE time >= ?1 AND time <= ?2 ORDER BY time DESC, epoch DESC LIMIT 1
+                     ) AND EXISTS (SELECT 1 FROM crew_stakes s WHERE s.account = ?3 AND s.epoch = e.epoch)",
+                    params![start, joined, account], |r| r.get(0),
+                ).optional()?.unwrap_or(joined);
+            }
             let reads: i64 = self.db.query_row("SELECT COUNT(*) FROM crew_stake_epochs WHERE time >= ?1 AND time < ?2", params![from, end as i64], |r| r.get(0))?;
             if reads == 0 {
                 continue;
@@ -1566,7 +1585,18 @@ mod tests {
         let link = store.crew_page(maya, "https://orien.network", NOW).unwrap()["link"].as_str().unwrap().to_string();
         assert!(link.starts_with("https://orien.network/c/night-owls?i="), "{link}");
         assert!(store.crew_join(maya, Join::Link(&link), None, NOW).is_err(), "not one's own link");
+        let group = store.crew_of(maya).unwrap().unwrap().group.unwrap();
+        let (before, _) = store.group_send(group, maya, "Welcome, night owls!", None, &[], None).unwrap();
         assert_eq!(store.crew_join(sam, Join::Link(&link), None, NOW).unwrap(), owls);
+        let sees_history = || store.group_page(group, sam, None, false).unwrap()["messages"].as_array().unwrap().iter().any(|m| m["id"] == before);
+        assert!(sees_history());
+        // Simulate a member who joined before Crew chats shared their history.
+        store.db.execute("UPDATE group_members SET since=?1 WHERE grp=?2 AND account=?3", params![before, group, sam]).unwrap();
+        assert!(!sees_history());
+        store.create_crew_tables().unwrap();
+        assert!(sees_history());
+        assert_eq!(store.db.query_row("SELECT read FROM group_members WHERE grp=?1 AND account=?2", params![group, sam], |r| r.get::<_, i64>(0)).unwrap(), before);
+        store.group_send(group, sam, "Thanks!", None, &[], Some(before)).unwrap();
         let page = store.crew_page(sam, "https://orien.network", NOW).unwrap();
         let group = page["crew"]["group"].as_i64().unwrap();
         assert_eq!(store.group_page(group, sam, None, true).unwrap()["members"].as_array().unwrap().len(), 2);
@@ -1869,15 +1899,35 @@ mod tests {
         let store = Store::in_memory().unwrap();
         let maya = person(&store, "Maya", 1);
         let crew = store.crew_start(maya, "Night Owls", "", "moon", true, NOW - DAY).unwrap();
-        let sam = person(&store, "Sam", 2);
-        let stakes = || crate::explorer::Stakes { epoch: NOW / HOUR, by_wallet: vec![(wallet(2), vec![("aa".repeat(32), 500 * ORN)])] };
-        store.track_crew_stakes(&stakes(), NOW).unwrap();
-        store.crew_join(sam, Join::Public("night-owls"), None, NOW + 60).unwrap();
-        store.track_crew_stakes(&stakes(), NOW + 120).unwrap();
-        let rows = store.crew_member_rows(crew, None, NOW + 120).unwrap();
-        let sam_row = rows.iter().find(|m| m["id"] == sam).unwrap();
-        assert_eq!(sam_row["validators"], 1);
-        assert_eq!(store.crew_summary(crew, NOW + 120).unwrap()["validators"], 1);
+        let stakes = |epoch| crate::explorer::Stakes {
+            epoch,
+            by_wallet: vec![
+                (wallet(1), vec![("a".into(), 21_000 * ORN), ("b".into(), 10_000 * ORN)]),
+                (wallet(2), vec![("b".into(), 20_000 * ORN)]),
+                (wallet(3), vec![("a".into(), 10_000 * ORN)]),
+                (wallet(4), vec![("b".into(), 3_507 * ORN)]),
+            ],
+        };
+        store.track_crew_stakes(&stakes(1), NOW).unwrap();
+        for (n, name) in [(2, "Sam"), (3, "Ana"), (4, "Joe")] {
+            store.crew_join(person(&store, name, n), Join::Public("night-owls"), None, NOW + 60).unwrap();
+        }
+        let before = store.crew_goals_now(crew, NOW + 60).unwrap();
+        assert_eq!(before[4]["holders"], 1);
+        assert_eq!(before[5]["balanced"], false);
+        store.track_crew_stakes(&stakes(1), NOW + 120).unwrap();
+        for at in [NOW + 120, NOW + HOUR] {
+            if at == NOW + HOUR {
+                store.track_crew_stakes(&stakes(2), at).unwrap();
+            }
+            let page = store.crew_page(maya, "", at).unwrap();
+            assert_eq!(page["crew"]["staked"], "64507");
+            assert_eq!(page["goals"][4]["done"], 64_507);
+            assert_eq!(page["goals"][4]["holders"], 4);
+            assert_eq!(page["goals"][5]["balanced"], true);
+            assert_eq!(page["goals"][5]["split"], json!([51.9, 48.1]));
+            assert!(page["goals"][4]["met"].is_null());
+        }
     }
 
     #[test]

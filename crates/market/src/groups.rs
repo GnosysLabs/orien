@@ -50,7 +50,7 @@ impl Store {
                  admin INTEGER NOT NULL DEFAULT 0,
                  joined INTEGER NOT NULL,
                  -- The newest message they have read, and the newest one there
-                 -- was when they joined: they see only what came after.
+                 -- was when they joined. Crews share history (since = 0).
                  read INTEGER NOT NULL DEFAULT 0,
                  since INTEGER NOT NULL DEFAULT 0,
                  PRIMARY KEY (grp, account)
@@ -318,11 +318,11 @@ impl Store {
         Ok(group)
     }
 
-    /// Someone joined the crew: they see its chat from now on.
+    /// Share the entire Crew history without marking old messages unread.
     pub(crate) fn crew_group_join(&self, group: i64, account: i64, at: u64) -> Result<()> {
         let last = self.group_last_id(group)?;
         self.db.execute(
-            "INSERT OR IGNORE INTO group_members (grp, account, admin, joined, read, since) VALUES (?1, ?2, 0, ?3, ?4, ?4)",
+            "INSERT OR IGNORE INTO group_members (grp, account, admin, joined, read) VALUES (?1, ?2, 0, ?3, ?4)",
             params![group, account, at as i64, last],
         )?;
         Ok(())
