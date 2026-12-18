@@ -79,6 +79,11 @@ pub struct Tokenomics {
     /// Every account the network knows, for the explorer to ask about.
     #[serde(skip)]
     pub ids: Vec<AccountId>,
+    /// Each wallet with anything staked, and what is behind which
+    /// validator (its operator's account; a wallet's own validator is
+    /// itself), for crews' staking goals.
+    #[serde(skip)]
+    pub backing: Vec<(AccountId, Vec<(AccountId, u64)>)>,
 }
 
 /// The tokenomics of `state`, the state at the start of `epoch`, on a
@@ -160,6 +165,19 @@ pub fn of(state: &State, epoch: u64, start_time: u64, cap: u64, now: u64) -> Tok
         top100: share(100),
         buckets,
         ids: wallets.iter().map(|(id, _, _)| *id).collect(),
+        backing: wallets
+            .iter()
+            .filter(|(_, _, staked)| *staked > 0)
+            .map(|(id, _, _)| {
+                let own = state.account(id).map_or(0, |a| a.staked);
+                let mut behind: Vec<(AccountId, u64)> =
+                    state.delegations(id).map(|record| record.behind.iter().filter(|(_, amount)| *amount > 0).copied().collect()).unwrap_or_default();
+                if own > 0 {
+                    behind.push((*id, own));
+                }
+                (*id, behind)
+            })
+            .collect(),
         top: wallets
             .iter()
             .take(TOP)

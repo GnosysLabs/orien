@@ -705,6 +705,15 @@ pub struct Mined {
     pub by_epoch: BTreeMap<u64, Vec<(String, u64)>>,
     /// When each checkpoint was made, in seconds since 1970.
     pub times: BTreeMap<u64, u64>,
+    /// What each staking wallet had behind which validator (by operator)
+    /// at the start of an epoch, when a snapshot was at hand.
+    pub stakes: Option<Stakes>,
+}
+
+/// Stake at the start of `epoch`, by wallet: (validator, amount) pairs.
+pub struct Stakes {
+    pub epoch: u64,
+    pub by_wallet: Vec<(String, Vec<(String, u64)>)>,
 }
 
 impl Explorer {
@@ -730,7 +739,15 @@ impl Explorer {
                 (*epoch, paid)
             })
             .collect();
-        Some(Mined { since: earned.since?, upto: earned.upto?, by_epoch, times })
+        let stakes = payments.tokenomics().ok().map(|t| Stakes {
+            epoch: t.epoch,
+            by_wallet: t
+                .backing
+                .iter()
+                .map(|(id, behind)| (hex::encode(id.as_bytes()), behind.iter().map(|(v, amount)| (hex::encode(v.as_bytes()), *amount)).collect()))
+                .collect(),
+        });
+        Some(Mined { since: earned.since?, upto: earned.upto?, by_epoch, times, stakes })
     }
 }
 

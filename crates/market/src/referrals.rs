@@ -783,6 +783,7 @@ mod tests {
             upto: hours + 1,
             by_epoch,
             times,
+            stakes: None,
         }
     }
 

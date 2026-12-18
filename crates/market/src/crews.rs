@@ -65,6 +65,22 @@ pub const WEEKLY_CAP: i64 = 700 * RAY;
 pub const INVITER_RAYS: i64 = 50 * RAY;
 /// Members a crew needs before the goals other than recruiting count.
 const GOAL_MEMBERS: usize = 3;
+/// ORN's smallest units in one ORN.
+const ORN: u64 = 1_000_000_000;
+/// Stake held all week that counts: a member with this much is active,
+/// and a validator with this much behind it from the crew is backed.
+pub const STAKE_COUNTS: u64 = 100 * ORN;
+/// Hold the stake: this much per member, held all week, by at least
+/// `GOAL_MEMBERS` members holding `STAKE_COUNTS` or more.
+pub const STAKE_PER_MEMBER: u64 = 500 * ORN;
+/// Spread the stake: this many validators backed, none holding more than
+/// half of what the crew holds.
+pub const SPREAD_VALIDATORS: usize = 3;
+/// Stake more: this much new stake per member, in by the last three days
+/// of the week and kept to its end, above the most each had staked in the
+/// week before (so unstaking and staking again adds nothing).
+pub const MORE_PER_MEMBER: u64 = 100 * ORN;
+const MORE_KEPT: u64 = 3 * DAY;
 /// Mining hours kept.
 const KEEP: u64 = 15 * DAY;
 /// Crews in the public list.
@@ -94,10 +110,13 @@ pub enum Goal {
     Together = 2,
     Clock = 3,
     FullHouse = 4,
+    StakeHold = 5,
+    StakeSpread = 6,
+    StakeMore = 7,
 }
 
 impl Goal {
-    pub const ALL: [Goal; 4] = [Goal::Recruit, Goal::Together, Goal::Clock, Goal::FullHouse];
+    pub const ALL: [Goal; 7] = [Goal::Recruit, Goal::Together, Goal::Clock, Goal::FullHouse, Goal::StakeHold, Goal::StakeSpread, Goal::StakeMore];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -105,6 +124,9 @@ impl Goal {
             Goal::Together => "together",
             Goal::Clock => "clock",
             Goal::FullHouse => "full_house",
+            Goal::StakeHold => "stake_hold",
+            Goal::StakeSpread => "stake_spread",
+            Goal::StakeMore => "stake_more",
         }
     }
 
@@ -114,6 +136,9 @@ impl Goal {
             Goal::Together => "Mine together",
             Goal::Clock => "Round the clock",
             Goal::FullHouse => "Full house",
+            Goal::StakeHold => "Hold the stake",
+            Goal::StakeSpread => "Spread the stake",
+            Goal::StakeMore => "Stake more",
         }
     }
 
@@ -124,6 +149,9 @@ impl Goal {
             Goal::Together => 40 * RAY,
             Goal::Clock => 20 * RAY,
             Goal::FullHouse => 30 * RAY,
+            Goal::StakeHold => 60 * RAY,
+            Goal::StakeSpread => 60 * RAY,
+            Goal::StakeMore => 60 * RAY,
         }
     }
 
@@ -328,7 +356,24 @@ impl Store {
                  at INTEGER NOT NULL,
                  PRIMARY KEY (account, kind, about)
              );
-             CREATE INDEX IF NOT EXISTS crew_rays_by_week ON crew_rays (account, week);",
+             CREATE INDEX IF NOT EXISTS crew_rays_by_week ON crew_rays (account, week);
+             -- Epoch starts whose stake was read, and when.
+             CREATE TABLE IF NOT EXISTS crew_stake_epochs (
+                 epoch INTEGER PRIMARY KEY,
+                 time INTEGER NOT NULL
+             );
+             CREATE INDEX IF NOT EXISTS crew_stake_epochs_by_time ON crew_stake_epochs (time);
+             -- Crew members' stake at each read, by validator (its operator's
+             -- address), from wallets they verified before anyone else.
+             -- A member missing from a read had nothing staked.
+             CREATE TABLE IF NOT EXISTS crew_stakes (
+                 account INTEGER NOT NULL,
+                 epoch INTEGER NOT NULL,
+                 validator TEXT NOT NULL,
+                 amount INTEGER NOT NULL,
+                 PRIMARY KEY (account, epoch, validator)
+             );
+             CREATE INDEX IF NOT EXISTS crew_stakes_by_epoch ON crew_stakes (epoch);",
         )?;
         Ok(())
     }
@@ -716,7 +761,119 @@ impl Store {
             tx.execute("DELETE FROM crew_epochs WHERE time < ?1", [floor as i64])?;
             tx.commit()?;
         }
+        if let Some(stakes) = &mined.stakes {
+            self.track_crew_stakes(stakes, at)?;
+        }
         self.crew_settle(at)
+    }
+
+    /// Notes what crew members have staked behind which validators, once
+    /// for each epoch start read.
+    fn track_crew_stakes(&self, stakes: &crate::explorer::Stakes, at: u64) -> Result<()> {
+        let known: bool = self.db.query_row("SELECT EXISTS(SELECT 1 FROM crew_stake_epochs WHERE epoch = ?1)", [stakes.epoch as i64], |r| r.get(0))?;
+        if known {
+            return Ok(());
+        }
+        let owners = self.crew_wallet_owners()?;
+        let members: std::collections::HashSet<i64> =
+            self.db.prepare("SELECT account FROM crew_members")?.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        let mut held: HashMap<(i64, &str), u64> = HashMap::new();
+        for (wallet, behind) in &stakes.by_wallet {
+            let Some(account) = owners.get(wallet).filter(|a| members.contains(a)) else { continue };
+            for (validator, amount) in behind {
+                *held.entry((*account, validator.as_str())).or_default() += amount;
+            }
+        }
+        let tx = self.db.unchecked_transaction()?;
+        tx.execute("INSERT INTO crew_stake_epochs (epoch, time) VALUES (?1, ?2)", params![stakes.epoch as i64, at as i64])?;
+        for ((account, validator), amount) in held {
+            tx.execute(
+                "INSERT INTO crew_stakes (account, epoch, validator, amount) VALUES (?1, ?2, ?3, ?4)",
+                params![account, stakes.epoch as i64, validator, amount.min(i64::MAX as u64) as i64],
+            )?;
+        }
+        let floor = at.saturating_sub(KEEP) as i64;
+        tx.execute("DELETE FROM crew_stakes WHERE epoch IN (SELECT epoch FROM crew_stake_epochs WHERE time < ?1)", [floor])?;
+        tx.execute("DELETE FROM crew_stake_epochs WHERE time < ?1", [floor])?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// What each member of `crew` has held behind each validator all week
+    /// `week` so far (since they joined, if later): the least seen at any
+    /// read, so coins staked late or moved out count for nothing.
+    fn crew_held(&self, crew: i64, week: i64, at: u64) -> Result<HashMap<i64, HashMap<String, u64>>> {
+        let start = crew_week_start(week);
+        let end = (start + WEEK).min(at + 1);
+        let members: Vec<(i64, u64)> = self
+            .db
+            .prepare("SELECT account, joined FROM crew_members WHERE crew = ?1")?
+            .query_map([crew], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? as u64)))?
+            .collect::<rusqlite::Result<_>>()?;
+        let mut out = HashMap::new();
+        for (account, joined) in members {
+            let from = start.max(joined) as i64;
+            let reads: i64 =
+                self.db.query_row("SELECT COUNT(*) FROM crew_stake_epochs WHERE time >= ?1 AND time < ?2", params![from, end as i64], |r| r.get(0))?;
+            if reads == 0 {
+                continue;
+            }
+            let mut query = self.db.prepare(
+                "SELECT s.validator, COUNT(*), MIN(s.amount) FROM crew_stakes s JOIN crew_stake_epochs e ON e.epoch = s.epoch
+                 WHERE s.account = ?1 AND e.time >= ?2 AND e.time < ?3 GROUP BY s.validator",
+            )?;
+            let rows = query.query_map(params![account, from, end as i64], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?)))?;
+            let mut behind = HashMap::new();
+            for row in rows {
+                let (validator, seen, least) = row?;
+                if seen == reads && least > 0 {
+                    behind.insert(validator, least as u64);
+                }
+            }
+            out.insert(account, behind);
+        }
+        Ok(out)
+    }
+
+    /// `account`'s whole stake at each read from `from` to `to`, oldest
+    /// first: (when, how much).
+    fn crew_stake_reads(&self, account: i64, from: u64, to: u64) -> Result<Vec<(u64, u64)>> {
+        let mut query = self.db.prepare(
+            "SELECT e.time, COALESCE((SELECT SUM(amount) FROM crew_stakes s WHERE s.account = ?1 AND s.epoch = e.epoch), 0)
+             FROM crew_stake_epochs e WHERE e.time >= ?2 AND e.time < ?3 ORDER BY e.time",
+        )?;
+        let rows = query.query_map(params![account, from as i64, to as i64], |r| Ok((r.get::<_, i64>(0)? as u64, r.get::<_, i64>(1)?.max(0) as u64)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// New stake `crew`'s members added in week `week`: for each, what they
+    /// kept staked through the week's last three days (so far, while it
+    /// runs) above the most they had staked from a week before it began
+    /// to their first read in it.
+    fn crew_stake_added(&self, crew: i64, week: i64, at: u64) -> Result<u64> {
+        let start = crew_week_start(week);
+        let end = start + WEEK;
+        let members: Vec<(i64, u64)> = self
+            .db
+            .prepare("SELECT account, joined FROM crew_members WHERE crew = ?1")?
+            .query_map([crew], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? as u64)))?
+            .collect::<rusqlite::Result<_>>()?;
+        let mut added = 0u64;
+        for (account, joined) in members {
+            let from = start.max(joined);
+            let reads = self.crew_stake_reads(account, start.saturating_sub(WEEK), end.min(at + 1))?;
+            let Some(first) = reads.iter().find(|(time, _)| *time >= from).map(|(time, _)| *time) else { continue };
+            let before = reads.iter().filter(|(time, _)| *time <= first).map(|(_, amount)| *amount).max().unwrap_or(0);
+            let late = end - MORE_KEPT;
+            let kept = if at >= late {
+                reads.iter().filter(|(time, _)| *time >= late.max(from)).map(|(_, amount)| *amount).min().unwrap_or(0)
+            } else {
+                // Before the last three days: what's staked now.
+                reads.last().map_or(0, |(_, amount)| *amount)
+            };
+            added += kept.saturating_sub(before);
+        }
+        Ok(added)
     }
 
     /// Counts new miners who finished, marks goals met this week and last,
@@ -894,6 +1051,42 @@ impl Store {
                 let current = (start..end).contains(&at);
                 Progress { done: if current { today } else { best }, target: members, met: enough && best >= members }
             }
+            // Staking goals look at the whole week, so they're met once it
+            // has ended: coins must stay staked to the last read.
+            Goal::StakeHold => {
+                let held = self.crew_held(crew, week, at)?;
+                let totals: Vec<u64> = held.values().map(|b| b.values().sum()).collect();
+                let total: u64 = totals.iter().sum();
+                let stakers = totals.iter().filter(|t| **t >= STAKE_COUNTS).count();
+                let target = STAKE_PER_MEMBER * members as u64;
+                Progress {
+                    done: (total / ORN) as i64,
+                    target: (target / ORN) as i64,
+                    met: at >= end && stakers >= GOAL_MEMBERS && total >= target,
+                }
+            }
+            Goal::StakeSpread => {
+                let mut by_validator: HashMap<String, u64> = HashMap::new();
+                for behind in self.crew_held(crew, week, at)?.into_values() {
+                    for (validator, amount) in behind {
+                        *by_validator.entry(validator).or_default() += amount;
+                    }
+                }
+                let total: u64 = by_validator.values().sum();
+                let backed = by_validator.values().filter(|a| **a >= STAKE_COUNTS).count();
+                let biggest = by_validator.values().copied().max().unwrap_or(0);
+                let spread = total > 0 && biggest * 2 <= total;
+                Progress {
+                    done: backed.min(SPREAD_VALIDATORS) as i64,
+                    target: SPREAD_VALIDATORS as i64,
+                    met: at >= end && enough && backed >= SPREAD_VALIDATORS && spread,
+                }
+            }
+            Goal::StakeMore => {
+                let added = self.crew_stake_added(crew, week, at)?;
+                let target = MORE_PER_MEMBER * members as u64;
+                Progress { done: (added / ORN) as i64, target: (target / ORN) as i64, met: at >= end && enough && added >= target }
+            }
         })
     }
 
@@ -951,10 +1144,15 @@ impl Store {
             )?
             .query_map(params![crew, start as i64, (start + WEEK) as i64], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? as u64, r.get(2)?)))?
             .collect::<rusqlite::Result<_>>()?;
+        // Active: mined a few hours, or, once the week is over, kept stake
+        // staked all of it.
+        let over = at >= start + WEEK;
+        let held = if over { self.crew_held(crew, week, at)? } else { HashMap::new() };
+        let staker = |account: i64| held.get(&account).is_some_and(|b| b.values().sum::<u64>() >= STAKE_COUNTS);
         for (goal, when) in met {
             let Some(goal) = Goal::from(goal) else { continue };
             for &(account, joined, hours) in &members {
-                if joined <= when && hours >= ACTIVE_HOURS {
+                if joined <= when && (hours >= ACTIVE_HOURS || staker(account)) {
                     self.crew_rays(account, Kind::CrewGoal, week * 10 + goal as i64, crew, week, goal.rays(), at)?;
                 }
             }
@@ -1001,12 +1199,15 @@ impl Store {
                     (SELECT COALESCE(SUM(amount), 0) FROM crew_hours h WHERE h.account = a.id AND h.time >= ?2 AND h.time >= m.joined),
                     EXISTS(SELECT 1 FROM crew_hours h WHERE h.account = a.id AND h.epoch = ?3),
                     (SELECT COUNT(*) FROM crew_recruits r WHERE r.inviter = a.id AND r.crew = ?1 AND r.status = 'counted'),
-                    (SELECT status FROM crew_recruits r WHERE r.account = a.id AND r.crew = ?1)
+                    (SELECT status FROM crew_recruits r WHERE r.account = a.id AND r.crew = ?1),
+                    (SELECT COALESCE(SUM(amount), 0) FROM crew_stakes s WHERE s.account = a.id AND s.epoch = ?4),
+                    (SELECT COUNT(*) FROM crew_stakes s WHERE s.account = a.id AND s.epoch = ?4)
              FROM crew_members m JOIN accounts a ON a.id = m.account JOIN crews c ON c.id = m.crew
              LEFT JOIN accounts i ON i.id = m.inviter
              WHERE m.crew = ?1 ORDER BY 8 DESC, m.joined",
         )?;
-        let rows = query.query_map(params![crew, start as i64, latest], |r| {
+        let staked_at: i64 = self.db.query_row("SELECT COALESCE(MAX(epoch), -1) FROM crew_stake_epochs", [], |r| r.get(0))?;
+        let rows = query.query_map(params![crew, start as i64, latest, staked_at], |r| {
             let id: i64 = r.get(0)?;
             Ok(json!({
                 "id": id,
@@ -1021,6 +1222,8 @@ impl Store {
                 "mining": r.get::<_, bool>(9)?,
                 "brought": r.get::<_, i64>(10)?,
                 "new_miner": r.get::<_, Option<String>>(11)?,
+                "staked": crate::store::orn(r.get::<_, i64>(12)?.max(0) as u64),
+                "validators": r.get::<_, i64>(13)?,
                 "you": Some(id) == viewer,
             }))
         })?;
@@ -1035,15 +1238,18 @@ impl Store {
     fn crew_summary(&self, crew: i64, at: u64) -> Result<Value> {
         let start = crew_week_start(crew_week(at));
         let latest: i64 = self.db.query_row("SELECT COALESCE(MAX(epoch), 0) FROM crew_epochs", [], |r| r.get(0))?;
+        let staked_at: i64 = self.db.query_row("SELECT COALESCE(MAX(epoch), -1) FROM crew_stake_epochs", [], |r| r.get(0))?;
         let found = self.db.query_row(
             "SELECT c.id, c.name, c.slug, c.motto, c.emblem, c.public, c.level, c.tag, c.colour, c.created, f.name,
                     (SELECT COUNT(*) FROM crew_members m WHERE m.crew = c.id),
                     (SELECT COUNT(*) FROM crew_hours h JOIN crew_members m ON m.account = h.account WHERE m.crew = c.id AND h.time >= ?2 AND h.time >= m.joined),
                     (SELECT COALESCE(SUM(h.amount), 0) FROM crew_hours h JOIN crew_members m ON m.account = h.account WHERE m.crew = c.id AND h.time >= ?2 AND h.time >= m.joined),
                     (SELECT COUNT(*) FROM crew_hours h JOIN crew_members m ON m.account = h.account WHERE m.crew = c.id AND h.epoch = ?3),
-                    (SELECT COUNT(*) FROM crew_recruits r WHERE r.crew = c.id AND r.status = 'counted')
+                    (SELECT COUNT(*) FROM crew_recruits r WHERE r.crew = c.id AND r.status = 'counted'),
+                    (SELECT COALESCE(SUM(s.amount), 0) FROM crew_stakes s JOIN crew_members m ON m.account = s.account WHERE m.crew = c.id AND s.epoch = ?4),
+                    (SELECT COUNT(DISTINCT s.validator) FROM crew_stakes s JOIN crew_members m ON m.account = s.account WHERE m.crew = c.id AND s.epoch = ?4)
              FROM crews c LEFT JOIN accounts f ON f.id = c.founder WHERE c.id = ?1",
-            params![crew, start as i64, latest],
+            params![crew, start as i64, latest, staked_at],
             |r| {
                 let level = r.get::<_, i64>(6)? as usize;
                 let members: i64 = r.get(11)?;
@@ -1069,6 +1275,8 @@ impl Store {
                     "mined": crate::store::orn(r.get::<_, i64>(13)? as u64),
                     "mining": r.get::<_, i64>(14)?,
                     "recruits": recruits,
+                    "staked": crate::store::orn(r.get::<_, i64>(16)?.max(0) as u64),
+                    "validators": r.get::<_, i64>(17)?,
                     "next_level": next,
                 }))
             },
@@ -1512,7 +1720,7 @@ mod tests {
                 (*epoch, list)
             })
             .collect();
-        Mined { since: first, upto: first + hours - 1, by_epoch, times }
+        Mined { since: first, upto: first + hours - 1, by_epoch, times, stakes: None }
     }
 
     fn crew_of_three(store: &Store) -> (i64, i64, i64, i64) {
@@ -1716,6 +1924,100 @@ mod tests {
         // Social Rays still have their whole day.
         assert_eq!(store.rays_status(maya, NOW, true).unwrap()["today"], 0.0);
         let _ = sam;
+    }
+
+    #[test]
+    fn staking_goals_need_stake_kept_all_week_spread_out_and_added() {
+        let store = Store::in_memory().unwrap();
+        let (crew, maya, sam, ana) = crew_of_three(&store);
+        let week = crew_week(NOW);
+        let monday = crew_week_start(week);
+        let (a, b, c) = ("aa".repeat(32), "bb".repeat(32), "cc".repeat(32));
+        // A read every hour of the week: Maya 500 behind A, Sam 700 behind B,
+        // Ana 300 behind C. On Wednesday Maya adds 300 behind B and keeps it.
+        // Sam stakes 1,000 more on Monday but takes it out on Thursday; Ana
+        // adds 500 on Saturday, too late to count.
+        let read = |t: u64| {
+            let mut maya_has = vec![(a.clone(), 500 * ORN)];
+            if t >= monday + 2 * DAY {
+                maya_has.push((b.clone(), 300 * ORN));
+            }
+            let sam_has = if (monday + HOUR..monday + 3 * DAY).contains(&t) { 1_700 } else { 700 };
+            let ana_has = if t >= monday + 5 * DAY { 800 } else { 300 };
+            crate::explorer::Stakes {
+                epoch: t / HOUR,
+                by_wallet: vec![
+                    (wallet(1), maya_has),
+                    (wallet(2), vec![(b.clone(), sam_has * ORN)]),
+                    (wallet(3), vec![(c.clone(), ana_has * ORN)]),
+                    (wallet(999), vec![(a.clone(), 9_999 * ORN)]),
+                ],
+            }
+        };
+        let saturday = monday + 5 * DAY + 12 * HOUR;
+        for h in 0..(5 * 24 + 12) {
+            store.track_crew_stakes(&read(monday + h * HOUR), monday + h * HOUR).unwrap();
+        }
+        store.crew_settle(saturday).unwrap();
+        let goals = store.crew_goals_now(crew, saturday).unwrap();
+        assert_eq!(goals[4]["goal"], "stake_hold");
+        assert_eq!(goals[4]["done"], 1_500, "500 + 700 + 300 held so far");
+        assert_eq!(goals[4]["target"], 1_500);
+        assert!(goals[4]["met"].is_null(), "only met once the week is over");
+        assert_eq!(goals[5]["done"], 3, "three validators backed");
+        assert_eq!(goals[6]["done"], 300, "Maya's 300; Sam took his out, Ana's came too late");
+        for h in (5 * 24 + 12)..(7 * 24) {
+            store.track_crew_stakes(&read(monday + h * HOUR), monday + h * HOUR).unwrap();
+        }
+        let next = monday + WEEK + HOUR;
+        store.crew_settle(next).unwrap();
+        let met: Vec<i64> = store
+            .db
+            .prepare("SELECT goal FROM crew_goals WHERE crew = ?1 AND week = ?2 ORDER BY goal")
+            .unwrap()
+            .query_map(params![crew, week], |r| r.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        assert_eq!(met, vec![5, 6, 7], "hold, spread and more: met at the week's end");
+        // Stakers who never mined are active members: each gets 3 × 60.
+        for who in [maya, sam, ana] {
+            let got: i64 = store
+                .db
+                .query_row("SELECT COALESCE(SUM(amount), 0) FROM crew_rays WHERE account = ?1 AND week = ?2", params![who, week], |r| r.get(0))
+                .unwrap();
+            assert_eq!(got, 180 * RAY);
+        }
+        let page = store.crew_member_rows(crew, None, next).unwrap();
+        let maya_row = page.iter().find(|m| m["id"] == maya).unwrap();
+        assert_eq!(maya_row["validators"], 2);
+    }
+
+    #[test]
+    fn one_validator_holding_most_of_the_stake_is_not_spread() {
+        let store = Store::in_memory().unwrap();
+        let (crew, _maya, _sam, _ana) = crew_of_three(&store);
+        let week = crew_week(NOW);
+        let monday = crew_week_start(week);
+        let (a, b, c) = ("aa".repeat(32), "bb".repeat(32), "cc".repeat(32));
+        for h in 0..(7 * 24) {
+            let t = monday + h * HOUR;
+            let stakes = crate::explorer::Stakes {
+                epoch: t / HOUR,
+                by_wallet: vec![
+                    (wallet(1), vec![(a.clone(), 5_000 * ORN)]),
+                    (wallet(2), vec![(b.clone(), 100 * ORN)]),
+                    (wallet(3), vec![(c.clone(), 100 * ORN)]),
+                ],
+            };
+            store.track_crew_stakes(&stakes, t).unwrap();
+        }
+        store.crew_settle(monday + WEEK + HOUR).unwrap();
+        let spread: bool = store
+            .db
+            .query_row("SELECT EXISTS(SELECT 1 FROM crew_goals WHERE crew = ?1 AND week = ?2 AND goal = 6)", params![crew, week], |r| r.get(0))
+            .unwrap();
+        assert!(!spread, "three validators, but one holds nearly all of it");
     }
 
     #[test]

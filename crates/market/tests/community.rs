@@ -35,7 +35,7 @@ fn mined() -> Mined {
     let midnight = 1_795_000_000 - (1_795_000_000 % 86_400);
     let hour = |h: u64| midnight + h * 3600;
     let times = BTreeMap::from([(10, hour(0)), (11, hour(1)), (12, hour(6)), (13, hour(7)), (14, hour(12))]);
-    Mined { since: 10, upto: 14, by_epoch, times }
+    Mined { since: 10, upto: 14, by_epoch, times, stakes: None }
 }
 
 #[test]
