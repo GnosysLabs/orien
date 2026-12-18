@@ -60,7 +60,7 @@
           {#if !m.mine}<Avatar name={m.author.name} file={m.author.picture} id={m.author.id} load={chat.picture} size={28}/>{/if}
           <div>
             <small><b>{m.mine ? t('You') : m.author.name}</b> {clock.format(new Date(m.created * 1000))}</small>
-            <p class="bubble" dir="auto">{m.kind === 'deleted' ? t('message removed') : m.kind === 'photo' ? t('Photo') : m.kind === 'gif' ? 'GIF' : m.body}</p>
+            <p class="bubble selectable" dir="auto">{m.kind === 'deleted' ? t('message removed') : m.kind === 'photo' ? t('Photo') : m.kind === 'gif' ? 'GIF' : m.body}</p>
           </div>
         </div>
       {/if}

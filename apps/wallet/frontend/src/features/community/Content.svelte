@@ -94,7 +94,7 @@
 {/if}
 
 <style>
-  p { white-space: pre-wrap; line-height: 1.55; margin: 8px 0 0; user-select: text; }
+  p { white-space: pre-wrap; line-height: 1.55; margin: 8px 0 0; user-select: text; -webkit-user-select: text; }
   p button { display: inline; text-align: left; max-width: 100%; overflow-wrap: anywhere; }
   .gif, iframe, .preview { display: block; width: 100%; margin-top: 10px; border-radius: 12px; border: 0; }
   /* Its own shape, the same as a lone photo (.photos.single in community.css). */

@@ -267,7 +267,7 @@
 
   .grid { flex: 1 1 auto; overflow-y: auto; min-height: 100px; display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; padding: 0; list-style: none; }
   .grid li { display: flex; align-items: baseline; gap: 9px; padding: 11px 14px; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-    font-size: 13.5px; color: var(--ink); border-bottom: 1px solid var(--divider); border-right: 1px solid var(--divider); user-select: text; }
+    font-size: 13.5px; color: var(--ink); border-bottom: 1px solid var(--divider); border-right: 1px solid var(--divider); user-select: text; -webkit-user-select: text; }
   .grid li:nth-child(4n) { border-right: 0; }
   .grid li:nth-last-child(-n + 4) { border-bottom: 0; }
   .grid li span { color: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; }

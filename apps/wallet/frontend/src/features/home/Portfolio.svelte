@@ -679,7 +679,7 @@
   .summary { display: grid; gap: 6px; padding: 14px; border-radius: 14px; border: 1px solid var(--stroke); }
   .back { justify-self: start; color: var(--dim); padding: 5px 0; }
   .actions button { flex: 1; }
-  code { user-select: text; overflow-wrap: anywhere; font-size: 13px; }
+  code { user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; font-size: 13px; }
   label:not(.option) { display: grid; gap: 8px; font-weight: 540; }
   .option input { accent-color: var(--accent); }
   [role="alert"] { color: var(--ink); }

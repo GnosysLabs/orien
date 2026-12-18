@@ -196,7 +196,7 @@
 {/if}
 
 <style>
-  .link-error { position: sticky; bottom: 0; background: var(--panel); padding: 12px; border: 1px solid var(--stroke); border-radius: 8px; overflow-wrap: anywhere; user-select: text; }
+  .link-error { position: sticky; bottom: 0; background: var(--panel); padding: 12px; border: 1px solid var(--stroke); border-radius: 8px; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
   .staking { height: 100%; display: grid; grid-template-rows: 50px minmax(0, 1fr); font-size: 13px; }
   header, h1 { display: flex; align-items: center; gap: 9px; }
   header { border-bottom: 1px solid var(--stroke); padding: 0 20px 0 var(--traffic, 26px); color: var(--dim); }

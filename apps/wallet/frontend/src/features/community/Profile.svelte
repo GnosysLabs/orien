@@ -84,7 +84,7 @@
         <button class="action" onclick={() => f.dialog = {kind:'blocked'}}>{t('Manage blocks')}</button>
       {/if}
     </div>
-    {#if p.bio}<p dir="auto">{p.bio}</p>{/if}
+    {#if p.bio}<p class="selectable" dir="auto">{p.bio}</p>{/if}
     {#if !mini && p.created}
       <small class="joined">Joined {new Date(p.created * 1000).toLocaleDateString(undefined,{month:'long', year:'numeric'})}</small>
     {/if}

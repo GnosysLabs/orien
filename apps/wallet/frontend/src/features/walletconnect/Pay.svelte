@@ -227,7 +227,7 @@
   button.pay { background:#439cff; color:#051427; }
   button:disabled { opacity:.5; }
   input { font-size:16px; }
-  code, pre { display:block; font:13px/1.5 monospace; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; }
+  code, pre { display:block; font:13px/1.5 monospace; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text;-webkit-user-select:text; }
   pre { padding:12px; border-radius:12px; background:var(--ground-deep); }
   iframe { width:100%; height:52vh; border:0; }
 </style>
