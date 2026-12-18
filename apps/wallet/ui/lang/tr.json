@@ -1165,6 +1165,10 @@
   "The payment didn't reach Solana in time. Nothing was paid.": "Ödeme Solana'ya zamanında ulaşmadı. Hiçbir şey ödenmedi.",
   "Not enough SOL to swap and pay Solana's fees.": "Takas etmek ve Solana ücretlerini ödemek için yeterli SOL yok.",
   "No USDC to swap.": "Takas edilecek USDC yok.",
+  "No USDT to swap.": "Takas edilecek USDT yok.",
+  "Jupiter can't pay Solana's fee for this swap. Add about 0.004 SOL to this wallet, or swap a larger amount.": "Jupiter bu takasın Solana ücretini ödeyemiyor. Bu cüzdana yaklaşık 0.004 SOL ekleyin ya da daha büyük bir miktar takas edin.",
+  "This wallet doesn't hold enough USDT for this swap.": "Bu cüzdanda bu takas için yeterli USDT yok.",
+  "This wallet doesn't hold enough USDC for this swap.": "Bu cüzdanda bu takas için yeterli USDC yok.",
   "Update Orien Wallet to Add": "Eklemek için Orien Wallet'ı güncelle",
   "Update Orien Wallet to Open": "Açmak için Orien Wallet'ı güncelle",
   "This app needs a newer Orien Wallet. Update Orien Wallet to open it.": "Bu uygulama daha yeni bir Orien Wallet gerektiriyor. Açmak için Orien Wallet'ı güncelle.",
@@ -2317,7 +2321,7 @@
       "SOL cüzdanınızdan {0} gönderin"
     ],
     [
-      "^Swap ([\\d.,]+ (?:SOL|USDC))$",
+      "^Swap ([\\d.,]+ (?:SOL|USDC|USDT))$",
       "{0} takas et"
     ],
     [
@@ -2533,7 +2537,7 @@
       "Ayrıca alıcının USDC hesabını açmak için {0} SOL."
     ],
     [
-      "^You can swap up to ([\\d.]+) (SOL|USDC)\\.$",
+      "^You can swap up to ([\\d.]+) (SOL|USDC|USDT)\\.$",
       "En fazla {0} {1} takas edebilirsin."
     ],
     [
@@ -3248,15 +3252,15 @@
       "note": "Adlar, Solana adresini profiline bağlamış herkes için çalışır."
     },
     "sol-swap": {
-      "title": "SOL ve USDC takası",
+      "title": "SOL, USDC ve USDT takası",
       "steps": [
-        "Ana Sayfa'da bakiyenizin üstündeki <b>SOL</b>'a, ardından bakiyenin yanındaki <b>SOL</b> veya <b>USDC</b>'ye tıklayın.",
-        "<b>Solana varlıkları</b> yanındaki takas düğmesine (iki ok) tıklayın.",
-        "Ne kadar ödeyeceğinizi yazın. Ters yönde takas etmek için tutarın yanındaki coin simgelerine tıklayın.",
-        "<b>Takası incele</b> düğmesine tıklayın ve alacağınız tutarı kontrol edin.",
-        "Onaylamak için <b>Takas</b> düğmesine tıklayın."
+        "Ana Sayfa'da bakiyenizin üstündeki <b>SOL</b>'a, ardından bakiyenin yanındaki <b>SOL</b> veya <b>USDC</b>'ye dokunun.",
+        "Coin simgelerinin altındaki <b>Takas</b> düğmesine dokunun.",
+        "<b>USDC</b> veya <b>USDT</b>'yi seçin, ardından ne kadar ödeyeceğinizi yazın. Ters yönde takas etmek için tutarın yanındaki coin simgelerine dokunun.",
+        "<b>Takası incele</b> düğmesine dokunun ve alacağınız tutarı ve ücretleri kontrol edin.",
+        "Onaylamak için <b>Takas</b> düğmesine dokunun."
       ],
-      "note": "Takaslar Solana üzerinde Jupiter aracılığıyla yapılır. Cüzdan her takası imzalamadan önce kontrol eder ve takas saniyeler içinde tamamlanır."
+      "note": "Takaslar Solana üzerinde Jupiter aracılığıyla yapılır. Cüzdanda Solana ücreti için SOL yoksa, Jupiter kabul ettiği takaslarda bu ücreti öder ve karşılığında onaylamadan önce gösterilen küçük bir ücret alır. Aksi halde yaklaşık 0.004 SOL ekleyin. Cüzdan her takası imzalamadan önce kontrol eder ve takas saniyeler içinde tamamlanır."
     },
     "buy-order": {
       "title": "Kendi fiyatınızdan ORN satın al",
@@ -3433,6 +3437,7 @@
   "already locked by the buyer, so usually within a minute. You need the ORN plus the Orien fee (0.1%, at most 1 ORN). If anything stops the swap, your ORN come back by themselves.": "alıcı zaten kilitlediği için genellikle bir dakika içinde. ORN'ye ek olarak Orien ücreti (%0,1, en fazla 1 ORN) gerekir. Takas herhangi bir nedenle durursa ORN'leriniz kendiliğinden geri döner.",
   "once the buyer pays, usually within a minute. You need the ORN plus the Orien fee (0.1%, at most 1 ORN). If anything stops the swap, your ORN come back by themselves.": "alıcı öder ödemez, genellikle bir dakika içinde. ORN'ye ek olarak Orien ücreti (%0,1, en fazla 1 ORN) gerekir. Takas herhangi bir nedenle durursa ORN'leriniz kendiliğinden geri döner.",
   "Swap SOL and USDC": "SOL ve USDC takası",
+  "Swap SOL, USDC and USDT": "SOL, USDC ve USDT takası",
   "Refresh Solana balances": "Solana bakiyelerini yenile",
   "Buy / Sell": "Al / Sat",
   "Unlock Solana": "Solana kilidini aç",
@@ -3446,7 +3451,12 @@
   "Estimated receive": "Tahmini alınacak",
   "Minimum received": "Minimum alınacak",
   "Network fee": "Ağ ücreti",
+  "Paid by Jupiter": "Jupiter öder",
+  "Jupiter fee": "Jupiter ücreti",
+  "Orien fee": "Orien ücreti",
   "USDC account deposit": "USDC hesabı depozitosu",
+  "USDT account deposit": "USDT hesabı depozitosu",
+  "Stablecoin": "Stablecoin",
   "Recipient’s USDC account deposit": "Alıcının USDC hesabı depozitosu",
   "Checking…": "Kontrol ediliyor…",
   "Checking fee…": "Ücret kontrol ediliyor…",

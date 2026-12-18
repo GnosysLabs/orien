@@ -814,6 +814,20 @@
   .sol-swap-head h2 { font-size: 21px; margin: 0; }
   .sol-swap-network, #sol-swap-available, #sol-swap-pay-label { color: var(--dim); font-size: 13px; }
   #sol-swap-dialog .sol-swap-network { margin: 3px 0 16px; }
+  /* The stablecoin swapped with SOL, USDC or USDT: the phone's token buttons, each with its balance. */
+  #sol-swap-coins { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+  #sol-swap-coins[hidden] { display: none; }
+  #sol-swap-coins button { display: grid; grid-template-columns: 19px minmax(0, 1fr); align-items: center; gap: 2px 7px;
+    min-width: 0; min-height: 50px; padding: 7px 10px; text-align: left; border: 1px solid var(--line); border-radius: 14px;
+    font: inherit; font-size: 13px; font-weight: 600; background: var(--surface); color: var(--ink); cursor: pointer; }
+  #sol-swap-coins button[aria-pressed="true"] { border-color: var(--accent); background: var(--surface-hover); }
+  #sol-swap-coins button:disabled { opacity: .55; cursor: default; }
+  #sol-swap-coins button::before { content: ""; grid-row: span 2; height: 19px; background: currentColor;
+    -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat; }
+  #sol-swap-coins [data-swap-coin="USDC"] { --logo: url("chains/usdc-glyph.svg"); }
+  #sol-swap-coins [data-swap-coin="USDT"] { --logo: url("chains/web3icons/usdt.svg"); }
+  #sol-swap-coins small { font-size: 12px; font-weight: 450; color: var(--dim); font-variant-numeric: tabular-nums;
+    white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
   .sol-swap-amount { background: var(--surface-hover); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
   #sol-swap-amount { flex: 1; min-width: 0; padding: 5px 12px; border: 1px solid var(--line); border-radius: 14px;
     appearance: none; color: var(--ink); background: var(--field); caret-color: var(--accent);
@@ -830,6 +844,7 @@
   #sol-swap-dialog .summary { margin: 12px 0; }
   #sol-swap-dialog .summary .row { gap: 8px; }
   #sol-swap-dialog .summary .row > :last-child { text-align: right; }
+  #sol-swap-dialog .summary .free { color: var(--good); }
   #sol-swap-dialog .primary { width: 100%; min-width: 0; margin: 14px 0 0; }
   #sol-swap-message { font-size: 14px; line-height: 1.4; margin-top: 12px; }
   #sol-swap-explorer { margin-top: 12px; }
@@ -6239,7 +6254,7 @@
         <div id="chain-tokens" role="group" aria-label="Assets" data-no-i18n></div>
         <button id="go-sol-swap" type="button" aria-label="Swap SOL and USDC" aria-haspopup="dialog" hidden>
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
-          <span>Swap</span><small data-no-i18n>SOL ↔ USDC</small>
+          <span>Swap</span><small id="go-sol-swap-pair" data-no-i18n>SOL ↔ USDC</small>
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
         </button>
       </div>
@@ -7694,6 +7709,10 @@
   <div class="sol-swap-head"><h2 id="sol-swap-title">Swap</h2><button type="button" id="sol-swap-close" class="pill icon" aria-label="Close swap">✕</button></div>
   <p class="sol-swap-network" id="sol-swap-network" data-no-i18n>Solana · Jupiter</p>
   <form id="sol-swap-form">
+    <div id="sol-swap-coins" role="group" aria-label="Stablecoin" hidden>
+      <button type="button" data-swap-coin="USDC" aria-pressed="true"><span data-no-i18n>USDC</span><small></small></button>
+      <button type="button" data-swap-coin="USDT" aria-pressed="false"><span data-no-i18n>USDT</span><small></small></button>
+    </div>
     <div class="sol-swap-amount">
       <div class="sol-swap-line"><label id="sol-swap-pay-label" for="sol-swap-amount">You pay</label><span class="sol-swap-avail"><span id="sol-swap-available"></span><button type="button" class="pill" id="sol-swap-max" hidden>Max</button></span></div>
       <div class="sol-swap-line"><input id="sol-swap-amount" inputmode="decimal" autocomplete="off" placeholder="0" required><button type="button" class="pill" id="sol-swap-pair" title="Reverse swap direction" aria-label="Reverse swap direction"><b id="sol-swap-from"></b><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg><span id="sol-swap-to"></span></button></div>
@@ -7703,7 +7722,9 @@
       <div class="row"><span>Estimated receive</span><span><strong id="sol-swap-output"></strong><span class="sol-swap-worth" id="sol-swap-output-value"></span></span></div>
       <div class="row"><span>Minimum received</span><span id="sol-swap-min"></span></div>
       <div class="row"><span>Network fee</span><span id="sol-swap-fee"></span></div>
-      <div class="row" id="sol-swap-deposit-row" hidden><span>USDC account deposit</span><span id="sol-swap-deposit"></span></div>
+      <div class="row" id="sol-swap-jupiter-row"><span>Jupiter fee</span><span id="sol-swap-jupiter-fee"></span></div>
+      <div class="row"><span>Orien fee</span><span class="free">None</span></div>
+      <div class="row" id="sol-swap-deposit-row" hidden><span id="sol-swap-deposit-label">USDC account deposit</span><span id="sol-swap-deposit"></span></div>
     </div>
     <div class="field" id="sol-swap-password-field" hidden><label for="sol-swap-password">Wallet password</label><div class="box"><input id="sol-swap-password" type="password" autocomplete="current-password"></div></div>
     <button class="primary pearl" id="sol-swap-submit">Review swap</button>
@@ -9037,12 +9058,17 @@
     toggle.setAttribute("aria-expanded", String(open));
     if (refocus) toggle.focus({ preventScroll: true });
   }
-  // USDT uses the separate network panel. Its Solana picker offers the
-  // same SOL/USDC pair, without treating USDT as a supported swap input.
+  // What a swap pays first: the coin picked on Home, or the coin open in
+  // the Solana panel, where USDT lives.
   function solanaSwapInput() {
-    if (!$("chain-home").hidden) return $("chain-home").dataset.tab === "-1" && chainHome ? "SOL" : null;
+    if (!$("chain-home").hidden) {
+      if ($("chain-home").dataset.tab !== "-1" || !chainHome) return null;
+      return ["USDC", "USDT"].includes(chainHome.unit) ? chainHome.unit : "SOL";
+    }
     return walletAsset === "SOL" || walletAsset === "USDC" ? walletAsset : null;
   }
+  // USDT swaps: on Solana's main network, where the portfolio holds USDT.
+  function swapsUsdt() { return !$("portfolio-open").hidden; }
   function paintWalletAsset() {
     const preview = walletAsset !== "ORN";
     const chipGlyph = $("wallet-name").querySelector(".wallet-glyph");
@@ -9077,6 +9103,11 @@
     $("go-sol-swap").hidden = !phone || !solanaSwapInput();
     $("go-sol-swap").disabled = !devnetAssets.address;
     $("asset-swap-open").disabled = !devnetAssets.address;
+    const swapName = swapsUsdt() ? "Swap SOL, USDC and USDT" : "Swap SOL and USDC";
+    $("go-sol-swap").setAttribute("aria-label", swapName);
+    $("asset-swap-open").setAttribute("aria-label", swapName);
+    $("asset-swap-open").title = swapName;
+    $("go-sol-swap-pair").textContent = swapsUsdt() ? "SOL ↔ USDC/USDT" : "SOL ↔ USDC";
     const refresh = $("asset-devnet-refresh");
     const pending = networkOpen ? !chainHome || chainHome.loading : devnetAssets.pending;
     refresh.hidden = phone && !networkOpen && !preview;
@@ -9382,15 +9413,7 @@
       if (solUnlockDialog.open) solUnlockDialog.close();
       if (!state.historyAt || Date.now() - state.historyAt >= SOL_HISTORY_MS) void loadDevnetHistory(state);
       if (phone && walletAsset !== "ORN" && !$("portfolio-open").hidden &&
-          (!state.usdtAt || Date.now() - state.usdtAt >= SOL_HISTORY_MS)) {
-        state.usdtAt = Date.now();
-        invoke("chain_request", {owner: wallet.address, request: {kind: "solana_usdt"}, password: null})
-          .catch(() => null).then(balance => {
-            if (state !== devnetAssets || view?.address !== wallet.address) return;
-            state.usdt = balance;
-            paintPhoneTokens();
-          });
-      }
+          (!state.usdtAt || Date.now() - state.usdtAt >= SOL_HISTORY_MS)) loadSolanaUsdt(state, wallet.address);
       const receive = state.receive;
       state.receive = null;
       if (receive === walletAsset && !$("home").hidden) openAssetReceive(receive, state.address);
@@ -9431,6 +9454,18 @@
     }
   }
 
+  // USDT on Solana, for the phone's token picker and the swap. A missed
+  // check keeps the last balance, as for SOL and USDC.
+  function loadSolanaUsdt(state, owner) {
+    state.usdtAt = Date.now();
+    invoke("chain_request", {owner, request: {kind: "solana_usdt"}, password: null})
+      .catch(() => null).then(balance => {
+        if (state !== devnetAssets || view?.address !== owner) return;
+        state.usdt = balance ?? state.usdt;
+        paintPhoneTokens();
+        if (swapActive(poolSwap)) paintPoolSwap(poolSwap);
+      });
+  }
   function refreshVisibleDevnet() {
     if (walletAsset !== "ORN" && !$("home").hidden && !document.hidden && Date.now() - devnetAssets.lastCheck >= DEVNET_REFRESH_MS) {
       void loadDevnetAssets();
@@ -9604,18 +9639,33 @@
   const swapDialog = $("sol-swap-dialog");
   let poolSwap = null;
   const swapActive = (s) => s && poolSwap === s && view?.address === s.owner && swapDialog.open;
+  // SOL is always one side, a stablecoin (s.coin) the other; s.asset is the side paid.
+  const swapTo = (s) => s.asset === "SOL" ? s.coin : "SOL";
+  // What the wallet holds of a swap's coin: SOL and USDC from Solana's
+  // balances, USDT from the portfolio; the Solana panel's own when missing.
+  function swapHeld(unit) {
+    const own = unit === "USDT" ? devnetAssets.usdt : devnetAssets.balances?.[unit.toLowerCase()];
+    const panel = !$("chain-home").hidden && $("chain-home").dataset.tab === "-1" ? chainHome?.tokens?.find(t => t.unit === unit)?.balance : null;
+    return own ?? panel ?? null;
+  }
   function swapMessage(message) {
     $("sol-swap-message").textContent = message;
     $("sol-swap-message").hidden = !message;
   }
   function paintPoolSwap(s) {
     const { asset, busy, quote, receipt } = s;
-    const to = asset === "SOL" ? "USDC" : "SOL";
+    const to = swapTo(s);
     $("sol-swap-form").hidden = !!receipt;
     $("sol-swap-explorer").hidden = !receipt;
     $("sol-swap-from").textContent = asset;
     $("sol-swap-to").textContent = to;
-    const balance = devnetAssets.balances?.[asset.toLowerCase()];
+    $("sol-swap-coins").hidden = !swapsUsdt() && s.coin !== "USDT";
+    for (const button of $("sol-swap-coins").querySelectorAll("[data-swap-coin]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.swapCoin === s.coin));
+      button.lastElementChild.textContent = displayBalance(swapHeld(button.dataset.swapCoin));
+      button.disabled = busy;
+    }
+    const balance = swapHeld(asset);
     $("sol-swap-available").textContent = balance != null && !prefs.hide ? balance + " " + asset + " available" : "";
     $("sol-swap-max").hidden = s.max == null || s.max <= 0;
     $("sol-swap-amount").disabled = $("sol-swap-pair").disabled = $("sol-swap-max").disabled = busy;
@@ -9628,8 +9678,14 @@
       $("sol-swap-output").textContent = quote.receive;
       $("sol-swap-output-value").textContent = swapWorth(parseFloat(quote.receive.replace(/,/g, "")), to);
       $("sol-swap-min").textContent = quote.minimum;
-      $("sol-swap-fee").textContent = quote.fee;
-      $("sol-swap-deposit-row").hidden = quote.deposit === "0 SOL";
+      // Gasless: the wallet has too little SOL, so Jupiter pays Solana's fee and keeps its own.
+      $("sol-swap-fee").textContent = quote.gasless ? "Paid by Jupiter" : quote.fee;
+      $("sol-swap-fee").classList.toggle("free", !!quote.gasless);
+      $("sol-swap-jupiter-row").hidden = solTest && !quote.jupiter_fee;
+      $("sol-swap-jupiter-fee").textContent = quote.jupiter_fee || "None";
+      $("sol-swap-jupiter-fee").classList.toggle("free", !quote.jupiter_fee);
+      $("sol-swap-deposit-row").hidden = quote.gasless || quote.deposit === "0 SOL";
+      $("sol-swap-deposit-label").textContent = (quote.token || s.coin) === "USDT" ? "USDT account deposit" : "USDC account deposit";
       $("sol-swap-deposit").textContent = quote.deposit;
     }
     $("sol-swap-submit").textContent = busy ? (quote ? "Submitting…" : "Checking…") : quote ? "Swap " + quote.pay : "Review swap";
@@ -9638,7 +9694,7 @@
     $("sol-swap-submit").disabled = busy || !valid || !!over || (quote && s.password && !$("sol-swap-password").value);
   }
   // What an amount is worth, in the currency picked for prices (dollars
-  // when that's SOL itself): SOL at the Exchange's price, USDC as dollars.
+  // when that's SOL itself): SOL at the Exchange's price, USDC and USDT as dollars.
   function swapWorth(n, asset) {
     if (!(n > 0) || !board.solUsd) return "";
     const cur = exCur() === "sol" ? "usd" : exCur();
@@ -9651,16 +9707,17 @@
   function swapOver(s) {
     const n = Number($("sol-swap-amount").value);
     if (s.max == null || !(n > s.max)) return "";
-    return s.max > 0 ? `You can swap up to ${s.maxText} ${s.asset}.` : (s.asset === "SOL" ? "Not enough SOL to swap and pay Solana's fees." : "No USDC to swap.");
+    if (s.max > 0) return `You can swap up to ${s.maxText} ${s.asset}.`;
+    return s.asset === "SOL" ? "Not enough SOL to swap and pay Solana's fees." : s.asset === "USDT" ? "No USDT to swap." : "No USDC to swap.";
   }
   // The most this wallet can swap now, from Orien Wallet's own reckoning.
   async function loadSwapMax(s) {
     s.max = null;
-    const asset = s.asset;
+    const asset = s.asset, to = swapTo(s);
     paintPoolSwap(s);
     try {
-      const text = String(await invoke("devnet_swap_max", { walletAddress: s.owner, asset: s.asset })).replace(/,/g, "");
-      if (swapActive(s) && asset === s.asset && Number.isFinite(Number(text))) { s.max = Number(text); s.maxText = text; }
+      const text = String(await invoke("devnet_swap_max", { walletAddress: s.owner, asset, to })).replace(/,/g, "");
+      if (swapActive(s) && asset === s.asset && to === swapTo(s) && Number.isFinite(Number(text))) { s.max = Number(text); s.maxText = text; }
     } catch {}
     if (swapActive(s)) paintPoolSwap(s);
   }
@@ -9673,12 +9730,20 @@
     paintPoolSwap(poolSwap);
   }
   function showSwapReceipt(s, receipt) {
+    const settled = s.receipt?.state !== receipt.state && (receipt.state === "confirmed" || receipt.state === "finalized");
     s.receipt = receipt;
     const messages = { pending: "Waiting for Solana to confirm your swap…", confirmed: "Swap confirmed.", finalized: "Swap complete.",
       failed: "The swap failed. No exchange took place.", expired: "The transaction expired before confirmation." };
     swapMessage(messages[receipt.state]);
     paintPoolSwap(s);
-    if (receipt.state === "confirmed" || receipt.state === "finalized") void loadDevnetAssets();
+    if (receipt.state === "confirmed" || receipt.state === "finalized") {
+      // USDT's balance and the Solana panel's refresh on their own, more slowly.
+      if (settled) {
+        devnetAssets.usdtAt = 0;
+        if (!$("chain-home").hidden && $("chain-home").dataset.tab === "-1") chainHome?.refresh?.();
+      }
+      void loadDevnetAssets();
+    }
     if (receipt.state === "pending" || receipt.state === "confirmed") {
       s.timer = setTimeout(() => checkSwapReceipt(s), 4500);
     }
@@ -9701,11 +9766,12 @@
     if (!asset || swapDialog.open) return;
     if (!view || !devnetAssets.address) return;
     setAssetMenu(false);
-    const s = poolSwap = { owner: view.address, asset, busy: true, quote: null, receipt: null, password: view.locked && !view.biometric };
+    const s = poolSwap = { owner: view.address, asset, coin: asset === "SOL" ? "USDC" : asset, busy: true, quote: null, receipt: null, password: view.locked && !view.biometric };
     $("sol-swap-form").reset();
     swapMessage("");
     swapDialog.showModal();
     paintPoolSwap(s);
+    if (swapsUsdt() && devnetAssets.usdt == null && Date.now() - (devnetAssets.usdtAt || 0) >= DEVNET_REFRESH_MS) loadSolanaUsdt(devnetAssets, s.owner);
     await checkSwapReceipt(s);
     if (swapActive(s)) {
       s.busy = false;
@@ -9738,11 +9804,23 @@
   };
   $("sol-swap-password").oninput = () => paintPoolSwap(poolSwap);
   $("sol-swap-pair").onclick = () => {
-    poolSwap.asset = poolSwap.asset === "SOL" ? "USDC" : "SOL";
+    poolSwap.asset = swapTo(poolSwap);
     $("sol-swap-amount").value = "";
     resetPoolQuote();
     void loadSwapMax(poolSwap);
     $("sol-swap-amount").focus();
+  };
+  for (const button of $("sol-swap-coins").querySelectorAll("[data-swap-coin]")) button.onclick = () => {
+    const s = poolSwap, coin = button.dataset.swapCoin;
+    if (!swapActive(s) || s.busy || s.receipt || s.coin === coin) return;
+    s.coin = coin;
+    // An amount of SOL still holds; an amount of the other coin doesn't.
+    if (s.asset !== "SOL") {
+      s.asset = coin;
+      $("sol-swap-amount").value = "";
+    }
+    resetPoolQuote();
+    void loadSwapMax(s);
   };
   $("sol-swap-form").onsubmit = async (event) => {
     event.preventDefault();
@@ -9753,9 +9831,10 @@
     s.busy = true;
     swapMessage("");
     paintPoolSwap(s);
+    let approving = false;
     try {
       if (!s.quote) {
-        const q = await invoke("devnet_swap_quote", { walletAddress: s.owner, asset: s.asset, amount: $("sol-swap-amount").value.trim() });
+        const q = await invoke("devnet_swap_quote", { walletAddress: s.owner, asset: s.asset, amount: $("sol-swap-amount").value.trim(), to: swapTo(s) });
         if (swapActive(s)) {
           s.quote = q;
           s.expiry = setTimeout(() => {
@@ -9768,6 +9847,7 @@
         if (view.biometric && !password) await invoke("biometric_unlock");
         if (!swapActive(s)) return;
         const activityState = devnetAssets;
+        approving = true;
         const receipt = await invoke("devnet_swap_approve", {walletAddress: s.owner, quoteId: s.quote.id, password: password || null});
         void trackDevnetActivity(activityState, s.owner, receipt, "swap");
         if (swapActive(s)) showSwapReceipt(s, receipt);
@@ -9775,12 +9855,20 @@
     } catch (error) {
       if (!swapActive(s)) return;
       let message = String(error);
+      const unlock = message === "password: needed" || message === "password: wrong";
       if (message === "review: again") { s.quote = null; message = "Your quote expired. Review the current rate to continue."; }
-      if (message === "password: needed" || message === "password: wrong") {
+      if (unlock) {
         s.password = true;
         message = message === "password: wrong" ? "That password didn’t unlock this wallet." : "Enter your wallet password to approve the swap.";
+      } else if (approving) {
+        // Approving can fail once the swap is out of the wallet's hands
+        // (Jupiter sends a gasless one itself, and may not answer): the
+        // quote is spent, and the receipt says what became of the swap.
+        clearTimeout(s.expiry);
+        s.quote = null;
       }
       swapMessage(message);
+      if (approving && !unlock) await checkSwapReceipt(s);
     } finally {
       s.busy = false;
       if (swapActive(s)) paintPoolSwap(s);
@@ -12687,13 +12775,13 @@
       `Type the amount, or ${tap} <b>Max</b>.`,
       `${Tap} ${touch ? `<b>Send with ${bio}</b>` : "<b>Send</b>, typing the wallet’s password if it has one"}.`,
     ], "Names work for anyone whose Solana address is linked to their profile.");
-    add("Solana", "sol-swap", "Swap SOL and USDC", [
+    add("Solana", "sol-swap", "Swap SOL, USDC and USDT", [
       `On Home, ${tap} <b>SOL</b> above your balance, then ${COIN}.`,
-      `${Tap} the swap button (two arrows) beside <b>Solana assets</b>.`,
-      `Type how much to pay. ${Tap} the coins beside the amount to swap the other way.`,
-      `${Tap} <b>Review swap</b> and check what you’ll receive.`,
+      phone ? `${Tap} <b>Swap</b> under the coins.` : `${Tap} the swap button (two arrows) beside <b>Solana assets</b>.`,
+      `Pick <b>USDC</b> or <b>USDT</b>, then type how much to pay. ${Tap} the coins beside the amount to swap the other way.`,
+      `${Tap} <b>Review swap</b> and check what you’ll receive and the fees.`,
       `${Tap} the <b>Swap</b> button to confirm.${touch ? "" : " Type the wallet’s password first if it has one."}`,
-    ], "Swaps go through Jupiter, on Solana. The wallet checks each one before it signs, and it lands in seconds.");
+    ], "Swaps go through Jupiter, on Solana. If the wallet has no SOL for Solana’s fee, Jupiter pays it on swaps it accepts, for a small fee shown before you confirm. Otherwise, add about 0.004 SOL. The wallet checks each swap before it signs, and it lands in seconds.");
     if (phone) {
       add("Getting ORN", "get", android ? "Get ORN on Android" : "Get ORN on iPhone", [
         `Be paid: share your address from ${RECEIVE}.`,
