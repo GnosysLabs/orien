@@ -56,8 +56,8 @@
    A gradient name is painted only inside its own box (background-clip: text),
    which left tails that hang below it bare, so the gradient fills the room too. */
 .look-font { padding: .3em .25em .45em; margin: -.3em -.25em -.45em; background-origin: padding-box; pointer-events: none; }
-:has(> .look-font) { padding: .3em .25em .45em; margin: -.3em -.25em -.45em; }
-:root :has(> .look-font) { box-sizing: content-box; }
+/* Not on the holder: a rule on every parent of a name (:has) also padded
+   post headers, rows and pills and broke their layout. */
 
 /* Glowing names light up past their letters, but a name that crops when it
    is long (overflow hidden, for the ellipsis) cuts anything outside its box,
