@@ -1,7 +1,7 @@
 import type { NexusBoard, Feeds } from '../features/nexus/board.ts';
 // Public Network data only. A request has one specific result, and the
 // desktop resolves the signed-in viewer separately from the selected wallet.
-export type Filter = 'people' | 'following' | 'network';
+export type Filter = 'foryou' | 'people' | 'following' | 'network';
 export type List = 'followers' | 'following';
 // What someone wears from the Rays shop: item ids by slot (see features/looks).
 export type Look = Partial<Record<Slot, string | null>>;
@@ -67,7 +67,7 @@ export type Draft = {
   poll?: NewPost['poll']; quote?: Post; sending?: boolean; error?: string;
 };
 export type Query = { only: Filter; tag?: string; about?: string };
-/** `spotlight` comes only with People's first page: the posts paid to stay on top, newest first. */
+/** `spotlight` comes only with the first page of For you and People: the posts paid to stay on top, newest first. */
 export type Page = { posts: Post[]; more: boolean; max?: number; reactions?: string[]; spotlight?: Post[] };
 export type Thread = { post: Post | null; replies: Post[] };
 export type Search = { people: Face[]; tags: Tag[]; posts: Post[] };
@@ -183,7 +183,8 @@ export type CommunityRequest =
   | { kind: 'shop_paid'; id: number }
   | { kind: 'gift_for'; id: number }
   | { kind: 'wear'; slot: Slot; item: string | null }
-  | ({ kind: 'feed'; before?: number } & Query)
+  // For you is ranked: it pages by `skip`, with `at` kept from its first page.
+  | ({ kind: 'feed'; before?: number; at?: number; skip?: number } & Query)
   | { kind: 'thread' | 'social' | 'delete' | 'repost'; id: number }
   | { kind: 'search' | 'members'; term: string }
   | { kind: 'profile'; name: string }
@@ -306,13 +307,14 @@ export function arrange(replies: Post[]) {
 
 // A repost has a different pagination cursor from its original. Even hidden
 // rows advance the cursor. Never let duplicate rows create duplicate keys.
-export function append(existing: Post[], page: Page) {
+// For you dedupes by post id instead: its ranked pages can shift a little.
+export function append(existing: Post[], page: Page, key: (p: Post) => number = cursor) {
   if (!Array.isArray(page.posts)) throw 'unavailable';
-  const seen = new Set(existing.map(cursor));
+  const seen = new Set(existing.map(key));
   const posts = [...existing];
   for (const p of page.posts) {
-    if (!Number.isSafeInteger(cursor(p)) || seen.has(cursor(p))) continue;
-    seen.add(cursor(p));
+    if (!Number.isSafeInteger(cursor(p)) || seen.has(key(p))) continue;
+    seen.add(key(p));
     posts.push(p);
   }
   return { posts, more: page.more && posts.length > existing.length };
@@ -335,6 +337,12 @@ export function unlit(posts: Post[], spotlight: Post[]) {
 export function freshPosts(current: Post[], page: Page) {
   const top = current.reduce((n, p) => Math.max(n, cursor(p)), 0);
   return page.posts.filter(p => visible(p) && cursor(p) > top && (!p.mine || p.reposted_by));
+}
+
+/** For you's newer first page: the posts in it that aren't on screen. */
+export function unseenPosts(current: Post[], page: Page) {
+  const ids = new Set(current.map(p => p.id));
+  return page.posts.filter(p => visible(p) && !ids.has(p.id) && (!p.mine || p.reposted_by));
 }
 
 export function problem(e: unknown) {

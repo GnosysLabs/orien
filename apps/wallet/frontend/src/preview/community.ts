@@ -181,10 +181,11 @@ export function sampleCommunity(
           (!r.about || [p.author?.name,p.subject?.name,p.data?.miner?.name].includes(r.about)) &&
           (!r.tag || p.body.toLowerCase().includes('#'+r.tag)) &&
           (r.only !== 'following' || p.mine || following.has(p.author?.id ?? 0)));
-        // As the Market does: People's first page also brings the spotlight.
-        const top = r.only === 'people' && !r.before && !r.tag && !r.about
+        // As the Market does: For you's and People's first page also bring the spotlight.
+        const top = (r.only === 'people' || r.only === 'foryou') && !r.before && !r.skip && !r.tag && !r.about
           ? {spotlight:lit().map(s => ({...find(s.post), spotlight:{starts:s.starts, ends:s.ends}}))} : {};
-        return {posts:rows.slice(0,4), more:rows.length>4, max:500, ...top};
+        const from = r.skip ?? 0;
+        return {posts:rows.slice(from,from+4), more:rows.length>from+4, max:500, ...top};
       }
       case 'thread': return {post:find(r.id),replies:replies.filter(p => p.parent === r.id && shown(p.author!))};
       case 'tags': return {tags};
