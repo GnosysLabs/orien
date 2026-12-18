@@ -275,7 +275,7 @@
   }
   aside { padding: 0 22px 32px; border-left: 1px solid var(--stroke); background: var(--panel); }
   .identity {
-    position: relative; display: flex; align-items: center; gap: 18px;
+    position: relative; isolation: isolate; display: flex; align-items: center; gap: 18px;
     padding: 24px 26px 10px;
   }
   .identity h2 { min-width: 0; line-height: 1.1; letter-spacing: -.025em; display: flex; align-items: center; gap: 10px; }

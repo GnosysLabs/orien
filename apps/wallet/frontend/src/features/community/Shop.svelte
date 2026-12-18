@@ -678,7 +678,7 @@
   .bubble { width: fit-content; max-width: 100%; background: var(--surface); border-radius: 5px 15px 15px; padding: 10px 13px; font-size: 13.5px; }
   /* The skin being tried on wins over the plain bubble, as it does in chats. */
   .bubble:global(.look-bubble) { background: var(--skin); box-shadow: var(--skin-edge, none); }
-  .mini { position: relative; padding-top: 0 !important; }
+  .mini { position: relative; isolation: isolate; padding-top: 0 !important; }
   /* Outfits: the Orien stands in the middle of the preview, its name under it. */
   .wearer { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-block: 20px 18px !important; text-align: center;
     background: radial-gradient(ellipse 70% 60% at 50% 45%, color-mix(in oklab, var(--accent) 9%, transparent), transparent); }

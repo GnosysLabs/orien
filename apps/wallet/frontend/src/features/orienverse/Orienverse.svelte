@@ -377,7 +377,7 @@
   .hint { pointer-events: none; }
   .pet, .owner { display: flex; align-items: center; min-width: 0; gap: 9px; }
   .pet { padding-right: 5px; }
-  .owner { position: relative; border-radius: 10px; padding: 6px 12px; }
+  .owner { position: relative; isolation: isolate; border-radius: 10px; padding: 6px 12px; }
   .owner.plain { border-inline-start: 1px solid var(--stroke); border-radius: 0; padding-inline-start: 16px; }
   .identity { position: relative; display: flex; flex-direction: column; align-items: flex-start; min-width: 0; font-size: 14px; font-weight: 600; }
   .identity small { color: var(--dim); font-weight: 450; }
