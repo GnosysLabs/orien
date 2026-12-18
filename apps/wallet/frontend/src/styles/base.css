@@ -28,6 +28,17 @@
 /* An app never zooms: no double-tap zoom anywhere, and text keeps its size. */
 .orien.phone { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 :where(.orien) textarea { resize: none; }
+/* Clicking or dragging over empty space never highlights the page: the app
+   itself can't be selected. Text people copy stays selectable: fields,
+   addresses and ids (code), detail values (dd), and anything marked
+   .selectable (messages, posts, bios). A code inside a button stays part of
+   the button, so clicking it doesn't start a selection. */
+.orien { -webkit-user-select: none; user-select: none; }
+.orien :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]), textarea,
+  [contenteditable]:not([contenteditable="false"]), .selectable, .selectable *),
+.orien :where(code, pre, kbd, samp, dd):not(button *, [role="button"] *, [role="tab"] *, a *) {
+  -webkit-user-select: text; user-select: text;
+}
 :where(.orien) input.switch { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 34px; height: 20px; border-radius: 99px; background: var(--stroke); cursor: pointer; transition: background .15s; margin: 0; }
 :where(.orien) input.switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px #0004; }
 :where(.orien) input.switch:checked { background: var(--accent); }

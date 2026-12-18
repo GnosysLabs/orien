@@ -572,7 +572,7 @@
   .wc-sheet h2:first-child { margin-top:0; }
   .wc-sheet p { color:var(--dim); font-size:14px; line-height:1.5; margin:8px 0 14px; }
   .wc-sheet small { display:block; color:var(--dim); font-size:13px; margin:12px 0 4px; }
-  .wc-sheet :is(pre,code) { display:block; color:var(--ink); font:13px/1.5 ui-monospace,monospace; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; direction:ltr; }
+  .wc-sheet :is(pre,code) { display:block; color:var(--ink); font:13px/1.5 ui-monospace,monospace; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; -webkit-user-select:text; direction:ltr; }
   .wc-sheet pre,.wc-sheet .wc-warning { background:var(--ground-deep); border-radius:12px; padding:12px; margin:10px 0; }
   .wc-sheet .wc-warning { color:var(--ink); background:#fba8291f; border-left:3px solid #e39732; }
   .wc-sheet .wc-amount { display:block; margin:18px 0; font-size:24px; font-variant-numeric:tabular-nums; }
