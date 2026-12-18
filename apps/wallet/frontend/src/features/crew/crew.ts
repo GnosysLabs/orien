@@ -23,6 +23,17 @@ export const emblems = { moon: Moon, flame: Flame, zap: Zap, pickaxe: Pickaxe, g
 export type Emblem = keyof typeof emblems;
 export const emblemNames = Object.keys(emblems) as Emblem[];
 
+/** The glyphs the picker opens on: popular, fun ones. Search finds the rest of Lucide. */
+export const popularGlyphs = [
+  'moon', 'flame', 'zap', 'pickaxe', 'gem', 'mountain', 'rocket', 'star', 'sun', 'waves', 'leaf', 'crown', 'shield', 'anchor', 'cpu', 'atom',
+  'cat', 'dog', 'bird', 'fish', 'rabbit', 'squirrel', 'turtle', 'snail', 'rat', 'panda', 'paw-print', 'bug', 'ghost', 'skull', 'heart', 'smile',
+  'trophy', 'swords', 'axe', 'hammer', 'shovel', 'drill', 'flask-conical', 'brain', 'eye', 'hand-metal', 'gamepad-2', 'dice-5', 'puzzle', 'target',
+  'music', 'headphones', 'guitar', 'drum', 'radio', 'coffee', 'pizza', 'beer', 'cherry', 'banana', 'grape', 'cake', 'ice-cream-cone', 'croissant', 'egg',
+  'snowflake', 'cloud-lightning', 'tornado', 'rainbow', 'volcano', 'sparkles', 'wand-sparkles', 'orbit', 'satellite', 'telescope', 'globe', 'compass',
+  'castle', 'tent', 'trees', 'flower-2', 'sprout', 'feather', 'bone', 'diamond', 'infinity', 'hexagon', 'key', 'flag', 'sailboat', 'ship', 'plane',
+  'bike', 'car', 'train-front', 'bitcoin', 'coins', 'piggy-bank', 'factory', 'server',
+];
+
 /** The background colours a crew can pick for its emblem, as the Market lists them. */
 export const crewColours = ['violet', 'blue', 'teal', 'green', 'amber', 'orange', 'rose', 'pearl'];
 // Each emblem has its own pastel tint until the crew picks a colour.
@@ -31,6 +42,9 @@ const tints: Record<string, string> = {
   sun: 'amber', waves: 'blue', leaf: 'green', crown: 'amber', shield: 'blue', anchor: 'teal', cpu: 'violet', atom: 'teal',
 };
 export const tintOf = (emblem: string, colour?: string | null) => colour || tints[emblem] || 'pearl';
+
+/** The code of a crew invite link inside a chat message, if it has one. */
+export const crewInviteIn = (body?: string | null) => /orien\.network\/c\/[^\s?]*\?i=([0-9a-f]{8})/i.exec(body ?? '')?.[1];
 
 /** The 8-character code in a pasted invite link or code, else undefined. */
 export function inviteCode(text: string) {

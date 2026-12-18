@@ -1000,5 +1000,9 @@
   "Leaderboard": "Рейтинг",
   "Crew leaderboard": "Рейтинг команд",
   "Every crew, public and private, ranked by hours mined this week. Resets Monday 00:00 UTC.": "Все команды, открытые и закрытые, по часам майнинга за эту неделю. Сброс в понедельник 00:00 UTC.",
-  "Goals this week": "Цели за неделю"
+  "Goals this week": "Цели за неделю",
+  "Hours": "Часы",
+  "Goals": "Цели",
+  "Crews aren’t open on Orien Network yet.": "Команды в Orien Network пока не открыты.",
+  "Mining Crew": "Майнинг-команда"
 }

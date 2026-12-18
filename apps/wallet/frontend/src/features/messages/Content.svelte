@@ -14,7 +14,7 @@
   import Emblem from '../crew/Emblem.svelte';
   import InviteCard from '../crew/InviteCard.svelte';
   import { feed as feedContext, type FeedState } from '../community/feed.svelte.ts';
-  import { goalText } from '../crew/crew.ts';
+  import { crewInviteIn, goalText } from '../crew/crew.ts';
 
   let { message, translation, original = $bindable(), picture, open, youtube, quote }: {
     original?: boolean; quote?: Snippet;
@@ -24,7 +24,7 @@
   const { t, format } = display();
   // Crew invite links get a card with Accept, where Orien Network is signed in.
   const crewFeed: FeedState | undefined = (() => { try { return feedContext(); } catch { return undefined; } })();
-  const crewCode = $derived(/orien\.network\/c\/[^\s?]*\?i=([0-9a-f]{8})/i.exec(message.body ?? '')?.[1]);
+  const crewCode = $derived(crewFeed ? crewInviteIn(message.body) : undefined);
   const photos = $derived(message.pictures?.length);
   const envelope = $derived(message.envelope);
   const gif = $derived(message.gif);
@@ -34,7 +34,8 @@
   const words = $derived(text?.split(/(https?:\/\/[^\s<>"']+|@[A-Za-z0-9_]{1,20})/gi) ?? []);
   const showText = $derived(!!text && !message.post_only && !(message.kind === 'gif' && gif) && !(message.kind === 'photo' && photos));
   // A photo or GIF stays outside the bubble; its caption and any reply quote get a bubble of their own.
-  const caption = $derived(message.kind !== 'deleted' && !!(photos || gif) && (showText || !!quote));
+  // A crew invite card also sits outside the bubble, like a photo.
+  const caption = $derived(message.kind !== 'deleted' && !!(photos || gif || crewCode) && (showText || !!quote));
   const big = $derived(!message.reply_to && (!message.kind || message.kind === 'text') ? emojiCount(message.body) : 0);
 </script>
 

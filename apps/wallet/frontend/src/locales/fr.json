@@ -1000,5 +1000,9 @@
   "Leaderboard": "Classement",
   "Crew leaderboard": "Classement des équipes",
   "Every crew, public and private, ranked by hours mined this week. Resets Monday 00:00 UTC.": "Toutes les équipes, publiques et privées, classées par heures minées cette semaine. Remise à zéro lundi 00:00 UTC.",
-  "Goals this week": "Objectifs cette semaine"
+  "Goals this week": "Objectifs cette semaine",
+  "Hours": "Heures",
+  "Goals": "Objectifs",
+  "Crews aren’t open on Orien Network yet.": "Les équipes ne sont pas encore ouvertes sur Orien Network.",
+  "Mining Crew": "Équipe de minage"
 }

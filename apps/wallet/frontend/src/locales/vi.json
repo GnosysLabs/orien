@@ -1000,5 +1000,9 @@
   "Leaderboard": "Bảng xếp hạng",
   "Crew leaderboard": "Bảng xếp hạng đội",
   "Every crew, public and private, ranked by hours mined this week. Resets Monday 00:00 UTC.": "Mọi đội, công khai và riêng tư, xếp theo số giờ đào tuần này. Làm mới thứ Hai 00:00 UTC.",
-  "Goals this week": "Mục tiêu tuần này"
+  "Goals this week": "Mục tiêu tuần này",
+  "Hours": "Giờ",
+  "Goals": "Mục tiêu",
+  "Crews aren’t open on Orien Network yet.": "Đội chưa mở trên Orien Network.",
+  "Mining Crew": "Đội đào"
 }

@@ -21,7 +21,7 @@
   import Emblem from './Emblem.svelte';
   import Invite from './Invite.svelte';
   import CrewChat from './CrewChat.svelte';
-  import { crewColours, emblemNames, goalText, inviteCode, until } from './crew.ts';
+  import { crewColours, goalText, popularGlyphs, inviteCode, until } from './crew.ts';
   import { searchGlyphs } from './glyphs.ts';
   import { display } from '../../preferences.svelte.ts';
   import { problem as problemText, units, type CommunityClient, type CrewList, type CrewPage, type CrewSummary } from '../../services/community.ts';
@@ -43,6 +43,8 @@
   let inviting = $state(false);
   // The leaderboard of every crew, in place of the page.
   let boardView = $state(false);
+  // The Market has no crews yet (an older server).
+  let unavailable = $state(false);
   let editing = $state(false);
   let now = $state(Date.now() / 1000);
   // Starting a crew.
@@ -63,14 +65,15 @@
 
   async function load() {
     if (!viewer) { loading = false; await loadList(); return; }
-    try { page = await client.request(viewer, { kind: 'crew' }); problem = ''; }
-    catch (e) { problem = t(problemText(e)); }
+    try { page = await client.request(viewer, { kind: 'crew' }); problem = ''; unavailable = false; }
+    // Before the Market has crews, say so quietly instead of an error.
+    catch (e) { if (page) problem = t(problemText(e)); else unavailable = true; }
     if (!page?.crew) await loadList();
     loading = false;
   }
   async function loadList() {
-    try { list = await client.request(viewer ?? null, { kind: 'crews', term: term.trim() }); }
-    catch (e) { problem = t(problemText(e)); }
+    try { list = await client.request(viewer ?? null, { kind: 'crews', term: term.trim() }); unavailable = false; }
+    catch { unavailable = true; }
   }
   onMount(() => {
     void load();
@@ -94,6 +97,11 @@
     if (!name.trim()) return;
     void act(() => client.request(viewer!, { kind: 'crew_start', name: name.trim(), motto: '', emblem, colour, public: open }));
   }
+  // The selected glyph stays where it is; one found by search joins the front.
+  function glyphChoices(selected: string, term: string) {
+    if (term.trim()) return searchGlyphs(term, popularGlyphs);
+    return popularGlyphs.includes(selected) ? popularGlyphs : [selected, ...popularGlyphs];
+  }
   function goalLine(g: NonNullable<CrewPage['goals']>[number]) {
     if (g.goal === 'together') return format('{0} of {1} h', g.done, g.target);
     if (g.goal === 'clock') return format('{0} of 24', g.done);
@@ -107,7 +115,7 @@
 {#snippet emblemPicker(selected: string, tint: string | null | undefined, pick: (e: string) => void)}
   <label class="search glyphs"><Search size={15}/><input bind:value={glyphTerm} placeholder={t('Search glyphs')} aria-label={t('Search glyphs')}/></label>
   <div class="emblems" role="radiogroup" aria-label={t('Emblem')}>
-    {#each glyphTerm.trim() ? searchGlyphs(glyphTerm, emblemNames) : [selected, ...searchGlyphs('', emblemNames).filter(e => e !== selected)] as e (e)}
+    {#each glyphChoices(selected, glyphTerm) as e (e)}
       <button type="button" role="radio" aria-checked={selected === e} aria-label={e} title={e} class:on={selected === e} onclick={() => pick(e)}>
         <Emblem emblem={e} colour={tint} size={34}/>
       </button>
@@ -130,7 +138,7 @@
 <div class="crew">
   <header data-tauri-drag-region>
     {@render menu()}
-    <h1><Flag size={16}/>{t('Crew')}</h1>
+    <h1><Flag size={16}/>{t('Mining Crew')}</h1>
     <span class="sep">/</span>
     {#if boardView}
       <b>{t('Leaderboard')}</b>
@@ -160,20 +168,22 @@
         <h2>{t('Crew leaderboard')}</h2>
         <p>{t('Every crew, public and private, ranked by hours mined this week. Resets Monday 00:00 UTC.')}</p>
       </section>
-      <div class="row list labels"><span>{t('Crew')}</span><span>{t('Members')}</span><span>{t('Goals this week')}</span><span>{t('Hours this week')}</span><span>{t('Rank')}</span><span></span></div>
-      {#each list?.board ?? [] as c (c.id)}
-        <div class="row list" class:yours={c.id === crew?.id}>
-          <span class="who"><Emblem emblem={c.emblem} colour={c.colour} size={38} animated={c.animated}/>
-            <span><b>{c.name}<em>{'L' + c.level}</em>{#if !c.public}<em class="lock"><Lock size={11}/>{t('Private')}</em>{/if}</b><small>{c.motto}</small></span></span>
-          <span class="hours"><span class="bar"><i style:width={(c.members / c.seats) * 100 + '%'}></i></span><b>{c.members}/{c.seats}</b></span>
-          <span class="num">{format('{0} of {1}', c.goals_met, 4)}</span>
-          <span class="num">{format('{0} h', c.hours)}</span>
-          <span class="num rank">{['🥇', '🥈', '🥉'][c.rank! - 1] ?? '#' + c.rank}</span>
-          <span class="go">{#if !crew && c.slug && !c.full}<button class="action primary" disabled={busy || !viewer} onclick={() => { boardView = false; join(c as CrewSummary); }}>{t('Join')}</button>{/if}</span>
-        </div>
+      {#if list?.board?.length}
+        <div class="row ranked labels"><span>#</span><span>{t('Crew')}</span><span>{t('Members')}</span><span>{t('Goals')}</span><span>{t('Hours')}</span><span></span></div>
+        {#each list.board as c (c.id)}
+          <div class="row ranked" class:yours={c.id === crew?.id}>
+            <span class="rank">{['🥇', '🥈', '🥉'][c.rank! - 1] ?? c.rank}</span>
+            <span class="who"><Emblem emblem={c.emblem} colour={c.colour} size={34} animated={c.animated}/>
+              <span><b>{c.name}<em>{'L' + c.level}</em>{#if !c.public}<em class="lock"><Lock size={10}/>{t('Private')}</em>{/if}</b>{#if c.motto}<small>{c.motto}</small>{/if}</span></span>
+            <span class="hours"><span class="bar"><i style:width={(c.members / c.seats) * 100 + '%'}></i></span><b>{c.members}/{c.seats}</b></span>
+            <span class="num">{c.goals_met}/4</span>
+            <span class="num strong">{format('{0} h', c.hours)}</span>
+            <span class="go">{#if !crew && c.slug && !c.full}<button class="action primary" disabled={busy || !viewer} onclick={() => { boardView = false; join(c as CrewSummary); }}>{t('Join')}</button>{/if}</span>
+          </div>
+        {/each}
       {:else}
-        <p class="empty">{t('No public crews yet. Start the first one.')}</p>
-      {/each}
+        <p class="empty">{unavailable ? t('Crews aren’t open on Orien Network yet.') : t('No public crews yet. Start the first one.')}</p>
+      {/if}
     </div>
   {:else if crew && page}
     <div class="body" class:chat={!!chat && !!crew.group && width >= 1180}>
@@ -257,20 +267,22 @@
           <button class:on={seatsOnly} onclick={() => seatsOnly = true}>{t('Has seats')}</button>
           <small>{t('Sorted by this week’s rank')}</small>
         </div>
-        <div class="row list labels"><span>{t('Crew')}</span><span>{t('Members')}</span><span>{t('Mining now')}</span><span>{t('Hours this week')}</span><span>{t('Rank')}</span><span></span></div>
+        {#if shown.length}
+          <div class="row list labels"><span>{t('Crew')}</span><span>{t('Members')}</span><span>{t('Now')}</span><span>{t('Hours')}</span><span>#</span><span></span></div>
+        {/if}
         {#each shown as c (c.id)}
           <div class="row list">
-            <span class="who"><Emblem emblem={c.emblem} colour={c.colour} size={38} animated={c.animated}/>
-              <span><b>{c.name}<em>{'L' + c.level}</em></b><small>{c.motto}</small></span></span>
+            <span class="who"><Emblem emblem={c.emblem} colour={c.colour} size={34} animated={c.animated}/>
+              <span><b>{c.name}<em>{'L' + c.level}</em></b>{#if c.motto}<small>{c.motto}</small>{/if}</span></span>
             <span class="hours"><span class="bar"><i style:width={(c.members / c.seats) * 100 + '%'}></i></span><b>{c.members}/{c.seats}</b></span>
-            <span class="now on">{c.mining}</span>
-            <span class="num">{format('{0} h', c.hours)}</span>
-            <span class="num">#{c.rank}</span>
+            <span class="now" class:on={c.mining > 0}>{c.mining}</span>
+            <span class="num strong">{format('{0} h', c.hours)}</span>
+            <span class="num">{c.rank}</span>
             <span class="go">{#if c.full}<span class="full">{t('Full')}</span>
               {:else}<button class="action primary" disabled={busy || !viewer} onclick={() => join(c)}>{t('Join')}</button>{/if}</span>
           </div>
         {:else}
-          <p class="empty">{term ? t('No public crew has that name.') : t('No public crews yet. Start the first one.')}</p>
+          <p class="empty">{unavailable ? t('Crews aren’t open on Orien Network yet.') : term ? t('No public crew has that name.') : t('No public crews yet. Start the first one.')}</p>
         {/each}
       </main>
       <aside class="start">
@@ -423,11 +435,20 @@
   .tools small { margin-left: auto; color: var(--dim); font-size: 12.5px; }
   .search { display: flex; flex-direction: row; align-items: center; gap: 8px; width: clamp(160px, 18vw, 240px); padding: 0 10px; min-height: 34px; border: 1px solid var(--stroke); border-radius: 8px; color: var(--dim); }
   .search input { flex: 1; min-width: 0; min-height: 0; padding: 0; border: 0; outline: none; color: var(--ink); font-size: 13px; background: none; }
-  .row.list { grid-template-columns: minmax(0, 1.6fr) minmax(110px, 1fr) 80px 90px 50px 80px; }
-  .row.list.labels span:first-child { padding-left: 50px; }
+  .row.list { grid-template-columns: minmax(0, 1fr) 168px 52px 76px 40px 72px; gap: 18px; padding-block: 10px; }
+  .row.ranked { grid-template-columns: 36px minmax(0, 1fr) 168px 56px 76px 72px; gap: 18px; padding-block: 10px; }
+  :is(.list, .ranked).labels { position: sticky; top: 0; z-index: 1; background: var(--bg, #000); border-top: 0; padding-block: 9px; font-size: 12px; }
+  :is(.list, .ranked).labels span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :is(.list, .ranked).labels span:nth-child(n+2) { text-align: right; }
+  .row.list.labels span:first-child { text-align: left; padding-left: 46px; }
+  .row.ranked.labels span:nth-child(2) { text-align: left; padding-left: 46px; }
+  .row.ranked.labels span:first-child { text-align: center; }
+  .rank { text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; color: var(--dim); }
+  .num.strong { color: var(--ink); font-weight: 600; }
+  .body.board, .find main { align-content: start; }
   .board { overflow-y: auto; }
+  .board .intro, .find .intro { padding-block: 22px 18px; border-bottom: 1px solid var(--stroke); }
   .row.yours { background: color-mix(in srgb, #8f7ad6 10%, transparent); }
-  .rank { font-size: 15px; }
   em.lock { display: inline-flex; align-items: center; gap: 3px; }
   header .action.on { border-color: var(--ink); }
   .go { justify-self: end; }

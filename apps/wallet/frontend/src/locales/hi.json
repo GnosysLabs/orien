@@ -1000,5 +1000,9 @@
   "Leaderboard": "लीडरबोर्ड",
   "Crew leaderboard": "क्रू लीडरबोर्ड",
   "Every crew, public and private, ranked by hours mined this week. Resets Monday 00:00 UTC.": "हर क्रू, सार्वजनिक और निजी, इस हफ़्ते माइन किए घंटों के हिसाब से। सोमवार 00:00 UTC को फिर से शुरू।",
-  "Goals this week": "इस हफ़्ते के लक्ष्य"
+  "Goals this week": "इस हफ़्ते के लक्ष्य",
+  "Hours": "घंटे",
+  "Goals": "लक्ष्य",
+  "Crews aren’t open on Orien Network yet.": "Orien Network पर क्रू अभी शुरू नहीं हुई हैं।",
+  "Mining Crew": "माइनिंग क्रू"
 }

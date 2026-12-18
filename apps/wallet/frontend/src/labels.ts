@@ -808,6 +808,10 @@ export const labels = [
   'Crew leaderboard',
   'Every crew, public and private, ranked by hours mined this week. Resets Monday 00:00 UTC.',
   'Goals this week',
+  'Hours',
+  'Goals',
+  'Crews aren’t open on Orien Network yet.',
+  'Mining Crew',
 ] as const;
 
 // Product and theme names retain their spelling across languages.

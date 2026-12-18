@@ -1000,5 +1000,9 @@
   "Leaderboard": "ランキング",
   "Crew leaderboard": "クルーランキング",
   "Every crew, public and private, ranked by hours mined this week. Resets Monday 00:00 UTC.": "公開・非公開すべてのクルーを今週のマイニング時間で順位付け。月曜 00:00 UTC にリセット。",
-  "Goals this week": "今週の目標"
+  "Goals this week": "今週の目標",
+  "Hours": "時間",
+  "Goals": "目標",
+  "Crews aren’t open on Orien Network yet.": "クルーは Orien Network でまだ始まっていません。",
+  "Mining Crew": "マイニングクルー"
 }

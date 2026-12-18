@@ -36,7 +36,7 @@
   let trigger = $state<HTMLButtonElement>();
   let switching = $state(false);
   const rows = $derived([
-    ['Crew', Flag, !!controls?.community, undefined],
+    ['Mining Crew', Flag, !!controls?.community, undefined],
     ['Orienverse', Planet, !!controls?.messages?.world, undefined],
     ['Contacts', BookUser, true, undefined],
     ['Staking', ShieldUser, !!controls?.staking, staked],

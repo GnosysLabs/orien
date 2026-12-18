@@ -1000,5 +1000,9 @@
   "Leaderboard": "Sıralama",
   "Crew leaderboard": "Ekip sıralaması",
   "Every crew, public and private, ranked by hours mined this week. Resets Monday 00:00 UTC.": "Herkese açık ve özel tüm ekipler, bu hafta kazılan saate göre sıralı. Pazartesi 00:00 UTC'de sıfırlanır.",
-  "Goals this week": "Bu haftanın hedefleri"
+  "Goals this week": "Bu haftanın hedefleri",
+  "Hours": "Saat",
+  "Goals": "Hedefler",
+  "Crews aren’t open on Orien Network yet.": "Ekipler Orien Network'te henüz açık değil.",
+  "Mining Crew": "Madenci Ekibi"
 }

@@ -1000,5 +1000,9 @@
   "Leaderboard": "排行榜",
   "Crew leaderboard": "小队排行榜",
   "Every crew, public and private, ranked by hours mined this week. Resets Monday 00:00 UTC.": "所有公开和私密小队，按本周挖矿时长排名。每周一 00:00 UTC 重置。",
-  "Goals this week": "本周目标"
+  "Goals this week": "本周目标",
+  "Hours": "时长",
+  "Goals": "目标",
+  "Crews aren’t open on Orien Network yet.": "Orien Network 上的小队还未开放。",
+  "Mining Crew": "挖矿小队"
 }

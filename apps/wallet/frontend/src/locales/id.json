@@ -1000,5 +1000,9 @@
   "Leaderboard": "Papan peringkat",
   "Crew leaderboard": "Papan peringkat crew",
   "Every crew, public and private, ranked by hours mined this week. Resets Monday 00:00 UTC.": "Semua crew, publik dan privat, diurutkan menurut jam menambang minggu ini. Diatur ulang Senin 00:00 UTC.",
-  "Goals this week": "Target minggu ini"
+  "Goals this week": "Target minggu ini",
+  "Hours": "Jam",
+  "Goals": "Target",
+  "Crews aren’t open on Orien Network yet.": "Crew belum dibuka di Orien Network.",
+  "Mining Crew": "Crew Tambang"
 }

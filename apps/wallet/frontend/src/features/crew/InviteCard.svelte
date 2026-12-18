@@ -52,11 +52,11 @@
 {/if}
 
 <style>
-  .invite { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; width: min(360px, 100%); margin-top: 6px; padding: 12px 14px; border: 1px solid var(--stroke); border-radius: 14px;
+  .invite { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; width: min(400px, 100%); margin-top: 6px; padding: 12px 14px; border: 1px solid var(--stroke); border-radius: 14px;
     background: linear-gradient(135deg, #17132a, #0d0c12); }
   .words { flex: 1; min-width: 0; }
   .words b { display: block; font-size: 15px; font-weight: 650; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  small { display: block; font-size: 12px; color: var(--dim); }
+  small { display: block; font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .done { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: #8fe0b0; }
   .accept { padding: 8px 16px; border-radius: 9px; background: var(--ink); color: #0b0b0f; font-weight: 600; font-size: 13px; }
   .accept:disabled { opacity: .5; }
