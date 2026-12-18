@@ -5,6 +5,11 @@ on:
       version:
         required: true
         type: string
+      runner:
+        description: ubuntu-24.04 (free) or orien-linux-16core (paid larger runner)
+        required: false
+        type: string
+        default: ubuntu-24.04
   workflow_dispatch:
     inputs:
       version:
@@ -15,7 +20,7 @@ permissions:
   contents: read
 jobs:
   linux:
-    runs-on: orien-linux-16core
+    runs-on: ${{ contains(fromJSON('["ubuntu-24.04","orien-linux-16core"]'), inputs.runner) && inputs.runner || 'ubuntu-24.04' }}
     timeout-minutes: 60
     env:
       VERSION: ${{ inputs.version }}
