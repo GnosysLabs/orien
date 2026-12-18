@@ -2639,6 +2639,46 @@
       "Ganó {0} ORN"
     ],
     [
+      "^You won ([0-9.,]+) Rays\\.$",
+      "Ganaste {0} Rays."
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) Rays, added to your Rays at once\\.$",
+      "Premios de {0} a {1} Rays, que se suman a tus Rays al instante."
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) Rays$",
+      "¡PREMIO MAYOR! Ganó {0} Rays"
+    ],
+    [
+      "^Won ([0-9.,]+) Rays$",
+      "Ganó {0} Rays"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays at (.+)$",
+      "{0} ganó {1} Rays a las {2}"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays in (\\d+) spins: ([0-9.,+ ]+)$",
+      "{0} ganó {1} Rays en {2} giros: {3}"
+    ],
+    [
+      "^1 win · ([0-9.,]+) Rays$",
+      "1 premio · {0} Rays"
+    ],
+    [
+      "^(\\d+) wins · ([0-9.,]+) Rays$",
+      "{0} premios · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) Rays$",
+      "{0} giros · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) Rays$",
+      "{0} giros de {1} personas · {2} Rays"
+    ],
+    [
       "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
       "Esta Orien Wallet es demasiado antigua para las reglas de la red. Actualiza a {0} para seguir usándola. Tus billeteras se quedan."
     ],
@@ -3703,6 +3743,7 @@
   "Spin again": "Girar otra vez",
   "Every spin wins, and the group chat sees what you won.": "Cada giro gana, y el chat grupal ve lo que ganaste.",
   "You have 1 more spin today.": "Te queda 1 giro más hoy.",
+  "Added to your Rays. Spend them in the Rays shop.": "Añadidos a tus Rays. Gástalos en la tienda de Rays.",
   "Staking": "Staking",
   "Your staking": "Tu staking",
   "Your validator": "Tu validador",

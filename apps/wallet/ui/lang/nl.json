@@ -2639,6 +2639,46 @@
       "{0} ORN gewonnen"
     ],
     [
+      "^You won ([0-9.,]+) Rays\\.$",
+      "Je hebt {0} Rays gewonnen."
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) Rays, added to your Rays at once\\.$",
+      "Prijzen van {0} tot {1} Rays, meteen bij je Rays opgeteld."
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) Rays$",
+      "JACKPOT! {0} Rays gewonnen"
+    ],
+    [
+      "^Won ([0-9.,]+) Rays$",
+      "{0} Rays gewonnen"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays at (.+)$",
+      "{0} won {1} Rays om {2}"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays in (\\d+) spins: ([0-9.,+ ]+)$",
+      "{0} won {1} Rays in {2} draaien: {3}"
+    ],
+    [
+      "^1 win · ([0-9.,]+) Rays$",
+      "1 prijs · {0} Rays"
+    ],
+    [
+      "^(\\d+) wins · ([0-9.,]+) Rays$",
+      "{0} prijzen · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) Rays$",
+      "{0} draaien · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) Rays$",
+      "{0} draaien door {1} mensen · {2} Rays"
+    ],
+    [
       "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
       "Deze Orien Wallet is te oud voor de regels van het netwerk. Werk bij naar {0} om hem te blijven gebruiken. Je wallets blijven."
     ],
@@ -3703,6 +3743,7 @@
   "Spin again": "Nog eens draaien",
   "Every spin wins, and the group chat sees what you won.": "Elke draai wint, en de groepschat ziet wat je hebt gewonnen.",
   "You have 1 more spin today.": "Je hebt vandaag nog 1 draai.",
+  "Added to your Rays. Spend them in the Rays shop.": "Toegevoegd aan je Rays. Geef ze uit in de Rays-winkel.",
   "Staking": "Staking",
   "Your staking": "Jouw staking",
   "Your validator": "Jouw validator",

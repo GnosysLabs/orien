@@ -236,6 +236,7 @@ export function sampleCommunity(
         streak:[true,true,true,true,false,false,false],
         payouts:cashed,
         events:[
+          {kind:'wheel',id:9,rays:50,target:3,at:now-60,status:'settled'},
           {kind:'got_reply',from:people[0],id:8,rays:2,target:98,at:now-120,status:'settled'},
           {kind:'chat_reaction',from:people[1],id:7,rays:0.25,target:13,at:now-1500,status:'settled'},
           {kind:'got_reaction',from:people[2],id:6,rays:0.5,target:98,at:now-2700,status:'settled'},

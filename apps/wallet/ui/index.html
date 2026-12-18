@@ -21839,7 +21839,7 @@
       const key = $("chat").hidden ? "" : chat.room ? "room" : chat.grp ? `g${chat.grp}` : `c${chat.id}`;
       const away = log.scrollHeight - log.scrollTop - log.clientHeight > 80;
       if (key !== scope || !away) { scope = key; seen = newest(); }
-      const fresh = away ? msgs().filter((m) => !m.wheel && Number(m.id) > seen).length : 0;
+      const fresh = away ? msgs().filter((m) => !m.wheel && !m.wheel_rays && Number(m.id) > seen).length : 0;
       btn.hidden = !key || !away || !log.clientHeight;
       if (btn.hidden) return;
       btn.style.bottom = `${$("chat").clientHeight - (log.offsetTop + log.offsetHeight) + 12}px`;
@@ -21876,18 +21876,18 @@
       ${cont ? `<span class="rm-at">${esc(at)}</span>` : a.bot || a.pet ? `<span class="rm-face">${a.pet ? petFace(a.pet, 40, a.name) : BOT_FACE}</span>` : `<button class="rm-face" data-rm-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture, look, 40)}</button>`}
       <div class="rm-main">
         ${cont ? "" : `<div class="rm-head">${a.bot || a.pet ? `<span class="rm-name">${esc(a.name)}</span><span class="rm-badge bot">${a.pet ? "Orien" : "Bot"}</span>` : `<button class="rm-name" data-rm-who="${a.id || ""}">${lookName(a.name || "Someone", look)}</button>${lookEmblem(look, 14)}`}${a.bot || a.pet ? "" : badgeRow(a.badges, a.verified)}${a.moderator && !(a.badges || []).includes("moderator") ? '<span class="rm-badge mod">Moderator</span>' : ""}${a.banned ? '<span class="rm-badge">Banned</span>' : ""}<time>${esc(at)}</time></div>`}
-        ${m.body && !m.envelope && !m.wheel && !m.rays && !win && !m.post_only ? `<div class="rm-body${big ? ` big e${big}` : ""} ${skin.class}" style="${skin.style}">${skin.rain ? lookRain() : ""}${roomRich(roomBody(m), m.mentions)}${m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : ""}</div>` : ""}
-        ${m.body && !m.envelope && !m.wheel && !m.rays && !win && !m.post_only ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
+        ${m.body && !m.envelope && !m.wheel && !m.wheel_rays && !m.rays && !win && !m.post_only ? `<div class="rm-body${big ? ` big e${big}` : ""} ${skin.class}" style="${skin.style}">${skin.rain ? lookRain() : ""}${roomRich(roomBody(m), m.mentions)}${m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : ""}</div>` : ""}
+        ${m.body && !m.envelope && !m.wheel && !m.wheel_rays && !m.rays && !win && !m.post_only ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
         ${m.envelope ? "" : cmYouTube(m.body)}${cmMedia({ pictures: roomPics(m), gif: m.gif, link: invite ? null : m.link })}${crewSlot(invite)}
-        ${envCard(m.envelope)}${whCard(m.wheel)}${m.rays ? ryWeekCard(m.rays) : ""}${win}${m.post ? rmPostCard(m.post) : ""}
+        ${envCard(m.envelope)}${whCard(m.wheel || m.wheel_rays)}${m.rays ? ryWeekCard(m.rays) : ""}${win}${m.post ? rmPostCard(m.post) : ""}
         ${chips ? `<div class="rm-reacts">${chips}</div>` : ""}
       </div>
       <div class="rm-tools">
         <button data-rm-pick="${m.id}" title="React" aria-label="React">${SMILE_ICON}</button>
         <button data-rm-reply="${m.id}" title="Reply" aria-label="Reply">${REPLY_ARROW}</button>
         ${mine ? "" : `<button data-rm-report="${m.id}" title="Report" aria-label="Report">${FLAG_ICON}</button>`}
-        ${mine && m.body && !m.envelope && !m.wheel && !m.post ? `<button data-rm-edit="${m.id}" title="Edit" aria-label="Edit">${EDIT_ICON}</button>` : ""}
-        ${(mine || mod) && !m.envelope && !m.wheel ? `<button class="bad" data-rm-del="${m.id}" title="${armed ? "Tap again to delete" : "Delete"}" aria-label="Delete">${armed ? "✓" : BIN_ICON}</button>` : ""}
+        ${mine && m.body && !m.envelope && !m.wheel && !m.wheel_rays && !m.post ? `<button data-rm-edit="${m.id}" title="Edit" aria-label="Edit">${EDIT_ICON}</button>` : ""}
+        ${(mine || mod) && !m.envelope && !m.wheel && !m.wheel_rays ? `<button class="bad" data-rm-del="${m.id}" title="${armed ? "Tap again to delete" : "Delete"}" aria-label="Delete">${armed ? "✓" : BIN_ICON}</button>` : ""}
         ${mod && !mine && a.id && !a.moderator && !a.bot ? (a.banned
           ? `<button data-rm-unban="${a.id}" title="Let ${esc(a.name || "them")} send again" aria-label="Unban">${UNBAN_ICON}</button>`
           : `<button class="bad" data-rm-ban="${a.id}" title="${room.banArmed === a.id ? `Tap again to ban ${esc(a.name || "them")} from the chat` : `Ban ${esc(a.name || "them")} from the chat`}" aria-label="Ban">${room.banArmed === a.id ? "✓" : BAN_ICON}</button>`) : ""}
@@ -21941,7 +21941,8 @@
     for (const m of matches) {
       const d = chatDay.format(m.created * 1000);
       if (d !== day) { flush(); blocks.push([`day:${d}`, `<div class="ch-day">${esc(d)}</div>`]); day = d; prev = null; }
-      if (m.wheel) { run.push(m); continue; }
+      // ORN wins from before the wheel paid Rays get a card of their own.
+      if (m.wheel || m.wheel_rays) { if (run.length && !run[0].wheel_rays !== !m.wheel_rays) flush(); run.push(m); continue; }
       flush();
       blocks.push([`r:${m.id}`, roomMsg(m, prev)]);
       prev = m;
@@ -22155,6 +22156,13 @@
   // The server picks the prize; the wheel only turns to it. Every spin is
   // told in the group chat.
   var wh = { status: null, busy: false, turn: 0, due: false };
+  // The wheel pays Rays, added to the account at once for the Rays shop.
+  // A spin or a chat line from before then says ORN; the two are never
+  // added together. `x` is a prize, a spin or a chat line's win.
+  const whNum = (n) => Number(n).toLocaleString("en-US");
+  const whIsRays = (x) => x != null && x.rays != null;
+  const whAmt = (x) => whIsRays(x) ? whNum(x.rays) : String(x.orn);
+  const whUnit = (x) => whIsRays(x) ? "Rays" : "ORN";
   // Each slice: a light and a deep shade; the top prize is black and gold.
   const WH_COLORS = [["#ffe27a", "#e0a325"], ["#ff6b74", "#b81f2c"], ["#7fb0ff", "#2b5fd9"], ["#6fe0a6", "#1f9a5c"], ["#c79bff", "#7a3fe0"], ["#3a2a12", "#0d0904"]];
   const WH_INK = ["#3a2604", "#fff", "#fff", "#08341d", "#fff", "#ffd75e"];
@@ -22165,10 +22173,10 @@
     const defs = WH_COLORS.map(([a, b], i) => `<radialGradient id="wh-g${i}" cx="0" cy="0" r="${r}" gradientUnits="userSpaceOnUse"><stop offset="0.15" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`).join("");
     $("wh-disc").innerHTML = `<defs>${defs}</defs>` + prizes.map((p, i) => {
       const [x1, y1] = at(i * step, r), [x2, y2] = at((i + 1) * step, r), mid = (i + 0.5) * step;
-      const [tx, ty] = at(mid, r * 0.66), [ux, uy] = at(mid, r * 0.44), c = i % WH_COLORS.length;
+      const [tx, ty] = at(mid, r * 0.66), [ux, uy] = at(mid, r * 0.44), c = i % WH_COLORS.length, label = whAmt(p);
       return `<path class="wh-slice" data-slot="${i}" d="M0 0L${f(x1)} ${f(y1)}A${r} ${r} 0 0 1 ${f(x2)} ${f(y2)}Z" fill="url(#wh-g${c})" stroke="#f7d774" stroke-width="1.6"/>
-        <g transform="rotate(${mid})"><text x="0" y="${f(-r * 0.68)}" text-anchor="middle" dominant-baseline="middle" font-size="${p.orn.length > 2 ? 19 : 23}" font-weight="900" fill="${WH_INK[c]}" stroke="rgba(0,0,0,.18)" stroke-width=".6">${esc(p.orn)}</text>
-        <text x="0" y="${f(-r * 0.47)}" text-anchor="middle" dominant-baseline="middle" font-size="8.5" font-weight="800" letter-spacing="1" fill="${WH_INK[c]}" opacity=".8">${i === n - 1 ? "JACKPOT" : "ORN"}</text></g>`;
+        <g transform="rotate(${mid})"><text x="0" y="${f(-r * 0.68)}" text-anchor="middle" dominant-baseline="middle" font-size="${label.length > 4 ? 16 : label.length > 2 ? 19 : 23}" font-weight="900" fill="${WH_INK[c]}" stroke="rgba(0,0,0,.18)" stroke-width=".6">${esc(label)}</text>
+        <text x="0" y="${f(-r * 0.47)}" text-anchor="middle" dominant-baseline="middle" font-size="8.5" font-weight="800" letter-spacing="1" fill="${WH_INK[c]}" opacity=".8">${i === n - 1 ? "JACKPOT" : whIsRays(p) ? "RAYS" : "ORN"}</text></g>`;
     }).join("") + `<circle r="${r * 0.995}" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="10" transform="scale(.96)"/>`;
     // The gold rim with its lights, and the hub; these stay still.
     const bulbs = Array.from({ length: 24 }, (_, i) => { const [x, y] = at(i * 15, 110); return `<circle class="wh-bulb${i % 2 ? " odd" : ""}" cx="${f(x)}" cy="${f(y)}" r="3.6"/>`; }).join("");
@@ -22177,7 +22185,8 @@
       <circle r="110" fill="none" stroke="#2a1d06" stroke-width="18"/><circle r="110" fill="none" stroke="url(#wh-gold)" stroke-width="14"/>
       <circle r="102.6" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/>${bulbs}
       <circle r="20" fill="url(#wh-hub)" stroke="#7a4f0e" stroke-width="2"/><circle r="12" fill="#1b1407"/>
-      <text y="1" text-anchor="middle" dominant-baseline="middle" font-size="8" font-weight="900" fill="#f2c94c" letter-spacing=".5">ORN</text>`;
+      ${whIsRays(prizes[0]) ? '<text y="1" text-anchor="middle" dominant-baseline="middle" font-size="6.4" font-weight="900" fill="#f2c94c" letter-spacing=".3">RAYS</text>'
+        : '<text y="1" text-anchor="middle" dominant-baseline="middle" font-size="8" font-weight="900" fill="#f2c94c" letter-spacing=".5">ORN</text>'}`;
   }
   // Turns the wheel so `slot` stops under the pointer, after whole turns,
   // ticking the pointer at each slice it passes.
@@ -22237,11 +22246,15 @@
     if (!s) { $("wh-text").textContent = "Loading…"; $("wh-spin").hidden = true; $("wh-tiers").hidden = true; return; }
     if (!$("wh-disc").childElementCount) whDraw(s.prizes);
     const spins = s.spins || (s.today ? [s.today] : []), today = s.today;
-    const total = Math.round(spins.reduce((n, x) => n + Number(x.orn || 0), 0) * 100) / 100;
+    // Today's winnings in the latest spin's unit: on the day the wheel
+    // moved to Rays, an earlier ORN spin isn't added to the Rays.
+    const rays = whIsRays(today), won = spins.filter((x) => whIsRays(x) === rays);
+    const total = rays ? whNum(won.reduce((n, x) => n + Number(x.rays), 0))
+      : String(Math.round(won.reduce((n, x) => n + Number(x.orn || 0), 0) * 100) / 100);
     $("wh-won").hidden = !today || wh.busy;
-    $("wh-won").innerHTML = !today ? "" : spins.length > 1
-      ? `+${esc(String(total))} ORN<small>${esc(`${spins.map((x) => x.orn).join(" + ")} in ${spins.length} spins`)}</small>`
-      : `+${esc(today.orn)} ORN`;
+    $("wh-won").innerHTML = !today ? "" : won.length > 1
+      ? `+${esc(total)} ${whUnit(today)}<small>${esc(`${won.map(whAmt).join(" + ")} in ${won.length} spins`)}</small>`
+      : `+${esc(whAmt(today))} ${whUnit(today)}`;
     $("wh-spin").hidden = !s.can_spin && !wh.busy;
     $("wh-spin").disabled = wh.busy;
     const left = s.spins_left ?? (s.can_spin ? 1 : 0);
@@ -22264,12 +22277,15 @@
     const more = !s.next_tier || /tomorrow/.test(s.reason || "") ? `More spins in ${whUntil(s.next)}.` : "";
     $("wh-text").innerHTML = wh.busy ? say("Good luck!")
       : !s.signed_in ? say("Sign in to Orien Network to spin.")
-      : today && s.can_spin ? say(`You won ${today.orn} ORN.`, left === 1 ? "You have 1 more spin today." : `You have ${left} more spins today.`)
+      : today && s.can_spin ? say(`You won ${whAmt(today)} ${whUnit(today)}.`, left === 1 ? "You have 1 more spin today." : `You have ${left} more spins today.`)
+      : today && rays ? say("Added to your Rays. Spend them in the Rays shop.", more)
       : today && !s.tiers ? say(`You won ${today.orn} ORN today. ${today.status === "paid" ? "It’s in your wallet" : "It’s on its way to your wallet"} ${short(today.wallet)}. Next spin in ${whUntil(s.next)}.`)
       : today ? say(`${paid ? "It’s in your wallet" : "It’s on its way to your wallet"} ${short(today.wallet)}.`, more)
       : s.can_spin ? (s.tiers ? say("Every spin wins, and the group chat sees what you won.") : say("One free spin a day. Every spin wins, and the group chat sees what you won."))
       : say(reason);
-    $("wh-odds").textContent = `Prizes ${s.prizes[0].orn} to ${s.prizes[s.prizes.length - 1].orn} ORN, paid to your linked wallet. ${s.remaining} of today’s ${s.daily_budget} ORN left.`;
+    const top = s.prizes[s.prizes.length - 1];
+    $("wh-odds").textContent = whIsRays(top) ? `Prizes ${whAmt(s.prizes[0])} to ${whAmt(top)} Rays, added to your Rays at once.`
+      : `Prizes ${s.prizes[0].orn} to ${top.orn} ORN, paid to your linked wallet. ${s.remaining} of today’s ${s.daily_budget} ORN left.`;
   }
   // The red dots on + and on Lucky wheel: on only while a spin is waiting AND
   // the wheel is offered in this chat (group chats), off the moment the last
@@ -22280,7 +22296,7 @@
     $("rm-plus").classList.toggle("new", wh.due && here && $("rm-plus-menu").hidden);
   }
   async function whCheck() {
-    try { wh.status = await mk("GET", "/me/wheel"); } catch { return; }
+    try { wh.status = await mk("GET", "/me/wheel?unit=rays"); } catch { return; }
     wh.due = !!wh.status.can_spin;
     whDot();
     if (!$("wh-veil").hidden && !wh.busy) whPaint();
@@ -22312,7 +22328,7 @@
     const pin = document.querySelector("#wh-wheel .wh-pin"), step = 360 / (wh.status?.prizes.length || 6);
     try {
       let got = null, failed = null;
-      mk("POST", "/me/wheel").then((r) => { got = r; }, (e) => { failed = e; });
+      mk("POST", "/me/wheel?unit=rays").then((r) => { got = r; }, (e) => { failed = e; });
       const SPEED = 720, RAMP = 900, from = wh.turn, start = performance.now();
       let angle = from, before = -1, stop = null;
       const put = (deg) => {
@@ -22357,6 +22373,7 @@
       whDot();
       feel("success");
       if (chat.room) roomPoll();
+      if (whIsRays(s.today)) ryLoad();
     } catch (err) {
       disc.style.transition = ""; box.classList.remove("spinning");
       problem("wh-problem", mkProblem(err));
@@ -22372,8 +22389,11 @@
   function whGroup(run) {
     const first = run[0], last = run[run.length - 1];
     const at = (m) => new Date(m.created * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-    const round = (n) => String(Math.round(n * 100) / 100);
-    const total = run.reduce((n, m) => n + Number(m.wheel.orn || 0), 0);
+    // A run is all Rays wins or all ORN wins (older lines), never both.
+    const win = (m) => m.wheel_rays || m.wheel, unit = whUnit(win(first));
+    const round = unit === "Rays" ? whNum : (n) => String(Math.round(n * 100) / 100);
+    const num = (m) => Number(whIsRays(win(m)) ? win(m).rays : win(m).orn || 0);
+    const total = run.reduce((n, m) => n + num(m), 0);
     const open = room.wheelOpen.has(first.id);
     // Someone who spins more than once gets one chip with all their wins,
     // placed where their latest spin landed.
@@ -22386,14 +22406,15 @@
     const people = [...byWho.values()];
     const shown = open ? people : people.slice(-WH_SHOWN);
     const chips = shown.map(({ a, wins }) => {
-      const name = a.name || "Someone", jackpot = wins.some((m) => m.wheel.slot === 5);
-      const sum = round(wins.reduce((n, m) => n + Number(m.wheel.orn || 0), 0));
-      const title = wins.length === 1 ? `${name} won ${wins[0].wheel.orn} ORN at ${at(wins[0])}` : `${name} won ${sum} ORN in ${wins.length} spins: ${wins.map((m) => m.wheel.orn).join(" + ")}`;
-      const pips = wins.length > 1 ? `<span class="wh-pips">${wins.map((m) => `<i class="${m.wheel.slot === 5 ? "jackpot" : ""}">${esc(m.wheel.orn)}</i>`).join("")}</span><em>×${wins.length}</em>` : "";
-      return `<button class="wh-win${jackpot ? " jackpot" : ""}${wins.length > 1 ? " multi" : ""}" data-rm-who="${a.id || ""}" title="${esc(title)}">${mkAvatar(a.name, a.picture, undefined, 22)}<span>${esc(name)}</span>${pips}<b>${jackpot ? "🏆 " : ""}${esc(wins.length > 1 ? sum : wins[0].wheel.orn)}</b></button>`;
+      const name = a.name || "Someone", jackpot = wins.some((m) => win(m).slot === 5);
+      const sum = round(wins.reduce((n, m) => n + num(m), 0));
+      const title = wins.length === 1 ? `${name} won ${whAmt(win(wins[0]))} ${unit} at ${at(wins[0])}` : `${name} won ${sum} ${unit} in ${wins.length} spins: ${wins.map((m) => whAmt(win(m))).join(" + ")}`;
+      const pips = wins.length > 1 ? `<span class="wh-pips">${wins.map((m) => `<i class="${win(m).slot === 5 ? "jackpot" : ""}">${esc(whAmt(win(m)))}</i>`).join("")}</span><em>×${wins.length}</em>` : "";
+      return `<button class="wh-win${jackpot ? " jackpot" : ""}${wins.length > 1 ? " multi" : ""}" data-rm-who="${a.id || ""}" title="${esc(title)}">${mkAvatar(a.name, a.picture, undefined, 22)}<span>${esc(name)}</span>${pips}<b>${jackpot ? "🏆 " : ""}${esc(wins.length > 1 ? sum : whAmt(win(wins[0])))}</b></button>`;
     }).join("");
     const hidden = people.length - shown.length;
-    const head = run.length === 1 ? "1 win" : people.length === 1 ? `${run.length} spins · ${round(total)} ORN` : people.length === run.length ? `${run.length} wins · ${round(total)} ORN` : `${run.length} spins by ${people.length} people · ${round(total)} ORN`;
+    // A Rays card names its unit even for one win, so it isn't taken for ORN.
+    const head = run.length === 1 ? (unit === "Rays" ? `1 win · ${round(total)} Rays` : "1 win") : people.length === 1 ? `${run.length} spins · ${round(total)} ${unit}` : people.length === run.length ? `${run.length} wins · ${round(total)} ${unit}` : `${run.length} spins by ${people.length} people · ${round(total)} ${unit}`;
     return `<div class="wh-group" data-rm="${last.id}"><span class="wh-ico" data-wh-open>${WH_MINI}</span><div>
       <div class="wh-group-head"><b>Lucky wheel</b><span>${esc(head)}</span><time>${esc(run.length === 1 ? at(first) : `${at(first)}–${at(last)}`)}</time></div>
       <div class="wh-wins">${hidden > 0 ? `<button class="wh-more" data-wh-more="${first.id}">+${hidden} more</button>` : ""}${chips}<button class="wh-spin pearl" data-wh-open><span data-no-i18n>${WH_MINI}</span>Spin yours</button></div>
@@ -22406,7 +22427,7 @@
   function whCard(w) {
     if (!w) return "";
     const jackpot = w.slot === 5;
-    return `<button class="wh-msg${jackpot ? " jackpot" : ""}" data-wh-open><span data-no-i18n>${jackpot ? "🏆" : WH_MINI}</span><span><b>${jackpot ? "JACKPOT! " : ""}Won ${esc(w.orn)} ORN</b><small>on the lucky wheel. Spin yours</small></span></button>`;
+    return `<button class="wh-msg${jackpot ? " jackpot" : ""}" data-wh-open><span data-no-i18n>${jackpot ? "🏆" : WH_MINI}</span><span><b>${jackpot ? "JACKPOT! " : ""}Won ${esc(whAmt(w))} ${whUnit(w)}</b><small>on the lucky wheel. Spin yours</small></span></button>`;
   }
   document.addEventListener("click", (e) => {
     if (e.target.closest("[data-wh-open]")) { e.stopPropagation(); whOpen(); }
@@ -25630,10 +25651,12 @@
   const RY_SAY = {
     got_reaction: "{0} reacted to your post", got_reply: "{0} replied to your post", got_repost: "{0} reposted your post",
     got_follow: "{0} followed you", chat_reply: "{0} replied to you in the chat", chat_reaction: "{0} reacted to you in the chat",
-    post: "You posted", reply: "You replied", streak: "7-day streak",
+    post: "You posted", reply: "You replied", streak: "7-day streak", wheel: "Lucky wheel",
   };
   const rySay = (e) => RY_SAY[e.kind].replace("{0}", (e.from && e.from.name) || "Someone");
   const RY_POST_KINDS = new Set(["post", "reply", "got_reply", "got_reaction", "got_repost"]);
+  // Rays outside the daily cap: they don't count toward today's.
+  const RY_UNCAPPED = new Set(["streak", "wheel"]);
 
   // The odometer: each digit is a column of 0 to 9 that slides.
   function ryOdo(el, v) {
@@ -25946,7 +25969,7 @@
     if (e.kind === "streak") await ryStreak();
     const wasFull = ry.today >= ((ry.s && ry.s.daily_cap) || 30);
     ry.shown += e.rays;
-    if (e.kind !== "streak") ry.today += e.rays;
+    if (!RY_UNCAPPED.has(e.kind)) ry.today += e.rays;
     if (RY_POST_KINDS.has(e.kind)) ry.byPost.set(e.target, (ry.byPost.get(e.target) || 0) + e.rays);
     ryPaint();
     for (const id of ["rays-chip-num", "rays-card-num"]) ryShine($(id));
@@ -26176,7 +26199,7 @@
         await ryAway(total);
       } else {
         ry.shown = target - fresh.reduce((n, e) => n + e.rays, 0);
-        ry.today = s.today - fresh.filter((e) => e.kind !== "streak").reduce((n, e) => n + e.rays, 0);
+        ry.today = s.today - fresh.filter((e) => !RY_UNCAPPED.has(e.kind)).reduce((n, e) => n + e.rays, 0);
         ryByPost(s, fresh);
         ryPaint();
         const landing = [];

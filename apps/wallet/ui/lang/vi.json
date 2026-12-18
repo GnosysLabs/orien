@@ -2639,6 +2639,46 @@
       "Trúng {0} ORN"
     ],
     [
+      "^You won ([0-9.,]+) Rays\\.$",
+      "Bạn trúng {0} Rays."
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) Rays, added to your Rays at once\\.$",
+      "Giải thưởng từ {0} đến {1} Rays, cộng ngay vào Rays của bạn."
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) Rays$",
+      "JACKPOT! Trúng {0} Rays"
+    ],
+    [
+      "^Won ([0-9.,]+) Rays$",
+      "Trúng {0} Rays"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays at (.+)$",
+      "{0} trúng {1} Rays lúc {2}"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays in (\\d+) spins: ([0-9.,+ ]+)$",
+      "{0} trúng {1} Rays trong {2} lượt: {3}"
+    ],
+    [
+      "^1 win · ([0-9.,]+) Rays$",
+      "1 lần trúng · {0} Rays"
+    ],
+    [
+      "^(\\d+) wins · ([0-9.,]+) Rays$",
+      "{0} lần trúng · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) Rays$",
+      "{0} lượt · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) Rays$",
+      "{0} lượt của {1} người · {2} Rays"
+    ],
+    [
       "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
       "Orien Wallet này quá cũ so với quy tắc của mạng. Cập nhật lên {0} để tiếp tục dùng. Các ví của bạn vẫn còn."
     ],
@@ -3703,6 +3743,7 @@
   "Spin again": "Quay lại",
   "Every spin wins, and the group chat sees what you won.": "Lượt quay nào cũng trúng, và nhóm chat sẽ thấy bạn trúng gì.",
   "You have 1 more spin today.": "Hôm nay bạn còn 1 lượt quay.",
+  "Added to your Rays. Spend them in the Rays shop.": "Đã cộng vào Rays của bạn. Hãy dùng chúng ở cửa hàng Rays.",
   "Staking": "Staking",
   "Your staking": "Staking của bạn",
   "Your validator": "Trình xác thực của bạn",

@@ -2639,6 +2639,46 @@
       "{0} ORN जीते"
     ],
     [
+      "^You won ([0-9.,]+) Rays\\.$",
+      "आपने {0} Rays जीते।"
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) Rays, added to your Rays at once\\.$",
+      "इनाम {0} से {1} Rays, तुरंत आपकी Rays में जुड़ जाते हैं।"
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) Rays$",
+      "जैकपॉट! {0} Rays जीते"
+    ],
+    [
+      "^Won ([0-9.,]+) Rays$",
+      "{0} Rays जीते"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays at (.+)$",
+      "{0} ने {2} बजे {1} Rays जीते"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays in (\\d+) spins: ([0-9.,+ ]+)$",
+      "{0} ने {2} स्पिन में {1} Rays जीते: {3}"
+    ],
+    [
+      "^1 win · ([0-9.,]+) Rays$",
+      "1 जीत · {0} Rays"
+    ],
+    [
+      "^(\\d+) wins · ([0-9.,]+) Rays$",
+      "{0} जीत · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) Rays$",
+      "{0} स्पिन · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) Rays$",
+      "{1} लोगों के {0} स्पिन · {2} Rays"
+    ],
+    [
       "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
       "यह Orien Wallet नेटवर्क के नियमों के लिए बहुत पुराना है। इस्तेमाल जारी रखने के लिए {0} पर अपडेट करें। आपके वॉलेट बने रहते हैं।"
     ],
@@ -3703,6 +3743,7 @@
   "Spin again": "फिर से घुमाएँ",
   "Every spin wins, and the group chat sees what you won.": "हर बार घुमाने पर जीत होती है, और ग्रुप चैट देखता है कि आपने क्या जीता।",
   "You have 1 more spin today.": "आज आपके पास 1 और स्पिन है।",
+  "Added to your Rays. Spend them in the Rays shop.": "आपकी Rays में जोड़ दिए गए। इन्हें Rays दुकान में खर्च करें।",
   "Staking": "स्टेकिंग",
   "Your staking": "आपकी स्टेकिंग",
   "Your validator": "आपका वैलिडेटर",

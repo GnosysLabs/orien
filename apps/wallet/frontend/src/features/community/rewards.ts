@@ -31,7 +31,9 @@ export function rewards(previous: Rays | undefined, next: Rays, say: Say = engli
   const events = seen('rays-seen');
   const paid = seen('rays-paid-seen') ?? new Set<number>();
   const known = events ?? new Set(previous?.events.map(e => e.id));
-  const incoming = next.events.filter(e => e.status !== 'dropped' && !known.has(e.id));
+  // Lucky wheel Rays already had the wheel's own celebration in Messages: they
+  // count toward the balance but never pop up or chime a second time.
+  const incoming = next.events.filter(e => e.status !== 'dropped' && e.kind !== 'wheel' && !known.has(e.id));
   const received = Math.round(incoming.reduce((v, e) => v + e.rays, 0) * 100) / 100;
   const payout = next.payouts.find(p => p.at > Date.now()/1000 - 8*86400 && !paid.has(p.id));
   const gave = previous && next.gave?.find(e => !previous.gave?.some(old => old.id === e.id));

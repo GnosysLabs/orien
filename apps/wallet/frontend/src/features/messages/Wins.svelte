@@ -1,22 +1,26 @@
 <script lang="ts">
   import { display } from '../../preferences.svelte.ts';
-  import type { Message, Messenger, Person } from '../../services/messages.ts';
+  import { wheelWin, type Message, type Messenger, type Person, type WheelWin } from '../../services/messages.ts';
   import type { Panel } from './model.ts';
   import Avatar from './Avatar.svelte';
   import { named } from '../looks/looks.ts';
   import { lookOf } from '../looks/known.svelte.ts';
 
   let { run, picture, open }: { run: Message[]; picture: Messenger['picture']; open: (panel: Panel) => void } = $props();
-  const { settings } = display();
+  const { t, format, settings } = display();
   const SHOWN = 8;
   let all = $state(false);
-  const slot = (m: Message) => m.wheel?.slot ?? m.wheel?.turn;
-  const round = (n: number) => String(Math.round(n * 100) / 100);
+  // A run is all Rays wins or all old ORN wins (chat history), never both.
+  const won = (m: Message): WheelWin => wheelWin(m) ?? { unit: 'orn', amount: 0, jackpot: false };
+  const rays = $derived(won(run[0]!).unit === 'rays');
+  const sum = (wins: Message[]) => Math.round(wins.reduce((n, m) => n + won(m).amount, 0) * 100) / 100;
+  const number = (n: number) => n.toLocaleString(settings.language);
+  const prize = (n: number) => format(rays ? '{0} Rays' : '{0} ORN', n);
   const clock = $derived(new Intl.DateTimeFormat(settings.language, { hour: 'numeric', minute: '2-digit' }));
   const at = (m: Message) => clock.format(m.created * 1000);
   const first = $derived(run[0]!);
   const last = $derived(run.at(-1)!);
-  const total = $derived(run.reduce((sum, m) => sum + Number(m.wheel?.orn || 0), 0));
+  const total = $derived(prize(sum(run)));
   // Someone who spins more than once gets one chip with all their wins,
   // placed where their latest spin landed.
   const people = $derived.by(() => {
@@ -30,9 +34,9 @@
   });
   const shown = $derived(all ? people : people.slice(-SHOWN));
   const hidden = $derived(people.length - shown.length);
-  const head = $derived(run.length === 1 ? '1 win' : people.length === 1 ? run.length + ' spins · ' + round(total) + ' ORN'
-    : people.length === run.length ? run.length + ' wins · ' + round(total) + ' ORN'
-    : run.length + ' spins by ' + people.length + ' people · ' + round(total) + ' ORN');
+  const head = $derived(run.length === 1 ? t('1 win') : people.length === 1 ? format('{0} spins · {1}', run.length, total)
+    : people.length === run.length ? format('{0} wins · {1}', run.length, total)
+    : format('{0} spins by {1} people · {2}', run.length, people.length, total));
 </script>
 
 {#snippet wheel()}
@@ -40,27 +44,27 @@
 {/snippet}
 
 <div class="group" data-id={last.id}>
-  <button class="ico" aria-label="Lucky wheel" onclick={() => open({ kind: 'wheel' })}>{@render wheel()}</button>
+  <button class="ico" aria-label={t('Lucky wheel')} onclick={() => open({ kind: 'wheel' })}>{@render wheel()}</button>
   <div>
-    <div class="head"><b>Lucky wheel</b><span>{head}</span><time>{run.length === 1 ? at(first) : at(first) + '–' + at(last)}</time></div>
+    <div class="head"><b>{t('Lucky wheel')}</b><span>{head}</span><time>{run.length === 1 ? at(first) : at(first) + '–' + at(last)}</time></div>
     <div class="wins">
-      {#if hidden > 0}<button class="more" onclick={() => all = true}>+{hidden} more</button>{/if}
+      {#if hidden > 0}<button class="more" onclick={() => all = true}>{format('+{0} more', hidden)}</button>{/if}
       {#each shown as { person, wins }}
-        {@const jackpot = wins.some(m => slot(m) === 5)}
-        {@const sum = round(wins.reduce((n, m) => n + Number(m.wheel?.orn || 0), 0))}
+        {@const jackpot = wins.some(m => won(m).jackpot)}
+        {@const name = person.name ?? t('Someone')}
         <button class="win" class:jackpot class:multi={wins.length > 1} disabled={!person.id || person.bot}
-          title={wins.length === 1 ? (person.name ?? 'Someone') + ' won ' + wins[0]!.wheel?.orn + ' ORN at ' + at(wins[0]!)
-            : (person.name ?? 'Someone') + ' won ' + sum + ' ORN in ' + wins.length + ' spins: ' + wins.map(m => m.wheel?.orn).join(' + ')}
+          title={wins.length === 1 ? format('{0} won {1} at {2}', name, prize(won(wins[0]!).amount), at(wins[0]!))
+            : format('{0} won {1} in {2} spins: {3}', name, prize(sum(wins)), wins.length, wins.map(m => number(won(m).amount)).join(' + '))}
           onclick={() => person.id && open({ kind: 'profile', person: person as Person })}>
           <Avatar name={person.name ?? '?'} id={person.id} file={person.picture} look={person.name ? undefined : null} load={picture} size={22}/>
-          <span class="nm"><span use:named={person.name ? lookOf(person) : undefined}>{person.name ?? 'Someone'}</span></span>
+          <span class="nm"><span use:named={person.name ? lookOf(person) : undefined}>{name}</span></span>
           {#if wins.length > 1}
-            <span class="pips">{#each wins as m}<i class:jackpot={slot(m) === 5}>{m.wheel?.orn}</i>{/each}</span><em>×{wins.length}</em>
+            <span class="pips">{#each wins as m}<i class:jackpot={won(m).jackpot}>{number(won(m).amount)}</i>{/each}</span><em>×{wins.length}</em>
           {/if}
-          <b>{jackpot ? '🏆 ' : ''}{wins.length > 1 ? sum : wins[0]!.wheel?.orn}</b>
+          <b>{jackpot ? '🏆 ' : ''}{number(sum(wins))}</b>
         </button>
       {/each}
-      <button class="spin" onclick={() => open({ kind: 'wheel' })}>{@render wheel()}Spin yours</button>
+      <button class="spin" onclick={() => open({ kind: 'wheel' })}>{@render wheel()}{t('Spin yours')}</button>
     </div>
   </div>
 </div>
