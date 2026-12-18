@@ -79,7 +79,7 @@
     }, 150);
     return () => { active = false; clearTimeout(timer); };
   });
-  function pick(person: Face) { name = person.name; matches = []; void find(); }
+  function choose(person: Face) { name = person.name; matches = []; void find(); }
   function keys(event: KeyboardEvent) {
     if (!matches.length || event.isComposing) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') chosen = (chosen + (event.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
@@ -92,7 +92,7 @@
   function submit() {
     const typed = name.trim().replace(/^@/, '').toLowerCase();
     const match = matches.find(person => person.name.toLowerCase() === typed) ?? matches[chosen];
-    if (match) pick(match); else void find();
+    if (match) choose(match); else void find();
   }
   let party = $state(0);
   // Rays or ORN; unpicked, Rays unless they fall short and ORN can pay.
@@ -294,7 +294,7 @@
     <div class="matches" role="listbox" aria-label={t('Who the gift is for')}>
       {#each matches as person, i}
         <button type="button" class="match" role="option" aria-selected={chosen === i} class:active={chosen === i}
-          onpointerdown={e => e.preventDefault()} onpointerenter={() => chosen = i} onclick={() => pick(person)}>
+          onpointerdown={e => e.preventDefault()} onpointerenter={() => chosen = i} onclick={() => choose(person)}>
           <Avatar name={person.name} file={person.picture} look={lookOf(person)} load={f.picture} size={26}/>
           <Name name={person.name} look={lookOf(person)} sign={13}/>
         </button>
