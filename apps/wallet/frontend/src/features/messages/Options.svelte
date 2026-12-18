@@ -204,7 +204,7 @@
       {#if profile}
         {#if !bot && !pet}<small>{profile.wallets?.length ? t('Linked wallet') + ' · ' : ''}{profile.swaps_done ?? 0} swaps</small>{/if}
         {#if viewer && viewer !== p.id}
-          {#if room && page?.you?.verified && !page.you.banned && draft && !draft.edit && !draft.sending}
+          {#if (active?.chat.kind === 'group' || (room && page?.you?.verified && !page.you.banned)) && draft && !draft.edit && !draft.sending}
             <button class="action" onclick={() => {
               draft!.body += (draft!.body && !/\s$/.test(draft!.body) ? ' ' : '') + '@' + p.name + ' ';
               close();
