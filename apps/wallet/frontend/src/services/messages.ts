@@ -28,10 +28,12 @@ export interface Envelope {
  *  day the wheel switched to Rays can an earlier ORN spin (`orn`, paying/paid)
  *  be among them, and its slot is on the old ORN wheel. */
 export interface WheelSpin { slot: number; rays?: number | null; orn?: string | null; wallet: string; status: string }
-/** The lucky wheel as `me/wheel?unit=rays` answers: it pays Rays, added to the account at once. */
+/** The lucky wheel as `me/wheel?unit=rays` answers: it pays Rays, added to the account at once.
+ *  A Market from before the switch ignores `?unit=rays` and answers the old
+ *  ORN shape: no `unit`, and prizes in `orn` (paid to a wallet). */
 export interface Wheel {
   unit?: 'rays'; active?: boolean; signed_in?: boolean;
-  prizes: { rays: number; chance: number }[]; spins: WheelSpin[]; today?: WheelSpin | null;
+  prizes: { rays?: number; orn?: string; chance: number }[]; spins: WheelSpin[]; today?: WheelSpin | null;
   hours: number; hours_required?: number; wallet?: string | null;
   tiers: { hours: number; spins: number }[]; spins_earned?: number; spins_left: number; can_spin: boolean;
   reason?: string | null; next: number;
