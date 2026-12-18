@@ -101,12 +101,15 @@ export type MessageTarget = { person: Person } | { conversation: number } | { ro
 
 // Crews (Market crews.rs). Amounts of ORN are whole-ORN strings.
 // Stable Market identifiers. full_house tracks participation, stake_more tracks returns.
+export interface CrewValidator {
+  address: string; name: string | null; held: string; current: string; extra_orn?: number;
+}
 export type CrewGoal = {
   goal: 'recruit' | 'together' | 'clock' | 'full_house' | 'stake_hold' | 'stake_spread' | 'stake_more';
   done: number; target: number; met: number | null; rays: number;
   earned?: number; pending?: number; bonus?: CrewGoal; previous?: number; confirmed?: number; perfect?: boolean;
   slots?: ('covered' | 'future' | 'unrecorded' | 'missed')[]; day?: number; best?: number;
-  holders?: number; open?: number; split?: number[]; balanced?: boolean;
+  holders?: number; open?: number; split?: number[]; balanced?: boolean; validator_stakes?: CrewValidator[];
   milestone?: { done: number; target: number; deadline: number };
 };
 export type CrewSummary = {

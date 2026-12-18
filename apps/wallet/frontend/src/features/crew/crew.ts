@@ -14,6 +14,8 @@ import Shield from '@lucide/svelte/icons/shield';
 import Anchor from '@lucide/svelte/icons/anchor';
 import Cpu from '@lucide/svelte/icons/cpu';
 import Atom from '@lucide/svelte/icons/atom';
+import type { CrewValidator } from '../../services/community.ts';
+import { shortAddress } from '../../services/explorer.ts';
 import type { Template } from '../../labels.ts';
 
 // The Market's emblem names (crews.rs EMBLEMS), drawn with Lucide icons.
@@ -60,4 +62,12 @@ export function until(seconds: number, now: number, format: (key: Template, ...v
   const left = Math.max(0, seconds - now);
   const days = Math.floor(left / 86400);
   return days >= 1 ? format(days === 1 ? 'in {0} day' : 'in {0} days', days) : format('in {0} hours', Math.max(1, Math.ceil(left / 3600)));
+}
+
+export const shareLimit = (target: number) => target === 2 ? '66⅔%' : '50%';
+
+export function validatorLabel(row: CrewValidator, rows: CrewValidator[]) {
+  if (!row.name) return shortAddress(row.address);
+  return rows.some(other => other.address !== row.address && other.name === row.name)
+    ? row.name + ' · ' + shortAddress(row.address) : row.name;
 }

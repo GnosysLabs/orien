@@ -7,7 +7,7 @@ export const goalText = {
   clock: ['Cover all 24 hours', 'Have someone mining each hour of one UTC day.'],
   full_house: ['Everyone counts', 'Get 80% of the crew active by mining or staking.'],
   stake_hold: ['Stay staked', 'Only stake kept on the same validator since Monday or since joining counts.'],
-  stake_spread: ['Back multiple validators', 'A {0} split works. We count the stake your crew held all week.'],
+  stake_spread: ['Back multiple validators', 'No validator can hold more than {0} of this week’s stake.'],
   stake_more: ['Keep it going', 'Bring back 80% of last week’s active members, at least 3 people.'],
 } satisfies Record<CrewGoal['goal'], [Label, Label]>;
 
