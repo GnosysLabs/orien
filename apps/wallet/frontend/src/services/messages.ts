@@ -61,7 +61,9 @@ export interface Conversation extends Summary {
   listing_title?: string | null; blocked: boolean; listing?: number | null;
   buying?: boolean; price?: string; unit?: string;
 }
-export interface Group extends Summary { name: string; count: number }
+/** A crew's chat is drawn as the crew's hexagon. */
+export type CrewEmblem = { emblem: string; colour?: string | null; animated?: boolean };
+export interface Group extends Summary { name: string; count: number; crew?: CrewEmblem | null }
 
 export interface Thread {
   messages: Message[];
@@ -97,6 +99,7 @@ export type Draft = { body: string; photos?: Attachment[]; gif?: Gif; edit?: { i
 export type ThreadRow = {
   chat: Chat; name: string; picture?: string | null; last?: Message | null; unread?: boolean;
   updated?: number; peer?: number; listing?: string | null; blocked?: boolean; count?: number; look?: Look | null;
+  crew?: CrewEmblem | null;
   /** The Orien row: its face, or null for the egg. */
   pet?: PetSummary | null;
 };
@@ -214,7 +217,7 @@ export function rows(inbox: Inbox, room: string, adopt?: string): ThreadRow[] {
       last: c.last, updated: c.updated, unread: c.unread, listing: c.listing_title, blocked: c.blocked,
     })),
     ...inbox.groups.map(g => ({
-      chat: { kind: 'group' as const, id: g.id }, name: g.name, count: g.count,
+      chat: { kind: 'group' as const, id: g.id }, name: g.name, count: g.count, crew: g.crew,
       last: g.last, updated: g.updated, unread: g.unread,
     })),
   ];

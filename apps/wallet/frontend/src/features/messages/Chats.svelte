@@ -138,7 +138,7 @@
             </button>
           {/if}
           <button class="row" class:offset={item.peer && !item.blocked} aria-current={key === current ? 'true' : undefined} onclick={() => choose(item, hit ? term : undefined)}>
-          {#if !item.peer || item.blocked}<Avatar name={item.name} kind={item.chat.kind} file={item.picture} look={look ?? null} load={picture} size={36} pet={item.pet}/>{/if}
+          {#if !item.peer || item.blocked}<Avatar name={item.name} kind={item.chat.kind} file={item.picture} look={look ?? null} load={picture} size={36} pet={item.pet} crew={item.crew}/>{/if}
           <span class="info">
             <span><span class="who"><strong use:named={look} class:egg={item.chat.kind === 'pet' && !item.pet?.name}>{item.name}</strong><Sign {look} size={14}/></span>{#if muted && item.chat.kind === 'room'}<BellOff size={12}/>{/if}{#if updated}<time>{when(updated)}</time>{/if}</span>
             {#if item.listing}<small>{item.listing}</small>{/if}
@@ -182,7 +182,7 @@
   .row.offset { padding-left: 57px; min-height: 62px; }
   .row:hover { background: var(--surface); }
   .row[aria-current] { background: var(--selected); }
-  .row[aria-current] :global(span[aria-hidden=true]:not(.room, .pet, .creature)) { background: var(--surface); }
+  .row[aria-current] :global(span[aria-hidden=true]:not(.room, .pet, .creature, .crew, .hex)) { background: var(--surface); }
   .info { min-width: 0; flex: 1; }
   .info > span { justify-content: space-between; gap: 5px; }
   .info > span + span { margin-top: 4px; }
