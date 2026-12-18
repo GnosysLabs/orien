@@ -211,6 +211,12 @@ impl Store {
                  CREATE INDEX IF NOT EXISTS envelope_payouts_by_connection ON envelope_payouts(envelope, connection);",
             )?;
         }
+        let skinned: bool =
+            self.db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('envelopes') WHERE name = 'skin'", [], |r| r.get(0))?;
+        if !skinned {
+            // The shop skin the sender wore when they sent it: it keeps it.
+            self.db.execute("ALTER TABLE envelopes ADD COLUMN skin TEXT", [])?;
+        }
         let salted: bool = self.db.query_row("SELECT COUNT(*) > 0 FROM envelope_salt", [], |r| r.get(0))?;
         if !salted {
             self.db.execute("INSERT INTO envelope_salt (salt) VALUES (?1)", [hex::encode(random::<16>()?)])?;
@@ -272,6 +278,12 @@ impl Store {
         };
         let name: String = self.db.query_row("SELECT name FROM accounts WHERE id = ?1", [sender], |r| r.get(0))?;
         let body = fallback(&name);
+        // The envelope keeps the skin worn now, whatever is worn later.
+        let skin: Option<String> = self
+            .db
+            .query_row("SELECT item FROM shop_worn WHERE account = ?1 AND slot = 'envelope'", [sender], |r| r.get(0))
+            .optional()?
+            .filter(|id: &String| crate::shop::find(id).is_some_and(|item| item.slot == "envelope"));
         let conversation = match to {
             To::Conversation(c) => Some(c),
             To::Room => None,
@@ -279,8 +291,8 @@ impl Store {
         self.db.execute("BEGIN IMMEDIATE", [])?;
         let done = (|| -> Result<i64> {
             self.db.execute(
-                "INSERT INTO envelopes (sender, conversation, recipient, payer, seq, total, shares, pay, created, epoch, expires)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                "INSERT INTO envelopes (sender, conversation, recipient, payer, seq, total, shares, pay, created, epoch, expires, skin)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
                 params![
                     sender,
                     conversation,
@@ -292,7 +304,8 @@ impl Store {
                     to_pay(orn) as i64,
                     at as i64,
                     epoch as i64,
-                    (at + HOURS * 3600) as i64
+                    (at + HOURS * 3600) as i64,
+                    skin
                 ],
             )?;
             let id = self.db.last_insert_rowid();
@@ -557,6 +570,11 @@ impl Store {
         let Some(envelope) = self.envelope(id)? else { return Ok(None) };
         let (name, picture): (String, Option<String>) =
             self.db.query_row("SELECT name, picture FROM accounts WHERE id = ?1", [envelope.sender], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        // A skin the shop no longer sells draws as the plain red envelope.
+        let skin: Option<String> = self
+            .db
+            .query_row("SELECT skin FROM envelopes WHERE id = ?1", [id], |r| r.get(0))?
+            .filter(|id: &String| crate::shop::find(id).is_some_and(|item| item.slot == "envelope"));
         let mut statement = self.db.prepare_cached(
             "SELECT p.account, a.name, a.picture, p.amount, p.at
              FROM envelope_payouts p JOIN accounts a ON a.id = p.account
@@ -595,6 +613,8 @@ impl Store {
             "mine": mine,
             "yours": viewer == envelope.sender,
             "claims": claims,
+            // The shop skin it was sent in, or null for the plain red one.
+            "skin": skin,
         });
         // What the sender and each taker wear, for their frames and names.
         self.dress(&mut card["sender"])?;
@@ -1110,6 +1130,28 @@ mod tests {
         assert!(payouts[2].amount >= left - fee(left) && payouts[2].amount <= left + to_pay(3 * UNIT) - 3 * UNIT);
         store.envelope_tidy(41, later + 60).unwrap();
         assert_eq!(store.envelope_unpaid().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn an_envelope_keeps_the_skin_it_was_sent_in() {
+        let store = Store::in_memory().unwrap();
+        let a = account(&store, "Ana", &"a".repeat(64));
+        let b = account(&store, "Ben", &"b".repeat(64));
+        store.db.execute("INSERT INTO room_messages (author, body, created) VALUES (?1, 'hi', 1)", [a]).unwrap();
+        let plain = store.envelope_post(a, To::Room, &"a".repeat(64), 1, 2 * UNIT, 2, 10, 1_000).unwrap();
+        assert!(store.envelope_card(plain, b).unwrap().unwrap()["skin"].is_null());
+        // Bought and worn: the next envelope is sent in it.
+        store.db.execute("INSERT INTO shop_owned (account, item, giver, price, at) VALUES (?1, 'envelope-gold', ?1, 400, 1)", [a]).unwrap();
+        store.shop_wear(a, "envelope", Some("envelope-gold")).unwrap();
+        let gold = store.envelope_post(a, To::Room, &"a".repeat(64), 2, 2 * UNIT, 2, 10, 1_001).unwrap();
+        assert_eq!(store.envelope_card(gold, b).unwrap().unwrap()["skin"], "envelope-gold");
+        // Changing skins later leaves envelopes already sent as they were.
+        store.shop_wear(a, "envelope", None).unwrap();
+        assert_eq!(store.envelope_card(gold, a).unwrap().unwrap()["skin"], "envelope-gold");
+        assert!(store.envelope_card(plain, a).unwrap().unwrap()["skin"].is_null());
+        // A skin the shop stopped selling draws as the plain one.
+        store.db.execute("UPDATE envelopes SET skin = 'envelope-retired' WHERE id = ?1", [gold]).unwrap();
+        assert!(store.envelope_card(gold, b).unwrap().unwrap()["skin"].is_null());
     }
 
     #[test]
