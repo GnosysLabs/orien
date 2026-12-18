@@ -977,11 +977,11 @@ pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) ->
         "DELETE" => number("/pets/facts/"),
         _ => false,
     };
-    // The Rays shop and cash-out, exactly the calls the shop makes. The
+    // The Rays shop, exactly the calls the shop makes. The
     // Market checks every item, price and wallet again on its side.
     let shop = (path == "/me/shop" && method == "GET")
         || (number("/me/shop/gift/") && method == "GET")
-        || (matches!(path, "/me/shop/buy" | "/me/shop/wear" | "/me/shop/orn" | "/me/rays/cashout") && method == "POST")
+        || (matches!(path, "/me/shop/buy" | "/me/shop/wear" | "/me/shop/orn") && method == "POST")
         || (number("/me/shop/orn/") && method == "POST");
     if ((path == "/me/referrals" || path == "/me/wheel") && matches!(method, "GET" | "POST"))
         || (path == "/me/rays" && method == "GET")

@@ -19,7 +19,7 @@ export type Dialog =
   | { kind: 'moderate'; person: Person; post?: Post }
   | { kind: 'list'; person: Person; which: List }
   | { kind: 'card'; name: string }
-  | { kind: 'rays'; cash?: boolean }
+  | { kind: 'rays' }
   | { kind: 'blocked' | 'join' };
 type ReplyState = { open: boolean; items: Post[]; busy?: boolean; error?: string; answer?: number; serial?: number };
 type View = {
@@ -347,16 +347,6 @@ export class FeedState {
       if (v.profile?.account.id === id) v.profile.account.look = look;
     }
     for (const thread of Object.values(this.replies)) thread.items.forEach(paint);
-  }
-
-  async cashOut(rays: number) {
-    let ok = false;
-    await this.run('cash', async () => {
-      this.rays = await this.call({ kind: 'cash_out', rays });
-      ok = true;
-    });
-    if (ok) chime(this.sound);
-    return ok;
   }
 
   async translationSetting() {

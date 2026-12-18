@@ -2,7 +2,6 @@
   import Ray from '../../components/Ray.svelte';
   import Store from '@lucide/svelte/icons/store';
   import Trophy from '@lucide/svelte/icons/trophy';
-  import Wallet from '@lucide/svelte/icons/wallet';
   import { display } from '../../preferences.svelte.ts';
   import { units } from '../../services/community.ts';
   import { shortAddress } from '../../services/explorer.ts';
@@ -46,13 +45,12 @@
       <Ray size={22}/><h2>{format('{0} Rays', balance)}</h2>
     </button>
     <p>{rays.reason ? tr(rays.reason) : rays.pending ? format('{0} ready · {1} on hold', rays.balance, rays.pending)
-      : format('{0} ready to spend or cash out', rays.balance)}</p>
+      : format('{0} ready to spend', rays.balance)}</p>
     <div class="line muted">{t('Today')}<progress class="grow" max={rays.daily_cap} value={rays.today}></progress>{rays.today} / {rays.daily_cap}</div>
     <div class="line muted streak">{t('Streak')} {#each rays.streak as lit}<i class:lit></i>{/each}</div>
     {#if rays.today >= rays.daily_cap}<p>{t('Full sun today. Back tomorrow.')}</p>{/if}
     <div class="line spend">
       <button class="action tiny" onclick={() => f.openShop()}><Store size={14}/>{t('Shop')}</button>
-      <button class="action tiny" onclick={() => f.dialog = {kind:'rays', cash:true}}><Wallet size={14}/>{t('Cash out')}</button>
     </div>
   </section>
 {/if}

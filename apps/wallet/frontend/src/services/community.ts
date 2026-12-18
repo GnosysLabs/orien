@@ -68,14 +68,10 @@ export type Notice = {
   emojis?: string[]; reply?: boolean; post?: number; post_kind?: string;
   conversation?: number; message?: number; listing?: string; name?: string; picture?: string | null; orn?: number;
 };
-export type CashRoom = {
-  min: number; most: number; settled: number; week_max: number; week_used: number;
-  next?: number | null; budget_left: string; reopens?: number | null; wallet?: string | null;
-};
 export type Rays = {
   active: boolean; eligible?: boolean; reason?: string; streak: boolean[]; today: number; daily_cap: number;
-  balance: number; pending: number; payout_min: number; rate: number; estimate: string;
-  settles?: number | null; hold_days?: number; spendable?: number; cash_out?: CashRoom;
+  balance: number; pending: number;
+  settles?: number | null; hold_days?: number; spendable?: number;
   events: { id: number; kind: string; from?: Face; rays: number; target: number; at: number; status: string; reason?: string }[];
   payouts: { id: number; at: number; rays: number; orn: string; status: string }[];
   shop?: { id: number; item: string; rays: number; orn?: string | null; at: number; to?: Face | null; from?: Face | null }[];
@@ -114,7 +110,6 @@ export type CommunityRequest =
   | { kind: 'shop_paid'; id: number }
   | { kind: 'gift_for'; id: number }
   | { kind: 'wear'; slot: Slot; item: string | null }
-  | { kind: 'cash_out'; rays: number }
   | ({ kind: 'feed'; before?: number } & Query)
   | { kind: 'thread' | 'social' | 'delete' | 'repost'; id: number }
   | { kind: 'search' | 'members'; term: string }
@@ -146,7 +141,7 @@ export type Results = {
   suggested: { people: Person[] }; members: { members: Face[] }; profile: Profile;
   social: Social; list: { people: Person[] }; blocked: { blocked: Person[] };
   notices: { notices: Notice[] }; seen: unknown; rays: Rays; preference: { on: boolean };
-  shop: Shop; buy: Shop; gift_for: { owned: string[] }; wear: Shop; cash_out: Rays;
+  shop: Shop; buy: Shop; gift_for: { owned: string[] }; wear: Shop;
   shop_order: { order: ShopOrder }; shop_paid: { order: ShopOrder; shop: Shop };
   translate: { translations: Record<number, string | null> }; set_translation: unknown;
   gifs: { gifs: Gif[]; next: number | null }; upload: Photo; publish: { id: number };

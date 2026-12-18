@@ -571,7 +571,6 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/earn", get(crate::earn::status).post(crate::earn::claim))
         .route("/api/market/me/wheel", get(crate::wheel::status).post(crate::wheel::spin))
         .route("/api/market/me/rays", get(crate::rays::status))
-        .route("/api/market/me/rays/cashout", post(crate::rays::cash_out))
         .route("/api/market/me/shop", get(crate::shop::shop))
         .route("/api/market/me/shop/buy", post(crate::shop::buy))
         .route("/api/market/me/shop/wear", post(crate::shop::wear))

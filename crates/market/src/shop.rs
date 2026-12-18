@@ -11,7 +11,7 @@
 //!
 //! A purchase takes settled Rays only (past the 3-day hold, see rays.rs),
 //! so faked activity that gets deleted is dropped before it can buy
-//! anything. Spent Rays are never paid in ORN.
+//! anything. The shop is the only place Rays go: they are never paid in ORN.
 //!
 //! The server only knows item ids and prices. The apps hold the art, and
 //! draw an id they don't know as nothing.
@@ -20,13 +20,12 @@
 //! daily limit on buying or gifting.
 //!
 //! Items can be paid in ORN too, at one ORN for each Ray of the price, so
-//! Rays earned by taking part go ten times further (they cash out at ten to
-//! the ORN). The app first asks for an order naming the items, the paying
-//! wallet (one of the account's verified wallets) and the number the payment
-//! will have, then pays the order's ORN to the Orien Rays wallet, the one
-//! that pays Rays cash outs. Once the network shows that payment the items
-//! are given, here or in the Rays watcher (rays.rs) if the app is gone by
-//! then. An item that can no longer be given (they got it meanwhile, or
+//! Rays earned by taking part are the better deal. The app first asks for an
+//! order naming the items, the paying wallet (one of the account's verified
+//! wallets) and the number the payment will have, then pays the order's ORN
+//! to the Orien Rays wallet, the shop's own. Once the network shows that
+//! payment the items are given, here or in the Rays watcher (rays.rs) if the
+//! app is gone by then. An item that can no longer be given (they got it meanwhile, or
 //! blocked the giver) is paid back to the paying wallet. ORN purchases have
 //! no daily limit.
 
@@ -992,10 +991,11 @@ pub(crate) fn settle(app: &App, wallet: &orien_ledger::AccountId) -> Result<()> 
     Ok(())
 }
 
-/// Pays back what couldn't be given, from the Rays wallet, the way cash
-/// outs are paid. A refund is always at least the cheapest item (60 ORN),
-/// more than any one cash out (25 ORN), so the two are never mistaken for
-/// each other on the network; only an overpayment's change could be.
+/// Pays back what couldn't be given, from the Rays wallet, the way the old
+/// cash outs were paid. A refund is always at least the cheapest item (60
+/// ORN), more than any one old cash out could be (25 ORN), so the two are
+/// never mistaken for each other on the network; only an overpayment's
+/// change could be.
 pub(crate) fn refund_round(app: &App, payer: &crate::earn::Payer, from: &orien_ledger::AccountId) -> Result<()> {
     let unpaid = app.store().shop_refunds_unpaid()?;
     let book = crate::rays::Book {

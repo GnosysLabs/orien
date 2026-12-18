@@ -9,7 +9,6 @@
   import Ray from '../../components/Ray.svelte';
   import { display } from '../../preferences.svelte.ts';
   import type { Rays } from '../../services/community.ts';
-  import { shortAddress } from '../../services/explorer.ts';
   import Avatar from '../messages/Avatar.svelte';
   import { lookOf } from '../looks/known.svelte.ts';
   import Sample from '../looks/Sample.svelte';
@@ -17,18 +16,12 @@
   import { feed } from './feed.svelte.ts';
   import { chime } from './rewards.ts';
 
-  let { rays, dismiss, cash = false }: { rays: Rays; dismiss: Snippet; cash?: boolean } = $props();
+  let { rays, dismiss }: { rays: Rays; dismiss: Snippet } = $props();
   const f = feed();
   const { t, tr, format, lookName, settings } = display();
   let history: HTMLDivElement;
   let explaining = $state(false);
-  // svelte-ignore state_referenced_locally (Opened on Cash out once; the person toggles it after.)
-  let cashing = $state(cash);
   const balance = $derived(rays.balance + rays.pending);
-  const room = $derived(rays.cash_out);
-  let amount = $state(0);
-  // Start at the most that can go, and keep within it.
-  $effect(() => { if (room) amount = Math.min(Math.max(amount || room.most, room.min), Math.max(room.most, room.min)); });
   const hold = $derived(rays.hold_days ?? 3);
   const days = $derived(new Intl.DateTimeFormat(settings.language, { weekday: 'short', hour: 'numeric', minute: '2-digit' }));
   const at = (time?: number | null) => time ? days.format(new Date(time * 1000)) : '';
@@ -49,10 +42,6 @@
     ...rays.payouts.map(row => ({ type: 'payout', row }) as Row),
     ...(rays.shop ?? []).map(row => ({ type: 'shop', row }) as Row),
   ]).sort((a, b) => b.row.at - a.row.at).map(entry => ({ ...entry, date: new Date(entry.row.at * 1000) })));
-
-  async function cashOut() {
-    if (await f.cashOut(amount)) { cashing = false; f.toast(format('{0} ORN is on its way to your wallet.', numbers.format(amount / rays.rate))); }
-  }
 
   function day(date: Date) {
     const now = new Date(f.now * 1000);
@@ -86,43 +75,14 @@
   <p>{rays.reason ? tr(rays.reason) : rays.pending
     ? rays.settles ? format('{0} ready · {1} on hold until {2}', numbers.format(rays.balance), numbers.format(rays.pending), at(rays.settles))
       : format('{0} ready · {1} on hold', numbers.format(rays.balance), numbers.format(rays.pending))
-    : format('{0} ready to spend or cash out', numbers.format(rays.balance))}</p>
+    : format('{0} ready to spend', numbers.format(rays.balance))}</p>
   <div class="spend">
     <button class="action" onclick={() => f.openShop()}><Store size={15}/>{t('Shop')}</button>
-    <button class="action" aria-expanded={cashing} onclick={() => { cashing = !cashing; if (cashing) history.scrollTop = 0; }}><Wallet size={15}/>{t('Cash out')}</button>
   </div>
 </header>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need focus here to scroll the activity.) -->
 <div class="history" bind:this={history} role="region" aria-label={t('Activity')} tabindex="0">
-  {#if cashing && room}
-    <section class="cash">
-      <h3>{t('Cash out')}</h3>
-      {#if !room.wallet}
-        <p>{t('Link and verify a wallet to cash out. Rays go only to your verified wallet.')}</p>
-      {:else if room.next}
-        <p>{format('You can cash out once a day. Next from {0}.', at(room.next))}</p>
-      {:else if room.reopens}
-        <p>{format('Everyone’s cash-out budget for the week is used up. It opens again {0}.', at(room.reopens))}</p>
-      {:else if room.most < room.min}
-        <p>{room.week_used >= room.week_max ? format('You’ve cashed out {0} Rays in the last 7 days, the most there is.', room.week_max)
-          : format('Cash out from {0} ready Rays. You have {1}.', room.min, numbers.format(Math.max(0, room.settled)))}</p>
-      {:else}
-        <div class="pick">
-          <input type="range" min={room.min} max={room.most} step="1" bind:value={amount} aria-label={t('Rays to cash out')}
-            style:--level="{room.most > room.min ? (amount - room.min) / (room.most - room.min) * 100 : 100}%"/>
-          <span class="sum"><b>{amount}</b> Rays <span>{numbers.format(amount / rays.rate)} ORN</span></span>
-        </div>
-        <button class="action primary" disabled={f.pending.cash || amount < room.min || amount > room.most} onclick={cashOut}>
-          {f.pending.cash ? t('Sending…') : format('Cash out {0} Rays', amount)}
-        </button>
-        {#if f.issue}<p role="alert" class="issue">{tr(f.issue)}</p>{/if}
-      {/if}
-      <p class="rules">{[room.wallet ? format('To {0}', shortAddress(room.wallet)) : '',
-        format('{0} of {1} Rays in the last 7 days', numbers.format(room.week_used), room.week_max),
-        format('from {0} Rays, once a day', room.min)].filter(Boolean).join(' · ')}</p>
-    </section>
-  {/if}
   {#if explaining}
     <section>
       <h3>{t('How Rays work')}</h3>
@@ -130,10 +90,9 @@
       <p>{t('Posting earns 1 Ray, replying earns 0.5, a new follower earns 1 and a seven-day streak earns 5.')}</p>
       <h3>{t('Limits')}</h3>
       <p>{format('Earn up to {0} Rays daily, including up to 5 from chat and 3 per person. Up to 3 posts and 10 replies count. Deleted activity doesn’t count.', rays.daily_cap)}</p>
-      <h3>{t('Spending and cashing out')}</h3>
-      <p>{format('New Rays are on hold for {0} days, then they’re ready. Spend ready Rays in the shop on your name’s colour, font and size, frames, chat bubbles, emblems and profile effects, or cash them out: {1} Rays equal 1 ORN.', hold, rays.rate)}</p>
+      <h3>{t('Spending')}</h3>
+      <p>{format('New Rays are on hold for {0} days, then they’re ready. Spend ready Rays in the shop on your name’s colour, font and size, frames, chat bubbles, emblems and profile effects.', hold)}</p>
       <p>{t('In the shop, click items to try them on together, then buy them with Rays or with ORN (1 ORN per Ray). You can also send them to someone as a gift.')}</p>
-      <p>{format('Cash out from {0} Rays, once a day, up to {1} Rays in any 7 days, to your verified wallet. Rays spent in the shop aren’t paid out.', room?.min ?? rays.payout_min, room?.week_max ?? 250)}</p>
     </section>
   {/if}
   {#each rows as entry, i (entry.type + entry.row.id)}
@@ -209,18 +168,6 @@
   header p { margin: 6px 0 0 42px; color: var(--dim); font-size: 12.5px; }
   .spend { display: flex; gap: 6px; margin: 14px 0 0 42px; }
   .spend .action { gap: 6px; min-height: 30px; font-size: 12.5px; padding: 0 11px; }
-  .spend [aria-expanded=true] { background: var(--selected); color: var(--ink); }
-  .cash .pick { display: flex; align-items: center; gap: 14px; margin: 12px 0 10px; }
-  .cash input { flex: 1; min-width: 0; height: 22px; cursor: pointer;
-    background: linear-gradient(to right, #db9a3c var(--level), var(--selected) var(--level)) center / 100% 5px no-repeat; }
-  .cash input::-webkit-slider-thumb { appearance: none; background: var(--ink); height: 15px; width: 15px; border-radius: 50%; }
-  .cash input::-moz-range-thumb { border: 0; background: var(--ink); height: 15px; width: 15px; border-radius: 50%; }
-  .sum { flex: none; font-size: 13px; color: var(--quiet); font-variant-numeric: tabular-nums; }
-  .sum b { font-size: 19px; color: var(--ink); font-weight: 600; }
-  .sum span { display: block; font-size: 11.5px; color: var(--dim); text-align: right; }
-  .cash .primary { width: 100%; }
-  .cash .rules { font-size: 11.5px; color: var(--dim); }
-  .cash .issue { color: var(--ink); }
   .symbol.sample { overflow: hidden; font-size: 13px; }
   .history { min-height: 0; overflow-y: auto; contain: paint; overscroll-behavior: contain;
     --gutter: 24px; padding: 0 var(--gutter) 16px; }

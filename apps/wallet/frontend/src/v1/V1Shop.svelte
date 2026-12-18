@@ -48,7 +48,6 @@
           case 'wear': return raw('POST', '/me/shop/wear', { slot: request.slot, item: request.item });
           case 'shop_order': return raw('POST', '/me/shop/orn', { items: request.items, to: request.to, from: request.from, seq: request.seq });
           case 'shop_paid': return raw('POST', `/me/shop/orn/${request.id}`, {});
-          case 'cash_out': return raw('POST', '/me/rays/cashout', { rays: request.rays });
           default: throw 'This part of the shop is not available in this app.';
         }
       })();

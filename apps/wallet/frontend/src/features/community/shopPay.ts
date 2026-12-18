@@ -5,7 +5,7 @@ import type { Tip } from './tips.ts';
 // Paying for shop items in ORN, one ORN for each Ray of the price. The
 // Market first takes an order naming the payment about to be made (this
 // wallet and the number its next payment will have), then this wallet pays
-// the order's ORN to Orien Rays, the wallet that pays Rays cash outs. Send
+// the order's ORN to Orien Rays, the Rays shop's own wallet. Send
 // does all arithmetic, approval and signing, as for a tip.
 
 type Wallet = NonNullable<ReturnType<Tip>>;

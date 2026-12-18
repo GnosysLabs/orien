@@ -27,6 +27,16 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-18',
+    products: ['marketplace'],
+    title: 'Rays are for the Rays shop',
+    changes: [
+      'Rays no longer cash out to ORN. Spend them in the Rays shop on name colours, fonts and sizes, frames, chat bubbles, emblems and profile effects, or give items to someone.',
+      'You earn Rays the same way as before, and the Rays you already have stay yours to spend.',
+    ],
+    unreleased: true,
+  },
+  {
+    date: '2026-12-18',
     products: ['network', 'orien', 'validators'],
     version: '1.11.7',
     title: 'Validators that many miners can’t reach are cut out',

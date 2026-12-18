@@ -1195,8 +1195,8 @@
       "khoảng {0} ORN vào Chủ nhật"
     ],
     [
-      "^([\\d.]+) Rays to payout$",
-      "Còn {0} Rays để nhận thưởng"
+      "^([\\d.]+) ready to spend$",
+      "{0} sẵn sàng để mua sắm"
     ],
     [
       "^To earn: verify a wallet to earn Rays\\.$",
@@ -1227,8 +1227,8 @@
       "{0} ORN đang đến ví của bạn"
     ],
     [
-      "^This week (\\d+) people earned ([\\d.]+) ORN in Rays\\.$",
-      "Tuần này {0} người đã nhận {1} ORN bằng Rays."
+      "^This week (\\d+) people earned ([\\d.]+) Rays\\.$",
+      "Tuần này {0} người đã nhận {1} Rays."
     ],
     [
       "^\\+(\\d+(?:\\.\\d+)?) for (.+)$",
@@ -3884,7 +3884,6 @@
   "Milestones": "Cột mốc",
   "New follower": "Người theo dõi mới",
   "Reaction": "Cảm xúc",
-  "Limits & payouts": "Giới hạn và chi trả",
   "Daily limits": "Giới hạn mỗi ngày",
   "Per person": "Mỗi người",
   "3 posts · 10 replies": "3 bài viết · 10 lượt trả lời",
@@ -3900,10 +3899,6 @@
   "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "Trong trò chuyện nhóm, trả lời (0,5) và cảm xúc (0,25) cho tin nhắn của bạn được tối đa 5 Rays mỗi ngày.",
   "Earn Rays seven days in a row for a 5 Ray bonus.": "Nhận Rays bảy ngày liên tiếp để được thưởng 5 Rays.",
   "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "Tối đa 30 Rays mỗi ngày. Mỗi người chỉ được tính một lần cho mỗi bài và tặng bạn tối đa 3 Rays mỗi ngày.",
-  "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN. Mỗi Chủ nhật lúc 00:00 UTC, Rays được trả vào ví đã liên kết khi bạn có từ 50 trở lên. Rays cho nội dung bị xóa trước đó không được tính.",
-  "Your Rays week": "Tuần Rays của bạn",
-  "Share my week": "Chia sẻ tuần của tôi",
-  "Shared to the group chat": "Đã chia sẻ lên trò chuyện nhóm",
   "You posted": "Bạn đã đăng bài",
   "You replied": "Bạn đã trả lời",
   "7-day streak": "Chuỗi 7 ngày",
@@ -3917,5 +3912,7 @@
   "reaction taken back": "đã rút cảm xúc",
   "repost taken back": "đã rút đăng lại",
   "unfollowed": "đã bỏ theo dõi",
-  "account suspended": "tài khoản bị tạm khóa"
+  "account suspended": "tài khoản bị tạm khóa",
+  "Limits": "Giới hạn",
+  "New Rays are ready 3 days after you earn them.": "Rays mới sẽ sẵn sàng 3 ngày sau khi bạn nhận."
 }

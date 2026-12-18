@@ -1195,8 +1195,8 @@
       "일요일에 약 {0} ORN"
     ],
     [
-      "^([\\d.]+) Rays to payout$",
-      "지급까지 {0} Rays 남음"
+      "^([\\d.]+) ready to spend$",
+      "{0} 상점에서 사용 가능"
     ],
     [
       "^To earn: verify a wallet to earn Rays\\.$",
@@ -1227,8 +1227,8 @@
       "{0} ORN이 지갑으로 가는 중이에요"
     ],
     [
-      "^This week (\\d+) people earned ([\\d.]+) ORN in Rays\\.$",
-      "이번 주 {0}명이 Rays로 {1} ORN을 받았어요."
+      "^This week (\\d+) people earned ([\\d.]+) Rays\\.$",
+      "이번 주 {0}명이 {1} Rays를 받았어요."
     ],
     [
       "^\\+(\\d+(?:\\.\\d+)?) for (.+)$",
@@ -3884,7 +3884,6 @@
   "Milestones": "달성 보상",
   "New follower": "새 팔로워",
   "Reaction": "반응",
-  "Limits & payouts": "한도 및 지급",
   "Daily limits": "일일 한도",
   "Per person": "1인당",
   "3 posts · 10 replies": "게시물 3개 · 답글 10개",
@@ -3900,10 +3899,6 @@
   "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "그룹 채팅에서는 내 메시지에 달린 답장(0.5)과 반응(0.25)으로 하루 최대 5 Rays를 받아요.",
   "Earn Rays seven days in a row for a 5 Ray bonus.": "7일 연속으로 Rays를 받으면 5 Rays 보너스.",
   "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "하루 최대 30 Rays. 한 사람은 게시물당 한 번만 집계되며 하루에 최대 3 Rays까지 줄 수 있어요.",
-  "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN. 매주 일요일 00:00 UTC에 50 이상이면 연결된 지갑으로 지급돼요. 그 전에 삭제된 것의 Rays는 집계되지 않아요.",
-  "Your Rays week": "나의 Rays 한 주",
-  "Share my week": "내 한 주 공유",
-  "Shared to the group chat": "그룹 채팅에 공유했어요",
   "You posted": "게시물을 올렸어요",
   "You replied": "답글을 달았어요",
   "7-day streak": "7일 연속",
@@ -3917,5 +3912,7 @@
   "reaction taken back": "반응 취소됨",
   "repost taken back": "리포스트 취소됨",
   "unfollowed": "팔로우 취소",
-  "account suspended": "계정 정지"
+  "account suspended": "계정 정지",
+  "Limits": "한도",
+  "New Rays are ready 3 days after you earn them.": "새로 받은 Rays는 3일 후에 사용할 수 있습니다."
 }

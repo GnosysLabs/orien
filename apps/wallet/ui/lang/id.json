@@ -1195,8 +1195,8 @@
       "sekitar {0} ORN pada hari Minggu"
     ],
     [
-      "^([\\d.]+) Rays to payout$",
-      "{0} Rays lagi hingga pembayaran"
+      "^([\\d.]+) ready to spend$",
+      "{0} siap dibelanjakan"
     ],
     [
       "^To earn: verify a wallet to earn Rays\\.$",
@@ -1227,8 +1227,8 @@
       "{0} ORN sedang menuju dompet Anda"
     ],
     [
-      "^This week (\\d+) people earned ([\\d.]+) ORN in Rays\\.$",
-      "Minggu ini {0} orang mendapat {1} ORN dalam Rays."
+      "^This week (\\d+) people earned ([\\d.]+) Rays\\.$",
+      "Minggu ini {0} orang mendapat {1} Rays."
     ],
     [
       "^\\+(\\d+(?:\\.\\d+)?) for (.+)$",
@@ -3884,7 +3884,6 @@
   "Milestones": "Pencapaian",
   "New follower": "Pengikut baru",
   "Reaction": "Reaksi",
-  "Limits & payouts": "Batas dan pembayaran",
   "Daily limits": "Batas harian",
   "Per person": "Per orang",
   "3 posts · 10 replies": "3 postingan · 10 balasan",
@@ -3900,10 +3899,6 @@
   "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "Di obrolan grup, balasan (0,5) dan reaksi (0,25) pada pesan Anda memberi hingga 5 Rays per hari.",
   "Earn Rays seven days in a row for a 5 Ray bonus.": "Dapatkan Rays tujuh hari berturut-turut untuk bonus 5 Rays.",
   "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "Hingga 30 Rays per hari. Setiap orang dihitung sekali per postingan dan memberi Anda paling banyak 3 Rays per hari.",
-  "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN. Setiap Minggu pukul 00:00 UTC, Rays dibayarkan ke dompet tertaut Anda setelah Anda punya 50 atau lebih. Rays untuk apa pun yang dihapus sebelum itu tidak dihitung.",
-  "Your Rays week": "Minggu Rays Anda",
-  "Share my week": "Bagikan minggu saya",
-  "Shared to the group chat": "Dibagikan ke obrolan grup",
   "You posted": "Anda memposting",
   "You replied": "Anda membalas",
   "7-day streak": "Rentetan 7 hari",
@@ -3917,5 +3912,7 @@
   "reaction taken back": "reaksi ditarik",
   "repost taken back": "repost ditarik",
   "unfollowed": "berhenti mengikuti",
-  "account suspended": "akun ditangguhkan"
+  "account suspended": "akun ditangguhkan",
+  "Limits": "Batas",
+  "New Rays are ready 3 days after you earn them.": "Rays baru siap dipakai 3 hari setelah Anda dapatkan."
 }
