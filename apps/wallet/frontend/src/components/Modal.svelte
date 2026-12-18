@@ -112,7 +112,7 @@
   .veil { position: absolute; inset: 0; width: 100%; height: 100%; cursor: default;
     background: color-mix(in srgb, #000 56%, transparent); -webkit-backdrop-filter: blur(7px) saturate(1.1); backdrop-filter: blur(7px) saturate(1.1); }
   .veil.clear { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .frame { position: relative; display: flex; flex-direction: column; outline: none; width: min(440px, 100%); max-height: min(720px, calc(100dvh - 32px));
+  .frame { position: relative; display: flex; flex-direction: column; outline: none; width: min(440px, 100%); min-width: 0; max-height: min(720px, calc(100dvh - 32px));
     background: var(--panel); color: var(--ink); border: 1px solid var(--stroke); border-radius: 22px; font-size: 13.5px;
     box-shadow: 0 1px 0 color-mix(in srgb, #fff 6%, transparent) inset, 0 30px 80px -12px #0009, 0 8px 24px -8px #0006; overscroll-behavior: contain; }
   .frame.sm { width: min(360px, 100%); }
@@ -131,7 +131,7 @@
   .heading p { color: var(--dim); font-size: 13px; line-height: 1.45; }
   .close { flex: none; width: 32px; height: 32px; min-height: 32px; min-width: 32px; margin: -2px -6px 0 0; padding: 0; border-radius: 50%;
     background: var(--surface); color: var(--quiet); }
-  .body { display: grid; gap: 16px; align-content: start; padding: 14px 26px 26px; overflow-y: auto; min-height: 0; }
+  .body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; padding: 14px 26px 26px; overflow-y: auto; min-height: 0; }
   footer { display: grid; gap: 8px; padding: 0 26px 24px; margin-top: -4px; }
   /* The primary action is full width; a quiet text action sits below it. */
   footer :global(.action) { width: 100%; min-height: 46px; border-radius: 13px; font-size: 14.5px; font-weight: 560; }

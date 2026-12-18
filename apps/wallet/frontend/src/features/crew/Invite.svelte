@@ -80,7 +80,7 @@
   .share { display: flex; gap: 20px; align-items: center; margin: 18px 0; padding: 16px 0; border-top: 1px solid var(--divider); border-bottom: 1px solid var(--divider); }
   .share > div { flex: 1; min-width: 0; }
   .link { display: flex; gap: 10px; align-items: center; padding: 11px 14px; border: 1px solid var(--stroke); border-radius: 10px; font-family: ui-monospace, monospace; font-size: 13px; }
-  .link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .link span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
   .qr { width: 132px; height: 132px; border-radius: 10px; background: white; image-rendering: pixelated; flex: none; }
   .gets { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--divider); }
