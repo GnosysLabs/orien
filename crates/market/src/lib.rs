@@ -44,6 +44,7 @@ pub mod solana_relay;
 pub mod push;
 pub mod rays;
 pub mod shop;
+pub mod supers;
 pub mod referrals;
 pub mod earn;
 pub mod envelopes;

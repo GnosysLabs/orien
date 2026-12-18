@@ -1060,10 +1060,14 @@ async fn reply(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i
 #[derive(Deserialize)]
 struct Reaction {
     emoji: String,
+    /// A super reaction, paid with Rays (supers.rs).
+    #[serde(default, rename = "super")]
+    super_: bool,
 }
 
 /// Adds an emoji to a message in one's conversation, or takes it back, as
-/// in the group chat. The other side's phone hears about a new one.
+/// in the group chat; or super reacts with it. The other side's phone hears
+/// about a new one, and about one made super.
 async fn react_to_message(
     State(app): State<Arc<App>>,
     headers: HeaderMap,
@@ -1071,18 +1075,22 @@ async fn react_to_message(
     Json(given): Json<Reaction>,
 ) -> Answer {
     let account = app.signed_in(&headers)?;
-    let (on, sender) = app.store.lock().unwrap().message_react(id, account, message, &given.emoji).map_err(refused)?;
-    if on && sender != account {
+    let (reacted, sender) = app.store.lock().unwrap().message_reaction(id, account, message, &given.emoji, given.super_).map_err(refused)?;
+    if reacted.on() && sender != account {
         let name = app.store.lock().unwrap().account(account)?.map(|a| a.name).unwrap_or_default();
+        let did = if given.super_ { "super reacted" } else { "reacted" };
         app.tell(crate::push::Event {
             account: sender,
             address: None,
-            body: format!("{name} reacted {} to your message", given.emoji),
+            body: format!("{name} {did} {} to your message", given.emoji),
             kind: "message",
             open: json!({ "conversation": id }),
         });
     }
-    Ok(Json(json!({ "on": on })).into_response())
+    if given.super_ {
+        return Ok(Json(app.store.lock().unwrap().super_answer(account)?).into_response());
+    }
+    Ok(Json(json!({ "on": reacted.on() })).into_response())
 }
 
 async fn conversations(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {

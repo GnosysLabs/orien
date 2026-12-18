@@ -19,9 +19,9 @@
 //! checked once before release. Each Sunday at 00:00 UTC OrienBot tells the group chat
 //! how the week went.
 //!
-//! Settled Rays are spent in the shop (shop.rs) and on adopting and feeding
-//! an Orien (pets.rs). They are never paid out in ORN: cashing out ended in
-//! December 2026. The Rays wallet (--rays-wallet)
+//! Settled Rays are spent in the shop (shop.rs), on adopting and feeding
+//! an Orien (pets.rs) and on super reactions (supers.rs). They are never
+//! paid out in ORN: cashing out ended in December 2026. The Rays wallet (--rays-wallet)
 //! still takes ORN paid in the shop, pays back shop orders that couldn't be
 //! given, and finishes any payment owed from before (old cash outs and the
 //! X campaign's claims).
@@ -734,6 +734,11 @@ impl Store {
             // Adopting and food for an Orien paid with Rays (pets.rs).
             "pets": pets,
             "gave": gave,
+            // Super reactions sent lately, newest first, and what one costs
+            // in whole Rays (supers.rs). The free accounts pay nothing.
+            "supers": self.supers_sent(account)?,
+            "super_price": crate::supers::SUPER_PRICE,
+            "free": self.shop_free(account)?,
         }))
     }
 
@@ -841,6 +846,7 @@ pub(crate) async fn dashboard(app: &App) -> Result<Value, Failure> {
     board["wallet"] = json!(wallet);
     board["shop"] = app.store().shop_board()?;
     board["pets"] = app.store().pets_board()?;
+    board["supers"] = app.store().supers_board()?;
     board["balance"] = json!(balance.map(orn));
     Ok(board)
 }
