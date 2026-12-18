@@ -61,13 +61,17 @@
 {/if}
 
 <style>
-  .invite { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; width: min(400px, 100%); margin-top: 6px; padding: 12px 14px; border: 1px solid var(--stroke); border-radius: 14px;
+  /* Nothing on the card is ever cut. When the words don't fit beside Accept (or
+     "You're in this crew"), that moves under them; when they don't fit at all,
+     they wrap. */
+  .invite { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; width: min(400px, 100%); margin-top: 6px; padding: 12px 14px; border: 1px solid var(--stroke); border-radius: 14px;
     background: linear-gradient(135deg, #17132a, #0d0c12); }
-  .words { flex: 1; min-width: 0; }
-  .words b { display: block; font-size: 15px; font-weight: 650; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  small { display: block; font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .done { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: #8fe0b0; }
-  .accept { padding: 8px 16px; border-radius: 9px; background: var(--ink); color: #0b0b0f; font-weight: 600; font-size: 13px; white-space: nowrap; }
+  .words { flex: 1 1 auto; min-width: 0; max-width: calc(100% - 56px); }
+  .words b { display: block; font-size: 15px; font-weight: 650; color: var(--ink); overflow-wrap: anywhere; }
+  small { display: block; font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
+  .done { display: flex; align-items: center; gap: 5px; margin-left: auto; font-size: 12.5px; color: #8fe0b0; }
+  .done :global(svg) { flex: none; }
+  .accept { margin-left: auto; padding: 8px 16px; border-radius: 9px; background: var(--ink); color: #0b0b0f; font-weight: 600; font-size: 13px; white-space: nowrap; }
   .accept:disabled { opacity: .5; }
   .accept.taken { background: rgba(255, 255, 255, .08); color: var(--dim); cursor: default; }
   .problem { flex-basis: 100%; margin: 0; font-size: 12px; color: #f3a0a0; }
