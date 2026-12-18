@@ -1458,12 +1458,14 @@
      top fading down, everything centred. Big ones: the picture beside the
      words, the banner fading in from the right. */
   .sl-hero { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; gap: 16px;
-    padding: 28px 20px 24px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); text-align: center;
-    -webkit-mask-image: linear-gradient(#000, #000); mask-image: linear-gradient(#000, #000); }
+    padding: 28px 20px 24px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); text-align: center; }
   .sl-hero.banner { padding-top: 96px; }
   .sl-art { position: absolute; inset: 0 0 auto 0; height: 150px; z-index: -1; pointer-events: none; }
-  .sl-look-effect { position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit; }
-  .sl-art img { width: 100%; height: 100%; object-fit: cover; opacity: 0.9;
+  /* The banner and the profile effect are cut to the card; the picture
+     isn't, so a frame's horns or hat can rise over the card's edge. */
+  .sl-look-effect { position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit;
+    -webkit-mask-image: linear-gradient(#000, #000); mask-image: linear-gradient(#000, #000); }
+  .sl-art img { width: 100%; height: 100%; object-fit: cover; opacity: 0.9; border-radius: 19px 19px 0 0;
     -webkit-mask-image: linear-gradient(to bottom, black 35%, transparent); mask-image: linear-gradient(to bottom, black 35%, transparent); }
   .sl-hero .sl-face { flex: none; width: 96px; height: 96px; font-size: 36px; box-shadow: 0 0 0 4px var(--surface); }
   .sl-info { min-width: 0; width: 100%; }
@@ -1481,7 +1483,7 @@
     .sl-hero .sl-name > span:first-child { font-size: 50px; }
     .sl-hero.banner { padding-top: 28px; min-height: 224px; }
     .sl-art { inset: 0 0 0 auto; width: 75%; height: auto; }
-    .sl-art img { -webkit-mask-image: linear-gradient(to left, black 30%, transparent); mask-image: linear-gradient(to left, black 30%, transparent); }
+    .sl-art img { border-radius: 0 19px 19px 0; -webkit-mask-image: linear-gradient(to left, black 30%, transparent); mask-image: linear-gradient(to left, black 30%, transparent); }
     .sl-hero .sl-face { width: 112px; height: 112px; font-size: 42px; }
     .sl-name { justify-content: flex-start; font-size: 28px; }
     .sl-hero .sl-since, .sl-hero .sl-bio { text-align: left; }
@@ -1620,11 +1622,11 @@
   .nt-row { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
   .nt-row .nt-faces { position: relative; width: 40px; height: 40px; }
   /* A second face sits small on the first one's corner, cut out of it by a
-     ring of the list's colour. A shop frame is drawn at that small size and
-     kept inside the circle, so its glow or rays never spill onto the first. */
+     ring of the list's colour. A shop frame is drawn at that small size,
+     whole: its horns, ears or wings may rest on the first face. */
   .nt-row .nt-face-2 { position: absolute; right: -8px; bottom: -8px; z-index: 2; display: grid; place-items: center; box-sizing: border-box;
     width: 26px; height: 26px; padding: 2px; border-radius: 50%; background: var(--surface); }
-  .nt-row .nt-face-2 > span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; clip-path: circle(50%); }
+  .nt-row .nt-face-2 > span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; }
   .nt-row .nt-face-2 .avatar { width: 22px; height: 22px; font-size: 10px; }
   .nt-row .nt-net { width: 40px; height: 40px; }
   .nt-row .nt-said { font-size: 13.5px; line-height: 1.4; color: var(--dim); }
@@ -1710,8 +1712,9 @@
   .rm-here-sub .rm-here-face { flex: none; width: 18px; height: 18px; margin-left: -6px; border-width: 1.5px; cursor: inherit; }
   .rm-here-sub .rm-here-face .avatar { font-size: 8px; }
   /* A face in a shop frame: the frame is the size of the slot (its inner size is passed in), and the picture sits inside it. */
-  /* Keep glow and animated flares within the header, even when faces overlap. */
-  .rm-here-face { isolation: isolate; clip-path: inset(-1px round 50%); }
+  /* Each face paints as one piece over the one before it. Not clipped: a
+     frame's horns, ears, hats and wings stand out past the circle. */
+  .rm-here-face { isolation: isolate; }
   .rm-here-face .look-frame { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
   .rm-here-face .look-frame > .avatar { position: relative; inset: auto; }
   /* A face's card, and the list of everyone here. */
@@ -3304,6 +3307,10 @@
   .recent-to.tucked { display: none; }
   .recent-to .rt-label { margin: 0 0 7px 2px; font-size: 12px; color: var(--dim); }
   .recent-to .rt-row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  /* The row scrolls sideways, so it clips: room above the faces, inside
+     the row and taken back by its margin, keeps a frame's horns or hat
+     whole without moving anything. */
+  .recent-to .rt-row { padding-top: 16px; margin-top: -16px; }
   .recent-to .rt-row::-webkit-scrollbar { display: none; }
   .recent-to .rt { flex: none; width: 72px; display: flex; flex-direction: column; align-items: center; gap: 6px;
     padding: 6px 2px 4px; border: 0; border-radius: 14px; background: transparent; color: var(--ink); cursor: pointer; }
@@ -4317,7 +4324,8 @@
   .cm-row .cm-amt { flex: none; font-weight: 600; font-size: 13px; }
   #sl-wallets .cm-row > svg { flex: none; color: var(--dim); }
   .sl-wallets-end { height: 6px; }
-  .cm-you { padding: 16px; }
+  /* Nothing in it needs cutting to the corners; a frame's hat or wings may cross its edge. */
+  .cm-you { padding: 16px; overflow: visible; }
   .cm-you .cm-me-row { display: flex; align-items: center; gap: 12px; }
   .cm-you .face { width: 44px; height: 44px; font-size: 16px; }
   .cm-stats { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; text-align: center; }
@@ -5262,6 +5270,10 @@
     body:not(.phone) #home { margin-top: -20px; }
   }
   body.phone .screen { margin: -8px -8px 0; padding: 8px 8px 16px; }
+  /* Your profile and a contact show a framed face at the content's left
+     edge: their scroll box reaches the window's sides instead of stopping
+     8px in, so a frame's wings or tail aren't cut. The content stays put. */
+  body.phone :is(#profile, #contact) { margin-inline: -16px; padding-inline: 16px; --it: 16px; }
   .day { margin: 18px 4px 8px; font-size: 12px; font-weight: 600; color: var(--dim); }
   .day:first-child { margin-top: 0; }
 
@@ -8013,6 +8025,10 @@
   };
   const lookName = (name, look) => window.OrienV1 ? OrienV1.nameHtml(name, look) : esc(name);
   const lookFrame = (inner, look, size) => window.OrienV1 ? OrienV1.frameHtml(inner, look, size) : inner;
+  // A face the page keeps by its id, painted again with lookFrame: the
+  // element that stands for it is its frame when it wears one, so a repaint
+  // replaces (or hides) the frame too instead of nesting a new one inside it.
+  const faceSlot = (id) => { const el = $(id); return el && el.parentElement && el.parentElement.classList.contains("look-frame") ? el.parentElement : el; };
   const lookEmblem = (look, size) => window.OrienV1 ? OrienV1.emblemHtml(look, size) : "";
   const lookRain = () => window.OrienV1 ? OrienV1.rainHtml() : "";
   const lookEffect = (look) => window.OrienV1 ? OrienV1.effectHtml(look) : "";
@@ -14596,7 +14612,7 @@
     $("c-send").hidden = !contact;
     $("c-delete").hidden = !contact;
     $("c-delete").innerHTML = BIN;
-    $("c-face").hidden = true;
+    faceSlot("c-face").hidden = true;
     // A saved contact shows as a person: picture, address, Send. Its name
     // saves as it's typed. A new one asks for the address first.
     const known = !!contact;
@@ -14612,7 +14628,7 @@
     $("ct-send").textContent = sol ? "Send SOL" : "Send ORN";
     if (sol) {
       contactSol = contact.address;
-      $("ct-face").outerHTML = `<span class="face ct-face" id="ct-face">${esc(contact.name.slice(0, 1).toUpperCase())}</span>`;
+      faceSlot("ct-face").outerHTML = `<span class="face ct-face" id="ct-face">${esc(contact.name.slice(0, 1).toUpperCase())}</span>`;
       $("ct-sol-copy").hidden = false;
       $("ct-sol-glyph").innerHTML = walletGlyph("SOL");
       $("ct-sol-addr").textContent = short(contactSol);
@@ -14627,7 +14643,7 @@
         }
         // Their address has an Orien Network profile: they can be written to.
         $("ct-message").hidden = !(p && p.name);
-        $("ct-face").outerHTML = face(contact.address, contact.name, 84, ' id="ct-face"');
+        faceSlot("ct-face").outerHTML = face(contact.address, contact.name, 84, ' id="ct-face"');
         $("ct-addr").textContent = short(contact.address);
         $("ct-orn-glyph").innerHTML = walletGlyph("ORN");
         // The Solana address linked with this wallet on their profile.
@@ -14661,14 +14677,14 @@
     // The name waits for a whole address. With one, a marketplace profile
     // shows its picture and offers its name.
     $("c-name").disabled = solana ? false : !isAddress(a) || !!profileOf(a.toLowerCase());
-    if (!isAddress(a)) { $("c-face").hidden = true; if ($("c-saved").textContent.startsWith("From their")) $("c-saved").textContent = ""; return; }
+    if (!isAddress(a)) { faceSlot("c-face").hidden = true; if ($("c-saved").textContent.startsWith("From their")) $("c-saved").textContent = ""; return; }
     const address = a.toLowerCase();
     const showFace = () => {
       if ($("c-address").value.trim().toLowerCase() !== address) return;
       const p = profileOf(address);
-      $("c-face").hidden = !p;
+      faceSlot("c-face").hidden = !p;
       if (!p) { if ($("c-saved").textContent.startsWith("From their")) $("c-saved").textContent = ""; return; }
-      $("c-face").outerHTML = face(address, p.name, 40, ' id="c-face"');
+      faceSlot("c-face").outerHTML = face(address, p.name, 40, ' id="c-face"');
       // Their name is theirs, from their profile, and isn't edited here.
       if ($("c-name").value !== profileLabel(p).slice(0, 40)) { $("c-name").value = profileLabel(p).slice(0, 40); checkContact(); }
       $("c-name").disabled = true;
@@ -14740,7 +14756,7 @@
     const name = a.name || group.name || "Contact";
     const look = a.look !== undefined ? a.look : lookFor({ id, name });
     $("mb-title").textContent = name;
-    $("mb-face").outerHTML = lookFrame(`<span class="face" id="mb-face">${esc(name.slice(0, 1).toUpperCase())}${a.picture ? picImg(a.picture) : robot(a.name)}</span>`, look, 72);
+    faceSlot("mb-face").outerHTML = lookFrame(`<span class="face" id="mb-face">${esc(name.slice(0, 1).toUpperCase())}${a.picture ? picImg(a.picture) : robot(a.name)}</span>`, look, 72);
     const verified = (info && info.wallets) || [];
     $("mb-name").innerHTML = `${lookName(name, look)}${lookEmblem(look, 18)}` + badgeRow(a.badges, verified.length, true);
     hydrateLooks($("member"));
@@ -17949,7 +17965,7 @@
     for (const [box, join, text, go, me] of [["cm-compose", "cm-join", "cm-join-text", "cm-join-go", "cm-me"], ["cm-reply-box", "cm-reply-join", "cm-reply-join-text", "cm-reply-join-go", "cm-me2"]]) {
       $(box).hidden = !verified;
       $(join).hidden = !!verified;
-      if (verified) $(me).outerHTML = lookFrame(`<span class="face cm-me" id="${me}">${esc(you.name.slice(0, 1).toUpperCase())}${you.picture ? picImg(you.picture) : robot(you.name)}</span>`, lookFor(you), 40);
+      if (verified) faceSlot(me).outerHTML = lookFrame(`<span class="face cm-me" id="${me}">${esc(you.name.slice(0, 1).toUpperCase())}${you.picture ? picImg(you.picture) : robot(you.name)}</span>`, lookFor(you), 40);
       $(text).textContent = you ? "Link one of your wallets to your Orien Network profile to post, reply and react." : "Sign in to Orien Network to post, reply and react.";
       $(go).textContent = you ? "Link a wallet" : "Sign in";
     }
@@ -19508,7 +19524,7 @@
     $("sl-banner").innerHTML = a.banner ? picImg(a.banner) : "";
     $("sl-hero").classList.toggle("banner", !!a.banner);
     const face = `<span class="face sl-face" id="sl-face">${esc((a.name || "?").slice(0, 1).toUpperCase())}${a.picture ? picImg(a.picture) : robot(a.name)}</span>`;
-    $("sl-face").outerHTML = lookFrame(face, look, innerWidth >= 860 ? 112 : 96);
+    faceSlot("sl-face").outerHTML = lookFrame(face, look, innerWidth >= 860 ? 112 : 96);
     $("sl-effect").innerHTML = lookEffect(look);
     // Their badges have their own card in the side column, explained.
     $("sl-name").innerHTML = `${lookName(a.name || "", look)}${lookEmblem(look, 22)}`;
@@ -24743,7 +24759,7 @@
     if (!me) return;
     const look = lookFor(me);
     const img = me.picture ? picImg(me.picture) : robot(me.name);
-    $("pf-face").outerHTML = lookFrame(`<span class="face" id="pf-face">${esc((me.name || "?").slice(0, 1).toUpperCase())}${img}</span>`, look, 88);
+    faceSlot("pf-face").outerHTML = lookFrame(`<span class="face" id="pf-face">${esc((me.name || "?").slice(0, 1).toUpperCase())}${img}</span>`, look, 88);
     $("pf-banner").innerHTML = picImg(me.banner);
     $("pf-effect").innerHTML = lookEffect(look);
     $("pf-identity").innerHTML = `${lookName(me.name, look)}${lookEmblem(look, 20)}`;

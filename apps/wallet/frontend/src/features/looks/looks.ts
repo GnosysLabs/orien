@@ -13,6 +13,8 @@ export type Item = {
   font?: string; scale?: number;
   /** Frame and bubble: the drawing and its colours. A shaped frame replaces the round face. */
   art?: string; tone?: string; tone2?: string; shaped?: boolean;
+  /** A frame whose art (ears, hats, wings, tails) reaches well past the face: up to 44% of its size. */
+  reach?: boolean;
   /** Emblem: the drawing, and the dates of a star sign (month, day, month, day). */
   glyph?: string; dates?: [number, number, number, number];
   /** Profile effect. */
@@ -47,6 +49,9 @@ const size = (key: string, label: string, scale: number, price: number): Item =>
   ({ id: 'size-' + key, slot: 'size', label, group: 'Size', price, scale });
 const frame = (key: string, label: string, art: string, tone: string, group: string, price: number, shaped = false): Item =>
   ({ id: 'frame-' + key, slot: 'frame', label, art, tone, group, price, shaped });
+// Character frames (frames.css): their art is named like the item.
+const character = (key: string, label: string, tone: string, group: string, price: number): Item =>
+  ({ ...frame(key, label, key, tone, group, price), reach: true });
 const ring = (key: string, label: string, tone: string) => frame(key, label, 'ring', tone, 'Ring', 80);
 const duo = (key: string, label: string, tone: string) => frame(key, label, 'ring', tone, 'Gradient ring', 120);
 const shape = (key: string, label: string, art: string, tone: string) => frame(key, label, art, tone, 'Angular', 150, true);
@@ -140,21 +145,21 @@ export const items: Item[] = [
   frame('glitch', 'Glitch ring', 'glitch', '#f4f7ea', 'Animated', 400),
   frame('hex-prism', 'Hex prism', 'hexprism', '#fff', 'Animated', 400, true),
   // Characters: drawn in frames.css, art sitting on and around the head.
-  frame('bear', 'Bear ears', 'bear', '#a8704a', 'Ears and horns', 250), frame('cat', 'Cat ears', 'cat', '#ff9fc0', 'Ears and horns', 300),
-  frame('bunny', 'Bunny ears', 'bunny', '#ffc2d6', 'Ears and horns', 300), frame('fox', 'Fox ears', 'fox', '#ff8a3d', 'Ears and horns', 300),
-  frame('alien', 'Antennae', 'alien', '#6dff9c', 'Ears and horns', 300), frame('antlers', 'Antlers', 'antlers', '#e8d6b0', 'Ears and horns', 350),
-  frame('unicorn', 'Unicorn', 'unicorn', '#d9c2ff', 'Ears and horns', 400),
-  frame('headphones', 'Headphones', 'headphones', '#5ff0e0', 'Headwear', 250), frame('santa', 'Santa hat', 'santa', '#e8323c', 'Headwear', 300),
-  frame('flowers', 'Flower crown', 'flowers', '#ffa8c5', 'Headwear', 300), frame('laurel', 'Laurel wreath', 'laurel', '#ffd166', 'Headwear', 300),
-  frame('ninja', 'Ninja band', 'ninja', '#3a4a8a', 'Headwear', 300), frame('witch', 'Witch hat', 'witch', '#8a5cff', 'Headwear', 400),
-  frame('crown', 'Royal crown', 'crown', '#ffd166', 'Headwear', 500),
-  frame('fairy', 'Fairy wings', 'fairy', '#d9a1ff', 'Wings', 400), frame('bat', 'Bat wings', 'bat', '#9a6bff', 'Wings', 400),
-  frame('angel', 'Angel', 'angel', '#ffe7a8', 'Wings', 500),
-  frame('devil', 'Devil', 'devil', '#ff3a1a', 'Mythic', 500), frame('serpent', 'Ouroboros', 'serpent', '#2fd897', 'Mythic', 600),
-  frame('storm', 'Storm', 'storm', '#6fb8ff', 'Mythic', 600),
+  character('bear', 'Bear ears', '#a8704a', 'Ears and horns', 250), character('cat', 'Cat ears', '#ff9fc0', 'Ears and horns', 300),
+  character('bunny', 'Bunny ears', '#ffc2d6', 'Ears and horns', 300), character('fox', 'Fox ears', '#ff8a3d', 'Ears and horns', 300),
+  character('alien', 'Antennae', '#6dff9c', 'Ears and horns', 300), character('antlers', 'Antlers', '#e8d6b0', 'Ears and horns', 350),
+  character('unicorn', 'Unicorn', '#d9c2ff', 'Ears and horns', 400),
+  character('headphones', 'Headphones', '#5ff0e0', 'Headwear', 250), character('santa', 'Santa hat', '#e8323c', 'Headwear', 300),
+  character('flowers', 'Flower crown', '#ffa8c5', 'Headwear', 300), character('laurel', 'Laurel wreath', '#ffd166', 'Headwear', 300),
+  character('ninja', 'Ninja band', '#3a4a8a', 'Headwear', 300), character('witch', 'Witch hat', '#8a5cff', 'Headwear', 400),
+  character('crown', 'Royal crown', '#ffd166', 'Headwear', 500),
+  character('fairy', 'Fairy wings', '#d9a1ff', 'Wings', 400), character('bat', 'Bat wings', '#9a6bff', 'Wings', 400),
+  character('angel', 'Angel', '#ffe7a8', 'Wings', 500),
+  character('devil', 'Devil', '#ff3a1a', 'Mythic', 500), character('serpent', 'Ouroboros', '#2fd897', 'Mythic', 600),
+  character('storm', 'Storm', '#6fb8ff', 'Mythic', 600),
   frame('black-hole', 'Black hole', 'blackhole', '#ffb347', 'Legendary', 800), frame('galaxy', 'Galaxy', 'galaxy', '#a36bff', 'Legendary', 800),
-  frame('inferno', 'Inferno', 'inferno', '#ff8a3d', 'Legendary', 800), frame('dragon', 'Dragon', 'dragon', '#2fe39a', 'Legendary', 800),
-  frame('phoenix', 'Phoenix', 'phoenix', '#ff8a1f', 'Legendary', 800), frame('supernova', 'Supernova', 'supernova', '#fff', 'Legendary', 1000),
+  frame('inferno', 'Inferno', 'inferno', '#ff8a3d', 'Legendary', 800), character('dragon', 'Dragon', '#2fe39a', 'Legendary', 800),
+  character('phoenix', 'Phoenix', '#ff8a1f', 'Legendary', 800), frame('supernova', 'Supernova', 'supernova', '#fff', 'Legendary', 1000),
 
   bubble('grove', 'Grove tint', 'tint', '#8bd450', 'Tint', 100), bubble('lagoon', 'Lagoon tint', 'tint', '#44e0d8', 'Tint', 100),
   bubble('ember', 'Ember tint', 'tint', '#ff8a3d', 'Tint', 100), bubble('iris', 'Iris tint', 'tint', '#8f9bff', 'Tint', 100),

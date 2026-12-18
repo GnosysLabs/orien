@@ -124,5 +124,8 @@
   .hover { position: fixed; z-index: 7; width: 320px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto;
     padding: 0; border: 1px solid var(--stroke); border-radius: 16px; background: var(--rail);
     box-shadow: 0 14px 44px #0005; overscroll-behavior: contain; visibility: hidden; opacity: 0; }
+  /* Tall enough for the whole card: no scroll box, so a Rays shop frame's wings or tail can
+     stand out past its edge. The banner rounds its own corners (Profile.svelte). */
+  @media (min-height: 600px) { .hover { overflow: visible; --card-corner: 15px; } }
   .placed { visibility: visible; opacity: 1; transition: opacity 0.12s ease-out; }
 </style>
