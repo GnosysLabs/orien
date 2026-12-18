@@ -1137,7 +1137,7 @@
   "Spotlight · {0} h left": "Öne çıkan · {0} sa kaldı",
   "Spotlight · {0} h {1} min left": "Öne çıkan · {0} sa {1} dk kaldı",
   "Spotlight this post": "Bu gönderiyi öne çıkar",
-  "It stays on top of People for everyone. 3 at a time across Orien.": "Herkes için Kişiler sekmesinin en üstünde kalır. Tüm Orien’de aynı anda en fazla 3 gönderi.",
+  "It stays on top of Latest for everyone. 3 at a time across Orien.": "Herkes için En yeni sekmesinin en üstünde kalır. Tüm Orien’de aynı anda en fazla 3 gönderi.",
   "Price": "Fiyat",
   "Free for you": "Sizin için ücretsiz",
   "Your settled Rays": "Kullanılabilir Rays",
@@ -1190,5 +1190,7 @@
   "Wow": "Vay",
   "Sleepy": "Uykulu",
   "Cool": "Havalı",
-  "For you": "Sana özel"
+  "For you": "Sana özel",
+  "For you": "Sana özel",
+  "Latest": "En yeni"
 }

@@ -222,7 +222,7 @@ export const labels = [
   'Editing your message', 'yourself', 'Tap again to delete', 'Tap again to ban',
   // Orien Announcements, the one-way channel under the group chat.
   'Orien Announcements', 'Only Orien can post here.', 'Announce to everyone', 'No announcements yet.', 'Channel',
-  'Photos', 'Message everyone', 'Orien Group Chat', 'You', 'Everyone', 'Find members', 'People', 'Payment request',
+  'Photos', 'Message everyone', 'Orien Group Chat', 'You', 'Everyone', 'Find members', 'People', 'Latest', 'Payment request',
   'Marked as paid', 'Sent a GIF', 'Sent a picture', 'Sent a red envelope', 'message removed',
   'Replying to', 'Reply', 'Stop replying', 'Blocked', 'Banned from the group chat', 'New message',
   'Unread', 'Groups', 'Members', 'Edited', 'Search messages', 'Search older messages', 'Public', 'Direct message',
@@ -957,7 +957,7 @@ export const labels = [
   'Shouted in the group chat',
   // Spotlight: a post kept on top of People for Rays, and the Market's refusals.
   'Spotlight · {0} min left', 'Spotlight · {0} h left', 'Spotlight · {0} h {1} min left', 'Spotlight this post',
-  'It stays on top of People for everyone. 3 at a time across Orien.', '{0} h', 'Price', 'Free for you', 'Your settled Rays',
+  'It stays on top of Latest for everyone. 3 at a time across Orien.', '{0} h', 'Price', 'Free for you', 'Your settled Rays',
   '{0} of {1} spots open', 'All {0} spots are taken. One opens in {1} min.',
   'Your post is in the spotlight for {0} more min.', 'Your post is in the spotlight for {0} h {1} min more.',
   'Your post is in the spotlight for {0} more hours.', 'Spotlight for {0} Rays', 'Spotlight for free', 'You need {0} more Rays',

@@ -346,6 +346,7 @@
   "Payments": "결제",
   "Pending in your Bitcoin wallet until Bitcoin confirms it, usually within the hour": "Bitcoin 네트워크 확인 전까지 Bitcoin 지갑에 대기 상태로 표시되며, 보통 1시간 이내에 완료됩니다",
   "People": "사용자",
+  "Latest": "최신",
   "For you": "추천",
   "People you block can't message you, and you don't see each other's profiles, posts or listings. Unblock someone to see them again.": "차단한 사용자는 메시지를 보낼 수 없으며, 서로의 프로필, 게시물, 상품이 보이지 않습니다. 다시 보려면 차단을 해제하세요.",
   "People you've talked with": "대화한 적 있는 사람",
@@ -2934,8 +2935,8 @@
       "{0}시간"
     ],
     [
-      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
-      "모든 사람의 '사용자' 탭 맨 위에 표시돼요. Orien 전체에서 동시에 {0}개까지예요."
+      "^It stays on top of Latest for everyone\\. (\\d+) at a time across Orien\\.$",
+      "모든 사람의 '최신' 탭 맨 위에 표시돼요. Orien 전체에서 동시에 {0}개까지예요."
     ],
     [
       "^(\\d+) of (\\d+) spots open$",

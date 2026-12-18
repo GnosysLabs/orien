@@ -543,6 +543,7 @@
   "Pending": "लंबित",
   "Pending in your Bitcoin wallet until Bitcoin confirms it, usually within the hour": "जब तक Bitcoin इसकी पुष्टि नहीं करता, तब तक आपके Bitcoin वॉलेट में लंबित है, आमतौर पर एक घंटे के भीतर",
   "People": "लोग",
+  "Latest": "नवीनतम",
   "For you": "आपके लिए",
   "People you block can't message you, and you don't see each other's profiles, posts or listings. Unblock someone to see them again.": "जिन्हें आप ब्लॉक करते हैं वे आपको संदेश नहीं भेज सकते, और आप एक-दूसरे की प्रोफ़ाइल, पोस्ट या लिस्टिंग नहीं देख सकते। उन्हें फिर से देखने के लिए अनब्लॉक करें।",
   "People you've talked with": "जिन लोगों से आपने बात की है",
@@ -2934,8 +2935,8 @@
       "{0} घंटे"
     ],
     [
-      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
-      "यह सबके लिए लोग टैब में सबसे ऊपर रहती है। पूरे Orien में एक साथ ज़्यादा से ज़्यादा {0}।"
+      "^It stays on top of Latest for everyone\\. (\\d+) at a time across Orien\\.$",
+      "यह सबके लिए नवीनतम टैब में सबसे ऊपर रहती है। पूरे Orien में एक साथ ज़्यादा से ज़्यादा {0}।"
     ],
     [
       "^(\\d+) of (\\d+) spots open$",

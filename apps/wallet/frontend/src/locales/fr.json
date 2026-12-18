@@ -1137,7 +1137,7 @@
   "Spotlight · {0} h left": "À la une · encore {0} h",
   "Spotlight · {0} h {1} min left": "À la une · encore {0} h {1} min",
   "Spotlight this post": "Mettre cette publication à la une",
-  "It stays on top of People for everyone. 3 at a time across Orien.": "Elle reste en haut de Membres pour tout le monde. 3 à la fois sur tout Orien.",
+  "It stays on top of Latest for everyone. 3 at a time across Orien.": "Elle reste en haut de « Récents » pour tout le monde. 3 à la fois sur tout Orien.",
   "Price": "Prix",
   "Free for you": "Gratuit pour vous",
   "Your settled Rays": "Vos Rays disponibles",
@@ -1190,5 +1190,7 @@
   "Wow": "Waouh",
   "Sleepy": "Somnolent",
   "Cool": "Cool",
-  "For you": "Pour vous"
+  "For you": "Pour vous",
+  "For you": "Pour vous",
+  "Latest": "Récents"
 }

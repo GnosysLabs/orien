@@ -6419,7 +6419,7 @@
       <div class="tabs cm-tabs" role="tablist"><button class="tab on" data-cm-tab="community" role="tab">Feed</button><button class="tab cm-miners-tab" data-cm-tab="miners" role="tab">Explore</button></div>
       <div class="cm-layout">
         <div class="cm-main">
-          <div class="cm-filter chip-row" role="tablist"><button class="ui-chip on" data-only="foryou">For you</button><button class="ui-chip" data-only="people">People</button><button class="ui-chip" data-only="following">Following</button><button class="ui-chip" data-only="network">Network</button></div>
+          <div class="cm-filter chip-row" role="tablist"><button class="ui-chip on" data-only="foryou">For you</button><button class="ui-chip" data-only="people">Latest</button><button class="ui-chip" data-only="following">Following</button><button class="ui-chip" data-only="network">Network</button></div>
           <div class="cm-tagbar" id="cm-tagbar" hidden><b class="pearl-text" id="cm-tag-name" data-no-i18n></b><span class="cm-tag-sub">Posts with this tag</span><button class="cm-tool" id="cm-tag-clear" aria-label="Back to all posts" title="Back to all posts"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
         <div class="cm-compose" id="cm-compose" hidden>
           <span class="face cm-me" id="cm-me"></span>
@@ -7863,7 +7863,7 @@
 </div></div>
 <!-- Spotlight: one of your posts on top of People, for Rays. -->
 <div id="sp-veil" hidden><div id="sp-sheet" role="dialog" aria-modal="true" aria-labelledby="sp-title">
-  <div class="sp-top"><svg class="rays-sun" viewBox="-20 -20 40 40" aria-hidden="true"><use class="rays" href="#rays-emblem"/></svg><div class="mw0"><div id="sp-title">Spotlight this post</div><p id="sp-say">It stays on top of People for everyone. 3 at a time across Orien.</p></div></div>
+  <div class="sp-top"><svg class="rays-sun" viewBox="-20 -20 40 40" aria-hidden="true"><use class="rays" href="#rays-emblem"/></svg><div class="mw0"><div id="sp-title">Spotlight this post</div><p id="sp-say">It stays on top of Latest for everyone. 3 at a time across Orien.</p></div></div>
   <div id="sp-post"></div>
   <div id="sp-hours" role="radiogroup" aria-label="How long"></div>
   <div class="summary" id="sp-terms"><div class="row"><span>Price</span><span id="sp-price"></span></div><div class="row"><span>Your Rays</span><span id="sp-balance" data-no-i18n></span></div></div>
@@ -27227,7 +27227,7 @@
     if (!hours.includes(sp.hours)) sp.hours = hours[0];
     const mine = s && s.mine && s.mine.ends > now ? s.mine : null;
     const here = !!mine && Number(mine.post) === post.id;
-    $("sp-say").textContent = `It stays on top of People for everyone. ${max} at a time across Orien.`;
+    $("sp-say").textContent = `It stays on top of Latest for everyone. ${max} at a time across Orien.`;
     $("sp-hours").innerHTML = here ? "" : hours.map((h) => `<button class="pill${h === sp.hours ? " on" : ""}" data-sp-hours="${h}" role="radio" aria-checked="${h === sp.hours}">${h} h</button>`).join("");
     const free = !!(s && s.free), price = ((s && s.price) || 100) * sp.hours;
     const balance = s ? Math.max(0, Number(s.balance) || 0) : null;

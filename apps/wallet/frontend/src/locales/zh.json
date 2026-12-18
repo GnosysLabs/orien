@@ -1137,7 +1137,7 @@
   "Spotlight · {0} h left": "聚光灯 · 剩余 {0} 小时",
   "Spotlight · {0} h {1} min left": "聚光灯 · 剩余 {0} 小时 {1} 分钟",
   "Spotlight this post": "把这条帖子放上聚光灯",
-  "It stays on top of People for everyone. 3 at a time across Orien.": "在“用户”页顶部向所有人展示。整个 Orien 同时最多 3 条。",
+  "It stays on top of Latest for everyone. 3 at a time across Orien.": "在“最新”页顶部向所有人展示。整个 Orien 同时最多 3 条。",
   "Price": "价格",
   "Free for you": "对你免费",
   "Your settled Rays": "你的可用 Rays",
@@ -1190,5 +1190,7 @@
   "Wow": "哇哦",
   "Sleepy": "困了",
   "Cool": "酷",
-  "For you": "推荐"
+  "For you": "推荐",
+  "For you": "推荐",
+  "Latest": "最新"
 }
