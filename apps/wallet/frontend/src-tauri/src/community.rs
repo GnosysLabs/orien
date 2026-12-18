@@ -640,6 +640,8 @@ impl Request {
                     "name" | "font" | "size" | "frame" | "bubble" | "emblem" | "effect"
                         // What your Orien wears.
                         | "hat" | "face" | "neck" | "back" | "aura"
+                        // Your lucky wheel's and red envelopes' skins.
+                        | "wheel" | "envelope"
                 ) && item.as_deref().is_none_or(shop_item) =>
             {
                 (

@@ -42,6 +42,11 @@
   let index = $derived(panel.kind === 'photo' ? panel.index : 0);
   const direct = $derived(page?.conversation);
   const envelope = $derived(panel.kind === 'gift' || panel.kind === 'envelope');
+  // The skin an envelope's card in this chat shows, so its dialog opens in it.
+  const skin = $derived.by(() => {
+    const id = panel.kind === 'envelope' ? panel.id : undefined;
+    return id ? page?.messages.find(m => m.envelope?.id === id)?.envelope?.skin : undefined;
+  });
   const room = $derived(active?.chat.kind === 'room');
   const heading = $derived.by(() => {
     if (reported) return t('Report');
@@ -248,7 +253,7 @@
         void tick().then(focus);
       }}/>
     {:else if active && page && ['gift','envelope','wheel'].includes(panel.kind)}
-      <Rewards {names} {panel} {act} {active} {owner} {client} {viewer} {run} {busy} {close} {changed} issue={envelope ? issue : ''}/>
+      <Rewards {names} {panel} {act} {active} {owner} {client} {viewer} {run} {busy} {close} {changed} {skin} issue={envelope ? issue : ''}/>
     {/if}
   </div>
 </Modal>
@@ -270,9 +275,11 @@
   @keyframes reveal { from { opacity: 0; } }
   .content { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
   .content.envelope { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; padding: 0; gap: 0; }
+  /* The close button sits on the envelope's top: a soft dark disc keeps it
+     seen on the red and on a skin's paper, which can be light. */
   .bar { position: absolute; top: 12px; right: 12px; z-index: 3; }
-  .bar .icon { width: 30px; height: 30px; min-height: 30px; border-radius: 50%; color: #ffe3a6; background: #4a000a55; }
-  .bar .icon:enabled:hover { color: #fff3d0; background: #4a000a88; }
+  .bar .icon { width: 30px; height: 30px; min-height: 30px; border-radius: 50%; color: #fff3d6; background: #0000003a; }
+  .bar .icon:enabled:hover { color: #fff; background: #00000066; }
   .thumbnail { height: 58px; width: 58px; border-radius: 10px; overflow: hidden; }
   .content :global(.line), .content :global(.person) { display: flex; align-items: center; gap: 8px; }
   .content :global(.line) { flex-wrap: wrap; }

@@ -15,9 +15,10 @@
   import { toUnits } from './model.ts';
   import WheelDialog from './Wheel.svelte';
 
-  let { names = {}, panel, act, active, owner, client, run, busy, close, changed, viewer, issue = '' }: {
+  /** `skin`: the envelope's skin as its chat card showed it, worn while the envelope loads. */
+  let { names = {}, panel, act, active, owner, client, run, busy, close, changed, viewer, issue = '', skin }: {
     names?: Record<string, string>; panel: Panel; act: Act; active: ThreadRow; owner: string; client: Messenger; viewer: number | null;
-    run: (fn: () => Promise<void>) => void; busy: boolean; close: () => void; changed: () => Promise<void>; issue?: string;
+    run: (fn: () => Promise<void>) => void; busy: boolean; close: () => void; changed: () => Promise<void>; issue?: string; skin?: string | null;
   } = $props();
   const { t, format, settings } = display();
   const { refreshWallet } = useMessages();
@@ -32,6 +33,8 @@
   const opened = $derived(envelope?.mine != null);
   const openable = $derived(!!envelope && envelope.state === 'open' && envelope.left > 0 && !envelope.yours && envelope.mine == null);
   const share = $derived(envelope ? Math.round((envelope.shares - envelope.left) / Math.max(1, envelope.shares) * 100) : 0);
+  // What you wear from the Rays shop: the wheel you spin, and the envelope a new one is sent in.
+  const yours = $derived(viewer ? lookOf({ id: viewer }) : undefined);
   const when = (at: number) => new Date(at * 1000).toLocaleString(settings.language, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
   function load() {
@@ -57,17 +60,17 @@
 
 {#if panel.kind === 'wheel'}
   {#if !viewer}<p>{t('Sign in')}</p>
-  {:else if wheel}<WheelDialog {names} {wheel} {busy} {close} finished={changed} spin={() => act({ kind: 'spin' })}/>
+  {:else if wheel}<WheelDialog {names} {wheel} {busy} {close} skin={yours?.wheel} finished={changed} spin={() => act({ kind: 'spin' })}/>
   {:else if !busy}<button class="action" onclick={load}>{t('Try again')}</button>{/if}
 {:else}
   <div class="stack">
     {#if config}
-      <EnvelopeArt amount={toUnits(amount) ? amount.trim() : '0'} caption={active.name}/>
+      <EnvelopeArt amount={toUnits(amount) ? amount.trim() : '0'} caption={active.name} skin={yours?.envelope}/>
     {:else if envelope}
       <EnvelopeArt amount={orn(opened ? envelope.mine! : envelope.orn)} unit={opened ? '' : 'ORN'} label={opened ? t('ORN for you') : undefined}
-        from={envelope.sender} caption={format('From {0}', envelope.sender.name)} picture={client.picture} {fresh}/>
+        from={envelope.sender} caption={format('From {0}', envelope.sender.name)} picture={client.picture} {fresh} skin={envelope.skin}/>
     {:else}
-      <EnvelopeArt/>
+      <EnvelopeArt skin={panel.kind === 'gift' ? yours?.envelope : skin}/>
     {/if}
     <section class="side">
       {#if !viewer}

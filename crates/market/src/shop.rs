@@ -66,9 +66,11 @@ pub const GIFTS_A_DAY: i64 = 5;
 /// rename can't hand the privilege to someone else.
 pub const FREE: [&str; 2] = ["cyph3r", "spaceface"];
 
-/// Where an item is worn. A name has three: its colour, font and size. The
-/// last five are the owner's Orien's.
-pub const SLOTS: [&str; 12] = ["name", "font", "size", "frame", "bubble", "emblem", "effect", "hat", "face", "neck", "back", "aura"];
+/// Where an item is worn. A name has three: its colour, font and size. Five
+/// are the owner's Orien's. The last two are skins: for the lucky wheel the
+/// owner spins and the red envelopes they send.
+pub const SLOTS: [&str; 14] =
+    ["name", "font", "size", "frame", "bubble", "emblem", "effect", "hat", "face", "neck", "back", "aura", "wheel", "envelope"];
 /// What an Orien wears, worn through its owner's account and never part of
 /// the owner's own look.
 pub const OUTFIT: [&str; 5] = ["hat", "face", "neck", "back", "aura"];
@@ -175,6 +177,13 @@ pub const ITEMS: &[Item] = &[
     item("back-fairy", "back", 400), item("back-jetpack", "back", 450), item("back-feathers", "back", 500),
     item("aura-notes", "aura", 250), item("aura-hearts", "aura", 250), item("aura-sparkles", "aura", 300),
     item("aura-moon", "aura", 350), item("aura-blocks", "aura", 400),
+    // Lucky wheel skins: everyone sees them on the owner's wins in the chat.
+    item("wheel-pastel", "wheel", 200), item("wheel-jade", "wheel", 200), item("wheel-midnight", "wheel", 250),
+    item("wheel-neon", "wheel", 300), item("wheel-chrome", "wheel", 400), item("wheel-galaxy", "wheel", 500),
+    // Red envelope skins: an envelope keeps the one it was sent in.
+    item("envelope-jade", "envelope", 200), item("envelope-midnight", "envelope", 200),
+    item("envelope-sakura", "envelope", 250), item("envelope-aurora", "envelope", 300),
+    item("envelope-gold", "envelope", 400), item("envelope-galaxy", "envelope", 500),
 ];
 
 pub fn find(id: &str) -> Option<&'static Item> {
@@ -1052,6 +1061,8 @@ mod tests {
                 "bubble" => "bubble-",
                 "emblem" => "",
                 "effect" => "effect-",
+                "wheel" => "wheel-",
+                "envelope" => "envelope-",
                 outfit => {
                     assert!(OUTFIT.contains(&outfit));
                     outfit
@@ -1134,6 +1145,30 @@ mod tests {
         assert!(store.shop_wear(maya, "font", Some("size-larger")).is_err(), "wrong slot");
         store.shop_wear(maya, "size", None).unwrap();
         assert!(store.look(maya).unwrap().get("size").is_none());
+    }
+
+    #[test]
+    fn wheel_and_envelope_skins_are_kept_and_worn_like_the_rest() {
+        let store = Store::in_memory().unwrap();
+        let ana = signed_up(&store, "Ana");
+        give(&store, ana, 1_000);
+        let shop = store.shop_buy(ana, "wheel-galaxy", None, 100).unwrap();
+        assert_eq!(shop["worn"]["wheel"], "wheel-galaxy");
+        let shop = store.shop_buy(ana, "envelope-jade", None, 100).unwrap();
+        assert_eq!(shop["worn"]["envelope"], "envelope-jade");
+        assert_eq!(shop["balance"], 300.0);
+        // Kept, not used up: off and back on costs nothing.
+        store.shop_wear(ana, "wheel", None).unwrap();
+        let shop = store.shop_wear(ana, "wheel", Some("wheel-galaxy")).unwrap();
+        assert_eq!(shop["worn"]["wheel"], "wheel-galaxy");
+        assert_eq!(shop["balance"], 300.0);
+        assert!(store.shop_wear(ana, "envelope", Some("wheel-galaxy")).is_err());
+        // Everyone sees the wheel skin with the spinner's look.
+        assert_eq!(store.look(ana).unwrap()["wheel"], "wheel-galaxy");
+        // Every skin sells for 200 to 500 Rays.
+        for item in ITEMS.iter().filter(|item| item.slot == "wheel" || item.slot == "envelope") {
+            assert!((200..=500).contains(&item.price), "{}", item.id);
+        }
     }
 
     #[test]
