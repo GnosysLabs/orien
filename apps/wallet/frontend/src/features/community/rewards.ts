@@ -27,12 +27,12 @@ export function chime(on: boolean) {
 }
 
 /** What to tell someone about Rays that just came in or went out, in their language. */
-export function rewards(previous: Rays | undefined, next: Rays, say: Say = english) {
+export function rewards(previous: Rays | undefined, next: Rays, say: Say = english): { text: string; rays?: number } | undefined {
   const events = seen('rays-seen');
   const paid = seen('rays-paid-seen') ?? new Set<number>();
   const known = events ?? new Set(previous?.events.map(e => e.id));
   const incoming = next.events.filter(e => e.status !== 'dropped' && !known.has(e.id));
-  const received = incoming.reduce((v, e) => v + e.rays, 0);
+  const received = Math.round(incoming.reduce((v, e) => v + e.rays, 0) * 100) / 100;
   const payout = next.payouts.find(p => p.at > Date.now()/1000 - 8*86400 && !paid.has(p.id));
   const gave = previous && next.gave?.find(e => !previous.gave?.some(old => old.id === e.id));
   for (const row of next.events) known.add(row.id);
@@ -42,8 +42,9 @@ export function rewards(previous: Rays | undefined, next: Rays, say: Say = engli
     localStorage.setItem('rays-paid-seen',JSON.stringify([...paid].slice(-30)));
   } catch { /* Use in-memory totals when storage is disabled. */ }
   if (payout && !previous?.payouts.some(p => p.id === payout.id)) {
-    return say(payout.status === 'paid' ? 'Cashed out {0} ORN for {1} Rays' : 'Cashing out {0} ORN for {1} Rays', payout.orn, payout.rays);
+    return { text: say(payout.status === 'paid' ? 'Cashed out {0} ORN for {1} Rays' : 'Cashing out {0} ORN for {1} Rays', payout.orn, payout.rays) };
   }
-  if ((events || previous) && received > 0) return say('+{0} Rays', received);
-  if (gave) return say('{0} Rays for {1}', gave.rays, gave.to);
+  // Rays that came in get their own pop-up; the words stay for screen readers.
+  if ((events || previous) && received > 0) return { text: say('+{0} Rays', received), rays: received };
+  if (gave) return { text: say('{0} Rays for {1}', gave.rays, gave.to) };
 }
