@@ -36,7 +36,6 @@ export const CHANGELOG: Entry[] = [
       'The validator directory now says how many miners couldn’t reach a validator this hour.',
       'Validators: if yours hangs up on connections once it’s busy, it has run out of them. Check orien validator health for refused connections and the limits to raise.',
     ],
-    unreleased: true,
   },
   {
     date: '2026-12-18',
