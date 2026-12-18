@@ -35,8 +35,9 @@
     const start = performance.now() + 180;
     const step = (now: number) => {
       const p = Math.min(1, Math.max(0, (now - start) / 650));
-      // Rays can be halves and quarters: roll in tenths, land on the exact amount.
-      shown = p < 1 ? Math.max(Math.min(to, 1), Math.round(to * (1 - (1 - p) ** 3) * 10) / 10) : to;
+      // Whole Rays roll in ones; halves and quarters roll in tenths. Lands on the exact amount.
+      const per = Number.isInteger(to) ? 1 : 10;
+      shown = p < 1 ? Math.max(Math.min(to, 1), Math.round(to * (1 - (1 - p) ** 3) * per) / per) : to;
       if (p < 1) frame = requestAnimationFrame(step);
     };
     shown = Math.min(to, 1);
