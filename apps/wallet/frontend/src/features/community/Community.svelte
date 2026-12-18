@@ -61,6 +61,7 @@
   $effect(() => { if (!narrow) { f.explore = false; v.about = false; } });
 
   export function refresh() { return f.refresh(); }
+  export function post(id: number) { f.post(id); }
   export function home() { if (f.board) f.home(); }
   // Asked for from another page: shown once the feed has its first board.
   let wanted = $state<string>();
@@ -111,7 +112,8 @@
       {/if}
       <button class="icon" aria-label="Translate posts" title="Translate posts" aria-pressed={f.translating}
         disabled={f.pending.translate} onclick={() => f.toggleTranslation()}><Languages size={16}/></button>
-      {#if f.you}
+      <!-- In the wallet the page's top bar (banner) carries the bell, beside the profile menu. -->
+      {#if f.you && (phone || !banner)}
         {#key f.you.id}
           <Notices {client} viewer={f.you.id} picture={f.picture} {message} profile={name => f.profile(name)} post={id => f.post(id)}/>
         {/key}
