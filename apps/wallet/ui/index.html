@@ -22685,7 +22685,7 @@
   function roomMsg(m, prev) {
     const a = m.author || {};
     const look = a.pet ? null : lookFor(a);
-    const big = bigEmoji(m.body) && !m.link;
+    const big = m.link ? 0 : bigEmoji(m.body);
     const skin = big ? { class: "", style: "", rain: false } : lookBubble(look);
     const cont = !!(prev && prev.author && a.id && prev.author.id === a.id && m.created - prev.created < 300 && !m.reply_to
       && new Date(prev.created * 1000).toDateString() === new Date(m.created * 1000).toDateString());
