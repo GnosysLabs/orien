@@ -17,6 +17,7 @@ struct Week {
     retained: Vec<i64>,
     goals: Vec<GoalState>,
     largest_share: Option<f64>,
+    by_validator: Vec<(String, u64)>,
     growth: bool,
 }
 
@@ -134,8 +135,9 @@ impl Store {
         for (validator, amount) in held.into_values().flatten() {
             *stakes.entry(validator).or_insert(0u64) += amount;
         }
-        let mut amounts: Vec<_> = stakes.into_values().collect();
-        amounts.sort_unstable_by(|a, b| b.cmp(a));
+        let mut by_validator: Vec<_> = stakes.into_iter().collect();
+        by_validator.sort_unstable_by(|(a, x), (b, y)| y.cmp(x).then_with(|| a.cmp(b)));
+        let amounts: Vec<_> = by_validator.iter().map(|(_, amount)| *amount).collect();
         let total: u64 = amounts.iter().sum();
         let largest = amounts.first().copied().unwrap_or(0);
         let largest_share = (total > 0).then(|| largest as f64 / total as f64);
@@ -182,7 +184,7 @@ impl Store {
             enough && retained.len() >= 3,
             json!({"previous":prior_invites.len(),"confirmed":retained.len()}),
         );
-        Ok(Week { members, confirmed, retained, goals, largest_share, growth })
+        Ok(Week { members, confirmed, retained, goals, largest_share, by_validator, growth })
     }
 
     pub(super) fn settle_week(&self, crew: i64, week: i64, at: u64) -> Result<()> {
@@ -222,6 +224,44 @@ impl Store {
         Ok(())
     }
 
+    // Member view only. Keep the legacy split in weekly order, even if
+    // the most recent deposits have changed which validator is largest.
+    fn validator_stakes(&self, crew: i64, held: &[(String, u64)], target: usize) -> Result<Vec<Value>> {
+        use crate::store::orn;
+        let mut query = self.db.prepare(
+            "WITH latest AS (SELECT MAX(epoch) AS epoch FROM crew_stake_epochs)
+             SELECT validator, SUM(amount), MAX(available) FROM (
+                 SELECT s.validator, s.amount, 0 AS available FROM crew_stakes s
+                 JOIN crew_members m ON m.account=s.account JOIN latest USING(epoch) WHERE m.crew=?1
+                 UNION ALL SELECT validator, 0, 1 FROM crew_stake_options JOIN latest USING(epoch)
+             ) GROUP BY validator",
+        )?;
+        let current: HashMap<String, (u64, bool)> = query.query_map([crew], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?.collect::<rusqlite::Result<_>>()?;
+        let mut rows = held.to_vec();
+        let mut new: Vec<_> = current.keys().filter(|v| !held.iter().any(|(key, _)| key == *v)).cloned().collect();
+        new.sort_unstable();
+        rows.extend(new.into_iter().map(|v| (v, 0)));
+        let addresses: Vec<_> = rows.iter().map(|(key, _)| key.clone()).collect();
+        let names = crate::validators::names(self, &addresses);
+        let total: u64 = current.values().map(|(amount, _)| amount).sum();
+        let pair = target == 2 && current.len() == 2 && current.values().all(|(_, available)| *available);
+        let mut out = Vec::new();
+        for (address, amount) in rows {
+            let (now, available) = current.get(&address).copied().unwrap_or_default();
+            let mut row = json!({"address":address, "name":names.get(&address), "held":orn(amount), "current":orn(now)});
+            // With two validators the smaller needs at least half of the
+            // larger. Use current base units, never the rounded weekly split.
+            if pair && available {
+                let other = total - now;
+                if other >= STAKE_COUNTS && now < other.div_ceil(2) {
+                    row["extra_orn"] = json!((other.div_ceil(2).max(STAKE_COUNTS) - now).div_ceil(ORN));
+                }
+            }
+            out.push(row);
+        }
+        Ok(out)
+    }
+
     pub(super) fn weekly_goals(&self, crew: i64, at: u64, viewer: Option<i64>) -> Result<Vec<Value>> {
         let week = crew_week(at);
         let state = self.evaluate_week(crew, week, at)?;
@@ -237,6 +277,9 @@ impl Store {
             view["rays"] = json!(g.goal.rays() / RAY);
             view["met"] = json!(met);
             if let Some(account) = viewer {
+                if matches!(g.goal, Goal::StakeSpread) {
+                    view["validator_stakes"] = json!(self.validator_stakes(crew, &state.by_validator, g.target)?);
+                }
                 let (pending, earned): (i64, i64) = self.db.query_row(
                     "SELECT COALESCE(SUM(amount) FILTER(WHERE status='pending'),0),COALESCE(SUM(amount) FILTER(WHERE status='settled'),0)
                      FROM rays_events WHERE kind='crew_goal' AND account=?1 AND target=?2",
