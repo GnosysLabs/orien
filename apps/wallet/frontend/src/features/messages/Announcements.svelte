@@ -8,18 +8,22 @@
   import Trash from '@lucide/svelte/icons/trash';
   import Check from '@lucide/svelte/icons/check';
   import { display } from '../../preferences.svelte.ts';
-  import { announcementMessage, type Act, type Announcement, type Draft, type Messenger, type ThreadRow } from '../../services/messages.ts';
+  import { announcementMessage, type Act, type Announcement, type Draft, type Message, type Messenger, type ThreadRow } from '../../services/messages.ts';
   import { problem, resetEdit, validDraft, type Panel } from './model.ts';
   import Avatar from './Avatar.svelte';
   import Composer from './Composer.svelte';
   import Content from './Content.svelte';
   import Loading from '../../components/Loading.svelte';
 
-  let { active, act, client, picture, narrow, viewer, back, changed, open, draft = $bindable() }: {
+  let { active, act, client, picture, narrow, viewer, back, changed, posted, translated, open, draft = $bindable() }: {
     active: ThreadRow; act: Act; client: Messenger; picture: Messenger['picture']; narrow: boolean;
     viewer: number | null; back: () => void; open: (panel: Panel) => void; draft: Draft;
     /** After reading: the newest id read, so the list drops its dot. */
     changed: (readThrough?: number) => void;
+    /** The posts shown, so Messages translates them as it does a chat's messages. */
+    posted?: (messages: Message[]) => void;
+    /** A post in the reader's language, when "Translate messages" is on. */
+    translated?: (id: number) => string | null | undefined;
   } = $props();
   const { t, tr, settings } = display();
   const clock = $derived(new Intl.DateTimeFormat(settings.language, { hour: 'numeric', minute: '2-digit' }));
@@ -51,6 +55,10 @@
       return { post, message: announcementMessage(post), newDay, date: newDay ? day(at) : '' };
     });
   });
+
+  $effect(() => posted?.(entries.map(entry => entry.message)));
+  // Posts the reader switched back to their own words.
+  const originals = $state<Record<number, boolean>>({});
 
   function day(date: Date) {
     const now = new Date();
@@ -228,7 +236,8 @@
               </span>
             {/if}
           </div>
-          <div class="content"><Content {message} {picture} {open} youtube={client.youtube}/></div>
+          <div class="content"><Content {message} {picture} {open} youtube={client.youtube}
+            translation={translated?.(post.id)} bind:original={originals[post.id]}/></div>
         </div>
       </article>
     {:else}
