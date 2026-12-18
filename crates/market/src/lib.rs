@@ -22,6 +22,7 @@ pub mod crews;
 pub mod developers;
 pub mod exchanges;
 pub mod explorer;
+pub mod foryou;
 pub mod oidc;
 pub mod orders;
 pub mod images;
