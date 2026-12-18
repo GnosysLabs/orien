@@ -1002,6 +1002,8 @@ pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) ->
     // is the old ORN wheel.
     if (matches!(path, "/me/referrals" | "/me/wheel" | "/me/wheel?unit=rays") && matches!(method, "GET" | "POST"))
         || (path == "/me/rays" && method == "GET")
+        // Spotlight: where it stands, and putting a post of your own in it.
+        || (path == "/me/spotlight" && matches!(method, "GET" | "POST"))
         || shop
         || crew
         || pets

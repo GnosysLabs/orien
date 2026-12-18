@@ -2889,6 +2889,58 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "Conexiones fallidas en {0} de {1} informes de mineros esta hora"
+    ],
+    [
+      "^Spotlight · (\\d+) min left$",
+      "Destacada · quedan {0} min"
+    ],
+    [
+      "^Spotlight · (\\d+) h (\\d+) min left$",
+      "Destacada · quedan {0} h {1} min"
+    ],
+    [
+      "^Spotlight · (\\d+) h left$",
+      "Destacada · quedan {0} h"
+    ],
+    [
+      "^(\\d+) h$",
+      "{0} h"
+    ],
+    [
+      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
+      "Se queda arriba en Personas para todos. {0} a la vez en todo Orien."
+    ],
+    [
+      "^(\\d+) of (\\d+) spots open$",
+      "{0} de {1} lugares libres"
+    ],
+    [
+      "^All (\\d+) spots are taken\\. One opens in (\\d+) min\\.$",
+      "Los {0} lugares están ocupados. Uno se libera en {1} min."
+    ],
+    [
+      "^All (\\d+) spotlights are taken right now\\.$",
+      "Los {0} lugares destacados están ocupados ahora."
+    ],
+    [
+      "^Your post is in the spotlight for (\\d+) more min\\.$",
+      "Tu publicación seguirá destacada {0} min más."
+    ],
+    [
+      "^Spotlight for (\\d+) Rays$",
+      "Destacar por {0} Rays"
+    ],
+    [
+      "^You need ([\\d.,]+) more Rays$",
+      "Te faltan {0} Rays"
+    ],
+    [
+      "^You need ([\\d.,]+) more settled Rays for this\\.$",
+      "Te faltan {0} Rays disponibles para esto."
+    ],
+    [
+      "^You can't shop right now: (.+)\\.$",
+      "No puedes comprar ahora: {0}."
     ]
   ],
   "_guides": {
@@ -3963,5 +4015,20 @@
   "unfollowed": "dejó de seguirte",
   "account suspended": "cuenta suspendida",
   "Limits": "Límites",
-  "New Rays are ready 3 days after you earn them.": "Los Rays nuevos están disponibles 3 días después de ganarlos."
+  "New Rays are ready 3 days after you earn them.": "Los Rays nuevos están disponibles 3 días después de ganarlos.",
+  "Spotlight": "Destacar",
+  "Spotlight this post": "Destacar esta publicación",
+  "Price": "Precio",
+  "Free for you": "Gratis para ti",
+  "Spotlight for free": "Destacar gratis",
+  "Your post is in the spotlight.": "Tu publicación está destacada.",
+  "How long": "Duración",
+  "Only your own posts can be in the spotlight.": "Solo puedes destacar tus propias publicaciones.",
+  "That post isn't up any more.": "Esa publicación ya no está disponible.",
+  "Replies and reposts can't be in the spotlight.": "Las respuestas y los reposts no se pueden destacar.",
+  "You already have a post in the spotlight.": "Ya tienes una publicación destacada.",
+  "Pick 1 to 3 hours.": "Elige de 1 a 3 horas.",
+  "You can't shop right now: verify a wallet to earn Rays.": "No puedes comprar ahora: vincula una billetera para ganar Rays.",
+  "You can't shop right now: this account can't earn Rays right now.": "No puedes comprar ahora: esta cuenta no puede ganar Rays en este momento.",
+  "You can't shop right now: OrienBot doesn't take part.": "No puedes comprar ahora: OrienBot no participa."
 }

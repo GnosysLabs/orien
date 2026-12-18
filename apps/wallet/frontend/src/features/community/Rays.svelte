@@ -3,6 +3,7 @@
   import type { Snippet } from 'svelte';
   import Info from '@lucide/svelte/icons/info';
   import Store from '@lucide/svelte/icons/store';
+  import Sun from '@lucide/svelte/icons/sun';
   import Wallet from '@lucide/svelte/icons/wallet';
   import Volume from '@lucide/svelte/icons/volume-2';
   import Muted from '@lucide/svelte/icons/volume-x';
@@ -38,12 +39,14 @@
     | { type: 'event'; row: Rays['events'][number] }
     | { type: 'payout'; row: Rays['payouts'][number] }
     | { type: 'shop'; row: NonNullable<Rays['shop']>[number] }
-    | { type: 'pet'; row: NonNullable<Rays['pets']>[number] };
+    | { type: 'pet'; row: NonNullable<Rays['pets']>[number] }
+    | { type: 'spotlight'; row: NonNullable<Rays['spotlights']>[number] };
   const rows = $derived(([
     ...rays.events.map(row => ({ type: 'event', row }) as Row),
     ...rays.payouts.map(row => ({ type: 'payout', row }) as Row),
     ...(rays.shop ?? []).map(row => ({ type: 'shop', row }) as Row),
     ...(rays.pets ?? []).map(row => ({ type: 'pet', row }) as Row),
+    ...(rays.spotlights ?? []).map(row => ({ type: 'spotlight', row }) as Row),
   ]).sort((a, b) => b.row.at - a.row.at).map(entry => ({ ...entry, date: new Date(entry.row.at * 1000) })));
 
   function day(date: Date) {
@@ -145,6 +148,16 @@
         </div>
         <span class="amount">−{numbers.format(row.rays)}</span>
       </div>
+    {:else if entry.type === 'spotlight'}
+      {@const row = entry.row}
+      <div class="event">
+        <span class="symbol lit"><Sun size={17}/></span>
+        <div class="description">
+          <span>{format('Spotlight · {0} h', row.hours)}</span>
+          <div class="meta"><time datetime={date.toISOString()}>{clock.format(date)}</time></div>
+        </div>
+        <span class="amount">{row.rays ? '−' + numbers.format(row.rays) : t('Free')}</span>
+      </div>
     {:else}
       {@const row = entry.row}
       {@const item = byId.get(row.item)}
@@ -184,6 +197,7 @@
   .spend { display: flex; gap: 6px; margin: 14px 0 0 42px; }
   .spend .action { gap: 6px; min-height: 30px; font-size: 12.5px; padding: 0 11px; }
   .symbol.sample { overflow: hidden; font-size: 13px; }
+  .symbol.lit { color: #db9a3c; }
   .history { min-height: 0; overflow-y: auto; contain: paint; overscroll-behavior: contain;
     --gutter: 24px; padding: 0 var(--gutter) 16px; }
   .history:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); }

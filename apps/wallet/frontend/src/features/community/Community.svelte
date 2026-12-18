@@ -218,6 +218,9 @@
               {#if v.issue}
                 <div class="notice" role="alert">{v.issue}<button class="action" onclick={() => f.load()}>{t('Try again')}</button></div>
               {/if}
+              {#each f.spotlit as post (post.id)}
+                <Post {post} spotlit/>
+              {/each}
               {#each f.posts as post (cursor(post))}
                 <Post {post}/>
               {:else}

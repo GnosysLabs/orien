@@ -2889,6 +2889,58 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "इस घंटे {1} माइनर रिपोर्ट में से {0} में कनेक्शन विफल रहा"
+    ],
+    [
+      "^Spotlight · (\\d+) min left$",
+      "स्पॉटलाइट · {0} मिनट बाकी"
+    ],
+    [
+      "^Spotlight · (\\d+) h (\\d+) min left$",
+      "स्पॉटलाइट · {0} घंटे {1} मिनट बाकी"
+    ],
+    [
+      "^Spotlight · (\\d+) h left$",
+      "स्पॉटलाइट · {0} घंटे बाकी"
+    ],
+    [
+      "^(\\d+) h$",
+      "{0} घंटे"
+    ],
+    [
+      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
+      "यह सबके लिए लोग टैब में सबसे ऊपर रहती है। पूरे Orien में एक साथ ज़्यादा से ज़्यादा {0}।"
+    ],
+    [
+      "^(\\d+) of (\\d+) spots open$",
+      "{1} में से {0} जगह खाली"
+    ],
+    [
+      "^All (\\d+) spots are taken\\. One opens in (\\d+) min\\.$",
+      "सभी {0} जगहें भरी हैं। {1} मिनट में एक खाली होगी।"
+    ],
+    [
+      "^All (\\d+) spotlights are taken right now\\.$",
+      "अभी सभी {0} स्पॉटलाइट जगहें भरी हैं।"
+    ],
+    [
+      "^Your post is in the spotlight for (\\d+) more min\\.$",
+      "आपकी पोस्ट {0} मिनट और स्पॉटलाइट में रहेगी।"
+    ],
+    [
+      "^Spotlight for (\\d+) Rays$",
+      "{0} Rays में स्पॉटलाइट करें"
+    ],
+    [
+      "^You need ([\\d.,]+) more Rays$",
+      "आपको {0} और Rays चाहिए"
+    ],
+    [
+      "^You need ([\\d.,]+) more settled Rays for this\\.$",
+      "इसके लिए आपको {0} और उपलब्ध Rays चाहिए।"
+    ],
+    [
+      "^You can't shop right now: (.+)\\.$",
+      "आप अभी खरीदारी नहीं कर सकते: {0}।"
     ]
   ],
   "_guides": {
@@ -3963,5 +4015,20 @@
   "unfollowed": "अनफ़ॉलो किया",
   "account suspended": "खाता निलंबित",
   "Limits": "सीमाएँ",
-  "New Rays are ready 3 days after you earn them.": "नए Rays कमाने के 3 दिन बाद तैयार होते हैं।"
+  "New Rays are ready 3 days after you earn them.": "नए Rays कमाने के 3 दिन बाद तैयार होते हैं।",
+  "Spotlight": "स्पॉटलाइट",
+  "Spotlight this post": "इस पोस्ट को स्पॉटलाइट में डालें",
+  "Price": "कीमत",
+  "Free for you": "आपके लिए मुफ़्त",
+  "Spotlight for free": "मुफ़्त में स्पॉटलाइट करें",
+  "Your post is in the spotlight.": "आपकी पोस्ट स्पॉटलाइट में है।",
+  "How long": "अवधि",
+  "Only your own posts can be in the spotlight.": "सिर्फ़ आपकी अपनी पोस्ट ही स्पॉटलाइट में आ सकती हैं।",
+  "That post isn't up any more.": "वह पोस्ट अब मौजूद नहीं है।",
+  "Replies and reposts can't be in the spotlight.": "जवाब और रीपोस्ट स्पॉटलाइट में नहीं आ सकते।",
+  "You already have a post in the spotlight.": "आपकी एक पोस्ट पहले से स्पॉटलाइट में है।",
+  "Pick 1 to 3 hours.": "1 से 3 घंटे चुनें।",
+  "You can't shop right now: verify a wallet to earn Rays.": "आप अभी खरीदारी नहीं कर सकते: Rays पाने के लिए एक वॉलेट लिंक करें।",
+  "You can't shop right now: this account can't earn Rays right now.": "आप अभी खरीदारी नहीं कर सकते: यह खाता अभी Rays नहीं पा सकता।",
+  "You can't shop right now: OrienBot doesn't take part.": "आप अभी खरीदारी नहीं कर सकते: OrienBot इसमें हिस्सा नहीं लेता।"
 }

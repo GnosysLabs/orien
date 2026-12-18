@@ -713,6 +713,7 @@ impl Store {
         let reason = self.rays_why_not(account)?;
         let shop = self.shop_activity(account)?;
         let pets = self.pet_rays_activity(account)?;
+        let spotlights = self.spotlight_activity(account)?;
         Ok(json!({
             "active": active,
             "eligible": reason.is_none(),
@@ -740,6 +741,8 @@ impl Store {
             "shop": shop,
             // Adopting and food for an Orien paid with Rays (pets.rs).
             "pets": pets,
+            // Posts put in the spotlight with Rays (spotlight.rs).
+            "spotlights": spotlights,
             "gave": gave,
         }))
     }

@@ -2889,6 +2889,58 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "이번 시간 채굴자 보고 {1}건 중 {0}건에서 연결 실패"
+    ],
+    [
+      "^Spotlight · (\\d+) min left$",
+      "스포트라이트 · {0}분 남음"
+    ],
+    [
+      "^Spotlight · (\\d+) h (\\d+) min left$",
+      "스포트라이트 · {0}시간 {1}분 남음"
+    ],
+    [
+      "^Spotlight · (\\d+) h left$",
+      "스포트라이트 · {0}시간 남음"
+    ],
+    [
+      "^(\\d+) h$",
+      "{0}시간"
+    ],
+    [
+      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
+      "모든 사람의 '사용자' 탭 맨 위에 표시돼요. Orien 전체에서 동시에 {0}개까지예요."
+    ],
+    [
+      "^(\\d+) of (\\d+) spots open$",
+      "{1}자리 중 {0}자리 비어 있음"
+    ],
+    [
+      "^All (\\d+) spots are taken\\. One opens in (\\d+) min\\.$",
+      "{0}자리가 모두 찼어요. {1}분 후에 한 자리가 비어요."
+    ],
+    [
+      "^All (\\d+) spotlights are taken right now\\.$",
+      "지금은 스포트라이트 {0}자리가 모두 찼어요."
+    ],
+    [
+      "^Your post is in the spotlight for (\\d+) more min\\.$",
+      "게시물이 {0}분 더 스포트라이트에 머물러요."
+    ],
+    [
+      "^Spotlight for (\\d+) Rays$",
+      "{0} Rays로 스포트라이트에 올리기"
+    ],
+    [
+      "^You need ([\\d.,]+) more Rays$",
+      "Rays가 {0}개 더 필요해요"
+    ],
+    [
+      "^You need ([\\d.,]+) more settled Rays for this\\.$",
+      "이 작업에는 사용 가능한 Rays가 {0}개 더 필요해요."
+    ],
+    [
+      "^You can't shop right now: (.+)\\.$",
+      "지금은 쇼핑할 수 없어요: {0}."
     ]
   ],
   "_guides": {
@@ -3963,5 +4015,20 @@
   "unfollowed": "팔로우 취소",
   "account suspended": "계정 정지",
   "Limits": "한도",
-  "New Rays are ready 3 days after you earn them.": "새로 받은 Rays는 3일 후에 사용할 수 있습니다."
+  "New Rays are ready 3 days after you earn them.": "새로 받은 Rays는 3일 후에 사용할 수 있습니다.",
+  "Spotlight": "스포트라이트",
+  "Spotlight this post": "이 게시물을 스포트라이트에 올리기",
+  "Price": "가격",
+  "Free for you": "회원님은 무료예요",
+  "Spotlight for free": "무료로 스포트라이트에 올리기",
+  "Your post is in the spotlight.": "게시물이 스포트라이트에 올라갔어요.",
+  "How long": "기간",
+  "Only your own posts can be in the spotlight.": "내 게시물만 스포트라이트에 올릴 수 있어요.",
+  "That post isn't up any more.": "그 게시물은 더 이상 없어요.",
+  "Replies and reposts can't be in the spotlight.": "답글과 리포스트는 스포트라이트에 올릴 수 없어요.",
+  "You already have a post in the spotlight.": "이미 스포트라이트에 올라간 게시물이 있어요.",
+  "Pick 1 to 3 hours.": "1~3시간 중에서 선택하세요.",
+  "You can't shop right now: verify a wallet to earn Rays.": "지금은 쇼핑할 수 없어요: 지갑을 연결하면 Rays를 받을 수 있어요.",
+  "You can't shop right now: this account can't earn Rays right now.": "지금은 쇼핑할 수 없어요: 이 계정은 지금 Rays를 받을 수 없어요.",
+  "You can't shop right now: OrienBot doesn't take part.": "지금은 쇼핑할 수 없어요: OrienBot은 참여하지 않아요."
 }

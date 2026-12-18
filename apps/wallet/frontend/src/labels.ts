@@ -940,6 +940,15 @@ export const labels = [
   'Paid when the week ends',
   '{0} validators',
   '1 validator',
+  // Spotlight: a post kept on top of People for Rays, and the Market's refusals.
+  'Spotlight · {0} min left', 'Spotlight · {0} h left', 'Spotlight · {0} h {1} min left', 'Spotlight this post',
+  'It stays on top of People for everyone. 3 at a time across Orien.', '{0} h', 'Price', 'Free for you', 'Your settled Rays',
+  '{0} of {1} spots open', 'All {0} spots are taken. One opens in {1} min.',
+  'Your post is in the spotlight for {0} more min.', 'Your post is in the spotlight for {0} h {1} min more.',
+  'Your post is in the spotlight for {0} more hours.', 'Spotlight for {0} Rays', 'Spotlight for free', 'You need {0} more Rays',
+  'Your post is in the spotlight.', 'Spotlight · {0} h', 'Spotlight isn’t open on Orien Network yet. Try again later.',
+  'Only your own posts can be in the spotlight.', "That post isn't up any more.", "Replies and reposts can't be in the spotlight.",
+  'You already have a post in the spotlight.', 'All 3 spotlights are taken right now.', 'Pick 1 to 3 hours.',
 ] as const;
 
 // Product and theme names retain their spelling across languages.

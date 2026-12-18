@@ -4467,6 +4467,52 @@
     isolation: isolate; -webkit-mask-image: linear-gradient(#000, #000); mask-image: linear-gradient(#000, #000); }
   .cm-card.network::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 2px; z-index: 1;
     background: var(--pearl); background-size: 300% 100%; animation: drift 24s linear infinite; }
+  /* A post in the spotlight, on top of People: a prism line drifting along
+     its top edge, and how long it stays, in the Rays sun's colour. */
+  .cm-card.spot::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 2px; z-index: 1;
+    background: linear-gradient(90deg, #f4b6d4, #b8c7ff, #d3b6ff, #a6ead6, #f9dda4, #f4b6d4); background-size: 300% 100%; animation: drift 9s linear infinite; }
+  @media (prefers-reduced-motion: reduce) { .cm-card.spot::before { animation: none; } }
+  .cm-spot-tag { display: flex; align-items: center; gap: 6px; margin: -2px 0 10px; font-size: 12.5px; font-weight: 600; color: var(--rays-ink); font-variant-numeric: tabular-nums; }
+  .cm-spot-tag .rays-sun { width: 15px; height: 15px; }
+  /* On your own post, beside the bin: put it in the spotlight. */
+  .cm-spot-go { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 11px 0 8px; border: 1px solid var(--line); border-radius: 999px;
+    background: transparent; color: var(--dim); font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+  .cm-spot-go .rays-sun { width: 16px; height: 16px; }
+  .cm-spot-go.on { border-color: var(--select); color: var(--ink); background: var(--surface-hover); }
+  @media (hover: hover) { .cm-spot-go:hover { color: var(--ink); } }
+  .cm-head .cm-spot-go + .cm-del { margin-left: -4px; }
+  /* The spotlight sheet: as the staking one, from the bottom on phones. */
+  #sp-veil { position: fixed; inset: 0; z-index: 61; display: grid; place-items: center; padding: 24px;
+    background: var(--veil); opacity: 0; transition: opacity 0.18s ease; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  #sp-veil.on { opacity: 1; }
+  #sp-sheet { width: min(400px, 100%); max-height: 100%; overflow-y: auto; padding: 22px 22px 20px; border: 1px solid var(--line); border-radius: 24px;
+    background: var(--ground); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); transform: scale(0.96); transition: transform 0.18s ease; }
+  #sp-veil.on #sp-sheet { transform: scale(1); }
+  .sp-top { display: flex; align-items: flex-start; gap: 12px; }
+  .sp-top .rays-sun { width: 34px; height: 34px; margin-top: 2px; }
+  #sp-title { font: 600 19px/1.2 "Jost", sans-serif; letter-spacing: 0.01em; }
+  #sp-say { margin: 5px 0 0; color: var(--dim); font-size: 13px; line-height: 1.45; }
+  #sp-post { margin-top: 16px; }
+  #sp-post .cm-quote { margin-top: 0; cursor: default; }
+  #sp-hours { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+  #sp-hours .pill { height: 40px; justify-content: center; }
+  #sp-hours .pill.on { border-color: var(--select); color: var(--ink); background: var(--surface-hover); }
+  #sp-hours:empty { display: none; }
+  #sp-sheet .summary { margin-top: 12px; }
+  #sp-sheet .summary .row { padding: 9px 14px; font-size: 13px; }
+  #sp-open { display: flex; align-items: baseline; gap: 8px; margin: 12px 2px 0; color: var(--dim); font-size: 13px; line-height: 1.45; }
+  #sp-open::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--good); transform: translateY(-1px); }
+  #sp-open.full::before { background: #f2c57c; }
+  #sp-open.live { color: var(--rays-ink); font-weight: 600; }
+  #sp-open.live::before { background: var(--rays-sunlight); }
+  #sp-open:empty, #sp-why:empty { display: none; }
+  #sp-why { margin: 8px 2px 0; color: #f2c57c; font-size: 13px; line-height: 1.45; }
+  #sp-sheet .problem { margin-top: 12px; }
+  #sp-buttons { display: grid; gap: 10px; margin-top: 18px; }
+  #sp-buttons :is(.primary, .secondary) { width: 100%; min-width: 0; }
+  body.phone #sp-veil { place-items: end center; padding: 0; }
+  body.phone #sp-sheet { width: 100%; border-radius: 26px 26px 0 0; border-bottom: 0; padding-bottom: calc(20px + var(--safe-bottom)); transform: translateY(24px); }
+  body.phone #sp-veil.on #sp-sheet { transform: none; }
   /* A piece of space for the network's news, or the author's banner, fading
      into the card towards the words. */
   .cm-art { position: absolute; right: 0; top: 0; width: 80%; max-height: 260px; object-fit: cover; opacity: 0.7; pointer-events: none;
@@ -7596,6 +7642,17 @@
     <p id="sk-done-say"></p>
   </div>
   <div id="sk-buttons"><button class="primary pearl" id="sk-yes">Stake</button><button class="secondary" id="sk-no">Cancel</button></div>
+</div></div>
+<!-- Spotlight: one of your posts on top of People, for Rays. -->
+<div id="sp-veil" hidden><div id="sp-sheet" role="dialog" aria-modal="true" aria-labelledby="sp-title">
+  <div class="sp-top"><svg class="rays-sun" viewBox="-20 -20 40 40" aria-hidden="true"><use class="rays" href="#rays-emblem"/></svg><div class="mw0"><div id="sp-title">Spotlight this post</div><p id="sp-say">It stays on top of People for everyone. 3 at a time across Orien.</p></div></div>
+  <div id="sp-post"></div>
+  <div id="sp-hours" role="radiogroup" aria-label="How long"></div>
+  <div class="summary" id="sp-terms"><div class="row"><span>Price</span><span id="sp-price"></span></div><div class="row"><span>Your Rays</span><span id="sp-balance" data-no-i18n></span></div></div>
+  <p id="sp-open"></p>
+  <p id="sp-why"></p>
+  <div class="problem" id="sp-problem" hidden></div>
+  <div id="sp-buttons"><button class="primary pearl" id="sp-go">Spotlight</button><button class="secondary" id="sp-no">Cancel</button></div>
 </div></div>
 <div class="ch-menu" id="cm-rp-menu" role="menu" hidden>
   <button class="menu-row" id="cm-rp-go"><span id="cm-rp-label">Repost</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg></button>
@@ -17136,7 +17193,7 @@
     }
     document.addEventListener("scroll", (e) => { if (!chatRefreshScroll(e)) hide(); }, true);
   }
-  const cm = { only: "people", open: new Set(), repliesOf: new Map(), posts: [], more: false, you: null, reactions: ["⛏️", "🔥", "❤️", "👏", "😂"], max: 500, thread: null, replies: [], picking: 0, answering: new Map(), rdraft: new Map(),
+  const cm = { only: "people", open: new Set(), repliesOf: new Map(), posts: [], spot: [], more: false, you: null, reactions: ["⛏️", "🔥", "❤️", "👏", "😂"], max: 500, thread: null, replies: [], picking: 0, answering: new Map(), rdraft: new Map(),
     // Posts and replies in the reader's language, as in the group chat (by
     // language, then post id): made once on the server and kept there for
     // everyone reading in that language.
@@ -17312,7 +17369,7 @@
     const kept = cm.tr[lang] || (cm.tr[lang] = {}), tried = cm.trTried[lang] || (cm.trTried[lang] = {});
     const want = [];
     const add = (p) => { if (!p || p.hidden || p.kind !== "post") return; if (p.body) want.push(p.id); if (p.quote && p.quote.body && p.quote.kind === "post") want.push(p.quote.id); };
-    const lists = [cm.pinned ? [cm.pinned] : [], cm.thread && !$("cm-thread").hidden ? [cm.thread] : [], cm.posts];
+    const lists = [cm.pinned ? [cm.pinned] : [], cm.thread && !$("cm-thread").hidden ? [cm.thread] : [], cmSpotNow(), cm.posts];
     if (!$("seller").hidden) lists.push(sl.posts || []);
     for (const list of lists) for (const p of list) { add(p); if (cm.open.has(p.id) || (cm.thread && cm.thread.id === p.id)) for (const r of cm.repliesOf.get(p.id) || []) add(r); }
     const ids = [...new Set(want)].filter((id) => !(id in kept) && !(Date.now() - (tried[id] || 0) < 60000)).slice(0, 40);
@@ -17332,20 +17389,56 @@
     if (!$("cm-thread").hidden && cm.thread) cmPaintThread();
     if (!$("community").hidden || !$("seller").hidden) cmPaintFeed();
   }
-  function cmCard(post, inThread) {
+  // ---- Spotlight: your own post pinned to the top of People for an hour
+  // or three, for Rays. Three at a time across Orien, one each. The first
+  // page of People brings them; each goes by itself when its time is up.
+  const cmSpotOn = () => cm.only === "people" && !cm.tag && !cm.pinned;
+  const cmSpotNow = (any) => any || cmSpotOn() ? cm.spot.filter((p) => p && !p.hidden && p.spotlight && p.spotlight.ends > Date.now() / 1000) : [];
+  // Only People's first page says what's in the spotlight; other lists keep
+  // what it said (for the button on your own post).
+  const cmTakeSpot = (page) => { if (page && Array.isArray(page.spotlight)) cm.spot = page.spotlight; else if (cmSpotOn()) cm.spot = []; };
+  // Minutes left, rounded up: "12 min", "1 h 20 min", "2 h".
+  const cmMinLeft = (ends) => Math.max(1, Math.ceil((ends - Date.now() / 1000) / 60));
+  const cmLeft = (ends) => { const m = cmMinLeft(ends); return m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`; };
+  const cmSpotWords = (ends) => `Spotlight · ${cmLeft(ends)} left`;
+  const cmSpotTag = (post) => { const ends = Number(post.spotlight.ends) || 0; return `<div class="cm-spot-tag" data-spot-ends="${ends}">${rySun()}<span data-was="${cmSpotWords(ends)}">${cmSpotWords(ends)}</span></div>`; };
+  // Keeps the time on each spotlight current; one whose time is up leaves
+  // the top (the post goes back to its place in the feed).
+  function cmSpotTick() {
+    if ($("community").hidden || !cm.spot.length) return;
+    let gone = false;
+    for (const tag of document.querySelectorAll("#cm-feed [data-spot-ends]")) {
+      const ends = Number(tag.dataset.spotEnds);
+      if (ends <= Date.now() / 1000) { gone = true; continue; }
+      const words = cmSpotWords(ends), span = tag.lastElementChild;
+      // Compared with what the app last wrote, not the translation on screen.
+      if (span && span.dataset.was !== words) { span.dataset.was = words; span.textContent = words; }
+    }
+    if (!gone) return;
+    cm.spot = cm.spot.filter((p) => p.spotlight && p.spotlight.ends > Date.now() / 1000);
+    // Not under someone's fingers: a reply being written keeps its box.
+    if (document.activeElement && $("cm-feed").contains(document.activeElement)) {
+      for (const tag of document.querySelectorAll("#cm-feed [data-spot-ends]")) if (Number(tag.dataset.spotEnds) <= Date.now() / 1000) tag.closest(".cm-card")?.remove();
+    } else cmPaintFeed();
+  }
+  setInterval(cmSpotTick, 20000);
+  function cmCard(post, inThread, spot) {
     // Orien Exchange is gone from the app: its trades aren't news here.
     if (post.kind === "swap" || post.hidden) return "";
     const network = post.kind !== "post";
+    // Your own post, not a reply or someone's repost of it, can go in the spotlight.
+    const spotGo = post.mine && !network && !post.parent && !post.reposted_by && !inThread
+      ? `<button class="cm-spot-go${cmSpotNow(true).some((p) => p.id === post.id) ? " on" : ""}" data-spot="${post.id}" aria-label="Spotlight" title="Spotlight">${rySun()}<span>Spotlight</span></button>` : "";
     const art = network ? `<img class="cm-art" src="community/${esc(CM_ART[post.kind] || post.kind)}.jpg" alt="">`
       : post.author && post.author.banner ? picImg(post.author.banner).replace("<img ", '<img class="cm-art" ') : "";
     const head = network
       ? `${cmFace(null)}<div class="cm-who"><div class="cm-eyebrow pearl-text">${esc(EYEBROWS[post.kind] || "Orien Network")}</div><div class="cm-when"><b class="ink">Orien Network</b> · ${ago(post.created)}</div></div>`
-      : `<span data-user="${esc((post.author && post.author.name) || "")}">${cmFace(post.author, 42)}</span><div class="cm-who"><div class="cm-name-row"><div class="cm-name" data-user="${esc((post.author && post.author.name) || "")}">${lookName((post.author && post.author.name) || "", lookFor(post.author))}</div>${lookEmblem(lookFor(post.author), 16)}${badgeRow(post.author && post.author.badges)}</div><div class="cm-when">${ago(post.created)}</div></div>${!post.mine ? `<button class="cm-more" data-post-menu="${post.id}" aria-label="More" title="More"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>` : ""}${post.mine ? `<button class="cm-del" data-del="${post.id}" aria-label="Delete" title="Delete"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>` : ""}`;
+      : `<span data-user="${esc((post.author && post.author.name) || "")}">${cmFace(post.author, 42)}</span><div class="cm-who"><div class="cm-name-row"><div class="cm-name" data-user="${esc((post.author && post.author.name) || "")}">${lookName((post.author && post.author.name) || "", lookFor(post.author))}</div>${lookEmblem(lookFor(post.author), 16)}${badgeRow(post.author && post.author.badges)}</div><div class="cm-when">${ago(post.created)}</div></div>${!post.mine ? `<button class="cm-more" data-post-menu="${post.id}" aria-label="More" title="More"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>` : ""}${spotGo}${post.mine ? `<button class="cm-del" data-del="${post.id}" aria-label="Delete" title="Delete"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>` : ""}`;
     const chips = (post.reactions || []).map((r) => `<button class="cm-chip${r.me ? " on" : ""}" data-react="${post.id}" data-emoji="${esc(r.emoji)}"${reactWho(r)}><span>${esc(r.emoji)}</span><b>${r.count}</b></button>`).join("");
     const replies = inThread || post.parent ? "" : `<button class="cm-chip${cm.open.has(post.id) ? " on" : ""}" data-open="${post.id}">${REPLY_ICON}${post.replies ? `<b>${post.replies}</b>` : ""}</button>`;
     const top = !inThread && !post.parent;
-    return `<article class="cm-card${network ? " network" : ""}" data-post="${post.id}">${art}
-      <div class="cm-in">${post.reposted_by ? cmRepostedBy(post) : ""}<div class="cm-head">${head}</div>
+    return `<article class="cm-card${network ? " network" : ""}${spot ? " spot" : ""}" data-post="${post.id}">${art}
+      <div class="cm-in">${spot ? cmSpotTag(post) : ""}${post.reposted_by ? cmRepostedBy(post) : ""}<div class="cm-head">${head}</div>
       ${network ? cmNews(post) : `${post.body ? `<div class="cm-text">${cmLinked(cmBody(post), post.mentions || [])}</div>${cmTrPill(post)}` : ""}${cmYouTube(post.body)}${cmMedia(post)}${post.quote ? cmQuote(post.quote) : ""}`}
       <div class="cm-foot">${replies}${top ? cmRepostChip(post) : ""}${chips}<button class="cm-chip" data-pick="${post.id}" aria-label="React" title="React">${SMILE_ICON}</button>${!network && !post.mine && post.author && post.author.tip_to ? `<button class="cm-chip" data-tip="${post.id}" title="Tip ${esc(post.author.name || "")} some ORN">${COINS_ICON}<span>Tip</span></button>` : ""}${network ? "" : cmTips(post)}${top ? cmShareChip(post) : ""}</div>
       ${post.mine && !network ? ryPostTag(post.id) : ""}
@@ -17479,7 +17572,11 @@
     $("community").classList.toggle("focus", !!pin);
     $("cm-title").textContent = pin ? "Post" : "Community";
     const none = cm.only === "following" && !cm.tag ? (cm.you ? "Follow people to see their posts here." : "Sign in to Orien Network to follow people.") : "Nothing here yet.";
-    paintKeeping($("cm-feed"), pin ? cmCard(pin) : cm.posts.length ? cm.posts.map((p) => cmCard(p)).join("") : `<div class="cm-empty">${none}</div>`);
+    // People: the spotlight first, each post there once (not again further
+    // down, nor as someone's plain repost of it).
+    const spot = pin ? [] : cmSpotNow(), lit = new Set(spot.map((p) => p.id));
+    const rest = lit.size ? cm.posts.filter((p) => !lit.has(p.id) && !(p.repost_of && !p.body && lit.has(p.repost_of))) : cm.posts;
+    paintKeeping($("cm-feed"), pin ? cmCard(pin) : spot.length || rest.length ? spot.map((p) => cmCard(p, false, true)).join("") + rest.map((p) => cmCard(p)).join("") : `<div class="cm-empty">${none}</div>`);
     cmPaintTagbar();
     $("cm-more").hidden = !cm.more;
     cmFitRail();
@@ -17507,7 +17604,9 @@
       if (more && cm.posts.length) query.set("before", cm.posts[cm.posts.length - 1].feed_id || cm.posts[cm.posts.length - 1].id);
       if (!more) cmFreshHide();
       const page = await cmCall("GET", "/feed" + (query.toString() ? `?${query}` : ""));
+      // "before" above is the last regular post: the spotlight is kept apart.
       cm.posts = more ? cm.posts.concat(page.posts || []) : page.posts || [];
+      if (!more) cmTakeSpot(page);
       cm.more = !!page.more;
       if (page.reactions) cm.reactions = page.reactions;
       if (page.max) cm.max = page.max;
@@ -17702,7 +17801,7 @@
     cmTranslate();
   }
   async function cmOpenThread(id) {
-    const known = cm.posts.find((p) => p.id === id);
+    const known = cm.posts.find((p) => p.id === id) || cm.spot.find((p) => p.id === id);
     if (known) cm.thread = known;
     show("cm-thread");
     if (!(cm.thread && cm.thread.id === id && cm.repliesOf.has(id))) $("cm-thread-post").innerHTML = '<div class="cm-empty">Loading…</div>';
@@ -17724,7 +17823,7 @@
   let reportPost = null, blockWho = null, blockArmed = false;
   // Who wrote a post or reply, wherever it's shown.
   function cmAuthorOf(id) {
-    const all = [...cm.posts, ...sl.posts, ...(cm.thread ? [cm.thread] : []), ...[...cm.repliesOf.values()].flat()];
+    const all = [...cm.posts, ...cm.spot, ...sl.posts, ...(cm.thread ? [cm.thread] : []), ...[...cm.repliesOf.values()].flat()];
     const found = all.find((p) => p && p.id === id);
     // By name: posts carry the author's name, not their account number.
     return found && found.author && found.author.name && !found.mine ? found.author : null;
@@ -17799,7 +17898,7 @@
   // ---- Tips: ORN to a post's author, straight from the post ----
   const tip = { post: null, amount: 0, busy: false };
   function tipPost(id) {
-    return cm.posts.find((p) => p.id === id) || sl.posts.find((p) => p.id === id) || (cm.thread && cm.thread.id === id ? cm.thread : null)
+    return cm.posts.find((p) => p.id === id) || cm.spot.find((p) => p.id === id) || sl.posts.find((p) => p.id === id) || (cm.thread && cm.thread.id === id ? cm.thread : null)
       // A reply, opened under its post.
       || [...cm.repliesOf.values()].flat().find((r) => r.id === id) || null;
   }
@@ -17903,6 +18002,8 @@
   const rvis = (sel) => [...document.querySelectorAll(sel)].find((el) => el.offsetParent !== null) || document.querySelector(sel);
   async function cmClick(e) {
     if (e.target.closest("[data-join]")) return cmJoin();
+    const spot = e.target.closest("[data-spot]");
+    if (spot) return spOpen(Number(spot.dataset.spot));
     // Translated: the original one tap away, and back.
     const orig = e.target.closest("[data-cm-orig]");
     if (orig) {
@@ -17950,7 +18051,7 @@
       if (cm.open.has(id)) { cm.open.delete(id); cmPaintFeed(); return; }
       // Opened in one go once its replies are here: no "Loading" flash. A
       // post without replies opens at once, straight to the reply box.
-      const post = cm.posts.find((p) => p.id === id) || sl.posts.find((p) => p.id === id);
+      const post = cm.posts.find((p) => p.id === id) || cm.spot.find((p) => p.id === id) || sl.posts.find((p) => p.id === id);
       if (post && !post.replies) cm.repliesOf.set(id, []);
       else await cmLoadReplies(id);
       cm.open.add(id);
@@ -18500,7 +18601,7 @@
   }
   // Any post we have, wherever it shows.
   function cmPostById(id) {
-    const lists = [cm.posts, sl.posts, cmSearchPosts, cm.pinned ? [cm.pinned] : []];
+    const lists = [cm.posts, cm.spot, sl.posts, cmSearchPosts, cm.pinned ? [cm.pinned] : [], cm.thread ? [cm.thread] : []];
     for (const list of lists) for (const p of list || []) {
       if (p.id === id) return p;
       if (p.quote && p.quote.id === id) return p.quote;
@@ -18887,7 +18988,7 @@
   $("cm-fresh").onclick = () => {
     const page = cmFreshPage;
     cmFreshHide();
-    if (page) { cm.posts = page.posts || []; cm.more = !!page.more; cmPaintFeed(); }
+    if (page) { cm.posts = page.posts || []; cmTakeSpot(page); cm.more = !!page.more; cmPaintFeed(); }
     $("community").scrollTo({ top: 0, behavior: "smooth" });
   };
   setInterval(cmFreshLook, 30000);
@@ -26007,6 +26108,109 @@
   $("rays-close").onclick = ryClose;
   $("rays-veil").addEventListener("click", (e) => { if (e.target === $("rays-veil")) ryClose(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("rays-veil").hidden) ryClose(); });
+
+  // ---- Spotlight: the sheet that puts one of your own posts on top of
+  // People, for 1 to 3 hours, paid in Rays. The Market keeps the count (3
+  // at a time across Orien, one each) and checks everything again.
+  const sp = { post: null, s: null, hours: 1, busy: false };
+  async function spOpen(id) {
+    const post = cmPostById(id);
+    if (!post || !post.mine) return;
+    feel("selection");
+    sp.hours = sp.post && sp.post.id === id ? sp.hours : 1;
+    Object.assign(sp, { post, s: null, busy: false });
+    $("sp-post").innerHTML = cmQuote(post, true);
+    $("sp-problem").hidden = true;
+    spPaint();
+    $("sp-veil").hidden = false;
+    requestAnimationFrame(() => $("sp-veil").classList.add("on"));
+    let s = null;
+    try { s = await mk("GET", "/me/spotlight"); } catch (e) { if (sp.post === post) problem("sp-problem", mkProblem(e)); }
+    if (sp.post !== post) return;
+    sp.s = s;
+    spPaint();
+  }
+  function spClose() {
+    if (sp.busy) return;
+    sp.post = null;
+    $("sp-veil").classList.remove("on");
+    setTimeout(() => { if (!sp.post) $("sp-veil").hidden = true; }, 180);
+  }
+  // Why this account can't: the Market's own sentence, or its reason in the
+  // words the Market refuses with.
+  const spReason = (r) => /^[A-Z]/.test(r) ? (/[.!?]$/.test(r) ? r : `${r}.`) : `You can't shop right now: ${r.replace(/\.$/, "")}.`;
+  function spPaint() {
+    const s = sp.s, post = sp.post, now = Date.now() / 1000;
+    if (!post) return;
+    const max = (s && s.max) || 3, hours = s && Array.isArray(s.hours) && s.hours.length ? s.hours : [1, 2, 3];
+    if (!hours.includes(sp.hours)) sp.hours = hours[0];
+    const mine = s && s.mine && s.mine.ends > now ? s.mine : null;
+    const here = !!mine && Number(mine.post) === post.id;
+    $("sp-say").textContent = `It stays on top of People for everyone. ${max} at a time across Orien.`;
+    $("sp-hours").innerHTML = here ? "" : hours.map((h) => `<button class="pill${h === sp.hours ? " on" : ""}" data-sp-hours="${h}" role="radio" aria-checked="${h === sp.hours}">${h} h</button>`).join("");
+    const free = !!(s && s.free), price = ((s && s.price) || 100) * sp.hours;
+    const balance = s ? Math.max(0, Number(s.balance) || 0) : null;
+    $("sp-terms").hidden = here;
+    $("sp-price").textContent = free ? "Free for you" : `${price} Rays`;
+    $("sp-balance").textContent = balance === null ? "…" : `${ryShort(balance)} Rays`;
+    const open = s ? Math.max(0, max - (Number(s.live) || 0)) : null;
+    const line = $("sp-open");
+    line.className = here ? "live" : open === 0 ? "full" : "";
+    line.textContent = !s ? ""
+      : here ? `Your post is in the spotlight for ${cmMinLeft(mine.ends)} more min.`
+      : open ? `${open} of ${max} spots open`
+      : s.next_free ? `All ${max} spots are taken. One opens in ${cmMinLeft(s.next_free)} min.`
+      : `All ${max} spotlights are taken right now.`;
+    // What stands in the way, if anything does.
+    const short = !free && balance !== null && balance < price ? Math.ceil((price - balance) * 100) / 100 : 0;
+    $("sp-why").textContent = !s || here ? ""
+      : s.eligible === false ? (s.reason ? spReason(String(s.reason)) : "")
+      : mine ? "You already have a post in the spotlight."
+      : short ? `You need ${ryShort(short)} more Rays` : "";
+    const go = $("sp-go");
+    go.hidden = here;
+    go.textContent = free ? "Spotlight for free" : `Spotlight for ${price} Rays`;
+    go.disabled = !s || sp.busy || s.eligible === false || !!mine || !!short || open === 0;
+    $("sp-no").textContent = here ? "Close" : "Cancel";
+  }
+  $("sp-hours").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-sp-hours]");
+    if (!b || sp.busy) return;
+    sp.hours = Number(b.dataset.spHours);
+    feel("selection");
+    spPaint();
+  });
+  $("sp-go").onclick = async () => {
+    const post = sp.post, go = $("sp-go");
+    if (!post || sp.busy || go.disabled) return;
+    sp.busy = true;
+    go.disabled = true; $("sp-no").disabled = true;
+    go.insertAdjacentHTML("afterbegin", '<span class="spinner"></span>');
+    $("sp-problem").hidden = true;
+    let s;
+    try { s = await mk("POST", "/me/spotlight", { post: post.id, hours: sp.hours }); }
+    catch (e) {
+      sp.busy = false; $("sp-no").disabled = false;
+      problem("sp-problem", mkProblem(e));
+      // The count may have moved on: show where it stands now.
+      try { const now = await mk("GET", "/me/spotlight"); if (sp.post === post) sp.s = now; } catch {}
+      if (sp.post === post) spPaint();
+      return;
+    }
+    sp.busy = false; $("sp-no").disabled = false;
+    sp.s = s;
+    // Known at once everywhere the post shows, before the feed is back.
+    const ends = s && s.mine && Number(s.mine.post) === post.id ? s.mine.ends : Date.now() / 1000 + sp.hours * 3600;
+    cm.spot = [{ ...post, spotlight: { starts: Math.floor(Date.now() / 1000), ends } }, ...cm.spot.filter((p) => p.id !== post.id)];
+    feel("success");
+    spClose();
+    ryToast("Your post is in the spotlight.", 0, null);
+    ryLoad();
+    cmLoad(false);
+  };
+  $("sp-no").onclick = spClose;
+  $("sp-veil").addEventListener("click", (e) => { if (e.target.id === "sp-veil") spClose(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("sp-veil").hidden) spClose(); });
 
   async function ryEarn(e) {
     const who = e.from && e.from.name;

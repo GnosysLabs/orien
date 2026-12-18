@@ -2889,6 +2889,58 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "Koneksi gagal di {0} dari {1} laporan penambang jam ini"
+    ],
+    [
+      "^Spotlight · (\\d+) min left$",
+      "Sorotan · sisa {0} mnt"
+    ],
+    [
+      "^Spotlight · (\\d+) h (\\d+) min left$",
+      "Sorotan · sisa {0} jam {1} mnt"
+    ],
+    [
+      "^Spotlight · (\\d+) h left$",
+      "Sorotan · sisa {0} jam"
+    ],
+    [
+      "^(\\d+) h$",
+      "{0} jam"
+    ],
+    [
+      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
+      "Tetap di paling atas Orang untuk semua orang. Maksimal {0} sekaligus di seluruh Orien."
+    ],
+    [
+      "^(\\d+) of (\\d+) spots open$",
+      "{0} dari {1} slot kosong"
+    ],
+    [
+      "^All (\\d+) spots are taken\\. One opens in (\\d+) min\\.$",
+      "Semua {0} slot terisi. Satu slot kosong dalam {1} mnt."
+    ],
+    [
+      "^All (\\d+) spotlights are taken right now\\.$",
+      "Semua {0} slot sorotan sedang terisi."
+    ],
+    [
+      "^Your post is in the spotlight for (\\d+) more min\\.$",
+      "Postingan Anda disorot {0} mnt lagi."
+    ],
+    [
+      "^Spotlight for (\\d+) Rays$",
+      "Sorot seharga {0} Rays"
+    ],
+    [
+      "^You need ([\\d.,]+) more Rays$",
+      "Anda perlu {0} Rays lagi"
+    ],
+    [
+      "^You need ([\\d.,]+) more settled Rays for this\\.$",
+      "Anda perlu {0} Rays tersedia lagi untuk ini."
+    ],
+    [
+      "^You can't shop right now: (.+)\\.$",
+      "Anda tidak bisa berbelanja saat ini: {0}."
     ]
   ],
   "_guides": {
@@ -3963,5 +4015,20 @@
   "unfollowed": "berhenti mengikuti",
   "account suspended": "akun ditangguhkan",
   "Limits": "Batas",
-  "New Rays are ready 3 days after you earn them.": "Rays baru siap dipakai 3 hari setelah Anda dapatkan."
+  "New Rays are ready 3 days after you earn them.": "Rays baru siap dipakai 3 hari setelah Anda dapatkan.",
+  "Spotlight": "Sorot",
+  "Spotlight this post": "Sorot postingan ini",
+  "Price": "Harga",
+  "Free for you": "Gratis untuk Anda",
+  "Spotlight for free": "Sorot gratis",
+  "Your post is in the spotlight.": "Postingan Anda sedang disorot.",
+  "How long": "Durasi",
+  "Only your own posts can be in the spotlight.": "Hanya postingan Anda sendiri yang bisa disorot.",
+  "That post isn't up any more.": "Postingan itu sudah tidak ada.",
+  "Replies and reposts can't be in the spotlight.": "Balasan dan posting ulang tidak bisa disorot.",
+  "You already have a post in the spotlight.": "Anda sudah punya postingan yang sedang disorot.",
+  "Pick 1 to 3 hours.": "Pilih 1 sampai 3 jam.",
+  "You can't shop right now: verify a wallet to earn Rays.": "Anda tidak bisa berbelanja saat ini: tautkan dompet untuk mendapat Rays.",
+  "You can't shop right now: this account can't earn Rays right now.": "Anda tidak bisa berbelanja saat ini: akun ini tidak dapat memperoleh Rays sekarang.",
+  "You can't shop right now: OrienBot doesn't take part.": "Anda tidak bisa berbelanja saat ini: OrienBot tidak ikut serta."
 }
