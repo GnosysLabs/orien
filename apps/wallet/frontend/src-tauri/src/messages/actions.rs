@@ -316,7 +316,7 @@ impl Network {
             Translate { chat, ids, lang }
                 if matches!(
                     chat,
-                    Chat::Room {} | Chat::Direct { .. } | Chat::Announcements {}
+                    Chat::Room {} | Chat::Direct { .. } | Chat::Group { .. } | Chat::Announcements {}
                 ) && (1..=25).contains(&ids.len())
                     && lang.len() <= 10
                     && lang.bytes().all(|b| b.is_ascii_alphabetic() || b == b'-') =>

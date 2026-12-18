@@ -2035,6 +2035,47 @@ async fn direct_messages_are_translated_only_for_their_two_people_and_never_when
 }
 
 #[tokio::test]
+async fn group_chats_are_translated_for_their_members_only() {
+    use orien_market::translate::Translator;
+    let app = App::new(Store::in_memory().unwrap(), folder(), "https://orien.network", true, Mailer::log_only(), Screener::off(), Arc::new(Fake::default()), MARKET)
+        .unwrap()
+        .with_translator(Translator::ForTests);
+    let market = Market { app: Arc::new(app) };
+    let maya = sign_in_for_tests(&market.app, "Maya");
+    let sam = sign_in_for_tests(&market.app, "Sam");
+    let lena = sign_in_for_tests(&market.app, "Lena");
+    let ids = |name: &str| store_for_tests(&market.app, |store| store.account_by_name(name).unwrap().unwrap());
+    let (maya_id, sam_id) = (ids("Maya"), ids("Sam"));
+    let (group, from_sam, from_maya) = store_for_tests(&market.app, |store| {
+        let g = store.create_group(maya_id, "Miners", &["Sam".to_string()]).unwrap();
+        let a = store.group_send(g, sam_id, "你好，大家好", None, &[], None, None).unwrap().0;
+        let b = store.group_send(g, maya_id, "hello", None, &[], None, None).unwrap().0;
+        (g, a, b)
+    });
+    let path = format!("/api/market/groups/{group}/translate");
+    let ask = json!({ "lang": "en", "ids": [from_sam, from_maya] });
+    let (status, answer) = market.ask("POST", &path, Some(&maya), Some(ask.clone())).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert_eq!(answer["translations"][from_sam.to_string()], "[en] 你好，大家好");
+    assert_eq!(answer["translations"][from_maya.to_string()], "[en] hello");
+    // Not for anyone outside the group, nor signed out.
+    let (status, _) = market.ask("POST", &path, Some(&lena), Some(ask.clone())).await;
+    assert_ne!(status, StatusCode::OK);
+    let (status, _) = market.ask("POST", &path, None, Some(ask.clone())).await;
+    assert_ne!(status, StatusCode::OK);
+    // An edit is translated again.
+    store_for_tests(&market.app, |store| store.group_edit(group, sam_id, from_sam, "早上好").unwrap());
+    let (_, answer) = market.ask("POST", &path, Some(&maya), Some(json!({ "lang": "en", "ids": [from_sam] }))).await;
+    assert_eq!(answer["translations"][from_sam.to_string()], "[en] 早上好");
+    // Sam turns translation off: his messages are left as written.
+    market.ask("POST", "/api/market/translation", Some(&sam), Some(json!({ "on": false }))).await;
+    let (status, answer) = market.ask("POST", &path, Some(&maya), Some(json!({ "lang": "ja", "ids": [from_sam, from_maya] }))).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert!(answer["translations"].get(from_sam.to_string()).is_none(), "{answer}");
+    assert_eq!(answer["translations"][from_maya.to_string()], "[ja] hello");
+}
+
+#[tokio::test]
 async fn validators_are_not_judged_by_an_old_hours_set_while_catching_up() {
     use orien_ledger::{Member, Operator};
     const COIN: u64 = 1_000_000_000;

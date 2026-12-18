@@ -298,7 +298,7 @@
       const version = session;
       const current = () => !disposed && session === version && translating && settings.language === lang;
       for (const [chat, messages] of tasks) {
-        if (chat.kind !== 'room' && chat.kind !== 'direct' && chat.kind !== 'announcements') continue;
+        if (chat.kind !== 'room' && chat.kind !== 'direct' && chat.kind !== 'group' && chat.kind !== 'announcements') continue;
         const pending: TranslationSource[] = [];
         for (const m of messages) {
           if (!canTranslate(m)) continue;

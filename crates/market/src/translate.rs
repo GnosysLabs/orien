@@ -14,6 +14,10 @@
 //! Community posts and their replies are public like the group chat, and
 //! are translated and kept the same way, per post and language.
 //!
+//! Group chats (crews among them) are translated for their members, per
+//! message and language, leaving out the messages of anyone who turned
+//! translation off.
+//!
 //! Translations stop for the day once they have cost `DAILY_DOLLARS`, and
 //! messages simply show as written until the next day.
 
@@ -155,6 +159,15 @@ impl Store {
                  at INTEGER NOT NULL,
                  PRIMARY KEY (message, lang)
              );
+             -- The same for group chats (crews too). Forgotten when a
+             -- message is edited.
+             CREATE TABLE IF NOT EXISTS group_translations (
+                 message INTEGER NOT NULL REFERENCES group_messages(id) ON DELETE CASCADE,
+                 lang TEXT NOT NULL,
+                 body TEXT,
+                 at INTEGER NOT NULL,
+                 PRIMARY KEY (message, lang)
+             );
              -- One-time repairs, by name.
              CREATE TABLE IF NOT EXISTS translation_repairs (name TEXT PRIMARY KEY);
              -- People who turned translation off.
@@ -219,10 +232,19 @@ impl Store {
                  FROM messages m LEFT JOIN message_translations t ON t.message = m.id AND t.lang = ?2
                  WHERE m.id = ?1 AND m.conversation = ?3 AND m.id > ?4 AND m.kind = 'text'"
             }
+            // Text in this group the reader can see, from people who let
+            // their messages be translated.
+            Place::Group { .. } => {
+                "SELECT m.body, t.body, t.message IS NOT NULL
+                 FROM group_messages m LEFT JOIN group_translations t ON t.message = m.id AND t.lang = ?2
+                 WHERE m.id = ?1 AND m.grp = ?3 AND m.id > ?4 AND m.kind = 'text' AND m.sender IS NOT NULL
+                   AND NOT EXISTS (SELECT 1 FROM translation_off o WHERE o.account = m.sender)"
+            }
         };
         let (conversation, cleared) = match place {
             Place::Room | Place::Post | Place::Announcement => (0, 0),
             Place::Conversation { id, cleared } => (id, cleared),
+            Place::Group { id, since } => (id, since),
         };
         for &id in ids {
             let row: Option<(String, Option<Option<String>>)> = self
@@ -259,6 +281,7 @@ impl Store {
             Place::Post => "post_translations",
             Place::Announcement => "announcement_translations",
             Place::Conversation { .. } => "message_translations",
+            Place::Group { .. } => "group_translations",
         };
         self.db.execute(
             &format!("INSERT OR REPLACE INTO {table} (message, lang, body, at) VALUES (?1, ?2, ?3, ?4)"),
@@ -292,6 +315,17 @@ impl Store {
         }
         let cleared = self.cleared(conversation, reader == buyer)?;
         Ok(Place::Conversation { id: conversation, cleared })
+    }
+
+    /// Where `reader` may have this group's messages translated: one of
+    /// its members, from the messages there were when they joined.
+    fn group_place(&self, group: i64, reader: i64) -> Result<Place> {
+        let since: Option<i64> = self
+            .db
+            .query_row("SELECT since FROM group_members WHERE grp = ?1 AND account = ?2", params![group, reader], |r| r.get(0))
+            .optional()?;
+        let Some(since) = since else { bail!("there is no such group of yours") };
+        Ok(Place::Group { id: group, since })
     }
 
     fn translation_spent_today(&self) -> Result<f64> {
@@ -438,6 +472,7 @@ enum Place {
     Post,
     Announcement,
     Conversation { id: i64, cleared: i64 },
+    Group { id: i64, since: i64 },
 }
 
 /// Translations of `ids` into `lang`: the kept ones, and the rest made now
@@ -460,6 +495,12 @@ pub fn announcement_translate(app: &App, lang: &str, ids: &[i64]) -> Result<BTre
 /// The same for a conversation's messages, asked by one of its people.
 pub fn conversation_translate(app: &App, conversation: i64, reader: i64, lang: &str, ids: &[i64]) -> Result<BTreeMap<i64, Option<String>>> {
     let place = app.store().conversation_place(conversation, reader)?;
+    translate_in(app, place, lang, ids)
+}
+
+/// The same for a group's messages, asked by one of its members.
+pub fn group_translate(app: &App, group: i64, reader: i64, lang: &str, ids: &[i64]) -> Result<BTreeMap<i64, Option<String>>> {
+    let place = app.store().group_place(group, reader)?;
     translate_in(app, place, lang, ids)
 }
 
@@ -512,6 +553,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/market/community/translate", post(translate_posts))
         .route("/api/market/announcements/translate", post(translate_announcements))
         .route("/api/market/conversations/{id}/translate", post(translate_conversation))
+        .route("/api/market/groups/{id}/translate", post(translate_group))
         .route("/api/market/translation", get(setting).post(set_setting))
 }
 
@@ -565,6 +607,17 @@ async fn translate_conversation(State(app): State<Arc<App>>, headers: HeaderMap,
     let reader = app.signed_in(&headers)?;
     let lang = ask.lang.clone();
     let answer = tokio::task::spawn_blocking(move || conversation_translate(&app, id, reader, &ask.lang, &ask.ids))
+        .await
+        .map_err(|e| Failure::Broken(e.into()))?
+        .map_err(crate::api::refused)?;
+    Ok(Json(json!({ "lang": lang, "translations": as_json(answer) })).into_response())
+}
+
+/// A group's member asks for its messages in their language.
+async fn translate_group(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(ask): Json<Ask>) -> Result<Response, Failure> {
+    let reader = app.signed_in(&headers)?;
+    let lang = ask.lang.clone();
+    let answer = tokio::task::spawn_blocking(move || group_translate(&app, id, reader, &ask.lang, &ask.ids))
         .await
         .map_err(|e| Failure::Broken(e.into()))?
         .map_err(crate::api::refused)?;

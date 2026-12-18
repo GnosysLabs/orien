@@ -581,6 +581,7 @@ impl Store {
     pub fn group_edit(&self, group: i64, account: i64, message: i64, body: &str) -> Result<()> {
         let body = self.group_check_edit(group, account, message, body)?;
         self.db.execute("UPDATE group_messages SET body = ?2, edited = ?3 WHERE id = ?1", params![message, body, now() as i64])?;
+        self.db.execute("DELETE FROM group_translations WHERE message = ?1", [message])?;
         // Names are found again; nobody is told twice.
         self.group_mention_set(group, account, message, &body)?;
         Ok(())
