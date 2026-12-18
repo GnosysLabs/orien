@@ -3,6 +3,7 @@
 if [ -z "$1" ] || [ "$1" = "--help" ]; then
     echo "Give the ORN address to be paid: docker run -d --restart unless-stopped --name orien oriennetwork/miner YOUR_ORN_ADDRESS"
     echo "Options after the address: --cpu PERCENT or --threads N to use less of the processor."
+    echo "Add --pair YOUR_CODE to show this machine in Orien Wallet's Your rigs (the code is under Mining, Your rigs, Add a rig)."
     exit 1
 fi
 case "$1" in
