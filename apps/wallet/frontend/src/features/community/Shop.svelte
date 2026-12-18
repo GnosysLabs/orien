@@ -7,7 +7,9 @@
   // ORN paid from a verified wallet (ShopPay); earned Rays are the better deal.
   // Owned gathers what's yours by slot, with a plain choice first to take one off.
   // Outfits are worn by your Orien (the pet), so trying them on shows it
-  // instead of you; without one yet, a sample Orien wears them.
+  // instead of you; without one yet, a sample Orien wears them. Skins are for
+  // the lucky wheel you spin and the red envelopes you send, so trying them on
+  // shows those instead.
   // Send effects are kept, not worn: picking one plays it over the preview,
   // starting from its message, and one you don't have yet goes in the basket.
   // Owned ones say they are yours; nothing is put on or taken off for them.
@@ -30,8 +32,11 @@
   import Effect from '../looks/Effect.svelte';
   import Rain from '../looks/Rain.svelte';
   import Sign from '../looks/Sign.svelte';
-  import { bubbleOf, byId, effectOf, emblemOf, items, kept, named, signDates, slotName, tabs, wear, type Item } from '../looks/looks.ts';
+  import { bubbleOf, byId, effectOf, emblemOf, envelopeOf, items, kept, named, signDates, slotName, tabs, wear, wheelOf, type Item } from '../looks/looks.ts';
   import { playSendEffect } from '../looks/sendEffects.ts';
+  import { wheelSkin } from '../looks/skins.ts';
+  import Envelope from '../messages/Envelope.svelte';
+  import type { Envelope as Sent } from '../../services/messages.ts';
   import { feed } from './feed.svelte.ts';
   import { chime } from './rewards.ts';
   import ShopPay from './ShopPay.svelte';
@@ -53,7 +58,8 @@
   // The sample post's time, written as a real post's is.
   const now = $derived(new Intl.RelativeTimeFormat(settings.language, { numeric: 'auto', style: 'short' }).format(0, 'second'));
 
-  const OWNED = 'Owned', OUTFITS = 'Outfits', SENDING = 'Send effects';
+  const OWNED = 'Owned', OUTFITS = 'Outfits', SENDING = 'Send effects', SKINS = 'Skins';
+  const isSkin = (slot?: Slot) => !!slot && !!tabs.find(t => t.label === SKINS)?.slots.includes(slot);
   // iPhone: the preview stays pinned above the catalogue, a buy bar sits
   // below it, and the full preview and checkout open as a sheet.
   let scroller = $state<HTMLElement>();
@@ -135,10 +141,12 @@
   const view = $derived((gift && tab === OWNED) || (tab !== OWNED && !sections.some(s => s.label === tab)) ? 'All' : tab);
   const kinds = $derived(sections.flatMap(s => s.slots));
   const shown = $derived(view === 'All' ? catalog : catalog.filter(i => tabs.find(t => t.label === view)?.slots.includes(i.slot)));
+  // Skins come a few to a group, so each skin slot is one row and its tiles name their group.
   const groups = $derived(shown.reduce((list, item) => {
+    const group = isSkin(item.slot) ? '' : item.group;
     const last = list[list.length - 1];
-    if (last?.slot === item.slot && last.group === item.group) last.items.push(item);
-    else list.push({ slot: item.slot, group: item.group, items: [item] });
+    if (last?.slot === item.slot && last.group === group) last.items.push(item);
+    else list.push({ slot: item.slot, group, items: [item] });
     return list;
   }, [] as { slot: Slot; group: string; items: Item[] }[]));
   // A group's price, or its range when its items cost different amounts.
@@ -189,11 +197,18 @@
     name: t('Default colour'), font: t('Default font'), size: t('Regular size'), frame: t('No frame'),
     bubble: t('Plain bubble'), emblem: t('No emblem'), effect: t('No effect'), send: t('No effect'),
     hat: t('No hat'), face: t('Nothing on its face'), neck: t('Nothing round its neck'), back: t('Nothing on its back'), aura: t('No aura'),
+    // Nothing bought: the wheel and the envelope as they always were.
+    wheel: lookName('Classic'), envelope: lookName('Classic'),
   });
   // The preview shows your Orien in Outfits, and in All or Owned once an outfit was the last thing picked.
   let lastSlot = $state<Slot>();
   const onOrien = $derived(dressing && (view === OUTFITS || (view === 'All' || view === OWNED) && !!lastSlot && isOutfitSlot(lastSlot)));
+  // And the wheel and envelope in Skins, or in All or Owned once a skin was the last thing picked.
+  const onSkins = $derived(!onOrien && (view === SKINS || (view === 'All' || view === OWNED) && isSkin(lastSlot)));
   const pet = $derived(shop?.orien ? { seed: Number(shop.orien.seed), stage: level(shop.orien.stage), name: shop.orien.name } : null);
+  // The envelope skin tried on, as one sent to a chat: a sample from you (or the gift's receiver).
+  const envelope = $derived<Sent | undefined>(who && { id: 0, sender: { id: who.id, name: who.name, picture: who.picture, look },
+    orn: '8880000000', shares: 5, left: 3, state: 'open', expires: 0, mine: null, yours: false, claims: [] });
   const sample = (slot: Slot) => isOutfitSlot(slot) ? pet : undefined;
   const changes = $derived(kinds
     .filter(slot => slot in trying && (look[slot] ?? null) !== (base?.[slot] ?? null))
@@ -381,6 +396,23 @@
         {#if party}<div class="burst" aria-hidden="true">{#each Array(10) as _, i}<i style:--a="{i * 36}deg"><Ray size={14}/></i>{/each}</div>{/if}
       </div>
     {/key}
+  {:else if onSkins}
+    <!-- Skins: the lucky wheel you'd spin, and an envelope as it lands in a chat. -->
+    {@const wheel = wheelOf(look)}
+    {@const paper = envelopeOf(look)}
+    {#key party}
+      <div class="stage" class:party={party > 0}>
+        <section class="skin" style:--glow={wheelSkin(wheel?.id).glow}>
+          <div class="named"><span>{lookName(slotName.wheel)}</span><b>{wheel ? lookName(wheel.label) : plain.wheel}</b></div>
+          <div class="figure"><Sample slot="wheel" item={wheel} name="" size={phoneLayout ? 136 : 150} turning/></div>
+        </section>
+        <section class="skin paper">
+          <div class="named"><span>{lookName(slotName.envelope)}</span><b>{paper ? lookName(paper.label) : plain.envelope}</b></div>
+          <div class="figure card"><Envelope gift={envelope} skin={paper?.id ?? null} picture={f.picture}/></div>
+        </section>
+        {#if party}<div class="burst" aria-hidden="true">{#each Array(10) as _, i}<i style:--a="{i * 36}deg"><Ray size={14}/></i>{/each}</div>{/if}
+      </div>
+    {/key}
   {:else if who}
     {@const bubble = bubbleOf(look)}
     {@const sign = emblemOf(look)}
@@ -522,7 +554,8 @@
   {#each view === OWNED ? [] : groups as group (group.slot + group.group)}
     <h3 class="head" data-sticky-header={phoneLayout ? '' : undefined}>
       <!-- Send effects name themselves: their group says it all. -->
-      <span>{!kept(group.slot) && (view === 'All' || (tabs.find(t => t.label === view)?.slots.length ?? 0) > 1) ? lookName(slotName[group.slot]) + ' · ' : ''}{lookName(group.group)}</span>
+      <span>{!group.group ? lookName(slotName[group.slot])
+        : (!kept(group.slot) && (view === 'All' || (tabs.find(t => t.label === view)?.slots.length ?? 0) > 1) ? lookName(slotName[group.slot]) + ' · ' : '') + lookName(group.group)}</span>
       <small>{shop?.free ? t('Free') : priced(group)}</small>
     </h3>
     <div class="grid">
@@ -532,7 +565,7 @@
             {#if who}<Sample {item} name={who.name} picture={who.picture} load={f.picture} size={48} orien={sample(item.slot)}/>{/if}
           </span>
           <span class="label">{lookName(item.label)}</span>
-          {#if item.dates}<span class="state">{dates(item)}</span>{/if}
+          {#if item.dates}<span class="state">{dates(item)}</span>{:else if !group.group}<span class="state">{lookName(item.group)}</span>{/if}
           <span class="state ui-chip" class:have={owns(item.id) || (!gift && shop?.free)}>{status(item)}</span>
         </button>
       {/each}
@@ -577,6 +610,20 @@
         <div class="acts">
           <button class="icon" aria-label={t('Preview')} title={t('Preview')} onclick={() => sheet = true}><Maximize size={18}/></button>
           {#if picked}<button class="link" onclick={() => { reset(); haptic('select'); }}>{t('Reset')}</button>{/if}
+        </div>
+      </div>
+    {:else if onSkins}
+      {@const wheel = wheelOf(look)}
+      {@const paper = envelopeOf(look)}
+      <!-- Pinned: the wheel and the envelope in the skins picked, each named under it. -->
+      <div class="strip">
+        <div class="skins">
+          <span class="worn"><span class="pic"><Sample slot="wheel" item={wheel} name="" size={44}/></span><small>{wheel ? lookName(wheel.label) : plain.wheel}</small></span>
+          <span class="worn"><span class="pic"><Sample slot="envelope" item={paper} name="" size={44}/></span><small>{paper ? lookName(paper.label) : plain.envelope}</small></span>
+        </div>
+        <div class="acts">
+          <button class="icon" aria-label={t('Preview')} title={t('Preview')} onclick={() => sheet = true}><Maximize size={18}/></button>
+          {#if changes.length}<button class="link" onclick={() => { trying = {}; haptic('select'); }}>{t('Reset')}</button>{/if}
         </div>
       </div>
     {:else if who}
@@ -748,6 +795,8 @@
 {/if}
 
 <style>
+  /* The phone's 1.x page has no Community styles around the shop, so the shop says this itself. */
+  .grow { flex: 1; min-width: 0; }
   .shop { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 28vw, 380px); }
   .narrow { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   main, aside { overflow-y: auto; overscroll-behavior: contain; min-width: 0; }
@@ -825,6 +874,15 @@
   .wearer .figure { line-height: 0; }
   .wearer h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
   .wearer .hint { max-width: 260px; }
+  /* Skins: each one named on a hairline row, then drawn in the middle with its own light behind. */
+  .skin { display: flex; flex-direction: column; gap: 14px; padding-block: 0 20px !important; }
+  .skin .named { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-inline: calc(var(--gutter) * -1);
+    padding: 11px var(--gutter) 10px; border-bottom: 1px solid var(--divider); font-size: 12px; color: var(--dim); }
+  .skin .named b { color: var(--ink); font-size: 13px; font-weight: 560; text-align: right; }
+  .skin .figure { display: flex; justify-content: center; padding-block: 6px; line-height: 0;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--glow, var(--accent)) 26%, transparent), transparent); }
+  .skin .card { padding-block: 0; background: none; line-height: 1.25; }
+  .skin .card > :global(*) { width: 240px; max-width: 100%; }
   .cover { height: 70px; margin-inline: calc(var(--gutter) * -1); overflow: hidden; background: linear-gradient(135deg, var(--selected), var(--panel)); }
   .face { margin-top: -29px; width: fit-content; border-radius: 50%; box-shadow: 0 0 0 4px var(--panel); line-height: 0; }
   .mini h2 { display: flex; align-items: center; gap: 7px; margin-top: 8px; font-size: 17px; }
@@ -870,6 +928,13 @@
   .pshop .strip, .pshop .bal, .pshop .forrow, .pshop .askrow, .pshop .notice, .pshop .ptabs, .pshop .bar { padding-inline: var(--gutter); }
   .strip { flex: none; display: flex; align-items: center; gap: 12px; padding-block: 10px; background: var(--panel); border-bottom: 1px solid var(--divider); }
   .seat { flex: none; line-height: 0; padding: 4px; }
+  /* Skins: the wheel and the envelope share the strip, a hairline between them. */
+  .skins { flex: 1; min-width: 0; display: flex; align-items: stretch; align-self: stretch; margin-block: -10px; margin-left: calc(var(--gutter) * -1); }
+  .worn { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-width: 0; padding: 10px 8px 9px; }
+  .worn + .worn { border-left: 1px solid var(--divider); }
+  .worn:last-child { border-right: 1px solid var(--divider); }
+  .pic { height: 50px; display: flex; align-items: center; }
+  .worn small { font-size: 12px; font-weight: 560; color: var(--ink); text-align: center; line-height: 1.2; }
   .strip .hint { font-size: 12px; line-height: 1.35; }
   .who { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
   .nm { display: flex; align-items: center; min-width: 0; max-width: 100%; font-size: 15px; font-weight: 600; }

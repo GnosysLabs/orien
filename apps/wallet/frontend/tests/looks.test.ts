@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { bubbleOf, byId, effectOf, emblemOf, frameOf, items, kept, paintName, sendItems, sendOf, slots, tabs, wear } from '../src/features/looks/looks.ts';
+import { bubbleOf, byId, effectOf, emblemOf, envelopeOf, frameOf, items, kept, paintName, sendItems, sendOf, slots, tabs, wear, wheelOf } from '../src/features/looks/looks.ts';
 import { sendEffectOf, sendEffects } from '../src/features/looks/sendEffects.ts';
+import { CLASSIC_WHEEL, envelopeLook, envelopeSkins, miniWheel, slice, wheelSkin, wheelSkins } from '../src/features/looks/skins.ts';
 
 test('the app draws every item the Market sells, at the same price', () => {
   const server = readFileSync(new URL('../../../../crates/market/src/shop.rs', import.meta.url), 'utf8');
@@ -34,7 +35,8 @@ test('every slot has a tab, art, and items priced the same within a group where 
   assert.equal(tabs.flatMap(t => t.slots).length, slots.length);
   for (const item of items) {
     const drawn = { name: item.color ?? item.gradient, font: item.font, size: item.scale, frame: item.art, bubble: item.art, emblem: item.glyph, effect: item.effect,
-      hat: item.outfit, face: item.outfit, neck: item.outfit, back: item.outfit, aura: item.outfit, send: item.send }[item.slot];
+      hat: item.outfit, face: item.outfit, neck: item.outfit, back: item.outfit, aura: item.outfit, send: item.send,
+      wheel: item.skin && wheelSkins[item.skin]?.key, envelope: item.skin && envelopeSkins[item.skin]?.key }[item.slot];
     assert.ok(drawn, item.id + ' has nothing to draw');
   }
   // Fonts point at a face that looks.css declares.
@@ -52,6 +54,34 @@ test('send effects are kept, one shop item for each effect a chat can play', () 
   assert.ok(!kept('effect'));
   assert.equal(sendEffectOf('effect-confetti'), undefined);
   assert.equal(sendEffectOf(null), undefined);
+});
+
+test('wheel and envelope skins paint from their ids, and anything else paints the classic ones', () => {
+  assert.equal(wheelOf({ wheel: 'wheel-galaxy' })?.skin, 'galaxy');
+  assert.equal(wheelOf({ wheel: 'envelope-galaxy' }), undefined);
+  assert.equal(envelopeOf({ envelope: 'envelope-gold' })?.label, 'Gold foil');
+  assert.equal(wheelSkin('wheel-neon').key, 'neon');
+  assert.equal(wheelSkin('wheel-from-the-future'), CLASSIC_WHEEL);
+  assert.equal(wheelSkin('constructor'), CLASSIC_WHEEL);
+  assert.equal(wheelSkin(null), CLASSIC_WHEEL);
+  // The last slice is always the jackpot, however many prizes there are.
+  assert.equal(slice(CLASSIC_WHEEL, 5, 6), CLASSIC_WHEEL.jackpot);
+  assert.equal(slice(CLASSIC_WHEEL, 7, 8), CLASSIC_WHEEL.jackpot);
+  assert.equal(slice(CLASSIC_WHEEL, 5, 8), CLASSIC_WHEEL.slices[0]);
+  // The plain red envelope leaves its stylesheet's colours alone.
+  assert.deepEqual(envelopeLook(null), { key: 'classic', class: '', style: '' });
+  assert.deepEqual(envelopeLook('envelope-unknown'), { key: 'classic', class: '', style: '' });
+  const gold = envelopeLook('envelope-gold');
+  assert.equal(gold.class, 'env-skin env-skin-gold env-fx-foil');
+  assert.match(gold.style, /^--env-paper-1:#ffd56b;.*--env-soft:#6b4208$/);
+  // The classic mini wheel is the one the chat always drew.
+  const mini = miniWheel();
+  for (const fill of ['#f2c94c', '#e8404a', '#4f8cff', '#3fbf7f', '#a66bff', '#0d0904', '#2a1d06']) assert.ok(mini.includes(`fill="${fill}"`), fill);
+  assert.ok(!mini.includes('<title>'));
+  assert.ok(miniWheel(wheelSkins.galaxy, { lights: true, pointer: true }).includes('data-skin="galaxy"'));
+  for (const skin of [...Object.values(wheelSkins), CLASSIC_WHEEL]) assert.equal(skin.slices.length, 5, skin.key);
+  assert.equal(Object.keys(envelopeSkins).length, items.filter(i => i.slot === 'envelope').length);
+  assert.equal(Object.keys(wheelSkins).length, items.filter(i => i.slot === 'wheel').length);
 });
 
 test('trying on lays items over what is worn, and null takes one off', () => {

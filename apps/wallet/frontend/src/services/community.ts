@@ -91,9 +91,10 @@ export type SpotlightStatus = {
   price: number | string; hours: number[]; max: number; live: number; next_free: number | null;
   mine: { post: number; ends: number } | null; balance: number; free: boolean; eligible: boolean; reason: string | null;
 };
-/** Where items are worn: the first seven on you, the last five on your Orien (the AI pet).
+/** Where items are worn: seven on you, five on your Orien (the AI pet), and
+ *  the skins of the lucky wheel you spin and the red envelopes you send.
  *  A send effect is kept, not worn: it is picked for a message as it is sent. */
-export type Slot = 'name' | 'font' | 'size' | 'frame' | 'bubble' | 'emblem' | 'effect' | 'hat' | 'face' | 'neck' | 'back' | 'aura' | 'send';
+export type Slot = 'name' | 'font' | 'size' | 'frame' | 'bubble' | 'emblem' | 'effect' | 'hat' | 'face' | 'neck' | 'back' | 'aura' | 'wheel' | 'envelope' | 'send';
 export type Shop = {
   items: { id: string; slot: Slot; price: number; owned: boolean; gift_from?: string }[];
   worn: Look | null; balance: number; on_hold?: number; free: boolean; eligible: boolean;

@@ -21,6 +21,8 @@ export type Item = {
   outfit?: string;
   /** Send effect: played across a chat when a message lands (sendEffects.ts). Kept, never worn. */
   send?: SendEffect;
+  /** A lucky wheel or red envelope skin: its paint in skins.ts, by this key. */
+  skin?: string;
 };
 
 const solid = (key: string, label: string, color: string): Item =>
@@ -61,6 +63,11 @@ const sending = (key: SendEffect, label: string): Item =>
 // Outfits for an Orien (the AI pet), drawn on it by pets/outfits.ts.
 const wears = (slot: 'hat' | 'face' | 'neck' | 'back' | 'aura', key: string, label: string, group: string, price: number): Item =>
   ({ id: slot + '-' + key, slot, label, group, price, outfit: slot + '-' + key });
+// Skins for the lucky wheel you spin and the red envelopes you send (skins.ts).
+const wheel = (key: string, label: string, group: string, price: number): Item =>
+  ({ id: 'wheel-' + key, slot: 'wheel', label, group, price, skin: key });
+const envelope = (key: string, label: string, group: string, price: number): Item =>
+  ({ id: 'envelope-' + key, slot: 'envelope', label, group, price, skin: key });
 
 export const items: Item[] = [
   solid('ember', 'Ember', '#ff9f5a'), solid('sunrise', 'Sunrise', '#ffd166'), solid('mint', 'Mint', '#69efab'),
@@ -195,6 +202,11 @@ export const items: Item[] = [
   wears('aura', 'notes', 'Music notes', 'Everyday', 250), wears('aura', 'hearts', 'Orbiting hearts', 'Everyday', 250),
   wears('aura', 'sparkles', 'Sparkles', 'Magic', 300), wears('aura', 'moon', 'Pet moon', 'Magic', 350),
   wears('aura', 'blocks', 'Chain blocks', 'Magic', 400),
+
+  wheel('pastel', 'Pastel', 'Colour', 200), wheel('jade', 'Jade', 'Colour', 200), wheel('midnight', 'Midnight', 'Colour', 250),
+  wheel('neon', 'Neon', 'Glow', 300), wheel('chrome', 'Chrome', 'Metal', 400), wheel('galaxy', 'Galaxy', 'Legendary', 500),
+  envelope('jade', 'Jade', 'Colour', 200), envelope('midnight', 'Midnight', 'Colour', 200), envelope('sakura', 'Sakura', 'Colour', 250),
+  envelope('aurora', 'Aurora', 'Glow', 300), envelope('gold', 'Gold foil', 'Metal', 400), envelope('galaxy', 'Galaxy', 'Legendary', 500),
 ];
 export const byId = new Map(items.map(item => [item.id, item]));
 /** The shop's tabs: names gather colour, font and size. */
@@ -203,11 +215,13 @@ export const tabs: { label: string; slots: Slot[] }[] = [
   { label: 'Bubbles', slots: ['bubble'] }, { label: 'Emblems', slots: ['emblem'] }, { label: 'Effects', slots: ['effect'] },
   { label: 'Send effects', slots: ['send'] },
   { label: 'Outfits', slots: ['hat', 'face', 'neck', 'back', 'aura'] },
+  { label: 'Skins', slots: ['wheel', 'envelope'] },
 ];
 export const slots: Slot[] = tabs.flatMap(tab => tab.slots);
 export const slotName: Record<Slot, string> = {
   name: 'Name colour', font: 'Name font', size: 'Name size', frame: 'Frame', bubble: 'Bubble', emblem: 'Emblem', effect: 'Profile effect',
   send: 'Send effect', hat: 'Hat', face: 'Face', neck: 'Neck', back: 'Back', aura: 'Aura',
+  wheel: 'Lucky wheel', envelope: 'Red envelope',
 };
 /** Send effects are kept, not worn: nothing is put on or taken off in their slot. */
 export const kept = (slot: Slot) => slot === 'send';
@@ -289,6 +303,9 @@ export const effectOf = (look?: Look | null) => known(look?.effect, 'effect');
 export const sendOf = (id?: string | null) => known(id, 'send');
 /** The send effects, in the shop's order. */
 export const sendItems = items.filter(item => item.slot === 'send');
+/** The skin someone's lucky wheel wears, and the one their red envelopes are sent in (skins.ts paints them). */
+export const wheelOf = (look?: Look | null) => known(look?.wheel, 'wheel');
+export const envelopeOf = (look?: Look | null) => known(look?.envelope, 'envelope');
 
 /** One look over another: `on` wins where it says anything, null takes a slot off. */
 export function wear(base: Look | null | undefined, on: Partial<Record<Slot, string | null>>): Look {
