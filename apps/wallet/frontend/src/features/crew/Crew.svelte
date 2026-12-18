@@ -417,6 +417,7 @@
   h3 { justify-content: flex-start; font-size: 14px; font-weight: 600; }
   h3 small { color: var(--dim); font-weight: 450; font-size: 13px; }
   .head > small { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 12.5px; }
+  .goals { container-type: inline-size; }
   .goal { display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(80px, 210px) 150px 140px; align-items: center; gap: 16px; padding: 14px var(--pad); border-top: 1px solid var(--divider); }
   .glyph { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--stroke); color: var(--dim); }
   .what b, .who b { display: block; font-size: 14px; font-weight: 600; }
@@ -504,14 +505,21 @@
   /* Desktop: Toast centres it on the whole window. Phone: it sits over the page. */
   :global(.phone) .problem { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); }
   .problem { margin: 0; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 10px; background: var(--panel); border: 1px solid var(--stroke); font-size: 13px; max-width: 90%; }
+  /* Goals squeeze by the width of their own panel (the chat beside it takes room), not the window. */
+  @container (max-width: 760px) {
+    .goal { grid-template-columns: 34px minmax(0, 1fr) auto; grid-template-areas: 'glyph what reward' 'glyph bar count'; row-gap: 10px; }
+    .goal > .glyph { grid-area: glyph; align-self: start; }
+    .goal > .what { grid-area: what; }
+    .goal > .reward, .goal > .paid { grid-area: reward; }
+    .goal > .bar, .goal > .track, .goal > .segs { grid-area: bar; }
+    .goal > .count { grid-area: count; }
+  }
   @media (max-width: 900px) {
     .body.find, .body.chat { grid-template-columns: minmax(0, 1fr); }
     .start { border-left: 0; border-top: 1px solid var(--stroke); }
     .stats { grid-template-columns: 1fr 1fr; }
     .stats div:nth-child(2n) { border-right: 0; }
     .stats div { padding-inline: var(--pad); }
-    .goal { grid-template-columns: 34px minmax(0, 1fr) auto; }
-    .goal > .bar, .goal .track, .goal .segs { grid-column: 2 / -1; }
     .row { grid-template-columns: minmax(0, 1fr) 90px; }
     .row > :nth-child(3), .row > :nth-child(4), .members .row > :nth-child(5) { display: none; }
     .row.list { grid-template-columns: minmax(0, 1fr) auto; }
