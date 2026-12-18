@@ -1,0 +1,58 @@
+/* The 2.0 Crew page as its own phone screen over the 1.x wallet. Crew already
+   folds to one column under 900px; this fits its desktop header and the
+   find/start panes to a phone-width screen. */
+.v1-addon-host .v1-shop.phone-crew {
+  /* Its host is already above the 1.x page; z-index 1 leaves room for the
+     Toast that Crew lifts to the host (z-index 40). */
+  position: fixed; inset: 0; z-index: 1; isolation: isolate;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  background: var(--ground); color: var(--ink);
+  --background: var(--ground); --bg: var(--ground); --panel: var(--surface); --stroke: var(--line);
+  --quiet: var(--dim); --muted: var(--faint); --divider: var(--line);
+  --selected: var(--surface-hover); --danger: var(--bad);
+}
+.v1-crew-host .toast-place.bottom { bottom: calc(var(--safe-bottom, env(safe-area-inset-bottom)) + 18px); }
+
+/* Header: back, the crew's name and its tools on the first line; the
+   leaderboard, this week's Rays and seats wrap under them. */
+.phone-crew .crew > header {
+  flex-wrap: wrap; height: auto; min-height: 56px; padding: 6px 10px 6px 4px; gap: 4px 6px; white-space: normal;
+}
+.phone-crew .crew > header h1 { color: var(--ink); font-size: 17px; font-weight: 600; }
+.phone-crew .crew > header h1 > svg { display: none; }
+.phone-crew .crew > header .back, .phone-crew .crew > header .chat { color: var(--ink); }
+.phone-crew .crew > header b { min-width: 0; font-size: 16px; font-weight: 600; white-space: nowrap; }
+.phone-crew .crew > header .drag { flex: 1 1 0; min-width: 0; }
+.phone-crew .crew > header .action { min-height: 40px; }
+.phone-crew .crew > header .seats { white-space: nowrap; }
+/* In a crew, its name stands for the title. */
+.phone-crew .crew > header:has(.name) :is(h1, .sep) { display: none; }
+.phone-crew .crew > header:has(.name) .name { flex: 0 1 auto; }
+.phone-crew .crew > header:has(.chip)::after { content: ''; order: 1; flex-basis: 100%; height: 0; }
+.phone-crew .crew > header:has(.chip) > :is(.action:not(.primary), .chip, .seats) { order: 2; }
+.phone-crew .crew > header .chip { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Finding a crew: the list and "Start a crew" scroll as one page. */
+.phone-crew .crew .body.find { display: block; overflow-y: auto; overscroll-behavior: contain; }
+.phone-crew .crew .body.find > :is(main, aside) { overflow: visible; }
+.phone-crew .crew .body.find > main { padding-bottom: 8px; }
+.phone-crew .crew .body.find > aside { padding: 20px 16px calc(28px + var(--safe-bottom, 0px)); }
+.phone-crew .crew .body > main, .phone-crew .crew .body.board { overscroll-behavior: contain; }
+.phone-crew .crew .tools { flex-wrap: wrap; }
+.phone-crew .crew .tools .search { flex: 1 0 100%; width: 100%; min-height: 44px; }
+.phone-crew .crew .tools > button { min-height: 38px; }
+.phone-crew .crew .tools small { margin-left: 0; }
+
+/* The leaderboard: rank, crew and hours. */
+.phone-crew .crew .row.ranked { grid-template-columns: 30px minmax(0, 1fr) auto auto; gap: 10px; }
+.phone-crew .crew .row.ranked > :is(:nth-child(3), :nth-child(4), :nth-child(6)) { display: none; }
+.phone-crew .crew .row.ranked.labels span:nth-child(2) { padding-left: 46px; }
+.phone-crew .crew .row.list { gap: 10px; }
+
+/* A crew's page. */
+.phone-crew .crew .hero { gap: 14px; padding-block: 20px; }
+.phone-crew .crew .hero h2 { flex-wrap: wrap; font-size: 22px; gap: 8px; }
+
+/* Dialogs (Invite, crew settings) clear the notch and home indicator. */
+.phone-crew .layer { padding: calc(var(--safe-top, 0px) + 12px) 12px calc(var(--safe-bottom, 0px) + 12px); }
+.phone-crew .crew .member { flex-wrap: wrap; }

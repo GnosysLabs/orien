@@ -5969,6 +5969,10 @@
           <span class="icon pearl"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="11" rx="1"/><rect x="14" y="3" width="7" height="6" rx="1"/><rect x="3" y="18" width="7" height="3" rx="1"/><rect x="14" y="13" width="7" height="8" rx="1"/></svg></span>
           Nexus
         </button>
+        <button class="tile" id="go-crew" hidden>
+          <span class="icon pearl"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 21a8 8 0 0 0-16 0"/><circle cx="10" cy="8" r="5"/><path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"/></svg></span>
+          Crew
+        </button>
         <div class="tile-tip" id="tile-tip" aria-hidden="true"><div class="tt-move"><div class="tt-blob"><span></span></div></div></div>
         <button class="tile" id="go-send" aria-label="Send" title="Send">
           <span class="icon pearl"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span>
@@ -7836,7 +7840,7 @@
   const $ = (id) => document.getElementById(id);
   if (handset) {
     const grid = document.querySelector("#home .actions.five");
-    for (const id of ["activity", "world", "nexus"]) $("go-" + id).hidden = false;
+    for (const id of ["activity", "world", "nexus", "crew"]) $("go-" + id).hidden = false;
     // Move the existing controls so handlers, network availability and badges stay intact.
     const pages = document.createElement("div");
     pages.className = "shortcut-pages";
@@ -7853,10 +7857,12 @@
       button.append(label);
       row.append(button);
     }
-    for (const id of ["send","receive","activity","wc","messages","market","world","contacts-tile","nexus","explorer-tile","articles","settings-tile"]) {
+    for (const id of ["send","receive","activity","wc","messages","market","world","crew","nexus","explorer-tile","articles","settings-tile"]) {
       addShortcut(grid, id);
     }
     addShortcut(more, "staking");
+    // Crew took Contacts' place on page one; Contacts moves here, handler and all.
+    addShortcut(more, "contacts-tile");
     if (!android) {
       const rigs = $("go-rigs");
       rigs.className = "tile";
@@ -7898,6 +7904,7 @@
     };
     $("phone-chain-back").querySelector("button").onclick = closeChainHistory;
     $("go-nexus").onclick = openNexus;
+    $("go-crew").onclick = openCrew;
   }
   function closeChainHistory() {
     $("phone-chain-back").hidden = true;
@@ -8267,6 +8274,7 @@
   function show(id) {
     if (androidPlay && id === "mine") return;
     window.OrienV1?.closeNexus?.();
+    window.OrienV1?.closeCrew?.();
     window.OrienV1?.closeWorld?.();
     if (document.querySelector(".v1-addon-host .pet-host")) window.OrienV1?.closeShop();
     if (phone && (id === "swaps" || id === "swap-waiting" || SWAP_POPS.includes(id))) return;
@@ -12588,6 +12596,7 @@
   async function lockApp() {
     if (!lockOn() || unlocking) return;
     window.OrienV1?.closeNexus?.();
+    window.OrienV1?.closeCrew?.();
     window.OrienV1?.closeWorld?.();
     window.OrienV1?.closePortfolio?.();
     $("lock-veil").hidden = false;
@@ -12607,7 +12616,7 @@
     if (document.hidden) {
       if (systemSheet || unlocking) return;
       hiddenAt = Date.now();
-      if (phone) { window.OrienV1?.closeNexus?.(); window.OrienV1?.closeWorld?.(); window.OrienV1?.closePortfolio?.(); $("lock-veil").hidden = false; }
+      if (phone) { window.OrienV1?.closeNexus?.(); window.OrienV1?.closeCrew?.(); window.OrienV1?.closeWorld?.(); window.OrienV1?.closePortfolio?.(); $("lock-veil").hidden = false; }
       return;
     }
     if (!hiddenAt) return;
@@ -19663,6 +19672,23 @@
       },
     });
   }
+  function openCrew() {
+    if (!handset || !window.OrienV1?.openCrew || !$("lock-veil").hidden) return;
+    const signIn = () => { signinReturn = "crew"; resetSignin(); show("board-signin"); };
+    if (!board.me) return signIn();
+    const viewer = board.me.id;
+    const current = () => board.me?.id === viewer && $("lock-veil").hidden;
+    feel("selection");
+    OrienV1.openCrew({ viewer, invoke, current, signIn,
+      openChat(group) {
+        if (!current()) return;
+        const id = Number(group && typeof group === "object" ? group.id : group);
+        window.OrienV1?.closeCrew?.();
+        if (!Number.isFinite(id)) return openInbox();
+        // Back from the chat lands in Messages, as a group opened there does.
+        openGroup(id, "inbox");
+      } });
+  }
   function openVillage() {
     const signIn = () => { signinReturn = "village"; resetSignin(); show("board-signin"); };
     if (!board.me) return signIn();
@@ -23608,6 +23634,8 @@
         if (signinReturn === "village") { signinReturn = "swaps"; await loadBoard();
           if (handset) { await home(); if (board.me && !$("home").hidden) openVillage(); }
           else { await openInbox(); if (board.me && !$("inbox").hidden) openVillage(); } return; }
+        if (signinReturn === "crew") { signinReturn = "swaps"; await loadBoard();
+          await home(); if (board.me && !$("home").hidden) openCrew(); return; }
         if (signinReturn === "messages") { signinReturn = "swaps"; await loadBoard(); openInbox(); return; }
         if (signinReturn === "message-person") { signinReturn = "swaps"; await loadBoard(); const m = messageAfterSignin; messageAfterSignin = null; if (m) messagePerson(m.person, m.from); else openInbox(); return; }
         if (signinReturn === "listing") { signinReturn = "swaps"; await loadBoard(); if (market.listing) openListing(market.listing.id, market.from); return; }

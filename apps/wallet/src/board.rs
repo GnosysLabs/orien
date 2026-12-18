@@ -985,9 +985,23 @@ pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) ->
         || (number("/me/shop/gift/") && method == "GET")
         || (matches!(path, "/me/shop/buy" | "/me/shop/wear" | "/me/shop/orn") && method == "POST")
         || (number("/me/shop/orn/") && method == "POST");
+    // Crews, exactly the calls the desktop app makes. A search term comes
+    // URL-encoded; an invite code is 8 hex digits.
+    let term = |q: &str| q.len() <= 480 && q.bytes().all(|b| b.is_ascii_alphanumeric() || b"%-_.~+".contains(&b));
+    let invite = |code: &str| code.len() == 8 && code.bytes().all(|b| b.is_ascii_hexdigit());
+    let crew = match method {
+        "GET" => path == "/me/crew" || path == "/crews"
+            || path.strip_prefix("/crews?q=").is_some_and(term)
+            || path.strip_prefix("/crews/invite/").is_some_and(invite),
+        "POST" => matches!(path, "/crews" | "/crews/join" | "/me/crew/leave"),
+        "PUT" => path == "/me/crew" || number("/me/crew/members/"),
+        "DELETE" => number("/me/crew/members/"),
+        _ => false,
+    } && !path.contains("..");
     if ((path == "/me/referrals" || path == "/me/wheel") && matches!(method, "GET" | "POST"))
         || (path == "/me/rays" && method == "GET")
         || shop
+        || crew
         || pets
         || (path == "/me/wallet/sol-devnet" && method == "DELETE")
     {
