@@ -12,6 +12,7 @@
   import { lookOf } from '../looks/known.svelte.ts';
   import Picture from './Picture.svelte';
   import { haptic, phone } from '../../platform.ts';
+  import { lift, popup } from '../../components/popup.ts';
 
   let { active, draft = $bindable(), replyText, replyAuthor, viewer, client, picture, act, send, open, due }: {
     replyText?: string; replyAuthor?: Person;
@@ -185,6 +186,7 @@
   // iPhone: + opens a tray of tiles in place of the keyboard, as Messages
   // does; tapping + again, a tile or anywhere else closes it.
   let shell = $state<HTMLDivElement>();
+  let plusButton = $state<HTMLButtonElement>();
   function togglePlus() {
     plus = !plus;
     if (!phone) return;
@@ -200,6 +202,8 @@
     return () => window.removeEventListener('pointerdown', away, true);
   });
 </script>
+
+{#snippet wheel()}<svg viewBox="-52 -52 104 104"><circle r="49" fill="#2a1d06"/><circle r="45.5" fill="none" stroke="#f2c94c" stroke-width="7"/><path d="M0 0L0 -40A40 40 0 0 1 34.64 -20Z" fill="#f2c94c"/><path d="M0 0L34.64 -20A40 40 0 0 1 34.64 20Z" fill="#e8404a"/><path d="M0 0L34.64 20A40 40 0 0 1 0 40Z" fill="#4f8cff"/><path d="M0 0L0 40A40 40 0 0 1 -34.64 20Z" fill="#3fbf7f"/><path d="M0 0L-34.64 20A40 40 0 0 1 -34.64 -20Z" fill="#a66bff"/><path d="M0 0L-34.64 -20A40 40 0 0 1 0 -40Z" fill="#0d0904"/><circle r="40" fill="none" stroke="#f7d774" stroke-width="1.5"/><circle r="9" fill="#f2c94c" stroke="#7a4f0e" stroke-width="1.5"/></svg>{/snippet}
 
 <div class="composer" bind:this={shell}>
   {#if draft.issue}<p role="alert">{tr(draft.issue)}</p>{/if}
@@ -235,15 +239,22 @@
         <button onclick={() => tool('gift')}><span class="tile"><span class="packet" aria-hidden="true"></span></span>{t('Red envelope')}</button>
       {/if}
       {#if room}
-        <button class:due onclick={() => tool('wheel')}><span class="tile" aria-hidden="true"><svg viewBox="-52 -52 104 104"><circle r="49" fill="#2a1d06"/><circle r="45.5" fill="none" stroke="#f2c94c" stroke-width="7"/><path d="M0 0L0 -40A40 40 0 0 1 34.64 -20Z" fill="#f2c94c"/><path d="M0 0L34.64 -20A40 40 0 0 1 34.64 20Z" fill="#e8404a"/><path d="M0 0L34.64 20A40 40 0 0 1 0 40Z" fill="#4f8cff"/><path d="M0 0L0 40A40 40 0 0 1 -34.64 20Z" fill="#3fbf7f"/><path d="M0 0L-34.64 20A40 40 0 0 1 -34.64 -20Z" fill="#a66bff"/><path d="M0 0L-34.64 -20A40 40 0 0 1 0 -40Z" fill="#0d0904"/><circle r="40" fill="none" stroke="#f7d774" stroke-width="1.5"/><circle r="9" fill="#f2c94c" stroke="#7a4f0e" stroke-width="1.5"/></svg></span>{t('Lucky wheel')}</button>
+        <button class:due onclick={() => tool('wheel')}><span class="tile" aria-hidden="true">{@render wheel()}</span>{t('Lucky wheel')}</button>
       {/if}
     </div>
-  {:else if plus}
-    <div class="options">
-      <button class="action" onclick={() => file.click()}><Photo size={14}/>{t('Photos')}</button>
-      <button class="action" onclick={() => tool('gifs')}>GIF</button>
-      {#if room || active.chat.kind === 'direct'}<button class="action" onclick={() => tool('gift')}>{t('Red envelope')}</button>{/if}
-      {#if room}<button class="action" class:due onclick={() => tool('wheel')}>{t('Lucky wheel')}</button>{/if}
+  {:else if plus && plusButton}
+    <!-- Desktop: as in v1, + opens a small menu floating above it, each row
+         named on the left with its picture on the right. Nothing in the chat
+         moves, and a click anywhere else, Escape or + again closes it. -->
+    <div class="dropdown attach" role="menu" aria-label={t('More')} use:lift use:popup={{ trigger: plusButton, close: () => plus = false }}>
+      <button role="menuitem" onclick={() => { plus = false; file.click(); }}><span>{t('Photos')}</span><span class="glyph"><Photo size={16}/></span></button>
+      <button role="menuitem" onclick={() => tool('gifs')}><span>GIF</span><span class="glyph gif-mark" aria-hidden="true">GIF</span></button>
+      {#if room || active.chat.kind === 'direct'}
+        <button role="menuitem" onclick={() => tool('gift')}><span>{t('Red envelope')}</span><span class="glyph" aria-hidden="true"><span class="packet small"></span></span></button>
+      {/if}
+      {#if room}
+        <button role="menuitem" class:due onclick={() => tool('wheel')}><span>{t('Lucky wheel')}</span><span class="glyph" aria-hidden="true">{@render wheel()}</span></button>
+      {/if}
     </div>
   {/if}
   {#if mention && choices.length}
@@ -263,7 +274,7 @@
         <button class="icon plus" aria-label={t('Photos')} title={t('Photos')} disabled={draft.sending || picking}
           onclick={() => file.click()}><Photo size={phone ? 22 : 17}/></button>
       {:else}
-        <button class="icon plus" class:due class:open={plus} aria-label={t('More')} aria-expanded={plus} disabled={draft.sending || picking}
+        <button bind:this={plusButton} class="icon plus" class:due class:open={plus} aria-label={t('More')} aria-haspopup={phone ? undefined : 'menu'} aria-expanded={plus} disabled={draft.sending || picking}
           onclick={togglePlus}><Plus size={phone ? 22 : 17}/></button>
       {/if}
     {/if}
@@ -287,9 +298,30 @@
 <style>
   .composer { position: relative; }
   p { color: var(--quiet); font-size: 12px; margin-bottom: 8px; }
-  .editor, .options, .quote, .attachments, .mentions button { display: flex; align-items: center; gap: 7px; }
-  .options, .attachments { flex-wrap: wrap; padding-bottom: 9px; }
-  .due::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .editor, .quote, .attachments, .mentions button { display: flex; align-items: center; gap: 7px; }
+  .attachments { flex-wrap: wrap; padding-bottom: 9px; }
+  /* + turns into × while its menu (desktop) or tray (iPhone) is open, as in v1. */
+  .plus :global(svg) { transition: transform .2s ease; }
+  .plus.open :global(svg) { transform: rotate(45deg); }
+  .editor > .plus.open { color: var(--ink); background: var(--selected); }
+  /* Today's lucky wheel spin is waiting: a red dot on +, gone while it's open. */
+  .editor > .plus { position: relative; }
+  .editor > .plus.due::after { content: ''; position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%;
+    background: #e8404a; box-shadow: 0 0 0 2px var(--panel); }
+  .editor > .plus.open.due::after { display: none; }
+  /* Desktop: + opens a small menu, as in v1. Each row has its name on the
+     left and its picture on the right, with a hairline between rows. */
+  .attach { min-width: 210px; transform-origin: bottom left; animation: attach-in .16s cubic-bezier(.2, .9, .3, 1.2); }
+  @keyframes attach-in { from { opacity: 0; transform: scale(.92); } }
+  @media (prefers-reduced-motion: reduce) { .attach { animation: none; } }
+  .attach > button { position: relative; justify-content: space-between; }
+  .attach > button + button::before { content: ''; position: absolute; top: 0; left: 10px; right: 10px; height: 1px; background: var(--stroke); }
+  .attach > button:is(:hover, :focus-visible)::before, .attach > button:is(:hover, :focus-visible) + button::before { opacity: 0; }
+  .attach .due > span:first-child::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 8px; vertical-align: 2px;
+    border-radius: 50%; background: #e8404a; }
+  .glyph { display: grid; place-items: center; flex: none; width: 18px; height: 18px; color: var(--dim); }
+  .glyph svg { width: 18px; height: 18px; }
+  .gif-mark { font-size: 9.5px; font-weight: 800; letter-spacing: .02em; }
   .attachments button { position: relative; width: 68px; height: 60px; border-radius: 8px; overflow: hidden; }
   img { width: 100%; height: 100%; object-fit: cover; }
   .attachments :global(svg) { position: absolute; top: 2px; right: 2px; color: white; background: #161718bb; border-radius: 50%; }
@@ -320,11 +352,6 @@
   :global(.phone) .editor { padding: 4px 5px 4px 2px; border-radius: 22px; }
   :global(.phone) .editor textarea { padding: 10px 0; }
   :global(.phone) .send { width: 34px; height: 34px; margin: 0 0 5px; }
-  :global(.phone) .options { gap: 8px; }
-  /* iPhone: + turns into × while the tray is open. */
-  :global(.phone) .plus :global(svg) { transition: transform .2s ease; }
-  :global(.phone) .plus.open :global(svg) { transform: rotate(45deg); }
-  :global(.phone) .plus.open.due::after { display: none; }
   :global(.phone) .editor > .plus { background: none; }
   /* The tray: one row of tiles with their names, edge to edge above the box. */
   .tray { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 4px 0 14px; }
@@ -337,6 +364,8 @@
   .gif { font-size: .9375rem; font-weight: 750; letter-spacing: .02em; }
   .packet { width: 26px; height: 32px; border-radius: 4px; box-shadow: 0 2px 6px #0005;
     background: radial-gradient(circle at 50% 42%, #ffdb87 4px, #c9952f 4.5px, transparent 5px), linear-gradient(170deg, #eb4635 38%, #b50f21 39%); }
+  .packet.small { width: 14px; height: 18px; border-radius: 2.5px; box-shadow: 0 1px 2px #0004;
+    background: radial-gradient(circle at 50% 42%, #ffdb87 2.2px, #c9952f 2.6px, transparent 3px), linear-gradient(170deg, #eb4635 38%, #b50f21 39%); }
   .tray .due::after { content: ''; position: absolute; top: 2px; left: calc(50% + 22px); width: 10px; height: 10px; border-radius: 50%;
     background: #ff3b30; box-shadow: 0 0 0 2px var(--background); }
 </style>
