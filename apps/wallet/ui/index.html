@@ -4050,7 +4050,8 @@
   .dm-sticker .v1-sticker { margin-top: 2px; }
   .rm-sticker { margin-top: 4px; width: fit-content; }
   /* A message on its way: dimmed, no tools, how it's going under it. */
-  .pend :is(.dm-line, .rm-face, .rm-head, .rm-at, .rm-quote, .rm-body, .rm-sticker, .cm-media) { opacity: .6; }
+  /* On its way it looks sent already, in place; only one that didn't go is dimmed. */
+  .pend.failed :is(.dm-line, .rm-face, .rm-head, .rm-at, .rm-quote, .rm-body, .rm-sticker, .cm-media) { opacity: .6; }
   .pend .rm-tools { display: none !important; }
   .pend-sticker { display: block; width: 120px; height: 120px; border-radius: 24px; background: rgba(var(--tint), .06); }
   .pend-note { display: flex; gap: 10px; align-items: center; margin-top: 3px; padding: 0 4px; font-size: 11.5px; color: var(--faint); }
@@ -20052,8 +20053,8 @@
       }
     } finally { if (note.hasAttribute("data-stays")) { note.removeAttribute("data-stays"); note.hidden = true; } }
   }
-  // A message on its way shows at once in its chat, dimmed, saying
-  // Sending…, until the server's copy (by the id it answered with) comes
+  // A message on its way shows at once in its chat, as it will stay (and
+  // says Sending… only after a couple of seconds), until the server's copy (by the id it answered with) comes
   // with the next look. One that fails stays, to try again or remove. Each
   // chat sends one at a time, in the order they were written. `scope`: the
   // chat ("room", "g3", "c12", or "n:…" for a conversation the first message
@@ -20076,7 +20077,10 @@
   }
   function pendRun(p) {
     p.failed = false;
+    p.slow = false;
     p.after = null;
+    // Sending… shows only when it takes a while.
+    setTimeout(() => { if (p.id == null && !p.failed && pend.list.includes(p)) { p.slow = true; pendShow(p.scope); } }, 2000);
     p.line.at = (p.line.at || Promise.resolve()).catch(() => {}).then(() => p.post(p).then(() => {
       // An older server gives no id: the look shows it, so it goes.
       if (p.id == null) Promise.resolve(p.after).catch(() => {}).finally(() => pendDrop(p));
@@ -20160,9 +20164,9 @@
   function pendNote(p) {
     return p.failed
       ? `<div class="pend-note bad"><span>${esc(say("Not sent"))}</span><button type="button" data-pend-retry="${p.n}">${esc(say("Try again"))}</button><button type="button" data-pend-drop="${p.n}">${esc(say("Remove"))}</button></div>`
-      : `<div class="pend-note">${esc(say("Sending…"))}</div>`;
+      : p.slow && p.id == null ? `<div class="pend-note">${esc(say("Sending…"))}</div>` : "";
   }
-  // Wraps a drawn row: dimmed, without its tools.
+  // Wraps a drawn row: without its tools (and dimmed, once it failed).
   const pendRow = (p, html) => html.replace(/class="(rm-msg|dm-msg)/, `class="$1 pend${p.failed ? " failed" : ""}`);
   // A message on its way does nothing when tapped; one that failed can be
   // sent again (the same message, so it's posted once at most) or removed.

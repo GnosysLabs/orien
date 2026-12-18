@@ -393,5 +393,6 @@ test('a sent draft becomes the messages it shows as, in order', () => {
   assert.equal(shown.id, room[0]!.local);
   assert.equal(shown.mine, true);
   assert.equal(shown.pictures?.[0]?.name, 'data:image/png;base64,AA');
+  assert.equal(shown.pictures?.[0]?.width, undefined);
   assert.ok(rewordable('moderated') && rewordable('recovery') && !rewordable('unconfirmed'));
 });
