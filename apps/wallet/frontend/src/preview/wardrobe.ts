@@ -17,3 +17,9 @@ export function dressSample(slot: string, id: string | null) {
 /** The send effects rowan keeps. Bought in the sample shop and checked by
  *  the sample chats, which send only an owned one, as the Market does. */
 export const sampleEffects = new Set(['send-confetti']);
+
+/** The Orien sticker pack, shared by the sample shop and chats: rowan owns it,
+ *  unless ?stickers=none shows the picker and shop before it's bought. */
+export const stickerPack = {
+  owned: typeof location === 'undefined' || new URLSearchParams(location.search).get('stickers') !== 'none',
+};

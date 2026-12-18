@@ -17,6 +17,7 @@ import WalletConnect from '../features/walletconnect/WalletConnect.svelte';
 import V1Portfolio from './V1Portfolio.svelte';
 import type { ComponentProps } from 'svelte';
 import { packs } from '../preferences.svelte.ts';
+import type { Label } from '../labels.ts';
 import V1Nexus from './V1Nexus.svelte';
 import V1Crew from './V1Crew.svelte';
 import V1CrewInvite from './V1CrewInvite.svelte';
@@ -24,6 +25,11 @@ import { crewNotice, crewWin } from '../features/crew/notices.ts';
 import { inviteCode } from '../features/crew/crew.ts';
 import V1World from './V1World.svelte';
 import V1Shop from './V1Shop.svelte';
+import V1Stickers from './V1Stickers.svelte';
+import Sticker from '../features/pets/Sticker.svelte';
+import { MOOD_NAME, type StickerMood } from '../features/pets/stickers';
+import { outfitOf } from '../features/pets/outfits';
+import { forgetStickerShop, knownSticker } from './stickers';
 import Hosted from './Hosted.svelte';
 import Orien from '../features/pets/Orien.svelte';
 import PetAvatar from '../features/pets/PetAvatar.svelte';
@@ -74,6 +80,7 @@ export function openPortfolio(options: Omit<ComponentProps<typeof V1Portfolio>, 
  *  its tabs by label, e.g. 'Send effects'. */
 export function openShop(options: { pet?: { changed: (readThrough?: number) => void }; gift?: Person; language?: string; startTab?: string; onClose?: (worn: Look | null) => void } = {}) {
   if (shop) return;
+  closeStickers();
   const host = document.createElement('div');
   host.className = 'orien v1-addon-host';
   host.setAttribute('data-no-i18n', '');
@@ -83,6 +90,8 @@ export function openShop(options: { pet?: { changed: (readThrough?: number) => v
     unmount(shop.app);
     shop.host.remove();
     shop = undefined;
+    // The sticker pack, or the Orien and what it wears, may have changed there.
+    forgetStickerShop();
     options.onClose?.(worn);
   };
   const app = mount(V1Shop, {
@@ -192,6 +201,7 @@ export function openWorld(options: Omit<ComponentProps<typeof V1World>, 'languag
 }
 export function back() {
   if (wc?.back()) return true;
+  if (stickers) { closeStickers(); return true; }
   if (village) {
     const veil = village.host.querySelector<HTMLButtonElement>('.layer .veil');
     if (veil) veil.click(); else village.app.back();
@@ -227,7 +237,47 @@ export function closeShop() {
   unmount(shop.app);
   shop.host.remove();
   shop = undefined;
+  forgetStickerShop();
 }
+
+let stickers: { host: HTMLElement; app: ReturnType<typeof mount> } | undefined;
+export function closeStickers() {
+  if (!stickers) return;
+  const { host, app } = stickers;
+  stickers = undefined;
+  void unmount(app);
+  host.remove();
+}
+/** The sticker picker over a 1.x chat (V1Stickers): OrienV1.openStickers({
+ *  viewer, invoke, pet, reply, pick, shop, adopt }). `pick` sends the mood;
+ *  the sheet closes itself after a pick, a tap beside it, ✕ or Escape. */
+export function openStickers(options: Omit<ComponentProps<typeof V1Stickers>, 'language' | 'close'>) {
+  if (stickers || shop || nexus || village || crew || portfolio) return;
+  const host = document.createElement('div');
+  host.className = 'orien v1-addon-host';
+  host.setAttribute('data-no-i18n', '');
+  document.body.appendChild(host);
+  const self = { host, app: undefined as unknown as ReturnType<typeof mount> };
+  const close = () => { if (stickers === self) closeStickers(); };
+  self.app = mount(V1Stickers, { target: host, props: { ...options, language: language(), close } });
+  stickers = self;
+}
+export { forgetStickerShop };
+
+/** An Orien sticker on a 1.x chat message, `size` pixels square: a
+ *  placeholder that hydrate() draws it into (Sticker.svelte, which moves it).
+ *  The same sticker always gives the same HTML, so a repaint of the chat
+ *  keeps the one showing. Empty for a sticker this app can't draw: the
+ *  message's words show then. */
+export function stickerHtml(value: unknown, size = 120) {
+  const sticker = knownSticker(value);
+  if (!sticker) return '';
+  const data = JSON.stringify({ mood: sticker.mood, seed: Number(sticker.seed), stage: sticker.stage ?? null, outfit: sticker.outfit ?? null });
+  const attr = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return `<span class="v1-sticker" data-v1-sticker="${attr(data)}" data-size="${size}" style="width:${size}px;height:${size}px"></span>`;
+}
+/** Whether a message's sticker is one this app draws. */
+export const isSticker = (value: unknown) => !!knownSticker(value);
 
 /** A name painted with its shop colour/font/size, as an HTML string. Once
  *  on the page, hydrate() makes it shrink to fit rather than be cut off. */
@@ -311,6 +361,17 @@ export function hydrate(root: ParentNode = document) {
   for (const el of root.querySelectorAll<HTMLElement>('[data-v1-rain]:not([data-v1-mounted])')) {
     el.dataset.v1Mounted = '1';
     place(el, Rain, { cell: 11, under: true });
+  }
+  for (const el of root.querySelectorAll<HTMLElement>('[data-v1-sticker]:not([data-v1-mounted])')) {
+    el.dataset.v1Mounted = '1';
+    let sticker;
+    try { sticker = knownSticker(JSON.parse(el.dataset.v1Sticker || '')); } catch { /* Not one to draw. */ }
+    if (!sticker) continue;
+    const mood: StickerMood = sticker.mood;
+    place(el, Sticker, {
+      seed: Number(sticker.seed), mood, stage: sticker.stage, outfit: outfitOf(sticker.outfit as Record<string, string | null> | null),
+      size: Number(el.dataset.size) || 120, label: packs[language()]?.labels[MOOD_NAME[mood] as Label] ?? MOOD_NAME[mood],
+    });
   }
 }
 

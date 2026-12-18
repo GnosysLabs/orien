@@ -28,3 +28,7 @@
 .rm-body.look-bubble > :not(.v1-rain) { position: relative; z-index: 1; }
 /* The shop's own dialog uses 2.0's names for the old app's colours. */
 .v1-addon-host { position: relative; z-index: 10000; }
+
+/* An Orien sticker in a 1.x chat (stickerHtml): its size is kept before
+   hydrate() draws it, so the chat doesn't jump. */
+.v1-sticker { display: block; flex: none; max-width: 100%; line-height: 0; }

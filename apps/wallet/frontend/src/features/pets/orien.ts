@@ -3,7 +3,9 @@
 // it. Never reorder or change the draws below: that would change how every
 // Orien already hatched looks. What it wears (outfits.ts) is drawn over it.
 
-import { dress, type Outfit } from './outfits.ts';
+import { dress, PIECES, type Outfit } from './outfits.ts';
+import { cutOut, express, REACH } from './expressions.ts';
+import type { StickerMood } from './stickers.ts';
 
 /** Its level by days fed: Visitor, Local at 7, Regular at 30, Legend at 100. */
 export type Stage = 'Visitor' | 'Local' | 'Regular' | 'Legend';
@@ -209,8 +211,10 @@ export function face(mood: Mood | undefined) {
  * shadow. `close` draws only the head and body filling the frame, for small
  * faces in lists and beside messages. `portrait` frames the full creature
  * and its outfit at any level, including the tail, shadow and motion.
+ * `expression` draws it as a sticker (stickers.ts): framed like a portrait
+ * with room for the mood's props, on no glow, cut out with a white edge.
  */
-export function drawOrien(seed: number, options: { stage?: Stage; mood?: Mood; eat?: boolean; close?: boolean; portrait?: boolean; still?: boolean; outfit?: Outfit | null } = {}) {
+export function drawOrien(seed: number, options: { stage?: Stage; mood?: Mood; eat?: boolean; close?: boolean; portrait?: boolean; still?: boolean; outfit?: Outfit | null; expression?: StickerMood } = {}) {
   const T = looks(seed), id = 'orien' + (++ids), stage = level(options.stage ?? 'Regular'), mood = face(options.mood);
   const close = !!options.close, k = close || options.portrait ? 1 : SCALE[stage] ?? 1;
   const [rx, ry, tk] = DIM[T.shape]!, cx = 100, cy = 186 - ry, ty = cy - ry * tk, fy = T.shape === 'bun' ? cy - 2 : cy - 6;
@@ -231,31 +235,44 @@ export function drawOrien(seed: number, options: { stage?: Stage; mood?: Mood; e
   const dk = mix(b, '#000000', .2);
   const zz = !close && mood === 'asleep' ? [0, 1, 2].map(i => `<text class="zz" x="${cx + 34}" y="${ty + 6}" font-size="${14 + i * 3}" font-weight="700" fill="#cfd0ff">z</text>`).join('') : '';
   const radiant = !close && stage === 'Legend' ? [[-86, -20], [80, -60], [90, 30], [-60, -80]].map(([x, y], i) => `<path class="tw" style="animation-delay:${i * .45}s" d="${star4(cx + x!, cy + y!, 6)}" fill="#fff"/>`).join('') : '';
-  const limbs = [-1, 1].map(s => `<ellipse cx="${cx + s * 22}" cy="${cy + ry - 3}" rx="13" ry="8" fill="${dk}"/><ellipse cx="${cx + s * (rx - 3)}" cy="${cy + 12}" rx="9" ry="13" transform="rotate(${s * -24} ${cx + s * (rx - 3)} ${cy + 12})" fill="${dk}"/>`).join('');
-  const cheeks = [-1, 1].map(s => `<ellipse cx="${cx + s * 33}" cy="${fy + 10}" rx="8" ry="5" fill="#ff7fa6" opacity=".42"/>`).join('');
+  const span = spanOf(T.shape, cx, cy, rx, ry);
   const wear = dress(options.outfit, { cx, cy, rx, ry, ty, fy, gl: pal.g, a: pal.a, eyes: T.eyes, little: G.little, id,
-    span: spanOf(T.shape, cx, cy, rx, ry), still: !!options.still });
+    span, still: !!options.still });
+  // A sticker's face and props, for its mood. A face piece stays on.
+  const masked = !!options.outfit?.face && PIECES[options.outfit.face]?.slot === 'face';
+  const ex = options.expression && !close ? express(options.expression, { cx, cy, rx, ry, ty, fy, b, a: pal.a, gl: pal.g, eyes: T.eyes,
+    little: G.little, masked, id, span, still: !!options.still }) : null;
+  const limbs = [-1, 1].map(s => `<ellipse cx="${cx + s * 22}" cy="${cy + ry - 3}" rx="13" ry="8" fill="${dk}"/>` + (ex?.arm && s < 0 ? ex.arm
+    : `<ellipse cx="${cx + s * (rx - 3)}" cy="${cy + 12}" rx="9" ry="13" transform="rotate(${s * -24} ${cx + s * (rx - 3)} ${cy + 12})" fill="${dk}"/>`)).join('');
+  const cheeks = [-1, 1].map(s => `<ellipse cx="${cx + s * 33}" cy="${fy + 10}" rx="8" ry="5" fill="#ff7fa6" opacity=".42"/>`).join('');
   // Center the pet horizontally. Fit the tallest accessory and widest
   // animation at rest so the frame never shifts as the pet moves.
   let view = '0 0 200 210';
-  if (close || options.portrait) {
+  if (close || options.portrait || ex) {
     let top = Math.min(ty - 26, wear.top - 3), radius = Math.max(rx + 20, wear.radius);
     if (!close) {
       const ears = T.ears === 'bunny' ? 46 : T.ears === 'antenna' ? 36 : 30;
       const tail = T.tail === 'comet' ? rx * .82 + 66 : T.tail === 'none' ? 0 : 96;
       radius = Math.max(radius, tail, radiant ? 96 : 0);
       top = Math.min(top, ty - ears, radiant ? cy - 86 : Infinity, zz ? ty - 44 : Infinity) - 6;
+      // Every mood's props, the white edge and the motion fit in a sticker,
+      // and a wisp or leaf as far as it reaches on the widest bodies.
+      if (ex) {
+        radius = Math.max(radius, REACH.side, T.tail === 'wisp' || T.tail === 'leaf' ? rx * .82 + 46 : 0) + 7;
+        top = Math.min(top, ty - REACH.top - 6) - 10;
+      }
     }
     const bottom = close ? cy + ry + 8 : 201; // include the ground shadow in portraits
     const side = Math.max(2 * radius, bottom - top);
     view = `${f1(cx - side / 2)} ${f1((top + bottom - side) / 2)} ${f1(side)} ${f1(side)}`;
   }
-  return `<svg class="pet ${stage} ${mood}${options.eat ? ' eat' : ''}" viewBox="${view}" aria-hidden="true"><defs>${defs}${wear.defs}</defs>`
+  const scene = `<g class="bod${ex ? ex.motion : ''}">${wear.back}${close ? '' : tailOf(T, G, 'back')}${earsOf(T, G)}${limbs}<path d="${body}" fill="url(#${id}b)"/>`
+    + `<g clip-path="url(#${id}k)">${cosmic}${markOf(T, G)}<ellipse cx="${cx + rx * .3}" cy="${cy + ry * .75}" rx="${rx * .9}" ry="${ry * .45}" fill="#000" opacity=".12"/><ellipse cx="${cx - rx * .35}" cy="${cy - ry * .55}" rx="${rx * .28}" ry="${ry * .16}" fill="#fff" opacity=".3" transform="rotate(-25 ${cx - rx * .35} ${cy - ry * .55})"/>${ex ? ex.skin : ''}</g>`
+    + `${ex ? ex.cheeks : cheeks}${ex ? ex.eyes : eyeSet(T, G, mood)}${ex ? ex.mouth : mouthOf(T, G, mood, !!options.eat)}${close ? '' : tailOf(T, G, 'front')}${wear.front}${ex ? ex.front : ''}${zz}</g>${wear.over}${radiant}${ex ? ex.over : ''}`;
+  return `<svg class="pet ${stage} ${mood}${options.eat ? ' eat' : ''}${ex ? ' mood-' + options.expression : ''}" viewBox="${view}" aria-hidden="true"><defs>${defs}${wear.defs}${ex ? ex.defs : ''}</defs>`
     + `<g transform="translate(100 196) scale(${k}) translate(-100 -196)">`
-    + (close ? '' : `<ellipse class="glow" cx="${cx}" cy="${cy}" rx="98" ry="92" fill="url(#${id}g)"/><ellipse cx="${cx}" cy="194" rx="${rx * .85}" ry="7" fill="#000" opacity=".4"/>`)
-    + `<g class="bod">${wear.back}${close ? '' : tailOf(T, G, 'back')}${earsOf(T, G)}${limbs}<path d="${body}" fill="url(#${id}b)"/>`
-    + `<g clip-path="url(#${id}k)">${cosmic}${markOf(T, G)}<ellipse cx="${cx + rx * .3}" cy="${cy + ry * .75}" rx="${rx * .9}" ry="${ry * .45}" fill="#000" opacity=".12"/><ellipse cx="${cx - rx * .35}" cy="${cy - ry * .55}" rx="${rx * .28}" ry="${ry * .16}" fill="#fff" opacity=".3" transform="rotate(-25 ${cx - rx * .35} ${cy - ry * .55})"/></g>`
-    + `${cheeks}${eyeSet(T, G, mood)}${mouthOf(T, G, mood, !!options.eat)}${close ? '' : tailOf(T, G, 'front')}${wear.front}${zz}</g>${wear.over}${radiant}</g></svg>`;
+    + (close ? '' : `${ex ? '' : `<ellipse class="glow" cx="${cx}" cy="${cy}" rx="98" ry="92" fill="url(#${id}g)"/>`}<ellipse cx="${cx}" cy="194" rx="${rx * .85}" ry="7" fill="#000" opacity="${ex ? '.22' : '.4'}"/>`)
+    + `${ex ? cutOut(scene) : ''}${scene}</g></svg>`;
 }
 
 /** Half the body's width at height y, from its outline: for outfits to fit. */

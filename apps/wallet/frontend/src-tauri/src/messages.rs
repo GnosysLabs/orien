@@ -529,6 +529,10 @@ fn shop_refusal(reason: &str) -> Option<&'static str> {
         "pay-wallet"
     } else if reason.contains("already used for another order") {
         "order-used"
+    } else if reason.contains("sticker pack in the Rays shop") {
+        "sticker-pack"
+    } else if reason.contains("sticker isn't in the pack") || reason.contains("Stickers can't be edited") {
+        "invalid"
     } else {
         return None;
     })
@@ -735,6 +739,9 @@ fn guard_words(body: &str) -> Result<()> {
 /// How long a message is sent again by itself while it can't get through.
 const RETRY_FOR: Duration = Duration::from_secs(5 * 60);
 
+/// The moods of the Orien sticker pack, as the Market knows them.
+const STICKERS: [&str; 8] = ["happy", "love", "haha", "sad", "angry", "wow", "sleepy", "cool"];
+
 /// A fresh id for one message, so the Market can tell a resend from a new message.
 fn message_id() -> String {
     format!("{:016x}{:016x}", getrandom::u64().unwrap_or_default(), getrandom::u64().unwrap_or_default())
@@ -752,6 +759,7 @@ pub async fn send_text(
     pictures: Option<Vec<String>>,
     shout: Option<bool>,
     effect: Option<String>,
+    sticker: Option<String>,
 ) -> Result<Value> {
     tauri::async_runtime::spawn_blocking(move || {
         check_session(app.clone(), generation)?;
@@ -772,7 +780,13 @@ pub async fn send_text(
         {
             return Err("invalid");
         }
-        if !media || !body.is_empty() {
+        // A sticker of one's own Orien goes on its own: one of the pack's
+        // moods, with no words, photos or GIF beside it.
+        if let Some(mood) = &sticker {
+            if !STICKERS.contains(&mood.as_str()) || media || !body.is_empty() {
+                return Err("invalid");
+            }
+        } else if !media || !body.is_empty() {
             validate(&chat, body)?;
         }
         let network = Network::new(&app)?;
@@ -798,6 +812,9 @@ pub async fn send_text(
         }
         if let Some(effect) = &effect {
             message["effect"] = json!(effect);
+        }
+        if let Some(sticker) = &sticker {
+            message["sticker"] = json!(sticker);
         }
         let started = std::time::Instant::now();
         let mut wait = Duration::from_secs(2);
@@ -1069,6 +1086,14 @@ mod tests {
         assert_eq!(
             shop_refusal("you can't send gifts to this person"),
             Some("no-gifts")
+        );
+        assert_eq!(
+            shop_refusal("Get the Orien sticker pack in the Rays shop first."),
+            Some("sticker-pack")
+        );
+        assert_eq!(
+            pet_refusal("Adopt an Orien first: the stickers are of your own Orien."),
+            Some("pet-none")
         );
         assert_eq!(shop_refusal("listing is blocked"), None);
     }

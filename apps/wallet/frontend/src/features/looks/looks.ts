@@ -23,6 +23,8 @@ export type Item = {
   send?: SendEffect;
   /** A lucky wheel or red envelope skin: its paint in skins.ts, by this key. */
   skin?: string;
+  /** A sticker pack: whose stickers it unlocks (pets/stickers.ts). Kept for good and sent in chats, never worn. */
+  stickers?: 'orien';
 };
 
 const solid = (key: string, label: string, color: string): Item =>
@@ -207,6 +209,7 @@ export const items: Item[] = [
   wheel('neon', 'Neon', 'Glow', 300), wheel('chrome', 'Chrome', 'Metal', 400), wheel('galaxy', 'Galaxy', 'Legendary', 500),
   envelope('jade', 'Jade', 'Colour', 200), envelope('midnight', 'Midnight', 'Colour', 200), envelope('sakura', 'Sakura', 'Colour', 250),
   envelope('aurora', 'Aurora', 'Glow', 300), envelope('gold', 'Gold foil', 'Metal', 400), envelope('galaxy', 'Galaxy', 'Legendary', 500),
+  { id: 'stickers-orien', slot: 'stickers', label: 'Orien sticker pack', group: 'Sticker packs', price: 300, stickers: 'orien' },
 ];
 export const byId = new Map(items.map(item => [item.id, item]));
 /** The shop's tabs: names gather colour, font and size. */
@@ -216,15 +219,18 @@ export const tabs: { label: string; slots: Slot[] }[] = [
   { label: 'Send effects', slots: ['send'] },
   { label: 'Outfits', slots: ['hat', 'face', 'neck', 'back', 'aura'] },
   { label: 'Skins', slots: ['wheel', 'envelope'] },
+  { label: 'Stickers', slots: ['stickers'] },
 ];
 export const slots: Slot[] = tabs.flatMap(tab => tab.slots);
 export const slotName: Record<Slot, string> = {
   name: 'Name colour', font: 'Name font', size: 'Name size', frame: 'Frame', bubble: 'Bubble', emblem: 'Emblem', effect: 'Profile effect',
   send: 'Send effect', hat: 'Hat', face: 'Face', neck: 'Neck', back: 'Back', aura: 'Aura',
-  wheel: 'Lucky wheel', envelope: 'Red envelope',
+  wheel: 'Lucky wheel', envelope: 'Red envelope', stickers: 'Stickers',
 };
-/** Send effects are kept, not worn: nothing is put on or taken off in their slot. */
-export const kept = (slot: Slot) => slot === 'send';
+/** Send effects and sticker packs are kept, not worn: nothing is put on or taken off in their slot. */
+export const kept = (slot: Slot) => slot === 'send' || slot === 'stickers';
+/** Whether what sells in a slot is worn: never tried on, put on or taken off when it isn't. */
+export const wearable = (slot: Slot) => !kept(slot);
 /** Every word above that people read. Each language pack has them all
  *  (src/locales/looks); the shop shows them through display().lookName. */
 export const lookWords = [...new Set([
@@ -308,9 +314,10 @@ export const sendItems = items.filter(item => item.slot === 'send');
 export const wheelOf = (look?: Look | null) => known(look?.wheel, 'wheel');
 export const envelopeOf = (look?: Look | null) => known(look?.envelope, 'envelope');
 
-/** One look over another: `on` wins where it says anything, null takes a slot off. */
+/** One look over another: `on` wins where it says anything, null takes a slot off.
+ *  Only what is worn: a sticker pack never goes on. */
 export function wear(base: Look | null | undefined, on: Partial<Record<Slot, string | null>>): Look {
   const look: Look = { ...(base ?? {}) };
-  for (const [slot, id] of Object.entries(on) as [Slot, string | null | undefined][]) if (id !== undefined) look[slot] = id;
+  for (const [slot, id] of Object.entries(on) as [Slot, string | null | undefined][]) if (id !== undefined && wearable(slot)) look[slot] = id;
   return look;
 }

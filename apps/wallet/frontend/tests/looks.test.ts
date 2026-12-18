@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { bubbleOf, byId, effectOf, emblemOf, envelopeOf, frameOf, items, kept, paintName, sendItems, sendOf, slots, tabs, wear, wheelOf } from '../src/features/looks/looks.ts';
+import { bubbleOf, byId, effectOf, emblemOf, envelopeOf, frameOf, items, kept, paintName, sendItems, sendOf, slots, tabs, wear, wearable, wheelOf } from '../src/features/looks/looks.ts';
 import { sendEffectOf, sendEffects } from '../src/features/looks/sendEffects.ts';
 import { CLASSIC_WHEEL, envelopeLook, envelopeSkins, miniWheel, slice, wheelSkin, wheelSkins } from '../src/features/looks/skins.ts';
 
@@ -36,7 +36,8 @@ test('every slot has a tab, art, and items priced the same within a group where 
   for (const item of items) {
     const drawn = { name: item.color ?? item.gradient, font: item.font, size: item.scale, frame: item.art, bubble: item.art, emblem: item.glyph, effect: item.effect,
       hat: item.outfit, face: item.outfit, neck: item.outfit, back: item.outfit, aura: item.outfit, send: item.send,
-      wheel: item.skin && wheelSkins[item.skin]?.key, envelope: item.skin && envelopeSkins[item.skin]?.key }[item.slot];
+      wheel: item.skin && wheelSkins[item.skin]?.key, envelope: item.skin && envelopeSkins[item.skin]?.key,
+      stickers: item.stickers }[item.slot];
     assert.ok(drawn, item.id + ' has nothing to draw');
   }
   // Fonts point at a face that looks.css declares.
@@ -89,6 +90,15 @@ test('trying on lays items over what is worn, and null takes one off', () => {
   assert.deepEqual(wear(worn, { frame: 'frame-eclipse', bubble: 'bubble-halo' }), { name: 'name-mint', frame: 'frame-eclipse', bubble: 'bubble-halo' });
   assert.deepEqual(wear(worn, { name: null }), { name: null, frame: 'frame-iris' });
   assert.deepEqual(wear(null, {}), {});
+});
+
+test('a sticker pack sells in its own tab and is never worn', () => {
+  assert.equal(byId.get('stickers-orien')?.slot, 'stickers');
+  assert.equal(byId.get('stickers-orien')?.stickers, 'orien');
+  assert.deepEqual(tabs.find(t => t.slots.includes('stickers'))?.slots, ['stickers']);
+  assert.equal(wearable('stickers'), false);
+  assert.ok(slots.filter(s => s !== 'stickers' && s !== 'send').every(wearable));
+  assert.deepEqual(wear({ name: 'name-mint' }, { stickers: 'stickers-orien', frame: 'frame-iris' }), { name: 'name-mint', frame: 'frame-iris' });
 });
 
 // Just enough of an element for paintName: classes, inline style and data-*.

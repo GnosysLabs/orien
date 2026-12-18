@@ -55,6 +55,7 @@ pub mod shout;
 pub mod screen;
 pub mod social;
 pub mod spotlight;
+pub mod stickers;
 pub mod translate;
 pub mod groups;
 pub mod once;

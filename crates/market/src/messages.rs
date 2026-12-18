@@ -2,6 +2,7 @@
 //! (one buyer and one listing) or direct (two people, no listing; one per
 //! pair, stored with the lower account id as `buyer`).
 
+use crate::stickers::Spot;
 use crate::store::{Store, clean_text, now};
 use crate::supers::{Place, Reacted};
 use anyhow::{Result, bail};
@@ -64,6 +65,12 @@ pub struct Message {
     /// "send-confetti"), played for everyone as the message lands.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub effect: Option<String>,
+    /// A sticker of the sender's own Orien (stickers.rs): its pack, mood,
+    /// and the Orien's seed, level and outfit when it was sent. The message
+    /// is an ordinary text one whose words say what it is, so older apps
+    /// and previews still read sensibly.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sticker: Option<serde_json::Value>,
 }
 
 /// What kind of message, with its amount.
@@ -387,6 +394,20 @@ impl Store {
         Ok((message, notice))
     }
 
+    /// Sends the sticker `mood` of `sender`'s own Orien, as a text message of
+    /// its words with the sticker kept beside it (stickers.rs). The same
+    /// checks hold as for words; the words are always the same, so there is
+    /// nothing to screen.
+    pub fn send_sticker(&self, conversation: i64, sender: i64, mood: &str, reply_to: Option<i64>) -> Result<(Message, Option<Notice>)> {
+        let sticker = self.sticker_check(sender, mood)?;
+        self.check_reply(conversation, sender, reply_to)?;
+        let (mut message, notice) = self.post_message(conversation, sender, &sticker.words(), Kind::Text, None)?;
+        self.keep_reply(&mut message, reply_to)?;
+        self.sticker_keep(Spot::Dm, message.id, &sticker)?;
+        message.sticker = Some(sticker.json());
+        Ok((message, notice))
+    }
+
     /// Adds a GIF picked in KLIPY's search, on its own, as a message.
     pub fn send_gif(
         &self,
@@ -496,6 +517,9 @@ impl Store {
         if self.own_message(conversation, sender, message)? != "text" {
             bail!("only words can be edited");
         }
+        if self.is_sticker(Spot::Dm, message)? {
+            bail!(crate::stickers::NO_EDIT);
+        }
         Ok(body)
     }
 
@@ -523,7 +547,7 @@ impl Store {
         for table in ["message_gifs", "message_pictures", "message_reactions", "message_links"] {
             self.db.execute(&format!("DELETE FROM {table} WHERE message = ?1"), [message])?;
         }
-        Ok(())
+        self.sticker_drop(Spot::Dm, message)
     }
 
     /// One message whole, as `viewer` sees it.
@@ -539,6 +563,9 @@ impl Store {
         m.reactions = self.message_reactions(m.id, viewer)?;
         m.gif = self.message_gif(m.id)?;
         m.pictures = self.message_pictures(m.id)?;
+        if m.kind == "text" {
+            m.sticker = self.sticker_of(Spot::Dm, m.id)?;
+        }
         Ok(m)
     }
 
@@ -560,6 +587,7 @@ impl Store {
             pictures: Vec::new(),
             edited: (edited > 0).then_some(edited as u64),
             effect: row.get(8)?,
+            sticker: None,
         })
     }
 
@@ -788,6 +816,7 @@ impl Store {
             pictures: Vec::new(),
             edited: None,
             effect: effect.map(String::from),
+            sticker: None,
         };
         Ok((message, notice))
     }
@@ -834,6 +863,9 @@ impl Store {
         for message in messages.iter_mut().filter(|m| m.kind == "photo") {
             message.pictures = self.message_pictures(message.id)?;
         }
+        for message in messages.iter_mut().filter(|m| m.kind == "text") {
+            message.sticker = self.sticker_of(Spot::Dm, message.id)?;
+        }
         let last = messages.last().map_or(0, |m| m.id);
         if mark {
             let (read, told) = if account == buyer { ("buyer_read", "buyer_told") } else { ("seller_read", "seller_told") };
@@ -877,6 +909,10 @@ impl Store {
         let mut conversations = self.conversation_rows(account)?;
         for conversation in &mut conversations {
             conversation.with_look = self.look(conversation.with)?;
+            // The last message's sticker, for a list that draws it.
+            if let Some(last) = conversation.last.as_mut().filter(|m| m.kind == "text") {
+                last.sticker = self.sticker_of(Spot::Dm, last.id)?;
+            }
         }
         Ok(conversations)
     }
@@ -916,6 +952,7 @@ impl Store {
                     pictures: Vec::new(),
                     edited: None,
                     effect: row.get(21)?,
+                    sticker: None,
                 }),
                 None => None,
             };

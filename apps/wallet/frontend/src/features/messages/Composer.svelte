@@ -8,6 +8,7 @@
   import Shop from '@lucide/svelte/icons/arrow-up-right';
   import Check from '@lucide/svelte/icons/check';
   import Megaphone from '@lucide/svelte/icons/megaphone';
+  import StickerIcon from '@lucide/svelte/icons/sticker';
   import { display } from '../../preferences.svelte.ts';
   import { submitOnEnter, type Act, type Draft, type Message, type Messenger, type Person, type ShoutInfo, type ThreadRow } from '../../services/messages.ts';
   import { mentionChoices, problem, resetEdit, validDraft, type Effects, type Panel } from './model.ts';
@@ -282,7 +283,7 @@
     finally { picking = false; if (file) file.value = ''; }
   }
 
-  function tool(kind: 'gifs' | 'gift' | 'wheel') {
+  function tool(kind: 'gifs' | 'stickers' | 'gift' | 'wheel') {
     plus = false;
     open({ kind });
   }
@@ -349,9 +350,11 @@
     </div>
   {/if}
   {#if plus && phone}
-    <div class="tray" role="group" aria-label={t('More')}>
+    <div class="tray" role="group" aria-label={t('More')} style:--tiles={room ? 5 : 4}>
       <button onclick={() => { plus = false; file.click(); }}><span class="tile"><Photo size={25} strokeWidth={1.8}/></span>{t('Photos')}</button>
       <button onclick={() => tool('gifs')}><span class="tile gif">GIF</span>GIF</button>
+      <!-- Your own Orien in eight moods, from the Rays shop's sticker pack. -->
+      <button onclick={() => tool('stickers')}><span class="tile"><StickerIcon size={25} strokeWidth={1.8}/></span>{t('Stickers')}</button>
       {#if room || active.chat.kind === 'direct'}
         <button onclick={() => tool('gift')}><span class="tile"><span class="packet" aria-hidden="true"></span></span>{t('Red envelope')}</button>
       {/if}
@@ -370,6 +373,7 @@
     <div class="dropdown attach" role="menu" aria-label={t('More')} use:lift use:popup={{ trigger: plusButton, close: () => plus = false }}>
       <button role="menuitem" onclick={() => { plus = false; file.click(); }}><span>{t('Photos')}</span><span class="glyph"><Photo size={16}/></span></button>
       <button role="menuitem" onclick={() => tool('gifs')}><span>GIF</span><span class="glyph gif-mark" aria-hidden="true">GIF</span></button>
+      <button role="menuitem" onclick={() => tool('stickers')}><span>{t('Stickers')}</span><span class="glyph" aria-hidden="true"><StickerIcon size={16}/></span></button>
       {#if room || active.chat.kind === 'direct'}
         <button role="menuitem" onclick={() => tool('gift')}><span>{t('Red envelope')}</span><span class="glyph" aria-hidden="true"><span class="packet small"></span></span></button>
       {/if}
@@ -522,7 +526,7 @@
   :global(.phone) .send { width: 34px; height: 34px; margin: 0 0 5px; }
   :global(.phone) .editor > .plus { background: none; }
   /* The tray: one row of tiles with their names, edge to edge above the box. */
-  .tray { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 4px 0 14px; }
+  .tray { display: grid; grid-template-columns: repeat(var(--tiles, 4), minmax(0, 1fr)); padding: 4px 0 14px; }
   .tray button { display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 0; padding: 4px 2px;
     font-size: .75rem; font-weight: 500; color: var(--quiet); position: relative; }
   .tray button:active { opacity: .6; }

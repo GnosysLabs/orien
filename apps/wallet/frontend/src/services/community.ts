@@ -120,8 +120,9 @@ export type SpotlightStatus = {
 };
 /** Where items are worn: seven on you, five on your Orien (the AI pet), and
  *  the skins of the lucky wheel you spin and the red envelopes you send.
- *  A send effect is kept, not worn: it is picked for a message as it is sent. */
-export type Slot = 'name' | 'font' | 'size' | 'frame' | 'bubble' | 'emblem' | 'effect' | 'hat' | 'face' | 'neck' | 'back' | 'aura' | 'wheel' | 'envelope' | 'send';
+ *  A send effect is kept, not worn: it is picked for a message as it is sent.
+ *  A sticker pack is kept too: its stickers are sent in chats (pets/stickers.ts). */
+export type Slot = 'name' | 'font' | 'size' | 'frame' | 'bubble' | 'emblem' | 'effect' | 'hat' | 'face' | 'neck' | 'back' | 'aura' | 'wheel' | 'envelope' | 'send' | 'stickers';
 export type Shop = {
   items: { id: string; slot: Slot; price: number; owned: boolean; gift_from?: string }[];
   worn: Look | null; balance: number; on_hold?: number; free: boolean; eligible: boolean;
@@ -371,6 +372,8 @@ export function problem(e: unknown) {
     case 'spotlight-have': return 'You already have a post in the spotlight.';
     case 'spotlight-full': return 'All 3 spotlights are taken right now.';
     case 'spotlight-hours': return 'Pick 1 to 3 hours.';
+    // The sticker pack, bought for yourself before adopting an Orien.
+    case 'pet-none': return 'Adopt an Orien to use stickers: they’re of your own Orien.';
     case 'pay-wallet': return 'Pay from one of your verified wallets. Switch wallets, or verify this one in Settings.';
     case 'order-used': return 'That payment number was used for another order. Review the payment again.';
     case 'crew-full': return 'That crew is full. More seats open when newcomers return the following week.';

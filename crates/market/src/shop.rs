@@ -2,7 +2,9 @@
 //! skins, emblems and profile effects, bought with Rays and worn for everyone
 //! to see. Outfits for an Orien (the AI pet, pets.rs) sell here too: a hat,
 //! something on its face, at its neck, on its back and around it. Its owner
-//! buys and wears them, and the Orien shows them wherever it appears.
+//! buys and wears them, and the Orien shows them wherever it appears. The
+//! Orien sticker pack sells here too, and is kept rather than worn: its
+//! stickers, of the owner's own Orien, are sent in chats (stickers.rs).
 //!
 //! Everything bought is kept for good, and can be worn or taken off any
 //! time. One item is worn in each slot. Anyone may buy an item for someone
@@ -75,8 +77,9 @@ pub const SLOTS: [&str; 14] =
 /// the owner's own look.
 pub const OUTFIT: [&str; 5] = ["hat", "face", "neck", "back", "aura"];
 /// Kinds of item that are kept, never worn, so never one of `SLOTS`: send
-/// effects, picked for a message as it's sent.
-pub const KEPT: [&str; 1] = ["send"];
+/// effects, picked for a message as it's sent, and sticker packs, sent in
+/// chats (stickers.rs).
+pub const KEPT: [&str; 2] = ["send", "stickers"];
 
 pub struct Item {
     pub id: &'static str,
@@ -189,6 +192,8 @@ pub const ITEMS: &[Item] = &[
     item("envelope-jade", "envelope", 200), item("envelope-midnight", "envelope", 200),
     item("envelope-sakura", "envelope", 250), item("envelope-aurora", "envelope", 300),
     item("envelope-gold", "envelope", 400), item("envelope-galaxy", "envelope", 500),
+    // Sticker packs, sent in chats.
+    item("stickers-orien", "stickers", 300),
 ];
 
 pub fn find(id: &str) -> Option<&'static Item> {
@@ -295,7 +300,7 @@ impl Store {
         Ok(self.db.query_row("SELECT EXISTS(SELECT 1 FROM shop_free WHERE account = ?1)", [account], |r| r.get(0))?)
     }
 
-    fn shop_owns(&self, account: i64, item: &str) -> Result<bool> {
+    pub(crate) fn shop_owns(&self, account: i64, item: &str) -> Result<bool> {
         if self.shop_free(account)? {
             return Ok(true);
         }
@@ -513,13 +518,8 @@ impl Store {
                 bail!(reason);
             }
         }
-        let have: bool = self.db.query_row(
-            "SELECT EXISTS(SELECT 1 FROM shop_owned WHERE account = ?1 AND item = ?2) OR EXISTS(SELECT 1 FROM shop_free WHERE account = ?1)",
-            params![owner, id],
-            |r| r.get(0),
-        )?;
-        if have {
-            bail!(if owner == account { "You already own this." } else { "They already own this." });
+        if let Some(reason) = self.shop_cant_have(account, owner, id)? {
+            bail!(reason);
         }
         let since = (at / DAY * DAY) as i64;
         if !free {
@@ -586,6 +586,7 @@ impl Store {
 
     /// Wears `id` in `slot`, or with no id takes that slot off.
     pub fn shop_wear(&self, account: i64, slot: &str, id: Option<&str>) -> Result<Value> {
+        ensure!(slot != "stickers", "Sticker packs are sent in chats, not worn.");
         ensure!(SLOTS.contains(&slot), "there is no {slot} slot");
         let changed = match id {
             Some(id) => {
@@ -615,14 +616,21 @@ impl Store {
     }
 
     /// Why `account` can't get `id` for `owner` now, in the shop's own
-    /// words, if it can't.
+    /// words, if it can't. The Orien sticker pack is of your own Orien, so
+    /// buying it for yourself takes one; a gift doesn't.
     fn shop_cant_have(&self, account: i64, owner: i64, id: &str) -> Result<Option<String>> {
         let have: bool = self.db.query_row(
             "SELECT EXISTS(SELECT 1 FROM shop_owned WHERE account = ?1 AND item = ?2) OR EXISTS(SELECT 1 FROM shop_free WHERE account = ?1)",
             params![owner, id],
             |r| r.get(0),
         )?;
-        Ok(have.then(|| if owner == account { "You already own this.".into() } else { "They already own this.".into() }))
+        if have {
+            return Ok(Some(if owner == account { "You already own this.".into() } else { "They already own this.".into() }));
+        }
+        if id == crate::stickers::PACK && owner == account && self.pet(account)?.is_none() {
+            return Ok(Some(crate::stickers::NO_ORIEN.into()));
+        }
+        Ok(None)
     }
 
     /// For tests: an ORN order for `items` as made before the shop took Rays
@@ -1024,6 +1032,7 @@ mod tests {
                 "send" => "send-",
                 "wheel" => "wheel-",
                 "envelope" => "envelope-",
+                "stickers" => "stickers-",
                 outfit => {
                     assert!(OUTFIT.contains(&outfit));
                     outfit
@@ -1389,6 +1398,53 @@ mod tests {
         assert_eq!(store.shop_refunds_unpaid().unwrap().len(), 3);
         assert!(store.rays_sequences().unwrap().contains(&77), "never claimed again for a cash out");
         assert_eq!(store.shop_order_view(both, maya).unwrap()["refund"]["sent"], true);
+    }
+
+    fn adopt(store: &Store, owner: i64) {
+        store
+            .db
+            .execute(
+                "INSERT INTO pets (owner, seed, traits, likes, hatched, meals, fed_days, fed_day, fed_at) VALUES (?1, 7, '[]', '[]', 0, 0, 1, 0, 0)",
+                [owner],
+            )
+            .unwrap();
+    }
+
+    #[test]
+    fn the_sticker_pack_is_for_your_own_orien_and_never_worn() {
+        let store = Store::in_memory().unwrap();
+        let maya = signed_up(&store, "maya");
+        let sam = signed_up(&store, "sam");
+        give(&store, maya, 1000);
+        let pack = crate::stickers::PACK;
+        assert_eq!(find(pack).map(|i| (i.slot, i.price)), Some(("stickers", 300)));
+        // For yourself, only with an Orien.
+        let none = store.shop_buy(maya, pack, None, now()).unwrap_err().to_string();
+        assert_eq!(none, crate::stickers::NO_ORIEN);
+        // A gift is fine: they may adopt one later.
+        store.shop_buy(maya, pack, Some(sam), now()).unwrap();
+        assert_eq!(store.shop(sam).unwrap()["worn"], Value::Null, "a gift isn't put on");
+        adopt(&store, maya);
+        let shop = store.shop_buy(maya, pack, None, now()).unwrap();
+        assert_eq!(shop["balance"], 400.0);
+        assert!(shop["items"].as_array().unwrap().iter().any(|i| i["id"] == pack && i["owned"] == true));
+        assert_eq!((shop["worn"].clone(), shop["outfit"].clone()), (Value::Null, Value::Null), "kept, not worn");
+        let worn: i64 = store.db.query_row("SELECT COUNT(*) FROM shop_worn WHERE account = ?1", [maya], |r| r.get(0)).unwrap();
+        assert_eq!(worn, 0);
+        let wear = store.shop_wear(maya, "stickers", Some(pack)).unwrap_err().to_string();
+        assert!(wear.contains("not worn"), "{wear}");
+        assert!(store.shop_wear(maya, "stickers", None).is_err());
+        // Even written down by hand, nobody's look shows it.
+        store.db.execute("INSERT INTO shop_worn VALUES (?1, 'stickers', ?2)", params![maya, pack]).unwrap();
+        assert_eq!(store.look(maya).unwrap(), Value::Null);
+        assert_eq!(store.outfit(maya).unwrap(), Value::Null);
+        // An old ORN order paid for yourself doesn't put it on either.
+        let abc = signed_up(&store, "abc");
+        adopt(&store, abc);
+        let order = store.shop_order_for_tests(abc, &[pack, "frame-eclipse"], None, &wallet_of("abc"), 1, 1, now()).unwrap();
+        store.shop_order_settle(order, 700 * UNIT, 1, now()).unwrap();
+        assert_eq!(store.look(abc).unwrap(), json!({ "frame": "frame-eclipse" }));
+        assert_eq!(store.shop_order_view(order, abc).unwrap()["given"].as_array().unwrap().len(), 2);
     }
 
     #[test]
