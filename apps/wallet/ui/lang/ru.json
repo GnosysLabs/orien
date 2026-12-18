@@ -5,6 +5,7 @@
   "Public access is limited.": "Публичный доступ ограничен.",
   "Voting power suspended.": "Право голоса приостановлено.",
   "Miner reports of failed connections": "Отчёты майнеров о сбоях подключения",
+  "Miners who can't reach it": "Майнеры, которые не могут подключиться",
   "External checks answered": "Ответы на внешние проверки",
   "Up-to-date replies": "Актуальные ответы",
   "No recent external checks": "Недавних внешних проверок нет",
@@ -2832,6 +2833,14 @@
     [
       "^(\\d+) members$",
       "Участников: {0}"
+    ],
+    [
+      "^(\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miners can't reach it$",
+      "{0} из {1} майнеров не могут к нему подключиться"
+    ],
+    [
+      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
+      "Сбои подключения в {0} из {1} отчётов майнеров за этот час"
     ]
   ],
   "_guides": {

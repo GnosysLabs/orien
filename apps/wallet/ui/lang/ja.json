@@ -5,6 +5,7 @@
   "Public access is limited.": "外部からの接続に制限があります。",
   "Voting power suspended.": "投票権が停止されています。",
   "Miner reports of failed connections": "接続失敗を報告したマイナーのレポート",
+  "Miners who can't reach it": "接続できないマイナー",
   "External checks answered": "外部チェックへの応答",
   "Up-to-date replies": "最新の状態での応答",
   "No recent external checks": "最近の外部チェックなし",
@@ -2832,6 +2833,14 @@
     [
       "^(\\d+) members$",
       "メンバー{0}人"
+    ],
+    [
+      "^(\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miners can't reach it$",
+      "{1} 人中 {0} 人のマイナーが接続できません"
+    ],
+    [
+      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
+      "この1時間のマイナーのレポート {1} 件中 {0} 件で接続に失敗"
     ]
   ],
   "_guides": {

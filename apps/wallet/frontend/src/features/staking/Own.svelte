@@ -159,7 +159,7 @@
   <div class="head"><h3>{t('Health checks')}</h3><button class="action" disabled={session.loading} onclick={() => void session.load()}>{t('Check again')}</button></div>
   <p>{t('People can stake behind your validator only while it passes every check.')}</p>
   {#each healthRows(live, true) as row}
-    <div class="evidence" class:warning={row.warn}><span>{t(row.label)}</span><b>{row.count}</b></div>
+    <div class="evidence" class:warning={row.warn} title={row.hint ? format(row.hint.label, ...row.hint.values) : undefined}><span>{t(row.label)}</span><b>{row.count}</b></div>
   {/each}
   <ul>
     {#if live}

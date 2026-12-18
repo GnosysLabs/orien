@@ -5,6 +5,7 @@
   "Public access is limited.": "외부 접근이 제한됩니다.",
   "Voting power suspended.": "투표권이 정지되었습니다.",
   "Miner reports of failed connections": "연결 실패를 나타낸 채굴자 보고",
+  "Miners who can't reach it": "연결할 수 없는 채굴자",
   "External checks answered": "응답한 외부 검사",
   "Up-to-date replies": "최신 상태의 응답",
   "No recent external checks": "최근 외부 검사 없음",
@@ -2832,6 +2833,14 @@
     [
       "^(\\d+) members$",
       "멤버 {0}명"
+    ],
+    [
+      "^(\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miners can't reach it$",
+      "채굴자 {1}명 중 {0}명이 연결할 수 없습니다"
+    ],
+    [
+      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
+      "이번 시간 채굴자 보고 {1}건 중 {0}건에서 연결 실패"
     ]
   ],
   "_guides": {

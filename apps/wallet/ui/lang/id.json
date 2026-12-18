@@ -5,6 +5,7 @@
   "Public access is limited.": "Akses publik terbatas.",
   "Voting power suspended.": "Hak suara ditangguhkan.",
   "Miner reports of failed connections": "Laporan penambang tentang kegagalan koneksi",
+  "Miners who can't reach it": "Penambang yang tidak bisa menjangkaunya",
   "External checks answered": "Pemeriksaan eksternal yang dijawab",
   "Up-to-date replies": "Balasan terkini",
   "No recent external checks": "Belum ada pemeriksaan eksternal terbaru",
@@ -2832,6 +2833,14 @@
     [
       "^(\\d+) members$",
       "{0} anggota"
+    ],
+    [
+      "^(\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miners can't reach it$",
+      "{0} dari {1} penambang tidak bisa menjangkaunya"
+    ],
+    [
+      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
+      "Koneksi gagal di {0} dari {1} laporan penambang jam ini"
     ]
   ],
   "_guides": {

@@ -5,6 +5,7 @@
   "Public access is limited.": "Öffentlich nur eingeschränkt erreichbar.",
   "Voting power suspended.": "Stimmrecht ausgesetzt.",
   "Miner reports of failed connections": "Fehlverbindungen laut Mining-Berichten",
+  "Miners who can't reach it": "Miner, die ihn nicht erreichen",
   "External checks answered": "Beantwortete externe Anfragen",
   "Up-to-date replies": "Aktuelle Antworten",
   "No recent external checks": "Keine aktuellen externen Tests",
@@ -2832,6 +2833,14 @@
     [
       "^(\\d+) members$",
       "{0} Mitglieder"
+    ],
+    [
+      "^(\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miners can't reach it$",
+      "{0} von {1} Minern erreichen ihn nicht"
+    ],
+    [
+      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
+      "Fehlgeschlagene Verbindungen in {0} von {1} Mining-Berichten dieser Stunde"
     ]
   ],
   "_guides": {
