@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import Dropdown from '../components/Dropdown.svelte';
   import FlaskConical from '@lucide/svelte/icons/flask-conical';
   import App from '../App.svelte';
@@ -74,5 +75,6 @@
     {@render beside?.()}
     <Dropdown variant="plain" label="Preview scenario" icon={FlaskConical} value={scenario}
       options={scenarios.map(value => ({ value, label: value, lang: 'en' }))} onchange={value => scenario = value}/>
+    {@render beside?.()}
   {/snippet}
 </App>
