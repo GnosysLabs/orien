@@ -5,6 +5,7 @@
   "Public access is limited.": "公共访问受限。",
   "Voting power suspended.": "投票权已暂停。",
   "Miner reports of failed connections": "报告连接失败的矿工报告数",
+  "Miners who can't reach it": "无法连接的矿工",
   "External checks answered": "已响应的外部检查",
   "Up-to-date replies": "已同步的回复",
   "No recent external checks": "暂无近期外部检查",
@@ -2832,6 +2833,14 @@
     [
       "^(\\d+) members$",
       "{0} 位成员"
+    ],
+    [
+      "^(\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miners can't reach it$",
+      "{1} 名矿工中有 {0} 名无法连接到它"
+    ],
+    [
+      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
+      "本小时 {1} 份矿工报告中有 {0} 份连接失败"
     ]
   ],
   "_guides": {

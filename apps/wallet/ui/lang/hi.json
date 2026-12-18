@@ -5,6 +5,7 @@
   "Public access is limited.": "सार्वजनिक पहुँच सीमित है।",
   "Voting power suspended.": "मतदान शक्ति निलंबित है।",
   "Miner reports of failed connections": "कनेक्शन विफलता की माइनर रिपोर्ट",
+  "Miners who can't reach it": "माइनर जो इस तक नहीं पहुँच पा रहे",
   "External checks answered": "बाहरी जाँच के जवाब",
   "Up-to-date replies": "अप-टू-डेट जवाब",
   "No recent external checks": "हाल में कोई बाहरी जाँच नहीं",
@@ -2832,6 +2833,14 @@
     [
       "^(\\d+) members$",
       "{0} सदस्य"
+    ],
+    [
+      "^(\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miners can't reach it$",
+      "{1} में से {0} माइनर इस तक नहीं पहुँच पा रहे"
+    ],
+    [
+      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
+      "इस घंटे {1} माइनर रिपोर्ट में से {0} में कनेक्शन विफल रहा"
     ]
   ],
   "_guides": {

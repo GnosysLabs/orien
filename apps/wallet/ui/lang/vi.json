@@ -5,6 +5,7 @@
   "Public access is limited.": "Truy cập công khai bị hạn chế.",
   "Voting power suspended.": "Quyền biểu quyết bị tạm ngưng.",
   "Miner reports of failed connections": "Báo cáo của thợ đào về lỗi kết nối",
+  "Miners who can't reach it": "Thợ đào không kết nối được",
   "External checks answered": "Lượt kiểm tra bên ngoài có phản hồi",
   "Up-to-date replies": "Phản hồi đã đồng bộ",
   "No recent external checks": "Không có kiểm tra bên ngoài gần đây",
@@ -2832,6 +2833,14 @@
     [
       "^(\\d+) members$",
       "{0} thành viên"
+    ],
+    [
+      "^(\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miners can't reach it$",
+      "{0} trên {1} thợ đào không kết nối được"
+    ],
+    [
+      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
+      "Kết nối thất bại trong {0} trên {1} báo cáo của thợ đào giờ này"
     ]
   ],
   "_guides": {

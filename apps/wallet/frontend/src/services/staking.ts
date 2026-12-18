@@ -1,4 +1,4 @@
-import type { Label } from '../labels.ts';
+import type { Label, Template } from '../labels.ts';
 import { formatAmount } from './amount.ts';
 
 // Shapes mirror apps/wallet/src/staking.rs (what this wallet has staked) and
@@ -20,10 +20,18 @@ export interface Staking {
 export interface Check { id: string; ok: boolean; says: string }
 export interface Page { name?: string; bio?: string; website?: string | null; picture?: string | null }
 export interface Operator { id?: number; name?: string; picture?: string | null }
+// What miners say, in this hour's shares, about reaching one validator
+// (MinersSay in crates/market/src/wallets.rs). `miners` and
+// `miners_against` come from Market releases that count miners; older
+// ones send only the reports.
+export interface MinerReports {
+  against: number; reports: number; shares: number; observed_at: number; out_of_reach: boolean;
+  miners?: number; miners_against?: number;
+}
 export interface Listed {
   served?: number; agreed?: number; node_epoch?: number | null;
   public_access?: { tested: number; answered: number; current: number; oldest: number | null };
-  miner_reports?: { against: number; reports: number; shares: number; observed_at: number; out_of_reach: boolean } | null;
+  miner_reports?: MinerReports | null;
   account: string; address: string; own_stake: string; staked_behind: string; backers: number; room: string;
   commission_percent: string; commission_set: boolean | null; raise: { from_epoch: number; percent: string } | null;
   profile: Page | null; own_page: boolean; operator: Operator | null; checks: Check[]; stakeable: boolean;
@@ -122,24 +130,48 @@ export function checkLabel(check: Check, status: boolean | null): Label | undefi
   return (check.ok ? passing : failing)[check.id];
 }
 
-// Some miners fail to connect now and then wherever they mine from: healthy
-// validators sit near 1% of reports. Warn from 1 report in 20, once the
-// hour has enough reports to judge, well before the validators count one
-// out of reach (more than half; see orien_net::reach).
+// Some miners fail to connect now and then wherever they mine from, so the
+// wallet counts miners, as the validators do: an account with at least 10
+// reports this hour, that can't reach a validator when most of its own
+// reports say so (orien_net::reach::Tally::miners). Healthy validators sit
+// at 0 or 1 of them. Warn from 1 miner in 20, and at least 2, since one
+// miner's bad line is not the validator's fault: well before the validators
+// cut it (a quarter of the miners with a quarter of the reports, or more
+// than half of the reports; see orien_net::reach), and always once they do.
 export const MINERS_WARN_SHARE = 20;
-export const MINERS_WARN_LEAST = 100;
-export function minersWarn(m?: Listed['miner_reports']): boolean {
+export const MINERS_WARN_LEAST = 2;
+// Markets that send only reports: from 1 report in 20, of at least 100.
+export const REPORTS_WARN_LEAST = 100;
+
+const counted = (n: unknown, total: unknown): n is number =>
+  Number.isSafeInteger(n) && Number.isSafeInteger(total) && (n as number) >= 0 && (n as number) <= (total as number) && (total as number) > 0;
+/** Whether miners were counted one by one, and there were some. */
+const byMiner = (m: MinerReports) => counted(m.miners_against, m.miners);
+
+export function minersWarn(m?: MinerReports | null): boolean {
   if (!m) return false;
-  return m.out_of_reach || (m.reports >= MINERS_WARN_LEAST && m.against * MINERS_WARN_SHARE >= m.reports);
+  if (m.out_of_reach) return true;
+  if (byMiner(m)) return m.miners_against! >= MINERS_WARN_LEAST && m.miners_against! * MINERS_WARN_SHARE >= m.miners!;
+  return m.reports >= REPORTS_WARN_LEAST && m.against * MINERS_WARN_SHARE >= m.reports;
 }
 
-// A report represents a share, not a distinct miner or a wallet. Show
-// partial failures even when the directory still allows staking.
+export interface HealthRow {
+  label: Label; count: string; warn: boolean;
+  /** For a sentence: the numbers its {0}, {1} stand for. */
+  values?: string[];
+  /** Said on hover: the reports behind a count of miners. */
+  hint?: { label: Template; values: string[] };
+}
+
+// Show partial failures even when the directory still allows staking. A
+// validator's card says how many miners can't reach it; its operator's
+// list gives the same as a count. The reports, one per share, are behind
+// both on hover.
 export function healthRows(v?: Listed, all = false) {
-  const rows: { label: Label; count: string; warn: boolean }[] = [];
-  function count(label: Label, n: number, total: number, warn: boolean) {
-    if (Number.isSafeInteger(n) && Number.isSafeInteger(total) && n >= 0 && n <= total && total > 0)
-      rows.push({ label, count: n.toLocaleString() + ' / ' + total.toLocaleString(), warn });
+  const rows: HealthRow[] = [];
+  const show = (n: number) => n.toLocaleString();
+  function count(label: Label, n: number, total: number, warn: boolean, hint?: HealthRow['hint']) {
+    if (counted(n, total)) rows.push({ label, count: show(n) + ' / ' + show(total), warn, ...(hint && { hint }) });
   }
   if (!v) return rows;
   const a = v.public_access, m = v.miner_reports;
@@ -147,7 +179,17 @@ export function healthRows(v?: Listed, all = false) {
     if (all || a.answered < a.tested) count('External checks answered', a.answered, a.tested, a.answered < a.tested);
     if (a.current < a.answered) count('Up-to-date replies', a.current, a.answered, true);
   } else if (all) rows.push({ label: 'No recent external checks', count: '', warn: false });
-  if (m && (all || minersWarn(m))) count('Miner reports of failed connections', m.against, m.reports, minersWarn(m));
+  if (m && (all || minersWarn(m))) {
+    const warn = minersWarn(m);
+    if (byMiner(m)) {
+      const hint = counted(m.against, m.reports)
+        ? { label: 'Failed connections in {0} of {1} miner reports this hour' as const, values: [show(m.against), show(m.reports)] }
+        : undefined;
+      if (all) count("Miners who can't reach it", m.miners_against!, m.miners!, warn, hint);
+      else rows.push({ label: "{0} of {1} miners can't reach it", count: '', warn,
+        values: [show(m.miners_against!), show(m.miners!)], ...(hint && { hint }) });
+    } else count('Miner reports of failed connections', m.against, m.reports, warn);
+  }
   if (all && v.served && v.agreed != null) count('Checkpoint participation', v.agreed, v.served, false);
   return rows;
 }

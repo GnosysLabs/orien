@@ -46,6 +46,14 @@ test('staking time and native warnings keep the values in each language', () => 
     if (code !== 'en') assert.notEqual(rendered, warning);
     const detail = stakingMessage('Agreed on only 13 of its last 24 checkpoints. It is often offline or behind.', t, format);
     assert.equal(detail, format('It agreed on {0} of the last {1} checkpoints. It is often offline or behind.', '13', '24'));
+    // The Market's reach check, counted in miners or, before anyone counts as one, in reports.
+    const tail = 'this hour. Open that port to everyone, and allow enough connections for all of them.';
+    const miners = stakingMessage(`61 of 85 miners (37% of the mining) could not reach this validator at 91.86.200.27:7101 ${tail}`, t, format);
+    assert.equal(miners, format(`{0} of {1} miners ({2}% of the mining) could not reach {3} ${tail}`, '61', '85', '37', '91.86.200.27:7101'));
+    const reports = stakingMessage(`Miners in 600 of 900 reports could not reach this validator at 1.2.3.4:7101 ${tail}`, t, format);
+    assert.equal(reports, format(`Miners in {0} of {1} reports could not reach {2} ${tail}`, '600', '900', '1.2.3.4:7101'));
+    for (const text of [miners, reports]) assert.ok(text.includes(':7101') && !/\{\d\}/.test(text), `${code}: ${text}`);
+    if (code !== 'en') assert.ok(!miners.includes('could not reach') && !reports.includes('could not reach'), code);
     assert.equal(stakingMessage('Unknown diagnostic', t, format), 'Unknown diagnostic');
   }
 });

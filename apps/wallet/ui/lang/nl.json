@@ -5,6 +5,7 @@
   "Public access is limited.": "Beperkt publiek bereikbaar.",
   "Voting power suspended.": "Stemrecht opgeschort.",
   "Miner reports of failed connections": "Minerrapporten over mislukte verbindingen",
+  "Miners who can't reach it": "Miners die hem niet bereiken",
   "External checks answered": "Beantwoorde externe tests",
   "Up-to-date replies": "Actuele antwoorden",
   "No recent external checks": "Geen recente externe tests",
@@ -2832,6 +2833,14 @@
     [
       "^(\\d+) members$",
       "{0} leden"
+    ],
+    [
+      "^(\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miners can't reach it$",
+      "{0} van {1} miners kunnen hem niet bereiken"
+    ],
+    [
+      "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
+      "Mislukte verbindingen in {0} van {1} minerrapporten dit uur"
     ]
   ],
   "_guides": {
