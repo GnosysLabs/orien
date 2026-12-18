@@ -123,6 +123,12 @@ pub trait Payments: Send + Sync {
         Vec::new()
     }
 
+    /// The epoch the checked checkpoints reach, which `members` is of.
+    /// `None` when this source does not follow checkpoints.
+    fn followed_epoch(&self) -> Option<u64> {
+        None
+    }
+
     /// The least stake of its own a validator needs.
     fn min_stake(&self) -> u64 {
         0
@@ -256,9 +262,21 @@ pub struct Network {
 
 impl Network {
     pub fn open(genesis: &Path) -> Result<Network> {
+        Self::open_keeping(genesis, None)
+    }
+
+    /// As `open`, keeping how far the checkpoints were followed in `head`,
+    /// so a restart picks up there instead of checking every checkpoint
+    /// since the genesis file again. While a fresh start is catching up,
+    /// the validators it knows are those of an old epoch.
+    pub fn open_keeping(genesis: &Path, head: Option<std::path::PathBuf>) -> Result<Network> {
         let genesis = orien_net::keys::load_genesis(genesis).context("cannot read the genesis file")?;
+        let client = match head {
+            Some(path) => Client::cached(&genesis, path, &[]),
+            None => Client::new(&genesis),
+        };
         Ok(Network {
-            client: Client::new(&genesis),
+            client,
             network: genesis.id(),
             min_stake: genesis.min_stake,
             epoch_seconds: genesis.epoch_seconds,
@@ -401,6 +419,10 @@ impl Payments for Network {
     fn members(&self) -> Vec<orien_ledger::Member> {
         self.client.follow();
         self.client.committee().members().to_vec()
+    }
+
+    fn followed_epoch(&self) -> Option<u64> {
+        Some(self.client.epoch())
     }
 
     fn min_stake(&self) -> u64 {
@@ -631,6 +653,8 @@ pub struct Fake {
     pub unpriced: Mutex<Vec<AccountId>>,
     /// This epoch's validators.
     pub members: Mutex<Vec<orien_ledger::Member>>,
+    /// How far the checkpoints have been followed, when set.
+    pub followed: Mutex<Option<u64>>,
     /// The validators that answer, by address, with the release each runs.
     pub answering: Mutex<Vec<(String, Option<String>)>>,
     /// While set, no lock can be read from Orien.
@@ -693,6 +717,10 @@ impl Payments for Fake {
 
     fn members(&self) -> Vec<orien_ledger::Member> {
         self.members.lock().unwrap().clone()
+    }
+
+    fn followed_epoch(&self) -> Option<u64> {
+        *self.followed.lock().unwrap()
     }
 
     fn min_stake(&self) -> u64 {

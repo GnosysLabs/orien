@@ -1932,6 +1932,81 @@ async fn direct_messages_are_translated_only_for_their_two_people_and_never_when
 }
 
 #[tokio::test]
+async fn validators_are_not_judged_by_an_old_hours_set_while_catching_up() {
+    use orien_ledger::{Member, Operator};
+    const COIN: u64 = 1_000_000_000;
+    let fake = Arc::new(Fake::default());
+    let app = App::new(
+        Store::in_memory().unwrap(),
+        folder(),
+        "https://orien.network",
+        true,
+        Mailer::log_only(),
+        Screener::off(),
+        fake.clone(),
+        MARKET,
+    );
+    let market = Market {
+        app: Arc::new(app.unwrap().with_prices(Prices::fixed_for_tests(65_000.0))),
+    };
+    let joined = orien_crypto::Hash32([9; 32]);
+    *fake.operators.lock().unwrap() = Some(orien_net::client::Operators {
+        epoch: 800,
+        from: 690,
+        operators: vec![Operator {
+            account: joined,
+            address: "203.0.113.9:7101".into(),
+            key: orien_crypto::Hash32([1; 32]),
+            own: 10_000 * COIN,
+            delegated: 0,
+            backers: 0,
+            commission: 50_000,
+            raise: None,
+        }],
+        agreed: true,
+    });
+    // Just after a restart the checkpoints are followed only to epoch 700,
+    // whose set the newcomer had not joined yet: no list beats a wrong one.
+    let seat = Member {
+        root: orien_crypto::Hash32([1; 32]),
+        height: 16,
+        stake: 2_940_000 * COIN,
+        address: "seat:7101".into(),
+        account: None,
+        seat: Some(0),
+    };
+    *fake.members.lock().unwrap() = vec![seat.clone()];
+    *fake.followed.lock().unwrap() = Some(700);
+    let (status, body) = market
+        .ask("GET", "/api/market/validators", None, None)
+        .await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
+
+    // Caught up, the newcomer is one of this hour's validators.
+    let newcomer = Member {
+        stake: 60_000 * COIN,
+        address: "203.0.113.9:7101".into(),
+        account: Some(joined),
+        seat: None,
+        ..seat.clone()
+    };
+    *fake.members.lock().unwrap() = vec![seat, newcomer];
+    *fake.followed.lock().unwrap() = Some(800);
+    let (status, body) = market
+        .ask("GET", "/api/market/validators", None, None)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let chosen = body["validators"][0]["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|check| check["id"] == "chosen")
+        .unwrap()
+        .clone();
+    assert_eq!(chosen["ok"], true, "{chosen}");
+}
+
+#[tokio::test]
 async fn validators_are_listed_with_their_checks_and_their_operators_profile() {
     use orien_ledger::{Member, Operator};
     const COIN: u64 = 1_000_000_000;

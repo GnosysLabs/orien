@@ -420,7 +420,10 @@ async fn main() -> Result<()> {
     let images = args.db.parent().unwrap_or(std::path::Path::new(".")).join("images");
     // So are the website's traffic counts.
     let traffic = args.db.parent().unwrap_or(std::path::Path::new(".")).join("traffic");
-    let payments = Arc::new(Network::open(&args.genesis)?);
+    // How far the checkpoints were followed is kept beside the database too,
+    // so a restart does not show an old hour's validators while it catches up.
+    let head = args.db.parent().unwrap_or(std::path::Path::new(".")).join("checkpoint-head.bin");
+    let payments = Arc::new(Network::open_keeping(&args.genesis, Some(head))?);
     let app = App::new(
         Store::open(&args.db)?,
         Folder::open(&images)?,
