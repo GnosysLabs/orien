@@ -21,11 +21,11 @@
       <Emblem emblem={page.crew.emblem} colour={page.crew.colour} size={26}/>
       <b>{page.crew.name}</b>
       <span class="goals" aria-hidden="true">{#each page.goals ?? [] as g (g.goal)}<i class:on={!!g.met}></i>{/each}</span>
-      <small>{format('Your crew this week: {0} of 4 goals done', done)}</small>
+      <small>{format('Your crew this week · {0} of {1} goals done', done, page.goals?.length ?? 7)}</small>
       <span class="go">{t('Open crew')}<ChevronRight size={14}/></span>
     {:else}
       <span class="flag"><Flag size={15}/></span>
-      <small>{t('Mine with friends in a crew. Weekly goals pay Rays.')}</small>
+      <small>{t('Mine or stake with friends. Weekly crew goals earn Rays.')}</small>
       <span class="go">{t('Find a crew')}<ChevronRight size={14}/></span>
     {/if}
   </button>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { goalText } from '../crew/crew.ts';
+  import { grantNames } from '../crew/crew.ts';
   import type { Snippet } from 'svelte';
   import Info from '@lucide/svelte/icons/info';
   import Store from '@lucide/svelte/icons/store';
@@ -34,7 +34,7 @@
     got_reaction: t('{0} reacted to your post'), got_reply: t('{0} replied to your post'), got_repost: t('{0} reposted your post'),
     got_follow: t('{0} followed you'), chat_reply: t('{0} replied to you in chat'), chat_reaction: t('{0} reacted to your message'),
     post: t('{0} posted'), reply: t('{0} replied'), streak: t('7-day streak'),
-    crew_goal: t('Crew goal met: {0}'), crew_invite: t('{0} counted as your new miner'),
+    crew_goal: t('Crew goal met: {0}'), crew_invite: t('{0} qualified through your invite'),
   });
   type Row =
     | { type: 'event'; row: Rays['events'][number] }
@@ -117,7 +117,7 @@
           <span class="symbol"><Ray size={21}/></span>
         {/if}
         <div class="description">
-          <Phrase text={labels[row.kind] ?? '{0} ' + row.kind} values={[row.kind === 'crew_goal' ? t(goalText[(['recruit', 'together', 'clock', 'full_house', 'stake_hold', 'stake_spread', 'stake_more'] as const)[(row.target % 10) - 1] ?? 'recruit'][0]) : mine ? t('You') : person?.name || t('Someone')]} bold={[0]}/>
+          <Phrase text={labels[row.kind] ?? '{0} ' + row.kind} values={[row.kind === 'crew_goal' ? t(grantNames[(row.target % 10) - 1] ?? 'Crew') : mine ? t('You') : person?.name || t('Someone')]} bold={[0]}/>
           <div class="meta">
             <time datetime={date.toISOString()}>{clock.format(date)}</time>
             {#if row.reason} · {tr(row.reason)}{:else if row.status === 'pending'} · {t('on hold')}{/if}

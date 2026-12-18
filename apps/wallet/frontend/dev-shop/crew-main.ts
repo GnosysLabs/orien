@@ -35,13 +35,13 @@ const me: CrewMember = {
 };
 // As crews.rs counts them for one member: hours 25 each, stake 500 and 100 ORN each.
 const futureGoals = (): NonNullable<CrewPage['goals']> => [
-  { goal: 'recruit', done: 0, target: 5, met: null, rays: 300 },
+  { goal: 'recruit', done: 0, target: 1, met: null, rays: 50 },
   { goal: 'together', done: future.hours, target: 25 * future.members, met: null, rays: 40 },
   { goal: 'clock', done: 3, target: 24, met: null, rays: 20 },
   { goal: 'full_house', done: 1, target: future.members, met: null, rays: 30 },
-  { goal: 'stake_hold', done: 31000, target: 500 * future.members, met: null, rays: 60 },
-  { goal: 'stake_spread', done: 2, target: 3, met: null, rays: 60 },
-  { goal: 'stake_more', done: 0, target: 100 * future.members, met: null, rays: 60 },
+  { goal: 'stake_hold', holders: 1, done: 31000, target: 500 * future.members, met: null, rays: 60 },
+  { goal: 'stake_spread', done: 2, target: 2, split: [70, 30], balanced: false, open: 2, met: null, rays: 60 },
+  { goal: 'stake_more', previous: 0, done: 0, target: 3, met: null, rays: 60 },
 ];
 async function futurePage(): Promise<CrewPage> {
   // The week, Rays cap, emblems, colours and levels come from the sample page.

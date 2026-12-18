@@ -99,8 +99,16 @@ export type ShopOrder = {
 
 export type MessageTarget = { person: Person } | { conversation: number } | { room: number };
 
-// Mining crews (Market crews.rs). Amounts of ORN are whole-ORN strings.
-export type CrewGoal = { goal: 'recruit' | 'together' | 'clock' | 'full_house' | 'stake_hold' | 'stake_spread' | 'stake_more'; done: number; target: number; met: number | null; rays: number };
+// Crews (Market crews.rs). Amounts of ORN are whole-ORN strings.
+// Stable Market identifiers. full_house tracks participation, stake_more tracks returns.
+export type CrewGoal = {
+  goal: 'recruit' | 'together' | 'clock' | 'full_house' | 'stake_hold' | 'stake_spread' | 'stake_more';
+  done: number; target: number; met: number | null; rays: number;
+  earned?: number; pending?: number; bonus?: CrewGoal; previous?: number; confirmed?: number; perfect?: boolean;
+  slots?: ('covered' | 'future' | 'unrecorded' | 'missed')[]; day?: number; best?: number;
+  holders?: number; open?: number; split?: number[]; balanced?: boolean;
+  milestone?: { done: number; target: number; deadline: number };
+};
 export type CrewSummary = {
   id: number; name: string; slug: string; motto: string; emblem: string; public: boolean; level: number;
   tag: string | null; colour: string | null; animated: boolean; created: number; founder: string | null;
@@ -114,7 +122,7 @@ export type CrewMember = Face & {
 };
 export type CrewInviteRow = Face & {
   id: number; joined: number; status: 'mining' | 'counted' | 'expired' | 'left' | 'shared';
-  counted: number | null; hours: number; needs: number; until: number;
+  counted: number | null; hours: number; stake_hours?: number; earned?: number; needs: number; until: number;
 };
 export type CrewPage = {
   week: { starts: number; ends: number }; rays_week: number; weekly_cap: number;
@@ -127,8 +135,8 @@ export type CrewPage = {
   invites?: CrewInviteRow[]; active_hours?: number;
 };
 /** A leaderboard row: private crews come without their slug. */
-export type CrewBoardRow = Omit<CrewSummary, 'slug'> & { slug: string | null; goals_met: number };
-export type CrewList = { crews: CrewSummary[]; top: CrewBoardRow[]; board?: CrewBoardRow[]; count: number; yours?: string | null };
+export type CrewBoardRow = Omit<CrewSummary, 'slug'> & { slug: string | null; goals_met: number; active?: number };
+export type CrewList = { crews: CrewSummary[]; top: CrewBoardRow[]; board?: CrewBoardRow[]; participation?: CrewBoardRow[]; count: number; yours?: string | null };
 export type CrewInvite = CrewSummary & { inviter: Face & { id: number }; code: string; recruit_hours: number; window_hours: number };
 export type CrewEdit = { name?: string; motto?: string; emblem?: string; public?: boolean; tag?: string; colour?: string };
 
@@ -301,7 +309,7 @@ export function problem(e: unknown) {
     case 'cant-shop': return 'Your account can’t shop right now.';
     case 'pay-wallet': return 'Pay from one of your verified wallets. Switch wallets, or verify this one in Settings.';
     case 'order-used': return 'That payment number was used for another order. Review the payment again.';
-    case 'crew-full': return 'That crew is full. It gets more seats as it brings in new miners.';
+    case 'crew-full': return 'That crew is full. More seats open when newcomers return the following week.';
     case 'crew-private': return 'That crew is private. Ask a member for their invite link.';
     case 'crew-wait': return 'You left a crew lately. You can join or start another 7 days after leaving.';
     case 'crew-taken': return 'There’s already a crew with that name. Pick another.';
