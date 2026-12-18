@@ -3,6 +3,7 @@
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import MessageCircle from '@lucide/svelte/icons/message-circle';
   import { Display, setDisplay } from '../preferences.svelte.ts';
+  import { setupRobots } from '../services/robots.ts';
   import Crew from '../features/crew/Crew.svelte';
   import type { CommunityClient, CommunityRequest, CrewPage, Results } from '../services/community.ts';
 
@@ -14,6 +15,7 @@
     signIn?: () => void; openChat?: (group: number) => void; close: () => void;
   } = $props();
   const { t } = setDisplay(new Display({ language: untrack(() => language) }));
+  onDestroy(setupRobots());
   let live = true;
   onDestroy(() => { live = false; });
   // The crew's chat group, from the last crew page the Market sent. On the
