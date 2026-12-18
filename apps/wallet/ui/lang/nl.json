@@ -543,6 +543,7 @@
   "Pending": "In behandeling",
   "Pending in your Bitcoin wallet until Bitcoin confirms it, usually within the hour": "In behandeling in je Bitcoin-wallet totdat Bitcoin dit bevestigt, meestal binnen een uur",
   "People": "Mensen",
+  "Latest": "Nieuwste",
   "For you": "Voor jou",
   "People you block can't message you, and you don't see each other's profiles, posts or listings. Unblock someone to see them again.": "Mensen die je blokkeert kunnen je geen berichten sturen en jullie zien elkaars profielen, berichten en advertenties niet. Deblokkeer iemand om elkaar weer te zien.",
   "People you've talked with": "Mensen met wie je hebt gesproken",
@@ -2934,8 +2935,8 @@
       "{0} uur"
     ],
     [
-      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
-      "Het staat voor iedereen bovenaan bij Mensen. {0} tegelijk in heel Orien."
+      "^It stays on top of Latest for everyone\\. (\\d+) at a time across Orien\\.$",
+      "Het staat voor iedereen bovenaan bij Nieuwste. {0} tegelijk in heel Orien."
     ],
     [
       "^(\\d+) of (\\d+) spots open$",

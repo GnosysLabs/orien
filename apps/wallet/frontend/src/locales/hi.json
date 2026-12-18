@@ -1137,7 +1137,7 @@
   "Spotlight · {0} h left": "स्पॉटलाइट · {0} घंटे बाकी",
   "Spotlight · {0} h {1} min left": "स्पॉटलाइट · {0} घंटे {1} मिनट बाकी",
   "Spotlight this post": "इस पोस्ट को स्पॉटलाइट करें",
-  "It stays on top of People for everyone. 3 at a time across Orien.": "यह सबके लिए “लोग” में सबसे ऊपर रहती है। पूरे Orien पर एक साथ 3 तक।",
+  "It stays on top of Latest for everyone. 3 at a time across Orien.": "यह सबके लिए “नवीनतम” में सबसे ऊपर रहती है। पूरे Orien पर एक साथ 3 तक।",
   "Price": "कीमत",
   "Free for you": "आपके लिए मुफ़्त",
   "Your settled Rays": "आपके उपलब्ध Rays",
@@ -1173,5 +1173,6 @@
   "That message is gone.": "वह संदेश अब नहीं है।",
   "Shout isn't open on Orien Network yet.": "Orien Network पर ऐलान अभी शुरू नहीं हुआ है।",
   "Shouted in the group chat": "ग्रुप चैट में ऐलान किया",
-  "For you": "आपके लिए"
+  "For you": "आपके लिए",
+  "Latest": "नवीनतम"
 }

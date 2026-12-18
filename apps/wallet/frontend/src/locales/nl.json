@@ -1137,7 +1137,7 @@
   "Spotlight · {0} h left": "Spotlight · nog {0} u",
   "Spotlight · {0} h {1} min left": "Spotlight · nog {0} u {1} min",
   "Spotlight this post": "Dit bericht in de spotlight zetten",
-  "It stays on top of People for everyone. 3 at a time across Orien.": "Het blijft voor iedereen bovenaan Mensen staan. Maximaal 3 tegelijk op heel Orien.",
+  "It stays on top of Latest for everyone. 3 at a time across Orien.": "Het blijft voor iedereen bovenaan Nieuwste staan. Maximaal 3 tegelijk op heel Orien.",
   "Price": "Prijs",
   "Free for you": "Gratis voor jou",
   "Your settled Rays": "Je beschikbare Rays",
@@ -1173,5 +1173,6 @@
   "That message is gone.": "Dat bericht bestaat niet meer.",
   "Shout isn't open on Orien Network yet.": "De megafoon is nog niet open op Orien Network.",
   "Shouted in the group chat": "Megafoon in de groepschat",
-  "For you": "Voor jou"
+  "For you": "Voor jou",
+  "Latest": "Nieuwste"
 }

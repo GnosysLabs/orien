@@ -181,7 +181,7 @@
               <div class="tabs chip-row">
                 {#each filters as only}
                   <button class="ui-chip" aria-pressed={!about && v.query.only === only} onclick={() => f.filter(only)}>
-                    {only === 'people' ? t(v.query.about ? 'Posts' : 'People') : t(only === 'foryou' ? 'For you' : only === 'following' ? 'Following' : 'Network')}
+                    {only === 'people' ? t(v.query.about ? 'Posts' : 'Latest') : t(only === 'foryou' ? 'For you' : only === 'following' ? 'Following' : 'Network')}
                   </button>
                 {/each}
                 {#if narrow && v.query.about}

@@ -1137,7 +1137,7 @@
   "Spotlight · {0} h left": "スポットライト · 残り {0} 時間",
   "Spotlight · {0} h {1} min left": "スポットライト · 残り {0} 時間 {1} 分",
   "Spotlight this post": "この投稿をスポットライトに",
-  "It stays on top of People for everyone. 3 at a time across Orien.": "「ユーザー」の一番上に、すべての人に表示されます。Orien 全体で同時に 3 件まで。",
+  "It stays on top of Latest for everyone. 3 at a time across Orien.": "「新着」の一番上に、すべての人に表示されます。Orien 全体で同時に 3 件まで。",
   "Price": "価格",
   "Free for you": "あなたは無料",
   "Your settled Rays": "利用可能な Rays",
@@ -1173,5 +1173,6 @@
   "That message is gone.": "そのメッセージはもうありません。",
   "Shout isn't open on Orien Network yet.": "シャウトは Orien Network でまだ始まっていません。",
   "Shouted in the group chat": "グループチャットでシャウト",
-  "For you": "おすすめ"
+  "For you": "おすすめ",
+  "Latest": "新着"
 }

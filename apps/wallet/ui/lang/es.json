@@ -543,6 +543,7 @@
   "Pending": "Pendiente",
   "Pending in your Bitcoin wallet until Bitcoin confirms it, usually within the hour": "Pendiente en tu billetera Bitcoin hasta que Bitcoin lo confirme, normalmente en menos de una hora",
   "People": "Personas",
+  "Latest": "Recientes",
   "For you": "Para ti",
   "People you block can't message you, and you don't see each other's profiles, posts or listings. Unblock someone to see them again.": "Las personas que bloquees no podrán enviarte mensajes y no verán sus perfiles, publicaciones ni anuncios entre sí. Desbloquea a alguien para volver a verlo.",
   "People you've talked with": "Personas con las que hablaste",
@@ -2934,8 +2935,8 @@
       "{0} h"
     ],
     [
-      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
-      "Se queda arriba en Personas para todos. {0} a la vez en todo Orien."
+      "^It stays on top of Latest for everyone\\. (\\d+) at a time across Orien\\.$",
+      "Se queda arriba en Recientes para todos. {0} a la vez en todo Orien."
     ],
     [
       "^(\\d+) of (\\d+) spots open$",

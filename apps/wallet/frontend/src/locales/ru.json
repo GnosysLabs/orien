@@ -1137,7 +1137,7 @@
   "Spotlight · {0} h left": "В топе · ещё {0} ч",
   "Spotlight · {0} h {1} min left": "В топе · ещё {0} ч {1} мин",
   "Spotlight this post": "Поднять пост в топ",
-  "It stays on top of People for everyone. 3 at a time across Orien.": "Пост будет вверху раздела «Люди» для всех. Одновременно не больше 3 на всём Orien.",
+  "It stays on top of Latest for everyone. 3 at a time across Orien.": "Пост будет вверху раздела «Свежее» для всех. Одновременно не больше 3 на всём Orien.",
   "Price": "Цена",
   "Free for you": "Для вас бесплатно",
   "Your settled Rays": "Ваши доступные Rays",
@@ -1173,5 +1173,6 @@
   "That message is gone.": "Этого сообщения больше нет.",
   "Shout isn't open on Orien Network yet.": "Рупор в Orien Network пока не открыт.",
   "Shouted in the group chat": "Рупор в общем чате",
-  "For you": "Для вас"
+  "For you": "Для вас",
+  "Latest": "Свежее"
 }
