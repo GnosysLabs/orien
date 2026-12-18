@@ -2639,6 +2639,46 @@
       "Ganhou {0} ORN"
     ],
     [
+      "^You won ([0-9.,]+) Rays\\.$",
+      "Você ganhou {0} Rays."
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) Rays, added to your Rays at once\\.$",
+      "Prêmios de {0} a {1} Rays, somados aos seus Rays na hora."
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) Rays$",
+      "JACKPOT! Ganhou {0} Rays"
+    ],
+    [
+      "^Won ([0-9.,]+) Rays$",
+      "Ganhou {0} Rays"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays at (.+)$",
+      "{0} ganhou {1} Rays às {2}"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays in (\\d+) spins: ([0-9.,+ ]+)$",
+      "{0} ganhou {1} Rays em {2} giros: {3}"
+    ],
+    [
+      "^1 win · ([0-9.,]+) Rays$",
+      "1 prêmio · {0} Rays"
+    ],
+    [
+      "^(\\d+) wins · ([0-9.,]+) Rays$",
+      "{0} prêmios · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) Rays$",
+      "{0} giros · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) Rays$",
+      "{0} giros de {1} pessoas · {2} Rays"
+    ],
+    [
       "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
       "Este Orien Wallet é antigo demais para as regras da rede. Atualize para {0} para continuar usando. Suas carteiras continuam."
     ],
@@ -2849,6 +2889,58 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "Falhas de conexão em {0} de {1} relatórios de mineradores nesta hora"
+    ],
+    [
+      "^Spotlight · (\\d+) min left$",
+      "Em destaque · faltam {0} min"
+    ],
+    [
+      "^Spotlight · (\\d+) h (\\d+) min left$",
+      "Em destaque · faltam {0} h {1} min"
+    ],
+    [
+      "^Spotlight · (\\d+) h left$",
+      "Em destaque · faltam {0} h"
+    ],
+    [
+      "^(\\d+) h$",
+      "{0} h"
+    ],
+    [
+      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
+      "Fica no topo de Pessoas para todo mundo. {0} por vez em todo o Orien."
+    ],
+    [
+      "^(\\d+) of (\\d+) spots open$",
+      "{0} de {1} vagas livres"
+    ],
+    [
+      "^All (\\d+) spots are taken\\. One opens in (\\d+) min\\.$",
+      "As {0} vagas estão ocupadas. Uma fica livre em {1} min."
+    ],
+    [
+      "^All (\\d+) spotlights are taken right now\\.$",
+      "Os {0} destaques estão ocupados agora."
+    ],
+    [
+      "^Your post is in the spotlight for (\\d+) more min\\.$",
+      "Seu post fica em destaque por mais {0} min."
+    ],
+    [
+      "^Spotlight for (\\d+) Rays$",
+      "Destacar por {0} Rays"
+    ],
+    [
+      "^You need ([\\d.,]+) more Rays$",
+      "Faltam {0} Rays"
+    ],
+    [
+      "^You need ([\\d.,]+) more settled Rays for this\\.$",
+      "Faltam {0} Rays disponíveis para isso."
+    ],
+    [
+      "^You can't shop right now: (.+)\\.$",
+      "Você não pode comprar agora: {0}."
     ],
     [
       "^Shout · (\\d+) Rays$",
@@ -3719,6 +3811,7 @@
   "Spin again": "Girar de novo",
   "Every spin wins, and the group chat sees what you won.": "Todo giro ganha, e o chat do grupo vê o que você ganhou.",
   "You have 1 more spin today.": "Você tem mais 1 giro hoje.",
+  "Added to your Rays. Spend them in the Rays shop.": "Adicionados aos seus Rays. Gaste-os na loja de Rays.",
   "Staking": "Staking",
   "Your staking": "Seu staking",
   "Your validator": "Seu validador",
@@ -3939,6 +4032,21 @@
   "account suspended": "conta suspensa",
   "Limits": "Limites",
   "New Rays are ready 3 days after you earn them.": "Novos Rays ficam disponíveis 3 dias depois de ganhos.",
+  "Spotlight": "Destacar",
+  "Spotlight this post": "Destacar este post",
+  "Price": "Preço",
+  "Free for you": "Grátis para você",
+  "Spotlight for free": "Destacar grátis",
+  "Your post is in the spotlight.": "Seu post está em destaque.",
+  "How long": "Duração",
+  "Only your own posts can be in the spotlight.": "Só os seus próprios posts podem ficar em destaque.",
+  "That post isn't up any more.": "Esse post não está mais no ar.",
+  "Replies and reposts can't be in the spotlight.": "Respostas e reposts não podem ficar em destaque.",
+  "You already have a post in the spotlight.": "Você já tem um post em destaque.",
+  "Pick 1 to 3 hours.": "Escolha de 1 a 3 horas.",
+  "You can't shop right now: verify a wallet to earn Rays.": "Você não pode comprar agora: vincule uma carteira para ganhar Rays.",
+  "You can't shop right now: this account can't earn Rays right now.": "Você não pode comprar agora: esta conta não pode ganhar Rays no momento.",
+  "You can't shop right now: OrienBot doesn't take part.": "Você não pode comprar agora: o OrienBot não participa.",
   "Shout": "Megafone",
   "Shout · Free": "Megafone · Grátis",
   "Free": "Grátis",

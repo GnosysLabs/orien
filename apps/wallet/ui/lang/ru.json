@@ -2639,6 +2639,46 @@
       "Выиграл {0} ORN"
     ],
     [
+      "^You won ([0-9.,]+) Rays\\.$",
+      "Вы выиграли {0} Rays."
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) Rays, added to your Rays at once\\.$",
+      "Призы от {0} до {1} Rays, сразу добавляются к вашим Rays."
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) Rays$",
+      "ДЖЕКПОТ! Выиграл {0} Rays"
+    ],
+    [
+      "^Won ([0-9.,]+) Rays$",
+      "Выиграл {0} Rays"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays at (.+)$",
+      "{0} выиграл(а) {1} Rays в {2}"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays in (\\d+) spins: ([0-9.,+ ]+)$",
+      "{0} выиграл(а) {1} Rays за {2} вращ.: {3}"
+    ],
+    [
+      "^1 win · ([0-9.,]+) Rays$",
+      "1 выигрыш · {0} Rays"
+    ],
+    [
+      "^(\\d+) wins · ([0-9.,]+) Rays$",
+      "Выигрышей: {0} · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) Rays$",
+      "{0} вращ. · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) Rays$",
+      "{0} вращ. от {1} чел. · {2} Rays"
+    ],
+    [
       "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
       "Этот Orien Wallet слишком старый для правил сети. Обновитесь до {0}, чтобы продолжить пользоваться. Ваши кошельки останутся."
     ],
@@ -2849,6 +2889,58 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "Сбои подключения в {0} из {1} отчётов майнеров за этот час"
+    ],
+    [
+      "^Spotlight · (\\d+) min left$",
+      "В топе · осталось {0} мин"
+    ],
+    [
+      "^Spotlight · (\\d+) h (\\d+) min left$",
+      "В топе · осталось {0} ч {1} мин"
+    ],
+    [
+      "^Spotlight · (\\d+) h left$",
+      "В топе · осталось {0} ч"
+    ],
+    [
+      "^(\\d+) h$",
+      "{0} ч"
+    ],
+    [
+      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
+      "Она будет вверху раздела «Люди» у всех. Одновременно не больше {0} на весь Orien."
+    ],
+    [
+      "^(\\d+) of (\\d+) spots open$",
+      "Свободно мест: {0} из {1}"
+    ],
+    [
+      "^All (\\d+) spots are taken\\. One opens in (\\d+) min\\.$",
+      "Все места ({0}) заняты. Одно освободится через {1} мин."
+    ],
+    [
+      "^All (\\d+) spotlights are taken right now\\.$",
+      "Сейчас все места в топе ({0}) заняты."
+    ],
+    [
+      "^Your post is in the spotlight for (\\d+) more min\\.$",
+      "Ваша публикация будет в топе ещё {0} мин."
+    ],
+    [
+      "^Spotlight for (\\d+) Rays$",
+      "В топ за {0} Rays"
+    ],
+    [
+      "^You need ([\\d.,]+) more Rays$",
+      "Не хватает {0} Rays"
+    ],
+    [
+      "^You need ([\\d.,]+) more settled Rays for this\\.$",
+      "Для этого не хватает {0} доступных Rays."
+    ],
+    [
+      "^You can't shop right now: (.+)\\.$",
+      "Сейчас вы не можете делать покупки: {0}."
     ],
     [
       "^Shout · (\\d+) Rays$",
@@ -3719,6 +3811,7 @@
   "Spin again": "Крутить ещё",
   "Every spin wins, and the group chat sees what you won.": "Каждое вращение выигрывает, а групповой чат видит ваш выигрыш.",
   "You have 1 more spin today.": "Сегодня у вас ещё 1 вращение.",
+  "Added to your Rays. Spend them in the Rays shop.": "Добавлено к вашим Rays. Тратьте их в магазине Rays.",
   "Staking": "Стейкинг",
   "Your staking": "Ваш стейкинг",
   "Your validator": "Ваш валидатор",
@@ -3939,6 +4032,21 @@
   "account suspended": "аккаунт заблокирован",
   "Limits": "Лимиты",
   "New Rays are ready 3 days after you earn them.": "Новые Rays становятся доступны через 3 дня после получения.",
+  "Spotlight": "В топ",
+  "Spotlight this post": "Поднять эту публикацию в топ",
+  "Price": "Цена",
+  "Free for you": "Для вас бесплатно",
+  "Spotlight for free": "В топ бесплатно",
+  "Your post is in the spotlight.": "Ваша публикация в топе.",
+  "How long": "Длительность",
+  "Only your own posts can be in the spotlight.": "В топ можно поднять только свои публикации.",
+  "That post isn't up any more.": "Этой публикации больше нет.",
+  "Replies and reposts can't be in the spotlight.": "Ответы и репосты нельзя поднять в топ.",
+  "You already have a post in the spotlight.": "У вас уже есть публикация в топе.",
+  "Pick 1 to 3 hours.": "Выберите от 1 до 3 часов.",
+  "You can't shop right now: verify a wallet to earn Rays.": "Сейчас вы не можете делать покупки: привяжите кошелёк, чтобы получать Rays.",
+  "You can't shop right now: this account can't earn Rays right now.": "Сейчас вы не можете делать покупки: этот аккаунт пока не может получать Rays.",
+  "You can't shop right now: OrienBot doesn't take part.": "Сейчас вы не можете делать покупки: OrienBot не участвует.",
   "Shout": "Рупор",
   "Shout · Free": "Рупор · Бесплатно",
   "Free": "Бесплатно",

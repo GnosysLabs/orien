@@ -49,6 +49,8 @@ export type Post = {
   link?: { url: string; image?: Photo; title?: string; description?: string; site?: string };
   quote?: Quote; reposted?: boolean; reposts?: number; reposted_by?: Person; reposted_mine?: boolean;
   reposters?: { count: number; people: Person[] }; reactions?: Reaction[]; tips?: Tips; rays?: number;
+  /** On a post in a People page's `spotlight` list: when its time on top began and ends. */
+  spotlight?: { starts: number; ends: number };
 };
 export type Quote = (Post & { gone?: false }) | { gone: true };
 export type NewPost = {
@@ -60,7 +62,8 @@ export type Draft = {
   poll?: NewPost['poll']; quote?: Post; sending?: boolean; error?: string;
 };
 export type Query = { only: Filter; tag?: string; about?: string };
-export type Page = { posts: Post[]; more: boolean; max?: number; reactions?: string[] };
+/** `spotlight` comes only with People's first page: the posts paid to stay on top, newest first. */
+export type Page = { posts: Post[]; more: boolean; max?: number; reactions?: string[]; spotlight?: Post[] };
 export type Thread = { post: Post | null; replies: Post[] };
 export type Search = { people: Face[]; tags: Tag[]; posts: Post[] };
 export type Notice = {
@@ -78,8 +81,15 @@ export type Rays = {
   /** Adopting and food for an Orien paid with Rays. */
   pets?: { id: number; kind: 'adopt' | 'food' | string; meals: number; rays: number; at: number }[];
   /** Shouts in the group chat, newest first: their words, and 0 Rays for the free accounts. */
-  shouts?: { id: number; at: number; rays: number; message?: string | { body?: string } | null; ended?: boolean }[];
+  shouts?: { id: number; at: number; rays: number; message?: number; body?: string; ended?: boolean }[];
   gave?: { id: number; rays: number; to: string }[];
+  /** Posts put in the spotlight (rays is 0 for the free accounts). */
+  spotlights?: { id: number; post: number; hours: number; rays: number; at: number }[];
+};
+/** Putting one of your posts on top of People. The desktop sends `price` as a string. */
+export type SpotlightStatus = {
+  price: number | string; hours: number[]; max: number; live: number; next_free: number | null;
+  mine: { post: number; ends: number } | null; balance: number; free: boolean; eligible: boolean; reason: string | null;
 };
 /** Where items are worn: the first seven on you, the last five on your Orien (the AI pet). */
 export type Slot = 'name' | 'font' | 'size' | 'frame' | 'bubble' | 'emblem' | 'effect' | 'hat' | 'face' | 'neck' | 'back' | 'aura';
@@ -152,7 +162,8 @@ export type CommunityRequest =
   | { kind: 'nexus_board' | 'nexus_articles' }
   | { kind: 'nexus_save'; revision: number; board: NexusBoard }
   | { kind: 'nexus_alert'; symbol: string; above: boolean; usd: number }
-  | { kind: 'board' | 'tags' | 'suggested' | 'blocked' | 'notices' | 'seen' | 'rays' | 'shop' | 'preference' | 'validators' }
+  | { kind: 'board' | 'tags' | 'suggested' | 'blocked' | 'notices' | 'seen' | 'rays' | 'shop' | 'preference' | 'validators' | 'spotlight' }
+  | { kind: 'spotlight_buy'; post: number; hours: number }
   | { kind: 'buy'; item: string; to?: number }
   | { kind: 'shop_order'; items: string[]; to?: number; from: string; seq: number }
   | { kind: 'shop_paid'; id: number }
@@ -199,6 +210,7 @@ export type Results = {
   notices: { notices: Notice[] }; seen: unknown; rays: Rays; preference: { on: boolean };
   shop: Shop; buy: Shop; gift_for: { owned: string[] }; wear: Shop;
   shop_order: { order: ShopOrder }; shop_paid: { order: ShopOrder; shop: Shop };
+  spotlight: SpotlightStatus; spotlight_buy: SpotlightStatus;
   translate: { translations: Record<number, string | null> }; set_translation: unknown;
   gifs: { gifs: Gif[]; next: number | null }; upload: Photo; publish: { id: number };
   delete: { removed: boolean }; vote: Poll; react: { on: boolean }; repost: { reposted: boolean };
@@ -291,6 +303,20 @@ export function append(existing: Post[], page: Page) {
   return { posts, more: page.more && posts.length > existing.length };
 }
 
+/** The spotlight posts still on top at `now`. */
+export function lit(spotlight: Post[] | undefined, now: number) {
+  return (spotlight ?? []).filter(p => visible(p) && (p.spotlight?.ends ?? 0) > now);
+}
+
+/** The feed without the posts shown above it in the spotlight. Those also
+ *  come at their usual place, for older apps; a plain repost of one carries
+ *  the original's id (its own row is feed_id), so it goes too. Quotes stay. */
+export function unlit(posts: Post[], spotlight: Post[]) {
+  if (!spotlight.length) return posts;
+  const ids = new Set(spotlight.map(p => p.id));
+  return posts.filter(p => !ids.has(p.id));
+}
+
 export function freshPosts(current: Post[], page: Page) {
   const top = current.reduce((n, p) => Math.max(n, cursor(p)), 0);
   return page.posts.filter(p => visible(p) && cursor(p) > top && (!p.mine || p.reposted_by));
@@ -312,6 +338,13 @@ export function problem(e: unknown) {
     case 'no-gifts': return 'This person can’t take gifts right now.';
     case 'not-sold': return 'That item isn’t on sale on Orien Network yet. Try again later.';
     case 'cant-shop': return 'Your account can’t shop right now.';
+    // The spotlight's refusals, in the Market's own words (each one a label).
+    case 'spotlight-own': return 'Only your own posts can be in the spotlight.';
+    case 'spotlight-gone': return "That post isn't up any more.";
+    case 'spotlight-kind': return "Replies and reposts can't be in the spotlight.";
+    case 'spotlight-have': return 'You already have a post in the spotlight.';
+    case 'spotlight-full': return 'All 3 spotlights are taken right now.';
+    case 'spotlight-hours': return 'Pick 1 to 3 hours.';
     case 'pay-wallet': return 'Pay from one of your verified wallets. Switch wallets, or verify this one in Settings.';
     case 'order-used': return 'That payment number was used for another order. Review the payment again.';
     case 'crew-full': return 'That crew is full. More seats open when newcomers return the following week.';

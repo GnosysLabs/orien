@@ -30,6 +30,12 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     { ...message(me, 165, 'That’s how I found my first mining reward this morning.'), reactions: [{ emoji: '🎉', count: 3, me: false }] },
     message(people[3]!, 76, 'Congrats! How long did you leave it running?'),
     message(me, 72, 'A couple of hours on the Mac mini.'),
+    // Lucky wheel wins: two from the old ORN wheel, then Rays ones (never one card together).
+    { ...message(people[2]!, 70, '🎡 I won 1 ORN on the lucky wheel!'), wheel: { orn: '1', slot: 1, turn: 1 } },
+    { ...message(people[3]!, 69, '🎡 I won 0.5 ORN on the lucky wheel!'), wheel: { orn: '0.5', slot: 0, turn: 1 } },
+    { ...message(people[0]!, 20, '🎡 I won 100 Rays on the lucky wheel!'), wheel: null, wheel_rays: { rays: 100, slot: 3, turn: 1 } },
+    { ...message(people[1]!, 18, '🎡 I won 20 Rays on the lucky wheel!'), wheel: null, wheel_rays: { rays: 20, slot: 0, turn: 1 } },
+    { ...message(people[1]!, 17, '🎡 I won 1,000 Rays on the lucky wheel!'), wheel: null, wheel_rays: { rays: 1000, slot: 5, turn: 2 } },
     message(people[0]!, 4, 'Nice. I’m going to try mine after work.'),
     message(people[1]!, 3, 'Thats true 🦉'),
     message(people[0]!, 3, 'Haha yes'),
@@ -214,9 +220,12 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     claims: [], state: 'open', expires: now + 86400, sender: people[4]! };
   direct(gift.sender, [{ ...message(gift.sender, 168, 'Red envelope'), kind: 'envelope', envelope: gift }]);
   const envelopes: Envelope[] = [gift];
-  const wheel: Wheel = { prizes: ['1','2','5','10','25','50'].map(orn => ({ orn, chance: 1 })),
-    hours: 8, tiers: [{ hours: 3, spins: 1 }, { hours: 8, spins: 2 }], spins: [], spins_left: 2,
-    can_spin: true, next: now + 86400, remaining: '1000' };
+  // As `me/wheel?unit=rays` answers: Rays prizes, added to your Rays at once.
+  const wheel: Wheel = { unit: 'rays', active: true, signed_in: true,
+    prizes: [[20, 500], [30, 300], [50, 130], [100, 50], [250, 15], [1000, 5]].map(([rays, chance]) => ({ rays: rays!, chance: chance! })),
+    hours: 9, hours_required: 3, wallet: 'sample-main-only', today: null,
+    tiers: [{ hours: 3, spins: 1 }, { hours: 8, spins: 2 }, { hours: 14, spins: 3 }, { hours: 20, spins: 4 }],
+    spins: [], spins_earned: 2, spins_left: 2, can_spin: true, reason: null, next: now + 86400 };
   let translate = true;
   function summary(chat: Chat) {
     const data = get(chat);
@@ -430,11 +439,16 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       }
       case 'spin': {
         if (!wheel.can_spin) throw 'refused';
+        // 50 Rays, then 30.
         const slot = wheel.spins_left--;
         wheel.can_spin = wheel.spins_left > 0;
-        const orn = wheel.prizes[slot]!.orn;
-        wheel.spins.push({ slot, orn, wallet: 'sample-main-only', status: 'paid' });
-        append({ kind: 'room' }, { ...message(me, 0, 'Lucky wheel'), wheel: { orn, turn: slot } });
+        const rays = wheel.prizes[slot]!.rays;
+        const spun = { slot, rays, orn: null, wallet: 'sample-main-only', status: 'added' };
+        wheel.spins.push(spun);
+        wheel.today = spun;
+        if (!wheel.can_spin) wheel.reason = 'you\'ve used today\'s 2 spins. Mine 5 more hours for another';
+        append({ kind: 'room' }, { ...message(me, 0, '🎡 I won ' + rays.toLocaleString('en') + ' Rays on the lucky wheel!'),
+          wheel: null, wheel_rays: { rays, slot, turn: wheel.spins.length } });
         return wheel;
       }
       default: throw 'unavailable';

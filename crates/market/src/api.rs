@@ -577,6 +577,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/me/shop/gift/{id}", get(crate::shop::gift_for))
         .route("/api/market/me/shop/orn", post(crate::shop::order))
         .route("/api/market/me/shop/orn/{id}", post(crate::shop::paid))
+        .route("/api/market/me/spotlight", get(crate::spotlight::status).post(crate::spotlight::buy))
         .route("/api/market/me/wallet/remove", post(remove_verified_wallet))
         .route("/api/market/wallets/lookup", post(lookup_wallets).options(open_preflight))
         .route("/api/market/wallets/{address}", get(wallet_profile).options(open_preflight))

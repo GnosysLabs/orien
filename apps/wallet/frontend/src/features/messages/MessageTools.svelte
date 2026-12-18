@@ -23,9 +23,9 @@
   } = $props();
   const { t } = display();
   const person = $derived(message.author);
-  const editable = $derived(own && message.body && !message.envelope && !message.wheel && !message.post &&
+  const editable = $derived(own && message.body && !message.envelope && !message.wheel && !message.wheel_rays && !message.post &&
     !message.rays && (room || message.kind === 'text'));
-  const deletable = $derived(!message.envelope && !message.wheel && (room ? own || moderator : group ? own || admin :
+  const deletable = $derived(!message.envelope && !message.wheel && !message.wheel_rays && (room ? own || moderator : group ? own || admin :
     own && ['text', 'gif', 'photo'].includes(message.kind ?? '')));
   let toolbar: HTMLDivElement;
   let trigger = $state<HTMLButtonElement>();

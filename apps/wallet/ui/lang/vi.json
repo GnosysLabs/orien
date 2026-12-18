@@ -2639,6 +2639,46 @@
       "Trúng {0} ORN"
     ],
     [
+      "^You won ([0-9.,]+) Rays\\.$",
+      "Bạn trúng {0} Rays."
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) Rays, added to your Rays at once\\.$",
+      "Giải thưởng từ {0} đến {1} Rays, cộng ngay vào Rays của bạn."
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) Rays$",
+      "JACKPOT! Trúng {0} Rays"
+    ],
+    [
+      "^Won ([0-9.,]+) Rays$",
+      "Trúng {0} Rays"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays at (.+)$",
+      "{0} trúng {1} Rays lúc {2}"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays in (\\d+) spins: ([0-9.,+ ]+)$",
+      "{0} trúng {1} Rays trong {2} lượt: {3}"
+    ],
+    [
+      "^1 win · ([0-9.,]+) Rays$",
+      "1 lần trúng · {0} Rays"
+    ],
+    [
+      "^(\\d+) wins · ([0-9.,]+) Rays$",
+      "{0} lần trúng · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) Rays$",
+      "{0} lượt · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) Rays$",
+      "{0} lượt của {1} người · {2} Rays"
+    ],
+    [
       "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
       "Orien Wallet này quá cũ so với quy tắc của mạng. Cập nhật lên {0} để tiếp tục dùng. Các ví của bạn vẫn còn."
     ],
@@ -2849,6 +2889,58 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "Kết nối thất bại trong {0} trên {1} báo cáo của thợ đào giờ này"
+    ],
+    [
+      "^Spotlight · (\\d+) min left$",
+      "Nổi bật · còn {0} phút"
+    ],
+    [
+      "^Spotlight · (\\d+) h (\\d+) min left$",
+      "Nổi bật · còn {0} giờ {1} phút"
+    ],
+    [
+      "^Spotlight · (\\d+) h left$",
+      "Nổi bật · còn {0} giờ"
+    ],
+    [
+      "^(\\d+) h$",
+      "{0} giờ"
+    ],
+    [
+      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
+      "Bài viết nằm trên cùng mục Mọi người với tất cả mọi người. Tối đa {0} bài cùng lúc trên toàn Orien."
+    ],
+    [
+      "^(\\d+) of (\\d+) spots open$",
+      "Còn trống {0}/{1} chỗ"
+    ],
+    [
+      "^All (\\d+) spots are taken\\. One opens in (\\d+) min\\.$",
+      "Cả {0} chỗ đều đã kín. Một chỗ sẽ trống sau {1} phút."
+    ],
+    [
+      "^All (\\d+) spotlights are taken right now\\.$",
+      "Hiện cả {0} chỗ nổi bật đều đã kín."
+    ],
+    [
+      "^Your post is in the spotlight for (\\d+) more min\\.$",
+      "Bài viết của bạn còn nổi bật thêm {0} phút."
+    ],
+    [
+      "^Spotlight for (\\d+) Rays$",
+      "Nổi bật với {0} Rays"
+    ],
+    [
+      "^You need ([\\d.,]+) more Rays$",
+      "Bạn cần thêm {0} Rays"
+    ],
+    [
+      "^You need ([\\d.,]+) more settled Rays for this\\.$",
+      "Bạn cần thêm {0} Rays khả dụng cho việc này."
+    ],
+    [
+      "^You can't shop right now: (.+)\\.$",
+      "Bạn hiện không thể mua sắm: {0}."
     ],
     [
       "^Shout · (\\d+) Rays$",
@@ -3719,6 +3811,7 @@
   "Spin again": "Quay lại",
   "Every spin wins, and the group chat sees what you won.": "Lượt quay nào cũng trúng, và nhóm chat sẽ thấy bạn trúng gì.",
   "You have 1 more spin today.": "Hôm nay bạn còn 1 lượt quay.",
+  "Added to your Rays. Spend them in the Rays shop.": "Đã cộng vào Rays của bạn. Hãy dùng chúng ở cửa hàng Rays.",
   "Staking": "Staking",
   "Your staking": "Staking của bạn",
   "Your validator": "Trình xác thực của bạn",
@@ -3939,6 +4032,21 @@
   "account suspended": "tài khoản bị tạm khóa",
   "Limits": "Giới hạn",
   "New Rays are ready 3 days after you earn them.": "Rays mới sẽ sẵn sàng 3 ngày sau khi bạn nhận.",
+  "Spotlight": "Nổi bật",
+  "Spotlight this post": "Đưa bài viết này lên nổi bật",
+  "Price": "Giá",
+  "Free for you": "Miễn phí cho bạn",
+  "Spotlight for free": "Đưa lên nổi bật miễn phí",
+  "Your post is in the spotlight.": "Bài viết của bạn đang được nổi bật.",
+  "How long": "Thời lượng",
+  "Only your own posts can be in the spotlight.": "Chỉ bài viết của chính bạn mới được đưa lên nổi bật.",
+  "That post isn't up any more.": "Bài viết đó không còn nữa.",
+  "Replies and reposts can't be in the spotlight.": "Không thể đưa câu trả lời và bài đăng lại lên nổi bật.",
+  "You already have a post in the spotlight.": "Bạn đã có một bài viết đang nổi bật.",
+  "Pick 1 to 3 hours.": "Hãy chọn từ 1 đến 3 giờ.",
+  "You can't shop right now: verify a wallet to earn Rays.": "Bạn hiện không thể mua sắm: liên kết một ví để nhận Rays.",
+  "You can't shop right now: this account can't earn Rays right now.": "Bạn hiện không thể mua sắm: tài khoản này hiện không thể nhận Rays.",
+  "You can't shop right now: OrienBot doesn't take part.": "Bạn hiện không thể mua sắm: OrienBot không tham gia.",
   "Shout": "Loa",
   "Shout · Free": "Loa · Miễn phí",
   "Free": "Miễn phí",

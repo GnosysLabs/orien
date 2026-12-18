@@ -175,7 +175,7 @@ export function translationSources(messages: Message[]) {
 
 export function canTranslate(source: TranslationSource) {
   return !!source.body && (!source.kind || source.kind === 'text') &&
-    (!('created' in source) || (!source.envelope && !source.wheel && !source.rays));
+    (!('created' in source) || (!source.envelope && !source.wheel && !source.wheel_rays && !source.rays));
 }
 
 export function translationKey(chat: Chat, source: TranslationSource, language: string) {

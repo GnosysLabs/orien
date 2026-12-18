@@ -2639,6 +2639,46 @@
       "{0} ORN gewonnen"
     ],
     [
+      "^You won ([0-9.,]+) Rays\\.$",
+      "Je hebt {0} Rays gewonnen."
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) Rays, added to your Rays at once\\.$",
+      "Prijzen van {0} tot {1} Rays, meteen bij je Rays opgeteld."
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) Rays$",
+      "JACKPOT! {0} Rays gewonnen"
+    ],
+    [
+      "^Won ([0-9.,]+) Rays$",
+      "{0} Rays gewonnen"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays at (.+)$",
+      "{0} won {1} Rays om {2}"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays in (\\d+) spins: ([0-9.,+ ]+)$",
+      "{0} won {1} Rays in {2} draaien: {3}"
+    ],
+    [
+      "^1 win · ([0-9.,]+) Rays$",
+      "1 prijs · {0} Rays"
+    ],
+    [
+      "^(\\d+) wins · ([0-9.,]+) Rays$",
+      "{0} prijzen · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) Rays$",
+      "{0} draaien · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) Rays$",
+      "{0} draaien door {1} mensen · {2} Rays"
+    ],
+    [
       "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
       "Deze Orien Wallet is te oud voor de regels van het netwerk. Werk bij naar {0} om hem te blijven gebruiken. Je wallets blijven."
     ],
@@ -2849,6 +2889,58 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "Mislukte verbindingen in {0} van {1} minerrapporten dit uur"
+    ],
+    [
+      "^Spotlight · (\\d+) min left$",
+      "Spotlight · nog {0} min"
+    ],
+    [
+      "^Spotlight · (\\d+) h (\\d+) min left$",
+      "Spotlight · nog {0} u {1} min"
+    ],
+    [
+      "^Spotlight · (\\d+) h left$",
+      "Spotlight · nog {0} uur"
+    ],
+    [
+      "^(\\d+) h$",
+      "{0} uur"
+    ],
+    [
+      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
+      "Het staat voor iedereen bovenaan bij Mensen. {0} tegelijk in heel Orien."
+    ],
+    [
+      "^(\\d+) of (\\d+) spots open$",
+      "{0} van {1} plekken vrij"
+    ],
+    [
+      "^All (\\d+) spots are taken\\. One opens in (\\d+) min\\.$",
+      "Alle {0} plekken zijn bezet. Over {1} min komt er een vrij."
+    ],
+    [
+      "^All (\\d+) spotlights are taken right now\\.$",
+      "Alle {0} spotlightplekken zijn nu bezet."
+    ],
+    [
+      "^Your post is in the spotlight for (\\d+) more min\\.$",
+      "Je bericht staat nog {0} min in de spotlight."
+    ],
+    [
+      "^Spotlight for (\\d+) Rays$",
+      "In de spotlight voor {0} Rays"
+    ],
+    [
+      "^You need ([\\d.,]+) more Rays$",
+      "Je komt {0} Rays tekort"
+    ],
+    [
+      "^You need ([\\d.,]+) more settled Rays for this\\.$",
+      "Je komt hiervoor {0} beschikbare Rays tekort."
+    ],
+    [
+      "^You can't shop right now: (.+)\\.$",
+      "Je kunt nu niet winkelen: {0}."
     ],
     [
       "^Shout · (\\d+) Rays$",
@@ -3719,6 +3811,7 @@
   "Spin again": "Nog eens draaien",
   "Every spin wins, and the group chat sees what you won.": "Elke draai wint, en de groepschat ziet wat je hebt gewonnen.",
   "You have 1 more spin today.": "Je hebt vandaag nog 1 draai.",
+  "Added to your Rays. Spend them in the Rays shop.": "Toegevoegd aan je Rays. Geef ze uit in de Rays-winkel.",
   "Staking": "Staking",
   "Your staking": "Jouw staking",
   "Your validator": "Jouw validator",
@@ -3939,6 +4032,21 @@
   "account suspended": "account geschorst",
   "Limits": "Limieten",
   "New Rays are ready 3 days after you earn them.": "Nieuwe Rays zijn 3 dagen nadat je ze verdient beschikbaar.",
+  "Spotlight": "Spotlight",
+  "Spotlight this post": "Dit bericht in de spotlight zetten",
+  "Price": "Prijs",
+  "Free for you": "Gratis voor jou",
+  "Spotlight for free": "Gratis in de spotlight",
+  "Your post is in the spotlight.": "Je bericht staat in de spotlight.",
+  "How long": "Duur",
+  "Only your own posts can be in the spotlight.": "Alleen je eigen berichten kunnen in de spotlight.",
+  "That post isn't up any more.": "Dat bericht staat er niet meer.",
+  "Replies and reposts can't be in the spotlight.": "Reacties en reposts kunnen niet in de spotlight.",
+  "You already have a post in the spotlight.": "Je hebt al een bericht in de spotlight.",
+  "Pick 1 to 3 hours.": "Kies 1 tot 3 uur.",
+  "You can't shop right now: verify a wallet to earn Rays.": "Je kunt nu niet winkelen: koppel een wallet om Rays te krijgen.",
+  "You can't shop right now: this account can't earn Rays right now.": "Je kunt nu niet winkelen: dit account kan nu geen Rays krijgen.",
+  "You can't shop right now: OrienBot doesn't take part.": "Je kunt nu niet winkelen: OrienBot doet niet mee.",
   "Shout": "Megafoon",
   "Shout · Free": "Megafoon · Gratis",
   "Free": "Gratis",

@@ -2639,6 +2639,46 @@
       "{0} ORN kazandı"
     ],
     [
+      "^You won ([0-9.,]+) Rays\\.$",
+      "{0} Rays kazandın."
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) Rays, added to your Rays at once\\.$",
+      "{0} ile {1} Rays arası ödüller, hemen Rays'lerine eklenir."
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) Rays$",
+      "BÜYÜK İKRAMİYE! {0} Rays kazandı"
+    ],
+    [
+      "^Won ([0-9.,]+) Rays$",
+      "{0} Rays kazandı"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays at (.+)$",
+      "{0}, {1} Rays kazandı ({2})"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays in (\\d+) spins: ([0-9.,+ ]+)$",
+      "{0}, {2} çevirmede {1} Rays kazandı: {3}"
+    ],
+    [
+      "^1 win · ([0-9.,]+) Rays$",
+      "1 kazanç · {0} Rays"
+    ],
+    [
+      "^(\\d+) wins · ([0-9.,]+) Rays$",
+      "{0} kazanç · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) Rays$",
+      "{0} çevirme · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) Rays$",
+      "{1} kişiden {0} çevirme · {2} Rays"
+    ],
+    [
       "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
       "Bu Orien Wallet ağın kuralları için çok eski. Kullanmaya devam etmek için {0} sürümüne güncelle. Cüzdanların kalır."
     ],
@@ -2849,6 +2889,58 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "Bu saatki {1} madenci raporunun {0} tanesinde bağlantı başarısız"
+    ],
+    [
+      "^Spotlight · (\\d+) min left$",
+      "Öne çıkan · {0} dk kaldı"
+    ],
+    [
+      "^Spotlight · (\\d+) h (\\d+) min left$",
+      "Öne çıkan · {0} sa {1} dk kaldı"
+    ],
+    [
+      "^Spotlight · (\\d+) h left$",
+      "Öne çıkan · {0} sa kaldı"
+    ],
+    [
+      "^(\\d+) h$",
+      "{0} sa"
+    ],
+    [
+      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
+      "Herkes için Kişiler'in en üstünde kalır. Orien genelinde aynı anda en fazla {0} gönderi."
+    ],
+    [
+      "^(\\d+) of (\\d+) spots open$",
+      "Boş yer: {0}/{1}"
+    ],
+    [
+      "^All (\\d+) spots are taken\\. One opens in (\\d+) min\\.$",
+      "{0} yerin hepsi dolu. {1} dk içinde biri boşalacak."
+    ],
+    [
+      "^All (\\d+) spotlights are taken right now\\.$",
+      "Şu anda {0} öne çıkarma yerinin hepsi dolu."
+    ],
+    [
+      "^Your post is in the spotlight for (\\d+) more min\\.$",
+      "Gönderiniz {0} dk daha öne çıkarılmış kalacak."
+    ],
+    [
+      "^Spotlight for (\\d+) Rays$",
+      "{0} Rays karşılığında öne çıkar"
+    ],
+    [
+      "^You need ([\\d.,]+) more Rays$",
+      "{0} Rays daha gerekiyor"
+    ],
+    [
+      "^You need ([\\d.,]+) more settled Rays for this\\.$",
+      "Bunun için {0} kullanılabilir Rays daha gerekiyor."
+    ],
+    [
+      "^You can't shop right now: (.+)\\.$",
+      "Şu anda alışveriş yapamazsınız: {0}."
     ],
     [
       "^Shout · (\\d+) Rays$",
@@ -3719,6 +3811,7 @@
   "Spin again": "Tekrar çevir",
   "Every spin wins, and the group chat sees what you won.": "Her çevirme kazanır ve grup sohbeti ne kazandığını görür.",
   "You have 1 more spin today.": "Bugün 1 çevirme hakkın daha var.",
+  "Added to your Rays. Spend them in the Rays shop.": "Rays'lerine eklendi. Onları Rays mağazasında harca.",
   "Staking": "Staking",
   "Your staking": "Staking'iniz",
   "Your validator": "Doğrulayıcınız",
@@ -3939,6 +4032,21 @@
   "account suspended": "hesap askıya alındı",
   "Limits": "Sınırlar",
   "New Rays are ready 3 days after you earn them.": "Yeni Rays, kazandıktan 3 gün sonra kullanılabilir olur.",
+  "Spotlight": "Öne çıkar",
+  "Spotlight this post": "Bu gönderiyi öne çıkar",
+  "Price": "Fiyat",
+  "Free for you": "Sizin için ücretsiz",
+  "Spotlight for free": "Ücretsiz öne çıkar",
+  "Your post is in the spotlight.": "Gönderiniz öne çıkarıldı.",
+  "How long": "Süre",
+  "Only your own posts can be in the spotlight.": "Yalnızca kendi gönderilerinizi öne çıkarabilirsiniz.",
+  "That post isn't up any more.": "Bu gönderi artık yayında değil.",
+  "Replies and reposts can't be in the spotlight.": "Yanıtlar ve yeniden paylaşımlar öne çıkarılamaz.",
+  "You already have a post in the spotlight.": "Zaten öne çıkarılmış bir gönderiniz var.",
+  "Pick 1 to 3 hours.": "1 ile 3 saat arasında seçin.",
+  "You can't shop right now: verify a wallet to earn Rays.": "Şu anda alışveriş yapamazsınız: Rays kazanmak için bir cüzdan bağlayın.",
+  "You can't shop right now: this account can't earn Rays right now.": "Şu anda alışveriş yapamazsınız: bu hesap şu anda Rays kazanamaz.",
+  "You can't shop right now: OrienBot doesn't take part.": "Şu anda alışveriş yapamazsınız: OrienBot katılmıyor.",
   "Shout": "Megafon",
   "Shout · Free": "Megafon · Ücretsiz",
   "Free": "Ücretsiz",

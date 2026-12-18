@@ -407,6 +407,7 @@ pub(super) fn decode(
             let reason = answer["error"].as_str().unwrap_or("");
             if let Some(code) = shout_refusal(reason)
                 .or_else(|| shop_refusal(reason))
+                .or_else(|| spotlight_refusal(reason))
                 .or_else(|| envelope_refusal(reason))
                 .or_else(|| pet_refusal(reason))
                 .or_else(|| crew_refusal(reason))
@@ -509,6 +510,26 @@ fn shop_refusal(reason: &str) -> Option<&'static str> {
         "pay-wallet"
     } else if reason.contains("already used for another order") {
         "order-used"
+    } else {
+        return None;
+    })
+}
+
+/// Why a post couldn't go in the spotlight, in the words of the Market's
+/// spotlight. Short of Rays and can't shop are the shop's own (shop_refusal).
+fn spotlight_refusal(reason: &str) -> Option<&'static str> {
+    Some(if reason.contains("Only your own posts can be in the spotlight") {
+        "spotlight-own"
+    } else if reason.contains("That post isn't up any more") {
+        "spotlight-gone"
+    } else if reason.contains("Replies and reposts can't be in the spotlight") {
+        "spotlight-kind"
+    } else if reason.contains("already have a post in the spotlight") {
+        "spotlight-have"
+    } else if reason.contains("spotlights are taken right now") {
+        "spotlight-full"
+    } else if reason.contains("Pick 1 to 3 hours") {
+        "spotlight-hours"
     } else {
         return None;
     })
@@ -864,6 +885,30 @@ mod tests {
             Some("short")
         );
         assert_eq!(pet_refusal("something else"), None);
+    }
+
+    #[test]
+    fn spotlight_refusals_are_told_apart() {
+        // The Market's own words for the spotlight.
+        for (said, code) in [
+            ("Only your own posts can be in the spotlight.", "spotlight-own"),
+            ("That post isn't up any more.", "spotlight-gone"),
+            ("Replies and reposts can't be in the spotlight.", "spotlight-kind"),
+            ("You already have a post in the spotlight.", "spotlight-have"),
+            ("All 3 spotlights are taken right now.", "spotlight-full"),
+            ("Pick 1 to 3 hours.", "spotlight-hours"),
+        ] {
+            assert_eq!(spotlight_refusal(said), Some(code), "{said}");
+            for other in [shop_refusal, envelope_refusal, pet_refusal, crew_refusal] {
+                assert_eq!(other(said), None, "{said}");
+            }
+        }
+        assert_eq!(shop_refusal("You need 100 more settled Rays for this."), Some("short"));
+        assert_eq!(
+            shop_refusal("You can't shop right now: verify a wallet to earn Rays."),
+            Some("cant-shop")
+        );
+        assert_eq!(spotlight_refusal("listing is blocked"), None);
     }
 
     #[test]

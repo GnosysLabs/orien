@@ -352,8 +352,9 @@ impl Network {
                     json!({"from":from,"seq":seq,"orn":units(&orn)?,"shares":shares}),
                 )
             }
-            Wheel {} => self.get("me/wheel"),
-            Spin {} => post("me/wheel".into(), json!({})),
+            // The wheel pays Rays; without ?unit=rays the Market answers in the old ORN shape.
+            Wheel {} => self.get("me/wheel?unit=rays"),
+            Spin {} => post("me/wheel?unit=rays".into(), json!({})),
             Pet { tz, open, lang } => {
                 let lang = place(tz, &lang)?;
                 self.get(&format!("pets/me?tz={tz}&open={open}&lang={lang}"))

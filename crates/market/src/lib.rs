@@ -52,6 +52,7 @@ pub mod room_bot;
 pub mod shout;
 pub mod screen;
 pub mod social;
+pub mod spotlight;
 pub mod translate;
 pub mod groups;
 pub mod once;
