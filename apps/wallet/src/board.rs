@@ -830,7 +830,9 @@ pub fn machine_name() -> String {
         .or_else(|| std::env::var("COMPUTERNAME").ok().filter(|n| !n.is_empty()))
         .or_else(|| run("hostname", &[]))
         .map(|n| n.trim_end_matches(".local").to_string())
-        .unwrap_or_else(|| "This computer".into())
+        // Nothing rather than a stand-in: Orien Network keeps the first name
+        // it hears, so a made-up one would stick.
+        .unwrap_or_default()
 }
 
 /// Saves the signed-in account's name, bio and public usernames.

@@ -158,10 +158,34 @@ fn name() -> &'static str {
         {
             return String::from_utf8_lossy(&out.stdout).trim().to_string();
         }
+        // Nothing rather than a stand-in: Orien Network keeps the first
+        // name it hears, so a made-up one would stick.
         std::env::var("COMPUTERNAME")
             .or_else(|_| std::env::var("HOSTNAME"))
-            .unwrap_or_else(|_| "This computer".into())
+            .ok()
+            .map(|n| n.trim().to_string())
+            .filter(|n| !n.is_empty())
+            .or_else(hostname)
+            .map(|n| n.trim_end_matches(".local").to_string())
+            .unwrap_or_default()
     })
+}
+
+// Windows always sets COMPUTERNAME, and a command there would flash a window.
+#[cfg(not(any(target_os = "ios", windows)))]
+fn hostname() -> Option<String> {
+    std::process::Command::new("hostname")
+        .output()
+        .ok()
+        .filter(|out| out.status.success())
+        .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
+        // A phone's hostname is "localhost": no name at all.
+        .filter(|n| !n.is_empty() && n != "localhost")
+}
+
+#[cfg(windows)]
+fn hostname() -> Option<String> {
+    None
 }
 
 #[cfg(not(target_os = "ios"))]

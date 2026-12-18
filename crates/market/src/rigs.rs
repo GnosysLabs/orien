@@ -85,6 +85,15 @@ pub struct Report {
     pub machine: Option<String>,
 }
 
+/// What an app's machine is called until it says its own name.
+const UNNAMED: &str = "This computer";
+
+/// A machine's own name, as an app reports it: none when it gave none or
+/// only the stand-in.
+fn reported_name(name: &str) -> Option<String> {
+    clean_name(name).ok().filter(|n| !n.eq_ignore_ascii_case(UNNAMED))
+}
+
 fn clean_name(name: &str) -> Result<String> {
     let name: String = name.trim().chars().filter(|c| !c.is_control()).take(40).collect();
     ensure!(!name.is_empty(), "give the rig a name");
@@ -232,16 +241,13 @@ impl Store {
             .optional()?;
         let id = match found {
             Some(id) => {
-                // A name changed in the list stays; a new machine name is taken.
-                if !report.name.trim().is_empty() {
-                    self.db.execute("UPDATE rigs SET name = ?2 WHERE id = ?1 AND name = '' ", params![id, clean_name(&report.name)?])?;
-                }
+                self.name_app(&id, &report.name)?;
                 id
             }
             None => {
                 ensure!(self.rig_count(account)? < MOST_RIGS, "too many rigs");
                 let id = hex::encode(random::<8>()?);
-                let name = clean_name(&report.name).unwrap_or_else(|_| "This computer".into());
+                let name = reported_name(&report.name).unwrap_or_else(|| UNNAMED.into());
                 self.db.execute(
                     "INSERT INTO rigs (id, account, name, kind, device, created) VALUES (?1, ?2, ?3, 'app', ?4, ?5)",
                     params![id, account, name, device, now()],
@@ -251,6 +257,17 @@ impl Store {
         };
         self.write_report(&id, report)?;
         Ok(id)
+    }
+
+    /// Gives an app's machine the name it reports, where it has none of its
+    /// own yet: a name changed in the list stays. The name given, if any.
+    fn name_app(&self, id: &str, name: &str) -> Result<Option<String>> {
+        let Some(name) = reported_name(name) else { return Ok(None) };
+        let changed = self.db.execute(
+            "UPDATE rigs SET name = ?2 WHERE id = ?1 AND kind = 'app' AND (name = '' OR name = ?3)",
+            params![id, name, UNNAMED],
+        )?;
+        Ok((changed == 1).then_some(name))
     }
 
     /// One machine and its account, as saved.
@@ -432,7 +449,15 @@ impl Live {
         let known = self.apps.lock().unwrap().get(&key).cloned();
         let mut rigs = self.rigs.lock().unwrap();
         let id = match known.filter(|id| rigs.contains_key(id)) {
-            Some(id) => id,
+            Some(id) => {
+                let cached = rigs.get_mut(&id).expect("just checked");
+                if (cached.rig.name.is_empty() || cached.rig.name == UNNAMED)
+                    && let Some(name) = store.name_app(&id, &report.name)?
+                {
+                    cached.rig.name = name;
+                }
+                id
+            }
             None => {
                 let id = store.app_report(account, &key.1, report)?;
                 let cached = self.cache(store, &id, None)?;
@@ -684,6 +709,26 @@ mod tests {
         store.rename_rig(maya, &first, "Work laptop").unwrap();
         store.app_report(maya, "device-a", &Report { name: "MacBook".into(), ..report(1.0) }).unwrap();
         assert!(store.rigs(maya).unwrap().iter().any(|r| r.name == "Work laptop"), "a name given in the list stays");
+    }
+
+    #[test]
+    fn an_unnamed_app_takes_its_machine_name_later() {
+        let store = Store::in_memory().unwrap();
+        let maya = store.create_account("Maya", "maya").unwrap().id;
+        let id = store.app_report(maya, "device-a", &Report { name: "".into(), ..report(1.0) }).unwrap();
+        assert_eq!(store.rigs(maya).unwrap()[0].name, "This computer");
+        store.app_report(maya, "device-a", &Report { name: "this computer".into(), ..report(1.0) }).unwrap();
+        assert_eq!(store.rigs(maya).unwrap()[0].name, "This computer", "the stand-in is not a name");
+        store.app_report(maya, "device-a", &Report { name: "GAMING-PC".into(), ..report(1.0) }).unwrap();
+        assert_eq!(store.rigs(maya).unwrap()[0].name, "GAMING-PC");
+        store.rename_rig(maya, &id, "Desk").unwrap();
+        store.app_report(maya, "device-a", &Report { name: "GAMING-PC".into(), ..report(1.0) }).unwrap();
+        assert_eq!(store.rigs(maya).unwrap()[0].name, "Desk", "a name given in the list stays");
+        let live = Live { rigs: Mutex::new(HashMap::new()), apps: Mutex::new(HashMap::new()), tx: broadcast::channel(8).0 };
+        let other = live.app_report(&store, maya, "device-b", &Report { name: "".into(), ..report(1.0) }).unwrap();
+        live.app_report(&store, maya, "device-b", &Report { name: "Office PC".into(), ..report(2.0) }).unwrap();
+        assert_eq!(live.rigs.lock().unwrap()[&other].rig.name, "Office PC");
+        assert!(store.rigs(maya).unwrap().iter().any(|r| r.name == "Office PC"));
     }
 
     #[test]
