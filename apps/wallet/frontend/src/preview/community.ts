@@ -5,6 +5,7 @@ import { items as catalog } from '../features/looks/looks.ts';
 import { ogLink, ogPicture } from './og.ts';
 import { dressSample, outfitNow, sampleOrien, sampleOwned } from './wardrobe.ts';
 import { squareGif, tallGif, wideGif } from './gif.ts';
+import { sampleCrews } from './crew.ts';
 
 // Synthetic accounts, photos and receipts. This module never imports the
 // desktop entry and the standalone page still works under default-src 'none'.
@@ -137,8 +138,11 @@ export function sampleCommunity(
     if (!p) throw 'not-found';
     return p;
   }
+  const crews = sampleCrews(me, people, now);
   function result(r: CommunityRequest): unknown {
     switch (r.kind) {
+      case 'crew': case 'crews': case 'crew_invite': case 'crew_start': case 'crew_join':
+      case 'crew_edit': case 'crew_leave': case 'crew_member': return crews(r);
       case 'board': return {you:mode === 'guest' || signedOut ? null : {...me, social:social(1), stats:mode === 'verified' ? {rank:41,mined:'11250000000',streak:4} : null},board:{miners}};
       case 'feed': {
         const rows = (r.only === 'network' ? stories : posts).filter(p =>

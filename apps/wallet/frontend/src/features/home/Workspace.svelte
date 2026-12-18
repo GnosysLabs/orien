@@ -49,6 +49,7 @@
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import Chevrons from '@lucide/svelte/icons/chevrons-up-down';
   import Nexus from '../nexus/Nexus.svelte';
+  import Crew from '../crew/Crew.svelte';
   import { NexusSession } from '../nexus/session.svelte.ts';
   import WalletConnect from '../walletconnect/WalletConnect.svelte';
   import WalletMenu from './WalletMenu.svelte';
@@ -83,11 +84,12 @@
   let main = $state<HTMLElement>();
   let shell = $state<HTMLDivElement>();
   let apps = $state<Apps>();
-  let page = $state<'Nexus' | 'WalletConnect' | 'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Community' | 'Orienverse' | 'Staking' | 'Exchange' | 'Settings' | 'More'>();
+  let page = $state<'Nexus' | 'WalletConnect' | 'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Community' | 'Mining Crew' | 'Orienverse' | 'Staking' | 'Exchange' | 'Settings' | 'More'>();
   let world = $state<Orienverse>();
   let exchange = $state<Exchange>();
   let staking = $state<Staking>();
   let community = $state<Community>();
+  let crewPage = $state<Crew>();
   // A profile asked for from another page, shown once the feed is up.
   let pendingProfile = $state<string>();
   $effect(() => { if (community && pendingProfile) { community.profile(pendingProfile); pendingProfile = undefined; } });
@@ -310,7 +312,8 @@
     }
     if (next === 'Orienverse' && !controls?.messages?.world) return;
     if (phone && next === 'Nexus') return;
-    if (next === 'Nexus' || next === 'WalletConnect' || next === 'Apps' || next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Community' || next === 'Orienverse' || next === 'Settings' || next === 'More' || (next === 'Exchange' && !!exchangeSession) || (next === 'Staking' && controls?.staking)) {
+    if (next === 'Mining Crew' && !controls?.community) return;
+    if (next === 'Nexus' || next === 'WalletConnect' || next === 'Apps' || next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Community' || next === 'Mining Crew' || next === 'Orienverse' || next === 'Settings' || next === 'More' || (next === 'Exchange' && !!exchangeSession) || (next === 'Staking' && controls?.staking)) {
       if (next === page) {
         if (next === 'Nexus') nexusPage?.home();
         else if (next === 'Mining') ++miningVisit;
@@ -318,6 +321,7 @@
         else if (next === 'Explorer') explorer?.home();
         else if (next === 'Messages') messages?.home();
         else if (next === 'Community') community?.home();
+        else if (next === 'Mining Crew') crewPage?.home();
         else if (next === 'Orienverse') world?.home();
         return;
       }
@@ -546,7 +550,8 @@
     <div class="page" inert={overlay}>
       {#key miningVisit}
         <Mining bind:this={mining} {menu} banner={phone || !banner ? banner : pageBanner} {snapshot} {miner} read={controls?.explore}
-          exit={leavePage} {editProfile} rewards={showMiningRewards}/>
+          exit={leavePage} {editProfile} rewards={showMiningRewards}
+          crew={controls?.community && network && viewer ? { load: () => network!.request(viewer!, { kind: 'crew' }), open: () => open('Mining Crew') } : undefined}/>
       {/key}
     </div>
   {:else if page}
@@ -585,9 +590,14 @@
           <Orienverse bind:this={world} {menu} banner={phone || !banner ? banner : pageBanner} {viewer} {chat} community={network} read={controls.messages.world} picture={profiles.picture} exit={() => { if (phone) page = 'More'; else void leavePage(); }}
             signIn={editProfile} adopt={() => openMessages({ pet: true })}/>
         {/key}
+      {:else if page === 'Mining Crew' && controls?.community}
+        {#key viewer}
+          <Crew bind:this={crewPage} {menu} banner={phone || !banner ? banner : pageBanner} client={network!} {viewer} {chat} signIn={editProfile}
+            openChat={group => openMessages({ group })}/>
+        {/key}
       {:else if page === 'Community' && controls?.community}
         <Community bind:this={community} {menu} banner={phone || !banner ? banner : pageBanner} client={network!} memory={feedMemory}
-          initialPost={sharedPost} exit={leavePage} tip={() => tipWallet(controls, snapshot)} message={openMessages}
+          initialPost={sharedPost} exit={leavePage} tip={() => tipWallet(controls, snapshot)} message={openMessages} crews={() => { open('Mining Crew'); void tick().then(() => crewPage?.leaderboard()); }}
           explore={address => { open('Explorer'); void tick().then(() => explorer?.open({ kind: 'address', address })); }}/>
       {:else if page === 'Messages'}
         <Messages bind:this={messages} {mailbox} community={network} feedMemory={feedMemory} viewProfile={showProfile} owner={snapshot.overview.address} names={Object.fromEntries((snapshot.wallets ?? []).map(w => [w.address, w.name]))} {menu} banner={phone || !banner ? banner : pageBanner} client={chat} exit={leavePage}

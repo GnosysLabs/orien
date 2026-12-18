@@ -11,13 +11,20 @@
   import { emojiCount, type Panel } from './model.ts';
   import Picture from './Picture.svelte';
   import Media from './Media.svelte';
+  import Emblem from '../crew/Emblem.svelte';
+  import InviteCard from '../crew/InviteCard.svelte';
+  import { feed as feedContext, type FeedState } from '../community/feed.svelte.ts';
+  import { crewInviteIn, goalText } from '../crew/crew.ts';
 
   let { message, translation, original = $bindable(), picture, open, youtube, quote }: {
     original?: boolean; quote?: Snippet;
     youtube: Messenger['youtube'];
     message: Message; translation?: string | null; picture: Messenger['picture']; open: (panel: Panel) => void;
   } = $props();
-  const { t } = display();
+  const { t, format } = display();
+  // Crew invite links get a card with Accept, where Orien Network is signed in.
+  const crewFeed: FeedState | undefined = (() => { try { return feedContext(); } catch { return undefined; } })();
+  const crewCode = $derived(crewFeed ? crewInviteIn(message.body) : undefined);
   const photos = $derived(message.pictures?.length);
   const envelope = $derived(message.envelope);
   const gif = $derived(message.gif);
@@ -27,7 +34,8 @@
   const words = $derived(text?.split(/(https?:\/\/[^\s<>"']+|@[A-Za-z0-9_]{1,20})/gi) ?? []);
   const showText = $derived(!!text && !message.post_only && !(message.kind === 'gif' && gif) && !(message.kind === 'photo' && photos));
   // A photo or GIF stays outside the bubble; its caption and any reply quote get a bubble of their own.
-  const caption = $derived(message.kind !== 'deleted' && !!(photos || gif) && (showText || !!quote));
+  // A crew invite card also sits outside the bubble, like a photo.
+  const caption = $derived(message.kind !== 'deleted' && !!(photos || gif || crewCode) && (showText || !!quote));
   const big = $derived(!message.reply_to && (!message.kind || message.kind === 'text') ? emojiCount(message.body) : 0);
 </script>
 
@@ -67,6 +75,15 @@
     <span class="mini" aria-hidden="true">{#if jackpot}🏆{:else}<svg viewBox="-52 -52 104 104"><circle r="49" fill="#2a1d06"/><circle r="45.5" fill="none" stroke="#f2c94c" stroke-width="7"/><path d="M0 0L0 -40A40 40 0 0 1 34.64 -20Z" fill="#f2c94c"/><path d="M0 0L34.64 -20A40 40 0 0 1 34.64 20Z" fill="#e8404a"/><path d="M0 0L34.64 20A40 40 0 0 1 0 40Z" fill="#4f8cff"/><path d="M0 0L0 40A40 40 0 0 1 -34.64 20Z" fill="#3fbf7f"/><path d="M0 0L-34.64 20A40 40 0 0 1 -34.64 -20Z" fill="#a66bff"/><path d="M0 0L-34.64 -20A40 40 0 0 1 0 -40Z" fill="#0d0904"/><circle r="40" fill="none" stroke="#f7d774" stroke-width="1.5"/><circle r="9" fill="#f2c94c" stroke="#7a4f0e" stroke-width="1.5"/></svg>{/if}</span>
     <span><b>{jackpot ? 'JACKPOT! ' : ''}Won {message.wheel.orn} ORN</b><small>on the lucky wheel. Spin yours</small></span>
   </button>
+{:else if message.crew}
+  {@const crew = message.crew}
+  {@const goal = goalText[crew.goal as keyof typeof goalText]}
+  {@const slug = crew.slug}
+  <svelte:element this={slug ? 'button' : 'div'} class="crew-card" role={slug ? 'button' : undefined} onclick={slug ? () => open({ kind: 'link', url: 'https://orien.network/c/' + slug }) : undefined}>
+    <Emblem emblem={crew.emblem} colour={crew.colour} size={34}/>
+    <span><b>{crew.name}</b><small>{goal ? t(goal[0]) : ''}{#if crew.rays} · {format('{0} Rays each', crew.rays)}{/if}</small>
+      {#if crew.miners.length}<small class="miners">{crew.miners.map(name => '@' + name).join(' ')}</small>{/if}</span>
+  </svelte:element>
 {:else if message.rays}
   <strong><Ray size={17}/> {message.rays.people} people earned {message.rays.rays != null ? message.rays.rays + ' Rays' : message.rays.orn + ' ORN in Rays'} this week.</strong>
   <small class="winners">
@@ -94,7 +111,9 @@
       <small>{post.replies ?? 0} replies · {post.reposts ?? 0} reposts</small>
     </div>
   {/if}
-  {#if photos || gif}
+  {#if crewCode && crewFeed}
+    <InviteCard code={crewCode} f={crewFeed}/>
+  {:else if photos || gif}
     <Media pictures={message.pictures} {gif} {picture} {open}/>
   {:else if !videoId && message.link?.url && /^https?:\/\//i.test(message.link.url)}
     {@const link = message.link}
@@ -153,6 +172,13 @@
   .wheel-card { display: flex; align-items: center; gap: 12px; width: min(260px, 100%); margin: 6px 0 2px; padding: 12px 16px 12px 12px; border: 0; border-radius: 16px;
     background: linear-gradient(135deg, #f2c94c, #d4932a); color: #3a2604; font: inherit; text-align: left; cursor: pointer; }
   .wheel-card.jackpot { background: linear-gradient(135deg, #2a1d06, #0d0904); color: #ffd75e; box-shadow: inset 0 0 0 1.5px #f2c94c, 0 0 18px rgba(242,201,76,.3); }
+  .crew-card { display: flex; align-items: center; gap: 12px; width: min(320px, 100%); margin: 6px 0 2px; padding: 12px 16px 12px 12px; border: 1px solid var(--stroke); border-radius: 14px;
+    background: linear-gradient(135deg, #1a1530, #0e0d14); color: var(--ink); font: inherit; text-align: left; }
+  button.crew-card { cursor: pointer; }
+  button.crew-card:hover { border-color: #8f7ad6; }
+  .crew-card b { display: block; font-size: 14px; font-weight: 650; }
+  .crew-card small { display: block; margin-top: 2px; font-size: 12px; color: var(--dim); }
+  .crew-card .miners { color: #c9b8ff; }
   .wheel-card .mini { display: grid; place-items: center; width: 30px; height: 30px; font-size: 26px; line-height: 1; flex: none; }
   .wheel-card .mini svg { width: 30px; height: 30px; display: block; }
   .wheel-card b { display: block; font-size: 14px; font-weight: 650; }

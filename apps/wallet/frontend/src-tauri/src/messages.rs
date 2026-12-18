@@ -390,6 +390,7 @@ pub(super) fn decode(
             if let Some(code) = shop_refusal(reason)
                 .or_else(|| envelope_refusal(reason))
                 .or_else(|| pet_refusal(reason))
+                .or_else(|| crew_refusal(reason))
             {
                 code
             } else if reason.contains("cannot be posted, because it looks like") {
@@ -421,6 +422,35 @@ pub(super) fn decode(
 
 /// The Rays shop's refusals, told apart so the shop can say what went wrong
 /// instead of a bare "declined". Only the shop says these.
+/// Why the Market turned down a crew change, in the words of crews.rs.
+fn crew_refusal(reason: &str) -> Option<&'static str> {
+    Some(if reason.contains("is full: no seats left") {
+        "crew-full"
+    } else if reason.contains("is private: it takes new members") {
+        "crew-private"
+    } else if reason.contains("you can join or start another crew in") {
+        "crew-wait"
+    } else if reason.contains("there's already a crew called") {
+        "crew-taken"
+    } else if reason.contains("a crew's name") {
+        "crew-name"
+    } else if reason.contains("invite link isn't for a crew") || reason.contains("paste the whole invite link") {
+        "crew-link"
+    } else if reason.contains("your own invite link") {
+        "crew-own-link"
+    } else if reason.contains("leave it first") {
+        "crew-in-one"
+    } else if reason.contains("verify a wallet first") {
+        "crew-verify"
+    } else if reason.contains("crew's captains") || reason.contains("a captain can't") || reason.contains("at least one captain") {
+        "crew-captain"
+    } else if reason.contains("comes at Level") {
+        "crew-level"
+    } else {
+        return None;
+    })
+}
+
 fn shop_refusal(reason: &str) -> Option<&'static str> {
     Some(if reason.contains("They already own") {
         "they-own"
@@ -770,6 +800,16 @@ mod tests {
             Some("short")
         );
         assert_eq!(pet_refusal("something else"), None);
+    }
+
+    #[test]
+    fn crew_refusals_are_told_apart() {
+        assert_eq!(crew_refusal("Night Owls is full: no seats left"), Some("crew-full"));
+        assert_eq!(crew_refusal("Night Owls is private: it takes new members by invite link only"), Some("crew-private"));
+        assert_eq!(crew_refusal("you left Night Owls lately: you can join or start another crew in 6 days"), Some("crew-wait"));
+        assert_eq!(crew_refusal("you're in Night Owls: leave it first to join another crew"), Some("crew-in-one"));
+        assert_eq!(crew_refusal("a crew tag comes at Level 2"), Some("crew-level"));
+        assert_eq!(crew_refusal("this crew name cannot be posted, because it looks like spam"), None);
     }
 
     #[test]

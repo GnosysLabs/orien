@@ -47,6 +47,8 @@ export interface Message {
   wheel?: { orn: string; turn: number; slot?: number } | null;
   rays?: { people: number; orn: string; rays?: number; top?: Person[] } | null;
   earned?: number;
+  /** A crew's weekly goal met, as OrienBot posts it in the group chat. */
+  crew?: { name: string; slug: string | null; emblem: string; level: number; colour: string | null; goal: string | null; rays: number | null; miners: string[] } | null;
   post?: SharedPost;
   post_only?: boolean;
 }

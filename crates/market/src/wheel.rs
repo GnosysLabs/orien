@@ -490,7 +490,9 @@ fn active() -> bool {
 type Answer = Result<Response, Failure>;
 
 /// The connection a request came from, salted and hashed as for red envelopes.
-fn connection(app: &App, headers: &HeaderMap) -> Result<Option<String>, Failure> {
+/// A salted hash of the visitor's internet address, to tell connections
+/// apart without keeping the address.
+pub(crate) fn connection(app: &App, headers: &HeaderMap) -> Result<Option<String>, Failure> {
     let header = |name: &str| headers.get(name).and_then(|v| v.to_str().ok()).unwrap_or("").trim().to_string();
     let address = [header("cf-connecting-ip"), header("x-forwarded-for").split(',').next().unwrap_or("").trim().to_string()]
         .into_iter()

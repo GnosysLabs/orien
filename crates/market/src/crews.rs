@@ -1,0 +1,1765 @@
+//! Mining crews: friends mine together and bring in new miners as a team.
+//!
+//! Anyone with a verified wallet starts a crew: a name, an emblem, and
+//! public (listed, with a Join button) or private (invite link only). The
+//! crew gets its own group chat, which only Crew adds people to or takes
+//! them out of. Each member has one invite link, orien.network/c/NAME?i=CODE.
+//!
+//! Four goals come back every Monday 00:00 UTC and pay Rays, never ORN:
+//! bring in five new miners (300 Rays to each active member, and 50 to
+//! whoever invited each one), mine together 25 hours for each member (40),
+//! round the clock: someone mining in every hour of one UTC day (20), and
+//! full house: every member mining on the same UTC day (30). An active
+//! member mined at least 3 hours that week and joined before the goal was
+//! met. Crew Rays sit outside the 30-a-day social cap, with their own cap
+//! of 700 a person a week, and wait out the usual 3-day hold.
+//!
+//! A new miner is a brand-new account (at most 12 hours old) that joined by
+//! a member's link and then mined 10 hours within 7 days, each hour paying
+//! at least a quarter of what the middle miner earned that hour, from a
+//! wallet no account verified before it. Two from one internet connection
+//! count once in a crew, a crew counts at most 10 a week, and an account
+//! counts as a new miner once, ever. Joining by the Join button never
+//! counts. Levels come only from new miners and add seats: 10, then 20 at
+//! 3 new miners, 30 at 10 and 50 at 25.
+//!
+//! Mining hours are read from the hourly checkpoints the explorer gathers
+//! (as the leaderboard does), kept for 15 days.
+
+use crate::api::{App, Failure, refused, screened};
+use crate::explorer::Mined;
+use crate::rays::{Kind, RAY};
+use crate::store::{Store, now, random};
+use anyhow::{Result, bail, ensure};
+use axum::extract::{Path, Query, State};
+use axum::http::{HeaderMap, header};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{delete, get, post};
+use axum::{Json, Router};
+use rusqlite::{OptionalExtension, params};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::sync::Arc;
+
+const HOUR: u64 = 3600;
+const DAY: u64 = 24 * HOUR;
+const WEEK: u64 = 7 * DAY;
+pub const MIN_NAME: usize = 3;
+pub const MAX_NAME: usize = 24;
+pub const MAX_MOTTO: usize = 80;
+/// New miners ever, and the seats they open.
+pub const LEVELS: [(i64, usize); 4] = [(0, 10), (3, 20), (10, 30), (25, 50)];
+/// What a new miner must do, and how soon.
+pub const RECRUIT_HOURS: i64 = 10;
+const RECRUIT_DAYS: u64 = 7;
+/// How new an account must be to count as a new miner when it joins.
+const NEW_ACCOUNT: u64 = 12 * HOUR;
+const RECRUITS_A_WEEK: i64 = 10;
+/// Waiting time before joining or starting another crew after leaving one.
+pub const SWITCH_WAIT: u64 = 7 * DAY;
+/// Mining hours in a week that make a member active.
+pub const ACTIVE_HOURS: i64 = 3;
+/// Crew Rays one person can get in a week, in hundredths.
+pub const WEEKLY_CAP: i64 = 700 * RAY;
+pub const INVITER_RAYS: i64 = 50 * RAY;
+/// Members a crew needs before the goals other than recruiting count.
+const GOAL_MEMBERS: usize = 3;
+/// Mining hours kept.
+const KEEP: u64 = 15 * DAY;
+/// Crews in the public list.
+const LIST: usize = 60;
+/// Crews on the leaderboard.
+const BOARD: usize = 100;
+
+/// Every Lucide icon a crew can pick as its glyph, one name a line (from the
+/// wallet's @lucide/svelte). EMBLEMS are the ones the picker shows first.
+const GLYPHS: &str = include_str!("crew_glyphs.txt");
+
+fn known_glyph(name: &str) -> bool {
+    !name.is_empty() && GLYPHS.lines().any(|line| line == name)
+}
+
+pub const EMBLEMS: &[&str] = &[
+    "moon", "flame", "zap", "pickaxe", "gem", "mountain", "rocket", "star", "sun", "waves", "leaf", "crown", "shield", "anchor", "cpu",
+    "atom",
+];
+/// Background colours for the emblem's hexagon, picked from the start.
+pub const COLOURS: &[&str] = &["violet", "blue", "teal", "green", "amber", "orange", "rose", "pearl"];
+
+/// The weekly goals.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Goal {
+    Recruit = 1,
+    Together = 2,
+    Clock = 3,
+    FullHouse = 4,
+}
+
+impl Goal {
+    pub const ALL: [Goal; 4] = [Goal::Recruit, Goal::Together, Goal::Clock, Goal::FullHouse];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Goal::Recruit => "recruit",
+            Goal::Together => "together",
+            Goal::Clock => "clock",
+            Goal::FullHouse => "full_house",
+        }
+    }
+
+    fn title(self) -> &'static str {
+        match self {
+            Goal::Recruit => "Bring in new miners",
+            Goal::Together => "Mine together",
+            Goal::Clock => "Round the clock",
+            Goal::FullHouse => "Full house",
+        }
+    }
+
+    /// Each active member's Rays, in hundredths.
+    pub fn rays(self) -> i64 {
+        match self {
+            Goal::Recruit => 300 * RAY,
+            Goal::Together => 40 * RAY,
+            Goal::Clock => 20 * RAY,
+            Goal::FullHouse => 30 * RAY,
+        }
+    }
+
+    fn from(n: i64) -> Option<Goal> {
+        Goal::ALL.into_iter().find(|g| *g as i64 == n)
+    }
+}
+
+/// Monday-to-Sunday weeks, numbered from the one 1970 began in.
+pub fn crew_week(at: u64) -> i64 {
+    ((at / DAY) as i64 + 3) / 7
+}
+
+/// When crew week `week` begins: 00:00 UTC on its Monday.
+pub fn crew_week_start(week: i64) -> u64 {
+    ((week * 7 - 3).max(0) as u64) * DAY
+}
+
+pub fn level_for(recruits: i64) -> usize {
+    LEVELS.iter().filter(|(needed, _)| recruits >= *needed).count()
+}
+
+pub fn seats(level: usize) -> usize {
+    LEVELS[level.clamp(1, LEVELS.len()) - 1].1
+}
+
+/// A crew's name, tidied, or why it can't be used.
+pub fn crew_name_checked(name: &str) -> Result<String> {
+    let name: String = name.split_whitespace().collect::<Vec<_>>().join(" ");
+    let length = name.chars().count();
+    ensure!(length >= MIN_NAME, "a crew's name needs at least {MIN_NAME} characters");
+    ensure!(length <= MAX_NAME, "a crew's name is at most {MAX_NAME} characters");
+    ensure!(
+        name.chars().all(|c| c.is_alphanumeric() || " '-.&!".contains(c)),
+        "a crew's name can hold letters, numbers, spaces and ' - . & !"
+    );
+    ensure!(name.chars().any(char::is_alphanumeric), "a crew's name needs a letter or number");
+    Ok(name)
+}
+
+pub fn motto_checked(motto: &str) -> Result<String> {
+    let motto: String = motto.split_whitespace().collect::<Vec<_>>().join(" ");
+    ensure!(motto.chars().count() <= MAX_MOTTO, "a motto is at most {MAX_MOTTO} characters");
+    ensure!(!motto.chars().any(char::is_control), "a motto can't hold control characters");
+    Ok(motto)
+}
+
+fn tag_checked(tag: &str) -> Result<String> {
+    let tag = tag.trim().to_uppercase();
+    ensure!(
+        (2..=4).contains(&tag.chars().count()) && tag.chars().all(|c| c.is_ascii_alphanumeric()),
+        "a crew tag is 2 to 4 letters or numbers"
+    );
+    Ok(tag)
+}
+
+/// The address part made from a name: night-owls.
+fn slug_of(name: &str) -> String {
+    let mut slug = String::new();
+    for c in name.to_lowercase().chars() {
+        if c.is_ascii_alphanumeric() {
+            slug.push(c);
+        } else if !slug.ends_with('-') && !slug.is_empty() {
+            slug.push('-');
+        }
+    }
+    let slug = slug.trim_matches('-').chars().take(30).collect::<String>().trim_matches('-').to_string();
+    if slug.is_empty() { "crew".into() } else { slug }
+}
+
+/// The invite code in a pasted link or code: 8 hex characters.
+pub fn invite_code(text: &str) -> Option<String> {
+    let text = text.trim();
+    let code = match text.find("i=") {
+        Some(at) => &text[at + 2..],
+        None => text.rsplit('/').next().unwrap_or(text),
+    };
+    let code: String = code.chars().take_while(char::is_ascii_hexdigit).collect::<String>().to_uppercase();
+    (code.len() == 8).then_some(code)
+}
+
+/// How someone joins: by a member's invite code, or the Join button of a
+/// public crew (by its address part).
+pub enum Join<'a> {
+    Link(&'a str),
+    Public(&'a str),
+}
+
+/// What a member's crew is: its id, chat group, name and level.
+struct Crew {
+    id: i64,
+    name: String,
+    slug: String,
+    group: Option<i64>,
+    level: usize,
+    public: bool,
+}
+
+impl Store {
+    pub(crate) fn create_crew_tables(&self) -> Result<()> {
+        self.db.execute_batch(
+            "CREATE TABLE IF NOT EXISTS crews (
+                 id INTEGER PRIMARY KEY,
+                 name TEXT NOT NULL,
+                 -- The address part of its page: orien.network/c/<slug>.
+                 slug TEXT NOT NULL UNIQUE,
+                 motto TEXT NOT NULL DEFAULT '',
+                 emblem TEXT NOT NULL,
+                 -- Listed with a Join button, or by invite link only.
+                 public INTEGER NOT NULL DEFAULT 1,
+                 founder INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+                 -- Its chat, a private group.
+                 grp INTEGER REFERENCES chat_groups(id) ON DELETE SET NULL,
+                 created INTEGER NOT NULL,
+                 -- From new miners ever: 1 to 4.
+                 level INTEGER NOT NULL DEFAULT 1,
+                 -- Level 2 and up: a short tag. Any level: the emblem's colour.
+                 tag TEXT,
+                 colour TEXT
+             );
+             CREATE UNIQUE INDEX IF NOT EXISTS crews_name ON crews (lower(name));
+             CREATE INDEX IF NOT EXISTS crews_group ON crews (grp);
+             -- One crew per account.
+             CREATE TABLE IF NOT EXISTS crew_members (
+                 account INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+                 crew INTEGER NOT NULL REFERENCES crews(id) ON DELETE CASCADE,
+                 admin INTEGER NOT NULL DEFAULT 0,
+                 joined INTEGER NOT NULL,
+                 -- Whose link they came by (none: the Join button, or started it).
+                 inviter INTEGER REFERENCES accounts(id) ON DELETE SET NULL
+             );
+             CREATE INDEX IF NOT EXISTS crew_members_by_crew ON crew_members (crew, joined);
+             -- The crew each account last left, and when: another crew waits 7 days.
+             CREATE TABLE IF NOT EXISTS crew_departures (
+                 account INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+                 crew INTEGER NOT NULL,
+                 name TEXT NOT NULL,
+                 left INTEGER NOT NULL
+             );
+             -- Each member's invite code, kept from crew to crew.
+             CREATE TABLE IF NOT EXISTS crew_links (
+                 account INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+                 code TEXT NOT NULL UNIQUE
+             );
+             -- Brand-new accounts that joined by a member's link: each once, ever.
+             -- status: mining, counted, expired (not 10 hours in 7 days), left,
+             -- or shared (one internet connection already counted in the crew).
+             CREATE TABLE IF NOT EXISTS crew_recruits (
+                 account INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+                 crew INTEGER NOT NULL,
+                 inviter INTEGER,
+                 joined INTEGER NOT NULL,
+                 connection TEXT,
+                 status TEXT NOT NULL DEFAULT 'mining',
+                 counted INTEGER,
+                 week INTEGER
+             );
+             CREATE INDEX IF NOT EXISTS crew_recruits_by_crew ON crew_recruits (crew, status, week);
+             CREATE INDEX IF NOT EXISTS crew_recruits_by_inviter ON crew_recruits (inviter);
+             -- The checkpoints read, with what the middle miner earned in each.
+             CREATE TABLE IF NOT EXISTS crew_epochs (
+                 epoch INTEGER PRIMARY KEY,
+                 time INTEGER NOT NULL,
+                 median INTEGER NOT NULL
+             );
+             CREATE INDEX IF NOT EXISTS crew_epochs_by_time ON crew_epochs (time);
+             -- Mining hours: checkpoints that paid an account, from wallets it
+             -- verified before anyone else, and what they paid.
+             CREATE TABLE IF NOT EXISTS crew_hours (
+                 account INTEGER NOT NULL,
+                 epoch INTEGER NOT NULL,
+                 time INTEGER NOT NULL,
+                 amount INTEGER NOT NULL,
+                 PRIMARY KEY (account, epoch)
+             );
+             CREATE INDEX IF NOT EXISTS crew_hours_by_time ON crew_hours (time, account);
+             CREATE TABLE IF NOT EXISTS crew_state (
+                 id INTEGER PRIMARY KEY CHECK (id = 1),
+                 -- The newest checkpoint read.
+                 epoch INTEGER NOT NULL
+             );
+             -- Goals met, by crew week (from Monday).
+             CREATE TABLE IF NOT EXISTS crew_goals (
+                 crew INTEGER NOT NULL REFERENCES crews(id) ON DELETE CASCADE,
+                 week INTEGER NOT NULL,
+                 goal INTEGER NOT NULL,
+                 met INTEGER NOT NULL,
+                 -- OrienBot's line in the group chat about it.
+                 room_message INTEGER,
+                 PRIMARY KEY (crew, week, goal)
+             );
+             CREATE INDEX IF NOT EXISTS crew_goals_by_message ON crew_goals (room_message);
+             -- Crew Rays given, by crew week, for the weekly cap. kind: goal
+             -- (about week * 10 + goal) or invite (about the new miner).
+             CREATE TABLE IF NOT EXISTS crew_rays (
+                 account INTEGER NOT NULL,
+                 kind TEXT NOT NULL,
+                 about INTEGER NOT NULL,
+                 crew INTEGER NOT NULL,
+                 week INTEGER NOT NULL,
+                 amount INTEGER NOT NULL,
+                 at INTEGER NOT NULL,
+                 PRIMARY KEY (account, kind, about)
+             );
+             CREATE INDEX IF NOT EXISTS crew_rays_by_week ON crew_rays (account, week);",
+        )?;
+        Ok(())
+    }
+
+    fn crew_of(&self, account: i64) -> Result<Option<Crew>> {
+        Ok(self
+            .db
+            .query_row(
+                "SELECT c.id, c.name, c.slug, c.grp, c.level, c.public FROM crew_members m JOIN crews c ON c.id = m.crew WHERE m.account = ?1",
+                [account],
+                |r| Ok(Crew { id: r.get(0)?, name: r.get(1)?, slug: r.get(2)?, group: r.get(3)?, level: r.get::<_, i64>(4)? as usize, public: r.get(5)? }),
+            )
+            .optional()?)
+    }
+
+    fn crew_by(&self, column: &str, value: &dyn rusqlite::ToSql) -> Result<Option<Crew>> {
+        Ok(self
+            .db
+            .query_row(
+                &format!("SELECT id, name, slug, grp, level, public FROM crews WHERE {column} = ?1"),
+                [value],
+                |r| Ok(Crew { id: r.get(0)?, name: r.get(1)?, slug: r.get(2)?, group: r.get(3)?, level: r.get::<_, i64>(4)? as usize, public: r.get(5)? }),
+            )
+            .optional()?)
+    }
+
+    /// Whether chat group `group` is a crew's.
+    pub(crate) fn group_is_crew(&self, group: i64) -> Result<bool> {
+        Ok(self.db.query_row("SELECT EXISTS(SELECT 1 FROM crews WHERE grp = ?1)", [group], |r| r.get(0))?)
+    }
+
+    fn crew_admin_of(&self, account: i64) -> Result<Crew> {
+        let crew = self.crew_of(account)?.ok_or_else(|| anyhow::anyhow!("you aren't in a crew"))?;
+        let admin: bool = self.db.query_row("SELECT admin FROM crew_members WHERE account = ?1", [account], |r| r.get(0))?;
+        ensure!(admin, "only the crew's captains can do that");
+        Ok(crew)
+    }
+
+    fn crew_count(&self, crew: i64) -> Result<usize> {
+        Ok(self.db.query_row("SELECT COUNT(*) FROM crew_members WHERE crew = ?1", [crew], |r| r.get::<_, i64>(0))? as usize)
+    }
+
+    fn crew_recruits_ever(&self, crew: i64) -> Result<i64> {
+        Ok(self.db.query_row("SELECT COUNT(*) FROM crew_recruits WHERE crew = ?1 AND status = 'counted'", [crew], |r| r.get(0))?)
+    }
+
+    fn crew_name_free(&self, name: &str, except: Option<i64>) -> Result<()> {
+        let taken: bool = self.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM crews WHERE lower(name) = lower(?1) AND id IS NOT ?2)",
+            params![name, except],
+            |r| r.get(0),
+        )?;
+        ensure!(!taken, "there's already a crew called {name}");
+        Ok(())
+    }
+
+    fn crew_free_slug(&self, name: &str, except: Option<i64>) -> Result<String> {
+        let base = slug_of(name);
+        for n in 1.. {
+            let slug = if n == 1 { base.clone() } else { format!("{base}-{n}") };
+            let taken: bool =
+                self.db.query_row("SELECT EXISTS(SELECT 1 FROM crews WHERE slug = ?1 AND id IS NOT ?2)", params![slug, except], |r| r.get(0))?;
+            if !taken {
+                return Ok(slug);
+            }
+        }
+        unreachable!("some number is free")
+    }
+
+    /// When `account` may join a crew other than `crew` (or start one), if
+    /// not yet.
+    fn crew_wait(&self, account: i64, crew: Option<i64>, at: u64) -> Result<Option<(String, u64)>> {
+        let left: Option<(i64, String, u64)> = self
+            .db
+            .query_row("SELECT crew, name, left FROM crew_departures WHERE account = ?1", [account], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .optional()?;
+        Ok(left.filter(|(was, _, left)| Some(*was) != crew && left + SWITCH_WAIT > at).map(|(_, name, left)| (name, left + SWITCH_WAIT)))
+    }
+
+    fn crew_waited(&self, account: i64, crew: Option<i64>, at: u64) -> Result<()> {
+        if let Some((name, until)) = self.crew_wait(account, crew, at)? {
+            let days = until.saturating_sub(at).div_ceil(DAY);
+            bail!(
+                "you left {name} lately: you can join or start another crew in {days} {}",
+                if days == 1 { "day" } else { "days" }
+            );
+        }
+        Ok(())
+    }
+
+    /// Why `account` can't start a crew now, if it can't.
+    fn crew_start_why_not(&self, account: i64, at: u64) -> Result<Option<String>> {
+        if self.is_suspended(account)? {
+            return Ok(Some("this account is suspended".into()));
+        }
+        if let Some(crew) = self.crew_of(account)? {
+            return Ok(Some(format!("you're in {}: leave it first to start your own", crew.name)));
+        }
+        let handle = self.earn_handle(account)?;
+        if self.earn_wallet(&handle)?.is_none() {
+            return Ok(Some("verify a wallet first, under Your account › Verified wallets".into()));
+        }
+        Ok(self.crew_waited(account, None, at).err().map(|e| e.to_string()))
+    }
+
+    /// Starts a crew with `founder` as its captain. Gives its id.
+    pub fn crew_start(&self, founder: i64, name: &str, motto: &str, emblem: &str, public: bool, at: u64) -> Result<i64> {
+        let name = crew_name_checked(name)?;
+        let motto = motto_checked(motto)?;
+        ensure!(known_glyph(emblem), "pick one of the emblems");
+        if let Some(why) = self.crew_start_why_not(founder, at)? {
+            bail!(why);
+        }
+        self.crew_name_free(&name, None)?;
+        let slug = self.crew_free_slug(&name, None)?;
+        let tx = self.db.unchecked_transaction()?;
+        let group = self.crew_group_start(founder, &name, at)?;
+        tx.execute(
+            "INSERT INTO crews (name, slug, motto, emblem, public, founder, grp, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![name, slug, motto, emblem, public, founder, group, at as i64],
+        )?;
+        let crew = tx.last_insert_rowid();
+        tx.execute("INSERT INTO crew_members (account, crew, admin, joined) VALUES (?1, ?2, 1, ?3)", params![founder, crew, at as i64])?;
+        tx.commit()?;
+        Ok(crew)
+    }
+
+    /// `account`'s invite code, made the first time.
+    fn crew_code(&self, account: i64) -> Result<String> {
+        loop {
+            if let Some(code) = self.db.query_row("SELECT code FROM crew_links WHERE account = ?1", [account], |r| r.get(0)).optional()? {
+                return Ok(code);
+            }
+            let code = hex::encode_upper(random::<4>()?);
+            self.db.execute("INSERT OR IGNORE INTO crew_links (account, code) VALUES (?1, ?2)", params![account, code])?;
+        }
+    }
+
+    fn crew_link(&self, account: i64, slug: &str, origin: &str) -> Result<String> {
+        Ok(format!("{}/c/{slug}?i={}", origin.trim_end_matches('/'), self.crew_code(account)?))
+    }
+
+    /// Who an invite code is, and their crew.
+    fn crew_inviter(&self, code: &str) -> Result<Option<(i64, Crew)>> {
+        let Some(inviter) = self.db.query_row("SELECT account FROM crew_links WHERE code = ?1", [code], |r| r.get::<_, i64>(0)).optional()? else {
+            return Ok(None);
+        };
+        Ok(self.crew_of(inviter)?.map(|crew| (inviter, crew)))
+    }
+
+    /// `account` joins a crew. A brand-new account joining by link starts
+    /// on its way to counting as a new miner. Gives the crew's id.
+    pub fn crew_join(&self, account: i64, how: Join, connection: Option<&str>, at: u64) -> Result<i64> {
+        ensure!(!self.is_suspended(account)?, "this account is suspended");
+        let (crew, inviter) = match how {
+            Join::Link(code) => {
+                let code = invite_code(code).ok_or_else(|| anyhow::anyhow!("paste the whole invite link, or its 8-character code"))?;
+                let (inviter, crew) = self.crew_inviter(&code)?.ok_or_else(|| anyhow::anyhow!("that invite link isn't for a crew any more"))?;
+                ensure!(inviter != account, "that's your own invite link: send it to a friend");
+                ensure!(!self.is_suspended(inviter)?, "that invite link isn't for a crew any more");
+                (crew, Some(inviter))
+            }
+            Join::Public(slug) => {
+                let crew = self.crew_by("slug", &slug)?.ok_or_else(|| anyhow::anyhow!("there's no such crew"))?;
+                ensure!(crew.public, "{} is private: it takes new members by invite link only", crew.name);
+                let handle = self.earn_handle(account)?;
+                ensure!(
+                    self.earn_wallet(&handle)?.is_some(),
+                    "verify a wallet first, under Your account › Verified wallets, or join with a member's invite link"
+                );
+                (crew, None)
+            }
+        };
+        if let Some(now_in) = self.crew_of(account)? {
+            if now_in.id == crew.id {
+                return Ok(crew.id);
+            }
+            bail!("you're in {}: leave it first to join another crew", now_in.name);
+        }
+        self.crew_waited(account, Some(crew.id), at)?;
+        ensure!(self.crew_count(crew.id)? < seats(crew.level), "{} is full: no seats left", crew.name);
+        let created: u64 = self.db.query_row("SELECT created FROM accounts WHERE id = ?1", [account], |r| r.get::<_, i64>(0))? as u64;
+        let tx = self.db.unchecked_transaction()?;
+        tx.execute(
+            "INSERT INTO crew_members (account, crew, admin, joined, inviter) VALUES (?1, ?2, 0, ?3, ?4)",
+            params![account, crew.id, at as i64, inviter],
+        )?;
+        if inviter.is_some() && at.saturating_sub(created) <= NEW_ACCOUNT {
+            tx.execute(
+                "INSERT OR IGNORE INTO crew_recruits (account, crew, inviter, joined, connection) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![account, crew.id, inviter, at as i64, connection],
+            )?;
+        }
+        if let Some(group) = crew.group {
+            self.crew_group_join(group, account, at)?;
+            let who = self.name_of(account)?;
+            let line = match inviter {
+                Some(inviter) => format!("{who} joined, invited by {}", self.name_of(inviter)?),
+                None => format!("{who} joined"),
+            };
+            self.crew_group_say(group, &line)?;
+        }
+        tx.commit()?;
+        Ok(crew.id)
+    }
+
+    /// `by` takes `account` out of their crew: a captain removing a member,
+    /// or anyone leaving. Either way another crew waits 7 days. The last
+    /// captain to go hands over to whoever joined first; the last member to
+    /// go ends the crew and its chat.
+    pub fn crew_leave(&self, account: i64, by: i64, at: u64) -> Result<()> {
+        let crew = if account == by {
+            self.crew_of(account)?.ok_or_else(|| anyhow::anyhow!("you aren't in a crew"))?
+        } else {
+            let crew = self.crew_admin_of(by)?;
+            let (theirs, admin): (Option<i64>, bool) = self
+                .db
+                .query_row("SELECT crew, admin FROM crew_members WHERE account = ?1", [account], |r| Ok((r.get(0)?, r.get(1)?)))
+                .optional()?
+                .unwrap_or((None, false));
+            ensure!(theirs == Some(crew.id), "they aren't in your crew");
+            ensure!(!admin, "a captain can't be removed: they can step down, or leave");
+            crew
+        };
+        let tx = self.db.unchecked_transaction()?;
+        tx.execute("DELETE FROM crew_members WHERE account = ?1", [account])?;
+        tx.execute(
+            "INSERT INTO crew_departures (account, crew, name, left) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(account) DO UPDATE SET crew = ?2, name = ?3, left = ?4",
+            params![account, crew.id, crew.name, at as i64],
+        )?;
+        tx.execute("UPDATE crew_recruits SET status = 'left' WHERE account = ?1 AND crew = ?2 AND status = 'mining'", params![account, crew.id])?;
+        if self.crew_count(crew.id)? == 0 {
+            tx.execute("DELETE FROM crews WHERE id = ?1", [crew.id])?;
+            if let Some(group) = crew.group {
+                tx.execute("DELETE FROM chat_groups WHERE id = ?1", [group])?;
+            }
+            tx.commit()?;
+            return Ok(());
+        }
+        let admins: i64 = tx.query_row("SELECT COUNT(*) FROM crew_members WHERE crew = ?1 AND admin = 1", [crew.id], |r| r.get(0))?;
+        let promoted: Option<i64> = if admins == 0 {
+            let first: i64 = tx.query_row(
+                "SELECT account FROM crew_members WHERE crew = ?1 ORDER BY joined, rowid LIMIT 1",
+                [crew.id],
+                |r| r.get(0),
+            )?;
+            tx.execute("UPDATE crew_members SET admin = 1 WHERE account = ?1", [first])?;
+            Some(first)
+        } else {
+            None
+        };
+        if let Some(group) = crew.group {
+            let gone = self.name_of(account)?;
+            let line = if account == by { format!("{gone} left") } else { format!("{} removed {gone}", self.name_of(by)?) };
+            self.crew_group_leave(group, account)?;
+            self.crew_group_say(group, &line)?;
+            if let Some(first) = promoted {
+                self.crew_group_admin(group, first, true)?;
+                self.crew_group_say(group, &format!("{} is now a captain", self.name_of(first)?))?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// A captain makes another member a captain, or not. A crew keeps at
+    /// least one captain.
+    pub fn crew_set_admin(&self, by: i64, account: i64, on: bool) -> Result<()> {
+        let crew = self.crew_admin_of(by)?;
+        let theirs: Option<i64> = self.db.query_row("SELECT crew FROM crew_members WHERE account = ?1", [account], |r| r.get(0)).optional()?;
+        ensure!(theirs == Some(crew.id), "they aren't in your crew");
+        if !on {
+            let others: i64 = self.db.query_row(
+                "SELECT COUNT(*) FROM crew_members WHERE crew = ?1 AND admin = 1 AND account != ?2",
+                params![crew.id, account],
+                |r| r.get(0),
+            )?;
+            ensure!(others > 0, "a crew needs at least one captain");
+        }
+        self.db.execute("UPDATE crew_members SET admin = ?2 WHERE account = ?1", params![account, on])?;
+        if let Some(group) = crew.group {
+            self.crew_group_admin(group, account, on)?;
+        }
+        Ok(())
+    }
+
+    /// A captain changes the crew. The name is screened by the caller.
+    pub fn crew_edit(&self, by: i64, edit: &CrewEdit) -> Result<()> {
+        let crew = self.crew_admin_of(by)?;
+        let tx = self.db.unchecked_transaction()?;
+        if let Some(name) = &edit.name {
+            let name = crew_name_checked(name)?;
+            if name != crew.name {
+                self.crew_name_free(&name, Some(crew.id))?;
+                let slug = self.crew_free_slug(&name, Some(crew.id))?;
+                tx.execute("UPDATE crews SET name = ?2, slug = ?3 WHERE id = ?1", params![crew.id, name, slug])?;
+                if let Some(group) = crew.group {
+                    self.crew_group_rename(group, &name)?;
+                    self.crew_group_say(group, &format!("{} renamed the crew \u{201c}{name}\u{201d}", self.name_of(by)?))?;
+                }
+            }
+        }
+        if let Some(motto) = &edit.motto {
+            tx.execute("UPDATE crews SET motto = ?2 WHERE id = ?1", params![crew.id, motto_checked(motto)?])?;
+        }
+        if let Some(emblem) = &edit.emblem {
+            ensure!(known_glyph(emblem), "pick one of the emblems");
+            tx.execute("UPDATE crews SET emblem = ?2 WHERE id = ?1", params![crew.id, emblem])?;
+        }
+        if let Some(public) = edit.public
+            && public != crew.public
+        {
+            tx.execute("UPDATE crews SET public = ?2 WHERE id = ?1", params![crew.id, public])?;
+            if let Some(group) = crew.group {
+                let line = if public { "is now public: anyone can find it and join" } else { "is now private: invite links only" };
+                self.crew_group_say(group, &format!("{} {line}", crew.name))?;
+            }
+        }
+        if let Some(tag) = &edit.tag {
+            ensure!(crew.level >= 2, "a crew tag comes at Level 2");
+            let tag = if tag.trim().is_empty() { None } else { Some(tag_checked(tag)?) };
+            tx.execute("UPDATE crews SET tag = ?2 WHERE id = ?1", params![crew.id, tag])?;
+        }
+        if let Some(colour) = &edit.colour {
+            ensure!(COLOURS.contains(&colour.as_str()), "pick one of the colours");
+            tx.execute("UPDATE crews SET colour = ?2 WHERE id = ?1", params![crew.id, colour])?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Accounts by the wallets they verified before anyone else, leaving
+    /// out suspended ones: the wallets whose mining counts for them.
+    fn crew_wallet_owners(&self) -> Result<HashMap<String, i64>> {
+        let mut query = self.db.prepare(
+            "SELECT v.address, a.id FROM verified_wallets v JOIN accounts a ON a.id = v.account
+             JOIN referral_wallets w ON w.address = v.address AND w.account = a.handle
+             WHERE v.proven IS NOT NULL AND a.id NOT IN (SELECT account FROM suspended)",
+        )?;
+        let rows = query.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Reads the checkpoints made since last time into mining hours, then
+    /// counts new miners, marks goals met and gives their Rays.
+    pub(crate) fn track_crew_mining(&self, mined: &Mined, at: u64) -> Result<()> {
+        let last: u64 = self.db.query_row("SELECT epoch FROM crew_state WHERE id = 1", [], |r| r.get::<_, i64>(0)).optional()?.unwrap_or(0) as u64;
+        let floor = at.saturating_sub(KEEP);
+        if mined.upto > last {
+            let owners = self.crew_wallet_owners()?;
+            let tx = self.db.unchecked_transaction()?;
+            for (&epoch, &time) in mined.times.range(last + 1..=mined.upto) {
+                if time < floor {
+                    continue;
+                }
+                let mut totals: HashMap<&str, u64> = HashMap::new();
+                for (address, amount) in mined.by_epoch.get(&epoch).into_iter().flatten() {
+                    *totals.entry(address.as_str()).or_default() += amount;
+                }
+                let mut paid: Vec<u64> = totals.values().copied().filter(|a| *a > 0).collect();
+                paid.sort_unstable();
+                let median = if paid.is_empty() { 0 } else { paid[(paid.len() - 1) / 2] };
+                tx.execute("INSERT OR IGNORE INTO crew_epochs (epoch, time, median) VALUES (?1, ?2, ?3)", params![epoch as i64, time as i64, median as i64])?;
+                let mut accounts: HashMap<i64, u64> = HashMap::new();
+                for (address, amount) in totals {
+                    if amount > 0
+                        && let Some(account) = owners.get(address)
+                    {
+                        *accounts.entry(*account).or_default() += amount;
+                    }
+                }
+                for (account, amount) in accounts {
+                    tx.execute(
+                        "INSERT OR IGNORE INTO crew_hours (account, epoch, time, amount) VALUES (?1, ?2, ?3, ?4)",
+                        params![account, epoch as i64, time as i64, amount as i64],
+                    )?;
+                }
+            }
+            tx.execute(
+                "INSERT INTO crew_state (id, epoch) VALUES (1, ?1) ON CONFLICT(id) DO UPDATE SET epoch = ?1",
+                [mined.upto as i64],
+            )?;
+            tx.execute("DELETE FROM crew_hours WHERE time < ?1", [floor as i64])?;
+            tx.execute("DELETE FROM crew_epochs WHERE time < ?1", [floor as i64])?;
+            tx.commit()?;
+        }
+        self.crew_settle(at)
+    }
+
+    /// Counts new miners who finished, marks goals met this week and last,
+    /// and gives each member the Rays they're due.
+    pub fn crew_settle(&self, at: u64) -> Result<()> {
+        let tx = self.db.unchecked_transaction()?;
+        self.crew_count_recruits(at)?;
+        let crews: Vec<i64> = self.db.prepare("SELECT id FROM crews")?.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        let week = crew_week(at);
+        for crew in crews {
+            for week in [week - 1, week] {
+                for goal in Goal::ALL {
+                    let met: bool =
+                        self.db.query_row("SELECT EXISTS(SELECT 1 FROM crew_goals WHERE crew = ?1 AND week = ?2 AND goal = ?3)", params![crew, week, goal as i64], |r| r.get(0))?;
+                    if !met && self.crew_goal(crew, week, goal, at)?.met {
+                        self.crew_goal_met(crew, week, goal, at)?;
+                    }
+                }
+                self.crew_pay_goals(crew, week, at)?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    fn crew_count_recruits(&self, at: u64) -> Result<()> {
+        let mining: Vec<(i64, i64, Option<i64>, u64, Option<String>)> = self
+            .db
+            .prepare("SELECT account, crew, inviter, joined, connection FROM crew_recruits WHERE status = 'mining' ORDER BY joined, account")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, i64>(3)? as u64, r.get(4)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        let week = crew_week(at);
+        for (account, crew, inviter, joined, connection) in mining {
+            if self.crew_of(account)?.map(|c| c.id) != Some(crew) {
+                self.db.execute("UPDATE crew_recruits SET status = 'left' WHERE account = ?1", [account])?;
+                continue;
+            }
+            if self.crew_recruit_hours(account, joined)? < RECRUIT_HOURS {
+                if at > joined + RECRUIT_DAYS * DAY {
+                    self.db.execute("UPDATE crew_recruits SET status = 'expired' WHERE account = ?1", [account])?;
+                }
+                continue;
+            }
+            let this_week: i64 = self.db.query_row(
+                "SELECT COUNT(*) FROM crew_recruits WHERE crew = ?1 AND status = 'counted' AND week = ?2",
+                params![crew, week],
+                |r| r.get(0),
+            )?;
+            if this_week >= RECRUITS_A_WEEK {
+                continue;
+            }
+            if let Some(connection) = &connection {
+                let shared: bool = self.db.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM crew_recruits WHERE crew = ?1 AND status = 'counted' AND connection = ?2)",
+                    params![crew, connection],
+                    |r| r.get(0),
+                )?;
+                if shared {
+                    self.db.execute("UPDATE crew_recruits SET status = 'shared' WHERE account = ?1", [account])?;
+                    continue;
+                }
+            }
+            self.db.execute(
+                "UPDATE crew_recruits SET status = 'counted', counted = ?2, week = ?3 WHERE account = ?1",
+                params![account, at as i64, week],
+            )?;
+            if let Some(inviter) = inviter {
+                self.crew_rays(inviter, Kind::CrewInvite, account, crew, week, INVITER_RAYS, at)?;
+            }
+            let (name, group, level): (String, Option<i64>, i64) =
+                self.db.query_row("SELECT name, grp, level FROM crews WHERE id = ?1", [crew], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+            if let Some(group) = group {
+                let who = self.name_of(account)?;
+                let by = match inviter {
+                    Some(inviter) => format!(", invited by {}", self.name_of(inviter)?),
+                    None => String::new(),
+                };
+                self.crew_group_say(group, &format!("⛏️ {who} counts as a new miner: {RECRUIT_HOURS} mining hours done{by}. {} of 5 this week", this_week + 1))?;
+            }
+            let now_level = level_for(self.crew_recruits_ever(crew)?);
+            if now_level as i64 > level {
+                self.db.execute("UPDATE crews SET level = ?2 WHERE id = ?1", params![crew, now_level as i64])?;
+                if let Some(group) = group {
+                    let perk = match now_level {
+                        2 => ", and a crew tag",
+                        4 => ", and an animated banner",
+                        _ => "",
+                    };
+                    self.crew_group_say(group, &format!("🎉 {name} reached Level {now_level}: {} seats{perk}", seats(now_level)))?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Hours a new miner has mined since joining, within 7 days, each
+    /// paying at least a quarter of the middle miner's reward. The hour they
+    /// joined in doesn't count.
+    fn crew_recruit_hours(&self, account: i64, joined: u64) -> Result<i64> {
+        Ok(self.db.query_row(
+            "SELECT COUNT(*) FROM crew_hours h JOIN crew_epochs e ON e.epoch = h.epoch
+             WHERE h.account = ?1 AND h.time >= ?2 AND h.time <= ?3 AND h.amount * 4 >= e.median",
+            params![account, (joined + HOUR) as i64, (joined + RECRUIT_DAYS * DAY) as i64],
+            |r| r.get(0),
+        )?)
+    }
+
+    /// Where crew `crew` stands on `goal` in crew week `week`.
+    fn crew_goal(&self, crew: i64, week: i64, goal: Goal, at: u64) -> Result<Progress> {
+        let start = crew_week_start(week);
+        let end = start + WEEK;
+        let members = self.crew_count(crew)? as i64;
+        let enough = members >= GOAL_MEMBERS as i64;
+        Ok(match goal {
+            Goal::Recruit => {
+                let counted: i64 = self.db.query_row(
+                    "SELECT COUNT(*) FROM crew_recruits WHERE crew = ?1 AND status = 'counted' AND week = ?2",
+                    params![crew, week],
+                    |r| r.get(0),
+                )?;
+                Progress { done: counted, target: 5, met: counted >= 5 }
+            }
+            Goal::Together => {
+                let hours: i64 = self.db.query_row(
+                    "SELECT COUNT(*) FROM crew_hours h JOIN crew_members m ON m.account = h.account
+                     WHERE m.crew = ?1 AND h.time >= ?2 AND h.time < ?3 AND h.time >= m.joined",
+                    params![crew, start as i64, end as i64],
+                    |r| r.get(0),
+                )?;
+                let target = 25 * members;
+                Progress { done: hours, target, met: enough && hours >= target }
+            }
+            Goal::Clock => {
+                // The day with the most of its hours mined by someone.
+                let mut best = 0;
+                let mut met = false;
+                for day in 0..7 {
+                    let from = start + day * DAY;
+                    if from > at {
+                        break;
+                    }
+                    let (checkpoints, covered): (i64, i64) = self.db.query_row(
+                        "SELECT (SELECT COUNT(*) FROM crew_epochs WHERE time >= ?2 AND time < ?3),
+                                (SELECT COUNT(DISTINCT h.epoch) FROM crew_hours h JOIN crew_members m ON m.account = h.account
+                                 WHERE m.crew = ?1 AND h.time >= ?2 AND h.time < ?3 AND h.time >= m.joined)",
+                        params![crew, from as i64, (from + DAY) as i64],
+                        |r| Ok((r.get(0)?, r.get(1)?)),
+                    )?;
+                    best = best.max(covered.min(24));
+                    // A day of hourly checkpoints has 24; one or two may be
+                    // missing on the network's side, which no one can mine.
+                    met |= covered >= 24 || (at >= from + DAY && checkpoints >= 20 && covered >= checkpoints);
+                }
+                Progress { done: best, target: 24, met: enough && met }
+            }
+            Goal::FullHouse => {
+                let mut best = 0;
+                let mut today = 0;
+                for day in 0..7 {
+                    let from = start + day * DAY;
+                    if from > at {
+                        break;
+                    }
+                    let mined: i64 = self.db.query_row(
+                        "SELECT COUNT(DISTINCT h.account) FROM crew_hours h JOIN crew_members m ON m.account = h.account
+                         WHERE m.crew = ?1 AND h.time >= ?2 AND h.time < ?3 AND h.time >= m.joined",
+                        params![crew, from as i64, (from + DAY) as i64],
+                        |r| r.get(0),
+                    )?;
+                    best = best.max(mined);
+                    if at < from + DAY {
+                        today = mined;
+                    }
+                }
+                let current = (start..end).contains(&at);
+                Progress { done: if current { today } else { best }, target: members, met: enough && best >= members }
+            }
+        })
+    }
+
+    fn crew_goal_met(&self, crew: i64, week: i64, goal: Goal, at: u64) -> Result<()> {
+        self.db.execute(
+            "INSERT OR IGNORE INTO crew_goals (crew, week, goal, met) VALUES (?1, ?2, ?3, ?4)",
+            params![crew, week, goal as i64, at as i64],
+        )?;
+        let (name, group): (String, Option<i64>) = self.db.query_row("SELECT name, grp FROM crews WHERE id = ?1", [crew], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        if let Some(group) = group {
+            self.crew_group_say(
+                group,
+                &format!(
+                    "🏆 Goal met: {}. Every active member gets {} Rays, after the usual 3-day hold",
+                    goal.title(),
+                    goal.rays() / RAY
+                ),
+            )?;
+        }
+        // Recruiting wins are told in the group chat, for everyone to see.
+        if goal == Goal::Recruit {
+            let bot = self.room_bot_make()?;
+            let body = format!(
+                "⛏️ {name} brought in 5 new miners this week, so every active member gets {} Rays. Start your own crew under Crew in Orien Wallet.",
+                goal.rays() / RAY
+            );
+            self.db.execute("INSERT INTO room_messages (author, body, created) VALUES (?1, ?2, ?3)", params![bot, body, at as i64])?;
+            let message = self.db.last_insert_rowid();
+            self.bump_room_message(message)?;
+            self.db.execute(
+                "UPDATE crew_goals SET room_message = ?4 WHERE crew = ?1 AND week = ?2 AND goal = ?3",
+                params![crew, week, goal as i64, message],
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Gives each active member who joined before a goal was met its Rays,
+    /// once.
+    fn crew_pay_goals(&self, crew: i64, week: i64, at: u64) -> Result<()> {
+        let met: Vec<(i64, u64)> = self
+            .db
+            .prepare("SELECT goal, met FROM crew_goals WHERE crew = ?1 AND week = ?2")?
+            .query_map(params![crew, week], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? as u64)))?
+            .collect::<rusqlite::Result<_>>()?;
+        if met.is_empty() {
+            return Ok(());
+        }
+        let start = crew_week_start(week);
+        let members: Vec<(i64, u64, i64)> = self
+            .db
+            .prepare(
+                "SELECT m.account, m.joined, (SELECT COUNT(*) FROM crew_hours h WHERE h.account = m.account AND h.time >= ?2 AND h.time < ?3)
+                 FROM crew_members m WHERE m.crew = ?1",
+            )?
+            .query_map(params![crew, start as i64, (start + WEEK) as i64], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? as u64, r.get(2)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        for (goal, when) in met {
+            let Some(goal) = Goal::from(goal) else { continue };
+            for &(account, joined, hours) in &members {
+                if joined <= when && hours >= ACTIVE_HOURS {
+                    self.crew_rays(account, Kind::CrewGoal, week * 10 + goal as i64, crew, week, goal.rays(), at)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Gives crew Rays once for each (`kind`, `about`), within the weekly
+    /// cap. Gives how many hundredths.
+    #[allow(clippy::too_many_arguments)]
+    fn crew_rays(&self, account: i64, kind: Kind, about: i64, crew: i64, week: i64, amount: i64, at: u64) -> Result<i64> {
+        let label = if kind == Kind::CrewGoal { "goal" } else { "invite" };
+        let done: bool =
+            self.db.query_row("SELECT EXISTS(SELECT 1 FROM crew_rays WHERE account = ?1 AND kind = ?2 AND about = ?3)", params![account, label, about], |r| r.get(0))?;
+        if done || self.rays_why_not(account)?.is_some() {
+            return Ok(0);
+        }
+        let had: i64 = self.db.query_row("SELECT COALESCE(SUM(amount), 0) FROM crew_rays WHERE account = ?1 AND week = ?2", params![account, week], |r| r.get(0))?;
+        let amount = amount.min(WEEKLY_CAP - had);
+        if amount <= 0 {
+            return Ok(0);
+        }
+        // In the Rays sheet: a goal by its week and number, a new miner as
+        // the one who gave it.
+        let (giver, target) = if kind == Kind::CrewGoal { (account, about) } else { (about, crew) };
+        let given = self.rays_grant(kind, account, giver, target, amount, at)?;
+        if given > 0 {
+            self.db.execute(
+                "INSERT INTO crew_rays (account, kind, about, crew, week, amount, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![account, label, about, crew, week, given, at as i64],
+            )?;
+        }
+        Ok(given)
+    }
+
+    /// Hours, ORN mined and whether they mined in the latest checkpoint, for
+    /// each member, this week since they joined.
+    fn crew_member_rows(&self, crew: i64, viewer: Option<i64>, at: u64) -> Result<Vec<Value>> {
+        let start = crew_week_start(crew_week(at));
+        let latest: i64 = self.db.query_row("SELECT COALESCE(MAX(epoch), 0) FROM crew_epochs", [], |r| r.get(0))?;
+        let mut query = self.db.prepare(
+            "SELECT a.id, a.name, a.picture, m.admin, m.joined, i.name, c.founder = a.id,
+                    (SELECT COUNT(*) FROM crew_hours h WHERE h.account = a.id AND h.time >= ?2 AND h.time >= m.joined),
+                    (SELECT COALESCE(SUM(amount), 0) FROM crew_hours h WHERE h.account = a.id AND h.time >= ?2 AND h.time >= m.joined),
+                    EXISTS(SELECT 1 FROM crew_hours h WHERE h.account = a.id AND h.epoch = ?3),
+                    (SELECT COUNT(*) FROM crew_recruits r WHERE r.inviter = a.id AND r.crew = ?1 AND r.status = 'counted'),
+                    (SELECT status FROM crew_recruits r WHERE r.account = a.id AND r.crew = ?1)
+             FROM crew_members m JOIN accounts a ON a.id = m.account JOIN crews c ON c.id = m.crew
+             LEFT JOIN accounts i ON i.id = m.inviter
+             WHERE m.crew = ?1 ORDER BY 8 DESC, m.joined",
+        )?;
+        let rows = query.query_map(params![crew, start as i64, latest], |r| {
+            let id: i64 = r.get(0)?;
+            Ok(json!({
+                "id": id,
+                "name": r.get::<_, String>(1)?,
+                "picture": r.get::<_, Option<String>>(2)?,
+                "captain": r.get::<_, bool>(3)?,
+                "joined": r.get::<_, i64>(4)?,
+                "invited_by": r.get::<_, Option<String>>(5)?,
+                "founder": r.get::<_, Option<bool>>(6)?.unwrap_or(false),
+                "hours": r.get::<_, i64>(7)?,
+                "mined": crate::store::orn(r.get::<_, i64>(8)? as u64),
+                "mining": r.get::<_, bool>(9)?,
+                "brought": r.get::<_, i64>(10)?,
+                "new_miner": r.get::<_, Option<String>>(11)?,
+                "you": Some(id) == viewer,
+            }))
+        })?;
+        let mut members = Value::Array(rows.collect::<rusqlite::Result<_>>()?);
+        self.dress(&mut members)?;
+        let Value::Array(members) = members else { unreachable!("an array stays one") };
+        Ok(members)
+    }
+
+    /// A crew as anyone sees it: name, emblem, level, members and this
+    /// week's mining.
+    fn crew_summary(&self, crew: i64, at: u64) -> Result<Value> {
+        let start = crew_week_start(crew_week(at));
+        let latest: i64 = self.db.query_row("SELECT COALESCE(MAX(epoch), 0) FROM crew_epochs", [], |r| r.get(0))?;
+        let found = self.db.query_row(
+            "SELECT c.id, c.name, c.slug, c.motto, c.emblem, c.public, c.level, c.tag, c.colour, c.created, f.name,
+                    (SELECT COUNT(*) FROM crew_members m WHERE m.crew = c.id),
+                    (SELECT COUNT(*) FROM crew_hours h JOIN crew_members m ON m.account = h.account WHERE m.crew = c.id AND h.time >= ?2 AND h.time >= m.joined),
+                    (SELECT COALESCE(SUM(h.amount), 0) FROM crew_hours h JOIN crew_members m ON m.account = h.account WHERE m.crew = c.id AND h.time >= ?2 AND h.time >= m.joined),
+                    (SELECT COUNT(*) FROM crew_hours h JOIN crew_members m ON m.account = h.account WHERE m.crew = c.id AND h.epoch = ?3),
+                    (SELECT COUNT(*) FROM crew_recruits r WHERE r.crew = c.id AND r.status = 'counted')
+             FROM crews c LEFT JOIN accounts f ON f.id = c.founder WHERE c.id = ?1",
+            params![crew, start as i64, latest],
+            |r| {
+                let level = r.get::<_, i64>(6)? as usize;
+                let members: i64 = r.get(11)?;
+                let recruits: i64 = r.get(15)?;
+                let next = LEVELS.get(level).map(|(needed, seats)| json!({ "level": level + 1, "recruits": needed, "seats": seats }));
+                Ok(json!({
+                    "id": r.get::<_, i64>(0)?,
+                    "name": r.get::<_, String>(1)?,
+                    "slug": r.get::<_, String>(2)?,
+                    "motto": r.get::<_, String>(3)?,
+                    "emblem": r.get::<_, String>(4)?,
+                    "public": r.get::<_, bool>(5)?,
+                    "level": level,
+                    "tag": if level >= 2 { r.get::<_, Option<String>>(7)? } else { None },
+                    "colour": r.get::<_, Option<String>>(8)?,
+                    "animated": level >= 4,
+                    "created": r.get::<_, i64>(9)?,
+                    "founder": r.get::<_, Option<String>>(10)?,
+                    "members": members,
+                    "seats": seats(level),
+                    "full": members as usize >= seats(level),
+                    "hours": r.get::<_, i64>(12)?,
+                    "mined": crate::store::orn(r.get::<_, i64>(13)? as u64),
+                    "mining": r.get::<_, i64>(14)?,
+                    "recruits": recruits,
+                    "next_level": next,
+                }))
+            },
+        )?;
+        Ok(found)
+    }
+
+    /// Up to six members' faces, for lists and the join page.
+    fn crew_faces(&self, crew: i64) -> Result<Vec<Value>> {
+        let mut query = self.db.prepare(
+            "SELECT a.id, a.name, a.picture FROM crew_members m JOIN accounts a ON a.id = m.account
+             WHERE m.crew = ?1 ORDER BY m.admin DESC, m.joined LIMIT 6",
+        )?;
+        let rows = query.query_map([crew], |r| Ok(json!({ "id": r.get::<_, i64>(0)?, "name": r.get::<_, String>(1)?, "picture": r.get::<_, Option<String>>(2)? })))?;
+        let mut faces = Value::Array(rows.collect::<rusqlite::Result<_>>()?);
+        self.dress(&mut faces)?;
+        let Value::Array(faces) = faces else { unreachable!("an array stays one") };
+        Ok(faces)
+    }
+
+    fn crew_goals_now(&self, crew: i64, at: u64) -> Result<Vec<Value>> {
+        let week = crew_week(at);
+        let mut goals = Vec::new();
+        for goal in Goal::ALL {
+            let progress = self.crew_goal(crew, week, goal, at)?;
+            let met: Option<i64> = self
+                .db
+                .query_row("SELECT met FROM crew_goals WHERE crew = ?1 AND week = ?2 AND goal = ?3", params![crew, week, goal as i64], |r| r.get(0))
+                .optional()?;
+            goals.push(json!({
+                "goal": goal.name(),
+                "done": progress.done,
+                "target": progress.target,
+                "met": met,
+                "rays": goal.rays() / RAY,
+            }));
+        }
+        Ok(goals)
+    }
+
+    /// Public crews with seats first, then by hours mined this week; or
+    /// those whose name holds `query`. Also the top few, for Community.
+    /// Every crew, public and private, ranked by hours mined this week. A
+    /// private crew shows its name, emblem and numbers but no address, so
+    /// the board never opens a way into it.
+    pub fn crew_board(&self, at: u64) -> Result<Vec<Value>> {
+        let week = crew_week(at);
+        let ids: Vec<i64> = self.db.prepare("SELECT id FROM crews")?.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        let mut board = Vec::new();
+        for id in ids {
+            let mut crew = self.crew_summary(id, at)?;
+            let met: i64 = self.db.query_row("SELECT COUNT(*) FROM crew_goals WHERE crew = ?1 AND week = ?2", params![id, week], |r| r.get(0))?;
+            crew["goals_met"] = json!(met);
+            if !crew["public"].as_bool().unwrap_or(false) {
+                crew["slug"] = Value::Null;
+            }
+            board.push(crew);
+        }
+        board.sort_by_key(|c| (std::cmp::Reverse(c["hours"].as_i64().unwrap_or(0)), c["name"].as_str().unwrap_or("").to_lowercase()));
+        for (rank, crew) in board.iter_mut().enumerate() {
+            crew["rank"] = json!(rank + 1);
+        }
+        Ok(board)
+    }
+
+    pub fn crew_list(&self, query: &str, at: u64) -> Result<Value> {
+        let query = query.trim().to_lowercase();
+        let board = self.crew_board(at)?;
+        let mut crews = Vec::new();
+        for crew in board.iter().filter(|c| c["public"].as_bool().unwrap_or(false)) {
+            if !query.is_empty() && !crew["name"].as_str().unwrap_or("").to_lowercase().contains(&query) {
+                continue;
+            }
+            let mut crew = crew.clone();
+            crew["faces"] = json!(self.crew_faces(crew["id"].as_i64().unwrap_or(0))?);
+            crews.push(crew);
+        }
+        let top: Vec<Value> = board.iter().filter(|c| c["hours"].as_i64().unwrap_or(0) > 0).take(5).cloned().collect();
+        crews.sort_by_key(|c| c["full"].as_bool().unwrap_or(false));
+        crews.truncate(LIST);
+        let count = board.len();
+        let mut board = board;
+        board.truncate(BOARD);
+        Ok(json!({ "crews": crews, "top": top, "board": board, "count": count }))
+    }
+
+    /// The crew `account` is in, as its page shows it; or, when in none,
+    /// whether they can start one.
+    pub fn crew_page(&self, account: i64, origin: &str, at: u64) -> Result<Value> {
+        let week = crew_week(at);
+        let start = crew_week_start(week);
+        let got: i64 =
+            self.db.query_row("SELECT COALESCE(SUM(amount), 0) FROM crew_rays WHERE account = ?1 AND week = ?2", params![account, week], |r| r.get(0))?;
+        let mine = json!({
+            "week": { "starts": start, "ends": start + WEEK },
+            "rays_week": got / RAY,
+            "weekly_cap": WEEKLY_CAP / RAY,
+            "emblems": EMBLEMS,
+            "colours": COLOURS,
+            "levels": LEVELS.iter().map(|(recruits, seats)| json!({ "recruits": recruits, "seats": seats })).collect::<Vec<_>>(),
+        });
+        let Some(crew) = self.crew_of(account)? else {
+            let why = self.crew_start_why_not(account, at)?;
+            let wait = self.crew_wait(account, None, at)?.map(|(name, until)| json!({ "crew": name, "until": until }));
+            let mut out = mine;
+            out["crew"] = Value::Null;
+            out["can_start"] = json!(why.is_none());
+            out["reason"] = json!(why);
+            out["wait"] = json!(wait);
+            return Ok(out);
+        };
+        let captain: bool = self.db.query_row("SELECT admin FROM crew_members WHERE account = ?1", [account], |r| r.get(0))?;
+        // Rank among all crews this week, by hours.
+        let hours_of = "(SELECT COUNT(*) FROM crew_hours h JOIN crew_members m ON m.account = h.account WHERE m.crew = c.id AND h.time >= ?1 AND h.time >= m.joined)";
+        let (rank, crews): (i64, i64) = self.db.query_row(
+            &format!("SELECT 1 + (SELECT COUNT(*) FROM crews c WHERE {hours_of} > (SELECT {hours_of} FROM crews c WHERE c.id = ?2)), (SELECT COUNT(*) FROM crews)"),
+            params![start as i64, crew.id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        let mut invites = Vec::new();
+        let mut query = self.db.prepare(
+            "SELECT r.account, a.name, a.picture, r.joined, r.status, r.counted FROM crew_recruits r JOIN accounts a ON a.id = r.account
+             WHERE r.inviter = ?1 ORDER BY r.joined DESC LIMIT 30",
+        )?;
+        let rows: Vec<(i64, String, Option<String>, u64, String, Option<i64>)> = query
+            .query_map([account], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, i64>(3)? as u64, r.get(4)?, r.get(5)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        for (id, name, picture, joined, status, counted) in rows {
+            invites.push(json!({
+                "id": id,
+                "name": name,
+                "picture": picture,
+                "joined": joined,
+                "status": status,
+                "counted": counted,
+                "hours": self.crew_recruit_hours(id, joined)?.min(RECRUIT_HOURS),
+                "needs": RECRUIT_HOURS,
+                "until": joined + RECRUIT_DAYS * DAY,
+            }));
+        }
+        let mut invites = Value::Array(invites);
+        self.dress(&mut invites)?;
+        let mut out = mine;
+        let mut summary = self.crew_summary(crew.id, at)?;
+        summary["rank"] = json!(rank);
+        summary["crews"] = json!(crews);
+        summary["group"] = json!(crew.group);
+        out["crew"] = summary;
+        out["captain"] = json!(captain);
+        out["link"] = json!(self.crew_link(account, &crew.slug, origin)?);
+        out["code"] = json!(self.crew_code(account)?);
+        out["goals"] = json!(self.crew_goals_now(crew.id, at)?);
+        out["members"] = json!(self.crew_member_rows(crew.id, Some(account), at)?);
+        out["invites"] = invites;
+        out["active_hours"] = json!(ACTIVE_HOURS);
+        Ok(out)
+    }
+
+    /// A public crew's page for anyone; a private one only by invite code.
+    pub fn crew_public(&self, slug: &str, at: u64) -> Result<Option<Value>> {
+        let Some(crew) = self.crew_by("slug", &slug)? else { return Ok(None) };
+        if !crew.public {
+            return Ok(None);
+        }
+        let mut out = self.crew_summary(crew.id, at)?;
+        out["faces"] = json!(self.crew_faces(crew.id)?);
+        out["goals"] = json!(self.crew_goals_now(crew.id, at)?);
+        Ok(Some(out))
+    }
+
+    /// What an invite link opens: the crew and who invited.
+    pub fn crew_invite(&self, code: &str, at: u64) -> Result<Option<Value>> {
+        let Some(code) = invite_code(code) else { return Ok(None) };
+        let Some((inviter, crew)) = self.crew_inviter(&code)? else { return Ok(None) };
+        if self.is_suspended(inviter)? {
+            return Ok(None);
+        }
+        let mut out = self.crew_summary(crew.id, at)?;
+        out["faces"] = json!(self.crew_faces(crew.id)?);
+        let mut who = self
+            .db
+            .query_row("SELECT id, name, picture FROM accounts WHERE id = ?1", [inviter], |r| {
+                Ok(json!({ "id": r.get::<_, i64>(0)?, "name": r.get::<_, String>(1)?, "picture": r.get::<_, Option<String>>(2)? }))
+            })?;
+        self.dress(&mut who)?;
+        out["inviter"] = who;
+        out["code"] = json!(code);
+        out["recruit_hours"] = json!(RECRUIT_HOURS);
+        out["window_hours"] = json!(NEW_ACCOUNT / HOUR);
+        Ok(Some(out))
+    }
+
+    /// The recruiting win a group chat line tells, if it tells one.
+    pub(crate) fn room_crew(&self, message: i64) -> Result<Option<Value>> {
+        let found: Option<(i64, i64, i64)> = self
+            .db
+            .query_row("SELECT crew, week, goal FROM crew_goals WHERE room_message = ?1", [message], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .optional()?;
+        let Some((crew, week, goal)) = found else { return Ok(None) };
+        let (name, slug, emblem, level, public, colour): (String, String, String, i64, bool, Option<String>) = self.db.query_row(
+            "SELECT name, slug, emblem, level, public, colour FROM crews WHERE id = ?1",
+            [crew],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+        )?;
+        let miners: Vec<String> = self
+            .db
+            .prepare("SELECT a.name FROM crew_recruits r JOIN accounts a ON a.id = r.account WHERE r.crew = ?1 AND r.week = ?2 AND r.status = 'counted' ORDER BY r.counted LIMIT 10")?
+            .query_map(params![crew, week], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(Some(json!({
+            "name": name,
+            "slug": if public { Some(slug) } else { None },
+            "emblem": emblem,
+            "level": level,
+            "colour": colour,
+            "goal": Goal::from(goal).map(Goal::name),
+            "rays": Goal::from(goal).map(|g| g.rays() / RAY),
+            "miners": miners,
+        })))
+    }
+
+    /// For the dashboard: every crew, biggest first.
+    pub(crate) fn crews_board(&self, at: u64) -> Result<Value> {
+        let ids: Vec<i64> = self.db.prepare("SELECT id FROM crews ORDER BY id")?.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        let mut crews = Vec::new();
+        for id in ids {
+            crews.push(self.crew_summary(id, at)?);
+        }
+        crews.sort_by_key(|c| std::cmp::Reverse(c["members"].as_i64().unwrap_or(0)));
+        let recruits: Vec<(String, i64)> = self
+            .db
+            .prepare("SELECT status, COUNT(*) FROM crew_recruits GROUP BY status")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        let given: i64 = self.db.query_row("SELECT COALESCE(SUM(amount), 0) FROM crew_rays WHERE week = ?1", [crew_week(at)], |r| r.get(0))?;
+        Ok(json!({
+            "crews": crews,
+            "recruits": recruits.into_iter().collect::<HashMap<_, _>>(),
+            "rays_this_week": given / RAY,
+        }))
+    }
+}
+
+/// Where a crew stands on a goal.
+pub struct Progress {
+    pub done: i64,
+    pub target: i64,
+    pub met: bool,
+}
+
+#[derive(Deserialize, Default)]
+pub struct CrewEdit {
+    pub name: Option<String>,
+    pub motto: Option<String>,
+    pub emblem: Option<String>,
+    pub public: Option<bool>,
+    pub tag: Option<String>,
+    pub colour: Option<String>,
+}
+
+pub fn routes() -> Router<Arc<App>> {
+    Router::new()
+        .route("/api/market/crews", get(list).post(start))
+        .route("/api/market/crews/join", post(join))
+        .route("/api/market/crews/invite/{code}", get(invite))
+        .route("/api/market/crews/{slug}", get(public_page))
+        .route("/api/market/me/crew", get(mine).put(edit))
+        .route("/api/market/me/crew/leave", post(leave))
+        .route("/api/market/me/crew/members/{account}", delete(remove).put(set_captain))
+}
+
+fn private(answer: Value) -> Response {
+    ([(header::CACHE_CONTROL, "private, no-store")], Json(answer)).into_response()
+}
+
+#[derive(Deserialize, Default)]
+pub struct ListAsk {
+    #[serde(default)]
+    q: String,
+}
+
+async fn list(State(app): State<Arc<App>>, headers: HeaderMap, Query(ask): Query<ListAsk>) -> Result<Response, Failure> {
+    let viewer = app.signed_in(&headers).ok();
+    let store = app.store();
+    let mut answer = store.crew_list(&ask.q, now())?;
+    if let Some(viewer) = viewer {
+        answer["yours"] = json!(store.crew_of(viewer)?.map(|c| c.slug));
+    }
+    Ok(private(answer))
+}
+
+#[derive(Deserialize)]
+pub struct NewCrew {
+    name: String,
+    #[serde(default)]
+    motto: String,
+    emblem: String,
+    #[serde(default = "yes")]
+    public: bool,
+    #[serde(default)]
+    colour: Option<String>,
+}
+
+fn yes() -> bool {
+    true
+}
+
+async fn screened_crew(app: &App, name: &str, motto: &str) -> Result<(), Failure> {
+    let (name, motto) = (name.to_string(), motto.to_string());
+    screened(app, "crew name", move |s| s.profile(&name, &motto)).await
+}
+
+async fn start(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): Json<NewCrew>) -> Result<Response, Failure> {
+    let account = app.signed_in(&headers)?;
+    let name = crew_name_checked(&given.name).map_err(refused)?;
+    let motto = motto_checked(&given.motto).map_err(refused)?;
+    if given.colour.as_deref().is_some_and(|c| !COLOURS.contains(&c)) {
+        return Err(Failure::Refused("pick one of the colours".into()));
+    }
+    {
+        let store = app.store();
+        if let Some(why) = store.crew_start_why_not(account, now())? {
+            return Err(Failure::Refused(why));
+        }
+        store.crew_name_free(&name, None).map_err(refused)?;
+    }
+    screened_crew(&app, &name, &motto).await?;
+    let store = app.store();
+    let crew = store.crew_start(account, &name, &motto, &given.emblem, given.public, now()).map_err(refused)?;
+    if let Some(colour) = &given.colour {
+        store.db.execute("UPDATE crews SET colour = ?2 WHERE id = ?1", params![crew, colour]).map_err(anyhow::Error::from)?;
+    }
+    Ok(private(store.crew_page(account, app.origin(), now())?))
+}
+
+#[derive(Deserialize)]
+pub struct Joining {
+    /// An invite link or code.
+    code: Option<String>,
+    /// A public crew's address part.
+    crew: Option<String>,
+}
+
+async fn join(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): Json<Joining>) -> Result<Response, Failure> {
+    let account = app.signed_in(&headers)?;
+    let connection = crate::wheel::connection(&app, &headers)?;
+    let how = match (&given.code, &given.crew) {
+        (Some(code), _) => Join::Link(code),
+        (None, Some(crew)) => Join::Public(crew),
+        (None, None) => return Err(Failure::Refused("paste an invite link, or pick a crew".into())),
+    };
+    let store = app.store();
+    store.crew_join(account, how, connection.as_deref(), now()).map_err(refused)?;
+    Ok(private(store.crew_page(account, app.origin(), now())?))
+}
+
+async fn invite(State(app): State<Arc<App>>, Path(code): Path<String>) -> Result<Response, Failure> {
+    let found = app.store().crew_invite(&code, now())?.ok_or(Failure::NotFound)?;
+    Ok(([(header::CACHE_CONTROL, "public, max-age=60")], Json(found)).into_response())
+}
+
+async fn public_page(State(app): State<Arc<App>>, Path(slug): Path<String>) -> Result<Response, Failure> {
+    let found = app.store().crew_public(&slug, now())?.ok_or(Failure::NotFound)?;
+    Ok(([(header::CACHE_CONTROL, "public, max-age=60")], Json(found)).into_response())
+}
+
+async fn mine(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Response, Failure> {
+    let account = app.signed_in(&headers)?;
+    Ok(private(app.store().crew_page(account, app.origin(), now())?))
+}
+
+async fn edit(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): Json<CrewEdit>) -> Result<Response, Failure> {
+    let account = app.signed_in(&headers)?;
+    if given.name.is_some() || given.motto.is_some() {
+        let name = given.name.as_deref().map(crew_name_checked).transpose().map_err(refused)?.unwrap_or_default();
+        let motto = given.motto.as_deref().map(motto_checked).transpose().map_err(refused)?.unwrap_or_default();
+        app.store().crew_admin_of(account).map_err(refused)?;
+        screened_crew(&app, &name, &motto).await?;
+    }
+    let store = app.store();
+    store.crew_edit(account, &given).map_err(refused)?;
+    Ok(private(store.crew_page(account, app.origin(), now())?))
+}
+
+async fn leave(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Response, Failure> {
+    let account = app.signed_in(&headers)?;
+    let store = app.store();
+    store.crew_leave(account, account, now()).map_err(refused)?;
+    Ok(private(store.crew_page(account, app.origin(), now())?))
+}
+
+async fn remove(State(app): State<Arc<App>>, headers: HeaderMap, Path(member): Path<i64>) -> Result<Response, Failure> {
+    let account = app.signed_in(&headers)?;
+    let store = app.store();
+    store.crew_leave(member, account, now()).map_err(refused)?;
+    Ok(private(store.crew_page(account, app.origin(), now())?))
+}
+
+#[derive(Deserialize)]
+pub struct Captain {
+    captain: bool,
+}
+
+async fn set_captain(State(app): State<Arc<App>>, headers: HeaderMap, Path(member): Path<i64>, Json(given): Json<Captain>) -> Result<Response, Failure> {
+    let account = app.signed_in(&headers)?;
+    let store = app.store();
+    store.crew_set_admin(account, member, given.captain).map_err(refused)?;
+    Ok(private(store.crew_page(account, app.origin(), now())?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeMap;
+
+    /// Wednesday 10 December 2025, 12:00 UTC.
+    const NOW: u64 = 20_432 * DAY + 12 * HOUR;
+
+    fn wallet(n: usize) -> String {
+        format!("{n:064x}")
+    }
+
+    fn person(store: &Store, name: &str, n: usize) -> i64 {
+        let id = store.create_account(name, &format!("h{n}")).unwrap().id;
+        store.verified_wallet_for_tests(id, &wallet(n)).unwrap();
+        store.db.execute("UPDATE accounts SET created = ?2 WHERE id = ?1", params![id, (NOW - 30 * DAY) as i64]).unwrap();
+        id
+    }
+
+    /// Checkpoints every hour from `from` for `hours`, paying `amount` to
+    /// each wallet in `paid`, and 1,000 to an outsider so the middle miner
+    /// is known.
+    fn mined(from: u64, hours: u64, paid: &[(usize, u64)]) -> Mined {
+        let first = from / HOUR;
+        let times: BTreeMap<u64, u64> = (0..hours).map(|h| (first + h, from + h * HOUR)).collect();
+        let by_epoch = times
+            .keys()
+            .map(|epoch| {
+                let mut list: Vec<(String, u64)> = paid.iter().map(|(n, amount)| (wallet(*n), *amount)).collect();
+                list.push((wallet(999), 1_000));
+                (*epoch, list)
+            })
+            .collect();
+        Mined { since: first, upto: first + hours - 1, by_epoch, times }
+    }
+
+    fn crew_of_three(store: &Store) -> (i64, i64, i64, i64) {
+        let maya = person(store, "Maya", 1);
+        let sam = person(store, "Sam", 2);
+        let ana = person(store, "Ana", 3);
+        let crew = store.crew_start(maya, "Night Owls", "", "moon", true, NOW - 5 * DAY).unwrap();
+        store.crew_join(sam, Join::Public("night-owls"), None, NOW - 5 * DAY).unwrap();
+        store.crew_join(ana, Join::Public("night-owls"), None, NOW - 5 * DAY).unwrap();
+        (crew, maya, sam, ana)
+    }
+
+    fn rays_of(store: &Store, account: i64) -> f64 {
+        store.rays_status(account, NOW, true).unwrap()["pending"].as_f64().unwrap()
+    }
+
+    #[test]
+    fn weeks_start_on_monday() {
+        // 1970-01-05 was a Monday.
+        assert_eq!(crew_week(4 * DAY), 1);
+        assert_eq!(crew_week(4 * DAY - 1), 0);
+        assert_eq!(crew_week_start(1), 4 * DAY);
+        let week = crew_week(NOW);
+        assert!(crew_week_start(week) <= NOW && NOW < crew_week_start(week + 1));
+        assert_eq!((crew_week_start(week) / DAY + 3) % 7, 0, "a Monday");
+    }
+
+    #[test]
+    fn names_links_and_levels() {
+        assert_eq!(slug_of("Night  Owls!"), "night-owls");
+        assert_eq!(slug_of("ÉÉ"), "crew");
+        assert!(crew_name_checked("ab").is_err());
+        assert!(crew_name_checked("<script>").is_err());
+        assert_eq!(crew_name_checked("  Deep   Blue Diggers ").unwrap(), "Deep Blue Diggers");
+        assert_eq!(invite_code("https://orien.network/c/night-owls?i=a1b2c3d4").as_deref(), Some("A1B2C3D4"));
+        assert_eq!(invite_code(" A1B2C3D4 ").as_deref(), Some("A1B2C3D4"));
+        assert_eq!(invite_code("nope"), None);
+        assert_eq!((level_for(0), level_for(2), level_for(3), level_for(10), level_for(25), level_for(99)), (1, 1, 2, 3, 4, 4));
+        assert_eq!((seats(1), seats(2), seats(3), seats(4)), (10, 20, 30, 50));
+    }
+
+    #[test]
+    fn a_crew_has_one_chat_and_people_switch_crews_after_a_week() {
+        let store = Store::in_memory().unwrap();
+        let maya = person(&store, "Maya", 1);
+        let sam = person(&store, "Sam", 2);
+        let joe = store.create_account("Joe", "joe").unwrap().id;
+        assert!(store.crew_start(joe, "Joes", "", "moon", true, NOW).unwrap_err().to_string().contains("verify"));
+        assert!(store.crew_start(maya, "Night Owls", "", "unicorn-horn", true, NOW).is_err(), "a known emblem");
+        assert!(known_glyph("cat") && known_glyph("moon") && !known_glyph(""));
+        let owls = store.crew_start(maya, "Night Owls", "We mine at night", "moon", false, NOW).unwrap();
+        assert!(store.crew_start(sam, "night owls", "", "moon", true, NOW).unwrap_err().to_string().contains("already"));
+        // Private: only by link.
+        assert!(store.crew_join(sam, Join::Public("night-owls"), None, NOW).unwrap_err().to_string().contains("private"));
+        let link = store.crew_page(maya, "https://orien.network", NOW).unwrap()["link"].as_str().unwrap().to_string();
+        assert!(link.starts_with("https://orien.network/c/night-owls?i="), "{link}");
+        assert!(store.crew_join(maya, Join::Link(&link), None, NOW).is_err(), "not one's own link");
+        assert_eq!(store.crew_join(sam, Join::Link(&link), None, NOW).unwrap(), owls);
+        let page = store.crew_page(sam, "https://orien.network", NOW).unwrap();
+        let group = page["crew"]["group"].as_i64().unwrap();
+        assert_eq!(store.group_page(group, sam, None, true).unwrap()["members"].as_array().unwrap().len(), 2);
+        assert!(store.group_add(group, maya, &["Joe".into()]).is_err(), "crew chats are managed from Crew");
+        assert!(store.group_remove(group, sam, sam).is_err(), "leaving is from Crew");
+        // An old account joining by link is a member, not a new miner.
+        assert_eq!(page["members"].as_array().unwrap().iter().find(|m| m["name"] == "Sam").unwrap()["new_miner"], Value::Null);
+        // Sam leaves and waits a week before another crew.
+        store.crew_leave(sam, sam, NOW).unwrap();
+        assert!(store.group_page(group, sam, None, true).is_err());
+        assert!(store.crew_start(sam, "Sams", "", "zap", true, NOW + DAY).unwrap_err().to_string().contains("in 6 days"));
+        store.crew_join(sam, Join::Link(&link), None, NOW + DAY).expect("back into the same crew at once");
+        store.crew_leave(sam, sam, NOW + DAY).unwrap();
+        store.crew_start(sam, "Sams", "", "zap", true, NOW + 8 * DAY).unwrap();
+        // The founder leaves alone: the crew and its chat end.
+        store.crew_leave(maya, maya, NOW).unwrap();
+        assert!(store.crew_by("id", &owls).unwrap().is_none());
+        assert!(store.group_page(group, maya, None, true).is_err());
+    }
+
+    #[test]
+    fn captains_hand_over_and_seats_run_out() {
+        let store = Store::in_memory().unwrap();
+        let (crew, maya, sam, ana) = crew_of_three(&store);
+        assert!(store.crew_leave(maya, sam, NOW).is_err(), "only captains remove people");
+        store.crew_leave(maya, maya, NOW).unwrap();
+        let page = store.crew_page(sam, "https://orien.network", NOW).unwrap();
+        assert_eq!(page["captain"], true, "the first to join takes over");
+        store.crew_leave(ana, sam, NOW).unwrap();
+        assert_eq!(store.crew_count(crew).unwrap(), 1);
+        for n in 10..19 {
+            let id = person(&store, &format!("P{n}"), n);
+            store.crew_join(id, Join::Public("night-owls"), None, NOW).unwrap();
+        }
+        let late = person(&store, "Late", 40);
+        assert!(store.crew_join(late, Join::Public("night-owls"), None, NOW).unwrap_err().to_string().contains("full"));
+    }
+
+    #[test]
+    fn new_miners_count_after_ten_fair_hours_and_pay_the_inviter_and_the_crew() {
+        let store = Store::in_memory().unwrap();
+        let (crew, maya, sam, ana) = crew_of_three(&store);
+        let code = store.crew_page(sam, "", NOW).unwrap()["code"].as_str().unwrap().to_string();
+        let joined = NOW - 2 * DAY;
+        let mut recruits = Vec::new();
+        for n in 0..5 {
+            let id = store.create_account(&format!("New{n}"), &format!("new{n}")).unwrap().id;
+            store.db.execute("UPDATE accounts SET created = ?2 WHERE id = ?1", params![id, (joined - HOUR) as i64]).unwrap();
+            store.verified_wallet_for_tests(id, &wallet(100 + n)).unwrap();
+            let connection = store.envelope_connection(&format!("198.51.100.{n}")).unwrap();
+            store.crew_join(id, Join::Link(&code), Some(&connection), joined).unwrap();
+            recruits.push(id);
+        }
+        // One tiny miner: less than a quarter of the middle miner's reward.
+        let mut paid: Vec<(usize, u64)> = (0..4).map(|n| (100 + n, 1_000)).collect();
+        paid.push((104, 100));
+        // Ana doesn't mine, so no other goal is met yet.
+        paid.extend([(1, 1_000), (2, 1_000)]);
+        store.track_crew_mining(&mined(joined + 2 * HOUR, 12, &paid), NOW).unwrap();
+        let page = store.crew_page(sam, "", NOW).unwrap();
+        let goal = &page["goals"][0];
+        assert_eq!((goal["goal"].as_str(), goal["done"].as_i64(), goal["met"].is_null()), (Some("recruit"), Some(4), true));
+        assert_eq!(page["invites"].as_array().unwrap().len(), 5);
+        assert_eq!(rays_of(&store, sam), 200.0, "50 for each new miner Sam brought");
+        // The tiny miner mines properly for 10 more hours.
+        store.track_crew_mining(&mined(joined + 20 * HOUR, 10, &[(104, 1_000), (1, 1_000)]), NOW).unwrap();
+        let page = store.crew_page(maya, "", NOW).unwrap();
+        assert!(page["goals"][0]["met"].is_i64(), "five new miners");
+        assert_eq!(page["crew"]["level"], 2);
+        assert_eq!(page["crew"]["seats"], 20);
+        // Every active member gets 300, the new miners too; Sam 350 more.
+        // Ana, who didn't mine, gets nothing.
+        assert_eq!(rays_of(&store, maya), 300.0);
+        assert_eq!(rays_of(&store, recruits[0]), 300.0);
+        assert_eq!(rays_of(&store, sam), 550.0);
+        assert_eq!(rays_of(&store, ana), 0.0);
+        // Told in the group chat with a card.
+        let message: i64 = store.db.query_row("SELECT room_message FROM crew_goals WHERE crew = ?1 AND goal = 1", [crew], |r| r.get(0)).unwrap();
+        let card = store.room_crew(message).unwrap().unwrap();
+        assert_eq!((card["name"].as_str(), card["miners"].as_array().unwrap().len()), (Some("Night Owls"), 5));
+        // Settling again pays nothing twice.
+        store.crew_settle(NOW + 60).unwrap();
+        assert_eq!(rays_of(&store, maya), 300.0);
+    }
+
+    #[test]
+    fn a_new_miner_counts_once_and_needs_a_new_account_and_its_own_connection() {
+        let store = Store::in_memory().unwrap();
+        let (_crew, _maya, sam, _ana) = crew_of_three(&store);
+        let code = store.crew_page(sam, "", NOW).unwrap()["code"].as_str().unwrap().to_string();
+        let home = store.envelope_connection("203.0.113.7").unwrap();
+        let joined = NOW - 2 * DAY;
+        let mut ids = Vec::new();
+        for n in 0..3 {
+            let id = store.create_account(&format!("New{n}"), &format!("new{n}")).unwrap().id;
+            store.verified_wallet_for_tests(id, &wallet(200 + n)).unwrap();
+            ids.push(id);
+        }
+        // Too old to be new.
+        store.db.execute("UPDATE accounts SET created = ?2 WHERE id = ?1", params![ids[2], (joined - DAY) as i64]).unwrap();
+        for &id in &ids[..2] {
+            store.db.execute("UPDATE accounts SET created = ?2 WHERE id = ?1", params![id, joined as i64]).unwrap();
+        }
+        for &id in &ids {
+            store.crew_join(id, Join::Link(&code), Some(&home), joined).unwrap();
+        }
+        let paid: Vec<(usize, u64)> = (200..203).map(|n| (n, 1_000)).collect();
+        store.track_crew_mining(&mined(joined + 2 * HOUR, 12, &paid), NOW).unwrap();
+        let status = |id: i64| -> Option<String> {
+            store.db.query_row("SELECT status FROM crew_recruits WHERE account = ?1", [id], |r| r.get(0)).optional().unwrap()
+        };
+        assert_eq!(status(ids[0]).as_deref(), Some("counted"));
+        assert_eq!(status(ids[1]).as_deref(), Some("shared"), "one connection counts once");
+        assert_eq!(status(ids[2]), None, "an old account isn't a new miner");
+        // Leaving and coming back by another link doesn't count again.
+        store.crew_leave(ids[0], ids[0], NOW).unwrap();
+        assert_eq!(status(ids[0]).as_deref(), Some("counted"));
+    }
+
+    #[test]
+    fn weekly_goals_need_three_members_and_active_ones_get_paid() {
+        let store = Store::in_memory().unwrap();
+        let (crew, maya, sam, ana) = crew_of_three(&store);
+        let week = crew_week(NOW);
+        let monday = crew_week_start(week);
+        // Maya and Sam mine all of Monday; Ana only two hours.
+        let mut checkpoints = mined(monday, 24, &[(1, 1_000), (2, 1_000)]);
+        for (epoch, paid) in checkpoints.by_epoch.iter_mut() {
+            if epoch % 12 == 0 {
+                paid.push((wallet(3), 1_000));
+            }
+        }
+        store.track_crew_mining(&checkpoints, NOW).unwrap();
+        let goals = store.crew_goals_now(crew, NOW).unwrap();
+        assert!(goals[2]["met"].is_i64(), "round the clock: {:?}", goals[2]);
+        assert!(goals[3]["met"].is_i64(), "full house on Monday: {:?}", goals[3]);
+        assert!(goals[1]["met"].is_null(), "not 75 hours yet");
+        assert_eq!(rays_of(&store, maya), 50.0, "20 + 30");
+        assert_eq!(rays_of(&store, ana), 0.0, "not active: under 3 hours");
+        // Ana mines a few more hours: she's active now, and paid.
+        store.track_crew_mining(&mined(monday + 30 * HOUR, 3, &[(3, 1_000)]), NOW).unwrap();
+        assert_eq!(rays_of(&store, ana), 50.0);
+        // Social Rays still have their whole day.
+        assert_eq!(store.rays_status(maya, NOW, true).unwrap()["today"], 0.0);
+        let _ = sam;
+    }
+
+    #[test]
+    fn the_leaderboard_has_private_crews_without_their_address() {
+        let store = Store::in_memory().unwrap();
+        let (crew, _maya, _sam, _ana) = crew_of_three(&store);
+        store.db.execute("UPDATE crews SET public = 0 WHERE id = ?1", [crew]).unwrap();
+        let list = store.crew_list("", NOW).unwrap();
+        assert_eq!(list["crews"].as_array().unwrap().len(), 0, "private crews stay off Find a crew");
+        let board = list["board"].as_array().unwrap();
+        assert_eq!(board.len(), 1);
+        assert_eq!(board[0]["rank"], 1);
+        assert!(board[0]["slug"].is_null());
+        assert!(board[0]["name"].is_string());
+    }
+
+    #[test]
+    fn crew_rays_stop_at_the_weekly_cap() {
+        let store = Store::in_memory().unwrap();
+        let (crew, maya, _sam, _ana) = crew_of_three(&store);
+        let week = crew_week(NOW);
+        let mut total = 0;
+        for about in 0..5 {
+            total += store.crew_rays(maya, Kind::CrewInvite, 1000 + about, crew, week, 200 * RAY, NOW).unwrap();
+        }
+        assert_eq!(total, WEEKLY_CAP);
+        assert_eq!(store.crew_rays(maya, Kind::CrewGoal, week * 10 + 1, crew, week, 300 * RAY, NOW).unwrap(), 0);
+        assert_eq!(store.crew_rays(maya, Kind::CrewGoal, (week + 1) * 10 + 1, crew, week + 1, 300 * RAY, NOW).unwrap(), 300 * RAY);
+    }
+
+    #[test]
+    fn the_list_shows_public_crews_and_private_ones_only_by_link() {
+        let store = Store::in_memory().unwrap();
+        let (_crew, _maya, sam, _ana) = crew_of_three(&store);
+        let joe = person(&store, "Joe", 9);
+        store.crew_start(joe, "Quiet Ones", "", "leaf", false, NOW).unwrap();
+        let list = store.crew_list("", NOW).unwrap();
+        let names: Vec<&str> = list["crews"].as_array().unwrap().iter().map(|c| c["name"].as_str().unwrap()).collect();
+        assert_eq!(names, vec!["Night Owls"]);
+        assert!(store.crew_public("quiet-ones", NOW).unwrap().is_none());
+        let code = store.crew_page(joe, "", NOW).unwrap()["code"].as_str().unwrap().to_string();
+        let invite = store.crew_invite(&code, NOW).unwrap().unwrap();
+        assert_eq!((invite["name"].as_str(), invite["inviter"]["name"].as_str()), (Some("Quiet Ones"), Some("Joe")));
+        assert!(store.crew_list("owl", NOW).unwrap()["crews"].as_array().unwrap().len() == 1);
+        let _ = sam;
+    }
+}

@@ -118,7 +118,8 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     pic(message(people[0]!, 5, ''), 'sample-4'),
     { ...message(me, 3, 'Here’s the link for your brother https://orien.network/try/'), link: ogLink },
     { ...message(people[0]!, 2, ''), kind: 'gif', gif: tallGif }], true);
-  direct(people[1]!, [message(people[1]!, 90, 'I’ll send the notes this afternoon.')]);
+  direct(people[1]!, [message(people[1]!, 90, 'I’ll send the notes this afternoon.'),
+    message(people[1]!, 1, 'Mine ORN with me in Hashbrowns on Orien: https://orien.network/c/hashbrowns?i=7c1e9a04')]);
   direct(people[2]!, [message(people[2]!, 1471, 'Coffee tomorrow?'), message(people[2]!, 1470, 'I’m free any time after ten.'),
     message(me, 1450, 'Sounds good. Usual place?'), message(me, 1449, 'I’ll bring the hardware wallet.')]);
   direct(people[3]!, [message(people[3]!, 3280, 'Just got home. Thanks again!')]);

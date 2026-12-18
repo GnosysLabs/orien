@@ -99,6 +99,39 @@ export type ShopOrder = {
 
 export type MessageTarget = { person: Person } | { conversation: number } | { room: number };
 
+// Mining crews (Market crews.rs). Amounts of ORN are whole-ORN strings.
+export type CrewGoal = { goal: 'recruit' | 'together' | 'clock' | 'full_house'; done: number; target: number; met: number | null; rays: number };
+export type CrewSummary = {
+  id: number; name: string; slug: string; motto: string; emblem: string; public: boolean; level: number;
+  tag: string | null; colour: string | null; animated: boolean; created: number; founder: string | null;
+  members: number; seats: number; full: boolean; hours: number; mined: string; mining: number; recruits: number;
+  next_level: { level: number; recruits: number; seats: number } | null;
+  rank?: number; crews?: number; group?: number | null; faces?: (Face & { id: number })[]; goals?: CrewGoal[];
+};
+export type CrewMember = Face & {
+  id: number; captain: boolean; founder: boolean; joined: number; invited_by: string | null;
+  hours: number; mined: string; mining: boolean; brought: number; new_miner: string | null; you: boolean;
+};
+export type CrewInviteRow = Face & {
+  id: number; joined: number; status: 'mining' | 'counted' | 'expired' | 'left' | 'shared';
+  counted: number | null; hours: number; needs: number; until: number;
+};
+export type CrewPage = {
+  week: { starts: number; ends: number }; rays_week: number; weekly_cap: number;
+  emblems: string[]; colours: string[]; levels: { recruits: number; seats: number }[];
+  crew: CrewSummary | null;
+  // Without a crew:
+  can_start?: boolean; reason?: string | null; wait?: { crew: string; until: number } | null;
+  // In one:
+  captain?: boolean; link?: string; code?: string; goals?: CrewGoal[]; members?: CrewMember[];
+  invites?: CrewInviteRow[]; active_hours?: number;
+};
+/** A leaderboard row: private crews come without their slug. */
+export type CrewBoardRow = Omit<CrewSummary, 'slug'> & { slug: string | null; goals_met: number };
+export type CrewList = { crews: CrewSummary[]; top: CrewBoardRow[]; board?: CrewBoardRow[]; count: number; yours?: string | null };
+export type CrewInvite = CrewSummary & { inviter: Face & { id: number }; code: string; recruit_hours: number; window_hours: number };
+export type CrewEdit = { name?: string; motto?: string; emblem?: string; public?: boolean; tag?: string; colour?: string };
+
 export type CommunityRequest =
   | { kind: 'nexus'; markets: boolean; news: boolean; cities: string[]; directory: boolean }
   | { kind: 'nexus_read'; source: import('../features/nexus/live.svelte.ts').Source }
@@ -130,6 +163,14 @@ export type CommunityRequest =
   | { kind: 'report'; id: number; target: 'account' | 'post'; reason: string }
   | { kind: 'tip'; id: number; from: string; seq: number }
   | { kind: 'open'; url: string }
+  | { kind: 'crew' }
+  | { kind: 'crews'; term: string }
+  | { kind: 'crew_invite'; code: string }
+  | { kind: 'crew_start'; name: string; motto: string; emblem: string; colour?: string; public: boolean }
+  | { kind: 'crew_join'; code?: string; crew?: string }
+  | ({ kind: 'crew_edit' } & CrewEdit)
+  | { kind: 'crew_leave' }
+  | { kind: 'crew_member'; id: number; remove: boolean; captain?: boolean }
   | { kind: 'sign_out' };
 
 export type Results = {
@@ -149,6 +190,8 @@ export type Results = {
   gifs: { gifs: Gif[]; next: number | null }; upload: Photo; publish: { id: number };
   delete: { removed: boolean }; vote: Poll; react: { on: boolean }; repost: { reposted: boolean };
   share: { id: number }; follow: Social; block: { blocked: boolean }; report: unknown; tip: Tips; open: unknown; sign_out: unknown;
+  crew: CrewPage; crews: CrewList; crew_invite: CrewInvite; crew_start: CrewPage; crew_join: CrewPage;
+  crew_edit: CrewPage; crew_leave: CrewPage; crew_member: CrewPage;
 };
 export interface CommunityClient {
   request<R extends CommunityRequest>(viewer: number | null, request: R): Promise<Results[R['kind']]>;
@@ -258,6 +301,17 @@ export function problem(e: unknown) {
     case 'cant-shop': return 'Your account can’t shop right now.';
     case 'pay-wallet': return 'Pay from one of your verified wallets. Switch wallets, or verify this one in Settings.';
     case 'order-used': return 'That payment number was used for another order. Review the payment again.';
+    case 'crew-full': return 'That crew is full. It gets more seats as it brings in new miners.';
+    case 'crew-private': return 'That crew is private. Ask a member for their invite link.';
+    case 'crew-wait': return 'You left a crew lately. You can join or start another 7 days after leaving.';
+    case 'crew-taken': return 'There’s already a crew with that name. Pick another.';
+    case 'crew-name': return 'A crew’s name needs 3 to 24 letters, numbers, spaces or \' - . & !';
+    case 'crew-link': return 'That invite link isn’t for a crew any more. Ask for a new one.';
+    case 'crew-own-link': return 'That’s your own invite link. Send it to a friend.';
+    case 'crew-in-one': return 'You’re already in a crew. Leave it first.';
+    case 'crew-verify': return 'Verify a wallet first, in Settings › Wallets.';
+    case 'crew-captain': return 'Only the crew’s captains can do that.';
+    case 'crew-level': return 'Your crew unlocks that at a higher level.';
     case 'signed-out': case 'account-changed': return 'Your Orien Network sign-in changed. Reload Community.';
     default: return 'Couldn’t reach Orien Network. Try again.';
   }

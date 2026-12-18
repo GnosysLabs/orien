@@ -161,7 +161,7 @@ impl Store {
         Ok(self.db.query_row("SELECT COALESCE(MAX(id), 0) FROM group_messages WHERE grp = ?1", [group], |row| row.get(0))?)
     }
 
-    fn name_of(&self, account: i64) -> Result<String> {
+    pub(crate) fn name_of(&self, account: i64) -> Result<String> {
         Ok(self.account(account)?.map(|a| a.name).unwrap_or_else(|| "Someone".into()))
     }
 
@@ -209,6 +209,7 @@ impl Store {
     /// An admin adds people. Each sees the group from now on, not before.
     pub fn group_add(&self, group: i64, by: i64, names: &[String]) -> Result<Vec<i64>> {
         self.group_admin(group, by)?;
+        self.not_a_crew(group)?;
         let mut added = Vec::new();
         for name in names {
             let (id, found) = self.group_addable(by, name)?;
@@ -235,6 +236,7 @@ impl Store {
     /// last person to go ends the group.
     pub fn group_remove(&self, group: i64, by: i64, account: i64) -> Result<()> {
         let admin = self.group_member(group, by)?;
+        self.not_a_crew(group)?;
         if account != by && !admin {
             bail!("only the group's admins can remove people");
         }
@@ -268,6 +270,7 @@ impl Store {
     /// only while another admin stays.
     pub fn group_set_admin(&self, group: i64, by: i64, account: i64, on: bool) -> Result<()> {
         self.group_admin(group, by)?;
+        self.not_a_crew(group)?;
         if self.group_role(group, account)?.is_none() {
             bail!("they aren't in this group");
         }
@@ -288,11 +291,61 @@ impl Store {
     /// An admin renames the group.
     pub fn group_rename(&self, group: i64, by: i64, name: &str) -> Result<()> {
         self.group_admin(group, by)?;
+        self.not_a_crew(group)?;
         let name = Store::group_name_checked(name)?;
         self.db.execute("UPDATE chat_groups SET name = ?2 WHERE id = ?1", params![group, name])?;
         let who = self.name_of(by)?;
         self.group_say(group, &format!("{who} renamed the group \u{201c}{name}\u{201d}"))?;
         Ok(())
+    }
+
+    /// A crew's chat has its people, name and captains from Crew.
+    fn not_a_crew(&self, group: i64) -> Result<()> {
+        if self.group_is_crew(group)? {
+            bail!("this is a crew's chat: its members and name are managed from Crew");
+        }
+        Ok(())
+    }
+
+    /// Starts a crew's chat with only its founder, an admin.
+    pub(crate) fn crew_group_start(&self, founder: i64, name: &str, at: u64) -> Result<i64> {
+        self.db.execute("INSERT INTO chat_groups (name, creator, created, updated) VALUES (?1, ?2, ?3, ?3)", params![name, founder, at as i64])?;
+        let group = self.db.last_insert_rowid();
+        self.db.execute("INSERT INTO group_members (grp, account, admin, joined) VALUES (?1, ?2, 1, ?3)", params![group, founder, at as i64])?;
+        let who = self.name_of(founder)?;
+        let id = self.group_say(group, &format!("{who} started the crew \u{201c}{name}\u{201d}"))?;
+        self.db.execute("UPDATE group_members SET read = ?2 WHERE grp = ?1 AND account = ?3", params![group, id, founder])?;
+        Ok(group)
+    }
+
+    /// Someone joined the crew: they see its chat from now on.
+    pub(crate) fn crew_group_join(&self, group: i64, account: i64, at: u64) -> Result<()> {
+        let last = self.group_last_id(group)?;
+        self.db.execute(
+            "INSERT OR IGNORE INTO group_members (grp, account, admin, joined, read, since) VALUES (?1, ?2, 0, ?3, ?4, ?4)",
+            params![group, account, at as i64, last],
+        )?;
+        Ok(())
+    }
+
+    pub(crate) fn crew_group_leave(&self, group: i64, account: i64) -> Result<()> {
+        self.db.execute("DELETE FROM group_members WHERE grp = ?1 AND account = ?2", params![group, account])?;
+        Ok(())
+    }
+
+    pub(crate) fn crew_group_admin(&self, group: i64, account: i64, on: bool) -> Result<()> {
+        self.db.execute("UPDATE group_members SET admin = ?3 WHERE grp = ?1 AND account = ?2", params![group, account, on])?;
+        Ok(())
+    }
+
+    pub(crate) fn crew_group_rename(&self, group: i64, name: &str) -> Result<()> {
+        self.db.execute("UPDATE chat_groups SET name = ?2 WHERE id = ?1", params![group, name])?;
+        Ok(())
+    }
+
+    /// A line from the crew itself in its chat.
+    pub(crate) fn crew_group_say(&self, group: i64, body: &str) -> Result<i64> {
+        self.group_say(group, body)
     }
 
     /// Checks `sender` may send in `group` now. Gives the other members.

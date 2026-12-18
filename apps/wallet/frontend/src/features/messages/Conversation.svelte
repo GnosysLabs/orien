@@ -31,6 +31,8 @@
   import Content from './Content.svelte';
   import Wins from './Wins.svelte';
   import { emojiCount } from './model.ts';
+  import { crewInviteIn } from '../crew/crew.ts';
+  import { feed as feedContext } from '../community/feed.svelte.ts';
 
   let { active, viewer, you, quick, page, picture, loading, loadingOlder, olderFailed, older, draft = $bindable(), send,
     muted, mute, back, open, narrow, thinking, client, act, reload, translated, translating, translate }: {
@@ -43,6 +45,8 @@
     you?: Person | null;
     loading: boolean; loadingOlder: boolean; olderFailed: boolean; older: () => Promise<void>; draft: Draft; send: () => void;
   } = $props();
+  // Crew invite links show as a card outside the bubble where Community is signed in.
+  const crewCards = (() => { try { feedContext(); return true; } catch { return false; } })();
   const manageWallets = useWalletSettings();
   const { t, tr, format, settings } = display();
   const room = $derived(active.chat.kind === 'room');
@@ -425,7 +429,7 @@
         {@const same = !entry.newDay && prior && prior.kind !== 'system' && author(prior) === author(message) && message.created - prior.created < 180}
         {@const hasByline = room || group}
         {@const person = own ? message.author ?? page.you ?? you : message.author ?? peer}
-        {@const media = message.kind !== 'deleted' && (!!message.pictures?.length || !!message.gif)}
+        {@const media = message.kind !== 'deleted' && (!!message.pictures?.length || !!message.gif || (crewCards && !!crewInviteIn(message.body)))}
         {@const privateMedia = media && !room && !group}
         {@const showTools = viewer && (allowed || (room && !own)) && !['deleted', 'paid', 'request'].includes(message.kind ?? '')}
         {@const bare = big > 0 || (!!message.envelope && message.kind !== 'deleted')}

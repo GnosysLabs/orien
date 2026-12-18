@@ -13,9 +13,13 @@
   import Rigs from './Rigs.svelte';
   import SpeedChart from './SpeedChart.svelte';
   import { phone } from '../../platform.ts';
+  import CrewStrip from '../crew/CrewStrip.svelte';
+  import type { CrewPage } from '../../services/community.ts';
 
-  let { miner, read, snapshot, menu, banner, rewards, exit, editProfile }: {
+  let { miner, read, snapshot, menu, banner, rewards, exit, editProfile, crew }: {
     editProfile: () => void;
+    /** Your crew's week, where Orien Network is signed in. */
+    crew?: { load: () => Promise<CrewPage>; open: () => void };
     miner?: MiningSession; read?: ExplorerRead; snapshot: Snapshot;
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; rewards: () => void; exit: () => void;
   } = $props();
@@ -178,6 +182,7 @@
           <div><dt>{t('Your share')}</dt><dd>{share ? share.toLocaleString(settings.language, { style: 'percent', maximumSignificantDigits: 3 }) : '—'}</dd></div>
           <div><dt>{t('Next checkpoint')}</dt><dd>{!Number.isFinite(left) ? '—' : left <= 0 ? t('any moment') : left >= 60 ? Math.floor(left / 60) + ' min' : left + ' s'}</dd></div>
         </dl>
+        {#if crew}<CrewStrip load={crew.load} open={crew.open}/>{/if}
         {#if networkFailed}
           <div class="warning">{t('Network hashrate')} · {t('Not available')}
             <button class="action" disabled={loading} onclick={network}>{t('Try again')}</button>
