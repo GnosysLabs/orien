@@ -1014,5 +1014,10 @@
   "Paid when the week ends": "주가 끝나면 지급",
   "{0} validators": "검증인 {0}곳",
   "1 validator": "검증인 1곳",
-  "Your Rays this week": "이번 주 내 Rays"
+  "Your Rays this week": "이번 주 내 Rays",
+  "Orien Announcements": "Orien 공지",
+  "Only Orien can post here.": "여기에는 Orien만 게시할 수 있습니다.",
+  "Announce to everyone": "모두에게 공지",
+  "No announcements yet.": "아직 공지가 없습니다.",
+  "Channel": "채널"
 }

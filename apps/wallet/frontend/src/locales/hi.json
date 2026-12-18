@@ -1014,5 +1014,10 @@
   "Paid when the week ends": "हफ़्ता खत्म होने पर भुगतान",
   "{0} validators": "{0} वैलिडेटर्स",
   "1 validator": "1 वैलिडेटर",
-  "Your Rays this week": "इस हफ़्ते आपके Rays"
+  "Your Rays this week": "इस हफ़्ते आपके Rays",
+  "Orien Announcements": "Orien घोषणाएँ",
+  "Only Orien can post here.": "यहाँ केवल Orien पोस्ट कर सकता है।",
+  "Announce to everyone": "सबके लिए घोषणा करें",
+  "No announcements yet.": "अभी कोई घोषणा नहीं।",
+  "Channel": "चैनल"
 }

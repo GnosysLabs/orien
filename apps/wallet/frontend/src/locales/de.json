@@ -1014,5 +1014,10 @@
   "Paid when the week ends": "Wird am Ende der Woche ausgezahlt",
   "{0} validators": "{0} Validatoren",
   "1 validator": "1 Validator",
-  "Your Rays this week": "Deine Rays diese Woche"
+  "Your Rays this week": "Deine Rays diese Woche",
+  "Orien Announcements": "Orien-Ankündigungen",
+  "Only Orien can post here.": "Nur Orien kann hier posten.",
+  "Announce to everyone": "An alle ankündigen",
+  "No announcements yet.": "Noch keine Ankündigungen.",
+  "Channel": "Kanal"
 }

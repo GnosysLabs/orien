@@ -209,6 +209,8 @@ export const labels = [
   'Back to top', 'Refresh', 'No emoji found', 'Search emoji', 'Find an emoji', 'Choose a reaction',
   'Frequently used', 'Smileys & People', 'Animals & Nature', 'Food & Drink', 'Travel & Places', 'Objects', 'Symbols', 'Flags',
   'Editing your message', 'yourself', 'Tap again to delete', 'Tap again to ban',
+  // Orien Announcements, the one-way channel under the group chat.
+  'Orien Announcements', 'Only Orien can post here.', 'Announce to everyone', 'No announcements yet.', 'Channel',
   'Photos', 'Message everyone', 'Orien Group Chat', 'You', 'Everyone', 'Find members', 'People', 'Payment request',
   'Marked as paid', 'Sent a GIF', 'Sent a picture', 'Sent a red envelope', 'message removed',
   'Replying to', 'Reply', 'Stop replying', 'Blocked', 'Banned from the group chat', 'New message',

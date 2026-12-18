@@ -1014,5 +1014,10 @@
   "Paid when the week ends": "Dibayar saat minggu berakhir",
   "{0} validators": "{0} validator",
   "1 validator": "1 validator",
-  "Your Rays this week": "Rays Anda minggu ini"
+  "Your Rays this week": "Rays Anda minggu ini",
+  "Orien Announcements": "Pengumuman Orien",
+  "Only Orien can post here.": "Hanya Orien yang bisa memposting di sini.",
+  "Announce to everyone": "Umumkan ke semua orang",
+  "No announcements yet.": "Belum ada pengumuman.",
+  "Channel": "Kanal"
 }
