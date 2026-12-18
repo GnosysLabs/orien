@@ -16111,7 +16111,11 @@
     // The signed-in account is its picture (or initial); its name shows on hover.
     paintUnread();
     $("board-who").hidden = !me;
-    $("board-who").innerHTML = me ? avatar({ seller_name: me.name, seller_picture: me.picture }) : "";
+    // Your own look comes with your account (and the shop updates it), so
+    // the frame never waits on, or loses to, whatever another list last
+    // said about your name.
+    const look = me ? (me.look !== undefined ? me.look : lookFor(me)) : null;
+    $("board-who").innerHTML = me ? avatar({ seller_name: me.name, seller_picture: me.picture, look }, phone ? 44 : 32) : "";
     $("board-who").title = me ? `${me.name}: your profile` : "";
     // Signed out: "Sign in". Signed in: just the picture; signing out is on
     // your profile, so the top bar stays uncluttered.
@@ -16135,10 +16139,10 @@
 
   // Sellers' pictures: an <img> over the initial, which shows until the
   // picture has loaded, and stays if it can't.
-  function avatar(o) {
+  function avatar(o, size = 32) {
     const initial = esc((o.seller_name || "?").slice(0, 1).toUpperCase());
     const look = o.look !== undefined ? o.look : lookFor({ name: o.seller_name });
-    return lookFrame(`<div class="avatar">${initial}${o.seller_picture ? picImg(o.seller_picture) : robot(o.seller_name)}</div>`, look, 32);
+    return lookFrame(`<div class="avatar">${initial}${o.seller_picture ? picImg(o.seller_picture) : robot(o.seller_name)}</div>`, look, size);
   }
   // A picture that can't load is removed, leaving the initial. One listener
   // for all, as onerror="" attributes are blocked in the built app.
@@ -23088,6 +23092,7 @@
     board.me.look = worn;
     if (cm.you && cm.you.id === me.id) cm.you.look = worn;
     rememberLook(lookKey("id", me.id), worn);
+    renderBoardBar();
     whMine();
     if (!$("wh-veil").hidden && wh.status && !wh.busy) whPaint();
     if (!$("env-veil").hidden) envDressSend();
