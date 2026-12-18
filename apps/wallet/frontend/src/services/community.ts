@@ -1,7 +1,7 @@
 import type { NexusBoard, Feeds } from '../features/nexus/board.ts';
 // Public Network data only. A request has one specific result, and the
 // desktop resolves the signed-in viewer separately from the selected wallet.
-export type Filter = 'people' | 'following' | 'network';
+export type Filter = 'foryou' | 'people' | 'following' | 'network';
 export type List = 'followers' | 'following';
 // What someone wears from the Rays shop: item ids by slot (see features/looks).
 export type Look = Partial<Record<Slot, string | null>>;
@@ -67,8 +67,23 @@ export type Draft = {
   poll?: NewPost['poll']; quote?: Post; sending?: boolean; error?: string;
 };
 export type Query = { only: Filter; tag?: string; about?: string };
-/** `spotlight` comes only with People's first page: the posts paid to stay on top, newest first. */
-export type Page = { posts: Post[]; more: boolean; max?: number; reactions?: string[]; spotlight?: Post[] };
+/** `spotlight` comes only with the first page of For you and People: the posts paid to stay on top, newest first. */
+export type Page = { posts: Post[]; more: boolean; max?: number; reactions?: string[]; spotlight?: Post[]; ranked?: boolean };
+
+/** For you holds people's posts only, never the network's. */
+export const peopleOnly = (page: Page): Page => ({ ...page, posts: spread(page.posts.filter(p => p.kind === 'post')) });
+
+/** One person's posts at least four places apart, where others are left to
+ * fill the gap: never the same author twice in a row. */
+export function spread(posts: Post[], gap = 4): Post[] {
+  const rest = [...posts], out: Post[] = [];
+  while (rest.length) {
+    const recent = out.slice(-gap).map(p => p.author?.name);
+    const i = rest.findIndex(p => !recent.includes(p.author?.name));
+    out.push(...rest.splice(i < 0 ? 0 : i, 1));
+  }
+  return out;
+}
 export type Thread = { post: Post | null; replies: Post[] };
 export type Search = { people: Face[]; tags: Tag[]; posts: Post[] };
 export type Notice = {
@@ -105,22 +120,14 @@ export type SpotlightStatus = {
 };
 /** Where items are worn: seven on you, five on your Orien (the AI pet), and
  *  the skins of the lucky wheel you spin and the red envelopes you send.
- *  A send effect is kept, not worn: it is picked for a message as it is sent. */
-export type Slot = 'name' | 'font' | 'size' | 'frame' | 'bubble' | 'emblem' | 'effect' | 'hat' | 'face' | 'neck' | 'back' | 'aura' | 'wheel' | 'envelope' | 'send';
+ *  A send effect is kept, not worn: it is picked for a message as it is sent.
+ *  A sticker pack is kept too: its stickers are sent in chats (pets/stickers.ts). */
+export type Slot = 'name' | 'font' | 'size' | 'frame' | 'bubble' | 'emblem' | 'effect' | 'hat' | 'face' | 'neck' | 'back' | 'aura' | 'wheel' | 'envelope' | 'send' | 'stickers';
 export type Shop = {
   items: { id: string; slot: Slot; price: number; owned: boolean; gift_from?: string }[];
   worn: Look | null; balance: number; on_hold?: number; free: boolean; eligible: boolean;
   /** What your Orien has on, and your Orien to dress (null without one; absent from an older Market). */
   outfit?: Look | null; orien?: { seed: number; stage: import('../features/pets/orien.ts').Stage; name: string | null } | null;
-  // Paying in ORN instead, one ORN per Ray: where it goes, and which of your wallets may pay.
-  orn?: { to: string | null; per_ray: string; wallets: string[] };
-};
-// An order paid in ORN: made before paying, given once the network shows the payment.
-export type ShopOrder = {
-  id: number; items: string[]; given: string[]; to: { id: number; name: string } | null;
-  from: string; seq: number; pay_to: string | null; amount: number | string; orn: string;
-  status: 'waiting' | 'done' | 'refunded' | 'expired'; paid: string | null;
-  refund: { orn: string; sent: boolean } | null;
 };
 
 export type MessageTarget = { person: Person } | { conversation: number } | { room: number };
@@ -179,11 +186,10 @@ export type CommunityRequest =
   | { kind: 'board' | 'tags' | 'suggested' | 'blocked' | 'notices' | 'seen' | 'rays' | 'shop' | 'preference' | 'validators' | 'spotlight' }
   | { kind: 'spotlight_buy'; post: number; hours: number }
   | { kind: 'buy'; item: string; to?: number }
-  | { kind: 'shop_order'; items: string[]; to?: number; from: string; seq: number }
-  | { kind: 'shop_paid'; id: number }
   | { kind: 'gift_for'; id: number }
   | { kind: 'wear'; slot: Slot; item: string | null }
-  | ({ kind: 'feed'; before?: number } & Query)
+  // For you is ranked: it pages by `skip`, with `at` kept from its first page.
+  | ({ kind: 'feed'; before?: number; at?: number; skip?: number } & Query)
   | { kind: 'thread' | 'social' | 'delete' | 'repost'; id: number }
   | { kind: 'search' | 'members'; term: string }
   | { kind: 'profile'; name: string }
@@ -224,7 +230,6 @@ export type Results = {
   social: Social; list: { people: Person[] }; blocked: { blocked: Person[] };
   notices: { notices: Notice[] }; seen: unknown; rays: Rays; preference: { on: boolean };
   shop: Shop; buy: Shop; gift_for: { owned: string[] }; wear: Shop;
-  shop_order: { order: ShopOrder }; shop_paid: { order: ShopOrder; shop: Shop };
   spotlight: SpotlightStatus; spotlight_buy: SpotlightStatus;
   translate: { translations: Record<number, string | null> }; set_translation: unknown;
   gifs: { gifs: Gif[]; next: number | null }; upload: Photo; publish: { id: number };
@@ -306,13 +311,14 @@ export function arrange(replies: Post[]) {
 
 // A repost has a different pagination cursor from its original. Even hidden
 // rows advance the cursor. Never let duplicate rows create duplicate keys.
-export function append(existing: Post[], page: Page) {
+// For you dedupes by post id instead: its ranked pages can shift a little.
+export function append(existing: Post[], page: Page, key: (p: Post) => number = cursor) {
   if (!Array.isArray(page.posts)) throw 'unavailable';
-  const seen = new Set(existing.map(cursor));
+  const seen = new Set(existing.map(key));
   const posts = [...existing];
   for (const p of page.posts) {
-    if (!Number.isSafeInteger(cursor(p)) || seen.has(cursor(p))) continue;
-    seen.add(cursor(p));
+    if (!Number.isSafeInteger(cursor(p)) || seen.has(key(p))) continue;
+    seen.add(key(p));
     posts.push(p);
   }
   return { posts, more: page.more && posts.length > existing.length };
@@ -335,6 +341,12 @@ export function unlit(posts: Post[], spotlight: Post[]) {
 export function freshPosts(current: Post[], page: Page) {
   const top = current.reduce((n, p) => Math.max(n, cursor(p)), 0);
   return page.posts.filter(p => visible(p) && cursor(p) > top && (!p.mine || p.reposted_by));
+}
+
+/** For you's newer first page: the posts in it that aren't on screen. */
+export function unseenPosts(current: Post[], page: Page) {
+  const ids = new Set(current.map(p => p.id));
+  return page.posts.filter(p => visible(p) && !ids.has(p.id) && (!p.mine || p.reposted_by));
 }
 
 export function problem(e: unknown) {
@@ -360,6 +372,8 @@ export function problem(e: unknown) {
     case 'spotlight-have': return 'You already have a post in the spotlight.';
     case 'spotlight-full': return 'All 3 spotlights are taken right now.';
     case 'spotlight-hours': return 'Pick 1 to 3 hours.';
+    // The sticker pack, bought for yourself before adopting an Orien.
+    case 'pet-none': return 'Adopt an Orien to use stickers: they’re of your own Orien.';
     case 'pay-wallet': return 'Pay from one of your verified wallets. Switch wallets, or verify this one in Settings.';
     case 'order-used': return 'That payment number was used for another order. Review the payment again.';
     case 'crew-full': return 'That crew is full. More seats open when newcomers return the following week.';

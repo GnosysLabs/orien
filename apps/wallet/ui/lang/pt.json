@@ -543,6 +543,8 @@
   "Pending": "Pendente",
   "Pending in your Bitcoin wallet until Bitcoin confirms it, usually within the hour": "Pendente na sua carteira Bitcoin até a rede Bitcoin confirmar, geralmente em até uma hora",
   "People": "Pessoas",
+  "Latest": "Recentes",
+  "For you": "Para você",
   "People you block can't message you, and you don't see each other's profiles, posts or listings. Unblock someone to see them again.": "Pessoas bloqueadas não podem enviar mensagens para você, e vocês não veem o perfil, os posts nem os anúncios um do outro. Desbloqueie para voltar a vê-las.",
   "People you've talked with": "Pessoas com quem você conversou",
   "Philippine peso": "Peso filipino",
@@ -2933,8 +2935,8 @@
       "{0} h"
     ],
     [
-      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
-      "Fica no topo de Pessoas para todo mundo. {0} por vez em todo o Orien."
+      "^It stays on top of Latest for everyone\\. (\\d+) at a time across Orien\\.$",
+      "Fica no topo de Recentes para todo mundo. {0} por vez em todo o Orien."
     ],
     [
       "^(\\d+) of (\\d+) spots open$",
@@ -4109,5 +4111,9 @@
   "You need more settled Rays to shout.": "Você precisa de mais Rays disponíveis para usar o megafone.",
   "You can only shout your own messages.": "Só dá para usar o megafone com suas próprias mensagens.",
   "That message is gone.": "Essa mensagem não existe mais.",
-  "Shout isn't open on Orien Network yet.": "O megafone ainda não está aberto na Orien Network."
+  "Shout isn't open on Orien Network yet.": "O megafone ainda não está aberto na Orien Network.",
+  "Stickers": "Figurinhas",
+  "Sent a sticker": "Enviou uma figurinha",
+  "Adopt an Orien to send stickers.": "Adote um Orien para enviar figurinhas.",
+  "Get the Orien sticker pack in the Rays shop.": "Garanta o pacote de figurinhas do Orien na Loja de Rays."
 }

@@ -15,19 +15,16 @@ export type Pet = PetSummary & {
   fed_days: number; meals: number; fed_today: boolean; can_feed: boolean; full: boolean; chat: boolean; dozing: boolean;
   hatched: number; facts: { id: number; fact: string }[]; said: number; limit: number;
 };
-export type PetOrder = {
-  id: number; kind: 'adopt' | 'food'; meals: number; from: string; seq: number; pay_to: string | null; amount: number;
-  orn: string; status: 'waiting' | 'done' | 'refunded' | 'expired' | string; paid: string | null; created: number; expires: number;
-  refund: { orn: string; sent: boolean } | null;
-};
+/** The Market still sends ORN prices, its wallet, verified wallets and a
+ *  waiting ORN order for older apps; an Orien takes Rays only, so this app
+ *  reads none of them. */
 export type PetState = {
-  pet: Pet | null; pay_to: string | null; free: boolean; wallets: string[];
-  /** In ORN, and in Rays where the Market takes Rays too (one Ray for each ORN). */
-  prices: { adopt: string; meal: string; packs: { meals: number; orn: string; rays?: number }[]; rays?: { adopt: number; meal: number } };
-  /** Settled Rays that can pay, and why they can't if they can't. Missing
-   *  from a Market that takes ORN only. */
+  pet: Pet | null; free: boolean;
+  /** In Rays. A Market from before an Orien took Rays only names no `rays`
+   *  prices: then nothing can be paid here. */
+  prices: { packs: { meals: number; rays?: number }[]; rays?: { adopt: number; meal: number } };
+  /** Settled Rays that can pay, and why they can't if they can't. */
   rays?: { balance: number; on_hold: number; reason: string | null };
-  waiting: PetOrder | null;
 };
 export type PetSaid = { messages: PetMessage[]; state: PetState };
 

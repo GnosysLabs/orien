@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The shop and pet share the mobile Market session, wallet review and
-  // payment approval flow. The desktop components supply both screens.
+  // The shop and pet share the mobile Market session, both paid in Rays.
+  // The desktop components supply both screens.
   import { onDestroy, onMount } from 'svelte';
   import { Display, setDisplay } from '../preferences.svelte';
   import { FeedMemory, FeedState, setFeed } from '../features/community/feed.svelte';
@@ -10,6 +10,7 @@
   import Shop from '../features/community/Shop.svelte';
   import { setupRobots } from '../services/robots';
   import type { CommunityClient, CommunityRequest, Look, Person, Results } from '../services/community';
+  import type { Snapshot } from '../services/wallet';
 
   let { pet, gift = undefined, language = 'en', startTab = undefined, close }: {
     pet?: { changed: (readThrough?: number) => void };
@@ -49,88 +50,26 @@
           case 'members': return raw('GET', `/community/members?q=${encodeURIComponent(request.term)}`);
           case 'buy': return raw('POST', '/me/shop/buy', { item: request.item, to: request.to });
           case 'wear': return raw('POST', '/me/shop/wear', { slot: request.slot, item: request.item });
-          case 'shop_order': return raw('POST', '/me/shop/orn', { items: request.items, to: request.to, from: request.from, seq: request.seq });
-          case 'shop_paid': return raw('POST', `/me/shop/orn/${request.id}`, {});
           default: throw 'This part of the shop is not available in this app.';
         }
       })();
       return answer as Results[R['kind']];
     },
     picture: async (name: string) => (await invoke('market_image', { name })) || '',
-    refreshAfterTip: () => { void refreshWallet(); },
   };
 
-  let wallet = $state<any>();
+  // The shop and an Orien are paid in Rays only, so neither is handed a wallet to pay from.
   const feed = new FeedState(client, new FeedMemory(), {
     message: () => {}, explorer: () => {},
-    tip: () => wallet,
   }, language);
   feed.say = display.format;
   setFeed(feed);
 
   provideMessages({
     enabled: () => !!pet, open: () => {}, mailbox: new Mailbox(),
-    wallet: () => ({
-      snapshot: { overview: wallet?.overview, payment: wallet?.state, walletName: wallet?.name, entries: [] },
-      payments: wallet?.payments,
-    }),
-    refreshWallet,
+    wallet: () => ({ snapshot: { overview: {}, entries: [] } as unknown as Snapshot }),
+    refreshWallet: () => undefined,
   });
-
-  // The old app's quote and send commands, in the shape ShopPay expects.
-  async function refreshWallet() {
-    try {
-      const o = await invoke('overview_now');
-      wallet = {
-        overview: o, owner: o.address,
-        name: t('Wallet'),
-        balance: o.balance,
-        biometric: o.biometric,
-        state: { most: o.most, approval: 'device', sequence: String(o.payments), blocked: null, pending: null },
-        payments: {
-          quote: async (amount: string) => invoke('quote', { amount }),
-          submit: async (owner: string, review: any) => {
-            const current = await invoke('overview_now');
-            if (disposed || current.address !== owner || String(current.payments) !== review.sequence || current.balance !== review.balance) {
-              throw t('Wallet details changed. Review again.');
-            }
-            let password: string | null = null;
-            if (wallet?.biometric) {
-              try { await invoke('biometric_unlock'); } catch { /* Ask below. */ }
-            }
-            if (disposed) throw 'locked';
-            let sent;
-            try { sent = await invoke('send_payment_at', { to: review.to, amount: review.amount, at: Number(review.sequence), password }); }
-            catch (e) {
-              if (String(e) !== 'password: needed') throw e;
-              password = await askPassword();
-              if (password === null || disposed) throw 'Payment cancelled.';
-              sent = await invoke('send_payment_at', { to: review.to, amount: review.amount, at: Number(review.sequence), password });
-            }
-            if (sent.earlier || sent.seq !== Number(review.sequence) || sent.to !== review.to || sent.amount_text !== review.amount) {
-              throw 'An earlier payment finished first. Check Activity before paying again.';
-            }
-            return { to: sent.to, amount: sent.amount_text, fee: sent.fee_text, reference: `${owner}/${sent.seq}` };
-          },
-        },
-      };
-    } catch { wallet = undefined; }
-  }
-
-  let asking = $state(false);
-  let password = $state('');
-  let answer: ((value: string | null) => void) | undefined;
-  function askPassword() {
-    password = '';
-    asking = true;
-    return new Promise<string | null>(resolve => { answer = resolve; });
-  }
-  function finishPassword(value: string | null) {
-    asking = false;
-    password = '';
-    answer?.(value);
-    answer = undefined;
-  }
 
   // Pet chat itself needs no Community board. Start the shop session only
   // when the wardrobe opens, and allow retrying a failed board request.
@@ -151,12 +90,10 @@
   };
 
   onMount(() => {
-    void refreshWallet();
     if (!pet) void feed.loadShop();
   });
   onDestroy(() => {
     disposed = true;
-    finishPassword(null);
     feed.dispose();
   });
 
@@ -176,19 +113,6 @@
   {/if}
   {#if feed.status}<div class="toast" role="status">{feed.status}</div>{/if}
   {#if feed.issue}<div class="toast issue" role="alert">{feed.issue}</div>{/if}
-  {#if asking}
-    <div class="ask-veil">
-      <form class="ask-card" onsubmit={(e) => { e.preventDefault(); finishPassword(password); }}>
-        <h2>{t('Wallet password')}</h2>
-        <p>Type your wallet password to pay for this order.</p>
-        <input type="password" autocomplete="current-password" bind:value={password} autofocus />
-        <div>
-          <button type="button" onclick={() => finishPassword(null)}>{t('Cancel')}</button>
-          <button class="primary" type="submit">Pay</button>
-        </div>
-      </form>
-    </div>
-  {/if}
 </div>
 
 <style>
@@ -226,12 +150,4 @@
   .v1-shop :global(.shop) { flex: 1; min-height: 0; }
   .toast { position: absolute; left: 16px; right: 16px; top: calc(52px + var(--safe-top, env(safe-area-inset-top))); z-index: 30; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 10px 30px #0006; }
   .toast.issue { color: var(--bad); }
-  .ask-veil { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; padding: 24px; background: #0008; }
-  .ask-card { width: min(360px, 100%); padding: 20px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
-  .ask-card h2 { margin: 0 0 8px; font-size: 19px; }
-  .ask-card p { margin: 0 0 16px; color: var(--dim); }
-  .ask-card input { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); color: var(--ink); font: inherit; }
-  .ask-card div { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
-  .ask-card button { min-height: 42px; padding: 0 16px; border: 1px solid var(--line); border-radius: 11px; background: none; color: var(--ink); font: inherit; }
-  .ask-card button.primary { background: var(--accent); color: var(--ground); border-color: transparent; }
 </style>

@@ -102,7 +102,7 @@
       <h3>{t('Spending')}</h3>
       <p>{t('You can spend Rays as soon as you earn them.')}</p>
       <p>{format('A super reaction uses {0} Rays and plays a burst everyone sees.', rays.super_price ?? SUPER_PRICE)}</p>
-      <p>{t('In the shop, click items to try them on together, then buy them with Rays or with ORN (1 ORN per Ray). You can also send them to someone as a gift.')}</p>
+      <p>{t('In the shop, click items to try them on together, then buy them with Rays. You can also send them to someone as a gift.')}</p>
     </section>
   {/if}
   {#each rows as entry, i (entry.type + entry.row.id)}

@@ -24,10 +24,10 @@
 //!
 //! Settled Rays are spent in the shop (shop.rs), on adopting and feeding
 //! an Orien (pets.rs) and on super reactions (supers.rs). They are never
-//! paid out in ORN: cashing out ended in December 2026. The Rays wallet (--rays-wallet)
-//! still takes ORN paid in the shop, pays back shop orders that couldn't be
-//! given, and finishes any payment owed from before (old cash outs and the
-//! X campaign's claims).
+//! paid out in ORN: cashing out ended in December 2026. The Rays wallet
+//! (--rays-wallet) still settles shop orders paid in ORN before the shop
+//! took Rays only, pays back what they couldn't give, and finishes any
+//! payment owed from before (old cash outs and the X campaign's claims).
 //!
 //! Amounts here are in hundredths of a Ray, so 0.25 and 0.5 stay whole.
 
@@ -762,7 +762,8 @@ impl Store {
 
     pub(crate) fn rays_sequences(&self) -> Result<std::collections::HashSet<u64>> {
         // The same wallet also finishes the former X campaign's claims, and
-        // pays back shop orders in ORN that couldn't be given.
+        // pays back ORN shop orders from before Rays only that couldn't be
+        // given.
         let mut query = self.db.prepare(
             "SELECT sequence FROM rays_payouts WHERE sequence IS NOT NULL
              UNION SELECT sequence FROM earn_claims WHERE sequence IS NOT NULL
@@ -989,8 +990,9 @@ pub fn watch(app: Arc<App>, payer: crate::earn::Payer) {
             if let Err(error) = round() {
                 eprintln!("rays: {error:#}");
             }
-            // The shop's ORN orders are paid into this wallet: give what
-            // they bought, and pay back what couldn't be given.
+            // ORN shop orders from before the shop took Rays only were paid
+            // into this wallet: give what they bought, and pay back what
+            // couldn't be given.
             let shop = || -> Result<()> {
                 crate::shop::settle(&app, &from)?;
                 crate::shop::refund_round(&app, &payer, &from)
