@@ -1061,6 +1061,8 @@ mod tests {
                 "bubble" => "bubble-",
                 "emblem" => "",
                 "effect" => "effect-",
+                "wheel" => "wheel-",
+                "envelope" => "envelope-",
                 outfit => {
                     assert!(OUTFIT.contains(&outfit));
                     outfit
