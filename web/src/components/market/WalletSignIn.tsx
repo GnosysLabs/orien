@@ -47,6 +47,30 @@ function wallets(client: Client) {
   return client.session.getAll().map(loginWallet).filter((w): w is Wallet => !!w)
 }
 
+// A remembered connection only helps while the wallet holding it still
+// answers. One that doesn't (another copy of the app, a wallet since removed,
+// an app that isn't running) is forgotten, so the sign-in pairs afresh with
+// the wallet in front of the person instead of waiting on a request that
+// nothing will ever show.
+async function answering(client: Client, saved: Wallet[]) {
+  const replies = await Promise.all(saved.map(async w => {
+    let timer = 0
+    try {
+      await Promise.race([
+        client.ping({ topic: w.topic }),
+        new Promise((_, fail) => { timer = window.setTimeout(fail, 6_000) }),
+      ])
+      return w
+    } catch {
+      void client.disconnect({ topic: w.topic, reason: { code: 6000, message: 'Wallet did not answer' } }).catch(() => {})
+      return undefined
+    } finally {
+      window.clearTimeout(timer)
+    }
+  }))
+  return replies.filter((w): w is Wallet => !!w)
+}
+
 function short(address: string) {
   return address.slice(0, 8) + '…' + address.slice(-6)
 }
@@ -97,12 +121,17 @@ export function WalletSignIn({ onDone, back }: { onDone: () => void; back: () =>
       if (location.origin !== SITE_URL) throw new MarketError('Open orien.network to sign in with your wallet.', 403)
       const client = await (opening ??= start().catch(e => { opening = undefined; throw e }))
       if (signal.aborted) return
-      const saved = attempt.fresh ? [] : wallets(client)
+      let saved = attempt.fresh ? [] : wallets(client).filter(w => !attempt.topic || w.topic === attempt.topic)
+      if (saved.length) {
+        setStatus('connecting')
+        saved = await answering(client, saved)
+        if (signal.aborted) return
+      }
       if (!attempt.topic && saved.length > 1) {
         setChoices(saved)
         return
       }
-      let selected = attempt.topic ? saved.find(w => w.topic === attempt.topic) : saved[0]
+      let selected: Wallet | undefined = saved[0]
       if (!selected) {
         const { renderSVG } = await import('uqr')
         if (signal.aborted) return
@@ -210,10 +239,14 @@ export function WalletSignIn({ onDone, back }: { onDone: () => void; back: () =>
           </div>
         </>
       ) : (
-        <div role="status" className="flex flex-col items-center gap-3 py-6 text-sm text-muted">
+        <div role="status" className="flex w-full flex-col items-center gap-3 py-6 text-sm text-muted">
           <LoaderCircle className="motion-safe:animate-spin text-pearl" aria-hidden />
           {labels[status]}
-          {wallet && <span>{short(wallet.address)}</span>}
+          {wallet && <span>Wallet {short(wallet.address)}</span>}
+          {/* Brings the wallet forward, so the request shows even if it was in the background. */}
+          {status === 'signing' && /Macintosh|iPhone|iPad|Android/.test(navigator.userAgent) && (
+            <a className={secondary} href="orienwallet://wc">Open ORIEN Wallet</a>
+          )}
         </div>
       )}
       {(wallet || choices.length > 0) && (error || status !== 'verifying') && (
