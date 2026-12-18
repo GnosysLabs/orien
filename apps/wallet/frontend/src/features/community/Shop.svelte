@@ -554,6 +554,13 @@
   {#if view === SENDING}
     <p class="note">{t('Bought once, yours to keep. Pick one when you send a message and it plays for everyone in the chat.')}</p>
   {/if}
+  {#if view !== OWNED && shop && !groups.length}
+    <!-- A Market older than this app doesn't sell this tab's items yet: say so, never a blank page. -->
+    <div class="empty" role="status">
+      <p>{t('Nothing here yet. These arrive with the next Orien Network update.')}</p>
+      {#if view !== 'All'}<button class="action tiny" onclick={() => go('All')}>{t('Browse the shop')}</button>{/if}
+    </div>
+  {/if}
   {#each view === OWNED ? [] : groups as group (group.slot + group.group)}
     <h3 class="head" data-sticky-header={phoneLayout ? '' : undefined}>
       <!-- Send effects name themselves: their group says it all. -->
@@ -826,8 +833,9 @@
   .tabs small, .ptabs small { font-size: 11.5px; color: var(--quiet); font-variant-numeric: tabular-nums; }
   .split { flex: none; width: 1px; margin-block: 12px; background: var(--divider); }
   .note, .empty { margin: 0; padding-block: 16px; font-size: 12.5px; color: var(--dim); line-height: 1.45; }
-  .note { margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); border-bottom: 1px solid var(--divider); }
-  .empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding-block: 28px; }
+  /* Flat, under a hairline that runs edge to edge (and never the 1.x phone page's rounded .note card). */
+  .note { margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); border: 0; border-bottom: 1px solid var(--divider); border-radius: 0; background: none; }
+  .empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding-block: 28px; padding-inline: 0; text-align: left; }
   .empty p { margin: 0; max-width: 420px; }
   .head { display: flex; align-items: baseline; justify-content: space-between; padding-block: 20px 9px; font-size: 12px; font-weight: 560;
     color: var(--quiet); border-bottom: 1px solid var(--divider); text-transform: none; }
@@ -929,7 +937,8 @@
      nothing is boxed. */
   .pshop { position: relative; display: flex; flex-direction: column; overflow: hidden; --gutter: 16px; --pad: 16px; background: var(--background); }
   .pshop .strip, .pshop .bal, .pshop .forrow, .pshop .askrow, .pshop .notice, .pshop .ptabs, .pshop .bar { padding-inline: var(--gutter); }
-  .strip { flex: none; display: flex; align-items: center; gap: 12px; padding-block: 10px; background: var(--panel); border-bottom: 1px solid var(--divider); }
+  /* One height for every preview (you, your Orien, stickers, skins), so the tabs never jump. */
+  .strip { flex: none; display: flex; align-items: center; gap: 12px; height: 89px; padding-block: 10px; background: var(--panel); border-bottom: 1px solid var(--divider); }
   .seat { flex: none; line-height: 0; padding: 4px; }
   /* Skins: the wheel and the envelope share the strip, a hairline between them. */
   .skins { flex: 1; min-width: 0; display: flex; align-items: stretch; align-self: stretch; margin-block: -10px; margin-left: calc(var(--gutter) * -1); }
@@ -944,7 +953,13 @@
   .strip .bubble { max-width: 100%; padding: 7px 12px; font-size: 13px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .strip .bubble:not(:global(.look-bubble)) { background: var(--selected); }
   .acts { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 0; }
-  .acts .link { min-height: 32px; padding-inline: 4px; font-size: 13px; }
+  /* Text buttons on a phone (Reset, Take all off, Done): plain words with room around them, never
+     the 1.x page's squeezed .link pill. */
+  .pshop .link { height: auto; min-height: 40px; padding: 0 10px; border: 0; border-radius: 10px; background: none;
+    color: var(--ink); font-size: 14px; font-weight: 500; white-space: nowrap; }
+  .pshop .acts .link { min-height: 36px; margin-right: -10px; color: var(--accent); font-weight: 600; }
+  /* Small bordered buttons (Next, Browse the shop, Try again): one size, real padding. */
+  .pshop .action:not(.primary) { min-height: 38px; padding: 0 16px; border-radius: 10px; font-size: 13.5px; font-weight: 550; white-space: nowrap; }
   .bal { flex: none; display: flex; align-items: center; gap: 0; padding-block: 8px; border-bottom: 1px solid var(--divider); }
   .bal .balance { flex: 1 1 auto; min-width: 0; gap: 9px; }
   .bal .balance strong { font-size: 16px; }
@@ -962,8 +977,11 @@
   .askrow .matches { top: 100%; left: 0; right: 0; width: auto; border-radius: 0; border-inline: 0; box-shadow: 0 10px 20px #0004; }
   .askrow .match { min-height: 48px; padding-inline: var(--gutter); font-size: 14px; }
   .pshop .notice { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding-block: 12px; font-size: 13px; color: var(--dim); border-bottom: 1px solid var(--divider); }
-  .ptabs { flex: none; gap: 20px; border-bottom: 1px solid var(--stroke); overflow-x: auto; scrollbar-width: none; background: var(--background); }
-  .ptabs button { min-height: 44px; padding: 0 2px; font-size: 14px; }
+  /* One compact row of chips that scrolls sideways, starting and ending on the gutter. */
+  .ptabs { flex: none; gap: 6px; padding-block: 8px; border-bottom: 1px solid var(--stroke); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; background: var(--background); }
+  .ptabs::after { width: calc(var(--gutter) - 6px); }
+  .ptabs button.ui-chip { min-height: 34px; min-width: 0; padding: 0 13px; border-radius: 999px; font-size: 13.5px; line-height: 1; white-space: nowrap; }
+  .ptabs .split { margin-block: 8px; margin-inline: 4px; }
   /* Wallet 1.x also styles any phone .scroll (side margins, its own padding, a rounded mask),
      so the shop's holder says so again with more weight. */
   .pshop .scroll { margin: 0; border-radius: 0; -webkit-mask: none; mask: none; padding: 0 var(--gutter) 24px; }
@@ -972,7 +990,9 @@
   .scroll .head { padding-block: 14px 8px; }
   .pshop .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .pshop .grid.whole { grid-template-columns: minmax(0, 1fr); }
-  .pshop .whole .cell .sample { height: 70px; }
+  /* All eight stickers in two rows of four: none cut off at the screen's edge. */
+  .pshop .whole .cell .sample { height: auto; padding-block: 2px 6px; }
+  .pshop .whole .cell .sample :global(.row) { display: grid; grid-template-columns: repeat(4, max-content); justify-content: space-between; row-gap: 8px; width: 100%; }
   .pshop .cell { min-height: 124px; padding: 12px 8px 11px var(--gutter); }
   .pshop .cell .sample { height: 58px; }
   .pshop .cell .sample:has(:global(.look-frame)) { height: 76px; padding-bottom: 4px; }
@@ -992,8 +1012,8 @@
   .grab { flex: none; width: 36px; height: 5px; margin: 8px auto 0; border-radius: 3px; background: var(--divider); }
   .sheet .title { flex: none; padding-block: 8px 4px; border-bottom: 1px solid var(--divider); gap: 4px; margin-inline: 0; padding-inline: var(--gutter); }
   .sheet .title h3 { font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
-  .sheet .title .link { min-height: 44px; padding-inline: 8px; font-size: 14px; }
-  .sheet .title .link.done { font-weight: 600; color: var(--accent); margin-right: -8px; }
+  .sheet .title .link { min-height: 44px; padding-inline: 10px; font-size: 14px; }
+  .sheet .title .link.done { font-weight: 600; color: var(--accent); margin-right: -10px; }
   .sbody { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(16px + var(--shop-safe, 0px)); }
   .sbody .checkout { padding-inline: var(--gutter); margin-inline: 0; }
   .sbody .primary { min-height: 48px; background: var(--accent); color: var(--background); border-color: transparent; }
