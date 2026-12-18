@@ -12,6 +12,8 @@ import type { ComponentProps } from 'svelte';
 import { packs } from '../preferences.svelte.ts';
 import V1Nexus from './V1Nexus.svelte';
 import V1Crew from './V1Crew.svelte';
+import V1CrewInvite from './V1CrewInvite.svelte';
+import { inviteCode } from '../features/crew/crew.ts';
 import V1World from './V1World.svelte';
 import V1Shop from './V1Shop.svelte';
 import Hosted from './Hosted.svelte';
@@ -97,7 +99,7 @@ export function openNexus(options: Omit<ComponentProps<typeof V1Nexus>, 'languag
   nexus = { host, app };
 }
 
-let crew: { host: HTMLElement; app: ReturnType<typeof mount> } | undefined;
+let crew: { host: HTMLElement; app: ReturnType<typeof mount> & { follow(link: CrewLink): void } } | undefined;
 export function closeCrew() {
   if (!crew) return;
   const { host, app } = crew;
@@ -105,15 +107,46 @@ export function closeCrew() {
   void unmount(app);
   host.remove();
 }
-/** The 2.0 Crew page: OrienV1.openCrew({ viewer, invoke, current, signIn, openChat }). */
+/** The 2.0 Crew page: OrienV1.openCrew({ viewer, invoke, current, signIn, openChat, link }).
+ *  With `link` (from crewLink) it opens on that crew's invite, or searches for
+ *  the crew; when Crew is already open, the link goes to the open page. */
 export function openCrew(options: Omit<ComponentProps<typeof V1Crew>, 'language' | 'close'>) {
-  if (crew || nexus || shop || village || portfolio) return;
+  if (crew) { if (options.link) crew.app.follow(options.link); return; }
+  if (nexus || shop || village || portfolio) return;
   const host = document.createElement('div');
   host.className = 'orien v1-addon-host v1-crew-host';
   host.setAttribute('data-no-i18n', '');
   document.body.appendChild(host);
-  const app = mount(V1Crew, { target: host, props: { ...options, language: language(), close: closeCrew } });
+  const app = mount(V1Crew, { target: host, props: { ...options, language: language(), close: closeCrew } }) as NonNullable<typeof crew>['app'];
   crew = { host, app };
+}
+
+export type CrewLink = { slug?: string; code?: string };
+/** The first orien.network/c/<slug>[?i=<code>] link in a message, if any:
+ *  its crew's slug and its 8-character invite code (upper case, as inviteCode gives). */
+export function crewLink(text: string): CrewLink | undefined {
+  const found = /\bhttps?:\/\/(?:www\.)?orien\.network\/c\/([a-z0-9-]*)\/?(?:\?([^\s#<>"']*))?/i.exec(text ?? '');
+  if (!found) return undefined;
+  const slug = found[1]?.toLowerCase() || undefined;
+  const query = /(?:^|&)i=([0-9a-f]{8})(?![0-9a-f])/i.exec(found[2] ?? '');
+  const code = query ? inviteCode('i=' + query[1]) : undefined;
+  if (!slug && !code) return undefined;
+  return { ...(slug ? { slug } : {}), ...(code ? { code } : {}) };
+}
+
+/** Desktop's crew invite card (Accept), for an invite link in a 1.x chat.
+ *  Returns the function that takes it away again. */
+export function mountCrewInvite(host: HTMLElement, opts: Omit<ComponentProps<typeof V1CrewInvite>, 'language'>): () => void {
+  host.classList.add('orien', 'v1-crew-invite-host');
+  host.setAttribute('data-no-i18n', '');
+  let app: ReturnType<typeof mount> | undefined;
+  try { app = mount(V1CrewInvite, { target: host, props: { ...opts, language: language() } }); }
+  catch (e) { console.warn('crew invite', e); }
+  return () => {
+    if (!app) return;
+    void unmount(app);
+    app = undefined;
+  };
 }
 
 let village: { host: HTMLElement; app: ReturnType<typeof mount> & { back(): void } } | undefined;

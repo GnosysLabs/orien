@@ -5398,6 +5398,18 @@
   .rays-sun .rays { transform-box: view-box; transform-origin: center; }
   .rays-week { width: 100%; text-align: left; color: var(--ink); font: inherit; cursor: pointer; }
   .rays-week small { display: block; color: var(--dim); font-size: 13px; margin-top: 3px; }
+  /* A crew's win in the group chat, and a crew invite's card under a message. */
+  .crew-win { display: flex; gap: 12px; align-items: center; width: min(340px, 100%); margin-top: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px;
+    background: linear-gradient(135deg, var(--surface), var(--ground)); color: var(--ink); font: inherit; text-align: left; }
+  button.crew-win { cursor: pointer; }
+  .crew-win > span:last-child { min-width: 0; }
+  .crew-win b { display: block; overflow-wrap: anywhere; }
+  .crew-win small { display: block; margin-top: 3px; color: var(--dim); font-size: 13px; }
+  .crew-win .crew-win-miners { color: #c9b8ff; overflow-wrap: anywhere; }
+  .crew-win-mark { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--crew); color: #fff; font-weight: 700; font-size: 17px; }
+  .crew-invite-slot:empty { display: none; }
+  .crew-invite-slot { width: min(340px, 100%); margin-top: 6px; }
+  .dm-msg > .crew-invite-slot { width: min(340px, 78%); margin-top: 4px; }
   .rays-chip .rays-odo { min-width: 2ch; }
   .rays-card .rays-unit { font-size: 15px; color: var(--dim); }
   @media (prefers-reduced-motion: reduce) { .rays-fill { animation: none; } .rays-shine { animation: none; color: #f9dda4; } }
@@ -8277,6 +8289,8 @@
     window.OrienV1?.closeCrew?.();
     window.OrienV1?.closeWorld?.();
     if (document.querySelector(".v1-addon-host .pet-host")) window.OrienV1?.closeShop();
+    // Crew invite cards in the chat: only while it shows.
+    if (id === "chat") queueMicrotask(() => crewInviteSweep($("ch-log"))); else if (crewHosts?.size) crewInviteSweep(null);
     if (phone && (id === "swaps" || id === "swap-waiting" || SWAP_POPS.includes(id))) return;
     const wasBack = backing;
     backing = false;
@@ -17386,6 +17400,7 @@
     }
     if (reactionRow && !emo.was?.isConnected) emoClose();
     hydrateLooks(box);
+    crewInviteSweep(box);
   }
   // Paints a list of posts again, keeping the pictures already showing: a
   // picture made anew (a GIF above all) shows blank until it has loaded
@@ -18366,7 +18381,7 @@
   // Voting, and opening a picture: from any post, wherever it shows.
   document.addEventListener("click", async (e) => {
     const link = e.target.closest("[data-post-url]");
-    if (link) { e.preventDefault(); e.stopPropagation(); invoke("open_post_link", { url: link.dataset.postUrl }).catch(() => {}); return; }
+    if (link) { e.preventDefault(); e.stopPropagation(); openLinkOrCrew(link.dataset.postUrl); return; }
     const big = e.target.closest("img[data-big]");
     if (big && big.src && !big.closest(".cm-attach")) { e.stopPropagation(); picOpen(big.src); return; }
     const v = e.target.closest("[data-vote]");
@@ -19672,14 +19687,19 @@
       },
     });
   }
-  function openCrew() {
+  // `link` ({slug?, code?}, from an orien.network/c/ link) opens straight
+  // to that crew or invite; it waits through a sign-in, as Crew does.
+  let crewAfterSignin = null;
+  function openCrew(link) {
     if (!handset || !window.OrienV1?.openCrew || !$("lock-veil").hidden) return;
-    const signIn = () => { signinReturn = "crew"; resetSignin(); show("board-signin"); };
+    // From a button's click, the event: just Crew.
+    link = link && typeof link === "object" && !(link instanceof Event) && (link.slug || link.code) ? { slug: link.slug, code: link.code } : undefined;
+    const signIn = () => { crewAfterSignin = link || null; signinReturn = "crew"; resetSignin(); show("board-signin"); };
     if (!board.me) return signIn();
     const viewer = board.me.id;
     const current = () => board.me?.id === viewer && $("lock-veil").hidden;
     feel("selection");
-    OrienV1.openCrew({ viewer, invoke, current, signIn,
+    OrienV1.openCrew({ viewer, invoke, current, signIn, link,
       openChat(group) {
         if (!current()) return;
         const id = Number(group && typeof group === "object" ? group.id : group);
@@ -19689,6 +19709,71 @@
         openGroup(id, "inbox");
       } });
   }
+  // An orien.network/c/ link in some words: {slug?, code?}. Phones only:
+  // a computer keeps its links in the browser.
+  function crewLinkIn(text) {
+    if (!handset || !text) return;
+    let link;
+    try { link = window.OrienV1?.crewLink?.(String(text)); } catch {}
+    return link && (link.slug || link.code) ? link : undefined;
+  }
+  // An invite (a crew link with its code) in a message: a card with Accept
+  // under it, for someone signed in, in place of the link's preview.
+  function crewInviteIn(text) {
+    if (!board.me || !window.OrienV1?.mountCrewInvite) return;
+    const link = crewLinkIn(text);
+    return link && link.code ? link : undefined;
+  }
+  // Where that card goes, outside the bubble as a photo is. Empty until
+  // crewInviteSweep puts the card in it.
+  const crewSlot = (link) => link ? `<div class="crew-invite-slot" data-crew-code="${esc(link.code)}"${link.slug ? ` data-crew-slug="${esc(link.slug)}"` : ""}></div>` : "";
+  // A link from a post or a message: a crew's opens Crew here on phones,
+  // any other the browser.
+  function openLinkOrCrew(url) {
+    const link = window.OrienV1?.openCrew && $("lock-veil").hidden ? crewLinkIn(url) : undefined;
+    if (link) { openCrew(link); return; }
+    invoke("open_post_link", { url }).catch(() => {});
+  }
+  // The invite cards showing in the chat, each with what takes it away.
+  // After each paint of the log: a card whose message was painted again
+  // (or is gone) is taken away, and each empty slot gets one. With no log
+  // (the chat closed), every card goes; showing the chat again puts them
+  // back.
+  var crewHosts = new Map();
+  function crewInviteSweep(box) {
+    if (!crewHosts) return;
+    const off = !box || $("chat").hidden;
+    for (const [slot, unmount] of crewHosts) {
+      if (!off && slot.isConnected) continue;
+      crewHosts.delete(slot);
+      try { if (typeof unmount === "function") unmount(); } catch {}
+      slot.replaceChildren();
+    }
+    if (off || !window.OrienV1?.mountCrewInvite) return;
+    for (const slot of box.querySelectorAll(".crew-invite-slot[data-crew-code]")) {
+      if (crewHosts.has(slot)) continue;
+      const code = slot.dataset.crewCode, slug = slot.dataset.crewSlug || undefined, viewer = board.me?.id;
+      const current = () => board.me?.id === viewer && $("lock-veil").hidden;
+      try { crewHosts.set(slot, OrienV1.mountCrewInvite(slot, { code, viewer, invoke, current, openCrew: () => openCrew({ slug, code }) })); } catch {}
+    }
+  }
+  // OrienBot's word that a crew met its recruiting goal, in the group chat:
+  // the crew, its Rays and its new miners. A public crew's opens in Crew.
+  const CREW_GOALS = { recruit: "Bring in new miners", together: "Mine together", clock: "Round the clock", full_house: "Full house", stake_hold: "Hold the stake", stake_spread: "Spread the stake", stake_more: "Stake more" };
+  function crewWinCard(c) {
+    if (!c || !c.name) return "";
+    const open = !!(c.slug && window.OrienV1?.openCrew);
+    const colour = /^#[0-9a-f]{3,8}$/i.test(c.colour || "") ? c.colour : "#8f7ad6";
+    const goal = CREW_GOALS[c.goal] || "";
+    const sub = [goal, c.rays ? `+${Number(c.rays)} Rays each` : ""].filter(Boolean).join(" · ");
+    const miners = (c.miners || []).filter(Boolean);
+    return `<${open ? `button class="crew-win" data-crew-open="${esc(c.slug)}"` : 'div class="crew-win"'}><span class="crew-win-mark" style="--crew:${colour}" aria-hidden="true">${esc(String(c.name).slice(0, 1).toUpperCase())}</span>
+      <span><b data-no-i18n>${esc(c.name)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}${miners.length ? `<small class="crew-win-miners" data-no-i18n>${miners.map((n) => "@" + esc(n)).join(" ")}</small>` : ""}</span></${open ? "button" : "div"}>`;
+  }
+  document.addEventListener("click", (e) => {
+    const card = e.target.closest("[data-crew-open]");
+    if (card) { e.stopPropagation(); openCrew({ slug: card.dataset.crewOpen }); }
+  }, true);
   function openVillage() {
     const signIn = () => { signinReturn = "village"; resetSignin(); show("board-signin"); };
     if (!board.me) return signIn();
@@ -20044,7 +20129,7 @@
   // A message with what the group chat gives one: the message it answers
   // quoted above, its reactions under it, and React and Reply beside it
   // (on a hover, or a long press on phones).
-  function dmRow(m, html, mine, plain) {
+  function dmRow(m, html, mine, plain, after = "") {
     const q = m.reply_to;
     const chips = (m.reactions || []).map((r) => `<button class="cm-chip${rmMine(r) ? " on" : ""}" data-dm-react="${m.id}" data-emoji="${esc(r.emoji)}"${reactWho(r)}><span>${esc(r.emoji)}</span><b>${r.count}</b></button>`).join("");
     const can = !(chat.conv && chat.conv.blocked) && m.kind !== "paid" && m.kind !== "deleted";
@@ -20059,7 +20144,7 @@
         ${deletable ? `<button class="bad" data-dm-del="${m.id}" title="${armed ? "Tap again to delete" : "Delete"}" aria-label="Delete">${armed ? "✓" : BIN_ICON}</button>` : ""}
       </div>` : "";
     const quote = q ? `<button class="rm-quote" data-dm-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc((!chat.orig.has(q.id) && dmTr(q.id)) || q.body || "")}</span></button>` : "";
-    return `<div class="dm-msg${mine ? " mine" : ""}${plain ? "" : " dm-card"}" data-dm="${m.id}">${quote}<div class="dm-line">${html}${tools}</div>${chips ? `<div class="rm-reacts">${chips}</div>` : ""}</div>`;
+    return `<div class="dm-msg${mine ? " mine" : ""}${plain ? "" : " dm-card"}" data-dm="${m.id}">${quote}<div class="dm-line">${html}${tools}</div>${after}${chips ? `<div class="rm-reacts">${chips}</div>` : ""}</div>`;
   }
   // toBottom: a conversation just opened, so start on its newest. Otherwise a
   // repaint (they typed, reacted, edited) keeps the reader where they are and
@@ -20094,7 +20179,7 @@
     let day = "";
     const blocks = [];
     for (const m of chat.messages.slice(chat.dmStart)) {
-      let html = "";
+      let html = "", after = "";
       const d = chatDay.format(m.created * 1000);
       if (d !== day) { blocks.push([`day:${d}`, `<div class="ch-day">${esc(d)}</div>`]); day = d; }
       const mine = m.sender === chat.me;
@@ -20127,13 +20212,16 @@
         html += `<div class="paycard paid-note"><div class="sub">${mine ? `You paid ${orn(m.amount)} ORN.` : `${other} says they paid ${orn(m.amount)} ORN. Check your wallet to be sure it arrived.`}</div></div>`;
       } else {
         // Its link plays or previews under the words, as in the Community.
-        const embed = cmYouTube(m.body) || cmLink(m);
+        // A crew invite's card, under the bubble, stands in for its preview.
+        const invite = m.kind !== "deleted" && crewInviteIn(m.body);
+        after = crewSlot(invite);
+        const embed = cmYouTube(m.body) || (invite ? "" : cmLink(m));
         const big = !embed && bigEmoji(m.body);
         const edited = m.edited ? `<span class="dm-edited">${esc(say("edited"))}</span>` : "";
         if (big) html += `<div class="dm-big e${big}${mine ? " mine" : ""}"><span class="dm-text">${esc(m.body.replace(/\s+/g, ""))}</span><time>${edited}${esc(at)}</time></div>`;
         else html += `<div class="bubble${mine ? " mine" : ""}${embed ? " embeds" : ""} ${skin.class}" style="${skin.style}">${skin.rain ? lookRain() : ""}<span class="dm-text">${cmLinked(dmBody(m))}</span>${embed}${trPill(m.id, m.body, chat.trPending.has(m.id), !!dmTr(m.id), !chat.orig.has(m.id), "data-dm-orig")}<time>${edited}${esc(at)}</time></div>`;
       }
-      blocks.push([`d:${m.id}`, dmRow(m, html, mine, plain)]);
+      blocks.push([`d:${m.id}`, dmRow(m, html, mine, plain, after)]);
     }
     if (!blocks.length) blocks.push(["empty", `<div class="empty">Say hello to ${other}.</div>`]);
     if (chat.typing && !c.blocked) blocks.push(["typing", `<div class="dm-typing">${esc(c.with_name)} is typing<i></i><i></i><i></i></div>`]);
@@ -20234,7 +20322,7 @@
       start = null;
     }
     function messageAt(target) {
-      if (target.closest("button, a, input, textarea, .report-box, .cm-video, [data-post-url]")) return;
+      if (target.closest("button, a, input, textarea, .report-box, .cm-video, [data-post-url], .crew-invite-slot")) return;
       return target.closest(".rm-msg, .dm-msg")?.querySelector(".rm-tools");
     }
     document.addEventListener("touchstart", cancelHold, { capture: true, passive: true });
@@ -21463,15 +21551,19 @@
     const chips = (m.reactions || []).map((r) => `<button class="cm-chip${rmMine(r) ? " on" : ""}" data-rm-react="${m.id}" data-emoji="${esc(r.emoji)}"${reactWho(r)}><span>${esc(r.emoji)}</span><b>${r.count}</b></button>`).join("");
     const armed = room.armed === m.id;
     const named = !!(room.you && (m.mentions || []).some((p) => p.id === room.you.id));
+    // A crew invite gets its card in place of the link's preview.
+    const invite = !m.envelope && !m.post_only && crewInviteIn(m.body);
+    // A crew's win, on phones: its card says it all, as the Rays week's does.
+    const win = handset && m.crew ? crewWinCard(m.crew) : "";
     return `<div class="rm-msg${cont ? " cont" : ""}${q ? " quoted" : ""}${named ? " named" : ""}" data-rm="${m.id}">
       ${q ? `<button class="rm-quote" data-rm-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc((!room.orig.has(q.id) && roomTr(q.id)) || q.body || "")}</span></button>` : ""}
       ${cont ? `<span class="rm-at">${esc(at)}</span>` : a.bot || a.pet ? `<span class="rm-face">${a.pet ? petFace(a.pet, 40, a.name) : BOT_FACE}</span>` : `<button class="rm-face" data-rm-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture, look, 40)}</button>`}
       <div class="rm-main">
         ${cont ? "" : `<div class="rm-head">${a.bot || a.pet ? `<span class="rm-name">${esc(a.name)}</span><span class="rm-badge bot">${a.pet ? "Orien" : "Bot"}</span>` : `<button class="rm-name" data-rm-who="${a.id || ""}">${lookName(a.name || "Someone", look)}</button>${lookEmblem(look, 14)}`}${a.bot || a.pet ? "" : badgeRow(a.badges, a.verified)}${a.moderator && !(a.badges || []).includes("moderator") ? '<span class="rm-badge mod">Moderator</span>' : ""}${a.banned ? '<span class="rm-badge">Banned</span>' : ""}<time>${esc(at)}</time></div>`}
-        ${m.body && !m.envelope && !m.wheel && !m.rays && !m.post_only ? `<div class="rm-body${big ? ` big e${big}` : ""} ${skin.class}" style="${skin.style}">${skin.rain ? lookRain() : ""}${roomRich(roomBody(m), m.mentions)}${m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : ""}</div>` : ""}
-        ${m.body && !m.envelope && !m.wheel && !m.rays && !m.post_only ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
-        ${m.envelope ? "" : cmYouTube(m.body)}${cmMedia({ pictures: roomPics(m), gif: m.gif, link: m.link })}
-        ${envCard(m.envelope)}${whCard(m.wheel)}${m.rays ? ryWeekCard(m.rays) : ""}${m.post ? rmPostCard(m.post) : ""}
+        ${m.body && !m.envelope && !m.wheel && !m.rays && !win && !m.post_only ? `<div class="rm-body${big ? ` big e${big}` : ""} ${skin.class}" style="${skin.style}">${skin.rain ? lookRain() : ""}${roomRich(roomBody(m), m.mentions)}${m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : ""}</div>` : ""}
+        ${m.body && !m.envelope && !m.wheel && !m.rays && !win && !m.post_only ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
+        ${m.envelope ? "" : cmYouTube(m.body)}${cmMedia({ pictures: roomPics(m), gif: m.gif, link: invite ? null : m.link })}${crewSlot(invite)}
+        ${envCard(m.envelope)}${whCard(m.wheel)}${m.rays ? ryWeekCard(m.rays) : ""}${win}${m.post ? rmPostCard(m.post) : ""}
         ${chips ? `<div class="rm-reacts">${chips}</div>` : ""}
       </div>
       <div class="rm-tools">
@@ -21512,7 +21604,7 @@
   function roomPaint(toBottom, keepPlace) {
     if (!chat.room) return;
     const query = chatQuery();
-    const key = JSON.stringify([query, room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.author && m.author.pet, m.mentions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look, m.link && m.link.url, envKey(m.envelope), m.edited]), (room.typing || []).map((p) => p.name), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], !!room.botWait, roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn]);
+    const key = JSON.stringify([query, room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.author && m.author.pet, m.mentions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look, m.link && m.link.url, envKey(m.envelope), m.edited, !!m.crew]), (room.typing || []).map((p) => p.name), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], !!room.botWait, roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn]);
     roomTranslate();
     envBar();
     if (key === room.key && !toBottom) return;
@@ -22561,7 +22653,7 @@
     const big = m.kind === "text" && bigEmoji(m.body);
     const edited = m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : "";
     const body = gone ? `<div class="rm-body gone">${esc(say("This message was deleted"))}</div>`
-      : m.kind === "text" ? `<div class="rm-body${big ? ` big e${big}` : ""}${big ? "" : ` ${skin.class}`}" style="${big ? "" : skin.style}">${big || !skin.rain ? "" : lookRain()}${cmLinked(m.body)}${edited}</div>${cmYouTube(m.body)}`
+      : m.kind === "text" ? `<div class="rm-body${big ? ` big e${big}` : ""}${big ? "" : ` ${skin.class}`}" style="${big ? "" : skin.style}">${big || !skin.rain ? "" : lookRain()}${cmLinked(m.body)}${edited}</div>${cmYouTube(m.body)}${crewSlot(crewInviteIn(m.body))}`
       : m.kind === "photo" ? cmMedia({ pictures: m.pictures || [] })
       : m.kind === "gif" && m.gif && fromKlipy(m.gif.url) ? cmMedia({ gif: m.gif }) : `<div class="rm-body">${esc(m.body || "")}</div>`;
     return `<div class="rm-msg${cont ? " cont" : ""}${q ? " quoted" : ""}" data-g="${m.id}">
@@ -23635,7 +23727,8 @@
           if (handset) { await home(); if (board.me && !$("home").hidden) openVillage(); }
           else { await openInbox(); if (board.me && !$("inbox").hidden) openVillage(); } return; }
         if (signinReturn === "crew") { signinReturn = "swaps"; await loadBoard();
-          await home(); if (board.me && !$("home").hidden) openCrew(); return; }
+          const link = crewAfterSignin; crewAfterSignin = null;
+          await home(); if (board.me && !$("home").hidden) openCrew(link); return; }
         if (signinReturn === "messages") { signinReturn = "swaps"; await loadBoard(); openInbox(); return; }
         if (signinReturn === "message-person") { signinReturn = "swaps"; await loadBoard(); const m = messageAfterSignin; messageAfterSignin = null; if (m) messagePerson(m.person, m.from); else openInbox(); return; }
         if (signinReturn === "listing") { signinReturn = "swaps"; await loadBoard(); if (market.listing) openListing(market.listing.id, market.from); return; }
