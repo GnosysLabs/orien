@@ -163,7 +163,7 @@
   </div>
 {:else}
 {#snippet corner()}<div class="bar"><button class="icon" disabled={busy} aria-label={t('Close')} onclick={close}><X size={16}/></button></div>{/snippet}
-<Modal title={heading} subtitle={detail} {close} {busy} bare={envelope} size={panel.kind === 'wheel' ? 'xl' : 'md'} label={t(envelope ? 'Red envelope' : 'Messages')} header={envelope ? corner : undefined} bind:frame={frame}>
+<Modal title={heading} subtitle={detail} {close} {busy} bare={envelope} size={panel.kind === 'wheel' ? 'xl' : envelope ? 'fit' : 'md'} label={t(envelope ? 'Red envelope' : 'Messages')} header={envelope ? corner : undefined} bind:frame={frame}>
   <div class="content" class:envelope>
     {#if busy && !envelope}<small role="status">{t('Loading…')}</small>{/if}
     {#if issue && !envelope}<p class="alert" role="alert">{issue}</p>{/if}
