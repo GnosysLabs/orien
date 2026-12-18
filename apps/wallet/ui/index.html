@@ -19856,7 +19856,10 @@
   // because Messages paints them.
   const GROUP_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-1a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2v1"/><path d="M19 10h1a2 2 0 0 1 2 2v1"/><path d="M5 10H4a2 2 0 0 0-2 2v1"/><circle cx="12" cy="11" r="3"/><circle cx="18" cy="4" r="2"/><circle cx="6" cy="4" r="2"/></svg>';
   const grp = { list: [], off: false, data: null, older: [], olderMore: false, loadingOlder: false, key: "", armed: null, typing: [],
-    panel: null, picked: [], found: [], ask: 0, timer: 0, leaveArmed: false, memberArmed: null, busy: false };
+    panel: null, picked: [], found: [], ask: 0, timer: 0, leaveArmed: false, memberArmed: null, busy: false,
+    // Messages in the reader's language, as in the group chat: by language,
+    // then message id and when it was last edited, so an edit is asked again.
+    tr: {}, trTried: {}, trPending: new Set(), orig: new Set(), trBusy: false, trv: 0 };
   const grpLast = (m) => !m ? "" : m.kind === "gif" ? "Sent a GIF" : m.kind === "photo" ? "Sent a photo" : m.kind === "deleted" ? "This message was deleted" : m.body || "";
   function paintInbox() {
     const signedIn = !!syncInboxOwner();
@@ -20434,7 +20437,7 @@
       const currentText = () => {
         const messages = chat.room ? room.msgs : chat.grp ? grpMsgs() : chat.messages;
         const message = messages.find(m => m.id === id);
-        return message && (chat.room ? roomBody(message) : chat.grp ? message.body : dmBody(message));
+        return message && (chat.room ? roomBody(message) : chat.grp ? grpBody(message) : dmBody(message));
       };
       if (currentText() && row.querySelector(".rm-body, .dm-text")) {
         const copy = document.createElement("button");
@@ -20838,6 +20841,7 @@
   }
   function translateRepaint() {
     if (chat.room) { room.key = ""; roomPaint(false); }
+    else if (chat.grp) grpPaint(false);
     else if (chat.id && chat.conv && !chat.ai) dmRepaint(chat.id);
     cmRepaintAll();
     if (annOpen()) annPaint(false);
@@ -22958,6 +22962,28 @@
     finally { grp.loadingOlder = false; }
   }
   $("ch-log").addEventListener("scroll", () => { if (chat.grp && !chatQuery() && $("ch-log").scrollTop < 300) grpOlder(); }, { passive: true });
+  const grpTrKey = (m) => `${m.id}:${m.edited || 0}`;
+  const grpTr = (m) => { const t = translateOn && m.kind === "text" && (grp.tr[roomLang()] || {})[grpTrKey(m)]; return typeof t === "string" ? t : null; };
+  const grpBody = (m) => (!grp.orig.has(m.id) && grpTr(m)) || m.body;
+  // Each group (crews too) in the reader's language: the newest messages
+  // on screen first, each asked once, the original a tap away.
+  async function grpTranslate() {
+    const id = chat.grp, lang = roomLang();
+    if (!id || grp.trBusy || !translateOn || !board.me) return;
+    translateSync();
+    const kept = grp.tr[lang] || (grp.tr[lang] = {}), tried = grp.trTried[lang] || (grp.trTried[lang] = {});
+    const want = grpMsgs().filter((m) => m.kind === "text" && m.body && !(grpTrKey(m) in kept) && !(Date.now() - (tried[grpTrKey(m)] || 0) < 60000)).reverse().slice(0, 25);
+    if (!want.length) return;
+    grp.trBusy = true;
+    for (const m of want) { tried[grpTrKey(m)] = Date.now(); grp.trPending.add(m.id); }
+    grpPaint(false);
+    try {
+      const a = await mk("POST", `/groups/${id}/translate`, { lang, ids: want.map((m) => m.id) });
+      const got = a.translations || {};
+      for (const m of want) if (String(m.id) in got) kept[grpTrKey(m)] = got[m.id];
+    } catch {} finally { grp.trBusy = false; grp.trv++; for (const m of want) grp.trPending.delete(m.id); }
+    if (chat.grp === id) grpPaint(false);
+  }
   function grpMsg(m, prev) {
     const a = m.author || {};
     const look = lookFor(a);
@@ -22971,7 +22997,7 @@
     const big = m.kind === "text" && bigEmoji(m.body);
     const edited = m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : "";
     const body = gone ? `<div class="rm-body gone">${esc(say("This message was deleted"))}</div>`
-      : m.kind === "text" ? `<div class="rm-body${big ? ` big e${big}` : ""}${big ? "" : ` ${skin.class}`}" style="${big ? "" : skin.style}">${big || !skin.rain ? "" : lookRain()}${cmLinked(m.body)}${edited}</div>${cmYouTube(m.body)}${crewSlot(crewInviteIn(m.body))}`
+      : m.kind === "text" ? `<div class="rm-body${big ? ` big e${big}` : ""}${big ? "" : ` ${skin.class}`}" style="${big ? "" : skin.style}">${big || !skin.rain ? "" : lookRain()}${cmLinked(grpBody(m))}${edited}</div>${big ? "" : trPill(m.id, m.body, grp.trPending.has(m.id), !!grpTr(m), !grp.orig.has(m.id), "data-g-orig")}${cmYouTube(m.body)}${crewSlot(crewInviteIn(m.body))}`
       : m.kind === "photo" ? cmMedia({ pictures: m.pictures || [] })
       : m.kind === "gif" && m.gif && fromKlipy(m.gif.url) ? cmMedia({ gif: m.gif }) : `<div class="rm-body">${esc(m.body || "")}</div>`;
     return `<div class="rm-msg${cont ? " cont" : ""}${q ? " quoted" : ""}" data-g="${m.id}">
@@ -22995,7 +23021,8 @@
     if (!chat.grp || !a) return;
     const query = chatQuery();
     const msgs = chatResults(grpMsgs(), query, grp.olderMore);
-    const key = JSON.stringify([query, msgs.map((m) => [m.id, m.kind, m.body, m.edited, m.reactions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look]), grp.typing.map((p) => p.name), grp.armed, a.group.admin, grp.olderMore]);
+    const key = JSON.stringify([query, msgs.map((m) => [m.id, m.kind, m.body, m.edited, m.reactions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look]), grp.typing.map((p) => p.name), grp.armed, a.group.admin, grp.olderMore,
+      translateOn, roomLang(), grp.trv, [...grp.trPending], [...grp.orig]]);
     if (key === grp.key && !toBottom) return;
     grp.key = key;
     const log = $("ch-log");
@@ -23020,8 +23047,16 @@
     hydrateLooks(log);
     positionChatLog(log, atBottom ? log.scrollHeight : null);
     if (!$("inbox").hidden) paintInbox();
+    grpTranslate();
   }
   async function grpClick(e, row = e.target.closest(".rm-msg")) {
+    const orig = e.target.closest("[data-g-orig]");
+    if (orig) {
+      const id = Number(orig.dataset.gOrig);
+      if (grp.orig.has(id)) grp.orig.delete(id); else grp.orig.add(id);
+      grpPaint(false);
+      return;
+    }
     const t = e.target.closest("[data-g-who],[data-g-jump],[data-g-pick],[data-g-react],[data-g-reply],[data-g-edit],[data-g-del]");
     if (!t) return;
     const group = chat.grp, base = `/groups/${group}/messages`;
