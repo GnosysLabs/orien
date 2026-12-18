@@ -14,10 +14,9 @@
 //! Crews (crews.rs) give Rays too, for weekly goals met and new miners
 //! brought in, outside the daily caps and with a weekly cap of their own.
 //!
-//! Rays are written down as they happen and stay pending for 3 days (the
-//! hold). Then each is settled: a Ray whose post, reply, reaction, repost
-//! or follow is gone by then is dropped, and the rest is added to the
-//! person's balance. Each Sunday at 00:00 UTC OrienBot tells the group chat
+//! Each new reward and its spendable balance update are one atomic insert.
+//! A removed action cannot earn again. On upgrade, pending rewards are
+//! checked once before release. Each Sunday at 00:00 UTC OrienBot tells the group chat
 //! how the week went.
 //!
 //! Settled Rays are spent in the shop (shop.rs) and on adopting and feeding
@@ -56,8 +55,6 @@ pub const PAIR_CAP: i64 = 3 * RAY;
 /// Posts and replies of your own that earn, in a UTC day.
 pub const POSTS_A_DAY: i64 = 3;
 pub const REPLIES_A_DAY: i64 = 10;
-/// How long a Ray stays pending before it can be spent.
-pub const HOLD: u64 = 3 * DAY;
 /// What phone apps from before cash outs ended still read as the payout
 /// minimum. Nothing is paid out.
 const OLD_PAYOUT_MIN: i64 = 50 * RAY;
@@ -200,6 +197,15 @@ impl Store {
                  carry INTEGER NOT NULL DEFAULT 0,
                  total INTEGER NOT NULL DEFAULT 0
              );
+             -- Credit only newly inserted events. Duplicate actions ignored by
+             -- the unique constraint never fire this trigger. This also works
+             -- inside a transaction owned by the action granting the reward.
+             CREATE TRIGGER IF NOT EXISTS credit_new_rays AFTER INSERT ON rays_events
+             WHEN NEW.status = 'settled'
+             BEGIN
+                 INSERT INTO rays_balances (account, carry, total) VALUES (NEW.account, NEW.amount, NEW.amount)
+                 ON CONFLICT(account) DO UPDATE SET carry = carry + NEW.amount, total = total + NEW.amount;
+             END;
              CREATE TABLE IF NOT EXISTS rays_payouts (
                  id INTEGER PRIMARY KEY,
                  account INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
@@ -305,7 +311,7 @@ impl Store {
             return Ok(0);
         }
         self.db.execute(
-            "INSERT OR IGNORE INTO rays_events (account, giver, kind, target, amount, day, week, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            "INSERT OR IGNORE INTO rays_events (account, giver, kind, target, amount, day, week, at, status) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'settled')",
             params![account, giver, kind.name(), target, amount, day, week_of(at), at],
         )?;
         // The first Ray of the day may finish a seven-day streak.
@@ -324,7 +330,7 @@ impl Store {
             return Ok(0);
         }
         let added = self.db.execute(
-            "INSERT OR IGNORE INTO rays_events (account, giver, kind, target, amount, day, week, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            "INSERT OR IGNORE INTO rays_events (account, giver, kind, target, amount, day, week, at, status) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'settled')",
             params![account, giver, kind.name(), target, amount, at / DAY, week_of(at), at],
         )?;
         Ok(if added == 1 { amount } else { 0 })
@@ -346,7 +352,7 @@ impl Store {
         )?;
         if !recent {
             self.db.execute(
-                "INSERT OR IGNORE INTO rays_events (account, giver, kind, target, amount, day, week, at) VALUES (?1, ?1, 'streak', ?2, ?3, ?2, ?4, ?5)",
+                "INSERT OR IGNORE INTO rays_events (account, giver, kind, target, amount, day, week, at, status) VALUES (?1, ?1, 'streak', ?2, ?3, ?2, ?4, ?5, 'settled')",
                 params![account, day as i64, Kind::Streak.amount(), week_of(at), at],
             )?;
         }
@@ -497,16 +503,13 @@ impl Store {
         })
     }
 
-    /// Settles every pending Ray past the hold: one whose post, reply,
-    /// follow or reaction is gone by then is dropped, the rest join the
-    /// balance. Then writes down each week that has ended, once, for
-    /// OrienBot's weekly message, and gives those weeks.
-    pub fn rays_settle(&self, at: u64) -> Result<Vec<i64>> {
-        let ripe = at.saturating_sub(HOLD) as i64;
+    /// Old versions recorded uncredited rewards. Check those once, after
+    /// the social tables exist, before the first balance can be read.
+    pub(crate) fn release_pending_rays(&self) -> Result<()> {
         let tx = self.db.unchecked_transaction()?;
         let pending: Vec<(i64, i64, i64, String, i64, i64)> = tx
-            .prepare("SELECT id, account, giver, kind, target, amount FROM rays_events WHERE status = 'pending' AND at <= ?1")?
-            .query_map([ripe], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?
+            .prepare("SELECT id, account, giver, kind, target, amount FROM rays_events WHERE status = 'pending'")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?
             .collect::<rusqlite::Result<_>>()?;
         let mut earned: std::collections::BTreeMap<i64, i64> = Default::default();
         for (id, account, giver, kind, target, amount) in pending {
@@ -531,8 +534,13 @@ impl Store {
                 params![account, amount],
             )?;
         }
-        // Each ended week once, for the weekly message. Rays still on hold
-        // count; ones already dropped don't. Nothing is paid here.
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Record each finished week once for the group announcement.
+    pub fn rays_settle(&self, at: u64) -> Result<Vec<i64>> {
+        let tx = self.db.unchecked_transaction()?;
         let weeks: Vec<i64> = tx
             .prepare("SELECT DISTINCT week FROM rays_events WHERE week < ?1 AND week NOT IN (SELECT week FROM rays_weeks) ORDER BY week")?
             .query_map([week_of(at)], |r| r.get(0))?
@@ -695,8 +703,6 @@ impl Store {
             })?
             .collect::<rusqlite::Result<_>>()?;
         let owed = carry + pending;
-        // When the oldest Rays still on hold settle.
-        let oldest: Option<i64> = self.db.query_row("SELECT MIN(at) FROM rays_events WHERE account = ?1 AND status = 'pending'", [account], |r| r.get(0))?;
         let reason = self.rays_why_not(account)?;
         let shop = self.shop_activity(account)?;
         let pets = self.pet_rays_activity(account)?;
@@ -717,8 +723,8 @@ impl Store {
             "payout_min": rays(OLD_PAYOUT_MIN),
             "estimate": if owed >= OLD_PAYOUT_MIN { orn((owed / RAY * RAY) as u64 * UNITS_PER_HUNDREDTH) } else { "0".into() },
             "next_payout": week_start(week + 1),
-            "settles": oldest.map(|t| t as u64 + HOLD),
-            "hold_days": HOLD / DAY,
+            "settles": null,
+            "hold_days": 0,
             // Rays the shop takes: settled ones.
             "spendable": rays(carry),
             "events": events,
@@ -762,11 +768,11 @@ impl Store {
     /// For the dashboard.
     fn rays_board(&self, at: u64) -> Result<Value> {
         let week = week_of(at);
-        let pending = self.rays_sum("SELECT SUM(amount) FROM rays_events WHERE week = ?1 AND status = 'pending'", [week])?;
-        let earners = self.rays_sum("SELECT COUNT(DISTINCT account) FROM rays_events WHERE week = ?1 AND status = 'pending'", [week])?;
+        let earned = self.rays_sum("SELECT SUM(amount) FROM rays_events WHERE week = ?1 AND status = 'settled'", [week])?;
+        let earners = self.rays_sum("SELECT COUNT(DISTINCT account) FROM rays_events WHERE week = ?1 AND status = 'settled'", [week])?;
         let mut top = self.db.prepare(
             "SELECT a.name, SUM(e.amount) AS got FROM rays_events e JOIN accounts a ON a.id = e.account
-             WHERE e.week = ?1 AND e.status = 'pending' GROUP BY e.account ORDER BY got DESC LIMIT 20",
+             WHERE e.week = ?1 AND e.status = 'settled' GROUP BY e.account ORDER BY got DESC LIMIT 20",
         )?;
         let top: Vec<Value> = top
             .query_map([week], |r| Ok(json!({ "name": r.get::<_, String>(0)?, "rays": rays(r.get(1)?) })))?
@@ -790,7 +796,8 @@ impl Store {
         Ok(json!({
             "week": week,
             "week_ends": week_start(week + 1),
-            "pending": rays(pending),
+            "earned": rays(earned),
+            "pending": 0,
             "earners": earners,
             "top": top,
             "weeks": weeks,
@@ -1164,23 +1171,18 @@ mod tests {
         let maya = ids[0];
         // Her own post is real and stays.
         store.add_post(maya, "A post that stays up all week", None).unwrap();
-        // Reposts of posts that don't exist drop at settling.
-        let mut target = 1_000_000;
-        for day in 0..3u64 {
-            for giver in &ids[1..] {
-                store.rays_note(Kind::GotRepost, maya, *giver, target, at + day * DAY).unwrap();
-                target += 1;
-            }
-        }
-        let reposts: i64 = store.rays_sum("SELECT COUNT(*) FROM rays_events WHERE kind = 'got_repost'", []).unwrap();
-        assert!(reposts > 0);
+        // Unreleased events from the old server still get their final check.
+        store.db.execute(
+            "INSERT INTO rays_events (account, giver, kind, target, amount, day, week, at, status)
+             VALUES (?1, ?2, 'got_repost', 1000000, 300, ?3, ?4, ?5, 'pending')",
+            params![maya, ids[1], at / DAY, week_of(at), at],
+        ).unwrap();
+        store.release_pending_rays().unwrap();
         let week = week_of(at);
-        // Settle once the hold is over for everything in the week, her own
-        // post too (it is written at the real time, maybe late in the week).
-        let after = week_start(week + 1) + HOLD + 60;
+        let after = week_start(week + 1) + 60;
         assert_eq!(store.rays_settle(after).unwrap(), vec![week]);
         let dropped: i64 = store.rays_sum("SELECT COUNT(*) FROM rays_events WHERE status = 'dropped' AND reason = 'post removed'", []).unwrap();
-        assert_eq!(dropped, reposts);
+        assert_eq!(dropped, 1);
         let status = store.rays_status(maya, after, true).unwrap();
         assert_eq!(status["pending"], 0.0);
         assert_eq!(status["balance"], 1.0);
@@ -1198,9 +1200,11 @@ mod tests {
             .db
             .execute(
                 "INSERT INTO rays_events (account, giver, kind, target, amount, day, week, at, status) VALUES (?1, ?1, 'streak', 1, 500, 1, ?2, ?3, 'pending')",
-                params![maya, week_of(at) - 1, (at - HOLD - 60) as i64],
+                params![maya, week_of(at) - 1, (at - 60) as i64],
             )
             .unwrap();
+        store.release_pending_rays().unwrap();
+        store.release_pending_rays().unwrap();
         let weeks = store.rays_settle(at).unwrap();
         assert_eq!(weeks.len(), 1);
         assert!(store.rays_unpaid().unwrap().is_empty(), "no automatic payout");
@@ -1240,20 +1244,22 @@ mod tests {
     }
 
     #[test]
-    fn rays_stay_on_hold_for_three_days() {
+    fn rays_are_immediately_spendable_once_even_if_a_follow_is_reversed() {
         let store = Store::in_memory().unwrap();
         let [maya, sam] = people(&store, &["maya", "sam"])[..] else { panic!() };
         let at = now();
         store.db.execute("INSERT INTO follows (follower, followed, at) VALUES (?1, ?2, ?3)", params![sam, maya, at as i64]).unwrap();
         store.rays_note(Kind::GotFollow, maya, sam, 0, at).unwrap();
-        store.rays_settle(at + HOLD - 60).unwrap();
-        let status = store.rays_status(maya, at + HOLD - 60, true).unwrap();
-        assert_eq!(status["pending"], 1.0);
-        assert_eq!(status["spendable"], 0.0);
-        assert_eq!(status["settles"], at + HOLD);
-        store.rays_settle(at + HOLD).unwrap();
-        let status = store.rays_status(maya, at + HOLD, true).unwrap();
-        assert_eq!((status["pending"].as_f64(), status["balance"].as_f64()), (Some(0.0), Some(1.0)));
+        let status = store.rays_status(maya, at, true).unwrap();
+        assert_eq!(status["hold_days"], 0);
+        assert_eq!(status["spendable"], 1.0);
+        store.db.execute("DELETE FROM follows WHERE follower=?1 AND followed=?2", params![sam, maya]).unwrap();
+        assert_eq!(store.rays_note(Kind::GotFollow, maya, sam, 0, at).unwrap(), 0);
+        store.release_pending_rays().unwrap();
+        let status = store.rays_status(maya, at, true).unwrap();
+        assert_eq!(status["pending"], 0.0);
+        assert_eq!(status["balance"], 1.0);
+        assert_eq!(store.rays_board(at).unwrap()["earned"], 1.0);
         assert!(status["settles"].is_null());
     }
 

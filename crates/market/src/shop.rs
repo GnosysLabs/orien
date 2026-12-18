@@ -9,7 +9,7 @@
 //! else; the receiver can wear it or not. Rays never move between people:
 //! only items do, and items can't be cashed out.
 //!
-//! A purchase takes settled Rays only (past the 3-day hold, see rays.rs),
+//! A purchase takes settled Rays only,
 //! so faked activity that gets deleted is dropped before it can buy
 //! anything. Rays go only here and to an Orien's adoption and food
 //! (pets.rs): they are never paid in ORN.
@@ -1137,20 +1137,12 @@ mod tests {
     }
 
     #[test]
-    fn rays_on_hold_cant_buy_until_they_settle() {
+    fn earned_rays_can_buy_immediately() {
         let store = Store::in_memory().unwrap();
         let maya = signed_up(&store, "maya");
         let at = now();
-        store
-            .db
-            .execute(
-                "INSERT INTO rays_events (account, giver, kind, target, amount, day, week, at, status) VALUES (?1, ?1, 'streak', 1, 6000, 1, 1, ?2, 'pending')",
-                params![maya, at as i64],
-            )
-            .unwrap();
-        assert_eq!(store.shop(maya).unwrap()["on_hold"], 60.0);
-        assert!(store.shop_buy(maya, "name-ember", None, at).unwrap_err().to_string().contains("60 more settled Rays"));
-        store.rays_settle(at + crate::rays::HOLD).unwrap();
+        store.rays_grant(crate::rays::Kind::CrewGoal, maya, maya, 1, 6000, at).unwrap();
+        assert_eq!(store.shop(maya).unwrap()["on_hold"], 0.0);
         store.shop_buy(maya, "name-ember", None, at).unwrap();
         assert_eq!(store.shop(maya).unwrap()["balance"], 0.0);
     }

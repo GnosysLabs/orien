@@ -379,6 +379,7 @@ impl Store {
         store.create_app_payment_tables()?;
         store.create_badge_table()?;
         store.allow_direct_conversations()?;
+        store.release_pending_rays()?;
         // Names are unique whatever their case.
         store.db.execute("CREATE UNIQUE INDEX IF NOT EXISTS accounts_name ON accounts (lower(name))", [])?;
         Ok(store)

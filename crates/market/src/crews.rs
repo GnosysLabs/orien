@@ -1,6 +1,6 @@
 //! Crews share seven weekly mining and staking goals. The week starts Monday
 //! at 00:00 UTC. Only active members who joined by completion earn Rays.
-//! Invite and goal grants share a 700 Ray cap and the usual three-day hold.
+//! Invite and goal grants share a 700 Ray cap.
 //! See weekly.rs for participation, milestones and final settlement.
 mod weekly;
 
@@ -957,7 +957,7 @@ impl Store {
         }
         let (name, group): (String, Option<i64>) = self.db.query_row("SELECT name, grp FROM crews WHERE id = ?1", [crew], |r| Ok((r.get(0)?, r.get(1)?)))?;
         if let Some(group) = group {
-            self.crew_group_say(group, &format!("🏆 Goal met: {}. Up to {} Rays for eligible members after the 3-day hold", goal.title(), goal.rays() / RAY))?;
+            self.crew_group_say(group, &format!("🏆 Goal met: {}. Up to {} Rays for eligible members", goal.title(), goal.rays() / RAY))?;
         }
         // Recruiting wins are told in the group chat, for everyone to see.
         if goal == Goal::WelcomeThree {
@@ -1522,7 +1522,7 @@ mod tests {
     }
 
     fn rays_of(store: &Store, account: i64) -> f64 {
-        store.rays_status(account, NOW, true).unwrap()["pending"].as_f64().unwrap()
+        store.rays_status(account, NOW, true).unwrap()["spendable"].as_f64().unwrap()
     }
 
     #[test]
@@ -1638,7 +1638,7 @@ mod tests {
         // The tiny miner mines properly for 10 more hours.
         store.track_crew_mining(&mined(joined + 20 * HOUR, 10, &[(104, 1_000), (1, 1_000)]), NOW).unwrap();
         let page = store.crew_page(maya, "", NOW).unwrap();
-        assert_eq!(page["goals"][0]["bonus"]["pending"], 100);
+        assert_eq!(page["goals"][0]["bonus"]["earned"], 100);
         assert_eq!(page["crew"]["level"], 1);
         assert_eq!(page["crew"]["seats"], 10);
         // Seven of eight active (80% rounded up) unlocks Everyone counts.
@@ -1655,7 +1655,7 @@ mod tests {
         store.track_crew_mining(&mined(next, 3, &[(100, 1000), (101, 1000), (102, 1000)]), next + 4 * HOUR).unwrap();
         let page = store.crew_page(recruits[0], "", next + 4 * HOUR).unwrap();
         assert_eq!(page["crew"]["seats"], 20);
-        assert_eq!(page["goals"][6]["bonus"]["pending"], 150);
+        assert_eq!(page["goals"][6]["bonus"]["earned"], 150);
         assert_eq!(page["goals"][6]["target"], 6);
         assert!(page["goals"][6]["met"].is_null());
         assert_eq!(store.crew_board(next + 4 * HOUR).unwrap()[0]["goals_met"], 0);
@@ -1714,7 +1714,7 @@ mod tests {
         assert_eq!(store.crew_retained_count(crew).unwrap(), 0);
         store.track_crew_mining(&mined(next, 3, &[(1, 1000), (2, 1000), (3, 1000), (4, 1000)]), next + 4 * HOUR).unwrap();
         let page = store.crew_page(id, "", next + 4 * HOUR).unwrap();
-        assert_eq!(page["goals"][6]["pending"], 60);
+        assert_eq!(page["goals"][6]["earned"], 60);
         assert_eq!(page["crew"]["recruits"], 1);
     }
 
