@@ -560,6 +560,34 @@ async fn pressing_send_again_with_the_same_message_id_never_posts_twice() {
 }
 
 #[tokio::test]
+async fn a_message_goes_with_a_send_effect_its_sender_owns() {
+    let market = Market::screened("stolen");
+    let maya = sign_in_for_tests(&market.app, "Maya");
+    let sam = sign_in_for_tests(&market.app, "Sam");
+    let cypher = sign_in_for_tests(&market.app, "cyph3r");
+    let path = "/api/market/users/maya/messages";
+    // Not his, or not a send effect: refused, in words the app translates.
+    let (status, body) = market.ask("POST", path, Some(&sam), Some(json!({ "body": "Hi", "effect": "send-confetti" }))).await;
+    assert_eq!((status, body["error"].as_str()), (StatusCode::BAD_REQUEST, Some("You don't have that effect yet.")));
+    let (status, body) = market.ask("POST", path, Some(&sam), Some(json!({ "body": "Hi", "effect": "frame-eclipse" }))).await;
+    assert_eq!((status, body["error"].as_str()), (StatusCode::BAD_REQUEST, Some("That effect isn't in the shop.")));
+    let (_, list) = market.ask("GET", "/api/market/conversations", Some(&sam), None).await;
+    assert!(list["conversations"].as_array().unwrap().is_empty(), "nothing sent");
+    // The free accounts have every one. Sent again with the same id, it's the same message.
+    let boom = json!({ "body": "Hi Maya", "effect": "send-supernova", "client_id": "fx1" });
+    let (status, one) = market.ask("POST", path, Some(&cypher), Some(boom.clone())).await;
+    assert_eq!((status, one["message"]["effect"].as_str()), (StatusCode::OK, Some("send-supernova")));
+    let (_, two) = market.ask("POST", path, Some(&cypher), Some(boom)).await;
+    assert_eq!(two, one);
+    let conversation = one["conversation"].as_i64().unwrap();
+    let (_, plain) = market.ask("POST", &format!("/api/market/conversations/{conversation}/messages"), Some(&maya), Some(json!({ "body": "Wow" }))).await;
+    assert!(plain["message"].get("effect").is_none());
+    let (_, read) = market.ask("GET", &format!("/api/market/conversations/{conversation}"), Some(&maya), None).await;
+    let effects: Vec<Value> = read["messages"].as_array().unwrap().iter().map(|m| m["effect"].clone()).collect();
+    assert_eq!(effects, vec![json!("send-supernova"), Value::Null], "posted once, and only it plays");
+}
+
+#[tokio::test]
 async fn a_seller_adds_pictures_to_a_listing() {
     let market = Market::screened("never");
     let maya = sign_in_for_tests(&market.app, "Maya");
@@ -1945,8 +1973,8 @@ async fn group_chats_are_translated_for_their_members_only() {
     let (maya_id, sam_id) = (ids("Maya"), ids("Sam"));
     let (group, from_sam, from_maya) = store_for_tests(&market.app, |store| {
         let g = store.create_group(maya_id, "Miners", &["Sam".to_string()]).unwrap();
-        let a = store.group_send(g, sam_id, "你好，大家好", None, &[], None).unwrap().0;
-        let b = store.group_send(g, maya_id, "hello", None, &[], None).unwrap().0;
+        let a = store.group_send(g, sam_id, "你好，大家好", None, &[], None, None).unwrap().0;
+        let b = store.group_send(g, maya_id, "hello", None, &[], None, None).unwrap().0;
         (g, a, b)
     });
     let path = format!("/api/market/groups/{group}/translate");

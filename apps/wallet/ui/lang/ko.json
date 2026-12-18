@@ -2639,6 +2639,46 @@
       "{0} ORN 당첨"
     ],
     [
+      "^You won ([0-9.,]+) Rays\\.$",
+      "{0} Rays 당첨!"
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) Rays, added to your Rays at once\\.$",
+      "상품은 {0}~{1} Rays이며 바로 내 Rays에 추가돼요."
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) Rays$",
+      "잭팟! {0} Rays 당첨"
+    ],
+    [
+      "^Won ([0-9.,]+) Rays$",
+      "{0} Rays 당첨"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays at (.+)$",
+      "{0} 님이 {2}에 {1} Rays 당첨"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays in (\\d+) spins: ([0-9.,+ ]+)$",
+      "{0} 님이 {2}번 돌려 {1} Rays 당첨: {3}"
+    ],
+    [
+      "^1 win · ([0-9.,]+) Rays$",
+      "1번 당첨 · {0} Rays"
+    ],
+    [
+      "^(\\d+) wins · ([0-9.,]+) Rays$",
+      "{0}번 당첨 · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) Rays$",
+      "{0}번 · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) Rays$",
+      "{1}명이 {0}번 · {2} Rays"
+    ],
+    [
       "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
       "이 Orien Wallet은 네트워크 규칙에 비해 너무 오래됐어요. 계속 쓰려면 {0}(으)로 업데이트하세요. 지갑은 그대로 남아요."
     ],
@@ -2849,6 +2889,76 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "이번 시간 채굴자 보고 {1}건 중 {0}건에서 연결 실패"
+    ],
+    [
+      "^Sent with (.+)$",
+      "{0} 효과로 보냄",
+      "^Spotlight · (\\d+) min left$",
+      "스포트라이트 · {0}분 남음"
+    ],
+    [
+      "^Spotlight · (\\d+) h (\\d+) min left$",
+      "스포트라이트 · {0}시간 {1}분 남음"
+    ],
+    [
+      "^Spotlight · (\\d+) h left$",
+      "스포트라이트 · {0}시간 남음"
+    ],
+    [
+      "^(\\d+) h$",
+      "{0}시간"
+    ],
+    [
+      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
+      "모든 사람의 '사용자' 탭 맨 위에 표시돼요. Orien 전체에서 동시에 {0}개까지예요."
+    ],
+    [
+      "^(\\d+) of (\\d+) spots open$",
+      "{1}자리 중 {0}자리 비어 있음"
+    ],
+    [
+      "^All (\\d+) spots are taken\\. One opens in (\\d+) min\\.$",
+      "{0}자리가 모두 찼어요. {1}분 후에 한 자리가 비어요."
+    ],
+    [
+      "^All (\\d+) spotlights are taken right now\\.$",
+      "지금은 스포트라이트 {0}자리가 모두 찼어요."
+    ],
+    [
+      "^Your post is in the spotlight for (\\d+) more min\\.$",
+      "게시물이 {0}분 더 스포트라이트에 머물러요."
+    ],
+    [
+      "^Spotlight for (\\d+) Rays$",
+      "{0} Rays로 스포트라이트에 올리기"
+    ],
+    [
+      "^You need ([\\d.,]+) more Rays$",
+      "Rays가 {0}개 더 필요해요"
+    ],
+    [
+      "^You need ([\\d.,]+) more settled Rays for this\\.$",
+      "이 작업에는 사용 가능한 Rays가 {0}개 더 필요해요."
+    ],
+    [
+      "^You can't shop right now: (.+)\\.$",
+      "지금은 쇼핑할 수 없어요: {0}."
+    ],
+    [
+      "^Shout · (\\d+) Rays$",
+      "확성기 · {0} Rays"
+    ],
+    [
+      "^Your message glows on top of the group chat for (\\d+) minutes?$",
+      "메시지가 {0}분 동안 그룹 채팅 맨 위에서 빛납니다"
+    ],
+    [
+      "^Someone is shouting right now\\. Free again in (\\d+:\\d{2})$",
+      "지금 다른 사람이 확성기를 쓰는 중입니다. {0} 후에 다시 가능"
+    ],
+    [
+      "^You need ([\\d.]+) more Rays? to shout$",
+      "확성기를 쓰려면 Rays가 {0} 더 필요합니다"
     ]
   ],
   "_guides": {
@@ -3703,6 +3813,7 @@
   "Spin again": "다시 돌리기",
   "Every spin wins, and the group chat sees what you won.": "매번 당첨되며, 그룹 채팅에 당첨 내역이 표시됩니다.",
   "You have 1 more spin today.": "오늘 1번 더 돌릴 수 있습니다.",
+  "Added to your Rays. Spend them in the Rays shop.": "내 Rays에 추가됐어요. Rays 상점에서 쓸 수 있어요.",
   "Staking": "스테이킹",
   "Your staking": "내 스테이킹",
   "Your validator": "내 검증인",
@@ -3922,5 +4033,50 @@
   "unfollowed": "팔로우 취소",
   "account suspended": "계정 정지",
   "Limits": "한도",
-  "New Rays are ready 3 days after you earn them.": "새로 받은 Rays는 3일 후에 사용할 수 있습니다."
+  "New Rays are ready 3 days after you earn them.": "새로 받은 Rays는 3일 후에 사용할 수 있습니다.",
+  "Send with effect": "효과와 함께 보내기",
+  "It plays across the chat for everyone when your message arrives.": "메시지가 도착하면 채팅방의 모두에게 효과가 재생돼요.",
+  "Remove effect": "효과 빼기",
+  "Owned": "보유 중",
+  "Shop": "상점",
+  "150 Rays": "150 Rays",
+  "You don't have that effect yet.": "아직 이 효과가 없어요.",
+  "That effect isn't in the shop.": "상점에 없는 효과예요.",
+  "Confetti": "색종이",
+  "Sent with Confetti": "색종이 효과로 보냄",
+  "Starfall": "별똥별",
+  "Sent with Starfall": "별똥별 효과로 보냄",
+  "Supernova": "초신성",
+  "Sent with Supernova": "초신성 효과로 보냄",
+  "Spotlight": "스포트라이트",
+  "Spotlight this post": "이 게시물을 스포트라이트에 올리기",
+  "Price": "가격",
+  "Free for you": "회원님은 무료예요",
+  "Spotlight for free": "무료로 스포트라이트에 올리기",
+  "Your post is in the spotlight.": "게시물이 스포트라이트에 올라갔어요.",
+  "How long": "기간",
+  "Only your own posts can be in the spotlight.": "내 게시물만 스포트라이트에 올릴 수 있어요.",
+  "That post isn't up any more.": "그 게시물은 더 이상 없어요.",
+  "Replies and reposts can't be in the spotlight.": "답글과 리포스트는 스포트라이트에 올릴 수 없어요.",
+  "You already have a post in the spotlight.": "이미 스포트라이트에 올라간 게시물이 있어요.",
+  "Pick 1 to 3 hours.": "1~3시간 중에서 선택하세요.",
+  "You can't shop right now: verify a wallet to earn Rays.": "지금은 쇼핑할 수 없어요: 지갑을 연결하면 Rays를 받을 수 있어요.",
+  "You can't shop right now: this account can't earn Rays right now.": "지금은 쇼핑할 수 없어요: 이 계정은 지금 Rays를 받을 수 없어요.",
+  "You can't shop right now: OrienBot doesn't take part.": "지금은 쇼핑할 수 없어요: OrienBot은 참여하지 않아요.",
+  "Shout": "확성기",
+  "Shout · Free": "확성기 · 무료",
+  "Free": "무료",
+  "End this shout?": "이 확성기를 끌까요?",
+  "End": "끝내기",
+  "Keep": "유지",
+  "End shout": "확성기 끄기",
+  "Cancel shout": "확성기 취소",
+  "Tap again to shout": "다시 탭하면 확성기로 보냅니다",
+  "Shout to everyone": "확성기로 보내기",
+  "You can't shout right now.": "지금은 확성기를 쓸 수 없습니다.",
+  "Someone is shouting right now. Try again when it ends.": "지금 다른 사람이 확성기를 쓰는 중입니다. 끝나면 다시 시도하세요.",
+  "You need more settled Rays to shout.": "확성기를 쓰려면 사용 가능한 Rays가 더 필요합니다.",
+  "You can only shout your own messages.": "자신의 메시지만 확성기로 보낼 수 있습니다.",
+  "That message is gone.": "그 메시지는 더 이상 없습니다.",
+  "Shout isn't open on Orien Network yet.": "Orien Network에서는 아직 확성기를 열지 않았습니다."
 }

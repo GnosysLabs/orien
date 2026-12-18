@@ -2639,6 +2639,46 @@
       "Ganó {0} ORN"
     ],
     [
+      "^You won ([0-9.,]+) Rays\\.$",
+      "Ganaste {0} Rays."
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) Rays, added to your Rays at once\\.$",
+      "Premios de {0} a {1} Rays, que se suman a tus Rays al instante."
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) Rays$",
+      "¡PREMIO MAYOR! Ganó {0} Rays"
+    ],
+    [
+      "^Won ([0-9.,]+) Rays$",
+      "Ganó {0} Rays"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays at (.+)$",
+      "{0} ganó {1} Rays a las {2}"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays in (\\d+) spins: ([0-9.,+ ]+)$",
+      "{0} ganó {1} Rays en {2} giros: {3}"
+    ],
+    [
+      "^1 win · ([0-9.,]+) Rays$",
+      "1 premio · {0} Rays"
+    ],
+    [
+      "^(\\d+) wins · ([0-9.,]+) Rays$",
+      "{0} premios · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) Rays$",
+      "{0} giros · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) Rays$",
+      "{0} giros de {1} personas · {2} Rays"
+    ],
+    [
       "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
       "Esta Orien Wallet es demasiado antigua para las reglas de la red. Actualiza a {0} para seguir usándola. Tus billeteras se quedan."
     ],
@@ -2849,6 +2889,76 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "Conexiones fallidas en {0} de {1} informes de mineros esta hora"
+    ],
+    [
+      "^Sent with (.+)$",
+      "Enviado con {0}",
+      "^Spotlight · (\\d+) min left$",
+      "Destacada · quedan {0} min"
+    ],
+    [
+      "^Spotlight · (\\d+) h (\\d+) min left$",
+      "Destacada · quedan {0} h {1} min"
+    ],
+    [
+      "^Spotlight · (\\d+) h left$",
+      "Destacada · quedan {0} h"
+    ],
+    [
+      "^(\\d+) h$",
+      "{0} h"
+    ],
+    [
+      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
+      "Se queda arriba en Personas para todos. {0} a la vez en todo Orien."
+    ],
+    [
+      "^(\\d+) of (\\d+) spots open$",
+      "{0} de {1} lugares libres"
+    ],
+    [
+      "^All (\\d+) spots are taken\\. One opens in (\\d+) min\\.$",
+      "Los {0} lugares están ocupados. Uno se libera en {1} min."
+    ],
+    [
+      "^All (\\d+) spotlights are taken right now\\.$",
+      "Los {0} lugares destacados están ocupados ahora."
+    ],
+    [
+      "^Your post is in the spotlight for (\\d+) more min\\.$",
+      "Tu publicación seguirá destacada {0} min más."
+    ],
+    [
+      "^Spotlight for (\\d+) Rays$",
+      "Destacar por {0} Rays"
+    ],
+    [
+      "^You need ([\\d.,]+) more Rays$",
+      "Te faltan {0} Rays"
+    ],
+    [
+      "^You need ([\\d.,]+) more settled Rays for this\\.$",
+      "Te faltan {0} Rays disponibles para esto."
+    ],
+    [
+      "^You can't shop right now: (.+)\\.$",
+      "No puedes comprar ahora: {0}."
+    ],
+    [
+      "^Shout · (\\d+) Rays$",
+      "Megáfono · {0} Rays"
+    ],
+    [
+      "^Your message glows on top of the group chat for (\\d+) minutes?$",
+      "Tu mensaje brilla arriba del chat grupal durante {0} minutos"
+    ],
+    [
+      "^Someone is shouting right now\\. Free again in (\\d+:\\d{2})$",
+      "Alguien está usando el megáfono. Libre de nuevo en {0}"
+    ],
+    [
+      "^You need ([\\d.]+) more Rays? to shout$",
+      "Te faltan {0} Rays para usar el megáfono"
     ]
   ],
   "_guides": {
@@ -3703,6 +3813,7 @@
   "Spin again": "Girar otra vez",
   "Every spin wins, and the group chat sees what you won.": "Cada giro gana, y el chat grupal ve lo que ganaste.",
   "You have 1 more spin today.": "Te queda 1 giro más hoy.",
+  "Added to your Rays. Spend them in the Rays shop.": "Añadidos a tus Rays. Gástalos en la tienda de Rays.",
   "Staking": "Staking",
   "Your staking": "Tu staking",
   "Your validator": "Tu validador",
@@ -3922,5 +4033,50 @@
   "unfollowed": "dejó de seguirte",
   "account suspended": "cuenta suspendida",
   "Limits": "Límites",
-  "New Rays are ready 3 days after you earn them.": "Los Rays nuevos están disponibles 3 días después de ganarlos."
+  "New Rays are ready 3 days after you earn them.": "Los Rays nuevos están disponibles 3 días después de ganarlos.",
+  "Send with effect": "Enviar con efecto",
+  "It plays across the chat for everyone when your message arrives.": "Se reproduce en el chat para todos cuando llega tu mensaje.",
+  "Remove effect": "Quitar efecto",
+  "Owned": "Tuyo",
+  "Shop": "Tienda",
+  "150 Rays": "150 Rays",
+  "You don't have that effect yet.": "Todavía no tienes ese efecto.",
+  "That effect isn't in the shop.": "Ese efecto no está en la tienda.",
+  "Confetti": "Confeti",
+  "Sent with Confetti": "Enviado con Confeti",
+  "Starfall": "Lluvia de estrellas",
+  "Sent with Starfall": "Enviado con Lluvia de estrellas",
+  "Supernova": "Supernova",
+  "Sent with Supernova": "Enviado con Supernova",
+  "Spotlight": "Destacar",
+  "Spotlight this post": "Destacar esta publicación",
+  "Price": "Precio",
+  "Free for you": "Gratis para ti",
+  "Spotlight for free": "Destacar gratis",
+  "Your post is in the spotlight.": "Tu publicación está destacada.",
+  "How long": "Duración",
+  "Only your own posts can be in the spotlight.": "Solo puedes destacar tus propias publicaciones.",
+  "That post isn't up any more.": "Esa publicación ya no está disponible.",
+  "Replies and reposts can't be in the spotlight.": "Las respuestas y los reposts no se pueden destacar.",
+  "You already have a post in the spotlight.": "Ya tienes una publicación destacada.",
+  "Pick 1 to 3 hours.": "Elige de 1 a 3 horas.",
+  "You can't shop right now: verify a wallet to earn Rays.": "No puedes comprar ahora: vincula una billetera para ganar Rays.",
+  "You can't shop right now: this account can't earn Rays right now.": "No puedes comprar ahora: esta cuenta no puede ganar Rays en este momento.",
+  "You can't shop right now: OrienBot doesn't take part.": "No puedes comprar ahora: OrienBot no participa.",
+  "Shout": "Megáfono",
+  "Shout · Free": "Megáfono · Gratis",
+  "Free": "Gratis",
+  "End this shout?": "¿Apagar este megáfono?",
+  "End": "Apagar",
+  "Keep": "Mantener",
+  "End shout": "Apagar megáfono",
+  "Cancel shout": "Cancelar megáfono",
+  "Tap again to shout": "Toca de nuevo para el megáfono",
+  "Shout to everyone": "Megáfono para todos",
+  "You can't shout right now.": "Ahora no puedes usar el megáfono.",
+  "Someone is shouting right now. Try again when it ends.": "Alguien está usando el megáfono. Inténtalo cuando termine.",
+  "You need more settled Rays to shout.": "Necesitas más Rays disponibles para usar el megáfono.",
+  "You can only shout your own messages.": "Solo puedes usar el megáfono con tus propios mensajes.",
+  "That message is gone.": "Ese mensaje ya no existe.",
+  "Shout isn't open on Orien Network yet.": "El megáfono aún no está abierto en Orien Network."
 }

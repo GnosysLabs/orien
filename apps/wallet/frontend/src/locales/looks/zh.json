@@ -5,6 +5,7 @@
   "Bubbles": "气泡",
   "Emblems": "徽章",
   "Effects": "特效",
+  "Send effects": "消息特效",
   "Name colour": "昵称颜色",
   "Name font": "昵称字体",
   "Name size": "昵称大小",
@@ -12,6 +13,7 @@
   "Bubble": "聊天气泡",
   "Emblem": "徽章",
   "Profile effect": "主页特效",
+  "Send effect": "消息特效",
   "Solid": "纯色",
   "Ember": "余烬橙",
   "Sunrise": "朝阳黄",
@@ -259,5 +261,13 @@
   "Orbiting hearts": "环绕爱心",
   "Sparkles": "闪闪发光",
   "Pet moon": "宠物月亮",
-  "Chain blocks": "链上区块"
+  "Chain blocks": "链上区块",
+  "Skins": "皮肤",
+  "Colour": "纯色",
+  "Pastel": "粉彩",
+  "Midnight": "午夜",
+  "Sakura": "樱花",
+  "Gold foil": "烫金",
+  "Lucky wheel": "幸运转盘",
+  "Red envelope": "红包"
 }

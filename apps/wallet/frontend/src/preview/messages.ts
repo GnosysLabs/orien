@@ -1,32 +1,64 @@
-import type { Post } from '../services/community.ts';
+import type { Look, Post } from '../services/community.ts';
 import { ogLink, ogPicture } from './og.ts';
 import { squareGif, tallGif } from './gif.ts';
 import type { PetMessage, PetState } from '../services/pets.ts';
-import { outfitNow } from './wardrobe.ts';
+import { outfitNow, sampleEffects } from './wardrobe.ts';
 import { sampleWorld } from './world.ts';
-import { chatKey, type Action, type Announcement, type Announcements, type Chat, type Envelope, type Group, type Result, type Wheel, type Inbox, type Message, type Messenger, type Person, type Thread } from '../services/messages.ts';
+import { untrack } from 'svelte';
+import { lookOf } from '../features/looks/known.svelte.ts';
+import { chatKey, type Action, type Announcement, type Announcements, type Chat, type Envelope, type Group, type Result, type Shout, type ShoutInfo, type Wheel, type Inbox, type Message, type Messenger, type Person, type Thread } from '../services/messages.ts';
+
+/** Shouts made in the preview, newest first, for the Rays sheet's activity. */
+export const sampleShouts: { id: number; at: number; rays: number; message: string; ended: boolean }[] = [];
 
 // Entirely in memory. The preview has no native messaging commands or network access.
 export function sampleMessenger(): Messenger & { sharePost(post: Post, body: string): number } {
   const copy = <T,>(value: T): T => value == null ? value : JSON.parse(JSON.stringify(value));
-  const me = { id: 1, name: 'rowan', verified: true, banned: false, moderator: true, admin: true, look: { name: 'name-mint', frame: 'frame-mint', emblem: 'sign-sagittarius' } };
+  const me = { id: 1, name: 'rowan', verified: true, banned: false, moderator: true, admin: true, look: { name: 'name-mint', frame: 'frame-mint', emblem: 'sign-sagittarius' } as Look | null };
+  // What you wear is what you last put on in the Rays shop (preview/community.ts),
+  // as the Market tells it: your wheel spins and envelopes are sent in it too.
+  const dressed = me.look;
+  Object.defineProperty(me, 'look', { enumerable: true, get: () => untrack(() => lookOf({ id: me.id })) ?? dressed });
   const people: Person[] = ['mira', 'alex_m', 'river', 'jules', 'jonah', 'liam', 'lena'].map((name, index) => ({ name, id: index + 2 }));
-  // A few looks from the Rays shop, so chats show frames, name colours and bubbles.
-  people[0]!.look = { name: 'name-aurora', font: 'font-orbitron', frame: 'frame-eclipse', bubble: 'bubble-sweep', emblem: 'sign-leo' };
-  people[1]!.look = { name: 'name-neon-pink', font: 'font-pacifico', size: 'size-larger', frame: 'frame-halo', bubble: 'bubble-rainbow', emblem: 'sign-aquarius' };
-  people[3]!.look = { name: 'name-lagoon', frame: 'frame-hexagon', bubble: 'bubble-lagoon' };
-  people[4]!.look = { name: 'name-gold-leaf', font: 'font-cinzel', frame: 'frame-black-hole', bubble: 'bubble-galaxy', emblem: 'planet-saturn' };
+  // A few looks from the Rays shop, so chats show frames, name colours and bubbles,
+  // and the lucky wheel and red envelopes their skins.
+  people[0]!.look = { name: 'name-aurora', font: 'font-orbitron', frame: 'frame-eclipse', bubble: 'bubble-sweep', emblem: 'sign-leo', wheel: 'wheel-galaxy', envelope: 'envelope-galaxy' };
+  people[1]!.look = { name: 'name-neon-pink', font: 'font-pacifico', size: 'size-larger', frame: 'frame-halo', bubble: 'bubble-rainbow', emblem: 'sign-aquarius', wheel: 'wheel-neon', envelope: 'envelope-sakura' };
+  people[3]!.look = { name: 'name-lagoon', frame: 'frame-hexagon', bubble: 'bubble-lagoon', wheel: 'wheel-jade', envelope: 'envelope-aurora' };
+  people[4]!.look = { name: 'name-gold-leaf', font: 'font-cinzel', frame: 'frame-black-hole', bubble: 'bubble-galaxy', emblem: 'planet-saturn', wheel: 'wheel-chrome', envelope: 'envelope-gold' };
   let next = 10;
   const now = Math.floor(Date.now() / 1000);
   function message(author: Person, minutes: number, body: string): Message {
     return { id: ++next, kind: 'text', author, created: now - minutes * 60, body, mine: author.id === me.id, sender: author.id };
   }
+  // The group chat's lucky wheel wins and red envelopes, each in its sender's
+  // skin (river wears none: the classic wheel).
+  const spun = (author: Person, minutes: number, rays: number, slot: number, turn: number): Message =>
+    ({ ...message(author, minutes, '🎡 I won ' + rays.toLocaleString('en') + ' Rays on the lucky wheel!'), wheel: null, wheel_rays: { rays, slot, turn } });
+  const sent = (envelope: Envelope, minutes: number): Message => ({ ...message(envelope.sender, minutes, 'Red envelope'), kind: 'envelope', envelope });
+  const opener = (person: Person, orn: string, luckiest = false) => ({ ...person, orn, luckiest });
+  const shared: Envelope[] = [
+    { id: ++next, orn: '5000000000', shares: 5, left: 2, yours: false, state: 'open', expires: now + 84000, sender: people[0]!, skin: people[0]!.look!.envelope,
+      claims: [opener(people[1]!, '1400000000', true), opener(people[2]!, '900000000'), opener(people[4]!, '700000000')] },
+    { id: ++next, orn: '3000000000', shares: 3, left: 0, yours: false, state: 'done', expires: now + 85000, sender: people[3]!, skin: people[3]!.look!.envelope,
+      mine: '900000000', claims: [opener(people[0]!, '800000000'), opener(people[1]!, '1300000000', true), opener(me, '900000000')] },
+  ];
   const room: Thread = { you: me, here: { count: 4, people: [me, ...people.slice(0, 3)] }, messages: [
     message(people[0]!, 185, 'Has anyone tried the new Explorer yet?'),
     message(people[1]!, 182, 'Yep. You can click a bar to open that hour’s checkpoint.'),
     { ...message(me, 165, 'That’s how I found my first mining reward this morning.'), reactions: [{ emoji: '🎉', count: 3, me: false }] },
-    message(people[3]!, 76, 'Congrats! How long did you leave it running?'),
+    // Sent with a send effect from the Rays shop: it plays as the chat opens.
+    { ...message(people[3]!, 76, 'Congrats! How long did you leave it running?'), effect: 'send-starfall' },
     message(me, 72, 'A couple of hours on the Mac mini.'),
+    // Lucky wheel wins: two from the old ORN wheel, then Rays ones (never one card together).
+    { ...message(people[2]!, 70, '🎡 I won 1 ORN on the lucky wheel!'), wheel: { orn: '1', slot: 1, turn: 1 } },
+    { ...message(people[3]!, 69, '🎡 I won 0.5 ORN on the lucky wheel!'), wheel: { orn: '0.5', slot: 0, turn: 1 } },
+    spun(people[2]!, 66, 30, 1, 1), spun(people[0]!, 63, 100, 3, 1), spun(people[3]!, 60, 20, 0, 1), spun(people[1]!, 57, 50, 2, 1),
+    spun(people[4]!, 54, 1000, 5, 1), spun(people[3]!, 51, 250, 4, 2),
+    sent(shared[0]!, 30), sent(shared[1]!, 22),
+    { ...message(people[0]!, 20, '🎡 I won 100 Rays on the lucky wheel!'), wheel: null, wheel_rays: { rays: 100, slot: 3, turn: 1 } },
+    { ...message(people[1]!, 18, '🎡 I won 20 Rays on the lucky wheel!'), wheel: null, wheel_rays: { rays: 20, slot: 0, turn: 1 } },
+    { ...message(people[1]!, 17, '🎡 I won 1,000 Rays on the lucky wheel!'), wheel: null, wheel_rays: { rays: 1000, slot: 5, turn: 2 } },
     message(people[0]!, 4, 'Nice. I’m going to try mine after work.'),
     message(people[1]!, 3, 'Thats true 🦉'),
     message(people[0]!, 3, 'Haha yes'),
@@ -46,6 +78,43 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   const asked = { ...message(people[3]!, 1, '@Biscuit settle this, mountains or beach?'), mentions: [biscuit] };
   room.messages.push(asked,
     { ...message(biscuit, 1, 'Beach, obviously. Mountains are just beaches that forgot the water.'), reply_to: { id: asked.id, body: asked.body, author_name: 'jules' } });
+  // A shout glowing on top of the group chat, with a photo. ?shout=none starts
+  // without one; ?shout=free shouts for free, as the two free accounts do.
+  const shoutParam = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('shout') ?? '';
+  const shoutFree = shoutParam === 'free';
+  const shoutPrice = 50, shoutMinutes = 5;
+  let shoutBalance = 120;
+  const party = { ...message(people[4]!, 1, 'Mining party tonight at 21:00 UTC 🎉 Bring your rig, say hi in here, and I’ll drop a red envelope for the first ten miners who show up. Newcomers very welcome, ask anything!'),
+    pictures: [{ ...ogLink.image }] };
+  room.messages.push(party);
+  const clock = () => Math.floor(Date.now() / 1000);
+  let shout: Omit<Shout, 'left'> | null = shoutParam === 'none' ? null
+    : { id: ++next, message: party, started: clock() - 80, ends: clock() - 80 + shoutMinutes * 60 };
+  // The preview is the Market here: its own clock says how long is left.
+  function liveShout(): Shout | null {
+    const left = shout ? shout.ends - clock() : 0;
+    if (!shout || left <= 0) { shout = null; return null; }
+    return { ...shout, message: copy(room.messages.find(m => m.id === shout!.message.id) ?? shout.message), left };
+  }
+  function shoutCheck(): ShoutInfo {
+    const live = liveShout();
+    const short = !shoutFree && shoutBalance < shoutPrice;
+    return { shout: live, price: shoutPrice, minutes: shoutMinutes, free: shoutFree, balance: shoutBalance,
+      can: !live && !short, why: live ? 'busy' : short ? 'short' : null,
+      reason: live ? 'Someone is shouting right now. Try again when it ends.' : short ? 'You need more settled Rays to shout.' : null,
+      wait: live?.left ?? 0, need: short ? shoutPrice - shoutBalance : 0 };
+  }
+  function startShout(m: Message) {
+    const check = shoutCheck();
+    if (check.why === 'busy') throw 'shout-busy';
+    if (check.why === 'short') throw 'shout-short';
+    const rays = shoutFree ? 0 : shoutPrice;
+    shoutBalance -= rays;
+    const started = clock();
+    shout = { id: ++next, message: m, started, ends: started + shoutMinutes * 60 };
+    sampleShouts.unshift({ id: shout.id, at: started, rays, message: m.body, ended: false });
+    return liveShout()!;
+  }
   // Whom the @ picker offers, as the server does: OrienBot first, then those who wrote lately.
   const mentionable = [orienBot, biscuit, ...people];
   const inbox: Inbox = { roomRead: 0, name: me.name, me: me.id, room, conversations: [], groups: [] };
@@ -129,7 +198,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   }
   const pic = (m: Message, name: string) => ({ ...m, pictures: [{ name, width: 320, height: 200 }] });
   const park = message(me, 97, 'Want to meet at the park before dinner?');
-  direct(people[0]!, [park, message(people[0]!, 11, 'Six works for me. See you there!'),
+  direct(people[0]!, [park, { ...message(people[0]!, 11, 'Six works for me. See you there!'), effect: 'send-confetti' },
     pic(message(me, 9, 'Returning soon to Orien Wallet'), 'sample-2'),
     { ...pic(message(people[0]!, 6, 'This is the spot by the lake'), 'sample-3'), reply_to: { id: park.id, body: park.body, author_name: me.name } },
     pic(message(people[0]!, 5, ''), 'sample-4'),
@@ -140,7 +209,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   direct(people[2]!, [message(people[2]!, 1471, 'Coffee tomorrow?'), message(people[2]!, 1470, 'I’m free any time after ten.'),
     message(me, 1450, 'Sounds good. Usual place?'), message(me, 1449, 'I’ll bring the hardware wallet.')]);
   direct(people[3]!, [message(people[3]!, 3280, 'Just got home. Thanks again!')]);
-  const last = message(people[4]!, 45, 'The build is ready to try.');
+  const last = { ...message(people[4]!, 45, 'The build is ready to try.'), effect: 'send-supernova' };
   const group = { id: 2, name: 'Weekend projects', count: 4, last, updated: last.created, unread: true };
   inbox.groups.push(group);
   // As the server does: group members come without their looks.
@@ -153,7 +222,9 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   const crewLast = message(people[1]!, 20, 'Two more hours and we hit round the clock 🌙');
   const crewChat = { id: 3, name: 'Night Shift', count: 9, last: crewLast, updated: crewLast.created, unread: false, crew: { emblem: 'moon', colour: 'violet' } };
   inbox.groups.push(crewChat);
-  threads.set('group:3', { group: { ...crewChat, admin: false, max: 50 }, members: [me, ...people.slice(0, 3)].map(({ look: _, ...member }) => member), me: me.id, messages: [crewLast] });
+  // Sent before the Market named a group message's mentions: the wallet finds them among the members.
+  const shift = message(people[0]!, 26, '@rowan can you keep the Mac mini on tonight? @river is out');
+  threads.set('group:3', { group: { ...crewChat, admin: false, max: 50 }, members: [me, ...people.slice(0, 3)].map(({ look: _, ...member }) => member), me: me.id, messages: [shift, crewLast] });
 
   function get(chat: Chat) {
     const data = threads.get(chatKey(chat));
@@ -169,12 +240,21 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   });
   const bans = new Set<number>();
   const gift: Envelope = { id: ++next, orn: '2000000000', shares: 1, yours: false, left: 1,
-    claims: [], state: 'open', expires: now + 86400, sender: people[4]! };
+    claims: [], state: 'open', expires: now + 86400, sender: people[4]!, skin: people[4]!.look!.envelope };
   direct(gift.sender, [{ ...message(gift.sender, 168, 'Red envelope'), kind: 'envelope', envelope: gift }]);
-  const envelopes: Envelope[] = [gift];
-  const wheel: Wheel = { prizes: ['1','2','5','10','25','50'].map(orn => ({ orn, chance: 1 })),
-    hours: 8, tiers: [{ hours: 3, spins: 1 }, { hours: 8, spins: 2 }], spins: [], spins_left: 2,
-    can_spin: true, next: now + 86400, remaining: '1000' };
+  const envelopes: Envelope[] = [gift, ...shared];
+  // A group chat envelope that ten people have already emptied.
+  const split = ['430000000', '630000000', '1280000000', '400000000', '1710000000', '1610000000', '1770000000', '110000000', '830000000', '1230000000'];
+  const emptied: Envelope = { id: ++next, orn: '10000000000', shares: 10, yours: false, left: 0, state: 'done', expires: now + 36000, sender: people[5]!,
+    claims: ['sol_rider', 'kai', 'nor', 'chris', 'minerva', 'lin', 'austin', 'abc', 'zed', 'tova'].map((name, i) => ({ id: 60 + i, name, orn: split[i]!, luckiest: i === 6 })) };
+  envelopes.push(emptied);
+  room.messages.push({ ...message(people[5]!, 1, 'Red envelope'), kind: 'envelope', envelope: emptied });
+  // As `me/wheel?unit=rays` answers: Rays prizes, added to your Rays at once.
+  const wheel: Wheel = { unit: 'rays', active: true, signed_in: true,
+    prizes: [[20, 500], [30, 300], [50, 130], [100, 50], [250, 15], [1000, 5]].map(([rays, chance]) => ({ rays: rays!, chance: chance! })),
+    hours: 9, hours_required: 3, wallet: 'sample-main-only', today: null,
+    tiers: [{ hours: 3, spins: 1 }, { hours: 8, spins: 2 }, { hours: 14, spins: 3 }, { hours: 20, spins: 4 }],
+    spins: [], spins_earned: 2, spins_left: 2, can_spin: true, reason: null, next: now + 86400 };
   let translate = true;
   function summary(chat: Chat) {
     const data = get(chat);
@@ -284,8 +364,9 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       case 'envelopes': return { envelopes: envelopes.filter(e => e !== gift && !e.yours && !e.mine) };
       case 'envelope': return envelopes.find(e => e.id === a.id);
       case 'gift': {
+        // As the Market does: sent in the envelope skin you wear now.
         const envelope: Envelope = { id: ++next, orn: a.orn, shares: a.shares, yours: true,
-          left: a.shares, claims: [], state: 'open', expires: now + 86400, sender: me };
+          left: a.shares, claims: [], state: 'open', expires: now + 86400, sender: me, skin: me.look?.envelope ?? null };
         envelopes.push(envelope);
         append(a.chat, { ...message(me, 0, 'Red envelope'), kind: 'envelope', envelope });
         break;
@@ -371,13 +452,33 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
         break;
       }
       case 'announceread': news.read = Math.max(news.read, a.upto); settle(); break;
+      case 'shout': return shoutCheck();
+      case 'shoutmessage': {
+        const m = room.messages.find(m => m.id === a.id);
+        if (!m) throw 'shout-gone';
+        if (m.author?.id !== me.id) throw 'shout-own';
+        return { shout: startShout(m) };
+      }
+      case 'shoutend': {
+        const live = liveShout();
+        if (!live || !(me.moderator || live.message.author?.id === me.id)) throw 'not-found';
+        const logged = sampleShouts.find(entry => entry.id === live.id);
+        if (logged) logged.ended = true;
+        shout = null;
+        return { ended: true };
+      }
       case 'spin': {
         if (!wheel.can_spin) throw 'refused';
+        // 50 Rays, then 30.
         const slot = wheel.spins_left--;
         wheel.can_spin = wheel.spins_left > 0;
-        const orn = wheel.prizes[slot]!.orn;
-        wheel.spins.push({ slot, orn, wallet: 'sample-main-only', status: 'paid' });
-        append({ kind: 'room' }, { ...message(me, 0, 'Lucky wheel'), wheel: { orn, turn: slot } });
+        const rays = wheel.prizes[slot]!.rays;
+        const spun = { slot, rays, orn: null, wallet: 'sample-main-only', status: 'added' };
+        wheel.spins.push(spun);
+        wheel.today = spun;
+        if (!wheel.can_spin) wheel.reason = 'you\'ve used today\'s 2 spins. Mine 5 more hours for another';
+        append({ kind: 'room' }, { ...message(me, 0, '🎡 I won ' + rays.toLocaleString('en') + ' Rays on the lucky wheel!'),
+          wheel: null, wheel_rays: { rays, slot, turn: wheel.spins.length } });
         return wheel;
       }
       default: throw 'unavailable';
@@ -390,7 +491,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       room.messages.push(shared);
       return shared.id;
     },
-    async inbox() { return copy(inbox); },
+    async inbox() { return copy({ ...inbox, room: { ...room, shout: liveShout() } }); },
     async world(_viewer, district) { return copy(village(district)); },
     async status() {
       const latest = room.messages.at(-1);
@@ -401,7 +502,9 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     async thread(_, chat, before, _cursor, open) {
       const row = summary(chat);
       if (row && open && !before) row.unread = false;
-      return copy(get(chat));
+      const page = copy(get(chat));
+      if (chat.kind === 'room') page.shout = liveShout();
+      return page;
     },
     async people(_, term) { return { people: copy(mentionable.filter(p => p.name.toLowerCase().includes(term.toLowerCase()))) }; },
     async picture(name) {
@@ -411,26 +514,39 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       return image;
     },
     async action<A extends Action>(_: number | null, request: A) { return copy(action(request)) as Result<A['kind']>; },
-    async send({ chat, body, replyTo, gif, pictures }) {
+    async send({ chat, body, replyTo, gif, pictures, effect, shout: shouting }) {
+      // A shout that can't start sends nothing, as the Market does.
+      if (shouting) {
+        if (chat.kind !== 'room') throw 'invalid';
+        const check = shoutCheck();
+        if (check.why === 'busy') throw 'shout-busy';
+        if (check.why === 'short') throw 'shout-short';
+      }
       if (chat.kind === 'person') {
         if (!threads.has('direct:' + chat.id)) direct({ id: chat.id, name: chat.name }, []);
         chat = { kind: 'direct', id: chat.id };
       }
       const data = get(chat);
       if (data.conversation?.blocked) throw 'blocked';
+      // As the Market does: only a send effect the shop sells, and only one you own.
+      if (effect && !effect.startsWith('send-')) throw 'effect-unknown';
+      if (effect && !sampleEffects.has(effect)) throw 'effect-unowned';
       const sent = message(me, 0, body);
       sent.created = Math.floor(Date.now() / 1000);
+      if (effect) sent.effect = effect;
       if (gif) { sent.gif = gif; sent.kind = chat.kind === 'room' ? 'text' : 'gif'; }
       if (pictures?.length) {
         sent.pictures = pictures.map(name => ({ name, width: 320, height: 240 }));
         if (chat.kind !== 'room') sent.kind = 'photo';
       }
-      sent.mentions = mentionable.filter(person => body.includes('@' + person.name));
+      // A group names only its own members.
+      sent.mentions = (data.members ?? mentionable).filter(person => body.includes('@' + person.name));
       const quote = data.messages.find(m => m.id === replyTo);
       const writer = quote && (quote.author ?? [me, ...people].find(p => p.id === quote.sender));
       if (quote) sent.reply_to = { id: quote.id, body: quote.body, author_name: writer?.name ?? '' };
       if (chat.kind === 'direct') delete sent.author;
       append(chat, sent);
+      if (shouting) return { id: sent.id, shout: startShout(sent) };
       return { id: sent.id, conversation: data.conversation?.id };
     },
   };

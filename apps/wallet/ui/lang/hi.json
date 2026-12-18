@@ -2639,6 +2639,46 @@
       "{0} ORN जीते"
     ],
     [
+      "^You won ([0-9.,]+) Rays\\.$",
+      "आपने {0} Rays जीते।"
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) Rays, added to your Rays at once\\.$",
+      "इनाम {0} से {1} Rays, तुरंत आपकी Rays में जुड़ जाते हैं।"
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) Rays$",
+      "जैकपॉट! {0} Rays जीते"
+    ],
+    [
+      "^Won ([0-9.,]+) Rays$",
+      "{0} Rays जीते"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays at (.+)$",
+      "{0} ने {2} बजे {1} Rays जीते"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays in (\\d+) spins: ([0-9.,+ ]+)$",
+      "{0} ने {2} स्पिन में {1} Rays जीते: {3}"
+    ],
+    [
+      "^1 win · ([0-9.,]+) Rays$",
+      "1 जीत · {0} Rays"
+    ],
+    [
+      "^(\\d+) wins · ([0-9.,]+) Rays$",
+      "{0} जीत · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) Rays$",
+      "{0} स्पिन · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) Rays$",
+      "{1} लोगों के {0} स्पिन · {2} Rays"
+    ],
+    [
       "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
       "यह Orien Wallet नेटवर्क के नियमों के लिए बहुत पुराना है। इस्तेमाल जारी रखने के लिए {0} पर अपडेट करें। आपके वॉलेट बने रहते हैं।"
     ],
@@ -2849,6 +2889,76 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "इस घंटे {1} माइनर रिपोर्ट में से {0} में कनेक्शन विफल रहा"
+    ],
+    [
+      "^Sent with (.+)$",
+      "{0} के साथ भेजा गया",
+      "^Spotlight · (\\d+) min left$",
+      "स्पॉटलाइट · {0} मिनट बाकी"
+    ],
+    [
+      "^Spotlight · (\\d+) h (\\d+) min left$",
+      "स्पॉटलाइट · {0} घंटे {1} मिनट बाकी"
+    ],
+    [
+      "^Spotlight · (\\d+) h left$",
+      "स्पॉटलाइट · {0} घंटे बाकी"
+    ],
+    [
+      "^(\\d+) h$",
+      "{0} घंटे"
+    ],
+    [
+      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
+      "यह सबके लिए लोग टैब में सबसे ऊपर रहती है। पूरे Orien में एक साथ ज़्यादा से ज़्यादा {0}।"
+    ],
+    [
+      "^(\\d+) of (\\d+) spots open$",
+      "{1} में से {0} जगह खाली"
+    ],
+    [
+      "^All (\\d+) spots are taken\\. One opens in (\\d+) min\\.$",
+      "सभी {0} जगहें भरी हैं। {1} मिनट में एक खाली होगी।"
+    ],
+    [
+      "^All (\\d+) spotlights are taken right now\\.$",
+      "अभी सभी {0} स्पॉटलाइट जगहें भरी हैं।"
+    ],
+    [
+      "^Your post is in the spotlight for (\\d+) more min\\.$",
+      "आपकी पोस्ट {0} मिनट और स्पॉटलाइट में रहेगी।"
+    ],
+    [
+      "^Spotlight for (\\d+) Rays$",
+      "{0} Rays में स्पॉटलाइट करें"
+    ],
+    [
+      "^You need ([\\d.,]+) more Rays$",
+      "आपको {0} और Rays चाहिए"
+    ],
+    [
+      "^You need ([\\d.,]+) more settled Rays for this\\.$",
+      "इसके लिए आपको {0} और उपलब्ध Rays चाहिए।"
+    ],
+    [
+      "^You can't shop right now: (.+)\\.$",
+      "आप अभी खरीदारी नहीं कर सकते: {0}।"
+    ],
+    [
+      "^Shout · (\\d+) Rays$",
+      "ऐलान · {0} Rays"
+    ],
+    [
+      "^Your message glows on top of the group chat for (\\d+) minutes?$",
+      "आपका संदेश {0} मिनट तक ग्रुप चैट में सबसे ऊपर चमकेगा"
+    ],
+    [
+      "^Someone is shouting right now\\. Free again in (\\d+:\\d{2})$",
+      "अभी कोई ऐलान चल रहा है। {0} में फिर खाली होगा"
+    ],
+    [
+      "^You need ([\\d.]+) more Rays? to shout$",
+      "ऐलान के लिए आपको {0} और Rays चाहिए"
     ]
   ],
   "_guides": {
@@ -3703,6 +3813,7 @@
   "Spin again": "फिर से घुमाएँ",
   "Every spin wins, and the group chat sees what you won.": "हर बार घुमाने पर जीत होती है, और ग्रुप चैट देखता है कि आपने क्या जीता।",
   "You have 1 more spin today.": "आज आपके पास 1 और स्पिन है।",
+  "Added to your Rays. Spend them in the Rays shop.": "आपकी Rays में जोड़ दिए गए। इन्हें Rays दुकान में खर्च करें।",
   "Staking": "स्टेकिंग",
   "Your staking": "आपकी स्टेकिंग",
   "Your validator": "आपका वैलिडेटर",
@@ -3922,5 +4033,50 @@
   "unfollowed": "अनफ़ॉलो किया",
   "account suspended": "खाता निलंबित",
   "Limits": "सीमाएँ",
-  "New Rays are ready 3 days after you earn them.": "नए Rays कमाने के 3 दिन बाद तैयार होते हैं।"
+  "New Rays are ready 3 days after you earn them.": "नए Rays कमाने के 3 दिन बाद तैयार होते हैं।",
+  "Send with effect": "इफ़ेक्ट के साथ भेजें",
+  "It plays across the chat for everyone when your message arrives.": "आपका संदेश पहुँचते ही यह चैट में सबके लिए चलता है।",
+  "Remove effect": "इफ़ेक्ट हटाएं",
+  "Owned": "आपका",
+  "Shop": "दुकान",
+  "150 Rays": "150 Rays",
+  "You don't have that effect yet.": "आपके पास अभी यह इफ़ेक्ट नहीं है।",
+  "That effect isn't in the shop.": "यह इफ़ेक्ट दुकान में नहीं है।",
+  "Confetti": "कॉन्फ़ेटी",
+  "Sent with Confetti": "कॉन्फ़ेटी के साथ भेजा गया",
+  "Starfall": "टूटते तारे",
+  "Sent with Starfall": "टूटते तारे के साथ भेजा गया",
+  "Supernova": "सुपरनोवा",
+  "Sent with Supernova": "सुपरनोवा के साथ भेजा गया",
+  "Spotlight": "स्पॉटलाइट",
+  "Spotlight this post": "इस पोस्ट को स्पॉटलाइट में डालें",
+  "Price": "कीमत",
+  "Free for you": "आपके लिए मुफ़्त",
+  "Spotlight for free": "मुफ़्त में स्पॉटलाइट करें",
+  "Your post is in the spotlight.": "आपकी पोस्ट स्पॉटलाइट में है।",
+  "How long": "अवधि",
+  "Only your own posts can be in the spotlight.": "सिर्फ़ आपकी अपनी पोस्ट ही स्पॉटलाइट में आ सकती हैं।",
+  "That post isn't up any more.": "वह पोस्ट अब मौजूद नहीं है।",
+  "Replies and reposts can't be in the spotlight.": "जवाब और रीपोस्ट स्पॉटलाइट में नहीं आ सकते।",
+  "You already have a post in the spotlight.": "आपकी एक पोस्ट पहले से स्पॉटलाइट में है।",
+  "Pick 1 to 3 hours.": "1 से 3 घंटे चुनें।",
+  "You can't shop right now: verify a wallet to earn Rays.": "आप अभी खरीदारी नहीं कर सकते: Rays पाने के लिए एक वॉलेट लिंक करें।",
+  "You can't shop right now: this account can't earn Rays right now.": "आप अभी खरीदारी नहीं कर सकते: यह खाता अभी Rays नहीं पा सकता।",
+  "You can't shop right now: OrienBot doesn't take part.": "आप अभी खरीदारी नहीं कर सकते: OrienBot इसमें हिस्सा नहीं लेता।",
+  "Shout": "ऐलान",
+  "Shout · Free": "ऐलान · मुफ़्त",
+  "Free": "मुफ़्त",
+  "End this shout?": "यह ऐलान बंद करें?",
+  "End": "बंद करें",
+  "Keep": "रहने दें",
+  "End shout": "ऐलान बंद करें",
+  "Cancel shout": "ऐलान रद्द करें",
+  "Tap again to shout": "ऐलान के लिए फिर से टैप करें",
+  "Shout to everyone": "सभी से ऐलान करें",
+  "You can't shout right now.": "अभी आप ऐलान नहीं कर सकते।",
+  "Someone is shouting right now. Try again when it ends.": "अभी कोई ऐलान चल रहा है। उसके खत्म होने पर फिर कोशिश करें।",
+  "You need more settled Rays to shout.": "ऐलान के लिए आपको और तैयार Rays चाहिए।",
+  "You can only shout your own messages.": "आप केवल अपने संदेशों का ऐलान कर सकते हैं।",
+  "That message is gone.": "वह संदेश अब नहीं है।",
+  "Shout isn't open on Orien Network yet.": "Orien Network पर ऐलान अभी शुरू नहीं हुआ है।"
 }

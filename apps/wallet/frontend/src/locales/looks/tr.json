@@ -5,6 +5,7 @@
   "Bubbles": "Balonlar",
   "Emblems": "Amblemler",
   "Effects": "Efektler",
+  "Send effects": "Mesaj efektleri",
   "Name colour": "İsim rengi",
   "Name font": "İsim yazı tipi",
   "Name size": "İsim boyutu",
@@ -12,6 +13,7 @@
   "Bubble": "Balon",
   "Emblem": "Amblem",
   "Profile effect": "Profil efekti",
+  "Send effect": "Mesaj efekti",
   "Solid": "Düz",
   "Ember": "Kor",
   "Sunrise": "Gün doğumu",
@@ -259,5 +261,13 @@
   "Orbiting hearts": "Dönen kalpler",
   "Sparkles": "Pırıltılar",
   "Pet moon": "Evcil ay",
-  "Chain blocks": "Zincir blokları"
+  "Chain blocks": "Zincir blokları",
+  "Skins": "Görünümler",
+  "Colour": "Renk",
+  "Pastel": "Pastel",
+  "Midnight": "Gece yarısı",
+  "Sakura": "Sakura",
+  "Gold foil": "Altın varak",
+  "Lucky wheel": "Şans çarkı",
+  "Red envelope": "Kırmızı zarf"
 }

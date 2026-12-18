@@ -3,18 +3,26 @@
   import Mark from '../../components/Mark.svelte';
   import Check from '@lucide/svelte/icons/check';
   import { display } from '../../preferences.svelte.ts';
-  import type { Wheel } from '../../services/messages.ts';
+  import type { Wheel, WheelSpin } from '../../services/messages.ts';
+  import { SPECKS, slice as paintOf, wheelSkin } from '../looks/skins.ts';
 
-  let { wheel, spin, busy, close, finished, names = {} }: {
-    names?: Record<string, string>;
+  /** `skin`: the wheel skin you wear from the Rays shop (an item id); the classic wheel without one. */
+  let { wheel, spin, busy, close, finished, names = {}, skin }: {
+    names?: Record<string, string>; skin?: string | null;
     wheel: Wheel; spin: () => Promise<Wheel>; busy: boolean; close: () => void; finished: () => Promise<void>;
   } = $props();
-  const { t, settings } = display();
+  const { t, tr, format, join, settings } = display();
+  const uid = $props.id();
 
-  const confetti = ['#f2c94c', '#ffe27a', '#e8404a', '#7fb0ff', '#6fe0a6', '#c79bff', '#fff'];
-  // Each slice: a light and a deep shade; the top prize is black and gold.
-  const colors = [['#ffe27a', '#e0a325'], ['#ff6b74', '#b81f2c'], ['#7fb0ff', '#2b5fd9'], ['#6fe0a6', '#1f9a5c'], ['#c79bff', '#7a3fe0'], ['#3a2a12', '#0d0904']];
-  const ink = ['#3a2604', '#fff', '#fff', '#08341d', '#fff', '#ffd75e'];
+  // Each slice: a light and a deep shade, and its words' colour; the top prize
+  // is black and gold. A skin repaints them, and the rim, hub, lights, pointer
+  // and glow; the classic wheel keeps the plain 2.0 frame.
+  const paint = $derived(wheelSkin(skin));
+  const skinned = $derived(paint.key !== 'classic');
+  const fx = $derived(paint.fx);
+  const confetti = $derived(skinned ? [...paint.slices.map(([light]) => light), paint.jackpot[1], paint.glow, '#fff']
+    : ['#f2c94c', '#ffe27a', '#e8404a', '#7fb0ff', '#6fe0a6', '#c79bff', '#fff']);
+  const frame = $derived(skinned ? `--wh-divider:${paint.divider};--wh-glow:${paint.glow};--wh-bulb:${paint.bulb};--wh-pin:${paint.pointer};--wh-back:${paint.rimBack}` : undefined);
   const r = 100;
   const point = (deg: number, radius: number) => [Math.sin(deg * Math.PI / 180) * radius, -Math.cos(deg * Math.PI / 180) * radius] as const;
   const f = (n: number) => n.toFixed(2);
@@ -29,14 +37,23 @@
   let ticking = $state(false);
   let bits = $state.raw<{ id: number; x: number; y: number; r: number; delay: number; color: string }[]>([]);
   let disc: SVGGElement | undefined = $state();
-  let frame = 0;
+  let raf = 0;
   let timers: ReturnType<typeof setTimeout>[] = [];
   let burst = 0;
 
   const n = $derived(current.prizes.length || 6);
   const step = $derived(360 / n);
+  // Today's spins pay Rays. Only on the day the wheel switched over can an
+  // earlier ORN spin be among them; its slot is on the old wheel, so it is
+  // counted but never used to aim this one.
   const spins = $derived(current.spins);
-  const total = $derived(Math.round(spins.reduce((sum, s) => sum + Number(s.orn || 0), 0) * 100) / 100);
+  const rays = $derived(spins.filter(s => s.rays != null));
+  const total = $derived(rays.reduce((sum, s) => sum + (s.rays ?? 0), 0));
+  // An ORN spin from before the switch was paid to a wallet: shown as "+1 ORN".
+  const orn = $derived(Math.round(spins.reduce((sum, s) => sum + (s.rays == null ? Number(s.orn || 0) : 0), 0) * 100) / 100);
+  const mixed = $derived(rays.length > 0 && rays.length < spins.length);
+  const number = (value: number) => value.toLocaleString(settings.language);
+  const winOf = (s: WheelSpin) => s.rays != null ? format('{0} Rays', s.rays) : format('{0} ORN', Number(s.orn || 0));
   const left = $derived(current.spins_left ?? (current.can_spin ? 1 : 0));
   const hours = $derived(Math.min(24, current.hours || 0));
   const tiers = $derived(current.tiers ?? []);
@@ -44,19 +61,25 @@
   const used = $derived(spins.length);
   const resting = $derived(!spinning && !busy);
   const last = $derived(spins.at(-1));
+  const need = $derived(next ? next.hours - hours : 0);
   const until = $derived.by(() => {
     const all = Math.ceil(Math.max(0, current.next - Date.now() / 1000) / 60), h = Math.floor(all / 60), m = all % 60;
     return h ? h + 'h ' + m + 'm' : m + 'm';
   });
   const wallet = (address: string) => names[address] || (address.length > 20 ? address.slice(0, 8) + '…' + address.slice(-6) : address);
+  // The Market's own English, as a sentence.
+  const sentence = (text: string) => { const said = tr(text); return said.charAt(0).toUpperCase() + said.slice(1) + (/[.!?。！？]$/.test(said) ? '' : '.'); };
+  // A slice's words shrink to fit: "1,000" and longer words for JACKPOT.
+  const amountSize = (text: string) => text.length > 3 ? 15 : text.length > 2 ? 18 : 22;
+  const unitSize = (text: string) => Math.max(5, Math.min(8, 56 / text.length));
   const bulbs = $derived(Array.from({ length: 24 }, (_, i) => point(i * 15, 110)));
 
   // Land where the last spin stopped, with no animation.
   $effect(() => {
-    const slot = untrack(() => last?.slot);
+    const slot = untrack(() => rays.at(-1)?.slot);
     if (slot != null && untrack(() => turn) === 0) aim(slot);
   });
-  onDestroy(() => { cancelAnimationFrame(frame); timers.forEach(clearTimeout); });
+  onDestroy(() => { cancelAnimationFrame(raf); timers.forEach(clearTimeout); });
 
   function aim(slot: number) {
     const target = 360 - (slot + 0.5) * step + (Math.random() - 0.5) * step * 0.6;
@@ -100,9 +123,9 @@
             stop = { at: now, from: angle, to, time: 3 * (to - angle) / SPEED * 1000 };
           }
         }
-        frame = requestAnimationFrame(tick);
+        raf = requestAnimationFrame(tick);
       };
-      frame = requestAnimationFrame(tick);
+      raf = requestAnimationFrame(tick);
     });
   }
   function pop(big: boolean) {
@@ -131,7 +154,7 @@
       void finished();
     } catch (error) {
       spinning = false;
-      issue = typeof error === 'string' ? error : error instanceof Error ? error.message : 'Something went wrong';
+      issue = typeof error === 'string' ? tr(error) : error instanceof Error ? error.message : t('Something went wrong.');
     }
   }
   const slice = (i: number) => {
@@ -142,26 +165,80 @@
 
 <div class="stage">
   <h3>{t('Lucky wheel')}</h3>
-  <div class="wheel" class:spinning class:won>
+  <div class={['wheel', fx && 'fx-' + fx, { spinning, won, skinned }]} style={frame}>
     <svg viewBox="-120 -120 240 240" aria-hidden="true">
       <defs>
-        {#each colors as [a, b], i}
-          <radialGradient id={'wh-g' + i} cx="0" cy="0" r={r} gradientUnits="userSpaceOnUse"><stop offset="0.15" stop-color={a}/><stop offset="1" stop-color={b}/></radialGradient>
+        {#each current.prizes as _, i}
+          {@const [light, deep] = paintOf(paint, i, n)}
+          <radialGradient id={uid + '-g' + i} cx="0" cy="0" r={r} gradientUnits="userSpaceOnUse"><stop offset="0.15" stop-color={light}/><stop offset="1" stop-color={deep}/></radialGradient>
         {/each}
+        {#if skinned}
+          <linearGradient id={uid + '-rim'} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color={paint.rim[0]}/><stop offset=".45" stop-color={paint.rim[1]}/><stop offset="1" stop-color={paint.rim[2]}/>
+          </linearGradient>
+          <radialGradient id={uid + '-hub'} cx=".36" cy=".3" r=".85">
+            <stop offset="0" stop-color={paint.hub[0]}/><stop offset=".5" stop-color={paint.hub[1]}/><stop offset="1" stop-color={paint.hub[2]}/>
+          </radialGradient>
+        {/if}
+        {#if fx === 'neon'}
+          <filter id={uid + '-neon'} x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="2.4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        {:else if fx === 'glint'}
+          <clipPath id={uid + '-face'}><circle r={r}/></clipPath>
+          <linearGradient id={uid + '-sheen'} x1="0" y1="0" x2="1" y2=".4">
+            <stop offset=".38" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".62"/><stop offset=".62" stop-color="#fff" stop-opacity="0"/>
+          </linearGradient>
+        {/if}
       </defs>
+      {#if skinned}<circle r="113.5" fill={paint.rimBack}/>{/if}
       <g class="disc" class:instant bind:this={disc} style:transform={'rotate(' + turn + 'deg)'}>
-        {#each current.prizes as prize, i}
-          {@const mid = (i + .5) * step}
-          <path class="slice" class:win={won && winning === i} d={slice(i)} fill={'url(#wh-g' + i % colors.length + ')'}/>
-          <g transform={'rotate(' + mid + ')'}>
-            <text class="amount" fill={ink[i % ink.length]} x="0" y={f(-r * .68)} text-anchor="middle" dominant-baseline="middle" font-size={prize.orn.length > 2 ? 18 : 22} font-weight="650">{prize.orn}</text>
-            <text class="unit" fill={ink[i % ink.length]} x="0" y={f(-r * .47)} text-anchor="middle" dominant-baseline="middle" font-size="8" letter-spacing="1">{i === n - 1 ? 'JACKPOT' : 'ORN'}</text>
-          </g>
+        {#each current.prizes as _, i}
+          <path class="slice" class:win={won && winning === i} d={slice(i)} fill={'url(#' + uid + '-g' + i + ')'}/>
         {/each}
+        {#if fx === 'neon'}
+          <g class="lines" stroke={paint.divider} filter={'url(#' + uid + '-neon)'}>
+            {#each current.prizes as _, i}{@const [x, y] = point(i * step, r)}<path d={'M0 0L' + f(x) + ' ' + f(y)}/>{/each}
+            <circle r={r - .7} fill="none"/>
+          </g>
+        {:else if fx === 'stars' || fx === 'twinkle'}
+          <g class="specks">
+            {#each SPECKS as [x, y, size], i}
+              <circle cx={x} cy={y} r={size} style:animation-duration={2.4 + (i % 5) * .35 + 's'} style:animation-delay={-((i * 1.37) % 3) + 's'}/>
+            {/each}
+          </g>
+        {/if}
+        <g filter={fx === 'neon' ? 'url(#' + uid + '-neon)' : undefined}>
+          {#each current.prizes as prize, i}
+            {@const [, , ink] = paintOf(paint, i, n)}
+            {@const amount = number(prize.rays)}
+            {@const unit = i === n - 1 ? t('JACKPOT') : 'RAYS'}
+            <g transform={'rotate(' + (i + .5) * step + ')'}>
+              <text class="amount" fill={ink} x="0" y={f(-r * .68)} text-anchor="middle" dominant-baseline="middle" font-size={amountSize(amount)} font-weight="650">{amount}</text>
+              <text class="unit" fill={ink} x="0" y={f(-r * .47)} text-anchor="middle" dominant-baseline="middle" font-size={unitSize(unit)} letter-spacing="1">{unit}</text>
+            </g>
+          {/each}
+        </g>
       </g>
-      <circle class="rim" r="107" fill="none" stroke-width="7"/>
-      {#each bulbs as [x, y], i}<circle class="bulb" class:odd={i % 2} cx={f(x)} cy={f(y)} r="2.2"/>{/each}
-      <circle class="hub" r="17"/><circle class="core" r="5"/>
+      {#if fx === 'glint'}
+        <g clip-path={'url(#' + uid + '-face)'}><rect class="sheen" x={-r} y={-r} width={r * 2} height={r * 2} fill={'url(#' + uid + '-sheen)'}/></g>
+      {/if}
+      {#if skinned}
+        <circle r="107" fill="none" stroke={'url(#' + uid + '-rim)'} stroke-width="7" filter={fx === 'neon' ? 'url(#' + uid + '-neon)' : undefined}/>
+        <circle r="103.5" fill="none" stroke={paint.rimBack} stroke-opacity=".6" stroke-width=".8"/>
+      {:else}
+        <circle class="rim" r="107" fill="none" stroke-width="7"/>
+      {/if}
+      <g filter={fx === 'neon' ? 'url(#' + uid + '-neon)' : undefined}>
+        {#each bulbs as [x, y], i}<circle class="bulb" class:odd={i % 2} cx={f(x)} cy={f(y)} r="2.2"/>{/each}
+      </g>
+      {#if skinned}
+        <circle r="17" fill={'url(#' + uid + '-hub)'} stroke={paint.hubEdge} stroke-width="1.6"/>
+        <circle r="11.5" fill="none" stroke={paint.hubEdge} stroke-opacity=".55" stroke-width=".7"/>
+        <circle r="5.5" fill={paint.hubCore}/><circle r="1.6" fill={paint.hubInk}/>
+      {:else}
+        <circle class="hub" r="17"/><circle class="core" r="5"/>
+      {/if}
     </svg>
     <span class="pin" class:tick={ticking} onanimationend={() => ticking = false}></span>
     {#each bits as bit (bit.id)}
@@ -171,35 +248,39 @@
 
   {#if last && resting}
     <div class="won">
-      {#if spins.length > 1}
-        +{total} ORN<small>{spins.map(s => s.orn).join(' + ')} · {spins.length} spins</small>
-      {:else}+{last.orn} ORN{/if}
+      {rays.length ? format('+{0} Rays', total) : '+' + format('{0} ORN', orn)}
+      {#if spins.length > 1}<small>{format('{0} in {1} spins', spins.map(s => mixed ? winOf(s) : number(s.rays ?? Number(s.orn || 0))).join(' + '), spins.length)}</small>{/if}
     </div>
   {/if}
 
   <p class="text">
-    {#if spinning || busy}Good luck!
-    {:else if last && current.can_spin}You won {last.orn} ORN. You have {left === 1 ? '1 more spin' : left + ' more spins'} today.
-    {:else if last}{last.status === 'paid' ? 'It’s in your wallet' : 'It’s on its way to your wallet'} <span class="who"><Mark size={13}/>{wallet(last.wallet)}</span>.{#if !next}{' '}More spins in {until}.{/if}
-    {:else if current.can_spin}Every spin wins, and the group chat sees what you won.
-    {:else if current.reason}{current.reason.charAt(0).toUpperCase() + current.reason.slice(1)}.{/if}
+    {#if spinning || busy}{t('Good luck!')}
+    {:else if last && current.can_spin}{join(format('You won {0}.', winOf(last)), left === 1 ? t('You have 1 more spin today.') : format('You have {0} more spins today.', left))}
+    {:else if last && last.rays != null}{join(t('Added to your Rays. Spend them in the Rays shop.'), !next && format('More spins in {0}.', until))}
+    {:else if last}
+      {@const [before, after] = t(last.status === 'paid' ? 'It’s in your wallet {0}.' : 'It’s on its way to your wallet {0}.').split('{0}')}
+      {before}<span class="who"><Mark size={13}/>{wallet(last.wallet)}</span>{join(after, !next && format('More spins in {0}.', until))}
+    {:else if current.can_spin}{t('Every spin wins, and the group chat sees what you won.')}
+    {:else if current.reason}{sentence(current.reason)}{/if}
   </p>
 
   {#if tiers.length}
     <div class="tiers">
-      <div class="head"><b>Mine more, spin more</b><span>{hours} of 24 hours mined</span></div>
+      <div class="head"><b>{t('Mine more, spin more')}</b><span>{format('{0} of {1} hours mined', hours, 24)}</span></div>
       <div class="track">
         <div class="rail"><div class="fill" style:width={hours / 24 * 100 + '%'}></div></div>
         {#each tiers as tier, i}
           {@const state = i < used ? 'used' : hours >= tier.hours ? 'ready' : 'locked'}
-          <div class={'tok ' + state} style:left={tier.hours / 24 * 100 + '%'} title={'Spin ' + tier.spins + ', ' + (state === 'locked' ? 'unlocks at ' + tier.hours + ' hours' : state === 'used' ? 'spun' : 'ready')}>
-            <span class="coin">{#if state === 'used'}<Check size={13} strokeWidth={3.2}/>{:else}{tier.spins}{/if}</span><i class="tip"></i><small>{tier.hours}h</small>
+          <div class={'tok ' + state} style:left={tier.hours / 24 * 100 + '%'}
+            title={state === 'locked' ? format('Spin {0}, unlocks at {1} hours', tier.spins, tier.hours) : format(state === 'used' ? 'Spin {0}, spun' : 'Spin {0}, ready', tier.spins)}>
+            <span class="coin">{#if state === 'used'}<Check size={13} strokeWidth={3.2}/>{:else}{tier.spins}{/if}</span><i class="tip"></i><small>{format('{0} h', tier.hours)}</small>
           </div>
         {/each}
       </div>
       <div class="foot">
-        {#if !next}You've unlocked all {tiers.at(-1)!.spins} spins today.
-        {:else}Mine {next.hours - hours} more {next.hours - hours === 1 ? 'hour' : 'hours'} to unlock {hours < tiers[0]!.hours ? 'your first spin' : 'spin ' + next.spins}.{/if}
+        {#if !next}{format("You've unlocked all {0} spins today.", tiers.at(-1)!.spins)}
+        {:else if hours < tiers[0]!.hours}{need === 1 ? t('Mine 1 more hour to unlock your first spin.') : format('Mine {0} more hours to unlock your first spin.', need)}
+        {:else}{need === 1 ? format('Mine 1 more hour to unlock spin {0}.', next.spins) : format('Mine {0} more hours to unlock spin {1}.', need, next.spins)}{/if}
       </div>
     </div>
   {/if}
@@ -208,35 +289,53 @@
   <div class="buttons">
     <button class="action" disabled={spinning} onclick={close}>{t('Close')}</button>
     {#if current.can_spin || spinning}
-      <button class="action primary spin" disabled={spinning || busy} onclick={go}>{spinning ? 'Spinning…' : left > 1 ? 'Spin (' + left + ' left)' : spins.length ? 'Spin again' : 'Spin'}</button>
+      <button class="action primary spin" disabled={spinning || busy} onclick={go}>{spinning ? t('Spinning…') : left > 1 ? format('Spin ({0} left)', left) : spins.length ? t('Spin again') : t('Spin')}</button>
     {/if}
   </div>
-  <small class="odds">Prizes {current.prizes[0]?.orn} to {current.prizes.at(-1)?.orn} ORN, paid to your linked wallet. {current.remaining} ORN left today.</small>
-  <small class="odds">Resets {new Date(current.next * 1000).toLocaleString(settings.language)}</small>
+  {#if current.prizes.length}
+    <small class="odds">{format('Prizes {0} to {1} Rays, added to your Rays at once.', current.prizes[0]!.rays, current.prizes.at(-1)!.rays)}</small>
+  {/if}
+  <small class="odds">{format('Resets {0}', new Date(current.next * 1000).toLocaleString(settings.language))}</small>
 </div>
 
 <style>
   .stage { display: grid; justify-items: center; text-align: center; gap: 0; }
   h3 { font-size: 16px; font-weight: 650; margin: 2px 0 0; color: var(--ink); }
   .wheel { position: relative; width: min(270px, 74vw); aspect-ratio: 1; margin: 22px auto 0; }
-  .wheel::before { content: ''; position: absolute; inset: -10px; border-radius: 50%; opacity: 0; filter: blur(22px); background: var(--accent); transition: opacity .4s; }
+  .wheel::before { content: ''; position: absolute; inset: -10px; border-radius: 50%; opacity: 0; filter: blur(22px); background: var(--wh-glow, var(--accent)); transition: opacity .4s; }
   .wheel.spinning::before, .wheel.won::before { opacity: .22; }
+  /* A skin's own light stays faintly behind it, and brightens while it turns. */
+  .wheel.skinned::before { opacity: .16; }
+  .wheel.skinned:is(.spinning, .won)::before { opacity: .34; }
   svg { position: relative; width: 100%; height: 100%; display: block; overflow: visible; }
   .disc { transform-box: view-box; transform-origin: 0 0; transition: transform 5.2s cubic-bezier(.1,.75,.08,1); }
   .disc.instant { transition: none; }
-  .slice { stroke: #f7d774; stroke-width: 1.4; }
+  .slice { stroke: var(--wh-divider, #f7d774); stroke-width: 1.4; }
   .slice.win { animation: win .5s ease-in-out 4 alternate; }
   @keyframes win { to { filter: brightness(1.4) saturate(1.2); } }
   .unit { font-weight: 700; opacity: .8; }
   .rim { stroke: var(--stroke); }
-  .bulb { fill: var(--dim); opacity: .55; }
+  .bulb { fill: var(--wh-bulb, var(--dim)); opacity: .55; }
+  /* A hairline of the rim's dark keeps light bulbs apart from a light rim. */
+  .skinned .bulb { opacity: .85; stroke: var(--wh-back); stroke-width: .6; stroke-opacity: .5; }
   .spinning .bulb { animation: blink .3s steps(1) infinite; }
   .spinning .bulb.odd { animation-delay: .15s; }
-  .won .bulb { fill: var(--accent); opacity: 1; }
-  @keyframes blink { 50% { opacity: 1; fill: var(--ink); } }
+  .won .bulb { fill: var(--wh-bulb, var(--accent)); opacity: 1; }
+  @keyframes blink { 50% { opacity: 1; fill: var(--wh-bulb, var(--ink)); } }
+  .skinned.spinning .bulb { animation-name: blink-skin; }
+  @keyframes blink-skin { 50% { opacity: .25; } }
+  /* Neon: lit lines between the slices. Stars and twinkle: specks on the
+     disc, turning with it; twinkle's slowly brighten and fade, each in its
+     own time. Glint: a soft light that glides over the disc and back. */
+  .lines { stroke-width: 1.3; stroke-linecap: round; }
+  .specks circle { fill: #fff; opacity: .8; }
+  .fx-twinkle .specks circle { animation: twinkle 2.8s ease-in-out infinite alternate; }
+  @keyframes twinkle { from { opacity: .12; } to { opacity: .95; } }
+  .sheen { transform: translateX(-180px); animation: glint 5.6s ease-in-out infinite alternate; }
+  @keyframes glint { 0%, 12% { transform: translateX(-180px); } 88%, 100% { transform: translateX(180px); } }
   .hub { fill: var(--background); stroke: var(--stroke); stroke-width: 2; }
   .core { fill: var(--ink); }
-  .pin { position: absolute; top: -9px; left: 50%; width: 22px; height: 28px; margin-left: -11px; transform-origin: 50% 6px; background: var(--ink); clip-path: polygon(0 0, 100% 0, 100% 35%, 50% 100%, 0 35%); }
+  .pin { position: absolute; top: -9px; left: 50%; width: 22px; height: 28px; margin-left: -11px; transform-origin: 50% 6px; background: var(--wh-pin, var(--ink)); clip-path: polygon(0 0, 100% 0, 100% 35%, 50% 100%, 0 35%); }
   .pin.tick { animation: tick .12s ease-out; }
   @keyframes tick { 40% { transform: rotate(-20deg); } }
   .bit { position: absolute; z-index: 3; left: 50%; top: 50%; width: 7px; height: 12px; border-radius: 2px; pointer-events: none; animation: burst 1.5s cubic-bezier(.15,.7,.3,1) forwards; }
@@ -280,7 +379,9 @@
     .odds { text-align: left; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .bulb, .slice.win, .won, .ready .coin { animation: none !important; }
+    .bulb, .slice.win, .won, .ready .coin, .specks circle { animation: none !important; }
+    .fx-twinkle .specks circle { opacity: .6; }
+    .sheen { animation: none; transform: translateX(-62px); }
     .bit { display: none; }
   }
 </style>

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { announcementMessage, chatKey, matchesMessage, mergeThread, messageText, rows, submitOnEnter, threadUnread, type Inbox, type ThreadRow, type Message } from '../src/services/messages.ts';
-import { canTranslate, deliver, giftTotal, personRow, toUnits, translationKey, translationSources, validDraft } from '../src/features/messages/model.ts';
-import type { Draft } from '../src/services/messages.ts';
+import { canTranslate, deliver, giftTotal, mentionChoices, mentionsOf, personRow, toUnits, translationKey, translationSources, validDraft } from '../src/features/messages/model.ts';
+import type { Draft, TextRequest } from '../src/services/messages.ts';
+import { shoutClock, shoutProblem, shoutRays } from '../src/features/messages/shout.ts';
+import { labels } from '../src/labels.ts';
 import { currentEnvelope, matchesReceipt, reviewEnvelope } from '../src/features/messages/envelope.ts';
 import { sampleSnapshot } from '../src/preview/sample.ts';
 import { sampleQuote } from '../src/preview/payments.ts';
@@ -154,6 +156,24 @@ test('partial delivery consumes a private reply once and retries only the attach
   assert.equal(recent[1]?.reply_to, undefined);
 });
 
+test('a send effect goes with the first part of a message only, then the draft lets it go', async () => {
+  const client = sampleMessenger();
+  const chat = { kind: 'direct', id: 2 } as const;
+  const before = (await client.thread(1, chat)).messages.length;
+  const draft: Draft = { body: 'surprise', photos: [{ data: 'sample-photo' }], effect: 'send-confetti' };
+  const named: (string | undefined)[] = [];
+  await deliver(client, 1, chat, draft, () => true, (_chat, _bot, _id, _receipt, effect) => named.push(effect));
+  const sent = (await client.thread(1, chat)).messages.slice(before);
+  assert.deepEqual(sent.map(m => [m.kind, m.effect]), [['text', 'send-confetti'], ['photo', undefined]]);
+  assert.deepEqual(named, ['send-confetti', undefined]);
+  assert.equal(draft.effect, undefined);
+  // One not owned is refused, as the Market refuses it, and stays picked to try again.
+  const unowned: Draft = { body: 'again', effect: 'send-supernova' };
+  await assert.rejects(deliver(client, 1, chat, unowned, () => true, () => {}), e => e === 'effect-unowned');
+  assert.equal(unowned.effect, 'send-supernova');
+  assert.equal(unowned.body, 'again');
+});
+
 test('new direct chat cannot reuse a listing and first send transitions to the returned thread', async () => {
   const client = sampleMessenger();
   const person = { id: 8, name: 'lena' };
@@ -189,6 +209,26 @@ test('group administration and message actions round-trip through the preview cl
   assert.equal((await client.thread(1, chat)).messages.at(-1)?.kind, 'deleted');
   await client.action(1, { kind: 'kick', id, member: 1 });
   assert(!(await client.inbox(1)).groups.some(g => g.id === id));
+});
+
+test('a group offers its other members after @ and finds whom older messages name', async () => {
+  const members = [{ id: 1, name: 'rowan' }, { id: 2, name: 'mira' }, { id: 3, name: 'jonah' }, { id: 4, name: 'Amir' }];
+  assert.deepEqual(mentionChoices(members, '', 1).map(p => p.name), ['mira', 'jonah', 'Amir']);
+  assert.deepEqual(mentionChoices(members, 'MI', 1).map(p => p.name), ['mira', 'Amir']);
+  assert.deepEqual(mentionChoices(members, 'row', 1), []);
+  const named = (body: string) => mentionsOf({ body }, members)?.map(p => p.name);
+  assert.deepEqual(named('@ROWAN and (@amir), not me@mira.com, @@jonah or @jo'), ['rowan', 'Amir']);
+  assert.deepEqual(named('@mira_ is someone else'), []);
+  // What the Market says wins, and outside a group nothing is guessed.
+  assert.deepEqual(mentionsOf({ body: '@mira', mentions: [] }, members), []);
+  assert.equal(mentionsOf({ body: '@mira' }), undefined);
+  const client = sampleMessenger();
+  const chat = { kind: 'group', id: 3 } as const;
+  const shift = (await client.thread(1, chat)).messages[0]!;
+  assert.equal(shift.mentions, undefined);
+  assert.deepEqual(mentionsOf(shift, (await client.thread(1, chat)).members)?.map(p => p.id), [1, 4]);
+  await client.send({ viewer: 1, chat, body: '@mira on it' });
+  assert.deepEqual((await client.thread(1, chat)).messages.at(-1)?.mentions?.map(p => p.name), ['mira']);
 });
 
 test('envelope totals use exact units, round allowance up and enforce share limits', () => {
@@ -274,4 +314,62 @@ test('the preview channel reads, posts, edits and removes announcements', async 
   await client.action(1, { kind: 'announceread', upto: page.latest });
   assert.equal((await client.inbox(1)).announcements?.unread, 0);
   await assert.rejects(client.action(1, { kind: 'announce', body: 'hi' }));
+});
+
+test('shout mode sends one group chat message as a shout, and an edit never shouts', async () => {
+  const client = sampleMessenger();
+  const room = { kind: 'room' } as const;
+  // The preview starts with someone else's shout on top of the group chat.
+  const first = await client.thread(1, room);
+  assert(first.shout && first.shout.left > 0 && first.shout.message.id);
+  const busy = await client.action(1, { kind: 'shout' });
+  assert.equal(busy.can, false);
+  assert.equal(busy.why, 'busy');
+  assert(busy.wait > 0);
+  // Nothing is sent while someone else is shouting: the words stay.
+  const draft: Draft = { body: 'hello everyone', shout: { rays: 50, minutes: 5 } };
+  await assert.rejects(deliver(client, 1, room, draft, () => true, () => {}), e => e === 'shout-busy');
+  assert.equal(draft.body, 'hello everyone');
+  assert.equal((await client.thread(1, room)).messages.length, first.messages.length);
+  // A moderator ends it; then the shout goes out, and shout mode ends.
+  assert.deepEqual(await client.action(1, { kind: 'shoutend' }), { ended: true });
+  assert.equal((await client.thread(1, room)).shout, null);
+  const open = await client.action(1, { kind: 'shout' });
+  assert.equal(open.can, true);
+  let receipt: { shout?: unknown } | undefined;
+  await deliver(client, 1, room, draft, () => true, (_chat, _bot, _id, sent) => receipt = sent);
+  assert.equal(draft.shout, undefined);
+  assert.equal(draft.body, '');
+  const page = await client.thread(1, room);
+  assert.equal(page.shout?.message.id, page.messages.at(-1)!.id);
+  assert.equal((receipt?.shout as { id?: number } | undefined)?.id, page.shout?.id);
+  // Editing while in shout mode saves the words and sends no shout.
+  const sent: TextRequest[] = [];
+  const send = client.send;
+  client.send = async request => { sent.push(request); return send(request); };
+  const edit: Draft = { body: 'fixed', edit: { id: page.messages.at(-1)!.id, original: '' }, shout: { rays: 50, minutes: 5 } };
+  await deliver(client, 1, room, edit, () => true, () => {});
+  assert.equal(sent.length, 0);
+  assert.equal(edit.shout?.rays, 50);
+  // A normal message never asks for a shout.
+  await deliver(client, 1, room, { body: 'plain' }, () => true, () => {});
+  assert.equal(sent.at(-1)?.shout, undefined);
+  // Only your own messages can be shouted.
+  const theirs = page.messages.find(m => m.author?.id !== 1)!;
+  await client.action(1, { kind: 'shoutend' });
+  await assert.rejects(client.action(1, { kind: 'shoutmessage', id: theirs.id }), e => e === 'shout-own');
+});
+
+test('a shout counts down as m:ss and costs 50 Rays, or nothing for the free accounts', () => {
+  assert.equal(shoutClock(300), '5:00');
+  assert.equal(shoutClock(61.2), '1:02');
+  assert.equal(shoutClock(9), '0:09');
+  assert.equal(shoutClock(-3), '0:00');
+  assert.equal(shoutRays({ price: '50', free: false }), 50);
+  assert.equal(shoutRays({ price: 50, free: true }), 0);
+  assert.equal(shoutRays(undefined), 50);
+  // The Market's refusals read as labels; a missing route means it can't shout yet.
+  for (const code of ['shout-busy', 'shout-short', 'shout-own', 'shout-gone', 'shout-closed'])
+    assert((labels as readonly string[]).includes(shoutProblem(code)), code);
+  assert.equal(shoutProblem('not-found'), "Shout isn't open on Orien Network yet.");
 });

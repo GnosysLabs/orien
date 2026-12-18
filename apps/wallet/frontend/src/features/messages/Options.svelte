@@ -42,6 +42,11 @@
   let index = $derived(panel.kind === 'photo' ? panel.index : 0);
   const direct = $derived(page?.conversation);
   const envelope = $derived(panel.kind === 'gift' || panel.kind === 'envelope');
+  // The skin an envelope's card in this chat shows, so its dialog opens in it.
+  const skin = $derived.by(() => {
+    const id = panel.kind === 'envelope' ? panel.id : undefined;
+    return id ? page?.messages.find(m => m.envelope?.id === id)?.envelope?.skin : undefined;
+  });
   const room = $derived(active?.chat.kind === 'room');
   const heading = $derived.by(() => {
     if (reported) return t('Report');
@@ -151,10 +156,10 @@
   </div>
 {:else}
 {#snippet corner()}<div class="bar"><button class="icon" disabled={busy} aria-label={t('Close')} onclick={close}><X size={16}/></button></div>{/snippet}
-<Modal title={heading} subtitle={detail} {close} {busy} bare={envelope} size={envelope || panel.kind === 'wheel' ? 'xl' : 'md'} label={t(envelope ? 'Red envelope' : 'Messages')} header={envelope ? corner : undefined} bind:frame={frame}>
+<Modal title={heading} subtitle={detail} {close} {busy} bare={envelope} size={panel.kind === 'wheel' ? 'xl' : 'md'} label={t(envelope ? 'Red envelope' : 'Messages')} header={envelope ? corner : undefined} bind:frame={frame}>
   <div class="content" class:envelope>
-    {#if busy}<small role="status">{t('Loading…')}</small>{/if}
-    {#if issue}<p class="alert" role="alert">{issue}</p>{/if}
+    {#if busy && !envelope}<small role="status">{t('Loading…')}</small>{/if}
+    {#if issue && !envelope}<p class="alert" role="alert">{issue}</p>{/if}
     {#if reported}
       <p role="status">Report sent. Thanks for letting us know.</p>
     {:else if reporting || panel.kind === 'report'}
@@ -204,7 +209,7 @@
       {#if profile}
         {#if !bot && !pet}<small>{profile.wallets?.length ? t('Linked wallet') + ' · ' : ''}{profile.swaps_done ?? 0} swaps</small>{/if}
         {#if viewer && viewer !== p.id}
-          {#if room && page?.you?.verified && !page.you.banned && draft && !draft.edit && !draft.sending}
+          {#if (active?.chat.kind === 'group' || (room && page?.you?.verified && !page.you.banned)) && draft && !draft.edit && !draft.sending}
             <button class="action" onclick={() => {
               draft!.body += (draft!.body && !/\s$/.test(draft!.body) ? ' ' : '') + '@' + p.name + ' ';
               close();
@@ -248,7 +253,7 @@
         void tick().then(focus);
       }}/>
     {:else if active && page && ['gift','envelope','wheel'].includes(panel.kind)}
-      <Rewards {names} {panel} {act} {active} {owner} {client} {viewer} {run} {busy} {close} {changed}/>
+      <Rewards {names} {panel} {act} {active} {owner} {client} {viewer} {run} {busy} {close} {changed} {skin} issue={envelope ? issue : ''}/>
     {/if}
   </div>
 </Modal>
@@ -269,8 +274,12 @@
   }
   @keyframes reveal { from { opacity: 0; } }
   .content { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
-  .content.envelope { padding: 34px 32px 30px; gap: 11px; }
-  .bar { position: absolute; top: 10px; right: 12px; z-index: 1; }
+  .content.envelope { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; padding: 0; gap: 0; }
+  /* The close button sits on the envelope's top: a soft dark disc keeps it
+     seen on the red and on a skin's paper, which can be light. */
+  .bar { position: absolute; top: 12px; right: 12px; z-index: 3; }
+  .bar .icon { width: 30px; height: 30px; min-height: 30px; border-radius: 50%; color: #fff3d6; background: #0000003a; }
+  .bar .icon:enabled:hover { color: #fff; background: #00000066; }
   .thumbnail { height: 58px; width: 58px; border-radius: 10px; overflow: hidden; }
   .content :global(.line), .content :global(.person) { display: flex; align-items: center; gap: 8px; }
   .content :global(.line) { flex-wrap: wrap; }

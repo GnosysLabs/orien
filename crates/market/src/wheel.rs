@@ -1,6 +1,7 @@
 //! The daily lucky wheel: someone signed in to Orien Network whose verified
 //! wallet has been mining lately spins once a day, for free, and always wins
-//! a little ORN. The server picks the prize; the app only animates to it.
+//! Rays, added to their account at once for the Rays shop (rays.rs). The
+//! server picks the prize; the app only animates to it.
 //!
 //! Who can spin: the account's verified wallet (the one it was the first to
 //! verify, as for the X promo, so a wallet can't be passed around) earned
@@ -9,29 +10,36 @@
 //! in those 24, the more spins it gets that UTC day (see `TIERS`): hours,
 //! not hashrate, so a laptop left on all day spins as often as a big rig.
 //! The spins are shared by the account and its wallet, and one connection
-//! spins for one account a day. Prizes stop for the day once the day's
-//! budget is won; near the end a prize that no longer fits becomes the
-//! biggest one that does.
+//! spins for one account a day. Wheel Rays come on top of the daily cap on
+//! social Rays, and there is no daily budget: Rays cost no ORN.
 //!
-//! The prizes are paid from the wheel's own wallet (--wheel-wallet), the way
-//! the X promo pays (see `earn::Payer`).
+//! Until December 2026 the wheel paid ORN from its own wallet
+//! (--wheel-wallet), the way the X promo pays (see `earn::Payer`). Its payer
+//! still finishes any ORN prize left unpaid from then. Apps from before ask
+//! without `?unit=rays`: they get the old ORN shape and can't spin, so they
+//! never show a Rays prize as ORN.
 
 use crate::api::{App, Failure, refused};
 use crate::explorer::Mined;
+use crate::rays::{Kind, RAY};
 use crate::store::{Store, now, orn, random};
 use anyhow::{Context, Result, bail, ensure};
 use axum::Json;
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::http::{HeaderMap, header};
 use axum::response::{IntoResponse, Response};
 use rusqlite::{OptionalExtension, params};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
 const UNIT: u64 = 1_000_000_000;
 const DAY: u64 = 24 * 3600;
-/// The prizes, in units, and their chances in a thousand. Every spin wins.
-pub const PRIZES: [(u64, u32); 6] = [
+/// The prizes, in whole Rays, and their chances in a thousand. Every spin
+/// wins; the last is the jackpot.
+pub const PRIZES: [(u64, u32); 6] = [(20, 500), (30, 300), (50, 130), (100, 50), (250, 15), (1000, 5)];
+/// The ORN prizes, in units, from before the wheel paid Rays: where old
+/// spins landed, and what apps from before still draw.
+pub const ORN_PRIZES: [(u64, u32); 6] = [
     (UNIT / 2, 500),
     (UNIT, 300),
     (2 * UNIT, 130),
@@ -39,8 +47,10 @@ pub const PRIZES: [(u64, u32); 6] = [
     (10 * UNIT, 15),
     (50 * UNIT, 5),
 ];
-/// The most the wheel gives away in a UTC day.
-pub const DAILY_BUDGET: u64 = 600 * UNIT;
+/// What apps from before read as the ORN wheel's daily budget.
+const OLD_DAILY_BUDGET: u64 = 600 * UNIT;
+/// Why apps from before can't spin.
+const UPDATE: &str = "the lucky wheel pays Rays now. Update Orien Wallet to spin";
 /// Spins a day, by checkpoints with mining rewards in the last 24 hours:
 /// (hours, spins).
 pub const TIERS: [(u64, u64); 4] = [(3, 1), (8, 2), (14, 3), (20, 4)];
@@ -60,30 +70,43 @@ pub(crate) struct Tier {
 
 #[derive(Serialize)]
 pub(crate) struct Prize {
-    orn: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rays: Option<u64>,
+    /// Only for apps from before.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    orn: Option<String>,
     /// In a thousand.
     chance: u32,
 }
 
 #[derive(Clone, Serialize)]
 pub(crate) struct Spin {
-    /// Which of `prizes` it landed on.
+    /// Which of `prizes` it landed on: of the Rays wheel for a Rays prize,
+    /// of the old ORN wheel for an ORN one.
     slot: usize,
-    orn: String,
+    /// Whole Rays won, for a Rays prize.
+    rays: Option<u64>,
+    /// ORN won, for a prize from before the wheel paid Rays.
+    orn: Option<String>,
     wallet: String,
-    /// "paying" or "paid".
+    /// "added" (Rays), or "paying" or "paid" (ORN).
     status: &'static str,
 }
 
 #[derive(Serialize)]
 pub(crate) struct Status {
-    /// Whether the wheel's wallet is set up to pay.
+    /// Whether the wheel is open.
     active: bool,
     signed_in: bool,
+    /// "rays" for apps that asked for Rays; absent in the old ORN shape.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unit: Option<&'static str>,
     prizes: Vec<Prize>,
-    daily_budget: String,
-    /// What is left of today's budget.
-    remaining: String,
+    /// Only in the old ORN shape, which apps from before read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    daily_budget: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    remaining: Option<String>,
     /// Checkpoints with mining rewards in the last 24 hours (at most 24).
     hours: u64,
     hours_required: u64,
@@ -106,6 +129,13 @@ pub(crate) struct Status {
     next: u64,
 }
 
+/// The prizes as an app asks for them: in Rays, or the old ORN shape.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Shape {
+    Rays,
+    Orn,
+}
+
 /// A prize the payer still has to pay.
 pub(crate) struct Unpaid {
     pub id: i64,
@@ -116,18 +146,20 @@ pub(crate) struct Unpaid {
     pub outcome: Option<String>,
 }
 
-fn slot(prize: u64) -> usize {
-    PRIZES
-        .iter()
-        .position(|(amount, _)| *amount == prize)
-        .unwrap_or(0)
+/// Where a prize sits on its wheel: `rays` for a Rays prize, else the ORN
+/// `prize` on the old wheel.
+fn slot(rays: Option<u64>, prize: u64) -> usize {
+    let (table, amount) = match rays {
+        Some(rays) => (&PRIZES, rays),
+        None => (&ORN_PRIZES, prize),
+    };
+    table.iter().position(|(a, _)| *a == amount).unwrap_or(0)
 }
 
-/// The prize a roll from 0 to 999 lands on, made to fit what is left of the
-/// day's budget; none once even the smallest doesn't fit.
-fn prize_for(roll: u32, remaining: u64) -> Option<u64> {
+/// The prize, in Rays, a roll from 0 to 999 lands on.
+fn prize_for(roll: u32) -> u64 {
     let mut left = roll % 1000;
-    let drawn = PRIZES
+    PRIZES
         .iter()
         .find(|(_, chance)| {
             if left < *chance {
@@ -136,12 +168,21 @@ fn prize_for(roll: u32, remaining: u64) -> Option<u64> {
             left -= chance;
             false
         })
-        .map_or(PRIZES[0].0, |(amount, _)| *amount);
-    PRIZES
-        .iter()
-        .rev()
-        .map(|(amount, _)| *amount)
-        .find(|amount| *amount <= drawn && *amount <= remaining)
+        .map_or(PRIZES[0].0, |(amount, _)| *amount)
+}
+
+/// Whole Rays with a comma every three digits, as the apps' language packs
+/// expect: 1,000.
+fn grouped(rays: u64) -> String {
+    let digits = rays.to_string();
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
 }
 
 impl Store {
@@ -200,6 +241,16 @@ impl Store {
             "CREATE INDEX IF NOT EXISTS wheel_spins_by_account ON wheel_spins(account, day);
              CREATE INDEX IF NOT EXISTS wheel_spins_by_wallet ON wheel_spins(wallet, day);",
         )?;
+        // Whole Rays won; NULL for an ORN prize from before, whose `prize`
+        // is in ORN units (a Rays prize's `prize` is 0).
+        let has_rays: bool = self.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('wheel_spins') WHERE name = 'rays')",
+            [],
+            |r| r.get(0),
+        )?;
+        if !has_rays {
+            self.db.execute_batch("ALTER TABLE wheel_spins ADD COLUMN rays INTEGER")?;
+        }
         Ok(())
     }
 
@@ -231,38 +282,48 @@ impl Store {
         )?)
     }
 
-    fn wheel_won(&self, day: u64) -> Result<u64> {
+    /// ORN (in units) and Rays won on UTC day `day`.
+    fn wheel_won(&self, day: u64) -> Result<(u64, u64)> {
         Ok(self.db.query_row(
-            "SELECT COALESCE(SUM(prize), 0) FROM wheel_spins WHERE day = ?1",
+            "SELECT COALESCE(SUM(prize), 0), COALESCE(SUM(rays), 0) FROM wheel_spins WHERE day = ?1",
             [day],
-            |r| r.get(0),
+            |r| Ok((r.get(0)?, r.get(1)?)),
         )?)
     }
 
     /// The account's spins today, oldest first.
     fn wheel_today(&self, handle: &str, day: u64) -> Result<Vec<Spin>> {
         let mut query = self.db.prepare(
-            "SELECT prize, wallet, sequence FROM wheel_spins WHERE account = ?1 AND day = ?2 ORDER BY id",
+            "SELECT prize, rays, wallet, sequence FROM wheel_spins WHERE account = ?1 AND day = ?2 ORDER BY id",
         )?;
         let rows = query.query_map(params![handle, day], |r| {
             let prize: u64 = r.get(0)?;
+            let rays: Option<u64> = r.get(1)?;
             Ok(Spin {
-                slot: slot(prize),
-                orn: orn(prize),
-                wallet: r.get(1)?,
-                status: if r.get::<_, Option<u64>>(2)?.is_some() { "paid" } else { "paying" },
+                slot: slot(rays, prize),
+                rays,
+                orn: rays.is_none().then(|| orn(prize)),
+                wallet: r.get(2)?,
+                status: match (rays, r.get::<_, Option<u64>>(3)?) {
+                    (Some(_), _) => "added",
+                    (None, Some(_)) => "paid",
+                    (None, None) => "paying",
+                },
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     /// Why this account can't spin now, if it can't, and its wallet.
-    fn wheel_ready(&self, handle: &str, connection: Option<&str>, active: bool, at: u64) -> Result<String> {
+    fn wheel_ready(&self, id: i64, handle: &str, connection: Option<&str>, active: bool, at: u64) -> Result<String> {
         let day = at / DAY;
         ensure!(active, "the lucky wheel isn't open yet");
         let wallet = self
             .earn_wallet(handle)?
             .context("verify a wallet first, under Your account › Verified wallets")?;
+        if let Some(reason) = self.rays_why_not(id)? {
+            bail!("{reason}");
+        }
         let hours = self.wheel_hours(&wallet, at)?;
         ensure!(
             hours >= HOURS,
@@ -294,28 +355,24 @@ impl Store {
             )?;
             ensure!(!shared, "someone on this connection has already spun today. Come back tomorrow");
         }
-        ensure!(
-            DAILY_BUDGET.saturating_sub(self.wheel_won(day)?) >= PRIZES[0].0,
-            "today's prizes have all been won. Come back tomorrow"
-        );
         Ok(wallet)
     }
 
-    pub(crate) fn wheel_status(&self, id: Option<i64>, connection: Option<&str>, active: bool, at: u64) -> Result<Status> {
+    pub(crate) fn wheel_status(&self, id: Option<i64>, connection: Option<&str>, active: bool, shape: Shape, at: u64) -> Result<Status> {
         let day = at / DAY;
-        let remaining = DAILY_BUDGET.saturating_sub(self.wheel_won(day)?);
+        let old = shape == Shape::Orn;
+        let prizes = match shape {
+            Shape::Rays => PRIZES.iter().map(|(rays, chance)| Prize { rays: Some(*rays), orn: None, chance: *chance }).collect(),
+            Shape::Orn => ORN_PRIZES.iter().map(|(units, chance)| Prize { rays: None, orn: Some(orn(*units)), chance: *chance }).collect(),
+        };
         let mut status = Status {
             active,
             signed_in: id.is_some(),
-            prizes: PRIZES
-                .iter()
-                .map(|(amount, chance)| Prize {
-                    orn: orn(*amount),
-                    chance: *chance,
-                })
-                .collect(),
-            daily_budget: orn(DAILY_BUDGET),
-            remaining: orn(remaining),
+            unit: (!old).then_some("rays"),
+            prizes,
+            // Nothing is left in ORN: the old wheel has stopped.
+            daily_budget: old.then(|| orn(OLD_DAILY_BUDGET)),
+            remaining: old.then(|| orn(0)),
             hours: 0,
             hours_required: HOURS,
             wallet: None,
@@ -341,6 +398,10 @@ impl Store {
             .find(|(need, _)| status.hours < *need)
             .map(|(hours, spins)| Tier { hours: *hours, spins: *spins });
         status.spins = self.wheel_today(&handle, day)?;
+        if old {
+            // Apps from before only know ORN prizes.
+            status.spins.retain(|spin| spin.rays.is_none());
+        }
         let used: u64 = match &status.wallet {
             Some(wallet) => self.db.query_row(
                 "SELECT COUNT(*) FROM wheel_spins WHERE day = ?1 AND (account = ?2 OR wallet = ?3)",
@@ -351,7 +412,8 @@ impl Store {
         };
         status.spins_left = status.spins_earned.saturating_sub(used);
         status.today = status.spins.last().cloned();
-        match self.wheel_ready(&handle, connection, active, at) {
+        match self.wheel_ready(id, &handle, connection, active, at) {
+            Ok(_) if old => status.reason = Some(UPDATE.into()),
             Ok(_) => status.can_spin = true,
             Err(error) => status.reason = Some(error.to_string()),
         }
@@ -370,25 +432,26 @@ impl Store {
     ) -> Result<()> {
         let tx = self.db.unchecked_transaction()?;
         let handle = self.earn_handle(id)?;
-        let wallet = self.wheel_ready(&handle, connection, active, at)?;
+        let wallet = self.wheel_ready(id, &handle, connection, active, at)?;
         let day = at / DAY;
-        let Some(prize) = prize_for(roll, DAILY_BUDGET.saturating_sub(self.wheel_won(day)?)) else {
-            bail!("today's prizes have all been won. Come back tomorrow");
-        };
+        let rays = prize_for(roll);
         tx.execute(
-            "INSERT INTO wheel_spins (account, wallet, day, prize, spun, epoch, connection) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![handle, wallet, day, prize, at, epoch, connection],
+            "INSERT INTO wheel_spins (account, wallet, day, prize, rays, spun, epoch, connection) VALUES (?1, ?2, ?3, 0, ?4, ?5, ?6, ?7)",
+            params![handle, wallet, day, rays, at, epoch, connection],
         )?;
+        let spin = tx.last_insert_rowid();
+        // Added at once, outside the daily cap on social Rays.
+        let added = self.rays_grant(Kind::Wheel, id, id, spin, rays as i64 * RAY, at)?;
+        ensure!(added > 0, "this account can't earn Rays right now");
         let banned: bool = tx.query_row(
             "SELECT EXISTS(SELECT 1 FROM room_bans WHERE account = ?1)",
             [id],
             |r| r.get(0),
         )?;
         if !banned {
-            let spin = tx.last_insert_rowid();
-            // The words are for apps that don't know the wheel yet; newer
-            // ones draw it from `wheel`.
-            let body = format!("🎡 I won {} ORN on the lucky wheel!", orn(prize));
+            // The words are for apps that don't know Rays wins yet; newer
+            // ones draw it from `wheel_rays`.
+            let body = format!("🎡 I won {} Rays on the lucky wheel!", grouped(rays));
             tx.execute(
                 "INSERT INTO room_messages (author, body, created) VALUES (?1, ?2, ?3)",
                 params![id, body, at as i64],
@@ -404,23 +467,28 @@ impl Store {
         Ok(())
     }
 
-    /// The win a group chat line tells, if it tells one.
-    pub(crate) fn room_wheel(&self, message: i64) -> Result<Option<serde_json::Value>> {
+    /// The win a group chat line tells, if it tells one: an ORN win from
+    /// before (`wheel`) or a Rays win (`wheel_rays`), as the apps read them.
+    pub(crate) fn room_wheel(&self, message: i64) -> Result<Option<(&'static str, serde_json::Value)>> {
         // `turn`: which of its account's spins that day it was, from 1.
-        let found: Option<(u64, u64)> = self
+        let found: Option<(u64, Option<u64>, u64)> = self
             .db
             .query_row(
-                "SELECT s.prize, (SELECT COUNT(*) FROM wheel_spins t WHERE t.account = s.account AND t.day = s.day AND t.id <= s.id)
+                "SELECT s.prize, s.rays, (SELECT COUNT(*) FROM wheel_spins t WHERE t.account = s.account AND t.day = s.day AND t.id <= s.id)
                  FROM wheel_spins s WHERE s.room_message = ?1",
                 [message],
-                |r| Ok((r.get(0)?, r.get(1)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )
             .optional()?;
-        Ok(found.map(|(prize, turn)| serde_json::json!({ "orn": orn(prize), "slot": slot(prize), "turn": turn })))
+        Ok(found.map(|(prize, rays, turn)| match rays {
+            Some(rays) => ("wheel_rays", serde_json::json!({ "rays": rays, "slot": slot(Some(rays), 0), "turn": turn })),
+            None => ("wheel", serde_json::json!({ "orn": orn(prize), "slot": slot(None, prize), "turn": turn })),
+        }))
     }
 
     pub(crate) fn wheel_unpaid(&self) -> Result<Vec<Unpaid>> {
-        let mut query = self.db.prepare("SELECT id, wallet, prize, epoch, tried, outcome FROM wheel_spins WHERE sequence IS NULL ORDER BY id")?;
+        // Only ORN prizes from before are paid; Rays are added at once.
+        let mut query = self.db.prepare("SELECT id, wallet, prize, epoch, tried, outcome FROM wheel_spins WHERE sequence IS NULL AND rays IS NULL ORDER BY id")?;
         let rows = query.query_map([], |r| {
             Ok(Unpaid {
                 id: r.get(0)?,
@@ -461,7 +529,7 @@ impl Store {
     /// The latest spins, newest first, for the dashboard.
     fn wheel_spins(&self, limit: u64) -> Result<Vec<serde_json::Value>> {
         let mut query = self.db.prepare(
-            "SELECT s.id, s.account, a.name, s.wallet, s.prize, s.spun, s.sequence, s.outcome
+            "SELECT s.id, s.account, a.name, s.wallet, s.prize, s.spun, s.sequence, s.outcome, s.rays
              FROM wheel_spins s LEFT JOIN accounts a ON a.handle = s.account ORDER BY s.id DESC LIMIT ?1",
         )?;
         let rows = query.query_map([limit], |r| {
@@ -474,17 +542,29 @@ impl Store {
                 "spun": r.get::<_, u64>(5)?,
                 "sequence": r.get::<_, Option<u64>>(6)?,
                 "outcome": r.get::<_, Option<String>>(7)?,
+                "rays": r.get::<_, Option<u64>>(8)?,
             }))
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 }
 
-/// The wheel's wallet address, once the payer has read it.
+/// The wheel's old ORN wallet's address, once the payer has read it.
 pub static WALLET: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
-fn active() -> bool {
-    WALLET.get().is_some()
+/// The wheel needs no wallet since it pays Rays: it is always open.
+const ACTIVE: bool = true;
+
+#[derive(Deserialize)]
+pub(crate) struct Ask {
+    /// "rays" from apps that know Rays prizes.
+    unit: Option<String>,
+}
+
+impl Ask {
+    fn shape(&self) -> Shape {
+        if self.unit.as_deref() == Some("rays") { Shape::Rays } else { Shape::Orn }
+    }
 }
 
 type Answer = Result<Response, Failure>;
@@ -503,31 +583,34 @@ pub(crate) fn connection(app: &App, headers: &HeaderMap) -> Result<Option<String
     })
 }
 
-pub(crate) async fn status(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
+pub(crate) async fn status(State(app): State<Arc<App>>, Query(ask): Query<Ask>, headers: HeaderMap) -> Answer {
     let id = app.signed_in(&headers).ok();
     let connection = connection(&app, &headers)?;
-    let status = app.store().wheel_status(id, connection.as_deref(), active(), now())?;
+    let status = app.store().wheel_status(id, connection.as_deref(), ACTIVE, ask.shape(), now())?;
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(status)).into_response())
 }
 
-pub(crate) async fn spin(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
+pub(crate) async fn spin(State(app): State<Arc<App>>, Query(ask): Query<Ask>, headers: HeaderMap) -> Answer {
     let id = app.signed_in(&headers)?;
+    if ask.shape() == Shape::Orn {
+        return Err(refused(anyhow::anyhow!(UPDATE)));
+    }
     let connection = connection(&app, &headers)?;
     let epoch = crate::api::network(&app, |p| p.epoch()).await?;
     let roll = u32::from_le_bytes(random::<4>().map_err(Failure::Broken)?);
     let at = now();
     let store = app.store();
     store
-        .wheel_spin(id, connection.as_deref(), active(), roll, epoch, at)
+        .wheel_spin(id, connection.as_deref(), ACTIVE, roll, epoch, at)
         .map_err(refused)?;
-    let status = store.wheel_status(Some(id), connection.as_deref(), active(), at)?;
+    let status = store.wheel_status(Some(id), connection.as_deref(), ACTIVE, Shape::Rays, at)?;
     drop(store);
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(status)).into_response())
 }
 
-/// The latest spins and the wheel's wallet, for the dashboard.
+/// The latest spins, today's Rays and the old ORN wallet, for the dashboard.
 pub(crate) async fn dashboard(app: &App) -> Result<serde_json::Value, Failure> {
-    let (spins, won_today) = {
+    let (spins, (won_today, rays_today)) = {
         let store = app.store();
         (store.wheel_spins(200)?, store.wheel_won(now() / DAY)?)
     };
@@ -544,7 +627,10 @@ pub(crate) async fn dashboard(app: &App) -> Result<serde_json::Value, Failure> {
     Ok(serde_json::json!({
         "wallet": wallet,
         "balance": balance,
-        "daily_budget": DAILY_BUDGET,
+        "unit": "rays",
+        "prizes": PRIZES.iter().map(|(rays, chance)| serde_json::json!({ "rays": rays, "chance": chance })).collect::<Vec<_>>(),
+        // Rays given today, and ORN from before (0 once the switch day ends).
+        "rays_today": rays_today,
         "won_today": won_today,
         "spins": spins,
     }))
@@ -552,7 +638,8 @@ pub(crate) async fn dashboard(app: &App) -> Result<serde_json::Value, Failure> {
 
 const RETRY_AFTER: u64 = 15 * 60;
 
-/// Pays the prizes the way the X promo payer does: a prize is first looked
+/// Pays the ORN prizes left from before the wheel paid Rays, the way the X
+/// promo payer does: a prize is first looked
 /// for on the network, a payment of exactly its amount from the wheel's
 /// wallet since the spin, and only sent when none is there. A "sent" one is
 /// never sent again; after a "failed" one the wallet first finishes what was
@@ -619,7 +706,7 @@ fn pay_round(app: &App, payer: &crate::earn::Payer, from: &orien_ledger::Account
     Ok(())
 }
 
-/// Opens the wheel and pays its prizes, every 30 seconds.
+/// Pays any ORN prize left from before the wheel paid Rays, every 30 seconds.
 pub fn watch(app: Arc<App>, payer: crate::earn::Payer) {
     std::thread::spawn(move || {
         let from = loop {
@@ -678,17 +765,28 @@ mod tests {
         }
     }
 
+    /// Settled Rays the account can spend, in hundredths.
+    fn balance(store: &Store, id: i64) -> i64 {
+        store
+            .db
+            .query_row("SELECT COALESCE((SELECT carry FROM rays_balances WHERE account = ?1), 0)", [id], |r| r.get(0))
+            .unwrap()
+    }
+
     #[test]
     fn the_chances_add_up_and_every_roll_wins() {
         assert_eq!(PRIZES.iter().map(|(_, c)| c).sum::<u32>(), 1000);
-        assert_eq!(prize_for(0, DAILY_BUDGET), Some(UNIT / 2));
-        assert_eq!(prize_for(500, DAILY_BUDGET), Some(UNIT));
-        assert_eq!(prize_for(999, DAILY_BUDGET), Some(50 * UNIT));
-        // Near the day's end a big prize shrinks to what fits.
-        assert_eq!(prize_for(999, 3 * UNIT), Some(2 * UNIT));
-        assert_eq!(prize_for(999, UNIT / 4), None);
-        let average: u64 = PRIZES.iter().map(|(a, c)| a * *c as u64).sum::<u64>() / 1000;
-        assert_eq!(average, 1_460_000_000);
+        assert_eq!(ORN_PRIZES.map(|(_, c)| c), PRIZES.map(|(_, c)| c));
+        assert_eq!(prize_for(0), 20);
+        assert_eq!(prize_for(500), 30);
+        assert_eq!(prize_for(800), 50);
+        assert_eq!(prize_for(930), 100);
+        assert_eq!(prize_for(980), 250);
+        assert_eq!(prize_for(999), 1000);
+        // About 39 Rays a spin.
+        let average: u64 = PRIZES.iter().map(|(a, c)| a * *c as u64).sum::<u64>();
+        assert_eq!(average, 39_250);
+        assert_eq!((grouped(20), grouped(250), grouped(1000), grouped(1_234_567)), ("20".into(), "250".into(), "1,000".into(), "1,234,567".into()));
     }
 
     #[test]
@@ -697,15 +795,15 @@ mod tests {
         let wallet = "a".repeat(64);
         let id = signed_up(&store, "first", &wallet);
         store.track_wheel_mining(&mined(&wallet, 2), NOW).unwrap();
-        let status = store.wheel_status(Some(id), None, true, NOW).unwrap();
+        let status = store.wheel_status(Some(id), None, true, Shape::Rays, NOW).unwrap();
         assert!(!status.can_spin && status.hours == 2);
         assert!(store.wheel_spin(id, None, true, 0, 1, NOW).is_err());
         store.track_wheel_mining(&mined(&wallet, 3), NOW).unwrap();
-        assert!(store.wheel_status(Some(id), None, true, NOW).unwrap().can_spin);
+        assert!(store.wheel_status(Some(id), None, true, Shape::Rays, NOW).unwrap().can_spin);
         // A day later those hours no longer count.
         assert!(
             !store
-                .wheel_status(Some(id), None, true, NOW + DAY + 3600)
+                .wheel_status(Some(id), None, true, Shape::Rays, NOW + DAY + 3600)
                 .unwrap()
                 .can_spin
         );
@@ -719,12 +817,14 @@ mod tests {
         store.track_wheel_mining(&mined(&wallet, 5), NOW).unwrap();
         assert!(store.wheel_spin(id, None, false, 0, 1, NOW).is_err());
         store.wheel_spin(id, None, true, 600, 1, NOW).unwrap();
-        let status = store.wheel_status(Some(id), None, true, NOW).unwrap();
+        let status = store.wheel_status(Some(id), None, true, Shape::Rays, NOW).unwrap();
         let today = status.today.unwrap();
         assert_eq!(
-            (today.orn.as_str(), today.slot, today.status),
-            ("1", 1, "paying")
+            (today.rays, today.orn, today.slot, today.status),
+            (Some(30), None, 1, "added")
         );
+        // The Rays are there at once, to spend in the shop.
+        assert_eq!(balance(&store, id), 30 * RAY);
         assert!(store.wheel_spin(id, None, true, 0, 1, NOW).is_err());
         // The wallet passed to a second account doesn't spin again.
         // Seed a shared wallet from before the single-owner rule, then migrate.
@@ -733,16 +833,13 @@ mod tests {
         store.create_proof_table().unwrap();
         assert!(
             store
-                .wheel_status(Some(second), None, true, NOW)
+                .wheel_status(Some(second), None, true, Shape::Rays, NOW)
                 .unwrap()
                 .wallet
                 .is_none()
         );
         assert!(store.wheel_spin(second, None, true, 0, 1, NOW).is_err());
-        // Paid, and the next day it spins again.
-        let unpaid = store.wheel_unpaid().unwrap();
-        assert_eq!((unpaid.len(), unpaid[0].prize), (1, UNIT));
-        store.wheel_paid(unpaid[0].id, 9).unwrap();
+        // Nothing for the ORN payer, and the next day it spins again.
         assert!(store.wheel_unpaid().unwrap().is_empty());
         let tomorrow = (NOW / DAY + 1) * DAY + 60;
         store
@@ -774,36 +871,84 @@ mod tests {
     }
 
     #[test]
-    fn the_wheel_stops_when_the_days_budget_is_won() {
+    fn the_wheel_never_runs_out_and_every_win_is_told() {
         let store = Store::in_memory().unwrap();
-        let mut last = None;
-        for n in 0..13 {
+        for n in 0..16 {
             let wallet = format!("{n:x}").repeat(64);
             let id = signed_up(&store, &format!("player{n}"), &wallet);
             store.track_wheel_mining(&mined(&wallet, 3), NOW).unwrap();
-            last = Some(store.wheel_spin(id, None, true, 999, 1, NOW));
+            store.wheel_spin(id, None, true, 999, 1, NOW).unwrap();
+            assert_eq!(balance(&store, id), 1000 * RAY);
         }
-        // Twelve 50s use up the 600, then nothing is left.
-        assert!(
-            last.unwrap()
-                .unwrap_err()
-                .to_string()
-                .contains("all been won")
-        );
-        assert_eq!(store.wheel_won(NOW / DAY).unwrap(), DAILY_BUDGET);
-        // Every spin is told in the group chat.
-        let told: i64 = store
+        assert_eq!(store.wheel_won(NOW / DAY).unwrap(), (0, 16_000));
+        // Every spin is told in the group chat, in words old apps show and
+        // as a Rays win new ones draw.
+        let (told, body): (i64, String) = store
             .db
-            .query_row("SELECT COUNT(*) FROM room_messages", [], |r| r.get(0))
+            .query_row("SELECT COUNT(*), MIN(body) FROM room_messages", [], |r| Ok((r.get(0)?, r.get(1)?)))
             .unwrap();
-        assert_eq!(told, 12);
+        assert_eq!((told, body.as_str()), (16, "🎡 I won 1,000 Rays on the lucky wheel!"));
         let message: i64 = store
             .db
             .query_row("SELECT MIN(room_message) FROM wheel_spins", [], |r| {
                 r.get(0)
             })
             .unwrap();
-        assert_eq!(store.room_wheel(message).unwrap().unwrap()["orn"], "50");
+        let (key, win) = store.room_wheel(message).unwrap().unwrap();
+        assert_eq!((key, win["rays"].as_u64(), win["slot"].as_u64(), win.get("orn").is_none()), ("wheel_rays", Some(1000), Some(5), true));
+    }
+
+    #[test]
+    fn wheel_rays_come_on_top_of_the_daily_social_cap() {
+        let store = Store::in_memory().unwrap();
+        let wallet = "f".repeat(64);
+        let id = signed_up(&store, "first", &wallet);
+        store.track_wheel_mining(&mined(&wallet, 3), NOW).unwrap();
+        store.wheel_spin(id, None, true, 0, 1, NOW).unwrap();
+        let status = store.rays_status(id, NOW, true).unwrap();
+        assert_eq!((status["today"].as_f64(), status["balance"].as_f64()), (Some(0.0), Some(20.0)));
+        let event = &status["events"][0];
+        assert_eq!((event["kind"].as_str(), event["rays"].as_f64()), (Some("wheel"), Some(20.0)));
+        // Someone who can't earn Rays can't spin either.
+        store.db.execute("INSERT INTO room_bans (account, at) VALUES (?1, 1)", [id]).unwrap();
+        let status = store.wheel_status(Some(id), None, true, Shape::Rays, NOW).unwrap();
+        assert!(!status.can_spin && status.reason.unwrap().contains("can't earn Rays"));
+    }
+
+    #[test]
+    fn apps_from_before_see_the_old_orn_wheel_and_cannot_spin() {
+        let store = Store::in_memory().unwrap();
+        let wallet = "9".repeat(64);
+        let id = signed_up(&store, "first", &wallet);
+        store.track_wheel_mining(&mined(&wallet, 14), NOW).unwrap();
+        // An ORN prize won before the switch, still being paid, and a Rays one.
+        store
+            .db
+            .execute(
+                "INSERT INTO wheel_spins (account, wallet, day, prize, spun, epoch) VALUES ('first', ?1, ?2, ?3, ?4, 1)",
+                params![wallet, NOW / DAY, UNIT, NOW],
+            )
+            .unwrap();
+        store.wheel_spin(id, None, true, 0, 1, NOW).unwrap();
+        let old = serde_json::to_value(store.wheel_status(Some(id), None, true, Shape::Orn, NOW).unwrap()).unwrap();
+        assert_eq!(old["prizes"][5]["orn"], "50");
+        assert!(old["prizes"][0].get("rays").is_none() && old.get("unit").is_none());
+        assert_eq!((old["remaining"].as_str(), old["daily_budget"].as_str()), (Some("0"), Some("600")));
+        assert_eq!(old["spins"].as_array().unwrap().len(), 1);
+        assert_eq!((old["today"]["orn"].as_str(), old["today"]["status"].as_str()), (Some("1"), Some("paying")));
+        assert_eq!(old["can_spin"], false);
+        assert!(old["reason"].as_str().unwrap().contains("Update Orien Wallet"));
+        // New apps see both, each in its own unit.
+        let new = serde_json::to_value(store.wheel_status(Some(id), None, true, Shape::Rays, NOW).unwrap()).unwrap();
+        assert_eq!((new["unit"].as_str(), new["prizes"][5]["rays"].as_u64()), (Some("rays"), Some(1000)));
+        assert!(new.get("remaining").is_none() && new.get("daily_budget").is_none());
+        let spins = new["spins"].as_array().unwrap();
+        assert_eq!((spins[0]["orn"].as_str(), spins[1]["rays"].as_u64(), spins[1]["status"].as_str()), (Some("1"), Some(20), Some("added")));
+        // Both spins count toward the day's three.
+        assert_eq!((new["spins_left"].as_u64(), new["can_spin"].as_bool()), (Some(1), Some(true)));
+        // The ORN payer still finishes the old prize, and only that.
+        let unpaid = store.wheel_unpaid().unwrap();
+        assert_eq!((unpaid.len(), unpaid[0].prize), (1, UNIT));
     }
 
     #[test]
@@ -813,21 +958,21 @@ mod tests {
         let wallet = "c".repeat(64);
         let id = signed_up(&store, "first", &wallet);
         store.track_wheel_mining(&mined(&wallet, 9), NOW).unwrap();
-        let status = store.wheel_status(Some(id), None, true, NOW).unwrap();
+        let status = store.wheel_status(Some(id), None, true, Shape::Rays, NOW).unwrap();
         assert_eq!((status.hours, status.spins_earned, status.spins_left), (9, 2, 2));
         assert_eq!(status.next_tier.map(|t| (t.hours, t.spins)), Some((14, 3)));
         store.wheel_spin(id, None, true, 0, 1, NOW).unwrap();
         store.wheel_spin(id, None, true, 600, 1, NOW).unwrap();
-        let status = store.wheel_status(Some(id), None, true, NOW).unwrap();
+        let status = store.wheel_status(Some(id), None, true, Shape::Rays, NOW).unwrap();
         assert_eq!((status.spins.len(), status.spins_left, status.can_spin), (2, 0, false));
-        assert_eq!(status.today.unwrap().orn, "1");
+        assert_eq!(status.today.unwrap().rays, Some(30));
         assert!(status.reason.unwrap().contains("Mine 5 more hours"));
         assert!(store.wheel_spin(id, None, true, 0, 1, NOW).is_err());
         // Mining on to 20 hours unlocks the last two.
         store.track_wheel_mining(&mined(&wallet, 20), NOW).unwrap();
         store.wheel_spin(id, None, true, 0, 1, NOW).unwrap();
         store.wheel_spin(id, None, true, 0, 1, NOW).unwrap();
-        let status = store.wheel_status(Some(id), None, true, NOW).unwrap();
+        let status = store.wheel_status(Some(id), None, true, Shape::Rays, NOW).unwrap();
         assert_eq!((status.spins.len(), status.spins_earned, status.next_tier.is_none()), (4, 4, true));
         assert!(status.reason.unwrap().contains("all 4"));
         // Each spin is told on its own line, numbered for the day.
@@ -837,7 +982,7 @@ mod tests {
             .unwrap()
             .query_map([], |r| r.get::<_, i64>(0))
             .unwrap()
-            .map(|m| store.room_wheel(m.unwrap()).unwrap().unwrap()["turn"].as_u64().unwrap())
+            .map(|m| store.room_wheel(m.unwrap()).unwrap().unwrap().1["turn"].as_u64().unwrap())
             .collect();
         assert_eq!(turns, [1, 2, 3, 4]);
     }
@@ -900,7 +1045,7 @@ mod tests {
         store.track_wheel_mining(&both, NOW).unwrap();
         let home = store.envelope_connection("203.0.113.7").unwrap();
         store.wheel_spin(first, Some(&home), true, 0, 1, NOW).unwrap();
-        let status = store.wheel_status(Some(second), Some(&home), true, NOW).unwrap();
+        let status = store.wheel_status(Some(second), Some(&home), true, Shape::Rays, NOW).unwrap();
         assert!(!status.can_spin && status.reason.unwrap().contains("connection"));
         assert!(store.wheel_spin(second, Some(&home), true, 0, 1, NOW).is_err());
         let other = store.envelope_connection("198.51.100.9").unwrap();

@@ -178,6 +178,13 @@ pub enum Request {
     ShopPaid {
         id: Id,
     },
+    /// Spotlighting one of your posts on top of People: the price, the
+    /// spots open and yours, then paying Rays for 1 to 3 hours.
+    Spotlight {},
+    SpotlightBuy {
+        post: Id,
+        hours: u8,
+    },
     Wear {
         slot: String,
         item: Option<String>,
@@ -503,6 +510,7 @@ impl Request {
                     | NexusSave { .. }
                     | Shop {}
                     | GiftFor { .. }
+                    | Spotlight {}
                     | Preference {}
                     | Gifs { .. }
                     | Crew {}
@@ -551,6 +559,7 @@ impl Request {
             }
             Shop {} => return network.get("me/shop"),
             GiftFor { id } => return network.get(&format!("me/shop/gift/{id}")),
+            Spotlight {} => return network.get("me/spotlight"),
             Preference {} => return network.get("translation"),
             Translate { lang, ids }
                 if !ids.is_empty()
@@ -594,6 +603,10 @@ impl Request {
                 )
             }
             ShopPaid { id } => ("POST", format!("me/shop/orn/{id}"), json!({})),
+            // Only the post and how long: the Market prices it and checks the post is yours.
+            SpotlightBuy { post, hours } if (1..=3).contains(&hours) => {
+                ("POST", "me/spotlight".into(), json!({"post":post,"hours":hours}))
+            }
             CrewStart { name, motto, emblem, colour, public } if crew_word(&emblem) && colour.as_deref().is_none_or(crew_word) => {
                 validate_text(&name, 24)?;
                 crew_text(&motto, 80)?;
@@ -627,6 +640,8 @@ impl Request {
                     "name" | "font" | "size" | "frame" | "bubble" | "emblem" | "effect"
                         // What your Orien wears.
                         | "hat" | "face" | "neck" | "back" | "aura"
+                        // Your lucky wheel's and red envelopes' skins.
+                        | "wheel" | "envelope"
                 ) && item.as_deref().is_none_or(shop_item) =>
             {
                 (
@@ -791,6 +806,20 @@ mod tests {
             serde_json::from_value::<Request>(json!({"kind":"gift_for","id":"../me"})).is_err()
         );
         assert!(serde_json::from_value::<Request>(json!({"kind":"cash_out","rays":-5})).is_err());
+        assert!(serde_json::from_value::<Request>(json!({"kind":"spotlight"})).is_ok());
+        assert!(
+            serde_json::from_value::<Request>(json!({"kind":"spotlight_buy","post":7,"hours":1})).is_ok()
+        );
+        assert!(
+            serde_json::from_value::<Request>(json!({"kind":"spotlight_buy","post":0,"hours":1})).is_err()
+        );
+        assert!(
+            serde_json::from_value::<Request>(json!({"kind":"spotlight_buy","post":7,"hours":-1})).is_err()
+        );
+        assert!(
+            serde_json::from_value::<Request>(json!({"kind":"spotlight_buy","post":7,"hours":1,"rays":0}))
+                .is_err()
+        );
         assert!(on_klipy("https://static2.klipy.com/g.gif"));
         assert!(!on_klipy("https://static.klipy.com.other.com/g.gif"));
         assert!(image_bytes("file:///tmp/example").is_err());

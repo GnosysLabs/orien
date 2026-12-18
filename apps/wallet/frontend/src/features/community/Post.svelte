@@ -8,6 +8,7 @@
   import Reply from '@lucide/svelte/icons/reply';
   import Share from '@lucide/svelte/icons/share';
   import Smile from '@lucide/svelte/icons/smile-plus';
+  import Sun from '@lucide/svelte/icons/sun';
   import Ray from '../../components/Ray.svelte';
   import Trash from '@lucide/svelte/icons/trash-2';
   import { display } from '../../preferences.svelte.ts';
@@ -21,10 +22,12 @@
   import Story from './Story.svelte';
   import Content from './Content.svelte';
   import { phone } from '../../platform.ts';
+  import { countdown } from './spotlight.ts';
 
-  let { post }: { post: Post } = $props();
+  /** `spotlit`: shown on top of People, paid for with Rays, with its time left. */
+  let { post, spotlit = false }: { post: Post; spotlit?: boolean } = $props();
   const f = feed();
-  const { t, settings } = display();
+  const { t, format, settings } = display();
   const thread = $derived(f.replies[post.id]);
   const reposts = $derived(post.reposters?.people ?? (post.reposted_by ? [post.reposted_by] : []));
   let article: HTMLElement;
@@ -77,6 +80,10 @@
       <time datetime={new Date(p.created * 1000).toISOString()}>{when(p.created)}</time>
     </button>
     <div class="grow"></div>
+    {#if p.mine && p.kind === 'post' && !p.parent && !p.reposted_by}
+      <button class="icon" title={t('Spotlight this post')} aria-label={t('Spotlight this post')}
+        onclick={() => { if (f.verify()) f.dialog = {kind:'spotlight',post:p}; }}><Sun size={16}/></button>
+    {/if}
     {#if p.mine}
       <button class="icon" title={t('Delete')} aria-label={t('Delete')} onclick={() => f.dialog = {kind:'delete',post:p}}><Trash size={15}/></button>
     {:else if person}
@@ -130,7 +137,10 @@
   </div>
 {/snippet}
 
-<article bind:this={article}>
+<article bind:this={article} class:spotlit>
+  {#if spotlit && post.spotlight}
+    <div class="line sun lit"><Sun size={14}/>{countdown(post.spotlight.ends, f.now, format)}</div>
+  {/if}
   {#if reposts.length}
     <div class="line wrap muted repost">
       <Repeat size={14}/> Reposted by
@@ -191,6 +201,14 @@
   .chip { border: 1px solid var(--stroke); padding-inline: 7px; border-radius: 99px; }
   .actions [aria-pressed=true] { color: var(--accent); }
   .repost { margin-bottom: 10px; }
+  /* In the spotlight: a thin prism line along the top edge, running the full width. */
+  .spotlit::before { content: ''; position: absolute; top: -1px; left: 0; right: 0; height: 2px; z-index: 1; pointer-events: none;
+    background: linear-gradient(90deg, #f4b6d4, #b8c7ff, #d3b6ff, #a6ead6, #f9dda4, #f4b6d4) 0 0 / 200% 100%; }
+  @media (prefers-reduced-motion: no-preference) {
+    .spotlit::before { animation: prism 6s linear infinite; }
+  }
+  @keyframes prism { to { background-position: -200% 0; } }
+  .line.lit { gap: 6px; margin-bottom: 10px; font-weight: 550; }
   .repost button, .sun { gap: 4px; }
   @media (max-width: 600px) {
     .main, .thread, .comment .body { margin-left: 0; }

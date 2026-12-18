@@ -577,6 +577,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/me/shop/gift/{id}", get(crate::shop::gift_for))
         .route("/api/market/me/shop/orn", post(crate::shop::order))
         .route("/api/market/me/shop/orn/{id}", post(crate::shop::paid))
+        .route("/api/market/me/spotlight", get(crate::spotlight::status).post(crate::spotlight::buy))
         .route("/api/market/me/wallet/remove", post(remove_verified_wallet))
         .route("/api/market/wallets/lookup", post(lookup_wallets).options(open_preflight))
         .route("/api/market/wallets/{address}", get(wallet_profile).options(open_preflight))
@@ -922,11 +923,16 @@ struct Write {
     /// id never posts it twice.
     #[serde(default)]
     client_id: Option<String>,
+    /// A send effect from the Rays shop that the sender owns ("send-confetti"),
+    /// played for both sides as the message lands.
+    #[serde(default)]
+    effect: Option<String>,
 }
 
 impl Write {
     /// Checks the message can be sent, before a conversation is started for it.
-    fn check(&self) -> Result<(), Failure> {
+    fn check(&self, app: &App, sender: i64) -> Result<(), Failure> {
+        app.store.lock().unwrap().send_effect(sender, self.effect.as_deref()).map_err(refused)?;
         if !self.pictures.is_empty() {
             if self.pictures.len() > crate::messages::MAX_PICTURES {
                 return Err(Failure::Refused(format!("a message has at most {} photos", crate::messages::MAX_PICTURES)));
@@ -950,13 +956,19 @@ async fn deliver(app: &Arc<App>, conversation: i64, sender: i64, request: &Write
 async fn deliver_once(app: &Arc<App>, conversation: i64, sender: i64, request: &Write) -> Answer {
     // Photos were screened as they were uploaded.
     if !request.pictures.is_empty() {
-        let (message, notice) = app.store.lock().unwrap().send_photos(conversation, sender, &request.pictures, request.reply_to).map_err(refused)?;
+        let (message, notice) = app
+            .store
+            .lock()
+            .unwrap()
+            .send_photos(conversation, sender, &request.pictures, request.reply_to, request.effect.as_deref())
+            .map_err(refused)?;
         app.typing.mark(crate::typing::Place::Conversation(conversation), sender, false);
         return Ok(sent(app, conversation, message, notice));
     }
     // A GIF comes from KLIPY's own filtered search: nothing to read.
     if let Some(gif) = &request.gif {
-        let (message, notice) = app.store.lock().unwrap().send_gif(conversation, sender, gif, request.reply_to).map_err(refused)?;
+        let (message, notice) =
+            app.store.lock().unwrap().send_gif(conversation, sender, gif, request.reply_to, request.effect.as_deref()).map_err(refused)?;
         return Ok(sent(app, conversation, message, notice));
     }
     let body = request.body.as_str();
@@ -965,10 +977,12 @@ async fn deliver_once(app: &Arc<App>, conversation: i64, sender: i64, request: &
         let store = app.store.lock().unwrap();
         store.may_send(conversation, sender).map_err(refused)?;
         store.check_reply(conversation, sender, request.reply_to).map_err(refused)?;
+        store.send_effect(sender, request.effect.as_deref()).map_err(refused)?;
     }
     let checked = body.clone();
     screened(app, "message", move |s| s.message(&checked)).await?;
-    let (message, notice) = app.store.lock().unwrap().send(conversation, sender, &body, request.reply_to).map_err(refused)?;
+    let (message, notice) =
+        app.store.lock().unwrap().send_text(conversation, sender, &body, request.reply_to, request.effect.as_deref()).map_err(refused)?;
     app.typing.mark(crate::typing::Place::Conversation(conversation), sender, false);
     // The first link's preview, as for a post.
     if let Some(link) = crate::links::first_link(&body)
@@ -1029,7 +1043,7 @@ async fn mark_paid(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Pa
 /// The first message to a listing's seller, or the next one.
 async fn message_seller(State(app): State<Arc<App>>, headers: HeaderMap, Path(listing): Path<i64>, Json(request): Json<Write>) -> Answer {
     let buyer = app.signed_in(&headers)?;
-    request.check()?;
+    request.check(&app, buyer)?;
     let conversation = {
         let store = app.store.lock().unwrap();
         // A block stops a conversation before it is made.
@@ -1047,7 +1061,7 @@ async fn message_seller(State(app): State<Arc<App>>, headers: HeaderMap, Path(li
 /// conversation the two already have. Answers as `message_seller` does.
 async fn message_person(State(app): State<Arc<App>>, headers: HeaderMap, Path(name): Path<String>, Json(request): Json<Write>) -> Answer {
     let sender = app.signed_in(&headers)?;
-    request.check()?;
+    request.check(&app, sender)?;
     let conversation = app.store.lock().unwrap().direct_conversation(sender, &name).map_err(refused)?;
     deliver(&app, conversation, sender, &request).await
 }

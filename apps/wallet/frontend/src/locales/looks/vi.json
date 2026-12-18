@@ -5,6 +5,7 @@
   "Bubbles": "Bong bóng",
   "Emblems": "Huy hiệu",
   "Effects": "Hiệu ứng",
+  "Send effects": "Hiệu ứng tin nhắn",
   "Name colour": "Màu tên",
   "Name font": "Phông tên",
   "Name size": "Cỡ tên",
@@ -12,6 +13,7 @@
   "Bubble": "Bong bóng",
   "Emblem": "Huy hiệu",
   "Profile effect": "Hiệu ứng hồ sơ",
+  "Send effect": "Hiệu ứng tin nhắn",
   "Solid": "Màu đơn",
   "Ember": "Than hồng",
   "Sunrise": "Bình minh",
@@ -259,5 +261,13 @@
   "Orbiting hearts": "Trái tim bay quanh",
   "Sparkles": "Lấp lánh",
   "Pet moon": "Mặt trăng cưng",
-  "Chain blocks": "Khối chuỗi"
+  "Chain blocks": "Khối chuỗi",
+  "Skins": "Giao diện",
+  "Colour": "Màu sắc",
+  "Pastel": "Pastel",
+  "Midnight": "Nửa đêm",
+  "Sakura": "Hoa anh đào",
+  "Gold foil": "Lá vàng",
+  "Lucky wheel": "Vòng quay may mắn",
+  "Red envelope": "Bao lì xì"
 }

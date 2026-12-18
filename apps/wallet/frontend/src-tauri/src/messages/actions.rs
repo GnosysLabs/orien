@@ -178,6 +178,14 @@ pub enum Action {
     AnnounceRead {
         upto: u64,
     },
+    /// The group chat's shout: whether you can shout now, and its price.
+    Shout {},
+    /// Shout one of your own group chat messages.
+    ShoutMessage {
+        id: u64,
+    },
+    /// End the live shout (moderators and whoever shouted it).
+    ShoutEnd {},
 }
 
 fn group_name(name: &str) -> Result<String> {
@@ -344,8 +352,9 @@ impl Network {
                     json!({"from":from,"seq":seq,"orn":units(&orn)?,"shares":shares}),
                 )
             }
-            Wheel {} => self.get("me/wheel"),
-            Spin {} => post("me/wheel".into(), json!({})),
+            // The wheel pays Rays; without ?unit=rays the Market answers in the old ORN shape.
+            Wheel {} => self.get("me/wheel?unit=rays"),
+            Spin {} => post("me/wheel?unit=rays".into(), json!({})),
             Pet { tz, open, lang } => {
                 let lang = place(tz, &lang)?;
                 self.get(&format!("pets/me?tz={tz}&open={open}&lang={lang}"))
@@ -427,6 +436,9 @@ impl Network {
             AnnounceRead { upto } if upto > 0 => {
                 post("announcements/read".into(), json!({"upto":upto}))
             }
+            Shout {} => self.get("room/shout"),
+            ShoutMessage { id } if id > 0 => post(format!("room/messages/{id}/shout"), Value::Null),
+            ShoutEnd {} => delete("room/shout".into()),
             _ => Err("invalid"),
         }
     }
@@ -516,5 +528,12 @@ mod tests {
             )
             .is_err()
         );
+        // Shouts: fixed routes, nothing else goes along.
+        assert!(serde_json::from_value::<Action>(json!({"kind":"shout"})).is_ok());
+        assert!(serde_json::from_value::<Action>(json!({"kind":"shoutend"})).is_ok());
+        assert!(serde_json::from_value::<Action>(json!({"kind":"shoutmessage","id":12})).is_ok());
+        assert!(serde_json::from_value::<Action>(json!({"kind":"shoutmessage"})).is_err());
+        assert!(serde_json::from_value::<Action>(json!({"kind":"shout","path":"me"})).is_err());
+        assert!(serde_json::from_value::<Action>(json!({"kind":"shoutend","id":"../me"})).is_err());
     }
 }

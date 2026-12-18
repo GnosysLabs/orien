@@ -354,9 +354,11 @@ impl Store {
         store.create_pet_tables()?;
         store.create_oidc_tables()?;
         store.create_community_tables()?;
+        store.create_spotlight_tables()?;
         store.create_social_tables()?;
         store.create_notice_tables()?;
         store.create_room_tables()?;
+        store.create_shout_tables()?;
         store.create_announcement_tables()?;
         store.create_group_tables()?;
         store.create_crew_tables()?;
@@ -451,6 +453,15 @@ impl Store {
         if !has_edited {
             // When the sender last changed its words (0: never).
             self.db.execute("ALTER TABLE messages ADD COLUMN edited INTEGER NOT NULL DEFAULT 0", [])?;
+        }
+        let has_effect: bool = self.db.query_row(
+            "SELECT COUNT(*) > 0 FROM pragma_table_info('messages') WHERE name = 'effect'",
+            [],
+            |row| row.get(0),
+        )?;
+        if !has_effect {
+            // The send effect picked from the Rays shop, played as it lands.
+            self.db.execute("ALTER TABLE messages ADD COLUMN effect TEXT", [])?;
         }
         self.db.execute_batch(
             "-- Photos on a direct message (kind 'photo'): uploaded through the

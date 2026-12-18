@@ -1652,7 +1652,13 @@ async fn feed(State(app): State<Arc<App>>, headers: HeaderMap, Query(page): Quer
     };
     let posts = store.feed(me, page.before, None, page.only.as_deref(), about, &page.kinds, page.tag.as_deref())?;
     let more = posts.len() as i64 == PAGE;
-    Ok(Json(json!({ "posts": posts, "more": more, "reactions": REACTIONS, "max": MAX_POST })).into_response())
+    let mut answer = json!({ "posts": posts, "more": more, "reactions": REACTIONS, "max": MAX_POST });
+    // People's first page: the posts in the spotlight, to show on top. They
+    // stay in `posts` too, where apps that don't know spotlights find them.
+    if page.only.as_deref() == Some("people") && page.before.is_none() && page.tag.is_none() && about.is_none() {
+        answer["spotlight"] = json!(store.spotlit(me, now())?);
+    }
+    Ok(Json(answer).into_response())
 }
 
 async fn replies(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Result<Response, Failure> {

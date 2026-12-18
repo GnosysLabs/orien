@@ -66,7 +66,9 @@ impl Store {
                  kind TEXT NOT NULL DEFAULT 'text',
                  reply_to INTEGER REFERENCES group_messages(id) ON DELETE SET NULL,
                  created INTEGER NOT NULL,
-                 edited INTEGER NOT NULL DEFAULT 0
+                 edited INTEGER NOT NULL DEFAULT 0,
+                 -- The send effect picked from the Rays shop, played as it lands.
+                 effect TEXT
              );
              CREATE INDEX IF NOT EXISTS group_messages_by_group ON group_messages(grp, id);
              CREATE INDEX IF NOT EXISTS group_messages_by_sender ON group_messages(sender, created);
@@ -91,8 +93,20 @@ impl Store {
                  account INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
                  emoji TEXT NOT NULL,
                  PRIMARY KEY (message, account, emoji)
+             );
+             -- Members a message names with @Name, as in the Orien group chat.
+             CREATE TABLE IF NOT EXISTS group_mentions (
+                 message INTEGER NOT NULL REFERENCES group_messages(id) ON DELETE CASCADE,
+                 account INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+                 PRIMARY KEY (message, account)
              );",
         )?;
+        // Added for send effects, on databases from before them.
+        let has_effect: bool =
+            self.db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('group_messages') WHERE name = 'effect'", [], |row| row.get(0))?;
+        if !has_effect {
+            self.db.execute("ALTER TABLE group_messages ADD COLUMN effect TEXT", [])?;
+        }
         Ok(())
     }
 
@@ -396,7 +410,9 @@ impl Store {
     }
 
     /// Sends words, a GIF or photos (uploaded and screened already) as one
-    /// message. Gives its id and the other members, to tell.
+    /// message, with a send effect the sender owns if they picked one.
+    /// Gives its id and the other members, to tell.
+    #[allow(clippy::too_many_arguments)]
     pub fn group_send(
         &self,
         group: i64,
@@ -405,6 +421,7 @@ impl Store {
         gif: Option<&Gif>,
         pictures: &[String],
         reply_to: Option<i64>,
+        effect: Option<&str>,
     ) -> Result<(i64, Vec<i64>)> {
         let others = self.group_may_send(group, sender)?;
         self.group_check_reply(group, sender, reply_to)?;
@@ -417,10 +434,11 @@ impl Store {
         } else {
             (Store::group_text(body)?, "text")
         };
+        let effect = self.send_effect(sender, effect)?;
         let at = now() as i64;
         self.db.execute(
-            "INSERT INTO group_messages (grp, sender, body, kind, reply_to, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![group, sender, body, kind, reply_to, at],
+            "INSERT INTO group_messages (grp, sender, body, kind, reply_to, created, effect) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![group, sender, body, kind, reply_to, at, effect],
         )?;
         let id = self.db.last_insert_rowid();
         for (position, name) in pictures.iter().enumerate() {
@@ -438,9 +456,74 @@ impl Store {
                 params![id, gif.id_text(), gif.url, gif.preview, gif.width, gif.height],
             )?;
         }
+        if kind == "text" {
+            self.group_mention_set(group, sender, id, &body)?;
+        }
         self.db.execute("UPDATE chat_groups SET updated = ?2 WHERE id = ?1", params![group, at])?;
         self.db.execute("UPDATE group_members SET read = ?3 WHERE grp = ?1 AND account = ?2", params![group, sender, id])?;
         Ok((id, others))
+    }
+
+    /// The members `body` names with @Name, as the Orien group chat finds
+    /// names: each once whatever the case, never the author, at most
+    /// `MAX_MENTIONS`. Only people in the group can be named.
+    fn group_named(&self, group: i64, author: i64, body: &str) -> Result<Vec<i64>> {
+        let mut named: Vec<i64> = Vec::new();
+        for name in crate::room::mentioned_names(body) {
+            if named.len() >= crate::room::MAX_MENTIONS {
+                break;
+            }
+            let found: Option<i64> = self
+                .db
+                .query_row(
+                    "SELECT a.id FROM group_members m JOIN accounts a ON a.id = m.account
+                     WHERE m.grp = ?1 AND lower(a.name) = lower(?2)",
+                    params![group, name],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            if let Some(account) = found
+                && account != author
+                && !named.contains(&account)
+            {
+                named.push(account);
+            }
+        }
+        Ok(named)
+    }
+
+    /// Keeps who `message`'s words name, in place of any named before.
+    fn group_mention_set(&self, group: i64, author: i64, message: i64, body: &str) -> Result<()> {
+        self.db.execute("DELETE FROM group_mentions WHERE message = ?1", [message])?;
+        for account in self.group_named(group, author, body)? {
+            self.db.execute("INSERT OR IGNORE INTO group_mentions (message, account) VALUES (?1, ?2)", params![message, account])?;
+        }
+        Ok(())
+    }
+
+    /// The members `message` names who should hear they were named: not
+    /// anyone who blocked its author.
+    pub fn group_mentioned(&self, message: i64) -> Result<Vec<i64>> {
+        let mut statement = self.db.prepare(
+            "SELECT r.account FROM group_mentions r JOIN group_messages m ON m.id = r.message
+             WHERE r.message = ?1 AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker = r.account AND b.blocked = m.sender)",
+        )?;
+        Ok(statement.query_map([message], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// The people a message named, as they're called and dressed now.
+    fn group_mentions(&self, message: i64) -> Result<Vec<Value>> {
+        let mut statement = self.db.prepare_cached(
+            "SELECT a.id, a.name, a.picture FROM group_mentions r JOIN accounts a ON a.id = r.account WHERE r.message = ?1 ORDER BY a.name",
+        )?;
+        let rows = statement.query_map([message], |row| {
+            Ok(json!({ "id": row.get::<_, i64>(0)?, "name": row.get::<_, String>(1)?, "picture": row.get::<_, Option<String>>(2)? }))
+        })?;
+        let mut people: Vec<Value> = rows.collect::<rusqlite::Result<_>>()?;
+        for person in &mut people {
+            self.dress(person)?;
+        }
+        Ok(people)
     }
 
     /// One of `account`'s own messages in `group` (or, for an admin deleting,
@@ -473,6 +556,8 @@ impl Store {
         let body = self.group_check_edit(group, account, message, body)?;
         self.db.execute("UPDATE group_messages SET body = ?2, edited = ?3 WHERE id = ?1", params![message, body, now() as i64])?;
         self.db.execute("DELETE FROM group_translations WHERE message = ?1", [message])?;
+        // Names are found again; nobody is told twice.
+        self.group_mention_set(group, account, message, &body)?;
         Ok(())
     }
 
@@ -488,10 +573,10 @@ impl Store {
             statement.query_map([message], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?
         };
         self.db.execute(
-            "UPDATE group_messages SET body = ?2, kind = 'deleted', edited = 0 WHERE id = ?1",
+            "UPDATE group_messages SET body = ?2, kind = 'deleted', edited = 0, effect = NULL WHERE id = ?1",
             params![message, crate::messages::DELETED_BODY],
         )?;
-        for table in ["group_pictures", "group_gifs", "group_reactions"] {
+        for table in ["group_pictures", "group_gifs", "group_reactions", "group_mentions"] {
             self.db.execute(&format!("DELETE FROM {table} WHERE message = ?1"), [message])?;
         }
         Ok(files)
@@ -637,21 +722,21 @@ impl Store {
             .optional()?
             .unwrap_or(i64::MAX);
         let mut statement = self.db.prepare(&format!(
-            "SELECT m.id, m.sender, a.name, a.picture, m.body, m.kind, m.reply_to, m.created, m.edited
+            "SELECT m.id, m.sender, a.name, a.picture, m.body, m.kind, m.reply_to, m.created, m.edited, m.effect
              FROM group_messages m LEFT JOIN accounts a ON a.id = m.sender
              WHERE m.grp = ?1 AND {filter}
                AND (m.sender IS NULL OR m.sender NOT IN (SELECT blocked FROM blocks WHERE blocker = ?4))
              ORDER BY m.id {} LIMIT {limit}",
             if newest_first { "DESC" } else { "ASC" }
         ))?;
-        type Row = (i64, Option<i64>, Option<String>, Option<String>, String, String, Option<i64>, i64, i64);
+        type Row = (i64, Option<i64>, Option<String>, Option<String>, String, String, Option<i64>, i64, i64, Option<String>);
         let rows: Vec<Row> = statement
             .query_map(params![group, key, since, viewer], |row| {
-                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?, row.get(6)?, row.get(7)?, row.get(8)?))
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?, row.get(6)?, row.get(7)?, row.get(8)?, row.get(9)?))
             })?
             .collect::<rusqlite::Result<_>>()?;
         let mut out = Vec::with_capacity(rows.len());
-        for (id, sender, name, picture, body, kind, reply_to, created, edited) in rows {
+        for (id, sender, name, picture, body, kind, reply_to, created, edited, effect) in rows {
             let mut m = json!({
                 "id": id,
                 "author": sender.map(|s| json!({ "id": s, "name": name, "picture": picture, "badges": self.badges(s).unwrap_or_default(), "look": self.look(s).unwrap_or(serde_json::Value::Null) })),
@@ -662,6 +747,10 @@ impl Store {
             });
             if edited > 0 {
                 m["edited"] = json!(edited);
+            }
+            // The send effect its sender picked, played as it lands.
+            if let Some(effect) = effect {
+                m["effect"] = json!(effect);
             }
             if let Some(target) = reply_to.filter(|&t| t > since) {
                 m["reply_to"] = self.group_quote(target)?;
@@ -686,6 +775,8 @@ impl Store {
                 _ => {}
             }
             m["reactions"] = json!(self.group_reactions(id, viewer)?);
+            // Always there, so apps know these words were read for names.
+            m["mentions"] = json!(if kind == "text" { self.group_mentions(id)? } else { Vec::new() });
             out.push(m);
         }
         Ok(out)
@@ -869,6 +960,10 @@ pub struct NewMessage {
     reply_to: Option<i64>,
     #[serde(default)]
     client_id: Option<String>,
+    /// A send effect from the Rays shop that the sender owns ("send-confetti"),
+    /// played for everyone in the group as the message lands.
+    #[serde(default)]
+    effect: Option<String>,
 }
 
 async fn send(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(given): Json<NewMessage>) -> Result<Response, Failure> {
@@ -882,12 +977,16 @@ async fn send_once(app: Arc<App>, sender: i64, id: i64, given: NewMessage) -> Re
     // filtered search. Words are read first.
     if given.pictures.is_empty() && given.gif.is_none() {
         let text = Store::group_text(&given.body).map_err(refused)?;
-        app.store().group_may_send(id, sender).map_err(refused)?;
+        {
+            let store = app.store();
+            store.group_may_send(id, sender).map_err(refused)?;
+            store.send_effect(sender, given.effect.as_deref()).map_err(refused)?;
+        }
         screened(&app, "message", move |s| s.message(&text)).await?;
     }
     let (message, others) = app
         .store()
-        .group_send(id, sender, &given.body, given.gif.as_ref(), &given.pictures, given.reply_to)
+        .group_send(id, sender, &given.body, given.gif.as_ref(), &given.pictures, given.reply_to, given.effect.as_deref())
         .map_err(refused)?;
     app.typing.mark(crate::typing::Place::Group(id), sender, false);
     let (name, group) = {
@@ -898,8 +997,15 @@ async fn send_once(app: Arc<App>, sender: i64, id: i64, given: NewMessage) -> Re
     };
     let kind = if !given.pictures.is_empty() { "photo" } else if given.gif.is_some() { "gif" } else { "text" };
     let said = crate::push::message_text(&name, kind, &given.body, None);
+    // Members named with @ hear that they were, as in the Orien group chat.
+    let named = if kind == "text" { app.store().group_mentioned(message)? } else { Vec::new() };
     for account in others {
-        app.tell(crate::push::Event { account, address: None, body: format!("{group}: {said}"), kind: "message", open: json!({ "group": id }) });
+        let body = if named.contains(&account) {
+            format!("{name} mentioned you in {group}: {}", crate::push::message_text("", kind, &given.body, None).trim_start_matches(": "))
+        } else {
+            format!("{group}: {said}")
+        };
+        app.tell(crate::push::Event { account, address: None, body, kind: "message", open: json!({ "group": id }) });
     }
     Ok(Json(json!({ "id": message })).into_response())
 }
@@ -1008,9 +1114,9 @@ mod tests {
         assert!(store.group_page(g, joe, None, true).is_err(), "not in it");
         assert!(store.groups_of(joe).unwrap().is_empty());
 
-        let (id, others) = store.group_send(g, sam, "hi all", None, &[], None).unwrap();
+        let (id, others) = store.group_send(g, sam, "hi all", None, &[], None, None).unwrap();
         assert_eq!(others.len(), 2);
-        assert!(store.group_send(g, joe, "me too", None, &[], None).is_err());
+        assert!(store.group_send(g, joe, "me too", None, &[], None, None).is_err());
         let list = store.groups_of(ana).unwrap();
         assert_eq!((list[0]["unread"].as_bool(), list[0]["last"]["body"].as_str()), (Some(true), Some("hi all")));
         assert_eq!(store.groups_unread(ana).unwrap(), 1);
@@ -1018,7 +1124,7 @@ mod tests {
         assert_eq!(store.groups_unread(ana).unwrap(), 0, "read once opened");
         assert_eq!(store.groups_unread(sam).unwrap(), 0, "one's own message is read");
 
-        store.group_send(g, ana, "yo", None, &[], Some(id)).unwrap();
+        store.group_send(g, ana, "yo", None, &[], Some(id), None).unwrap();
         let page = store.group_page(g, maya, None, true).unwrap();
         let last = page["messages"].as_array().unwrap().last().unwrap().clone();
         assert_eq!(last["reply_to"]["body"], "hi all");
@@ -1042,7 +1148,7 @@ mod tests {
     fn admins_add_remove_rename_and_hand_over() {
         let (store, maya, sam, ana, joe) = people();
         let g = store.create_group(maya, "Team", &["Sam".into()]).unwrap();
-        store.group_send(g, sam, "before Ana", None, &[], None).unwrap();
+        store.group_send(g, sam, "before Ana", None, &[], None, None).unwrap();
         assert!(store.group_add(g, sam, &["Ana".into()]).is_err(), "only admins add");
         store.group_add(g, maya, &["Ana".into()]).unwrap();
         let hers = store.group_page(g, ana, None, true).unwrap();
@@ -1068,7 +1174,7 @@ mod tests {
     fn messages_are_edited_deleted_and_reacted_to() {
         let (store, maya, sam, ana, _) = people();
         let g = store.create_group(maya, "Chat", &["Sam".into(), "Ana".into()]).unwrap();
-        let (id, _) = store.group_send(g, sam, "helo", None, &[], None).unwrap();
+        let (id, _) = store.group_send(g, sam, "helo", None, &[], None, None).unwrap();
         assert!(store.group_edit(g, ana, id, "mine").is_err());
         store.group_edit(g, sam, id, "hello").unwrap();
         assert!(store.group_react(g, ana, id, "👍").unwrap().0);
@@ -1083,10 +1189,76 @@ mod tests {
         assert!(store.group_react(g, ana, id, "👍").is_err());
 
         store.add_post_picture(ana, "x.jpg", 10, 20).unwrap();
-        let (photo, _) = store.group_send(g, ana, "", None, &["x.jpg".into()], None).unwrap();
+        let (photo, _) = store.group_send(g, ana, "", None, &["x.jpg".into()], None, None).unwrap();
         let page = store.group_page(g, sam, None, true).unwrap();
         let m = page["messages"].as_array().unwrap().iter().find(|m| m["id"] == photo).unwrap().clone();
         assert_eq!((m["kind"].as_str(), m["pictures"][0]["height"].as_i64()), (Some("photo"), Some(20)));
         assert_eq!(store.group_delete(g, ana, photo).unwrap(), vec!["x.jpg".to_string()]);
+    }
+
+    #[test]
+    fn a_send_effect_goes_with_a_group_message_until_it_is_deleted() {
+        use serde_json::{Value, json};
+        let (store, maya, sam, ana, _joe) = people();
+        let cypher = store.create_account("cyph3r", "cyph3r").unwrap().id;
+        let g = store.create_group(maya, "Trip", &["Sam".into(), "Ana".into(), "cyph3r".into()]).unwrap();
+        let count = || store.group_page(g, maya, None, false).unwrap()["messages"].as_array().unwrap().len();
+        let before = count();
+        // Not his, or not a send effect: refused, and nothing is posted.
+        let refused = |id: &str| store.group_send(g, sam, "boom", None, &[], None, Some(id)).unwrap_err().to_string();
+        assert_eq!(refused("send-supernova"), "You don't have that effect yet.");
+        assert_eq!(refused("frame-eclipse"), "That effect isn't in the shop.");
+        assert_eq!(count(), before);
+
+        // Given one, he sends it with words and photos alike; the free accounts have them all.
+        store.shop_buy(cypher, "send-supernova", Some(sam), crate::store::now()).unwrap();
+        let (boom, _) = store.group_send(g, sam, "boom", None, &[], None, Some("send-supernova")).unwrap();
+        store.add_post_picture(sam, "x.jpg", 10, 20).unwrap();
+        let (photo, _) = store.group_send(g, sam, "", None, &["x.jpg".into()], None, Some("send-supernova")).unwrap();
+        let (plain, _) = store.group_send(g, ana, "hi", None, &[], None, None).unwrap();
+        let (free, _) = store.group_send(g, cypher, "party", None, &[], None, Some("send-confetti")).unwrap();
+        let effect = |page: &Value, id: i64| page["messages"].as_array().unwrap().iter().find(|m| m["id"] == id).unwrap().get("effect").cloned();
+        let page = store.group_page(g, maya, None, true).unwrap();
+        assert_eq!(effect(&page, boom), Some(json!("send-supernova")));
+        assert_eq!(effect(&page, photo), Some(json!("send-supernova")));
+        assert_eq!(effect(&page, plain), None, "left out when there is none");
+        assert_eq!(effect(&page, free), Some(json!("send-confetti")));
+        assert_eq!(store.groups_of(ana).unwrap()[0]["last"]["effect"], "send-confetti", "the list's last message too");
+
+        // Editing keeps it; deleting drops it.
+        store.group_edit(g, sam, boom, "BOOM").unwrap();
+        store.group_delete(g, sam, photo).unwrap();
+        let page = store.group_page(g, maya, None, true).unwrap();
+        assert_eq!(effect(&page, boom), Some(json!("send-supernova")));
+        assert_eq!(effect(&page, photo), None);
+    }
+
+    #[test]
+    fn members_are_named_with_at_and_hear_it() {
+        let (store, maya, sam, ana, joe) = people();
+        let g = store.create_group(maya, "Night Shift", &["Sam".into(), "Ana".into()]).unwrap();
+        let names = |page: &serde_json::Value, id: i64| -> Vec<String> {
+            let m = page["messages"].as_array().unwrap().iter().find(|m| m["id"] == id).unwrap().clone();
+            m["mentions"].as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap().to_string()).collect()
+        };
+        // Only members, each once, never yourself; Joe isn't in the group.
+        let (id, _) = store.group_send(g, sam, "@ana and @MAYA, @Joe @Sam @ana", None, &[], None, None).unwrap();
+        assert_eq!(names(&store.group_page(g, ana, None, false).unwrap(), id), vec!["Ana", "Maya"]);
+        let mut told = store.group_mentioned(id).unwrap();
+        told.sort();
+        assert_eq!(told, { let mut both = vec![maya, ana]; both.sort(); both });
+        assert!(!told.contains(&joe));
+        // Someone who blocked the author keeps the pill but hears nothing.
+        store.block_account(ana, sam, true).unwrap();
+        assert_eq!(store.group_mentioned(id).unwrap(), vec![maya]);
+        // An edit finds the names again.
+        store.group_edit(g, sam, id, "just @maya").unwrap();
+        assert_eq!(names(&store.group_page(g, maya, None, false).unwrap(), id), vec!["Maya"]);
+        // Words without names, and deleted messages, name nobody.
+        let (plain, _) = store.group_send(g, maya, "email me@example.com", None, &[], None, None).unwrap();
+        assert!(names(&store.group_page(g, sam, None, false).unwrap(), plain).is_empty());
+        store.group_delete(g, sam, id).unwrap();
+        assert!(names(&store.group_page(g, maya, None, false).unwrap(), id).is_empty());
+        assert!(store.group_mentioned(id).unwrap().is_empty());
     }
 }

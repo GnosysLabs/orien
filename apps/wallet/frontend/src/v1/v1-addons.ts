@@ -6,6 +6,10 @@ import './shop-base.css';
 import { mount, unmount } from 'svelte';
 export { networkTabs, linkedRecipients, usernameTerm } from '../services/portfolio.ts';
 export { matchesMessage } from '../services/messages.ts';
+// Send with effect: the same canvas effects 2.0 plays over a chat
+// (OrienV1.playSendEffect, sendEffectOf, firstPlay, sendEffects).
+import { firstPlay, playSendEffect, sendEffectOf, sendEffects } from '../features/looks/sendEffects.ts';
+export { firstPlay, playSendEffect, sendEffectOf, sendEffects };
 import WalletConnect from '../features/walletconnect/WalletConnect.svelte';
 import V1Portfolio from './V1Portfolio.svelte';
 import type { ComponentProps } from 'svelte';
@@ -24,9 +28,10 @@ import Emblem from '../features/looks/Emblem.svelte';
 import Effect from '../features/looks/Effect.svelte';
 import Rain from '../features/looks/Rain.svelte';
 import {
-  bubbleOf, byId, effectOf, emblemOf, frameOf, items, paintName, slots, tabs, wear,
+  bubbleOf, byId, effectOf, emblemOf, envelopeOf, frameOf, items, paintName, slots, tabs, wear, wheelOf,
   type Item,
 } from '../features/looks/looks';
+import { envelopeLook, miniWheel, slice, SPECKS, wheelSkin, type WheelSkin } from '../features/looks/skins';
 import { track } from '../features/looks/fit';
 import type { Look, Person, Slot } from '../services/community';
 
@@ -62,7 +67,9 @@ export function openPortfolio(options: Omit<ComponentProps<typeof V1Portfolio>, 
   portfolio = { host, app };
 }
 
-export function openShop(options: { pet?: { changed: (readThrough?: number) => void }; gift?: Person; language?: string; onClose?: (worn: Look | null) => void } = {}) {
+/** The Rays shop (or, with `pet`, the pet). `startTab` opens it on one of
+ *  its tabs by label, e.g. 'Send effects'. */
+export function openShop(options: { pet?: { changed: (readThrough?: number) => void }; gift?: Person; language?: string; startTab?: string; onClose?: (worn: Look | null) => void } = {}) {
   if (shop) return;
   const host = document.createElement('div');
   host.className = 'orien v1-addon-host';
@@ -77,7 +84,7 @@ export function openShop(options: { pet?: { changed: (readThrough?: number) => v
   };
   const app = mount(V1Shop, {
     target: host,
-    props: { pet: options.pet, gift: options.gift, language: options.language || 'en', close },
+    props: { pet: options.pet, gift: options.gift, language: options.language || 'en', startTab: options.startTab, close },
   });
   shop = { host, app };
 }
@@ -254,6 +261,21 @@ export function rainHtml() {
   return '<span class="v1-rain" data-v1-rain></span>';
 }
 
+/** The lucky wheel skin someone wears (the classic wheel when none), for
+ *  the old app's spin sheet and wins card to paint with slice() and SPECKS. */
+export function wheelSkinOf(look?: Look | null): WheelSkin {
+  return wheelSkin(wheelOf(look)?.id);
+}
+/** How a red envelope sent in `skin` (an envelope item id, or null) is
+ *  painted: { key, class, style }, nothing for the plain red one. */
+export function envelopeInfo(skin?: string | null) {
+  return envelopeLook(skin);
+}
+/** The same for the envelope skin someone wears now (the send sheet's preview). */
+export function envelopeInfoOf(look?: Look | null) {
+  return envelopeLook(envelopeOf(look)?.id);
+}
+
 const language = () => document.documentElement.lang || 'en';
 const place = (target: HTMLElement, piece: any, props: Record<string, unknown>) => {
   try { mount(Hosted, { target, props: { piece, props, language: language() } }); } catch (e) { console.warn('look piece', e); }
@@ -290,7 +312,9 @@ export function hydrate(root: ParentNode = document) {
 }
 
 export { byId, items, slots, tabs, wear, type Item, type Look, type Slot };
+export { envelopeLook, envelopeOf, miniWheel, slice, SPECKS, wheelOf, wheelSkin };
 
 if (typeof window !== 'undefined') {
-  (window as any).OrienV1 = { worldLabel, openWorld, closeWorld, openShop, closeShop, back, nameHtml, frameHtml, bubbleInfo, emblemHtml, effectHtml, rainHtml, hydrate, items, byId, slots, tabs, wear };
+  (window as any).OrienV1 = { worldLabel, openWorld, closeWorld, openShop, closeShop, back, nameHtml, frameHtml, bubbleInfo, emblemHtml, effectHtml, rainHtml, hydrate, items, byId, slots, tabs, wear,
+    playSendEffect, sendEffectOf, firstPlay, sendEffects };
 }

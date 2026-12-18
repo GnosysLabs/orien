@@ -5,6 +5,7 @@
   "Bubbles": "Пузыри",
   "Emblems": "Эмблемы",
   "Effects": "Эффекты",
+  "Send effects": "Эффекты сообщений",
   "Name colour": "Цвет имени",
   "Name font": "Шрифт имени",
   "Name size": "Размер имени",
@@ -12,6 +13,7 @@
   "Bubble": "Пузырь",
   "Emblem": "Эмблема",
   "Profile effect": "Эффект профиля",
+  "Send effect": "Эффект сообщения",
   "Solid": "Однотонные",
   "Ember": "Уголёк",
   "Sunrise": "Рассвет",
@@ -259,5 +261,13 @@
   "Orbiting hearts": "Сердечки по орбите",
   "Sparkles": "Искорки",
   "Pet moon": "Ручная луна",
-  "Chain blocks": "Блоки цепи"
+  "Chain blocks": "Блоки цепи",
+  "Skins": "Скины",
+  "Colour": "Цвет",
+  "Pastel": "Пастель",
+  "Midnight": "Полночь",
+  "Sakura": "Сакура",
+  "Gold foil": "Золотая фольга",
+  "Lucky wheel": "Колесо удачи",
+  "Red envelope": "Красный конверт"
 }

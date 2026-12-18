@@ -1186,7 +1186,7 @@ impl Store {
             crew["faces"] = json!(self.crew_faces(crew["id"].as_i64().unwrap_or(0))?);
             crews.push(crew);
         }
-        let top: Vec<Value> = board.iter().filter(|c| c["hours"].as_i64().unwrap_or(0) > 0).take(5).cloned().collect();
+        let top: Vec<Value> = board.iter().take(5).cloned().collect();
         crews.sort_by_key(|c| c["full"].as_bool().unwrap_or(false));
         crews.truncate(LIST);
         let count = board.len();
@@ -1600,7 +1600,7 @@ mod tests {
         assert!(link.starts_with("https://orien.network/c/night-owls?i="), "{link}");
         assert!(store.crew_join(maya, Join::Link(&link), None, NOW).is_err(), "not one's own link");
         let group = store.crew_of(maya).unwrap().unwrap().group.unwrap();
-        let (before, _) = store.group_send(group, maya, "Welcome, night owls!", None, &[], None).unwrap();
+        let (before, _) = store.group_send(group, maya, "Welcome, night owls!", None, &[], None, None).unwrap();
         assert_eq!(store.crew_join(sam, Join::Link(&link), None, NOW).unwrap(), owls);
         let sees_history = || store.group_page(group, sam, None, false).unwrap()["messages"].as_array().unwrap().iter().any(|m| m["id"] == before);
         assert!(sees_history());
@@ -1610,7 +1610,7 @@ mod tests {
         store.create_crew_tables().unwrap();
         assert!(sees_history());
         assert_eq!(store.db.query_row("SELECT read FROM group_members WHERE grp=?1 AND account=?2", params![group, sam], |r| r.get::<_, i64>(0)).unwrap(), before);
-        store.group_send(group, sam, "Thanks!", None, &[], Some(before)).unwrap();
+        store.group_send(group, sam, "Thanks!", None, &[], Some(before), None).unwrap();
         let page = store.crew_page(sam, "https://orien.network", NOW).unwrap();
         let group = page["crew"]["group"].as_i64().unwrap();
         assert_eq!(store.group_page(group, sam, None, true).unwrap()["members"].as_array().unwrap().len(), 2);
@@ -2008,6 +2008,18 @@ mod tests {
         assert_eq!(board[0]["rank"], 1);
         assert!(board[0]["slug"].is_null());
         assert!(board[0]["name"].is_string());
+    }
+
+    #[test]
+    fn community_top_crews_include_ones_with_no_hours_yet() {
+        let store = Store::in_memory().unwrap();
+        let _ = crew_of_three(&store);
+        let joe = person(&store, "Joe", 9);
+        store.crew_start(joe, "Quiet Ones", "", "leaf", false, NOW).unwrap();
+        let list = store.crew_list("", NOW).unwrap();
+        let top = list["top"].as_array().unwrap();
+        assert_eq!(top.len(), 2, "every crew ranks, hours or not");
+        assert!(top[1]["slug"].is_null(), "private ones without their address");
     }
 
     #[test]

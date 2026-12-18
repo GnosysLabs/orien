@@ -223,6 +223,15 @@ impl Store {
         if !has_edited {
             self.db.execute("ALTER TABLE room_messages ADD COLUMN edited INTEGER NOT NULL DEFAULT 0", [])?;
         }
+        // Added for send effects: the one picked from the Rays shop, if any.
+        let has_effect: bool = self.db.query_row(
+            "SELECT COUNT(*) > 0 FROM pragma_table_info('room_messages') WHERE name = 'effect'",
+            [],
+            |row| row.get(0),
+        )?;
+        if !has_effect {
+            self.db.execute("ALTER TABLE room_messages ADD COLUMN effect TEXT", [])?;
+        }
         self.create_room_bot_tables()?;
         Ok(())
     }
@@ -291,7 +300,7 @@ impl Store {
         Ok(self.db.query_row("SELECT 1 FROM room_bans WHERE account = ?1", [account], |_| Ok(())).optional()?.is_some())
     }
 
-    fn room_note(&self, moderator: Option<i64>, action: &str, account: Option<i64>, message: Option<i64>, reason: &str) -> Result<()> {
+    pub(crate) fn room_note(&self, moderator: Option<i64>, action: &str, account: Option<i64>, message: Option<i64>, reason: &str) -> Result<()> {
         self.db.execute(
             "INSERT INTO room_log (moderator, action, account, message, reason, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![moderator, action, account, message, reason, now() as i64],
@@ -460,20 +469,30 @@ impl Store {
 
     /// Sends a message, checked by `room_check` and screened already.
     pub fn room_send(&self, author: i64, body: &str, pictures: &[String], gif: Option<&Gif>, reply_to: Option<i64>) -> Result<i64> {
-        Ok(self.room_send_with(author, body, pictures, gif, reply_to)?.id)
+        Ok(self.room_send_with(author, body, pictures, gif, reply_to, None)?.id)
     }
 
-    /// Sends a message, as `room_send`, and says whom it named with @ and
-    /// whom to tell on their phones.
-    pub fn room_send_with(&self, author: i64, body: &str, pictures: &[String], gif: Option<&Gif>, reply_to: Option<i64>) -> Result<Sent> {
+    /// Sends a message, as `room_send`, with a send effect the author owns
+    /// if they picked one, and says whom it named with @ and whom to tell
+    /// on their phones.
+    pub fn room_send_with(
+        &self,
+        author: i64,
+        body: &str,
+        pictures: &[String],
+        gif: Option<&Gif>,
+        reply_to: Option<i64>,
+        effect: Option<&str>,
+    ) -> Result<Sent> {
         let body = self.room_check(author, body, pictures, gif, reply_to)?;
+        let effect = self.send_effect(author, effect)?;
         let named = self.room_named(author, &body)?;
         let at = now() as i64;
         self.db.execute("BEGIN IMMEDIATE", [])?;
         let done = (|| -> Result<Sent> {
             self.db.execute(
-                "INSERT INTO room_messages (author, body, reply_to, created) VALUES (?1, ?2, ?3, ?4)",
-                params![author, body, reply_to, at],
+                "INSERT INTO room_messages (author, body, reply_to, created, effect) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![author, body, reply_to, at, effect],
             )?;
             let id = self.db.last_insert_rowid();
             self.bump_room_message(id)?;
@@ -900,6 +919,8 @@ impl Store {
             "more": more,
             "newest": newest,
             "version": self.room_version()?,
+            // The message on top of the chat for a few minutes, if any (shout.rs).
+            "shout": self.shout_view(viewer, now())?,
         });
         if let (Some(since), Some(after)) = (ask.changes, ask.after) {
             // What was sent before `after` and changed since: removed ones
@@ -932,13 +953,13 @@ impl Store {
                     EXISTS (SELECT 1 FROM verified_wallets v WHERE v.account = m.author AND v.proven IS NOT NULL),
                     EXISTS (SELECT 1 FROM room_bans b WHERE b.account = m.author),
                     EXISTS (SELECT 1 FROM room_moderators d WHERE d.account = m.author),
-                    m.edited
+                    m.edited, m.effect
              FROM room_messages m JOIN accounts a ON a.id = m.author
              WHERE {filter} AND NOT {}
              ORDER BY m.id {order} LIMIT {limit}",
             hidden("m.author")
         ))?;
-        type Row = (i64, i64, String, Option<String>, String, Option<i64>, i64, bool, bool, bool, i64);
+        type Row = (i64, i64, String, Option<String>, String, Option<i64>, i64, bool, bool, bool, i64, Option<String>);
         let rows: Vec<Row> = statement
             .query_map(params![key, viewer], |row| {
                 Ok((
@@ -953,12 +974,13 @@ impl Store {
                     row.get(8)?,
                     row.get(9)?,
                     row.get(10)?,
+                    row.get(11)?,
                 ))
             })?
             .collect::<rusqlite::Result<_>>()?;
         let mut messages = Vec::with_capacity(rows.len());
         let bot = self.room_bot_id()?;
-        for (id, author, name, picture, body, reply_to, created, verified, banned, is_moderator, edited) in rows {
+        for (id, author, name, picture, body, reply_to, created, verified, banned, is_moderator, edited, effect) in rows {
             let reply_to = match reply_to {
                 Some(target) => self.room_quote(target, viewer)?,
                 None => None,
@@ -993,6 +1015,7 @@ impl Store {
             if is_moderator {
                 who["moderator"] = json!(true);
             }
+            let wheel = self.room_wheel(id)?;
             messages.push(json!({
                 "id": id,
                 "author": who,
@@ -1006,7 +1029,9 @@ impl Store {
                 "created": created,
                 "mine": author == viewer,
                 "envelope": self.room_envelope(id, viewer)?,
-                "wheel": self.room_wheel(id)?,
+                "wheel": wheel.as_ref().filter(|(key, _)| *key == "wheel").map(|(_, win)| win),
+                // A Rays win; apps from before only read `wheel` and show the words.
+                "wheel_rays": wheel.as_ref().filter(|(key, _)| *key == "wheel_rays").map(|(_, win)| win),
                 "rays": self.room_rays(id)?,
                 // A crew's recruiting win, drawn as a card.
                 "crew": self.room_crew(id)?,
@@ -1015,6 +1040,10 @@ impl Store {
             }));
             if edited > 0 {
                 messages.last_mut().expect("just pushed")["edited"] = json!(edited);
+            }
+            // The send effect its author picked, played as it lands.
+            if let Some(effect) = effect {
+                messages.last_mut().expect("just pushed")["effect"] = json!(effect);
             }
             // A Community post shared here: shown as a card. A message that
             // is only the post says so in words too, for apps without cards.
@@ -1238,6 +1267,8 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/market/room/people", get(people))
         .route("/api/market/room/bans", get(bans).post(ban))
         .route("/api/market/room/bans/{account}", axum::routing::delete(lift))
+        .route("/api/market/room/shout", get(crate::shout::info).delete(crate::shout::end))
+        .route("/api/market/room/messages/{id}/shout", post(crate::shout::shout))
 }
 
 #[derive(Deserialize, Default)]
@@ -1301,6 +1332,14 @@ pub struct NewMessage {
     post: Option<i64>,
     #[serde(default)]
     client_id: Option<String>,
+    /// A send effect from the Rays shop that the author owns ("send-confetti"),
+    /// played for everyone as the message lands. Not for a shared post.
+    #[serde(default)]
+    effect: Option<String>,
+    /// Send it as a shout: on top of the chat for a few minutes, for Rays
+    /// (shout.rs). If it can't be one, nothing is sent.
+    #[serde(default)]
+    shout: bool,
 }
 
 async fn send(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): Json<NewMessage>) -> Result<Response, Failure> {
@@ -1310,6 +1349,33 @@ async fn send(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): Json
 }
 
 async fn send_once(app: Arc<App>, author: i64, given: NewMessage) -> Result<Response, Failure> {
+    // A shout that can't start sends nothing, so the writer can choose.
+    if given.shout
+        && let Some(not) = app.store().shout_why_not(author, now())?
+    {
+        return Err(Failure::Refused(not.reason));
+    }
+    let shout = given.shout;
+    let answer = send_message(app.clone(), author, given).await?;
+    if !shout {
+        return Ok(Json(answer).into_response());
+    }
+    let mut answer = answer;
+    let id = answer["id"].as_i64().unwrap_or_default();
+    let store = app.store();
+    let at = now();
+    match store.shout_start(author, id, at) {
+        Ok(_) => answer["shout"] = store.shout_view(Some(author), at)?,
+        // Someone else's started in the moment between: a normal message.
+        Err(error) => {
+            answer["shout"] = Value::Null;
+            answer["shout_error"] = json!(error.to_string());
+        }
+    }
+    Ok(Json(answer).into_response())
+}
+
+async fn send_message(app: Arc<App>, author: i64, given: NewMessage) -> Result<Value, Failure> {
     if let Some(post) = given.post {
         let text = given.body.trim().to_string();
         if !text.is_empty() {
@@ -1318,18 +1384,20 @@ async fn send_once(app: Arc<App>, author: i64, given: NewMessage) -> Result<Resp
             screened(&app, "message", move |s| s.message(&words)).await?;
         }
         let id = app.store().room_share_post(author, &text, post).map_err(refused)?;
-        return Ok(Json(json!({ "id": id, "bot": false })).into_response());
+        return Ok(json!({ "id": id, "bot": false }));
     }
-    let text = app
-        .store()
-        .room_check(author, &given.body, &given.pictures, given.gif.as_ref(), given.reply_to)
-        .map_err(refused)?;
+    let text = {
+        let store = app.store();
+        let text = store.room_check(author, &given.body, &given.pictures, given.gif.as_ref(), given.reply_to).map_err(refused)?;
+        store.send_effect(author, given.effect.as_deref()).map_err(refused)?;
+        text
+    };
     if !text.is_empty() {
         screened(&app, "message", move |s| s.message(&text)).await?;
     }
     let sent = app
         .store()
-        .room_send_with(author, &given.body, &given.pictures, given.gif.as_ref(), given.reply_to)
+        .room_send_with(author, &given.body, &given.pictures, given.gif.as_ref(), given.reply_to, given.effect.as_deref())
         .map_err(refused)?;
     let id = sent.id;
     app.typing.mark(crate::typing::Place::Room, author, false);
@@ -1359,7 +1427,7 @@ async fn send_once(app: Arc<App>, author: i64, given: NewMessage) -> Result<Resp
     let bot = crate::room_bot::asked(&app, author, id, &sent.named, given.reply_to);
     // Named an Orien, or answered one: on a day it was fed, it answers.
     crate::pets::room_asked(&app, author, id, &sent.named, given.reply_to);
-    Ok(Json(json!({ "id": id, "bot": bot })).into_response())
+    Ok(json!({ "id": id, "bot": bot }))
 }
 
 #[derive(Deserialize)]
@@ -1789,7 +1857,7 @@ mod tests {
     #[test]
     fn mentions_ring_the_bell_once_and_show_on_the_message() {
         let (store, maya, sam, ana) = people();
-        let sent = store.room_send_with(maya, "gm @sam and @Ana and @nobody_here", &[], None, None).unwrap();
+        let sent = store.room_send_with(maya, "gm @sam and @Ana and @nobody_here", &[], None, None, None).unwrap();
         assert_eq!(sent.named, vec![sam, ana]);
         assert_eq!(sent.tell, vec![sam, ana]);
         let lines = store.room_mention_notices(sam, 0, 0).unwrap();
@@ -1801,13 +1869,55 @@ mod tests {
         let names: Vec<&str> = page["messages"][0]["mentions"].as_array().unwrap().iter().map(|m| m["name"].as_str().unwrap()).collect();
         assert_eq!(names, vec!["Ana", "Sam"]);
         // Answering and naming the same person tells them once, as an answer.
-        let again = store.room_send_with(sam, "thanks @Maya", &[], None, Some(sent.id)).unwrap();
+        let again = store.room_send_with(sam, "thanks @Maya", &[], None, Some(sent.id), None).unwrap();
         assert!(again.tell.is_empty());
         assert_eq!(store.room_notices(maya, 0, 0, false).unwrap().len(), 1);
         assert!(store.room_mention_notices(maya, 0, 0).unwrap().is_empty());
         // Someone who blocked you isn't told.
         store.block_account(ana, maya, true).unwrap();
-        assert_eq!(store.room_send_with(maya, "@Ana @Sam", &[], None, None).unwrap().tell, vec![sam]);
+        assert_eq!(store.room_send_with(maya, "@Ana @Sam", &[], None, None, None).unwrap().tell, vec![sam]);
+    }
+
+    #[test]
+    fn a_send_effect_goes_with_the_message_for_everyone() {
+        use serde_json::{Value, json};
+        let (store, maya, sam, _ana) = people();
+        let cypher = store.create_account("cyph3r", "cyph3r").unwrap().id;
+        store.verified_wallet_for_tests(cypher, &"c".repeat(64)).unwrap();
+        // Not hers, or not a send effect: refused, and nothing is posted.
+        let refused = |id: &str| store.room_send_with(maya, "boom", &[], None, None, Some(id)).map(|_| ()).unwrap_err().to_string();
+        assert_eq!(refused("send-starfall"), "You don't have that effect yet.");
+        assert_eq!(refused("frame-eclipse"), "That effect isn't in the shop.");
+        assert_eq!(refused("send-sparkles"), "That effect isn't in the shop.");
+        assert!(store.room_page(None, &RoomAsk::default()).unwrap()["messages"].as_array().unwrap().is_empty());
+
+        // Given one, she sends it with words or a GIF; the free accounts have them all.
+        store.shop_buy(cypher, "send-starfall", Some(maya), crate::store::now()).unwrap();
+        let gif: crate::community::Gif = serde_json::from_value(json!({
+            "id": "g1", "url": "https://static.klipy.com/g1.gif", "preview": "https://static.klipy.com/g1.webp", "width": 200, "height": 100,
+        }))
+        .unwrap();
+        let words = store.room_send_with(maya, "gm", &[], None, None, Some("send-starfall")).unwrap().id;
+        let moving = store.room_send_with(maya, "", &[], Some(&gif), None, Some("send-starfall")).unwrap().id;
+        let plain = store.room_send(sam, "gm", &[], None, None).unwrap();
+        let free = store.room_send_with(cypher, "wow", &[], None, None, Some("send-supernova")).unwrap().id;
+        let page = store.room_page(Some(sam), &RoomAsk::default()).unwrap();
+        let effect = |page: &Value, key: &str, id: i64| page[key].as_array().unwrap().iter().find(|m| m["id"] == id).unwrap().get("effect").cloned();
+        assert_eq!(effect(&page, "messages", words), Some(json!("send-starfall")));
+        assert_eq!(effect(&page, "messages", moving), Some(json!("send-starfall")));
+        assert_eq!(effect(&page, "messages", plain), None, "left out when there is none");
+        assert_eq!(effect(&page, "messages", free), Some(json!("send-supernova")));
+        // Asking for what's new carries it too.
+        let new = store.room_page(None, &ask(Some(words), None, None, None)).unwrap();
+        assert_eq!(effect(&new, "messages", moving), Some(json!("send-starfall")));
+
+        // Edited, it keeps its effect; removed, it's only said to be gone.
+        let version = page["version"].as_i64().unwrap();
+        store.room_edit(maya, words, "gm all").unwrap();
+        assert!(store.room_remove_own(maya, moving).unwrap());
+        let changes = store.room_page(Some(sam), &ask(Some(free), None, None, Some(version))).unwrap();
+        assert_eq!(effect(&changes, "changed", words), Some(json!("send-starfall")));
+        assert_eq!(changes["changed"].as_array().unwrap().iter().find(|m| m["id"] == moving).unwrap(), &json!({ "id": moving, "removed": true }));
     }
 
     #[test]

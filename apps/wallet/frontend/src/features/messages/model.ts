@@ -1,4 +1,4 @@
-import { chatKey, type Chat, type Draft, type EnvelopeConfig, type Message, type Messenger, type Person, type ThreadRow } from '../../services/messages.ts';
+import { chatKey, type Chat, type Draft, type EnvelopeConfig, type Message, type Messenger, type Person, type Receipt, type ThreadRow } from '../../services/messages.ts';
 
 export type Panel =
   | { kind: 'create' | 'members' | 'details' | 'here' | 'bans' | 'gifs' | 'gift' | 'wheel' }
@@ -7,6 +7,13 @@ export type Panel =
   | { kind: 'link'; url: string }
   | { kind: 'post' | 'envelope'; id: number }
   | { kind: 'photo'; files: string[]; index: number };
+
+/** Send effects for the composer's picker: the ones the Rays shop sells and
+ *  whether each is yours, and the shop itself, on its Send effects tab. */
+export type Effects = {
+  owned(): Promise<{ id: string; price: number; owned: boolean }[]>;
+  shop?: () => void;
+};
 
 export function personRow(items: ThreadRow[], person: Person): ThreadRow {
   return items.find(row => row.chat.kind === 'direct' && !row.listing && row.peer === person.id) ??
@@ -48,8 +55,16 @@ export function problem(error: unknown) {
     case 'pet-cant': return 'This account can’t have an Orien.';
     case 'rays-cant': return 'Your account can’t use Rays right now.';
     case 'short': return 'You need more Rays for this.';
+    // A shout in the group chat, in the Market's own words (they are labels too).
+    case 'shout-busy': return 'Someone is shouting right now. Try again when it ends.';
+    case 'shout-short': return 'You need more settled Rays to shout.';
+    case 'shout-own': return 'You can only shout your own messages.';
+    case 'shout-gone': return 'That message is gone.';
+    case 'shout-closed': return "Shout isn't open on Orien Network yet.";
     case 'pay-wallet': return 'Pay from one of your verified wallets. Switch wallets, or verify this one in Settings.';
     case 'order-used': return 'That payment number was used for another order. Review the payment again.';
+    case 'effect-unowned': return "You don't have that effect yet.";
+    case 'effect-unknown': return "That effect isn't in the shop.";
     case 'refused': return 'Orien Network didn’t accept that. Check the details and try again.';
     case 'signed-out': case 'account-changed': case 'locked': return 'Your Orien Network sign-in changed. Reload Messages.';
     default: return 'Couldn’t reach Orien Network. Try again.';
@@ -69,8 +84,10 @@ export function validDraft(draft: Draft, room: boolean) {
 
 // Room media includes its caption. Private chats send words first, then media.
 // Advance the draft only for acknowledged parts, even when the next part fails.
+// In shout mode the group chat's one message goes as a shout; an edit never does.
+// A send effect goes with the first part only, and `onSent` names it there.
 export async function deliver(client: Messenger, viewer: number, target: Chat, draft: Draft,
-  current: () => boolean, onSent: (chat: Chat, bot: string | boolean | undefined, id: number) => void) {
+  current: () => boolean, onSent: (chat: Chat, bot: string | boolean | undefined, id: number, receipt: Receipt, effect?: string) => void) {
   let chat = target;
   const room = chat.kind === 'room';
   const body = draft.body.trim();
@@ -82,14 +99,18 @@ export async function deliver(client: Messenger, viewer: number, target: Chat, d
   async function post(text: string, pictures?: string[]) {
     if (!current()) throw 'account-changed';
     const gif = !pictures && (room || !text) ? draft.gif : undefined;
-    const receipt = await client.send({ chat, viewer, body: text, replyTo: draft.reply?.id, gif, pictures });
+    const shout = room && !!draft.shout;
+    const effect = draft.effect;
+    const receipt = await client.send({ chat, viewer, body: text, replyTo: draft.reply?.id, gif, pictures, ...(shout ? { shout } : {}), ...(effect ? { effect } : {}) });
     if (!receipt.id || (chat.kind === 'person' && !receipt.conversation)) throw 'unconfirmed';
     if (chat.kind === 'person') chat = { kind: 'direct', id: receipt.conversation! };
     if (text) draft.body = '';
     if (pictures) draft.photos = [];
     if (gif) draft.gif = undefined;
     draft.reply = undefined;
-    onSent(chat, receipt.bot, receipt.id);
+    if (shout) draft.shout = undefined;
+    draft.effect = undefined;
+    onSent(chat, receipt.bot, receipt.id, receipt, effect);
   }
   if (!room && body) await post(body);
   if (draft.photos?.length) {
@@ -102,6 +123,27 @@ export async function deliver(client: Messenger, viewer: number, target: Chat, d
     }
     await post(room ? body : '', names);
   } else if (room || draft.gif) await post(room ? body : '');
+}
+
+/** Whom a message names. A group message from before the Market sent `mentions`
+ *  has none: it names the `members` it writes as @Name, read as the Market reads
+ *  them (an @ at the start or after anything but a letter, number, underscore or
+ *  @, then 3 to 20 of those). Without `members`, only what the message says. */
+export function mentionsOf(message: Pick<Message, 'body' | 'mentions'>, members?: Person[]) {
+  if (message.mentions || !members) return message.mentions;
+  const names = new Set<string>();
+  for (const [, name] of (message.body ?? '').matchAll(/(?:^|[^A-Za-z0-9_@])@([A-Za-z0-9_]+)/g))
+    if (name!.length >= 3 && name!.length <= 20) names.add(name!.toLowerCase());
+  return members.filter(person => names.has(person.name.toLowerCase()));
+}
+
+/** The members to offer after @term in a group: names that start with it, then
+ *  names that hold it, everyone else in the group when nothing is typed yet. */
+export function mentionChoices(members: Person[], term: string, viewer: number) {
+  const find = term.toLowerCase();
+  const others = members.filter(person => person.id !== viewer);
+  const first = others.filter(person => person.name.toLowerCase().startsWith(find));
+  return [...first, ...others.filter(person => !first.includes(person) && person.name.toLowerCase().includes(find))];
 }
 
 export function toUnits(value: string) {
@@ -145,7 +187,7 @@ export function translationSources(messages: Message[]) {
 
 export function canTranslate(source: TranslationSource) {
   return !!source.body && (!source.kind || source.kind === 'text') &&
-    (!('created' in source) || (!source.envelope && !source.wheel && !source.rays));
+    (!('created' in source) || (!source.envelope && !source.wheel && !source.wheel_rays && !source.rays));
 }
 
 export function translationKey(chat: Chat, source: TranslationSource, language: string) {

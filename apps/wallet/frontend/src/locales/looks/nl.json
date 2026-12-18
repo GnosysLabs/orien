@@ -5,6 +5,7 @@
   "Bubbles": "Ballonnen",
   "Emblems": "Emblemen",
   "Effects": "Effecten",
+  "Send effects": "Berichteffecten",
   "Name colour": "Naamkleur",
   "Name font": "Naamlettertype",
   "Name size": "Naamgrootte",
@@ -12,6 +13,7 @@
   "Bubble": "Ballon",
   "Emblem": "Embleem",
   "Profile effect": "Profieleffect",
+  "Send effect": "Berichteffect",
   "Solid": "Effen",
   "Ember": "Gloed",
   "Sunrise": "Zonsopgang",
@@ -259,5 +261,13 @@
   "Orbiting hearts": "Draaiende hartjes",
   "Sparkles": "Glinsters",
   "Pet moon": "Huismaantje",
-  "Chain blocks": "Ketenblokken"
+  "Chain blocks": "Ketenblokken",
+  "Skins": "Skins",
+  "Colour": "Kleur",
+  "Pastel": "Pastel",
+  "Midnight": "Middernacht",
+  "Sakura": "Sakura",
+  "Gold foil": "Goudfolie",
+  "Lucky wheel": "Rad van fortuin",
+  "Red envelope": "Rode envelop"
 }

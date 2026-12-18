@@ -5,6 +5,7 @@
   "Bubbles": "Burbujas",
   "Emblems": "Emblemas",
   "Effects": "Efectos",
+  "Send effects": "Efectos de mensaje",
   "Name colour": "Color del nombre",
   "Name font": "Fuente del nombre",
   "Name size": "Tamaño del nombre",
@@ -12,6 +13,7 @@
   "Bubble": "Burbuja",
   "Emblem": "Emblema",
   "Profile effect": "Efecto de perfil",
+  "Send effect": "Efecto de mensaje",
   "Solid": "Liso",
   "Ember": "Brasa",
   "Sunrise": "Amanecer",
@@ -259,5 +261,13 @@
   "Orbiting hearts": "Corazones en órbita",
   "Sparkles": "Destellos",
   "Pet moon": "Luna mascota",
-  "Chain blocks": "Bloques de la cadena"
+  "Chain blocks": "Bloques de la cadena",
+  "Skins": "Diseños",
+  "Colour": "Color",
+  "Pastel": "Pastel",
+  "Midnight": "Medianoche",
+  "Sakura": "Sakura",
+  "Gold foil": "Pan de oro",
+  "Lucky wheel": "Ruleta de la suerte",
+  "Red envelope": "Sobre rojo"
 }
