@@ -21,6 +21,7 @@
   import { effectOf, emblemOf, named } from '../looks/looks.ts';
   import Shop from './Shop.svelte';
   import RaysPop from './RaysPop.svelte';
+  import Toast from '../../components/Toast.svelte';
   import Picture from '../messages/Picture.svelte';
   import Search from './Search.svelte';
   import Rail from './Rail.svelte';
@@ -135,7 +136,7 @@
       {#if f.board}<button class="icon" aria-label={t('Close')} onclick={() => f.issue = ''}><X size={14}/></button>{/if}
     </div>
   {/if}
-  {#if f.status}<div class="toast" role="status">{tr(f.status)}</div>{/if}
+  {#if f.status}<Toast><div class="toast" role="status">{tr(f.status)}</div></Toast>{/if}
   <RaysPop/>
   <div class="region" bind:clientWidth={width}>
     {#if f.board}
@@ -300,7 +301,7 @@
   .tabs { padding-block: 9px; border-bottom: 1px solid var(--stroke); }
   .mobile { justify-content: center; }
   .toast, .fresh { width: fit-content; z-index: 1; }
-  .toast { position: absolute; left: 50%; transform: translateX(-50%); top: 56px; border: 1px solid var(--stroke); background: var(--rail); box-shadow: 0 4px 15px #0003; border-radius: 7px; padding: 9px 14px; }
+  .toast { border: 1px solid var(--stroke); background: var(--rail); box-shadow: 0 4px 15px #0003; border-radius: 7px; padding: 9px 14px; }
   .fresh { position: sticky; margin: 0 auto; top: 8px; height: 0; }
   .fresh button { border-radius: 99px; margin-top: 8px; box-shadow: 0 3px 14px #0003; }
   .up { position: absolute; bottom: 14px; right: calc(clamp(280px, 25vw, 340px) + 22px); background: var(--rail); border-radius: 50%; height: 38px; width: 38px; box-shadow: 0 2px 8px #0003; }
@@ -328,5 +329,5 @@
   :global(.phone) .mobile button { flex: 1; min-height: 32px; padding: 0; border: 0; border-radius: 7px; font-size: 13px; }
   :global(.phone) .mobile button[aria-pressed=true] { background: var(--selected); box-shadow: 0 1px 3px #0003; }
   /* Toasts sit above the tab bar, clear of the navigation. */
-  :global(.phone) .toast { top: auto; bottom: 16px; left: 16px; right: 16px; margin: 0 auto; transform: none; text-align: center; border-radius: 12px; padding: 10px 16px; z-index: 3; }
+  :global(.phone) .toast { position: absolute; bottom: 16px; left: 16px; right: 16px; margin: 0 auto; text-align: center; border-radius: 12px; padding: 10px 16px; z-index: 3; }
 </style>
