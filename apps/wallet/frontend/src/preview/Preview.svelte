@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import Dropdown from '../components/Dropdown.svelte';
   import FlaskConical from '@lucide/svelte/icons/flask-conical';
   import App from '../App.svelte';
@@ -68,9 +69,11 @@
 </script>
 
 <App {source} initial={preferences()} onPreferences={save}>
-  {#snippet banner()}
+  {#snippet banner(_busy?: boolean, _wide?: boolean, beside?: Snippet)}
     {#if demo}<PasswordPrompt host={demo}/>{/if}
+    {@render beside?.()}
     <Dropdown variant="plain" label="Preview scenario" icon={FlaskConical} value={scenario}
       options={scenarios.map(value => ({ value, label: value, lang: 'en' }))} onchange={value => scenario = value}/>
+    {@render beside?.()}
   {/snippet}
 </App>

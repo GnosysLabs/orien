@@ -55,7 +55,8 @@
   .crop { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bubble { display: inline-block; max-width: 100%; padding: .6em .9em; border-radius: 4px 14px 14px; color: var(--ink);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .scene { position: relative; display: block; width: 100%; overflow: hidden;
+  /* Its own layer, so the effect inside never paints over sticky tabs or headers. */
+  .scene { position: relative; isolation: isolate; display: block; width: 100%; overflow: hidden;
     background: linear-gradient(160deg, color-mix(in oklab, var(--accent) 18%, #0b1512), #050a08); }
   /* Nothing worn: a plain bubble, and an empty outline where an emblem or effect would be. */
   .plain { background: var(--surface); }

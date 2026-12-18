@@ -2,10 +2,11 @@ import official from '../../services/official.json' with { type: 'json' };
 import type { Snapshot, WalletControls } from '../../services/wallet.ts';
 import type { PetOrder, PetState } from '../../services/pets.ts';
 
-// Paying for an Orien and its food in ORN, as the Rays shop does: the Market
-// first takes an order naming the payment about to be made (this wallet and
-// the number its next payment will have), then this wallet pays the order's
-// ORN to Orien Pets. Send does all arithmetic, approval and signing.
+// Paying for an Orien and its food, with Rays or ORN, as in the Rays shop.
+// Rays are taken by the Market at once. For ORN, the Market first takes an
+// order naming the payment about to be made (this wallet and the number its
+// next payment will have), then this wallet pays the order's ORN to Orien
+// Pets. Send does all arithmetic, approval and signing.
 
 type Payments = NonNullable<WalletControls['payments']>;
 type Review = { to: string; amount: string; fee: string; sequence: string; balance: string; resume: null };
@@ -25,6 +26,20 @@ export function petWallet({ snapshot, payments }: { snapshot: Snapshot; payments
   return { payments, state: snapshot.payment, owner: snapshot.overview.address,
     name: (icon + ' ' + (snapshot.walletName ?? '')).trim(), balance: snapshot.overview.balance ?? null };
 }
+
+/** What paying with Rays costs for `item`, or nothing where the Market
+ *  takes ORN only (one from before Rays could pay for an Orien). */
+export function raysCost(state: PetState, item: 'adopt' | 'food', meals: number): number | undefined {
+  if (!state.rays || !state.prices.rays) return;
+  return item === 'adopt' ? state.prices.rays.adopt : state.prices.packs.find(p => p.meals === meals)?.rays;
+}
+
+/** Ready Rays still missing to pay `cost`; 0 when there are enough. */
+export const raysShort = (state: PetState, cost: number) => Math.max(0, Math.ceil(cost - (state.rays?.balance ?? 0)));
+
+/** Whether a Ray and an ORN pay the same, so prices can read "10 Rays or ORN". */
+export const sameInRays = ({ prices }: PetState) => !!prices.rays
+  && plain(prices.adopt) === prices.rays.adopt && plain(prices.meal) === prices.rays.meal;
 
 /** Why this wallet can't pay `cost` ORN for an Orien now, if it can't. */
 export function payIssue(state: PetState, wallet: PetWallet | undefined, cost: number): string | undefined {

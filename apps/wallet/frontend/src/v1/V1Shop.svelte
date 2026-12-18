@@ -44,6 +44,7 @@
           case 'rays': return raw('GET', '/me/rays');
           case 'profile': return raw('GET', `/users/${encodeURIComponent(request.name)}`);
           case 'gift_for': return raw('GET', `/me/shop/gift/${request.id}`);
+          case 'members': return raw('GET', `/community/members?q=${encodeURIComponent(request.term)}`);
           case 'buy': return raw('POST', '/me/shop/buy', { item: request.item, to: request.to });
           case 'wear': return raw('POST', '/me/shop/wear', { slot: request.slot, item: request.item });
           case 'shop_order': return raw('POST', '/me/shop/orn', { items: request.items, to: request.to, from: request.from, seq: request.seq });

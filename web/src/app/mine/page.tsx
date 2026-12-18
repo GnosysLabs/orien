@@ -70,6 +70,10 @@ export default function MinePage() {
         </div>
         <div className="space-y-4 border-t border-line p-6 sm:p-8">
           <CopyText label="Command" text="docker run -d --restart unless-stopped --name orien oriennetwork/miner YOUR_ORN_ADDRESS" />
+          <CopyText
+            label="Mine and show in Orien Wallet's Your rigs (the code is under Mining, Your rigs, Add a rig)"
+            text="docker run -d --restart unless-stopped --name orien oriennetwork/miner YOUR_ORN_ADDRESS --pair YOUR_CODE"
+          />
         </div>
       </section>
 

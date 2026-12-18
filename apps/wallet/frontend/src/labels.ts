@@ -649,6 +649,10 @@ export const labels = [
   'No hat', 'Nothing on its face', 'Nothing round its neck', 'Nothing on its back', 'No aura', 'Dress {0}', '{0} has on: {1}.',
   'Outfit', 'Nothing on yet', 'Dress', 'Shown on a sample Orien. Adopt your own in Messages to dress it.',
   'Outfits are worn by your Orien.',
+  // Paying for an Orien and its food with Rays, one Ray for each ORN.
+  '1 Ray', 'Pay {0} Rays', 'Pay 1 Ray', '{0} Rays a day', '1 Ray a day', '{0} Rays or ORN', '1 Ray or ORN',
+  '{0} Rays or ORN a day', '1 Ray or ORN a day', '{0} Rays left after.', 'To use Rays: {0}.',
+  'Your account can’t use Rays right now.', 'Adopted an Orien',
   'Take a snapshot', 'Postcard', 'Airmail', 'Starlight', 'Download PNG',
   'Add a caption (optional)', 'Send to group chat', 'Post to Community', 'Posted to Community',
   'Couldn’t save the postcard. Try again.', 'Couldn’t create the postcard. Try again.',

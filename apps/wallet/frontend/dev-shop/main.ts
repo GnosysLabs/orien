@@ -13,6 +13,7 @@ const route = (method: string, path: string, body: any) => {
   if (path === '/community/board') return r('board');
   if (path === '/me/shop') return r('shop');
   if (path === '/me/rays') return r('rays');
+  if (path.startsWith('/community/members?q=')) return r('members', { term: decodeURIComponent(path.slice(21)) });
   if (path.startsWith('/users/')) return r('profile', { name: decodeURIComponent(path.slice(7)) });
   if (path.startsWith('/me/shop/gift/')) return r('gift_for', { id: Number(path.split('/').pop()) });
   if (path === '/me/shop/buy') return r('buy', body);

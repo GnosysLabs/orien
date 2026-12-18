@@ -232,6 +232,7 @@ export function sampleCommunity(
       case 'rays': return {
         active:mode==='verified',eligible:mode==='verified',balance:ready,pending:earned,today:earned,daily_cap:30,
         settles:now+40*3600,hold_days:3,spendable:ready,shop:bought,
+        pets:[{id:2,kind:'food',meals:7,rays:7,at:now-2000},{id:1,kind:'adopt',meals:3,rays:10,at:now-80000}],
         streak:[true,true,true,true,false,false,false],
         payouts:cashed,
         events:[

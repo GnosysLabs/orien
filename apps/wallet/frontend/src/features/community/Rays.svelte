@@ -16,6 +16,7 @@
   import { byId } from '../looks/looks.ts';
   import { feed } from './feed.svelte.ts';
   import { chime } from './rewards.ts';
+  import Orien from '../pets/Orien.svelte';
 
   let { rays, dismiss }: { rays: Rays; dismiss: Snippet } = $props();
   const f = feed();
@@ -38,11 +39,13 @@
   type Row =
     | { type: 'event'; row: Rays['events'][number] }
     | { type: 'payout'; row: Rays['payouts'][number] }
-    | { type: 'shop'; row: NonNullable<Rays['shop']>[number] };
+    | { type: 'shop'; row: NonNullable<Rays['shop']>[number] }
+    | { type: 'pet'; row: NonNullable<Rays['pets']>[number] };
   const rows = $derived(([
     ...rays.events.map(row => ({ type: 'event', row }) as Row),
     ...rays.payouts.map(row => ({ type: 'payout', row }) as Row),
     ...(rays.shop ?? []).map(row => ({ type: 'shop', row }) as Row),
+    ...(rays.pets ?? []).map(row => ({ type: 'pet', row }) as Row),
   ]).sort((a, b) => b.row.at - a.row.at).map(entry => ({ ...entry, date: new Date(entry.row.at * 1000) })));
 
   function day(date: Date) {
@@ -128,6 +131,17 @@
         <span class="symbol"><Wallet size={17}/></span>
         <div class="description">
           <Phrase text={row.status === 'paid' ? t('Cashed out {0}') : t('Cashing out {0}')} values={[format('{0} ORN', row.orn)]} bold={[0]}/>
+          <div class="meta"><time datetime={date.toISOString()}>{clock.format(date)}</time></div>
+        </div>
+        <span class="amount">−{numbers.format(row.rays)}</span>
+      </div>
+    {:else if entry.type === 'pet'}
+      {@const row = entry.row}
+      <div class="event">
+        <span class="symbol"><Orien size={22} egg="still"/></span>
+        <div class="description">
+          {#if row.kind === 'adopt'}<span>{t('Adopted an Orien')}</span>
+          {:else}<Phrase text={t('Bought {0}')} values={[row.meals === 1 ? t('1 day of food') : format('{0} days of food', row.meals)]} bold={[0]}/>{/if}
           <div class="meta"><time datetime={date.toISOString()}>{clock.format(date)}</time></div>
         </div>
         <span class="amount">−{numbers.format(row.rays)}</span>

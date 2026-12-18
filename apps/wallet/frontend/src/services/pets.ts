@@ -22,7 +22,11 @@ export type PetOrder = {
 };
 export type PetState = {
   pet: Pet | null; pay_to: string | null; free: boolean; wallets: string[];
-  prices: { adopt: string; meal: string; packs: { meals: number; orn: string }[] };
+  /** In ORN, and in Rays where the Market takes Rays too (one Ray for each ORN). */
+  prices: { adopt: string; meal: string; packs: { meals: number; orn: string; rays?: number }[]; rays?: { adopt: number; meal: number } };
+  /** Settled Rays that can pay, and why they can't if they can't. Missing
+   *  from a Market that takes ORN only. */
+  rays?: { balance: number; on_hold: number; reason: string | null };
   waiting: PetOrder | null;
 };
 export type PetSaid = { messages: PetMessage[]; state: PetState };

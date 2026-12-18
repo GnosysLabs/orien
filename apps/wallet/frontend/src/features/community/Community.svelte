@@ -20,6 +20,7 @@
   import Effect from '../looks/Effect.svelte';
   import { effectOf, emblemOf, named } from '../looks/looks.ts';
   import Shop from './Shop.svelte';
+  import RaysPop from './RaysPop.svelte';
   import Picture from '../messages/Picture.svelte';
   import Search from './Search.svelte';
   import Rail from './Rail.svelte';
@@ -63,6 +64,7 @@
   $effect(() => { if (!narrow) { f.explore = false; v.about = false; } });
 
   export function refresh() { return f.refresh(); }
+  export function post(id: number) { f.post(id); }
   export function home() { if (f.board) f.home(); }
   // Asked for from another page: shown once the feed has its first board.
   let wanted = $state<string>();
@@ -113,7 +115,8 @@
       {/if}
       <button class="icon" aria-label="Translate posts" title="Translate posts" aria-pressed={f.translating}
         disabled={f.pending.translate} onclick={() => f.toggleTranslation()}><Languages size={16}/></button>
-      {#if f.you}
+      <!-- In the wallet the page's top bar (banner) carries the bell, beside the profile menu. -->
+      {#if f.you && (phone || !banner)}
         {#key f.you.id}
           <Notices {client} viewer={f.you.id} picture={f.picture} {message} profile={name => f.profile(name)} post={id => f.post(id)}/>
         {/key}
@@ -133,6 +136,7 @@
     </div>
   {/if}
   {#if f.status}<div class="toast" role="status">{tr(f.status)}</div>{/if}
+  <RaysPop/>
   <div class="region" bind:clientWidth={width}>
     {#if f.board}
       {#if f.shopping}
@@ -277,7 +281,7 @@
   }
   aside { padding: 0 22px 32px; border-left: 1px solid var(--stroke); background: var(--panel); }
   .identity {
-    position: relative; display: flex; align-items: center; gap: 18px;
+    position: relative; isolation: isolate; display: flex; align-items: center; gap: 18px;
     padding: 24px 26px 10px;
   }
   .identity h2 { min-width: 0; line-height: 1.1; letter-spacing: -.025em; display: flex; align-items: center; gap: 10px; }

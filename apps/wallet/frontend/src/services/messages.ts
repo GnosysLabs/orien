@@ -136,7 +136,7 @@ export type Action =
   | { kind: 'pet'; tz: number; open: boolean; lang: string }
   | { kind: 'pethistory'; before?: number }
   | { kind: 'petsay'; body: string; tz: number; lang: string }
-  | { kind: 'petorder'; item: 'adopt' | 'food'; meals: number; from?: string; seq?: string; tz: number }
+  | { kind: 'petorder'; item: 'adopt' | 'food'; meals: number; from?: string; seq?: string; rays?: boolean; tz: number }
   | { kind: 'petpaid'; id: number }
   | { kind: 'petname'; name: string; tz: number; lang: string }
   | { kind: 'petfeed'; tz: number; lang: string }

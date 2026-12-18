@@ -124,7 +124,7 @@ export default function AdvancedPage() {
             </p>
             <CopyText label="Command" text="docker run -d --restart unless-stopped --name orien oriennetwork/miner YOUR_ORN_ADDRESS" />
             <CopyText label="Or using half the processor" text="docker run -d --restart unless-stopped --name orien oriennetwork/miner YOUR_ORN_ADDRESS --cpu 50" />
-            <CopyText label="And shown in Orien Wallet's Your rigs" text="docker run -d --restart unless-stopped --name orien oriennetwork/miner YOUR_ORN_ADDRESS --pair YOUR_CODE" />
+            <CopyText label="Mine and show in Orien Wallet's Your rigs (the code is under Mining, Your rigs, Add a rig)" text="docker run -d --restart unless-stopped --name orien oriennetwork/miner YOUR_ORN_ADDRESS --pair YOUR_CODE" />
           </div>
 
           <div className="space-y-4">

@@ -9,6 +9,7 @@
   import { provideWalletSettings } from '../settings/navigation.ts';
   import Telescope from '@lucide/svelte/icons/telescope';
   import Bell from '@lucide/svelte/icons/bell';
+  import BookUser from '@lucide/svelte/icons/book-user';
   import PanelLeft from '@lucide/svelte/icons/panel-left';
   import type { Asset, Snapshot, Unit, WalletControls } from '../../services/wallet.ts';
   import { display } from '../../preferences.svelte.ts';
@@ -62,7 +63,7 @@
     viewer?: number;
     refreshWallet: () => Promise<void> | undefined; profileSaved?: () => void;
     controls?: WalletControls;
-    snapshot: Snapshot; banner?: Snippet<[boolean?, boolean?]>; onCurrency?: (unit: Unit) => void;
+    snapshot: Snapshot; banner?: Snippet<[boolean?, boolean?, Snippet?]>; onCurrency?: (unit: Unit) => void;
   } = $props();
   const { t, settings } = display();
   // Every answer from Orien Network leaves the looks it carries for the places that lack them.
@@ -525,14 +526,30 @@
     {/if}
   {/snippet}
 
+  <!-- The bell sits on every page's top bar, just left of the profile menu. -->
+  {#snippet notices()}
+    {#if controls?.community && viewer}
+      {#key viewer}
+        <Notices client={network!} {viewer} picture={profiles.picture} disabled={sending}
+          message={openMessages} profile={showProfile} post={id => {
+            if (page === 'Community' && community) community.post(id);
+            else { open('Community'); sharedPost = id; }
+          }}/>
+      {/key}
+    {/if}
+  {/snippet}
+  {#snippet pageBanner(busy?: boolean, wide?: boolean)}
+    {@render banner?.(busy, wide, notices)}
+  {/snippet}
+
   {#if page === 'More'}
     <div class="page">
-      <PhoneMore {snapshot} {controls} {miner} {open} {banner}/>
+      <PhoneMore {snapshot} {controls} {miner} {open} banner={phone || !banner ? banner : pageBanner}/>
     </div>
   {:else if page === 'Mining'}
     <div class="page" inert={overlay}>
       {#key miningVisit}
-        <Mining bind:this={mining} {menu} {banner} {snapshot} {miner} read={controls?.explore}
+        <Mining bind:this={mining} {menu} banner={phone || !banner ? banner : pageBanner} {snapshot} {miner} read={controls?.explore}
           exit={leavePage} {editProfile} rewards={showMiningRewards}
           crew={controls?.community && network && viewer ? { load: () => network!.request(viewer!, { kind: 'crew' }), open: () => open('Crew') } : undefined}/>
       {/key}
@@ -541,24 +558,24 @@
     <div class="page" inert={overlay}>
       {#if page === 'Nexus' && nexus}
         {#key nexus}
-          <Nexus bind:this={nexusPage} session={nexus} {menu} {banner} {snapshot} {miner} {controls} {open} exchange={exchangeSession}
+          <Nexus bind:this={nexusPage} session={nexus} {menu} banner={phone || !banner ? banner : pageBanner} {snapshot} {miner} {controls} {open} exchange={exchangeSession}
             manageRigs={async () => { open('Mining'); await tick(); mining?.showRigs(); }}/>
         {/key}
       {:else if page === 'WalletConnect'}
         {#if wc}
           {@const content = wc.page()}
-          {@render content(menu, banner)}
+          {@render content(menu, phone || !banner ? banner : pageBanner)}
         {:else}
           <button class="action" onclick={leavePage}>{t('Back')}</button>
         {/if}
       {:else if page === 'Settings'}
-        <Settings bind:this={settingsPanel} {identity} {menu} {banner} service={controls?.settings} community={network}
+        <Settings bind:this={settingsPanel} {identity} {menu} banner={phone || !banner ? banner : pageBanner} service={controls?.settings} community={network}
           {snapshot} {controls} {refreshWallet} bind:section={settingsSection} onProfileSaved={profileSaved}/>
       {:else if page === 'Apps' && controls?.apps}
-        <Apps bind:this={apps} {menu} {banner} client={controls.apps} exit={leavePage}/>
+        <Apps bind:this={apps} {menu} banner={phone || !banner ? banner : pageBanner} client={controls.apps} exit={leavePage}/>
       {:else if page === 'Staking' && controls && stakingSession}
         {#key stakingSession}
-          <Staking bind:this={staking} {menu} {banner} session={stakingSession} {snapshot} picture={controls.community?.picture ?? controls.messages?.picture}
+          <Staking bind:this={staking} {menu} banner={phone || !banner ? banner : pageBanner} session={stakingSession} {snapshot} picture={controls.community?.picture ?? controls.messages?.picture}
             exit={leavePage} {refreshWallet} message={controls.messages ? openMessages : undefined}
             profile={controls.community ? name => { pendingProfile = name; open('Community'); } : undefined}
             explore={address => { open('Explorer'); void tick().then(() => explorer?.open({ kind: 'address', address })); }}
@@ -566,27 +583,27 @@
         {/key}
       {:else if page === 'Exchange' && exchangeSession}
         {#key exchangeSession}
-          <Exchange bind:this={exchange} {menu} {banner} session={exchangeSession} others={controls?.exchanges} {snapshot} exit={leavePage} {refreshWallet}/>
+          <Exchange bind:this={exchange} {menu} banner={phone || !banner ? banner : pageBanner} session={exchangeSession} others={controls?.exchanges} {snapshot} exit={leavePage} {refreshWallet}/>
         {/key}
       {:else if page === 'Orienverse' && controls?.messages?.world}
         {#key viewer}
-          <Orienverse bind:this={world} {menu} {banner} {viewer} {chat} community={network} read={controls.messages.world} picture={profiles.picture} exit={() => { if (phone) page = 'More'; else void leavePage(); }}
+          <Orienverse bind:this={world} {menu} banner={phone || !banner ? banner : pageBanner} {viewer} {chat} community={network} read={controls.messages.world} picture={profiles.picture} exit={() => { if (phone) page = 'More'; else void leavePage(); }}
             signIn={editProfile} adopt={() => openMessages({ pet: true })}/>
         {/key}
       {:else if page === 'Crew' && controls?.community}
         {#key viewer}
-          <Crew bind:this={crewPage} {menu} {banner} client={network!} {viewer} {chat} signIn={editProfile}
+          <Crew bind:this={crewPage} {menu} banner={phone || !banner ? banner : pageBanner} client={network!} {viewer} {chat} signIn={editProfile}
             openChat={group => openMessages({ group })}/>
         {/key}
       {:else if page === 'Community' && controls?.community}
-        <Community bind:this={community} {menu} {banner} client={network!} memory={feedMemory}
+        <Community bind:this={community} {menu} banner={phone || !banner ? banner : pageBanner} client={network!} memory={feedMemory}
           initialPost={sharedPost} exit={leavePage} tip={() => tipWallet(controls, snapshot)} message={openMessages} crews={() => { open('Crew'); void tick().then(() => crewPage?.leaderboard()); }}
           explore={address => { open('Explorer'); void tick().then(() => explorer?.open({ kind: 'address', address })); }}/>
       {:else if page === 'Messages'}
-        <Messages bind:this={messages} {mailbox} community={network} feedMemory={feedMemory} viewProfile={showProfile} owner={snapshot.overview.address} names={Object.fromEntries((snapshot.wallets ?? []).map(w => [w.address, w.name]))} {menu} {banner} client={chat} exit={leavePage}
+        <Messages bind:this={messages} {mailbox} community={network} feedMemory={feedMemory} viewProfile={showProfile} owner={snapshot.overview.address} names={Object.fromEntries((snapshot.wallets ?? []).map(w => [w.address, w.name]))} {menu} banner={phone || !banner ? banner : pageBanner} client={chat} exit={leavePage}
           openPost={controls?.community ? id => { open('Community'); sharedPost = id; } : undefined}/>
       {:else}
-        <Explorer bind:this={explorer} {menu} {banner} read={controls?.explore} picture={profiles.picture}
+        <Explorer bind:this={explorer} {menu} banner={phone || !banner ? banner : pageBanner} read={controls?.explore} picture={profiles.picture}
           contacts={settings.hidden ? undefined : snapshot.contacts} exit={leavePage}
           sendTo={!settings.hidden && controls?.payments && snapshot.payment ? sendTo : undefined}/>
       {/if}
@@ -612,16 +629,22 @@
         disabled={sending} onclick={() => portfolio = true}><Layers size={18}/></button>
     {/if}
     <div class="spacer" data-tauri-drag-region></div>
-    {@render banner?.()}
+    {#snippet beside()}
+      <!-- Contacts is a side panel of the wallet, so it opens from here, not the sidebar.
+           Contacts and the bell sit just left of the profile menu. -->
+      <button class="icon contacts" disabled={sending} title={t('Contacts')} aria-label={t('Contacts')}
+        aria-pressed={shown === 'Contacts'} onclick={() => shown === 'Contacts' ? closeInspector() : open('Contacts')}><BookUser size={16}/></button>
+      {@render notices()}
+    {/snippet}
     {#if phone}
+      {@render banner?.()}
       <button class="icon explorer" disabled={sending} title={t('Explorer')} aria-label={t('Explorer')}
         onclick={() => open('Explorer')}><Telescope size={17}/></button>
-    {/if}
-    {#if controls?.community && viewer}
-      {#key viewer}
-        <Notices client={network!} {viewer} picture={profiles.picture} disabled={sending}
-          message={openMessages} profile={showProfile} post={id => { open('Community'); sharedPost = id; }}/>
-      {/key}
+      {@render notices()}
+    {:else if banner}
+      {@render banner(undefined, undefined, beside)}
+    {:else}
+      {@render beside()}
     {/if}
   </header>
 
@@ -673,7 +696,7 @@
 </div>
 
 <style>
-  header .explorer { flex: none; }
+  header :is(.explorer, .contacts) { flex: none; }
   .portfolio { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px;
     padding: 0 9px; border-radius: 10px; color: var(--ink); font-size: 13px; font-weight: 540; }
   .portfolio:hover { background: var(--stroke); }
@@ -691,7 +714,7 @@
   .slim { --left: 60px; }
   .slim .rail { grid-row-start: 2; }
   .slim header { grid-column-start: 1; padding-left: var(--left); --tab-leading-inset: 0px; }
-  .slim header > .icon:not(.explorer) {
+  .slim header > .icon:not(.explorer, .contacts) {
     position: absolute; left: calc(var(--left) / 2); transform: translateX(-50%);
   }
   .details { --right: 344px; }

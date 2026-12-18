@@ -534,6 +534,8 @@ fn pet_refusal(reason: &str) -> Option<&'static str> {
         "pet-none"
     } else if reason.contains("can't have an Orien") {
         "pet-cant"
+    } else if reason.contains("can't use Rays right now") {
+        "rays-cant"
     } else {
         return None;
     })
@@ -789,6 +791,14 @@ mod tests {
             Some("pet-dozing")
         );
         assert_eq!(pet_refusal("You already have an Orien."), Some("pet-have"));
+        assert_eq!(
+            pet_refusal("You can't use Rays right now: verify a wallet to earn Rays."),
+            Some("rays-cant")
+        );
+        assert_eq!(
+            shop_refusal("You need 6 more settled Rays for this. Rays settle 3 days after you earn them."),
+            Some("short")
+        );
         assert_eq!(pet_refusal("something else"), None);
     }
 

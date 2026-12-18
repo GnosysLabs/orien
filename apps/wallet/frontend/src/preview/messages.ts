@@ -50,9 +50,13 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   const mentionable = [orienBot, biscuit, ...people];
   const inbox: Inbox = { roomRead: 0, name: me.name, me: me.id, room, conversations: [], groups: [] };
   // Your own Orien. ?pet=egg shows adopting (free in the preview), ?pet=hungry an unfed day.
+  // ?petpay=1 pays like everyone else, with sample Rays or ORN.
   const petMode = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('pet') ?? '';
-  const pet: PetState = { pay_to: null, free: true, wallets: [], waiting: null,
-    prices: { adopt: '10', meal: '1', packs: [{ meals: 1, orn: '1' }, { meals: 7, orn: '7' }, { meals: 30, orn: '30' }] }, pet: null };
+  const petPays = typeof location !== 'undefined' && new URLSearchParams(location.search).has('petpay');
+  const pet: PetState = { pay_to: null, free: !petPays, wallets: [], waiting: null,
+    prices: { adopt: '10', meal: '1', packs: [{ meals: 1, orn: '1', rays: 1 }, { meals: 7, orn: '7', rays: 7 }, { meals: 30, orn: '30', rays: 30 }],
+      rays: { adopt: 10, meal: 1 } },
+    rays: { balance: 24, on_hold: 6.5, reason: null }, pet: null };
   let petLog: PetMessage[] = [];
   const said = (mine: boolean, body: string, minutes = 0, kind: 'text' | 'note' = 'text'): PetMessage =>
     ({ id: ++next, mine, body, kind, at: now - minutes * 60 });
@@ -277,6 +281,11 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       case 'pet': petSummary(); return pet;
       case 'pethistory': return { messages: petLog, more: false };
       case 'petorder':
+        if (a.rays) {
+          const cost = a.item === 'adopt' ? 10 : a.meals;
+          if (pet.rays!.balance < cost) throw 'short';
+          pet.rays!.balance -= cost;
+        }
         if (a.item === 'adopt') { hatch(null); pet.pet!.fed_days = 1; pet.pet!.stage = 'Visitor'; pet.pet!.next = { stage: 'Local', days: 6 }; pet.pet!.facts = []; pet.pet!.meals = 2; }
         else pet.pet!.meals += a.meals;
         petSummary();

@@ -16,8 +16,10 @@
   import Mark from '../../components/Mark.svelte';
   import { ornText } from '../../components/format.ts';
   import { display } from '../../preferences.svelte.ts';
-  import { problem, type Person, type ShopOrder, type Slot } from '../../services/community.ts';
+  import { problem, type Face, type Person, type ShopOrder, type Slot } from '../../services/community.ts';
   import Avatar from '../messages/Avatar.svelte';
+  import Name from '../looks/Name.svelte';
+  import { lookOf } from '../looks/known.svelte.ts';
   import Picture from '../messages/Picture.svelte';
   import Emblem from '../looks/Emblem.svelte';
   import Sample from '../looks/Sample.svelte';
@@ -61,6 +63,37 @@
   let name = $state('');
   let finding = $state(false);
   let notFound = $state('');
+  // People whose names match what's typed, as the @ mention list finds them:
+  // picking one (click, or arrows and Enter) makes them the gift's receiver.
+  let matches = $state.raw<Face[]>([]);
+  let chosen = $state(0);
+  $effect(() => {
+    const term = asking ? name.trim().replace(/^@/, '') : '';
+    chosen = 0;
+    if (term.length < 2) { matches = []; return; }
+    let active = true;
+    const timer = setTimeout(() => {
+      void f.call({ kind: 'members', term }).then(found => {
+        if (active) matches = found.members.filter(person => person.name !== f.you?.name).slice(0, 6);
+      }).catch(() => { /* The full name can still be typed. */ });
+    }, 150);
+    return () => { active = false; clearTimeout(timer); };
+  });
+  function choose(person: Face) { name = person.name; matches = []; void find(); }
+  function keys(event: KeyboardEvent) {
+    if (!matches.length || event.isComposing) return;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') chosen = (chosen + (event.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
+    else if (event.key === 'Tab' && !event.shiftKey) name = matches[chosen]!.name;
+    else if (event.key === 'Escape') matches = [];
+    else return;
+    event.preventDefault();
+  }
+  // Next (or Enter) takes the highlighted match unless the name typed is someone's exactly.
+  function submit() {
+    const typed = name.trim().replace(/^@/, '').toLowerCase();
+    const match = matches.find(person => person.name.toLowerCase() === typed) ?? matches[chosen];
+    if (match) choose(match); else void find();
+  }
   let party = $state(0);
   // Rays or ORN; unpicked, Rays unless they fall short and ORN can pay.
   let method = $state<'rays' | 'orn' | null>(null);
@@ -254,6 +287,21 @@
   }
   function stopGift() { f.shopping = {}; trying = {}; }
 </script>
+
+<!-- Matching people under the name field while choosing who a gift is for. -->
+{#snippet suggestions()}
+  {#if matches.length && !finding}
+    <div class="matches" role="listbox" aria-label={t('Who the gift is for')}>
+      {#each matches as person, i}
+        <button type="button" class="match" role="option" aria-selected={chosen === i} class:active={chosen === i}
+          onpointerdown={e => e.preventDefault()} onpointerenter={() => chosen = i} onclick={() => choose(person)}>
+          <Avatar name={person.name} file={person.picture} look={lookOf(person)} load={f.picture} size={26}/>
+          <Name name={person.name} look={lookOf(person)} sign={13}/>
+        </button>
+      {/each}
+    </div>
+  {/if}
+{/snippet}
 
 <!-- What you'd look like, as a post, a chat message and a mini profile. -->
 {#snippet stage()}
@@ -500,10 +548,11 @@
         <button class="icon" aria-label={t('Stop gifting')} onclick={stopGift}><X size={16}/></button>
       </div>
     {:else if asking}
-      <form class="askrow" onsubmit={e => { e.preventDefault(); void find(); }}>
+      <form class="askrow" onsubmit={e => { e.preventDefault(); submit(); }}>
         <!-- svelte-ignore a11y_autofocus (Opened on purpose to type a name.) -->
-        <input class="field" bind:value={name} placeholder={t('Their name')} aria-label={t('Who the gift is for')} autofocus maxlength="30" autocapitalize="none" autocorrect="off" enterkeyhint="go"/>
+        <input class="field" bind:value={name} placeholder={t('Their name')} aria-label={t('Who the gift is for')} autofocus maxlength="30" autocapitalize="none" autocorrect="off" enterkeyhint="go" autocomplete="off" spellcheck="false" onkeydown={keys}/>
         <button class="action tiny" disabled={!name.trim() || finding}>{finding ? t('Loading…') : t('Next')}</button>
+        {@render suggestions()}
       </form>
     {/if}
     {@render notices()}
@@ -578,10 +627,11 @@
           <button class="icon" aria-label={t('Stop gifting')} title={t('Stop gifting')} onclick={stopGift}><X size={14}/></button>
         </div>
       {:else if asking}
-        <form class="ask" onsubmit={e => { e.preventDefault(); void find(); }}>
+        <form class="ask" onsubmit={e => { e.preventDefault(); submit(); }}>
           <!-- svelte-ignore a11y_autofocus (Opened on purpose to type a name.) -->
-          <input class="field" bind:value={name} placeholder={t('Their name')} aria-label={t('Who the gift is for')} autofocus maxlength="30"/>
+          <input class="field" bind:value={name} placeholder={t('Their name')} aria-label={t('Who the gift is for')} autofocus maxlength="30" autocomplete="off" spellcheck="false" onkeydown={keys}/>
           <button class="action tiny" disabled={!name.trim() || finding}>{finding ? t('Loading…') : t('Next')}</button>
+        {@render suggestions()}
           <button type="button" class="icon" aria-label={t('Cancel')} onclick={() => { asking = false; notFound = ''; }}><X size={14}/></button>
         </form>
       {:else}
@@ -638,6 +688,11 @@
   .for, .ask { display: flex; align-items: center; gap: 8px; font-size: 13px; }
   .for > span { color: var(--dim); }
   .ask .field { width: 160px; padding: 5px 9px; }
+  .ask, .askrow { position: relative; }
+  .matches { position: absolute; top: calc(100% + 4px); left: 0; z-index: 5; width: min(280px, 100%); min-width: 220px; display: grid; padding: 4px 0;
+    background: var(--rail); border: 1px solid var(--stroke); border-radius: 9px; box-shadow: 0 6px 20px #0003; }
+  .match { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 6px 12px; text-align: left; font-size: 13px; color: var(--ink); }
+  .match.active { background: var(--selected); color: var(--accent); }
   .gifting { gap: 6px; }
   .tabs, .ptabs { display: flex; gap: 6px; padding-block: 8px; border-bottom: 1px solid var(--stroke); z-index: 2;
     overflow-x: auto; scrollbar-width: none; }
@@ -678,7 +733,7 @@
   .bubble { width: fit-content; max-width: 100%; background: var(--surface); border-radius: 5px 15px 15px; padding: 10px 13px; font-size: 13.5px; }
   /* The skin being tried on wins over the plain bubble, as it does in chats. */
   .bubble:global(.look-bubble) { background: var(--skin); box-shadow: var(--skin-edge, none); }
-  .mini { position: relative; padding-top: 0 !important; }
+  .mini { position: relative; isolation: isolate; padding-top: 0 !important; }
   /* Outfits: the Orien stands in the middle of the preview, its name under it. */
   .wearer { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-block: 20px 18px !important; text-align: center;
     background: radial-gradient(ellipse 70% 60% at 50% 45%, color-mix(in oklab, var(--accent) 9%, transparent), transparent); }
@@ -754,6 +809,8 @@
   .forrow .icon { margin-right: -12px; }
   .askrow .field { flex: 1; min-width: 0; min-height: 40px; padding: 0 12px; }
   .askrow .action { min-height: 40px; }
+  .askrow .matches { top: 100%; left: 0; right: 0; width: auto; border-radius: 0; border-inline: 0; box-shadow: 0 10px 20px #0004; }
+  .askrow .match { min-height: 48px; padding-inline: var(--gutter); font-size: 14px; }
   .pshop .notice { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding-block: 12px; font-size: 13px; color: var(--dim); border-bottom: 1px solid var(--divider); }
   .ptabs { flex: none; gap: 20px; border-bottom: 1px solid var(--stroke); overflow-x: auto; scrollbar-width: none; background: var(--background); }
   .ptabs button { min-height: 44px; padding: 0 2px; font-size: 14px; }
