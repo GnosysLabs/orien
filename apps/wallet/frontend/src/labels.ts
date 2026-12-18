@@ -911,6 +911,7 @@ export const labels = [
   'Crew invite',
   'You’re in this crew',
   'Accept',
+  'In a crew',
   'Leaderboard',
   'Crew leaderboard',
   'Every crew, public and private, ranked by hours mined this week. Resets Monday 00:00 UTC.',
