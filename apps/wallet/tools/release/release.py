@@ -152,7 +152,9 @@ def run():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version")
     parser.add_argument("--ios-build", help="Defaults to the next TestFlight number for a live release")
-    parser.add_argument("--apple-runner",choices=("macos-26-xlarge","macos-15","macos-26","macos-26-intel"),default="macos-26-xlarge")
+    parser.add_argument("--apple-runner",choices=("macos-26-intel","macos-26","macos-15"),default="macos-26-intel",
+                        help="Standard Mac host; ignored with --fast")
+    parser.add_argument("--fast",action="store_true",help="Build on paid GitHub larger runners (for rush releases)")
     parser.add_argument("--publish",action="store_true",help="Sign, distribute to TestFlight and publish downloads")
     parser.add_argument("--notes",help="Release notes and TestFlight instructions")
     parser.add_argument("--rehearse-run",type=int,help="Inspect an existing unsigned build without publishing")
@@ -188,7 +190,8 @@ def run():
         sha=git("rev-parse","origin/main")
         require(git("rev-parse","HEAD")==sha, "Use the current merged main revision")
         require(not git("status","--porcelain","--untracked-files=no"),"Commit tracked changes first")
-    req=dict(version=args.version, ios_build=args.ios_build, ticket=ticket,commit=sha,mode=mode,apple_runner=args.apple_runner)
+    req=dict(version=args.version, ios_build=args.ios_build, ticket=ticket,commit=sha,mode=mode,apple_runner=args.apple_runner,
+             speed="fast" if args.fast else "standard")
     if args.publish:
         require(sys.stdin.isatty(), "Start the release in your Mac Terminal")
         before(req)

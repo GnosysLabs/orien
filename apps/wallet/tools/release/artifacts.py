@@ -60,7 +60,7 @@ def api(route):
 def dispatch(req):
     title = f"Wallet {req['version']} / iOS {req['ios_build']} / {req['ticket']}"
     cmd = ["gh", "workflow", "run", WORKFLOW, "-R", REPO, "--ref", "main"]
-    for key in ("version", "ios_build", "ticket", "apple_runner"):
+    for key in ("version", "ios_build", "ticket", "apple_runner", "speed"):
         cmd.extend(["-f", f"{key}={req[key]}"])
     subprocess.run(cmd, check=True)
     for _ in range(30):

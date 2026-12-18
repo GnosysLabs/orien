@@ -11,16 +11,23 @@ on:
         description: Next TestFlight build number
         required: true
         type: string
+      speed:
+        description: standard = free GitHub hosts; fast = paid larger runners (16-core Linux/Windows, M2 Pro Mac)
+        type: choice
+        required: false
+        default: standard
+        options:
+          - standard
+          - fast
       apple_runner:
-        description: GitHub Mac host (output is always arm64). xlarge = paid M2 Pro larger runner
+        description: Standard GitHub Mac host when speed is standard (output is always arm64)
         type: choice
         required: true
-        default: macos-26-xlarge
+        default: macos-26-intel
         options:
-          - macos-26-xlarge
-          - macos-15
-          - macos-26
           - macos-26-intel
+          - macos-26
+          - macos-15
       ticket:
         description: Unique release request
         required: true
@@ -32,18 +39,21 @@ jobs:
     uses: ./.github/workflows/linux-wallet.yml
     with:
       version: ${{ inputs.version }}
+      runner: ${{ inputs.speed == 'fast' && 'orien-linux-16core' || 'ubuntu-24.04' }}
   build:
     name: Build ${{ matrix.platform }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {platform: android, runner: orien-linux-16core}
-          - {platform: windows, runner: orien-windows-16core}
+          - platform: android
+            runner: ${{ inputs.speed == 'fast' && 'orien-linux-16core' || 'ubuntu-24.04' }}
+          - platform: windows
+            runner: ${{ inputs.speed == 'fast' && 'orien-windows-16core' || 'windows-2025' }}
           - platform: mac
-            runner: ${{ contains(fromJSON('["macos-26-xlarge","macos-15","macos-26","macos-26-intel"]'), inputs.apple_runner) && inputs.apple_runner || 'macos-26-xlarge' }}
+            runner: ${{ inputs.speed == 'fast' && 'macos-26-xlarge' || contains(fromJSON('["macos-26-intel","macos-26","macos-15"]'), inputs.apple_runner) && inputs.apple_runner || 'macos-26-intel' }}
           - platform: ios
-            runner: ${{ contains(fromJSON('["macos-26-xlarge","macos-15","macos-26","macos-26-intel"]'), inputs.apple_runner) && inputs.apple_runner || 'macos-26-xlarge' }}
+            runner: ${{ inputs.speed == 'fast' && 'macos-26-xlarge' || contains(fromJSON('["macos-26-intel","macos-26","macos-15"]'), inputs.apple_runner) && inputs.apple_runner || 'macos-26-intel' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
