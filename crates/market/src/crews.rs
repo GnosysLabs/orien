@@ -1,30 +1,8 @@
-//! Mining crews: friends mine together and bring in new miners as a team.
-//!
-//! Anyone with a verified wallet starts a crew: a name, an emblem, and
-//! public (listed, with a Join button) or private (invite link only). The
-//! crew gets its own group chat, which only Crew adds people to or takes
-//! them out of. Each member has one invite link, orien.network/c/NAME?i=CODE.
-//!
-//! Four goals come back every Monday 00:00 UTC and pay Rays, never ORN:
-//! bring in five new miners (300 Rays to each active member, and 50 to
-//! whoever invited each one), mine together 25 hours for each member (40),
-//! round the clock: someone mining in every hour of one UTC day (20), and
-//! full house: every member mining on the same UTC day (30). An active
-//! member mined at least 3 hours that week and joined before the goal was
-//! met. Crew Rays sit outside the 30-a-day social cap, with their own cap
-//! of 700 a person a week, and wait out the usual 3-day hold.
-//!
-//! A new miner is a brand-new account (at most 12 hours old) that joined by
-//! a member's link and then mined 10 hours within 7 days, each hour paying
-//! at least a quarter of what the middle miner earned that hour, from a
-//! wallet no account verified before it. Two from one internet connection
-//! count once in a crew, a crew counts at most 10 a week, and an account
-//! counts as a new miner once, ever. Joining by the Join button never
-//! counts. Levels come only from new miners and add seats: 10, then 20 at
-//! 3 new miners, 30 at 10 and 50 at 25.
-//!
-//! Mining hours are read from the hourly checkpoints the explorer gathers
-//! (as the leaderboard does), kept for 15 days.
+//! Crews share seven weekly mining and staking goals. The week starts Monday
+//! at 00:00 UTC. Only active members who joined by completion earn Rays.
+//! Invite and goal grants share a 700 Ray cap and the usual three-day hold.
+//! See weekly.rs for participation, milestones and final settlement.
+mod weekly;
 
 use crate::api::{App, Failure, refused, screened};
 use crate::explorer::Mined;
@@ -48,12 +26,12 @@ const WEEK: u64 = 7 * DAY;
 pub const MIN_NAME: usize = 3;
 pub const MAX_NAME: usize = 24;
 pub const MAX_MOTTO: usize = 80;
-/// New miners ever, and the seats they open.
+/// Retained newcomers, and the seats they open.
 pub const LEVELS: [(i64, usize); 4] = [(0, 10), (3, 20), (10, 30), (25, 50)];
-/// What a new miner must do, and how soon.
+/// What a new member must do, and how soon.
 pub const RECRUIT_HOURS: i64 = 10;
 const RECRUIT_DAYS: u64 = 7;
-/// How new an account must be to count as a new miner when it joins.
+/// How new an account must be to count as a new member when it joins.
 const NEW_ACCOUNT: u64 = 12 * HOUR;
 const RECRUITS_A_WEEK: i64 = 10;
 /// Waiting time before joining or starting another crew after leaving one.
@@ -70,14 +48,14 @@ const ORN: u64 = 1_000_000_000;
 /// Stake held all week that counts: a member with this much is active,
 /// and a validator with this much behind it from the crew is backed.
 pub const STAKE_COUNTS: u64 = 100 * ORN;
-/// Hold the stake: this much per member, held all week, by at least
+/// Stay staked: this much per member, held all week, by at least
 /// `GOAL_MEMBERS` members holding `STAKE_COUNTS` or more.
 pub const STAKE_PER_MEMBER: u64 = 500 * ORN;
-/// Spread the stake: this many validators backed, none holding more than
+/// Back multiple validators: this many validators backed, none holding more than
 /// half of what the crew holds (two thirds when two); fewer while the network has fewer that
 /// people stake behind, but never under two.
 pub const SPREAD_VALIDATORS: usize = 3;
-/// Stake more: this much new stake per member, in by the last three days
+/// Monthly milestone: this much new stake per member, in by the last three days
 /// of the week and kept to its end, above the most each had staked in the
 /// week before (so unstaking and staking again adds nothing).
 pub const MORE_PER_MEMBER: u64 = 100 * ORN;
@@ -97,10 +75,7 @@ fn known_glyph(name: &str) -> bool {
     !name.is_empty() && GLYPHS.lines().any(|line| line == name)
 }
 
-pub const EMBLEMS: &[&str] = &[
-    "moon", "flame", "zap", "pickaxe", "gem", "mountain", "rocket", "star", "sun", "waves", "leaf", "crown", "shield", "anchor", "cpu",
-    "atom",
-];
+pub const EMBLEMS: &[&str] = &["moon", "flame", "zap", "pickaxe", "gem", "mountain", "rocket", "star", "sun", "waves", "leaf", "crown", "shield", "anchor", "cpu", "atom"];
 /// Background colours for the emblem's hexagon, picked from the start.
 pub const COLOURS: &[&str] = &["violet", "blue", "teal", "green", "amber", "orange", "rose", "pearl"];
 
@@ -110,54 +85,62 @@ pub enum Goal {
     Recruit = 1,
     Together = 2,
     Clock = 3,
-    FullHouse = 4,
+    Participation = 4,
     StakeHold = 5,
     StakeSpread = 6,
-    StakeMore = 7,
+    Returning = 7,
+    // Extra tiers of Welcome and Keep it going. Each has its own grant key.
+    WelcomeThree = 8,
+    WelcomeBack = 9,
 }
 
 impl Goal {
-    pub const ALL: [Goal; 7] = [Goal::Recruit, Goal::Together, Goal::Clock, Goal::FullHouse, Goal::StakeHold, Goal::StakeSpread, Goal::StakeMore];
+    pub const ALL: [Goal; 7] = [Goal::Recruit, Goal::Together, Goal::Clock, Goal::Participation, Goal::StakeHold, Goal::StakeSpread, Goal::Returning];
 
+    // Stable API keys are also used to select icons in the Live bundle.
     pub fn name(self) -> &'static str {
         match self {
-            Goal::Recruit => "recruit",
+            Goal::Recruit | Goal::WelcomeThree => "recruit",
             Goal::Together => "together",
             Goal::Clock => "clock",
-            Goal::FullHouse => "full_house",
+            Goal::Participation => "full_house",
             Goal::StakeHold => "stake_hold",
             Goal::StakeSpread => "stake_spread",
-            Goal::StakeMore => "stake_more",
+            Goal::Returning | Goal::WelcomeBack => "stake_more",
         }
     }
 
     fn title(self) -> &'static str {
         match self {
-            Goal::Recruit => "Bring in new miners",
-            Goal::Together => "Mine together",
-            Goal::Clock => "Round the clock",
-            Goal::FullHouse => "Full house",
-            Goal::StakeHold => "Hold the stake",
-            Goal::StakeSpread => "Spread the stake",
-            Goal::StakeMore => "Stake more",
+            Goal::Recruit => "Welcome new members",
+            Goal::WelcomeThree => "Welcome three new members",
+            Goal::WelcomeBack => "Three newcomers returned",
+            Goal::Together => "Pool your hours",
+            Goal::Clock => "Cover all 24 hours",
+            Goal::Participation => "Everyone counts",
+            Goal::StakeHold => "Stay staked",
+            Goal::StakeSpread => "Back multiple validators",
+            Goal::Returning => "Keep it going",
         }
     }
 
     /// Each active member's Rays, in hundredths.
     pub fn rays(self) -> i64 {
         match self {
-            Goal::Recruit => 300 * RAY,
+            Goal::Recruit => 50 * RAY,
+            Goal::WelcomeThree => 100 * RAY,
+            Goal::WelcomeBack => 150 * RAY,
             Goal::Together => 40 * RAY,
             Goal::Clock => 20 * RAY,
-            Goal::FullHouse => 30 * RAY,
+            Goal::Participation => 30 * RAY,
             Goal::StakeHold => 60 * RAY,
             Goal::StakeSpread => 60 * RAY,
-            Goal::StakeMore => 60 * RAY,
+            Goal::Returning => 60 * RAY,
         }
     }
 
     fn from(n: i64) -> Option<Goal> {
-        Goal::ALL.into_iter().find(|g| *g as i64 == n)
+        Goal::ALL.into_iter().chain([Goal::WelcomeThree, Goal::WelcomeBack]).find(|g| *g as i64 == n)
     }
 }
 
@@ -185,10 +168,7 @@ pub fn crew_name_checked(name: &str) -> Result<String> {
     let length = name.chars().count();
     ensure!(length >= MIN_NAME, "a crew's name needs at least {MIN_NAME} characters");
     ensure!(length <= MAX_NAME, "a crew's name is at most {MAX_NAME} characters");
-    ensure!(
-        name.chars().all(|c| c.is_alphanumeric() || " '-.&!".contains(c)),
-        "a crew's name can hold letters, numbers, spaces and ' - . & !"
-    );
+    ensure!(name.chars().all(|c| c.is_alphanumeric() || " '-.&!".contains(c)), "a crew's name can hold letters, numbers, spaces and ' - . & !");
     ensure!(name.chars().any(char::is_alphanumeric), "a crew's name needs a letter or number");
     Ok(name)
 }
@@ -202,10 +182,7 @@ pub fn motto_checked(motto: &str) -> Result<String> {
 
 fn tag_checked(tag: &str) -> Result<String> {
     let tag = tag.trim().to_uppercase();
-    ensure!(
-        (2..=4).contains(&tag.chars().count()) && tag.chars().all(|c| c.is_ascii_alphanumeric()),
-        "a crew tag is 2 to 4 letters or numbers"
-    );
+    ensure!((2..=4).contains(&tag.chars().count()) && tag.chars().all(|c| c.is_ascii_alphanumeric()), "a crew tag is 2 to 4 letters or numbers");
     Ok(tag)
 }
 
@@ -267,7 +244,7 @@ impl Store {
                  -- Its chat, a private group.
                  grp INTEGER REFERENCES chat_groups(id) ON DELETE SET NULL,
                  created INTEGER NOT NULL,
-                 -- From new miners ever: 1 to 4.
+                 -- From retained newcomers: 1 to 4.
                  level INTEGER NOT NULL DEFAULT 1,
                  -- Level 2 and up: a short tag. Any level: the emblem's colour.
                  tag TEXT,
@@ -298,7 +275,7 @@ impl Store {
                  code TEXT NOT NULL UNIQUE
              );
              -- Brand-new accounts that joined by a member's link: each once, ever.
-             -- status: mining, counted, expired (not 10 hours in 7 days), left,
+             -- status: mining (qualifying), counted, expired, left,
              -- or shared (one internet connection already counted in the crew).
              CREATE TABLE IF NOT EXISTS crew_recruits (
                  account INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
@@ -346,7 +323,7 @@ impl Store {
              );
              CREATE INDEX IF NOT EXISTS crew_goals_by_message ON crew_goals (room_message);
              -- Crew Rays given, by crew week, for the weekly cap. kind: goal
-             -- (about week * 10 + goal) or invite (about the new miner).
+             -- (about week * 10 + goal) or invite (about the new member).
              CREATE TABLE IF NOT EXISTS crew_rays (
                  account INTEGER NOT NULL,
                  kind TEXT NOT NULL,
@@ -376,7 +353,29 @@ impl Store {
                  amount INTEGER NOT NULL,
                  PRIMARY KEY (account, epoch, validator)
              );
-             CREATE INDEX IF NOT EXISTS crew_stakes_by_epoch ON crew_stakes (epoch);",
+             CREATE INDEX IF NOT EXISTS crew_stakes_by_epoch ON crew_stakes (epoch);
+             CREATE TABLE IF NOT EXISTS crew_retained (
+                 account INTEGER PRIMARY KEY REFERENCES crew_recruits(account) ON DELETE CASCADE,
+                 crew INTEGER NOT NULL REFERENCES crews(id) ON DELETE CASCADE,
+                 week INTEGER NOT NULL
+             );
+             CREATE INDEX IF NOT EXISTS crew_retained_by_crew ON crew_retained(crew);
+             CREATE TABLE IF NOT EXISTS crew_active (
+                 crew INTEGER NOT NULL REFERENCES crews(id) ON DELETE CASCADE,
+                 week INTEGER NOT NULL,
+                 account INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+                 PRIMARY KEY (crew, week, account)
+             );
+             CREATE TABLE IF NOT EXISTS crew_network (
+                 epoch INTEGER PRIMARY KEY REFERENCES crew_epochs(epoch) ON DELETE CASCADE,
+                 miners INTEGER NOT NULL
+             );
+             CREATE TABLE IF NOT EXISTS crew_week_stats (
+                 crew INTEGER NOT NULL, week INTEGER NOT NULL, members INTEGER NOT NULL,
+                 active INTEGER NOT NULL, newcomers INTEGER NOT NULL, retained_four INTEGER,
+                 quiet_hours INTEGER NOT NULL, covered INTEGER NOT NULL, largest_share REAL,
+                 growth INTEGER NOT NULL, PRIMARY KEY (crew, week)
+             );",
         )?;
         Ok(())
     }
@@ -384,22 +383,18 @@ impl Store {
     fn crew_of(&self, account: i64) -> Result<Option<Crew>> {
         Ok(self
             .db
-            .query_row(
-                "SELECT c.id, c.name, c.slug, c.grp, c.level, c.public FROM crew_members m JOIN crews c ON c.id = m.crew WHERE m.account = ?1",
-                [account],
-                |r| Ok(Crew { id: r.get(0)?, name: r.get(1)?, slug: r.get(2)?, group: r.get(3)?, level: r.get::<_, i64>(4)? as usize, public: r.get(5)? }),
-            )
+            .query_row("SELECT c.id, c.name, c.slug, c.grp, c.level, c.public FROM crew_members m JOIN crews c ON c.id = m.crew WHERE m.account = ?1", [account], |r| {
+                Ok(Crew { id: r.get(0)?, name: r.get(1)?, slug: r.get(2)?, group: r.get(3)?, level: r.get::<_, i64>(4)? as usize, public: r.get(5)? })
+            })
             .optional()?)
     }
 
     fn crew_by(&self, column: &str, value: &dyn rusqlite::ToSql) -> Result<Option<Crew>> {
         Ok(self
             .db
-            .query_row(
-                &format!("SELECT id, name, slug, grp, level, public FROM crews WHERE {column} = ?1"),
-                [value],
-                |r| Ok(Crew { id: r.get(0)?, name: r.get(1)?, slug: r.get(2)?, group: r.get(3)?, level: r.get::<_, i64>(4)? as usize, public: r.get(5)? }),
-            )
+            .query_row(&format!("SELECT id, name, slug, grp, level, public FROM crews WHERE {column} = ?1"), [value], |r| {
+                Ok(Crew { id: r.get(0)?, name: r.get(1)?, slug: r.get(2)?, group: r.get(3)?, level: r.get::<_, i64>(4)? as usize, public: r.get(5)? })
+            })
             .optional()?)
     }
 
@@ -429,16 +424,12 @@ impl Store {
         Ok(self.db.query_row("SELECT COUNT(*) FROM crew_members WHERE crew = ?1", [crew], |r| r.get::<_, i64>(0))? as usize)
     }
 
-    fn crew_recruits_ever(&self, crew: i64) -> Result<i64> {
-        Ok(self.db.query_row("SELECT COUNT(*) FROM crew_recruits WHERE crew = ?1 AND status = 'counted'", [crew], |r| r.get(0))?)
+    fn crew_retained_count(&self, crew: i64) -> Result<i64> {
+        Ok(self.db.query_row("SELECT COUNT(*) FROM crew_retained WHERE crew = ?1", [crew], |r| r.get(0))?)
     }
 
     fn crew_name_free(&self, name: &str, except: Option<i64>) -> Result<()> {
-        let taken: bool = self.db.query_row(
-            "SELECT EXISTS(SELECT 1 FROM crews WHERE lower(name) = lower(?1) AND id IS NOT ?2)",
-            params![name, except],
-            |r| r.get(0),
-        )?;
+        let taken: bool = self.db.query_row("SELECT EXISTS(SELECT 1 FROM crews WHERE lower(name) = lower(?1) AND id IS NOT ?2)", params![name, except], |r| r.get(0))?;
         ensure!(!taken, "there's already a crew called {name}");
         Ok(())
     }
@@ -447,8 +438,7 @@ impl Store {
         let base = slug_of(name);
         for n in 1.. {
             let slug = if n == 1 { base.clone() } else { format!("{base}-{n}") };
-            let taken: bool =
-                self.db.query_row("SELECT EXISTS(SELECT 1 FROM crews WHERE slug = ?1 AND id IS NOT ?2)", params![slug, except], |r| r.get(0))?;
+            let taken: bool = self.db.query_row("SELECT EXISTS(SELECT 1 FROM crews WHERE slug = ?1 AND id IS NOT ?2)", params![slug, except], |r| r.get(0))?;
             if !taken {
                 return Ok(slug);
             }
@@ -459,20 +449,15 @@ impl Store {
     /// When `account` may join a crew other than `crew` (or start one), if
     /// not yet.
     fn crew_wait(&self, account: i64, crew: Option<i64>, at: u64) -> Result<Option<(String, u64)>> {
-        let left: Option<(i64, String, u64)> = self
-            .db
-            .query_row("SELECT crew, name, left FROM crew_departures WHERE account = ?1", [account], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
-            .optional()?;
+        let left: Option<(i64, String, u64)> =
+            self.db.query_row("SELECT crew, name, left FROM crew_departures WHERE account = ?1", [account], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional()?;
         Ok(left.filter(|(was, _, left)| Some(*was) != crew && left + SWITCH_WAIT > at).map(|(_, name, left)| (name, left + SWITCH_WAIT)))
     }
 
     fn crew_waited(&self, account: i64, crew: Option<i64>, at: u64) -> Result<()> {
         if let Some((name, until)) = self.crew_wait(account, crew, at)? {
             let days = until.saturating_sub(at).div_ceil(DAY);
-            bail!(
-                "you left {name} lately: you can join or start another crew in {days} {}",
-                if days == 1 { "day" } else { "days" }
-            );
+            bail!("you left {name} lately: you can join or start another crew in {days} {}", if days == 1 { "day" } else { "days" });
         }
         Ok(())
     }
@@ -538,7 +523,7 @@ impl Store {
     }
 
     /// `account` joins a crew. A brand-new account joining by link starts
-    /// on its way to counting as a new miner. Gives the crew's id.
+    /// on its way to counting as a new member. Gives the crew's id.
     pub fn crew_join(&self, account: i64, how: Join, connection: Option<&str>, at: u64) -> Result<i64> {
         ensure!(!self.is_suspended(account)?, "this account is suspended");
         let (crew, inviter) = match how {
@@ -553,10 +538,7 @@ impl Store {
                 let crew = self.crew_by("slug", &slug)?.ok_or_else(|| anyhow::anyhow!("there's no such crew"))?;
                 ensure!(crew.public, "{} is private: it takes new members by invite link only", crew.name);
                 let handle = self.earn_handle(account)?;
-                ensure!(
-                    self.earn_wallet(&handle)?.is_some(),
-                    "verify a wallet first, under Your account › Verified wallets, or join with a member's invite link"
-                );
+                ensure!(self.earn_wallet(&handle)?.is_some(), "verify a wallet first, under Your account › Verified wallets, or join with a member's invite link");
                 (crew, None)
             }
         };
@@ -570,10 +552,7 @@ impl Store {
         ensure!(self.crew_count(crew.id)? < seats(crew.level), "{} is full: no seats left", crew.name);
         let created: u64 = self.db.query_row("SELECT created FROM accounts WHERE id = ?1", [account], |r| r.get::<_, i64>(0))? as u64;
         let tx = self.db.unchecked_transaction()?;
-        tx.execute(
-            "INSERT INTO crew_members (account, crew, admin, joined, inviter) VALUES (?1, ?2, 0, ?3, ?4)",
-            params![account, crew.id, at as i64, inviter],
-        )?;
+        tx.execute("INSERT INTO crew_members (account, crew, admin, joined, inviter) VALUES (?1, ?2, 0, ?3, ?4)", params![account, crew.id, at as i64, inviter])?;
         if inviter.is_some() && at.saturating_sub(created) <= NEW_ACCOUNT {
             tx.execute(
                 "INSERT OR IGNORE INTO crew_recruits (account, crew, inviter, joined, connection) VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -602,11 +581,8 @@ impl Store {
             self.crew_of(account)?.ok_or_else(|| anyhow::anyhow!("you aren't in a crew"))?
         } else {
             let crew = self.crew_admin_of(by)?;
-            let (theirs, admin): (Option<i64>, bool) = self
-                .db
-                .query_row("SELECT crew, admin FROM crew_members WHERE account = ?1", [account], |r| Ok((r.get(0)?, r.get(1)?)))
-                .optional()?
-                .unwrap_or((None, false));
+            let (theirs, admin): (Option<i64>, bool) =
+                self.db.query_row("SELECT crew, admin FROM crew_members WHERE account = ?1", [account], |r| Ok((r.get(0)?, r.get(1)?))).optional()?.unwrap_or((None, false));
             ensure!(theirs == Some(crew.id), "they aren't in your crew");
             ensure!(!admin, "a captain can't be removed: they can step down, or leave");
             crew
@@ -629,11 +605,7 @@ impl Store {
         }
         let admins: i64 = tx.query_row("SELECT COUNT(*) FROM crew_members WHERE crew = ?1 AND admin = 1", [crew.id], |r| r.get(0))?;
         let promoted: Option<i64> = if admins == 0 {
-            let first: i64 = tx.query_row(
-                "SELECT account FROM crew_members WHERE crew = ?1 ORDER BY joined, rowid LIMIT 1",
-                [crew.id],
-                |r| r.get(0),
-            )?;
+            let first: i64 = tx.query_row("SELECT account FROM crew_members WHERE crew = ?1 ORDER BY joined, rowid LIMIT 1", [crew.id], |r| r.get(0))?;
             tx.execute("UPDATE crew_members SET admin = 1 WHERE account = ?1", [first])?;
             Some(first)
         } else {
@@ -660,11 +632,7 @@ impl Store {
         let theirs: Option<i64> = self.db.query_row("SELECT crew FROM crew_members WHERE account = ?1", [account], |r| r.get(0)).optional()?;
         ensure!(theirs == Some(crew.id), "they aren't in your crew");
         if !on {
-            let others: i64 = self.db.query_row(
-                "SELECT COUNT(*) FROM crew_members WHERE crew = ?1 AND admin = 1 AND account != ?2",
-                params![crew.id, account],
-                |r| r.get(0),
-            )?;
+            let others: i64 = self.db.query_row("SELECT COUNT(*) FROM crew_members WHERE crew = ?1 AND admin = 1 AND account != ?2", params![crew.id, account], |r| r.get(0))?;
             ensure!(others > 0, "a crew needs at least one captain");
         }
         self.db.execute("UPDATE crew_members SET admin = ?2 WHERE account = ?1", params![account, on])?;
@@ -732,7 +700,7 @@ impl Store {
     }
 
     /// Reads the checkpoints made since last time into mining hours, then
-    /// counts new miners, marks goals met and gives their Rays.
+    /// counts new members, marks goals met and gives their Rays.
     pub(crate) fn track_crew_mining(&self, mined: &Mined, at: u64) -> Result<()> {
         let last: u64 = self.db.query_row("SELECT epoch FROM crew_state WHERE id = 1", [], |r| r.get::<_, i64>(0)).optional()?.unwrap_or(0) as u64;
         let floor = at.saturating_sub(KEEP);
@@ -751,6 +719,7 @@ impl Store {
                 paid.sort_unstable();
                 let median = if paid.is_empty() { 0 } else { paid[(paid.len() - 1) / 2] };
                 tx.execute("INSERT OR IGNORE INTO crew_epochs (epoch, time, median) VALUES (?1, ?2, ?3)", params![epoch as i64, time as i64, median as i64])?;
+                tx.execute("INSERT OR IGNORE INTO crew_network (epoch, miners) VALUES (?1, ?2)", params![epoch, paid.len()])?;
                 let mut accounts: HashMap<i64, u64> = HashMap::new();
                 for (address, amount) in totals {
                     if amount > 0
@@ -766,10 +735,7 @@ impl Store {
                     )?;
                 }
             }
-            tx.execute(
-                "INSERT INTO crew_state (id, epoch) VALUES (1, ?1) ON CONFLICT(id) DO UPDATE SET epoch = ?1",
-                [mined.upto as i64],
-            )?;
+            tx.execute("INSERT INTO crew_state (id, epoch) VALUES (1, ?1) ON CONFLICT(id) DO UPDATE SET epoch = ?1", [mined.upto as i64])?;
             tx.execute("DELETE FROM crew_hours WHERE time < ?1", [floor as i64])?;
             tx.execute("DELETE FROM crew_epochs WHERE time < ?1", [floor as i64])?;
             tx.commit()?;
@@ -786,8 +752,7 @@ impl Store {
     /// was already noted for that epoch.
     fn track_crew_stakes(&self, stakes: &crate::explorer::Stakes, at: u64) -> Result<()> {
         let owners = self.crew_wallet_owners()?;
-        let members: std::collections::HashSet<i64> =
-            self.db.prepare("SELECT account FROM crew_members")?.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        let members: std::collections::HashSet<i64> = self.db.prepare("SELECT account FROM crew_members")?.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
         let mut held: HashMap<(i64, &str), u64> = HashMap::new();
         for (wallet, behind) in &stakes.by_wallet {
             let Some(account) = owners.get(wallet).filter(|a| members.contains(a)) else { continue };
@@ -798,10 +763,7 @@ impl Store {
         let tx = self.db.unchecked_transaction()?;
         let open: std::collections::HashSet<&str> =
             stakes.by_wallet.iter().flat_map(|(wallet, behind)| behind.iter().filter(move |(v, _)| v != wallet).map(|(v, _)| v.as_str())).collect();
-        tx.execute(
-            "INSERT OR IGNORE INTO crew_stake_epochs (epoch, time, validators) VALUES (?1, ?2, ?3)",
-            params![stakes.epoch as i64, at as i64, open.len() as i64],
-        )?;
+        tx.execute("INSERT OR IGNORE INTO crew_stake_epochs (epoch, time, validators) VALUES (?1, ?2, ?3)", params![stakes.epoch as i64, at as i64, open.len() as i64])?;
         for ((account, validator), amount) in held {
             tx.execute(
                 "INSERT OR IGNORE INTO crew_stakes (account, epoch, validator, amount) VALUES (?1, ?2, ?3, ?4)",
@@ -829,8 +791,7 @@ impl Store {
         let mut out = HashMap::new();
         for (account, joined) in members {
             let from = start.max(joined) as i64;
-            let reads: i64 =
-                self.db.query_row("SELECT COUNT(*) FROM crew_stake_epochs WHERE time >= ?1 AND time < ?2", params![from, end as i64], |r| r.get(0))?;
+            let reads: i64 = self.db.query_row("SELECT COUNT(*) FROM crew_stake_epochs WHERE time >= ?1 AND time < ?2", params![from, end as i64], |r| r.get(0))?;
             if reads == 0 {
                 continue;
             }
@@ -892,23 +853,17 @@ impl Store {
         Ok(added)
     }
 
-    /// Counts new miners who finished, marks goals met this week and last,
+    /// Counts new members who finished, marks goals met this week and last,
     /// and gives each member the Rays they're due.
     pub fn crew_settle(&self, at: u64) -> Result<()> {
         let tx = self.db.unchecked_transaction()?;
         self.crew_count_recruits(at)?;
         let crews: Vec<i64> = self.db.prepare("SELECT id FROM crews")?.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
         let week = crew_week(at);
+        self.db.execute("DELETE FROM crew_active WHERE week < ?1", [week - 4])?;
         for crew in crews {
-            for week in [week - 1, week] {
-                for goal in Goal::ALL {
-                    let met: bool =
-                        self.db.query_row("SELECT EXISTS(SELECT 1 FROM crew_goals WHERE crew = ?1 AND week = ?2 AND goal = ?3)", params![crew, week, goal as i64], |r| r.get(0))?;
-                    if !met && self.crew_goal(crew, week, goal, at)?.met {
-                        self.crew_goal_met(crew, week, goal, at)?;
-                    }
-                }
-                self.crew_pay_goals(crew, week, at)?;
+            for w in [week - 1, week] {
+                self.settle_week(crew, w, at)?;
             }
         }
         tx.commit()?;
@@ -927,65 +882,64 @@ impl Store {
                 self.db.execute("UPDATE crew_recruits SET status = 'left' WHERE account = ?1", [account])?;
                 continue;
             }
-            if self.crew_recruit_hours(account, joined)? < RECRUIT_HOURS {
+            if self.crew_recruit_hours(account, joined)? < RECRUIT_HOURS && self.invite_stake_hours(account, joined, at)? < 72 {
                 if at > joined + RECRUIT_DAYS * DAY {
                     self.db.execute("UPDATE crew_recruits SET status = 'expired' WHERE account = ?1", [account])?;
                 }
                 continue;
             }
-            let this_week: i64 = self.db.query_row(
-                "SELECT COUNT(*) FROM crew_recruits WHERE crew = ?1 AND status = 'counted' AND week = ?2",
-                params![crew, week],
-                |r| r.get(0),
-            )?;
+            let this_week: i64 = self.db.query_row("SELECT COUNT(*) FROM crew_recruits WHERE crew = ?1 AND status = 'counted' AND week = ?2", params![crew, week], |r| r.get(0))?;
             if this_week >= RECRUITS_A_WEEK {
+                if at >= joined + RECRUIT_DAYS * DAY {
+                    self.db.execute("UPDATE crew_recruits SET status = 'expired' WHERE account = ?1", [account])?;
+                }
                 continue;
             }
             if let Some(connection) = &connection {
-                let shared: bool = self.db.query_row(
-                    "SELECT EXISTS(SELECT 1 FROM crew_recruits WHERE crew = ?1 AND status = 'counted' AND connection = ?2)",
-                    params![crew, connection],
-                    |r| r.get(0),
-                )?;
+                let shared: bool =
+                    self.db.query_row("SELECT EXISTS(SELECT 1 FROM crew_recruits WHERE crew = ?1 AND status = 'counted' AND connection = ?2)", params![crew, connection], |r| {
+                        r.get(0)
+                    })?;
                 if shared {
                     self.db.execute("UPDATE crew_recruits SET status = 'shared' WHERE account = ?1", [account])?;
                     continue;
                 }
             }
-            self.db.execute(
-                "UPDATE crew_recruits SET status = 'counted', counted = ?2, week = ?3 WHERE account = ?1",
-                params![account, at as i64, week],
-            )?;
+            self.db.execute("UPDATE crew_recruits SET status = 'counted', counted = ?2, week = ?3 WHERE account = ?1", params![account, at as i64, week])?;
             if let Some(inviter) = inviter {
                 self.crew_rays(inviter, Kind::CrewInvite, account, crew, week, INVITER_RAYS, at)?;
             }
-            let (name, group, level): (String, Option<i64>, i64) =
-                self.db.query_row("SELECT name, grp, level FROM crews WHERE id = ?1", [crew], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
-            if let Some(group) = group {
+            if let Some(group) = self.crew_of(account)?.and_then(|c| c.group) {
                 let who = self.name_of(account)?;
                 let by = match inviter {
                     Some(inviter) => format!(", invited by {}", self.name_of(inviter)?),
                     None => String::new(),
                 };
-                self.crew_group_say(group, &format!("⛏️ {who} counts as a new miner: {RECRUIT_HOURS} mining hours done{by}. {} of 5 this week", this_week + 1))?;
-            }
-            let now_level = level_for(self.crew_recruits_ever(crew)?);
-            if now_level as i64 > level {
-                self.db.execute("UPDATE crews SET level = ?2 WHERE id = ?1", params![crew, now_level as i64])?;
-                if let Some(group) = group {
-                    let perk = match now_level {
-                        2 => ", and a crew tag",
-                        4 => ", and an animated banner",
-                        _ => "",
-                    };
-                    self.crew_group_say(group, &format!("🎉 {name} reached Level {now_level}: {} seats{perk}", seats(now_level)))?;
-                }
+                self.crew_group_say(group, &format!("🎉 {who} qualified{by}. {} newcomers this week", this_week + 1))?;
             }
         }
         Ok(())
     }
 
-    /// Hours a new miner has mined since joining, within 7 days, each
+    fn crew_level_up(&self, crew: i64) -> Result<()> {
+        let (name, group, level): (String, Option<i64>, i64) =
+            self.db.query_row("SELECT name, grp, level FROM crews WHERE id = ?1", [crew], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        let now_level = level_for(self.crew_retained_count(crew)?);
+        if now_level as i64 > level {
+            self.db.execute("UPDATE crews SET level = ?2 WHERE id = ?1", params![crew, now_level as i64])?;
+            if let Some(group) = group {
+                let perk = match now_level {
+                    2 => ", and a crew tag",
+                    4 => ", and an animated banner",
+                    _ => "",
+                };
+                self.crew_group_say(group, &format!("🎉 {name} reached Level {now_level}: {} seats{perk}", seats(now_level)))?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Hours a new member has mined since joining, within 7 days, each
     /// paying at least a quarter of the middle miner's reward. The hour they
     /// joined in doesn't count.
     fn crew_recruit_hours(&self, account: i64, joined: u64) -> Result<i64> {
@@ -997,190 +951,25 @@ impl Store {
         )?)
     }
 
-    /// Where crew `crew` stands on `goal` in crew week `week`.
-    fn crew_goal(&self, crew: i64, week: i64, goal: Goal, at: u64) -> Result<Progress> {
-        let start = crew_week_start(week);
-        let end = start + WEEK;
-        let members = self.crew_count(crew)? as i64;
-        let enough = members >= GOAL_MEMBERS as i64;
-        Ok(match goal {
-            Goal::Recruit => {
-                let counted: i64 = self.db.query_row(
-                    "SELECT COUNT(*) FROM crew_recruits WHERE crew = ?1 AND status = 'counted' AND week = ?2",
-                    params![crew, week],
-                    |r| r.get(0),
-                )?;
-                Progress { done: counted, target: 5, met: counted >= 5 }
-            }
-            Goal::Together => {
-                let hours: i64 = self.db.query_row(
-                    "SELECT COUNT(*) FROM crew_hours h JOIN crew_members m ON m.account = h.account
-                     WHERE m.crew = ?1 AND h.time >= ?2 AND h.time < ?3 AND h.time >= m.joined",
-                    params![crew, start as i64, end as i64],
-                    |r| r.get(0),
-                )?;
-                let target = 25 * members;
-                Progress { done: hours, target, met: enough && hours >= target }
-            }
-            Goal::Clock => {
-                // The day with the most of its hours mined by someone.
-                let mut best = 0;
-                let mut met = false;
-                for day in 0..7 {
-                    let from = start + day * DAY;
-                    if from > at {
-                        break;
-                    }
-                    let (checkpoints, covered): (i64, i64) = self.db.query_row(
-                        "SELECT (SELECT COUNT(*) FROM crew_epochs WHERE time >= ?2 AND time < ?3),
-                                (SELECT COUNT(DISTINCT h.epoch) FROM crew_hours h JOIN crew_members m ON m.account = h.account
-                                 WHERE m.crew = ?1 AND h.time >= ?2 AND h.time < ?3 AND h.time >= m.joined)",
-                        params![crew, from as i64, (from + DAY) as i64],
-                        |r| Ok((r.get(0)?, r.get(1)?)),
-                    )?;
-                    best = best.max(covered.min(24));
-                    // A day of hourly checkpoints has 24; one or two may be
-                    // missing on the network's side, which no one can mine.
-                    met |= covered >= 24 || (at >= from + DAY && checkpoints >= 20 && covered >= checkpoints);
-                }
-                Progress { done: best, target: 24, met: enough && met }
-            }
-            Goal::FullHouse => {
-                let mut best = 0;
-                let mut today = 0;
-                for day in 0..7 {
-                    let from = start + day * DAY;
-                    if from > at {
-                        break;
-                    }
-                    let mined: i64 = self.db.query_row(
-                        "SELECT COUNT(DISTINCT h.account) FROM crew_hours h JOIN crew_members m ON m.account = h.account
-                         WHERE m.crew = ?1 AND h.time >= ?2 AND h.time < ?3 AND h.time >= m.joined",
-                        params![crew, from as i64, (from + DAY) as i64],
-                        |r| r.get(0),
-                    )?;
-                    best = best.max(mined);
-                    if at < from + DAY {
-                        today = mined;
-                    }
-                }
-                let current = (start..end).contains(&at);
-                Progress { done: if current { today } else { best }, target: members, met: enough && best >= members }
-            }
-            // Staking goals look at the whole week, so they're met once it
-            // has ended: coins must stay staked to the last read.
-            Goal::StakeHold => {
-                let held = self.crew_held(crew, week, at)?;
-                let totals: Vec<u64> = held.values().map(|b| b.values().sum()).collect();
-                let total: u64 = totals.iter().sum();
-                let stakers = totals.iter().filter(|t| **t >= STAKE_COUNTS).count();
-                let target = STAKE_PER_MEMBER * members as u64;
-                Progress {
-                    done: (total / ORN) as i64,
-                    target: (target / ORN) as i64,
-                    met: at >= end && stakers >= GOAL_MEMBERS && total >= target,
-                }
-            }
-            Goal::StakeSpread => {
-                let mut by_validator: HashMap<String, u64> = HashMap::new();
-                for behind in self.crew_held(crew, week, at)?.into_values() {
-                    for (validator, amount) in behind {
-                        *by_validator.entry(validator).or_default() += amount;
-                    }
-                }
-                let total: u64 = by_validator.values().sum();
-                let backed = by_validator.values().filter(|a| **a >= STAKE_COUNTS).count();
-                let biggest = by_validator.values().copied().max().unwrap_or(0);
-                // As many as the network offers this week, up to three.
-                let open: i64 = self.db.query_row(
-                    "SELECT COALESCE(MAX(validators), 0) FROM crew_stake_epochs WHERE time >= ?1 AND time < ?2",
-                    params![start as i64, end as i64],
-                    |r| r.get(0),
-                )?;
-                let wanted = (open as usize).clamp(2, SPREAD_VALIDATORS);
-                // None holding over half; with only two to choose from, over
-                // two thirds.
-                let spread = total > 0 && if wanted == 2 { biggest * 3 <= total * 2 } else { biggest * 2 <= total };
-                Progress {
-                    done: backed.min(wanted) as i64,
-                    target: wanted as i64,
-                    met: at >= end && enough && backed >= wanted && spread,
-                }
-            }
-            Goal::StakeMore => {
-                let added = self.crew_stake_added(crew, week, at)?;
-                let target = MORE_PER_MEMBER * members as u64;
-                Progress { done: (added / ORN) as i64, target: (target / ORN) as i64, met: at >= end && enough && added >= target }
-            }
-        })
-    }
-
     fn crew_goal_met(&self, crew: i64, week: i64, goal: Goal, at: u64) -> Result<()> {
-        self.db.execute(
-            "INSERT OR IGNORE INTO crew_goals (crew, week, goal, met) VALUES (?1, ?2, ?3, ?4)",
-            params![crew, week, goal as i64, at as i64],
-        )?;
+        if self.db.execute("INSERT OR IGNORE INTO crew_goals (crew, week, goal, met) VALUES (?1, ?2, ?3, ?4)", params![crew, week, goal as i64, at as i64])? == 0 {
+            return Ok(());
+        }
         let (name, group): (String, Option<i64>) = self.db.query_row("SELECT name, grp FROM crews WHERE id = ?1", [crew], |r| Ok((r.get(0)?, r.get(1)?)))?;
         if let Some(group) = group {
-            self.crew_group_say(
-                group,
-                &format!(
-                    "🏆 Goal met: {}. Every active member gets {} Rays, after the usual 3-day hold",
-                    goal.title(),
-                    goal.rays() / RAY
-                ),
-            )?;
+            self.crew_group_say(group, &format!("🏆 Goal met: {}. Up to {} Rays for eligible members after the 3-day hold", goal.title(), goal.rays() / RAY))?;
         }
         // Recruiting wins are told in the group chat, for everyone to see.
-        if goal == Goal::Recruit {
+        if goal == Goal::WelcomeThree {
             let bot = self.room_bot_make()?;
             let body = format!(
-                "⛏️ {name} brought in 5 new miners this week, so every active member gets {} Rays. Start your own crew under Crew in Orien Wallet.",
+                "🎉 {name} welcomed three new members this week, unlocking another {} Rays per eligible member. Start your own crew under Crew in Orien Wallet.",
                 goal.rays() / RAY
             );
             self.db.execute("INSERT INTO room_messages (author, body, created) VALUES (?1, ?2, ?3)", params![bot, body, at as i64])?;
             let message = self.db.last_insert_rowid();
             self.bump_room_message(message)?;
-            self.db.execute(
-                "UPDATE crew_goals SET room_message = ?4 WHERE crew = ?1 AND week = ?2 AND goal = ?3",
-                params![crew, week, goal as i64, message],
-            )?;
-        }
-        Ok(())
-    }
-
-    /// Gives each active member who joined before a goal was met its Rays,
-    /// once.
-    fn crew_pay_goals(&self, crew: i64, week: i64, at: u64) -> Result<()> {
-        let met: Vec<(i64, u64)> = self
-            .db
-            .prepare("SELECT goal, met FROM crew_goals WHERE crew = ?1 AND week = ?2")?
-            .query_map(params![crew, week], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? as u64)))?
-            .collect::<rusqlite::Result<_>>()?;
-        if met.is_empty() {
-            return Ok(());
-        }
-        let start = crew_week_start(week);
-        let members: Vec<(i64, u64, i64)> = self
-            .db
-            .prepare(
-                "SELECT m.account, m.joined, (SELECT COUNT(*) FROM crew_hours h WHERE h.account = m.account AND h.time >= ?2 AND h.time < ?3)
-                 FROM crew_members m WHERE m.crew = ?1",
-            )?
-            .query_map(params![crew, start as i64, (start + WEEK) as i64], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? as u64, r.get(2)?)))?
-            .collect::<rusqlite::Result<_>>()?;
-        // Active: mined a few hours, or, once the week is over, kept stake
-        // staked all of it.
-        let over = at >= start + WEEK;
-        let held = if over { self.crew_held(crew, week, at)? } else { HashMap::new() };
-        let staker = |account: i64| held.get(&account).is_some_and(|b| b.values().sum::<u64>() >= STAKE_COUNTS);
-        for (goal, when) in met {
-            let Some(goal) = Goal::from(goal) else { continue };
-            for &(account, joined, hours) in &members {
-                if joined <= when && (hours >= ACTIVE_HOURS || staker(account)) {
-                    self.crew_rays(account, Kind::CrewGoal, week * 10 + goal as i64, crew, week, goal.rays(), at)?;
-                }
-            }
+            self.db.execute("UPDATE crew_goals SET room_message = ?4 WHERE crew = ?1 AND week = ?2 AND goal = ?3", params![crew, week, goal as i64, message])?;
         }
         Ok(())
     }
@@ -1200,7 +989,7 @@ impl Store {
         if amount <= 0 {
             return Ok(0);
         }
-        // In the Rays sheet: a goal by its week and number, a new miner as
+        // In the Rays sheet: a goal by its week and number, a new member as
         // the one who gave it.
         let (giver, target) = if kind == Kind::CrewGoal { (account, about) } else { (about, crew) };
         let given = self.rays_grant(kind, account, giver, target, amount, at)?;
@@ -1270,7 +1059,7 @@ impl Store {
                     (SELECT COUNT(*) FROM crew_hours h JOIN crew_members m ON m.account = h.account WHERE m.crew = c.id AND h.time >= ?2 AND h.time >= m.joined),
                     (SELECT COALESCE(SUM(h.amount), 0) FROM crew_hours h JOIN crew_members m ON m.account = h.account WHERE m.crew = c.id AND h.time >= ?2 AND h.time >= m.joined),
                     (SELECT COUNT(*) FROM crew_hours h JOIN crew_members m ON m.account = h.account WHERE m.crew = c.id AND h.epoch = ?3),
-                    (SELECT COUNT(*) FROM crew_recruits r WHERE r.crew = c.id AND r.status = 'counted'),
+                    (SELECT COUNT(*) FROM crew_retained r WHERE r.crew = c.id),
                     (SELECT COALESCE(SUM(s.amount), 0) FROM crew_stakes s JOIN crew_members m ON m.account = s.account WHERE m.crew = c.id AND s.epoch = ?4),
                     (SELECT COUNT(DISTINCT s.validator) FROM crew_stakes s JOIN crew_members m ON m.account = s.account WHERE m.crew = c.id AND s.epoch = ?4)
              FROM crews c LEFT JOIN accounts f ON f.id = c.founder WHERE c.id = ?1",
@@ -1322,24 +1111,9 @@ impl Store {
         Ok(faces)
     }
 
+    #[cfg(test)]
     fn crew_goals_now(&self, crew: i64, at: u64) -> Result<Vec<Value>> {
-        let week = crew_week(at);
-        let mut goals = Vec::new();
-        for goal in Goal::ALL {
-            let progress = self.crew_goal(crew, week, goal, at)?;
-            let met: Option<i64> = self
-                .db
-                .query_row("SELECT met FROM crew_goals WHERE crew = ?1 AND week = ?2 AND goal = ?3", params![crew, week, goal as i64], |r| r.get(0))
-                .optional()?;
-            goals.push(json!({
-                "goal": goal.name(),
-                "done": progress.done,
-                "target": progress.target,
-                "met": met,
-                "rays": goal.rays() / RAY,
-            }));
-        }
-        Ok(goals)
+        self.weekly_goals(crew, at, None)
     }
 
     /// Public crews with seats first, then by hours mined this week; or
@@ -1353,7 +1127,7 @@ impl Store {
         let mut board = Vec::new();
         for id in ids {
             let mut crew = self.crew_summary(id, at)?;
-            let met: i64 = self.db.query_row("SELECT COUNT(*) FROM crew_goals WHERE crew = ?1 AND week = ?2", params![id, week], |r| r.get(0))?;
+            let met: i64 = self.db.query_row("SELECT COUNT(*) FROM crew_goals WHERE crew = ?1 AND week = ?2 AND goal <= 7", params![id, week], |r| r.get(0))?;
             crew["goals_met"] = json!(met);
             if !crew["public"].as_bool().unwrap_or(false) {
                 crew["slug"] = Value::Null;
@@ -1384,8 +1158,9 @@ impl Store {
         crews.truncate(LIST);
         let count = board.len();
         let mut board = board;
+        let participation = self.participation_board(&board, at)?;
         board.truncate(BOARD);
-        Ok(json!({ "crews": crews, "top": top, "board": board, "count": count }))
+        Ok(json!({ "crews": crews, "top": top, "board": board, "participation": participation, "count": count }))
     }
 
     /// The crew `account` is in, as its page shows it; or, when in none,
@@ -1393,8 +1168,7 @@ impl Store {
     pub fn crew_page(&self, account: i64, origin: &str, at: u64) -> Result<Value> {
         let week = crew_week(at);
         let start = crew_week_start(week);
-        let got: i64 =
-            self.db.query_row("SELECT COALESCE(SUM(amount), 0) FROM crew_rays WHERE account = ?1 AND week = ?2", params![account, week], |r| r.get(0))?;
+        let got: i64 = self.db.query_row("SELECT COALESCE(SUM(amount), 0) FROM crew_rays WHERE account = ?1 AND week = ?2", params![account, week], |r| r.get(0))?;
         let mine = json!({
             "week": { "starts": start, "ends": start + WEEK },
             "rays_week": got / RAY,
@@ -1426,9 +1200,8 @@ impl Store {
             "SELECT r.account, a.name, a.picture, r.joined, r.status, r.counted FROM crew_recruits r JOIN accounts a ON a.id = r.account
              WHERE r.inviter = ?1 ORDER BY r.joined DESC LIMIT 30",
         )?;
-        let rows: Vec<(i64, String, Option<String>, u64, String, Option<i64>)> = query
-            .query_map([account], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, i64>(3)? as u64, r.get(4)?, r.get(5)?)))?
-            .collect::<rusqlite::Result<_>>()?;
+        let rows: Vec<(i64, String, Option<String>, u64, String, Option<i64>)> =
+            query.query_map([account], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, i64>(3)? as u64, r.get(4)?, r.get(5)?)))?.collect::<rusqlite::Result<_>>()?;
         for (id, name, picture, joined, status, counted) in rows {
             invites.push(json!({
                 "id": id,
@@ -1439,6 +1212,8 @@ impl Store {
                 "counted": counted,
                 "hours": self.crew_recruit_hours(id, joined)?.min(RECRUIT_HOURS),
                 "needs": RECRUIT_HOURS,
+                "stake_hours": self.invite_stake_hours(id, joined, at)?,
+                "earned": self.db.query_row("SELECT COALESCE(SUM(amount),0) FROM crew_rays WHERE account=?1 AND kind='invite' AND about=?2", params![account,id], |r| r.get::<_,i64>(0))? / RAY,
                 "until": joined + RECRUIT_DAYS * DAY,
             }));
         }
@@ -1453,7 +1228,7 @@ impl Store {
         out["captain"] = json!(captain);
         out["link"] = json!(self.crew_link(account, &crew.slug, origin)?);
         out["code"] = json!(self.crew_code(account)?);
-        out["goals"] = json!(self.crew_goals_now(crew.id, at)?);
+        out["goals"] = json!(self.weekly_goals(crew.id, at, Some(account))?);
         out["members"] = json!(self.crew_member_rows(crew.id, Some(account), at)?);
         out["invites"] = invites;
         out["active_hours"] = json!(ACTIVE_HOURS);
@@ -1468,7 +1243,7 @@ impl Store {
         }
         let mut out = self.crew_summary(crew.id, at)?;
         out["faces"] = json!(self.crew_faces(crew.id)?);
-        out["goals"] = json!(self.crew_goals_now(crew.id, at)?);
+        out["goals"] = json!(self.weekly_goals(crew.id, at, None)?);
         Ok(Some(out))
     }
 
@@ -1481,11 +1256,9 @@ impl Store {
         }
         let mut out = self.crew_summary(crew.id, at)?;
         out["faces"] = json!(self.crew_faces(crew.id)?);
-        let mut who = self
-            .db
-            .query_row("SELECT id, name, picture FROM accounts WHERE id = ?1", [inviter], |r| {
-                Ok(json!({ "id": r.get::<_, i64>(0)?, "name": r.get::<_, String>(1)?, "picture": r.get::<_, Option<String>>(2)? }))
-            })?;
+        let mut who = self.db.query_row("SELECT id, name, picture FROM accounts WHERE id = ?1", [inviter], |r| {
+            Ok(json!({ "id": r.get::<_, i64>(0)?, "name": r.get::<_, String>(1)?, "picture": r.get::<_, Option<String>>(2)? }))
+        })?;
         self.dress(&mut who)?;
         out["inviter"] = who;
         out["code"] = json!(code);
@@ -1496,19 +1269,18 @@ impl Store {
 
     /// The recruiting win a group chat line tells, if it tells one.
     pub(crate) fn room_crew(&self, message: i64) -> Result<Option<Value>> {
-        let found: Option<(i64, i64, i64)> = self
-            .db
-            .query_row("SELECT crew, week, goal FROM crew_goals WHERE room_message = ?1", [message], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
-            .optional()?;
+        let found: Option<(i64, i64, i64)> =
+            self.db.query_row("SELECT crew, week, goal FROM crew_goals WHERE room_message = ?1", [message], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional()?;
         let Some((crew, week, goal)) = found else { return Ok(None) };
-        let (name, slug, emblem, level, public, colour): (String, String, String, i64, bool, Option<String>) = self.db.query_row(
-            "SELECT name, slug, emblem, level, public, colour FROM crews WHERE id = ?1",
-            [crew],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
-        )?;
+        let (name, slug, emblem, level, public, colour): (String, String, String, i64, bool, Option<String>) =
+            self.db.query_row("SELECT name, slug, emblem, level, public, colour FROM crews WHERE id = ?1", [crew], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
+            })?;
         let miners: Vec<String> = self
             .db
-            .prepare("SELECT a.name FROM crew_recruits r JOIN accounts a ON a.id = r.account WHERE r.crew = ?1 AND r.week = ?2 AND r.status = 'counted' ORDER BY r.counted LIMIT 10")?
+            .prepare(
+                "SELECT a.name FROM crew_recruits r JOIN accounts a ON a.id = r.account WHERE r.crew = ?1 AND r.week = ?2 AND r.status = 'counted' ORDER BY r.counted LIMIT 10",
+            )?
             .query_map(params![crew, week], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?;
         Ok(Some(json!({
@@ -1531,25 +1303,16 @@ impl Store {
             crews.push(self.crew_summary(id, at)?);
         }
         crews.sort_by_key(|c| std::cmp::Reverse(c["members"].as_i64().unwrap_or(0)));
-        let recruits: Vec<(String, i64)> = self
-            .db
-            .prepare("SELECT status, COUNT(*) FROM crew_recruits GROUP BY status")?
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
-            .collect::<rusqlite::Result<_>>()?;
+        let recruits: Vec<(String, i64)> =
+            self.db.prepare("SELECT status, COUNT(*) FROM crew_recruits GROUP BY status")?.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
         let given: i64 = self.db.query_row("SELECT COALESCE(SUM(amount), 0) FROM crew_rays WHERE week = ?1", [crew_week(at)], |r| r.get(0))?;
         Ok(json!({
             "crews": crews,
             "recruits": recruits.into_iter().collect::<HashMap<_, _>>(),
             "rays_this_week": given / RAY,
+            "health": self.crew_health(crew_week(at))?,
         }))
     }
-}
-
-/// Where a crew stands on a goal.
-pub struct Progress {
-    pub done: i64,
-    pub target: i64,
-    pub met: bool,
 }
 
 #[derive(Deserialize, Default)]
@@ -1813,7 +1576,7 @@ mod tests {
         assert_eq!(chats.iter().find(|g| g["id"] == group).unwrap()["crew"]["emblem"], "moon");
         assert!(store.group_add(group, maya, &["Joe".into()]).is_err(), "crew chats are managed from Crew");
         assert!(store.group_remove(group, sam, sam).is_err(), "leaving is from Crew");
-        // An old account joining by link is a member, not a new miner.
+        // An existing account can join without earning a welcome reward.
         assert_eq!(page["members"].as_array().unwrap().iter().find(|m| m["name"] == "Sam").unwrap()["new_miner"], Value::Null);
         // Sam leaves and waits a week before another crew.
         store.crew_leave(sam, sam, NOW).unwrap();
@@ -1864,33 +1627,95 @@ mod tests {
         // One tiny miner: less than a quarter of the middle miner's reward.
         let mut paid: Vec<(usize, u64)> = (0..4).map(|n| (100 + n, 1_000)).collect();
         paid.push((104, 100));
-        // Ana doesn't mine, so no other goal is met yet.
+        // The tiny miner still counts toward participation, but not a welcome tier.
         paid.extend([(1, 1_000), (2, 1_000)]);
         store.track_crew_mining(&mined(joined + 2 * HOUR, 12, &paid), NOW).unwrap();
         let page = store.crew_page(sam, "", NOW).unwrap();
         let goal = &page["goals"][0];
-        assert_eq!((goal["goal"].as_str(), goal["done"].as_i64(), goal["met"].is_null()), (Some("recruit"), Some(4), true));
+        assert_eq!((goal["goal"].as_str(), goal["done"].as_i64(), goal["met"].is_null()), (Some("recruit"), Some(4), false));
         assert_eq!(page["invites"].as_array().unwrap().len(), 5);
-        assert_eq!(rays_of(&store, sam), 200.0, "50 for each new miner Sam brought");
+        assert_eq!(rays_of(&store, sam), 380.0, "four invites, two welcome tiers and participation");
         // The tiny miner mines properly for 10 more hours.
         store.track_crew_mining(&mined(joined + 20 * HOUR, 10, &[(104, 1_000), (1, 1_000)]), NOW).unwrap();
         let page = store.crew_page(maya, "", NOW).unwrap();
-        assert!(page["goals"][0]["met"].is_i64(), "five new miners");
-        assert_eq!(page["crew"]["level"], 2);
-        assert_eq!(page["crew"]["seats"], 20);
-        // Every active member gets 300, the new miners too; Sam 350 more.
-        // Ana, who didn't mine, gets nothing.
-        assert_eq!(rays_of(&store, maya), 300.0);
-        assert_eq!(rays_of(&store, recruits[0]), 300.0);
-        assert_eq!(rays_of(&store, sam), 550.0);
+        assert_eq!(page["goals"][0]["bonus"]["pending"], 100);
+        assert_eq!(page["crew"]["level"], 1);
+        assert_eq!(page["crew"]["seats"], 10);
+        // Seven of eight active (80% rounded up) unlocks Everyone counts.
+        assert_eq!(rays_of(&store, maya), 180.0);
+        assert_eq!(rays_of(&store, recruits[0]), 180.0);
+        assert_eq!(rays_of(&store, sam), 430.0);
         assert_eq!(rays_of(&store, ana), 0.0);
-        // Told in the group chat with a card.
-        let message: i64 = store.db.query_row("SELECT room_message FROM crew_goals WHERE crew = ?1 AND goal = 1", [crew], |r| r.get(0)).unwrap();
+        let message: i64 = store.db.query_row("SELECT room_message FROM crew_goals WHERE crew = ?1 AND goal = 8", [crew], |r| r.get(0)).unwrap();
         let card = store.room_crew(message).unwrap().unwrap();
         assert_eq!((card["name"].as_str(), card["miners"].as_array().unwrap().len()), (Some("Night Owls"), 5));
-        // Settling again pays nothing twice.
         store.crew_settle(NOW + 60).unwrap();
-        assert_eq!(rays_of(&store, maya), 300.0);
+        assert_eq!(rays_of(&store, maya), 180.0);
+        let next = crew_week_start(crew_week(NOW) + 1);
+        store.track_crew_mining(&mined(next, 3, &[(100, 1000), (101, 1000), (102, 1000)]), next + 4 * HOUR).unwrap();
+        let page = store.crew_page(recruits[0], "", next + 4 * HOUR).unwrap();
+        assert_eq!(page["crew"]["seats"], 20);
+        assert_eq!(page["goals"][6]["bonus"]["pending"], 150);
+        assert_eq!(page["goals"][6]["target"], 6);
+        assert!(page["goals"][6]["met"].is_null());
+        assert_eq!(store.crew_board(next + 4 * HOUR).unwrap()[0]["goals_met"], 0);
+        store.track_crew_mining(&mined(next + 3 * WEEK, 3, &[(100, 1000), (101, 1000)]), next + 3 * WEEK + 4 * HOUR).unwrap();
+        store.crew_settle(next + 4 * WEEK).unwrap();
+        let retained: i64 = store.db.query_row("SELECT retained_four FROM crew_week_stats WHERE crew=?1 AND week=?2", params![crew, crew_week(NOW)], |r| r.get(0)).unwrap();
+        assert_eq!(retained, 2);
+    }
+
+    #[test]
+    fn invited_staker_needs_three_days_and_the_validator_target_is_fixed_for_the_week() {
+        let store = Store::in_memory().unwrap();
+        let (crew, maya, _, _) = crew_of_three(&store);
+        let week = crew_week(NOW);
+        let start = crew_week_start(week);
+        let code = store.crew_code(maya).unwrap();
+        let id = person(&store, "Julian", 4);
+        store.db.execute("UPDATE accounts SET created=?1 WHERE id=?2", params![start, id]).unwrap();
+        store.crew_join(id, Join::Link(&code), Some("unique"), start).unwrap();
+        for h in 0..=72 {
+            let at = start + h * HOUR;
+            let mut by_wallet = vec![(wallet(4), vec![("a".into(), 100 * ORN)]), (wallet(1), vec![("b".into(), 100 * ORN)])];
+            if h > 0 {
+                by_wallet.push((wallet(999), vec![("c".into(), 100 * ORN)]));
+            }
+            store.track_crew_stakes(&crate::explorer::Stakes { epoch: at / HOUR, by_wallet }, at).unwrap();
+            if h >= 71 {
+                store.crew_settle(at).unwrap();
+                let page = store.crew_page(maya, "", at).unwrap();
+                assert_eq!(page["goals"][0]["done"], if h == 72 { 1 } else { 0 });
+                assert_eq!(page["goals"][5]["target"], 2);
+                assert_eq!(page["goals"][5]["balanced"], true);
+                assert_eq!(page["goals"][3]["confirmed"], 0);
+            }
+        }
+        assert_eq!(rays_of(&store, maya), 50.0);
+        let board = store.crew_list("", start + 73 * HOUR).unwrap();
+        assert_eq!(board["participation"][0]["active"], 2);
+        store.track_crew_mining(&mined(start + 74 * HOUR, 10, &[(4, 1000), (2, 1000), (3, 1000)]), start + 85 * HOUR).unwrap();
+        assert_eq!(store.crew_list("", start + 85 * HOUR).unwrap()["participation"][0]["active"], 4);
+        let next = start + WEEK;
+        let later = person(&store, "Kal", 5);
+        store.crew_join(later, Join::Public("night-owls"), None, next).unwrap();
+        let by_wallet = (1..=3).map(|i| (wallet(i), vec![(i.to_string(), 100 * ORN)])).collect();
+        store.track_crew_stakes(&crate::explorer::Stakes { epoch: next / HOUR, by_wallet }, next).unwrap();
+        store.crew_settle(next).unwrap();
+        let goals = store.crew_goals_now(crew, next).unwrap();
+        assert_eq!(goals[5]["target"], 3);
+        assert_eq!(goals[6]["previous"], 4);
+        assert_eq!(goals[6]["target"], 4);
+        let health = store.crews_board(next).unwrap();
+        assert_eq!(health["health"][0]["participation"], 100.0);
+        assert_eq!(health["health"][0]["concentration"], 50.0);
+        assert_eq!(health["health"][0]["coverage"], 100.0);
+        assert_eq!(rays_of(&store, later), 0.0);
+        assert_eq!(store.crew_retained_count(crew).unwrap(), 0);
+        store.track_crew_mining(&mined(next, 3, &[(1, 1000), (2, 1000), (3, 1000), (4, 1000)]), next + 4 * HOUR).unwrap();
+        let page = store.crew_page(id, "", next + 4 * HOUR).unwrap();
+        assert_eq!(page["goals"][6]["pending"], 60);
+        assert_eq!(page["crew"]["recruits"], 1);
     }
 
     #[test]
@@ -1916,12 +1741,10 @@ mod tests {
         }
         let paid: Vec<(usize, u64)> = (200..203).map(|n| (n, 1_000)).collect();
         store.track_crew_mining(&mined(joined + 2 * HOUR, 12, &paid), NOW).unwrap();
-        let status = |id: i64| -> Option<String> {
-            store.db.query_row("SELECT status FROM crew_recruits WHERE account = ?1", [id], |r| r.get(0)).optional().unwrap()
-        };
+        let status = |id: i64| -> Option<String> { store.db.query_row("SELECT status FROM crew_recruits WHERE account = ?1", [id], |r| r.get(0)).optional().unwrap() };
         assert_eq!(status(ids[0]).as_deref(), Some("counted"));
         assert_eq!(status(ids[1]).as_deref(), Some("shared"), "one connection counts once");
-        assert_eq!(status(ids[2]), None, "an old account isn't a new miner");
+        assert_eq!(status(ids[2]), None, "an old account isn't a new member");
         // Leaving and coming back by another link doesn't count again.
         store.crew_leave(ids[0], ids[0], NOW).unwrap();
         assert_eq!(status(ids[0]).as_deref(), Some("counted"));
@@ -1943,9 +1766,9 @@ mod tests {
         store.track_crew_mining(&checkpoints, NOW).unwrap();
         let goals = store.crew_goals_now(crew, NOW).unwrap();
         assert!(goals[2]["met"].is_i64(), "round the clock: {:?}", goals[2]);
-        assert!(goals[3]["met"].is_i64(), "full house on Monday: {:?}", goals[3]);
+        assert!(goals[3]["met"].is_null(), "2 of 3 is below 80%");
         assert!(goals[1]["met"].is_null(), "not 75 hours yet");
-        assert_eq!(rays_of(&store, maya), 50.0, "20 + 30");
+        assert_eq!(rays_of(&store, maya), 20.0, "coverage alone");
         assert_eq!(rays_of(&store, ana), 0.0, "not active: under 3 hours");
         // Ana mines a few more hours: she's active now, and paid.
         store.track_crew_mining(&mined(monday + 30 * HOUR, 3, &[(3, 1_000)]), NOW).unwrap();
@@ -1994,7 +1817,7 @@ mod tests {
         assert_eq!(goals[4]["target"], 1_500);
         assert!(goals[4]["met"].is_null(), "only met once the week is over");
         assert_eq!(goals[5]["done"], 3, "three validators backed");
-        assert_eq!(goals[6]["done"], 300, "Maya's 300; Sam took his out, Ana's came too late");
+        assert_eq!(store.crew_stake_added(crew, week, saturday).unwrap(), 300 * ORN, "Maya's 300; Sam took his out, Ana's came too late");
         for h in (5 * 24 + 12)..(7 * 24) {
             store.track_crew_stakes(&read(monday + h * HOUR), monday + h * HOUR).unwrap();
         }
@@ -2008,14 +1831,11 @@ mod tests {
             .unwrap()
             .collect::<rusqlite::Result<_>>()
             .unwrap();
-        assert_eq!(met, vec![5, 6, 7], "hold, spread and more: met at the week's end");
+        assert_eq!(met, vec![4, 5, 6], "participation, hold and spread");
         // Stakers who never mined are active members: each gets 3 × 60.
         for who in [maya, sam, ana] {
-            let got: i64 = store
-                .db
-                .query_row("SELECT COALESCE(SUM(amount), 0) FROM crew_rays WHERE account = ?1 AND week = ?2", params![who, week], |r| r.get(0))
-                .unwrap();
-            assert_eq!(got, 180 * RAY);
+            let got: i64 = store.db.query_row("SELECT COALESCE(SUM(amount), 0) FROM crew_rays WHERE account = ?1 AND week = ?2", params![who, week], |r| r.get(0)).unwrap();
+            assert_eq!(got, 150 * RAY);
         }
         let page = store.crew_member_rows(crew, None, next).unwrap();
         let maya_row = page.iter().find(|m| m["id"] == maya).unwrap();
@@ -2033,21 +1853,14 @@ mod tests {
             let t = monday + h * HOUR;
             let stakes = crate::explorer::Stakes {
                 epoch: t / HOUR,
-                by_wallet: vec![
-                    (wallet(1), vec![(a.clone(), 600 * ORN)]),
-                    (wallet(2), vec![(b.clone(), 400 * ORN)]),
-                    (wallet(3), vec![(b.clone(), 200 * ORN)]),
-                ],
+                by_wallet: vec![(wallet(1), vec![(a.clone(), 600 * ORN)]), (wallet(2), vec![(b.clone(), 400 * ORN)]), (wallet(3), vec![(b.clone(), 200 * ORN)])],
             };
             store.track_crew_stakes(&stakes, t).unwrap();
         }
         let goals = store.crew_goals_now(crew, monday + 6 * DAY).unwrap();
         assert_eq!(goals[5]["target"], 2, "only two validators take stake this week");
         store.crew_settle(monday + WEEK + HOUR).unwrap();
-        let spread: bool = store
-            .db
-            .query_row("SELECT EXISTS(SELECT 1 FROM crew_goals WHERE crew = ?1 AND week = ?2 AND goal = 6)", params![crew, week], |r| r.get(0))
-            .unwrap();
+        let spread: bool = store.db.query_row("SELECT EXISTS(SELECT 1 FROM crew_goals WHERE crew = ?1 AND week = ?2 AND goal = 6)", params![crew, week], |r| r.get(0)).unwrap();
         assert!(spread, "600 and 600: no more than two thirds on one");
     }
 
@@ -2078,19 +1891,15 @@ mod tests {
             let t = monday + h * HOUR;
             let stakes = crate::explorer::Stakes {
                 epoch: t / HOUR,
-                by_wallet: vec![
-                    (wallet(1), vec![(a.clone(), 5_000 * ORN)]),
-                    (wallet(2), vec![(b.clone(), 100 * ORN)]),
-                    (wallet(3), vec![(c.clone(), 100 * ORN)]),
-                ],
+                by_wallet: vec![(wallet(1), vec![(a.clone(), 5_000 * ORN)]), (wallet(2), vec![(b.clone(), 100 * ORN)]), (wallet(3), vec![(c.clone(), 100 * ORN)])],
             };
             store.track_crew_stakes(&stakes, t).unwrap();
         }
+        let goals = store.crew_goals_now(crew, monday + 6 * DAY).unwrap();
+        assert_eq!(goals[5]["balanced"], false);
+        assert_eq!(goals[5]["done"], goals[5]["target"]);
         store.crew_settle(monday + WEEK + HOUR).unwrap();
-        let spread: bool = store
-            .db
-            .query_row("SELECT EXISTS(SELECT 1 FROM crew_goals WHERE crew = ?1 AND week = ?2 AND goal = 6)", params![crew, week], |r| r.get(0))
-            .unwrap();
+        let spread: bool = store.db.query_row("SELECT EXISTS(SELECT 1 FROM crew_goals WHERE crew = ?1 AND week = ?2 AND goal = 6)", params![crew, week], |r| r.get(0)).unwrap();
         assert!(!spread, "three validators, but one holds nearly all of it");
     }
 
