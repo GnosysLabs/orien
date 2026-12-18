@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount, type Snippet } from 'svelte';
+  import Toast from '../../components/Toast.svelte';
   import Flag from '@lucide/svelte/icons/flag';
   import Search from '@lucide/svelte/icons/search';
   import Trophy from '@lucide/svelte/icons/trophy';
@@ -315,7 +316,7 @@
       </aside>
     </div>
   {/if}
-  {#if problem}<p class="problem" role="alert">{problem}<button class="icon" aria-label={t('Close')} onclick={() => problem = ''}><X size={14}/></button></p>{/if}
+  {#if problem}<Toast edge="bottom"><p class="problem" role="alert">{problem}<button class="icon" aria-label={t('Close')} onclick={() => problem = ''}><X size={14}/></button></p></Toast>{/if}
 </div>
 
 {#if inviting && page?.crew}
@@ -475,7 +476,9 @@
   .member { display: flex; align-items: center; gap: 10px; }
   .member b { flex: 1; font-size: 13.5px; font-weight: 550; }
   .danger { background: #c9393d; color: white; }
-  .problem { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 10px; background: var(--panel); border: 1px solid var(--stroke); font-size: 13px; max-width: 90%; }
+  /* Desktop: Toast centres it on the whole window. Phone: it sits over the page. */
+  :global(.phone) .problem { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); }
+  .problem { margin: 0; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 10px; background: var(--panel); border: 1px solid var(--stroke); font-size: 13px; max-width: 90%; }
   @media (max-width: 900px) {
     .body.find, .body.chat { grid-template-columns: minmax(0, 1fr); }
     .start { border-left: 0; border-top: 1px solid var(--stroke); }
