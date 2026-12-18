@@ -1,0 +1,23 @@
+name: Larger runner check (temporary)
+on:
+  push:
+    branches: [claude/project-thread-4q657h]
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [orien-linux-16core, orien-windows-16core, macos-26-xlarge]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: |
+          uname -a
+          echo "cores: $(getconf _NPROCESSORS_ONLN 2>/dev/null || echo $NUMBER_OF_PROCESSORS)"
+          df -h . | tail -1
+          if command -v xcodebuild >/dev/null; then xcodebuild -version; fi
