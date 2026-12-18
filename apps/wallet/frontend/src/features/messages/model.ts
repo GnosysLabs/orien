@@ -1,4 +1,4 @@
-import { chatKey, type Attachment, type Chat, type Draft, type EnvelopeConfig, type Gif, type Message, type Messenger, type Person, type Receipt, type ThreadRow } from '../../services/messages.ts';
+import { chatKey, type Attachment, type Chat, type Draft, type EnvelopeConfig, type Gif, type Message, type Messenger, type Person, type Photo, type Receipt, type ThreadRow } from '../../services/messages.ts';
 import type { Sticker, StickerMood } from '../pets/stickers.ts';
 
 export type Panel =
@@ -127,8 +127,8 @@ export async function deliver(client: Messenger, viewer: number, target: Chat, d
   } else if (room || draft.gif) await post(room ? body : '');
 }
 
-/** A message on its way: drawn in its chat the moment Send is pressed, dimmed
- *  with "Sending…" until Orien Network has it and the chat shows it. One that
+/** A message on its way: drawn in its chat the moment Send is pressed, as it
+ *  will stay (with "Sending…" under it only if it takes a while), until Orien Network has it and the chat shows it. One that
  *  doesn't go stays, with Try again (same `clientId`, so it's posted once). */
 export type Outgoing = {
   /** Its place in the chat while it shows: a negative id no real message has. */
@@ -150,6 +150,8 @@ export type Outgoing = {
   id?: number;
   /** Why it didn't go: shown under it with Try again. */
   failed?: string;
+  /** Still going after a couple of seconds: it says Sending… under it. */
+  slow?: boolean;
 };
 
 let outgoing = 0;
@@ -193,8 +195,11 @@ export function outgoingMessage(out: Outgoing, me: number, author?: Person | nul
     reply_to: out.reply ? { id: out.reply.id, author_name: out.reply.author, body: out.reply.body } : null,
     gif: out.gif ?? null,
     // Your own photos, straight from the box: the picture loader shows a data: URL as it is.
-    pictures: out.photos?.map(photo => ({ name: photo.data, width: 0, height: 0 })),
+    // Its size comes with it once loaded, as the chat's copy has it.
+    pictures: out.photos?.map(photo => ({ name: photo.data }) as Photo),
     sticker: out.look ?? null,
+    // Its "Sent with" tag is there from the start, so nothing moves when it lands.
+    effect: out.effect ?? null,
   };
 }
 

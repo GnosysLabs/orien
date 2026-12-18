@@ -563,10 +563,14 @@
       for (;;) {
         const out = mailbox.outbox[at]?.find(item => item.id == null && !item.failed);
         if (!out || disposed || session !== version) return;
+        out.slow = false;
+        const slow = setTimeout(() => { if (out.id == null && !out.failed) out.slow = true; }, 2000);
         try {
           for (const photo of out.photos ?? []) {
             photo.uploaded ??= (await messenger.action(me, { kind: 'upload', data: photo.data })).name;
             if (!photo.uploaded) throw 'unconfirmed';
+            // The chat's copy then shows your photo at once, not after loading it back.
+            if (!pictures.has(photo.uploaded)) pictures.set(photo.uploaded, Promise.resolve(photo.data));
           }
           const receipt = await messenger.send({ chat: out.chat, viewer: me, body: out.body, replyTo: out.reply?.id, gif: out.gif,
             pictures: out.photos?.map(photo => photo.uploaded!), clientId: out.clientId,
@@ -604,7 +608,7 @@
             if (/^effect-/.test(String(error))) out.effect = undefined;
           }
           if (draft) draft.issue = out.failed ?? problem(error);
-        }
+        } finally { clearTimeout(slow); out.slow = false; }
       }
     } finally { if (at) flushing.delete(at); }
   }
@@ -637,7 +641,7 @@
         !!m.gif === !!out.gif && !!m.pictures?.length === !!out.photos?.length && (m.sticker?.mood ?? '') === (out.sticker ?? ''));
       if (twin) claimed.add(twin.id);
       return !twin;
-    }).map(out => ({ message: outgoingMessage(out, viewer!, author), failed: out.failed }));
+    }).map(out => ({ message: outgoingMessage(out, viewer!, author), failed: out.failed, slow: out.slow && out.id == null }));
   });
   // Once the chat shows as far as a message's id, it's there: it leaves the outbox.
   $effect(() => {

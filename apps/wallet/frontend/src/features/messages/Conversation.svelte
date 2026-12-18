@@ -46,7 +46,7 @@
     muted, mute, back, open, narrow, thinking, client, act, reload, translated, translating, translate, shouted, effects,
     outgoing = [], retry, discard }: {
     /** Your messages on their way, drawn after the chat's own until it shows them. */
-    outgoing?: { message: Message; failed?: string }[];
+    outgoing?: { message: Message; failed?: string; slow?: boolean }[];
     retry?: (local: number) => void; discard?: (local: number) => void;
     translating?: boolean; translate?: () => void;
     /** A shout started or ended here, to show at once. */
@@ -285,7 +285,7 @@
     const day = Date.now() / 1000 - 86_400;
     let chosen: Message | undefined;
     for (const message of messages) {
-      if (effectOf(message) && message.created > day && firstPlay(chatId + ':' + message.id)) chosen = message;
+      if (message.id > 0 && effectOf(message) && message.created > day && firstPlay(chatId + ':' + message.id)) chosen = message;
     }
     if (chosen) { const message = chosen; void tick().then(() => play(message)); }
   }
@@ -765,8 +765,8 @@
                 </div>
                 {#if !hasByline || same}{@render tools()}{/if}
               </div>
-              {#if out}
-                <!-- On its way: dimmed with Sending…, or, when it didn't go, Try again and Remove. -->
+              {#if out?.failed || out?.slow}
+                <!-- On its way it looks sent; Sending… only when it takes a while. One that didn't go: Try again and Remove. -->
                 <div class="going" role={out.failed ? 'alert' : 'status'}>
                   {#if out.failed}
                     <span title={tr(out.failed)}>{t('Not sent')}</span>
@@ -942,8 +942,7 @@
   .sent-with { display: flex; align-items: center; gap: 4px; width: fit-content; margin: 4px 3px 0; font-size: 10.5px; color: var(--dim); }
   .sent-with:hover { color: var(--ink); }
   .own .sent-with { margin-left: auto; }
-  /* A message on its way shows at once, a little faded, until Orien Network has it. */
-  .outgoing .message-line { opacity: .62; transition: opacity .2s; }
+  /* A message on its way looks sent at once, in place; only one that didn't go is faded. */
   .unsent .message-line { opacity: .5; }
   .going { display: flex; align-items: center; gap: 8px; width: fit-content; margin: 4px 3px 0; font-size: 10.5px; color: var(--dim); }
   .own .going { margin-left: auto; }
