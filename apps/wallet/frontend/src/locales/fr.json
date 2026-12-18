@@ -1212,5 +1212,13 @@
   "You can only shout your own messages.": "Le mégaphone ne marche qu’avec tes propres messages.",
   "That message is gone.": "Ce message n’existe plus.",
   "Shout isn't open on Orien Network yet.": "Le mégaphone n’est pas encore ouvert sur Orien Network.",
-  "Shouted in the group chat": "Mégaphone dans le chat de groupe"
+  "Shouted in the group chat": "Mégaphone dans le chat de groupe",
+  "Jupiter fee": "Frais Jupiter",
+  "Orien fee": "Frais Orien",
+  "None": "Aucun",
+  "{0} account deposit": "Dépôt du compte {0}",
+  "No {0} to swap.": "Aucun {0} à échanger.",
+  "Stablecoin": "Stablecoin",
+  "{0} in this wallet": "{0} dans ce portefeuille",
+  "Swap to SOL →": "Échanger en SOL →"
 }

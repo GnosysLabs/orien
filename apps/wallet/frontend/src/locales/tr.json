@@ -1212,5 +1212,13 @@
   "You can only shout your own messages.": "Megafonla yalnızca kendi mesajlarını duyurabilirsin.",
   "That message is gone.": "Bu mesaj artık yok.",
   "Shout isn't open on Orien Network yet.": "Megafon Orien Network'te henüz açık değil.",
-  "Shouted in the group chat": "Grup sohbetinde megafon"
+  "Shouted in the group chat": "Grup sohbetinde megafon",
+  "Jupiter fee": "Jupiter ücreti",
+  "Orien fee": "Orien ücreti",
+  "None": "Yok",
+  "{0} account deposit": "{0} hesabı depozitosu",
+  "No {0} to swap.": "Takas edilecek {0} yok.",
+  "Stablecoin": "Stablecoin",
+  "{0} in this wallet": "Bu cüzdanda {0}",
+  "Swap to SOL →": "SOL'a takas et →"
 }

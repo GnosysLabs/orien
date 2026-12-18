@@ -1,4 +1,4 @@
-//! SOL and USDC share one mainnet account and outstanding receipt with 1.x.
+//! SOL, USDC and USDT share one mainnet account and outstanding receipt with 1.x.
 //! Keep the exact quoted transaction in Rust until its one-time approval.
 #[cfg(not(target_os = "macos"))]
 use crate::authenticate;
@@ -31,12 +31,18 @@ const CHANGED: &str = "The wallet changed. Review the transaction again.";
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Request {
     Setup,
+    /// `to` is the coin bought where there's a choice (SOL buys USDC unless
+    /// it's USDT). Older windows leave it out.
     SwapMax {
         asset: SendAsset,
+        #[serde(default)]
+        to: Option<SendAsset>,
     },
     SwapQuote {
         asset: SendAsset,
         amount: String,
+        #[serde(default)]
+        to: Option<SendAsset>,
     },
     SwapApprove {
         id: u64,
@@ -101,21 +107,22 @@ fn run(
             let _writer = payments::writer(&profile)?;
             Ok(serde_json::json!(refresh_receipt(&network, &swap_record)?))
         }
-        Request::SwapMax { asset } => {
+        Request::SwapMax { asset, to } => {
             crate::session(&app).check_payment(generation, &owner)?;
             Ok(serde_json::json!(conversion::maximum(
                 &network,
                 payer()?,
-                asset
+                asset,
+                to
             )?))
         }
-        Request::SwapQuote { asset, amount } => {
+        Request::SwapQuote { asset, amount, to } => {
             crate::session(&app).check_payment(generation, &owner)?;
             let _writer = payments::writer(&profile)?;
             let mut swap = SWAP.lock().map_err(|_| EXPIRED)?;
             *swap = None;
             conversion::ready(&network, &swap_record)?;
-            let plan = conversion::prepare(&network, payer()?, owner, asset, &amount, false)?;
+            let plan = conversion::prepare(&network, payer()?, owner, asset, to, &amount, false)?;
             crate::session(&app).check_payment(generation, &plan.owner)?;
             let quote = serde_json::json!(plan.quote);
             *swap = Some((generation, plan));
@@ -137,12 +144,13 @@ fn run(
             plan.valid(&network).map_err(|_| EXPIRED)?;
             let q = &plan.quote;
             let prompt = format!(
-                "swap {} for about {} (minimum {}) via Jupiter from {} with a fee of {} and a USDC account deposit of {}",
+                "swap {} for about {} (minimum {}) via Jupiter from {} with a fee of {} and a {} account deposit of {}",
                 q.pay,
                 q.receive,
                 q.minimum,
                 solana::text(&plan.payer),
                 q.fee,
+                q.token,
                 q.deposit
             );
             crate::session(&app).check_payment(generation, &owner)?;
@@ -282,5 +290,51 @@ fn run(
             )?;
             Ok(serde_json::json!(receipt))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn swap_requests_name_the_coin_bought_or_leave_it_out() {
+        let parse = |json| serde_json::from_str::<Request>(json);
+        assert!(matches!(
+            parse(r#"{"kind":"swap_quote","asset":"USDT","amount":"100","to":"SOL"}"#),
+            Ok(Request::SwapQuote {
+                asset: SendAsset::Usdt,
+                to: Some(SendAsset::Sol),
+                ..
+            })
+        ));
+        assert!(matches!(
+            parse(r#"{"kind":"swap_quote","asset":"SOL","amount":"1","to":"USDT"}"#),
+            Ok(Request::SwapQuote {
+                asset: SendAsset::Sol,
+                to: Some(SendAsset::Usdt),
+                ..
+            })
+        ));
+        // Windows from before USDT swaps send no `to`.
+        assert!(matches!(
+            parse(r#"{"kind":"swap_quote","asset":"SOL","amount":"1"}"#),
+            Ok(Request::SwapQuote { to: None, .. })
+        ));
+        assert!(matches!(
+            parse(r#"{"kind":"swap_max","asset":"USDC"}"#),
+            Ok(Request::SwapMax {
+                asset: SendAsset::Usdc,
+                to: None
+            })
+        ));
+        assert!(matches!(
+            parse(r#"{"kind":"swap_max","asset":"SOL","to":"USDT"}"#),
+            Ok(Request::SwapMax {
+                asset: SendAsset::Sol,
+                to: Some(SendAsset::Usdt)
+            })
+        ));
+        assert!(parse(r#"{"kind":"swap_max","asset":"SOL","into":"USDT"}"#).is_err());
     }
 }

@@ -1212,5 +1212,13 @@
   "You can only shout your own messages.": "Megafon hanya bisa dipakai untuk pesanmu sendiri.",
   "That message is gone.": "Pesan itu sudah tidak ada.",
   "Shout isn't open on Orien Network yet.": "Megafon belum dibuka di Orien Network.",
-  "Shouted in the group chat": "Megafon di obrolan grup"
+  "Shouted in the group chat": "Megafon di obrolan grup",
+  "Jupiter fee": "Biaya Jupiter",
+  "Orien fee": "Biaya Orien",
+  "None": "Tidak ada",
+  "{0} account deposit": "Deposit akun {0}",
+  "No {0} to swap.": "Tidak ada {0} untuk ditukar.",
+  "Stablecoin": "Stablecoin",
+  "{0} in this wallet": "{0} di dompet ini",
+  "Swap to SOL →": "Tukar ke SOL →"
 }

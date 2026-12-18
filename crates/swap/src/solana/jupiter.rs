@@ -1,16 +1,61 @@
-//! SOL and USDC swaps on Solana's main network, routed by Jupiter. Jupiter
-//! builds the transaction; before the wallet signs it, Solana simulates it
-//! and the wallet checks that only the expected SOL and USDC would move.
+//! SOL swaps with USDC or USDT on Solana's main network, routed by Jupiter.
+//! Jupiter builds the transaction; before the wallet signs it, Solana
+//! simulates it and the wallet checks that only the expected SOL and USDC
+//! (or USDT) would move.
 use super::*;
 use base64::{Engine, engine::general_purpose::STANDARD};
 
-const QUOTE: &str = "https://lite-api.jup.ag/swap/v1/quote";
-const BUILD: &str = "https://lite-api.jup.ag/swap/v1/swap";
+/// Jupiter, at the free address it's retiring first, then at its main one,
+/// which needs no key but answers each address only once every two seconds.
+const SERVICES: [&str; 2] = ["https://lite-api.jup.ag", MAIN];
+const MAIN: &str = "https://api.jup.ag";
+const QUOTE: &str = "/swap/v1/quote";
+const BUILD: &str = "/swap/v1/swap";
+/// How long to wait when the main address says it's busy (429) before
+/// asking it once more: a little over its two seconds.
+const BUSY_WAIT: Duration = Duration::from_millis(if cfg!(test) { 0 } else { 2_200 });
 const WRAPPED_SOL: &str = "So11111111111111111111111111111111111111112";
 /// Half a percent: the least the swap may give before it fails instead.
 const SLIPPAGE_BPS: u64 = 50;
 /// Network and priority fees allowed on top of the amount paid, in lamports.
 const MAX_FEES: i128 = 3_000_000;
+
+/// The coin swapped with SOL. Both are classic SPL tokens with six decimals.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Coin {
+    Usdc,
+    Usdt,
+}
+
+impl Coin {
+    pub fn name(self) -> &'static str {
+        match self {
+            Coin::Usdc => "USDC",
+            Coin::Usdt => "USDT",
+        }
+    }
+
+    /// Its mint on `network`. USDT's is on the main network only.
+    pub fn mint(self, network: &Solana) -> &'static str {
+        match self {
+            Coin::Usdc => network.usdc,
+            Coin::Usdt => devnet_usdc::MAINNET_USDT,
+        }
+    }
+}
+
+/// The wallet's own account for `coin`, and the token program it's under.
+fn holding(network: &Solana, owner: Pubkey, coin: Coin) -> Result<(Pubkey, Pubkey)> {
+    let token = address(devnet_usdc::TOKEN)?;
+    let account = devnet_usdc::associated(owner, address(coin.mint(network))?, token, address(devnet_usdc::ASSOCIATED)?)?;
+    Ok((account, token))
+}
+
+/// Whether `owner` already has its account for `coin` (a swap into the coin
+/// opens one otherwise, for a deposit).
+pub fn has_account(network: &Solana, owner: Pubkey, coin: Coin) -> Result<bool> {
+    Ok(network.account(&holding(network, owner, coin)?.0)?.is_some())
+}
 
 pub struct Swap {
     pub payer: Pubkey,
@@ -78,6 +123,46 @@ fn agent() -> ureq::Agent {
     ureq::AgentBuilder::new().timeout(Duration::from_secs(20)).user_agent("orien-wallet").build()
 }
 
+/// Jupiter's answer at `base`. The main address turns away a second request
+/// within two seconds (429) when asked without a key: wait, and ask once more.
+fn ask(base: &str, send: impl Fn(&ureq::Agent) -> Result<ureq::Response>) -> Result<Value> {
+    let agent = agent();
+    let mut answer = send(&agent);
+    if base == MAIN && answer.as_ref().is_err_and(|error| status(error) == Some(429)) {
+        std::thread::sleep(BUSY_WAIT);
+        answer = send(&agent);
+    }
+    Ok(answer?.into_json()?)
+}
+
+/// The first answer from Jupiter's addresses, tried in `order`, and the
+/// address that gave it; otherwise every failure, last first.
+fn first_answer<'a>(order: impl IntoIterator<Item = &'a str>, send: impl Fn(&ureq::Agent, &str) -> Result<ureq::Response>) -> std::result::Result<(&'a str, Value), Vec<anyhow::Error>> {
+    let mut failures = Vec::new();
+    for base in order {
+        match ask(base, |agent| send(agent, base)) {
+            Ok(answer) => return Ok((base, answer)),
+            Err(error) => failures.insert(0, error),
+        }
+    }
+    Err(failures)
+}
+
+/// The HTTP status Jupiter turned a request away with, if it answered at
+/// all: 400 is no route, 429 is busy.
+fn status(error: &anyhow::Error) -> Option<u16> {
+    match error.downcast_ref::<ureq::Error>() {
+        Some(ureq::Error::Status(code, _)) => Some(*code),
+        _ => None,
+    }
+}
+
+/// The addresses to build a swap at: the one that quoted it first, so one
+/// swap stays with one address where it can, then the others.
+fn builders(quoted_by: &str) -> impl Iterator<Item = &str> {
+    std::iter::once(quoted_by).chain(SERVICES.into_iter().filter(move |base| *base != quoted_by))
+}
+
 fn check_quote(found: &Value, input: &str, output: &str, amount: u64) -> Result<(u64, u64)> {
     let number = |key: &str| found[key].as_str().and_then(|n| n.parse::<u64>().ok()).with_context(|| format!("The swap quote has no {key}."));
     let (out, minimum) = (number("outAmount")?, number("otherAmountThreshold")?);
@@ -88,59 +173,60 @@ fn check_quote(found: &Value, input: &str, output: &str, amount: u64) -> Result<
     Ok((out, minimum))
 }
 
-/// A quote for paying `amount` (lamports, or USDC's millionths), signed into
-/// a transaction that has been simulated and checked.
-pub fn quote(network: &Solana, payer: Pubkey, sol_in: bool, amount: u64) -> Result<Swap> {
+/// A quote for paying `amount` (lamports, or the coin's millionths) to swap
+/// SOL for `coin` (`sol_in`) or back, signed into a transaction that has
+/// been simulated and checked.
+pub fn quote(network: &Solana, payer: Pubkey, sol_in: bool, coin: Coin, amount: u64) -> Result<Swap> {
     anyhow::ensure!(amount > 0, "Enter an amount to swap.");
-    let usdc = network.usdc;
-    let (input, output) = if sol_in { (WRAPPED_SOL, usdc) } else { (usdc, WRAPPED_SOL) };
-    let found: Value = agent()
-        .get(QUOTE)
-        .query("inputMint", input)
-        .query("outputMint", output)
-        .query("amount", &amount.to_string())
-        .query("slippageBps", &SLIPPAGE_BPS.to_string())
-        // One pool, straight from one coin to the other: a route through a
-        // third coin leaves an empty account behind, holding some SOL.
-        .query("onlyDirectRoutes", "true")
-        .call()
-        .map_err(|error| match error {
-            ureq::Error::Status(400, _) => anyhow!("No swap route for that amount. Try a different amount."),
-            other => anyhow!("Couldn't reach the swap service. Try again in a moment. ({other})"),
-        })?
-        .into_json()?;
+    let (name, mint_text) = (coin.name(), coin.mint(network));
+    let (input, output) = if sol_in { (WRAPPED_SOL, mint_text) } else { (mint_text, WRAPPED_SOL) };
+    let (quoted_by, found) = first_answer(SERVICES, |agent, base| {
+        Ok(agent
+            .get(&format!("{base}{QUOTE}"))
+            .query("inputMint", input)
+            .query("outputMint", output)
+            .query("amount", &amount.to_string())
+            .query("slippageBps", &SLIPPAGE_BPS.to_string())
+            // One pool, straight from one coin to the other: a route through a
+            // third coin leaves an empty account behind, holding some SOL.
+            .query("onlyDirectRoutes", "true")
+            .call()?)
+    })
+    .map_err(|failures| {
+        if failures.iter().any(|failure| status(failure) == Some(400)) {
+            anyhow!("No swap route for that amount. Try a different amount.")
+        } else {
+            anyhow!("Couldn't reach the swap service. Try again in a moment. ({})", failures[0])
+        }
+    })?;
     let (out, minimum) = check_quote(&found, input, output, amount)?;
 
-    let built: Value = agent()
-        .post(BUILD)
-        .send_json(json!({
-            "quoteResponse": found,
-            "userPublicKey": text(&payer),
-            "wrapAndUnwrapSol": true,
-            "dynamicComputeUnitLimit": true,
-            "prioritizationFeeLamports": { "priorityLevelWithMaxLamports": { "maxLamports": 1_000_000, "priorityLevel": "medium" } },
-        }))
-        .map_err(|error| anyhow!("Couldn't prepare the swap. Try again in a moment. ({error})"))?
-        .into_json()?;
+    let request = json!({
+        "quoteResponse": found,
+        "userPublicKey": text(&payer),
+        "wrapAndUnwrapSol": true,
+        "dynamicComputeUnitLimit": true,
+        "prioritizationFeeLamports": { "priorityLevelWithMaxLamports": { "maxLamports": 1_000_000, "priorityLevel": "medium" } },
+    });
+    let (_, built) = first_answer(builders(quoted_by), |agent, base| Ok(agent.post(&format!("{base}{BUILD}")).send_json(&request)?))
+        .map_err(|failures| anyhow!("Couldn't prepare the swap. Try again in a moment. ({})", failures[0]))?;
     let wire = STANDARD.decode(built["swapTransaction"].as_str().context("The swap service sent no transaction.")?)?;
     let last_valid_height = built["lastValidBlockHeight"].as_u64().context("The swap service sent no expiry.")?;
     let (message, blockhash) = inspect(&wire, &payer)?;
 
     // What the wallet holds now, and what Solana says it would hold after.
-    let mint = address(usdc)?;
-    let token = address(devnet_usdc::TOKEN)?;
-    let usdc_account = devnet_usdc::associated(payer, mint, token, address(devnet_usdc::ASSOCIATED)?)?;
+    let (coin_account, token) = holding(network, payer, coin)?;
     let sol_before = i128::from(network.shown_balance(&payer)?);
-    let usdc_existing = network.account(&usdc_account)?;
-    let usdc_before = i128::from(usdc_existing.as_ref().filter(|a| a.owner == token).map_or(Ok(0), |a| {
-        a.data.get(64..72).map(|b| u64::from_le_bytes(b.try_into().expect("8 bytes"))).context("Unexpected USDC account.")
+    let coin_existing = network.account(&coin_account)?;
+    let coin_before = i128::from(coin_existing.as_ref().filter(|a| a.owner == token).map_or(Ok(0), |a| {
+        a.data.get(64..72).map(|b| u64::from_le_bytes(b.try_into().expect("8 bytes"))).with_context(|| format!("Unexpected {name} account."))
     })?);
     let simulated = network.first(|rpc| {
         rpc.call(
             "simulateTransaction",
             json!([STANDARD.encode(&wire), {
                 "sigVerify": false, "replaceRecentBlockhash": false, "commitment": "confirmed", "encoding": "base64",
-                "accounts": { "encoding": "jsonParsed", "addresses": [text(&payer), text(&usdc_account)] },
+                "accounts": { "encoding": "jsonParsed", "addresses": [text(&payer), text(&coin_account)] },
             }]),
             None,
         )
@@ -151,18 +237,18 @@ pub fn quote(network: &Solana, payer: Pubkey, sol_in: bool, amount: u64) -> Resu
     let wallet = after.first().context("Solana didn't show the swap's result.")?;
     anyhow::ensure!(wallet["owner"] == text(&SYSTEM_PROGRAM), "The swap would hand this wallet to a program. Refused.");
     let sol_after = i128::from(wallet["lamports"].as_u64().context("Solana didn't show the swap's result.")?);
-    let usdc_after = match after.get(1) {
+    let coin_after = match after.get(1) {
         Some(account) if !account.is_null() => {
             let info = &account["data"]["parsed"]["info"];
-            anyhow::ensure!(info["owner"] == text(&payer) && info["mint"] == usdc, "Unexpected USDC account.");
-            anyhow::ensure!(info.get("delegate").is_none_or(Value::is_null), "The swap would let someone else spend this wallet's USDC. Refused.");
-            i128::from(info["tokenAmount"]["amount"].as_str().and_then(|n| n.parse::<u64>().ok()).context("Unexpected USDC account.")?)
+            anyhow::ensure!(info["owner"] == text(&payer) && info["mint"] == mint_text, "Unexpected {name} account.");
+            anyhow::ensure!(info.get("delegate").is_none_or(Value::is_null), "The swap would let someone else spend this wallet's {name}. Refused.");
+            i128::from(info["tokenAmount"]["amount"].as_str().and_then(|n| n.parse::<u64>().ok()).with_context(|| format!("Unexpected {name} account."))?)
         }
         _ => 0,
     };
-    let (sol_change, usdc_change) = (sol_after - sol_before, usdc_after - usdc_before);
+    let (sol_change, coin_change) = (sol_after - sol_before, coin_after - coin_before);
     // The network fee, as Solana's own simulation counts it; the deposit is
-    // a new USDC account's, kept in this wallet's own account.
+    // a new USDC (or USDT) account's, kept in this wallet's own account.
     // Older RPC nodes omit the simulated fee. Price the exact versioned
     // message instead of assuming a base fee and ignoring priority fees.
     let fee = match value["fee"].as_u64() {
@@ -175,13 +261,13 @@ pub fn quote(network: &Solana, payer: Pubkey, sol_in: bool, amount: u64) -> Resu
     };
     let fee = i128::from(fee);
     anyhow::ensure!(fee <= MAX_FEES, "The swap fee is too high. Refused.");
-    let deposit = if sol_in && usdc_existing.is_none() { i128::from(network.rent(165)?) } else { 0 };
+    let deposit = if sol_in && coin_existing.is_none() { i128::from(network.rent(165)?) } else { 0 };
     let amount = i128::from(amount);
     if sol_in {
-        anyhow::ensure!(usdc_change >= i128::from(minimum), "The swap would give less USDC than quoted. Refused.");
+        anyhow::ensure!(coin_change >= i128::from(minimum), "The swap would give less {name} than quoted. Refused.");
         anyhow::ensure!(-sol_change >= amount && -sol_change <= amount + deposit + fee, "The swap would take more SOL than shown. Refused.");
     } else {
-        anyhow::ensure!(-usdc_change == amount, "The swap would take a different amount of USDC. Refused.");
+        anyhow::ensure!(-coin_change == amount, "The swap would take a different amount of {name}. Refused.");
         anyhow::ensure!(sol_change + fee >= i128::from(minimum), "The swap would give less SOL than quoted. Refused.");
     }
     Ok(Swap {
@@ -234,14 +320,51 @@ mod tests {
         assert!(inspect(&two, &key.pubkey()).is_err());
     }
 
-    /// Quotes and simulates a real swap of 0.01 SOL for a wallet named in
-    /// ORIEN_SOL_WALLET; signs and sends nothing.
+    #[test]
+    fn each_coin_is_its_own_mint() {
+        let network = Solana::mainnet();
+        assert_eq!(Coin::Usdc.mint(&network), MAINNET_USDC);
+        assert_eq!(Coin::Usdt.mint(&network), devnet_usdc::MAINNET_USDT);
+        assert_eq!((Coin::Usdc.name(), Coin::Usdt.name()), ("USDC", "USDT"));
+        let owner = Keypair::from_secret(&[7; 32]).pubkey();
+        assert_ne!(holding(&network, owner, Coin::Usdc).unwrap().0, holding(&network, owner, Coin::Usdt).unwrap().0);
+    }
+
+    #[test]
+    fn jupiter_falls_back_to_its_main_address() {
+        let refused = |code| Err(ureq::Error::Status(code, ureq::Response::new(code, "Refused", "").unwrap()).into());
+        let asked = std::cell::RefCell::new(Vec::new());
+        // The retiring address is busy: the main one answers.
+        let found = first_answer(SERVICES, |_, base| {
+            asked.borrow_mut().push(base.to_owned());
+            if base == MAIN { Ok(ureq::Response::new(200, "OK", "{\"a\":1}")?) } else { refused(429) }
+        });
+        assert_eq!(found.unwrap(), (MAIN, json!({"a": 1})));
+        assert_eq!(*asked.borrow(), [SERVICES[0], MAIN]);
+        // The main address is asked once more when it's busy, then given up.
+        asked.borrow_mut().clear();
+        let failures = first_answer(SERVICES, |_, base| {
+            asked.borrow_mut().push(base.to_owned());
+            if base == MAIN { refused(429) } else { refused(400) }
+        })
+        .unwrap_err();
+        assert_eq!(*asked.borrow(), [SERVICES[0], MAIN, MAIN]);
+        assert_eq!(failures.iter().map(status).collect::<Vec<_>>(), [Some(429), Some(400)]);
+        // A swap is built where it was quoted, then elsewhere.
+        assert_eq!(builders(MAIN).collect::<Vec<_>>(), [MAIN, SERVICES[0]]);
+        assert_eq!(builders(SERVICES[0]).collect::<Vec<_>>(), SERVICES);
+    }
+
+    /// Quotes and simulates real swaps of 0.01 SOL for USDC and for USDT, for
+    /// a wallet named in ORIEN_SOL_WALLET; signs and sends nothing.
     #[test]
     #[ignore]
     fn simulates_a_real_swap() {
         let Ok(owner) = std::env::var("ORIEN_SOL_WALLET") else { return };
         let network = Solana::mainnet();
-        let swap = quote(&network, address(&owner).unwrap(), true, 10_000_000).unwrap();
-        eprintln!("0.01 SOL -> {} USDC units (at least {}), fee {} lamports, deposit {}", swap.output, swap.minimum, swap.fee, swap.account_deposit);
+        for coin in [Coin::Usdc, Coin::Usdt] {
+            let swap = quote(&network, address(&owner).unwrap(), true, coin, 10_000_000).unwrap();
+            eprintln!("0.01 SOL -> {} {} units (at least {}), fee {} lamports, deposit {}", swap.output, coin.name(), swap.minimum, swap.fee, swap.account_deposit);
+        }
     }
 }

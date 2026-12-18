@@ -1212,5 +1212,13 @@
   "You can only shout your own messages.": "你只能用自己的訊息喊話。",
   "That message is gone.": "那則訊息已經不在了。",
   "Shout isn't open on Orien Network yet.": "Orien Network 上的喊話尚未開放。",
-  "Shouted in the group chat": "在群組聊天中喊話"
+  "Shouted in the group chat": "在群組聊天中喊話",
+  "Jupiter fee": "Jupiter 手續費",
+  "Orien fee": "Orien 手續費",
+  "None": "無",
+  "{0} account deposit": "{0} 帳戶押金",
+  "No {0} to swap.": "沒有可兌換的 {0}。",
+  "Stablecoin": "穩定幣",
+  "{0} in this wallet": "此錢包有 {0}",
+  "Swap to SOL →": "兌換為 SOL →"
 }

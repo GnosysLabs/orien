@@ -1212,5 +1212,13 @@
   "You can only shout your own messages.": "Bạn chỉ có thể phát loa tin nhắn của chính mình.",
   "That message is gone.": "Tin nhắn đó không còn nữa.",
   "Shout isn't open on Orien Network yet.": "Loa chưa mở trên Orien Network.",
-  "Shouted in the group chat": "Phát loa trong nhóm trò chuyện"
+  "Shouted in the group chat": "Phát loa trong nhóm trò chuyện",
+  "Jupiter fee": "Phí Jupiter",
+  "Orien fee": "Phí Orien",
+  "None": "Không có",
+  "{0} account deposit": "Tiền ký quỹ tài khoản {0}",
+  "No {0} to swap.": "Không có {0} để hoán đổi.",
+  "Stablecoin": "Stablecoin",
+  "{0} in this wallet": "{0} trong ví này",
+  "Swap to SOL →": "Hoán đổi sang SOL →"
 }

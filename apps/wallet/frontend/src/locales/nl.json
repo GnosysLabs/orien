@@ -1212,5 +1212,13 @@
   "You can only shout your own messages.": "Je kunt alleen je eigen berichten door de megafoon roepen.",
   "That message is gone.": "Dat bericht bestaat niet meer.",
   "Shout isn't open on Orien Network yet.": "De megafoon is nog niet open op Orien Network.",
-  "Shouted in the group chat": "Megafoon in de groepschat"
+  "Shouted in the group chat": "Megafoon in de groepschat",
+  "Jupiter fee": "Jupiter-kosten",
+  "Orien fee": "Orien-kosten",
+  "None": "Geen",
+  "{0} account deposit": "Borg voor {0}-rekening",
+  "No {0} to swap.": "Geen {0} om om te wisselen.",
+  "Stablecoin": "Stablecoin",
+  "{0} in this wallet": "{0} in deze wallet",
+  "Swap to SOL →": "Ruilen naar SOL →"
 }

@@ -65,6 +65,9 @@ export function recipientProfile(value: RecipientProfile | string | undefined) {
 }
 
 export type SolanaUnit = 'SOL' | 'USDC';
+/** The stablecoins that swap with SOL; SOL is always the other side. */
+export type SwapCoin = 'USDC' | 'USDT';
+export type SwapUnit = 'SOL' | SwapCoin;
 export interface TransferQuote {
   id: number;
   recipient: string;
@@ -76,7 +79,7 @@ export interface TransferQuote {
 }
 export interface TransferReceipt {
   time?: number;
-  asset?: SolanaUnit | 'USDT';
+  asset?: SwapUnit;
   amount: string;
   recipient: string;
   signature: string;
@@ -89,11 +92,15 @@ export interface SwapQuote {
   minimum: string;
   fee: string;
   deposit: string;
+  /** The stablecoin on the other side of SOL, whose account the deposit opens. */
+  token: SwapCoin;
 }
 
+// `asset` is what you pay. Paying SOL, `to` names the stablecoin; paying a
+// stablecoin, `to` is SOL (or left out).
 export interface Swaps {
-  max(owner: string, asset: SolanaUnit): Promise<string>;
-  quote(owner: string, asset: SolanaUnit, amount: string): Promise<SwapQuote>;
+  max(owner: string, asset: SwapUnit, to?: SwapUnit): Promise<string>;
+  quote(owner: string, asset: SwapUnit, amount: string, to?: SwapUnit): Promise<SwapQuote>;
   approve(owner: string, id: number): Promise<TransferReceipt>;
   status(owner: string): Promise<TransferReceipt | null>;
 }

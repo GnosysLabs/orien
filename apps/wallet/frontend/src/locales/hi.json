@@ -1212,5 +1212,13 @@
   "You can only shout your own messages.": "आप सिर्फ़ अपने संदेशों का ऐलान कर सकते हैं।",
   "That message is gone.": "वह संदेश अब नहीं है।",
   "Shout isn't open on Orien Network yet.": "Orien Network पर ऐलान अभी शुरू नहीं हुआ है।",
-  "Shouted in the group chat": "ग्रुप चैट में ऐलान किया"
+  "Shouted in the group chat": "ग्रुप चैट में ऐलान किया",
+  "Jupiter fee": "Jupiter शुल्क",
+  "Orien fee": "Orien शुल्क",
+  "None": "कोई नहीं",
+  "{0} account deposit": "{0} खाता जमा",
+  "No {0} to swap.": "स्वैप करने के लिए कोई {0} नहीं है।",
+  "Stablecoin": "स्टेबलकॉइन",
+  "{0} in this wallet": "इस वॉलेट में {0}",
+  "Swap to SOL →": "SOL में स्वैप करें →"
 }

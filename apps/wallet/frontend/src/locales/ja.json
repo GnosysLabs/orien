@@ -1212,5 +1212,13 @@
   "You can only shout your own messages.": "シャウトできるのは自分のメッセージだけです。",
   "That message is gone.": "そのメッセージはもうありません。",
   "Shout isn't open on Orien Network yet.": "シャウトは Orien Network でまだ始まっていません。",
-  "Shouted in the group chat": "グループチャットでシャウト"
+  "Shouted in the group chat": "グループチャットでシャウト",
+  "Jupiter fee": "Jupiter 手数料",
+  "Orien fee": "Orien 手数料",
+  "None": "なし",
+  "{0} account deposit": "{0} アカウントのデポジット",
+  "No {0} to swap.": "交換する {0} がありません。",
+  "Stablecoin": "ステーブルコイン",
+  "{0} in this wallet": "このウォレットに {0}",
+  "Swap to SOL →": "SOL にスワップ →"
 }

@@ -1212,5 +1212,13 @@
   "You can only shout your own messages.": "내 메시지만 확성기로 보낼 수 있어요.",
   "That message is gone.": "그 메시지는 더 이상 없어요.",
   "Shout isn't open on Orien Network yet.": "확성기는 아직 Orien Network에서 열리지 않았어요.",
-  "Shouted in the group chat": "그룹 채팅에서 확성기 사용"
+  "Shouted in the group chat": "그룹 채팅에서 확성기 사용",
+  "Jupiter fee": "Jupiter 수수료",
+  "Orien fee": "Orien 수수료",
+  "None": "없음",
+  "{0} account deposit": "{0} 계정 예치금",
+  "No {0} to swap.": "스왑할 {0}가 없습니다.",
+  "Stablecoin": "스테이블코인",
+  "{0} in this wallet": "이 지갑에 {0} 보유",
+  "Swap to SOL →": "SOL로 스왑 →"
 }

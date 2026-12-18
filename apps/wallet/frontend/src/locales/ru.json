@@ -1212,5 +1212,13 @@
   "You can only shout your own messages.": "В рупор можно отправлять только свои сообщения.",
   "That message is gone.": "Этого сообщения больше нет.",
   "Shout isn't open on Orien Network yet.": "Рупор в Orien Network пока не открыт.",
-  "Shouted in the group chat": "Рупор в общем чате"
+  "Shouted in the group chat": "Рупор в общем чате",
+  "Jupiter fee": "Комиссия Jupiter",
+  "Orien fee": "Комиссия Orien",
+  "None": "Нет",
+  "{0} account deposit": "Депозит за счёт {0}",
+  "No {0} to swap.": "Нет {0} для обмена.",
+  "Stablecoin": "Стейблкоин",
+  "{0} in this wallet": "{0} в этом кошельке",
+  "Swap to SOL →": "Обменять на SOL →"
 }

@@ -5,6 +5,7 @@ import { sampleExchange } from './exchange.ts';
 import { sampleMiner } from './miner.ts';
 import { sampleExplorer } from './explorer.ts';
 import { samplePayments } from './payments.ts';
+import { sampleSolana } from './solana.ts';
 import { sampleManager, sampleSettings } from './settings.ts';
 import type { ActivityEntry, Snapshot, WalletSource } from '../services/wallet.ts';
 
@@ -106,6 +107,7 @@ export function sampleSource(scenario: Scenario, photos: string[] = []): WalletS
     };
   });
   const selected = () => accounts[wallets.indexOf(active)]!;
+  const solana = sampleSolana(accounts, selected);
   const messages = sampleMessenger();
   const community = sampleCommunity(messages.sharePost, photos,
     scenario === 'Empty wallet' ? 'guest' : scenario === 'Catching up' ? 'unverified' : 'verified');
@@ -115,7 +117,8 @@ export function sampleSource(scenario: Scenario, photos: string[] = []): WalletS
   return {
     controls: {
       miner: sampleMiner(() => active.address, scenario === 'Empty wallet', scenario === 'Catching up' || scenario === 'Validators offline'),
-      payments: samplePayments(accounts, selected, scenario === 'Pending payment', scenario === 'Interrupted send'),
+      payments: { ...samplePayments(accounts, selected, scenario === 'Pending payment', scenario === 'Interrupted send'), transfers: solana.transfers },
+      portfolio: solana.portfolio,
       explore: sampleExplorer(),
       exchanges: {
         async list() {
