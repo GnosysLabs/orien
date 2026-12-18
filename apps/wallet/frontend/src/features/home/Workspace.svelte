@@ -9,6 +9,7 @@
   import { provideWalletSettings } from '../settings/navigation.ts';
   import Telescope from '@lucide/svelte/icons/telescope';
   import Bell from '@lucide/svelte/icons/bell';
+  import BookUser from '@lucide/svelte/icons/book-user';
   import PanelLeft from '@lucide/svelte/icons/panel-left';
   import type { Asset, Snapshot, Unit, WalletControls } from '../../services/wallet.ts';
   import { display } from '../../preferences.svelte.ts';
@@ -606,6 +607,10 @@
     {#if phone}
       <button class="icon explorer" disabled={sending} title={t('Explorer')} aria-label={t('Explorer')}
         onclick={() => open('Explorer')}><Telescope size={17}/></button>
+    {:else}
+      <!-- Contacts is a side panel of the wallet, so it opens from here, not the sidebar. -->
+      <button class="icon contacts" disabled={sending} title={t('Contacts')} aria-label={t('Contacts')}
+        aria-pressed={shown === 'Contacts'} onclick={() => shown === 'Contacts' ? closeInspector() : open('Contacts')}><BookUser size={16}/></button>
     {/if}
     {#if controls?.community && viewer}
       {#key viewer}
@@ -663,7 +668,7 @@
 </div>
 
 <style>
-  header .explorer { flex: none; }
+  header :is(.explorer, .contacts) { flex: none; }
   .portfolio { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px;
     padding: 0 9px; border-radius: 10px; color: var(--ink); font-size: 13px; font-weight: 540; }
   .portfolio:hover { background: var(--stroke); }
@@ -681,7 +686,7 @@
   .slim { --left: 60px; }
   .slim .rail { grid-row-start: 2; }
   .slim header { grid-column-start: 1; padding-left: var(--left); --tab-leading-inset: 0px; }
-  .slim header > .icon:not(.explorer) {
+  .slim header > .icon:not(.explorer, .contacts) {
     position: absolute; left: calc(var(--left) / 2); transform: translateX(-50%);
   }
   .details { --right: 344px; }

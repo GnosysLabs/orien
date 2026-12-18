@@ -1,6 +1,5 @@
 <script lang="ts">
   import Dashboard from '@lucide/svelte/icons/layout-dashboard';
-  import BookUser from '@lucide/svelte/icons/book-user';
   import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
   import Wallet from '@lucide/svelte/icons/wallet';
   import Pickaxe from '@lucide/svelte/icons/pickaxe';
@@ -54,7 +53,7 @@
     if (focus) trigger?.focus({ preventScroll: true });
   }
   const groups = [
-    { title: null, links: [['Wallet', Wallet], ['Nexus', Dashboard], ['Contacts', BookUser], ['Exchange', ArrowLeftRight]] },
+    { title: null, links: [['Wallet', Wallet], ['Nexus', Dashboard], ['Exchange', ArrowLeftRight]] },
     { title: 'Network', links: [['Mining', Pickaxe], ['Staking', ShieldUser], ['Explorer', Telescope]] },
     { title: 'Social', links: [['Messages', Message], ['Community', Users], ['Orienverse', Planet], ['Apps', Blocks]] },
   ] as const;
