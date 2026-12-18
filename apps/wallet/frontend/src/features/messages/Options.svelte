@@ -156,7 +156,7 @@
   </div>
 {:else}
 {#snippet corner()}<div class="bar"><button class="icon" disabled={busy} aria-label={t('Close')} onclick={close}><X size={16}/></button></div>{/snippet}
-<Modal title={heading} subtitle={detail} {close} {busy} bare={envelope} size={envelope || panel.kind === 'wheel' ? 'xl' : 'md'} label={t(envelope ? 'Red envelope' : 'Messages')} header={envelope ? corner : undefined} bind:frame={frame}>
+<Modal title={heading} subtitle={detail} {close} {busy} bare={envelope} size={panel.kind === 'wheel' ? 'xl' : 'md'} label={t(envelope ? 'Red envelope' : 'Messages')} header={envelope ? corner : undefined} bind:frame={frame}>
   <div class="content" class:envelope>
     {#if busy && !envelope}<small role="status">{t('Loading…')}</small>{/if}
     {#if issue && !envelope}<p class="alert" role="alert">{issue}</p>{/if}
@@ -274,13 +274,12 @@
   }
   @keyframes reveal { from { opacity: 0; } }
   .content { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
-  .content.envelope { display: block; padding: 0; }
-  .bar { position: absolute; top: 10px; right: 12px; z-index: 1; }
-  /* On phones the close button sits on the envelope's band: on a skin's
-     paper, which can be light, it gets a soft dark disc to stay seen. */
-  @media (max-width: 640px) {
-    :global(.frame:has(.env-skin)) .bar :global(button.icon) { background: #0000002e; color: #fff; border-radius: 50%; }
-  }
+  .content.envelope { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; padding: 0; gap: 0; }
+  /* The close button sits on the envelope's top: a soft dark disc keeps it
+     seen on the red and on a skin's paper, which can be light. */
+  .bar { position: absolute; top: 12px; right: 12px; z-index: 3; }
+  .bar .icon { width: 30px; height: 30px; min-height: 30px; border-radius: 50%; color: #fff3d6; background: #0000003a; }
+  .bar .icon:enabled:hover { color: #fff; background: #00000066; }
   .thumbnail { height: 58px; width: 58px; border-radius: 10px; overflow: hidden; }
   .content :global(.line), .content :global(.person) { display: flex; align-items: center; gap: 8px; }
   .content :global(.line) { flex-wrap: wrap; }

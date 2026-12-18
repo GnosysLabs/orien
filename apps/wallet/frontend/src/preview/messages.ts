@@ -243,6 +243,12 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     claims: [], state: 'open', expires: now + 86400, sender: people[4]!, skin: people[4]!.look!.envelope };
   direct(gift.sender, [{ ...message(gift.sender, 168, 'Red envelope'), kind: 'envelope', envelope: gift }]);
   const envelopes: Envelope[] = [gift, ...shared];
+  // A group chat envelope that ten people have already emptied.
+  const split = ['430000000', '630000000', '1280000000', '400000000', '1710000000', '1610000000', '1770000000', '110000000', '830000000', '1230000000'];
+  const emptied: Envelope = { id: ++next, orn: '10000000000', shares: 10, yours: false, left: 0, state: 'done', expires: now + 36000, sender: people[5]!,
+    claims: ['sol_rider', 'kai', 'nor', 'chris', 'minerva', 'lin', 'austin', 'abc', 'zed', 'tova'].map((name, i) => ({ id: 60 + i, name, orn: split[i]!, luckiest: i === 6 })) };
+  envelopes.push(emptied);
+  room.messages.push({ ...message(people[5]!, 1, 'Red envelope'), kind: 'envelope', envelope: emptied });
   // As `me/wheel?unit=rays` answers: Rays prizes, added to your Rays at once.
   const wheel: Wheel = { unit: 'rays', active: true, signed_in: true,
     prizes: [[20, 500], [30, 300], [50, 130], [100, 50], [250, 15], [1000, 5]].map(([rays, chance]) => ({ rays: rays!, chance: chance! })),
