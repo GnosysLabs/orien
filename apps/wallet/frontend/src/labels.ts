@@ -929,6 +929,22 @@ export const labels = [
   'Paid when the week ends',
   '{0} validators',
   '1 validator',
+  // Shouts in the group chat, and the Market's own words for one that can't start.
+  'Shout',
+  'End shout',
+  'End this shout?',
+  'Shout this message?',
+  'It glows on top of the group chat for {0} minutes.',
+  'Your message glows on top of the group chat for {0} minutes',
+  'Someone is shouting right now. Free again in {0}',
+  'You need {0} more Rays to shout',
+  'Someone else’s shout started just before yours. Your message went out as usual, and no Rays were taken.',
+  'Someone is shouting right now. Try again when it ends.',
+  'You need more settled Rays to shout.',
+  'You can only shout your own messages.',
+  'That message is gone.',
+  "Shout isn't open on Orien Network yet.",
+  'Shouted in the group chat',
 ] as const;
 
 // Product and theme names retain their spelling across languages.

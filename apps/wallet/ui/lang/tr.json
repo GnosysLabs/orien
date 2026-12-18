@@ -2849,6 +2849,22 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "Bu saatki {1} madenci raporunun {0} tanesinde bağlantı başarısız"
+    ],
+    [
+      "^Shout · (\\d+) Rays$",
+      "Megafon · {0} Rays"
+    ],
+    [
+      "^Your message glows on top of the group chat for (\\d+) minutes?$",
+      "Mesajın {0} dakika boyunca grup sohbetinin en üstünde parlar"
+    ],
+    [
+      "^Someone is shouting right now\\. Free again in (\\d+:\\d{2})$",
+      "Şu anda biri megafonu kullanıyor. {0} sonra boşalır"
+    ],
+    [
+      "^You need ([\\d.]+) more Rays? to shout$",
+      "Megafon için {0} Rays daha gerekiyor"
     ]
   ],
   "_guides": {
@@ -3922,5 +3938,21 @@
   "unfollowed": "takipten çıktı",
   "account suspended": "hesap askıya alındı",
   "Limits": "Sınırlar",
-  "New Rays are ready 3 days after you earn them.": "Yeni Rays, kazandıktan 3 gün sonra kullanılabilir olur."
+  "New Rays are ready 3 days after you earn them.": "Yeni Rays, kazandıktan 3 gün sonra kullanılabilir olur.",
+  "Shout": "Megafon",
+  "Shout · Free": "Megafon · Ücretsiz",
+  "Free": "Ücretsiz",
+  "End this shout?": "Bu megafon kapatılsın mı?",
+  "End": "Kapat",
+  "Keep": "Kalsın",
+  "End shout": "Megafonu kapat",
+  "Cancel shout": "Megafonu iptal et",
+  "Tap again to shout": "Megafon için tekrar dokun",
+  "Shout to everyone": "Herkese seslen",
+  "You can't shout right now.": "Şu anda megafonu kullanamazsın.",
+  "Someone is shouting right now. Try again when it ends.": "Şu anda biri megafonu kullanıyor. Bitince tekrar dene.",
+  "You need more settled Rays to shout.": "Megafon için daha fazla kullanılabilir Rays gerekiyor.",
+  "You can only shout your own messages.": "Megafonu yalnızca kendi mesajların için kullanabilirsin.",
+  "That message is gone.": "Bu mesaj artık yok.",
+  "Shout isn't open on Orien Network yet.": "Megafon Orien Network'te henüz açık değil."
 }

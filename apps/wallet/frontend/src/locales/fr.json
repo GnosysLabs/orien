@@ -1119,5 +1119,20 @@
   "Amber": "Ambre",
   "Orange": "Orange",
   "Rose": "Rose",
-  "Pearl": "Perle"
+  "Pearl": "Perle",
+  "Shout": "Cri",
+  "End shout": "Arrêter le cri",
+  "End this shout?": "Arrêter ce cri ?",
+  "Shout this message?": "Crier ce message ?",
+  "It glows on top of the group chat for {0} minutes.": "Il brille en haut du chat de groupe pendant {0} minutes.",
+  "Your message glows on top of the group chat for {0} minutes": "Ton message brille en haut du chat de groupe pendant {0} minutes",
+  "Someone is shouting right now. Free again in {0}": "Quelqu’un crie en ce moment. De nouveau libre dans {0}",
+  "You need {0} more Rays to shout": "Il te manque {0} Rays pour crier",
+  "Someone else’s shout started just before yours. Your message went out as usual, and no Rays were taken.": "Un autre cri a commencé juste avant le tien. Ton message est parti normalement, sans dépenser de Rays.",
+  "Someone is shouting right now. Try again when it ends.": "Quelqu’un crie en ce moment. Réessaie quand ce sera fini.",
+  "You need more settled Rays to shout.": "Il te faut plus de Rays disponibles pour crier.",
+  "You can only shout your own messages.": "Tu ne peux crier que tes propres messages.",
+  "That message is gone.": "Ce message n’existe plus.",
+  "Shout isn't open on Orien Network yet.": "Les cris ne sont pas encore ouverts sur Orien Network.",
+  "Shouted in the group chat": "Cri dans le chat de groupe"
 }

@@ -7,16 +7,19 @@
   import Check from '@lucide/svelte/icons/check';
   import Ban from '@lucide/svelte/icons/ban';
   import Unban from '@lucide/svelte/icons/user-check';
+  import Megaphone from '@lucide/svelte/icons/megaphone';
   import { display } from '../../preferences.svelte.ts';
   import type { Message } from '../../services/messages.ts';
   import ReactionPicker from './ReactionPicker.svelte';
 
   let { message, own, room, group, moderator, admin, allowed, sending, busy, quick,
-    edit, reply, react, remove, report, ban }: {
+    edit, reply, react, remove, report, ban, shout, shoutLabel = '' }: {
     message: Message; own: boolean; room: boolean; group: boolean; moderator: boolean; admin: boolean;
     allowed: boolean; sending: boolean; busy: boolean; quick?: string[];
     edit: () => void; reply: () => void; react: (emoji: string) => void; remove: () => void;
     report: () => void; ban: (id: number, on: boolean) => void;
+    /** Shout this message of yours in the group chat ("Shout · 50 Rays"). */
+    shout?: () => void; shoutLabel?: string;
   } = $props();
   const { t } = display();
   const person = $derived(message.author);
@@ -65,6 +68,9 @@
   {#if room && !own}
     <button title={t('Report')} aria-label={t('Report')} onclick={report}><Flag size={16}/></button>
   {/if}
+  {#if allowed && room && own && shout}
+    <button class="shout" title={shoutLabel} aria-label={shoutLabel} disabled={busy || sending} onclick={shout}><Megaphone size={16}/></button>
+  {/if}
   {#if allowed && editable}
     <button title={t('Edit')} aria-label={t('Edit')} disabled={sending || busy} onclick={edit}><Pencil size={16}/></button>
   {/if}
@@ -106,6 +112,11 @@
   .tools > button :global(svg) { stroke-width: 2; }
   .tools > button:is(:focus-visible, [aria-expanded=true], [data-armed]) { background: var(--selected); color: var(--ink); }
   .tools > button.danger, .tools > button.danger:is(:enabled:hover, [data-armed], :focus-visible) { color: var(--danger, #ff7b72); }
+  /* Shout: in the warm gold of Rays. */
+  .tools > button.shout, .tools > button.shout:is(:enabled:hover, :focus-visible) { color: #edc07a; }
+  :global(.orien:is([data-theme="sakura"], [data-theme="riviera"], [data-theme="groove"], [data-theme="citrus"], [data-theme="drift"])) .tools > button.shout {
+    color: #864d06;
+  }
   @media (hover: none) {
     .tools, .tools.direct, .tools.direct.own { top: -44px; left: 0; right: auto; gap: 4px; padding: 4px; }
     .tools.own, .tools.direct.own { left: auto; right: 0; }

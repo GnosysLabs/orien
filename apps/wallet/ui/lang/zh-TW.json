@@ -2849,6 +2849,22 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "本小時 {1} 份礦工報告中有 {0} 份連線失敗"
+    ],
+    [
+      "^Shout · (\\d+) Rays$",
+      "喊話 · {0} Rays"
+    ],
+    [
+      "^Your message glows on top of the group chat for (\\d+) minutes?$",
+      "你的訊息會在群組聊天頂部發光 {0} 分鐘"
+    ],
+    [
+      "^Someone is shouting right now\\. Free again in (\\d+:\\d{2})$",
+      "有人正在喊話，{0} 後可再喊"
+    ],
+    [
+      "^You need ([\\d.]+) more Rays? to shout$",
+      "還差 {0} Rays 才能喊話"
     ]
   ],
   "_guides": {
@@ -3922,5 +3938,21 @@
   "unfollowed": "已取消追蹤",
   "account suspended": "帳號已停用",
   "Limits": "上限",
-  "New Rays are ready 3 days after you earn them.": "新獲得的 Rays 需等 3 天才能使用。"
+  "New Rays are ready 3 days after you earn them.": "新獲得的 Rays 需等 3 天才能使用。",
+  "Shout": "喊話",
+  "Shout · Free": "喊話 · 免費",
+  "Free": "免費",
+  "End this shout?": "結束這則喊話？",
+  "End": "結束",
+  "Keep": "保留",
+  "End shout": "結束喊話",
+  "Cancel shout": "取消喊話",
+  "Tap again to shout": "再點一次即可喊話",
+  "Shout to everyone": "向所有人喊話",
+  "You can't shout right now.": "你現在無法喊話。",
+  "Someone is shouting right now. Try again when it ends.": "有人正在喊話，結束後再試。",
+  "You need more settled Rays to shout.": "喊話需要更多可用的 Rays。",
+  "You can only shout your own messages.": "只能喊話你自己的訊息。",
+  "That message is gone.": "那則訊息已不存在。",
+  "Shout isn't open on Orien Network yet.": "Orien Network 尚未開放喊話。"
 }

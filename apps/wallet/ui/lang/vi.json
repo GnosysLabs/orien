@@ -2849,6 +2849,22 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "Kết nối thất bại trong {0} trên {1} báo cáo của thợ đào giờ này"
+    ],
+    [
+      "^Shout · (\\d+) Rays$",
+      "Loa · {0} Rays"
+    ],
+    [
+      "^Your message glows on top of the group chat for (\\d+) minutes?$",
+      "Tin nhắn của bạn sáng lên ở đầu nhóm trò chuyện trong {0} phút"
+    ],
+    [
+      "^Someone is shouting right now\\. Free again in (\\d+:\\d{2})$",
+      "Có người đang dùng loa. Trống lại sau {0}"
+    ],
+    [
+      "^You need ([\\d.]+) more Rays? to shout$",
+      "Bạn cần thêm {0} Rays để dùng loa"
     ]
   ],
   "_guides": {
@@ -3922,5 +3938,21 @@
   "unfollowed": "đã bỏ theo dõi",
   "account suspended": "tài khoản bị tạm khóa",
   "Limits": "Giới hạn",
-  "New Rays are ready 3 days after you earn them.": "Rays mới sẽ sẵn sàng 3 ngày sau khi bạn nhận."
+  "New Rays are ready 3 days after you earn them.": "Rays mới sẽ sẵn sàng 3 ngày sau khi bạn nhận.",
+  "Shout": "Loa",
+  "Shout · Free": "Loa · Miễn phí",
+  "Free": "Miễn phí",
+  "End this shout?": "Tắt loa này?",
+  "End": "Tắt",
+  "Keep": "Giữ",
+  "End shout": "Tắt loa",
+  "Cancel shout": "Hủy loa",
+  "Tap again to shout": "Chạm lần nữa để phát loa",
+  "Shout to everyone": "Gọi to cho mọi người",
+  "You can't shout right now.": "Hiện bạn chưa thể dùng loa.",
+  "Someone is shouting right now. Try again when it ends.": "Có người đang dùng loa. Hãy thử lại khi họ xong.",
+  "You need more settled Rays to shout.": "Bạn cần thêm Rays sẵn sàng để dùng loa.",
+  "You can only shout your own messages.": "Bạn chỉ có thể phát loa tin nhắn của chính mình.",
+  "That message is gone.": "Tin nhắn đó không còn nữa.",
+  "Shout isn't open on Orien Network yet.": "Loa chưa mở trên Orien Network."
 }

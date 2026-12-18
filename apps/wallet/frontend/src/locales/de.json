@@ -1119,5 +1119,20 @@
   "Amber": "Bernstein",
   "Orange": "Orange",
   "Rose": "Rosa",
-  "Pearl": "Perlmutt"
+  "Pearl": "Perlmutt",
+  "Shout": "Ausruf",
+  "End shout": "Ausruf beenden",
+  "End this shout?": "Diesen Ausruf beenden?",
+  "Shout this message?": "Diese Nachricht ausrufen?",
+  "It glows on top of the group chat for {0} minutes.": "Sie leuchtet {0} Minuten lang oben im Gruppenchat.",
+  "Your message glows on top of the group chat for {0} minutes": "Deine Nachricht leuchtet {0} Minuten lang oben im Gruppenchat",
+  "Someone is shouting right now. Free again in {0}": "Gerade ruft jemand aus. Wieder frei in {0}",
+  "You need {0} more Rays to shout": "Dir fehlen {0} Rays für einen Ausruf",
+  "Someone else’s shout started just before yours. Your message went out as usual, and no Rays were taken.": "Ein anderer Ausruf hat kurz vor deinem begonnen. Deine Nachricht ging normal raus, und es wurden keine Rays abgezogen.",
+  "Someone is shouting right now. Try again when it ends.": "Gerade ruft jemand aus. Versuch es wieder, wenn der Ausruf vorbei ist.",
+  "You need more settled Rays to shout.": "Für einen Ausruf brauchst du mehr verfügbare Rays.",
+  "You can only shout your own messages.": "Du kannst nur deine eigenen Nachrichten ausrufen.",
+  "That message is gone.": "Diese Nachricht gibt es nicht mehr.",
+  "Shout isn't open on Orien Network yet.": "Ausrufe sind auf Orien Network noch nicht geöffnet.",
+  "Shouted in the group chat": "Im Gruppenchat ausgerufen"
 }

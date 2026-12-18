@@ -1119,5 +1119,20 @@
   "Amber": "अंबर",
   "Orange": "नारंगी",
   "Rose": "गुलाबी",
-  "Pearl": "मोती"
+  "Pearl": "मोती",
+  "Shout": "शाउट",
+  "End shout": "शाउट खत्म करें",
+  "End this shout?": "यह शाउट खत्म करें?",
+  "Shout this message?": "यह संदेश शाउट करें?",
+  "It glows on top of the group chat for {0} minutes.": "यह {0} मिनट तक ग्रुप चैट में सबसे ऊपर चमकता है।",
+  "Your message glows on top of the group chat for {0} minutes": "आपका संदेश {0} मिनट तक ग्रुप चैट में सबसे ऊपर चमकता है",
+  "Someone is shouting right now. Free again in {0}": "अभी कोई और शाउट कर रहा है। {0} में फिर खाली होगा",
+  "You need {0} more Rays to shout": "शाउट करने के लिए {0} और Rays चाहिए",
+  "Someone else’s shout started just before yours. Your message went out as usual, and no Rays were taken.": "किसी और का शाउट आपसे ठीक पहले शुरू हो गया। आपका संदेश सामान्य रूप से गया और कोई Rays नहीं कटे।",
+  "Someone is shouting right now. Try again when it ends.": "अभी कोई और शाउट कर रहा है। उसके खत्म होने पर फिर कोशिश करें।",
+  "You need more settled Rays to shout.": "शाउट करने के लिए और उपलब्ध Rays चाहिए।",
+  "You can only shout your own messages.": "आप सिर्फ़ अपने संदेश शाउट कर सकते हैं।",
+  "That message is gone.": "वह संदेश अब नहीं है।",
+  "Shout isn't open on Orien Network yet.": "Orien Network पर शाउट अभी शुरू नहीं हुआ है।",
+  "Shouted in the group chat": "ग्रुप चैट में शाउट किया"
 }

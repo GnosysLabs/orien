@@ -1119,5 +1119,20 @@
   "Amber": "琥珀色",
   "Orange": "橙色",
   "Rose": "玫瑰色",
-  "Pearl": "珍珠白"
+  "Pearl": "珍珠白",
+  "Shout": "喊话",
+  "End shout": "结束喊话",
+  "End this shout?": "结束这条喊话？",
+  "Shout this message?": "用这条消息喊话？",
+  "It glows on top of the group chat for {0} minutes.": "它会在群聊顶部发光 {0} 分钟。",
+  "Your message glows on top of the group chat for {0} minutes": "你的消息会在群聊顶部发光 {0} 分钟",
+  "Someone is shouting right now. Free again in {0}": "有人正在喊话。{0} 后空出",
+  "You need {0} more Rays to shout": "喊话还差 {0} Rays",
+  "Someone else’s shout started just before yours. Your message went out as usual, and no Rays were taken.": "别人的喊话比你早一步开始。你的消息已照常发出，没有扣除 Rays。",
+  "Someone is shouting right now. Try again when it ends.": "有人正在喊话。等它结束后再试。",
+  "You need more settled Rays to shout.": "喊话需要更多可用的 Rays。",
+  "You can only shout your own messages.": "你只能用自己的消息喊话。",
+  "That message is gone.": "那条消息已经没有了。",
+  "Shout isn't open on Orien Network yet.": "Orien Network 上的喊话还未开放。",
+  "Shouted in the group chat": "在群聊中喊话"
 }

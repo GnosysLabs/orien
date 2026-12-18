@@ -77,6 +77,8 @@ export type Rays = {
   shop?: { id: number; item: string; rays: number; orn?: string | null; at: number; to?: Face | null; from?: Face | null }[];
   /** Adopting and food for an Orien paid with Rays. */
   pets?: { id: number; kind: 'adopt' | 'food' | string; meals: number; rays: number; at: number }[];
+  /** Shouts in the group chat, newest first: their words, and 0 Rays for the free accounts. */
+  shouts?: { id: number; at: number; rays: number; message?: string | { body?: string } | null; ended?: boolean }[];
   gave?: { id: number; rays: number; to: string }[];
 };
 /** Where items are worn: the first seven on you, the last five on your Orien (the AI pet). */

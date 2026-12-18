@@ -2849,6 +2849,22 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "Échecs de connexion dans {0} rapports de mineurs sur {1} cette heure-ci"
+    ],
+    [
+      "^Shout · (\\d+) Rays$",
+      "Mégaphone · {0} Rays"
+    ],
+    [
+      "^Your message glows on top of the group chat for (\\d+) minutes?$",
+      "Votre message brille en haut du chat de groupe pendant {0} minutes"
+    ],
+    [
+      "^Someone is shouting right now\\. Free again in (\\d+:\\d{2})$",
+      "Quelqu'un utilise le mégaphone. Libre dans {0}"
+    ],
+    [
+      "^You need ([\\d.]+) more Rays? to shout$",
+      "Il vous manque {0} Rays pour le mégaphone"
     ]
   ],
   "_guides": {
@@ -3922,5 +3938,21 @@
   "unfollowed": "ne suit plus",
   "account suspended": "compte suspendu",
   "Limits": "Limites",
-  "New Rays are ready 3 days after you earn them.": "Les nouveaux Rays sont disponibles 3 jours après les avoir gagnés."
+  "New Rays are ready 3 days after you earn them.": "Les nouveaux Rays sont disponibles 3 jours après les avoir gagnés.",
+  "Shout": "Mégaphone",
+  "Shout · Free": "Mégaphone · Gratuit",
+  "Free": "Gratuit",
+  "End this shout?": "Couper ce mégaphone ?",
+  "End": "Couper",
+  "Keep": "Garder",
+  "End shout": "Couper le mégaphone",
+  "Cancel shout": "Annuler le mégaphone",
+  "Tap again to shout": "Touchez à nouveau pour le mégaphone",
+  "Shout to everyone": "Criez à tout le monde",
+  "You can't shout right now.": "Vous ne pouvez pas utiliser le mégaphone pour l'instant.",
+  "Someone is shouting right now. Try again when it ends.": "Quelqu'un utilise le mégaphone. Réessayez quand ce sera fini.",
+  "You need more settled Rays to shout.": "Il vous faut plus de Rays disponibles pour le mégaphone.",
+  "You can only shout your own messages.": "Le mégaphone ne marche qu'avec vos propres messages.",
+  "That message is gone.": "Ce message n'existe plus.",
+  "Shout isn't open on Orien Network yet.": "Le mégaphone n'est pas encore ouvert sur Orien Network."
 }

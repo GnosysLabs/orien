@@ -2849,6 +2849,22 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "Fehlgeschlagene Verbindungen in {0} von {1} Mining-Berichten dieser Stunde"
+    ],
+    [
+      "^Shout · (\\d+) Rays$",
+      "Durchsage · {0} Rays"
+    ],
+    [
+      "^Your message glows on top of the group chat for (\\d+) minutes?$",
+      "Deine Nachricht leuchtet {0} Minuten lang oben im Gruppenchat"
+    ],
+    [
+      "^Someone is shouting right now\\. Free again in (\\d+:\\d{2})$",
+      "Gerade läuft eine Durchsage. Wieder frei in {0}"
+    ],
+    [
+      "^You need ([\\d.]+) more Rays? to shout$",
+      "Dir fehlen noch {0} Rays für eine Durchsage"
     ]
   ],
   "_guides": {
@@ -3922,5 +3938,21 @@
   "unfollowed": "entfolgt",
   "account suspended": "Konto gesperrt",
   "Limits": "Grenzen",
-  "New Rays are ready 3 days after you earn them.": "Neue Rays sind 3 Tage, nachdem du sie verdient hast, verfügbar."
+  "New Rays are ready 3 days after you earn them.": "Neue Rays sind 3 Tage, nachdem du sie verdient hast, verfügbar.",
+  "Shout": "Durchsage",
+  "Shout · Free": "Durchsage · Gratis",
+  "Free": "Gratis",
+  "End this shout?": "Diese Durchsage beenden?",
+  "End": "Beenden",
+  "Keep": "Behalten",
+  "End shout": "Durchsage beenden",
+  "Cancel shout": "Durchsage abbrechen",
+  "Tap again to shout": "Für die Durchsage erneut tippen",
+  "Shout to everyone": "Durchsage an alle",
+  "You can't shout right now.": "Du kannst gerade keine Durchsage machen.",
+  "Someone is shouting right now. Try again when it ends.": "Gerade läuft eine Durchsage. Versuch es noch mal, wenn sie vorbei ist.",
+  "You need more settled Rays to shout.": "Für eine Durchsage brauchst du mehr verfügbare Rays.",
+  "You can only shout your own messages.": "Du kannst nur deine eigenen Nachrichten als Durchsage senden.",
+  "That message is gone.": "Diese Nachricht gibt es nicht mehr.",
+  "Shout isn't open on Orien Network yet.": "Durchsagen gibt es auf Orien Network noch nicht."
 }

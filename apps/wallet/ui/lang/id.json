@@ -2849,6 +2849,22 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "Koneksi gagal di {0} dari {1} laporan penambang jam ini"
+    ],
+    [
+      "^Shout · (\\d+) Rays$",
+      "Megafon · {0} Rays"
+    ],
+    [
+      "^Your message glows on top of the group chat for (\\d+) minutes?$",
+      "Pesan Anda bersinar di atas obrolan grup selama {0} menit"
+    ],
+    [
+      "^Someone is shouting right now\\. Free again in (\\d+:\\d{2})$",
+      "Seseorang sedang memakai megafon. Bebas lagi dalam {0}"
+    ],
+    [
+      "^You need ([\\d.]+) more Rays? to shout$",
+      "Anda butuh {0} Rays lagi untuk megafon"
     ]
   ],
   "_guides": {
@@ -3922,5 +3938,21 @@
   "unfollowed": "berhenti mengikuti",
   "account suspended": "akun ditangguhkan",
   "Limits": "Batas",
-  "New Rays are ready 3 days after you earn them.": "Rays baru siap dipakai 3 hari setelah Anda dapatkan."
+  "New Rays are ready 3 days after you earn them.": "Rays baru siap dipakai 3 hari setelah Anda dapatkan.",
+  "Shout": "Megafon",
+  "Shout · Free": "Megafon · Gratis",
+  "Free": "Gratis",
+  "End this shout?": "Matikan megafon ini?",
+  "End": "Matikan",
+  "Keep": "Biarkan",
+  "End shout": "Matikan megafon",
+  "Cancel shout": "Batalkan megafon",
+  "Tap again to shout": "Ketuk lagi untuk megafon",
+  "Shout to everyone": "Serukan ke semua orang",
+  "You can't shout right now.": "Anda belum bisa memakai megafon sekarang.",
+  "Someone is shouting right now. Try again when it ends.": "Seseorang sedang memakai megafon. Coba lagi setelah selesai.",
+  "You need more settled Rays to shout.": "Anda butuh lebih banyak Rays yang siap dipakai untuk megafon.",
+  "You can only shout your own messages.": "Megafon hanya bisa dipakai untuk pesan Anda sendiri.",
+  "That message is gone.": "Pesan itu sudah tidak ada.",
+  "Shout isn't open on Orien Network yet.": "Megafon belum dibuka di Orien Network."
 }

@@ -2849,6 +2849,22 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "この1時間のマイナーのレポート {1} 件中 {0} 件で接続に失敗"
+    ],
+    [
+      "^Shout · (\\d+) Rays$",
+      "シャウト · {0} Rays"
+    ],
+    [
+      "^Your message glows on top of the group chat for (\\d+) minutes?$",
+      "メッセージがグループチャットの一番上で {0} 分間光ります"
+    ],
+    [
+      "^Someone is shouting right now\\. Free again in (\\d+:\\d{2})$",
+      "今ほかの人がシャウト中です。あと {0} で空きます"
+    ],
+    [
+      "^You need ([\\d.]+) more Rays? to shout$",
+      "シャウトにはあと {0} Rays 必要です"
     ]
   ],
   "_guides": {
@@ -3922,5 +3938,21 @@
   "unfollowed": "フォロー解除",
   "account suspended": "アカウント停止",
   "Limits": "上限",
-  "New Rays are ready 3 days after you earn them.": "新しく獲得した Rays は 3 日後に使えるようになります。"
+  "New Rays are ready 3 days after you earn them.": "新しく獲得した Rays は 3 日後に使えるようになります。",
+  "Shout": "シャウト",
+  "Shout · Free": "シャウト · 無料",
+  "Free": "無料",
+  "End this shout?": "このシャウトを終了しますか？",
+  "End": "終了",
+  "Keep": "続ける",
+  "End shout": "シャウトを終了",
+  "Cancel shout": "シャウトをやめる",
+  "Tap again to shout": "もう一度タップするとシャウトします",
+  "Shout to everyone": "全員にシャウト",
+  "You can't shout right now.": "今はシャウトできません。",
+  "Someone is shouting right now. Try again when it ends.": "今ほかの人がシャウト中です。終わってからもう一度お試しください。",
+  "You need more settled Rays to shout.": "シャウトするには使える Rays が足りません。",
+  "You can only shout your own messages.": "シャウトできるのは自分のメッセージだけです。",
+  "That message is gone.": "そのメッセージはもうありません。",
+  "Shout isn't open on Orien Network yet.": "Orien Network ではまだシャウトを利用できません。"
 }
