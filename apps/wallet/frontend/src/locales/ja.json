@@ -1192,5 +1192,15 @@
   "Cool": "クール",
   "For you": "おすすめ",
   "For you": "おすすめ",
-  "Latest": "新着"
+  "Latest": "新着",
+  "Jupiter fee": "Jupiter 手数料",
+  "Orien fee": "Orien 手数料",
+  "None": "なし",
+  "{0} account deposit": "{0} アカウントのデポジット",
+  "No {0} to swap.": "交換する {0} がありません。",
+  "Stablecoin": "ステーブルコイン",
+  "{0} in this wallet": "このウォレットに {0}",
+  "Swap to SOL →": "SOL にスワップ →",
+  "Paid by Jupiter": "Jupiter が負担",
+  "Jupiter can't pay Solana's fee for this swap. Add about 0.004 SOL to this wallet, or swap a larger amount.": "このスワップの Solana 手数料は Jupiter が負担できません。このウォレットに約 0.004 SOL を追加するか、より多い額をスワップしてください。"
 }

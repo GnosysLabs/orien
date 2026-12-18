@@ -1,6 +1,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import Mark from '../../components/Mark.svelte';
   import { display } from '../../preferences.svelte.ts';
+  import { formatAmount } from '../../services/amount.ts';
   import {
     amount, buyProblem, cappedReason, ceilingOf, cheapestAsk, errorText, newBatch, planSummary, shown, sellQuote, takeParts, type BuyPlan,
   } from '../../services/exchange.ts';
@@ -8,14 +10,18 @@
     bestBuy, bookUnit, crosses, effective, fillTotals, money as formatMoney, offerPrice, ornText, plainNumber, rateOf,
     sellPlan, shareOf, solFromTyped, totalSol, typedFromSol, unitsOf, type Money, type Row, type Side,
   } from '../../services/market.ts';
+  import type { SwapCoin } from '../../services/payments.ts';
   import { plain, toUnits } from '../../services/staking.ts';
   import { exchangeFailure } from './copy.ts';
   import type { ExchangeSession } from './session.svelte.ts';
 
-  let { session, orn: ornBalance, sol: solBalance, own, done }: {
+  let { session, orn: ornBalance, sol: solBalance, own, done, coins = [], swap }: {
     session: ExchangeSession; orn: string | null; sol: string | null; own: string | null;
     /** An order was made: its page, or null when several were made at once. */
     done: (ids: string[]) => void;
+    /** The wallet's stablecoins, which a buy short of SOL can swap from. */
+    coins?: readonly { unit: SwapCoin; balance: string | null }[];
+    swap?: (coin: SwapCoin, amount?: string) => void;
   } = $props();
   const d = display();
   const { t, format, settings } = d;
@@ -221,6 +227,8 @@
     priceText = text; picked = { text, sol: row.price };
     ornTyped = plainNumber(row.orn, 9);
   }
+  /** The Buy side, as after a swap into SOL. */
+  export function buy() { choose('buy'); }
   function choose(next: Side) { if (side === next) return; side = next; kind = next === 'buy' ? 'market' : 'limit'; issue = ''; notice = ''; }
   function setKind(next: 'market' | 'limit') { kind = next; issue = ''; notice = ''; }
 
@@ -249,6 +257,26 @@
     }
     return shareOf(ornAmount, buying ? base / priceSol : ornHeld, 1e-4);
   });
+  // A buy short of SOL, or a wallet with next to none, and a stablecoin in the
+  // wallet: one line offers to swap it to SOL, filled in with what is still
+  // needed (plus 1% for the rate moving), never more than there is.
+  const solWanted = $derived.by(() => {
+    if (!buying) return 0;
+    if (kind === 'market') return spendSol > 0 ? spendSol : 0;
+    const total = totalSol(priceSol, ornAmount);
+    return total ? unitsOf(total) : 0;
+  });
+  const shortSol = $derived(solWanted > 0 ? solWanted + (takes ? takeExtra : orderExtra) - solHeld : 0);
+  const swapOffer = $derived.by(() => {
+    if (!buying || !swap || !(shortSol > 1e-9 || solHeld < Math.max(takeExtra, orderExtra, 0.001))) return undefined;
+    const coin = coins.map(c => ({ ...c, held: have(c.balance) })).filter(c => c.held > 0).sort((a, b) => b.held - a.held)[0];
+    if (!coin) return undefined;
+    const usd = rateOf(rates, 'usd');
+    const amount = shortSol > 1e-9 && usd ? Math.min(Math.ceil(shortSol * usd * 1.01 * 100 - 1e-6) / 100, coin.held) : 0;
+    return { unit: coin.unit, balance: coin.balance!, amount: amount > 0 ? plainNumber(amount, 6) : undefined };
+  });
+  // "{0} in this wallet" with the amount in bold, in any word order.
+  const inWallet = $derived(format('{0} in this wallet', '\u0000').split('\u0000'));
   const heldNote = $derived(buying
     ? (solHeld > 0 ? format('of your {0} SOL', plainNumber(solHeld, 4)) : format('Most {0} SOL', shown(maxOrder)))
     : ornBalance ? format('of your {0} ORN', ornText(ornHeld, settings.language, 4)) : '');
@@ -374,6 +402,14 @@
       <span>{status.what || status.text}</span>{#if status.value}<span class="val">{status.value}</span>{/if}
     </div>
     {#if status.what && status.text}<p class="note" class:warn={status.warn}>{status.text}</p>{/if}
+    {#if swapOffer && swap}
+      {@const offer = swapOffer}
+      <div class="swap-hint">
+        <Mark unit={offer.unit === 'USDT' ? 'usdt' : 'USDC'} size={18}/>
+        <span>{inWallet[0]}<b>{formatAmount(offer.balance, false)} {offer.unit}</b>{inWallet[1]}</span>
+        <button type="button" onclick={() => swap(offer.unit, offer.amount)}>{t('Swap to SOL →')}</button>
+      </div>
+    {/if}
     {#if sellWait}<p class="note" role="status">{t('Selling is getting ready. Try again in a moment.')}</p>{/if}
     {#if asking}
       <label class="field"><span>{t('Wallet password')}</span>
@@ -425,6 +461,12 @@
   .status.warn { color: var(--danger, #e5675d); }
   .status .val { color: var(--dim); font-weight: 440; }
   .note { margin: 0 0 8px; font-size: 12px; line-height: 1.5; color: var(--dim); }
+  /* From edge to edge of the ticket, as its other lines; the text keeps the padding. */
+  .swap-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; min-height: 42px; margin: 0 calc(var(--gx) * -1) 10px;
+    padding: 9px var(--gx); border-block: 1px solid var(--stroke); font-size: 12.5px; color: var(--dim); }
+  .swap-hint b { font-weight: 560; color: var(--ink); }
+  .swap-hint button { margin-inline-start: auto; color: var(--accent); font-weight: 600; white-space: nowrap; transition: opacity .15s; }
+  .swap-hint button:hover { opacity: .72; }
   .note.warn { color: var(--quiet); }
   .go { min-height: 38px; margin-top: 4px; border-radius: 6px; font-weight: 540; font-size: 13px; color: var(--background); background: var(--ink); display: inline-flex; align-items: center; justify-content: center; }
   .go:enabled:hover { background: var(--quiet); }

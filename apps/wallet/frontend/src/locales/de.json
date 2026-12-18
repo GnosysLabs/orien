@@ -1192,5 +1192,15 @@
   "Cool": "Cool",
   "For you": "Für dich",
   "For you": "Für dich",
-  "Latest": "Neueste"
+  "Latest": "Neueste",
+  "Jupiter fee": "Jupiter-Gebühr",
+  "Orien fee": "Orien-Gebühr",
+  "None": "Keine",
+  "{0} account deposit": "Kaution für {0}-Konto",
+  "No {0} to swap.": "Kein {0} zum Tauschen.",
+  "Stablecoin": "Stablecoin",
+  "{0} in this wallet": "{0} in dieser Wallet",
+  "Swap to SOL →": "In SOL tauschen →",
+  "Paid by Jupiter": "Zahlt Jupiter",
+  "Jupiter can't pay Solana's fee for this swap. Add about 0.004 SOL to this wallet, or swap a larger amount.": "Jupiter kann die Solana-Gebühr für diesen Tausch nicht übernehmen. Lege etwa 0.004 SOL in diese Wallet oder tausche einen größeren Betrag."
 }

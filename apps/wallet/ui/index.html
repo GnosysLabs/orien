@@ -26871,8 +26871,13 @@
     got_reaction: "{0} reacted to your post", got_reply: "{0} replied to your post", got_repost: "{0} reposted your post",
     got_follow: "{0} followed you", chat_reply: "{0} replied to you in the chat", chat_reaction: "{0} reacted to you in the chat",
     post: "You posted", reply: "You replied", streak: "7-day streak", wheel: "Lucky wheel",
+    crew_goal: "Crew goal met", crew_invite: "{0} qualified through your invite",
   };
-  const rySay = (e) => RY_SAY[e.kind].replace("{0}", (e.from && e.from.name) || "Someone");
+  // Crew goals and crew invites are worded by the 2.0 add-on, already in the
+  // app's language. A kind this app doesn't know yet still gets a line: one
+  // unknown kind must never stop the sheet opening.
+  const ryCrewSay = (e) => window.OrienV1?.raysCrewText?.(e.kind, e.target, (e.from && e.from.name) || "Someone") || "";
+  const rySay = (e) => ryCrewSay(e) || (RY_SAY[e.kind] || "Rays").replace("{0}", (e.from && e.from.name) || "Someone");
   const RY_POST_KINDS = new Set(["post", "reply", "got_reply", "got_reaction", "got_repost"]);
   // Rays outside the daily cap: they don't count toward today's.
   const RY_UNCAPPED = new Set(["streak", "wheel"]);
@@ -27129,7 +27134,7 @@
     for (const sh of s.shouts || []) rows.push({ at: sh.at, html: `<div class="rays-row"><span class="rays-ico shout">${MEGAPHONE_ICON}</span><div class="rays-what"><span>Shout</span><small>${RY_WHEN(sh.at)}</small></div>${Number(sh.rays) > 0 ? `<span class="rays-amt spent" data-no-i18n>−${ryShort(Number(sh.rays))}</span>` : '<span class="rays-amt spent">Free</span>'}</div>` });
     for (const e of s.events || []) {
       const face = e.from ? cmPerson(e.from.name, e.from.picture, lookFor(e.from), 30) : `<span class="rays-ico">${rySun()}</span>`;
-      rows.push({ at: e.at, html: `<div class="rays-row${e.status === "dropped" ? " dropped" : ""}">${face}<div class="rays-what"><span>${esc(rySay(e))}</span><small>${e.status === "dropped" && e.reason ? `<span>${esc(e.reason)}</span> · ` : ""}<span>${RY_WHEN(e.at)}</span></small></div><span class="rays-amt" data-no-i18n>+${ryShort(e.rays)}</span></div>` });
+      rows.push({ at: e.at, html: `<div class="rays-row${e.status === "dropped" ? " dropped" : ""}">${face}<div class="rays-what"><span${ryCrewSay(e) ? " data-no-i18n" : ""}>${esc(rySay(e))}</span><small>${e.status === "dropped" && e.reason ? `<span>${esc(e.reason)}</span> · ` : ""}<span>${RY_WHEN(e.at)}</span></small></div><span class="rays-amt" data-no-i18n>+${ryShort(e.rays)}</span></div>` });
     }
     rows.sort((a, b) => b.at - a.at);
     $("rays-list").innerHTML = rows.map(r => r.html).join("");

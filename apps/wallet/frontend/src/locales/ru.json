@@ -1192,5 +1192,15 @@
   "Cool": "Круто",
   "For you": "Для вас",
   "For you": "Для вас",
-  "Latest": "Свежее"
+  "Latest": "Свежее",
+  "Jupiter fee": "Комиссия Jupiter",
+  "Orien fee": "Комиссия Orien",
+  "None": "Нет",
+  "{0} account deposit": "Депозит за счёт {0}",
+  "No {0} to swap.": "Нет {0} для обмена.",
+  "Stablecoin": "Стейблкоин",
+  "{0} in this wallet": "{0} в этом кошельке",
+  "Swap to SOL →": "Обменять на SOL →",
+  "Paid by Jupiter": "Платит Jupiter",
+  "Jupiter can't pay Solana's fee for this swap. Add about 0.004 SOL to this wallet, or swap a larger amount.": "Jupiter не может оплатить комиссию Solana за этот обмен. Добавьте в кошелёк около 0.004 SOL или обменяйте бо́льшую сумму."
 }
