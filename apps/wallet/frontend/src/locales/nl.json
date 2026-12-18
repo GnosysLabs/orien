@@ -971,5 +971,12 @@
   "Verify a wallet first, in Settings › Wallets.": "Verifieer eerst een wallet, bij Instellingen › Wallets.",
   "Only the crew’s captains can do that.": "Alleen de captains van de crew kunnen dat.",
   "Your crew unlocks that at a higher level.": "Je crew ontgrendelt dat op een hoger level.",
-  "verify a wallet first, under Your account › Verified wallets": "verifieer eerst een wallet, bij Je account › Geverifieerde wallets"
+  "verify a wallet first, under Your account › Verified wallets": "verifieer eerst een wallet, bij Je account › Geverifieerde wallets",
+  "Crew goal met: {0}": "Crewdoel gehaald: {0}",
+  "{0} counted as your new miner": "{0} telt als jouw nieuwe miner",
+  "Your crew this week: {0} of 4 goals done": "Je crew deze week: {0} van 4 doelen gehaald",
+  "Open crew": "Crew openen",
+  "Mine with friends in a crew. Weekly goals pay Rays.": "Mine met vrienden in een crew. Weekdoelen leveren Rays op.",
+  "Top crews": "Topcrews",
+  "See all crews": "Alle crews bekijken"
 }

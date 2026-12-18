@@ -971,5 +971,12 @@
   "Verify a wallet first, in Settings › Wallets.": "पहले एक वॉलेट वेरिफ़ाई करें, सेटिंग्स › वॉलेट में।",
   "Only the crew’s captains can do that.": "यह सिर्फ़ क्रू के कैप्टन कर सकते हैं।",
   "Your crew unlocks that at a higher level.": "आपकी क्रू इसे ऊँचे लेवल पर खोलती है।",
-  "verify a wallet first, under Your account › Verified wallets": "पहले एक वॉलेट वेरिफ़ाई करें, आपका अकाउंट › वेरिफ़ाइड वॉलेट में"
+  "verify a wallet first, under Your account › Verified wallets": "पहले एक वॉलेट वेरिफ़ाई करें, आपका अकाउंट › वेरिफ़ाइड वॉलेट में",
+  "Crew goal met: {0}": "क्रू लक्ष्य पूरा: {0}",
+  "{0} counted as your new miner": "{0} आपके नए माइनर के रूप में गिने गए",
+  "Your crew this week: {0} of 4 goals done": "इस हफ़्ते आपकी क्रू: 4 में से {0} लक्ष्य पूरे",
+  "Open crew": "क्रू खोलें",
+  "Mine with friends in a crew. Weekly goals pay Rays.": "दोस्तों के साथ क्रू में माइन करें। साप्ताहिक लक्ष्य Rays देते हैं।",
+  "Top crews": "टॉप क्रू",
+  "See all crews": "सभी क्रू देखें"
 }

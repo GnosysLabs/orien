@@ -252,6 +252,8 @@ pub enum Request {
         name: String,
         motto: String,
         emblem: String,
+        #[serde(default)]
+        colour: Option<String>,
         public: bool,
     },
     CrewJoin {
@@ -592,10 +594,10 @@ impl Request {
                 )
             }
             ShopPaid { id } => ("POST", format!("me/shop/orn/{id}"), json!({})),
-            CrewStart { name, motto, emblem, public } if crew_word(&emblem) => {
+            CrewStart { name, motto, emblem, colour, public } if crew_word(&emblem) && colour.as_deref().is_none_or(crew_word) => {
                 validate_text(&name, 24)?;
                 crew_text(&motto, 80)?;
-                ("POST", "crews".into(), json!({"name":name,"motto":motto,"emblem":emblem,"public":public}))
+                ("POST", "crews".into(), json!({"name":name,"motto":motto,"emblem":emblem,"colour":colour,"public":public}))
             }
             CrewJoin { code, crew }
                 if code.as_deref().is_none_or(crew_code) && crew.as_deref().is_none_or(crew_word) && (code.is_some() || crew.is_some()) =>

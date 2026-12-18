@@ -162,7 +162,7 @@ export type CommunityRequest =
   | { kind: 'crew' }
   | { kind: 'crews'; term: string }
   | { kind: 'crew_invite'; code: string }
-  | { kind: 'crew_start'; name: string; motto: string; emblem: string; public: boolean }
+  | { kind: 'crew_start'; name: string; motto: string; emblem: string; colour?: string; public: boolean }
   | { kind: 'crew_join'; code?: string; crew?: string }
   | ({ kind: 'crew_edit' } & CrewEdit)
   | { kind: 'crew_leave' }

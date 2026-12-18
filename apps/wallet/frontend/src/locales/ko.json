@@ -971,5 +971,12 @@
   "Verify a wallet first, in Settings › Wallets.": "먼저 설정 › 지갑에서 지갑을 인증하세요.",
   "Only the crew’s captains can do that.": "크루 캡틴만 할 수 있어요.",
   "Your crew unlocks that at a higher level.": "더 높은 레벨에서 크루가 해제해요.",
-  "verify a wallet first, under Your account › Verified wallets": "먼저 내 계정 › 인증된 지갑에서 지갑을 인증하세요"
+  "verify a wallet first, under Your account › Verified wallets": "먼저 내 계정 › 인증된 지갑에서 지갑을 인증하세요",
+  "Crew goal met: {0}": "크루 목표 달성: {0}",
+  "{0} counted as your new miner": "{0} 님이 내 새 채굴자로 집계됐어요",
+  "Your crew this week: {0} of 4 goals done": "이번 주 내 크루: 목표 4개 중 {0}개 달성",
+  "Open crew": "크루 열기",
+  "Mine with friends in a crew. Weekly goals pay Rays.": "크루에서 친구들과 채굴하세요. 주간 목표를 달성하면 Rays를 받아요.",
+  "Top crews": "상위 크루",
+  "See all crews": "모든 크루 보기"
 }

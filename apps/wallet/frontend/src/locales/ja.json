@@ -971,5 +971,12 @@
   "Verify a wallet first, in Settings › Wallets.": "先にウォレットを認証してください(設定 › ウォレット)。",
   "Only the crew’s captains can do that.": "それができるのはクルーのキャプテンだけです。",
   "Your crew unlocks that at a higher level.": "それはクルーのレベルが上がると解放されます。",
-  "verify a wallet first, under Your account › Verified wallets": "先にウォレットを認証してください(あなたのアカウント › 認証済みウォレット)"
+  "verify a wallet first, under Your account › Verified wallets": "先にウォレットを認証してください(あなたのアカウント › 認証済みウォレット)",
+  "Crew goal met: {0}": "クルー目標達成: {0}",
+  "{0} counted as your new miner": "{0} があなたの新しいマイナーとしてカウントされました",
+  "Your crew this week: {0} of 4 goals done": "今週のクルー: 目標 4 つ中 {0} つ達成",
+  "Open crew": "クルーを開く",
+  "Mine with friends in a crew. Weekly goals pay Rays.": "クルーで友だちとマイニング。週の目標で Rays がもらえます。",
+  "Top crews": "トップクルー",
+  "See all crews": "すべてのクルーを見る"
 }

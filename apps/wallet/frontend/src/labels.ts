@@ -788,6 +788,13 @@ export const labels = [
   'Only the crew’s captains can do that.',
   'Your crew unlocks that at a higher level.',
   'verify a wallet first, under Your account › Verified wallets',
+  'Crew goal met: {0}',
+  '{0} counted as your new miner',
+  'Your crew this week: {0} of 4 goals done',
+  'Open crew',
+  'Mine with friends in a crew. Weekly goals pay Rays.',
+  'Top crews',
+  'See all crews',
 ] as const;
 
 // Product and theme names retain their spelling across languages.

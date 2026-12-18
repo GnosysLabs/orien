@@ -74,7 +74,7 @@ pub const EMBLEMS: &[&str] = &[
     "moon", "flame", "zap", "pickaxe", "gem", "mountain", "rocket", "star", "sun", "waves", "leaf", "crown", "shield", "anchor", "cpu",
     "atom",
 ];
-/// Crew colours, a Level 3 look.
+/// Background colours for the emblem's hexagon, picked from the start.
 pub const COLOURS: &[&str] = &["violet", "blue", "teal", "green", "amber", "orange", "rose", "pearl"];
 
 /// The weekly goals.
@@ -230,7 +230,7 @@ impl Store {
                  created INTEGER NOT NULL,
                  -- From new miners ever: 1 to 4.
                  level INTEGER NOT NULL DEFAULT 1,
-                 -- Level 2 and up: a short tag. Level 3 and up: a colour.
+                 -- Level 2 and up: a short tag. Any level: the emblem's colour.
                  tag TEXT,
                  colour TEXT
              );
@@ -644,7 +644,6 @@ impl Store {
             tx.execute("UPDATE crews SET tag = ?2 WHERE id = ?1", params![crew.id, tag])?;
         }
         if let Some(colour) = &edit.colour {
-            ensure!(crew.level >= 3, "a crew colour comes at Level 3");
             ensure!(COLOURS.contains(&colour.as_str()), "pick one of the colours");
             tx.execute("UPDATE crews SET colour = ?2 WHERE id = ?1", params![crew.id, colour])?;
         }
@@ -793,7 +792,6 @@ impl Store {
                 if let Some(group) = group {
                     let perk = match now_level {
                         2 => ", and a crew tag",
-                        3 => ", and a crew colour",
                         4 => ", and an animated banner",
                         _ => "",
                     };
@@ -1050,7 +1048,7 @@ impl Store {
                     "public": r.get::<_, bool>(5)?,
                     "level": level,
                     "tag": if level >= 2 { r.get::<_, Option<String>>(7)? } else { None },
-                    "colour": if level >= 3 { r.get::<_, Option<String>>(8)? } else { None },
+                    "colour": r.get::<_, Option<String>>(8)?,
                     "animated": level >= 4,
                     "created": r.get::<_, i64>(9)?,
                     "founder": r.get::<_, Option<String>>(10)?,
@@ -1255,7 +1253,7 @@ impl Store {
             "slug": if public { Some(slug) } else { None },
             "emblem": emblem,
             "level": level,
-            "colour": if level >= 3 { colour } else { None },
+            "colour": colour,
             "goal": Goal::from(goal).map(Goal::name),
             "rays": Goal::from(goal).map(|g| g.rays() / RAY),
             "miners": miners,
@@ -1340,6 +1338,8 @@ pub struct NewCrew {
     emblem: String,
     #[serde(default = "yes")]
     public: bool,
+    #[serde(default)]
+    colour: Option<String>,
 }
 
 fn yes() -> bool {
@@ -1355,6 +1355,9 @@ async fn start(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): Jso
     let account = app.signed_in(&headers)?;
     let name = crew_name_checked(&given.name).map_err(refused)?;
     let motto = motto_checked(&given.motto).map_err(refused)?;
+    if given.colour.as_deref().is_some_and(|c| !COLOURS.contains(&c)) {
+        return Err(Failure::Refused("pick one of the colours".into()));
+    }
     {
         let store = app.store();
         if let Some(why) = store.crew_start_why_not(account, now())? {
@@ -1364,7 +1367,10 @@ async fn start(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): Jso
     }
     screened_crew(&app, &name, &motto).await?;
     let store = app.store();
-    store.crew_start(account, &name, &motto, &given.emblem, given.public, now()).map_err(refused)?;
+    let crew = store.crew_start(account, &name, &motto, &given.emblem, given.public, now()).map_err(refused)?;
+    if let Some(colour) = &given.colour {
+        store.db.execute("UPDATE crews SET colour = ?2 WHERE id = ?1", params![crew, colour]).map_err(anyhow::Error::from)?;
+    }
     Ok(private(store.crew_page(account, app.origin(), now())?))
 }
 

@@ -23,7 +23,9 @@ export const emblems = { moon: Moon, flame: Flame, zap: Zap, pickaxe: Pickaxe, g
 export type Emblem = keyof typeof emblems;
 export const emblemNames = Object.keys(emblems) as Emblem[];
 
-// Each emblem has its own pastel tint until the crew picks a colour at Level 3.
+/** The background colours a crew can pick for its emblem, as the Market lists them. */
+export const crewColours = ['violet', 'blue', 'teal', 'green', 'amber', 'orange', 'rose', 'pearl'];
+// Each emblem has its own pastel tint until the crew picks a colour.
 const tints: Record<string, string> = {
   moon: 'violet', flame: 'rose', zap: 'amber', pickaxe: 'rose', gem: 'teal', mountain: 'blue', rocket: 'orange', star: 'amber',
   sun: 'amber', waves: 'blue', leaf: 'green', crown: 'amber', shield: 'blue', anchor: 'teal', cpu: 'violet', atom: 'teal',

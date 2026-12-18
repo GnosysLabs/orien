@@ -533,7 +533,8 @@
     <div class="page" inert={overlay}>
       {#key miningVisit}
         <Mining bind:this={mining} {menu} {banner} {snapshot} {miner} read={controls?.explore}
-          exit={leavePage} {editProfile} rewards={showMiningRewards}/>
+          exit={leavePage} {editProfile} rewards={showMiningRewards}
+          crew={controls?.community && network && viewer ? { load: () => network!.request(viewer!, { kind: 'crew' }), open: () => open('Crew') } : undefined}/>
       {/key}
     </div>
   {:else if page}

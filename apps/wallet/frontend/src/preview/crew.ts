@@ -26,7 +26,7 @@ export function sampleCrews(me: Person, people: Person[], now: number) {
     mined: '2400000000000', mining: 2, recruits: 1, next_level: { level: 2, recruits: 3, seats: 20 }, ...o,
   });
   const list = [
-    crew('Night Shift', 'night-shift', 'moon', { motto: 'We mine while you sleep', level: 2, tag: 'NIGHT', members: 9, seats: 20,
+    crew('Night Shift', 'night-shift', 'moon', { motto: 'We mine while you sleep', level: 2, tag: 'NIGHT', colour: 'violet', members: 9, seats: 20,
       hours: 141, mined: '6120000000000', mining: 4, recruits: 6, rank: 2, crews: 37, founder: 'mira', group: 2,
       next_level: { level: 3, recruits: 10, seats: 30 }, faces: people.slice(0, 5).map(face) }),
     crew('Hashbrowns', 'hashbrowns', 'flame', { motto: 'Breakfast of miners', level: 3, tag: 'HASH', colour: 'orange', members: 24, seats: 30,
@@ -67,7 +67,7 @@ export function sampleCrews(me: Person, people: Person[], now: number) {
       }
       case 'crew_invite': return { ...ours, inviter: face(people[0]!), code: r.code, recruit_hours: 10, window_hours: 12 };
       case 'crew_start': {
-        list.unshift(crew(r.name, r.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), r.emblem, { motto: r.motto, public: r.public, members: 0, hours: 0, mined: '0', mining: 0, recruits: 0, founder: me.name }));
+        list.unshift(crew(r.name, r.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), r.emblem, { motto: r.motto, colour: r.colour ?? null, public: r.public, members: 0, hours: 0, mined: '0', mining: 0, recruits: 0, founder: me.name }));
         joined = list[0]!.slug;
         return page();
       }

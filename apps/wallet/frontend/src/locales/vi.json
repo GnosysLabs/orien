@@ -971,5 +971,12 @@
   "Verify a wallet first, in Settings › Wallets.": "Hãy xác minh một ví trước, trong Cài đặt › Ví.",
   "Only the crew’s captains can do that.": "Chỉ đội trưởng mới làm được việc đó.",
   "Your crew unlocks that at a higher level.": "Đội bạn mở khóa mục này ở cấp cao hơn.",
-  "verify a wallet first, under Your account › Verified wallets": "hãy xác minh một ví trước, trong Tài khoản của bạn › Ví đã xác minh"
+  "verify a wallet first, under Your account › Verified wallets": "hãy xác minh một ví trước, trong Tài khoản của bạn › Ví đã xác minh",
+  "Crew goal met: {0}": "Đội đạt mục tiêu: {0}",
+  "{0} counted as your new miner": "{0} được tính là thợ đào mới của bạn",
+  "Your crew this week: {0} of 4 goals done": "Đội bạn tuần này: đạt {0} / 4 mục tiêu",
+  "Open crew": "Mở đội",
+  "Mine with friends in a crew. Weekly goals pay Rays.": "Đào cùng bạn bè trong một đội. Mục tiêu hằng tuần trả Rays.",
+  "Top crews": "Đội hàng đầu",
+  "See all crews": "Xem tất cả đội"
 }

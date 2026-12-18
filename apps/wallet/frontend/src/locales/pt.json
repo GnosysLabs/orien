@@ -971,5 +971,12 @@
   "Verify a wallet first, in Settings › Wallets.": "Verifique uma carteira primeiro, em Configurações › Carteiras.",
   "Only the crew’s captains can do that.": "Só os capitães da crew podem fazer isso.",
   "Your crew unlocks that at a higher level.": "Sua crew desbloqueia isso em um nível mais alto.",
-  "verify a wallet first, under Your account › Verified wallets": "verifique uma carteira primeiro, em Sua conta › Carteiras verificadas"
+  "verify a wallet first, under Your account › Verified wallets": "verifique uma carteira primeiro, em Sua conta › Carteiras verificadas",
+  "Crew goal met: {0}": "Meta da crew cumprida: {0}",
+  "{0} counted as your new miner": "{0} contou como seu novo minerador",
+  "Your crew this week: {0} of 4 goals done": "Sua crew esta semana: {0} de 4 metas cumpridas",
+  "Open crew": "Abrir crew",
+  "Mine with friends in a crew. Weekly goals pay Rays.": "Minere com amigos em uma crew. As metas semanais pagam Rays.",
+  "Top crews": "Melhores crews",
+  "See all crews": "Ver todas as crews"
 }

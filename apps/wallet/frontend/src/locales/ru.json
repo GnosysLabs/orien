@@ -971,5 +971,12 @@
   "Verify a wallet first, in Settings › Wallets.": "Сначала подтвердите кошелёк в Настройки › Кошельки.",
   "Only the crew’s captains can do that.": "Это могут делать только капитаны команды.",
   "Your crew unlocks that at a higher level.": "Ваша команда откроет это на более высоком уровне.",
-  "verify a wallet first, under Your account › Verified wallets": "сначала подтвердите кошелёк в разделе Ваш аккаунт › Подтверждённые кошельки"
+  "verify a wallet first, under Your account › Verified wallets": "сначала подтвердите кошелёк в разделе Ваш аккаунт › Подтверждённые кошельки",
+  "Crew goal met: {0}": "Цель команды выполнена: {0}",
+  "{0} counted as your new miner": "{0} засчитан(а) как ваш новый майнер",
+  "Your crew this week: {0} of 4 goals done": "Ваша команда на этой неделе: выполнено {0} из 4 целей",
+  "Open crew": "Открыть команду",
+  "Mine with friends in a crew. Weekly goals pay Rays.": "Майните с друзьями в команде. Недельные цели приносят Rays.",
+  "Top crews": "Лучшие команды",
+  "See all crews": "Все команды"
 }

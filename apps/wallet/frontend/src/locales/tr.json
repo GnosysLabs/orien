@@ -971,5 +971,12 @@
   "Verify a wallet first, in Settings › Wallets.": "Önce bir cüzdanı doğrula: Ayarlar › Cüzdanlar.",
   "Only the crew’s captains can do that.": "Bunu sadece ekibin kaptanları yapabilir.",
   "Your crew unlocks that at a higher level.": "Ekibin bunu daha yüksek bir seviyede açar.",
-  "verify a wallet first, under Your account › Verified wallets": "önce bir cüzdanı doğrula: Hesabın › Doğrulanmış cüzdanlar"
+  "verify a wallet first, under Your account › Verified wallets": "önce bir cüzdanı doğrula: Hesabın › Doğrulanmış cüzdanlar",
+  "Crew goal met: {0}": "Ekip hedefi tamam: {0}",
+  "{0} counted as your new miner": "{0} yeni madencin olarak sayıldı",
+  "Your crew this week: {0} of 4 goals done": "Bu hafta ekibin: 4 hedeften {0} tanesi tamam",
+  "Open crew": "Ekibi aç",
+  "Mine with friends in a crew. Weekly goals pay Rays.": "Arkadaşlarınla bir ekipte kaz. Haftalık hedefler Rays kazandırır.",
+  "Top crews": "En iyi ekipler",
+  "See all crews": "Tüm ekipleri gör"
 }

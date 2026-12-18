@@ -971,5 +971,12 @@
   "Verify a wallet first, in Settings › Wallets.": "請先在 設定 › 錢包 中驗證一個錢包。",
   "Only the crew’s captains can do that.": "只有小隊隊長可以這樣做。",
   "Your crew unlocks that at a higher level.": "你的小隊在更高等級才能解鎖。",
-  "verify a wallet first, under Your account › Verified wallets": "請先在 你的帳戶 › 已驗證錢包 中驗證一個錢包"
+  "verify a wallet first, under Your account › Verified wallets": "請先在 你的帳戶 › 已驗證錢包 中驗證一個錢包",
+  "Crew goal met: {0}": "小隊目標達成：{0}",
+  "{0} counted as your new miner": "{0} 已計為你的新礦工",
+  "Your crew this week: {0} of 4 goals done": "你的小隊本週：已完成 {0} / 4 個目標",
+  "Open crew": "開啟小隊",
+  "Mine with friends in a crew. Weekly goals pay Rays.": "和朋友組隊挖礦。每週目標獎勵 Rays。",
+  "Top crews": "頂尖小隊",
+  "See all crews": "查看所有小隊"
 }

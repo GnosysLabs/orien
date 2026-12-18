@@ -971,5 +971,12 @@
   "Verify a wallet first, in Settings › Wallets.": "Verifikasi dompet dulu, di Pengaturan › Dompet.",
   "Only the crew’s captains can do that.": "Hanya kapten crew yang bisa melakukan itu.",
   "Your crew unlocks that at a higher level.": "Crew-mu membuka itu di level yang lebih tinggi.",
-  "verify a wallet first, under Your account › Verified wallets": "verifikasi dompet dulu, di Akunmu › Dompet terverifikasi"
+  "verify a wallet first, under Your account › Verified wallets": "verifikasi dompet dulu, di Akunmu › Dompet terverifikasi",
+  "Crew goal met: {0}": "Target crew tercapai: {0}",
+  "{0} counted as your new miner": "{0} dihitung sebagai penambang barumu",
+  "Your crew this week: {0} of 4 goals done": "Crew-mu minggu ini: {0} dari 4 target tercapai",
+  "Open crew": "Buka crew",
+  "Mine with friends in a crew. Weekly goals pay Rays.": "Menambang bareng teman dalam crew. Target mingguan dibayar Rays.",
+  "Top crews": "Crew teratas",
+  "See all crews": "Lihat semua crew"
 }

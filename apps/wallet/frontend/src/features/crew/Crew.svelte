@@ -20,7 +20,7 @@
   import Emblem from './Emblem.svelte';
   import Invite from './Invite.svelte';
   import CrewChat from './CrewChat.svelte';
-  import { emblemNames, goalText, inviteCode, until } from './crew.ts';
+  import { crewColours, emblemNames, goalText, inviteCode, until } from './crew.ts';
   import { display } from '../../preferences.svelte.ts';
   import { problem as problemText, units, type CommunityClient, type CrewList, type CrewPage, type CrewSummary } from '../../services/community.ts';
   import type { Messenger } from '../../services/messages.ts';
@@ -44,6 +44,7 @@
   // Starting a crew.
   let name = $state('');
   let emblem = $state('moon');
+  let colour = $state('violet');
   let open = $state(true);
   // Joining by a pasted link.
   let pasted = $state('');
@@ -85,7 +86,7 @@
   function start(event: Event) {
     event.preventDefault();
     if (!name.trim()) return;
-    void act(() => client.request(viewer!, { kind: 'crew_start', name: name.trim(), motto: '', emblem, public: open }));
+    void act(() => client.request(viewer!, { kind: 'crew_start', name: name.trim(), motto: '', emblem, colour, public: open }));
   }
   function goalLine(g: NonNullable<CrewPage['goals']>[number]) {
     if (g.goal === 'together') return format('{0} of {1} h', g.done, g.target);
@@ -97,11 +98,21 @@
 
 <svelte:window bind:innerWidth={width}/>
 
-{#snippet emblemPicker(selected: string, pick: (e: string) => void)}
+{#snippet emblemPicker(selected: string, tint: string | null | undefined, pick: (e: string) => void)}
   <div class="emblems" role="radiogroup" aria-label={t('Emblem')}>
     {#each emblemNames as e}
       <button type="button" role="radio" aria-checked={selected === e} aria-label={e} class:on={selected === e} onclick={() => pick(e)}>
-        <Emblem emblem={e} size={34}/>
+        <Emblem emblem={e} colour={tint} size={34}/>
+      </button>
+    {/each}
+  </div>
+{/snippet}
+
+{#snippet colourPicker(glyph: string, selected: string | null | undefined, colours: string[], pick: (c: string) => void)}
+  <div class="emblems" role="radiogroup" aria-label={t('Crew colour')}>
+    {#each colours as c}
+      <button type="button" role="radio" aria-checked={selected === c} aria-label={c} class:on={selected === c} onclick={() => pick(c)}>
+        <Emblem emblem={glyph} colour={c} size={30}/>
       </button>
     {/each}
   </div>
@@ -243,7 +254,9 @@
           <form onsubmit={start}>
             <label>{t('Name')}<input bind:value={name} maxlength="24" placeholder={t('Your crew’s name')}/></label>
             <span class="label">{t('Emblem')}</span>
-            {@render emblemPicker(emblem, e => emblem = e)}
+            {@render emblemPicker(emblem, colour, e => emblem = e)}
+            <span class="label">{t('Crew colour')}</span>
+            {@render colourPicker(emblem, colour, page?.colours ?? crewColours, c => colour = c)}
             <span class="label">{t('Who can join')}</span>
             <button type="button" class="choice" class:on={open} onclick={() => open = true}><Globe size={15}/>
               <span><b>{t('Public')}</b><small>{t('Listed here. Anyone signed in can press Join while there are seats.')}</small></span></button>
@@ -271,7 +284,9 @@
         <label>{t('Name')}<input value={c.name} maxlength="24" onchange={e => act(() => client.request(viewer!, { kind: 'crew_edit', name: e.currentTarget.value }))}/></label>
         <label>{t('Motto')}<input value={c.motto} maxlength="80" onchange={e => act(() => client.request(viewer!, { kind: 'crew_edit', motto: e.currentTarget.value }))}/></label>
         <span class="label">{t('Emblem')}</span>
-        {@render emblemPicker(c.emblem, e => act(() => client.request(viewer!, { kind: 'crew_edit', emblem: e })))}
+        {@render emblemPicker(c.emblem, c.colour, e => act(() => client.request(viewer!, { kind: 'crew_edit', emblem: e })))}
+        <span class="label">{t('Crew colour')}</span>
+        {@render colourPicker(c.emblem, c.colour, page.colours, colour => act(() => client.request(viewer!, { kind: 'crew_edit', colour })))}
         <span class="label">{t('Who can join')}</span>
         <div class="pair">
           <button class="choice" class:on={c.public} onclick={() => act(() => client.request(viewer!, { kind: 'crew_edit', public: true }))}><Globe size={15}/><b>{t('Public')}</b></button>
@@ -279,14 +294,6 @@
         </div>
         {#if c.level >= 2}
           <label>{t('Crew tag')}<input value={c.tag ?? ''} maxlength="4" onchange={e => act(() => client.request(viewer!, { kind: 'crew_edit', tag: e.currentTarget.value }))}/></label>
-        {/if}
-        {#if c.level >= 3}
-          <span class="label">{t('Crew colour')}</span>
-          <div class="emblems">
-            {#each page.colours as colour}
-              <button type="button" class:on={c.colour === colour} aria-label={colour} onclick={() => act(() => client.request(viewer!, { kind: 'crew_edit', colour }))}><Emblem emblem={c.emblem} {colour} size={30}/></button>
-            {/each}
-          </div>
         {/if}
         <span class="label">{t('Members')}</span>
         {#each (page.members ?? []).filter(m => !m.you) as m (m.id)}
