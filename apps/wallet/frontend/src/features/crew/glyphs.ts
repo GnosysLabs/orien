@@ -25,13 +25,3 @@ export async function glyph(name: string): Promise<Icon | undefined> {
   loaded.set(name, icon);
   return icon;
 }
-
-/** Names matching a search, best first: whole word, then start, then
- * anywhere. With no search, the popular ones. */
-export function searchGlyphs(term: string, first: readonly string[], limit = 64): string[] {
-  const q = term.trim().toLowerCase().replace(/\s+/g, '-');
-  if (!q) return first.filter(isGlyph).slice(0, limit);
-  const rank = (n: string) => n === q ? 0 : n.split('-').includes(q) ? 1 : n.startsWith(q) ? 2 : n.includes(q) ? 3 : 9;
-  return glyphNames.map(n => [rank(n), n] as const).filter(([r]) => r < 9)
-    .sort((a, b) => a[0] - b[0] || a[1].length - b[1].length || a[1].localeCompare(b[1])).slice(0, limit).map(([, n]) => n);
-}

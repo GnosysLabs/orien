@@ -7,10 +7,12 @@ export function CopyText({
   text,
   label,
   className = '',
+  labels,
 }: {
   text: string
   label?: string
   className?: string
+  labels?: { copy: string; copied: string }
 }) {
   const [copied, setCopied] = useState(false)
   return (
@@ -34,7 +36,7 @@ export function CopyText({
           ) : (
             <Copy className="h-3.5 w-3.5" aria-hidden />
           )}
-          {copied ? 'Copied' : 'Copy'}
+          {copied ? labels?.copied ?? 'Copied' : labels?.copy ?? 'Copy'}
         </button>
       </div>
     </div>

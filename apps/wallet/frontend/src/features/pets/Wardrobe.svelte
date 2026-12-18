@@ -194,8 +194,7 @@
         {#if payWith === 'orn' && ornOff}<p class="hint" role="alert">{tr(ornOff)}</p>
         {:else if payWith === 'rays' && blocked}<p class="hint" role="alert">{t('Your account can’t shop right now.')}</p>
         {:else if payWith === 'rays' && short}
-          <p class="hint" role="alert">{join(format('You need {0} more ready Rays.', short), !!shop.on_hold && t('New Rays are ready 3 days after you earn them.'),
-            !ornOff && t('Or pay with ORN.'))}</p>
+          <p class="hint" role="alert">{join(format('You need {0} more ready Rays.', short), !ornOff && t('Or pay with ORN.'))}</p>
         {/if}
       {/if}
       {#if issue}<p class="hint" role="alert">{tr(issue)}</p>{/if}

@@ -592,8 +592,7 @@
         {/key}
       {:else if page === 'Crew' && controls?.community}
         {#key viewer}
-          <Crew bind:this={crewPage} {menu} banner={phone || !banner ? banner : pageBanner} client={network!} {viewer} {chat} signIn={editProfile}
-            openChat={group => openMessages({ group })}/>
+          <Crew bind:this={crewPage} {menu} banner={phone || !banner ? banner : pageBanner} client={network!} {viewer} signIn={editProfile}/>
         {/key}
       {:else if page === 'Community' && controls?.community}
         <Community bind:this={community} {menu} banner={phone || !banner ? banner : pageBanner} client={network!} memory={feedMemory}

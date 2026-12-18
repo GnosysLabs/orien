@@ -14,14 +14,15 @@
   import Emblem from '../crew/Emblem.svelte';
   import InviteCard from '../crew/InviteCard.svelte';
   import { feed as feedContext, type FeedState } from '../community/feed.svelte.ts';
-  import { crewInviteIn, goalText } from '../crew/crew.ts';
+  import { crewWin } from '../crew/notices.ts';
+  import { crewInviteIn } from '../crew/crew.ts';
 
   let { message, translation, original = $bindable(), picture, open, youtube, quote }: {
     original?: boolean; quote?: Snippet;
     youtube: Messenger['youtube'];
     message: Message; translation?: string | null; picture: Messenger['picture']; open: (panel: Panel) => void;
   } = $props();
-  const { t, format } = display();
+  const { t } = display();
   // Crew invite links get a card with Accept, where Orien Network is signed in.
   const crewFeed: FeedState | undefined = (() => { try { return feedContext(); } catch { return undefined; } })();
   const crewCode = $derived(crewFeed ? crewInviteIn(message.body) : undefined);
@@ -77,11 +78,10 @@
   </button>
 {:else if message.crew}
   {@const crew = message.crew}
-  {@const goal = goalText[crew.goal as keyof typeof goalText]}
   {@const slug = crew.slug}
   <svelte:element this={slug ? 'button' : 'div'} class="crew-card" role={slug ? 'button' : undefined} onclick={slug ? () => open({ kind: 'link', url: 'https://orien.network/c/' + slug }) : undefined}>
     <Emblem emblem={crew.emblem} colour={crew.colour} size={34}/>
-    <span><b>{crew.name}</b><small>{goal ? t(goal[0]) : ''}{#if crew.rays} · {format('{0} Rays each', crew.rays)}{/if}</small>
+    <span><b>{crew.name}</b><small>{crewWin(crew.goal, crew.rays, t)}</small>
       {#if crew.miners.length}<small class="miners">{crew.miners.map(name => '@' + name).join(' ')}</small>{/if}</span>
   </svelte:element>
 {:else if message.rays}

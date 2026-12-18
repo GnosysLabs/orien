@@ -48,7 +48,7 @@ export function sampleCommunity(
   me.look = worn;
   const shop = (): Shop => ({
     items: catalog.map(i => ({ id: i.id, slot: i.slot, price: i.price, owned: owned.has(i.id), ...(owned.get(i.id) ? { gift_from: owned.get(i.id) } : {}) })),
-    worn: Object.values(worn).some(Boolean) ? worn : null, balance: ready, on_hold: earned, free: false, eligible: mode === 'verified',
+    worn: Object.values(worn).some(Boolean) ? worn : null, balance: ready, on_hold: 0, free: false, eligible: mode === 'verified',
     outfit: outfitNow(), orien,
     // Main wallet and Savings are verified; Mining isn't, to show what that says.
     orn: { to: RAYS_WALLET ?? null, per_ray: '1', wallets: mode === 'verified' ? ['sample-main-only', 'sample-savings-only'] : [] },
@@ -230,17 +230,17 @@ export function sampleCommunity(
         put(r.slot, r.item);
         return shop();
       case 'rays': return {
-        active:mode==='verified',eligible:mode==='verified',balance:ready,pending:earned,today:earned,daily_cap:30,
-        settles:now+40*3600,hold_days:3,spendable:ready,shop:bought,
+        active:mode==='verified',eligible:mode==='verified',balance:ready,pending:0,today:earned,daily_cap:30,
+        settles:null,hold_days:0,spendable:ready,shop:bought,
         pets:[{id:2,kind:'food',meals:7,rays:7,at:now-2000},{id:1,kind:'adopt',meals:3,rays:10,at:now-80000}],
         streak:[true,true,true,true,false,false,false],
         payouts:cashed,
         events:[
-          {kind:'got_reply',from:people[0],id:8,rays:2,target:98,at:now-120,status:'pending'},
-          {kind:'chat_reaction',from:people[1],id:7,rays:0.25,target:13,at:now-1500,status:'pending'},
-          {kind:'got_reaction',from:people[2],id:6,rays:0.5,target:98,at:now-2700,status:'pending'},
-          {kind:'post',id:5,rays:1,target:98,at:now-3900,status:'pending'},
-          {kind:'chat_reaction',from:people[3],id:4,rays:0.25,target:15,at:now-6600,status:'pending'},
+          {kind:'got_reply',from:people[0],id:8,rays:2,target:98,at:now-120,status:'settled'},
+          {kind:'chat_reaction',from:people[1],id:7,rays:0.25,target:13,at:now-1500,status:'settled'},
+          {kind:'got_reaction',from:people[2],id:6,rays:0.5,target:98,at:now-2700,status:'settled'},
+          {kind:'post',id:5,rays:1,target:98,at:now-3900,status:'settled'},
+          {kind:'chat_reaction',from:people[3],id:4,rays:0.25,target:15,at:now-6600,status:'settled'},
           {kind:'got_repost',from:people[4],id:3,rays:3,target:98,at:now-86400,status:'settled'},
           {kind:'reply',id:2,rays:0.5,target:100,at:now-90000,status:'settled'},
           {kind:'streak',id:1,rays:5,target:0,at:now-95000,status:'settled'},
@@ -271,6 +271,7 @@ export function sampleCommunity(
           replies.push(post);
         } else posts.unshift(post);
         earned += parent ? 0.5 : 1;
+        ready += parent ? 0.5 : 1;
         return {id:post.id};
       }
       case 'delete': {

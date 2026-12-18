@@ -11,6 +11,7 @@ type Rays = {
   balance: string | null
   week: number
   week_ends: number
+  earned?: number
   pending: number
   earners: number
   top: { name: string; rays: number }[]
@@ -38,7 +39,7 @@ export default function AdminRays() {
       {data && (
         <section className="grid gap-4 rounded-2xl border border-line bg-surface p-5">
           <div className="grid gap-3 sm:grid-cols-4">
-            <div><p className="text-sm text-muted">This week so far</p><b>{`${data.pending.toLocaleString('en')} Rays`}</b></div>
+            <div><p className="text-sm text-muted">This week so far</p><b>{`${(data.earned ?? data.pending).toLocaleString('en')} Rays`}</b></div>
             <div><p className="text-sm text-muted">People earning</p><b>{data.earners}</b></div>
             <div><p className="text-sm text-muted">Week ends</p><b>{when(data.week_ends)}</b></div>
             <div><p className="text-sm text-muted">Wallet holds</p><b>{data.balance === null ? '…' : `${data.balance} ORN`}</b></div>

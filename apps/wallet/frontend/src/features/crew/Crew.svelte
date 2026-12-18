@@ -15,7 +15,7 @@
   import Network from '@lucide/svelte/icons/network';
   import TrendingUp from '@lucide/svelte/icons/trending-up';
   import Sliders from '@lucide/svelte/icons/sliders-horizontal';
-  import MessageCircle from '@lucide/svelte/icons/message-circle';
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import X from '@lucide/svelte/icons/x';
   import Ray from '../../components/Ray.svelte';
   import Loading from '../../components/Loading.svelte';
@@ -23,16 +23,16 @@
   import Avatar from '../messages/Avatar.svelte';
   import Emblem from './Emblem.svelte';
   import Invite from './Invite.svelte';
-  import CrewChat from './CrewChat.svelte';
   import { crewColours, goalText, popularGlyphs, inviteCode, until } from './crew.ts';
-  import { searchGlyphs } from './glyphs.ts';
+  import { glyphNames } from './glyphs.ts';
+  import { glyphLabel, glyphMatches } from './glyph-text.ts';
+  import type { Label } from '../../labels.ts';
   import { display } from '../../preferences.svelte.ts';
   import { problem as problemText, type CommunityClient, type CrewList, type CrewPage, type CrewSummary } from '../../services/community.ts';
-  import type { Messenger } from '../../services/messages.ts';
 
-  let { menu, banner, client, viewer, chat, openChat, signIn }: {
+  let { menu, banner, client, viewer, signIn }: {
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; client: CommunityClient; viewer?: number | null;
-    chat?: Messenger; openChat: (group: number) => void; signIn?: () => void;
+    signIn?: () => void;
   } = $props();
   const { t, format, tr, settings } = display();
   const icons = { recruit: UserPlus, together: Pickaxe, clock: Clock, full_house: Users, stake_hold: Lock, stake_spread: Network, stake_more: TrendingUp };
@@ -60,22 +60,19 @@
   // The Market has no crews yet (an older server).
   let unavailable = $state(false);
   let editing = $state(false);
-  // The chat sits beside the crew only when both get real room; otherwise
-  // it slides over from the right, from the header's Crew chat button.
-  let bodyWidth = $state(0);
-  let chatOver = $state(false);
-  const chatBeside = $derived(bodyWidth >= 1120);
   let now = $state(Date.now() / 1000);
   // Starting a crew.
   let name = $state('');
   let emblem = $state('moon');
+  const colourNames: Record<string, Label> = {
+    violet: 'Violet', blue: 'Blue', teal: 'Teal', green: 'Green', amber: 'Amber', orange: 'Orange', rose: 'Rose', pearl: 'Pearl',
+  };
   let colour = $state('violet');
   let glyphTerm = $state('');
   let open = $state(true);
   // Joining by a pasted link.
   let pasted = $state('');
   let pasteField = $state<HTMLElement>();
-  let width = $state(window.innerWidth);
   let timer: ReturnType<typeof setInterval>;
   const days = $derived(new Intl.DateTimeFormat(settings.language, { day: 'numeric', month: 'short' }));
   const crew = $derived(page?.crew ?? null);
@@ -139,7 +136,7 @@
   // Picking never moves anything: the pick is highlighted where it sits.
   // One found by search sits at the end of the list once the search clears.
   function glyphChoices(selected: string, term: string) {
-    if (term.trim()) return searchGlyphs(term, popularGlyphs);
+    if (term.trim()) return glyphMatches(glyphNames, term, settings.language, 64);
     return popularGlyphs.includes(selected) ? popularGlyphs : [...popularGlyphs, selected];
   }
   function goalLine(g: NonNullable<CrewPage['goals']>[number]) {
@@ -151,13 +148,18 @@
   }
 </script>
 
-<svelte:window bind:innerWidth={width} onkeydown={e => { if (e.key === 'Escape') chatOver = false; }}/>
+{#snippet boardLink()}
+  <button class="ui-chip board-link" onclick={leaderboard}>
+    <Trophy size={15}/>{t('Leaderboard')}
+  </button>
+{/snippet}
 
 {#snippet emblemPicker(selected: string, tint: string | null | undefined, pick: (e: string) => void)}
   <label class="search glyphs"><Search size={15}/><input bind:value={glyphTerm} placeholder={t('Search glyphs')} aria-label={t('Search glyphs')}/></label>
   <div class="emblems" role="radiogroup" aria-label={t('Emblem')}>
     {#each glyphChoices(selected, glyphTerm) as e (e)}
-      <button type="button" role="radio" aria-checked={selected === e} aria-label={e} title={e} class:on={selected === e} onclick={() => pick(e)}>
+      {@const label = glyphLabel(e, settings.language)}
+      <button type="button" role="radio" aria-checked={selected === e} aria-label={label} title={label} class:on={selected === e} onclick={() => pick(e)}>
         <Emblem emblem={e} colour={tint} size={34}/>
       </button>
     {:else}
@@ -167,9 +169,10 @@
 {/snippet}
 
 {#snippet colourPicker(glyph: string, selected: string | null | undefined, colours: string[], pick: (c: string) => void)}
-  <div class="emblems" role="radiogroup" aria-label={t('Crew colour')}>
+  <div class="emblems colours" role="radiogroup" aria-label={t('Crew colour')}>
     {#each colours as c}
-      <button type="button" role="radio" aria-checked={selected === c} aria-label={c} class:on={selected === c} onclick={() => pick(c)}>
+      {@const label = t(colourNames[c] ?? 'Crew colour')}
+      <button type="button" role="radio" aria-checked={selected === c} aria-label={label} title={label} class:on={selected === c} onclick={() => pick(c)}>
         <Emblem emblem={glyph} colour={c} size={30}/>
       </button>
     {/each}
@@ -178,7 +181,7 @@
 
 {#snippet reward(g: NonNullable<CrewPage['goals']>[number])}
   {#if g.met}
-    <span class="paid"><Check size={14}/>{g.earned ? format('{0} Rays earned', g.earned) : g.pending ? format('{0} Rays pending', g.pending) : t('Goal complete')}</span>
+    <span class="paid"><Check size={14}/>{g.earned ? format('{0} Rays earned', g.earned) : t('Goal complete')}</span>
   {:else}
     <span class="reward"><Ray size={13}/>{format('{0} Rays', g.rays)}</span>
   {/if}
@@ -187,6 +190,9 @@
 <div class="crew">
   <header data-tauri-drag-region>
     {@render menu()}
+    {#if boardView}
+      <button class="icon board-back" aria-label={t('Back')} onclick={back}><ArrowLeft size={16}/></button>
+    {/if}
     <h1><Flag size={16}/>{t('Crew')}</h1>
     <span class="sep">/</span>
     {#if boardView}
@@ -197,14 +203,10 @@
       <b>{t('Find a crew')}</b>
     {/if}
     <div class="drag" data-tauri-drag-region></div>
-    <button class="action board" class:on={boardView} aria-pressed={boardView} onclick={() => boardView ? home() : leaderboard()}><Trophy size={15}/>{t('Leaderboard')}</button>
     {#if crew && page && !boardView}
-      {#if chat && crew.group && !chatBeside}
-        <button class="action" class:on={chatOver} aria-pressed={chatOver} onclick={() => chatOver = !chatOver}><MessageCircle size={15}/>{t('Crew chat')}</button>
-      {/if}
       <button class="icon" title={t('Crew settings')} aria-label={t('Crew settings')} onclick={() => editing = true}><Sliders size={16}/></button>
       <button class="action primary" onclick={() => inviting = true}><UserPlus size={15}/>{t('Invite')}</button>
-    {:else if !loading && !crew}
+    {:else if !loading && !crew && !boardView}
       <small class="seats">{t('You’re not in a crew yet')}</small>
     {/if}
     {@render banner?.(false)}
@@ -241,13 +243,14 @@
       {/if}
     </div>
   {:else if crew && page}
-    <div class="body" class:chat={!!chat && !!crew.group && chatBeside} bind:clientWidth={bodyWidth}>
+    <div class="body">
       <main>
         <section class="hero">
           <Emblem emblem={crew.emblem} colour={crew.colour} size={66} animated={crew.animated}/>
           <div class="title">
             <h2>{crew.name}<span class="level">{format('Level {0}', crew.level)}</span>{#if crew.tag}<span class="tag">{crew.tag}</span>{/if}</h2>
             <p>{crew.public ? t('Public crew') : t('Private crew')} · {format('#{0} of {1} crews this week', crew.rank ?? 1, crew.crews ?? 1)}{' · '}{format('{0} of {1} seats', crew.members, crew.seats)}{#if crew.founder}{' · '}{format('started by {0} on {1}', crew.founder, days.format(new Date(crew.created * 1000)))}{/if}</p>
+            {@render boardLink()}
             {#if crew.motto}<p class="motto">{crew.motto}</p>{/if}
           </div>
           <div class="faces">
@@ -327,7 +330,7 @@
             </div>
           {/each}
           <p class="note">{t('Mine 3 hours or keep 100 ORN staked all week to qualify. For new members, stake counts from joining. Join before a goal is met to earn its Rays.')}</p>
-          <p class="note">{format('Up to {0} Rays a week including invites. Rewards have a 3-day hold. Newcomers who qualify again next week unlock more seats.', page.weekly_cap)}</p>
+          <p class="note">{format('Up to {0} Rays a week including invites. Newcomers who qualify again next week unlock more seats.', page.weekly_cap)}</p>
         </section>
         <section class="members">
           <h3>{t('Members')}<small>{crew.members}</small></h3>
@@ -347,18 +350,12 @@
           {/each}
         </section>
       </main>
-      {#if chat && viewer && crew.group && chatBeside}
-        {#key crew.group}<CrewChat {chat} {viewer} group={crew.group} name={crew.name} open={() => openChat(crew.group!)}/>{/key}
-      {:else if chat && viewer && crew.group && chatOver}
-        <button class="scrim" aria-label={t('Close')} onclick={() => chatOver = false}></button>
-        <aside class="over">{#key crew.group}<CrewChat {chat} {viewer} group={crew.group} name={crew.name} open={() => openChat(crew.group!)}/>{/key}</aside>
-      {/if}
     </div>
   {:else}
     <div class="body find">
       <main>
         <section class="intro">
-          <h2>{t('Public crews')}</h2>
+          <div class="public-title"><h2>{t('Public crews')}</h2>{@render boardLink()}</div>
           <p>{t('Join one with a free seat, or start your own. Private crews are invite-only and don’t show here.')}</p>
         </section>
         <div class="tools">
@@ -425,32 +422,40 @@
 {/if}
 {#if editing && page?.crew}
   {@const c = page.crew}
-  <Modal title={t('Crew settings')} close={() => editing = false}>
+  <Modal title={t('Crew settings')} size={page.captain ? 'xl' : 'lg'} close={() => editing = false}>
     {#if page.captain}
-      <div class="settings">
-        <label>{t('Name')}<input value={c.name} maxlength="24" onchange={e => act(() => client.request(viewer!, { kind: 'crew_edit', name: e.currentTarget.value }))}/></label>
-        <label>{t('Motto')}<input value={c.motto} maxlength="80" onchange={e => act(() => client.request(viewer!, { kind: 'crew_edit', motto: e.currentTarget.value }))}/></label>
-        <span class="label">{t('Emblem')}</span>
-        {@render emblemPicker(c.emblem, c.colour, e => act(() => client.request(viewer!, { kind: 'crew_edit', emblem: e })))}
-        <span class="label">{t('Crew colour')}</span>
-        {@render colourPicker(c.emblem, c.colour, page.colours, colour => act(() => client.request(viewer!, { kind: 'crew_edit', colour })))}
-        <span class="label">{t('Who can join')}</span>
-        <div class="pair">
-          <button class="choice" class:on={c.public} onclick={() => act(() => client.request(viewer!, { kind: 'crew_edit', public: true }))}><Globe size={15}/><b>{t('Public')}</b></button>
-          <button class="choice" class:on={!c.public} onclick={() => act(() => client.request(viewer!, { kind: 'crew_edit', public: false }))}><Lock size={15}/><b>{t('Private')}</b></button>
-        </div>
-        {#if c.level >= 2}
-          <label>{t('Crew tag')}<input value={c.tag ?? ''} maxlength="4" onchange={e => act(() => client.request(viewer!, { kind: 'crew_edit', tag: e.currentTarget.value }))}/></label>
-        {/if}
-        <span class="label">{t('Members')}</span>
-        {#each (page.members ?? []).filter(m => !m.you) as m (m.id)}
-          <div class="member">
-            <Avatar name={m.name} file={m.picture} id={m.id} look={m.look} load={client.picture} size={28}/><b>{m.name}</b>
-            <button class="action" disabled={busy} onclick={() => act(() => client.request(viewer!, { kind: 'crew_member', id: m.id, remove: false, captain: !m.captain }))}>{m.captain ? t('Remove captain') : t('Make captain')}</button>
-            {#if !m.captain}<button class="action" disabled={busy} onclick={() => act(() => client.request(viewer!, { kind: 'crew_member', id: m.id, remove: true }))}>{t('Remove')}</button>{/if}
+      <div class="settings-grid">
+        <div class="settings">
+          <label>{t('Name')}<input value={c.name} maxlength="24" onchange={e => act(() => client.request(viewer!, { kind: 'crew_edit', name: e.currentTarget.value }))}/></label>
+          <label>{t('Motto')}<input value={c.motto} maxlength="80" onchange={e => act(() => client.request(viewer!, { kind: 'crew_edit', motto: e.currentTarget.value }))}/></label>
+          <span class="label">{t('Who can join')}</span>
+          <div class="pair">
+            <button class="choice" class:on={c.public} onclick={() => act(() => client.request(viewer!, { kind: 'crew_edit', public: true }))}><Globe size={15}/><b>{t('Public')}</b></button>
+            <button class="choice" class:on={!c.public} onclick={() => act(() => client.request(viewer!, { kind: 'crew_edit', public: false }))}><Lock size={15}/><b>{t('Private')}</b></button>
           </div>
-        {/each}
+          {#if c.level >= 2}
+            <label>{t('Crew tag')}<input value={c.tag ?? ''} maxlength="4" onchange={e => act(() => client.request(viewer!, { kind: 'crew_edit', tag: e.currentTarget.value }))}/></label>
+          {/if}
+        </div>
+        <div class="settings appearance">
+          <span class="label">{t('Emblem')}</span>
+          {@render emblemPicker(c.emblem, c.colour, e => act(() => client.request(viewer!, { kind: 'crew_edit', emblem: e })))}
+          <span class="label">{t('Crew colour')}</span>
+          {@render colourPicker(c.emblem, c.colour, page.colours, colour => act(() => client.request(viewer!, { kind: 'crew_edit', colour })))}
+        </div>
       </div>
+      {#if page.members?.some(m => !m.you)}
+        <div class="settings roster">
+          <span class="label">{t('Members')}</span>
+          {#each (page.members ?? []).filter(m => !m.you) as m (m.id)}
+            <div class="member">
+              <Avatar name={m.name} file={m.picture} id={m.id} look={m.look} load={client.picture} size={28}/><b>{m.name}</b>
+              <button class="action" disabled={busy} onclick={() => act(() => client.request(viewer!, { kind: 'crew_member', id: m.id, remove: false, captain: !m.captain }))}>{m.captain ? t('Remove captain') : t('Make captain')}</button>
+              {#if !m.captain}<button class="action" disabled={busy} onclick={() => act(() => client.request(viewer!, { kind: 'crew_member', id: m.id, remove: true }))}>{t('Remove')}</button>{/if}
+            </div>
+          {/each}
+        </div>
+      {/if}
     {:else}
       <p class="note">{t('Only the crew’s captains can change its name, emblem or who can join.')}</p>
     {/if}
@@ -472,13 +477,8 @@
   .seats { color: var(--dim); font-size: 12.5px; }
   .center { flex: 1; display: grid; place-items: center; }
   .body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); --pad: clamp(20px, 3vw, 52px); }
-  .body.chat { grid-template-columns: minmax(0, 1fr) clamp(320px, 30%, 400px); }
-  .body:not(.find):not(.board) { position: relative; }
-  .scrim { position: absolute; inset: 0; z-index: 5; background: rgba(0, 0, 0, .35); border: 0; border-radius: 0; }
-  .over { position: absolute; top: 0; right: 0; bottom: 0; z-index: 6; width: min(400px, 100%); display: flex; flex-direction: column;
-    background: var(--bg, #000); border-left: 1px solid var(--stroke); box-shadow: -24px 0 48px rgba(0, 0, 0, .45); animation: slide .18s ease-out; }
-  .over > :global(*) { flex: 1; min-height: 0; }
-  @keyframes slide { from { transform: translateX(24px); opacity: 0; } }
+  .public-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .title .board-link { margin-top: 12px; }
   .body.find { grid-template-columns: minmax(0, 1fr) clamp(300px, 27vw, 400px); }
   main { overflow: auto; min-height: 0; padding-bottom: 40px; container: crew / inline-size; }
   section { border-bottom: 1px solid var(--stroke); }
@@ -528,7 +528,7 @@
   h3 small { color: var(--dim); font-weight: 450; font-size: 13px; }
   .head > small { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 12.5px; }
   .goal { display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(80px, 210px) 150px 140px; align-items: center; gap: 16px; padding: 14px var(--pad); border-top: 1px solid var(--divider); }
-  /* Narrow column (sidebar and chat open in a small window): title and
+  /* Narrow column: title and
      reward on top, progress under the title, so nothing gets squeezed. */
   .goals { container-type: inline-size; }
   @container (max-width: 760px) {
@@ -603,7 +603,7 @@
   .search input { flex: 1; min-width: 0; min-height: 0; padding: 0; border: 0; outline: none; color: var(--ink); font-size: 13px; background: none; }
   .row.list { grid-template-columns: minmax(0, 1fr) 150px 52px 76px 84px 40px 72px; gap: 18px; padding-block: 10px; }
   .row.ranked { grid-template-columns: 36px minmax(0, 1fr) 140px 56px 108px 84px 72px; gap: 18px; padding-block: 10px; }
-  :is(.list, .ranked).labels { position: sticky; top: 0; z-index: 1; background: var(--bg, #000); border-top: 0; padding-block: 9px; font-size: 12px; }
+  :is(.list, .ranked).labels { position: sticky; top: 0; z-index: 1; background: var(--background); border-top: 0; padding-block: 9px; font-size: 12px; }
   :is(.list, .ranked).labels span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   :is(.list, .ranked).labels span:nth-child(n+2) { text-align: right; }
   .row.list.labels span:first-child { text-align: left; padding-left: 46px; }
@@ -616,7 +616,6 @@
   .board .intro, .find .intro { padding-block: 22px 18px; border-bottom: 1px solid var(--stroke); }
   .row.yours { background: color-mix(in srgb, #8f7ad6 10%, transparent); }
   em.lock { display: inline-flex; align-items: center; gap: 3px; }
-  header .action.on { border-color: var(--ink); }
   .go { justify-self: end; }
   .full { padding: 6px 12px; border: 1px solid var(--stroke); border-radius: 8px; color: var(--dim); font-size: 13px; }
   .empty { padding: 24px var(--pad); color: var(--dim); font-size: 13.5px; }
@@ -627,31 +626,47 @@
   .warn { color: #f3d9a0 !important; }
   .paste { display: flex; gap: 8px; }
   .paste input, label input { flex: 1; min-width: 0; min-height: 38px; padding: 0 12px; border: 1px solid var(--stroke); border-radius: 9px; background: none; color: var(--ink); font-size: 13.5px; }
+  .settings-grid { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); gap: 22px; }
+  .appearance { border-left: 1px solid var(--stroke); padding-left: 20px; }
+  .roster { border-top: 1px solid var(--stroke); padding-top: 16px; }
+  .settings .emblems { max-height: 188px; }
+  .settings .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .settings .choice { padding: 10px; align-items: center; justify-content: center; gap: 6px; overflow-wrap: anywhere; }
+  @media (max-width: 680px) {
+    .settings-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .appearance { border: 0; padding: 0; }
+  }
   form, .settings { display: flex; flex-direction: column; gap: 10px; }
   label, .label { display: flex; flex-direction: column; gap: 7px; color: var(--dim); font-size: 12.5px; }
   .emblems { display: flex; flex-wrap: wrap; gap: 6px; max-height: 236px; overflow-y: auto; }
+  .emblems.colours { gap: 3px; }
   .search.glyphs { width: 100%; }
   .emblems button { padding: 3px; border-radius: 10px; border: 1.5px solid transparent; }
   .emblems button.on { border-color: var(--ink); }
   .choice { display: flex; align-items: flex-start; gap: 10px; text-align: left; padding: 12px 14px; border: 1px solid var(--stroke); border-radius: 11px; color: var(--dim); }
-  .choice.on { border-color: #8f7ad6; background: #120f1d; color: var(--ink); }
+  .choice.on { border-color: var(--accent, var(--ink)); background: var(--selected); color: var(--ink); }
   .choice b { display: block; color: var(--ink); font-size: 13.5px; font-weight: 600; }
   .choice small { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.4; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .member { display: flex; align-items: center; gap: 10px; }
-  .member b { flex: 1; font-size: 13.5px; font-weight: 550; }
-  .leave { display: grid; gap: 8px; margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--stroke); }
+  .member { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .member b { flex: 1 1 100px; overflow-wrap: anywhere; font-size: 13.5px; font-weight: 550; }
+  .leave { display: grid; gap: 8px; padding-top: 20px; border-top: 1px solid var(--stroke); }
   .leave .note { padding: 0; text-align: center; }
   /* Pastel red: the theme's soft red, with the page colour for the words. */
   .danger { width: 100%; min-height: 46px; border-radius: 13px; border-color: transparent; font-size: 14.5px; font-weight: 600;
     color: var(--background); background: var(--danger, #ff9d9d); }
+  @media (min-width: 681px) {
+    .leave { grid-template-columns: 1fr auto; align-items: center; gap: 20px; padding-top: 16px; }
+    .leave .note { text-align: left; grid-column: 1; grid-row: 1; }
+    .leave .danger { width: auto; min-height: 36px; border-radius: 9px; font-size: 13px; grid-column: 2; grid-row: 1; }
+  }
   .danger:enabled:hover { background: color-mix(in srgb, var(--danger, #ff9d9d) 86%, white); }
   .danger:disabled { opacity: .45; }
   /* Desktop: Toast centres it on the whole window. Phone: it sits over the page. */
   :global(.phone) .problem { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); }
   .problem { margin: 0; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 10px; background: var(--panel); border: 1px solid var(--stroke); font-size: 13px; max-width: 90%; }
   @media (max-width: 900px) {
-    .body.find, .body.chat { grid-template-columns: minmax(0, 1fr); }
+    .body.find { grid-template-columns: minmax(0, 1fr); }
     .start { border-left: 0; border-top: 1px solid var(--stroke); }
     .row:not(.m) { grid-template-columns: minmax(0, 1fr) 90px; }
     .row:not(.m) > :nth-child(3), .row:not(.m) > :nth-child(4) { display: none; }

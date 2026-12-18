@@ -1,3 +1,4 @@
+import { crewNotice, crewWin } from '../features/crew/notices.ts';
 import type { Look, Photo as PostPhoto } from './community.ts';
 import type { Label } from '../labels.ts';
 import type { PetFace, PetMessage, PetOrder, PetSaid, PetState, PetSummary } from './pets.ts';
@@ -262,6 +263,8 @@ export function rows(inbox: Inbox, room: string, adopt?: string, channel?: strin
 
 export function messageText(message: Message, t: (key: Label) => string): string {
   if (message.kind === 'deleted') return t('message removed');
+  if (message.kind === 'system') return crewNotice(message.body, t);
+  if (message.crew) return message.crew.name + ' · ' + crewWin(message.crew.goal, message.crew.rays, t);
   if (message.kind === 'note') return t(message.body as Label);
   if (message.kind === 'request') return t('Payment request');
   if (message.kind === 'paid') return t('Marked as paid');

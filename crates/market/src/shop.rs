@@ -527,7 +527,7 @@ impl Store {
             let balance = self.shop_balance(account)?;
             ensure!(
                 balance >= price * RAY,
-                "You need {} more settled Rays for this. Rays settle 3 days after you earn them.",
+                "You need {} more settled Rays for this.",
                 (price * RAY - balance.max(0) + RAY - 1) / RAY
             );
         }

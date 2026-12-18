@@ -56,7 +56,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   const pet: PetState = { pay_to: null, free: !petPays, wallets: [], waiting: null,
     prices: { adopt: '10', meal: '1', packs: [{ meals: 1, orn: '1', rays: 1 }, { meals: 7, orn: '7', rays: 7 }, { meals: 30, orn: '30', rays: 30 }],
       rays: { adopt: 10, meal: 1 } },
-    rays: { balance: 24, on_hold: 6.5, reason: null }, pet: null };
+    rays: { balance: 24, on_hold: 0, reason: null }, pet: null };
   let petLog: PetMessage[] = [];
   const said = (mine: boolean, body: string, minutes = 0, kind: 'text' | 'note' = 'text'): PetMessage =>
     ({ id: ++next, mine, body, kind, at: now - minutes * 60 });

@@ -8,7 +8,7 @@
   position: fixed; inset: 0; z-index: 1; isolation: isolate;
   padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   background: var(--ground); color: var(--ink);
-  --background: var(--ground); --bg: var(--ground); --panel: var(--surface); --stroke: var(--line);
+  --background: var(--ground); --panel: var(--surface); --stroke: var(--line);
   --quiet: var(--dim); --muted: var(--faint); --divider: var(--line);
   --selected: var(--surface-hover); --danger: var(--bad);
   --gutter: 16px;
@@ -52,34 +52,22 @@
 .phone-crew .crew > header :is(h1, .sep, .seats) { display: none; }
 .phone-crew .crew > header b { flex: 0 1 auto; min-width: 0; color: var(--ink); font-size: 17px; font-weight: 600; }
 .phone-crew .crew > header .drag { flex: 1 1 0; min-width: 4px; align-self: auto; height: 44px; }
-.phone-crew .crew > header :is(.back, .chat, .icon) {
+.phone-crew .crew > header .icon {
   width: 44px; height: 44px; min-width: 44px; margin: 0; padding: 0; border-radius: 22px; color: var(--ink);
   display: inline-flex; align-items: center; justify-content: center;
 }
 .phone-crew .crew > header .action { min-height: 36px; height: 36px; padding: 0 12px; border-radius: 18px; font-size: 13px; }
-/* On the leaderboard the back arrow returns to the crew, so it needs no
-   Leaderboard button of its own. */
-.phone-crew .crew > header .board.on { display: none; }
-
-/* In a crew: the page names the crew right under the bar, so the bar just
-   says Crew and keeps its four tools as icons at the right: leaderboard,
-   chat, settings, then Invite as a filled circle. */
+/* The phone already has a Back arrow that handles the leaderboard. */
+.phone-crew .crew > header .board-back { display: none; }
+.phone-crew .crew .hero .board-link { grid-column: 1 / -1; justify-self: start; }
 .phone-crew .crew > header:has(.name) > .name { display: none; }
 .phone-crew .crew > header:has(.name) > h1 {
   display: block; flex: 0 1 auto; min-width: 0; padding-left: 4px; color: var(--ink); font-size: 17px; font-weight: 600;
 }
 .phone-crew .crew > header:has(.name) > h1 svg { display: none; }
-.phone-crew .crew > header:has(.name) > .board { order: 1; }
-.phone-crew .crew > header:has(.name) > .chat { order: 2; }
-.phone-crew .crew > header:has(.name) > .icon:not(.back, .chat) { order: 3; }
-.phone-crew .crew > header:has(.name) > .action.primary { order: 4; }
-.phone-crew .crew > header:has(.name) > :is(.board, .action.primary) {
+.phone-crew .crew > header:has(.name) > .action.primary {
   width: 44px; min-width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; gap: 0; font-size: 0;
   display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;
-}
-.phone-crew .crew > header:has(.name) > .board { border: 0; background: none; color: var(--ink); }
-.phone-crew .crew > header:has(.name) > .board svg { width: 20px; height: 20px; }
-.phone-crew .crew > header:has(.name) > .action.primary {
   margin-left: 2px; border: 4px solid transparent; background: var(--ink) padding-box; color: var(--ground);
 }
 .phone-crew .crew > header:has(.name) > .action.primary svg { width: 17px; height: 17px; }

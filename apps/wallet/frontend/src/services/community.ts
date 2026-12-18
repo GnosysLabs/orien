@@ -301,7 +301,7 @@ export function problem(e: unknown) {
     case 'invalid': return 'Check the text or attachment and try again.';
     case 'they-own': return 'They already have that item, so it wasn’t sent.';
     case 'you-own': return 'You already own that item.';
-    case 'short': return 'You need more ready Rays for this. New Rays are ready 3 days after you earn them.';
+    case 'short': return 'You need more Rays for this.';
     case 'gift-limit': return 'That’s the most gifts you can send today. Try again tomorrow.';
     case 'buy-limit': return 'That’s the most you can buy today. Try again tomorrow.';
     case 'no-gifts': return 'This person can’t take gifts right now.';
