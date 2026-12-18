@@ -2852,7 +2852,7 @@
     ],
     [
       "^Shout · (\\d+) Rays$",
-      "외치기 · {0} Rays"
+      "확성기 · {0} Rays"
     ],
     [
       "^Your message glows on top of the group chat for (\\d+) minutes?$",
@@ -2860,11 +2860,11 @@
     ],
     [
       "^Someone is shouting right now\\. Free again in (\\d+:\\d{2})$",
-      "지금 다른 사람이 외치는 중입니다. {0} 후에 다시 가능"
+      "지금 다른 사람이 확성기를 쓰는 중입니다. {0} 후에 다시 가능"
     ],
     [
       "^You need ([\\d.]+) more Rays? to shout$",
-      "외치려면 Rays가 {0} 더 필요합니다"
+      "확성기를 쓰려면 Rays가 {0} 더 필요합니다"
     ]
   ],
   "_guides": {
@@ -3939,20 +3939,20 @@
   "account suspended": "계정 정지",
   "Limits": "한도",
   "New Rays are ready 3 days after you earn them.": "새로 받은 Rays는 3일 후에 사용할 수 있습니다.",
-  "Shout": "외치기",
-  "Shout · Free": "외치기 · 무료",
+  "Shout": "확성기",
+  "Shout · Free": "확성기 · 무료",
   "Free": "무료",
-  "End this shout?": "이 외치기를 끝낼까요?",
+  "End this shout?": "이 확성기를 끌까요?",
   "End": "끝내기",
   "Keep": "유지",
-  "End shout": "외치기 끝내기",
-  "Cancel shout": "외치기 취소",
-  "Tap again to shout": "한 번 더 탭하면 외칩니다",
-  "Shout to everyone": "모두에게 외치기",
-  "You can't shout right now.": "지금은 외칠 수 없습니다.",
-  "Someone is shouting right now. Try again when it ends.": "지금 다른 사람이 외치는 중입니다. 끝나면 다시 시도하세요.",
-  "You need more settled Rays to shout.": "외치려면 사용 가능한 Rays가 더 필요합니다.",
-  "You can only shout your own messages.": "자신의 메시지만 외칠 수 있습니다.",
+  "End shout": "확성기 끄기",
+  "Cancel shout": "확성기 취소",
+  "Tap again to shout": "다시 탭하면 확성기로 보냅니다",
+  "Shout to everyone": "확성기로 보내기",
+  "You can't shout right now.": "지금은 확성기를 쓸 수 없습니다.",
+  "Someone is shouting right now. Try again when it ends.": "지금 다른 사람이 확성기를 쓰는 중입니다. 끝나면 다시 시도하세요.",
+  "You need more settled Rays to shout.": "확성기를 쓰려면 사용 가능한 Rays가 더 필요합니다.",
+  "You can only shout your own messages.": "자신의 메시지만 확성기로 보낼 수 있습니다.",
   "That message is gone.": "그 메시지는 더 이상 없습니다.",
-  "Shout isn't open on Orien Network yet.": "Orien Network에서는 아직 외치기를 열지 않았습니다."
+  "Shout isn't open on Orien Network yet.": "Orien Network에서는 아직 확성기를 열지 않았습니다."
 }
