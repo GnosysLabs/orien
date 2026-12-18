@@ -224,7 +224,11 @@
   .danger:enabled:hover { background: #d9453c !important; }
   .photo, img { display: block; max-width: 85vw; max-height: 75vh; object-fit: contain; border-radius: 18px; }
   .notice { color: var(--dim); }
+  .minicard { --card-corner: 21px; }
   .minicard > p { margin: 0; padding: 20px 16px 20px 60px; }
+  /* The mini profile card does not clip: a Rays shop frame's wings or tail can stand out past
+     its edge. Its banner rounds its own corners instead (Profile.svelte). */
+  :global(.frame.bare:has(> .body > .minicard)), :global(.frame.bare:has(> .body > .minicard) > .body) { overflow: visible; }
   .closer { position: absolute; left: 8px; top: 8px; z-index: 2; }
   .closer :global(.icon) { width: 32px; height: 32px; border-radius: 50%; background: #0009; color: #fff; }
   @media (pointer: coarse) { .closer :global(.icon) { width: 44px; height: 44px; } }

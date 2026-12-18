@@ -18,7 +18,7 @@
 
   import Emblem from '../looks/Emblem.svelte';
   import Effect from '../looks/Effect.svelte';
-  import { effectOf, emblemOf, named } from '../looks/looks.ts';
+  import { effectOf, emblemOf, frameOf, named } from '../looks/looks.ts';
   import Shop from './Shop.svelte';
   import RaysPop from './RaysPop.svelte';
   import Toast from '../../components/Toast.svelte';
@@ -158,7 +158,8 @@
         <main bind:this={f.scroller} onscroll={scroll} hidden={side}>
           {#if v.profile}
             {@const person = v.profile.account}
-            <div class="identity" class:hasBanner={!!person.banner} bind:clientWidth={bannerWidth} style:--banner-width="{bannerWidth}px">
+            <div class="identity" class:hasBanner={!!person.banner} class:reach={frameOf(person.look)?.reach} bind:clientWidth={bannerWidth}
+              style:--banner-width="{bannerWidth}px" style:--portrait="{portraitSize}px">
               {#if person.banner}
                 {@const file = person.banner}
                 <button class="cover" aria-label="View full banner" onclick={() => f.dialog = {kind:'photo', file}}>
@@ -292,6 +293,9 @@
     position: relative; isolation: isolate; display: flex; align-items: center; gap: 18px;
     padding: 24px 26px 10px;
   }
+  /* Ears, hats and wings reach up to 44% past the portrait; the scroll box would cut
+     them at its top and left edge, so a header wearing one makes room. */
+  .identity.reach { padding-top: max(24px, calc(var(--portrait) * .44 + 4px)); padding-left: max(26px, calc(var(--portrait) * .43 + 4px)); }
   .identity h2 { min-width: 0; line-height: 1.1; letter-spacing: -.025em; display: flex; align-items: center; gap: 10px; }
   /* Over the profile effect, which sits on the banner behind them. */
   .identity .portrait, .identity h2 { position: relative; }
@@ -333,6 +337,7 @@
   :global(.phone) aside { padding: 0 16px 32px; border-left: 0; }
   :global(.phone) .identity { padding: 20px 16px 8px; }
   :global(.phone) .hasBanner { padding-block: 16px; }
+  :global(.phone) .identity.reach { padding-top: max(20px, calc(var(--portrait) * .44 + 4px)); padding-left: max(16px, calc(var(--portrait) * .43 + 4px)); }
   /* The Community / Explore switch is a segmented control, as on iOS. */
   :global(.phone) .mobile { gap: 0; margin: 8px 16px; padding: 2px; border: 0; border-radius: 9px; background: var(--surface); }
   :global(.phone) .mobile button { flex: 1; min-height: 32px; padding: 0; border: 0; border-radius: 7px; font-size: 13px; }

@@ -1,4 +1,5 @@
 @import '../features/looks/looks.css';
+@import '../features/looks/frames.css';
 @import '../styles/chips.css';
 
 /* The old app's light themes need the same ink-darkening as 2.0's light
