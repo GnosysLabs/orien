@@ -10,7 +10,7 @@
     source: WalletSource;
     initial?: Partial<Preferences>;
     onPreferences?: (prefs: Preferences) => void;
-    banner?: Snippet;
+    banner?: Snippet<[boolean?, boolean?, Snippet?]>;
   } = $props();
 
   const view = setDisplay(new Display(untrack(() => initial)));

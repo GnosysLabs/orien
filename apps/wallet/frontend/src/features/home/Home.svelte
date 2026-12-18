@@ -7,7 +7,7 @@
   import PhoneApp from '../phone/PhoneApp.svelte';
   import Workspace from './Workspace.svelte';
 
-  let { source, banner }: { source: WalletSource; banner?: Snippet } = $props();
+  let { source, banner }: { source: WalletSource; banner?: Snippet<[boolean?, boolean?, Snippet?]> } = $props();
   const { t } = display();
   let wallet = $state.raw<WalletState>({ status: 'loading' });
   let observer: ReturnType<typeof observeWallet> | undefined;
