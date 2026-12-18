@@ -3816,22 +3816,61 @@
      spins out with the amount. */
   .rm-env { font-size: 18px; filter: saturate(1.1); }
   .env-msg { display: flex; align-items: center; gap: 12px; width: min(260px, 100%); margin: 6px 0 2px; padding: 12px 16px 12px 12px; border: 0; border-radius: 16px;
-    background: linear-gradient(135deg, #e8404a, #b8141f); color: #fff3d6; text-align: left; cursor: pointer; font: inherit;
+    background: linear-gradient(135deg, var(--env-paper-1, #e8404a), var(--env-paper-3, #b8141f)); color: var(--env-soft, #fff3d6); text-align: left; cursor: pointer; font: inherit;
     box-shadow: 0 6px 18px rgba(184, 20, 31, 0.28); transform-origin: 50% 90%; }
   .env-msg.wobble { animation: env-wobble 0.9s ease 0.15s 2; }
   .env-msg.seen { background: linear-gradient(135deg, #c9666b, #9a3e44); box-shadow: none; color: #f6dcc4; }
   @media (hover: hover) { .env-msg:hover { filter: brightness(1.06); } }
   .env-msg:focus:not(:focus-visible) { outline: none; }
-  .env-face { flex: none; position: relative; width: 38px; height: 46px; border-radius: 7px; background: linear-gradient(#f0525a, #c51d28);
-    box-shadow: inset 0 0 0 1px rgba(255, 220, 150, 0.35); }
-  .env-face::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 18px; border-radius: 7px 7px 50% 50% / 7px 7px 9px 9px; background: #a90f1a; }
+  .env-face { flex: none; position: relative; width: 38px; height: 46px; border-radius: 7px; background: linear-gradient(var(--env-flap-1, #f0525a), var(--env-paper-2, #c51d28));
+    box-shadow: inset 0 0 0 1px var(--env-face-edge, rgba(255, 220, 150, 0.35)); }
+  .env-face::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 18px; border-radius: 7px 7px 50% 50% / 7px 7px 9px 9px; background: var(--env-paper-3, #a90f1a); }
   .env-face::after { content: ""; position: absolute; left: 50%; top: 11px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%;
-    background: linear-gradient(135deg, #ffe28f, #e0a23a); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
+    background: linear-gradient(135deg, var(--env-seal-1, #ffe28f), var(--env-seal-2, #e0a23a)); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
   .env-msg.seen .env-face { filter: saturate(0.55); }
   .env-words { display: grid; gap: 2px; min-width: 0; }
-  .env-words b { font-size: 14px; font-weight: 650; color: #fff; }
+  .env-words b { font-size: 14px; font-weight: 650; color: var(--env-ink, #fff); }
   .env-msg.seen .env-words b { color: #fbe9dc; }
   .env-words small { font-size: 12px; opacity: 0.85; overflow-wrap: anywhere; }
+  /* A red envelope sent in a Rays shop skin: its colours come as --env-*
+     custom properties (the plain red one sets none, so the colours above
+     stand), and its moving touch as env-fx-foil, -aurora or -stars. */
+  .env-skin { --env-face-edge: color-mix(in srgb, var(--env-edge) 45%, transparent); }
+  .env-msg.env-skin { box-shadow: 0 6px 18px color-mix(in srgb, var(--env-paper-3) 32%, transparent); }
+  .env-msg.env-skin.seen { box-shadow: none; color: color-mix(in srgb, var(--env-soft) 80%, #8a8a8a);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--env-paper-1) 62%, #8f8f8f), color-mix(in srgb, var(--env-paper-3) 62%, #5f5f5f)); }
+  .env-msg.env-skin.seen .env-words b { color: color-mix(in srgb, var(--env-ink) 85%, #8a8a8a); }
+  #env-icon.env-skin { background: color-mix(in srgb, var(--env-paper-1) 18%, transparent); }
+  .env-msg[class*="env-fx-"] { position: relative; overflow: hidden; }
+  .env-msg[class*="env-fx-"] > * { position: relative; z-index: 1; }
+  :is(.env-msg, .eo-env)[class*="env-fx-"]::after, :is(.env-msg, .eo-env).env-fx-stars::before {
+    content: ""; position: absolute; inset: 0; z-index: 0; border-radius: inherit; pointer-events: none; }
+  .eo-env[class*="env-fx-"]::after { z-index: 3; }
+  .eo-env.env-fx-stars::before { z-index: 4; }
+  .eo-env[class*="env-fx-"] :is(.eo-from, .eo-got) { z-index: 4; }
+  /* Foil: a sheen that glides across and back. */
+  :is(.env-msg, .eo-env).env-fx-foil::after { background: linear-gradient(105deg, transparent 32%, rgba(255, 255, 255, 0.5) 47%, rgba(255, 255, 255, 0.12) 53%, transparent 66%) 100% 0 / 260% 100% no-repeat;
+    animation: env-foil 4.6s ease-in-out infinite alternate; }
+  @keyframes env-foil { to { background-position: 0 0; } }
+  /* Aurora: soft light in its own colours, drifting to and fro. */
+  :is(.env-msg, .eo-env).env-fx-aurora::after { mix-blend-mode: screen; opacity: 0.75;
+    background: radial-gradient(50% 42% at 28% 32%, color-mix(in srgb, var(--env-glow) 60%, transparent), transparent 72%),
+      radial-gradient(46% 38% at 72% 62%, color-mix(in srgb, var(--env-line) 45%, transparent), transparent 72%) 0 0 / 170% 170%;
+    animation: env-aurora 9s ease-in-out infinite alternate; }
+  @keyframes env-aurora { to { background-position: 100% 70%; } }
+  /* Stars: two sets of specks that slowly brighten and fade, in turn. */
+  :is(.env-msg, .eo-env).env-fx-stars::before, :is(.env-msg, .eo-env).env-fx-stars::after { animation: env-stars 3s ease-in-out infinite alternate; }
+  :is(.env-msg, .eo-env).env-fx-stars::before { animation-delay: -1.5s;
+    background: radial-gradient(1.4px 1.4px at 14% 22%, #fff 70%, transparent), radial-gradient(1px 1px at 38% 70%, #fff 70%, transparent),
+      radial-gradient(1.6px 1.6px at 62% 18%, #fff 70%, transparent), radial-gradient(1.1px 1.1px at 86% 48%, #fff 70%, transparent),
+      radial-gradient(1.2px 1.2px at 24% 86%, #fff 70%, transparent), radial-gradient(1.4px 1.4px at 74% 88%, #fff 70%, transparent); }
+  :is(.env-msg, .eo-env).env-fx-stars::after {
+    background: radial-gradient(1.1px 1.1px at 8% 56%, #fff 70%, transparent), radial-gradient(1.5px 1.5px at 30% 40%, #fff 70%, transparent),
+      radial-gradient(1px 1px at 52% 52%, #fff 70%, transparent), radial-gradient(1.3px 1.3px at 92% 14%, #fff 70%, transparent),
+      radial-gradient(1.2px 1.2px at 48% 94%, #fff 70%, transparent), radial-gradient(1.5px 1.5px at 94% 76%, #fff 70%, transparent); }
+  @keyframes env-stars { from { opacity: 0.2; } to { opacity: 1; } }
+  .env-msg.seen[class*="env-fx-"]::before, .env-msg.seen[class*="env-fx-"]::after { animation: none; opacity: 0.45; }
+  @media (prefers-reduced-motion: reduce) { :is(.env-msg, .eo-env)[class*="env-fx-"]::before, :is(.env-msg, .eo-env)[class*="env-fx-"]::after { animation: none !important; } }
   .env-row { display: flex; flex-direction: column; align-items: flex-start; margin: 4px 0; }
   .env-row.mine { align-items: flex-end; }
   .env-row time { margin-top: 2px; font-size: 11px; color: var(--faint); }
@@ -3866,30 +3905,39 @@
   /* The lucky wheel: six prizes, the pointer on top; the server picks where
      it stops and the wheel turns there. */
   #wh-card { position: relative; overflow: hidden;
-    background: radial-gradient(120% 70% at 50% 28%, rgba(255, 196, 64, 0.16), transparent 62%), radial-gradient(90% 60% at 50% 100%, rgba(166, 107, 255, 0.14), transparent 70%), var(--surface); }
+    background: radial-gradient(120% 70% at 50% 28%, var(--wh-tint, rgba(255, 196, 64, 0.16)), transparent 62%), radial-gradient(90% 60% at 50% 100%, rgba(166, 107, 255, 0.14), transparent 70%), var(--surface); }
   #wh-title { font-size: 22px; font-weight: 800; letter-spacing: -0.01em; text-transform: uppercase;
     background: linear-gradient(180deg, #fff3c4, #f2c94c 45%, #c98a1e); -webkit-background-clip: text; background-clip: text; color: transparent;
     filter: drop-shadow(0 2px 8px rgba(242, 201, 76, 0.35)); }
   #wh-wheel { position: relative; width: min(290px, 74vw); aspect-ratio: 1; margin: 18px auto 0; }
   /* A slow golden halo behind it, brighter while it spins. */
   #wh-wheel::before { content: ""; position: absolute; inset: -14px; border-radius: 50%; z-index: 0; opacity: .55; filter: blur(18px);
-    background: conic-gradient(#f2c94c, #e8404a, #a66bff, #4f8cff, #3fbf7f, #f2c94c); animation: wh-halo 8s linear infinite; transition: opacity .4s; }
+    background: var(--wh-halo, conic-gradient(#f2c94c, #e8404a, #a66bff, #4f8cff, #3fbf7f, #f2c94c)); animation: wh-halo 8s linear infinite; transition: opacity .4s; }
   #wh-wheel.spinning::before { opacity: .95; animation-duration: 1.4s; }
   @keyframes wh-halo { to { transform: rotate(360deg); } }
   #wh-wheel svg { position: relative; z-index: 1; width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 10px 22px rgba(0, 0, 0, .5)); }
   #wh-disc { transform-box: view-box; transform-origin: 0 0; transition: transform 5.2s cubic-bezier(.1, .75, .08, 1); }
-  .wh-bulb { fill: #fff6d0; animation: wh-blink 1.2s steps(1) infinite; }
+  .wh-bulb { fill: var(--wh-bulb, #fff6d0); animation: wh-blink 1.2s steps(1) infinite; }
   .wh-bulb.odd { animation-delay: .6s; }
   #wh-wheel.spinning .wh-bulb { animation-duration: .22s; }
   #wh-wheel.spinning .wh-bulb.odd { animation-delay: .11s; }
   #wh-wheel.won .wh-bulb { animation-duration: .35s; }
-  @keyframes wh-blink { 0% { fill: #fff6d0; filter: drop-shadow(0 0 3px #ffd75e); } 50% { fill: #7a5a12; filter: none; } }
+  @keyframes wh-blink { 0% { fill: var(--wh-bulb, #fff6d0); filter: drop-shadow(0 0 3px var(--wh-bulb-glow, #ffd75e)); } 50% { fill: var(--wh-bulb-off, #7a5a12); filter: none; } }
+  /* Rays shop skins: specks on the slices (still, or slowly brightening and
+     fading), and a sheen that glides over the disc and back. */
+  .wh-speck { fill: #fff; opacity: .85; }
+  #wh-wheel[data-fx="twinkle"] .wh-speck { animation: wh-twinkle 2.8s ease-in-out infinite alternate; }
+  #wh-wheel[data-fx="twinkle"] .wh-speck:nth-child(3n+1) { animation-delay: -1s; }
+  #wh-wheel[data-fx="twinkle"] .wh-speck:nth-child(3n+2) { animation-delay: -2s; animation-duration: 3.4s; }
+  @keyframes wh-twinkle { from { opacity: .15; } to { opacity: 1; } }
+  .wh-glint { animation: wh-glint 4.4s ease-in-out infinite alternate; }
+  @keyframes wh-glint { from { transform: translateX(-150px); } to { transform: translateX(150px); } }
   .wh-slice.win { animation: wh-win 0.5s ease-in-out 4 alternate; }
   @keyframes wh-win { to { filter: brightness(1.45) saturate(1.2); } }
   #wh-wheel .wh-pin { position: absolute; z-index: 2; top: -14px; left: 50%; width: 38px; height: 50px; margin-left: -19px; transform-origin: 50% 8px;
     background: #fff; clip-path: polygon(0 0, 100% 0, 100% 30%, 50% 100%, 0 30%); }
   #wh-wheel .wh-pin::after { content: ""; position: absolute; inset: 3px 3.5px 5px; clip-path: polygon(0 0, 100% 0, 100% 30%, 50% 100%, 0 30%);
-    background: linear-gradient(180deg, #ffb066, #ff7a1a 50%, #e0520a); }
+    background: var(--wh-pin, linear-gradient(180deg, #ffb066, #ff7a1a 50%, #e0520a)); }
   #wh-wheel .wh-pin.tick { animation: wh-tick .12s ease-out; }
   @keyframes wh-tick { 40% { transform: rotate(-22deg); } }
   .wh-bit { position: absolute; z-index: 3; left: 50%; top: 50%; width: 8px; height: 14px; border-radius: 2px; pointer-events: none;
@@ -3904,7 +3952,7 @@
   #wh-spin:not([hidden]):not(:disabled) { animation: wh-breathe 1.8s ease-in-out infinite; }
   @keyframes wh-breathe { 50% { transform: scale(1.04); box-shadow: 0 0 24px rgba(242, 201, 76, .45); } }
   @media (prefers-reduced-motion: reduce) {
-    #wh-wheel::before, .wh-bulb, #wh-spin, .wh-slice.win, #wh-won { animation: none !important; }
+    #wh-wheel::before, .wh-bulb, #wh-spin, .wh-slice.win, #wh-won, .wh-speck, .wh-glint { animation: none !important; }
     .wh-bit { display: none; }
   }
   #wh-text { margin: 16px auto 0; max-width: 300px; color: var(--dim); font-size: 13px; line-height: 1.45; }
@@ -3923,7 +3971,7 @@
   /* Wheel wins in a row, with no chat between, share one card. */
   .wh-group { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 12px; padding: 8px 10px; margin-top: 8px; }
   .wh-group > .wh-ico { width: 40px; height: 40px; display: grid; place-items: center; cursor: pointer; }
-  .wh-group > .wh-ico .wh-mini { width: 40px; height: 40px; filter: drop-shadow(0 2px 6px rgba(242, 201, 76, .35)); }
+  .wh-group > .wh-ico .wh-mini { width: 40px; height: 40px; filter: drop-shadow(0 2px 6px var(--wh-ico, rgba(242, 201, 76, .35))); }
   .wh-mini { display: block; }
   .wh-msg > span:first-child .wh-mini { width: 30px; height: 30px; }
   .rm-plus-menu .menu-row b.rm-plus-wheel { width: 20px; } .rm-plus-wheel .wh-mini { width: 20px; height: 20px; }
@@ -3980,6 +4028,9 @@
     background: var(--surface-hover); font-size: 10px; font-weight: 600; }
   .wh-win .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .wh-win b { color: #f2c94c; font-weight: 700; }
+  /* A winner's own wheel skin, small, beside their name. */
+  .wh-win.skinned:not(.jackpot) { background: var(--wh-tint); }
+  .wh-chip-wheel { display: grid; flex: none; margin: 0 -2px; } .wh-chip-wheel .wh-mini { width: 16px; height: 16px; }
   .wh-win.jackpot { background: #1b1407; box-shadow: inset 0 0 0 1px #f2c94c; }
   .wh-win.jackpot b { color: #ffd75e; }
   /* One person's several spins: their prizes as little coins, then the sum. */
@@ -4019,16 +4070,16 @@
     body:not(.phone) #eo-card #eo-close { margin-top: 16px; flex: none; }
   }
   .eo-env { position: relative; width: 210px; height: 300px; margin: 0 auto; border-radius: 20px; perspective: 700px;
-    background: linear-gradient(170deg, #ec4651, #b3121d 70%); box-shadow: 0 16px 36px rgba(179, 18, 29, 0.35); }
+    background: linear-gradient(170deg, var(--env-paper-1, #ec4651), var(--env-paper-3, #b3121d) 70%); box-shadow: 0 16px 36px rgba(179, 18, 29, 0.35); }
   .eo-flap { position: absolute; z-index: 3; left: 0; right: 0; top: 0; height: 118px; border-radius: 20px 20px 50% 50% / 20px 20px 46px 46px;
-    background: linear-gradient(#c9202c, #a30e19); box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18); transform-origin: 50% 0; backface-visibility: hidden; }
-  .eo-seal { position: absolute; z-index: 4; left: 50%; top: 82px; width: 72px; height: 72px; margin-left: -36px; padding: 0; border: 3px solid #ffe7a6; border-radius: 50%;
-    display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, #fff0b8, #f3c457 45%, #d1952c); cursor: pointer;
+    background: linear-gradient(var(--env-flap-1, #c9202c), var(--env-flap-2, #a30e19)); box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18); transform-origin: 50% 0; backface-visibility: hidden; }
+  .eo-seal { position: absolute; z-index: 4; left: 50%; top: 82px; width: 72px; height: 72px; margin-left: -36px; padding: 0; border: 3px solid var(--env-seal-3, #ffe7a6); border-radius: 50%;
+    display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, var(--env-seal-1, #fff0b8), var(--env-seal-2, #f3c457) 45%, var(--env-seal-4, #d1952c)); cursor: pointer;
     box-shadow: 0 6px 16px rgba(80, 0, 0, 0.35); animation: eo-breathe 1.8s ease-in-out infinite; }
   .eo-seal:disabled { cursor: default; animation: none; opacity: 0.85; }
   .eo-seal:focus:not(:focus-visible) { outline: none; }
-  .eo-mark { display: block; width: 34px; height: 34px; background: #9c2a12; -webkit-mask: url("mark.svg") center / contain no-repeat; mask: url("mark.svg") center / contain no-repeat; }
-  .eo-from { position: absolute; left: 14px; right: 14px; bottom: 26px; display: grid; justify-items: center; gap: 8px; color: #ffe9bd; }
+  .eo-mark { display: block; width: 34px; height: 34px; background: var(--env-seal-ink, #9c2a12); -webkit-mask: url("mark.svg") center / contain no-repeat; mask: url("mark.svg") center / contain no-repeat; }
+  .eo-from { position: absolute; left: 14px; right: 14px; bottom: 26px; display: grid; justify-items: center; gap: 8px; color: var(--env-soft, #ffe9bd); }
   .eo-from .avatar, .eo-who .avatar { position: relative; overflow: hidden; flex: none; border-radius: 50%; display: grid; place-items: center;
     background: var(--surface-hover); color: var(--ink); font-size: 13px; font-weight: 600; }
   .eo-from .avatar img, .eo-who .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -4038,9 +4089,14 @@
   .eo-coin { position: absolute; z-index: 2; left: 50%; top: 96px; width: 84px; height: 84px; margin-left: -42px; border-radius: 50%; display: grid; place-items: center;
     background: radial-gradient(circle at 35% 30%, #fff4c4, #f5c654 45%, #c88a22); box-shadow: inset 0 0 0 4px rgba(255, 240, 190, 0.7), 0 8px 18px rgba(0, 0, 0, 0.3); opacity: 0; }
   .eo-coin .eo-mark { width: 40px; height: 40px; background: #8a5a10; }
-  .eo-got { position: absolute; left: 0; right: 0; bottom: 30px; display: grid; gap: 2px; color: #ffe39a; opacity: 0; }
+  .eo-got { position: absolute; left: 0; right: 0; bottom: 30px; display: grid; gap: 2px; color: var(--env-ink, #ffe39a); opacity: 0; }
   .eo-got b { font-size: 30px; font-weight: 750; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-  .eo-got span { font-size: 12.5px; color: #ffe9bd; opacity: 0.9; }
+  .eo-got span { font-size: 12.5px; color: var(--env-soft, #ffe9bd); opacity: 0.9; }
+  /* In a Rays shop skin: its shadow, the flap's fine edge, the seal's shade. */
+  .eo-env.env-skin { box-shadow: 0 16px 36px color-mix(in srgb, var(--env-paper-3) 40%, transparent); }
+  .eo-env.env-skin .eo-flap { box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18), inset 0 -1.5px 0 color-mix(in srgb, var(--env-edge) 55%, transparent); }
+  .eo-env.env-skin .eo-seal { box-shadow: 0 6px 16px color-mix(in srgb, var(--env-shade) 50%, transparent); }
+  .eo-env.env-skin .eo-from .avatar { box-shadow: 0 0 0 2px color-mix(in srgb, var(--env-edge) 60%, transparent); }
   .eo-bits { position: absolute; z-index: 5; left: 50%; top: 70px; width: 0; height: 0; }
   .eo-bit { position: absolute; width: 8px; height: 12px; border-radius: 2px; background: var(--c); opacity: 0; }
   /* Waiting on the network: the seal spins. */
@@ -20048,7 +20104,18 @@
         }
         void petPreview();
       } },
-      onClose() { repaint(); void petPreview(); },
+      onClose(worn) {
+        // What you wear now: your wheel and envelope skins follow it at once.
+        if (worn && board.me?.id === viewer) {
+          board.me.look = worn;
+          if (cm.you && cm.you.id === viewer) cm.you.look = worn;
+          rememberLook(lookKey("id", viewer), worn);
+          rememberLook(lookKey("name", board.me.name), worn);
+          whMine();
+          if (chat.room && !$("chat").hidden) { room.key = null; roomPaint(false, true); }
+        }
+        repaint(); void petPreview();
+      },
     });
     repaint();
   }
@@ -22093,7 +22160,7 @@
         ${m.body && !m.envelope && !m.wheel && !m.wheel_rays && !m.rays && !win && !m.post_only ? `<div class="rm-body${big ? ` big e${big}` : ""} ${skin.class}" style="${skin.style}">${skin.rain ? lookRain() : ""}${roomRich(roomBody(m), m.mentions)}${m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : ""}</div>` : ""}
         ${m.body && !m.envelope && !m.wheel && !m.wheel_rays && !m.rays && !win && !m.post_only ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
         ${m.envelope ? "" : cmYouTube(m.body)}${cmMedia({ pictures: roomPics(m), gif: m.gif, link: invite ? null : m.link })}${crewSlot(invite)}
-        ${envCard(m.envelope)}${whCard(m.wheel || m.wheel_rays)}${m.rays ? ryWeekCard(m.rays) : ""}${win}${m.post ? rmPostCard(m.post) : ""}
+        ${envCard(m.envelope)}${whCard(m.wheel || m.wheel_rays, look)}${m.rays ? ryWeekCard(m.rays) : ""}${win}${m.post ? rmPostCard(m.post) : ""}
         ${chips ? `<div class="rm-reacts">${chips}</div>` : ""}
       </div>
       <div class="rm-tools">
@@ -22311,6 +22378,11 @@
   const envOrn = (u) => Number((Number(u || 0) / 1e9).toFixed(4)).toLocaleString(undefined, { maximumFractionDigits: 4 });
   const envMe = () => chat.room ? (room.you && room.you.id) : chat.me;
   const envMine = (e) => !!(e.yours || (e.sender && e.sender.id != null && e.sender.id === envMe()));
+  // A Rays shop skin: the one an envelope was sent in (its `skin`), or the
+  // one you wear now. Its colours as custom properties, and a class for its
+  // moving touch; nothing for the plain red envelope.
+  const envSkin = (e) => window.OrienV1?.envelopeInfo ? OrienV1.envelopeInfo(e && e.skin) : { key: "classic", class: "", style: "" };
+  const envMySkin = () => window.OrienV1?.envelopeInfoOf ? OrienV1.envelopeInfoOf(myLook()) : { key: "classic", class: "", style: "" };
   // Units to the plain decimal ORN that send_payment takes.
   const envPlain = (u) => { const b = BigInt(u), w = b / 1000000000n, f = (b % 1000000000n).toString().padStart(9, "0").replace(/0+$/, ""); return w.toString() + (f ? "." + f : ""); };
   // What the card in the chat says under "Red envelope".
@@ -22331,7 +22403,8 @@
     envs.set(e.id, e);
     const mineSent = envMine(e);
     const live = e.state === "open" && e.mine == null && e.left > 0 && !mineSent;
-    return `<button class="env-msg${live ? " wobble" : " seen"}" data-env="${e.id}">
+    const skin = envSkin(e);
+    return `<button class="env-msg${live ? " wobble" : " seen"}${skin.class ? ` ${skin.class}` : ""}"${skin.style ? ` style="${skin.style}"` : ""} data-env="${e.id}">
       <span class="env-face"></span><span class="env-words"><b>Red envelope</b><small>${esc(envLine(e))}</small></span></button>`;
   }
   const envKey = (e) => e ? [e.state, e.left, e.mine, (e.claims || []).length] : null;
@@ -22377,11 +22450,19 @@
     $("env-shares").value = env.room ? "5" : "1";
     $("env-shares-box").hidden = !env.room;
     $("env-problem").hidden = true;
+    // The envelope on top is the one it goes in: the skin you wear.
+    envDressSend();
+    void myLookLoad();
     $("env-no").disabled = false;
     envPaint();
     const veil = $("env-veil");
     if (veil.hidden) { veil.hidden = false; requestAnimationFrame(() => veil.classList.add("on")); }
     try { await envConfig(); envPaint(); } catch (err) { problem("env-problem", mkProblem(err)); }
+  }
+  function envDressSend() {
+    const skin = envMySkin();
+    $("env-icon").className = skin.class;
+    $("env-icon").style.cssText = skin.style;
   }
   function envCloseSend() {
     if (env.busy) return;
@@ -22392,7 +22473,7 @@
   // ---- The lucky wheel: one free spin a day for whoever mines ----
   // The server picks the prize; the wheel only turns to it. Every spin is
   // told in the group chat.
-  var wh = { status: null, busy: false, turn: 0, due: false };
+  var wh = { status: null, busy: false, turn: 0, due: false, drawn: null, mine: null };
   // The wheel pays Rays, added to the account at once for the Rays shop.
   // A spin or a chat line from before then says ORN; the two are never
   // added together. `x` is a prize, a spin or a chat line's win.
@@ -22400,30 +22481,90 @@
   const whIsRays = (x) => x != null && x.rays != null;
   const whAmt = (x) => whIsRays(x) ? whNum(x.rays) : String(x.orn);
   const whUnit = (x) => whIsRays(x) ? "Rays" : "ORN";
+  // Your own look, for the wheel you spin and the envelopes you send. The
+  // Market's /me leaves it out, so it is Community's answer about you, any
+  // answer that showed you, or the shop's: asked once, and kept current
+  // when the shop closes.
+  const myLook = () => { const me = cm.you || board.me; return me ? me.look || lookCache.get(lookKey("id", me.id)) || null : null; };
+  let myLookAsked = null;
+  async function myLookLoad() {
+    const me = board.me;
+    if (!me || !window.OrienV1 || myLookAsked === me.id) return;
+    myLookAsked = me.id;
+    let worn;
+    try { worn = (await mk("GET", "/me/shop")).worn; } catch { myLookAsked = null; return; }
+    if (!worn || typeof worn !== "object" || board.me?.id !== me.id) return;
+    board.me.look = worn;
+    if (cm.you && cm.you.id === me.id) cm.you.look = worn;
+    rememberLook(lookKey("id", me.id), worn);
+    whMine();
+    if (!$("wh-veil").hidden && wh.status && !wh.busy) whPaint();
+    if (!$("env-veil").hidden) envDressSend();
+    if (chat.room && !$("chat").hidden) { room.key = null; roomPaint(false, true); }
+  }
   // Each slice: a light and a deep shade; the top prize is black and gold.
   const WH_COLORS = [["#ffe27a", "#e0a325"], ["#ff6b74", "#b81f2c"], ["#7fb0ff", "#2b5fd9"], ["#6fe0a6", "#1f9a5c"], ["#c79bff", "#7a3fe0"], ["#3a2a12", "#0d0904"]];
   const WH_INK = ["#3a2604", "#fff", "#fff", "#08341d", "#fff", "#ffd75e"];
-  function whDraw(prizes) {
+  // A Rays shop skin on someone's wheel, when the add-ons know it; null for
+  // the classic wheel, which keeps the colours above. The spin sheet wears
+  // yours; each win in the chat wears its winner's.
+  const whSkinOf = (look) => {
+    const skin = window.OrienV1?.wheelSkinOf ? OrienV1.wheelSkinOf(look) : null;
+    return skin && skin.key !== "classic" ? skin : null;
+  };
+  const whMySkin = () => whSkinOf(myLook());
+  const whRgb = (c) => { const h = c.length === 4 ? c.replace(/\w/g, "$&$&") : c; return [1, 3, 5].map((i) => parseInt(h.substr(i, 2), 16)); };
+  const whMix = (a, b, t) => "#" + whRgb(a).map((v, i) => Math.round(v * (1 - t) + whRgb(b)[i] * t).toString(16).padStart(2, "0")).join("");
+  const whAlpha = (c, a) => `rgba(${whRgb(c).join(", ")}, ${a})`;
+  function whDraw(prizes, skin) {
     const n = prizes.length, step = 360 / n, r = 100;
     const at = (deg, rad) => [Math.sin(deg * Math.PI / 180) * rad, -Math.cos(deg * Math.PI / 180) * rad];
     const f = (v) => v.toFixed(2);
-    const defs = WH_COLORS.map(([a, b], i) => `<radialGradient id="wh-g${i}" cx="0" cy="0" r="${r}" gradientUnits="userSpaceOnUse"><stop offset="0.15" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`).join("");
+    // Each slice's light and deep shade and the colour of its words.
+    const paint = prizes.map((p, i) => skin ? OrienV1.slice(skin, i, n) : [...WH_COLORS[i % WH_COLORS.length], WH_INK[i % WH_COLORS.length]]);
+    const line = skin ? skin.divider : "#f7d774", fx = skin?.fx || "";
+    const defs = paint.map(([a, b], i) => `<radialGradient id="wh-g${i}" cx="0" cy="0" r="${r}" gradientUnits="userSpaceOnUse"><stop offset="0.15" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`).join("");
+    // Neon: each line between slices glows; stars and twinkle: specks on the slices.
+    const glow = fx === "neon" ? prizes.map((p, i) => { const [x, y] = at(i * step, r); return `<path d="M0 0L${f(x)} ${f(y)}" stroke="${line}" stroke-width="5" stroke-opacity=".3" stroke-linecap="round"/>`; }).join("") : "";
+    const specks = fx === "stars" || fx === "twinkle" ? `<g class="wh-specks">${OrienV1.SPECKS.map(([x, y, s]) => `<circle class="wh-speck" cx="${x}" cy="${y}" r="${s * 1.2}"/>`).join("")}</g>` : "";
     $("wh-disc").innerHTML = `<defs>${defs}</defs>` + prizes.map((p, i) => {
-      const [x1, y1] = at(i * step, r), [x2, y2] = at((i + 1) * step, r), mid = (i + 0.5) * step;
-      const [tx, ty] = at(mid, r * 0.66), [ux, uy] = at(mid, r * 0.44), c = i % WH_COLORS.length, label = whAmt(p);
-      return `<path class="wh-slice" data-slot="${i}" d="M0 0L${f(x1)} ${f(y1)}A${r} ${r} 0 0 1 ${f(x2)} ${f(y2)}Z" fill="url(#wh-g${c})" stroke="#f7d774" stroke-width="1.6"/>
-        <g transform="rotate(${mid})"><text x="0" y="${f(-r * 0.68)}" text-anchor="middle" dominant-baseline="middle" font-size="${label.length > 4 ? 16 : label.length > 2 ? 19 : 23}" font-weight="900" fill="${WH_INK[c]}" stroke="rgba(0,0,0,.18)" stroke-width=".6">${esc(label)}</text>
-        <text x="0" y="${f(-r * 0.47)}" text-anchor="middle" dominant-baseline="middle" font-size="8.5" font-weight="800" letter-spacing="1" fill="${WH_INK[c]}" opacity=".8">${i === n - 1 ? "JACKPOT" : whIsRays(p) ? "RAYS" : "ORN"}</text></g>`;
+      const [x1, y1] = at(i * step, r), [x2, y2] = at((i + 1) * step, r);
+      return `<path class="wh-slice" data-slot="${i}" d="M0 0L${f(x1)} ${f(y1)}A${r} ${r} 0 0 1 ${f(x2)} ${f(y2)}Z" fill="url(#wh-g${i})" stroke="${line}" stroke-width="1.6"/>`;
+    }).join("") + glow + specks + prizes.map((p, i) => {
+      const mid = (i + 0.5) * step, ink = paint[i][2], label = whAmt(p);
+      const words = `<text x="0" y="${f(-r * 0.68)}" text-anchor="middle" dominant-baseline="middle" font-size="${label.length > 4 ? 16 : label.length > 2 ? 19 : 23}" font-weight="900" fill="${ink}" stroke="rgba(0,0,0,.18)" stroke-width=".6">${esc(label)}</text>
+        <text x="0" y="${f(-r * 0.47)}" text-anchor="middle" dominant-baseline="middle" font-size="8.5" font-weight="800" letter-spacing="1" fill="${ink}" opacity=".8">${i === n - 1 ? "JACKPOT" : whIsRays(p) ? "RAYS" : "ORN"}</text>`;
+      // Neon words glow in their own colour: wide faint strokes under them
+      // (no filters, so the spin stays smooth on any phone).
+      const glow = fx === "neon" ? [[7, 0.12], [3.5, 0.28]].map(([w, o]) => words.replace(/fill="[^"]*"( stroke="[^"]*" stroke-width="[^"]*")?/g, `fill="none" stroke="${ink}" stroke-width="${w}" stroke-opacity="${o}" stroke-linejoin="round"`)).join("") : "";
+      return `<g transform="rotate(${mid})">${glow}${words}</g>`;
     }).join("") + `<circle r="${r * 0.995}" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="10" transform="scale(.96)"/>`;
-    // The gold rim with its lights, and the hub; these stay still.
+    // The rim with its lights, and the hub; these stay still. Glint: a
+    // sheen that glides over the disc and back, under the rim.
     const bulbs = Array.from({ length: 24 }, (_, i) => { const [x, y] = at(i * 15, 110); return `<circle class="wh-bulb${i % 2 ? " odd" : ""}" cx="${f(x)}" cy="${f(y)}" r="3.6"/>`; }).join("");
-    $("wh-frame").innerHTML = `<defs><linearGradient id="wh-gold" x1="0" y1="-1" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#f2c94c"/><stop offset="1" stop-color="#9c6512"/></linearGradient>
-      <radialGradient id="wh-hub" cx="-.3" cy="-.3" r="1.2"><stop offset="0" stop-color="#fff6d0"/><stop offset=".5" stop-color="#f2c94c"/><stop offset="1" stop-color="#9c6512"/></radialGradient></defs>
-      <circle r="110" fill="none" stroke="#2a1d06" stroke-width="18"/><circle r="110" fill="none" stroke="url(#wh-gold)" stroke-width="14"/>
+    const rim = skin ? skin.rim : ["#fff3c4", "#f2c94c", "#9c6512"], hub = skin ? skin.hub : ["#fff6d0", "#f2c94c", "#9c6512"];
+    const glint = fx === "glint" ? `<clipPath id="wh-clip"><circle r="${r}"/></clipPath><linearGradient id="wh-shine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>` : "";
+    $("wh-frame").innerHTML = `<defs><linearGradient id="wh-gold" x1="0" y1="-1" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop offset="0" stop-color="${rim[0]}"/><stop offset=".45" stop-color="${rim[1]}"/><stop offset="1" stop-color="${rim[2]}"/></linearGradient>
+      <radialGradient id="wh-hub" cx="-.3" cy="-.3" r="1.2"><stop offset="0" stop-color="${hub[0]}"/><stop offset=".5" stop-color="${hub[1]}"/><stop offset="1" stop-color="${hub[2]}"/></radialGradient>${glint}</defs>
+      ${glint ? `<g clip-path="url(#wh-clip)"><g transform="rotate(24)"><rect class="wh-glint" x="-34" y="-130" width="68" height="260" fill="url(#wh-shine)"/></g></g>` : ""}
+      ${fx === "neon" ? `<circle r="110" fill="none" stroke="${rim[1]}" stroke-opacity=".25" stroke-width="28"/>` : ""}<circle r="110" fill="none" stroke="${skin ? skin.rimBack : "#2a1d06"}" stroke-width="18"/><circle r="110" fill="none" stroke="url(#wh-gold)" stroke-width="14"/>
       <circle r="102.6" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/>${bulbs}
-      <circle r="20" fill="url(#wh-hub)" stroke="#7a4f0e" stroke-width="2"/><circle r="12" fill="#1b1407"/>
-      ${whIsRays(prizes[0]) ? '<text y="1" text-anchor="middle" dominant-baseline="middle" font-size="6.4" font-weight="900" fill="#f2c94c" letter-spacing=".3">RAYS</text>'
-        : '<text y="1" text-anchor="middle" dominant-baseline="middle" font-size="8" font-weight="900" fill="#f2c94c" letter-spacing=".5">ORN</text>'}`;
+      <circle r="20" fill="url(#wh-hub)" stroke="${skin ? skin.hubEdge : "#7a4f0e"}" stroke-width="2"/><circle r="12" fill="${skin ? skin.hubCore : "#1b1407"}"/>
+      ${whIsRays(prizes[0]) ? `<text y="1" text-anchor="middle" dominant-baseline="middle" font-size="6.4" font-weight="900" fill="${skin ? skin.hubInk : "#f2c94c"}" letter-spacing=".3">RAYS</text>`
+        : `<text y="1" text-anchor="middle" dominant-baseline="middle" font-size="8" font-weight="900" fill="${skin ? skin.hubInk : "#f2c94c"}" letter-spacing=".5">ORN</text>`}`;
+    // The light behind it, the bulbs and the pointer, as the stylesheet's
+    // colours: the classic wheel takes away what a skin put there.
+    const halo = skin ? (skin.fx === "neon" ? skin.slices.map((s) => s[2]) : skin.mini || skin.slices.map((s) => s[0])) : null;
+    const vars = skin ? {
+      "--wh-tint": whAlpha(skin.glow, 0.16), "--wh-halo": `conic-gradient(${[0, 1, 4, 2, 3, 0].map((i) => halo[i]).join(", ")})`,
+      "--wh-bulb": skin.bulb, "--wh-bulb-off": whMix(skin.rim[1], skin.rimBack, 0.5), "--wh-bulb-glow": skin.glow,
+      "--wh-pin": `linear-gradient(180deg, ${whMix(skin.pointer, "#ffffff", 0.35)}, ${skin.pointer} 50%, ${whMix(skin.pointer, "#000000", 0.15)})`,
+    } : {};
+    for (const k of ["--wh-tint", "--wh-halo", "--wh-bulb", "--wh-bulb-off", "--wh-bulb-glow", "--wh-pin"]) {
+      if (vars[k]) $("wh-card").style.setProperty(k, vars[k]); else $("wh-card").style.removeProperty(k);
+    }
+    $("wh-wheel").dataset.fx = fx;
+    wh.drawn = skin ? skin.key : "classic";
   }
   // Turns the wheel so `slot` stops under the pointer, after whole turns,
   // ticking the pointer at each slice it passes.
@@ -22481,7 +22622,9 @@
   function whPaint() {
     const s = wh.status;
     if (!s) { $("wh-text").textContent = "Loading…"; $("wh-spin").hidden = true; $("wh-tiers").hidden = true; return; }
-    if (!$("wh-disc").childElementCount) whDraw(s.prizes);
+    // In the skin you wear; drawn again when you change it, never mid-spin.
+    const skin = whMySkin();
+    if (!$("wh-disc").childElementCount || (!wh.busy && wh.drawn !== (skin ? skin.key : "classic"))) whDraw(s.prizes, skin);
     const spins = s.spins || (s.today ? [s.today] : []), today = s.today;
     // Today's winnings in the latest spin's unit: on the day the wheel
     // moved to Rays, an earlier ORN spin isn't added to the Rays.
@@ -22531,8 +22674,10 @@
     const here = !$("ch-wheel").hidden;
     $("rm-plus-wheel").classList.toggle("due", wh.due && here);
     $("rm-plus").classList.toggle("new", wh.due && here && $("rm-plus-menu").hidden);
+    whMine();
   }
   async function whCheck() {
+    void myLookLoad();
     try { wh.status = await mk("GET", "/me/wheel?unit=rays"); } catch { return; }
     wh.due = !!wh.status.can_spin;
     whDot();
@@ -22622,6 +22767,16 @@
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("wh-veil").hidden) whClose(); });
   $("ch-wheel").onclick = whOpen;
   const WH_MINI = `<svg class="wh-mini" viewBox="-52 -52 104 104" aria-hidden="true"><circle r="49" fill="#2a1d06"/><circle r="45.5" fill="none" stroke="#f2c94c" stroke-width="7"/><path d="M0 0L0.0 -40.0A40 40 0 0 1 34.64 -20.0Z" fill="#f2c94c"/><path d="M0 0L34.64 -20.0A40 40 0 0 1 34.64 20.0Z" fill="#e8404a"/><path d="M0 0L34.64 20.0A40 40 0 0 1 0.0 40.0Z" fill="#4f8cff"/><path d="M0 0L0.0 40.0A40 40 0 0 1 -34.64 20.0Z" fill="#3fbf7f"/><path d="M0 0L-34.64 20.0A40 40 0 0 1 -34.64 -20.0Z" fill="#a66bff"/><path d="M0 0L-34.64 -20.0A40 40 0 0 1 -0.0 -40.0Z" fill="#0d0904"/><circle r="40" fill="none" stroke="#f7d774" stroke-width="1.5"/><circle cx="0.0" cy="-45.5" r="2.6" fill="#fff6d0"/><circle cx="32.17" cy="-32.17" r="2.6" fill="#fff6d0"/><circle cx="45.5" cy="-0.0" r="2.6" fill="#fff6d0"/><circle cx="32.17" cy="32.17" r="2.6" fill="#fff6d0"/><circle cx="0.0" cy="45.5" r="2.6" fill="#fff6d0"/><circle cx="-32.17" cy="32.17" r="2.6" fill="#fff6d0"/><circle cx="-45.5" cy="0.0" r="2.6" fill="#fff6d0"/><circle cx="-32.17" cy="-32.17" r="2.6" fill="#fff6d0"/><circle r="9" fill="#f2c94c" stroke="#7a4f0e" stroke-width="2"/><circle r="4" fill="#1b1407"/><path d="M-7 -53h14l-7 14z" fill="#ff7a1a" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>`;
+  // A small wheel in a skin; `full` adds the lights and pointer, as WH_MINI has.
+  const whMini = (skin, full) => skin ? OrienV1.miniWheel(skin, { lights: full, pointer: full }) : WH_MINI;
+  // The wheel buttons by the chat box wear your skin.
+  function whMine() {
+    const skin = whMySkin(), key = skin ? skin.key : "classic";
+    if (wh.mine === key) return;
+    wh.mine = key;
+    $("ch-wheel").innerHTML = whMini(skin, true);
+    $("rm-plus-wheel").querySelector(".rm-plus-wheel").innerHTML = whMini(skin, true);
+  }
   const WH_SHOWN = 8;
   function whGroup(run) {
     const first = run[0], last = run[run.length - 1];
@@ -22644,27 +22799,31 @@
     const shown = open ? people : people.slice(-WH_SHOWN);
     const chips = shown.map(({ a, wins }) => {
       const name = a.name || "Someone", jackpot = wins.some((m) => win(m).slot === 5);
+      // A winner who wears a wheel skin shows it, small, with a touch of its light.
+      const skin = whSkinOf(a.pet ? null : lookFor(a));
       const sum = round(wins.reduce((n, m) => n + num(m), 0));
       const title = wins.length === 1 ? `${name} won ${whAmt(win(wins[0]))} ${unit} at ${at(wins[0])}` : `${name} won ${sum} ${unit} in ${wins.length} spins: ${wins.map((m) => whAmt(win(m))).join(" + ")}`;
       const pips = wins.length > 1 ? `<span class="wh-pips">${wins.map((m) => `<i class="${win(m).slot === 5 ? "jackpot" : ""}">${esc(whAmt(win(m)))}</i>`).join("")}</span><em>×${wins.length}</em>` : "";
-      return `<button class="wh-win${jackpot ? " jackpot" : ""}${wins.length > 1 ? " multi" : ""}" data-rm-who="${a.id || ""}" title="${esc(title)}">${mkAvatar(a.name, a.picture, undefined, 22)}<span>${esc(name)}</span>${pips}<b>${jackpot ? "🏆 " : ""}${esc(wins.length > 1 ? sum : whAmt(win(wins[0])))}</b></button>`;
+      return `<button class="wh-win${jackpot ? " jackpot" : ""}${wins.length > 1 ? " multi" : ""}${skin ? " skinned" : ""}"${skin ? ` style="--wh-tint:${whAlpha(skin.glow, 0.16)}"` : ""} data-rm-who="${a.id || ""}" title="${esc(title)}">${mkAvatar(a.name, a.picture, undefined, 22)}<span>${esc(name)}</span>${skin ? `<i class="wh-chip-wheel">${whMini(skin, false)}</i>` : ""}${pips}<b>${jackpot ? "🏆 " : ""}${esc(wins.length > 1 ? sum : whAmt(win(wins[0])))}</b></button>`;
     }).join("");
     const hidden = people.length - shown.length;
     // A Rays card names its unit even for one win, so it isn't taken for ORN.
     const head = run.length === 1 ? (unit === "Rays" ? `1 win · ${round(total)} Rays` : "1 win") : people.length === 1 ? `${run.length} spins · ${round(total)} ${unit}` : people.length === run.length ? `${run.length} wins · ${round(total)} ${unit}` : `${run.length} spins by ${people.length} people · ${round(total)} ${unit}`;
-    return `<div class="wh-group" data-rm="${last.id}"><span class="wh-ico" data-wh-open>${WH_MINI}</span><div>
+    // The icon: one person's run in their skin, several people's in the classic one.
+    const lead = people.length === 1 ? whSkinOf(last.author && !last.author.pet ? lookFor(last.author) : null) : null;
+    return `<div class="wh-group" data-rm="${last.id}"><span class="wh-ico" data-wh-open${lead ? ` style="--wh-ico:${whAlpha(lead.glow, 0.4)}"` : ""}>${whMini(lead, true)}</span><div>
       <div class="wh-group-head"><b>Lucky wheel</b><span>${esc(head)}</span><time>${esc(run.length === 1 ? at(first) : `${at(first)}–${at(last)}`)}</time></div>
-      <div class="wh-wins">${hidden > 0 ? `<button class="wh-more" data-wh-more="${first.id}">+${hidden} more</button>` : ""}${chips}<button class="wh-spin pearl" data-wh-open><span data-no-i18n>${WH_MINI}</span>Spin yours</button></div>
+      <div class="wh-wins">${hidden > 0 ? `<button class="wh-more" data-wh-more="${first.id}">+${hidden} more</button>` : ""}${chips}<button class="wh-spin pearl" data-wh-open><span data-no-i18n>${whMini(whMySkin(), true)}</span>Spin yours</button></div>
     </div></div>`;
   }
   document.addEventListener("click", (e) => {
     const more = e.target.closest("[data-wh-more]");
     if (more) { e.stopPropagation(); room.wheelOpen.add(Number(more.dataset.whMore)); room.key = null; roomPaint(false, true); }
   }, true);
-  function whCard(w) {
+  function whCard(w, look) {
     if (!w) return "";
     const jackpot = w.slot === 5;
-    return `<button class="wh-msg${jackpot ? " jackpot" : ""}" data-wh-open><span data-no-i18n>${jackpot ? "🏆" : WH_MINI}</span><span><b>${jackpot ? "JACKPOT! " : ""}Won ${esc(whAmt(w))} ${whUnit(w)}</b><small>on the lucky wheel. Spin yours</small></span></button>`;
+    return `<button class="wh-msg${jackpot ? " jackpot" : ""}" data-wh-open><span data-no-i18n>${jackpot ? "🏆" : whMini(whSkinOf(look), true)}</span><span><b>${jackpot ? "JACKPOT! " : ""}Won ${esc(whAmt(w))} ${whUnit(w)}</b><small>on the lucky wheel. Spin yours</small></span></button>`;
   }
   document.addEventListener("click", (e) => {
     if (e.target.closest("[data-wh-open]")) { e.stopPropagation(); whOpen(); }
@@ -22777,9 +22936,10 @@
   }
   // The envelope as it stands: shut with its seal to tap, or already open.
   function eoPaint(e, still) {
-    const box = $("eo-env"), mineSent = envMine(e);
+    const box = $("eo-env"), mineSent = envMine(e), skin = envSkin(e);
     const canOpen = e.state === "open" && e.mine == null && e.left > 0 && !mineSent;
-    box.className = "eo-env";
+    box.className = "eo-env" + (skin.class ? ` ${skin.class}` : "");
+    box.style.cssText = skin.style;
     const from = (e.sender && e.sender.name) || "Someone";
     $("eo-from").innerHTML = `${mkAvatar(e.sender && e.sender.name, e.sender && e.sender.picture, undefined, 34)}<b>From ${esc(from)}</b><span>${e.shares > 1 ? `${e.shares} shares · ${envOrn(e.orn)} ORN` : `${envOrn(e.orn)} ORN`}</span>`;
     $("eo-seal").disabled = !canOpen;
@@ -22908,7 +23068,8 @@
     if (!list.length) { envOpen.shown = 0; return; }
     const top = list[0], who = top.sender && top.sender.name;
     bar.dataset.env = top.id;
-    bar.innerHTML = `<span class="env-face"></span><b>${list.length === 1 ? (who ? `Red envelope from ${esc(who)}` : "A red envelope to open") : `${list.length} red envelopes to open`}</b><span class="env-go">Open</span>`;
+    const skin = envSkin(top);
+    bar.innerHTML = `<span class="env-face${skin.style ? ` env-skin" style="${skin.style}` : ""}"></span><b>${list.length === 1 ? (who ? `Red envelope from ${esc(who)}` : "A red envelope to open") : `${list.length} red envelopes to open`}</b><span class="env-go">Open</span>`;
     // A new one arriving gives the strip a little shake.
     if (top.id > envOpen.shown) { bar.classList.remove("arrive"); void bar.offsetWidth; bar.classList.add("arrive"); }
     envOpen.shown = top.id;
@@ -26409,6 +26570,8 @@
         }
         renderBoardBar();
         paintProfileFace();
+        whMine();
+        if (chat.room) room.key = null;
         if (!$("community").hidden) { cmPaintRail(); cmPaintFeed(); }
         if (!$("inbox").hidden) { paintInbox(); void petPreview(); }
         if (!$("contacts").hidden) renderContacts();

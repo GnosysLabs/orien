@@ -1,9 +1,11 @@
-import type { Post } from '../services/community.ts';
+import type { Look, Post } from '../services/community.ts';
 import { ogLink, ogPicture } from './og.ts';
 import { squareGif, tallGif } from './gif.ts';
 import type { PetMessage, PetState } from '../services/pets.ts';
 import { outfitNow } from './wardrobe.ts';
 import { sampleWorld } from './world.ts';
+import { untrack } from 'svelte';
+import { lookOf } from '../features/looks/known.svelte.ts';
 import { chatKey, type Action, type Announcement, type Announcements, type Chat, type Envelope, type Group, type Result, type Shout, type ShoutInfo, type Wheel, type Inbox, type Message, type Messenger, type Person, type Thread } from '../services/messages.ts';
 
 /** Shouts made in the preview, newest first, for the Rays sheet's activity. */
@@ -12,18 +14,35 @@ export const sampleShouts: { id: number; at: number; rays: number; message: stri
 // Entirely in memory. The preview has no native messaging commands or network access.
 export function sampleMessenger(): Messenger & { sharePost(post: Post, body: string): number } {
   const copy = <T,>(value: T): T => value == null ? value : JSON.parse(JSON.stringify(value));
-  const me = { id: 1, name: 'rowan', verified: true, banned: false, moderator: true, admin: true, look: { name: 'name-mint', frame: 'frame-mint', emblem: 'sign-sagittarius' } };
+  const me = { id: 1, name: 'rowan', verified: true, banned: false, moderator: true, admin: true, look: { name: 'name-mint', frame: 'frame-mint', emblem: 'sign-sagittarius' } as Look | null };
+  // What you wear is what you last put on in the Rays shop (preview/community.ts),
+  // as the Market tells it: your wheel spins and envelopes are sent in it too.
+  const dressed = me.look;
+  Object.defineProperty(me, 'look', { enumerable: true, get: () => untrack(() => lookOf({ id: me.id })) ?? dressed });
   const people: Person[] = ['mira', 'alex_m', 'river', 'jules', 'jonah', 'liam', 'lena'].map((name, index) => ({ name, id: index + 2 }));
-  // A few looks from the Rays shop, so chats show frames, name colours and bubbles.
-  people[0]!.look = { name: 'name-aurora', font: 'font-orbitron', frame: 'frame-eclipse', bubble: 'bubble-sweep', emblem: 'sign-leo' };
-  people[1]!.look = { name: 'name-neon-pink', font: 'font-pacifico', size: 'size-larger', frame: 'frame-halo', bubble: 'bubble-rainbow', emblem: 'sign-aquarius' };
-  people[3]!.look = { name: 'name-lagoon', frame: 'frame-hexagon', bubble: 'bubble-lagoon' };
-  people[4]!.look = { name: 'name-gold-leaf', font: 'font-cinzel', frame: 'frame-black-hole', bubble: 'bubble-galaxy', emblem: 'planet-saturn' };
+  // A few looks from the Rays shop, so chats show frames, name colours and bubbles,
+  // and the lucky wheel and red envelopes their skins.
+  people[0]!.look = { name: 'name-aurora', font: 'font-orbitron', frame: 'frame-eclipse', bubble: 'bubble-sweep', emblem: 'sign-leo', wheel: 'wheel-galaxy', envelope: 'envelope-galaxy' };
+  people[1]!.look = { name: 'name-neon-pink', font: 'font-pacifico', size: 'size-larger', frame: 'frame-halo', bubble: 'bubble-rainbow', emblem: 'sign-aquarius', wheel: 'wheel-neon', envelope: 'envelope-sakura' };
+  people[3]!.look = { name: 'name-lagoon', frame: 'frame-hexagon', bubble: 'bubble-lagoon', wheel: 'wheel-jade', envelope: 'envelope-aurora' };
+  people[4]!.look = { name: 'name-gold-leaf', font: 'font-cinzel', frame: 'frame-black-hole', bubble: 'bubble-galaxy', emblem: 'planet-saturn', wheel: 'wheel-chrome', envelope: 'envelope-gold' };
   let next = 10;
   const now = Math.floor(Date.now() / 1000);
   function message(author: Person, minutes: number, body: string): Message {
     return { id: ++next, kind: 'text', author, created: now - minutes * 60, body, mine: author.id === me.id, sender: author.id };
   }
+  // The group chat's lucky wheel wins and red envelopes, each in its sender's
+  // skin (river wears none: the classic wheel).
+  const spun = (author: Person, minutes: number, rays: number, slot: number, turn: number): Message =>
+    ({ ...message(author, minutes, '🎡 I won ' + rays.toLocaleString('en') + ' Rays on the lucky wheel!'), wheel: null, wheel_rays: { rays, slot, turn } });
+  const sent = (envelope: Envelope, minutes: number): Message => ({ ...message(envelope.sender, minutes, 'Red envelope'), kind: 'envelope', envelope });
+  const opener = (person: Person, orn: string, luckiest = false) => ({ ...person, orn, luckiest });
+  const shared: Envelope[] = [
+    { id: ++next, orn: '5000000000', shares: 5, left: 2, yours: false, state: 'open', expires: now + 84000, sender: people[0]!, skin: people[0]!.look!.envelope,
+      claims: [opener(people[1]!, '1400000000', true), opener(people[2]!, '900000000'), opener(people[4]!, '700000000')] },
+    { id: ++next, orn: '3000000000', shares: 3, left: 0, yours: false, state: 'done', expires: now + 85000, sender: people[3]!, skin: people[3]!.look!.envelope,
+      mine: '900000000', claims: [opener(people[0]!, '800000000'), opener(people[1]!, '1300000000', true), opener(me, '900000000')] },
+  ];
   const room: Thread = { you: me, here: { count: 4, people: [me, ...people.slice(0, 3)] }, messages: [
     message(people[0]!, 185, 'Has anyone tried the new Explorer yet?'),
     message(people[1]!, 182, 'Yep. You can click a bar to open that hour’s checkpoint.'),
@@ -33,6 +52,9 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     // Lucky wheel wins: two from the old ORN wheel, then Rays ones (never one card together).
     { ...message(people[2]!, 70, '🎡 I won 1 ORN on the lucky wheel!'), wheel: { orn: '1', slot: 1, turn: 1 } },
     { ...message(people[3]!, 69, '🎡 I won 0.5 ORN on the lucky wheel!'), wheel: { orn: '0.5', slot: 0, turn: 1 } },
+    spun(people[2]!, 66, 30, 1, 1), spun(people[0]!, 63, 100, 3, 1), spun(people[3]!, 60, 20, 0, 1), spun(people[1]!, 57, 50, 2, 1),
+    spun(people[4]!, 54, 1000, 5, 1), spun(people[3]!, 51, 250, 4, 2),
+    sent(shared[0]!, 30), sent(shared[1]!, 22),
     { ...message(people[0]!, 20, '🎡 I won 100 Rays on the lucky wheel!'), wheel: null, wheel_rays: { rays: 100, slot: 3, turn: 1 } },
     { ...message(people[1]!, 18, '🎡 I won 20 Rays on the lucky wheel!'), wheel: null, wheel_rays: { rays: 20, slot: 0, turn: 1 } },
     { ...message(people[1]!, 17, '🎡 I won 1,000 Rays on the lucky wheel!'), wheel: null, wheel_rays: { rays: 1000, slot: 5, turn: 2 } },
@@ -217,9 +239,9 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   });
   const bans = new Set<number>();
   const gift: Envelope = { id: ++next, orn: '2000000000', shares: 1, yours: false, left: 1,
-    claims: [], state: 'open', expires: now + 86400, sender: people[4]! };
+    claims: [], state: 'open', expires: now + 86400, sender: people[4]!, skin: people[4]!.look!.envelope };
   direct(gift.sender, [{ ...message(gift.sender, 168, 'Red envelope'), kind: 'envelope', envelope: gift }]);
-  const envelopes: Envelope[] = [gift];
+  const envelopes: Envelope[] = [gift, ...shared];
   // As `me/wheel?unit=rays` answers: Rays prizes, added to your Rays at once.
   const wheel: Wheel = { unit: 'rays', active: true, signed_in: true,
     prizes: [[20, 500], [30, 300], [50, 130], [100, 50], [250, 15], [1000, 5]].map(([rays, chance]) => ({ rays: rays!, chance: chance! })),
@@ -335,8 +357,9 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       case 'envelopes': return { envelopes: envelopes.filter(e => e !== gift && !e.yours && !e.mine) };
       case 'envelope': return envelopes.find(e => e.id === a.id);
       case 'gift': {
+        // As the Market does: sent in the envelope skin you wear now.
         const envelope: Envelope = { id: ++next, orn: a.orn, shares: a.shares, yours: true,
-          left: a.shares, claims: [], state: 'open', expires: now + 86400, sender: me };
+          left: a.shares, claims: [], state: 'open', expires: now + 86400, sender: me, skin: me.look?.envelope ?? null };
         envelopes.push(envelope);
         append(a.chat, { ...message(me, 0, 'Red envelope'), kind: 'envelope', envelope });
         break;
