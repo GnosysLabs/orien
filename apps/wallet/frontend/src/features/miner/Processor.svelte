@@ -91,7 +91,7 @@
   section { min-width: 0; }
   label, h2 { font-size: 13px; color: var(--ink); display: flex; align-items: center; justify-content: space-between; font-weight: 520; }
   strong { font-weight: 490; color: var(--quiet); }
-  section { --cool: #5aa8f2; --warm: #f2a65a; --hot: #ec6a4c; }
+  section { --cool: #6fa8ff; --warm: #f2a35e; --hot: #ec6a4c; } /* cool and warm match v1 (ui/index.html) */
   input[type="range"] {
     width: 100%; height: 22px; margin-top: 12px; cursor: pointer; border-radius: 3px;
     background: linear-gradient(to right, var(--accent) var(--level), var(--selected) var(--level)) center / 100% 5px no-repeat;
