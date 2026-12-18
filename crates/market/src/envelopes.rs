@@ -573,7 +573,7 @@ impl Store {
         // A skin the shop no longer sells draws as the plain red envelope.
         let skin: Option<String> = self
             .db
-            .query_row("SELECT skin FROM envelopes WHERE id = ?1", [id], |r| r.get(0))?
+            .query_row("SELECT skin FROM envelopes WHERE id = ?1", [id], |r| r.get::<_, Option<String>>(0))?
             .filter(|id: &String| crate::shop::find(id).is_some_and(|item| item.slot == "envelope"));
         let mut statement = self.db.prepare_cached(
             "SELECT p.account, a.name, a.picture, p.amount, p.at

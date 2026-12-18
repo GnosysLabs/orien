@@ -24,9 +24,10 @@ import Emblem from '../features/looks/Emblem.svelte';
 import Effect from '../features/looks/Effect.svelte';
 import Rain from '../features/looks/Rain.svelte';
 import {
-  bubbleOf, byId, effectOf, emblemOf, frameOf, items, paintName, slots, tabs, wear,
+  bubbleOf, byId, effectOf, emblemOf, envelopeOf, frameOf, items, paintName, slots, tabs, wear, wheelOf,
   type Item,
 } from '../features/looks/looks';
+import { envelopeLook, miniWheel, slice, SPECKS, wheelSkin, type WheelSkin } from '../features/looks/skins';
 import { track } from '../features/looks/fit';
 import type { Look, Person, Slot } from '../services/community';
 
@@ -254,6 +255,21 @@ export function rainHtml() {
   return '<span class="v1-rain" data-v1-rain></span>';
 }
 
+/** The lucky wheel skin someone wears (the classic wheel when none), for
+ *  the old app's spin sheet and wins card to paint with slice() and SPECKS. */
+export function wheelSkinOf(look?: Look | null): WheelSkin {
+  return wheelSkin(wheelOf(look)?.id);
+}
+/** How a red envelope sent in `skin` (an envelope item id, or null) is
+ *  painted: { key, class, style }, nothing for the plain red one. */
+export function envelopeInfo(skin?: string | null) {
+  return envelopeLook(skin);
+}
+/** The same for the envelope skin someone wears now (the send sheet's preview). */
+export function envelopeInfoOf(look?: Look | null) {
+  return envelopeLook(envelopeOf(look)?.id);
+}
+
 const language = () => document.documentElement.lang || 'en';
 const place = (target: HTMLElement, piece: any, props: Record<string, unknown>) => {
   try { mount(Hosted, { target, props: { piece, props, language: language() } }); } catch (e) { console.warn('look piece', e); }
@@ -290,6 +306,7 @@ export function hydrate(root: ParentNode = document) {
 }
 
 export { byId, items, slots, tabs, wear, type Item, type Look, type Slot };
+export { envelopeLook, envelopeOf, miniWheel, slice, SPECKS, wheelOf, wheelSkin };
 
 if (typeof window !== 'undefined') {
   (window as any).OrienV1 = { worldLabel, openWorld, closeWorld, openShop, closeShop, back, nameHtml, frameHtml, bubbleInfo, emblemHtml, effectHtml, rainHtml, hydrate, items, byId, slots, tabs, wear };

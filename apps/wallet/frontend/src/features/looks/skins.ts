@@ -101,7 +101,7 @@ export const wheelSkins: Record<string, WheelSkin> = {
 /** A wheel skin by its item id (`wheel-jade`) or key (`jade`); the classic wheel otherwise. */
 export function wheelSkin(id?: string | null): WheelSkin {
   const key = id?.startsWith('wheel-') ? id.slice(6) : id;
-  return (key && Object.hasOwn(wheelSkins, key) ? wheelSkins[key] : undefined) ?? CLASSIC_WHEEL;
+  return (key && Object.prototype.hasOwnProperty.call(wheelSkins, key) ? wheelSkins[key] : undefined) ?? CLASSIC_WHEEL;
 }
 
 /** The colours of slice `i` of `n`: the last is always the jackpot. */
@@ -207,7 +207,7 @@ export const envelopeSkins: Record<string, EnvelopeSkin> = {
 /** An envelope skin by its item id (`envelope-jade`) or key; the plain red one otherwise. */
 export function envelopeSkin(id?: string | null): EnvelopeSkin {
   const key = id?.startsWith('envelope-') ? id.slice(9) : id;
-  return (key && Object.hasOwn(envelopeSkins, key) ? envelopeSkins[key] : undefined) ?? CLASSIC_ENVELOPE;
+  return (key && Object.prototype.hasOwnProperty.call(envelopeSkins, key) ? envelopeSkins[key] : undefined) ?? CLASSIC_ENVELOPE;
 }
 
 /**

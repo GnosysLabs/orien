@@ -5,8 +5,10 @@
   import Avatar from './Avatar.svelte';
   import { named } from '../looks/looks.ts';
   import { lookOf } from '../looks/known.svelte.ts';
+  import { miniWheel, wheelSkin } from '../looks/skins.ts';
 
-  let { run, picture, open }: { run: Message[]; picture: Messenger['picture']; open: (panel: Panel) => void } = $props();
+  /** `skin`: the wheel skin you wear, for "Spin yours". */
+  let { run, picture, open, skin }: { run: Message[]; picture: Messenger['picture']; open: (panel: Panel) => void; skin?: string | null } = $props();
   const { t, format, settings } = display();
   const SHOWN = 8;
   let all = $state(false);
@@ -32,6 +34,11 @@
     }
     return [...by.values()];
   });
+  // Each winner's chip shows the wheel they spun, in the skin they wear; a
+  // classic wheel leaves the chip as it was. The card's own wheel is the
+  // winner's when one person made the whole run.
+  const wheelOf = (person: Partial<Person>) => wheelSkin(lookOf(person)?.wheel ?? person.look?.wheel);
+  const icon = $derived(people.length === 1 ? wheelOf(people[0]!.person) : wheelSkin());
   const shown = $derived(all ? people : people.slice(-SHOWN));
   const hidden = $derived(people.length - shown.length);
   const head = $derived(run.length === 1 ? t('1 win') : people.length === 1 ? format('{0} spins · {1}', run.length, total)
@@ -39,12 +46,8 @@
     : format('{0} spins by {1} people · {2}', run.length, people.length, total));
 </script>
 
-{#snippet wheel()}
-  <svg class="mini" viewBox="-52 -52 104 104" aria-hidden="true"><circle r="49" fill="#2a1d06"/><circle r="45.5" fill="none" stroke="#f2c94c" stroke-width="7"/><path d="M0 0L0 -40A40 40 0 0 1 34.64 -20Z" fill="#f2c94c"/><path d="M0 0L34.64 -20A40 40 0 0 1 34.64 20Z" fill="#e8404a"/><path d="M0 0L34.64 20A40 40 0 0 1 0 40Z" fill="#4f8cff"/><path d="M0 0L0 40A40 40 0 0 1 -34.64 20Z" fill="#3fbf7f"/><path d="M0 0L-34.64 20A40 40 0 0 1 -34.64 -20Z" fill="#a66bff"/><path d="M0 0L-34.64 -20A40 40 0 0 1 0 -40Z" fill="#0d0904"/><circle r="40" fill="none" stroke="#f7d774" stroke-width="1.5"/><circle r="9" fill="#f2c94c" stroke="#7a4f0e" stroke-width="1.5"/></svg>
-{/snippet}
-
 <div class="group" data-id={last.id}>
-  <button class="ico" aria-label={t('Lucky wheel')} onclick={() => open({ kind: 'wheel' })}>{@render wheel()}</button>
+  <button class="ico" class:skinned={icon.key !== 'classic'} style:--glow={icon.glow} aria-label={t('Lucky wheel')} onclick={() => open({ kind: 'wheel' })}><span class="mini">{@html miniWheel(icon)}</span></button>
   <div>
     <div class="head"><b>{t('Lucky wheel')}</b><span>{head}</span><time>{run.length === 1 ? at(first) : at(first) + '–' + at(last)}</time></div>
     <div class="wins">
@@ -52,19 +55,22 @@
       {#each shown as { person, wins }}
         {@const jackpot = wins.some(m => won(m).jackpot)}
         {@const name = person.name ?? t('Someone')}
-        <button class="win" class:jackpot class:multi={wins.length > 1} disabled={!person.id || person.bot}
+        {@const theirs = wheelOf(person)}
+        {@const skinned = theirs.key !== 'classic'}
+        <button class="win" class:jackpot class:multi={wins.length > 1} class:skinned style:--tint={skinned ? theirs.glow : undefined} disabled={!person.id || person.bot}
           title={wins.length === 1 ? format('{0} won {1} at {2}', name, prize(won(wins[0]!).amount), at(wins[0]!))
             : format('{0} won {1} in {2} spins: {3}', name, prize(sum(wins)), wins.length, wins.map(m => number(won(m).amount)).join(' + '))}
           onclick={() => person.id && open({ kind: 'profile', person: person as Person })}>
           <Avatar name={person.name ?? '?'} id={person.id} file={person.picture} look={person.name ? undefined : null} load={picture} size={22}/>
           <span class="nm"><span use:named={person.name ? lookOf(person) : undefined}>{name}</span></span>
+          {#if skinned}<span class="mini chip">{@html miniWheel(theirs)}</span>{/if}
           {#if wins.length > 1}
             <span class="pips">{#each wins as m}<i class:jackpot={won(m).jackpot}>{number(won(m).amount)}</i>{/each}</span><em>×{wins.length}</em>
           {/if}
           <b>{jackpot ? '🏆 ' : ''}{number(sum(wins))}</b>
         </button>
       {/each}
-      <button class="spin" onclick={() => open({ kind: 'wheel' })}>{@render wheel()}{t('Spin yours')}</button>
+      <button class="spin" onclick={() => open({ kind: 'wheel' })}><span class="mini">{@html miniWheel(wheelSkin(skin))}</span>{t('Spin yours')}</button>
     </div>
   </div>
 </div>
@@ -72,8 +78,9 @@
 <style>
   .group { display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 11px; padding: 8px 10px; margin-top: 8px; }
   .ico { width: 34px; height: 34px; display: grid; place-items: center; padding: 0; background: none; border: 0; cursor: pointer; }
-  .mini { display: block; width: 34px; height: 34px; }
+  .mini, .mini :global(svg) { display: block; width: 34px; height: 34px; }
   .ico .mini { filter: drop-shadow(0 2px 6px rgba(242,201,76,.35)); }
+  .ico.skinned .mini { filter: drop-shadow(0 2px 6px color-mix(in srgb, var(--glow) 45%, transparent)); }
   .head { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
   .head b { color: var(--ink); font-weight: 600; }
   .head time, .head span { color: var(--dim); font-size: 12px; }
@@ -89,6 +96,11 @@
   .win b, .win em, .pips { flex: none; }
   .win:disabled { cursor: default; }
   .win:enabled:hover { background: rgba(242,201,76,.24); }
+  /* A winner in a bought wheel skin: their small wheel, and a faint tint of its light. */
+  .win.skinned { background: color-mix(in srgb, var(--tint) 14%, transparent); }
+  .win.skinned:enabled:hover { background: color-mix(in srgb, var(--tint) 24%, transparent); }
+  .mini.chip, .mini.chip :global(svg) { flex: none; width: 16px; height: 16px; }
+  .mini.chip { margin: 0 -2px 0 -1px; }
   .win b { color: #f2c94c; font-weight: 700; }
   .win.jackpot { background: #1b1407; box-shadow: inset 0 0 0 1px #f2c94c; }
   .win.jackpot b { color: #ffd75e; }
@@ -101,7 +113,7 @@
   .more { height: 28px; padding: 0 10px; border: 0; border-radius: 14px; background: var(--selected); color: var(--dim); font: inherit; font-size: 12.5px; cursor: pointer; }
   .spin { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px 0 4px; border: 0; border-radius: 14px; cursor: pointer;
     background: linear-gradient(180deg, #ffe27a, #f2c94c 50%, #d4932a); color: #3a2604; font: inherit; font-size: 12.5px; font-weight: 600; box-shadow: inset 0 1px 0 #ffffffa0, 0 3px 9px #00000033; }
-  .spin .mini { width: 20px; height: 20px; }
+  .spin .mini, .spin .mini :global(svg) { width: 20px; height: 20px; }
   .spin:hover { filter: brightness(1.06); }
   /* iPhone: "Lucky wheel" and the time on one line, the tally under them,
      nothing broken across lines. */
