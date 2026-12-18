@@ -43,10 +43,11 @@
     </button>
     <People person={you} counts={you.social}/>
     {#if you.stats}
+      {@const mined = Number(you.stats.mined || 0) / 1e9}
       <div class="chip-row stats">
-        <span class="ui-chip"><Pickaxe size={13}/><b>#{you.stats.rank}</b> miner</span>
-        <span class="ui-chip"><Mark size={13}/><b>{units(you.stats.mined)}</b> ORN</span>
-        {#if you.stats.streak}<span class="ui-chip"><Clock size={13}/><b>{you.stats.streak}h</b> streak</span>{/if}
+        <span class="ui-chip" title="#{you.stats.rank} miner"><Pickaxe size={12}/><b>#{you.stats.rank}</b><span class="word">miner</span></span>
+        <span class="ui-chip" title="{units(you.stats.mined)} ORN"><Mark size={12}/><b>{mined.toLocaleString(undefined, { notation: 'compact', maximumFractionDigits: mined < 1000 ? 0 : 1 })}</b><span class="word">ORN</span></span>
+        {#if you.stats.streak}<span class="ui-chip" title="{you.stats.streak}h streak"><Clock size={12}/><b>{you.stats.streak}h</b><span class="word">streak</span></span>{/if}
       </div>
     {/if}
     {#if !you.verified}<button class="action tiny" onclick={() => f.dialog = {kind:'join'}}>{t('Link a wallet')}</button>{/if}
@@ -125,8 +126,11 @@
   progress { height: 6px; accent-color: #db9a3c; }
   .streak { margin-top: 9px; }
   .stats { margin: 0 0 6px; }
-  /* Same size and tone as the Following/Followers pills above. */
-  .stats .ui-chip { min-height: 30px; padding: 5px 12px; color: var(--dim); }
+  /* One row always, at every column width: compact figures, and the words
+     drop out (the glyphs say what each is) when the column gets narrow. */
+  .stats { flex-wrap: nowrap; container-type: inline-size; }
+  .stats .ui-chip { flex: 0 1 auto; min-height: 30px; padding: 5px 10px; gap: 4px; color: var(--dim); white-space: nowrap; }
+  @container (max-width: 270px) { .stats .word { display: none; } }
   .spend { margin-top: 13px; gap: 6px; justify-content: center; }
   .spend .action { gap: 6px; }
   i { width: 8px; height: 8px; border-radius: 50%; background: var(--selected); }
