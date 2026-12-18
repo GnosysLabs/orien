@@ -48,10 +48,13 @@
     cards.dialog = { kind: 'card', name: person.name };
     return true;
   }
+  // Mention writes @Name in the group chat, for a linked wallet, and in a private group,
+  // whose members can all write there.
   $effect(() => {
     if (!cards) return;
     const d = drafts[key];
-    cards.mention = active?.chat.kind === 'room' && page?.you?.verified && !page.you.banned && d && !d.edit && !d.sending
+    const kind = active?.chat.kind;
+    cards.mention = (kind === 'group' || (kind === 'room' && page?.you?.verified && !page.you.banned)) && d && !d.edit && !d.sending
       ? name => { d.body += (d.body && !/\s$/.test(d.body) ? ' ' : '') + '@' + name + ' '; void tick().then(() => conversation?.focus()); }
       : undefined;
   });
