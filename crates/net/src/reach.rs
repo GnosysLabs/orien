@@ -9,12 +9,25 @@
 //! share it rides on, and no more.
 //!
 //! Every validator holds nearly every share of the hour, so every validator
-//! tallies nearly the same reports. A staked validator that more than half
-//! of the reports name, once there are enough of them, is out of reach of
-//! the miners, and so of wallets too: whatever it answers the other
-//! validators, its statement is left out of the hour's checkpoint (see
-//! "No work, no pay" in docs/delegation.md). Shares its own account mined
-//! are left out of the count for it.
+//! tallies nearly the same reports. A staked validator is out of reach of
+//! the miners, and so of wallets too, once there are enough reports and
+//! either at least a quarter of the miners that report say they cannot
+//! reach it, with at least a quarter of the reports naming it, or more than
+//! half of the reports name it. Whatever it answers the other validators,
+//! its statement is then left out of the hour's checkpoint (see "No work,
+//! no pay" in docs/delegation.md). Shares its own account mined are left
+//! out of the count for it.
+//!
+//! Counting miners, not only work, matters: a validator that lets in a few
+//! connections and hangs up on the rest is reached by the miners that hold
+//! a connection open and by nobody new. In epoch 785 one did that: about
+//! half the miners failed it, carrying 39% of the reports, while a healthy
+//! validator is named by about 1%. Miners are accounts, though, and
+//! accounts cost nothing, so a miner counts only once its shares carry
+//! `MINER_REPORTS` reports this hour, and the miners saying a validator
+//! cannot be reached must also carry a quarter of the reports: fake
+//! accounts alone cut nobody, and cutting a reachable validator takes a
+//! quarter of the mining.
 //!
 //! The layout of a nonce that carries a report, from the top bit down:
 //!
@@ -70,6 +83,11 @@ pub fn read(nonce: u64) -> Option<BTreeSet<u16>> {
         .collect();
     Some(named)
 }
+
+/// Reports a miner's shares must carry this hour before it counts as one
+/// of the miners: an account that found a share or two says little, and
+/// accounts are free to make.
+pub const MINER_REPORTS: u64 = 10;
 
 /// The reports in one hour's shares.
 #[derive(Default)]
@@ -130,14 +148,34 @@ impl Tally {
         )
     }
 
+    /// What the miners other than `account` say of the validator at
+    /// `place`: how many count as miners (`MINER_REPORTS`), and how many of
+    /// those could not reach it in most of their reports.
+    pub fn miners(&self, place: u16, account: &AccountId) -> (u64, u64) {
+        let others = self.by_account.iter().filter(|(miner, _)| *miner != account);
+        let miners = others.filter(|(_, count)| count.reports >= MINER_REPORTS);
+        miners.fold((0, 0), |(all, cannot), (_, count)| {
+            (all + 1, cannot + u64::from(count.against(place) * 2 > count.reports))
+        })
+    }
+
     /// Whether the validator at `place`, staked by `account`, is out of reach
-    /// of the miners: named by more than half of the reports others made.
-    /// Only once those reports number at least `least`, and ride on at least
-    /// a quarter of the shares others mined: a few miners alone, perhaps the
-    /// only ones yet on a release that reports, do not decide.
+    /// of the miners: at least a quarter of the other miners say they could
+    /// not reach it, and the reports naming it are at least a quarter of all
+    /// others made; or more than half of those reports name it. Only once
+    /// the reports number at least `least`, and ride on at least a quarter
+    /// of the shares others mined: a few miners alone, perhaps the only ones
+    /// yet on a release that reports, do not decide.
     pub fn out_of_reach(&self, place: u16, account: &AccountId, least: u64) -> bool {
         let (shares, reports, against) = self.of(place, account);
-        reports >= least.max(1) && reports * 4 >= shares && against * 2 > reports
+        if reports < least.max(1) || reports * 4 < shares {
+            return false;
+        }
+        if against * 2 > reports {
+            return true;
+        }
+        let (miners, cannot) = self.miners(place, account);
+        miners > 0 && cannot * 4 >= miners && against * 4 >= reports
     }
 }
 
@@ -191,5 +229,96 @@ mod tests {
         assert!(!tally.out_of_reach(4, &owner, 20));
         tally.clear();
         assert_eq!(tally.of(4, &owner), (0, 0, 0));
+    }
+
+    #[test]
+    fn most_miners_failing_it_cut_it_though_their_work_is_less() {
+        // As validator 6 in epoch 785: it hangs up on newcomers, so the two
+        // big miners holding a connection reach it and the many small ones
+        // do not. 6 of 8 miners fail it, with 40% of the work.
+        let owner = Hash32([9; 32]);
+        let mut tally = Tally::default();
+        for big in 0..2u8 {
+            for count in 0..300 {
+                tally.add(&Hash32([100 + big; 32]), prefix(&[]) | count);
+            }
+        }
+        for small in 0..6u8 {
+            for count in 0..67 {
+                tally.add(&Hash32([small; 32]), prefix(&[6]) | count);
+            }
+        }
+        let (_, reports, against) = tally.of(6, &owner);
+        assert!(against * 2 < reports, "the work alone would not cut it");
+        assert_eq!(tally.miners(6, &owner), (8, 6));
+        assert!(tally.out_of_reach(6, &owner, 500));
+        assert!(!tally.out_of_reach(5, &owner, 500), "nobody named 5");
+    }
+
+    #[test]
+    fn half_the_miners_failing_it_cut_it() {
+        // Epoch 785 as it was: 37 of the 76 miners that reported enough
+        // could not reach validator 5, with 39% of the reports; a few
+        // miners with a bad line named healthy validators too, about 1%.
+        let owner = Hash32([250; 32]);
+        let mut tally = Tally::default();
+        for miner in 0..39u8 {
+            for count in 0..390 {
+                let says = if miner == 0 && count < 150 { prefix(&[7]) } else { prefix(&[]) };
+                tally.add(&Hash32([miner; 32]), says | count);
+            }
+        }
+        for miner in 39..76u8 {
+            for count in 0..260 {
+                tally.add(&Hash32([miner; 32]), prefix(&[5]) | count);
+            }
+        }
+        let (_, reports, against) = tally.of(5, &owner);
+        assert_eq!((reports, against * 100 / reports), (24_830, 38));
+        assert_eq!(tally.miners(5, &owner), (76, 37));
+        assert!(tally.out_of_reach(5, &owner, 500));
+        assert!(!tally.out_of_reach(7, &owner, 500), "one miner's bad line cuts nobody");
+    }
+
+    #[test]
+    fn fake_accounts_cut_nobody() {
+        let owner = Hash32([250; 32]);
+        let honest = |tally: &mut Tally| {
+            for miner in 0..5u8 {
+                for count in 0..200 {
+                    tally.add(&Hash32([100 + miner; 32]), prefix(&[]) | count);
+                }
+            }
+        };
+        // Fifty accounts that found a share or two each don't count as miners.
+        let mut tally = Tally::default();
+        honest(&mut tally);
+        for fake in 0..50u8 {
+            for count in 0..(MINER_REPORTS - 1) {
+                tally.add(&Hash32([fake; 32]), prefix(&[2]) | count);
+            }
+        }
+        assert_eq!(tally.miners(2, &owner), (5, 0));
+        assert!(!tally.out_of_reach(2, &owner, 500));
+        // Twenty that each did just enough outnumber the honest miners, but
+        // their reports are under a quarter of all.
+        let mut tally = Tally::default();
+        honest(&mut tally);
+        for fake in 0..20u8 {
+            for count in 0..MINER_REPORTS {
+                tally.add(&Hash32([fake; 32]), prefix(&[2]) | count);
+            }
+        }
+        assert_eq!(tally.miners(2, &owner), (25, 20));
+        assert!(!tally.out_of_reach(2, &owner, 500));
+        // With a quarter of the work behind them, they are believed.
+        for fake in 0..20u8 {
+            for count in MINER_REPORTS..(MINER_REPORTS + 30) {
+                tally.add(&Hash32([fake; 32]), prefix(&[2]) | count);
+            }
+        }
+        let (_, reports, against) = tally.of(2, &owner);
+        assert!(against * 4 >= reports && against * 2 < reports);
+        assert!(tally.out_of_reach(2, &owner, 500));
     }
 }

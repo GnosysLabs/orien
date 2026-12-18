@@ -960,9 +960,11 @@ impl Core {
         }
     }
 
-    /// The staked validators that more than half of the miners' reports in
-    /// this hour's shares say they could not reach, by their place in the
-    /// list. A validator that lets in only the other validators answers
+    /// The staked validators that the miners' reports in this hour's shares
+    /// say they could not reach (`reach::Tally::out_of_reach`: a quarter of
+    /// the miners with a quarter of the reports, or more than half of the
+    /// reports), by their place in the list. A validator that lets in only
+    /// the other validators, or too few connections for everyone, answers
     /// their checks, but not the miners, nor the wallets. Launch seats are
     /// never among them: they earn nothing to begin with.
     fn miners_cannot_reach(&self) -> BTreeSet<u16> {

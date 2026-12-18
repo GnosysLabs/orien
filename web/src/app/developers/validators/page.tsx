@@ -34,7 +34,7 @@ const FIGURES: [string, React.ReactNode][] = [
 const CHECKS: [string, React.ReactNode, React.ReactNode][] = [
   [
     'Wallets can reach it',
-    <>The address in your stake answers a wallet’s request from the Orien Network server, and most miners can reach it.</>,
+    <>The address in your stake answers a wallet’s request from the Orien Network server, and at least three in four miners can reach it.</>,
     <>Open the port to every address (step 3), and stake with your public address, not a home network one.</>,
   ],
   [
@@ -348,7 +348,8 @@ export default function ValidatorsPage() {
               wallets and miners use: after fifteen minutes without an answer its signature is left out of the
               checkpoint, and it earns nothing until it answers again. The others ask it the way a wallet does, and
               miners report in their work shares the validators they could not reach, so one that lets only other
-              validators in is left out too. What it would have earned goes to the validators that were there.
+              validators in, or too few connections for everyone, is left out too: a quarter of the miners failing
+              to reach it is enough. What it would have earned goes to the validators that were there.
               Nothing is burned, and its stake and the coins behind it are untouched.
             </li>
             <li>
