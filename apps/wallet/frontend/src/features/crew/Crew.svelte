@@ -27,7 +27,7 @@
   import { crewColours, goalText, popularGlyphs, inviteCode, until } from './crew.ts';
   import { searchGlyphs } from './glyphs.ts';
   import { display } from '../../preferences.svelte.ts';
-  import { problem as problemText, units, type CommunityClient, type CrewList, type CrewPage, type CrewSummary } from '../../services/community.ts';
+  import { problem as problemText, type CommunityClient, type CrewList, type CrewPage, type CrewSummary } from '../../services/community.ts';
   import type { Messenger } from '../../services/messages.ts';
 
   let { menu, banner, client, viewer, chat, openChat, signIn }: {
@@ -43,7 +43,9 @@
   let list = $state.raw<CrewList | null>(null);
   let loading = $state(true);
   /** Whole ORN, for the big figures: decimals don't fit there. */
-  const whole = (value?: string | number) => Math.floor(Number(value || 0) / 1e9).toLocaleString();
+  // The Market sends crew amounts already in ORN ("31000", "7.99"), not in base units.
+  const whole = (value?: string | number) => Math.floor(Number(value || 0)).toLocaleString();
+  const units = (value?: string | number) => Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
   let problem = $state('');
   let busy = $state(false);
   let term = $state('');
