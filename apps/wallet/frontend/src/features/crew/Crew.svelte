@@ -559,7 +559,7 @@
   .track .bar { flex: none; }
   .track small { color: var(--dim); font-size: 11.5px; line-height: 1.35; }
   .count { overflow-wrap: anywhere; text-align: right; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .reward, .paid { justify-self: end; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; text-align: right; }
+  .reward, .paid { justify-self: end; flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; text-align: right; white-space: nowrap; }
   .reward { padding: 5px 11px; border-radius: 999px; border: 1px solid #6b5426; background: #1c160b; color: #f3d9a0; }
   .paid { color: #7fe0b5; }
   .note { padding: 0 var(--pad) 14px; color: var(--dim); font-size: 12.5px; line-height: 1.45; }
