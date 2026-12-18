@@ -1013,5 +1013,6 @@
   "{0} of {1} validators": "{0} / {1} 個驗證節點",
   "Paid when the week ends": "本週結束時發放",
   "{0} validators": "{0} 個驗證節點",
-  "1 validator": "1 個驗證節點"
+  "1 validator": "1 個驗證節點",
+  "Your Rays this week": "你本週的 Rays"
 }
