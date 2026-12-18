@@ -37,7 +37,7 @@
   const { t, format, tr, settings } = display();
   const icons = { recruit: UserPlus, together: Pickaxe, clock: Clock, full_house: Users, stake_hold: Lock, stake_spread: Network, stake_more: TrendingUp };
   // Staking goals are settled once the week is over.
-  const staking = (goal: string) => goal.startsWith('stake_');
+  const staking = (goal: string) => goal === 'stake_hold' || goal === 'stake_spread';
   const validators = (n: number) => n === 1 ? t('1 validator') : format('{0} validators', n);
   let page = $state.raw<CrewPage | null>(null);
   let list = $state.raw<CrewList | null>(null);
@@ -53,6 +53,10 @@
   let inviting = $state(false);
   // The leaderboard of every crew, in place of the page.
   let boardView = $state(false);
+  let participation = $state(false);
+  const ranking = $derived(participation ? list?.participation : list?.board);
+  const local = (seconds: number) => new Date(seconds * 1000).toLocaleString(settings.language, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  const slotNames = { covered: 'Covered', missed: 'Missed', unrecorded: 'No checkpoint', future: 'Upcoming' } as const;
   // The Market has no crews yet (an older server).
   let unavailable = $state(false);
   let editing = $state(false);
@@ -84,7 +88,7 @@
     try { page = await client.request(viewer, { kind: 'crew' }); problem = ''; unavailable = false; }
     // Before the Market has crews, say so quietly instead of an error.
     catch (e) { if (page) problem = t(problemText(e)); else unavailable = true; }
-    if (!page?.crew) await loadList();
+    if (!page?.crew || boardView) await loadList();
     loading = false;
   }
   async function loadList() {
@@ -141,8 +145,7 @@
   function goalLine(g: NonNullable<CrewPage['goals']>[number]) {
     if (g.goal === 'together') return format('{0} of {1} h', g.done, g.target);
     if (g.goal === 'clock') return format('{0} of 24', g.done);
-    if (g.goal === 'full_house') return format('{0} of {1} today', g.done, g.target);
-    if (g.goal === 'stake_hold' || g.goal === 'stake_more') return format('{0} of {1} ORN', g.done, g.target);
+    if (g.goal === 'stake_hold') return format('{0} of {1} ORN', g.done, g.target);
     if (g.goal === 'stake_spread') return format('{0} of {1} validators', g.done, g.target);
     return format('{0} of {1}', g.done, g.target);
   }
@@ -171,6 +174,14 @@
       </button>
     {/each}
   </div>
+{/snippet}
+
+{#snippet reward(g: NonNullable<CrewPage['goals']>[number])}
+  {#if g.met}
+    <span class="paid"><Check size={14}/>{g.earned ? format('{0} Rays earned', g.earned) : g.pending ? format('{0} Rays pending', g.pending) : t('Goal complete')}</span>
+  {:else}
+    <span class="reward"><Ray size={13}/>{format('{0} Rays', g.rays)}</span>
+  {/if}
 {/snippet}
 
 <div class="crew">
@@ -205,24 +216,28 @@
     <div class="body board">
       <section class="intro">
         <h2>{t('Crew leaderboard')}</h2>
-        <p>{t('Every crew, public and private, ranked by hours mined this week. Resets Monday 00:00 UTC.')}</p>
+        <div class="sorting">
+          <button class="action" class:primary={!participation} aria-pressed={!participation} onclick={() => participation = false}>{t('Hours mined')}</button>
+          <button class="action" class:primary={participation} aria-pressed={participation} onclick={() => participation = true}>{t('Participation')}</button>
+        </div>
+        <p>{participation ? t('Ranked by the share of members mining or staking this week. Crews need 3 members. Stake is provisional until reset.') : t('Every crew, public and private, ranked by hours mined this week. Resets Monday 00:00 UTC.')}</p>
       </section>
-      {#if list?.board?.length}
-        <div class="row ranked labels"><span>#</span><span>{t('Crew')}</span><span>{t('Members')}</span><span>{t('Goals')}</span><span>{t('Hours')}</span><span>{t('Staked')}</span><span></span></div>
-        {#each list.board as c (c.id)}
+      {#if ranking?.length}
+        <div class="row ranked labels"><span>#</span><span>{t('Crew')}</span><span>{t('Members')}</span><span>{t('Goals')}</span><span>{participation ? t('Active') : t('Hours')}</span><span>{t('Staked')}</span><span></span></div>
+        {#each ranking as c (c.id)}
           <div class="row ranked" class:yours={c.id === crew?.id}>
             <span class="rank">{['🥇', '🥈', '🥉'][c.rank! - 1] ?? c.rank}</span>
             <span class="who"><Emblem emblem={c.emblem} colour={c.colour} size={34} animated={c.animated}/>
               <span><b>{c.name}<em>{'L' + c.level}</em>{#if !c.public}<em class="lock"><Lock size={10}/>{t('Private')}</em>{/if}</b>{#if c.motto}<small>{c.motto}</small>{/if}</span></span>
             <span class="hours"><span class="bar"><i style:width={(c.members / c.seats) * 100 + '%'}></i></span><b>{c.members}/{c.seats}</b></span>
             <span class="num">{c.goals_met}/7</span>
-            <span class="num strong">{format('{0} h', c.hours)}</span>
+            <span class="num strong">{#if participation}{Math.round(100 * (c.active ?? 0) / c.members)}%<small>{c.active}/{c.members}</small>{:else}{format('{0} h', c.hours)}{/if}</span>
             <span class="num">{units(c.staked)}</span>
             <span class="go">{#if !crew && c.slug && !c.full}<button class="action primary" disabled={busy || !viewer} onclick={() => { boardView = false; join(c as CrewSummary); }}>{t('Join')}</button>{/if}</span>
           </div>
         {/each}
       {:else}
-        <p class="empty">{unavailable ? t('Crews aren’t open on Orien Network yet.') : t('No public crews yet. Start the first one.')}</p>
+        <p class="empty">{unavailable ? t('Crews aren’t open on Orien Network yet.') : participation ? t('No crews have qualified for participation yet.') : t('No public crews yet. Start the first one.')}</p>
       {/if}
     </div>
   {:else if crew && page}
@@ -245,33 +260,74 @@
           <div><small>{t('Hours mined')}</small><b>{crew.hours}<span>h</span></b></div>
           <div><small>{t('Staked')}</small><b>{whole(crew.staked)}<span>ORN</span></b><em>{validators(crew.validators)}</em></div>
           <div><small>{t('Mining now')}</small><b>{crew.mining}<span>{format('of {0}', crew.members)}</span></b></div>
-          <div><small>{t('New miners, all time')}</small><b>{crew.recruits}</b><em>{crew.next_level ? format('{0} more for Level {1}', crew.next_level.recruits - crew.recruits, crew.next_level.level) : t('Top level')}</em></div>
+          <div><small>{t('Newcomers who returned')}</small><b>{crew.recruits}</b><em>{crew.next_level ? format('{0} more for Level {1}', crew.next_level.recruits - crew.recruits, crew.next_level.level) : t('Top level')}</em></div>
           <div class="rays"><small>{t('Your Rays this week')}</small><b><Ray size={18}/>{page.rays_week}</b></div>
         </section>
         <section class="goals">
           <div class="head">
             <h3>{t('This week’s goals')}<small>{t('Repeat every week')}</small></h3>
-            <small><Refresh size={13}/>{format('Refresh Monday 00:00 UTC, {0}', until(page.week.ends, now, format))}</small>
+            <small><Refresh size={13}/>{format('Resets {0} · {1}', local(page.week.ends), until(page.week.ends, now, format))}</small>
           </div>
           {#each page.goals ?? [] as g (g.goal)}
             {@const Icon = icons[g.goal]}
+            {@const small = crew.members < 3 && g.goal !== 'recruit'}
+            {@const unavailableGoal = small || (g.open !== undefined && g.open < 2) || (g.previous !== undefined && g.previous < 3)}
+            {@const needsBalance = g.goal === 'stake_spread' && !g.balanced && (g.split?.length ?? 0) > 0}
             <div class="goal">
-              <span class="glyph"><Icon size={17}/></span>
-              <div class="what"><b>{t(goalText[g.goal][0])}</b><small>{t(goalText[g.goal][1])}</small></div>
-              {#if g.goal === 'recruit'}
-                <span class="segs">{#each Array(g.target) as _, i}<i class:on={i < g.done}></i>{/each}</span>
-              {:else if staking(g.goal) && !g.met}
-                <span class="track"><span class="bar"><i style:width={Math.min(100, g.target ? (g.done / g.target) * 100 : 0) + '%'}></i></span><small>{t('Paid when the week ends')}</small></span>
-              {:else}
-                <span class="bar" class:met={g.met}><i style:width={Math.min(100, g.target ? (g.done / g.target) * 100 : 0) + '%'}></i></span>
+              <span class="glyph" class:won={!!g.met}><Icon size={17}/></span>
+              <div class="what">
+                <b>{t(goalText[g.goal][0])}</b>
+                <small>{t(goalText[g.goal][1])}</small>
+                {#if g.goal === 'together'}<small>{format('{0} members × 25 hours', crew.members)}</small>
+                {:else if g.goal === 'stake_hold'}
+                  <small class:attention={(g.holders ?? 0) < 3}>{format('{0} members × 500 ORN · {1}/3 holders', crew.members, Math.min(g.holders ?? 0, 3))}</small>
+                {:else if g.goal === 'stake_spread'}
+                  {#if (g.open ?? 0) < 2}<small>{t('Waiting for a week with at least 2 validators.')}</small>
+                  {:else}
+                    <small class:attention={needsBalance}>{g.target === 2 ? t('Maximum per validator · two thirds') : t('Maximum per validator · 50%')}</small>
+                    {#if g.split?.length}<small>{format('Crew split · {0}', g.split.map(p => p + '%').join(' / '))}</small>{/if}
+                  {/if}
+                {:else if g.goal === 'stake_more'}
+                  <small>{(g.previous ?? 0) < 3 ? t('Requires 3 active members last week.') : format('{0} active last week', g.previous ?? 0)}</small>
+                {:else if g.goal === 'clock' && g.day}
+                  <small>{g.met ? t('Day covered') : format('Today ends {0} · Best day {1}/24', local(g.day + 86400), g.best ?? 0)}</small>
+                {/if}
+                {#if g.perfect}<small class="won">{t('★ Perfect participation')}</small>{/if}
+              </div>
+              <span class="track">
+                {#if g.slots}
+                  <span class="segs" role="img" aria-label={g.slots.map((slot,h) => h + ' UTC · ' + t(slotNames[slot])).join(', ')}>
+                    {#each g.slots as slot,h}<i class={slot} title={h + ':00 UTC · ' + local(g.day! + h * 3600) + ' · ' + t(slotNames[slot])}></i>{/each}
+                  </span>
+                  <small>00 – 23 UTC · {t('Missed')} {g.slots.flatMap((slot,h) => slot === 'missed' ? [h] : []).join(', ') || '—'}</small>
+                {:else if !g.met && unavailableGoal}
+                  <small>{small ? t('Needs 3 members') : t('Unavailable this week')}</small>
+                {:else if !g.met && (needsBalance || (g.holders !== undefined && g.holders < 3))}
+                  <small class="attention">{needsBalance ? t('One validator is above the limit.') : t('More holders needed')}</small>
+                {:else}
+                  <span class="bar" class:met={!!g.met}><i style:width={(g.met ? 100 : Math.min(100, g.done * 100 / Math.max(1, g.target))) + '%'}></i></span>
+                  {#if !g.met && (staking(g.goal) || (g.confirmed ?? g.done) < g.done)}
+                    <small>{t('Stake confirmed at reset')}</small>
+                  {/if}
+                {/if}
+              </span>
+              <b class="count">{g.goal === 'recruit' ? format('{0} of {1}', Math.min(g.done, 1), 1) : goalLine(g)}</b>
+              {@render reward(g)}
+              {#if g.bonus}
+                <div class="bonus">
+                  <small>{g.goal === 'recruit' ? t('Welcome 3 newcomers') : t('3 of last week’s newcomers return')} · {Math.min(g.bonus.done, g.bonus.target)}/{g.bonus.target}
+                    {#if (g.bonus.previous ?? 3) < 3} · {t('Unavailable this week')}{/if}
+                  </small>
+                  {@render reward(g.bonus)}
+                </div>
               {/if}
-              <b class="count">{goalLine(g)}</b>
-              {#if g.met}<span class="paid"><Check size={14}/>{format('{0} Rays paid', g.rays)}</span>
-              {:else}<span class="reward"><Ray size={13}/>{format('{0} Rays', g.rays)}</span>{/if}
+              {#if g.milestone}
+                <div class="bonus"><small>{format('Monthly badge · Add {0} ORN by {1} and hold through reset. {2} ORN added.', g.milestone.target, local(g.milestone.deadline), g.milestone.done)}</small></div>
+              {/if}
             </div>
           {/each}
-          {#if crew.members < 3}<p class="note">{t('Mine together, round the clock and full house start counting at 3 members.')}</p>{/if}
-          <p class="note">{format('Rewards go to members who mined {0} hours that week or kept 100 ORN staked all week, after the usual 3-day hold.', page.active_hours ?? 3)}</p>
+          <p class="note">{t('Mine 3 hours or keep 100 ORN staked all week to qualify. For new members, stake counts from joining. Join before a goal is met to earn its Rays.')}</p>
+          <p class="note">{format('Up to {0} Rays a week including invites. Rewards have a 3-day hold. Newcomers who qualify again next week unlock more seats.', page.weekly_cap)}</p>
         </section>
         <section class="members">
           <h3>{t('Members')}<small>{crew.members}</small></h3>
@@ -281,7 +337,7 @@
               <span class="who">
                 <Avatar name={m.name} file={m.picture} id={m.id} look={m.look} load={client.picture} size={34}/>
                 <span><b>{m.name}{#if m.new_miner === 'mining' || m.new_miner === 'counted'}<em>{t('NEW')}</em>{/if}</b>
-                  <small>{m.founder ? t('Founder') : m.captain ? t('Captain') : m.brought ? format('Invited {0} new miners', m.brought) : m.invited_by ? format('Invited by {0}', m.invited_by) : ''}</small></span>
+                  <small>{m.founder ? t('Founder') : m.captain ? t('Captain') : m.brought ? format('Invited {0} newcomers', m.brought) : m.invited_by ? format('Invited by {0}', m.invited_by) : ''}</small></span>
               </span>
               <span class="hours"><span class="bar"><i style:width={(m.hours / topHours) * 100 + '%'}></i></span><b>{format('{0} h', m.hours)}</b></span>
               <span class="num mined" data-unit="ORN">{units(m.mined)}</span>
@@ -353,7 +409,7 @@
               <span><b>{t('Public')}</b><small>{t('Listed here. Anyone signed in can press Join while there are seats.')}</small></span></button>
             <button type="button" class="choice" class:on={!open} onclick={() => open = false}><Lock size={15}/>
               <span><b>{t('Private')}</b><small>{t('Not listed. People join only with a member’s invite link.')}</small></span></button>
-            <p class="note">{t('You can switch later in crew settings. Either way, a new miner counts for the weekly goal only when they joined with a member’s link.')}</p>
+            <p class="note">{t('Only new accounts joining by invite count toward Welcome new members. They unlock seats by returning the following week.')}</p>
             {#if page?.reason}<p class="note warn">{tr(page.reason)}</p>{/if}
             <button class="action primary wide" type="submit" disabled={busy || !name.trim() || page?.can_start === false}><Flag size={15}/>{t('Start crew')}</button>
           </form>
@@ -480,23 +536,30 @@
     .goal > .glyph { grid-row: 1 / span 2; align-self: start; }
     .goal > .what { grid-column: 2; grid-row: 1; }
     .goal > .reward, .goal > .paid { grid-column: 3; grid-row: 1; }
-    .goal > .bar, .goal > .track, .goal > .segs { grid-column: 2; grid-row: 2; }
+    .goal > .track { grid-column: 2; grid-row: 2; }
     .goal > .count { grid-column: 3; grid-row: 2; }
   }
   .glyph { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--stroke); color: var(--dim); }
   .what b, .who b { display: block; font-size: 14px; font-weight: 600; }
   .what small { display: block; margin-top: 2px; color: var(--dim); font-size: 12.5px; }
-  .segs { display: flex; gap: 3px; }
-  .segs i { flex: 1; height: 5px; border-radius: 3px; background: var(--surface); }
-  .segs i.on { background: linear-gradient(90deg, #c9b8ff, #ff9dc4); }
+  .sorting { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+  .bonus { grid-column: 2 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--dim); }
+  .bonus small { font-size: 12.5px; }
+  .goal .won { color: #7fe0b5; }
+  .goal .attention { color: #eeb678; }
+  .segs { display: flex; gap: 2px; }
+  .segs i { flex: 1; height: 12px; border-radius: 3px; background: var(--surface); }
+  .segs i.covered { background: #7fe0b5; }
+  .segs i.missed { background: #eeb678; }
+  .segs i.unrecorded { background: var(--dim); }
   .bar { display: block; flex: 1; height: 5px; border-radius: 3px; background: var(--surface); overflow: hidden; }
   .bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #c9b8ff, #ff9dc4); }
   .bar.met i { background: #7fe0b5; }
   .track { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
   .track .bar { flex: none; }
   .track small { color: var(--dim); font-size: 11.5px; line-height: 1.35; }
-  .count { white-space: nowrap; text-align: right; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .reward, .paid { justify-self: end; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap; }
+  .count { overflow-wrap: anywhere; text-align: right; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .reward, .paid { justify-self: end; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; text-align: right; }
   .reward { padding: 5px 11px; border-radius: 999px; border: 1px solid #6b5426; background: #1c160b; color: #f3d9a0; }
   .paid { color: #7fe0b5; }
   .note { padding: 0 var(--pad) 14px; color: var(--dim); font-size: 12.5px; line-height: 1.45; }
@@ -513,6 +576,7 @@
   .hours { display: flex; align-items: center; gap: 12px; }
   .hours b { min-width: 52px; text-align: right; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .num { text-align: right; font-variant-numeric: tabular-nums; font-size: 13.5px; }
+  .ranked .strong small { display: block; font-weight: 450; color: var(--dim); }
   .num.staked { min-width: 0; }
   .num.staked small { display: block; margin-top: 2px; font-size: 12px; white-space: nowrap; }
   /* Narrow: each member on two lines, figures labelled since the column
@@ -538,7 +602,7 @@
   .search { display: flex; flex-direction: row; align-items: center; gap: 8px; width: clamp(160px, 18vw, 240px); padding: 0 10px; min-height: 34px; border: 1px solid var(--stroke); border-radius: 8px; color: var(--dim); }
   .search input { flex: 1; min-width: 0; min-height: 0; padding: 0; border: 0; outline: none; color: var(--ink); font-size: 13px; background: none; }
   .row.list { grid-template-columns: minmax(0, 1fr) 150px 52px 76px 84px 40px 72px; gap: 18px; padding-block: 10px; }
-  .row.ranked { grid-template-columns: 36px minmax(0, 1fr) 150px 56px 76px 84px 72px; gap: 18px; padding-block: 10px; }
+  .row.ranked { grid-template-columns: 36px minmax(0, 1fr) 140px 56px 108px 84px 72px; gap: 18px; padding-block: 10px; }
   :is(.list, .ranked).labels { position: sticky; top: 0; z-index: 1; background: var(--bg, #000); border-top: 0; padding-block: 9px; font-size: 12px; }
   :is(.list, .ranked).labels span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   :is(.list, .ranked).labels span:nth-child(n+2) { text-align: right; }

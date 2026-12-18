@@ -18,11 +18,13 @@ type Crew = {
   founder: string | null
   created: number
 }
-type Crews = { crews: Crew[]; recruits: Record<string, number>; rays_this_week: number }
+type Health = { start: number; large: boolean; crews: number; participation: number; coverage: number | null; concentration: number | null; retention: number | null }
+const percent = (n: number | null) => n === null ? '—' : n + '%'
+type Crews = { health?: Health[]; crews: Crew[]; recruits: Record<string, number>; rays_this_week: number }
 
 const day = (seconds: number) => new Date(seconds * 1000).toLocaleDateString('en', { dateStyle: 'medium', timeZone: 'UTC' })
 
-/** Mining crews: every crew, its new miners, and the crew Rays given this week. Crews pay Rays only, never ORN. */
+/** Crews, their new members, and the crew Rays given this week. Crews pay Rays only, never ORN. */
 export default function AdminCrews() {
   const { data, error } = usePoll<Crews>('/crews', 30_000)
   const counted = data?.recruits.counted ?? 0
@@ -43,11 +45,29 @@ export default function AdminCrews() {
         <section className="grid gap-4 rounded-2xl border border-line bg-surface p-5">
           <div className="grid gap-3 sm:grid-cols-4">
             <div><p className="text-sm text-muted">Crews</p><b>{data.crews.length}</b></div>
-            <div><p className="text-sm text-muted">New miners counted</p><b>{counted}</b></div>
-            <div><p className="text-sm text-muted">Still mining their 10 hours</p><b>{mining}</b></div>
+            <div><p className="text-sm text-muted">Newcomers qualified</p><b>{counted}</b></div>
+            <div><p className="text-sm text-muted">Still qualifying</p><b>{mining}</b></div>
             <div><p className="text-sm text-muted">Crew Rays this week</p><b>{data.rays_this_week.toLocaleString('en')}</b></div>
           </div>
-          <p className="text-sm text-muted">{`${missed} invites didn’t count: not 10 fair hours in 7 days, a shared connection, or left the crew. Crews pay Rays only.`}</p>
+          <p className="text-sm text-muted">{`${missed} invites expired, shared a connection or left the crew.`}</p>
+        </section>
+      )}
+
+      {!!data?.health?.length && (
+        <section className="grid min-w-0 gap-3 rounded-2xl border border-line bg-surface p-5">
+          <h2 className="font-semibold text-ink">Network health by crew size</h2>
+          <div className="overflow-x-auto">
+            <table className="w-full whitespace-nowrap text-right text-sm tabular-nums">
+              <thead className="text-muted"><tr>{['Week of', 'Members', 'Crews', 'Active', 'Quiet hours covered', 'Largest stake share', 'Back after 4 weeks'].map(h => <th className="p-2 first:text-left" key={h}>{h}</th>)}</tr></thead>
+              <tbody>{data.health.map(h => (
+                <tr key={h.start + String(h.large)} className="border-t border-line">
+                  <td className="p-2 text-left">{day(h.start)}</td><td>{h.large ? '11–50' : '1–10'}</td><td>{h.crews}</td>
+                  <td>{percent(h.participation)}</td><td>{percent(h.coverage)}</td><td>{percent(h.concentration)}</td><td>{percent(h.retention)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <p className="text-sm text-muted">Quiet hours are the quarter of recorded hours with the fewest paid mining wallets. Largest share averages each staking crew’s top validator. Retention counts newcomers active in the same crew four weeks later. A dash means no data yet.</p>
         </section>
       )}
 
@@ -62,7 +82,7 @@ export default function AdminCrews() {
                 {` · Level ${c.level} · ${c.public ? 'public' : 'private'}`}
               </span>
               <span className="text-muted">
-                {`${c.members} of ${c.seats} seats · ${c.hours} h and ${c.mined} ORN this week · ${c.mining} mining now · ${c.recruits} new miners · started ${day(c.created)}`}
+                {`${c.members} of ${c.seats} seats · ${c.hours} h and ${c.mined} ORN this week · ${c.mining} mining now · ${c.recruits} returning newcomers · started ${day(c.created)}`}
                 {c.founder && <> by <span data-no-i18n>{c.founder}</span></>}
               </span>
             </article>

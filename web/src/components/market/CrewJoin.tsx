@@ -13,10 +13,10 @@ import { CopyText } from '@/components/CopyText'
 import { WalletDownload } from '@/components/WalletDownload'
 
 type Face = { id: number; name: string; picture: string | null }
-type Goal = { goal: string; done: number; target: number; met: number | null; rays: number }
+type Goal = { goal: string; done: number; target: number; met: number | null; rays: number; balanced?: boolean; holders?: number; open?: number; split?: number[]; previous?: number; bonus?: Goal }
 type Crew = {
   name: string; slug: string; motto: string; emblem: string; colour: string | null; public: boolean; level: number
-  members: number; seats: number; full: boolean; hours: number; mining: number; recruits: number
+  members: number; seats: number; full: boolean; hours: number; mining: number; staked: string; recruits: number
   faces?: Face[]; goals?: Goal[]; inviter?: Face; code?: string; recruit_hours?: number; window_hours?: number
 }
 
@@ -34,11 +34,11 @@ const ownTint: Record<string, string> = {
   sun: 'amber', waves: 'blue', leaf: 'green', crown: 'amber', shield: 'blue', anchor: 'teal', cpu: 'violet', atom: 'teal',
 }
 const goalNames: Record<string, string> = {
-  recruit: 'Bring in new miners', together: 'Mine together', clock: 'Round the clock', full_house: 'Full house',
-  stake_hold: 'Hold the stake', stake_spread: 'Spread the stake', stake_more: 'Stake more',
+  recruit: 'Welcome new members', together: 'Pool your hours', clock: 'Cover all 24 hours', full_house: 'Everyone counts',
+  stake_hold: 'Stay staked', stake_spread: 'Back multiple validators', stake_more: 'Keep it going',
 }
 // What a goal's numbers count, where they aren't plain counts.
-const goalUnits: Record<string, string> = { together: ' h', stake_hold: ' ORN', stake_spread: ' validators', stake_more: ' ORN' }
+const goalUnits: Record<string, string> = { together: ' h', stake_hold: ' ORN', stake_spread: ' validators', clock: ' h' }
 
 function Emblem({ emblem, colour, size }: { emblem: string; colour: string | null; size: number }) {
   const Icon = icons[emblem]
@@ -92,7 +92,7 @@ export function CrewJoin() {
         {invited && (
           <p className="mt-5 flex items-center justify-center gap-2 text-sm text-muted">
             <Avatar name={crew.inviter!.name} picture={crew.inviter!.picture} size={22} />
-            <span><b className="text-ink">{crew.inviter!.name}</b> invited you to mine with</span>
+            <span><b className="text-ink">{crew.inviter!.name}</b> invited you to mine or stake with</span>
           </p>
         )}
         <h1 className="mt-3 text-4xl font-bold tracking-tight text-ink">{crew.name}</h1>
@@ -105,7 +105,7 @@ export function CrewJoin() {
         <dl className="mx-auto mt-6 grid max-w-lg grid-cols-3 border-t border-line pt-5 text-sm">
           <div><dt className="text-muted">Members</dt><dd className="text-xl font-semibold text-ink">{crew.members} of {crew.seats}</dd></div>
           <div><dt className="text-muted">Hours this week</dt><dd className="text-xl font-semibold text-ink">{crew.hours}</dd></div>
-          <div><dt className="text-muted">Mining now</dt><dd className="text-xl font-semibold text-ink">{crew.mining}</dd></div>
+          <div><dt className="text-muted">Staked (ORN)</dt><dd className="break-words text-xl font-semibold text-ink">{Math.floor(Number(crew.staked)).toLocaleString()}</dd></div>
         </dl>
       </section>
 
@@ -118,10 +118,12 @@ export function CrewJoin() {
           ) : (
             <li>Open <b className="text-ink">Crew</b>, find {crew.name} and press Join.</li>
           )}
-          <li>Mine together. Every week the crew’s goals pay Rays to everyone who mined 3 hours or more, to spend in the Rays shop.</li>
+          {invited && <li>To count as a newcomer, verify your wallet and mine 10 qualifying hours or keep 100 ORN staked for 72 hours within your first 7 days. Each connection counts once per crew.</li>}
+          <li>Mine 3 hours or keep 100 ORN staked all week to qualify for goals reached after you join. For new members, stake counts from joining.</li>
+          <li>Come back next week to help your crew unlock more seats. Crew rewards and invites share a weekly limit of 700 Rays per person and a 3-day hold.</li>
         </ol>
         {invited && link && <CopyText text={link} label="Invite link" />}
-        {crew.full && <Notice tone="bad">{crew.name} is full right now. It gets more seats as it brings in new miners.</Notice>}
+        {crew.full && <Notice tone="bad">{crew.name} is full right now. More seats open when newcomers return the following week.</Notice>}
       </section>
 
       {crew.goals && crew.goals.length > 0 && (
@@ -130,8 +132,16 @@ export function CrewJoin() {
           <ul className="mt-3 divide-y divide-line text-sm">
             {crew.goals.map((g) => (
               <li key={g.goal} className="flex items-center justify-between gap-3 py-2.5">
-                <span className="text-ink">{goalNames[g.goal] ?? g.goal}</span>
-                <span className="text-muted">{g.met ? 'Done' : `${g.done} of ${g.target}${goalUnits[g.goal] ?? ''}`} · {g.rays} Rays each</span>
+                <div className="text-ink">
+                  {goalNames[g.goal] ?? g.goal}
+                  {g.holders !== undefined && <p className="text-xs text-muted">{g.holders} of 3 holders with at least 100 ORN each</p>}
+                  {g.open !== undefined && <p className="text-xs text-muted">{g.open < 2 ? 'Unavailable this week' :
+                    `100 ORN each · Maximum ${g.target === 2 ? 'two thirds' : '50%'} per validator`}
+                    {!!g.split?.length && ` · ${g.split.join('% / ')}%${g.balanced ? '' : ' · Above limit'}`}</p>}
+                  {g.previous !== undefined && g.previous < 3 && <p className="text-xs text-muted">Requires 3 active members last week</p>}
+                  {g.bonus && <p className="text-xs text-muted">{g.goal === 'recruit' ? 'Welcome 3' : '3 newcomers return'} · {g.bonus.done}/3 · +{g.bonus.rays} Rays</p>}
+                </div>
+                <span className="text-right text-muted">{g.met ? 'Goal complete' : crew.members < 3 && g.goal !== 'recruit' ? 'Needs 3 members' : `${g.done} of ${g.target}${goalUnits[g.goal] ?? ''}`} · {g.rays} Rays</span>
               </li>
             ))}
           </ul>

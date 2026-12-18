@@ -13,13 +13,13 @@ export function sampleCrews(me: Person, people: Person[], now: number) {
   let leftUntil = 0;
 
   const goals: CrewGoal[] = [
-    { goal: 'recruit', done: 3, target: 5, met: null, rays: 300 },
+    { goal: 'recruit', done: 1, target: 1, met: starts + 86400, rays: 50, pending: 50, bonus: { goal: 'recruit', done: 1, target: 3, met: null, rays: 100 } },
     { goal: 'together', done: 141, target: 225, met: null, rays: 40 },
-    { goal: 'clock', done: 24, target: 24, met: starts + 2 * 86400, rays: 20 },
-    { goal: 'full_house', done: 7, target: 9, met: null, rays: 30 },
-    { goal: 'stake_hold', done: 3860, target: 4500, met: null, rays: 60 },
-    { goal: 'stake_spread', done: 2, target: 3, met: null, rays: 60 },
-    { goal: 'stake_more', done: 640, target: 900, met: null, rays: 60 },
+    { goal: 'clock', done: 10, target: 24, day: day * 86400, best: 18, slots: Array.from({length:24}, (_,i) => i >= 12 ? 'future' : i === 3 || i === 6 ? 'missed' : 'covered'), met: null, rays: 20 },
+    { goal: 'full_house', done: 7, target: 8, confirmed: 5, met: null, rays: 30 },
+    { goal: 'stake_hold', holders: 4, done: 3860, target: 4500, met: null, rays: 60 },
+    { goal: 'stake_spread', done: 2, target: 2, split: [70, 30], balanced: false, open: 2, met: null, rays: 60 },
+    { goal: 'stake_more', previous: 8, confirmed: 4, done: 6, target: 7, bonus: { goal: 'stake_more', done: 2, target: 3, previous: 3, met: null, rays: 150 }, met: null, rays: 60 },
   ];
   const face = (p: Person) => ({ id: p.id, name: p.name, picture: p.picture, look: p.look });
   let ids = 0;
@@ -50,11 +50,11 @@ export function sampleCrews(me: Person, people: Person[], now: number) {
     mining: i % 2 === 0, brought: i === 0 ? 2 : i === 1 ? 3 : 0, new_miner: i >= 7 ? 'counted' : null, you: p.id === me.id,
   }));
   const invites: CrewInviteRow[] = [
-    { id: 41, name: 'kofi.a', joined: now - 3 * 86400, status: 'counted', counted: now - 86400, hours: 11, needs: 10, until: now + 4 * 86400 },
-    { id: 42, name: 'sana', joined: now - 86400, status: 'mining', counted: null, hours: 6, needs: 10, until: now + 6 * 86400 },
+    { id: 41, name: 'kofi.a', joined: now - 3 * 86400, status: 'counted', earned: 50, counted: now - 86400, hours: 11, needs: 10, until: now + 4 * 86400 },
+    { id: 42, name: 'sana', joined: now - 86400, status: 'mining', stake_hours: 18, counted: null, hours: 6, needs: 10, until: now + 6 * 86400 },
     { id: 43, name: 'dmitri', joined: now - 9 * 86400, status: 'expired', counted: null, hours: 4, needs: 10, until: now - 2 * 86400 },
   ];
-  const base = () => ({ week: { starts, ends }, rays_week: 60, weekly_cap: 700, emblems, colours, levels });
+  const base = () => ({ week: { starts, ends }, rays_week: 50, weekly_cap: 700, emblems, colours, levels });
   function page(): CrewPage {
     if (!joined) return { ...base(), crew: null, can_start: true, reason: null, wait: leftUntil > now ? { crew: 'Night Shift', until: leftUntil } : null };
     const c = list.find(c => c.slug === joined)!;
@@ -72,6 +72,8 @@ export function sampleCrews(me: Person, people: Person[], now: number) {
         const all = [...list, crew('Owl Parliament', 'owl-parliament', 'bird', { public: false, colour: 'teal', level: 2, members: 14, seats: 20, hours: 233, mined: '9400', staked: '8100', validators: 3, mining: 6 })]
           .sort((a, b) => b.hours - a.hours);
         crews.board = all.map((c, i) => ({ ...c, slug: c.public ? c.slug : null, rank: i + 1, goals_met: [3, 2, 1, 1, 0, 0][i] ?? 0 }));
+        crews.participation = crews.board.map((c,i) => ({ ...c, active: Math.max(1,c.members-i) }))
+          .sort((a,b) => b.active/b.members - a.active/a.members).map((c,i) => ({ ...c, rank:i+1 }));
         crews.top = crews.board.slice(0, 5);
         return crews;
       }
