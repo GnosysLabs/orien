@@ -171,7 +171,7 @@ export const labels = [
   'Earn a share of each hour\'s new ORN while this app is open.',
   'Send ORN', 'Name or address', 'Max', 'Balance after', 'Paste', 'Scan a QR code', 'Share address',
   'Review payment', 'Review pending payment', 'Resume payment',
-  'Wallet password', 'Sending…', 'Save as contact', 'Edit', 'Pending', 'Official',
+  'Wallet password', 'Sending…', 'Not sent', 'Save as contact', 'Edit', 'Pending', 'Official',
   'Not an Orien address', '✓ Valid address', "That is this wallet's own address",
   "That is not this wallet's password.", 'Enter an amount, such as 12 or 0.25.',
   'Safe to share: an address can only receive ORN.',

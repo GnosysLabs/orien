@@ -344,7 +344,7 @@
       thread: (viewer, chat, before, cursor, open) => readMessages(viewer, { kind: 'thread', chat, before, cursor, open }),
       people: (viewer, term, room) => readMessages(viewer, { kind: 'people', term, room }),
       action: (viewer, action) => network('message_action', { viewer, action }),
-      send: request => network('send_text', { ...request, replyTo: request.replyTo ?? null, effect: request.effect ?? null, sticker: request.sticker ?? null }),
+      send: request => network('send_text', { ...request, replyTo: request.replyTo ?? null, effect: request.effect ?? null, sticker: request.sticker ?? null, clientId: request.clientId ?? null }),
       picture: name => network('chat_picture', { name }),
     },
     async explore(query) {

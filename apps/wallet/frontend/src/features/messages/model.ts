@@ -1,5 +1,5 @@
-import { chatKey, type Chat, type Draft, type EnvelopeConfig, type Message, type Messenger, type Person, type Receipt, type ThreadRow } from '../../services/messages.ts';
-import type { StickerMood } from '../pets/stickers.ts';
+import { chatKey, type Attachment, type Chat, type Draft, type EnvelopeConfig, type Gif, type Message, type Messenger, type Person, type Receipt, type ThreadRow } from '../../services/messages.ts';
+import type { Sticker, StickerMood } from '../pets/stickers.ts';
 
 export type Panel =
   | { kind: 'create' | 'members' | 'details' | 'here' | 'bans' | 'gifs' | 'stickers' | 'gift' | 'wheel' }
@@ -125,6 +125,82 @@ export async function deliver(client: Messenger, viewer: number, target: Chat, d
     }
     await post(room ? body : '', names);
   } else if (room || draft.gif) await post(room ? body : '');
+}
+
+/** A message on its way: drawn in its chat the moment Send is pressed, dimmed
+ *  with "Sending…" until Orien Network has it and the chat shows it. One that
+ *  doesn't go stays, with Try again (same `clientId`, so it's posted once). */
+export type Outgoing = {
+  /** Its place in the chat while it shows: a negative id no real message has. */
+  local: number;
+  clientId: string;
+  chat: Chat;
+  created: number;
+  body: string;
+  gif?: Gif;
+  photos?: Attachment[];
+  reply?: NonNullable<Draft['reply']>;
+  effect?: string;
+  sticker?: StickerMood;
+  /** How the sticker is drawn while it goes: your Orien as your last sticker here showed it. */
+  look?: Sticker | null;
+  /** The newest message in the chat when it was sent: a newer one of yours that says the same is it. */
+  after: number;
+  /** Its id once Orien Network took it. It goes when the chat shows that far. */
+  id?: number;
+  /** Why it didn't go: shown under it with Try again. */
+  failed?: string;
+};
+
+let outgoing = 0;
+function fresh(chat: Chat, after: number) {
+  outgoing++;
+  return { local: -outgoing, clientId: 'm' + Date.now().toString(36) + '-' + outgoing + '-' + Math.random().toString(36).slice(2, 10),
+    chat, created: Math.floor(Date.now() / 1000), after, body: '' };
+}
+/** The messages one press of Send makes, in the order they go. The group chat
+ *  sends its words with the photos or GIF; private chats send words first, then media. */
+export function outgoingParts(chat: Chat, draft: Draft, after: number, room: boolean): Outgoing[] {
+  const body = draft.body.trim();
+  const base = () => fresh(chat, after);
+  const parts: Outgoing[] = [];
+  const photos = draft.photos?.length ? draft.photos.map(photo => ({ ...photo })) : undefined;
+  if (room) parts.push({ ...base(), body, photos, gif: photos ? undefined : draft.gif });
+  else {
+    if (body) parts.push({ ...base(), body });
+    if (photos) parts.push({ ...base(), photos });
+    else if (draft.gif) parts.push({ ...base(), gif: draft.gif });
+  }
+  // A reply and a send effect go with the first.
+  if (parts[0]) {
+    if (draft.reply) parts[0].reply = { ...draft.reply };
+    if (draft.effect) parts[0].effect = draft.effect;
+  }
+  return parts;
+}
+
+/** A sticker on its way, drawn as your Orien as your last sticker in this chat
+ *  showed it. With none to copy, its space shows "Sending…" until it arrives. */
+export function outgoingSticker(chat: Chat, draft: Draft, after: number, mood: StickerMood, last?: Sticker | null): Outgoing {
+  return { ...fresh(chat, after), sticker: mood, look: last ? { ...last, mood } : null,
+    reply: draft.reply ? { ...draft.reply } : undefined };
+}
+
+/** How a message on its way is drawn: as yours, from what's known now. */
+export function outgoingMessage(out: Outgoing, me: number, author?: Person | null): Message {
+  return {
+    id: out.local, created: out.created, body: out.body, mine: true, sender: me, author: author ?? undefined,
+    reply_to: out.reply ? { id: out.reply.id, author_name: out.reply.author, body: out.reply.body } : null,
+    gif: out.gif ?? null,
+    // Your own photos, straight from the box: the picture loader shows a data: URL as it is.
+    pictures: out.photos?.map(photo => ({ name: photo.data, width: 0, height: 0 })),
+    sticker: out.look ?? null,
+  };
+}
+
+/** Refusals about what the message says: its words go back in the box to change. */
+export function rewordable(error: unknown) {
+  return ['recovery', 'moderated', 'invalid'].includes(String(error));
 }
 
 /** Sends one Orien sticker on its own, as a reply when one is set. Whatever

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { announcementMessage, chatKey, matchesMessage, mergeThread, messageText, rows, submitOnEnter, threadUnread, type Inbox, type ThreadRow, type Message } from '../src/services/messages.ts';
-import { canTranslate, deliver, giftTotal, mentionChoices, mentionsOf, personRow, toUnits, translationKey, translationSources, validDraft } from '../src/features/messages/model.ts';
+import { canTranslate, deliver, giftTotal, mentionChoices, mentionsOf, outgoingMessage, outgoingParts, personRow, rewordable, toUnits, translationKey, translationSources, validDraft } from '../src/features/messages/model.ts';
 import type { Draft, TextRequest } from '../src/services/messages.ts';
 import { shoutClock, shoutProblem, shoutRays } from '../src/features/messages/shout.ts';
 import { labels } from '../src/labels.ts';
@@ -372,4 +372,26 @@ test('a shout counts down as m:ss and costs 50 Rays, or nothing for the free acc
   for (const code of ['shout-busy', 'shout-short', 'shout-own', 'shout-gone', 'shout-closed'])
     assert((labels as readonly string[]).includes(shoutProblem(code)), code);
   assert.equal(shoutProblem('not-found'), "Shout isn't open on Orien Network yet.");
+});
+
+// Sent messages show at once: one press of Send makes the same messages
+// deliver() would, each with its own place in the chat and id for Try again.
+test('a sent draft becomes the messages it shows as, in order', () => {
+  const gif = { id: 'g', url: 'u', preview: 'p', width: 1, height: 1 };
+  const reply = { id: 4, author: 'mira', body: 'hey' };
+  const direct = outgoingParts({ kind: 'direct', id: 3 }, { body: ' hi ', gif, reply, effect: 'send-confetti' }, 9, false);
+  assert.deepEqual(direct.map(out => [out.body, !!out.gif, out.reply?.id, out.effect, out.after]),
+    [['hi', false, 4, 'send-confetti', 9], ['', true, undefined, undefined, 9]]);
+  assert.ok(direct[0]!.local < 0 && direct[1]!.local < direct[0]!.local);
+  assert.notEqual(direct[0]!.clientId, direct[1]!.clientId);
+  assert.match(direct[0]!.clientId, /^[A-Za-z0-9_-]{8,64}$/);
+  const room = outgoingParts({ kind: 'room' }, { body: 'look', photos: [{ data: 'data:image/png;base64,AA' }], gif }, 0, true);
+  assert.equal(room.length, 1);
+  assert.equal(room[0]!.body, 'look');
+  assert.equal(room[0]!.gif, undefined);
+  const shown = outgoingMessage(room[0]!, 7, { id: 7, name: 'rowan' });
+  assert.equal(shown.id, room[0]!.local);
+  assert.equal(shown.mine, true);
+  assert.equal(shown.pictures?.[0]?.name, 'data:image/png;base64,AA');
+  assert.ok(rewordable('moderated') && rewordable('recovery') && !rewordable('unconfirmed'));
 });

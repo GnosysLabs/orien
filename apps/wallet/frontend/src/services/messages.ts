@@ -189,7 +189,9 @@ export type TextRequest = { viewer: number; chat: Chat; body: string; replyTo?: 
   /** A send effect the sender owns ("send-confetti"), played for everyone as it lands. */
   effect?: string;
   /** A sticker goes out on its own: an empty body, nothing attached, maybe a reply. */
-  sticker?: StickerMood };
+  sticker?: StickerMood;
+  /** The message's own id, kept across Try again, so Orien Network posts it once. */
+  clientId?: string };
 export type Receipt = { id: number; conversation?: number | null; bot?: string | boolean;
   /** For a message sent as a shout: the shout it started, or null with `shout_error` when someone
    *  else's started first and it went out as a normal message. Missing: the Market can't shout yet. */
