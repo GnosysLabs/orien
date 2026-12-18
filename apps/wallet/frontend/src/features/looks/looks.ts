@@ -276,6 +276,7 @@ export function paintName(node: HTMLElement, look: Look | null | undefined) {
   style.textShadow = item?.gradient ? 'none' : '';
   if (item?.fx || item?.color) style.setProperty('--look-tone', item.color ?? '');
   else style.removeProperty('--look-tone');
+  node.classList.toggle('look-font', !!type);
   style.fontFamily = type ? `${type.font}, system-ui, sans-serif` : '';
   style.letterSpacing = type ? 'normal' : '';
   const scale = (type?.scale ?? 1) * (grow?.scale ?? 1);
