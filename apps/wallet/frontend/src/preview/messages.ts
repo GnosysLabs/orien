@@ -132,6 +132,11 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       title: 'Orien Explorer', description: 'Browse checkpoints and validators.', image: { name: 'sample-4', width: 96, height: 96 } } }, last,
     pic(message(people[2]!, 40, 'Returning soon to Orien Wallet'), 'sample-5'),
     { ...pic(message(me, 30, 'Looks great, ship it'), 'sample-1'), reply_to: { id: last.id, body: last.body, author_name: people[4]!.name } }] });
+  // A crew's chat: drawn as the crew's hexagon.
+  const crewLast = message(people[1]!, 20, 'Two more hours and we hit round the clock 🌙');
+  const crewChat = { id: 3, name: 'Night Shift', count: 9, last: crewLast, updated: crewLast.created, unread: false, crew: { emblem: 'moon', colour: 'violet' } };
+  inbox.groups.push(crewChat);
+  threads.set('group:3', { group: { ...crewChat, admin: false, max: 50 }, members: [me, ...people.slice(0, 3)].map(({ look: _, ...member }) => member), me: me.id, messages: [crewLast] });
 
   function get(chat: Chat) {
     const data = threads.get(chatKey(chat));

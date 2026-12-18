@@ -559,6 +559,7 @@ impl Store {
                 "admin": admin,
                 "count": count,
                 "faces": self.group_faces(id, account)?,
+                "crew": self.crew_emblem_of_group(id)?,
                 "last": last,
                 "unread": unread > 0,
             }));
@@ -617,7 +618,7 @@ impl Store {
             self.dress(member)?;
         }
         Ok(json!({
-            "group": { "id": group, "name": name, "created": created, "admin": admin, "count": members.len(), "max": MAX_MEMBERS },
+            "group": { "id": group, "name": name, "created": created, "admin": admin, "count": members.len(), "max": MAX_MEMBERS, "crew": self.crew_emblem_of_group(group)? },
             "members": members,
             "messages": messages,
             "more": more,

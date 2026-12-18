@@ -404,6 +404,16 @@ impl Store {
     }
 
     /// Whether chat group `group` is a crew's.
+    /// A crew chat's emblem, for drawing the chat as its crew's hexagon.
+    pub(crate) fn crew_emblem_of_group(&self, group: i64) -> Result<Option<Value>> {
+        Ok(self
+            .db
+            .query_row("SELECT emblem, colour, level FROM crews WHERE grp = ?1", [group], |r| {
+                Ok(json!({ "emblem": r.get::<_, String>(0)?, "colour": r.get::<_, Option<String>>(1)?, "animated": r.get::<_, i64>(2)? >= 4 }))
+            })
+            .optional()?)
+    }
+
     pub(crate) fn group_is_crew(&self, group: i64) -> Result<bool> {
         Ok(self.db.query_row("SELECT EXISTS(SELECT 1 FROM crews WHERE grp = ?1)", [group], |r| r.get(0))?)
     }
@@ -1797,6 +1807,10 @@ mod tests {
         let page = store.crew_page(sam, "https://orien.network", NOW).unwrap();
         let group = page["crew"]["group"].as_i64().unwrap();
         assert_eq!(store.group_page(group, sam, None, true).unwrap()["members"].as_array().unwrap().len(), 2);
+        // The chat carries the crew's hexagon, in the chat list and on its page.
+        assert_eq!(store.group_page(group, sam, None, true).unwrap()["group"]["crew"]["emblem"], "moon");
+        let chats = store.groups_of(sam).unwrap();
+        assert_eq!(chats.iter().find(|g| g["id"] == group).unwrap()["crew"]["emblem"], "moon");
         assert!(store.group_add(group, maya, &["Joe".into()]).is_err(), "crew chats are managed from Crew");
         assert!(store.group_remove(group, sam, sam).is_err(), "leaving is from Crew");
         // An old account joining by link is a member, not a new miner.
