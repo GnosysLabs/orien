@@ -17845,7 +17845,12 @@
   // doesn't act like a swipe. A different position is still a real scroll.
   let chatRefreshTop = null;
   function positionChatLog(log, top) {
-    if (top != null) log.scrollTop = top;
+    if (top != null) {
+      log.scrollTop = top;
+      // Placed at the newest message: stay there while late content grows.
+      // Placed anywhere else (older page, kept place): don't follow.
+      logPinned = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    }
     if (phone) chatRefreshTop = log.scrollTop;
   }
   function chatRefreshScroll(event) {
@@ -21069,7 +21074,7 @@
       const index = chat.messages.findIndex(m => m.id === Number(t.dataset.dmJump));
       if (index >= 0 && index < chat.dmStart) dmOlder(index);
       const row = $("ch-log").querySelector(`[data-dm="${t.dataset.dmJump}"]`);
-      if (row) { row.scrollIntoView({ block: "center", behavior: "smooth" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1200); }
+      if (row) { logPinned = false; row.scrollIntoView({ block: "center", behavior: "smooth" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1200); }
       return true;
     }
     const id = Number(t.dataset.dmPick || t.dataset.dmReact || t.dataset.dmReply || t.dataset.dmEdit || t.dataset.dmDel), conv = chat.id;
@@ -22382,13 +22387,31 @@
   var logPinned = true;
   {
     const log = $("ch-log");
-    const stick = () => { if (logPinned && !$("chat").hidden && log.clientHeight) positionChatLog(log, log.scrollHeight); };
+    const stick = () => { if (logPinned && !$("chat").hidden && log.clientHeight) { log.scrollTop = log.scrollHeight; if (phone) chatRefreshTop = log.scrollTop; } };
+    // Only the reader scrolling up lets go. Content growing under a pinned
+    // log (a picture loading) can leave it short of the bottom for a frame
+    // without that counting as scrolling away.
+    let lastTop = log.scrollTop;
     log.addEventListener("scroll", () => {
       chatRefreshTop = null;
-      if (log.clientHeight) logPinned = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+      if (!log.clientHeight) return;
+      const top = log.scrollTop;
+      if (log.scrollHeight - top - log.clientHeight < 80) logPinned = true;
+      else if (top < lastTop - 1) logPinned = false;
+      lastTop = top;
     }, { passive: true });
     log.addEventListener("load", stick, true);
-    new ResizeObserver(stick).observe(log);
+    log.addEventListener("loadedmetadata", stick, true);
+    // The log's own box only changes with the window; its messages grow as
+    // pictures, GIFs, stickers, cards and fonts arrive, so watch those too.
+    const grow = new ResizeObserver(stick);
+    grow.observe(log);
+    const watch = () => { for (const el of log.children) grow.observe(el); };
+    new MutationObserver((list) => {
+      for (const r of list) for (const el of r.removedNodes) if (el.nodeType === 1) grow.unobserve(el);
+      watch();
+    }).observe(log, { childList: true });
+    watch();
   }
   $("ch-log").addEventListener("scroll", () => { if (chat.room && !chatQuery() && $("ch-log").scrollTop < 300) roomOlder(); }, { passive: true });
   // "Jump to newest": when you've scrolled up in a chat, a button takes you
@@ -22560,7 +22583,7 @@
     if (t.dataset.rmJump) {
       closeChatSearch();
       const row = $("ch-log").querySelector(`[data-rm="${t.dataset.rmJump}"]`);
-      if (row) { row.scrollIntoView({ block: "center", behavior: "smooth" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1200); }
+      if (row) { logPinned = false; row.scrollIntoView({ block: "center", behavior: "smooth" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1200); }
       return;
     }
     if (t.dataset.rmReportSend) {
@@ -23828,7 +23851,7 @@
     if (e.target.closest(".rm-shout-ask")) return;
     closeChatSearch();
     const row = $("ch-log").querySelector(`[data-rm="${s.message.id}"]`);
-    if (row) { row.scrollIntoView({ block: "center", behavior: "smooth" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1200); }
+    if (row) { logPinned = false; row.scrollIntoView({ block: "center", behavior: "smooth" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1200); }
   });
   // What a shout costs here, for the + menu and the message menu.
   function shoutCfgTake(a) {
@@ -24180,7 +24203,7 @@
     if (t.dataset.gJump) {
       closeChatSearch();
       const row = $("ch-log").querySelector(`[data-g="${t.dataset.gJump}"]`);
-      if (row) { row.scrollIntoView({ block: "center", behavior: "smooth" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1200); }
+      if (row) { logPinned = false; row.scrollIntoView({ block: "center", behavior: "smooth" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1200); }
       return;
     }
     const id = Number(t.dataset.gPick || t.dataset.gReact || t.dataset.gReply || t.dataset.gEdit || t.dataset.gDel);
