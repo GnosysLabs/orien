@@ -143,10 +143,19 @@
             <span><span class="who"><strong use:named={look} class:egg={item.chat.kind === 'pet' && !item.pet?.name}>{item.name}</strong><Sign {look} size={14}/></span>{#if muted && item.chat.kind === 'room'}<BellOff size={12}/>{/if}{#if updated}<time>{when(updated)}</time>{/if}</span>
             {#if item.listing}<small>{item.listing}</small>{/if}
             <span>
-              <small>{#if draft && key !== current && !hit}<New size={11}/> {draft}
-                {:else if preview}
-                  {#if preview.author && !preview.mine && item.chat.kind !== 'direct'}<UserLabel person={preview.author} load={picture} size={15}/> · {/if}{translated(item.chat, preview) || messageText(preview, t)}
-                {:else}{t(item.chat.kind === 'room' ? 'Public' : item.chat.kind === 'announcements' ? 'No announcements yet.' : item.chat.kind === 'pet' ? item.pet?.name ? 'Say hi.' : 'Your own AI friend' : 'Message')}{/if}</small>
+              {#if draft && key !== current && !hit}
+                <small><New size={11}/> {draft}</small>
+              {:else if preview}
+                <small class="preview">
+                  {#if preview.author && !preview.mine && item.chat.kind !== 'direct'}
+                    <UserLabel person={preview.author} load={picture} size={15}/>
+                    <span aria-hidden="true">·</span>
+                  {/if}
+                  <span class="excerpt">{translated(item.chat, preview) || messageText(preview, t)}</span>
+                </small>
+              {:else}
+                <small>{t(item.chat.kind === 'room' ? 'Public' : item.chat.kind === 'announcements' ? 'No announcements yet.' : item.chat.kind === 'pet' ? item.pet?.name ? 'Say hi.' : 'Your own AI friend' : 'Message')}</small>
+              {/if}
               {#if unread(item)}<i aria-label={t('Unread')}></i>{/if}
             </span>
           </span>
@@ -187,6 +196,10 @@
   .info > span { justify-content: space-between; gap: 5px; }
   .info > span + span { margin-top: 4px; }
   strong, small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Let the avatar frame and name glow paint outside the line. Only text truncates. */
+  small.preview { display: flex; align-items: center; min-width: 0; gap: 4px; overflow: visible; }
+  .preview :global(.user) { flex: none; max-width: 60%; }
+  .excerpt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   strong { font-size: 13px; font-weight: 520; }
   /* "Adopt an Orien": the egg's colours, until it hatches. */
   strong.egg { background: linear-gradient(90deg, #ffe2a8, #ffb3e1, #b9a8ff, #8ff0ff); -webkit-background-clip: text; background-clip: text; color: transparent; }

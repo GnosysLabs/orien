@@ -21,6 +21,7 @@
   import Loading from '../../components/Loading.svelte';
   import Modal from '../../components/Modal.svelte';
   import Avatar from '../messages/Avatar.svelte';
+  import StakeChecks from './StakeChecks.svelte';
   import Emblem from './Emblem.svelte';
   import Invite from './Invite.svelte';
   import { crewColours, goalText, popularGlyphs, inviteCode, until } from './crew.ts';
@@ -76,6 +77,7 @@
   let timer: ReturnType<typeof setInterval>;
   const days = $derived(new Intl.DateTimeFormat(settings.language, { day: 'numeric', month: 'short' }));
   const crew = $derived(page?.crew ?? null);
+  const stakers = $derived((page?.members ?? []).filter(m => Number(m.staked) > 0).length);
   const shown = $derived((list?.crews ?? []).filter(c => !seatsOnly || !c.full));
   const topHours = $derived(Math.max(1, ...(page?.members ?? []).map(m => m.hours)));
   const code = $derived(inviteCode(pasted));
@@ -142,8 +144,6 @@
   function goalLine(g: NonNullable<CrewPage['goals']>[number]) {
     if (g.goal === 'together') return format('{0} of {1} h', g.done, g.target);
     if (g.goal === 'clock') return format('{0} of 24', g.done);
-    if (g.goal === 'stake_hold') return format('{0} of {1} ORN', g.done, g.target);
-    if (g.goal === 'stake_spread') return format('{0} of {1} validators', g.done, g.target);
     return format('{0} of {1}', g.done, g.target);
   }
 </script>
@@ -261,7 +261,7 @@
         <section class="stats">
           <div><small>{t('Mined this week')}</small><b>{whole(crew.mined)}<span>ORN</span></b></div>
           <div><small>{t('Hours mined')}</small><b>{crew.hours}<span>h</span></b></div>
-          <div><small>{t('Staked')}</small><b>{whole(crew.staked)}<span>ORN</span></b><em>{validators(crew.validators)}</em></div>
+          <div><small>{t('Staked now')}</small><b>{whole(crew.staked)}<span>ORN</span></b><em>{t('Stakers')} {stakers} · {validators(crew.validators)}</em></div>
           <div><small>{t('Mining now')}</small><b>{crew.mining}<span>{format('of {0}', crew.members)}</span></b></div>
           <div><small>{t('Newcomers who returned')}</small><b>{crew.recruits}</b><em>{crew.next_level ? format('{0} more for Level {1}', crew.next_level.recruits - crew.recruits, crew.next_level.level) : t('Top level')}</em></div>
           <div class="rays"><small>{t('Your Rays this week')}</small><b><Ray size={18}/>{page.rays_week}</b></div>
@@ -275,21 +275,14 @@
             {@const Icon = icons[g.goal]}
             {@const small = crew.members < 3 && g.goal !== 'recruit'}
             {@const unavailableGoal = small || (g.open !== undefined && g.open < 2) || (g.previous !== undefined && g.previous < 3)}
-            {@const needsBalance = g.goal === 'stake_spread' && !g.balanced && (g.split?.length ?? 0) > 0}
-            <div class="goal">
+            <div class="goal" class:staking={staking(g.goal)}>
               <span class="glyph" class:won={!!g.met}><Icon size={17}/></span>
               <div class="what">
                 <b>{t(goalText[g.goal][0])}</b>
-                <small>{t(goalText[g.goal][1])}</small>
+                <small>{g.goal === 'stake_spread'
+                  ? format(goalText.stake_spread[1], g.target === 2 ? '60% / 40%' : '40% / 30% / 30%')
+                  : t(goalText[g.goal][1])}</small>
                 {#if g.goal === 'together'}<small>{format('{0} members × 25 hours', crew.members)}</small>
-                {:else if g.goal === 'stake_hold'}
-                  <small class:attention={(g.holders ?? 0) < 3}>{format('{0} members × 500 ORN · {1}/3 holders', crew.members, Math.min(g.holders ?? 0, 3))}</small>
-                {:else if g.goal === 'stake_spread'}
-                  {#if (g.open ?? 0) < 2}<small>{t('Waiting for a week with at least 2 validators.')}</small>
-                  {:else}
-                    <small class:attention={needsBalance}>{g.target === 2 ? t('Maximum per validator · two thirds') : t('Maximum per validator · 50%')}</small>
-                    {#if g.split?.length}<small>{format('Crew split · {0}', g.split.map(p => p + '%').join(' / '))}</small>{/if}
-                  {/if}
                 {:else if g.goal === 'stake_more'}
                   <small>{(g.previous ?? 0) < 3 ? t('Requires 3 active members last week.') : format('{0} active last week', g.previous ?? 0)}</small>
                 {:else if g.goal === 'clock' && g.day}
@@ -297,24 +290,37 @@
                 {/if}
                 {#if g.perfect}<small class="won">{t('★ Perfect participation')}</small>{/if}
               </div>
-              <span class="track">
-                {#if g.slots}
-                  <span class="segs" role="img" aria-label={g.slots.map((slot,h) => h + ' UTC · ' + t(slotNames[slot])).join(', ')}>
-                    {#each g.slots as slot,h}<i class={slot} title={h + ':00 UTC · ' + local(g.day! + h * 3600) + ' · ' + t(slotNames[slot])}></i>{/each}
-                  </span>
-                  <small>00 – 23 UTC · {t('Missed')} {g.slots.flatMap((slot,h) => slot === 'missed' ? [h] : []).join(', ') || '—'}</small>
-                {:else if !g.met && unavailableGoal}
-                  <small>{small ? t('Needs 3 members') : t('Unavailable this week')}</small>
-                {:else if !g.met && (needsBalance || (g.holders !== undefined && g.holders < 3))}
-                  <small class="attention">{needsBalance ? t('One validator is above the limit.') : t('More holders needed')}</small>
-                {:else}
-                  <span class="bar" class:met={!!g.met}><i style:width={(g.met ? 100 : Math.min(100, g.done * 100 / Math.max(1, g.target))) + '%'}></i></span>
-                  {#if !g.met && (staking(g.goal) || (g.confirmed ?? g.done) < g.done)}
-                    <small>{t('Stake confirmed at reset')}</small>
+              {#if staking(g.goal)}
+                {@const short = g.done < g.target}
+                <div class="track"><StakeChecks goal={g}/></div>
+                <b class="count">
+                  {#if g.met}{t('Goal complete')}
+                  {:else if small}{t('Needs 3 members')}
+                  {:else if g.goal === 'stake_hold' && (g.holders ?? 0) < 3}{t('More holders needed')}
+                  {:else if g.goal === 'stake_hold' && short}{format('{0} more needed', format('{0} ORN', g.target - g.done))}
+                  {:else if g.goal === 'stake_spread' && (g.open ?? 0) < 2}{t('Waiting for a week with at least 2 validators.')}
+                  {:else if short}{format('{0} of {1} validators', g.done, g.target)}
+                  {:else if g.goal === 'stake_spread' && !g.balanced}<span class="attention">{t('One validator is above the limit.')}</span>
+                  {:else}{t('On track')}<small>{t('Stake confirmed at reset')}</small>{/if}
+                </b>
+              {:else}
+                <span class="track">
+                  {#if g.slots}
+                    <span class="segs" role="img" aria-label={g.slots.map((slot,h) => h + ' UTC · ' + t(slotNames[slot])).join(', ')}>
+                      {#each g.slots as slot,h}<i class={slot} title={h + ':00 UTC · ' + local(g.day! + h * 3600) + ' · ' + t(slotNames[slot])}></i>{/each}
+                    </span>
+                    <small>00 – 23 UTC · {t('Missed')} {g.slots.flatMap((slot,h) => slot === 'missed' ? [h] : []).join(', ') || '—'}</small>
+                  {:else if !g.met && unavailableGoal}
+                    <small>{small ? t('Needs 3 members') : t('Unavailable this week')}</small>
+                  {:else}
+                    <span class="bar" class:met={!!g.met}><i style:width={(g.met ? 100 : Math.min(100, g.done * 100 / Math.max(1, g.target))) + '%'}></i></span>
+                    {#if !g.met && (g.confirmed ?? g.done) < g.done}
+                      <small>{t('Stake confirmed at reset')}</small>
+                    {/if}
                   {/if}
-                {/if}
-              </span>
-              <b class="count">{g.goal === 'recruit' ? format('{0} of {1}', Math.min(g.done, 1), 1) : goalLine(g)}</b>
+                </span>
+                <b class="count">{g.goal === 'recruit' ? format('{0} of {1}', Math.min(g.done, 1), 1) : goalLine(g)}</b>
+              {/if}
               {@render reward(g)}
               {#if g.bonus}
                 <div class="bonus">
@@ -528,6 +534,9 @@
   h3 small { color: var(--dim); font-weight: 450; font-size: 13px; }
   .head > small { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 12.5px; }
   .goal { display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(80px, 210px) 150px 140px; align-items: center; gap: 16px; padding: 14px var(--pad); border-top: 1px solid var(--divider); }
+  @container (min-width: 761px) {
+    .goal.staking { grid-template-columns: 34px minmax(0, 1fr) minmax(270px, 1.25fr) 110px 105px; }
+  }
   /* Narrow column: title and
      reward on top, progress under the title, so nothing gets squeezed. */
   .goals { container-type: inline-size; }
@@ -558,6 +567,7 @@
   .track { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
   .track .bar { flex: none; }
   .track small { color: var(--dim); font-size: 11.5px; line-height: 1.35; }
+  .count small { display: block; font-size: 11.5px; color: var(--dim); font-weight: 400; }
   .count { overflow-wrap: anywhere; text-align: right; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .reward, .paid { justify-self: end; flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; text-align: right; white-space: nowrap; }
   .reward { padding: 5px 11px; border-radius: 999px; border: 1px solid #6b5426; background: #1c160b; color: #f3d9a0; }

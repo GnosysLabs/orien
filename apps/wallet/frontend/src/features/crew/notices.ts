@@ -1,15 +1,15 @@
 import type { CrewGoal } from '../../services/community.ts';
 import type { Label } from '../../labels.ts';
 
-export const goalText: Record<CrewGoal['goal'], [Label, Label]> = {
+export const goalText = {
   recruit: ['Welcome new members', 'Invite a newcomer who mines 10 qualifying hours or stakes 100 ORN for 72 hours within 7 days.'],
   together: ['Pool your hours', 'Share the work. Everyone’s mining hours add up.'],
   clock: ['Cover all 24 hours', 'Have someone mining each hour of one UTC day.'],
   full_house: ['Everyone counts', 'Get 80% of the crew active by mining or staking.'],
-  stake_hold: ['Stay staked', 'Hold the crew total all week, with at least 3 members holding 100 ORN each.'],
-  stake_spread: ['Back multiple validators', 'Keep at least 100 ORN on each qualifying validator all week.'],
+  stake_hold: ['Stay staked', 'Only stake kept on the same validator since Monday or since joining counts.'],
+  stake_spread: ['Back multiple validators', 'A {0} split works. We count the stake your crew held all week.'],
   stake_more: ['Keep it going', 'Bring back 80% of last week’s active members, at least 3 people.'],
-};
+} satisfies Record<CrewGoal['goal'], [Label, Label]>;
 
 export const grantNames: Label[] = [
   goalText.recruit[0], goalText.together[0], goalText.clock[0], goalText.full_house[0],
