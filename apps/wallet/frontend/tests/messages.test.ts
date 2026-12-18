@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chatKey, matchesMessage, mergeThread, messageText, rows, submitOnEnter, threadUnread, type Inbox, type ThreadRow, type Message } from '../src/services/messages.ts';
+import { announcementMessage, chatKey, matchesMessage, mergeThread, messageText, rows, submitOnEnter, threadUnread, type Inbox, type ThreadRow, type Message } from '../src/services/messages.ts';
 import { canTranslate, deliver, giftTotal, personRow, toUnits, translationKey, translationSources, validDraft } from '../src/features/messages/model.ts';
 import type { Draft } from '../src/services/messages.ts';
 import { currentEnvelope, matchesReceipt, reviewEnvelope } from '../src/features/messages/envelope.ts';
@@ -250,6 +250,19 @@ test('Orien Announcements sits right under the group chat, above your Orien and 
   // A Market without the channel yet shows no row.
   assert.deepEqual(rows({ ...inbox, announcements: undefined }, 'Orien Group Chat', 'Adopt an Orien', 'Orien Announcements')
     .map(row => chatKey(row.chat)), ['room', 'pet', 'direct:3']);
+});
+
+test('announcements translate their words, with or without pictures, again after each edit', () => {
+  const chat = { kind: 'announcements' } as const;
+  const post = { id: 9, body: 'Wallet 2.0 is out', pictures: ['a'], created: 500, edited: true };
+  const message = announcementMessage(post);
+  assert(canTranslate(message));
+  assert(!canTranslate(announcementMessage({ ...post, body: '' })));
+  const key = translationKey(chat, message, 'es');
+  // Edits only say "edited", so a second edit still needs a new translation.
+  assert.notEqual(key, translationKey(chat, announcementMessage({ ...post, body: 'Wallet 2.1 is out' }), 'es'));
+  assert.notEqual(key, translationKey(chat, message, 'fr'));
+  assert.notEqual(key, translationKey({ kind: 'room' }, message, 'es'));
 });
 
 test('the preview channel reads, posts, edits and removes announcements', async () => {

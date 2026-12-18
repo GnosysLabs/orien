@@ -39,6 +39,8 @@ pub enum Chat {
     Direct { id: u64 },
     Group { id: u64 },
     Person { name: String, id: u64 },
+    // Orien Announcements: only translated here. Its posts have their own actions.
+    Announcements {},
 }
 
 #[derive(Deserialize)]

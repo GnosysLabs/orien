@@ -146,6 +146,15 @@ impl Store {
                  at INTEGER NOT NULL,
                  PRIMARY KEY (message, lang)
              );
+             -- The same for Orien Announcements. Kept until the
+             -- announcement's words change.
+             CREATE TABLE IF NOT EXISTS announcement_translations (
+                 message INTEGER NOT NULL REFERENCES announcements(id) ON DELETE CASCADE,
+                 lang TEXT NOT NULL,
+                 body TEXT,
+                 at INTEGER NOT NULL,
+                 PRIMARY KEY (message, lang)
+             );
              -- One-time repairs, by name.
              CREATE TABLE IF NOT EXISTS translation_repairs (name TEXT PRIMARY KEY);
              -- People who turned translation off.
@@ -196,6 +205,12 @@ impl Store {
                  FROM posts m LEFT JOIN post_translations t ON t.message = m.id AND t.lang = ?2
                  WHERE m.id = ?1 AND m.removed = 0 AND m.kind = 'post' AND m.author IS NOT NULL AND ?3 = 0 AND ?4 = 0"
             }
+            // Announcements that are still there.
+            Place::Announcement => {
+                "SELECT m.body, t.body, t.message IS NOT NULL
+                 FROM announcements m LEFT JOIN announcement_translations t ON t.message = m.id AND t.lang = ?2
+                 WHERE m.id = ?1 AND ?3 = 0 AND ?4 = 0"
+            }
             // Text in this conversation since the reader last cleared it,
             // theirs too: someone writing to others in their language reads
             // their own words back in the language they chose.
@@ -206,7 +221,7 @@ impl Store {
             }
         };
         let (conversation, cleared) = match place {
-            Place::Room | Place::Post => (0, 0),
+            Place::Room | Place::Post | Place::Announcement => (0, 0),
             Place::Conversation { id, cleared } => (id, cleared),
         };
         for &id in ids {
@@ -242,6 +257,7 @@ impl Store {
         let table = match place {
             Place::Room => "room_translations",
             Place::Post => "post_translations",
+            Place::Announcement => "announcement_translations",
             Place::Conversation { .. } => "message_translations",
         };
         self.db.execute(
@@ -414,12 +430,13 @@ impl Translator {
     }
 }
 
-/// Which messages: the group chat's, or one conversation's for one of its
+/// Which messages: the group chat's, the Community's, the announcements', or one conversation's for one of its
 /// people.
 #[derive(Clone, Copy)]
 enum Place {
     Room,
     Post,
+    Announcement,
     Conversation { id: i64, cleared: i64 },
 }
 
@@ -433,6 +450,11 @@ pub fn room_translate(app: &App, lang: &str, ids: &[i64]) -> Result<BTreeMap<i64
 /// The same for Community posts and replies.
 pub fn post_translate(app: &App, lang: &str, ids: &[i64]) -> Result<BTreeMap<i64, Option<String>>> {
     translate_in(app, Place::Post, lang, ids)
+}
+
+/// The same for Orien Announcements.
+pub fn announcement_translate(app: &App, lang: &str, ids: &[i64]) -> Result<BTreeMap<i64, Option<String>>> {
+    translate_in(app, Place::Announcement, lang, ids)
 }
 
 /// The same for a conversation's messages, asked by one of its people.
@@ -488,6 +510,7 @@ pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/api/market/room/translate", post(translate))
         .route("/api/market/community/translate", post(translate_posts))
+        .route("/api/market/announcements/translate", post(translate_announcements))
         .route("/api/market/conversations/{id}/translate", post(translate_conversation))
         .route("/api/market/translation", get(setting).post(set_setting))
 }
@@ -514,6 +537,18 @@ async fn translate(State(app): State<Arc<App>>, Json(ask): Json<Ask>) -> Result<
 async fn translate_posts(State(app): State<Arc<App>>, Json(ask): Json<Ask>) -> Result<Response, Failure> {
     let lang = ask.lang.clone();
     let answer = tokio::task::spawn_blocking(move || post_translate(&app, &ask.lang, &ask.ids))
+        .await
+        .map_err(|e| Failure::Broken(e.into()))?
+        .map_err(crate::api::refused)?;
+    Ok(Json(json!({ "lang": lang, "translations": as_json(answer) })).into_response())
+}
+
+/// Everyone reads the announcements, signed in or not: anyone may ask, and
+/// only announcements still there are translated, once per language
+/// (again after an edit).
+async fn translate_announcements(State(app): State<Arc<App>>, Json(ask): Json<Ask>) -> Result<Response, Failure> {
+    let lang = ask.lang.clone();
+    let answer = tokio::task::spawn_blocking(move || announcement_translate(&app, &ask.lang, &ask.ids))
         .await
         .map_err(|e| Failure::Broken(e.into()))?
         .map_err(crate::api::refused)?;

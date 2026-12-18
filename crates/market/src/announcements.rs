@@ -205,6 +205,8 @@ impl Store {
         let Some(pictures) = pictures else { return Ok(false) };
         let body = tidy(body, pictures)?;
         self.db.execute("UPDATE announcements SET body = ?2, edited = ?3 WHERE id = ?1", params![id, body, now() as i64])?;
+        // New words: their translations are made again.
+        self.db.execute("DELETE FROM announcement_translations WHERE message = ?1", [id])?;
         Ok(true)
     }
 
@@ -212,6 +214,7 @@ impl Store {
     pub fn delete_announcement(&self, account: i64, id: i64) -> Result<bool> {
         self.may_announce(account)?;
         self.db.execute("DELETE FROM announcement_pictures WHERE announcement = ?1", [id])?;
+        self.db.execute("DELETE FROM announcement_translations WHERE message = ?1", [id])?;
         Ok(self.db.execute("DELETE FROM announcements WHERE id = ?1", [id])? == 1)
     }
 
@@ -454,6 +457,27 @@ mod tests {
         assert_eq!(summary["latest"]["body"], "news 54");
         let signed_out = store.announcements_summary(None).unwrap();
         assert_eq!((signed_out["unread"].as_i64(), signed_out["can_post"].as_bool()), (Some(0), Some(false)));
+    }
+
+    #[test]
+    fn an_edit_or_delete_drops_kept_translations() {
+        let (store, orien, _maya) = people();
+        let id = store.announce(orien, "Mainnet is live", &[]).unwrap();
+        let kept = |store: &Store| -> i64 {
+            store.db.query_row("SELECT COUNT(*) FROM announcement_translations WHERE message = ?1", [id], |r| r.get(0)).unwrap()
+        };
+        let keep = |store: &Store| {
+            for lang in ["zh", "ja"] {
+                store.db.execute("INSERT INTO announcement_translations (message, lang, body, at) VALUES (?1, ?2, 'x', 0)", rusqlite::params![id, lang]).unwrap();
+            }
+        };
+        keep(&store);
+        assert_eq!(kept(&store), 2);
+        assert!(store.edit_announcement(orien, id, "Mainnet is live, finally").unwrap());
+        assert_eq!(kept(&store), 0, "new words are translated again");
+        keep(&store);
+        assert!(store.delete_announcement(orien, id).unwrap());
+        assert_eq!(kept(&store), 0);
     }
 
     #[test]

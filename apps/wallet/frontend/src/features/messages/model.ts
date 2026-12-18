@@ -151,7 +151,9 @@ export function canTranslate(source: TranslationSource) {
 export function translationKey(chat: Chat, source: TranslationSource, language: string) {
   // Quotes outside loaded history have no edit timestamp. Their excerpt
   // changes when the original is edited, so don't reuse a stale translation.
-  const version = 'created' in source ? source.edited : 'quote:' + source.body;
+  // An announcement only says whether it was edited, so key it on its words.
+  const version = chat.kind === 'announcements' ? 'text:' + source.body
+    : 'created' in source ? source.edited : 'quote:' + source.body;
   return [chatKey(chat), source.id, version, language].join('/');
 }
 

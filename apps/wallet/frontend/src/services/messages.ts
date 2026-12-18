@@ -226,9 +226,10 @@ export function petMessage(message: PetMessage): Message {
   return { id: message.id, created: message.at, body: message.body, mine: message.mine, kind: message.kind === 'note' ? 'note' : 'text' };
 }
 
-/** An announcement as the Messages list and its content show it. */
+/** An announcement as the Messages list and its content show it. As in the
+ *  chats, pictures with words are a text message, so the words show and translate. */
 export function announcementMessage(post: Announcement): Message {
-  return { id: post.id, created: post.created, body: post.body, kind: post.pictures.length ? 'photo' : 'text',
+  return { id: post.id, created: post.created, body: post.body, kind: post.pictures.length && !post.body ? 'photo' : 'text',
     edited: post.edited ? 1 : undefined, pictures: post.pictures.map(name => ({ name, width: 0, height: 0 })) };
 }
 

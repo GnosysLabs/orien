@@ -19649,7 +19649,11 @@
   // The list of conversations, newest first.
   const inbox = { items: [], viewer: null, loaded: false, pending: null, pet: null, petOwner: null, petRequest: 0, petRead: 0 };
   // Orien Announcements (with the group chat, below): the row's preview and the open channel.
-  const ann = { owner: undefined, summary: null, peekRequest: 0, msgs: [], loaded: false, more: false, canPost: false, armed: null, editing: null, photos: [] };
+  const ann = { owner: undefined, summary: null, peekRequest: 0, msgs: [], loaded: false, more: false, canPost: false, armed: null, editing: null, photos: [],
+    // Posts in the reader's language, as the group chat's: kept by language,
+    // then by post and its text, so an edited post is translated again.
+    tr: {}, trTried: {}, trPending: new Set(), orig: new Set(), trBusy: false };
+  const annKey = (m) => `${m.id}\n${m.body}`;
   // Only reuse previews for the account that loaded them.
   function syncInboxOwner() {
     const viewer = board.me?.id ?? null;
@@ -19888,10 +19892,23 @@
     const m = room.last, roomAsk = m && m.body && !m.envelope && !(m.id in rKept) && !(now - (rTried[m.id] || 0) < 60000) ? m.id : null;
     const asks = board.me ? inbox.items.slice(0, 20).filter((c) => c.last && c.last.kind === "text" && c.last.body && !chat.trOff.has(c.id)
       && !(c.last.id in kept) && !(now - (tried[c.last.id] || 0) < 60000)) : [];
-    if (!roomAsk && !asks.length) return;
+    const al = ann.owner === (board.me?.id ?? null) && ann.summary && ann.summary.latest;
+    const aKept = ann.tr[lang] || (ann.tr[lang] = {}), aTried = ann.trTried[lang] || (ann.trTried[lang] = {});
+    const annAsk = al && al.body && !(annKey(al) in aKept) && !(now - (aTried[annKey(al)] || 0) < 60000) ? al : null;
+    if (!roomAsk && !asks.length && !annAsk) return;
     inboxTranslating = true;
     let got = false;
     try {
+      if (annAsk) {
+        const key = annKey(annAsk);
+        aTried[key] = now;
+        try {
+          const a = await mk("POST", "/announcements/translate", { lang, ids: [annAsk.id] });
+          const t = (a.translations || {})[annAsk.id];
+          if (t !== undefined) { aKept[key] = t; got = got || typeof t === "string"; }
+        } catch {}
+        if (!$("ann").hidden) annPaint(false);
+      }
       if (roomAsk) {
         rTried[roomAsk] = now;
         room.trPending.add(roomAsk);
@@ -20826,6 +20843,7 @@
     if (chat.room) { room.key = ""; roomPaint(false); }
     else if (chat.id && chat.conv && !chat.ai) dmRepaint(chat.id);
     cmRepaintAll();
+    if (annOpen()) annPaint(false);
   }
   const roomBody = (m) => (!room.orig.has(m.id) && roomTr(m.id)) || m.body;
   // Plainly in another writing system than the reader's (Chinese for an
@@ -20904,7 +20922,32 @@
   const MEGAPHONE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/></svg>';
   $("an-who-icon").innerHTML = MEGAPHONE_ICON;
   const annOpen = () => !$("ann").hidden;
-  const annText = (m) => !m ? "" : m.body ? m.body.replace(/\s+/g, " ").trim() : (m.pictures || []).length ? say("Sent a picture") : "";
+  const annText = (m) => !m ? "" : m.body ? annBody(m).replace(/\s+/g, " ").trim() : (m.pictures || []).length ? say("Sent a picture") : "";
+  // Each post in the language the wallet is set to, translated on the
+  // server as the group chat's messages are, the original a tap away. The
+  // post's own text stays out of the page's translation (data-no-i18n).
+  const annTr = (m) => { const t = translateOn && m.body && (ann.tr[roomLang()] || {})[annKey(m)]; return typeof t === "string" ? t : null; };
+  const annBody = (m) => (!ann.orig.has(m.id) && annTr(m)) || m.body;
+  async function annTranslate() {
+    const lang = roomLang();
+    if (ann.trBusy || !translateOn || !annOpen()) return;
+    translateSync();
+    const kept = ann.tr[lang] || (ann.tr[lang] = {}), tried = ann.trTried[lang] || (ann.trTried[lang] = {});
+    // Newest first, so what's on screen comes back first.
+    const want = ann.msgs.filter((m) => m.body).reverse()
+      .filter((m) => !(annKey(m) in kept) && !(Date.now() - (tried[annKey(m)] || 0) < 60000)).slice(0, 25);
+    if (!want.length) return;
+    const sent = new Map(want.map((m) => [String(m.id), annKey(m)]));
+    ann.trBusy = true;
+    for (const m of want) { tried[annKey(m)] = Date.now(); ann.trPending.add(m.id); }
+    annPaint(false);
+    try {
+      const a = await mk("POST", "/announcements/translate", { lang, ids: want.map((m) => m.id) });
+      for (const [id, text] of Object.entries(a.translations || {})) if (sent.has(id)) kept[sent.get(id)] = text;
+    } catch {} finally { ann.trBusy = false; for (const m of want) ann.trPending.delete(m.id); }
+    if (annOpen()) annPaint(false);
+    if (!$("inbox").hidden) paintInbox();
+  }
   // New posts: only for a signed-in reader (the server keeps how far each
   // account has read), and never while the channel is open.
   const annNew = () => !!board.me && ann.owner === board.me.id && !!(ann.summary && ann.summary.unread > 0) && !annOpen();
@@ -20956,7 +20999,8 @@
       </div>` : "";
     return `<article class="an-post" data-an="${m.id}">
       <div class="an-head"><span class="avatar rm-icon an-icon">${MEGAPHONE_ICON}</span><b>Orien Announcements</b><time>${esc(chatTime.format(m.created * 1000))}</time></div>
-      ${m.body ? `<div class="rm-body" data-no-i18n>${cmLinked(m.body)}${m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : ""}</div>` : ""}
+      ${m.body ? `<div class="rm-body" data-no-i18n>${cmLinked(annBody(m))}${m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : ""}</div>` : ""}
+      ${m.body ? trPill(m.id, m.body, ann.trPending.has(m.id), !!annTr(m), !ann.orig.has(m.id), "data-an-orig") : ""}
       ${cmMedia({ pictures: (m.pictures || []).map((p) => typeof p === "string" ? { name: p } : p) })}
       ${tools}
     </article>`;
@@ -20976,6 +21020,7 @@
     if (atBottom) log.scrollTop = log.scrollHeight;
     else log.scrollTop = log.scrollHeight - below;
     annGate();
+    annTranslate();
   }
   // Readers get a quiet line in place of the box.
   function annGate() {
@@ -21033,6 +21078,14 @@
       b.disabled = true;
       try { await annLoad(true); annPaint(false); log.scrollTop = log.scrollHeight - below; }
       catch (err) { b.disabled = false; problem("an-problem", mkProblem(err)); }
+      return;
+    }
+    // Translated: the original one tap away, and back.
+    const orig = e.target.closest("[data-an-orig]");
+    if (orig) {
+      const id = Number(orig.dataset.anOrig);
+      if (ann.orig.has(id)) ann.orig.delete(id); else ann.orig.add(id);
+      annPaint(false);
       return;
     }
     const ed = e.target.closest("[data-an-edit]");
