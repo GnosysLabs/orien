@@ -1,4 +1,7 @@
 <script lang="ts">
+  import Pickaxe from '@lucide/svelte/icons/pickaxe';
+  import Clock from '@lucide/svelte/icons/clock';
+  import Mark from '../../components/Mark.svelte';
   import Ray from '../../components/Ray.svelte';
   import Store from '@lucide/svelte/icons/store';
   import Trophy from '@lucide/svelte/icons/trophy';
@@ -40,7 +43,11 @@
     </button>
     <People person={you} counts={you.social}/>
     {#if you.stats}
-      <p>#{you.stats.rank} miner · {units(you.stats.mined)} ORN {you.stats.streak ? ' · ' + you.stats.streak + 'h streak' : ''}</p>
+      <div class="chip-row stats">
+        <span class="ui-chip"><Pickaxe size={13}/><b>#{you.stats.rank}</b> miner</span>
+        <span class="ui-chip"><Mark size={13}/><b>{units(you.stats.mined)}</b> ORN</span>
+        {#if you.stats.streak}<span class="ui-chip"><Clock size={13}/><b>{you.stats.streak}h</b> streak</span>{/if}
+      </div>
     {/if}
     {#if !you.verified}<button class="action tiny" onclick={() => f.dialog = {kind:'join'}}>{t('Link a wallet')}</button>{/if}
   {:else}
@@ -117,6 +124,9 @@
 <style>
   progress { height: 6px; accent-color: #db9a3c; }
   .streak { margin-top: 9px; }
+  .stats { margin: 0 0 6px; }
+  /* Same size and tone as the Following/Followers pills above. */
+  .stats .ui-chip { min-height: 30px; padding: 5px 12px; color: var(--dim); }
   .spend { margin-top: 13px; gap: 6px; justify-content: center; }
   .spend .action { gap: 6px; }
   i { width: 8px; height: 8px; border-radius: 50%; background: var(--selected); }
