@@ -161,7 +161,7 @@
     <div class="drag" data-tauri-drag-region></div>
     <button class="action" class:on={boardView} aria-pressed={boardView} onclick={() => boardView ? home() : leaderboard()}><Trophy size={15}/>{t('Leaderboard')}</button>
     {#if crew && page && !boardView}
-      <span class="chip"><Ray size={14}/>{format('+{0} Rays from your crew this week', page.rays_week)}</span>
+      <span class="chip" title={format('+{0} Rays from your crew this week', page.rays_week)}><Ray size={14}/><span class="long">{format('+{0} Rays from your crew this week', page.rays_week)}</span><span class="short">+{page.rays_week}</span></span>
       <small class="seats">{format('{0} of {1} seats', crew.members, crew.seats)}</small>
       <button class="icon" title={t('Crew settings')} aria-label={t('Crew settings')} onclick={() => editing = true}><Sliders size={16}/></button>
       <button class="action primary" onclick={() => inviting = true}><UserPlus size={15}/>{t('Invite')}</button>
@@ -377,10 +377,14 @@
 {/if}
 
 <style>
-  .crew { display: flex; flex-direction: column; height: 100%; min-height: 0; position: relative; }
+  .crew { display: flex; flex-direction: column; height: 100%; min-height: 0; position: relative; container: crew / inline-size; }
+  .chip .short { display: none; }
+  /* The top bar gives up words, never the crew's name: the Rays chip shortens, then the seat count goes. */
+  @container crew (max-width: 1080px) { .chip .long { display: none; } .chip .short { display: inline; } }
+  @container crew (max-width: 900px) { header .seats { display: none; } }
   header { display: flex; align-items: center; gap: 10px; flex: none; height: 50px; padding: 0 20px 0 var(--traffic, 26px); border-bottom: 1px solid var(--stroke); white-space: nowrap; }
   h1 { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 540; }
-  header b { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 540; overflow: hidden; text-overflow: ellipsis; }
+  header b { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 540; flex: none; }
   .sep { color: var(--quiet); }
   .drag { flex: 1; align-self: stretch; }
   .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; font-size: 12.5px; border: 1px solid #6b5426; background: #1c160b; color: #f3d9a0; }
@@ -389,7 +393,7 @@
   .body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); --pad: clamp(20px, 3vw, 52px); }
   .body.chat { grid-template-columns: minmax(0, 1fr) clamp(300px, 27vw, 400px); }
   .body.find { grid-template-columns: minmax(0, 1fr) clamp(300px, 27vw, 400px); }
-  main { overflow: auto; min-height: 0; padding-bottom: 40px; }
+  main { overflow: auto; min-height: 0; padding-bottom: 40px; container: page / inline-size; }
   section { border-bottom: 1px solid var(--stroke); }
   .hero { display: flex; align-items: center; gap: 22px; padding: 28px var(--pad); }
   .title { flex: 1; min-width: 0; }
@@ -401,26 +405,25 @@
   .faces { display: flex; align-items: center; }
   .faces :global(> *) { margin-left: -8px; }
   .faces small { margin-left: 8px; color: var(--dim); }
-  .stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .stats div { min-width: 0; padding: 20px min(var(--pad), 20px); border-right: 1px solid var(--stroke); }
-  .stats div:first-child { padding-left: var(--pad); }
-  .stats div:last-child { padding-right: var(--pad); }
-  .stats small, .stats b, .stats em { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .stats div:last-child { border-right: 0; }
+  /* Five tiles a row, three on a narrower page, two on a phone; words wrap, nothing is cut off. Lines between tiles
+     are shadows, so they follow however the tiles wrap; the section clips the outer ones. */
+  .stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: hidden; padding: 0 calc(var(--pad) - 20px); }
+  .stats div { min-width: 0; padding: 20px; box-shadow: 1px 0 0 var(--stroke), 0 1px 0 var(--stroke); margin: 0 0 -1px; }
+  .stats small, .stats em { overflow-wrap: anywhere; line-height: 1.35; }
   .stats small { display: block; }
   .stats small, .members small { color: var(--dim); font-size: 12.5px; }
   .stats b { display: block; margin-top: 6px; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .stats em { display: block; margin-top: 4px; font-style: normal; font-size: 12.5px; color: var(--dim); }
+  .stats em { display: block; width: fit-content; max-width: 100%; margin-top: 6px; font-style: normal; font-size: 12.5px; color: var(--dim); }
   .goals .head h3 { padding: 0; }
   .stats b span { font-size: 13px; color: var(--dim); font-weight: 500; margin-left: 5px; }
   .goals .head, h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 20px var(--pad) 14px; }
   h3 { justify-content: flex-start; font-size: 14px; font-weight: 600; }
   h3 small { color: var(--dim); font-weight: 450; font-size: 13px; }
   .head > small { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 12.5px; }
-  .goals { container-type: inline-size; }
   .goal { display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(80px, 210px) 150px 140px; align-items: center; gap: 16px; padding: 14px var(--pad); border-top: 1px solid var(--divider); }
   .glyph { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--stroke); color: var(--dim); }
   .what b, .who b { display: block; font-size: 14px; font-weight: 600; }
+  .what { overflow-wrap: break-word; }
   .what small { display: block; margin-top: 2px; color: var(--dim); font-size: 12.5px; }
   .segs { display: flex; gap: 3px; }
   .segs i { flex: 1; height: 5px; border-radius: 3px; background: var(--surface); }
@@ -430,7 +433,7 @@
   .bar.met i { background: #7fe0b5; }
   .track { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
   .track .bar { flex: none; }
-  .track small { color: var(--dim); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .track small { color: var(--dim); font-size: 11.5px; }
   .count { white-space: nowrap; text-align: right; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .reward, .paid { justify-self: end; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap; }
   .reward { padding: 5px 11px; border-radius: 999px; border: 1px solid #6b5426; background: #1c160b; color: #f3d9a0; }
@@ -443,14 +446,14 @@
   .row.labels span:nth-child(n+3) { text-align: right; }
   .who { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .who > span { min-width: 0; }
-  .who b { display: flex; align-items: center; gap: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .who small { display: block; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .who b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; overflow-wrap: anywhere; }
+  .who small { display: block; margin-top: 2px; overflow-wrap: anywhere; }
   em { font-style: normal; font-size: 10.5px; font-weight: 650; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--stroke); color: var(--dim); }
   .hours { display: flex; align-items: center; gap: 12px; }
   .hours b { min-width: 52px; text-align: right; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .num { text-align: right; font-variant-numeric: tabular-nums; font-size: 13.5px; }
   .num.staked { min-width: 0; }
-  .num.staked small { display: block; margin-top: 2px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .num.staked small { display: block; margin-top: 2px; font-size: 12px; }
   .now { justify-self: end; color: var(--dim); font-size: 13px; display: inline-flex; align-items: center; gap: 7px; }
   .now.on::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #7fe0b5; }
   .wide { width: calc(100% - 2 * var(--pad)); margin: 18px var(--pad) 0; justify-content: center; }
@@ -505,21 +508,26 @@
   /* Desktop: Toast centres it on the whole window. Phone: it sits over the page. */
   :global(.phone) .problem { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); }
   .problem { margin: 0; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 10px; background: var(--panel); border: 1px solid var(--stroke); font-size: 13px; max-width: 90%; }
-  /* Goals squeeze by the width of their own panel (the chat beside it takes room), not the window. */
-  @container (max-width: 760px) {
+  /* The page squeezes by the width of its own column (the chat beside it takes room), not the window. */
+  @container page (max-width: 760px) { .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @container page (max-width: 480px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container page (max-width: 820px) {
     .goal { grid-template-columns: 34px minmax(0, 1fr) auto; grid-template-areas: 'glyph what reward' 'glyph bar count'; row-gap: 10px; }
     .goal > .glyph { grid-area: glyph; align-self: start; }
     .goal > .what { grid-area: what; }
-    .goal > .reward, .goal > .paid { grid-area: reward; }
+    .goal > .reward, .goal > .paid { grid-area: reward; align-self: start; }
     .goal > .bar, .goal > .track, .goal > .segs { grid-area: bar; }
     .goal > .count { grid-area: count; }
+  }
+  @container page (max-width: 700px) {
+    .members .row { grid-template-columns: minmax(0, 1fr) minmax(120px, 42%); }
+    .members .row > :nth-child(3), .members .row > :nth-child(4), .members .row > :nth-child(5) { display: none; }
+    .hero { flex-wrap: wrap; }
+    h2 { flex-wrap: wrap; }
   }
   @media (max-width: 900px) {
     .body.find, .body.chat { grid-template-columns: minmax(0, 1fr); }
     .start { border-left: 0; border-top: 1px solid var(--stroke); }
-    .stats { grid-template-columns: 1fr 1fr; }
-    .stats div:nth-child(2n) { border-right: 0; }
-    .stats div { padding-inline: var(--pad); }
     .row { grid-template-columns: minmax(0, 1fr) 90px; }
     .row > :nth-child(3), .row > :nth-child(4), .members .row > :nth-child(5) { display: none; }
     .row.list { grid-template-columns: minmax(0, 1fr) auto; }
