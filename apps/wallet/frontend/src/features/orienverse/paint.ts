@@ -16,7 +16,7 @@ export const bark = '#653e3e',
 // World units stay fixed. Snap the two ends of each stroke independently
 // so adjacent tiles share one device-pixel edge at fractional zooms.
 export function paint(g: CanvasRenderingContext2D, scale = 1) {
-  const pen = { scale, box, disk, line, pixel };
+  const pen = { scale, box, disk, line, pixel, g };
   function pixel(v: number) {
     return rnd(v * pen.scale);
   }

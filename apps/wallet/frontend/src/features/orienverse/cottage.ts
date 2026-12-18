@@ -2,6 +2,16 @@ import { cottagePlan, type Bay } from './cottagePlan.ts';
 import { paint, ink, wood, bark, cream, lite, red } from './paint.ts';
 import { daylight, dice, type Walker, type Period, type Activity } from './world.ts';
 import type { Coat } from './sprites.ts';
+import { skies, type Sky } from './sky.ts';
+
+// Blend two #rrggbb colours.
+function mix(a: string, b: string, t: number) {
+  const c = (s: string, i: number) => parseInt(s.slice(i, i + 2), 16);
+  return (
+    '#' +
+    [1, 3, 5].map((i) => Math.round(c(a, i) + (c(b, i) - c(a, i)) * t).toString(16).padStart(2, '0')).join('')
+  );
+}
 
 const { min, round, sin, cos, abs } = Math;
 const styles = ['garden', 'stars', 'kitchen', 'library', 'music', 'studio'] as const;
@@ -27,6 +37,7 @@ export function cottage(
   ratio: number,
   collection: Partial<Record<Activity, number>> = {},
   touch = false,
+  weather: Sky = skies[period.weather],
 ) {
   let plan = interiors.get(host.resident);
   if (!plan) {
@@ -159,10 +170,11 @@ export function cottage(
       y = b.top + 16,
       w = b.width - 26,
       h = b.floor - y - 15;
-    const sky = night ? '#35365e' : ['rain', 'storm', 'fog'].includes(period.weather) ? '#788bac' : '#8fdaec';
+    const grey = Math.min(1, Math.max(weather.cloud / 0.7, weather.fog));
+    const sky = night ? '#35365e' : mix('#8fdaec', '#788bac', grey);
     frame(x - 2, y - 2, w + 4, h + 4, bark);
     box(x, y, w, h, sky);
-    if (night || period.weather === 'clear' || period.weather === 'wind') {
+    if (night || (grey < 0.45 && weather.snow < 0.3)) {
       disk(x + w * 0.69, y + 11, 6, 6, cream);
       if (night) disk(x + w * 0.69 - 2, y + 9, 5, 5, sky);
     }
@@ -177,10 +189,12 @@ export function cottage(
       disk(u, y + h - 7, 6, 6, crown);
       disk(u - 1, y + h - 10, 4, 4, '#fffbd538');
     }
-    if (['snow', 'rain', 'storm'].includes(period.weather)) {
+    const rain = Math.round(26 * Math.min(1, weather.rain / 0.65) + 14 * weather.storm),
+      flakes = Math.round(26 * weather.snow);
+    if (rain + flakes > 0) {
       const drops = dice(seed + 7919);
-      const snow = period.weather === 'snow';
-      for (let i = 0; i < (period.weather === 'storm' ? 40 : 26); i++) {
+      for (let i = 0; i < rain + flakes; i++) {
+        const snow = i >= rain;
         const length = snow ? 1 : 2 + drops.r(3);
         const v = (drops.r(h) + time * (snow ? 6 + drops.r(6) : 21 + drops.r(23))) % (h - 5);
         const u = (drops.r(w) + (snow ? 0 : v * 0.18)) % (w - 5);
