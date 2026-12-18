@@ -357,6 +357,7 @@ impl Store {
         store.create_social_tables()?;
         store.create_notice_tables()?;
         store.create_room_tables()?;
+        store.create_announcement_tables()?;
         store.create_group_tables()?;
         store.create_crew_tables()?;
         store.create_envelope_tables()?;

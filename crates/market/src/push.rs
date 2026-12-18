@@ -222,6 +222,15 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// Every phone signed in to an account, but those that turned `kind` off.
+    fn phones_signed_in(&self, kind: &str) -> Result<Vec<(String, bool)>> {
+        let mut statement = self.db.prepare(
+            "SELECT token, sandbox FROM push_tokens WHERE account IS NOT NULL AND instr(',' || mute || ',', ',' || ?1 || ',') = 0",
+        )?;
+        let rows = statement.query_map([kind], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// How many phones and addresses are registered, for the dashboard.
     pub fn push_counts(&self) -> Result<(i64, i64)> {
         Ok((
@@ -278,15 +287,18 @@ pub struct Event {
     pub address: Option<String>,
     pub body: String,
     /// "message" or "swap", and what the app opens: {"conversation": 7}
-    /// or {"swap": 3}.
+    /// or {"swap": 3}. An "announcement" goes to every signed-in phone,
+    /// whatever `account` says.
     pub kind: &'static str,
     pub open: serde_json::Value,
 }
 
 impl Event {
     pub fn payload(&self) -> String {
+        // Announcements come from the channel, by its name.
+        let title = if self.kind == "announcement" { crate::announcements::CHANNEL } else { "Orien Wallet" };
         let mut payload = json!({
-            "aps": { "alert": { "title": "Orien Wallet", "body": self.body }, "sound": "default" },
+            "aps": { "alert": { "title": title, "body": self.body }, "sound": "default" },
             "kind": self.kind,
         });
         if let Some(address) = &self.address {
@@ -336,10 +348,14 @@ fn deliver_events(app: &App, notify: &dyn Notify) -> Result<usize> {
         // "community", swap steps "swaps", as the phone mutes them.
         let kind = match event.kind {
             "message" => "market",
-            "tip" | "community" => "community",
+            "tip" | "community" | "announcement" => "community",
             _ => "swaps",
         };
-        let mut phones = app.store().phones_for_account(event.account, kind)?;
+        let mut phones = if event.kind == "announcement" {
+            app.store().phones_signed_in(kind)?
+        } else {
+            app.store().phones_for_account(event.account, kind)?
+        };
         if let Some(address) = &event.address {
             for phone in app.store().phones_for(address, kind)? {
                 if !phones.contains(&phone) {
