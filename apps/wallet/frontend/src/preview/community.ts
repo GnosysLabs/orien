@@ -35,6 +35,7 @@ export function sampleCommunity(
   // The Rays shop: rowan owns a few things and wears them.
   let ready = 214;
   const owned = new Map<string, string | undefined>([['name-mint', undefined], ['frame-mint', undefined], ['sign-sagittarius', undefined], ['sign-pisces', 'mira'],
+    ['wheel-jade', undefined], ['envelope-sakura', undefined],
     ...sampleOwned.map(id => [id, undefined] as [string, undefined])]);
   // ?pet=egg: no Orien yet, so outfits show on a sample one.
   const orien = typeof location !== 'undefined' && new URLSearchParams(location.search).get('pet') === 'egg' ? null : sampleOrien;

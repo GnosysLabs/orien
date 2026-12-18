@@ -207,6 +207,8 @@
     if (now !== undefined) return now;
     return message.author?.look ?? page.looks?.[String(id)] ?? (id || message.author ? known({ id, name: message.author?.name }) : undefined);
   };
+  // The lucky wheel skin you wear, for the wins card's "Spin yours".
+  const wheelSkin = $derived(viewer ? known({ id: page.me ?? viewer })?.wheel : undefined);
   // The person a direct chat is with.
   const peerLook = $derived(active.peer ? page.looks?.[String(active.peer)] ?? known({ id: active.peer, name: active.name, look: active.look }) : undefined);
   const results = $derived(query ? page.messages.filter(m =>
@@ -585,7 +587,7 @@
       {#each entries as entry (entry.id)}
         {#if entry.newDay}<div class="day">{entry.date}</div>{/if}
         {#if entry.run}
-          <Wins run={entry.run} {picture} {open}/>
+          <Wins run={entry.run} {picture} {open} skin={wheelSkin}/>
         {:else if entry.message}
         {@const message = entry.message}
         {@const prior = entry.prior}

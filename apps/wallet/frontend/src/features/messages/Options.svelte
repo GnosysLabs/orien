@@ -42,6 +42,11 @@
   let index = $derived(panel.kind === 'photo' ? panel.index : 0);
   const direct = $derived(page?.conversation);
   const envelope = $derived(panel.kind === 'gift' || panel.kind === 'envelope');
+  // The skin an envelope's card in this chat shows, so its dialog opens in it.
+  const skin = $derived.by(() => {
+    const id = panel.kind === 'envelope' ? panel.id : undefined;
+    return id ? page?.messages.find(m => m.envelope?.id === id)?.envelope?.skin : undefined;
+  });
   const room = $derived(active?.chat.kind === 'room');
   const heading = $derived.by(() => {
     if (reported) return t('Report');
@@ -248,7 +253,7 @@
         void tick().then(focus);
       }}/>
     {:else if active && page && ['gift','envelope','wheel'].includes(panel.kind)}
-      <Rewards {names} {panel} {act} {active} {owner} {client} {viewer} {run} {busy} {close} {changed} issue={envelope ? issue : ''}/>
+      <Rewards {names} {panel} {act} {active} {owner} {client} {viewer} {run} {busy} {close} {changed} {skin} issue={envelope ? issue : ''}/>
     {/if}
   </div>
 </Modal>
@@ -271,6 +276,11 @@
   .content { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
   .content.envelope { display: block; padding: 0; }
   .bar { position: absolute; top: 10px; right: 12px; z-index: 1; }
+  /* On phones the close button sits on the envelope's band: on a skin's
+     paper, which can be light, it gets a soft dark disc to stay seen. */
+  @media (max-width: 640px) {
+    :global(.frame:has(.env-skin)) .bar :global(button.icon) { background: #0000002e; color: #fff; border-radius: 50%; }
+  }
   .thumbnail { height: 58px; width: 58px; border-radius: 10px; overflow: hidden; }
   .content :global(.line), .content :global(.person) { display: flex; align-items: center; gap: 8px; }
   .content :global(.line) { flex-wrap: wrap; }

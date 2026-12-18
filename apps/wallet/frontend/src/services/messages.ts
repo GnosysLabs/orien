@@ -20,6 +20,8 @@ export interface Photo { name: string; width: number; height: number }
 export interface Envelope {
   id: number; sender: Person; orn: string; shares: number; left: number; state: string; expires: number;
   mine?: string | null; yours: boolean; claims: (Person & { orn: string; luckiest: boolean })[];
+  /** The skin it was sent in: its sender's `envelope` item then (skins.ts paints it), or none. */
+  skin?: string | null;
 }
 /** One of today's spins. A Rays spin has `rays` (status "added"); only on the
  *  day the wheel switched to Rays can an earlier ORN spin (`orn`, paying/paid)
