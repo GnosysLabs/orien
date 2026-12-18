@@ -2849,6 +2849,30 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "Koneksi gagal di {0} dari {1} laporan penambang jam ini"
+    ],
+    [
+      "^You need (\\d+) more settled Rays for this\\.$",
+      "Anda butuh {0} Rays siap pakai lagi untuk ini."
+    ],
+    [
+      "^You can't super react right now: (.+)\\.$",
+      "Anda belum bisa memberi reaksi super: {0}."
+    ],
+    [
+      "^super reacted (.+) to your post$",
+      "memberi reaksi super {0} pada postingan Anda"
+    ],
+    [
+      "^super reacted (.+) to your reply$",
+      "memberi reaksi super {0} pada balasan Anda"
+    ],
+    [
+      "^super reacted (.+) to the network's post about you$",
+      "memberi reaksi super {0} pada postingan jaringan tentang Anda"
+    ],
+    [
+      "^super reacted (.+) to your message in the Orien group chat$",
+      "memberi reaksi super {0} pada pesan Anda di obrolan grup Orien"
     ]
   ],
   "_guides": {
@@ -3922,5 +3946,12 @@
   "unfollowed": "berhenti mengikuti",
   "account suspended": "akun ditangguhkan",
   "Limits": "Batas",
-  "New Rays are ready 3 days after you earn them.": "Rays baru siap dipakai 3 hari setelah Anda dapatkan."
+  "New Rays are ready 3 days after you earn them.": "Rays baru siap dipakai 3 hari setelah Anda dapatkan.",
+  "Super": "Super",
+  "Free": "Gratis",
+  "Super reaction": "Reaksi super",
+  "You already super reacted with this.": "Anda sudah memberi reaksi super dengan emoji ini.",
+  "Super reactions stay.": "Reaksi super tidak bisa dibatalkan.",
+  "You can't super react right now: verify a wallet to earn Rays.": "Anda belum bisa memberi reaksi super: tautkan dompet untuk mendapat Rays.",
+  "You can't super react right now: this account can't earn Rays right now.": "Anda belum bisa memberi reaksi super: akun ini tidak dapat memperoleh Rays saat ini."
 }

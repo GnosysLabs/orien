@@ -2849,6 +2849,30 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "Bu saatki {1} madenci raporunun {0} tanesinde bağlantı başarısız"
+    ],
+    [
+      "^You need (\\d+) more settled Rays for this\\.$",
+      "Bunun için {0} kullanılabilir Rays daha gerekiyor."
+    ],
+    [
+      "^You can't super react right now: (.+)\\.$",
+      "Şu anda süper tepki veremezsiniz: {0}."
+    ],
+    [
+      "^super reacted (.+) to your post$",
+      "gönderinize {0} süper tepkisi verdi"
+    ],
+    [
+      "^super reacted (.+) to your reply$",
+      "yanıtınıza {0} süper tepkisi verdi"
+    ],
+    [
+      "^super reacted (.+) to the network's post about you$",
+      "ağın hakkınızdaki gönderisine {0} süper tepkisi verdi"
+    ],
+    [
+      "^super reacted (.+) to your message in the Orien group chat$",
+      "Orien grup sohbetindeki mesajınıza {0} süper tepkisi verdi"
     ]
   ],
   "_guides": {
@@ -3922,5 +3946,12 @@
   "unfollowed": "takipten çıktı",
   "account suspended": "hesap askıya alındı",
   "Limits": "Sınırlar",
-  "New Rays are ready 3 days after you earn them.": "Yeni Rays, kazandıktan 3 gün sonra kullanılabilir olur."
+  "New Rays are ready 3 days after you earn them.": "Yeni Rays, kazandıktan 3 gün sonra kullanılabilir olur.",
+  "Super": "Süper",
+  "Free": "Ücretsiz",
+  "Super reaction": "Süper tepki",
+  "You already super reacted with this.": "Bu emojiyle zaten süper tepki verdiniz.",
+  "Super reactions stay.": "Süper tepkiler geri alınamaz.",
+  "You can't super react right now: verify a wallet to earn Rays.": "Şu anda süper tepki veremezsiniz: Rays kazanmak için bir cüzdan bağlayın.",
+  "You can't super react right now: this account can't earn Rays right now.": "Şu anda süper tepki veremezsiniz: bu hesap şu anda Rays kazanamaz."
 }

@@ -2849,6 +2849,30 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "この1時間のマイナーのレポート {1} 件中 {0} 件で接続に失敗"
+    ],
+    [
+      "^You need (\\d+) more settled Rays for this\\.$",
+      "利用可能な Rays があと {0} 必要です。"
+    ],
+    [
+      "^You can't super react right now: (.+)\\.$",
+      "今はスーパーリアクションできません：{0}。"
+    ],
+    [
+      "^super reacted (.+) to your post$",
+      "があなたの投稿に {0} でスーパーリアクションしました"
+    ],
+    [
+      "^super reacted (.+) to your reply$",
+      "があなたの返信に {0} でスーパーリアクションしました"
+    ],
+    [
+      "^super reacted (.+) to the network's post about you$",
+      "があなたに関するネットワーク投稿に {0} でスーパーリアクションしました"
+    ],
+    [
+      "^super reacted (.+) to your message in the Orien group chat$",
+      "が Orien グループチャットのあなたのメッセージに {0} でスーパーリアクションしました"
     ]
   ],
   "_guides": {
@@ -3922,5 +3946,12 @@
   "unfollowed": "フォロー解除",
   "account suspended": "アカウント停止",
   "Limits": "上限",
-  "New Rays are ready 3 days after you earn them.": "新しく獲得した Rays は 3 日後に使えるようになります。"
+  "New Rays are ready 3 days after you earn them.": "新しく獲得した Rays は 3 日後に使えるようになります。",
+  "Super": "スーパー",
+  "Free": "無料",
+  "Super reaction": "スーパーリアクション",
+  "You already super reacted with this.": "この絵文字ではすでにスーパーリアクションしています。",
+  "Super reactions stay.": "スーパーリアクションは取り消せません。",
+  "You can't super react right now: verify a wallet to earn Rays.": "今はスーパーリアクションできません：Raysをもらうにはウォレットを連携してください。",
+  "You can't super react right now: this account can't earn Rays right now.": "今はスーパーリアクションできません：このアカウントは現在Raysをもらえません。"
 }

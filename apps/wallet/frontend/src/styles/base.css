@@ -1,5 +1,6 @@
 @import './themes.css';
 @import './chips.css';
+@import '../components/super.css';
 @import '../features/looks/looks.css';
 @import './phone.css';
 @import './sticky-header.css';

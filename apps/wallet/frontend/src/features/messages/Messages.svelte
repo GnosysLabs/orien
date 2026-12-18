@@ -21,6 +21,7 @@
   import Loading from '../../components/Loading.svelte';
   import { FeedState, setFeed, type FeedMemory } from '../community/feed.svelte.ts';
   import type { CommunityClient } from '../../services/community.ts';
+  import { superSource } from '../looks/supers.svelte.ts';
 
   let { menu, banner, client, exit, mailbox, owner, openPost, names = {}, community, feedMemory, viewProfile }: {
     community?: CommunityClient; feedMemory?: FeedMemory; viewProfile?: (name: string) => void;
@@ -85,6 +86,12 @@
   const viewer = $derived(inbox?.me ?? null);
   const unread = (row: ThreadRow) => threadUnread(row, key, seen, mailbox);
   $effect(() => { if (inbox) mailbox.unread = !!viewer && items.some(unread); });
+  // The Super switch reads your Rays (or Free) from here when it first opens.
+  $effect(() => {
+    const id = viewer;
+    const reader = community;
+    if (inbox) superSource(id, reader && id ? () => reader.request(id, { kind: 'rays' }) : undefined);
+  });
 
   let inboxVersion = 0;
   let threadVersion = 0;

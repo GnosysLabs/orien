@@ -3,9 +3,12 @@
 // script, so the 1.x UI can draw the same items without becoming Wallet 2.0.
 import './v1-addons.css';
 import './shop-base.css';
+import '../components/super.css';
 import { mount, unmount } from 'svelte';
 export { networkTabs, linkedRecipients, usernameTerm } from '../services/portfolio.ts';
 export { matchesMessage } from '../services/messages.ts';
+// Super reactions: the same prismatic burst and chip as Wallet 2.0.
+export { superBurst, SUPER_PRICE } from '../components/superBurst.ts';
 import WalletConnect from '../features/walletconnect/WalletConnect.svelte';
 import V1Portfolio from './V1Portfolio.svelte';
 import type { ComponentProps } from 'svelte';

@@ -23,7 +23,9 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   }
   const room: Thread = { you: me, here: { count: 4, people: [me, ...people.slice(0, 3)] }, messages: [
     message(people[0]!, 185, 'Has anyone tried the new Explorer yet?'),
-    message(people[1]!, 182, 'Yep. You can click a bar to open that hour’s checkpoint.'),
+    // A super reaction of yours (the newest one, on Biscuit's answer, bursts as the chat opens).
+    { ...message(people[1]!, 182, 'Yep. You can click a bar to open that hour’s checkpoint.'),
+      reactions: [{ emoji: '🔥', count: 4, me: true, names: ['rowan', 'mira', 'jules', 'river'], super: 2, super_at: now - 150 * 60, super_me: true }, { emoji: '👏', count: 1, me: false, names: ['liam'] }] },
     { ...message(me, 165, 'That’s how I found my first mining reward this morning.'), reactions: [{ emoji: '🎉', count: 3, me: false }] },
     message(people[3]!, 76, 'Congrats! How long did you leave it running?'),
     message(me, 72, 'A couple of hours on the Mac mini.'),
@@ -45,7 +47,9 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   const biscuit: Person = { id: 40, name: 'Biscuit', pet: { seed: 2718, stage: 'Local', owner: 'jules', outfit: { hat: 'hat-party', face: 'face-shades', back: 'back-feathers', aura: 'aura-moon' } } };
   const asked = { ...message(people[3]!, 1, '@Biscuit settle this, mountains or beach?'), mentions: [biscuit] };
   room.messages.push(asked,
-    { ...message(biscuit, 1, 'Beach, obviously. Mountains are just beaches that forgot the water.'), reply_to: { id: asked.id, body: asked.body, author_name: 'jules' } });
+    { ...message(biscuit, 1, 'Beach, obviously. Mountains are just beaches that forgot the water.'), reply_to: { id: asked.id, body: asked.body, author_name: 'jules' },
+      // Super reacted just now: it bursts as the chat opens.
+      reactions: [{ emoji: '😂', count: 3, me: false, names: ['jules', 'alex_m', 'mira'], super: 1, super_at: now }] });
   // Whom the @ picker offers, as the server does: OrienBot first, then those who wrote lately.
   const mentionable = [orienBot, biscuit, ...people];
   const inbox: Inbox = { roomRead: 0, name: me.name, me: me.id, room, conversations: [], groups: [] };
@@ -129,7 +133,8 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   }
   const pic = (m: Message, name: string) => ({ ...m, pictures: [{ name, width: 320, height: 200 }] });
   const park = message(me, 97, 'Want to meet at the park before dinner?');
-  direct(people[0]!, [park, message(people[0]!, 11, 'Six works for me. See you there!'),
+  direct(people[0]!, [park, { ...message(people[0]!, 11, 'Six works for me. See you there!'),
+    reactions: [{ emoji: '❤️', count: 1, me: true, super: 1, super_at: now - 20 * 3600, super_me: true }] },
     pic(message(me, 9, 'Returning soon to Orien Wallet'), 'sample-2'),
     { ...pic(message(people[0]!, 6, 'This is the spot by the lake'), 'sample-3'), reply_to: { id: park.id, body: park.body, author_name: me.name } },
     pic(message(people[0]!, 5, ''), 'sample-4'),
@@ -140,7 +145,8 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   direct(people[2]!, [message(people[2]!, 1471, 'Coffee tomorrow?'), message(people[2]!, 1470, 'I’m free any time after ten.'),
     message(me, 1450, 'Sounds good. Usual place?'), message(me, 1449, 'I’ll bring the hardware wallet.')]);
   direct(people[3]!, [message(people[3]!, 3280, 'Just got home. Thanks again!')]);
-  const last = message(people[4]!, 45, 'The build is ready to try.');
+  const last = { ...message(people[4]!, 45, 'The build is ready to try.'),
+    reactions: [{ emoji: '🚀', count: 3, me: false, names: ['river', 'jules', 'jonah'], super: 1, super_at: now - 40 * 60 }] };
   const group = { id: 2, name: 'Weekend projects', count: 4, last, updated: last.created, unread: true };
   inbox.groups.push(group);
   // As the server does: group members come without their looks.
@@ -170,6 +176,8 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     return { id: name, url: name, preview: name, width: 96, height: 96 };
   });
   const bans = new Set<number>();
+  // Settled Rays for super reactions here (the sample Community keeps its own).
+  let rays = 24;
   const gift: Envelope = { id: ++next, orn: '2000000000', shares: 1, yours: false, left: 1,
     claims: [], state: 'open', expires: now + 86400, sender: people[4]! };
   direct(gift.sender, [{ ...message(gift.sender, 168, 'Red envelope'), kind: 'envelope', envelope: gift }]);
@@ -262,6 +270,17 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
         } else {
           const reactions = m.reactions ??= [];
           const found = reactions.find(r => r.emoji === a.emoji);
+          // As supers.rs does: 5 Rays, once per emoji, and it stays.
+          if (a.super) {
+            if (found?.super_me) throw 'super-again';
+            if (rays < 5) throw 'short';
+            rays -= 5;
+            const at = Math.floor(Date.now() / 1000);
+            if (found) Object.assign(found, { me: true, count: found.me ? found.count : found.count + 1, super: (found.super ?? 0) + 1, super_at: at, super_me: true });
+            else reactions.push({ emoji: a.emoji, count: 1, me: true, names: [me.name], super: 1, super_at: at, super_me: true });
+            return { on: true, super: true, balance: rays };
+          }
+          if (found?.super_me) throw 'super-stays';
           if (found) {
             found.count += found.me ? -1 : 1;
             found.me = !found.me;

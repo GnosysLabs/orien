@@ -33,6 +33,8 @@
   import { emojiCount } from './model.ts';
   import { crewInviteIn } from '../crew/crew.ts';
   import { feed as feedContext } from '../community/feed.svelte.ts';
+  import { superBurst } from '../../components/superBurst.ts';
+  import { boosted, learnRays, superChip, superProblem, superSending, superTitle, type Place } from '../looks/supers.svelte.ts';
 
   let { active, viewer, you, quick, page, picture, loading, loadingOlder, olderFailed, older, draft = $bindable(), send,
     muted, mute, back, open, narrow, thinking, client, act, reload, translated, translating, translate }: {
@@ -46,11 +48,14 @@
     loading: boolean; loadingOlder: boolean; olderFailed: boolean; older: () => Promise<void>; draft: Draft; send: () => void;
   } = $props();
   // Crew invite links show as a card outside the bubble where Community is signed in.
-  const crewCards = (() => { try { feedContext(); return true; } catch { return false; } })();
+  const community = (() => { try { return feedContext(); } catch { return undefined; } })();
+  const crewCards = !!community;
   const manageWallets = useWalletSettings();
   const { t, tr, format, settings } = display();
   const room = $derived(active.chat.kind === 'room');
   const group = $derived(active.chat.kind === 'group');
+  // Where this chat's reactions are, for telling super reactions apart.
+  const place = $derived<Place>(room ? 'room' : group ? 'group' : 'dm');
   // Whom @ can name in a group, and whom its messages name when they don't say.
   const members = $derived(group ? page.members : undefined);
   // Direct chat messages name only their sender's id: the other side's face comes from the chat itself.
@@ -199,8 +204,55 @@
         if (draft.reply?.id === action.id) draft.reply = undefined;
       }
       await reload(action.kind === 'ban' ? undefined : action.id);
-    } catch (error) { issue = problem(error); }
+    } catch (error) { issue = superProblem(error, format) ?? problem(error); }
     finally { updating = false; }
+  }
+
+  // Super reactions you're sending, shown at once (and bursting) until the
+  // chat reloads with the Market's own count, or taken back if it refuses.
+  const boosting = $state<Record<string, true>>({});
+  const chips = (message: Message) => {
+    let list = message.reactions ?? [];
+    for (const name of Object.keys(boosting)) {
+      const [id, emoji] = [Number(name.slice(0, name.indexOf(':'))), name.slice(name.indexOf(':') + 1)];
+      if (id === message.id && !list.some(chip => chip.emoji === emoji && chip.super_me)) list = boosted(list, emoji, page.you?.name ?? you?.name);
+    }
+    return list;
+  };
+  // Your own super reaction stays: picking it again plays its burst here instead.
+  function replay(message: Message, emoji: string) {
+    const chip = log?.querySelector('article[data-id="' + message.id + '"] [data-zoom-emoji="' + CSS.escape(emoji) + '"]');
+    if (chip) superBurst(chip);
+  }
+  function react(message: Message, emoji: string, boost: boolean) {
+    if (message.reactions?.some(chip => chip.emoji === emoji && chip.super_me)) {
+      tapped = undefined;
+      replay(message, emoji);
+    } else if (boost) void superReact(message, emoji);
+    else void change({ kind: 'react', chat: active.chat, id: message.id, emoji });
+  }
+  async function superReact(message: Message, emoji: string) {
+    if (updating) return;
+    tapped = undefined;
+    updating = true;
+    issue = '';
+    const name = message.id + ':' + emoji;
+    const undo = superSending(place, message.id, emoji);
+    boosting[name] = true;
+    try {
+      const answer = await act({ kind: 'react', chat: active.chat, id: message.id, emoji, super: true });
+      if (typeof answer.balance === 'number') {
+        learnRays({ balance: answer.balance });
+        if (community?.rays) community.rays.balance = answer.balance;
+      }
+      await reload(message.id);
+    } catch (error) {
+      undo();
+      issue = superProblem(error, format) ?? problem(error);
+    } finally {
+      delete boosting[name];
+      updating = false;
+    }
   }
 
   function tap(event: PointerEvent) {
@@ -437,6 +489,7 @@
         {@const showTools = viewer && (allowed || (room && !own)) && !['deleted', 'paid', 'request'].includes(message.kind ?? '')}
         {@const bare = big > 0 || (!!message.envelope && message.kind !== 'deleted')}
         {@const skin = !bare && !media && message.kind !== 'deleted' ? bubbleOf(lookOf(message)) : undefined}
+        {@const reactions = chips(message)}
         {#if message.kind === 'system'}
           <p class="system" data-id={message.id}>{messageText(message, t)}</p>
         {:else}
@@ -453,7 +506,7 @@
                 <MessageTools {message} {own} {room} {group} {allowed} {quick}
                   moderator={!!page.you?.moderator} admin={!!page.group?.admin} sending={!!draft.sending} busy={updating}
                   reply={() => reply(message)} edit={() => { tapped = undefined; void composer?.edit(message); }}
-                  react={emoji => change({ kind: 'react', chat: active.chat, id: message.id, emoji })}
+                  react={(emoji, boost) => react(message, emoji, boost)}
                   remove={() => change({ kind: 'remove', chat: active.chat, id: message.id })}
                   report={() => { tapped = undefined; open({ kind: 'report', id: message.id }); }}
                   ban={(id, on) => change({ kind: 'ban', id, on })}/>
@@ -487,12 +540,19 @@
                 </div>
                 {#if !hasByline || same}{@render tools()}{/if}
               </div>
-              {#if message.reactions?.length || message.earned}
+              {#if reactions.length || message.earned}
                 <div class="reactions">
-                  {#each message.reactions ?? [] as reaction}
-                    <button class:mine={reaction.me || reaction.mine} aria-label={reaction.names?.length ? reaction.emoji + ' · ' + reaction.names.join(', ') : reaction.emoji} data-zoom-emoji={reaction.emoji} data-zoom-who={reaction.names?.join(', ') ?? ''}
-                      aria-pressed={!!(reaction.me || reaction.mine)} disabled={!allowed || updating}
-                      onclick={() => change({ kind: 'react', chat: active.chat, id: message.id, emoji: reaction.emoji })}>{reaction.emoji} {reaction.count}</button>
+                  {#each reactions as reaction (reaction.emoji)}
+                    {@const supers = superTitle(reaction, format, t)}
+                    <!-- A super reaction's chip has a prismatic edge and bursts when one is new.
+                         Yours stays: tapping it plays its burst again instead of taking it back. -->
+                    <button class:mine={reaction.me || reaction.mine} class:super-chip={!!reaction.super} title={supers}
+                      aria-label={[reaction.names?.length ? reaction.emoji + ' · ' + reaction.names.join(', ') : reaction.emoji, supers].filter(Boolean).join(' · ')}
+                      data-zoom-emoji={reaction.emoji} data-zoom-who={reaction.names?.join(', ') ?? ''}
+                      aria-pressed={!!(reaction.me || reaction.mine)} disabled={!allowed || (updating && !reaction.super_me)}
+                      use:superChip={{ place, id: message.id, emoji: reaction.emoji, super: reaction.super, super_at: reaction.super_at }}
+                      onclick={event => reaction.super_me ? superBurst(event.currentTarget) : change({ kind: 'react', chat: active.chat, id: message.id, emoji: reaction.emoji })}>
+                      {#if reaction.super}<span class="super-mark" aria-hidden="true"></span>{/if}{reaction.emoji} {reaction.count}</button>
                   {/each}
                   {#if message.earned}<small><Ray size={14}/>+{message.earned} {message.earned === 1 ? 'Ray' : 'Rays'}</small>{/if}
                 </div>
@@ -640,6 +700,9 @@
   /* A reaction you've given: tinted and outlined, so it reads at a glance. */
   .reactions button.mine { background: color-mix(in oklab, var(--accent) 26%, transparent);
     border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  /* A super reaction: the prismatic edge (super.css) over the chip's own fill. */
+  .reactions button.super-chip.mine { --super-fill: color-mix(in oklab, var(--accent) 26%, var(--surface)); }
+  .reactions .super-mark { margin-right: 3px; vertical-align: -.1em; }
   .sheet { display: grid; margin: -8px -12px 0; }
   .sheet .action { justify-content: flex-start; gap: 14px; width: 100%; min-height: 52px; padding: 0 12px;
     border: none; border-radius: 0; background: none; color: var(--ink); font-size: 15px; font-weight: 500; text-align: left; }

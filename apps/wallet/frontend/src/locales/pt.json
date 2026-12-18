@@ -1119,5 +1119,18 @@
   "Amber": "Âmbar",
   "Orange": "Laranja",
   "Rose": "Rosa",
-  "Pearl": "Pérola"
+  "Pearl": "Pérola",
+  "Super": "Super",
+  "Super reaction": "Super-reação",
+  "A super reaction uses {0} Rays and plays a burst everyone sees.": "Uma super-reação usa {0} Rays e mostra um brilho que todos veem.",
+  "1 super reaction": "1 super-reação",
+  "{0} super reactions": "{0} super-reações",
+  "Super reaction {0}": "Super-reação {0}",
+  "You can't super react right now: {0}.": "Você não pode enviar super-reações agora: {0}.",
+  "You already super reacted with this.": "Você já enviou uma super-reação com este emoji.",
+  "Super reactions stay.": "Super-reações não podem ser removidas.",
+  "super reacted {0} to your post": "enviou uma super-reação {0} à sua publicação",
+  "super reacted {0} to your reply": "enviou uma super-reação {0} à sua resposta",
+  "super reacted {0} to the network’s post about you": "enviou uma super-reação {0} à publicação da rede sobre você",
+  "super reacted {0} to your message in the Orien group chat": "enviou uma super-reação {0} à sua mensagem no chat em grupo do Orien"
 }

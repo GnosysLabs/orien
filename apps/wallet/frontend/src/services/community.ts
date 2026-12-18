@@ -34,7 +34,12 @@ export type Poll = {
   options: { text: string; votes: number | null }[]; total: number;
   ends: number; closed: boolean; voted: number | null;
 };
-export type Reaction = { emoji: string; count: number; me: boolean; names?: string[] };
+/** A reaction chip. Only with super reactions: how many people super
+ *  reacted with it, when the newest was (unix seconds), and whether you did. */
+export type Reaction = {
+  emoji: string; count: number; me: boolean; names?: string[];
+  super?: number; super_at?: number; super_me?: boolean;
+};
 export type Tips = { count: number; orn: number | string };
 export type Story = {
   miners?: number | (Partial<Face> & { address?: string })[]; count?: number; epoch?: number;
@@ -66,6 +71,8 @@ export type Search = { people: Face[]; tags: Tag[]; posts: Post[] };
 export type Notice = {
   kind: string; time: number; text?: string; unseen?: boolean; people?: Face[]; others?: number;
   emojis?: string[]; reply?: boolean; post?: number; post_kind?: string;
+  /** A reaction that was a super reaction. */
+  super?: boolean;
   conversation?: number; message?: number; listing?: string; name?: string; picture?: string | null; orn?: number;
 };
 export type Rays = {
@@ -78,6 +85,11 @@ export type Rays = {
   /** Adopting and food for an Orien paid with Rays. */
   pets?: { id: number; kind: 'adopt' | 'food' | string; meals: number; rays: number; at: number }[];
   gave?: { id: number; rays: number; to: string }[];
+  /** The last super reactions you sent, newest first; `rays` is 0 for the free accounts. */
+  supers?: { id: number; emoji: string; place: 'room' | 'dm' | 'group' | 'post' | string; target: number; rays: number; at: number }[];
+  super_price?: number;
+  /** The free accounts spend nothing in the shop or on super reactions. */
+  free?: boolean;
 };
 /** Where items are worn: the first seven on you, the last five on your Orien (the AI pet). */
 export type Slot = 'name' | 'font' | 'size' | 'frame' | 'bubble' | 'emblem' | 'effect' | 'hat' | 'face' | 'neck' | 'back' | 'aura';
@@ -167,7 +179,8 @@ export type CommunityRequest =
   | { kind: 'upload'; data: string }
   | { kind: 'publish'; post: NewPost }
   | { kind: 'vote'; id: number; option: number }
-  | { kind: 'react'; id: number; emoji: string }
+  /** `super` super reacts: it costs Rays and plays a burst for everyone. */
+  | { kind: 'react'; id: number; emoji: string; super?: boolean }
   | { kind: 'share'; id: number; body: string }
   | { kind: 'follow'; id: number; on: boolean }
   | { kind: 'block'; id: number; block: boolean }
@@ -199,7 +212,7 @@ export type Results = {
   shop_order: { order: ShopOrder }; shop_paid: { order: ShopOrder; shop: Shop };
   translate: { translations: Record<number, string | null> }; set_translation: unknown;
   gifs: { gifs: Gif[]; next: number | null }; upload: Photo; publish: { id: number };
-  delete: { removed: boolean }; vote: Poll; react: { on: boolean }; repost: { reposted: boolean };
+  delete: { removed: boolean }; vote: Poll; react: { on: boolean; super?: boolean; balance?: number }; repost: { reposted: boolean };
   share: { id: number }; follow: Social; block: { blocked: boolean }; report: unknown; tip: Tips; open: unknown; sign_out: unknown;
   crew: CrewPage; crews: CrewList; crew_invite: CrewInvite; crew_start: CrewPage; crew_join: CrewPage;
   crew_edit: CrewPage; crew_leave: CrewPage; crew_member: CrewPage;

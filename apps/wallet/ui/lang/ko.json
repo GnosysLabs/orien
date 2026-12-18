@@ -2849,6 +2849,30 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "이번 시간 채굴자 보고 {1}건 중 {0}건에서 연결 실패"
+    ],
+    [
+      "^You need (\\d+) more settled Rays for this\\.$",
+      "사용 가능한 Rays가 {0} 더 필요해요."
+    ],
+    [
+      "^You can't super react right now: (.+)\\.$",
+      "지금은 슈퍼 반응을 보낼 수 없어요: {0}."
+    ],
+    [
+      "^super reacted (.+) to your post$",
+      "님이 내 게시물에 {0}(으)로 슈퍼 반응했어요"
+    ],
+    [
+      "^super reacted (.+) to your reply$",
+      "님이 내 답글에 {0}(으)로 슈퍼 반응했어요"
+    ],
+    [
+      "^super reacted (.+) to the network's post about you$",
+      "님이 회원님에 대한 네트워크 게시물에 {0}(으)로 슈퍼 반응했어요"
+    ],
+    [
+      "^super reacted (.+) to your message in the Orien group chat$",
+      "님이 Orien 그룹 채팅의 내 메시지에 {0}(으)로 슈퍼 반응했어요"
     ]
   ],
   "_guides": {
@@ -3922,5 +3946,12 @@
   "unfollowed": "팔로우 취소",
   "account suspended": "계정 정지",
   "Limits": "한도",
-  "New Rays are ready 3 days after you earn them.": "새로 받은 Rays는 3일 후에 사용할 수 있습니다."
+  "New Rays are ready 3 days after you earn them.": "새로 받은 Rays는 3일 후에 사용할 수 있습니다.",
+  "Super": "슈퍼",
+  "Free": "무료",
+  "Super reaction": "슈퍼 반응",
+  "You already super reacted with this.": "이 이모지로 이미 슈퍼 반응을 보냈어요.",
+  "Super reactions stay.": "슈퍼 반응은 취소할 수 없어요.",
+  "You can't super react right now: verify a wallet to earn Rays.": "지금은 슈퍼 반응을 보낼 수 없어요: Rays를 받으려면 지갑을 연결하세요.",
+  "You can't super react right now: this account can't earn Rays right now.": "지금은 슈퍼 반응을 보낼 수 없어요: 이 계정은 지금 Rays를 받을 수 없어요."
 }

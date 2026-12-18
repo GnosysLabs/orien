@@ -17,6 +17,7 @@
   import { feed } from './feed.svelte.ts';
   import { chime } from './rewards.ts';
   import Orien from '../pets/Orien.svelte';
+  import { SUPER_PRICE } from '../../components/superBurst.ts';
 
   let { rays, dismiss }: { rays: Rays; dismiss: Snippet } = $props();
   const f = feed();
@@ -37,12 +38,14 @@
     | { type: 'event'; row: Rays['events'][number] }
     | { type: 'payout'; row: Rays['payouts'][number] }
     | { type: 'shop'; row: NonNullable<Rays['shop']>[number] }
-    | { type: 'pet'; row: NonNullable<Rays['pets']>[number] };
+    | { type: 'pet'; row: NonNullable<Rays['pets']>[number] }
+    | { type: 'super'; row: NonNullable<Rays['supers']>[number] };
   const rows = $derived(([
     ...rays.events.map(row => ({ type: 'event', row }) as Row),
     ...rays.payouts.map(row => ({ type: 'payout', row }) as Row),
     ...(rays.shop ?? []).map(row => ({ type: 'shop', row }) as Row),
     ...(rays.pets ?? []).map(row => ({ type: 'pet', row }) as Row),
+    ...(rays.supers ?? []).map(row => ({ type: 'super', row }) as Row),
   ]).sort((a, b) => b.row.at - a.row.at).map(entry => ({ ...entry, date: new Date(entry.row.at * 1000) })));
 
   function day(date: Date) {
@@ -91,6 +94,7 @@
       <p>{format('Earn up to {0} Rays daily, including up to 5 from chat and 3 per person. Up to 3 posts and 10 replies count.', rays.daily_cap)}</p>
       <h3>{t('Spending')}</h3>
       <p>{t('You can spend Rays as soon as you earn them.')}</p>
+      <p>{format('A super reaction uses {0} Rays and plays a burst everyone sees.', rays.super_price ?? SUPER_PRICE)}</p>
       <p>{t('In the shop, click items to try them on together, then buy them with Rays or with ORN (1 ORN per Ray). You can also send them to someone as a gift.')}</p>
     </section>
   {/if}
@@ -128,6 +132,16 @@
           <div class="meta"><time datetime={date.toISOString()}>{clock.format(date)}</time></div>
         </div>
         <span class="amount">−{numbers.format(row.rays)}</span>
+      </div>
+    {:else if entry.type === 'super'}
+      {@const row = entry.row}
+      <div class="event">
+        <span class="symbol"><span class="super-mark"></span></span>
+        <div class="description">
+          <span>{format('Super reaction {0}', row.emoji)}</span>
+          <div class="meta"><time datetime={date.toISOString()}>{clock.format(date)}</time></div>
+        </div>
+        <span class="amount">{row.rays ? '−' + numbers.format(row.rays) : t('Free')}</span>
       </div>
     {:else if entry.type === 'pet'}
       {@const row = entry.row}
@@ -179,6 +193,7 @@
   .spend { display: flex; gap: 6px; margin: 14px 0 0 42px; }
   .spend .action { gap: 6px; min-height: 30px; font-size: 12.5px; padding: 0 11px; }
   .symbol.sample { overflow: hidden; font-size: 13px; }
+  .symbol .super-mark { font-size: 17px; }
   .history { min-height: 0; overflow-y: auto; contain: paint; overscroll-behavior: contain;
     --gutter: 24px; padding: 0 var(--gutter) 16px; }
   .history:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); }

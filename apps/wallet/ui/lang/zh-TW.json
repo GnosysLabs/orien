@@ -2849,6 +2849,30 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "本小時 {1} 份礦工報告中有 {0} 份連線失敗"
+    ],
+    [
+      "^You need (\\d+) more settled Rays for this\\.$",
+      "還差 {0} 個可用 Rays。"
+    ],
+    [
+      "^You can't super react right now: (.+)\\.$",
+      "現在還不能超級回應：{0}。"
+    ],
+    [
+      "^super reacted (.+) to your post$",
+      "對你的貼文超級回應了 {0}"
+    ],
+    [
+      "^super reacted (.+) to your reply$",
+      "對你的回覆超級回應了 {0}"
+    ],
+    [
+      "^super reacted (.+) to the network's post about you$",
+      "對關於你的網路動態超級回應了 {0}"
+    ],
+    [
+      "^super reacted (.+) to your message in the Orien group chat$",
+      "在 Orien 群組聊天中對你的訊息超級回應了 {0}"
     ]
   ],
   "_guides": {
@@ -3922,5 +3946,12 @@
   "unfollowed": "已取消追蹤",
   "account suspended": "帳號已停用",
   "Limits": "上限",
-  "New Rays are ready 3 days after you earn them.": "新獲得的 Rays 需等 3 天才能使用。"
+  "New Rays are ready 3 days after you earn them.": "新獲得的 Rays 需等 3 天才能使用。",
+  "Super": "超級回應",
+  "Free": "免費",
+  "Super reaction": "超級回應",
+  "You already super reacted with this.": "你已經用這個表情超級回應過了。",
+  "Super reactions stay.": "超級回應無法撤回。",
+  "You can't super react right now: verify a wallet to earn Rays.": "現在還不能超級回應：綁定錢包即可獲得 Rays。",
+  "You can't super react right now: this account can't earn Rays right now.": "現在還不能超級回應：此帳號目前無法獲得 Rays。"
 }

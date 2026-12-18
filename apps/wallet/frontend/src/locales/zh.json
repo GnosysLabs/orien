@@ -1119,5 +1119,18 @@
   "Amber": "琥珀色",
   "Orange": "橙色",
   "Rose": "玫瑰色",
-  "Pearl": "珍珠白"
+  "Pearl": "珍珠白",
+  "Super": "超级回应",
+  "Super reaction": "超级回应",
+  "A super reaction uses {0} Rays and plays a burst everyone sees.": "一次超级回应消耗 {0} Rays，并播放所有人都能看到的绚丽特效。",
+  "1 super reaction": "1 个超级回应",
+  "{0} super reactions": "{0} 个超级回应",
+  "Super reaction {0}": "超级回应 {0}",
+  "You can't super react right now: {0}.": "暂时无法超级回应：{0}。",
+  "You already super reacted with this.": "你已经用这个表情超级回应过了。",
+  "Super reactions stay.": "超级回应无法撤回。",
+  "super reacted {0} to your post": "超级回应了你的帖子 {0}",
+  "super reacted {0} to your reply": "超级回应了你的回复 {0}",
+  "super reacted {0} to the network’s post about you": "超级回应了关于你的网络动态 {0}",
+  "super reacted {0} to your message in the Orien group chat": "在 Orien 群聊中超级回应了你的消息 {0}"
 }

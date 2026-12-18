@@ -2849,6 +2849,30 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "Falhas de conexão em {0} de {1} relatórios de mineradores nesta hora"
+    ],
+    [
+      "^You need (\\d+) more settled Rays for this\\.$",
+      "Você precisa de mais {0} Rays disponíveis para isso."
+    ],
+    [
+      "^You can't super react right now: (.+)\\.$",
+      "Você não pode fazer super-reações agora: {0}."
+    ],
+    [
+      "^super reacted (.+) to your post$",
+      "enviou uma super-reação {0} à sua publicação"
+    ],
+    [
+      "^super reacted (.+) to your reply$",
+      "enviou uma super-reação {0} à sua resposta"
+    ],
+    [
+      "^super reacted (.+) to the network's post about you$",
+      "enviou uma super-reação {0} à publicação da rede sobre você"
+    ],
+    [
+      "^super reacted (.+) to your message in the Orien group chat$",
+      "enviou uma super-reação {0} à sua mensagem no chat em grupo da Orien"
     ]
   ],
   "_guides": {
@@ -3922,5 +3946,12 @@
   "unfollowed": "deixou de seguir",
   "account suspended": "conta suspensa",
   "Limits": "Limites",
-  "New Rays are ready 3 days after you earn them.": "Novos Rays ficam disponíveis 3 dias depois de ganhos."
+  "New Rays are ready 3 days after you earn them.": "Novos Rays ficam disponíveis 3 dias depois de ganhos.",
+  "Super": "Super",
+  "Free": "Grátis",
+  "Super reaction": "Super-reação",
+  "You already super reacted with this.": "Você já fez uma super-reação com este emoji.",
+  "Super reactions stay.": "Super-reações não podem ser desfeitas.",
+  "You can't super react right now: verify a wallet to earn Rays.": "Você não pode fazer super-reações agora: vincule uma carteira para ganhar Rays.",
+  "You can't super react right now: this account can't earn Rays right now.": "Você não pode fazer super-reações agora: esta conta não pode ganhar Rays agora."
 }

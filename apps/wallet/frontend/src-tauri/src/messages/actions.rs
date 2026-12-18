@@ -32,6 +32,9 @@ pub enum Action {
         chat: Chat,
         id: u64,
         emoji: String,
+        /// A super reaction: costs Rays and plays a burst for everyone.
+        #[serde(default, rename = "super")]
+        boost: bool,
     },
     Report {
         target: String,
@@ -240,15 +243,23 @@ impl Network {
                 )
             }
             Remove { chat, id } => delete(format!("{}/messages/{id}", chat.base()?)),
-            React { chat, id, emoji }
-                if !emoji.is_empty()
-                    && emoji.len() <= 96
-                    && !emoji.chars().any(char::is_control) =>
+            React {
+                chat,
+                id,
+                emoji,
+                boost,
+            } if !emoji.is_empty()
+                && emoji.len() <= 96
+                && !emoji.chars().any(char::is_control) =>
             {
                 guard_words(&emoji)?;
                 post(
                     format!("{}/messages/{id}/react", chat.base()?),
-                    json!({"emoji":emoji}),
+                    if boost {
+                        json!({"emoji":emoji,"super":true})
+                    } else {
+                        json!({"emoji":emoji})
+                    },
                 )
             }
             Report { target, id, reason }

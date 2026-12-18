@@ -86,3 +86,21 @@ test('every reason the Market gives for Rays is translated', () => {
   const known = new Set<string>(labels);
   for (const reason of reasons) assert.ok(known.has(reason), 'not a label: ' + reason);
 });
+
+// A refused super reaction (crates/market/src/supers.rs) reaches the app as
+// a code (src-tauri messages.rs) and is said again in the person's language:
+// each sentence the Market can give is a label, its reasons too. Too few
+// Rays is the shop's own "short", said as 'You need {0} more ready Rays.'.
+test('every refusal the Market gives for a super reaction is translated', () => {
+  const server = readFileSync(new URL('../../../../crates/market/src/supers.rs', import.meta.url), 'utf8');
+  const said = [...server.matchAll(/bail!\("([^"]+)"/g)].map(m => m[1]!.replace(/\{[a-z_]*\}/g, '{0}'));
+  assert.ok(said.length >= 4, String(said.length));
+  const known = new Set<string>(labels);
+  for (const sentence of said) {
+    if (sentence.includes('settled Rays')) assert.ok(known.has('You need {0} more ready Rays.'));
+    else assert.ok(known.has(sentence), 'not a label: ' + sentence);
+  }
+  for (const reason of ['verify a wallet to earn Rays', "this account can't earn Rays right now"]) assert.ok(known.has(reason), reason);
+  const zh = readPacks().zh!;
+  assert.equal(zh.labels["You can't super react right now: {0}."], '暂时无法超级回应：{0}。');
+});
