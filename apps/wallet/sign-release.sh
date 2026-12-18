@@ -22,18 +22,10 @@ echo "Orien Wallet $VERSION: signing the update."
 CHECK=$(mktemp -d)
 trap 'rm -rf "$CHECK"' EXIT
 touch "$CHECK/started"
-for try in 1 2 3; do
-    read -r -s -p "Password for the update key: " TAURI_SIGNING_PRIVATE_KEY_PASSWORD; echo
-    export TAURI_SIGNING_PRIVATE_KEY_PASSWORD
-    # A typo shows up now, not after the builds.
-    echo check > "$CHECK/check"
-    if env -u TAURI_SIGNING_PRIVATE_KEY cargo tauri signer sign -f "$KEY" "$CHECK/check" >/dev/null 2>&1; then
-        break
-    fi
-    unset TAURI_SIGNING_PRIVATE_KEY_PASSWORD
-    [ $try = 3 ] && { echo "That password doesn't open the update key."; exit 1; }
-    echo "That password doesn't open the update key. Try again."
-done
+# Touch ID once it has been set up, else typed (and checked against the key,
+# so a typo shows up now, not after the builds). See tools/release/update_password.py.
+TAURI_SIGNING_PRIVATE_KEY_PASSWORD=$(ORIEN_UPDATE_KEY=$KEY python3 -B tools/release/update_password.py get) || exit 1
+export TAURI_SIGNING_PRIVATE_KEY_PASSWORD
 if [ $WAIT = 1 ]; then
     echo "Password OK. Waiting for the builds (you can leave this window)..."
     # Only markers written after this window opened count, so an older

@@ -20,9 +20,13 @@ Sign in to SimplySign Desktop on the Windows PC when packaging approaches. Run t
 bash apps/wallet/release.sh VERSION --publish --notes "Approved release notes"
 ```
 
-The Mac asks once for the updater password after platform packaging. The GitHub workflow itself has no signing or publication step. It never receives private signing keys. The Mac builds the small Safari extension and packages and notarizes the Mac application. It relinks the GitHub iOS library into a locally signed Xcode archive for TestFlight. The Android APK uses the existing Android key. The Windows PC signs the app, uninstaller and installer. Only then does the Mac sign and independently verify the four direct updates. This workflow does not submit an App Store release or a Google Play bundle.
+The Mac asks once for the updater password after platform packaging, or for Touch ID once it is set up (see below). The GitHub workflow itself has no signing or publication step. It never receives private signing keys. The Mac builds the small Safari extension and packages and notarizes the Mac application. It relinks the GitHub iOS library into a locally signed Xcode archive for TestFlight. The Android APK uses the existing Android key. The Windows PC signs the app, uninstaller and installer. Only then does the Mac sign and independently verify the four direct updates. This workflow does not submit an App Store release or a Google Play bundle.
 
 The Mac stages files outside the download directory and checks them against the local manifest. TestFlight distribution to the existing Beta Testers group is a real release. The direct downloads switch after TestFlight succeeds. Apple and the website cannot share an atomic transaction. A failure after Apple accepts a build can leave it on TestFlight alone. Inspect the run directory, current feeds and App Store Connect before retrying. Do not reuse an uploaded iPhone build number. The website uses a lock, restores previous feeds on an origin check failure, and the Mac confirms the public downloads. A public verification failure after the switch requires checking the live state.
+
+## Touch ID for the update key
+
+The first time the update key's password is typed during a release (and opens the key), it is sealed to the Mac's Secure Enclave in `~/.orien-release/wallet-update.touchid`, next to the key. Later releases ask for Touch ID (or the Mac's own password) instead. The sealed copy only opens on that Mac after Touch ID; no plain copy is written and nothing goes in git. To set it up without a release, run `python3 apps/wallet/tools/release/update_password.py setup` in the Mac Terminal (type the password once, then touch Touch ID once). If Touch ID is refused or the password changes, signing falls back to typing it and keeps the new one. `update_password.py forget` removes the kept copy.
 
 ## Local prerequisites
 

@@ -1,7 +1,6 @@
 """Sign final update bytes only, after platform signing. Never expose the key to CI."""
 import base64
 from datetime import datetime, timezone
-from getpass import getpass
 import json
 import os
 from pathlib import Path
@@ -10,6 +9,7 @@ import sys
 import tempfile
 
 from artifacts import digest, require
+import update_password
 
 NAMES = {"darwin-aarch64": "Orien-Wallet.app.tar.gz", "windows-x86_64": "Orien-Wallet-setup.exe",
          "linux-x86_64": "Orien-Wallet.AppImage", "android-aarch64": "Orien-Wallet.apk"}
@@ -37,7 +37,8 @@ def sign_updates(req, notes):
     signed = {}
     before = {name: digest(Path("direct" if platform.startswith("android") else "desktop")/name)
               for platform, name in NAMES.items()}
-    password = getpass("Orien update key password (only on this Mac): ")
+    # Touch ID once it has been set up (update_password.py), else typed.
+    password = update_password.password()
     try:
         for platform, name in NAMES.items():
             android = platform.startswith("android")
