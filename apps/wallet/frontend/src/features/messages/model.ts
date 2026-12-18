@@ -46,6 +46,8 @@ export function problem(error: unknown) {
     case 'pet-unnamed': return 'Name your Orien first.';
     case 'pet-none': return 'Adopt an Orien first.';
     case 'pet-cant': return 'This account can’t have an Orien.';
+    case 'rays-cant': return 'Your account can’t use Rays right now.';
+    case 'short': return 'You need more ready Rays for this. New Rays are ready 3 days after you earn them.';
     case 'pay-wallet': return 'Pay from one of your verified wallets. Switch wallets, or verify this one in Settings.';
     case 'order-used': return 'That payment number was used for another order. Review the payment again.';
     case 'refused': return 'Orien Network didn’t accept that. Check the details and try again.';

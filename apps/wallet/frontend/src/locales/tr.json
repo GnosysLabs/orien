@@ -853,5 +853,18 @@
   "Addresses locked on this device": "Adresler bu cihazda kilitli",
   "Unlock once to show balances, activity and receiving addresses for every network. No funds move.": "Her ağın bakiyelerini, etkinliğini ve alma adreslerini görmek için bir kez kilidi açın. Hiçbir fon taşınmaz.",
   "Unlock addresses": "Adreslerin kilidini aç",
-  "Unlocking…": "Kilit açılıyor…"
+  "Unlocking…": "Kilit açılıyor…",
+  "1 Ray": "1 Ray",
+  "Pay {0} Rays": "{0} Rays öde",
+  "Pay 1 Ray": "1 Ray öde",
+  "{0} Rays a day": "Günde {0} Rays",
+  "1 Ray a day": "Günde 1 Ray",
+  "{0} Rays or ORN": "{0} Rays veya ORN",
+  "1 Ray or ORN": "1 Ray veya ORN",
+  "{0} Rays or ORN a day": "Günde {0} Rays veya ORN",
+  "1 Ray or ORN a day": "Günde 1 Ray veya ORN",
+  "{0} Rays left after.": "Sonrasında {0} Rays kalır.",
+  "To use Rays: {0}.": "Rays kullanmak için: {0}.",
+  "Your account can’t use Rays right now.": "Hesabın şu anda Rays kullanamıyor.",
+  "Adopted an Orien": "Bir Orien sahiplendin"
 }

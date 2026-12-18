@@ -135,6 +135,9 @@ pub enum Action {
         meals: u64,
         from: Option<String>,
         seq: Option<String>,
+        /// Paid with settled Rays: no wallet or payment number.
+        #[serde(default)]
+        rays: bool,
         tz: i64,
     },
     PetPaid {
@@ -340,19 +343,22 @@ impl Network {
                 meals,
                 from,
                 seq,
+                rays,
                 tz,
             } if matches!(item.as_str(), "adopt" | "food")
                 && (item == "adopt" || matches!(meals, 1 | 7 | 30))
                 && (-840..=720).contains(&tz)
-                && from.as_deref().is_none_or(wallet) =>
+                && from.as_deref().is_none_or(wallet)
+                && !(rays && (from.is_some() || seq.is_some())) =>
             {
                 let seq = seq
                     .map(|s| s.parse::<u64>().map_err(|_| "invalid"))
                     .transpose()?;
-                post(
-                    "pets/orders".into(),
-                    json!({"kind":item,"meals":meals,"from":from,"seq":seq,"tz":tz}),
-                )
+                let mut body = json!({"kind":item,"meals":meals,"from":from,"seq":seq,"tz":tz});
+                if rays {
+                    body["rays"] = json!(true);
+                }
+                post("pets/orders".into(), body)
             }
             PetPaid { id } if id > 0 => post(format!("pets/orders/{id}"), json!({})),
             PetName { name, tz, lang } if name_part(name.trim().trim_start_matches('@')) => post(
@@ -436,6 +442,12 @@ mod tests {
         assert!(
             serde_json::from_value::<Action>(
                 json!({"kind":"petsay","body":"hi","tz":300,"lang":"en"})
+            )
+            .is_ok()
+        );
+        assert!(
+            serde_json::from_value::<Action>(
+                json!({"kind":"petorder","item":"food","meals":7,"rays":true,"tz":300})
             )
             .is_ok()
         );

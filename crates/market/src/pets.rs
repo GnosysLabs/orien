@@ -10,7 +10,12 @@
 //! hungry, then sleepy, and after three missed days it sleeps until fed. It
 //! never dies.
 //!
-//! Paying works like the Rays shop's ORN checkout (shop.rs): the app first
+//! Adopting and food can be paid with settled Rays instead, at one Ray for
+//! each ORN of the price, as in the Rays shop (shop.rs): 10 Rays to adopt,
+//! 1 Ray a meal. Rays are taken and the egg hatches (or the pantry fills)
+//! at once, with nothing to wait for on the network.
+//!
+//! Paying in ORN works like the Rays shop's ORN checkout: the app first
 //! asks for an order naming the paying wallet (one of the account's verified
 //! wallets) and the number its payment will have, then pays the Orien Pets
 //! wallet (--pets-wallet). Once the network shows the payment the egg
@@ -55,6 +60,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::api::{App, Failure, refused};
+use crate::rays::RAY;
 use crate::store::{Store, now, orien_address, orn};
 
 mod figures;
@@ -74,6 +80,9 @@ pub const MEAL: u64 = UNIT;
 pub const PACKS: [i64; 3] = [1, 7, 30];
 /// The most meals a pantry holds.
 pub const PANTRY_MAX: i64 = 400;
+/// Adopting and a meal in whole Rays: one Ray for each ORN, as in the shop.
+pub const ADOPT_RAYS: i64 = (ADOPT / UNIT) as i64;
+pub const MEAL_RAYS: i64 = (MEAL / UNIT) as i64;
 /// An order whose payment the network never shows is dropped after this.
 pub const ORDER_FOR: u64 = 3 * DAY;
 /// Messages one Orien takes in any 24 hours: an anti-abuse ceiling only.
@@ -545,6 +554,18 @@ impl Store {
                  UNIQUE (payer, seq)
              );
              CREATE INDEX IF NOT EXISTS pet_orders_by_status ON pet_orders(status);
+             -- Adoptions and food paid with settled Rays, for the Rays activity.
+             CREATE TABLE IF NOT EXISTS pet_rays (
+                 id INTEGER PRIMARY KEY,
+                 account INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+                 -- adopt or food, and the meals it brought.
+                 kind TEXT NOT NULL,
+                 meals INTEGER NOT NULL,
+                 -- Hundredths of a Ray, as rays.rs counts them.
+                 rays INTEGER NOT NULL,
+                 at INTEGER NOT NULL
+             );
+             CREATE INDEX IF NOT EXISTS pet_rays_by_account ON pet_rays(account, id);
              -- ORN paid back from the Orien Pets wallet.
              CREATE TABLE IF NOT EXISTS pet_refunds (
                  id INTEGER PRIMARY KEY,
@@ -933,6 +954,68 @@ impl Store {
             }
             _ => bail!("Pick adopt or food."),
         }
+    }
+
+    /// Adopting (`kind` adopt) or `meals` of food, paid at once with
+    /// `owner`'s settled Rays.
+    pub fn pet_rays(&self, owner: i64, kind: &str, meals: i64, tz: i64, at: u64) -> Result<()> {
+        if let Some(reason) = self.rays_why_not(owner)? {
+            bail!("You can't use Rays right now: {reason}.");
+        }
+        let pet = self.pet(owner)?;
+        let (meals, price) = match kind {
+            "adopt" => {
+                ensure!(pet.is_none(), "You already have an Orien.");
+                (FIRST_MEALS, ADOPT_RAYS)
+            }
+            "food" => {
+                ensure!(PACKS.contains(&meals), "Pick a food pack.");
+                let pet = pet.context("Adopt an Orien first.")?;
+                ensure!(pet.meals + meals <= PANTRY_MAX, "The pantry is full.");
+                (meals, meals * MEAL_RAYS)
+            }
+            _ => bail!("Pick adopt or food."),
+        };
+        let cost = price * RAY;
+        let tx = self.db.unchecked_transaction()?;
+        // Taken only when all of it is there.
+        let taken = self.db.execute(
+            "UPDATE rays_balances SET carry = carry - ?2 WHERE account = ?1 AND carry >= ?2",
+            params![owner, cost],
+        )?;
+        if taken == 0 {
+            let balance = self.shop_balance(owner)?.max(0);
+            bail!(
+                "You need {} more settled Rays for this. Rays settle 3 days after you earn them.",
+                (cost - balance + RAY - 1) / RAY
+            );
+        }
+        if kind == "adopt" {
+            self.pet_hatch(owner, tz, at)?;
+        } else {
+            self.db.execute("UPDATE pets SET meals = meals + ?2 WHERE owner = ?1", params![owner, meals])?;
+        }
+        self.db.execute(
+            "INSERT INTO pet_rays (account, kind, meals, rays, at) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![owner, kind, meals, cost, at as i64],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// What `account` paid for its Orien with Rays lately, for the Rays activity.
+    pub(crate) fn pet_rays_activity(&self, account: i64) -> Result<Vec<Value>> {
+        let mut query = self.db.prepare_cached("SELECT id, kind, meals, rays, at FROM pet_rays WHERE account = ?1 ORDER BY id DESC LIMIT 40")?;
+        let rows = query.query_map([account], |r| {
+            Ok(json!({
+                "id": r.get::<_, i64>(0)?,
+                "kind": r.get::<_, String>(1)?,
+                "meals": r.get::<_, i64>(2)?,
+                "rays": r.get::<_, i64>(3)? as f64 / RAY as f64,
+                "at": r.get::<_, i64>(4)?,
+            }))
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     /// An order for adopting (`kind` adopt) or `meals` of food, paid in ORN
@@ -1995,7 +2078,14 @@ fn view(store: &Store, account: i64, at: u64) -> Result<Value> {
         "prices": {
             "adopt": orn(ADOPT),
             "meal": orn(MEAL),
-            "packs": PACKS.iter().map(|m| json!({ "meals": m, "orn": orn(*m as u64 * MEAL) })).collect::<Vec<_>>(),
+            "packs": PACKS.iter().map(|m| json!({ "meals": m, "orn": orn(*m as u64 * MEAL), "rays": m * MEAL_RAYS })).collect::<Vec<_>>(),
+            "rays": { "adopt": ADOPT_RAYS, "meal": MEAL_RAYS },
+        },
+        // Paying with Rays instead: settled ones only, and why not if they can't.
+        "rays": {
+            "balance": store.shop_balance(account)? as f64 / RAY as f64,
+            "on_hold": store.shop_on_hold(account)? as f64 / RAY as f64,
+            "reason": store.rays_why_not(account)?,
         },
         "waiting": waiting.map(|id| store.pet_order_view(id, account)).transpose()?,
     }))
@@ -2050,17 +2140,26 @@ pub(crate) struct Order {
     /// the free accounts.
     from: Option<String>,
     seq: Option<u64>,
+    /// Paid with settled Rays instead, at once.
+    #[serde(default)]
+    rays: bool,
     #[serde(default)]
     tz: i64,
 }
 
 /// Paying in ORN, step one: an order naming the payment the app is about to
-/// make. The free accounts get it at once, with no order.
+/// make. Paid with Rays, or by the free accounts, it's done at once, with no
+/// order.
 async fn order(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Json<Order>) -> Result<Response, Failure> {
     let owner = owner_of(&app, &headers)?;
     if app.store().shop_free(owner)? {
         let store = app.store();
         store.pet_free(owner, &request.kind, request.meals, request.tz, now()).map_err(refused)?;
+        return Ok(fresh(json!({ "order": null, "state": view(&store, owner, now())? })));
+    }
+    if request.rays {
+        let store = app.store();
+        store.pet_rays(owner, &request.kind, request.meals, request.tz, now()).map_err(refused)?;
         return Ok(fresh(json!({ "order": null, "state": view(&store, owner, now())? })));
     }
     if WALLET.get().is_none() {
@@ -2524,6 +2623,70 @@ mod tests {
         assert!(store.pet_facts(maya).unwrap().is_empty());
         let pet = store.pet(maya).unwrap().unwrap();
         assert!(store.pet_recent(maya, pet.context_from).unwrap().is_empty(), "nor what it heard before");
+    }
+
+    fn give_rays(store: &Store, account: i64, rays: i64) {
+        store
+            .db
+            .execute(
+                "INSERT INTO rays_balances (account, carry, total) VALUES (?1, ?2, ?2)
+                 ON CONFLICT(account) DO UPDATE SET carry = carry + ?2, total = total + ?2",
+                params![account, rays * RAY],
+            )
+            .unwrap();
+    }
+
+    #[test]
+    fn settled_rays_adopt_and_buy_food_at_once_one_ray_an_orn() {
+        let store = Store::in_memory().unwrap();
+        let maya = signed_up(&store, "maya");
+        store.note_referral_wallet(maya, &wallet_of("maya"), 1).unwrap();
+        assert_eq!((ADOPT_RAYS, MEAL_RAYS), (10, 1));
+        // Rays still on hold don't count.
+        store
+            .db
+            .execute(
+                "INSERT INTO rays_events (account, giver, kind, target, amount, day, week, at) VALUES (?1, ?1, 'post', 1, 2500, 1, 1, ?2)",
+                params![maya, AT as i64],
+            )
+            .unwrap();
+        give_rays(&store, maya, 4);
+        let view = view(&store, maya, AT).unwrap();
+        assert_eq!((view["rays"]["balance"].as_f64(), view["rays"]["on_hold"].as_f64()), (Some(4.0), Some(25.0)));
+        assert_eq!((view["prices"]["rays"]["adopt"].as_i64(), view["prices"]["packs"][1]["rays"].as_i64()), (Some(10), Some(7)));
+        let short = store.pet_rays(maya, "adopt", 0, TZ, AT).unwrap_err().to_string();
+        assert!(short.contains("6 more settled Rays for this"), "{short}");
+        assert!(store.pet(maya).unwrap().is_none());
+        assert!(store.pet_rays(maya, "food", 1, TZ, AT).unwrap_err().to_string().contains("Adopt"));
+
+        give_rays(&store, maya, 16);
+        store.pet_rays(maya, "adopt", 0, TZ, AT).unwrap();
+        let pet = store.pet(maya).unwrap().unwrap();
+        assert_eq!((pet.meals, pet.fed_days), (2, 1), "the same egg as paying in ORN");
+        assert_eq!(store.shop_balance(maya).unwrap(), 10 * RAY);
+        assert!(store.pet_rays(maya, "adopt", 0, TZ, AT).unwrap_err().to_string().contains("already have"));
+        assert!(store.pet_rays(maya, "food", 5, TZ, AT).unwrap_err().to_string().contains("food pack"));
+        store.pet_rays(maya, "food", 7, TZ, AT + 60).unwrap();
+        assert_eq!(store.pet(maya).unwrap().unwrap().meals, 9);
+        assert_eq!(store.shop_balance(maya).unwrap(), 3 * RAY);
+        assert!(store.pet_rays(maya, "food", 7, TZ, AT).unwrap_err().to_string().contains("4 more settled Rays"));
+        assert_eq!(store.pet_rays_activity(maya).unwrap().len(), 2);
+        let status = store.rays_status(maya, AT + 60, true).unwrap();
+        let spent: Vec<_> = status["pets"].as_array().unwrap().iter().map(|p| (p["kind"].as_str().unwrap(), p["meals"].as_i64().unwrap(), p["rays"].as_f64().unwrap())).collect();
+        assert_eq!(spent, [("food", 7, 7.0), ("adopt", FIRST_MEALS, 10.0)]);
+        assert_eq!(status["balance"].as_f64(), Some(3.0));
+    }
+
+    #[test]
+    fn only_those_who_can_earn_rays_spend_them_on_an_orien() {
+        let store = Store::in_memory().unwrap();
+        let sam = store.create_account("sam", "sam").unwrap().id;
+        give_rays(&store, sam, 50);
+        let unverified = store.pet_rays(sam, "adopt", 0, TZ, AT).unwrap_err().to_string();
+        assert!(unverified.contains("can't use Rays right now: verify a wallet"), "{unverified}");
+        assert!(view(&store, sam, AT).unwrap()["rays"]["reason"].is_string());
+        assert!(store.pet(sam).unwrap().is_none());
+        assert_eq!(store.shop_balance(sam).unwrap(), 50 * RAY, "nothing taken");
     }
 
     #[test]

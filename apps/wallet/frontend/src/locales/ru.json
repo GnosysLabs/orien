@@ -853,5 +853,18 @@
   "Addresses locked on this device": "Адреса заблокированы на этом устройстве",
   "Unlock once to show balances, activity and receiving addresses for every network. No funds move.": "Разблокируйте один раз, чтобы видеть балансы, активность и адреса для получения во всех сетях. Средства не перемещаются.",
   "Unlock addresses": "Разблокировать адреса",
-  "Unlocking…": "Разблокировка…"
+  "Unlocking…": "Разблокировка…",
+  "1 Ray": "1 Ray",
+  "Pay {0} Rays": "Оплатить {0} Rays",
+  "Pay 1 Ray": "Оплатить 1 Ray",
+  "{0} Rays a day": "{0} Rays в день",
+  "1 Ray a day": "1 Ray в день",
+  "{0} Rays or ORN": "{0} Rays или ORN",
+  "1 Ray or ORN": "1 Ray или ORN",
+  "{0} Rays or ORN a day": "{0} Rays или ORN в день",
+  "1 Ray or ORN a day": "1 Ray или ORN в день",
+  "{0} Rays left after.": "После оплаты останется {0} Rays.",
+  "To use Rays: {0}.": "Чтобы платить Rays: {0}.",
+  "Your account can’t use Rays right now.": "Ваш аккаунт сейчас не может использовать Rays.",
+  "Adopted an Orien": "Вы приютили Orien"
 }

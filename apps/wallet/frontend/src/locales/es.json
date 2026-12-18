@@ -853,5 +853,18 @@
   "Addresses locked on this device": "Direcciones bloqueadas en este dispositivo",
   "Unlock once to show balances, activity and receiving addresses for every network. No funds move.": "Desbloquea una vez para ver saldos, actividad y direcciones de recepción de todas las redes. No se mueven fondos.",
   "Unlock addresses": "Desbloquear direcciones",
-  "Unlocking…": "Desbloqueando…"
+  "Unlocking…": "Desbloqueando…",
+  "1 Ray": "1 Ray",
+  "Pay {0} Rays": "Pagar {0} Rays",
+  "Pay 1 Ray": "Pagar 1 Ray",
+  "{0} Rays a day": "{0} Rays al día",
+  "1 Ray a day": "1 Ray al día",
+  "{0} Rays or ORN": "{0} Rays u ORN",
+  "1 Ray or ORN": "1 Ray u ORN",
+  "{0} Rays or ORN a day": "{0} Rays u ORN al día",
+  "1 Ray or ORN a day": "1 Ray u ORN al día",
+  "{0} Rays left after.": "Te quedarán {0} Rays.",
+  "To use Rays: {0}.": "Para usar Rays: {0}.",
+  "Your account can’t use Rays right now.": "Tu cuenta no puede usar Rays ahora mismo.",
+  "Adopted an Orien": "Adoptaste un Orien"
 }

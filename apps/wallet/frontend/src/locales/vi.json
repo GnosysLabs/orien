@@ -853,5 +853,18 @@
   "Addresses locked on this device": "Địa chỉ đang bị khóa trên thiết bị này",
   "Unlock once to show balances, activity and receiving addresses for every network. No funds move.": "Mở khóa một lần để xem số dư, hoạt động và địa chỉ nhận trên mọi mạng. Không có khoản tiền nào bị chuyển.",
   "Unlock addresses": "Mở khóa địa chỉ",
-  "Unlocking…": "Đang mở khóa…"
+  "Unlocking…": "Đang mở khóa…",
+  "1 Ray": "1 Ray",
+  "Pay {0} Rays": "Trả {0} Rays",
+  "Pay 1 Ray": "Trả 1 Ray",
+  "{0} Rays a day": "{0} Rays mỗi ngày",
+  "1 Ray a day": "1 Ray mỗi ngày",
+  "{0} Rays or ORN": "{0} Rays hoặc ORN",
+  "1 Ray or ORN": "1 Ray hoặc ORN",
+  "{0} Rays or ORN a day": "{0} Rays hoặc ORN mỗi ngày",
+  "1 Ray or ORN a day": "1 Ray hoặc ORN mỗi ngày",
+  "{0} Rays left after.": "Còn lại {0} Rays sau đó.",
+  "To use Rays: {0}.": "Để dùng Rays: {0}.",
+  "Your account can’t use Rays right now.": "Tài khoản của bạn hiện chưa dùng được Rays.",
+  "Adopted an Orien": "Đã nhận nuôi một Orien"
 }
