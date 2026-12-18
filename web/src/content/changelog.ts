@@ -50,6 +50,32 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-17',
     products: ['wallet'],
+    version: '2.0.17',
+    title: 'Orien Wallet 2.0.17 for Windows, Mac, Linux and Android',
+    changes: [
+      'Staking lists validators straight away, while the wallet is still checking your stake, instead of waiting for every check to finish. Reading your stake is faster too.',
+      'Validator health now shows separately whether outside checks reached a validator, whether miners report failed connections to it, and how often it signs checkpoints. It is translated in all 15 languages.',
+      'Messages open faster on computers. On phones, chats show their messages before profile pictures load, and long conversations load a page at a time.',
+      'If a coin balance fails to load, the wallet tries again by itself, and the balance card has a Retry button.',
+      'On phones, Swap is now in the token picker. In Swap, the token symbol and Max stay on one line.',
+      'Labels and chips use softer colours that match your theme.',
+    ],
+  },
+  {
+    date: '2026-12-17',
+    products: ['wallet'],
+    version: '2.0.16',
+    title: 'Orien Wallet 2.0.16 for Android and Linux',
+    changes: [
+      'On Android, the wallet opens again. 2.0.15 closed as soon as it started. Install the new version over your current one, without uninstalling first, and your wallet stays as it is.',
+      'On Linux, the wallet opens normally again. The 2.0.15 AppImage was damaged and opened to a black screen. If yours still does, quit it, download Orien Wallet again from orien.network and put the new AppImage in place of the old one. Your wallet data stays where it is, and you don’t need your recovery words.',
+      'Each release is now checked for both problems before it goes out.',
+      'Windows and Mac were not affected and stayed on 2.0.15.',
+    ],
+  },
+  {
+    date: '2026-12-17',
+    products: ['wallet'],
     version: '2.0.15',
     title: 'Orien Wallet 2.0.15 for Windows, Mac, Linux and Android',
     changes: [
