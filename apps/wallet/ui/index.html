@@ -24610,6 +24610,10 @@
     const failed = listed?.checks?.some(c => c.id === "priced" && !c.ok && c.says === "Whether its operator has set a commission could not be read just now.");
     return own ?? (failed ? null : listed?.commission_set ?? null);
   };
+  // Some miners fail to connect now and then wherever they mine from: healthy
+  // validators sit near 1% of reports. Warn from 1 report in 20, once the
+  // hour has enough reports to judge (as minersWarn in frontend staking.ts).
+  const skMinersWarn = (m) => !!m && (m.out_of_reach || (m.reports >= 100 && m.against * 20 >= m.reports));
   function skHealth(v, all = false) {
     if (!v) return "";
     const a = v.public_access, m = v.miner_reports;
@@ -24623,7 +24627,7 @@
       if (all || a.answered < a.tested) count("External checks answered", a.answered, a.tested, a.answered < a.tested);
       if (a.current < a.answered) count("Up-to-date replies", a.current, a.answered, true);
     } else if (all) rows.push("<li><div>No recent external checks</div></li>");
-    if (m && (all || m.against > 0)) count("Miner reports of failed connections", m.against, m.reports, m.against > 0);
+    if (m && (all || skMinersWarn(m))) count("Miner reports of failed connections", m.against, m.reports, skMinersWarn(m));
     if (all && v.served && v.agreed != null) count("Checkpoint participation", v.agreed, v.served, false);
     return rows.join("");
   }

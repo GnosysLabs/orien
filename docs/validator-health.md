@@ -26,7 +26,7 @@ For a staked validator on the live network, the command fetches the public direc
 
 ## Reading the wallet
 
-- **Miner reports of failed connections** counts reports in other accounts’ shares in this epoch. One miner can submit many shares. The percentage is not a percentage of people. Reports are advisory in the display even below the existing threshold.
+- **Miner reports of failed connections** counts reports in other accounts’ shares in this epoch. One miner can submit many shares. The percentage is not a percentage of people. Healthy validators sit near 1%, since some miners fail to connect now and then wherever they mine from, so the wallet warns only from 1 report in 20 (5%) once the epoch has at least 100 reports, or when the validators count it out of reach (more than half). Below that, the operator still sees the count without a warning, and stakers see nothing.
 - **External checks answered** counts matching-network replies to fresh connections. **Up-to-date replies** counts how many of those replies match the current epoch. No samples means unknown. The directory's own check is separate.
 - A single failed outside check is shown as a warning. Two independent checks without current replies, a different epoch reported to Market, or a suspended voting weight fail the staking directory checks. None of these new observations change consensus, validator rewards or existing delegations.
 
