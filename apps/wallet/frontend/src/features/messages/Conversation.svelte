@@ -261,9 +261,10 @@
   });
 
   // Send effects. When a message with one lands while this chat is open, it
-  // plays over the chat from that message; opening the chat plays the newest
-  // from the last day. Each plays once on this device (firstPlay), and never
-  // more than one at a time. Its tag under the message plays it again.
+  // plays over the chat from that message. Opening a chat plays nothing:
+  // effects are for whoever was in the chat when they arrived. Each plays
+  // once on this device (firstPlay), and never more than one at a time. Its
+  // tag under the message plays it again.
   const chatId = untrack(() => chatKey(active.chat));
   /** How long your own supernova waits for its message to show. */
   const SENT_WAIT = 15_000;
@@ -296,11 +297,10 @@
     untrack(() => {
       const last = messages.at(-1)?.id ?? 0;
       if (!opened) {
+        // What's already there when the chat opens stays still: effects play
+        // only for people in the chat when they arrive.
         opened = true;
         newest = last;
-        let latest = messages.length - 1;
-        while (latest >= 0 && !effectOf(messages[latest]!)) latest--;
-        if (latest >= 0) landed([messages[latest]!]);
       } else if (last > newest) {
         const arrived = messages.filter(message => message.id > newest);
         newest = last;
