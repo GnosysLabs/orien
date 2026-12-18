@@ -98,7 +98,7 @@ export function sampleSolana(accounts: Snapshot[], selected: () => Snapshot) {
 
   // ---- The Jupiter swap: SOL against USDC or USDT ----
   let swapId = 0;
-  let quoted: { id: number; owner: string; asset: SwapUnit; to: SwapUnit; pay: bigint; receive: bigint; deposit: bigint } | undefined;
+  let quoted: { id: number; owner: string; asset: SwapUnit; to: SwapUnit; pay: bigint; receive: bigint; deposit: bigint; gasless: boolean } | undefined;
   let swapped: TransferReceipt | null = null;
   const other = (asset: SwapUnit, to?: SwapUnit): SwapUnit => asset === 'SOL' ? (to === 'USDT' ? 'USDT' : 'USDC') : 'SOL';
   transfers.swap = {
@@ -116,17 +116,21 @@ export function sampleSolana(accounts: Snapshot[], selected: () => Snapshot) {
       const pay = amountOf(amount, asset);
       const opening = target === 'USDT' && !usdtAccounts.has(owner) ? deposit : 0n;
       if (asset !== 'SOL' && pay > held(data, asset)) throw `Not enough ${asset} for this swap.`;
-      if (held(data, 'SOL') < (asset === 'SOL' ? pay : 0n) + fee + opening) throw "Not enough SOL to swap and pay Solana's fees.";
-      // About 0.02% to the pools, as Jupiter's quotes showed.
       const value = Number(pay) / 10 ** decimals[asset];
-      const out = (asset === 'SOL' ? value * solUsd : value / solUsd) * 0.9998;
+      // A wallet without the SOL for Solana's fee swaps gasless: Jupiter pays
+      // the fee for swaps of about $10 or more, for about 0.09%.
+      const gasless = asset !== 'SOL' && held(data, 'SOL') < 3_044_280n;
+      if (gasless && value < 10) throw "Jupiter can't pay Solana's fee for this swap. Add about 0.004 SOL to this wallet, or swap a larger amount.";
+      if (!gasless && held(data, 'SOL') < (asset === 'SOL' ? pay : 0n) + fee + opening) throw "Not enough SOL to swap and pay Solana's fees.";
+      // About 0.02% to the pools, as Jupiter's quotes showed.
+      const out = (asset === 'SOL' ? value * solUsd : value / solUsd) * (gasless ? 0.9989 : 0.9998);
       const receive = BigInt(Math.floor(out * 10 ** decimals[target]));
-      quoted = { id: ++swapId, owner, asset, to: target, pay, receive, deposit: opening };
+      quoted = { id: ++swapId, owner, asset, to: target, pay, receive, deposit: opening, gasless };
       const coin: SwapCoin = asset === 'SOL' ? target as SwapCoin : asset as SwapCoin;
       const quote: SwapQuote = {
         id: swapId, pay: show(pay, asset) + ' ' + asset, receive: show(receive, target) + ' ' + target,
-        minimum: show(receive * 995n / 1000n, target) + ' ' + target, fee: show(fee, 'SOL') + ' SOL',
-        deposit: show(opening, 'SOL') + ' SOL', token: coin,
+        minimum: show(receive * 995n / 1000n, target) + ' ' + target, fee: gasless ? '0 SOL' : show(fee, 'SOL') + ' SOL',
+        deposit: show(opening, 'SOL') + ' SOL', token: coin, gasless, jupiter_fee: gasless ? '0.09%' : null,
       };
       return quote;
     },
@@ -134,11 +138,11 @@ export function sampleSolana(accounts: Snapshot[], selected: () => Snapshot) {
       await wait(900);
       if (!quoted || quoted.id !== id || quoted.owner !== owner) throw 'Your quote expired. Review the current rate to continue.';
       const data = account(owner);
-      const { asset, to, pay, receive, deposit: opening } = quoted;
+      const { asset, to, pay, receive, deposit: opening, gasless } = quoted;
       quoted = undefined;
       set(data, asset, held(data, asset) - pay);
       set(data, to, held(data, to) + receive);
-      set(data, 'SOL', held(data, 'SOL') - fee - opening);
+      if (!gasless) set(data, 'SOL', held(data, 'SOL') - fee - opening);
       if (to === 'USDT') usdtAccounts.add(owner);
       swapped = { time: Math.floor(Date.now() / 1000), amount: show(pay, asset) + ' ' + asset,
         recipient: 'Jupiter', signature: 'sample4kQ2mV8pXr1cSwap' + id + 'Lb9xZ3fH', state: 'confirmed' };

@@ -94,6 +94,10 @@ export interface SwapQuote {
   deposit: string;
   /** The stablecoin on the other side of SOL, whose account the deposit opens. */
   token: SwapCoin;
+  /** Jupiter pays Solana's fee, for a wallet without the SOL to pay it. */
+  gasless?: boolean;
+  /** Jupiter's fee as a percent, such as "0.02%"; null when it takes none. */
+  jupiter_fee?: string | null;
 }
 
 // `asset` is what you pay. Paying SOL, `to` names the stablecoin; paying a

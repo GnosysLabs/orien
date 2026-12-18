@@ -1220,5 +1220,7 @@
   "No {0} to swap.": "Không có {0} để hoán đổi.",
   "Stablecoin": "Stablecoin",
   "{0} in this wallet": "{0} trong ví này",
-  "Swap to SOL →": "Hoán đổi sang SOL →"
+  "Swap to SOL →": "Hoán đổi sang SOL →",
+  "Paid by Jupiter": "Jupiter trả",
+  "Jupiter can't pay Solana's fee for this swap. Add about 0.004 SOL to this wallet, or swap a larger amount.": "Jupiter không thể trả phí Solana cho lần hoán đổi này. Hãy nạp khoảng 0.004 SOL vào ví này, hoặc hoán đổi số tiền lớn hơn."
 }

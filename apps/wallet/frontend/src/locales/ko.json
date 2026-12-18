@@ -1220,5 +1220,7 @@
   "No {0} to swap.": "스왑할 {0}가 없습니다.",
   "Stablecoin": "스테이블코인",
   "{0} in this wallet": "이 지갑에 {0} 보유",
-  "Swap to SOL →": "SOL로 스왑 →"
+  "Swap to SOL →": "SOL로 스왑 →",
+  "Paid by Jupiter": "Jupiter 부담",
+  "Jupiter can't pay Solana's fee for this swap. Add about 0.004 SOL to this wallet, or swap a larger amount.": "Jupiter가 이 스왑의 Solana 수수료를 낼 수 없습니다. 이 지갑에 약 0.004 SOL을 넣거나 더 큰 금액을 스왑하세요."
 }

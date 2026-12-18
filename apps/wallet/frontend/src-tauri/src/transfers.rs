@@ -143,16 +143,26 @@ fn run(
             }
             plan.valid(&network).map_err(|_| EXPIRED)?;
             let q = &plan.quote;
-            let prompt = format!(
-                "swap {} for about {} (minimum {}) via Jupiter from {} with a fee of {} and a {} account deposit of {}",
-                q.pay,
-                q.receive,
-                q.minimum,
-                solana::text(&plan.payer),
-                q.fee,
-                q.token,
-                q.deposit
-            );
+            let prompt = match q.jupiter_fee.as_deref() {
+                // Gasless: Jupiter pays Solana's fee and keeps a share instead.
+                Some(jupiter_fee) if q.gasless => format!(
+                    "swap {} for about {} (minimum {}) via Jupiter from {}, with Solana's fee paid by Jupiter for a Jupiter fee of {jupiter_fee} of the swap",
+                    q.pay,
+                    q.receive,
+                    q.minimum,
+                    solana::text(&plan.payer),
+                ),
+                _ => format!(
+                    "swap {} for about {} (minimum {}) via Jupiter from {} with a fee of {} and a {} account deposit of {}",
+                    q.pay,
+                    q.receive,
+                    q.minimum,
+                    solana::text(&plan.payer),
+                    q.fee,
+                    q.token,
+                    q.deposit
+                ),
+            };
             crate::session(&app).check_payment(generation, &owner)?;
             #[cfg(not(target_os = "macos"))]
             authenticate(&prompt).map_err(|_| "Swap approval cancelled.")?;

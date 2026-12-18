@@ -1220,5 +1220,7 @@
   "No {0} to swap.": "Sem {0} para trocar.",
   "Stablecoin": "Stablecoin",
   "{0} in this wallet": "{0} nesta carteira",
-  "Swap to SOL →": "Trocar por SOL →"
+  "Swap to SOL →": "Trocar por SOL →",
+  "Paid by Jupiter": "Pago pela Jupiter",
+  "Jupiter can't pay Solana's fee for this swap. Add about 0.004 SOL to this wallet, or swap a larger amount.": "A Jupiter não pode pagar a taxa da Solana nesta troca. Adicione cerca de 0.004 SOL a esta carteira ou troque um valor maior."
 }

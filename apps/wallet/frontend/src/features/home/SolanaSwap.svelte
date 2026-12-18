@@ -190,8 +190,10 @@
       <div class="row"><span>{t('You pay')}</span><strong>{quote.pay}</strong></div>
       <div class="row"><span>{t('Estimated receive')}</span><strong>{quote.receive}</strong></div>
       <div class="row"><span>{t('Minimum received')}</span><strong>{quote.minimum}</strong></div>
-      <div class="row"><span>{t('Network fee')}</span><strong>{quote.fee}</strong></div>
-      <div class="row"><span>{t('Jupiter fee')}</span><strong class="free">{t('None')}</strong></div>
+      <div class="row"><span>{t('Network fee')}</span>
+        {#if quote.gasless}<strong class="free">{t('Paid by Jupiter')}</strong>{:else}<strong>{quote.fee}</strong>{/if}</div>
+      <div class="row"><span>{t('Jupiter fee')}</span>
+        {#if quote.jupiter_fee}<strong>{quote.jupiter_fee}</strong>{:else}<strong class="free">{t('None')}</strong>{/if}</div>
       <div class="row"><span>{t('Orien fee')}</span><strong class="free">{t('None')}</strong></div>
       {#if quote.deposit !== '0 SOL'}
         <div class="row"><span>{format('{0} account deposit', quote.token ?? coin)}</span><strong>{quote.deposit}</strong></div>

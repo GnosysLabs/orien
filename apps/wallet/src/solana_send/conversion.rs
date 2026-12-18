@@ -1,6 +1,6 @@
 //! SOL ↔ USDC and SOL ↔ USDT plans are held natively until approval on both
 //! wallet hosts.
-use super::{NEXT_REVIEW, SendAsset, refresh_receipt};
+use super::{NEXT_REVIEW, SendAsset, State, refresh_receipt};
 use orien_swap::solana::{
     self, Keypair, Solana, devnet_pool,
     jupiter::{self, Coin},
@@ -11,10 +11,25 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// A swap through the test network's pool, or through Jupiter on Solana.
+/// The highest network and priority fee Jupiter's free route may take
+/// from the wallet. Paying USDC or USDT for SOL there, the wallet also
+/// needs the deposit for the short-lived account that holds the SOL bought
+/// (back in the same transaction).
+const SWAP_FEES: u64 = 5_000 + 1_000_000;
+
+/// Blocks past the finalized tip a gasless swap may still land in when
+/// Jupiter gave no expiry: a blockhash lasts 150 blocks, and Jupiter's may
+/// be newer than the finalized tip by some 32 more.
+const UNTOLD_EXPIRY: u64 = 200;
+
+const NO_SPONSOR: &str = "Jupiter can't pay Solana's fee for this swap. Add about 0.004 SOL to this wallet, or swap a larger amount.";
+
+/// A swap through the test network's pool, or through Jupiter on Solana:
+/// paid for by the wallet, or gasless (Jupiter pays Solana's fee).
 enum Planned {
     Pool(devnet_pool::Swap),
     Jupiter(jupiter::Swap),
+    Gasless(jupiter::Gasless),
 }
 
 impl Planned {
@@ -22,26 +37,34 @@ impl Planned {
         match self {
             Planned::Pool(s) => &s.blockhash,
             Planned::Jupiter(s) => &s.blockhash,
-        }
-    }
-    fn last_valid_height(&self) -> u64 {
-        match self {
-            Planned::Pool(s) => s.last_valid_height,
-            Planned::Jupiter(s) => s.last_valid_height,
+            Planned::Gasless(s) => &s.blockhash,
         }
     }
     fn signed(&self, key: &Keypair) -> anyhow::Result<Vec<u8>> {
         match self {
             Planned::Pool(s) => s.signed(key),
             Planned::Jupiter(s) => s.signed(key),
+            Planned::Gasless(s) => s.signed(key),
         }
     }
     fn through(&self) -> String {
         match self {
             Planned::Pool(_) => devnet_pool::POOL.into(),
-            Planned::Jupiter(_) => "Jupiter".into(),
+            Planned::Jupiter(_) | Planned::Gasless(_) => "Jupiter".into(),
         }
     }
+}
+
+/// Whether a wallet holding `balance` lamports can't pay for Jupiter's free
+/// route itself, given the deposit for a token account (`token_rent`).
+fn needs_jupiter_to_pay(balance: u64, token_rent: u64) -> bool {
+    balance < SWAP_FEES + token_rent
+}
+
+/// Hundredths of a percent as a percent, such as "0.02%".
+fn percent(bps: u64) -> String {
+    let shown = format!("{}.{:02}", bps / 100, bps % 100);
+    format!("{}%", shown.trim_end_matches('0').trim_end_matches('.'))
 }
 
 pub struct Review {
@@ -54,7 +77,9 @@ pub struct Review {
 
 impl Review {
     pub fn valid(&self, network: &Solana) -> Result<(), String> {
+        let lapsed = matches!(&self.swap, Planned::Gasless(order) if order.expired());
         if self.created.elapsed() >= Duration::from_secs(60)
+            || lapsed
             || !network
                 .blockhash_valid(self.swap.blockhash())
                 .map_err(|e| e.to_string())?
@@ -77,6 +102,11 @@ impl Review {
         record: &Path,
         wire: &[u8],
     ) -> Result<super::DevnetReceipt, String> {
+        let last_valid_height = match &self.swap {
+            Planned::Pool(s) => s.last_valid_height,
+            Planned::Jupiter(s) => s.last_valid_height,
+            Planned::Gasless(order) => return self.hand_to_jupiter(network, record, order, wire),
+        };
         super::broadcast(
             network,
             record,
@@ -84,8 +114,85 @@ impl Review {
             self.swap.through(),
             self.quote.pay.clone(),
             None,
-            self.swap.last_valid_height(),
+            last_valid_height,
         )
+    }
+
+    /// Jupiter sends a gasless swap, and only then is its ID known (the
+    /// fee payer's signature). Until Jupiter answers, the receipt is kept
+    /// under the wallet's own signature, pending, so no second swap can
+    /// start; if Jupiter never answers, it expires with the blockhash.
+    fn hand_to_jupiter(
+        &self,
+        network: &Solana,
+        record: &Path,
+        order: &jupiter::Gasless,
+        wire: &[u8],
+    ) -> Result<super::DevnetReceipt, String> {
+        let own = order.signature(wire).map_err(|e| e.to_string())?;
+        let last_valid_height = match order.last_valid_height {
+            Some(height) => height,
+            None => {
+                network
+                    .finalized_block_height()
+                    .map_err(|e| e.to_string())?
+                    + UNTOLD_EXPIRY
+            }
+        };
+        let mut receipt = super::save_pending(
+            record,
+            own,
+            self.swap.through(),
+            self.quote.pay.clone(),
+            None,
+            last_valid_height,
+        )?;
+        let coin = &self.quote.token;
+        let unanswered = || {
+            format!(
+                "Jupiter didn't say whether the swap went through. Check your SOL and {coin} balances before trying again."
+            )
+        };
+        let failed = |why: &str| {
+            format!(
+                "Jupiter couldn't complete the swap: {why}. Review the swap again to try once more."
+            )
+        };
+        let Ok(executed) = jupiter::execute(order, wire) else {
+            return Err(unanswered());
+        };
+        match executed.signature {
+            Some(signature) if executed.landed => {
+                super::settle_receipt(record, &mut receipt, signature, State::Confirmed)?;
+                Ok(receipt)
+            }
+            // Jupiter says it failed: Solana says for certain, since a
+            // swap Jupiter gave up on may still land until it expires.
+            Some(signature) => {
+                let status = network.transaction_status(&signature);
+                let state = match &status {
+                    Ok(Some(found)) if found.error.is_some() => State::Failed,
+                    Ok(Some(found)) if found.level >= solana::Landed::Confirmed => State::Confirmed,
+                    _ => State::Pending,
+                };
+                super::settle_receipt(record, &mut receipt, signature, state)?;
+                match state {
+                    State::Failed => Err(failed(&executed.message)),
+                    State::Pending => Err(format!(
+                        "Jupiter couldn't confirm the swap ({}). It may still go through: wait for it to finish before trying again.",
+                        executed.message
+                    )),
+                    _ => Ok(receipt),
+                }
+            }
+            // Never sent: Jupiter turned it away.
+            None if !executed.landed => {
+                let own = receipt.signature.clone();
+                super::settle_receipt(record, &mut receipt, own, State::Failed)?;
+                Err(failed(&executed.message))
+            }
+            None => Err(unanswered()),
+        }
     }
 }
 
@@ -100,6 +207,12 @@ pub struct Quote {
     /// The coin swapped with SOL, "USDC" or "USDT": whose account the
     /// deposit opens.
     pub token: String,
+    /// Jupiter pays Solana's fee (the wallet has too little SOL to), so
+    /// `fee` and `deposit` are nothing and Jupiter keeps `jupiter_fee`.
+    pub gasless: bool,
+    /// Jupiter's own fee on a gasless swap, as a percent of it, such as
+    /// "0.02%"; none on the free route.
+    pub jupiter_fee: Option<String>,
 }
 
 fn name(asset: SendAsset) -> &'static str {
@@ -193,10 +306,22 @@ pub fn prepare(
     let stablecoin = if sol_in { to } else { asset };
     let units = swap_units(asset, amount)?;
     let id = NEXT_REVIEW.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    // A wallet without the SOL for Solana's fee pays with USDC or USDT
+    // alone: Jupiter pays the fee, and keeps a share of the swap for it.
+    let gasless = !devnet && !sol_in && {
+        let balance = network.shown_balance(&payer).map_err(|e| e.to_string())?;
+        needs_jupiter_to_pay(balance, network.rent(165).map_err(|e| e.to_string())?)
+    };
     let (swap, output, minimum, fee, deposit) = if devnet {
         let s = devnet_pool::quote(network, payer, sol_in, units).map_err(|e| format!("{e:#}"))?;
         let figures = (s.output, s.minimum, s.fee, s.account_deposit);
         (Planned::Pool(s), figures.0, figures.1, figures.2, figures.3)
+    } else if gasless {
+        let order = jupiter::gasless(network, payer, coin(stablecoin), units)
+            .map_err(|e| format!("{e:#}"))?
+            .ok_or(NO_SPONSOR)?;
+        let figures = (order.output, order.minimum);
+        (Planned::Gasless(order), figures.0, figures.1, 0, 0)
     } else {
         let s = jupiter::quote(network, payer, sol_in, coin(stablecoin), units)
             .map_err(|e| format!("{e:#}"))?;
@@ -217,6 +342,11 @@ pub fn prepare(
         fee: display(fee, SendAsset::Sol),
         deposit: display(deposit, SendAsset::Sol),
         token: name(stablecoin).into(),
+        gasless,
+        jupiter_fee: match &swap {
+            Planned::Gasless(order) => Some(percent(order.fee_bps)),
+            _ => None,
+        },
     };
 
     Ok(Review {
@@ -261,7 +391,7 @@ pub fn maximum(
             token_rent
         };
     let keep = network.rent(0).map_err(|e| e.to_string())?;
-    let reserve = 5_000 + 1_000_000 + token_rent + new_account + keep;
+    let reserve = SWAP_FEES + token_rent + new_account + keep;
     Ok(crate::money::show(i128::from(
         balance.saturating_sub(reserve),
     )))
@@ -285,6 +415,20 @@ mod tests {
             swap_units(SendAsset::Usdt, "0.0000001").unwrap_err(),
             "USDT supports up to six decimal places."
         );
+    }
+
+    #[test]
+    fn jupiter_pays_the_fee_only_for_wallets_that_cannot() {
+        let rent = 2_039_280;
+        assert!(needs_jupiter_to_pay(0, rent));
+        assert!(needs_jupiter_to_pay(SWAP_FEES + rent - 1, rent));
+        assert!(!needs_jupiter_to_pay(SWAP_FEES + rent, rent));
+        assert!(!needs_jupiter_to_pay(10_000_000, rent));
+        assert_eq!(
+            [0, 2, 10, 25, 100, 150].map(percent),
+            ["0%", "0.02%", "0.1%", "0.25%", "1%", "1.5%"]
+        );
+        assert_eq!(display(0, SendAsset::Sol), "0 SOL");
     }
 
     #[test]
