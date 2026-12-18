@@ -22,7 +22,7 @@
   import CrewChat from './CrewChat.svelte';
   import { emblemNames, goalText, inviteCode, until } from './crew.ts';
   import { display } from '../../preferences.svelte.ts';
-  import { problem as problemText, type CommunityClient, type CrewList, type CrewPage, type CrewSummary } from '../../services/community.ts';
+  import { problem as problemText, units, type CommunityClient, type CrewList, type CrewPage, type CrewSummary } from '../../services/community.ts';
   import type { Messenger } from '../../services/messages.ts';
 
   let { menu, banner, client, viewer, chat, openChat, signIn }: {
@@ -50,7 +50,6 @@
   let width = $state(window.innerWidth);
   let timer: ReturnType<typeof setInterval>;
   const days = $derived(new Intl.DateTimeFormat(settings.language, { day: 'numeric', month: 'short' }));
-  const numbers = $derived(new Intl.NumberFormat(settings.language, { maximumFractionDigits: 1 }));
   const crew = $derived(page?.crew ?? null);
   const shown = $derived((list?.crews ?? []).filter(c => !seatsOnly || !c.full));
   const topHours = $derived(Math.max(1, ...(page?.members ?? []).map(m => m.hours)));
@@ -139,7 +138,7 @@
           <Emblem emblem={crew.emblem} colour={crew.colour} size={66} animated={crew.animated}/>
           <div class="title">
             <h2>{crew.name}<span class="level">{format('Level {0}', crew.level)}</span>{#if crew.tag}<span class="tag">{crew.tag}</span>{/if}</h2>
-            <p>{crew.public ? t('Public crew') : t('Private crew')} · {format('#{0} of {1} crews this week', crew.rank ?? 1, crew.crews ?? 1)}{#if crew.founder} · {format('started by {0} on {1}', crew.founder, days.format(new Date(crew.created * 1000)))}{/if}</p>
+            <p>{crew.public ? t('Public crew') : t('Private crew')} · {format('#{0} of {1} crews this week', crew.rank ?? 1, crew.crews ?? 1)}{#if crew.founder}{' · '}{format('started by {0} on {1}', crew.founder, days.format(new Date(crew.created * 1000)))}{/if}</p>
             {#if crew.motto}<p class="motto">{crew.motto}</p>{/if}
           </div>
           <div class="faces">
@@ -148,10 +147,10 @@
           </div>
         </section>
         <section class="stats">
-          <div><small>{t('Mined this week')}</small><b>{crew.mined}<span>ORN</span></b></div>
+          <div><small>{t('Mined this week')}</small><b>{units(crew.mined)}<span>ORN</span></b></div>
           <div><small>{t('Hours mined')}</small><b>{crew.hours}<span>h</span></b></div>
           <div><small>{t('Mining now')}</small><b>{crew.mining}<span>{format('of {0}', crew.members)}</span></b></div>
-          <div><small>{t('New miners, all time')}</small><b>{crew.recruits}<span>{crew.next_level ? format('{0} more for Level {1}', crew.next_level.recruits - crew.recruits, crew.next_level.level) : t('Top level')}</span></b></div>
+          <div><small>{t('New miners, all time')}</small><b>{crew.recruits}</b><em>{crew.next_level ? format('{0} more for Level {1}', crew.next_level.recruits - crew.recruits, crew.next_level.level) : t('Top level')}</em></div>
         </section>
         <section class="goals">
           <div class="head">
@@ -187,7 +186,7 @@
                   <small>{m.founder ? t('Founder') : m.captain ? t('Captain') : m.brought ? format('Invited {0} new miners', m.brought) : m.invited_by ? format('Invited by {0}', m.invited_by) : ''}</small></span>
               </span>
               <span class="hours"><span class="bar"><i style:width={(m.hours / topHours) * 100 + '%'}></i></span><b>{format('{0} h', m.hours)}</b></span>
-              <span class="num">{numbers.format(Number(m.mined))}</span>
+              <span class="num">{units(m.mined)}</span>
               <span class="now" class:on={m.mining}>{m.mining ? t('Mining') : t('Idle')}</span>
             </div>
           {/each}
@@ -338,6 +337,8 @@
   .stats div:last-child { border-right: 0; }
   .stats small, .members small { color: var(--dim); font-size: 12.5px; }
   .stats b { display: block; margin-top: 6px; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .stats em { display: block; margin-top: 4px; font-style: normal; font-size: 12.5px; color: var(--dim); }
+  .goals .head h3 { padding: 0; }
   .stats b span { font-size: 13px; color: var(--dim); font-weight: 500; margin-left: 5px; }
   .goals .head, h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 20px var(--pad) 14px; }
   h3 { justify-content: flex-start; font-size: 14px; font-weight: 600; }
@@ -380,8 +381,8 @@
   .tools > button { padding: 6px 11px; border-radius: 7px; font-size: 13px; color: var(--dim); }
   .tools > button.on { background: var(--surface); color: var(--ink); font-weight: 600; }
   .tools small { margin-left: auto; color: var(--dim); font-size: 12.5px; }
-  .search { display: flex; align-items: center; gap: 8px; width: clamp(160px, 18vw, 240px); padding: 0 10px; min-height: 34px; border: 1px solid var(--stroke); border-radius: 8px; color: var(--dim); }
-  .search input { flex: 1; min-width: 0; color: var(--ink); font-size: 13px; background: none; }
+  .search { display: flex; flex-direction: row; align-items: center; gap: 8px; width: clamp(160px, 18vw, 240px); padding: 0 10px; min-height: 34px; border: 1px solid var(--stroke); border-radius: 8px; color: var(--dim); }
+  .search input { flex: 1; min-width: 0; min-height: 0; padding: 0; border: 0; outline: none; color: var(--ink); font-size: 13px; background: none; }
   .row.list { grid-template-columns: minmax(0, 1.6fr) minmax(110px, 1fr) 80px 90px 50px 80px; }
   .row.list.labels span:first-child { padding-left: 50px; }
   .go { justify-self: end; }
