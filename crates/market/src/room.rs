@@ -1008,6 +1008,8 @@ impl Store {
                 "envelope": self.room_envelope(id, viewer)?,
                 "wheel": self.room_wheel(id)?,
                 "rays": self.room_rays(id)?,
+                // A crew's recruiting win, drawn as a card.
+                "crew": self.room_crew(id)?,
                 // What it has earned its author in Rays, shown to everyone.
                 "earned": self.message_rays(id, author)?,
             }));

@@ -17,6 +17,7 @@ pub mod admin;
 pub mod api;
 pub mod books;
 pub mod community;
+pub mod crews;
 pub mod developers;
 pub mod exchanges;
 pub mod explorer;

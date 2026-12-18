@@ -11,6 +11,9 @@
 //! another at most 3 Rays a day, and everyone earns at most 30 Rays a day
 //! plus any streak bonus.
 //!
+//! Crews (crews.rs) give Rays too, for weekly goals met and new miners
+//! brought in, outside the daily caps and with a weekly cap of their own.
+//!
 //! Rays are written down as they happen and stay pending for 3 days (the
 //! hold). Then each is settled: a Ray whose post, reply, reaction, repost
 //! or follow is gone by then is dropped, and the rest is added to the
@@ -83,6 +86,12 @@ pub enum Kind {
     ChatReaction,
     /// Seven days in a row with at least one Ray.
     Streak,
+    /// Your crew met a weekly goal (crews.rs). The target is the crew week
+    /// times ten plus the goal's number.
+    CrewGoal,
+    /// Someone you brought into your crew counted as a new miner, and gave
+    /// it (crews.rs). The target is the crew.
+    CrewInvite,
 }
 
 impl Kind {
@@ -97,6 +106,8 @@ impl Kind {
             Kind::ChatReply => "chat_reply",
             Kind::ChatReaction => "chat_reaction",
             Kind::Streak => "streak",
+            Kind::CrewGoal => "crew_goal",
+            Kind::CrewInvite => "crew_invite",
         }
     }
 
@@ -111,6 +122,8 @@ impl Kind {
             "chat_reply" => Kind::ChatReply,
             "chat_reaction" => Kind::ChatReaction,
             "streak" => Kind::Streak,
+            "crew_goal" => Kind::CrewGoal,
+            "crew_invite" => Kind::CrewInvite,
             _ => return None,
         })
     }
@@ -127,6 +140,8 @@ impl Kind {
             Kind::ChatReply => 50,
             Kind::ChatReaction => 25,
             Kind::Streak => 500,
+            // Set by crews.rs, which gives them with `rays_grant`.
+            Kind::CrewGoal | Kind::CrewInvite => 0,
         }
     }
 
@@ -136,7 +151,7 @@ impl Kind {
 
     /// Earned from your own doing, not given by someone else.
     fn own(self) -> bool {
-        matches!(self, Kind::Post | Kind::Reply | Kind::Streak)
+        matches!(self, Kind::Post | Kind::Reply | Kind::Streak | Kind::CrewGoal)
     }
 }
 
@@ -233,10 +248,12 @@ impl Store {
         Ok(self.db.query_row(sql, args, |r| r.get::<_, Option<i64>>(0))?.unwrap_or(0))
     }
 
-    /// What `account` earned on UTC day `day`, not counting the streak.
+    /// What `account` earned on UTC day `day`, not counting the streak or
+    /// crew Rays, which have their own weekly cap.
     fn rays_day(&self, account: i64, day: u64) -> Result<i64> {
         self.rays_sum(
-            "SELECT SUM(amount) FROM rays_events WHERE account = ?1 AND day = ?2 AND kind != 'streak' AND status != 'dropped'",
+            "SELECT SUM(amount) FROM rays_events WHERE account = ?1 AND day = ?2
+               AND kind NOT IN ('streak', 'crew_goal', 'crew_invite') AND status != 'dropped'",
             params![account, day],
         )
     }
@@ -295,6 +312,21 @@ impl Store {
             self.rays_streak(account, day, at)?;
         }
         Ok(amount)
+    }
+
+    /// Writes down Rays that another part of the Market works out itself,
+    /// outside the daily caps (crews have their own). Once for each kind,
+    /// account, giver and target; nothing for someone who can't earn.
+    /// Gives how many hundredths it wrote down.
+    pub(crate) fn rays_grant(&self, kind: Kind, account: i64, giver: i64, target: i64, amount: i64, at: u64) -> Result<i64> {
+        if amount <= 0 || self.rays_why_not(account)?.is_some() {
+            return Ok(0);
+        }
+        let added = self.db.execute(
+            "INSERT OR IGNORE INTO rays_events (account, giver, kind, target, amount, day, week, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![account, giver, kind.name(), target, amount, at / DAY, week_of(at), at],
+        )?;
+        Ok(if added == 1 { amount } else { 0 })
     }
 
     fn rays_streak(&self, account: i64, day: u64, at: u64) -> Result<()> {
