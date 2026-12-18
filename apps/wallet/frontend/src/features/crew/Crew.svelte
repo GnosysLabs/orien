@@ -114,6 +114,9 @@
     if (link.code && !crew) { await tick(); pasteField?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   }
   export function leaderboard() { inviting = false; editing = false; boardView = true; void loadList(); }
+  /** A back step inside Crew: from the leaderboard to the page it opened
+   *  over. False when there is nothing to go back to here. */
+  export function back() { if (!boardView) return false; home(); return true; }
 
   async function act(run: () => Promise<CrewPage>) {
     if (busy) return;
@@ -183,7 +186,7 @@
       <b>{t('Find a crew')}</b>
     {/if}
     <div class="drag" data-tauri-drag-region></div>
-    <button class="action" class:on={boardView} aria-pressed={boardView} onclick={() => boardView ? home() : leaderboard()}><Trophy size={15}/>{t('Leaderboard')}</button>
+    <button class="action board" class:on={boardView} aria-pressed={boardView} onclick={() => boardView ? home() : leaderboard()}><Trophy size={15}/>{t('Leaderboard')}</button>
     {#if crew && page && !boardView}
       {#if chat && crew.group && !chatBeside}
         <button class="action" class:on={chatOver} aria-pressed={chatOver} onclick={() => chatOver = !chatOver}><MessageCircle size={15}/>{t('Crew chat')}</button>
