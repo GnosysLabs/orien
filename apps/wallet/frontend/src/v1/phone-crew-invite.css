@@ -14,7 +14,11 @@
 .v1-crew-invite-host .v1-crew-invite .invite .words {
   display: block; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; list-style: none; counter-reset: none;
 }
-.v1-crew-invite-host .v1-crew-invite .invite .done { padding: 0; text-align: left; justify-content: flex-start; }
+/* A chat bubble is narrow: the seats line wraps rather than being cut, and
+   "You're in this crew" takes its own line under the words (beside them it
+   squeezed the crew's name to a letter or two). */
+.v1-crew-invite-host .v1-crew-invite .invite .words small { white-space: normal; }
+.v1-crew-invite-host .v1-crew-invite .invite .done { flex-basis: 100%; padding: 0 0 0 56px; text-align: left; justify-content: flex-start; }
 .v1-crew-invite-host .v1-crew-invite .invite .problem { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--bad); }
 .v1-crew-invite-host .v1-crew-invite .invite .accept {
   min-height: 36px; padding: 0 16px; border: 0; border-radius: 18px;
