@@ -7,8 +7,8 @@
   import { display } from '../../preferences.svelte.ts';
   import { orn } from '../../services/explorer.ts';
   import { banner, video } from '../../services/community.ts';
-  import { messageText, type Message, type Messenger } from '../../services/messages.ts';
-  import { emojiCount, type Panel } from './model.ts';
+  import { messageText, type Message, type Messenger, type Person } from '../../services/messages.ts';
+  import { emojiCount, mentionsOf, type Panel } from './model.ts';
   import Picture from './Picture.svelte';
   import Media from './Media.svelte';
   import Emblem from '../crew/Emblem.svelte';
@@ -17,8 +17,10 @@
   import { crewWin } from '../crew/notices.ts';
   import { crewInviteIn } from '../crew/crew.ts';
 
-  let { message, translation, original = $bindable(), picture, open, youtube, quote }: {
+  let { message, translation, original = $bindable(), picture, open, youtube, quote, members }: {
     original?: boolean; quote?: Snippet;
+    /** A group's members, for its messages that don't say whom they name. */
+    members?: Person[];
     youtube: Messenger['youtube'];
     message: Message; translation?: string | null; picture: Messenger['picture']; open: (panel: Panel) => void;
   } = $props();
@@ -32,6 +34,7 @@
   const text = $derived(translation && !original ? translation : message.body);
   // Always parse the original. Translation and chat updates must not restart a player.
   const videoId = $derived(youtube && !message.post_only ? video(message.body ?? '') : undefined);
+  const mentions = $derived(mentionsOf(message, members));
   const words = $derived(text?.split(/(https?:\/\/[^\s<>"']+|@[A-Za-z0-9_]{1,20})/gi) ?? []);
   const showText = $derived(!!text && !message.post_only && !(message.kind === 'gif' && gif) && !(message.kind === 'photo' && photos));
   // A photo or GIF stays outside the bubble; its caption and any reply quote get a bubble of their own.
@@ -51,7 +54,7 @@
 
 {#snippet body()}
   <span class="body" class:e1={big === 1} class:e2={big === 2} class:e3={big === 3} dir="auto">{#each words as word}
-    {@const person = word.startsWith('@') && message.mentions?.find(p => p.name.toLowerCase() === word.slice(1).toLowerCase())}
+    {@const person = word.startsWith('@') && mentions?.find(p => p.name.toLowerCase() === word.slice(1).toLowerCase())}
     {#if person}<button class="link" onclick={() => open({ kind: 'profile', person })}>{word}</button>{:else if /^https?:\/\//i.test(word)}<button class="link" onclick={() => open({ kind: 'link', url: word })}>{word}</button>{:else}{word}{/if}
   {/each}</span>
   {#if translation}

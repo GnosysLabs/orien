@@ -6,20 +6,23 @@
   import Photo from '@lucide/svelte/icons/image';
   import { display } from '../../preferences.svelte.ts';
   import { submitOnEnter, type Act, type Draft, type Message, type Messenger, type Person, type ThreadRow } from '../../services/messages.ts';
-  import { resetEdit, validDraft, type Panel } from './model.ts';
+  import { mentionChoices, resetEdit, validDraft, type Panel } from './model.ts';
   import Avatar from './Avatar.svelte';
   import { named } from '../looks/looks.ts';
   import { lookOf } from '../looks/known.svelte.ts';
   import Picture from './Picture.svelte';
   import { haptic, phone } from '../../platform.ts';
 
-  let { active, draft = $bindable(), replyText, replyAuthor, viewer, client, picture, act, send, open, due }: {
+  let { active, draft = $bindable(), replyText, replyAuthor, viewer, client, picture, act, send, open, due, members }: {
     replyText?: string; replyAuthor?: Person;
+    /** A group's members, whom @ offers there without asking the server. */
+    members?: Person[];
     active: ThreadRow; draft: Draft; viewer: number; client: Messenger; picture: Messenger['picture'];
     act: Act; send: () => void; open: (panel: Panel) => void; due: boolean;
   } = $props();
   const { t, tr } = display();
   const room = $derived(active.chat.kind === 'room');
+  const group = $derived(active.chat.kind === 'group');
   // Orien Announcements takes words and photos only, and shows no typing.
   const channel = $derived(active.chat.kind === 'announcements');
   const limit = $derived(room ? 500 : 2000);
@@ -30,9 +33,11 @@
   const ready = $derived(validDraft(draft, room) && !picking);
   let plus = $state(false);
   let alive = true;
-  let choices = $state.raw<Person[]>([]);
+  let found = $state.raw<Person[]>([]);
   let mention = $state<{ start: number; end: number; term: string }>();
   let highlighted = $state(0);
+  // The group chat asks the server whom @ can name; a group offers its own members at once.
+  const choices = $derived(room ? found : group && mention ? mentionChoices(members ?? [], mention.term, viewer) : []);
   let ping = 0;
   let idle: ReturnType<typeof setTimeout>;
 
@@ -78,7 +83,7 @@
   }
   onDestroy(() => { alive = false; stop(); });
   function look() {
-    if (!room) return;
+    if (!room && !group) return;
     const end = compose.selectionStart;
     const match = /(?:^|\s)@([a-zA-Z0-9_]{0,20})$/.exec(compose.value.slice(0, end));
     const term = match?.[1];
@@ -93,14 +98,14 @@
     void tick().then(() => { focus(); compose?.setSelectionRange(start + insertion.length, start + insertion.length); });
   }
   $effect(() => {
-    choices = [];
+    found = [];
     highlighted = 0;
-    if (!mention) return;
+    if (!mention || !room) return;
     const { term } = mention;
     let canceled = false;
     const timer = setTimeout(() => {
       void client.people(viewer, term, true).then(result => {
-        if (!canceled) choices = result.people;
+        if (!canceled) found = result.people;
       }).catch(() => {});
     }, 150);
     return () => { canceled = true; clearTimeout(timer); };
@@ -128,7 +133,7 @@
       if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
         highlighted = (highlighted + (event.key === 'ArrowUp' ? -1 : 1) + choices.length) % choices.length;
         compose.parentElement?.parentElement?.querySelector('.highlight')?.scrollIntoView({ block: 'nearest' });
-      } else pick(choices[highlighted]!);
+      } else pick(choices[highlighted] ?? choices[0]!);
     } else if (submitOnEnter(event)) {
       event.preventDefault();
       if (!event.repeat) submit();

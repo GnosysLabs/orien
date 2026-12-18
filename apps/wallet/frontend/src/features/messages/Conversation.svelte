@@ -20,7 +20,7 @@
   import Modal from '../../components/Modal.svelte';
   import { phone } from '../../platform.ts';
   import { display } from '../../preferences.svelte.ts';
-  import { problem, resetEdit, type Panel } from './model.ts';
+  import { mentionsOf, problem, resetEdit, type Panel } from './model.ts';
   import { matchesMessage, messageText, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type Thread, type ThreadRow } from '../../services/messages.ts';
   import Avatar from './Avatar.svelte';
   import { bubbleOf, named } from '../looks/looks.ts';
@@ -51,6 +51,8 @@
   const { t, tr, format, settings } = display();
   const room = $derived(active.chat.kind === 'room');
   const group = $derived(active.chat.kind === 'group');
+  // Whom @ can name in a group, and whom its messages name when they don't say.
+  const members = $derived(group ? page.members : undefined);
   // Direct chat messages name only their sender's id: the other side's face comes from the chat itself.
   const peer = $derived<Person | undefined>(active.peer ? { id: active.peer, name: active.name, picture: active.picture } : undefined);
   let headingWidth = $state(0);
@@ -437,7 +439,7 @@
         {#if message.kind === 'system'}
           <p class="system" data-id={message.id}>{messageText(message, t)}</p>
         {:else}
-          <article data-id={message.id} class:own class:same class:tapped={tapped === message.id} class:direct={!!showTools && !room && !group} class:named={message.mentions?.some(person => person.id === viewer)}>
+          <article data-id={message.id} class:own class:same class:tapped={tapped === message.id} class:direct={!!showTools && !room && !group} class:named={mentionsOf(message, members)?.some(person => person.id === viewer)}>
             <!-- Every chat, direct ones too, shows both sides' faces the same way, once per run of
                  messages, so whatever is drawn on people (pictures, frames) shows on you as well. -->
             <div class="face">{#if !same && person}
@@ -474,7 +476,7 @@
                       <span dir="auto">{quoteText(quote)}</span>
                     </button>
                   {/snippet}
-                  <Content {message} {picture} {open} youtube={client.youtube} quote={message.reply_to ? replyQuote : undefined}
+                  <Content {message} {members} {picture} {open} youtube={client.youtube} quote={message.reply_to ? replyQuote : undefined}
                     translation={translated(message.id)} bind:original={originals[message.id]}/>
                   {#if !hasByline}
                     {@render timestamp(message)}
@@ -509,7 +511,7 @@
     {#if thinking}<small class="typing">OrienBot is thinking…</small>
     {:else if typing && allowed}<small class="typing">{typing} {typing.includes(', ') ? 'are' : 'is'} typing…</small>{/if}
     {#if allowed && viewer}
-      <Composer bind:this={composer} {active} bind:draft {viewer} {client} {picture} {act} {open} due={due && room}
+      <Composer bind:this={composer} {active} bind:draft {viewer} {client} {picture} {act} {open} {members} due={due && room}
         replyText={draft.reply && quoteText(draft.reply)}
         replyAuthor={draft.reply && authors.get(draft.reply.author)}
         send={() => { if (!draft.edit) { closeSearch(); bottom(); } send(); }}/>

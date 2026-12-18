@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { announcementMessage, chatKey, matchesMessage, mergeThread, messageText, rows, submitOnEnter, threadUnread, type Inbox, type ThreadRow, type Message } from '../src/services/messages.ts';
-import { canTranslate, deliver, giftTotal, personRow, toUnits, translationKey, translationSources, validDraft } from '../src/features/messages/model.ts';
+import { canTranslate, deliver, giftTotal, mentionChoices, mentionsOf, personRow, toUnits, translationKey, translationSources, validDraft } from '../src/features/messages/model.ts';
 import type { Draft } from '../src/services/messages.ts';
 import { currentEnvelope, matchesReceipt, reviewEnvelope } from '../src/features/messages/envelope.ts';
 import { sampleSnapshot } from '../src/preview/sample.ts';
@@ -189,6 +189,26 @@ test('group administration and message actions round-trip through the preview cl
   assert.equal((await client.thread(1, chat)).messages.at(-1)?.kind, 'deleted');
   await client.action(1, { kind: 'kick', id, member: 1 });
   assert(!(await client.inbox(1)).groups.some(g => g.id === id));
+});
+
+test('a group offers its other members after @ and finds whom older messages name', async () => {
+  const members = [{ id: 1, name: 'rowan' }, { id: 2, name: 'mira' }, { id: 3, name: 'jonah' }, { id: 4, name: 'Amir' }];
+  assert.deepEqual(mentionChoices(members, '', 1).map(p => p.name), ['mira', 'jonah', 'Amir']);
+  assert.deepEqual(mentionChoices(members, 'MI', 1).map(p => p.name), ['mira', 'Amir']);
+  assert.deepEqual(mentionChoices(members, 'row', 1), []);
+  const named = (body: string) => mentionsOf({ body }, members)?.map(p => p.name);
+  assert.deepEqual(named('@ROWAN and (@amir), not me@mira.com, @@jonah or @jo'), ['rowan', 'Amir']);
+  assert.deepEqual(named('@mira_ is someone else'), []);
+  // What the Market says wins, and outside a group nothing is guessed.
+  assert.deepEqual(mentionsOf({ body: '@mira', mentions: [] }, members), []);
+  assert.equal(mentionsOf({ body: '@mira' }), undefined);
+  const client = sampleMessenger();
+  const chat = { kind: 'group', id: 3 } as const;
+  const shift = (await client.thread(1, chat)).messages[0]!;
+  assert.equal(shift.mentions, undefined);
+  assert.deepEqual(mentionsOf(shift, (await client.thread(1, chat)).members)?.map(p => p.id), [1, 4]);
+  await client.send({ viewer: 1, chat, body: '@mira on it' });
+  assert.deepEqual((await client.thread(1, chat)).messages.at(-1)?.mentions?.map(p => p.name), ['mira']);
 });
 
 test('envelope totals use exact units, round allowance up and enforce share limits', () => {
