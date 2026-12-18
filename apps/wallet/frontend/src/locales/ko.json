@@ -902,7 +902,7 @@
   "{0} Rays paid": "{0} Rays 지급됨",
   "{0} Rays each": "1인당 {0} Rays",
   "Mine together, round the clock and full house start counting at 3 members.": "함께 채굴, 24시간, 전원 출석은 멤버 3명부터 집계돼요.",
-  "Rewards go to members who mined {0} hours or more that week, after the usual 3-day hold.": "보상은 그 주에 {0}시간 이상 채굴한 멤버에게 평소처럼 3일 보류 후 지급돼요.",
+  "Rewards go to members who mined {0} hours that week or kept 100 ORN staked all week, after the usual 3-day hold.": "보상은 그 주에 {0}시간 채굴했거나 한 주 내내 100 ORN을 스테이킹한 멤버에게 평소의 3일 대기 후 지급됩니다.",
   "Member": "멤버",
   "Hours this week": "이번 주 시간",
   "Now": "지금",

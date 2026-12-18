@@ -902,7 +902,7 @@
   "{0} Rays paid": "Đã trả {0} Rays",
   "{0} Rays each": "Mỗi người {0} Rays",
   "Mine together, round the clock and full house start counting at 3 members.": "Cùng đào, suốt ngày đêm và đủ mặt bắt đầu tính khi đội có 3 thành viên.",
-  "Rewards go to members who mined {0} hours or more that week, after the usual 3-day hold.": "Phần thưởng dành cho thành viên đã đào từ {0} giờ trong tuần đó, sau thời gian giữ 3 ngày như thường lệ.",
+  "Rewards go to members who mined {0} hours that week or kept 100 ORN staked all week, after the usual 3-day hold.": "Phần thưởng dành cho thành viên đã đào {0} giờ trong tuần hoặc giữ 100 ORN stake cả tuần, sau thời gian giữ 3 ngày như thường lệ.",
   "Member": "Thành viên",
   "Hours this week": "Giờ tuần này",
   "Now": "Bây giờ",

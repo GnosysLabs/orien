@@ -902,7 +902,7 @@
   "{0} Rays paid": "已发放 {0} Rays",
   "{0} Rays each": "每人 {0} Rays",
   "Mine together, round the clock and full house start counting at 3 members.": "一起挖、全天候和全员到齐从 3 名成员起开始计算。",
-  "Rewards go to members who mined {0} hours or more that week, after the usual 3-day hold.": "奖励发给当周挖矿 {0} 小时及以上的成员，照常冻结 3 天后到账。",
+  "Rewards go to members who mined {0} hours that week or kept 100 ORN staked all week, after the usual 3-day hold.": "奖励发给当周挖矿 {0} 小时或整周质押 100 ORN 的成员，按惯例等待 3 天后到账。",
   "Member": "成员",
   "Hours this week": "本周时长",
   "Now": "现在",

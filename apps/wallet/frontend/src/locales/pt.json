@@ -902,7 +902,7 @@
   "{0} Rays paid": "{0} Rays pagos",
   "{0} Rays each": "{0} Rays para cada um",
   "Mine together, round the clock and full house start counting at 3 members.": "Minerar juntos, 24 horas e casa cheia começam a contar com 3 membros.",
-  "Rewards go to members who mined {0} hours or more that week, after the usual 3-day hold.": "As recompensas vão para membros que mineraram {0} horas ou mais naquela semana, após a espera normal de 3 dias.",
+  "Rewards go to members who mined {0} hours that week or kept 100 ORN staked all week, after the usual 3-day hold.": "As recompensas vão para membros que mineraram {0} horas na semana ou mantiveram 100 ORN em stake a semana toda, após a espera habitual de 3 dias.",
   "Member": "Membro",
   "Hours this week": "Horas esta semana",
   "Now": "Agora",
