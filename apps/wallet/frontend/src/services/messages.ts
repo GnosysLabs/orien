@@ -74,6 +74,8 @@ export interface Message {
   crew?: { name: string; slug: string | null; emblem: string; level: number; colour: string | null; goal: string | null; rays: number | null; miners: string[] } | null;
   post?: SharedPost;
   post_only?: boolean;
+  /** The send effect its sender picked from the Rays shop ("send-confetti"), played as it lands. */
+  effect?: string | null;
 }
 /** A shout: someone paid Rays for their group chat message to glow, pinned on
  *  top of the group chat, for a few minutes. One at a time across the network. */
@@ -154,7 +156,9 @@ export interface Inbox {
 export type Attachment = { data: string; uploaded?: string };
 export type Draft = { body: string; photos?: Attachment[]; gif?: Gif; edit?: { id: number; original: string }; reply?: { id: number; author: string; body: string }; sending?: boolean; issue?: string;
   /** Shout mode in the group chat: the next message is sent as a shout, for these Rays (0 when free). */
-  shout?: { rays: number; minutes: number } };
+  shout?: { rays: number; minutes: number };
+  /** A send effect you own ("send-confetti"), carried by the next message sent. */
+  effect?: string };
 export type ThreadRow = {
   chat: Chat; name: string; picture?: string | null; last?: Message | null; unread?: boolean;
   updated?: number; peer?: number; listing?: string | null; blocked?: boolean; count?: number; look?: Look | null;
@@ -170,7 +174,9 @@ export type MessageQuery =
 export type Cursor = { after: number; changes: number };
 export type TextRequest = { viewer: number; chat: Chat; body: string; replyTo?: number; gif?: Gif; pictures?: string[];
   /** Group chat only: send it as a shout. If the shout can't start, nothing is sent. */
-  shout?: boolean };
+  shout?: boolean;
+  /** A send effect the sender owns ("send-confetti"), played for everyone as it lands. */
+  effect?: string };
 export type Receipt = { id: number; conversation?: number | null; bot?: string | boolean;
   /** For a message sent as a shout: the shout it started, or null with `shout_error` when someone
    *  else's started first and it went out as a normal message. Missing: the Market can't shout yet. */

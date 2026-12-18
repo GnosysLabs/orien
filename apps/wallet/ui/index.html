@@ -2044,6 +2044,62 @@
   .rm-attach img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .rm-attach button { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%;
     display: grid; place-items: center; background: rgba(0, 0, 0, 0.65); color: #fff; cursor: pointer; }
+  /* Send with effect. The one picked for the next message waits above the
+     box as a chip with its ✕; a message sent with one carries a quiet tag
+     that plays it again. Each effect's little picture is the shop's. */
+  .sfx-art { flex: none; position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; overflow: hidden;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 2px 8px rgba(0, 0, 0, 0.18); }
+  .sfx-art svg { width: 78%; height: 78%; overflow: visible; }
+  .sfx-art.send-confetti { background: radial-gradient(120% 90% at 30% 15%, #4a2f86, #1c1640 70%); }
+  .sfx-art.send-starfall { background: radial-gradient(120% 100% at 70% 0%, #2d4f9c, #0b1230 72%); }
+  .sfx-art.send-supernova { background: radial-gradient(90% 90% at 50% 50%, #5b1d4f, #170821 75%); }
+  .sfx-chip { flex-shrink: 0; align-self: flex-start; display: flex; align-items: center; gap: 7px; width: fit-content; max-width: 100%;
+    margin: 0 0 8px; padding: 3px 3px 3px 3px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line);
+    color: var(--ink); font-size: 12.5px; font-weight: 600; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14); }
+  .sfx-chip .sfx-art { width: 24px; height: 24px; border-radius: 50%; box-shadow: none; }
+  .sfx-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sfx-chip-x { flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center;
+    background: rgba(var(--tint), 0.08); color: var(--dim); cursor: pointer; }
+  .sfx-chip-x:active { background: rgba(var(--tint), 0.16); }
+  @media (prefers-reduced-motion: no-preference) { .sfx-chip:not([hidden]) { animation: pop-in .2s cubic-bezier(.2, .9, .3, 1.2); } }
+  .sfx-tag { display: flex; align-items: center; gap: 4px; width: fit-content; max-width: 100%; margin-top: 3px; padding: 2px 6px 2px 4px;
+    border: 0; border-radius: 8px; background: none; color: var(--faint); font: inherit; font-size: 11px; line-height: 1.3; cursor: pointer; }
+  .sfx-tag svg { flex: none; width: 11px; height: 11px; }
+  .sfx-tag:active { background: rgba(var(--tint), 0.08); color: var(--dim); }
+  @media (hover: hover) { .sfx-tag:hover { color: var(--dim); } }
+  .dm-msg .sfx-tag { margin-inline: 2px; }
+  #sfx-veil { position: fixed; inset: 0; z-index: 61; display: grid; place-items: center; padding: 24px;
+    background: var(--veil); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    opacity: 0; transition: opacity 0.2s ease; }
+  #sfx-veil.on { opacity: 1; }
+  #sfx-card { position: relative; width: min(360px, 100%); max-height: calc(100vh - 48px); overflow-y: auto; padding: 26px 18px 16px; border-radius: 24px; text-align: center;
+    background: var(--surface); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    transform: scale(0.96); transition: transform 0.2s ease; }
+  #sfx-veil.on #sfx-card { transform: scale(1); }
+  .sfx-close { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
+    background: rgba(var(--tint), 0.06); color: var(--dim); cursor: pointer; }
+  #sfx-icon { width: 52px; height: 52px; margin: 0 auto 14px; border-radius: 50%; display: grid; place-items: center;
+    color: var(--pearl-ink); background: var(--pearl); background-size: 300% 100%; animation: drift 24s linear infinite; }
+  #sfx-icon svg { width: 24px; height: 24px; }
+  #sfx-title { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+  #sfx-text { margin: 8px auto 0; max-width: 280px; color: var(--dim); font-size: 13px; line-height: 1.45; }
+  #sfx-list { display: grid; gap: 8px; margin-top: 18px; text-align: left; }
+  .sfx-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 10px 10px 10px; border: 1px solid var(--line); border-radius: 16px;
+    background: rgba(var(--tint), 0.03); color: var(--ink); font: inherit; text-align: left; }
+  button.sfx-row { cursor: pointer; }
+  button.sfx-row:active { background: rgba(var(--tint), 0.08); }
+  .sfx-row.on { border-color: var(--select); background: var(--surface-hover); }
+  .sfx-what { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .sfx-what b { font-size: 15px; font-weight: 600; }
+  .sfx-what small { display: flex; align-items: center; gap: 4px; color: var(--dim); font-size: 12px; }
+  .sfx-what small .rays-sun { width: 13px; height: 13px; flex: none; }
+  .sfx-go { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 58px; height: 34px; padding: 0 14px; border-radius: 17px;
+    border: 1px solid var(--line); color: var(--ink); font-size: 13.5px; font-weight: 600; }
+  .sfx-row.on .sfx-go { min-width: 34px; padding: 0; border-color: transparent; color: var(--pearl-ink); background: var(--pearl); background-size: 300% 100%; }
+  .sfx-go svg { width: 16px; height: 16px; }
+  html body .sfx-row .sfx-buy { flex: none; min-width: 58px; height: 34px; padding: 0 14px; border-radius: 17px; font-size: 13.5px; font-weight: 600; }
+  .sfx-row .spinner { margin: 0 12px 0 0; border-color: color-mix(in srgb, var(--ink) 22%, transparent); border-top-color: var(--ink); }
+  #sfx-card .problem { margin-top: 12px; text-align: left; }
   #chat.room .ch-log { gap: 0; }
   .rm-msg { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 12px; padding: 8px 10px; border-radius: 12px; }
   .rm-msg.cont { padding-top: 2px; }
@@ -6567,8 +6623,10 @@
         <button class="menu-row" id="rm-plus-gif" role="menuitem"><span>GIF</span><b class="rm-plus-gif">GIF</b></button>
         <button class="menu-row" id="rm-plus-env" role="menuitem"><span>Red envelope</span><b class="rm-plus-env" data-no-i18n>🧧</b></button>
         <button class="menu-row" id="rm-plus-wheel" role="menuitem"><span>Lucky wheel</span><b class="rm-plus-wheel"><svg class="wh-mini" viewBox="-52 -52 104 104" aria-hidden="true"><circle r="49" fill="#2a1d06"/><circle r="45.5" fill="none" stroke="#f2c94c" stroke-width="7"/><path d="M0 0L0.0 -40.0A40 40 0 0 1 34.64 -20.0Z" fill="#f2c94c"/><path d="M0 0L34.64 -20.0A40 40 0 0 1 34.64 20.0Z" fill="#e8404a"/><path d="M0 0L34.64 20.0A40 40 0 0 1 0.0 40.0Z" fill="#4f8cff"/><path d="M0 0L0.0 40.0A40 40 0 0 1 -34.64 20.0Z" fill="#3fbf7f"/><path d="M0 0L-34.64 20.0A40 40 0 0 1 -34.64 -20.0Z" fill="#a66bff"/><path d="M0 0L-34.64 -20.0A40 40 0 0 1 -0.0 -40.0Z" fill="#0d0904"/><circle r="40" fill="none" stroke="#f7d774" stroke-width="1.5"/><circle cx="0.0" cy="-45.5" r="2.6" fill="#fff6d0"/><circle cx="32.17" cy="-32.17" r="2.6" fill="#fff6d0"/><circle cx="45.5" cy="-0.0" r="2.6" fill="#fff6d0"/><circle cx="32.17" cy="32.17" r="2.6" fill="#fff6d0"/><circle cx="0.0" cy="45.5" r="2.6" fill="#fff6d0"/><circle cx="-32.17" cy="32.17" r="2.6" fill="#fff6d0"/><circle cx="-45.5" cy="0.0" r="2.6" fill="#fff6d0"/><circle cx="-32.17" cy="-32.17" r="2.6" fill="#fff6d0"/><circle r="9" fill="#f2c94c" stroke="#7a4f0e" stroke-width="2"/><circle r="4" fill="#1b1407"/><path d="M-7 -53h14l-7 14z" fill="#ff7a1a" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></b></button>
+        <button class="menu-row" id="rm-plus-sfx" role="menuitem" hidden><span>Send with effect</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/></svg></button>
         <button class="menu-row" id="rm-plus-shout" role="menuitem" hidden><span class="rm-plus-two"><span>Shout</span><small id="rm-plus-shout-price">50 Rays</small></span><b class="rm-plus-mega"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/></svg></b></button>
       </div>
+      <div class="sfx-chip" id="sfx-chip" hidden><span class="sfx-art" id="sfx-chip-art" aria-hidden="true"></span><span class="sfx-chip-name" id="sfx-chip-name"></span><button class="sfx-chip-x" id="sfx-chip-x" type="button" aria-label="Remove effect" title="Remove effect"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
       <div class="ch-compose" id="ch-compose">
         <button class="rm-tool rm-plus" id="rm-plus" type="button" title="Add" aria-label="Add a photo, GIF, red envelope or spin the lucky wheel" aria-haspopup="menu" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg></button>
         <button class="rm-tool" id="rm-photo" type="button" title="Add pictures" aria-label="Add pictures" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></button>
@@ -7799,6 +7857,16 @@
     <div class="problem" id="sh-problem" hidden></div>
     <div class="sh-buttons"><button class="pill" id="sh-cancel">Cancel</button><button class="pill pearl" id="sh-go">Share</button></div>
   </div>
+</div></div>
+<!-- Send with effect: the effects you own play with your next message;
+     the others are in the Rays shop. -->
+<div id="sfx-veil" hidden><div id="sfx-card" role="dialog" aria-modal="true" aria-labelledby="sfx-title">
+  <button class="sfx-close" id="sfx-close" type="button" aria-label="Close" title="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+  <div id="sfx-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/></svg></div>
+  <div id="sfx-title">Send with effect</div>
+  <p id="sfx-text">It plays across the chat for everyone when your message arrives.</p>
+  <div id="sfx-list"></div>
+  <div class="problem" id="sfx-problem" hidden></div>
 </div></div>
 <!-- Rays: the activity sheet, toasts and sparkles. -->
 <div id="rays-veil" hidden><div id="rays-sheet" role="dialog" aria-modal="true" aria-labelledby="rays-title">
@@ -20354,6 +20422,7 @@
     typingOff();
     if (chat.editing) { chat.editing = null; $("rm-reply").hidden = true; }
     chat.gif = null; chat.photos = []; chat.armed = null; $("rm-attach").hidden = true;
+    sfxReset();
     $("ch-text").value = drafts.get(next) || "";
     $("ch-problem").hidden = true;
     growText();
@@ -20437,6 +20506,7 @@
     chat.key = key;
     chat.conv = answer.conversation; chat.messages = answer.messages || []; chat.me = answer.me; chat.typing = !!answer.typing;
     if (changed) paintChat(force);
+    sfxScan();
     typingSoon(chat.typing);
     // Reading it clears its unread mark.
     if (board.me && board.me.unread) invoke("board_me").then((me) => { board.me = me; paintUnread(); }).catch(() => {});
@@ -20470,7 +20540,7 @@
         ${deletable ? `<button class="bad" data-dm-del="${m.id}" title="${armed ? "Tap again to delete" : "Delete"}" aria-label="Delete">${armed ? "✓" : BIN_ICON}</button>` : ""}
       </div>` : "";
     const quote = q ? `<button class="rm-quote" data-dm-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc((!chat.orig.has(q.id) && dmTr(q.id)) || q.body || "")}</span></button>` : "";
-    return `<div class="dm-msg${mine ? " mine" : ""}${plain ? "" : " dm-card"}" data-dm="${m.id}">${quote}<div class="dm-line">${html}${tools}</div>${after}${chips ? `<div class="rm-reacts">${chips}</div>` : ""}</div>`;
+    return `<div class="dm-msg${mine ? " mine" : ""}${plain ? "" : " dm-card"}" data-dm="${m.id}">${quote}<div class="dm-line">${html}${tools}</div>${sfxTag(m)}${after}${chips ? `<div class="rm-reacts">${chips}</div>` : ""}</div>`;
   }
   // toBottom: a conversation just opened, so start on its newest. Otherwise a
   // repaint (they typed, reacted, edited) keeps the reader where they are and
@@ -20916,22 +20986,24 @@
     if ((!body && !gif && !photos.length) || !(chat.id || chat.draft || chat.direct)) return;
     $("ch-send").disabled = true;
     const post = async (msg) => {
+      let sent;
       if (chat.draft) {
         // The first message starts the conversation.
-        const sent = await mkSend(`/listings/${chat.draft}/messages`, msg);
+        sent = await mkSend(`/listings/${chat.draft}/messages`, msg);
         chat.draft = null; chat.id = sent.conversation; draftKey = `c${sent.conversation}`;
       } else if (chat.direct) {
         // The first message to someone directly, by name.
-        const sent = await mkSend(`/users/${encodeURIComponent(chat.direct)}/messages`, msg);
+        sent = await mkSend(`/users/${encodeURIComponent(chat.direct)}/messages`, msg);
         chat.direct = null; chat.id = sent.conversation; draftKey = `c${sent.conversation}`;
-      } else await mkSend(`/conversations/${chat.id}/messages`, msg);
+      } else sent = await mkSend(`/conversations/${chat.id}/messages`, msg);
+      if (msg.effect) sfxSent(`c${chat.id}`, msg.effect, sent && sent.message && sent.message.id);
     };
     try {
       // Words and a GIF go as two messages, the words first, as the
       // group chat shows them.
-      // An answer goes with the first of them.
-      let reply = chat.reply && chat.id ? chat.reply.id : null;
-      const answering = (msg) => { if (reply) { msg.reply_to = reply; reply = null; } return msg; };
+      // An answer, and a send effect, go with the first of them.
+      let reply = chat.reply && chat.id ? chat.reply.id : null, effect = sfxArmed();
+      const answering = (msg) => { if (reply) { msg.reply_to = reply; reply = null; } if (effect) { msg.effect = effect; effect = null; } return msg; };
       if (body) { await post(answering({ body })); clearSent(body); }
       if (gif) {
         await post(answering({ gif: { id: gif.id, url: gif.url, preview: gif.preview, width: gif.width, height: gif.height } }));
@@ -20949,6 +21021,7 @@
       await refreshChat(true);
     } catch (e) {
       // Said plainly, with their name: the message wasn't sent, and why.
+      sfxRefused(e);
       const why = mkProblem(e), who = (chat.conv && chat.conv.with_name) || "This person";
       problem("ch-problem", /not taking messages from you/i.test(String(why)) ? `${who} isn't taking messages from you, so this wasn't sent.` : why);
     }
@@ -21971,6 +22044,7 @@
     logPinned = true;
     if (chat.ai) { chat.ai = false; $("chat").classList.remove("ai"); }
     if (!chat.room) swapDraft("room");
+    sfx.scope = null;
     chat.fromNotice = false;
     chat.room = true; chat.id = "room"; chat.from = from || "inbox"; chat.conv = null; chat.draft = null; chat.direct = null; chat.paying = null;
     $("chat").classList.add("room");
@@ -21991,6 +22065,7 @@
     $("chat").classList.remove("loading");
     roomGate();
     roomPaint(true);
+    sfxScan();
     envOpenFetch(true);
   }
   // Sending needs a sign-in and a verified wallet; reading never does.
@@ -22030,7 +22105,7 @@
   let roomPolling = null;
   function roomPoll() {
     if (!chat.room) return;
-    if (!roomPolling) roomPolling = roomPollOnce().finally(() => { roomPolling = null; });
+    if (!roomPolling) roomPolling = roomPollOnce().finally(() => { roomPolling = null; sfxScan(); });
     return roomPolling;
   }
   async function roomPollOnce() {
@@ -22160,7 +22235,7 @@
         ${m.body && !m.envelope && !m.wheel && !m.wheel_rays && !m.rays && !win && !m.post_only ? `<div class="rm-body${big ? ` big e${big}` : ""} ${skin.class}" style="${skin.style}">${skin.rain ? lookRain() : ""}${roomRich(roomBody(m), m.mentions)}${m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : ""}</div>` : ""}
         ${m.body && !m.envelope && !m.wheel && !m.wheel_rays && !m.rays && !win && !m.post_only ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
         ${m.envelope ? "" : cmYouTube(m.body)}${cmMedia({ pictures: roomPics(m), gif: m.gif, link: invite ? null : m.link })}${crewSlot(invite)}
-        ${envCard(m.envelope)}${whCard(m.wheel || m.wheel_rays, look)}${m.rays ? ryWeekCard(m.rays) : ""}${win}${m.post ? rmPostCard(m.post) : ""}
+        ${envCard(m.envelope)}${whCard(m.wheel || m.wheel_rays, look)}${m.rays ? ryWeekCard(m.rays) : ""}${win}${m.post ? rmPostCard(m.post) : ""}${sfxTag(m)}
         ${chips ? `<div class="rm-reacts">${chips}</div>` : ""}
       </div>
       <div class="rm-tools">
@@ -22828,6 +22903,219 @@
   document.addEventListener("click", (e) => {
     if (e.target.closest("[data-wh-open]")) { e.stopPropagation(); whOpen(); }
   }, true);
+  // ---- Send with effect: Confetti, Starfall or a Supernova, bought once in
+  // the Rays shop (slot "send") and kept, never worn. The sender picks one
+  // they own from + for their next message; it goes on the first message of
+  // that send, as an answer does. Everyone in the DM, the group chat or a
+  // private group sees it play across the chat as it lands: what arrives
+  // while the chat is open, and, as a chat opens, its newest one under a day
+  // old. Each plays once per device. Wallet 2.0's add-on draws them
+  // (OrienV1.playSendEffect), so both apps play the same thing.
+  const SFX = [["send-confetti", "Confetti"], ["send-starfall", "Starfall"], ["send-supernova", "Supernova"]];
+  // Each effect's small picture, as on its tile in the shop.
+  const SFX_ART = {
+    "send-confetti": '<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="7" y="8" width="7" height="3.2" rx="1" fill="#ff5d8f" transform="rotate(-28 10.5 9.6)"/><rect x="24" y="5" width="7" height="3.2" rx="1" fill="#ffd166" transform="rotate(32 27.5 6.6)"/><rect x="16" y="17" width="7" height="3.2" rx="1" fill="#4cc9f0" transform="rotate(-55 19.5 18.6)"/><rect x="28" y="19" width="7" height="3.2" rx="1" fill="#7ae582" transform="rotate(18 31.5 20.6)"/><rect x="5" y="25" width="7" height="3.2" rx="1" fill="#b69cff" transform="rotate(42 8.5 26.6)"/><rect x="18" y="30" width="7" height="3.2" rx="1" fill="#ff9f43" transform="rotate(-12 21.5 31.6)"/><circle cx="16" cy="11" r="1.7" fill="#7ae582"/><circle cx="33" cy="12" r="1.6" fill="#ff5d8f"/><circle cx="11" cy="18.5" r="1.5" fill="#ffd166"/><circle cx="27" cy="29" r="1.7" fill="#4cc9f0"/><circle cx="34" cy="30" r="1.3" fill="#ffd166"/><circle cx="12" cy="33" r="1.3" fill="#ff5d8f"/></svg>',
+    "send-starfall": '<svg viewBox="0 0 40 40" aria-hidden="true"><g stroke="#9cc3ff" stroke-linecap="round"><path d="M33 4 19 18" stroke-opacity=".55" stroke-width="2"/><path d="M37 17 27.5 26.5" stroke-opacity=".45" stroke-width="1.6"/><path d="M19 6 9 16" stroke-opacity=".4" stroke-width="1.4"/></g><path d="M18 13.5Q18.9 18.1 23.5 19 18.9 19.9 18 24.5 17.1 19.9 12.5 19 17.1 18.1 18 13.5Z" fill="#fff6c8"/><path d="M26.5 23.5Q27.1 26.4 30 27 27.1 27.6 26.5 30.5 25.9 27.6 23 27 25.9 26.4 26.5 23.5Z" fill="#ffe28a"/><path d="M8.5 14.7Q9 17.5 11.3 18 9 18.5 8.5 21.3 8 18.5 5.7 18 8 17.5 8.5 14.7Z" fill="#fff"/><circle cx="30" cy="9" r=".9" fill="#fff" fill-opacity=".7"/><circle cx="12" cy="31" r=".9" fill="#fff" fill-opacity=".6"/><circle cx="34" cy="34" r="1" fill="#fff" fill-opacity=".5"/></svg>',
+    "send-supernova": '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2.5v6M20 31.5v6M2.5 20h6M31.5 20h6M7.6 7.6l4.2 4.2M28.2 28.2l4.2 4.2M32.4 7.6l-4.2 4.2M11.8 28.2l-4.2 4.2" stroke="#ffd59e" stroke-opacity=".8" stroke-width="1.6" stroke-linecap="round"/><circle cx="20" cy="20" r="11" fill="none" stroke="#ff7ad9" stroke-opacity=".6" stroke-width="1.6"/><circle cx="20" cy="20" r="8" fill="#ff9f5a" fill-opacity=".55"/><circle cx="20" cy="20" r="5" fill="#ffe7b0"/><circle cx="20" cy="20" r="2.6" fill="#fff"/></svg>',
+  };
+  const SFX_SPARK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></svg>';
+  const SFX_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+  // `var`: opening a chat clears the pick, and may come before this line runs.
+  // armed: the effect for the next message. shop: GET /me/shop for `who`.
+  // scope: the open chat it last looked at ("room", "c12", "g3") and the
+  // newest message id there; own: your send, when the server gave no id.
+  var sfx = { armed: null, shop: null, who: null, loading: null, scope: null, newest: 0, own: null };
+  const sfxOn = () => !!(window.OrienV1 && OrienV1.playSendEffect && OrienV1.sendEffectOf && OrienV1.firstPlay);
+  const sfxName = (id) => (SFX.find(([k]) => k === id) || [])[1] || "";
+  const sfxKind = (id) => (id && sfxOn() ? OrienV1.sendEffectOf(id) : undefined);
+  // A message that plays: one with an effect this app knows, not deleted.
+  const sfxLive = (m) => !!(m && m.effect && m.kind !== "deleted" && m.kind !== "system" && sfxName(m.effect) && sfxKind(m.effect));
+  // Only where you can write: the box shows (not blocked, not read-only).
+  // Announcements have a box of their own, with no +.
+  const sfxCan = () => sfxOn() && !!board.me && !chat.ai && !$("chat").hidden && !$("ch-compose").hidden && !!(chat.room || chat.grp || chat.id || chat.draft || chat.direct);
+  const sfxArmed = () => (sfx.armed && sfxCan() ? sfx.armed : null);
+  function sfxArm(id) {
+    sfx.armed = id && sfxName(id) ? id : null;
+    sfxChip();
+    if (!$("sfx-veil").hidden) sfxPaint();
+  }
+  function sfxChip() {
+    const id = sfx.armed;
+    $("sfx-chip").hidden = !id || $("ch-compose").hidden;
+    if (!id || $("sfx-chip").dataset.id === id) return;
+    $("sfx-chip").dataset.id = id;
+    $("sfx-chip-art").className = `sfx-art ${id}`;
+    $("sfx-chip-art").innerHTML = SFX_ART[id] || "";
+    $("sfx-chip-name").textContent = sfxName(id);
+  }
+  new MutationObserver(sfxChip).observe($("ch-compose"), { attributes: true, attributeFilter: ["hidden"] });
+  // Another chat: nothing picked, and it looks at that chat afresh.
+  function sfxReset() {
+    if (!sfx) return;
+    sfx.scope = null; sfx.own = null;
+    sfxArm(null);
+    sfxClose();
+  }
+  // What you own, asked the way the shop asks: kept for the session, and
+  // asked again after the shop closes.
+  function sfxLoad(force) {
+    const who = board.me && board.me.id;
+    if (!who) return Promise.reject("Sign in to Orien Network first.");
+    if (sfx.who !== who) { sfx.who = who; sfx.shop = null; sfx.loading = null; }
+    if (sfx.shop && !force) return Promise.resolve(sfx.shop);
+    if (sfx.loading && !force) return sfx.loading;
+    const ask = sfx.loading = mk("GET", "/me/shop").then((a) => {
+      if (sfx.loading === ask && sfx.who === who) sfx.shop = a || {};
+      return a;
+    }).finally(() => { if (sfx.loading === ask) sfx.loading = null; });
+    return ask;
+  }
+  const sfxItem = (id) => ((sfx.shop && sfx.shop.items) || []).find((i) => i && i.id === id);
+  // The free accounts own the whole shop.
+  const sfxOwned = (id) => !!(sfx.shop && (sfx.shop.free || (sfxItem(id) || {}).owned));
+  function sfxPaint() {
+    const ready = !!sfx.shop && sfx.who === (board.me && board.me.id);
+    $("sfx-list").innerHTML = SFX.map(([id, name]) => {
+      const art = `<span class="sfx-art ${id}">${SFX_ART[id]}</span>`;
+      if (!ready) return `<div class="sfx-row">${art}<span class="sfx-what"><b>${name}</b></span>${sfx.loading ? '<span class="spinner"></span>' : ""}</div>`;
+      if (sfxOwned(id)) {
+        const on = sfx.armed === id;
+        return `<button class="sfx-row${on ? " on" : ""}" type="button" data-sfx-use="${id}" aria-pressed="${on}">${art}<span class="sfx-what"><b>${name}</b><small>Owned</small></span><span class="sfx-go">${on ? SFX_CHECK : "Use"}</span></button>`;
+      }
+      const price = Number((sfxItem(id) || {}).price) || 150;
+      return `<div class="sfx-row">${art}<span class="sfx-what"><b>${name}</b><small><svg class="rays-sun" viewBox="-20 -20 40 40" aria-hidden="true"><use class="rays" href="#rays-emblem"/></svg><span>${price} Rays</span></small></span><button class="pill pearl sfx-buy" type="button" data-sfx-buy="${id}">Shop</button></div>`;
+    }).join("");
+  }
+  async function sfxOpen(fresh) {
+    if (!sfxCan()) return;
+    const veil = $("sfx-veil");
+    $("sfx-problem").hidden = true;
+    const asking = sfxLoad(fresh).catch((e) => { if (!veil.hidden) problem("sfx-problem", mkProblem(e)); });
+    sfxPaint();
+    // The keyboard makes room for the card; it comes back with a pick.
+    if (phone && document.activeElement === $("ch-text")) $("ch-text").blur();
+    if (veil.hidden) { veil.hidden = false; requestAnimationFrame(() => veil.classList.add("on")); }
+    await asking;
+    if (!veil.hidden) sfxPaint();
+  }
+  function sfxClose() {
+    const veil = $("sfx-veil");
+    if (veil.hidden) return;
+    veil.classList.remove("on");
+    setTimeout(() => { if (!veil.classList.contains("on")) veil.hidden = true; }, 200);
+  }
+  $("sfx-close").onclick = sfxClose;
+  $("sfx-veil").addEventListener("click", (e) => { if (e.target.id === "sfx-veil") sfxClose(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("sfx-veil").hidden) sfxClose(); });
+  $("sfx-list").onclick = (e) => {
+    const use = e.target.closest("[data-sfx-use]"), buy = e.target.closest("[data-sfx-buy]");
+    if (use) {
+      // Tapping the one already picked puts it back.
+      sfxArm(sfx.armed === use.dataset.sfxUse ? null : use.dataset.sfxUse);
+      feel("selection");
+      sfxClose();
+      $("ch-text").focus();
+    } else if (buy) {
+      // The shop, on its Send effects tab. This card comes back after it,
+      // with what you own now.
+      sfxClose();
+      openRaysShop(undefined, "Send effects", () => { if (sfxCan()) sfxOpen(true); });
+    }
+  };
+  $("sfx-chip").onclick = (e) => {
+    if (e.target.closest("#sfx-chip-x")) { sfxArm(null); feel("light"); return; }
+    sfxOpen();
+  };
+  // Like Send and +, the chip keeps the keyboard where it is.
+  $("sfx-chip").addEventListener("pointerdown", (e) => e.preventDefault());
+  // The server turned the effect down (not yours yet, or not in the shop):
+  // it comes off, so the message can go without it, and the shop is asked again.
+  function sfxRefused(e) {
+    if (!/you don.t have that effect yet|that effect isn.t in the shop/i.test(String(e))) return;
+    sfx.shop = null;
+    sfxArm(null);
+  }
+  // The open chat, as a key, its messages, and where a message's bubble is.
+  const sfxScope = () => chat.room ? "room" : chat.grp ? `g${chat.grp}` : chat.id && chat.conv && !chat.ai ? `c${chat.id}` : null;
+  const sfxMsgs = () => chat.room ? room.msgs : chat.grp ? grpMsgs() : (chat.messages || []);
+  const sfxMine = (m) => chat.room ? (m.mine !== undefined ? !!m.mine : !!(room.you && m.author && m.author.id === room.you.id)) : chat.grp ? !!m.mine : m.sender === chat.me;
+  function sfxFrom(id) {
+    const row = $("ch-log").querySelector(chat.room ? `[data-rm="${id}"]` : chat.grp ? `[data-g="${id}"]` : `[data-dm="${id}"]`);
+    if (!row) return null;
+    for (const at of [".bubble", ".dm-big", ".rm-body", ".cm-media", ".env-row", ".paycard", ".rm-main"]) { const el = row.querySelector(at); if (el) return el; }
+    return row;
+  }
+  // Played across the open chat, from `from` (a bubble, or the box). It
+  // takes no taps, and plays nothing when motion is turned down.
+  function sfxPlay(effect, from) {
+    const kind = sfxKind(effect);
+    if (!kind || $("chat").hidden) return;
+    try { Promise.resolve(OrienV1.playSendEffect(kind, $("chat"), from || null)).catch(() => {}); } catch {}
+  }
+  // After the open chat's messages come in. The first look at a chat plays
+  // its newest effect if it's under a day old and hasn't played here (one,
+  // never a run of them); after that, what's new since the last look plays
+  // as it lands (the latest, when a few land together). Nothing plays, and
+  // nothing counts as seen, while the chat or the app is out of sight.
+  function sfxScan() {
+    const scope = sfxScope();
+    if (!sfx || !scope || !sfxOn() || $("chat").hidden || document.hidden) return;
+    const msgs = sfxMsgs();
+    let newest = 0, last = null;
+    for (const m of msgs) {
+      const id = Number(m.id) || 0;
+      if (id > newest) newest = id;
+      if (sfxLive(m) && (!last || id > Number(last.id))) last = m;
+    }
+    if (scope !== sfx.scope) {
+      if (!msgs.length) return;
+      sfx.scope = scope; sfx.newest = newest;
+      if (last && Date.now() / 1000 - Number(last.created) < 86400 && OrienV1.firstPlay(`${scope}:${last.id}`)) sfxPlay(last.effect, sfxFrom(last.id));
+      return;
+    }
+    if (newest <= sfx.newest) return;
+    const since = sfx.newest;
+    sfx.newest = newest;
+    let play = null;
+    for (const m of msgs) {
+      if (!(Number(m.id) > since) || !sfxLive(m)) continue;
+      // Your own already played as it went.
+      const own = !!(sfx.own && sfx.own.scope === scope && sfx.own.effect === m.effect && sfxMine(m) && Date.now() - sfx.own.at < 120000);
+      if (own) sfx.own = null;
+      if (OrienV1.firstPlay(`${scope}:${m.id}`) && !own) play = m;
+    }
+    if (play) sfxPlay(play.effect, sfxFrom(play.id));
+  }
+  // Your own message plays at once, from the box, and isn't played again
+  // when it comes back from the server. The pick is used up.
+  function sfxSent(scope, effect, id) {
+    if (id != null && scope && sfxOn()) OrienV1.firstPlay(`${scope}:${id}`);
+    else sfx.own = { scope, effect, at: Date.now() };
+    if (sfx.armed === effect) sfxArm(null);
+    // From the message itself as soon as it shows (a supernova goes off
+    // behind it), or from the box if the chat hasn't shown it in a moment.
+    const started = Date.now();
+    const look = () => {
+      const from = id != null ? sfxFrom(id) : null;
+      if (from || Date.now() - started > 2500) sfxPlay(effect, from || $("ch-compose"));
+      else requestAnimationFrame(look);
+    };
+    look();
+  }
+  // Under a message sent with one: a quiet tag that plays it again.
+  function sfxTag(m) {
+    if (!sfxLive(m)) return "";
+    return `<button class="sfx-tag" type="button" data-sfx-replay="${esc(String(m.id))}">${SFX_SPARK}<span>Sent with ${esc(sfxName(m.effect))}</span></button>`;
+  }
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest && e.target.closest("[data-sfx-replay]");
+    if (!t || !$("ch-log").contains(t)) return;
+    e.stopPropagation();
+    const m = sfxMsgs().find((x) => String(x.id) === t.dataset.sfxReplay);
+    if (!sfxLive(m)) return;
+    feel("light");
+    sfxPlay(m.effect, sfxFrom(m.id));
+  }, true);
   // + holds the photo, GIF, red envelope and lucky wheel buttons, which stay
   // the source of truth; + shows when any of them would, and each row
   // follows its button's hidden and disabled state.
@@ -22836,6 +23124,7 @@
     const plusSync = () => {
       $("rm-plus").hidden = tools.every(([b]) => $(b).hidden);
       for (const [b, row] of tools) { $(row).hidden = $(b).hidden; $(row).disabled = $(b).disabled; }
+      $("rm-plus-sfx").hidden = !sfxCan();
       // Shout: the group chat only, for whoever can write there.
       $("rm-plus-shout").hidden = !(chat.room && room.you && room.you.verified && !room.you.banned);
       if ($("rm-plus").hidden) plusClose();
@@ -22866,6 +23155,7 @@
     new MutationObserver(() => { if ($("rm-plus-menu").hidden) $("rm-plus").classList.remove("open"); })
       .observe($("rm-plus-menu"), { attributes: true, attributeFilter: ["hidden"] });
     for (const [b, row] of tools) $(row).onclick = () => { plusClose(); $(b).click(); };
+    $("rm-plus-sfx").onclick = () => { plusClose(); sfxOpen(); };
     $("rm-plus-shout").onclick = () => { plusClose(); shoutStart(); };
   }
   $("env-amounts").onclick = (e) => {
@@ -23422,6 +23712,8 @@
       const shouting = room.shouting;
       if (shouting) msg.shout = true;
       if (room.reply) msg.reply_to = room.reply.id;
+      const effect = sfxArmed();
+      if (effect) msg.effect = effect;
       if (room.photos.length) {
         // Each picture is checked by the server as it arrives.
         const names = [];
@@ -23430,6 +23722,7 @@
       } else if (room.gif) msg.gif = { id: room.gif.id, url: room.gif.url, preview: room.gif.preview, width: room.gif.width, height: room.gif.height };
       const before = msg.reply_to && ry.s?.active ? new Set(ry.s.gave?.map(g => g.id)) : null;
       const sent = await mkSend("/room/messages", msg);
+      if (msg.effect) sfxSent("room", msg.effect, sent && sent.id);
       typingState.where = null;
       if (shouting) shoutSent(sent);
       const receipt = before && sent?.id && ryLoad();
@@ -23448,7 +23741,7 @@
       if (!chat.room) return;
       $("ch-log").scrollTop = $("ch-log").scrollHeight;
       if (receipt) receipt.then(() => ryReplyReceipt(sent.id, msg.reply_to, before));
-    } catch (e) { problem("ch-problem", mkProblem(e)); }
+    } catch (e) { sfxRefused(e); problem("ch-problem", mkProblem(e)); }
     finally { $("ch-send").disabled = false; $("ch-text").focus(); }
   }
   // ---- Private groups: chats people make for a few of their own (up to
@@ -23546,6 +23839,7 @@
     if (listed) { listed.name = a.group.name; listed.count = a.group.count; listed.unread = false; }
     grpHead();
     grpPaint(!!force);
+    sfxScan();
     if (!$("gp-panel").hidden && grp.panel === "members") grpMembersPaint();
     typingSoon(grp.typing.length > 0);
     if (board.me && board.me.group_unread) invoke("board_me").then((me) => { board.me = me; paintUnread(); }).catch(() => {});
@@ -23605,7 +23899,7 @@
       ${cont ? `<span class="rm-at">${esc(at)}</span>` : `<button class="rm-face" data-g-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture, look, 40)}</button>`}
       <div class="rm-main">
         ${cont ? "" : `<div class="rm-head"><button class="rm-name" data-g-who="${a.id || ""}">${lookName(a.name || "Someone", look)}</button>${lookEmblem(look, 14)}${badgeRow(a.badges)}<time>${esc(at)}</time></div>`}
-        ${body}
+        ${body}${gone ? "" : sfxTag(m)}
         ${chips ? `<div class="rm-reacts">${chips}</div>` : ""}
       </div>
       ${gone ? "" : `<div class="rm-tools">
@@ -23702,12 +23996,16 @@
     const body = $("ch-text").value.trim(), gif = chat.gif, photos = chat.photos || [], id = chat.grp;
     if (!body && !gif && !photos.length) return;
     $("ch-send").disabled = true;
-    const post = (msg) => mkSend(`/groups/${id}/messages`, msg);
+    const post = async (msg) => {
+      const sent = await mkSend(`/groups/${id}/messages`, msg);
+      if (msg.effect) sfxSent(`g${id}`, msg.effect, sent && sent.id);
+      return sent;
+    };
     try {
       // Words, a GIF and photos go as messages of their own, the words
-      // first; an answer goes with the first of them.
-      let reply = chat.reply ? chat.reply.id : null;
-      const answering = (msg) => { if (reply) { msg.reply_to = reply; reply = null; } return msg; };
+      // first; an answer, and a send effect, go with the first of them.
+      let reply = chat.reply ? chat.reply.id : null, effect = sfxArmed();
+      const answering = (msg) => { if (reply) { msg.reply_to = reply; reply = null; } if (effect) { msg.effect = effect; effect = null; } return msg; };
       if (body) { await post(answering({ body })); mentionClose(); clearSent(body); if (!$("ch-text").value) drafts.delete(`g${id}`); }
       if (gif) { await post(answering({ gif: { id: gif.id, url: gif.url, preview: gif.preview, width: gif.width, height: gif.height } })); chat.gif = null; dmAttachPaint(); }
       if (photos.length) {
@@ -23719,7 +24017,7 @@
       closeChatSearch();
       chat.reply = null; $("rm-reply").hidden = true;
       await grpRefresh(true);
-    } catch (e) { problem("ch-problem", mkProblem(e)); }
+    } catch (e) { sfxRefused(e); problem("ch-problem", mkProblem(e)); }
     finally { $("ch-send").disabled = false; $("ch-text").focus(); }
   }
 
@@ -26552,13 +26850,17 @@
   const ryClose = () => { $("rays-veil").hidden = true; };
   // The shop is Wallet 2.0's own, hosted over the 1.x app. It hands the
   // equipped look back so every 1.x screen can repaint with it.
-  function openRaysShop(gift) {
+  // `startTab`: the tab it opens on (e.g. "Send effects"); `closed` runs
+  // after it closes.
+  function openRaysShop(gift, startTab, closed) {
     if (!window.OrienV1) return;
     ryClose();
     OrienV1.openShop({
-      gift,
+      gift, startTab,
       language: document.documentElement.lang || "en",
       onClose: (worn) => {
+        // Whatever was bought, the send effects you own are asked again.
+        sfx.shop = null;
         // Opened from home, Community may not have loaded yet: the signed-in
         // account is board.me then.
         if (cm.you) cm.you.look = worn;
@@ -26580,6 +26882,7 @@
           else if (chat.grp) grpPaint(false);
           else if (chat.id) paintChat();
         }
+        if (closed) closed(worn);
       },
     });
   }

@@ -11,10 +11,12 @@
   import { setupRobots } from '../services/robots';
   import type { CommunityClient, CommunityRequest, Look, Person, Results } from '../services/community';
 
-  let { pet, gift = undefined, language = 'en', close }: {
+  let { pet, gift = undefined, language = 'en', startTab = undefined, close }: {
     pet?: { changed: (readThrough?: number) => void };
     gift?: Person;
     language?: string;
+    /** The tab the shop opens on, by its label (e.g. 'Send effects'). */
+    startTab?: string;
     close: (worn: Look | null) => void;
   } = $props();
 
@@ -170,7 +172,7 @@
       <h1>{t('Rays shop')}</h1>
       <span class="balance-space"></span>
     </header>
-    <Shop narrow phoneLayout />
+    <Shop narrow phoneLayout {startTab} />
   {/if}
   {#if feed.status}<div class="toast" role="status">{feed.status}</div>{/if}
   {#if feed.issue}<div class="toast issue" role="alert">{feed.issue}</div>{/if}

@@ -2,7 +2,7 @@ import type { Look, Post } from '../services/community.ts';
 import { ogLink, ogPicture } from './og.ts';
 import { squareGif, tallGif } from './gif.ts';
 import type { PetMessage, PetState } from '../services/pets.ts';
-import { outfitNow } from './wardrobe.ts';
+import { outfitNow, sampleEffects } from './wardrobe.ts';
 import { sampleWorld } from './world.ts';
 import { untrack } from 'svelte';
 import { lookOf } from '../features/looks/known.svelte.ts';
@@ -47,7 +47,8 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     message(people[0]!, 185, 'Has anyone tried the new Explorer yet?'),
     message(people[1]!, 182, 'Yep. You can click a bar to open that hour’s checkpoint.'),
     { ...message(me, 165, 'That’s how I found my first mining reward this morning.'), reactions: [{ emoji: '🎉', count: 3, me: false }] },
-    message(people[3]!, 76, 'Congrats! How long did you leave it running?'),
+    // Sent with a send effect from the Rays shop: it plays as the chat opens.
+    { ...message(people[3]!, 76, 'Congrats! How long did you leave it running?'), effect: 'send-starfall' },
     message(me, 72, 'A couple of hours on the Mac mini.'),
     // Lucky wheel wins: two from the old ORN wheel, then Rays ones (never one card together).
     { ...message(people[2]!, 70, '🎡 I won 1 ORN on the lucky wheel!'), wheel: { orn: '1', slot: 1, turn: 1 } },
@@ -197,7 +198,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   }
   const pic = (m: Message, name: string) => ({ ...m, pictures: [{ name, width: 320, height: 200 }] });
   const park = message(me, 97, 'Want to meet at the park before dinner?');
-  direct(people[0]!, [park, message(people[0]!, 11, 'Six works for me. See you there!'),
+  direct(people[0]!, [park, { ...message(people[0]!, 11, 'Six works for me. See you there!'), effect: 'send-confetti' },
     pic(message(me, 9, 'Returning soon to Orien Wallet'), 'sample-2'),
     { ...pic(message(people[0]!, 6, 'This is the spot by the lake'), 'sample-3'), reply_to: { id: park.id, body: park.body, author_name: me.name } },
     pic(message(people[0]!, 5, ''), 'sample-4'),
@@ -208,7 +209,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   direct(people[2]!, [message(people[2]!, 1471, 'Coffee tomorrow?'), message(people[2]!, 1470, 'I’m free any time after ten.'),
     message(me, 1450, 'Sounds good. Usual place?'), message(me, 1449, 'I’ll bring the hardware wallet.')]);
   direct(people[3]!, [message(people[3]!, 3280, 'Just got home. Thanks again!')]);
-  const last = message(people[4]!, 45, 'The build is ready to try.');
+  const last = { ...message(people[4]!, 45, 'The build is ready to try.'), effect: 'send-supernova' };
   const group = { id: 2, name: 'Weekend projects', count: 4, last, updated: last.created, unread: true };
   inbox.groups.push(group);
   // As the server does: group members come without their looks.
@@ -507,7 +508,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       return image;
     },
     async action<A extends Action>(_: number | null, request: A) { return copy(action(request)) as Result<A['kind']>; },
-    async send({ chat, body, replyTo, gif, pictures, shout: shouting }) {
+    async send({ chat, body, replyTo, gif, pictures, effect, shout: shouting }) {
       // A shout that can't start sends nothing, as the Market does.
       if (shouting) {
         if (chat.kind !== 'room') throw 'invalid';
@@ -521,8 +522,12 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       }
       const data = get(chat);
       if (data.conversation?.blocked) throw 'blocked';
+      // As the Market does: only a send effect the shop sells, and only one you own.
+      if (effect && !effect.startsWith('send-')) throw 'effect-unknown';
+      if (effect && !sampleEffects.has(effect)) throw 'effect-unowned';
       const sent = message(me, 0, body);
       sent.created = Math.floor(Date.now() / 1000);
+      if (effect) sent.effect = effect;
       if (gif) { sent.gif = gif; sent.kind = chat.kind === 'room' ? 'text' : 'gif'; }
       if (pictures?.length) {
         sent.pictures = pictures.map(name => ({ name, width: 320, height: 240 }));

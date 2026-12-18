@@ -3,7 +3,7 @@ import { cursor, type CommunityClient, type CommunityRequest, type Face, type No
 import { RAYS_WALLET } from '../features/community/shopPay.ts';
 import { items as catalog } from '../features/looks/looks.ts';
 import { ogLink, ogPicture } from './og.ts';
-import { dressSample, outfitNow, sampleOrien, sampleOwned } from './wardrobe.ts';
+import { dressSample, outfitNow, sampleEffects, sampleOrien, sampleOwned } from './wardrobe.ts';
 import { squareGif, tallGif, wideGif } from './gif.ts';
 import { sampleCrews } from './crew.ts';
 import { sampleShouts } from './messages.ts';
@@ -36,11 +36,12 @@ export function sampleCommunity(
   let ready = 214;
   const owned = new Map<string, string | undefined>([['name-mint', undefined], ['frame-mint', undefined], ['sign-sagittarius', undefined], ['sign-pisces', 'mira'],
     ['wheel-jade', undefined], ['envelope-sakura', undefined],
-    ...sampleOwned.map(id => [id, undefined] as [string, undefined])]);
+    ...[...sampleOwned, ...sampleEffects].map(id => [id, undefined] as [string, undefined])]);
   // ?pet=egg: no Orien yet, so outfits show on a sample one.
   const orien = typeof location !== 'undefined' && new URLSearchParams(location.search).get('pet') === 'egg' ? null : sampleOrien;
-  // Wearing it: you, or your Orien for an outfit.
+  // Wearing it: you, or your Orien for an outfit. A send effect is kept, never worn.
   function put(slot: Slot, id: string | null) {
+    if (slot === 'send') { if (id) sampleEffects.add(id); return; }
     if (dressSample(slot, id)) return;
     worn = { ...worn, [slot]: id };
     me.look = worn;
@@ -268,6 +269,7 @@ export function sampleCommunity(
       }
       case 'wear':
         if (r.item && !owned.has(r.item)) throw 'refused';
+        if (r.slot === 'send') throw 'invalid';
         put(r.slot, r.item);
         return shop();
       case 'rays': return {

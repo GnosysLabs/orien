@@ -1600,7 +1600,7 @@ mod tests {
         assert!(link.starts_with("https://orien.network/c/night-owls?i="), "{link}");
         assert!(store.crew_join(maya, Join::Link(&link), None, NOW).is_err(), "not one's own link");
         let group = store.crew_of(maya).unwrap().unwrap().group.unwrap();
-        let (before, _) = store.group_send(group, maya, "Welcome, night owls!", None, &[], None).unwrap();
+        let (before, _) = store.group_send(group, maya, "Welcome, night owls!", None, &[], None, None).unwrap();
         assert_eq!(store.crew_join(sam, Join::Link(&link), None, NOW).unwrap(), owls);
         let sees_history = || store.group_page(group, sam, None, false).unwrap()["messages"].as_array().unwrap().iter().any(|m| m["id"] == before);
         assert!(sees_history());
@@ -1610,7 +1610,7 @@ mod tests {
         store.create_crew_tables().unwrap();
         assert!(sees_history());
         assert_eq!(store.db.query_row("SELECT read FROM group_members WHERE grp=?1 AND account=?2", params![group, sam], |r| r.get::<_, i64>(0)).unwrap(), before);
-        store.group_send(group, sam, "Thanks!", None, &[], Some(before)).unwrap();
+        store.group_send(group, sam, "Thanks!", None, &[], Some(before), None).unwrap();
         let page = store.crew_page(sam, "https://orien.network", NOW).unwrap();
         let group = page["crew"]["group"].as_i64().unwrap();
         assert_eq!(store.group_page(group, sam, None, true).unwrap()["members"].as_array().unwrap().len(), 2);
