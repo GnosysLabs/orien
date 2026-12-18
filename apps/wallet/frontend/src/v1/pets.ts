@@ -16,11 +16,7 @@ export function petActions(call: (method: string, path: string, body?: object) =
       case 'petfeed':
         return call('POST', '/pets/feed', { tz: a.tz, lang: a.lang });
       case 'petorder':
-        return call('POST', '/pets/orders', {
-          kind: a.item, meals: a.meals, from: a.from, seq: a.seq == null ? undefined : Number(a.seq), rays: a.rays || undefined, tz: a.tz,
-        });
-      case 'petpaid':
-        return call('POST', '/pets/orders/' + a.id, {});
+        return call('POST', '/pets/orders', { kind: a.item, meals: a.meals, rays: a.rays || undefined, tz: a.tz });
       case 'petforget':
         return a.id === undefined ? call('POST', '/pets/forget', {}) : call('DELETE', '/pets/facts/' + a.id);
       default:

@@ -17968,10 +17968,19 @@
     return cmCall("GET", "/feed?" + query);
   }
   const cmKey = (p) => p.feed_id || p.id;
+  function cmSpread(posts, gap = 4) {
+    const rest = [...posts], out = [];
+    while (rest.length) {
+      const recent = out.slice(-gap).map((p) => p.author && p.author.name);
+      const i = rest.findIndex((p) => !recent.includes(p.author && p.author.name));
+      out.push(...rest.splice(i < 0 ? 0 : i, 1));
+    }
+    return out;
+  }
   async function cmLoad(more) {
     try {
       if (!more) { cmFreshHide(); cm.at = Math.floor(Date.now() / 1000); }
-      const ranked = cmOnly() === "foryou";
+      const ranked = cmOnly() === "foryou", forYou = cm.only === "foryou" && !cm.tag;
       let page;
       try { page = await cmFeedQuery(more); }
       catch (e) {
@@ -17982,7 +17991,10 @@
         more = false;
       }
       // "before" above is the last regular post: the spotlight is kept apart.
-      const got = page.posts || [];
+      // For you never shows the network's posts, nor one person twice in a row;
+      // a Market from before For you (no "ranked") answers People's order instead.
+      if (ranked && !page.ranked && !cm.noForYou) { cm.noForYou = true; page = await cmFeedQuery(false); more = false; }
+      const got = forYou ? cmSpread((page.posts || []).filter((p) => p.kind === "post")) : page.posts || [];
       if (more) {
         // A ranked list can move a little between pages: each post once.
         const have = new Set(cm.posts.map(cmKey));

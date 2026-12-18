@@ -1,7 +1,7 @@
 import { crewNotice, crewWin } from '../features/crew/notices.ts';
 import type { Look, Photo as PostPhoto } from './community.ts';
 import type { Label } from '../labels.ts';
-import type { PetFace, PetMessage, PetOrder, PetSaid, PetState, PetSummary } from './pets.ts';
+import type { PetFace, PetMessage, PetSaid, PetState, PetSummary } from './pets.ts';
 import type { Sticker, StickerMood } from '../features/pets/stickers.ts';
 
 export type Person = { id: number; name: string; picture?: string | null;
@@ -225,8 +225,8 @@ export type Action =
   | { kind: 'pet'; tz: number; open: boolean; lang: string }
   | { kind: 'pethistory'; before?: number }
   | { kind: 'petsay'; body: string; tz: number; lang: string }
-  | { kind: 'petorder'; item: 'adopt' | 'food'; meals: number; from?: string; seq?: string; rays?: boolean; tz: number }
-  | { kind: 'petpaid'; id: number }
+  /** Paid with settled Rays, or free for the shop's own accounts (no `rays`). */
+  | { kind: 'petorder'; item: 'adopt' | 'food'; meals: number; rays?: boolean; tz: number }
   | { kind: 'petname'; name: string; tz: number; lang: string }
   | { kind: 'petfeed'; tz: number; lang: string }
   | { kind: 'worldhelp'; district: number; project: string; day: number }
@@ -261,8 +261,7 @@ interface Results {
   pet: PetState;
   pethistory: { messages: PetMessage[]; more: boolean };
   petsay: PetSaid;
-  petorder: { order: PetOrder | null; state?: PetState };
-  petpaid: { order: PetOrder; state: PetState };
+  petorder: { order: null; state?: PetState };
   petname: PetSaid;
   petfeed: PetSaid;
   worldhelp: import('../features/orienverse/world.ts').Projects;

@@ -2,7 +2,7 @@ import { createContext, tick } from 'svelte';
 import { GifCache } from '../../services/gifs.ts';
 import { rewards, chime, enabled } from './rewards.ts';
 import {
-  append, cursor, freshPosts, lit, unseenPosts, problem, ready, unlit, visible, video,
+  append, cursor, freshPosts, lit, peopleOnly, unseenPosts, problem, ready, unlit, visible, video,
   type Board, type CommunityClient, type CommunityRequest, type Draft, type Filter,
   type List, type Look, type MessageTarget, type NewPost, type Page, type Person,
   type Post, type Profile, type Query, type Rays, type Results, type Shop, type Slot, type Social, type Tag,
@@ -326,23 +326,6 @@ export class FeedState {
     return done === ids.length;
   }
 
-  /** Paying in ORN, step one: an order naming the payment about to be made. */
-  async orderInOrn(items: string[], to: Person | undefined, from: string, seq: number) {
-    return (await this.call({ kind: 'shop_order', items, to: to?.id, from, seq })).order;
-  }
-
-  /** After paying: asks whether the network shows the payment yet. Once it
-   *  does, the items are given and the shop shows them. */
-  async ornPaid(id: number) {
-    const { order, shop } = await this.call({ kind: 'shop_paid', id });
-    this.shop = shop;
-    if (order.status !== 'waiting') {
-      if (!order.to) this.restyle(shop.worn ?? null);
-      void this.updateRays();
-    }
-    return order;
-  }
-
   /** Puts on (or with null, takes off) items already owned. */
   async wear(changes: [Slot, string | null][]) {
     let done = 0;
@@ -464,9 +447,16 @@ export class FeedState {
         const last = v.posts[v.posts.length - 1];
         // For you is ranked at one moment, `at`, kept for its later pages so the order holds.
         if (v.query.only === 'foryou' && (!more || !v.at)) v.at = currentTime();
-        const page = await this.call(v.query.only === 'foryou'
+        let page = await this.call(v.query.only === 'foryou'
           ? { kind: 'feed', ...v.query, at: v.at, skip: more ? v.skip ?? v.posts.length : undefined }
           : { kind: 'feed', ...v.query, before: more && last ? cursor(last) : undefined });
+        // A Market from before For you sends every post, the network's too:
+        // People's order then, still without network posts.
+        if (v.query.only === 'foryou' && !page.ranked) {
+          page = await this.call({ kind: 'feed', ...v.query, only: 'people', before: more && last ? cursor(last) : undefined });
+          v.at = undefined;
+        }
+        if (v.query.only === 'foryou') page = peopleOnly(page);
         if (serial === this.route) this.accept(page, more);
       }
     } catch (e) {
@@ -519,7 +509,8 @@ export class FeedState {
       if (this.view.id || this.view.query.about || this.explore) return;
       const { query } = this.view;
       // For you's order is ranked: never reshuffle it here, only offer a newer first page.
-      const page = await this.call({ kind: 'feed', ...query, ...query.only === 'foryou' ? { at: currentTime() } : {} });
+      let page = await this.call({ kind: 'feed', ...query, ...query.only === 'foryou' ? { at: currentTime() } : {} });
+      if (query.only === 'foryou') page = peopleOnly(page);
       if (serial === this.route) this.fresh = query.only === 'foryou'
         ? unseenPosts([...this.spotlit, ...this.view.posts], page) : freshPosts(this.view.posts, page);
     } catch { /* Keep a readable feed on a failed background refresh. */ }

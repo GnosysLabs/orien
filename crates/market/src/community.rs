@@ -1648,7 +1648,9 @@ async fn feed(State(app): State<Arc<App>>, headers: HeaderMap, Query(page): Quer
         let at = page.at.unwrap_or(now).min(now).max(now.saturating_sub(86_400));
         let skip = page.skip.unwrap_or(0);
         let (posts, more) = store.for_you(me, at, skip, &page.kinds)?;
-        let mut answer = json!({ "posts": posts, "more": more, "reactions": REACTIONS, "max": MAX_POST });
+        // `ranked` tells apps this Market knows For you; an older one
+        // answers with every kind of post, network ones included.
+        let mut answer = json!({ "posts": posts, "more": more, "ranked": true, "reactions": REACTIONS, "max": MAX_POST });
         if skip == 0 {
             answer["spotlight"] = json!(store.spotlit(me, now)?);
         }

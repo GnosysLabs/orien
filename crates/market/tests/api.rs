@@ -633,12 +633,10 @@ async fn verified_wallet(market: &Market, token: &str) -> String {
 /// an Orien, adopted as the app adopts one.
 async fn sticker_sender(market: &Market) -> String {
     let token = sign_in_for_tests(&market.app, "cyph3r");
-    let wallet = verified_wallet(market, &token).await;
     let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
     store_for_tests(&market.app, |store| {
         let id = store.account_by_name("cyph3r").unwrap().unwrap();
-        let order = store.pet_order(id, "adopt", 0, &wallet, 1, 0, 1, at).unwrap();
-        store.pet_order_settle(order, orien_market::pets::ADOPT, 1, at).unwrap();
+        store.pet_free(id, "adopt", 0, 0, at).unwrap();
     });
     token
 }

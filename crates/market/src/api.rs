@@ -575,6 +575,8 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/me/shop/buy", post(crate::shop::buy))
         .route("/api/market/me/shop/wear", post(crate::shop::wear))
         .route("/api/market/me/shop/gift/{id}", get(crate::shop::gift_for))
+        // The shop takes Rays only: a new ORN order is refused, and the
+        // second only finishes ORN orders made before.
         .route("/api/market/me/shop/orn", post(crate::shop::order))
         .route("/api/market/me/shop/orn/{id}", post(crate::shop::paid))
         .route("/api/market/me/spotlight", get(crate::spotlight::status).post(crate::spotlight::buy))
