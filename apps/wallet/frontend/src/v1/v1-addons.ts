@@ -11,6 +11,7 @@ import V1Portfolio from './V1Portfolio.svelte';
 import type { ComponentProps } from 'svelte';
 import { packs } from '../preferences.svelte.ts';
 import V1Nexus from './V1Nexus.svelte';
+import V1Crew from './V1Crew.svelte';
 import V1World from './V1World.svelte';
 import V1Shop from './V1Shop.svelte';
 import Hosted from './Hosted.svelte';
@@ -48,7 +49,7 @@ export function closePortfolio() {
   portfolio = undefined;
 }
 export function openPortfolio(options: Omit<ComponentProps<typeof V1Portfolio>, 'language' | 'close'>) {
-  if (shop || portfolio) return;
+  if (shop || portfolio || crew) return;
   const host = options.tab === undefined ? document.createElement('div') : document.getElementById('chain-home')!;
   host.hidden = false;
   host.className = 'orien v1-addon-host';
@@ -87,13 +88,32 @@ export function closeNexus() {
   host.remove();
 }
 export function openNexus(options: Omit<ComponentProps<typeof V1Nexus>, 'language' | 'close'>) {
-  if (nexus || shop || village) return;
+  if (nexus || shop || village || crew) return;
   const host = document.createElement('div');
   host.className = 'orien v1-addon-host';
   host.setAttribute('data-no-i18n', '');
   document.body.appendChild(host);
   const app = mount(V1Nexus, { target: host, props: { ...options, language: language(), close: closeNexus } });
   nexus = { host, app };
+}
+
+let crew: { host: HTMLElement; app: ReturnType<typeof mount> } | undefined;
+export function closeCrew() {
+  if (!crew) return;
+  const { host, app } = crew;
+  crew = undefined;
+  void unmount(app);
+  host.remove();
+}
+/** The 2.0 Crew page: OrienV1.openCrew({ viewer, invoke, current, signIn, openChat }). */
+export function openCrew(options: Omit<ComponentProps<typeof V1Crew>, 'language' | 'close'>) {
+  if (crew || nexus || shop || village || portfolio) return;
+  const host = document.createElement('div');
+  host.className = 'orien v1-addon-host v1-crew-host';
+  host.setAttribute('data-no-i18n', '');
+  document.body.appendChild(host);
+  const app = mount(V1Crew, { target: host, props: { ...options, language: language(), close: closeCrew } });
+  crew = { host, app };
 }
 
 let village: { host: HTMLElement; app: ReturnType<typeof mount> & { back(): void } } | undefined;
@@ -112,7 +132,7 @@ export function worldLabel() {
   return [labels?.Gazette || 'Gazette', labels?.['Village projects'] || 'Village projects'].join(' · ');
 }
 export function openWorld(options: Omit<ComponentProps<typeof V1World>, 'language' | 'close'>) {
-  if (village || shop || portfolio) return;
+  if (village || shop || portfolio || crew) return;
   const host = document.createElement('div');
   host.className = 'orien v1-addon-host';
   host.setAttribute('data-no-i18n','');
@@ -130,6 +150,11 @@ export function back() {
   if (portfolio) {
     const buttons = portfolio.host.querySelectorAll<HTMLButtonElement>('.layer .veil');
     if (buttons.length) buttons[buttons.length - 1]?.click(); else closePortfolio();
+    return true;
+  }
+  if (crew) {
+    const veils = crew.host.querySelectorAll<HTMLButtonElement>('.layer .veil');
+    if (veils.length) veils[veils.length - 1]?.click(); else closeCrew();
     return true;
   }
   const portrait = document.querySelector<HTMLDialogElement>('dialog[data-pet-portrait][open]');
