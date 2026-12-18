@@ -95,10 +95,9 @@
 /* A crew's page. The hero stacks: emblem and name, the meta line, the motto,
    then the faces, each across the whole width. */
 .phone-crew .crew .hero {
+  --crew-emblem: 44px;
   display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px 14px; padding: 20px var(--pad);
 }
-.phone-crew .crew .hero > :first-child { grid-column: 1; grid-row: 1; width: 52px; height: 52px; }
-.phone-crew .crew .hero > :first-child :is(svg, img) { width: 52px; height: 52px; }
 .phone-crew .crew .hero .title { display: contents; }
 .phone-crew .crew .hero h2 {
   grid-column: 2; grid-row: 1; display: block; font-size: 22px; line-height: 1.25; overflow-wrap: normal; word-break: normal;

@@ -19,13 +19,14 @@
 </script>
 
 {#key emblem}
-  <span class="hex {tintOf(emblem, colour)}" class:animated style:width={size + 'px'} style:height={size + 'px'} aria-hidden="true">
-    {#if Icon}<Icon size={Math.round(size * 0.46)} strokeWidth={2.1}/>{/if}
+  <span class="hex {tintOf(emblem, colour)}" class:animated style:--emblem-size={size + 'px'} aria-hidden="true">
+    {#if Icon}<Icon size="46%" strokeWidth={2.1}/>{/if}
   </span>
 {/key}
 
 <style>
-  .hex { display: inline-grid; place-items: center; flex: none; color: #17131f;
+  .hex { width: var(--crew-emblem, var(--emblem-size)); height: var(--crew-emblem, var(--emblem-size));
+    display: inline-grid; grid-template: 100% / 100%; place-items: center; flex: none; color: #17131f;
     clip-path: polygon(50% 0, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%);
     background: linear-gradient(135deg, var(--a), var(--b)); }
   .violet { --a: #d9c8ff; --b: #a98bff; }
