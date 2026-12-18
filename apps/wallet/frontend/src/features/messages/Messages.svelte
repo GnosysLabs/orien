@@ -563,8 +563,6 @@
       for (;;) {
         const out = mailbox.outbox[at]?.find(item => item.id == null && !item.failed);
         if (!out || disposed || session !== version) return;
-        out.slow = false;
-        const slow = setTimeout(() => { if (out.id == null && !out.failed) out.slow = true; }, 2000);
         try {
           for (const photo of out.photos ?? []) {
             photo.uploaded ??= (await messenger.action(me, { kind: 'upload', data: photo.data })).name;
@@ -608,7 +606,7 @@
             if (/^effect-/.test(String(error))) out.effect = undefined;
           }
           if (draft) draft.issue = out.failed ?? problem(error);
-        } finally { clearTimeout(slow); out.slow = false; }
+        }
       }
     } finally { if (at) flushing.delete(at); }
   }
@@ -641,7 +639,7 @@
         !!m.gif === !!out.gif && !!m.pictures?.length === !!out.photos?.length && (m.sticker?.mood ?? '') === (out.sticker ?? ''));
       if (twin) claimed.add(twin.id);
       return !twin;
-    }).map(out => ({ message: outgoingMessage(out, viewer!, author), failed: out.failed, slow: out.slow && out.id == null }));
+    }).map(out => ({ message: outgoingMessage(out, viewer!, author), failed: out.failed }));
   });
   // Once the chat shows as far as a message's id, it's there: it leaves the outbox.
   $effect(() => {

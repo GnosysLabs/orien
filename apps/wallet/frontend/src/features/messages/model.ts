@@ -128,7 +128,7 @@ export async function deliver(client: Messenger, viewer: number, target: Chat, d
 }
 
 /** A message on its way: drawn in its chat the moment Send is pressed, as it
- *  will stay (with "Sending…" under it only if it takes a while), until Orien Network has it and the chat shows it. One that
+ *  will stay, with nothing under it that could move when it lands, until Orien Network has it and the chat shows it. One that
  *  doesn't go stays, with Try again (same `clientId`, so it's posted once). */
 export type Outgoing = {
   /** Its place in the chat while it shows: a negative id no real message has. */
@@ -150,8 +150,6 @@ export type Outgoing = {
   id?: number;
   /** Why it didn't go: shown under it with Try again. */
   failed?: string;
-  /** Still going after a couple of seconds: it says Sending… under it. */
-  slow?: boolean;
 };
 
 let outgoing = 0;
@@ -182,7 +180,7 @@ export function outgoingParts(chat: Chat, draft: Draft, after: number, room: boo
 }
 
 /** A sticker on its way, drawn as your Orien as your last sticker in this chat
- *  showed it. With none to copy, its space shows "Sending…" until it arrives. */
+ *  showed it. With none to copy, Messages sends it the old way instead. */
 export function outgoingSticker(chat: Chat, draft: Draft, after: number, mood: StickerMood, last?: Sticker | null): Outgoing {
   return { ...fresh(chat, after), sticker: mood, look: last ? { ...last, mood } : null,
     reply: draft.reply ? { ...draft.reply } : undefined };

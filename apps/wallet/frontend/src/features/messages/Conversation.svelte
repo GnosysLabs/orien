@@ -46,7 +46,7 @@
     muted, mute, back, open, narrow, thinking, client, act, reload, translated, translating, translate, shouted, effects,
     outgoing = [], retry, discard }: {
     /** Your messages on their way, drawn after the chat's own until it shows them. */
-    outgoing?: { message: Message; failed?: string; slow?: boolean }[];
+    outgoing?: { message: Message; failed?: string }[];
     retry?: (local: number) => void; discard?: (local: number) => void;
     translating?: boolean; translate?: () => void;
     /** A shout started or ended here, to show at once. */
@@ -765,14 +765,12 @@
                 </div>
                 {#if !hasByline || same}{@render tools()}{/if}
               </div>
-              {#if out?.failed || out?.slow}
-                <!-- On its way it looks sent; Sending… only when it takes a while. One that didn't go: Try again and Remove. -->
-                <div class="going" role={out.failed ? 'alert' : 'status'}>
-                  {#if out.failed}
-                    <span title={tr(out.failed)}>{t('Not sent')}</span>
-                    <button onclick={() => retry?.(message.id)}>{t('Try again')}</button>
-                    <button onclick={() => discard?.(message.id)}>{t('Remove')}</button>
-                  {:else}<span>{t('Sending…')}</span>{/if}
+              {#if out?.failed}
+                <!-- On its way it looks sent, with nothing under it. Only one that didn't go says so. -->
+                <div class="going" role="alert">
+                  <span title={tr(out.failed)}>{t('Not sent')}</span>
+                  <button onclick={() => retry?.(message.id)}>{t('Try again')}</button>
+                  <button onclick={() => discard?.(message.id)}>{t('Remove')}</button>
                 </div>
               {/if}
               {#if sentWith}
