@@ -21,7 +21,7 @@
     try { return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(renderSVG(link, { ecc: 'M', border: 2 })); }
     catch { return null; }
   });
-  const message = $derived(format('Mine ORN with me in {0} on Orien. Join with my link within 12 hours of signing up: {1}', crew.name, link));
+  const message = $derived(format('Mine or stake ORN with me in {0} on Orien. Join within 12 hours of signing up. {1}', crew.name, link));
   const days = $derived(new Intl.DateTimeFormat(settings.language, { day: 'numeric', month: 'short' }));
   const counted = $derived((page.goals ?? []).find(g => g.goal === 'recruit')?.done ?? 0);
 
@@ -36,7 +36,7 @@
 <Modal title={format('Invite to {0}', crew.name)} size="wide" {close}>
   <div class="intro">
     <Emblem emblem={crew.emblem} colour={crew.colour} size={38}/>
-    <p>{t('Anyone new who joins with your link and mines 10 hours moves the crew’s goal.')}</p>
+    <p>{t('New accounts have 12 hours to join with your link. Within 7 days, mine 10 qualifying hours or keep 100 ORN staked for 72 hours.')}</p>
   </div>
   <div class="share">
     <div>
@@ -50,10 +50,10 @@
     {#if qr}<img class="qr" src={qr} alt={t('QR code of your invite link')}/>{/if}
   </div>
   <div class="gets">
-    <div><small>{t('Your friend gets')}</small><b>{t('A crew to mine and chat with')}</b>
-      <p>{t('And a share of every crew reward in weeks they mine 3 hours or more.')}</p></div>
-    <div><small>{t('Your crew gets')}</small><b>{format('{0} of 5 toward 300 Rays each', Math.min(5, counted + 1))}</b>
-      <p>{t('And +50 Rays for you, as the one who invited them.')}</p></div>
+    <div><small>{t('Your friend gets')}</small><b>{t('A crew to mine, stake and chat with')}</b>
+      <p>{t('Mine 3 hours or keep 100 ORN staked all week to qualify for crew rewards.')}</p></div>
+    <div><small>{t('Your crew gets')}</small><b>{format('{0} newcomers this week', counted)}</b>
+      <p>{t('Earn up to 50 Rays per qualifying invite. One per connection, up to 10 newcomers per crew each week.')}</p></div>
   </div>
   <h3>{format('Your invites · {0}', page.invites?.length ?? 0)}</h3>
   {#if !page.invites?.length}
@@ -64,12 +64,15 @@
       <Avatar name={row.name} file={row.picture} id={row.id} load={picture} size={34}/>
       <div class="who"><b>{row.name}</b><small>{format('Joined {0}', days.format(new Date(row.joined * 1000)))}</small></div>
       {#if row.status === 'counted'}
-        <span class="done"><Check size={14}/>{t('Counted · +50 Rays')}</span>
+        <span class="done"><Check size={14}/>{row.earned ? format('Counted · +{0} Rays', row.earned) : t('Counted')}</span>
       {:else if row.status === 'mining'}
-        <span class="bar"><i style:width={(row.hours / row.needs) * 100 + '%'}></i></span>
-        <b class="hours">{format('{0} of {1} h', row.hours, row.needs)}</b>
+        <span class="progress">
+          <small>{format('Mining · {0}/{1} h', row.hours, row.needs)}</small>
+          <small>{format('Staking · {0}/72 h', row.stake_hours ?? 0)}</small>
+          <small>{format('Until {0}', new Date(row.until * 1000).toLocaleString(settings.language, { dateStyle: 'medium', timeStyle: 'short' }))}</small>
+        </span>
       {:else}
-        <span class="quiet">{row.status === 'shared' ? t('Same connection as another new miner') : row.status === 'left' ? t('Left the crew') : t('Didn’t mine 10 hours in 7 days')}</span>
+        <span class="quiet">{row.status === 'shared' ? t('Same connection as another newcomer') : row.status === 'left' ? t('Left the crew') : t('Qualification window closed')}</span>
       {/if}
     </div>
   {/each}
@@ -95,8 +98,7 @@
   .who b { display: block; font-size: 13.5px; font-weight: 600; }
   .who small, .quiet { color: var(--dim); font-size: 12px; }
   .done { display: flex; gap: 6px; align-items: center; color: var(--dim); font-size: 12.5px; }
-  .bar { width: 120px; height: 5px; border-radius: 3px; background: var(--surface); overflow: hidden; }
-  .bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #c9b8ff, #ff9dc4); }
-  .hours { font-size: 13px; font-weight: 600; min-width: 64px; text-align: right; }
+  .progress { display: grid; text-align: right; gap: 3px; font-variant-numeric: tabular-nums; }
+  .progress small:last-child { color: var(--dim); }
   @media (max-width: 640px) { .share { flex-direction: column; align-items: stretch; } .qr { align-self: center; } .gets { grid-template-columns: 1fr; } }
 </style>
