@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Flag from '@lucide/svelte/icons/flag';
   import type { Snippet } from 'svelte';
   import Planet from '../orienverse/Planet.svelte';
   import BookUser from '@lucide/svelte/icons/book-user';
@@ -35,6 +36,7 @@
   let trigger = $state<HTMLButtonElement>();
   let switching = $state(false);
   const rows = $derived([
+    ['Crew', Flag, !!controls?.community, undefined],
     ['Orienverse', Planet, !!controls?.messages?.world, undefined],
     ['Contacts', BookUser, true, undefined],
     ['Staking', ShieldUser, !!controls?.staking, staked],

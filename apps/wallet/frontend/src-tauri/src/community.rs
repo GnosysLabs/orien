@@ -239,7 +239,55 @@ pub enum Request {
     Open {
         url: String,
     },
+    /// Mining crews: your crew, the public list, what an invite link opens,
+    /// and the changes a member or captain makes.
+    Crew {},
+    Crews {
+        term: String,
+    },
+    CrewInvite {
+        code: String,
+    },
+    CrewStart {
+        name: String,
+        motto: String,
+        emblem: String,
+        public: bool,
+    },
+    CrewJoin {
+        code: Option<String>,
+        crew: Option<String>,
+    },
+    CrewEdit {
+        name: Option<String>,
+        motto: Option<String>,
+        emblem: Option<String>,
+        public: Option<bool>,
+        tag: Option<String>,
+        colour: Option<String>,
+    },
+    CrewLeave {},
+    CrewMember {
+        id: Id,
+        remove: bool,
+        captain: Option<bool>,
+    },
     SignOut {},
+}
+
+/// An invite code: 8 hex characters.
+fn crew_code(code: &str) -> bool {
+    code.len() == 8 && code.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// A crew's address part, an emblem or a colour: plain lowercase words.
+fn crew_word(word: &str) -> bool {
+    !word.is_empty() && word.len() <= 40 && word.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
+}
+
+/// A crew's name, motto or tag, checked again by the Market.
+fn crew_text(text: &str, limit: usize) -> Result<()> {
+    if text.is_empty() { Ok(()) } else { validate_text(text, limit) }
 }
 
 fn shop_item(id: &str) -> bool {
@@ -455,6 +503,7 @@ impl Request {
                     | GiftFor { .. }
                     | Preference {}
                     | Gifs { .. }
+                    | Crew {}
             )
         {
             network.require(viewer)?;
@@ -515,6 +564,11 @@ impl Request {
                 );
             }
             Gifs { term, page } => return gifs(network, &term, page),
+            Crew {} => return network.get("me/crew"),
+            Crews { ref term } if term.chars().count() <= 40 && !term.chars().any(char::is_control) => {
+                return decode(network.request("GET", "crews").query("q", term).call(), false);
+            }
+            CrewInvite { code } if crew_code(&code) => return network.get(&format!("crews/invite/{code}")),
             _ if viewer.is_none() => return Err("signed-out"),
             Seen {} => ("POST", "notices/seen".into(), json!({})),
             // Only shop item ids and slots, never art or prices: the server prices everything.
@@ -538,6 +592,33 @@ impl Request {
                 )
             }
             ShopPaid { id } => ("POST", format!("me/shop/orn/{id}"), json!({})),
+            CrewStart { name, motto, emblem, public } if crew_word(&emblem) => {
+                validate_text(&name, 24)?;
+                crew_text(&motto, 80)?;
+                ("POST", "crews".into(), json!({"name":name,"motto":motto,"emblem":emblem,"public":public}))
+            }
+            CrewJoin { code, crew }
+                if code.as_deref().is_none_or(crew_code) && crew.as_deref().is_none_or(crew_word) && (code.is_some() || crew.is_some()) =>
+            {
+                ("POST", "crews/join".into(), json!({"code":code,"crew":crew}))
+            }
+            CrewEdit { name, motto, emblem, public, tag, colour }
+                if emblem.as_deref().is_none_or(crew_word) && colour.as_deref().is_none_or(crew_word) =>
+            {
+                if let Some(name) = &name {
+                    validate_text(name, 24)?;
+                }
+                crew_text(motto.as_deref().unwrap_or(""), 80)?;
+                crew_text(tag.as_deref().unwrap_or(""), 4)?;
+                (
+                    "PUT",
+                    "me/crew".into(),
+                    json!({"name":name,"motto":motto,"emblem":emblem,"public":public,"tag":tag,"colour":colour}),
+                )
+            }
+            CrewLeave {} => ("POST", "me/crew/leave".into(), json!({})),
+            CrewMember { id, remove: true, .. } => ("DELETE", format!("me/crew/members/{id}"), Value::Null),
+            CrewMember { id, captain: Some(captain), .. } => ("PUT", format!("me/crew/members/{id}"), json!({"captain":captain})),
             Wear { slot, item }
                 if matches!(
                     slot.as_str(),

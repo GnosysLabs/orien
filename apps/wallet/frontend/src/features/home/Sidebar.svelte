@@ -14,6 +14,7 @@
   import Message from '@lucide/svelte/icons/message-circle';
   import Users from '@lucide/svelte/icons/users-round';
   import Blocks from '@lucide/svelte/icons/blocks';
+  import Flag from '@lucide/svelte/icons/flag';
   import Planet from '../orienverse/Planet.svelte';
   import Settings from '@lucide/svelte/icons/settings';
   import PanelLeft from '@lucide/svelte/icons/panel-left';
@@ -56,7 +57,7 @@
   const groups = [
     { title: null, links: [['Wallet', Wallet], ['Nexus', Dashboard], ['Contacts', BookUser], ['Exchange', ArrowLeftRight]] },
     { title: 'Network', links: [['Mining', Pickaxe], ['Staking', ShieldUser], ['Explorer', Telescope]] },
-    { title: 'Social', links: [['Messages', Message], ['Community', Users], ['Orienverse', Planet], ['Apps', Blocks]] },
+    { title: 'Social', links: [['Messages', Message], ['Community', Users], ['Crew', Flag], ['Orienverse', Planet], ['Apps', Blocks]] },
   ] as const;
 </script>
 
@@ -85,7 +86,7 @@
         {/if}
         {#each group.links as [label, Icon]}
           {@const caption = label === 'Nexus' ? label : t(label)}
-          {@const future = (label === 'Community' && !controls?.community) || (label === 'Exchange' && !controls?.exchanges)
+          {@const future = ((label === 'Community' || label === 'Crew') && !controls?.community) || (label === 'Exchange' && !controls?.exchanges)
             || (label === 'Orienverse' && !controls?.messages?.world)
             || (label === 'Staking' && !controls?.staking) || (label === 'Apps' && !controls?.apps)}
           {@const current = label === panel || (label === 'Wallet' && (!panel || panel === 'Payment details'))}

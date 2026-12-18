@@ -499,7 +499,7 @@ impl Store {
             bail!("you're in {}: leave it first to join another crew", now_in.name);
         }
         self.crew_waited(account, Some(crew.id), at)?;
-        ensure!(self.crew_count(crew.id)? < seats(crew.level), "{} is full", crew.name);
+        ensure!(self.crew_count(crew.id)? < seats(crew.level), "{} is full: no seats left", crew.name);
         let created: u64 = self.db.query_row("SELECT created FROM accounts WHERE id = ?1", [account], |r| r.get::<_, i64>(0))? as u64;
         let tx = self.db.unchecked_transaction()?;
         tx.execute(
