@@ -91,20 +91,23 @@
   section { min-width: 0; }
   label, h2 { font-size: 13px; color: var(--ink); display: flex; align-items: center; justify-content: space-between; font-weight: 520; }
   strong { font-weight: 490; color: var(--quiet); }
+  section { --cool: #5aa8f2; --warm: #f2a65a; --hot: #ec6a4c; }
   input[type="range"] {
     width: 100%; height: 22px; margin-top: 12px; cursor: pointer; border-radius: 3px;
     background: linear-gradient(to right, var(--accent) var(--level), var(--selected) var(--level)) center / 100% 5px no-repeat;
   }
+  /* Cool blue at one core, green at the sweet spot, then orange to red as more cores only add heat.
+     Past the thumb the same colours show faintly through the track. */
   input.tuned {
-    background: linear-gradient(to right, transparent var(--level), var(--selected) var(--level)) center / 100% 5px no-repeat,
-      linear-gradient(to right, var(--accent), var(--good) var(--spot), #e49662 var(--spot)) center / 100% 5px no-repeat;
+    background: linear-gradient(to right, transparent var(--level), color-mix(in srgb, var(--selected) 72%, transparent) var(--level)) center / 100% 5px no-repeat,
+      linear-gradient(to right, var(--cool), var(--good) var(--spot), var(--warm), var(--hot)) center / 100% 5px no-repeat;
   }
   input:disabled { opacity: .7; cursor: default; }
   input::-webkit-slider-thumb { appearance: none; background: var(--ink); height: 15px; width: 15px; border-radius: 50%; }
   input::-moz-range-thumb { border: 0; background: var(--ink); height: 15px; width: 15px; border-radius: 50%; }
   .legend { display: flex; justify-content: space-between; gap: 9px; color: var(--dim); font-size: 11px; margin-top: 3px; }
-  .legend span::before { content: ''; display: inline-block; width: 6px; height: 6px; background: var(--accent); border-radius: 50%; margin-right: 5px; }
-  .legend span + span::before { background: #e49662; }
+  .legend span::before { content: ''; display: inline-block; width: 6px; height: 6px; background: var(--cool); border-radius: 50%; margin-right: 5px; }
+  .legend span + span::before { background: var(--hot); }
   .charge { margin-top: 12px; }
   input[type=checkbox] { appearance: auto; }
   .tuning { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--stroke); }
