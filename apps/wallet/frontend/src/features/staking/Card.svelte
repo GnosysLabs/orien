@@ -113,8 +113,8 @@
   {:else if listed?.stakeable}
     <p class="note good"><CircleCheck size={15}/><span>{t('Eligible for staking')}</span></p>
   {/if}
-  {#if session.now && (acts || own)}
-    <div class="acts">{#if own}<button class="action" onclick={own}>{t('Manage')}</button>{/if}{@render acts?.()}</div>
+  {#if acts || own}
+    <div class="acts">{#if own}<button class="action" disabled={!session.now} onclick={own}>{t('Manage')}</button>{/if}{@render acts?.()}</div>
   {/if}
 </article>
 
@@ -157,6 +157,8 @@
   .acts :global(.action) { flex: 1; min-height: 36px; height: auto; white-space: normal; justify-content: center; }
   .acts :global(.primary) { background: var(--ink); color: var(--background); }
   .acts :global(.primary:enabled:hover) { background: var(--accent); color: var(--background); }
+  /* Greyed out while it can't be used yet (still loading, or not allowed). */
+  .acts :global(.action:disabled) { opacity: 1; background: transparent; color: var(--quiet); border-color: var(--stroke); }
   /* iPhone: figures in an aligned two-column grid, the stake on one line. */
   /* iPhone: each validator is a section between lines that reach both screen
      edges, not an outlined card. Text keeps the 16 pt margin. */

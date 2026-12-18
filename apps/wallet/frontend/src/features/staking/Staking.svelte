@@ -115,7 +115,7 @@
         <div class="cards">
           {#if hasOwn}
             <Card {session} {picture} {message} {profile} {explore} account={owner} amount={now?.own_stake?.amount}
-              fresh={now?.own_stake?.fresh} yours openLink={launch ? openLink : undefined} own={now?.own ? manage : undefined}/>
+              fresh={now?.own_stake?.fresh} yours openLink={launch ? openLink : undefined} own={!now || now.own ? manage : undefined}/>
           {/if}
           {#each accounts as account (account)}
             {@const held = session.behind(account)}
@@ -126,12 +126,10 @@
             ]}
             <Card {session} {picture} {message} {profile} {explore} {account} amount={held?.amount} fresh={held?.fresh} {notes} openLink={launch ? openLink : undefined}>
               {#snippet acts()}
-                {#if now && !session.dirProblem && session.listed(account)?.stakeable}
-                  <button class="action primary" onclick={() => ask = { action: 'stake', validator: account }}>{held ? t('Stake more') : t('Stake')}</button>
-                {/if}
-                {#if held}
-                  <button class="action" onclick={() => ask = { action: 'unstake', validator: account }}>{t('Unstake')}</button>
-                {/if}
+                <!-- Always drawn so cards never change size; greyed out until usable. -->
+                <button class="action primary" disabled={!now || !!session.dirProblem || !session.listed(account)?.stakeable}
+                  onclick={() => ask = { action: 'stake', validator: account }}>{held ? t('Stake more') : t('Stake')}</button>
+                <button class="action" disabled={!now || !held} onclick={() => ask = { action: 'unstake', validator: account }}>{t('Unstake')}</button>
               {/snippet}
             </Card>
           {/each}
