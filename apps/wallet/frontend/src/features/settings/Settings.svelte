@@ -367,8 +367,6 @@
             {@render toggle('Translate messages', t(viewer ? 'Translate messages and posts into your selected language across your Network account.' : 'Translate public posts on this device. Sign in under Edit Profile to sync with Messages.'),
               !!translate, setTranslate, !community || translate === null || translateBusy)}
             {#if translationError}<p class="problem" role="alert">{t(translationError)}</p><button class="action" onclick={loadTranslation}>{t('Try again')}</button>{/if}
-          </div>
-          <div class="group">
             {#each Object.entries(packs) as [code, pack]}
               <button class="row" aria-pressed={settings.language === code} onclick={() => settings.language = code} lang={code}>
                 <span class="txt"><b>{pack.name}</b></span>
