@@ -299,13 +299,19 @@ impl Network {
             Translation {} => self.get("translation"),
             Preference { on } => post("translation".into(), json!({"on":on})),
             Translate { chat, ids, lang }
-                if matches!(chat, Chat::Room {} | Chat::Direct { .. })
-                    && (1..=25).contains(&ids.len())
+                if matches!(
+                    chat,
+                    Chat::Room {} | Chat::Direct { .. } | Chat::Announcements {}
+                ) && (1..=25).contains(&ids.len())
                     && lang.len() <= 10
                     && lang.bytes().all(|b| b.is_ascii_alphabetic() || b == b'-') =>
             {
+                let base = match chat {
+                    Chat::Announcements {} => "announcements".into(),
+                    _ => chat.base()?,
+                };
                 decode(
-                    self.request("POST", &format!("{}/translate", chat.base()?))
+                    self.request("POST", &format!("{base}/translate"))
                         .send_json(json!({"ids":ids,"lang":lang})),
                     false,
                 )
@@ -444,7 +450,7 @@ pub async fn message_action(
             Action::Post { .. }
                 | Action::Profile { .. }
                 | Action::Translate {
-                    chat: Chat::Room {},
+                    chat: Chat::Room {} | Chat::Announcements {},
                     ..
                 }
         ) {
@@ -498,6 +504,12 @@ mod tests {
             .is_ok()
         );
         assert!(serde_json::from_value::<Action>(json!({"kind":"announceread","upto":12})).is_ok());
+        assert!(
+            serde_json::from_value::<Action>(
+                json!({"kind":"translate","chat":{"kind":"announcements"},"ids":[3],"lang":"es"})
+            )
+            .is_ok()
+        );
         assert!(
             serde_json::from_value::<Action>(
                 json!({"kind":"announce","body":"hi","pictures":["a"],"path":"me"})

@@ -156,6 +156,11 @@
     if (readThrough) seen.pet = Math.max(seen.pet ?? 0, readThrough);
     void refresh(false);
   }
+  // The channel loads its own posts. Its page here lists them, so they are
+  // translated, searched and shown like the open chat's messages.
+  function posted(messages: Message[]) {
+    if (!disposed && key === 'announcements') page = { messages };
+  }
   function announced(readThrough?: number) {
     if (disposed || key !== 'announcements') return;
     if (readThrough) seen.announcements = Math.max(seen.announcements ?? 0, readThrough);
@@ -260,7 +265,7 @@
       const version = session;
       const current = () => !disposed && session === version && translating && settings.language === lang;
       for (const [chat, messages] of tasks) {
-        if (chat.kind !== 'room' && chat.kind !== 'direct') continue;
+        if (chat.kind !== 'room' && chat.kind !== 'direct' && chat.kind !== 'announcements') continue;
         const pending: TranslationSource[] = [];
         for (const m of messages) {
           if (!canTranslate(m)) continue;
@@ -592,7 +597,8 @@
         <Pet {act} {narrow} back={() => choose()} closed={!!inbox.petsOff} changed={petChanged}/>
       {:else if active?.chat.kind === 'announcements'}
         <Announcements bind:this={channel} {active} {act} {client} {picture} {narrow} {viewer} back={() => choose()}
-          changed={announced} open={value => panel = value} bind:draft={drafts[key]!}/>
+          changed={announced} {posted} translated={threadTranslation}
+          open={value => panel = value} bind:draft={drafts[key]!}/>
       {:else if active && page}
         {#key key}
           <Conversation bind:this={conversation} quick={inbox.room.reactions} {active} {viewer} you={inbox.room.you} {page} {picture} {loading} {loadingOlder} {olderFailed} {act} {client}
