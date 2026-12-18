@@ -21,6 +21,8 @@ import type { Label } from '../labels.ts';
 import V1Nexus from './V1Nexus.svelte';
 import V1Crew from './V1Crew.svelte';
 import V1CrewInvite from './V1CrewInvite.svelte';
+import V1Envelope, { type V1EnvelopeView } from './V1Envelope.svelte';
+import type { Messenger } from '../services/messages.ts';
 import { crewNotice, crewWin } from '../features/crew/notices.ts';
 import { grantNames, inviteCode } from '../features/crew/crew.ts';
 import V1World from './V1World.svelte';
@@ -166,6 +168,20 @@ export function mountCrewInvite(host: HTMLElement, opts: Omit<ComponentProps<typ
     if (!app) return;
     void unmount(app);
     app = undefined;
+  };
+}
+
+/** Desktop's 3:2 red envelope on top of a 1.x send or open sheet: `set`
+ *  repaints it (amount, sender, skin; `fresh` plays the opening), `destroy`
+ *  takes it away. */
+export function mountEnvelope(host: HTMLElement, view: V1EnvelopeView, picture?: Messenger['picture']) {
+  host.classList.add('orien', 'v1-envelope-host');
+  host.setAttribute('data-no-i18n', '');
+  const app = mount(V1Envelope, { target: host, props: { view, picture, language: language() } }) as ReturnType<typeof mount> & { set(view: V1EnvelopeView): void };
+  return {
+    language: language(),
+    set: (next: V1EnvelopeView) => app.set(next),
+    destroy: () => { void unmount(app); host.replaceChildren(); },
   };
 }
 
