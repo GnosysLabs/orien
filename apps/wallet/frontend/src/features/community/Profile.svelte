@@ -190,7 +190,7 @@
   .actions .action { min-height: 30px; font-size: 12px; padding: 0 8px; }
   .joined { display: block; margin-top: 9px; }
   .hero.mini { padding: 0 16px 16px; }
-  .top { position: relative; margin: 0 -16px; padding-bottom: 32px; }
+  .top { position: relative; isolation: isolate; margin: 0 -16px; padding-bottom: 32px; }
   /* The banner mirrored just under itself, like a reflection in water, fading out
      by the bottom of the avatar. Only the part inside the header shows. */
   .reflect { position: absolute; left: 0; right: 0; top: 93px; bottom: 0; overflow: hidden; pointer-events: none; }
