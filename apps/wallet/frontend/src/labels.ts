@@ -677,6 +677,7 @@ export const labels = [
   'Couldn’t load the crew chat.',
   'Couldn’t send. Try again.',
   'Crew chat',
+  'Your Rays this week',
   'Open in Messages',
   'Photo',
   '{0} of {1} h',

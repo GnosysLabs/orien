@@ -54,6 +54,11 @@
   // The Market has no crews yet (an older server).
   let unavailable = $state(false);
   let editing = $state(false);
+  // The chat sits beside the crew only when both get real room; otherwise
+  // it slides over from the right, from the header's Crew chat button.
+  let bodyWidth = $state(0);
+  let chatOver = $state(false);
+  const chatBeside = $derived(bodyWidth >= 1120);
   let now = $state(Date.now() / 1000);
   // Starting a crew.
   let name = $state('');
@@ -121,7 +126,7 @@
   }
 </script>
 
-<svelte:window bind:innerWidth={width}/>
+<svelte:window bind:innerWidth={width} onkeydown={e => { if (e.key === 'Escape') chatOver = false; }}/>
 
 {#snippet emblemPicker(selected: string, tint: string | null | undefined, pick: (e: string) => void)}
   <label class="search glyphs"><Search size={15}/><input bind:value={glyphTerm} placeholder={t('Search glyphs')} aria-label={t('Search glyphs')}/></label>
@@ -161,8 +166,9 @@
     <div class="drag" data-tauri-drag-region></div>
     <button class="action" class:on={boardView} aria-pressed={boardView} onclick={() => boardView ? home() : leaderboard()}><Trophy size={15}/>{t('Leaderboard')}</button>
     {#if crew && page && !boardView}
-      <span class="chip"><Ray size={14}/>{format('+{0} Rays from your crew this week', page.rays_week)}</span>
-      <small class="seats">{format('{0} of {1} seats', crew.members, crew.seats)}</small>
+      {#if chat && crew.group && !chatBeside}
+        <button class="action" class:on={chatOver} aria-pressed={chatOver} onclick={() => chatOver = !chatOver}><MessageCircle size={15}/>{t('Crew chat')}</button>
+      {/if}
       <button class="icon" title={t('Crew settings')} aria-label={t('Crew settings')} onclick={() => editing = true}><Sliders size={16}/></button>
       <button class="action primary" onclick={() => inviting = true}><UserPlus size={15}/>{t('Invite')}</button>
     {:else if !loading && !crew}
@@ -198,13 +204,13 @@
       {/if}
     </div>
   {:else if crew && page}
-    <div class="body" class:chat={!!chat && !!crew.group && width >= 1180}>
+    <div class="body" class:chat={!!chat && !!crew.group && chatBeside} bind:clientWidth={bodyWidth}>
       <main>
         <section class="hero">
           <Emblem emblem={crew.emblem} colour={crew.colour} size={66} animated={crew.animated}/>
           <div class="title">
             <h2>{crew.name}<span class="level">{format('Level {0}', crew.level)}</span>{#if crew.tag}<span class="tag">{crew.tag}</span>{/if}</h2>
-            <p>{crew.public ? t('Public crew') : t('Private crew')} · {format('#{0} of {1} crews this week', crew.rank ?? 1, crew.crews ?? 1)}{#if crew.founder}{' · '}{format('started by {0} on {1}', crew.founder, days.format(new Date(crew.created * 1000)))}{/if}</p>
+            <p>{crew.public ? t('Public crew') : t('Private crew')} · {format('#{0} of {1} crews this week', crew.rank ?? 1, crew.crews ?? 1)}{' · '}{format('{0} of {1} seats', crew.members, crew.seats)}{#if crew.founder}{' · '}{format('started by {0} on {1}', crew.founder, days.format(new Date(crew.created * 1000)))}{/if}</p>
             {#if crew.motto}<p class="motto">{crew.motto}</p>{/if}
           </div>
           <div class="faces">
@@ -218,6 +224,7 @@
           <div><small>{t('Staked')}</small><b>{whole(crew.staked)}<span>ORN</span></b><em>{validators(crew.validators)}</em></div>
           <div><small>{t('Mining now')}</small><b>{crew.mining}<span>{format('of {0}', crew.members)}</span></b></div>
           <div><small>{t('New miners, all time')}</small><b>{crew.recruits}</b><em>{crew.next_level ? format('{0} more for Level {1}', crew.next_level.recruits - crew.recruits, crew.next_level.level) : t('Top level')}</em></div>
+          <div class="rays"><small>{t('Your Rays this week')}</small><b><Ray size={18}/>{page.rays_week}</b></div>
         </section>
         <section class="goals">
           <div class="head">
@@ -246,27 +253,27 @@
         </section>
         <section class="members">
           <h3>{t('Members')}<small>{crew.members}</small></h3>
-          <div class="row labels"><span>{t('Member')}</span><span>{t('Hours this week')}</span><span>ORN</span><span>{t('Staked')}</span><span>{t('Now')}</span></div>
+          <div class="row m labels"><span>{t('Member')}</span><span>{t('Hours this week')}</span><span>ORN</span><span>{t('Staked')}</span><span>{t('Now')}</span></div>
           {#each page.members ?? [] as m (m.id)}
-            <div class="row">
+            <div class="row m">
               <span class="who">
                 <Avatar name={m.name} file={m.picture} id={m.id} look={m.look} load={client.picture} size={34}/>
                 <span><b>{m.name}{#if m.new_miner === 'mining' || m.new_miner === 'counted'}<em>{t('NEW')}</em>{/if}</b>
                   <small>{m.founder ? t('Founder') : m.captain ? t('Captain') : m.brought ? format('Invited {0} new miners', m.brought) : m.invited_by ? format('Invited by {0}', m.invited_by) : ''}</small></span>
               </span>
               <span class="hours"><span class="bar"><i style:width={(m.hours / topHours) * 100 + '%'}></i></span><b>{format('{0} h', m.hours)}</b></span>
-              <span class="num">{units(m.mined)}</span>
-              <span class="num staked">{units(m.staked)}{#if m.validators > 0}<small>{validators(m.validators)}</small>{/if}</span>
+              <span class="num mined" data-unit="ORN">{units(m.mined)}</span>
+              <span class="num staked" data-unit={t('Staked')}>{units(m.staked)}{#if m.validators > 0}<small>{validators(m.validators)}</small>{/if}</span>
               <span class="now" class:on={m.mining}>{m.mining ? t('Mining') : t('Idle')}</span>
             </div>
           {/each}
         </section>
-        {#if chat && crew.group && width < 1180}
-          <button class="action wide" onclick={() => openChat(crew.group!)}><MessageCircle size={15}/>{t('Open crew chat')}</button>
-        {/if}
       </main>
-      {#if chat && viewer && crew.group && width >= 1180}
+      {#if chat && viewer && crew.group && chatBeside}
         {#key crew.group}<CrewChat {chat} {viewer} group={crew.group} name={crew.name} open={() => openChat(crew.group!)}/>{/key}
+      {:else if chat && viewer && crew.group && chatOver}
+        <button class="scrim" aria-label={t('Close')} onclick={() => chatOver = false}></button>
+        <aside class="over">{#key crew.group}<CrewChat {chat} {viewer} group={crew.group} name={crew.name} open={() => openChat(crew.group!)}/>{/key}</aside>
       {/if}
     </div>
   {:else}
@@ -383,17 +390,22 @@
   header b { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 540; overflow: hidden; text-overflow: ellipsis; }
   .sep { color: var(--quiet); }
   .drag { flex: 1; align-self: stretch; }
-  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; font-size: 12.5px; border: 1px solid #6b5426; background: #1c160b; color: #f3d9a0; }
   .seats { color: var(--dim); font-size: 12.5px; }
   .center { flex: 1; display: grid; place-items: center; }
   .body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); --pad: clamp(20px, 3vw, 52px); }
-  .body.chat { grid-template-columns: minmax(0, 1fr) clamp(300px, 27vw, 400px); }
+  .body.chat { grid-template-columns: minmax(0, 1fr) clamp(320px, 30%, 400px); }
+  .body:not(.find):not(.board) { position: relative; }
+  .scrim { position: absolute; inset: 0; z-index: 5; background: rgba(0, 0, 0, .35); border: 0; border-radius: 0; }
+  .over { position: absolute; top: 0; right: 0; bottom: 0; z-index: 6; width: min(400px, 100%); display: flex; flex-direction: column;
+    background: var(--bg, #000); border-left: 1px solid var(--stroke); box-shadow: -24px 0 48px rgba(0, 0, 0, .45); animation: slide .18s ease-out; }
+  .over > :global(*) { flex: 1; min-height: 0; }
+  @keyframes slide { from { transform: translateX(24px); opacity: 0; } }
   .body.find { grid-template-columns: minmax(0, 1fr) clamp(300px, 27vw, 400px); }
-  main { overflow: auto; min-height: 0; padding-bottom: 40px; }
+  main { overflow: auto; min-height: 0; padding-bottom: 40px; container: crew / inline-size; }
   section { border-bottom: 1px solid var(--stroke); }
   .hero { display: flex; align-items: center; gap: 22px; padding: 28px var(--pad); }
   .title { flex: 1; min-width: 0; }
-  h2 { display: flex; align-items: center; gap: 12px; font-size: 26px; font-weight: 650; letter-spacing: -.01em; }
+  h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 26px; font-weight: 650; letter-spacing: -.01em; }
   .level { font-size: 12.5px; font-weight: 600; padding: 2px 9px; border-radius: 6px; background: linear-gradient(135deg, #d9c8ff, #ff9dc4); color: #17131f; }
   .tag { font-size: 12px; font-weight: 650; padding: 2px 7px; border-radius: 6px; border: 1px solid var(--stroke); color: var(--dim); }
   .title p { color: var(--dim); font-size: 13.5px; margin-top: 6px; }
@@ -401,18 +413,37 @@
   .faces { display: flex; align-items: center; }
   .faces :global(> *) { margin-left: -8px; }
   .faces small { margin-left: 8px; color: var(--dim); }
-  .stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .stats div { min-width: 0; padding: 20px min(var(--pad), 20px); border-right: 1px solid var(--stroke); }
-  .stats div:first-child { padding-left: var(--pad); }
-  .stats div:last-child { padding-right: var(--pad); }
-  .stats small, .stats b, .stats em { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .stats div:last-child { border-right: 0; }
-  .stats small { display: block; }
-  .stats small, .members small { color: var(--dim); font-size: 12.5px; }
-  .stats b { display: block; margin-top: 6px; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .stats em { display: block; margin-top: 4px; font-style: normal; font-size: 12.5px; color: var(--dim); }
+  /* Six figures: one row when there's room, else three or two a row.
+     Nothing is cut short: labels wrap, figures keep their size. */
+  .stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  /* Each tile spans three shared rows (label, figure, note), so figures
+     line up across a row even when one label wraps. */
+  .stats > div { min-width: 0; padding: 20px 18px; border-left: 1px solid var(--stroke); display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; }
+  .stats > div > * { align-self: start; justify-self: start; }
+  .stats > div > small { align-self: end; }
+  .stats > div:nth-child(6n + 1) { border-left: 0; padding-left: var(--pad); }
+  .stats > div:nth-child(6n) { padding-right: var(--pad); }
+  @container crew (max-width: 960px) {
+    .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .stats > div:nth-child(n) { border-left: 1px solid var(--stroke); padding: 20px 18px; }
+    .stats > div:nth-child(3n + 1) { border-left: 0; padding-left: var(--pad); }
+    .stats > div:nth-child(3n) { padding-right: var(--pad); }
+    .stats > div:nth-child(n + 4) { border-top: 1px solid var(--stroke); }
+  }
+  @container crew (max-width: 520px) {
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stats > div:nth-child(n) { border-left: 1px solid var(--stroke); border-top: 0; padding: 18px 16px; }
+    .stats > div:nth-child(2n + 1) { border-left: 0; padding-left: var(--pad); }
+    .stats > div:nth-child(2n) { padding-right: var(--pad); }
+    .stats > div:nth-child(n + 3) { border-top: 1px solid var(--stroke); }
+  }
+  .stats small { display: block; color: var(--dim); font-size: 12.5px; line-height: 1.35; }
+  .members small { color: var(--dim); font-size: 12.5px; }
+  .stats b { display: flex; align-items: baseline; gap: 5px; margin-top: 6px; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .stats b span { font-size: 13px; color: var(--dim); font-weight: 500; }
+  .stats .rays b { align-items: center; gap: 7px; color: #f3d9a0; }
+  .stats em { display: inline-block; margin-top: 6px; font-style: normal; font-size: 12px; line-height: 1.35; }
   .goals .head h3 { padding: 0; }
-  .stats b span { font-size: 13px; color: var(--dim); font-weight: 500; margin-left: 5px; }
   .goals .head, h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 20px var(--pad) 14px; }
   h3 { justify-content: flex-start; font-size: 14px; font-weight: 600; }
   h3 small { color: var(--dim); font-weight: 450; font-size: 13px; }
@@ -440,7 +471,7 @@
   .bar.met i { background: #7fe0b5; }
   .track { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
   .track .bar { flex: none; }
-  .track small { color: var(--dim); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .track small { color: var(--dim); font-size: 11.5px; line-height: 1.35; }
   .count { white-space: nowrap; text-align: right; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .reward, .paid { justify-self: end; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap; }
   .reward { padding: 5px 11px; border-radius: 999px; border: 1px solid #6b5426; background: #1c160b; color: #f3d9a0; }
@@ -454,16 +485,27 @@
   .who { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .who > span { min-width: 0; }
   .who b { display: flex; align-items: center; gap: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .who small { display: block; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .who small { display: block; margin-top: 2px; line-height: 1.35; }
   em { font-style: normal; font-size: 10.5px; font-weight: 650; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--stroke); color: var(--dim); }
   .hours { display: flex; align-items: center; gap: 12px; }
   .hours b { min-width: 52px; text-align: right; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .num { text-align: right; font-variant-numeric: tabular-nums; font-size: 13.5px; }
   .num.staked { min-width: 0; }
-  .num.staked small { display: block; margin-top: 2px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .num.staked small { display: block; margin-top: 2px; font-size: 12px; white-space: nowrap; }
+  /* Narrow: each member on two lines, figures labelled since the column
+     heads are gone. */
+  @container crew (max-width: 680px) {
+    .row.m.labels { display: none; }
+    .row.m { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'who who now' 'hours mined staked'; row-gap: 10px; column-gap: 20px; }
+    .row.m > .who { grid-area: who; }
+    .row.m > .hours { grid-area: hours; }
+    .row.m > .mined { grid-area: mined; }
+    .row.m > .staked { grid-area: staked; }
+    .row.m > .now { grid-area: now; }
+    .row.m > .num::before { content: attr(data-unit); display: block; color: var(--dim); font-size: 11.5px; }
+  }
   .now { justify-self: end; color: var(--dim); font-size: 13px; display: inline-flex; align-items: center; gap: 7px; }
   .now.on::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #7fe0b5; }
-  .wide { width: calc(100% - 2 * var(--pad)); margin: 18px var(--pad) 0; justify-content: center; }
   .intro { padding: 28px var(--pad) 22px; }
   .intro p { color: var(--dim); font-size: 13.5px; margin-top: 8px; }
   .tools { display: flex; align-items: center; gap: 8px; padding: 14px var(--pad); border-bottom: 1px solid var(--stroke); }
@@ -518,11 +560,8 @@
   @media (max-width: 900px) {
     .body.find, .body.chat { grid-template-columns: minmax(0, 1fr); }
     .start { border-left: 0; border-top: 1px solid var(--stroke); }
-    .stats { grid-template-columns: 1fr 1fr; }
-    .stats div:nth-child(2n) { border-right: 0; }
-    .stats div { padding-inline: var(--pad); }
-    .row { grid-template-columns: minmax(0, 1fr) 90px; }
-    .row > :nth-child(3), .row > :nth-child(4), .members .row > :nth-child(5) { display: none; }
+    .row:not(.m) { grid-template-columns: minmax(0, 1fr) 90px; }
+    .row:not(.m) > :nth-child(3), .row:not(.m) > :nth-child(4) { display: none; }
     .row.list { grid-template-columns: minmax(0, 1fr) auto; }
     .row.list > :nth-child(n+2):not(.go) { display: none; }
     .hero { flex-wrap: wrap; }
