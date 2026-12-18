@@ -12,11 +12,12 @@ on:
         required: true
         type: string
       apple_runner:
-        description: Standard GitHub Mac host (output is always arm64)
+        description: GitHub Mac host (output is always arm64). xlarge = paid M2 Pro larger runner
         type: choice
         required: true
-        default: macos-15
+        default: macos-26-xlarge
         options:
+          - macos-26-xlarge
           - macos-15
           - macos-26
           - macos-26-intel
@@ -37,12 +38,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {platform: android, runner: ubuntu-24.04}
-          - {platform: windows, runner: windows-2025}
+          - {platform: android, runner: orien-linux-16core}
+          - {platform: windows, runner: orien-windows-16core}
           - platform: mac
-            runner: ${{ inputs.apple_runner == 'macos-26-intel' && 'macos-26-intel' || inputs.apple_runner == 'macos-26' && 'macos-26' || 'macos-15' }}
+            runner: ${{ contains(fromJSON('["macos-26-xlarge","macos-15","macos-26","macos-26-intel"]'), inputs.apple_runner) && inputs.apple_runner || 'macos-26-xlarge' }}
           - platform: ios
-            runner: ${{ inputs.apple_runner == 'macos-26-intel' && 'macos-26-intel' || inputs.apple_runner == 'macos-26' && 'macos-26' || 'macos-15' }}
+            runner: ${{ contains(fromJSON('["macos-26-xlarge","macos-15","macos-26","macos-26-intel"]'), inputs.apple_runner) && inputs.apple_runner || 'macos-26-xlarge' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
@@ -50,7 +51,6 @@ jobs:
       VERSION: ${{ inputs.version }}
       IOS_BUILD: ${{ inputs.ios_build }}
       CARGO_INCREMENTAL: '0'
-      CARGO_BUILD_JOBS: '4'
       CARGO_TERM_COLOR: never
     defaults:
       run:
