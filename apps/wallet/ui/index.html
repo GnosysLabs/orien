@@ -8334,6 +8334,9 @@
     const wasBack = backing;
     backing = false;
     bugStep(id);
+    // A screen always opens in place, never part-way across from a swipe
+    // back that was cut short.
+    if (ios && $(id) && !$(id).classList.contains("swipe-settle")) { $(id).classList.remove("swiping"); $(id).style.transform = ""; }
     if (id !== "home") {
       // Keep the originating network mounted while its transfer screen is open.
       if (id !== "network-send" && !(id === "receive" && !$("chain-home").hidden)) window.OrienV1?.closePortfolio?.();
@@ -8439,31 +8442,12 @@
   if (ios) {
     const EDGE = 30;
     let sw = null;
-    document.addEventListener("touchstart", (e) => {
-      sw = null;
-      if (e.touches.length !== 1 || document.querySelector("dialog.wc-sheet[open]")) return;
-      const t = e.touches[0];
-      if (t.clientX > EDGE) return;
-      const addon = e.target.closest(".v1-addon-host");
-      if (addon) {
-        // Not while one of its own cards (Invite, a sheet) is open over it.
-        if (!window.OrienV1?.back || addon.querySelector(".layer")) return;
-        const pane = [...addon.children].find((el) => getComputedStyle(el).position === "fixed") || addon;
-        sw = { screen: pane, back: { click: () => window.OrienV1?.back?.() }, x: t.clientX, y: t.clientY, t: Date.now(), dx: 0, going: false, past: false };
-        return;
-      }
-      if (document.querySelector('[id$="-veil"]:not([hidden])') || document.documentElement.classList.contains("scanning")) return;
-      const screen = document.querySelector("main > .screen:not([hidden])");
-      const back = screen && screenBack(screen);
-      if (!back) return;
-      sw = { screen, back, x: t.clientX, y: t.clientY, t: Date.now(), dx: 0, going: false, past: false };
-    }, { passive: true });
-    document.addEventListener("touchmove", (e) => {
+    const move = (e) => {
       if (!sw) return;
       const t = e.touches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y;
       if (!sw.going) {
         // Up or down first: a scroll, not a swipe.
-        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; }
+        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { drop(); return; }
         if (dx < 8) return;
         sw.going = true;
         sw.screen.classList.add("swiping");
@@ -8474,10 +8458,11 @@
       sw.screen.style.transform = `translateX(${sw.dx}px)`;
       const past = sw.dx > sw.screen.offsetWidth / 3;
       if (past !== sw.past) { sw.past = past; feel("selection"); }
-    }, { passive: false });
+    };
     const done = () => {
       if (!sw) return;
       const s = sw; sw = null;
+      s.off();
       if (!s.going) return;
       const w = s.screen.offsetWidth, speed = s.dx / Math.max(1, Date.now() - s.t);
       const go = s.dx > w / 3 || (speed > 0.5 && s.dx > 40);
@@ -8491,8 +8476,48 @@
         s.screen.style.transform = "";
       }, 200);
     };
-    document.addEventListener("touchend", done, { passive: true });
-    document.addEventListener("touchcancel", done, { passive: true });
+    // A finger's moves and lift go to what it first touched. When that is
+    // redrawn mid-swipe (Notifications filling in its list, a row's looks
+    // arriving), it has left the page and they never reach the document:
+    // the screen was left part-way across, running off the right edge. So
+    // they're heard on what was touched itself.
+    const follow = (el) => {
+      el.addEventListener("touchmove", move, { passive: false });
+      el.addEventListener("touchend", done, { passive: true });
+      el.addEventListener("touchcancel", done, { passive: true });
+      return () => {
+        el.removeEventListener("touchmove", move, { passive: false });
+        el.removeEventListener("touchend", done, { passive: true });
+        el.removeEventListener("touchcancel", done, { passive: true });
+      };
+    };
+    // A swipe given up (a second finger, or a scroll): the screen goes back
+    // where it belongs.
+    const drop = () => {
+      if (!sw) return;
+      const s = sw; sw = null;
+      s.off();
+      if (s.going) { s.screen.classList.remove("swiping"); s.screen.style.transform = ""; }
+    };
+    document.addEventListener("touchstart", (e) => {
+      drop();
+      if (e.touches.length !== 1 || document.querySelector("dialog.wc-sheet[open]")) return;
+      const t = e.touches[0];
+      if (t.clientX > EDGE) return;
+      const addon = e.target.closest(".v1-addon-host");
+      if (addon) {
+        // Not while one of its own cards (Invite, a sheet) is open over it.
+        if (!window.OrienV1?.back || addon.querySelector(".layer")) return;
+        const pane = [...addon.children].find((el) => getComputedStyle(el).position === "fixed") || addon;
+        sw = { screen: pane, back: { click: () => window.OrienV1?.back?.() }, x: t.clientX, y: t.clientY, t: Date.now(), dx: 0, going: false, past: false, off: follow(e.target) };
+        return;
+      }
+      if (document.querySelector('[id$="-veil"]:not([hidden])') || document.documentElement.classList.contains("scanning")) return;
+      const screen = document.querySelector("main > .screen:not([hidden])");
+      const back = screen && screenBack(screen);
+      if (!back) return;
+      sw = { screen, back, x: t.clientX, y: t.clientY, t: Date.now(), dx: 0, going: false, past: false, off: follow(e.target) };
+    }, { passive: true });
   }
   // The pearl sheens all keep one clock. A post repainted after a tap
   // makes its buttons anew, and a new element's animation would start over
