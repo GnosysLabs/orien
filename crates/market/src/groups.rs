@@ -9,7 +9,9 @@
 
 use crate::api::{App, Failure, refused, screened};
 use crate::community::{Gif, is_reaction};
+use crate::stickers::Spot;
 use crate::store::{Store, now};
+use crate::supers::{Place, Reacted};
 use anyhow::{Result, bail};
 use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
@@ -464,6 +466,27 @@ impl Store {
         Ok((id, others))
     }
 
+    /// Sends the sticker `mood` of `sender`'s own Orien, as a text message of
+    /// its words with the sticker kept beside it (stickers.rs). The same
+    /// checks hold as for words. Gives its id, the other members, to tell,
+    /// and the words.
+    pub fn group_send_sticker(&self, group: i64, sender: i64, mood: &str, reply_to: Option<i64>) -> Result<(i64, Vec<i64>, String)> {
+        let sticker = self.sticker_check(sender, mood)?;
+        let others = self.group_may_send(group, sender)?;
+        self.group_check_reply(group, sender, reply_to)?;
+        let body = sticker.words();
+        let at = now() as i64;
+        self.db.execute(
+            "INSERT INTO group_messages (grp, sender, body, kind, reply_to, created) VALUES (?1, ?2, ?3, 'text', ?4, ?5)",
+            params![group, sender, body, reply_to, at],
+        )?;
+        let id = self.db.last_insert_rowid();
+        self.sticker_keep(Spot::Group, id, &sticker)?;
+        self.db.execute("UPDATE chat_groups SET updated = ?2 WHERE id = ?1", params![group, at])?;
+        self.db.execute("UPDATE group_members SET read = ?3 WHERE grp = ?1 AND account = ?2", params![group, sender, id])?;
+        Ok((id, others, body))
+    }
+
     /// The members `body` names with @Name, as the Orien group chat finds
     /// names: each once whatever the case, never the author, at most
     /// `MAX_MENTIONS`. Only people in the group can be named.
@@ -548,6 +571,9 @@ impl Store {
         if self.group_message_of(group, account, message, false)? != "text" {
             bail!("only words can be edited");
         }
+        if self.is_sticker(Spot::Group, message)? {
+            bail!(crate::stickers::NO_EDIT);
+        }
         Ok(body)
     }
 
@@ -579,12 +605,19 @@ impl Store {
         for table in ["group_pictures", "group_gifs", "group_reactions", "group_mentions"] {
             self.db.execute(&format!("DELETE FROM {table} WHERE message = ?1"), [message])?;
         }
+        self.sticker_drop(Spot::Group, message)?;
         Ok(files)
     }
 
     /// Adds `emoji` from `account` to a message, or takes it back. Gives
     /// whether it's on, and who wrote the message.
     pub fn group_react(&self, group: i64, account: i64, message: i64, emoji: &str) -> Result<(bool, Option<i64>)> {
+        let (reacted, sender) = self.group_reaction(group, account, message, emoji, false)?;
+        Ok((reacted.on(), sender))
+    }
+
+    /// As `group_react`, or with `super_` a super reaction (supers.rs).
+    pub fn group_reaction(&self, group: i64, account: i64, message: i64, emoji: &str, super_: bool) -> Result<(Reacted, Option<i64>)> {
         if !is_reaction(emoji) {
             bail!("that reaction isn't an emoji");
         }
@@ -599,22 +632,7 @@ impl Store {
             )
             .optional()?;
         let Some(sender) = sender else { bail!("that message is gone") };
-        let taken = self.db.execute(
-            "DELETE FROM group_reactions WHERE message = ?1 AND account = ?2 AND emoji = ?3",
-            params![message, account, emoji],
-        )?;
-        if taken == 0 {
-            let kinds: i64 = self.db.query_row(
-                "SELECT COUNT(DISTINCT emoji) FROM group_reactions WHERE message = ?1 AND emoji != ?2",
-                params![message, emoji],
-                |row| row.get(0),
-            )?;
-            if kinds >= crate::community::REACTION_KINDS {
-                bail!("that message has as many different reactions as it can take");
-            }
-            self.db.execute("INSERT INTO group_reactions (message, account, emoji) VALUES (?1, ?2, ?3)", params![message, account, emoji])?;
-        }
-        Ok((taken == 0, sender))
+        Ok((self.reaction(Place::Group, message, account, emoji, super_)?, sender))
     }
 
     /// The groups `account` is in, most recent first, each with its last
@@ -779,6 +797,8 @@ impl Store {
             m["mentions"] = json!(if kind == "text" { self.group_mentions(id)? } else { Vec::new() });
             out.push(m);
         }
+        // A sticker of its sender's Orien, drawn in place of the words.
+        self.stickers_attach(Spot::Group, &mut out)?;
         Ok(out)
     }
 
@@ -824,6 +844,7 @@ impl Store {
                 names.push(json!(name));
             }
         }
+        self.mark_supers(Place::Group, message, viewer, &mut out)?;
         Ok(out)
     }
 
@@ -958,6 +979,10 @@ pub struct NewMessage {
     #[serde(default)]
     pictures: Vec<String>,
     reply_to: Option<i64>,
+    /// A sticker of the sender's own Orien, by mood (stickers.rs), sent on
+    /// its own in place of words, photos or a GIF.
+    #[serde(default)]
+    sticker: Option<String>,
     #[serde(default)]
     client_id: Option<String>,
     /// A send effect from the Rays shop that the sender owns ("send-confetti"),
@@ -973,21 +998,29 @@ async fn send(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i6
 }
 
 async fn send_once(app: Arc<App>, sender: i64, id: i64, given: NewMessage) -> Result<Response, Failure> {
-    // Photos were screened as they were uploaded; a GIF comes from KLIPY's
-    // filtered search. Words are read first.
-    if given.pictures.is_empty() && given.gif.is_none() {
-        let text = Store::group_text(&given.body).map_err(refused)?;
-        {
-            let store = app.store();
-            store.group_may_send(id, sender).map_err(refused)?;
-            store.send_effect(sender, given.effect.as_deref()).map_err(refused)?;
+    // A sticker's words are always the same: nothing to screen, and nobody
+    // named in them.
+    let (message, others, words) = if let Some(mood) = &given.sticker {
+        crate::stickers::alone(&given.body, &given.pictures, given.gif.is_some()).map_err(refused)?;
+        app.store().group_send_sticker(id, sender, mood, given.reply_to).map_err(refused)?
+    } else {
+        // Photos were screened as they were uploaded; a GIF comes from
+        // KLIPY's filtered search. Words are read first.
+        if given.pictures.is_empty() && given.gif.is_none() {
+            let text = Store::group_text(&given.body).map_err(refused)?;
+            {
+                let store = app.store();
+                store.group_may_send(id, sender).map_err(refused)?;
+                store.send_effect(sender, given.effect.as_deref()).map_err(refused)?;
+            }
+            screened(&app, "message", move |s| s.message(&text)).await?;
         }
-        screened(&app, "message", move |s| s.message(&text)).await?;
-    }
-    let (message, others) = app
-        .store()
-        .group_send(id, sender, &given.body, given.gif.as_ref(), &given.pictures, given.reply_to, given.effect.as_deref())
-        .map_err(refused)?;
+        let (message, others) = app
+            .store()
+            .group_send(id, sender, &given.body, given.gif.as_ref(), &given.pictures, given.reply_to, given.effect.as_deref())
+            .map_err(refused)?;
+        (message, others, given.body.clone())
+    };
     app.typing.mark(crate::typing::Place::Group(id), sender, false);
     let (name, group) = {
         let store = app.store();
@@ -996,12 +1029,12 @@ async fn send_once(app: Arc<App>, sender: i64, id: i64, given: NewMessage) -> Re
         (name, group)
     };
     let kind = if !given.pictures.is_empty() { "photo" } else if given.gif.is_some() { "gif" } else { "text" };
-    let said = crate::push::message_text(&name, kind, &given.body, None);
+    let said = crate::push::message_text(&name, kind, &words, None);
     // Members named with @ hear that they were, as in the Orien group chat.
     let named = if kind == "text" { app.store().group_mentioned(message)? } else { Vec::new() };
     for account in others {
         let body = if named.contains(&account) {
-            format!("{name} mentioned you in {group}: {}", crate::push::message_text("", kind, &given.body, None).trim_start_matches(": "))
+            format!("{name} mentioned you in {group}: {}", crate::push::message_text("", kind, &words, None).trim_start_matches(": "))
         } else {
             format!("{group}: {said}")
         };
@@ -1036,12 +1069,19 @@ async fn delete(State(app): State<Arc<App>>, headers: HeaderMap, Path((id, messa
 #[derive(Deserialize)]
 pub struct Reaction {
     emoji: String,
+    /// A super reaction, paid with Rays (supers.rs).
+    #[serde(default, rename = "super")]
+    super_: bool,
 }
 
 async fn react(State(app): State<Arc<App>>, headers: HeaderMap, Path((id, message)): Path<(i64, i64)>, Json(given): Json<Reaction>) -> Result<Response, Failure> {
     let account = app.signed_in(&headers)?;
-    let (on, _) = app.store().group_react(id, account, message, &given.emoji).map_err(refused)?;
-    Ok(Json(json!({ "on": on })).into_response())
+    let store = app.store();
+    let (reacted, _) = store.group_reaction(id, account, message, &given.emoji, given.super_).map_err(refused)?;
+    if given.super_ {
+        return Ok(Json(store.super_answer(account)?).into_response());
+    }
+    Ok(Json(json!({ "on": reacted.on() })).into_response())
 }
 
 #[derive(Deserialize)]

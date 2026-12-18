@@ -48,8 +48,8 @@
       <div class="top">
         <div class="banner">{#if p.banner}<Picture file={p.banner} load={f.picture}/>{/if}</div>
         {#if p.banner}<div class="reflect" aria-hidden="true"><Picture file={p.banner} load={f.picture}/></div>{/if}
-        <div class="face look-seat"><Avatar name={p.name} file={p.picture} look={p.look} size={64} load={f.picture}/></div>
         {#if effectOf(p.look)}<Effect item={effectOf(p.look)!}/>{/if}
+        <div class="face look-seat"><Avatar name={p.name} file={p.picture} look={p.look} size={64} load={f.picture}/></div>
         {#if p.id !== f.you?.id}{@render more()}{/if}
       </div>
       <div class="who">
@@ -190,7 +190,9 @@
   .actions .action { min-height: 30px; font-size: 12px; padding: 0 8px; }
   .joined { display: block; margin-top: 9px; }
   .hero.mini { padding: 0 16px 16px; }
-  .top { position: relative; isolation: isolate; margin: 0 -16px; padding-bottom: 32px; }
+  .top { position: relative; isolation: isolate; margin: 0 -16px; padding-bottom: 32px;
+    /* The card holding it rounds its corners (--card-corner) without clipping, so frames can stand out. */
+    border-radius: var(--card-corner, 0px) var(--card-corner, 0px) 0 0; }
   /* The banner mirrored just under itself, like a reflection in water, fading out
      by the bottom of the avatar. Only the part inside the header shows. */
   .reflect { position: absolute; left: 0; right: 0; top: 93px; bottom: 0; overflow: hidden; pointer-events: none; }
@@ -201,7 +203,7 @@
     --uneven: linear-gradient(90deg, #000, #000b 14%, #000 29%, #0007 47%, #000e 62%, #0009 80%, #000);
     -webkit-mask-image: var(--fade), var(--uneven); mask-image: var(--fade), var(--uneven);
     -webkit-mask-composite: source-in; mask-composite: intersect; }
-  .banner { height: 96px; overflow: hidden; background: linear-gradient(135deg, var(--selected), var(--panel)); }
+  .banner { height: 96px; overflow: hidden; border-radius: inherit; background: linear-gradient(135deg, var(--selected), var(--panel)); }
   .corner { position: absolute; z-index: 2; top: 8px; right: 8px; width: 32px; height: 32px;
     border-radius: 50%; color: #fff; background: #0009; }
   .corner:enabled:hover { background: #000c; color: #fff; }

@@ -31,7 +31,7 @@
   import X from '@lucide/svelte/icons/x';
   import { display } from '../../preferences.svelte.ts';
   import { haptic } from '../../platform.ts';
-  import { refreshPeople } from '../../services/payments.ts';
+  import { refreshPeople, type SwapUnit } from '../../services/payments.ts';
   import { setupRobots } from '../../services/robots.ts';
   import type { Asset, Snapshot, Unit, WalletControls } from '../../services/wallet.ts';
   import { formatAmount } from '../../services/amount.ts';
@@ -104,8 +104,14 @@
     await transfers!.setup(wallet);
     if (owner === wallet) await refreshWallet();
   }
-  // The USDT panel belongs to Solana, whose swap pair is SOL/USDC.
-  const swapInput = $derived(chain === -1 ? 'SOL' : asset.unit);
+  // The USDT panel belongs to Solana: a swap from it pays USDT.
+  const swapInput = $derived(chain === -1 ? 'USDT' : asset.unit);
+  // USDT isn't one of the wallet's assets: the portfolio client reads its balance.
+  const readUsdt = $derived.by(() => {
+    const client = controls?.portfolio, wallet = owner;
+    return client && snapshot.solanaAddress && !settings.hidden
+      ? () => client.request<string>(wallet, { kind: 'solana_usdt' }) : undefined;
+  });
   const swap = $derived(swapInput !== 'ORN' && transfers?.swap ? () => { swapping = true; } : undefined);
   $effect(() => { if (!swap || settings.hidden) swapping = false; });
   const canSend = $derived(!!controls?.payments && !!snapshot.payment &&
@@ -179,6 +185,14 @@
     if (!controls?.community) return;
     if (community && tab === 'Community') community.profile(name);
     else { pendingProfile = name; tab = 'Community'; morePage = undefined; }
+  }
+  // The Rays shop on one of its tabs (the sticker picker asks for Stickers), opened once the feed is up.
+  let pendingShop = $state<{ tab: string }>();
+  $effect(() => { if (community && pendingShop) { community.shop(pendingShop.tab); pendingShop = undefined; } });
+  function showShop(shopTab: string) {
+    if (!controls?.community) return;
+    if (community && tab === 'Community') community.shop(shopTab);
+    else { pendingShop = { tab: shopTab }; tab = 'Community'; morePage = undefined; }
   }
   let settingsSection = $state<string>();
   function manageWallets() { settingsSection = 'wallets'; tab = 'More'; morePage = 'Settings'; }
@@ -356,8 +370,8 @@
 {/if}
 {#if swapping && transfers?.swap && swapInput !== 'ORN' && !settings.hidden}
   {#key owner}
-    <SolanaSwap {owner} initial={swapInput} {choices} client={transfers.swap}
-      setup={addressesLocked ? unlockAddresses : undefined}
+    <SolanaSwap {owner} initial={swapInput as SwapUnit} {choices} client={transfers.swap}
+      usdt={readUsdt} setup={addressesLocked ? unlockAddresses : undefined}
       openLink={controls?.community ? url => controls!.community!.request(null, { kind: 'open', url }) : undefined}
       {refreshWallet} close={() => swapping = false}/>
   {/key}
@@ -498,6 +512,7 @@
         owner={snapshot.overview.address}
         names={Object.fromEntries((snapshot.wallets ?? []).map(w => [w.address, w.name]))}
         menu={navMenu} {banner} client={chat} exit={() => tab = 'Wallet'}
+        openShop={controls?.community ? showShop : undefined}
         openPost={controls?.community ? id => { sharedPost = id; tab = 'Community'; morePage = undefined; } : undefined}/>
     {:else if tab === 'Community' && controls?.community}
       <Community bind:this={community} menu={navMenu} {banner} client={network!} memory={feedMemory}

@@ -543,6 +543,8 @@
   "Pending": "Tertunda",
   "Pending in your Bitcoin wallet until Bitcoin confirms it, usually within the hour": "Tertunda di dompet Bitcoin Anda sampai Bitcoin mengonfirmasinya, biasanya dalam satu jam",
   "People": "Orang",
+  "Latest": "Terbaru",
+  "For you": "Untuk Anda",
   "People you block can't message you, and you don't see each other's profiles, posts or listings. Unblock someone to see them again.": "Orang yang Anda blokir tidak dapat mengirim pesan kepada Anda, dan kalian tidak saling melihat profil, postingan, atau iklan. Buka blokir untuk melihat mereka lagi.",
   "People you've talked with": "Orang yang pernah Anda ajak bicara",
   "Philippine peso": "Peso Filipina",
@@ -1163,6 +1165,10 @@
   "The payment didn't reach Solana in time. Nothing was paid.": "Pembayaran tidak sampai ke Solana tepat waktu. Tidak ada yang dibayar.",
   "Not enough SOL to swap and pay Solana's fees.": "SOL tidak cukup untuk menukar dan membayar biaya Solana.",
   "No USDC to swap.": "Tidak ada USDC untuk ditukar.",
+  "No USDT to swap.": "Tidak ada USDT untuk ditukar.",
+  "Jupiter can't pay Solana's fee for this swap. Add about 0.004 SOL to this wallet, or swap a larger amount.": "Jupiter tidak bisa membayar biaya Solana untuk swap ini. Tambahkan sekitar 0.004 SOL ke dompet ini, atau tukar jumlah yang lebih besar.",
+  "This wallet doesn't hold enough USDT for this swap.": "Dompet ini tidak punya cukup USDT untuk penukaran ini.",
+  "This wallet doesn't hold enough USDC for this swap.": "Dompet ini tidak punya cukup USDC untuk penukaran ini.",
   "Update Orien Wallet to Add": "Perbarui Orien Wallet untuk menambahkan",
   "Update Orien Wallet to Open": "Perbarui Orien Wallet untuk membuka",
   "This app needs a newer Orien Wallet. Update Orien Wallet to open it.": "Aplikasi ini memerlukan Orien Wallet yang lebih baru. Perbarui Orien Wallet untuk membukanya.",
@@ -2315,7 +2321,7 @@
       "Kirim {0} dari dompet SOL Anda"
     ],
     [
-      "^Swap ([\\d.,]+ (?:SOL|USDC))$",
+      "^Swap ([\\d.,]+ (?:SOL|USDC|USDT))$",
       "Tukar {0}"
     ],
     [
@@ -2531,7 +2537,7 @@
       "Ditambah {0} SOL untuk membuka akun USDC penerima."
     ],
     [
-      "^You can swap up to ([\\d.]+) (SOL|USDC)\\.$",
+      "^You can swap up to ([\\d.]+) (SOL|USDC|USDT)\\.$",
       "Anda dapat menukar hingga {0} {1}."
     ],
     [
@@ -2891,6 +2897,30 @@
       "Koneksi gagal di {0} dari {1} laporan penambang jam ini"
     ],
     [
+      "^You need (\\d+) more settled Rays for this\\.$",
+      "Anda butuh {0} Rays siap pakai lagi untuk ini."
+    ],
+    [
+      "^You can't super react right now: (.+)\\.$",
+      "Anda belum bisa memberi reaksi super: {0}."
+    ],
+    [
+      "^super reacted (.+) to your post$",
+      "memberi reaksi super {0} pada postingan Anda"
+    ],
+    [
+      "^super reacted (.+) to your reply$",
+      "memberi reaksi super {0} pada balasan Anda"
+    ],
+    [
+      "^super reacted (.+) to the network's post about you$",
+      "memberi reaksi super {0} pada postingan jaringan tentang Anda"
+    ],
+    [
+      "^super reacted (.+) to your message in the Orien group chat$",
+      "memberi reaksi super {0} pada pesan Anda di obrolan grup Orien"
+    ],
+    [
       "^Sent with (.+)$",
       "Dikirim dengan {0}",
       "^Spotlight · (\\d+) min left$",
@@ -2909,8 +2939,8 @@
       "{0} jam"
     ],
     [
-      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
-      "Tetap di paling atas Orang untuk semua orang. Maksimal {0} sekaligus di seluruh Orien."
+      "^It stays on top of Latest for everyone\\. (\\d+) at a time across Orien\\.$",
+      "Tetap di paling atas Terbaru untuk semua orang. Maksimal {0} sekaligus di seluruh Orien."
     ],
     [
       "^(\\d+) of (\\d+) spots open$",
@@ -3222,15 +3252,15 @@
       "note": "Nama berfungsi untuk siapa saja yang alamat Solana-nya tertaut ke profil mereka."
     },
     "sol-swap": {
-      "title": "Tukar SOL dan USDC",
+      "title": "Tukar SOL, USDC, dan USDT",
       "steps": [
-        "Di Beranda, klik <b>SOL</b> di atas saldo Anda, lalu <b>SOL</b> atau <b>USDC</b> di samping saldo.",
-        "Klik tombol tukar (dua panah) di samping <b>Aset Solana</b>.",
-        "Ketik berapa yang ingin dibayar. Klik koin di samping jumlah untuk menukar ke arah sebaliknya.",
-        "Klik <b>Tinjau penukaran</b> dan periksa apa yang akan Anda terima.",
-        "Klik tombol <b>Tukar</b> untuk mengonfirmasi."
+        "Di Beranda, ketuk <b>SOL</b> di atas saldo Anda, lalu <b>SOL</b> atau <b>USDC</b> di samping saldo.",
+        "Ketuk <b>Tukar</b> di bawah koin.",
+        "Pilih <b>USDC</b> atau <b>USDT</b>, lalu ketik berapa yang ingin dibayar. Ketuk koin di samping jumlah untuk menukar ke arah sebaliknya.",
+        "Ketuk <b>Tinjau penukaran</b> dan periksa apa yang akan Anda terima serta biayanya.",
+        "Ketuk tombol <b>Tukar</b> untuk mengonfirmasi."
       ],
-      "note": "Penukaran berjalan melalui Jupiter, di Solana. Dompet memeriksa setiap penukaran sebelum menandatanganinya, dan penukaran selesai dalam hitungan detik."
+      "note": "Penukaran berjalan melalui Jupiter, di Solana. Jika dompet tidak punya SOL untuk biaya Solana, Jupiter membayarnya pada penukaran yang diterimanya, dengan biaya kecil yang ditampilkan sebelum Anda mengonfirmasi. Jika tidak, tambahkan sekitar 0.004 SOL. Dompet memeriksa setiap penukaran sebelum menandatanganinya, dan penukaran selesai dalam hitungan detik."
     },
     "buy-order": {
       "title": "Beli ORN dengan harga Anda sendiri",
@@ -3407,6 +3437,7 @@
   "already locked by the buyer, so usually within a minute. You need the ORN plus the Orien fee (0.1%, at most 1 ORN). If anything stops the swap, your ORN come back by themselves.": "yang sudah dikunci oleh pembeli, jadi biasanya dalam satu menit. Anda memerlukan ORN ditambah biaya Orien (0,1%, maksimal 1 ORN). Jika ada yang menghentikan penukaran, ORN Anda kembali dengan sendirinya.",
   "once the buyer pays, usually within a minute. You need the ORN plus the Orien fee (0.1%, at most 1 ORN). If anything stops the swap, your ORN come back by themselves.": "begitu pembeli membayar, biasanya dalam satu menit. Anda memerlukan ORN ditambah biaya Orien (0,1%, maksimal 1 ORN). Jika ada yang menghentikan penukaran, ORN Anda kembali dengan sendirinya.",
   "Swap SOL and USDC": "Tukar SOL dan USDC",
+  "Swap SOL, USDC and USDT": "Tukar SOL, USDC, dan USDT",
   "Refresh Solana balances": "Muat ulang saldo Solana",
   "Buy / Sell": "Beli / Jual",
   "Unlock Solana": "Buka kunci Solana",
@@ -3420,7 +3451,12 @@
   "Estimated receive": "Perkiraan diterima",
   "Minimum received": "Minimum diterima",
   "Network fee": "Biaya jaringan",
+  "Paid by Jupiter": "Dibayar Jupiter",
+  "Jupiter fee": "Biaya Jupiter",
+  "Orien fee": "Biaya Orien",
   "USDC account deposit": "Deposit akun USDC",
+  "USDT account deposit": "Deposit akun USDT",
+  "Stablecoin": "Stablecoin",
   "Recipient’s USDC account deposit": "Deposit akun USDC penerima",
   "Checking…": "Memeriksa…",
   "Checking fee…": "Memeriksa biaya…",
@@ -4034,6 +4070,13 @@
   "account suspended": "akun ditangguhkan",
   "Limits": "Batas",
   "New Rays are ready 3 days after you earn them.": "Rays baru siap dipakai 3 hari setelah Anda dapatkan.",
+  "Super": "Super",
+  "Free": "Gratis",
+  "Super reaction": "Reaksi super",
+  "You already super reacted with this.": "Anda sudah memberi reaksi super dengan emoji ini.",
+  "Super reactions stay.": "Reaksi super tidak bisa dibatalkan.",
+  "You can't super react right now: verify a wallet to earn Rays.": "Anda belum bisa memberi reaksi super: tautkan dompet untuk mendapat Rays.",
+  "You can't super react right now: this account can't earn Rays right now.": "Anda belum bisa memberi reaksi super: akun ini tidak dapat memperoleh Rays saat ini.",
   "Send with effect": "Kirim dengan efek",
   "It plays across the chat for everyone when your message arrives.": "Efek ini diputar di seluruh obrolan untuk semua orang saat pesan Anda tiba.",
   "Remove effect": "Hapus efek",
@@ -4078,5 +4121,9 @@
   "You need more settled Rays to shout.": "Anda butuh lebih banyak Rays yang siap dipakai untuk megafon.",
   "You can only shout your own messages.": "Megafon hanya bisa dipakai untuk pesan Anda sendiri.",
   "That message is gone.": "Pesan itu sudah tidak ada.",
-  "Shout isn't open on Orien Network yet.": "Megafon belum dibuka di Orien Network."
+  "Shout isn't open on Orien Network yet.": "Megafon belum dibuka di Orien Network.",
+  "Stickers": "Stiker",
+  "Sent a sticker": "Mengirim stiker",
+  "Adopt an Orien to send stickers.": "Adopsi Orien untuk mengirim stiker.",
+  "Get the Orien sticker pack in the Rays shop.": "Dapatkan paket stiker Orien di Toko Rays."
 }

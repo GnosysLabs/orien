@@ -1,9 +1,9 @@
 import { cursor, type CommunityClient, type CommunityRequest, type Face, type Notice, type Person,
-  type Look, type Post, type Results, type Shop, type ShopOrder, type Slot, type Social, type SpotlightStatus } from '../services/community.ts';
-import { RAYS_WALLET } from '../features/community/shopPay.ts';
+  type Look, type Post, type Results, type Shop, type Slot, type Social, type SpotlightStatus } from '../services/community.ts';
 import { items as catalog } from '../features/looks/looks.ts';
 import { ogLink, ogPicture } from './og.ts';
-import { dressSample, outfitNow, sampleEffects, sampleOrien, sampleOwned } from './wardrobe.ts';
+import { dressSample, outfitNow, sampleEffects, sampleOrien, sampleOwned, stickerPack } from './wardrobe.ts';
+import { PACK } from '../features/pets/stickers.ts';
 import { squareGif, tallGif, wideGif } from './gif.ts';
 import { sampleCrews } from './crew.ts';
 import { sampleShouts } from './messages.ts';
@@ -37,11 +37,13 @@ export function sampleCommunity(
   const owned = new Map<string, string | undefined>([['name-mint', undefined], ['frame-mint', undefined], ['sign-sagittarius', undefined], ['sign-pisces', 'mira'],
     ['wheel-jade', undefined], ['envelope-sakura', undefined],
     ...[...sampleOwned, ...sampleEffects].map(id => [id, undefined] as [string, undefined])]);
+  if (stickerPack.owned) owned.set(PACK, undefined);
   // ?pet=egg: no Orien yet, so outfits show on a sample one.
   const orien = typeof location !== 'undefined' && new URLSearchParams(location.search).get('pet') === 'egg' ? null : sampleOrien;
-  // Wearing it: you, or your Orien for an outfit. A send effect is kept, never worn.
+  // Wearing it: you, or your Orien for an outfit. A send effect or sticker pack is kept, never worn.
   function put(slot: Slot, id: string | null) {
     if (slot === 'send') { if (id) sampleEffects.add(id); return; }
+    if (slot === 'stickers') { if (id) stickerPack.owned = true; return; }
     if (dressSample(slot, id)) return;
     worn = { ...worn, [slot]: id };
     me.look = worn;
@@ -53,11 +55,7 @@ export function sampleCommunity(
     items: catalog.map(i => ({ id: i.id, slot: i.slot, price: i.price, owned: owned.has(i.id), ...(owned.get(i.id) ? { gift_from: owned.get(i.id) } : {}) })),
     worn: Object.values(worn).some(Boolean) ? worn : null, balance: ready, on_hold: 0, free: false, eligible: mode === 'verified',
     outfit: outfitNow(), orien,
-    // Main wallet and Savings are verified; Mining isn't, to show what that says.
-    orn: { to: RAYS_WALLET ?? null, per_ray: '1', wallets: mode === 'verified' ? ['sample-main-only', 'sample-savings-only'] : [] },
   });
-  // Orders paid in ORN: the sample network shows each payment on the second look.
-  const orders = new Map<number, ShopOrder & { looks: number }>();
   // What everyone else owns: what they wear, and gifts given to them here.
   const given = new Map<number, Set<string>>(people.map(p => [p.id, new Set(Object.values(p.look ?? {}).filter((id): id is string => !!id))]));
   const bought: { id: number; item: string; rays: number; orn?: string | null; at: number; to?: Face | null; from?: Face | null }[] = [
@@ -66,6 +64,11 @@ export function sampleCommunity(
   ];
   // A cash out from before they ended, still in the history.
   const cashed: { id: number; at: number; rays: number; orn: string; status: string }[] = [{ id: 1, at: now - 6 * 86400, rays: 60, orn: '6', status: 'paid' }];
+  // Super reactions sent (5 Rays each), newest first, as /me/rays lists them.
+  const supers: { id: number; emoji: string; place: string; target: number; rays: number; at: number }[] = [
+    { id: 2, emoji: '🔥', place: 'room', target: 12, rays: 5, at: now - 150 * 60 },
+    { id: 1, emoji: '❤️', place: 'dm', target: 12, rays: 5, at: now - 20 * 3600 },
+  ];
   const following = new Set<number>(mode === 'guest' ? [] : [2]);
   const blocked = new Set<number>();
   const pictures = new Map([...photos.map((url,i) => ['sky'+i, url] as const), [ogLink.image.name, ogPicture] as const]);
@@ -79,6 +82,8 @@ export function sampleCommunity(
     {kind:'reply',post:98,time:now-120,people:[face(people[0]!)],unseen:true,text:'That’s a great milestone.'},
     {kind:'room_reply',message:16,time:now-240,people:[face(people[0]!)],unseen:true,text:'Nice. I’m going to try mine after work.'},
     {kind:'message',conversation:2,time:now-660,people:[face(people[0]!)],text:'Six works for me. See you there!'},
+    {kind:'react',post:98,time:now-300,people:[face(people[1]!)],unseen:true,emojis:['☀️'],super:true},
+    {kind:'room_react',message:13,time:now-900,people:[face(people[3]!)],emojis:['🔥'],super:true},
     {kind:'react',post:98,time:now-1800,people:people.slice(1,3).map(face),others:2,emojis:['❤️','🎉']},
     {kind:'follow',time:now-7200,people:[face(people[3]!)]},
     {kind:'network',post:88,time:now-90000,post_kind:'milestone'},
@@ -92,17 +97,19 @@ export function sampleCommunity(
   });
   const first = make(100, 2, 'Seven days of mining without missing a checkpoint. Thanks for helping me set it up, @alex_m! #mining', {
     mentions:['alex_m'], replies:2, reposts:1, rays:4,
-    reactions:[{emoji:'🔥',count:3,me:false,names:['jules','river','alex_m']},{emoji:'👏',count:1,me:false,names:['liam']}],
+    reactions:[{emoji:'🔥',count:3,me:false,names:['jules','river','alex_m'],super:2,super_at:now - 5},{emoji:'👏',count:1,me:false,names:['liam']}],
   });
   const posts: Post[] = [
     // Feed pages run by id, so a newer sample still has the higher id.
     make(105,5,'ORN straight to the moon', {gif:squareGif, rays:2, created:now-240}),
     first,
-    make(104,3,'Send this to anyone who wants to start mining https://orien.network/try/', {link:ogLink, created:now-700}),
+    make(104,3,'Send this to anyone who wants to start mining https://orien.network/try/', {link:ogLink, created:now-700,
+      reactions:[{emoji:'🚀',count:2,me:true,names:['river','rowan'],super:1,super_at:now - 600,super_me:true}]}),
     make(99,3,'Where do you check your mining rewards first?', {
       poll:{options:[{text:'Wallet activity',votes:6},{text:'Explorer',votes:3},{text:'Community',votes:2}],total:11,closed:false,ends:now+45000,voted:null},
     }),
-    make(98,1,'My first ORN arrived at sunrise. #sunrise', {replies:1,rays:3,pictures:photos.length ? [{name:'sky0',width:640,height:359}] : []}),
+    make(98,1,'My first ORN arrived at sunrise. #sunrise', {replies:1,rays:3,pictures:photos.length ? [{name:'sky0',width:640,height:359}] : [],
+      reactions:[{emoji:'☀️',count:2,me:true,names:['alex_m','rowan'],super:2,super_at:now - 300,super_me:true},{emoji:'❤️',count:2,me:false,names:['alex_m','river']}]}),
     make(97,4,'The view from the other side of the world. #sunrise', {pictures:photos.length ? [{name:'sky1',width:640,height:640}] : []}),
     make(96,5,'Looking up a checkpoint? Try https://explorer.orien.network/ #explorer', {link:{url:'https://explorer.orien.network/',title:'Orien Explorer',description:'Browse checkpoints and validators.'}}),
     make(95,6,'A whole week! #mining', {quote:first}),
@@ -172,10 +179,11 @@ export function sampleCommunity(
           (!r.about || [p.author?.name,p.subject?.name,p.data?.miner?.name].includes(r.about)) &&
           (!r.tag || p.body.toLowerCase().includes('#'+r.tag)) &&
           (r.only !== 'following' || p.mine || following.has(p.author?.id ?? 0)));
-        // As the Market does: People's first page also brings the spotlight.
-        const top = r.only === 'people' && !r.before && !r.tag && !r.about
+        // As the Market does: For you's and People's first page also bring the spotlight.
+        const top = (r.only === 'people' || r.only === 'foryou') && !r.before && !r.skip && !r.tag && !r.about
           ? {spotlight:lit().map(s => ({...find(s.post), spotlight:{starts:s.starts, ends:s.ends}}))} : {};
-        return {posts:rows.slice(0,4), more:rows.length>4, max:500, ...top};
+        const from = r.skip ?? 0;
+        return {posts:rows.slice(from,from+4), more:rows.length>from+4, max:500, ...top};
       }
       case 'thread': return {post:find(r.id),replies:replies.filter(p => p.parent === r.id && shown(p.author!))};
       case 'tags': return {tags};
@@ -208,6 +216,8 @@ export function sampleCommunity(
         const theirs = r.to ? given.get(r.to) ?? new Set<string>() : undefined;
         if (!item) throw 'not-sold';
         if (theirs ? theirs.has(item.id) : owned.has(item.id)) throw theirs ? 'they-own' : 'you-own';
+        // As the Market does: your own stickers need your own Orien.
+        if (!theirs && item.slot === 'stickers' && !orien) throw 'pet-none';
         if (ready < item.price) throw 'short';
         ready -= item.price;
         if (theirs) given.set(r.to!, theirs.add(item.id));
@@ -215,40 +225,6 @@ export function sampleCommunity(
         bought.unshift({ id: bought.length + 1, item: item.id, rays: item.price, at: Math.floor(Date.now() / 1000),
           to: r.to ? all.find(p => p.id === r.to) : null });
         return shop();
-      }
-      case 'shop_order': {
-        const picked = r.items.map(id => catalog.find(i => i.id === id));
-        if (!picked.length || picked.some(i => !i)) throw 'not-sold';
-        if (!shop().orn!.wallets.includes(r.from)) throw 'pay-wallet';
-        const theirs = r.to ? given.get(r.to) ?? new Set<string>() : undefined;
-        if (picked.some(i => theirs ? theirs.has(i!.id) : owned.has(i!.id))) throw theirs ? 'they-own' : 'you-own';
-        const old = [...orders.values()].find(o => o.from === r.from && o.seq === r.seq && o.status === 'waiting');
-        const total = picked.reduce((sum, i) => sum + i!.price, 0);
-        const person = r.to ? all.find(p => p.id === r.to) : undefined;
-        const order = {
-          id: old?.id ?? orders.size + 1, items: r.items, given: [], to: person ? { id: person.id, name: person.name } : null,
-          from: r.from, seq: r.seq, pay_to: RAYS_WALLET ?? null, amount: String(total * 1e9), orn: String(total),
-          status: 'waiting' as const, paid: null, refund: null, looks: 0,
-        };
-        orders.set(order.id, order);
-        return { order };
-      }
-      case 'shop_paid': {
-        const order = orders.get(r.id);
-        if (!order) throw 'not-found';
-        if (order.status === 'waiting' && ++order.looks >= 2) {
-          const theirs = order.to ? given.get(order.to.id) ?? new Set<string>() : undefined;
-          for (const id of order.items) {
-            const item = catalog.find(i => i.id === id)!;
-            if (theirs) given.set(order.to!.id, theirs.add(id));
-            else { owned.set(id, undefined); put(item.slot, id); }
-            bought.unshift({ id: bought.length + 1, item: id, rays: 0, orn: String(item.price), at: Math.floor(Date.now() / 1000),
-              to: order.to ? all.find(p => p.id === order.to!.id) : null });
-          }
-          Object.assign(order, { status: 'done', given: order.items, paid: order.orn });
-        }
-        const { looks: _, ...shown } = order;
-        return { order: shown, shop: shop() };
       }
       case 'spotlight': return spotlightStatus();
       case 'spotlight_buy': {
@@ -269,12 +245,12 @@ export function sampleCommunity(
       }
       case 'wear':
         if (r.item && !owned.has(r.item)) throw 'refused';
-        if (r.slot === 'send') throw 'invalid';
+        if (r.slot === 'send' || r.slot === 'stickers') throw 'invalid';
         put(r.slot, r.item);
         return shop();
       case 'rays': return {
         active:mode==='verified',eligible:mode==='verified',balance:ready,pending:0,today:earned,daily_cap:30,
-        settles:null,hold_days:0,spendable:ready,shop:bought,spotlights,
+        settles:null,hold_days:0,spendable:ready,shop:bought,supers,super_price:5,free:false,spotlights,
         pets:[{id:2,kind:'food',meals:7,rays:7,at:now-2000},{id:1,kind:'adopt',meals:3,rays:10,at:now-80000}],
         // Shouts made here in Messages, and one from yesterday.
         shouts:[...sampleShouts,{id:1,at:now-26*3600,rays:50,message:'Who’s mining tonight? Come say hi 👋',ended:true}],
@@ -342,6 +318,18 @@ export function sampleCommunity(
         const p = find(r.id);
         const reactions = p.reactions ??= [];
         let item = reactions.find(a => a.emoji === r.emoji);
+        // As supers.rs does: 5 Rays, once per emoji, and it stays.
+        if (r.super) {
+          if (item?.super_me) throw 'super-again';
+          if (ready < 5) throw 'short';
+          ready -= 5;
+          if (!item) { item = {emoji:r.emoji,count:0,me:false,names:[]}; reactions.push(item); }
+          if (!item.me) { item.me = true; item.count++; item.names = [...item.names ?? [], me.name]; }
+          Object.assign(item, { super: (item.super ?? 0) + 1, super_at: Math.floor(Date.now() / 1000), super_me: true });
+          supers.unshift({ id: supers.length + 1, emoji: r.emoji, place: 'post', target: p.id, rays: 5, at: Math.floor(Date.now() / 1000) });
+          return {on:true,super:true,balance:ready};
+        }
+        if (item?.super_me) throw 'super-stays';
         if (!item) { item = {emoji:r.emoji,count:0,me:false,names:[]}; reactions.push(item); }
         item.me = !item.me;
         item.count += item.me ? 1 : -1;

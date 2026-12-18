@@ -405,7 +405,8 @@ pub(super) fn decode(
             let answer = serde_json::from_reader::<_, Value>(response.into_reader().take(4096))
                 .unwrap_or_default();
             let reason = answer["error"].as_str().unwrap_or("");
-            if let Some(code) = effect_refusal(reason)
+            if let Some(code) = super_refusal(reason)
+                .or_else(|| effect_refusal(reason))
                 .or_else(|| shout_refusal(reason))
                 .or_else(|| shop_refusal(reason))
                 .or_else(|| spotlight_refusal(reason))
@@ -490,6 +491,23 @@ fn crew_refusal(reason: &str) -> Option<&'static str> {
     })
 }
 
+/// Why a super reaction was turned down, in the words of supers.rs, so the
+/// chats and Community can say why in the person's language. Too few Rays
+/// is the shop's own "short".
+fn super_refusal(reason: &str) -> Option<&'static str> {
+    Some(if reason.contains("can't super react right now: verify a wallet") {
+        "super-verify"
+    } else if reason.contains("can't super react right now") {
+        "super-cant"
+    } else if reason.contains("already super reacted") {
+        "super-again"
+    } else if reason.contains("Super reactions stay") {
+        "super-stays"
+    } else {
+        return None;
+    })
+}
+
 fn shop_refusal(reason: &str) -> Option<&'static str> {
     Some(if reason.contains("They already own") {
         "they-own"
@@ -511,6 +529,10 @@ fn shop_refusal(reason: &str) -> Option<&'static str> {
         "pay-wallet"
     } else if reason.contains("already used for another order") {
         "order-used"
+    } else if reason.contains("sticker pack in the Rays shop") {
+        "sticker-pack"
+    } else if reason.contains("sticker isn't in the pack") || reason.contains("Stickers can't be edited") {
+        "invalid"
     } else {
         return None;
     })
@@ -717,6 +739,9 @@ fn guard_words(body: &str) -> Result<()> {
 /// How long a message is sent again by itself while it can't get through.
 const RETRY_FOR: Duration = Duration::from_secs(5 * 60);
 
+/// The moods of the Orien sticker pack, as the Market knows them.
+const STICKERS: [&str; 8] = ["happy", "love", "haha", "sad", "angry", "wow", "sleepy", "cool"];
+
 /// A fresh id for one message, so the Market can tell a resend from a new message.
 fn message_id() -> String {
     format!("{:016x}{:016x}", getrandom::u64().unwrap_or_default(), getrandom::u64().unwrap_or_default())
@@ -734,6 +759,7 @@ pub async fn send_text(
     pictures: Option<Vec<String>>,
     shout: Option<bool>,
     effect: Option<String>,
+    sticker: Option<String>,
 ) -> Result<Value> {
     tauri::async_runtime::spawn_blocking(move || {
         check_session(app.clone(), generation)?;
@@ -754,7 +780,13 @@ pub async fn send_text(
         {
             return Err("invalid");
         }
-        if !media || !body.is_empty() {
+        // A sticker of one's own Orien goes on its own: one of the pack's
+        // moods, with no words, photos or GIF beside it.
+        if let Some(mood) = &sticker {
+            if !STICKERS.contains(&mood.as_str()) || media || !body.is_empty() {
+                return Err("invalid");
+            }
+        } else if !media || !body.is_empty() {
             validate(&chat, body)?;
         }
         let network = Network::new(&app)?;
@@ -780,6 +812,9 @@ pub async fn send_text(
         }
         if let Some(effect) = &effect {
             message["effect"] = json!(effect);
+        }
+        if let Some(sticker) = &sticker {
+            message["sticker"] = json!(sticker);
         }
         let started = std::time::Instant::now();
         let mut wait = Duration::from_secs(2);
@@ -913,6 +948,21 @@ mod tests {
     }
 
     #[test]
+    fn super_refusals_are_told_apart() {
+        // The Market's own words (crates/market/src/supers.rs).
+        for (said, code) in [
+            ("You can't super react right now: verify a wallet to earn Rays.", "super-verify"),
+            ("You can't super react right now: this account can't earn Rays right now.", "super-cant"),
+            ("You already super reacted with this.", "super-again"),
+            ("Super reactions stay.", "super-stays"),
+        ] {
+            assert_eq!(super_refusal(said), Some(code), "{said}");
+        }
+        assert_eq!(super_refusal("You need 3 more settled Rays for this."), None);
+        assert_eq!(shop_refusal("You need 3 more settled Rays for this."), Some("short"));
+    }
+
+    #[test]
     fn spotlight_refusals_are_told_apart() {
         // The Market's own words for the spotlight.
         for (said, code) in [
@@ -1036,6 +1086,14 @@ mod tests {
         assert_eq!(
             shop_refusal("you can't send gifts to this person"),
             Some("no-gifts")
+        );
+        assert_eq!(
+            shop_refusal("Get the Orien sticker pack in the Rays shop first."),
+            Some("sticker-pack")
+        );
+        assert_eq!(
+            pet_refusal("Adopt an Orien first: the stickers are of your own Orien."),
+            Some("pet-none")
         );
         assert_eq!(shop_refusal("listing is blocked"), None);
     }

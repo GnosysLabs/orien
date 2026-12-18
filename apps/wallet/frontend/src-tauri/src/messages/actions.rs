@@ -32,6 +32,9 @@ pub enum Action {
         chat: Chat,
         id: u64,
         emoji: String,
+        /// A super reaction: costs Rays and plays a burst for everyone.
+        #[serde(default, rename = "super")]
+        boost: bool,
     },
     Report {
         target: String,
@@ -130,18 +133,14 @@ pub enum Action {
         tz: i64,
         lang: String,
     },
+    /// Paid with settled Rays, or free for the shop's own accounts. An
+    /// Orien takes Rays only: no ORN wallet or payment number goes along.
     PetOrder {
         item: String,
         meals: u64,
-        from: Option<String>,
-        seq: Option<String>,
-        /// Paid with settled Rays: no wallet or payment number.
         #[serde(default)]
         rays: bool,
         tz: i64,
-    },
-    PetPaid {
-        id: u64,
     },
     PetName {
         name: String,
@@ -248,15 +247,23 @@ impl Network {
                 )
             }
             Remove { chat, id } => delete(format!("{}/messages/{id}", chat.base()?)),
-            React { chat, id, emoji }
-                if !emoji.is_empty()
-                    && emoji.len() <= 96
-                    && !emoji.chars().any(char::is_control) =>
+            React {
+                chat,
+                id,
+                emoji,
+                boost,
+            } if !emoji.is_empty()
+                && emoji.len() <= 96
+                && !emoji.chars().any(char::is_control) =>
             {
                 guard_words(&emoji)?;
                 post(
                     format!("{}/messages/{id}/react", chat.base()?),
-                    json!({"emoji":emoji}),
+                    if boost {
+                        json!({"emoji":emoji,"super":true})
+                    } else {
+                        json!({"emoji":emoji})
+                    },
                 )
             }
             Report { target, id, reason }
@@ -374,26 +381,18 @@ impl Network {
             PetOrder {
                 item,
                 meals,
-                from,
-                seq,
                 rays,
                 tz,
             } if matches!(item.as_str(), "adopt" | "food")
                 && (item == "adopt" || matches!(meals, 1 | 7 | 30))
-                && (-840..=720).contains(&tz)
-                && from.as_deref().is_none_or(wallet)
-                && !(rays && (from.is_some() || seq.is_some())) =>
+                && (-840..=720).contains(&tz) =>
             {
-                let seq = seq
-                    .map(|s| s.parse::<u64>().map_err(|_| "invalid"))
-                    .transpose()?;
-                let mut body = json!({"kind":item,"meals":meals,"from":from,"seq":seq,"tz":tz});
+                let mut body = json!({"kind":item,"meals":meals,"tz":tz});
                 if rays {
                     body["rays"] = json!(true);
                 }
                 post("pets/orders".into(), body)
             }
-            PetPaid { id } if id > 0 => post(format!("pets/orders/{id}"), json!({})),
             PetName { name, tz, lang } if name_part(name.trim().trim_start_matches('@')) => post(
                 "pets/name".into(),
                 json!({"name":name.trim().trim_start_matches('@'),"tz":tz,"lang":place(tz, &lang)?}),
@@ -515,6 +514,14 @@ mod tests {
             )
             .is_ok()
         );
+        // An Orien takes Rays only: no ORN wallet or payment number, and no paid ORN order to check.
+        assert!(
+            serde_json::from_value::<Action>(
+                json!({"kind":"petorder","item":"adopt","meals":3,"from":"a","seq":"7","tz":0})
+            )
+            .is_err()
+        );
+        assert!(serde_json::from_value::<Action>(json!({"kind":"petpaid","id":4})).is_err());
         assert!(serde_json::from_value::<Action>(json!({"kind":"announceread","upto":12})).is_ok());
         assert!(
             serde_json::from_value::<Action>(

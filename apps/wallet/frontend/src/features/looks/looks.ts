@@ -13,6 +13,8 @@ export type Item = {
   font?: string; scale?: number;
   /** Frame and bubble: the drawing and its colours. A shaped frame replaces the round face. */
   art?: string; tone?: string; tone2?: string; shaped?: boolean;
+  /** A frame whose art (ears, hats, wings, tails) reaches well past the face: up to 44% of its size. */
+  reach?: boolean;
   /** Emblem: the drawing, and the dates of a star sign (month, day, month, day). */
   glyph?: string; dates?: [number, number, number, number];
   /** Profile effect. */
@@ -23,6 +25,8 @@ export type Item = {
   send?: SendEffect;
   /** A lucky wheel or red envelope skin: its paint in skins.ts, by this key. */
   skin?: string;
+  /** A sticker pack: whose stickers it unlocks (pets/stickers.ts). Kept for good and sent in chats, never worn. */
+  stickers?: 'orien';
 };
 
 const solid = (key: string, label: string, color: string): Item =>
@@ -45,6 +49,9 @@ const size = (key: string, label: string, scale: number, price: number): Item =>
   ({ id: 'size-' + key, slot: 'size', label, group: 'Size', price, scale });
 const frame = (key: string, label: string, art: string, tone: string, group: string, price: number, shaped = false): Item =>
   ({ id: 'frame-' + key, slot: 'frame', label, art, tone, group, price, shaped });
+// Character frames (frames.css): their art is named like the item.
+const character = (key: string, label: string, tone: string, group: string, price: number): Item =>
+  ({ ...frame(key, label, key, tone, group, price), reach: true });
 const ring = (key: string, label: string, tone: string) => frame(key, label, 'ring', tone, 'Ring', 80);
 const duo = (key: string, label: string, tone: string) => frame(key, label, 'ring', tone, 'Gradient ring', 120);
 const shape = (key: string, label: string, art: string, tone: string) => frame(key, label, art, tone, 'Angular', 150, true);
@@ -137,8 +144,22 @@ export const items: Item[] = [
   frame('ringed', 'Ringed planet', 'ringed', '#ffd27a', 'Animated', 400), frame('halo', 'Halo', 'halo', '#ffe7a0', 'Animated', 400),
   frame('glitch', 'Glitch ring', 'glitch', '#f4f7ea', 'Animated', 400),
   frame('hex-prism', 'Hex prism', 'hexprism', '#fff', 'Animated', 400, true),
+  // Characters: drawn in frames.css, art sitting on and around the head.
+  character('bear', 'Bear ears', '#a8704a', 'Ears and horns', 250), character('cat', 'Cat ears', '#ff9fc0', 'Ears and horns', 300),
+  character('bunny', 'Bunny ears', '#ffc2d6', 'Ears and horns', 300), character('fox', 'Fox ears', '#ff8a3d', 'Ears and horns', 300),
+  character('alien', 'Antennae', '#6dff9c', 'Ears and horns', 300), character('antlers', 'Antlers', '#e8d6b0', 'Ears and horns', 350),
+  character('unicorn', 'Unicorn', '#d9c2ff', 'Ears and horns', 400),
+  character('headphones', 'Headphones', '#5ff0e0', 'Headwear', 250), character('santa', 'Santa hat', '#e8323c', 'Headwear', 300),
+  character('flowers', 'Flower crown', '#ffa8c5', 'Headwear', 300), character('laurel', 'Laurel wreath', '#ffd166', 'Headwear', 300),
+  character('ninja', 'Ninja band', '#3a4a8a', 'Headwear', 300), character('witch', 'Witch hat', '#8a5cff', 'Headwear', 400),
+  character('crown', 'Royal crown', '#ffd166', 'Headwear', 500),
+  character('fairy', 'Fairy wings', '#d9a1ff', 'Wings', 400), character('bat', 'Bat wings', '#9a6bff', 'Wings', 400),
+  character('angel', 'Angel', '#ffe7a8', 'Wings', 500),
+  character('devil', 'Devil', '#ff3a1a', 'Mythic', 500), character('serpent', 'Ouroboros', '#2fd897', 'Mythic', 600),
+  character('storm', 'Storm', '#6fb8ff', 'Mythic', 600),
   frame('black-hole', 'Black hole', 'blackhole', '#ffb347', 'Legendary', 800), frame('galaxy', 'Galaxy', 'galaxy', '#a36bff', 'Legendary', 800),
-  frame('inferno', 'Inferno', 'inferno', '#ff8a3d', 'Legendary', 800), frame('supernova', 'Supernova', 'supernova', '#fff', 'Legendary', 1000),
+  frame('inferno', 'Inferno', 'inferno', '#ff8a3d', 'Legendary', 800), character('dragon', 'Dragon', '#2fe39a', 'Legendary', 800),
+  character('phoenix', 'Phoenix', '#ff8a1f', 'Legendary', 800), frame('supernova', 'Supernova', 'supernova', '#fff', 'Legendary', 1000),
 
   bubble('grove', 'Grove tint', 'tint', '#8bd450', 'Tint', 100), bubble('lagoon', 'Lagoon tint', 'tint', '#44e0d8', 'Tint', 100),
   bubble('ember', 'Ember tint', 'tint', '#ff8a3d', 'Tint', 100), bubble('iris', 'Iris tint', 'tint', '#8f9bff', 'Tint', 100),
@@ -179,11 +200,18 @@ export const items: Item[] = [
   emblem('living', 'orbit', 'Orbit', '#7cc7ff', 'Animated', 300), emblem('living', 'pulsar', 'Pulsar', '#bff3ff', 'Animated', 300),
   emblem('living', 'comet', 'Comet', '#ffd27a', 'Animated', 300), emblem('living', 'eclipse', 'Eclipse', '#ffe7a8', 'Animated', 300),
 
+  // Profile effects: drawn on a canvas by features/looks/fx (data rain by Rain.svelte).
   effect('snowfall', 'Snowfall', 'Drift', 300), effect('confetti', 'Confetti', 'Drift', 300), effect('petals', 'Petals', 'Drift', 300),
+  effect('leaves', 'Autumn', 'Drift', 300), effect('bubbles', 'Bubbles', 'Drift', 350),
   effect('fireflies', 'Fireflies', 'Sparks', 400), effect('embers', 'Embers', 'Sparks', 400),
   effect('starfall', 'Starfall', 'Sparks', 400), effect('data-rain', 'Data rain', 'Sparks', 400),
+  effect('gold-dust', 'Gold dust', 'Sparks', 400), effect('diamond-dust', 'Diamond dust', 'Sparks', 450),
+  effect('wisps', 'Spirit wisps', 'Sparks', 450), effect('fireworks', 'Fireworks', 'Sparks', 500),
   effect('aurora', 'Aurora', 'Light', 500), effect('sunbeams', 'Sunbeams', 'Light', 500), effect('ray-shower', 'Ray shower', 'Light', 500),
-  effect('warp', 'Warp speed', 'Legendary', 800),
+  effect('caustics', 'Lagoon light', 'Light', 500), effect('nebula', 'Nebula', 'Light', 600), effect('neon-horizon', 'Neon horizon', 'Light', 600),
+  effect('storm', 'Thunderstorm', 'Elements', 600), effect('hellfire', 'Hellfire', 'Elements', 600),
+  effect('warp', 'Warp speed', 'Legendary', 800), effect('constellations', 'Constellations', 'Legendary', 800),
+  effect('galaxy', 'Galaxy', 'Legendary', 900), effect('black-hole', 'Black hole', 'Legendary', 1000),
 
   sending('confetti', 'Confetti'), sending('starfall', 'Starfall'), sending('supernova', 'Supernova'),
 
@@ -207,6 +235,7 @@ export const items: Item[] = [
   wheel('neon', 'Neon', 'Glow', 300), wheel('chrome', 'Chrome', 'Metal', 400), wheel('galaxy', 'Galaxy', 'Legendary', 500),
   envelope('jade', 'Jade', 'Colour', 200), envelope('midnight', 'Midnight', 'Colour', 200), envelope('sakura', 'Sakura', 'Colour', 250),
   envelope('aurora', 'Aurora', 'Glow', 300), envelope('gold', 'Gold foil', 'Metal', 400), envelope('galaxy', 'Galaxy', 'Legendary', 500),
+  { id: 'stickers-orien', slot: 'stickers', label: 'Orien sticker pack', group: 'Sticker packs', price: 300, stickers: 'orien' },
 ];
 export const byId = new Map(items.map(item => [item.id, item]));
 /** The shop's tabs: names gather colour, font and size. */
@@ -216,15 +245,18 @@ export const tabs: { label: string; slots: Slot[] }[] = [
   { label: 'Send effects', slots: ['send'] },
   { label: 'Outfits', slots: ['hat', 'face', 'neck', 'back', 'aura'] },
   { label: 'Skins', slots: ['wheel', 'envelope'] },
+  { label: 'Stickers', slots: ['stickers'] },
 ];
 export const slots: Slot[] = tabs.flatMap(tab => tab.slots);
 export const slotName: Record<Slot, string> = {
   name: 'Name colour', font: 'Name font', size: 'Name size', frame: 'Frame', bubble: 'Bubble', emblem: 'Emblem', effect: 'Profile effect',
   send: 'Send effect', hat: 'Hat', face: 'Face', neck: 'Neck', back: 'Back', aura: 'Aura',
-  wheel: 'Lucky wheel', envelope: 'Red envelope',
+  wheel: 'Lucky wheel', envelope: 'Red envelope', stickers: 'Stickers',
 };
-/** Send effects are kept, not worn: nothing is put on or taken off in their slot. */
-export const kept = (slot: Slot) => slot === 'send';
+/** Send effects and sticker packs are kept, not worn: nothing is put on or taken off in their slot. */
+export const kept = (slot: Slot) => slot === 'send' || slot === 'stickers';
+/** Whether what sells in a slot is worn: never tried on, put on or taken off when it isn't. */
+export const wearable = (slot: Slot) => !kept(slot);
 /** Every word above that people read. Each language pack has them all
  *  (src/locales/looks); the shop shows them through display().lookName. */
 export const lookWords = [...new Set([
@@ -276,6 +308,7 @@ export function paintName(node: HTMLElement, look: Look | null | undefined) {
   style.textShadow = item?.gradient ? 'none' : '';
   if (item?.fx || item?.color) style.setProperty('--look-tone', item.color ?? '');
   else style.removeProperty('--look-tone');
+  node.classList.toggle('look-font', !!type);
   style.fontFamily = type ? `${type.font}, system-ui, sans-serif` : '';
   style.letterSpacing = type ? 'normal' : '';
   const scale = (type?.scale ?? 1) * (grow?.scale ?? 1);
@@ -307,9 +340,10 @@ export const sendItems = items.filter(item => item.slot === 'send');
 export const wheelOf = (look?: Look | null) => known(look?.wheel, 'wheel');
 export const envelopeOf = (look?: Look | null) => known(look?.envelope, 'envelope');
 
-/** One look over another: `on` wins where it says anything, null takes a slot off. */
+/** One look over another: `on` wins where it says anything, null takes a slot off.
+ *  Only what is worn: a sticker pack never goes on. */
 export function wear(base: Look | null | undefined, on: Partial<Record<Slot, string | null>>): Look {
   const look: Look = { ...(base ?? {}) };
-  for (const [slot, id] of Object.entries(on) as [Slot, string | null | undefined][]) if (id !== undefined) look[slot] = id;
+  for (const [slot, id] of Object.entries(on) as [Slot, string | null | undefined][]) if (id !== undefined && wearable(slot)) look[slot] = id;
   return look;
 }

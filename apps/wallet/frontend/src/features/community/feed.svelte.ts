@@ -2,7 +2,7 @@ import { createContext, tick } from 'svelte';
 import { GifCache } from '../../services/gifs.ts';
 import { rewards, chime, enabled } from './rewards.ts';
 import {
-  append, cursor, freshPosts, lit, problem, ready, unlit, visible, video,
+  append, cursor, freshPosts, lit, peopleOnly, unseenPosts, problem, ready, unlit, visible, video,
   type Board, type CommunityClient, type CommunityRequest, type Draft, type Filter,
   type List, type Look, type MessageTarget, type NewPost, type Page, type Person,
   type Post, type Profile, type Query, type Rays, type Results, type Shop, type Slot, type Social, type Tag,
@@ -10,6 +10,8 @@ import {
 import type { Tip } from './tips.ts';
 import type { Display } from '../../preferences.svelte.ts';
 import { remember } from '../looks/known.svelte.ts';
+import { superBurst } from '../../components/superBurst.ts';
+import { boosted, learnRays, superProblem, superSending, superSource } from '../looks/supers.svelte.ts';
 
 export type Dialog =
   | { kind: 'photo'; file: string }
@@ -24,8 +26,10 @@ export type Dialog =
 type ReplyState = { open: boolean; items: Post[]; busy?: boolean; error?: string; answer?: number; serial?: number };
 type View = {
   query: Query; id?: number; posts: Post[]; more: boolean; scroll: number;
-  /** People's first page only: the posts paid to stay on top. */
+  /** The first page of For you and People only: the posts paid to stay on top. */
   spotlight?: Post[];
+  /** For you only: when its first page was ranked, and how many rows came since. */
+  at?: number; skip?: number;
   profile?: Profile; social?: Social; about?: boolean; issue?: string; olderError?: string;
 };
 type Actions = {
@@ -39,12 +43,12 @@ const currentTime = () => Math.floor(Date.now() / 1000);
 export class FeedMemory {
   viewer?: number | null;
   gifs = new GifCache();
-  filter: Filter = 'people';
+  filter: Filter = 'foryou';
   drafts: Record<string, Draft> = $state({});
   reset() {
     this.viewer = undefined;
     this.gifs = new GifCache();
-    this.filter = 'people';
+    this.filter = 'foryou';
     this.drafts = {};
   }
 }
@@ -66,7 +70,7 @@ export class FeedState {
   railIssue = $state('');
   reactions = $state(['⛏️', '🔥', '❤️', '👏', '😂']);
   max = $state(500);
-  view = $state<View>(newView({ only: 'people' }));
+  view = $state<View>(newView({ only: 'foryou' }));
   history: View[] = [];
   replies = $state<Record<number, ReplyState>>({});
   busy = $state(false);
@@ -104,7 +108,7 @@ export class FeedState {
   private disposed = false;
   private lang: string;
   get you() { return this.board?.you; }
-  /** The spotlight posts still on top (People only). */
+  /** The spotlight posts still on top (For you and People only). */
   get spotlit() { return lit(this.view.spotlight, this.now); }
   /** The feed, less what the spotlight already shows above it. */
   get posts() { return unlit(this.view.posts.filter(visible), this.spotlit); }
@@ -127,7 +131,7 @@ export class FeedState {
     this.board = this.rays = this.dialog = this.shop = undefined;
     this.shopping = null;
     this.history = [];
-    this.view = newView({ only: 'people' });
+    this.view = newView({ only: 'foryou' });
     this.replies = {};
     this.translations = {};
     this.originals = {};
@@ -229,6 +233,8 @@ export class FeedState {
       }
       this.memory.viewer = viewer;
       this.board = board;
+      // The Super switch reads your Rays (or Free) from here when it first opens.
+      superSource(viewer, () => this.call({ kind: 'rays' }));
       // Let the requested posts get through before starting the sidebar reads.
       if (view === this.view || !this.view.posts.length) await this.load();
       if (this.disposed || !this.board || this.board.you?.id !== board.you?.id) return;
@@ -266,6 +272,7 @@ export class FeedState {
       if (serial !== this.earning) return;
       const previous = this.rays;
       this.rays = next;
+      learnRays(next);
       if (!next.active) return;
       const reward = rewards(previous, next, this.say);
       if (!reward) return;
@@ -285,7 +292,15 @@ export class FeedState {
 
   async loadShop() {
     this.shopIssue = '';
-    try { this.shop = await this.call({ kind: 'shop' }); }
+    try {
+      // Outside the Community page (the chats' sticker picker, an Orien's wardrobe) the feed may have no board yet.
+      if (!this.board) {
+        const board = await this.call({ kind: 'board' });
+        if (!board || !('you' in board)) throw 'unavailable';
+        this.board ??= board;
+      }
+      this.shop = await this.call({ kind: 'shop' });
+    }
     catch (e) {
       // A server without the shop yet answers not-found.
       this.shopIssue = e === 'not-found' ? 'The shop isn’t open on Orien Network yet. Try again in a moment.' : problem(e);
@@ -309,23 +324,6 @@ export class FeedState {
       void this.updateRays();
     }
     return done === ids.length;
-  }
-
-  /** Paying in ORN, step one: an order naming the payment about to be made. */
-  async orderInOrn(items: string[], to: Person | undefined, from: string, seq: number) {
-    return (await this.call({ kind: 'shop_order', items, to: to?.id, from, seq })).order;
-  }
-
-  /** After paying: asks whether the network shows the payment yet. Once it
-   *  does, the items are given and the shop shows them. */
-  async ornPaid(id: number) {
-    const { order, shop } = await this.call({ kind: 'shop_paid', id });
-    this.shop = shop;
-    if (order.status !== 'waiting') {
-      if (!order.to) this.restyle(shop.worn ?? null);
-      void this.updateRays();
-    }
-    return order;
   }
 
   /** Puts on (or with null, takes off) items already owned. */
@@ -412,10 +410,11 @@ export class FeedState {
 
   private accept(page: Page, more: boolean) {
     this.now = currentTime();
-    const data = append(more ? this.view.posts : [], page);
-    Object.assign(this.view, data);
     const { only, tag, about } = this.view.query;
-    if (!more) this.view.spotlight = only === 'people' && !tag && !about && Array.isArray(page.spotlight) ? page.spotlight : undefined;
+    const data = append(more ? this.view.posts : [], page, only === 'foryou' ? p => p.id : cursor);
+    Object.assign(this.view, data);
+    if (only === 'foryou') this.view.skip = (more ? this.view.skip ?? 0 : 0) + page.posts.length;
+    if (!more) this.view.spotlight = (only === 'people' || only === 'foryou') && !tag && !about && Array.isArray(page.spotlight) ? page.spotlight : undefined;
     if (page.reactions?.length) this.reactions = page.reactions;
     if (page.max) this.max = page.max;
     if (!more) {
@@ -446,7 +445,18 @@ export class FeedState {
       } else {
         if (v.query.about && !more) void this.loadProfile(v, v.query.about);
         const last = v.posts[v.posts.length - 1];
-        const page = await this.call({ kind: 'feed', ...v.query, before: more && last ? cursor(last) : undefined });
+        // For you is ranked at one moment, `at`, kept for its later pages so the order holds.
+        if (v.query.only === 'foryou' && (!more || !v.at)) v.at = currentTime();
+        let page = await this.call(v.query.only === 'foryou'
+          ? { kind: 'feed', ...v.query, at: v.at, skip: more ? v.skip ?? v.posts.length : undefined }
+          : { kind: 'feed', ...v.query, before: more && last ? cursor(last) : undefined });
+        // A Market from before For you sends every post, the network's too:
+        // People's order then, still without network posts.
+        if (v.query.only === 'foryou' && !page.ranked) {
+          page = await this.call({ kind: 'feed', ...v.query, only: 'people', before: more && last ? cursor(last) : undefined });
+          v.at = undefined;
+        }
+        if (v.query.only === 'foryou') page = peopleOnly(page);
         if (serial === this.route) this.accept(page, more);
       }
     } catch (e) {
@@ -481,7 +491,7 @@ export class FeedState {
     this.previewTimer = setTimeout(async () => {
       if (view !== this.view || document.hidden) return;
       try {
-        const page = await this.call({ kind: 'feed', ...view.query });
+        const page = await this.call({ kind: 'feed', ...view.query, at: view.at });
         if (view !== this.view) return;
         for (const p of waiting) p.link = page.posts.find(row => row.id === p.id)?.link;
       } catch { /* Retry only the public preview read. */ }
@@ -497,8 +507,12 @@ export class FeedState {
     if (this.you) void this.updateRays();
     try {
       if (this.view.id || this.view.query.about || this.explore) return;
-      const page = await this.call({ kind: 'feed', ...this.view.query });
-      if (serial === this.route) this.fresh = freshPosts(this.view.posts, page);
+      const { query } = this.view;
+      // For you's order is ranked: never reshuffle it here, only offer a newer first page.
+      let page = await this.call({ kind: 'feed', ...query, ...query.only === 'foryou' ? { at: currentTime() } : {} });
+      if (query.only === 'foryou') page = peopleOnly(page);
+      if (serial === this.route) this.fresh = query.only === 'foryou'
+        ? unseenPosts([...this.spotlit, ...this.view.posts], page) : freshPosts(this.view.posts, page);
     } catch { /* Keep a readable feed on a failed background refresh. */ }
     finally { this.polling = false; }
   }
@@ -614,9 +628,13 @@ export class FeedState {
     });
   }
 
-  react(p: Post, emoji: string) {
+  /** `boost`: a super reaction, paid in Rays, with a burst everyone sees. */
+  react(p: Post, emoji: string, boost = false) {
     if (!this.verify()) return;
     this.dialog = undefined;
+    // Your own super reaction stays: picking it again plays its burst instead.
+    if (p.reactions?.some(r => r.emoji === emoji && r.super_me)) { this.replay(p.id, emoji); return; }
+    if (boost) { this.superReact(p, emoji); return; }
     void this.run('react' + p.id, async () => {
       const { on } = await this.call({ kind: 'react', id: p.id, emoji });
       const reactions = [...(p.reactions ?? [])];
@@ -627,6 +645,41 @@ export class FeedState {
       await this.thread(p.parent || p.id);
       void this.updateRays();
     });
+  }
+
+  /** Plays the burst of a post's reaction chip again, where it shows. */
+  replay(id: number, emoji: string) {
+    const chip = (this.scroller ?? document).querySelector('[data-post-chip="' + id + '"][data-zoom-emoji="' + CSS.escape(emoji) + '"]');
+    if (chip) superBurst(chip);
+  }
+
+  // Shown (and bursting) at once; taken back if the Market refuses it.
+  private superReact(p: Post, emoji: string) {
+    if (this.pending['react' + p.id] || this.disposed) return;
+    const version = this.revision;
+    const before = p.reactions ?? [];
+    const undo = superSending('post', p.id, emoji);
+    this.issue = '';
+    this.pending['react' + p.id] = true;
+    this.patch(p.id, { reactions: boosted(before, emoji, this.you?.name) as Post['reactions'] });
+    void (async () => {
+      try {
+        const answer = await this.call({ kind: 'react', id: p.id, emoji, super: true });
+        if (typeof answer.balance === 'number') {
+          learnRays({ balance: answer.balance });
+          if (this.rays) this.rays.balance = answer.balance;
+        }
+        await this.thread(p.parent || p.id).catch(() => {});
+        void this.updateRays();
+      } catch (e) {
+        if (version !== this.revision) return;
+        undo();
+        this.patch(p.id, { reactions: before });
+        this.issue = superProblem(e, this.say) ?? problem(e);
+      } finally {
+        if (version === this.revision) delete this.pending['react' + p.id];
+      }
+    })();
   }
 
   draft(key: string) {

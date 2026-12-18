@@ -575,6 +575,8 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/me/shop/buy", post(crate::shop::buy))
         .route("/api/market/me/shop/wear", post(crate::shop::wear))
         .route("/api/market/me/shop/gift/{id}", get(crate::shop::gift_for))
+        // The shop takes Rays only: a new ORN order is refused, and the
+        // second only finishes ORN orders made before.
         .route("/api/market/me/shop/orn", post(crate::shop::order))
         .route("/api/market/me/shop/orn/{id}", post(crate::shop::paid))
         .route("/api/market/me/spotlight", get(crate::spotlight::status).post(crate::spotlight::buy))
@@ -919,6 +921,10 @@ struct Write {
     /// screened there), sent on their own in place of words.
     #[serde(default)]
     pictures: Vec<String>,
+    /// A sticker of the sender's own Orien, by mood (stickers.rs), sent on
+    /// its own in place of words, photos or a GIF.
+    #[serde(default)]
+    sticker: Option<String>,
     /// The app's own id for this message: sending it again with the same
     /// id never posts it twice.
     #[serde(default)]
@@ -930,8 +936,13 @@ struct Write {
 }
 
 impl Write {
-    /// Checks the message can be sent, before a conversation is started for it.
+    /// Checks the message can be sent, before a conversation is started for
+    /// it: a sticker also that `sender` may send it.
     fn check(&self, app: &App, sender: i64) -> Result<(), Failure> {
+        if let Some(mood) = &self.sticker {
+            crate::stickers::alone(&self.body, &self.pictures, self.gif.is_some()).map_err(refused)?;
+            return app.store.lock().unwrap().sticker_check(sender, mood).map(|_| ()).map_err(refused);
+        }
         app.store.lock().unwrap().send_effect(sender, self.effect.as_deref()).map_err(refused)?;
         if !self.pictures.is_empty() {
             if self.pictures.len() > crate::messages::MAX_PICTURES {
@@ -954,6 +965,13 @@ async fn deliver(app: &Arc<App>, conversation: i64, sender: i64, request: &Write
 }
 
 async fn deliver_once(app: &Arc<App>, conversation: i64, sender: i64, request: &Write) -> Answer {
+    // A sticker's words are always the same: nothing to screen or preview.
+    if let Some(mood) = &request.sticker {
+        crate::stickers::alone(&request.body, &request.pictures, request.gif.is_some()).map_err(refused)?;
+        let (message, notice) = app.store.lock().unwrap().send_sticker(conversation, sender, mood, request.reply_to).map_err(refused)?;
+        app.typing.mark(crate::typing::Place::Conversation(conversation), sender, false);
+        return Ok(sent(app, conversation, message, notice));
+    }
     // Photos were screened as they were uploaded.
     if !request.pictures.is_empty() {
         let (message, notice) = app
@@ -1074,10 +1092,14 @@ async fn reply(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i
 #[derive(Deserialize)]
 struct Reaction {
     emoji: String,
+    /// A super reaction, paid with Rays (supers.rs).
+    #[serde(default, rename = "super")]
+    super_: bool,
 }
 
 /// Adds an emoji to a message in one's conversation, or takes it back, as
-/// in the group chat. The other side's phone hears about a new one.
+/// in the group chat; or super reacts with it. The other side's phone hears
+/// about a new one, and about one made super.
 async fn react_to_message(
     State(app): State<Arc<App>>,
     headers: HeaderMap,
@@ -1085,18 +1107,22 @@ async fn react_to_message(
     Json(given): Json<Reaction>,
 ) -> Answer {
     let account = app.signed_in(&headers)?;
-    let (on, sender) = app.store.lock().unwrap().message_react(id, account, message, &given.emoji).map_err(refused)?;
-    if on && sender != account {
+    let (reacted, sender) = app.store.lock().unwrap().message_reaction(id, account, message, &given.emoji, given.super_).map_err(refused)?;
+    if reacted.on() && sender != account {
         let name = app.store.lock().unwrap().account(account)?.map(|a| a.name).unwrap_or_default();
+        let did = if given.super_ { "super reacted" } else { "reacted" };
         app.tell(crate::push::Event {
             account: sender,
             address: None,
-            body: format!("{name} reacted {} to your message", given.emoji),
+            body: format!("{name} {did} {} to your message", given.emoji),
             kind: "message",
             open: json!({ "conversation": id }),
         });
     }
-    Ok(Json(json!({ "on": on })).into_response())
+    if given.super_ {
+        return Ok(Json(app.store.lock().unwrap().super_answer(account)?).into_response());
+    }
+    Ok(Json(json!({ "on": reacted.on() })).into_response())
 }
 
 async fn conversations(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {

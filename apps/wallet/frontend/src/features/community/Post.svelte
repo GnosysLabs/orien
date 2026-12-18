@@ -22,6 +22,8 @@
   import Story from './Story.svelte';
   import Content from './Content.svelte';
   import { phone } from '../../platform.ts';
+  import { superBurst } from '../../components/superBurst.ts';
+  import { superChip, superTitle } from '../looks/supers.svelte.ts';
   import { countdown } from './spotlight.ts';
 
   /** `spotlit`: shown on top of People, paid for with Rays, with its time left. */
@@ -100,11 +102,19 @@
       <button class="icon" title={t('Repost')} aria-label={t('Repost')} aria-pressed={!!p.reposted}
         onclick={event => { if (f.verify()) { repostAnchor.rect = event.currentTarget.getBoundingClientRect(); f.dialog = { kind:'repost',post:p }; } }}><Repeat size={16}/>{p.reposts || ''}</button>
     {/if}
-    {#each p.reactions ?? [] as reaction}
+    {#each p.reactions ?? [] as reaction (reaction.emoji)}
       {@const names = reaction.names ?? []}
       {@const who = [...names, ...(reaction.count > names.length && names.length ? [reaction.count - names.length + ' more'] : [])].join(', ')}
-      <button class="icon chip" aria-label={who ? reaction.emoji + ' · ' + who : reaction.emoji} data-zoom-emoji={reaction.emoji} data-zoom-who={who} use:hold={who} aria-pressed={reaction.me}
-        disabled={f.pending['react'+p.id]} onclick={() => f.react(p,reaction.emoji)}>{reaction.emoji} {reaction.count}</button>
+      {@const supers = superTitle(reaction, format, t)}
+      <!-- A super reaction's chip has a prismatic edge and bursts when one is new.
+           Yours stays: clicking it plays its burst again instead of taking it back. -->
+      <button class="icon chip" class:super-chip={!!reaction.super} title={supers}
+        aria-label={[who ? reaction.emoji + ' · ' + who : reaction.emoji, supers].filter(Boolean).join(' · ')}
+        data-zoom-emoji={reaction.emoji} data-zoom-who={who} data-post-chip={p.id} use:hold={who} aria-pressed={reaction.me}
+        use:superChip={{ place: 'post', id: p.id, emoji: reaction.emoji, super: reaction.super, super_at: reaction.super_at }}
+        disabled={f.pending['react'+p.id] && !reaction.super_me}
+        onclick={event => reaction.super_me ? superBurst(event.currentTarget) : f.react(p,reaction.emoji)}>
+        {#if reaction.super}<span class="super-mark" aria-hidden="true"></span>{/if}{reaction.emoji} {reaction.count}</button>
     {/each}
     <button class="icon" title={t('React')} aria-label={t('React')} disabled={f.pending['react'+p.id]}
       onclick={() => { if (f.verify()) f.dialog = { kind:'emoji',post:p }; }}><Smile size={16}/></button>
@@ -199,6 +209,9 @@
   .comment .actions { margin-top: 5px; }
   .share { margin-left: auto; }
   .chip { border: 1px solid var(--stroke); padding-inline: 7px; border-radius: 99px; }
+  /* A super reaction: the prismatic edge (super.css) around the feed's own colour. */
+  .chip.super-chip { --super-fill: var(--background); gap: 4px; }
+  .chip .super-mark { font-size: 11px; margin-right: -1px; }
   .actions [aria-pressed=true] { color: var(--accent); }
   .repost { margin-bottom: 10px; }
   /* In the spotlight: a thin prism line along the top edge, running the full width. */

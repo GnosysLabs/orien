@@ -1,28 +1,27 @@
 //! Orien pets: a small AI creature someone adopts in Messages, called an
 //! Orien.
 //!
-//! Adopting costs 10 ORN, which includes three meals: one eaten at hatching,
-//! two left in the pantry. Food is bought in packs (1, 7 or 30 meals at 1 ORN
-//! each) and feeding is a free tap, once a day. An Orien only chats on days
-//! it has been fed; a day runs to midnight in the owner's time zone (the app
-//! sends its offset with every call). It grows by days fed, never by ORN
-//! spent: Visitor, Local at 7, Regular at 30, Legend at 100. Unfed, it looks
-//! hungry, then sleepy, and after three missed days it sleeps until fed. It
-//! never dies.
+//! Adopting costs 10 Rays, which includes three meals: one eaten at
+//! hatching, two left in the pantry. Food is bought in packs (1, 7 or 30
+//! meals at 1 Ray each) and feeding is a free tap, once a day. An Orien only
+//! chats on days it has been fed; a day runs to midnight in the owner's time
+//! zone (the app sends its offset with every call). It grows by days fed,
+//! never by what was spent: Visitor, Local at 7, Regular at 30, Legend at
+//! 100. Unfed, it looks hungry, then sleepy, and after three missed days it
+//! sleeps until fed. It never dies.
 //!
-//! Adopting and food can be paid with settled Rays instead, at one Ray for
-//! each ORN of the price, as in the Rays shop (shop.rs): 10 Rays to adopt,
-//! 1 Ray a meal. Rays are taken and the egg hatches (or the pantry fills)
-//! at once, with nothing to wait for on the network.
+//! Adopting and food take settled Rays only, as the Rays shop (shop.rs)
+//! does. Rays are taken and the egg hatches (or the pantry fills) at once,
+//! with nothing to wait for on the network. The free shop accounts adopt
+//! and feed for nothing.
 //!
-//! Paying in ORN works like the Rays shop's ORN checkout: the app first
-//! asks for an order naming the paying wallet (one of the account's verified
-//! wallets) and the number its payment will have, then pays the Orien Pets
-//! wallet (--pets-wallet). Once the network shows the payment the egg
-//! hatches, or the food goes in the pantry, here or in the pets watcher if
-//! the app is gone by then. What can't be given (a second adoption, a
-//! payment short of the order) goes back to the paying wallet. Only order
-//! refunds are automatic. The operator manages the remaining balance.
+//! Until December 2026 they could be paid in ORN too, through an order paid
+//! to the Orien Pets wallet (--pets-wallet). ORN orders made before then
+//! still settle: once the network shows the payment the egg hatches, or the
+//! food goes in the pantry, here or in the pets watcher. What can't be given
+//! (a second adoption, a payment short of the order) goes back to the
+//! paying wallet. Only order refunds are automatic. The operator manages
+//! the remaining balance.
 //!
 //! Each Orien gets its own account once named, with no email, so nobody can
 //! sign in as it and its name is unique among everyone's: people @ it in
@@ -61,7 +60,7 @@ use serde_json::{Value, json};
 
 use crate::api::{App, Failure, refused};
 use crate::rays::RAY;
-use crate::store::{Store, now, orien_address, orn};
+use crate::store::{Store, now, orn};
 
 mod figures;
 mod world;
@@ -70,24 +69,22 @@ pub(crate) use figures::Live;
 const DAY: u64 = 24 * 3600;
 /// ORN's smallest units in one ORN.
 pub const UNIT: u64 = 1_000_000_000;
-/// What adopting costs, three meals included.
-pub const ADOPT: u64 = 10 * UNIT;
+/// What adopting costs in whole Rays, three meals included.
+pub const ADOPT_RAYS: i64 = 10;
 /// Meals that come with the egg; the first is eaten at hatching.
 pub const FIRST_MEALS: i64 = 3;
-/// What one day's food costs.
-pub const MEAL: u64 = UNIT;
+/// What one day's food costs in whole Rays.
+pub const MEAL_RAYS: i64 = 1;
 /// The food packs, in meals.
 pub const PACKS: [i64; 3] = [1, 7, 30];
 /// The most meals a pantry holds.
 pub const PANTRY_MAX: i64 = 400;
-/// Adopting and a meal in whole Rays: one Ray for each ORN, as in the shop.
-pub const ADOPT_RAYS: i64 = (ADOPT / UNIT) as i64;
-pub const MEAL_RAYS: i64 = (MEAL / UNIT) as i64;
-/// An order whose payment the network never shows is dropped after this.
+/// An ORN order from before Rays only whose payment the network never
+/// shows is dropped after this.
 pub const ORDER_FOR: u64 = 3 * DAY;
-/// How long the app says it's waiting for a payment it said it sent. An
-/// order is made as soon as the pay sheet opens, before anything is paid,
-/// so only a payment the app reported sending shows as waiting, and only
+/// How long the app says it's waiting for an ORN payment it said it sent.
+/// An order was made as soon as the pay sheet opened, before anything was
+/// paid, so only a payment the app reported sending shows as waiting, and only
 /// for this long: after that the Adopt or food button is back. A payment
 /// that shows up later still hatches the egg (or goes back if it can't).
 pub const WAITING_SHOWN: u64 = 3600;
@@ -182,8 +179,8 @@ Validators confirm payments.
 - ORN has nine decimal places. The standard payment fee is 0.1%, with a minimum of 0.000001 ORN and a maximum of 1 ORN.
 - Orien Wallet uses a 24-word recovery phrase. Features include sending and receiving ORN, CPU mining, and swaps with SOL or Bitcoin. \
 The Community has public posts and group chat. Rays are Community points that can be spent in the Rays shop, including on Orien outfits.
-- Where adoption is available in Orien Wallet, an Orien costs {adopt} ORN and comes with {meals} meals. It eats the first at hatching. \
-Food costs {meal} ORN per meal. It chats on days it eats. Levels are based on days fed: Visitor at first, Local at 7, Regular at 30 and Legend at 100. \
+- Where adoption is available in Orien Wallet, an Orien costs {adopt} and comes with {meals} meals. It eats the first at hatching. \
+Food costs {meal} per meal. It chats on days it eats. Levels are based on days fed: Visitor at first, Local at 7, Regular at 30 and Legend at 100. \
 An unfed Orien eventually goes to sleep and wakes when fed. It never dies.
 - For downloads and help getting started, use https://orien.network/. For protocol details, use https://orien.network/paper/. \
 For public balances, checkpoints and live network stats, use https://explorer.orien.network/.
@@ -201,10 +198,15 @@ If exchange data is unavailable, simply say you can't see it.
 - Count mining wallets as wallets, since one person can have several. The staking directory lists operators and may differ from the active committee. \
 Describe facts only. Never recommend a validator.
 Public snapshot for this reply: {figures}",
-        adopt = orn(ADOPT),
+        adopt = rays_text(ADOPT_RAYS),
         meals = FIRST_MEALS,
-        meal = orn(MEAL),
+        meal = rays_text(MEAL_RAYS),
     )
+}
+
+/// A price in whole Rays, written out: "1 Ray", "10 Rays".
+fn rays_text(n: i64) -> String {
+    if n == 1 { "1 Ray".into() } else { format!("{n} Rays") }
 }
 
 /// Where every Orien comes from ("fans of the early days", chosen on
@@ -539,7 +541,8 @@ impl Store {
                  at INTEGER NOT NULL
              );
              CREATE INDEX IF NOT EXISTS pet_facts_by_owner ON pet_facts(owner, id);
-             -- Adoptions and food paid in ORN: what for, and the payment that pays.
+             -- Adoptions and food paid in ORN, from before Oriens took Rays
+             -- only: what for, and the payment that pays.
              CREATE TABLE IF NOT EXISTS pet_orders (
                  id INTEGER PRIMARY KEY,
                  -- Not linked to accounts, so a refund outlives a deleted account.
@@ -951,7 +954,7 @@ impl Store {
     /// The free shop accounts adopt and feed without paying, as they own
     /// the shop.
     pub fn pet_free(&self, owner: i64, kind: &str, meals: i64, tz: i64, at: u64) -> Result<()> {
-        ensure!(self.shop_free(owner)?, "Pay with ORN to do that.");
+        ensure!(self.shop_free(owner)?, "Pay with Rays to do that.");
         match kind {
             "adopt" => {
                 ensure!(self.pet(owner)?.is_none(), "You already have an Orien.");
@@ -1030,59 +1033,9 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// An order for adopting (`kind` adopt) or `meals` of food, paid in ORN
-    /// by `account`'s verified wallet `from` with its payment number `seq`.
-    /// The same payment ordered again before it is paid changes that order.
-    #[allow(clippy::too_many_arguments)]
-    pub fn pet_order(&self, account: i64, kind: &str, meals: i64, from: &str, seq: u64, tz: i64, epoch: u64, at: u64) -> Result<i64> {
-        let from = orien_address(from)?;
-        if self.is_suspended(account)? || self.pet_of_account(account)?.is_some() || self.room_bot_id()? == Some(account) {
-            bail!("Your account can't do that right now.");
-        }
-        let mine: bool = self.db.query_row(
-            "SELECT EXISTS(SELECT 1 FROM verified_wallets WHERE account = ?1 AND address = ?2 AND proven IS NOT NULL)",
-            params![account, from],
-            |r| r.get(0),
-        )?;
-        ensure!(mine, "Pay from one of your verified wallets.");
-        let pet = self.pet(account)?;
-        let (meals, amount) = match kind {
-            "adopt" => {
-                ensure!(pet.is_none(), "You already have an Orien.");
-                (FIRST_MEALS, ADOPT)
-            }
-            "food" => {
-                ensure!(PACKS.contains(&meals), "Pick a food pack.");
-                let pet = pet.context("Adopt an Orien first.")?;
-                ensure!(pet.meals + meals <= PANTRY_MAX, "The pantry is full.");
-                (meals, meals as u64 * MEAL)
-            }
-            _ => bail!("Pick adopt or food."),
-        };
-        let existing: Option<(i64, String)> = self
-            .db
-            .query_row("SELECT id, status FROM pet_orders WHERE payer = ?1 AND seq = ?2", params![from, seq as i64], |r| {
-                Ok((r.get(0)?, r.get(1)?))
-            })
-            .optional()?;
-        match existing {
-            Some((id, status)) if status == "waiting" => {
-                self.db.execute(
-                    "UPDATE pet_orders SET account = ?2, kind = ?3, meals = ?4, amount = ?5, tz = ?6, created = ?7, epoch = ?8 WHERE id = ?1",
-                    params![id, account, kind, meals, amount as i64, zone(tz), at as i64, epoch as i64],
-                )?;
-                Ok(id)
-            }
-            Some(_) => bail!("That payment is already used for another order. Review the payment again."),
-            None => {
-                self.db.execute(
-                    "INSERT INTO pet_orders (account, kind, meals, payer, seq, amount, tz, created, epoch) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-                    params![account, kind, meals, from, seq as i64, amount as i64, zone(tz), at as i64, epoch as i64],
-                )?;
-                Ok(self.db.last_insert_rowid())
-            }
-        }
-    }
+    // ORN orders, down to their refunds: these only finish orders made
+    // before Oriens took Rays only, hatching the egg, filling the pantry or
+    // paying back.
 
     /// An order as the account that made it sees it.
     pub fn pet_order_view(&self, id: i64, account: i64) -> Result<Value> {
@@ -1172,9 +1125,9 @@ impl Store {
         )?)
     }
 
-    /// The network shows `paid` units paid for a waiting order: hatch the
-    /// egg or fill the pantry, and pay back what can't be given and any
-    /// amount over. Settling again does nothing.
+    /// The network shows `paid` units paid for a waiting order (one made
+    /// before Rays only): hatch the egg or fill the pantry, and pay back
+    /// what can't be given and any amount over. Settling again does nothing.
     pub fn pet_order_settle(&self, id: i64, paid: u64, epoch: u64, at: u64) -> Result<()> {
         let (account, kind, meals, payer, amount, tz, status): (i64, String, i64, String, i64, i64, String) = self.db.query_row(
             "SELECT account, kind, meals, payer, amount, tz, status FROM pet_orders WHERE id = ?1",
@@ -2000,8 +1953,9 @@ pub(crate) fn room_asked(app: &Arc<App>, author: i64, id: i64, named: &[i64], re
     }
 }
 
-/// Settle orders and return unused payments to the original payer.
-/// All other transfers from the Orien Pets wallet are manual.
+/// Settles ORN orders made before Oriens took Rays only, and returns what
+/// couldn't be given to the original payer. All other transfers from the
+/// Orien Pets wallet are manual.
 pub fn watch(app: Arc<App>, payer: crate::earn::Payer) {
     std::thread::spawn(move || {
         let from = loop {
@@ -2050,6 +2004,8 @@ pub fn watch_notes(app: Arc<App>) {
     });
 }
 
+/// Hatches or feeds for ORN orders from before Rays only whose payment the
+/// network now shows, and drops orders never paid.
 fn settle(app: &App, wallet: &orien_ledger::AccountId) -> Result<()> {
     let waiting = app.store().pet_orders_waiting()?;
     if let Some(since) = waiting.iter().map(|(.., epoch)| *epoch).min() {
@@ -2092,25 +2048,30 @@ pub(crate) struct Seen {
     lang: Option<String>,
 }
 
-/// Adopting and feeding as the app shows them, with the Orien if there is one.
+/// Adopting and feeding as the app shows them, with the Orien if there is
+/// one. Prices are in Rays: `prices.rays` and each pack's `rays`.
 fn view(store: &Store, account: i64, at: u64) -> Result<Value> {
     let mut query = store.db.prepare_cached(
         "SELECT address FROM verified_wallets WHERE account = ?1 AND proven IS NOT NULL ORDER BY address",
     )?;
     let wallets: Vec<String> = query.query_map([account], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
     let waiting = store.pet_order_shown_waiting(account, at)?;
+    // `pay_to`, `wallets`, `prices.adopt`, `prices.meal` and each pack's
+    // `orn` are only for apps from before Rays only, which read them as ORN
+    // prices: a Ray costs what an ORN did, so they are the same numbers.
+    // Those apps' ORN orders are refused (see `order`).
     Ok(json!({
         "pet": store.pet_view(account, at)?,
         "pay_to": WALLET.get(),
         "free": store.shop_free(account)?,
         "wallets": wallets,
         "prices": {
-            "adopt": orn(ADOPT),
-            "meal": orn(MEAL),
-            "packs": PACKS.iter().map(|m| json!({ "meals": m, "orn": orn(*m as u64 * MEAL), "rays": m * MEAL_RAYS })).collect::<Vec<_>>(),
+            "adopt": ADOPT_RAYS.to_string(),
+            "meal": MEAL_RAYS.to_string(),
+            "packs": PACKS.iter().map(|m| json!({ "meals": m, "orn": (m * MEAL_RAYS).to_string(), "rays": m * MEAL_RAYS })).collect::<Vec<_>>(),
             "rays": { "adopt": ADOPT_RAYS, "meal": MEAL_RAYS },
         },
-        // Paying with Rays instead: settled ones only, and why not if they can't.
+        // Settled Rays only, and why not if they can't use them.
         "rays": {
             "balance": store.shop_balance(account)? as f64 / RAY as f64,
             "on_hold": store.shop_on_hold(account)? as f64 / RAY as f64,
@@ -2165,20 +2126,17 @@ pub(crate) struct Order {
     kind: String,
     #[serde(default)]
     meals: i64,
-    /// The paying wallet and the number its payment will have; none for
-    /// the free accounts.
-    from: Option<String>,
-    seq: Option<u64>,
-    /// Paid with settled Rays instead, at once.
+    /// Paid with settled Rays, at once. Without it, an app from before
+    /// Rays only is asking to pay in ORN.
     #[serde(default)]
     rays: bool,
     #[serde(default)]
     tz: i64,
 }
 
-/// Paying in ORN, step one: an order naming the payment the app is about to
-/// make. Paid with Rays, or by the free accounts, it's done at once, with no
-/// order.
+/// Adopting or food, done at once with no order: paid with settled Rays,
+/// or for nothing by the free accounts. Apps from before Rays only ask to
+/// pay in ORN instead, which is refused.
 async fn order(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Json<Order>) -> Result<Response, Failure> {
     let owner = owner_of(&app, &headers)?;
     if app.store().shop_free(owner)? {
@@ -2191,20 +2149,12 @@ async fn order(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): J
         store.pet_rays(owner, &request.kind, request.meals, request.tz, now()).map_err(refused)?;
         return Ok(fresh(json!({ "order": null, "state": view(&store, owner, now())? })));
     }
-    if WALLET.get().is_none() {
-        return Err(Failure::Unavailable("Adopting isn't open yet. Try again soon.".into()));
-    }
-    let (Some(from), Some(seq)) = (request.from, request.seq) else {
-        return Err(Failure::Refused("Pick the wallet to pay from.".into()));
-    };
-    let epoch = crate::api::network(&app, |p| p.epoch()).await?;
-    let store = app.store();
-    let id = store.pet_order(owner, &request.kind, request.meals, &from, seq, request.tz, epoch, now()).map_err(refused)?;
-    Ok(fresh(json!({ "order": store.pet_order_view(id, owner)? })))
+    Err(Failure::Refused("Oriens take Rays only now. Update Orien Wallet to pay with Rays.".into()))
 }
 
-/// Step two, once paid: looks for the payment now, and hatches the egg or
-/// fills the pantry when it's there. The watcher settles it too.
+/// Finishes an ORN order made before Oriens took Rays only, once paid:
+/// looks for the payment now, and hatches the egg or fills the pantry when
+/// it's there. The watcher settles it too.
 async fn paid(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Result<Response, Failure> {
     let owner = owner_of(&app, &headers)?;
     let (payer, seq, epoch, status) = app.store().pet_order_payment(id, owner)?.ok_or(Failure::NotFound)?;
@@ -2389,6 +2339,24 @@ mod tests {
     // 2026-12-15 15:00 UTC = 10:00 in Toronto.
     const AT: u64 = 1_797_346_800;
 
+    /// What ORN orders cost before Oriens took Rays only.
+    const ADOPT: u64 = 10 * UNIT;
+    const MEAL: u64 = UNIT;
+
+    /// An ORN order for adopting or `meals` of food, as made before Oriens
+    /// took Rays only, waiting for its payment from `from`.
+    fn old_order(store: &Store, account: i64, kind: &str, meals: i64, from: &str, seq: u64, at: u64) -> i64 {
+        let (meals, amount) = if kind == "adopt" { (FIRST_MEALS, ADOPT) } else { (meals, meals as u64 * MEAL) };
+        store
+            .db
+            .execute(
+                "INSERT INTO pet_orders (account, kind, meals, payer, seq, amount, tz, created, epoch) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, ?8)",
+                params![account, kind, meals, from, seq as i64, amount as i64, TZ, at as i64],
+            )
+            .unwrap();
+        store.db.last_insert_rowid()
+    }
+
     #[test]
     fn days_run_to_midnight_in_the_owners_time() {
         // 04:30 UTC is still yesterday in Toronto.
@@ -2405,14 +2373,11 @@ mod tests {
     }
 
     #[test]
-    fn adopting_takes_an_order_paid_from_your_own_wallet_and_hatches_once() {
+    fn an_orn_order_from_before_rays_only_still_hatches_once_paid() {
         let store = Store::in_memory().unwrap();
         let maya = signed_up(&store, "maya");
         let sam = signed_up(&store, "sam");
-        let theirs = store.pet_order(maya, "adopt", 0, &wallet_of("sam"), 4, TZ, 10, AT).unwrap_err().to_string();
-        assert!(theirs.contains("verified wallets"), "{theirs}");
-        assert!(store.pet_order(maya, "food", 7, &wallet_of("maya"), 4, TZ, 10, AT).unwrap_err().to_string().contains("Adopt"));
-        let order = store.pet_order(maya, "adopt", 0, &wallet_of("maya"), 4, TZ, 10, AT).unwrap();
+        let order = old_order(&store, maya, "adopt", 0, &wallet_of("maya"), 4, AT);
         let view = store.pet_order_view(order, maya).unwrap();
         assert_eq!((view["orn"].as_str(), view["status"].as_str()), (Some("10"), Some("waiting")));
         assert!(store.pet_order_view(order, sam).is_err(), "only yours");
@@ -2423,17 +2388,14 @@ mod tests {
         assert_eq!((pet.meals, pet.fed_days, pet.since(AT)), (2, 1, 0), "the first meal is eaten at hatching");
         assert_eq!(pet.traits.len(), 2);
         assert_ne!(pet.traits[0], pet.traits[1]);
-        // Settling again changes nothing; a second adoption is refused.
+        // Settling again changes nothing.
         store.pet_order_settle(order, ADOPT, 12, AT).unwrap();
         assert!(store.pet_refunds_unpaid().unwrap().is_empty());
-        let again = store.pet_order(maya, "adopt", 0, &wallet_of("maya"), 5, TZ, 10, AT).unwrap_err().to_string();
-        assert!(again.contains("already have"), "{again}");
-        // Food packs fill the pantry.
-        let food = store.pet_order(maya, "food", 7, &wallet_of("maya"), 5, TZ, 10, AT).unwrap();
+        // An old food order fills the pantry.
+        let food = old_order(&store, maya, "food", 7, &wallet_of("maya"), 5, AT);
         assert_eq!(store.pet_order_view(food, maya).unwrap()["orn"], "7");
         store.pet_order_settle(food, 7 * MEAL, 12, AT).unwrap();
         assert_eq!(store.pet(maya).unwrap().unwrap().meals, 9);
-        assert!(store.pet_order(maya, "food", 5, &wallet_of("maya"), 6, TZ, 10, AT).is_err(), "only the packs");
     }
 
     #[test]
@@ -2442,15 +2404,15 @@ mod tests {
         let maya = signed_up(&store, "maya");
         let pay = wallet_of("maya");
         // Two adoptions ordered before either is paid: the second goes back.
-        let first = store.pet_order(maya, "adopt", 0, &pay, 1, TZ, 1, AT).unwrap();
-        let second = store.pet_order(maya, "adopt", 0, &pay, 2, TZ, 1, AT).unwrap();
+        let first = old_order(&store, maya, "adopt", 0, &pay, 1, AT);
+        let second = old_order(&store, maya, "adopt", 0, &pay, 2, AT);
         store.pet_order_settle(first, ADOPT, 2, AT).unwrap();
         store.pet_order_settle(second, ADOPT, 2, AT).unwrap();
         assert_eq!(store.pet_order_view(second, maya).unwrap()["status"], "refunded");
         // Short: nothing given, all back. Over: given, change back.
-        let short = store.pet_order(maya, "food", 1, &pay, 3, TZ, 1, AT).unwrap();
+        let short = old_order(&store, maya, "food", 1, &pay, 3, AT);
         store.pet_order_settle(short, MEAL / 2, 2, AT).unwrap();
-        let over = store.pet_order(maya, "food", 1, &pay, 4, TZ, 1, AT).unwrap();
+        let over = old_order(&store, maya, "food", 1, &pay, 4, AT);
         store.pet_order_settle(over, MEAL + UNIT / 2, 2, AT).unwrap();
         assert_eq!(store.pet(maya).unwrap().unwrap().meals, 3);
         let refunds: Vec<u64> = store.pet_refunds_unpaid().unwrap().into_iter().map(|r| r.2).collect();
@@ -2459,9 +2421,8 @@ mod tests {
         store.pet_refund_paid(id, 7).unwrap();
         assert!(store.pet_sequences().unwrap().contains(&7));
         assert!(!store.rays_sequences().unwrap().contains(&7), "the Pets wallet's numbers are its own");
-        // The same payment is one order; never paid, it ends.
-        let unpaid = store.pet_order(maya, "food", 1, &pay, 9, TZ, 1, AT).unwrap();
-        assert_eq!(store.pet_order(maya, "food", 30, &pay, 9, TZ, 1, AT).unwrap(), unpaid);
+        // Never paid, it ends.
+        let unpaid = old_order(&store, maya, "food", 30, &pay, 9, AT);
         assert_eq!(store.pet_order_view(unpaid, maya).unwrap()["orn"], "30");
         assert_eq!(store.pet_orders_expire(AT + ORDER_FOR).unwrap(), 1);
         store.pet_order_settle(unpaid, 30 * MEAL, 3, AT).unwrap();
@@ -2473,7 +2434,7 @@ mod tests {
         let store = Store::in_memory().unwrap();
         let maya = signed_up(&store, "maya");
         // The sheet opens: an order, nothing paid. Still adoptable.
-        let order = store.pet_order(maya, "adopt", 0, &wallet_of("maya"), 4, TZ, 10, AT).unwrap();
+        let order = old_order(&store, maya, "adopt", 0, &wallet_of("maya"), 4, AT);
         assert!(view(&store, maya, AT + 60).unwrap()["waiting"].is_null(), "nothing sent, nothing to wait for");
         // The app sent the payment: waiting, for a while.
         store.pet_order_sent(order, AT + 60).unwrap();
@@ -2490,7 +2451,7 @@ mod tests {
         let maya = signed_up(&store, "maya");
         let sam = signed_up(&store, "sam");
         store.pet_free(maya, "adopt", 0, TZ, AT).unwrap_err();
-        let order = store.pet_order(maya, "adopt", 0, &wallet_of("maya"), 1, TZ, 1, AT).unwrap();
+        let order = old_order(&store, maya, "adopt", 0, &wallet_of("maya"), 1, AT);
         store.pet_order_settle(order, ADOPT, 1, AT).unwrap();
         assert!(store.pet_name(maya, "sam", AT).unwrap_err().to_string().contains("taken"), "a person's name");
         assert!(store.pet_name(maya, "OrienPet", AT).is_err(), "kept for Orien");
@@ -2559,7 +2520,7 @@ mod tests {
 
     pub(super) fn hatched(store: &Store, name: &str) -> i64 {
         let owner = signed_up(store, name);
-        let order = store.pet_order(owner, "adopt", 0, &wallet_of(name), 1, TZ, 1, AT).unwrap();
+        let order = old_order(store, owner, "adopt", 0, &wallet_of(name), 1, AT);
         store.pet_order_settle(order, ADOPT, 1, AT).unwrap();
         store.pet_name(owner, &format!("{name}_pet"), AT).unwrap();
         owner
@@ -2588,7 +2549,7 @@ mod tests {
         assert_eq!(store.pet_reset(maya).unwrap(), None, "nothing left to reset");
 
         // The name is free again, for a new Orien or a person.
-        let order = store.pet_order(maya, "adopt", 0, &wallet_of("maya"), 2, TZ, 1, AT).unwrap();
+        let order = old_order(&store, maya, "adopt", 0, &wallet_of("maya"), 2, AT);
         store.pet_order_settle(order, ADOPT, 2, AT).unwrap();
         assert!(store.pet_name(maya, "maya_pet", AT).unwrap());
     }
@@ -2685,7 +2646,7 @@ mod tests {
     }
 
     #[test]
-    fn settled_rays_adopt_and_buy_food_at_once_one_ray_an_orn() {
+    fn settled_rays_adopt_and_buy_food_at_once() {
         let store = Store::in_memory().unwrap();
         let maya = signed_up(&store, "maya");
         store.note_referral_wallet(maya, &wallet_of("maya"), 1).unwrap();
@@ -2702,6 +2663,16 @@ mod tests {
         let view = view(&store, maya, AT).unwrap();
         assert_eq!((view["rays"]["balance"].as_f64(), view["rays"]["on_hold"].as_f64()), (Some(4.0), Some(25.0)));
         assert_eq!((view["prices"]["rays"]["adopt"].as_i64(), view["prices"]["packs"][1]["rays"].as_i64()), (Some(10), Some(7)));
+        // Older apps read the same numbers as ORN prices.
+        assert_eq!(
+            view["prices"],
+            json!({
+                "adopt": "10",
+                "meal": "1",
+                "packs": [{ "meals": 1, "orn": "1", "rays": 1 }, { "meals": 7, "orn": "7", "rays": 7 }, { "meals": 30, "orn": "30", "rays": 30 }],
+                "rays": { "adopt": 10, "meal": 1 },
+            })
+        );
         let short = store.pet_rays(maya, "adopt", 0, TZ, AT).unwrap_err().to_string();
         assert!(short.contains("6 more settled Rays for this"), "{short}");
         assert!(store.pet(maya).unwrap().is_none());
@@ -2710,7 +2681,7 @@ mod tests {
         give_rays(&store, maya, 16);
         store.pet_rays(maya, "adopt", 0, TZ, AT).unwrap();
         let pet = store.pet(maya).unwrap().unwrap();
-        assert_eq!((pet.meals, pet.fed_days), (2, 1), "the same egg as paying in ORN");
+        assert_eq!((pet.meals, pet.fed_days), (2, 1), "three meals, the first eaten at hatching");
         assert_eq!(store.shop_balance(maya).unwrap(), 10 * RAY);
         assert!(store.pet_rays(maya, "adopt", 0, TZ, AT).unwrap_err().to_string().contains("already have"));
         assert!(store.pet_rays(maya, "food", 5, TZ, AT).unwrap_err().to_string().contains("food pack"));
@@ -2746,6 +2717,49 @@ mod tests {
         store.pet_free(cypher, "food", 30, TZ, AT).unwrap();
         assert_eq!(store.pet(cypher).unwrap().unwrap().meals, 32);
         assert!(store.pet_free(cypher, "adopt", 0, TZ, AT).is_err());
+    }
+
+    /// Asks to adopt or buy food, as the app does.
+    async fn ask_order(app: &Arc<App>, session: &str, body: Value) -> (axum::http::StatusCode, Value) {
+        use http_body_util::BodyExt;
+        use tower::ServiceExt;
+        let request = axum::http::Request::post("/api/market/pets/orders")
+            .header(header::COOKIE, format!("{}={session}", crate::api::COOKIE))
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(axum::body::Body::from(body.to_string()))
+            .unwrap();
+        let response = crate::api::router(app.clone()).oneshot(request).await.unwrap();
+        let status = response.status();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+    }
+
+    #[tokio::test]
+    async fn oriens_take_rays_only_and_an_older_apps_orn_order_is_refused() {
+        use axum::http::StatusCode;
+        let store = Store::in_memory().unwrap();
+        let maya = signed_up(&store, "maya");
+        store.note_referral_wallet(maya, &wallet_of("maya"), 1).unwrap();
+        give_rays(&store, maya, 20);
+        let session = store.start_session(maya).unwrap();
+        let app = app_with(store, Brain::Off);
+        // What an app from before Rays only sends to pay in ORN: refused, and no order made.
+        let refused = "Oriens take Rays only now. Update Orien Wallet to pay with Rays.";
+        let adopt = json!({ "kind": "adopt", "meals": 0, "from": wallet_of("maya"), "seq": 4, "tz": TZ });
+        assert_eq!(ask_order(&app, &session, adopt).await, (StatusCode::BAD_REQUEST, json!({ "error": refused })));
+        let food = json!({ "kind": "food", "meals": 7, "from": wallet_of("maya"), "seq": 5, "tz": TZ });
+        assert_eq!(ask_order(&app, &session, food).await, (StatusCode::BAD_REQUEST, json!({ "error": refused })));
+        assert!(app.store().pet(maya).unwrap().is_none());
+        assert_eq!(app.store().db.query_row("SELECT COUNT(*) FROM pet_orders", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+        // With Rays: 10 to adopt, three meals included, then 1 a meal.
+        let (status, body) = ask_order(&app, &session, json!({ "kind": "adopt", "rays": true, "tz": TZ })).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["order"], Value::Null);
+        assert_eq!((body["state"]["rays"]["balance"].as_f64(), body["state"]["pet"]["meals"].as_i64()), (Some(10.0), Some(2)));
+        let (status, body) = ask_order(&app, &session, json!({ "kind": "food", "meals": 7, "rays": true, "tz": TZ })).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!((body["state"]["rays"]["balance"].as_f64(), body["state"]["pet"]["meals"].as_i64()), (Some(3.0), Some(9)));
+        assert_eq!(body["state"]["prices"]["rays"], json!({ "adopt": 10, "meal": 1 }));
     }
 
     #[test]
@@ -2806,6 +2820,9 @@ mod tests {
         assert!(prompt.contains("checkpoint by checkpoint") && prompt.contains("No spoilers"));
         assert!(STORY_SHORT.contains("checkpoint by checkpoint"));
         assert!(prompt.contains(&fact_sheet(&figures)) && prompt.contains("Orien has no blocks"));
+        let facts = fact_sheet(&figures);
+        assert!(facts.contains("an Orien costs 10 Rays and comes with 3 meals") && facts.contains("Food costs 1 Ray per meal"), "{facts}");
+        assert!(!facts.contains("costs 10 ORN") && !facts.contains("ORN per meal"));
         let room = room_system(&pet, "maya", &figures);
         assert!(room.contains(CONVERSATION) && room.contains(&fact_sheet(&figures)) && !room.contains("Goes by May"));
         assert!(prompt.contains(&life(&pet, local_day(AT, pet.tz))), "it knows its own life");
@@ -2904,7 +2921,7 @@ mod tests {
         let store = Store::in_memory().unwrap();
         let at = now();
         let maya = signed_up(&store, "maya");
-        let order = store.pet_order(maya, "adopt", 0, &wallet_of("maya"), 1, TZ, 1, at).unwrap();
+        let order = old_order(&store, maya, "adopt", 0, &wallet_of("maya"), 1, at);
         store.pet_order_settle(order, ADOPT, 1, at).unwrap();
         store.pet_name(maya, "Pip", at).unwrap();
         let pet = store.pet(maya).unwrap().unwrap().account.unwrap();
@@ -2941,7 +2958,7 @@ mod tests {
         let store = Store::in_memory().unwrap();
         let at = now();
         let maya = signed_up(&store, "maya");
-        let order = store.pet_order(maya, "adopt", 0, &wallet_of("maya"), 1, TZ, 1, at).unwrap();
+        let order = old_order(&store, maya, "adopt", 0, &wallet_of("maya"), 1, at);
         store.pet_order_settle(order, ADOPT, 1, at).unwrap();
         store.pet_name(maya, "Pip", at).unwrap();
         let sam = signed_up(&store, "sam");

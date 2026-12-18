@@ -543,6 +543,8 @@
   "Pending": "Pendente",
   "Pending in your Bitcoin wallet until Bitcoin confirms it, usually within the hour": "Pendente na sua carteira Bitcoin até a rede Bitcoin confirmar, geralmente em até uma hora",
   "People": "Pessoas",
+  "Latest": "Recentes",
+  "For you": "Para você",
   "People you block can't message you, and you don't see each other's profiles, posts or listings. Unblock someone to see them again.": "Pessoas bloqueadas não podem enviar mensagens para você, e vocês não veem o perfil, os posts nem os anúncios um do outro. Desbloqueie para voltar a vê-las.",
   "People you've talked with": "Pessoas com quem você conversou",
   "Philippine peso": "Peso filipino",
@@ -1163,6 +1165,10 @@
   "The payment didn't reach Solana in time. Nothing was paid.": "O pagamento não chegou à Solana a tempo. Nada foi pago.",
   "Not enough SOL to swap and pay Solana's fees.": "SOL insuficiente para trocar e pagar as taxas da Solana.",
   "No USDC to swap.": "Sem USDC para trocar.",
+  "No USDT to swap.": "Sem USDT para trocar.",
+  "Jupiter can't pay Solana's fee for this swap. Add about 0.004 SOL to this wallet, or swap a larger amount.": "A Jupiter não pode pagar a taxa da Solana nesta troca. Adicione cerca de 0.004 SOL a esta carteira ou troque um valor maior.",
+  "This wallet doesn't hold enough USDT for this swap.": "Esta carteira não tem USDT suficiente para esta troca.",
+  "This wallet doesn't hold enough USDC for this swap.": "Esta carteira não tem USDC suficiente para esta troca.",
   "Update Orien Wallet to Add": "Atualize o Orien Wallet para adicionar",
   "Update Orien Wallet to Open": "Atualize o Orien Wallet para abrir",
   "This app needs a newer Orien Wallet. Update Orien Wallet to open it.": "Este app precisa de um Orien Wallet mais recente. Atualize o Orien Wallet para abri-lo.",
@@ -2315,7 +2321,7 @@
       "Envie {0} da sua carteira SOL"
     ],
     [
-      "^Swap ([\\d.,]+ (?:SOL|USDC))$",
+      "^Swap ([\\d.,]+ (?:SOL|USDC|USDT))$",
       "Trocar {0}"
     ],
     [
@@ -2531,7 +2537,7 @@
       "Mais {0} SOL para abrir a conta USDC do destinatário."
     ],
     [
-      "^You can swap up to ([\\d.]+) (SOL|USDC)\\.$",
+      "^You can swap up to ([\\d.]+) (SOL|USDC|USDT)\\.$",
       "Você pode trocar até {0} {1}."
     ],
     [
@@ -2891,6 +2897,30 @@
       "Falhas de conexão em {0} de {1} relatórios de mineradores nesta hora"
     ],
     [
+      "^You need (\\d+) more settled Rays for this\\.$",
+      "Você precisa de mais {0} Rays disponíveis para isso."
+    ],
+    [
+      "^You can't super react right now: (.+)\\.$",
+      "Você não pode fazer super-reações agora: {0}."
+    ],
+    [
+      "^super reacted (.+) to your post$",
+      "enviou uma super-reação {0} à sua publicação"
+    ],
+    [
+      "^super reacted (.+) to your reply$",
+      "enviou uma super-reação {0} à sua resposta"
+    ],
+    [
+      "^super reacted (.+) to the network's post about you$",
+      "enviou uma super-reação {0} à publicação da rede sobre você"
+    ],
+    [
+      "^super reacted (.+) to your message in the Orien group chat$",
+      "enviou uma super-reação {0} à sua mensagem no chat em grupo da Orien"
+    ],
+    [
       "^Sent with (.+)$",
       "Enviado com {0}",
       "^Spotlight · (\\d+) min left$",
@@ -2909,8 +2939,8 @@
       "{0} h"
     ],
     [
-      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
-      "Fica no topo de Pessoas para todo mundo. {0} por vez em todo o Orien."
+      "^It stays on top of Latest for everyone\\. (\\d+) at a time across Orien\\.$",
+      "Fica no topo de Recentes para todo mundo. {0} por vez em todo o Orien."
     ],
     [
       "^(\\d+) of (\\d+) spots open$",
@@ -3222,15 +3252,15 @@
       "note": "Nomes funcionam para qualquer pessoa que tenha um endereço Solana vinculado ao perfil."
     },
     "sol-swap": {
-      "title": "Trocar SOL e USDC",
+      "title": "Trocar SOL, USDC e USDT",
       "steps": [
-        "No Início, clique em <b>SOL</b> acima do seu saldo e depois em <b>SOL</b> ou <b>USDC</b> ao lado do saldo.",
-        "Clique no botão de troca (duas setas) ao lado de <b>Ativos Solana</b>.",
-        "Digite quanto vai pagar. Clique nas moedas ao lado do valor para trocar no sentido inverso.",
-        "Clique em <b>Revisar troca</b> e confira quanto você vai receber.",
-        "Clique no botão <b>Trocar</b> para confirmar."
+        "No Início, toque em <b>SOL</b> acima do seu saldo e depois em <b>SOL</b> ou <b>USDC</b> ao lado do saldo.",
+        "Toque em <b>Trocar</b> abaixo das moedas.",
+        "Escolha <b>USDC</b> ou <b>USDT</b> e digite quanto vai pagar. Toque nas moedas ao lado do valor para trocar no sentido inverso.",
+        "Toque em <b>Revisar troca</b> e confira quanto você vai receber e as taxas.",
+        "Toque no botão <b>Trocar</b> para confirmar."
       ],
-      "note": "As trocas passam pela Jupiter, na Solana. A carteira verifica cada uma antes de assinar, e a troca é concluída em segundos."
+      "note": "As trocas passam pela Jupiter, na Solana. Se a carteira não tiver SOL para a taxa da Solana, a Jupiter paga essa taxa nas trocas que aceita, cobrando uma pequena taxa mostrada antes de você confirmar. Se não, adicione cerca de 0.004 SOL. A carteira verifica cada troca antes de assinar, e a troca é concluída em segundos."
     },
     "buy-order": {
       "title": "Comprar ORN pelo seu próprio preço",
@@ -3407,6 +3437,7 @@
   "already locked by the buyer, so usually within a minute. You need the ORN plus the Orien fee (0.1%, at most 1 ORN). If anything stops the swap, your ORN come back by themselves.": "já bloqueado pelo comprador, então geralmente em cerca de um minuto. Você precisa dos ORN mais a taxa da Orien (0,1%, no máximo 1 ORN). Se algo interromper a troca, seus ORN voltam sozinhos.",
   "once the buyer pays, usually within a minute. You need the ORN plus the Orien fee (0.1%, at most 1 ORN). If anything stops the swap, your ORN come back by themselves.": "assim que o comprador paga, geralmente em cerca de um minuto. Você precisa dos ORN mais a taxa da Orien (0,1%, no máximo 1 ORN). Se algo interromper a troca, seus ORN voltam sozinhos.",
   "Swap SOL and USDC": "Trocar SOL e USDC",
+  "Swap SOL, USDC and USDT": "Trocar SOL, USDC e USDT",
   "Refresh Solana balances": "Atualizar saldos Solana",
   "Buy / Sell": "Comprar / Vender",
   "Unlock Solana": "Desbloquear Solana",
@@ -3420,7 +3451,12 @@
   "Estimated receive": "Recebimento estimado",
   "Minimum received": "Mínimo a receber",
   "Network fee": "Taxa de rede",
+  "Paid by Jupiter": "Pago pela Jupiter",
+  "Jupiter fee": "Taxa da Jupiter",
+  "Orien fee": "Taxa da Orien",
   "USDC account deposit": "Depósito da conta USDC",
+  "USDT account deposit": "Depósito da conta USDT",
+  "Stablecoin": "Stablecoin",
   "Recipient’s USDC account deposit": "Depósito da conta USDC do destinatário",
   "Checking…": "Verificando…",
   "Checking fee…": "Verificando a taxa…",
@@ -4034,6 +4070,13 @@
   "account suspended": "conta suspensa",
   "Limits": "Limites",
   "New Rays are ready 3 days after you earn them.": "Novos Rays ficam disponíveis 3 dias depois de ganhos.",
+  "Super": "Super",
+  "Free": "Grátis",
+  "Super reaction": "Super-reação",
+  "You already super reacted with this.": "Você já fez uma super-reação com este emoji.",
+  "Super reactions stay.": "Super-reações não podem ser desfeitas.",
+  "You can't super react right now: verify a wallet to earn Rays.": "Você não pode fazer super-reações agora: vincule uma carteira para ganhar Rays.",
+  "You can't super react right now: this account can't earn Rays right now.": "Você não pode fazer super-reações agora: esta conta não pode ganhar Rays agora.",
   "Send with effect": "Enviar com efeito",
   "It plays across the chat for everyone when your message arrives.": "Ele aparece no chat para todos quando sua mensagem chega.",
   "Remove effect": "Remover efeito",
@@ -4078,5 +4121,9 @@
   "You need more settled Rays to shout.": "Você precisa de mais Rays disponíveis para usar o megafone.",
   "You can only shout your own messages.": "Só dá para usar o megafone com suas próprias mensagens.",
   "That message is gone.": "Essa mensagem não existe mais.",
-  "Shout isn't open on Orien Network yet.": "O megafone ainda não está aberto na Orien Network."
+  "Shout isn't open on Orien Network yet.": "O megafone ainda não está aberto na Orien Network.",
+  "Stickers": "Figurinhas",
+  "Sent a sticker": "Enviou uma figurinha",
+  "Adopt an Orien to send stickers.": "Adote um Orien para enviar figurinhas.",
+  "Get the Orien sticker pack in the Rays shop.": "Garanta o pacote de figurinhas do Orien na Loja de Rays."
 }

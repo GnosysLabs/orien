@@ -346,6 +346,8 @@
   "Payments": "Payments",
   "Pending in your Bitcoin wallet until Bitcoin confirms it, usually within the hour": "Pending in your Bitcoin wallet until Bitcoin confirms it, usually within the hour",
   "People": "People",
+  "Latest": "Latest",
+  "For you": "For you",
   "People you block can't message you, and you don't see each other's profiles, posts or listings. Unblock someone to see them again.": "People you block can't message you, and you don't see each other's profiles, posts or listings. Unblock someone to see them again.",
   "People you've talked with": "People you've talked with",
   "Photos": "Photos",
@@ -1928,6 +1930,30 @@
       "{0} here"
     ],
     [
+      "^You need (\\d+) more settled Rays for this\\.$",
+      "You need {0} more settled Rays for this."
+    ],
+    [
+      "^You can't super react right now: (.+)\\.$",
+      "You can't super react right now: {0}."
+    ],
+    [
+      "^super reacted (.+) to your post$",
+      "super reacted {0} to your post"
+    ],
+    [
+      "^super reacted (.+) to your reply$",
+      "super reacted {0} to your reply"
+    ],
+    [
+      "^super reacted (.+) to the network's post about you$",
+      "super reacted {0} to the network's post about you"
+    ],
+    [
+      "^super reacted (.+) to your message in the Orien group chat$",
+      "super reacted {0} to your message in the Orien group chat"
+    ],
+    [
       "^Sent with (.+)$",
       "Sent with {0}",
       "^Spotlight · (\\d+) min left$",
@@ -1946,8 +1972,8 @@
       "{0} h"
     ],
     [
-      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
-      "It stays on top of People for everyone. {0} at a time across Orien."
+      "^It stays on top of Latest for everyone\\. (\\d+) at a time across Orien\\.$",
+      "It stays on top of Latest for everyone. {0} at a time across Orien."
     ],
     [
       "^(\\d+) of (\\d+) spots open$",
@@ -2064,6 +2090,16 @@
   "already locked by the buyer, so usually within a minute. You need the ORN plus the Orien fee (0.1%, at most 1 ORN). If anything stops the swap, your ORN come back by themselves.": "already locked by the buyer, so usually within a minute. You need the ORN plus the Orien fee (0.1%, at most 1 ORN). If anything stops the swap, your ORN come back by themselves.",
   "once the buyer pays, usually within a minute. You need the ORN plus the Orien fee (0.1%, at most 1 ORN). If anything stops the swap, your ORN come back by themselves.": "once the buyer pays, usually within a minute. You need the ORN plus the Orien fee (0.1%, at most 1 ORN). If anything stops the swap, your ORN come back by themselves.",
   "Swap SOL and USDC": "Swap SOL and USDC",
+  "Swap SOL, USDC and USDT": "Swap SOL, USDC and USDT",
+  "Paid by Jupiter": "Paid by Jupiter",
+  "Jupiter fee": "Jupiter fee",
+  "Orien fee": "Orien fee",
+  "USDT account deposit": "USDT account deposit",
+  "Stablecoin": "Stablecoin",
+  "No USDT to swap.": "No USDT to swap.",
+  "Jupiter can't pay Solana's fee for this swap. Add about 0.004 SOL to this wallet, or swap a larger amount.": "Jupiter can't pay Solana's fee for this swap. Add about 0.004 SOL to this wallet, or swap a larger amount.",
+  "This wallet doesn't hold enough USDT for this swap.": "This wallet doesn't hold enough USDT for this swap.",
+  "This wallet doesn't hold enough USDC for this swap.": "This wallet doesn't hold enough USDC for this swap.",
   "Refresh Solana balances": "Refresh Solana balances",
   "Buy / Sell": "Buy / Sell",
   "ORN swap": "ORN swap",
@@ -2514,6 +2550,13 @@
   "repost taken back": "repost taken back",
   "unfollowed": "unfollowed",
   "account suspended": "account suspended",
+  "Super": "Super",
+  "Free": "Free",
+  "Super reaction": "Super reaction",
+  "You already super reacted with this.": "You already super reacted with this.",
+  "Super reactions stay.": "Super reactions stay.",
+  "You can't super react right now: verify a wallet to earn Rays.": "You can't super react right now: verify a wallet to earn Rays.",
+  "You can't super react right now: this account can't earn Rays right now.": "You can't super react right now: this account can't earn Rays right now.",
   "Send with effect": "Send with effect",
   "It plays across the chat for everyone when your message arrives.": "It plays across the chat for everyone when your message arrives.",
   "Remove effect": "Remove effect",
@@ -2558,5 +2601,9 @@
   "You need more settled Rays to shout.": "You need more settled Rays to shout.",
   "You can only shout your own messages.": "You can only shout your own messages.",
   "That message is gone.": "That message is gone.",
-  "Shout isn't open on Orien Network yet.": "Shout isn't open on Orien Network yet."
+  "Shout isn't open on Orien Network yet.": "Shout isn't open on Orien Network yet.",
+  "Stickers": "Stickers",
+  "Sent a sticker": "Sent a sticker",
+  "Adopt an Orien to send stickers.": "Adopt an Orien to send stickers.",
+  "Get the Orien sticker pack in the Rays shop.": "Get the Orien sticker pack in the Rays shop."
 }

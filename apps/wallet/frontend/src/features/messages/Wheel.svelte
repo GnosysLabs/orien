@@ -46,7 +46,10 @@
   // Today's spins pay Rays. Only on the day the wheel switched over can an
   // earlier ORN spin be among them; its slot is on the old wheel, so it is
   // counted but never used to aim this one.
-  const spins = $derived(current.spins);
+  const spins = $derived(current.spins ?? []);
+  // A Market from before the switch answers the ORN wheel (prizes in `orn`):
+  // its slices say ORN and its own spins aim it.
+  const ornWheel = $derived(current.unit !== 'rays' && current.prizes.length > 0 && current.prizes.every(p => p.rays == null));
   const rays = $derived(spins.filter(s => s.rays != null));
   const total = $derived(rays.reduce((sum, s) => sum + (s.rays ?? 0), 0));
   // An ORN spin from before the switch was paid to a wallet: shown as "+1 ORN".
@@ -76,7 +79,7 @@
 
   // Land where the last spin stopped, with no animation.
   $effect(() => {
-    const slot = untrack(() => rays.at(-1)?.slot);
+    const slot = untrack(() => (ornWheel ? spins : rays).at(-1)?.slot);
     if (slot != null && untrack(() => turn) === 0) aim(slot);
   });
   onDestroy(() => { cancelAnimationFrame(raf); timers.forEach(clearTimeout); });
@@ -164,7 +167,6 @@
 </script>
 
 <div class="stage">
-  <h3>{t('Lucky wheel')}</h3>
   <div class={['wheel', fx && 'fx-' + fx, { spinning, won, skinned }]} style={frame}>
     <svg viewBox="-120 -120 240 240" aria-hidden="true">
       <defs>
@@ -211,8 +213,8 @@
         <g filter={fx === 'neon' ? 'url(#' + uid + '-neon)' : undefined}>
           {#each current.prizes as prize, i}
             {@const [, , ink] = paintOf(paint, i, n)}
-            {@const amount = number(prize.rays)}
-            {@const unit = i === n - 1 ? t('JACKPOT') : 'RAYS'}
+            {@const amount = prize.rays != null ? number(prize.rays) : number(Number(prize.orn || 0))}
+            {@const unit = i === n - 1 ? t('JACKPOT') : prize.rays != null ? 'RAYS' : 'ORN'}
             <g transform={'rotate(' + (i + .5) * step + ')'}>
               <text class="amount" fill={ink} x="0" y={f(-r * .68)} text-anchor="middle" dominant-baseline="middle" font-size={amountSize(amount)} font-weight="650">{amount}</text>
               <text class="unit" fill={ink} x="0" y={f(-r * .47)} text-anchor="middle" dominant-baseline="middle" font-size={unitSize(unit)} letter-spacing="1">{unit}</text>
@@ -292,7 +294,7 @@
       <button class="action primary spin" disabled={spinning || busy} onclick={go}>{spinning ? t('Spinning…') : left > 1 ? format('Spin ({0} left)', left) : spins.length ? t('Spin again') : t('Spin')}</button>
     {/if}
   </div>
-  {#if current.prizes.length}
+  {#if current.prizes.length && !ornWheel}
     <small class="odds">{format('Prizes {0} to {1} Rays, added to your Rays at once.', current.prizes[0]!.rays, current.prizes.at(-1)!.rays)}</small>
   {/if}
   <small class="odds">{format('Resets {0}', new Date(current.next * 1000).toLocaleString(settings.language))}</small>
@@ -300,7 +302,6 @@
 
 <style>
   .stage { display: grid; justify-items: center; text-align: center; gap: 0; }
-  h3 { font-size: 16px; font-weight: 650; margin: 2px 0 0; color: var(--ink); }
   .wheel { position: relative; width: min(270px, 74vw); aspect-ratio: 1; margin: 22px auto 0; }
   .wheel::before { content: ''; position: absolute; inset: -10px; border-radius: 50%; opacity: 0; filter: blur(22px); background: var(--wh-glow, var(--accent)); transition: opacity .4s; }
   .wheel.spinning::before, .wheel.won::before { opacity: .22; }
@@ -372,7 +373,6 @@
     .stage { grid-template-columns: 280px minmax(0, 1fr); column-gap: 36px; justify-items: start; text-align: left; align-content: center; }
     .stage > :global(*) { grid-column: 2; }
     .stage > .wheel { grid-column: 1; grid-row: 1 / span 9; align-self: center; width: 280px; margin: 8px 0; }
-    h3 { margin-top: 0; }
     .text { margin-left: 0; margin-right: 0; max-width: none; }
     .won { margin-top: 10px; }
     .buttons { order: 0; }

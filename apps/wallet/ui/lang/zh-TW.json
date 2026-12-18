@@ -543,6 +543,8 @@
   "Pending": "處理中",
   "Pending in your Bitcoin wallet until Bitcoin confirms it, usually within the hour": "在 Bitcoin 網路確認前會在你的 Bitcoin 錢包中顯示為待確認，通常在 1 小時內完成",
   "People": "用戶",
+  "Latest": "最新",
+  "For you": "為你推薦",
   "People you block can't message you, and you don't see each other's profiles, posts or listings. Unblock someone to see them again.": "被你封鎖的人無法給你傳訊息，雙方也看不到彼此的資料、貼文或商品。解除封鎖後即可恢復查看。",
   "People you've talked with": "聊過天的人",
   "Philippine peso": "菲律賓披索",
@@ -1163,6 +1165,10 @@
   "The payment didn't reach Solana in time. Nothing was paid.": "這筆付款未能及時送達 Solana。沒有支付任何款項。",
   "Not enough SOL to swap and pay Solana's fees.": "SOL 不足，無法兌換並支付 Solana 手續費。",
   "No USDC to swap.": "沒有可兌換的 USDC。",
+  "No USDT to swap.": "沒有可兌換的 USDT。",
+  "Jupiter can't pay Solana's fee for this swap. Add about 0.004 SOL to this wallet, or swap a larger amount.": "Jupiter 無法支付這筆兌換的 Solana 手續費。請在此錢包加入約 0.004 SOL，或兌換更大的金額。",
+  "This wallet doesn't hold enough USDT for this swap.": "此錢包的 USDT 不足以進行這筆兌換。",
+  "This wallet doesn't hold enough USDC for this swap.": "此錢包的 USDC 不足以進行這筆兌換。",
   "Update Orien Wallet to Add": "更新 Orien Wallet 以加入",
   "Update Orien Wallet to Open": "更新 Orien Wallet 以開啟",
   "This app needs a newer Orien Wallet. Update Orien Wallet to open it.": "此應用程式需要較新的 Orien Wallet。請更新 Orien Wallet 以開啟。",
@@ -2315,7 +2321,7 @@
       "從你的 SOL 錢包發送 {0}"
     ],
     [
-      "^Swap ([\\d.,]+ (?:SOL|USDC))$",
+      "^Swap ([\\d.,]+ (?:SOL|USDC|USDT))$",
       "兌換 {0}"
     ],
     [
@@ -2531,7 +2537,7 @@
       "另加 {0} SOL，用於開立收款方的 USDC 帳戶。"
     ],
     [
-      "^You can swap up to ([\\d.]+) (SOL|USDC)\\.$",
+      "^You can swap up to ([\\d.]+) (SOL|USDC|USDT)\\.$",
       "最多可兌換 {0} {1}。"
     ],
     [
@@ -2891,6 +2897,30 @@
       "本小時 {1} 份礦工報告中有 {0} 份連線失敗"
     ],
     [
+      "^You need (\\d+) more settled Rays for this\\.$",
+      "還差 {0} 個可用 Rays。"
+    ],
+    [
+      "^You can't super react right now: (.+)\\.$",
+      "現在還不能超級回應：{0}。"
+    ],
+    [
+      "^super reacted (.+) to your post$",
+      "對你的貼文超級回應了 {0}"
+    ],
+    [
+      "^super reacted (.+) to your reply$",
+      "對你的回覆超級回應了 {0}"
+    ],
+    [
+      "^super reacted (.+) to the network's post about you$",
+      "對關於你的網路動態超級回應了 {0}"
+    ],
+    [
+      "^super reacted (.+) to your message in the Orien group chat$",
+      "在 Orien 群組聊天中對你的訊息超級回應了 {0}"
+    ],
+    [
       "^Sent with (.+)$",
       "已用{0}特效傳送",
       "^Spotlight · (\\d+) min left$",
@@ -2909,8 +2939,8 @@
       "{0} 小時"
     ],
     [
-      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
-      "它會為所有人顯示在「用戶」最上方。整個 Orien 同時最多 {0} 則。"
+      "^It stays on top of Latest for everyone\\. (\\d+) at a time across Orien\\.$",
+      "它會為所有人顯示在「最新」最上方。整個 Orien 同時最多 {0} 則。"
     ],
     [
       "^(\\d+) of (\\d+) spots open$",
@@ -3222,15 +3252,15 @@
       "note": "只要對方的 Solana 地址已連結到其個人資料，就可以直接輸入名稱。"
     },
     "sol-swap": {
-      "title": "兌換 SOL 和 USDC",
+      "title": "兌換 SOL、USDC 和 USDT",
       "steps": [
         "在首頁點擊餘額上方的<b>SOL</b>，然後點擊餘額旁的<b>SOL</b>或<b>USDC</b>。",
-        "點擊<b>Solana 資產</b>旁的兌換按鈕（雙箭頭）。",
-        "輸入要支付的金額。點擊金額旁的幣種圖示可切換兌換方向。",
-        "點擊<b>檢視兌換</b>，核對你將收到的金額。",
+        "點擊幣種下方的<b>兌換</b>。",
+        "選擇<b>USDC</b>或<b>USDT</b>，然後輸入要支付的金額。點擊金額旁的幣種圖示可切換兌換方向。",
+        "點擊<b>檢視兌換</b>，核對你將收到的金額和手續費。",
         "點擊<b>兌換</b>按鈕確認。"
       ],
-      "note": "兌換透過 Solana 上的 Jupiter 完成。錢包會在簽署前檢查每一筆兌換，幾秒鐘即可完成。"
+      "note": "兌換透過 Solana 上的 Jupiter 完成。如果錢包沒有 SOL 支付 Solana 手續費，Jupiter 會在它接受的兌換中代付，並收取一小筆手續費，確認前會顯示。否則，請加入約 0.004 SOL。錢包會在簽署前檢查每一筆兌換，幾秒鐘即可完成。"
     },
     "buy-order": {
       "title": "按自己的價格買入 ORN",
@@ -3407,6 +3437,7 @@
   "already locked by the buyer, so usually within a minute. You need the ORN plus the Orien fee (0.1%, at most 1 ORN). If anything stops the swap, your ORN come back by themselves.": "買家已鎖定這筆 SOL，因此通常在 1 分鐘內到帳。你需要準備 ORN 以及 Orien 手續費（0.1%，最高 1 ORN）。如果兌換因故中斷，你的 ORN 會自動退回。",
   "once the buyer pays, usually within a minute. You need the ORN plus the Orien fee (0.1%, at most 1 ORN). If anything stops the swap, your ORN come back by themselves.": "買家付款後即到帳，通常在 1 分鐘內。你需要準備 ORN 以及 Orien 手續費（0.1%，最高 1 ORN）。如果兌換因故中斷，你的 ORN 會自動退回。",
   "Swap SOL and USDC": "兌換 SOL 和 USDC",
+  "Swap SOL, USDC and USDT": "兌換 SOL、USDC 和 USDT",
   "Refresh Solana balances": "重新整理 Solana 餘額",
   "Buy / Sell": "買入 / 賣出",
   "Unlock Solana": "解鎖 Solana",
@@ -3420,7 +3451,12 @@
   "Estimated receive": "預計收到",
   "Minimum received": "最少收到",
   "Network fee": "網路手續費",
+  "Paid by Jupiter": "由 Jupiter 支付",
+  "Jupiter fee": "Jupiter 手續費",
+  "Orien fee": "Orien 手續費",
   "USDC account deposit": "USDC 帳戶押金",
+  "USDT account deposit": "USDT 帳戶押金",
+  "Stablecoin": "穩定幣",
   "Recipient’s USDC account deposit": "收款方 USDC 帳戶押金",
   "Checking…": "檢查中…",
   "Checking fee…": "正在檢查手續費…",
@@ -4034,6 +4070,13 @@
   "account suspended": "帳號已停用",
   "Limits": "上限",
   "New Rays are ready 3 days after you earn them.": "新獲得的 Rays 需等 3 天才能使用。",
+  "Super": "超級回應",
+  "Free": "免費",
+  "Super reaction": "超級回應",
+  "You already super reacted with this.": "你已經用這個表情超級回應過了。",
+  "Super reactions stay.": "超級回應無法撤回。",
+  "You can't super react right now: verify a wallet to earn Rays.": "現在還不能超級回應：綁定錢包即可獲得 Rays。",
+  "You can't super react right now: this account can't earn Rays right now.": "現在還不能超級回應：此帳號目前無法獲得 Rays。",
   "Send with effect": "附特效傳送",
   "It plays across the chat for everyone when your message arrives.": "你的訊息送達時，聊天室裡的每個人都會看到它播放。",
   "Remove effect": "移除特效",
@@ -4078,5 +4121,9 @@
   "You need more settled Rays to shout.": "喊話需要更多可用的 Rays。",
   "You can only shout your own messages.": "只能喊話你自己的訊息。",
   "That message is gone.": "那則訊息已不存在。",
-  "Shout isn't open on Orien Network yet.": "Orien Network 尚未開放喊話。"
+  "Shout isn't open on Orien Network yet.": "Orien Network 尚未開放喊話。",
+  "Stickers": "貼圖",
+  "Sent a sticker": "傳送了一張貼圖",
+  "Adopt an Orien to send stickers.": "領養一隻 Orien 才能傳送貼圖。",
+  "Get the Orien sticker pack in the Rays shop.": "到 Rays 商店取得 Orien 貼圖包。"
 }

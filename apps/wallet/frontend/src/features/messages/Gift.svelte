@@ -164,7 +164,7 @@
       </div>
     </div>
   {/if}
-  <div class="row">
+  <div class="row notes">
     {#if config.hours === 24}<p class="note">{t("Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you.")}</p>
     {:else}<p class="note">{config.hours} h</p>{/if}
     {#if config.allowance_per_mille === 1}
@@ -172,10 +172,10 @@
     {:else if config.allowance_per_mille > 0}
       <p class="note">+{config.allowance_per_mille / 10}% {t('Fee')}</p>
     {/if}
-    {#if !funding}
-      <p class="note" role="status">{t('Minimum')} {orn(config.min_orn)} ORN · {t('Each share')} ≥ {orn(config.min_share)} ORN{room ? ' · 1–' + config.max_shares : ''}</p>
-    {/if}
   </div>
+  {#if !funding}
+    <div class="row"><p class="note" role="status">{t('Minimum')} {orn(config.min_orn)} ORN · {t('Each share')} ≥ {orn(config.min_share)} ORN{room ? ' · 1–' + config.max_shares : ''}</p></div>
+  {/if}
   {#if error}<div class="row"><p class="alert" role="alert">{error}</p></div>{/if}
   <div class="foot">
     <button class="action" disabled={locked} onclick={close}>{t('Cancel')}</button>

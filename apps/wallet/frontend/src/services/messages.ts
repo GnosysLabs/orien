@@ -1,7 +1,8 @@
 import { crewNotice, crewWin } from '../features/crew/notices.ts';
 import type { Look, Photo as PostPhoto } from './community.ts';
 import type { Label } from '../labels.ts';
-import type { PetFace, PetMessage, PetOrder, PetSaid, PetState, PetSummary } from './pets.ts';
+import type { PetFace, PetMessage, PetSaid, PetState, PetSummary } from './pets.ts';
+import type { Sticker, StickerMood } from '../features/pets/stickers.ts';
 
 export type Person = { id: number; name: string; picture?: string | null;
   admin?: boolean; banned?: boolean; moderator?: boolean; bot?: boolean; verified?: boolean; bio?: string; look?: Look | null;
@@ -27,10 +28,12 @@ export interface Envelope {
  *  day the wheel switched to Rays can an earlier ORN spin (`orn`, paying/paid)
  *  be among them, and its slot is on the old ORN wheel. */
 export interface WheelSpin { slot: number; rays?: number | null; orn?: string | null; wallet: string; status: string }
-/** The lucky wheel as `me/wheel?unit=rays` answers: it pays Rays, added to the account at once. */
+/** The lucky wheel as `me/wheel?unit=rays` answers: it pays Rays, added to the account at once.
+ *  A Market from before the switch ignores `?unit=rays` and answers the old
+ *  ORN shape: no `unit`, and prizes in `orn` (paid to a wallet). */
 export interface Wheel {
   unit?: 'rays'; active?: boolean; signed_in?: boolean;
-  prizes: { rays: number; chance: number }[]; spins: WheelSpin[]; today?: WheelSpin | null;
+  prizes: { rays?: number; orn?: string; chance: number }[]; spins: WheelSpin[]; today?: WheelSpin | null;
   hours: number; hours_required?: number; wallet?: string | null;
   tiers: { hours: number; spins: number }[]; spins_earned?: number; spins_left: number; can_spin: boolean;
   reason?: string | null; next: number;
@@ -47,6 +50,12 @@ export interface SharedPost {
   id: number; body?: string; author?: Person | null; gone?: boolean; kind?: string;
   replies?: number; reposts?: number; pictures?: PostPhoto[]; gif?: Gif;
 }
+/** A reaction chip. Only with super reactions: how many people super
+ *  reacted with it, when the newest was (unix seconds), and whether you did. */
+export type Reaction = {
+  emoji: string; count: number; me?: boolean; mine?: boolean; names?: string[];
+  super?: number; super_at?: number; super_me?: boolean;
+};
 export interface Message {
   id: number;
   created: number;
@@ -58,7 +67,7 @@ export interface Message {
   mine?: boolean;
   amount?: string | number | null;
   reply_to?: { id: number; author_name: string; body: string; kind?: string } | null;
-  reactions?: { emoji: string; count: number; me?: boolean; mine?: boolean; names?: string[] }[];
+  reactions?: Reaction[];
   pictures?: Photo[];
   gif?: Gif | null;
   envelope?: Envelope | null;
@@ -76,6 +85,8 @@ export interface Message {
   post_only?: boolean;
   /** The send effect its sender picked from the Rays shop ("send-confetti"), played as it lands. */
   effect?: string | null;
+  /** An Orien sticker (pets/stickers.ts), drawn in place of `body`: its words are for apps that can't. */
+  sticker?: Sticker | null;
 }
 /** A shout: someone paid Rays for their group chat message to glow, pinned on
  *  top of the group chat, for a few minutes. One at a time across the network. */
@@ -176,7 +187,9 @@ export type TextRequest = { viewer: number; chat: Chat; body: string; replyTo?: 
   /** Group chat only: send it as a shout. If the shout can't start, nothing is sent. */
   shout?: boolean;
   /** A send effect the sender owns ("send-confetti"), played for everyone as it lands. */
-  effect?: string };
+  effect?: string;
+  /** A sticker goes out on its own: an empty body, nothing attached, maybe a reply. */
+  sticker?: StickerMood };
 export type Receipt = { id: number; conversation?: number | null; bot?: string | boolean;
   /** For a message sent as a shout: the shout it started, or null with `shout_error` when someone
    *  else's started first and it went out as a normal message. Missing: the Market can't shout yet. */
@@ -189,7 +202,8 @@ export type Action =
   | { kind: 'typing'; chat: Chat; on: boolean }
   | { kind: 'edit'; chat: Chat; id: number; body: string }
   | { kind: 'remove'; chat: Chat; id: number }
-  | { kind: 'react'; chat: Chat; id: number; emoji: string }
+  /** `super` super reacts: it costs Rays and plays a burst for everyone. */
+  | { kind: 'react'; chat: Chat; id: number; emoji: string; super?: boolean }
   | { kind: 'report'; target: 'account' | 'room'; id: number; reason: string }
   | { kind: 'block'; id: number; on: boolean }
   | { kind: 'clear' | 'profile' | 'listing' | 'post' | 'envelope'; id: number }
@@ -213,8 +227,8 @@ export type Action =
   | { kind: 'pet'; tz: number; open: boolean; lang: string }
   | { kind: 'pethistory'; before?: number }
   | { kind: 'petsay'; body: string; tz: number; lang: string }
-  | { kind: 'petorder'; item: 'adopt' | 'food'; meals: number; from?: string; seq?: string; rays?: boolean; tz: number }
-  | { kind: 'petpaid'; id: number }
+  /** Paid with settled Rays, or free for the shop's own accounts (no `rays`). */
+  | { kind: 'petorder'; item: 'adopt' | 'food'; meals: number; rays?: boolean; tz: number }
   | { kind: 'petname'; name: string; tz: number; lang: string }
   | { kind: 'petfeed'; tz: number; lang: string }
   | { kind: 'worldhelp'; district: number; project: string; day: number }
@@ -228,6 +242,8 @@ export interface EnvelopeConfig {
   address: string; min_orn: string; min_share: string; max_shares: number; allowance_per_mille: number; hours: number;
 }
 interface Results {
+  /** A super reaction also answers the settled Rays left. */
+  react: { on: boolean; super?: boolean; balance?: number };
   contact: Person;
   create: { id: number };
   profile: { account: Person; takes_messages?: boolean; swaps_done?: number; wallets?: unknown[] };
@@ -247,8 +263,7 @@ interface Results {
   pet: PetState;
   pethistory: { messages: PetMessage[]; more: boolean };
   petsay: PetSaid;
-  petorder: { order: PetOrder | null; state?: PetState };
-  petpaid: { order: PetOrder; state: PetState };
+  petorder: { order: null; state?: PetState };
   petname: PetSaid;
   petfeed: PetSaid;
   worldhelp: import('../features/orienverse/world.ts').Projects;
@@ -336,6 +351,7 @@ export function messageText(message: Message, t: (key: Label) => string): string
   if (message.kind === 'request') return t('Payment request');
   if (message.kind === 'paid') return t('Marked as paid');
   if (message.kind === 'envelope' || message.envelope) return t('Sent a red envelope');
+  if (message.sticker) return t('Sent a sticker');
   if (message.kind === 'gif' || message.gif) return t('Sent a GIF');
   if (message.kind === 'photo' || message.pictures?.length) return message.body && message.body !== 'Photo' ? message.body : t('Sent a picture');
   return message.body;

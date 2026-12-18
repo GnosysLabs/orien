@@ -6,10 +6,11 @@
   import { setupRobots } from '../../services/robots.ts';
   import { display } from '../../preferences.svelte.ts';
   import { chatKey, matchesMessage, mergeThread, messageText, rows, threadUnread, type Act, type Chat, type Inbox,
-    type Message, type Messenger, type Person, type Shout, type Thread, type ThreadRow } from '../../services/messages.ts';
+    type Message, type Messenger, type Person, type Receipt, type Shout, type Thread, type ThreadRow } from '../../services/messages.ts';
   import { notOpen } from './shout.ts';
-  import { canTranslate, deliver, personRow, problem, resetEdit, translationKey, translationSources,
+  import { canTranslate, deliver, deliverSticker, personRow, problem, resetEdit, translationKey, translationSources,
     validDraft, type Effects, type Panel, type TranslationSource } from './model.ts';
+  import type { StickerMood } from '../pets/stickers.ts';
   import type { Mailbox, MessageTarget } from './mailbox.svelte.ts';
   import Chats from './Chats.svelte';
   import Conversation from './Conversation.svelte';
@@ -22,10 +23,11 @@
   import Loading from '../../components/Loading.svelte';
   import { FeedState, setFeed, type FeedMemory } from '../community/feed.svelte.ts';
   import type { CommunityClient } from '../../services/community.ts';
+  import { superSource } from '../looks/supers.svelte.ts';
 
   let { menu, banner, client, exit, mailbox, owner, openPost, names = {}, community, feedMemory, viewProfile, openShop }: {
     community?: CommunityClient; feedMemory?: FeedMemory; viewProfile?: (name: string) => void;
-    /** The Rays shop, on a tab: the effect picker opens it on Send effects. */
+    /** The Rays shop, on a tab: the effect picker opens it on Send effects, the sticker picker on Stickers. */
     openShop?: (tab: string) => void;
     names?: Record<string, string>;
     openPost?: (id: number) => void;
@@ -107,6 +109,12 @@
     };
   });
   $effect(() => { if (inbox) mailbox.unread = !!viewer && items.some(unread); });
+  // The Super switch reads your Rays (or Free) from here when it first opens.
+  $effect(() => {
+    const id = viewer;
+    const reader = community;
+    if (inbox) superSource(id, reader && id ? () => reader.request(id, { kind: 'rays' }) : undefined);
+  });
 
   let inboxVersion = 0;
   let threadVersion = 0;
@@ -519,44 +527,47 @@
     cache.set(key, page);
   }
 
-  async function send() {
+  // What's written, or with a mood, one Orien sticker on its own (the words stay in the draft).
+  async function send(sticker?: StickerMood) {
     const draft = drafts[key];
     const target = active;
-    if (!client || !viewer || !target || !page || !draft || !validDraft(draft, key === 'room') ||
+    if (!client || !viewer || !target || !page || !draft || (sticker ? draft.sending || !!draft.edit : !validDraft(draft, key === 'room')) ||
       target.blocked || page.conversation?.blocked || (key === 'room' && (!page.you?.verified || page.you.banned))) return;
-    const edited = draft.edit?.id;
+    const edited = sticker ? undefined : draft.edit?.id;
     let sentKey = key;
     const version = session;
     const current = () => !disposed && session === version && drafts[sentKey] === draft;
+    const shouting = key === 'room' && !!draft.shout && !draft.edit && !sticker;
+    const sent = (chat: Chat, bot: string | boolean | undefined, id: number, receipt: Receipt, effect?: string) => {
+      if (!current()) return;
+      // Your own effect plays at once, not when the chat next reads its messages.
+      if (effect) void tick().then(() => { if (current() && key === chatKey(chat)) conversation?.sent(effect, id); });
+      // Sent as a shout: it's on top of the group chat now. An older Market
+      // sent it as a normal message; so does one where someone else's shout
+      // started a moment before, and no Rays were taken.
+      if (shouting) {
+        if (!('shout' in receipt)) draft.issue = notOpen;
+        else if (receipt.shout) shouted(receipt.shout);
+        else draft.issue = 'Someone else’s shout started just before yours. Your message went out as usual, and no Rays were taken.';
+      }
+      if (bot === 'thinking') {
+        botWait = id;
+        clearTimeout(botExpiry);
+        botExpiry = setTimeout(() => botWait = undefined, 60_000);
+      }
+      if (bot === 'busy') draft.issue = 'OrienBot is busy. Try again in a few minutes.';
+      if (chatKey(chat) !== sentKey) {
+        if (key === sentKey) selected = { ...target, chat };
+        delete drafts[sentKey];
+        sentKey = chatKey(chat);
+        drafts[sentKey] = draft;
+      }
+    };
     draft.sending = true;
     draft.issue = '';
-    const shouting = key === 'room' && !!draft.shout && !draft.edit;
     try {
-      await deliver(client, viewer, target.chat, draft, current, (chat, bot, id, receipt, effect) => {
-        if (!current()) return;
-        // Your own effect plays at once, not when the chat next reads its messages.
-        if (effect) void tick().then(() => { if (current() && key === chatKey(chat)) conversation?.sent(effect, id); });
-        // Sent as a shout: it's on top of the group chat now. An older Market
-        // sent it as a normal message; so does one where someone else's shout
-        // started a moment before, and no Rays were taken.
-        if (shouting) {
-          if (!('shout' in receipt)) draft.issue = notOpen;
-          else if (receipt.shout) shouted(receipt.shout);
-          else draft.issue = 'Someone else’s shout started just before yours. Your message went out as usual, and no Rays were taken.';
-        }
-        if (bot === 'thinking') {
-          botWait = id;
-          clearTimeout(botExpiry);
-          botExpiry = setTimeout(() => botWait = undefined, 60_000);
-        }
-        if (bot === 'busy') draft.issue = 'OrienBot is busy. Try again in a few minutes.';
-        if (chatKey(chat) !== sentKey) {
-          if (key === sentKey) selected = { ...target, chat };
-          delete drafts[sentKey];
-          sentKey = chatKey(chat);
-          drafts[sentKey] = draft;
-        }
-      });
+      if (sticker) await deliverSticker(client, viewer, target.chat, draft, sticker, current, sent);
+      else await deliver(client, viewer, target.chat, draft, current, sent);
     } catch (error) {
       if (current() && !expired(error)) {
         draft.issue = problem(error);
@@ -672,7 +683,10 @@
         <Options {names} {panel} {active} {page} {owner} {viewer} {client} {act} {picture} {changed}
           close={() => panel = undefined} open={value => value.kind === 'profile' && showPerson(value.person) ? (panel = undefined) : (panel = value)}
           compose={person => choose(personRow(items, person))} draft={drafts[key]}
-          focus={() => conversation?.focus()}/>
+          focus={() => conversation?.focus()}
+          pet={inbox.pet} sticker={mood => conversation?.sticker(mood)}
+          shop={openShop && (() => { panel = undefined; openShop('Stickers'); })}
+          adopt={inbox.petsOff ? undefined : () => void navigate({ pet: true })}/>
       {/key}
     {/if}
   {:else if !issue}

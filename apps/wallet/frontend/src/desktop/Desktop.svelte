@@ -298,8 +298,8 @@
     payments: {
       transfers: {
         swap: {
-          max: (owner, asset) => payment('transfer', { owner, request: { kind: 'swap_max', asset } }),
-          quote: (owner, asset, amount) => payment('transfer', { owner, request: { kind: 'swap_quote', asset, amount } }),
+          max: (owner, asset, to) => payment('transfer', { owner, request: { kind: 'swap_max', asset, ...(to ? { to } : {}) } }),
+          quote: (owner, asset, amount, to) => payment('transfer', { owner, request: { kind: 'swap_quote', asset, amount, ...(to ? { to } : {}) } }),
           approve: (owner, id) => payment('transfer', { owner, request: { kind: 'swap_approve', id } }),
           status: owner => payment('transfer', { owner, request: { kind: 'swap_status' } }),
         },
@@ -344,7 +344,7 @@
       thread: (viewer, chat, before, cursor, open) => readMessages(viewer, { kind: 'thread', chat, before, cursor, open }),
       people: (viewer, term, room) => readMessages(viewer, { kind: 'people', term, room }),
       action: (viewer, action) => network('message_action', { viewer, action }),
-      send: request => network('send_text', { ...request, replyTo: request.replyTo ?? null, effect: request.effect ?? null }),
+      send: request => network('send_text', { ...request, replyTo: request.replyTo ?? null, effect: request.effect ?? null, sticker: request.sticker ?? null }),
       picture: name => network('chat_picture', { name }),
     },
     async explore(query) {

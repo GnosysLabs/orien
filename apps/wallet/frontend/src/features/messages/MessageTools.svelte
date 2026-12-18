@@ -16,17 +16,18 @@
     edit, reply, react, remove, report, ban, shout, shoutLabel = '' }: {
     message: Message; own: boolean; room: boolean; group: boolean; moderator: boolean; admin: boolean;
     allowed: boolean; sending: boolean; busy: boolean; quick?: string[];
-    edit: () => void; reply: () => void; react: (emoji: string) => void; remove: () => void;
+    edit: () => void; reply: () => void; react: (emoji: string, boost: boolean) => void; remove: () => void;
     report: () => void; ban: (id: number, on: boolean) => void;
     /** Shout this message of yours in the group chat ("Shout · 50 Rays"). */
     shout?: () => void; shoutLabel?: string;
   } = $props();
   const { t } = display();
   const person = $derived(message.author);
+  // A sticker's words are only for apps that can't draw it, so it isn't edited.
   const editable = $derived(own && message.body && !message.envelope && !message.wheel && !message.wheel_rays && !message.post &&
-    !message.rays && (room || message.kind === 'text'));
+    !message.rays && !message.sticker && (room || message.kind === 'text'));
   const deletable = $derived(!message.envelope && !message.wheel && !message.wheel_rays && (room ? own || moderator : group ? own || admin :
-    own && ['text', 'gif', 'photo'].includes(message.kind ?? '')));
+    own && ['text', 'gif', 'photo', 'sticker'].includes(message.kind ?? '')));
   let toolbar: HTMLDivElement;
   let trigger = $state<HTMLButtonElement>();
   let armed = $state<'remove' | 'ban'>();
@@ -89,7 +90,7 @@
     </button>
   {/if}
   {#if trigger && allowed}
-    <ReactionPicker {trigger} {quick} {react} close={() => trigger = undefined}/>
+    <ReactionPicker {trigger} {quick} {react} supers close={() => trigger = undefined}/>
   {/if}
 </div>
 

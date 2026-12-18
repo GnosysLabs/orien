@@ -1,0 +1,30 @@
+// Every canvas profile effect, for the preview page: shop name, group, price,
+// and whether it's new or a redo of one already sold.
+export type Entry = { key: string; label: string; group: string; price: number; fresh: boolean; blurb: string };
+
+export const catalogue: Entry[] = [
+  { key: 'snowfall', label: 'Snowfall', group: 'Drift', price: 300, fresh: false, blurb: 'Soft flakes at three depths, the close ones out of focus, drifting on a slow wind.' },
+  { key: 'confetti', label: 'Confetti', group: 'Drift', price: 300, fresh: false, blurb: 'Foil confetti tumbling in 3D, catching the light as it turns.' },
+  { key: 'petals', label: 'Petals', group: 'Drift', price: 300, fresh: false, blurb: 'Cherry blossom petals fluttering and turning on the breeze.' },
+  { key: 'leaves', label: 'Autumn', group: 'Drift', price: 300, fresh: true, blurb: 'Maple leaves in amber and crimson, spinning down through warm light.' },
+  { key: 'bubbles', label: 'Bubbles', group: 'Drift', price: 350, fresh: true, blurb: 'Soap bubbles with swirling rainbow film, rising and wobbling.' },
+  { key: 'fireflies', label: 'Fireflies', group: 'Sparks', price: 400, fresh: false, blurb: 'Fireflies wandering in the dark, each glowing on its own rhythm.' },
+  { key: 'embers', label: 'Embers', group: 'Sparks', price: 400, fresh: false, blurb: 'Hot embers rising on heat, flickering and cooling as they climb.' },
+  { key: 'starfall', label: 'Starfall', group: 'Sparks', price: 400, fresh: false, blurb: 'A twinkling night sky with meteors streaking past.' },
+  { key: 'gold-dust', label: 'Gold dust', group: 'Sparks', price: 400, fresh: true, blurb: 'Fine gold dust swirling in a slow current, glinting.' },
+  { key: 'diamond-dust', label: 'Diamond dust', group: 'Sparks', price: 450, fresh: true, blurb: 'Ice crystals hanging in cold air, flashing rainbow glints.' },
+  { key: 'wisps', label: 'Spirit wisps', group: 'Sparks', price: 450, fresh: true, blurb: 'Ghostly blue flames drifting and trailing soft light.' },
+  { key: 'fireworks', label: 'Fireworks', group: 'Sparks', price: 500, fresh: true, blurb: 'Rockets bursting into glittering shells that fall and fade.' },
+  { key: 'aurora', label: 'Aurora', group: 'Light', price: 500, fresh: false, blurb: 'Northern lights: rippling curtains of green and violet over the stars.' },
+  { key: 'sunbeams', label: 'Sunbeams', group: 'Light', price: 500, fresh: false, blurb: 'Shafts of warm light through haze, with dust drifting in the beams.' },
+  { key: 'ray-shower', label: 'Ray shower', group: 'Light', price: 500, fresh: false, blurb: 'Orien rays falling and spinning, glowing like little suns.' },
+  { key: 'caustics', label: 'Lagoon light', group: 'Light', price: 500, fresh: true, blurb: 'Dancing light from a sunlit pool, rippling across the top.' },
+  { key: 'nebula', label: 'Nebula', group: 'Light', price: 600, fresh: true, blurb: 'Glowing clouds of cosmic gas drifting in deep space.' },
+  { key: 'neon-horizon', label: 'Neon horizon', group: 'Light', price: 600, fresh: true, blurb: 'A neon sun setting over a glowing grid that rolls toward you.' },
+  { key: 'storm', label: 'Thunderstorm', group: 'Elements', price: 600, fresh: true, blurb: 'Dark storm clouds lit from within, with lightning forking down.' },
+  { key: 'hellfire', label: 'Hellfire', group: 'Elements', price: 600, fresh: true, blurb: 'Roaring flames licking up from below, with sparks and heat haze.' },
+  { key: 'warp', label: 'Warp speed', group: 'Legendary', price: 800, fresh: false, blurb: 'Stars stretching into streaks as you jump to light speed.' },
+  { key: 'constellations', label: 'Constellations', group: 'Legendary', price: 800, fresh: true, blurb: 'Stars linking up into the zodiac, line by glowing line.' },
+  { key: 'galaxy', label: 'Galaxy', group: 'Legendary', price: 900, fresh: true, blurb: 'A spiral galaxy turning slowly, its arms full of stars.' },
+  { key: 'black-hole', label: 'Black hole', group: 'Legendary', price: 1000, fresh: true, blurb: 'A blazing accretion disk bending light around a black hole.' },
+];

@@ -6,10 +6,17 @@
   import { emojiPicker, sections } from '../../components/emoji.ts';
   import { lift, popup } from '../../components/popup.ts';
   import { display } from '../../preferences.svelte.ts';
+  import SuperSwitch from './SuperSwitch.svelte';
 
-  let { trigger, quick, close, react }: {
-    trigger: HTMLButtonElement; quick?: string[]; close: () => void; react: (emoji: string) => void;
+  let { trigger, quick, close, react, supers = false }: {
+    trigger: HTMLButtonElement; quick?: string[]; close: () => void;
+    /** `boost`: the Super switch was on, so it goes out as a super reaction. */
+    react: (emoji: string, boost: boolean) => void;
+    /** Offer the Super switch. */
+    supers?: boolean;
   } = $props();
+  // Off each time the picker opens: a super reaction spends Rays.
+  let boost = $state(false);
   const { t } = display();
   const icons: Record<string, string> = {
     people: '😀', nature: '🐻', foods: '🍔', activity: '⚽', places: '✈️', objects: '💡', symbols: '❤️', flags: '🏳️',
@@ -35,7 +42,7 @@
     const above = rect.top - 6 - top;
     const below = bottom - rect.bottom - 6;
     const up = above >= 420 || above >= below;
-    const height = Math.min(420, bottom - top, Math.max(200, above, below));
+    const height = Math.min(supers ? 460 : 420, bottom - top, Math.max(200, above, below));
     const y = up ? rect.top - 6 - height : rect.bottom + 6;
     card.style.width = width + 'px';
     card.style.height = height + 'px';
@@ -56,11 +63,12 @@
   function pick(emoji: string) {
     remember(emoji);
     close();
-    react(emoji);
+    react(emoji, supers && boost);
   }
 </script>
 
-<div class="picker" role="dialog" aria-live="off" aria-label={t('Choose a reaction')} use:lift use:popup={{ trigger, close, position }}>
+<div class="picker" class:boost={supers && boost} role="dialog" aria-live="off" aria-label={t('Choose a reaction')} use:lift use:popup={{ trigger, close, position }}>
+  {#if supers}<div class="super"><SuperSwitch bind:on={boost}/></div>{/if}
   <div class="tabs">
     {#each groups as [id], i}
       {@const label = t(sections[id]!)}
@@ -92,6 +100,11 @@
   }
   @keyframes appear { from { opacity: 0; transform: translateY(4px); } }
   .tabs { display: flex; gap: 2px; padding-bottom: 8px; border-bottom: 1px solid var(--stroke); }
+  /* The Super switch is a band across the top, under the picker's rounded edge. */
+  .super { display: contents; --gutter: 10px; }
+  .super :global(.super-switch) { margin-top: -10px; margin-bottom: 8px; border-radius: 17px 17px 0 0; }
+  /* While Super is on, the emoji you'd pick glow with the prism. */
+  .boost :global(.grid button:is(:hover, :focus-visible)) { background: linear-gradient(135deg, #f4b6d466, #b8c7ff66, #a6ead666); }
   button { display: grid; place-items: center; border-radius: 8px; min-width: 0; }
   .tabs button { flex: 1; height: 32px; font-size: 17px; color: var(--quiet); filter: grayscale(1); opacity: .7; }
   .tabs button:is([aria-pressed=true], :hover, :focus-visible) { filter: none; opacity: 1; }

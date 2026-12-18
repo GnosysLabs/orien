@@ -12,8 +12,10 @@
 //! answered hears it in the bell; ordinary messages ring nothing.
 
 use crate::api::{App, Failure, refused, screened};
-use crate::community::{Gif, MAX_PICTURES, REACTION_KINDS, REACTIONS, is_reaction};
+use crate::community::{Gif, MAX_PICTURES, REACTIONS, is_reaction};
+use crate::stickers::{Spot, Sticker};
 use crate::store::{Store, now};
+use crate::supers::{Place, Reacted};
 use anyhow::{Result, bail, ensure};
 use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
@@ -484,6 +486,28 @@ impl Store {
         reply_to: Option<i64>,
         effect: Option<&str>,
     ) -> Result<Sent> {
+        self.room_post(author, body, pictures, gif, reply_to, effect, None)
+    }
+
+    /// Sends the sticker `mood` of `author`'s own Orien, as a message of its
+    /// words with the sticker kept beside it (stickers.rs). The same checks
+    /// hold as for words, but for screening: the words are always the same.
+    pub fn room_send_sticker(&self, author: i64, mood: &str, reply_to: Option<i64>) -> Result<Sent> {
+        let sticker = self.sticker_check(author, mood)?;
+        self.room_post(author, &sticker.words(), &[], None, reply_to, None, Some(&sticker))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn room_post(
+        &self,
+        author: i64,
+        body: &str,
+        pictures: &[String],
+        gif: Option<&Gif>,
+        reply_to: Option<i64>,
+        effect: Option<&str>,
+        sticker: Option<&Sticker>,
+    ) -> Result<Sent> {
         let body = self.room_check(author, body, pictures, gif, reply_to)?;
         let effect = self.send_effect(author, effect)?;
         let named = self.room_named(author, &body)?;
@@ -519,6 +543,9 @@ impl Store {
                     "INSERT INTO room_gifs (message, gif, url, preview, width, height) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                     params![id, gif.id_text(), gif.url, gif.preview, gif.width, gif.height],
                 )?;
+            }
+            if let Some(sticker) = sticker {
+                self.sticker_keep(Spot::Room, id, sticker)?;
             }
             let mut answered = None;
             if let Some(target) = reply_to {
@@ -762,6 +789,7 @@ impl Store {
         self.not_an_envelope(id)?;
         let taken = self.db.execute("UPDATE room_messages SET removed = 1 WHERE id = ?1 AND author = ?2 AND removed = 0", params![id, author])?;
         if taken == 1 {
+            self.sticker_drop(Spot::Room, id)?;
             self.bump_room_message(id)?;
         }
         Ok(taken == 1)
@@ -789,6 +817,9 @@ impl Store {
         )?;
         if special || self.room_wheel(id)?.is_some() || (old.is_empty() && !media) {
             bail!("only words can be edited");
+        }
+        if self.is_sticker(Spot::Room, id)? {
+            bail!(crate::stickers::NO_EDIT);
         }
         let body = body.trim().replace("\r\n", "\n");
         if body.chars().count() > MAX_MESSAGE {
@@ -834,6 +865,7 @@ impl Store {
         }
         let taken = self.db.execute("UPDATE room_messages SET removed = 1 WHERE id = ?1 AND removed = 0", [id])?;
         if taken == 1 {
+            self.sticker_drop(Spot::Room, id)?;
             self.bump_room_message(id)?;
             let author: Option<i64> = self.db.query_row("SELECT author FROM room_messages WHERE id = ?1", [id], |row| row.get(0)).optional()?;
             self.room_note(moderator, "remove", author, Some(id), "")?;
@@ -848,6 +880,11 @@ impl Store {
     /// Adds `emoji` from `account` to a message, or takes it back. Gives
     /// whether it is on.
     pub fn room_react(&self, account: i64, id: i64, emoji: &str) -> Result<bool> {
+        Ok(self.room_reaction(account, id, emoji, false)?.on())
+    }
+
+    /// As `room_react`, or with `super_` a super reaction (supers.rs).
+    pub fn room_reaction(&self, account: i64, id: i64, emoji: &str, super_: bool) -> Result<Reacted> {
         self.may_talk(account)?;
         if !is_reaction(emoji) {
             bail!("that reaction isn't an emoji");
@@ -860,37 +897,28 @@ impl Store {
         if self.blocked_either(author, account)? {
             bail!("that message is gone");
         }
-        let taken = self.db.execute(
-            "DELETE FROM room_reactions WHERE message = ?1 AND account = ?2 AND emoji = ?3",
-            params![id, account, emoji],
-        )?;
-        if taken == 0 {
-            let others: i64 = self.db.query_row(
-                "SELECT COUNT(DISTINCT emoji) FROM room_reactions WHERE message = ?1 AND emoji != ?2",
-                params![id, emoji],
-                |row| row.get(0),
-            )?;
-            if others >= REACTION_KINDS {
-                bail!("that message has as many different reactions as it can take");
-            }
-            self.db.execute("INSERT INTO room_reactions (message, account, emoji) VALUES (?1, ?2, ?3)", params![id, account, emoji])?;
-            crate::rays::quietly("chat reaction", self.rays_after_chat(id, account, false));
-            // Its author hears, as for an answer (unless it's their own, or
-            // they blocked whoever reacted).
-            if author != account && !self.blocked_by(author, account)? {
-                self.db.execute(
-                    "INSERT INTO room_notices (account, reply, actor, created, emoji) VALUES (?1, ?2, ?3, ?4, ?5)",
-                    params![author, id, account, now() as i64, emoji],
-                )?;
-            }
-        } else {
+        let reacted = self.reaction(Place::Room, id, account, emoji, super_)?;
+        // Taken back, its notice goes. Made super, its author hears again
+        // below, now of a super reaction; the Rays it gave stay as they were.
+        if reacted != Reacted::Added {
             self.db.execute(
                 "DELETE FROM room_notices WHERE reply = ?1 AND actor = ?2 AND emoji = ?3",
                 params![id, account, emoji],
             )?;
         }
+        if reacted == Reacted::Added {
+            crate::rays::quietly("chat reaction", self.rays_after_chat(id, account, false));
+        }
+        // Its author hears, as for an answer (unless it's their own, or
+        // they blocked whoever reacted).
+        if reacted.on() && author != account && !self.blocked_by(author, account)? {
+            self.db.execute(
+                "INSERT INTO room_notices (account, reply, actor, created, emoji) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![author, id, account, now() as i64, emoji],
+            )?;
+        }
         self.bump_room_message(id)?;
-        Ok(taken == 0)
+        Ok(reacted)
     }
 
     /// Messages as `viewer` sees them, oldest first: the newest page, the
@@ -997,6 +1025,7 @@ impl Store {
                 let emoji = reaction["emoji"].as_str().unwrap_or_default().to_string();
                 reaction["names"] = json!(names.remove(&emoji).unwrap_or_default());
             }
+            self.mark_supers(Place::Room, id, viewer, &mut reactions)?;
             let badges = self.badges(author).unwrap_or_default();
             let look = self.look(author).unwrap_or(Value::Null);
             let mut who = json!({ "id": author, "name": name, "picture": picture, "verified": verified, "badges": badges, "look": look });
@@ -1022,6 +1051,8 @@ impl Store {
                 "body": body,
                 "pictures": self.room_pictures(id)?,
                 "gif": self.room_gif(id)?,
+                // A sticker of its author's Orien, drawn in place of the words.
+                "sticker": self.sticker_of(Spot::Room, id)?,
                 "link": self.room_link(id)?,
                 "reply_to": reply_to,
                 "mentions": self.room_mentions(id)?,
@@ -1199,10 +1230,13 @@ impl Store {
             .collect())
     }
 
-    /// Reactions to `account`'s messages since `from`, a line per message.
+    /// Reactions to `account`'s messages since `from`, a line per message;
+    /// `super` on a line with a super reaction (supers.rs).
     fn room_react_notices(&self, account: i64, from: u64, seen_at: u64) -> Result<Vec<Value>> {
         let mut statement = self.db.prepare(&format!(
-            "SELECT n.reply, n.created, n.emoji, a.name, a.picture, r.body
+            "SELECT n.reply, n.created, n.emoji, a.name, a.picture, r.body,
+                    EXISTS (SELECT 1 FROM super_reactions s
+                            WHERE s.place = 'room' AND s.target = n.reply AND s.account = n.actor AND s.emoji = n.emoji)
              FROM room_notices n
              JOIN room_messages r ON r.id = n.reply
              JOIN accounts a ON a.id = n.actor
@@ -1210,13 +1244,15 @@ impl Store {
              ORDER BY n.created DESC, n.id DESC",
             hidden("n.actor")
         ))?;
-        let rows: Vec<(i64, i64, String, String, Option<String>, String)> = statement
+        // The message, when, the emoji, who (name, picture), the message's words, and whether super.
+        type Row = (i64, i64, String, String, Option<String>, String, bool);
+        let rows: Vec<Row> = statement
             .query_map(params![account, account, from as i64], |row| {
-                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?))
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?, row.get(6)?))
             })?
             .collect::<rusqlite::Result<_>>()?;
         let mut lines: Vec<Value> = Vec::new();
-        for (message, created, emoji, name, picture, body) in rows {
+        for (message, created, emoji, name, picture, body, super_) in rows {
             let index = match lines.iter().position(|line| line["message"] == json!(message)) {
                 Some(index) => index,
                 None => {
@@ -1239,6 +1275,9 @@ impl Store {
             let line = &mut lines[index];
             if created as u64 > seen_at {
                 line["unseen"] = json!(true);
+            }
+            if super_ {
+                line["super"] = json!(true);
             }
             let people = line["people"].as_array_mut().expect("a list");
             if !people.iter().any(|p| p["name"] == name) {
@@ -1330,6 +1369,10 @@ pub struct NewMessage {
     reply_to: Option<i64>,
     /// A Community post to share, shown as a card.
     post: Option<i64>,
+    /// A sticker of the sender's own Orien, by mood (stickers.rs), sent on
+    /// its own in place of words, photos or a GIF.
+    #[serde(default)]
+    sticker: Option<String>,
     #[serde(default)]
     client_id: Option<String>,
     /// A send effect from the Rays shop that the author owns ("send-confetti"),
@@ -1376,6 +1419,14 @@ async fn send_once(app: Arc<App>, author: i64, given: NewMessage) -> Result<Resp
 }
 
 async fn send_message(app: Arc<App>, author: i64, given: NewMessage) -> Result<Value, Failure> {
+    // A sticker's words are always the same: nothing to screen or preview,
+    // and nobody named in them.
+    if let Some(mood) = &given.sticker {
+        crate::stickers::alone(&given.body, &given.pictures, given.gif.is_some() || given.post.is_some()).map_err(refused)?;
+        let sent = app.store().room_send_sticker(author, mood, given.reply_to).map_err(refused)?;
+        app.typing.mark(crate::typing::Place::Room, author, false);
+        return Ok(json!({ "id": sent.id, "bot": false }));
+    }
     if let Some(post) = given.post {
         let text = given.body.trim().to_string();
         if !text.is_empty() {
@@ -1542,12 +1593,19 @@ async fn lift(State(app): State<Arc<App>>, headers: HeaderMap, Path(account): Pa
 #[derive(Deserialize)]
 pub struct Reaction {
     emoji: String,
+    /// A super reaction, paid with Rays (supers.rs).
+    #[serde(default, rename = "super")]
+    super_: bool,
 }
 
 async fn react(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(given): Json<Reaction>) -> Result<Response, Failure> {
     let account = app.signed_in(&headers)?;
-    let on = app.store().room_react(account, id, &given.emoji).map_err(refused)?;
-    Ok(Json(json!({ "on": on })).into_response())
+    let store = app.store();
+    let reacted = store.room_reaction(account, id, &given.emoji, given.super_).map_err(refused)?;
+    if given.super_ {
+        return Ok(Json(store.super_answer(account)?).into_response());
+    }
+    Ok(Json(json!({ "on": reacted.on() })).into_response())
 }
 
 #[cfg(test)]

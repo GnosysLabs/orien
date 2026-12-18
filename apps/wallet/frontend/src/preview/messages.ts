@@ -2,7 +2,8 @@ import type { Look, Post } from '../services/community.ts';
 import { ogLink, ogPicture } from './og.ts';
 import { squareGif, tallGif } from './gif.ts';
 import type { PetMessage, PetState } from '../services/pets.ts';
-import { outfitNow, sampleEffects } from './wardrobe.ts';
+import { outfitNow, sampleEffects, sampleOrien, stickerPack } from './wardrobe.ts';
+import { EMOJI, type Sticker, type StickerMood } from '../features/pets/stickers.ts';
 import { sampleWorld } from './world.ts';
 import { untrack } from 'svelte';
 import { lookOf } from '../features/looks/known.svelte.ts';
@@ -43,9 +44,17 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     { id: ++next, orn: '3000000000', shares: 3, left: 0, yours: false, state: 'done', expires: now + 85000, sender: people[3]!, skin: people[3]!.look!.envelope,
       mine: '900000000', claims: [opener(people[0]!, '800000000'), opener(people[1]!, '1300000000', true), opener(me, '900000000')] },
   ];
+  // An Orien sticker, as the Market sends it: words for older apps, and the Orien as it was when sent.
+  const mineNow = (): Omit<Sticker, 'mood'> => ({ pack: 'orien', seed: sampleOrien.seed, stage: sampleOrien.stage, outfit: outfitNow() });
+  const miraOrien: Omit<Sticker, 'mood'> = { pack: 'orien', seed: 4242, stage: 'Regular', outfit: { hat: 'hat-flowers', neck: 'neck-pearls' } };
+  function stuck(author: Person, minutes: number, mood: StickerMood, from: Omit<Sticker, 'mood'>): Message {
+    return { ...message(author, minutes, EMOJI[mood] + ' Orien sticker'), sticker: { ...from, mood } };
+  }
   const room: Thread = { you: me, here: { count: 4, people: [me, ...people.slice(0, 3)] }, messages: [
     message(people[0]!, 185, 'Has anyone tried the new Explorer yet?'),
-    message(people[1]!, 182, 'Yep. You can click a bar to open that hour’s checkpoint.'),
+    // A super reaction of yours (the newest one, on Biscuit's answer, bursts as the chat opens).
+    { ...message(people[1]!, 182, 'Yep. You can click a bar to open that hour’s checkpoint.'),
+      reactions: [{ emoji: '🔥', count: 4, me: true, names: ['rowan', 'mira', 'jules', 'river'], super: 2, super_at: now - 150 * 60, super_me: true }, { emoji: '👏', count: 1, me: false, names: ['liam'] }] },
     { ...message(me, 165, 'That’s how I found my first mining reward this morning.'), reactions: [{ emoji: '🎉', count: 3, me: false }] },
     // Sent with a send effect from the Rays shop: it plays as the chat opens.
     { ...message(people[3]!, 76, 'Congrats! How long did you leave it running?'), effect: 'send-starfall' },
@@ -77,7 +86,14 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   const biscuit: Person = { id: 40, name: 'Biscuit', pet: { seed: 2718, stage: 'Local', owner: 'jules', outfit: { hat: 'hat-party', face: 'face-shades', back: 'back-feathers', aura: 'aura-moon' } } };
   const asked = { ...message(people[3]!, 1, '@Biscuit settle this, mountains or beach?'), mentions: [biscuit] };
   room.messages.push(asked,
-    { ...message(biscuit, 1, 'Beach, obviously. Mountains are just beaches that forgot the water.'), reply_to: { id: asked.id, body: asked.body, author_name: 'jules' } });
+    { ...message(biscuit, 1, 'Beach, obviously. Mountains are just beaches that forgot the water.'), reply_to: { id: asked.id, body: asked.body, author_name: 'jules' },
+      // Super reacted just now: it bursts as the chat opens.
+      reactions: [{ emoji: '😂', count: 3, me: false, names: ['jules', 'alex_m', 'mira'], super: 1, super_at: now }] });
+  // Stickers: Biscuit's owner answers with one of hers, and you laugh back with one of yours.
+  const beach = room.messages.at(-1)!;
+  const shades = { ...stuck(people[3]!, 0.8, 'cool', { pack: 'orien', seed: 2718, stage: 'Local', outfit: biscuit.pet!.outfit }),
+    reply_to: { id: beach.id, body: beach.body, author_name: biscuit.name } };
+  room.messages.push(shades, stuck(me, 0.5, 'haha', mineNow()));
   // A shout glowing on top of the group chat, with a photo. ?shout=none starts
   // without one; ?shout=free shouts for free, as the two free accounts do.
   const shoutParam = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('shout') ?? '';
@@ -119,12 +135,11 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   const mentionable = [orienBot, biscuit, ...people];
   const inbox: Inbox = { roomRead: 0, name: me.name, me: me.id, room, conversations: [], groups: [] };
   // Your own Orien. ?pet=egg shows adopting (free in the preview), ?pet=hungry an unfed day.
-  // ?petpay=1 pays like everyone else, with sample Rays or ORN.
+  // ?petpay=1 pays in Rays like everyone else, from 24 sample Rays.
   const petMode = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('pet') ?? '';
   const petPays = typeof location !== 'undefined' && new URLSearchParams(location.search).has('petpay');
-  const pet: PetState = { pay_to: null, free: !petPays, wallets: [], waiting: null,
-    prices: { adopt: '10', meal: '1', packs: [{ meals: 1, orn: '1', rays: 1 }, { meals: 7, orn: '7', rays: 7 }, { meals: 30, orn: '30', rays: 30 }],
-      rays: { adopt: 10, meal: 1 } },
+  const pet: PetState = { free: !petPays,
+    prices: { packs: [{ meals: 1, rays: 1 }, { meals: 7, rays: 7 }, { meals: 30, rays: 30 }], rays: { adopt: 10, meal: 1 } },
     rays: { balance: 24, on_hold: 0, reason: null }, pet: null };
   let petLog: PetMessage[] = [];
   const said = (mine: boolean, body: string, minutes = 0, kind: 'text' | 'note' = 'text'): PetMessage =>
@@ -198,18 +213,23 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   }
   const pic = (m: Message, name: string) => ({ ...m, pictures: [{ name, width: 320, height: 200 }] });
   const park = message(me, 97, 'Want to meet at the park before dinner?');
-  direct(people[0]!, [park, { ...message(people[0]!, 11, 'Six works for me. See you there!'), effect: 'send-confetti' },
+  direct(people[0]!, [park, { ...message(people[0]!, 11, 'Six works for me. See you there!'), effect: 'send-confetti',
+    reactions: [{ emoji: '❤️', count: 1, me: true, super: 1, super_at: now - 20 * 3600, super_me: true }] },
     pic(message(me, 9, 'Returning soon to Orien Wallet'), 'sample-2'),
     { ...pic(message(people[0]!, 6, 'This is the spot by the lake'), 'sample-3'), reply_to: { id: park.id, body: park.body, author_name: me.name } },
     pic(message(people[0]!, 5, ''), 'sample-4'),
     { ...message(me, 3, 'Here’s the link for your brother https://orien.network/try/'), link: ogLink },
-    { ...message(people[0]!, 2, ''), kind: 'gif', gif: tallGif }], true);
+    { ...message(people[0]!, 2, ''), kind: 'gif', gif: tallGif },
+    stuck(people[0]!, 1.5, 'love', miraOrien),
+    { ...stuck(me, 1, 'happy', mineNow()), reply_to: { id: park.id, body: park.body, author_name: me.name } },
+    stuck(people[0]!, 0.5, 'wow', miraOrien)], true);
   direct(people[1]!, [message(people[1]!, 90, 'I’ll send the notes this afternoon.'),
     message(people[1]!, 1, 'Mine ORN with me in Hashbrowns on Orien: https://orien.network/c/hashbrowns?i=7c1e9a04')]);
   direct(people[2]!, [message(people[2]!, 1471, 'Coffee tomorrow?'), message(people[2]!, 1470, 'I’m free any time after ten.'),
     message(me, 1450, 'Sounds good. Usual place?'), message(me, 1449, 'I’ll bring the hardware wallet.')]);
   direct(people[3]!, [message(people[3]!, 3280, 'Just got home. Thanks again!')]);
-  const last = { ...message(people[4]!, 45, 'The build is ready to try.'), effect: 'send-supernova' };
+  const last = { ...message(people[4]!, 45, 'The build is ready to try.'), effect: 'send-supernova',
+    reactions: [{ emoji: '🚀', count: 3, me: false, names: ['river', 'jules', 'jonah'], super: 1, super_at: now - 40 * 60 }] };
   const group = { id: 2, name: 'Weekend projects', count: 4, last, updated: last.created, unread: true };
   inbox.groups.push(group);
   // As the server does: group members come without their looks.
@@ -239,6 +259,8 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     return { id: name, url: name, preview: name, width: 96, height: 96 };
   });
   const bans = new Set<number>();
+  // Settled Rays for super reactions here (the sample Community keeps its own).
+  let rays = 24;
   const gift: Envelope = { id: ++next, orn: '2000000000', shares: 1, yours: false, left: 1,
     claims: [], state: 'open', expires: now + 86400, sender: people[4]!, skin: people[4]!.look!.envelope };
   direct(gift.sender, [{ ...message(gift.sender, 168, 'Red envelope'), kind: 'envelope', envelope: gift }]);
@@ -255,6 +277,13 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     hours: 9, hours_required: 3, wallet: 'sample-main-only', today: null,
     tiers: [{ hours: 3, spins: 1 }, { hours: 8, spins: 2 }, { hours: 14, spins: 3 }, { hours: 20, spins: 4 }],
     spins: [], spins_earned: 2, spins_left: 2, can_spin: true, reason: null, next: now + 86400 };
+  // ?wheel=orn: a Market from before the Rays switch, which ignores `?unit=rays`
+  // and answers the old ORN wheel. ?wheel=slow: the wheel takes a while to load.
+  const wheelMode = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('wheel') ?? '';
+  if (wheelMode === 'orn') {
+    delete wheel.unit;
+    wheel.prizes = [['0.5', 500], ['1', 300], ['2', 130], ['5', 50], ['10', 15], ['50', 5]].map(([orn, chance]) => ({ orn: orn as string, chance: chance as number }));
+  }
   let translate = true;
   function summary(chat: Chat) {
     const data = get(chat);
@@ -340,6 +369,17 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
         } else {
           const reactions = m.reactions ??= [];
           const found = reactions.find(r => r.emoji === a.emoji);
+          // As supers.rs does: 5 Rays, once per emoji, and it stays.
+          if (a.super) {
+            if (found?.super_me) throw 'super-again';
+            if (rays < 5) throw 'short';
+            rays -= 5;
+            const at = Math.floor(Date.now() / 1000);
+            if (found) Object.assign(found, { me: true, count: found.me ? found.count : found.count + 1, super: (found.super ?? 0) + 1, super_at: at, super_me: true });
+            else reactions.push({ emoji: a.emoji, count: 1, me: true, names: [me.name], super: 1, super_at: at, super_me: true });
+            return { on: true, super: true, balance: rays };
+          }
+          if (found?.super_me) throw 'super-stays';
           if (found) {
             found.count += found.me ? -1 : 1;
             found.me = !found.me;
@@ -380,12 +420,14 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
         envelope.claims.push({ ...me, orn: envelope.orn, luckiest: false });
         return { envelope, wallet: a.wallet, got: envelope.mine };
       }
-      case 'wheel': return wheel;
+      case 'wheel': return wheelMode === 'slow' ? new Promise(done => setTimeout(() => done(wheel), 60_000)) : wheel;
       case 'pet': petSummary(); return pet;
       case 'pethistory': return { messages: petLog, more: false };
       case 'petorder':
+        // Rays only, as the Market; the free accounts pay nothing.
+        if (!pet.free && !a.rays) throw 'invalid';
         if (a.rays) {
-          const cost = a.item === 'adopt' ? 10 : a.meals;
+          const cost = a.item === 'adopt' ? pet.prices.rays!.adopt : pet.prices.packs.find(p => p.meals === a.meals)!.rays!;
           if (pet.rays!.balance < cost) throw 'short';
           pet.rays!.balance -= cost;
         }
@@ -472,13 +514,13 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
         // 50 Rays, then 30.
         const slot = wheel.spins_left--;
         wheel.can_spin = wheel.spins_left > 0;
-        const rays = wheel.prizes[slot]!.rays;
-        const spun = { slot, rays, orn: null, wallet: 'sample-main-only', status: 'added' };
+        const rays = wheel.prizes[slot]!.rays ?? 0, orn = wheel.prizes[slot]!.orn;
+        const spun = orn != null ? { slot, orn, wallet: 'sample-main-only', status: 'paying' } : { slot, rays, orn: null, wallet: 'sample-main-only', status: 'added' };
         wheel.spins.push(spun);
         wheel.today = spun;
         if (!wheel.can_spin) wheel.reason = 'you\'ve used today\'s 2 spins. Mine 5 more hours for another';
-        append({ kind: 'room' }, { ...message(me, 0, '🎡 I won ' + rays.toLocaleString('en') + ' Rays on the lucky wheel!'),
-          wheel: null, wheel_rays: { rays, slot, turn: wheel.spins.length } });
+        append({ kind: 'room' }, orn != null ? { ...message(me, 0, '🎡 I won ' + orn + ' ORN on the lucky wheel!'), wheel: { orn, slot, turn: wheel.spins.length } }
+          : { ...message(me, 0, '🎡 I won ' + rays.toLocaleString('en') + ' Rays on the lucky wheel!'), wheel: null, wheel_rays: { rays, slot, turn: wheel.spins.length } });
         return wheel;
       }
       default: throw 'unavailable';
@@ -513,8 +555,8 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       if (!image) throw 'not-found';
       return image;
     },
-    async action<A extends Action>(_: number | null, request: A) { return copy(action(request)) as Result<A['kind']>; },
-    async send({ chat, body, replyTo, gif, pictures, effect, shout: shouting }) {
+    async action<A extends Action>(_: number | null, request: A) { return copy(await action(request)) as Result<A['kind']>; },
+    async send({ chat, body, replyTo, gif, pictures, effect, shout: shouting, sticker }) {
       // A shout that can't start sends nothing, as the Market does.
       if (shouting) {
         if (chat.kind !== 'room') throw 'invalid';
@@ -522,6 +564,9 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
         if (check.why === 'busy') throw 'shout-busy';
         if (check.why === 'short') throw 'shout-short';
       }
+      // As the Market does: a sticker needs the pack and an Orien to draw it from.
+      if (sticker && !stickerPack.owned) throw 'sticker-pack';
+      if (sticker && !pet.pet) throw 'pet-none';
       if (chat.kind === 'person') {
         if (!threads.has('direct:' + chat.id)) direct({ id: chat.id, name: chat.name }, []);
         chat = { kind: 'direct', id: chat.id };
@@ -531,7 +576,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       // As the Market does: only a send effect the shop sells, and only one you own.
       if (effect && !effect.startsWith('send-')) throw 'effect-unknown';
       if (effect && !sampleEffects.has(effect)) throw 'effect-unowned';
-      const sent = message(me, 0, body);
+      const sent = sticker ? stuck(me, 0, sticker, mineNow()) : message(me, 0, body);
       sent.created = Math.floor(Date.now() / 1000);
       if (effect) sent.effect = effect;
       if (gif) { sent.gif = gif; sent.kind = chat.kind === 'room' ? 'text' : 'gif'; }

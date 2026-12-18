@@ -14,6 +14,7 @@
 use crate::api::{App, Failure, refused, screened};
 use crate::explorer::Mined;
 use crate::store::{Store, now};
+use crate::supers::{Place, Reacted};
 use anyhow::{Result, bail};
 use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
@@ -36,7 +37,7 @@ pub const MAX_OPTION: usize = 25;
 /// How long a poll may run, in hours: a day, three days or a week.
 pub const POLL_HOURS: [u64; 3] = [24, 72, 168];
 const POSTS_AN_HOUR: i64 = 20;
-const PAGE: i64 = 30;
+pub(crate) const PAGE: i64 = 30;
 /// The reactions offered first, one tap away. Any emoji in EMOJI may be
 /// left.
 pub const REACTIONS: [&str; 5] = ["⛏️", "🔥", "❤️", "👏", "😂"];
@@ -491,6 +492,8 @@ impl Store {
                  at INTEGER NOT NULL
              );
              CREATE INDEX IF NOT EXISTS posts_by_author ON posts(author, created);
+             -- For you: the last week's posts.
+             CREATE INDEX IF NOT EXISTS posts_top_by_created ON posts(parent, created);
              CREATE TABLE IF NOT EXISTS reactions (
                  post INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
                  account INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
@@ -624,6 +627,11 @@ impl Store {
 
     /// Adds `emoji` from `account`, or takes it back. Gives whether it is on.
     pub fn react(&self, account: i64, post: i64, emoji: &str) -> Result<bool> {
+        Ok(self.post_reaction(account, post, emoji, false)?.on())
+    }
+
+    /// As `react`, or with `super_` a super reaction (supers.rs).
+    pub fn post_reaction(&self, account: i64, post: i64, emoji: &str, super_: bool) -> Result<Reacted> {
         if !is_reaction(emoji) {
             bail!("that reaction isn't an emoji");
         }
@@ -635,26 +643,17 @@ impl Store {
         if !there {
             bail!("that post is gone");
         }
-        let taken = self.db.execute(
-            "DELETE FROM reactions WHERE post = ?1 AND account = ?2 AND emoji = ?3",
-            params![post, account, emoji],
-        )?;
-        if taken == 0 {
-            let others: i64 = self.db.query_row(
-                "SELECT COUNT(DISTINCT emoji) FROM reactions WHERE post = ?1 AND emoji != ?2",
-                params![post, emoji],
-                |row| row.get(0),
-            )?;
-            if others >= REACTION_KINDS {
-                bail!("that post has as many different reactions as it can take");
-            }
-            self.db.execute("INSERT INTO reactions (post, account, emoji) VALUES (?1, ?2, ?3)", params![post, account, emoji])?;
+        let reacted = self.reaction(Place::Post, post, account, emoji, super_)?;
+        // Made super: its owner hears again, now of a super reaction. The
+        // Rays it gave stay as they were.
+        if reacted == Reacted::Upgraded {
+            self.notice_reaction(post, account, emoji, false, None)?;
         }
-        self.notice_reaction(post, account, emoji, taken == 0, Some(now()))?;
-        if taken == 0 {
+        self.notice_reaction(post, account, emoji, reacted.on(), Some(now()))?;
+        if reacted == Reacted::Added {
             crate::rays::quietly("reaction", self.rays_after_reaction(post, account));
         }
-        Ok(taken == 0)
+        Ok(reacted)
     }
 
     /// Feed posts newest first, before post `before`, or a post's replies
@@ -784,7 +783,7 @@ impl Store {
     /// Posts matching `filter`, where ?1 is `key`, ?2 the viewer and ?3
     /// `about`. With `kinds`, the newer kinds of network post only where
     /// named there (comma-separated): what the asking app can show.
-    fn posts_where(
+    pub(crate) fn posts_where(
         &self,
         viewer: Option<i64>,
         filter: &str,
@@ -898,12 +897,14 @@ impl Store {
             if let Some(author) = post["author"]["id"].as_i64() {
                 post["rays"] = json!(self.post_rays(id, author)?);
             }
-            post["reactions"] = json!(reactions
+            let mut chips: Vec<Value> = reactions
                 .iter()
                 .map(|(emoji, count, me)| {
                     json!({ "emoji": emoji, "count": count, "me": me, "names": names.remove(emoji).unwrap_or_default() })
                 })
-                .collect::<Vec<_>>());
+                .collect();
+            self.mark_supers(Place::Post, id, viewer.unwrap_or(-1), &mut chips)?;
+            post["reactions"] = json!(chips);
         }
         // A repost shows what it shares: a plain one as the original, with
         // who reposted it; a quote with the original inside it.
@@ -1620,6 +1621,11 @@ pub struct Before {
     about: Option<String>,
     /// Only posts with this #tag.
     tag: Option<String>,
+    /// For you: the time its ranking is worked out at, so pages stay
+    /// stable (unix seconds; now when left out, and never over a day old).
+    at: Option<u64>,
+    /// For you: how many posts of the ranking to skip.
+    skip: Option<usize>,
 }
 
 #[derive(Deserialize)]
@@ -1637,6 +1643,19 @@ async fn members(State(app): State<Arc<App>>, headers: HeaderMap, Query(find): Q
 async fn feed(State(app): State<Arc<App>>, headers: HeaderMap, Query(page): Query<Before>) -> Result<Response, Failure> {
     let me = viewer(&app, &headers);
     let store = app.store();
+    if page.only.as_deref() == Some("foryou") {
+        let now = now();
+        let at = page.at.unwrap_or(now).min(now).max(now.saturating_sub(86_400));
+        let skip = page.skip.unwrap_or(0);
+        let (posts, more) = store.for_you(me, at, skip, &page.kinds)?;
+        // `ranked` tells apps this Market knows For you; an older one
+        // answers with every kind of post, network ones included.
+        let mut answer = json!({ "posts": posts, "more": more, "ranked": true, "reactions": REACTIONS, "max": MAX_POST });
+        if skip == 0 {
+            answer["spotlight"] = json!(store.spotlit(me, now)?);
+        }
+        return Ok(Json(answer).into_response());
+    }
     let about = match &page.about {
         Some(name) => {
             let id = store.account_by_name(name)?.ok_or(Failure::NotFound)?;
@@ -1903,6 +1922,9 @@ async fn remove_post(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): 
 #[derive(Deserialize)]
 pub struct Reaction {
     emoji: String,
+    /// A super reaction, paid with Rays (supers.rs).
+    #[serde(default, rename = "super")]
+    super_: bool,
 }
 
 #[derive(Deserialize)]
@@ -1977,6 +1999,10 @@ async fn tip(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64
 
 async fn react(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(given): Json<Reaction>) -> Result<Response, Failure> {
     let account = app.signed_in(&headers)?;
-    let on = app.store().react(account, id, &given.emoji).map_err(refused)?;
-    Ok(Json(json!({ "on": on })).into_response())
+    let store = app.store();
+    let reacted = store.post_reaction(account, id, &given.emoji, given.super_).map_err(refused)?;
+    if given.super_ {
+        return Ok(Json(store.super_answer(account)?).into_response());
+    }
+    Ok(Json(json!({ "on": reacted.on() })).into_response())
 }

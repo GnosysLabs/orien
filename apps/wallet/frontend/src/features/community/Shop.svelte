@@ -3,8 +3,7 @@
   // tabs and the preview shows them together on your post, a chat message
   // and your mini profile. Only a click tries an item on (hovering doesn't);
   // it stays on until another is picked or it's clicked again. Buying wears
-  // them; owned items wear for free. Items cost Rays, or the same number in
-  // ORN paid from a verified wallet (ShopPay); earned Rays are the better deal.
+  // them; owned items wear for free. Items cost Rays, and only Rays.
   // Owned gathers what's yours by slot, with a plain choice first to take one off.
   // Outfits are worn by your Orien (the pet), so trying them on shows it
   // instead of you; without one yet, a sample Orien wears them. Skins are for
@@ -13,16 +12,16 @@
   // Send effects are kept, not worn: picking one plays it over the preview,
   // starting from its message, and one you don't have yet goes in the basket.
   // Owned ones say they are yours; nothing is put on or taken off for them.
+  // A sticker pack is kept too: picking it shows its eight stickers of your
+  // own Orien (a sample one without), and it's bought, never put on.
   import Gift from '@lucide/svelte/icons/gift';
   import Sparkles from '@lucide/svelte/icons/sparkles';
   import X from '@lucide/svelte/icons/x';
   import Maximize from '@lucide/svelte/icons/maximize-2';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Ray from '../../components/Ray.svelte';
-  import Mark from '../../components/Mark.svelte';
-  import { ornText } from '../../components/format.ts';
   import { display } from '../../preferences.svelte.ts';
-  import { problem, type Face, type Person, type ShopOrder, type Slot } from '../../services/community.ts';
+  import { problem, type Face, type Person, type Slot } from '../../services/community.ts';
   import Avatar from '../messages/Avatar.svelte';
   import Name from '../looks/Name.svelte';
   import { lookOf } from '../looks/known.svelte.ts';
@@ -39,11 +38,12 @@
   import type { Envelope as Sent } from '../../services/messages.ts';
   import { feed } from './feed.svelte.ts';
   import { chime } from './rewards.ts';
-  import ShopPay from './ShopPay.svelte';
-  import { ornIssue } from './shopPay.ts';
   import Orien from '../pets/Orien.svelte';
   import { level } from '../pets/orien.ts';
   import { isOutfitSlot, outfitOf, SAMPLE_ORIEN } from '../pets/outfits.ts';
+  import Sticker from '../pets/Sticker.svelte';
+  import { MOOD_NAME, MOODS, PACK, type StickerMood } from '../pets/stickers.ts';
+  import type { Label } from '../../labels.ts';
   import { haptic, phone } from '../../platform.ts';
   import { tick, untrack } from 'svelte';
 
@@ -53,18 +53,20 @@
     narrow?: boolean; phoneLayout?: boolean; outfits?: boolean; startTab?: string;
   } = $props();
   const f = feed();
-  const { t, tr, format, join, lookName, settings } = display();
+  const { t, tr, format, lookName, settings } = display();
   const numbers = $derived(new Intl.NumberFormat(settings.language, { maximumFractionDigits: 2 }));
   // The sample post's time, written as a real post's is.
   const now = $derived(new Intl.RelativeTimeFormat(settings.language, { numeric: 'auto', style: 'short' }).format(0, 'second'));
 
-  const OWNED = 'Owned', OUTFITS = 'Outfits', SENDING = 'Send effects', SKINS = 'Skins';
+  const OWNED = 'Owned', OUTFITS = 'Outfits', SENDING = 'Send effects', SKINS = 'Skins', STICKERS = 'Stickers';
   const isSkin = (slot?: Slot) => !!slot && !!tabs.find(t => t.label === SKINS)?.slots.includes(slot);
   // iPhone: the preview stays pinned above the catalogue, a buy bar sits
   // below it, and the full preview and checkout open as a sheet.
   let scroller = $state<HTMLElement>();
   let sheet = $state(false);
   function go(label: string) {
+    // Opening Stickers picks its pack, the one thing there, so its stickers and price show at once.
+    if (label === STICKERS) untrack(showPack);
     if (tab === label) return;
     tab = label;
     haptic('select');
@@ -76,6 +78,21 @@
     const asked = startTab;
     if (asked) untrack(() => go(asked));
   });
+  function showPack() {
+    lastSlot = 'stickers';
+    if (!keeping.includes(PACK)) keeping = [...keeping, PACK];
+  }
+  // A tab chosen from elsewhere is scrolled into the row's sight (the iPhone's row scrolls sideways).
+  function seen(node: HTMLElement, on: boolean) {
+    const show = (on: boolean) => {
+      const row = node.parentElement;
+      if (!on || !row) return;
+      const r = node.getBoundingClientRect(), p = row.getBoundingClientRect();
+      if (r.left < p.left || r.right > p.right) row.scrollLeft += r.left - p.left - (p.width - r.width) / 2;
+    };
+    show(on);
+    return { update: show };
+  }
   // What is being tried on, by slot: an item, or null for nothing there.
   let trying = $state<Partial<Record<Slot, string | null>>>({});
   let asking = $state(false);
@@ -122,10 +139,6 @@
   let root = $state<HTMLElement>();
   let stageBubble = $state<HTMLElement>();
   let stripBubble = $state<HTMLElement>();
-  // Rays or ORN; unpicked, Rays unless they fall short and ORN can pay.
-  let method = $state<'rays' | 'orn' | null>(null);
-  // The ORN payment being reviewed: the items, and owned ones to put on after.
-  let paying = $state<{ items: (Item & { price: number })[]; gift?: Person; wearing: [Slot, string | null][] }>();
 
   const shop = $derived(f.shop);
   const gift = $derived(f.shopping?.gift);
@@ -199,6 +212,8 @@
     hat: t('No hat'), face: t('Nothing on its face'), neck: t('Nothing round its neck'), back: t('Nothing on its back'), aura: t('No aura'),
     // Nothing bought: the wheel and the envelope as they always were.
     wheel: lookName('Classic'), envelope: lookName('Classic'),
+    // Never shown: a sticker pack has no plain choice, as nothing is worn.
+    stickers: lookName('Stickers'),
   });
   // The preview shows your Orien in Outfits, and in All or Owned once an outfit was the last thing picked.
   let lastSlot = $state<Slot>();
@@ -209,7 +224,19 @@
   // The envelope skin tried on, as one sent to a chat: a sample from you (or the gift's receiver).
   const envelope = $derived<Sent | undefined>(who && { id: 0, sender: { id: who.id, name: who.name, picture: who.picture, look },
     orn: '8880000000', shares: 5, left: 3, state: 'open', expires: 0, mine: null, yours: false, claims: [] });
-  const sample = (slot: Slot) => isOutfitSlot(slot) ? pet : undefined;
+  // Stickers show your Orien in what it wears now (a gift's, an Orien of theirs the shop can't show).
+  const stickerFace = $derived(!gift && pet ? { ...pet, outfit: outfitOf(shop?.outfit) } : null);
+  const sample = (slot: Slot) => isOutfitSlot(slot) ? pet : slot === 'stickers' ? stickerFace : undefined;
+  // The preview shows the pack's stickers in Stickers, and in All or Owned once a pack was the last thing picked.
+  const onStickers = $derived(view === STICKERS || (view === 'All' || view === OWNED) && lastSlot === 'stickers');
+  const packItem = $derived(byId.get(PACK));
+  const packOwned = $derived(keeps(PACK));
+  const mood = (m: StickerMood) => t(MOOD_NAME[m] as Label);
+  const stickerHint = $derived(gift ? t('Shown on a sample Orien. Their stickers will be of their own Orien.')
+    : !pet ? t('Adopt an Orien to use stickers: they’re of your own Orien.')
+    : packOwned ? t('Yours for good. Send them from + in any chat.')
+    : t('Your Orien in eight moods, for any chat. Yours for good.'));
+  const heading = $derived(onStickers && packItem ? lookName(packItem.label) : gift ? format('On {0}', gift.name) : t('Trying on'));
   const changes = $derived(kinds
     .filter(slot => slot in trying && (look[slot] ?? null) !== (base?.[slot] ?? null))
     .map(slot => ({ slot, id: look[slot] ?? null })));
@@ -217,33 +244,32 @@
   const basket = $derived(keeping.filter(id => sold.has(id) && !keeps(id)));
   const buying = $derived([...changes.filter(c => c.id && !owns(c.id)).map(c => c.id!), ...basket]);
   const picked = $derived(changes.length + basket.length);
+  // The Market sells the stickers only to someone with an Orien to draw them from.
+  const orphan = $derived(!gift && !!shop && !shop.free && shop.orien === null && basket.includes(PACK));
   // Something is put on or taken off too, or the basket is only kept.
   const wearsToo = $derived(changes.length > 0);
   const cost = $derived(shop?.free ? 0 : buying.reduce((sum, id) => sum + priceOf(id), 0));
   const short = $derived(Math.max(0, Math.ceil(cost - (shop?.balance ?? 0))));
   const blocked = $derived(!!shop && !shop.free && !shop.eligible && buying.length > 0);
-  // Paying in ORN from the wallet open now: one ORN per Ray of the price.
-  const wallet = $derived(f.actions.tip?.());
-  const ornOff = $derived(ornIssue(shop, wallet, cost));
-  const payWith = $derived(method ?? ((short || blocked) && !ornOff ? 'orn' : 'rays'));
+  // Something to pay for: the free accounts never do.
   const choosing = $derived(!!shop && !shop.free && buying.length > 0);
-  const unit = $derived(choosing && payWith === 'orn' ? 'ORN' : 'Rays');
   const canAct = $derived(picked > 0 && (!gift || buying.length > 0));
-  const locked = $derived(!shop || f.pending.shop || !!paying || (unit === 'ORN' ? !!ornOff : !!short || blocked));
+  const locked = $derived(!shop || f.pending.shop || orphan || !!short || blocked);
   const label = $derived(f.pending.shop ? t('Loading…')
-    : gift ? (shop?.free ? t('Send as a gift · Free') : format(unit === 'ORN' ? 'Send as a gift · {0} ORN' : 'Send as a gift · {0} Rays', numbers.format(cost)))
+    : gift ? (shop?.free ? t('Send as a gift · Free') : format('Send as a gift · {0} Rays', numbers.format(cost)))
     : buying.length ? (shop?.free ? t('Wear these') : wearsToo
-      ? format(unit === 'ORN' ? 'Buy and wear · {0} ORN' : 'Buy and wear · {0} Rays', numbers.format(cost))
-      : format(unit === 'ORN' ? 'Buy · {0} ORN' : 'Buy · {0} Rays', numbers.format(cost)))
+      ? format('Buy and wear · {0} Rays', numbers.format(cost))
+      : format('Buy · {0} Rays', numbers.format(cost)))
     : changes.every(c => !c.id) ? t('Take off') : t('Wear these'));
-  // The buy bar's two lines: what is picked, and what it is paid from.
+  // The Rays you have against the price: ready, short, or not usable now.
+  const raysNow = $derived(!shop ? '' : blocked ? t('Can’t use Rays now')
+    : short ? format('{0} more needed', short) : format('{0} ready', numbers.format(shop.balance)));
+  // The buy bar's two lines: what is picked, and the Rays for it.
   const summary = $derived(picked !== 1 ? format('{0} items', picked) : changes[0] ? (changes[0].id ? itemName(changes[0].id) : plain[changes[0].slot])
     : itemName(basket[0]!));
-  const paidFrom = $derived(!choosing || !shop ? [...new Set([...changes.map(c => c.slot), ...basket.map(() => 'send' as const)])].map(slot => lookName(slotName[slot])).join(' · ')
-    : blocked ? t('Can’t use Rays now')
-    : payWith === 'orn' ? (ornOff ? t('Not available') : wallet?.name ? format('from {0}', wallet.name) : t('from this wallet'))
-    : short ? format('{0} more needed', short) : format('{0} ready', numbers.format(shop.balance)));
-  const paidBad = $derived(choosing && (blocked || (payWith === 'orn' ? !!ornOff : !!short)));
+  const paidFrom = $derived(choosing ? raysNow
+    : [...new Set([...changes.map(c => c.slot), ...basket.map(id => byId.get(id)?.slot ?? 'send')])].map(slot => lookName(slotName[slot])).join(' · '));
+  const paidBad = $derived(choosing && (blocked || !!short));
 
   /** Plays a send effect over the preview, from the message there (once the
    *  preview shows you again, if it was showing your Orien). */
@@ -298,16 +324,10 @@
   }
 
   async function confirm() {
-    if (!shop || f.pending.shop || paying) return;
+    if (!shop || f.pending.shop || orphan) return;
     const items = buying, wearing = changes.filter(c => !c.id || owns(c.id)).map(c => [c.slot, c.id] as [Slot, string | null]);
     // A gift sent is theirs now, so trying again sends only the rest.
     const to = gift;
-    if (items.length && payWith === 'orn') {
-      if (ornOff) return;
-      sheet = false;
-      paying = { items: catalog.filter(i => items.includes(i.id)), gift: to, wearing };
-      return;
-    }
     if (items.length && !(await f.buy(items, to, id => { if (to) theirs = new Set([...theirs, id]); }))) {
       if (to) void loadTheirs(to);
       return;
@@ -322,30 +342,6 @@
       chime(f.sound);
       f.toast(gift ? format('Sent to {0}.', gift.name) : items.length === 1 ? format('{0} is yours.', itemName(items[0]!)) : t('They’re yours.'));
     } else f.toast(wearing.every(([, id]) => !id) ? t('Taken off.') : t('Wearing them now.'));
-  }
-
-  /** An ORN order the network has shown paid: what it gave, and any ORN on its way back. */
-  async function paidInOrn(order: ShopOrder, plan: NonNullable<typeof paying>) {
-    if (paying === plan) paying = undefined;
-    const to = plan.gift;
-    if (to && gift?.id === to.id) theirs = new Set([...theirs, ...order.given]);
-    if (order.status !== 'done') {
-      f.toast(order.refund?.orn ? format('That couldn’t be given, so {0} ORN is on its way back to your wallet.', order.refund.orn)
-        : t('That couldn’t be given, so its ORN is on its way back to your wallet.'));
-      if (to) void loadTheirs(to);
-      return;
-    }
-    if (!to && plan.wearing.length) await f.wear(plan.wearing);
-    trying = {};
-    keeping = [];
-    haptic('success');
-    party++;
-    chime(f.sound);
-    const missed = plan.items.length - order.given.length;
-    if (order.refund) {
-      f.toast(missed === 1 ? format('One item couldn’t be given, so {0} ORN is on its way back.', order.refund.orn)
-        : format('{0} items couldn’t be given, so {1} ORN is on its way back.', missed, order.refund.orn));
-    } else f.toast(to ? format('Sent to {0}.', to.name) : order.given.length === 1 ? format('{0} is yours.', itemName(order.given[0]!)) : t('They’re yours.'));
   }
 
   async function find() {
@@ -381,7 +377,23 @@
 
 <!-- What you'd look like, as a post, a chat message and a mini profile. -->
 {#snippet stage()}
-  {#if onOrien}
+  {#if onStickers}
+    <!-- The pack: its eight stickers of your Orien in what it wears now, or of a sample one. -->
+    {@const face = stickerFace ?? { seed: SAMPLE_ORIEN, stage: 'Regular', outfit: null }}
+    {#key party}
+      <div class="stage" class:party={party > 0}>
+        <section class="pack">
+          <div class="stickers">
+            {#each MOODS as m (m)}
+              <span class="sticker-cell"><Sticker seed={face.seed} mood={m} stage={face.stage} outfit={face.outfit} size={phoneLayout ? 64 : 68} label={mood(m)}/><small>{mood(m)}</small></span>
+            {/each}
+          </div>
+          <p class="hint" class:have={packOwned && !gift && !!pet}>{stickerHint}</p>
+        </section>
+        {#if party}<div class="burst" aria-hidden="true">{#each Array(10) as _, i}<i style:--a="{i * 36}deg"><Ray size={14}/></i>{/each}</div>{/if}
+      </div>
+    {/key}
+  {:else if onOrien}
     <!-- Outfits: your Orien wearing what's picked, or a sample one until you adopt. -->
     {#key party}
       <div class="stage" class:party={party > 0}>
@@ -452,7 +464,7 @@
   {/if}
 {/snippet}
 
-<!-- The changes, how to pay, and the button. -->
+<!-- The changes, what they cost, and the button. -->
 {#snippet checkout()}
   <div class="checkout">
     {#each changes as change (change.slot)}
@@ -461,48 +473,39 @@
         <span class="slot">{lookName(slotName[change.slot])}</span>
         <span class="grow crop">{item ? lookName(item.label) : plain[change.slot]}</span>
         <span class="muted">{!item ? t('Take off') : owns(item.id) ? (gift ? t('They have this') : t('Owned')) : shop?.free ? t('Free')
-          : format(payWith === 'orn' ? '{0} ORN' : '{0} Rays', priceOf(item.id))}</span>
+          : format('{0} Rays', priceOf(item.id))}</span>
       </div>
     {/each}
     {#each basket as id (id)}
       <div class="change">
-        <span class="slot">{lookName(slotName.send)}</span>
+        <span class="slot">{lookName(slotName[byId.get(id)?.slot ?? 'send'])}</span>
         <span class="grow crop">{itemName(id)}</span>
-        <span class="muted">{shop?.free ? t('Free') : format(payWith === 'orn' ? '{0} ORN' : '{0} Rays', priceOf(id))}</span>
+        <span class="muted">{shop?.free ? t('Free') : format('{0} Rays', priceOf(id))}</span>
       </div>
     {/each}
-    {#if !picked}
-      <p class="hint">{join(gift ? format('Pick something for {0}. It’s theirs to wear when they like.', gift.name)
-        : t('Pick items to try them on together. Nothing is bought until you say so.'), !!shop && !shop.free && t('Pay with Rays or ORN.'))}</p>
+    {#if !picked && !onStickers}
+      <p class="hint">{gift ? format('Pick something for {0}. It’s theirs to wear when they like.', gift.name)
+        : t('Pick items to try them on together. Nothing is bought until you say so.')}</p>
     {/if}
     {#if choosing && shop}
-      <div class="pay" role="radiogroup" aria-label={t('Pay with')}>
-        <button role="radio" aria-checked={payWith === 'rays'} onclick={() => method = 'rays'}>
-          <Ray size={18}/>
-          <span><b>{format('{0} Rays', numbers.format(cost))}</b><small class:off={blocked || !!short}>{blocked ? t('Can’t use Rays now')
-            : short ? format('{0} more needed', short) : format('{0} ready', numbers.format(shop.balance))}</small></span>
-        </button>
-        <button role="radio" aria-checked={payWith === 'orn'} onclick={() => method = 'orn'}>
-          <Mark size={18}/>
-          <span><b>{format('{0} ORN', numbers.format(cost))}</b><small class:off={!!ornOff}>{ornOff ? t('Not available')
-            : wallet?.name ? format('from {0}', wallet.name) : t('from this wallet')}</small></span>
-        </button>
+      <!-- The total on one hairline row, edge to edge: the Rays it takes, then the Rays you have for it. -->
+      <div class="total">
+        <Ray size={18}/>
+        <b>{format('{0} Rays', numbers.format(cost))}</b>
+        <small class:bad={blocked || !!short}>{raysNow}</small>
       </div>
     {/if}
-    {#if choosing && payWith === 'orn'}
-      {#if ornOff}<p class="hint" role="alert">{tr(ornOff)}</p>{/if}
+    {#if orphan}
+      <p class="hint" role="alert">{t('Adopt an Orien to use stickers: they’re of your own Orien.')}</p>
     {:else if blocked}
       <p class="hint" role="alert">{f.rays?.reason ? format('To shop: {0}.', tr(f.rays.reason)) : t('Your account can’t shop right now.')}</p>
     {:else if short && buying.length}
-      <p class="hint" role="alert">{join(format('You need {0} more ready Rays.', short),
-        !ornOff && t('Or pay with ORN.'))}</p>
+      <p class="hint" role="alert">{format('You need {0} more ready Rays.', short)}</p>
     {/if}
     {#if canAct}
       <button class="action primary" disabled={locked} onclick={confirm}>{label}</button>
     {/if}
-    {#if choosing && payWith === 'orn'}
-      {#if !ornOff}<small>{t('Plus the network fee. Rays you earn are the better deal.')}</small>{/if}
-    {:else if !gift && buying.length && !shop?.free && !short}
+    {#if !gift && buying.length && !shop?.free && !short && !blocked && !orphan}
       <small>{format('{0} Rays left after. Items are yours for good.', numbers.format((shop?.balance ?? 0) - cost))}</small>
     {/if}
   </div>
@@ -519,7 +522,7 @@
       <!-- Send effects are kept, not worn: no plain choice, and each is simply yours. -->
       {@const keep = kept(slot)}
       <h3 class="head" data-sticky-header={phoneLayout ? '' : undefined}>
-        <span>{lookName(keep ? SENDING : slotName[slot])}</span>
+        <span>{lookName(keep && slot === 'send' ? SENDING : slotName[slot])}</span>
         {#if !shop?.free}<small>{format('{0} owned', held.length)}</small>{/if}
       </h3>
       <div class="grid">
@@ -551,6 +554,13 @@
   {#if view === SENDING}
     <p class="note">{t('Bought once, yours to keep. Pick one when you send a message and it plays for everyone in the chat.')}</p>
   {/if}
+  {#if view !== OWNED && shop && !groups.length}
+    <!-- A Market older than this app doesn't sell this tab's items yet: say so, never a blank page. -->
+    <div class="empty" role="status">
+      <p>{t('Nothing here yet. These arrive with the next Orien Network update.')}</p>
+      {#if view !== 'All'}<button class="action tiny" onclick={() => go('All')}>{t('Browse the shop')}</button>{/if}
+    </div>
+  {/if}
   {#each view === OWNED ? [] : groups as group (group.slot + group.group)}
     <h3 class="head" data-sticky-header={phoneLayout ? '' : undefined}>
       <!-- Send effects name themselves: their group says it all. -->
@@ -558,11 +568,13 @@
         : (!kept(group.slot) && (view === 'All' || (tabs.find(t => t.label === view)?.slots.length ?? 0) > 1) ? lookName(slotName[group.slot]) + ' · ' : '') + lookName(group.group)}</span>
       <small>{shop?.free ? t('Free') : priced(group)}</small>
     </h3>
-    <div class="grid">
+    <!-- A sticker pack takes a whole row, its stickers side by side. -->
+    {@const whole = group.slot === 'stickers'}
+    <div class="grid" class:whole>
       {#each group.items as item (item.id)}
         <button class="cell" data-id={item.id} aria-pressed={pressed(item)} onclick={() => pick(item)}>
           <span class="sample">
-            {#if who}<Sample {item} name={who.name} picture={who.picture} load={f.picture} size={48} orien={sample(item.slot)}/>{/if}
+            {#if who}<Sample {item} name={who.name} picture={who.picture} load={f.picture} size={whole ? 52 : 48} orien={sample(item.slot)} all={whole}/>{/if}
           </span>
           <span class="label">{lookName(item.label)}</span>
           {#if item.dates}<span class="state">{dates(item)}</span>{:else if !group.group}<span class="state">{lookName(item.group)}</span>{/if}
@@ -592,14 +604,28 @@
     {/if}
     <span class="split" aria-hidden="true"></span>
     {#each sections.map(s => s.label) as label}
-      <button class="ui-chip" role="tab" aria-selected={view === label} onclick={() => choose(label)}>{lookName(label)}</button>
+      <button class="ui-chip" role="tab" aria-selected={view === label} use:seen={view === label} onclick={() => choose(label)}>{lookName(label)}</button>
     {/each}
   </div>
 {/snippet}
 
 {#if phoneLayout}
   <div class="shop pshop" bind:this={root}>
-    {#if onOrien}
+    {#if onStickers}
+      <!-- Pinned: a few of the pack's stickers, and whose they are. -->
+      {@const face = stickerFace ?? { seed: SAMPLE_ORIEN, stage: 'Regular', outfit: null }}
+      <div class="strip">
+        <div class="peek">{#each MOODS.slice(0, 3) as m (m)}<Sticker seed={face.seed} mood={m} stage={face.stage} outfit={face.outfit} size={50} label={mood(m)}/>{/each}</div>
+        <div class="who">
+          {#if packItem}<div class="nm"><span class="crop">{lookName(packItem.label)}</span></div>{/if}
+          <small class="hint">{stickerHint}</small>
+        </div>
+        <div class="acts">
+          <button class="icon" aria-label={t('Preview')} title={t('Preview')} onclick={() => sheet = true}><Maximize size={18}/></button>
+          {#if picked}<button class="link" onclick={() => { reset(); haptic('select'); }}>{t('Reset')}</button>{/if}
+        </div>
+      </div>
+    {:else if onOrien}
       <!-- Pinned: your Orien (or a sample one) in what's picked. -->
       <div class="strip">
         <div class="seat"><Orien seed={pet?.seed ?? SAMPLE_ORIEN} stage={pet?.stage ?? 'Regular'} outfit={outfitOf(look)} size={62}/></div>
@@ -654,15 +680,6 @@
           <div><strong>{t('Rays shop')}</strong><small>{f.shopIssue ? tr(f.shopIssue) : t('Loading…')}</small></div>
         {/if}
       </div>
-      {#if shop && !shop.free && wallet}
-        <div class="balance orn">
-          <Mark size={18}/>
-          <div>
-            <strong>{settings.hidden || !wallet.balance ? 'ORN' : ornText(wallet.balance) + ' ORN'}</strong>
-            <small>{t('1 ORN per Ray')}</small>
-          </div>
-        </div>
-      {/if}
       <div class="grow"></div>
       {#if !gift}
         <button class="icon gifting" aria-label={t('Gift to someone')} title={t('Gift to someone')} aria-pressed={asking} onclick={() => { asking = !asking; notFound = ''; }}><Gift size={20}/></button>
@@ -703,13 +720,13 @@
     {#if sheet && who}
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (The Done button closes it too.) -->
       <div class="veil" onclick={() => sheet = false}></div>
-      <div class="sheet" role="dialog" aria-modal="true" aria-label={gift ? format('On {0}', gift.name) : t('Trying on')}>
+      <div class="sheet" role="dialog" aria-modal="true" aria-label={heading}>
         <div class="grab" aria-hidden="true"></div>
         <div class="title">
-          <h3>{gift ? format('On {0}', gift.name) : t('Trying on')}</h3>
+          <h3>{heading}</h3>
           <div class="grow"></div>
           {#if picked}<button class="link" onclick={reset}>{t('Reset')}</button>{/if}
-          {#if !gift && Object.values(base ?? {}).some(Boolean)}
+          {#if !gift && !onStickers && Object.values(base ?? {}).some(Boolean)}
             <button class="link" onclick={() => trying = Object.fromEntries(kinds.filter(slot => !kept(slot)).map(slot => [slot, null]))}>{t('Take all off')}</button>
           {/if}
           <button class="link done" onclick={() => sheet = false}>{t('Done')}</button>
@@ -737,16 +754,6 @@
           <div><strong>{t('Rays shop')}</strong><small>{f.shopIssue ? tr(f.shopIssue) : t('Loading…')}</small></div>
         {/if}
       </div>
-      {#if shop && !shop.free && wallet}
-        <!-- The same items for ORN, one per Ray, from the wallet open now. -->
-        <div class="balance orn">
-          <Mark size={22}/>
-          <div>
-            <strong>{settings.hidden || !wallet.balance ? 'ORN' : ornText(wallet.balance) + ' ORN'}</strong>
-            <small>{wallet.name ? format('in {0} · 1 ORN per Ray', wallet.name) : t('in this wallet · 1 ORN per Ray')}</small>
-          </div>
-        </div>
-      {/if}
       <div class="grow"></div>
       {#if gift}
         <div class="for">
@@ -775,10 +782,10 @@
   <aside bind:this={side}>
     {#if who}
       <div class="title">
-        <h3>{gift ? format('On {0}', gift.name) : t('Trying on')}</h3>
+        <h3>{heading}</h3>
         <div class="grow"></div>
         {#if picked}<button class="link" onclick={reset}>{t('Reset')}</button>{/if}
-        {#if !gift && Object.values(base ?? {}).some(Boolean)}
+        {#if !gift && !onStickers && Object.values(base ?? {}).some(Boolean)}
           <button class="link" onclick={() => trying = Object.fromEntries(kinds.filter(slot => !kept(slot)).map(slot => [slot, null]))}>{t('Take all off')}</button>
         {/if}
       </div>
@@ -787,11 +794,6 @@
     {/if}
   </aside>
 </div>
-{/if}
-
-{#if paying}
-  {@const plan = paying}
-  <ShopPay items={plan.items} gift={plan.gift} close={() => { if (paying === plan) paying = undefined; }} done={order => paidInOrn(order, plan)}/>
 {/if}
 
 <style>
@@ -813,9 +815,6 @@
   .balance { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .balance strong { display: block; font-size: 21px; font-weight: 600; letter-spacing: -.035em; }
   .balance small { display: block; margin-top: 1px; }
-  /* A hairline from the band's top to its bottom between the two balances. */
-  .balance.orn { align-self: stretch; margin-block: -14px; padding: 14px 4px 14px 20px; border-left: 1px solid var(--divider); }
-  .balance.orn strong { font-size: 17px; }
   .for, .ask { display: flex; align-items: center; gap: 8px; font-size: 13px; }
   .for > span { color: var(--dim); }
   .ask .field { width: 160px; padding: 5px 9px; }
@@ -834,18 +833,32 @@
   .tabs small, .ptabs small { font-size: 11.5px; color: var(--quiet); font-variant-numeric: tabular-nums; }
   .split { flex: none; width: 1px; margin-block: 12px; background: var(--divider); }
   .note, .empty { margin: 0; padding-block: 16px; font-size: 12.5px; color: var(--dim); line-height: 1.45; }
-  .note { margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); border-bottom: 1px solid var(--divider); }
-  .empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding-block: 28px; }
+  /* Flat, under a hairline that runs edge to edge (and never the 1.x phone page's rounded .note card). */
+  .note { margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); border: 0; border-bottom: 1px solid var(--divider); border-radius: 0; background: none; }
+  .empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding-block: 28px; padding-inline: 0; text-align: left; }
   .empty p { margin: 0; max-width: 420px; }
   .head { display: flex; align-items: baseline; justify-content: space-between; padding-block: 20px 9px; font-size: 12px; font-weight: 560;
     color: var(--quiet); border-bottom: 1px solid var(--divider); text-transform: none; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); padding-inline: 0; overflow: hidden; }
+  .grid.whole { grid-template-columns: minmax(0, 1fr); }
+  .whole .sample { height: 76px; overflow: hidden; }
+  /* A sticker pack: its eight stickers four by two, ruled edge to edge like the shop's grid. */
+  .pack { display: flex; flex-direction: column; gap: 14px; padding-block: 0 16px !important; }
+  .stickers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin-inline: calc(var(--gutter) * -1);
+    background: var(--divider); border-bottom: 1px solid var(--divider); }
+  .sticker-cell { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; padding: 10px 2px 8px; background: var(--panel); }
+  .sticker-cell small { font-size: 11px; color: var(--dim); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pack .hint.have { color: var(--accent); }
+  .peek { flex: none; display: flex; align-items: center; padding: 2px 0; }
+  .peek :global(.sticker + .sticker) { margin-left: -16px; }
   /* Shared hairlines like a table: each cell draws its right and bottom rule. */
   .cell { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; text-align: left;
     padding: 14px 12px 13px var(--gutter); border-right: 1px solid var(--divider); border-bottom: 1px solid var(--divider); margin: 0 -1px -1px 0; }
   .cell:hover { background: color-mix(in oklab, var(--surface) 55%, transparent); }
   .cell[aria-pressed=true] { background: color-mix(in oklab, var(--accent) 7%, transparent); box-shadow: inset 0 -2px 0 var(--accent); }
   .sample { height: 64px; width: 100%; display: flex; align-items: center; margin-bottom: 4px; min-width: 0; }
+  /* Frames with ears, hats and wings reach above the face: give them headroom. */
+  .sample:has(:global(.look-frame)) { height: 82px; align-items: flex-end; padding-bottom: 6px; }
   .label { font-size: 13px; font-weight: 550; color: var(--ink); }
   .state { font-size: 11.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
   .state.ui-chip { min-height: 21px; padding: 2px 7px; }
@@ -865,6 +878,8 @@
   /* The skin being tried on wins over the plain bubble, as it does in chats. */
   .bubble:global(.look-bubble) { background: var(--skin); box-shadow: var(--skin-edge, none); }
   .mini { position: relative; isolation: isolate; padding-top: 0 !important; }
+  /* Over the profile effect, which sits on the banner behind them. */
+  .mini .face, .mini h2, .mini small { position: relative; }
   /* What the message was sent with, quiet under it as in a chat. */
   .sent { display: flex; align-items: center; gap: 4px; margin: 5px 0 0 3px; font-size: 11px; color: var(--dim); }
   .sent:hover { color: var(--ink); }
@@ -893,18 +908,14 @@
   .slot { width: 78px; flex: none; color: var(--dim); font-size: 12px; }
   .hint { margin: 0; font-size: 12.5px; color: var(--dim); line-height: 1.45; }
   .checkout .primary { margin-top: 4px; min-height: 38px; }
-  /* Pay with: two halves split by a hairline, the chosen one underlined like a tab. */
-  .pay { display: grid; grid-template-columns: 1fr 1fr; margin: 6px calc(var(--gutter) * -1) 0; border-block: 1px solid var(--divider); }
-  .pay button { display: flex; align-items: center; gap: 10px; padding: 11px var(--gutter); text-align: left; color: var(--quiet);
-    box-shadow: inset 0 -2px 0 transparent; min-width: 0; }
-  .pay button + button { border-left: 1px solid var(--divider); }
-  .pay button:hover { background: color-mix(in oklab, var(--surface) 55%, transparent); }
-  .pay button[aria-checked=true] { color: var(--ink); background: color-mix(in oklab, var(--accent) 7%, transparent); box-shadow: inset 0 -2px 0 var(--accent); }
-  .pay span { display: grid; min-width: 0; }
-  .pay b { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .pay small { font-size: 11.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pay small.off { color: var(--quiet); opacity: .75; }
-  .checkout small { text-align: center; }
+  /* The total: a hairline above and below, edge to edge; the Rays you have sit at its far end. */
+  .total { display: flex; align-items: center; gap: 10px; margin: 6px calc(var(--gutter) * -1) 0; padding: 12px var(--gutter);
+    border-block: 1px solid var(--divider); background: radial-gradient(ellipse 60% 170% at 0 0, #ffbd5010, transparent); }
+  .total b { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+  .total small { flex: none; max-width: 55%; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .total small.bad { color: var(--danger, var(--bad, #e5675d)); }
+  .checkout > small { text-align: center; }
   /* The purchase moment: a ring of Rays bursting from the preview. */
   .burst { position: absolute; left: 50%; top: 40%; pointer-events: none; }
   .burst i { position: absolute; left: -7px; top: -7px; animation: burst 1.1s cubic-bezier(.2,.7,.3,1) forwards; }
@@ -926,7 +937,8 @@
      nothing is boxed. */
   .pshop { position: relative; display: flex; flex-direction: column; overflow: hidden; --gutter: 16px; --pad: 16px; background: var(--background); }
   .pshop .strip, .pshop .bal, .pshop .forrow, .pshop .askrow, .pshop .notice, .pshop .ptabs, .pshop .bar { padding-inline: var(--gutter); }
-  .strip { flex: none; display: flex; align-items: center; gap: 12px; padding-block: 10px; background: var(--panel); border-bottom: 1px solid var(--divider); }
+  /* One height for every preview (you, your Orien, stickers, skins), so the tabs never jump. */
+  .strip { flex: none; display: flex; align-items: center; gap: 12px; height: 89px; padding-block: 10px; background: var(--panel); border-bottom: 1px solid var(--divider); }
   .seat { flex: none; line-height: 0; padding: 4px; }
   /* Skins: the wheel and the envelope share the strip, a hairline between them. */
   .skins { flex: 1; min-width: 0; display: flex; align-items: stretch; align-self: stretch; margin-block: -10px; margin-left: calc(var(--gutter) * -1); }
@@ -941,15 +953,18 @@
   .strip .bubble { max-width: 100%; padding: 7px 12px; font-size: 13px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .strip .bubble:not(:global(.look-bubble)) { background: var(--selected); }
   .acts { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 0; }
-  .acts .link { min-height: 32px; padding-inline: 4px; font-size: 13px; }
+  /* Text buttons on a phone (Reset, Take all off, Done): plain words with room around them, never
+     the 1.x page's squeezed .link pill. */
+  .pshop .link { height: auto; min-height: 40px; padding: 0 10px; border: 0; border-radius: 10px; background: none;
+    color: var(--ink); font-size: 14px; font-weight: 500; white-space: nowrap; }
+  .pshop .acts .link { min-height: 36px; margin-right: -10px; color: var(--accent); font-weight: 600; }
+  /* Small bordered buttons (Next, Browse the shop, Try again): one size, real padding. */
+  .pshop .action:not(.primary) { min-height: 38px; padding: 0 16px; border-radius: 10px; font-size: 13.5px; font-weight: 550; white-space: nowrap; }
   .bal { flex: none; display: flex; align-items: center; gap: 0; padding-block: 8px; border-bottom: 1px solid var(--divider); }
-  .bal .balance { gap: 9px; }
+  .bal .balance { flex: 1 1 auto; min-width: 0; gap: 9px; }
   .bal .balance strong { font-size: 16px; }
   .bal .balance > div { min-width: 0; }
   .bal .balance small { font-size: 11.5px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .bal .balance:not(.orn) { flex: 1 1 auto; min-width: 0; }
-  .bal .balance.orn { flex: none; margin: 0 0 0 12px; padding: 2px 0 2px 12px; align-self: center; }
-  .bal .balance.orn strong { font-size: 14.5px; white-space: nowrap; }
   .bal .grow { flex: none; width: 4px; }
   .gifting { color: var(--ink); min-width: 44px; min-height: 44px; margin-right: -10px; }
   .gifting[aria-pressed=true] { color: var(--accent); }
@@ -962,8 +977,11 @@
   .askrow .matches { top: 100%; left: 0; right: 0; width: auto; border-radius: 0; border-inline: 0; box-shadow: 0 10px 20px #0004; }
   .askrow .match { min-height: 48px; padding-inline: var(--gutter); font-size: 14px; }
   .pshop .notice { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding-block: 12px; font-size: 13px; color: var(--dim); border-bottom: 1px solid var(--divider); }
-  .ptabs { flex: none; gap: 20px; border-bottom: 1px solid var(--stroke); overflow-x: auto; scrollbar-width: none; background: var(--background); }
-  .ptabs button { min-height: 44px; padding: 0 2px; font-size: 14px; }
+  /* One compact row of chips that scrolls sideways, starting and ending on the gutter. */
+  .ptabs { flex: none; gap: 6px; padding-block: 8px; border-bottom: 1px solid var(--stroke); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; background: var(--background); }
+  .ptabs::after { width: calc(var(--gutter) - 6px); }
+  .ptabs button.ui-chip { min-height: 34px; min-width: 0; padding: 0 13px; border-radius: 999px; font-size: 13.5px; line-height: 1; white-space: nowrap; }
+  .ptabs .split { margin-block: 8px; margin-inline: 4px; }
   /* Wallet 1.x also styles any phone .scroll (side margins, its own padding, a rounded mask),
      so the shop's holder says so again with more weight. */
   .pshop .scroll { margin: 0; border-radius: 0; -webkit-mask: none; mask: none; padding: 0 var(--gutter) 24px; }
@@ -971,8 +989,13 @@
   /* A section's name stays under the tabs while its items scroll. */
   .scroll .head { padding-block: 14px 8px; }
   .pshop .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pshop .grid.whole { grid-template-columns: minmax(0, 1fr); }
+  /* All eight stickers in two rows of four: none cut off at the screen's edge. */
+  .pshop .whole .cell .sample { height: auto; padding-block: 2px 6px; }
+  .pshop .whole .cell .sample :global(.row) { display: grid; grid-template-columns: repeat(4, max-content); justify-content: space-between; row-gap: 8px; width: 100%; }
   .pshop .cell { min-height: 124px; padding: 12px 8px 11px var(--gutter); }
   .pshop .cell .sample { height: 58px; }
+  .pshop .cell .sample:has(:global(.look-frame)) { height: 76px; padding-bottom: 4px; }
   .pshop .cell .label { line-height: 1.25; }
   .pshop .cell:active { background: color-mix(in oklab, var(--accent) 10%, transparent); }
   .pshop .cell[aria-pressed=true] .label::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: 1px; }
@@ -981,7 +1004,7 @@
   .sum .top { display: flex; align-items: center; gap: 4px; max-width: 100%; font-size: 14px; }
   .sum b { font-weight: 600; }
   .sum small { max-width: 100%; font-size: 11.5px; color: var(--dim); }
-  .sum small.bad { color: var(--bad); }
+  .sum small.bad { color: var(--danger, var(--bad, #e5675d)); }
   .bar .primary { flex: 1; min-width: 0; min-height: 48px; padding-inline: 8px; font-size: 14.5px; line-height: 1.15; background: var(--accent); color: var(--background); border-color: transparent; }
   .veil { position: absolute; inset: 0; z-index: 20; background: #0007; animation: fade .2s ease-out; }
   .sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 21; max-height: 90%; display: flex; flex-direction: column; background: var(--panel);
@@ -989,12 +1012,12 @@
   .grab { flex: none; width: 36px; height: 5px; margin: 8px auto 0; border-radius: 3px; background: var(--divider); }
   .sheet .title { flex: none; padding-block: 8px 4px; border-bottom: 1px solid var(--divider); gap: 4px; margin-inline: 0; padding-inline: var(--gutter); }
   .sheet .title h3 { font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
-  .sheet .title .link { min-height: 44px; padding-inline: 8px; font-size: 14px; }
-  .sheet .title .link.done { font-weight: 600; color: var(--accent); margin-right: -8px; }
+  .sheet .title .link { min-height: 44px; padding-inline: 10px; font-size: 14px; }
+  .sheet .title .link.done { font-weight: 600; color: var(--accent); margin-right: -10px; }
   .sbody { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(16px + var(--shop-safe, 0px)); }
   .sbody .checkout { padding-inline: var(--gutter); margin-inline: 0; }
   .sbody .primary { min-height: 48px; background: var(--accent); color: var(--background); border-color: transparent; }
-  .sbody .pay { margin-inline: calc(var(--gutter) * -1); }
+  .sbody .total { margin-inline: calc(var(--gutter) * -1); }
   .sbody .stage section, .sbody .stage { margin-inline: 0; }
   .sbody .stage section { padding-inline: var(--gutter); }
   .sbody .cover { margin-inline: calc(var(--gutter) * -1); }

@@ -3,6 +3,7 @@ import { landmark } from './landmarks.ts';
 import { sites, type Project } from './world.ts';
 import { cottage } from './cottage.ts';
 import { environment } from './environment.ts';
+import { skyAt, type Sky } from './sky.ts';
 import {
   border,
   followFrame,
@@ -96,6 +97,25 @@ export function scene(
   }
   period = periodAt(world.time / 1000);
   weather?.(period);
+  // Remember each turn's weather so a change can finish easing in after the
+  // server's schedule has moved on. Offline, every turn can be worked out.
+  const skies = new Map<number, Period['weather']>(),
+    announced = new Set<number>();
+  function weatherOf(turn: number) {
+    const known = schedule?.find((s) => s.turn === turn)?.weather ?? (period?.turn === turn ? period.weather : undefined);
+    if (known) skies.set(turn, known);
+    if (skies.size > 16) skies.delete(skies.keys().next().value!);
+    return skies.get(turn) ?? (schedule ? undefined : localPeriod(turn, world.residents).weather);
+  }
+  function skyNow(time: number): Sky {
+    const turn = floor(time / turnSeconds);
+    if (time - turn * turnSeconds > turnSeconds / 2 && weatherOf(turn + 1)) announced.add(turn + 1);
+    if (announced.size > 16) announced.delete(announced.values().next().value!);
+    return skyAt(time, weatherOf, (t) => !schedule || announced.has(t));
+  }
+  // Integrate windmill speed so a rising wind never jumps the sails.
+  let sails = 0,
+    sailsAt: number | undefined;
   let village = world.village;
   let terrainTurn = period.turn;
   const terrain = (at = period) => {
@@ -177,7 +197,11 @@ export function scene(
       weather?.(period);
     }
     const dusk = 1 - daylight(time);
-    const wind = period.weather === 'wind' || period.weather === 'storm';
+    const sky = skyNow(time);
+    const wind = sky.wind;
+    const step = sailsAt === undefined ? 0 : time - sailsAt;
+    sails = (sails + (step > 0 && step < 1 ? step : 0) * (0.62 + 0.68 * wind)) % (2 * PI);
+    sailsAt = time;
     people = sample(time, period);
     zoom = limit(camera.z * limit(vw / 960, 0.69, 1.25), max(vw / W, vh / H, 0.65), 7);
     const followed = focus && people.find((p) => p.resident.plot === focus?.plot);
@@ -277,7 +301,7 @@ export function scene(
         for (let i = 0; i < 4; i++) {
           let v = (time * 7 + i * 7) % 28;
           disk(
-            x + v * (wind ? 1.25 : 0.45) + 2 * sin(v * 0.3 + x),
+            x + v * (0.45 + 0.8 * wind) + 2 * sin(v * 0.3 + x),
             y - v,
             2 + floor(v / 8),
             2 + floor(v / 11),
@@ -287,7 +311,7 @@ export function scene(
     for (let [x, y] of mills)
       if (inside(x, y)) {
         for (let k = 0; k < 4; k++) {
-          let a = time * (wind ? 1.3 : 0.62) + (k * PI) / 2,
+          let a = sails + (k * PI) / 2,
             c = cos(a),
             s = sin(a);
           line(x, y, x + 28 * c, y + 28 * s, bark, 2);
@@ -300,7 +324,7 @@ export function scene(
         disk(x, y, 4, 4, bark);
         disk(x, y, 2, 2, lite);
       }
-    nature.ground(period, time, people, village);
+    nature.ground(period, sky, time, people, village);
     for (const item of village?.projects.items ?? []) {
       const site = sites[item.kind];
       if (site && inside(site.x, site.y, 74)) landmark(pen, item, time);
@@ -340,11 +364,14 @@ export function scene(
             period.season === 'autumn' ? '#f99346' : period.season === 'winter' ? '#fff' : '#ffbfc0',
           );
         }
-    for (let i = 0; i < 22; i++) {
+    // Cloud shadows thicken and multiply one by one as the sky clouds over.
+    for (let i = 0; i < 38; i++) {
+      const shade = i < 22 ? 1 : limit(sky.cloud * 16 - (i - 22), 0, 1);
+      if (shade <= 0) continue;
       let u = 120 + ((i * 483 + time * 6) % (W + 320)) - 260,
         v = ((i * 117 + time * 1.1) % (H + 180)) - 90;
       if (!inside(u, v, 150)) continue;
-      g.globalAlpha = 0.065;
+      g.globalAlpha = (0.065 + 0.06 * sky.cloud) * shade;
       disk(u, v, 58, 26, '#354063');
       disk(u - 44, v + 8, 40, 20, '#354063');
       disk(u + 46, v + 6, 42, 19, '#354063');
@@ -390,7 +417,7 @@ export function scene(
         }
       }
     }
-    nature.air(period, time, originX, originY, w, h);
+    nature.air(period, sky, time, originX, originY, w, h);
     if (!photo && followed?.indoors && focus && !focus.home) {
       // Keep their identity visible when the door closes, even at a friend's home.
       const coat = coats.get(focus.plot);
@@ -414,6 +441,7 @@ export function scene(
         ratio,
         village?.homes[followed.resident.plot]?.collection,
         touch && !photo,
+        sky,
       );
       return;
     }

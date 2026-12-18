@@ -92,7 +92,7 @@
           {@const unread = label === 'Messages' && messagesUnread}
           <div class:quick={label === 'Mining' && !!quick}>
             <button class="link" class:current class:unread class:mining={label === 'Mining' && !!miner?.active && !settings.hidden} aria-current={current ? 'page' : undefined}
-              aria-label={unread ? caption + ' · ' + t('Unread') : slim ? caption : undefined} disabled={future}
+              aria-label={unread ? caption + ' · ' + t('Unread') : slim ? (label === 'Exchange' ? caption + ' · ORN/SOL' : caption) : undefined} disabled={future}
               title={slim ? caption : future ? t('Not available') : undefined}
               onclick={() => { if (label === 'Wallet') reset(); else if (!future) open(label); }}>
               <Icon size={slim ? 18 : 16}/>
@@ -101,6 +101,8 @@
                 {#if label === 'Mining' && rate && !settings.hidden}
                   <small title={rate}>{rate}</small>
                 {/if}
+                <!-- The only pair the exchange trades: ORN, paid for in SOL (never USDT or USDC). -->
+                {#if label === 'Exchange'}<em class="pair">ORN/<b>SOL</b></em>{/if}
               {/if}
             </button>
             {#if label === 'Mining' && quick && miner}
@@ -154,6 +156,9 @@
   button:enabled:hover { background: var(--surface); }
   .current, .current:hover:enabled { background: var(--selected); }
   .current, .current span { color: var(--active-ink, var(--ink)); font-weight: 530; }
+  .pair { flex: none; padding: 1px 7px; border: 1px solid var(--stroke); border-radius: 999px;
+    font-size: 10.5px; font-style: normal; font-weight: 500; line-height: 16px; letter-spacing: .02em; color: var(--quiet); }
+  .pair b { font-weight: 600; color: var(--ink); }
   .quick { display: flex; align-items: center; padding-right: 9px; }
   .quick .link { flex: 1; min-width: 0; margin-right: 2px; gap: 7px; }
   .mining :global(svg) { color: var(--good); }

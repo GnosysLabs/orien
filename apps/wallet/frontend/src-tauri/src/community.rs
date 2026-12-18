@@ -130,6 +130,10 @@ pub enum Request {
         before: Option<Id>,
         tag: Option<String>,
         about: Option<String>,
+        /// For you: when its ranking was taken, in Unix seconds.
+        at: Option<u64>,
+        /// For you: how many of its rows are already loaded.
+        skip: Option<u32>,
     },
     Thread {
         id: Id,
@@ -165,18 +169,6 @@ pub enum Request {
     Buy {
         item: String,
         to: Option<Id>,
-    },
-    /// Paying in ORN: an order naming the payment about to be made, by the
-    /// paying wallet and the number that payment will have.
-    ShopOrder {
-        items: Vec<String>,
-        to: Option<Id>,
-        from: String,
-        seq: u64,
-    },
-    /// After paying: has the network shown the payment yet?
-    ShopPaid {
-        id: Id,
     },
     /// Spotlighting one of your posts on top of People: the price, the
     /// spots open and yours, then paying Rays for 1 to 3 hours.
@@ -217,6 +209,9 @@ pub enum Request {
     React {
         id: Id,
         emoji: String,
+        /// A super reaction: costs Rays and plays a burst for everyone.
+        #[serde(default, rename = "super")]
+        boost: bool,
     },
     Repost {
         id: Id,
@@ -311,13 +306,27 @@ fn feed_path(
     before: Option<Id>,
     tag: Option<String>,
     about: Option<String>,
+    at: Option<u64>,
+    skip: Option<u32>,
 ) -> Result<String> {
-    if !matches!(only, "people" | "network" | "following") {
+    if !matches!(only, "foryou" | "people" | "network" | "following") {
         return Err("invalid");
     }
     let mut path = format!("community/feed?only={only}&kinds=swap,supply,validator,repost");
     if let Some(id) = before {
         path.push_str(&format!("&before={id}"));
+    }
+    if let Some(at) = at {
+        if at == 0 || at > 1 << 40 {
+            return Err("invalid");
+        }
+        path.push_str(&format!("&at={at}"));
+    }
+    if let Some(skip) = skip {
+        if skip > 100_000 {
+            return Err("invalid");
+        }
+        path.push_str(&format!("&skip={skip}"));
     }
     if let Some(tag) = tag {
         if tag.is_empty()
@@ -525,7 +534,9 @@ impl Request {
                 before,
                 tag,
                 about,
-            } => return network.get(&feed_path(&only, before, tag, about)?),
+                at,
+                skip,
+            } => return network.get(&feed_path(&only, before, tag, about, at, skip)?),
             Thread { id } => return network.get(&format!("community/posts/{id}")),
             Tags {} => return network.get("community/tags"),
             Suggested {} => return network.get("community/suggested"),
@@ -586,23 +597,6 @@ impl Request {
             Buy { item, to } if shop_item(&item) => {
                 ("POST", "me/shop/buy".into(), json!({"item":item,"to":to}))
             }
-            ShopOrder {
-                items,
-                to,
-                from,
-                seq,
-            } if (1..=20).contains(&items.len())
-                && items.iter().all(|item| shop_item(item))
-                && from.len() == 64
-                && from.bytes().all(|b| b.is_ascii_hexdigit()) =>
-            {
-                (
-                    "POST",
-                    "me/shop/orn".into(),
-                    json!({"items":items,"to":to,"from":from,"seq":seq}),
-                )
-            }
-            ShopPaid { id } => ("POST", format!("me/shop/orn/{id}"), json!({})),
             // Only the post and how long: the Market prices it and checks the post is yours.
             SpotlightBuy { post, hours } if (1..=3).contains(&hours) => {
                 ("POST", "me/spotlight".into(), json!({"post":post,"hours":hours}))
@@ -671,11 +665,19 @@ impl Request {
                 format!("community/posts/{id}/vote"),
                 json!({"option":option}),
             ),
-            React { id, emoji } if !emoji.is_empty() && emoji.len() <= 64 && !emoji.is_ascii() => (
-                "POST",
-                format!("community/posts/{id}/react"),
-                json!({"emoji":emoji}),
-            ),
+            React { id, emoji, boost }
+                if !emoji.is_empty() && emoji.len() <= 64 && !emoji.is_ascii() =>
+            {
+                (
+                    "POST",
+                    format!("community/posts/{id}/react"),
+                    if boost {
+                        json!({"emoji":emoji,"super":true})
+                    } else {
+                        json!({"emoji":emoji})
+                    },
+                )
+            }
             Repost { id } => ("POST", format!("community/posts/{id}/repost"), json!({})),
             Share { id, body } => {
                 if !body.is_empty() {
@@ -779,28 +781,32 @@ mod tests {
                 "people",
                 Id::new(123),
                 Some("new_tag".into()),
-                Some("alice".into())
+                Some("alice".into()),
+                None,
+                None
             )
             .unwrap(),
             "community/feed?only=people&kinds=swap,supply,validator,repost&before=123&tag=new_tag&about=alice"
         );
-        assert!(feed_path("people", None, Some("x&only=network".into()), None).is_err());
-        assert!(feed_path("network", None, None, Some("../me".into())).is_err());
+        assert_eq!(
+            feed_path("foryou", None, None, None, Some(1_700_000_000), Some(20)).unwrap(),
+            "community/feed?only=foryou&kinds=swap,supply,validator,repost&at=1700000000&skip=20"
+        );
+        assert!(feed_path("people", None, Some("x&only=network".into()), None, None, None).is_err());
+        assert!(feed_path("network", None, None, Some("../me".into()), None, None).is_err());
+        assert!(feed_path("forme", None, None, None, None, None).is_err());
+        assert!(
+            serde_json::from_value::<Request>(json!({"kind":"feed","only":"foryou","skip":"1&x=2"}))
+                .is_err()
+        );
         assert!(serde_json::from_value::<Request>(json!({"kind":"delete","id":0})).is_err());
         assert!(
             serde_json::from_value::<Request>(json!({"kind":"feed","only":"people","path":"me"}))
                 .is_err()
         );
         assert!(shop_item("frame-eclipse") && !shop_item("../me") && !shop_item(""));
-        assert!(
-            serde_json::from_value::<Request>(json!({"kind":"shop_paid","id":"../me"})).is_err()
-        );
-        assert!(
-            serde_json::from_value::<Request>(
-                json!({"kind":"shop_order","items":["frame-eclipse"],"from":"ab","seq":1,"extra":1})
-            )
-            .is_err()
-        );
+        // The shop is paid in Rays only: there is no ORN order to make.
+        assert!(serde_json::from_value::<Request>(json!({"kind":"shop_paid","id":1})).is_err());
         assert!(serde_json::from_value::<Request>(json!({"kind":"gift_for","id":0})).is_err());
         assert!(
             serde_json::from_value::<Request>(json!({"kind":"gift_for","id":"../me"})).is_err()

@@ -543,6 +543,8 @@
   "Pending": "In behandeling",
   "Pending in your Bitcoin wallet until Bitcoin confirms it, usually within the hour": "In behandeling in je Bitcoin-wallet totdat Bitcoin dit bevestigt, meestal binnen een uur",
   "People": "Mensen",
+  "Latest": "Nieuwste",
+  "For you": "Voor jou",
   "People you block can't message you, and you don't see each other's profiles, posts or listings. Unblock someone to see them again.": "Mensen die je blokkeert kunnen je geen berichten sturen en jullie zien elkaars profielen, berichten en advertenties niet. Deblokkeer iemand om elkaar weer te zien.",
   "People you've talked with": "Mensen met wie je hebt gesproken",
   "Philippine peso": "Filipijnse peso",
@@ -1163,6 +1165,10 @@
   "The payment didn't reach Solana in time. Nothing was paid.": "De betaling heeft Solana niet op tijd bereikt. Er is niets betaald.",
   "Not enough SOL to swap and pay Solana's fees.": "Niet genoeg SOL om om te wisselen en de Solana-kosten te betalen.",
   "No USDC to swap.": "Geen USDC om om te wisselen.",
+  "No USDT to swap.": "Geen USDT om om te wisselen.",
+  "Jupiter can't pay Solana's fee for this swap. Add about 0.004 SOL to this wallet, or swap a larger amount.": "Jupiter kan de Solana-kosten voor deze swap niet betalen. Zet ongeveer 0.004 SOL in deze wallet, of swap een groter bedrag.",
+  "This wallet doesn't hold enough USDT for this swap.": "Deze wallet heeft niet genoeg USDT voor deze ruil.",
+  "This wallet doesn't hold enough USDC for this swap.": "Deze wallet heeft niet genoeg USDC voor deze ruil.",
   "Update Orien Wallet to Add": "Werk Orien Wallet bij om toe te voegen",
   "Update Orien Wallet to Open": "Werk Orien Wallet bij om te openen",
   "This app needs a newer Orien Wallet. Update Orien Wallet to open it.": "Deze app heeft een nieuwere Orien Wallet nodig. Werk Orien Wallet bij om hem te openen.",
@@ -2315,7 +2321,7 @@
       "Verstuur {0} vanuit je SOL-wallet"
     ],
     [
-      "^Swap ([\\d.,]+ (?:SOL|USDC))$",
+      "^Swap ([\\d.,]+ (?:SOL|USDC|USDT))$",
       "{0} ruilen"
     ],
     [
@@ -2531,7 +2537,7 @@
       "Plus {0} SOL om de USDC-rekening van de ontvanger te openen."
     ],
     [
-      "^You can swap up to ([\\d.]+) (SOL|USDC)\\.$",
+      "^You can swap up to ([\\d.]+) (SOL|USDC|USDT)\\.$",
       "Je kunt tot {0} {1} omwisselen."
     ],
     [
@@ -2891,6 +2897,30 @@
       "Mislukte verbindingen in {0} van {1} minerrapporten dit uur"
     ],
     [
+      "^You need (\\d+) more settled Rays for this\\.$",
+      "Je hebt hiervoor nog {0} beschikbare Rays nodig."
+    ],
+    [
+      "^You can't super react right now: (.+)\\.$",
+      "Je kunt nu geen superreactie geven: {0}."
+    ],
+    [
+      "^super reacted (.+) to your post$",
+      "gaf een superreactie {0} op je bericht"
+    ],
+    [
+      "^super reacted (.+) to your reply$",
+      "gaf een superreactie {0} op je antwoord"
+    ],
+    [
+      "^super reacted (.+) to the network's post about you$",
+      "gaf een superreactie {0} op het bericht van het netwerk over jou"
+    ],
+    [
+      "^super reacted (.+) to your message in the Orien group chat$",
+      "gaf een superreactie {0} op je bericht in de Orien-groepschat"
+    ],
+    [
       "^Sent with (.+)$",
       "Verstuurd met {0}",
       "^Spotlight · (\\d+) min left$",
@@ -2909,8 +2939,8 @@
       "{0} uur"
     ],
     [
-      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
-      "Het staat voor iedereen bovenaan bij Mensen. {0} tegelijk in heel Orien."
+      "^It stays on top of Latest for everyone\\. (\\d+) at a time across Orien\\.$",
+      "Het staat voor iedereen bovenaan bij Nieuwste. {0} tegelijk in heel Orien."
     ],
     [
       "^(\\d+) of (\\d+) spots open$",
@@ -3222,15 +3252,15 @@
       "note": "Namen werken voor iedereen die een Solana-adres aan zijn profiel heeft gekoppeld."
     },
     "sol-swap": {
-      "title": "SOL en USDC ruilen",
+      "title": "SOL, USDC en USDT ruilen",
       "steps": [
-        "Klik op Start op <b>SOL</b> boven je saldo en daarna op <b>SOL</b> of <b>USDC</b> naast het saldo.",
-        "Klik op de ruilknop (twee pijlen) naast <b>Solana-tegoeden</b>.",
-        "Typ hoeveel je wilt betalen. Klik op de munten naast het bedrag om de andere kant op te ruilen.",
-        "Klik op <b>Ruil controleren</b> en controleer wat je ontvangt.",
-        "Klik op de knop <b>Ruilen</b> om te bevestigen."
+        "Tik op Start op <b>SOL</b> boven je saldo en daarna op <b>SOL</b> of <b>USDC</b> naast het saldo.",
+        "Tik op <b>Ruilen</b> onder de munten.",
+        "Kies <b>USDC</b> of <b>USDT</b> en typ hoeveel je wilt betalen. Tik op de munten naast het bedrag om de andere kant op te ruilen.",
+        "Tik op <b>Ruil controleren</b> en controleer wat je ontvangt en wat de kosten zijn.",
+        "Tik op de knop <b>Ruilen</b> om te bevestigen."
       ],
-      "note": "Ruiltransacties lopen via Jupiter, op Solana. De wallet controleert elke ruil voordat hij tekent, en die is binnen enkele seconden rond."
+      "note": "Ruiltransacties lopen via Jupiter, op Solana. Heeft de wallet geen SOL voor de Solana-kosten, dan betaalt Jupiter die bij ruilen die het accepteert, voor een kleine vergoeding die je ziet voordat je bevestigt. Zet anders ongeveer 0.004 SOL in de wallet. De wallet controleert elke ruil voordat hij tekent, en die is binnen enkele seconden rond."
     },
     "buy-order": {
       "title": "ORN kopen tegen je eigen prijs",
@@ -3407,6 +3437,7 @@
   "already locked by the buyer, so usually within a minute. You need the ORN plus the Orien fee (0.1%, at most 1 ORN). If anything stops the swap, your ORN come back by themselves.": "al vergrendeld door de koper, dus meestal binnen een minuut. Je hebt de ORN nodig plus de Orien-kosten (0,1%, maximaal 1 ORN). Als iets de ruil stopt, komen je ORN vanzelf terug.",
   "once the buyer pays, usually within a minute. You need the ORN plus the Orien fee (0.1%, at most 1 ORN). If anything stops the swap, your ORN come back by themselves.": "zodra de koper betaalt, meestal binnen een minuut. Je hebt de ORN nodig plus de Orien-kosten (0,1%, maximaal 1 ORN). Als iets de ruil stopt, komen je ORN vanzelf terug.",
   "Swap SOL and USDC": "SOL en USDC ruilen",
+  "Swap SOL, USDC and USDT": "SOL, USDC en USDT ruilen",
   "Refresh Solana balances": "Solana-saldi vernieuwen",
   "Buy / Sell": "Kopen / Verkopen",
   "Unlock Solana": "Solana ontgrendelen",
@@ -3420,7 +3451,12 @@
   "Estimated receive": "Geschat te ontvangen",
   "Minimum received": "Minimaal te ontvangen",
   "Network fee": "Netwerkkosten",
+  "Paid by Jupiter": "Betaald door Jupiter",
+  "Jupiter fee": "Jupiter-kosten",
+  "Orien fee": "Orien-kosten",
   "USDC account deposit": "Borg voor USDC-rekening",
+  "USDT account deposit": "Borg voor USDT-rekening",
+  "Stablecoin": "Stablecoin",
   "Recipient’s USDC account deposit": "Borg voor USDC-rekening van ontvanger",
   "Checking…": "Controleren…",
   "Checking fee…": "Kosten controleren…",
@@ -4034,6 +4070,13 @@
   "account suspended": "account geschorst",
   "Limits": "Limieten",
   "New Rays are ready 3 days after you earn them.": "Nieuwe Rays zijn 3 dagen nadat je ze verdient beschikbaar.",
+  "Super": "Super",
+  "Free": "Gratis",
+  "Super reaction": "Superreactie",
+  "You already super reacted with this.": "Je hebt al een superreactie met deze emoji gegeven.",
+  "Super reactions stay.": "Superreacties blijven staan.",
+  "You can't super react right now: verify a wallet to earn Rays.": "Je kunt nu geen superreactie geven: koppel een wallet om Rays te krijgen.",
+  "You can't super react right now: this account can't earn Rays right now.": "Je kunt nu geen superreactie geven: dit account kan nu geen Rays krijgen.",
   "Send with effect": "Versturen met effect",
   "It plays across the chat for everyone when your message arrives.": "Het speelt voor iedereen over de chat zodra je bericht aankomt.",
   "Remove effect": "Effect verwijderen",
@@ -4078,5 +4121,9 @@
   "You need more settled Rays to shout.": "Je hebt meer beschikbare Rays nodig voor de megafoon.",
   "You can only shout your own messages.": "Je kunt de megafoon alleen voor je eigen berichten gebruiken.",
   "That message is gone.": "Dat bericht bestaat niet meer.",
-  "Shout isn't open on Orien Network yet.": "De megafoon is nog niet open op Orien Network."
+  "Shout isn't open on Orien Network yet.": "De megafoon is nog niet open op Orien Network.",
+  "Stickers": "Stickers",
+  "Sent a sticker": "Heeft een sticker gestuurd",
+  "Adopt an Orien to send stickers.": "Adopteer een Orien om stickers te sturen.",
+  "Get the Orien sticker pack in the Rays shop.": "Haal het Orien-stickerpakket in de Rays-winkel."
 }

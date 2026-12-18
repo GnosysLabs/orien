@@ -38,6 +38,9 @@
   import { emojiCount } from './model.ts';
   import { crewInviteIn } from '../crew/crew.ts';
   import { feed as feedContext } from '../community/feed.svelte.ts';
+  import { superBurst } from '../../components/superBurst.ts';
+  import { boosted, learnRays, superChip, superProblem, superSending, superTitle, type Place } from '../looks/supers.svelte.ts';
+  import { isMood, type StickerMood } from '../pets/stickers.ts';
 
   let { active, viewer, you, quick, page, picture, loading, loadingOlder, olderFailed, older, draft = $bindable(), send,
     muted, mute, back, open, narrow, thinking, client, act, reload, translated, translating, translate, shouted, effects }: {
@@ -52,14 +55,19 @@
     active: ThreadRow; viewer: number | null; quick?: string[]; page: Thread; picture: Messenger['picture'];
     /** Your own name and picture. A direct chat page carries only your account id. */
     you?: Person | null;
-    loading: boolean; loadingOlder: boolean; olderFailed: boolean; older: () => Promise<void>; draft: Draft; send: () => void;
+    loading: boolean; loadingOlder: boolean; olderFailed: boolean; older: () => Promise<void>; draft: Draft;
+    /** Sends the draft, or with a mood, one Orien sticker. */
+    send: (sticker?: StickerMood) => void;
   } = $props();
   // Crew invite links show as a card outside the bubble where Community is signed in.
-  const crewCards = (() => { try { feedContext(); return true; } catch { return false; } })();
+  const community = (() => { try { return feedContext(); } catch { return undefined; } })();
+  const crewCards = !!community;
   const manageWallets = useWalletSettings();
   const { t, tr, format, lookName, settings } = display();
   const room = $derived(active.chat.kind === 'room');
   const group = $derived(active.chat.kind === 'group');
+  // Where this chat's reactions are, for telling super reactions apart.
+  const place = $derived<Place>(room ? 'room' : group ? 'group' : 'dm');
   // Whom @ can name in a group, and whom its messages name when they don't say.
   const members = $derived(group ? page.members : undefined);
   // Direct chat messages name only their sender's id: the other side's face comes from the chat itself.
@@ -191,6 +199,11 @@
   // first after a resize (a shout bar appearing, the composer shrinking), and
   // its numbers then look like the reader scrolled up when nobody did.
   let seenHeight = 0;
+  // Where bottom() last left the reader. Only scrolling above it lets go of
+  // the newest message: a late image, GIF, sticker or card that grows the
+  // transcript before our own scroll event arrives must not count as the
+  // reader scrolling up.
+  let pinnedTop = 0;
   // Mount older rows in small groups, independently of the server's page size.
   const batch = 20;
   const query = $derived(term.trim().toLowerCase());
@@ -304,6 +317,13 @@
   }
 
   export function focus() { composer?.focus(); }
+  /** Sends an Orien sticker from the picker, and shows the newest messages, as sending words does. */
+  export function sticker(mood: StickerMood) {
+    if (!allowed || draft.sending || draft.edit) return;
+    closeSearch();
+    bottom();
+    send(mood);
+  }
   export async function find(search?: string) {
     if (search !== undefined) term = search;
     finding = true;
@@ -342,8 +362,55 @@
         if (draft.reply?.id === action.id) draft.reply = undefined;
       }
       await reload(action.kind === 'ban' ? undefined : action.id);
-    } catch (error) { issue = problem(error); }
+    } catch (error) { issue = superProblem(error, format) ?? problem(error); }
     finally { updating = false; }
+  }
+
+  // Super reactions you're sending, shown at once (and bursting) until the
+  // chat reloads with the Market's own count, or taken back if it refuses.
+  const boosting = $state<Record<string, true>>({});
+  const chips = (message: Message) => {
+    let list = message.reactions ?? [];
+    for (const name of Object.keys(boosting)) {
+      const [id, emoji] = [Number(name.slice(0, name.indexOf(':'))), name.slice(name.indexOf(':') + 1)];
+      if (id === message.id && !list.some(chip => chip.emoji === emoji && chip.super_me)) list = boosted(list, emoji, page.you?.name ?? you?.name);
+    }
+    return list;
+  };
+  // Your own super reaction stays: picking it again plays its burst here instead.
+  function replay(message: Message, emoji: string) {
+    const chip = log?.querySelector('article[data-id="' + message.id + '"] [data-zoom-emoji="' + CSS.escape(emoji) + '"]');
+    if (chip) superBurst(chip);
+  }
+  function react(message: Message, emoji: string, boost: boolean) {
+    if (message.reactions?.some(chip => chip.emoji === emoji && chip.super_me)) {
+      tapped = undefined;
+      replay(message, emoji);
+    } else if (boost) void superReact(message, emoji);
+    else void change({ kind: 'react', chat: active.chat, id: message.id, emoji });
+  }
+  async function superReact(message: Message, emoji: string) {
+    if (updating) return;
+    tapped = undefined;
+    updating = true;
+    issue = '';
+    const name = message.id + ':' + emoji;
+    const undo = superSending(place, message.id, emoji);
+    boosting[name] = true;
+    try {
+      const answer = await act({ kind: 'react', chat: active.chat, id: message.id, emoji, super: true });
+      if (typeof answer.balance === 'number') {
+        learnRays({ balance: answer.balance });
+        if (community?.rays) community.rays.balance = answer.balance;
+      }
+      await reload(message.id);
+    } catch (error) {
+      undo();
+      issue = superProblem(error, format) ?? problem(error);
+    } finally {
+      delete boosting[name];
+      updating = false;
+    }
   }
 
   function tap(event: PointerEvent) {
@@ -376,7 +443,9 @@
   function bottom() {
     pinned = true;
     measureShift = undefined;
-    if (log) log.scrollTop = log.scrollHeight;
+    if (!log) return;
+    log.scrollTop = log.scrollHeight;
+    pinnedTop = log.scrollTop;
   }
 
   async function earlier(retry = false) {
@@ -407,6 +476,7 @@
   function scrolled() {
     if (!log || !log.clientHeight) return;
     if (pinned && log.clientHeight !== seenHeight) { seenHeight = log.clientHeight; return; }
+    if (pinned && log.scrollTop >= pinnedTop - 1) { bottom(); waiting = false; return; }
     if (!pinned) keepPlace(log);
     pinned = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
     if (pinned) measureShift = undefined;
@@ -605,7 +675,8 @@
         {@const message = entry.message}
         {@const prior = entry.prior}
         {@const own = mine(message)}
-        {@const big = !message.reply_to && (!message.kind || message.kind === 'text') && !message.envelope && !message.wheel && !message.wheel_rays && !message.rays && !message.post && !message.pictures?.length && !message.gif ? emojiCount(message.body) : 0}
+        {@const sticker = message.kind !== 'deleted' && !!message.sticker && isMood(message.sticker.mood)}
+        {@const big = !message.reply_to && (!message.kind || message.kind === 'text') && !message.envelope && !message.wheel && !message.wheel_rays && !message.rays && !message.post && !message.pictures?.length && !message.gif && !sticker ? emojiCount(message.body) : 0}
         {@const same = !entry.newDay && prior && prior.kind !== 'system' && author(prior) === author(message) && message.created - prior.created < 180}
         {@const hasByline = room || group}
         {@const person = own ? message.author ?? page.you ?? you : message.author ?? peer}
@@ -613,8 +684,9 @@
         {@const media = message.kind !== 'deleted' && (!!message.pictures?.length || !!message.gif || invite)}
         {@const privateMedia = media && !room && !group && !invite}
         {@const showTools = viewer && (allowed || (room && !own)) && !['deleted', 'paid', 'request'].includes(message.kind ?? '')}
-        {@const bare = big > 0 || (!!message.envelope && message.kind !== 'deleted')}
+        {@const bare = big > 0 || sticker || (!!message.envelope && message.kind !== 'deleted')}
         {@const skin = !bare && !media && message.kind !== 'deleted' ? bubbleOf(lookOf(message)) : undefined}
+        {@const reactions = chips(message)}
         {@const sentWith = effectOf(message)}
         {#if message.kind === 'system'}
           <p class="system" data-id={message.id}>{messageText(message, t)}</p>
@@ -637,13 +709,13 @@
                   shoutLabel={t('Shout') + ' · ' + shoutPrice(shoutCost, t, format)}
                   moderator={!!page.you?.moderator} admin={!!page.group?.admin} sending={!!draft.sending} busy={updating}
                   reply={() => reply(message)} edit={() => { tapped = undefined; void composer?.edit(message); }}
-                  react={emoji => change({ kind: 'react', chat: active.chat, id: message.id, emoji })}
+                  react={(emoji, boost) => react(message, emoji, boost)}
                   remove={() => change({ kind: 'remove', chat: active.chat, id: message.id })}
                   report={() => { tapped = undefined; open({ kind: 'report', id: message.id }); }}
                   ban={(id, on) => change({ kind: 'ban', id, on })}/>
               {/if}
             {/snippet}
-            <div class="content" class:media class:privateMedia class:privateGif={privateMedia && !!message.gif}>
+            <div class="content" class:media class:sticker class:privateMedia class:privateGif={privateMedia && !!message.gif}>
               {#if hasByline && !same}
                 <div class="byline">
                   <b><span use:named={lookOf(message)}>{own ? person?.name ?? author(message) : author(message)}</span><Sign look={lookOf(message)}/>{person?.moderator ? ' · ' + t('Moderator') : person?.banned ? ' · ' + t('Banned') : person?.bot ? ' · Bot' : person?.pet ? ' · Orien' : ''}</b>
@@ -675,12 +747,19 @@
               {#if sentWith}
                 <button class="sent-with" onclick={() => play(message)}><Sparkles size={11}/>{format('Sent with {0}', lookName(sentWith.label))}</button>
               {/if}
-              {#if message.reactions?.length || message.earned}
+              {#if reactions.length || message.earned}
                 <div class="reactions">
-                  {#each message.reactions ?? [] as reaction}
-                    <button class:mine={reaction.me || reaction.mine} aria-label={reaction.names?.length ? reaction.emoji + ' · ' + reaction.names.join(', ') : reaction.emoji} data-zoom-emoji={reaction.emoji} data-zoom-who={reaction.names?.join(', ') ?? ''}
-                      aria-pressed={!!(reaction.me || reaction.mine)} disabled={!allowed || updating}
-                      onclick={() => change({ kind: 'react', chat: active.chat, id: message.id, emoji: reaction.emoji })}>{reaction.emoji} {reaction.count}</button>
+                  {#each reactions as reaction (reaction.emoji)}
+                    {@const supers = superTitle(reaction, format, t)}
+                    <!-- A super reaction's chip has a prismatic edge and bursts when one is new.
+                         Yours stays: tapping it plays its burst again instead of taking it back. -->
+                    <button class:mine={reaction.me || reaction.mine} class:super-chip={!!reaction.super} title={supers}
+                      aria-label={[reaction.names?.length ? reaction.emoji + ' · ' + reaction.names.join(', ') : reaction.emoji, supers].filter(Boolean).join(' · ')}
+                      data-zoom-emoji={reaction.emoji} data-zoom-who={reaction.names?.join(', ') ?? ''}
+                      aria-pressed={!!(reaction.me || reaction.mine)} disabled={!allowed || (updating && !reaction.super_me)}
+                      use:superChip={{ place, id: message.id, emoji: reaction.emoji, super: reaction.super, super_at: reaction.super_at }}
+                      onclick={event => reaction.super_me ? superBurst(event.currentTarget) : change({ kind: 'react', chat: active.chat, id: message.id, emoji: reaction.emoji })}>
+                      {#if reaction.super}<span class="super-mark" aria-hidden="true"></span>{/if}{reaction.emoji} {reaction.count}</button>
                   {/each}
                   {#if message.earned}<small><Ray size={14}/>+{message.earned} {message.earned === 1 ? 'Ray' : 'Rays'}</small>{/if}
                 </div>
@@ -750,6 +829,8 @@
   .here-count:hover { color: var(--ink); }
   .here-faces button { position: relative; border-radius: 50%; border: 2px solid var(--background); background: var(--surface); }
   .here-faces button:not(.more) { isolation: isolate; clip-path: inset(-1px round 50%); }
+  /* A Rays shop frame's art (horns, hats, wings) stands out past the circle: let it show. */
+  .here-faces button:not(.more):has(> :global(.look-frame)) { clip-path: none; }
   .here-faces button + button { margin-left: -8px; }
   .here-faces button:is(:hover, :focus-visible) { z-index: 1; transform: translateY(-2px); }
   .here-faces .more { height: 30px; min-width: 30px; padding: 0 5px; border-radius: 15px; font-size: 11px; }
@@ -804,9 +885,14 @@
   .own .media time { text-align: right; }
   /* A tall picture narrows to its own shape; yours stays against your side. */
   .own .media .bubble :global(.media), .own .media .bubble :global(.invite) { margin-left: auto; }
-  .media .bubble :global(.caption) { width: fit-content; max-width: 100%; background: var(--surface); border-radius: 5px 15px 15px; padding: 10px 13px; }
-  .own .media .bubble :global(.caption) { margin-left: auto; border-radius: 15px 5px 15px 15px; background: var(--selected); position: relative; isolation: isolate; text-align: left; }
-  .own .media .bubble :global(.caption)::before { content: ''; background: var(--accent); opacity: .14; border-radius: inherit; position: absolute; inset: 0; z-index: -1; }
+  :is(.media, .sticker) .bubble :global(.caption) { width: fit-content; max-width: 100%; background: var(--surface); border-radius: 5px 15px 15px; padding: 10px 13px; }
+  .own :is(.media, .sticker) .bubble :global(.caption) { margin-left: auto; border-radius: 15px 5px 15px 15px; background: var(--selected); position: relative; isolation: isolate; text-align: left; }
+  .own :is(.media, .sticker) .bubble :global(.caption)::before { content: ''; background: var(--accent); opacity: .14; border-radius: inherit; position: absolute; inset: 0; z-index: -1; }
+  /* An Orien sticker stands on its own with no bubble behind it, as a GIF does;
+     a reply quote keeps a small bubble of its own above it. */
+  .sticker .bubble { padding: 0; }
+  .sticker .bubble :global(.caption) { margin-bottom: 2px; }
+  .sticker .quote { margin: 0; }
   .named .bubble { outline: 1px solid var(--accent); }
   /* A bubble skin from the Rays shop, on both sides of the chat. */
   .bubble.skin, .own .bubble.skin { background: var(--skin); box-shadow: var(--skin-edge, none); }
@@ -854,6 +940,9 @@
   /* A reaction you've given: tinted and outlined, so it reads at a glance. */
   .reactions button.mine { background: color-mix(in oklab, var(--accent) 26%, transparent);
     border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  /* A super reaction: the prismatic edge (super.css) over the chip's own fill. */
+  .reactions button.super-chip.mine { --super-fill: color-mix(in oklab, var(--accent) 26%, var(--surface)); }
+  .reactions .super-mark { margin-right: 3px; vertical-align: -.1em; }
   .sheet { display: grid; margin: -8px -12px 0; }
   .sheet .action { justify-content: flex-start; gap: 14px; width: 100%; min-height: 52px; padding: 0 12px;
     border: none; border-radius: 0; background: none; color: var(--ink); font-size: 15px; font-weight: 500; text-align: left; }
