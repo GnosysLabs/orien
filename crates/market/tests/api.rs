@@ -629,6 +629,83 @@ async fn verified_wallet(market: &Market, token: &str) -> String {
     body["wallet"].as_str().unwrap().to_string()
 }
 
+/// A free account (it owns the whole Rays shop, the sticker pack too) with
+/// an Orien, adopted as the app adopts one.
+async fn sticker_sender(market: &Market) -> String {
+    let token = sign_in_for_tests(&market.app, "cyph3r");
+    let wallet = verified_wallet(market, &token).await;
+    let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    store_for_tests(&market.app, |store| {
+        let id = store.account_by_name("cyph3r").unwrap().unwrap();
+        let order = store.pet_order(id, "adopt", 0, &wallet, 1, 0, 1, at).unwrap();
+        store.pet_order_settle(order, orien_market::pets::ADOPT, 1, at).unwrap();
+    });
+    token
+}
+
+#[tokio::test]
+async fn orien_stickers_are_sent_in_every_chat_and_read_back() {
+    let market = Market::screened("stolen");
+    let cypher = sticker_sender(&market).await;
+    let sam = sign_in_for_tests(&market.app, "Sam");
+    let refusal = |body: &Value| body["error"].as_str().unwrap_or_default().to_string();
+
+    // The group chat. Only with the pack, on its own, and one of its moods.
+    let room = "/api/market/room/messages";
+    let (status, body) = market.ask("POST", room, Some(&sam), Some(json!({ "sticker": "love" }))).await;
+    assert_eq!((status, refusal(&body).as_str()), (StatusCode::BAD_REQUEST, "Get the Orien sticker pack in the Rays shop first."));
+    let (status, body) = market.ask("POST", room, Some(&cypher), Some(json!({ "sticker": "love", "body": "hi" }))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    let (status, body) = market.ask("POST", room, Some(&cypher), Some(json!({ "sticker": "dance" }))).await;
+    assert_eq!((status, refusal(&body).as_str()), (StatusCode::BAD_REQUEST, "That sticker isn't in the pack."));
+    let (status, body) = market.ask("POST", room, Some(&cypher), Some(json!({ "sticker": "love", "body": "" }))).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let id = body["id"].as_i64().unwrap();
+    let (_, page) = market.ask("GET", room, Some(&sam), None).await;
+    let sent = page["messages"].as_array().unwrap().iter().find(|m| m["id"] == id).unwrap().clone();
+    assert_eq!(sent["body"], "🥰 Orien sticker");
+    assert_eq!((sent["sticker"]["pack"].as_str(), sent["sticker"]["mood"].as_str()), (Some("orien"), Some("love")));
+    assert_eq!((sent["sticker"]["stage"].as_str(), sent["sticker"]["outfit"].clone()), (Some("Visitor"), Value::Null));
+    assert!(sent["sticker"]["seed"].is_i64());
+    let (status, body) = market.ask("PUT", &format!("{room}/{id}"), Some(&cypher), Some(json!({ "body": "changed" }))).await;
+    assert_eq!((status, refusal(&body).as_str()), (StatusCode::BAD_REQUEST, "Stickers can't be edited."));
+
+    // A direct message, the first one to someone and in reply.
+    let (status, body) = market.ask("POST", "/api/market/users/Sam/messages", Some(&cypher), Some(json!({ "sticker": "haha" }))).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!((body["message"]["kind"].as_str(), body["message"]["body"].as_str()), (Some("text"), Some("😂 Orien sticker")));
+    assert_eq!(body["message"]["sticker"]["mood"], "haha");
+    let conversation = body["conversation"].as_i64().unwrap();
+    let thread = format!("/api/market/conversations/{conversation}");
+    let (status, body) = market.ask("POST", &format!("{thread}/messages"), Some(&sam), Some(json!({ "sticker": "sad" }))).await;
+    assert_eq!((status, refusal(&body).as_str()), (StatusCode::BAD_REQUEST, "Get the Orien sticker pack in the Rays shop first."));
+    market.ask("POST", &format!("{thread}/messages"), Some(&sam), Some(json!({ "body": "ha" }))).await;
+    let (_, read) = market.ask("GET", &thread, Some(&sam), None).await;
+    let messages = read["messages"].as_array().unwrap();
+    assert_eq!((messages[0]["sticker"]["mood"].as_str(), messages[1].get("sticker")), (Some("haha"), None));
+    let first = messages[0]["id"].as_i64().unwrap();
+    let (status, body) = market.ask("PUT", &format!("{thread}/messages/{first}"), Some(&cypher), Some(json!({ "body": "changed" }))).await;
+    assert_eq!((status, refusal(&body).as_str()), (StatusCode::BAD_REQUEST, "Stickers can't be edited."));
+
+    // A private group.
+    let (status, body) = market.ask("POST", "/api/market/groups", Some(&cypher), Some(json!({ "name": "Night shift", "members": ["Sam"] }))).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let group = format!("/api/market/groups/{}", body["id"].as_i64().unwrap());
+    let (status, body) = market.ask("POST", &format!("{group}/messages"), Some(&cypher), Some(json!({ "sticker": "cool", "reply_to": null }))).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let id = body["id"].as_i64().unwrap();
+    let (_, page) = market.ask("GET", &group, Some(&sam), None).await;
+    let sent = page["messages"].as_array().unwrap().iter().find(|m| m["id"] == id).unwrap().clone();
+    assert_eq!((sent["body"].as_str(), sent["sticker"]["mood"].as_str()), (Some("😎 Orien sticker"), Some("cool")));
+    let (status, _) = market.ask("PUT", &format!("{group}/messages/{id}"), Some(&cypher), Some(json!({ "body": "changed" }))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, _) = market.ask("DELETE", &format!("{group}/messages/{id}"), Some(&cypher), None).await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, page) = market.ask("GET", &group, Some(&sam), None).await;
+    let gone = page["messages"].as_array().unwrap().iter().find(|m| m["id"] == id).unwrap().clone();
+    assert_eq!((gone["kind"].as_str(), gone.get("sticker")), (Some("deleted"), None));
+}
+
 #[tokio::test]
 async fn swap_offers_go_on_the_board_and_are_taken_through_requests() {
     let market = Market::new();

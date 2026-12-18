@@ -919,6 +919,10 @@ struct Write {
     /// screened there), sent on their own in place of words.
     #[serde(default)]
     pictures: Vec<String>,
+    /// A sticker of the sender's own Orien, by mood (stickers.rs), sent on
+    /// its own in place of words, photos or a GIF.
+    #[serde(default)]
+    sticker: Option<String>,
     /// The app's own id for this message: sending it again with the same
     /// id never posts it twice.
     #[serde(default)]
@@ -930,8 +934,13 @@ struct Write {
 }
 
 impl Write {
-    /// Checks the message can be sent, before a conversation is started for it.
+    /// Checks the message can be sent, before a conversation is started for
+    /// it: a sticker also that `sender` may send it.
     fn check(&self, app: &App, sender: i64) -> Result<(), Failure> {
+        if let Some(mood) = &self.sticker {
+            crate::stickers::alone(&self.body, &self.pictures, self.gif.is_some()).map_err(refused)?;
+            return app.store.lock().unwrap().sticker_check(sender, mood).map(|_| ()).map_err(refused);
+        }
         app.store.lock().unwrap().send_effect(sender, self.effect.as_deref()).map_err(refused)?;
         if !self.pictures.is_empty() {
             if self.pictures.len() > crate::messages::MAX_PICTURES {
@@ -954,6 +963,13 @@ async fn deliver(app: &Arc<App>, conversation: i64, sender: i64, request: &Write
 }
 
 async fn deliver_once(app: &Arc<App>, conversation: i64, sender: i64, request: &Write) -> Answer {
+    // A sticker's words are always the same: nothing to screen or preview.
+    if let Some(mood) = &request.sticker {
+        crate::stickers::alone(&request.body, &request.pictures, request.gif.is_some()).map_err(refused)?;
+        let (message, notice) = app.store.lock().unwrap().send_sticker(conversation, sender, mood, request.reply_to).map_err(refused)?;
+        app.typing.mark(crate::typing::Place::Conversation(conversation), sender, false);
+        return Ok(sent(app, conversation, message, notice));
+    }
     // Photos were screened as they were uploaded.
     if !request.pictures.is_empty() {
         let (message, notice) = app

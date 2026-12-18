@@ -290,7 +290,15 @@ export class FeedState {
 
   async loadShop() {
     this.shopIssue = '';
-    try { this.shop = await this.call({ kind: 'shop' }); }
+    try {
+      // Outside the Community page (the chats' sticker picker, an Orien's wardrobe) the feed may have no board yet.
+      if (!this.board) {
+        const board = await this.call({ kind: 'board' });
+        if (!board || !('you' in board)) throw 'unavailable';
+        this.board ??= board;
+      }
+      this.shop = await this.call({ kind: 'shop' });
+    }
     catch (e) {
       // A server without the shop yet answers not-found.
       this.shopIssue = e === 'not-found' ? 'The shop isn’t open on Orien Network yet. Try again in a moment.' : problem(e);

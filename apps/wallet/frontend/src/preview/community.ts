@@ -3,7 +3,8 @@ import { cursor, type CommunityClient, type CommunityRequest, type Face, type No
 import { RAYS_WALLET } from '../features/community/shopPay.ts';
 import { items as catalog } from '../features/looks/looks.ts';
 import { ogLink, ogPicture } from './og.ts';
-import { dressSample, outfitNow, sampleEffects, sampleOrien, sampleOwned } from './wardrobe.ts';
+import { dressSample, outfitNow, sampleEffects, sampleOrien, sampleOwned, stickerPack } from './wardrobe.ts';
+import { PACK } from '../features/pets/stickers.ts';
 import { squareGif, tallGif, wideGif } from './gif.ts';
 import { sampleCrews } from './crew.ts';
 import { sampleShouts } from './messages.ts';
@@ -37,11 +38,13 @@ export function sampleCommunity(
   const owned = new Map<string, string | undefined>([['name-mint', undefined], ['frame-mint', undefined], ['sign-sagittarius', undefined], ['sign-pisces', 'mira'],
     ['wheel-jade', undefined], ['envelope-sakura', undefined],
     ...[...sampleOwned, ...sampleEffects].map(id => [id, undefined] as [string, undefined])]);
+  if (stickerPack.owned) owned.set(PACK, undefined);
   // ?pet=egg: no Orien yet, so outfits show on a sample one.
   const orien = typeof location !== 'undefined' && new URLSearchParams(location.search).get('pet') === 'egg' ? null : sampleOrien;
-  // Wearing it: you, or your Orien for an outfit. A send effect is kept, never worn.
+  // Wearing it: you, or your Orien for an outfit. A send effect or sticker pack is kept, never worn.
   function put(slot: Slot, id: string | null) {
     if (slot === 'send') { if (id) sampleEffects.add(id); return; }
+    if (slot === 'stickers') { if (id) stickerPack.owned = true; return; }
     if (dressSample(slot, id)) return;
     worn = { ...worn, [slot]: id };
     me.look = worn;
@@ -217,6 +220,8 @@ export function sampleCommunity(
         const theirs = r.to ? given.get(r.to) ?? new Set<string>() : undefined;
         if (!item) throw 'not-sold';
         if (theirs ? theirs.has(item.id) : owned.has(item.id)) throw theirs ? 'they-own' : 'you-own';
+        // As the Market does: your own stickers need your own Orien.
+        if (!theirs && item.slot === 'stickers' && !orien) throw 'pet-none';
         if (ready < item.price) throw 'short';
         ready -= item.price;
         if (theirs) given.set(r.to!, theirs.add(item.id));
@@ -278,7 +283,7 @@ export function sampleCommunity(
       }
       case 'wear':
         if (r.item && !owned.has(r.item)) throw 'refused';
-        if (r.slot === 'send') throw 'invalid';
+        if (r.slot === 'send' || r.slot === 'stickers') throw 'invalid';
         put(r.slot, r.item);
         return shop();
       case 'rays': return {
