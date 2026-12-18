@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import { watchUpdates } from './idleUpdates.ts';
   import WindowControls, { type DesktopWindow } from './WindowControls.svelte';
   import PasswordPrompt, { type PromptHost } from './PasswordPrompt.svelte';
@@ -544,13 +544,14 @@
     {@const account = controls.community && new Account(controls.community)}
     <Workspace bind:this={workspace} {controls} viewer={account?.you?.id} identity={account?.you} snapshot={{ ...profile, otherAssets, loading: !fresh }} onCurrency={selectCurrency}
       refreshWallet={() => refresh(true)} profileSaved={() => account?.refresh()}>
-      {#snippet banner(pageBusy?: boolean)}
+      {#snippet banner(pageBusy?: boolean, _wide?: boolean, beside?: Snippet)}
         {@const busy = pageBusy ?? (refreshing || loadingTokens)}
         <div class="tools">
           {#if pageBusy === undefined && profile?.historyLocal && !refreshing && currency === 'ORN'}<span>{t('Local history')}</span>{/if}
           {#if !phone}<button class="icon" disabled={busy} aria-label={t('Refresh')}
             title={t('Refresh') + (frameless ? ' (Ctrl+R)' : ' (⌘R)')} onclick={manualRefresh}><Refresh size={15} class={busy ? 'turn' : ''}/></button>{/if}
           {#if !phone}<button class="icon" title={t('Lock')} aria-label={t('Lock')} onclick={lock}><Lock size={15}/></button>{/if}
+          {@render beside?.()}
           {#if account}
             <AccountMenu {account} onWallets={() => workspace?.manageWallets()}
               onView={name => workspace?.showProfile(name)} onEdit={() => workspace?.editProfile()}

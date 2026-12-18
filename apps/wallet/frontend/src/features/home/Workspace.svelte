@@ -62,7 +62,7 @@
     viewer?: number;
     refreshWallet: () => Promise<void> | undefined; profileSaved?: () => void;
     controls?: WalletControls;
-    snapshot: Snapshot; banner?: Snippet<[boolean?, boolean?]>; onCurrency?: (unit: Unit) => void;
+    snapshot: Snapshot; banner?: Snippet<[boolean?, boolean?, Snippet?]>; onCurrency?: (unit: Unit) => void;
   } = $props();
   const { t, settings } = display();
   // Every answer from Orien Network leaves the looks it carries for the places that lack them.
@@ -603,20 +603,30 @@
         disabled={sending} onclick={() => portfolio = true}><Layers size={18}/></button>
     {/if}
     <div class="spacer" data-tauri-drag-region></div>
-    {@render banner?.()}
-    {#if phone}
-      <button class="icon explorer" disabled={sending} title={t('Explorer')} aria-label={t('Explorer')}
-        onclick={() => open('Explorer')}><Telescope size={17}/></button>
-    {:else}
-      <!-- Contacts is a side panel of the wallet, so it opens from here, not the sidebar. -->
+    {#snippet notices()}
+      {#if controls?.community && viewer}
+        {#key viewer}
+          <Notices client={network!} {viewer} picture={profiles.picture} disabled={sending}
+            message={openMessages} profile={showProfile} post={id => { open('Community'); sharedPost = id; }}/>
+        {/key}
+      {/if}
+    {/snippet}
+    {#snippet beside()}
+      <!-- Contacts is a side panel of the wallet, so it opens from here, not the sidebar.
+           Contacts and the bell sit just left of the profile menu. -->
       <button class="icon contacts" disabled={sending} title={t('Contacts')} aria-label={t('Contacts')}
         aria-pressed={shown === 'Contacts'} onclick={() => shown === 'Contacts' ? closeInspector() : open('Contacts')}><BookUser size={16}/></button>
-    {/if}
-    {#if controls?.community && viewer}
-      {#key viewer}
-        <Notices client={network!} {viewer} picture={profiles.picture} disabled={sending}
-          message={openMessages} profile={showProfile} post={id => { open('Community'); sharedPost = id; }}/>
-      {/key}
+      {@render notices()}
+    {/snippet}
+    {#if phone}
+      {@render banner?.()}
+      <button class="icon explorer" disabled={sending} title={t('Explorer')} aria-label={t('Explorer')}
+        onclick={() => open('Explorer')}><Telescope size={17}/></button>
+      {@render notices()}
+    {:else if banner}
+      {@render banner(undefined, undefined, beside)}
+    {:else}
+      {@render beside()}
     {/if}
   </header>
 
