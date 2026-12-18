@@ -105,10 +105,11 @@
     if (!name.trim()) return;
     void act(() => client.request(viewer!, { kind: 'crew_start', name: name.trim(), motto: '', emblem, colour, public: open }));
   }
-  // The selected glyph stays where it is; one found by search joins the front.
+  // Picking never moves anything: the pick is highlighted where it sits.
+  // One found by search sits at the end of the list once the search clears.
   function glyphChoices(selected: string, term: string) {
     if (term.trim()) return searchGlyphs(term, popularGlyphs);
-    return popularGlyphs.includes(selected) ? popularGlyphs : [selected, ...popularGlyphs];
+    return popularGlyphs.includes(selected) ? popularGlyphs : [...popularGlyphs, selected];
   }
   function goalLine(g: NonNullable<CrewPage['goals']>[number]) {
     if (g.goal === 'together') return format('{0} of {1} h', g.done, g.target);
