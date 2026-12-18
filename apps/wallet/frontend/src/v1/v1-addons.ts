@@ -6,6 +6,10 @@ import './shop-base.css';
 import { mount, unmount } from 'svelte';
 export { networkTabs, linkedRecipients, usernameTerm } from '../services/portfolio.ts';
 export { matchesMessage } from '../services/messages.ts';
+// Send with effect: the same canvas effects 2.0 plays over a chat
+// (OrienV1.playSendEffect, sendEffectOf, firstPlay, sendEffects).
+import { firstPlay, playSendEffect, sendEffectOf, sendEffects } from '../features/looks/sendEffects.ts';
+export { firstPlay, playSendEffect, sendEffectOf, sendEffects };
 import WalletConnect from '../features/walletconnect/WalletConnect.svelte';
 import V1Portfolio from './V1Portfolio.svelte';
 import type { ComponentProps } from 'svelte';
@@ -62,7 +66,9 @@ export function openPortfolio(options: Omit<ComponentProps<typeof V1Portfolio>, 
   portfolio = { host, app };
 }
 
-export function openShop(options: { pet?: { changed: (readThrough?: number) => void }; gift?: Person; language?: string; onClose?: (worn: Look | null) => void } = {}) {
+/** The Rays shop (or, with `pet`, the pet). `startTab` opens it on one of
+ *  its tabs by label, e.g. 'Send effects'. */
+export function openShop(options: { pet?: { changed: (readThrough?: number) => void }; gift?: Person; language?: string; startTab?: string; onClose?: (worn: Look | null) => void } = {}) {
   if (shop) return;
   const host = document.createElement('div');
   host.className = 'orien v1-addon-host';
@@ -77,7 +83,7 @@ export function openShop(options: { pet?: { changed: (readThrough?: number) => v
   };
   const app = mount(V1Shop, {
     target: host,
-    props: { pet: options.pet, gift: options.gift, language: options.language || 'en', close },
+    props: { pet: options.pet, gift: options.gift, language: options.language || 'en', startTab: options.startTab, close },
   });
   shop = { host, app };
 }
@@ -292,5 +298,6 @@ export function hydrate(root: ParentNode = document) {
 export { byId, items, slots, tabs, wear, type Item, type Look, type Slot };
 
 if (typeof window !== 'undefined') {
-  (window as any).OrienV1 = { worldLabel, openWorld, closeWorld, openShop, closeShop, back, nameHtml, frameHtml, bubbleInfo, emblemHtml, effectHtml, rainHtml, hydrate, items, byId, slots, tabs, wear };
+  (window as any).OrienV1 = { worldLabel, openWorld, closeWorld, openShop, closeShop, back, nameHtml, frameHtml, bubbleInfo, emblemHtml, effectHtml, rainHtml, hydrate, items, byId, slots, tabs, wear,
+    playSendEffect, sendEffectOf, firstPlay, sendEffects };
 }

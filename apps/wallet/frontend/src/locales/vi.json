@@ -1119,5 +1119,15 @@
   "Amber": "Hổ phách",
   "Orange": "Cam",
   "Rose": "Hồng",
-  "Pearl": "Ngọc trai"
+  "Pearl": "Ngọc trai",
+  "Yours": "Của bạn",
+  "Buy · {0} Rays": "Mua · {0} Rays",
+  "Buy · {0} ORN": "Mua · {0} ORN",
+  "Bought once, yours to keep. Pick one when you send a message and it plays for everyone in the chat.": "Mua một lần, là của bạn mãi mãi. Chọn một hiệu ứng khi gửi tin nhắn và mọi người trong cuộc trò chuyện sẽ thấy.",
+  "Send with effect": "Gửi kèm hiệu ứng",
+  "Plays for everyone in the chat as your message lands.": "Mọi người trong cuộc trò chuyện sẽ thấy khi tin nhắn của bạn đến.",
+  "Sends with {0}": "Sẽ gửi kèm {0}",
+  "Sent with {0}": "Đã gửi kèm {0}",
+  "You don't have that effect yet.": "Bạn chưa có hiệu ứng đó.",
+  "That effect isn't in the shop.": "Hiệu ứng đó không có trong cửa hàng."
 }

@@ -1119,5 +1119,15 @@
   "Amber": "Kehribar",
   "Orange": "Turuncu",
   "Rose": "Pembe",
-  "Pearl": "İnci"
+  "Pearl": "İnci",
+  "Yours": "Sizin",
+  "Buy · {0} Rays": "Satın al · {0} Rays",
+  "Buy · {0} ORN": "Satın al · {0} ORN",
+  "Bought once, yours to keep. Pick one when you send a message and it plays for everyone in the chat.": "Bir kez alın, sonsuza dek sizin olsun. Mesaj gönderirken birini seçin, sohbetteki herkes görsün.",
+  "Send with effect": "Efektle gönder",
+  "Plays for everyone in the chat as your message lands.": "Mesajınız ulaştığında sohbetteki herkes görür.",
+  "Sends with {0}": "{0} ile gönderilecek",
+  "Sent with {0}": "{0} ile gönderildi",
+  "You don't have that effect yet.": "Henüz bu efekte sahip değilsiniz.",
+  "That effect isn't in the shop.": "Bu efekt mağazada yok."
 }

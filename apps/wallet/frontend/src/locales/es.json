@@ -1119,5 +1119,15 @@
   "Amber": "Ámbar",
   "Orange": "Naranja",
   "Rose": "Rosa",
-  "Pearl": "Perla"
+  "Pearl": "Perla",
+  "Yours": "Tuyo",
+  "Buy · {0} Rays": "Comprar · {0} Rays",
+  "Buy · {0} ORN": "Comprar · {0} ORN",
+  "Bought once, yours to keep. Pick one when you send a message and it plays for everyone in the chat.": "Se compra una vez y es tuyo para siempre. Elige uno al enviar un mensaje y lo verán todos en el chat.",
+  "Send with effect": "Enviar con efecto",
+  "Plays for everyone in the chat as your message lands.": "Lo verán todos en el chat cuando llegue tu mensaje.",
+  "Sends with {0}": "Se enviará con {0}",
+  "Sent with {0}": "Enviado con {0}",
+  "You don't have that effect yet.": "Todavía no tienes ese efecto.",
+  "That effect isn't in the shop.": "Ese efecto no está en la tienda."
 }

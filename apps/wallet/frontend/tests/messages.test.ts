@@ -154,6 +154,24 @@ test('partial delivery consumes a private reply once and retries only the attach
   assert.equal(recent[1]?.reply_to, undefined);
 });
 
+test('a send effect goes with the first part of a message only, then the draft lets it go', async () => {
+  const client = sampleMessenger();
+  const chat = { kind: 'direct', id: 2 } as const;
+  const before = (await client.thread(1, chat)).messages.length;
+  const draft: Draft = { body: 'surprise', photos: [{ data: 'sample-photo' }], effect: 'send-confetti' };
+  const named: (string | undefined)[] = [];
+  await deliver(client, 1, chat, draft, () => true, (_chat, _bot, _id, effect) => named.push(effect));
+  const sent = (await client.thread(1, chat)).messages.slice(before);
+  assert.deepEqual(sent.map(m => [m.kind, m.effect]), [['text', 'send-confetti'], ['photo', undefined]]);
+  assert.deepEqual(named, ['send-confetti', undefined]);
+  assert.equal(draft.effect, undefined);
+  // One not owned is refused, as the Market refuses it, and stays picked to try again.
+  const unowned: Draft = { body: 'again', effect: 'send-supernova' };
+  await assert.rejects(deliver(client, 1, chat, unowned, () => true, () => {}), e => e === 'effect-unowned');
+  assert.equal(unowned.effect, 'send-supernova');
+  assert.equal(unowned.body, 'again');
+});
+
 test('new direct chat cannot reuse a listing and first send transitions to the returned thread', async () => {
   const client = sampleMessenger();
   const person = { id: 8, name: 'lena' };

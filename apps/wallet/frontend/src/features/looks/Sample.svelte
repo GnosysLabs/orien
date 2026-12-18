@@ -1,7 +1,8 @@
 <script lang="ts">
   // One shop item, shown on you: your name in the colour, font or size, your
   // face in the frame, a bubble in the skin, the emblem, or the effect. An
-  // outfit is shown on your Orien (`orien`), or on a sample one.
+  // outfit is shown on your Orien (`orien`), or on a sample one. A send
+  // effect is drawn still; picking it in the shop plays the real thing.
   // With a slot and no item, the plain look of that slot: nothing worn there.
   import Avatar from '../messages/Avatar.svelte';
   import Orien from '../pets/Orien.svelte';
@@ -10,6 +11,7 @@
   import Effect from './Effect.svelte';
   import Emblem from './Emblem.svelte';
   import Rain from './Rain.svelte';
+  import SendMotif from './SendMotif.svelte';
   import type { Slot } from '../../services/community.ts';
   import { display } from '../../preferences.svelte.ts';
   import { named, type Item } from './looks.ts';
@@ -42,6 +44,8 @@
 {:else if kind === 'effect'}
   {#if item}<span class="scene" style:height="{size + 8}px"><Effect {item} dense={0.6}/></span>
   {:else}<span class="scene bare" style:height="{size + 8}px"></span>{/if}
+{:else if kind === 'send'}
+  <span class="scene" style:height="{size + 8}px">{#if item?.send}<SendMotif kind={item.send}/>{/if}</span>
 {:else if item}
   <Emblem {item} size={size * 0.74}/>
 {:else}

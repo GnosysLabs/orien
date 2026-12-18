@@ -1119,5 +1119,15 @@
   "Amber": "호박색",
   "Orange": "주황",
   "Rose": "장미색",
-  "Pearl": "진주색"
+  "Pearl": "진주색",
+  "Yours": "보유 중",
+  "Buy · {0} Rays": "구매 · {0} Rays",
+  "Buy · {0} ORN": "구매 · {0} ORN",
+  "Bought once, yours to keep. Pick one when you send a message and it plays for everyone in the chat.": "한 번 구매하면 계속 내 것입니다. 메시지를 보낼 때 하나를 고르면 채팅의 모든 사람에게 재생됩니다.",
+  "Send with effect": "효과와 함께 보내기",
+  "Plays for everyone in the chat as your message lands.": "메시지가 도착하면 채팅의 모든 사람에게 재생됩니다.",
+  "Sends with {0}": "보낼 효과: {0}",
+  "Sent with {0}": "함께 보낸 효과: {0}",
+  "You don't have that effect yet.": "아직 그 효과가 없습니다.",
+  "That effect isn't in the shop.": "그 효과는 상점에 없습니다."
 }

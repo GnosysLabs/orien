@@ -1119,5 +1119,15 @@
   "Amber": "琥珀色",
   "Orange": "橘色",
   "Rose": "玫瑰色",
-  "Pearl": "珍珠白"
+  "Pearl": "珍珠白",
+  "Yours": "已擁有",
+  "Buy · {0} Rays": "購買 · {0} Rays",
+  "Buy · {0} ORN": "購買 · {0} ORN",
+  "Bought once, yours to keep. Pick one when you send a message and it plays for everyone in the chat.": "買一次就永久歸你。傳送訊息時選一個，聊天中的所有人都會看到。",
+  "Send with effect": "加上特效傳送",
+  "Plays for everyone in the chat as your message lands.": "訊息送達時，聊天中的所有人都會看到。",
+  "Sends with {0}": "將以{0}傳送",
+  "Sent with {0}": "以{0}傳送",
+  "You don't have that effect yet.": "你還沒有這個特效。",
+  "That effect isn't in the shop.": "商店裡沒有這個特效。"
 }

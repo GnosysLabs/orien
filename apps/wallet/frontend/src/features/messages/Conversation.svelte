@@ -17,13 +17,15 @@
   import UserIcon from '@lucide/svelte/icons/user';
   import Ban from '@lucide/svelte/icons/ban';
   import Settings from '@lucide/svelte/icons/settings-2';
+  import Sparkles from '@lucide/svelte/icons/sparkles';
   import Modal from '../../components/Modal.svelte';
   import { phone } from '../../platform.ts';
   import { display } from '../../preferences.svelte.ts';
-  import { mentionsOf, problem, resetEdit, type Panel } from './model.ts';
-  import { matchesMessage, messageText, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type Thread, type ThreadRow } from '../../services/messages.ts';
+  import { mentionsOf, problem, resetEdit, type Effects, type Panel } from './model.ts';
+  import { chatKey, matchesMessage, messageText, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type Thread, type ThreadRow } from '../../services/messages.ts';
   import Avatar from './Avatar.svelte';
-  import { bubbleOf, named } from '../looks/looks.ts';
+  import { bubbleOf, named, sendOf } from '../looks/looks.ts';
+  import { firstPlay, playSendEffect } from '../looks/sendEffects.ts';
   import Rain from '../looks/Rain.svelte';
   import Sign from '../looks/Sign.svelte';
   import { lookOf as known } from '../looks/known.svelte.ts';
@@ -35,8 +37,10 @@
   import { feed as feedContext } from '../community/feed.svelte.ts';
 
   let { active, viewer, you, quick, page, picture, loading, loadingOlder, olderFailed, older, draft = $bindable(), send,
-    muted, mute, back, open, narrow, thinking, client, act, reload, translated, translating, translate }: {
+    muted, mute, back, open, narrow, thinking, client, act, reload, translated, translating, translate, effects }: {
     translating?: boolean; translate?: () => void;
+    /** Send effects for the composer's picker, where the Rays shop can be asked. */
+    effects?: Effects;
     thinking: boolean; muted: boolean; mute: () => void; back: () => void; narrow: boolean; client: Messenger; act: Act;
     reload: (id?: number) => Promise<void>; open: (panel: Panel) => void;
     translated: (id: number) => string | null | undefined;
@@ -48,7 +52,7 @@
   // Crew invite links show as a card outside the bubble where Community is signed in.
   const crewCards = (() => { try { feedContext(); return true; } catch { return false; } })();
   const manageWallets = useWalletSettings();
-  const { t, tr, format, settings } = display();
+  const { t, tr, format, lookName, settings } = display();
   const room = $derived(active.chat.kind === 'room');
   const group = $derived(active.chat.kind === 'group');
   // Whom @ can name in a group, and whom its messages name when they don't say.
@@ -159,6 +163,59 @@
     }
     return out;
   });
+
+  // Send effects. When a message with one lands while this chat is open, it
+  // plays over the chat from that message; opening the chat plays the newest
+  // from the last day. Each plays once on this device (firstPlay), and never
+  // more than one at a time. Its tag under the message plays it again.
+  const chatId = untrack(() => chatKey(active.chat));
+  let pane = $state<HTMLElement>();
+  let foot = $state<HTMLElement>();
+  let opened = false;
+  let newest = 0;
+  const effectOf = (message: Message) => message.kind === 'deleted' ? undefined : sendOf(message.effect);
+  function play(message: Message) {
+    const kind = effectOf(message)?.send;
+    if (!kind || !pane) return;
+    // From its bubble while that's in sight, otherwise from the chat as a whole.
+    const bubble = log?.querySelector('article[data-id="' + message.id + '"] .bubble');
+    const box = bubble?.getBoundingClientRect(), view = log?.getBoundingClientRect();
+    const seen = box && view && box.bottom > view.top && box.top < view.bottom;
+    void playSendEffect(kind, pane, seen ? bubble : null);
+  }
+  function landed(messages: Message[]) {
+    const day = Date.now() / 1000 - 86_400;
+    let chosen: Message | undefined;
+    for (const message of messages) {
+      if (effectOf(message) && message.created > day && firstPlay(chatId + ':' + message.id)) chosen = message;
+    }
+    if (chosen) { const message = chosen; void tick().then(() => play(message)); }
+  }
+  $effect(() => {
+    const messages = page.messages;
+    // Opening waits for the chat's first read, so what it brings in counts as there already.
+    if (loading && !opened) return;
+    untrack(() => {
+      const last = messages.at(-1)?.id ?? 0;
+      if (!opened) {
+        opened = true;
+        newest = last;
+        let latest = messages.length - 1;
+        while (latest >= 0 && !effectOf(messages[latest]!)) latest--;
+        if (latest >= 0) landed([messages[latest]!]);
+      } else if (last > newest) {
+        const arrived = messages.filter(message => message.id > newest);
+        newest = last;
+        landed(arrived);
+      }
+    });
+  });
+  /** Your own message, just sent with an effect: it plays now, from the box it was sent from. */
+  export function sent(effect: string, id: number) {
+    const kind = sendOf(effect)?.send;
+    if (!kind || !pane || !firstPlay(chatId + ':' + id)) return;
+    void playSendEffect(kind, pane, foot?.querySelector('.editor') ?? foot ?? null);
+  }
 
   export function focus() { composer?.focus(); }
   export async function find(search?: string) {
@@ -316,7 +373,7 @@
 <svelte:window onpointerdown={e => {
   if (tapped != null && (!(e.target instanceof Element) || !e.target.closest('article[data-id="' + tapped + '"]'))) tapped = undefined;
 }}/>
-<section aria-label={active.name}>
+<section aria-label={active.name} bind:this={pane}>
   {#if phone}
   <div class="heading" bind:clientWidth={headingWidth}>
     {#if narrow}<button class="icon back" aria-label={t('Back')} onclick={back}><Back size={26} strokeWidth={2.2}/></button>{/if}
@@ -437,6 +494,7 @@
         {@const showTools = viewer && (allowed || (room && !own)) && !['deleted', 'paid', 'request'].includes(message.kind ?? '')}
         {@const bare = big > 0 || (!!message.envelope && message.kind !== 'deleted')}
         {@const skin = !bare && !media && message.kind !== 'deleted' ? bubbleOf(lookOf(message)) : undefined}
+        {@const sentWith = effectOf(message)}
         {#if message.kind === 'system'}
           <p class="system" data-id={message.id}>{messageText(message, t)}</p>
         {:else}
@@ -487,6 +545,9 @@
                 </div>
                 {#if !hasByline || same}{@render tools()}{/if}
               </div>
+              {#if sentWith}
+                <button class="sent-with" onclick={() => play(message)}><Sparkles size={11}/>{format('Sent with {0}', lookName(sentWith.label))}</button>
+              {/if}
               {#if message.reactions?.length || message.earned}
                 <div class="reactions">
                   {#each message.reactions ?? [] as reaction}
@@ -506,13 +567,13 @@
       {/each}
     </div>
   </div>
-  <footer>
+  <footer bind:this={foot}>
     {#if !pinned}<button class="action down" title={t('Jump to newest')} aria-label={t('Jump to newest')} onclick={bottom}><Down size={15}/></button>{/if}
     {#if issue}<p role="alert">{tr(issue)} <button class="action" onclick={() => issue = ''}>{t('Close')}</button></p>{/if}
     {#if thinking}<small class="typing">OrienBot is thinking…</small>
     {:else if typing && allowed}<small class="typing">{typing} {typing.includes(', ') ? 'are' : 'is'} typing…</small>{/if}
     {#if allowed && viewer}
-      <Composer bind:this={composer} {active} bind:draft {viewer} {client} {picture} {act} {open} {members} due={due && room}
+      <Composer bind:this={composer} {active} bind:draft {viewer} {client} {picture} {act} {open} {members} {effects} due={due && room}
         replyText={draft.reply && quoteText(draft.reply)}
         replyAuthor={draft.reply && authors.get(draft.reply.author)}
         send={() => { if (!draft.edit) { closeSearch(); bottom(); } send(); }}/>
@@ -611,16 +672,20 @@
   @media (hover: none) {
     .direct .content, .direct.own .content { max-width: 84%; }
   }
+  /* What a message was sent with: quiet, under its bubble, and a click plays it again. */
+  .sent-with { display: flex; align-items: center; gap: 4px; width: fit-content; margin: 4px 3px 0; font-size: 10.5px; color: var(--dim); }
+  .sent-with:hover { color: var(--ink); }
+  .own .sent-with { margin-left: auto; }
   .reactions { margin-top: 4px; gap: 4px; flex-wrap: wrap; }
   .reactions small { display: inline-flex; align-items: center; gap: 3px; }
   .own .reactions { justify-content: end; }
   .reactions button { font-size: 11px; background: var(--surface); border: 1px solid var(--stroke); border-radius: 12px; color: var(--quiet); padding: 2px 7px; }
-  footer { padding: 14px 20px 18px; position: relative; }
+  footer { padding: 14px 20px 18px; position: relative; --composer-gutter: 20px; --composer-top: 14px; }
   footer p { color: var(--dim); font-size: 12.5px; margin: 0 0 9px; text-align: center; }
   .down { position: absolute; right: 23px; bottom: calc(100% + 4px); background: var(--panel); padding: 0; border-radius: 50%; }
   @media (max-width: 800px) {
     .heading { padding: 0 8px; gap: 4px; }
-    footer { padding: 10px; }
+    footer { padding: 10px; --composer-gutter: 10px; --composer-top: 10px; }
     .transcript { padding: 0 10px 8px; }
     .content { max-width: calc(100% - 92px); }
   }
@@ -633,7 +698,7 @@
   :global(.phone) .heading > .icon:last-child { color: var(--ink); }
   :global(.phone) .find { padding: 0 6px 0 16px; min-height: 48px; }
   :global(.phone) .transcript { padding: 0 16px 8px; }
-  :global(.phone) footer { padding: 8px 16px 10px; }
+  :global(.phone) footer { padding: 8px 16px 10px; --composer-gutter: 16px; --composer-top: 8px; }
   :global(.phone) .down { right: 16px; width: 44px; height: 44px; }
   :global(.phone) .reactions { gap: 6px; }
   :global(.phone) .reactions button { min-height: 30px; padding: 0 10px; border-radius: 15px; }

@@ -2849,6 +2849,10 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "この1時間のマイナーのレポート {1} 件中 {0} 件で接続に失敗"
+    ],
+    [
+      "^Sent with (.+)$",
+      "{0}で送信"
     ]
   ],
   "_guides": {
@@ -3922,5 +3926,19 @@
   "unfollowed": "フォロー解除",
   "account suspended": "アカウント停止",
   "Limits": "上限",
-  "New Rays are ready 3 days after you earn them.": "新しく獲得した Rays は 3 日後に使えるようになります。"
+  "New Rays are ready 3 days after you earn them.": "新しく獲得した Rays は 3 日後に使えるようになります。",
+  "Send with effect": "エフェクト付きで送信",
+  "It plays across the chat for everyone when your message arrives.": "メッセージが届くと、チャットの全員にエフェクトが表示されます。",
+  "Remove effect": "エフェクトを外す",
+  "Owned": "所持済み",
+  "Shop": "ショップ",
+  "150 Rays": "150 Rays",
+  "You don't have that effect yet.": "このエフェクトはまだ持っていません。",
+  "That effect isn't in the shop.": "このエフェクトはショップにありません。",
+  "Confetti": "紙吹雪",
+  "Sent with Confetti": "紙吹雪で送信",
+  "Starfall": "流れ星",
+  "Sent with Starfall": "流れ星で送信",
+  "Supernova": "超新星",
+  "Sent with Supernova": "超新星で送信"
 }

@@ -2849,6 +2849,10 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "Kết nối thất bại trong {0} trên {1} báo cáo của thợ đào giờ này"
+    ],
+    [
+      "^Sent with (.+)$",
+      "Đã gửi kèm {0}"
     ]
   ],
   "_guides": {
@@ -3922,5 +3926,19 @@
   "unfollowed": "đã bỏ theo dõi",
   "account suspended": "tài khoản bị tạm khóa",
   "Limits": "Giới hạn",
-  "New Rays are ready 3 days after you earn them.": "Rays mới sẽ sẵn sàng 3 ngày sau khi bạn nhận."
+  "New Rays are ready 3 days after you earn them.": "Rays mới sẽ sẵn sàng 3 ngày sau khi bạn nhận.",
+  "Send with effect": "Gửi kèm hiệu ứng",
+  "It plays across the chat for everyone when your message arrives.": "Hiệu ứng sẽ hiện khắp cuộc trò chuyện cho mọi người khi tin nhắn của bạn đến.",
+  "Remove effect": "Bỏ hiệu ứng",
+  "Owned": "Đã sở hữu",
+  "Shop": "Cửa hàng",
+  "150 Rays": "150 Rays",
+  "You don't have that effect yet.": "Bạn chưa có hiệu ứng này.",
+  "That effect isn't in the shop.": "Hiệu ứng này không có trong cửa hàng.",
+  "Confetti": "Hoa giấy",
+  "Sent with Confetti": "Đã gửi kèm Hoa giấy",
+  "Starfall": "Mưa sao",
+  "Sent with Starfall": "Đã gửi kèm Mưa sao",
+  "Supernova": "Siêu tân tinh",
+  "Sent with Supernova": "Đã gửi kèm Siêu tân tinh"
 }

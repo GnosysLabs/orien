@@ -2849,6 +2849,10 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "Fehlgeschlagene Verbindungen in {0} von {1} Mining-Berichten dieser Stunde"
+    ],
+    [
+      "^Sent with (.+)$",
+      "Mit {0} gesendet"
     ]
   ],
   "_guides": {
@@ -3922,5 +3926,19 @@
   "unfollowed": "entfolgt",
   "account suspended": "Konto gesperrt",
   "Limits": "Grenzen",
-  "New Rays are ready 3 days after you earn them.": "Neue Rays sind 3 Tage, nachdem du sie verdient hast, verfügbar."
+  "New Rays are ready 3 days after you earn them.": "Neue Rays sind 3 Tage, nachdem du sie verdient hast, verfügbar.",
+  "Send with effect": "Mit Effekt senden",
+  "It plays across the chat for everyone when your message arrives.": "Er läuft für alle über den Chat, sobald deine Nachricht ankommt.",
+  "Remove effect": "Effekt entfernen",
+  "Owned": "Gehört dir",
+  "Shop": "Shop",
+  "150 Rays": "150 Rays",
+  "You don't have that effect yet.": "Diesen Effekt hast du noch nicht.",
+  "That effect isn't in the shop.": "Diesen Effekt gibt es nicht im Shop.",
+  "Confetti": "Konfetti",
+  "Sent with Confetti": "Mit Konfetti gesendet",
+  "Starfall": "Sternschnuppen",
+  "Sent with Starfall": "Mit Sternschnuppen gesendet",
+  "Supernova": "Supernova",
+  "Sent with Supernova": "Mit Supernova gesendet"
 }

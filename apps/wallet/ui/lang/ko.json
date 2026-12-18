@@ -2849,6 +2849,10 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "이번 시간 채굴자 보고 {1}건 중 {0}건에서 연결 실패"
+    ],
+    [
+      "^Sent with (.+)$",
+      "{0} 효과로 보냄"
     ]
   ],
   "_guides": {
@@ -3922,5 +3926,19 @@
   "unfollowed": "팔로우 취소",
   "account suspended": "계정 정지",
   "Limits": "한도",
-  "New Rays are ready 3 days after you earn them.": "새로 받은 Rays는 3일 후에 사용할 수 있습니다."
+  "New Rays are ready 3 days after you earn them.": "새로 받은 Rays는 3일 후에 사용할 수 있습니다.",
+  "Send with effect": "효과와 함께 보내기",
+  "It plays across the chat for everyone when your message arrives.": "메시지가 도착하면 채팅방의 모두에게 효과가 재생돼요.",
+  "Remove effect": "효과 빼기",
+  "Owned": "보유 중",
+  "Shop": "상점",
+  "150 Rays": "150 Rays",
+  "You don't have that effect yet.": "아직 이 효과가 없어요.",
+  "That effect isn't in the shop.": "상점에 없는 효과예요.",
+  "Confetti": "색종이",
+  "Sent with Confetti": "색종이 효과로 보냄",
+  "Starfall": "별똥별",
+  "Sent with Starfall": "별똥별 효과로 보냄",
+  "Supernova": "초신성",
+  "Sent with Supernova": "초신성 효과로 보냄"
 }

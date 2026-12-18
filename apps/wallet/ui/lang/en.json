@@ -1886,6 +1886,10 @@
     [
       "^(\\d+) here$",
       "{0} here"
+    ],
+    [
+      "^Sent with (.+)$",
+      "Sent with {0}"
     ]
   ],
   "Enter the 12-character invite code.": "Enter the 12-character invite code.",
@@ -2402,5 +2406,19 @@
   "reaction taken back": "reaction taken back",
   "repost taken back": "repost taken back",
   "unfollowed": "unfollowed",
-  "account suspended": "account suspended"
+  "account suspended": "account suspended",
+  "Send with effect": "Send with effect",
+  "It plays across the chat for everyone when your message arrives.": "It plays across the chat for everyone when your message arrives.",
+  "Remove effect": "Remove effect",
+  "Owned": "Owned",
+  "Shop": "Shop",
+  "150 Rays": "150 Rays",
+  "You don't have that effect yet.": "You don't have that effect yet.",
+  "That effect isn't in the shop.": "That effect isn't in the shop.",
+  "Confetti": "Confetti",
+  "Sent with Confetti": "Sent with Confetti",
+  "Starfall": "Starfall",
+  "Sent with Starfall": "Sent with Starfall",
+  "Supernova": "Supernova",
+  "Sent with Supernova": "Sent with Supernova"
 }

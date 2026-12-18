@@ -9,6 +9,10 @@
 //! else; the receiver can wear it or not. Rays never move between people:
 //! only items do, and items can't be cashed out.
 //!
+//! Send effects (confetti, starfall, supernova) are kept, never worn: the
+//! sender picks one they own for a message as it's sent, and everyone in
+//! that chat sees it play when the message lands (see `send_effect`).
+//!
 //! A purchase takes settled Rays only,
 //! so faked activity that gets deleted is dropped before it can buy
 //! anything. Rays go only here and to an Orien's adoption and food
@@ -72,6 +76,9 @@ pub const SLOTS: [&str; 12] = ["name", "font", "size", "frame", "bubble", "emble
 /// What an Orien wears, worn through its owner's account and never part of
 /// the owner's own look.
 pub const OUTFIT: [&str; 5] = ["hat", "face", "neck", "back", "aura"];
+/// Kinds of item that are kept, never worn, so never one of `SLOTS`: send
+/// effects, picked for a message as it's sent.
+pub const KEPT: [&str; 1] = ["send"];
 
 pub struct Item {
     pub id: &'static str,
@@ -164,6 +171,8 @@ pub const ITEMS: &[Item] = &[
     item("effect-starfall", "effect", 400), item("effect-data-rain", "effect", 400),
     item("effect-aurora", "effect", 500), item("effect-sunbeams", "effect", 500),
     item("effect-ray-shower", "effect", 500), item("effect-warp", "effect", 800),
+    // Send effects: kept, and picked for a message as it's sent (never worn).
+    item("send-confetti", "send", 150), item("send-starfall", "send", 150), item("send-supernova", "send", 150),
     // Outfits for your Orien.
     item("hat-party", "hat", 80), item("hat-beanie", "hat", 120), item("hat-flowers", "hat", 200),
     item("hat-crown", "hat", 400), item("hat-wizard", "hat", 250), item("hat-halo", "hat", 300),
@@ -291,6 +300,16 @@ impl Store {
         )?)
     }
 
+    /// The send effect `account` picked for a message, checked before the
+    /// message is posted: none, or one in the shop that they own (the free
+    /// accounts own them all). Gives its id. Sending spends no Rays.
+    pub fn send_effect(&self, account: i64, id: Option<&str>) -> Result<Option<&'static str>> {
+        let Some(id) = id.map(str::trim).filter(|id| !id.is_empty()) else { return Ok(None) };
+        let Some(item) = find(id).filter(|item| item.slot == "send") else { bail!("That effect isn't in the shop.") };
+        ensure!(self.shop_owns(account, item.id)?, "You don't have that effect yet.");
+        Ok(Some(item.id))
+    }
+
     /// What `account` wears, for everyone to see: an object with a key per
     /// slot worn, or null when nothing is (or the account is suspended).
     /// Its Orien's outfit isn't part of it (see `outfit`).
@@ -311,8 +330,9 @@ impl Store {
         let worn: Map<String, Value> = query
             .query_map([account], |r| Ok((r.get::<_, String>(0)?, Value::String(r.get(1)?))))?
             // Keep purchase history, but never send retired outfits to older clients.
+            // Kept items (send effects) are never worn.
             .filter(|row| row.as_ref().map_or(true, |(slot, id)| {
-                OUTFIT.contains(&slot.as_str()) == outfit && (!outfit || id.as_str().and_then(find).is_some())
+                OUTFIT.contains(&slot.as_str()) == outfit && !KEPT.contains(&slot.as_str()) && (!outfit || id.as_str().and_then(find).is_some())
             }))
             .collect::<rusqlite::Result<_>>()?;
         Ok(if worn.is_empty() { Value::Null } else { Value::Object(worn) })
@@ -543,8 +563,8 @@ impl Store {
                 params![account, -price * RAY],
             )?;
         }
-        // Bought for yourself: worn at once.
-        if owner == account {
+        // Bought for yourself: worn at once, unless it's kept, not worn.
+        if owner == account && SLOTS.contains(&item.slot) {
             tx.execute(
                 "INSERT INTO shop_worn (account, slot, item) VALUES (?1, ?2, ?3)
                  ON CONFLICT(account, slot) DO UPDATE SET item = ?3",
@@ -793,8 +813,9 @@ impl Store {
                 "INSERT INTO shop_owned (account, item, giver, price, at, orn) VALUES (?1, ?2, ?3, 0, ?4, ?5)",
                 params![owner, item, account, at as i64, *price as i64],
             )?;
-            if owner == account {
-                let slot = find(item).map(|i| i.slot).unwrap_or_default();
+            // Worn at once when bought for yourself, but for what's kept.
+            let slot = find(item).map(|i| i.slot).unwrap_or_default();
+            if owner == account && SLOTS.contains(&slot) {
                 tx.execute(
                     "INSERT INTO shop_worn (account, slot, item) VALUES (?1, ?2, ?3)
                      ON CONFLICT(account, slot) DO UPDATE SET item = ?3",
@@ -1042,7 +1063,8 @@ mod tests {
         let mut seen = std::collections::HashSet::new();
         for item in ITEMS {
             assert!(seen.insert(item.id), "{} twice", item.id);
-            assert!(SLOTS.contains(&item.slot));
+            // Worn in a slot, or kept and never worn.
+            assert!(SLOTS.contains(&item.slot) != KEPT.contains(&item.slot), "{}", item.id);
             assert!(item.price > 0);
             assert!(item.id.starts_with(match item.slot {
                 "name" => "name-",
@@ -1052,6 +1074,7 @@ mod tests {
                 "bubble" => "bubble-",
                 "emblem" => "",
                 "effect" => "effect-",
+                "send" => "send-",
                 outfit => {
                     assert!(OUTFIT.contains(&outfit));
                     outfit
@@ -1059,8 +1082,8 @@ mod tests {
             }));
         }
         assert_eq!(ITEMS.iter().filter(|i| i.id.starts_with("sign-")).count(), 12);
-        for slot in SLOTS {
-            assert!(ITEMS.iter().any(|i| i.slot == slot), "nothing for {slot}");
+        for slot in SLOTS.iter().chain(&KEPT) {
+            assert!(ITEMS.iter().any(|i| i.slot == *slot), "nothing for {slot}");
         }
     }
 
@@ -1081,6 +1104,66 @@ mod tests {
         store.shop_wear(maya, "frame", Some("frame-eclipse")).unwrap();
         assert!(store.shop_wear(maya, "frame", Some("frame-prism")).is_err(), "not owned");
         assert!(store.shop_wear(maya, "name", Some("frame-eclipse")).is_err(), "wrong slot");
+    }
+
+    #[test]
+    fn a_send_effect_is_bought_and_kept_but_never_worn() {
+        let store = Store::in_memory().unwrap();
+        let maya = signed_up(&store, "maya");
+        let sam = signed_up(&store, "sam");
+        give(&store, maya, 520);
+        let shop = store.shop_buy(maya, "send-confetti", None, now()).unwrap();
+        assert_eq!(shop["balance"], 370.0, "150 Rays");
+        let confetti = shop["items"].as_array().unwrap().iter().find(|i| i["id"] == "send-confetti").unwrap().clone();
+        assert_eq!((confetti["slot"].as_str(), confetti["owned"].as_bool()), (Some("send"), Some(true)));
+        assert_eq!(shop["worn"], Value::Null, "kept, not worn");
+        assert_eq!(store.look(maya).unwrap(), Value::Null);
+        assert!(store.shop_wear(maya, "send", Some("send-confetti")).is_err(), "there is no send slot");
+        assert!(store.shop_buy(maya, "send-confetti", None, now()).unwrap_err().to_string().contains("already own"));
+        // What she wears stays as it is.
+        store.shop_buy(maya, "name-ember", None, now()).unwrap();
+        store.shop_buy(maya, "send-starfall", None, now()).unwrap();
+        assert_eq!(store.look(maya).unwrap(), json!({ "name": "name-ember" }));
+        // Given like any item, and not put on for them either.
+        store.shop_buy(maya, "send-supernova", Some(sam), now()).unwrap();
+        let theirs = store.shop(sam).unwrap();
+        let supernova = theirs["items"].as_array().unwrap().iter().find(|i| i["id"] == "send-supernova").unwrap().clone();
+        assert_eq!((supernova["owned"].as_bool(), supernova["gift_from"].as_str()), (Some(true), Some("maya")));
+        assert_eq!(theirs["worn"], Value::Null);
+        // Paid in ORN: given, and still not worn.
+        let at = now();
+        let order = store.shop_order(sam, &ids(&["send-confetti", "frame-mint"]), None, &wallet_of("sam"), 1, 1, at).unwrap();
+        store.shop_order_settle(order, 230 * UNIT, 2, at).unwrap();
+        assert_eq!(store.shop_order_view(order, sam).unwrap()["given"], json!(["send-confetti", "frame-mint"]));
+        assert_eq!(store.look(sam).unwrap(), json!({ "frame": "frame-mint" }));
+        let worn: i64 = store.db.query_row("SELECT COUNT(*) FROM shop_worn WHERE slot = 'send'", [], |r| r.get(0)).unwrap();
+        assert_eq!(worn, 0);
+    }
+
+    #[test]
+    fn only_an_owned_send_effect_goes_on_a_message() {
+        let store = Store::in_memory().unwrap();
+        let cypher = signed_up(&store, "cyph3r");
+        let _face = signed_up(&store, "spaceface");
+        let maya = signed_up(&store, "maya");
+        assert_eq!(store.send_effect(maya, None).unwrap(), None);
+        assert_eq!(store.send_effect(maya, Some("")).unwrap(), None);
+        let refused = |account: i64, id: &str| store.send_effect(account, Some(id)).unwrap_err().to_string();
+        assert_eq!(refused(maya, "send-confetti"), "You don't have that effect yet.");
+        for id in ["send-sparkles", "frame-eclipse", "effect-confetti"] {
+            assert_eq!(refused(maya, id), "That effect isn't in the shop.");
+            assert_eq!(refused(cypher, id), "That effect isn't in the shop.", "not even for the free accounts");
+        }
+        // The free accounts have every one without buying.
+        for item in ITEMS.iter().filter(|i| i.slot == "send") {
+            assert_eq!(store.send_effect(cypher, Some(item.id)).unwrap(), Some(item.id));
+        }
+        give(&store, maya, 150);
+        store.shop_buy(maya, "send-confetti", None, now()).unwrap();
+        assert_eq!(store.send_effect(maya, Some("send-confetti")).unwrap(), Some("send-confetti"));
+        assert_eq!(refused(maya, "send-starfall"), "You don't have that effect yet.");
+        // Sending spends nothing.
+        assert_eq!(store.shop(maya).unwrap()["balance"], 0.0);
     }
 
     #[test]

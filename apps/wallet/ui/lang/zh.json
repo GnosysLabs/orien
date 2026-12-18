@@ -2849,6 +2849,10 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "本小时 {1} 份矿工报告中有 {0} 份连接失败"
+    ],
+    [
+      "^Sent with (.+)$",
+      "已用{0}特效发送"
     ]
   ],
   "_guides": {
@@ -3922,5 +3926,19 @@
   "unfollowed": "已取消关注",
   "account suspended": "账号已停用",
   "Limits": "上限",
-  "New Rays are ready 3 days after you earn them.": "新获得的 Rays 需等 3 天才能使用。"
+  "New Rays are ready 3 days after you earn them.": "新获得的 Rays 需等 3 天才能使用。",
+  "Send with effect": "带特效发送",
+  "It plays across the chat for everyone when your message arrives.": "你的消息送达时，聊天里的每个人都会看到它播放。",
+  "Remove effect": "移除特效",
+  "Owned": "已拥有",
+  "Shop": "商店",
+  "150 Rays": "150 Rays",
+  "You don't have that effect yet.": "你还没有这个特效。",
+  "That effect isn't in the shop.": "商店里没有这个特效。",
+  "Confetti": "彩纸",
+  "Sent with Confetti": "已用彩纸特效发送",
+  "Starfall": "流星雨",
+  "Sent with Starfall": "已用流星雨特效发送",
+  "Supernova": "超新星",
+  "Sent with Supernova": "已用超新星特效发送"
 }

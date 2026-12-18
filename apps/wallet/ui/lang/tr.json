@@ -2849,6 +2849,10 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "Bu saatki {1} madenci raporunun {0} tanesinde bağlantı başarısız"
+    ],
+    [
+      "^Sent with (.+)$",
+      "{0} ile gönderildi"
     ]
   ],
   "_guides": {
@@ -3922,5 +3926,19 @@
   "unfollowed": "takipten çıktı",
   "account suspended": "hesap askıya alındı",
   "Limits": "Sınırlar",
-  "New Rays are ready 3 days after you earn them.": "Yeni Rays, kazandıktan 3 gün sonra kullanılabilir olur."
+  "New Rays are ready 3 days after you earn them.": "Yeni Rays, kazandıktan 3 gün sonra kullanılabilir olur.",
+  "Send with effect": "Efektle gönder",
+  "It plays across the chat for everyone when your message arrives.": "Mesajınız ulaştığında sohbetteki herkes için oynatılır.",
+  "Remove effect": "Efekti kaldır",
+  "Owned": "Sizin",
+  "Shop": "Mağaza",
+  "150 Rays": "150 Rays",
+  "You don't have that effect yet.": "Bu efekte henüz sahip değilsiniz.",
+  "That effect isn't in the shop.": "Bu efekt mağazada yok.",
+  "Confetti": "Konfeti",
+  "Sent with Confetti": "Konfeti ile gönderildi",
+  "Starfall": "Yıldız yağmuru",
+  "Sent with Starfall": "Yıldız yağmuru ile gönderildi",
+  "Supernova": "Süpernova",
+  "Sent with Supernova": "Süpernova ile gönderildi"
 }

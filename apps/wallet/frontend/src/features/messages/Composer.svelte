@@ -4,24 +4,30 @@
   import X from '@lucide/svelte/icons/x';
   import Plus from '@lucide/svelte/icons/plus';
   import Photo from '@lucide/svelte/icons/image';
+  import Sparkles from '@lucide/svelte/icons/sparkles';
+  import Shop from '@lucide/svelte/icons/arrow-up-right';
+  import Check from '@lucide/svelte/icons/check';
   import { display } from '../../preferences.svelte.ts';
   import { submitOnEnter, type Act, type Draft, type Message, type Messenger, type Person, type ThreadRow } from '../../services/messages.ts';
-  import { mentionChoices, resetEdit, validDraft, type Panel } from './model.ts';
+  import { mentionChoices, resetEdit, validDraft, type Effects, type Panel } from './model.ts';
   import Avatar from './Avatar.svelte';
-  import { named } from '../looks/looks.ts';
+  import { named, sendItems, sendOf } from '../looks/looks.ts';
+  import SendMotif from '../looks/SendMotif.svelte';
   import { lookOf } from '../looks/known.svelte.ts';
   import Picture from './Picture.svelte';
   import { haptic, phone } from '../../platform.ts';
   import { lift, popup } from '../../components/popup.ts';
 
-  let { active, draft = $bindable(), replyText, replyAuthor, viewer, client, picture, act, send, open, due, members }: {
+  let { active, draft = $bindable(), replyText, replyAuthor, viewer, client, picture, act, send, open, due, members, effects }: {
     replyText?: string; replyAuthor?: Person;
+    /** Send effects from the Rays shop: without them there's no Send with effect. */
+    effects?: Effects;
     /** A group's members, whom @ offers there without asking the server. */
     members?: Person[];
     active: ThreadRow; draft: Draft; viewer: number; client: Messenger; picture: Messenger['picture'];
     act: Act; send: () => void; open: (panel: Panel) => void; due: boolean;
   } = $props();
-  const { t, tr } = display();
+  const { t, tr, format, lookName } = display();
   const room = $derived(active.chat.kind === 'room');
   const group = $derived(active.chat.kind === 'group');
   // Orien Announcements takes words and photos only, and shows no typing.
@@ -42,6 +48,31 @@
   let ping = 0;
   let idle: ReturnType<typeof setTimeout>;
 
+  // Send with effect: the picker shows the shop's send effects side by side.
+  // One you own is armed for the next message (a chip by the box says so, and
+  // takes it off); one you don't have yet opens the Rays shop on Send effects.
+  // Not where nothing can carry one: Orien Announcements, edits.
+  let choosing = $state(false);
+  let offered = $state.raw<Awaited<ReturnType<Effects['owned']>>>();
+  let effectsIssue = $state(false);
+  const effectful = $derived(!!effects && !channel);
+  const armed = $derived(draft.edit ? undefined : sendOf(draft.effect));
+  async function pickEffect() {
+    plus = false;
+    choosing = true;
+    effectsIssue = false;
+    try {
+      const list = await effects!.owned();
+      if (alive) offered = list;
+    } catch { if (alive) effectsIssue = true; }
+  }
+  function arm(id: string) {
+    haptic('select');
+    draft.effect = draft.effect === id ? undefined : id;
+    choosing = false;
+    if (!phone) focus();
+  }
+
   export function focus() { compose?.focus(); }
   export async function edit(message: Message) {
     if (draft.sending) return;
@@ -59,6 +90,7 @@
   }
   export function escape() {
     if (mention) mention = undefined;
+    else if (choosing) choosing = false;
     else if (plus) plus = false;
     else if (draft.sending) return false;
     else if (draft.edit) resetEdit(draft);
@@ -122,6 +154,7 @@
   function submit() {
     if (!ready) return;
     plus = false;
+    choosing = false;
     mention = undefined;
     stop();
     send();
@@ -246,6 +279,9 @@
       {#if room}
         <button class:due onclick={() => tool('wheel')}><span class="tile" aria-hidden="true">{@render wheel()}</span>{t('Lucky wheel')}</button>
       {/if}
+      {#if effectful}
+        <button onclick={pickEffect}><span class="tile"><Sparkles size={25} strokeWidth={1.8}/></span>{t('Send with effect')}</button>
+      {/if}
     </div>
   {:else if plus && plusButton}
     <!-- Desktop: as in v1, + opens a small menu floating above it, each row
@@ -260,6 +296,41 @@
       {#if room}
         <button role="menuitem" class:due onclick={() => tool('wheel')}><span>{t('Lucky wheel')}</span><span class="glyph" aria-hidden="true">{@render wheel()}</span></button>
       {/if}
+      {#if effectful}
+        <button role="menuitem" onclick={pickEffect}><span>{t('Send with effect')}</span><span class="glyph" aria-hidden="true"><Sparkles size={16}/></span></button>
+      {/if}
+    </div>
+  {/if}
+  {#if choosing && effectful && !draft.edit}
+    <!-- The three effects side by side, split by hairlines that run across the chat. -->
+    <div class="effects" role="group" aria-label={t('Send with effect')}>
+      <div class="effects-head">
+        <span><b>{t('Send with effect')}</b>{effectsIssue ? '' : ' · ' + t('Plays for everyone in the chat as your message lands.')}</span>
+        {#if effectsIssue}
+          <span class="issue" role="alert">{t('Couldn’t reach Orien Network. Try again.')}</span>
+          <button class="action tiny" onclick={pickEffect}>{t('Try again')}</button>
+        {/if}
+        <button class="icon" aria-label={t('Close')} title={t('Close')} onclick={() => choosing = false}><X size={14}/></button>
+      </div>
+      <div class="effects-row">
+        {#each sendItems as item (item.id)}
+          {@const sold = offered?.find(effect => effect.id === item.id)}
+          {#if !offered || sold}
+            {@const on = draft.effect === item.id}
+            <button class="effect" aria-pressed={sold?.owned ? on : undefined} disabled={!sold || (!sold.owned && !effects?.shop)}
+              title={sold && !sold.owned ? t('Rays shop') : undefined}
+              onclick={() => sold?.owned ? arm(item.id) : effects?.shop?.()}>
+              <span class="swatch"><SendMotif kind={item.send!}/></span>
+              <span class="what">
+                <b>{lookName(item.label)}</b>
+                <small>{!sold ? t('Loading…') : sold.owned ? t('Yours') : format('{0} Rays', sold.price)}</small>
+              </span>
+              {#if sold && !sold.owned}<span class="mark"><Shop size={14}/></span>{:else if on}<span class="mark"><Check size={14}/></span>{/if}
+            </button>
+          {/if}
+        {/each}
+        {#if offered && !offered.length}<p class="none">{t('Not available')}</p>{/if}
+      </div>
     </div>
   {/if}
   {#if mention && choices.length}
@@ -269,6 +340,15 @@
           <Avatar name={person.name} id={person.id} file={person.picture} kind={person.bot ? 'room' : 'direct'} size={22} load={picture} pet={person.pet}/><span class="who"><span use:named={person.bot ? undefined : lookOf(person)}>@{person.name}</span></span>{person.bot ? ' · Bot' : ''}
         </button>
       {/each}
+    </div>
+  {/if}
+  {#if armed && effectful}
+    <!-- Armed: the next message carries this effect. Its name opens the picker again. -->
+    <div class="armed">
+      <span class="ui-chip">
+        <button class="armed-name" disabled={draft.sending} onclick={pickEffect}><Sparkles size={12}/>{format('Sends with {0}', lookName(armed.label))}</button>
+        <button class="armed-off" aria-label={t('Remove')} title={t('Remove')} disabled={draft.sending} onclick={() => draft.effect = undefined}><X size={12}/></button>
+      </span>
     </div>
   {/if}
   <div class="editor">
@@ -371,6 +451,50 @@
     background: radial-gradient(circle at 50% 42%, #ffdb87 4px, #c9952f 4.5px, transparent 5px), linear-gradient(170deg, #eb4635 38%, #b50f21 39%); }
   .packet.small { width: 14px; height: 18px; border-radius: 2.5px; box-shadow: 0 1px 2px #0004;
     background: radial-gradient(circle at 50% 42%, #ffdb87 2.2px, #c9952f 2.6px, transparent 3px), linear-gradient(170deg, #eb4635 38%, #b50f21 39%); }
+  /* Send with effect: a strip laid over the foot of the chat, so nothing in
+     it moves. Its hairlines run edge to edge across the chat (--composer-gutter
+     and --composer-top are the footer's padding); the three effects sit side
+     by side, the armed one underlined like a tab. */
+  .effects { position: absolute; z-index: 3; left: calc(var(--composer-gutter, 0px) * -1); right: calc(var(--composer-gutter, 0px) * -1);
+    bottom: calc(100% + var(--composer-top, 0px)); background: var(--background); border-block: 1px solid var(--divider);
+    animation: effects-in .16s ease-out; }
+  @keyframes effects-in { from { opacity: 0; transform: translateY(4px); } }
+  @media (prefers-reduced-motion: reduce) { .effects { animation: none; } }
+  .effects-head { display: flex; align-items: center; gap: 8px; min-height: 34px; font-size: 12px; color: var(--dim);
+    padding: 0 max(4px, calc(var(--composer-gutter, 0px) - 8px)) 0 var(--composer-gutter, 0px); border-bottom: 1px solid var(--divider); }
+  .effects-head > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .effects-head b { color: var(--ink); font-weight: 560; }
+  .effects-head .issue { color: var(--quiet); }
+  .effects-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .effect { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; text-align: left; color: var(--dim);
+    box-shadow: inset 0 -2px 0 transparent; }
+  .effect:first-child { padding-left: max(12px, var(--composer-gutter, 0px)); }
+  .effect + .effect { border-left: 1px solid var(--divider); }
+  .effect:enabled:hover { background: color-mix(in oklab, var(--surface) 55%, transparent); color: var(--ink); }
+  .effect:disabled { opacity: 1; cursor: default; }
+  .effect[aria-pressed=true] { color: var(--accent); background: color-mix(in oklab, var(--accent) 7%, transparent); box-shadow: inset 0 -2px 0 var(--accent); }
+  .effect { position: relative; }
+  .mark { flex: none; display: grid; }
+  .swatch { flex: none; width: 34px; height: 34px; border-radius: 4px; overflow: hidden;
+    background: linear-gradient(160deg, color-mix(in oklab, var(--accent) 18%, #0b1512), #050a08); }
+  .what { flex: 1; display: grid; min-width: 0; }
+  .what b, .what small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .what b { font-size: 13px; font-weight: 560; color: var(--ink); }
+  .what small { font-size: 11.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .effect[aria-pressed=true] small { color: var(--accent); }
+  .none { grid-column: 1 / -1; margin: 0; padding: 12px var(--composer-gutter, 12px); }
+  /* Armed: a chip above the send button. */
+  .armed { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+  .armed .ui-chip { gap: 2px; padding: 0 3px 0 0; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .armed button { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; color: inherit; font: inherit; }
+  .armed-name { padding: 0 4px 0 10px; font-weight: 560; }
+  .armed-off { justify-content: center; width: 22px; border-radius: 50%; }
+  .armed-off:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+  :global(.phone) .armed button { min-height: 34px; }
+  :global(.phone) .armed-off { width: 30px; }
+  /* iPhone: each third is narrow, so the drawing sits above its name. */
+  :global(.phone) .effect { flex-direction: column; align-items: flex-start; gap: 7px; padding-block: 12px; }
+  :global(.phone) .mark { position: absolute; top: 12px; right: 10px; }
   .tray .due::after { content: ''; position: absolute; top: 2px; left: calc(50% + 22px); width: 10px; height: 10px; border-radius: 50%;
     background: #ff3b30; box-shadow: 0 0 0 2px var(--background); }
 </style>

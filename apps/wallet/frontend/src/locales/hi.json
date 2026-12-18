@@ -1119,5 +1119,15 @@
   "Amber": "अंबर",
   "Orange": "नारंगी",
   "Rose": "गुलाबी",
-  "Pearl": "मोती"
+  "Pearl": "मोती",
+  "Yours": "आपका",
+  "Buy · {0} Rays": "खरीदें · {0} Rays",
+  "Buy · {0} ORN": "खरीदें · {0} ORN",
+  "Bought once, yours to keep. Pick one when you send a message and it plays for everyone in the chat.": "एक बार खरीदें, हमेशा आपका। संदेश भेजते समय एक चुनें, और चैट में सभी को यह दिखेगा।",
+  "Send with effect": "इफ़ेक्ट के साथ भेजें",
+  "Plays for everyone in the chat as your message lands.": "आपका संदेश पहुँचते ही चैट में सभी को यह दिखेगा।",
+  "Sends with {0}": "{0} के साथ भेजा जाएगा",
+  "Sent with {0}": "{0} के साथ भेजा गया",
+  "You don't have that effect yet.": "यह इफ़ेक्ट अभी आपके पास नहीं है।",
+  "That effect isn't in the shop.": "यह इफ़ेक्ट शॉप में नहीं है।"
 }

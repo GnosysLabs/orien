@@ -54,6 +54,8 @@ export interface Message {
   crew?: { name: string; slug: string | null; emblem: string; level: number; colour: string | null; goal: string | null; rays: number | null; miners: string[] } | null;
   post?: SharedPost;
   post_only?: boolean;
+  /** The send effect its sender picked from the Rays shop ("send-confetti"), played as it lands. */
+  effect?: string | null;
 }
 
 interface Summary { id: number; updated: number; unread: boolean; last: Message | null }
@@ -105,7 +107,9 @@ export interface Inbox {
   groups: Group[];
 }
 export type Attachment = { data: string; uploaded?: string };
-export type Draft = { body: string; photos?: Attachment[]; gif?: Gif; edit?: { id: number; original: string }; reply?: { id: number; author: string; body: string }; sending?: boolean; issue?: string };
+export type Draft = { body: string; photos?: Attachment[]; gif?: Gif; edit?: { id: number; original: string }; reply?: { id: number; author: string; body: string }; sending?: boolean; issue?: string;
+  /** A send effect you own ("send-confetti"), carried by the next message sent. */
+  effect?: string };
 export type ThreadRow = {
   chat: Chat; name: string; picture?: string | null; last?: Message | null; unread?: boolean;
   updated?: number; peer?: number; listing?: string | null; blocked?: boolean; count?: number; look?: Look | null;
@@ -119,7 +123,7 @@ export type MessageQuery =
   | { kind: 'thread'; chat: Chat; before?: number; cursor?: Cursor; open?: boolean }
   | { kind: 'people'; term: string; room?: boolean };
 export type Cursor = { after: number; changes: number };
-export type TextRequest = { viewer: number; chat: Chat; body: string; replyTo?: number; gif?: Gif; pictures?: string[] };
+export type TextRequest = { viewer: number; chat: Chat; body: string; replyTo?: number; gif?: Gif; pictures?: string[]; effect?: string };
 export type Receipt = { id: number; conversation?: number | null; bot?: string | boolean };
 export type Notice = { conversation: number; message: number };
 export type Status = { notice?: Notice; me: number | null; privateUnread: number; roomRead: number; latest?: number; mine?: boolean };

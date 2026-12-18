@@ -8,7 +8,7 @@
   import { chatKey, matchesMessage, mergeThread, messageText, rows, threadUnread, type Act, type Chat, type Inbox,
     type Message, type Messenger, type Person, type Thread, type ThreadRow } from '../../services/messages.ts';
   import { canTranslate, deliver, personRow, problem, resetEdit, translationKey, translationSources,
-    validDraft, type Panel, type TranslationSource } from './model.ts';
+    validDraft, type Effects, type Panel, type TranslationSource } from './model.ts';
   import type { Mailbox, MessageTarget } from './mailbox.svelte.ts';
   import Chats from './Chats.svelte';
   import Conversation from './Conversation.svelte';
@@ -22,8 +22,10 @@
   import { FeedState, setFeed, type FeedMemory } from '../community/feed.svelte.ts';
   import type { CommunityClient } from '../../services/community.ts';
 
-  let { menu, banner, client, exit, mailbox, owner, openPost, names = {}, community, feedMemory, viewProfile }: {
+  let { menu, banner, client, exit, mailbox, owner, openPost, names = {}, community, feedMemory, viewProfile, openShop }: {
     community?: CommunityClient; feedMemory?: FeedMemory; viewProfile?: (name: string) => void;
+    /** The Rays shop, on a tab: the effect picker opens it on Send effects. */
+    openShop?: (tab: string) => void;
     names?: Record<string, string>;
     openPost?: (id: number) => void;
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; client?: Messenger; exit: () => void;
@@ -84,6 +86,25 @@
   const active = $derived(items.find(row => chatKey(row.chat) === key) ?? selected);
   const viewer = $derived(inbox?.me ?? null);
   const unread = (row: ThreadRow) => threadUnread(row, key, seen, mailbox);
+  // Your send effects, as the Rays shop has them: read the first time the
+  // picker opens, kept for a minute, and read again after going to the shop.
+  let effectsRead: { viewer: number; at: number; list: ReturnType<Effects['owned']> } | undefined;
+  const effects = $derived.by((): Effects | undefined => {
+    const shop = community, me = viewer;
+    if (!shop || !me) return;
+    return {
+      owned() {
+        if (effectsRead?.viewer !== me || Date.now() - effectsRead.at > 60_000) {
+          const list = shop.request(me, { kind: 'shop' }).then(found => found.items.filter(item => item.slot === 'send')
+            .map(item => ({ id: item.id, price: Number(item.price), owned: item.owned || found.free })));
+          effectsRead = { viewer: me, at: Date.now(), list };
+          list.catch(() => { if (effectsRead?.list === list) effectsRead = undefined; });
+        }
+        return effectsRead!.list;
+      },
+      shop: openShop && (() => { effectsRead = undefined; openShop('Send effects'); }),
+    };
+  });
   $effect(() => { if (inbox) mailbox.unread = !!viewer && items.some(unread); });
 
   let inboxVersion = 0;
@@ -499,8 +520,10 @@
     draft.sending = true;
     draft.issue = '';
     try {
-      await deliver(client, viewer, target.chat, draft, current, (chat, bot, id) => {
+      await deliver(client, viewer, target.chat, draft, current, (chat, bot, id, effect) => {
         if (!current()) return;
+        // Your own effect plays at once, not when the chat next reads its messages.
+        if (effect) void tick().then(() => { if (current() && key === chatKey(chat)) conversation?.sent(effect, id); });
         if (bot === 'thinking') {
           botWait = id;
           clearTimeout(botExpiry);
@@ -606,7 +629,7 @@
         {#key key}
           <Conversation bind:this={conversation} quick={inbox.room.reactions} {active} {viewer} you={inbox.room.you} {page} {picture} {loading} {loadingOlder} {olderFailed} {act} {client}
             thinking={key === 'room' && !!botWait} translated={threadTranslation} {send} {narrow} back={() => choose()}
-            {translating} translate={toggleTranslation}
+            {translating} translate={toggleTranslation} {effects}
             open={value => { if (value.kind === 'post' && openPost) openPost(value.id); else if (value.kind === 'profile' && showPerson(value.person)) return; else panel = value; }}
             muted={mailbox.muted} mute={() => mailbox.save(mailbox.read, !mailbox.muted)}
             older={() => loadThread(true)} bind:draft={drafts[key]!} reload={id => changed(false, undefined, id)}/>

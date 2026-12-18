@@ -14,3 +14,6 @@ export function dressSample(slot: string, id: string | null) {
   worn = { ...worn, [slot]: id };
   return true;
 }
+/** The send effects rowan keeps. Bought in the sample shop and checked by
+ *  the sample chats, which send only an owned one, as the Market does. */
+export const sampleEffects = new Set(['send-confetti']);
