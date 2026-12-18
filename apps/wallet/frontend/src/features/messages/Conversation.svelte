@@ -260,6 +260,8 @@
   // from the last day. Each plays once on this device (firstPlay), and never
   // more than one at a time. Its tag under the message plays it again.
   const chatId = untrack(() => chatKey(active.chat));
+  /** How long your own supernova waits for its message to show. */
+  const SENT_WAIT = 15_000;
   let pane = $state<HTMLElement>();
   let foot = $state<HTMLElement>();
   let opened = false;
@@ -302,15 +304,28 @@
     });
   });
   /** Your own message, just sent with an effect: it plays from the message as
-   *  soon as it shows (a supernova goes off behind it), or from the box it was
-   *  sent from if the chat hasn't shown it in a couple of seconds. */
+   *  soon as it shows, or from the box it was sent from if the chat hasn't
+   *  shown it in a couple of seconds. A supernova goes off behind its
+   *  message, so it never plays from the box: the chat only shows the message
+   *  after reading its messages again, which can take a few seconds, so it
+   *  waits for it, and plays over the chat as a whole if it never shows. */
   export function sent(effect: string, id: number) {
     const kind = sendOf(effect)?.send;
     if (!kind || !pane || !firstPlay(chatId + ':' + id)) return;
     const started = performance.now();
     const look = () => {
+      if (!pane?.isConnected) return;
       const bubble = log?.querySelector('article[data-id="' + id + '"] .bubble');
-      if (bubble || performance.now() - started > 2500) void playSendEffect(kind, pane!, bubble ?? foot?.querySelector('.editor') ?? foot ?? null);
+      // A frame more, so the chat has scrolled the new message into sight.
+      if (bubble) requestAnimationFrame(() => {
+        if (!bubble.isConnected || !pane) return;
+        // A supernova out of sight (you'd scrolled up) plays over the chat as a whole.
+        const box = bubble.getBoundingClientRect(), view = log?.getBoundingClientRect();
+        const seen = view && box.bottom > view.top && box.top < view.bottom;
+        void playSendEffect(kind, pane, seen || kind !== 'supernova' ? bubble : null);
+      });
+      else if (kind !== 'supernova' && performance.now() - started > 2500) void playSendEffect(kind, pane!, foot?.querySelector('.editor') ?? foot ?? null);
+      else if (performance.now() - started > SENT_WAIT) void playSendEffect(kind, pane!, null);
       else requestAnimationFrame(look);
     };
     look();
