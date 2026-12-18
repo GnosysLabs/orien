@@ -93,6 +93,9 @@
   // A profile asked for from another page, shown once the feed is up.
   let pendingProfile = $state<string>();
   $effect(() => { if (community && pendingProfile) { community.profile(pendingProfile); pendingProfile = undefined; } });
+  // The Rays shop on a tab asked for from another page, opened once Community is up.
+  let pendingShop = $state<string>();
+  $effect(() => { if (community && pendingShop) { community.shop(pendingShop); pendingShop = undefined; } });
   const feedMemory = new FeedMemory();
   let sharedPost = $state<number>();
   let mining = $state<Mining>();
@@ -138,6 +141,12 @@
     if (!controls?.community) return;
     if (community) { if (page !== 'Community') open('Community'); community.profile(name); }
     else { pendingProfile = name; open('Community'); }
+  }
+  /** The Rays shop, on a tab such as 'Send effects'. */
+  export function showShop(tab: string) {
+    if (!controls?.community) return;
+    if (community) { if (page !== 'Community') open('Community'); community.shop(tab); }
+    else { pendingShop = tab; open('Community'); }
   }
   export function manageWallets() { settingsSection = 'wallets'; open('Settings'); }
   provideWalletSettings(manageWallets);
@@ -599,7 +608,7 @@
           initialPost={sharedPost} exit={leavePage} tip={() => tipWallet(controls, snapshot)} message={openMessages} crews={() => { open('Crew'); void tick().then(() => crewPage?.leaderboard()); }}
           explore={address => { open('Explorer'); void tick().then(() => explorer?.open({ kind: 'address', address })); }}/>
       {:else if page === 'Messages'}
-        <Messages bind:this={messages} {mailbox} community={network} feedMemory={feedMemory} viewProfile={showProfile} owner={snapshot.overview.address} names={Object.fromEntries((snapshot.wallets ?? []).map(w => [w.address, w.name]))} {menu} banner={phone || !banner ? banner : pageBanner} client={chat} exit={leavePage}
+        <Messages bind:this={messages} {mailbox} community={network} feedMemory={feedMemory} viewProfile={showProfile} openShop={showShop} owner={snapshot.overview.address} names={Object.fromEntries((snapshot.wallets ?? []).map(w => [w.address, w.name]))} {menu} banner={phone || !banner ? banner : pageBanner} client={chat} exit={leavePage}
           openPost={controls?.community ? id => { open('Community'); sharedPost = id; } : undefined}/>
       {:else}
         <Explorer bind:this={explorer} {menu} banner={phone || !banner ? banner : pageBanner} read={controls?.explore} picture={profiles.picture}

@@ -59,9 +59,10 @@ export class FeedState {
   tags = $state<Tag[]>([]);
   people = $state<Person[]>([]);
   rays = $state<Rays>();
-  // The Rays shop, open over the feed until closed. A gift is bought for someone else.
+  // The Rays shop, open over the feed until closed. A gift is bought for someone else;
+  // `tab` is the one to open on, such as 'Send effects' from a chat's effect picker.
   shop = $state<Shop>();
-  shopping = $state<{ gift?: Person } | null>(null);
+  shopping = $state<{ gift?: Person; tab?: string } | null>(null);
   shopIssue = $state('');
   sound = $state(enabled());
   railIssue = $state('');
@@ -279,11 +280,11 @@ export class FeedState {
     } catch { /* Rewards are optional when the network is unavailable. */ }
   }
 
-  openShop(gift?: Person) {
+  openShop(gift?: Person, tab?: string) {
     if (!this.verify()) return;
     this.dialog = undefined;
     this.explore = false;
-    this.shopping = { gift };
+    this.shopping = { gift, tab };
     void this.loadShop();
   }
 

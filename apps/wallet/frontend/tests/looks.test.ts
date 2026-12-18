@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { bubbleOf, byId, effectOf, emblemOf, envelopeOf, frameOf, items, paintName, slots, tabs, wear, wheelOf } from '../src/features/looks/looks.ts';
+import { bubbleOf, byId, effectOf, emblemOf, envelopeOf, frameOf, items, kept, paintName, sendItems, sendOf, slots, tabs, wear, wheelOf } from '../src/features/looks/looks.ts';
+import { sendEffectOf, sendEffects } from '../src/features/looks/sendEffects.ts';
 import { CLASSIC_WHEEL, envelopeLook, envelopeSkins, miniWheel, slice, wheelSkin, wheelSkins } from '../src/features/looks/skins.ts';
 
 test('the app draws every item the Market sells, at the same price', () => {
@@ -21,6 +22,9 @@ test('unknown or misplaced ids draw nothing', () => {
   assert.equal(byId.get('frame-orbit')?.price, 250);
   assert.equal(effectOf({ effect: 'effect-warp' })?.effect, 'warp');
   assert.equal(effectOf({ effect: 'frame-eclipse' }), undefined);
+  assert.equal(sendOf('send-starfall')?.send, 'starfall');
+  assert.equal(sendOf('effect-starfall'), undefined);
+  assert.equal(sendOf('send-from-the-future'), undefined);
   assert.equal(bubbleOf({ bubble: 'bubble-dawn' })?.style, '--look-tone:#ffbd50;--look-tone2:#ff6f91');
   assert.equal(frameOf({ frame: 'frame-seal' })?.shaped, true);
   assert.equal(frameOf({ frame: 'frame-halo' })?.shaped, false);
@@ -31,13 +35,25 @@ test('every slot has a tab, art, and items priced the same within a group where 
   assert.equal(tabs.flatMap(t => t.slots).length, slots.length);
   for (const item of items) {
     const drawn = { name: item.color ?? item.gradient, font: item.font, size: item.scale, frame: item.art, bubble: item.art, emblem: item.glyph, effect: item.effect,
-      hat: item.outfit, face: item.outfit, neck: item.outfit, back: item.outfit, aura: item.outfit,
+      hat: item.outfit, face: item.outfit, neck: item.outfit, back: item.outfit, aura: item.outfit, send: item.send,
       wheel: item.skin && wheelSkins[item.skin]?.key, envelope: item.skin && envelopeSkins[item.skin]?.key }[item.slot];
     assert.ok(drawn, item.id + ' has nothing to draw');
   }
   // Fonts point at a face that looks.css declares.
   const css = readFileSync(new URL('../src/features/looks/looks.css', import.meta.url), 'utf8');
   for (const item of items.filter(i => i.font)) assert.ok(css.includes(`font-family: ${item.font!.replaceAll('"', "'")}`), item.id);
+});
+
+test('send effects are kept, one shop item for each effect a chat can play', () => {
+  assert.deepEqual(sendItems.map(item => item.send), sendEffects);
+  for (const item of sendItems) {
+    assert.equal(sendEffectOf(item.id), item.send);
+    assert.equal(item.price, 150);
+    assert.ok(kept(item.slot));
+  }
+  assert.ok(!kept('effect'));
+  assert.equal(sendEffectOf('effect-confetti'), undefined);
+  assert.equal(sendEffectOf(null), undefined);
 });
 
 test('wheel and envelope skins paint from their ids, and anything else paints the classic ones', () => {

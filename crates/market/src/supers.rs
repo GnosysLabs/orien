@@ -407,7 +407,7 @@ mod tests {
         let c = store.direct_conversation(maya, "sam").unwrap();
         let (hi, _) = store.send(c, maya, "Hi Sam", None).unwrap();
         let g = store.create_group(maya, "Chat", &["sam".into()]).unwrap();
-        let (said, _) = store.group_send(g, maya, "hello", None, &[], None).unwrap();
+        let (said, _) = store.group_send(g, maya, "hello", None, &[], None, None).unwrap();
         let token = store.start_session(sam).unwrap();
         let mut random = [0u8; 8];
         getrandom::fill(&mut random).unwrap();
@@ -617,7 +617,7 @@ mod tests {
         assert_eq!(gave, 0);
 
         let g = store.create_group(maya, "Chat", &["sam".into()]).unwrap();
-        let (id, _) = store.group_send(g, maya, "hello", None, &[], None).unwrap();
+        let (id, _) = store.group_send(g, maya, "hello", None, &[], None, None).unwrap();
         assert!(store.group_reaction(g, ana, id, "🔥", true).unwrap_err().to_string().contains("no such group"));
         assert_eq!(store.group_reaction(g, sam, id, "🔥", true).unwrap().0, Reacted::Added);
         assert_eq!(store.group_react(g, sam, id, "🔥").unwrap_err().to_string(), "Super reactions stay.");

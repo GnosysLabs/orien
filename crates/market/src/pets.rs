@@ -2913,7 +2913,7 @@ mod tests {
         let lee = signed_up(&store, "lee");
         store.block_account(lee, maya, true).unwrap();
         let app = app_with(store, Brain::SlowForTests(Duration::from_millis(1500)));
-        let sent = app.store().room_send_with(sam, "@pip hi", &[], None, None).unwrap();
+        let sent = app.store().room_send_with(sam, "@pip hi", &[], None, None, None).unwrap();
         room_asked(&app, sam, sent.id, &sent.named, None);
         // Who's typing as a poll of the chat gives it (room.rs `page`).
         let typing = |viewer: i64| -> Vec<String> {
@@ -2948,7 +2948,7 @@ mod tests {
         let pet = store.pet(maya).unwrap().unwrap().account.unwrap();
         let app = app_with(store, Brain::ForTests);
         for (author, words) in [(sam, "@pip hi there"), (maya, "hey @Pip, say hi to everyone")] {
-            let sent = app.store().room_send_with(author, words, &[], None, None).unwrap();
+            let sent = app.store().room_send_with(author, words, &[], None, None, None).unwrap();
             assert_eq!(sent.named, vec![pet]);
             room_asked(&app, author, sent.id, &sent.named, None);
             let answer = answer_to(&app, pet, sent.id).unwrap_or_else(|| panic!("no answer to {words:?}"));
@@ -2958,7 +2958,7 @@ mod tests {
         // the message it answers, @ana included.
         let ana = signed_up(&app.store(), "ana");
         app.store().room_send(ana, "morning all", &[], None, None).unwrap();
-        let sent = app.store().room_send_with(sam, "@pip what do you make of @ana", &[], None, None).unwrap();
+        let sent = app.store().room_send_with(sam, "@pip what do you make of @ana", &[], None, None, None).unwrap();
         room_asked(&app, sam, sent.id, &sent.named, None);
         let answer = answer_to(&app, pet, sent.id).expect("an answer");
         assert_eq!(answer, "You said: sam: @pip what do you make of @ana");

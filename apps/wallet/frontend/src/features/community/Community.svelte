@@ -71,6 +71,10 @@
   let wanted = $state<string>();
   export function profile(name: string) { if (f.board) f.profile(name); else wanted = name; }
   $effect(() => { if (f.board && wanted) { f.profile(wanted); wanted = undefined; } });
+  // The Rays shop on one of its tabs, asked for from another page (a chat's effect picker).
+  let wantedTab = $state<string>();
+  export function shop(tab: string) { if (f.board) f.openShop(undefined, tab); else wantedTab = tab; }
+  $effect(() => { if (f.board && wantedTab) { f.openShop(undefined, wantedTab); wantedTab = undefined; } });
   export function keyboard(event: KeyboardEvent) {
     if (f.dialog) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
@@ -141,7 +145,7 @@
   <div class="region" bind:clientWidth={width}>
     {#if f.board}
       {#if f.shopping}
-        {#key f.you?.id}<Shop {narrow}/>{/key}
+        {#key f.you?.id}<Shop {narrow} startTab={f.shopping.tab}/>{/key}
       {:else}
       {#if narrow && !v.query.about && !v.id}
         <div class="tabs mobile">

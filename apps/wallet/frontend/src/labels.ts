@@ -607,6 +607,11 @@ export const labels = [
   'Bought {0}', 'Gift', 'Streak', 'Full sun today. Back tomorrow.', 'Buy {0} something from the Rays shop', '+{0} Rays',
   '{0} Rays for {1}', 'gm everyone ☀️', '{0} to {1}', 'Send as a gift · {0} Rays', 'Send as a gift · {0} ORN',
   'Buy and wear · {0} Rays', 'Buy and wear · {0} ORN', 'Cashed out {0} ORN for {1} Rays', 'Cashing out {0} ORN for {1} Rays',
+  // Send effects: kept from the shop, picked for a message in chats, and the Market's refusals.
+  'Yours', 'Buy · {0} Rays', 'Buy · {0} ORN',
+  'Bought once, yours to keep. Pick one when you send a message and it plays for everyone in the chat.',
+  'Send with effect', 'Plays for everyone in the chat as your message lands.', 'Sends with {0}', 'Sent with {0}',
+  "You don't have that effect yet.", "That effect isn't in the shop.",
   'The shop isn’t open on Orien Network yet. Try again in a moment.',
   'Paying with ORN isn’t open yet. Try again in a few minutes.',
   'The shop named a wallet that isn’t Orien Rays, so paying with ORN is off.', 'Finish your pending payment in Send first.',

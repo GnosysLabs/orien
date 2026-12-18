@@ -406,6 +406,7 @@ pub(super) fn decode(
                 .unwrap_or_default();
             let reason = answer["error"].as_str().unwrap_or("");
             if let Some(code) = super_refusal(reason)
+                .or_else(|| effect_refusal(reason))
                 .or_else(|| shout_refusal(reason))
                 .or_else(|| shop_refusal(reason))
                 .or_else(|| spotlight_refusal(reason))
@@ -533,6 +534,18 @@ fn shop_refusal(reason: &str) -> Option<&'static str> {
     })
 }
 
+/// A send effect the sender doesn't own, or one the shop doesn't sell. Asked
+/// before the shop's own refusals: "isn't in the shop" is a sentence of both.
+fn effect_refusal(reason: &str) -> Option<&'static str> {
+    Some(if reason.contains("have that effect") {
+        "effect-unowned"
+    } else if reason.contains("That effect isn") {
+        "effect-unknown"
+    } else {
+        return None;
+    })
+}
+
 /// Why a post couldn't go in the spotlight, in the words of the Market's
 /// spotlight. Short of Rays and can't shop are the shop's own (shop_refusal).
 fn spotlight_refusal(reason: &str) -> Option<&'static str> {
@@ -551,6 +564,13 @@ fn spotlight_refusal(reason: &str) -> Option<&'static str> {
     } else {
         return None;
     })
+}
+
+/// A send effect as a message carries it: a shop id like "send-confetti".
+fn effect_id(id: &str) -> bool {
+    id.len() <= 40
+        && id.starts_with("send-")
+        && id.bytes().all(|b| b.is_ascii_lowercase() || b == b'-')
 }
 
 /// Why a red envelope wouldn't open, told apart so Messages can say why, as
@@ -731,6 +751,7 @@ pub async fn send_text(
     gif: Option<Gif>,
     pictures: Option<Vec<String>>,
     shout: Option<bool>,
+    effect: Option<String>,
 ) -> Result<Value> {
     tauri::async_runtime::spawn_blocking(move || {
         check_session(app.clone(), generation)?;
@@ -747,6 +768,7 @@ pub async fn send_text(
                 .is_some_and(|g| !g.valid() || !pictures.is_empty())
             || (media && !body.is_empty() && !matches!(chat, Chat::Room {}))
             || (shout && !matches!(chat, Chat::Room {}))
+            || effect.as_deref().is_some_and(|id| !effect_id(id))
         {
             return Err("invalid");
         }
@@ -773,6 +795,9 @@ pub async fn send_text(
         let mut message = json!({"body":body,"reply_to":reply_to,"gif":gif,"pictures":pictures,"client_id":client_id});
         if shout {
             message["shout"] = json!(true);
+        }
+        if let Some(effect) = &effect {
+            message["effect"] = json!(effect);
         }
         let started = std::time::Instant::now();
         let mut wait = Duration::from_secs(2);
@@ -952,6 +977,37 @@ mod tests {
         assert_eq!(crew_refusal("you're in Night Owls: leave it first to join another crew"), Some("crew-in-one"));
         assert_eq!(crew_refusal("a crew tag comes at Level 2"), Some("crew-level"));
         assert_eq!(crew_refusal("this crew name cannot be posted, because it looks like spam"), None);
+    }
+
+    #[test]
+    fn send_effects_are_shop_ids_and_their_refusals_are_told_apart() {
+        assert!(effect_id("send-confetti"));
+        assert!(effect_id("send-supernova"));
+        let long = format!("send-{}", "a".repeat(40));
+        for id in [
+            "",
+            "send",
+            "effect-confetti",
+            "send-Confetti",
+            "send-1",
+            "send-confetti ",
+            long.as_str(),
+        ] {
+            assert!(!effect_id(id), "{id}");
+        }
+        assert_eq!(
+            effect_refusal("You don't have that effect yet."),
+            Some("effect-unowned")
+        );
+        assert_eq!(
+            effect_refusal("That effect isn't in the shop."),
+            Some("effect-unknown")
+        );
+        assert_eq!(effect_refusal("That item isn't in the shop."), None);
+        assert_eq!(
+            shop_refusal("That item isn't in the shop."),
+            Some("not-sold")
+        );
     }
 
     #[test]

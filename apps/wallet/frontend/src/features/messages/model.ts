@@ -8,6 +8,13 @@ export type Panel =
   | { kind: 'post' | 'envelope'; id: number }
   | { kind: 'photo'; files: string[]; index: number };
 
+/** Send effects for the composer's picker: the ones the Rays shop sells and
+ *  whether each is yours, and the shop itself, on its Send effects tab. */
+export type Effects = {
+  owned(): Promise<{ id: string; price: number; owned: boolean }[]>;
+  shop?: () => void;
+};
+
 export function personRow(items: ThreadRow[], person: Person): ThreadRow {
   return items.find(row => row.chat.kind === 'direct' && !row.listing && row.peer === person.id) ??
     { name: person.name, picture: person.picture, peer: person.id, chat: { kind: 'person', id: person.id, name: person.name } };
@@ -56,6 +63,8 @@ export function problem(error: unknown) {
     case 'shout-closed': return "Shout isn't open on Orien Network yet.";
     case 'pay-wallet': return 'Pay from one of your verified wallets. Switch wallets, or verify this one in Settings.';
     case 'order-used': return 'That payment number was used for another order. Review the payment again.';
+    case 'effect-unowned': return "You don't have that effect yet.";
+    case 'effect-unknown': return "That effect isn't in the shop.";
     case 'refused': return 'Orien Network didn’t accept that. Check the details and try again.';
     case 'signed-out': case 'account-changed': case 'locked': return 'Your Orien Network sign-in changed. Reload Messages.';
     default: return 'Couldn’t reach Orien Network. Try again.';
@@ -76,8 +85,9 @@ export function validDraft(draft: Draft, room: boolean) {
 // Room media includes its caption. Private chats send words first, then media.
 // Advance the draft only for acknowledged parts, even when the next part fails.
 // In shout mode the group chat's one message goes as a shout; an edit never does.
+// A send effect goes with the first part only, and `onSent` names it there.
 export async function deliver(client: Messenger, viewer: number, target: Chat, draft: Draft,
-  current: () => boolean, onSent: (chat: Chat, bot: string | boolean | undefined, id: number, receipt: Receipt) => void) {
+  current: () => boolean, onSent: (chat: Chat, bot: string | boolean | undefined, id: number, receipt: Receipt, effect?: string) => void) {
   let chat = target;
   const room = chat.kind === 'room';
   const body = draft.body.trim();
@@ -90,7 +100,8 @@ export async function deliver(client: Messenger, viewer: number, target: Chat, d
     if (!current()) throw 'account-changed';
     const gif = !pictures && (room || !text) ? draft.gif : undefined;
     const shout = room && !!draft.shout;
-    const receipt = await client.send({ chat, viewer, body: text, replyTo: draft.reply?.id, gif, pictures, ...(shout ? { shout } : {}) });
+    const effect = draft.effect;
+    const receipt = await client.send({ chat, viewer, body: text, replyTo: draft.reply?.id, gif, pictures, ...(shout ? { shout } : {}), ...(effect ? { effect } : {}) });
     if (!receipt.id || (chat.kind === 'person' && !receipt.conversation)) throw 'unconfirmed';
     if (chat.kind === 'person') chat = { kind: 'direct', id: receipt.conversation! };
     if (text) draft.body = '';
@@ -98,7 +109,8 @@ export async function deliver(client: Messenger, viewer: number, target: Chat, d
     if (gif) draft.gif = undefined;
     draft.reply = undefined;
     if (shout) draft.shout = undefined;
-    onSent(chat, receipt.bot, receipt.id, receipt);
+    draft.effect = undefined;
+    onSent(chat, receipt.bot, receipt.id, receipt, effect);
   }
   if (!room && body) await post(body);
   if (draft.photos?.length) {

@@ -455,6 +455,15 @@ impl Store {
             // When the sender last changed its words (0: never).
             self.db.execute("ALTER TABLE messages ADD COLUMN edited INTEGER NOT NULL DEFAULT 0", [])?;
         }
+        let has_effect: bool = self.db.query_row(
+            "SELECT COUNT(*) > 0 FROM pragma_table_info('messages') WHERE name = 'effect'",
+            [],
+            |row| row.get(0),
+        )?;
+        if !has_effect {
+            // The send effect picked from the Rays shop, played as it lands.
+            self.db.execute("ALTER TABLE messages ADD COLUMN effect TEXT", [])?;
+        }
         self.db.execute_batch(
             "-- Photos on a direct message (kind 'photo'): uploaded through the
              -- Community's photo upload, then moved here when it's sent.

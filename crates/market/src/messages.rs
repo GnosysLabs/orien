@@ -60,6 +60,10 @@ pub struct Message {
     /// When the sender last changed its words, if they did.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub edited: Option<u64>,
+    /// The send effect the sender picked from the Rays shop (an item id,
+    /// "send-confetti"), played for everyone as the message lands.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub effect: Option<String>,
 }
 
 /// What kind of message, with its amount.
@@ -370,18 +374,31 @@ impl Store {
     /// Adds a message, already checked by `may_send` and screened. Returns
     /// the email to send the other side, if they should be told.
     pub fn send(&self, conversation: i64, sender: i64, body: &str, reply_to: Option<i64>) -> Result<(Message, Option<Notice>)> {
+        self.send_text(conversation, sender, body, reply_to, None)
+    }
+
+    /// Adds words as `send` does, with a send effect the sender owns if
+    /// they picked one (see `Store::send_effect`).
+    pub fn send_text(&self, conversation: i64, sender: i64, body: &str, reply_to: Option<i64>, effect: Option<&str>) -> Result<(Message, Option<Notice>)> {
         let body = Store::message_text(body)?;
         self.check_reply(conversation, sender, reply_to)?;
-        let (mut message, notice) = self.post_message(conversation, sender, &body, Kind::Text)?;
+        let (mut message, notice) = self.post_message(conversation, sender, &body, Kind::Text, effect)?;
         self.keep_reply(&mut message, reply_to)?;
         Ok((message, notice))
     }
 
     /// Adds a GIF picked in KLIPY's search, on its own, as a message.
-    pub fn send_gif(&self, conversation: i64, sender: i64, gif: &crate::community::Gif, reply_to: Option<i64>) -> Result<(Message, Option<Notice>)> {
+    pub fn send_gif(
+        &self,
+        conversation: i64,
+        sender: i64,
+        gif: &crate::community::Gif,
+        reply_to: Option<i64>,
+        effect: Option<&str>,
+    ) -> Result<(Message, Option<Notice>)> {
         gif.checked()?;
         self.check_reply(conversation, sender, reply_to)?;
-        let (mut message, notice) = self.post_message(conversation, sender, GIF_BODY, Kind::Gif)?;
+        let (mut message, notice) = self.post_message(conversation, sender, GIF_BODY, Kind::Gif, effect)?;
         self.keep_reply(&mut message, reply_to)?;
         self.db.execute(
             "INSERT INTO message_gifs (message, gif, url, preview, width, height) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
@@ -414,10 +431,17 @@ impl Store {
     }
 
     /// Adds photos, uploaded (and screened) already, as one message.
-    pub fn send_photos(&self, conversation: i64, sender: i64, pictures: &[String], reply_to: Option<i64>) -> Result<(Message, Option<Notice>)> {
+    pub fn send_photos(
+        &self,
+        conversation: i64,
+        sender: i64,
+        pictures: &[String],
+        reply_to: Option<i64>,
+        effect: Option<&str>,
+    ) -> Result<(Message, Option<Notice>)> {
         self.check_message_pictures(sender, pictures)?;
         self.check_reply(conversation, sender, reply_to)?;
-        let (mut message, notice) = self.post_message(conversation, sender, PHOTO_BODY, Kind::Photo)?;
+        let (mut message, notice) = self.post_message(conversation, sender, PHOTO_BODY, Kind::Photo, effect)?;
         self.keep_reply(&mut message, reply_to)?;
         for (position, name) in pictures.iter().enumerate() {
             let (width, height): (i64, i64) =
@@ -484,15 +508,18 @@ impl Store {
         self.message_by_id(message, sender)
     }
 
-    /// Deletes `sender`'s own message for both sides: its words, photos, GIF
-    /// and reactions go, and it says it was deleted. Payment requests, paid
-    /// notes and red envelopes stay: they're records of money.
+    /// Deletes `sender`'s own message for both sides: its words, photos, GIF,
+    /// reactions and send effect go, and it says it was deleted. Payment
+    /// requests, paid notes and red envelopes stay: they're records of money.
     pub fn delete_message(&self, conversation: i64, sender: i64, message: i64) -> Result<()> {
         let kind = self.own_message(conversation, sender, message)?;
         if !["text", "gif", "photo"].contains(&kind.as_str()) {
             bail!("payments and red envelopes can't be deleted");
         }
-        self.db.execute("UPDATE messages SET body = ?2, kind = 'deleted', edited = 0 WHERE id = ?1", params![message, DELETED_BODY])?;
+        self.db.execute(
+            "UPDATE messages SET body = ?2, kind = 'deleted', edited = 0, effect = NULL WHERE id = ?1",
+            params![message, DELETED_BODY],
+        )?;
         for table in ["message_gifs", "message_pictures", "message_reactions", "message_links"] {
             self.db.execute(&format!("DELETE FROM {table} WHERE message = ?1"), [message])?;
         }
@@ -502,7 +529,7 @@ impl Store {
     /// One message whole, as `viewer` sees it.
     fn message_by_id(&self, message: i64, viewer: i64) -> Result<Message> {
         let (mut m, target): (Message, Option<i64>) = self.db.query_row(
-            "SELECT id, sender, body, kind, amount, created, reply_to, edited FROM messages WHERE id = ?1",
+            "SELECT id, sender, body, kind, amount, created, reply_to, edited, effect FROM messages WHERE id = ?1",
             [message],
             |row| Ok((Store::message_row(row)?, row.get(6)?)),
         )?;
@@ -515,7 +542,8 @@ impl Store {
         Ok(m)
     }
 
-    /// A message from a row of id, sender, body, kind, amount, created, _, edited.
+    /// A message from a row of id, sender, body, kind, amount, created, _,
+    /// edited, effect.
     fn message_row(row: &rusqlite::Row) -> rusqlite::Result<Message> {
         let edited: i64 = row.get(7)?;
         Ok(Message {
@@ -531,6 +559,7 @@ impl Store {
             reactions: Vec::new(),
             pictures: Vec::new(),
             edited: (edited > 0).then_some(edited as u64),
+            effect: row.get(8)?,
         })
     }
 
@@ -666,7 +695,7 @@ impl Store {
             bail!("ask for more than nothing");
         }
         let body = format!("Payment request: {} ORN", crate::store::orn(amount));
-        self.post_message(conversation, seller, &body, Kind::Request(amount))
+        self.post_message(conversation, seller, &body, Kind::Request(amount), None)
     }
 
     /// The buyer says they have paid what the seller asked.
@@ -688,22 +717,25 @@ impl Store {
             .optional()?;
         let Some(Some(amount)) = amount else { bail!("there is no such payment request") };
         let body = format!("Paid {} ORN", crate::store::orn(amount as u64));
-        self.post_message(conversation, buyer, &body, Kind::Paid(amount as u64))
+        self.post_message(conversation, buyer, &body, Kind::Paid(amount as u64), None)
     }
 
     /// A red envelope's message in a direct conversation; gives its id.
     pub(crate) fn post_envelope_message(&self, conversation: i64, sender: i64, body: &str, total: u64) -> Result<i64> {
-        Ok(self.post_message(conversation, sender, body, Kind::Envelope(total))?.0.id)
+        Ok(self.post_message(conversation, sender, body, Kind::Envelope(total), None)?.0.id)
     }
 
-    fn post_message(&self, conversation: i64, sender: i64, body: &str, kind: Kind) -> Result<(Message, Option<Notice>)> {
+    /// Posts a message, with the send effect `effect` if the sender owns it:
+    /// checked before anything is written.
+    fn post_message(&self, conversation: i64, sender: i64, body: &str, kind: Kind, effect: Option<&str>) -> Result<(Message, Option<Notice>)> {
         self.may_send(conversation, sender)?;
+        let effect = self.send_effect(sender, effect)?;
         let (buyer, _) = self.sides(conversation, sender)?;
         let at = now();
         let (kind_name, amount) = kind.parts();
         self.db.execute(
-            "INSERT INTO messages (conversation, sender, body, kind, amount, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![conversation, sender, body, kind_name, amount.map(|a| a as i64), at],
+            "INSERT INTO messages (conversation, sender, body, kind, amount, created, effect) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![conversation, sender, body, kind_name, amount.map(|a| a as i64), at, effect],
         )?;
         let id = self.db.last_insert_rowid();
         // The sender has read their own message.
@@ -755,6 +787,7 @@ impl Store {
             reactions: Vec::new(),
             pictures: Vec::new(),
             edited: None,
+            effect: effect.map(String::from),
         };
         Ok((message, notice))
     }
@@ -776,7 +809,7 @@ impl Store {
         let mut statement = self
             .db
             .prepare(
-                "SELECT id, sender, body, kind, amount, created, reply_to, edited FROM messages WHERE conversation = ?1 AND id > ?2 ORDER BY id",
+                "SELECT id, sender, body, kind, amount, created, reply_to, edited, effect FROM messages WHERE conversation = ?1 AND id > ?2 ORDER BY id",
             )?;
         let rows: Vec<(Message, Option<i64>)> = statement
             .query_map(params![conversation, cleared], |row| Ok((Store::message_row(row)?, row.get(6)?)))?
@@ -857,7 +890,8 @@ impl Store {
                     m.id, m.sender, m.body, m.created,
                     EXISTS (SELECT 1 FROM blocks WHERE blocker = ?1 AND blocked = o.id),
                     l.price, l.unit, l.pay_to, m.kind, m.amount,
-                    CASE WHEN c.buyer = ?1 THEN c.buyer_cleared ELSE c.seller_cleared END
+                    CASE WHEN c.buyer = ?1 THEN c.buyer_cleared ELSE c.seller_cleared END,
+                    m.effect
              FROM conversations c
              LEFT JOIN listings l ON l.id = c.listing
              JOIN accounts o ON o.id = CASE WHEN c.buyer = ?1 THEN c.seller ELSE c.buyer END
@@ -881,6 +915,7 @@ impl Store {
                     reactions: Vec::new(),
                     pictures: Vec::new(),
                     edited: None,
+                    effect: row.get(21)?,
                 }),
                 None => None,
             };
@@ -1122,17 +1157,60 @@ mod tests {
     }
 
     #[test]
+    fn a_message_carries_the_send_effect_its_sender_owns() {
+        let (store, maya, sam, _) = store_with_listing();
+        let cypher = store.create_account("cyph3r", "cyph3r").unwrap().id;
+        let c = store.direct_conversation(sam, "Maya").unwrap();
+        let posted = || store.db.query_row("SELECT COUNT(*) FROM messages", [], |row| row.get::<_, i64>(0)).unwrap();
+        // Not bought, or not a send effect: refused, and nothing is posted.
+        let refused = store.send_text(c, sam, "boom", None, Some("send-confetti")).map(|_| ()).unwrap_err().to_string();
+        assert_eq!(refused, "You don't have that effect yet.");
+        for id in ["send-sparkles", "frame-eclipse"] {
+            assert_eq!(store.send_text(c, sam, "boom", None, Some(id)).map(|_| ()).unwrap_err().to_string(), "That effect isn't in the shop.");
+        }
+        store.add_post_picture(sam, "a.jpg", 800, 600).unwrap();
+        assert!(store.send_photos(c, sam, &["a.jpg".into()], None, Some("send-confetti")).is_err());
+        assert_eq!(posted(), 0);
+
+        // Given one, as any item: it goes with words and photos alike.
+        store.shop_buy(cypher, "send-confetti", Some(sam), crate::store::now()).unwrap();
+        let (words, _) = store.send_text(c, sam, "boom", None, Some("send-confetti")).unwrap();
+        assert_eq!(words.effect.as_deref(), Some("send-confetti"));
+        let (photo, _) = store.send_photos(c, sam, &["a.jpg".into()], None, Some("send-confetti")).unwrap();
+        store.send(c, sam, "and nothing", None).unwrap();
+        let (seen, hers) = store.read(c, maya).unwrap();
+        let effects: Vec<Option<&str>> = hers.iter().map(|m| m.effect.as_deref()).collect();
+        assert_eq!(effects, vec![Some("send-confetti"), Some("send-confetti"), None]);
+        assert_eq!(serde_json::to_value(&hers[0]).unwrap()["effect"], "send-confetti");
+        assert!(serde_json::to_value(&hers[2]).unwrap().get("effect").is_none(), "left out when there is none");
+        assert_eq!(seen.last.unwrap().effect, None);
+
+        // Editing keeps it; deleting drops it.
+        let edited = store.edit_message(c, sam, words.id, "BOOM").unwrap();
+        assert_eq!(edited.effect.as_deref(), Some("send-confetti"));
+        store.delete_message(c, sam, photo.id).unwrap();
+        let (_, hers) = store.read(c, maya).unwrap();
+        assert_eq!((hers[0].effect.as_deref(), hers[1].kind.as_str(), hers[1].effect.as_deref()), (Some("send-confetti"), "deleted", None));
+
+        // The free accounts send any of them without buying.
+        let theirs = store.direct_conversation(cypher, "Maya").unwrap();
+        let (free, _) = store.send_text(theirs, cypher, "hi", None, Some("send-supernova")).unwrap();
+        assert_eq!(free.effect.as_deref(), Some("send-supernova"));
+        assert_eq!(store.conversations(maya).unwrap()[0].last.as_ref().unwrap().effect.as_deref(), Some("send-supernova"));
+    }
+
+    #[test]
     fn photos_go_in_a_message_of_their_own() {
         let (store, maya, sam, _) = store_with_listing();
         let c = store.direct_conversation(sam, "Maya").unwrap();
         store.add_post_picture(sam, "a.jpg", 800, 600).unwrap();
         store.add_post_picture(sam, "b.jpg", 600, 800).unwrap();
         store.add_post_picture(maya, "hers.jpg", 10, 10).unwrap();
-        assert!(store.send_photos(c, sam, &["hers.jpg".into()], None).is_err(), "only one's own uploads");
-        assert!(store.send_photos(c, sam, &[], None).is_err());
-        let (sent, _) = store.send_photos(c, sam, &["a.jpg".into(), "b.jpg".into()], None).unwrap();
+        assert!(store.send_photos(c, sam, &["hers.jpg".into()], None, None).is_err(), "only one's own uploads");
+        assert!(store.send_photos(c, sam, &[], None, None).is_err());
+        let (sent, _) = store.send_photos(c, sam, &["a.jpg".into(), "b.jpg".into()], None, None).unwrap();
         assert_eq!((sent.kind.as_str(), sent.body.as_str(), sent.pictures.len()), ("photo", super::PHOTO_BODY, 2));
-        assert!(store.send_photos(c, sam, &["a.jpg".into()], None).is_err(), "used already");
+        assert!(store.send_photos(c, sam, &["a.jpg".into()], None, None).is_err(), "used already");
         let (seen, hers) = store.read(c, maya).unwrap();
         assert_eq!(hers[0].pictures[1]["name"], "b.jpg");
         assert_eq!(seen.last.unwrap().body, "Photo", "the list reads sensibly");
