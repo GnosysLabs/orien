@@ -770,13 +770,11 @@ impl Store {
         self.crew_settle(at)
     }
 
-    /// Notes what crew members have staked behind which validators, once
-    /// for each epoch start read.
+    /// Notes what crew members have staked behind which validators at the
+    /// start of an epoch. Read again each minute, so someone who joins a
+    /// crew mid-hour shows their stake at once; a read never changes what
+    /// was already noted for that epoch.
     fn track_crew_stakes(&self, stakes: &crate::explorer::Stakes, at: u64) -> Result<()> {
-        let known: bool = self.db.query_row("SELECT EXISTS(SELECT 1 FROM crew_stake_epochs WHERE epoch = ?1)", [stakes.epoch as i64], |r| r.get(0))?;
-        if known {
-            return Ok(());
-        }
         let owners = self.crew_wallet_owners()?;
         let members: std::collections::HashSet<i64> =
             self.db.prepare("SELECT account FROM crew_members")?.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
@@ -791,12 +789,12 @@ impl Store {
         let open: std::collections::HashSet<&str> =
             stakes.by_wallet.iter().flat_map(|(wallet, behind)| behind.iter().filter(move |(v, _)| v != wallet).map(|(v, _)| v.as_str())).collect();
         tx.execute(
-            "INSERT INTO crew_stake_epochs (epoch, time, validators) VALUES (?1, ?2, ?3)",
+            "INSERT OR IGNORE INTO crew_stake_epochs (epoch, time, validators) VALUES (?1, ?2, ?3)",
             params![stakes.epoch as i64, at as i64, open.len() as i64],
         )?;
         for ((account, validator), amount) in held {
             tx.execute(
-                "INSERT INTO crew_stakes (account, epoch, validator, amount) VALUES (?1, ?2, ?3, ?4)",
+                "INSERT OR IGNORE INTO crew_stakes (account, epoch, validator, amount) VALUES (?1, ?2, ?3, ?4)",
                 params![account, stakes.epoch as i64, validator, amount.min(i64::MAX as u64) as i64],
             )?;
         }
@@ -2037,6 +2035,22 @@ mod tests {
             .query_row("SELECT EXISTS(SELECT 1 FROM crew_goals WHERE crew = ?1 AND week = ?2 AND goal = 6)", params![crew, week], |r| r.get(0))
             .unwrap();
         assert!(spread, "600 and 600: no more than two thirds on one");
+    }
+
+    #[test]
+    fn someone_joining_mid_hour_shows_their_stake_at_once() {
+        let store = Store::in_memory().unwrap();
+        let maya = person(&store, "Maya", 1);
+        let crew = store.crew_start(maya, "Night Owls", "", "moon", true, NOW - DAY).unwrap();
+        let sam = person(&store, "Sam", 2);
+        let stakes = || crate::explorer::Stakes { epoch: NOW / HOUR, by_wallet: vec![(wallet(2), vec![("aa".repeat(32), 500 * ORN)])] };
+        store.track_crew_stakes(&stakes(), NOW).unwrap();
+        store.crew_join(sam, Join::Public("night-owls"), None, NOW + 60).unwrap();
+        store.track_crew_stakes(&stakes(), NOW + 120).unwrap();
+        let rows = store.crew_member_rows(crew, None, NOW + 120).unwrap();
+        let sam_row = rows.iter().find(|m| m["id"] == sam).unwrap();
+        assert_eq!(sam_row["validators"], 1);
+        assert_eq!(store.crew_summary(crew, NOW + 120).unwrap()["validators"], 1);
     }
 
     #[test]

@@ -902,7 +902,7 @@
   "{0} Rays paid": "Выплачено {0} Rays",
   "{0} Rays each": "По {0} Rays каждому",
   "Mine together, round the clock and full house start counting at 3 members.": "«Майним вместе», «Круглые сутки» и «Полный состав» засчитываются от 3 участников.",
-  "Rewards go to members who mined {0} hours or more that week, after the usual 3-day hold.": "Награды получают участники, майнившие {0} часов или больше за ту неделю, после обычной 3-дневной задержки.",
+  "Rewards go to members who mined {0} hours that week or kept 100 ORN staked all week, after the usual 3-day hold.": "Награды получают участники, которые намайнили {0} ч за неделю или держали 100 ORN в стейке всю неделю, после обычной 3-дневной задержки.",
   "Member": "Участник",
   "Hours this week": "Часов за неделю",
   "Now": "Сейчас",

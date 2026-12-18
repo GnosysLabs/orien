@@ -709,7 +709,7 @@ export const labels = [
   '{0} Rays paid',
   '{0} Rays each',
   'Mine together, round the clock and full house start counting at 3 members.',
-  'Rewards go to members who mined {0} hours or more that week, after the usual 3-day hold.',
+  'Rewards go to members who mined {0} hours that week or kept 100 ORN staked all week, after the usual 3-day hold.',
   'Member',
   'Hours this week',
   'Now',

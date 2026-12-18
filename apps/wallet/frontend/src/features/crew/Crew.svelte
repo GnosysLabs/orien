@@ -242,7 +242,7 @@
             </div>
           {/each}
           {#if crew.members < 3}<p class="note">{t('Mine together, round the clock and full house start counting at 3 members.')}</p>{/if}
-          <p class="note">{format('Rewards go to members who mined {0} hours or more that week, after the usual 3-day hold.', page.active_hours ?? 3)}</p>
+          <p class="note">{format('Rewards go to members who mined {0} hours that week or kept 100 ORN staked all week, after the usual 3-day hold.', page.active_hours ?? 3)}</p>
         </section>
         <section class="members">
           <h3>{t('Members')}<small>{crew.members}</small></h3>
@@ -418,6 +418,17 @@
   h3 small { color: var(--dim); font-weight: 450; font-size: 13px; }
   .head > small { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 12.5px; }
   .goal { display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(80px, 210px) 150px 140px; align-items: center; gap: 16px; padding: 14px var(--pad); border-top: 1px solid var(--divider); }
+  /* Narrow column (sidebar and chat open in a small window): title and
+     reward on top, progress under the title, so nothing gets squeezed. */
+  .goals { container-type: inline-size; }
+  @container (max-width: 760px) {
+    .goal { grid-template-columns: 34px minmax(0, 1fr) auto; row-gap: 10px; }
+    .goal > .glyph { grid-row: 1 / span 2; align-self: start; }
+    .goal > .what { grid-column: 2; grid-row: 1; }
+    .goal > .reward, .goal > .paid { grid-column: 3; grid-row: 1; }
+    .goal > .bar, .goal > .track, .goal > .segs { grid-column: 2; grid-row: 2; }
+    .goal > .count { grid-column: 3; grid-row: 2; }
+  }
   .glyph { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--stroke); color: var(--dim); }
   .what b, .who b { display: block; font-size: 14px; font-weight: 600; }
   .what small { display: block; margin-top: 2px; color: var(--dim); font-size: 12.5px; }
@@ -510,8 +521,6 @@
     .stats { grid-template-columns: 1fr 1fr; }
     .stats div:nth-child(2n) { border-right: 0; }
     .stats div { padding-inline: var(--pad); }
-    .goal { grid-template-columns: 34px minmax(0, 1fr) auto; }
-    .goal > .bar, .goal .track, .goal .segs { grid-column: 2 / -1; }
     .row { grid-template-columns: minmax(0, 1fr) 90px; }
     .row > :nth-child(3), .row > :nth-child(4), .members .row > :nth-child(5) { display: none; }
     .row.list { grid-template-columns: minmax(0, 1fr) auto; }
