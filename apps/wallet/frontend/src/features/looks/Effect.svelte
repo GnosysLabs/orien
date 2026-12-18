@@ -2,6 +2,9 @@
   // A profile effect from the Rays shop: light and particles moving over the
   // top of a profile. It fills the nearest positioned box, never takes a
   // click, and holds still for people who turn motion down.
+  // That box must be its own layer (isolation: isolate). Otherwise the
+  // effect's z-index lifts it over sticky tabs and headers while the box
+  // scrolls under them.
   import type { Item } from './looks.ts';
   import Rain from './Rain.svelte';
   let { item, dense = 1 }: { item: Item; dense?: number } = $props();
