@@ -1165,6 +1165,10 @@
   "The payment didn't reach Solana in time. Nothing was paid.": "这笔付款未能及时送达 Solana。没有支付任何款项。",
   "Not enough SOL to swap and pay Solana's fees.": "SOL 不足，无法兑换并支付 Solana 手续费。",
   "No USDC to swap.": "没有可兑换的 USDC。",
+  "No USDT to swap.": "没有可兑换的 USDT。",
+  "Jupiter can't pay Solana's fee for this swap. Add about 0.004 SOL to this wallet, or swap a larger amount.": "Jupiter 无法支付这笔兑换的 Solana 手续费。请向此钱包添加约 0.004 SOL，或兑换更大的金额。",
+  "This wallet doesn't hold enough USDT for this swap.": "此钱包的 USDT 不足以进行这笔兑换。",
+  "This wallet doesn't hold enough USDC for this swap.": "此钱包的 USDC 不足以进行这笔兑换。",
   "Update Orien Wallet to Add": "更新 Orien Wallet 以添加",
   "Update Orien Wallet to Open": "更新 Orien Wallet 以打开",
   "This app needs a newer Orien Wallet. Update Orien Wallet to open it.": "此应用需要较新的 Orien Wallet。请更新 Orien Wallet 以打开。",
@@ -2317,7 +2321,7 @@
       "从你的 SOL 钱包发送 {0}"
     ],
     [
-      "^Swap ([\\d.,]+ (?:SOL|USDC))$",
+      "^Swap ([\\d.,]+ (?:SOL|USDC|USDT))$",
       "兑换 {0}"
     ],
     [
@@ -2533,7 +2537,7 @@
       "另加 {0} SOL，用于开立收款方的 USDC 账户。"
     ],
     [
-      "^You can swap up to ([\\d.]+) (SOL|USDC)\\.$",
+      "^You can swap up to ([\\d.]+) (SOL|USDC|USDT)\\.$",
       "最多可兑换 {0} {1}。"
     ],
     [
@@ -3248,15 +3252,15 @@
       "note": "只要对方的 Solana 地址已关联到其个人资料，就可以直接输入名称。"
     },
     "sol-swap": {
-      "title": "兑换 SOL 和 USDC",
+      "title": "兑换 SOL、USDC 和 USDT",
       "steps": [
         "在主页点击余额上方的<b>SOL</b>，然后点击余额旁的<b>SOL</b>或<b>USDC</b>。",
-        "点击<b>Solana 资产</b>旁的兑换按钮（双箭头）。",
-        "输入要支付的金额。点击金额旁的币种图标可切换兑换方向。",
-        "点击<b>查看兑换</b>，核对你将收到的金额。",
+        "点击币种下方的<b>兑换</b>。",
+        "选择<b>USDC</b>或<b>USDT</b>，然后输入要支付的金额。点击金额旁的币种图标可切换兑换方向。",
+        "点击<b>查看兑换</b>，核对你将收到的金额和手续费。",
         "点击<b>兑换</b>按钮确认。"
       ],
-      "note": "兑换通过 Solana 上的 Jupiter 完成。钱包会在签名前检查每一笔兑换，几秒钟即可完成。"
+      "note": "兑换通过 Solana 上的 Jupiter 完成。如果钱包没有 SOL 支付 Solana 手续费，Jupiter 会在它接受的兑换中代付，并收取一小笔手续费，确认前会显示。否则，请添加约 0.004 SOL。钱包会在签名前检查每一笔兑换，几秒钟即可完成。"
     },
     "buy-order": {
       "title": "按自己的价格买入 ORN",
@@ -3433,6 +3437,7 @@
   "already locked by the buyer, so usually within a minute. You need the ORN plus the Orien fee (0.1%, at most 1 ORN). If anything stops the swap, your ORN come back by themselves.": "买家已锁定这笔 SOL，因此通常在 1 分钟内到账。你需要准备 ORN 以及 Orien 手续费（0.1%，最高 1 ORN）。如果兑换因故中断，你的 ORN 会自动退回。",
   "once the buyer pays, usually within a minute. You need the ORN plus the Orien fee (0.1%, at most 1 ORN). If anything stops the swap, your ORN come back by themselves.": "买家付款后即到账，通常在 1 分钟内。你需要准备 ORN 以及 Orien 手续费（0.1%，最高 1 ORN）。如果兑换因故中断，你的 ORN 会自动退回。",
   "Swap SOL and USDC": "兑换 SOL 和 USDC",
+  "Swap SOL, USDC and USDT": "兑换 SOL、USDC 和 USDT",
   "Refresh Solana balances": "刷新 Solana 余额",
   "Buy / Sell": "买入 / 卖出",
   "Unlock Solana": "解锁 Solana",
@@ -3446,7 +3451,12 @@
   "Estimated receive": "预计收到",
   "Minimum received": "最少收到",
   "Network fee": "网络手续费",
+  "Paid by Jupiter": "由 Jupiter 支付",
+  "Jupiter fee": "Jupiter 手续费",
+  "Orien fee": "Orien 手续费",
   "USDC account deposit": "USDC 账户押金",
+  "USDT account deposit": "USDT 账户押金",
+  "Stablecoin": "稳定币",
   "Recipient’s USDC account deposit": "收款方 USDC 账户押金",
   "Checking…": "检查中…",
   "Checking fee…": "正在检查手续费…",

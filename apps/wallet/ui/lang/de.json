@@ -1165,6 +1165,10 @@
   "The payment didn't reach Solana in time. Nothing was paid.": "Die Zahlung hat Solana nicht rechtzeitig erreicht. Es wurde nichts bezahlt.",
   "Not enough SOL to swap and pay Solana's fees.": "Nicht genug SOL, um zu tauschen und die Solana-Gebühren zu zahlen.",
   "No USDC to swap.": "Kein USDC zum Tauschen.",
+  "No USDT to swap.": "Kein USDT zum Tauschen.",
+  "Jupiter can't pay Solana's fee for this swap. Add about 0.004 SOL to this wallet, or swap a larger amount.": "Jupiter kann die Solana-Gebühr für diesen Tausch nicht übernehmen. Lege etwa 0.004 SOL in diese Wallet oder tausche einen größeren Betrag.",
+  "This wallet doesn't hold enough USDT for this swap.": "Diese Wallet hat nicht genug USDT für diesen Swap.",
+  "This wallet doesn't hold enough USDC for this swap.": "Diese Wallet hat nicht genug USDC für diesen Swap.",
   "Update Orien Wallet to Add": "Orien Wallet aktualisieren, um hinzuzufügen",
   "Update Orien Wallet to Open": "Orien Wallet aktualisieren, um zu öffnen",
   "This app needs a newer Orien Wallet. Update Orien Wallet to open it.": "Diese App braucht eine neuere Orien Wallet. Aktualisiere Orien Wallet, um sie zu öffnen.",
@@ -2317,7 +2321,7 @@
       "Sende {0} aus deiner SOL-Wallet"
     ],
     [
-      "^Swap ([\\d.,]+ (?:SOL|USDC))$",
+      "^Swap ([\\d.,]+ (?:SOL|USDC|USDT))$",
       "{0} tauschen"
     ],
     [
@@ -2533,7 +2537,7 @@
       "Dazu {0} SOL, um das USDC-Konto des Empfängers zu eröffnen."
     ],
     [
-      "^You can swap up to ([\\d.]+) (SOL|USDC)\\.$",
+      "^You can swap up to ([\\d.]+) (SOL|USDC|USDT)\\.$",
       "Du kannst bis zu {0} {1} tauschen."
     ],
     [
@@ -3248,15 +3252,15 @@
       "note": "Namen funktionieren für alle, deren Solana-Adresse mit ihrem Profil verknüpft ist."
     },
     "sol-swap": {
-      "title": "SOL und USDC tauschen",
+      "title": "SOL, USDC und USDT tauschen",
       "steps": [
-        "Klicke auf Start über deinem Guthaben auf <b>SOL</b> und dann neben dem Guthaben auf <b>SOL</b> oder <b>USDC</b>.",
-        "Klicke neben <b>Solana-Assets</b> auf den Tausch-Button (zwei Pfeile).",
-        "Gib ein, wie viel du zahlen möchtest. Klicke auf die Coins neben dem Betrag, um in die andere Richtung zu tauschen.",
-        "Klicke auf <b>Swap prüfen</b> und prüfe, was du erhältst.",
-        "Klicke zum Bestätigen auf den Button <b>Tauschen</b>."
+        "Tippe auf Start über deinem Guthaben auf <b>SOL</b> und dann neben dem Guthaben auf <b>SOL</b> oder <b>USDC</b>.",
+        "Tippe unter den Coins auf <b>Tauschen</b>.",
+        "Wähle <b>USDC</b> oder <b>USDT</b> und gib dann ein, wie viel du zahlen möchtest. Tippe auf die Coins neben dem Betrag, um in die andere Richtung zu tauschen.",
+        "Tippe auf <b>Swap prüfen</b> und prüfe, was du erhältst und welche Gebühren anfallen.",
+        "Tippe zum Bestätigen auf den Button <b>Tauschen</b>."
       ],
-      "note": "Swaps laufen über Jupiter auf Solana. Die Wallet prüft jeden Swap, bevor sie ihn signiert, und er ist in Sekunden abgeschlossen."
+      "note": "Swaps laufen über Jupiter auf Solana. Hat die Wallet kein SOL für die Solana-Gebühr, übernimmt Jupiter sie bei Swaps, die es akzeptiert, gegen eine kleine Gebühr, die du vor dem Bestätigen siehst. Sonst lege etwa 0.004 SOL in die Wallet. Die Wallet prüft jeden Swap, bevor sie ihn signiert, und er ist in Sekunden abgeschlossen."
     },
     "buy-order": {
       "title": "ORN zu deinem eigenen Preis kaufen",
@@ -3433,6 +3437,7 @@
   "already locked by the buyer, so usually within a minute. You need the ORN plus the Orien fee (0.1%, at most 1 ORN). If anything stops the swap, your ORN come back by themselves.": "da sie bereits vom Käufer gesperrt sind, meist innerhalb einer Minute. Du brauchst die ORN plus die Orien-Gebühr (0,1 %, höchstens 1 ORN). Wird der Swap aus irgendeinem Grund gestoppt, kommen deine ORN automatisch zurück.",
   "once the buyer pays, usually within a minute. You need the ORN plus the Orien fee (0.1%, at most 1 ORN). If anything stops the swap, your ORN come back by themselves.": "sobald der Käufer zahlt, meist innerhalb einer Minute. Du brauchst die ORN plus die Orien-Gebühr (0,1 %, höchstens 1 ORN). Wird der Swap aus irgendeinem Grund gestoppt, kommen deine ORN automatisch zurück.",
   "Swap SOL and USDC": "SOL und USDC tauschen",
+  "Swap SOL, USDC and USDT": "SOL, USDC und USDT tauschen",
   "Refresh Solana balances": "Solana-Guthaben aktualisieren",
   "Buy / Sell": "Kaufen / Verkaufen",
   "Unlock Solana": "Solana entsperren",
@@ -3446,7 +3451,12 @@
   "Estimated receive": "Geschätzt erhalten",
   "Minimum received": "Mindestens erhalten",
   "Network fee": "Netzwerkgebühr",
+  "Paid by Jupiter": "Zahlt Jupiter",
+  "Jupiter fee": "Jupiter-Gebühr",
+  "Orien fee": "Orien-Gebühr",
   "USDC account deposit": "Kaution für USDC-Konto",
+  "USDT account deposit": "Kaution für USDT-Konto",
+  "Stablecoin": "Stablecoin",
   "Recipient’s USDC account deposit": "Kaution für USDC-Konto des Empfängers",
   "Checking…": "Wird geprüft…",
   "Checking fee…": "Gebühr wird geprüft…",

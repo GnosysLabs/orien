@@ -1165,6 +1165,10 @@
   "The payment didn't reach Solana in time. Nothing was paid.": "支払いが時間内に Solana に届きませんでした。何も支払われていません。",
   "Not enough SOL to swap and pay Solana's fees.": "交換して Solana の手数料を払うには SOL が足りません。",
   "No USDC to swap.": "交換する USDC がありません。",
+  "No USDT to swap.": "交換する USDT がありません。",
+  "Jupiter can't pay Solana's fee for this swap. Add about 0.004 SOL to this wallet, or swap a larger amount.": "このスワップの Solana 手数料は Jupiter が負担できません。このウォレットに約 0.004 SOL を追加するか、より多い額をスワップしてください。",
+  "This wallet doesn't hold enough USDT for this swap.": "このウォレットには、このスワップに必要な USDT が足りません。",
+  "This wallet doesn't hold enough USDC for this swap.": "このウォレットには、このスワップに必要な USDC が足りません。",
   "Update Orien Wallet to Add": "追加するには Orien Wallet を更新",
   "Update Orien Wallet to Open": "開くには Orien Wallet を更新",
   "This app needs a newer Orien Wallet. Update Orien Wallet to open it.": "このアプリには新しい Orien Wallet が必要です。開くには Orien Wallet を更新してください。",
@@ -2317,7 +2321,7 @@
       "SOL ウォレットから {0} を送金"
     ],
     [
-      "^Swap ([\\d.,]+ (?:SOL|USDC))$",
+      "^Swap ([\\d.,]+ (?:SOL|USDC|USDT))$",
       "{0} をスワップ"
     ],
     [
@@ -2533,7 +2537,7 @@
       "さらに、受取人の USDC アカウントを開くために {0} SOL。"
     ],
     [
-      "^You can swap up to ([\\d.]+) (SOL|USDC)\\.$",
+      "^You can swap up to ([\\d.]+) (SOL|USDC|USDT)\\.$",
       "交換できるのは最大 {0} {1} です。"
     ],
     [
@@ -3248,15 +3252,15 @@
       "note": "Solana アドレスをプロフィールに連携している人なら、名前で送金できます。"
     },
     "sol-swap": {
-      "title": "SOL と USDC をスワップする",
+      "title": "SOL、USDC、USDT をスワップ",
       "steps": [
-        "ホーム画面で、残高の上にある<b>SOL</b>をクリックし、次に残高の横の<b>SOL</b>または<b>USDC</b>をクリックします。",
-        "<b>Solana 資産</b>の横にあるスワップボタン（2本の矢印）をクリックします。",
-        "支払う数量を入力します。数量の横のコインをクリックすると、逆方向にスワップできます。",
-        "<b>スワップを確認</b>をクリックし、受け取る数量を確認します。",
-        "<b>スワップ</b>ボタンをクリックして確定します。"
+        "ホーム画面で、残高の上にある<b>SOL</b>をタップし、次に残高の横の<b>SOL</b>または<b>USDC</b>をタップします。",
+        "コインの下にある<b>スワップ</b>をタップします。",
+        "<b>USDC</b>または<b>USDT</b>を選び、支払う数量を入力します。数量の横のコインをタップすると、逆方向にスワップできます。",
+        "<b>スワップを確認</b>をタップし、受け取る数量と手数料を確認します。",
+        "<b>スワップ</b>ボタンをタップして確定します。"
       ],
-      "note": "スワップは Solana 上の Jupiter を経由します。ウォレットは署名する前に毎回内容を確認し、数秒で完了します。"
+      "note": "スワップは Solana 上の Jupiter を経由します。ウォレットに Solana の手数料に充てる SOL がない場合、Jupiter が受け付けたスワップでは Jupiter がその手数料を負担し、代わりに確定前に表示される少額の手数料がかかります。それ以外の場合は、約 0.004 SOL を追加してください。ウォレットは署名する前に毎回内容を確認し、数秒で完了します。"
     },
     "buy-order": {
       "title": "自分で決めた価格で ORN を買う",
@@ -3433,6 +3437,7 @@
   "already locked by the buyer, so usually within a minute. You need the ORN plus the Orien fee (0.1%, at most 1 ORN). If anything stops the swap, your ORN come back by themselves.": "買い手がすでにロックしているため、通常1分以内に届きます。ORN に加えて Orien 手数料（0.1%、最大 1 ORN）が必要です。スワップが途中で止まった場合、ORN は自動で戻ります。",
   "once the buyer pays, usually within a minute. You need the ORN plus the Orien fee (0.1%, at most 1 ORN). If anything stops the swap, your ORN come back by themselves.": "買い手の支払い後、通常1分以内に届きます。ORN に加えて Orien 手数料（0.1%、最大 1 ORN）が必要です。スワップが途中で止まった場合、ORN は自動で戻ります。",
   "Swap SOL and USDC": "SOL と USDC をスワップ",
+  "Swap SOL, USDC and USDT": "SOL、USDC、USDT をスワップ",
   "Refresh Solana balances": "Solana 残高を更新",
   "Buy / Sell": "購入 / 売却",
   "Unlock Solana": "Solana のロックを解除",
@@ -3446,7 +3451,12 @@
   "Estimated receive": "受取見込み額",
   "Minimum received": "最低受取額",
   "Network fee": "ネットワーク手数料",
+  "Paid by Jupiter": "Jupiter が負担",
+  "Jupiter fee": "Jupiter 手数料",
+  "Orien fee": "Orien 手数料",
   "USDC account deposit": "USDC アカウントのデポジット",
+  "USDT account deposit": "USDT アカウントのデポジット",
+  "Stablecoin": "ステーブルコイン",
   "Recipient’s USDC account deposit": "受取人の USDC アカウントのデポジット",
   "Checking…": "確認中…",
   "Checking fee…": "手数料を確認中…",

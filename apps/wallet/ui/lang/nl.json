@@ -1165,6 +1165,10 @@
   "The payment didn't reach Solana in time. Nothing was paid.": "De betaling heeft Solana niet op tijd bereikt. Er is niets betaald.",
   "Not enough SOL to swap and pay Solana's fees.": "Niet genoeg SOL om om te wisselen en de Solana-kosten te betalen.",
   "No USDC to swap.": "Geen USDC om om te wisselen.",
+  "No USDT to swap.": "Geen USDT om om te wisselen.",
+  "Jupiter can't pay Solana's fee for this swap. Add about 0.004 SOL to this wallet, or swap a larger amount.": "Jupiter kan de Solana-kosten voor deze swap niet betalen. Zet ongeveer 0.004 SOL in deze wallet, of swap een groter bedrag.",
+  "This wallet doesn't hold enough USDT for this swap.": "Deze wallet heeft niet genoeg USDT voor deze ruil.",
+  "This wallet doesn't hold enough USDC for this swap.": "Deze wallet heeft niet genoeg USDC voor deze ruil.",
   "Update Orien Wallet to Add": "Werk Orien Wallet bij om toe te voegen",
   "Update Orien Wallet to Open": "Werk Orien Wallet bij om te openen",
   "This app needs a newer Orien Wallet. Update Orien Wallet to open it.": "Deze app heeft een nieuwere Orien Wallet nodig. Werk Orien Wallet bij om hem te openen.",
@@ -2317,7 +2321,7 @@
       "Verstuur {0} vanuit je SOL-wallet"
     ],
     [
-      "^Swap ([\\d.,]+ (?:SOL|USDC))$",
+      "^Swap ([\\d.,]+ (?:SOL|USDC|USDT))$",
       "{0} ruilen"
     ],
     [
@@ -2533,7 +2537,7 @@
       "Plus {0} SOL om de USDC-rekening van de ontvanger te openen."
     ],
     [
-      "^You can swap up to ([\\d.]+) (SOL|USDC)\\.$",
+      "^You can swap up to ([\\d.]+) (SOL|USDC|USDT)\\.$",
       "Je kunt tot {0} {1} omwisselen."
     ],
     [
@@ -3248,15 +3252,15 @@
       "note": "Namen werken voor iedereen die een Solana-adres aan zijn profiel heeft gekoppeld."
     },
     "sol-swap": {
-      "title": "SOL en USDC ruilen",
+      "title": "SOL, USDC en USDT ruilen",
       "steps": [
-        "Klik op Start op <b>SOL</b> boven je saldo en daarna op <b>SOL</b> of <b>USDC</b> naast het saldo.",
-        "Klik op de ruilknop (twee pijlen) naast <b>Solana-tegoeden</b>.",
-        "Typ hoeveel je wilt betalen. Klik op de munten naast het bedrag om de andere kant op te ruilen.",
-        "Klik op <b>Ruil controleren</b> en controleer wat je ontvangt.",
-        "Klik op de knop <b>Ruilen</b> om te bevestigen."
+        "Tik op Start op <b>SOL</b> boven je saldo en daarna op <b>SOL</b> of <b>USDC</b> naast het saldo.",
+        "Tik op <b>Ruilen</b> onder de munten.",
+        "Kies <b>USDC</b> of <b>USDT</b> en typ hoeveel je wilt betalen. Tik op de munten naast het bedrag om de andere kant op te ruilen.",
+        "Tik op <b>Ruil controleren</b> en controleer wat je ontvangt en wat de kosten zijn.",
+        "Tik op de knop <b>Ruilen</b> om te bevestigen."
       ],
-      "note": "Ruiltransacties lopen via Jupiter, op Solana. De wallet controleert elke ruil voordat hij tekent, en die is binnen enkele seconden rond."
+      "note": "Ruiltransacties lopen via Jupiter, op Solana. Heeft de wallet geen SOL voor de Solana-kosten, dan betaalt Jupiter die bij ruilen die het accepteert, voor een kleine vergoeding die je ziet voordat je bevestigt. Zet anders ongeveer 0.004 SOL in de wallet. De wallet controleert elke ruil voordat hij tekent, en die is binnen enkele seconden rond."
     },
     "buy-order": {
       "title": "ORN kopen tegen je eigen prijs",
@@ -3433,6 +3437,7 @@
   "already locked by the buyer, so usually within a minute. You need the ORN plus the Orien fee (0.1%, at most 1 ORN). If anything stops the swap, your ORN come back by themselves.": "al vergrendeld door de koper, dus meestal binnen een minuut. Je hebt de ORN nodig plus de Orien-kosten (0,1%, maximaal 1 ORN). Als iets de ruil stopt, komen je ORN vanzelf terug.",
   "once the buyer pays, usually within a minute. You need the ORN plus the Orien fee (0.1%, at most 1 ORN). If anything stops the swap, your ORN come back by themselves.": "zodra de koper betaalt, meestal binnen een minuut. Je hebt de ORN nodig plus de Orien-kosten (0,1%, maximaal 1 ORN). Als iets de ruil stopt, komen je ORN vanzelf terug.",
   "Swap SOL and USDC": "SOL en USDC ruilen",
+  "Swap SOL, USDC and USDT": "SOL, USDC en USDT ruilen",
   "Refresh Solana balances": "Solana-saldi vernieuwen",
   "Buy / Sell": "Kopen / Verkopen",
   "Unlock Solana": "Solana ontgrendelen",
@@ -3446,7 +3451,12 @@
   "Estimated receive": "Geschat te ontvangen",
   "Minimum received": "Minimaal te ontvangen",
   "Network fee": "Netwerkkosten",
+  "Paid by Jupiter": "Betaald door Jupiter",
+  "Jupiter fee": "Jupiter-kosten",
+  "Orien fee": "Orien-kosten",
   "USDC account deposit": "Borg voor USDC-rekening",
+  "USDT account deposit": "Borg voor USDT-rekening",
+  "Stablecoin": "Stablecoin",
   "Recipient’s USDC account deposit": "Borg voor USDC-rekening van ontvanger",
   "Checking…": "Controleren…",
   "Checking fee…": "Kosten controleren…",
