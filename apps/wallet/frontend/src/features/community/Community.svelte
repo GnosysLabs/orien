@@ -20,6 +20,7 @@
   import Effect from '../looks/Effect.svelte';
   import { effectOf, emblemOf, named } from '../looks/looks.ts';
   import Shop from './Shop.svelte';
+  import RaysPop from './RaysPop.svelte';
   import Picture from '../messages/Picture.svelte';
   import Search from './Search.svelte';
   import Rail from './Rail.svelte';
@@ -131,6 +132,7 @@
     </div>
   {/if}
   {#if f.status}<div class="toast" role="status">{tr(f.status)}</div>{/if}
+  <RaysPop/>
   <div class="region" bind:clientWidth={width}>
     {#if f.board}
       {#if f.shopping}

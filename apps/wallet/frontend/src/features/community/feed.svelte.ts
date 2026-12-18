@@ -71,6 +71,8 @@ export class FeedState {
   pending = $state<Record<string, boolean>>({});
   issue = $state('');
   status = $state('');
+  /** Rays that just came in, shown as the "+N Rays" pop-up. `at` restarts it. */
+  earned = $state<{ rays: number; at: number }>();
   /** Words for messages made here, in the person's language (Community sets it). */
   // Set by the group chat: adds an @mention of this person to the message being written.
   mention?: (name: string) => void;
@@ -259,8 +261,11 @@ export class FeedState {
       const previous = this.rays;
       this.rays = next;
       if (!next.active) return;
-      const message = rewards(previous, next, this.say);
-      if (message) { this.toast(message); chime(this.sound); }
+      const reward = rewards(previous, next, this.say);
+      if (!reward) return;
+      if (reward.rays) this.earned = { rays: reward.rays, at: Date.now() };
+      else this.toast(reward.text);
+      chime(this.sound);
     } catch { /* Rewards are optional when the network is unavailable. */ }
   }
 
