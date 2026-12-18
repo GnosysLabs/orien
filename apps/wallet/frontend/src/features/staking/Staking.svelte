@@ -16,7 +16,7 @@
   import Card from './Card.svelte';
   import Own from './Own.svelte';
   import Sheet, { type Ask } from './Sheet.svelte';
-  import Loading from '../../components/Loading.svelte';
+  import Skeleton from '../../components/Skeleton.svelte';
   import { refreshInterval, type StakingSession } from './session.svelte.ts';
 
   let { session, snapshot, picture, menu, banner, exit, openLink: launch, refreshWallet, message, profile, explore }: {
@@ -67,6 +67,8 @@
   });
   let expanded = $state(false);
   const { accounts, unavailable } = $derived(stakingGroups(now, snapshot.overview.address, session.dir?.validators ?? []));
+  // Cards wait for both reads, so nothing on them moves once they appear.
+  const ready = $derived((!!now || !!session.problem) && (!!session.dir || !!session.dirProblem));
   const hidden = $derived(settings.hidden);
   const mask = (text: string) => hidden ? '••••' : text;
 </script>
@@ -101,8 +103,18 @@
     {#if !now && session.problem}
       <p class="problem" role="alert">{stakingMessage(session.problem, t, format)}</p>
     {/if}
-    {#if !now && !session.dir && !session.problem}
-      <p class="empty"><Loading/></p>
+    {#if !ready}
+      <div class="cards" role="status" aria-label={t('Loading…')}>
+        {#each [0, 1] as _}
+          <div class="ghost">
+            <div class="ghost-who"><Skeleton width={phone ? '52px' : '74px'} height={phone ? '52px' : '74px'} round/>
+              <div><Skeleton width="55%" height="16px"/><Skeleton width="85%" height="12px"/><Skeleton width="70%" height="12px"/></div></div>
+            <Skeleton width="80%" height="14px"/>
+            <Skeleton width="45%" height="14px"/>
+            <div class="ghost-acts"><Skeleton height={phone ? '44px' : '36px'}/><Skeleton height={phone ? '44px' : '36px'}/></div>
+          </div>
+        {/each}
+      </div>
     {:else}
       <!-- Directory cards can render before this wallet's proofs arrive. -->
       {#if !hasOwn && !now?.behind.length && accounts.length}
@@ -136,8 +148,6 @@
         </div>
       {:else if now && session.dir && !unavailable.length}
         <p class="empty">{t('No validators to stake behind yet.')}</p>
-      {:else if !session.problem && !session.dirProblem}
-        <p class="empty"><Loading/></p>
       {/if}
       {#if unavailable.length}
         <button class="action unavailable" aria-expanded={expanded} aria-controls="unavailable-validators"
@@ -201,6 +211,11 @@
   .figs span { display: block; color: var(--dim); font-size: 12px; }
   .figs b { display: block; margin-top: 4px; font-size: clamp(21px, 2vw, 28px); font-weight: 505; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; padding: 20px 0 6px; }
+  .ghost { display: flex; flex-direction: column; gap: 14px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--stroke); border-radius: 18px; }
+  .ghost-who { display: flex; gap: 14px; align-items: flex-start; }
+  .ghost-who > div { flex: 1; display: grid; gap: 8px; padding-top: 4px; }
+  .ghost-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; }
+  :global(.phone) .ghost { border-radius: 0; border-width: 0 0 1px; background: none; padding: 18px var(--gutter, 16px); margin-inline: calc(var(--gutter, 16px) * -1); }
   h2 { margin: 24px 0 8px; font-size: 13px; font-weight: 560; }
   .back { list-style: none; margin: 0; padding: 0; }
   .back li { display: flex; align-items: center; gap: 12px; padding-block: 11px; border-bottom: 1px solid var(--divider); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }
