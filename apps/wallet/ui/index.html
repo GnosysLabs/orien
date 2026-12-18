@@ -4631,6 +4631,30 @@
   @media (hover: hover) { #emo-tabs button:hover { filter: none; opacity: 1; } }
   #emo-tabs svg { width: 16px; height: 16px; }
   body.phone .emo-grid button { font-size: 26px; }
+  /* Super reactions (5 Rays, a burst everyone sees). Phones: a switch at
+     the card's foot, big enough for a thumb; on, the card takes the
+     prismatic edge and the emoji picked goes as a super reaction. */
+  #emo-super { flex: none; display: flex; align-items: center; gap: 9px; width: calc(100% + 20px); min-height: 50px; margin: 0 -10px;
+    padding: 0 14px; border: 0; border-top: 1px solid var(--line); border-radius: 0 0 17px 17px; background: transparent;
+    color: var(--ink); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  #emo-super[hidden] { display: none; }
+  #emo-super .super-mark { width: 19px; height: 19px; }
+  #emo-super b { font-size: 15px; font-weight: 650; }
+  #emo-super .emo-super-price { flex: 1; min-width: 0; color: var(--dim); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #emo-super .emo-super-knob { position: relative; flex: none; width: 44px; height: 26px; border-radius: 999px; background: rgba(var(--tint), 0.16);
+    transition: background .18s ease; }
+  #emo-super .emo-super-knob::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 3px #0000004d; transition: transform .18s cubic-bezier(.3, 1.3, .5, 1); }
+  #emo-super[aria-checked="true"] .emo-super-knob { background: var(--prism); }
+  #emo-super[aria-checked="true"] .emo-super-knob::after { transform: translateX(18px); }
+  #emo-super[aria-checked="true"] .emo-super-price { color: var(--ink); }
+  #emo-card.super { border-color: transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--prism) border-box; }
+  /* A chip with super reactions: its own fill under the prismatic edge
+     (super.css), and a small sparkle after the count. */
+  .cm-chip.super-chip { --super-fill: var(--ground-deep); }
+  .cm-card .cm-chip.super-chip { --super-fill: var(--surface); }
+  .cm-chip.on.super-chip { --super-fill: var(--surface-hover); }
+  .cm-chip .super-mark { width: 11px; height: 11px; margin-left: -1px; }
   /* A picture, large, over the app. */
   #pic-veil { position: fixed; inset: 0; z-index: 62; display: grid; place-items: center; padding: 32px;
     background: rgba(0, 0, 0, 0.85); opacity: 0; transition: opacity 0.2s ease; cursor: zoom-out; }
@@ -7712,6 +7736,7 @@
   <div id="emo-tabs"></div>
   <div class="box plain gif-search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="emo-q" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Find an emoji"></div>
   <div id="emo-body"></div>
+  <button id="emo-super" type="button" role="switch" aria-checked="false" aria-label="Super reaction" hidden><i class="super-mark" aria-hidden="true"></i><b>Super</b><span class="emo-super-price" id="emo-super-price">5 Rays</span><span class="emo-super-knob" aria-hidden="true"></span></button>
 </div>
 <!-- Notifications: a panel that drops from the bell, as on the website. -->
 <div class="nt-panel" id="nt-panel" role="dialog" aria-label="Notifications" hidden>
@@ -8405,6 +8430,100 @@
     const text = list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}` : list[0];
     return ` data-who="${esc(text)}"`;
   }
+  // ---- Super reactions: 5 Rays each, used up, and a prismatic burst
+  // (Wallet 2.0's own, from v2-addons.js) that everyone sees. A chip with
+  // any takes the prismatic edge and a sparkle; when the newest went off
+  // rides along, so each app plays it once, on the chip, when it arrives.
+  const superCls = (r) => r.super > 0 ? " super-chip" : "";
+  const superData = (r) => r.super > 0 ? ` data-super-at="${Number(r.super_at) || 0}"${r.super_me ? " data-super-me" : ""}` : "";
+  const superMark = (r) => r.super > 0 ? '<i class="super-mark" aria-hidden="true"></i>' : "";
+  // Where each chip is: the group chat, a direct message, a private group, a post.
+  const SUPER_PLACES = [["rm", "rmReact", "data-rm-react"], ["dm", "dmReact", "data-dm-react"], ["g", "gReact", "data-g-react"], ["post", "react", "data-react"]];
+  // The newest burst seen on each chip ("rm:12:🔥"), and the ones this
+  // phone just paid for, to play when their chip is drawn.
+  const superSeen = new Map(), superMine = new Map();
+  function superKey(chip) {
+    for (const [place, data] of SUPER_PLACES) if (chip.dataset[data]) return `${place}:${chip.dataset[data]}:${chip.dataset.emoji}`;
+    return "";
+  }
+  // On screen: its screen showing, and inside what scrolls it.
+  function superShowing(el) {
+    if (!el || !el.isConnected || !el.getClientRects().length) return false;
+    const r = el.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) return false;
+    const box = el.closest("#ch-log, .screen");
+    if (!box) return true;
+    const b = box.getBoundingClientRect();
+    return r.bottom > b.top && r.top < b.bottom;
+  }
+  function superChip(key) {
+    const [place, id, ...emoji] = key.split(":");
+    const attr = (SUPER_PLACES.find((p) => p[0] === place) || [])[2];
+    if (!attr) return null;
+    return [...document.querySelectorAll(`.cm-chip[${attr}="${CSS.escape(id)}"]`)].find((c) => c.dataset.emoji === emoji.join(":") && superShowing(c)) || null;
+  }
+  function superPlay(chip, power) {
+    try { if (window.OrienV1 && OrienV1.superBurst) OrienV1.superBurst(chip, power); } catch {}
+  }
+  // Opening a chat or the feed: what went off while it was closed only
+  // plays if it's under a minute old.
+  function superOpen(place) {
+    for (const key of [...superSeen.keys()]) if (key.startsWith(place + ":")) superSeen.delete(key);
+  }
+  // The Market took this phone's super reaction: the burst at once on its
+  // chip if it's showing, else as soon as the chip is drawn.
+  function superSent(key) {
+    const mine = { at: Date.now(), played: false };
+    superMine.set(key, mine);
+    const chip = superChip(key);
+    if (chip) { mine.played = true; superPlay(chip); feel("heavy"); }
+  }
+  const superWaiting = (key) => { const m = superMine.get(key); return !!(m && !m.played && Date.now() - m.at < 30000); };
+  // After a repaint: every chip whose burst is newer than the one seen
+  // plays it, once, if it's on screen (a post shown twice plays on the copy
+  // you can see).
+  function superScan(root) {
+    if (!root) return;
+    const now = Date.now() / 1000, due = new Map();
+    for (const chip of root.querySelectorAll(".super-chip[data-super-at]")) {
+      const key = superKey(chip), at = Number(chip.dataset.superAt) || 0;
+      if (!key) continue;
+      if (due.has(key)) { due.get(key).chips.push(chip); continue; }
+      const was = superSeen.get(key), mine = superMine.get(key);
+      if (mine && Date.now() - mine.at < 30000 && chip.hasAttribute("data-super-me")) {
+        superMine.delete(key);
+        superSeen.set(key, Math.max(at, was || 0));
+        if (!mine.played) due.set(key, { chips: [chip], mine: true });
+        continue;
+      }
+      if (was !== undefined && at <= was) continue;
+      superSeen.set(key, at);
+      if (was !== undefined || now - at < 60) due.set(key, { chips: [chip], mine: false });
+    }
+    if (!due.size) return;
+    // A screen can be drawn just before it shows: look again for a moment.
+    let tries = 0;
+    const play = () => {
+      for (const [key, { chips, mine }] of due) {
+        const chip = chips.find(superShowing) || (tries ? superChip(key) : null);
+        if (!chip) continue;
+        due.delete(key);
+        superPlay(chip);
+        if (mine) feel("heavy");
+      }
+      if (due.size && ++tries < 8) setTimeout(play, 200);
+    };
+    requestAnimationFrame(play);
+  }
+  // Your own super chip plays its burst again, here only: a super
+  // reaction stays, so there's nothing to take back.
+  function superReplay(chip) {
+    if (!chip || !chip.hasAttribute("data-super-me")) return false;
+    superPlay(chip);
+    feel("medium");
+    return true;
+  }
+  const superBody = (emoji, sup) => sup ? { emoji, super: true } : { emoji };
   // An address that shares a contact's first and last characters but is not
   // theirs: the shape of an address-poisoning scam.
   const lookalike = (address) => book.find((c) => c.address !== address &&
@@ -17656,7 +17775,7 @@
     const head = network
       ? `${cmFace(null)}<div class="cm-who"><div class="cm-eyebrow pearl-text">${esc(EYEBROWS[post.kind] || "Orien Network")}</div><div class="cm-when"><b class="ink">Orien Network</b> · ${ago(post.created)}</div></div>`
       : `<span data-user="${esc((post.author && post.author.name) || "")}">${cmFace(post.author, 42)}</span><div class="cm-who"><div class="cm-name-row"><div class="cm-name" data-user="${esc((post.author && post.author.name) || "")}">${lookName((post.author && post.author.name) || "", lookFor(post.author))}</div>${lookEmblem(lookFor(post.author), 16)}${badgeRow(post.author && post.author.badges)}</div><div class="cm-when">${ago(post.created)}</div></div>${!post.mine ? `<button class="cm-more" data-post-menu="${post.id}" aria-label="More" title="More"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>` : ""}${spotGo}${post.mine ? `<button class="cm-del" data-del="${post.id}" aria-label="Delete" title="Delete"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>` : ""}`;
-    const chips = (post.reactions || []).map((r) => `<button class="cm-chip${r.me ? " on" : ""}" data-react="${post.id}" data-emoji="${esc(r.emoji)}"${reactWho(r)}><span>${esc(r.emoji)}</span><b>${r.count}</b></button>`).join("");
+    const chips = (post.reactions || []).map((r) => `<button class="cm-chip${r.me ? " on" : ""}${superCls(r)}" data-react="${post.id}" data-emoji="${esc(r.emoji)}"${superData(r)}${reactWho(r)}><span>${esc(r.emoji)}</span><b>${r.count}</b>${superMark(r)}</button>`).join("");
     const replies = inThread || post.parent ? "" : `<button class="cm-chip${cm.open.has(post.id) ? " on" : ""}" data-open="${post.id}">${REPLY_ICON}${post.replies ? `<b>${post.replies}</b>` : ""}</button>`;
     const top = !inThread && !post.parent;
     return `<article class="cm-card${network ? " network" : ""}${spot ? " spot" : ""}" data-post="${post.id}">${art}
@@ -17685,7 +17804,7 @@
         <span data-user="${esc(name)}">${cmFace(r.author, 34)}</span>
         <div class="cm-reply-main"><div class="cm-reply-head"><b data-user="${esc(name)}">${lookName(name, look)}</b>${lookEmblem(look, 14)}${badgeRow(r.author && r.author.badges)}<span class="cm-when">· ${ago(r.created)}</span>${!r.mine ? `<button class="cm-more" data-post-menu="${r.id}" aria-label="More" title="More"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>` : ""}${r.mine ? `<button class="cm-del" data-del="${r.id}" data-parent="${post.id}" aria-label="Delete" title="Delete"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>` : ""}</div>
         ${r.body ? `<div class="cm-text">${cmLinked(cmBody(r), r.mentions || [])}</div>${cmTrPill(r)}` : ""}${cmYouTube(r.body)}${cmMedia(r)}
-        <div class="cm-foot">${(r.reactions || []).map((x) => `<button class="cm-chip${x.me ? " on" : ""}" data-react="${r.id}" data-parent="${post.id}" data-emoji="${esc(x.emoji)}"${reactWho(x)}><span>${esc(x.emoji)}</span><b>${x.count}</b></button>`).join("")}<button class="cm-chip bare" data-pick="${r.id}" data-parent="${post.id}" aria-label="React" title="React">${SMILE_ICON}</button>${r.id === root ? `<button class="cm-chip bare" data-answer="${post.id}:${root}:${esc(name)}" title="Reply to ${esc(name)}">${REPLY_ARROW}<span>Reply</span></button>` : ""}${!r.mine && r.author && r.author.tip_to ? `<button class="cm-chip bare" data-tip="${r.id}" title="Tip ${esc(name)} some ORN">${COINS_ICON}<span>Tip</span></button>` : ""}${cmTips(r)}</div></div></div>`;
+        <div class="cm-foot">${(r.reactions || []).map((x) => `<button class="cm-chip${x.me ? " on" : ""}${superCls(x)}" data-react="${r.id}" data-parent="${post.id}" data-emoji="${esc(x.emoji)}"${superData(x)}${reactWho(x)}><span>${esc(x.emoji)}</span><b>${x.count}</b>${superMark(x)}</button>`).join("")}<button class="cm-chip bare" data-pick="${r.id}" data-parent="${post.id}" aria-label="React" title="React">${SMILE_ICON}</button>${r.id === root ? `<button class="cm-chip bare" data-answer="${post.id}:${root}:${esc(name)}" title="Reply to ${esc(name)}">${REPLY_ARROW}<span>Reply</span></button>` : ""}${!r.mine && r.author && r.author.tip_to ? `<button class="cm-chip bare" data-tip="${r.id}" title="Tip ${esc(name)} some ORN">${COINS_ICON}<span>Tip</span></button>` : ""}${cmTips(r)}</div></div></div>`;
     };
     const box = (key, placeholder, small) => you && you.verified
       ? `<div class="cm-inline-write${small ? " sub" : ""}">${cmFace(you, 40)}<div class="cm-write"><textarea data-reply-box="${key}" rows="1" maxlength="500" placeholder="${esc(placeholder)}">${esc((cm.rdraft.get(key) || {}).body || "")}</textarea><div class="cm-attach" data-rattach="${key}"${rdraftHtml(key) ? "" : " hidden"}>${rdraftHtml(key)}</div><div class="cm-send"><div class="cm-tools"><button class="cm-tool" data-rphoto="${key}" aria-label="Add photos" title="Photos"${rdraftOf(key).gif || rdraftOf(key).photos.length >= 4 ? " disabled" : ""}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></button><button class="cm-tool" data-rgif="${key}" aria-label="Add a GIF" title="GIF"${rdraftOf(key).gif || rdraftOf(key).photos.length ? " disabled" : ""}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7.5H6.25A3.25 3.25 0 0 0 3 10.75v2.5a3.25 3.25 0 0 0 3.25 3.25H9V12H7"/><path d="M12.5 7.5v9"/><path d="M20.75 7.5h-4v9"/><path d="M16.75 12h3.25"/></svg></button></div>${small ? `<button class="pill" data-answer-cancel="${post.id}">Cancel</button>` : ""}<button class="pill pearl" data-reply-send="${key}"${rdraftReady(key) ? "" : " disabled"}>Reply</button></div></div></div>`
@@ -17799,6 +17918,7 @@
     const spot = pin ? [] : cmSpotNow(), lit = new Set(spot.map((p) => p.id));
     const rest = lit.size ? cm.posts.filter((p) => !lit.has(p.id) && !(p.repost_of && !p.body && lit.has(p.repost_of))) : cm.posts;
     paintKeeping($("cm-feed"), pin ? cmCard(pin) : spot.length || rest.length ? spot.map((p) => cmCard(p, false, true)).join("") + rest.map((p) => cmCard(p)).join("") : `<div class="cm-empty">${none}</div>`);
+    superScan($("cm-feed"));
     cmPaintTagbar();
     $("cm-more").hidden = !cm.more;
     cmFitRail();
@@ -17985,6 +18105,7 @@
   // in, as the wallet list does, so nothing pops in late. Never longer than
   // a few seconds.
   async function openCommunity() {
+    superOpen("post");
     const first = !cm.posts.length;
     if (first) covered(true);
     const feed = cmLoad(false);
@@ -18019,6 +18140,7 @@
     const was = cm.open.has(p.id);
     cm.open.add(p.id);
     $("cm-thread-post").innerHTML = cmCard(p);
+    superScan($("cm-thread-post"));
     if (!was) cm.open.delete(p.id);
     cmTranslate();
   }
@@ -18266,6 +18388,7 @@
     }
     const t = e.target.closest("[data-react], [data-open], [data-pick], [data-del], [data-emoji-pick]");
     if (!t) return;
+    if (t.dataset.react && superReplay(t)) return;
     if (t.dataset.open) {
       const id = Number(t.dataset.open);
       // On its own, a post's replies stay open.
@@ -18289,13 +18412,13 @@
     if (t.dataset.pick) {
       // Every emoji, in a small card beside the button (as Koven's).
       const id = Number(t.dataset.pick), parent = t.dataset.parent;
-      emoOpen(t, async (emoji) => {
-        try { await cmCall("POST", `/posts/${id}/react`, { emoji }); ryGave(t); } catch (err) { problem(cmWhere(t), err); return; }
+      emoOpen(t, async (emoji, sup) => {
+        try { await cmCall("POST", `/posts/${id}/react`, superBody(emoji, sup)); if (sup) superSent(`post:${id}:${emoji}`); ryGave(t); } catch (err) { problem(cmWhere(t), err); return; }
         if (!$("cm-thread").hidden && cm.thread) return cmOpenThread(cm.thread.id);
         if (parent) await cmLoadReplies(Number(parent));
         cmLoad(false);
         if (!$("seller").hidden) slLoadFeed(false);
-      }, cm.reactions);
+      }, cm.reactions, null, true);
       return;
     }
     const id = Number(t.dataset.react || t.dataset.emojiPick || t.dataset.del);
@@ -18614,7 +18737,7 @@
   };
   const EMO_CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>';
   const EMO_USED = "orien.emoji.used";
-  const emo = { list: null, loading: null, pick: null, sections: [], was: null, quick: [], done: null };
+  const emo = { list: null, loading: null, pick: null, sections: [], was: null, quick: [], done: null, super: false };
   function emoLoad() {
     if (!emo.loading) emo.loading = new Promise((done, failed) => {
       const tag = document.createElement("script");
@@ -18654,15 +18777,19 @@
   }
   // Opens beside `was` (the React button): above it, its right edge
   // lined up, or below when there's no room above. `pick` is told the
-  // emoji chosen; `quick` are the reactions to offer before you've used
-  // any; `done` runs when it closes. The same button again closes it.
-  async function emoOpen(was, pick, quick, done) {
+  // emoji chosen, and whether Super was on; `quick` are the reactions to
+  // offer before you've used any; `done` runs when it closes. The same
+  // button again closes it. With `canSuper`, phones get the Super switch,
+  // off each time the card opens: a super reaction costs Rays.
+  async function emoOpen(was, pick, quick, done, canSuper) {
     if (emo.was === was && !$("emo-card").hidden) { emoClose(); return; }
     emoClose();
     emo.pick = pick; emo.was = was; emo.quick = quick || []; emo.done = done || null;
     was.classList.add("open");
     was.blur();
     const card = $("emo-card");
+    emoSuper(false);
+    $("emo-super").hidden = !(phone && canSuper);
     $("emo-q").value = "";
     emo.sections = [];
     emoTabs();
@@ -18724,11 +18851,20 @@
     const used = emoUsed();
     used[b.dataset.emo] = (used[b.dataset.emo] || 0) + 1;
     try { localStorage.setItem(EMO_USED, JSON.stringify(used)); } catch {}
-    const pick = emo.pick;
+    const pick = emo.pick, sup = emo.super && !$("emo-super").hidden;
     emoClose();
     feel("selection");
-    pick(b.dataset.emo);
+    pick(b.dataset.emo, sup);
   });
+  // Super: on, the emoji picked goes as a super reaction. What it costs,
+  // from the Rays status: free for the accounts that pay nothing.
+  function emoSuper(on) {
+    emo.super = !!on;
+    $("emo-super").setAttribute("aria-checked", String(emo.super));
+    $("emo-card").classList.toggle("super", emo.super);
+    $("emo-super-price").textContent = ry.s && ry.s.free ? "Free" : `${(ry.s && ry.s.super_price) || 5} Rays`;
+  }
+  $("emo-super").onclick = () => { emoSuper(!emo.super); if (emo.super) feel("medium"); };
   // The tab of the section in view lights up as you scroll.
   $("emo-body").addEventListener("scroll", () => {
     const body = $("emo-body");
@@ -19400,6 +19536,7 @@
   function slPaintFeed() {
     const none = sl.only === "people" ? `${esc(sl.name)} hasn’t posted yet.` : sl.only === "network" ? "Nothing from the network about them yet." : "Nothing in the community yet.";
     paintKeeping($("sl-feed"), sl.posts.length ? sl.posts.map((p) => cmCard(p)).join("") : `<div class="cm-empty cm-box">${none}</div>`);
+    superScan($("sl-feed"));
     $("sl-feed-more").hidden = !sl.more;    slFitEdges();
     cmTranslate();
   }
@@ -19792,10 +19929,10 @@
     switch (l.kind) {
       case "reply": return `replied to ${theirs}`;
       case "also": return "also replied to a post you replied to";
-      case "react": return `reacted ${(l.emojis || []).map(esc).join(" ")} to ${theirs}`;
+      case "react": return `${l.super ? "super reacted" : "reacted"} ${(l.emojis || []).map(esc).join(" ")} to ${theirs}`;
       case "message": return l.listing ? `wrote to you about ${esc(l.listing)}` : "wrote to you";
       case "room_reply": return "replied to you in the Orien group chat";
-      case "room_react": return `reacted ${(l.emojis || []).map(esc).join(" ")} to your message in the Orien group chat`;
+      case "room_react": return `${l.super ? "super reacted" : "reacted"} ${(l.emojis || []).map(esc).join(" ")} to your message in the Orien group chat`;
       case "room_mention": return "mentioned you in the Orien group chat";
       case "mention": return l.reply ? "mentioned you in a reply" : "mentioned you in a post";
       case "repost": return `reposted ${theirs}`;
@@ -20461,6 +20598,7 @@
     } finally { preloadingChats = false; }
   }
   async function openChat(id, from) {
+    superOpen("dm");
     const viewer = syncInboxOwner();
     logPinned = true;
     leaveRoom();
@@ -20527,7 +20665,7 @@
   // (on a hover, or a long press on phones).
   function dmRow(m, html, mine, plain, after = "") {
     const q = m.reply_to;
-    const chips = (m.reactions || []).map((r) => `<button class="cm-chip${rmMine(r) ? " on" : ""}" data-dm-react="${m.id}" data-emoji="${esc(r.emoji)}"${reactWho(r)}><span>${esc(r.emoji)}</span><b>${r.count}</b></button>`).join("");
+    const chips = (m.reactions || []).map((r) => `<button class="cm-chip${rmMine(r) ? " on" : ""}${superCls(r)}" data-dm-react="${m.id}" data-emoji="${esc(r.emoji)}"${superData(r)}${reactWho(r)}><span>${esc(r.emoji)}</span><b>${r.count}</b>${superMark(r)}</button>`).join("");
     const can = !(chat.conv && chat.conv.blocked) && m.kind !== "paid" && m.kind !== "deleted";
     // Your own words can be edited, and your own words, photos and GIFs
     // deleted for both of you.
@@ -20624,6 +20762,7 @@
     paintLog($("ch-log"), blocks);
     hydrateLooks($("ch-log"));
     positionChatLog(logEl, stick ? logEl.scrollHeight : keepTop);
+    superScan(logEl);
     const pw = document.getElementById("ch-pay-pw");
     if (pw) pw.focus();
     dmTranslate();
@@ -20888,15 +21027,19 @@
       })();
       return true;
     }
-    const react = async (emoji) => {
-      try { await mk("POST", `/conversations/${conv}/messages/${id}/react`, { emoji }); feel("selection"); }
+    const react = async (emoji, sup) => {
+      try {
+        await mk("POST", `/conversations/${conv}/messages/${id}/react`, superBody(emoji, sup));
+        feel("selection");
+        if (sup) { superSent(`dm:${id}:${emoji}`); ryLoad(); }
+      }
       catch (err) { problem("ch-problem", mkProblem(err)); }
       refreshChat(false);
     };
     if (t.dataset.dmPick) {
       // Every emoji, in the group chat's small card beside the button.
       if (!phone) row.classList.add("picking");
-      emoOpen(phone ? row : t, react, room.reactions || cm.reactions, () => row.classList.remove("picking"));
+      emoOpen(phone ? row : t, react, room.reactions || cm.reactions, () => row.classList.remove("picking"), true);
       return true;
     }
     if (t.dataset.dmReply) {
@@ -20911,6 +21054,7 @@
       return true;
     }
     cmClosePickers();
+    if (superReplay(t)) return true;
     react(t.dataset.emoji);
     return true;
   }
@@ -22041,6 +22185,7 @@
     document.addEventListener("scroll", (e) => { if (mp.hover && !mpCard.hidden && !mpCard.contains(e.target)) miniClose(); }, { capture: true, passive: true });
   }
   async function openRoom(from) {
+    if (!(chat.room && !$("chat").hidden)) superOpen("rm");
     logPinned = true;
     if (chat.ai) { chat.ai = false; $("chat").classList.remove("ai"); }
     if (!chat.room) swapDraft("room");
@@ -22217,7 +22362,7 @@
     const mine = m.mine !== undefined ? !!m.mine : !!(room.you && a.id === room.you.id);
     const mod = !!(room.you && room.you.moderator);
     const q = m.reply_to;
-    const chips = (m.reactions || []).map((r) => `<button class="cm-chip${rmMine(r) ? " on" : ""}" data-rm-react="${m.id}" data-emoji="${esc(r.emoji)}"${reactWho(r)}><span>${esc(r.emoji)}</span><b>${r.count}</b></button>`).join("");
+    const chips = (m.reactions || []).map((r) => `<button class="cm-chip${rmMine(r) ? " on" : ""}${superCls(r)}" data-rm-react="${m.id}" data-emoji="${esc(r.emoji)}"${superData(r)}${reactWho(r)}><span>${esc(r.emoji)}</span><b>${r.count}</b>${superMark(r)}</button>`).join("");
     const armed = room.armed === m.id;
     const named = !!(room.you && (m.mentions || []).some((p) => p.id === room.you.id));
     // A crew invite gets its card in place of the link's preview.
@@ -22325,6 +22470,7 @@
     hydrateLooks(log);
     if (open) { const host = log.querySelector(`[data-rm="${open.dataset.for}"]`); if (host) host.appendChild(open); }
     positionChatLog(log, atBottom && !keepPlace ? log.scrollHeight : null);
+    superScan(log);
     if (!$("chat").hidden) { roomMarkRead(); if (!$("inbox").hidden) paintInbox(); }
   }
   function roomCan(t) {
@@ -22381,6 +22527,7 @@
       } catch (err) { problem("ch-problem", mkProblem(err)); }
       return;
     }
+    if (t.dataset.rmReact && superReplay(t)) return;
     if (!roomCan(t)) return;
     // Shout one of your own messages: tap again to pay, as to delete.
     if (t.dataset.rmShout) {
@@ -22402,10 +22549,13 @@
     if (t.dataset.rmPick) {
       // On phones the menu closes, so anchor the picker to the message.
       if (!phone) row.classList.add("picking");
-      emoOpen(phone ? row : t, async (emoji) => {
-        try { await mk("POST", `/room/messages/${id}/react`, { emoji }); ryGave(t); } catch (err) { problem("ch-problem", mkProblem(err)); }
-        roomPoll();
-      }, room.reactions || cm.reactions, () => row.classList.remove("picking"));
+      emoOpen(phone ? row : t, async (emoji, sup) => {
+        const key = `rm:${id}:${emoji}`;
+        try { await mk("POST", `/room/messages/${id}/react`, superBody(emoji, sup)); if (sup) superSent(key); ryGave(t); } catch (err) { problem("ch-problem", mkProblem(err)); }
+        await roomPoll();
+        // A look that was already on its way left before it: once more.
+        if (superWaiting(key)) roomPoll();
+      }, room.reactions || cm.reactions, () => row.classList.remove("picking"), true);
       return;
     }
     if (t.dataset.rmEdit) {
@@ -23790,6 +23940,7 @@
     $("ch-text").placeholder = `Write to ${g.name}`;
   }
   async function openGroup(id, from) {
+    superOpen("g");
     logPinned = true;
     leaveRoom();
     swapDraft(`g${id}`);
@@ -23883,7 +24034,7 @@
     const at = chatTime.format(m.created * 1000);
     const admin = !!(grp.data && grp.data.group.admin), mine = !!m.mine, gone = m.kind === "deleted";
     const q = m.reply_to;
-    const chips = (m.reactions || []).map((r) => `<button class="cm-chip${rmMine(r) ? " on" : ""}" data-g-react="${m.id}" data-emoji="${esc(r.emoji)}"${reactWho(r)}><span>${esc(r.emoji)}</span><b>${r.count}</b></button>`).join("");
+    const chips = (m.reactions || []).map((r) => `<button class="cm-chip${rmMine(r) ? " on" : ""}${superCls(r)}" data-g-react="${m.id}" data-emoji="${esc(r.emoji)}"${superData(r)}${reactWho(r)}><span>${esc(r.emoji)}</span><b>${r.count}</b>${superMark(r)}</button>`).join("");
     const armed = grp.armed === m.id;
     const big = m.kind === "text" && bigEmoji(m.body);
     const edited = m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : "";
@@ -23939,6 +24090,7 @@
     paintLog(log, blocks);
     hydrateLooks(log);
     positionChatLog(log, atBottom ? log.scrollHeight : null);
+    superScan(log);
     if (!$("inbox").hidden) paintInbox();
   }
   async function grpClick(e, row = e.target.closest(".rm-msg")) {
@@ -23962,13 +24114,14 @@
     const m = grpMsgs().find((x) => x.id === id);
     if (t.dataset.gPick) {
       if (!phone) row.classList.add("picking");
-      emoOpen(phone ? row : t, async (emoji) => {
-        try { await mk("POST", `${base}/${id}/react`, { emoji }); } catch (err) { problem("ch-problem", mkProblem(err)); }
+      emoOpen(phone ? row : t, async (emoji, sup) => {
+        try { await mk("POST", `${base}/${id}/react`, superBody(emoji, sup)); if (sup) { superSent(`g:${id}:${emoji}`); ryLoad(); } } catch (err) { problem("ch-problem", mkProblem(err)); }
         grpRefresh(false);
-      }, room.reactions || cm.reactions, () => row.classList.remove("picking"));
+      }, room.reactions || cm.reactions, () => row.classList.remove("picking"), true);
       return;
     }
     if (t.dataset.gReact) {
+      if (superReplay(t)) return;
       try { await mk("POST", `${base}/${id}/react`, { emoji: t.dataset.emoji }); feel("light"); } catch (err) { problem("ch-problem", mkProblem(err)); }
       grpRefresh(false);
       return;

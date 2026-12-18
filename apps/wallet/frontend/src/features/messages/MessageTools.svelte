@@ -16,7 +16,7 @@
     edit, reply, react, remove, report, ban, shout, shoutLabel = '' }: {
     message: Message; own: boolean; room: boolean; group: boolean; moderator: boolean; admin: boolean;
     allowed: boolean; sending: boolean; busy: boolean; quick?: string[];
-    edit: () => void; reply: () => void; react: (emoji: string) => void; remove: () => void;
+    edit: () => void; reply: () => void; react: (emoji: string, boost: boolean) => void; remove: () => void;
     report: () => void; ban: (id: number, on: boolean) => void;
     /** Shout this message of yours in the group chat ("Shout · 50 Rays"). */
     shout?: () => void; shoutLabel?: string;
@@ -89,7 +89,7 @@
     </button>
   {/if}
   {#if trigger && allowed}
-    <ReactionPicker {trigger} {quick} {react} close={() => trigger = undefined}/>
+    <ReactionPicker {trigger} {quick} {react} supers close={() => trigger = undefined}/>
   {/if}
 </div>
 

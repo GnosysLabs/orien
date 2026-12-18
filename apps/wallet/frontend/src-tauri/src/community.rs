@@ -217,6 +217,9 @@ pub enum Request {
     React {
         id: Id,
         emoji: String,
+        /// A super reaction: costs Rays and plays a burst for everyone.
+        #[serde(default, rename = "super")]
+        boost: bool,
     },
     Repost {
         id: Id,
@@ -671,11 +674,19 @@ impl Request {
                 format!("community/posts/{id}/vote"),
                 json!({"option":option}),
             ),
-            React { id, emoji } if !emoji.is_empty() && emoji.len() <= 64 && !emoji.is_ascii() => (
-                "POST",
-                format!("community/posts/{id}/react"),
-                json!({"emoji":emoji}),
-            ),
+            React { id, emoji, boost }
+                if !emoji.is_empty() && emoji.len() <= 64 && !emoji.is_ascii() =>
+            {
+                (
+                    "POST",
+                    format!("community/posts/{id}/react"),
+                    if boost {
+                        json!({"emoji":emoji,"super":true})
+                    } else {
+                        json!({"emoji":emoji})
+                    },
+                )
+            }
             Repost { id } => ("POST", format!("community/posts/{id}/repost"), json!({})),
             Share { id, body } => {
                 if !body.is_empty() {

@@ -2891,6 +2891,30 @@
       "इस घंटे {1} माइनर रिपोर्ट में से {0} में कनेक्शन विफल रहा"
     ],
     [
+      "^You need (\\d+) more settled Rays for this\\.$",
+      "इसके लिए आपको {0} और तैयार Rays चाहिए।"
+    ],
+    [
+      "^You can't super react right now: (.+)\\.$",
+      "आप अभी सुपर प्रतिक्रिया नहीं दे सकते: {0}।"
+    ],
+    [
+      "^super reacted (.+) to your post$",
+      "ने आपकी पोस्ट पर {0} सुपर प्रतिक्रिया दी"
+    ],
+    [
+      "^super reacted (.+) to your reply$",
+      "ने आपके उत्तर पर {0} सुपर प्रतिक्रिया दी"
+    ],
+    [
+      "^super reacted (.+) to the network's post about you$",
+      "ने आपके बारे में नेटवर्क की पोस्ट पर {0} सुपर प्रतिक्रिया दी"
+    ],
+    [
+      "^super reacted (.+) to your message in the Orien group chat$",
+      "ने Orien ग्रुप चैट में आपके संदेश पर {0} सुपर प्रतिक्रिया दी"
+    ],
+    [
       "^Sent with (.+)$",
       "{0} के साथ भेजा गया",
       "^Spotlight · (\\d+) min left$",
@@ -4034,6 +4058,13 @@
   "account suspended": "खाता निलंबित",
   "Limits": "सीमाएँ",
   "New Rays are ready 3 days after you earn them.": "नए Rays कमाने के 3 दिन बाद तैयार होते हैं।",
+  "Super": "सुपर",
+  "Free": "मुफ़्त",
+  "Super reaction": "सुपर प्रतिक्रिया",
+  "You already super reacted with this.": "आप इस इमोजी से पहले ही सुपर प्रतिक्रिया दे चुके हैं।",
+  "Super reactions stay.": "सुपर प्रतिक्रियाएँ वापस नहीं ली जा सकतीं।",
+  "You can't super react right now: verify a wallet to earn Rays.": "आप अभी सुपर प्रतिक्रिया नहीं दे सकते: Rays पाने के लिए एक वॉलेट लिंक करें।",
+  "You can't super react right now: this account can't earn Rays right now.": "आप अभी सुपर प्रतिक्रिया नहीं दे सकते: यह खाता अभी Rays नहीं पा सकता।",
   "Send with effect": "इफ़ेक्ट के साथ भेजें",
   "It plays across the chat for everyone when your message arrives.": "आपका संदेश पहुँचते ही यह चैट में सबके लिए चलता है।",
   "Remove effect": "इफ़ेक्ट हटाएं",

@@ -945,6 +945,13 @@ export const labels = [
   'Paid when the week ends',
   '{0} validators',
   '1 validator',
+  // Super reactions: the Super switch in the reaction pickers, the chips, the
+  // Market's refusals (supers.rs), the bell and the Rays sheet.
+  'Super', 'Super reaction', 'A super reaction uses {0} Rays and plays a burst everyone sees.',
+  '1 super reaction', '{0} super reactions', 'Super reaction {0}',
+  "You can't super react right now: {0}.", 'You already super reacted with this.', 'Super reactions stay.',
+  'super reacted {0} to your post', 'super reacted {0} to your reply',
+  'super reacted {0} to the network’s post about you', 'super reacted {0} to your message in the Orien group chat',
   // Shouts in the group chat, and the Market's own words for one that can't start.
   'Shout',
   'End shout',

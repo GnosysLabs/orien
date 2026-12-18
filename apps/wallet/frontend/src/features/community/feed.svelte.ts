@@ -10,6 +10,8 @@ import {
 import type { Tip } from './tips.ts';
 import type { Display } from '../../preferences.svelte.ts';
 import { remember } from '../looks/known.svelte.ts';
+import { superBurst } from '../../components/superBurst.ts';
+import { boosted, learnRays, superProblem, superSending, superSource } from '../looks/supers.svelte.ts';
 
 export type Dialog =
   | { kind: 'photo'; file: string }
@@ -229,6 +231,8 @@ export class FeedState {
       }
       this.memory.viewer = viewer;
       this.board = board;
+      // The Super switch reads your Rays (or Free) from here when it first opens.
+      superSource(viewer, () => this.call({ kind: 'rays' }));
       // Let the requested posts get through before starting the sidebar reads.
       if (view === this.view || !this.view.posts.length) await this.load();
       if (this.disposed || !this.board || this.board.you?.id !== board.you?.id) return;
@@ -266,6 +270,7 @@ export class FeedState {
       if (serial !== this.earning) return;
       const previous = this.rays;
       this.rays = next;
+      learnRays(next);
       if (!next.active) return;
       const reward = rewards(previous, next, this.say);
       if (!reward) return;
@@ -614,9 +619,13 @@ export class FeedState {
     });
   }
 
-  react(p: Post, emoji: string) {
+  /** `boost`: a super reaction, paid in Rays, with a burst everyone sees. */
+  react(p: Post, emoji: string, boost = false) {
     if (!this.verify()) return;
     this.dialog = undefined;
+    // Your own super reaction stays: picking it again plays its burst instead.
+    if (p.reactions?.some(r => r.emoji === emoji && r.super_me)) { this.replay(p.id, emoji); return; }
+    if (boost) { this.superReact(p, emoji); return; }
     void this.run('react' + p.id, async () => {
       const { on } = await this.call({ kind: 'react', id: p.id, emoji });
       const reactions = [...(p.reactions ?? [])];
@@ -627,6 +636,41 @@ export class FeedState {
       await this.thread(p.parent || p.id);
       void this.updateRays();
     });
+  }
+
+  /** Plays the burst of a post's reaction chip again, where it shows. */
+  replay(id: number, emoji: string) {
+    const chip = (this.scroller ?? document).querySelector('[data-post-chip="' + id + '"][data-zoom-emoji="' + CSS.escape(emoji) + '"]');
+    if (chip) superBurst(chip);
+  }
+
+  // Shown (and bursting) at once; taken back if the Market refuses it.
+  private superReact(p: Post, emoji: string) {
+    if (this.pending['react' + p.id] || this.disposed) return;
+    const version = this.revision;
+    const before = p.reactions ?? [];
+    const undo = superSending('post', p.id, emoji);
+    this.issue = '';
+    this.pending['react' + p.id] = true;
+    this.patch(p.id, { reactions: boosted(before, emoji, this.you?.name) as Post['reactions'] });
+    void (async () => {
+      try {
+        const answer = await this.call({ kind: 'react', id: p.id, emoji, super: true });
+        if (typeof answer.balance === 'number') {
+          learnRays({ balance: answer.balance });
+          if (this.rays) this.rays.balance = answer.balance;
+        }
+        await this.thread(p.parent || p.id).catch(() => {});
+        void this.updateRays();
+      } catch (e) {
+        if (version !== this.revision) return;
+        undo();
+        this.patch(p.id, { reactions: before });
+        this.issue = superProblem(e, this.say) ?? problem(e);
+      } finally {
+        if (version === this.revision) delete this.pending['react' + p.id];
+      }
+    })();
   }
 
   draft(key: string) {

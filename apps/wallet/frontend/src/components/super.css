@@ -1,0 +1,23 @@
+/* A super reaction's chip: a prismatic edge around the usual chip, and a
+   soft prismatic tint. The chip keeps its own fill through --super-fill
+   (set it where the chip's background isn't var(--surface)). */
+:root {
+  --prism: linear-gradient(115deg, #f4b6d4 0%, #b8c7ff 30%, #d3b6ff 50%, #a6ead6 70%, #f9dda4 100%);
+}
+.super-chip {
+  border-color: transparent !important;
+  background:
+    linear-gradient(90deg, #f4b6d41f, #b8c7ff1f, #a6ead61f) padding-box,
+    linear-gradient(var(--super-fill, var(--surface)), var(--super-fill, var(--surface))) padding-box,
+    var(--prism) border-box !important;
+}
+/* The small sparkle that marks a super reaction, and the Super switch. */
+.super-mark {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  flex: none;
+  background: var(--prism);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5l2.4 7.1 7.1 2.4-7.1 2.4L12 20.5l-2.4-7.1-7.1-2.4 7.1-2.4z'/%3E%3Cpath d='M19.5 15.5l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5l2.4 7.1 7.1 2.4-7.1 2.4L12 20.5l-2.4-7.1-7.1-2.4 7.1-2.4z'/%3E%3Cpath d='M19.5 15.5l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z'/%3E%3C/svg%3E") center / contain no-repeat;
+}

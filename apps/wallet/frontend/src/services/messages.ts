@@ -47,6 +47,12 @@ export interface SharedPost {
   id: number; body?: string; author?: Person | null; gone?: boolean; kind?: string;
   replies?: number; reposts?: number; pictures?: PostPhoto[]; gif?: Gif;
 }
+/** A reaction chip. Only with super reactions: how many people super
+ *  reacted with it, when the newest was (unix seconds), and whether you did. */
+export type Reaction = {
+  emoji: string; count: number; me?: boolean; mine?: boolean; names?: string[];
+  super?: number; super_at?: number; super_me?: boolean;
+};
 export interface Message {
   id: number;
   created: number;
@@ -58,7 +64,7 @@ export interface Message {
   mine?: boolean;
   amount?: string | number | null;
   reply_to?: { id: number; author_name: string; body: string; kind?: string } | null;
-  reactions?: { emoji: string; count: number; me?: boolean; mine?: boolean; names?: string[] }[];
+  reactions?: Reaction[];
   pictures?: Photo[];
   gif?: Gif | null;
   envelope?: Envelope | null;
@@ -189,7 +195,8 @@ export type Action =
   | { kind: 'typing'; chat: Chat; on: boolean }
   | { kind: 'edit'; chat: Chat; id: number; body: string }
   | { kind: 'remove'; chat: Chat; id: number }
-  | { kind: 'react'; chat: Chat; id: number; emoji: string }
+  /** `super` super reacts: it costs Rays and plays a burst for everyone. */
+  | { kind: 'react'; chat: Chat; id: number; emoji: string; super?: boolean }
   | { kind: 'report'; target: 'account' | 'room'; id: number; reason: string }
   | { kind: 'block'; id: number; on: boolean }
   | { kind: 'clear' | 'profile' | 'listing' | 'post' | 'envelope'; id: number }
@@ -228,6 +235,8 @@ export interface EnvelopeConfig {
   address: string; min_orn: string; min_share: string; max_shares: number; allowance_per_mille: number; hours: number;
 }
 interface Results {
+  /** A super reaction also answers the settled Rays left. */
+  react: { on: boolean; super?: boolean; balance?: number };
   contact: Person;
   create: { id: number };
   profile: { account: Person; takes_messages?: boolean; swaps_done?: number; wallets?: unknown[] };

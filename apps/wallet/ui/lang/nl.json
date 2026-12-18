@@ -2891,6 +2891,30 @@
       "Mislukte verbindingen in {0} van {1} minerrapporten dit uur"
     ],
     [
+      "^You need (\\d+) more settled Rays for this\\.$",
+      "Je hebt hiervoor nog {0} beschikbare Rays nodig."
+    ],
+    [
+      "^You can't super react right now: (.+)\\.$",
+      "Je kunt nu geen superreactie geven: {0}."
+    ],
+    [
+      "^super reacted (.+) to your post$",
+      "gaf een superreactie {0} op je bericht"
+    ],
+    [
+      "^super reacted (.+) to your reply$",
+      "gaf een superreactie {0} op je antwoord"
+    ],
+    [
+      "^super reacted (.+) to the network's post about you$",
+      "gaf een superreactie {0} op het bericht van het netwerk over jou"
+    ],
+    [
+      "^super reacted (.+) to your message in the Orien group chat$",
+      "gaf een superreactie {0} op je bericht in de Orien-groepschat"
+    ],
+    [
       "^Sent with (.+)$",
       "Verstuurd met {0}",
       "^Spotlight · (\\d+) min left$",
@@ -4034,6 +4058,13 @@
   "account suspended": "account geschorst",
   "Limits": "Limieten",
   "New Rays are ready 3 days after you earn them.": "Nieuwe Rays zijn 3 dagen nadat je ze verdient beschikbaar.",
+  "Super": "Super",
+  "Free": "Gratis",
+  "Super reaction": "Superreactie",
+  "You already super reacted with this.": "Je hebt al een superreactie met deze emoji gegeven.",
+  "Super reactions stay.": "Superreacties blijven staan.",
+  "You can't super react right now: verify a wallet to earn Rays.": "Je kunt nu geen superreactie geven: koppel een wallet om Rays te krijgen.",
+  "You can't super react right now: this account can't earn Rays right now.": "Je kunt nu geen superreactie geven: dit account kan nu geen Rays krijgen.",
   "Send with effect": "Versturen met effect",
   "It plays across the chat for everyone when your message arrives.": "Het speelt voor iedereen over de chat zodra je bericht aankomt.",
   "Remove effect": "Effect verwijderen",

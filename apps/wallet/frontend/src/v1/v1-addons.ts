@@ -3,9 +3,12 @@
 // script, so the 1.x UI can draw the same items without becoming Wallet 2.0.
 import './v1-addons.css';
 import './shop-base.css';
+import '../components/super.css';
 import { mount, unmount } from 'svelte';
 export { networkTabs, linkedRecipients, usernameTerm } from '../services/portfolio.ts';
 export { matchesMessage } from '../services/messages.ts';
+// Super reactions: the same prismatic burst and chip as Wallet 2.0.
+export { superBurst, SUPER_PRICE } from '../components/superBurst.ts';
 // Send with effect: the same canvas effects 2.0 plays over a chat
 // (OrienV1.playSendEffect, sendEffectOf, firstPlay, sendEffects).
 import { firstPlay, playSendEffect, sendEffectOf, sendEffects } from '../features/looks/sendEffects.ts';
