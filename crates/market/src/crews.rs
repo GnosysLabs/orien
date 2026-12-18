@@ -343,6 +343,12 @@ impl Store {
                  validators INTEGER NOT NULL DEFAULT 0
              );
              CREATE INDEX IF NOT EXISTS crew_stake_epochs_by_time ON crew_stake_epochs (time);
+             -- Latest delegation targets, including ones no crew member backs yet.
+             CREATE TABLE IF NOT EXISTS crew_stake_options (
+                 epoch INTEGER NOT NULL,
+                 validator TEXT NOT NULL,
+                 PRIMARY KEY (epoch, validator)
+             );
              -- Crew members' stake at each read, by validator (its operator's
              -- address), from wallets they verified before anyone else.
              -- A member missing from a read had nothing staked.
@@ -768,6 +774,14 @@ impl Store {
         let open: std::collections::HashSet<&str> =
             stakes.by_wallet.iter().flat_map(|(wallet, behind)| behind.iter().filter(move |(v, _)| v != wallet).map(|(v, _)| v.as_str())).collect();
         tx.execute("INSERT OR IGNORE INTO crew_stake_epochs (epoch, time, validators) VALUES (?1, ?2, ?3)", params![stakes.epoch as i64, at as i64, open.len() as i64])?;
+        // Only surface zero balances on small networks. Keep this separate
+        // from the frozen weekly count and never create a stake record for them.
+        tx.execute("DELETE FROM crew_stake_options WHERE epoch < ?1", [stakes.epoch])?;
+        if open.len() <= SPREAD_VALIDATORS {
+            for validator in open {
+                tx.execute("INSERT OR IGNORE INTO crew_stake_options VALUES (?1, ?2)", params![stakes.epoch, validator])?;
+            }
+        }
         for ((account, validator), amount) in held {
             tx.execute(
                 "INSERT OR IGNORE INTO crew_stakes (account, epoch, validator, amount) VALUES (?1, ?2, ?3, ?4)",
@@ -1928,6 +1942,35 @@ mod tests {
             assert_eq!(page["goals"][5]["split"], json!([51.9, 48.1]));
             assert!(page["goals"][4]["met"].is_null());
         }
+    }
+
+    #[test]
+    fn crew_validator_names_follow_the_address_across_changes_in_share() {
+        let store = Store::in_memory().unwrap();
+        let (_, maya, _, _) = crew_of_three(&store);
+        let owner = person(&store, "Alice", 8);
+        store.set_validator_page(owner, &wallet(8), "North", "", "").unwrap();
+        person(&store, "South", 9);
+        let read = |epoch: u64, south: u64| {
+            let at = NOW + epoch * HOUR;
+            let stakes = crate::explorer::Stakes {
+                epoch,
+                by_wallet: vec![(wallet(1), vec![(wallet(8), 701 * ORN), (wallet(9), south * ORN)]), (wallet(7), vec![(wallet(9), ORN)])],
+            };
+            store.track_crew_stakes(&stakes, at).unwrap();
+            store.crew_page(maya, "", at).unwrap()["goals"][5].clone()
+        };
+        let first = read(1, 300);
+        assert_eq!(first["split"], json!([70.0, 30.0]));
+        assert_eq!(first["validator_stakes"][0]["name"], "North");
+        assert_eq!(first["validator_stakes"][1]["name"], "South");
+        assert_eq!(first["validator_stakes"][1]["extra_orn"], 51);
+        let next = read(2, 900);
+        assert_eq!(next["validator_stakes"][1]["held"], "300");
+        assert_eq!(next["validator_stakes"][1]["current"], "900");
+        assert!(next["validator_stakes"][1]["extra_orn"].is_null());
+        assert_eq!(next["split"], first["split"]);
+        assert_eq!(next["balanced"], false);
     }
 
     #[test]

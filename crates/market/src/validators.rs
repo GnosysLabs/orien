@@ -34,14 +34,14 @@ use std::time::{Duration, Instant};
 /// The names validators go by, by account: the validator's own page, or
 /// failing that its operator's profile, as the Staking screen shows them.
 /// Validators nobody has named are left out.
-pub(crate) fn names(app: &App, accounts: &[String]) -> HashMap<String, String> {
+pub(crate) fn names(store: &crate::store::Store, accounts: &[String]) -> HashMap<String, String> {
     if accounts.is_empty() {
         return HashMap::new();
     }
     let profiles: HashMap<String, crate::proofs::WalletProfile> =
-        app.wallet_profiles(accounts).unwrap_or_default().into_iter().collect();
+        store.wallet_profiles(accounts, None).unwrap_or_default().into_iter().collect();
     let pages: HashMap<String, crate::validator_pages::Page> =
-        app.store().validator_pages(accounts).unwrap_or_default().into_iter().collect();
+        store.validator_pages(accounts).unwrap_or_default().into_iter().collect();
     profiles
         .into_iter()
         .map(|(account, profile)| {
