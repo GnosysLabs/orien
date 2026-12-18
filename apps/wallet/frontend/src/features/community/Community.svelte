@@ -71,6 +71,10 @@
   let wanted = $state<string>();
   export function profile(name: string) { if (f.board) f.profile(name); else wanted = name; }
   $effect(() => { if (f.board && wanted) { f.profile(wanted); wanted = undefined; } });
+  // The Rays shop on one of its tabs, asked for from another page (the sticker picker in Messages).
+  let wantedShop = $state<{ tab?: string }>();
+  export function shop(tab?: string) { if (f.board) f.openShop(undefined, tab); else wantedShop = { tab }; }
+  $effect(() => { if (f.board && wantedShop) { f.openShop(undefined, wantedShop.tab); wantedShop = undefined; } });
   export function keyboard(event: KeyboardEvent) {
     if (f.dialog) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {

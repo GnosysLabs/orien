@@ -918,6 +918,10 @@ struct Write {
     /// screened there), sent on their own in place of words.
     #[serde(default)]
     pictures: Vec<String>,
+    /// A sticker of the sender's own Orien, by mood (stickers.rs), sent on
+    /// its own in place of words, photos or a GIF.
+    #[serde(default)]
+    sticker: Option<String>,
     /// The app's own id for this message: sending it again with the same
     /// id never posts it twice.
     #[serde(default)]
@@ -925,8 +929,13 @@ struct Write {
 }
 
 impl Write {
-    /// Checks the message can be sent, before a conversation is started for it.
-    fn check(&self) -> Result<(), Failure> {
+    /// Checks the message can be sent, before a conversation is started for
+    /// it: a sticker also that `sender` may send it.
+    fn check(&self, app: &App, sender: i64) -> Result<(), Failure> {
+        if let Some(mood) = &self.sticker {
+            crate::stickers::alone(&self.body, &self.pictures, self.gif.is_some()).map_err(refused)?;
+            return app.store.lock().unwrap().sticker_check(sender, mood).map(|_| ()).map_err(refused);
+        }
         if !self.pictures.is_empty() {
             if self.pictures.len() > crate::messages::MAX_PICTURES {
                 return Err(Failure::Refused(format!("a message has at most {} photos", crate::messages::MAX_PICTURES)));
@@ -948,6 +957,13 @@ async fn deliver(app: &Arc<App>, conversation: i64, sender: i64, request: &Write
 }
 
 async fn deliver_once(app: &Arc<App>, conversation: i64, sender: i64, request: &Write) -> Answer {
+    // A sticker's words are always the same: nothing to screen or preview.
+    if let Some(mood) = &request.sticker {
+        crate::stickers::alone(&request.body, &request.pictures, request.gif.is_some()).map_err(refused)?;
+        let (message, notice) = app.store.lock().unwrap().send_sticker(conversation, sender, mood, request.reply_to).map_err(refused)?;
+        app.typing.mark(crate::typing::Place::Conversation(conversation), sender, false);
+        return Ok(sent(app, conversation, message, notice));
+    }
     // Photos were screened as they were uploaded.
     if !request.pictures.is_empty() {
         let (message, notice) = app.store.lock().unwrap().send_photos(conversation, sender, &request.pictures, request.reply_to).map_err(refused)?;
@@ -1029,7 +1045,7 @@ async fn mark_paid(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Pa
 /// The first message to a listing's seller, or the next one.
 async fn message_seller(State(app): State<Arc<App>>, headers: HeaderMap, Path(listing): Path<i64>, Json(request): Json<Write>) -> Answer {
     let buyer = app.signed_in(&headers)?;
-    request.check()?;
+    request.check(&app, buyer)?;
     let conversation = {
         let store = app.store.lock().unwrap();
         // A block stops a conversation before it is made.
@@ -1047,7 +1063,7 @@ async fn message_seller(State(app): State<Arc<App>>, headers: HeaderMap, Path(li
 /// conversation the two already have. Answers as `message_seller` does.
 async fn message_person(State(app): State<Arc<App>>, headers: HeaderMap, Path(name): Path<String>, Json(request): Json<Write>) -> Answer {
     let sender = app.signed_in(&headers)?;
-    request.check()?;
+    request.check(&app, sender)?;
     let conversation = app.store.lock().unwrap().direct_conversation(sender, &name).map_err(refused)?;
     deliver(&app, conversation, sender, &request).await
 }

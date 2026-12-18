@@ -2,7 +2,8 @@ import type { Post } from '../services/community.ts';
 import { ogLink, ogPicture } from './og.ts';
 import { squareGif, tallGif } from './gif.ts';
 import type { PetMessage, PetState } from '../services/pets.ts';
-import { outfitNow } from './wardrobe.ts';
+import { outfitNow, sampleOrien, stickerPack } from './wardrobe.ts';
+import { EMOJI, type Sticker, type StickerMood } from '../features/pets/stickers.ts';
 import { sampleWorld } from './world.ts';
 import { chatKey, type Action, type Announcement, type Announcements, type Chat, type Envelope, type Group, type Result, type Wheel, type Inbox, type Message, type Messenger, type Person, type Thread } from '../services/messages.ts';
 
@@ -20,6 +21,12 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   const now = Math.floor(Date.now() / 1000);
   function message(author: Person, minutes: number, body: string): Message {
     return { id: ++next, kind: 'text', author, created: now - minutes * 60, body, mine: author.id === me.id, sender: author.id };
+  }
+  // An Orien sticker, as the Market sends it: words for older apps, and the Orien as it was when sent.
+  const mineNow = (): Omit<Sticker, 'mood'> => ({ pack: 'orien', seed: sampleOrien.seed, stage: sampleOrien.stage, outfit: outfitNow() });
+  const miraOrien: Omit<Sticker, 'mood'> = { pack: 'orien', seed: 4242, stage: 'Regular', outfit: { hat: 'hat-flowers', neck: 'neck-pearls' } };
+  function stuck(author: Person, minutes: number, mood: StickerMood, from: Omit<Sticker, 'mood'>): Message {
+    return { ...message(author, minutes, EMOJI[mood] + ' Orien sticker'), sticker: { ...from, mood } };
   }
   const room: Thread = { you: me, here: { count: 4, people: [me, ...people.slice(0, 3)] }, messages: [
     message(people[0]!, 185, 'Has anyone tried the new Explorer yet?'),
@@ -46,6 +53,11 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   const asked = { ...message(people[3]!, 1, '@Biscuit settle this, mountains or beach?'), mentions: [biscuit] };
   room.messages.push(asked,
     { ...message(biscuit, 1, 'Beach, obviously. Mountains are just beaches that forgot the water.'), reply_to: { id: asked.id, body: asked.body, author_name: 'jules' } });
+  // Stickers: Biscuit's owner answers with one of hers, and you laugh back with one of yours.
+  const beach = room.messages.at(-1)!;
+  const shades = { ...stuck(people[3]!, 0.8, 'cool', { pack: 'orien', seed: 2718, stage: 'Local', outfit: biscuit.pet!.outfit }),
+    reply_to: { id: beach.id, body: beach.body, author_name: biscuit.name } };
+  room.messages.push(shades, stuck(me, 0.5, 'haha', mineNow()));
   // Whom the @ picker offers, as the server does: OrienBot first, then those who wrote lately.
   const mentionable = [orienBot, biscuit, ...people];
   const inbox: Inbox = { roomRead: 0, name: me.name, me: me.id, room, conversations: [], groups: [] };
@@ -134,7 +146,10 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     { ...pic(message(people[0]!, 6, 'This is the spot by the lake'), 'sample-3'), reply_to: { id: park.id, body: park.body, author_name: me.name } },
     pic(message(people[0]!, 5, ''), 'sample-4'),
     { ...message(me, 3, 'Here’s the link for your brother https://orien.network/try/'), link: ogLink },
-    { ...message(people[0]!, 2, ''), kind: 'gif', gif: tallGif }], true);
+    { ...message(people[0]!, 2, ''), kind: 'gif', gif: tallGif },
+    stuck(people[0]!, 1.5, 'love', miraOrien),
+    { ...stuck(me, 1, 'happy', mineNow()), reply_to: { id: park.id, body: park.body, author_name: me.name } },
+    stuck(people[0]!, 0.5, 'wow', miraOrien)], true);
   direct(people[1]!, [message(people[1]!, 90, 'I’ll send the notes this afternoon.'),
     message(people[1]!, 1, 'Mine ORN with me in Hashbrowns on Orien: https://orien.network/c/hashbrowns?i=7c1e9a04')]);
   direct(people[2]!, [message(people[2]!, 1471, 'Coffee tomorrow?'), message(people[2]!, 1470, 'I’m free any time after ten.'),
@@ -413,14 +428,17 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       return image;
     },
     async action<A extends Action>(_: number | null, request: A) { return copy(action(request)) as Result<A['kind']>; },
-    async send({ chat, body, replyTo, gif, pictures }) {
+    async send({ chat, body, replyTo, gif, pictures, sticker }) {
+      // As the Market does: a sticker needs the pack and an Orien to draw it from.
+      if (sticker && !stickerPack.owned) throw 'sticker-pack';
+      if (sticker && !pet.pet) throw 'pet-none';
       if (chat.kind === 'person') {
         if (!threads.has('direct:' + chat.id)) direct({ id: chat.id, name: chat.name }, []);
         chat = { kind: 'direct', id: chat.id };
       }
       const data = get(chat);
       if (data.conversation?.blocked) throw 'blocked';
-      const sent = message(me, 0, body);
+      const sent = sticker ? stuck(me, 0, sticker, mineNow()) : message(me, 0, body);
       sent.created = Math.floor(Date.now() / 1000);
       if (gif) { sent.gif = gif; sent.kind = chat.kind === 'room' ? 'text' : 'gif'; }
       if (pictures?.length) {

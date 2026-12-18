@@ -9,6 +9,7 @@
 
 use crate::api::{App, Failure, refused, screened};
 use crate::community::{Gif, is_reaction};
+use crate::stickers::Place;
 use crate::store::{Store, now};
 use anyhow::{Result, bail};
 use axum::extract::{Path, Query, State};
@@ -452,6 +453,27 @@ impl Store {
         Ok((id, others))
     }
 
+    /// Sends the sticker `mood` of `sender`'s own Orien, as a text message of
+    /// its words with the sticker kept beside it (stickers.rs). The same
+    /// checks hold as for words. Gives its id, the other members, to tell,
+    /// and the words.
+    pub fn group_send_sticker(&self, group: i64, sender: i64, mood: &str, reply_to: Option<i64>) -> Result<(i64, Vec<i64>, String)> {
+        let sticker = self.sticker_check(sender, mood)?;
+        let others = self.group_may_send(group, sender)?;
+        self.group_check_reply(group, sender, reply_to)?;
+        let body = sticker.words();
+        let at = now() as i64;
+        self.db.execute(
+            "INSERT INTO group_messages (grp, sender, body, kind, reply_to, created) VALUES (?1, ?2, ?3, 'text', ?4, ?5)",
+            params![group, sender, body, reply_to, at],
+        )?;
+        let id = self.db.last_insert_rowid();
+        self.sticker_keep(Place::Group, id, &sticker)?;
+        self.db.execute("UPDATE chat_groups SET updated = ?2 WHERE id = ?1", params![group, at])?;
+        self.db.execute("UPDATE group_members SET read = ?3 WHERE grp = ?1 AND account = ?2", params![group, sender, id])?;
+        Ok((id, others, body))
+    }
+
     /// The members `body` names with @Name, as the Orien group chat finds
     /// names: each once whatever the case, never the author, at most
     /// `MAX_MENTIONS`. Only people in the group can be named.
@@ -536,6 +558,9 @@ impl Store {
         if self.group_message_of(group, account, message, false)? != "text" {
             bail!("only words can be edited");
         }
+        if self.is_sticker(Place::Group, message)? {
+            bail!(crate::stickers::NO_EDIT);
+        }
         Ok(body)
     }
 
@@ -566,6 +591,7 @@ impl Store {
         for table in ["group_pictures", "group_gifs", "group_reactions", "group_mentions"] {
             self.db.execute(&format!("DELETE FROM {table} WHERE message = ?1"), [message])?;
         }
+        self.sticker_drop(Place::Group, message)?;
         Ok(files)
     }
 
@@ -762,6 +788,8 @@ impl Store {
             m["mentions"] = json!(if kind == "text" { self.group_mentions(id)? } else { Vec::new() });
             out.push(m);
         }
+        // A sticker of its sender's Orien, drawn in place of the words.
+        self.stickers_attach(Place::Group, &mut out)?;
         Ok(out)
     }
 
@@ -941,6 +969,10 @@ pub struct NewMessage {
     #[serde(default)]
     pictures: Vec<String>,
     reply_to: Option<i64>,
+    /// A sticker of the sender's own Orien, by mood (stickers.rs), sent on
+    /// its own in place of words, photos or a GIF.
+    #[serde(default)]
+    sticker: Option<String>,
     #[serde(default)]
     client_id: Option<String>,
 }
@@ -952,17 +984,25 @@ async fn send(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i6
 }
 
 async fn send_once(app: Arc<App>, sender: i64, id: i64, given: NewMessage) -> Result<Response, Failure> {
-    // Photos were screened as they were uploaded; a GIF comes from KLIPY's
-    // filtered search. Words are read first.
-    if given.pictures.is_empty() && given.gif.is_none() {
-        let text = Store::group_text(&given.body).map_err(refused)?;
-        app.store().group_may_send(id, sender).map_err(refused)?;
-        screened(&app, "message", move |s| s.message(&text)).await?;
-    }
-    let (message, others) = app
-        .store()
-        .group_send(id, sender, &given.body, given.gif.as_ref(), &given.pictures, given.reply_to)
-        .map_err(refused)?;
+    // A sticker's words are always the same: nothing to screen, and nobody
+    // named in them.
+    let (message, others, words) = if let Some(mood) = &given.sticker {
+        crate::stickers::alone(&given.body, &given.pictures, given.gif.is_some()).map_err(refused)?;
+        app.store().group_send_sticker(id, sender, mood, given.reply_to).map_err(refused)?
+    } else {
+        // Photos were screened as they were uploaded; a GIF comes from
+        // KLIPY's filtered search. Words are read first.
+        if given.pictures.is_empty() && given.gif.is_none() {
+            let text = Store::group_text(&given.body).map_err(refused)?;
+            app.store().group_may_send(id, sender).map_err(refused)?;
+            screened(&app, "message", move |s| s.message(&text)).await?;
+        }
+        let (message, others) = app
+            .store()
+            .group_send(id, sender, &given.body, given.gif.as_ref(), &given.pictures, given.reply_to)
+            .map_err(refused)?;
+        (message, others, given.body.clone())
+    };
     app.typing.mark(crate::typing::Place::Group(id), sender, false);
     let (name, group) = {
         let store = app.store();
@@ -971,12 +1011,12 @@ async fn send_once(app: Arc<App>, sender: i64, id: i64, given: NewMessage) -> Re
         (name, group)
     };
     let kind = if !given.pictures.is_empty() { "photo" } else if given.gif.is_some() { "gif" } else { "text" };
-    let said = crate::push::message_text(&name, kind, &given.body, None);
+    let said = crate::push::message_text(&name, kind, &words, None);
     // Members named with @ hear that they were, as in the Orien group chat.
     let named = if kind == "text" { app.store().group_mentioned(message)? } else { Vec::new() };
     for account in others {
         let body = if named.contains(&account) {
-            format!("{name} mentioned you in {group}: {}", crate::push::message_text("", kind, &given.body, None).trim_start_matches(": "))
+            format!("{name} mentioned you in {group}: {}", crate::push::message_text("", kind, &words, None).trim_start_matches(": "))
         } else {
             format!("{group}: {said}")
         };

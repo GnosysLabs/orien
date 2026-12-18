@@ -18,13 +18,18 @@
   import Groups from './Groups.svelte';
   import Picture from './Picture.svelte';
   import Picker from './Picker.svelte';
+  import Stickers from './Stickers.svelte';
+  import type { StickerMood } from '../pets/stickers.ts';
+  import type { PetSummary } from '../../services/pets.ts';
   import Rewards from './Rewards.svelte';
 
-  let { names = {}, panel, active, page, viewer, owner, client, act, picture, close, open, changed, compose, draft, focus }: {
+  let { names = {}, panel, active, page, viewer, owner, client, act, picture, close, open, changed, compose, draft, focus, pet, sticker, shop, adopt }: {
     names?: Record<string, string>; panel: Panel; active?: ThreadRow; page?: Thread; viewer: number | null; owner: string;
     client: Messenger; act: Act; picture: Messenger['picture']; close: () => void; open: (panel: Panel) => void;
     changed: (remove?: boolean, created?: ThreadRow, changedId?: number) => Promise<void>; compose: (person: Person) => void;
     draft?: Draft; focus: () => void;
+    /** Stickers: your Orien as the chats list knows it, sending one, and the ways to get the pack or an Orien. */
+    pet?: PetSummary | null; sticker?: (mood: StickerMood) => void; shop?: () => void; adopt?: () => void;
   } = $props();
   const { t } = display();
   let dialog = $state<HTMLDivElement>();
@@ -56,6 +61,7 @@
       case 'link': return 'Open external link?';
       case 'post': return t('Community');
       case 'gifs': return t('Add a GIF');
+      case 'stickers': return t('Stickers');
       case 'gift': case 'envelope': return t('Red envelope');
       default: return t('Messages');
     }
@@ -65,6 +71,7 @@
     if (reporting || panel.kind === 'report') return 'Tell us what happened. Reports go to the moderators.';
     if (panel.kind === 'details') return t('Messages');
     if (panel.kind === 'link') return 'You’re leaving Orien.';
+    if (panel.kind === 'stickers' && draft?.reply) return t('Replying to') + ' ' + draft.reply.author;
     return undefined;
   });
 
@@ -98,7 +105,7 @@
   }
   onMount(() => {
     const previous = document.activeElement;
-    if (!['gift','envelope','wheel','photo'].includes(panel.kind)) initialize();
+    if (!['gift','envelope','wheel','photo','stickers'].includes(panel.kind)) initialize();
     if (panel.kind === 'photo') dialog?.focus();
     return () => { if (previous instanceof HTMLElement) previous.focus({ preventScroll: true }); };
   });
@@ -247,6 +254,8 @@
         close();
         void tick().then(focus);
       }}/>
+    {:else if panel.kind === 'stickers' && draft && sticker}
+      <Stickers {pet} pick={mood => { close(); sticker(mood); }} {shop} {adopt}/>
     {:else if active && page && ['gift','envelope','wheel'].includes(panel.kind)}
       <Rewards {names} {panel} {act} {active} {owner} {client} {viewer} {run} {busy} {close} {changed} issue={envelope ? issue : ''}/>
     {/if}

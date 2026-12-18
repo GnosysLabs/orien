@@ -79,8 +79,9 @@ export type Rays = {
   pets?: { id: number; kind: 'adopt' | 'food' | string; meals: number; rays: number; at: number }[];
   gave?: { id: number; rays: number; to: string }[];
 };
-/** Where items are worn: the first seven on you, the last five on your Orien (the AI pet). */
-export type Slot = 'name' | 'font' | 'size' | 'frame' | 'bubble' | 'emblem' | 'effect' | 'hat' | 'face' | 'neck' | 'back' | 'aura';
+/** Where items are worn: the first seven on you, the next five on your Orien (the AI pet).
+ *  Last, sticker packs: kept for good and sent in chats, never worn (looks.ts `wearable`). */
+export type Slot = 'name' | 'font' | 'size' | 'frame' | 'bubble' | 'emblem' | 'effect' | 'hat' | 'face' | 'neck' | 'back' | 'aura' | 'stickers';
 export type Shop = {
   items: { id: string; slot: Slot; price: number; owned: boolean; gift_from?: string }[];
   worn: Look | null; balance: number; on_hold?: number; free: boolean; eligible: boolean;
@@ -310,6 +311,8 @@ export function problem(e: unknown) {
     case 'no-gifts': return 'This person can’t take gifts right now.';
     case 'not-sold': return 'That item isn’t on sale on Orien Network yet. Try again later.';
     case 'cant-shop': return 'Your account can’t shop right now.';
+    // The sticker pack, bought for yourself before adopting an Orien.
+    case 'pet-none': return 'Adopt an Orien to use stickers: they’re of your own Orien.';
     case 'pay-wallet': return 'Pay from one of your verified wallets. Switch wallets, or verify this one in Settings.';
     case 'order-used': return 'That payment number was used for another order. Review the payment again.';
     case 'crew-full': return 'That crew is full. More seats open when newcomers return the following week.';

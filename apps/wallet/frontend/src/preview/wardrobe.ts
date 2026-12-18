@@ -14,3 +14,9 @@ export function dressSample(slot: string, id: string | null) {
   worn = { ...worn, [slot]: id };
   return true;
 }
+
+/** The Orien sticker pack, shared by the sample shop and chats: rowan owns it,
+ *  unless ?stickers=none shows the picker and shop before it's bought. */
+export const stickerPack = {
+  owned: typeof location === 'undefined' || new URLSearchParams(location.search).get('stickers') !== 'none',
+};

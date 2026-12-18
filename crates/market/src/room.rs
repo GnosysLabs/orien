@@ -13,6 +13,7 @@
 
 use crate::api::{App, Failure, refused, screened};
 use crate::community::{Gif, MAX_PICTURES, REACTION_KINDS, REACTIONS, is_reaction};
+use crate::stickers::{Place, Sticker};
 use crate::store::{Store, now};
 use anyhow::{Result, bail, ensure};
 use axum::extract::{Path, Query, State};
@@ -466,6 +467,18 @@ impl Store {
     /// Sends a message, as `room_send`, and says whom it named with @ and
     /// whom to tell on their phones.
     pub fn room_send_with(&self, author: i64, body: &str, pictures: &[String], gif: Option<&Gif>, reply_to: Option<i64>) -> Result<Sent> {
+        self.room_post(author, body, pictures, gif, reply_to, None)
+    }
+
+    /// Sends the sticker `mood` of `author`'s own Orien, as a message of its
+    /// words with the sticker kept beside it (stickers.rs). The same checks
+    /// hold as for words, but for screening: the words are always the same.
+    pub fn room_send_sticker(&self, author: i64, mood: &str, reply_to: Option<i64>) -> Result<Sent> {
+        let sticker = self.sticker_check(author, mood)?;
+        self.room_post(author, &sticker.words(), &[], None, reply_to, Some(&sticker))
+    }
+
+    fn room_post(&self, author: i64, body: &str, pictures: &[String], gif: Option<&Gif>, reply_to: Option<i64>, sticker: Option<&Sticker>) -> Result<Sent> {
         let body = self.room_check(author, body, pictures, gif, reply_to)?;
         let named = self.room_named(author, &body)?;
         let at = now() as i64;
@@ -500,6 +513,9 @@ impl Store {
                     "INSERT INTO room_gifs (message, gif, url, preview, width, height) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                     params![id, gif.id_text(), gif.url, gif.preview, gif.width, gif.height],
                 )?;
+            }
+            if let Some(sticker) = sticker {
+                self.sticker_keep(Place::Room, id, sticker)?;
             }
             let mut answered = None;
             if let Some(target) = reply_to {
@@ -743,6 +759,7 @@ impl Store {
         self.not_an_envelope(id)?;
         let taken = self.db.execute("UPDATE room_messages SET removed = 1 WHERE id = ?1 AND author = ?2 AND removed = 0", params![id, author])?;
         if taken == 1 {
+            self.sticker_drop(Place::Room, id)?;
             self.bump_room_message(id)?;
         }
         Ok(taken == 1)
@@ -770,6 +787,9 @@ impl Store {
         )?;
         if special || self.room_wheel(id)?.is_some() || (old.is_empty() && !media) {
             bail!("only words can be edited");
+        }
+        if self.is_sticker(Place::Room, id)? {
+            bail!(crate::stickers::NO_EDIT);
         }
         let body = body.trim().replace("\r\n", "\n");
         if body.chars().count() > MAX_MESSAGE {
@@ -815,6 +835,7 @@ impl Store {
         }
         let taken = self.db.execute("UPDATE room_messages SET removed = 1 WHERE id = ?1 AND removed = 0", [id])?;
         if taken == 1 {
+            self.sticker_drop(Place::Room, id)?;
             self.bump_room_message(id)?;
             let author: Option<i64> = self.db.query_row("SELECT author FROM room_messages WHERE id = ?1", [id], |row| row.get(0)).optional()?;
             self.room_note(moderator, "remove", author, Some(id), "")?;
@@ -999,6 +1020,8 @@ impl Store {
                 "body": body,
                 "pictures": self.room_pictures(id)?,
                 "gif": self.room_gif(id)?,
+                // A sticker of its author's Orien, drawn in place of the words.
+                "sticker": self.sticker_of(Place::Room, id)?,
                 "link": self.room_link(id)?,
                 "reply_to": reply_to,
                 "mentions": self.room_mentions(id)?,
@@ -1299,6 +1322,10 @@ pub struct NewMessage {
     reply_to: Option<i64>,
     /// A Community post to share, shown as a card.
     post: Option<i64>,
+    /// A sticker of the sender's own Orien, by mood (stickers.rs), sent on
+    /// its own in place of words, photos or a GIF.
+    #[serde(default)]
+    sticker: Option<String>,
     #[serde(default)]
     client_id: Option<String>,
 }
@@ -1310,6 +1337,14 @@ async fn send(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): Json
 }
 
 async fn send_once(app: Arc<App>, author: i64, given: NewMessage) -> Result<Response, Failure> {
+    // A sticker's words are always the same: nothing to screen or preview,
+    // and nobody named in them.
+    if let Some(mood) = &given.sticker {
+        crate::stickers::alone(&given.body, &given.pictures, given.gif.is_some() || given.post.is_some()).map_err(refused)?;
+        let sent = app.store().room_send_sticker(author, mood, given.reply_to).map_err(refused)?;
+        app.typing.mark(crate::typing::Place::Room, author, false);
+        return Ok(Json(json!({ "id": sent.id, "bot": false })).into_response());
+    }
     if let Some(post) = given.post {
         let text = given.body.trim().to_string();
         if !text.is_empty() {

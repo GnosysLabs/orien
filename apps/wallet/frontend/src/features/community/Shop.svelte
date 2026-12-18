@@ -8,6 +8,8 @@
   // Owned gathers what's yours by slot, with a plain choice first to take one off.
   // Outfits are worn by your Orien (the pet), so trying them on shows it
   // instead of you; without one yet, a sample Orien wears them.
+  // A sticker pack is kept, not worn: picking it shows its eight stickers of
+  // your own Orien (a sample one without), and it's bought, never put on.
   import Gift from '@lucide/svelte/icons/gift';
   import X from '@lucide/svelte/icons/x';
   import Maximize from '@lucide/svelte/icons/maximize-2';
@@ -26,7 +28,7 @@
   import Effect from '../looks/Effect.svelte';
   import Rain from '../looks/Rain.svelte';
   import Sign from '../looks/Sign.svelte';
-  import { bubbleOf, byId, effectOf, emblemOf, items, named, signDates, slotName, tabs, wear, type Item } from '../looks/looks.ts';
+  import { bubbleOf, byId, effectOf, emblemOf, items, named, signDates, slotName, tabs, wear, wearable, type Item } from '../looks/looks.ts';
   import { feed } from './feed.svelte.ts';
   import { chime } from './rewards.ts';
   import ShopPay from './ShopPay.svelte';
@@ -34,8 +36,11 @@
   import Orien from '../pets/Orien.svelte';
   import { level } from '../pets/orien.ts';
   import { isOutfitSlot, outfitOf, SAMPLE_ORIEN } from '../pets/outfits.ts';
+  import Sticker from '../pets/Sticker.svelte';
+  import { MOOD_NAME, MOODS, type StickerMood } from '../pets/stickers.ts';
+  import type { Label } from '../../labels.ts';
   import { haptic, phone } from '../../platform.ts';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
 
   // `outfits` off: an app without Oriens (the 1.x iPhone app) sells none.
   let { narrow = false, phoneLayout = phone, outfits = true }: { narrow?: boolean; phoneLayout?: boolean; outfits?: boolean } = $props();
@@ -45,20 +50,43 @@
   // The sample post's time, written as a real post's is.
   const now = $derived(new Intl.RelativeTimeFormat(settings.language, { numeric: 'auto', style: 'short' }).format(0, 'second'));
 
-  const OWNED = 'Owned', OUTFITS = 'Outfits';
+  const OWNED = 'Owned', OUTFITS = 'Outfits', STICKERS = 'Stickers';
   // iPhone: the preview stays pinned above the catalogue, a buy bar sits
   // below it, and the full preview and checkout open as a sheet.
   let scroller = $state<HTMLElement>();
   let sheet = $state(false);
   function go(label: string) {
     if (tab === label) return;
-    tab = label;
+    to(label);
     haptic('select');
     void tick().then(() => scroller?.scrollTo({ top: 0 }));
   }
+  // Opening Stickers picks its pack, the one thing there, so its stickers and price show at once.
+  function to(label: string) {
+    tab = label;
+    if (label === STICKERS && !pack) pack = items.find(i => !wearable(i.slot))?.id ?? null;
+  }
   let tab = $state('All');
+  // A tab chosen from elsewhere is scrolled into the row's sight (the iPhone's row scrolls sideways).
+  function seen(node: HTMLElement, on: boolean) {
+    const show = (on: boolean) => {
+      const row = node.parentElement;
+      if (!on || !row) return;
+      const r = node.getBoundingClientRect(), p = row.getBoundingClientRect();
+      if (r.left < p.left || r.right > p.right) row.scrollLeft += r.left - p.left - (p.width - r.width) / 2;
+    };
+    show(on);
+    return { update: show };
+  }
+  // Opened on a tab from elsewhere (Stickers, from a chat's sticker picker).
+  $effect(() => {
+    const want = f.shopping?.tab;
+    if (want) untrack(() => to(want));
+  });
   // What is being tried on, by slot: an item, or null for nothing there.
   let trying = $state<Partial<Record<Slot, string | null>>>({});
+  // The sticker pack picked: never tried on, just shown, and bought unless it's owned.
+  let pack = $state<string | null>(null);
   let asking = $state(false);
   let name = $state('');
   let finding = $state(false);
@@ -164,16 +192,34 @@
     name: t('Default colour'), font: t('Default font'), size: t('Regular size'), frame: t('No frame'),
     bubble: t('Plain bubble'), emblem: t('No emblem'), effect: t('No effect'),
     hat: t('No hat'), face: t('Nothing on its face'), neck: t('Nothing round its neck'), back: t('Nothing on its back'), aura: t('No aura'),
+    // Never shown: a sticker pack has no plain choice, as nothing is worn.
+    stickers: lookName('Stickers'),
   });
   // The preview shows your Orien in Outfits, and in All or Owned once an outfit was the last thing picked.
   let lastSlot = $state<Slot>();
   const onOrien = $derived(dressing && (view === OUTFITS || (view === 'All' || view === OWNED) && !!lastSlot && isOutfitSlot(lastSlot)));
   const pet = $derived(shop?.orien ? { seed: Number(shop.orien.seed), stage: level(shop.orien.stage), name: shop.orien.name } : null);
-  const sample = (slot: Slot) => isOutfitSlot(slot) ? pet : undefined;
+  // Stickers show your Orien in what it wears now (a gift's, an Orien of theirs the shop can't show).
+  const stickerFace = $derived(!gift && pet ? { ...pet, outfit: outfitOf(shop?.outfit) } : null);
+  const sample = (slot: Slot) => isOutfitSlot(slot) ? pet : !wearable(slot) ? stickerFace : undefined;
+  // The preview shows the pack's stickers in Stickers, and in All or Owned once a pack was the last thing picked.
+  const onStickers = $derived(view === STICKERS || (view === 'All' || view === OWNED) && !!lastSlot && !wearable(lastSlot));
+  const packItem = $derived(byId.get(pack ?? '') ?? items.find(i => !wearable(i.slot)));
+  const packOwned = $derived(!!packItem && owns(packItem.id));
+  const mood = (m: StickerMood) => t(MOOD_NAME[m] as Label);
+  const stickerHint = $derived(gift ? t('Shown on a sample Orien. Their stickers will be of their own Orien.')
+    : !pet ? t('Adopt an Orien to use stickers: they’re of your own Orien.')
+    : packOwned ? t('Yours for good. Send them from + in any chat.')
+    : t('Your Orien in eight moods, for any chat. Yours for good.'));
+  const heading = $derived(onStickers && packItem ? lookName(packItem.label) : gift ? format('On {0}', gift.name) : t('Trying on'));
   const changes = $derived(kinds
     .filter(slot => slot in trying && (look[slot] ?? null) !== (base?.[slot] ?? null))
     .map(slot => ({ slot, id: look[slot] ?? null })));
-  const buying = $derived(changes.filter(c => c.id && !owns(c.id)).map(c => c.id!));
+  // The sticker pack picked, when it's on sale and not owned yet: bought with the rest, never worn.
+  const cart = $derived(pack && sold.has(pack) && !owns(pack) ? [pack] : []);
+  const buying = $derived([...changes.filter(c => c.id && !owns(c.id)).map(c => c.id!), ...cart]);
+  // The Market sells the stickers only to someone with an Orien to draw them from.
+  const orphan = $derived(!gift && !!shop && !shop.free && shop.orien === null && cart.length > 0);
   const cost = $derived(shop?.free ? 0 : buying.reduce((sum, id) => sum + priceOf(id), 0));
   const short = $derived(Math.max(0, Math.ceil(cost - (shop?.balance ?? 0))));
   const blocked = $derived(!!shop && !shop.free && !shop.eligible && buying.length > 0);
@@ -183,15 +229,18 @@
   const payWith = $derived(method ?? ((short || blocked) && !ornOff ? 'orn' : 'rays'));
   const choosing = $derived(!!shop && !shop.free && buying.length > 0);
   const unit = $derived(choosing && payWith === 'orn' ? 'ORN' : 'Rays');
-  const canAct = $derived(changes.length > 0 && (!gift || buying.length > 0));
-  const locked = $derived(!shop || f.pending.shop || !!paying || (unit === 'ORN' ? !!ornOff : !!short || blocked));
+  const canAct = $derived((changes.length > 0 || cart.length > 0) && (!gift || buying.length > 0));
+  const locked = $derived(!shop || f.pending.shop || !!paying || orphan || (unit === 'ORN' ? !!ornOff : !!short || blocked));
   const label = $derived(f.pending.shop ? t('Loading…')
     : gift ? (shop?.free ? t('Send as a gift · Free') : format(unit === 'ORN' ? 'Send as a gift · {0} ORN' : 'Send as a gift · {0} Rays', numbers.format(cost)))
-    : buying.length ? (shop?.free ? t('Wear these') : format(unit === 'ORN' ? 'Buy and wear · {0} ORN' : 'Buy and wear · {0} Rays', numbers.format(cost)))
+    : buying.length ? (shop?.free ? t('Wear these') : changes.length ? format(unit === 'ORN' ? 'Buy and wear · {0} ORN' : 'Buy and wear · {0} Rays', numbers.format(cost))
+      : format(unit === 'ORN' ? 'Buy · {0} ORN' : 'Buy · {0} Rays', numbers.format(cost)))
     : changes.every(c => !c.id) ? t('Take off') : t('Wear these'));
+  // What the checkout lists: changes to what's worn, then the sticker pack being bought.
+  const lines = $derived([...changes, ...cart.map(id => ({ slot: 'stickers' as Slot, id }))]);
   // The buy bar's two lines: what is picked, and what it is paid from.
-  const summary = $derived(changes.length === 1 ? (changes[0]!.id ? itemName(changes[0]!.id!) : plain[changes[0]!.slot]) : format('{0} items', changes.length));
-  const paidFrom = $derived(!choosing || !shop ? changes.map(c => lookName(slotName[c.slot])).join(' · ')
+  const summary = $derived(lines.length === 1 ? (lines[0]!.id ? itemName(lines[0]!.id!) : plain[lines[0]!.slot]) : format('{0} items', lines.length));
+  const paidFrom = $derived(!choosing || !shop ? lines.map(c => lookName(slotName[c.slot])).join(' · ')
     : blocked ? t('Can’t use Rays now')
     : payWith === 'orn' ? (ornOff ? t('Not available') : wallet?.name ? format('from {0}', wallet.name) : t('from this wallet'))
     : short ? format('{0} more needed', short) : format('{0} ready', numbers.format(shop.balance)));
@@ -200,6 +249,7 @@
   function pick(item: Item) {
     haptic('select');
     lastSlot = item.slot;
+    if (!wearable(item.slot)) { pack = pack === item.id ? null : item.id; return; }
     const now = look[item.slot] ?? null;
     if (now === item.id) {
       // Clicking what's on: back to what was worn, or off when that was it.
@@ -207,6 +257,8 @@
       else delete trying[item.slot];
     } else trying[item.slot] = item.id;
   }
+  /** Picked: tried on, or for a sticker pack, shown. */
+  const picked = (item: Item) => wearable(item.slot) ? (look[item.slot] ?? null) === item.id : pack === item.id;
   /** Owned's plain choice: nothing in that slot, or back to what's worn when clicked again. */
   function bare(slot: Slot) {
     haptic('select');
@@ -224,8 +276,8 @@
   }
 
   async function confirm() {
-    if (!shop || f.pending.shop || paying) return;
-    const items = buying, wearing = changes.filter(c => !c.id || owns(c.id)).map(c => [c.slot, c.id] as [Slot, string | null]);
+    if (!shop || f.pending.shop || paying || orphan) return;
+    const items = buying, wearing = changes.filter(c => (!c.id || owns(c.id)) && wearable(c.slot)).map(c => [c.slot, c.id] as [Slot, string | null]);
     // A gift sent is theirs now, so trying again sends only the rest.
     const to = gift;
     if (items.length && payWith === 'orn') {
@@ -286,6 +338,7 @@
     } finally { finding = false; }
   }
   function stopGift() { f.shopping = {}; trying = {}; }
+  function reset() { trying = {}; pack = null; haptic('select'); }
 </script>
 
 <!-- Matching people under the name field while choosing who a gift is for. -->
@@ -305,7 +358,23 @@
 
 <!-- What you'd look like, as a post, a chat message and a mini profile. -->
 {#snippet stage()}
-  {#if onOrien}
+  {#if onStickers}
+    <!-- The pack: its eight stickers of your Orien in what it wears now, or of a sample one. -->
+    {@const face = stickerFace ?? { seed: SAMPLE_ORIEN, stage: 'Regular', outfit: null }}
+    {#key party}
+      <div class="stage" class:party={party > 0}>
+        <section class="pack">
+          <div class="stickers">
+            {#each MOODS as m (m)}
+              <span class="sticker-cell"><Sticker seed={face.seed} mood={m} stage={face.stage} outfit={face.outfit} size={phoneLayout ? 64 : 68} label={mood(m)}/><small>{mood(m)}</small></span>
+            {/each}
+          </div>
+          <p class="hint" class:have={packOwned && !gift && !!pet}>{stickerHint}</p>
+        </section>
+        {#if party}<div class="burst" aria-hidden="true">{#each Array(10) as _, i}<i style:--a="{i * 36}deg"><Ray size={14}/></i>{/each}</div>{/if}
+      </div>
+    {/key}
+  {:else if onOrien}
     <!-- Outfits: your Orien wearing what's picked, or a sample one until you adopt. -->
     {#key party}
       <div class="stage" class:party={party > 0}>
@@ -357,7 +426,7 @@
 <!-- The changes, how to pay, and the button. -->
 {#snippet checkout()}
   <div class="checkout">
-    {#each changes as change (change.slot)}
+    {#each lines as change (change.slot)}
       {@const item = change.id ? byId.get(change.id) : undefined}
       <div class="change">
         <span class="slot">{lookName(slotName[change.slot])}</span>
@@ -366,8 +435,10 @@
           : format(payWith === 'orn' ? '{0} ORN' : '{0} Rays', priceOf(item.id))}</span>
       </div>
     {:else}
-      <p class="hint">{join(gift ? format('Pick something for {0}. It’s theirs to wear when they like.', gift.name)
-        : t('Pick items to try them on together. Nothing is bought until you say so.'), !!shop && !shop.free && t('Pay with Rays or ORN.'))}</p>
+      {#if !onStickers}
+        <p class="hint">{join(gift ? format('Pick something for {0}. It’s theirs to wear when they like.', gift.name)
+          : t('Pick items to try them on together. Nothing is bought until you say so.'), !!shop && !shop.free && t('Pay with Rays or ORN.'))}</p>
+      {/if}
     {/each}
     {#if choosing && shop}
       <div class="pay" role="radiogroup" aria-label={t('Pay with')}>
@@ -383,7 +454,9 @@
         </button>
       </div>
     {/if}
-    {#if choosing && payWith === 'orn'}
+    {#if orphan}
+      <p class="hint" role="alert">{t('Adopt an Orien to use stickers: they’re of your own Orien.')}</p>
+    {:else if choosing && payWith === 'orn'}
       {#if ornOff}<p class="hint" role="alert">{tr(ornOff)}</p>{/if}
     {:else if blocked}
       <p class="hint" role="alert">{f.rays?.reason ? format('To shop: {0}.', tr(f.rays.reason)) : t('Your account can’t shop right now.')}</p>
@@ -396,7 +469,7 @@
     {/if}
     {#if choosing && payWith === 'orn'}
       {#if !ornOff}<small>{t('Plus the network fee. Rays you earn are the better deal.')}</small>{/if}
-    {:else if !gift && buying.length && !shop?.free && !short}
+    {:else if !gift && buying.length && !shop?.free && !short && !orphan}
       <small>{format('{0} Rays left after. Items are yours for good.', numbers.format((shop?.balance ?? 0) - cost))}</small>
     {/if}
   </div>
@@ -415,14 +488,17 @@
         {#if !shop?.free}<small>{format('{0} owned', held.length)}</small>{/if}
       </h3>
       <div class="grid">
-        <button class="cell" aria-pressed={!look[slot]} onclick={() => bare(slot)}>
-          <span class="sample">{#if who}<Sample {slot} name={who.name} picture={who.picture} load={f.picture} size={48} orien={sample(slot)}/>{/if}</span>
-          <span class="label">{plain[slot]}</span>
-          <span class="state ui-chip" class:have={!worn}>{worn ? t('Take off') : t('Wearing')}</span>
-        </button>
+        <!-- A sticker pack has no plain choice: it's kept, and nothing is taken off. -->
+        {#if wearable(slot)}
+          <button class="cell" aria-pressed={!look[slot]} onclick={() => bare(slot)}>
+            <span class="sample">{#if who}<Sample {slot} name={who.name} picture={who.picture} load={f.picture} size={48} orien={sample(slot)}/>{/if}</span>
+            <span class="label">{plain[slot]}</span>
+            <span class="state ui-chip" class:have={!worn}>{worn ? t('Take off') : t('Wearing')}</span>
+          </button>
+        {/if}
         {#each held as item (item.id)}
           {@const gifted = sold.get(item.id)?.gift_from}
-          <button class="cell" data-id={item.id} aria-pressed={(look[slot] ?? null) === item.id} onclick={() => pick(item)}>
+          <button class="cell" data-id={item.id} aria-pressed={picked(item)} onclick={() => pick(item)}>
             <span class="sample">{#if who}<Sample {item} name={who.name} picture={who.picture} load={f.picture} size={48} orien={sample(item.slot)}/>{/if}</span>
             <span class="label">{lookName(item.label)}</span>
             <span class="state ui-chip" class:have={worn === item.id || !!gifted}>{worn === item.id ? t('Wearing') : gifted ? format('Gift from {0}', gifted) : lookName(item.group)}</span>
@@ -442,12 +518,13 @@
       <span>{view === 'All' || (tabs.find(t => t.label === view)?.slots.length ?? 0) > 1 ? lookName(slotName[group.slot]) + ' · ' : ''}{lookName(group.group)}</span>
       <small>{shop?.free ? t('Free') : priced(group)}</small>
     </h3>
-    <div class="grid">
+    <!-- A sticker pack takes a whole row, its stickers side by side. -->
+    {@const whole = !wearable(group.slot)}
+    <div class="grid" class:whole>
       {#each group.items as item (item.id)}
-        {@const on = (look[item.slot] ?? null) === item.id}
-        <button class="cell" data-id={item.id} aria-pressed={on} onclick={() => pick(item)}>
+        <button class="cell" data-id={item.id} aria-pressed={picked(item)} onclick={() => pick(item)}>
           <span class="sample">
-            {#if who}<Sample {item} name={who.name} picture={who.picture} load={f.picture} size={48} orien={sample(item.slot)}/>{/if}
+            {#if who}<Sample {item} name={who.name} picture={who.picture} load={f.picture} size={whole ? 52 : 48} orien={sample(item.slot)} all={whole}/>{/if}
           </span>
           <span class="label">{lookName(item.label)}</span>
           {#if item.dates}<span class="state">{dates(item)}</span>{/if}
@@ -477,14 +554,28 @@
     {/if}
     <span class="split" aria-hidden="true"></span>
     {#each sections.map(s => s.label) as label}
-      <button class="ui-chip" role="tab" aria-selected={view === label} onclick={() => choose(label)}>{lookName(label)}</button>
+      <button class="ui-chip" role="tab" aria-selected={view === label} use:seen={view === label} onclick={() => choose(label)}>{lookName(label)}</button>
     {/each}
   </div>
 {/snippet}
 
 {#if phoneLayout}
   <div class="shop pshop">
-    {#if onOrien}
+    {#if onStickers}
+      <!-- Pinned: a few of the pack's stickers, and whose they are. -->
+      {@const face = stickerFace ?? { seed: SAMPLE_ORIEN, stage: 'Regular', outfit: null }}
+      <div class="strip">
+        <div class="peek">{#each MOODS.slice(0, 3) as m (m)}<Sticker seed={face.seed} mood={m} stage={face.stage} outfit={face.outfit} size={50} label={mood(m)}/>{/each}</div>
+        <div class="who">
+          {#if packItem}<div class="nm"><span class="crop">{lookName(packItem.label)}</span></div>{/if}
+          <small class="hint">{stickerHint}</small>
+        </div>
+        <div class="acts">
+          <button class="icon" aria-label={t('Preview')} title={t('Preview')} onclick={() => sheet = true}><Maximize size={18}/></button>
+          {#if lines.length}<button class="link" onclick={reset}>{t('Reset')}</button>{/if}
+        </div>
+      </div>
+    {:else if onOrien}
       <!-- Pinned: your Orien (or a sample one) in what's picked. -->
       <div class="strip">
         <div class="seat"><Orien seed={pet?.seed ?? SAMPLE_ORIEN} stage={pet?.stage ?? 'Regular'} outfit={outfitOf(look)} size={62}/></div>
@@ -494,7 +585,7 @@
         </div>
         <div class="acts">
           <button class="icon" aria-label={t('Preview')} title={t('Preview')} onclick={() => sheet = true}><Maximize size={18}/></button>
-          {#if changes.length}<button class="link" onclick={() => { trying = {}; haptic('select'); }}>{t('Reset')}</button>{/if}
+          {#if lines.length}<button class="link" onclick={reset}>{t('Reset')}</button>{/if}
         </div>
       </div>
     {:else if who}
@@ -508,7 +599,7 @@
         </div>
         <div class="acts">
           <button class="icon" aria-label={t('Preview')} title={t('Preview')} onclick={() => sheet = true}><Maximize size={18}/></button>
-          {#if changes.length}<button class="link" onclick={() => { trying = {}; haptic('select'); }}>{t('Reset')}</button>{/if}
+          {#if lines.length}<button class="link" onclick={reset}>{t('Reset')}</button>{/if}
         </div>
       </div>
     {/if}
@@ -560,7 +651,7 @@
     <div class="scroll" bind:this={scroller}>
       {@render shelf()}
     </div>
-    {#if changes.length}
+    {#if lines.length}
       <div class="bar">
         <button class="sum" onclick={() => sheet = true} aria-label={t('Trying on')}>
           <span class="top"><b class="crop">{summary}</b><ChevronDown size={14} style="transform:rotate(180deg)"/></span>
@@ -574,14 +665,14 @@
     {#if sheet && who}
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (The Done button closes it too.) -->
       <div class="veil" onclick={() => sheet = false}></div>
-      <div class="sheet" role="dialog" aria-modal="true" aria-label={gift ? format('On {0}', gift.name) : t('Trying on')}>
+      <div class="sheet" role="dialog" aria-modal="true" aria-label={heading}>
         <div class="grab" aria-hidden="true"></div>
         <div class="title">
-          <h3>{gift ? format('On {0}', gift.name) : t('Trying on')}</h3>
+          <h3>{heading}</h3>
           <div class="grow"></div>
-          {#if changes.length}<button class="link" onclick={() => trying = {}}>{t('Reset')}</button>{/if}
-          {#if !gift && Object.values(base ?? {}).some(Boolean)}
-            <button class="link" onclick={() => trying = Object.fromEntries(kinds.map(slot => [slot, null]))}>{t('Take all off')}</button>
+          {#if lines.length}<button class="link" onclick={reset}>{t('Reset')}</button>{/if}
+          {#if !gift && !onStickers && Object.values(base ?? {}).some(Boolean)}
+            <button class="link" onclick={() => trying = Object.fromEntries(kinds.filter(wearable).map(slot => [slot, null]))}>{t('Take all off')}</button>
           {/if}
           <button class="link done" onclick={() => sheet = false}>{t('Done')}</button>
         </div>
@@ -639,18 +730,18 @@
       {/if}
     </div>
     {@render notices()}
-    {@render tabRow(label => tab = label, 'tabs')}
+    {@render tabRow(to, 'tabs')}
     {@render shelf()}
   </main>
 
   <aside>
     {#if who}
       <div class="title">
-        <h3>{gift ? format('On {0}', gift.name) : t('Trying on')}</h3>
+        <h3>{heading}</h3>
         <div class="grow"></div>
-        {#if changes.length}<button class="link" onclick={() => trying = {}}>{t('Reset')}</button>{/if}
-        {#if !gift && Object.values(base ?? {}).some(Boolean)}
-          <button class="link" onclick={() => trying = Object.fromEntries(kinds.map(slot => [slot, null]))}>{t('Take all off')}</button>
+        {#if lines.length}<button class="link" onclick={reset}>{t('Reset')}</button>{/if}
+        {#if !gift && !onStickers && Object.values(base ?? {}).some(Boolean)}
+          <button class="link" onclick={() => trying = Object.fromEntries(kinds.filter(wearable).map(slot => [slot, null]))}>{t('Take all off')}</button>
         {/if}
       </div>
       {@render stage()}
@@ -715,6 +806,8 @@
   .cell:hover { background: color-mix(in oklab, var(--surface) 55%, transparent); }
   .cell[aria-pressed=true] { background: color-mix(in oklab, var(--accent) 7%, transparent); box-shadow: inset 0 -2px 0 var(--accent); }
   .sample { height: 64px; width: 100%; display: flex; align-items: center; margin-bottom: 4px; min-width: 0; }
+  .grid.whole { grid-template-columns: minmax(0, 1fr); }
+  .whole .sample { height: 76px; overflow: hidden; }
   .label { font-size: 13px; font-weight: 550; color: var(--ink); }
   .state { font-size: 11.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
   .state.ui-chip { min-height: 21px; padding: 2px 7px; }
@@ -734,6 +827,15 @@
   /* The skin being tried on wins over the plain bubble, as it does in chats. */
   .bubble:global(.look-bubble) { background: var(--skin); box-shadow: var(--skin-edge, none); }
   .mini { position: relative; isolation: isolate; padding-top: 0 !important; }
+  /* A sticker pack: its eight stickers four by two, ruled edge to edge like the shop's grid. */
+  .pack { display: flex; flex-direction: column; gap: 14px; padding-block: 0 16px !important; }
+  .stickers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin-inline: calc(var(--gutter) * -1);
+    background: var(--divider); border-bottom: 1px solid var(--divider); }
+  .sticker-cell { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; padding: 10px 2px 8px; background: var(--panel); }
+  .sticker-cell small { font-size: 11px; color: var(--dim); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pack .hint.have { color: var(--accent); }
+  .peek { flex: none; display: flex; align-items: center; padding: 2px 0; }
+  .peek :global(.sticker + .sticker) { margin-left: -16px; }
   /* Outfits: the Orien stands in the middle of the preview, its name under it. */
   .wearer { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-block: 20px 18px !important; text-align: center;
     background: radial-gradient(ellipse 70% 60% at 50% 45%, color-mix(in oklab, var(--accent) 9%, transparent), transparent); }
@@ -821,8 +923,10 @@
   /* A section's name stays under the tabs while its items scroll. */
   .scroll .head { padding-block: 14px 8px; }
   .pshop .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pshop .grid.whole { grid-template-columns: minmax(0, 1fr); }
   .pshop .cell { min-height: 124px; padding: 12px 8px 11px var(--gutter); }
   .pshop .cell .sample { height: 58px; }
+  .pshop .whole .cell .sample { height: 70px; }
   .pshop .cell .label { line-height: 1.25; }
   .pshop .cell:active { background: color-mix(in oklab, var(--accent) 10%, transparent); }
   .pshop .cell[aria-pressed=true] .label::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: 1px; }

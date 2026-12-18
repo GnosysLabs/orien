@@ -2,6 +2,7 @@ import { crewNotice, crewWin } from '../features/crew/notices.ts';
 import type { Look, Photo as PostPhoto } from './community.ts';
 import type { Label } from '../labels.ts';
 import type { PetFace, PetMessage, PetOrder, PetSaid, PetState, PetSummary } from './pets.ts';
+import type { Sticker, StickerMood } from '../features/pets/stickers.ts';
 
 export type Person = { id: number; name: string; picture?: string | null;
   admin?: boolean; banned?: boolean; moderator?: boolean; bot?: boolean; verified?: boolean; bio?: string; look?: Look | null;
@@ -54,6 +55,8 @@ export interface Message {
   crew?: { name: string; slug: string | null; emblem: string; level: number; colour: string | null; goal: string | null; rays: number | null; miners: string[] } | null;
   post?: SharedPost;
   post_only?: boolean;
+  /** An Orien sticker (pets/stickers.ts), drawn in place of `body`: its words are for apps that can't. */
+  sticker?: Sticker | null;
 }
 
 interface Summary { id: number; updated: number; unread: boolean; last: Message | null }
@@ -119,7 +122,8 @@ export type MessageQuery =
   | { kind: 'thread'; chat: Chat; before?: number; cursor?: Cursor; open?: boolean }
   | { kind: 'people'; term: string; room?: boolean };
 export type Cursor = { after: number; changes: number };
-export type TextRequest = { viewer: number; chat: Chat; body: string; replyTo?: number; gif?: Gif; pictures?: string[] };
+/** A sticker goes out on its own: an empty body, nothing attached, maybe a reply. */
+export type TextRequest = { viewer: number; chat: Chat; body: string; replyTo?: number; gif?: Gif; pictures?: string[]; sticker?: StickerMood };
 export type Receipt = { id: number; conversation?: number | null; bot?: string | boolean };
 export type Notice = { conversation: number; message: number };
 export type Status = { notice?: Notice; me: number | null; privateUnread: number; roomRead: number; latest?: number; mine?: boolean };
@@ -269,6 +273,7 @@ export function messageText(message: Message, t: (key: Label) => string): string
   if (message.kind === 'request') return t('Payment request');
   if (message.kind === 'paid') return t('Marked as paid');
   if (message.kind === 'envelope' || message.envelope) return t('Sent a red envelope');
+  if (message.sticker) return t('Sent a sticker');
   if (message.kind === 'gif' || message.gif) return t('Sent a GIF');
   if (message.kind === 'photo' || message.pictures?.length) return message.body && message.body !== 'Photo' ? message.body : t('Sent a picture');
   return message.body;

@@ -1,7 +1,8 @@
 import { chatKey, type Chat, type Draft, type EnvelopeConfig, type Message, type Messenger, type Person, type ThreadRow } from '../../services/messages.ts';
+import type { StickerMood } from '../pets/stickers.ts';
 
 export type Panel =
-  | { kind: 'create' | 'members' | 'details' | 'here' | 'bans' | 'gifs' | 'gift' | 'wheel' }
+  | { kind: 'create' | 'members' | 'details' | 'here' | 'bans' | 'gifs' | 'stickers' | 'gift' | 'wheel' }
   | { kind: 'report'; id: number }
   | { kind: 'profile'; person: Person }
   | { kind: 'link'; url: string }
@@ -45,6 +46,7 @@ export function problem(error: unknown) {
     case 'pet-closed': return 'Adopting isn’t open yet. Try again soon.';
     case 'pet-unnamed': return 'Name your Orien first.';
     case 'pet-none': return 'Adopt an Orien first.';
+    case 'sticker-pack': return 'Get the Orien sticker pack in the Rays shop.';
     case 'pet-cant': return 'This account can’t have an Orien.';
     case 'rays-cant': return 'Your account can’t use Rays right now.';
     case 'short': return 'You need more Rays for this.';
@@ -102,6 +104,17 @@ export async function deliver(client: Messenger, viewer: number, target: Chat, d
     }
     await post(room ? body : '', names);
   } else if (room || draft.gif) await post(room ? body : '');
+}
+
+/** Sends one Orien sticker on its own, as a reply when one is set. Whatever
+ *  else the draft holds (words, photos, a GIF) stays there to send after. */
+export async function deliverSticker(client: Messenger, viewer: number, target: Chat, draft: Draft, mood: StickerMood,
+  current: () => boolean, onSent: (chat: Chat, bot: string | boolean | undefined, id: number) => void) {
+  if (!current()) throw 'account-changed';
+  const receipt = await client.send({ chat: target, viewer, body: '', replyTo: draft.reply?.id, sticker: mood });
+  if (!receipt.id || (target.kind === 'person' && !receipt.conversation)) throw 'unconfirmed';
+  draft.reply = undefined;
+  onSent(target.kind === 'person' ? { kind: 'direct', id: receipt.conversation! } : target, receipt.bot, receipt.id);
 }
 
 /** Whom a message names. A group message from before the Market sent `mentions`
@@ -166,7 +179,7 @@ export function translationSources(messages: Message[]) {
 
 export function canTranslate(source: TranslationSource) {
   return !!source.body && (!source.kind || source.kind === 'text') &&
-    (!('created' in source) || (!source.envelope && !source.wheel && !source.rays));
+    (!('created' in source) || (!source.envelope && !source.wheel && !source.rays && !source.sticker));
 }
 
 export function translationKey(chat: Chat, source: TranslationSource, language: string) {

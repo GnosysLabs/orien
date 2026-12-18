@@ -20,10 +20,11 @@
   } = $props();
   const { t } = display();
   const person = $derived(message.author);
+  // A sticker's words are only for apps that can't draw it, so it isn't edited.
   const editable = $derived(own && message.body && !message.envelope && !message.wheel && !message.post &&
-    !message.rays && (room || message.kind === 'text'));
+    !message.rays && !message.sticker && (room || message.kind === 'text'));
   const deletable = $derived(!message.envelope && !message.wheel && (room ? own || moderator : group ? own || admin :
-    own && ['text', 'gif', 'photo'].includes(message.kind ?? '')));
+    own && ['text', 'gif', 'photo', 'sticker'].includes(message.kind ?? '')));
   let toolbar: HTMLDivElement;
   let trigger = $state<HTMLButtonElement>();
   let armed = $state<'remove' | 'ban'>();

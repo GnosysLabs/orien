@@ -7,8 +7,9 @@
   import { display } from '../../preferences.svelte.ts';
   import { chatKey, matchesMessage, mergeThread, messageText, rows, threadUnread, type Act, type Chat, type Inbox,
     type Message, type Messenger, type Person, type Thread, type ThreadRow } from '../../services/messages.ts';
-  import { canTranslate, deliver, personRow, problem, resetEdit, translationKey, translationSources,
+  import { canTranslate, deliver, deliverSticker, personRow, problem, resetEdit, translationKey, translationSources,
     validDraft, type Panel, type TranslationSource } from './model.ts';
+  import type { StickerMood } from '../pets/stickers.ts';
   import type { Mailbox, MessageTarget } from './mailbox.svelte.ts';
   import Chats from './Chats.svelte';
   import Conversation from './Conversation.svelte';
@@ -22,10 +23,12 @@
   import { FeedState, setFeed, type FeedMemory } from '../community/feed.svelte.ts';
   import type { CommunityClient } from '../../services/community.ts';
 
-  let { menu, banner, client, exit, mailbox, owner, openPost, names = {}, community, feedMemory, viewProfile }: {
+  let { menu, banner, client, exit, mailbox, owner, openPost, names = {}, community, feedMemory, viewProfile, openShop }: {
     community?: CommunityClient; feedMemory?: FeedMemory; viewProfile?: (name: string) => void;
     names?: Record<string, string>;
     openPost?: (id: number) => void;
+    /** Opens the Rays shop on a tab (the Community page), for the sticker pack. */
+    openShop?: (tab?: string) => void;
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; client?: Messenger; exit: () => void;
     mailbox: Mailbox; owner: string;
   } = $props();
@@ -487,33 +490,36 @@
     else await refresh(!created);
   }
 
-  async function send() {
+  // What's written, or with a mood, one Orien sticker on its own (the words stay in the draft).
+  async function send(sticker?: StickerMood) {
     const draft = drafts[key];
     const target = active;
-    if (!client || !viewer || !target || !page || !draft || !validDraft(draft, key === 'room') ||
+    if (!client || !viewer || !target || !page || !draft || (sticker ? draft.sending || !!draft.edit : !validDraft(draft, key === 'room')) ||
       target.blocked || page.conversation?.blocked || (key === 'room' && (!page.you?.verified || page.you.banned))) return;
-    const edited = draft.edit?.id;
+    const edited = sticker ? undefined : draft.edit?.id;
     let sentKey = key;
     const version = session;
     const current = () => !disposed && session === version && drafts[sentKey] === draft;
+    const sent = (chat: Chat, bot: string | boolean | undefined, id: number) => {
+      if (!current()) return;
+      if (bot === 'thinking') {
+        botWait = id;
+        clearTimeout(botExpiry);
+        botExpiry = setTimeout(() => botWait = undefined, 60_000);
+      }
+      if (bot === 'busy') draft.issue = 'OrienBot is busy. Try again in a few minutes.';
+      if (chatKey(chat) !== sentKey) {
+        if (key === sentKey) selected = { ...target, chat };
+        delete drafts[sentKey];
+        sentKey = chatKey(chat);
+        drafts[sentKey] = draft;
+      }
+    };
     draft.sending = true;
     draft.issue = '';
     try {
-      await deliver(client, viewer, target.chat, draft, current, (chat, bot, id) => {
-        if (!current()) return;
-        if (bot === 'thinking') {
-          botWait = id;
-          clearTimeout(botExpiry);
-          botExpiry = setTimeout(() => botWait = undefined, 60_000);
-        }
-        if (bot === 'busy') draft.issue = 'OrienBot is busy. Try again in a few minutes.';
-        if (chatKey(chat) !== sentKey) {
-          if (key === sentKey) selected = { ...target, chat };
-          delete drafts[sentKey];
-          sentKey = chatKey(chat);
-          drafts[sentKey] = draft;
-        }
-      });
+      if (sticker) await deliverSticker(client, viewer, target.chat, draft, sticker, current, sent);
+      else await deliver(client, viewer, target.chat, draft, current, sent);
     } catch (error) {
       if (current() && !expired(error)) draft.issue = problem(error);
     } finally {
@@ -625,7 +631,10 @@
         <Options {names} {panel} {active} {page} {owner} {viewer} {client} {act} {picture} {changed}
           close={() => panel = undefined} open={value => value.kind === 'profile' && showPerson(value.person) ? (panel = undefined) : (panel = value)}
           compose={person => choose(personRow(items, person))} draft={drafts[key]}
-          focus={() => conversation?.focus()}/>
+          focus={() => conversation?.focus()}
+          pet={inbox.pet} sticker={mood => conversation?.sticker(mood)}
+          shop={openShop && (() => { panel = undefined; openShop('Stickers'); })}
+          adopt={inbox.petsOff ? undefined : () => void navigate({ pet: true })}/>
       {/key}
     {/if}
   {:else if !issue}

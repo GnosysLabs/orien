@@ -1,12 +1,15 @@
 <script lang="ts">
   // One shop item, shown on you: your name in the colour, font or size, your
   // face in the frame, a bubble in the skin, the emblem, or the effect. An
-  // outfit is shown on your Orien (`orien`), or on a sample one.
+  // outfit is shown on your Orien (`orien`), or on a sample one, and so are
+  // a sticker pack's stickers, a few fanned out, in what your Orien wears.
   // With a slot and no item, the plain look of that slot: nothing worn there.
   import Avatar from '../messages/Avatar.svelte';
   import Orien from '../pets/Orien.svelte';
-  import { isOutfitSlot, SAMPLE_ORIEN } from '../pets/outfits.ts';
+  import { isOutfitSlot, SAMPLE_ORIEN, type Outfit } from '../pets/outfits.ts';
   import type { Stage } from '../pets/orien.ts';
+  import Sticker from '../pets/Sticker.svelte';
+  import { MOODS, type StickerMood } from '../pets/stickers.ts';
   import Effect from './Effect.svelte';
   import Emblem from './Emblem.svelte';
   import Rain from './Rain.svelte';
@@ -14,13 +17,16 @@
   import { display } from '../../preferences.svelte.ts';
   import { named, type Item } from './looks.ts';
 
-  let { item, slot, name, picture, load, size = 52, text, orien }: {
+  let { item, slot, name, picture, load, size = 52, text, orien, all = false }: {
     item?: Item; slot?: Slot; name: string; picture?: string | null; load?: (file: string) => Promise<string>; size?: number; text?: string;
-    orien?: { seed: number; stage: Stage } | null;
+    orien?: { seed: number; stage: Stage; outfit?: Outfit | null } | null;
+    /** A sticker pack shown whole: every sticker in a row, where there's the room. */
+    all?: boolean;
   } = $props();
   const kind = $derived(item?.slot ?? slot);
   const { t } = display();
   const greeting = $derived(text ?? t('gm everyone ☀️'));
+  const fanned: StickerMood[] = ['love', 'happy', 'cool'];
 </script>
 
 {#if kind && isOutfitSlot(kind)}
@@ -28,6 +34,18 @@
   {@const near = kind === 'hat' || kind === 'face' || kind === 'neck'}
   <Orien seed={orien?.seed ?? SAMPLE_ORIEN} stage={orien?.stage ?? 'Regular'} outfit={item ? { [kind]: item.id } : null} close={near}
     size={near ? size * 1.15 : size * 1.4}/>
+{:else if kind === 'stickers' && all}
+  <span class="row">
+    {#each MOODS as mood (mood)}
+      <Sticker seed={orien?.seed ?? SAMPLE_ORIEN} {mood} stage={orien?.stage ?? 'Regular'} outfit={orien?.outfit} size={size * 1.25}/>
+    {/each}
+  </span>
+{:else if kind === 'stickers'}
+  <span class="fan" style:--overlap="{-size * .4}px">
+    {#each fanned as mood (mood)}
+      <Sticker seed={orien?.seed ?? SAMPLE_ORIEN} {mood} stage={orien?.stage ?? 'Regular'} outfit={orien?.outfit} size={size * 1.12}/>
+    {/each}
+  </span>
 {:else if kind === 'name' || kind === 'font' || kind === 'size'}
   <span class="name" style:font-size="{Math.max(15, size / 2.3)}px"><span class="crop" use:named={item ? { [item.slot]: item.id } : null}>{text ?? name}</span></span>
 {:else if kind === 'frame'}
@@ -61,4 +79,11 @@
   /* Nothing worn: a plain bubble, and an empty outline where an emblem or effect would be. */
   .plain { background: var(--surface); }
   .bare { display: block; flex: none; background: none; border: 1px dashed var(--stroke); }
+  /* A sticker pack: three of its stickers overlapping, the middle one in front. */
+  .fan { display: flex; align-items: center; }
+  .row { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
+  .fan :global(.sticker + .sticker) { margin-left: var(--overlap); }
+  .fan :global(.sticker:first-child) { transform: rotate(-8deg) scale(.86); }
+  .fan :global(.sticker:nth-child(2)) { position: relative; z-index: 1; }
+  .fan :global(.sticker:last-child) { transform: rotate(8deg) scale(.86); }
 </style>

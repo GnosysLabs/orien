@@ -33,6 +33,7 @@
   import { emojiCount } from './model.ts';
   import { crewInviteIn } from '../crew/crew.ts';
   import { feed as feedContext } from '../community/feed.svelte.ts';
+  import { isMood, type StickerMood } from '../pets/stickers.ts';
 
   let { active, viewer, you, quick, page, picture, loading, loadingOlder, olderFailed, older, draft = $bindable(), send,
     muted, mute, back, open, narrow, thinking, client, act, reload, translated, translating, translate }: {
@@ -43,7 +44,9 @@
     active: ThreadRow; viewer: number | null; quick?: string[]; page: Thread; picture: Messenger['picture'];
     /** Your own name and picture. A direct chat page carries only your account id. */
     you?: Person | null;
-    loading: boolean; loadingOlder: boolean; olderFailed: boolean; older: () => Promise<void>; draft: Draft; send: () => void;
+    loading: boolean; loadingOlder: boolean; olderFailed: boolean; older: () => Promise<void>; draft: Draft;
+    /** Sends the draft, or with a mood, one Orien sticker. */
+    send: (sticker?: StickerMood) => void;
   } = $props();
   // Crew invite links show as a card outside the bubble where Community is signed in.
   const crewCards = (() => { try { feedContext(); return true; } catch { return false; } })();
@@ -161,6 +164,13 @@
   });
 
   export function focus() { composer?.focus(); }
+  /** Sends an Orien sticker from the picker, and shows the newest messages, as sending words does. */
+  export function sticker(mood: StickerMood) {
+    if (!allowed || draft.sending || draft.edit) return;
+    closeSearch();
+    bottom();
+    send(mood);
+  }
   export async function find(search?: string) {
     if (search !== undefined) term = search;
     finding = true;
@@ -427,7 +437,8 @@
         {@const message = entry.message}
         {@const prior = entry.prior}
         {@const own = mine(message)}
-        {@const big = !message.reply_to && (!message.kind || message.kind === 'text') && !message.envelope && !message.wheel && !message.rays && !message.post && !message.pictures?.length && !message.gif ? emojiCount(message.body) : 0}
+        {@const sticker = message.kind !== 'deleted' && !!message.sticker && isMood(message.sticker.mood)}
+        {@const big = !message.reply_to && (!message.kind || message.kind === 'text') && !message.envelope && !message.wheel && !message.rays && !message.post && !message.pictures?.length && !message.gif && !sticker ? emojiCount(message.body) : 0}
         {@const same = !entry.newDay && prior && prior.kind !== 'system' && author(prior) === author(message) && message.created - prior.created < 180}
         {@const hasByline = room || group}
         {@const person = own ? message.author ?? page.you ?? you : message.author ?? peer}
@@ -435,7 +446,7 @@
         {@const media = message.kind !== 'deleted' && (!!message.pictures?.length || !!message.gif || invite)}
         {@const privateMedia = media && !room && !group && !invite}
         {@const showTools = viewer && (allowed || (room && !own)) && !['deleted', 'paid', 'request'].includes(message.kind ?? '')}
-        {@const bare = big > 0 || (!!message.envelope && message.kind !== 'deleted')}
+        {@const bare = big > 0 || sticker || (!!message.envelope && message.kind !== 'deleted')}
         {@const skin = !bare && !media && message.kind !== 'deleted' ? bubbleOf(lookOf(message)) : undefined}
         {#if message.kind === 'system'}
           <p class="system" data-id={message.id}>{messageText(message, t)}</p>
@@ -459,7 +470,7 @@
                   ban={(id, on) => change({ kind: 'ban', id, on })}/>
               {/if}
             {/snippet}
-            <div class="content" class:media class:privateMedia class:privateGif={privateMedia && !!message.gif}>
+            <div class="content" class:media class:sticker class:privateMedia class:privateGif={privateMedia && !!message.gif}>
               {#if hasByline && !same}
                 <div class="byline">
                   <b><span use:named={lookOf(message)}>{own ? person?.name ?? author(message) : author(message)}</span><Sign look={lookOf(message)}/>{person?.moderator ? ' · ' + t('Moderator') : person?.banned ? ' · ' + t('Banned') : person?.bot ? ' · Bot' : person?.pet ? ' · Orien' : ''}</b>
@@ -594,9 +605,14 @@
   .own .media time { text-align: right; }
   /* A tall picture narrows to its own shape; yours stays against your side. */
   .own .media .bubble :global(.media), .own .media .bubble :global(.invite) { margin-left: auto; }
-  .media .bubble :global(.caption) { width: fit-content; max-width: 100%; background: var(--surface); border-radius: 5px 15px 15px; padding: 10px 13px; }
-  .own .media .bubble :global(.caption) { margin-left: auto; border-radius: 15px 5px 15px 15px; background: var(--selected); position: relative; isolation: isolate; text-align: left; }
-  .own .media .bubble :global(.caption)::before { content: ''; background: var(--accent); opacity: .14; border-radius: inherit; position: absolute; inset: 0; z-index: -1; }
+  :is(.media, .sticker) .bubble :global(.caption) { width: fit-content; max-width: 100%; background: var(--surface); border-radius: 5px 15px 15px; padding: 10px 13px; }
+  .own :is(.media, .sticker) .bubble :global(.caption) { margin-left: auto; border-radius: 15px 5px 15px 15px; background: var(--selected); position: relative; isolation: isolate; text-align: left; }
+  .own :is(.media, .sticker) .bubble :global(.caption)::before { content: ''; background: var(--accent); opacity: .14; border-radius: inherit; position: absolute; inset: 0; z-index: -1; }
+  /* An Orien sticker stands on its own with no bubble behind it, as a GIF does;
+     a reply quote keeps a small bubble of its own above it. */
+  .sticker .bubble { padding: 0; }
+  .sticker .bubble :global(.caption) { margin-bottom: 2px; }
+  .sticker .quote { margin: 0; }
   .named .bubble { outline: 1px solid var(--accent); }
   /* A bubble skin from the Rays shop, on both sides of the chat. */
   .bubble.skin, .own .bubble.skin { background: var(--skin); box-shadow: var(--skin-edge, none); }

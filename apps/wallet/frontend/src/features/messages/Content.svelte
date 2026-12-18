@@ -16,6 +16,10 @@
   import { feed as feedContext, type FeedState } from '../community/feed.svelte.ts';
   import { crewWin } from '../crew/notices.ts';
   import { crewInviteIn } from '../crew/crew.ts';
+  import { MediaQuery } from 'svelte/reactivity';
+  import Sticker from '../pets/Sticker.svelte';
+  import { isMood, MOOD_NAME } from '../pets/stickers.ts';
+  import type { Label } from '../../labels.ts';
 
   let { message, translation, original = $bindable(), picture, open, youtube, quote, members }: {
     original?: boolean; quote?: Snippet;
@@ -31,15 +35,19 @@
   const photos = $derived(message.pictures?.length);
   const envelope = $derived(message.envelope);
   const gif = $derived(message.gif);
+  // An Orien sticker is drawn in place of its words, which are for apps that can't draw it.
+  // A mood this app doesn't know shows those words instead.
+  const sticker = $derived(message.kind !== 'deleted' && message.sticker && isMood(message.sticker.mood) ? message.sticker : undefined);
+  const small = new MediaQuery('max-width: 700px');
   const text = $derived(translation && !original ? translation : message.body);
   // Always parse the original. Translation and chat updates must not restart a player.
   const videoId = $derived(youtube && !message.post_only ? video(message.body ?? '') : undefined);
   const mentions = $derived(mentionsOf(message, members));
   const words = $derived(text?.split(/(https?:\/\/[^\s<>"']+|@[A-Za-z0-9_]{1,20})/gi) ?? []);
-  const showText = $derived(!!text && !message.post_only && !(message.kind === 'gif' && gif) && !(message.kind === 'photo' && photos));
+  const showText = $derived(!!text && !message.post_only && !sticker && !(message.kind === 'gif' && gif) && !(message.kind === 'photo' && photos));
   // A photo or GIF stays outside the bubble; its caption and any reply quote get a bubble of their own.
-  // A crew invite card also sits outside the bubble, like a photo.
-  const caption = $derived(message.kind !== 'deleted' && !!(photos || gif || crewCode) && (showText || !!quote));
+  // A crew invite card and a sticker also sit outside the bubble, like a photo.
+  const caption = $derived(message.kind !== 'deleted' && !!(photos || gif || crewCode || sticker) && (showText || !!quote));
   const big = $derived(!message.reply_to && (!message.kind || message.kind === 'text') ? emojiCount(message.body) : 0);
 </script>
 
@@ -69,6 +77,9 @@
 {/if}
 {#if message.kind === 'deleted'}
   {t('message removed')}
+{:else if sticker}
+  <Sticker seed={Number(sticker.seed)} mood={sticker.mood} stage={sticker.stage} outfit={sticker.outfit} size={small.current ? 104 : 132}
+    label={t(MOOD_NAME[sticker.mood] as Label)}/>
 {:else if envelope}
   <button class="gift" onclick={() => open({ kind: 'envelope', id: envelope.id })}>
     <Envelope gift={envelope}/>
