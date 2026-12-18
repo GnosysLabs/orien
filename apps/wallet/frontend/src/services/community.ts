@@ -68,7 +68,22 @@ export type Draft = {
 };
 export type Query = { only: Filter; tag?: string; about?: string };
 /** `spotlight` comes only with the first page of For you and People: the posts paid to stay on top, newest first. */
-export type Page = { posts: Post[]; more: boolean; max?: number; reactions?: string[]; spotlight?: Post[] };
+export type Page = { posts: Post[]; more: boolean; max?: number; reactions?: string[]; spotlight?: Post[]; ranked?: boolean };
+
+/** For you holds people's posts only, never the network's. */
+export const peopleOnly = (page: Page): Page => ({ ...page, posts: spread(page.posts.filter(p => p.kind === 'post')) });
+
+/** One person's posts at least four places apart, where others are left to
+ * fill the gap: never the same author twice in a row. */
+export function spread(posts: Post[], gap = 4): Post[] {
+  const rest = [...posts], out: Post[] = [];
+  while (rest.length) {
+    const recent = out.slice(-gap).map(p => p.author?.name);
+    const i = rest.findIndex(p => !recent.includes(p.author?.name));
+    out.push(...rest.splice(i < 0 ? 0 : i, 1));
+  }
+  return out;
+}
 export type Thread = { post: Post | null; replies: Post[] };
 export type Search = { people: Face[]; tags: Tag[]; posts: Post[] };
 export type Notice = {
