@@ -78,7 +78,7 @@
   /* Opened: the flap folds back to a lip, the seal turns red and gold, and
      the amount moves up into the middle with a warm glow behind it. */
   .opened .flap { transform: scaleY(.24); }
-  .opened .seal { top: calc(var(--flap) * .24 - 24px); width: 48px; height: 48px; margin-left: -24px; color: #ffd98a; background: #ae1620;
+  .opened .seal { top: max(10px, calc(var(--flap) * .24 - 24px)); width: 48px; height: 48px; margin-left: -24px; color: #ffd98a; background: #ae1620;
     border: 1.5px solid #ffd98a; box-shadow: 0 4px 12px #4a000a88; }
   .opened .seal::before { border-color: #ffd98a40; box-shadow: none; }
   .opened .words { top: calc(var(--flap) * .5 + 40px); }

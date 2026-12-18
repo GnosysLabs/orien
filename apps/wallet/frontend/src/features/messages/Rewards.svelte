@@ -29,7 +29,6 @@
   // The send form's amount and head count, shown live on the red side.
   let amount = $state('10');
   let count = $state('5');
-  const room = $derived(active.chat.kind === 'room');
   const opened = $derived(envelope?.mine != null);
   const spent = $derived(!!envelope && !opened && (['done', 'expired', 'failed'].includes(envelope.state) || !envelope.left));
   const openable = $derived(!!envelope && envelope.state === 'open' && envelope.left > 0 && !envelope.yours && envelope.mine == null);
@@ -170,8 +169,7 @@
   .side :global(.foot .action) { min-height: 42px; border-radius: 10px; font-size: 14px; font-weight: 560; justify-content: center; }
   .side :global(.foot .action:not(.primary)) { background: none; color: var(--quiet); }
   .side :global(.foot .action:not(.primary):enabled:hover) { color: var(--ink); background: var(--surface); }
-  .side :global(.foot .action.primary) { background: var(--ink); color: var(--background); border-color: transparent; }
-  .side :global(.foot .action.primary:enabled:hover) { background: var(--accent); }
+  .side :global(.foot .action.primary) { border-color: transparent; }
   .side :global(.foot .action:disabled) { opacity: .45; }
 
   .meter .line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: var(--ink); }
