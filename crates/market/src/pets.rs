@@ -998,7 +998,7 @@ impl Store {
         if taken == 0 {
             let balance = self.shop_balance(owner)?.max(0);
             bail!(
-                "You need {} more settled Rays for this. Rays settle 3 days after you earn them.",
+                "You need {} more settled Rays for this.",
                 (cost - balance + RAY - 1) / RAY
             );
         }
