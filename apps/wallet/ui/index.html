@@ -545,8 +545,8 @@
   body.phone .ch-top .ch-who > div { min-width: 0; }
   body.phone .screen { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
   /* Swiping back: the screen follows the finger, then slides off or back. */
-  body.phone .screen.swiping { transition: none; will-change: transform; }
-  body.phone .screen.swipe-settle { transition: transform .2s cubic-bezier(.2, .8, .2, 1); }
+  body.phone .swiping { transition: none; will-change: transform; }
+  body.phone .swipe-settle { transition: transform .2s cubic-bezier(.2, .8, .2, 1); }
   body.phone .screen::-webkit-scrollbar { width: 0; }
   body.phone #swaps, body.phone #swap-sell, body.phone #swap-buy, body.phone #swap-detail, body.phone #mine,
   body.phone #board-signin, body.phone #board-post, body.phone #board-take { margin: 0 -20px; padding: 0 20px 8px; }
@@ -8411,7 +8411,8 @@
   // apps. The screen follows the finger; past a third of the way (or with a
   // quick flick) it slides off and the screen's own Back runs, with a tap of
   // haptic as it lets go. Nothing happens where there's no Back to press, or
-  // while a card is open over the app.
+  // while a card is open over the app. A 2.0 page over the app (Crew, Nexus,
+  // a network, the shop, the village) swipes the same way, to its own Back.
   const screenBack = (screen) => [...screen.querySelectorAll(".topline .back, .topline [data-back]")].find((b) => !b.hidden && b.offsetParent !== null);
   if (android) {
     window.__TAURI__.app.onBackButtonPress(() => {
@@ -8443,7 +8444,15 @@
       sw = null;
       if (e.touches.length !== 1 || document.querySelector("dialog.wc-sheet[open]")) return;
       const t = e.touches[0];
-      if (t.clientX > EDGE || e.target.closest(".v1-addon-host")) return;
+      if (t.clientX > EDGE) return;
+      const addon = e.target.closest(".v1-addon-host");
+      if (addon) {
+        // Not while one of its own cards (Invite, a sheet) is open over it.
+        if (!window.OrienV1?.back || addon.querySelector(".layer")) return;
+        const pane = [...addon.children].find((el) => getComputedStyle(el).position === "fixed") || addon;
+        sw = { screen: pane, back: { click: () => window.OrienV1?.back?.() }, x: t.clientX, y: t.clientY, t: Date.now(), dx: 0, going: false, past: false };
+        return;
+      }
       if (document.querySelector('[id$="-veil"]:not([hidden])') || document.documentElement.classList.contains("scanning")) return;
       const screen = document.querySelector("main > .screen:not([hidden])");
       const back = screen && screenBack(screen);
@@ -19745,6 +19754,8 @@
     if (!board.me) return signIn();
     const viewer = board.me.id;
     const current = () => board.me?.id === viewer && $("lock-veil").hidden;
+    // The screen under Crew: Back from the crew's chat returns there, with Crew over it.
+    const under = shownKey;
     feel("selection");
     OrienV1.openCrew({ viewer, invoke, current, signIn, link,
       openChat(group) {
@@ -19752,9 +19763,18 @@
         const id = Number(group && typeof group === "object" ? group.id : group);
         window.OrienV1?.closeCrew?.();
         if (!Number.isFinite(id)) return openInbox();
-        // Back from the chat lands in Messages, as a group opened there does.
-        openGroup(id, "inbox");
+        // Back from the chat goes back to Crew, where it was opened.
+        crewUnder = under;
+        openGroup(id, "crew");
       } });
+  }
+  let crewUnder = "home";
+  async function backToCrew() {
+    const under = crewUnder;
+    crewUnder = "home";
+    if (under === "home" || !trail.includes(under)) home();
+    else await trailRestore(under);
+    openCrew();
   }
   // An orien.network/c/ link in some words: {slug?, code?}. Phones only:
   // a computer keeps its links in the browser.
@@ -20309,7 +20329,7 @@
   // Leaving a conversation takes it off the trail first, so the screen it
   // goes back to never leads back into it (a chat opened from a
   // notification goes back to Messages, whose Back then goes Home).
-  $("ch-back").onclick = () => { if (!handset && wide.matches) return leaveMessages(); const at = trailAt("chat"); if (at > 0) trail.length = at; const wasRoom = chat.room || chat.ai || chat.grp; leaveRoom(); if (chat.fromNotice) { chat.fromNotice = false; chat.id = null; chat.direct = null; return home(); } chat.id = null; chat.direct = null; if (wasRoom && chat.from === "inbox") return openInbox(); chat.from === "listing" ? show("listing") : chat.from === "profile" ? show("seller") : chat.from === "contact" ? show("contact") : chat.from === "notices" ? (phone ? openNotices() : home()) : chat.from === "help" ? goBack("chat") : chat.from === "member" ? show("member") : openInbox(); };
+  $("ch-back").onclick = () => { if (!handset && wide.matches) return leaveMessages(); const at = trailAt("chat"); if (at > 0) trail.length = at; const wasRoom = chat.room || chat.ai || chat.grp; leaveRoom(); if (chat.fromNotice) { chat.fromNotice = false; chat.id = null; chat.direct = null; return home(); } chat.id = null; chat.direct = null; if (wasRoom && chat.from === "inbox") return openInbox(); chat.from === "listing" ? show("listing") : chat.from === "profile" ? show("seller") : chat.from === "contact" ? show("contact") : chat.from === "notices" ? (phone ? openNotices() : home()) : chat.from === "help" ? goBack("chat") : chat.from === "member" ? show("member") : chat.from === "crew" ? backToCrew() : openInbox(); };
   $("ch-who").onclick = () => { if (chat.grp) { if ($("gp-panel").hidden || grp.panel !== "members") grpMembers($("ch-who")); else $("gp-panel").hidden = true; return; } if (chat.conv && chat.conv.with) miniOpen({ id: chat.conv.with, name: chat.conv.with_name, picture: chat.conv.with_picture }, $("ch-who").querySelector(".avatar") || $("ch-who")); };
   $("ch-about").onclick = () => chat.conv && chat.conv.listing && openListing(chat.conv.listing, "chat");
   // Delete conversation: gone from your Messages (theirs stays); asks twice.

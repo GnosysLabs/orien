@@ -190,6 +190,11 @@ export function back() {
     if (veils.length) veils[veils.length - 1]?.click(); else crew.app.back();
     return true;
   }
+  if (nexus) {
+    const veils = nexus.host.querySelectorAll<HTMLButtonElement>('.layer .veil');
+    if (veils.length) veils[veils.length - 1]?.click(); else closeNexus();
+    return true;
+  }
   const portrait = document.querySelector<HTMLDialogElement>('dialog[data-pet-portrait][open]');
   if (portrait) { portrait.close(); return true; }
   if (!shop) return false;

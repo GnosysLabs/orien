@@ -31,6 +31,8 @@
 .phone-crew .crew .row.list { border-top: 1px solid var(--divider); }
 .phone-crew .crew .row.list.labels { border-top: 0; }
 .phone-crew .layer .note { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+/* The add-ons' centred empty state would leave a tall gap in the Invite sheet. */
+.phone-crew .layer .empty { display: block; min-height: 0; text-align: left; }
 
 /* One scroller for the whole page: the header's first row stays, everything
    else (its second row included) scrolls. */
