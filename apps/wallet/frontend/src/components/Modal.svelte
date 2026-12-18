@@ -28,6 +28,7 @@
     header?: Snippet; children: Snippet; footer?: Snippet; frame?: HTMLDivElement;
   } = $props();
   const { t } = display();
+  let layer = $state<HTMLDivElement>();
   let place = $state<{ top: number; left: number }>();
   // Took over from a dialog that just closed, or came back from leaving:
   // the backdrop is already there, so it must not fade in again.
@@ -65,7 +66,21 @@
       else if (!frame.contains(document.activeElement)) { event.preventDefault(); first?.focus(); }
     }
   }
+  // A page that is a container (container queries) or clips its content
+  // becomes the box a fixed layer fills, so the dialog would centre on that
+  // page instead of the whole window. Only then move it to the wallet's root;
+  // everywhere else it stays put so page styles still reach its content.
+  let moved = false;
+  function centre() {
+    if (!layer) return;
+    const box = layer.getBoundingClientRect();
+    if (Math.abs(box.left) > 1 || Math.abs(box.top) > 1 || Math.abs(box.width - innerWidth) > 1 || Math.abs(box.height - innerHeight) > 1) {
+      (layer.parentElement?.closest('.orien') ?? document.body).append(layer);
+      moved = true;
+    }
+  }
   onMount(() => {
+    centre();
     if (!popover && performance.now() - closedAt < HANDOFF) steady = true;
     const before = document.activeElement;
     document.addEventListener('keydown', keyboard, true);
@@ -80,11 +95,14 @@
       removeEventListener('resize', position);
       if (!popover) closedAt = performance.now();
       if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
+      if (moved) layer?.remove();
     };
   });
 </script>
 
-<div class="layer" class:popover class:steady class:leaving style:z-index={z} inert={leaving}>
+<!-- The wrapper stays where Svelte put it, so only the layer ever moves. -->
+<div class="mount">
+<div class="layer" bind:this={layer} class:popover class:steady class:leaving style:z-index={z} inert={leaving}>
   <button class="veil" class:clear={popover} tabindex="-1" aria-label={t('Close')} onclick={dismiss}></button>
   <div class="frame {size}" class:bare class:popover role="dialog" aria-modal="true" aria-label={label ?? title}
     aria-busy={busy} tabindex="-1" bind:this={frame}
@@ -106,7 +124,9 @@
   </div>
 </div>
 
+</div>
 <style>
+  .mount { display: contents; }
   .layer { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; }
   .layer.popover { display: block; padding: 0; }
   .veil { position: absolute; inset: 0; width: 100%; height: 100%; cursor: default;

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import Ray from '../../components/Ray.svelte';
+  import Toast from '../../components/Toast.svelte';
   import { display } from '../../preferences.svelte.ts';
   import { feed } from './feed.svelte.ts';
 
@@ -57,6 +58,7 @@
 </script>
 
 {#if f.earned}
+  <Toast>
   {#key f.earned.at}
     <div class="pop" role="status" aria-label={format('+{0} Rays', f.earned.rays)}>
       <div class="sparks" aria-hidden="true">
@@ -73,11 +75,12 @@
       </div>
     </div>
   {/key}
+  </Toast>
 {/if}
 
 <style>
-  .pop { position: absolute; left: 50%; top: 52px; z-index: 4; pointer-events: none;
-    transform: translateX(-50%); animation: away 3.4s ease-in forwards; }
+  /* Toast centres it on the window; the phone places it over the page. */
+  .pop { position: relative; pointer-events: none; animation: away 3.4s ease-in forwards; }
   .pill { position: relative; display: flex; align-items: center; gap: 9px; padding: 9px 18px 9px 12px; border-radius: 999px;
     overflow: hidden; white-space: nowrap; border: 1px solid #ffd36b66;
     background: linear-gradient(135deg, color-mix(in oklab, var(--rail) 88%, #ffbd50), var(--rail) 60%, color-mix(in oklab, var(--rail) 86%, #c7a6ff));
@@ -112,7 +115,7 @@
   }
   @keyframes away { 0%, 82% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 -18px; } }
 
-  :global(.phone) .pop { top: auto; bottom: 22px; }
+  :global(.phone) .pop { position: absolute; z-index: 4; left: 50%; bottom: 22px; transform: translateX(-50%); }
   @media (prefers-reduced-motion: reduce) {
     .sparks { display: none; }
     .pill, .sun, .pill::after { animation: none; }
