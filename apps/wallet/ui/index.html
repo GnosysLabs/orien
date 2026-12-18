@@ -5218,7 +5218,7 @@
   body.phone :is(#nt-list, #ib-list) { flex: 0 1 auto; min-height: 0; margin: 0; padding: 0;
     border: 1px solid var(--line); border-radius: 18px; background: var(--surface); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
   body.phone :is(#nt-list, #ib-list) .list { border: 0; border-radius: 0; background: none; overflow: visible; }
-  /* ---- Rays: points for social activity, paid in ORN on Sundays. ---- */
+  /* ---- Rays: points for social activity, spent in the Rays shop. ---- */
   /* Keep the sunlight warm. The surface, type and accent follow the wallet,
      including custom palettes whose light accent can be very bright. */
   :root { --rays-ink: var(--chip-icon); --rays-sunlight: #ffe29f; }
@@ -5237,7 +5237,7 @@
   body.windows .hd-end .rays-chip { position: absolute; right: 150px; }
   .rays-chip { -webkit-app-region: no-drag; display: inline-flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px 5px 7px; font-weight: 600; color: var(--ink); }
   .rays-chip:hover { background: var(--surface-hover); }
-  body:has(#lock-veil:not([hidden])) :is(#rays-veil, #rays-fx, #rays-canvas, #rays-toasts, #rays-pay) { visibility: hidden; }
+  body:has(#lock-veil:not([hidden])) :is(#rays-veil, #rays-fx, #rays-canvas, #rays-toasts) { visibility: hidden; }
   @media (max-width: 960px) {
     body:not(.phone) .status span:not(:empty) { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); background: var(--surface); color: var(--ink); border-radius: 12px; padding: 3px 8px; }
   }
@@ -5392,15 +5392,6 @@
   @keyframes rays-shine { from { background-position: 100% 0; } to { background-position: -150% 0; } }
   .rays-glint { animation: rays-glint 1.2s ease-out; }
   @keyframes rays-glint { 0%, 100% { filter: none; } 32% { filter: brightness(1.2); } }
-  #rays-pay { position: fixed; inset: 0; z-index: 940; display: flex; flex-direction: column; align-items: center; text-align: center; background: radial-gradient(120% 70% at 50% 62%, #3b3442 0%, #24232b 45%, #17181b 100%); overflow: hidden; color: #eceef2; }
-  #rays-pay[hidden] { display: none; }
-  #rays-pay svg.scene { position: absolute; inset: 0; width: 100%; height: 100%; }
-  #rays-pay .txt { position: absolute; top: 16%; left: 0; right: 0; padding: 0 24px; }
-  #rays-pay h2 { font: 500 15px Jost, sans-serif; letter-spacing: 0.18em; text-transform: uppercase; color: #9a9ca3; margin: 0 0 10px; }
-  #rays-pay .row { display: flex; align-items: baseline; justify-content: center; gap: 14px; font: 500 44px/1 Jost, sans-serif; font-variant-numeric: tabular-nums; }
-  #rays-pay .row small { font-size: 16px; color: #9a9ca3; }
-  #rays-pay p { color: #9a9ca3; margin: 14px 0 0; min-height: 1.5em; }
-  #rays-pay .btns { position: absolute; bottom: 40px; left: 0; right: 0; display: flex; gap: 10px; justify-content: center; }
   .rays-week { display: flex; gap: 12px; align-items: center; background: linear-gradient(135deg, var(--surface), var(--ground)); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin-top: 4px; }
   .rays-week svg { width: 76px; height: 76px; flex: none; overflow: visible; }
   .rays-week b { display: block; }
@@ -7566,7 +7557,7 @@
     <div class="sh-buttons"><button class="pill" id="sh-cancel">Cancel</button><button class="pill pearl" id="sh-go">Share</button></div>
   </div>
 </div></div>
-<!-- Rays: the activity sheet, toasts, sparkles and Sunday's payout scene. -->
+<!-- Rays: the activity sheet, toasts and sparkles. -->
 <div id="rays-veil" hidden><div id="rays-sheet" role="dialog" aria-modal="true" aria-labelledby="rays-title">
   <div class="rays-sheet-top"><svg class="rays-sun" id="rays-sheet-sun" viewBox="-20 -20 40 40" aria-hidden="true"><use class="rays" href="#rays-emblem"/></svg><div class="mw0"><div id="rays-title"><b id="rays-sheet-num" data-no-i18n>0</b> <span>Rays</span></div><div class="rays-sub" id="rays-sheet-sub"></div></div>
     <button class="pill pearl rays-shop-open" id="rays-shop-open">Shop</button>
@@ -7596,7 +7587,7 @@
           </dl></section>
         </div>
       </details>
-      <details class="rays-how" name="rays-guide" id="rays-limits"><summary>Limits &amp; payouts</summary>
+      <details class="rays-how" name="rays-guide" id="rays-limits"><summary>Limits</summary>
         <dl class="rays-terms">
           <div><dt>Daily limits</dt><dd>30 Rays</dd></div>
           <div><dt>Chat</dt><dd>5 Rays</dd></div>
@@ -7604,11 +7595,8 @@
           <div><dt>Your activity</dt><dd>3 posts · 10 replies</dd></div>
         </dl>
         <p>Each action counts once per person per post.</p>
-        <dl class="rays-terms">
-          <div><dt><span>Sunday</span> · 00:00 UTC</dt><dd>10 Rays = 1 ORN</dd></div>
-          <div><dt>Minimum</dt><dd>50 Rays</dd></div>
-        </dl>
         <p>Deleted activity doesn’t count.</p>
+        <p>New Rays are ready 3 days after you earn them.</p>
       </details>
     </div>
     <div class="rays-activity">
@@ -7619,27 +7607,6 @@
 </div></div>
 <div id="rays-fx" aria-hidden="true"></div>
 <canvas id="rays-canvas" aria-hidden="true"></canvas>
-<div id="rays-pay" hidden>
-  <svg class="scene" viewBox="0 0 400 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <g id="rays-sweep" opacity="0" transform="translate(200 470)"></g>
-    <g id="rays-riser" transform="translate(0 120)" opacity="0">
-      <path d="M120 470 A80 80 0 0 1 280 470 Z" fill="url(#rays-pg)"/>
-      <g id="rays-riser-rays" opacity="0">
-        <rect x="192" y="320" width="16" height="44" rx="8" fill="url(#rays-pg)"/>
-        <rect x="192" y="320" width="16" height="44" rx="8" fill="url(#rays-pg)" transform="rotate(-44 200 470)"/>
-        <rect x="192" y="320" width="16" height="44" rx="8" fill="url(#rays-pg)" transform="rotate(44 200 470)"/>
-      </g>
-    </g>
-    <rect x="-3000" y="470" width="6400" height="2000" fill="#17181b"/>
-    <line id="rays-horizon" x1="40" y1="470" x2="360" y2="470" stroke="url(#rays-pg)" stroke-width="3" stroke-linecap="round" stroke-dasharray="320" stroke-dashoffset="320"/>
-  </svg>
-  <div class="txt">
-    <h2>Your Rays week</h2>
-    <div class="row"><span id="rays-pay-rays" data-no-i18n>0</span><small>Rays</small><span>→</span><span id="rays-pay-orn" data-no-i18n>0.0</span><small>ORN</small></div>
-    <p id="rays-pay-line"></p>
-  </div>
-  <div class="btns" id="rays-pay-btns" hidden><button class="pill" id="rays-pay-share">Share my week</button><button class="pill pearl" id="rays-pay-done">Done</button></div>
-</div>
 <svg width="0" height="0" class="rays-defs" aria-hidden="true"><defs>
   <!-- The same tapered glint and ascending trail as the moving Ray. -->
   <g id="rays-emblem">
@@ -25204,7 +25171,7 @@
   invoke("board_me").then((me) => { board.me = me; if (me) { stepSwaps(); roomDot(); marketNews(); } }).catch(() => {});
 
   // ---- Rays: points for what you do in the Community and the group chat,
-  // paid in ORN every Sunday. Reduced motion keeps the amounts still.
+  // spent in the Rays shop. Reduced motion keeps the amounts still.
   const RY_SUN = $("rays-chip").querySelector("svg").innerHTML;
   const RY_RING = 116.3;
   const rySun = (id, ring) => `<svg class="rays-sun"${id ? ` id="${id}"` : ""} viewBox="-20 -20 40 40" aria-hidden="true">${ring ? `<circle class="rays-ring" r="18.5" fill="none" stroke="url(#rays-pg)" stroke-width="2" stroke-dasharray="${RY_RING}" stroke-dashoffset="${RY_RING}" transform="rotate(-90)"/>` : ""}${RY_SUN}</svg>`;
@@ -25212,7 +25179,6 @@
     s: null, shown: 0, today: 0, busy: Promise.resolve(), away: 0, boot: true, last: null,
     seen: new Set(JSON.parse(localStorage.getItem("rays-seen") || "[]")),
     fresh: !localStorage.getItem("rays-seen"),
-    paidSeen: new Set(JSON.parse(localStorage.getItem("rays-paid-seen") || "[]")),
     byPost: new Map(),
   };
   const ryCalm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -25426,10 +25392,10 @@
 
   // ---- What's on screen: the chip, the card, the sheet. ----
   const ryOwed = (s) => Math.round(((s.balance || 0) + (s.pending || 0)) * 100) / 100;
-  function ryAbout(s, owed) {
+  // Rays are spent in the shop only: show what's ready to spend.
+  function ryAbout(s) {
     if (!s.eligible) return "";
-    if (owed >= s.payout_min) return `about ${ryShort(Math.floor(owed) / s.rate)} ORN on Sunday`;
-    return `${ryShort(Math.max(0, s.payout_min - owed))} Rays to payout`;
+    return `${ryShort(Math.max(0, s.balance || 0))} ready to spend`;
   }
   function ryPaint() {
     const s = ry.s, on = !!(s && s.active);
@@ -25445,7 +25411,7 @@
         <div class="rays-msg" id="rays-msg" hidden></div><div class="rays-why" id="rays-why" hidden></div>`;
     }
     ryOdo($("rays-card-num"), ry.shown);
-    $("rays-card-sub").textContent = ryAbout(s, ry.shown);
+    $("rays-card-sub").textContent = ryAbout(s);
     const cap = s.daily_cap || 30, today = Math.min(cap, ry.today);
     $("rays-fill").style.width = `${today / cap * 100}%`;
     $("rays-today-n").textContent = `${ryShort(today)} / ${ryShort(cap)}`;
@@ -25476,7 +25442,7 @@
     if (!s) return;
     const owed = ryOwed(s);
     $("rays-sheet-num").textContent = ryShort(owed);
-    $("rays-sheet-sub").textContent = s.reason ? `To earn: ${s.reason}.` : ryAbout(s, owed);
+    $("rays-sheet-sub").textContent = s.reason ? `To earn: ${s.reason}.` : ryAbout(s);
     const rows = [];
     for (const p of s.payouts || []) rows.push({ at: p.at, html: `<div class="rays-row"><span class="rays-ico">${rySun()}</span><div class="rays-what"><span>${ryPayoutLabel(p)}</span><small>${RY_WHEN(p.at)}</small></div></div>` });
     for (const e of s.events || []) {
@@ -25728,62 +25694,6 @@
     };
   }
 
-  // ---- Sunday: the payout scene, once for each payout. ----
-  let ryPaying = null;
-  async function ryPayout(p) {
-    ryPaying = p;
-    ry.paidSeen.add(p.id); localStorage.setItem("rays-paid-seen", JSON.stringify([...ry.paidSeen].slice(-30)));
-    const pay = $("rays-pay"), C = ryCalm(), orn = Number(p.orn);
-    $("rays-pay-rays").textContent = ryShort(p.rays); $("rays-pay-orn").textContent = "0.0"; $("rays-pay-line").textContent = ""; $("rays-pay-btns").hidden = true;
-    const sweep = $("rays-sweep"); sweep.innerHTML = "";
-    const NS = "http://www.w3.org/2000/svg";
-    for (let i = 0; i < 18; i++) { const b = document.createElementNS(NS, "path"); b.setAttribute("d", "M0 0 L-40 -1500 L40 -1500 Z"); b.setAttribute("fill", "url(#rays-pg)"); b.setAttribute("opacity", ".10"); b.setAttribute("transform", `rotate(${i * 20})`); sweep.appendChild(b); }
-    // Tall windows show the whole scene; wide ones a band around the horizon.
-    const scene = pay.querySelector(".scene"), tall = innerWidth / innerHeight < 0.8;
-    scene.setAttribute("viewBox", tall ? "0 0 400 700" : "0 230 400 320");
-    scene.setAttribute("preserveAspectRatio", tall ? "xMidYMid slice" : "xMidYMid meet");
-    pay.hidden = false;
-    pay.animate([{ opacity: 0 }, { opacity: 1 }], { duration: C ? 150 : 500, fill: "forwards" });
-    $("rays-horizon").animate([{ strokeDashoffset: 320 }, { strokeDashoffset: 0 }], { duration: C ? 1 : 900, delay: C ? 0 : 300, easing: "cubic-bezier(.6,0,.2,1)", fill: "forwards" });
-    $("rays-riser").animate([{ transform: "translate(0,120px)", opacity: 0 }, { transform: "translate(0,0)", opacity: 1 }], { duration: C ? 1 : 1300, delay: C ? 0 : 900, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
-    $("rays-riser-rays").animate([{ opacity: 0 }, { opacity: 1 }], { duration: C ? 1 : 400, delay: C ? 0 : 1900, fill: "forwards" });
-    sweep.animate([{ opacity: 0 }, { opacity: 1 }], { duration: C ? 1 : 900, delay: C ? 0 : 2100, fill: "forwards" });
-    if (!C) {
-      sweep.animate([{ transform: "translate(200px,470px) rotate(0)" }, { transform: "translate(200px,470px) rotate(360deg)" }], { duration: 60000, iterations: Infinity });
-      [...sweep.children].forEach((b, i) => b.animate([{ fill: `hsl(${RY_HUES[i % 7]},90%,75%)` }, { fill: `hsl(${RY_HUES[(i + 3) % 7]},90%,75%)` }, { fill: `hsl(${RY_HUES[i % 7]},90%,75%)` }], { duration: 4000, iterations: Infinity }));
-      setTimeout(() => { ryMagic.burst(innerWidth / 2, innerHeight * 0.62, 2.2); ryMagic.confetti(innerWidth / 2, innerHeight * 0.62, 90, 1.2); }, 1500);
-      setTimeout(() => ryMagic.rain(110), 1700);
-    }
-    ryChime("receive");
-    await ryWait(2600);
-    const steps = C ? 1 : 30;
-    for (let i = 1; i <= steps; i++) { $("rays-pay-rays").textContent = ryShort(Math.round(p.rays * (1 - i / steps))); $("rays-pay-orn").textContent = (orn * i / steps).toFixed(1); await ryWait(40); }
-    $("rays-pay-orn").textContent = p.orn;
-    ryBump($("rays-pay-orn")); ryChime("big");
-    const q = ryPt($("rays-pay-orn")); ryMagic.burst(q.x, q.y, 1.6); setTimeout(() => ryMagic.burst(q.x - 90, q.y + 40, 1.3), 200); setTimeout(() => ryMagic.burst(q.x + 20, q.y - 50, 1.3), 380);
-    ryShine($("rays-pay-orn"));
-    $("rays-pay-line").textContent = p.status === "paid" ? `${p.orn} ORN is in your wallet` : `${p.orn} ORN is on its way to your wallet`;
-    $("rays-pay-btns").hidden = false;
-    if (!C) $("rays-pay-btns").animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 400 });
-  }
-  $("rays-pay-done").onclick = async () => {
-    const pay = $("rays-pay"), p = ryPaying;
-    const a = pay.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ryCalm() ? 150 : 450, fill: "forwards" });
-    await ryWait(460);
-    pay.hidden = true; a.cancel();
-    for (const anim of pay.querySelectorAll("*")) for (const x of anim.getAnimations()) x.cancel();
-    if (p) ryToast(ryPayoutLabel(p), 0, null);
-    ryPaying = null;
-  };
-  $("rays-pay-share").onclick = async () => {
-    const p = ryPaying;
-    if (!p) return;
-    $("rays-pay-share").disabled = true;
-    try { await mk("POST", "/room/messages", { body: `☀️ I earned ${p.orn} ORN in Rays this week` }); $("rays-pay-line").textContent = "Shared to the group chat"; }
-    catch (err) { $("rays-pay-line").textContent = String((err && err.message) || err); }
-    $("rays-pay-share").disabled = false;
-  };
-
   // ---- OrienBot's weekly card in the group chat. ----
   function ryWeekCard(w) {
     const top = w.top || [], cols = ["#a6ead6", "#f4b6d4", "#b8c7ff"];
@@ -25792,7 +25702,7 @@
       const a = (i * 120 - 90) * Math.PI / 180;
       h += `<g transform="translate(${(Math.cos(a) * 42).toFixed(1)} ${(Math.sin(a) * 42).toFixed(1)})"><circle r="12" fill="${cols[i]}" stroke="#2a2b31" stroke-width="2"/><text y="4.5" text-anchor="middle" font-size="12" font-weight="700" fill="#1b1c1f">${esc((t.name || "?").slice(0, 1).toUpperCase())}</text></g>`;
     });
-    return `<button class="rays-week" data-rays-week><svg viewBox="-60 -60 120 120" aria-hidden="true">${h}</svg><span><b>This week ${w.people} people earned ${esc(w.orn)} ORN in Rays.</b>${top.length ? `<small><span>Top:</span> <span data-no-i18n>${top.map((t) => esc(t.name)).join(", ")}</span></small>` : ""}</span></button>`;
+    return `<button class="rays-week" data-rays-week><svg viewBox="-60 -60 120 120" aria-hidden="true">${h}</svg><span><b>This week ${w.people} people earned ${esc(w.rays ?? 0)} Rays.</b>${top.length ? `<small><span>Top:</span> <span data-no-i18n>${top.map((t) => esc(t.name)).join(", ")}</span></small>` : ""}</span></button>`;
   }
   document.addEventListener("click", (e) => { if (e.target.closest("[data-rays-week]")) { e.stopPropagation(); if (ry.s && ry.s.active) ryOpen(true); } }, true);
 
@@ -25837,8 +25747,6 @@
       }
       ry.away = 0;
       ry.shown = target; ry.today = s.today; ryByPost(s); ryPaint();
-      const due = (s.payouts || []).find((p) => !ry.paidSeen.has(p.id) && Date.now() / 1000 - p.at < 8 * 86400);
-      if (due && !ryPaying && (!$("community").hidden || !$("chat").hidden)) ryPayout(due);
     }).catch(() => {});
     return ry.busy;
   }

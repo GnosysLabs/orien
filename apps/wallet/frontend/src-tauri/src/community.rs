@@ -182,9 +182,6 @@ pub enum Request {
         slot: String,
         item: Option<String>,
     },
-    CashOut {
-        rays: u32,
-    },
     Preference {},
     Translate {
         lang: String,
@@ -554,9 +551,6 @@ impl Request {
                     "me/shop/wear".into(),
                     json!({"slot":slot,"item":item}),
                 )
-            }
-            CashOut { rays } if (1..=100_000).contains(&rays) => {
-                ("POST", "me/rays/cashout".into(), json!({"rays":rays}))
             }
             SetTranslation { on } => ("POST", "translation".into(), json!({"on":on})),
             Upload { data } => {

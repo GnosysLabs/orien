@@ -1195,8 +1195,8 @@
       "रविवार को लगभग {0} ORN"
     ],
     [
-      "^([\\d.]+) Rays to payout$",
-      "भुगतान के लिए {0} Rays और चाहिए"
+      "^([\\d.]+) ready to spend$",
+      "{0} खर्च करने के लिए तैयार"
     ],
     [
       "^To earn: verify a wallet to earn Rays\\.$",
@@ -1227,8 +1227,8 @@
       "{0} ORN आपके वॉलेट की ओर आ रहे हैं"
     ],
     [
-      "^This week (\\d+) people earned ([\\d.]+) ORN in Rays\\.$",
-      "इस सप्ताह {0} लोगों ने Rays में {1} ORN कमाए।"
+      "^This week (\\d+) people earned ([\\d.]+) Rays\\.$",
+      "इस सप्ताह {0} लोगों ने {1} Rays कमाए।"
     ],
     [
       "^\\+(\\d+(?:\\.\\d+)?) for (.+)$",
@@ -3884,7 +3884,6 @@
   "Milestones": "उपलब्धियाँ",
   "New follower": "नया फ़ॉलोअर",
   "Reaction": "प्रतिक्रिया",
-  "Limits & payouts": "सीमाएँ और भुगतान",
   "Daily limits": "दैनिक सीमाएँ",
   "Per person": "प्रति व्यक्ति",
   "3 posts · 10 replies": "3 पोस्ट · 10 जवाब",
@@ -3900,10 +3899,6 @@
   "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "ग्रुप चैट में आपके संदेशों पर जवाब (0.5) और प्रतिक्रियाएँ (0.25) दिन में 5 Rays तक देती हैं।",
   "Earn Rays seven days in a row for a 5 Ray bonus.": "लगातार सात दिन Rays पाएँ और 5 Rays का बोनस पाएँ।",
   "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "दिन में अधिकतम 30 Rays। हर व्यक्ति एक पोस्ट पर एक बार गिना जाता है और आपको दिन में अधिकतम 3 Rays देता है।",
-  "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN। हर रविवार 00:00 UTC पर, 50 या अधिक होने पर Rays आपके लिंक किए गए वॉलेट में भेजी जाती हैं। उससे पहले हटाई गई किसी भी चीज़ की Rays नहीं गिनी जातीं।",
-  "Your Rays week": "आपका Rays सप्ताह",
-  "Share my week": "मेरा सप्ताह शेयर करें",
-  "Shared to the group chat": "ग्रुप चैट में शेयर किया गया",
   "You posted": "आपने पोस्ट किया",
   "You replied": "आपने जवाब दिया",
   "7-day streak": "7 दिन की लय",
@@ -3917,5 +3912,7 @@
   "reaction taken back": "प्रतिक्रिया वापस ली गई",
   "repost taken back": "रीपोस्ट वापस लिया गया",
   "unfollowed": "अनफ़ॉलो किया",
-  "account suspended": "खाता निलंबित"
+  "account suspended": "खाता निलंबित",
+  "Limits": "सीमाएँ",
+  "New Rays are ready 3 days after you earn them.": "नए Rays कमाने के 3 दिन बाद तैयार होते हैं।"
 }

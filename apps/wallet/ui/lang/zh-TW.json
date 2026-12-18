@@ -1195,8 +1195,8 @@
       "週日約 {0} ORN"
     ],
     [
-      "^([\\d.]+) Rays to payout$",
-      "還差 {0} Rays 即可領取"
+      "^([\\d.]+) ready to spend$",
+      "{0} 可在商店使用"
     ],
     [
       "^To earn: verify a wallet to earn Rays\\.$",
@@ -1227,8 +1227,8 @@
       "{0} ORN 正在送往你的錢包"
     ],
     [
-      "^This week (\\d+) people earned ([\\d.]+) ORN in Rays\\.$",
-      "本週有 {0} 人透過 Rays 獲得了 {1} ORN。"
+      "^This week (\\d+) people earned ([\\d.]+) Rays\\.$",
+      "本週有 {0} 人獲得了 {1} Rays。"
     ],
     [
       "^\\+(\\d+(?:\\.\\d+)?) for (.+)$",
@@ -3884,7 +3884,6 @@
   "Milestones": "里程碑",
   "New follower": "新追蹤者",
   "Reaction": "表情回應",
-  "Limits & payouts": "上限與發放",
   "Daily limits": "每日上限",
   "Per person": "每人",
   "3 posts · 10 replies": "3 則貼文 · 10 則回覆",
@@ -3900,10 +3899,6 @@
   "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "在群組聊天中，別人對你訊息的回覆（0.5）和回應（0.25）每天最多帶來 5 Rays。",
   "Earn Rays seven days in a row for a 5 Ray bonus.": "連續七天獲得 Rays，可得 5 Rays 獎勵。",
   "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "每天最多 30 Rays。每人每則貼文只計一次，每天最多給你 3 Rays。",
-  "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN。每週日 00:00 UTC，達到 50 或以上即支付到你綁定的錢包。在此之前刪除的內容所得 Rays 不計入。",
-  "Your Rays week": "你的 Rays 一週",
-  "Share my week": "分享我的一週",
-  "Shared to the group chat": "已分享到群組聊天",
   "You posted": "你發了貼文",
   "You replied": "你回覆了",
   "7-day streak": "連續 7 天",
@@ -3917,5 +3912,7 @@
   "reaction taken back": "回應已撤回",
   "repost taken back": "轉發已撤回",
   "unfollowed": "已取消追蹤",
-  "account suspended": "帳號已停用"
+  "account suspended": "帳號已停用",
+  "Limits": "上限",
+  "New Rays are ready 3 days after you earn them.": "新獲得的 Rays 需等 3 天才能使用。"
 }

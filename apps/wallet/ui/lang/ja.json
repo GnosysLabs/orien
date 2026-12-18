@@ -1195,8 +1195,8 @@
       "日曜に約{0} ORN"
     ],
     [
-      "^([\\d.]+) Rays to payout$",
-      "支払いまであと{0} Rays"
+      "^([\\d.]+) ready to spend$",
+      "{0} をショップで使えます"
     ],
     [
       "^To earn: verify a wallet to earn Rays\\.$",
@@ -1227,8 +1227,8 @@
       "{0} ORNがウォレットに向かっています"
     ],
     [
-      "^This week (\\d+) people earned ([\\d.]+) ORN in Rays\\.$",
-      "今週は{0}人がRaysで{1} ORNを獲得しました。"
+      "^This week (\\d+) people earned ([\\d.]+) Rays\\.$",
+      "今週は{0}人が{1} Raysを獲得しました。"
     ],
     [
       "^\\+(\\d+(?:\\.\\d+)?) for (.+)$",
@@ -3884,7 +3884,6 @@
   "Milestones": "達成ボーナス",
   "New follower": "新規フォロワー",
   "Reaction": "リアクション",
-  "Limits & payouts": "上限と支払い",
   "Daily limits": "1日の上限",
   "Per person": "1人あたり",
   "3 posts · 10 replies": "投稿3件・返信10件",
@@ -3900,10 +3899,6 @@
   "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "グループチャットでは、あなたのメッセージへの返信（0.5）とリアクション（0.25）で1日最大5 Raysもらえます。",
   "Earn Rays seven days in a row for a 5 Ray bonus.": "7日連続でRaysをもらうと5 Raysのボーナス。",
   "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "1日最大30 Rays。1人は1投稿につき1回だけ数えられ、1日にあなたに贈れるのは最大3 Raysです。",
-  "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN。毎週日曜 00:00 UTC に、50以上たまっていれば連携ウォレットに支払われます。それまでに削除されたものの分は数えられません。",
-  "Your Rays week": "あなたのRaysウィーク",
-  "Share my week": "今週をシェア",
-  "Shared to the group chat": "グループチャットでシェアしました",
   "You posted": "投稿しました",
   "You replied": "返信しました",
   "7-day streak": "7日連続",
@@ -3917,5 +3912,7 @@
   "reaction taken back": "リアクションが取り消されました",
   "repost taken back": "リポストが取り消されました",
   "unfollowed": "フォロー解除",
-  "account suspended": "アカウント停止"
+  "account suspended": "アカウント停止",
+  "Limits": "上限",
+  "New Rays are ready 3 days after you earn them.": "新しく獲得した Rays は 3 日後に使えるようになります。"
 }

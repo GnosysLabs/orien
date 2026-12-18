@@ -1195,8 +1195,8 @@
       "около {0} ORN в воскресенье"
     ],
     [
-      "^([\\d.]+) Rays to payout$",
-      "До выплаты ещё {0} Rays"
+      "^([\\d.]+) ready to spend$",
+      "{0} можно потратить"
     ],
     [
       "^To earn: verify a wallet to earn Rays\\.$",
@@ -1227,8 +1227,8 @@
       "{0} ORN уже в пути на ваш кошелёк"
     ],
     [
-      "^This week (\\d+) people earned ([\\d.]+) ORN in Rays\\.$",
-      "На этой неделе {0} человек заработали {1} ORN в Rays."
+      "^This week (\\d+) people earned ([\\d.]+) Rays\\.$",
+      "На этой неделе {0} человек заработали {1} Rays."
     ],
     [
       "^\\+(\\d+(?:\\.\\d+)?) for (.+)$",
@@ -3884,7 +3884,6 @@
   "Milestones": "Достижения",
   "New follower": "Новый подписчик",
   "Reaction": "Реакция",
-  "Limits & payouts": "Лимиты и выплаты",
   "Daily limits": "Лимиты в день",
   "Per person": "От человека",
   "3 posts · 10 replies": "3 публикации · 10 ответов",
@@ -3900,10 +3899,6 @@
   "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "В групповом чате ответы (0,5) и реакции (0,25) на ваши сообщения дают до 5 Rays в день.",
   "Earn Rays seven days in a row for a 5 Ray bonus.": "Получайте Rays семь дней подряд и получите бонус 5 Rays.",
   "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "До 30 Rays в день. Каждый человек засчитывается один раз на пост и дарит вам не более 3 Rays в день.",
-  "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN. Каждое воскресенье в 00:00 UTC Rays выплачиваются на ваш привязанный кошелёк, когда у вас 50 или больше. Rays за то, что удалено до этого, не засчитываются.",
-  "Your Rays week": "Ваша неделя Rays",
-  "Share my week": "Поделиться неделей",
-  "Shared to the group chat": "Опубликовано в групповом чате",
   "You posted": "Вы опубликовали пост",
   "You replied": "Вы ответили",
   "7-day streak": "Серия 7 дней",
@@ -3917,5 +3912,7 @@
   "reaction taken back": "реакция отменена",
   "repost taken back": "репост отменён",
   "unfollowed": "отписка",
-  "account suspended": "аккаунт заблокирован"
+  "account suspended": "аккаунт заблокирован",
+  "Limits": "Лимиты",
+  "New Rays are ready 3 days after you earn them.": "Новые Rays становятся доступны через 3 дня после получения."
 }

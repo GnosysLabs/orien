@@ -28,7 +28,7 @@ const OFFICIAL: Record<string, { name: string; official_note: string }> = {
   },
   'ba3fae1cf412288929f49018874c6c9559bf8eeaac8c1223acfc5cc8d026b8ad': {
     name: 'Orien Rays',
-    official_note: 'Rays rewards for Community and group chat activity are paid from this address every Sunday.',
+    official_note: 'The Rays shop’s wallet. ORN paid for shop items goes to this address, and refunds for items that can’t be given come from it.',
   },
   'c5020fd3c69c5c275bf47fccc5201518adeadee94697ed0f4f3ab9f60aa1343b': {
     name: 'Orien Red Envelope',

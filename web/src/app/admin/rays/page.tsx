@@ -10,11 +10,9 @@ type Rays = {
   wallet: string | null
   balance: string | null
   week: number
-  next_payout: number
+  week_ends: number
   pending: number
-  pending_orn: string
   earners: number
-  budget: string
   top: { name: string; rays: number }[]
   weeks: Week[]
   unpaid: Unpaid[]
@@ -23,10 +21,9 @@ type Rays = {
 const when = (seconds: number) => new Date(seconds * 1000).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' })
 const day = (seconds: number) => new Date(seconds * 1000).toLocaleDateString('en', { dateStyle: 'medium', timeZone: 'UTC' })
 
-/** Rays: this week so far, past weeks, payouts still on their way, and the wallet paying them. */
+/** Rays: this week so far, past weeks, old cash outs still on their way, and the Rays wallet. Rays are spent in the shop only. */
 export default function AdminRays() {
   const { data, error } = usePoll<Rays>('/rays', 30_000)
-  const short = data && data.balance !== null && Number(data.balance) < Math.min(Number(data.pending_orn), Number(data.budget))
 
   return (
     <div className="mx-auto flex max-w-[1000px] flex-col gap-5 pb-16 pt-10">
@@ -42,16 +39,12 @@ export default function AdminRays() {
         <section className="grid gap-4 rounded-2xl border border-line bg-surface p-5">
           <div className="grid gap-3 sm:grid-cols-4">
             <div><p className="text-sm text-muted">This week so far</p><b>{`${data.pending.toLocaleString('en')} Rays`}</b></div>
-            <div><p className="text-sm text-muted">Worth</p><b>{`${data.pending_orn} ORN`}</b></div>
             <div><p className="text-sm text-muted">People earning</p><b>{data.earners}</b></div>
-            <div><p className="text-sm text-muted">Next payout</p><b>{when(data.next_payout)}</b></div>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+            <div><p className="text-sm text-muted">Week ends</p><b>{when(data.week_ends)}</b></div>
             <div><p className="text-sm text-muted">Wallet holds</p><b>{data.balance === null ? '…' : `${data.balance} ORN`}</b></div>
-            <div><p className="text-sm text-muted">Weekly budget</p><b>{`${data.budget} ORN`}</b></div>
           </div>
+          <p className="text-sm text-muted">Rays are spent in the shop only. They no longer cash out to ORN.</p>
           {data.wallet ? <CopyText text={data.wallet} label="Orien Rays wallet" /> : <p className="text-sm text-stop">The Rays wallet isn’t set up on the server.</p>}
-          {short && <p className="text-sm text-warn">The wallet holds less than this week will pay out. Payouts past that wait until it is topped up.</p>}
           {data.top.length > 0 && (
             <div>
               <p className="text-sm text-muted">Top this week</p>
@@ -68,7 +61,7 @@ export default function AdminRays() {
           {data.weeks.map((w) => (
             <article key={w.week} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-surface p-4 text-sm">
               <span className="font-semibold text-ink">{`Week of ${day(w.starts)}`}</span>
-              <span className="text-muted">{`${w.rays.toLocaleString('en')} Rays · ${w.paid} ORN paid to ${w.people} people${w.scale < 1_000_000 ? ` · scaled to ${(w.scale / 10_000).toFixed(1)}%` : ''}`}</span>
+              <span className="text-muted">{`${w.rays.toLocaleString('en')} Rays · ${w.people} people${Number(w.paid) > 0 ? ` · ${w.paid} ORN paid` : ''}${w.scale < 1_000_000 ? ` · scaled to ${(w.scale / 10_000).toFixed(1)}%` : ''}`}</span>
             </article>
           ))}
         </section>
@@ -76,7 +69,7 @@ export default function AdminRays() {
 
       {data && data.unpaid.length > 0 && (
         <section className="grid gap-3">
-          <h2 className="font-semibold text-ink">Payouts on their way</h2>
+          <h2 className="font-semibold text-ink">Old cash outs on their way</h2>
           {data.unpaid.map((p) => (
             <article key={p.id} className="grid gap-2 rounded-2xl border border-line bg-surface p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">

@@ -27,8 +27,8 @@ const UNIT: u64 = 1_000_000_000;
 pub const REWARD: u64 = 10 * UNIT;
 /// How many rewards the campaign pays: 1,000 ORN.
 pub const CLAIMS: u64 = 100;
-/// The campaign has ended (2026-12): its wallet now pays Rays, which also
-/// pays any reward still owed here.
+/// The campaign has ended (2026-12): its wallet became the Rays wallet,
+/// which also pays any reward still owed here.
 pub const ENDED: bool = true;
 /// The youngest X account that counts.
 const X_AGE: u64 = 30 * 24 * 3600;
@@ -266,7 +266,7 @@ impl Store {
     /// X account not used. Gives the account, its wallet and its code.
     fn earn_ready(&self, id: i64, x: &str, post: &str) -> Result<(String, String, String)> {
         let handle = self.earn_handle(id)?;
-        ensure!(!ENDED, "this campaign has ended. Earn ORN with Rays in the Community instead");
+        ensure!(!ENDED, "this campaign has ended");
         ensure!(self.earn_claimed()? < CLAIMS, "all the rewards have been claimed. The campaign has ended");
         let taken = |sql: &str, value: &str| -> Result<bool> { Ok(self.db.query_row(sql, [value], |r| r.get(0))?) };
         ensure!(!taken("SELECT EXISTS(SELECT 1 FROM earn_claims WHERE account = ?1)", &handle)?, "you have already claimed your 10 ORN");

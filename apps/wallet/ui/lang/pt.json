@@ -1195,8 +1195,8 @@
       "cerca de {0} ORN no domingo"
     ],
     [
-      "^([\\d.]+) Rays to payout$",
-      "Faltam {0} Rays para o pagamento"
+      "^([\\d.]+) ready to spend$",
+      "{0} prontos para gastar"
     ],
     [
       "^To earn: verify a wallet to earn Rays\\.$",
@@ -1227,8 +1227,8 @@
       "{0} ORN estão a caminho da sua carteira"
     ],
     [
-      "^This week (\\d+) people earned ([\\d.]+) ORN in Rays\\.$",
-      "Esta semana {0} pessoas ganharam {1} ORN em Rays."
+      "^This week (\\d+) people earned ([\\d.]+) Rays\\.$",
+      "Esta semana {0} pessoas ganharam {1} Rays."
     ],
     [
       "^\\+(\\d+(?:\\.\\d+)?) for (.+)$",
@@ -3884,7 +3884,6 @@
   "Milestones": "Marcos",
   "New follower": "Novo seguidor",
   "Reaction": "Reação",
-  "Limits & payouts": "Limites e pagamentos",
   "Daily limits": "Limites diários",
   "Per person": "Por pessoa",
   "3 posts · 10 replies": "3 publicações · 10 respostas",
@@ -3900,10 +3899,6 @@
   "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "No chat em grupo, respostas (0,5) e reações (0,25) às suas mensagens rendem até 5 Rays por dia.",
   "Earn Rays seven days in a row for a 5 Ray bonus.": "Ganhe Rays sete dias seguidos para um bônus de 5 Rays.",
   "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "Até 30 Rays por dia. Cada pessoa conta uma vez por publicação e dá no máximo 3 Rays por dia a você.",
-  "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN. Todo domingo às 00:00 UTC, os Rays são pagos na sua carteira vinculada quando você tem 50 ou mais. Rays de algo apagado antes disso não contam.",
-  "Your Rays week": "Sua semana de Rays",
-  "Share my week": "Compartilhar minha semana",
-  "Shared to the group chat": "Compartilhado no chat em grupo",
   "You posted": "Você publicou",
   "You replied": "Você respondeu",
   "7-day streak": "Sequência de 7 dias",
@@ -3917,5 +3912,7 @@
   "reaction taken back": "reação desfeita",
   "repost taken back": "repost desfeito",
   "unfollowed": "deixou de seguir",
-  "account suspended": "conta suspensa"
+  "account suspended": "conta suspensa",
+  "Limits": "Limites",
+  "New Rays are ready 3 days after you earn them.": "Novos Rays ficam disponíveis 3 dias depois de ganhos."
 }

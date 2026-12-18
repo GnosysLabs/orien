@@ -141,7 +141,7 @@
   {:else if dialog.kind === 'gif'}
     <Gifs draft={dialog.draft}/>
   {:else if dialog.kind === 'rays' && f.rays}
-    <Rays rays={f.rays} {dismiss} cash={dialog.cash}/>
+    <Rays rays={f.rays} {dismiss}/>
   {:else if dialog.kind === 'card'}
     <div class="closer">{@render dismiss()}</div>
     <div class="minicard">

@@ -60,6 +60,7 @@ export function sampleCommunity(
     { id: 2, item: 'sign-pisces', rays: 0, at: now - 30 * 3600, from: { name: 'mira' } },
     { id: 1, item: 'name-mint', rays: 60, at: now - 52 * 3600 },
   ];
+  // A cash out from before they ended, still in the history.
   const cashed: { id: number; at: number; rays: number; orn: string; status: string }[] = [{ id: 1, at: now - 6 * 86400, rays: 60, orn: '6', status: 'paid' }];
   const following = new Set<number>(mode === 'guest' ? [] : [2]);
   const blocked = new Set<number>();
@@ -224,17 +225,9 @@ export function sampleCommunity(
         if (r.item && !owned.has(r.item)) throw 'refused';
         put(r.slot, r.item);
         return shop();
-      case 'cash_out':
-        if (r.rays < 50 || r.rays > ready) throw 'refused';
-        ready -= r.rays;
-        cashed.unshift({ id: cashed.length + 1, at: Math.floor(Date.now() / 1000), rays: r.rays, orn: String(r.rays / 10), status: 'paying' });
-        return result({ kind: 'rays' });
       case 'rays': return {
-        active:mode==='verified',eligible:mode==='verified',balance:ready,pending:earned,today:earned,daily_cap:30,rate:10,payout_min:50,estimate:'0',
+        active:mode==='verified',eligible:mode==='verified',balance:ready,pending:earned,today:earned,daily_cap:30,
         settles:now+40*3600,hold_days:3,spendable:ready,shop:bought,
-        cash_out:{min:50,most:cashed[0]!.at > now - 86400 ? 0 : Math.min(250 - cashed.filter(c => c.at > now - 7*86400).reduce((s,c) => s + c.rays, 0), Math.floor(ready)),
-          settled:ready,week_max:250,week_used:cashed.filter(c => c.at > now - 7*86400).reduce((s,c) => s + c.rays, 0),
-          next:cashed[0]!.at > now - 86400 ? cashed[0]!.at + 86400 : null,budget_left:'812',reopens:null,wallet:'7f3a9c21e04b5d6f8a1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f5a6b7'},
         streak:[true,true,true,true,false,false,false],
         payouts:cashed,
         events:[

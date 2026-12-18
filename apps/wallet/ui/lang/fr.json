@@ -1195,8 +1195,8 @@
       "environ {0} ORN dimanche"
     ],
     [
-      "^([\\d.]+) Rays to payout$",
-      "Encore {0} Rays avant le versement"
+      "^([\\d.]+) ready to spend$",
+      "{0} à dépenser"
     ],
     [
       "^To earn: verify a wallet to earn Rays\\.$",
@@ -1227,8 +1227,8 @@
       "{0} ORN sont en route vers votre portefeuille"
     ],
     [
-      "^This week (\\d+) people earned ([\\d.]+) ORN in Rays\\.$",
-      "Cette semaine, {0} personnes ont gagné {1} ORN en Rays."
+      "^This week (\\d+) people earned ([\\d.]+) Rays\\.$",
+      "Cette semaine, {0} personnes ont gagné {1} Rays."
     ],
     [
       "^\\+(\\d+(?:\\.\\d+)?) for (.+)$",
@@ -3884,7 +3884,6 @@
   "Milestones": "Étapes",
   "New follower": "Nouvel abonné",
   "Reaction": "Réaction",
-  "Limits & payouts": "Limites et versements",
   "Daily limits": "Limites par jour",
   "Per person": "Par personne",
   "3 posts · 10 replies": "3 publications · 10 réponses",
@@ -3900,10 +3899,6 @@
   "In the group chat, replies (0.5) and reactions (0.25) to your messages earn up to 5 Rays a day.": "Dans le chat de groupe, les réponses (0,5) et réactions (0,25) à vos messages rapportent jusqu'à 5 Rays par jour.",
   "Earn Rays seven days in a row for a 5 Ray bonus.": "Gagnez des Rays sept jours de suite pour un bonus de 5 Rays.",
   "Up to 30 Rays a day. Each person counts once per post and gives you at most 3 Rays a day.": "Jusqu'à 30 Rays par jour. Chaque personne compte une fois par publication et vous donne au plus 3 Rays par jour.",
-  "10 Rays = 1 ORN. Every Sunday at 00:00 UTC, Rays are paid to your linked wallet once you have 50 or more. Rays for anything deleted before then don't count.": "10 Rays = 1 ORN. Chaque dimanche à 00:00 UTC, les Rays sont versés sur votre portefeuille lié dès que vous en avez 50 ou plus. Les Rays de tout ce qui est supprimé avant ne comptent pas.",
-  "Your Rays week": "Votre semaine de Rays",
-  "Share my week": "Partager ma semaine",
-  "Shared to the group chat": "Partagé dans le chat de groupe",
   "You posted": "Vous avez publié",
   "You replied": "Vous avez répondu",
   "7-day streak": "Série de 7 jours",
@@ -3917,5 +3912,7 @@
   "reaction taken back": "réaction retirée",
   "repost taken back": "repartage retiré",
   "unfollowed": "ne suit plus",
-  "account suspended": "compte suspendu"
+  "account suspended": "compte suspendu",
+  "Limits": "Limites",
+  "New Rays are ready 3 days after you earn them.": "Les nouveaux Rays sont disponibles 3 jours après les avoir gagnés."
 }

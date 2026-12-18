@@ -130,7 +130,7 @@
   {:else if error}
     <p class="alert" role="alert">{tr(error)}</p>
   {:else if payment && wallet}
-    <p class="fine">{t('Orien Rays is the wallet that pays Rays cash outs. This payment can’t be reversed, but if an item can’t be given, its ORN comes back.')}</p>
+    <p class="fine">{t('Orien Rays is the Rays shop’s wallet. This payment can’t be reversed, but if an item can’t be given, its ORN comes back.')}</p>
   {:else}
     <p class="status" role="status">{t('Loading…')}</p>
   {/if}
