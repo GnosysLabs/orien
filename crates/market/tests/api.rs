@@ -2679,3 +2679,53 @@ async fn orien_announcements_are_posted_by_announcers_and_read_by_everyone() {
     assert_eq!(market.ask("DELETE", &path, Some(&orien), None).await.0, StatusCode::NOT_FOUND);
     assert_eq!(market.ask("GET", "/api/market/announcements/summary", Some(&maya), None).await.1["unread"], 1);
 }
+
+#[tokio::test]
+async fn orien_announcements_are_translated_once_per_language_and_again_after_an_edit() {
+    use orien_market::translate::Translator;
+    let app = App::new(Store::in_memory().unwrap(), folder(), "https://orien.network", true, Mailer::log_only(), Screener::off(), Arc::new(Fake::default()), MARKET)
+        .unwrap()
+        .with_translator(Translator::ForTests);
+    let market = Market { app: Arc::new(app) };
+    let orien = sign_in_for_tests(&market.app, "cyph3r");
+    let news = market.ask("POST", "/api/market/announcements", Some(&orien), Some(json!({ "body": "Mainnet launches on Friday." }))).await.1["id"].as_i64().unwrap();
+    let same = market.ask("POST", "/api/market/announcements", Some(&orien), Some(json!({ "body": "same words" }))).await.1["id"].as_i64().unwrap();
+    let gone = market.ask("POST", "/api/market/announcements", Some(&orien), Some(json!({ "body": "deleted soon" }))).await.1["id"].as_i64().unwrap();
+    assert_eq!(market.ask("DELETE", &format!("/api/market/announcements/{gone}"), Some(&orien), None).await.0, StatusCode::OK);
+
+    // Anyone reads the channel, signed in or not, so anyone may ask.
+    let ask = json!({ "lang": "zh", "ids": [news, same, gone, 999_999] });
+    let (status, answer) = market.ask("POST", "/api/market/announcements/translate", None, Some(ask.clone())).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert_eq!(answer["lang"], "zh");
+    let t = &answer["translations"];
+    assert_eq!(t[news.to_string()], "[zh] Mainnet launches on Friday.");
+    assert!(t[same.to_string()].is_null() && t.get(same.to_string()).is_some());
+    assert!(t.get(gone.to_string()).is_none() && t.get("999999").is_none());
+
+    // Kept: asked again, nothing goes to the translator.
+    let spent = store_for_tests(&market.app, |store| store.translation_today().unwrap()).1;
+    assert_eq!(spent, 2);
+    let (_, answer) = market.ask("POST", "/api/market/announcements/translate", None, Some(ask.clone())).await;
+    assert_eq!(answer["translations"][news.to_string()], "[zh] Mainnet launches on Friday.");
+    assert_eq!(store_for_tests(&market.app, |store| store.translation_today().unwrap()).1, spent, "nothing translated twice");
+    let (_, answer) = market.ask("POST", "/api/market/announcements/translate", None, Some(json!({ "lang": "ja", "ids": [news] }))).await;
+    assert_eq!(answer["translations"][news.to_string()], "[ja] Mainnet launches on Friday.");
+
+    // An edit drops the kept translations: the new words are translated.
+    let path = format!("/api/market/announcements/{news}");
+    assert_eq!(market.ask("PUT", &path, Some(&orien), Some(json!({ "body": "Mainnet launches on Saturday." }))).await.0, StatusCode::OK);
+    let (_, answer) = market.ask("POST", "/api/market/announcements/translate", None, Some(ask)).await;
+    assert_eq!(answer["translations"][news.to_string()], "[zh] Mainnet launches on Saturday.");
+    let (_, answer) = market.ask("POST", "/api/market/announcements/translate", None, Some(json!({ "lang": "ja", "ids": [news] }))).await;
+    assert_eq!(answer["translations"][news.to_string()], "[ja] Mainnet launches on Saturday.");
+
+    // A delete takes its translations with it; unknown languages are refused.
+    assert_eq!(market.ask("DELETE", &path, Some(&orien), None).await.0, StatusCode::OK);
+    let (_, answer) = market.ask("POST", "/api/market/announcements/translate", None, Some(json!({ "lang": "ja", "ids": [news] }))).await;
+    assert!(answer["translations"].get(news.to_string()).is_none());
+    let (status, _) = market.ask("POST", "/api/market/announcements/translate", None, Some(json!({ "lang": "xx", "ids": [same] }))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    // The edit and delete routes are untouched by the new one.
+    assert_eq!(market.ask("PUT", "/api/market/announcements/translate", Some(&orien), Some(json!({ "body": "x" }))).await.0, StatusCode::METHOD_NOT_ALLOWED);
+}
