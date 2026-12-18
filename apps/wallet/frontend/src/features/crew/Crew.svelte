@@ -24,7 +24,7 @@
   import StakeChecks from './StakeChecks.svelte';
   import Emblem from './Emblem.svelte';
   import Invite from './Invite.svelte';
-  import { crewColours, goalText, popularGlyphs, inviteCode, until } from './crew.ts';
+  import { crewColours, goalText, popularGlyphs, inviteCode, until, shareLimit, validatorLabel } from './crew.ts';
   import { glyphNames } from './glyphs.ts';
   import { glyphLabel, glyphMatches } from './glyph-text.ts';
   import type { Label } from '../../labels.ts';
@@ -280,7 +280,7 @@
               <div class="what">
                 <b>{t(goalText[g.goal][0])}</b>
                 <small>{g.goal === 'stake_spread'
-                  ? format(goalText.stake_spread[1], g.target === 2 ? '60% / 40%' : '40% / 30% / 30%')
+                  ? format(goalText.stake_spread[1], shareLimit(g.target))
                   : t(goalText[g.goal][1])}</small>
                 {#if g.goal === 'together'}<small>{format('{0} members × 25 hours', crew.members)}</small>
                 {:else if g.goal === 'stake_more'}
@@ -300,7 +300,10 @@
                   {:else if g.goal === 'stake_hold' && short}{format('{0} more needed', format('{0} ORN', g.target - g.done))}
                   {:else if g.goal === 'stake_spread' && (g.open ?? 0) < 2}{t('Waiting for a week with at least 2 validators.')}
                   {:else if short}{format('{0} of {1} validators', g.done, g.target)}
-                  {:else if g.goal === 'stake_spread' && !g.balanced}<span class="attention">{t('One validator is above the limit.')}</span>
+                  {:else if g.goal === 'stake_spread' && !g.balanced}
+                    <span class="attention">{g.validator_stakes?.[0]
+                      ? format('Over the limit · {0}', validatorLabel(g.validator_stakes[0], g.validator_stakes))
+                      : t('One validator is above the limit.')}</span>
                   {:else}{t('On track')}<small>{t('Stake confirmed at reset')}</small>{/if}
                 </b>
               {:else}

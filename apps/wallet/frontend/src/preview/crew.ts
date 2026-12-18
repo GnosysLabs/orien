@@ -18,7 +18,11 @@ export function sampleCrews(me: Person, people: Person[], now: number) {
     { goal: 'clock', done: 10, target: 24, day: day * 86400, best: 18, slots: Array.from({length:24}, (_,i) => i >= 12 ? 'future' : i === 3 || i === 6 ? 'missed' : 'covered'), met: null, rays: 20 },
     { goal: 'full_house', done: 7, target: 8, confirmed: 5, met: null, rays: 30 },
     { goal: 'stake_hold', holders: 4, done: 3860, target: 4500, met: null, rays: 60 },
-    { goal: 'stake_spread', done: 2, target: 2, split: [70, 30], balanced: false, open: 2, met: null, rays: 60 },
+    { goal: 'stake_spread', done: 2, target: 2, split: [70, 30], balanced: false, open: 2, met: null, rays: 60,
+      validator_stakes: [
+        { address: 'a'.repeat(64), name: 'North Star', held: '2702', current: '3762' },
+        { address: 'b'.repeat(64), name: 'Aurora', held: '1158', current: '1158', extra_orn: 723 },
+      ] },
     { goal: 'stake_more', previous: 8, confirmed: 4, done: 6, target: 7, bonus: { goal: 'stake_more', done: 2, target: 3, previous: 3, met: null, rays: 150 }, met: null, rays: 60 },
   ];
   const face = (p: Person) => ({ id: p.id, name: p.name, picture: p.picture, look: p.look });
