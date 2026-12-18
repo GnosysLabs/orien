@@ -398,7 +398,7 @@
             {@const last = trackers[recent.at(-1)!][0]}
             <div class="added">
               <Check size={16}/>
-              <p role="status"><b>{last}</b> added<span class="where"> to your board</span>{#if recent.length > 1}<small>{recent.length} added so far</small>{/if}</p>
+              <p role="status"><b>{last}</b> added <span class="where">to your board</span>{#if recent.length > 1}<small>{recent.length} added so far</small>{/if}</p>
               <button class="action" aria-label={'Undo adding ' + last} onclick={undo}><Undo size={14}/>Undo</button>
               <button class="action primary" onclick={home}>View board</button>
             </div>
