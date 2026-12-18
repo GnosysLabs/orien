@@ -12,15 +12,20 @@
   let crew = $state<CrewInvite | null>(null);
   let gone = $state(false);
   let mine = $state<string | null>(null);
+  // Accept waits until we know which crew the viewer is in, so it never
+  // shows and then turns into "In a crew".
+  let checked = $state(false);
   let busy = $state(false);
   let problem = $state('');
   const viewer = $derived(f.you?.id ?? null);
   const yours = $derived(!!crew && viewer !== null && crew.inviter.id === viewer);
   const member = $derived(!!crew && mine === crew.slug);
+  // An account is in one crew at a time: someone already in another can't accept.
+  const elsewhere = $derived(!!crew && mine !== null && mine !== crew.slug);
 
   onMount(() => {
     f.client.request(viewer, { kind: 'crew_invite', code }).then(found => crew = found).catch(() => gone = true);
-    if (viewer !== null) f.client.request(viewer, { kind: 'crew' }).then(page => mine = page.crew?.slug ?? null).catch(() => {});
+    if (viewer !== null) f.client.request(viewer, { kind: 'crew' }).then(page => mine = page.crew?.slug ?? null).catch(() => {}).finally(() => checked = true);
   });
 
   async function accept() {
@@ -42,8 +47,12 @@
     </div>
     {#if member}
       <span class="done"><Check size={14}/>{t('You’re in this crew')}</span>
-    {:else if !yours && viewer !== null}
-      <button class="accept" disabled={busy || crew.full} onclick={accept}>{crew.full ? t('Full') : t('Accept')}</button>
+    {:else if !yours && viewer !== null && checked}
+      {#if elsewhere}
+        <button class="accept taken" aria-disabled="true" title={t('You’re already in a crew. Leave it first.')}>{t('In a crew')}</button>
+      {:else}
+        <button class="accept" disabled={busy || crew.full} onclick={accept}>{crew.full ? t('Full') : t('Accept')}</button>
+      {/if}
     {/if}
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
   </div>
@@ -58,7 +67,8 @@
   .words b { display: block; font-size: 15px; font-weight: 650; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   small { display: block; font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .done { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: #8fe0b0; }
-  .accept { padding: 8px 16px; border-radius: 9px; background: var(--ink); color: #0b0b0f; font-weight: 600; font-size: 13px; }
+  .accept { padding: 8px 16px; border-radius: 9px; background: var(--ink); color: #0b0b0f; font-weight: 600; font-size: 13px; white-space: nowrap; }
   .accept:disabled { opacity: .5; }
+  .accept.taken { background: rgba(255, 255, 255, .08); color: var(--dim); cursor: default; }
   .problem { flex-basis: 100%; margin: 0; font-size: 12px; color: #f3a0a0; }
 </style>
