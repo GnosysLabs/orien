@@ -2889,6 +2889,58 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "Mislukte verbindingen in {0} van {1} minerrapporten dit uur"
+    ],
+    [
+      "^Spotlight · (\\d+) min left$",
+      "Spotlight · nog {0} min"
+    ],
+    [
+      "^Spotlight · (\\d+) h (\\d+) min left$",
+      "Spotlight · nog {0} u {1} min"
+    ],
+    [
+      "^Spotlight · (\\d+) h left$",
+      "Spotlight · nog {0} uur"
+    ],
+    [
+      "^(\\d+) h$",
+      "{0} uur"
+    ],
+    [
+      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
+      "Het staat voor iedereen bovenaan bij Mensen. {0} tegelijk in heel Orien."
+    ],
+    [
+      "^(\\d+) of (\\d+) spots open$",
+      "{0} van {1} plekken vrij"
+    ],
+    [
+      "^All (\\d+) spots are taken\\. One opens in (\\d+) min\\.$",
+      "Alle {0} plekken zijn bezet. Over {1} min komt er een vrij."
+    ],
+    [
+      "^All (\\d+) spotlights are taken right now\\.$",
+      "Alle {0} spotlightplekken zijn nu bezet."
+    ],
+    [
+      "^Your post is in the spotlight for (\\d+) more min\\.$",
+      "Je bericht staat nog {0} min in de spotlight."
+    ],
+    [
+      "^Spotlight for (\\d+) Rays$",
+      "In de spotlight voor {0} Rays"
+    ],
+    [
+      "^You need ([\\d.,]+) more Rays$",
+      "Je komt {0} Rays tekort"
+    ],
+    [
+      "^You need ([\\d.,]+) more settled Rays for this\\.$",
+      "Je komt hiervoor {0} beschikbare Rays tekort."
+    ],
+    [
+      "^You can't shop right now: (.+)\\.$",
+      "Je kunt nu niet winkelen: {0}."
     ]
   ],
   "_guides": {
@@ -3963,5 +4015,20 @@
   "unfollowed": "ontvolgd",
   "account suspended": "account geschorst",
   "Limits": "Limieten",
-  "New Rays are ready 3 days after you earn them.": "Nieuwe Rays zijn 3 dagen nadat je ze verdient beschikbaar."
+  "New Rays are ready 3 days after you earn them.": "Nieuwe Rays zijn 3 dagen nadat je ze verdient beschikbaar.",
+  "Spotlight": "Spotlight",
+  "Spotlight this post": "Dit bericht in de spotlight zetten",
+  "Price": "Prijs",
+  "Free for you": "Gratis voor jou",
+  "Spotlight for free": "Gratis in de spotlight",
+  "Your post is in the spotlight.": "Je bericht staat in de spotlight.",
+  "How long": "Duur",
+  "Only your own posts can be in the spotlight.": "Alleen je eigen berichten kunnen in de spotlight.",
+  "That post isn't up any more.": "Dat bericht staat er niet meer.",
+  "Replies and reposts can't be in the spotlight.": "Reacties en reposts kunnen niet in de spotlight.",
+  "You already have a post in the spotlight.": "Je hebt al een bericht in de spotlight.",
+  "Pick 1 to 3 hours.": "Kies 1 tot 3 uur.",
+  "You can't shop right now: verify a wallet to earn Rays.": "Je kunt nu niet winkelen: koppel een wallet om Rays te krijgen.",
+  "You can't shop right now: this account can't earn Rays right now.": "Je kunt nu niet winkelen: dit account kan nu geen Rays krijgen.",
+  "You can't shop right now: OrienBot doesn't take part.": "Je kunt nu niet winkelen: OrienBot doet niet mee."
 }

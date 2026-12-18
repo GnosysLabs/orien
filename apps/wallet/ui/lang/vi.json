@@ -2889,6 +2889,58 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "Kết nối thất bại trong {0} trên {1} báo cáo của thợ đào giờ này"
+    ],
+    [
+      "^Spotlight · (\\d+) min left$",
+      "Nổi bật · còn {0} phút"
+    ],
+    [
+      "^Spotlight · (\\d+) h (\\d+) min left$",
+      "Nổi bật · còn {0} giờ {1} phút"
+    ],
+    [
+      "^Spotlight · (\\d+) h left$",
+      "Nổi bật · còn {0} giờ"
+    ],
+    [
+      "^(\\d+) h$",
+      "{0} giờ"
+    ],
+    [
+      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
+      "Bài viết nằm trên cùng mục Mọi người với tất cả mọi người. Tối đa {0} bài cùng lúc trên toàn Orien."
+    ],
+    [
+      "^(\\d+) of (\\d+) spots open$",
+      "Còn trống {0}/{1} chỗ"
+    ],
+    [
+      "^All (\\d+) spots are taken\\. One opens in (\\d+) min\\.$",
+      "Cả {0} chỗ đều đã kín. Một chỗ sẽ trống sau {1} phút."
+    ],
+    [
+      "^All (\\d+) spotlights are taken right now\\.$",
+      "Hiện cả {0} chỗ nổi bật đều đã kín."
+    ],
+    [
+      "^Your post is in the spotlight for (\\d+) more min\\.$",
+      "Bài viết của bạn còn nổi bật thêm {0} phút."
+    ],
+    [
+      "^Spotlight for (\\d+) Rays$",
+      "Nổi bật với {0} Rays"
+    ],
+    [
+      "^You need ([\\d.,]+) more Rays$",
+      "Bạn cần thêm {0} Rays"
+    ],
+    [
+      "^You need ([\\d.,]+) more settled Rays for this\\.$",
+      "Bạn cần thêm {0} Rays khả dụng cho việc này."
+    ],
+    [
+      "^You can't shop right now: (.+)\\.$",
+      "Bạn hiện không thể mua sắm: {0}."
     ]
   ],
   "_guides": {
@@ -3963,5 +4015,20 @@
   "unfollowed": "đã bỏ theo dõi",
   "account suspended": "tài khoản bị tạm khóa",
   "Limits": "Giới hạn",
-  "New Rays are ready 3 days after you earn them.": "Rays mới sẽ sẵn sàng 3 ngày sau khi bạn nhận."
+  "New Rays are ready 3 days after you earn them.": "Rays mới sẽ sẵn sàng 3 ngày sau khi bạn nhận.",
+  "Spotlight": "Nổi bật",
+  "Spotlight this post": "Đưa bài viết này lên nổi bật",
+  "Price": "Giá",
+  "Free for you": "Miễn phí cho bạn",
+  "Spotlight for free": "Đưa lên nổi bật miễn phí",
+  "Your post is in the spotlight.": "Bài viết của bạn đang được nổi bật.",
+  "How long": "Thời lượng",
+  "Only your own posts can be in the spotlight.": "Chỉ bài viết của chính bạn mới được đưa lên nổi bật.",
+  "That post isn't up any more.": "Bài viết đó không còn nữa.",
+  "Replies and reposts can't be in the spotlight.": "Không thể đưa câu trả lời và bài đăng lại lên nổi bật.",
+  "You already have a post in the spotlight.": "Bạn đã có một bài viết đang nổi bật.",
+  "Pick 1 to 3 hours.": "Hãy chọn từ 1 đến 3 giờ.",
+  "You can't shop right now: verify a wallet to earn Rays.": "Bạn hiện không thể mua sắm: liên kết một ví để nhận Rays.",
+  "You can't shop right now: this account can't earn Rays right now.": "Bạn hiện không thể mua sắm: tài khoản này hiện không thể nhận Rays.",
+  "You can't shop right now: OrienBot doesn't take part.": "Bạn hiện không thể mua sắm: OrienBot không tham gia."
 }

@@ -13,6 +13,7 @@
   import QuoteIcon from '@lucide/svelte/icons/quote';
   import { repostAnchor } from './repostAnchor.ts';
   import Tip from './Tip.svelte';
+  import Spotlight from './Spotlight.svelte';
   import { display } from '../../preferences.svelte.ts';
   import { problem, shareText, type Post } from '../../services/community.ts';
   import { feed, type Dialog } from './feed.svelte.ts';
@@ -29,7 +30,7 @@
   const f = feed();
   const title = $derived({
     photo:t('Photos'), emoji:t('React'), gif:t('Add a GIF'), delete:t('Delete'), tip:t('Tip'), share:t('Share'),
-    repost:t('Repost'), moderate:t('More'), rays:'Rays', blocked:t('Manage blocks'),
+    repost:t('Repost'), moderate:t('More'), rays:'Rays', blocked:t('Manage blocks'), spotlight:t('Spotlight this post'),
     join:t(f.you ? 'Link a wallet' : 'Sign in'), card:t('Community'),
     list:dialog.kind === 'list' && dialog.which === 'following' ? t('Following') : t('Followers'),
   }[dialog.kind]);
@@ -61,6 +62,7 @@
     if (p.parent) { await f.thread(p.parent); return; }
     for (const v of [...f.history,f.view]) {
       v.posts = v.posts.filter(row => row.id !== p.id);
+      v.spotlight = v.spotlight?.filter(row => row.id !== p.id);
       for (const row of v.posts) if (row.quote && !row.quote.gone && row.quote.id === p.id) row.quote = {gone:true};
     }
     if (f.view.id) { f.dialog = undefined; if (!f.back()) f.home(); }
@@ -125,6 +127,8 @@
 
 {#if dialog.kind === 'tip'}
   <Tip {dialog}/>
+{:else if dialog.kind === 'spotlight'}
+  <Spotlight post={dialog.post}/>
 {:else}
 <Modal z={6} {title} {subtitle} {close} busy={pending} {popover} anchor={repostAnchor.rect} bare={lightbox || rewards || card}
   size={lightbox ? 'fit' : card ? 'sm' : 'md'}

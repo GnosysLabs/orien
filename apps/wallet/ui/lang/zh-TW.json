@@ -2889,6 +2889,58 @@
     [
       "^Failed connections in (\\d[\\d.,\\s]*) of (\\d[\\d.,\\s]*) miner reports this hour$",
       "本小時 {1} 份礦工報告中有 {0} 份連線失敗"
+    ],
+    [
+      "^Spotlight · (\\d+) min left$",
+      "置頂中 · 還剩 {0} 分鐘"
+    ],
+    [
+      "^Spotlight · (\\d+) h (\\d+) min left$",
+      "置頂中 · 還剩 {0} 小時 {1} 分鐘"
+    ],
+    [
+      "^Spotlight · (\\d+) h left$",
+      "置頂中 · 還剩 {0} 小時"
+    ],
+    [
+      "^(\\d+) h$",
+      "{0} 小時"
+    ],
+    [
+      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
+      "它會為所有人顯示在「用戶」最上方。整個 Orien 同時最多 {0} 則。"
+    ],
+    [
+      "^(\\d+) of (\\d+) spots open$",
+      "{1} 個位置中還有 {0} 個空位"
+    ],
+    [
+      "^All (\\d+) spots are taken\\. One opens in (\\d+) min\\.$",
+      "{0} 個位置都已滿。{1} 分鐘後空出一個。"
+    ],
+    [
+      "^All (\\d+) spotlights are taken right now\\.$",
+      "{0} 個置頂位置目前都已滿。"
+    ],
+    [
+      "^Your post is in the spotlight for (\\d+) more min\\.$",
+      "你的貼文還會置頂 {0} 分鐘。"
+    ],
+    [
+      "^Spotlight for (\\d+) Rays$",
+      "用 {0} Rays 置頂"
+    ],
+    [
+      "^You need ([\\d.,]+) more Rays$",
+      "還差 {0} Rays"
+    ],
+    [
+      "^You need ([\\d.,]+) more settled Rays for this\\.$",
+      "還差 {0} 個可用 Rays。"
+    ],
+    [
+      "^You can't shop right now: (.+)\\.$",
+      "你現在無法購物：{0}。"
     ]
   ],
   "_guides": {
@@ -3963,5 +4015,20 @@
   "unfollowed": "已取消追蹤",
   "account suspended": "帳號已停用",
   "Limits": "上限",
-  "New Rays are ready 3 days after you earn them.": "新獲得的 Rays 需等 3 天才能使用。"
+  "New Rays are ready 3 days after you earn them.": "新獲得的 Rays 需等 3 天才能使用。",
+  "Spotlight": "置頂",
+  "Spotlight this post": "置頂這則貼文",
+  "Price": "價格",
+  "Free for you": "你可免費使用",
+  "Spotlight for free": "免費置頂",
+  "Your post is in the spotlight.": "你的貼文已置頂。",
+  "How long": "時長",
+  "Only your own posts can be in the spotlight.": "只能置頂你自己的貼文。",
+  "That post isn't up any more.": "該貼文已不在了。",
+  "Replies and reposts can't be in the spotlight.": "回覆和轉發無法置頂。",
+  "You already have a post in the spotlight.": "你已經有一則貼文正在置頂。",
+  "Pick 1 to 3 hours.": "請選擇 1 到 3 小時。",
+  "You can't shop right now: verify a wallet to earn Rays.": "你現在無法購物：綁定錢包即可獲得 Rays。",
+  "You can't shop right now: this account can't earn Rays right now.": "你現在無法購物：此帳號目前無法獲得 Rays。",
+  "You can't shop right now: OrienBot doesn't take part.": "你現在無法購物：OrienBot 不參與。"
 }
