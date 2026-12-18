@@ -8,7 +8,6 @@
   import dawn from '../../../ui/community/record.jpg?inline';
   import { sampleSource, scenarios, type Scenario } from './sample.ts';
   import type { Preferences } from '../preferences.svelte.ts';
-  import type { Snippet } from 'svelte';
 
   let scenario = $state<Scenario>('Sample data');
 

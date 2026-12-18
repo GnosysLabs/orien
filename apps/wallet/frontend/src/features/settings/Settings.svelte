@@ -202,10 +202,13 @@
     void loadDevice();
   }
 
+  // Opening or leaving a guide or Social Links swaps the whole column, so
+  // start the new view at its top instead of keeping the old scroll spot.
+  $effect(() => { void page; void social; void guideOpen; if (main) main.scrollTop = 0; });
+
   function choose(id: Page) {
     page = id; social = false; guideOpen = false; problem = fallback = '';
     listing = false;
-    if (main) main.scrollTop = 0;
     if (id === 'language') void loadTranslation();
     if (device && ['privacy', 'computer', 'developers', 'notify', 'about'].includes(id)) void loadDevice();
   }
