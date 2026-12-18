@@ -1014,5 +1014,10 @@
   "Paid when the week ends": "Hafta bitince ödenir",
   "{0} validators": "{0} doğrulayıcı",
   "1 validator": "1 doğrulayıcı",
-  "Your Rays this week": "Bu haftaki Rays’iniz"
+  "Your Rays this week": "Bu haftaki Rays’iniz",
+  "Orien Announcements": "Orien Duyuruları",
+  "Only Orien can post here.": "Burada yalnızca Orien paylaşım yapabilir.",
+  "Announce to everyone": "Herkese duyur",
+  "No announcements yet.": "Henüz duyuru yok.",
+  "Channel": "Kanal"
 }

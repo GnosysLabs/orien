@@ -160,6 +160,24 @@ pub enum Action {
     PetForget {
         id: Option<u64>,
     },
+    /// Orien Announcements: a page of posts, oldest first.
+    Announcements {
+        before: Option<u64>,
+    },
+    Announce {
+        body: String,
+        pictures: Option<Vec<String>>,
+    },
+    AnnounceEdit {
+        id: u64,
+        body: String,
+    },
+    AnnounceRemove {
+        id: u64,
+    },
+    AnnounceRead {
+        upto: u64,
+    },
 }
 
 fn group_name(name: &str) -> Result<String> {
@@ -375,6 +393,34 @@ impl Network {
             ),
             PetForget { id: Some(id) } if id > 0 => delete(format!("pets/facts/{id}")),
             PetForget { id: None } => post("pets/forget".into(), json!({})),
+            Announcements { before } => self.get(&match before {
+                Some(id) if id > 0 => format!("announcements?before={id}"),
+                Some(_) => return Err("invalid"),
+                None => "announcements".into(),
+            }),
+            Announce { body, pictures } => {
+                let body = body.trim();
+                let pictures = pictures.unwrap_or_default();
+                if pictures.len() > 4 || pictures.iter().any(|name| !media::photo_name(name)) {
+                    return Err("invalid");
+                }
+                if pictures.is_empty() || !body.is_empty() {
+                    validate_text(body, 2000)?;
+                }
+                post(
+                    "announcements".into(),
+                    json!({"body":body,"pictures":pictures}),
+                )
+            }
+            AnnounceEdit { id, body } if id > 0 => {
+                let body = body.trim();
+                validate_text(body, 2000)?;
+                send("PUT", format!("announcements/{id}"), json!({"body":body}))
+            }
+            AnnounceRemove { id } if id > 0 => delete(format!("announcements/{id}")),
+            AnnounceRead { upto } if upto > 0 => {
+                post("announcements/read".into(), json!({"upto":upto}))
+            }
             _ => Err("invalid"),
         }
     }
@@ -450,6 +496,13 @@ mod tests {
                 json!({"kind":"petorder","item":"food","meals":7,"rays":true,"tz":300})
             )
             .is_ok()
+        );
+        assert!(serde_json::from_value::<Action>(json!({"kind":"announceread","upto":12})).is_ok());
+        assert!(
+            serde_json::from_value::<Action>(
+                json!({"kind":"announce","body":"hi","pictures":["a"],"path":"me"})
+            )
+            .is_err()
         );
     }
 }

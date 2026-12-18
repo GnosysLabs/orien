@@ -146,7 +146,7 @@
               <small>{#if draft && key !== current && !hit}<New size={11}/> {draft}
                 {:else if preview}
                   {#if preview.author && !preview.mine && item.chat.kind !== 'direct'}<UserLabel person={preview.author} load={picture} size={15}/> · {/if}{translated(item.chat, preview) || messageText(preview, t)}
-                {:else}{t(item.chat.kind === 'room' ? 'Public' : item.chat.kind === 'pet' ? item.pet?.name ? 'Say hi.' : 'Your own AI friend' : 'Message')}{/if}</small>
+                {:else}{t(item.chat.kind === 'room' ? 'Public' : item.chat.kind === 'announcements' ? 'No announcements yet.' : item.chat.kind === 'pet' ? item.pet?.name ? 'Say hi.' : 'Your own AI friend' : 'Message')}{/if}</small>
               {#if unread(item)}<i aria-label={t('Unread')}></i>{/if}
             </span>
           </span>

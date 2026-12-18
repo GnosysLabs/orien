@@ -148,18 +148,20 @@ fn load_inbox(viewer: Option<u64>, get: impl Fn(&str) -> Result<Value> + Sync) -
         return Ok(inbox);
     }
 
-    // All four reads use the same immutable login. Keep one on the current
+    // All five reads use the same immutable login. Keep one on the current
     // blocking worker and overlap the others, including on slow connections.
-    let (conversations, groups, account, pet) = std::thread::scope(|scope| {
+    let (conversations, groups, account, pet, news) = std::thread::scope(|scope| {
         let conversations = scope.spawn(|| get("conversations"));
         let groups = scope.spawn(|| get("groups"));
         let pet = scope.spawn(|| get("pets/summary"));
+        let news = scope.spawn(|| get("announcements/summary"));
         let account = get("me");
         (
             conversations.join().unwrap_or(Err("unavailable")),
             groups.join().unwrap_or(Err("unavailable")),
             account,
             pet.join().unwrap_or(Err("unavailable")),
+            news.join().unwrap_or(Err("unavailable")),
         )
     });
     let mut account = account?;
@@ -178,6 +180,11 @@ fn load_inbox(viewer: Option<u64>, get: impl Fn(&str) -> Result<Value> + Sync) -
         Ok(mut response) => inbox["pet"] = response["pet"].take(),
         Err("not-found") => inbox["petsOff"] = json!(true),
         Err(_) => {}
+    }
+    // Orien Announcements shows only once the Market has it.
+    match news {
+        Ok(summary) if summary["unread"].is_u64() => inbox["announcements"] = summary,
+        _ => {}
     }
     Ok(inbox)
 }
@@ -307,10 +314,19 @@ impl Network {
                 } else {
                     None
                 };
+                // Unread announcements count towards the Messages badge too.
+                let news = if me.is_some() {
+                    self.get("announcements/summary")
+                        .ok()
+                        .and_then(|summary| summary["unread"].as_u64())
+                        .unwrap_or(0)
+                } else {
+                    0
+                };
                 let last = &room["messages"][0];
                 Ok(
                     json!({"me":me, "roomRead":account["room_read"].as_u64().unwrap_or(0),
-                    "privateUnread":account["unread"].as_u64().unwrap_or(0) + account["group_unread"].as_u64().unwrap_or(0),
+                    "privateUnread":account["unread"].as_u64().unwrap_or(0) + account["group_unread"].as_u64().unwrap_or(0) + news,
                     "latest":last["id"], "mine":last["mine"], "notice":notice}),
                 )
             }
@@ -739,9 +755,9 @@ mod tests {
             *count += 1;
             ready.notify_all();
             let (count, _) = ready
-                .wait_timeout_while(count, Duration::from_secs(2), |n| *n < 4)
+                .wait_timeout_while(count, Duration::from_secs(2), |n| *n < 5)
                 .unwrap();
-            if *count != 4 {
+            if *count != 5 {
                 return Err("unavailable");
             }
             match path {
@@ -749,6 +765,7 @@ mod tests {
                 "conversations" => Ok(json!({"conversations":[{"id":8}]})),
                 "groups" => Err("not-found"),
                 "pets/summary" => Err("not-found"),
+                "announcements/summary" => Ok(json!({"latest":null, "unread":2, "can_post":false})),
                 _ => panic!("unexpected request"),
             }
         })
@@ -758,6 +775,7 @@ mod tests {
         assert_eq!(inbox["groups"], json!([]));
         assert_eq!(inbox["groupsOff"], true);
         assert_eq!(inbox["petsOff"], true);
+        assert_eq!(inbox["announcements"]["unread"], 2);
     }
 
     #[test]

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chatKey, matchesMessage, mergeThread, messageText, submitOnEnter, threadUnread, type ThreadRow, type Message } from '../src/services/messages.ts';
+import { chatKey, matchesMessage, mergeThread, messageText, rows, submitOnEnter, threadUnread, type Inbox, type ThreadRow, type Message } from '../src/services/messages.ts';
 import { canTranslate, deliver, giftTotal, personRow, toUnits, translationKey, translationSources, validDraft } from '../src/features/messages/model.ts';
 import type { Draft } from '../src/services/messages.ts';
 import { currentEnvelope, matchesReceipt, reviewEnvelope } from '../src/features/messages/envelope.ts';
@@ -230,4 +230,35 @@ test('envelope review binds the original gift, payout allowance and payment rece
   snapshot.payment.pending = { ...receipt, digest: 'unfinished' };
   assert(!currentEnvelope(order, snapshot, config));
   await assert.rejects(reviewEnvelope(snapshot, payments, dm, config, '50', 1));
+});
+
+test('Orien Announcements sits right under the group chat, above your Orien and every other chat', () => {
+  const post = { id: 9, body: 'Wallet 2.0 is out', pictures: [], created: 500, edited: false };
+  const inbox: Inbox = { me: 1, name: 'rowan', room: { messages: [] }, groups: [], petsOff: true,
+    announcements: { latest: post, unread: 2, can_post: false },
+    conversations: [{ id: 3, with: 4, with_name: 'mira', blocked: false, updated: 900, unread: false, last: null }] };
+  const list = rows(inbox, 'Orien Group Chat', 'Adopt an Orien', 'Orien Announcements');
+  assert.deepEqual(list.map(row => chatKey(row.chat)), ['room', 'announcements', 'pet', 'direct:3']);
+  const news = list[1]!;
+  assert.equal(news.name, 'Orien Announcements');
+  assert.equal(news.last?.body, 'Wallet 2.0 is out');
+  assert.equal(news.updated, 500);
+  assert.equal(news.unread, true);
+  assert.equal(threadUnread(news, 'announcements', {}, { muted: false, read: 0 }), false);
+  assert.equal(threadUnread(news, 'room', { announcements: 9 }, { muted: false, read: 0 }), false);
+  assert.equal(threadUnread(news, 'room', {}, { muted: false, read: 0 }), true);
+  // A Market without the channel yet shows no row.
+  assert.deepEqual(rows({ ...inbox, announcements: undefined }, 'Orien Group Chat', 'Adopt an Orien', 'Orien Announcements')
+    .map(row => chatKey(row.chat)), ['room', 'pet', 'direct:3']);
+});
+
+test('the preview channel reads, posts, edits and removes announcements', async () => {
+  const client = sampleMessenger();
+  const inbox = await client.inbox(1);
+  assert.ok(inbox.announcements && inbox.announcements.unread > 0);
+  const page = await client.action(1, { kind: 'announcements' });
+  assert.equal(page.can_post, false);
+  await client.action(1, { kind: 'announceread', upto: page.latest });
+  assert.equal((await client.inbox(1)).announcements?.unread, 0);
+  await assert.rejects(client.action(1, { kind: 'announce', body: 'hi' }));
 });

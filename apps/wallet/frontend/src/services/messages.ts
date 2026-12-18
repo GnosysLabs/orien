@@ -9,6 +9,8 @@ export type Person = { id: number; name: string; picture?: string | null;
 export type Chat =
   | { kind: 'room' }
   | { kind: 'pet' }
+  /** Orien Announcements: one-way posts from Orien to everyone. */
+  | { kind: 'announcements' }
   | { kind: 'direct' | 'group'; id: number }
   | { kind: 'person'; id: number; name: string };
 
@@ -79,6 +81,11 @@ export interface Thread {
   /** In a direct chat, what each side wears from the Rays shop, by account id. */
   looks?: Record<string, Look | null>;
 }
+/** A post in Orien Announcements. It has no author: the channel itself posts it. */
+export interface Announcement { id: number; body: string; pictures: string[]; created: number; edited: boolean }
+/** Oldest first, the newest 50 unless `before` asks for earlier ones. */
+export interface Announcements { messages: Announcement[]; more: boolean; can_post: boolean; read: number; latest: number }
+export interface AnnouncementSummary { latest: Announcement | null; unread: number; can_post: boolean }
 export interface Inbox {
   me: number | null;
   name: string | null;
@@ -89,6 +96,8 @@ export interface Inbox {
   pet?: PetSummary | null;
   /** The Market can't keep Oriens yet. */
   petsOff?: boolean;
+  /** Orien Announcements, under the group chat; missing where the Market has none yet. */
+  announcements?: AnnouncementSummary | null;
   conversations: Conversation[];
   groups: Group[];
 }
@@ -141,7 +150,12 @@ export type Action =
   | { kind: 'petname'; name: string; tz: number; lang: string }
   | { kind: 'petfeed'; tz: number; lang: string }
   | { kind: 'worldhelp'; district: number; project: string; day: number }
-  | { kind: 'petforget'; id?: number };
+  | { kind: 'petforget'; id?: number }
+  | { kind: 'announcements'; before?: number }
+  | { kind: 'announce'; body: string; pictures?: string[] }
+  | { kind: 'announceedit'; id: number; body: string }
+  | { kind: 'announceremove'; id: number }
+  | { kind: 'announceread'; upto: number };
 export interface EnvelopeConfig {
   address: string; min_orn: string; min_share: string; max_shares: number; allowance_per_mille: number; hours: number;
 }
@@ -171,6 +185,8 @@ interface Results {
   petfeed: PetSaid;
   worldhelp: import('../features/orienverse/world.ts').Projects;
   petforget: PetState;
+  announcements: Announcements;
+  announce: { id: number };
 }
 export type Result<K> = K extends keyof Results ? Results[K] : unknown;
 export type Act = <A extends Action>(action: A) => Promise<Result<A['kind']>>;
@@ -189,7 +205,7 @@ export interface Messenger {
 }
 
 export function chatKey(chat: Chat) {
-  return chat.kind === 'room' || chat.kind === 'pet' ? chat.kind : chat.kind + ':' + chat.id;
+  return chat.kind === 'room' || chat.kind === 'pet' || chat.kind === 'announcements' ? chat.kind : chat.kind + ':' + chat.id;
 }
 
 // Both the sidebar dot and the Unread filter use the same per-thread decision.
@@ -207,7 +223,13 @@ export function petMessage(message: PetMessage): Message {
   return { id: message.id, created: message.at, body: message.body, mine: message.mine, kind: message.kind === 'note' ? 'note' : 'text' };
 }
 
-export function rows(inbox: Inbox, room: string, adopt?: string): ThreadRow[] {
+/** An announcement as the Messages list and its content show it. */
+export function announcementMessage(post: Announcement): Message {
+  return { id: post.id, created: post.created, body: post.body, kind: post.pictures.length ? 'photo' : 'text',
+    edited: post.edited ? 1 : undefined, pictures: post.pictures.map(name => ({ name, width: 0, height: 0 })) };
+}
+
+export function rows(inbox: Inbox, room: string, adopt?: string, channel?: string): ThreadRow[] {
   const others: ThreadRow[] = [
     ...inbox.conversations.map(c => ({
       chat: { kind: 'direct' as const, id: c.id }, name: c.with_name, peer: c.with, picture: c.with_picture, look: c.with_look,
@@ -224,7 +246,13 @@ export function rows(inbox: Inbox, room: string, adopt?: string): ThreadRow[] {
     chat: { kind: 'pet' }, name: inbox.pet?.name ?? adopt, pet: inbox.pet ?? null,
     last: inbox.pet?.last ? petMessage(inbox.pet.last) : null, updated: inbox.pet?.last?.at, unread: !!inbox.pet?.unread,
   }] : [];
-  return [{ chat: { kind: 'room' }, name: room, last, updated: last?.created }, ...pet,
+  // Orien Announcements sits directly under the group chat, above your Orien.
+  const news = inbox.announcements;
+  const announcements: ThreadRow[] = news && channel ? [{
+    chat: { kind: 'announcements' }, name: channel, last: news.latest ? announcementMessage(news.latest) : null,
+    updated: news.latest?.created, unread: news.unread > 0,
+  }] : [];
+  return [{ chat: { kind: 'room' }, name: room, last, updated: last?.created }, ...announcements, ...pet,
     ...others.sort((a, b) => (b.updated ?? 0) - (a.updated ?? 0))];
 }
 

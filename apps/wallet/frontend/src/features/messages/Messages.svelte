@@ -14,6 +14,7 @@
   import Conversation from './Conversation.svelte';
   import Options from './Options.svelte';
   import Pet from '../pets/Pet.svelte';
+  import Announcements from './Announcements.svelte';
   import { phone } from '../../platform.ts';
   import HoverCard from '../community/HoverCard.svelte';
   import Dialog from '../community/Dialog.svelte';
@@ -65,6 +66,7 @@
   let seen = $state<Record<string, number>>({});
   let chats = $state<Chats>();
   let conversation = $state<Conversation>();
+  let channel = $state<Announcements>();
   let panel = $state.raw<Panel>();
   let width = $state(window.innerWidth);
   let translating = $state(false);
@@ -74,7 +76,7 @@
   let translations = $state<Record<string, string | null>>({});
   const narrow = $derived(width <= 700);
   const drafts = $derived(mailbox.drafts);
-  const items = $derived(inbox ? rows(inbox, t('Orien Group Chat'), t('Adopt an Orien')) : []);
+  const items = $derived(inbox ? rows(inbox, t('Orien Group Chat'), t('Adopt an Orien'), t('Orien Announcements')) : []);
   const key = $derived(selected ? chatKey(selected.chat) : '');
   const active = $derived(items.find(row => chatKey(row.chat) === key) ?? selected);
   const viewer = $derived(inbox?.me ?? null);
@@ -152,6 +154,11 @@
   function petChanged(readThrough?: number) {
     if (disposed || key !== 'pet') return;
     if (readThrough) seen.pet = Math.max(seen.pet ?? 0, readThrough);
+    void refresh(false);
+  }
+  function announced(readThrough?: number) {
+    if (disposed || key !== 'announcements') return;
+    if (readThrough) seen.announcements = Math.max(seen.announcements ?? 0, readThrough);
     void refresh(false);
   }
 
@@ -289,7 +296,7 @@
   }
 
   async function loadThread(older = false, changedId?: number) {
-    if (!client || !selected || selected.chat.kind === 'person' || selected.chat.kind === 'pet') return;
+    if (!client || !selected || ['person', 'pet', 'announcements'].includes(selected.chat.kind)) return;
     const before = older ? page?.messages[0]?.id : undefined;
     if (older && (loading || loadingOlder || !before || !page?.more || selected.chat.kind === 'direct')) return;
     if (older) olderFailed = false;
@@ -338,7 +345,7 @@
     panel = undefined;
     if (row && selected && key === chatKey(row.chat) && page) {
       if (search) void conversation?.find(search);
-      else conversation?.focus();
+      else (conversation ?? channel)?.focus();
       return;
     }
     ++threadVersion;
@@ -349,7 +356,7 @@
     page = undefined;
     if (!row) return;
     drafts[key] ??= { body: '' };
-    if (row.chat.kind === 'person' || row.chat.kind === 'pet') page = { messages: [] };
+    if (['person', 'pet', 'announcements'].includes(row.chat.kind)) page = { messages: [] };
     else {
       page = cache.get(key) ?? (key === 'room' ? inbox?.room : undefined);
       if (key === 'room') markSeen();
@@ -359,7 +366,7 @@
     await tick();
     if (id !== navigation) return;
     if (search) void conversation?.find(search);
-    else if (!narrow) conversation?.focus();
+    else if (!narrow) (conversation ?? channel)?.focus();
   }
 
   export async function navigate(target: MessageTarget) {
@@ -523,7 +530,7 @@
       if (conversation) void conversation.find();
       else chats?.search();
     } else if (event.key === 'Escape') {
-      if (!conversation?.escape() && !chats?.escape()) {
+      if (!(conversation ?? channel)?.escape() && !chats?.escape()) {
         if (narrow && selected) choose();
         else exit();
       }
@@ -583,6 +590,9 @@
       {/if}
       {#if active?.chat.kind === 'pet'}
         <Pet {act} {narrow} back={() => choose()} closed={!!inbox.petsOff} changed={petChanged}/>
+      {:else if active?.chat.kind === 'announcements'}
+        <Announcements bind:this={channel} {active} {act} {client} {picture} {narrow} {viewer} back={() => choose()}
+          changed={announced} open={value => panel = value} bind:draft={drafts[key]!}/>
       {:else if active && page}
         {#key key}
           <Conversation bind:this={conversation} quick={inbox.room.reactions} {active} {viewer} you={inbox.room.you} {page} {picture} {loading} {loadingOlder} {olderFailed} {act} {client}

@@ -20,6 +20,8 @@
   } = $props();
   const { t, tr } = display();
   const room = $derived(active.chat.kind === 'room');
+  // Orien Announcements takes words and photos only, and shows no typing.
+  const channel = $derived(active.chat.kind === 'announcements');
   const limit = $derived(room ? 500 : 2000);
   const count = $derived(Array.from(draft.body.trim()).length);
   let compose: HTMLTextAreaElement;
@@ -66,7 +68,7 @@
   }
   function input() {
     look();
-    if (draft.edit || active.chat.kind === 'person' || !compose.value.trim()) { stop(); return; }
+    if (draft.edit || active.chat.kind === 'person' || channel || !compose.value.trim()) { stop(); return; }
     if (Date.now() - ping >= 3000) {
       ping = Date.now();
       void act({ kind: 'typing', chat: active.chat, on: true }).catch(() => {});
@@ -257,11 +259,16 @@
     <input hidden bind:this={file} type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif"
       onchange={() => attach(Array.from(file.files ?? []))}/>
     {#if !draft.edit}
-      <button class="icon plus" class:due class:open={plus} aria-label={t('More')} aria-expanded={plus} disabled={draft.sending || picking}
-        onclick={togglePlus}><Plus size={phone ? 22 : 17}/></button>
+      {#if channel}
+        <button class="icon plus" aria-label={t('Photos')} title={t('Photos')} disabled={draft.sending || picking}
+          onclick={() => file.click()}><Photo size={phone ? 22 : 17}/></button>
+      {:else}
+        <button class="icon plus" class:due class:open={plus} aria-label={t('More')} aria-expanded={plus} disabled={draft.sending || picking}
+          onclick={togglePlus}><Plus size={phone ? 22 : 17}/></button>
+      {/if}
     {/if}
     <textarea bind:this={compose} bind:value={draft.body} readonly={draft.sending} aria-label={t('Message')}
-      placeholder={room ? t('Message everyone') : t('Message') + ' ' + active.name} rows="1"
+      placeholder={room ? t('Message everyone') : channel ? t('Announce to everyone') : t('Message') + ' ' + active.name} rows="1"
       oninput={input} onclick={look} onkeydown={keydown}
       onpaste={event => {
         if (event.clipboardData?.files.length) {
