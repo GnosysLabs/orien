@@ -31,6 +31,7 @@
   import Pencil from '@lucide/svelte/icons/pencil';
   import Plus from '@lucide/svelte/icons/plus';
   import X from '@lucide/svelte/icons/x';
+  import Undo from '@lucide/svelte/icons/undo-2';
   import Grip from '@lucide/svelte/icons/grip-vertical';
   import Pin from '@lucide/svelte/icons/pin';
   import { display } from '../../preferences.svelte.ts';
@@ -137,14 +138,22 @@
 
   let boardScroll = 0;
   let playing = $state('');
+  // Trackers added since the catalogue opened, newest last, so Undo can step back.
+  let added = $state<Tile[]>([]);
+  const recent = $derived(added.filter(t => board.tiles.includes(t)));
   function go(next:typeof screen) {
     if (screen === 'board') boardScroll = scroller?.scrollTop ?? 0;
+    const fresh = next === 'board' ? recent.at(-1) : undefined;
+    added = [];
     editing = false;
     playing = '';
     screen = next;
     query = '';
     family = 'All';
-    void tick().then(() => scroller?.scrollTo(0, next === 'board' ? boardScroll : 0));
+    void tick().then(() => {
+      scroller?.scrollTo(0, next === 'board' ? boardScroll : 0);
+      if (fresh) scroller?.querySelector(`.tile[data-tracker="${fresh}"]`)?.scrollIntoView({block:'nearest'});
+    });
   }
   export function home() { go('board'); }
   export function back() {
@@ -152,14 +161,25 @@
     else if (screen !== 'board') home();
     else exit?.();
   }
+  // Stay in the catalogue so several trackers can be added in a row.
   async function add(tile:Tile) {
     if (board.tiles.includes(tile)) return;
     session.update({tiles:[...board.tiles,tile]});
-    home();
+    added = [...added.filter(t => t !== tile),tile];
+    await keep(tile);
+  }
+  async function undo() {
+    const tile = recent.at(-1);
+    if (!tile) return;
+    added = added.filter(t => t !== tile);
+    session.update({tiles:board.tiles.filter(t => t !== tile)});
+    // Focus stays on Undo while earlier additions remain to step back through.
+    if (!recent.length) await keep(tile);
+  }
+  // The row's button is replaced, so hand focus to its successor.
+  async function keep(tile:Tile) {
     await tick();
-    const added = scroller?.querySelector<HTMLElement>('.tile:last-child');
-    added?.querySelector('button')?.focus({preventScroll:true});
-    added?.scrollIntoView({block:'nearest'});
+    scroller?.querySelector<HTMLElement>(`.catalog .line[data-tracker="${tile}"] button`)?.focus({preventScroll:true});
   }
   function reorder(from:number,to:number) {
     const ordered = move(visible,from,to);
@@ -363,7 +383,7 @@
           </div>
           {#each filtered as tile}
             {@const Icon = icons[tile]}
-            <div class="line">
+            <div class="line" data-tracker={tile}>
               <Icon size={18}/>
               <div><b>{trackers[tile][0]}</b><small>{(exit && phoneDescriptions[tile]) || trackers[tile][3]}</small></div>
               <small>{trackers[tile][2]}</small>
@@ -374,6 +394,15 @@
               {/if}
             </div>
           {:else}<p>No trackers match your search.</p>{/each}
+          {#if recent.length}
+            {@const last = trackers[recent.at(-1)!][0]}
+            <div class="added">
+              <Check size={16}/>
+              <p role="status"><b>{last}</b> added <span class="where">to your board</span>{#if recent.length > 1}<small>{recent.length} added so far</small>{/if}</p>
+              <button class="action" aria-label={'Undo adding ' + last} onclick={undo}><Undo size={14}/>Undo</button>
+              <button class="action primary" onclick={home}>View board</button>
+            </div>
+          {/if}
         </div>
       {:else}
         {#key screen}<section class="detail">{@render content(screen,true)}</section>{/key}
