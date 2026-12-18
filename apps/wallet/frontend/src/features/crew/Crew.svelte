@@ -393,10 +393,11 @@
     {:else}
       <p class="note">{t('Only the crew’s captains can change its name, emblem or who can join.')}</p>
     {/if}
-    {#snippet footer()}
+    <!-- Last thing in the list, under the members: reached by scrolling, never pinned. -->
+    <div class="leave">
       <button class="action danger" disabled={busy} onclick={async () => { await act(() => client.request(viewer!, { kind: 'crew_leave' })); editing = false; }}>{t('Leave crew')}</button>
       <p class="note">{t('After leaving, you can join or start another crew in 7 days.')}</p>
-    {/snippet}
+    </div>
   </Modal>
 {/if}
 
@@ -570,6 +571,13 @@
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .member { display: flex; align-items: center; gap: 10px; }
   .member b { flex: 1; font-size: 13.5px; font-weight: 550; }
+  .leave { display: grid; gap: 8px; margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--stroke); }
+  .leave .note { padding: 0; text-align: center; }
+  /* Pastel red: the theme's soft red, with the page colour for the words. */
+  .danger { width: 100%; min-height: 46px; border-radius: 13px; border-color: transparent; font-size: 14.5px; font-weight: 600;
+    color: var(--background); background: var(--danger, #ff9d9d); }
+  .danger:enabled:hover { background: color-mix(in srgb, var(--danger, #ff9d9d) 86%, white); }
+  .danger:disabled { opacity: .45; }
   /* Desktop: Toast centres it on the whole window. Phone: it sits over the page. */
   :global(.phone) .problem { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); }
   .problem { margin: 0; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 10px; background: var(--panel); border: 1px solid var(--stroke); font-size: 13px; max-width: 90%; }
