@@ -104,11 +104,11 @@
     </div>
   {/if}
 {:else if uncertain}
-  <header class="head"><h2>{t('Red envelope')}</h2><p>{target.name}</p></header>
+  <header class="head"><h2>{t('Red envelope')}</h2></header>
   <div class="row"><p class="alert" role="alert">{error}</p></div>
   <div class="foot single"><button class="action" onclick={close}>{t('Close')}</button></div>
 {:else if settings.hidden || !validConfig(config) || !current.payments || !canFund(current.snapshot, config.address)}
-  <header class="head"><h2>{t('Red envelope')}</h2><p>{target.name}</p></header>
+  <header class="head"><h2>{t('Red envelope')}</h2></header>
   <div class="row">
     <p class="alert" role="alert">
       {#if settings.hidden}{t('Show balance')}
@@ -120,7 +120,7 @@
   </div>
   <div class="foot single"><button class="action" onclick={close}>{t('Close')}</button></div>
 {:else if order}
-  <header class="head"><h2>{t('Review payment')}</h2><p>{target.name}</p></header>
+  <header class="head"><h2>{t('Review payment')}</h2></header>
   <div class="row pair"><span>{t('From')}</span><AddressText address={target.owner}/></div>
   <div class="row pair"><span>{t('To')}</span><AddressText address={order.review.to}/></div>
   <div class="row pair"><span>{t('Red envelope')}</span><b>{orn(order.gift.orn)} ORN</b></div>
@@ -137,10 +137,10 @@
     <button class="action primary" disabled={locked || !valid} onclick={() => run(send)}>{t('Send')}</button>
   </div>
 {:else if mailbox.funding}
-  <header class="head"><h2>{t('Send a red envelope')}</h2><p>{target.name}</p></header>
+  <header class="head"><h2>{t('Send a red envelope')}</h2></header>
   <div class="row"><Loading/></div>
 {:else}
-  <header class="head"><h2>{t('Send a red envelope')}</h2><p>{target.name}</p></header>
+  <header class="head"><h2>{t('Send a red envelope')}</h2></header>
   <div class="row">
     <label class="label" for="envelope-amount">{t('ORN in all')}</label>
     <div class="field" class:locked>

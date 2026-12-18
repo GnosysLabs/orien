@@ -151,7 +151,7 @@
   </div>
 {:else}
 {#snippet corner()}<div class="bar"><button class="icon" disabled={busy} aria-label={t('Close')} onclick={close}><X size={16}/></button></div>{/snippet}
-<Modal title={heading} subtitle={detail} {close} {busy} bare={envelope} size={envelope || panel.kind === 'wheel' ? 'xl' : 'md'} label={t(envelope ? 'Red envelope' : 'Messages')} header={envelope ? corner : undefined} bind:frame={frame}>
+<Modal title={heading} subtitle={detail} {close} {busy} bare={envelope} size={panel.kind === 'wheel' ? 'xl' : 'md'} label={t(envelope ? 'Red envelope' : 'Messages')} header={envelope ? corner : undefined} bind:frame={frame}>
   <div class="content" class:envelope>
     {#if busy && !envelope}<small role="status">{t('Loading…')}</small>{/if}
     {#if issue && !envelope}<p class="alert" role="alert">{issue}</p>{/if}
@@ -269,8 +269,10 @@
   }
   @keyframes reveal { from { opacity: 0; } }
   .content { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
-  .content.envelope { display: block; padding: 0; }
-  .bar { position: absolute; top: 10px; right: 12px; z-index: 1; }
+  .content.envelope { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; padding: 0; gap: 0; }
+  .bar { position: absolute; top: 12px; right: 12px; z-index: 3; }
+  .bar .icon { width: 30px; height: 30px; min-height: 30px; border-radius: 50%; color: #ffe3a6; background: #4a000a55; }
+  .bar .icon:enabled:hover { color: #fff3d0; background: #4a000a88; }
   .thumbnail { height: 58px; width: 58px; border-radius: 10px; overflow: hidden; }
   .content :global(.line), .content :global(.person) { display: flex; align-items: center; gap: 8px; }
   .content :global(.line) { flex-wrap: wrap; }
