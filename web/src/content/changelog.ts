@@ -27,6 +27,23 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-18',
+    products: ['wallet'],
+    version: '2.1.0',
+    title: 'Orien Wallet 2.1 for Windows, Mac, Linux and Android',
+    changes: [
+      'The Rays shop adds 22 character frames, among them devil, angel, dragon, phoenix, ears, hats and wings, plus 14 new profile effects, with every older effect redrawn, and skins for the lucky wheel and red envelopes.',
+      'Spend Rays to stand out: a super reaction shows a prismatic burst everyone sees, Shout pins your message on top of a group chat for 5 minutes, and Spotlight keeps one of your posts at the top of Community.',
+      'Send a chat message with confetti, starfall or supernova, or send a sticker of your own Orien in 8 moods.',
+      'Community has a For you tab ranked by what people engage with. The People tab is now called Latest, and the side rail shows the top 5 Crews.',
+      'Crew and group chats can @mention their members. Crew shows which validators its members stake with, each week’s staking goal, and how far the Crew is from it right now.',
+      'Swap SOL with USDC or USDT. If you have no SOL to pay the network fee, the swap into SOL can still go through, with the fee taken from the swap.',
+      'Red envelopes open as one landscape envelope, the same on phones and computers.',
+      'Chats open at the newest message and stay there while pictures and cards load.',
+      'Your profile card shows your rank, ORN and streak as pills on one row, and the sidebar shows the ORN/SOL price beside Exchange.',
+    ],
+  },
+  {
+    date: '2026-12-18',
     products: ['wallet', 'marketplace'],
     title: 'The Rays shop and Oriens take Rays only',
     changes: [
@@ -34,7 +51,6 @@ export const CHANGELOG: Entry[] = [
       'Adopting an Orien costs 10 Rays, with 3 days of food included, and food is 1 Ray a day. Oriens no longer take ORN.',
       'Everything you already bought, with Rays or ORN, stays yours. Update Orien Wallet to adopt or buy food with Rays.',
     ],
-    unreleased: true,
   },
   {
     date: '2026-12-18',
@@ -46,7 +62,6 @@ export const CHANGELOG: Entry[] = [
       'The wheel no longer runs out of prizes for the day. Spins still unlock with the hours your verified wallet mines.',
       'Update Orien Wallet to spin: older versions can’t spin the Rays wheel.',
     ],
-    unreleased: true,
   },
   {
     date: '2026-12-18',
@@ -56,7 +71,6 @@ export const CHANGELOG: Entry[] = [
       'Rays no longer cash out to ORN. Spend them in the Rays shop on name colours, fonts and sizes, frames, chat bubbles, emblems and profile effects, or give items to someone.',
       'You earn Rays the same way as before, and the Rays you already have stay yours to spend.',
     ],
-    unreleased: true,
   },
   {
     date: '2026-12-18',
