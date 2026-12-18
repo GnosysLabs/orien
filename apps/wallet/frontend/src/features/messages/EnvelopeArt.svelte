@@ -16,8 +16,9 @@
    * With `children` it is the whole dialog: in a wide window one landscape
    * 3:2 envelope, the same shape as the card in the chat, with the amount on
    * the left and the steps (`children`) on the right, in the envelope's own
-   * colours; it keeps its size from closed to opened. In a narrow one it is
-   * a band on top with the steps below. `aside` adds words under the amount
+   * colours; it keeps its size from closed to opened. In a narrow one (and
+   * on phones, where the 1.x sheets mount it) it is the same 3:2 envelope
+   * on top with the steps below. `aside` adds words under the amount
    * in the wide layout only.
    */
   let { amount, unit = 'ORN', label, from, caption, picture, fresh = false, skin, aside, children }: {
@@ -85,7 +86,7 @@
     {#if fresh}
       <span class="burst" aria-hidden="true">{#each bits as bit}<i style:--a={bit.a + 'deg'} style:--d={bit.d + 'px'} style:--s={bit.s + 'px'}></i>{/each}</span>
     {/if}
-    <div class="words">
+    <div class="legend">
       {#if from}
         <span class="from"><Avatar name={from.name} id={from.id} file={from.picture} look={from.look} load={picture} size={20}/><span>{caption}</span></span>
       {:else if caption}
@@ -111,7 +112,10 @@
     --flap: 46px; --seal: 46px;
     position: relative; isolation: isolate; display: flex; flex-direction: column; color: var(--env-soft, #ffe3a6);
   }
-  .band { position: relative; isolation: isolate; overflow: hidden; flex: none; display: grid; justify-items: center; padding: 82px 24px 24px; text-align: center; }
+  /* The envelope itself: 3:2, the same shape as the card in the chat and the
+     landscape dialog, on phones and in narrow windows too. */
+  .band { position: relative; isolation: isolate; overflow: hidden; flex: none; display: grid; justify-items: center; align-content: center; aspect-ratio: 3 / 2;
+    padding: 82px 24px 24px; text-align: center; }
   .paper { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: var(--red); }
   .band::after { content: ''; position: absolute; inset: auto 0 0; height: 1px;
     background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--env-edge, #f6cf74) 70%, transparent) 20%, var(--env-edge, #fff0c0) 50%, color-mix(in srgb, var(--env-edge, #f6cf74) 70%, transparent) 80%, transparent); }
@@ -140,7 +144,7 @@
   }
   .seal::before { content: ''; position: absolute; inset: 3px; border-radius: 50%; border: 1px solid var(--env-seal-line, #b5672470); }
   .seal::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, #fffbe0cc 50%, transparent 65%); transform: translateX(-120%); }
-  .words { position: relative; z-index: 2; display: grid; justify-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+  .legend { position: relative; z-index: 2; display: grid; justify-items: center; gap: 6px; min-width: 0; max-width: 100%; }
   .from { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; font-size: 13px; font-weight: 540; }
   .from > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   strong {
@@ -158,7 +162,7 @@
   .burst i:nth-child(3n) { background: var(--env-seal-1, #fff3c2); }
   .burst i:nth-child(4n) { background: var(--env-glow, #ff8a5c); }
 
-  /* A skin's moving light, over the paper, under the flap, seal and words.
+  /* A skin's moving light, over the paper, under the flap, seal and legend.
      Foil: a sheen that glides across and back. Aurora: soft bands of light
      that drift and return. Stars: specks that brighten and fade. */
   .fx { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
@@ -201,7 +205,7 @@
       display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); width: min(750px, calc(100vw - 32px)); height: min(500px, calc(100dvh - 32px));
       overflow: hidden; background: var(--red);
     }
-    .wide .band { position: static; overflow: visible; align-content: center; padding: 96px 30px 40px; }
+    .wide .band { position: static; overflow: visible; align-content: center; aspect-ratio: auto; padding: 96px 30px 40px; }
     .wide .band::after { content: none; }
     .wide .paper { background: none; }
     .wide .seal :global(span) { transform: scale(1.2); }

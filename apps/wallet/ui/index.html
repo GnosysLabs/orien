@@ -3893,11 +3893,19 @@
      big one over the app, whose gold seal pops, flap opens and coin
      spins out with the amount. */
   .rm-env { font-size: 18px; filter: saturate(1.1); }
-  .env-msg { display: flex; align-items: center; gap: 12px; width: min(260px, 100%); margin: 6px 0 2px; padding: 12px 16px 12px 12px; border: 0; border-radius: 16px;
-    background: linear-gradient(135deg, var(--env-paper-1, #e8404a), var(--env-paper-3, #b8141f)); color: var(--env-soft, #fff3d6); text-align: left; cursor: pointer; font: inherit;
-    box-shadow: 0 6px 18px rgba(184, 20, 31, 0.28); transform-origin: 50% 90%; }
+  /* The envelope in the chat is Wallet 2.0's card (Envelope.svelte) in
+     plain HTML: the same 3:2 shape, shallow flap with a gold edge, gold seal
+     at its point, faint lattice, twinkles and gold amount. Every colour is a
+     skin's --env-*, falling back to the plain envelope's red and gold, so it
+     looks the same on light and dark themes. */
+  .env-msg { --env-w: min(240px, 72vw); --gold: linear-gradient(180deg, #fff6d2 0%, #ffd978 38%, #f0ac3a 72%, #ffe39a 100%);
+    position: relative; isolation: isolate; overflow: hidden; display: grid; align-content: center; justify-items: center;
+    width: var(--env-w); max-width: 100%; aspect-ratio: 3 / 2; margin: 6px 0 2px; padding: calc(var(--env-w) * 0.13 + 14px) 14px 8px; border: 0; border-radius: 12px;
+    background: radial-gradient(70% 90% at 50% 8%, var(--env-glow, #e42c33) 0%, transparent 70%),
+      linear-gradient(180deg, var(--env-paper-1, #c3132b) 0%, var(--env-paper-2, #9b0c22) 58%, var(--env-deep, #78071a) 100%);
+    font: inherit; line-height: 1.25; color: var(--env-soft, #ffe3a6); text-align: center; overflow-wrap: anywhere; cursor: pointer;
+    box-shadow: 0 3px 8px #27030b22; transform-origin: 50% 90%; }
   .env-msg.wobble { animation: env-wobble 0.9s ease 0.15s 2; }
-  .env-msg.seen { background: linear-gradient(135deg, #c9666b, #9a3e44); box-shadow: none; color: #f6dcc4; }
   @media (hover: hover) { .env-msg:hover { filter: brightness(1.06); } }
   .env-msg:focus:not(:focus-visible) { outline: none; }
   .env-face { flex: none; position: relative; width: 38px; height: 46px; border-radius: 7px; background: linear-gradient(var(--env-flap-1, #f0525a), var(--env-paper-2, #c51d28));
@@ -3905,22 +3913,65 @@
   .env-face::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 18px; border-radius: 7px 7px 50% 50% / 7px 7px 9px 9px; background: var(--env-paper-3, #a90f1a); }
   .env-face::after { content: ""; position: absolute; left: 50%; top: 11px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%;
     background: linear-gradient(135deg, var(--env-seal-1, #ffe28f), var(--env-seal-2, #e0a23a)); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
-  .env-msg.seen .env-face { filter: saturate(0.55); }
-  .env-words { display: grid; gap: 2px; min-width: 0; }
-  .env-words b { font-size: 14px; font-weight: 650; color: var(--env-ink, #fff); }
-  .env-msg.seen .env-words b { color: #fbe9dc; }
-  .env-words small { font-size: 12px; opacity: 0.85; overflow-wrap: anywhere; }
+  /* The card's parts, layered as on Wallet 2.0: lattice, a skin's moving
+     light, flap, twinkles, seal and words, then a soft rim with a gold
+     hairline along the bottom edge. */
+  .env-msg .env-lattice { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; opacity: 0.09; stroke: var(--env-line, #f6cf74);
+    -webkit-mask: radial-gradient(90% 100% at 50% 100%, #000, transparent); mask: radial-gradient(90% 100% at 50% 100%, #000, transparent); }
+  .env-msg .env-flap { position: absolute; z-index: 1; inset: 0 0 auto; width: 100%; height: 13%; overflow: visible; }
+  .env-flap .top { stop-color: var(--env-flap-1, #dc2d33); }
+  .env-flap .bottom { stop-color: var(--env-flap-2, #cc1f2b); }
+  .env-flap .shade { fill: var(--env-shade, #4d0511); opacity: 0.35; }
+  .env-flap .edge { fill: none; stroke: var(--env-edge, #ffd894); stroke-opacity: 0.75; stroke-width: 1; }
+  .env-msg .env-spark { position: absolute; z-index: 0; width: 7px; height: 7px; margin: -3.5px; fill: var(--env-edge, #ffe39a); opacity: 0.5; }
+  .env-msg .env-seal { position: absolute; z-index: 2; top: calc(13% - 15px); left: 50%; width: 30px; height: 30px; margin-left: -15px;
+    display: grid; place-items: center; border-radius: 50%; overflow: hidden; color: var(--env-seal-ink, #8a3414);
+    background: linear-gradient(135deg, var(--env-seal-1, #fff3c2), var(--env-seal-2, #e8a83d) 42%, var(--env-seal-3, #fff0aa) 72%, var(--env-seal-4, #cc7a1f));
+    box-shadow: inset 0 1px 1px var(--env-seal-hi, #fffbe0), 0 1.5px 0 var(--env-seal-rim, #a84d1b), 0 4px 9px var(--env-seal-drop, #4a000aaa); }
+  .env-seal::before { content: ""; position: absolute; inset: 2px; border-radius: 50%; border: 1px solid var(--env-seal-line, #b5672470); }
+  .env-seal .env-mark { width: 15px; height: 15px; background: currentColor; -webkit-mask: url("mark.svg") center / 136% no-repeat; mask: url("mark.svg") center / 136% no-repeat; }
+  .env-msg .env-words { position: relative; z-index: 2; display: grid; justify-items: center; gap: 4px; min-width: 0; max-width: 100%; }
+  .env-words b { display: block; font-size: 30px; line-height: 1.05; font-weight: 720; letter-spacing: -0.035em; font-variant-numeric: tabular-nums;
+    background: var(--gold); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 1.5px 2px var(--env-ink-shade, #4a000a99)); }
+  .env-words b.long { font-size: 21px; }
+  .env-words b small { margin-left: 0.2em; font-size: 0.42em; font-weight: 660; letter-spacing: 0.06em; color: var(--env-soft, #ffd98a); -webkit-text-fill-color: var(--env-soft, #ffd98a); }
+  .env-words > small { font-size: 11.5px; line-height: 1.4; font-weight: 540; text-wrap: balance; color: var(--env-soft, #ffe3a6); }
+  .env-words .env-dot { margin: 0 1px; color: var(--env-soft, #ffdc93); }
+  .env-msg .env-rim { position: absolute; inset: 0; z-index: 3; border-radius: inherit; pointer-events: none;
+    box-shadow: inset 0 1px 1px var(--env-rim-1, #ffaf7055), inset 0 0 0 1px var(--env-rim-2, #ffb18330);
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--env-edge, #f6cf74) 70%, transparent) 20%, var(--env-edge, #fff0c0) 50%, color-mix(in srgb, var(--env-edge, #f6cf74) 70%, transparent) 80%, transparent) 0 100% / 100% 1px no-repeat; }
+  /* Gone or expired, it keeps its colours; only the amount rests a touch.
+     One you opened has a red seal in a gold ring. */
+  .env-msg.spent .env-words b { opacity: 0.9; }
+  .env-msg.got .env-seal { background: var(--env-open, #ae1620); color: var(--env-open-ink, #ffdd8a); border: 1.5px solid; box-shadow: 0 2px 4px var(--env-open-drop, #67000b66); }
+  .env-msg.got .env-seal::before { border-color: var(--env-open-ring, #ffda8550); }
   /* A red envelope sent in a Rays shop skin: its colours come as --env-*
      custom properties (the plain red one sets none, so the colours above
      stand), and its moving touch as env-fx-foil, -aurora or -stars. */
   .env-skin { --env-face-edge: color-mix(in srgb, var(--env-edge) 45%, transparent); }
-  .env-msg.env-skin { box-shadow: 0 6px 18px color-mix(in srgb, var(--env-paper-3) 32%, transparent); }
-  .env-msg.env-skin.seen { box-shadow: none; color: color-mix(in srgb, var(--env-soft) 80%, #8a8a8a);
-    background: linear-gradient(135deg, color-mix(in srgb, var(--env-paper-1) 62%, #8f8f8f), color-mix(in srgb, var(--env-paper-3) 62%, #5f5f5f)); }
-  .env-msg.env-skin.seen .env-words b { color: color-mix(in srgb, var(--env-ink) 85%, #8a8a8a); }
+  /* On the card, as on Wallet 2.0: the shades a skin doesn't name, mixed
+     from the ones it does; its amount is its own ink. */
+  .env-msg.env-skin {
+    --gold: linear-gradient(180deg, var(--env-ink), color-mix(in srgb, var(--env-ink) 70%, var(--env-soft)));
+    --env-deep: color-mix(in srgb, var(--env-paper-3) 74%, var(--env-shade));
+    --env-rim-1: color-mix(in srgb, var(--env-soft) 40%, transparent);
+    --env-rim-2: color-mix(in srgb, var(--env-soft) 26%, transparent);
+    --env-seal-hi: color-mix(in srgb, var(--env-seal-1) 55%, #fff);
+    --env-seal-rim: color-mix(in srgb, var(--env-seal-4) 72%, #000);
+    --env-seal-drop: color-mix(in srgb, var(--env-shade) 50%, transparent);
+    --env-seal-line: color-mix(in srgb, var(--env-seal-4) 50%, transparent);
+    --env-ink-shade: color-mix(in srgb, var(--env-shade) 45%, transparent);
+    --env-open: color-mix(in srgb, var(--env-flap-2) 70%, var(--env-shade));
+    --env-open-ink: var(--env-edge);
+    --env-open-drop: color-mix(in srgb, var(--env-shade) 40%, transparent);
+    --env-open-ring: color-mix(in srgb, var(--env-open-ink) 31%, transparent);
+    --env-glint: color-mix(in srgb, var(--env-seal-1) 62%, transparent);
+  }
+  /* Gold foil: dark words want a light edge, and its seal opens red. */
+  .env-msg.env-skin-gold { --env-ink-shade: #fff6d070; --env-open: var(--env-seal-2); --env-open-ink: var(--env-seal-ink); }
+  /* A skin's paper can be light: its small words keep a soft edge. */
+  .env-msg.env-skin .env-words > small { text-shadow: 0 1px 1px var(--env-ink-shade); }
   #env-icon.env-skin { background: color-mix(in srgb, var(--env-paper-1) 18%, transparent); }
-  .env-msg[class*="env-fx-"] { position: relative; overflow: hidden; }
-  .env-msg[class*="env-fx-"] > * { position: relative; z-index: 1; }
   :is(.env-msg, .eo-env)[class*="env-fx-"]::after, :is(.env-msg, .eo-env).env-fx-stars::before {
     content: ""; position: absolute; inset: 0; z-index: 0; border-radius: inherit; pointer-events: none; }
   .eo-env[class*="env-fx-"]::after { z-index: 3; }
@@ -3947,8 +3998,38 @@
       radial-gradient(1px 1px at 52% 52%, #fff 70%, transparent), radial-gradient(1.3px 1.3px at 92% 14%, #fff 70%, transparent),
       radial-gradient(1.2px 1.2px at 48% 94%, #fff 70%, transparent), radial-gradient(1.5px 1.5px at 94% 76%, #fff 70%, transparent); }
   @keyframes env-stars { from { opacity: 0.2; } to { opacity: 1; } }
-  .env-msg.seen[class*="env-fx-"]::before, .env-msg.seen[class*="env-fx-"]::after { animation: none; opacity: 0.45; }
+  /* The chat card's moving light is Wallet 2.0's own instead: an .env-fx
+     layer over the paper and under the flap, seal and words. Foil: a sheen
+     that glides across and back. Aurora: soft bands of light that drift and
+     return. Stars: specks that brighten and fade. */
+  .env-msg[class*="env-fx-"]::before, .env-msg[class*="env-fx-"]::after { content: none; }
   @media (prefers-reduced-motion: reduce) { :is(.env-msg, .eo-env)[class*="env-fx-"]::before, :is(.env-msg, .eo-env)[class*="env-fx-"]::after { animation: none !important; } }
+  .env-msg .env-fx { position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+  .env-msg:is(.env-fx-foil, .env-fx-aurora) .env-fx::before { content: ""; position: absolute; inset: -10% -100%; }
+  .env-msg.env-fx-foil .env-fx::before { transform: translateX(-14%);
+    background: linear-gradient(104deg, transparent 37%, #fff0 40%, #ffffff52 46.5%, #ffffff94 50%, #ffffff52 53.5%, #fff0 60%); }
+  .env-msg.env-fx-aurora .env-fx::before { opacity: 0.4; mix-blend-mode: screen; filter: blur(8px);
+    background: linear-gradient(118deg, transparent 28%, var(--env-glow) 36%, transparent 44%, transparent 50%, var(--env-line) 56%, transparent 63%); }
+  .env-msg .env-fx i { position: absolute; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); border-radius: 50%;
+    background: #fff; box-shadow: 0 0 calc(var(--size) * 2) #ffffffa0; opacity: 0.55; }
+  @media (prefers-reduced-motion: no-preference) {
+    .env-msg .env-spark { animation: env-twinkle 3.4s ease-in-out infinite; }
+    /* The seal's glint: now and then on one still to open, at once on hover. */
+    .env-msg:not(.spent, .got) .env-seal::after { content: ""; position: absolute; inset: 0;
+      background: linear-gradient(110deg, transparent 30%, var(--env-glint, #fffbd49e) 50%, transparent 70%); transform: translateX(-120%); animation: env-idle 4.5s 1s ease-in-out infinite; }
+    .env-msg:focus-visible .env-seal::after { animation: env-glint 0.68s ease-out; }
+    .env-msg.env-fx-foil .env-fx::before { animation: env-sheen 5.2s ease-in-out infinite alternate; }
+    .env-msg.env-fx-aurora .env-fx::before { animation: env-drift 11s ease-in-out infinite alternate; }
+    .env-msg .env-fx i { animation: env-speck 3.2s ease-in-out infinite alternate; }
+  }
+  @media (prefers-reduced-motion: no-preference) and (hover: hover) { .env-msg:hover .env-seal::after { animation: env-glint 0.68s ease-out; } }
+  @media (prefers-reduced-motion: reduce) { .env-msg.wobble { animation: none; } }
+  @keyframes env-twinkle { 0%, 100% { opacity: 0.15; transform: scale(0.6); } 50% { opacity: 0.85; transform: scale(1.1); } }
+  @keyframes env-idle { 0%, 70% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
+  @keyframes env-glint { from { transform: translateX(-120%); } to { transform: translateX(120%); } }
+  @keyframes env-sheen { 0%, 14% { transform: translateX(-30%); } 86%, 100% { transform: translateX(30%); } }
+  @keyframes env-drift { from { transform: translateX(-9%) skewX(-6deg); } to { transform: translateX(9%) skewX(6deg); } }
+  @keyframes env-speck { from { opacity: 0.08; transform: scale(0.6); } to { opacity: 0.95; transform: scale(1); } }
   .env-row { display: flex; flex-direction: column; align-items: flex-start; margin: 4px 0; }
   .env-row.mine { align-items: flex-end; }
   .env-row time { margin-top: 2px; font-size: 11px; color: var(--faint); }
@@ -4220,6 +4301,54 @@
   .eo-crown::after { content: "✨"; position: absolute; top: -9px; right: -12px; font-size: 11px; animation: eo-twinkle 1.6s ease-in-out infinite; }
   @keyframes eo-twinkle { 0%, 100% { opacity: 0.2; transform: scale(0.7) rotate(0); } 50% { opacity: 1; transform: scale(1.1) rotate(20deg); } }
   #eo-close { width: 100%; margin-top: 20px; }
+  #eo-buttons { display: grid; gap: 10px; }
+  #eo-open[hidden] { display: none; }
+  /* Sending and opening, as desktop does it: the same 3:2 red envelope
+     (Wallet 2.0's, mounted by OrienV1.mountEnvelope) across the top, the
+     steps below. It keeps its shape from sending to opened; opening spins
+     the seal, bursts gold and counts the amount up on the envelope itself.
+     Without the add-ons the old envelope above stays. */
+  .env-art { display: none; }
+  #env-veil #env-card.has-art, #eo-veil #eo-card.has-art { display: flex; flex-direction: column; width: min(440px, 100%); padding: 0; text-align: left; overflow-x: hidden; }
+  .has-art > .env-art { display: block; flex: none; order: 0; }
+  .has-art :is(.env-side, .env-main, .eo-side) { display: contents; }
+  #env-card.has-art #env-icon, #eo-card.has-art .eo-env { display: none; }
+  #env-card.has-art > *, #env-card.has-art :is(.env-side, .env-main) > * { margin-inline: 20px; }
+  #env-card.has-art > .env-art { margin: 0; }
+  #env-card.has-art #env-title { order: 1; margin-top: 18px; font-size: 16px; }
+  #env-card.has-art #env-amounts { order: 2; margin-top: 14px; }
+  #env-card.has-art .env-field { order: 3; }
+  #env-card.has-art #env-text { order: 4; margin-top: 14px; max-width: none; }
+  #env-card.has-art #env-fee { order: 5; margin-top: 6px; max-width: none; }
+  #env-card.has-art #env-pw-box { order: 6; margin-top: 12px; }
+  #env-card.has-art #env-problem { order: 7; }
+  #env-card.has-art #env-buttons { order: 8; }
+  #eo-card.has-art #eo-note { order: 1; margin: 16px 20px 0; text-align: left; }
+  #eo-card.has-art #eo-problem { order: 2; margin: 12px 20px 0; }
+  #eo-card.has-art #eo-list { order: 3; gap: 0; margin: 14px 0 0; }
+  #eo-card.has-art #eo-buttons { order: 4; }
+  /* The buttons stay in reach under a long list: one row, pinned to the bottom. */
+  :is(#env-card, #eo-card).has-art :is(#env-buttons, #eo-buttons) { position: sticky; bottom: 0; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 10px;
+    margin: auto 0 0; padding: 14px 20px 18px; border-top: 1px solid var(--line); background: var(--surface); }
+  :is(#env-card, #eo-card).has-art :is(#env-buttons, #eo-buttons):has(> [hidden]) { grid-template-columns: minmax(0, 1fr); }
+  #env-card.has-art #env-no, #eo-card.has-art #eo-close { order: -1; }
+  :is(#env-card, #eo-card).has-art :is(#env-buttons, #eo-buttons) button { width: 100%; min-width: 0; max-width: none; margin: 0; padding: 0 12px; }
+  /* Open: the seal's gold (a skin's seal colours). */
+  #eo-card.has-art #eo-open { border: 0; color: var(--env-seal-ink, #4a1606); font-weight: 680;
+    background: linear-gradient(180deg, var(--env-seal-1, #ffe796), var(--env-seal-2, #f5bb45) 60%, var(--env-seal-4, #e29c2b));
+    box-shadow: inset 0 1px color-mix(in srgb, var(--env-seal-1, #fff6cf) 80%, #fff), 0 6px 18px -6px color-mix(in srgb, var(--env-seal-2, #f0a83a) 60%, transparent); }
+  /* Who opened it: rows split by hairlines running edge to edge. */
+  #eo-card.has-art .eo-sum { padding: 0 20px 8px; }
+  #eo-card.has-art .eo-who { padding: 9px 20px; border-radius: 0; border-top: 1px solid var(--line); }
+  /* Waiting on the network: the seal turns. */
+  .env-art.busy .seal { animation: eo-turn .7s linear infinite !important; }
+  @media (prefers-reduced-motion: reduce) { .env-art.busy .seal { animation: none !important; opacity: .7; } }
+  /* On a phone: a sheet from the bottom, the envelope edge to edge. */
+  body.phone #env-veil, body.phone #eo-veil { place-items: end center; padding: 0; }
+  body.phone #env-veil #env-card.has-art, body.phone #eo-veil #eo-card.has-art { width: 100%; max-height: calc(100% - var(--safe-top) - 16px);
+    border-radius: 26px 26px 0 0; border-bottom: 0; transform: translateY(24px); }
+  body.phone #env-veil.on #env-card.has-art, body.phone #eo-veil.on #eo-card.has-art { transform: none; }
+  body.phone :is(#env-card, #eo-card).has-art :is(#env-buttons, #eo-buttons) { padding-bottom: calc(14px + var(--safe-bottom)); }
   /* Verifying a wallet from Home: a slim card, then a confirm over the app. */
   .vw-card { display: flex; align-items: center; gap: 12px; margin: 18px 0 4px; padding: 12px 12px 12px 14px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
   .vw-badge { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--pearl-ink);
@@ -7822,6 +7951,7 @@
   <div id="tip-buttons"><button class="primary pearl" id="tip-yes">Tip</button><button class="secondary" id="tip-no">Cancel</button></div>
 </div></div>
 <div id="env-veil" hidden><div id="env-card" role="dialog" aria-modal="true" aria-labelledby="env-title">
+  <div class="env-art" id="env-art"></div>
   <div class="env-side">
   <div id="env-icon"><span class="env-face"></span></div>
   <div id="env-title">Send a red envelope</div>
@@ -7849,6 +7979,7 @@
   <p id="wh-odds"></p>
 </div></div>
 <div id="eo-veil" hidden><div id="eo-card" role="dialog" aria-modal="true" aria-label="Red envelope">
+  <div class="env-art" id="eo-art"></div>
   <div class="eo-env" id="eo-env">
     <div class="eo-flap"></div>
     <div class="eo-coin"><span class="eo-mark"></span></div>
@@ -7861,7 +7992,7 @@
   <div class="eo-note" id="eo-note"></div>
   <div class="problem" id="eo-problem" hidden></div>
   <div class="eo-list" id="eo-list"></div>
-  <button class="secondary" id="eo-close">Close</button>
+  <div id="eo-buttons"><button class="primary" id="eo-open" hidden>Open</button><button class="secondary" id="eo-close">Close</button></div>
   </div>
 </div></div>
 <div id="vw-veil" hidden><div id="vw-sheet" role="dialog" aria-modal="true" aria-labelledby="vw-title">
@@ -22815,22 +22946,56 @@
     if (mineSent) return chat.room ? `${(e.claims || []).length} of ${e.shares} opened` : `Waiting for ${chat.conv ? chat.conv.with_name : "them"} to open it`;
     return "Tap to open";
   }
-  // The envelope in the chat. One that's still there to open wobbles as it
-  // arrives; opened, gone or expired, it fades.
+  // The envelope in the chat, drawn as Wallet 2.0 draws it (Envelope.svelte):
+  // its amount, and how it stands. One that's still there to open wobbles as
+  // it arrives; gone or expired, it keeps its colours and only its amount
+  // rests a touch; one you opened has a red seal.
   function envCard(e) {
     if (!e) return "";
     envs.set(e.id, e);
     const mineSent = envMine(e);
     const live = e.state === "open" && e.mine == null && e.left > 0 && !mineSent;
+    const got = e.mine != null;
+    const spent = !got && (["done", "expired", "failed"].includes(e.state) || (e.state === "open" && !e.left));
     const skin = envSkin(e);
-    return `<button class="env-msg${live ? " wobble" : " seen"}${skin.class ? ` ${skin.class}` : ""}"${skin.style ? ` style="${skin.style}"` : ""} data-env="${e.id}">
-      <span class="env-face"></span><span class="env-words"><b>Red envelope</b><small>${esc(envLine(e))}</small></span></button>`;
+    const fx = (/\benv-fx-(\w+)/.exec(skin.class) || [])[1];
+    const amount = envOrn(e.orn);
+    const id = `envl-${e.id}`;
+    // A starry skin's specks: Wallet 2.0's first twelve, [x, y, size].
+    const specks = fx !== "stars" ? "" : [[-12, -82, 1.4], [22, -64, 1], [48, -70, 1.6], [70, -38, 1.1], [84, -8, 1.5], [60, 18, 1], [78, 44, 1.3],
+      [44, 66, 1.6], [16, 86, 1.1], [-14, 64, 1.4], [-42, 78, 1], [-66, 52, 1.5]].map(([x, y, s], i) =>
+      `<i style="left:${50 + x / 2}%;top:${50 + y / 2}%;--size:${+(s * 1.5).toFixed(2)}px;animation-delay:-${+((i * 1.37) % 3.2).toFixed(2)}s"></i>`).join("");
+    // Four small twinkles: [left %, top %, delay s].
+    const sparks = [[12, 40, 0], [88, 34, 1.3], [8, 80, 2.4], [92, 76, 0.7]].map(([x, y, d]) =>
+      `<svg class="env-spark" style="left:${x}%;top:${y}%;animation-delay:${d}s" viewBox="-5 -5 10 10" aria-hidden="true"><path d="M0-5Q.6-.6 5 0Q.6.6 0 5Q-.6.6-5 0Q-.6-.6 0-5Z"/></svg>`).join("");
+    return `<button class="env-msg${live ? " wobble" : " seen"}${got ? " got" : spent ? " spent" : ""}${skin.class ? ` ${skin.class}` : ""}"${skin.style ? ` style="${skin.style}"` : ""} data-env="${e.id}">
+      <svg class="env-lattice" width="100%" height="100%" aria-hidden="true"><defs><pattern id="${id}" width="14" height="14" patternUnits="userSpaceOnUse"><path d="M7 0L14 7L7 14L0 7Z M7 3.5L10.5 7L7 10.5L3.5 7Z" fill="none" stroke-width=".5"/></pattern></defs><rect width="100%" height="100%" fill="url(#${id})"/></svg>
+      ${fx ? `<span class="env-fx" aria-hidden="true">${specks}</span>` : ""}
+      <svg class="env-flap" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="${id}-flap" x1="0" y1="0" x2="0" y2="1"><stop class="top" offset="0"/><stop class="bottom" offset="1"/></linearGradient></defs>
+        <path class="shade" d="M0 0H100V10L50 112L0 10Z"/><path fill="url(#${id}-flap)" d="M0 0H100V3L50 100L0 3Z"/><path class="edge" d="M0 3L50 100L100 3" vector-effect="non-scaling-stroke"/></svg>
+      ${sparks}<span class="env-seal" aria-hidden="true"><span class="env-mark"></span></span>
+      <span class="env-words"><b${amount.length > 10 ? ' class="long"' : ""}>${amount}<small>ORN</small></b><small>Red envelope<span class="env-dot"> · </span>${esc(envLine(e))}</small></span><span class="env-rim"></span></button>`;
   }
   const envKey = (e) => e ? [e.state, e.left, e.mine, (e.claims || []).length] : null;
   async function envConfig() {
     if (!env.config) env.config = await mk("GET", "/envelopes/config");
     return env.config;
   }
+  // Desktop's 3:2 envelope on top of the send ("env") and open ("eo")
+  // sheets, mounted once from the 2.0 add-ons and repainted after. Without
+  // them (or if it fails) the sheet keeps its own old envelope.
+  const envArts = {};
+  const envPicture = (name) => pics.has(name) ? Promise.resolve(pics.get(name)) : invoke("market_image", { name }).then((url) => { if (url) pics.set(name, url); return url || ""; });
+  function envArt(where, view) {
+    let art = envArts[where];
+    if (art && art.language !== (document.documentElement.lang || "en")) { try { art.destroy(); } catch {} art = envArts[where] = null; }
+    if (art) { art.set(view); return; }
+    if (!window.OrienV1?.mountEnvelope) return;
+    try { art = envArts[where] = OrienV1.mountEnvelope($(where + "-art"), view, envPicture); } catch (err) { console.warn("envelope", err); return; }
+    $(where + "-card").classList.add("has-art");
+  }
+  // Who sent it, as the envelope's avatar shows them.
+  const envSender = (e) => e.sender ? { id: e.sender.id, name: e.sender.name || "Someone", picture: e.sender.picture || null, look: e.sender.look } : null;
   // ---- Sending one ----
   function envAmount() {
     const own = $("env-own").value.trim();
@@ -22859,6 +23024,7 @@
       ? (shares === 1 ? `Sends ${sum} from this wallet. The first person to open it gets it all. If it isn't opened in 24 hours, it comes back to you.` : `Sends ${sum} from this wallet. The first ${shares} people to open it get a random share each. Whatever isn't opened in 24 hours comes back to you.`)
       : `Sends ${sum} from this wallet in a red envelope for ${chat.conv ? chat.conv.with_name : "them"}. If it isn't opened in 24 hours, it comes back to you.`);
     $("env-fee").hidden = !ok || !Number((env.config || {}).allowance_per_mille);
+    envSendArt();
     $("env-yes").disabled = !ok || env.busy || (typed && !$("env-pw").value);
     if (!env.busy) $("env-yes").textContent = ok ? (view && view.biometric && !typed ? `Send with ${bio}` : `Send ${sum}`) : "Send";
   }
@@ -22882,6 +23048,12 @@
     const skin = envMySkin();
     $("env-icon").className = skin.class;
     $("env-icon").style.cssText = skin.style;
+    envSendArt();
+  }
+  // The envelope it goes in: the skin you wear, with the amount as typed.
+  function envSendArt() {
+    const amount = envAmount(), typed = $("env-own").value.trim();
+    envArt("env", { amount: amount > 0 && Number.isFinite(amount) ? typed : "0", group: env.room, caption: env.room ? undefined : chat.conv ? chat.conv.with_name : undefined, skin: envMySkin().key });
   }
   function envCloseSend() {
     if (env.busy) return;
@@ -23581,9 +23753,16 @@
     const from = (e.sender && e.sender.name) || "Someone";
     $("eo-from").innerHTML = `${mkAvatar(e.sender && e.sender.name, e.sender && e.sender.picture, undefined, 34)}<b>From ${esc(from)}</b><span>${e.shares > 1 ? `${e.shares} shares · ${envOrn(e.orn)} ORN` : `${envOrn(e.orn)} ORN`}</span>`;
     $("eo-seal").disabled = !canOpen;
+    $("eo-open").hidden = !canOpen;
+    $("eo-open").disabled = false;
+    $("eo-buttons").style.cssText = skin.style; // Open in the skin's seal colours
     $("eo-bits").innerHTML = "";
+    // The envelope on top: what's in it, or what you got from it.
+    envArt("eo", { amount: envOrn(e.mine != null ? e.mine : e.orn), unit: e.mine != null ? "" : "ORN", got: e.mine != null, sender: envSender(e), skin: e.skin || null });
+    $("eo-art").classList.remove("busy");
+    const art = $("eo-card").classList.contains("has-art");
     let note = "";
-    if (canOpen) note = "Tap the gold seal to open it.";
+    if (canOpen) note = art ? "" : "Tap the gold seal to open it.";
     else if (e.state === "settling") note = "This envelope is on its way. It can be opened as soon as the network settles the payment.";
     else if (e.state === "failed") note = "This envelope didn't arrive, so there's nothing in it to open.";
     else if (e.mine == null && !canOpen) note = mineSent && e.state === "open" ? (chat.room ? "Others can open it until it's all gone or a day has passed. Whatever's left then comes back to you." : `Waiting for ${chat.conv ? chat.conv.with_name : "them"} to open it.`) : e.state === "expired" ? "This envelope has expired." : "Too late. Every share has been taken.";
@@ -23642,18 +23821,20 @@
       bits.appendChild(b);
     }
   }
-  $("eo-seal").onclick = async () => {
+  $("eo-seal").onclick = $("eo-open").onclick = async () => {
     const e = envs.get(eo.id);
     if (!e || eo.busy) return;
     if (chat.room && !(room.you && room.you.verified)) { problem("eo-problem", board.me ? "Link one of your wallets to open red envelopes." : "Sign in to Orien Network to open red envelopes."); return; }
     eo.busy = true;
     $("eo-problem").hidden = true;
     $("eo-env").classList.add("busy");
+    $("eo-art").classList.add("busy");
+    $("eo-open").disabled = true;
     feel("light");
     let answer;
     // Paid to the wallet open here when it's linked to the account.
     try { answer = await mk("POST", `/envelopes/${e.id}/open`, view && view.address ? { wallet: view.address } : {}); }
-    catch (err) { eo.busy = false; $("eo-env").classList.remove("busy"); problem("eo-problem", mkProblem(err)); envOpenFetch(true); return; }
+    catch (err) { eo.busy = false; $("eo-env").classList.remove("busy"); $("eo-art").classList.remove("busy"); $("eo-open").disabled = false; problem("eo-problem", mkProblem(err)); envOpenFetch(true); return; }
     eo.busy = false;
     const now = answer.envelope || e;
     if (answer.got != null) now.mine = answer.got;
@@ -23663,8 +23844,13 @@
     if (eo.id !== now.id) return;
     const box = $("eo-env");
     box.classList.remove("busy");
+    $("eo-art").classList.remove("busy");
     if (now.mine != null) {
       $("eo-amt-sub").textContent = "ORN for you";
+      $("eo-open").hidden = true;
+      // Opened on the envelope itself: the seal spins, gold bursts out of it
+      // and the amount counts up (the old envelope's coin, when it shows).
+      envArt("eo", { amount: envOrn(now.mine), unit: "", got: true, sender: envSender(now), skin: now.skin || null, fresh: true });
       // Somewhere other than the open wallet (this one isn't linked): say where.
       if (answer.wallet && view && answer.wallet !== view.address) {
         const w = walletList.find((x) => x.address === answer.wallet);
