@@ -1,0 +1,26 @@
+/* A crew invite card in a 1.x chat (InviteCard, mounted by mountCrewInvite).
+   Its colours come from 1.x's theme, and 1.x's own .words, .done and .problem
+   rules (recovery phrase, success screen, form errors) are undone here. */
+.v1-crew-invite-host {
+  display: block; max-width: 100%;
+  --stroke: var(--line); --quiet: var(--dim); --muted: var(--faint); --danger: var(--bad);
+}
+.v1-crew-invite-host .v1-crew-invite { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 100%; }
+.v1-crew-invite-host .v1-crew-invite.member { cursor: pointer; }
+.v1-crew-invite-host .v1-crew-invite .invite {
+  width: min(340px, 100%); box-sizing: border-box; margin-top: 0; gap: 10px 12px; padding: 12px;
+  background: var(--surface); border-color: var(--line); color: var(--ink); text-align: left;
+}
+.v1-crew-invite-host .v1-crew-invite .invite .words {
+  display: block; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; list-style: none; counter-reset: none;
+}
+.v1-crew-invite-host .v1-crew-invite .invite .done { padding: 0; text-align: left; justify-content: flex-start; }
+.v1-crew-invite-host .v1-crew-invite .invite .problem { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--bad); }
+.v1-crew-invite-host .v1-crew-invite .invite .accept {
+  min-height: 36px; padding: 0 16px; border: 0; border-radius: 18px;
+  background: var(--ink); color: var(--ground); cursor: pointer;
+}
+.v1-crew-invite-host .v1-crew-invite .open {
+  display: inline-flex; align-items: center; gap: 2px; margin: 0; padding: 4px 2px; border: 0; background: none;
+  color: var(--dim); font-size: 12.5px; font-weight: 500; cursor: pointer;
+}

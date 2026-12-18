@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount, type Snippet } from 'svelte';
+  import { onDestroy, onMount, tick, type Snippet } from 'svelte';
   import Toast from '../../components/Toast.svelte';
   import Flag from '@lucide/svelte/icons/flag';
   import Search from '@lucide/svelte/icons/search';
@@ -63,6 +63,7 @@
   let open = $state(true);
   // Joining by a pasted link.
   let pasted = $state('');
+  let pasteField = $state<HTMLElement>();
   let width = $state(window.innerWidth);
   let timer: ReturnType<typeof setInterval>;
   const days = $derived(new Intl.DateTimeFormat(settings.language, { day: 'numeric', month: 'short' }));
@@ -89,6 +90,22 @@
   });
   onDestroy(() => clearInterval(timer));
   export function home() { inviting = false; editing = false; boardView = false; void load(); }
+  /** Open a crew link (orien.network/c/<slug>?i=<code>): an invite goes in
+   *  the "Have an invite link?" field, ready to Join; a crew's own link
+   *  searches the public crews for it. In a crew, its page stays. */
+  export async function follow(link: { slug?: string; code?: string }) {
+    inviting = false; editing = false; boardView = false;
+    if (link.code) { pasted = link.code; term = ''; }
+    else if (link.slug) term = link.slug.replace(/-/g, ' ').trim().slice(0, 40);
+    await load();
+    // A taken name gets "-2" and so on after its slug, which the name lacks.
+    const bare = link.slug?.replace(/-\d+$/, '');
+    if (!link.code && link.slug && bare && bare !== link.slug && !crew && !list?.crews.some(c => c.slug === link.slug)) {
+      term = bare.replace(/-/g, ' ').trim().slice(0, 40);
+      await loadList();
+    }
+    if (link.code && !crew) { await tick(); pasteField?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  }
   export function leaderboard() { inviting = false; editing = false; boardView = true; void loadList(); }
 
   async function act(run: () => Promise<CrewPage>) {
@@ -304,7 +321,7 @@
       </main>
       <aside class="start">
         <h2>{t('Have an invite link?')}</h2>
-        <div class="paste">
+        <div class="paste" bind:this={pasteField}>
           <input bind:value={pasted} placeholder="orien.network/c/…" aria-label={t('Invite link')}/>
           <button class="action" disabled={!code || busy || !viewer} onclick={joinLink}>{t('Join')}</button>
         </div>
