@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { labels } from '../src/labels.ts';
 import { chatKey, rows, type Inbox } from '../src/services/messages.ts';
 import { drawOrien, level, looks } from '../src/features/pets/orien.ts';
-import { matches, PETS_WALLET, payIssue } from '../src/features/pets/pay.ts';
+import { matches, PETS_WALLET, payIssue, raysCost, raysShort, sameInRays } from '../src/features/pets/pay.ts';
 import { orbitFrames, OUTFIT_SLOTS, outfitOf, PIECES } from '../src/features/pets/outfits.ts';
 import { items } from '../src/features/looks/looks.ts';
 import type { PetState } from '../src/services/pets.ts';
@@ -43,6 +43,21 @@ test('ORN for an Orien goes only to the official Orien Pets wallet', () => {
   const review = { to: 'b'.repeat(64), amount: '10', fee: '0.03', sequence: '7', balance: '100', resume: null };
   assert(matches({ order, owner: 'a'.repeat(64), review, total: '10.03' }, { to: review.to, amount: '10', fee: '0.03', reference: 'a'.repeat(64) + '/7' }));
   assert(!matches({ order, owner: 'a'.repeat(64), review, total: '10.03' }, { to: review.to, amount: '10', fee: '0.03', reference: 'a'.repeat(64) + '/8' }));
+});
+
+test('Rays pay for an Orien and its food, one Ray for each ORN, where the Market takes them', () => {
+  const packs = [{ meals: 1, orn: '1', rays: 1 }, { meals: 7, orn: '7', rays: 7 }, { meals: 30, orn: '30', rays: 30 }];
+  const state: PetState = { pet: null, pay_to: null, free: false, wallets: [], waiting: null,
+    prices: { adopt: '10', meal: '1', packs, rays: { adopt: 10, meal: 1 } }, rays: { balance: 8.5, on_hold: 3, reason: null } };
+  assert.deepEqual([raysCost(state, 'adopt', 3), raysCost(state, 'food', 7), raysCost(state, 'food', 5)], [10, 7, undefined]);
+  assert.equal(raysShort(state, 10), 2, 'settled Rays only, rounded up');
+  assert.equal(raysShort(state, 7), 0);
+  assert(sameInRays(state));
+  assert(!sameInRays({ ...state, prices: { ...state.prices, rays: { adopt: 20, meal: 1 } } }));
+  // A Market from before takes ORN only: no Rays choice at all.
+  const before: PetState = { ...state, rays: undefined, prices: { adopt: '10', meal: '1', packs: packs.map(({ meals, orn }) => ({ meals, orn })) } };
+  assert.equal(raysCost(before, 'adopt', 3), undefined);
+  assert(!sameInRays(before));
 });
 
 // The Market writes an Orien's temperaments, interests and unfed-morning

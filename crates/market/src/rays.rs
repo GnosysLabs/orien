@@ -17,8 +17,9 @@
 //! person's balance. Each Sunday at 00:00 UTC OrienBot tells the group chat
 //! how the week went.
 //!
-//! Settled Rays are spent in the shop (shop.rs). They are never paid out in
-//! ORN: cashing out ended in December 2026. The Rays wallet (--rays-wallet)
+//! Settled Rays are spent in the shop (shop.rs) and on adopting and feeding
+//! an Orien (pets.rs). They are never paid out in ORN: cashing out ended in
+//! December 2026. The Rays wallet (--rays-wallet)
 //! still takes ORN paid in the shop, pays back shop orders that couldn't be
 //! given, and finishes any payment owed from before (old cash outs and the
 //! X campaign's claims).
@@ -666,6 +667,7 @@ impl Store {
         let oldest: Option<i64> = self.db.query_row("SELECT MIN(at) FROM rays_events WHERE account = ?1 AND status = 'pending'", [account], |r| r.get(0))?;
         let reason = self.rays_why_not(account)?;
         let shop = self.shop_activity(account)?;
+        let pets = self.pet_rays_activity(account)?;
         Ok(json!({
             "active": active,
             "eligible": reason.is_none(),
@@ -691,6 +693,8 @@ impl Store {
             // Cash outs from before they ended, kept as history.
             "payouts": payouts,
             "shop": shop,
+            // Adopting and food for an Orien paid with Rays (pets.rs).
+            "pets": pets,
             "gave": gave,
         }))
     }

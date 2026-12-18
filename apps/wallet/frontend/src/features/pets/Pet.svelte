@@ -18,6 +18,7 @@
   import PetAvatar from './PetAvatar.svelte';
   import { level } from './orien.ts';
   import PetPay from './PetPay.svelte';
+  import { sameInRays } from './pay.ts';
   import Wardrobe from './Wardrobe.svelte';
   import { feed as feedState } from '../community/feed.svelte.ts';
   import { byId } from '../looks/looks.ts';
@@ -112,13 +113,20 @@
     hatching = undefined;
   }
 
-  function adopted(next: PetState) {
+  function adopted(next: PetState, rays = false) {
     paying = undefined;
     const fresh = !view?.pet && !!next.pet;
     view = next;
     if (fresh) void hatch();
+    // Rays spent here: the Rays count in Community shows it at once.
+    if (rays) void shop?.updateRays();
     changed();
   }
+  // Prices read "10 Rays or ORN" where Rays pay too, one for each ORN.
+  const both = $derived(!!view && !view.free && sameInRays(view));
+  const perDay = (meal: string) => !both ? format('{0} ORN a day', meal)
+    : meal === '1' ? t('1 Ray or ORN a day') : format('{0} Rays or ORN a day', meal);
+  const price = (orn: string) => !both ? format('{0} ORN', orn) : orn === '1' ? t('1 Ray or ORN') : format('{0} Rays or ORN', orn);
 
   // The Market marks the chat read on an open /pets/me request. Replies to
   // naming, feeding and chatting arrive directly, outside that read path.
@@ -260,7 +268,7 @@
       <div class="packs">
         {#each view?.prices.packs ?? [] as pack (pack.meals)}
           <button disabled={busy || p.meals + pack.meals > 400} onclick={() => paying = { item: 'food', meals: pack.meals }}>
-            <b>{pack.meals === 1 ? t('1 day of food') : format('{0} days of food', pack.meals)}</b><small>{view?.free ? t('Free') : format('{0} ORN', pack.orn)}</small>
+            <b>{pack.meals === 1 ? t('1 day of food') : format('{0} days of food', pack.meals)}</b><small>{view?.free ? t('Free') : price(pack.orn)}</small>
           </button>
         {/each}
       </div>
@@ -318,8 +326,8 @@
       <h2>{t('Adopt an Orien')}</h2>
       <p class="lead">{t('A little friend that lives in your Messages. It hatches with its own look and personality, gets to know you, and remembers what you tell it.')}</p>
       <ul class="facts">
-        <li><b>{view ? format('{0} ORN', view.prices.adopt) : '10 ORN'}</b><span>{t('Includes 3 days of food')}</span></li>
-        <li><b>{view ? format('{0} ORN a day', view.prices.meal) : format('{0} ORN a day', '1')}</b><span>{t('Feed it once a day to chat that day')}</span></li>
+        <li><b>{view ? price(view.prices.adopt) : '10 ORN'}</b><span>{t('Includes 3 days of food')}</span></li>
+        <li><b>{perDay(view?.prices.meal ?? '1')}</b><span>{t('Feed it once a day to chat that day')}</span></li>
         <li><b>{t('Never dies')}</b><span>{t('Without food it just gets sleepy, until you come back')}</span></li>
       </ul>
       {#if shut}
@@ -328,7 +336,7 @@
         <p class="status" role="status"><span class="pulse" aria-hidden="true"></span>{t('Waiting for the network to show your payment. Usually under a minute; it counts even if you close this.')}</p>
       {:else if view}
         <button class="action primary big" onclick={() => paying = { item: 'adopt', meals: 3 }}>
-          {view.free ? t('Adopt an Orien') : format('Adopt for {0} ORN', view.prices.adopt)}</button>
+          {view.free || view.rays ? t('Adopt an Orien') : format('Adopt for {0} ORN', view.prices.adopt)}</button>
       {/if}
       {#if issue}<p class="alert" role="alert">{tr(issue)}</p>{/if}
     </div>
@@ -436,7 +444,7 @@
   /* Three facts in a column of hairlines, edge to edge across it. */
   .facts { list-style: none; margin: 8px 0 6px; padding: 0; width: min(430px, 100%); border-top: 1px solid var(--divider); }
   .facts li { display: flex; align-items: baseline; gap: 14px; padding: 11px 2px; border-bottom: 1px solid var(--divider); text-align: left; font-size: 13px; }
-  .facts b { flex: none; width: 112px; font-weight: 600; }
+  .facts b { flex: none; width: 132px; font-weight: 600; }
   .facts span { color: var(--quiet); }
   .big { min-height: 40px; padding: 0 22px; font-size: 14px; }
   .alert, .status { max-width: 430px; padding: 10px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--stroke);

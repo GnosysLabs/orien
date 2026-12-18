@@ -11,7 +11,8 @@
 //!
 //! A purchase takes settled Rays only (past the 3-day hold, see rays.rs),
 //! so faked activity that gets deleted is dropped before it can buy
-//! anything. The shop is the only place Rays go: they are never paid in ORN.
+//! anything. Rays go only here and to an Orien's adoption and food
+//! (pets.rs): they are never paid in ORN.
 //!
 //! The server only knows item ids and prices. The apps hold the art, and
 //! draw an id they don't know as nothing.
@@ -386,7 +387,7 @@ impl Store {
     }
 
     /// Rays `account` can spend now: settled ones.
-    fn shop_balance(&self, account: i64) -> Result<i64> {
+    pub(crate) fn shop_balance(&self, account: i64) -> Result<i64> {
         Ok(self
             .db
             .query_row("SELECT carry FROM rays_balances WHERE account = ?1", [account], |r| r.get(0))
@@ -395,7 +396,7 @@ impl Store {
     }
 
     /// Rays of `account` still on hold, for the shop to say so.
-    fn shop_on_hold(&self, account: i64) -> Result<i64> {
+    pub(crate) fn shop_on_hold(&self, account: i64) -> Result<i64> {
         Ok(self.db.query_row(
             "SELECT COALESCE(SUM(amount), 0) FROM rays_events WHERE account = ?1 AND status = 'pending'",
             [account],

@@ -853,5 +853,18 @@
   "Addresses locked on this device": "此裝置上的地址已鎖定",
   "Unlock once to show balances, activity and receiving addresses for every network. No funds move.": "解鎖一次，即可查看所有網路的餘額、動態和收款地址。資金不會移動。",
   "Unlock addresses": "解鎖地址",
-  "Unlocking…": "正在解鎖…"
+  "Unlocking…": "正在解鎖…",
+  "1 Ray": "1 Rays",
+  "Pay {0} Rays": "支付 {0} Rays",
+  "Pay 1 Ray": "支付 1 Rays",
+  "{0} Rays a day": "每天 {0} Rays",
+  "1 Ray a day": "每天 1 Rays",
+  "{0} Rays or ORN": "{0} Rays 或 ORN",
+  "1 Ray or ORN": "1 Rays 或 ORN",
+  "{0} Rays or ORN a day": "每天 {0} Rays 或 ORN",
+  "1 Ray or ORN a day": "每天 1 Rays 或 ORN",
+  "{0} Rays left after.": "支付後剩餘 {0} Rays。",
+  "To use Rays: {0}.": "使用 Rays：{0}。",
+  "Your account can’t use Rays right now.": "你的帳戶暫時不能使用 Rays。",
+  "Adopted an Orien": "領養了一隻 Orien"
 }
