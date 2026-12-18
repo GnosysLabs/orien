@@ -406,6 +406,7 @@ pub(super) fn decode(
                 .unwrap_or_default();
             let reason = answer["error"].as_str().unwrap_or("");
             if let Some(code) = effect_refusal(reason)
+                .or_else(|| shout_refusal(reason))
                 .or_else(|| shop_refusal(reason))
                 .or_else(|| spotlight_refusal(reason))
                 .or_else(|| envelope_refusal(reason))
@@ -438,6 +439,24 @@ pub(super) fn decode(
         .map_err(|_| unknown)?;
     exact_units(&mut result);
     Ok(result)
+}
+
+/// Why a shout in the group chat didn't start, or couldn't be ended, in the
+/// Market's words (room.rs), so the chat can say so in the reader's language.
+fn shout_refusal(reason: &str) -> Option<&'static str> {
+    Some(if reason.contains("shouting right now") {
+        "shout-busy"
+    } else if reason.contains("more settled Rays to shout") {
+        "shout-short"
+    } else if reason.contains("only shout your own") {
+        "shout-own"
+    } else if reason.contains("That message is gone") {
+        "shout-gone"
+    } else if reason.contains("Shout isn't open") {
+        "shout-closed"
+    } else {
+        return None;
+    })
 }
 
 /// The Rays shop's refusals, told apart so the shop can say what went wrong
@@ -713,6 +732,7 @@ pub async fn send_text(
     reply_to: Option<u64>,
     gif: Option<Gif>,
     pictures: Option<Vec<String>>,
+    shout: Option<bool>,
     effect: Option<String>,
 ) -> Result<Value> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -721,12 +741,15 @@ pub async fn send_text(
         let body = body.trim();
         let pictures = pictures.unwrap_or_default();
         let media = !pictures.is_empty() || gif.is_some();
+        // Only the group chat has shouts.
+        let shout = shout.unwrap_or(false);
         if pictures.len() > 4
             || pictures.iter().any(|name| !photo_name(name))
             || gif
                 .as_ref()
                 .is_some_and(|g| !g.valid() || !pictures.is_empty())
             || (media && !body.is_empty() && !matches!(chat, Chat::Room {}))
+            || (shout && !matches!(chat, Chat::Room {}))
             || effect.as_deref().is_some_and(|id| !effect_id(id))
         {
             return Err("invalid");
@@ -751,11 +774,18 @@ pub async fn send_text(
         // is down, it is sent again by itself (the box stays in "sending")
         // until it goes through, instead of failing.
         let client_id = message_id();
+        let mut message = json!({"body":body,"reply_to":reply_to,"gif":gif,"pictures":pictures,"client_id":client_id});
+        if shout {
+            message["shout"] = json!(true);
+        }
+        if let Some(effect) = &effect {
+            message["effect"] = json!(effect);
+        }
         let started = std::time::Instant::now();
         let mut wait = Duration::from_secs(2);
         let answer = loop {
             let result = decode(
-                network.request("POST", &path).send_json(json!({"body":body,"reply_to":reply_to,"gif":gif,"pictures":pictures,"effect":effect,"client_id":client_id})),
+                network.request("POST", &path).send_json(message.clone()),
                 true,
             );
             still_current(&app, generation, &network)?;
@@ -768,17 +798,34 @@ pub async fn send_text(
                 other => break other?,
             }
         };
-        let (id, conversation) = match chat {
-            Chat::Direct { .. } | Chat::Person { .. } => (
-                answer["message"]["id"].as_u64(),
-                Some(answer["conversation"].as_u64().ok_or("unconfirmed")?),
-            ),
-            _ => (answer["id"].as_u64(), None),
-        };
-        Ok(json!({"id":id.ok_or("unconfirmed")?, "conversation":conversation,"bot":answer["bot"]}))
+        receipt(&chat, &answer, shout)
     })
     .await
     .map_err(|_| "unconfirmed")?
+}
+
+/// What Messages learns from a message sent. One sent as a shout comes back
+/// with `shout`: the shout it started, or null with `shout_error` when someone
+/// else's started first and it went out as a normal message. An older Market,
+/// which can't shout yet, leaves `shout` out altogether.
+fn receipt(chat: &Chat, answer: &Value, shout: bool) -> Result<Value> {
+    let (id, conversation) = match chat {
+        Chat::Direct { .. } | Chat::Person { .. } => (
+            answer["message"]["id"].as_u64(),
+            Some(answer["conversation"].as_u64().ok_or("unconfirmed")?),
+        ),
+        _ => (answer["id"].as_u64(), None),
+    };
+    let mut sent = json!({"id":id.ok_or("unconfirmed")?, "conversation":conversation,"bot":answer["bot"]});
+    if shout {
+        if let Some(live) = answer.get("shout") {
+            sent["shout"] = live.clone();
+        }
+        if let Some(why) = answer["shout_error"].as_str() {
+            sent["shout_error"] = json!(why);
+        }
+    }
+    Ok(sent)
 }
 
 #[cfg(test)]
@@ -928,6 +975,46 @@ mod tests {
             shop_refusal("That item isn't in the shop."),
             Some("not-sold")
         );
+    }
+
+    #[test]
+    fn shout_refusals_are_told_apart() {
+        // The Market's own words for a shout that can't start or end.
+        for (said, code) in [
+            ("Someone is shouting right now. Try again when it ends.", "shout-busy"),
+            ("You need more settled Rays to shout.", "shout-short"),
+            ("You can only shout your own messages.", "shout-own"),
+            ("That message is gone.", "shout-gone"),
+            ("Shout isn't open on Orien Network yet.", "shout-closed"),
+        ] {
+            assert_eq!(shout_refusal(said), Some(code), "{said}");
+            assert_eq!(shop_refusal(said), None, "{said}");
+        }
+        assert_eq!(shout_refusal("You need 6 more settled Rays for this."), None);
+        assert_eq!(shout_refusal("This red envelope is for someone else"), None);
+    }
+
+    #[test]
+    fn a_shout_receipt_says_whether_the_market_shouted() {
+        let live = json!({"id":4, "left":300, "message":{"id":12}});
+        let room = Chat::Room {};
+        let sent = receipt(&room, &json!({"id":12, "bot":null, "shout":live}), true).unwrap();
+        assert_eq!(sent["id"], 12);
+        assert_eq!(sent["shout"]["id"], 4);
+        // Someone else's shout started first: a normal message, and why.
+        let raced = receipt(&room, &json!({"id":13, "shout":null, "shout_error":"Someone is shouting right now."}), true).unwrap();
+        assert_eq!(raced["shout"], Value::Null);
+        assert!(raced.get("shout").is_some());
+        assert_eq!(raced["shout_error"], "Someone is shouting right now.");
+        // An older Market leaves `shout` out: it didn't shout.
+        let old = receipt(&room, &json!({"id":14}), true).unwrap();
+        assert!(old.get("shout").is_none());
+        // A normal message says nothing about shouts.
+        let normal = receipt(&room, &json!({"id":15, "shout":null}), false).unwrap();
+        assert!(normal.get("shout").is_none());
+        let direct = receipt(&Chat::Direct { id: 3 }, &json!({"message":{"id":9}, "conversation":3}), false).unwrap();
+        assert_eq!(direct["conversation"], 3);
+        assert_eq!(receipt(&room, &json!({}), true), Err("unconfirmed"));
     }
 
     #[test]

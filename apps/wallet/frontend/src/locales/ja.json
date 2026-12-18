@@ -1184,5 +1184,20 @@
   "Replies and reposts can't be in the spotlight.": "返信とリポストはスポットライトにできません。",
   "You already have a post in the spotlight.": "すでにスポットライト中の投稿があります。",
   "All 3 spotlights are taken right now.": "現在、スポットライトの 3 枠はすべて埋まっています。",
-  "Pick 1 to 3 hours.": "1〜3 時間を選んでください。"
+  "Pick 1 to 3 hours.": "1〜3 時間を選んでください。",
+  "Shout": "シャウト",
+  "End shout": "シャウトを終了",
+  "End this shout?": "このシャウトを終了しますか？",
+  "Shout this message?": "このメッセージをシャウトしますか？",
+  "It glows on top of the group chat for {0} minutes.": "グループチャットの一番上で{0}分間光ります。",
+  "Your message glows on top of the group chat for {0} minutes": "あなたのメッセージがグループチャットの一番上で{0}分間光ります",
+  "Someone is shouting right now. Free again in {0}": "ほかの人がシャウト中です。あと{0}で空きます",
+  "You need {0} more Rays to shout": "シャウトするには Rays があと{0}必要です",
+  "Someone else’s shout started just before yours. Your message went out as usual, and no Rays were taken.": "ほかの人のシャウトが直前に始まりました。メッセージは通常どおり送信され、Rays は使われていません。",
+  "Someone is shouting right now. Try again when it ends.": "ほかの人がシャウト中です。終わってからもう一度お試しください。",
+  "You need more settled Rays to shout.": "シャウトするには使える Rays が足りません。",
+  "You can only shout your own messages.": "シャウトできるのは自分のメッセージだけです。",
+  "That message is gone.": "そのメッセージはもうありません。",
+  "Shout isn't open on Orien Network yet.": "シャウトは Orien Network でまだ始まっていません。",
+  "Shouted in the group chat": "グループチャットでシャウト"
 }

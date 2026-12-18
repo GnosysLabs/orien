@@ -2176,6 +2176,76 @@
   #msg-menu.compact .menu-row:nth-child(2)::before { display: none; }
   #msg-menu.compact .menu-row:nth-child(even) { border-left: 1px solid rgba(var(--tint), 0.12); border-radius: 0 11px 11px 0; }
   #msg-menu [data-armed] { background: rgba(255, 69, 58, 0.14); }
+  #msg-menu [data-armed][data-rm-shout] { background: rgba(var(--shout), 0.16); }
+  /* ---- Shout: a message someone paid Rays for, pinned glowing on top of
+     the group chat for a few minutes. One warm gold, the Rays' own sun; the
+     glow breathes out and back in, so it never jumps. ---- */
+  :root { --shout: 255, 175, 72; --shout-ink: var(--rays-sunlight); }
+  .rm-shout { flex-shrink: 0; display: flex; flex-direction: column; gap: 6px; margin: -10px 0 0; padding: 9px 10px 10px 12px;
+    border: 1px solid rgba(var(--shout), 0.42); border-radius: 16px; cursor: pointer; color: var(--ink); font-size: 14px;
+    background: linear-gradient(180deg, rgba(var(--shout), 0.12), rgba(var(--shout), 0.04)), var(--surface);
+    animation: rm-shout-glow 2.6s ease-in-out infinite alternate; }
+  .rm-shout[hidden] { display: none; }
+  @keyframes rm-shout-glow { from { box-shadow: 0 0 4px rgba(var(--shout), 0.10); } to { box-shadow: 0 0 16px rgba(var(--shout), 0.30); } }
+  .rm-shout-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .rm-shout-face { flex: none; display: grid; width: 26px; height: 26px; }
+  .rm-shout-face .avatar { position: relative; overflow: hidden; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--surface-hover); color: var(--ink); font-size: 12px; font-weight: 600; }
+  .rm-shout-face .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .rm-shout-name { min-width: 0; font-size: 13.5px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+  .rm-shout-tag { flex: none; display: inline-flex; align-items: center; gap: 5px; margin-left: auto; height: 24px; padding: 0 9px;
+    border-radius: 999px; background: rgba(var(--shout), 0.16); color: var(--shout-ink); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+  .rm-shout-tag svg { width: 13px; height: 13px; }
+  .rm-shout-tag time { font-variant-numeric: tabular-nums; opacity: 0.85; }
+  .rm-shout-x { flex: none; width: 28px; height: 28px; margin: -2px -4px -2px -2px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center;
+    background: none; color: var(--dim); cursor: pointer; }
+  .rm-shout-x svg { width: 14px; height: 14px; }
+  @media (hover: hover) { .rm-shout-x:hover { color: var(--ink); background: rgba(var(--tint), 0.07); } }
+  .rm-shout-body { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+  /* Every word shows; a long one scrolls inside, the bar no taller than
+     about a third of the screen. */
+  .rm-shout-words { flex: 1; min-width: 0; max-height: max(64px, calc(33vh - 56px)); overflow-y: auto; overscroll-behavior: contain;
+    line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+  /* Typing, with the keyboard up: three lines, the rest a scroll away. */
+  body.kb-up .rm-shout-words { max-height: calc(1.45em * 3); }
+  .rm-shout-words.more { -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent); }
+  .rm-shout-thumb { flex: none; position: relative; width: 44px; height: 44px; overflow: hidden; border-radius: 10px; background: var(--surface-hover); }
+  .rm-shout-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .rm-shout-ask { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(var(--shout), 0.22); cursor: default; }
+  .rm-shout-ask > span:first-child { flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 600; }
+  /* Both answers stay together at the right, on the next line if need be. */
+  .rm-shout-go { flex: none; display: flex; gap: 8px; margin-left: auto; }
+  .rm-shout .rm-shout-ask .pill { height: 38px; padding: 0 16px; font-size: 13px; }
+  .rm-shout-ask .pill.bad { color: #ff7b72; border-color: rgba(255, 123, 114, 0.45); }
+  /* The shouted message in the chat glows the same, while it's on top. */
+  .rm-msg.shouted { background: linear-gradient(180deg, rgba(var(--shout), 0.10), rgba(var(--shout), 0.05));
+    animation: rm-shout-row 2.6s ease-in-out infinite alternate; }
+  @keyframes rm-shout-row { from { box-shadow: inset 0 0 0 1px rgba(var(--shout), 0.30), 0 0 4px rgba(var(--shout), 0.08); }
+    to { box-shadow: inset 0 0 0 1px rgba(var(--shout), 0.55), 0 0 12px rgba(var(--shout), 0.24); } }
+  /* Writing a shout: what it costs above the box, and the box glows. */
+  .rm-shout-strip { flex-shrink: 0; display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 8px 12px; border-radius: 14px;
+    border: 1px solid rgba(var(--shout), 0.38); background: linear-gradient(180deg, rgba(var(--shout), 0.10), rgba(var(--shout), 0.04)), var(--surface); }
+  .rm-shout-strip[hidden] { display: none; }
+  .rm-shout-strip > svg { flex: none; width: 18px; height: 18px; color: var(--shout-ink); }
+  .rm-shout-say { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 12.5px; line-height: 1.35; color: var(--dim); overflow-wrap: anywhere; }
+  .rm-shout-say b { color: var(--shout-ink); font-weight: 600; font-size: 13px; }
+  .rm-shout-strip .ch-ask-x { margin: -6px -6px -6px 0; }
+  /* Why a shout can't start: the same place, quieter. */
+  .rm-shout-strip.note { border-color: var(--line); background: var(--surface); }
+  .rm-shout-strip.note > svg { color: var(--faint); }
+  .rm-shout-strip.note .rm-shout-say { color: var(--ink); }
+  #ch-compose.shouting { border-color: rgba(var(--shout), 0.75); animation: rm-shout-glow 2.6s ease-in-out infinite alternate; }
+  #ch-compose.shouting .ch-send { background: linear-gradient(180deg, #ffe29f, #ffaf48); color: #3a2604; }
+  .rm-plus-menu .rm-plus-two { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .rm-plus-menu .rm-plus-two small { color: var(--dim); font-size: 12px; line-height: 1.3; }
+  .rm-plus-menu .menu-row b.rm-plus-mega { color: var(--shout-ink); }
+  .rm-msg.shouted.flash { background: rgba(var(--shout), 0.2); }
+  .rm-shout:not([hidden]) + .env-bar { margin-top: 8px; }
+  :is(.rm-tools, #msg-menu) [data-rm-shout] svg { color: var(--shout-ink); }
+  .rays-row .rays-amt.spent { color: var(--dim); }
+  .rays-row .rays-ico.shout { color: var(--shout-ink); }
+  .rays-row .rays-ico.shout svg { width: 19px; height: 19px; }
+  @media (prefers-reduced-motion: reduce) { .rm-shout, .rm-msg.shouted, #ch-compose.shouting { animation: none; } }
   .rm-msg .cm-picker { top: -52px; right: 10px; }
   .rm-msg .report-box { grid-column: 2; margin-top: 8px; }
   .rm-more { align-self: center; margin: 4px 0 10px; }
@@ -6457,6 +6527,7 @@
         <button class="menu-row bad" id="ch-delete"><span>Delete conversation</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
       </div>
       <button class="ch-about" id="ch-about"></button>
+      <div class="rm-shout" id="rm-shout" hidden></div>
       <button class="env-bar" id="env-bar" hidden></button>
       <div class="rm-bans" id="rm-bans" hidden></div>
       <div class="rm-bans gp-panel" id="gp-panel" hidden></div>
@@ -6489,6 +6560,7 @@
       <div class="problem" id="ch-problem" hidden></div>
       <div class="rm-reply" id="rm-reply" hidden><span class="rm-reply-text" id="rm-reply-text"></span><button class="ch-ask-x" id="rm-reply-x" aria-label="Stop replying"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
       <div class="rm-attach" id="rm-attach" hidden></div>
+      <div class="rm-shout-strip" id="rm-shout-strip" role="status" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/></svg><span class="rm-shout-say" id="rm-shout-say"></span><button class="ch-ask-x" id="rm-shout-x" aria-label="Cancel shout"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
       <div class="rm-mention" id="rm-mention" role="listbox" aria-label="Mention someone" hidden></div>
       <div class="ch-menu rm-plus-menu" id="rm-plus-menu" role="menu" hidden>
         <button class="menu-row" id="rm-plus-photo" role="menuitem"><span>Photo</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></button>
@@ -6496,6 +6568,7 @@
         <button class="menu-row" id="rm-plus-env" role="menuitem"><span>Red envelope</span><b class="rm-plus-env" data-no-i18n>🧧</b></button>
         <button class="menu-row" id="rm-plus-wheel" role="menuitem"><span>Lucky wheel</span><b class="rm-plus-wheel"><svg class="wh-mini" viewBox="-52 -52 104 104" aria-hidden="true"><circle r="49" fill="#2a1d06"/><circle r="45.5" fill="none" stroke="#f2c94c" stroke-width="7"/><path d="M0 0L0.0 -40.0A40 40 0 0 1 34.64 -20.0Z" fill="#f2c94c"/><path d="M0 0L34.64 -20.0A40 40 0 0 1 34.64 20.0Z" fill="#e8404a"/><path d="M0 0L34.64 20.0A40 40 0 0 1 0.0 40.0Z" fill="#4f8cff"/><path d="M0 0L0.0 40.0A40 40 0 0 1 -34.64 20.0Z" fill="#3fbf7f"/><path d="M0 0L-34.64 20.0A40 40 0 0 1 -34.64 -20.0Z" fill="#a66bff"/><path d="M0 0L-34.64 -20.0A40 40 0 0 1 -0.0 -40.0Z" fill="#0d0904"/><circle r="40" fill="none" stroke="#f7d774" stroke-width="1.5"/><circle cx="0.0" cy="-45.5" r="2.6" fill="#fff6d0"/><circle cx="32.17" cy="-32.17" r="2.6" fill="#fff6d0"/><circle cx="45.5" cy="-0.0" r="2.6" fill="#fff6d0"/><circle cx="32.17" cy="32.17" r="2.6" fill="#fff6d0"/><circle cx="0.0" cy="45.5" r="2.6" fill="#fff6d0"/><circle cx="-32.17" cy="32.17" r="2.6" fill="#fff6d0"/><circle cx="-45.5" cy="0.0" r="2.6" fill="#fff6d0"/><circle cx="-32.17" cy="-32.17" r="2.6" fill="#fff6d0"/><circle r="9" fill="#f2c94c" stroke="#7a4f0e" stroke-width="2"/><circle r="4" fill="#1b1407"/><path d="M-7 -53h14l-7 14z" fill="#ff7a1a" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></b></button>
         <button class="menu-row" id="rm-plus-sfx" role="menuitem" hidden><span>Send with effect</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/></svg></button>
+        <button class="menu-row" id="rm-plus-shout" role="menuitem" hidden><span class="rm-plus-two"><span>Shout</span><small id="rm-plus-shout-price">50 Rays</small></span><b class="rm-plus-mega"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/></svg></b></button>
       </div>
       <div class="sfx-chip" id="sfx-chip" hidden><span class="sfx-art" id="sfx-chip-art" aria-hidden="true"></span><span class="sfx-chip-name" id="sfx-chip-name"></span><button class="sfx-chip-x" id="sfx-chip-x" type="button" aria-label="Remove effect" title="Remove effect"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
       <div class="ch-compose" id="ch-compose">
@@ -20705,7 +20778,7 @@
       if (armed === button) return true;
       const label = button.querySelector("span");
       button.dataset.armed = label.textContent;
-      label.textContent = say(key === "armed" ? "Tap again to delete" : "Tap again to ban");
+      label.textContent = say(key === "armed" ? "Tap again to delete" : key === "shoutArmed" ? "Tap again to shout" : "Tap again to ban");
       clearTimeout(menu.confirmTimer);
       menu.confirmTimer = setTimeout(() => {
         if (button.dataset.armed) label.textContent = button.dataset.armed;
@@ -20895,7 +20968,11 @@
     // Messages in the reader's language, by language and message id: the
     // text, or null when it is already in that language. `orig`: messages
     // the reader turned back to how they were written.
-    tr: {}, trTried: {}, trBusy: false, trv: 0, orig: new Set(), trPending: new Set() };
+    tr: {}, trTried: {}, trBusy: false, trv: 0, orig: new Set(), trPending: new Set(),
+    // Shout: the message on top of the chat now (or null), when it ends by
+    // this phone's clock, and what one costs. `shoutOn`: the server knows
+    // Shout (null until it has answered). `shouting`: the box is writing one.
+    shout: null, shoutEnds: 0, shoutOn: null, shoutCfg: { price: 50, minutes: 5, free: false, at: 0 }, shouting: false, shoutArmed: null, shoutAsk: false };
   // The server marks your own reactions `mine`; Community's say `me`.
   const rmMine = (r) => !!(r.mine || r.me);
   // The Orien sunrise, as beside the wordmark.
@@ -21440,7 +21517,8 @@
     if (!chat.room) return;
     chat.room = false;
     $("chat").classList.remove("room");
-    for (const id of ["rm-reply", "rm-attach", "rm-mention", "rm-photo", "rm-gif", "ch-env", "ch-wheel", "env-bar", "rm-bans-go", "rm-bans", "rm-mute", "rm-here"]) $(id).hidden = true;
+    for (const id of ["rm-reply", "rm-attach", "rm-mention", "rm-photo", "rm-gif", "ch-env", "ch-wheel", "env-bar", "rm-bans-go", "rm-bans", "rm-mute", "rm-here", "rm-shout"]) $(id).hidden = true;
+    shoutModeOff(); shoutNoteOff(); room.shoutAsk = false;
     hereClose();
     mention.open = false; room.botWait = null;
   }
@@ -21455,6 +21533,9 @@
     if (a.version !== undefined) room.version = a.version;
     if (a.here) { room.here = a.here; if (chat.room) roomHerePaint(); }
     if ("typing" in a) { room.typing = (a.typing || []).filter((p) => p && p.name && !(room.you && p.id === room.you.id)); typingSoon(room.typing.length > 0); }
+    // Every look says what's shouted now; a server from before Shout says nothing.
+    if ("shout" in a) { room.shoutOn = true; shoutTake(a.shout); }
+    else if (a.messages) { room.shoutOn = false; shoutTake(null); }
   }
   // Who's here: anyone signed in with the group chat open and in front.
   // The app says so with each look while it is; after a few seconds
@@ -21908,6 +21989,7 @@
     room.key = "";
     // The room response includes the viewer and posting permissions.
     if (room.you?.id !== board.me?.id) room.you = null;
+    shoutPaint(); shoutCfgFetch();
     if (room.msgs.length) { roomPaint(true); show("chat"); $("ch-log").scrollTop = $("ch-log").scrollHeight; roomGate(); roomPoll(); envOpenFetch(true); return; }
     $("chat").classList.add("loading");
     show("chat");
@@ -22075,7 +22157,10 @@
     const invite = !m.envelope && !m.post_only && crewInviteIn(m.body);
     // A crew's win, on phones: its card says it all, as the Rays week's does.
     const win = handset && m.crew ? crewWinCard(m.crew) : "";
-    return `<div class="rm-msg${cont ? " cont" : ""}${q ? " quoted" : ""}${named ? " named" : ""}" data-rm="${m.id}">
+    // Your own message can be shouted, unless it's on top already.
+    const shouted = shoutedId() === m.id;
+    const shoutable = mine && !shouted && !m.envelope && !m.wheel && !m.rays && !m.post_only && !!(room.you && room.you.verified && !room.you.banned);
+    return `<div class="rm-msg${cont ? " cont" : ""}${q ? " quoted" : ""}${named ? " named" : ""}${shouted ? " shouted" : ""}" data-rm="${m.id}">
       ${q ? `<button class="rm-quote" data-rm-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc((!room.orig.has(q.id) && roomTr(q.id)) || q.body || "")}</span></button>` : ""}
       ${cont ? `<span class="rm-at">${esc(at)}</span>` : a.bot || a.pet ? `<span class="rm-face">${a.pet ? petFace(a.pet, 40, a.name) : BOT_FACE}</span>` : `<button class="rm-face" data-rm-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture, look, 40)}</button>`}
       <div class="rm-main">
@@ -22091,6 +22176,7 @@
         <button data-rm-reply="${m.id}" title="Reply" aria-label="Reply">${REPLY_ARROW}</button>
         ${mine ? "" : `<button data-rm-report="${m.id}" title="Report" aria-label="Report">${FLAG_ICON}</button>`}
         ${mine && m.body && !m.envelope && !m.wheel && !m.wheel_rays && !m.post ? `<button data-rm-edit="${m.id}" title="Edit" aria-label="Edit">${EDIT_ICON}</button>` : ""}
+        ${shoutable ? `<button class="shout" data-rm-shout="${m.id}" title="${room.shoutArmed === m.id ? "Tap again to shout" : esc(shoutPrice())}" aria-label="${esc(shoutPrice())}">${room.shoutArmed === m.id ? "✓" : MEGAPHONE_ICON}</button>` : ""}
         ${(mine || mod) && !m.envelope && !m.wheel && !m.wheel_rays ? `<button class="bad" data-rm-del="${m.id}" title="${armed ? "Tap again to delete" : "Delete"}" aria-label="Delete">${armed ? "✓" : BIN_ICON}</button>` : ""}
         ${mod && !mine && a.id && !a.moderator && !a.bot ? (a.banned
           ? `<button data-rm-unban="${a.id}" title="Let ${esc(a.name || "them")} send again" aria-label="Unban">${UNBAN_ICON}</button>`
@@ -22130,7 +22216,7 @@
   function roomPaint(toBottom, keepPlace) {
     if (!chat.room) return;
     const query = chatQuery();
-    const key = JSON.stringify([query, room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.author && m.author.pet, m.mentions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look, m.link && m.link.url, envKey(m.envelope), m.edited, !!m.crew]), (room.typing || []).map((p) => p.name), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], !!room.botWait, roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn]);
+    const key = JSON.stringify([query, room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.author && m.author.pet, m.mentions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look, m.link && m.link.url, envKey(m.envelope), m.edited, !!m.crew]), (room.typing || []).map((p) => p.name), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], !!room.botWait, roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn, shoutedId(), room.shoutArmed, room.shoutCfg.price, room.shoutCfg.free]);
     roomTranslate();
     envBar();
     if (key === room.key && !toBottom) return;
@@ -22182,7 +22268,7 @@
     return false;
   }
   async function roomClick(e, row = e.target.closest(".rm-msg")) {
-    const t = e.target.closest("[data-rm-orig],[data-rm-who],[data-rm-jump],[data-rm-pick],[data-rm-emoji],[data-rm-react],[data-rm-reply],[data-rm-edit],[data-rm-del],[data-rm-report],[data-rm-report-send],[data-rm-ban],[data-rm-unban]");
+    const t = e.target.closest("[data-rm-orig],[data-rm-who],[data-rm-jump],[data-rm-pick],[data-rm-emoji],[data-rm-react],[data-rm-reply],[data-rm-edit],[data-rm-del],[data-rm-report],[data-rm-report-send],[data-rm-ban],[data-rm-unban],[data-rm-shout]");
     if (!t) return;
     if (t.dataset.rmOrig) {
       const id = Number(t.dataset.rmOrig);
@@ -22229,6 +22315,22 @@
       return;
     }
     if (!roomCan(t)) return;
+    // Shout one of your own messages: tap again to pay, as to delete.
+    if (t.dataset.rmShout) {
+      const id = Number(t.dataset.rmShout);
+      if (room.shoutOn === false) { shoutNote(SHOUT_CLOSED); return; }
+      if (shoutLeft()) { shoutNote("", shoutLeft()); return; }
+      if (!confirmMessageAction(t, room, "shoutArmed", id, () => roomPaint(false))) return;
+      room.shoutArmed = null;
+      try {
+        const a = await mk("POST", `/room/messages/${id}/shout`);
+        if (!a || !("shout" in a)) { problem("ch-problem", SHOUT_CLOSED); return; }
+        shoutTake(a.shout);
+        roomPaint(false);
+        if (a.shout) { feel("success"); ryLoad(); }
+      } catch (err) { problem("ch-problem", mkProblem(err)); roomPaint(false); }
+      return;
+    }
     const id = Number(t.dataset.rmPick || t.dataset.rmEmoji || t.dataset.rmReact || t.dataset.rmReply || t.dataset.rmDel);
     if (t.dataset.rmPick) {
       // On phones the menu closes, so anchor the picker to the message.
@@ -22864,6 +22966,8 @@
       $("rm-plus").hidden = tools.every(([b]) => $(b).hidden);
       for (const [b, row] of tools) { $(row).hidden = $(b).hidden; $(row).disabled = $(b).disabled; }
       $("rm-plus-sfx").hidden = !sfxCan();
+      // Shout: the group chat only, for whoever can write there.
+      $("rm-plus-shout").hidden = !(chat.room && room.you && room.you.verified && !room.you.banned);
       if ($("rm-plus").hidden) plusClose();
       whDot();
     };
@@ -22893,6 +22997,7 @@
       .observe($("rm-plus-menu"), { attributes: true, attributeFilter: ["hidden"] });
     for (const [b, row] of tools) $(row).onclick = () => { plusClose(); $(b).click(); };
     $("rm-plus-sfx").onclick = () => { plusClose(); sfxOpen(); };
+    $("rm-plus-shout").onclick = () => { plusClose(); shoutStart(); };
   }
   $("env-amounts").onclick = (e) => {
     const b = e.target.closest("[data-env-amount]");
@@ -23142,6 +23247,7 @@
     const keep = chat.editing ? chat.editing.keep : $("ch-text").value;
     chat.editing = { id, room: !!chat.room, grp: chat.grp || null, keep };
     typingOff();
+    shoutModeOff();
     if (chat.room) room.reply = null; else chat.reply = null;
     $("rm-reply-text").innerHTML = "<b>Editing your message</b>";
     $("rm-reply").hidden = false;
@@ -23253,6 +23359,188 @@
     else { const i = v.indexOf(sent); t.value = i === 0 ? v.slice(sent.length).replace(/^\s+/, "") : v; }
     growText();
   }
+  // ---- Shout: pay Rays and a message glows on top of the group chat for a
+  // few minutes, one at a time across the whole network. Every look at the
+  // room says what's shouted and how long it has left by the server's
+  // clock; the phone counts down from that. Moderators and the shouter can
+  // end it early. Two accounts shout for free: the server says `free`.
+  const SHOUT_CLOSED = "Shout isn't open on Orien Network yet.";
+  const SHOUT_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+  const shoutClock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  const shoutLeft = () => room.shout ? Math.max(0, Math.ceil((room.shoutEnds - Date.now()) / 1000)) : 0;
+  const shoutPrice = () => room.shoutCfg.free ? "Shout · Free" : `Shout · ${room.shoutCfg.price} Rays`;
+  const shoutedId = () => (shoutLeft() && room.shout.message && room.shout.message.id) || null;
+  let shoutTimer = 0, shoutDone = null;
+  function shoutTake(s) {
+    const was = room.shout && room.shout.id;
+    // One this phone already counted down to the end stays gone, though a
+    // look that left the server just before the end still lists it.
+    if (s && s.message && Number(s.left) > 0 && !(s.id === shoutDone && Number(s.left) < 4)) {
+      const ends = Date.now() + Number(s.left) * 1000;
+      // The time it took to arrive doesn't make the countdown jump.
+      if (was !== s.id || Math.abs(ends - room.shoutEnds) > 1500) room.shoutEnds = ends;
+      room.shout = s;
+    } else room.shout = null;
+    if ((room.shout && room.shout.id) !== was) room.shoutAsk = false;
+    shoutPaint();
+  }
+  // The bar under the header: whose shout, every word of it, a picture if
+  // it has one, and the time left.
+  function shoutPaint() {
+    const bar = $("rm-shout"), s = room.shout, left = shoutLeft();
+    if (!chat.room || !s || !left) {
+      bar.hidden = true; bar.dataset.key = "";
+      clearInterval(shoutTimer); shoutTimer = 0;
+      return;
+    }
+    const m = s.message, a = m.author || {}, look = a.pet ? null : lookFor(a), you = room.you;
+    const may = !!(you && (you.moderator || (a.id != null && a.id === you.id)));
+    const words = m.body ? roomBody(m) : "", pic = roomPics(m)[0], gif = m.gif && (m.gif.preview || m.gif.url);
+    const key = JSON.stringify([s.id, m.id, words, a.name, a.picture, look, pic && pic.name, gif, may, room.shoutAsk]);
+    if (bar.dataset.key !== key) {
+      bar.dataset.key = key;
+      const face = a.pet ? petFace(a.pet, 26, a.name) : a.bot ? BOT_FACE : mkAvatar(a.name, a.picture, look, 26);
+      const thumb = pic ? `<span class="rm-shout-thumb">${picImg(pic.name)}</span>` : gif ? `<span class="rm-shout-thumb"><img src="${esc(gif)}" alt="GIF"></span>` : "";
+      bar.innerHTML = `<div class="rm-shout-head"><span class="rm-shout-face">${face}</span><span class="rm-shout-name" data-no-i18n>${lookName(a.name || "Someone", look)}</span>`
+        + `<span class="rm-shout-tag">${MEGAPHONE_ICON}<span>Shout</span><time data-no-i18n>${shoutClock(left)}</time></span>`
+        + (may ? `<button class="rm-shout-x" type="button" data-shout-x aria-label="End shout" title="End shout">${SHOUT_X}</button>` : "") + `</div>`
+        + (words || thumb ? `<div class="rm-shout-body">${words ? `<div class="rm-shout-words" data-no-i18n>${esc(words)}</div>` : ""}${thumb}</div>` : "")
+        + (room.shoutAsk ? `<div class="rm-shout-ask"><span>End this shout?</span><span class="rm-shout-go"><button class="pill" type="button" data-shout-keep>Keep</button><button class="pill bad" type="button" data-shout-end>End</button></span></div>` : "");
+      // More words than fit: they fade at the foot until scrolled to the end.
+      const w = bar.querySelector(".rm-shout-words");
+      bar._seen?.disconnect();
+      if (w) {
+        const fade = () => w.classList.toggle("more", w.scrollTop + w.clientHeight < w.scrollHeight - 2);
+        w.onscroll = fade;
+        (bar._seen = new ResizeObserver(fade)).observe(w);
+      }
+    } else bar.querySelector(".rm-shout-tag time").textContent = shoutClock(left);
+    bar.hidden = false;
+    if (!shoutTimer) shoutTimer = setInterval(shoutTick, 1000);
+  }
+  function shoutTick() {
+    if (!chat.room || !room.shout) { clearInterval(shoutTimer); shoutTimer = 0; return; }
+    const left = shoutLeft();
+    if (left) { const t = $("rm-shout").querySelector(".rm-shout-tag time"); if (t) t.textContent = shoutClock(left); return; }
+    // Over: gone from the top and from the glow at once, without a look.
+    shoutDone = room.shout.id; room.shout = null; room.shoutAsk = false;
+    shoutPaint(); roomPaint(false);
+  }
+  // A tap takes you to the message; × asks before ending it.
+  $("rm-shout").addEventListener("click", async (e) => {
+    const s = room.shout;
+    if (!s) return;
+    if (e.target.closest("[data-shout-x]")) { room.shoutAsk = true; shoutPaint(); feel("selection"); return; }
+    if (e.target.closest("[data-shout-keep]")) { room.shoutAsk = false; shoutPaint(); return; }
+    const end = e.target.closest("[data-shout-end]");
+    if (end) {
+      end.disabled = true;
+      try {
+        await mk("DELETE", "/room/shout");
+        shoutDone = s.id; room.shout = null; room.shoutAsk = false;
+        shoutPaint(); roomPaint(false); feel("success");
+        roomPoll();
+      } catch (err) { end.disabled = false; problem("ch-problem", mkProblem(err)); }
+      return;
+    }
+    if (e.target.closest(".rm-shout-ask")) return;
+    closeChatSearch();
+    const row = $("ch-log").querySelector(`[data-rm="${s.message.id}"]`);
+    if (row) { row.scrollIntoView({ block: "center", behavior: "smooth" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1200); }
+  });
+  // What a shout costs here, for the + menu and the message menu.
+  function shoutCfgTake(a) {
+    const c = room.shoutCfg, was = [c.price, c.free];
+    room.shoutCfg = { price: Number(a.price) || 50, minutes: Number(a.minutes) || 5, free: !!a.free, at: Date.now() };
+    $("rm-plus-shout-price").textContent = a.free ? "Free" : `${room.shoutCfg.price} Rays`;
+    if ("shout" in a) shoutTake(a.shout);
+    if (chat.room && room.msgs.length && (was[0] !== room.shoutCfg.price || was[1] !== room.shoutCfg.free)) roomPaint(false, true);
+  }
+  async function shoutCfgFetch() {
+    if (!board.me || room.shoutOn === false || Date.now() - room.shoutCfg.at < 60000) return;
+    room.shoutCfg.at = Date.now();
+    try { shoutCfgTake(await mk("GET", "/room/shout")); } catch {}
+  }
+  // The strip above the box: writing a shout, or why one can't start now.
+  let shoutNoteTimer = 0, shoutNoteClear = 0;
+  function shoutStrip(mode, html) {
+    const strip = $("rm-shout-strip");
+    strip.classList.toggle("note", mode === "note");
+    $("rm-shout-say").innerHTML = html;
+    $("rm-shout-x").setAttribute("aria-label", mode === "note" ? "Close" : "Cancel shout");
+    strip.hidden = false;
+  }
+  function shoutNote(text, wait) {
+    shoutModeOff(); shoutNoteOff();
+    if (!wait) {
+      shoutStrip("note", `<span>${esc(text)}</span>`);
+      shoutNoteClear = setTimeout(shoutNoteOff, 8000);
+      return;
+    }
+    // Someone is shouting: when it's free again, counted down live.
+    const ends = room.shout ? room.shoutEnds : Date.now() + wait * 1000;
+    const line = (s) => `Someone is shouting right now. Free again in ${shoutClock(s)}`;
+    const secs = () => Math.max(0, Math.ceil((ends - Date.now()) / 1000));
+    shoutStrip("note", `<span>${esc(line(secs()))}</span>`);
+    shoutNoteTimer = setInterval(() => {
+      const s = secs(), el = $("rm-shout-say").firstElementChild;
+      if (!s || !el) { shoutNoteOff(); return; }
+      el.textContent = line(s);
+    }, 1000);
+  }
+  function shoutNoteOff() {
+    clearInterval(shoutNoteTimer); clearTimeout(shoutNoteClear); shoutNoteTimer = shoutNoteClear = 0;
+    if ($("rm-shout-strip").classList.contains("note")) { $("rm-shout-strip").hidden = true; $("rm-shout-strip").classList.remove("note"); }
+  }
+  function shoutModeOn() {
+    shoutNoteOff();
+    if (chat.editing) editStop();
+    room.shouting = true;
+    const c = room.shoutCfg;
+    shoutStrip("on", `<b>${esc(shoutPrice())}</b><span>${esc(`Your message glows on top of the group chat for ${c.minutes} ${c.minutes === 1 ? "minute" : "minutes"}`)}</span>`);
+    $("ch-compose").classList.add("shouting");
+    $("ch-text").placeholder = "Shout to everyone";
+    $("ch-text").focus();
+    feel("selection");
+  }
+  function shoutModeOff() {
+    if (!room.shouting) return;
+    room.shouting = false;
+    $("rm-shout-strip").hidden = true;
+    $("ch-compose").classList.remove("shouting");
+    if (chat.room) $("ch-text").placeholder = "Message everyone";
+  }
+  $("rm-shout-x").addEventListener("pointerdown", (e) => e.preventDefault());
+  $("rm-shout-x").onclick = () => { if ($("rm-shout-strip").classList.contains("note")) shoutNoteOff(); else shoutModeOff(); };
+  // Why a shout can't start, by the server's word for it.
+  function shoutWhy(a) {
+    const need = Number(a.need) || 0;
+    if (a.why === "busy") shoutNote("", Number(a.wait) || shoutLeft() || 1);
+    else if (a.why === "short" && need > 0) shoutNote(`You need ${ryShort(need)} more ${need === 1 ? "Ray" : "Rays"} to shout`);
+    else shoutNote(a.reason || "You can't shout right now.");
+  }
+  // + › Shout: ask first, then the box writes a shout.
+  let shoutAsking = false;
+  async function shoutStart() {
+    if (!roomCan() || shoutAsking) return;
+    if (room.shoutOn === false) { shoutNote(SHOUT_CLOSED); return; }
+    shoutAsking = true;
+    let a;
+    try { a = await mk("GET", "/room/shout"); }
+    catch (e) { if (chat.room) shoutNote(room.shoutOn ? mkProblem(e) : SHOUT_CLOSED); return; }
+    finally { shoutAsking = false; }
+    if (!chat.room || !a) return;
+    shoutCfgTake(a);
+    if (a.can) shoutModeOn(); else shoutWhy(a);
+  }
+  // A message sent as a shout: on top at once from the answer. A server
+  // from before Shout sent it as an ordinary message.
+  function shoutSent(sent) {
+    shoutModeOff();
+    if (!sent || !("shout" in sent)) { problem("ch-problem", SHOUT_CLOSED); return; }
+    if (sent.shout) { shoutTake(sent.shout); feel("success"); ryLoad(); }
+    if (sent.shout_error) problem("ch-problem", sent.shout_error);
+  }
   async function roomSend() {
     const body = $("ch-text").value.trim();
     if (!body && !room.photos.length && !room.gif) return;
@@ -23260,6 +23548,8 @@
     $("ch-send").disabled = true;
     try {
       const msg = { body };
+      const shouting = room.shouting;
+      if (shouting) msg.shout = true;
       if (room.reply) msg.reply_to = room.reply.id;
       const effect = sfxArmed();
       if (effect) msg.effect = effect;
@@ -23273,6 +23563,7 @@
       const sent = await mkSend("/room/messages", msg);
       if (msg.effect) sfxSent("room", msg.effect, sent && sent.id);
       typingState.where = null;
+      if (shouting) shoutSent(sent);
       const receipt = before && sent?.id && ryLoad();
       mentionClose();
       if (sent && sent.bot === "thinking") room.botWait = { id: sent.id, at: Date.now() };
@@ -26376,6 +26667,8 @@
     $("rays-sheet-sub").textContent = s.reason ? `To earn: ${s.reason}.` : ryAbout(s);
     const rows = [];
     for (const p of s.payouts || []) rows.push({ at: p.at, html: `<div class="rays-row"><span class="rays-ico">${rySun()}</span><div class="rays-what"><span>${ryPayoutLabel(p)}</span><small>${RY_WHEN(p.at)}</small></div></div>` });
+    // Rays spent on shouts in the group chat (free accounts' cost nothing).
+    for (const sh of s.shouts || []) rows.push({ at: sh.at, html: `<div class="rays-row"><span class="rays-ico shout">${MEGAPHONE_ICON}</span><div class="rays-what"><span>Shout</span><small>${RY_WHEN(sh.at)}</small></div>${Number(sh.rays) > 0 ? `<span class="rays-amt spent" data-no-i18n>−${ryShort(Number(sh.rays))}</span>` : '<span class="rays-amt spent">Free</span>'}</div>` });
     for (const e of s.events || []) {
       const face = e.from ? cmPerson(e.from.name, e.from.picture, lookFor(e.from), 30) : `<span class="rays-ico">${rySun()}</span>`;
       rows.push({ at: e.at, html: `<div class="rays-row${e.status === "dropped" ? " dropped" : ""}">${face}<div class="rays-what"><span>${esc(rySay(e))}</span><small>${e.status === "dropped" && e.reason ? `<span>${esc(e.reason)}</span> · ` : ""}<span>${RY_WHEN(e.at)}</span></small></div><span class="rays-amt" data-no-i18n>+${ryShort(e.rays)}</span></div>` });

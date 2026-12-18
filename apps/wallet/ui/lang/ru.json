@@ -2943,6 +2943,22 @@
     [
       "^You can't shop right now: (.+)\\.$",
       "Сейчас вы не можете делать покупки: {0}."
+    ],
+    [
+      "^Shout · (\\d+) Rays$",
+      "Рупор · {0} Rays"
+    ],
+    [
+      "^Your message glows on top of the group chat for (\\d+) minutes?$",
+      "Ваше сообщение светится вверху общего чата {0} минут"
+    ],
+    [
+      "^Someone is shouting right now\\. Free again in (\\d+:\\d{2})$",
+      "Сейчас кто-то говорит в рупор. Освободится через {0}"
+    ],
+    [
+      "^You need ([\\d.]+) more Rays? to shout$",
+      "Для рупора не хватает {0} Rays"
     ]
   ],
   "_guides": {
@@ -4046,5 +4062,21 @@
   "Pick 1 to 3 hours.": "Выберите от 1 до 3 часов.",
   "You can't shop right now: verify a wallet to earn Rays.": "Сейчас вы не можете делать покупки: привяжите кошелёк, чтобы получать Rays.",
   "You can't shop right now: this account can't earn Rays right now.": "Сейчас вы не можете делать покупки: этот аккаунт пока не может получать Rays.",
-  "You can't shop right now: OrienBot doesn't take part.": "Сейчас вы не можете делать покупки: OrienBot не участвует."
+  "You can't shop right now: OrienBot doesn't take part.": "Сейчас вы не можете делать покупки: OrienBot не участвует.",
+  "Shout": "Рупор",
+  "Shout · Free": "Рупор · Бесплатно",
+  "Free": "Бесплатно",
+  "End this shout?": "Выключить этот рупор?",
+  "End": "Выключить",
+  "Keep": "Оставить",
+  "End shout": "Выключить рупор",
+  "Cancel shout": "Отменить рупор",
+  "Tap again to shout": "Нажмите ещё раз для рупора",
+  "Shout to everyone": "Написать в рупор",
+  "You can't shout right now.": "Сейчас нельзя воспользоваться рупором.",
+  "Someone is shouting right now. Try again when it ends.": "Сейчас кто-то говорит в рупор. Попробуйте, когда он закончит.",
+  "You need more settled Rays to shout.": "Для рупора нужно больше доступных Rays.",
+  "You can only shout your own messages.": "В рупор можно отправить только свои сообщения.",
+  "That message is gone.": "Этого сообщения больше нет.",
+  "Shout isn't open on Orien Network yet.": "Рупор в Orien Network ещё не открыт."
 }

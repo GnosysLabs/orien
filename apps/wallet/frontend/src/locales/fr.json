@@ -1184,5 +1184,20 @@
   "Replies and reposts can't be in the spotlight.": "Les réponses et les republications ne peuvent pas être mises à la une.",
   "You already have a post in the spotlight.": "Vous avez déjà une publication à la une.",
   "All 3 spotlights are taken right now.": "Les 3 places à la une sont prises pour le moment.",
-  "Pick 1 to 3 hours.": "Choisissez de 1 à 3 heures."
+  "Pick 1 to 3 hours.": "Choisissez de 1 à 3 heures.",
+  "Shout": "Mégaphone",
+  "End shout": "Couper le mégaphone",
+  "End this shout?": "Couper ce mégaphone ?",
+  "Shout this message?": "Passer ce message au mégaphone ?",
+  "It glows on top of the group chat for {0} minutes.": "Il brille en haut du chat de groupe pendant {0} minutes.",
+  "Your message glows on top of the group chat for {0} minutes": "Ton message brille en haut du chat de groupe pendant {0} minutes",
+  "Someone is shouting right now. Free again in {0}": "Quelqu’un utilise le mégaphone. De nouveau libre dans {0}",
+  "You need {0} more Rays to shout": "Il te manque {0} Rays pour le mégaphone",
+  "Someone else’s shout started just before yours. Your message went out as usual, and no Rays were taken.": "Quelqu’un d’autre a pris le mégaphone juste avant toi. Ton message est parti normalement, sans dépenser de Rays.",
+  "Someone is shouting right now. Try again when it ends.": "Quelqu’un utilise le mégaphone. Réessaie quand ce sera fini.",
+  "You need more settled Rays to shout.": "Il te faut plus de Rays disponibles pour le mégaphone.",
+  "You can only shout your own messages.": "Le mégaphone ne marche qu’avec tes propres messages.",
+  "That message is gone.": "Ce message n’existe plus.",
+  "Shout isn't open on Orien Network yet.": "Le mégaphone n’est pas encore ouvert sur Orien Network.",
+  "Shouted in the group chat": "Mégaphone dans le chat de groupe"
 }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, tick } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import Up from '@lucide/svelte/icons/arrow-up';
   import X from '@lucide/svelte/icons/x';
   import Plus from '@lucide/svelte/icons/plus';
@@ -7,9 +7,11 @@
   import Sparkles from '@lucide/svelte/icons/sparkles';
   import Shop from '@lucide/svelte/icons/arrow-up-right';
   import Check from '@lucide/svelte/icons/check';
+  import Megaphone from '@lucide/svelte/icons/megaphone';
   import { display } from '../../preferences.svelte.ts';
-  import { submitOnEnter, type Act, type Draft, type Message, type Messenger, type Person, type ThreadRow } from '../../services/messages.ts';
-  import { mentionChoices, resetEdit, validDraft, type Effects, type Panel } from './model.ts';
+  import { submitOnEnter, type Act, type Draft, type Message, type Messenger, type Person, type ShoutInfo, type ThreadRow } from '../../services/messages.ts';
+  import { mentionChoices, problem, resetEdit, validDraft, type Effects, type Panel } from './model.ts';
+  import { SHOUT_MINUTES, SHOUT_RAYS, shoutClock, shoutPrice, shoutProblem, shoutRays } from './shout.ts';
   import Avatar from './Avatar.svelte';
   import { named, sendItems, sendOf } from '../looks/looks.ts';
   import SendMotif from '../looks/SendMotif.svelte';
@@ -18,8 +20,12 @@
   import { haptic, phone } from '../../platform.ts';
   import { lift, popup } from '../../components/popup.ts';
 
-  let { active, draft = $bindable(), replyText, replyAuthor, viewer, client, picture, act, send, open, due, members, effects }: {
+  let { active, draft = $bindable(), replyText, replyAuthor, viewer, client, picture, act, send, open, due, members, shoutCost, live, effects }: {
     replyText?: string; replyAuthor?: Person;
+    /** The group chat: what a shout costs you (0 when free), for the + menu. */
+    shoutCost?: number;
+    /** The shout on top of the group chat now, and its seconds left. */
+    live?: { id: number; left: number };
     /** Send effects from the Rays shop: without them there's no Send with effect. */
     effects?: Effects;
     /** A group's members, whom @ offers there without asking the server. */
@@ -27,7 +33,7 @@
     active: ThreadRow; draft: Draft; viewer: number; client: Messenger; picture: Messenger['picture'];
     act: Act; send: () => void; open: (panel: Panel) => void; due: boolean;
   } = $props();
-  const { t, tr, format, lookName } = display();
+  const { t, tr, format, settings, lookName } = display();
   const room = $derived(active.chat.kind === 'room');
   const group = $derived(active.chat.kind === 'group');
   // Orien Announcements takes words and photos only, and shows no typing.
@@ -73,6 +79,63 @@
     if (!phone) focus();
   }
 
+  // Shout mode: the next message glows on top of the group chat. An edit is never a shout.
+  const shouting = $derived(room && !!draft.shout && !draft.edit);
+  let checking = $state(false);
+  // Why you can't shout now. Someone else's shout counts down until it ends,
+  // with the bar above when that's the one it shows, and goes when that does.
+  let refusal = $state.raw<{ text?: string; why?: ShoutInfo['why']; reason?: string | null; wait?: number; need?: number; at: number;
+    shout?: number; shown?: boolean }>();
+  let now = $state(Date.now());
+  const busyFor = $derived(refusal?.why === 'busy' && (refusal.wait ?? 0) > 0);
+  $effect(() => {
+    if (!busyFor) return;
+    now = Date.now();
+    const timer = setInterval(() => now = Date.now(), 500);
+    return () => clearInterval(timer);
+  });
+  const waitLeft = $derived(!busyFor || !refusal ? 0 : live && live.id === refusal.shout ? live.left
+    : (refusal.wait ?? 0) - (now - refusal.at) / 1000);
+  $effect(() => {
+    const id = live?.id;
+    untrack(() => {
+      if (refusal?.why !== 'busy' || refusal.shout == null) return;
+      if (id === refusal.shout) refusal.shown = true;
+      else if (refusal.shown) refusal = undefined;
+    });
+  });
+  const refused = $derived(room && refusal && !(busyFor && waitLeft <= 0) ? refusal : undefined);
+  const numbers = $derived(new Intl.NumberFormat(settings.language, { maximumFractionDigits: 2 }));
+  const refusalText = $derived.by(() => {
+    if (!refused) return '';
+    if (refused.text) return tr(refused.text);
+    if (refused.why === 'busy') return busyFor ? format('Someone is shouting right now. Free again in {0}', shoutClock(waitLeft))
+      : tr(refused.reason || problem('shout-busy'));
+    if (refused.why === 'short' && refused.need) return format('You need {0} more Rays to shout', numbers.format(refused.need));
+    return tr(refused.reason || problem(refused.why === 'short' ? 'shout-short' : 'refused'));
+  });
+
+  // The strip above the box changes once, from one answer to the next, so the
+  // chat above doesn't jump while the Market answers.
+  async function startShout() {
+    plus = false;
+    if (checking || draft.sending) return;
+    draft.issue = '';
+    checking = true;
+    try {
+      const info = await act({ kind: 'shout' });
+      if (!alive) return;
+      if (info.can) {
+        refusal = undefined;
+        draft.shout = { rays: shoutRays(info), minutes: info.minutes || SHOUT_MINUTES };
+        focus();
+      } else refusal = { why: info.why, reason: info.reason, wait: info.wait, need: info.need, at: Date.now(), shout: info.shout?.id,
+        shown: info.shout != null && info.shout.id === live?.id };
+    } catch (error) {
+      if (alive) refusal = { text: shoutProblem(error), at: Date.now() };
+    } finally { checking = false; }
+  }
+
   export function focus() { compose?.focus(); }
   export async function edit(message: Message) {
     if (draft.sending) return;
@@ -95,6 +158,8 @@
     else if (draft.sending) return false;
     else if (draft.edit) resetEdit(draft);
     else if (draft.reply) draft.reply = undefined;
+    else if (shouting) draft.shout = undefined;
+    else if (refused) refusal = undefined;
     else return false;
     return true;
   }
@@ -156,6 +221,7 @@
     plus = false;
     choosing = false;
     mention = undefined;
+    refusal = undefined;
     stop();
     send();
     focus();
@@ -245,6 +311,19 @@
 
 <div class="composer" bind:this={shell}>
   {#if draft.issue}<p role="alert">{tr(draft.issue)}</p>{/if}
+  {#if shouting && draft.shout}
+    <div class="shouting" role="status">
+      <span class="mark" aria-hidden="true"><Megaphone size={15} strokeWidth={2.2}/></span>
+      <span class="words"><b>{t('Shout')}</b> · {shoutPrice(draft.shout.rays, t, format)} · {format('Your message glows on top of the group chat for {0} minutes', draft.shout.minutes)}</span>
+      <button class="icon" disabled={draft.sending} aria-label={t('Cancel')} title={t('Cancel')} onclick={() => { draft.shout = undefined; focus(); }}><X size={14}/></button>
+    </div>
+  {:else if refused}
+    <div class="shouting refused" role="alert">
+      <span class="mark" aria-hidden="true"><Megaphone size={15} strokeWidth={2.2}/></span>
+      <span class="words">{refusalText}</span>
+      <button class="icon" aria-label={t('Close')} title={t('Close')} onclick={() => refusal = undefined}><X size={14}/></button>
+    </div>
+  {/if}
   {#if draft.reply || draft.edit}
     <div class="quote">
       {#if !draft.edit && replyAuthor}
@@ -278,6 +357,7 @@
       {/if}
       {#if room}
         <button class:due onclick={() => tool('wheel')}><span class="tile" aria-hidden="true">{@render wheel()}</span>{t('Lucky wheel')}</button>
+        <button disabled={checking} onclick={startShout}><span class="tile shout-tile" aria-hidden="true"><Megaphone size={26} strokeWidth={1.8}/></span>{t('Shout')}<small>{shoutPrice(shoutCost ?? SHOUT_RAYS, t, format)}</small></button>
       {/if}
       {#if effectful}
         <button onclick={pickEffect}><span class="tile"><Sparkles size={25} strokeWidth={1.8}/></span>{t('Send with effect')}</button>
@@ -295,6 +375,9 @@
       {/if}
       {#if room}
         <button role="menuitem" class:due onclick={() => tool('wheel')}><span>{t('Lucky wheel')}</span><span class="glyph" aria-hidden="true">{@render wheel()}</span></button>
+        <button role="menuitem" class="shout-item" disabled={checking} onclick={startShout}>
+          <span>{t('Shout')}<small>{shoutPrice(shoutCost ?? SHOUT_RAYS, t, format)}</small></span><span class="glyph shout-glyph" aria-hidden="true"><Megaphone size={16}/></span>
+        </button>
       {/if}
       {#if effectful}
         <button role="menuitem" onclick={pickEffect}><span>{t('Send with effect')}</span><span class="glyph" aria-hidden="true"><Sparkles size={16}/></span></button>
@@ -325,7 +408,7 @@
                 <b>{lookName(item.label)}</b>
                 <small>{!sold ? t('Loading…') : sold.owned ? t('Yours') : format('{0} Rays', sold.price)}</small>
               </span>
-              {#if sold && !sold.owned}<span class="mark"><Shop size={14}/></span>{:else if on}<span class="mark"><Check size={14}/></span>{/if}
+              {#if sold && !sold.owned}<span class="fx-mark"><Shop size={14}/></span>{:else if on}<span class="fx-mark"><Check size={14}/></span>{/if}
             </button>
           {/if}
         {/each}
@@ -351,7 +434,7 @@
       </span>
     </div>
   {/if}
-  <div class="editor">
+  <div class="editor" class:shout={shouting}>
     <input hidden bind:this={file} type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif"
       onchange={() => attach(Array.from(file.files ?? []))}/>
     {#if !draft.edit}
@@ -474,7 +557,7 @@
   .effect:disabled { opacity: 1; cursor: default; }
   .effect[aria-pressed=true] { color: var(--accent); background: color-mix(in oklab, var(--accent) 7%, transparent); box-shadow: inset 0 -2px 0 var(--accent); }
   .effect { position: relative; }
-  .mark { flex: none; display: grid; }
+  .fx-mark { flex: none; display: grid; }
   .swatch { flex: none; width: 34px; height: 34px; border-radius: 4px; overflow: hidden;
     background: linear-gradient(160deg, color-mix(in oklab, var(--accent) 18%, #0b1512), #050a08); }
   .what { flex: 1; display: grid; min-width: 0; }
@@ -494,7 +577,38 @@
   :global(.phone) .armed-off { width: 30px; }
   /* iPhone: each third is narrow, so the drawing sits above its name. */
   :global(.phone) .effect { flex-direction: column; align-items: flex-start; gap: 7px; padding-block: 12px; }
-  :global(.phone) .mark { position: absolute; top: 12px; right: 10px; }
+  :global(.phone) .fx-mark { position: absolute; top: 12px; right: 10px; }
+  /* Shout: the warm gold of Rays, on the + menu, the strip above the box and the box itself. */
+  /* The + menu is lifted out of the composer, so it carries the colours too. */
+  .composer, .attach { --gold: #ffbd50; --gold-ink: #edc07a; }
+  :global(.orien:is([data-theme="sakura"], [data-theme="riviera"], [data-theme="groove"], [data-theme="citrus"], [data-theme="drift"])) :is(.composer, .attach) {
+    --gold-ink: #864d06;
+  }
+  .attach .shout-item > span:first-child { display: inline-flex; align-items: baseline; gap: 8px; }
+  .attach small, .tray small { color: var(--dim); font-size: 11.5px; font-weight: 450; }
+  .tray small { margin-top: -5px; font-size: .6875rem; }
+  .shout-glyph, .shout-tile { color: var(--gold-ink); }
+  /* A hairline strip edge to edge above the box, its words never cut short. */
+  .shouting { display: flex; align-items: center; gap: 9px; margin: -4px calc(var(--gutter, 0px) * -1) 10px; padding: 7px var(--gutter, 0px);
+    border-block: 1px solid color-mix(in oklab, var(--gold) 34%, var(--stroke)); font-size: 12.5px; line-height: 1.45; color: var(--quiet);
+    background: linear-gradient(100deg, color-mix(in oklab, var(--gold) 11%, transparent), transparent 70%); }
+  .shouting .mark { display: grid; flex: none; color: var(--gold-ink); }
+  .shouting .words { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .shouting b { color: var(--gold-ink); font-weight: 650; }
+  .shouting .icon { flex: none; width: 26px; height: 26px; min-height: 26px; margin-block: -4px; }
+  .shouting.refused { border-color: var(--stroke); background: none; }
+  .shouting.refused .mark { color: var(--dim); }
+  /* In shout mode the box itself glows, one smooth breath in and out. */
+  .editor.shout, .editor.shout:focus-within { border-color: color-mix(in oklab, var(--gold) 78%, transparent);
+    animation: shout-box 2.6s ease-in-out infinite alternate; }
+  .editor.shout .send:enabled { background: var(--gold); color: #2a1d06; }
+  @keyframes shout-box {
+    from { box-shadow: 0 0 0 1px color-mix(in oklab, var(--gold) 18%, transparent), 0 0 10px -4px color-mix(in oklab, var(--gold) 50%, transparent); }
+    to { box-shadow: 0 0 0 1px color-mix(in oklab, var(--gold) 34%, transparent), 0 0 22px -3px color-mix(in oklab, var(--gold) 70%, transparent); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .editor.shout { animation: none; box-shadow: 0 0 0 1px color-mix(in oklab, var(--gold) 26%, transparent), 0 0 16px -4px color-mix(in oklab, var(--gold) 60%, transparent); }
+  }
   .tray .due::after { content: ''; position: absolute; top: 2px; left: calc(50% + 22px); width: 10px; height: 10px; border-radius: 50%;
     background: #ff3b30; box-shadow: 0 0 0 2px var(--background); }
 </style>

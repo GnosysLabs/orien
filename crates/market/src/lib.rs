@@ -49,6 +49,7 @@ pub mod earn;
 pub mod envelopes;
 pub mod room;
 pub mod room_bot;
+pub mod shout;
 pub mod screen;
 pub mod social;
 pub mod spotlight;

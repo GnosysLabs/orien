@@ -7,6 +7,7 @@
   import Wallet from '@lucide/svelte/icons/wallet';
   import Volume from '@lucide/svelte/icons/volume-2';
   import Muted from '@lucide/svelte/icons/volume-x';
+  import Megaphone from '@lucide/svelte/icons/megaphone';
   import Phrase from '../../components/Phrase.svelte';
   import Ray from '../../components/Ray.svelte';
   import { display } from '../../preferences.svelte.ts';
@@ -40,12 +41,14 @@
     | { type: 'payout'; row: Rays['payouts'][number] }
     | { type: 'shop'; row: NonNullable<Rays['shop']>[number] }
     | { type: 'pet'; row: NonNullable<Rays['pets']>[number] }
+    | { type: 'shout'; row: NonNullable<Rays['shouts']>[number] }
     | { type: 'spotlight'; row: NonNullable<Rays['spotlights']>[number] };
   const rows = $derived(([
     ...rays.events.map(row => ({ type: 'event', row }) as Row),
     ...rays.payouts.map(row => ({ type: 'payout', row }) as Row),
     ...(rays.shop ?? []).map(row => ({ type: 'shop', row }) as Row),
     ...(rays.pets ?? []).map(row => ({ type: 'pet', row }) as Row),
+    ...(rays.shouts ?? []).map(row => ({ type: 'shout', row }) as Row),
     ...(rays.spotlights ?? []).map(row => ({ type: 'spotlight', row }) as Row),
   ]).sort((a, b) => b.row.at - a.row.at).map(entry => ({ ...entry, date: new Date(entry.row.at * 1000) })));
 
@@ -148,6 +151,18 @@
         </div>
         <span class="amount">−{numbers.format(row.rays)}</span>
       </div>
+    {:else if entry.type === 'shout'}
+      {@const row = entry.row}
+      {@const said = row.body}
+      <div class="event">
+        <span class="symbol shout"><Megaphone size={17}/></span>
+        <div class="description">
+          <span>{t('Shouted in the group chat')}</span>
+          {#if said}<p class="said selectable" dir="auto">{said}</p>{/if}
+          <div class="meta"><time datetime={date.toISOString()}>{clock.format(date)}</time></div>
+        </div>
+        <span class="amount">{row.rays ? '−' + numbers.format(row.rays) : t('Free')}</span>
+      </div>
     {:else if entry.type === 'spotlight'}
       {@const row = entry.row}
       <div class="event">
@@ -219,6 +234,12 @@
     color: #864d06;
   }
   .dropped .amount { color: var(--dim); font-size: 12px; font-weight: 450; }
+  /* A shout: its words in full, under what it was. */
+  .symbol.shout { color: #edc07a; }
+  :global(.orien:is([data-theme="sakura"], [data-theme="riviera"], [data-theme="groove"], [data-theme="citrus"], [data-theme="drift"])) .symbol.shout {
+    color: #864d06;
+  }
+  .said { margin-top: 2px; font-size: 12.5px; color: var(--quiet); white-space: pre-wrap; overflow-wrap: anywhere; }
   .history .empty { color: var(--dim); text-align: center; padding: 34px 0; }
   /* iPhone: 16 pt margins; bar buttons reach the edge. */
   :global(.phone) header { padding: 18px 6px 16px 16px; }

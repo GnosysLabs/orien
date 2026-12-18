@@ -2943,6 +2943,22 @@
     [
       "^You can't shop right now: (.+)\\.$",
       "지금은 쇼핑할 수 없어요: {0}."
+    ],
+    [
+      "^Shout · (\\d+) Rays$",
+      "확성기 · {0} Rays"
+    ],
+    [
+      "^Your message glows on top of the group chat for (\\d+) minutes?$",
+      "메시지가 {0}분 동안 그룹 채팅 맨 위에서 빛납니다"
+    ],
+    [
+      "^Someone is shouting right now\\. Free again in (\\d+:\\d{2})$",
+      "지금 다른 사람이 확성기를 쓰는 중입니다. {0} 후에 다시 가능"
+    ],
+    [
+      "^You need ([\\d.]+) more Rays? to shout$",
+      "확성기를 쓰려면 Rays가 {0} 더 필요합니다"
     ]
   ],
   "_guides": {
@@ -4046,5 +4062,21 @@
   "Pick 1 to 3 hours.": "1~3시간 중에서 선택하세요.",
   "You can't shop right now: verify a wallet to earn Rays.": "지금은 쇼핑할 수 없어요: 지갑을 연결하면 Rays를 받을 수 있어요.",
   "You can't shop right now: this account can't earn Rays right now.": "지금은 쇼핑할 수 없어요: 이 계정은 지금 Rays를 받을 수 없어요.",
-  "You can't shop right now: OrienBot doesn't take part.": "지금은 쇼핑할 수 없어요: OrienBot은 참여하지 않아요."
+  "You can't shop right now: OrienBot doesn't take part.": "지금은 쇼핑할 수 없어요: OrienBot은 참여하지 않아요.",
+  "Shout": "확성기",
+  "Shout · Free": "확성기 · 무료",
+  "Free": "무료",
+  "End this shout?": "이 확성기를 끌까요?",
+  "End": "끝내기",
+  "Keep": "유지",
+  "End shout": "확성기 끄기",
+  "Cancel shout": "확성기 취소",
+  "Tap again to shout": "다시 탭하면 확성기로 보냅니다",
+  "Shout to everyone": "확성기로 보내기",
+  "You can't shout right now.": "지금은 확성기를 쓸 수 없습니다.",
+  "Someone is shouting right now. Try again when it ends.": "지금 다른 사람이 확성기를 쓰는 중입니다. 끝나면 다시 시도하세요.",
+  "You need more settled Rays to shout.": "확성기를 쓰려면 사용 가능한 Rays가 더 필요합니다.",
+  "You can only shout your own messages.": "자신의 메시지만 확성기로 보낼 수 있습니다.",
+  "That message is gone.": "그 메시지는 더 이상 없습니다.",
+  "Shout isn't open on Orien Network yet.": "Orien Network에서는 아직 확성기를 열지 않았습니다."
 }

@@ -1184,5 +1184,20 @@
   "Replies and reposts can't be in the spotlight.": "जवाब और रीपोस्ट स्पॉटलाइट में नहीं आ सकते।",
   "You already have a post in the spotlight.": "आपकी एक पोस्ट पहले से स्पॉटलाइट में है।",
   "All 3 spotlights are taken right now.": "अभी सभी 3 स्पॉटलाइट भरे हुए हैं।",
-  "Pick 1 to 3 hours.": "1 से 3 घंटे चुनें।"
+  "Pick 1 to 3 hours.": "1 से 3 घंटे चुनें।",
+  "Shout": "ऐलान",
+  "End shout": "ऐलान बंद करें",
+  "End this shout?": "यह ऐलान बंद करें?",
+  "Shout this message?": "इस संदेश का ऐलान करें?",
+  "It glows on top of the group chat for {0} minutes.": "यह {0} मिनट तक ग्रुप चैट में सबसे ऊपर चमकता है।",
+  "Your message glows on top of the group chat for {0} minutes": "आपका संदेश {0} मिनट तक ग्रुप चैट में सबसे ऊपर चमकता है",
+  "Someone is shouting right now. Free again in {0}": "अभी कोई ऐलान चल रहा है। {0} में फिर खाली होगा",
+  "You need {0} more Rays to shout": "ऐलान के लिए आपको {0} और Rays चाहिए",
+  "Someone else’s shout started just before yours. Your message went out as usual, and no Rays were taken.": "किसी और का ऐलान आपसे ठीक पहले शुरू हो गया। आपका संदेश सामान्य रूप से गया और कोई Rays नहीं कटे।",
+  "Someone is shouting right now. Try again when it ends.": "अभी कोई ऐलान चल रहा है। उसके खत्म होने पर फिर कोशिश करें।",
+  "You need more settled Rays to shout.": "ऐलान के लिए और उपलब्ध Rays चाहिए।",
+  "You can only shout your own messages.": "आप सिर्फ़ अपने संदेशों का ऐलान कर सकते हैं।",
+  "That message is gone.": "वह संदेश अब नहीं है।",
+  "Shout isn't open on Orien Network yet.": "Orien Network पर ऐलान अभी शुरू नहीं हुआ है।",
+  "Shouted in the group chat": "ग्रुप चैट में ऐलान किया"
 }

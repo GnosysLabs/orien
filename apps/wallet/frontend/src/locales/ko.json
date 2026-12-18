@@ -1184,5 +1184,20 @@
   "Replies and reposts can't be in the spotlight.": "답글과 리포스트는 스포트라이트에 올릴 수 없습니다.",
   "You already have a post in the spotlight.": "이미 스포트라이트에 올린 게시물이 있습니다.",
   "All 3 spotlights are taken right now.": "지금은 스포트라이트 3자리가 모두 찼습니다.",
-  "Pick 1 to 3 hours.": "1~3시간 중에서 선택하세요."
+  "Pick 1 to 3 hours.": "1~3시간 중에서 선택하세요.",
+  "Shout": "확성기",
+  "End shout": "확성기 끄기",
+  "End this shout?": "이 확성기를 끌까요?",
+  "Shout this message?": "이 메시지를 확성기로 보낼까요?",
+  "It glows on top of the group chat for {0} minutes.": "그룹 채팅 맨 위에서 {0}분 동안 빛나요.",
+  "Your message glows on top of the group chat for {0} minutes": "내 메시지가 그룹 채팅 맨 위에서 {0}분 동안 빛나요",
+  "Someone is shouting right now. Free again in {0}": "지금 다른 사람이 확성기를 쓰고 있어요. {0} 후에 비어요",
+  "You need {0} more Rays to shout": "확성기를 쓰려면 Rays가 {0} 더 필요해요",
+  "Someone else’s shout started just before yours. Your message went out as usual, and no Rays were taken.": "다른 사람의 확성기가 바로 전에 시작됐어요. 메시지는 평소처럼 보내졌고 Rays는 차감되지 않았어요.",
+  "Someone is shouting right now. Try again when it ends.": "지금 다른 사람이 확성기를 쓰고 있어요. 끝나면 다시 시도해 주세요.",
+  "You need more settled Rays to shout.": "확성기를 쓰려면 사용 가능한 Rays가 더 필요해요.",
+  "You can only shout your own messages.": "내 메시지만 확성기로 보낼 수 있어요.",
+  "That message is gone.": "그 메시지는 더 이상 없어요.",
+  "Shout isn't open on Orien Network yet.": "확성기는 아직 Orien Network에서 열리지 않았어요.",
+  "Shouted in the group chat": "그룹 채팅에서 확성기 사용"
 }

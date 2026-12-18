@@ -1980,6 +1980,22 @@
     [
       "^You can't shop right now: (.+)\\.$",
       "You can't shop right now: {0}."
+    ],
+    [
+      "^Shout · (\\d+) Rays$",
+      "Shout · {0} Rays"
+    ],
+    [
+      "^Your message glows on top of the group chat for (\\d+) minutes?$",
+      "Your message glows on top of the group chat for {0} minutes"
+    ],
+    [
+      "^Someone is shouting right now\\. Free again in (\\d+:\\d{2})$",
+      "Someone is shouting right now. Free again in {0}"
+    ],
+    [
+      "^You need ([\\d.]+) more Rays? to shout$",
+      "You need {0} more Rays to shout"
     ]
   ],
   "Enter the 12-character invite code.": "Enter the 12-character invite code.",
@@ -2526,5 +2542,21 @@
   "Pick 1 to 3 hours.": "Pick 1 to 3 hours.",
   "You can't shop right now: verify a wallet to earn Rays.": "You can't shop right now: verify a wallet to earn Rays.",
   "You can't shop right now: this account can't earn Rays right now.": "You can't shop right now: this account can't earn Rays right now.",
-  "You can't shop right now: OrienBot doesn't take part.": "You can't shop right now: OrienBot doesn't take part."
+  "You can't shop right now: OrienBot doesn't take part.": "You can't shop right now: OrienBot doesn't take part.",
+  "Shout": "Shout",
+  "Shout · Free": "Shout · Free",
+  "Free": "Free",
+  "End this shout?": "End this shout?",
+  "End": "End",
+  "Keep": "Keep",
+  "End shout": "End shout",
+  "Cancel shout": "Cancel shout",
+  "Tap again to shout": "Tap again to shout",
+  "Shout to everyone": "Shout to everyone",
+  "You can't shout right now.": "You can't shout right now.",
+  "Someone is shouting right now. Try again when it ends.": "Someone is shouting right now. Try again when it ends.",
+  "You need more settled Rays to shout.": "You need more settled Rays to shout.",
+  "You can only shout your own messages.": "You can only shout your own messages.",
+  "That message is gone.": "That message is gone.",
+  "Shout isn't open on Orien Network yet.": "Shout isn't open on Orien Network yet."
 }

@@ -75,6 +75,31 @@ export interface Message {
   /** The send effect its sender picked from the Rays shop ("send-confetti"), played as it lands. */
   effect?: string | null;
 }
+/** A shout: someone paid Rays for their group chat message to glow, pinned on
+ *  top of the group chat, for a few minutes. One at a time across the network. */
+export interface Shout {
+  id: number; message: Message; started: number; ends: number;
+  /** Seconds left by the Market's clock when it answered. Count down from it, never against the local clock. */
+  left: number;
+}
+/** Whether you can shout now, and what it costs. */
+export interface ShoutInfo {
+  shout: Shout | null;
+  /** Rays a shout costs. The native side sends prices as exact strings. */
+  price: number | string; minutes: number;
+  /** Shouts cost these accounts nothing. */
+  free: boolean;
+  /** Settled Rays. */
+  balance: number;
+  can: boolean;
+  why: null | 'signin' | 'talk' | 'rays' | 'busy' | 'short';
+  /** The Market's own English. */
+  reason: string | null;
+  /** Seconds until the live shout ends (why = busy). */
+  wait: number;
+  /** Rays short (why = short). */
+  need: number;
+}
 
 interface Summary { id: number; updated: number; unread: boolean; last: Message | null }
 export interface Conversation extends Summary {
@@ -103,6 +128,8 @@ export interface Thread {
   conversation?: Conversation;
   /** In a direct chat, what each side wears from the Rays shop, by account id. */
   looks?: Record<string, Look | null>;
+  /** The group chat's live shout. An older Market leaves it out: none. */
+  shout?: Shout | null;
 }
 /** A post in Orien Announcements. It has no author: the channel itself posts it. */
 export interface Announcement { id: number; body: string; pictures: string[]; created: number; edited: boolean }
@@ -126,6 +153,8 @@ export interface Inbox {
 }
 export type Attachment = { data: string; uploaded?: string };
 export type Draft = { body: string; photos?: Attachment[]; gif?: Gif; edit?: { id: number; original: string }; reply?: { id: number; author: string; body: string }; sending?: boolean; issue?: string;
+  /** Shout mode in the group chat: the next message is sent as a shout, for these Rays (0 when free). */
+  shout?: { rays: number; minutes: number };
   /** A send effect you own ("send-confetti"), carried by the next message sent. */
   effect?: string };
 export type ThreadRow = {
@@ -141,8 +170,15 @@ export type MessageQuery =
   | { kind: 'thread'; chat: Chat; before?: number; cursor?: Cursor; open?: boolean }
   | { kind: 'people'; term: string; room?: boolean };
 export type Cursor = { after: number; changes: number };
-export type TextRequest = { viewer: number; chat: Chat; body: string; replyTo?: number; gif?: Gif; pictures?: string[]; effect?: string };
-export type Receipt = { id: number; conversation?: number | null; bot?: string | boolean };
+export type TextRequest = { viewer: number; chat: Chat; body: string; replyTo?: number; gif?: Gif; pictures?: string[];
+  /** Group chat only: send it as a shout. If the shout can't start, nothing is sent. */
+  shout?: boolean;
+  /** A send effect the sender owns ("send-confetti"), played for everyone as it lands. */
+  effect?: string };
+export type Receipt = { id: number; conversation?: number | null; bot?: string | boolean;
+  /** For a message sent as a shout: the shout it started, or null with `shout_error` when someone
+   *  else's started first and it went out as a normal message. Missing: the Market can't shout yet. */
+  shout?: Shout | null; shout_error?: string };
 export type Notice = { conversation: number; message: number };
 export type Status = { notice?: Notice; me: number | null; privateUnread: number; roomRead: number; latest?: number; mine?: boolean };
 export type Action =
@@ -161,6 +197,10 @@ export type Action =
   | { kind: 'admin'; id: number; member: number; on: boolean }
   | { kind: 'ban'; id: number; on: boolean }
   | { kind: 'bans' | 'envelopes' | 'config' | 'wheel' | 'spin' | 'translation' }
+  /** Whether you can shout now and its price; end the live shout (moderators and the shouter). */
+  | { kind: 'shout' | 'shoutend' }
+  /** Shout one of your own group chat messages. */
+  | { kind: 'shoutmessage'; id: number }
   | { kind: 'preference'; on: boolean }
   | { kind: 'translate'; chat: Chat; ids: number[]; lang: string }
   | { kind: 'gifs'; term: string; page: number }
@@ -213,6 +253,9 @@ interface Results {
   petforget: PetState;
   announcements: Announcements;
   announce: { id: number };
+  shout: ShoutInfo;
+  shoutmessage: { shout: Shout };
+  shoutend: { ended: boolean };
 }
 export type Result<K> = K extends keyof Results ? Results[K] : unknown;
 export type Act = <A extends Action>(action: A) => Promise<Result<A['kind']>>;

@@ -6,6 +6,7 @@ import { ogLink, ogPicture } from './og.ts';
 import { dressSample, outfitNow, sampleEffects, sampleOrien, sampleOwned } from './wardrobe.ts';
 import { squareGif, tallGif, wideGif } from './gif.ts';
 import { sampleCrews } from './crew.ts';
+import { sampleShouts } from './messages.ts';
 
 // Synthetic accounts, photos and receipts. This module never imports the
 // desktop entry and the standalone page still works under default-src 'none'.
@@ -274,6 +275,8 @@ export function sampleCommunity(
         active:mode==='verified',eligible:mode==='verified',balance:ready,pending:0,today:earned,daily_cap:30,
         settles:null,hold_days:0,spendable:ready,shop:bought,spotlights,
         pets:[{id:2,kind:'food',meals:7,rays:7,at:now-2000},{id:1,kind:'adopt',meals:3,rays:10,at:now-80000}],
+        // Shouts made here in Messages, and one from yesterday.
+        shouts:[...sampleShouts,{id:1,at:now-26*3600,rays:50,message:'Who’s mining tonight? Come say hi 👋',ended:true}],
         streak:[true,true,true,true,false,false,false],
         payouts:cashed,
         events:[
