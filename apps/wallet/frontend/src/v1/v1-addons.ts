@@ -22,7 +22,7 @@ import V1Nexus from './V1Nexus.svelte';
 import V1Crew from './V1Crew.svelte';
 import V1CrewInvite from './V1CrewInvite.svelte';
 import { crewNotice, crewWin } from '../features/crew/notices.ts';
-import { inviteCode } from '../features/crew/crew.ts';
+import { grantNames, inviteCode } from '../features/crew/crew.ts';
 import V1World from './V1World.svelte';
 import V1Shop from './V1Shop.svelte';
 import V1Stickers from './V1Stickers.svelte';
@@ -182,6 +182,15 @@ export function crewSystemText(body: string) {
 }
 export function crewWinText(goal: string | null, rays: number | null) {
   return crewWin(goal, rays, key => packs[language()]?.labels[key] ?? key);
+}
+/** A Rays activity line for the crew kinds the 1.x sheet has no words of its
+ * own for, in the app's language: "Crew goal met: Pool your hours", "mira
+ * qualified through your invite". "" for any other kind. */
+export function raysCrewText(kind: string, target: number, name: string) {
+  const t = (key: Label) => packs[language()]?.labels[key] ?? key;
+  if (kind === 'crew_goal') return t('Crew goal met: {0}').replace('{0}', t(grantNames[(Number(target) % 10) - 1] ?? 'Crew'));
+  if (kind === 'crew_invite') return t('{0} qualified through your invite').replace('{0}', name);
+  return '';
 }
 export function chatSearchLabel(key: 'Search messages' | 'Search older messages' | 'No results' | 'Messages' | 'Clear' | 'Cancel' | 'Loading…') {
   return packs[language()]?.labels[key] || key;
