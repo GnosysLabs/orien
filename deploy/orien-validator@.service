@@ -6,8 +6,8 @@
 #
 # Each validator keeps itself on the newest release signed with the Orien
 # release key: it installs it into /var/lib/orien/bin, which it may write,
-# and restarts on it at a calm moment, one validator at a time. The network
-# keeps running while any three of the four are up.
+# and restarts in its turn after a checkpoint, provided that other current
+# validators answering hold more than two thirds of the total voting weight.
 
 [Unit]
 Description=Orien validator %i

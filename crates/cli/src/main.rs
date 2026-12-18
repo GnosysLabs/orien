@@ -2374,7 +2374,7 @@ fn node(
     config.resilience_from = resilience_from;
     config.exit_on_fault = true;
     println!("building the key tree...");
-    let node = Node::start(config, None)?;
+    let node = std::sync::Arc::new(Node::start(config, None)?);
     println!("validator {} is listening on {}", node.name, node.addr);
     // Releases are made for the live network; a test network keeps its version.
     let public_network = orien_net::node::is_live(&genesis.id());
@@ -2382,7 +2382,7 @@ fn node(
         || (cfg!(debug_assertions) && std::env::var_os("ORIEN_AUTOUPDATE_ANY_NETWORK").is_some());
     if auto_update && live {
         let args = std::env::args_os().skip(1).collect();
-        autoupdate::Updater { exe, args, me: node.addr, genesis, name: node.name.clone() }.spawn();
+        autoupdate::Updater { exe, args, node: node.clone(), epoch_seconds: genesis.epoch_seconds }.spawn();
     } else if live {
         println!("[{}] not updating itself (--no-auto-update)", node.name);
     }

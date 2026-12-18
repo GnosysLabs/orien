@@ -26,6 +26,17 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-12-18',
+    products: ['orien', 'validators'],
+    version: '1.11.6',
+    title: 'Validator updates can proceed when a peer is offline',
+    changes: [
+      'Each voting seat gets a separate restart window after a checkpoint. Other validators must answer for the same network and epoch with more than two thirds of the total voting weight, excluding the validator about to restart.',
+      'Earlier versions may need one coordinated restart to start the new updater. Check the running version with orien validator health after restarting.',
+      'The rules for agreeing on checkpoints and earning rewards stay the same.',
+    ],
+  },
+  {
     date: '2026-12-17',
     products: ['orien', 'validators'],
     version: '1.11.5',

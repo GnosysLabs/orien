@@ -440,9 +440,17 @@ export default function ValidatorsPage() {
 
       <Section title="Stay up to date">
         <p>
-          <strong>A validator updates itself.</strong> When a new release signed with the Orien release key comes out,
-          it installs it and restarts at a calm moment, in the minutes after a checkpoint, one validator at a time.
-          Leave this on.
+          <strong>Validators check for signed updates automatically.</strong> Starting with orien 1.11.6,
+          each voting seat gets a separate turn in the first five minutes after a checkpoint. It restarts only
+          if other validators in the same epoch answer with more than two thirds of the total voting weight.
+          Otherwise it waits for another opportunity. Leave automatic updates on.
+        </p>
+        <p>
+          <strong>Upgrading from 1.11.5 or earlier?</strong> If a peer stays offline, the old updater can
+          install the new file and keep running the old version. Compare <Code>orien --version</Code> with
+          the running version in the logs. If they differ, coordinate one service restart with the other
+          operators after a checkpoint, leaving more than two thirds of the vote online. Then run
+          {' '}<Code>orien validator health</Code> as the service user.
         </p>
         <p>
           <Code>--no-auto-update</Code> turns it off. Then follow the <Link href="/changelog/">changelog</Link> and

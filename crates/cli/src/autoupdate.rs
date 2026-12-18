@@ -4,14 +4,11 @@
 //!
 //! About once an hour a validator looks for a newer release. One it finds is
 //! checked exactly as `orien update` checks it, and put in place of the
-//! program. The validator then starts again on it, at a moment that keeps
-//! the network running: in the first minutes after a checkpoint, at a
-//! random point in that time, and only while every validator answers, so
-//! no two restart together. So soon after a checkpoint it has missed almost
-//! none of the epoch's work shares, and it fetches those few from the
-//! others; restarting later in an epoch would leave it many to catch up on. Validators that share one program file, as
-//! the launch validators do, each notice the new version and restart in
-//! turn.
+//! program. Each seat has its own turn after a checkpoint, when little work
+//! has to be caught up. Other validators must answer with enough voting
+//! weight to make a checkpoint without this one. This is a local readiness
+//! check, never a vote. Validators sharing a file each notice the new version
+//! and wait for their own turn.
 //!
 //! `orien node --no-auto-update` turns it off.
 //!
@@ -21,14 +18,16 @@
 //! on mining on it. `orien mine --no-auto-update` turns it off.
 
 use crate::release;
-use orien_ledger::Genesis;
-use orien_net::client::{Client, rpc};
-use orien_net::wire::{Request, Response};
+use orien_ledger::Committee;
+use orien_net::client::rpc;
+use orien_net::node::Node;
+use orien_net::wire::{NodeInfo, Request, Response};
 use std::ffi::OsString;
-use std::net::SocketAddr;
+use std::ops::Range;
 use std::path::PathBuf;
+use std::sync::{Arc, mpsc};
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// How often to look for a new release, before a random extra.
 const CHECK_EVERY: Duration = Duration::from_secs(3600);
@@ -44,10 +43,8 @@ pub struct Updater {
     pub exe: PathBuf,
     /// The arguments it was started with, to start again with.
     pub args: Vec<OsString>,
-    /// Where this validator itself answers.
-    pub me: SocketAddr,
-    pub genesis: Genesis,
-    pub name: String,
+    pub node: Arc<Node>,
+    pub epoch_seconds: u64,
 }
 
 fn now() -> u64 {
@@ -61,23 +58,79 @@ fn random_below(below: u64) -> u64 {
     u64::from_le_bytes(bytes) % below.max(1)
 }
 
-/// Whether `now` is a calm time to restart in an epoch that began at
-/// `started` and lasts `epoch` seconds, for a validator whose own moment is
-/// `pick` (0 to 999) of the way through the calm part.
-pub fn calm(now: u64, started: u64, epoch: u64, pick: u64) -> bool {
-    let from = started + epoch * EARLIEST.0 / EARLIEST.1;
-    let until = started + epoch * LATEST.0 / LATEST.1;
-    let at = from + (until - from) * pick.min(999) / 1000;
-    (at..until).contains(&now)
+/// Each voting seat gets a distinct turn after a checkpoint. Non-voting
+/// followers share the last turn. Leave a gap to tolerate slight clock skew.
+fn restart_slot(info: &NodeInfo, committee: &Committee, epoch: u64) -> Option<Range<u64>> {
+    if info.closing || committee.is_empty() || info.epoch != committee.epoch() || info.network != *committee.network() {
+        return None;
+    }
+    let count = committee.len() as u64;
+    let seat = info.validator.map_or(count, u64::from);
+    if info.validator.is_some() && seat >= count {
+        return None;
+    }
+    let first = epoch.saturating_mul(EARLIEST.0) / EARLIEST.1;
+    let last = epoch.saturating_mul(LATEST.0) / LATEST.1;
+    let boundary = |i: u64| {
+        let offset = (last - first) as u128 * i as u128 / (count + 1) as u128;
+        info.epoch_started.saturating_add(first + offset as u64)
+    };
+    let start = boundary(seat);
+    let end = boundary(seat + 1);
+    let gap = ((end - start) / 2).min(4);
+    Some(start..end - gap)
+}
+
+/// Only count a reply for its expected seat, on our network and checkpoint.
+fn current_peer(local: &NodeInfo, seat: u16, peer: &NodeInfo) -> bool {
+    local.validator != Some(seat)
+        && peer.validator == Some(seat)
+        && peer.network == local.network
+        && peer.epoch == local.epoch
+        && peer.epoch_started == local.epoch_started
+        && !peer.closing
+}
+
+/// Probe in parallel with one deadline for the whole committee. A broken
+/// endpoint (including a stalled name lookup) cannot hold up a quorum.
+fn ready_weight(local: &NodeInfo, committee: &Committee) -> u64 {
+    let timeout = Duration::from_secs(3);
+    let deadline = Instant::now() + timeout;
+    let (tx, rx) = mpsc::channel();
+    for (index, member) in committee.members().iter().enumerate() {
+        let seat = index as u16;
+        if Some(seat) == local.validator || member.stake == 0 {
+            continue;
+        }
+        let address = member.address.clone();
+        let send = tx.clone();
+        // A thread or connection we cannot create contributes no weight.
+        let _ = thread::Builder::new().name("update-check".into()).spawn(move || {
+            if let Ok(Response::Info(peer)) = rpc(&address, &Request::Info, timeout) {
+                let _ = send.send((seat, peer));
+            }
+        });
+    }
+    drop(tx);
+    let mut weight = 0;
+    while let Ok((seat, peer)) = rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+        if current_peer(local, seat, &peer) {
+            weight += committee.stake_of(seat);
+            if committee.has_quorum(weight) {
+                break;
+            }
+        }
+    }
+    weight
 }
 
 impl Updater {
     pub fn spawn(self) {
-        let _ = thread::Builder::new().name(format!("{}-update", self.name)).spawn(move || self.run());
+        let _ = thread::Builder::new().name(format!("{}-update", self.node.name)).spawn(move || self.run());
     }
 
     fn say(&self, text: &str) {
-        println!("[{}] {text}", self.name);
+        println!("[{}] {text}", self.node.name);
     }
 
     fn run(self) {
@@ -142,35 +195,61 @@ impl Updater {
         outcome
     }
 
-    /// Waits for a calm moment while every validator answers, then starts
-    /// this validator again on the installed program.
     fn restart_when_calm(&self, version: &str, soon: bool) {
-        let pick = random_below(1000);
+        let epoch = self.epoch_seconds.max(60);
+        // Poll before even the first seat starts its turn in a new epoch.
+        let poll = if soon { 1 } else { 10 };
+        let mut delay = 0;
+        let mut announced = None;
+        let mut warned = None;
         loop {
-            thread::sleep(Duration::from_secs(if soon { 2 } else { 20 }));
-            let Ok(Response::Info(info)) = rpc(&self.me.to_string(), &Request::Info, Duration::from_secs(5)) else {
-                continue;
-            };
-            let epoch = self.genesis.epoch_seconds.max(60);
-            if info.closing || !calm(now(), info.epoch_started, epoch, pick) {
+            thread::sleep(Duration::from_secs(delay));
+            delay = poll;
+            let Some((info, committee)) = self.node.local_status(Duration::from_secs(1)) else { continue };
+            let Some(slot) = restart_slot(&info, &committee, epoch) else { continue };
+            if announced != Some(info.epoch) {
+                self.say(&format!(
+                    "orien {version} ready. Restart window for epoch {} is {} to {} seconds after the checkpoint",
+                    info.epoch,
+                    slot.start - info.epoch_started,
+                    slot.end - info.epoch_started
+                ));
+                announced = Some(info.epoch);
+            }
+            let at = now();
+            if at < slot.start {
+                delay = (slot.start - at).min(poll);
                 continue;
             }
-            // Never while another validator is away, perhaps restarting too.
-            // Asked the way validators ask each other, which one that turns
-            // wallets away still answers: whether it is up is the question.
-            let client = Client::new(&self.genesis);
-            client.follow();
-            let up = |address: &String| {
-                let request = Request::Checkpoints { from: u64::MAX, max: 0 };
-                matches!(rpc(address, &request, Duration::from_secs(5)), Ok(Response::Checkpoints(_)))
-            };
-            if !client.endpoints().iter().all(up) {
+            if at >= slot.end {
                 continue;
             }
-            self.say(&format!("restarting on orien {version}"));
+            delay = 1;
+            let weight = ready_weight(&info, &committee);
+            if !committee.has_quorum(weight) {
+                if warned != Some(info.epoch) {
+                    self.say(&format!(
+                        "deferring restart: current peers without us answered with {weight}/{} voting weight, need more than two thirds",
+                        committee.total_stake()
+                    ));
+                    warned = Some(info.epoch);
+                }
+                delay = 4;
+                continue;
+            }
+            // The core may have advanced or started closing while peers replied.
+            let Some((fresh, current)) = self.node.local_status(Duration::from_secs(1)) else { continue };
+            if !Arc::ptr_eq(&committee, &current)
+                || fresh.validator != info.validator
+                || fresh.epoch_started != info.epoch_started
+                || fresh.closing
+                || !slot.contains(&now())
+            {
+                continue;
+            }
+            self.say(&format!("restarting on orien {version} with a quorum of other validators answering"));
             self.start_again();
-            // Only reached if starting again failed: try at the next calm moment.
-            thread::sleep(Duration::from_secs(epoch / 2));
+            delay = epoch / 2;
         }
     }
 
@@ -223,7 +302,11 @@ pub fn keep_mining_current(genesis_file: &std::path::Path, args: Vec<OsString>) 
                     println!("could not start orien {version}: {error}; carrying on with {running}");
                 }
             }
-            thread::sleep(if soon { Duration::from_secs(10) } else { CHECK_EVERY + Duration::from_secs(random_below(600)) });
+            thread::sleep(if soon {
+                Duration::from_secs(10)
+            } else {
+                CHECK_EVERY + Duration::from_secs(random_below(600))
+            });
         }
     });
 }
@@ -264,18 +347,116 @@ fn install_newer(exe: &std::path::Path, running: &str, told_cannot: &mut String)
 #[cfg(test)]
 mod tests {
     use super::*;
+    use orien_crypto::Hash32;
+    use orien_ledger::{Genesis, ValidatorInfo};
+    use orien_net::wire::{read_frame, write_frame};
+    use std::net::TcpListener;
+
+    fn fixture(weights: &[u64]) -> (Committee, NodeInfo) {
+        let members = weights
+            .iter()
+            .enumerate()
+            .map(|(i, &stake)| ValidatorInfo {
+                name: format!("v{i}"),
+                root: Hash32([i as u8; 32]),
+                height: 8,
+                stake,
+                address: "127.0.0.1:0".into(),
+            })
+            .collect();
+        let committee = Committee::new(&Genesis::new("restart", members, vec![])).at_epoch(7);
+        let info = NodeInfo {
+            network: *committee.network(),
+            validator: Some(0),
+            name: "v0".into(),
+            accounts: 0,
+            certificates: 0,
+            keys_used: 0,
+            keys_total: 256,
+            epoch: 7,
+            closing: false,
+            epoch_started: 1_000_000,
+        };
+        (committee, info)
+    }
 
     #[test]
-    fn restarts_happen_in_the_first_minutes_after_a_checkpoint() {
-        let (started, hour) = (1_000_000, 3600);
-        assert!(!calm(started + 5, started, hour, 0), "not while the checkpoint is fresh");
-        assert!(calm(started + 20, started, hour, 0));
-        assert!(calm(started + 200, started, hour, 0));
-        assert!(!calm(started + 300, started, hour, 999), "never after five minutes");
-        assert!(!calm(started + 1800, started, hour, 500), "never mid-epoch");
-        assert!(!calm(started + 3590, started, hour, 500));
-        // Each validator's moment is its own.
-        assert!(!calm(started + 20, started, hour, 900));
-        assert!(calm(started + 275, started, hour, 900));
+    fn current_seats_have_separate_turns_even_at_capacity() {
+        for n in [4, 8, 33] {
+            let (committee, mut info) = fixture(&vec![1; n]);
+            let mut last = info.epoch_started + 14;
+            for seat in 0..=n {
+                info.validator = (seat < n).then_some(seat as u16);
+                let slot = restart_slot(&info, &committee, 3600).unwrap();
+                assert!(slot.start > last && slot.end <= info.epoch_started + 300);
+                assert!(slot.end - slot.start >= 4);
+                assert!(!slot.contains(&slot.end));
+                last = slot.end;
+            }
+            info.closing = true;
+            assert!(restart_slot(&info, &committee, 3600).is_none());
+            info.closing = false;
+            info.validator = Some(n as u16);
+            assert!(restart_slot(&info, &committee, 3600).is_none());
+            info.validator = Some(0);
+            info.epoch += 1;
+            assert!(restart_slot(&info, &committee, 3600).is_none());
+        }
+    }
+
+    #[test]
+    fn stale_foreign_closing_duplicate_and_self_replies_do_not_count() {
+        let (_, local) = fixture(&[1; 4]);
+        assert!(!current_peer(&local, 0, &local));
+        let mut peer = local.clone();
+        peer.validator = Some(1);
+        assert!(current_peer(&local, 1, &peer));
+        assert!(!current_peer(&local, 2, &peer));
+        for bad in [
+            NodeInfo { epoch: 6, ..peer.clone() },
+            NodeInfo { epoch_started: 1, ..peer.clone() },
+            NodeInfo { network: Hash32([0; 32]), ..peer.clone() },
+            NodeInfo { closing: true, ..peer.clone() },
+            NodeInfo { validator: None, ..peer },
+        ] {
+            assert!(!current_peer(&local, 1, &bad));
+        }
+    }
+
+    // Answer on two real loopback sockets. The final seat accepts a connection
+    // but closes it without replying, as observed during the rollout.
+    fn with_one_peer_down(weights: [u64; 4]) -> bool {
+        let (base, local) = fixture(&weights);
+        let mut members = base.members().to_vec();
+        let mut threads = vec![];
+        for (index, member) in members.iter_mut().enumerate().skip(1) {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            member.address = listener.local_addr().unwrap().to_string();
+            let mut peer = local.clone();
+            peer.validator = Some(index as u16);
+            threads.push(thread::spawn(move || {
+                let (mut socket, _) = listener.accept().unwrap();
+                socket.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+                let req = read_frame(&mut socket).unwrap().unwrap();
+                assert!(matches!(borsh::from_slice(&req), Ok(Request::Info)));
+                if index != 3 {
+                    write_frame(&mut socket, &borsh::to_vec(&Response::Info(peer)).unwrap()).unwrap();
+                }
+            }));
+        }
+        let committee = base.with(local.epoch, members);
+        let weight = ready_weight(&local, &committee);
+        for t in threads {
+            t.join().unwrap();
+        }
+        committee.has_quorum(weight)
+    }
+
+    #[test]
+    fn only_other_responders_with_strictly_more_than_two_thirds_allow_restart() {
+        assert!(with_one_peer_down([20, 40, 39, 1]));
+        assert!(!with_one_peer_down([29, 30, 30, 1])); // exactly two thirds
+        assert!(!with_one_peer_down([40, 29, 30, 1])); // cannot count our own weight
+        assert!(!with_one_peer_down([5, 25, 25, 45])); // heavy seat missing
     }
 }

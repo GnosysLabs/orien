@@ -2449,15 +2449,19 @@ impl Node {
     /// Read the core's current position without opening a wallet connection.
     /// Node::index is the original launch seat, not the current member index.
     pub fn local_membership(&self, wait: Duration) -> Option<(u64, Option<orien_ledger::Member>)> {
+        let (info, committee) = self.local_status(wait)?;
+        let member = info.validator.and_then(|i| committee.members().get(usize::from(i))).cloned();
+        Some((info.epoch, member))
+    }
+
+    /// Pair the core's current seat and closing status with the committee it
+    /// actually follows. A checkpoint during the read makes the caller retry.
+    pub fn local_status(&self, wait: Duration) -> Option<(NodeInfo, Arc<Committee>)> {
         let (reply, answer) = mpsc::channel();
         self.shared.commands.send(Command::Query { request: Request::Info, reply }).ok()?;
         let Response::Info(info) = answer.recv_timeout(wait).ok()? else { return None };
         let committee = self.shared.committee();
-        if info.epoch != committee.epoch() {
-            return None;
-        }
-        let member = info.validator.and_then(|i| committee.members().get(usize::from(i))).cloned();
-        Some((info.epoch, member))
+        (info.epoch == committee.epoch() && info.network == *committee.network()).then_some((info, committee))
     }
 
     /// Starts a validator. Pass a listener to use a socket that is already
