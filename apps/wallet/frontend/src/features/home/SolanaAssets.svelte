@@ -39,7 +39,7 @@
       <span>{settings.hidden ? '••••' : usdtBalance === null ? '—' : formatAmount(usdtBalance, false)}</span>
     </button>
   {/if}
-  {#if swap}<SolanaSwapAction {swap}/>{/if}
+  {#if swap}<SolanaSwapAction {swap} usdt={!!client}/>{/if}
 </div>
 
 <style>

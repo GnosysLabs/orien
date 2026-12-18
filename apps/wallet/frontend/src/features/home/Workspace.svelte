@@ -13,7 +13,7 @@
   import PanelLeft from '@lucide/svelte/icons/panel-left';
   import type { Asset, Snapshot, Unit, WalletControls } from '../../services/wallet.ts';
   import { display } from '../../preferences.svelte.ts';
-  import { refreshPeople } from '../../services/payments.ts';
+  import { refreshPeople, type SwapCoin, type SwapUnit } from '../../services/payments.ts';
   import SolanaSwap from './SolanaSwap.svelte';
   import SolanaAssets from './SolanaAssets.svelte';
   import { networkOf } from './panels.ts';
@@ -193,10 +193,31 @@
   $effect(() => { if (settings.hidden) { portfolio = false; chain = undefined; } });
   let swapping = $state(false);
   const transfers = $derived(controls?.payments?.transfers);
-  const swapInput = $derived(phone && chain === -1 ? 'SOL' : asset.unit);
+  // Solana's panel (chain -1) is USDT's, so a swap from it pays USDT.
+  const swapInput = $derived(chain === -1 ? 'USDT' : asset.unit);
   const canSwap = $derived(swapInput !== 'ORN' && !!transfers?.swap);
   const pickerSwap = $derived(phone && canSwap ? () => { swapping = true; } : undefined);
-  $effect(() => { if (!canSwap || settings.hidden) swapping = false; });
+  // The Exchange opens the swap on its own coin and amount, whatever the wallet shows.
+  let swapFrom = $state<{ initial: SwapUnit; amount?: string }>();
+  const swapOpen = $derived(swapping && !!transfers?.swap && !settings.hidden && (!!swapFrom || swapInput !== 'ORN'));
+  $effect(() => { if (!swapOpen) { swapping = false; swapFrom = undefined; } });
+  // USDT isn't one of the wallet's assets: the portfolio client reads its balance.
+  const readUsdt = $derived.by(() => {
+    const client = controls?.portfolio, wallet = owner;
+    return client && snapshot.solanaAddress && !settings.hidden
+      ? () => client.request<string>(wallet, { kind: 'solana_usdt' }) : undefined;
+  });
+  function swapToSol(coin: SwapCoin, amount?: string) {
+    swapFrom = { initial: coin, amount };
+    swapping = true;
+  }
+  // After a swap into SOL: straight to the Exchange's Buy side.
+  async function buyOrn() {
+    swapping = false;
+    open('Exchange');
+    await tick();
+    exchange?.buy();
+  }
   const canSend = $derived(!!controls?.payments && !!snapshot.payment &&
     (asset.unit === 'ORN' || !!controls.payments.transfers));
   onDestroy(setupRobots());
@@ -500,12 +521,12 @@
       }}/>
   {/key}
 {/if}
-{#if swapping && transfers?.swap && swapInput !== 'ORN' && !settings.hidden}
+{#if swapOpen && transfers?.swap}
   {#key owner}
-    <SolanaSwap {owner} initial={swapInput} {choices} client={transfers.swap}
-      setup={addressesLocked ? unlockAddresses : undefined}
+    <SolanaSwap {owner} initial={swapFrom?.initial ?? (swapInput as SwapUnit)} amount={swapFrom?.amount} {choices} client={transfers.swap}
+      usdt={readUsdt} setup={addressesLocked ? unlockAddresses : undefined}
       openLink={controls?.community ? url => controls!.community!.request(null, { kind: 'open', url }) : undefined}
-      {refreshWallet} close={() => swapping = false}/>
+      buy={exchangeSession ? buyOrn : undefined} {refreshWallet} close={() => swapping = false}/>
   {/key}
 {/if}
 {#if showExchanges && controls?.exchanges}
@@ -592,7 +613,8 @@
         {/key}
       {:else if page === 'Exchange' && exchangeSession}
         {#key exchangeSession}
-          <Exchange bind:this={exchange} {menu} banner={phone || !banner ? banner : pageBanner} session={exchangeSession} others={controls?.exchanges} {snapshot} exit={leavePage} {refreshWallet}/>
+          <Exchange bind:this={exchange} {menu} banner={phone || !banner ? banner : pageBanner} session={exchangeSession} others={controls?.exchanges} {snapshot} exit={leavePage} {refreshWallet}
+            usdt={readUsdt} swap={transfers?.swap && !settings.hidden ? swapToSol : undefined}/>
         {/key}
       {:else if page === 'Orienverse' && controls?.messages?.world}
         {#key viewer}
@@ -660,7 +682,7 @@
     <main bind:this={main} class:hidden={!split && !!shown} inert={sending}>
       {#if chain !== undefined && controls?.portfolio && !settings.hidden}
         {#key owner + '/' + chain + '/' + launchId}
-          <Portfolio bind:this={networkPanel} inspect bind:sending bind:start {snapshot} swap={pickerSwap} client={controls.portfolio} tab={chain} privacy={togglePrivacy}
+          <Portfolio bind:this={networkPanel} inspect bind:sending bind:start {snapshot} swap={chain === -1 && canSwap ? () => swapping = true : pickerSwap} client={controls.portfolio} tab={chain} privacy={togglePrivacy}
             close={() => chain = undefined} select={(next, action) => {
               changeUnit(next);
               if (action) open(action);

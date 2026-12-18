@@ -7,6 +7,7 @@
   import { display } from '../../preferences.svelte.ts';
   import { dayStats, effective, menu as moneyMenu, ornText, priceIn, type Money, type Row, type Side } from '../../services/market.ts';
   import type { Order } from '../../services/exchange.ts';
+  import type { SwapCoin } from '../../services/payments.ts';
   import type { Snapshot, WalletControls } from '../../services/wallet.ts';
   import Chart from './Chart.svelte';
   import Detail from './Detail.svelte';
@@ -18,9 +19,13 @@
   import Trades from './Trades.svelte';
   import { engineText } from './engine.ts';
 
-  let { session, snapshot, menu, banner, exit, refreshWallet, others }: {
+  let { session, snapshot, menu, banner, exit, refreshWallet, others, usdt, swap }: {
     session: ExchangeSession; snapshot: Snapshot; others?: NonNullable<WalletControls['exchanges']>; menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
     exit: () => void; refreshWallet?: () => Promise<void> | undefined;
+    /** USDT's balance, from the portfolio client. */
+    usdt?: () => Promise<string>;
+    /** Opens the wallet's swap, paying this stablecoin for SOL, the amount filled in when known. */
+    swap?: (coin: SwapCoin, amount?: string) => void;
   } = $props();
   const d = display();
   const { t, settings } = d;
@@ -34,6 +39,19 @@
   const price = (sol: number) => priceIn(sol, shownMoney, session.rates, settings.language);
   const latest = $derived(session.trades[0]);
   const sol = $derived(snapshot.otherAssets?.find(a => a.unit === 'SOL')?.balance ?? null);
+  // Stablecoins a buy short of SOL can swap from. USDT is read again when the
+  // wallet's Solana balances move, as they do after a swap.
+  const usdc = $derived(snapshot.otherAssets?.find(a => a.unit === 'USDC')?.balance ?? null);
+  let usdtHeld = $state<string | null>(null);
+  $effect(() => {
+    const read = swap && usdt;
+    void sol; void usdc;
+    if (!read) { usdtHeld = null; return; }
+    let current = true;
+    read().then(value => { if (current) usdtHeld = value; }, () => {});
+    return () => { current = false; };
+  });
+  const coins = $derived<{ unit: SwapCoin; balance: string | null }[]>([{ unit: 'USDT', balance: usdtHeld }, { unit: 'USDC', balance: usdc }]);
   // The page keeps showing the last thing it knew while a refresh is under way,
   // so it never goes blank mid-trade.
   let last = $state<{ for: string; order: Order }>();
@@ -54,6 +72,11 @@
   }
 
   export function refresh() { void session.refresh(); }
+  /** The Buy side of the form, as after a swap into SOL. */
+  export function buy() {
+    detail = undefined;
+    ticket?.buy();
+  }
   export function keyboard(event: KeyboardEvent) {
     if (event.key !== 'Escape') return;
     event.preventDefault();
@@ -117,7 +140,8 @@
           <div class="cell panel"><Orders {session} bind:tab open={id => detail = id} orn={snapshot.overview.balance} {sol}/></div>
         </div>
         <div class="right">
-          <div class="cell ticket"><Ticket bind:this={ticket} {session} orn={snapshot.overview.balance} {sol} own={snapshot.solanaAddress ?? null} done={made}/></div>
+          <div class="cell ticket"><Ticket bind:this={ticket} {session} orn={snapshot.overview.balance} {sol} own={snapshot.solanaAddress ?? null} done={made}
+            {coins} {swap}/></div>
           <div class="cell trades"><Trades {session}/></div>
         </div>
       </div>

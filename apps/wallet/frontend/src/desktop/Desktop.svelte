@@ -298,8 +298,8 @@
     payments: {
       transfers: {
         swap: {
-          max: (owner, asset) => payment('transfer', { owner, request: { kind: 'swap_max', asset } }),
-          quote: (owner, asset, amount) => payment('transfer', { owner, request: { kind: 'swap_quote', asset, amount } }),
+          max: (owner, asset, to) => payment('transfer', { owner, request: { kind: 'swap_max', asset, ...(to ? { to } : {}) } }),
+          quote: (owner, asset, amount, to) => payment('transfer', { owner, request: { kind: 'swap_quote', asset, amount, ...(to ? { to } : {}) } }),
           approve: (owner, id) => payment('transfer', { owner, request: { kind: 'swap_approve', id } }),
           status: owner => payment('transfer', { owner, request: { kind: 'swap_status' } }),
         },
