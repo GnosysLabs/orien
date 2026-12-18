@@ -13,6 +13,7 @@ import { packs } from '../preferences.svelte.ts';
 import V1Nexus from './V1Nexus.svelte';
 import V1Crew from './V1Crew.svelte';
 import V1CrewInvite from './V1CrewInvite.svelte';
+import { crewNotice, crewWin } from '../features/crew/notices.ts';
 import { inviteCode } from '../features/crew/crew.ts';
 import V1World from './V1World.svelte';
 import V1Shop from './V1Shop.svelte';
@@ -107,7 +108,7 @@ export function closeCrew() {
   void unmount(app);
   host.remove();
 }
-/** The 2.0 Crew page: OrienV1.openCrew({ viewer, invoke, current, signIn, openChat, link }).
+/** The 2.0 Crew page: OrienV1.openCrew({ viewer, invoke, current, signIn, link }).
  *  With `link` (from crewLink) it opens on that crew's invite, or searches for
  *  the crew; when Crew is already open, the link goes to the open page. */
 export function openCrew(options: Omit<ComponentProps<typeof V1Crew>, 'language' | 'close'>) {
@@ -156,6 +157,12 @@ export function closeWorld() {
   village = undefined;
   void unmount(app);
   host.remove();
+}
+export function crewSystemText(body: string) {
+  return crewNotice(body, key => packs[language()]?.labels[key] ?? key);
+}
+export function crewWinText(goal: string | null, rays: number | null) {
+  return crewWin(goal, rays, key => packs[language()]?.labels[key] ?? key);
 }
 export function chatSearchLabel(key: 'Search messages' | 'Search older messages' | 'No results' | 'Messages' | 'Clear' | 'Cancel' | 'Loading…') {
   return packs[language()]?.labels[key] || key;

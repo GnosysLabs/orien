@@ -190,7 +190,7 @@
     {#if error}<p class="alert" role="alert">{tr(error)}</p>
     {:else if blocked}<p class="alert" role="alert">{format('To use Rays: {0}.', tr(known.rays?.reason ?? ''))}</p>
     {:else if short}<p class="alert" role="alert">{join(format('You need {0} more ready Rays.', short),
-      !!known.rays?.on_hold && t('New Rays are ready 3 days after you earn them.'), !ornOff && t('Or pay with ORN.'))}</p>
+      !ornOff && t('Or pay with ORN.'))}</p>
     {:else}<p class="fine">{format('{0} Rays left after.', numbers.format((known.rays?.balance ?? 0) - (rayCost ?? 0)))}</p>{/if}
   {:else if error}
     <p class="alert" role="alert">{tr(error)}</p>

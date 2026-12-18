@@ -119,6 +119,6 @@ mount(V1Crew, {
   target: host,
   props: {
     language: q.get('lang') || 'en', viewer: 1, current: () => true, invoke: invoke as never,
-    openChat: () => {}, signIn: () => {}, close: () => console.log('close'),
+    signIn: () => {}, close: () => console.log('close'),
   },
 });

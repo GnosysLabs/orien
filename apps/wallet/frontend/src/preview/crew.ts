@@ -13,7 +13,7 @@ export function sampleCrews(me: Person, people: Person[], now: number) {
   let leftUntil = 0;
 
   const goals: CrewGoal[] = [
-    { goal: 'recruit', done: 1, target: 1, met: starts + 86400, rays: 50, pending: 50, bonus: { goal: 'recruit', done: 1, target: 3, met: null, rays: 100 } },
+    { goal: 'recruit', done: 1, target: 1, met: starts + 86400, rays: 50, earned: 50, bonus: { goal: 'recruit', done: 1, target: 3, met: null, rays: 100 } },
     { goal: 'together', done: 141, target: 225, met: null, rays: 40 },
     { goal: 'clock', done: 10, target: 24, day: day * 86400, best: 18, slots: Array.from({length:24}, (_,i) => i >= 12 ? 'future' : i === 3 || i === 6 ? 'missed' : 'covered'), met: null, rays: 20 },
     { goal: 'full_house', done: 7, target: 8, confirmed: 5, met: null, rays: 30 },

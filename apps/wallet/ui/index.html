@@ -6183,9 +6183,9 @@
           <div class="cm-box cm-found" id="cm-found" hidden></div>
           <div class="cm-box cm-you" id="cm-you"></div>
           <div class="cm-box rays-card" id="rays-card" hidden></div>
-          <div class="cm-box cm-board cm-trend" id="cm-trend" hidden></div>
           <div class="cm-box cm-board cm-suggest" id="cm-suggest" hidden></div>
           <div class="cm-box cm-board" id="cm-board"></div>
+          <div class="cm-box cm-board cm-trend" id="cm-trend" hidden></div>
         </aside>
       </div>
     </section>
@@ -7651,8 +7651,6 @@
           <div><dt>Your activity</dt><dd>3 posts · 10 replies</dd></div>
         </dl>
         <p>Each action counts once per person per post.</p>
-        <p>Deleted activity doesn’t count.</p>
-        <p>New Rays are ready 3 days after you earn them.</p>
       </details>
     </div>
     <div class="rays-activity">
@@ -19754,27 +19752,8 @@
     if (!board.me) return signIn();
     const viewer = board.me.id;
     const current = () => board.me?.id === viewer && $("lock-veil").hidden;
-    // The screen under Crew: Back from the crew's chat returns there, with Crew over it.
-    const under = shownKey;
     feel("selection");
-    OrienV1.openCrew({ viewer, invoke, current, signIn, link,
-      openChat(group) {
-        if (!current()) return;
-        const id = Number(group && typeof group === "object" ? group.id : group);
-        window.OrienV1?.closeCrew?.();
-        if (!Number.isFinite(id)) return openInbox();
-        // Back from the chat goes back to Crew, where it was opened.
-        crewUnder = under;
-        openGroup(id, "crew");
-      } });
-  }
-  let crewUnder = "home";
-  async function backToCrew() {
-    const under = crewUnder;
-    crewUnder = "home";
-    if (under === "home" || !trail.includes(under)) home();
-    else await trailRestore(under);
-    openCrew();
+    OrienV1.openCrew({ viewer, invoke, current, signIn, link });
   }
   // An orien.network/c/ link in some words: {slug?, code?}. Phones only:
   // a computer keeps its links in the browser.
@@ -19826,16 +19805,14 @@
   }
   // OrienBot's word that a crew met its recruiting goal, in the group chat:
   // the crew, its Rays and its newcomers. A public crew's opens in Crew.
-  const CREW_GOALS = { recruit: "Welcome new members", together: "Pool your hours", clock: "Cover all 24 hours", full_house: "Everyone counts", stake_hold: "Stay staked", stake_spread: "Back multiple validators", stake_more: "Keep it going" };
   function crewWinCard(c) {
     if (!c || !c.name) return "";
     const open = !!(c.slug && window.OrienV1?.openCrew);
     const colour = /^#[0-9a-f]{3,8}$/i.test(c.colour || "") ? c.colour : "#8f7ad6";
-    const goal = CREW_GOALS[c.goal] || "";
-    const sub = [goal, c.rays ? `+${Number(c.rays)} Rays each` : ""].filter(Boolean).join(" · ");
+    const sub = OrienV1.crewWinText(c.goal, c.rays);
     const miners = (c.miners || []).filter(Boolean);
     return `<${open ? `button class="crew-win" data-crew-open="${esc(c.slug)}"` : 'div class="crew-win"'}><span class="crew-win-mark" style="--crew:${colour}" aria-hidden="true">${esc(String(c.name).slice(0, 1).toUpperCase())}</span>
-      <span><b data-no-i18n>${esc(c.name)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}${miners.length ? `<small class="crew-win-miners" data-no-i18n>${miners.map((n) => "@" + esc(n)).join(" ")}</small>` : ""}</span></${open ? "button" : "div"}>`;
+      <span><b data-no-i18n>${esc(c.name)}</b>${sub ? `<small data-no-i18n>${esc(sub)}</small>` : ""}${miners.length ? `<small class="crew-win-miners" data-no-i18n>${miners.map((n) => "@" + esc(n)).join(" ")}</small>` : ""}</span></${open ? "button" : "div"}>`;
   }
   document.addEventListener("click", (e) => {
     const card = e.target.closest("[data-crew-open]");
@@ -20329,7 +20306,7 @@
   // Leaving a conversation takes it off the trail first, so the screen it
   // goes back to never leads back into it (a chat opened from a
   // notification goes back to Messages, whose Back then goes Home).
-  $("ch-back").onclick = () => { if (!handset && wide.matches) return leaveMessages(); const at = trailAt("chat"); if (at > 0) trail.length = at; const wasRoom = chat.room || chat.ai || chat.grp; leaveRoom(); if (chat.fromNotice) { chat.fromNotice = false; chat.id = null; chat.direct = null; return home(); } chat.id = null; chat.direct = null; if (wasRoom && chat.from === "inbox") return openInbox(); chat.from === "listing" ? show("listing") : chat.from === "profile" ? show("seller") : chat.from === "contact" ? show("contact") : chat.from === "notices" ? (phone ? openNotices() : home()) : chat.from === "help" ? goBack("chat") : chat.from === "member" ? show("member") : chat.from === "crew" ? backToCrew() : openInbox(); };
+  $("ch-back").onclick = () => { if (!handset && wide.matches) return leaveMessages(); const at = trailAt("chat"); if (at > 0) trail.length = at; const wasRoom = chat.room || chat.ai || chat.grp; leaveRoom(); if (chat.fromNotice) { chat.fromNotice = false; chat.id = null; chat.direct = null; return home(); } chat.id = null; chat.direct = null; if (wasRoom && chat.from === "inbox") return openInbox(); chat.from === "listing" ? show("listing") : chat.from === "profile" ? show("seller") : chat.from === "contact" ? show("contact") : chat.from === "notices" ? (phone ? openNotices() : home()) : chat.from === "help" ? goBack("chat") : chat.from === "member" ? show("member") : openInbox(); };
   $("ch-who").onclick = () => { if (chat.grp) { if ($("gp-panel").hidden || grp.panel !== "members") grpMembers($("ch-who")); else $("gp-panel").hidden = true; return; } if (chat.conv && chat.conv.with) miniOpen({ id: chat.conv.with, name: chat.conv.with_name, picture: chat.conv.with_picture }, $("ch-who").querySelector(".avatar") || $("ch-who")); };
   $("ch-about").onclick = () => chat.conv && chat.conv.listing && openListing(chat.conv.listing, "chat");
   // Delete conversation: gone from your Messages (theirs stays); asks twice.
@@ -22878,6 +22855,8 @@
   const GRP_NOTES = [[/^(.+) created the group “(.+)”$/, "{0} created the group “{1}”"], [/^(.+) renamed the group “(.+)”$/, "{0} renamed the group “{1}”"],
     [/^(.+) added (.+)$/, "{0} added {1}"], [/^(.+) removed (.+)$/, "{0} removed {1}"], [/^(.+) left$/, "{0} left"]];
   function grpNote(body) {
+    const localized = OrienV1.crewSystemText(body || "");
+    if (localized && localized !== body) return localized;
     for (const [re, key] of GRP_NOTES) { const m = re.exec(body || ""); if (m) return m.slice(1).reduce((s, v, i) => s.replace(`{${i}}`, v), say(key)); }
     return body || "";
   }
@@ -25851,7 +25830,7 @@
   }
 
   // ---- What's on screen: the chip, the card, the sheet. ----
-  const ryOwed = (s) => Math.round(((s.balance || 0) + (s.pending || 0)) * 100) / 100;
+  const ryOwed = (s) => Math.round((s.balance || 0) * 100) / 100;
   // Rays are spent in the shop only: show what's ready to spend.
   function ryAbout(s) {
     if (!s.eligible) return "";
@@ -25865,13 +25844,12 @@
     $("rays-chip").setAttribute("aria-label", `${ryFmt(ry.shown)} Rays · Activity`);
     const card = $("rays-card");
     if (!card.firstChild) {
-      card.innerHTML = `<div class="rays-top" data-rays-open>${rySun("rays-card-sun", true)}<div class="mw0"><div class="rays-big"><span class="rays-odo" id="rays-card-num" data-no-i18n></span> <span class="rays-unit">Rays</span></div><div class="rays-sub" id="rays-card-sub"></div></div></div>
+      card.innerHTML = `<div class="rays-top" data-rays-open>${rySun("rays-card-sun", true)}<div class="mw0"><div class="rays-big"><span class="rays-odo" id="rays-card-num" data-no-i18n></span> <span class="rays-unit">Rays</span></div></div></div>
         <div class="rays-today"><span>Today</span><div class="rays-track"><div class="rays-fill" id="rays-fill"></div></div><span id="rays-today-n" data-no-i18n></span></div>
         <div class="rays-streak"><span>Streak</span><div class="rays-dots" id="rays-dots"></div></div>
         <div class="rays-msg" id="rays-msg" hidden></div><div class="rays-why" id="rays-why" hidden></div>`;
     }
     ryOdo($("rays-card-num"), ry.shown);
-    $("rays-card-sub").textContent = ryAbout(s);
     const cap = s.daily_cap || 30, today = Math.min(cap, ry.today);
     $("rays-fill").style.width = `${today / cap * 100}%`;
     $("rays-today-n").textContent = `${ryShort(today)} / ${ryShort(cap)}`;

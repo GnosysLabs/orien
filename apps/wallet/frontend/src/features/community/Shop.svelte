@@ -389,7 +389,7 @@
       <p class="hint" role="alert">{f.rays?.reason ? format('To shop: {0}.', tr(f.rays.reason)) : t('Your account can’t shop right now.')}</p>
     {:else if short && buying.length}
       <p class="hint" role="alert">{join(format('You need {0} more ready Rays.', short),
-        !!shop?.on_hold && t('New Rays are ready 3 days after you earn them.'), !ornOff && t('Or pay with ORN.'))}</p>
+        !ornOff && t('Or pay with ORN.'))}</p>
     {/if}
     {#if canAct}
       <button class="action primary" disabled={locked} onclick={confirm}>{label}</button>
@@ -519,7 +519,7 @@
           <div>
             <strong>{shop.free ? t('Everything is yours') : format('{0} Rays', numbers.format(shop.balance))}</strong>
             <small>{shop.free ? t('Wear anything, and gift it for free.')
-              : shop.on_hold ? format('ready to spend · {0} more on hold', numbers.format(shop.on_hold)) : t('ready to spend')}</small>
+              : t('ready to spend')}</small>
           </div>
         {:else}
           <div><strong>{t('Rays shop')}</strong><small>{f.shopIssue ? tr(f.shopIssue) : t('Loading…')}</small></div>
@@ -602,7 +602,7 @@
           <div>
             <strong>{shop.free ? t('Everything is yours') : format('{0} Rays', numbers.format(shop.balance))}</strong>
             <small>{shop.free ? t('Wear anything, and gift it for free.')
-              : shop.on_hold ? format('ready to spend · {0} more on hold', numbers.format(shop.on_hold)) : t('ready to spend')}</small>
+              : t('ready to spend')}</small>
           </div>
         {:else}
           <div><strong>{t('Rays shop')}</strong><small>{f.shopIssue ? tr(f.shopIssue) : t('Loading…')}</small></div>

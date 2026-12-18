@@ -14,8 +14,7 @@ import Shield from '@lucide/svelte/icons/shield';
 import Anchor from '@lucide/svelte/icons/anchor';
 import Cpu from '@lucide/svelte/icons/cpu';
 import Atom from '@lucide/svelte/icons/atom';
-import type { CrewGoal } from '../../services/community.ts';
-import type { Label, Template } from '../../labels.ts';
+import type { Template } from '../../labels.ts';
 
 // The Market's emblem names (crews.rs EMBLEMS), drawn with Lucide icons.
 export const emblems = { moon: Moon, flame: Flame, zap: Zap, pickaxe: Pickaxe, gem: Gem, mountain: Mountain, rocket: Rocket,
@@ -54,21 +53,7 @@ export function inviteCode(text: string) {
   return code.length === 8 ? code : undefined;
 }
 
-export const goalText: Record<CrewGoal['goal'], [Label, Label]> = {
-  recruit: ['Welcome new members', 'Invite a newcomer who mines 10 qualifying hours or stakes 100 ORN for 72 hours within 7 days.'],
-  together: ['Pool your hours', 'Share the work. Everyone’s mining hours add up.'],
-  clock: ['Cover all 24 hours', 'Have someone mining each hour of one UTC day.'],
-  full_house: ['Everyone counts', 'Get 80% of the crew active by mining or staking.'],
-  stake_hold: ['Stay staked', 'Hold the crew total all week, with at least 3 members holding 100 ORN each.'],
-  stake_spread: ['Back multiple validators', 'Keep at least 100 ORN on each qualifying validator all week.'],
-  stake_more: ['Keep it going', 'Bring back 80% of last week’s active members, at least 3 people.'],
-};
-
-export const grantNames: Label[] = [
-  goalText.recruit[0], goalText.together[0], goalText.clock[0], goalText.full_house[0],
-  goalText.stake_hold[0], goalText.stake_spread[0], goalText.stake_more[0],
-  'Welcome three new members', 'Three newcomers returned',
-];
+export { goalText, grantNames } from './notices.ts';
 
 /** "in 3 days", "in 5 hours", for the weekly reset. */
 export function until(seconds: number, now: number, format: (key: Template, ...v: (string | number)[]) => string) {

@@ -71,9 +71,7 @@
   <div class="lead"><strong>{rays.balance}</strong><small>Rays</small></div>
   <div class="facts pairs">
     <div><small>Today</small><b>{rays.today} Rays</b></div>
-    <div><small>Pending</small><b>{rays.pending} Rays</b></div>
     <div><small>Active days</small><b>{rays.streak.filter(Boolean).length} of 7</b></div>
-    <div><small>Next payout</small><b>{rays.settles ? new Date(rays.settles * 1000).toLocaleDateString(undefined,{month:'short',day:'numeric'}) : '—'}</b></div>
   </div>
   {#if full}
     {#each rays.events.slice(0,10) as e}<div class="line">{new Date(e.at * 1000).toLocaleDateString()}<span>{e.kind}</span><b>{e.rays} Rays</b></div>{/each}

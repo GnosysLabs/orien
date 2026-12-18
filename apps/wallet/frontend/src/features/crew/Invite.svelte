@@ -33,7 +33,7 @@
   }
 </script>
 
-<Modal title={format('Invite to {0}', crew.name)} size="wide" {close}>
+<Modal title={format('Invite to {0}', crew.name)} size="xl" {close}>
   <div class="intro">
     <Emblem emblem={crew.emblem} colour={crew.colour} size={38}/>
     <p>{t('New accounts have 12 hours to join with your link. Within 7 days, mine 10 qualifying hours or keep 100 ORN staked for 72 hours.')}</p>

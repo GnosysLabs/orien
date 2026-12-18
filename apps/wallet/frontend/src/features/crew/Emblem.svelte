@@ -12,13 +12,17 @@
   $effect(() => {
     const name = emblem;
     if (Icon) return;
-    void glyph(name).then(icon => { if (icon) fetched = { name, icon }; });
+    let current = true;
+    void glyph(name).then(icon => { if (current && icon) fetched = { name, icon }; });
+    return () => { current = false; };
   });
 </script>
 
-<span class="hex {tintOf(emblem, colour)}" class:animated style:width={size + 'px'} style:height={size + 'px'} aria-hidden="true">
-  {#if Icon}<Icon size={Math.round(size * 0.46)} strokeWidth={2.1}/>{/if}
-</span>
+{#key emblem}
+  <span class="hex {tintOf(emblem, colour)}" class:animated style:width={size + 'px'} style:height={size + 'px'} aria-hidden="true">
+    {#if Icon}<Icon size={Math.round(size * 0.46)} strokeWidth={2.1}/>{/if}
+  </span>
+{/key}
 
 <style>
   .hex { display: inline-grid; place-items: center; flex: none; color: #17131f;

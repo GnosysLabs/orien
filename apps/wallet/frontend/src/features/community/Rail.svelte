@@ -50,29 +50,18 @@
   <div class="group"><p role="alert">{f.railIssue}</p><button class="action" onclick={() => f.loadRail(true)}>{t('Try again')}</button></div>
 {/if}
 {#if rays?.active}
-  {@const balance = Math.round((rays.balance + rays.pending) * 100) / 100}
+  {@const balance = Math.round(rays.balance * 100) / 100}
   <section class="group">
     <button class="line name" onclick={() => f.dialog = {kind:'rays'}}>
       <Ray size={22}/><h2>{format('{0} Rays', balance)}</h2>
     </button>
-    <p>{rays.reason ? tr(rays.reason) : rays.pending ? format('{0} ready · {1} on hold', rays.balance, rays.pending)
-      : format('{0} ready to spend', rays.balance)}</p>
+    {#if rays.reason}<p>{tr(rays.reason)}</p>{/if}
     <div class="line muted">{t('Today')}<progress class="grow" max={rays.daily_cap} value={rays.today}></progress>{rays.today} / {rays.daily_cap}</div>
     <div class="line muted streak">{t('Streak')} {#each rays.streak as lit}<i class:lit></i>{/each}</div>
     {#if rays.today >= rays.daily_cap}<p>{t('Full sun today. Back tomorrow.')}</p>{/if}
     <div class="line spend">
       <button class="action tiny" onclick={() => f.openShop()}><Store size={14}/>{t('Shop')}</button>
     </div>
-  </section>
-{/if}
-{#if f.tags.length}
-  <section class="group">
-    <h3>{t('Trending')}</h3>
-    {#each f.tags as tag, i}
-      <button class="row" onclick={() => f.tag(tag.tag)}><small>{i+1}</small>
-        <strong class="grow crop">#{tag.tag}</strong><small>{tag.posts} {tag.posts === 1 ? 'post' : 'posts'}</small>
-      </button>
-    {/each}
   </section>
 {/if}
 {#if f.people.length}
@@ -112,6 +101,16 @@
   {/if}
   <p>Members with linked wallets, ranked by ORN mined.</p>
 </section>
+{#if f.tags.length}
+  <section class="group">
+    <h3>{t('Trending')}</h3>
+    {#each f.tags as tag, i}
+      <button class="row" onclick={() => f.tag(tag.tag)}><small>{i+1}</small>
+        <strong class="grow crop">#{tag.tag}</strong><small>{tag.posts} {tag.posts === 1 ? 'post' : 'posts'}</small>
+      </button>
+    {/each}
+  </section>
+{/if}
 
 <style>
   progress { height: 6px; accent-color: #db9a3c; }

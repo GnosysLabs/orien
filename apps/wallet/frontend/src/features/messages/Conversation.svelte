@@ -435,7 +435,7 @@
         {@const bare = big > 0 || (!!message.envelope && message.kind !== 'deleted')}
         {@const skin = !bare && !media && message.kind !== 'deleted' ? bubbleOf(lookOf(message)) : undefined}
         {#if message.kind === 'system'}
-          <p class="system" data-id={message.id}>{message.body}</p>
+          <p class="system" data-id={message.id}>{messageText(message, t)}</p>
         {:else}
           <article data-id={message.id} class:own class:same class:tapped={tapped === message.id} class:direct={!!showTools && !room && !group} class:named={message.mentions?.some(person => person.id === viewer)}>
             <!-- Every chat, direct ones too, shows both sides' faces the same way, once per run of

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
+import walletDownload from './wallet-download.json'
 
 export type LangOption = {
   code: string
@@ -381,7 +382,7 @@ export async function setSiteLang(code: string, userPicked = true) {
   if (!pack || seq !== switchSeq) return
   const compiled = compilePack(pack)
   currentLang = next
-  currentExact = compiled.exact
+  currentExact = { ...walletDownload[next as keyof typeof walletDownload], ...compiled.exact }
   currentPatterns = compiled.patterns
   document.documentElement.lang = next
   window.__orienLang = next

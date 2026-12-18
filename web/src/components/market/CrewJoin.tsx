@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore, Fragment, type ReactNode } from 'react'
 import {
   Anchor, Atom, Cpu, Crown, Flame, Gem, Leaf, Moon, Mountain, Pickaxe, Rocket, Shield, Star, Sun, Waves, Zap,
   type LucideIcon,
 } from 'lucide-react'
 import { DynamicIcon, type IconName } from 'lucide-react/dynamic'
+import invites from './crew-invite.json'
 import { ask } from '@/lib/market'
 import { Avatar } from './Avatar'
 import { Notice } from './Shell'
@@ -13,7 +14,7 @@ import { CopyText } from '@/components/CopyText'
 import { WalletDownload } from '@/components/WalletDownload'
 
 type Face = { id: number; name: string; picture: string | null }
-type Goal = { goal: string; done: number; target: number; met: number | null; rays: number; balanced?: boolean; holders?: number; open?: number; split?: number[]; previous?: number; bonus?: Goal }
+type Goal = { goal: GoalId; done: number; target: number; met: number | null; rays: number; balanced?: boolean; holders?: number; open?: number; split?: number[]; previous?: number; bonus?: Goal }
 type Crew = {
   name: string; slug: string; motto: string; emblem: string; colour: string | null; public: boolean; level: number
   members: number; seats: number; full: boolean; hours: number; mining: number; staked: string; recruits: number
@@ -33,12 +34,23 @@ const ownTint: Record<string, string> = {
   moon: 'violet', flame: 'rose', zap: 'amber', pickaxe: 'rose', gem: 'teal', mountain: 'blue', rocket: 'orange', star: 'amber',
   sun: 'amber', waves: 'blue', leaf: 'green', crown: 'amber', shield: 'blue', anchor: 'teal', cpu: 'violet', atom: 'teal',
 }
-const goalNames: Record<string, string> = {
-  recruit: 'Welcome new members', together: 'Pool your hours', clock: 'Cover all 24 hours', full_house: 'Everyone counts',
-  stake_hold: 'Stay staked', stake_spread: 'Back multiple validators', stake_more: 'Keep it going',
+const goalUnits: Record<string, 'time' | 'total' | 'validators'> = {
+  together: 'time', clock: 'time', stake_hold: 'total', stake_spread: 'validators',
 }
-// What a goal's numbers count, where they aren't plain counts.
-const goalUnits: Record<string, string> = { together: ' h', stake_hold: ' ORN', stake_spread: ' validators', clock: ' h' }
+type GoalId = 'recruit' | 'together' | 'clock' | 'full_house' | 'stake_hold' | 'stake_spread' | 'stake_more'
+
+function subscribe(change: () => void) {
+  window.addEventListener('orien-lang-change', change)
+  return () => window.removeEventListener('orien-lang-change', change)
+}
+const language = () => document.documentElement.lang
+const english = () => 'en'
+
+// Keep names and wallet controls as React children, in each language’s word order.
+function format(template: string, ...values: ReactNode[]) {
+  return template.split(/\{(\d+)\}/).map((part, i) =>
+    i % 2 ? <Fragment key={i}>{values[Number(part)]}</Fragment> : part)
+}
 
 function Emblem({ emblem, colour, size }: { emblem: string; colour: string | null; size: number }) {
   const Icon = icons[emblem]
@@ -65,34 +77,36 @@ function Emblem({ emblem, colour, size }: { emblem: string; colour: string | nul
  * /c/ address here; the crew and the code come from the browser's address. */
 export function CrewJoin() {
   const [crew, setCrew] = useState<Crew | null>(null)
-  const [trouble, setTrouble] = useState('')
+  const lang = useSyncExternalStore(subscribe, language, english)
+  const t = invites[lang as keyof typeof invites] ?? invites.en
+  const [trouble, setTrouble] = useState<'missing' | 'expired' | 'error'>()
   const [link, setLink] = useState('')
 
   useEffect(() => {
-    const slug = decodeURIComponent(window.location.pathname.replace(/^\/c\//, '').replace(/\/$/, ''))
+    const slug = window.location.pathname.replace(/^\/c\//, '').replace(/\/$/, '')
     const code = new URLSearchParams(window.location.search).get('i') ?? ''
     setLink(window.location.href)
-    const path = /^[0-9a-f]{8}$/i.test(code) ? `/crews/invite/${code}` : slug ? `/crews/${encodeURIComponent(slug)}` : ''
-    if (!path) return setTrouble('This link doesn’t name a crew.')
+    const path = /^[0-9a-f]{8}$/i.test(code) ? `/crews/invite/${code}` : slug && !slug.includes('/') ? `/crews/${slug}` : ''
+    if (!path) return setTrouble('missing')
     ask<Crew>(path)
       .then(setCrew)
       .catch((error: Error) =>
-        setTrouble(error.message === 'not found' ? 'This invite link isn’t for a crew any more. Ask for a new one.' : error.message),
+        setTrouble(error.message === 'not found' ? 'expired' : 'error'),
       )
   }, [])
 
-  if (trouble) return <Notice tone="bad">{trouble}</Notice>
-  if (!crew) return <p className="text-muted">Loading…</p>
+  if (trouble) return <Notice tone="bad"><span data-no-i18n>{t[trouble]}</span></Notice>
+  if (!crew) return <p data-no-i18n className="text-muted">{t.loading}</p>
   const invited = !!crew.inviter
 
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-line bg-surface p-6 text-center sm:p-10">
+      <section data-no-i18n className="rounded-2xl border border-line bg-surface p-6 text-center sm:p-10">
         <Emblem emblem={crew.emblem} colour={crew.colour} size={84} />
         {invited && (
           <p className="mt-5 flex items-center justify-center gap-2 text-sm text-muted">
             <Avatar name={crew.inviter!.name} picture={crew.inviter!.picture} size={22} />
-            <span><b className="text-ink">{crew.inviter!.name}</b> invited you to mine or stake with</span>
+            <span>{format(t.inviter, <b className="text-ink">{crew.inviter!.name}</b>)}</span>
           </p>
         )}
         <h1 className="mt-3 text-4xl font-bold tracking-tight text-ink">{crew.name}</h1>
@@ -103,45 +117,47 @@ export function CrewJoin() {
           ))}
         </div>
         <dl className="mx-auto mt-6 grid max-w-lg grid-cols-3 border-t border-line pt-5 text-sm">
-          <div><dt className="text-muted">Members</dt><dd className="text-xl font-semibold text-ink">{crew.members} of {crew.seats}</dd></div>
-          <div><dt className="text-muted">Hours this week</dt><dd className="text-xl font-semibold text-ink">{crew.hours}</dd></div>
-          <div><dt className="text-muted">Staked (ORN)</dt><dd className="break-words text-xl font-semibold text-ink">{Math.floor(Number(crew.staked)).toLocaleString()}</dd></div>
+          <div><dt className="text-muted">{t.members}</dt><dd className="text-xl font-semibold text-ink">{format(t.count, crew.members, crew.seats)}</dd></div>
+          <div><dt className="text-muted">{t.hours}</dt><dd className="text-xl font-semibold text-ink">{crew.hours}</dd></div>
+          <div><dt className="text-muted">{t.stake} (ORN)</dt><dd className="break-words text-xl font-semibold text-ink">{Math.floor(Number(crew.staked)).toLocaleString(lang)}</dd></div>
         </dl>
       </section>
 
-      <section className="grid gap-3 rounded-2xl border border-line bg-surface p-5 sm:p-6">
-        <h2 className="text-xl font-bold tracking-tight text-ink">How to join</h2>
+      <section data-no-i18n className="grid gap-3 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+        <h2 className="text-xl font-bold tracking-tight text-ink">{t.how}</h2>
         <ol className="list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-muted">
-          <li>Download Orien Wallet below and create an Orien Network account.</li>
-          {invited ? (
-            <li>Within {crew.window_hours ?? 12} hours of signing up, open <b className="text-ink">Crew</b>, paste this link under <b className="text-ink">Have an invite link?</b> and press Join.</li>
-          ) : (
-            <li>Open <b className="text-ink">Crew</b>, find {crew.name} and press Join.</li>
-          )}
-          {invited && <li>To count as a newcomer, verify your wallet and mine 10 qualifying hours or keep 100 ORN staked for 72 hours within your first 7 days. Each connection counts once per crew.</li>}
-          <li>Mine 3 hours or keep 100 ORN staked all week to qualify for goals reached after you join. For new members, stake counts from joining.</li>
-          <li>Come back next week to help your crew unlock more seats. Crew rewards and invites share a weekly limit of 700 Rays per person and a 3-day hold.</li>
+          <li>{t.download}</li>
+          <li>{invited
+            ? format(t.timed, crew.window_hours ?? 12, <b>{t.crew}</b>, <b>{t.paste}</b>, <b>{t.join}</b>)
+            : format(t.open, <b>{t.crew}</b>, <b>{crew.name}</b>, <b>{t.join}</b>)}</li>
+          {invited && <li>{t.verify} {t.qualify}</li>}
+          <li>{t.earn}</li>
+          <li>{format(t.cap, 700)}</li>
         </ol>
-        {invited && link && <CopyText text={link} label="Invite link" />}
-        {crew.full && <Notice tone="bad">{crew.name} is full right now. More seats open when newcomers return the following week.</Notice>}
+        {invited && link && <CopyText text={link} label={t.invite} labels={t} />}
+        {crew.full && <Notice tone="bad">{t.full}</Notice>}
       </section>
 
       {crew.goals && crew.goals.length > 0 && (
-        <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
-          <h2 className="text-xl font-bold tracking-tight text-ink">This week’s goals</h2>
+        <section data-no-i18n className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+          <h2 className="text-xl font-bold tracking-tight text-ink">{t.goals}</h2>
           <ul className="mt-3 divide-y divide-line text-sm">
             {crew.goals.map((g) => (
               <li key={g.goal} className="flex items-center justify-between gap-3 py-2.5">
                 <div className="text-ink">
-                  {goalNames[g.goal] ?? g.goal}
-                  {g.holders !== undefined && <p className="text-xs text-muted">{g.holders} of 3 holders with at least 100 ORN each</p>}
-                  {g.open !== undefined && <p className="text-xs text-muted">{g.open < 2 ? 'Unavailable this week' :
-                    `100 ORN each · Maximum ${g.target === 2 ? 'two thirds' : '50%'} per validator`}
-                    {!!g.split?.length && ` · ${g.split.join('% / ')}%${g.balanced ? '' : ' · Above limit'}`}</p>}
-                  {g.previous !== undefined && g.previous < 3 && <p className="text-xs text-muted">Requires 3 active members last week</p>}
-                  {g.bonus && <p className="text-xs text-muted">{g.goal === 'recruit' ? 'Welcome 3' : '3 newcomers return'} · {g.bonus.done}/3 · +{g.bonus.rays} Rays</p>}
+                  {t[g.goal] ?? g.goal}
+                  {g.holders !== undefined && <p className="text-xs text-muted">
+                    {t.held} {format(t.holders, crew.members, Math.min(g.holders, 3))}
+                  </p>}
+                  {g.open !== undefined && <p className="text-xs text-muted">{g.open < 2 ? t.unavailable : <>
+                    {t.minimum} {g.target === 2 ? t.thirds : t.half}
+                    {!!g.split?.length && <> · {format(t.split, g.split.join('% / ') + '%')} {g.balanced === false && t.limit}</>}
+                  </>}</p>}
+                  {g.previous !== undefined && g.previous < 3 && <p className="text-xs text-muted">{t.previous}</p>}
+                  {g.bonus && <p className="text-xs text-muted">{g.goal === 'recruit' ? t.welcome : t.retained} · {g.bonus.done}/3 · +{g.bonus.rays} Rays</p>}
                 </div>
-                <span className="text-right text-muted">{g.met ? 'Goal complete' : crew.members < 3 && g.goal !== 'recruit' ? 'Needs 3 members' : `${g.done} of ${g.target}${goalUnits[g.goal] ?? ''}`} · {g.rays} Rays</span>
+                <span className="text-right text-muted">{g.met ? t.complete : crew.members < 3 && g.goal !== 'recruit'
+                  ? t.needs : format(t[goalUnits[g.goal] ?? 'count'], g.done, g.target)} · {g.rays} Rays</span>
               </li>
             ))}
           </ul>

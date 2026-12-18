@@ -6,7 +6,7 @@ export const trackers = {
   network: ['Network', 'ORIEN', 'Explorer', 'Hashrate, miners, validators and epoch'],
   mining: ['My mining', 'ORIEN', 'Wallet miner', 'Rigs, hashrate and mining rewards'],
   staking: ['Staking', 'ORIEN', 'Explorer', 'Your stake and the next epoch'],
-  rays: ['Rays', 'ORIEN', 'Community', 'Balance, streak and pending Rays'],
+  rays: ['Rays', 'ORIEN', 'Community', 'Balance, daily earnings and streak'],
   weather: ['Weather', 'Weather', 'Open-Meteo', 'Local rain estimates, hourly weather and a seven-day forecast'],
   crypto: ['Crypto headlines', 'News', 'Bitcoin Optech & Ethereum Foundation', 'Updates from Bitcoin and Ethereum'],
   news: ['ORIEN news', 'News', 'ORIEN Network', 'Articles and release notes'],

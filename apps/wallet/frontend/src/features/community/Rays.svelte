@@ -23,10 +23,7 @@
   const { t, tr, format, lookName, settings } = display();
   let history: HTMLDivElement;
   let explaining = $state(false);
-  const balance = $derived(rays.balance + rays.pending);
-  const hold = $derived(rays.hold_days ?? 3);
-  const days = $derived(new Intl.DateTimeFormat(settings.language, { weekday: 'short', hour: 'numeric', minute: '2-digit' }));
-  const at = (time?: number | null) => time ? days.format(new Date(time * 1000)) : '';
+  const balance = $derived(rays.balance);
   const numbers = $derived(new Intl.NumberFormat(settings.language, { maximumFractionDigits: 2 }));
   const clock = $derived(new Intl.DateTimeFormat(settings.language, { hour: 'numeric', minute: '2-digit' }));
   // What each kind of Ray was for, with {0} standing for who did it.
@@ -77,10 +74,7 @@
     </button>
     {@render dismiss()}
   </div>
-  <p>{rays.reason ? tr(rays.reason) : rays.pending
-    ? rays.settles ? format('{0} ready · {1} on hold until {2}', numbers.format(rays.balance), numbers.format(rays.pending), at(rays.settles))
-      : format('{0} ready · {1} on hold', numbers.format(rays.balance), numbers.format(rays.pending))
-    : format('{0} ready to spend', numbers.format(rays.balance))}</p>
+  <p>{rays.reason ? tr(rays.reason) : format('{0} ready to spend', numbers.format(rays.balance))}</p>
   <div class="spend">
     <button class="action" onclick={() => f.openShop()}><Store size={15}/>{t('Shop')}</button>
   </div>
@@ -94,9 +88,9 @@
       <p>{t('Earn 3 Rays for a repost, 2 for a reply and 0.5 for a reaction on your posts. Group chat replies earn 0.5 and reactions earn 0.25.')}</p>
       <p>{t('Posting earns 1 Ray, replying earns 0.5, a new follower earns 1 and a seven-day streak earns 5.')}</p>
       <h3>{t('Limits')}</h3>
-      <p>{format('Earn up to {0} Rays daily, including up to 5 from chat and 3 per person. Up to 3 posts and 10 replies count. Deleted activity doesn’t count.', rays.daily_cap)}</p>
+      <p>{format('Earn up to {0} Rays daily, including up to 5 from chat and 3 per person. Up to 3 posts and 10 replies count.', rays.daily_cap)}</p>
       <h3>{t('Spending')}</h3>
-      <p>{format('New Rays are on hold for {0} days, then they’re ready. Spend ready Rays in the shop on your name’s colour, font and size, frames, chat bubbles, emblems and profile effects.', hold)}</p>
+      <p>{t('You can spend Rays as soon as you earn them.')}</p>
       <p>{t('In the shop, click items to try them on together, then buy them with Rays or with ORN (1 ORN per Ray). You can also send them to someone as a gift.')}</p>
     </section>
   {/if}
@@ -120,7 +114,7 @@
           <Phrase text={labels[row.kind] ?? '{0} ' + row.kind} values={[row.kind === 'crew_goal' ? t(grantNames[(row.target % 10) - 1] ?? 'Crew') : mine ? t('You') : person?.name || t('Someone')]} bold={[0]}/>
           <div class="meta">
             <time datetime={date.toISOString()}>{clock.format(date)}</time>
-            {#if row.reason} · {tr(row.reason)}{:else if row.status === 'pending'} · {t('on hold')}{/if}
+            {#if row.reason} · {tr(row.reason)}{/if}
           </div>
         </div>
         <span class="amount" class:earned={!dropped}>{dropped ? t('Dropped') : '+' + numbers.format(row.rays)}</span>
