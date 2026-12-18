@@ -800,6 +800,10 @@ export const labels = [
   'Crew invite',
   'You’re in this crew',
   'Accept',
+  'Leaderboard',
+  'Crew leaderboard',
+  'Every crew, public and private, ranked by hours mined this week. Resets Monday 00:00 UTC.',
+  'Goals this week',
 ] as const;
 
 // Product and theme names retain their spelling across languages.

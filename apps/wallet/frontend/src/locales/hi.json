@@ -983,5 +983,9 @@
   "No glyph has that name.": "इस नाम का कोई ग्लिफ़ नहीं है।",
   "Crew invite": "क्रू आमंत्रण",
   "You’re in this crew": "आप इस क्रू में हैं",
-  "Accept": "स्वीकार करें"
+  "Accept": "स्वीकार करें",
+  "Leaderboard": "लीडरबोर्ड",
+  "Crew leaderboard": "क्रू लीडरबोर्ड",
+  "Every crew, public and private, ranked by hours mined this week. Resets Monday 00:00 UTC.": "हर क्रू, सार्वजनिक और निजी, इस हफ़्ते माइन किए घंटों के हिसाब से। सोमवार 00:00 UTC को फिर से शुरू।",
+  "Goals this week": "इस हफ़्ते के लक्ष्य"
 }

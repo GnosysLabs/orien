@@ -5,6 +5,7 @@ import {
   Anchor, Atom, Cpu, Crown, Flame, Gem, Leaf, Moon, Mountain, Pickaxe, Rocket, Shield, Star, Sun, Waves, Zap,
   type LucideIcon,
 } from 'lucide-react'
+import { DynamicIcon, type IconName } from 'lucide-react/dynamic'
 import { ask } from '@/lib/market'
 import { Avatar } from './Avatar'
 import { Notice } from './Shell'
@@ -37,7 +38,8 @@ const goalNames: Record<string, string> = {
 }
 
 function Emblem({ emblem, colour, size }: { emblem: string; colour: string | null; size: number }) {
-  const Icon = icons[emblem] ?? Pickaxe
+  const Icon = icons[emblem]
+  const iconSize = Math.round(size * 0.46)
   const [a, b] = tints[colour ?? ownTint[emblem] ?? 'pearl'] ?? tints.pearl
   return (
     <span
@@ -46,7 +48,12 @@ function Emblem({ emblem, colour, size }: { emblem: string; colour: string | nul
       style={{ width: size, height: size, background: `linear-gradient(135deg, ${a}, ${b})`,
         clipPath: 'polygon(50% 0, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%)' }}
     >
-      <Icon size={Math.round(size * 0.46)} strokeWidth={2.1} />
+      {Icon ? (
+        <Icon size={iconSize} strokeWidth={2.1} />
+      ) : (
+        // Any other Lucide glyph the crew picked, loaded on its own.
+        <DynamicIcon name={emblem as IconName} size={iconSize} strokeWidth={2.1} fallback={() => <Pickaxe size={iconSize} strokeWidth={2.1} />} />
+      )}
     </span>
   )
 }

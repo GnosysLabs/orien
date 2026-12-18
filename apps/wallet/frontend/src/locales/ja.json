@@ -983,5 +983,9 @@
   "No glyph has that name.": "その名前のグリフはありません。",
   "Crew invite": "クルーへの招待",
   "You’re in this crew": "このクルーに参加中",
-  "Accept": "承諾"
+  "Accept": "承諾",
+  "Leaderboard": "ランキング",
+  "Crew leaderboard": "クルーランキング",
+  "Every crew, public and private, ranked by hours mined this week. Resets Monday 00:00 UTC.": "公開・非公開すべてのクルーを今週のマイニング時間で順位付け。月曜 00:00 UTC にリセット。",
+  "Goals this week": "今週の目標"
 }

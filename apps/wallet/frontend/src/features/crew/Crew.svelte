@@ -2,6 +2,7 @@
   import { onDestroy, onMount, type Snippet } from 'svelte';
   import Flag from '@lucide/svelte/icons/flag';
   import Search from '@lucide/svelte/icons/search';
+  import Trophy from '@lucide/svelte/icons/trophy';
   import UserPlus from '@lucide/svelte/icons/user-plus';
   import Users from '@lucide/svelte/icons/users-round';
   import Pickaxe from '@lucide/svelte/icons/pickaxe';
@@ -40,6 +41,8 @@
   let term = $state('');
   let seatsOnly = $state(false);
   let inviting = $state(false);
+  // The leaderboard of every crew, in place of the page.
+  let boardView = $state(false);
   let editing = $state(false);
   let now = $state(Date.now() / 1000);
   // Starting a crew.
@@ -74,7 +77,8 @@
     timer = setInterval(() => { now = Date.now() / 1000; if (!document.hidden && !busy) void load(); }, 60_000);
   });
   onDestroy(() => clearInterval(timer));
-  export function home() { inviting = false; editing = false; void load(); }
+  export function home() { inviting = false; editing = false; boardView = false; void load(); }
+  export function leaderboard() { inviting = false; editing = false; boardView = true; void loadList(); }
 
   async function act(run: () => Promise<CrewPage>) {
     if (busy) return;
@@ -128,18 +132,21 @@
     {@render menu()}
     <h1><Flag size={16}/>{t('Crew')}</h1>
     <span class="sep">/</span>
-    {#if crew}
+    {#if boardView}
+      <b>{t('Leaderboard')}</b>
+    {:else if crew}
       <b class="name"><Emblem emblem={crew.emblem} colour={crew.colour} size={18}/>{crew.name}</b>
     {:else}
       <b>{t('Find a crew')}</b>
     {/if}
     <div class="drag" data-tauri-drag-region></div>
-    {#if crew && page}
+    <button class="action" class:on={boardView} aria-pressed={boardView} onclick={() => boardView ? home() : leaderboard()}><Trophy size={15}/>{t('Leaderboard')}</button>
+    {#if crew && page && !boardView}
       <span class="chip"><Ray size={14}/>{format('+{0} Rays from your crew this week', page.rays_week)}</span>
       <small class="seats">{format('{0} of {1} seats', crew.members, crew.seats)}</small>
       <button class="icon" title={t('Crew settings')} aria-label={t('Crew settings')} onclick={() => editing = true}><Sliders size={16}/></button>
       <button class="action primary" onclick={() => inviting = true}><UserPlus size={15}/>{t('Invite')}</button>
-    {:else if !loading}
+    {:else if !loading && !crew}
       <small class="seats">{t('You’re not in a crew yet')}</small>
     {/if}
     {@render banner?.(false)}
@@ -147,6 +154,27 @@
 
   {#if loading}
     <div class="center"><Loading/></div>
+  {:else if boardView}
+    <div class="body board">
+      <section class="intro">
+        <h2>{t('Crew leaderboard')}</h2>
+        <p>{t('Every crew, public and private, ranked by hours mined this week. Resets Monday 00:00 UTC.')}</p>
+      </section>
+      <div class="row list labels"><span>{t('Crew')}</span><span>{t('Members')}</span><span>{t('Goals this week')}</span><span>{t('Hours this week')}</span><span>{t('Rank')}</span><span></span></div>
+      {#each list?.board ?? [] as c (c.id)}
+        <div class="row list" class:yours={c.id === crew?.id}>
+          <span class="who"><Emblem emblem={c.emblem} colour={c.colour} size={38} animated={c.animated}/>
+            <span><b>{c.name}<em>{'L' + c.level}</em>{#if !c.public}<em class="lock"><Lock size={11}/>{t('Private')}</em>{/if}</b><small>{c.motto}</small></span></span>
+          <span class="hours"><span class="bar"><i style:width={(c.members / c.seats) * 100 + '%'}></i></span><b>{c.members}/{c.seats}</b></span>
+          <span class="num">{format('{0} of {1}', c.goals_met, 4)}</span>
+          <span class="num">{format('{0} h', c.hours)}</span>
+          <span class="num rank">{['🥇', '🥈', '🥉'][c.rank! - 1] ?? '#' + c.rank}</span>
+          <span class="go">{#if !crew && c.slug && !c.full}<button class="action primary" disabled={busy || !viewer} onclick={() => { boardView = false; join(c as CrewSummary); }}>{t('Join')}</button>{/if}</span>
+        </div>
+      {:else}
+        <p class="empty">{t('No public crews yet. Start the first one.')}</p>
+      {/each}
+    </div>
   {:else if crew && page}
     <div class="body" class:chat={!!chat && !!crew.group && width >= 1180}>
       <main>
@@ -397,6 +425,11 @@
   .search input { flex: 1; min-width: 0; min-height: 0; padding: 0; border: 0; outline: none; color: var(--ink); font-size: 13px; background: none; }
   .row.list { grid-template-columns: minmax(0, 1.6fr) minmax(110px, 1fr) 80px 90px 50px 80px; }
   .row.list.labels span:first-child { padding-left: 50px; }
+  .board { overflow-y: auto; }
+  .row.yours { background: color-mix(in srgb, #8f7ad6 10%, transparent); }
+  .rank { font-size: 15px; }
+  em.lock { display: inline-flex; align-items: center; gap: 3px; }
+  header .action.on { border-color: var(--ink); }
   .go { justify-self: end; }
   .full { padding: 6px 12px; border: 1px solid var(--stroke); border-radius: 8px; color: var(--dim); font-size: 13px; }
   .empty { padding: 24px var(--pad); color: var(--dim); font-size: 13.5px; }

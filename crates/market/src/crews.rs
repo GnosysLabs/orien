@@ -69,6 +69,8 @@ const GOAL_MEMBERS: usize = 3;
 const KEEP: u64 = 15 * DAY;
 /// Crews in the public list.
 const LIST: usize = 60;
+/// Crews on the leaderboard.
+const BOARD: usize = 100;
 
 /// Every Lucide icon a crew can pick as its glyph, one name a line (from the
 /// wallet's @lucide/svelte). EMBLEMS are the ones the picker shows first.
@@ -1109,28 +1111,48 @@ impl Store {
 
     /// Public crews with seats first, then by hours mined this week; or
     /// those whose name holds `query`. Also the top few, for Community.
-    pub fn crew_list(&self, query: &str, at: u64) -> Result<Value> {
-        let query = query.trim().to_lowercase();
-        let ids: Vec<i64> = self
-            .db
-            .prepare("SELECT id FROM crews WHERE public = 1 AND (?1 = '' OR instr(lower(name), ?1) > 0)")?
-            .query_map([&query], |r| r.get(0))?
-            .collect::<rusqlite::Result<_>>()?;
-        let mut crews = Vec::new();
+    /// Every crew, public and private, ranked by hours mined this week. A
+    /// private crew shows its name, emblem and numbers but no address, so
+    /// the board never opens a way into it.
+    pub fn crew_board(&self, at: u64) -> Result<Vec<Value>> {
+        let week = crew_week(at);
+        let ids: Vec<i64> = self.db.prepare("SELECT id FROM crews")?.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        let mut board = Vec::new();
         for id in ids {
             let mut crew = self.crew_summary(id, at)?;
-            crew["faces"] = json!(self.crew_faces(id)?);
-            crews.push(crew);
+            let met: i64 = self.db.query_row("SELECT COUNT(*) FROM crew_goals WHERE crew = ?1 AND week = ?2", params![id, week], |r| r.get(0))?;
+            crew["goals_met"] = json!(met);
+            if !crew["public"].as_bool().unwrap_or(false) {
+                crew["slug"] = Value::Null;
+            }
+            board.push(crew);
         }
-        crews.sort_by_key(|c| (std::cmp::Reverse(c["hours"].as_i64().unwrap_or(0)), c["name"].as_str().unwrap_or("").to_lowercase()));
-        for (rank, crew) in crews.iter_mut().enumerate() {
+        board.sort_by_key(|c| (std::cmp::Reverse(c["hours"].as_i64().unwrap_or(0)), c["name"].as_str().unwrap_or("").to_lowercase()));
+        for (rank, crew) in board.iter_mut().enumerate() {
             crew["rank"] = json!(rank + 1);
         }
-        let total: i64 = self.db.query_row("SELECT COUNT(*) FROM crews", [], |r| r.get(0))?;
-        let top: Vec<Value> = crews.iter().filter(|c| c["hours"].as_i64().unwrap_or(0) > 0).take(5).cloned().collect();
+        Ok(board)
+    }
+
+    pub fn crew_list(&self, query: &str, at: u64) -> Result<Value> {
+        let query = query.trim().to_lowercase();
+        let board = self.crew_board(at)?;
+        let mut crews = Vec::new();
+        for crew in board.iter().filter(|c| c["public"].as_bool().unwrap_or(false)) {
+            if !query.is_empty() && !crew["name"].as_str().unwrap_or("").to_lowercase().contains(&query) {
+                continue;
+            }
+            let mut crew = crew.clone();
+            crew["faces"] = json!(self.crew_faces(crew["id"].as_i64().unwrap_or(0))?);
+            crews.push(crew);
+        }
+        let top: Vec<Value> = board.iter().filter(|c| c["hours"].as_i64().unwrap_or(0) > 0).take(5).cloned().collect();
         crews.sort_by_key(|c| c["full"].as_bool().unwrap_or(false));
         crews.truncate(LIST);
-        Ok(json!({ "crews": crews, "top": top, "count": total }))
+        let count = board.len();
+        let mut board = board;
+        board.truncate(BOARD);
+        Ok(json!({ "crews": crews, "top": top, "board": board, "count": count }))
     }
 
     /// The crew `account` is in, as its page shows it; or, when in none,
@@ -1694,6 +1716,20 @@ mod tests {
         // Social Rays still have their whole day.
         assert_eq!(store.rays_status(maya, NOW, true).unwrap()["today"], 0.0);
         let _ = sam;
+    }
+
+    #[test]
+    fn the_leaderboard_has_private_crews_without_their_address() {
+        let store = Store::in_memory().unwrap();
+        let (crew, _maya, _sam, _ana) = crew_of_three(&store);
+        store.db.execute("UPDATE crews SET public = 0 WHERE id = ?1", [crew]).unwrap();
+        let list = store.crew_list("", NOW).unwrap();
+        assert_eq!(list["crews"].as_array().unwrap().len(), 0, "private crews stay off Find a crew");
+        let board = list["board"].as_array().unwrap();
+        assert_eq!(board.len(), 1);
+        assert_eq!(board[0]["rank"], 1);
+        assert!(board[0]["slug"].is_null());
+        assert!(board[0]["name"].is_string());
     }
 
     #[test]

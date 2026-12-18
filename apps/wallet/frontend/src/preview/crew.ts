@@ -62,7 +62,11 @@ export function sampleCrews(me: Person, people: Person[], now: number) {
       case 'crew': return page();
       case 'crews': {
         const q = r.term.trim().toLowerCase();
-        const crews: CrewList = { crews: list.filter(c => c.public && (!q || c.name.toLowerCase().includes(q))).sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99)), top: [...list].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99)).slice(0, 5), count: list.length, yours: joined };
+        const crews: CrewList = { crews: list.filter(c => c.public && (!q || c.name.toLowerCase().includes(q))).sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99)), top: [], count: list.length, yours: joined };
+        const all = [...list, crew('Owl Parliament', 'owl-parliament', 'bird', { public: false, colour: 'teal', level: 2, members: 14, seats: 20, hours: 233, mined: '9400000000000', mining: 6 })]
+          .sort((a, b) => b.hours - a.hours);
+        crews.board = all.map((c, i) => ({ ...c, slug: c.public ? c.slug : null, rank: i + 1, goals_met: [3, 2, 1, 1, 0, 0][i] ?? 0 }));
+        crews.top = crews.board.slice(0, 5);
         return crews;
       }
       case 'crew_invite': {

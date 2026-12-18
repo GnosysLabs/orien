@@ -983,5 +983,9 @@
   "No glyph has that name.": "Значка с таким названием нет.",
   "Crew invite": "Приглашение в команду",
   "You’re in this crew": "Вы в этой команде",
-  "Accept": "Принять"
+  "Accept": "Принять",
+  "Leaderboard": "Рейтинг",
+  "Crew leaderboard": "Рейтинг команд",
+  "Every crew, public and private, ranked by hours mined this week. Resets Monday 00:00 UTC.": "Все команды, открытые и закрытые, по часам майнинга за эту неделю. Сброс в понедельник 00:00 UTC.",
+  "Goals this week": "Цели за неделю"
 }

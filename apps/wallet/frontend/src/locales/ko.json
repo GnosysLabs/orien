@@ -983,5 +983,9 @@
   "No glyph has that name.": "그 이름의 글리프가 없어요.",
   "Crew invite": "크루 초대",
   "You’re in this crew": "이 크루에 속해 있어요",
-  "Accept": "수락"
+  "Accept": "수락",
+  "Leaderboard": "순위표",
+  "Crew leaderboard": "크루 순위표",
+  "Every crew, public and private, ranked by hours mined this week. Resets Monday 00:00 UTC.": "공개·비공개 모든 크루를 이번 주 채굴 시간으로 순위를 매겨요. 월요일 00:00 UTC에 초기화돼요.",
+  "Goals this week": "이번 주 목표"
 }

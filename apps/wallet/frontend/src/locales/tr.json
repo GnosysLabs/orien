@@ -983,5 +983,9 @@
   "No glyph has that name.": "Bu adda simge yok.",
   "Crew invite": "Ekip daveti",
   "You’re in this crew": "Bu ekiptesin",
-  "Accept": "Kabul et"
+  "Accept": "Kabul et",
+  "Leaderboard": "Sıralama",
+  "Crew leaderboard": "Ekip sıralaması",
+  "Every crew, public and private, ranked by hours mined this week. Resets Monday 00:00 UTC.": "Herkese açık ve özel tüm ekipler, bu hafta kazılan saate göre sıralı. Pazartesi 00:00 UTC'de sıfırlanır.",
+  "Goals this week": "Bu haftanın hedefleri"
 }

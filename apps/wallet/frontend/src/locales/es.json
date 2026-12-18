@@ -983,5 +983,9 @@
   "No glyph has that name.": "Ningún glifo se llama así.",
   "Crew invite": "Invitación a una crew",
   "You’re in this crew": "Estás en esta crew",
-  "Accept": "Aceptar"
+  "Accept": "Aceptar",
+  "Leaderboard": "Clasificación",
+  "Crew leaderboard": "Clasificación de crews",
+  "Every crew, public and private, ranked by hours mined this week. Resets Monday 00:00 UTC.": "Todas las crews, públicas y privadas, por horas minadas esta semana. Se reinicia el lunes a las 00:00 UTC.",
+  "Goals this week": "Metas esta semana"
 }

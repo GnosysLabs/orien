@@ -14,7 +14,7 @@
   import Flag from '@lucide/svelte/icons/flag';
   import { onMount } from 'svelte';
   import Emblem from '../crew/Emblem.svelte';
-  import type { CrewSummary } from '../../services/community.ts';
+  import type { CrewBoardRow } from '../../services/community.ts';
 
   // Opens the Crew page, where the wallet has one.
   let { crews }: { crews?: () => void } = $props();
@@ -23,7 +23,7 @@
   const { t, tr, format } = display();
   const miners = $derived(f.board?.board?.miners ?? []);
   const rays = $derived(f.rays);
-  let top = $state<CrewSummary[]>([]);
+  let top = $state<CrewBoardRow[]>([]);
   onMount(() => {
     if (crews) f.client.request(f.you?.id ?? null, { kind: 'crews', term: '' }).then(list => top = list.top.slice(0, 5)).catch(() => {});
   });

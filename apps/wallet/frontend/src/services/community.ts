@@ -124,7 +124,9 @@ export type CrewPage = {
   captain?: boolean; link?: string; code?: string; goals?: CrewGoal[]; members?: CrewMember[];
   invites?: CrewInviteRow[]; active_hours?: number;
 };
-export type CrewList = { crews: CrewSummary[]; top: CrewSummary[]; count: number; yours?: string | null };
+/** A leaderboard row: private crews come without their slug. */
+export type CrewBoardRow = Omit<CrewSummary, 'slug'> & { slug: string | null; goals_met: number };
+export type CrewList = { crews: CrewSummary[]; top: CrewBoardRow[]; board?: CrewBoardRow[]; count: number; yours?: string | null };
 export type CrewInvite = CrewSummary & { inviter: Face & { id: number }; code: string; recruit_hours: number; window_hours: number };
 export type CrewEdit = { name?: string; motto?: string; emblem?: string; public?: boolean; tag?: string; colour?: string };
 

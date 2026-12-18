@@ -983,5 +983,9 @@
   "No glyph has that name.": "Geen symbool heeft die naam.",
   "Crew invite": "Crewuitnodiging",
   "You’re in this crew": "Je zit in deze crew",
-  "Accept": "Accepteren"
+  "Accept": "Accepteren",
+  "Leaderboard": "Ranglijst",
+  "Crew leaderboard": "Crewranglijst",
+  "Every crew, public and private, ranked by hours mined this week. Resets Monday 00:00 UTC.": "Alle crews, openbaar en privé, gerangschikt op uren gemined deze week. Opnieuw vanaf maandag 00:00 UTC.",
+  "Goals this week": "Doelen deze week"
 }
