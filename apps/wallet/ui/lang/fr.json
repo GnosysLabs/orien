@@ -2941,6 +2941,22 @@
     [
       "^You can't shop right now: (.+)\\.$",
       "Vous ne pouvez pas faire d'achats pour l'instant : {0}."
+    ],
+    [
+      "^Shout · (\\d+) Rays$",
+      "Mégaphone · {0} Rays"
+    ],
+    [
+      "^Your message glows on top of the group chat for (\\d+) minutes?$",
+      "Votre message brille en haut du chat de groupe pendant {0} minutes"
+    ],
+    [
+      "^Someone is shouting right now\\. Free again in (\\d+:\\d{2})$",
+      "Quelqu'un utilise le mégaphone. Libre dans {0}"
+    ],
+    [
+      "^You need ([\\d.]+) more Rays? to shout$",
+      "Il vous manque {0} Rays pour le mégaphone"
     ]
   ],
   "_guides": {
@@ -4030,5 +4046,21 @@
   "Pick 1 to 3 hours.": "Choisissez entre 1 et 3 heures.",
   "You can't shop right now: verify a wallet to earn Rays.": "Vous ne pouvez pas faire d'achats pour l'instant : liez un portefeuille pour gagner des Rays.",
   "You can't shop right now: this account can't earn Rays right now.": "Vous ne pouvez pas faire d'achats pour l'instant : ce compte ne peut pas gagner de Rays en ce moment.",
-  "You can't shop right now: OrienBot doesn't take part.": "Vous ne pouvez pas faire d'achats pour l'instant : OrienBot ne participe pas."
+  "You can't shop right now: OrienBot doesn't take part.": "Vous ne pouvez pas faire d'achats pour l'instant : OrienBot ne participe pas.",
+  "Shout": "Mégaphone",
+  "Shout · Free": "Mégaphone · Gratuit",
+  "Free": "Gratuit",
+  "End this shout?": "Couper ce mégaphone ?",
+  "End": "Couper",
+  "Keep": "Garder",
+  "End shout": "Couper le mégaphone",
+  "Cancel shout": "Annuler le mégaphone",
+  "Tap again to shout": "Touchez à nouveau pour le mégaphone",
+  "Shout to everyone": "Mégaphone pour tous",
+  "You can't shout right now.": "Vous ne pouvez pas utiliser le mégaphone pour l'instant.",
+  "Someone is shouting right now. Try again when it ends.": "Quelqu'un utilise le mégaphone. Réessayez quand ce sera fini.",
+  "You need more settled Rays to shout.": "Il vous faut plus de Rays disponibles pour le mégaphone.",
+  "You can only shout your own messages.": "Le mégaphone ne marche qu'avec vos propres messages.",
+  "That message is gone.": "Ce message n'existe plus.",
+  "Shout isn't open on Orien Network yet.": "Le mégaphone n'est pas encore ouvert sur Orien Network."
 }

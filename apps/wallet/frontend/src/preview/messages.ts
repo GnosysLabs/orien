@@ -4,7 +4,10 @@ import { squareGif, tallGif } from './gif.ts';
 import type { PetMessage, PetState } from '../services/pets.ts';
 import { outfitNow } from './wardrobe.ts';
 import { sampleWorld } from './world.ts';
-import { chatKey, type Action, type Announcement, type Announcements, type Chat, type Envelope, type Group, type Result, type Wheel, type Inbox, type Message, type Messenger, type Person, type Thread } from '../services/messages.ts';
+import { chatKey, type Action, type Announcement, type Announcements, type Chat, type Envelope, type Group, type Result, type Shout, type ShoutInfo, type Wheel, type Inbox, type Message, type Messenger, type Person, type Thread } from '../services/messages.ts';
+
+/** Shouts made in the preview, newest first, for the Rays sheet's activity. */
+export const sampleShouts: { id: number; at: number; rays: number; message: string; ended: boolean }[] = [];
 
 // Entirely in memory. The preview has no native messaging commands or network access.
 export function sampleMessenger(): Messenger & { sharePost(post: Post, body: string): number } {
@@ -52,6 +55,43 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   const asked = { ...message(people[3]!, 1, '@Biscuit settle this, mountains or beach?'), mentions: [biscuit] };
   room.messages.push(asked,
     { ...message(biscuit, 1, 'Beach, obviously. Mountains are just beaches that forgot the water.'), reply_to: { id: asked.id, body: asked.body, author_name: 'jules' } });
+  // A shout glowing on top of the group chat, with a photo. ?shout=none starts
+  // without one; ?shout=free shouts for free, as the two free accounts do.
+  const shoutParam = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('shout') ?? '';
+  const shoutFree = shoutParam === 'free';
+  const shoutPrice = 50, shoutMinutes = 5;
+  let shoutBalance = 120;
+  const party = { ...message(people[4]!, 1, 'Mining party tonight at 21:00 UTC 🎉 Bring your rig, say hi in here, and I’ll drop a red envelope for the first ten miners who show up. Newcomers very welcome, ask anything!'),
+    pictures: [{ ...ogLink.image }] };
+  room.messages.push(party);
+  const clock = () => Math.floor(Date.now() / 1000);
+  let shout: Omit<Shout, 'left'> | null = shoutParam === 'none' ? null
+    : { id: ++next, message: party, started: clock() - 80, ends: clock() - 80 + shoutMinutes * 60 };
+  // The preview is the Market here: its own clock says how long is left.
+  function liveShout(): Shout | null {
+    const left = shout ? shout.ends - clock() : 0;
+    if (!shout || left <= 0) { shout = null; return null; }
+    return { ...shout, message: copy(room.messages.find(m => m.id === shout!.message.id) ?? shout.message), left };
+  }
+  function shoutCheck(): ShoutInfo {
+    const live = liveShout();
+    const short = !shoutFree && shoutBalance < shoutPrice;
+    return { shout: live, price: shoutPrice, minutes: shoutMinutes, free: shoutFree, balance: shoutBalance,
+      can: !live && !short, why: live ? 'busy' : short ? 'short' : null,
+      reason: live ? 'Someone is shouting right now. Try again when it ends.' : short ? 'You need more settled Rays to shout.' : null,
+      wait: live?.left ?? 0, need: short ? shoutPrice - shoutBalance : 0 };
+  }
+  function startShout(m: Message) {
+    const check = shoutCheck();
+    if (check.why === 'busy') throw 'shout-busy';
+    if (check.why === 'short') throw 'shout-short';
+    const rays = shoutFree ? 0 : shoutPrice;
+    shoutBalance -= rays;
+    const started = clock();
+    shout = { id: ++next, message: m, started, ends: started + shoutMinutes * 60 };
+    sampleShouts.unshift({ id: shout.id, at: started, rays, message: m.body, ended: false });
+    return liveShout()!;
+  }
   // Whom the @ picker offers, as the server does: OrienBot first, then those who wrote lately.
   const mentionable = [orienBot, biscuit, ...people];
   const inbox: Inbox = { roomRead: 0, name: me.name, me: me.id, room, conversations: [], groups: [] };
@@ -382,6 +422,21 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
         break;
       }
       case 'announceread': news.read = Math.max(news.read, a.upto); settle(); break;
+      case 'shout': return shoutCheck();
+      case 'shoutmessage': {
+        const m = room.messages.find(m => m.id === a.id);
+        if (!m) throw 'shout-gone';
+        if (m.author?.id !== me.id) throw 'shout-own';
+        return { shout: startShout(m) };
+      }
+      case 'shoutend': {
+        const live = liveShout();
+        if (!live || !(me.moderator || live.message.author?.id === me.id)) throw 'not-found';
+        const logged = sampleShouts.find(entry => entry.id === live.id);
+        if (logged) logged.ended = true;
+        shout = null;
+        return { ended: true };
+      }
       case 'spin': {
         if (!wheel.can_spin) throw 'refused';
         // 50 Rays, then 30.
@@ -406,7 +461,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       room.messages.push(shared);
       return shared.id;
     },
-    async inbox() { return copy(inbox); },
+    async inbox() { return copy({ ...inbox, room: { ...room, shout: liveShout() } }); },
     async world(_viewer, district) { return copy(village(district)); },
     async status() {
       const latest = room.messages.at(-1);
@@ -417,7 +472,9 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     async thread(_, chat, before, _cursor, open) {
       const row = summary(chat);
       if (row && open && !before) row.unread = false;
-      return copy(get(chat));
+      const page = copy(get(chat));
+      if (chat.kind === 'room') page.shout = liveShout();
+      return page;
     },
     async people(_, term) { return { people: copy(mentionable.filter(p => p.name.toLowerCase().includes(term.toLowerCase()))) }; },
     async picture(name) {
@@ -427,7 +484,14 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       return image;
     },
     async action<A extends Action>(_: number | null, request: A) { return copy(action(request)) as Result<A['kind']>; },
-    async send({ chat, body, replyTo, gif, pictures }) {
+    async send({ chat, body, replyTo, gif, pictures, shout: shouting }) {
+      // A shout that can't start sends nothing, as the Market does.
+      if (shouting) {
+        if (chat.kind !== 'room') throw 'invalid';
+        const check = shoutCheck();
+        if (check.why === 'busy') throw 'shout-busy';
+        if (check.why === 'short') throw 'shout-short';
+      }
       if (chat.kind === 'person') {
         if (!threads.has('direct:' + chat.id)) direct({ id: chat.id, name: chat.name }, []);
         chat = { kind: 'direct', id: chat.id };
@@ -448,6 +512,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       if (quote) sent.reply_to = { id: quote.id, body: quote.body, author_name: writer?.name ?? '' };
       if (chat.kind === 'direct') delete sent.author;
       append(chat, sent);
+      if (shouting) return { id: sent.id, shout: startShout(sent) };
       return { id: sent.id, conversation: data.conversation?.id };
     },
   };

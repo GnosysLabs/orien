@@ -2941,6 +2941,22 @@
     [
       "^You can't shop right now: (.+)\\.$",
       "No puedes comprar ahora: {0}."
+    ],
+    [
+      "^Shout · (\\d+) Rays$",
+      "Megáfono · {0} Rays"
+    ],
+    [
+      "^Your message glows on top of the group chat for (\\d+) minutes?$",
+      "Tu mensaje brilla arriba del chat grupal durante {0} minutos"
+    ],
+    [
+      "^Someone is shouting right now\\. Free again in (\\d+:\\d{2})$",
+      "Alguien está usando el megáfono. Libre de nuevo en {0}"
+    ],
+    [
+      "^You need ([\\d.]+) more Rays? to shout$",
+      "Te faltan {0} Rays para usar el megáfono"
     ]
   ],
   "_guides": {
@@ -4030,5 +4046,21 @@
   "Pick 1 to 3 hours.": "Elige de 1 a 3 horas.",
   "You can't shop right now: verify a wallet to earn Rays.": "No puedes comprar ahora: vincula una billetera para ganar Rays.",
   "You can't shop right now: this account can't earn Rays right now.": "No puedes comprar ahora: esta cuenta no puede ganar Rays en este momento.",
-  "You can't shop right now: OrienBot doesn't take part.": "No puedes comprar ahora: OrienBot no participa."
+  "You can't shop right now: OrienBot doesn't take part.": "No puedes comprar ahora: OrienBot no participa.",
+  "Shout": "Megáfono",
+  "Shout · Free": "Megáfono · Gratis",
+  "Free": "Gratis",
+  "End this shout?": "¿Apagar este megáfono?",
+  "End": "Apagar",
+  "Keep": "Mantener",
+  "End shout": "Apagar megáfono",
+  "Cancel shout": "Cancelar megáfono",
+  "Tap again to shout": "Toca de nuevo para el megáfono",
+  "Shout to everyone": "Megáfono para todos",
+  "You can't shout right now.": "Ahora no puedes usar el megáfono.",
+  "Someone is shouting right now. Try again when it ends.": "Alguien está usando el megáfono. Inténtalo cuando termine.",
+  "You need more settled Rays to shout.": "Necesitas más Rays disponibles para usar el megáfono.",
+  "You can only shout your own messages.": "Solo puedes usar el megáfono con tus propios mensajes.",
+  "That message is gone.": "Ese mensaje ya no existe.",
+  "Shout isn't open on Orien Network yet.": "El megáfono aún no está abierto en Orien Network."
 }

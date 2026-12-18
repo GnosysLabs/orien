@@ -1174,5 +1174,20 @@
   "Replies and reposts can't be in the spotlight.": "Yanıtlar ve yeniden paylaşımlar öne çıkarılamaz.",
   "You already have a post in the spotlight.": "Zaten öne çıkan bir gönderiniz var.",
   "All 3 spotlights are taken right now.": "Şu anda 3 öne çıkarma yerinin hepsi dolu.",
-  "Pick 1 to 3 hours.": "1 ile 3 saat arasında seçin."
+  "Pick 1 to 3 hours.": "1 ile 3 saat arasında seçin.",
+  "Shout": "Megafon",
+  "End shout": "Megafonu kapat",
+  "End this shout?": "Bu megafon kapatılsın mı?",
+  "Shout this message?": "Bu mesaj megafonla duyurulsun mu?",
+  "It glows on top of the group chat for {0} minutes.": "Grup sohbetinin en üstünde {0} dakika parlar.",
+  "Your message glows on top of the group chat for {0} minutes": "Mesajın grup sohbetinin en üstünde {0} dakika parlar",
+  "Someone is shouting right now. Free again in {0}": "Şu anda megafonu başka biri kullanıyor. {0} sonra boşalıyor",
+  "You need {0} more Rays to shout": "Megafon için {0} Rays daha gerekiyor",
+  "Someone else’s shout started just before yours. Your message went out as usual, and no Rays were taken.": "Başka birinin megafonu seninkinden hemen önce başladı. Mesajın normal gönderildi ve Rays harcanmadı.",
+  "Someone is shouting right now. Try again when it ends.": "Şu anda megafonu başka biri kullanıyor. Bitince tekrar dene.",
+  "You need more settled Rays to shout.": "Megafon için daha fazla kullanılabilir Rays gerekiyor.",
+  "You can only shout your own messages.": "Megafonla yalnızca kendi mesajlarını duyurabilirsin.",
+  "That message is gone.": "Bu mesaj artık yok.",
+  "Shout isn't open on Orien Network yet.": "Megafon Orien Network'te henüz açık değil.",
+  "Shouted in the group chat": "Grup sohbetinde megafon"
 }

@@ -2941,6 +2941,22 @@
     [
       "^You can't shop right now: (.+)\\.$",
       "Você não pode comprar agora: {0}."
+    ],
+    [
+      "^Shout · (\\d+) Rays$",
+      "Megafone · {0} Rays"
+    ],
+    [
+      "^Your message glows on top of the group chat for (\\d+) minutes?$",
+      "Sua mensagem brilha no topo do bate-papo em grupo por {0} minutos"
+    ],
+    [
+      "^Someone is shouting right now\\. Free again in (\\d+:\\d{2})$",
+      "Alguém está usando o megafone. Livre de novo em {0}"
+    ],
+    [
+      "^You need ([\\d.]+) more Rays? to shout$",
+      "Faltam {0} Rays para usar o megafone"
     ]
   ],
   "_guides": {
@@ -4030,5 +4046,21 @@
   "Pick 1 to 3 hours.": "Escolha de 1 a 3 horas.",
   "You can't shop right now: verify a wallet to earn Rays.": "Você não pode comprar agora: vincule uma carteira para ganhar Rays.",
   "You can't shop right now: this account can't earn Rays right now.": "Você não pode comprar agora: esta conta não pode ganhar Rays no momento.",
-  "You can't shop right now: OrienBot doesn't take part.": "Você não pode comprar agora: o OrienBot não participa."
+  "You can't shop right now: OrienBot doesn't take part.": "Você não pode comprar agora: o OrienBot não participa.",
+  "Shout": "Megafone",
+  "Shout · Free": "Megafone · Grátis",
+  "Free": "Grátis",
+  "End this shout?": "Desligar este megafone?",
+  "End": "Desligar",
+  "Keep": "Manter",
+  "End shout": "Desligar megafone",
+  "Cancel shout": "Cancelar megafone",
+  "Tap again to shout": "Toque de novo para o megafone",
+  "Shout to everyone": "Megafone para todos",
+  "You can't shout right now.": "Você não pode usar o megafone agora.",
+  "Someone is shouting right now. Try again when it ends.": "Alguém está usando o megafone. Tente de novo quando acabar.",
+  "You need more settled Rays to shout.": "Você precisa de mais Rays disponíveis para usar o megafone.",
+  "You can only shout your own messages.": "Só dá para usar o megafone com suas próprias mensagens.",
+  "That message is gone.": "Essa mensagem não existe mais.",
+  "Shout isn't open on Orien Network yet.": "O megafone ainda não está aberto na Orien Network."
 }

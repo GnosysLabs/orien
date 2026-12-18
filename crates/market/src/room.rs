@@ -291,7 +291,7 @@ impl Store {
         Ok(self.db.query_row("SELECT 1 FROM room_bans WHERE account = ?1", [account], |_| Ok(())).optional()?.is_some())
     }
 
-    fn room_note(&self, moderator: Option<i64>, action: &str, account: Option<i64>, message: Option<i64>, reason: &str) -> Result<()> {
+    pub(crate) fn room_note(&self, moderator: Option<i64>, action: &str, account: Option<i64>, message: Option<i64>, reason: &str) -> Result<()> {
         self.db.execute(
             "INSERT INTO room_log (moderator, action, account, message, reason, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![moderator, action, account, message, reason, now() as i64],
@@ -900,6 +900,8 @@ impl Store {
             "more": more,
             "newest": newest,
             "version": self.room_version()?,
+            // The message on top of the chat for a few minutes, if any (shout.rs).
+            "shout": self.shout_view(viewer, now())?,
         });
         if let (Some(since), Some(after)) = (ask.changes, ask.after) {
             // What was sent before `after` and changed since: removed ones
@@ -1241,6 +1243,8 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/market/room/people", get(people))
         .route("/api/market/room/bans", get(bans).post(ban))
         .route("/api/market/room/bans/{account}", axum::routing::delete(lift))
+        .route("/api/market/room/shout", get(crate::shout::info).delete(crate::shout::end))
+        .route("/api/market/room/messages/{id}/shout", post(crate::shout::shout))
 }
 
 #[derive(Deserialize, Default)]
@@ -1304,6 +1308,10 @@ pub struct NewMessage {
     post: Option<i64>,
     #[serde(default)]
     client_id: Option<String>,
+    /// Send it as a shout: on top of the chat for a few minutes, for Rays
+    /// (shout.rs). If it can't be one, nothing is sent.
+    #[serde(default)]
+    shout: bool,
 }
 
 async fn send(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): Json<NewMessage>) -> Result<Response, Failure> {
@@ -1313,6 +1321,33 @@ async fn send(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): Json
 }
 
 async fn send_once(app: Arc<App>, author: i64, given: NewMessage) -> Result<Response, Failure> {
+    // A shout that can't start sends nothing, so the writer can choose.
+    if given.shout
+        && let Some(not) = app.store().shout_why_not(author, now())?
+    {
+        return Err(Failure::Refused(not.reason));
+    }
+    let shout = given.shout;
+    let answer = send_message(app.clone(), author, given).await?;
+    if !shout {
+        return Ok(Json(answer).into_response());
+    }
+    let mut answer = answer;
+    let id = answer["id"].as_i64().unwrap_or_default();
+    let store = app.store();
+    let at = now();
+    match store.shout_start(author, id, at) {
+        Ok(_) => answer["shout"] = store.shout_view(Some(author), at)?,
+        // Someone else's started in the moment between: a normal message.
+        Err(error) => {
+            answer["shout"] = Value::Null;
+            answer["shout_error"] = json!(error.to_string());
+        }
+    }
+    Ok(Json(answer).into_response())
+}
+
+async fn send_message(app: Arc<App>, author: i64, given: NewMessage) -> Result<Value, Failure> {
     if let Some(post) = given.post {
         let text = given.body.trim().to_string();
         if !text.is_empty() {
@@ -1321,7 +1356,7 @@ async fn send_once(app: Arc<App>, author: i64, given: NewMessage) -> Result<Resp
             screened(&app, "message", move |s| s.message(&words)).await?;
         }
         let id = app.store().room_share_post(author, &text, post).map_err(refused)?;
-        return Ok(Json(json!({ "id": id, "bot": false })).into_response());
+        return Ok(json!({ "id": id, "bot": false }));
     }
     let text = app
         .store()
@@ -1362,7 +1397,7 @@ async fn send_once(app: Arc<App>, author: i64, given: NewMessage) -> Result<Resp
     let bot = crate::room_bot::asked(&app, author, id, &sent.named, given.reply_to);
     // Named an Orien, or answered one: on a day it was fed, it answers.
     crate::pets::room_asked(&app, author, id, &sent.named, given.reply_to);
-    Ok(Json(json!({ "id": id, "bot": bot })).into_response())
+    Ok(json!({ "id": id, "bot": bot }))
 }
 
 #[derive(Deserialize)]

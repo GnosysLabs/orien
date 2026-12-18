@@ -2941,6 +2941,22 @@
     [
       "^You can't shop right now: (.+)\\.$",
       "Bạn hiện không thể mua sắm: {0}."
+    ],
+    [
+      "^Shout · (\\d+) Rays$",
+      "Loa · {0} Rays"
+    ],
+    [
+      "^Your message glows on top of the group chat for (\\d+) minutes?$",
+      "Tin nhắn của bạn sáng lên ở đầu nhóm trò chuyện trong {0} phút"
+    ],
+    [
+      "^Someone is shouting right now\\. Free again in (\\d+:\\d{2})$",
+      "Có người đang dùng loa. Trống lại sau {0}"
+    ],
+    [
+      "^You need ([\\d.]+) more Rays? to shout$",
+      "Bạn cần thêm {0} Rays để dùng loa"
     ]
   ],
   "_guides": {
@@ -4030,5 +4046,21 @@
   "Pick 1 to 3 hours.": "Hãy chọn từ 1 đến 3 giờ.",
   "You can't shop right now: verify a wallet to earn Rays.": "Bạn hiện không thể mua sắm: liên kết một ví để nhận Rays.",
   "You can't shop right now: this account can't earn Rays right now.": "Bạn hiện không thể mua sắm: tài khoản này hiện không thể nhận Rays.",
-  "You can't shop right now: OrienBot doesn't take part.": "Bạn hiện không thể mua sắm: OrienBot không tham gia."
+  "You can't shop right now: OrienBot doesn't take part.": "Bạn hiện không thể mua sắm: OrienBot không tham gia.",
+  "Shout": "Loa",
+  "Shout · Free": "Loa · Miễn phí",
+  "Free": "Miễn phí",
+  "End this shout?": "Tắt loa này?",
+  "End": "Tắt",
+  "Keep": "Giữ",
+  "End shout": "Tắt loa",
+  "Cancel shout": "Hủy loa",
+  "Tap again to shout": "Chạm lần nữa để phát loa",
+  "Shout to everyone": "Phát loa cho mọi người",
+  "You can't shout right now.": "Hiện bạn chưa thể dùng loa.",
+  "Someone is shouting right now. Try again when it ends.": "Có người đang dùng loa. Hãy thử lại khi họ xong.",
+  "You need more settled Rays to shout.": "Bạn cần thêm Rays sẵn sàng để dùng loa.",
+  "You can only shout your own messages.": "Bạn chỉ có thể phát loa tin nhắn của chính mình.",
+  "That message is gone.": "Tin nhắn đó không còn nữa.",
+  "Shout isn't open on Orien Network yet.": "Loa chưa mở trên Orien Network."
 }

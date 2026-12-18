@@ -741,6 +741,8 @@ impl Store {
             "shop": shop,
             // Adopting and food for an Orien paid with Rays (pets.rs).
             "pets": pets,
+            // Shouts in the group chat (shout.rs).
+            "shouts": self.shout_activity(account)?,
             // Posts put in the spotlight with Rays (spotlight.rs).
             "spotlights": spotlights,
             "gave": gave,

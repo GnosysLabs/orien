@@ -1174,5 +1174,20 @@
   "Replies and reposts can't be in the spotlight.": "Ответы и репосты нельзя поднять в топ.",
   "You already have a post in the spotlight.": "У вас уже есть пост в топе.",
   "All 3 spotlights are taken right now.": "Сейчас все 3 места в топе заняты.",
-  "Pick 1 to 3 hours.": "Выберите от 1 до 3 часов."
+  "Pick 1 to 3 hours.": "Выберите от 1 до 3 часов.",
+  "Shout": "Рупор",
+  "End shout": "Остановить рупор",
+  "End this shout?": "Остановить этот рупор?",
+  "Shout this message?": "Отправить это сообщение в рупор?",
+  "It glows on top of the group chat for {0} minutes.": "Оно светится наверху общего чата {0} мин.",
+  "Your message glows on top of the group chat for {0} minutes": "Ваше сообщение светится наверху общего чата {0} мин.",
+  "Someone is shouting right now. Free again in {0}": "Сейчас кто-то говорит в рупор. Освободится через {0}",
+  "You need {0} more Rays to shout": "Для рупора не хватает {0} Rays",
+  "Someone else’s shout started just before yours. Your message went out as usual, and no Rays were taken.": "Чужой рупор включился чуть раньше вашего. Ваше сообщение ушло как обычно, Rays не списаны.",
+  "Someone is shouting right now. Try again when it ends.": "Сейчас кто-то говорит в рупор. Попробуйте, когда он закончит.",
+  "You need more settled Rays to shout.": "Для рупора нужно больше доступных Rays.",
+  "You can only shout your own messages.": "В рупор можно отправлять только свои сообщения.",
+  "That message is gone.": "Этого сообщения больше нет.",
+  "Shout isn't open on Orien Network yet.": "Рупор в Orien Network пока не открыт.",
+  "Shouted in the group chat": "Рупор в общем чате"
 }

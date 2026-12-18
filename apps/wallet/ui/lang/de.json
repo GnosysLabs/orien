@@ -2941,6 +2941,22 @@
     [
       "^You can't shop right now: (.+)\\.$",
       "Du kannst gerade nicht einkaufen: {0}."
+    ],
+    [
+      "^Shout · (\\d+) Rays$",
+      "Durchsage · {0} Rays"
+    ],
+    [
+      "^Your message glows on top of the group chat for (\\d+) minutes?$",
+      "Deine Nachricht leuchtet {0} Minuten lang oben im Gruppenchat"
+    ],
+    [
+      "^Someone is shouting right now\\. Free again in (\\d+:\\d{2})$",
+      "Gerade läuft eine Durchsage. Wieder frei in {0}"
+    ],
+    [
+      "^You need ([\\d.]+) more Rays? to shout$",
+      "Dir fehlen noch {0} Rays für eine Durchsage"
     ]
   ],
   "_guides": {
@@ -4030,5 +4046,21 @@
   "Pick 1 to 3 hours.": "Wähle 1 bis 3 Stunden.",
   "You can't shop right now: verify a wallet to earn Rays.": "Du kannst gerade nicht einkaufen: Verknüpfe eine Wallet, um Rays zu bekommen.",
   "You can't shop right now: this account can't earn Rays right now.": "Du kannst gerade nicht einkaufen: Dieses Konto kann gerade keine Rays bekommen.",
-  "You can't shop right now: OrienBot doesn't take part.": "Du kannst gerade nicht einkaufen: OrienBot macht nicht mit."
+  "You can't shop right now: OrienBot doesn't take part.": "Du kannst gerade nicht einkaufen: OrienBot macht nicht mit.",
+  "Shout": "Durchsage",
+  "Shout · Free": "Durchsage · Gratis",
+  "Free": "Gratis",
+  "End this shout?": "Diese Durchsage beenden?",
+  "End": "Beenden",
+  "Keep": "Behalten",
+  "End shout": "Durchsage beenden",
+  "Cancel shout": "Durchsage abbrechen",
+  "Tap again to shout": "Für die Durchsage erneut tippen",
+  "Shout to everyone": "Durchsage an alle",
+  "You can't shout right now.": "Du kannst gerade keine Durchsage machen.",
+  "Someone is shouting right now. Try again when it ends.": "Gerade läuft eine Durchsage. Versuch es noch mal, wenn sie vorbei ist.",
+  "You need more settled Rays to shout.": "Für eine Durchsage brauchst du mehr verfügbare Rays.",
+  "You can only shout your own messages.": "Du kannst nur deine eigenen Nachrichten als Durchsage senden.",
+  "That message is gone.": "Diese Nachricht gibt es nicht mehr.",
+  "Shout isn't open on Orien Network yet.": "Durchsagen gibt es auf Orien Network noch nicht."
 }

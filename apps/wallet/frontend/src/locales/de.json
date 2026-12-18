@@ -1174,5 +1174,20 @@
   "Replies and reposts can't be in the spotlight.": "Antworten und Reposts können nicht ins Spotlight.",
   "You already have a post in the spotlight.": "Du hast schon einen Beitrag im Spotlight.",
   "All 3 spotlights are taken right now.": "Alle 3 Spotlight-Plätze sind gerade belegt.",
-  "Pick 1 to 3 hours.": "Wähle 1 bis 3 Stunden."
+  "Pick 1 to 3 hours.": "Wähle 1 bis 3 Stunden.",
+  "Shout": "Durchsage",
+  "End shout": "Durchsage beenden",
+  "End this shout?": "Diese Durchsage beenden?",
+  "Shout this message?": "Diese Nachricht als Durchsage senden?",
+  "It glows on top of the group chat for {0} minutes.": "Sie leuchtet {0} Minuten lang oben im Gruppenchat.",
+  "Your message glows on top of the group chat for {0} minutes": "Deine Nachricht leuchtet {0} Minuten lang oben im Gruppenchat",
+  "Someone is shouting right now. Free again in {0}": "Jemand macht gerade eine Durchsage. Wieder frei in {0}",
+  "You need {0} more Rays to shout": "Dir fehlen noch {0} Rays für eine Durchsage",
+  "Someone else’s shout started just before yours. Your message went out as usual, and no Rays were taken.": "Eine andere Durchsage hat kurz vor deiner begonnen. Deine Nachricht ging normal raus, und es wurden keine Rays abgezogen.",
+  "Someone is shouting right now. Try again when it ends.": "Jemand macht gerade eine Durchsage. Versuch es wieder, wenn sie vorbei ist.",
+  "You need more settled Rays to shout.": "Für eine Durchsage brauchst du mehr verfügbare Rays.",
+  "You can only shout your own messages.": "Du kannst nur deine eigenen Nachrichten als Durchsage senden.",
+  "That message is gone.": "Diese Nachricht gibt es nicht mehr.",
+  "Shout isn't open on Orien Network yet.": "Durchsagen gibt es auf Orien Network noch nicht.",
+  "Shouted in the group chat": "Durchsage im Gruppenchat"
 }

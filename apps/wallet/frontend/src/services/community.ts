@@ -80,6 +80,8 @@ export type Rays = {
   shop?: { id: number; item: string; rays: number; orn?: string | null; at: number; to?: Face | null; from?: Face | null }[];
   /** Adopting and food for an Orien paid with Rays. */
   pets?: { id: number; kind: 'adopt' | 'food' | string; meals: number; rays: number; at: number }[];
+  /** Shouts in the group chat, newest first: their words, and 0 Rays for the free accounts. */
+  shouts?: { id: number; at: number; rays: number; message?: number; body?: string; ended?: boolean }[];
   gave?: { id: number; rays: number; to: string }[];
   /** Posts put in the spotlight (rays is 0 for the free accounts). */
   spotlights?: { id: number; post: number; hours: number; rays: number; at: number }[];

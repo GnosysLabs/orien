@@ -2941,6 +2941,22 @@
     [
       "^You can't shop right now: (.+)\\.$",
       "आप अभी खरीदारी नहीं कर सकते: {0}।"
+    ],
+    [
+      "^Shout · (\\d+) Rays$",
+      "ऐलान · {0} Rays"
+    ],
+    [
+      "^Your message glows on top of the group chat for (\\d+) minutes?$",
+      "आपका संदेश {0} मिनट तक ग्रुप चैट में सबसे ऊपर चमकेगा"
+    ],
+    [
+      "^Someone is shouting right now\\. Free again in (\\d+:\\d{2})$",
+      "अभी कोई ऐलान चल रहा है। {0} में फिर खाली होगा"
+    ],
+    [
+      "^You need ([\\d.]+) more Rays? to shout$",
+      "ऐलान के लिए आपको {0} और Rays चाहिए"
     ]
   ],
   "_guides": {
@@ -4030,5 +4046,21 @@
   "Pick 1 to 3 hours.": "1 से 3 घंटे चुनें।",
   "You can't shop right now: verify a wallet to earn Rays.": "आप अभी खरीदारी नहीं कर सकते: Rays पाने के लिए एक वॉलेट लिंक करें।",
   "You can't shop right now: this account can't earn Rays right now.": "आप अभी खरीदारी नहीं कर सकते: यह खाता अभी Rays नहीं पा सकता।",
-  "You can't shop right now: OrienBot doesn't take part.": "आप अभी खरीदारी नहीं कर सकते: OrienBot इसमें हिस्सा नहीं लेता।"
+  "You can't shop right now: OrienBot doesn't take part.": "आप अभी खरीदारी नहीं कर सकते: OrienBot इसमें हिस्सा नहीं लेता।",
+  "Shout": "ऐलान",
+  "Shout · Free": "ऐलान · मुफ़्त",
+  "Free": "मुफ़्त",
+  "End this shout?": "यह ऐलान बंद करें?",
+  "End": "बंद करें",
+  "Keep": "रहने दें",
+  "End shout": "ऐलान बंद करें",
+  "Cancel shout": "ऐलान रद्द करें",
+  "Tap again to shout": "ऐलान के लिए फिर से टैप करें",
+  "Shout to everyone": "सभी से ऐलान करें",
+  "You can't shout right now.": "अभी आप ऐलान नहीं कर सकते।",
+  "Someone is shouting right now. Try again when it ends.": "अभी कोई ऐलान चल रहा है। उसके खत्म होने पर फिर कोशिश करें।",
+  "You need more settled Rays to shout.": "ऐलान के लिए आपको और तैयार Rays चाहिए।",
+  "You can only shout your own messages.": "आप केवल अपने संदेशों का ऐलान कर सकते हैं।",
+  "That message is gone.": "वह संदेश अब नहीं है।",
+  "Shout isn't open on Orien Network yet.": "Orien Network पर ऐलान अभी शुरू नहीं हुआ है।"
 }

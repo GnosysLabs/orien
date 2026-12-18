@@ -1174,5 +1174,20 @@
   "Replies and reposts can't be in the spotlight.": "Reacties en reposts kunnen niet in de spotlight.",
   "You already have a post in the spotlight.": "Je hebt al een bericht in de spotlight.",
   "All 3 spotlights are taken right now.": "Alle 3 spotlightplekken zijn nu bezet.",
-  "Pick 1 to 3 hours.": "Kies 1 tot 3 uur."
+  "Pick 1 to 3 hours.": "Kies 1 tot 3 uur.",
+  "Shout": "Megafoon",
+  "End shout": "Megafoon stoppen",
+  "End this shout?": "Deze megafoon stoppen?",
+  "Shout this message?": "Dit bericht door de megafoon roepen?",
+  "It glows on top of the group chat for {0} minutes.": "Het licht {0} minuten op bovenaan de groepschat.",
+  "Your message glows on top of the group chat for {0} minutes": "Je bericht licht {0} minuten op bovenaan de groepschat",
+  "Someone is shouting right now. Free again in {0}": "Iemand gebruikt nu de megafoon. Weer vrij over {0}",
+  "You need {0} more Rays to shout": "Je hebt nog {0} Rays nodig voor de megafoon",
+  "Someone else’s shout started just before yours. Your message went out as usual, and no Rays were taken.": "Iemand anders pakte de megafoon net voor jou. Je bericht is gewoon verstuurd en er zijn geen Rays afgeschreven.",
+  "Someone is shouting right now. Try again when it ends.": "Iemand gebruikt nu de megafoon. Probeer het opnieuw als die klaar is.",
+  "You need more settled Rays to shout.": "Je hebt meer beschikbare Rays nodig voor de megafoon.",
+  "You can only shout your own messages.": "Je kunt alleen je eigen berichten door de megafoon roepen.",
+  "That message is gone.": "Dat bericht bestaat niet meer.",
+  "Shout isn't open on Orien Network yet.": "De megafoon is nog niet open op Orien Network.",
+  "Shouted in the group chat": "Megafoon in de groepschat"
 }
