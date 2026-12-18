@@ -47,7 +47,9 @@ function stamp(g: CanvasRenderingContext2D, color: string, x: number, y: number,
   g.drawImage(glow(color), x - r, y - r, r * 2, r * 2);
 }
 
-type Stage = { g: CanvasRenderingContext2D; w: number; h: number; x: number; y: number };
+/** Where it plays: the canvas, its size, where it starts, and how big the
+ *  message it starts from is (0 when it starts from the chat as a whole). */
+type Stage = { g: CanvasRenderingContext2D; w: number; h: number; x: number; y: number; bw: number; bh: number };
 /** One effect: given the stage and its own clock (seconds since it began,
  *  seconds since the last frame), draws a frame and says whether it has more. */
 type Scene = (stage: Stage) => (t: number, dt: number) => boolean;
@@ -199,11 +201,14 @@ const starfall: Scene = ({ g, w, h, x, y }) => {
   };
 };
 
-// Supernova: light falls into the message, holds for a heartbeat, then bursts
-// in a white flash, a cloud of colour and sparks flung across the chat. The
-// light spreads softly: no hard ring.
-const supernova: Scene = ({ g, w, h, x, y }) => {
+// Supernova: light falls in behind the message, holds for a heartbeat, then
+// bursts from behind it in a white flash, a cloud of colour and sparks flung
+// across the chat. The message stays in front the whole time, lit from
+// behind like an eclipse (see BEHIND). The light spreads softly: no hard ring.
+const supernova: Scene = ({ g, w, h, x, y, bw, bh }) => {
   const scale = clamp(Math.sqrt(w * h) / 520, .6, 1.5);
+  // The core glows out past the message's edges, so it shows around it.
+  const core = Math.max(bw, bh) / 2;
   const far = Math.hypot(Math.max(x, w - x), Math.max(y, h - y));
   const BANG = .55;
   // Drawn in, before the burst.
@@ -239,8 +244,8 @@ const supernova: Scene = ({ g, w, h, x, y }) => {
         stamp(g, p.color, x + Math.cos(p.a + k * .9) * d, y + Math.sin(p.a + k * .9) * d, 5 * scale, k * .9);
       }
       const swell = ease(t / BANG);
-      stamp(g, '#a3adff', x, y, (20 + 50 * swell) * scale, .5 + .5 * swell);
-      stamp(g, '#ffffff', x, y, (6 + 18 * swell + Math.sin(t * 40) * 2) * scale, 1);
+      stamp(g, '#a3adff', x, y, core * 1.5 * swell + (20 + 50 * swell) * scale, .5 + .5 * swell);
+      stamp(g, '#ffffff', x, y, core * 1.15 * swell + (6 + 18 * swell + Math.sin(t * 40) * 2) * scale, 1);
     } else {
       if (!blown) { blown = true; burst(); }
       const after = t - BANG;
@@ -290,8 +295,8 @@ const supernova: Scene = ({ g, w, h, x, y }) => {
       }
       // What is left: a small star, fading.
       const remnant = clamp(1 - after / 2.2);
-      stamp(g, '#bff3ff', x, y, 26 * scale * (1 + .15 * Math.sin(after * 9)), remnant * .7);
-      stamp(g, '#ffffff', x, y, 9 * scale, remnant);
+      stamp(g, '#bff3ff', x, y, (core * 1.4 + 26 * scale) * (1 + .15 * Math.sin(after * 9)), remnant * .7);
+      stamp(g, '#ffffff', x, y, core * 1.1 + 9 * scale, remnant);
     }
     g.globalCompositeOperation = 'source-over';
     g.globalAlpha = 1;
@@ -300,6 +305,26 @@ const supernova: Scene = ({ g, w, h, x, y }) => {
 };
 
 const scenes: Record<SendEffect, Scene> = { confetti, starfall, supernova };
+/** Effects drawn behind the message they start from: its bubble is cut out
+ *  of every frame, wherever it has moved to, so it stays in front. */
+const BEHIND: SendEffect[] = ['supernova'];
+
+/** Clears the shape of `bubble` (its box and rounded corners) out of the frame. */
+function cutOut(g: CanvasRenderingContext2D, bubble: Element, box: DOMRect) {
+  const at = bubble.getBoundingClientRect();
+  if (!at.width || !at.height) return;
+  const style = getComputedStyle(bubble);
+  const radius = [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomRightRadius, style.borderBottomLeftRadius]
+    .map(r => Math.min(parseFloat(r) || 0, at.width / 2, at.height / 2));
+  g.save();
+  g.globalCompositeOperation = 'destination-out';
+  g.globalAlpha = 1;
+  g.beginPath();
+  if (g.roundRect) g.roundRect(at.left - box.left, at.top - box.top, at.width, at.height, radius);
+  else g.rect(at.left - box.left, at.top - box.top, at.width, at.height);
+  g.fill();
+  g.restore();
+}
 const playing = new WeakMap<HTMLElement, () => void>();
 
 /** Plays `kind` over `host`'s box (the open chat). `from` is the message's
@@ -332,7 +357,8 @@ export function playSendEffect(kind: SendEffect, host: HTMLElement, from?: Eleme
   const at = from instanceof Element ? from.getBoundingClientRect() : from;
   const x = at && at.width ? clamp(at.left + at.width / 2 - box.left, 24, box.width - 24) : box.width / 2;
   const y = at && at.height ? clamp(at.top + at.height / 2 - box.top, 24, box.height - 24) : box.height * .72;
-  const frame = scene({ g, w: box.width, h: box.height, x, y });
+  const behind = BEHIND.includes(kind) && from instanceof Element ? from : null;
+  const frame = scene({ g, w: box.width, h: box.height, x, y, bw: behind ? at!.width : 0, bh: behind ? at!.height : 0 });
   document.body.appendChild(canvas);
   return new Promise(done => {
     let start = 0, last = 0, request = 0;
@@ -349,6 +375,7 @@ export function playSendEffect(kind: SendEffect, host: HTMLElement, from?: Eleme
       const dt = Math.min(.05, (now - last) / 1000);
       last = now;
       if (!canvas.isConnected || !frame((now - start) / 1000, dt)) return stop();
+      if (behind?.isConnected) cutOut(g, behind, box);
       request = requestAnimationFrame(tick);
     };
     request = requestAnimationFrame(tick);

@@ -22831,7 +22831,15 @@
     if (id != null && scope && sfxOn()) OrienV1.firstPlay(`${scope}:${id}`);
     else sfx.own = { scope, effect, at: Date.now() };
     if (sfx.armed === effect) sfxArm(null);
-    sfxPlay(effect, $("ch-compose"));
+    // From the message itself as soon as it shows (a supernova goes off
+    // behind it), or from the box if the chat hasn't shown it in a moment.
+    const started = Date.now();
+    const look = () => {
+      const from = id != null ? sfxFrom(id) : null;
+      if (from || Date.now() - started > 2500) sfxPlay(effect, from || $("ch-compose"));
+      else requestAnimationFrame(look);
+    };
+    look();
   }
   // Under a message sent with one: a quiet tag that plays it again.
   function sfxTag(m) {

@@ -212,11 +212,19 @@
       }
     });
   });
-  /** Your own message, just sent with an effect: it plays now, from the box it was sent from. */
+  /** Your own message, just sent with an effect: it plays from the message as
+   *  soon as it shows (a supernova goes off behind it), or from the box it was
+   *  sent from if the chat hasn't shown it in a couple of seconds. */
   export function sent(effect: string, id: number) {
     const kind = sendOf(effect)?.send;
     if (!kind || !pane || !firstPlay(chatId + ':' + id)) return;
-    void playSendEffect(kind, pane, foot?.querySelector('.editor') ?? foot ?? null);
+    const started = performance.now();
+    const look = () => {
+      const bubble = log?.querySelector('article[data-id="' + id + '"] .bubble');
+      if (bubble || performance.now() - started > 2500) void playSendEffect(kind, pane!, bubble ?? foot?.querySelector('.editor') ?? foot ?? null);
+      else requestAnimationFrame(look);
+    };
+    look();
   }
 
   export function focus() { composer?.focus(); }
