@@ -1,13 +1,23 @@
 <script lang="ts">
+  import type { Component } from 'svelte';
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  type Glyph = Component<any>;
   import { emblems, tintOf } from './crew.ts';
+  import { glyph, glyphNow } from './glyphs.ts';
 
-  // A crew's emblem: its icon on a hexagon in the crew's tint. Level 4 crews shimmer.
+  // A crew's emblem: any Lucide glyph on a hexagon in the crew's colour. Level 4 crews shimmer.
   let { emblem, colour, size = 40, animated = false }: { emblem: string; colour?: string | null; size?: number; animated?: boolean } = $props();
-  const Icon = $derived(emblems[emblem as keyof typeof emblems] ?? emblems.pickaxe);
+  let fetched = $state<{ name: string; icon: Glyph } | null>(null);
+  const Icon = $derived((emblems as Record<string, Glyph | undefined>)[emblem] ?? glyphNow(emblem) ?? (fetched?.name === emblem ? fetched.icon : null));
+  $effect(() => {
+    const name = emblem;
+    if (Icon) return;
+    void glyph(name).then(icon => { if (icon) fetched = { name, icon }; });
+  });
 </script>
 
 <span class="hex {tintOf(emblem, colour)}" class:animated style:width={size + 'px'} style:height={size + 'px'} aria-hidden="true">
-  <Icon size={Math.round(size * 0.46)} strokeWidth={2.1}/>
+  {#if Icon}<Icon size={Math.round(size * 0.46)} strokeWidth={2.1}/>{/if}
 </span>
 
 <style>

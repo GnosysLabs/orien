@@ -32,7 +32,7 @@
 {/if}
 
 <style>
-  .strip { display: flex; align-items: center; gap: 12px; width: auto; text-align: left; padding: 14px var(--gutter, 0px); margin-inline: calc(var(--gutter, 0px) * -1);
+  .strip { display: flex; align-items: center; gap: 12px; width: calc(100% + 2 * var(--gutter, 0px)); box-sizing: border-box; text-align: left; padding: 14px var(--gutter, 0px); margin-inline: calc(var(--gutter, 0px) * -1);
     border-bottom: 1px solid var(--stroke); color: var(--ink); font: inherit; }
   .strip:hover { background: color-mix(in srgb, var(--ink) 3%, transparent); }
   b { font-size: 14px; font-weight: 600; }

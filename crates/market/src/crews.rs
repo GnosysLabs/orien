@@ -70,6 +70,14 @@ const KEEP: u64 = 15 * DAY;
 /// Crews in the public list.
 const LIST: usize = 60;
 
+/// Every Lucide icon a crew can pick as its glyph, one name a line (from the
+/// wallet's @lucide/svelte). EMBLEMS are the ones the picker shows first.
+const GLYPHS: &str = include_str!("crew_glyphs.txt");
+
+fn known_glyph(name: &str) -> bool {
+    !name.is_empty() && GLYPHS.lines().any(|line| line == name)
+}
+
 pub const EMBLEMS: &[&str] = &[
     "moon", "flame", "zap", "pickaxe", "gem", "mountain", "rocket", "star", "sun", "waves", "leaf", "crown", "shield", "anchor", "cpu",
     "atom",
@@ -428,7 +436,7 @@ impl Store {
     pub fn crew_start(&self, founder: i64, name: &str, motto: &str, emblem: &str, public: bool, at: u64) -> Result<i64> {
         let name = crew_name_checked(name)?;
         let motto = motto_checked(motto)?;
-        ensure!(EMBLEMS.contains(&emblem), "pick one of the emblems");
+        ensure!(known_glyph(emblem), "pick one of the emblems");
         if let Some(why) = self.crew_start_why_not(founder, at)? {
             bail!(why);
         }
@@ -626,7 +634,7 @@ impl Store {
             tx.execute("UPDATE crews SET motto = ?2 WHERE id = ?1", params![crew.id, motto_checked(motto)?])?;
         }
         if let Some(emblem) = &edit.emblem {
-            ensure!(EMBLEMS.contains(&emblem.as_str()), "pick one of the emblems");
+            ensure!(known_glyph(emblem), "pick one of the emblems");
             tx.execute("UPDATE crews SET emblem = ?2 WHERE id = ?1", params![crew.id, emblem])?;
         }
         if let Some(public) = edit.public
@@ -1531,7 +1539,8 @@ mod tests {
         let sam = person(&store, "Sam", 2);
         let joe = store.create_account("Joe", "joe").unwrap().id;
         assert!(store.crew_start(joe, "Joes", "", "moon", true, NOW).unwrap_err().to_string().contains("verify"));
-        assert!(store.crew_start(maya, "Night Owls", "", "unicorn", true, NOW).is_err(), "a known emblem");
+        assert!(store.crew_start(maya, "Night Owls", "", "unicorn-horn", true, NOW).is_err(), "a known emblem");
+        assert!(known_glyph("cat") && known_glyph("moon") && !known_glyph(""));
         let owls = store.crew_start(maya, "Night Owls", "We mine at night", "moon", false, NOW).unwrap();
         assert!(store.crew_start(sam, "night owls", "", "moon", true, NOW).unwrap_err().to_string().contains("already"));
         // Private: only by link.

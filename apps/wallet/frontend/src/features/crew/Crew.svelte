@@ -21,6 +21,7 @@
   import Invite from './Invite.svelte';
   import CrewChat from './CrewChat.svelte';
   import { crewColours, emblemNames, goalText, inviteCode, until } from './crew.ts';
+  import { searchGlyphs } from './glyphs.ts';
   import { display } from '../../preferences.svelte.ts';
   import { problem as problemText, units, type CommunityClient, type CrewList, type CrewPage, type CrewSummary } from '../../services/community.ts';
   import type { Messenger } from '../../services/messages.ts';
@@ -45,6 +46,7 @@
   let name = $state('');
   let emblem = $state('moon');
   let colour = $state('violet');
+  let glyphTerm = $state('');
   let open = $state(true);
   // Joining by a pasted link.
   let pasted = $state('');
@@ -99,11 +101,14 @@
 <svelte:window bind:innerWidth={width}/>
 
 {#snippet emblemPicker(selected: string, tint: string | null | undefined, pick: (e: string) => void)}
+  <label class="search glyphs"><Search size={15}/><input bind:value={glyphTerm} placeholder={t('Search glyphs')} aria-label={t('Search glyphs')}/></label>
   <div class="emblems" role="radiogroup" aria-label={t('Emblem')}>
-    {#each emblemNames as e}
-      <button type="button" role="radio" aria-checked={selected === e} aria-label={e} class:on={selected === e} onclick={() => pick(e)}>
+    {#each glyphTerm.trim() ? searchGlyphs(glyphTerm, emblemNames) : [selected, ...searchGlyphs('', emblemNames).filter(e => e !== selected)] as e (e)}
+      <button type="button" role="radio" aria-checked={selected === e} aria-label={e} title={e} class:on={selected === e} onclick={() => pick(e)}>
         <Emblem emblem={e} colour={tint} size={34}/>
       </button>
+    {:else}
+      <p class="note">{t('No glyph has that name.')}</p>
     {/each}
   </div>
 {/snippet}
@@ -404,7 +409,8 @@
   .paste input, label input { flex: 1; min-width: 0; min-height: 38px; padding: 0 12px; border: 1px solid var(--stroke); border-radius: 9px; background: none; color: var(--ink); font-size: 13.5px; }
   form, .settings { display: flex; flex-direction: column; gap: 10px; }
   label, .label { display: flex; flex-direction: column; gap: 7px; color: var(--dim); font-size: 12.5px; }
-  .emblems { display: flex; flex-wrap: wrap; gap: 6px; }
+  .emblems { display: flex; flex-wrap: wrap; gap: 6px; max-height: 236px; overflow-y: auto; }
+  .search.glyphs { width: 100%; }
   .emblems button { padding: 3px; border-radius: 10px; border: 1.5px solid transparent; }
   .emblems button.on { border-color: var(--ink); }
   .choice { display: flex; align-items: flex-start; gap: 10px; text-align: left; padding: 12px 14px; border: 1px solid var(--stroke); border-radius: 11px; color: var(--dim); }

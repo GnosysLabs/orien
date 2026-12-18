@@ -65,14 +65,17 @@ export function sampleCrews(me: Person, people: Person[], now: number) {
         const crews: CrewList = { crews: list.filter(c => c.public && (!q || c.name.toLowerCase().includes(q))).sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99)), top: [...list].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99)).slice(0, 5), count: list.length, yours: joined };
         return crews;
       }
-      case 'crew_invite': return { ...ours, inviter: face(people[0]!), code: r.code, recruit_hours: 10, window_hours: 12 };
+      case 'crew_invite': {
+        const other = r.code === '7c1e9a04';
+        return { ...(other ? list[1]! : ours), inviter: face(people[other ? 1 : 0]!), code: r.code, recruit_hours: 10, window_hours: 12 };
+      }
       case 'crew_start': {
         list.unshift(crew(r.name, r.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), r.emblem, { motto: r.motto, colour: r.colour ?? null, public: r.public, members: 0, hours: 0, mined: '0', mining: 0, recruits: 0, founder: me.name }));
         joined = list[0]!.slug;
         return page();
       }
       case 'crew_join': {
-        const c = r.crew ? list.find(c => c.slug === r.crew) : ours;
+        const c = r.crew ? list.find(c => c.slug === r.crew) : r.code === '7c1e9a04' ? list[1] : ours;
         if (!c) throw 'crew-link';
         if (c.full) throw 'crew-full';
         joined = c.slug;

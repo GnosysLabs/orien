@@ -795,6 +795,11 @@ export const labels = [
   'Mine with friends in a crew. Weekly goals pay Rays.',
   'Top crews',
   'See all crews',
+  'Search glyphs',
+  'No glyph has that name.',
+  'Crew invite',
+  'You’re in this crew',
+  'Accept',
 ] as const;
 
 // Product and theme names retain their spelling across languages.

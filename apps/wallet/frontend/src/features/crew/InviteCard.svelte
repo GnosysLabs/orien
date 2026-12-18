@@ -1,0 +1,64 @@
+<script lang="ts">
+  import Check from '@lucide/svelte/icons/check';
+  import { onMount } from 'svelte';
+  import { display } from '../../preferences.svelte.ts';
+  import { problem as problemText, type CrewInvite } from '../../services/community.ts';
+  import type { FeedState } from '../community/feed.svelte.ts';
+  import Emblem from './Emblem.svelte';
+
+  // A crew invite link sent in a chat: the crew, and Accept to join it there.
+  let { code, f }: { code: string; f: FeedState } = $props();
+  const { t, format } = display();
+  let crew = $state<CrewInvite | null>(null);
+  let gone = $state(false);
+  let mine = $state<string | null>(null);
+  let busy = $state(false);
+  let problem = $state('');
+  const viewer = $derived(f.you?.id ?? null);
+  const yours = $derived(!!crew && viewer !== null && crew.inviter.id === viewer);
+  const member = $derived(!!crew && mine === crew.slug);
+
+  onMount(() => {
+    f.client.request(viewer, { kind: 'crew_invite', code }).then(found => crew = found).catch(() => gone = true);
+    if (viewer !== null) f.client.request(viewer, { kind: 'crew' }).then(page => mine = page.crew?.slug ?? null).catch(() => {});
+  });
+
+  async function accept() {
+    if (busy || viewer === null) return;
+    busy = true; problem = '';
+    try { mine = (await f.client.request(viewer, { kind: 'crew_join', code })).crew?.slug ?? null; }
+    catch (e) { problem = t(problemText(e)); }
+    finally { busy = false; }
+  }
+</script>
+
+{#if crew}
+  <div class="invite">
+    <Emblem emblem={crew.emblem} colour={crew.colour} size={44} animated={crew.animated}/>
+    <div class="words">
+      <small>{t('Crew invite')}</small>
+      <b>{crew.name}</b>
+      <small>{format('Level {0}', crew.level)} · {format('{0} of {1} seats', crew.members, crew.seats)}</small>
+    </div>
+    {#if member}
+      <span class="done"><Check size={14}/>{t('You’re in this crew')}</span>
+    {:else if !yours && viewer !== null}
+      <button class="accept" disabled={busy || crew.full} onclick={accept}>{crew.full ? t('Full') : t('Accept')}</button>
+    {/if}
+    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+  </div>
+{:else if gone}
+  <div class="invite"><small>{t('That invite link isn’t for a crew any more. Ask for a new one.')}</small></div>
+{/if}
+
+<style>
+  .invite { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; width: min(360px, 100%); margin-top: 6px; padding: 12px 14px; border: 1px solid var(--stroke); border-radius: 14px;
+    background: linear-gradient(135deg, #17132a, #0d0c12); }
+  .words { flex: 1; min-width: 0; }
+  .words b { display: block; font-size: 15px; font-weight: 650; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  small { display: block; font-size: 12px; color: var(--dim); }
+  .done { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: #8fe0b0; }
+  .accept { padding: 8px 16px; border-radius: 9px; background: var(--ink); color: #0b0b0f; font-weight: 600; font-size: 13px; }
+  .accept:disabled { opacity: .5; }
+  .problem { flex-basis: 100%; margin: 0; font-size: 12px; color: #f3a0a0; }
+</style>

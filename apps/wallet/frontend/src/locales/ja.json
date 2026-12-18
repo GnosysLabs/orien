@@ -978,5 +978,10 @@
   "Open crew": "クルーを開く",
   "Mine with friends in a crew. Weekly goals pay Rays.": "クルーで友だちとマイニング。週の目標で Rays がもらえます。",
   "Top crews": "トップクルー",
-  "See all crews": "すべてのクルーを見る"
+  "See all crews": "すべてのクルーを見る",
+  "Search glyphs": "グリフを検索",
+  "No glyph has that name.": "その名前のグリフはありません。",
+  "Crew invite": "クルーへの招待",
+  "You’re in this crew": "このクルーに参加中",
+  "Accept": "承諾"
 }

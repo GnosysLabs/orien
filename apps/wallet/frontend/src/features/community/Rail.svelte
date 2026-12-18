@@ -11,11 +11,22 @@
   import Sign from '../looks/Sign.svelte';
   import { feed } from './feed.svelte.ts';
   import People from './People.svelte';
+  import Flag from '@lucide/svelte/icons/flag';
+  import { onMount } from 'svelte';
+  import Emblem from '../crew/Emblem.svelte';
+  import type { CrewSummary } from '../../services/community.ts';
+
+  // Opens the Crew page, where the wallet has one.
+  let { crews }: { crews?: () => void } = $props();
 
   const f = feed();
   const { t, tr, format } = display();
   const miners = $derived(f.board?.board?.miners ?? []);
   const rays = $derived(f.rays);
+  let top = $state<CrewSummary[]>([]);
+  onMount(() => {
+    if (crews) f.client.request(f.you?.id ?? null, { kind: 'crews', term: '' }).then(list => top = list.top.slice(0, 5)).catch(() => {});
+  });
 </script>
 
 <section class="group">
@@ -67,6 +78,20 @@
 {#if f.people.length}
   <section class="group">
     <h3>{t('Who to follow')}</h3><People people={f.people}/>
+  </section>
+{/if}
+{#if crews && top.length}
+  <section class="group">
+    <h3 class="line"><Flag size={15}/>{t('Top crews')}</h3>
+    {#each top as crew, i (crew.id)}
+      <button class="row" onclick={crews}>
+        <small>{i + 1}</small>
+        <Emblem emblem={crew.emblem} colour={crew.colour} size={24} animated={crew.animated}/>
+        <div class="grow crop">{crew.name}<div class="muted">{format('{0} of {1} seats', crew.members, crew.seats)}</div></div>
+        <small>{format('{0} h', crew.hours)}</small>
+      </button>
+    {/each}
+    <button class="link muted" onclick={crews}>{t('See all crews')}</button>
   </section>
 {/if}
 <section class="group">

@@ -31,10 +31,12 @@
   import Loading from '../../components/Loading.svelte';
   import './community.css';
 
-  let { menu, banner, client, memory, initialPost, exit, message, explore, tip }: {
+  let { menu, banner, client, memory, initialPost, exit, message, explore, tip, crews }: {
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; client: CommunityClient;
     memory: FeedMemory; initialPost?: number; exit: () => void;
     message: (target: MessageTarget) => void; explore: (address: string) => void; tip?: Tip;
+    /** Opens the Crew page. */
+    crews?: () => void;
   } = $props();
   const { settings, t, tr, format } = display();
   const clearRobots = setupRobots();
@@ -238,7 +240,7 @@
               <Profile profile={v.profile} social={v.social}/>
               <Profile profile={v.profile} social={v.social} details/>
             {:else if !v.query.about}
-              <Rail/>
+              <Rail {crews}/>
             {/if}
           </aside>
         {/if}

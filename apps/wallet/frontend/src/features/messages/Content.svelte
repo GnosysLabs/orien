@@ -12,6 +12,8 @@
   import Picture from './Picture.svelte';
   import Media from './Media.svelte';
   import Emblem from '../crew/Emblem.svelte';
+  import InviteCard from '../crew/InviteCard.svelte';
+  import { feed as feedContext, type FeedState } from '../community/feed.svelte.ts';
   import { goalText } from '../crew/crew.ts';
 
   let { message, translation, original = $bindable(), picture, open, youtube, quote }: {
@@ -20,6 +22,9 @@
     message: Message; translation?: string | null; picture: Messenger['picture']; open: (panel: Panel) => void;
   } = $props();
   const { t, format } = display();
+  // Crew invite links get a card with Accept, where Orien Network is signed in.
+  const crewFeed: FeedState | undefined = (() => { try { return feedContext(); } catch { return undefined; } })();
+  const crewCode = $derived(/orien\.network\/c\/[^\s?]*\?i=([0-9a-f]{8})/i.exec(message.body ?? '')?.[1]);
   const photos = $derived(message.pictures?.length);
   const envelope = $derived(message.envelope);
   const gif = $derived(message.gif);
@@ -105,7 +110,9 @@
       <small>{post.replies ?? 0} replies · {post.reposts ?? 0} reposts</small>
     </div>
   {/if}
-  {#if photos || gif}
+  {#if crewCode && crewFeed}
+    <InviteCard code={crewCode} f={crewFeed}/>
+  {:else if photos || gif}
     <Media pictures={message.pictures} {gif} {picture} {open}/>
   {:else if !videoId && message.link?.url && /^https?:\/\//i.test(message.link.url)}
     {@const link = message.link}

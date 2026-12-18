@@ -978,5 +978,10 @@
   "Open crew": "क्रू खोलें",
   "Mine with friends in a crew. Weekly goals pay Rays.": "दोस्तों के साथ क्रू में माइन करें। साप्ताहिक लक्ष्य Rays देते हैं।",
   "Top crews": "टॉप क्रू",
-  "See all crews": "सभी क्रू देखें"
+  "See all crews": "सभी क्रू देखें",
+  "Search glyphs": "ग्लिफ़ खोजें",
+  "No glyph has that name.": "इस नाम का कोई ग्लिफ़ नहीं है।",
+  "Crew invite": "क्रू आमंत्रण",
+  "You’re in this crew": "आप इस क्रू में हैं",
+  "Accept": "स्वीकार करें"
 }

@@ -978,5 +978,10 @@
   "Open crew": "Открыть команду",
   "Mine with friends in a crew. Weekly goals pay Rays.": "Майните с друзьями в команде. Недельные цели приносят Rays.",
   "Top crews": "Лучшие команды",
-  "See all crews": "Все команды"
+  "See all crews": "Все команды",
+  "Search glyphs": "Поиск значков",
+  "No glyph has that name.": "Значка с таким названием нет.",
+  "Crew invite": "Приглашение в команду",
+  "You’re in this crew": "Вы в этой команде",
+  "Accept": "Принять"
 }
