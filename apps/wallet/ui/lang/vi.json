@@ -2891,6 +2891,30 @@
       "Kết nối thất bại trong {0} trên {1} báo cáo của thợ đào giờ này"
     ],
     [
+      "^You need (\\d+) more settled Rays for this\\.$",
+      "Bạn cần thêm {0} Rays sẵn sàng cho việc này."
+    ],
+    [
+      "^You can't super react right now: (.+)\\.$",
+      "Bạn chưa thể thả siêu cảm xúc lúc này: {0}."
+    ],
+    [
+      "^super reacted (.+) to your post$",
+      "đã thả siêu cảm xúc {0} vào bài đăng của bạn"
+    ],
+    [
+      "^super reacted (.+) to your reply$",
+      "đã thả siêu cảm xúc {0} vào phản hồi của bạn"
+    ],
+    [
+      "^super reacted (.+) to the network's post about you$",
+      "đã thả siêu cảm xúc {0} vào bài đăng của mạng lưới về bạn"
+    ],
+    [
+      "^super reacted (.+) to your message in the Orien group chat$",
+      "đã thả siêu cảm xúc {0} vào tin nhắn của bạn trong nhóm chat Orien"
+    ],
+    [
       "^Sent with (.+)$",
       "Đã gửi kèm {0}",
       "^Spotlight · (\\d+) min left$",
@@ -4034,6 +4058,13 @@
   "account suspended": "tài khoản bị tạm khóa",
   "Limits": "Giới hạn",
   "New Rays are ready 3 days after you earn them.": "Rays mới sẽ sẵn sàng 3 ngày sau khi bạn nhận.",
+  "Super": "Siêu cảm xúc",
+  "Free": "Miễn phí",
+  "Super reaction": "Siêu cảm xúc",
+  "You already super reacted with this.": "Bạn đã thả siêu cảm xúc bằng biểu tượng này rồi.",
+  "Super reactions stay.": "Siêu cảm xúc không thể gỡ bỏ.",
+  "You can't super react right now: verify a wallet to earn Rays.": "Bạn chưa thể thả siêu cảm xúc lúc này: liên kết một ví để nhận Rays.",
+  "You can't super react right now: this account can't earn Rays right now.": "Bạn chưa thể thả siêu cảm xúc lúc này: tài khoản này hiện không thể nhận Rays.",
   "Send with effect": "Gửi kèm hiệu ứng",
   "It plays across the chat for everyone when your message arrives.": "Hiệu ứng sẽ hiện khắp cuộc trò chuyện cho mọi người khi tin nhắn của bạn đến.",
   "Remove effect": "Bỏ hiệu ứng",

@@ -2891,6 +2891,30 @@
       "Сбои подключения в {0} из {1} отчётов майнеров за этот час"
     ],
     [
+      "^You need (\\d+) more settled Rays for this\\.$",
+      "Для этого нужно ещё {0} доступных Rays."
+    ],
+    [
+      "^You can't super react right now: (.+)\\.$",
+      "Сейчас нельзя поставить суперреакцию: {0}."
+    ],
+    [
+      "^super reacted (.+) to your post$",
+      "поставил(а) суперреакцию {0} на вашу публикацию"
+    ],
+    [
+      "^super reacted (.+) to your reply$",
+      "поставил(а) суперреакцию {0} на ваш комментарий"
+    ],
+    [
+      "^super reacted (.+) to the network's post about you$",
+      "поставил(а) суперреакцию {0} на публикацию сети о вас"
+    ],
+    [
+      "^super reacted (.+) to your message in the Orien group chat$",
+      "поставил(а) суперреакцию {0} на ваше сообщение в групповом чате Orien"
+    ],
+    [
       "^Sent with (.+)$",
       "Отправлено с эффектом «{0}»",
       "^Spotlight · (\\d+) min left$",
@@ -4034,6 +4058,13 @@
   "account suspended": "аккаунт заблокирован",
   "Limits": "Лимиты",
   "New Rays are ready 3 days after you earn them.": "Новые Rays становятся доступны через 3 дня после получения.",
+  "Super": "Супер",
+  "Free": "Бесплатно",
+  "Super reaction": "Суперреакция",
+  "You already super reacted with this.": "Вы уже поставили суперреакцию с этим эмодзи.",
+  "Super reactions stay.": "Суперреакции нельзя отменить.",
+  "You can't super react right now: verify a wallet to earn Rays.": "Сейчас нельзя поставить суперреакцию: привяжите кошелёк, чтобы получать Rays.",
+  "You can't super react right now: this account can't earn Rays right now.": "Сейчас нельзя поставить суперреакцию: этот аккаунт сейчас не может получать Rays.",
   "Send with effect": "Отправить с эффектом",
   "It plays across the chat for everyone when your message arrives.": "Когда ваше сообщение придёт, эффект увидят все в чате.",
   "Remove effect": "Убрать эффект",

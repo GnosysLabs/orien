@@ -26,6 +26,9 @@ const KEEP: u64 = 60 * 24 * 3600;
 const LINES: usize = 40;
 /// Faces named on one line; the rest are counted.
 const FACES: usize = 3;
+/// Whether notice `n` is of a super reaction (supers.rs).
+const SUPER: &str = "(n.kind = 'react' AND EXISTS (SELECT 1 FROM super_reactions s
+    WHERE s.place = 'post' AND s.target = n.post AND s.account = n.actor AND s.emoji = n.emoji))";
 
 impl Store {
     pub(crate) fn create_notice_tables(&self) -> Result<()> {
@@ -226,16 +229,16 @@ impl Store {
         if after < 0 {
             return Ok((last, Vec::new()));
         }
-        let mut query = self.db.prepare(
-            "SELECT n.account, n.kind, n.emoji, a.name, p.kind, p.parent, COALESCE(p.parent, p.id), p.data
+        let mut query = self.db.prepare(&format!(
+            "SELECT n.account, n.kind, n.emoji, a.name, p.kind, p.parent, COALESCE(p.parent, p.id), p.data, {SUPER}
              FROM notices n
              JOIN posts p ON p.id = n.post
              LEFT JOIN accounts a ON a.id = n.actor
              WHERE n.id > ?1 AND n.id <= ?2 AND n.created >= ?3 AND p.removed = 0
                AND n.kind IN ('reply', 'also', 'react', 'network', 'mention', 'repost', 'quote')
                AND (n.actor IS NULL OR n.actor NOT IN (SELECT account FROM suspended))
-             ORDER BY n.id",
-        )?;
+             ORDER BY n.id"
+        ))?;
         let rows = query.query_map(params![after, last, since as i64], |row| {
             Ok((
                 row.get::<_, i64>(0)?,
@@ -246,11 +249,12 @@ impl Store {
                 row.get::<_, Option<i64>>(5)?,
                 row.get::<_, i64>(6)?,
                 row.get::<_, String>(7)?,
+                row.get::<_, bool>(8)?,
             ))
         })?;
         let mut fresh = Vec::new();
         for row in rows {
-            let (account, kind, emoji, name, post_kind, parent, root, data) = row?;
+            let (account, kind, emoji, name, post_kind, parent, root, data, super_) = row?;
             // As the bell says it.
             let theirs = if post_kind != "post" {
                 "the network’s post about you"
@@ -263,6 +267,7 @@ impl Store {
             let body = match kind.as_str() {
                 "reply" => format!("{name} replied to {theirs}"),
                 "also" => format!("{name} also replied to a post you replied to"),
+                "react" if super_ => format!("{name} super reacted {emoji} to {theirs}"),
                 "react" => format!("{name} reacted {emoji} to {theirs}"),
                 "mention" => format!("{name} mentioned you in a {}", if parent.is_some() { "reply" } else { "post" }),
                 "repost" => format!("{name} reposted {theirs}"),
@@ -318,17 +323,17 @@ impl Store {
     /// reposts, quotes and follows, for apps that show them.
     pub fn notices_social(&self, account: i64, room: bool, reacts: bool, mentions: bool, social: bool) -> Result<Vec<Value>> {
         let (upto, at) = self.seen(account)?.unwrap_or((0, 0));
-        let mut query = self.db.prepare(
+        let mut query = self.db.prepare(&format!(
             "SELECT n.id, n.kind, n.post, n.emoji, n.created, a.name, a.picture,
-                    p.kind, p.body, p.parent, COALESCE(p.parent, p.id), p.data, n.amount
+                    p.kind, p.body, p.parent, COALESCE(p.parent, p.id), p.data, n.amount, {SUPER}
              FROM notices n
              JOIN posts p ON p.id = n.post
              LEFT JOIN accounts a ON a.id = n.actor
              WHERE n.account = ?1 AND n.created > ?2 AND p.removed = 0
                AND (n.actor IS NULL OR n.actor NOT IN (SELECT account FROM suspended))
                AND (p.parent IS NULL OR (SELECT removed FROM posts WHERE id = p.parent) = 0)
-             ORDER BY n.created DESC, n.id DESC",
-        )?;
+             ORDER BY n.created DESC, n.id DESC"
+        ))?;
         struct Row {
             id: i64,
             kind: String,
@@ -343,6 +348,7 @@ impl Store {
             root: i64,
             data: String,
             amount: Option<i64>,
+            super_: bool,
         }
         let rows: Vec<Row> = query
             .query_map(params![account, now().saturating_sub(KEEP) as i64], |row| {
@@ -360,6 +366,7 @@ impl Store {
                     root: row.get(10)?,
                     data: row.get(11)?,
                     amount: row.get(12)?,
+                    super_: row.get(13)?,
                 })
             })?
             .collect::<rusqlite::Result<_>>()?;
@@ -401,6 +408,9 @@ impl Store {
             let line = &mut lines[index];
             if row.id > upto {
                 line["unseen"] = json!(true);
+            }
+            if row.super_ {
+                line["super"] = json!(true);
             }
             if let Some(name) = row.name {
                 let people = line["people"].as_array_mut().expect("a list");

@@ -10,6 +10,7 @@
 use crate::api::{App, Failure, refused, screened};
 use crate::community::{Gif, is_reaction};
 use crate::store::{Store, now};
+use crate::supers::{Place, Reacted};
 use anyhow::{Result, bail};
 use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
@@ -584,6 +585,12 @@ impl Store {
     /// Adds `emoji` from `account` to a message, or takes it back. Gives
     /// whether it's on, and who wrote the message.
     pub fn group_react(&self, group: i64, account: i64, message: i64, emoji: &str) -> Result<(bool, Option<i64>)> {
+        let (reacted, sender) = self.group_reaction(group, account, message, emoji, false)?;
+        Ok((reacted.on(), sender))
+    }
+
+    /// As `group_react`, or with `super_` a super reaction (supers.rs).
+    pub fn group_reaction(&self, group: i64, account: i64, message: i64, emoji: &str, super_: bool) -> Result<(Reacted, Option<i64>)> {
         if !is_reaction(emoji) {
             bail!("that reaction isn't an emoji");
         }
@@ -598,22 +605,7 @@ impl Store {
             )
             .optional()?;
         let Some(sender) = sender else { bail!("that message is gone") };
-        let taken = self.db.execute(
-            "DELETE FROM group_reactions WHERE message = ?1 AND account = ?2 AND emoji = ?3",
-            params![message, account, emoji],
-        )?;
-        if taken == 0 {
-            let kinds: i64 = self.db.query_row(
-                "SELECT COUNT(DISTINCT emoji) FROM group_reactions WHERE message = ?1 AND emoji != ?2",
-                params![message, emoji],
-                |row| row.get(0),
-            )?;
-            if kinds >= crate::community::REACTION_KINDS {
-                bail!("that message has as many different reactions as it can take");
-            }
-            self.db.execute("INSERT INTO group_reactions (message, account, emoji) VALUES (?1, ?2, ?3)", params![message, account, emoji])?;
-        }
-        Ok((taken == 0, sender))
+        Ok((self.reaction(Place::Group, message, account, emoji, super_)?, sender))
     }
 
     /// The groups `account` is in, most recent first, each with its last
@@ -823,6 +815,7 @@ impl Store {
                 names.push(json!(name));
             }
         }
+        self.mark_supers(Place::Group, message, viewer, &mut out)?;
         Ok(out)
     }
 
@@ -1035,12 +1028,19 @@ async fn delete(State(app): State<Arc<App>>, headers: HeaderMap, Path((id, messa
 #[derive(Deserialize)]
 pub struct Reaction {
     emoji: String,
+    /// A super reaction, paid with Rays (supers.rs).
+    #[serde(default, rename = "super")]
+    super_: bool,
 }
 
 async fn react(State(app): State<Arc<App>>, headers: HeaderMap, Path((id, message)): Path<(i64, i64)>, Json(given): Json<Reaction>) -> Result<Response, Failure> {
     let account = app.signed_in(&headers)?;
-    let (on, _) = app.store().group_react(id, account, message, &given.emoji).map_err(refused)?;
-    Ok(Json(json!({ "on": on })).into_response())
+    let store = app.store();
+    let (reacted, _) = store.group_reaction(id, account, message, &given.emoji, given.super_).map_err(refused)?;
+    if given.super_ {
+        return Ok(Json(store.super_answer(account)?).into_response());
+    }
+    Ok(Json(json!({ "on": reacted.on() })).into_response())
 }
 
 #[derive(Deserialize)]

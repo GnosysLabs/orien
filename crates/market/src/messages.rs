@@ -3,6 +3,7 @@
 //! pair, stored with the lower account id as `buyer`).
 
 use crate::store::{Store, clean_text, now};
+use crate::supers::{Place, Reacted};
 use anyhow::{Result, bail};
 use rusqlite::{OptionalExtension, params};
 use serde::Serialize;
@@ -609,6 +610,12 @@ impl Store {
     /// Adds `emoji` from `account` to a message of their conversation, or
     /// takes it back. Gives whether it is on, and who wrote the message.
     pub fn message_react(&self, conversation: i64, account: i64, message: i64, emoji: &str) -> Result<(bool, i64)> {
+        let (reacted, sender) = self.message_reaction(conversation, account, message, emoji, false)?;
+        Ok((reacted.on(), sender))
+    }
+
+    /// As `message_react`, or with `super_` a super reaction (supers.rs).
+    pub fn message_reaction(&self, conversation: i64, account: i64, message: i64, emoji: &str, super_: bool) -> Result<(Reacted, i64)> {
         if !crate::community::is_reaction(emoji) {
             bail!("that reaction isn't an emoji");
         }
@@ -627,25 +634,7 @@ impl Store {
         if self.blocked_either(account, other)? {
             bail!("you can't react in this conversation while one of you has blocked the other");
         }
-        let taken = self.db.execute(
-            "DELETE FROM message_reactions WHERE message = ?1 AND account = ?2 AND emoji = ?3",
-            params![message, account, emoji],
-        )?;
-        if taken == 0 {
-            let others: i64 = self.db.query_row(
-                "SELECT COUNT(DISTINCT emoji) FROM message_reactions WHERE message = ?1 AND emoji != ?2",
-                params![message, emoji],
-                |row| row.get(0),
-            )?;
-            if others >= crate::community::REACTION_KINDS {
-                bail!("that message has as many different reactions as it can take");
-            }
-            self.db.execute(
-                "INSERT INTO message_reactions (message, account, emoji, created) VALUES (?1, ?2, ?3, ?4)",
-                params![message, account, emoji, now() as i64],
-            )?;
-        }
-        Ok((taken == 0, sender))
+        Ok((self.reaction(Place::Dm, message, account, emoji, super_)?, sender))
     }
 
     /// A message's reactions as `viewer` sees them, first left first.
@@ -674,6 +663,7 @@ impl Store {
                 names.push(serde_json::json!(name));
             }
         }
+        self.mark_supers(Place::Dm, message, viewer, &mut out)?;
         Ok(out)
     }
 

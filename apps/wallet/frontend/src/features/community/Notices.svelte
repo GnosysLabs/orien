@@ -15,7 +15,7 @@
     message: (target: MessageTarget) => void; profile: (name: string) => void; post: (id: number) => void;
   } = $props();
 
-  const { t, settings } = display();
+  const { t, format, settings } = display();
   let trigger = $state<HTMLButtonElement>();
   let layer = $state<HTMLDivElement>();
   let visible = $state(false);
@@ -80,6 +80,10 @@
   function action(n: Notice) {
     const theirs = n.post_kind && n.post_kind !== 'post' ? 'the network’s post about you' : n.reply ? 'your reply' : 'your post';
     const emoji = n.emojis?.join(' ') || '';
+    // A super reaction says so, in the person's language.
+    if (n.super && n.kind === 'react') return format(n.post_kind && n.post_kind !== 'post' ? 'super reacted {0} to the network’s post about you'
+      : n.reply ? 'super reacted {0} to your reply' : 'super reacted {0} to your post', emoji);
+    if (n.super && n.kind === 'room_react') return format('super reacted {0} to your message in the Orien group chat', emoji);
     switch (n.kind) {
       case 'reply': return 'replied to ' + theirs;
       case 'also': return 'also replied to a post you replied to';
@@ -142,6 +146,7 @@
                 {#each people as person, i}
                   {#if i}{i === people.length - 1 && !n.others ? ' and ' : ', '}{/if}{#if n.people?.length}<b use:named={lookOf(person)}>{person.name}</b><Sign look={lookOf(person)} size={13}/>{:else}<b>{person.name}</b>{/if}
                 {/each}{#if n.others}{' and ' + n.others} {n.others === 1 ? 'other' : 'others'}{/if}
+                {#if n.super}<span class="super-mark" aria-hidden="true"></span>{/if}
                 {action(n)}
               {/if}
               {#if n.text}<span class="excerpt">{n.text}</span>{/if}
@@ -182,6 +187,7 @@
   .second > span { display: grid; border-radius: 50%; clip-path: circle(50%); }
   .body { font-size: 13.5px; color: var(--quiet); }
   .body b { color: var(--ink); font-weight: 600; }
+  .body .super-mark { vertical-align: -.12em; margin-inline: 1px 0; }
   .excerpt { display: block; margin-top: 3px; font-size: 13px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .body time { display: block; margin-top: 4px; font-size: 11.5px; color: var(--dim); }
   /* iPhone: a full-height sheet over the page and tab bar, with a Done button. */

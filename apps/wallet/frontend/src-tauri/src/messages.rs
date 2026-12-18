@@ -405,7 +405,8 @@ pub(super) fn decode(
             let answer = serde_json::from_reader::<_, Value>(response.into_reader().take(4096))
                 .unwrap_or_default();
             let reason = answer["error"].as_str().unwrap_or("");
-            if let Some(code) = effect_refusal(reason)
+            if let Some(code) = super_refusal(reason)
+                .or_else(|| effect_refusal(reason))
                 .or_else(|| shout_refusal(reason))
                 .or_else(|| shop_refusal(reason))
                 .or_else(|| spotlight_refusal(reason))
@@ -485,6 +486,23 @@ fn crew_refusal(reason: &str) -> Option<&'static str> {
         "crew-captain"
     } else if reason.contains("comes at Level") {
         "crew-level"
+    } else {
+        return None;
+    })
+}
+
+/// Why a super reaction was turned down, in the words of supers.rs, so the
+/// chats and Community can say why in the person's language. Too few Rays
+/// is the shop's own "short".
+fn super_refusal(reason: &str) -> Option<&'static str> {
+    Some(if reason.contains("can't super react right now: verify a wallet") {
+        "super-verify"
+    } else if reason.contains("can't super react right now") {
+        "super-cant"
+    } else if reason.contains("already super reacted") {
+        "super-again"
+    } else if reason.contains("Super reactions stay") {
+        "super-stays"
     } else {
         return None;
     })
@@ -910,6 +928,21 @@ mod tests {
             Some("short")
         );
         assert_eq!(pet_refusal("something else"), None);
+    }
+
+    #[test]
+    fn super_refusals_are_told_apart() {
+        // The Market's own words (crates/market/src/supers.rs).
+        for (said, code) in [
+            ("You can't super react right now: verify a wallet to earn Rays.", "super-verify"),
+            ("You can't super react right now: this account can't earn Rays right now.", "super-cant"),
+            ("You already super reacted with this.", "super-again"),
+            ("Super reactions stay.", "super-stays"),
+        ] {
+            assert_eq!(super_refusal(said), Some(code), "{said}");
+        }
+        assert_eq!(super_refusal("You need 3 more settled Rays for this."), None);
+        assert_eq!(shop_refusal("You need 3 more settled Rays for this."), Some("short"));
     }
 
     #[test]
