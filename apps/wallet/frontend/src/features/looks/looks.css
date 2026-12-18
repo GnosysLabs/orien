@@ -47,6 +47,16 @@
 /* Holo: pastel foil that catches the light. */
 .look-fx-holo { background-size: 300% 300% !important; animation: look-holo 4s ease-in-out infinite alternate; filter: drop-shadow(0 0 .14em #c9f7ff88); }
 @keyframes look-holo { from { background-position: 0 0; } to { background-position: 100% 100%; } }
+/* Name fonts draw past the line their name sits on: Pacifico, Caveat, Graffiti
+   and Fraktur hang their tails well below it, italics lean out past the last
+   letter, and tall accents rise above it. A name that crops (overflow hidden,
+   for the ellipsis) cut those strokes off flat. So a name in a bought font
+   keeps room around its letters, handed back with a negative margin so nothing
+   moves, and so does a holder that crops it. Glowing names below get more. */
+.look-font { padding: .3em .25em .45em; margin: -.3em -.25em -.45em; background-origin: content-box; pointer-events: none; }
+:has(> .look-font) { padding: .3em .25em .45em; margin: -.3em -.25em -.45em; }
+:root :has(> .look-font) { box-sizing: content-box; }
+
 /* Glowing names light up past their letters, but a name that crops when it
    is long (overflow hidden, for the ellipsis) cuts anything outside its box,
    which left the glow as a hard-edged rectangle. So a glowing name keeps a
