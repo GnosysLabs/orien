@@ -1192,5 +1192,15 @@
   "Cool": "Havalı",
   "For you": "Sana özel",
   "For you": "Sana özel",
-  "Latest": "En yeni"
+  "Latest": "En yeni",
+  "Jupiter fee": "Jupiter ücreti",
+  "Orien fee": "Orien ücreti",
+  "None": "Yok",
+  "{0} account deposit": "{0} hesabı depozitosu",
+  "No {0} to swap.": "Takas edilecek {0} yok.",
+  "Stablecoin": "Stablecoin",
+  "{0} in this wallet": "Bu cüzdanda {0}",
+  "Swap to SOL →": "SOL'a takas et →",
+  "Paid by Jupiter": "Jupiter öder",
+  "Jupiter can't pay Solana's fee for this swap. Add about 0.004 SOL to this wallet, or swap a larger amount.": "Jupiter bu takasın Solana ücretini ödeyemiyor. Bu cüzdana yaklaşık 0.004 SOL ekleyin ya da daha büyük bir miktar takas edin."
 }

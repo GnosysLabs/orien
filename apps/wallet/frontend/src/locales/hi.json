@@ -1192,5 +1192,15 @@
   "Cool": "कूल",
   "For you": "आपके लिए",
   "For you": "आपके लिए",
-  "Latest": "नवीनतम"
+  "Latest": "नवीनतम",
+  "Jupiter fee": "Jupiter शुल्क",
+  "Orien fee": "Orien शुल्क",
+  "None": "कोई नहीं",
+  "{0} account deposit": "{0} खाता जमा",
+  "No {0} to swap.": "स्वैप करने के लिए कोई {0} नहीं है।",
+  "Stablecoin": "स्टेबलकॉइन",
+  "{0} in this wallet": "इस वॉलेट में {0}",
+  "Swap to SOL →": "SOL में स्वैप करें →",
+  "Paid by Jupiter": "Jupiter चुकाता है",
+  "Jupiter can't pay Solana's fee for this swap. Add about 0.004 SOL to this wallet, or swap a larger amount.": "Jupiter इस स्वैप की Solana फ़ीस नहीं चुका सकता। इस वॉलेट में लगभग 0.004 SOL जोड़ें, या बड़ी राशि स्वैप करें।"
 }

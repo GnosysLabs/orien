@@ -199,6 +199,11 @@
   // first after a resize (a shout bar appearing, the composer shrinking), and
   // its numbers then look like the reader scrolled up when nobody did.
   let seenHeight = 0;
+  // Where bottom() last left the reader. Only scrolling above it lets go of
+  // the newest message: a late image, GIF, sticker or card that grows the
+  // transcript before our own scroll event arrives must not count as the
+  // reader scrolling up.
+  let pinnedTop = 0;
   // Mount older rows in small groups, independently of the server's page size.
   const batch = 20;
   const query = $derived(term.trim().toLowerCase());
@@ -438,7 +443,9 @@
   function bottom() {
     pinned = true;
     measureShift = undefined;
-    if (log) log.scrollTop = log.scrollHeight;
+    if (!log) return;
+    log.scrollTop = log.scrollHeight;
+    pinnedTop = log.scrollTop;
   }
 
   async function earlier(retry = false) {
@@ -469,6 +476,7 @@
   function scrolled() {
     if (!log || !log.clientHeight) return;
     if (pinned && log.clientHeight !== seenHeight) { seenHeight = log.clientHeight; return; }
+    if (pinned && log.scrollTop >= pinnedTop - 1) { bottom(); waiting = false; return; }
     if (!pinned) keepPlace(log);
     pinned = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
     if (pinned) measureShift = undefined;

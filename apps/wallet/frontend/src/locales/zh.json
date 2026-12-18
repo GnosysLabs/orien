@@ -1192,5 +1192,15 @@
   "Cool": "酷",
   "For you": "推荐",
   "For you": "推荐",
-  "Latest": "最新"
+  "Latest": "最新",
+  "Jupiter fee": "Jupiter 手续费",
+  "Orien fee": "Orien 手续费",
+  "None": "无",
+  "{0} account deposit": "{0} 账户押金",
+  "No {0} to swap.": "没有可兑换的 {0}。",
+  "Stablecoin": "稳定币",
+  "{0} in this wallet": "此钱包有 {0}",
+  "Swap to SOL →": "兑换为 SOL →",
+  "Paid by Jupiter": "由 Jupiter 支付",
+  "Jupiter can't pay Solana's fee for this swap. Add about 0.004 SOL to this wallet, or swap a larger amount.": "Jupiter 无法支付这笔兑换的 Solana 手续费。请向此钱包添加约 0.004 SOL，或兑换更大的金额。"
 }

@@ -870,6 +870,8 @@
   /* The skin being tried on wins over the plain bubble, as it does in chats. */
   .bubble:global(.look-bubble) { background: var(--skin); box-shadow: var(--skin-edge, none); }
   .mini { position: relative; isolation: isolate; padding-top: 0 !important; }
+  /* Over the profile effect, which sits on the banner behind them. */
+  .mini .face, .mini h2, .mini small { position: relative; }
   /* What the message was sent with, quiet under it as in a chat. */
   .sent { display: flex; align-items: center; gap: 4px; margin: 5px 0 0 3px; font-size: 11px; color: var(--dim); }
   .sent:hover { color: var(--ink); }

@@ -168,14 +168,32 @@ fn prepare_transfer(
     Ok(DevnetQuote { id, recipient: solana::text(&recipient), amount, fee: crate::money::show(fee.into()), total, after, account_deposit })
 }
 
-fn broadcast(network: &Solana, record: &Path, wire: &[u8], recipient: String, amount: String, asset: Option<SendAsset>, last_valid_height: u64) -> Result<DevnetReceipt, String> {
-    let mut receipt = DevnetReceipt {
+/// A pending receipt for a transaction about to go out, saved before it
+/// does so a lost response cannot cause a duplicate: it's followed by
+/// `signature` until it lands, fails or passes `last_valid_height`.
+fn save_pending(record: &Path, signature: String, recipient: String, amount: String, asset: Option<SendAsset>, last_valid_height: u64) -> Result<DevnetReceipt, String> {
+    let receipt = DevnetReceipt {
         time: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs(),
-        signature: solana::signature_of(wire), recipient, amount, asset, last_valid_height,
+        signature, recipient, amount, asset, last_valid_height,
         state: State::Pending, acknowledged: false,
     };
-    // Persist before broadcasting so a lost response cannot cause a duplicate.
     save_receipt(record, &receipt)?;
+    Ok(receipt)
+}
+
+/// What came of a transaction someone else sent for the wallet (Jupiter's
+/// gasless swaps), whose ID was only known once they had: `signature`, and
+/// how far it got.
+fn settle_receipt(record: &Path, receipt: &mut DevnetReceipt, signature: String, state: State) -> Result<(), String> {
+    receipt.signature = signature;
+    receipt.state = state;
+    receipt.acknowledged = true;
+    save_receipt(record, receipt)
+}
+
+fn broadcast(network: &Solana, record: &Path, wire: &[u8], recipient: String, amount: String, asset: Option<SendAsset>, last_valid_height: u64) -> Result<DevnetReceipt, String> {
+    // Persist before broadcasting so a lost response cannot cause a duplicate.
+    let mut receipt = save_pending(record, solana::signature_of(wire), recipient, amount, asset, last_valid_height)?;
     if network.send(wire).is_ok_and(|signature| signature == receipt.signature) {
         receipt.acknowledged = true;
         let _ = save_receipt(record, &receipt);

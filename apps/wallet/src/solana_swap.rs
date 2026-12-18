@@ -16,6 +16,8 @@ pub async fn devnet_swap_quote(
     wallet_address: String,
     asset: SendAsset,
     amount: String,
+    // The coin bought, where there's a choice; older windows leave it out.
+    to: Option<SendAsset>,
 ) -> Result<Quote, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let (dir, path, owner) = active_wallet(&app, &wallet_address)?;
@@ -26,7 +28,7 @@ pub async fn devnet_swap_quote(
         conversion::ready(&network, &conversion::record(&dir, &owner, devnet))?;
         let payer = solana::address(&crate::assets::devnet_address(&dir, &path, &owner, None)?)
             .map_err(|e| e.to_string())?;
-        let plan = conversion::prepare(&network, payer, owner, asset, &amount, devnet)?;
+        let plan = conversion::prepare(&network, payer, owner, asset, to, &amount, devnet)?;
         let quote = plan.quote.clone();
         *review = Some(plan);
         Ok(quote)
@@ -40,12 +42,13 @@ pub async fn devnet_swap_max(
     app: AppHandle,
     wallet_address: String,
     asset: SendAsset,
+    to: Option<SendAsset>,
 ) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let (dir, path, owner) = active_wallet(&app, &wallet_address)?;
         let payer = solana::address(&crate::assets::devnet_address(&dir, &path, &owner, None)?)
             .map_err(|e| e.to_string())?;
-        conversion::maximum(&network(), payer, asset)
+        conversion::maximum(&network(), payer, asset, to)
     })
     .await
     .map_err(|e| e.to_string())?
