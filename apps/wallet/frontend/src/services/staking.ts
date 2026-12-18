@@ -122,6 +122,17 @@ export function checkLabel(check: Check, status: boolean | null): Label | undefi
   return (check.ok ? passing : failing)[check.id];
 }
 
+// Some miners fail to connect now and then wherever they mine from: healthy
+// validators sit near 1% of reports. Warn from 1 report in 20, once the
+// hour has enough reports to judge, well before the validators count one
+// out of reach (more than half; see orien_net::reach).
+export const MINERS_WARN_SHARE = 20;
+export const MINERS_WARN_LEAST = 100;
+export function minersWarn(m?: Listed['miner_reports']): boolean {
+  if (!m) return false;
+  return m.out_of_reach || (m.reports >= MINERS_WARN_LEAST && m.against * MINERS_WARN_SHARE >= m.reports);
+}
+
 // A report represents a share, not a distinct miner or a wallet. Show
 // partial failures even when the directory still allows staking.
 export function healthRows(v?: Listed, all = false) {
@@ -136,7 +147,7 @@ export function healthRows(v?: Listed, all = false) {
     if (all || a.answered < a.tested) count('External checks answered', a.answered, a.tested, a.answered < a.tested);
     if (a.current < a.answered) count('Up-to-date replies', a.current, a.answered, true);
   } else if (all) rows.push({ label: 'No recent external checks', count: '', warn: false });
-  if (m && (all || m.against > 0)) count('Miner reports of failed connections', m.against, m.reports, m.against > 0);
+  if (m && (all || minersWarn(m))) count('Miner reports of failed connections', m.against, m.reports, minersWarn(m));
   if (all && v.served && v.agreed != null) count('Checkpoint participation', v.agreed, v.served, false);
   return rows;
 }
