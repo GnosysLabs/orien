@@ -1137,7 +1137,7 @@
   "Spotlight · {0} h left": "스포트라이트 · {0}시간 남음",
   "Spotlight · {0} h {1} min left": "스포트라이트 · {0}시간 {1}분 남음",
   "Spotlight this post": "이 게시물 스포트라이트하기",
-  "It stays on top of People for everyone. 3 at a time across Orien.": "모든 사람에게 사용자 탭 맨 위에 표시됩니다. Orien 전체에서 동시에 3개까지.",
+  "It stays on top of Latest for everyone. 3 at a time across Orien.": "모든 사람에게 최신 탭 맨 위에 표시됩니다. Orien 전체에서 동시에 3개까지.",
   "Price": "가격",
   "Free for you": "무료로 이용 가능",
   "Your settled Rays": "사용 가능한 Rays",
@@ -1173,5 +1173,6 @@
   "That message is gone.": "그 메시지는 더 이상 없어요.",
   "Shout isn't open on Orien Network yet.": "확성기는 아직 Orien Network에서 열리지 않았어요.",
   "Shouted in the group chat": "그룹 채팅에서 확성기 사용",
-  "For you": "추천"
+  "For you": "추천",
+  "Latest": "최신"
 }

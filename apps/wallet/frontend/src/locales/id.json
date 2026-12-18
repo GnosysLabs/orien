@@ -1137,7 +1137,7 @@
   "Spotlight · {0} h left": "Sorotan · sisa {0} jam",
   "Spotlight · {0} h {1} min left": "Sorotan · sisa {0} jam {1} menit",
   "Spotlight this post": "Sorot postingan ini",
-  "It stays on top of People for everyone. 3 at a time across Orien.": "Postingan tetap di atas Orang untuk semua orang. Maksimal 3 sekaligus di seluruh Orien.",
+  "It stays on top of Latest for everyone. 3 at a time across Orien.": "Postingan tetap di atas Terbaru untuk semua orang. Maksimal 3 sekaligus di seluruh Orien.",
   "Price": "Harga",
   "Free for you": "Gratis untuk Anda",
   "Your settled Rays": "Rays siap pakai Anda",
@@ -1173,5 +1173,6 @@
   "That message is gone.": "Pesan itu sudah tidak ada.",
   "Shout isn't open on Orien Network yet.": "Megafon belum dibuka di Orien Network.",
   "Shouted in the group chat": "Megafon di obrolan grup",
-  "For you": "Untuk Anda"
+  "For you": "Untuk Anda",
+  "Latest": "Terbaru"
 }

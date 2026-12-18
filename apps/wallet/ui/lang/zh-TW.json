@@ -543,6 +543,7 @@
   "Pending": "處理中",
   "Pending in your Bitcoin wallet until Bitcoin confirms it, usually within the hour": "在 Bitcoin 網路確認前會在你的 Bitcoin 錢包中顯示為待確認，通常在 1 小時內完成",
   "People": "用戶",
+  "Latest": "最新",
   "For you": "為你推薦",
   "People you block can't message you, and you don't see each other's profiles, posts or listings. Unblock someone to see them again.": "被你封鎖的人無法給你傳訊息，雙方也看不到彼此的資料、貼文或商品。解除封鎖後即可恢復查看。",
   "People you've talked with": "聊過天的人",
@@ -2934,8 +2935,8 @@
       "{0} 小時"
     ],
     [
-      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
-      "它會為所有人顯示在「用戶」最上方。整個 Orien 同時最多 {0} 則。"
+      "^It stays on top of Latest for everyone\\. (\\d+) at a time across Orien\\.$",
+      "它會為所有人顯示在「最新」最上方。整個 Orien 同時最多 {0} 則。"
     ],
     [
       "^(\\d+) of (\\d+) spots open$",

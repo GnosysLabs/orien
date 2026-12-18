@@ -346,6 +346,7 @@
   "Payments": "Payments",
   "Pending in your Bitcoin wallet until Bitcoin confirms it, usually within the hour": "Pending in your Bitcoin wallet until Bitcoin confirms it, usually within the hour",
   "People": "People",
+  "Latest": "Latest",
   "For you": "For you",
   "People you block can't message you, and you don't see each other's profiles, posts or listings. Unblock someone to see them again.": "People you block can't message you, and you don't see each other's profiles, posts or listings. Unblock someone to see them again.",
   "People you've talked with": "People you've talked with",
@@ -1971,8 +1972,8 @@
       "{0} h"
     ],
     [
-      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
-      "It stays on top of People for everyone. {0} at a time across Orien."
+      "^It stays on top of Latest for everyone\\. (\\d+) at a time across Orien\\.$",
+      "It stays on top of Latest for everyone. {0} at a time across Orien."
     ],
     [
       "^(\\d+) of (\\d+) spots open$",

@@ -75,7 +75,7 @@
   {/if}
 {/snippet}
 
-<Modal title={t('Spotlight this post')} subtitle={t('It stays on top of People for everyone. 3 at a time across Orien.')}
+<Modal title={t('Spotlight this post')} subtitle={t('It stays on top of Latest for everyone. 3 at a time across Orien.')}
   {close} busy={sending} footer={foot}>
   {#if post.body.trim()}<blockquote>{f.text(post)}</blockquote>{/if}
   {#if status}

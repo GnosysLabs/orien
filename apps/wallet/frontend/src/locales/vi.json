@@ -1137,7 +1137,7 @@
   "Spotlight · {0} h left": "Tiêu điểm · còn {0} giờ",
   "Spotlight · {0} h {1} min left": "Tiêu điểm · còn {0} giờ {1} phút",
   "Spotlight this post": "Đưa bài này lên tiêu điểm",
-  "It stays on top of People for everyone. 3 at a time across Orien.": "Bài sẽ nằm trên cùng mục Mọi người với tất cả mọi người. Tối đa 3 bài cùng lúc trên toàn Orien.",
+  "It stays on top of Latest for everyone. 3 at a time across Orien.": "Bài sẽ nằm trên cùng mục Mới nhất với tất cả mọi người. Tối đa 3 bài cùng lúc trên toàn Orien.",
   "Price": "Giá",
   "Free for you": "Miễn phí cho bạn",
   "Your settled Rays": "Rays sẵn sàng của bạn",
@@ -1173,5 +1173,6 @@
   "That message is gone.": "Tin nhắn đó không còn nữa.",
   "Shout isn't open on Orien Network yet.": "Loa chưa mở trên Orien Network.",
   "Shouted in the group chat": "Phát loa trong nhóm trò chuyện",
-  "For you": "Dành cho bạn"
+  "For you": "Dành cho bạn",
+  "Latest": "Mới nhất"
 }

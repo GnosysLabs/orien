@@ -1137,7 +1137,7 @@
   "Spotlight · {0} h left": "Spotlight · noch {0} Std.",
   "Spotlight · {0} h {1} min left": "Spotlight · noch {0} Std. {1} Min.",
   "Spotlight this post": "Beitrag ins Spotlight stellen",
-  "It stays on top of People for everyone. 3 at a time across Orien.": "Er bleibt für alle ganz oben unter „Nutzer“. Höchstens 3 gleichzeitig auf ganz Orien.",
+  "It stays on top of Latest for everyone. 3 at a time across Orien.": "Er bleibt für alle ganz oben unter „Neueste“. Höchstens 3 gleichzeitig auf ganz Orien.",
   "Price": "Preis",
   "Free for you": "Für dich gratis",
   "Your settled Rays": "Deine verfügbaren Rays",
@@ -1173,5 +1173,6 @@
   "That message is gone.": "Diese Nachricht gibt es nicht mehr.",
   "Shout isn't open on Orien Network yet.": "Durchsagen gibt es auf Orien Network noch nicht.",
   "Shouted in the group chat": "Durchsage im Gruppenchat",
-  "For you": "Für dich"
+  "For you": "Für dich",
+  "Latest": "Neueste"
 }

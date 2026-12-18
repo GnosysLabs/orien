@@ -1137,7 +1137,7 @@
   "Spotlight · {0} h left": "聚光燈 · 剩餘 {0} 小時",
   "Spotlight · {0} h {1} min left": "聚光燈 · 剩餘 {0} 小時 {1} 分鐘",
   "Spotlight this post": "把這則貼文放上聚光燈",
-  "It stays on top of People for everyone. 3 at a time across Orien.": "在「用戶」頁頂端向所有人顯示。整個 Orien 同時最多 3 則。",
+  "It stays on top of Latest for everyone. 3 at a time across Orien.": "在「最新」頁頂端向所有人顯示。整個 Orien 同時最多 3 則。",
   "Price": "價格",
   "Free for you": "對你免費",
   "Your settled Rays": "你的可用 Rays",
@@ -1173,5 +1173,6 @@
   "That message is gone.": "那則訊息已經不在了。",
   "Shout isn't open on Orien Network yet.": "Orien Network 上的喊話尚未開放。",
   "Shouted in the group chat": "在群組聊天中喊話",
-  "For you": "推薦"
+  "For you": "推薦",
+  "Latest": "最新"
 }

@@ -1137,7 +1137,7 @@
   "Spotlight · {0} h left": "Destaque · faltam {0} h",
   "Spotlight · {0} h {1} min left": "Destaque · faltam {0} h {1} min",
   "Spotlight this post": "Destacar este post",
-  "It stays on top of People for everyone. 3 at a time across Orien.": "Ele fica no topo de Pessoas para todo mundo. Até 3 ao mesmo tempo em todo o Orien.",
+  "It stays on top of Latest for everyone. 3 at a time across Orien.": "Ele fica no topo de Recentes para todo mundo. Até 3 ao mesmo tempo em todo o Orien.",
   "Price": "Preço",
   "Free for you": "Grátis para você",
   "Your settled Rays": "Seus Rays disponíveis",
@@ -1173,5 +1173,6 @@
   "That message is gone.": "Essa mensagem não existe mais.",
   "Shout isn't open on Orien Network yet.": "O megafone ainda não está aberto na Orien Network.",
   "Shouted in the group chat": "Megafone no bate-papo em grupo",
-  "For you": "Para você"
+  "For you": "Para você",
+  "Latest": "Recentes"
 }
