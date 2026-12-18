@@ -35,6 +35,7 @@ export const CHANGELOG: Entry[] = [
       'Spend Rays to stand out: a super reaction shows a prismatic burst everyone sees, Shout pins your message on top of a group chat for 5 minutes, and Spotlight keeps one of your posts at the top of Community.',
       'Send a chat message with confetti, starfall or supernova, or send a sticker of your own Orien in 8 moods.',
       'Community has a For you tab ranked by what people engage with. The People tab is now called Latest, and the side rail shows the top 5 Crews.',
+      'Crew and group chats are translated into your language, like direct messages, with a Show original button.',
       'Crew and group chats can @mention their members. Crew shows which validators its members stake with, each week’s staking goal, and how far the Crew is from it right now.',
       'Swap SOL with USDC or USDT. If you have no SOL to pay the network fee, the swap into SOL can still go through, with the fee taken from the swap.',
       'Red envelopes open as one landscape envelope, the same on phones and computers.',
