@@ -262,7 +262,7 @@
               {/if}
               <b class="count">{goalLine(g)}</b>
               {#if g.met}<span class="paid"><Check size={14}/>{format('{0} Rays paid', g.rays)}</span>
-              {:else}<span class="reward"><Ray size={13}/>{format('{0} Rays each', g.rays)}</span>{/if}
+              {:else}<span class="reward"><Ray size={13}/>{format('{0} Rays', g.rays)}</span>{/if}
             </div>
           {/each}
           {#if crew.members < 3}<p class="note">{t('Mine together, round the clock and full house start counting at 3 members.')}</p>{/if}
