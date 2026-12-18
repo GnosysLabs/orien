@@ -48,8 +48,8 @@
       <div class="top">
         <div class="banner">{#if p.banner}<Picture file={p.banner} load={f.picture}/>{/if}</div>
         {#if p.banner}<div class="reflect" aria-hidden="true"><Picture file={p.banner} load={f.picture}/></div>{/if}
-        <div class="face look-seat"><Avatar name={p.name} file={p.picture} look={p.look} size={64} load={f.picture}/></div>
         {#if effectOf(p.look)}<Effect item={effectOf(p.look)!}/>{/if}
+        <div class="face look-seat"><Avatar name={p.name} file={p.picture} look={p.look} size={64} load={f.picture}/></div>
         {#if p.id !== f.you?.id}{@render more()}{/if}
       </div>
       <div class="who">

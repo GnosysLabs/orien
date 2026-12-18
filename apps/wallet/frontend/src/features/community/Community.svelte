@@ -165,6 +165,7 @@
                   <Picture {file} load={f.picture}/>
                 </button>
               {/if}
+              {#if effectOf(person.look)}<Effect item={effectOf(person.look)!}/>{/if}
               <div class="portrait look-seat">
                 <Avatar name={person.name} file={person.picture} look={person.look} size={portraitSize} load={f.picture}/>
               </div>
@@ -172,7 +173,6 @@
                 <span use:named={person.look}>{person.name}</span>
                 {#if emblemOf(person.look)}<Emblem item={emblemOf(person.look)!} size={nameSize}/>{/if}
               </h2>
-              {#if effectOf(person.look)}<Effect item={effectOf(person.look)!}/>{/if}
             </div>
           {/if}
           <div class="stream">
@@ -293,6 +293,8 @@
     padding: 24px 26px 10px;
   }
   .identity h2 { min-width: 0; line-height: 1.1; letter-spacing: -.025em; display: flex; align-items: center; gap: 10px; }
+  /* Over the profile effect, which sits on the banner behind them. */
+  .identity .portrait, .identity h2 { position: relative; }
   .hasBanner h2 :global(.look-gradient) { filter: drop-shadow(0 1px 4px #000a); }
   .hasBanner {
     /* Keep the 3:1 cover unless the portrait or a wrapped name needs more room. */

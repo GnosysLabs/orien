@@ -1165,6 +1165,10 @@
   "The payment didn't reach Solana in time. Nothing was paid.": "Платёж не дошёл до Solana вовремя. Ничего не списано.",
   "Not enough SOL to swap and pay Solana's fees.": "Недостаточно SOL для обмена и комиссий Solana.",
   "No USDC to swap.": "Нет USDC для обмена.",
+  "No USDT to swap.": "Нет USDT для обмена.",
+  "Jupiter can't pay Solana's fee for this swap. Add about 0.004 SOL to this wallet, or swap a larger amount.": "Jupiter не может оплатить комиссию Solana за этот обмен. Добавьте в кошелёк около 0.004 SOL или обменяйте бо́льшую сумму.",
+  "This wallet doesn't hold enough USDT for this swap.": "В этом кошельке недостаточно USDT для этого обмена.",
+  "This wallet doesn't hold enough USDC for this swap.": "В этом кошельке недостаточно USDC для этого обмена.",
   "Update Orien Wallet to Add": "Обновите Orien Wallet, чтобы добавить",
   "Update Orien Wallet to Open": "Обновите Orien Wallet, чтобы открыть",
   "This app needs a newer Orien Wallet. Update Orien Wallet to open it.": "Этому приложению нужна более новая Orien Wallet. Обновите Orien Wallet, чтобы открыть его.",
@@ -2317,7 +2321,7 @@
       "Отправьте {0} со своего кошелька SOL"
     ],
     [
-      "^Swap ([\\d.,]+ (?:SOL|USDC))$",
+      "^Swap ([\\d.,]+ (?:SOL|USDC|USDT))$",
       "Обменять {0}"
     ],
     [
@@ -2533,7 +2537,7 @@
       "Плюс {0} SOL на открытие USDC-счёта получателя."
     ],
     [
-      "^You can swap up to ([\\d.]+) (SOL|USDC)\\.$",
+      "^You can swap up to ([\\d.]+) (SOL|USDC|USDT)\\.$",
       "Можно обменять не больше {0} {1}."
     ],
     [
@@ -3248,15 +3252,15 @@
       "note": "Имена работают для всех, у кого адрес Solana привязан к профилю."
     },
     "sol-swap": {
-      "title": "Обмен SOL и USDC",
+      "title": "Обмен SOL, USDC и USDT",
       "steps": [
         "На Главной нажмите <b>SOL</b> над балансом, затем <b>SOL</b> или <b>USDC</b> рядом с балансом.",
-        "Нажмите кнопку обмена (две стрелки) рядом с <b>Активы Solana</b>.",
-        "Введите, сколько платите. Нажмите на монеты рядом с суммой, чтобы обменять в обратную сторону.",
-        "Нажмите <b>Проверить обмен</b> и проверьте, что вы получите.",
+        "Нажмите <b>Обмен</b> под монетами.",
+        "Выберите <b>USDC</b> или <b>USDT</b> и введите, сколько платите. Нажмите на монеты рядом с суммой, чтобы обменять в обратную сторону.",
+        "Нажмите <b>Проверить обмен</b> и проверьте, что вы получите и какие будут комиссии.",
         "Нажмите кнопку <b>Обмен</b> для подтверждения."
       ],
-      "note": "Обмены проходят через Jupiter в сети Solana. Кошелёк проверяет каждый обмен перед подписью, и он завершается за секунды."
+      "note": "Обмены проходят через Jupiter в сети Solana. Если в кошельке нет SOL на комиссию Solana, Jupiter сам оплачивает её в принятых им обменах, взимая небольшую комиссию, которая видна до подтверждения. Иначе добавьте около 0.004 SOL. Кошелёк проверяет каждый обмен перед подписью, и он завершается за секунды."
     },
     "buy-order": {
       "title": "Купить ORN по своей цене",
@@ -3433,6 +3437,7 @@
   "already locked by the buyer, so usually within a minute. You need the ORN plus the Orien fee (0.1%, at most 1 ORN). If anything stops the swap, your ORN come back by themselves.": "они уже заблокированы покупателем, поэтому обычно в течение минуты. Нужны ORN плюс комиссия Orien (0,1%, не более 1 ORN). Если что-то остановит обмен, ваши ORN вернутся сами.",
   "once the buyer pays, usually within a minute. You need the ORN plus the Orien fee (0.1%, at most 1 ORN). If anything stops the swap, your ORN come back by themselves.": "как только покупатель заплатит, обычно в течение минуты. Нужны ORN плюс комиссия Orien (0,1%, не более 1 ORN). Если что-то остановит обмен, ваши ORN вернутся сами.",
   "Swap SOL and USDC": "Обмен SOL и USDC",
+  "Swap SOL, USDC and USDT": "Обмен SOL, USDC и USDT",
   "Refresh Solana balances": "Обновить балансы Solana",
   "Buy / Sell": "Купить / Продать",
   "Unlock Solana": "Разблокировать Solana",
@@ -3446,7 +3451,12 @@
   "Estimated receive": "Ожидаемая сумма",
   "Minimum received": "Минимум к получению",
   "Network fee": "Комиссия сети",
+  "Paid by Jupiter": "Платит Jupiter",
+  "Jupiter fee": "Комиссия Jupiter",
+  "Orien fee": "Комиссия Orien",
   "USDC account deposit": "Депозит за счёт USDC",
+  "USDT account deposit": "Депозит за счёт USDT",
+  "Stablecoin": "Стейблкоин",
   "Recipient’s USDC account deposit": "Депозит за счёт USDC получателя",
   "Checking…": "Проверка…",
   "Checking fee…": "Проверка комиссии…",

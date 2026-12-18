@@ -168,10 +168,17 @@ pub const ITEMS: &[Item] = &[
     item("living-comet", "emblem", 300), item("living-eclipse", "emblem", 300),
     // Profile effects, over the top of a profile.
     item("effect-snowfall", "effect", 300), item("effect-confetti", "effect", 300),
-    item("effect-petals", "effect", 300), item("effect-fireflies", "effect", 400), item("effect-embers", "effect", 400),
+    item("effect-petals", "effect", 300), item("effect-leaves", "effect", 300), item("effect-bubbles", "effect", 350),
+    item("effect-fireflies", "effect", 400), item("effect-embers", "effect", 400),
     item("effect-starfall", "effect", 400), item("effect-data-rain", "effect", 400),
+    item("effect-gold-dust", "effect", 400), item("effect-diamond-dust", "effect", 450),
+    item("effect-wisps", "effect", 450), item("effect-fireworks", "effect", 500),
     item("effect-aurora", "effect", 500), item("effect-sunbeams", "effect", 500),
-    item("effect-ray-shower", "effect", 500), item("effect-warp", "effect", 800),
+    item("effect-ray-shower", "effect", 500), item("effect-caustics", "effect", 500),
+    item("effect-nebula", "effect", 600), item("effect-neon-horizon", "effect", 600),
+    item("effect-storm", "effect", 600), item("effect-hellfire", "effect", 600),
+    item("effect-warp", "effect", 800), item("effect-constellations", "effect", 800),
+    item("effect-galaxy", "effect", 900), item("effect-black-hole", "effect", 1000),
     // Send effects: kept, and picked for a message as it's sent (never worn).
     item("send-confetti", "send", 150), item("send-starfall", "send", 150), item("send-supernova", "send", 150),
     // Outfits for your Orien.

@@ -1165,6 +1165,10 @@
   "The payment didn't reach Solana in time. Nothing was paid.": "भुगतान समय पर Solana तक नहीं पहुँचा। कुछ भी नहीं चुकाया गया।",
   "Not enough SOL to swap and pay Solana's fees.": "स्वैप करने और Solana के शुल्क चुकाने के लिए पर्याप्त SOL नहीं है।",
   "No USDC to swap.": "स्वैप करने के लिए कोई USDC नहीं है।",
+  "No USDT to swap.": "स्वैप करने के लिए कोई USDT नहीं है।",
+  "Jupiter can't pay Solana's fee for this swap. Add about 0.004 SOL to this wallet, or swap a larger amount.": "Jupiter इस स्वैप की Solana फ़ीस नहीं चुका सकता। इस वॉलेट में लगभग 0.004 SOL जोड़ें, या बड़ी राशि स्वैप करें।",
+  "This wallet doesn't hold enough USDT for this swap.": "इस वॉलेट में इस स्वैप के लिए पर्याप्त USDT नहीं है।",
+  "This wallet doesn't hold enough USDC for this swap.": "इस वॉलेट में इस स्वैप के लिए पर्याप्त USDC नहीं है।",
   "Update Orien Wallet to Add": "जोड़ने के लिए Orien Wallet अपडेट करें",
   "Update Orien Wallet to Open": "खोलने के लिए Orien Wallet अपडेट करें",
   "This app needs a newer Orien Wallet. Update Orien Wallet to open it.": "इस ऐप को नया Orien Wallet चाहिए। इसे खोलने के लिए Orien Wallet अपडेट करें।",
@@ -2317,7 +2321,7 @@
       "अपने SOL वॉलेट से {0} भेजें"
     ],
     [
-      "^Swap ([\\d.,]+ (?:SOL|USDC))$",
+      "^Swap ([\\d.,]+ (?:SOL|USDC|USDT))$",
       "{0} स्वैप करें"
     ],
     [
@@ -2533,7 +2537,7 @@
       "साथ में प्राप्तकर्ता का USDC खाता खोलने के लिए {0} SOL।"
     ],
     [
-      "^You can swap up to ([\\d.]+) (SOL|USDC)\\.$",
+      "^You can swap up to ([\\d.]+) (SOL|USDC|USDT)\\.$",
       "आप अधिकतम {0} {1} स्वैप कर सकते हैं।"
     ],
     [
@@ -3248,15 +3252,15 @@
       "note": "नाम उन सभी के लिए काम करते हैं जिनका Solana पता उनकी प्रोफ़ाइल से लिंक है।"
     },
     "sol-swap": {
-      "title": "SOL और USDC स्वैप करें",
+      "title": "SOL, USDC और USDT स्वैप करें",
       "steps": [
-        "होम पर, अपने बैलेंस के ऊपर <b>SOL</b> पर क्लिक करें, फिर बैलेंस के बगल में <b>SOL</b> या <b>USDC</b> पर।",
-        "<b>Solana एसेट</b> के बगल में स्वैप बटन (दो तीर) पर क्लिक करें।",
-        "टाइप करें कि कितना भुगतान करना है। उल्टी दिशा में स्वैप करने के लिए राशि के बगल में सिक्कों पर क्लिक करें।",
-        "<b>स्वैप की समीक्षा करें</b> पर क्लिक करें और देखें कि आपको क्या मिलेगा।",
-        "पुष्टि करने के लिए <b>स्वैप</b> बटन पर क्लिक करें।"
+        "होम पर, अपने बैलेंस के ऊपर <b>SOL</b> पर टैप करें, फिर बैलेंस के बगल में <b>SOL</b> या <b>USDC</b> पर।",
+        "सिक्कों के नीचे <b>स्वैप</b> पर टैप करें।",
+        "<b>USDC</b> या <b>USDT</b> चुनें, फिर टाइप करें कि कितना भुगतान करना है। उल्टी दिशा में स्वैप करने के लिए राशि के बगल में सिक्कों पर टैप करें।",
+        "<b>स्वैप की समीक्षा करें</b> पर टैप करें और देखें कि आपको क्या मिलेगा और कितना शुल्क लगेगा।",
+        "पुष्टि करने के लिए <b>स्वैप</b> बटन पर टैप करें।"
       ],
-      "note": "स्वैप Solana पर Jupiter के ज़रिए होते हैं। वॉलेट साइन करने से पहले हर स्वैप की जाँच करता है, और यह सेकंडों में पूरा हो जाता है।"
+      "note": "स्वैप Solana पर Jupiter के ज़रिए होते हैं। अगर वॉलेट में Solana के शुल्क के लिए SOL नहीं है, तो जिन स्वैप को Jupiter स्वीकार करता है, उन पर वह यह शुल्क चुका देता है, एक छोटे शुल्क के बदले जो पुष्टि करने से पहले दिखता है। नहीं तो, लगभग 0.004 SOL जोड़ें। वॉलेट साइन करने से पहले हर स्वैप की जाँच करता है, और यह सेकंडों में पूरा हो जाता है।"
     },
     "buy-order": {
       "title": "अपनी कीमत पर ORN खरीदें",
@@ -3433,6 +3437,7 @@
   "already locked by the buyer, so usually within a minute. You need the ORN plus the Orien fee (0.1%, at most 1 ORN). If anything stops the swap, your ORN come back by themselves.": "जिसे खरीदार पहले ही लॉक कर चुका है, इसलिए आमतौर पर एक मिनट के भीतर। आपको ORN के साथ Orien शुल्क (0.1%, अधिकतम 1 ORN) चाहिए। अगर कोई चीज़ स्वैप रोक दे, तो आपके ORN अपने आप वापस आ जाते हैं।",
   "once the buyer pays, usually within a minute. You need the ORN plus the Orien fee (0.1%, at most 1 ORN). If anything stops the swap, your ORN come back by themselves.": "खरीदार के भुगतान करते ही, आमतौर पर एक मिनट के भीतर। आपको ORN के साथ Orien शुल्क (0.1%, अधिकतम 1 ORN) चाहिए। अगर कोई चीज़ स्वैप रोक दे, तो आपके ORN अपने आप वापस आ जाते हैं।",
   "Swap SOL and USDC": "SOL और USDC स्वैप करें",
+  "Swap SOL, USDC and USDT": "SOL, USDC और USDT स्वैप करें",
   "Refresh Solana balances": "Solana बैलेंस रीफ़्रेश करें",
   "Buy / Sell": "खरीदें / बेचें",
   "Unlock Solana": "Solana अनलॉक करें",
@@ -3446,7 +3451,12 @@
   "Estimated receive": "अनुमानित प्राप्ति",
   "Minimum received": "न्यूनतम प्राप्ति",
   "Network fee": "नेटवर्क शुल्क",
+  "Paid by Jupiter": "Jupiter चुकाता है",
+  "Jupiter fee": "Jupiter शुल्क",
+  "Orien fee": "Orien शुल्क",
   "USDC account deposit": "USDC खाता जमा",
+  "USDT account deposit": "USDT खाता जमा",
+  "Stablecoin": "स्टेबलकॉइन",
   "Recipient’s USDC account deposit": "प्राप्तकर्ता का USDC खाता जमा",
   "Checking…": "जाँच हो रही है…",
   "Checking fee…": "शुल्क की जाँच हो रही है…",

@@ -181,11 +181,18 @@ export const items: Item[] = [
   emblem('living', 'orbit', 'Orbit', '#7cc7ff', 'Animated', 300), emblem('living', 'pulsar', 'Pulsar', '#bff3ff', 'Animated', 300),
   emblem('living', 'comet', 'Comet', '#ffd27a', 'Animated', 300), emblem('living', 'eclipse', 'Eclipse', '#ffe7a8', 'Animated', 300),
 
+  // Profile effects: drawn on a canvas by features/looks/fx (data rain by Rain.svelte).
   effect('snowfall', 'Snowfall', 'Drift', 300), effect('confetti', 'Confetti', 'Drift', 300), effect('petals', 'Petals', 'Drift', 300),
+  effect('leaves', 'Autumn', 'Drift', 300), effect('bubbles', 'Bubbles', 'Drift', 350),
   effect('fireflies', 'Fireflies', 'Sparks', 400), effect('embers', 'Embers', 'Sparks', 400),
   effect('starfall', 'Starfall', 'Sparks', 400), effect('data-rain', 'Data rain', 'Sparks', 400),
+  effect('gold-dust', 'Gold dust', 'Sparks', 400), effect('diamond-dust', 'Diamond dust', 'Sparks', 450),
+  effect('wisps', 'Spirit wisps', 'Sparks', 450), effect('fireworks', 'Fireworks', 'Sparks', 500),
   effect('aurora', 'Aurora', 'Light', 500), effect('sunbeams', 'Sunbeams', 'Light', 500), effect('ray-shower', 'Ray shower', 'Light', 500),
-  effect('warp', 'Warp speed', 'Legendary', 800),
+  effect('caustics', 'Lagoon light', 'Light', 500), effect('nebula', 'Nebula', 'Light', 600), effect('neon-horizon', 'Neon horizon', 'Light', 600),
+  effect('storm', 'Thunderstorm', 'Elements', 600), effect('hellfire', 'Hellfire', 'Elements', 600),
+  effect('warp', 'Warp speed', 'Legendary', 800), effect('constellations', 'Constellations', 'Legendary', 800),
+  effect('galaxy', 'Galaxy', 'Legendary', 900), effect('black-hole', 'Black hole', 'Legendary', 1000),
 
   sending('confetti', 'Confetti'), sending('starfall', 'Starfall'), sending('supernova', 'Supernova'),
 
