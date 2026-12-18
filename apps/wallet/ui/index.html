@@ -5431,7 +5431,8 @@
   .crew-win-mark { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--crew); color: #fff; font-weight: 700; font-size: 17px; }
   .crew-invite-slot:empty { display: none; }
   .crew-invite-slot { width: min(340px, 100%); margin-top: 6px; }
-  .dm-msg > .crew-invite-slot { width: min(340px, 78%); margin-top: 4px; }
+  /* As wide as in the group chats: their 40px face, 12px gap and 10px sides. */
+  .dm-msg > .crew-invite-slot { width: min(340px, 100% - 72px); margin-top: 4px; }
   .rays-chip .rays-odo { min-width: 2ch; }
   .rays-card .rays-unit { font-size: 15px; color: var(--dim); }
   @media (prefers-reduced-motion: reduce) { .rays-fill { animation: none; } .rays-shine { animation: none; color: #f9dda4; } }
@@ -21383,6 +21384,8 @@
     const badges = ans ? (Array.isArray(a.badges) ? a.badges : a.wallet_verified || (ans.wallets || []).length ? ["verified"] : []) : w.badges || [];
     const look = a.look !== undefined ? a.look : lookFor({ id, name });
     const inRoom = chat.room && !$("chat").hidden;
+    // A private group's (a crew's too) members can be named in it.
+    const inGrp = !!(chat.grp && !chat.room && !$("chat").hidden && grp.data && id && (grp.data.members || []).some((p) => p && String(p.id) === String(id)));
     const inDm = !$("chat").hidden && !chat.room && !chat.ai && chat.conv && !chat.conv.listing && id && chat.conv.with === Number(id);
     const canMessage = !me && !mp.failed && !!name && !inDm && !(ans && ans.takes_messages === false);
     const tags = [badgeRow(badges, false, true), w.moderator && !badges.includes("moderator") ? '<span class="mp-mod">Moderator</span>' : "", s && s.follows_you && !me ? '<span class="mp-fy">Follows you</span>' : ""].filter(Boolean).join("");
@@ -21395,7 +21398,7 @@
     const tools = mp.failed ? [] : [
       ["profile", MP_ICON.profile, "View profile"],
       !me && mp.sendTo && ["tip", COINS_ICON, "Tip"],
-      !me && inRoom && ["mention", MP_ICON.mention, "Mention"],
+      !me && (inRoom || inGrp) && ["mention", MP_ICON.mention, "Mention"],
     ].filter(Boolean);
     mpCard.innerHTML = '<div class="mp-grab"></div>'
       + `<div class="mp-look-effect">${lookEffect(look)}</div>`
@@ -21563,10 +21566,10 @@
     else if (mp.who.id) openSeller(mp.who.id);
     else openPerson(mp.who.name, market.sellerFrom);
   }
-  // "@name " into the group chat's box, where the cursor is.
+  // "@name " into the group chat's box (or a private group's), where the cursor is.
   function mpMention(name) {
     const t = $("ch-text");
-    if (!chat.room || !name) return;
+    if (!(chat.room || chat.grp) || !name) return;
     const at = t.selectionStart ?? t.value.length, before = t.value.slice(0, at), after = t.value.slice(t.selectionEnd ?? at);
     const put = `${before && !/\s$/.test(before) ? " " : ""}@${name} `;
     t.value = before + put + after.replace(/^ /, "");
@@ -21898,21 +21901,27 @@
   // server says whom) marked, and opening their profile.
   // OrienBot wears Orien's sunrise, as the network's own posts do.
   var BOT_FACE = '<span class="avatar rm-icon bot-face"><span class="mark"></span></span>';
-  function roomRich(text, mentions) {
+  // `you` (a private group's own message, so not the room): the viewer's id
+  // there; each pill opens the card as the group's faces do, and an @ inside
+  // a link stays the link's.
+  function roomRich(text, mentions, you) {
     const known = new Map((mentions || []).map((p) => [String(p.name).toLowerCase(), p]));
     if (!known.size) return cmLinked(text);
+    const inGrp = you !== undefined;
+    const links = inGrp ? [...text.matchAll(/https?:\/\/[^\s<>"']+/g)].map((u) => [u.index, u.index + u[0].length]) : [];
     let out = "", at = 0;
     for (const hit of text.matchAll(/(^|[^A-Za-z0-9_@])@([A-Za-z0-9_]{3,20})(?![A-Za-z0-9_])/g)) {
       const p = known.get(hit[2].toLowerCase());
       if (!p) continue;
       const start = hit.index + hit[1].length;
-      const me = !!(room.you && p.id === room.you.id);
+      if (links.some(([s, e]) => start >= s && start < e)) continue;
+      const me = inGrp ? you != null && String(p.id) === String(you) : !!(room.you && p.id === room.you.id);
       // A small pill: their face and name, as they're called now.
       const bot = p.bot || String(p.name).toLowerCase() === "orienbot";
       const inner = `${p.pet ? petFace(p.pet, 20, p.name) : bot ? BOT_FACE : mkAvatar(p.name, p.picture, undefined, 20)}<span data-no-i18n>${esc(p.name)}</span>`;
       out += cmLinked(text.slice(at, start)) + (bot || p.pet
         ? `<span class="rm-pill${me ? " me" : ""}">${inner}</span>`
-        : `<button class="rm-pill${me ? " me" : ""}" data-rm-who="${p.id}" title="@${esc(p.name)}">${inner}</button>`);
+        : `<button class="rm-pill${me ? " me" : ""}" ${inGrp ? "data-g-who" : "data-rm-who"}="${esc(String(p.id))}" title="@${esc(p.name)}">${inner}</button>`);
       at = start + 1 + hit[2].length;
     }
     return out + cmLinked(text.slice(at));
@@ -22934,6 +22943,7 @@
   // Out of a group, whatever opens next.
   function grpLeaveMode() {
     chat.grp = null; grp.data = null; grp.older = [];
+    mentionClose();
     $("chat").classList.remove("grp");
     for (const x of ["gp-members", "gp-leave", "gp-panel"]) $(x).hidden = true;
     for (const x of ["ch-report", "ch-block", "ch-delete"]) $(x).hidden = false;
@@ -22979,6 +22989,20 @@
     finally { grp.loadingOlder = false; }
   }
   $("ch-log").addEventListener("scroll", () => { if (chat.grp && !chatQuery() && $("ch-log").scrollTop < 300) grpOlder(); }, { passive: true });
+  // Whom a group message named: the Market says (`mentions`); a Market that
+  // doesn't yet, the members written as @Name, by the same rule it uses.
+  function grpMentions(m) {
+    if (Array.isArray(m.mentions)) return m.mentions;
+    const members = (grp.data && grp.data.members) || [];
+    if (!m.body || !members.length || m.body.indexOf("@") < 0) return [];
+    const by = new Map(members.filter((p) => p && p.name).map((p) => [String(p.name).toLowerCase(), p]));
+    const out = new Map();
+    for (const hit of m.body.matchAll(/(^|[^A-Za-z0-9_@])@([A-Za-z0-9_]{3,20})(?![A-Za-z0-9_])/g)) {
+      const p = by.get(hit[2].toLowerCase());
+      if (p) out.set(String(p.id), p);
+    }
+    return [...out.values()];
+  }
   function grpMsg(m, prev) {
     const a = m.author || {};
     const look = lookFor(a);
@@ -22991,11 +23015,14 @@
     const armed = grp.armed === m.id;
     const big = m.kind === "text" && bigEmoji(m.body);
     const edited = m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : "";
+    const you = grp.data ? grp.data.me : null;
+    const names = !gone && m.kind === "text" ? grpMentions(m) : [];
+    const named = you != null && names.some((p) => String(p.id) === String(you));
     const body = gone ? `<div class="rm-body gone">${esc(say("This message was deleted"))}</div>`
-      : m.kind === "text" ? `<div class="rm-body${big ? ` big e${big}` : ""}${big ? "" : ` ${skin.class}`}" style="${big ? "" : skin.style}">${big || !skin.rain ? "" : lookRain()}${cmLinked(m.body)}${edited}</div>${cmYouTube(m.body)}${crewSlot(crewInviteIn(m.body))}`
+      : m.kind === "text" ? `<div class="rm-body${big ? ` big e${big}` : ""}${big ? "" : ` ${skin.class}`}" style="${big ? "" : skin.style}">${big || !skin.rain ? "" : lookRain()}${roomRich(m.body || "", names, you)}${edited}</div>${cmYouTube(m.body)}${crewSlot(crewInviteIn(m.body))}`
       : m.kind === "photo" ? cmMedia({ pictures: m.pictures || [] })
       : m.kind === "gif" && m.gif && fromKlipy(m.gif.url) ? cmMedia({ gif: m.gif }) : `<div class="rm-body">${esc(m.body || "")}</div>`;
-    return `<div class="rm-msg${cont ? " cont" : ""}${q ? " quoted" : ""}" data-g="${m.id}">
+    return `<div class="rm-msg${cont ? " cont" : ""}${q ? " quoted" : ""}${named ? " named" : ""}" data-g="${m.id}">
       ${q ? `<button class="rm-quote" data-g-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc(q.body || "")}</span></button>` : ""}
       ${cont ? `<span class="rm-at">${esc(at)}</span>` : `<button class="rm-face" data-g-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture, look, 40)}</button>`}
       <div class="rm-main">
@@ -23016,7 +23043,7 @@
     if (!chat.grp || !a) return;
     const query = chatQuery();
     const msgs = chatResults(grpMsgs(), query, grp.olderMore);
-    const key = JSON.stringify([query, msgs.map((m) => [m.id, m.kind, m.body, m.edited, m.reactions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look]), grp.typing.map((p) => p.name), grp.armed, a.group.admin, grp.olderMore]);
+    const key = JSON.stringify([query, msgs.map((m) => [m.id, m.kind, m.body, m.edited, m.reactions, m.mentions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look]), grp.typing.map((p) => p.name), grp.armed, a.group.admin, grp.olderMore, a.me, (a.members || []).map((p) => p && [p.id, p.name, p.picture])]);
     if (key === grp.key && !toBottom) return;
     grp.key = key;
     const log = $("ch-log");
@@ -23048,7 +23075,8 @@
     const group = chat.grp, base = `/groups/${group}/messages`;
     if (t.dataset.gWho) {
       const p = ((grp.data && grp.data.members) || []).find((x) => String(x.id) === t.dataset.gWho)
-        || ((grpMsgs().find((m) => m.author && String(m.author.id) === t.dataset.gWho) || {}).author);
+        || ((grpMsgs().find((m) => m.author && String(m.author.id) === t.dataset.gWho) || {}).author)
+        || grpMsgs().flatMap((m) => m.mentions || []).find((x) => x && String(x.id) === t.dataset.gWho);
       if (p) miniOpen({ id: p.id, name: p.name, picture: p.picture }, t);
       return;
     }
@@ -23102,7 +23130,7 @@
       // first; an answer goes with the first of them.
       let reply = chat.reply ? chat.reply.id : null;
       const answering = (msg) => { if (reply) { msg.reply_to = reply; reply = null; } return msg; };
-      if (body) { await post(answering({ body })); clearSent(body); if (!$("ch-text").value) drafts.delete(`g${id}`); }
+      if (body) { await post(answering({ body })); mentionClose(); clearSent(body); if (!$("ch-text").value) drafts.delete(`g${id}`); }
       if (gif) { await post(answering({ gif: { id: gif.id, url: gif.url, preview: gif.preview, width: gif.width, height: gif.height } })); chat.gif = null; dmAttachPaint(); }
       if (photos.length) {
         const names = [];
@@ -23317,7 +23345,25 @@
     box.innerHTML = mention.list.map((p, i) => `<button type="button" role="option" class="${i === mention.on ? "on" : ""}" data-mention="${i}">${p.pet ? petFace(p.pet, 26, p.name) : p.bot ? BOT_FACE : mkAvatar(p.name, p.picture)}<b data-no-i18n>${esc(p.name)}</b>${p.pet ? "<small>Orien</small>" : p.bot ? '<small>Ask about Orien</small>' : ""}</button>`).join("");
     box.hidden = false;
   }
+  // A private group (a crew's too): its own members, from what's on screen,
+  // those whose names start with the words first; not you, no OrienBot.
+  function mentionGroup() {
+    const here = grp.data ? mentionAt() : null;
+    clearTimeout(mention.timer); mention.ask++;
+    if (!here) { mentionClose(); return; }
+    const me = String(grp.data.me), q = here.q.toLowerCase(), starts = [], has = [];
+    for (const p of grp.data.members || []) {
+      if (!p || !p.name || String(p.id) === me) continue;
+      const n = String(p.name).toLowerCase();
+      if (n.startsWith(q)) starts.push(p); else if (n.includes(q)) has.push(p);
+    }
+    mention.start = here.start;
+    mention.list = starts.concat(has).slice(0, 50).map((p) => ({ id: p.id, name: p.name, picture: p.picture }));
+    mention.on = 0; mention.open = mention.list.length > 0;
+    mentionPaint();
+  }
   function mentionLook() {
+    if (chat.grp && !chat.room) { mentionGroup(); return; }
     const here = chat.room && room.you && room.you.verified ? mentionAt() : null;
     if (!here) { mentionClose(); return; }
     mention.start = here.start;

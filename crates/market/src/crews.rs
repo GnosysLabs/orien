@@ -1186,7 +1186,7 @@ impl Store {
             crew["faces"] = json!(self.crew_faces(crew["id"].as_i64().unwrap_or(0))?);
             crews.push(crew);
         }
-        let top: Vec<Value> = board.iter().filter(|c| c["hours"].as_i64().unwrap_or(0) > 0).take(5).cloned().collect();
+        let top: Vec<Value> = board.iter().take(5).cloned().collect();
         crews.sort_by_key(|c| c["full"].as_bool().unwrap_or(false));
         crews.truncate(LIST);
         let count = board.len();
@@ -2008,6 +2008,18 @@ mod tests {
         assert_eq!(board[0]["rank"], 1);
         assert!(board[0]["slug"].is_null());
         assert!(board[0]["name"].is_string());
+    }
+
+    #[test]
+    fn community_top_crews_include_ones_with_no_hours_yet() {
+        let store = Store::in_memory().unwrap();
+        let _ = crew_of_three(&store);
+        let joe = person(&store, "Joe", 9);
+        store.crew_start(joe, "Quiet Ones", "", "leaf", false, NOW).unwrap();
+        let list = store.crew_list("", NOW).unwrap();
+        let top = list["top"].as_array().unwrap();
+        assert_eq!(top.len(), 2, "every crew ranks, hours or not");
+        assert!(top[1]["slug"].is_null(), "private ones without their address");
     }
 
     #[test]

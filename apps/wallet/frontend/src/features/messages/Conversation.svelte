@@ -20,7 +20,7 @@
   import Modal from '../../components/Modal.svelte';
   import { phone } from '../../platform.ts';
   import { display } from '../../preferences.svelte.ts';
-  import { problem, resetEdit, type Panel } from './model.ts';
+  import { mentionsOf, problem, resetEdit, type Panel } from './model.ts';
   import { matchesMessage, messageText, wheelWin, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type Thread, type ThreadRow } from '../../services/messages.ts';
   import Avatar from './Avatar.svelte';
   import { bubbleOf, named } from '../looks/looks.ts';
@@ -51,6 +51,8 @@
   const { t, tr, format, settings } = display();
   const room = $derived(active.chat.kind === 'room');
   const group = $derived(active.chat.kind === 'group');
+  // Whom @ can name in a group, and whom its messages name when they don't say.
+  const members = $derived(group ? page.members : undefined);
   // Direct chat messages name only their sender's id: the other side's face comes from the chat itself.
   const peer = $derived<Person | undefined>(active.peer ? { id: active.peer, name: active.name, picture: active.picture } : undefined);
   let headingWidth = $state(0);
@@ -431,15 +433,16 @@
         {@const same = !entry.newDay && prior && prior.kind !== 'system' && author(prior) === author(message) && message.created - prior.created < 180}
         {@const hasByline = room || group}
         {@const person = own ? message.author ?? page.you ?? you : message.author ?? peer}
-        {@const media = message.kind !== 'deleted' && (!!message.pictures?.length || !!message.gif || (crewCards && !!crewInviteIn(message.body)))}
-        {@const privateMedia = media && !room && !group}
+        {@const invite = message.kind !== 'deleted' && crewCards && !!crewInviteIn(message.body)}
+        {@const media = message.kind !== 'deleted' && (!!message.pictures?.length || !!message.gif || invite)}
+        {@const privateMedia = media && !room && !group && !invite}
         {@const showTools = viewer && (allowed || (room && !own)) && !['deleted', 'paid', 'request'].includes(message.kind ?? '')}
         {@const bare = big > 0 || (!!message.envelope && message.kind !== 'deleted')}
         {@const skin = !bare && !media && message.kind !== 'deleted' ? bubbleOf(lookOf(message)) : undefined}
         {#if message.kind === 'system'}
           <p class="system" data-id={message.id}>{messageText(message, t)}</p>
         {:else}
-          <article data-id={message.id} class:own class:same class:tapped={tapped === message.id} class:direct={!!showTools && !room && !group} class:named={message.mentions?.some(person => person.id === viewer)}>
+          <article data-id={message.id} class:own class:same class:tapped={tapped === message.id} class:direct={!!showTools && !room && !group} class:named={mentionsOf(message, members)?.some(person => person.id === viewer)}>
             <!-- Every chat, direct ones too, shows both sides' faces the same way, once per run of
                  messages, so whatever is drawn on people (pictures, frames) shows on you as well. -->
             <div class="face">{#if !same && person}
@@ -476,7 +479,7 @@
                       <span dir="auto">{quoteText(quote)}</span>
                     </button>
                   {/snippet}
-                  <Content {message} {picture} {open} youtube={client.youtube} quote={message.reply_to ? replyQuote : undefined}
+                  <Content {message} {members} {picture} {open} youtube={client.youtube} quote={message.reply_to ? replyQuote : undefined}
                     translation={translated(message.id)} bind:original={originals[message.id]}/>
                   {#if !hasByline}
                     {@render timestamp(message)}
@@ -511,7 +514,7 @@
     {#if thinking}<small class="typing">OrienBot is thinking…</small>
     {:else if typing && allowed}<small class="typing">{typing} {typing.includes(', ') ? 'are' : 'is'} typing…</small>{/if}
     {#if allowed && viewer}
-      <Composer bind:this={composer} {active} bind:draft {viewer} {client} {picture} {act} {open} due={due && room}
+      <Composer bind:this={composer} {active} bind:draft {viewer} {client} {picture} {act} {open} {members} due={due && room}
         replyText={draft.reply && quoteText(draft.reply)}
         replyAuthor={draft.reply && authors.get(draft.reply.author)}
         send={() => { if (!draft.edit) { closeSearch(); bottom(); } send(); }}/>
@@ -584,6 +587,7 @@
   .bubble.bare time { display: block; margin: 2px 0 0; }
   .own .bubble.bare { text-align: right; }
   .content.media { width: 420px; max-width: 100%; }
+  /* Photos and GIFs are narrower in direct chats. A crew invite card isn't: it's as wide as in the group chat. */
   .content.privateMedia { width: min(300px, 74%); }
   .content.privateGif { width: min(240px, 70%); }
   .media .bubble { width: 100%; padding: 0; background: none; }
@@ -591,7 +595,7 @@
   .media .bubble time { display: block; margin: 2px 0 0; font-size: 11px; color: var(--dim); }
   .own .media time { text-align: right; }
   /* A tall picture narrows to its own shape; yours stays against your side. */
-  .own .media .bubble :global(.media) { margin-left: auto; }
+  .own .media .bubble :global(.media), .own .media .bubble :global(.invite) { margin-left: auto; }
   .media .bubble :global(.caption) { width: fit-content; max-width: 100%; background: var(--surface); border-radius: 5px 15px 15px; padding: 10px 13px; }
   .own .media .bubble :global(.caption) { margin-left: auto; border-radius: 15px 5px 15px 15px; background: var(--selected); position: relative; isolation: isolate; text-align: left; }
   .own .media .bubble :global(.caption)::before { content: ''; background: var(--accent); opacity: .14; border-radius: inherit; position: absolute; inset: 0; z-index: -1; }

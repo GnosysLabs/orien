@@ -153,8 +153,8 @@
 {#snippet corner()}<div class="bar"><button class="icon" disabled={busy} aria-label={t('Close')} onclick={close}><X size={16}/></button></div>{/snippet}
 <Modal title={heading} subtitle={detail} {close} {busy} bare={envelope} size={envelope || panel.kind === 'wheel' ? 'xl' : 'md'} label={t(envelope ? 'Red envelope' : 'Messages')} header={envelope ? corner : undefined} bind:frame={frame}>
   <div class="content" class:envelope>
-    {#if busy}<small role="status">{t('Loading…')}</small>{/if}
-    {#if issue}<p class="alert" role="alert">{issue}</p>{/if}
+    {#if busy && !envelope}<small role="status">{t('Loading…')}</small>{/if}
+    {#if issue && !envelope}<p class="alert" role="alert">{issue}</p>{/if}
     {#if reported}
       <p role="status">Report sent. Thanks for letting us know.</p>
     {:else if reporting || panel.kind === 'report'}
@@ -204,7 +204,7 @@
       {#if profile}
         {#if !bot && !pet}<small>{profile.wallets?.length ? t('Linked wallet') + ' · ' : ''}{profile.swaps_done ?? 0} swaps</small>{/if}
         {#if viewer && viewer !== p.id}
-          {#if room && page?.you?.verified && !page.you.banned && draft && !draft.edit && !draft.sending}
+          {#if (active?.chat.kind === 'group' || (room && page?.you?.verified && !page.you.banned)) && draft && !draft.edit && !draft.sending}
             <button class="action" onclick={() => {
               draft!.body += (draft!.body && !/\s$/.test(draft!.body) ? ' ' : '') + '@' + p.name + ' ';
               close();
@@ -248,7 +248,7 @@
         void tick().then(focus);
       }}/>
     {:else if active && page && ['gift','envelope','wheel'].includes(panel.kind)}
-      <Rewards {names} {panel} {act} {active} {owner} {client} {viewer} {run} {busy} {close} {changed}/>
+      <Rewards {names} {panel} {act} {active} {owner} {client} {viewer} {run} {busy} {close} {changed} issue={envelope ? issue : ''}/>
     {/if}
   </div>
 </Modal>
@@ -269,7 +269,7 @@
   }
   @keyframes reveal { from { opacity: 0; } }
   .content { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
-  .content.envelope { padding: 34px 32px 30px; gap: 11px; }
+  .content.envelope { display: block; padding: 0; }
   .bar { position: absolute; top: 10px; right: 12px; z-index: 1; }
   .thumbnail { height: 58px; width: 58px; border-radius: 10px; overflow: hidden; }
   .content :global(.line), .content :global(.person) { display: flex; align-items: center; gap: 8px; }

@@ -25,7 +25,9 @@
   const rays = $derived(f.rays);
   let top = $state<CrewBoardRow[]>([]);
   onMount(() => {
-    if (crews) f.client.request(f.you?.id ?? null, { kind: 'crews', term: '' }).then(list => top = list.top.slice(0, 5)).catch(() => {});
+    // The board ranks every crew, those with no hours yet included; `top`
+    // from older Markets leaves those out.
+    if (crews) f.client.request(f.you?.id ?? null, { kind: 'crews', term: '' }).then(list => top = (list.board ?? list.top).slice(0, 5)).catch(() => {});
   });
 </script>
 

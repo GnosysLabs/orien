@@ -104,6 +104,27 @@ export async function deliver(client: Messenger, viewer: number, target: Chat, d
   } else if (room || draft.gif) await post(room ? body : '');
 }
 
+/** Whom a message names. A group message from before the Market sent `mentions`
+ *  has none: it names the `members` it writes as @Name, read as the Market reads
+ *  them (an @ at the start or after anything but a letter, number, underscore or
+ *  @, then 3 to 20 of those). Without `members`, only what the message says. */
+export function mentionsOf(message: Pick<Message, 'body' | 'mentions'>, members?: Person[]) {
+  if (message.mentions || !members) return message.mentions;
+  const names = new Set<string>();
+  for (const [, name] of (message.body ?? '').matchAll(/(?:^|[^A-Za-z0-9_@])@([A-Za-z0-9_]+)/g))
+    if (name!.length >= 3 && name!.length <= 20) names.add(name!.toLowerCase());
+  return members.filter(person => names.has(person.name.toLowerCase()));
+}
+
+/** The members to offer after @term in a group: names that start with it, then
+ *  names that hold it, everyone else in the group when nothing is typed yet. */
+export function mentionChoices(members: Person[], term: string, viewer: number) {
+  const find = term.toLowerCase();
+  const others = members.filter(person => person.id !== viewer);
+  const first = others.filter(person => person.name.toLowerCase().startsWith(find));
+  return [...first, ...others.filter(person => !first.includes(person) && person.name.toLowerCase().includes(find))];
+}
+
 export function toUnits(value: string) {
   const parts = /^(\d{1,10})(?:\.(\d{1,9}))?$/.exec(value.trim());
   if (!parts) return;

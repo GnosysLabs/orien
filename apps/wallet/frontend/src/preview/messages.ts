@@ -159,7 +159,9 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   const crewLast = message(people[1]!, 20, 'Two more hours and we hit round the clock 🌙');
   const crewChat = { id: 3, name: 'Night Shift', count: 9, last: crewLast, updated: crewLast.created, unread: false, crew: { emblem: 'moon', colour: 'violet' } };
   inbox.groups.push(crewChat);
-  threads.set('group:3', { group: { ...crewChat, admin: false, max: 50 }, members: [me, ...people.slice(0, 3)].map(({ look: _, ...member }) => member), me: me.id, messages: [crewLast] });
+  // Sent before the Market named a group message's mentions: the wallet finds them among the members.
+  const shift = message(people[0]!, 26, '@rowan can you keep the Mac mini on tonight? @river is out');
+  threads.set('group:3', { group: { ...crewChat, admin: false, max: 50 }, members: [me, ...people.slice(0, 3)].map(({ look: _, ...member }) => member), me: me.id, messages: [shift, crewLast] });
 
   function get(chat: Chat) {
     const data = threads.get(chatKey(chat));
@@ -439,7 +441,8 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
         sent.pictures = pictures.map(name => ({ name, width: 320, height: 240 }));
         if (chat.kind !== 'room') sent.kind = 'photo';
       }
-      sent.mentions = mentionable.filter(person => body.includes('@' + person.name));
+      // A group names only its own members.
+      sent.mentions = (data.members ?? mentionable).filter(person => body.includes('@' + person.name));
       const quote = data.messages.find(m => m.id === replyTo);
       const writer = quote && (quote.author ?? [me, ...people].find(p => p.id === quote.sender));
       if (quote) sent.reply_to = { id: quote.id, body: quote.body, author_name: writer?.name ?? '' };
