@@ -21,10 +21,25 @@ export interface Envelope {
   id: number; sender: Person; orn: string; shares: number; left: number; state: string; expires: number;
   mine?: string | null; yours: boolean; claims: (Person & { orn: string; luckiest: boolean })[];
 }
+/** One of today's spins. A Rays spin has `rays` (status "added"); only on the
+ *  day the wheel switched to Rays can an earlier ORN spin (`orn`, paying/paid)
+ *  be among them, and its slot is on the old ORN wheel. */
+export interface WheelSpin { slot: number; rays?: number | null; orn?: string | null; wallet: string; status: string }
+/** The lucky wheel as `me/wheel?unit=rays` answers: it pays Rays, added to the account at once. */
 export interface Wheel {
-  prizes: { orn: string; chance: number }[]; spins: { slot: number; orn: string; wallet: string; status: string }[];
-  hours: number; tiers: { hours: number; spins: number }[]; spins_left: number; can_spin: boolean;
-  reason?: string; next: number; remaining: string;
+  unit?: 'rays'; active?: boolean; signed_in?: boolean;
+  prizes: { rays: number; chance: number }[]; spins: WheelSpin[]; today?: WheelSpin | null;
+  hours: number; hours_required?: number; wallet?: string | null;
+  tiers: { hours: number; spins: number }[]; spins_earned?: number; spins_left: number; can_spin: boolean;
+  reason?: string | null; next: number;
+}
+/** A win line in the group chat, ORN from the old wheel (chat history) or Rays.
+ *  The last slot (5) is the jackpot; the oldest ORN lines name it only by turn. */
+export type WheelWin = { unit: 'orn' | 'rays'; amount: number; jackpot: boolean };
+export function wheelWin(message: Message): WheelWin | undefined {
+  const rays = message.wheel_rays, orn = message.wheel;
+  if (rays) return { unit: 'rays', amount: Number(rays.rays) || 0, jackpot: (rays.slot ?? rays.turn) === 5 };
+  if (orn) return { unit: 'orn', amount: Number(orn.orn) || 0, jackpot: (orn.slot ?? orn.turn) === 5 };
 }
 export interface SharedPost {
   id: number; body?: string; author?: Person | null; gone?: boolean; kind?: string;
@@ -47,7 +62,10 @@ export interface Message {
   envelope?: Envelope | null;
   link?: { url: string; title?: string; description?: string; site?: string; image?: Photo };
   mentions?: Person[];
+  /** An ORN win on the old lucky wheel (chat history). */
   wheel?: { orn: string; turn: number; slot?: number } | null;
+  /** A Rays win on the lucky wheel. */
+  wheel_rays?: { rays: number; slot: number; turn: number } | null;
   rays?: { people: number; orn: string; rays?: number; top?: Person[] } | null;
   earned?: number;
   /** A crew's weekly goal met, as OrienBot posts it in the group chat. */

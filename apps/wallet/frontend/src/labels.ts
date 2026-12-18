@@ -179,6 +179,17 @@ export const labels = [
   'Linked wallet', 'Link one of your wallets to chat, reply or react.',
   'Link one of your wallets to your Orien Network profile to post, reply and react.',
   'Sign in', 'Link a wallet', 'Red envelope', 'Lucky wheel',
+  // The lucky wheel (it pays Rays; old ORN wins stay in chat history) and its wins in the group chat.
+  'JACKPOT', 'Good luck!', 'You won {0}.', 'You have 1 more spin today.', 'You have {0} more spins today.',
+  'Added to your Rays. Spend them in the Rays shop.', 'More spins in {0}.',
+  'It’s in your wallet {0}.', 'It’s on its way to your wallet {0}.',
+  'Every spin wins, and the group chat sees what you won.', 'Mine more, spin more', '{0} of {1} hours mined',
+  'Spin {0}, unlocks at {1} hours', 'Spin {0}, spun', 'Spin {0}, ready', "You've unlocked all {0} spins today.",
+  'Mine 1 more hour to unlock your first spin.', 'Mine {0} more hours to unlock your first spin.',
+  'Mine 1 more hour to unlock spin {0}.', 'Mine {0} more hours to unlock spin {1}.',
+  'Spin', 'Spinning…', 'Spin again', 'Spin ({0} left)', 'Prizes {0} to {1} Rays, added to your Rays at once.', 'Resets {0}',
+  '{0} in {1} spins', '1 win', '{0} spins · {1}', '{0} wins · {1}', '{0} spins by {1} people · {2}', '+{0} more',
+  '{0} won {1} at {2}', '{0} won {1} in {2} spins: {3}', 'Spin yours', 'JACKPOT! Won {0}', 'Won {0}', 'on the lucky wheel. Spin yours',
   "Payout allowance",
   "{0} of {1} opened",
   "Payment sent. Retry posting the envelope to chat.",
@@ -934,6 +945,15 @@ export const labels = [
   'Paid when the week ends',
   '{0} validators',
   '1 validator',
+  // Spotlight: a post kept on top of People for Rays, and the Market's refusals.
+  'Spotlight · {0} min left', 'Spotlight · {0} h left', 'Spotlight · {0} h {1} min left', 'Spotlight this post',
+  'It stays on top of People for everyone. 3 at a time across Orien.', '{0} h', 'Price', 'Free for you', 'Your settled Rays',
+  '{0} of {1} spots open', 'All {0} spots are taken. One opens in {1} min.',
+  'Your post is in the spotlight for {0} more min.', 'Your post is in the spotlight for {0} h {1} min more.',
+  'Your post is in the spotlight for {0} more hours.', 'Spotlight for {0} Rays', 'Spotlight for free', 'You need {0} more Rays',
+  'Your post is in the spotlight.', 'Spotlight · {0} h', 'Spotlight isn’t open on Orien Network yet. Try again later.',
+  'Only your own posts can be in the spotlight.', "That post isn't up any more.", "Replies and reposts can't be in the spotlight.",
+  'You already have a post in the spotlight.', 'All 3 spotlights are taken right now.', 'Pick 1 to 3 hours.',
 ] as const;
 
 // Product and theme names retain their spelling across languages.

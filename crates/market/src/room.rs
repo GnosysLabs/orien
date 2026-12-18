@@ -1013,6 +1013,7 @@ impl Store {
             if is_moderator {
                 who["moderator"] = json!(true);
             }
+            let wheel = self.room_wheel(id)?;
             messages.push(json!({
                 "id": id,
                 "author": who,
@@ -1026,7 +1027,9 @@ impl Store {
                 "created": created,
                 "mine": author == viewer,
                 "envelope": self.room_envelope(id, viewer)?,
-                "wheel": self.room_wheel(id)?,
+                "wheel": wheel.as_ref().filter(|(key, _)| *key == "wheel").map(|(_, win)| win),
+                // A Rays win; apps from before only read `wheel` and show the words.
+                "wheel_rays": wheel.as_ref().filter(|(key, _)| *key == "wheel_rays").map(|(_, win)| win),
                 "rays": self.room_rays(id)?,
                 // A crew's recruiting win, drawn as a card.
                 "crew": self.room_crew(id)?,

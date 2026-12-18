@@ -1,5 +1,5 @@
 import { cursor, type CommunityClient, type CommunityRequest, type Face, type Notice, type Person,
-  type Look, type Post, type Results, type Shop, type ShopOrder, type Slot, type Social } from '../services/community.ts';
+  type Look, type Post, type Results, type Shop, type ShopOrder, type Slot, type Social, type SpotlightStatus } from '../services/community.ts';
 import { RAYS_WALLET } from '../features/community/shopPay.ts';
 import { items as catalog } from '../features/looks/looks.ts';
 import { ogLink, ogPicture } from './og.ts';
@@ -124,6 +124,25 @@ export function sampleCommunity(
     {id:84, kind:'validator',data:{seats:16}},
   ].map(p => ({...p,body:'',created:now-(91-p.id)*1500}));
 
+  // Spotlight: two posts on top of People now (mira's and lena's), and one
+  // of rowan's from yesterday in the Rays history.
+  const spotlit = [
+    { post: 93, account: 8, starts: now - 1200, ends: now + 6000 },
+    { post: 100, account: 2, starts: now - 4080, ends: now + 3120 },
+  ];
+  const spotlights = [{ id: 1, post: 98, hours: 1, rays: 100, at: now - 26 * 3600 }];
+  const clock = () => Math.floor(Date.now() / 1000);
+  const lit = () => spotlit.filter(s => s.ends > clock()).sort((a, b) => b.starts - a.starts);
+  function spotlightStatus(): SpotlightStatus {
+    const on = lit();
+    const mine = on.find(s => s.account === me.id);
+    return {
+      price: 100, hours: [1, 2, 3], max: 3, live: on.length,
+      next_free: on.length >= 3 ? Math.min(...on.map(s => s.ends)) : null,
+      mine: mine ? { post: mine.post, ends: mine.ends } : null, balance: ready, free: false,
+      eligible: mode === 'verified', reason: mode === 'verified' ? null : 'verify a wallet to earn Rays',
+    };
+  }
   function shown(p: Face) { return !all.some(a => a.name === p.name && blocked.has(a.id)); }
   function social(id: number): Social {
     return {
@@ -151,7 +170,10 @@ export function sampleCommunity(
           (!r.about || [p.author?.name,p.subject?.name,p.data?.miner?.name].includes(r.about)) &&
           (!r.tag || p.body.toLowerCase().includes('#'+r.tag)) &&
           (r.only !== 'following' || p.mine || following.has(p.author?.id ?? 0)));
-        return {posts:rows.slice(0,4), more:rows.length>4, max:500};
+        // As the Market does: People's first page also brings the spotlight.
+        const top = r.only === 'people' && !r.before && !r.tag && !r.about
+          ? {spotlight:lit().map(s => ({...find(s.post), spotlight:{starts:s.starts, ends:s.ends}}))} : {};
+        return {posts:rows.slice(0,4), more:rows.length>4, max:500, ...top};
       }
       case 'thread': return {post:find(r.id),replies:replies.filter(p => p.parent === r.id && shown(p.author!))};
       case 'tags': return {tags};
@@ -226,6 +248,23 @@ export function sampleCommunity(
         const { looks: _, ...shown } = order;
         return { order: shown, shop: shop() };
       }
+      case 'spotlight': return spotlightStatus();
+      case 'spotlight_buy': {
+        let p: Post;
+        try { p = find(r.post); } catch { throw 'spotlight-gone'; }
+        if (!p.mine || p.author?.id !== me.id) throw 'spotlight-own';
+        if (p.kind !== 'post' || p.parent || p.reposted_by) throw 'spotlight-kind';
+        if (![1, 2, 3].includes(r.hours)) throw 'spotlight-hours';
+        if (lit().some(s => s.account === me.id)) throw 'spotlight-have';
+        if (lit().length >= 3) throw 'spotlight-full';
+        if (mode !== 'verified') throw 'cant-shop';
+        if (ready < 100 * r.hours) throw 'short';
+        ready -= 100 * r.hours;
+        const at = clock();
+        spotlit.push({ post: p.id, account: me.id, starts: at, ends: at + r.hours * 3600 });
+        spotlights.unshift({ id: spotlights.length + 1, post: p.id, hours: r.hours, rays: 100 * r.hours, at });
+        return spotlightStatus();
+      }
       case 'wear':
         if (r.item && !owned.has(r.item)) throw 'refused';
         if (r.slot === 'send') throw 'invalid';
@@ -233,11 +272,12 @@ export function sampleCommunity(
         return shop();
       case 'rays': return {
         active:mode==='verified',eligible:mode==='verified',balance:ready,pending:0,today:earned,daily_cap:30,
-        settles:null,hold_days:0,spendable:ready,shop:bought,
+        settles:null,hold_days:0,spendable:ready,shop:bought,spotlights,
         pets:[{id:2,kind:'food',meals:7,rays:7,at:now-2000},{id:1,kind:'adopt',meals:3,rays:10,at:now-80000}],
         streak:[true,true,true,true,false,false,false],
         payouts:cashed,
         events:[
+          {kind:'wheel',id:9,rays:50,target:3,at:now-60,status:'settled'},
           {kind:'got_reply',from:people[0],id:8,rays:2,target:98,at:now-120,status:'settled'},
           {kind:'chat_reaction',from:people[1],id:7,rays:0.25,target:13,at:now-1500,status:'settled'},
           {kind:'got_reaction',from:people[2],id:6,rays:0.5,target:98,at:now-2700,status:'settled'},

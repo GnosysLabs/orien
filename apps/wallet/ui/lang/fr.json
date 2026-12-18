@@ -2639,6 +2639,46 @@
       "A gagné {0} ORN"
     ],
     [
+      "^You won ([0-9.,]+) Rays\\.$",
+      "Vous avez gagné {0} Rays."
+    ],
+    [
+      "^Prizes ([0-9.,]+) to ([0-9.,]+) Rays, added to your Rays at once\\.$",
+      "Prix de {0} à {1} Rays, ajoutés à vos Rays immédiatement."
+    ],
+    [
+      "^JACKPOT! Won ([0-9.,]+) Rays$",
+      "JACKPOT ! A gagné {0} Rays"
+    ],
+    [
+      "^Won ([0-9.,]+) Rays$",
+      "A gagné {0} Rays"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays at (.+)$",
+      "{0} a gagné {1} Rays à {2}"
+    ],
+    [
+      "^(.+) won ([0-9.,]+) Rays in (\\d+) spins: ([0-9.,+ ]+)$",
+      "{0} a gagné {1} Rays en {2} tours : {3}"
+    ],
+    [
+      "^1 win · ([0-9.,]+) Rays$",
+      "1 gain · {0} Rays"
+    ],
+    [
+      "^(\\d+) wins · ([0-9.,]+) Rays$",
+      "{0} gains · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins · ([0-9.,]+) Rays$",
+      "{0} tours · {1} Rays"
+    ],
+    [
+      "^(\\d+) spins by (\\d+) people · ([0-9.,]+) Rays$",
+      "{0} tours par {1} personnes · {2} Rays"
+    ],
+    [
       "^This Orien Wallet is too old for the network's rules\\. Update to (.+) to keep using it\\. Your wallets stay\\.$",
       "Cet Orien Wallet est trop ancien pour les règles du réseau. Passez à {0} pour continuer à l'utiliser. Vos portefeuilles restent."
     ],
@@ -2852,7 +2892,57 @@
     ],
     [
       "^Sent with (.+)$",
-      "Envoyé avec {0}"
+      "Envoyé avec {0}",
+      "^Spotlight · (\\d+) min left$",
+      "À la une · encore {0} min"
+    ],
+    [
+      "^Spotlight · (\\d+) h (\\d+) min left$",
+      "À la une · encore {0} h {1} min"
+    ],
+    [
+      "^Spotlight · (\\d+) h left$",
+      "À la une · encore {0} h"
+    ],
+    [
+      "^(\\d+) h$",
+      "{0} h"
+    ],
+    [
+      "^It stays on top of People for everyone\\. (\\d+) at a time across Orien\\.$",
+      "Elle reste en haut de Membres pour tout le monde. {0} à la fois sur tout Orien."
+    ],
+    [
+      "^(\\d+) of (\\d+) spots open$",
+      "{0} places libres sur {1}"
+    ],
+    [
+      "^All (\\d+) spots are taken\\. One opens in (\\d+) min\\.$",
+      "Les {0} places sont prises. Une se libère dans {1} min."
+    ],
+    [
+      "^All (\\d+) spotlights are taken right now\\.$",
+      "Les {0} places à la une sont prises pour le moment."
+    ],
+    [
+      "^Your post is in the spotlight for (\\d+) more min\\.$",
+      "Votre publication reste à la une encore {0} min."
+    ],
+    [
+      "^Spotlight for (\\d+) Rays$",
+      "Mettre à la une pour {0} Rays"
+    ],
+    [
+      "^You need ([\\d.,]+) more Rays$",
+      "Il vous manque {0} Rays"
+    ],
+    [
+      "^You need ([\\d.,]+) more settled Rays for this\\.$",
+      "Il vous manque {0} Rays disponibles pour cela."
+    ],
+    [
+      "^You can't shop right now: (.+)\\.$",
+      "Vous ne pouvez pas faire d'achats pour l'instant : {0}."
     ]
   ],
   "_guides": {
@@ -3707,6 +3797,7 @@
   "Spin again": "Tourner encore",
   "Every spin wins, and the group chat sees what you won.": "Chaque tour gagne, et le chat de groupe voit ce que vous avez gagné.",
   "You have 1 more spin today.": "Il vous reste 1 tour aujourd'hui.",
+  "Added to your Rays. Spend them in the Rays shop.": "Ajoutés à vos Rays. Dépensez-les dans la boutique Rays.",
   "Staking": "Staking",
   "Your staking": "Votre staking",
   "Your validator": "Votre validateur",
@@ -3940,5 +4031,20 @@
   "Starfall": "Pluie d’étoiles",
   "Sent with Starfall": "Envoyé avec Pluie d’étoiles",
   "Supernova": "Supernova",
-  "Sent with Supernova": "Envoyé avec Supernova"
+  "Sent with Supernova": "Envoyé avec Supernova",
+  "Spotlight": "À la une",
+  "Spotlight this post": "Mettre cette publication à la une",
+  "Price": "Prix",
+  "Free for you": "Gratuit pour vous",
+  "Spotlight for free": "Mettre à la une gratuitement",
+  "Your post is in the spotlight.": "Votre publication est à la une.",
+  "How long": "Durée",
+  "Only your own posts can be in the spotlight.": "Seules vos propres publications peuvent être mises à la une.",
+  "That post isn't up any more.": "Cette publication n'est plus en ligne.",
+  "Replies and reposts can't be in the spotlight.": "Les réponses et les republications ne peuvent pas être mises à la une.",
+  "You already have a post in the spotlight.": "Vous avez déjà une publication à la une.",
+  "Pick 1 to 3 hours.": "Choisissez entre 1 et 3 heures.",
+  "You can't shop right now: verify a wallet to earn Rays.": "Vous ne pouvez pas faire d'achats pour l'instant : liez un portefeuille pour gagner des Rays.",
+  "You can't shop right now: this account can't earn Rays right now.": "Vous ne pouvez pas faire d'achats pour l'instant : ce compte ne peut pas gagner de Rays en ce moment.",
+  "You can't shop right now: OrienBot doesn't take part.": "Vous ne pouvez pas faire d'achats pour l'instant : OrienBot ne participe pas."
 }

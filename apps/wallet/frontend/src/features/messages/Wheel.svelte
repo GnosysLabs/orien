@@ -3,13 +3,13 @@
   import Mark from '../../components/Mark.svelte';
   import Check from '@lucide/svelte/icons/check';
   import { display } from '../../preferences.svelte.ts';
-  import type { Wheel } from '../../services/messages.ts';
+  import type { Wheel, WheelSpin } from '../../services/messages.ts';
 
   let { wheel, spin, busy, close, finished, names = {} }: {
     names?: Record<string, string>;
     wheel: Wheel; spin: () => Promise<Wheel>; busy: boolean; close: () => void; finished: () => Promise<void>;
   } = $props();
-  const { t, settings } = display();
+  const { t, tr, format, join, settings } = display();
 
   const confetti = ['#f2c94c', '#ffe27a', '#e8404a', '#7fb0ff', '#6fe0a6', '#c79bff', '#fff'];
   // Each slice: a light and a deep shade; the top prize is black and gold.
@@ -35,8 +35,17 @@
 
   const n = $derived(current.prizes.length || 6);
   const step = $derived(360 / n);
+  // Today's spins pay Rays. Only on the day the wheel switched over can an
+  // earlier ORN spin be among them; its slot is on the old wheel, so it is
+  // counted but never used to aim this one.
   const spins = $derived(current.spins);
-  const total = $derived(Math.round(spins.reduce((sum, s) => sum + Number(s.orn || 0), 0) * 100) / 100);
+  const rays = $derived(spins.filter(s => s.rays != null));
+  const total = $derived(rays.reduce((sum, s) => sum + (s.rays ?? 0), 0));
+  // An ORN spin from before the switch was paid to a wallet: shown as "+1 ORN".
+  const orn = $derived(Math.round(spins.reduce((sum, s) => sum + (s.rays == null ? Number(s.orn || 0) : 0), 0) * 100) / 100);
+  const mixed = $derived(rays.length > 0 && rays.length < spins.length);
+  const number = (value: number) => value.toLocaleString(settings.language);
+  const winOf = (s: WheelSpin) => s.rays != null ? format('{0} Rays', s.rays) : format('{0} ORN', Number(s.orn || 0));
   const left = $derived(current.spins_left ?? (current.can_spin ? 1 : 0));
   const hours = $derived(Math.min(24, current.hours || 0));
   const tiers = $derived(current.tiers ?? []);
@@ -44,16 +53,22 @@
   const used = $derived(spins.length);
   const resting = $derived(!spinning && !busy);
   const last = $derived(spins.at(-1));
+  const need = $derived(next ? next.hours - hours : 0);
   const until = $derived.by(() => {
     const all = Math.ceil(Math.max(0, current.next - Date.now() / 1000) / 60), h = Math.floor(all / 60), m = all % 60;
     return h ? h + 'h ' + m + 'm' : m + 'm';
   });
   const wallet = (address: string) => names[address] || (address.length > 20 ? address.slice(0, 8) + '…' + address.slice(-6) : address);
+  // The Market's own English, as a sentence.
+  const sentence = (text: string) => { const said = tr(text); return said.charAt(0).toUpperCase() + said.slice(1) + (/[.!?。！？]$/.test(said) ? '' : '.'); };
+  // A slice's words shrink to fit: "1,000" and longer words for JACKPOT.
+  const amountSize = (text: string) => text.length > 3 ? 15 : text.length > 2 ? 18 : 22;
+  const unitSize = (text: string) => Math.max(5, Math.min(8, 56 / text.length));
   const bulbs = $derived(Array.from({ length: 24 }, (_, i) => point(i * 15, 110)));
 
   // Land where the last spin stopped, with no animation.
   $effect(() => {
-    const slot = untrack(() => last?.slot);
+    const slot = untrack(() => rays.at(-1)?.slot);
     if (slot != null && untrack(() => turn) === 0) aim(slot);
   });
   onDestroy(() => { cancelAnimationFrame(frame); timers.forEach(clearTimeout); });
@@ -131,7 +146,7 @@
       void finished();
     } catch (error) {
       spinning = false;
-      issue = typeof error === 'string' ? error : error instanceof Error ? error.message : 'Something went wrong';
+      issue = typeof error === 'string' ? tr(error) : error instanceof Error ? error.message : t('Something went wrong.');
     }
   }
   const slice = (i: number) => {
@@ -152,10 +167,12 @@
       <g class="disc" class:instant bind:this={disc} style:transform={'rotate(' + turn + 'deg)'}>
         {#each current.prizes as prize, i}
           {@const mid = (i + .5) * step}
+          {@const amount = number(prize.rays)}
+          {@const unit = i === n - 1 ? t('JACKPOT') : 'RAYS'}
           <path class="slice" class:win={won && winning === i} d={slice(i)} fill={'url(#wh-g' + i % colors.length + ')'}/>
           <g transform={'rotate(' + mid + ')'}>
-            <text class="amount" fill={ink[i % ink.length]} x="0" y={f(-r * .68)} text-anchor="middle" dominant-baseline="middle" font-size={prize.orn.length > 2 ? 18 : 22} font-weight="650">{prize.orn}</text>
-            <text class="unit" fill={ink[i % ink.length]} x="0" y={f(-r * .47)} text-anchor="middle" dominant-baseline="middle" font-size="8" letter-spacing="1">{i === n - 1 ? 'JACKPOT' : 'ORN'}</text>
+            <text class="amount" fill={ink[i % ink.length]} x="0" y={f(-r * .68)} text-anchor="middle" dominant-baseline="middle" font-size={amountSize(amount)} font-weight="650">{amount}</text>
+            <text class="unit" fill={ink[i % ink.length]} x="0" y={f(-r * .47)} text-anchor="middle" dominant-baseline="middle" font-size={unitSize(unit)} letter-spacing="1">{unit}</text>
           </g>
         {/each}
       </g>
@@ -171,35 +188,39 @@
 
   {#if last && resting}
     <div class="won">
-      {#if spins.length > 1}
-        +{total} ORN<small>{spins.map(s => s.orn).join(' + ')} · {spins.length} spins</small>
-      {:else}+{last.orn} ORN{/if}
+      {rays.length ? format('+{0} Rays', total) : '+' + format('{0} ORN', orn)}
+      {#if spins.length > 1}<small>{format('{0} in {1} spins', spins.map(s => mixed ? winOf(s) : number(s.rays ?? Number(s.orn || 0))).join(' + '), spins.length)}</small>{/if}
     </div>
   {/if}
 
   <p class="text">
-    {#if spinning || busy}Good luck!
-    {:else if last && current.can_spin}You won {last.orn} ORN. You have {left === 1 ? '1 more spin' : left + ' more spins'} today.
-    {:else if last}{last.status === 'paid' ? 'It’s in your wallet' : 'It’s on its way to your wallet'} <span class="who"><Mark size={13}/>{wallet(last.wallet)}</span>.{#if !next}{' '}More spins in {until}.{/if}
-    {:else if current.can_spin}Every spin wins, and the group chat sees what you won.
-    {:else if current.reason}{current.reason.charAt(0).toUpperCase() + current.reason.slice(1)}.{/if}
+    {#if spinning || busy}{t('Good luck!')}
+    {:else if last && current.can_spin}{join(format('You won {0}.', winOf(last)), left === 1 ? t('You have 1 more spin today.') : format('You have {0} more spins today.', left))}
+    {:else if last && last.rays != null}{join(t('Added to your Rays. Spend them in the Rays shop.'), !next && format('More spins in {0}.', until))}
+    {:else if last}
+      {@const [before, after] = t(last.status === 'paid' ? 'It’s in your wallet {0}.' : 'It’s on its way to your wallet {0}.').split('{0}')}
+      {before}<span class="who"><Mark size={13}/>{wallet(last.wallet)}</span>{join(after, !next && format('More spins in {0}.', until))}
+    {:else if current.can_spin}{t('Every spin wins, and the group chat sees what you won.')}
+    {:else if current.reason}{sentence(current.reason)}{/if}
   </p>
 
   {#if tiers.length}
     <div class="tiers">
-      <div class="head"><b>Mine more, spin more</b><span>{hours} of 24 hours mined</span></div>
+      <div class="head"><b>{t('Mine more, spin more')}</b><span>{format('{0} of {1} hours mined', hours, 24)}</span></div>
       <div class="track">
         <div class="rail"><div class="fill" style:width={hours / 24 * 100 + '%'}></div></div>
         {#each tiers as tier, i}
           {@const state = i < used ? 'used' : hours >= tier.hours ? 'ready' : 'locked'}
-          <div class={'tok ' + state} style:left={tier.hours / 24 * 100 + '%'} title={'Spin ' + tier.spins + ', ' + (state === 'locked' ? 'unlocks at ' + tier.hours + ' hours' : state === 'used' ? 'spun' : 'ready')}>
-            <span class="coin">{#if state === 'used'}<Check size={13} strokeWidth={3.2}/>{:else}{tier.spins}{/if}</span><i class="tip"></i><small>{tier.hours}h</small>
+          <div class={'tok ' + state} style:left={tier.hours / 24 * 100 + '%'}
+            title={state === 'locked' ? format('Spin {0}, unlocks at {1} hours', tier.spins, tier.hours) : format(state === 'used' ? 'Spin {0}, spun' : 'Spin {0}, ready', tier.spins)}>
+            <span class="coin">{#if state === 'used'}<Check size={13} strokeWidth={3.2}/>{:else}{tier.spins}{/if}</span><i class="tip"></i><small>{format('{0} h', tier.hours)}</small>
           </div>
         {/each}
       </div>
       <div class="foot">
-        {#if !next}You've unlocked all {tiers.at(-1)!.spins} spins today.
-        {:else}Mine {next.hours - hours} more {next.hours - hours === 1 ? 'hour' : 'hours'} to unlock {hours < tiers[0]!.hours ? 'your first spin' : 'spin ' + next.spins}.{/if}
+        {#if !next}{format("You've unlocked all {0} spins today.", tiers.at(-1)!.spins)}
+        {:else if hours < tiers[0]!.hours}{need === 1 ? t('Mine 1 more hour to unlock your first spin.') : format('Mine {0} more hours to unlock your first spin.', need)}
+        {:else}{need === 1 ? format('Mine 1 more hour to unlock spin {0}.', next.spins) : format('Mine {0} more hours to unlock spin {1}.', need, next.spins)}{/if}
       </div>
     </div>
   {/if}
@@ -208,11 +229,13 @@
   <div class="buttons">
     <button class="action" disabled={spinning} onclick={close}>{t('Close')}</button>
     {#if current.can_spin || spinning}
-      <button class="action primary spin" disabled={spinning || busy} onclick={go}>{spinning ? 'Spinning…' : left > 1 ? 'Spin (' + left + ' left)' : spins.length ? 'Spin again' : 'Spin'}</button>
+      <button class="action primary spin" disabled={spinning || busy} onclick={go}>{spinning ? t('Spinning…') : left > 1 ? format('Spin ({0} left)', left) : spins.length ? t('Spin again') : t('Spin')}</button>
     {/if}
   </div>
-  <small class="odds">Prizes {current.prizes[0]?.orn} to {current.prizes.at(-1)?.orn} ORN, paid to your linked wallet. {current.remaining} ORN left today.</small>
-  <small class="odds">Resets {new Date(current.next * 1000).toLocaleString(settings.language)}</small>
+  {#if current.prizes.length}
+    <small class="odds">{format('Prizes {0} to {1} Rays, added to your Rays at once.', current.prizes[0]!.rays, current.prizes.at(-1)!.rays)}</small>
+  {/if}
+  <small class="odds">{format('Resets {0}', new Date(current.next * 1000).toLocaleString(settings.language))}</small>
 </div>
 
 <style>
