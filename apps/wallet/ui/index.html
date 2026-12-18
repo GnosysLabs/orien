@@ -6390,7 +6390,7 @@
       <div class="tabs cm-tabs" role="tablist"><button class="tab on" data-cm-tab="community" role="tab">Feed</button><button class="tab cm-miners-tab" data-cm-tab="miners" role="tab">Explore</button></div>
       <div class="cm-layout">
         <div class="cm-main">
-          <div class="cm-filter chip-row" role="tablist"><button class="ui-chip on" data-only="people">People</button><button class="ui-chip" data-only="following">Following</button><button class="ui-chip" data-only="network">Network</button></div>
+          <div class="cm-filter chip-row" role="tablist"><button class="ui-chip on" data-only="foryou">For you</button><button class="ui-chip" data-only="people">People</button><button class="ui-chip" data-only="following">Following</button><button class="ui-chip" data-only="network">Network</button></div>
           <div class="cm-tagbar" id="cm-tagbar" hidden><b class="pearl-text" id="cm-tag-name" data-no-i18n></b><span class="cm-tag-sub">Posts with this tag</span><button class="cm-tool" id="cm-tag-clear" aria-label="Back to all posts" title="Back to all posts"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
         <div class="cm-compose" id="cm-compose" hidden>
           <span class="face cm-me" id="cm-me"></span>
@@ -17415,12 +17415,15 @@
     }
     document.addEventListener("scroll", (e) => { if (!chatRefreshScroll(e)) hide(); }, true);
   }
-  const cm = { only: "people", open: new Set(), repliesOf: new Map(), posts: [], spot: [], more: false, you: null, reactions: ["⛏️", "🔥", "❤️", "👏", "😂"], max: 500, thread: null, replies: [], picking: 0, answering: new Map(), rdraft: new Map(),
+  const cm = { only: "foryou", at: 0, skip: 0, noForYou: false, open: new Set(), repliesOf: new Map(), posts: [], spot: [], more: false, you: null, reactions: ["⛏️", "🔥", "❤️", "👏", "😂"], max: 500, thread: null, replies: [], picking: 0, answering: new Map(), rdraft: new Map(),
     // Posts and replies in the reader's language, as in the group chat (by
     // language, then post id): made once on the server and kept there for
     // everyone reading in that language.
     tr: {}, trTried: {}, trPending: new Set(), orig: new Set(), trBusy: false };
   const cmCall = (method, path, body) => invoke("market_call", { method, path: "/community" + path, body: body === undefined ? null : body });
+  // For you: People ranked for the reader. A #tag's posts come in order, as
+  // People; so does everything from a Market that doesn't rank yet.
+  const cmOnly = () => cm.only === "foryou" && (cm.tag || cm.noForYou) ? "people" : cm.only;
   const EYEBROWS = { record: "New record", welcome: "Welcome", milestone: "Milestone", streak: "On a streak", top_day: "Top miner of the day", supply: "ORN mined", validator: "New validator" };
   // The network's newer kinds of post: the feed sends them only to apps that ask.
   const CM_KINDS = "swap,supply,validator,repost";
@@ -17614,7 +17617,7 @@
   // ---- Spotlight: your own post pinned to the top of People for an hour
   // or three, for Rays. Three at a time across Orien, one each. The first
   // page of People brings them; each goes by itself when its time is up.
-  const cmSpotOn = () => cm.only === "people" && !cm.tag && !cm.pinned;
+  const cmSpotOn = () => ["people", "foryou"].includes(cmOnly()) && !cm.tag && !cm.pinned;
   const cmSpotNow = (any) => any || cmSpotOn() ? cm.spot.filter((p) => p && !p.hidden && p.spotlight && p.spotlight.ends > Date.now() / 1000) : [];
   // Only People's first page says what's in the spotlight; other lists keep
   // what it said (for the button on your own post).
@@ -17817,17 +17820,41 @@
       $(go).textContent = you ? "Link a wallet" : "Sign in";
     }
   }
+  // One page of the feed. For you is ranked, so it pages by how many posts
+  // are already here, all ranked as at the moment its first page came.
+  function cmFeedQuery(more) {
+    const query = new URLSearchParams(), only = cmOnly();
+    if (only) query.set("only", only);
+    if (cm.tag) query.set("tag", cm.tag);
+    query.set("kinds", CM_KINDS);
+    if (only === "foryou") {
+      query.set("at", String(cm.at));
+      if (more) query.set("skip", String(cm.skip));
+    } else if (more && cm.posts.length) query.set("before", cm.posts[cm.posts.length - 1].feed_id || cm.posts[cm.posts.length - 1].id);
+    return cmCall("GET", "/feed?" + query);
+  }
+  const cmKey = (p) => p.feed_id || p.id;
   async function cmLoad(more) {
     try {
-      const query = new URLSearchParams();
-      if (cm.only) query.set("only", cm.only);
-      if (cm.tag) query.set("tag", cm.tag);
-      query.set("kinds", CM_KINDS);
-      if (more && cm.posts.length) query.set("before", cm.posts[cm.posts.length - 1].feed_id || cm.posts[cm.posts.length - 1].id);
-      if (!more) cmFreshHide();
-      const page = await cmCall("GET", "/feed" + (query.toString() ? `?${query}` : ""));
+      if (!more) { cmFreshHide(); cm.at = Math.floor(Date.now() / 1000); }
+      const ranked = cmOnly() === "foryou";
+      let page;
+      try { page = await cmFeedQuery(more); }
+      catch (e) {
+        // A Market from before For you: People instead, without a word.
+        if (!ranked) throw e;
+        cm.noForYou = true;
+        try { page = await cmFeedQuery(false); } catch { cm.noForYou = false; throw e; }
+        more = false;
+      }
       // "before" above is the last regular post: the spotlight is kept apart.
-      cm.posts = more ? cm.posts.concat(page.posts || []) : page.posts || [];
+      const got = page.posts || [];
+      if (more) {
+        // A ranked list can move a little between pages: each post once.
+        const have = new Set(cm.posts.map(cmKey));
+        cm.posts = cm.posts.concat(got.filter((p) => !have.has(cmKey(p))));
+        cm.skip += got.length;
+      } else { cm.posts = got; cm.skip = got.length; }
       if (!more) cmTakeSpot(page);
       cm.more = !!page.more;
       if (page.reactions) cm.reactions = page.reactions;
@@ -17954,6 +17981,8 @@
   for (const b of document.querySelectorAll("[data-only]")) b.onclick = () => {
     for (const o of document.querySelectorAll("[data-only]")) o.classList.toggle("on", o === b);
     cm.only = b.dataset.only;
+    // Asked for again: the Market may rank by now.
+    if (cm.only === "foryou") cm.noForYou = false;
     feel("selection");
     cmLoad(false);
   };
@@ -19193,14 +19222,16 @@
   function cmFreshHide() { cmFreshPage = null; $("cm-fresh").hidden = true; }
   async function cmFreshLook() {
     if ($("community").hidden || cm.pinned || document.visibilityState !== "visible" || !cm.posts.length) return;
-    const query = new URLSearchParams();
-    if (cm.only) query.set("only", cm.only);
+    const query = new URLSearchParams(), only = cmOnly();
+    if (only) query.set("only", only);
     if (cm.tag) query.set("tag", cm.tag);
     query.set("kinds", CM_KINDS);
+    // For you ranks as of now; the list on screen keeps its order.
+    if (only === "foryou") query.set("at", String(Math.floor(Date.now() / 1000)));
     let page;
     try { page = await cmCall("GET", `/feed?${query}`); } catch { return; }
-    const top = Math.max(...cm.posts.map((p) => p.feed_id || p.id));
-    const fresh = (page.posts || []).filter((p) => (p.feed_id || p.id) > top && !p.hidden && p.kind !== "swap" && !(p.mine && !p.reposted_by));
+    const top = Math.max(...cm.posts.map(cmKey)), here = new Set(cm.posts.map(cmKey));
+    const fresh = (page.posts || []).filter((p) => cmKey(p) > top && !here.has(cmKey(p)) && !p.hidden && p.kind !== "swap" && !(p.mine && !p.reposted_by));
     if (!fresh.length) return;
     cmFreshPage = page;
     const faces = [...new Map(fresh.map((p) => [(p.reposted_by || p.author || {}).name || "Orien", p.reposted_by || p.author])).values()].slice(0, 3);
@@ -19210,7 +19241,9 @@
   $("cm-fresh").onclick = () => {
     const page = cmFreshPage;
     cmFreshHide();
-    if (page) { cm.posts = page.posts || []; cmTakeSpot(page); cm.more = !!page.more; cmPaintFeed(); }
+    // For you: ranked again from now, from the top.
+    if (page && cmOnly() === "foryou") cmLoad(false);
+    else if (page) { cm.posts = page.posts || []; cm.skip = cm.posts.length; cmTakeSpot(page); cm.more = !!page.more; cmPaintFeed(); }
     $("community").scrollTo({ top: 0, behavior: "smooth" });
   };
   setInterval(cmFreshLook, 30000);

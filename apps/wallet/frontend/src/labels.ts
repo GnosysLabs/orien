@@ -212,7 +212,7 @@ export const labels = [
   "Minimum",
   "Paid to your wallet linked to Orien Network, as this one isn't linked.",
   "Sign in to Orien Network to open red envelopes.",
-  'Following', 'Followers', 'Who to follow', 'Trending', 'Top miners', 'Show less', 'Explore', 'About',
+  'For you', 'Following', 'Followers', 'Who to follow', 'Trending', 'Top miners', 'Show less', 'Explore', 'About',
   'Add photos', 'Add a GIF', 'Poll', 'Add a choice', 'Poll length', 'Final results', 'Post', 'Posting',
   'What’s happening?', 'Ask a question', 'Post your reply', 'Repost', 'Undo repost', 'Quote',
   'Share', 'Tip', 'Mention', 'Follow', 'Manage blocks',

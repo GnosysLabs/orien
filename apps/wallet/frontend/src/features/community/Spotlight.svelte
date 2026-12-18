@@ -49,9 +49,9 @@
       await f.call({ kind: 'spotlight_buy', post: post.id, hours });
       f.dialog = undefined;
       f.toast('Your post is in the spotlight.');
-      // People, from the top, so it shows there now.
+      // For you or People, from the top, so it shows there now.
       const { id, query } = f.view;
-      if (!id && !query.about && !query.tag && query.only === 'people') { f.top(); void f.load(); }
+      if (!id && !query.about && !query.tag && (query.only === 'people' || query.only === 'foryou')) { f.top(); void f.load(); }
       else { f.memory.filter = 'people'; f.home(); }
       void f.updateRays();
     } catch (e) {
