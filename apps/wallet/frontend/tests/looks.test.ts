@@ -45,6 +45,13 @@ test('every slot has a tab, art, and items priced the same within a group where 
   for (const item of items.filter(i => i.font)) assert.ok(css.includes(`font-family: ${item.font!.replaceAll('"', "'")}`), item.id);
 });
 
+test('every profile effect in the shop is drawn, and nothing is drawn that the shop does not sell', async () => {
+  const { effects } = await import('../src/features/looks/fx/index.ts');
+  const sold = items.filter(i => i.slot === 'effect').map(i => i.effect!).filter(key => key !== 'data-rain').sort();
+  assert.deepEqual(Object.keys(effects).sort(), sold);
+  for (const [key, fx] of Object.entries(effects)) assert.ok(typeof fx.setup === 'function' && typeof fx.draw === 'function', key);
+});
+
 test('send effects are kept, one shop item for each effect a chat can play', () => {
   assert.deepEqual(sendItems.map(item => item.send), sendEffects);
   for (const item of sendItems) {
