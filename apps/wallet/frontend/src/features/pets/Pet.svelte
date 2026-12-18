@@ -517,6 +517,7 @@
   .packs button + button { border-left: 1px solid var(--divider); }
   .packs button:hover:not(:disabled) { background: var(--surface); }
   .packs b { font-size: 12.5px; font-weight: 600; }
+  .packs b, .packs small { text-wrap: balance; }
   ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--divider); }
   .memory li { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px 8px var(--gutter); border-bottom: 1px solid var(--divider);
     font-size: 12.5px; line-height: 1.45; color: var(--ink); }
