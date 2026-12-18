@@ -502,6 +502,14 @@ impl Validators {
             anyhow::bail!("no validator could list them");
         };
         let members = payments.members();
+        // Until the checkpoints are followed up to the validators' own
+        // epoch (for minutes after a restart), the members known are an
+        // older hour's: saying who is chosen from them would be wrong.
+        if let Some(followed) = payments.followed_epoch()
+            && followed < listed.epoch
+        {
+            anyhow::bail!("still checking the checkpoints: at epoch {followed} of {}", listed.epoch);
+        }
         let total: u128 = members.iter().map(|member| member.stake as u128).sum();
         let agreement = app.explorer().agreement(payments);
         let miners = payments.miners_report(listed.epoch);
