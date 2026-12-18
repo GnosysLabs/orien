@@ -981,7 +981,6 @@ export const labels = [
   'Stickers', 'Sent a sticker', 'Adopt an Orien to send stickers.', 'Get the Orien sticker pack in the Rays shop.', 'Open the Rays shop',
   'Adopt an Orien to use stickers: they’re of your own Orien.', 'Yours for good. Send them from + in any chat.',
   'Your Orien in eight moods, for any chat. Yours for good.', 'Shown on a sample Orien. Their stickers will be of their own Orien.',
-  'Buy · {0} Rays', 'Buy · {0} ORN',
   'Happy', 'Love', 'Haha', 'Sad', 'Grumpy', 'Wow', 'Sleepy', 'Cool',
 ] as const;
 

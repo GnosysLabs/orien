@@ -2168,7 +2168,7 @@
   .rm-muted svg { width: 13px; height: 13px; }
   /* The phone menu lives outside the masked, scrolling message list. */
   body:is(.phone, .ipad) #ch-log .rm-tools { display: none; }
-  body:is(.phone, .ipad) #ch-log :is(.rm-body:not(.gone), .bubble:not(.gone), .dm-big, .cm-media) {
+  body:is(.phone, .ipad) #ch-log :is(.rm-body:not(.gone), .bubble:not(.gone), .dm-big, .cm-media, .v1-sticker) {
     -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   #msg-menu { overflow-y: auto; width: min(232px, 100vw - 24px); }
   #msg-menu.compact { width: min(340px, 100vw - 24px); grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -3932,6 +3932,11 @@
   .env-row time { margin-top: 2px; font-size: 11px; color: var(--faint); }
   /* A GIF in a direct message: on its own, like a red envelope, no bubble. */
   .dm-gif .cm-media { width: min(240px, 70%); margin-top: 0; }
+  /* An Orien sticker (OrienV1.stickerHtml): on its own, as a big emoji is,
+     with no bubble behind it, in direct messages, the group chat and groups. */
+  .dm-line > .dm-sticker { flex: none; }
+  .dm-sticker .v1-sticker { margin-top: 2px; }
+  .rm-sticker { margin-top: 4px; width: fit-content; }
   @keyframes env-wobble { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(-6deg) scale(1.03); } 30% { transform: rotate(5deg) scale(1.03); }
     45% { transform: rotate(-4deg); } 60% { transform: rotate(3deg); } 75% { transform: rotate(-1.5deg); } }
   /* Sending one: the tip card's look. */
@@ -6645,6 +6650,7 @@
       <div class="ch-menu rm-plus-menu" id="rm-plus-menu" role="menu" hidden>
         <button class="menu-row" id="rm-plus-photo" role="menuitem"><span>Photo</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></button>
         <button class="menu-row" id="rm-plus-gif" role="menuitem"><span>GIF</span><b class="rm-plus-gif">GIF</b></button>
+        <button class="menu-row" id="rm-plus-sticker" role="menuitem" hidden><span>Stickers</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 9a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z"/><path d="M15 3v5a1 1 0 0 0 1 1h5"/><path d="M8 13h.01"/><path d="M16 13h.01"/><path d="M10 16s.8 1 2 1c1.3 0 2-1 2-1"/></svg></button>
         <button class="menu-row" id="rm-plus-env" role="menuitem"><span>Red envelope</span><b class="rm-plus-env" data-no-i18n>🧧</b></button>
         <button class="menu-row" id="rm-plus-wheel" role="menuitem"><span>Lucky wheel</span><b class="rm-plus-wheel"><svg class="wh-mini" viewBox="-52 -52 104 104" aria-hidden="true"><circle r="49" fill="#2a1d06"/><circle r="45.5" fill="none" stroke="#f2c94c" stroke-width="7"/><path d="M0 0L0.0 -40.0A40 40 0 0 1 34.64 -20.0Z" fill="#f2c94c"/><path d="M0 0L34.64 -20.0A40 40 0 0 1 34.64 20.0Z" fill="#e8404a"/><path d="M0 0L34.64 20.0A40 40 0 0 1 0.0 40.0Z" fill="#4f8cff"/><path d="M0 0L0.0 40.0A40 40 0 0 1 -34.64 20.0Z" fill="#3fbf7f"/><path d="M0 0L-34.64 20.0A40 40 0 0 1 -34.64 -20.0Z" fill="#a66bff"/><path d="M0 0L-34.64 -20.0A40 40 0 0 1 -0.0 -40.0Z" fill="#0d0904"/><circle r="40" fill="none" stroke="#f7d774" stroke-width="1.5"/><circle cx="0.0" cy="-45.5" r="2.6" fill="#fff6d0"/><circle cx="32.17" cy="-32.17" r="2.6" fill="#fff6d0"/><circle cx="45.5" cy="-0.0" r="2.6" fill="#fff6d0"/><circle cx="32.17" cy="32.17" r="2.6" fill="#fff6d0"/><circle cx="0.0" cy="45.5" r="2.6" fill="#fff6d0"/><circle cx="-32.17" cy="32.17" r="2.6" fill="#fff6d0"/><circle cx="-45.5" cy="0.0" r="2.6" fill="#fff6d0"/><circle cx="-32.17" cy="-32.17" r="2.6" fill="#fff6d0"/><circle r="9" fill="#f2c94c" stroke="#7a4f0e" stroke-width="2"/><circle r="4" fill="#1b1407"/><path d="M-7 -53h14l-7 14z" fill="#ff7a1a" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></b></button>
         <button class="menu-row" id="rm-plus-sfx" role="menuitem" hidden><span>Send with effect</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/></svg></button>
@@ -17647,6 +17653,14 @@
   const X_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
   // GIFs load straight from KLIPY, as its rules require.
   const fromKlipy = (url) => typeof url === "string" && /^https:\/\/static\d*\.klipy\.com\//.test(url);
+  // A message's Orien sticker, when this app can draw it (Wallet 2.0's own
+  // drawing, OrienV1.stickerHtml): drawn in place of its words, which are
+  // for apps that can't ("🥰 Orien sticker"). A mood this app doesn't know
+  // shows those words instead.
+  function stickerOf(m) {
+    return m && m.kind !== "deleted" && m.sticker && window.OrienV1?.isSticker?.(m.sticker) ? m.sticker : null;
+  }
+  const stickerHtml = (sticker) => OrienV1.stickerHtml(sticker, 120);
   function cmMedia(post) {
     const pics = (post.pictures || []).slice(0, 4);
     if (pics.length) {
@@ -20329,12 +20343,12 @@
   const GROUP_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-1a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2v1"/><path d="M19 10h1a2 2 0 0 1 2 2v1"/><path d="M5 10H4a2 2 0 0 0-2 2v1"/><circle cx="12" cy="11" r="3"/><circle cx="18" cy="4" r="2"/><circle cx="6" cy="4" r="2"/></svg>';
   const grp = { list: [], off: false, data: null, older: [], olderMore: false, loadingOlder: false, key: "", armed: null, typing: [],
     panel: null, picked: [], found: [], ask: 0, timer: 0, leaveArmed: false, memberArmed: null, busy: false };
-  const grpLast = (m) => !m ? "" : m.kind === "gif" ? "Sent a GIF" : m.kind === "photo" ? "Sent a photo" : m.kind === "deleted" ? "This message was deleted" : m.body || "";
+  const grpLast = (m) => !m ? "" : m.kind === "gif" ? "Sent a GIF" : m.kind === "photo" ? "Sent a photo" : m.kind === "deleted" ? "This message was deleted" : m.sticker ? "Sent a sticker" : m.body || "";
   function paintInbox() {
     const signedIn = !!syncInboxOwner();
     $("ib-new").hidden = !signedIn || grp.off;
     const rows = inbox.items.map((c) => {
-          const last = c.last ? (c.last.kind === "request" ? "Payment request" : c.last.kind === "paid" ? "Marked as paid" : c.last.kind === "envelope" ? "Sent a red envelope" : c.last.kind === "gif" ? "Sent a GIF" : dmBody(c.last)) : "";
+          const last = c.last ? (c.last.kind === "request" ? "Payment request" : c.last.kind === "paid" ? "Marked as paid" : c.last.kind === "envelope" ? "Sent a red envelope" : c.last.kind === "gif" ? "Sent a GIF" : c.last.sticker ? "Sent a sticker" : dmBody(c.last)) : "";
           return `<button class="ib-row${c.unread && ($("chat").hidden || chat.id !== c.id) ? " unread" : ""}${c.id === chat.id ? " on" : ""}" data-chat="${c.id}">
             ${mkAvatar(c.with_name, c.with_picture, c.with_look !== undefined ? c.with_look : lookFor({ id: c.with, name: c.with_name }), 40)}
             <div class="mw0"><div class="nm"><b>${lookName(c.with_name, c.with_look !== undefined ? c.with_look : lookFor({ id: c.with, name: c.with_name }))}${lookEmblem(c.with_look !== undefined ? c.with_look : lookFor({ id: c.with, name: c.with_name }), 14)}</b><span class="when">${esc(ago(c.updated))}</span></div>
@@ -20358,8 +20372,8 @@
     const lang = roomLang(), now = Date.now(), viewer = board.me?.id;
     const kept = chat.tr[lang] || (chat.tr[lang] = {}), tried = chat.trTried[lang] || (chat.trTried[lang] = {});
     const rKept = room.tr[lang] || (room.tr[lang] = {}), rTried = room.trTried[lang] || (room.trTried[lang] = {});
-    const m = room.last, roomAsk = m && m.body && !m.envelope && !(m.id in rKept) && !(now - (rTried[m.id] || 0) < 60000) ? m.id : null;
-    const asks = board.me ? inbox.items.slice(0, 20).filter((c) => c.last && c.last.kind === "text" && c.last.body && !chat.trOff.has(c.id)
+    const m = room.last, roomAsk = m && m.body && !m.envelope && !m.sticker && !(m.id in rKept) && !(now - (rTried[m.id] || 0) < 60000) ? m.id : null;
+    const asks = board.me ? inbox.items.slice(0, 20).filter((c) => c.last && c.last.kind === "text" && c.last.body && !c.last.sticker && !chat.trOff.has(c.id)
       && !(c.last.id in kept) && !(now - (tried[c.last.id] || 0) < 60000)) : [];
     const al = ann.owner === (board.me?.id ?? null) && ann.summary && ann.summary.latest;
     const aKept = ann.tr[lang] || (ann.tr[lang] = {}), aTried = ann.trTried[lang] || (ann.trTried[lang] = {});
@@ -20526,7 +20540,7 @@
     if (!translateOn || !board.me || !id || chat.room || chat.ai || chat.trBusy || chat.trOff.has(id)) return;
     translateSync();
     const kept = chat.tr[lang] || (chat.tr[lang] = {}), tried = chat.trTried[lang] || (chat.trTried[lang] = {});
-    const ids = chat.messages.slice(chat.dmStart).filter((m) => m.kind === "text" && m.body && !(m.id in kept) && !(Date.now() - (tried[m.id] || 0) < 60000))
+    const ids = chat.messages.slice(chat.dmStart).filter((m) => m.kind === "text" && m.body && !m.sticker && !(m.id in kept) && !(Date.now() - (tried[m.id] || 0) < 60000))
       .map((m) => m.id).reverse().slice(0, 25);
     if (!ids.length) return;
     chat.trBusy = true;
@@ -20667,9 +20681,10 @@
     const q = m.reply_to;
     const chips = (m.reactions || []).map((r) => `<button class="cm-chip${rmMine(r) ? " on" : ""}${superCls(r)}" data-dm-react="${m.id}" data-emoji="${esc(r.emoji)}"${superData(r)}${reactWho(r)}><span>${esc(r.emoji)}</span><b>${r.count}</b>${superMark(r)}</button>`).join("");
     const can = !(chat.conv && chat.conv.blocked) && m.kind !== "paid" && m.kind !== "deleted";
-    // Your own words can be edited, and your own words, photos and GIFs
-    // deleted for both of you.
-    const editable = mine && m.kind === "text", deletable = mine && ["text", "gif", "photo"].includes(m.kind);
+    // Your own words can be edited (a sticker's are only for apps that
+    // can't draw it), and your own words, photos and GIFs deleted for both
+    // of you.
+    const editable = mine && m.kind === "text" && !m.sticker, deletable = mine && ["text", "gif", "photo"].includes(m.kind);
     const armed = chat.armed === m.id;
     const tools = can ? `<div class="rm-tools dm-tools">
         <button data-dm-pick="${m.id}" title="React" aria-label="React">${SMILE_ICON}</button>
@@ -20721,7 +20736,8 @@
       const skin = lookBubble(look);
       const at = chatTime.format(m.created * 1000);
       // Not a GIF's own url we trust: it shows as words.
-      const plain = !["request", "envelope", "paid", "photo"].includes(m.kind) && !(m.kind === "gif" && m.gif && fromKlipy(m.gif.url));
+      const sticker = stickerOf(m);
+      const plain = !["request", "envelope", "paid", "photo"].includes(m.kind) && !(m.kind === "gif" && m.gif && fromKlipy(m.gif.url)) && !sticker;
       if (m.kind === "request") {
         const paid = paidAmounts.some((p) => p.id > m.id && p.amount === m.amount);
         let action = "";
@@ -20744,6 +20760,8 @@
         html += `<div class="bubble gone${mine ? " mine" : ""}"><span class="dm-text">${esc(say("This message was deleted"))}</span><time>${esc(at)}</time></div>`;
       } else if (m.kind === "paid") {
         html += `<div class="paycard paid-note"><div class="sub">${mine ? `You paid ${orn(m.amount)} ORN.` : `${other} says they paid ${orn(m.amount)} ORN. Check your wallet to be sure it arrived.`}</div></div>`;
+      } else if (sticker) {
+        html += `<div class="env-row dm-sticker${mine ? " mine" : ""}">${stickerHtml(sticker)}<time>${esc(at)}</time></div>`;
       } else {
         // Its link plays or previews under the words, as in the Community.
         // A crew invite's card, under the bubble, stands in for its preview.
@@ -20953,7 +20971,7 @@
       const inset = side => (parseFloat(style.getPropertyValue("--safe-" + side)) || 0) + 10;
       const top = (view?.offsetTop || 0) + inset("top");
       const bottom = Math.min(innerHeight, (view?.height || innerHeight) + (view?.offsetTop || 0)) - inset("bottom");
-      const at = (row.querySelector(".rm-body, .bubble, .dm-big, .cm-media") || row).getBoundingClientRect();
+      const at = (row.querySelector(".rm-body, .bubble, .dm-big, .cm-media, .v1-sticker") || row).getBoundingClientRect();
       // Beside a tall message, use the finger as the anchor instead.
       const above = Math.min(y - 12, Math.max(at.top - 8, y - 72));
       const below = Math.max(y + 12, Math.min(at.bottom + 8, y + 72));
@@ -21121,6 +21139,20 @@
   // slides to the bottom of the screen, and the finger lifts where Send
   // no longer is, so on phones the tap sent nothing.
   for (const kind of ["pointerdown", "mousedown"]) $("ch-send").addEventListener(kind, (e) => e.preventDefault());
+  // One message in the open direct conversation. The first one starts it.
+  async function dmPost(msg) {
+    let sent;
+    if (chat.draft) {
+      // The first message starts the conversation.
+      sent = await mkSend(`/listings/${chat.draft}/messages`, msg);
+      chat.draft = null; chat.id = sent.conversation; draftKey = `c${sent.conversation}`;
+    } else if (chat.direct) {
+      // The first message to someone directly, by name.
+      sent = await mkSend(`/users/${encodeURIComponent(chat.direct)}/messages`, msg);
+      chat.direct = null; chat.id = sent.conversation; draftKey = `c${sent.conversation}`;
+    } else sent = await mkSend(`/conversations/${chat.id}/messages`, msg);
+    if (msg.effect) sfxSent(`c${chat.id}`, msg.effect, sent && sent.message && sent.message.id);
+  }
   $("ch-send").onclick = async () => {
     if (chat.editing) return editSave();
     typingState.where = null;
@@ -21129,19 +21161,7 @@
     const body = $("ch-text").value.trim(), gif = chat.gif, photos = chat.photos || [];
     if ((!body && !gif && !photos.length) || !(chat.id || chat.draft || chat.direct)) return;
     $("ch-send").disabled = true;
-    const post = async (msg) => {
-      let sent;
-      if (chat.draft) {
-        // The first message starts the conversation.
-        sent = await mkSend(`/listings/${chat.draft}/messages`, msg);
-        chat.draft = null; chat.id = sent.conversation; draftKey = `c${sent.conversation}`;
-      } else if (chat.direct) {
-        // The first message to someone directly, by name.
-        sent = await mkSend(`/users/${encodeURIComponent(chat.direct)}/messages`, msg);
-        chat.direct = null; chat.id = sent.conversation; draftKey = `c${sent.conversation}`;
-      } else sent = await mkSend(`/conversations/${chat.id}/messages`, msg);
-      if (msg.effect) sfxSent(`c${chat.id}`, msg.effect, sent && sent.message && sent.message.id);
-    };
+    const post = dmPost;
     try {
       // Words and a GIF go as two messages, the words first, as the
       // group chat shows them.
@@ -21352,7 +21372,7 @@
     // Newest first, so what's on screen comes back first; quoted messages
     // too, even ones not loaded here.
     const want = [];
-    for (const m of room.msgs) { if (m.reply_to && m.reply_to.body) want.push(m.reply_to.id); if (m.body && !m.envelope) want.push(m.id); }
+    for (const m of room.msgs) { if (m.reply_to && m.reply_to.body) want.push(m.reply_to.id); if (m.body && !m.envelope && !m.sticker) want.push(m.id); }
     const ids = [...new Set(want.reverse())].filter((id) => !(id in kept) && !(Date.now() - (tried[id] || 0) < 60000)).slice(0, 25);
     if (!ids.length) return;
     room.trBusy = true;
@@ -21366,7 +21386,7 @@
     } catch {} finally { room.trBusy = false; for (const id of ids) room.trPending.delete(id); }
     roomPaint(false);
   }
-  const roomText = (m) => m.envelope ? "Sent a red envelope" : m.post_only ? "Shared a post" : roomBody(m) || ((m.pictures || []).length ? "Sent a picture" : m.gif ? "Sent a GIF" : "");
+  const roomText = (m) => m.envelope ? "Sent a red envelope" : m.post_only ? "Shared a post" : m.sticker ? say("Sent a sticker") : roomBody(m) || ((m.pictures || []).length ? "Sent a picture" : m.gif ? "Sent a GIF" : "");
   function roomRow() {
     const m = room.last, muted = roomMuted(), unread = !muted && m && m.id > roomRead() && !(chat.room && !$("chat").hidden);
     return `<button class="ib-row${unread ? " unread" : ""}${chat.room ? " on" : ""}" data-room>
@@ -22372,13 +22392,15 @@
     // Your own message can be shouted, unless it's on top already.
     const shouted = shoutedId() === m.id;
     const shoutable = mine && !shouted && !m.envelope && !m.wheel && !m.rays && !m.post_only && !!(room.you && room.you.verified && !room.you.banned);
+    // An Orien sticker stands in for its words.
+    const sticker = stickerOf(m);
     return `<div class="rm-msg${cont ? " cont" : ""}${q ? " quoted" : ""}${named ? " named" : ""}${shouted ? " shouted" : ""}" data-rm="${m.id}">
       ${q ? `<button class="rm-quote" data-rm-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc((!room.orig.has(q.id) && roomTr(q.id)) || q.body || "")}</span></button>` : ""}
       ${cont ? `<span class="rm-at">${esc(at)}</span>` : a.bot || a.pet ? `<span class="rm-face">${a.pet ? petFace(a.pet, 40, a.name) : BOT_FACE}</span>` : `<button class="rm-face" data-rm-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture, look, 40)}</button>`}
       <div class="rm-main">
         ${cont ? "" : `<div class="rm-head">${a.bot || a.pet ? `<span class="rm-name">${esc(a.name)}</span><span class="rm-badge bot">${a.pet ? "Orien" : "Bot"}</span>` : `<button class="rm-name" data-rm-who="${a.id || ""}">${lookName(a.name || "Someone", look)}</button>${lookEmblem(look, 14)}`}${a.bot || a.pet ? "" : badgeRow(a.badges, a.verified)}${a.moderator && !(a.badges || []).includes("moderator") ? '<span class="rm-badge mod">Moderator</span>' : ""}${a.banned ? '<span class="rm-badge">Banned</span>' : ""}<time>${esc(at)}</time></div>`}
-        ${m.body && !m.envelope && !m.wheel && !m.wheel_rays && !m.rays && !win && !m.post_only ? `<div class="rm-body${big ? ` big e${big}` : ""} ${skin.class}" style="${skin.style}">${skin.rain ? lookRain() : ""}${roomRich(roomBody(m), m.mentions)}${m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : ""}</div>` : ""}
-        ${m.body && !m.envelope && !m.wheel && !m.wheel_rays && !m.rays && !win && !m.post_only ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
+        ${sticker ? `<div class="rm-sticker">${stickerHtml(sticker)}</div>` : m.body && !m.envelope && !m.wheel && !m.wheel_rays && !m.rays && !win && !m.post_only ? `<div class="rm-body${big ? ` big e${big}` : ""} ${skin.class}" style="${skin.style}">${skin.rain ? lookRain() : ""}${roomRich(roomBody(m), m.mentions)}${m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : ""}</div>` : ""}
+        ${m.body && !sticker && !m.envelope && !m.wheel && !m.wheel_rays && !m.rays && !win && !m.post_only ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
         ${m.envelope ? "" : cmYouTube(m.body)}${cmMedia({ pictures: roomPics(m), gif: m.gif, link: invite ? null : m.link })}${crewSlot(invite)}
         ${envCard(m.envelope)}${whCard(m.wheel || m.wheel_rays, look)}${m.rays ? ryWeekCard(m.rays) : ""}${win}${m.post ? rmPostCard(m.post) : ""}${sfxTag(m)}
         ${chips ? `<div class="rm-reacts">${chips}</div>` : ""}
@@ -22387,7 +22409,7 @@
         <button data-rm-pick="${m.id}" title="React" aria-label="React">${SMILE_ICON}</button>
         <button data-rm-reply="${m.id}" title="Reply" aria-label="Reply">${REPLY_ARROW}</button>
         ${mine ? "" : `<button data-rm-report="${m.id}" title="Report" aria-label="Report">${FLAG_ICON}</button>`}
-        ${mine && m.body && !m.envelope && !m.wheel && !m.wheel_rays && !m.post ? `<button data-rm-edit="${m.id}" title="Edit" aria-label="Edit">${EDIT_ICON}</button>` : ""}
+        ${mine && m.body && !m.envelope && !m.wheel && !m.wheel_rays && !m.post && !m.sticker ? `<button data-rm-edit="${m.id}" title="Edit" aria-label="Edit">${EDIT_ICON}</button>` : ""}
         ${shoutable ? `<button class="shout" data-rm-shout="${m.id}" title="${room.shoutArmed === m.id ? "Tap again to shout" : esc(shoutPrice())}" aria-label="${esc(shoutPrice())}">${room.shoutArmed === m.id ? "✓" : MEGAPHONE_ICON}</button>` : ""}
         ${(mine || mod) && !m.envelope && !m.wheel && !m.wheel_rays ? `<button class="bad" data-rm-del="${m.id}" title="${armed ? "Tap again to delete" : "Delete"}" aria-label="Delete">${armed ? "✓" : BIN_ICON}</button>` : ""}
         ${mod && !mine && a.id && !a.moderator && !a.bot ? (a.banned
@@ -23277,6 +23299,9 @@
       $("rm-plus-sfx").hidden = !sfxCan();
       // Shout: the group chat only, for whoever can write there.
       $("rm-plus-shout").hidden = !(chat.room && room.you && room.you.verified && !room.you.banned);
+      // Stickers go wherever a GIF can, and on their own, so words or
+      // photos waiting in the box never stop one.
+      $("rm-plus-sticker").hidden = $("rm-gif").hidden || !window.OrienV1?.openStickers;
       if ($("rm-plus").hidden) plusClose();
       whDot();
     };
@@ -23307,6 +23332,7 @@
     for (const [b, row] of tools) $(row).onclick = () => { plusClose(); $(b).click(); };
     $("rm-plus-sfx").onclick = () => { plusClose(); sfxOpen(); };
     $("rm-plus-shout").onclick = () => { plusClose(); shoutStart(); };
+    $("rm-plus-sticker").onclick = () => { plusClose(); stickerOpen(); };
   }
   $("env-amounts").onclick = (e) => {
     const b = e.target.closest("[data-env-amount]");
@@ -24041,7 +24067,9 @@
     const you = grp.data ? grp.data.me : null;
     const names = !gone && m.kind === "text" ? grpMentions(m) : [];
     const named = you != null && names.some((p) => String(p.id) === String(you));
+    const sticker = stickerOf(m);
     const body = gone ? `<div class="rm-body gone">${esc(say("This message was deleted"))}</div>`
+      : sticker ? `<div class="rm-sticker">${stickerHtml(sticker)}</div>`
       : m.kind === "text" ? `<div class="rm-body${big ? ` big e${big}` : ""}${big ? "" : ` ${skin.class}`}" style="${big ? "" : skin.style}">${big || !skin.rain ? "" : lookRain()}${roomRich(m.body || "", names, you)}${edited}</div>${cmYouTube(m.body)}${crewSlot(crewInviteIn(m.body))}`
       : m.kind === "photo" ? cmMedia({ pictures: m.pictures || [] })
       : m.kind === "gif" && m.gif && fromKlipy(m.gif.url) ? cmMedia({ gif: m.gif }) : `<div class="rm-body">${esc(m.body || "")}</div>`;
@@ -24056,7 +24084,7 @@
       ${gone ? "" : `<div class="rm-tools">
         <button data-g-pick="${m.id}" title="React" aria-label="React">${SMILE_ICON}</button>
         <button data-g-reply="${m.id}" title="Reply" aria-label="Reply">${REPLY_ARROW}</button>
-        ${mine && m.kind === "text" ? `<button data-g-edit="${m.id}" title="Edit" aria-label="Edit">${EDIT_ICON}</button>` : ""}
+        ${mine && m.kind === "text" && !m.sticker ? `<button data-g-edit="${m.id}" title="Edit" aria-label="Edit">${EDIT_ICON}</button>` : ""}
         ${mine || admin ? `<button class="bad" data-g-del="${m.id}" title="${armed ? "Tap again to delete" : "Delete"}" aria-label="Delete">${armed ? "✓" : BIN_ICON}</button>` : ""}
       </div>`}
     </div>`;
@@ -24172,6 +24200,77 @@
       await grpRefresh(true);
     } catch (e) { sfxRefused(e); problem("ch-problem", mkProblem(e)); }
     finally { $("ch-send").disabled = false; $("ch-text").focus(); }
+  }
+
+  // Orien stickers, from + in the group chat, a private group or a direct
+  // conversation: the picker is Wallet 2.0's own (OrienV1.openStickers), of
+  // your own Orien in eight moods. A tap sends one at once, on its own, as a
+  // reply when one is set; what's written or attached stays to send after.
+  // Whether the pack is yours comes from the Rays shop, kept by the add-on
+  // until the shop closes; the Market checks again on every send.
+  const stickerChat = () => chat.room ? "room" : chat.grp ? `g${chat.grp}` : `c${chat.id}:${chat.draft}:${chat.direct}`;
+  let stickerSending = false;
+  function stickerOpen() {
+    if (!window.OrienV1?.openStickers || !board.me || $("chat").hidden || chat.ai) return;
+    const viewer = board.me.id, where = stickerChat();
+    const reply = chat.editing ? null : chat.room ? room.reply : chat.reply;
+    const to = !reply ? "" : chat.room || chat.grp ? (reply.author && reply.author.name) || "Someone"
+      : reply.sender === chat.me ? board.me.name || "" : (chat.conv && chat.conv.with_name) || "Someone";
+    // The keyboard goes down, so the sheet shows whole.
+    if (phone) $("ch-text").blur();
+    OrienV1.openStickers({
+      viewer, invoke, reply: to || undefined,
+      pet: inbox.petOwner === viewer ? inbox.pet : undefined,
+      pick: (mood) => { if (board.me?.id === viewer && stickerChat() === where && !$("chat").hidden) stickerSend(mood); },
+      shop: () => openRaysShop(undefined, "Stickers"),
+      adopt: () => openPet(),
+    });
+  }
+  async function stickerSend(mood) {
+    if (stickerSending) return;
+    if (chat.room && !roomCan()) return;
+    if (!chat.room && !chat.grp && !(chat.id || chat.draft || chat.direct)) return;
+    stickerSending = true;
+    const msg = { sticker: mood }, where = stickerChat();
+    // An answer goes with it, unless a message is being edited.
+    const reply = chat.editing ? null : chat.room ? room.reply : chat.grp || chat.id ? chat.reply : null;
+    if (reply) msg.reply_to = reply.id;
+    const answered = () => {
+      if (!reply || stickerChat() !== where) return;
+      if (chat.room) { if (room.reply === reply) room.reply = null; } else if (chat.reply === reply) chat.reply = null;
+      if (!chat.editing) $("rm-reply").hidden = true;
+    };
+    try {
+      if (chat.room) {
+        const sent = await mkSend("/room/messages", msg);
+        answered();
+        closeChatSearch();
+        await roomPoll();
+        for (let i = 0; sent?.id && room.newest < sent.id && chat.room && i < 3; i++) await roomPoll();
+        if (chat.room) $("ch-log").scrollTop = $("ch-log").scrollHeight;
+      } else if (chat.grp) {
+        await mkSend(`/groups/${chat.grp}/messages`, msg);
+        answered();
+        closeChatSearch();
+        await grpRefresh(true);
+      } else {
+        await dmPost(msg);
+        answered();
+        await refreshChat(true);
+      }
+      feel("selection");
+    } catch (e) {
+      // The Market's own words, as Wallet 2.0 says them; the pack or the
+      // Orien may have changed since the picker last looked.
+      const why = mkProblem(e), who = (chat.conv && chat.conv.with_name) || "This person";
+      if (/sticker pack|own Orien/i.test(why)) OrienV1.forgetStickerShop?.();
+      problem("ch-problem", /sticker pack in the Rays shop/i.test(why) ? "Get the Orien sticker pack in the Rays shop."
+        : /Adopt an Orien first/i.test(why) ? "Adopt an Orien to send stickers."
+        : !chat.room && !chat.grp && /not taking messages from you/i.test(why) ? `${who} isn't taking messages from you, so this wasn't sent.` : why);
+    } finally {
+      stickerSending = false;
+      if (!phone) $("ch-text").focus();
+    }
   }
 
   // The group panel: making a group (a name and the people in it), or a
