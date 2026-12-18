@@ -170,18 +170,6 @@ pub enum Request {
         item: String,
         to: Option<Id>,
     },
-    /// Paying in ORN: an order naming the payment about to be made, by the
-    /// paying wallet and the number that payment will have.
-    ShopOrder {
-        items: Vec<String>,
-        to: Option<Id>,
-        from: String,
-        seq: u64,
-    },
-    /// After paying: has the network shown the payment yet?
-    ShopPaid {
-        id: Id,
-    },
     /// Spotlighting one of your posts on top of People: the price, the
     /// spots open and yours, then paying Rays for 1 to 3 hours.
     Spotlight {},
@@ -609,23 +597,6 @@ impl Request {
             Buy { item, to } if shop_item(&item) => {
                 ("POST", "me/shop/buy".into(), json!({"item":item,"to":to}))
             }
-            ShopOrder {
-                items,
-                to,
-                from,
-                seq,
-            } if (1..=20).contains(&items.len())
-                && items.iter().all(|item| shop_item(item))
-                && from.len() == 64
-                && from.bytes().all(|b| b.is_ascii_hexdigit()) =>
-            {
-                (
-                    "POST",
-                    "me/shop/orn".into(),
-                    json!({"items":items,"to":to,"from":from,"seq":seq}),
-                )
-            }
-            ShopPaid { id } => ("POST", format!("me/shop/orn/{id}"), json!({})),
             // Only the post and how long: the Market prices it and checks the post is yours.
             SpotlightBuy { post, hours } if (1..=3).contains(&hours) => {
                 ("POST", "me/spotlight".into(), json!({"post":post,"hours":hours}))
@@ -834,15 +805,8 @@ mod tests {
                 .is_err()
         );
         assert!(shop_item("frame-eclipse") && !shop_item("../me") && !shop_item(""));
-        assert!(
-            serde_json::from_value::<Request>(json!({"kind":"shop_paid","id":"../me"})).is_err()
-        );
-        assert!(
-            serde_json::from_value::<Request>(
-                json!({"kind":"shop_order","items":["frame-eclipse"],"from":"ab","seq":1,"extra":1})
-            )
-            .is_err()
-        );
+        // The shop is paid in Rays only: there is no ORN order to make.
+        assert!(serde_json::from_value::<Request>(json!({"kind":"shop_paid","id":1})).is_err());
         assert!(serde_json::from_value::<Request>(json!({"kind":"gift_for","id":0})).is_err());
         assert!(
             serde_json::from_value::<Request>(json!({"kind":"gift_for","id":"../me"})).is_err()

@@ -318,23 +318,6 @@ export class FeedState {
     return done === ids.length;
   }
 
-  /** Paying in ORN, step one: an order naming the payment about to be made. */
-  async orderInOrn(items: string[], to: Person | undefined, from: string, seq: number) {
-    return (await this.call({ kind: 'shop_order', items, to: to?.id, from, seq })).order;
-  }
-
-  /** After paying: asks whether the network shows the payment yet. Once it
-   *  does, the items are given and the shop shows them. */
-  async ornPaid(id: number) {
-    const { order, shop } = await this.call({ kind: 'shop_paid', id });
-    this.shop = shop;
-    if (order.status !== 'waiting') {
-      if (!order.to) this.restyle(shop.worn ?? null);
-      void this.updateRays();
-    }
-    return order;
-  }
-
   /** Puts on (or with null, takes off) items already owned. */
   async wear(changes: [Slot, string | null][]) {
     let done = 0;

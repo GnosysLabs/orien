@@ -712,7 +712,7 @@ async fn a_failing_screening_service_is_noted_and_cleared_when_back() {
 }
 
 #[tokio::test]
-async fn shop_items_paid_in_orn_are_given_once_the_network_shows_the_payment() {
+async fn the_shop_takes_rays_only_and_still_gives_what_orn_paid_for_before() {
     let payments = Arc::new(Fake::default());
     let mut random = [0u8; 8];
     getrandom::fill(&mut random).unwrap();
@@ -721,7 +721,7 @@ async fn shop_items_paid_in_orn_are_given_once_the_network_shows_the_payment() {
         App::new(Store::in_memory().unwrap(), folder, "https://orien.network", true, Mailer::log_only(), Screener::off(), payments.clone(), "0000000000000000000000000000000000000000000000000000000000000abc")
             .unwrap(),
     );
-    // ORN in the shop goes to the Rays wallet, once the Rays watcher knows it.
+    // ORN orders from before were paid to the Rays wallet, once the Rays watcher knew it.
     let _ = orien_market::rays::WALLET.set("ab".repeat(32));
     let rays = orien_market::rays::WALLET.get().unwrap().clone();
     let maya = sign_in_for_tests(&app, "Maya");
@@ -730,19 +730,26 @@ async fn shop_items_paid_in_orn_are_given_once_the_network_shows_the_payment() {
     let mayas = store_for_tests(&app, |s| s.verified_wallets(maya_id).unwrap()[0].address.clone());
     let account = |hex: &str| hex.parse::<orien_ledger::AccountId>().unwrap();
 
+    // The shop offers no ORN, and a new ORN order is refused.
     let (_, shop) = ask(&app, "GET", "/api/market/me/shop", Some(&maya), None).await;
-    assert_eq!((shop["orn"]["to"].clone(), shop["orn"]["wallets"].clone()), (json!(rays), json!([mayas])));
-
+    assert!(shop.get("orn").is_none() && shop["items"].is_array(), "{shop}");
     let order = json!({ "items": ["frame-eclipse"], "from": mayas, "seq": 3 });
     assert_eq!(ask(&app, "POST", "/api/market/me/shop/orn", None, Some(order.clone())).await.0, StatusCode::UNAUTHORIZED);
-    let (status, made) = ask(&app, "POST", "/api/market/me/shop/orn", Some(&maya), Some(order)).await;
-    assert_eq!(status, StatusCode::OK, "{made}");
-    assert_eq!((made["order"]["orn"].as_str(), made["order"]["pay_to"].as_str()), (Some("400"), Some(rays.as_str())));
-    let path = format!("/api/market/me/shop/orn/{}", made["order"]["id"]);
+    let (status, refused) = ask(&app, "POST", "/api/market/me/shop/orn", Some(&maya), Some(order)).await;
+    assert_eq!(
+        (status, refused),
+        (StatusCode::BAD_REQUEST, json!({ "error": "The Rays shop takes Rays only now. Update Orien Wallet to buy with Rays." }))
+    );
+    let gift = json!({ "items": ["sign-leo"], "to": maya_id, "from": mayas, "seq": 4 });
+    assert_eq!(ask(&app, "POST", "/api/market/me/shop/orn", Some(&sam), Some(gift)).await.0, StatusCode::BAD_REQUEST);
 
+    // An order made before the switch still finishes once paid.
+    let at = orien_market::store::now();
+    let id = store_for_tests(&app, |s| s.shop_order_for_tests(maya_id, &["frame-eclipse"], None, &mayas, 3, 1, at).unwrap());
+    let path = format!("/api/market/me/shop/orn/{id}");
     // Not on the network yet; then paid to someone else: still waiting.
     let (status, check) = ask(&app, "POST", &path, Some(&maya), None).await;
-    assert_eq!((status, check["order"]["status"].as_str()), (StatusCode::OK, Some("waiting")));
+    assert_eq!((status, check["order"]["status"].as_str(), check["order"]["orn"].as_str()), (StatusCode::OK, Some("waiting"), Some("400")));
     payments.orders.lock().unwrap().push((account(&"ee".repeat(32)), account(&mayas), 3, 400 * ORN));
     assert_eq!(ask(&app, "POST", &path, Some(&maya), None).await.1["order"]["status"], "waiting");
     // Paid to the Rays wallet: hers, and worn.
@@ -750,9 +757,13 @@ async fn shop_items_paid_in_orn_are_given_once_the_network_shows_the_payment() {
     let (_, done) = ask(&app, "POST", &path, Some(&maya), None).await;
     assert_eq!((done["order"]["status"].as_str(), done["shop"]["worn"]["frame"].as_str()), (Some("done"), Some("frame-eclipse")));
     assert_eq!(done["shop"]["balance"], 0.0, "no Rays spent");
+    assert!(done["shop"].get("orn").is_none());
+    let eclipse = done["shop"]["items"].as_array().unwrap().iter().find(|i| i["id"] == "frame-eclipse").unwrap().clone();
+    assert_eq!(eclipse["owned"], true, "kept for good");
+    // The Rays activity still shows it was paid in ORN.
+    let (_, activity) = ask(&app, "GET", "/api/market/me/rays", Some(&maya), None).await;
+    let line = activity["shop"].as_array().unwrap().iter().find(|a| a["item"] == "frame-eclipse").expect("the purchase").clone();
+    assert_eq!((line["orn"].as_str(), line["rays"].as_i64()), (Some("400"), Some(0)));
     // Nobody else sees the order.
     assert_eq!(ask(&app, "POST", &path, Some(&sam), None).await.0, StatusCode::NOT_FOUND);
-    // A gift to someone, paid from someone else's wallet: refused.
-    let theirs = json!({ "items": ["sign-leo"], "to": maya_id, "from": mayas, "seq": 4 });
-    assert_eq!(ask(&app, "POST", "/api/market/me/shop/orn", Some(&sam), Some(theirs)).await.0, StatusCode::BAD_REQUEST);
 }

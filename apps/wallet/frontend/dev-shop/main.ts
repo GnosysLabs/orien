@@ -18,17 +18,12 @@ const route = (method: string, path: string, body: any) => {
   if (path.startsWith('/me/shop/gift/')) return r('gift_for', { id: Number(path.split('/').pop()) });
   if (path === '/me/shop/buy') return r('buy', body);
   if (path === '/me/shop/wear') return r('wear', body);
-  if (path === '/me/shop/orn') return r('shop_order', body);
-  if (path.startsWith('/me/shop/orn/')) return r('shop_paid', { id: Number(path.split('/').pop()) });
   throw 'unhandled ' + path;
 };
 (globalThis as any).__TAURI__ = { core: { invoke: async (cmd: string, args: any) => {
   switch (cmd) {
     case 'market_call': return route(args.method, args.path, args.body);
     case 'market_image': return '';
-    case 'overview_now': return { address: 'sample-main-only', balance: '1,250.5', biometric: false, payments: 4 };
-    case 'quote': return { amount: args.amount, fee: '0.01', total: String(Number(args.amount) + 0.01) };
-    case 'send_payment_at': return { to: args.to, amount_text: args.amount, fee_text: '0.01', seq: args.at, earlier: false };
     default: return null;
   }
 } } };

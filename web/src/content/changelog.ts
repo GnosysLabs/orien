@@ -28,6 +28,17 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-18',
     products: ['wallet', 'marketplace'],
+    title: 'The Rays shop and Oriens take Rays only',
+    changes: [
+      'Rays shop items, Orien outfits and gifts are bought with Rays only. Paying with ORN is gone from the shop.',
+      'Adopting an Orien costs 10 Rays, with 3 days of food included, and food is 1 Ray a day. Oriens no longer take ORN.',
+      'Everything you already bought, with Rays or ORN, stays yours. Update Orien Wallet to adopt or buy food with Rays.',
+    ],
+    unreleased: true,
+  },
+  {
+    date: '2026-12-18',
+    products: ['wallet', 'marketplace'],
     title: 'The lucky wheel pays Rays, and bigger prizes',
     changes: [
       'Every spin of the daily lucky wheel now wins Rays instead of ORN: 20, 30, 50, 100 or 250 Rays, or the 1,000 Ray jackpot, with the same odds as before. That is about 39 Rays a spin.',

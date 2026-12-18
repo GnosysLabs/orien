@@ -18,7 +18,6 @@
   import PetAvatar from './PetAvatar.svelte';
   import { level } from './orien.ts';
   import PetPay from './PetPay.svelte';
-  import { sameInRays } from './pay.ts';
   import Wardrobe from './Wardrobe.svelte';
   import { feed as feedState } from '../community/feed.svelte.ts';
   import { byId } from '../looks/looks.ts';
@@ -122,11 +121,13 @@
     if (rays) void shop?.updateRays();
     changed();
   }
-  // Prices read "10 Rays or ORN" where Rays pay too, one for each ORN.
-  const both = $derived(!!view && !view.free && sameInRays(view));
-  const perDay = (meal: string) => !both ? format('{0} ORN a day', meal)
-    : meal === '1' ? t('1 Ray or ORN a day') : format('{0} Rays or ORN a day', meal);
-  const price = (orn: string) => !both ? format('{0} ORN', orn) : orn === '1' ? t('1 Ray or ORN') : format('{0} Rays or ORN', orn);
+  // An Orien takes Rays only. A Market from before names no Rays prices:
+  // then the usual ones show, and nothing can be paid (the free accounts aside).
+  const numbers = $derived(new Intl.NumberFormat(settings.language, { maximumFractionDigits: 2 }));
+  const price = (rays: number) => rays === 1 ? t('1 Ray') : format('{0} Rays', numbers.format(rays));
+  const perDay = (rays: number) => rays === 1 ? t('1 Ray a day') : format('{0} Rays a day', numbers.format(rays));
+  const rays = $derived(view?.prices.rays);
+  const payable = $derived(!!view && (view.free || !!rays));
 
   // The Market marks the chat read on an open /pets/me request. Replies to
   // naming, feeding and chatting arrive directly, outside that read path.
@@ -267,8 +268,10 @@
       <h3>{t('Buy food')}</h3>
       <div class="packs">
         {#each view?.prices.packs ?? [] as pack (pack.meals)}
-          <button disabled={busy || p.meals + pack.meals > 400} onclick={() => paying = { item: 'food', meals: pack.meals }}>
-            <b>{pack.meals === 1 ? t('1 day of food') : format('{0} days of food', pack.meals)}</b><small>{view?.free ? t('Free') : price(pack.orn)}</small>
+          <button disabled={busy || p.meals + pack.meals > 400 || !payable || (!view?.free && pack.rays === undefined)}
+            onclick={() => paying = { item: 'food', meals: pack.meals }}>
+            <b>{pack.meals === 1 ? t('1 day of food') : format('{0} days of food', pack.meals)}</b><small>{view?.free ? t('Free')
+              : rays && pack.rays !== undefined ? price(pack.rays) : t('Not available')}</small>
           </button>
         {/each}
       </div>
@@ -322,21 +325,20 @@
   {:else if shut || !pet}
     <!-- The egg, before adopting. -->
     <div class="center adopt">
-      <Orien size={170} egg={view?.waiting ? 'w1' : 'idle'}/>
+      <Orien size={170} egg="idle"/>
       <h2>{t('Adopt an Orien')}</h2>
       <p class="lead">{t('A little friend that lives in your Messages. It hatches with its own look and personality, gets to know you, and remembers what you tell it.')}</p>
       <ul class="facts">
-        <li><b>{view ? price(view.prices.adopt) : '10 ORN'}</b><span>{t('Includes 3 days of food')}</span></li>
-        <li><b>{perDay(view?.prices.meal ?? '1')}</b><span>{t('Feed it once a day to chat that day')}</span></li>
+        <li><b>{price(rays?.adopt ?? 10)}</b><span>{t('Includes 3 days of food')}</span></li>
+        <li><b>{perDay(rays?.meal ?? 1)}</b><span>{t('Feed it once a day to chat that day')}</span></li>
         <li><b>{t('Never dies')}</b><span>{t('Without food it just gets sleepy, until you come back')}</span></li>
       </ul>
       {#if shut}
         <p class="dim">{t('Adopting opens soon.')}</p>
-      {:else if view?.waiting}
-        <p class="status" role="status"><span class="pulse" aria-hidden="true"></span>{t('Waiting for the network to show your payment. Usually under a minute; it counts even if you close this.')}</p>
+      {:else if payable}
+        <button class="action primary big" onclick={() => paying = { item: 'adopt', meals: 3 }}>{t('Adopt an Orien')}</button>
       {:else if view}
-        <button class="action primary big" onclick={() => paying = { item: 'adopt', meals: 3 }}>
-          {view.free || view.rays ? t('Adopt an Orien') : format('Adopt for {0} ORN', view.prices.adopt)}</button>
+        <p class="dim">{t('Adopting isn’t open yet. Try again soon.')}</p>
       {/if}
       {#if issue}<p class="alert" role="alert">{tr(issue)}</p>{/if}
     </div>
@@ -406,7 +408,7 @@
                   <button class="action primary" disabled={busy} onclick={feed}>{format('Feed {0}', pet.name)}</button>
                 {:else if pet.full}
                   <span class="dim">{t('It only just ate. Try again a bit later.')}</span>
-                {:else}
+                {:else if payable}
                   <button class="action primary" disabled={busy} onclick={() => paying = { item: 'food', meals: 7 }}>{t('Buy food')}</button>
                 {/if}
               </div>
@@ -447,11 +449,8 @@
   .facts b { flex: none; width: 132px; font-weight: 600; }
   .facts span { color: var(--quiet); }
   .big { min-height: 40px; padding: 0 22px; font-size: 14px; }
-  .alert, .status { max-width: 430px; padding: 10px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--stroke);
+  .alert { max-width: 430px; padding: 10px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--stroke);
     line-height: 1.5; color: var(--ink); font-size: 12.5px; text-align: left; }
-  .status { display: flex; gap: 10px; align-items: flex-start; }
-  .pulse { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--accent); animation: breathe 1.2s ease-in-out infinite; }
-  @keyframes breathe { 50% { opacity: .35; } }
   .born { animation: born .6s cubic-bezier(.3, 1.5, .5, 1); }
   @keyframes born { from { transform: scale(.2); opacity: 0; } }
   .name { display: flex; align-items: center; gap: 6px; width: min(360px, 100%); padding: 5px 5px 5px 14px; border: 1px solid var(--stroke);
@@ -534,5 +533,5 @@
     footer { padding: 10px; }
     .transcript { padding: 0 10px 8px; }
   }
-  @media (prefers-reduced-motion: reduce) { .pulse, .typing i, .born { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .typing i, .born { animation: none; } }
 </style>
