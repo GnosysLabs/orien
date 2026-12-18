@@ -12,6 +12,8 @@
   import Check from '@lucide/svelte/icons/check';
   import Globe from '@lucide/svelte/icons/globe';
   import Lock from '@lucide/svelte/icons/lock';
+  import Network from '@lucide/svelte/icons/network';
+  import TrendingUp from '@lucide/svelte/icons/trending-up';
   import Sliders from '@lucide/svelte/icons/sliders-horizontal';
   import MessageCircle from '@lucide/svelte/icons/message-circle';
   import X from '@lucide/svelte/icons/x';
@@ -33,10 +35,15 @@
     chat?: Messenger; openChat: (group: number) => void; signIn?: () => void;
   } = $props();
   const { t, format, tr, settings } = display();
-  const icons = { recruit: UserPlus, together: Pickaxe, clock: Clock, full_house: Users };
+  const icons = { recruit: UserPlus, together: Pickaxe, clock: Clock, full_house: Users, stake_hold: Lock, stake_spread: Network, stake_more: TrendingUp };
+  // Staking goals are settled once the week is over.
+  const staking = (goal: string) => goal.startsWith('stake_');
+  const validators = (n: number) => n === 1 ? t('1 validator') : format('{0} validators', n);
   let page = $state.raw<CrewPage | null>(null);
   let list = $state.raw<CrewList | null>(null);
   let loading = $state(true);
+  /** Whole ORN, for the big figures: decimals don't fit there. */
+  const whole = (value?: string | number) => Math.floor(Number(value || 0) / 1e9).toLocaleString();
   let problem = $state('');
   let busy = $state(false);
   let term = $state('');
@@ -107,6 +114,8 @@
     if (g.goal === 'together') return format('{0} of {1} h', g.done, g.target);
     if (g.goal === 'clock') return format('{0} of 24', g.done);
     if (g.goal === 'full_house') return format('{0} of {1} today', g.done, g.target);
+    if (g.goal === 'stake_hold' || g.goal === 'stake_more') return format('{0} of {1} ORN', g.done, g.target);
+    if (g.goal === 'stake_spread') return format('{0} of {1} validators', g.done, g.target);
     return format('{0} of {1}', g.done, g.target);
   }
 </script>
@@ -139,7 +148,7 @@
 <div class="crew">
   <header data-tauri-drag-region>
     {@render menu()}
-    <h1><Flag size={16}/>{t('Mining Crew')}</h1>
+    <h1><Flag size={16}/>{t('Crew')}</h1>
     <span class="sep">/</span>
     {#if boardView}
       <b>{t('Leaderboard')}</b>
@@ -170,15 +179,16 @@
         <p>{t('Every crew, public and private, ranked by hours mined this week. Resets Monday 00:00 UTC.')}</p>
       </section>
       {#if list?.board?.length}
-        <div class="row ranked labels"><span>#</span><span>{t('Crew')}</span><span>{t('Members')}</span><span>{t('Goals')}</span><span>{t('Hours')}</span><span></span></div>
+        <div class="row ranked labels"><span>#</span><span>{t('Crew')}</span><span>{t('Members')}</span><span>{t('Goals')}</span><span>{t('Hours')}</span><span>{t('Staked')}</span><span></span></div>
         {#each list.board as c (c.id)}
           <div class="row ranked" class:yours={c.id === crew?.id}>
             <span class="rank">{['🥇', '🥈', '🥉'][c.rank! - 1] ?? c.rank}</span>
             <span class="who"><Emblem emblem={c.emblem} colour={c.colour} size={34} animated={c.animated}/>
               <span><b>{c.name}<em>{'L' + c.level}</em>{#if !c.public}<em class="lock"><Lock size={10}/>{t('Private')}</em>{/if}</b>{#if c.motto}<small>{c.motto}</small>{/if}</span></span>
             <span class="hours"><span class="bar"><i style:width={(c.members / c.seats) * 100 + '%'}></i></span><b>{c.members}/{c.seats}</b></span>
-            <span class="num">{c.goals_met}/4</span>
+            <span class="num">{c.goals_met}/7</span>
             <span class="num strong">{format('{0} h', c.hours)}</span>
+            <span class="num">{units(c.staked)}</span>
             <span class="go">{#if !crew && c.slug && !c.full}<button class="action primary" disabled={busy || !viewer} onclick={() => { boardView = false; join(c as CrewSummary); }}>{t('Join')}</button>{/if}</span>
           </div>
         {/each}
@@ -202,8 +212,9 @@
           </div>
         </section>
         <section class="stats">
-          <div><small>{t('Mined this week')}</small><b>{units(crew.mined)}<span>ORN</span></b></div>
+          <div><small>{t('Mined this week')}</small><b>{whole(crew.mined)}<span>ORN</span></b></div>
           <div><small>{t('Hours mined')}</small><b>{crew.hours}<span>h</span></b></div>
+          <div><small>{t('Staked')}</small><b>{whole(crew.staked)}<span>ORN</span></b><em>{validators(crew.validators)}</em></div>
           <div><small>{t('Mining now')}</small><b>{crew.mining}<span>{format('of {0}', crew.members)}</span></b></div>
           <div><small>{t('New miners, all time')}</small><b>{crew.recruits}</b><em>{crew.next_level ? format('{0} more for Level {1}', crew.next_level.recruits - crew.recruits, crew.next_level.level) : t('Top level')}</em></div>
         </section>
@@ -219,6 +230,8 @@
               <div class="what"><b>{t(goalText[g.goal][0])}</b><small>{t(goalText[g.goal][1])}</small></div>
               {#if g.goal === 'recruit'}
                 <span class="segs">{#each Array(g.target) as _, i}<i class:on={i < g.done}></i>{/each}</span>
+              {:else if staking(g.goal) && !g.met}
+                <span class="track"><span class="bar"><i style:width={Math.min(100, g.target ? (g.done / g.target) * 100 : 0) + '%'}></i></span><small>{t('Paid when the week ends')}</small></span>
               {:else}
                 <span class="bar" class:met={g.met}><i style:width={Math.min(100, g.target ? (g.done / g.target) * 100 : 0) + '%'}></i></span>
               {/if}
@@ -232,7 +245,7 @@
         </section>
         <section class="members">
           <h3>{t('Members')}<small>{crew.members}</small></h3>
-          <div class="row labels"><span>{t('Member')}</span><span>{t('Hours this week')}</span><span>ORN</span><span>{t('Now')}</span></div>
+          <div class="row labels"><span>{t('Member')}</span><span>{t('Hours this week')}</span><span>ORN</span><span>{t('Staked')}</span><span>{t('Now')}</span></div>
           {#each page.members ?? [] as m (m.id)}
             <div class="row">
               <span class="who">
@@ -242,6 +255,7 @@
               </span>
               <span class="hours"><span class="bar"><i style:width={(m.hours / topHours) * 100 + '%'}></i></span><b>{format('{0} h', m.hours)}</b></span>
               <span class="num">{units(m.mined)}</span>
+              <span class="num staked">{units(m.staked)}{#if m.validators > 0}<small>{validators(m.validators)}</small>{/if}</span>
               <span class="now" class:on={m.mining}>{m.mining ? t('Mining') : t('Idle')}</span>
             </div>
           {/each}
@@ -269,7 +283,7 @@
           <small>{t('Sorted by this week’s rank')}</small>
         </div>
         {#if shown.length}
-          <div class="row list labels"><span>{t('Crew')}</span><span>{t('Members')}</span><span>{t('Now')}</span><span>{t('Hours')}</span><span>#</span><span></span></div>
+          <div class="row list labels"><span>{t('Crew')}</span><span>{t('Members')}</span><span>{t('Now')}</span><span>{t('Hours')}</span><span>{t('Staked')}</span><span>#</span><span></span></div>
         {/if}
         {#each shown as c (c.id)}
           <div class="row list">
@@ -278,6 +292,7 @@
             <span class="hours"><span class="bar"><i style:width={(c.members / c.seats) * 100 + '%'}></i></span><b>{c.members}/{c.seats}</b></span>
             <span class="now" class:on={c.mining > 0}>{c.mining}</span>
             <span class="num strong">{format('{0} h', c.hours)}</span>
+            <span class="num">{units(c.staked)}</span>
             <span class="num">{c.rank}</span>
             <span class="go">{#if c.full}<span class="full">{t('Full')}</span>
               {:else}<button class="action primary" disabled={busy || !viewer} onclick={() => join(c)}>{t('Join')}</button>{/if}</span>
@@ -385,11 +400,15 @@
   .faces { display: flex; align-items: center; }
   .faces :global(> *) { margin-left: -8px; }
   .faces small { margin-left: 8px; color: var(--dim); }
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); }
-  .stats div { padding: 20px var(--pad); border-right: 1px solid var(--stroke); }
+  .stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .stats div { min-width: 0; padding: 20px min(var(--pad), 20px); border-right: 1px solid var(--stroke); }
+  .stats div:first-child { padding-left: var(--pad); }
+  .stats div:last-child { padding-right: var(--pad); }
+  .stats small, .stats b, .stats em { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .stats div:last-child { border-right: 0; }
+  .stats small { display: block; }
   .stats small, .members small { color: var(--dim); font-size: 12.5px; }
-  .stats b { display: block; margin-top: 6px; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .stats b { display: block; margin-top: 6px; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .stats em { display: block; margin-top: 4px; font-style: normal; font-size: 12.5px; color: var(--dim); }
   .goals .head h3 { padding: 0; }
   .stats b span { font-size: 13px; color: var(--dim); font-weight: 500; margin-left: 5px; }
@@ -397,7 +416,7 @@
   h3 { justify-content: flex-start; font-size: 14px; font-weight: 600; }
   h3 small { color: var(--dim); font-weight: 450; font-size: 13px; }
   .head > small { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 12.5px; }
-  .goal { display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(80px, 210px) 110px 140px; align-items: center; gap: 16px; padding: 14px var(--pad); border-top: 1px solid var(--divider); }
+  .goal { display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(80px, 210px) 150px 140px; align-items: center; gap: 16px; padding: 14px var(--pad); border-top: 1px solid var(--divider); }
   .glyph { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--stroke); color: var(--dim); }
   .what b, .who b { display: block; font-size: 14px; font-weight: 600; }
   .what small { display: block; margin-top: 2px; color: var(--dim); font-size: 12.5px; }
@@ -407,14 +426,17 @@
   .bar { display: block; flex: 1; height: 5px; border-radius: 3px; background: var(--surface); overflow: hidden; }
   .bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #c9b8ff, #ff9dc4); }
   .bar.met i { background: #7fe0b5; }
-  .count { text-align: right; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .track { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+  .track .bar { flex: none; }
+  .track small { color: var(--dim); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .count { white-space: nowrap; text-align: right; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .reward, .paid { justify-self: end; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap; }
   .reward { padding: 5px 11px; border-radius: 999px; border: 1px solid #6b5426; background: #1c160b; color: #f3d9a0; }
   .paid { color: #7fe0b5; }
   .note { padding: 0 var(--pad) 14px; color: var(--dim); font-size: 12.5px; line-height: 1.45; }
   .goals .note:first-of-type { padding-top: 4px; }
   .members { border-bottom: 0; }
-  .row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(120px, 1.2fr) 80px 90px; align-items: center; gap: 16px; padding: 12px var(--pad); border-top: 1px solid var(--divider); }
+  .row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(120px, 1.2fr) 80px 96px 90px; align-items: center; gap: 16px; padding: 12px var(--pad); border-top: 1px solid var(--divider); }
   .row.labels { color: var(--dim); font-size: 12.5px; padding-top: 10px; padding-bottom: 10px; }
   .row.labels span:nth-child(n+3) { text-align: right; }
   .who { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -425,6 +447,8 @@
   .hours { display: flex; align-items: center; gap: 12px; }
   .hours b { min-width: 52px; text-align: right; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .num { text-align: right; font-variant-numeric: tabular-nums; font-size: 13.5px; }
+  .num.staked { min-width: 0; }
+  .num.staked small { display: block; margin-top: 2px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .now { justify-self: end; color: var(--dim); font-size: 13px; display: inline-flex; align-items: center; gap: 7px; }
   .now.on::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #7fe0b5; }
   .wide { width: calc(100% - 2 * var(--pad)); margin: 18px var(--pad) 0; justify-content: center; }
@@ -436,8 +460,8 @@
   .tools small { margin-left: auto; color: var(--dim); font-size: 12.5px; }
   .search { display: flex; flex-direction: row; align-items: center; gap: 8px; width: clamp(160px, 18vw, 240px); padding: 0 10px; min-height: 34px; border: 1px solid var(--stroke); border-radius: 8px; color: var(--dim); }
   .search input { flex: 1; min-width: 0; min-height: 0; padding: 0; border: 0; outline: none; color: var(--ink); font-size: 13px; background: none; }
-  .row.list { grid-template-columns: minmax(0, 1fr) 168px 52px 76px 40px 72px; gap: 18px; padding-block: 10px; }
-  .row.ranked { grid-template-columns: 36px minmax(0, 1fr) 168px 56px 76px 72px; gap: 18px; padding-block: 10px; }
+  .row.list { grid-template-columns: minmax(0, 1fr) 150px 52px 76px 84px 40px 72px; gap: 18px; padding-block: 10px; }
+  .row.ranked { grid-template-columns: 36px minmax(0, 1fr) 150px 56px 76px 84px 72px; gap: 18px; padding-block: 10px; }
   :is(.list, .ranked).labels { position: sticky; top: 0; z-index: 1; background: var(--bg, #000); border-top: 0; padding-block: 9px; font-size: 12px; }
   :is(.list, .ranked).labels span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   :is(.list, .ranked).labels span:nth-child(n+2) { text-align: right; }
@@ -483,11 +507,12 @@
     .body.find, .body.chat { grid-template-columns: minmax(0, 1fr); }
     .start { border-left: 0; border-top: 1px solid var(--stroke); }
     .stats { grid-template-columns: 1fr 1fr; }
-    .stats div:nth-child(2) { border-right: 0; }
+    .stats div:nth-child(2n) { border-right: 0; }
+    .stats div { padding-inline: var(--pad); }
     .goal { grid-template-columns: 34px minmax(0, 1fr) auto; }
-    .goal .bar, .goal .segs { grid-column: 2 / -1; }
+    .goal > .bar, .goal .track, .goal .segs { grid-column: 2 / -1; }
     .row { grid-template-columns: minmax(0, 1fr) 90px; }
-    .row > :nth-child(3), .row > :nth-child(4) { display: none; }
+    .row > :nth-child(3), .row > :nth-child(4), .members .row > :nth-child(5) { display: none; }
     .row.list { grid-template-columns: minmax(0, 1fr) auto; }
     .row.list > :nth-child(n+2):not(.go) { display: none; }
     .hero { flex-wrap: wrap; }

@@ -74,7 +74,8 @@ pub const STAKE_COUNTS: u64 = 100 * ORN;
 /// `GOAL_MEMBERS` members holding `STAKE_COUNTS` or more.
 pub const STAKE_PER_MEMBER: u64 = 500 * ORN;
 /// Spread the stake: this many validators backed, none holding more than
-/// half of what the crew holds.
+/// half of what the crew holds (two thirds when two); fewer while the network has fewer that
+/// people stake behind, but never under two.
 pub const SPREAD_VALIDATORS: usize = 3;
 /// Stake more: this much new stake per member, in by the last three days
 /// of the week and kept to its end, above the most each had staked in the
@@ -360,7 +361,9 @@ impl Store {
              -- Epoch starts whose stake was read, and when.
              CREATE TABLE IF NOT EXISTS crew_stake_epochs (
                  epoch INTEGER PRIMARY KEY,
-                 time INTEGER NOT NULL
+                 time INTEGER NOT NULL,
+                 -- Validators anyone had stake behind (other than their own).
+                 validators INTEGER NOT NULL DEFAULT 0
              );
              CREATE INDEX IF NOT EXISTS crew_stake_epochs_by_time ON crew_stake_epochs (time);
              -- Crew members' stake at each read, by validator (its operator's
@@ -785,7 +788,12 @@ impl Store {
             }
         }
         let tx = self.db.unchecked_transaction()?;
-        tx.execute("INSERT INTO crew_stake_epochs (epoch, time) VALUES (?1, ?2)", params![stakes.epoch as i64, at as i64])?;
+        let open: std::collections::HashSet<&str> =
+            stakes.by_wallet.iter().flat_map(|(wallet, behind)| behind.iter().filter(move |(v, _)| v != wallet).map(|(v, _)| v.as_str())).collect();
+        tx.execute(
+            "INSERT INTO crew_stake_epochs (epoch, time, validators) VALUES (?1, ?2, ?3)",
+            params![stakes.epoch as i64, at as i64, open.len() as i64],
+        )?;
         for ((account, validator), amount) in held {
             tx.execute(
                 "INSERT INTO crew_stakes (account, epoch, validator, amount) VALUES (?1, ?2, ?3, ?4)",
@@ -1075,11 +1083,20 @@ impl Store {
                 let total: u64 = by_validator.values().sum();
                 let backed = by_validator.values().filter(|a| **a >= STAKE_COUNTS).count();
                 let biggest = by_validator.values().copied().max().unwrap_or(0);
-                let spread = total > 0 && biggest * 2 <= total;
+                // As many as the network offers this week, up to three.
+                let open: i64 = self.db.query_row(
+                    "SELECT COALESCE(MAX(validators), 0) FROM crew_stake_epochs WHERE time >= ?1 AND time < ?2",
+                    params![start as i64, end as i64],
+                    |r| r.get(0),
+                )?;
+                let wanted = (open as usize).clamp(2, SPREAD_VALIDATORS);
+                // None holding over half; with only two to choose from, over
+                // two thirds.
+                let spread = total > 0 && if wanted == 2 { biggest * 3 <= total * 2 } else { biggest * 2 <= total };
                 Progress {
-                    done: backed.min(SPREAD_VALIDATORS) as i64,
-                    target: SPREAD_VALIDATORS as i64,
-                    met: at >= end && enough && backed >= SPREAD_VALIDATORS && spread,
+                    done: backed.min(wanted) as i64,
+                    target: wanted as i64,
+                    met: at >= end && enough && backed >= wanted && spread,
                 }
             }
             Goal::StakeMore => {
@@ -1991,6 +2008,35 @@ mod tests {
         let page = store.crew_member_rows(crew, None, next).unwrap();
         let maya_row = page.iter().find(|m| m["id"] == maya).unwrap();
         assert_eq!(maya_row["validators"], 2);
+    }
+
+    #[test]
+    fn with_two_validators_open_backing_both_is_spread() {
+        let store = Store::in_memory().unwrap();
+        let (crew, _maya, _sam, _ana) = crew_of_three(&store);
+        let week = crew_week(NOW);
+        let monday = crew_week_start(week);
+        let (a, b) = ("aa".repeat(32), "bb".repeat(32));
+        for h in 0..(7 * 24) {
+            let t = monday + h * HOUR;
+            let stakes = crate::explorer::Stakes {
+                epoch: t / HOUR,
+                by_wallet: vec![
+                    (wallet(1), vec![(a.clone(), 600 * ORN)]),
+                    (wallet(2), vec![(b.clone(), 400 * ORN)]),
+                    (wallet(3), vec![(b.clone(), 200 * ORN)]),
+                ],
+            };
+            store.track_crew_stakes(&stakes, t).unwrap();
+        }
+        let goals = store.crew_goals_now(crew, monday + 6 * DAY).unwrap();
+        assert_eq!(goals[5]["target"], 2, "only two validators take stake this week");
+        store.crew_settle(monday + WEEK + HOUR).unwrap();
+        let spread: bool = store
+            .db
+            .query_row("SELECT EXISTS(SELECT 1 FROM crew_goals WHERE crew = ?1 AND week = ?2 AND goal = 6)", params![crew, week], |r| r.get(0))
+            .unwrap();
+        assert!(spread, "600 and 600: no more than two thirds on one");
     }
 
     #[test]

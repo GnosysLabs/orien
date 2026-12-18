@@ -1004,5 +1004,14 @@
   "Hours": "Часы",
   "Goals": "Цели",
   "Crews aren’t open on Orien Network yet.": "Команды в Orien Network пока не открыты.",
-  "Mining Crew": "Майнинг-команда"
+  "Hold the stake": "Удержать стейк",
+  "Keep 500 ORN a member staked all week": "Держать 500 ORN на участника в стейкинге всю неделю",
+  "Spread the stake": "Распределить стейк",
+  "Spread stake across validators, not just one": "Распределить стейк между валидаторами, а не на одного",
+  "Add 100 ORN a member by Friday and keep it": "Добавить 100 ORN на участника до пятницы и сохранить",
+  "{0} of {1} ORN": "{0} из {1} ORN",
+  "{0} of {1} validators": "{0} из {1} валидаторов",
+  "Paid when the week ends": "Выплата в конце недели",
+  "{0} validators": "Валидаторов: {0}",
+  "1 validator": "1 валидатор"
 }

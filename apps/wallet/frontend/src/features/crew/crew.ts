@@ -59,6 +59,9 @@ export const goalText: Record<CrewGoal['goal'], [Label, Label]> = {
   together: ['Mine together', '25 hours for each member, added up'],
   clock: ['Round the clock', 'Someone mining in all 24 hours of a day'],
   full_house: ['Full house', 'Every member mines on the same day'],
+  stake_hold: ['Hold the stake', 'Keep 500 ORN a member staked all week'],
+  stake_spread: ['Spread the stake', 'Spread stake across validators, not just one'],
+  stake_more: ['Stake more', 'Add 100 ORN a member by Friday and keep it'],
 };
 
 /** "in 3 days", "in 5 hours", for the weekly reset. */

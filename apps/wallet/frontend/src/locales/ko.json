@@ -1004,5 +1004,14 @@
   "Hours": "시간",
   "Goals": "목표",
   "Crews aren’t open on Orien Network yet.": "크루는 아직 Orien Network에서 열리지 않았어요.",
-  "Mining Crew": "채굴 크루"
+  "Hold the stake": "스테이크 유지",
+  "Keep 500 ORN a member staked all week": "멤버당 500 ORN을 한 주 내내 스테이킹 유지",
+  "Spread the stake": "스테이크 분산",
+  "Spread stake across validators, not just one": "스테이크를 한 곳이 아닌 여러 검증자에 분산",
+  "Add 100 ORN a member by Friday and keep it": "금요일까지 멤버당 100 ORN 추가하고 유지",
+  "{0} of {1} ORN": "{0} / {1} ORN",
+  "{0} of {1} validators": "검증인 {0} / {1}곳",
+  "Paid when the week ends": "주가 끝나면 지급",
+  "{0} validators": "검증인 {0}곳",
+  "1 validator": "검증인 1곳"
 }

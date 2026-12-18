@@ -1004,5 +1004,14 @@
   "Hours": "时长",
   "Goals": "目标",
   "Crews aren’t open on Orien Network yet.": "Orien Network 上的小队还未开放。",
-  "Mining Crew": "挖矿小队"
+  "Hold the stake": "保持质押",
+  "Keep 500 ORN a member staked all week": "每位成员整周质押 500 ORN",
+  "Spread the stake": "分散质押",
+  "Spread stake across validators, not just one": "把质押分散到多个验证者，而不是只押一个",
+  "Add 100 ORN a member by Friday and keep it": "周五前每位成员追加 100 ORN 并保持",
+  "{0} of {1} ORN": "{0} / {1} ORN",
+  "{0} of {1} validators": "{0} / {1} 个验证节点",
+  "Paid when the week ends": "本周结束时发放",
+  "{0} validators": "{0} 个验证节点",
+  "1 validator": "1 个验证节点"
 }

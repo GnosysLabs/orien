@@ -232,7 +232,7 @@ async fn past_days_top_miners_are_filled_in_once_the_rule_knows_them() {
     let base = 1_795_000_000 - (1_795_000_000 % 86_400);
     let times: BTreeMap<u64, u64> = (10..=34).map(|e| (e, base + (e - 10) * 3600 + 4 * 3600)).collect();
     let closed_the_day = times[&30];
-    let mined = Mined { since: 10, upto: 34, by_epoch, times };
+    let mined = Mined { since: 10, upto: 34, by_epoch, times, stakes: None };
     // Told with nobody verified: no top miner of the day, since only members count.
     store_for_tests(&app, |s| s.tell(&mined, &HashMap::new()).unwrap());
     let (_, feed) = ask(&app, "GET", "/api/market/community/feed?only=network", None, None).await;
@@ -294,7 +294,7 @@ fn streaks_and_the_days_top_miner_are_posted() {
     // Checkpoints at 23:00 and 00:00 across a day boundary: 12 → day n, 13 → day n+1 ... make 20 the first of a new day.
     let base = 1_795_000_000 - (1_795_000_000 % 86_400) + 20 * 3600 - 20 * 3600; // midnight
     let times = (10..=34).map(|e| (e, base + (e - 10) * 3600 + 4 * 3600)).collect(); // epoch 30 is the first past midnight
-    let mined = Mined { since: 10, upto: 34, by_epoch, times };
+    let mined = Mined { since: 10, upto: 34, by_epoch, times, stakes: None };
     let owners = HashMap::from([(address(1), 7)]);
     let at_33 = happenings(&mined, &owners, 33);
     assert!(at_33.iter().any(|(kind, subject, data)| kind == "streak" && *subject == Some(7) && data["hours"] == 24), "{at_33:?}");

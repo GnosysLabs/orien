@@ -1004,5 +1004,14 @@
   "Hours": "घंटे",
   "Goals": "लक्ष्य",
   "Crews aren’t open on Orien Network yet.": "Orien Network पर क्रू अभी शुरू नहीं हुई हैं।",
-  "Mining Crew": "माइनिंग क्रू"
+  "Hold the stake": "स्टेक बनाए रखें",
+  "Keep 500 ORN a member staked all week": "हर सदस्य पूरे हफ़्ते 500 ORN स्टेक रखे",
+  "Spread the stake": "स्टेक बाँटें",
+  "Spread stake across validators, not just one": "स्टेक को कई वैलिडेटरों में बाँटें, सिर्फ़ एक में नहीं",
+  "Add 100 ORN a member by Friday and keep it": "शुक्रवार तक हर सदस्य 100 ORN और जोड़े और बनाए रखे",
+  "{0} of {1} ORN": "{1} में से {0} ORN",
+  "{0} of {1} validators": "{1} में से {0} वैलिडेटर्स",
+  "Paid when the week ends": "हफ़्ता खत्म होने पर भुगतान",
+  "{0} validators": "{0} वैलिडेटर्स",
+  "1 validator": "1 वैलिडेटर"
 }

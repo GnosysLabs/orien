@@ -17,30 +17,36 @@ export function sampleCrews(me: Person, people: Person[], now: number) {
     { goal: 'together', done: 141, target: 225, met: null, rays: 40 },
     { goal: 'clock', done: 24, target: 24, met: starts + 2 * 86400, rays: 20 },
     { goal: 'full_house', done: 7, target: 9, met: null, rays: 30 },
+    { goal: 'stake_hold', done: 3860, target: 4500, met: null, rays: 60 },
+    { goal: 'stake_spread', done: 2, target: 3, met: null, rays: 60 },
+    { goal: 'stake_more', done: 640, target: 900, met: null, rays: 60 },
   ];
   const face = (p: Person) => ({ id: p.id, name: p.name, picture: p.picture, look: p.look });
   let ids = 0;
   const crew = (name: string, slug: string, emblem: string, o: Partial<CrewSummary>): CrewSummary => ({
     id: ++ids, name, slug, motto: '', emblem, public: true, level: 1, tag: null, colour: null, animated: false,
     created: now - 40 * 86400, founder: people[0]!.name, members: 6, seats: 10, full: false, hours: 120,
-    mined: '2400000000000', mining: 2, recruits: 1, next_level: { level: 2, recruits: 3, seats: 20 }, ...o,
+    mined: '2400000000000', mining: 2, recruits: 1, staked: '1800000000000', validators: 2, next_level: { level: 2, recruits: 3, seats: 20 }, ...o,
   });
   const list = [
     crew('Night Shift', 'night-shift', 'moon', { motto: 'We mine while you sleep', level: 2, tag: 'NIGHT', colour: 'violet', members: 9, seats: 20,
-      hours: 141, mined: '6120000000000', mining: 4, recruits: 6, rank: 2, crews: 37, founder: 'mira', group: 2,
+      hours: 141, mined: '6120000000000', mining: 4, recruits: 6, staked: '4920000000000', validators: 2, rank: 2, crews: 37, founder: 'mira', group: 2,
       next_level: { level: 3, recruits: 10, seats: 30 }, faces: people.slice(0, 5).map(face) }),
     crew('Hashbrowns', 'hashbrowns', 'flame', { motto: 'Breakfast of miners', level: 3, tag: 'HASH', colour: 'orange', members: 24, seats: 30,
-      hours: 388, mined: '15800000000000', mining: 11, recruits: 14, rank: 1, founder: 'alex_m', next_level: { level: 4, recruits: 25, seats: 50 } }),
-    crew('Lagos Rigs', 'lagos-rigs', 'zap', { motto: 'Naija no dey carry last', members: 10, seats: 10, full: true, hours: 96, mined: '3900000000000', rank: 3, founder: 'jonah' }),
-    crew('Quiet Hours', 'quiet-hours', 'leaf', { members: 4, hours: 52, mined: '1700000000000', mining: 1, recruits: 0, rank: 6, founder: 'lena' }),
-    crew('Block Party', 'block-party', 'rocket', { motto: 'Every checkpoint is a party', members: 7, hours: 71, mined: '2900000000000', rank: 4, founder: 'river' }),
+      hours: 388, mined: '15800000000000', mining: 11, recruits: 14, staked: '13650000000000', validators: 4, rank: 1, founder: 'alex_m', next_level: { level: 4, recruits: 25, seats: 50 } }),
+    crew('Lagos Rigs', 'lagos-rigs', 'zap', { motto: 'Naija no dey carry last', members: 10, seats: 10, full: true, hours: 96, mined: '3900000000000', staked: '5200000000000', validators: 3, rank: 3, founder: 'jonah' }),
+    crew('Quiet Hours', 'quiet-hours', 'leaf', { members: 4, hours: 52, mined: '1700000000000', staked: '650000000000', validators: 1, mining: 1, recruits: 0, rank: 6, founder: 'lena' }),
+    crew('Block Party', 'block-party', 'rocket', { motto: 'Every checkpoint is a party', members: 7, hours: 71, mined: '2900000000000', staked: '2300000000000', rank: 4, founder: 'river' }),
   ];
   const ours = list[0]!;
   const hours = [31, 24, 22, 19, 17, 12, 9, 5, 2];
+  const staked = [1250, 900, 760, 600, 520, 410, 300, 180, 0];
+  const backed = [2, 1, 2, 1, 1, 1, 1, 1, 0];
   const crowd = [me, ...people].slice(0, 9);
   const members: CrewMember[] = crowd.map((p, i) => ({
     ...face(p), captain: i <= 1, founder: p.name === 'mira', joined: now - (40 - i * 4) * 86400,
     invited_by: i > 2 ? crowd[i % 3]!.name : null, hours: hours[i]!, mined: String(hours[i]! * 42000000000),
+    staked: String(staked[i]! * 1e9), validators: backed[i]!,
     mining: i % 2 === 0, brought: i === 0 ? 2 : i === 1 ? 3 : 0, new_miner: i >= 7 ? 'counted' : null, you: p.id === me.id,
   }));
   const invites: CrewInviteRow[] = [
@@ -63,7 +69,7 @@ export function sampleCrews(me: Person, people: Person[], now: number) {
       case 'crews': {
         const q = r.term.trim().toLowerCase();
         const crews: CrewList = { crews: list.filter(c => c.public && (!q || c.name.toLowerCase().includes(q))).sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99)), top: [], count: list.length, yours: joined };
-        const all = [...list, crew('Owl Parliament', 'owl-parliament', 'bird', { public: false, colour: 'teal', level: 2, members: 14, seats: 20, hours: 233, mined: '9400000000000', mining: 6 })]
+        const all = [...list, crew('Owl Parliament', 'owl-parliament', 'bird', { public: false, colour: 'teal', level: 2, members: 14, seats: 20, hours: 233, mined: '9400000000000', staked: '8100000000000', validators: 3, mining: 6 })]
           .sort((a, b) => b.hours - a.hours);
         crews.board = all.map((c, i) => ({ ...c, slug: c.public ? c.slug : null, rank: i + 1, goals_met: [3, 2, 1, 1, 0, 0][i] ?? 0 }));
         crews.top = crews.board.slice(0, 5);
@@ -74,7 +80,7 @@ export function sampleCrews(me: Person, people: Person[], now: number) {
         return { ...(other ? list[1]! : ours), inviter: face(people[other ? 1 : 0]!), code: r.code, recruit_hours: 10, window_hours: 12 };
       }
       case 'crew_start': {
-        list.unshift(crew(r.name, r.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), r.emblem, { motto: r.motto, colour: r.colour ?? null, public: r.public, members: 0, hours: 0, mined: '0', mining: 0, recruits: 0, founder: me.name }));
+        list.unshift(crew(r.name, r.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), r.emblem, { motto: r.motto, colour: r.colour ?? null, public: r.public, members: 0, hours: 0, mined: '0', staked: '0', validators: 0, mining: 0, recruits: 0, founder: me.name }));
         joined = list[0]!.slug;
         return page();
       }
