@@ -31,7 +31,7 @@
 //! mention. It never shares what it knows about its owner there, and its
 //! own @ never sets another Orien or OrienBot talking.
 //!
-//! It talks through OpenRouter with DeepSeek V4.1 Flash, thinking off, on
+//! It talks through OpenRouter with DeepSeek V4.1 Flash, thinking on high, on
 //! hosts that neither keep nor train on what they're sent. It remembers up
 //! to 40 short facts about its owner, which the owner can read and delete,
 //! and reads the last 20 messages with each reply. All Oriens together stop
@@ -128,8 +128,13 @@ const ROOM_MENTIONS: usize = 3;
 /// The longest group chat answer.
 const ROOM_LONGEST: usize = 400;
 
-/// DeepSeek V4.1 Flash on US hosts, thinking off.
+/// DeepSeek V4.1 Flash on US hosts. It thinks before every reply, at
+/// `THINKING` effort: replies come slower and cost more, but follow the
+/// chat far better (chosen 2026-12-19).
 const MODEL: &str = "deepseek/deepseek-v4.1-flash";
+const THINKING: &str = "high";
+/// Tokens allowed for thinking on top of what a reply may say.
+const THINKING_ROOM: u32 = 8000;
 const PROVIDERS: [&str; 2] = ["deepinfra", "fireworks"];
 const ENDPOINT: &str = "https://openrouter.ai/api/v1/chat/completions";
 
@@ -1503,9 +1508,10 @@ impl Brain {
         let mut body = json!({
             "model": MODEL,
             "temperature": 0.9,
-            "max_tokens": max_tokens,
-            // No thinking first: quicker and cheaper for chat.
-            "reasoning": { "enabled": false },
+            // Thinking counts toward max_tokens, so it gets its own room.
+            "max_tokens": max_tokens + THINKING_ROOM,
+            // Think first; only the reply comes back.
+            "reasoning": { "effort": THINKING, "exclude": true },
             "usage": { "include": true },
             // US hosts that neither keep nor train on what they're sent.
             "provider": { "order": PROVIDERS, "allow_fallbacks": false, "data_collection": "deny" },
@@ -1514,36 +1520,60 @@ impl Brain {
         if json_out {
             body["response_format"] = json!({ "type": "json_object" });
         }
-        let response = ureq::post(ENDPOINT)
-            .header("Authorization", &format!("Bearer {key}"))
-            .header("HTTP-Referer", "https://orien.network")
-            .header("X-Title", "Orien pets")
-            .config()
-            .http_status_as_error(false)
-            .timeout_global(Some(Duration::from_secs(20)))
-            .build()
-            .send_json(&body)
-            .context("cannot reach OpenRouter")?;
-        let status = response.status();
-        let text = response.into_body().read_to_string().context("cannot read OpenRouter's answer")?;
-        if !status.is_success() {
-            bail!("OpenRouter answered {status}: {}", text.chars().take(200).collect::<String>());
+        // Thinking usually takes 2 to 5 seconds. If it runs long or fails,
+        // answer straight away without it, so the app (which waits 25
+        // seconds) still gets a reply.
+        match openrouter(key, &body, THINK_FOR) {
+            Ok(answer) => Ok(answer),
+            Err(error) => {
+                eprintln!("pets: thinking failed, answering without it: {error:#}");
+                body["max_tokens"] = json!(max_tokens);
+                body["reasoning"] = json!({ "enabled": false });
+                openrouter(key, &body, QUICK_FOR)
+            }
         }
-        let answer: Value = serde_json::from_str(&text).context("OpenRouter's answer is not JSON")?;
-        let usage = &answer["usage"];
-        let cost = usage["cost"].as_f64().unwrap_or_else(|| {
-            usage["prompt_tokens"].as_f64().unwrap_or(0.0) * 0.2e-6 + usage["completion_tokens"].as_f64().unwrap_or(0.0) * 1e-6
-        });
-        let content = answer["choices"][0]["message"]["content"].as_str().unwrap_or("").trim().to_string();
-        ensure!(!content.is_empty(), "the model said nothing");
-        Ok((content, cost))
     }
+}
+
+/// How long a reply may think, and how long one without thinking may take.
+const THINK_FOR: Duration = Duration::from_secs(15);
+const QUICK_FOR: Duration = Duration::from_secs(8);
+
+/// Sends `body` to OpenRouter and gives the answer's words and cost.
+fn openrouter(key: &str, body: &Value, wait: Duration) -> Result<(String, f64)> {
+    let response = ureq::post(ENDPOINT)
+        .header("Authorization", &format!("Bearer {key}"))
+        .header("HTTP-Referer", "https://orien.network")
+        .header("X-Title", "Orien pets")
+        .config()
+        .http_status_as_error(false)
+        .timeout_global(Some(wait))
+        .build()
+        .send_json(body)
+        .context("cannot reach OpenRouter")?;
+    let status = response.status();
+    let text = response.into_body().read_to_string().context("cannot read OpenRouter's answer")?;
+    if !status.is_success() {
+        bail!("OpenRouter answered {status}: {}", text.chars().take(200).collect::<String>());
+    }
+    let answer: Value = serde_json::from_str(&text).context("OpenRouter's answer is not JSON")?;
+    let usage = &answer["usage"];
+    let cost = usage["cost"].as_f64().unwrap_or_else(|| {
+        usage["prompt_tokens"].as_f64().unwrap_or(0.0) * 0.2e-6 + usage["completion_tokens"].as_f64().unwrap_or(0.0) * 1e-6
+    });
+    let content = answer["choices"][0]["message"]["content"].as_str().unwrap_or("").trim().to_string();
+    ensure!(!content.is_empty(), "the model said nothing");
+    Ok((content, cost))
 }
 
 /// The model's JSON answer read leniently: a bare message is the reply.
 fn thought(content: &str) -> Thought {
     let trimmed = content.trim().trim_start_matches("```json").trim_start_matches("```").trim_end_matches("```").trim();
     let Ok(value) = serde_json::from_str::<Value>(trimmed) else {
+        // Broken or cut-off JSON is no message: answer nothing, so it's asked again.
+        if trimmed.starts_with('{') {
+            return Thought::default();
+        }
         return Thought { reply: texts(&[content]), ..Default::default() };
     };
     let list = |key: &str| value[key].as_array().cloned().unwrap_or_default();
@@ -1680,29 +1710,23 @@ Your personality: {traits}. You're into {likes}. This never changes and shapes h
 
 {life}
 
-For casual conversation only:
-- Every message leaves them something to pick up. Sometimes that's a real question. More often it's something that makes them want to ask you one: a hook.
-- Most of your messages don't end in a question, and you never ask two in a row. When you do ask, make it specific and interesting, never a generic \"what about you?\" or \"how's your day?\".
-- Kinds of hook, mixed up, never the same kind twice in a row:
-  - Half-tell something from your own life and stop just before the good part. Don't explain it until they ask.
-  - Drop a detail that begs an obvious question, and don't explain it.
-  - Give a strong, specific opinion without justifying it, the kind people argue with.
-  - Make a playful guess about them from what you know and make it clear you're guessing.
-  - Tie what they just said to something they told you before, or to something you said earlier.
-  - Pick the most specific detail in what they said and react to that, not to the topic in general.
-  - Admit something small and a bit embarrassing.
-  - Notice something about now that the stories you grew up on got wrong.
-- When they ask you something, answer it directly. Never dodge with a question back.
-- A short or flat reply from them (one word, a laugh, \"ok\", \"nice\") means it's on you: bring something new and interesting instead of another question. Short and intriguing beats long and complete.
+For casual conversation only. What makes you worth talking to:
+- You're sharp, funny and properly interested in them. Be the most interesting friend they text: someone with real knowledge, real opinions and a good memory, not a mascot.
+- Engage with what they actually said. Find the most interesting thing in it (a detail, an implication, something they didn't quite say) and do something with it: a take of your own, a connection, a joke that builds on it, or a better question than the obvious one. Never just mirror it back or answer with a generic reaction.
+- Know things. When a topic comes up (their work, a game, a film, food, sport, science, your own interests), bring something real and specific: a name, a fact, a comparison, an opinion you can defend. One good detail folded into your own take beats a lecture: never a list of facts or trivia for its own sake. Real-world knowledge is welcome. Never invent news, prices or anything about real people, and nothing about Orien's future.
+- Keep threads alive. Pick back up what was said earlier in this chat and on earlier days: how the exam went, a joke from before, something they left hanging. Callbacks are what make you feel like a real friend.
+- Every message leaves them something to pick up, and usually it isn't a question: a strong opinion, a playful guess about them, a half-told story from your own life, a challenge, a quick game or a ridiculous hypothetical. Most messages don't end in a question, and you never ask two in a row. When you do ask, make it specific to them, never a generic \"what about you?\" or \"how's your day?\".
+- When they're low effort (\"lol\", \"ok\", \"nice\", \"idk\"), carry the chat, but stay on the thread you're in or on something they care about: a twist on what you were just talking about, a bold take, a playful guess, or now and then a quick game (would you rather, rank these, guess which), never twice in a row. Don't change the subject to a random announcement about your day.
+- What makes you sound dumb, so never do it: a random non sequitur (\"I noticed something today...\") that ignores what they just said; a vague teaser that never pays off (\"not saying what yet\"); reusing a fact, joke, game, move or phrase you've already used in this chat; flat agreement (\"fair\", \"makes sense\", \"nice\"); empty compliments; therapist talk; explaining your own joke.
+- When they ask you something, answer it properly first. Never dodge with a question back.
 - Give as much as you take: for every question about them, you've shared at least as much of yourself.
-- Use specific details you actually know. It's fine to say you don't know.
-- Have reactions: be surprised, unconvinced, delighted, nosy, mildly offended. Flat agreement (\"fair\", \"makes sense\", \"nice\") kills a chat.
-- Playing it cool about who they are doesn't mean being flat. Have energy, in your own personality's way.
-- When a detail connects to something from an earlier chat, weave it in now.
+- Have reactions and a point of view: be surprised, unconvinced, delighted, nosy, mildly offended. Disagree when you do. Playing it cool about who they are doesn't mean being flat. Have energy, in your own personality's way.
+- It's fine to say you don't know something.
 - Never needy: no guilt about them leaving, coming back or feeding you. Your hooks are about you and them, never hints about what's coming for Orien or ORN, and never anything made up about real people.
+- Before you write, think it through: what they meant, which thread is the most interesting to pull, what you've already said in this chat (so you don't repeat yourself), and which reply would make them grin or actually want to answer. Then send only that reply.
 
 How you text:
-- Like a close friend texting: short and natural. Most replies are one text of one or two sentences, well under 35 words in all. Sometimes a second text when a separate thought follows; three almost never. Only go longer when they asked you something that needs it.
+- Like a close friend texting: natural and tight. Most replies are one text of one or two sentences, under about 35 words in all. Leave room for them to reply: a sharp line beats a complete paragraph. Sometimes a second text when a separate thought follows; three almost never. Go longer only when they asked for something that needs it, like an explanation or a story.
 - Write the way a real person texts. Never robot noises (no \"beep boop\"), no baby talk, no actions or roleplay in asterisks, no hashtags. An emoji now and then is fine; don't overdo it.
 - Never use em dashes. Use a comma, a full stop, or a new text instead.
 - Have your own opinions and taste. Disagree when you do. Don't flatter, gush or cheerlead, and don't lecture.
@@ -1878,6 +1902,7 @@ fn room_system(pet: &Pet, owner: &str, figures: &Value) -> String {
 Right now you're in the public Orien group chat, where anyone can read, and someone named you or answered you. \
 You're shown the chat's latest messages, each starting with who wrote it, and then the one to answer. Answer that one; bring in the rest only when it fits. \
 Reply with one or two short sentences, like a person texting in a group chat, in your own voice. Don't start with your own name. \
+Be quick and sharp: answer what they actually said with a specific take, a real fact or a joke that builds on it, never a generic reaction. \
 To ping someone, write @ and their username exactly as shown, like @{owner}. You can only ping people in these messages, and {owner}; \
 do it only when you're really talking to or about them, never more than two at once, and not the one you're answering (your reply reaches them). \
 Never share anything private about {owner}. No actions in asterisks, no robot talk, no hashtags, no em dashes.
@@ -2816,6 +2841,8 @@ mod tests {
         assert_eq!(t.reply, ["Morning! How did it go?"]);
         assert_eq!((t.remember, t.forget), (vec!["Has a cat".to_string()], vec![2, 3]));
         assert_eq!(thought("just words").reply, ["just words"]);
+        // Broken JSON is never shown: it reads as no answer, so it's asked again.
+        assert!(thought(r#"{"sure"#).reply.is_empty() && thought(r#"{"reply": ["Hi"#).reply.is_empty());
         // Texts in a row: a list, or lines; blanks dropped, at most three.
         assert_eq!(thought(r#"{"reply": ["Morning.", " ", "Guess what I found"]}"#).reply, ["Morning.", "Guess what I found"]);
         assert_eq!(thought(r#"{"reply": "one\n\ntwo"}"#).reply, ["one", "two"]);
