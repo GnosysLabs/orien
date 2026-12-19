@@ -643,6 +643,8 @@
   "{0} forgets everything about you and your chats so far. This can’t be undone.": "{0}はあなたのことと、これまでの会話をすべて忘れます。元に戻せません。",
   "Forget everything": "すべて忘れさせる",
   "Nothing yet. Tell it about yourself and it remembers.": "まだ何もありません。あなたのことを話すと覚えてくれます。",
+  "Updated {0}": "更新: {0}",
+  "It keeps this up to date as you chat. Fix or remove anything here.": "チャットしながら最新の内容に書き直します。ここで自由に直したり消したりできます。",
   "Oriens are AI. Chats stay between you and your Orien, and only what it remembers is kept. It never shares them in the group chat.": "OrienはAIです。会話はあなたとあなたのOrienの間だけのもので、保存されるのは覚えたことだけです。グループチャットで話すことはありません。",
   "Adopt an Orien": "Orienを迎える",
   "Your own AI friend": "あなただけのAIの友だち",

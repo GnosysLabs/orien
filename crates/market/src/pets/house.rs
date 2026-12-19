@@ -8,7 +8,7 @@
 //! (orien_homes) goes with it.
 //!
 //! An Orien's chat and what it remembers move with it: while it's at home
-//! its `pet_messages` and `pet_facts` rows are kept under its own account id
+//! its `pet_messages` and `pet_memory` rows are kept under its own account id
 //! instead of its owner's (an Orien's account never owns an Orien, so the
 //! two can't mix). That's why only a named Orien can move home.
 //!
@@ -214,7 +214,7 @@ impl Store {
             params![owner, at as i64],
         )?;
         self.db.execute("UPDATE pet_messages SET owner = ?2 WHERE owner = ?1", params![owner, account])?;
-        self.db.execute("UPDATE pet_facts SET owner = ?2 WHERE owner = ?1", params![owner, account])?;
+        self.move_memory(owner, account)?;
         self.move_outfit(owner, account)?;
         Ok(())
     }
@@ -247,7 +247,7 @@ impl Store {
         ensure!(moved == 1, "Adopt an Orien first.");
         self.db.execute("DELETE FROM pet_home WHERE owner = ?1 AND account = ?2", params![owner, id])?;
         self.db.execute("UPDATE pet_messages SET owner = ?1 WHERE owner = ?2", params![owner, id])?;
-        self.db.execute("UPDATE pet_facts SET owner = ?1 WHERE owner = ?2", params![owner, id])?;
+        self.move_memory(id, owner)?;
         self.move_outfit(id, owner)?;
         Ok(())
     }
@@ -423,7 +423,7 @@ mod tests {
         let t = hatch_time(&store, maya);
         let first = active(&store, maya).unwrap();
         store.pet_say(maya, true, "hello first", "text", t + 100).unwrap();
-        store.pet_learn(maya, &[], &["likes tea".into()], &[], t + 100).unwrap();
+        store.pet_memory_set(maya, "- likes tea", t + 100).unwrap();
         assert_eq!(store.egg_price(maya).unwrap(), Some(50));
         give_rays(&store, maya, 200);
 
@@ -433,7 +433,7 @@ mod tests {
         assert!(egg.account.is_none());
         assert_eq!(egg.fed_days, 1);
         assert_eq!(store.pet_messages(maya, None).unwrap().0.len(), 0);
-        assert!(store.pet_facts(maya).unwrap().is_empty());
+        assert!(store.pet_memory(maya).unwrap().text.is_empty());
         let home = store.pet_home_view(maya, t + 1_000).unwrap();
         assert_eq!(home.len(), 1);
         assert_eq!(home[0]["id"], first);
@@ -451,7 +451,7 @@ mod tests {
         assert_eq!(active(&store, maya), Some(first));
         let (chat, _) = store.pet_messages(maya, None).unwrap();
         assert_eq!(chat.iter().map(|m| m["body"].as_str().unwrap()).collect::<Vec<_>>(), ["hello first"]);
-        assert_eq!(store.pet_facts(maya).unwrap()[0].1, "likes tea");
+        assert_eq!(store.pet_memory(maya).unwrap().text, "- likes tea");
         assert_eq!(store.pet_home_view(maya, t + 1_400).unwrap()[0]["id"], second);
 
         // The third egg costs 100, then the house is full.

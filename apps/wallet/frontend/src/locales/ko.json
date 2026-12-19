@@ -643,6 +643,8 @@
   "{0} forgets everything about you and your chats so far. This can’t be undone.": "{0}이(가) 당신과 지금까지의 대화를 모두 잊어요. 되돌릴 수 없어요.",
   "Forget everything": "모두 잊기",
   "Nothing yet. Tell it about yourself and it remembers.": "아직 없어요. 자신에 대해 이야기하면 기억해요.",
+  "Updated {0}": "업데이트: {0}",
+  "It keeps this up to date as you chat. Fix or remove anything here.": "대화하면서 계속 새로 정리해요. 여기서 무엇이든 고치거나 지울 수 있어요.",
   "Oriens are AI. Chats stay between you and your Orien, and only what it remembers is kept. It never shares them in the group chat.": "Orien은 AI예요. 대화는 당신과 당신의 Orien 사이에만 있고, 기억한 것만 저장돼요. 그룹 채팅에 절대 공유하지 않아요.",
   "Adopt an Orien": "Orien 입양하기",
   "Your own AI friend": "나만의 AI 친구",

@@ -643,6 +643,8 @@
   "{0} forgets everything about you and your chats so far. This can’t be undone.": "{0} забудет всё о вас и ваших разговорах до этого момента. Это нельзя отменить.",
   "Forget everything": "Забыть всё",
   "Nothing yet. Tell it about yourself and it remembers.": "Пока ничего. Расскажите о себе, и он запомнит.",
+  "Updated {0}": "Обновлено: {0}",
+  "It keeps this up to date as you chat. Fix or remove anything here.": "Он обновляет это по ходу ваших разговоров. Здесь можно что угодно исправить или удалить.",
   "Oriens are AI. Chats stay between you and your Orien, and only what it remembers is kept. It never shares them in the group chat.": "Orien — это ИИ. Переписка остаётся между вами и вашим Orien, сохраняется только то, что он запомнил. В групповом чате он её никогда не раскрывает.",
   "Adopt an Orien": "Завести Orien",
   "Your own AI friend": "Ваш собственный ИИ-друг",

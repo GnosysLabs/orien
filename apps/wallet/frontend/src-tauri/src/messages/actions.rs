@@ -170,6 +170,11 @@ pub enum Action {
     PetForget {
         id: Option<u64>,
     },
+    /// The owner rewrites what their Orien remembers: one document, at most
+    /// 2000 characters. Empty clears it.
+    PetMemory {
+        memory: String,
+    },
     /// Orien Announcements: a page of posts, oldest first.
     Announcements {
         before: Option<u64>,
@@ -538,6 +543,13 @@ impl Network {
             ),
             PetForget { id: Some(id) } if id > 0 => delete(format!("pets/facts/{id}")),
             PetForget { id: None } => post("pets/forget".into(), json!({})),
+            PetMemory { memory } => {
+                let memory = memory.trim();
+                if !memory.is_empty() {
+                    validate_text(memory, 2000)?;
+                }
+                post("pets/memory".into(), json!({"memory":memory}))
+            }
             Announcements { before } => self.get(&match before {
                 Some(id) if id > 0 => format!("announcements?before={id}"),
                 Some(_) => return Err("invalid"),
