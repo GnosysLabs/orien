@@ -2210,10 +2210,11 @@
      the group chat for a few minutes. One warm gold, the Rays' own sun; the
      glow breathes out and back in, so it never jumps. ---- */
   :root { --shout: 255, 175, 72; --shout-ink: var(--rays-sunlight); }
-  .rm-shout { flex-shrink: 0; display: flex; flex-direction: column; gap: 6px; margin: -10px 0 0; padding: 9px 10px 10px 12px;
-    border: 1px solid rgba(var(--shout), 0.42); border-radius: 16px; cursor: pointer; color: var(--ink); font-size: 14px;
-    background: linear-gradient(180deg, rgba(var(--shout), 0.12), rgba(var(--shout), 0.04)), var(--surface);
-    animation: rm-shout-glow 2.6s ease-in-out infinite alternate; }
+  /* Pinned inside the chat, as on desktop: the full width of the messages,
+     flush under the header, a warm wash and one gold line underneath. */
+  .rm-shout { flex-shrink: 0; display: flex; flex-direction: column; gap: 6px; margin: -10px -8px 0; padding: 10px 14px 11px 18px;
+    border: 0; border-bottom: 1px solid rgba(var(--shout), 0.55); border-radius: 0; cursor: pointer; color: var(--ink); font-size: 14px;
+    background: linear-gradient(180deg, rgba(var(--shout), 0.13), rgba(var(--shout), 0.06)); }
   .rm-shout[hidden] { display: none; }
   @keyframes rm-shout-glow { from { box-shadow: 0 0 4px rgba(var(--shout), 0.10); } to { box-shadow: 0 0 16px rgba(var(--shout), 0.30); } }
   .rm-shout-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
