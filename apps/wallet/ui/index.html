@@ -21106,6 +21106,7 @@
   }
   async function openChat(id, from) {
     superOpen("dm");
+    void myLookLoad();
     const viewer = syncInboxOwner();
     logPinned = true;
     leaveRoom();
@@ -21225,7 +21226,9 @@
       const d = chatDay.format(m.created * 1000);
       if (d !== day) { blocks.push([`day:${d}`, `<div class="ch-day">${esc(d)}</div>`]); day = d; }
       const mine = m.sender === chat.me;
-      const look = mine ? lookFor(cm.you || board.me) : lookFor({ id: m.sender, name: c.with_name });
+      // Yours is the shop's answer about you: the Market's DM lists and /me
+      // leave your own look out, so it isn't found by your id unless asked.
+      const look = mine ? myLook() : lookFor({ id: m.sender, name: c.with_name });
       const skin = lookBubble(look);
       const at = chatTime.format(m.created * 1000);
       // Not a GIF's own url we trust: it shows as words.
@@ -21273,7 +21276,7 @@
       const m = pendMsg(p, chat.messages), sticker = stickerOf(m), at = esc(chatTime.format(p.at));
       const d = chatDay.format(p.at);
       if (d !== day) { blocks.push([`day:${d}`, `<div class="ch-day">${esc(d)}</div>`]); day = d; }
-      const skin = lookBubble(lookFor(cm.you || board.me)), big = !p.gif && !p.photos && !p.mood && bigEmoji(p.body);
+      const skin = lookBubble(myLook()), big = !p.gif && !p.photos && !p.mood && bigEmoji(p.body);
       const html = p.gif ? `<div class="env-row dm-gif mine">${cmMedia({ gif: p.gif })}<time>${at}</time></div>`
         : p.photos ? `<div class="env-row dm-photos mine">${pendPics(p.photos)}<time>${at}</time></div>`
         : p.mood ? `<div class="env-row dm-sticker mine">${sticker ? stickerHtml(sticker) : '<span class="pend-sticker"></span>'}<time>${at}</time></div>`
@@ -23362,6 +23365,7 @@
     if (!$("wh-veil").hidden && wh.status && !wh.busy) whPaint();
     if (!$("env-veil").hidden) envDressSend();
     if (chat.room && !$("chat").hidden) { room.key = null; roomPaint(false, true); }
+    else if (chat.conv && !chat.grp && !chat.ai && !$("chat").hidden) paintChat(false);
   }
   // Each slice: a light and a deep shade; the top prize is black and gold.
   const WH_COLORS = [["#ffe27a", "#e0a325"], ["#ff6b74", "#b81f2c"], ["#7fb0ff", "#2b5fd9"], ["#6fe0a6", "#1f9a5c"], ["#c79bff", "#7a3fe0"], ["#3a2a12", "#0d0904"]];
