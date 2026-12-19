@@ -8,6 +8,8 @@
   import Newspaper from '@lucide/svelte/icons/newspaper';
   import Swords from '@lucide/svelte/icons/swords';
   import Adventure from '../battle/Adventure.svelte';
+  import Nesting from './Nesting.svelte';
+  import Egg from '@lucide/svelte/icons/egg';
   import type { Project } from './world.ts';
   import Camera from '@lucide/svelte/icons/camera';
   import Postcard from './Postcard.svelte';
@@ -64,6 +66,14 @@
     if (viewer == null || error === 'login') quest = 'login';
     else if (!world.mine) quest = 'adopt';
     else { quest = undefined; reading = false; adventuring = true; }
+  }
+  // Nesting: pair two Oriens for an egg, as a page over the village like the adventure.
+  let nesting = $state(false);
+  function nest() {
+    if (!act || !world) return;
+    if (viewer == null || error === 'login') quest = 'login';
+    else if (!world.mine) quest = 'adopt';
+    else { quest = undefined; reading = false; nesting = true; }
   }
   // Your house: the Oriens living with you, over the village.
   let housing = $state(false);
@@ -161,7 +171,8 @@
   export function refresh() { return visit(world?.district); }
   export function back() {
     // A stage sheet in the adventure closes first.
-    if (adventuring) { if (!questView?.back()) adventuring = false; }
+    if (nesting) nesting = false;
+    else if (adventuring) { if (!questView?.back()) adventuring = false; }
     else if (housing) housing = false;
     else if (quest) quest = undefined;
     else if (selected?.focused) current?.select(null);
@@ -169,7 +180,7 @@
   }
   export function home() { current?.reset(); }
   export function keyboard(event: KeyboardEvent) {
-    if (adventuring || reading || shot || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (adventuring || nesting || reading || shot || event.ctrlKey || event.metaKey || event.altKey) return;
     if (quest && event.key === 'Escape') { quest = undefined; event.preventDefault(); return; }
     if (housing) { if (event.key === 'Escape') { housing = false; event.preventDefault(); } return; }
     switch (event.key) {
@@ -208,6 +219,14 @@
   {/if}
 {/snippet}
 
+{#snippet nestButton()}
+  {#if world && act}
+    <button class="hud nest" onclick={nest} title={t('Nesting')} aria-label={t('Nesting')}>
+      <Egg size={17}/><span>{t('Nesting')}</span>
+    </button>
+  {/if}
+{/snippet}
+
 {#snippet questButton()}
   {#if world && act}
     <button class="hud quest" onclick={adventure} title={t('Adventure')} aria-label={t('Adventure')}>
@@ -224,10 +243,10 @@
     {#if world && !world.mine && !touch}
       <button class="action" onclick={adopt}>{t('Adopt an Orien')}</button>
     {/if}
-    {#if touch}{@render newspaper()}{@render questButton()}{/if}
+    {#if touch}{@render newspaper()}{@render questButton()}{@render nestButton()}{/if}
     {@render banner?.(busy)}
   </header>
-  <main aria-label="Orienverse" aria-busy={busy} class:away={adventuring}>
+  <main aria-label="Orienverse" aria-busy={busy} class:away={adventuring || nesting}>
     <canvas bind:this={canvas} aria-label={t('Drag to explore. Select an Orien or a house to follow its resident.')} class:visible={!!world}></canvas>
     {#if world}
       <div class="hud location" class:linked={!!selected?.focused && !!selected?.resident.friends?.length}>
@@ -248,7 +267,7 @@
           {/if}
         {/if}
       </div>
-      {#if !touch}<div class="hud-row">{@render newspaper()}{@render questButton()}</div>{/if}
+      {#if !touch}<div class="hud-row">{@render newspaper()}{@render questButton()}{@render nestButton()}</div>{/if}
       {#if selected?.focused && selected.resident.friends?.length}
         <div class="hud friends">
           {#each selected.resident.friends as link}
@@ -349,7 +368,7 @@
         {:else}{t('No Oriens live here yet.')}{/if}
       </div>
     {/if}
-    {#if quest && !adventuring}
+    {#if quest && !adventuring && !nesting}
       <div class="hud status quest-note" role="status">
         <Swords size={17}/>
         <span>{quest === 'login' ? t('Sign in to go on the adventure.') : t('Adopt an Orien to go on the adventure.')}</span>
@@ -379,6 +398,9 @@
   {#if adventuring && act}
     <Adventure bind:this={questView} {act} {touch} close={() => adventuring = false} {picture}/>
   {/if}
+  {#if nesting && act}
+    <Nesting {act} {touch} close={() => nesting = false}/>
+  {/if}
   {#if shot}
     {@const where = shot.district === 0 ? 'Ornlandia' : t('Neighborhood') + ' ' + (shot.district + 1)}
     {@const occasion = shot.period.event ? tr(activities[shot.period.event]) : t(sky[shot.period.weather])}
@@ -404,6 +426,8 @@
   main.away .hud { visibility:hidden; }
   .quest { padding:10px 14px; font-weight:650; color:#1f2a52; background:#dbe6ff; }
   .quest:hover { background:#ebf1ff; }
+  .nest { padding:10px 14px; font-weight:650; color:#3b2a14; background:#ffe6bd; }
+  .nest:hover { background:#fff0d6; }
   .quest-note { gap:10px; flex-wrap:wrap; justify-content:center; max-width:calc(100% - 32px); }
   .quest-note > :global(svg) { color:var(--dim); }
   .gazette:hover { background:#fffae7; }
