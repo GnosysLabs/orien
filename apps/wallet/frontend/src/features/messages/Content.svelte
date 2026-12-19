@@ -10,6 +10,7 @@
   import { messageText, wheelWin, type Message, type Messenger, type Person } from '../../services/messages.ts';
   import { emojiCount, mentionsOf, type Panel } from './model.ts';
   import Picture from './Picture.svelte';
+  import Rain from '../looks/Rain.svelte';
   import Media from './Media.svelte';
   import Emblem from '../crew/Emblem.svelte';
   import InviteCard from '../crew/InviteCard.svelte';
@@ -21,8 +22,10 @@
   import { isMood, MOOD_NAME } from '../pets/stickers.ts';
   import type { Label } from '../../labels.ts';
 
-  let { message, translation, original = $bindable(), picture, open, youtube, quote, members }: {
+  let { skin, message, translation, original = $bindable(), picture, open, youtube, quote, members }: {
     original?: boolean; quote?: Snippet;
+    /** The sender's bubble skin, worn by a caption under a photo, GIF or card. */
+    skin?: { class?: string; style?: string; rain?: boolean };
     /** A group's members, for its messages that don't say whom they name. */
     members?: Person[];
     youtube: Messenger['youtube'];
@@ -74,7 +77,7 @@
 {/snippet}
 
 {#if caption}
-  <div class="caption">{@render quote?.()}{#if showText}{@render body()}{/if}</div>
+  <div class="caption {skin?.class ?? ''}" class:skin={!!skin} style={skin?.style}>{#if skin?.rain}<Rain cell={10} under/>{/if}{@render quote?.()}{#if showText}{@render body()}{/if}</div>
 {:else}
   {@render quote?.()}
 {/if}
