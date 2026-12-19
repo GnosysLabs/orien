@@ -1,4 +1,11 @@
 {
+  "You already shared something similar. Please add new details to the original discussion instead.": "Você já compartilhou algo parecido. Acrescente as novidades à conversa original.",
+  "Give others a chance to respond. Please wait 30 seconds or edit your earlier message.": "Dê tempo para os outros responderem. Aguarde 30 segundos ou edite a mensagem anterior.",
+  "Give others a chance to post. Please wait up to two minutes or reply on your previous post.": "Dê espaço para os outros publicarem. Aguarde até dois minutos ou responda à sua publicação anterior.",
+  "Public posting is paused for repeated messages. Try again in a minute.": "Mensagens repetidas pausaram suas publicações públicas. Tente de novo em um minuto.",
+  "Public posting is paused for up to 5 minutes for repeated messages. Private chats are still available.": "Suas publicações públicas foram pausadas por até 5 minutos devido a mensagens repetidas. Os chats privados continuam disponíveis.",
+  "Public posting is paused for up to 30 minutes for repeated messages. Private chats are still available.": "Suas publicações públicas foram pausadas por até 30 minutos devido a mensagens repetidas. Os chats privados continuam disponíveis.",
+  "A moderator paused public posting for up to 24 hours. Private chats are still available.": "A moderação pausou suas publicações públicas por até 24 horas. Os chats privados continuam disponíveis.",
   "The directory received a reply.": "O diretório recebeu uma resposta.",
   "A connection check failed.": "Falha em um teste de conexão.",
   "Out of sync.": "Fora de sincronia.",
@@ -1176,6 +1183,14 @@
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet deve ser uma versão do Orien Wallet, como 1.11.0.",
   "This app needs a newer Orien Wallet": "Este app precisa de um Orien Wallet mais recente",
   "_patterns": [
+    [
+      "^Public posting paused for repeated messages\\. Try again in 1 minute\\. You can still read and use private chats\\.$",
+      "Mensagens repetidas pausaram suas publicações públicas. Tente de novo em um minuto."
+    ],
+    [
+      "^Public posting paused for repeated messages\\. Try again in (\\d+) minutes\\. You can still read and use private chats\\.$",
+      "Suas publicações públicas foram pausadas por até {0} minutos devido a mensagens repetidas. Os chats privados continuam disponíveis."
+    ],
     [
       "^(.+) reacted to your post$",
       "{0} reagiu à sua publicação"

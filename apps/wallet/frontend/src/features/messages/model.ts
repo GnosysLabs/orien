@@ -1,3 +1,4 @@
+import { postingProblem } from '../../services/posting.ts';
 import { chatKey, type Attachment, type Chat, type Draft, type EnvelopeConfig, type Gif, type Message, type Messenger, type Person, type Photo, type Receipt, type ThreadRow } from '../../services/messages.ts';
 import type { Sticker, StickerMood } from '../pets/stickers.ts';
 
@@ -22,6 +23,8 @@ export function personRow(items: ThreadRow[], person: Person): ThreadRow {
 }
 
 export function problem(error: unknown) {
+  const posting = postingProblem(error);
+  if (posting) return posting;
   switch (error) {
     case 'recovery': return 'This looks like a recovery phrase. Keep those words private.';
     case 'blocked': return 'This conversation is blocked.';
@@ -203,7 +206,7 @@ export function outgoingMessage(out: Outgoing, me: number, author?: Person | nul
 
 /** Refusals about what the message says: its words go back in the box to change. */
 export function rewordable(error: unknown) {
-  return ['recovery', 'moderated', 'invalid'].includes(String(error));
+  return !!postingProblem(error) || ['recovery', 'moderated', 'invalid'].includes(String(error));
 }
 
 /** Sends one Orien sticker on its own, as a reply when one is set. Whatever

@@ -1,4 +1,11 @@
 {
+  "You already shared something similar. Please add new details to the original discussion instead.": "Bạn đã chia sẻ nội dung tương tự. Hãy thêm chi tiết mới vào cuộc thảo luận ban đầu.",
+  "Give others a chance to respond. Please wait 30 seconds or edit your earlier message.": "Hãy để người khác có thời gian trả lời. Đợi 30 giây hoặc sửa tin nhắn trước.",
+  "Give others a chance to post. Please wait up to two minutes or reply on your previous post.": "Hãy để người khác có cơ hội đăng bài. Đợi tối đa hai phút hoặc trả lời bài đăng trước của bạn.",
+  "Public posting is paused for repeated messages. Try again in a minute.": "Tạm dừng đăng công khai do tin nhắn lặp lại. Hãy thử lại sau một phút.",
+  "Public posting is paused for up to 5 minutes for repeated messages. Private chats are still available.": "Tạm dừng đăng công khai tối đa 5 phút do tin nhắn lặp lại. Bạn vẫn có thể trò chuyện riêng.",
+  "Public posting is paused for up to 30 minutes for repeated messages. Private chats are still available.": "Tạm dừng đăng công khai tối đa 30 phút do tin nhắn lặp lại. Bạn vẫn có thể trò chuyện riêng.",
+  "A moderator paused public posting for up to 24 hours. Private chats are still available.": "Kiểm duyệt viên đã tạm dừng quyền đăng công khai tối đa 24 giờ. Bạn vẫn có thể trò chuyện riêng.",
   "The directory received a reply.": "Danh bạ đã nhận được phản hồi.",
   "A connection check failed.": "Kiểm tra kết nối thất bại.",
   "Out of sync.": "Chưa đồng bộ.",
@@ -1176,6 +1183,14 @@
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet phải là một phiên bản Orien Wallet, ví dụ 1.11.0.",
   "This app needs a newer Orien Wallet": "Ứng dụng này cần Orien Wallet mới hơn",
   "_patterns": [
+    [
+      "^Public posting paused for repeated messages\\. Try again in 1 minute\\. You can still read and use private chats\\.$",
+      "Tạm dừng đăng công khai do tin nhắn lặp lại. Hãy thử lại sau một phút."
+    ],
+    [
+      "^Public posting paused for repeated messages\\. Try again in (\\d+) minutes\\. You can still read and use private chats\\.$",
+      "Tạm dừng đăng công khai tối đa {0} phút do tin nhắn lặp lại. Bạn vẫn có thể trò chuyện riêng."
+    ],
     [
       "^(.+) reacted to your post$",
       "{0} đã bày tỏ cảm xúc với bài của bạn"

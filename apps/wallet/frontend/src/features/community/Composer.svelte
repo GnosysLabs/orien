@@ -14,7 +14,7 @@
 
   let { parent, reply, name, to, mention }: { parent?: number; reply?: number; name?: string; to?: number; mention?: string } = $props();
   const f = feed();
-  const { t } = display();
+  const { t, tr } = display();
   const key = untrack(() => parent ? parent + (reply ? ':' + reply + (to ? ':' + to : '') : '') : 'main');
   const draft = f.draft(key);
   const available = $derived(!draft.gif && !draft.poll && !draft.photos.length);
@@ -150,7 +150,7 @@
         </div>
       </div>
     {/if}
-    {#if draft.error}<p class="muted" role="alert">{draft.error}</p>{/if}
+    {#if draft.error}<p class="muted" role="alert">{tr(draft.error)}</p>{/if}
     <div class="tools line wrap">
       <input hidden multiple bind:this={files} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onchange={attach}/>
       <button class="icon" aria-label={t('Add photos')} title={t('Add photos')} disabled={!!draft.gif || !!draft.poll || draft.photos.length >= 4}

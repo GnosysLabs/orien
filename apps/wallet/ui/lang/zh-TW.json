@@ -1,4 +1,11 @@
 {
+  "You already shared something similar. Please add new details to the original discussion instead.": "你已經分享過類似內容。請在原本的討論中補充新資訊。",
+  "Give others a chance to respond. Please wait 30 seconds or edit your earlier message.": "請給其他人時間回覆。請等候 30 秒或編輯上一則訊息。",
+  "Give others a chance to post. Please wait up to two minutes or reply on your previous post.": "也給其他人發文的機會。請等候最多兩分鐘，或回覆自己的上一篇貼文。",
+  "Public posting is paused for repeated messages. Try again in a minute.": "由於重複傳送訊息，已暫停公開發言。請於一分鐘後重試。",
+  "Public posting is paused for up to 5 minutes for repeated messages. Private chats are still available.": "由於重複傳送訊息，公開發言已暫停，最長 5 分鐘。你仍可私聊。",
+  "Public posting is paused for up to 30 minutes for repeated messages. Private chats are still available.": "由於重複傳送訊息，公開發言已暫停，最長 30 分鐘。你仍可私聊。",
+  "A moderator paused public posting for up to 24 hours. Private chats are still available.": "管理員已暫停你的公開發言權限，最長 24 小時。你仍可私聊。",
   "The directory received a reply.": "目錄伺服器已收到回覆。",
   "A connection check failed.": "連線檢查失敗。",
   "Out of sync.": "未同步。",
@@ -1176,6 +1183,14 @@
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet 必須是 Orien Wallet 版本，例如 1.11.0。",
   "This app needs a newer Orien Wallet": "此應用程式需要較新的 Orien Wallet",
   "_patterns": [
+    [
+      "^Public posting paused for repeated messages\\. Try again in 1 minute\\. You can still read and use private chats\\.$",
+      "由於重複傳送訊息，已暫停公開發言。請於一分鐘後重試。"
+    ],
+    [
+      "^Public posting paused for repeated messages\\. Try again in (\\d+) minutes\\. You can still read and use private chats\\.$",
+      "由於重複傳送訊息，公開發言已暫停，最長 {0} 分鐘。你仍可私聊。"
+    ],
     [
       "^(.+) reacted to your post$",
       "{0} 回應了你的貼文"

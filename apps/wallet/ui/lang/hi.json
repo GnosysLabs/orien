@@ -1,4 +1,11 @@
 {
+  "You already shared something similar. Please add new details to the original discussion instead.": "आप पहले भी ऐसी बात साझा कर चुके हैं। नई जानकारी उसी चर्चा में जोड़ें।",
+  "Give others a chance to respond. Please wait 30 seconds or edit your earlier message.": "दूसरों को जवाब देने का मौका दें। 30 सेकंड रुकें या अपना पिछला संदेश बदलें।",
+  "Give others a chance to post. Please wait up to two minutes or reply on your previous post.": "दूसरों को पोस्ट करने का मौका दें। दो मिनट तक रुकें या अपनी पिछली पोस्ट का जवाब दें।",
+  "Public posting is paused for repeated messages. Try again in a minute.": "बार-बार एक जैसे संदेश भेजने से सार्वजनिक पोस्ट पर रोक लगी है। एक मिनट बाद फिर कोशिश करें।",
+  "Public posting is paused for up to 5 minutes for repeated messages. Private chats are still available.": "बार-बार एक जैसे संदेश भेजने से सार्वजनिक पोस्ट पर 5 मिनट तक रोक लगी है। निजी चैट उपलब्ध हैं।",
+  "Public posting is paused for up to 30 minutes for repeated messages. Private chats are still available.": "बार-बार एक जैसे संदेश भेजने से सार्वजनिक पोस्ट पर 30 मिनट तक रोक लगी है। निजी चैट उपलब्ध हैं।",
+  "A moderator paused public posting for up to 24 hours. Private chats are still available.": "मॉडरेटर ने सार्वजनिक पोस्ट पर 24 घंटे तक रोक लगाई है। निजी चैट उपलब्ध हैं।",
   "The directory received a reply.": "निर्देशिका को जवाब मिला।",
   "A connection check failed.": "कनेक्शन की जाँच विफल हुई।",
   "Out of sync.": "सिंक नहीं है।",
@@ -1176,6 +1183,14 @@
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet एक Orien Wallet संस्करण होना चाहिए, जैसे 1.11.0।",
   "This app needs a newer Orien Wallet": "इस ऐप को नया Orien Wallet चाहिए",
   "_patterns": [
+    [
+      "^Public posting paused for repeated messages\\. Try again in 1 minute\\. You can still read and use private chats\\.$",
+      "बार-बार एक जैसे संदेश भेजने से सार्वजनिक पोस्ट पर रोक लगी है। एक मिनट बाद फिर कोशिश करें।"
+    ],
+    [
+      "^Public posting paused for repeated messages\\. Try again in (\\d+) minutes\\. You can still read and use private chats\\.$",
+      "बार-बार एक जैसे संदेश भेजने से सार्वजनिक पोस्ट पर {0} मिनट तक रोक लगी है। निजी चैट उपलब्ध हैं।"
+    ],
     [
       "^(.+) reacted to your post$",
       "{0} ने आपकी पोस्ट पर प्रतिक्रिया दी"

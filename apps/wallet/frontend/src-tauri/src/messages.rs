@@ -405,7 +405,8 @@ pub(super) fn decode(
             let answer = serde_json::from_reader::<_, Value>(response.into_reader().take(4096))
                 .unwrap_or_default();
             let reason = answer["error"].as_str().unwrap_or("");
-            if let Some(code) = super_refusal(reason)
+            if let Some(code) = posting_refusal(reason)
+                .or_else(|| super_refusal(reason))
                 .or_else(|| effect_refusal(reason))
                 .or_else(|| shout_refusal(reason))
                 .or_else(|| shop_refusal(reason))
@@ -440,6 +441,29 @@ pub(super) fn decode(
         .map_err(|_| unknown)?;
     exact_units(&mut result);
     Ok(result)
+}
+
+// Both public composers use this decoder. Only pass known error codes to
+// the webview, never arbitrary server text.
+fn posting_refusal(reason: &str) -> Option<&'static str> {
+    if reason.starts_with("You already shared something similar.") {
+        return Some("posting-repeat");
+    }
+    if reason.starts_with("Give others a chance to respond.") {
+        return Some("posting-turn");
+    }
+    if reason.starts_with("Give others a chance to post.") {
+        return Some("posting-feed");
+    }
+    let minutes = reason
+        .strip_prefix("Public posting paused for repeated messages. Try again in ")?
+        .split_whitespace().next()?.parse::<u32>().ok()?;
+    Some(match minutes {
+        0..=1 => "posting-minute",
+        2..=5 => "posting-five",
+        6..=30 => "posting-thirty",
+        _ => "posting-day",
+    })
 }
 
 /// Why a shout in the group chat didn't start, or couldn't be ended, in the

@@ -20108,7 +20108,7 @@
   // `var`: a chat can paint before this line runs.
   var pend = { list: [], n: 0 };
   // Turned down for its words: they go back in the box instead.
-  const SEND_REWORD = /cannot be posted|change the wording|recovery words|at most \d+ characters|control characters/i;
+  const SEND_REWORD = /you already shared something similar|public posting paused|give others a chance to (respond|post)|cannot be posted|change the wording|recovery words|at most \d+ characters|control characters/i;
   const pendScope = () => chat.room ? "room" : chat.grp ? `g${chat.grp}` : chat.ai ? null : chat.id ? `c${chat.id}` : chat.draft || chat.direct ? `n:${chat.draft}:${chat.direct}` : null;
   const pendHere = (scope) => !$("chat").hidden && pendScope() === scope;
   const pendNewest = (msgs) => msgs.reduce((n, m) => Math.max(n, Number(m.id) || 0), 0);

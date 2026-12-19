@@ -1,3 +1,4 @@
+import { postingProblem } from './posting.ts';
 import type { NexusBoard, Feeds } from '../features/nexus/board.ts';
 // Public Network data only. A request has one specific result, and the
 // desktop resolves the signed-in viewer separately from the selected wallet.
@@ -350,6 +351,8 @@ export function unseenPosts(current: Post[], page: Page) {
 }
 
 export function problem(e: unknown) {
+  const posting = postingProblem(e);
+  if (posting) return posting;
   switch (e) {
     case 'not-found': return 'This post or profile is no longer available.';
     case 'recovery': return 'This looks like a recovery phrase. Keep those words private.';

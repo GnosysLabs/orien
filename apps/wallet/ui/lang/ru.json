@@ -1,4 +1,11 @@
 {
+  "You already shared something similar. Please add new details to the original discussion instead.": "Вы уже делились похожим сообщением. Добавьте новые подробности в исходное обсуждение.",
+  "Give others a chance to respond. Please wait 30 seconds or edit your earlier message.": "Дайте другим время ответить. Подождите 30 секунд или измените предыдущее сообщение.",
+  "Give others a chance to post. Please wait up to two minutes or reply on your previous post.": "Дайте другим возможность опубликовать запись. Подождите до двух минут или ответьте на свою предыдущую запись.",
+  "Public posting is paused for repeated messages. Try again in a minute.": "Публикации приостановлены из-за повторяющихся сообщений. Повторите попытку через минуту.",
+  "Public posting is paused for up to 5 minutes for repeated messages. Private chats are still available.": "Из-за повторяющихся сообщений публикации приостановлены на срок до 5 минут. Личные чаты по-прежнему доступны.",
+  "Public posting is paused for up to 30 minutes for repeated messages. Private chats are still available.": "Из-за повторяющихся сообщений публикации приостановлены на срок до 30 минут. Личные чаты по-прежнему доступны.",
+  "A moderator paused public posting for up to 24 hours. Private chats are still available.": "Модератор приостановил публикации на срок до 24 часов. Личные чаты по-прежнему доступны.",
   "The directory received a reply.": "Каталог получил ответ.",
   "A connection check failed.": "Не удалось установить соединение при проверке.",
   "Out of sync.": "Нет синхронизации.",
@@ -1176,6 +1183,14 @@
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet должен быть версией Orien Wallet, например 1.11.0.",
   "This app needs a newer Orien Wallet": "Этому приложению нужна более новая Orien Wallet",
   "_patterns": [
+    [
+      "^Public posting paused for repeated messages\\. Try again in 1 minute\\. You can still read and use private chats\\.$",
+      "Публикации приостановлены из-за повторяющихся сообщений. Повторите попытку через минуту."
+    ],
+    [
+      "^Public posting paused for repeated messages\\. Try again in (\\d+) minutes\\. You can still read and use private chats\\.$",
+      "Из-за повторяющихся сообщений публикации приостановлены на срок до {0} минут. Личные чаты по-прежнему доступны."
+    ],
     [
       "^(.+) reacted to your post$",
       "{0} отреагировал(а) на ваш пост"

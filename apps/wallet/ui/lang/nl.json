@@ -1,4 +1,11 @@
 {
+  "You already shared something similar. Please add new details to the original discussion instead.": "Je hebt al iets vergelijkbaars gedeeld. Voeg nieuwe details toe aan het oorspronkelijke gesprek.",
+  "Give others a chance to respond. Please wait 30 seconds or edit your earlier message.": "Geef anderen de tijd om te reageren. Wacht 30 seconden of bewerk je vorige bericht.",
+  "Give others a chance to post. Please wait up to two minutes or reply on your previous post.": "Geef anderen de kans om te posten. Wacht maximaal twee minuten of reageer op je vorige bericht.",
+  "Public posting is paused for repeated messages. Try again in a minute.": "Openbaar posten is gepauzeerd vanwege herhaalde berichten. Probeer het over een minuut opnieuw.",
+  "Public posting is paused for up to 5 minutes for repeated messages. Private chats are still available.": "Vanwege herhaalde berichten kun je maximaal 5 minuten niet openbaar posten. Privéchats blijven beschikbaar.",
+  "Public posting is paused for up to 30 minutes for repeated messages. Private chats are still available.": "Vanwege herhaalde berichten kun je maximaal 30 minuten niet openbaar posten. Privéchats blijven beschikbaar.",
+  "A moderator paused public posting for up to 24 hours. Private chats are still available.": "Een moderator heeft openbaar posten maximaal 24 uur gepauzeerd. Privéchats blijven beschikbaar.",
   "The directory received a reply.": "De lijstserver kreeg antwoord.",
   "A connection check failed.": "Een verbindingstest is mislukt.",
   "Out of sync.": "Niet gesynchroniseerd.",
@@ -1176,6 +1183,14 @@
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet moet een Orien Wallet-versie zijn, zoals 1.11.0.",
   "This app needs a newer Orien Wallet": "Deze app heeft een nieuwere Orien Wallet nodig",
   "_patterns": [
+    [
+      "^Public posting paused for repeated messages\\. Try again in 1 minute\\. You can still read and use private chats\\.$",
+      "Openbaar posten is gepauzeerd vanwege herhaalde berichten. Probeer het over een minuut opnieuw."
+    ],
+    [
+      "^Public posting paused for repeated messages\\. Try again in (\\d+) minutes\\. You can still read and use private chats\\.$",
+      "Vanwege herhaalde berichten kun je maximaal {0} minuten niet openbaar posten. Privéchats blijven beschikbaar."
+    ],
     [
       "^(.+) reacted to your post$",
       "{0} reageerde op je bericht"

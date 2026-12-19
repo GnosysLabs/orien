@@ -1,4 +1,11 @@
 {
+  "You already shared something similar. Please add new details to the original discussion instead.": "Benzer bir şeyi zaten paylaştın. Yeni ayrıntıları ilk tartışmaya ekle.",
+  "Give others a chance to respond. Please wait 30 seconds or edit your earlier message.": "Başkalarına yanıt verme fırsatı tanı. 30 saniye bekle veya önceki mesajını düzenle.",
+  "Give others a chance to post. Please wait up to two minutes or reply on your previous post.": "Başkalarına paylaşım fırsatı tanı. İki dakikaya kadar bekle veya önceki gönderine yanıt ver.",
+  "Public posting is paused for repeated messages. Try again in a minute.": "Tekrarlanan mesajlar nedeniyle herkese açık paylaşımlar duraklatıldı. Bir dakika sonra tekrar dene.",
+  "Public posting is paused for up to 5 minutes for repeated messages. Private chats are still available.": "Tekrarlanan mesajlar nedeniyle herkese açık paylaşımlar en fazla 5 dakika duraklatıldı. Özel sohbetleri kullanabilirsin.",
+  "Public posting is paused for up to 30 minutes for repeated messages. Private chats are still available.": "Tekrarlanan mesajlar nedeniyle herkese açık paylaşımlar en fazla 30 dakika duraklatıldı. Özel sohbetleri kullanabilirsin.",
+  "A moderator paused public posting for up to 24 hours. Private chats are still available.": "Moderatör herkese açık paylaşımları en fazla 24 saat duraklattı. Özel sohbetleri kullanabilirsin.",
   "The directory received a reply.": "Dizin yanıt aldı.",
   "A connection check failed.": "Bir bağlantı testi başarısız oldu.",
   "Out of sync.": "Senkronize değil.",
@@ -1176,6 +1183,14 @@
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet, 1.11.0 gibi bir Orien Wallet sürümü olmalı.",
   "This app needs a newer Orien Wallet": "Bu uygulama daha yeni bir Orien Wallet gerektiriyor",
   "_patterns": [
+    [
+      "^Public posting paused for repeated messages\\. Try again in 1 minute\\. You can still read and use private chats\\.$",
+      "Tekrarlanan mesajlar nedeniyle herkese açık paylaşımlar duraklatıldı. Bir dakika sonra tekrar dene."
+    ],
+    [
+      "^Public posting paused for repeated messages\\. Try again in (\\d+) minutes\\. You can still read and use private chats\\.$",
+      "Tekrarlanan mesajlar nedeniyle herkese açık paylaşımlar en fazla {0} dakika duraklatıldı. Özel sohbetleri kullanabilirsin."
+    ],
     [
       "^(.+) reacted to your post$",
       "{0} gönderinize tepki verdi"

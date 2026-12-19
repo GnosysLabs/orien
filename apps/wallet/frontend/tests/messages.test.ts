@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { announcementMessage, chatKey, matchesMessage, mergeThread, messageText, rows, submitOnEnter, threadUnread, type Inbox, type ThreadRow, type Message } from '../src/services/messages.ts';
-import { canTranslate, deliver, giftTotal, mentionChoices, mentionsOf, outgoingMessage, outgoingParts, personRow, rewordable, toUnits, translationKey, translationSources, validDraft } from '../src/features/messages/model.ts';
+import { problem as postProblem } from '../src/services/community.ts';
+import { problem as chatProblem, canTranslate, deliver, giftTotal, mentionChoices, mentionsOf, outgoingMessage, outgoingParts, personRow, rewordable, toUnits, translationKey, translationSources, validDraft } from '../src/features/messages/model.ts';
 import type { Draft, TextRequest } from '../src/services/messages.ts';
 import { shoutClock, shoutProblem, shoutRays } from '../src/features/messages/shout.ts';
 import { labels } from '../src/labels.ts';
@@ -395,4 +396,14 @@ test('a sent draft becomes the messages it shows as, in order', () => {
   assert.equal(shown.pictures?.[0]?.name, 'data:image/png;base64,AA');
   assert.equal(shown.pictures?.[0]?.width, undefined);
   assert.ok(rewordable('moderated') && rewordable('recovery') && !rewordable('unconfirmed'));
+});
+
+
+test('public posting refusals restore drafts and agree with Community', () => {
+  for (const suffix of ['repeat', 'turn', 'feed', 'minute', 'five', 'thirty', 'day']) {
+    const error = 'posting-' + suffix;
+    assert.ok(rewordable(error));
+    assert.equal(chatProblem(error), postProblem(error));
+    assert.ok((labels as readonly string[]).includes(chatProblem(error)));
+  }
 });

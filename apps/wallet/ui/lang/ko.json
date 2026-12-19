@@ -1,4 +1,11 @@
 {
+  "You already shared something similar. Please add new details to the original discussion instead.": "비슷한 내용을 이미 공유했습니다. 새 정보는 기존 대화에 추가해 주세요.",
+  "Give others a chance to respond. Please wait 30 seconds or edit your earlier message.": "다른 사람에게도 답할 시간을 주세요. 30초 기다리거나 이전 메시지를 수정해 주세요.",
+  "Give others a chance to post. Please wait up to two minutes or reply on your previous post.": "다른 사람도 게시할 수 있도록 최대 2분 기다리거나 이전 게시물에 답글을 달아 주세요.",
+  "Public posting is paused for repeated messages. Try again in a minute.": "반복된 메시지로 공개 게시가 일시 중지되었습니다. 1분 후 다시 시도하세요.",
+  "Public posting is paused for up to 5 minutes for repeated messages. Private chats are still available.": "반복된 메시지로 공개 게시가 최대 5분간 중지되었습니다. 개인 채팅은 계속 이용할 수 있습니다.",
+  "Public posting is paused for up to 30 minutes for repeated messages. Private chats are still available.": "반복된 메시지로 공개 게시가 최대 30분간 중지되었습니다. 개인 채팅은 계속 이용할 수 있습니다.",
+  "A moderator paused public posting for up to 24 hours. Private chats are still available.": "관리자가 공개 게시를 최대 24시간 중지했습니다. 개인 채팅은 계속 이용할 수 있습니다.",
   "The directory received a reply.": "디렉터리에서 응답을 받았습니다.",
   "A connection check failed.": "연결 확인에 실패했습니다.",
   "Out of sync.": "동기화되지 않았습니다.",
@@ -1176,6 +1183,14 @@
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet은 1.11.0 같은 Orien Wallet 버전이어야 합니다.",
   "This app needs a newer Orien Wallet": "이 앱은 최신 Orien Wallet이 필요합니다",
   "_patterns": [
+    [
+      "^Public posting paused for repeated messages\\. Try again in 1 minute\\. You can still read and use private chats\\.$",
+      "반복된 메시지로 공개 게시가 일시 중지되었습니다. 1분 후 다시 시도하세요."
+    ],
+    [
+      "^Public posting paused for repeated messages\\. Try again in (\\d+) minutes\\. You can still read and use private chats\\.$",
+      "반복된 메시지로 공개 게시가 최대 {0}분간 중지되었습니다. 개인 채팅은 계속 이용할 수 있습니다."
+    ],
     [
       "^(.+) reacted to your post$",
       "{0}님이 내 게시물에 반응했어요"

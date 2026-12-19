@@ -1,4 +1,11 @@
 {
+  "You already shared something similar. Please add new details to the original discussion instead.": "似た内容をすでに投稿しています。新しい情報は元の話題に追加してください。",
+  "Give others a chance to respond. Please wait 30 seconds or edit your earlier message.": "他の人の返信を待ちましょう。30秒待つか、前のメッセージを編集してください。",
+  "Give others a chance to post. Please wait up to two minutes or reply on your previous post.": "他の人も投稿できるよう、最大2分待つか、前の投稿に返信してください。",
+  "Public posting is paused for repeated messages. Try again in a minute.": "同じ内容が繰り返されたため、公開投稿を一時停止しました。1分後にもう一度お試しください。",
+  "Public posting is paused for up to 5 minutes for repeated messages. Private chats are still available.": "同じ内容が繰り返されたため、公開投稿を最大5分間停止しました。個別チャットは引き続き使えます。",
+  "Public posting is paused for up to 30 minutes for repeated messages. Private chats are still available.": "同じ内容が繰り返されたため、公開投稿を最大30分間停止しました。個別チャットは引き続き使えます。",
+  "A moderator paused public posting for up to 24 hours. Private chats are still available.": "モデレーターが公開投稿を最大24時間停止しました。個別チャットは引き続き使えます。",
   "The directory received a reply.": "ディレクトリに応答がありました。",
   "A connection check failed.": "接続テストに失敗しました。",
   "Out of sync.": "同期していません。",
@@ -1176,6 +1183,14 @@
   "minWallet must be an Orien Wallet version, such as 1.11.0.": "minWallet は 1.11.0 のような Orien Wallet のバージョンにしてください。",
   "This app needs a newer Orien Wallet": "このアプリには新しい Orien Wallet が必要です",
   "_patterns": [
+    [
+      "^Public posting paused for repeated messages\\. Try again in 1 minute\\. You can still read and use private chats\\.$",
+      "同じ内容が繰り返されたため、公開投稿を一時停止しました。1分後にもう一度お試しください。"
+    ],
+    [
+      "^Public posting paused for repeated messages\\. Try again in (\\d+) minutes\\. You can still read and use private chats\\.$",
+      "同じ内容が繰り返されたため、公開投稿を最大{0}分間停止しました。個別チャットは引き続き使えます。"
+    ],
     [
       "^(.+) reacted to your post$",
       "{0}さんがあなたの投稿にリアクションしました"
