@@ -27,7 +27,7 @@
   import Avatar from './Avatar.svelte';
   import Picture from './Picture.svelte';
   import { SHOUT_MINUTES, shoutClock, shoutPrice, shoutProblem, shoutRays } from './shout.ts';
-  import { bubbleOf, named, sendOf } from '../looks/looks.ts';
+  import { bubbleOf, frameOf, named, sendOf } from '../looks/looks.ts';
   import { firstPlay, playSendEffect } from '../looks/sendEffects.ts';
   import Rain from '../looks/Rain.svelte';
   import Sign from '../looks/Sign.svelte';
@@ -636,7 +636,7 @@
     <!-- Pinned on top while it lasts. The shouter's name takes the keyboard to the message;
          a click anywhere else on the bar does too, unless it selects words to copy. -->
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-    <div class="shout" style:--shout-done={1 - Math.min(1, shoutLeft / shoutLength)}
+    <div class="shout" class:reach={frameOf(look)?.reach} style:--shout-done={1 - Math.min(1, shoutLeft / shoutLength)}
       onclick={event => { if (!(event.target instanceof Element && event.target.closest('button')) && !window.getSelection()?.toString()) showShout(); }}>
       <div class="shouter">
         <button class="who-shouted" data-mp-name={person && !person.bot && !person.pet ? person.name : undefined} data-mp-id={person?.id}
@@ -993,10 +993,13 @@
   :global(.orien:is([data-theme="sakura"], [data-theme="riviera"], [data-theme="groove"], [data-theme="citrus"], [data-theme="drift"])) :is(.shout, article.shouted) {
     --gold-ink: #864d06;
   }
-  .shout { position: relative; flex: none; display: flex; flex-direction: column; gap: 4px; max-height: 33%; padding: 9px 22px 11px;
+  .shout { position: relative; flex: none; display: flex; flex-direction: column; gap: 4px; max-height: 33%; padding: 13px 22px 11px;
     border-bottom: 1px solid color-mix(in oklab, var(--gold) 30%, var(--stroke)); cursor: pointer;
     background: linear-gradient(100deg, color-mix(in oklab, var(--gold) 14%, transparent), color-mix(in oklab, var(--gold) 5%, transparent) 60%, transparent); }
   /* The time left: a gold hairline along the bottom edge that shortens to nothing. */
+  /* Ears, hats and wings reach up to 44% above the 30px portrait (43% sideways):
+     give them room so the art never touches the bar's top edge or the column's side. */
+  .shout.reach { padding-top: calc(30px * .44 + 6px); }
   .shout::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: var(--gold);
     transform-origin: left; transform: scaleX(calc(1 - var(--shout-done, 0))); transition: transform .5s linear; }
   .shouter { flex: none; display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -1012,8 +1015,9 @@
   .shout-body p { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
   .shout-thumb { position: sticky; top: 0; flex: none; width: 46px; height: 46px; border-radius: 8px; overflow: hidden; background: var(--surface);
     box-shadow: 0 0 0 1px color-mix(in oklab, var(--gold) 35%, transparent); }
-  :global(.phone) .shout { padding: 9px 16px 11px; }
-  @media (max-width: 800px) { .shout { padding-inline: 12px; } }
+  :global(.phone) .shout { padding: 13px 16px 11px; }
+  :global(.phone) .shout.reach { padding-top: calc(30px * .44 + 6px); }
+  @media (max-width: 800px) { .shout { padding-inline: 12px; } .shout.reach { padding-left: calc(30px * .43 + 4px); } }
 
   /* The shouted message glows in the chat too: one smooth breath in and out. */
   @property --shout-glow { syntax: '<length>'; inherits: true; initial-value: 0px; }
