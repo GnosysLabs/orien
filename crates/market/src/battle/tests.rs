@@ -262,7 +262,7 @@ fn fighter(class: Class, cards: [&str; 4], eyes: Option<&'static str>) -> Fighte
     let mut stats = base(class);
     stats.spirit = 0;
     Fighter {
-        name: format!("{} test", class.name()),
+        name: format!("{} test", class.key()),
         class,
         cards: cards.map(|k| by_key(k).unwrap()),
         eyes,

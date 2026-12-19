@@ -53,17 +53,6 @@ impl Class {
         }
     }
 
-    pub fn name(self) -> &'static str {
-        match self {
-            Class::Solar => "Solar",
-            Class::Astral => "Astral",
-            Class::Grove => "Grove",
-            Class::Tidal => "Tidal",
-            Class::Ember => "Ember",
-            Class::Storm => "Storm",
-        }
-    }
-
     /// 0 Bright, 1 Wild, 2 Tempest.
     fn pair(self) -> u8 {
         match self {
@@ -110,6 +99,7 @@ pub struct Card {
     pub effect: &'static str,
 }
 
+#[allow(clippy::too_many_arguments)]
 const fn card(
     key: &'static str,
     part: &'static str,

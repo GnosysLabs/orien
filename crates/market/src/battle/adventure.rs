@@ -871,7 +871,7 @@ pub(super) mod tests {
 
     /// Starts stage `n` of `chapter` with `account`'s own Orien and wins it.
     fn win(store: &Store, account: i64, chapter: u8, n: u8, connection: Option<&str>, at: u64) -> Value {
-        let started = store.battle_start(account, chapter, n, &alone(&store, account), at).unwrap();
+        let started = store.battle_start(account, chapter, n, &alone(store, account), at).unwrap();
         end(store, account, started["id"].as_i64().unwrap(), Outcome::Won, connection, at)
     }
 

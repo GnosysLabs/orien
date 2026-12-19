@@ -30,6 +30,7 @@ pub const CHAPTER_NAMES: [(&str, &str); 3] = [
 /// in it, front first.
 #[derive(Debug, Clone)]
 pub struct Stage {
+    #[allow(dead_code)]
     pub chapter: u8,
     pub n: u8,
     pub name: &'static str,
