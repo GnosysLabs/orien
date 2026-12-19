@@ -481,6 +481,18 @@ pub(crate) fn refused(error: anyhow::Error) -> Failure {
 
 pub(crate) type Answer = Result<Response, Failure>;
 
+/// What a buyer is told when their new order can't be read on Solana:
+/// `not_yet` when the free services don't all show it yet (as when it isn't
+/// finalized), else that Solana can't be reached. Never the services' own
+/// words, which name them; those go to the log.
+fn solana_unread(error: anyhow::Error, not_yet: &str) -> Failure {
+    if crate::order_solana::not_seen_yet(&error) {
+        return Failure::Refused(not_yet.into());
+    }
+    eprintln!("a new buy order: cannot read Solana: {}", orien_swap::solana::hidden(&format!("{error:#}")));
+    Failure::Refused("Can't reach Solana right now. Try again in a moment.".into())
+}
+
 /// Runs a check by the screening model, off the async threads. Anything it
 /// refuses, or cannot check, is not saved.
 pub(crate) async fn screened(app: &App, what: &str, check: impl FnOnce(&Screener) -> anyhow::Result<Verdict> + Send + 'static) -> Result<(), Failure> {
@@ -2004,6 +2016,7 @@ async fn post_funded_order(State(app): State<Arc<App>>, headers: HeaderMap, Json
     let order_pubkey = orien_swap::solana::text(&order_pk);
     let secret_bytes = hex::decode(request.secret.trim()).map_err(|_| Failure::Refused("secret must be 64 hex characters".into()))?;
     let secret: [u8; 32] = secret_bytes.try_into().map_err(|_| Failure::Refused("secret must be 32 bytes".into()))?;
+    const NOT_YET: &str = "That Solana order account isn't finalized on-chain yet. Try again in a moment.";
     let (on_chain, chain_now) = tokio::task::spawn_blocking(move || -> anyhow::Result<_> {
         let acct = chain.read_order(&order_pk)?;
         let t = chain.now()?;
@@ -2011,9 +2024,9 @@ async fn post_funded_order(State(app): State<Arc<App>>, headers: HeaderMap, Json
     })
     .await
     .map_err(|e| Failure::Broken(e.into()))?
-    .map_err(refused)?;
+    .map_err(|e| solana_unread(e, NOT_YET))?;
     let Some(on_chain) = on_chain else {
-        return Err(Failure::Refused("That Solana order account isn't finalized on-chain yet. Try again in a moment.".into()));
+        return Err(Failure::Refused(NOT_YET.into()));
     };
     if on_chain.terms.expiry <= chain_now + crate::orders::MIN_ORDER_LIFE_SECONDS {
         return Err(Failure::Refused("That order expires too soon.".into()));
@@ -2253,12 +2266,13 @@ async fn post_book_order(State(app): State<Arc<App>>, headers: HeaderMap, Json(r
         .map(|s| hex::decode(s.trim()).ok().and_then(|b| b.try_into().ok()))
         .collect::<Option<_>>()
         .ok_or_else(|| Failure::Refused("each secret is 64 hex characters".into()))?;
+    const NOT_YET: &str = "That Solana order isn't finalized yet. Try again in a moment.";
     let (on_chain, chain_now) = tokio::task::spawn_blocking(move || -> anyhow::Result<_> { Ok((chain.read(&order_pk)?, chain.now()?)) })
         .await
         .map_err(|e| Failure::Broken(e.into()))?
-        .map_err(refused)?;
+        .map_err(|e| solana_unread(e, NOT_YET))?;
     let Some(on_chain) = on_chain else {
-        return Err(Failure::Refused("That Solana order isn't finalized yet. Try again in a moment.".into()));
+        return Err(Failure::Refused(NOT_YET.into()));
     };
     if on_chain.terms.expiry <= chain_now + crate::orders::MIN_ORDER_LIFE_SECONDS {
         return Err(Failure::Refused("That order expires too soon.".into()));
