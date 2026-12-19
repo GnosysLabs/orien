@@ -1488,5 +1488,7 @@
   "From round 10, Dawn wears everyone down a little more each round, so every battle ends.": "10라운드부터는 새벽이 라운드마다 조금씩 더 모두를 지치게 해서, 모든 전투는 반드시 끝나요.",
   "Oriens never get hurt. Knocked out, they fall asleep until the battle is over.": "Orien은 절대 다치지 않아요. 쓰러지면 전투가 끝날 때까지 잠들 뿐이에요.",
   "Static Meadow": "정전기 초원",
-  "Rear": "후열"
+  "Rear": "후열",
+  "Couldn’t read this wallet’s Touch ID key from Keychain. Try again and allow access if your Mac asks.": "키체인에서 이 지갑의 Touch ID 키를 읽을 수 없습니다. 다시 시도하고 Mac에서 요청하면 접근을 허용하세요.",
+  "This wallet’s Touch ID key from Wallet 1.x no longer opens it.": "Wallet 1.x에서 만든 이 지갑의 Touch ID 키로는 더 이상 열리지 않습니다."
 }

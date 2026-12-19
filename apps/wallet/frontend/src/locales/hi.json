@@ -1488,5 +1488,7 @@
   "From round 10, Dawn wears everyone down a little more each round, so every battle ends.": "राउंड 10 से, भोर हर राउंड सबको थोड़ा और थकाती है, ताकि हर मुकाबला ख़त्म हो।",
   "Oriens never get hurt. Knocked out, they fall asleep until the battle is over.": "Orien को कभी चोट नहीं लगती। नॉकआउट होने पर वे मुकाबला ख़त्म होने तक सो जाते हैं।",
   "Static Meadow": "सरसराता मैदान",
-  "Rear": "पीछे"
+  "Rear": "पीछे",
+  "Couldn’t read this wallet’s Touch ID key from Keychain. Try again and allow access if your Mac asks.": "कीचेन से इस वॉलेट की Touch ID कुंजी नहीं पढ़ी जा सकी। फिर से कोशिश करें और Mac पूछे तो पहुँच की अनुमति दें।",
+  "This wallet’s Touch ID key from Wallet 1.x no longer opens it.": "Wallet 1.x की इस वॉलेट की Touch ID कुंजी अब इसे नहीं खोलती।"
 }

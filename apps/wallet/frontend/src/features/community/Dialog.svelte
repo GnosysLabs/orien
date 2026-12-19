@@ -17,7 +17,7 @@
   import { display } from '../../preferences.svelte.ts';
   import { problem, shareText, type Post } from '../../services/community.ts';
   import { feed, type Dialog } from './feed.svelte.ts';
-  import Profile from './Profile.svelte';
+  import MiniCard from './MiniCard.svelte';
   import Quote from './Quote.svelte';
   import People from './People.svelte';
   import Rays from './Rays.svelte';
@@ -28,9 +28,10 @@
   const { t, tr } = display();
   const manageWallets = useWalletSettings();
   const f = feed();
+  let action = $state<'block'|'report' | undefined>(dialog.kind === 'moderate' ? dialog.action : undefined);
   const title = $derived({
     photo:t('Photos'), emoji:t('React'), gif:t('Add a GIF'), delete:t('Delete'), tip:t('Tip'), share:t('Share'),
-    repost:t('Repost'), moderate:t('More'), rays:'Rays', blocked:t('Manage blocks'), spotlight:t('Spotlight this post'),
+    repost:t('Repost'), moderate:t(action === 'report' ? 'Report' : action === 'block' ? 'Block' : 'More'), rays:'Rays', blocked:t('Manage blocks'), spotlight:t('Spotlight this post'),
     join:t(f.you ? 'Link a wallet' : 'Sign in'), card:t('Community'),
     list:dialog.kind === 'list' && dialog.which === 'following' ? t('Following') : t('Followers'),
   }[dialog.kind]);
@@ -46,7 +47,6 @@
   const card = $derived(dialog.kind === 'card');
   let body = $state('');
   let sharing = $state(false);
-  let action = $state<'block'|'report'>();
   const footed = $derived(!!action || sharing || dialog.kind === 'delete' || dialog.kind === 'join');
   function close() { if (!pending) f.dialog = undefined; }
   onMount(() => { f.issue = ''; });
@@ -85,10 +85,6 @@
     f.actions.message({room:sent.id});
   }
 
-  async function profile(name: string) {
-    const data = await f.call({kind:'profile',name});
-    return { profile:data, social:await f.call({kind:'social',id:data.account.id}) };
-  }
 </script>
 
 {#snippet dismiss()}
@@ -149,11 +145,7 @@
   {:else if dialog.kind === 'card'}
     <div class="closer">{@render dismiss()}</div>
     <div class="minicard">
-      {#await profile(dialog.name)}
-        <p class="notice">{t('Loading…')}</p>
-      {:then data}
-        <Profile {...data} mini/>
-      {:catch e}<p role="alert">{problem(e)}</p>{/await}
+      <MiniCard name={dialog.name} person={dialog.person}/>
     </div>
   {:else if dialog.kind === 'list' || dialog.kind === 'blocked'}
     {#await dialog.kind === 'list'
@@ -225,7 +217,6 @@
   .photo, img { display: block; max-width: 85vw; max-height: 75vh; object-fit: contain; border-radius: 18px; }
   .notice { color: var(--dim); }
   .minicard { --card-corner: 21px; }
-  .minicard > p { margin: 0; padding: 20px 16px 20px 60px; }
   /* The mini profile card does not clip: a Rays shop frame's wings or tail can stand out past
      its edge. Its banner rounds its own corners instead (Profile.svelte). */
   :global(.frame.bare:has(> .body > .minicard)), :global(.frame.bare:has(> .body > .minicard) > .body) { overflow: visible; }

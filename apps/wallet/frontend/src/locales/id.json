@@ -1488,5 +1488,7 @@
   "From round 10, Dawn wears everyone down a little more each round, so every battle ends.": "Mulai ronde 10, Fajar menguras semuanya sedikit lebih banyak tiap ronde, jadi setiap pertarungan pasti berakhir.",
   "Oriens never get hurt. Knocked out, they fall asleep until the battle is over.": "Orien tidak pernah terluka. Saat kalah, mereka tertidur sampai pertarungan selesai.",
   "Static Meadow": "Padang Gemeresik",
-  "Rear": "Belakang"
+  "Rear": "Belakang",
+  "Couldn’t read this wallet’s Touch ID key from Keychain. Try again and allow access if your Mac asks.": "Kunci Touch ID dompet ini tidak dapat dibaca dari Rantai Kunci. Coba lagi dan izinkan akses jika Mac Anda meminta.",
+  "This wallet’s Touch ID key from Wallet 1.x no longer opens it.": "Kunci Touch ID dompet ini dari Wallet 1.x tidak lagi membukanya."
 }

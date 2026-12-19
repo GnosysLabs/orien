@@ -70,7 +70,7 @@
   {@const name = person?.name ?? 'Orien Network'}
   <div class="line heading">
     {#if person}
-      <button aria-label={name} data-mp-name={name} data-mp-id={person.id} onclick={() => f.dialog = {kind:'card', name}}>
+      <button aria-label={name} data-mp-name={name} data-mp-id={person.id} onclick={() => f.dialog = {kind:'card', name, person}}>
         <Avatar {name} file={person.picture} look={person.look} load={f.picture} size={small ? 26 : 35}/>
       </button>
       <button class="name signed" data-mp-name={name} data-mp-id={person.id} onclick={() => f.profile(name)}><span class="crop" use:named={person.look}>{name}</span><Sign look={person.look} size={16}/></button>

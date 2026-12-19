@@ -509,6 +509,7 @@
       </div>
     {:else if tab === 'Messages'}
       <Messages bind:this={messages} {mailbox} community={network} feedMemory={feedMemory} viewProfile={showProfile}
+        tip={() => tipWallet(controls, snapshot)}
         owner={snapshot.overview.address}
         names={Object.fromEntries((snapshot.wallets ?? []).map(w => [w.address, w.name]))}
         menu={navMenu} {banner} client={chat} exit={() => tab = 'Wallet'}

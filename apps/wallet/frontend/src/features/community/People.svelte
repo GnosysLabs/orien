@@ -24,7 +24,7 @@
 {/if}
 {#each people ?? [] as p (p.id)}
   <div class="row">
-    <button aria-label={p.name} data-mp-name={p.name} data-mp-id={p.id} disabled={blocked} onclick={() => f.dialog = { kind:'card', name:p.name }}>
+    <button aria-label={p.name} data-mp-name={p.name} data-mp-id={p.id} disabled={blocked} onclick={() => f.dialog = { kind:'card', name:p.name, person:p }}>
       <Avatar name={p.name} id={p.id} file={p.picture} look={p.look} size={30} load={f.picture}/>
     </button>
     <button class="grow name who" disabled={blocked} onclick={() => f.profile(p.name)}>

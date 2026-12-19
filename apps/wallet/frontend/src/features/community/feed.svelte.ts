@@ -19,11 +19,12 @@ export type Dialog =
   | { kind: 'emoji' | 'share' | 'repost' | 'delete' | 'spotlight'; post: Post }
   | { kind: 'tip'; name: string; picture?: string | null; to: string; post?: Post }
   | { kind: 'gif'; draft: Draft }
-  | { kind: 'moderate'; person: Person; post?: Post }
+  | { kind: 'moderate'; person: Person; post?: Post; action?: 'report' | 'block' }
   | { kind: 'list'; person: Person; which: List }
-  | { kind: 'card'; name: string }
+  | { kind: 'card'; name: string; person?: Partial<Person> }
   | { kind: 'rays' }
   | { kind: 'blocked' | 'join' };
+type Card = { profile: Profile; social: Social };
 type ReplyState = { open: boolean; items: Post[]; busy?: boolean; error?: string; answer?: number; serial?: number };
 type View = {
   query: Query; id?: number; posts: Post[]; more: boolean; scroll: number;
@@ -97,6 +98,10 @@ export class FeedState {
   private attempted = new Map<number, number>();
   private translatingNow = false;
   private pictures = new Map<string, Promise<string>>();
+  /** Small profile cards read lately (by lower-case name), shared by the hover card and
+   *  the clicked card, so a face the mouse passed over opens at once. Kept for a minute. */
+  private cards = new Map<string, { data: Promise<Card>; done?: Card }>();
+  private boardRead?: Promise<unknown>;
   private revision = 0;
   private route = 0;
   private rail = 0;
@@ -129,6 +134,7 @@ export class FeedState {
     clearTimeout(this.previewTimer);
     clearTimeout(this.feedback);
     this.pictures.clear();
+    this.cards.clear();
     this.board = this.rays = this.dialog = this.shop = undefined;
     this.shopping = null;
     this.history = [];
@@ -186,6 +192,42 @@ export class FeedState {
       throw e;
     }
   }
+
+  /** Outside the Community page (the chats) the feed has no board yet; read it once, early. */
+  ready(): Promise<unknown> {
+    if (this.board) return Promise.resolve();
+    this.boardRead ??= this.client.request(null, { kind: 'board' }).then(b => {
+      if (!b || !('you' in b)) throw 'unavailable';
+      this.board ??= b;
+    });
+    this.boardRead.catch(() => this.boardRead = undefined);
+    return this.boardRead;
+  }
+
+  /** A person's profile and counts for the small card, read once a minute at most. */
+  card(name: string, id?: number): Promise<Card> {
+    const key = name.toLowerCase();
+    const old = this.cards.get(key);
+    if (old) return old.data;
+    const entry = {} as { data: Promise<Card>; done?: Card };
+    entry.data = (async () => {
+      await this.ready();
+      // When the face already carries the account id, read counts alongside the profile.
+      const early = id ? this.call({ kind: 'social', id }) : undefined;
+      early?.catch(() => {});
+      const profile = await this.call({ kind: 'profile', name });
+      const social = early && profile.account.id === id ? await early : await this.call({ kind: 'social', id: profile.account.id });
+      return entry.done = { profile, social };
+    })();
+    entry.data.catch(() => { if (this.cards.get(key) === entry) this.cards.delete(key); });
+    this.cards.set(key, entry);
+    setTimeout(() => { if (this.cards.get(key) === entry) this.cards.delete(key); }, 60_000);
+    return entry.data;
+  }
+  /** The card already read, if any, without waiting. */
+  cardNow(name: string): Card | undefined { return this.cards.get(name.toLowerCase())?.done; }
+  /** Forget a card that changed (a follow), so the next one reads it fresh. */
+  forgetCard(name: string) { this.cards.delete(name.toLowerCase()); }
 
   picture = (name: string): Promise<string> => {
     const old = this.memory.gifs.cachedImage(name) ?? this.pictures.get(name);
@@ -623,6 +665,7 @@ export class FeedState {
       const social = await this.call({ kind: 'follow', id: p.id, on });
       p.you_follow = social.you_follow;
       if (card) Object.assign(card, social);
+      this.forgetCard(p.name);
       for (const v of [this.view, ...this.history]) if (v.profile?.account.id === p.id) v.social = social;
       void this.loadRail(true);
       if (this.view.query.only === 'following') void this.load();

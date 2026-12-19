@@ -1488,5 +1488,7 @@
   "From round 10, Dawn wears everyone down a little more each round, so every battle ends.": "Dès le tour 10, l’Aube épuise tout le monde un peu plus à chaque tour, pour que chaque combat se termine.",
   "Oriens never get hurt. Knocked out, they fall asleep until the battle is over.": "Les Oriens ne sont jamais blessés. Mis K.-O., ils s’endorment jusqu’à la fin du combat.",
   "Static Meadow": "Prairie crépitante",
-  "Rear": "Derrière"
+  "Rear": "Derrière",
+  "Couldn’t read this wallet’s Touch ID key from Keychain. Try again and allow access if your Mac asks.": "Impossible de lire la clé Touch ID de ce portefeuille dans le trousseau. Réessayez et autorisez l’accès si votre Mac le demande.",
+  "This wallet’s Touch ID key from Wallet 1.x no longer opens it.": "La clé Touch ID de ce portefeuille venant de Wallet 1.x ne l’ouvre plus."
 }

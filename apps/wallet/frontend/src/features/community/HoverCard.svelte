@@ -11,47 +11,21 @@
   // card never pops in half empty. Loading starts the moment the mouse lands.
   type Loaded = { profile: Account; social: Social };
   const f = feed();
-  const known = new Map<string, Promise<Loaded>>();
   let shown = $state<{ name: string; data: Loaded; top: number; left: number; placed?: boolean }>();
   let card = $state<HTMLDivElement>();
   let wait = 0, leave = 0, current = '';
-  let board: Promise<unknown> | undefined;
-
-  // Outside the Community page (the chats) the feed has no board yet; read it once, early.
-  function ready() {
-    if (f.board) return Promise.resolve();
-    board ??= f.client.request(null, { kind: 'board' }).then(b => {
-      if (!b || !('you' in b)) throw 'unavailable';
-      f.board ??= b;
-    });
-    board.catch(() => board = undefined);
-    return board;
-  }
+  const ready = () => f.ready();
   // Fetch a picture and wait until it can paint, but never hold the card long for one.
   const settle = (file?: string | null) => file ? Promise.race([
     f.picture(file).then(src => { const img = new Image(); img.src = src; return img.decode(); }).catch(() => {}),
     new Promise(done => setTimeout(done, 1500)),
   ]) : undefined;
-  function load(name: string, id?: number) {
-    const key = name.toLowerCase();
-    let found = known.get(key);
-    if (!found) {
-      found = (async () => {
-        await ready();
-        // When the face already carries the account id, read counts alongside the profile.
-        const early = id ? f.call({ kind: 'social', id }) : undefined;
-        early?.catch(() => {});
-        const profile = await f.call({ kind: 'profile', name });
-        const pictures = Promise.all([settle(profile.account.picture), settle(profile.account.banner)]);
-        const social = early && profile.account.id === id ? await early : await f.call({ kind: 'social', id: profile.account.id });
-        await pictures;
-        return { profile, social };
-      })();
-      found.catch(() => known.delete(key));
-      known.set(key, found);
-      setTimeout(() => { if (known.get(key) === found) known.delete(key); }, 60_000);
-    }
-    return found;
+  // The read itself is shared with the clicked card (feed.card); the hover also waits
+  // for the pictures, never long.
+  async function load(name: string, id?: number) {
+    const data = await f.card(name, id);
+    await Promise.all([settle(data.profile.account.picture), settle(data.profile.account.banner)]);
+    return data;
   }
   const idOf = (anchor: HTMLElement) => Number(anchor.dataset.mpId) || undefined;
   const mark = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLElement>('[data-mp-name]') : null);

@@ -21,12 +21,16 @@
   import HoverCard from '../community/HoverCard.svelte';
   import Dialog from '../community/Dialog.svelte';
   import Loading from '../../components/Loading.svelte';
+  import Toast from '../../components/Toast.svelte';
   import { FeedState, setFeed, type FeedMemory } from '../community/feed.svelte.ts';
+  import type { Tip } from '../community/tips.ts';
   import type { CommunityClient } from '../../services/community.ts';
   import { superSource } from '../looks/supers.svelte.ts';
 
-  let { menu, banner, client, exit, mailbox, owner, openPost, names = {}, community, feedMemory, viewProfile, openShop }: {
+  let { menu, banner, client, exit, mailbox, owner, openPost, names = {}, community, feedMemory, viewProfile, openShop, tip }: {
     community?: CommunityClient; feedMemory?: FeedMemory; viewProfile?: (name: string) => void;
+    /** The wallet a profile card's Tip pays from: the same ORN send as Community's tips. */
+    tip?: Tip;
     /** The Rays shop, on a tab: the effect picker opens it on Send effects, the sticker picker on Stickers. */
     openShop?: (tab: string) => void;
     names?: Record<string, string>;
@@ -39,7 +43,7 @@
   // The small profile card on hover (and its tip, list and card dialogs) uses
   // the same Community loader; "View profile" goes to the Community page.
   const cards = untrack(() => community && feedMemory
-    ? setFeed(new FeedState(community, feedMemory, { message: target => void navigate(target), explorer: () => {}, tip: undefined }, settings.language)) : undefined);
+    ? setFeed(new FeedState(community, feedMemory, { message: target => void navigate(target), explorer: () => {}, tip }, settings.language)) : undefined);
   if (cards && viewProfile) cards.profile = name => viewProfile(name);
   // Share the chats' pictures, so a face already in the list is instant on the card.
   if (cards) { cards.picture = name => picture(name); cards.say = format; }
@@ -50,7 +54,10 @@
   function showPerson(person: Pick<Person, 'name' | 'bot' | 'pet'> & { id?: number }) {
     const seen = person.id == null ? undefined : page?.messages.find(m => m.author?.id === person.id)?.author;
     if (!cards || person.bot || person.pet || seen?.bot || seen?.pet) return false;
-    cards.dialog = { kind: 'card', name: person.name };
+    // What the chat already shows of them opens the card at once (no loading line).
+    const face = seen ?? page?.messages.find(m => m.author?.name?.toLowerCase() === person.name.toLowerCase())?.author;
+    const known = { ...face, ...person } as Partial<Person>;
+    cards.dialog = { kind: 'card', name: person.name, person: { id: known.id, name: person.name, picture: known.picture, look: known.look } };
     return true;
   }
   // Mention writes @Name in the group chat, for a linked wallet, and in a private group,
@@ -812,6 +819,8 @@
       {/if}
     </main>
     {#if cards}<HoverCard/>{#if cards.dialog}{#key cards.dialog}<Dialog dialog={cards.dialog}/>{/key}{/if}{/if}
+    <!-- What a profile card did, e.g. "Tip sent.", as on the Community page. -->
+    {#if cards?.status}<Toast><div class="toast" role="status">{tr(cards.status)}</div></Toast>{/if}
     {#if panel}
       {#key panel}
         <Options {names} {panel} {active} {page} {owner} {viewer} {client} {act} {picture} {changed}
@@ -837,6 +846,8 @@
   h1 { font-size: 13px; font-weight: 540; }
   .warning { color: var(--dim); font-size: 12px; padding: 10px; justify-content: center; border-bottom: 1px solid var(--stroke); }
   .messages > :is(.warning, main, .empty) { margin-left: var(--inset, 0px); }
+  .toast { width: fit-content; border: 1px solid var(--stroke); background: var(--rail); box-shadow: 0 4px 15px #0003; border-radius: 7px; padding: 9px 14px; }
+  :global(.phone) .toast { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom)); left: 16px; right: 16px; margin: 0 auto; text-align: center; border-radius: 12px; padding: 10px 16px; z-index: 40; }
   main { display: grid; grid-template-columns: clamp(260px, 24vw, 350px) minmax(0, 1fr); flex: 1; min-height: 0; }
   @media (max-width: 700px) {
     main { grid-template-columns: minmax(0, 1fr); }

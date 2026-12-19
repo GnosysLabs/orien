@@ -19,7 +19,8 @@
   const pending = $derived(!!f.pending.dialog);
   const preview = f.client.offline && f.client.simulateTip;
   const wallet = $derived(f.actions.tip?.());
-  const blocked = $derived(wallet && unavailable(wallet, to));
+  // Payments are off while balances are hidden; say so instead of failing.
+  const blocked = $derived(wallet && (settings.hidden ? 'Show your balance to send a tip.' : unavailable(wallet, to)));
   let amount = $state('5');
   const valid = $derived(/^\d{1,11}(\.\d{1,9})?$/.test(amount.trim()) && Number(amount) > 0);
   let order = $state.raw<TipReview>();
@@ -52,7 +53,7 @@
   }
 
   function review() {
-    if (!valid || pending || order || checkActivity) return;
+    if (!valid || pending || order || checkActivity || (!preview && blocked)) return;
     error = '';
     void f.run('dialog', async () => {
       if (preview) {
@@ -62,7 +63,7 @@
         void attribute(receipt);
       } else if (wallet) {
         try { order = await reviewTip(wallet, to, amount.trim()); }
-        catch (e) { error = typeof e === 'string' ? e : 'Fee unavailable. Please try again.'; }
+        catch (e) { error = e === 'locked' ? 'Unlock your wallet to continue.' : typeof e === 'string' ? e : 'Fee unavailable. Please try again.'; }
       }
     });
   }
@@ -70,7 +71,7 @@
   function confirm() {
     const payment = order;
     const account = wallet;
-    if (pending || !account || !payment || checkActivity
+    if (pending || !account || !payment || checkActivity || blocked
       || !current(account, payment, to) || changed) return;
     error = '';
     void f.run('dialog', async () => {
@@ -145,7 +146,7 @@
       {#if wallet.state.notice}<p class="fine">{wallet.state.notice}</p>{/if}
     {/if}
   {:else}
-    <p class="fine">Open Wallet 1.x to send a tip. This build has no payment signer.</p>
+    <p class="fine">Sending ORN isn’t available in this build.</p>
   {/if}
 </Modal>
 
