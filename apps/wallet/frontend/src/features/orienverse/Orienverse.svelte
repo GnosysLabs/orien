@@ -8,8 +8,7 @@
   import Newspaper from '@lucide/svelte/icons/newspaper';
   import Swords from '@lucide/svelte/icons/swords';
   import Adventure from '../battle/Adventure.svelte';
-  import Nesting from './Nesting.svelte';
-  import Egg from '@lucide/svelte/icons/egg';
+  import NestingPage from '../pets/NestingPage.svelte';
   import type { Project } from './world.ts';
   import Camera from '@lucide/svelte/icons/camera';
   import Postcard from './Postcard.svelte';
@@ -67,16 +66,16 @@
     else if (!world.mine) quest = 'adopt';
     else { quest = undefined; reading = false; adventuring = true; }
   }
-  // Nesting: pair two Oriens for an egg, as a page over the village like the adventure.
+  // Your house: the Oriens living with you, over the village.
+  let housing = $state(false);
+  // Dedicated Nesting Sanctuary page over the village.
   let nesting = $state(false);
-  function nest() {
+  function openNesting() {
     if (!act || !world) return;
     if (viewer == null || error === 'login') quest = 'login';
     else if (!world.mine) quest = 'adopt';
-    else { quest = undefined; reading = false; nesting = true; }
+    else { quest = undefined; reading = false; adventuring = false; housing = false; nesting = true; }
   }
-  // Your house: the Oriens living with you, over the village.
-  let housing = $state(false);
   const act: Act | undefined = $derived(chat ? (action => chat!.action(viewer ?? null, action)) as Act : phoneAct);
   let helpDue = $state(0);
   // Anchor the server's remaining seconds when they arrive, even if the
@@ -171,8 +170,8 @@
   export function refresh() { return visit(world?.district); }
   export function back() {
     // A stage sheet in the adventure closes first.
-    if (nesting) nesting = false;
-    else if (adventuring) { if (!questView?.back()) adventuring = false; }
+    if (adventuring) { if (!questView?.back()) adventuring = false; }
+    else if (nesting) nesting = false;
     else if (housing) housing = false;
     else if (quest) quest = undefined;
     else if (selected?.focused) current?.select(null);
@@ -180,7 +179,8 @@
   }
   export function home() { current?.reset(); }
   export function keyboard(event: KeyboardEvent) {
-    if (adventuring || nesting || reading || shot || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (adventuring || reading || shot || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (nesting) { if (event.key === 'Escape') { nesting = false; event.preventDefault(); } return; }
     if (quest && event.key === 'Escape') { quest = undefined; event.preventDefault(); return; }
     if (housing) { if (event.key === 'Escape') { housing = false; event.preventDefault(); } return; }
     switch (event.key) {
@@ -219,18 +219,18 @@
   {/if}
 {/snippet}
 
-{#snippet nestButton()}
+{#snippet questButton()}
   {#if world && act}
-    <button class="hud nest" onclick={nest} title={t('Nesting')} aria-label={t('Nesting')}>
-      <Egg size={17}/><span>{t('Nesting')}</span>
+    <button class="hud quest" onclick={adventure} title="Battle" aria-label="Battle">
+      <Swords size={17}/><span>Battle</span>
     </button>
   {/if}
 {/snippet}
 
-{#snippet questButton()}
+{#snippet nestingButton()}
   {#if world && act}
-    <button class="hud quest" onclick={adventure} title={t('Adventure')} aria-label={t('Adventure')}>
-      <Swords size={17}/><span>{t('Adventure')}</span>
+    <button class="hud nest" onclick={openNesting} title="Nesting" aria-label="Nesting">
+      <Heart size={17}/><span>Nesting</span>
     </button>
   {/if}
 {/snippet}
@@ -243,7 +243,7 @@
     {#if world && !world.mine && !touch}
       <button class="action" onclick={adopt}>{t('Adopt an Orien')}</button>
     {/if}
-    {#if touch}{@render newspaper()}{@render questButton()}{@render nestButton()}{/if}
+    {#if touch}{@render newspaper()}{@render questButton()}{@render nestingButton()}{/if}
     {@render banner?.(busy)}
   </header>
   <main aria-label="Orienverse" aria-busy={busy} class:away={adventuring || nesting}>
@@ -267,7 +267,7 @@
           {/if}
         {/if}
       </div>
-      {#if !touch}<div class="hud-row">{@render newspaper()}{@render questButton()}{@render nestButton()}</div>{/if}
+      {#if !touch}<div class="hud-row">{@render newspaper()}{@render questButton()}{@render nestingButton()}</div>{/if}
       {#if selected?.focused && selected.resident.friends?.length}
         <div class="hud friends">
           {#each selected.resident.friends as link}
@@ -316,7 +316,7 @@
                 </button>
               {/if}
               {#if act && pet.plot === world.mine && !touch}
-                <button class="jump" onclick={() => housing = true}><House size={15}/>{t('Your house')}</button>
+                <button class="jump" onclick={() => housing = true}><House size={15}/>Your Houses</button>
               {/if}
               <button class="icon" aria-label={t('Close')} onclick={() => current?.select(null)}><Close size={16}/></button>
             {/if}
@@ -340,8 +340,8 @@
           <!-- On a phone, a row of its own under the map's tools: labelled, under the thumb. -->
           <div class="go">
             {#if world.mine && act}
-              <button class="housebtn" onclick={() => housing = !housing} aria-pressed={housing} aria-label={t('Your house')}>
-                <House size={18}/><span>{t('Your house')}</span>
+              <button class="housebtn" onclick={() => housing = !housing} aria-pressed={housing} aria-label="Your Houses">
+                <House size={18}/><span>Your Houses</span>
               </button>
             {/if}
             {#if world.mine}
@@ -399,7 +399,7 @@
     <Adventure bind:this={questView} {act} {touch} close={() => adventuring = false} {picture}/>
   {/if}
   {#if nesting && act}
-    <Nesting {act} {touch} close={() => nesting = false}/>
+    <NestingPage {act} {touch} close={() => nesting = false} changed={() => void refresh()}/>
   {/if}
   {#if shot}
     {@const where = shot.district === 0 ? 'Ornlandia' : t('Neighborhood') + ' ' + (shot.district + 1)}
@@ -426,8 +426,8 @@
   main.away .hud { visibility:hidden; }
   .quest { padding:10px 14px; font-weight:650; color:#1f2a52; background:#dbe6ff; }
   .quest:hover { background:#ebf1ff; }
-  .nest { padding:10px 14px; font-weight:650; color:#3b2a14; background:#ffe6bd; }
-  .nest:hover { background:#fff0d6; }
+  .nest { padding:10px 14px; font-weight:650; color:#4a2030; background:#ffe0e8; }
+  .nest:hover { background:#ffedf2; }
   .quest-note { gap:10px; flex-wrap:wrap; justify-content:center; max-width:calc(100% - 32px); }
   .quest-note > :global(svg) { color:var(--dim); }
   .gazette:hover { background:#fffae7; }
@@ -461,10 +461,11 @@
   .shutter { color: #322047; background: #d9c5ff; }
   .housebtn {
     display: flex; align-items: center; gap: 8px; padding: 0 15px; min-height: 44px; border-radius: 14px; white-space: nowrap;
-    background: var(--panel); color: var(--ink); border: 1px solid var(--stroke); font-size: 13px; font-weight: 650;
-    box-shadow: 0 3px 12px #20112340;
+    background: #c4f1dc; color: #1a3d2f; border: 1px solid #402e4066; font-size: 13px; font-weight: 650;
+    box-shadow: inset 0 1px #fff8, 0 3px 12px #20112340;
   }
-  .housebtn:hover, .housebtn[aria-pressed='true'] { background: var(--surface); }
+  .housebtn:hover, .housebtn[aria-pressed='true'] { background: #d9f7e9; }
+  .housebtn:active { background: #9fe5c4; }
   .housebtn:focus-visible { outline: 3px solid #402e40; outline-offset: 2px; }
   @container (max-width: 760px) { .housebtn span { display: none; } }
   .shutter:hover { background: #e9dbff; }

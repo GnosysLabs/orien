@@ -16,6 +16,9 @@
   import { problem } from '../messages/model.ts';
   import Orien from './Orien.svelte';
   import PetAvatar from './PetAvatar.svelte';
+  import { bubbleOf } from '../looks/looks.ts';
+  import Rain from '../looks/Rain.svelte';
+  import Avatar from '../messages/Avatar.svelte';
   import { level } from './orien.ts';
   import PetPay from './PetPay.svelte';
   import Wardrobe from './Wardrobe.svelte';
@@ -31,6 +34,7 @@
   const list = $derived(new Intl.ListFormat(settings.language, { type: 'unit' }));
   // Outfits are bought through the Rays shop, which Messages reaches when Community is in this build.
   const shop = (() => { try { return feedState(); } catch { return undefined; } })();
+  const myBubble = $derived(bubbleOf(shop?.shop?.worn ?? shop?.you?.look));
 
   let view = $state.raw<PetState>();
   let shut = $state(false);
@@ -288,7 +292,7 @@
     </div>
     {#if view?.home && (view.home.length || view.prices.rays?.egg != null)}
       <div class="house">
-        <h3>{t('Your house')}<small>{format('{0} of {1}', view.house?.used ?? view.home.length + 1, view.house?.size ?? 3)}</small></h3>
+        <h3>{t('Your house')}<small>{view.house?.count ?? 1}/{view.house?.max ?? 4} houses · {format('{0} of {1}', view.house?.used ?? view.home.length + 1, view.house?.size ?? 3)}</small></h3>
         <ul>
           {#each view.home as mate (mate.id)}
             <li>
@@ -334,9 +338,10 @@
       <h3>{t('Buy food')}</h3>
       <div class="packs">
         {#each view?.prices.packs ?? [] as pack (pack.meals)}
+          {@const packLabel = pack.meals === 1 ? t('1 day of food') : format('{0} days of food', pack.meals)}
           <button disabled={busy || p.meals + pack.meals > 400 || !payable || (!view?.free && pack.rays === undefined)}
             onclick={() => paying = { item: 'food', meals: pack.meals }}>
-            <b>{pack.meals === 1 ? t('1 day of food') : format('{0} days of food', pack.meals)}</b><small>{view?.free ? t('Free')
+            <b>{#if packLabel.endsWith(' of food')}{packLabel.slice(0, -8)}<br/>of food{:else}{packLabel}{/if}</b><small>{view?.free ? t('Free')
               : rays && pack.rays !== undefined ? price(pack.rays) : t('Not available')}</small>
           </button>
         {/each}
@@ -441,9 +446,11 @@
               {@const date = stamp(message, prior)}
               {@const same = !date && prior && prior.mine === message.mine && message.at - prior.at < 180}
               {#if date}<div class="day">{date}</div>{/if}
+              {@const skin = message.mine ? myBubble : undefined}
               <article class:own={message.mine} class:same>
-                {#if !message.mine}<span class="face">{#if !same}{@render face(28)}{/if}</span>{/if}
-                <div class="bubble" dir="auto">{message.kind === 'note' ? said(message.body) : message.body}<time>{clock.format(new Date(message.at * 1000))}</time></div>
+                {#if !message.mine}<span class="face">{#if !same}{@render face(28)}{/if}</span>
+                {:else if shop?.you}<span class="face">{#if !same}<Avatar name={shop.you.name} id={shop.you.id} file={shop.you.picture} look={shop.shop?.worn ?? shop.you.look} load={shop.picture} size={28}/>{/if}</span>{/if}
+                <div class="bubble {skin?.class ?? ''}" class:skin={!!skin} style={skin?.style} dir="auto">{#if skin?.rain}<Rain cell={10} under/>{/if}{message.kind === 'note' ? said(message.body) : message.body}<time>{clock.format(new Date(message.at * 1000))}</time></div>
               </article>
             {:else}
               <div class="dim empty">{t('Say hi.')}</div>
@@ -536,11 +543,13 @@
   article { display: flex; gap: 9px; align-items: flex-start; margin-top: 15px; }
   article.same { margin-top: 4px; }
   .face { width: 28px; height: 28px; flex: none; display: grid; place-items: center; }
-  .bubble { max-width: min(76%, 640px); background: var(--surface); border-radius: 5px 15px 15px; padding: 10px 13px; font-size: 13.5px;
+  .bubble { max-width: min(76%, 640px); border-radius: 5px 15px 15px; padding: 10px 13px; font-size: 13.5px;
     line-height: 1.5; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+  .bubble:not(.skin) { background: var(--surface); }
   .own { flex-direction: row-reverse; }
-  .own .bubble { border-radius: 15px 5px 15px 15px; background: var(--selected); position: relative; isolation: isolate; }
-  .own .bubble::before { content: ''; background: var(--accent); opacity: .14; border-radius: inherit; position: absolute; inset: 0; z-index: -1; }
+  .own .bubble { border-radius: 15px 5px 15px 15px; position: relative; isolation: isolate; }
+  .own .bubble:not(.skin) { background: var(--selected); }
+  .own .bubble:not(.skin)::before { content: ''; background: var(--accent); opacity: .14; border-radius: inherit; position: absolute; inset: 0; z-index: -1; }
   time { display: inline-block; margin-left: 9px; font-size: 10.5px; color: var(--dim); white-space: nowrap; }
   .typing .bubble { display: flex; gap: 4px; padding: 14px 14px; }
   .typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--dim); animation: dot 1.2s ease-in-out infinite; }
