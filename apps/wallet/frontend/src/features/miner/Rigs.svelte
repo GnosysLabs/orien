@@ -42,8 +42,10 @@
 
   function toggleSetup() {
     clear();
-    addingFor = adding ? undefined : fleet?.viewer;
-    if (miner.pairing) void miner.loadRigs(false, true);
+    const opening = !adding;
+    addingFor = opening ? fleet?.viewer : undefined;
+    // Opening shows the pairing code and its command straight away; closing hides the code again.
+    if (opening || miner.pairing) void miner.loadRigs(opening, true);
   }
 
   export function back() {
@@ -109,10 +111,7 @@
           <p class="path">{t('Settings')} → {t('Wallets')} → {t('Use my other device')}</p>
           <p>{t('On your other device, open Orien Wallet, go to')} <b>{t('Settings')}</b> {t('and choose')} <b>{t('Link a new device')}</b>{t('. Then scan this code, or type it.')}</p>
         </details>
-        <button class="action cli" aria-expanded={miner.pairing} disabled={miner.editing}
-          onclick={() => { clear(); void miner.loadRigs(!miner.pairing, true); }}>
-          {t('Command line or HiveOS')} {miner.pairing ? '▴' : '▾'}
-        </button>
+        <h3 class="cli">{t('Command line or HiveOS')}</h3>
         {#if miner.pairing}
           <div class="pair">
             <span>{t('Pairing code')}</span>
@@ -200,7 +199,7 @@
   .path { color: var(--ink); margin: 4px 0; }
   details { margin-top: 10px; }
   summary { cursor: pointer; padding: 6px 0; font-size: 13px; }
-  .cli { margin-top: 10px; }
+  .cli { margin-top: 14px; }
   .pair { margin-top: 14px; }
   .command code { min-width: 0; overflow-wrap: anywhere; }
   .pair, form { flex-wrap: wrap; margin-bottom: 8px; gap: 8px; }
