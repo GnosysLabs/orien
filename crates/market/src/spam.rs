@@ -4,6 +4,7 @@ use crate::api::{App, Failure, refused, screened};
 use crate::store::{Store, now};
 use anyhow::{Result, bail};
 use rusqlite::{OptionalExtension, params};
+use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, Weak};
 use tokio::sync::{Mutex as Gate, OwnedMutexGuard};
@@ -35,7 +36,7 @@ impl Writers {
 pub(crate) enum Place {
     Room(Option<i64>), // reply target
     Edit(i64),
-    Community(Option<i64>), // parent post
+    Community(Option<i64>, Option<i64>), // parent post and reply target
 }
 
 fn words(body: &str) -> Vec<String> {
@@ -147,15 +148,15 @@ impl Store {
                 3,
                 30,
             ),
-            Place::Community(None) => (
+            Place::Community(None, _) => (
                 "SELECT author, created, length(body) FROM posts
                 WHERE parent IS NULL AND kind='post' AND removed=0 ORDER BY id DESC LIMIT 2",
                 None,
                 2,
                 120,
             ),
-            Place::Community(Some(_)) if !substantial => return Ok(()),
-            Place::Community(Some(id)) => (
+            Place::Community(Some(_), _) if !substantial => return Ok(()),
+            Place::Community(Some(id), _) => (
                 "SELECT author, created, length(trim(body)) FROM posts
                 WHERE parent=?1 AND removed=0 ORDER BY id DESC LIMIT 3",
                 Some(id),
@@ -220,6 +221,66 @@ impl Store {
         Ok(())
     }
 
+    // Only an explicit public reply to this author's own proposal can
+    // qualify. Require an already published substantive follow-up to the
+    // same response. A rejection never becomes evidence for the next one.
+    fn topic_context(&self, author: i64, place: Place, at: u64) -> Result<Option<Value>> {
+        let (target, sql) = match place {
+            Place::Room(Some(id)) => (
+                id,
+                "SELECT original.body, response.body, follow.body
+                 FROM room_messages response
+                 JOIN room_messages original ON original.id=response.reply_to
+                 JOIN room_messages follow ON follow.reply_to=response.id
+                 WHERE response.id=?1 AND response.author<>?2 AND original.author=?2 AND follow.author=?2
+                   AND original.removed=0 AND response.removed=0 AND follow.removed=0
+                   AND response.created>?3 AND follow.created>=response.created AND length(trim(follow.body))>=60
+                 ORDER BY follow.id DESC LIMIT 1",
+            ),
+            Place::Community(Some(parent), Some(id)) => {
+                // Community flattens replies to replies under the first reply.
+                let valid: bool = self.db.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM posts WHERE id=?1 AND parent=?2 AND removed=0)",
+                    params![id, parent],
+                    |r| r.get(0),
+                )?;
+                if !valid {
+                    return Ok(None);
+                }
+                (
+                    id,
+                    "SELECT original.body, response.body, follow.body
+                 FROM posts response
+                 JOIN posts original ON original.id=coalesce(response.reply_to,response.parent)
+                 JOIN posts follow ON follow.parent=response.parent AND follow.reply_to=coalesce(response.reply_to,response.id)
+                 WHERE response.id=?1 AND response.author<>?2 AND original.author=?2 AND follow.author=?2
+                   AND original.removed=0 AND response.removed=0 AND follow.removed=0
+                   AND response.created>?3 AND follow.id>response.id AND length(trim(follow.body))>=60
+                 ORDER BY follow.id DESC LIMIT 1",
+                )
+            }
+            _ => return Ok(None),
+        };
+        self.db
+            .query_row(sql, params![target, author, at.saturating_sub(3600)], |row| {
+                Ok(json!({"proposal": row.get::<_,String>(0)?, "response": row.get::<_,String>(1)?, "follow_up": row.get::<_,String>(2)?}))
+            })
+            .optional()
+            .map_err(Into::into)
+    }
+
+    // A nudge is part of the sender's receipt only. A borderline repeat
+    // and topic saturation can hold a draft but never start a cooldown.
+    fn decide(&self, author: i64, at: u64, repeat: f64, saturation: f64) -> Result<bool> {
+        if repeat >= 0.85 {
+            return self.repeated(author, at);
+        }
+        if repeat >= 0.75 || saturation >= 0.80 {
+            bail!(WARNING);
+        }
+        Ok(repeat >= 0.65)
+    }
+
     fn history(&self, author: i64, place: Place, text: &str, at: u64) -> Result<Vec<String>> {
         let new = words(text);
         if new.iter().map(|s| s.chars().count()).sum::<usize>() < 18 && !text.contains("://") {
@@ -242,7 +303,7 @@ impl Store {
             let same_thread = created + 600 > at
                 && match place {
                     Place::Room(reply) => room && reply == target,
-                    Place::Community(parent) => !room && parent == target,
+                    Place::Community(parent, _) => !room && parent == target,
                     Place::Edit(_) => false,
                 };
             match compare(&new, &words(&old), same_thread) {
@@ -262,32 +323,47 @@ impl Store {
 
 // A separate question keeps earlier posts out of normal content screening.
 // Optional semantic review runs beside mandatory screening, never on typing.
-pub(crate) async fn check(app: &App, author: i64, place: Place, body: &str, text: String) -> Result<(), Failure> {
-    let old = {
+pub(crate) async fn check(app: &App, author: i64, place: Place, body: &str, text: String) -> Result<bool, Failure> {
+    let (old, thread) = {
         let store = app.store();
         let at = now();
         let candidates = store.history(author, place, body, at).map_err(refused)?;
         store
             .public_burst(author, place, body.trim().chars().count() >= 60, at)
             .map_err(refused)?;
-        candidates
+        let thread = if body.trim().chars().count() >= 60 {
+            store.topic_context(author, place, at).map_err(refused)?
+        } else {
+            None
+        };
+        (candidates, thread)
     };
     if text.is_empty() {
-        return Ok(());
+        return Ok(false);
     }
-    let what = if matches!(place, Place::Community(_)) { "post" } else { "message" };
+    let what = if matches!(place, Place::Community(..)) { "post" } else { "message" };
     let moderation = screened(app, what, move |s| s.message(&text));
-    if old.is_empty() {
-        return moderation.await;
+    if old.is_empty() && thread.is_none() {
+        return moderation.await.map(|()| false);
     }
     let screener = app.screener();
     let new = body.to_owned();
-    let (result, repeat) = tokio::join!(moderation, tokio::task::spawn_blocking(move || screener.repeats(&new, &old)));
+    let (result, scores) = tokio::join!(
+        moderation,
+        tokio::task::spawn_blocking(move || screener.repetition(&new, &old, thread.as_ref()))
+    );
     result?;
-    if repeat.unwrap_or(false) {
-        return app.store().repeated(author, now()).map_err(refused);
+    let Some((repeat, saturation)) = scores.ok().flatten() else {
+        return Ok(false);
+    };
+    app.store().decide(author, now(), repeat, saturation).map_err(refused)
+}
+
+pub(crate) fn receipt(mut sent: Value, nudge: bool) -> Value {
+    if nudge {
+        sent["consolidate"] = json!(true);
     }
-    Ok(())
+    sent
 }
 
 #[cfg(test)]
@@ -338,7 +414,7 @@ mod tests {
         let first = "Let people trade goods and build houses. Use ORN to buy land and RAY for everyday activities.";
         let second = "My suggestion is that players use RAY for daily activities, trade goods, buy land with ORN and build their houses.";
         let id = s.room_send(a, first, &[], None, None).unwrap();
-        assert_eq!(s.history(a, Place::Community(None), second, now()).unwrap(), vec![first]);
+        assert_eq!(s.history(a, Place::Community(None, None), second, now()).unwrap(), vec![first]);
         assert!(s.history(a, Place::Edit(id), first, now()).unwrap().is_empty());
         assert!(s.history(b, Place::Room(None), first, now()).unwrap().is_empty());
         assert!(s.history(a, Place::Room(None), first, now() + DAY + 1).unwrap().is_empty());
@@ -366,8 +442,54 @@ mod tests {
         s.public_burst(a, room, true, now()).unwrap();
         let id = s.add_post(a, "first post", None).unwrap();
         s.add_post(a, "second post", None).unwrap();
-        assert!(s.public_burst(a, Place::Community(None), false, now()).is_err());
-        s.public_burst(a, Place::Community(Some(id)), true, now()).unwrap();
-        s.public_burst(a, Place::Community(None), false, now() + 120).unwrap();
+        assert!(s.public_burst(a, Place::Community(None, None), false, now()).is_err());
+        s.public_burst(a, Place::Community(Some(id), None), true, now()).unwrap();
+        s.public_burst(a, Place::Community(None, None), false, now() + 120).unwrap();
+    }
+
+    #[test]
+    fn spam_scores_separate_advice_from_holds_and_strikes() {
+        let (s, a, _) = setup();
+        let at = now();
+        assert!(!s.decide(a, at, 0.649, 0.799).unwrap());
+        assert!(s.decide(a, at, 0.65, 0.0).unwrap());
+        assert!(s.decide(a, at, 0.749, 0.0).unwrap());
+        assert_eq!(s.decide(a, at, 0.75, 0.0).unwrap_err().to_string(), WARNING);
+        assert_eq!(s.decide(a, at + 20, 0.849, 0.0).unwrap_err().to_string(), WARNING);
+        assert_eq!(s.decide(a, at + 40, 0.3, 0.8).unwrap_err().to_string(), WARNING);
+        let count: i64 = s.db.query_row("SELECT count(*) FROM posting_pauses", [], |r| r.get(0)).unwrap();
+        assert_eq!(count, 0);
+        assert_eq!(s.decide(a, at + 60, 0.85, 0.99).unwrap_err().to_string(), WARNING);
+        assert!(s.decide(a, at + 80, 0.90, 0.0).unwrap_err().to_string().contains("5 minutes"));
+        assert_eq!(receipt(json!({"id":1}), false), json!({"id":1}));
+        assert_eq!(receipt(json!({"id":1}), true), json!({"id":1,"consolidate":true}));
+    }
+
+    #[test]
+    fn spam_topic_requires_another_person_and_a_prior_follow_up() {
+        let (s, a, b) = setup();
+        let idea = "Let players build and run their own shops.";
+        let answer = "We will consider it.";
+        let detail = "One concrete addition would be maps so you can find shops with specific items.";
+        let first = s.room_send(a, idea, &[], None, None).unwrap();
+        let ack = s.room_send(b, answer, &[], None, Some(first)).unwrap();
+        let room = Place::Room(Some(ack));
+        assert!(s.topic_context(a, room, now()).unwrap().is_none());
+        s.room_send(a, detail, &[], None, Some(ack)).unwrap();
+        let expected = json!({"proposal":idea,"response":answer,"follow_up":detail});
+        assert_eq!(s.topic_context(a, room, now()).unwrap().unwrap(), expected);
+        assert!(s.topic_context(b, room, now()).unwrap().is_none());
+        assert!(s.topic_context(a, room, now() + 3601).unwrap().is_none());
+        s.room_remove_own(b, ack).unwrap();
+        assert!(s.topic_context(a, room, now()).unwrap().is_none());
+
+        let post = s.add_post(a, idea, None).unwrap();
+        let response = s.add_post(b, answer, Some(post)).unwrap();
+        let thread = Place::Community(Some(post), Some(response));
+        assert!(s.topic_context(a, thread, now()).unwrap().is_none());
+        let follow = s.add_reply(a, detail, Some(post), Some(response)).unwrap();
+        assert_eq!(s.topic_context(a, thread, now()).unwrap().unwrap(), expected);
+        s.remove_own_post(a, follow).unwrap();
+        assert!(s.topic_context(a, thread, now()).unwrap().is_none());
     }
 }

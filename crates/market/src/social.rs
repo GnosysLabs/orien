@@ -197,7 +197,7 @@ impl Store {
             return Ok(false);
         }
         self.may_repost(account)?;
-        self.public_burst(account, crate::spam::Place::Community(None), false, now())?;
+        self.public_burst(account, crate::spam::Place::Community(None, None), false, now())?;
         let at = now();
         self.db.execute(
             "INSERT INTO posts (author, kind, body, created, repost) VALUES (?1, 'post', '', ?2, ?3)",

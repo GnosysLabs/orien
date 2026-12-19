@@ -1435,9 +1435,9 @@ async fn send_message(app: Arc<App>, author: i64, given: NewMessage) -> Result<V
         if !text.is_empty() {
             app.store().room_check(author, &text, &[], None, None).map_err(refused)?;
         }
-        crate::spam::check(&app, author, crate::spam::Place::Room(None), &text, text.clone()).await?;
+        let nudge = crate::spam::check(&app, author, crate::spam::Place::Room(None), &text, text.clone()).await?;
         let id = app.store().room_share_post(author, &text, post).map_err(refused)?;
-        return Ok(json!({ "id": id, "bot": false }));
+        return Ok(crate::spam::receipt(json!({ "id": id, "bot": false }), nudge));
     }
     let text = {
         let store = app.store();
@@ -1445,7 +1445,7 @@ async fn send_message(app: Arc<App>, author: i64, given: NewMessage) -> Result<V
         store.send_effect(author, given.effect.as_deref()).map_err(refused)?;
         text
     };
-    crate::spam::check(&app, author, crate::spam::Place::Room(given.reply_to), &text, text.clone()).await?;
+    let nudge = crate::spam::check(&app, author, crate::spam::Place::Room(given.reply_to), &text, text.clone()).await?;
     let sent = app
         .store()
         .room_send_with(author, &given.body, &given.pictures, given.gif.as_ref(), given.reply_to, given.effect.as_deref())
@@ -1478,7 +1478,7 @@ async fn send_message(app: Arc<App>, author: i64, given: NewMessage) -> Result<V
     let bot = crate::room_bot::asked(&app, author, id, &sent.named, given.reply_to);
     // Named an Orien, or answered one: on a day it was fed, it answers.
     crate::pets::room_asked(&app, author, id, &sent.named, given.reply_to);
-    Ok(json!({ "id": id, "bot": bot }))
+    Ok(crate::spam::receipt(json!({ "id": id, "bot": bot }), nudge))
 }
 
 #[derive(Deserialize)]
@@ -1492,7 +1492,7 @@ async fn edit(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i6
     let author = app.signed_in(&headers)?;
     let _writer = app.writers.lock(author).await;
     let text = app.store().room_check_edit(author, id, &given.body).map_err(refused)?;
-    crate::spam::check(&app, author, crate::spam::Place::Edit(id), &text, text.clone()).await?;
+    let nudge = crate::spam::check(&app, author, crate::spam::Place::Edit(id), &text, text.clone()).await?;
     app.store().room_edit(author, id, &text).map_err(refused)?;
     if let Some(link) = crate::links::first_link(&text)
         && app.store().link_room_message(id, &link).unwrap_or(false)
@@ -1500,7 +1500,7 @@ async fn edit(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i6
         let app = app.clone();
         tokio::task::spawn_blocking(move || crate::community::preview(&app, &link));
     }
-    Ok(Json(json!({ "edited": true })).into_response())
+    Ok(Json(crate::spam::receipt(json!({ "edited": true }), nudge)).into_response())
 }
 
 #[derive(Deserialize)]

@@ -1819,7 +1819,8 @@ async fn new_post(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): 
             text.push_str(&format!("\n- {option}"));
         }
     }
-    crate::spam::check(&app, author, crate::spam::Place::Community(given.parent), &given.body, text).await?;
+    let place = crate::spam::Place::Community(given.parent, given.reply_to);
+    let nudge = crate::spam::check(&app, author, place, &given.body, text).await?;
     let id = if media {
         let poll = given.poll.as_ref().map(|p| (p.options.as_slice(), p.hours));
         app.store()
@@ -1839,7 +1840,7 @@ async fn new_post(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): 
         let app = app.clone();
         tokio::task::spawn_blocking(move || preview(&app, &link));
     }
-    Ok(Json(json!({ "id": id })).into_response())
+    Ok(Json(crate::spam::receipt(json!({ "id": id }), nudge)).into_response())
 }
 
 /// Fetches a link's preview and keeps it, checked: the words as a post's
