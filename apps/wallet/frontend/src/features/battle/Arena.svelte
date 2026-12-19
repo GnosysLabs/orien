@@ -65,9 +65,10 @@
 
 <section class="arena" aria-label="Carnival Arena">
   <div class="head">
-    <div>
+    <div class="name">
+      <small>{board ? `Season ${board.season} · Calm weather` : 'Loading…'}</small>
       <h3>Carnival Arena</h3>
-      <small>{board ? `Season ${board.season} · Calm weather · ${board.qualify}+ battles to qualify` : 'Loading…'}</small>
+      {#if board}<span>{board.qualify}+ battles to qualify for the season's Rays</span>{/if}
     </div>
     <button class="action tiny" disabled={busy} onclick={load}>Refresh</button>
   </div>
@@ -76,13 +77,13 @@
 
   {#if oriens.length}
     <div class="defence">
-      <small>Defence team (pick 1–3)</small>
+      <h4>Defence team <span>pick 1–3</span></h4>
       <div class="chips">
         {#each oriens as o (o.id)}
           <button type="button" class="chip" class:on={selected.includes(o.id)} onclick={() => toggle(o.id)}>{o.name}</button>
         {/each}
-        <button class="action primary tiny" disabled={busy || !selected.length} onclick={saveDefence}>Save defence</button>
       </div>
+      <button class="action tiny save" disabled={busy || !selected.length} onclick={saveDefence}>Save defence</button>
     </div>
   {/if}
 
@@ -90,7 +91,7 @@
     <ol class="board">
       {#each board.leaderboard as row (row.account)}
         <li class:me={row.account === viewerId}>
-          <span class="rank">#{row.rank}</span>
+          <span class="rank"><i>{row.rank}</i></span>
           <span class="who">
             <b>{row.name}</b>
             <small>{row.league} · {row.wins}W–{row.losses}L · {row.reward} Rays</small>
@@ -103,25 +104,39 @@
       {/each}
     </ol>
   {:else if board}
-    <p class="empty">No challengers yet this season — save a defence team to appear on the board.</p>
+    <p class="empty">No challengers yet this season. Save a defence team to appear on the board.</p>
   {/if}
 </section>
 
 <style>
-  .arena { display: grid; gap: 12px; padding: 14px var(--gutter, 18px); border-top: 1px solid var(--stroke); }
-  .head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  h3 { margin: 0; font-size: 16px; font-weight: 700; }
-  small, .empty { font-size: 12px; color: var(--dim); margin: 0; }
-  .note { margin: 0; padding: 8px 10px; border-radius: 10px; font-size: 12.5px; background: var(--surface); border: 1px solid var(--stroke); color: var(--ink); }
-  .defence { display: grid; gap: 6px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .chip { padding: 4px 10px; border-radius: 999px; font-size: 12px; background: var(--surface); border: 1px solid var(--stroke); color: var(--dim); }
-  .chip.on { color: var(--ink); border-color: color-mix(in srgb, #ffcf6a 60%, var(--stroke)); background: color-mix(in srgb, #ffcf6a 15%, transparent); }
-  .board { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-  li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--stroke); }
-  li.me { border-color: color-mix(in srgb, var(--accent, #b9a6ff) 60%, var(--stroke)); }
-  .rank { width: 2.5ch; font-weight: 700; color: var(--dim); font-variant-numeric: tabular-nums; font-size: 12.5px; }
-  .who { flex: 1; min-width: 0; display: grid; }
-  .who b { font-size: 13.5px; }
-  .rating { font-weight: 720; font-variant-numeric: tabular-nums; font-size: 14px; }
+  /* Same language as the adventure: no boxes, hairlines edge to edge, words keep the gutter. */
+  .arena { grid-column: 1 / -1; display: grid; border-top: 1px solid var(--stroke); }
+  .arena > * { padding-inline: var(--gutter, 18px); }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 16px; border-bottom: 1px solid var(--stroke); }
+  .name { display: grid; gap: 2px; border-inline-start: 3px solid #ffcf6a; padding-inline-start: 12px; min-width: 0; }
+  .name small { color: color-mix(in srgb, #ffcf6a 75%, var(--ink)); font-size: 12px; font-weight: 600; }
+  h3 { margin: 0; font-size: 15.5px; font-weight: 650; letter-spacing: -.015em; line-height: 1.25; }
+  .name span { color: var(--dim); font-size: 12.5px; }
+  .note { margin: 0; padding-block: 11px; font-size: 13px; color: var(--ink); border-bottom: 1px solid var(--stroke); }
+  .empty { margin: 0; padding-block: 18px; font-size: 13px; color: var(--dim); }
+  .defence { display: grid; gap: 10px; padding-block: 14px; border-bottom: 1px solid var(--stroke); }
+  h4 { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--dim); }
+  h4 span { font-weight: 400; margin-inline-start: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { padding: 4px 11px; border-radius: 999px; font-size: 12.5px; background: none; border: 1px solid var(--stroke); color: var(--dim); }
+  .chip.on { color: var(--ink); border-color: color-mix(in srgb, #ffcf6a 60%, var(--stroke)); background: color-mix(in srgb, #ffcf6a 12%, transparent); }
+  .save { justify-self: start; }
+  .board { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; align-items: center; gap: 12px; padding: 10px var(--gutter, 18px); border-bottom: 1px solid var(--stroke); }
+  li.me { background: color-mix(in srgb, #ffcf6a 8%, transparent); box-shadow: inset 3px 0 0 #ffcf6a; }
+  .rank { flex: none; width: 32px; height: 32px; display: grid; place-items: center; font-size: 12.5px; font-weight: 720; color: var(--dim); position: relative; isolation: isolate; font-style: normal; }
+  .rank i { font-style: normal; font-variant-numeric: tabular-nums; }
+  .rank::before { content: ''; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--ink) 10%, transparent);
+    clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); }
+  li:nth-child(1) .rank { color: #15121e; }
+  li:nth-child(1) .rank::before { background: #ffcf6a; }
+  .who { flex: 1; min-width: 0; display: grid; gap: 1px; }
+  .who b { font-size: 13.5px; font-weight: 640; }
+  .who small { font-size: 12px; color: var(--dim); }
+  .rating { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 15px; }
 </style>
