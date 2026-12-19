@@ -59,8 +59,7 @@ pub struct Member {
 
 impl Member {
     /// One of `owner`'s named Oriens. Its day runs in the owner's time
-    /// zone, kept with the one in Messages; only that one wears the owner's
-    /// outfit.
+    /// zone, kept with the one in Messages. Each wears its own outfit.
     fn of(store: &Store, owner: i64, orien: &OrienRef, via: Option<&'static str>, at: u64) -> Result<Option<Member>> {
         let Some(id) = orien.account else { return Ok(None) };
         let Some(active) = store.pet(owner)? else { return Ok(None) };
@@ -81,7 +80,7 @@ impl Member {
             seed: orien.seed,
             stage: pets::stage(orien.fed_days).0,
             fed: pets::local_day(at, active.tz) == fed_day,
-            outfit: if orien.active { store.outfit(owner)? } else { Value::Null },
+            outfit: store.orien_outfit(owner, orien)?,
             via,
         }))
     }
@@ -212,7 +211,7 @@ mod tests {
         assert_eq!(fighter.look, json!({ "kind": "orien", "seed": orien.seed, "outfit": null, "stage": "Visitor", "owner": null }));
         let listed = orien.json();
         assert_eq!((&listed["id"], &listed["fed"], &listed["slot"], &listed["owner"]), (&json!(orien_id), &json!(true), &json!(0), &Value::Null));
-        // One at home fights too, under its own account id, without the outfit.
+        // One at home fights too, under its own account id, in its own outfit (none here).
         let home = store.create_account("maya_home", "maya_home").unwrap().id;
         let today = pets::local_day(AT, 0);
         store

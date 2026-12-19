@@ -12,6 +12,12 @@
 //! instead of its owner's (an Orien's account never owns an Orien, so the
 //! two can't mix). That's why only a named Orien can move home.
 //!
+//! Its outfit moves with it the same way: the one in Messages wears what's
+//! in its owner's outfit slots in `shop_worn` (so the shop and Dress screen
+//! read it unchanged), and one at home keeps those rows under its own
+//! account. So a new egg starts with nothing on, and each Orien keeps its
+//! own outfit. The pieces bought stay the owner's, for any of them to wear.
+//!
 //! The owner's pantry, time zone and language stay on the `pets` row and
 //! are shared by every Orien in the house.
 
@@ -139,7 +145,26 @@ impl Store {
         )?;
         self.db.execute("UPDATE pet_messages SET owner = ?2 WHERE owner = ?1", params![owner, account])?;
         self.db.execute("UPDATE pet_facts SET owner = ?2 WHERE owner = ?1", params![owner, account])?;
+        self.move_outfit(owner, account)?;
         Ok(())
+    }
+
+    /// Moves what's worn in the outfit slots from account `from` to `to`,
+    /// replacing whatever `to` had on there.
+    fn move_outfit(&self, from: i64, to: i64) -> Result<()> {
+        let slots = outfit_slots();
+        self.db.execute(&format!("DELETE FROM shop_worn WHERE account = ?1 AND slot IN ({slots})"), [to])?;
+        self.db.execute(&format!("UPDATE shop_worn SET account = ?2 WHERE account = ?1 AND slot IN ({slots})"), params![from, to])?;
+        Ok(())
+    }
+
+    /// What one of `owner`'s Oriens wears: the one in Messages wears its
+    /// owner's outfit slots, one at home its own.
+    pub(crate) fn orien_outfit(&self, owner: i64, orien: &OrienRef) -> Result<Value> {
+        match (orien.active, orien.account) {
+            (false, Some(account)) => self.outfit(account),
+            _ => self.outfit(owner),
+        }
     }
 
     /// Brings the Orien at home whose own account is `id` into Messages,
@@ -153,6 +178,7 @@ impl Store {
         self.db.execute("DELETE FROM pet_home WHERE owner = ?1 AND account = ?2", params![owner, id])?;
         self.db.execute("UPDATE pet_messages SET owner = ?1 WHERE owner = ?2", params![owner, id])?;
         self.db.execute("UPDATE pet_facts SET owner = ?1 WHERE owner = ?2", params![owner, id])?;
+        self.move_outfit(id, owner)?;
         Ok(())
     }
 
@@ -233,6 +259,7 @@ impl Store {
                     "stage": stage(h.fed_days).0,
                     "mood": mood(since),
                     "fed_days": h.fed_days,
+                    "outfit": self.outfit(h.account).unwrap_or(Value::Null),
                     "fed_today": since <= 0,
                     "can_feed": since >= 1 && pet.meals > 0 && at as i64 - h.fed_at >= FEED_GAP as i64,
                 })
@@ -247,7 +274,7 @@ impl Store {
             .homes(owner)?
             .into_iter()
             .filter(|h| !self.is_suspended(h.account).unwrap_or(true))
-            .map(|h| json!({ "name": h.name, "seed": h.seed, "stage": stage(h.fed_days).0 }))
+            .map(|h| json!({ "name": h.name, "seed": h.seed, "stage": stage(h.fed_days).0, "outfit": self.outfit(h.account).unwrap_or(Value::Null) }))
             .collect())
     }
 
@@ -258,6 +285,11 @@ impl Store {
             .query_row("SELECT owner, seed, fed_days FROM pet_home WHERE account = ?1", [account], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
             .optional()?)
     }
+}
+
+/// The outfit slots as an SQL list, for `slot IN (...)`.
+pub(super) fn outfit_slots() -> String {
+    crate::shop::OUTFIT.map(|slot| format!("'{slot}'")).join(",")
 }
 
 /// Looks and personality for a new Orien: its seed, two temperaments and
@@ -344,6 +376,51 @@ mod tests {
         let full = store.pet_rays(maya, "adopt", 0, 0, t + 1_700).unwrap_err().to_string();
         assert!(full.contains("house is full"), "{full}");
         assert_eq!(store.oriens(maya).unwrap().iter().filter(|o| o.active).count(), 1);
+    }
+
+    #[test]
+    fn each_orien_keeps_its_own_outfit_and_a_new_egg_starts_with_nothing_on() {
+        let store = Store::in_memory().unwrap();
+        let maya = hatched(&store, "maya");
+        let t = hatch_time(&store, maya);
+        let first = active(&store, maya).unwrap();
+        give_rays(&store, maya, 2_000);
+        store.shop_buy(maya, "hat-crown", None, t + 10).unwrap();
+        store.shop_buy(maya, "back-cape", None, t + 10).unwrap();
+        assert_eq!(store.outfit(maya).unwrap(), json!({ "hat": "hat-crown", "back": "back-cape" }));
+
+        // The new egg has nothing on; the first one keeps its outfit at home.
+        store.pet_rays(maya, "adopt", 0, 0, t + 1_000).unwrap();
+        assert_eq!(store.outfit(maya).unwrap(), Value::Null, "the egg starts bare");
+        let home = store.pet_home_view(maya, t + 1_000).unwrap();
+        assert_eq!(home[0]["outfit"], json!({ "hat": "hat-crown", "back": "back-cape" }));
+        assert_eq!(store.housemates(maya).unwrap()[0]["outfit"], json!({ "hat": "hat-crown", "back": "back-cape" }));
+        assert_eq!(store.pet_face(first).unwrap().unwrap()["outfit"], json!({ "hat": "hat-crown", "back": "back-cape" }));
+        assert_eq!(store.look(first).unwrap(), Value::Null, "never on its own look");
+
+        // Dressing the new one, with pieces already bought, leaves the first alone.
+        store.pet_name(maya, "sprout", t + 1_100).unwrap();
+        let second = active(&store, maya).unwrap();
+        store.shop_wear(maya, "hat", Some("hat-crown")).unwrap();
+        store.shop_wear(maya, "hat", None).unwrap();
+        store.shop_wear(maya, "back", Some("back-cape")).unwrap();
+        assert_eq!(store.pet_face(second).unwrap().unwrap()["outfit"], json!({ "back": "back-cape" }));
+        assert_eq!(store.pet_face(first).unwrap().unwrap()["outfit"], json!({ "hat": "hat-crown", "back": "back-cape" }));
+
+        // Switching brings each one's own outfit with it.
+        store.pet_switch(maya, first, t + 1_200).unwrap();
+        assert_eq!(store.outfit(maya).unwrap(), json!({ "hat": "hat-crown", "back": "back-cape" }));
+        assert_eq!(store.pet_face(second).unwrap().unwrap()["outfit"], json!({ "back": "back-cape" }));
+        let team = store.oriens(maya).unwrap();
+        assert_eq!(store.orien_outfit(maya, &team[1]).unwrap(), json!({ "back": "back-cape" }));
+
+        // A reset takes its outfit off with it, and the next one comes in its own.
+        store.pet_reset(maya).unwrap();
+        assert_eq!(active(&store, maya), Some(second));
+        assert_eq!(store.outfit(maya).unwrap(), json!({ "back": "back-cape" }));
+        store.pet_reset(maya).unwrap();
+        assert_eq!(store.outfit(maya).unwrap(), Value::Null, "nobody left wearing anything");
+        assert!(store.shop_owns(maya, "hat-crown").unwrap(), "the pieces stay bought");
     }
 
     #[test]

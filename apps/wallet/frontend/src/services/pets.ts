@@ -35,6 +35,8 @@ export type PetState = {
 /** An Orien living at home, not the one in Messages. */
 export type HomePet = {
   id: number; name: string | null; seed: number; stage: Stage; mood: Mood; fed_today: boolean; can_feed: boolean; fed_days: number;
+  /** What it has on: each Orien keeps its own. A Market from before that sends none. */
+  outfit?: Outfit | null;
 };
 export type PetSaid = { messages: PetMessage[]; state: PetState };
 
