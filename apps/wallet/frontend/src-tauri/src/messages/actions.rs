@@ -147,9 +147,19 @@ pub enum Action {
         tz: i64,
         lang: String,
     },
+    /// Feeds the Orien in Messages, or `id`, one living at home, or `all`
+    /// of them that can eat now, from the one pantry.
     PetFeed {
         tz: i64,
         lang: String,
+        #[serde(default)]
+        id: Option<u64>,
+        #[serde(default)]
+        all: bool,
+    },
+    /// Brings Orien `id` from home into Messages; the one there goes home.
+    PetActive {
+        id: u64,
     },
     WorldHelp {
         district: u32,
@@ -397,10 +407,18 @@ impl Network {
                 "pets/name".into(),
                 json!({"name":name.trim().trim_start_matches('@'),"tz":tz,"lang":place(tz, &lang)?}),
             ),
-            PetFeed { tz, lang } => post(
-                "pets/feed".into(),
-                json!({"tz":tz,"lang":place(tz, &lang)?}),
-            ),
+            PetFeed { tz, lang, id, all } => {
+                let mut body = json!({"tz":tz,"lang":place(tz, &lang)?});
+                match id {
+                    Some(0) => return Err("invalid"),
+                    Some(id) if !all => body["id"] = json!(id),
+                    Some(_) => return Err("invalid"),
+                    None if all => body["all"] = json!(true),
+                    None => {}
+                }
+                post("pets/feed".into(), body)
+            }
+            PetActive { id } if id > 0 => post("pets/active".into(), json!({"id":id})),
             WorldHelp { district, project, day } => post(
                 "pets/world/help".into(),
                 json!({"district":district,"project":project,"day":day}),

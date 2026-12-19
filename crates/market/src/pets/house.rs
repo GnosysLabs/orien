@@ -1,0 +1,388 @@
+//! Several Oriens per person, living in a house in the Orienverse.
+//!
+//! The Orien in Messages (the active one) keeps the `pets` row, keyed by
+//! its owner, so the chat, notes and group chat code read it unchanged.
+//! The others live at home in `pet_home`, up to `HOUSE` Oriens in all.
+//! Swapping moves an Orien's own columns between the two rows with
+//! UPDATEs: never DELETE a `pets` row to swap, as the house plot
+//! (orien_homes) goes with it.
+//!
+//! An Orien's chat and what it remembers move with it: while it's at home
+//! its `pet_messages` and `pet_facts` rows are kept under its own account id
+//! instead of its owner's (an Orien's account never owns an Orien, so the
+//! two can't mix). That's why only a named Orien can move home.
+//!
+//! The owner's pantry, time zone and language stay on the `pets` row and
+//! are shared by every Orien in the house.
+
+use super::*;
+
+/// Oriens in one house, the one in Messages included.
+pub const HOUSE: i64 = 3;
+/// Rays for someone's first, second and third egg.
+pub const EGGS: [i64; HOUSE as usize] = [ADOPT_RAYS, 50, 100];
+
+/// The columns that belong to an Orien itself and move with it.
+const OWN: &str = "account, seed, traits, likes, hatched, fed_days, fed_day, fed_at, noted_day, read, context_from";
+
+/// One of someone's Oriens, wherever it is. `account` is its own account,
+/// which every Orien has once named: the id that stays the same when it
+/// moves between Messages and home.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OrienRef {
+    pub account: Option<i64>,
+    pub name: Option<String>,
+    pub seed: i64,
+    pub fed_days: i64,
+    /// The one in Messages.
+    pub active: bool,
+}
+
+/// An Orien at home, as kept.
+struct Home {
+    account: i64,
+    name: Option<String>,
+    seed: i64,
+    fed_days: i64,
+    fed_day: i64,
+    fed_at: i64,
+}
+
+impl Store {
+    pub(crate) fn create_house_tables(&self) -> Result<()> {
+        self.db.execute_batch(
+            "-- The Oriens at home, not in Messages. Same columns as pets for
+             -- what belongs to the Orien itself; `moved` orders them.
+             CREATE TABLE IF NOT EXISTS pet_home (
+                 id INTEGER PRIMARY KEY,
+                 owner INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+                 account INTEGER NOT NULL UNIQUE,
+                 seed INTEGER NOT NULL,
+                 traits TEXT NOT NULL,
+                 likes TEXT NOT NULL,
+                 hatched INTEGER NOT NULL,
+                 fed_days INTEGER NOT NULL,
+                 fed_day INTEGER NOT NULL,
+                 fed_at INTEGER NOT NULL,
+                 noted_day INTEGER NOT NULL DEFAULT 0,
+                 read INTEGER NOT NULL DEFAULT 0,
+                 context_from INTEGER NOT NULL DEFAULT 0,
+                 moved INTEGER NOT NULL
+             );
+             CREATE INDEX IF NOT EXISTS pet_home_by_owner ON pet_home(owner, id);",
+        )?;
+        Ok(())
+    }
+
+    fn homes(&self, owner: i64) -> Result<Vec<Home>> {
+        let mut query = self.db.prepare_cached(
+            "SELECT h.account, a.name, h.seed, h.fed_days, h.fed_day, h.fed_at FROM pet_home h
+             LEFT JOIN accounts a ON a.id = h.account WHERE h.owner = ?1 ORDER BY h.id",
+        )?;
+        let rows = query.query_map([owner], |r| {
+            Ok(Home { account: r.get(0)?, name: r.get(1)?, seed: r.get(2)?, fed_days: r.get(3)?, fed_day: r.get(4)?, fed_at: r.get(5)? })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Every Orien `owner` has: the one in Messages first, then the ones at
+    /// home in the order they moved in.
+    pub fn oriens(&self, owner: i64) -> Result<Vec<OrienRef>> {
+        let mut all = Vec::new();
+        if let Some(pet) = self.pet(owner)? {
+            all.push(OrienRef { account: pet.account, name: pet.name, seed: pet.seed, fed_days: pet.fed_days, active: true });
+        }
+        for home in self.homes(owner)? {
+            all.push(OrienRef { account: Some(home.account), name: home.name, seed: home.seed, fed_days: home.fed_days, active: false });
+        }
+        Ok(all)
+    }
+
+    /// The Rays `owner`'s next egg costs, or None when the house is full.
+    pub fn egg_price(&self, owner: i64) -> Result<Option<i64>> {
+        let had = self.oriens(owner)?.len();
+        Ok(EGGS.get(had).copied())
+    }
+
+    /// Checks that a new egg can come to Messages: room in the house, and
+    /// a name on the Orien there now, so it can move home.
+    pub(super) fn egg_allowed(&self, owner: i64) -> Result<i64> {
+        let price = self.egg_price(owner)?.context("Your house is full. Three Oriens live in a house.")?;
+        if let Some(pet) = self.pet(owner)? {
+            ensure!(pet.account.is_some(), "Name your Orien first, so it can move into your house.");
+        }
+        Ok(price)
+    }
+
+    /// A new egg in Messages, for someone who already has an Orien there:
+    /// that one moves home first. Today counts as fed; the pantry is shared.
+    pub(super) fn pet_hatch_another(&self, owner: i64, tz: i64, at: u64) -> Result<()> {
+        self.pet_move_home(owner, at)?;
+        let (seed, traits, likes) = hatchling()?;
+        let day = local_day(at, zone(tz));
+        self.db.execute(
+            "UPDATE pets SET account = NULL, seed = ?2, traits = ?3, likes = ?4, hatched = ?5, fed_days = 1, fed_day = ?6,
+             fed_at = ?5, noted_day = ?6, read = 0, context_from = 0, tz = ?7 WHERE owner = ?1",
+            params![owner, seed, traits, likes, at as i64, day, zone(tz)],
+        )?;
+        Ok(())
+    }
+
+    /// Moves the Orien in Messages home, with its chat and memories. Leaves
+    /// the `pets` row for the caller to fill.
+    fn pet_move_home(&self, owner: i64, at: u64) -> Result<()> {
+        let pet = self.pet(owner)?.context("Adopt an Orien first.")?;
+        let account = pet.account.context("Name your Orien first, so it can move into your house.")?;
+        self.db.execute(
+            &format!("INSERT INTO pet_home (owner, {OWN}, moved) SELECT owner, {OWN}, ?2 FROM pets WHERE owner = ?1"),
+            params![owner, at as i64],
+        )?;
+        self.db.execute("UPDATE pet_messages SET owner = ?2 WHERE owner = ?1", params![owner, account])?;
+        self.db.execute("UPDATE pet_facts SET owner = ?2 WHERE owner = ?1", params![owner, account])?;
+        Ok(())
+    }
+
+    /// Brings the Orien at home whose own account is `id` into Messages,
+    /// with its chat and memories, from wherever it was in the `pets` row.
+    fn pet_move_in(&self, owner: i64, id: i64) -> Result<()> {
+        let moved = self.db.execute(
+            &format!("UPDATE pets SET ({OWN}) = (SELECT {OWN} FROM pet_home WHERE owner = ?1 AND account = ?2) WHERE owner = ?1"),
+            params![owner, id],
+        )?;
+        ensure!(moved == 1, "Adopt an Orien first.");
+        self.db.execute("DELETE FROM pet_home WHERE owner = ?1 AND account = ?2", params![owner, id])?;
+        self.db.execute("UPDATE pet_messages SET owner = ?1 WHERE owner = ?2", params![owner, id])?;
+        self.db.execute("UPDATE pet_facts SET owner = ?1 WHERE owner = ?2", params![owner, id])?;
+        Ok(())
+    }
+
+    /// The Orien at home whose own account is `id` comes to Messages and
+    /// the one there goes home.
+    pub fn pet_switch(&self, owner: i64, id: i64, at: u64) -> Result<()> {
+        let home: bool =
+            self.db.query_row("SELECT COUNT(*) > 0 FROM pet_home WHERE owner = ?1 AND account = ?2", params![owner, id], |r| r.get(0))?;
+        ensure!(home, "That Orien doesn't live in your house.");
+        let tx = self.db.unchecked_transaction()?;
+        self.pet_move_home(owner, at)?;
+        self.pet_move_in(owner, id)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// When the Orien in Messages is taken away (pet_reset): the first one at
+    /// home comes to Messages instead. False if nobody is home.
+    pub(super) fn pet_promote(&self, owner: i64) -> Result<bool> {
+        let first: Option<i64> = self
+            .db
+            .query_row("SELECT account FROM pet_home WHERE owner = ?1 ORDER BY id LIMIT 1", [owner], |r| r.get(0))
+            .optional()?;
+        match first {
+            Some(id) => {
+                self.pet_move_in(owner, id)?;
+                Ok(true)
+            }
+            None => Ok(false),
+        }
+    }
+
+    /// Feeds the Orien at home whose own account is `id`, from the shared
+    /// pantry. Its owner's day, as for the one in Messages.
+    pub fn pet_feed_home(&self, owner: i64, id: i64, tz: i64, at: u64) -> Result<()> {
+        let pet = self.pet(owner)?.context("Adopt an Orien first.")?;
+        let home = self.homes(owner)?.into_iter().find(|h| h.account == id).context("That Orien doesn't live in your house.")?;
+        let tz = zone(tz);
+        let name = home.name.clone().unwrap_or_else(|| "Your Orien".into());
+        ensure!(local_day(at, tz) - home.fed_day >= 1, "{name} has already eaten today.");
+        ensure!(pet.meals > 0, "The pantry is empty. Buy food first.");
+        ensure!(at as i64 - home.fed_at >= FEED_GAP as i64, "{name} only just ate. Try again a bit later.");
+        let tx = self.db.unchecked_transaction()?;
+        self.db.execute("UPDATE pets SET meals = meals - 1, tz = ?2 WHERE owner = ?1", params![owner, tz])?;
+        self.db.execute(
+            "UPDATE pet_home SET fed_days = fed_days + 1, fed_day = ?3, fed_at = ?4 WHERE owner = ?1 AND account = ?2",
+            params![owner, id, local_day(at, tz), at as i64],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Feeds every Orien at home that can eat now, while the pantry lasts.
+    /// Gives how many ate.
+    pub fn pet_feed_homes(&self, owner: i64, tz: i64, at: u64) -> Result<usize> {
+        let mut fed = 0;
+        for home in self.homes(owner)? {
+            if self.pet_feed_home(owner, home.account, tz, at).is_ok() {
+                fed += 1;
+            }
+        }
+        Ok(fed)
+    }
+
+    /// The Oriens at home as the app shows them.
+    pub(super) fn pet_home_view(&self, owner: i64, at: u64) -> Result<Vec<Value>> {
+        let Some(pet) = self.pet(owner)? else { return Ok(Vec::new()) };
+        let today = local_day(at, pet.tz);
+        Ok(self
+            .homes(owner)?
+            .into_iter()
+            .map(|h| {
+                let since = today - h.fed_day;
+                json!({
+                    "id": h.account,
+                    "name": h.name,
+                    "seed": h.seed,
+                    "stage": stage(h.fed_days).0,
+                    "mood": mood(since),
+                    "fed_days": h.fed_days,
+                    "fed_today": since <= 0,
+                    "can_feed": since >= 1 && pet.meals > 0 && at as i64 - h.fed_at >= FEED_GAP as i64,
+                })
+            })
+            .collect())
+    }
+
+    /// The other Oriens living in `owner`'s house, for the Orienverse.
+    /// Suspended accounts' Oriens stay inside.
+    pub(super) fn housemates(&self, owner: i64) -> Result<Vec<Value>> {
+        Ok(self
+            .homes(owner)?
+            .into_iter()
+            .filter(|h| !self.is_suspended(h.account).unwrap_or(true))
+            .map(|h| json!({ "name": h.name, "seed": h.seed, "stage": stage(h.fed_days).0 }))
+            .collect())
+    }
+
+    /// An Orien at home whose own account is `account`: (owner, seed, fed days).
+    pub(super) fn pet_home_of_account(&self, account: i64) -> Result<Option<(i64, i64, i64)>> {
+        Ok(self
+            .db
+            .query_row("SELECT owner, seed, fed_days FROM pet_home WHERE account = ?1", [account], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .optional()?)
+    }
+}
+
+/// Looks and personality for a new Orien: its seed, two temperaments and
+/// two likes (as JSON lists).
+pub(super) fn hatchling() -> Result<(i64, String, String)> {
+    let seed = u32::from_le_bytes(crate::store::random::<4>()?) as i64;
+    let traits = two(TRAITS)?.map(|(name, _)| name);
+    let likes = two(LIKES)?;
+    Ok((seed, serde_json::to_string(&traits)?, serde_json::to_string(&likes)?))
+}
+
+#[derive(Deserialize)]
+pub(crate) struct Switch {
+    id: i64,
+}
+
+/// The Orien at home `id` comes to Messages; the one there goes home.
+pub(super) async fn switch(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Json<Switch>) -> Result<Response, Failure> {
+    let owner = owner_of(&app, &headers)?;
+    let store = app.store();
+    store.pet_switch(owner, request.id, now()).map_err(refused)?;
+    Ok(fresh(json!({ "state": view(&store, owner, now())? })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pets::tests::{give_rays, hatched};
+
+    fn active(store: &Store, owner: i64) -> Option<i64> {
+        store.pet(owner).unwrap().and_then(|p| p.account)
+    }
+
+    /// When `owner`'s first Orien hatched.
+    fn hatch_time(store: &Store, owner: i64) -> u64 {
+        store.pet(owner).unwrap().unwrap().hatched as u64
+    }
+
+    #[test]
+    fn eggs_fill_a_house_of_three_and_each_orien_keeps_its_chat() {
+        let store = Store::in_memory().unwrap();
+        let maya = hatched(&store, "maya");
+        let t = hatch_time(&store, maya);
+        let first = active(&store, maya).unwrap();
+        store.pet_say(maya, true, "hello first", "text", t + 100).unwrap();
+        store.pet_learn(maya, &[], &["likes tea".into()], &[], t + 100).unwrap();
+        assert_eq!(store.egg_price(maya).unwrap(), Some(50));
+        give_rays(&store, maya, 200);
+
+        // The egg comes to Messages; the first one goes home with its chat.
+        store.pet_rays(maya, "adopt", 0, 0, t + 1_000).unwrap();
+        let egg = store.pet(maya).unwrap().unwrap();
+        assert!(egg.account.is_none());
+        assert_eq!(egg.fed_days, 1);
+        assert_eq!(store.pet_messages(maya, None).unwrap().0.len(), 0);
+        assert!(store.pet_facts(maya).unwrap().is_empty());
+        let home = store.pet_home_view(maya, t + 1_000).unwrap();
+        assert_eq!(home.len(), 1);
+        assert_eq!(home[0]["id"], first);
+        assert_eq!(home[0]["name"], "maya_pet");
+
+        // An unnamed egg can't move home, so no switching or third egg yet.
+        assert!(store.pet_switch(maya, first, t + 1_100).is_err());
+        assert!(store.pet_rays(maya, "adopt", 0, 0, t + 1_100).is_err());
+        store.pet_name(maya, "sprout", t + 1_200).unwrap();
+        let second = active(&store, maya).unwrap();
+        store.pet_say(maya, true, "hello second", "text", t + 1_300).unwrap();
+
+        // Switching brings back the first one's chat and memories.
+        store.pet_switch(maya, first, t + 1_400).unwrap();
+        assert_eq!(active(&store, maya), Some(first));
+        let (chat, _) = store.pet_messages(maya, None).unwrap();
+        assert_eq!(chat.iter().map(|m| m["body"].as_str().unwrap()).collect::<Vec<_>>(), ["hello first"]);
+        assert_eq!(store.pet_facts(maya).unwrap()[0].1, "likes tea");
+        assert_eq!(store.pet_home_view(maya, t + 1_400).unwrap()[0]["id"], second);
+
+        // The third egg costs 100, then the house is full.
+        let before = store.shop_balance(maya).unwrap();
+        store.pet_rays(maya, "adopt", 0, 0, t + 1_500).unwrap();
+        assert_eq!(before - store.shop_balance(maya).unwrap(), 100 * RAY);
+        assert_eq!(store.oriens(maya).unwrap().len(), 3);
+        assert_eq!(store.egg_price(maya).unwrap(), None);
+        store.pet_name(maya, "pebble", t + 1_600).unwrap();
+        let full = store.pet_rays(maya, "adopt", 0, 0, t + 1_700).unwrap_err().to_string();
+        assert!(full.contains("house is full"), "{full}");
+        assert_eq!(store.oriens(maya).unwrap().iter().filter(|o| o.active).count(), 1);
+    }
+
+    #[test]
+    fn oriens_at_home_eat_from_the_shared_pantry_once_a_day() {
+        let store = Store::in_memory().unwrap();
+        let sam = hatched(&store, "sam");
+        let t = hatch_time(&store, sam);
+        let first = active(&store, sam).unwrap();
+        give_rays(&store, sam, 100);
+        store.pet_rays(sam, "adopt", 0, 0, t + 10).unwrap();
+        let meals = store.pet(sam).unwrap().unwrap().meals;
+        let later = t + 2 * DAY;
+        let home = &store.pet_home_view(sam, later).unwrap()[0];
+        assert_eq!(home["can_feed"], true);
+        assert_eq!(home["fed_today"], false);
+        assert_eq!(store.pet_feed_homes(sam, 0, later).unwrap(), 1);
+        assert_eq!(store.pet(sam).unwrap().unwrap().meals, meals - 1);
+        assert!(store.pet_feed_home(sam, first, 0, later + 60).is_err());
+        let home = &store.pet_home_view(sam, later).unwrap()[0];
+        assert_eq!(home["fed_today"], true);
+        assert_eq!(home["fed_days"], 2);
+    }
+
+    #[test]
+    fn a_reset_brings_the_next_orien_from_home_and_others_cant_take_one() {
+        let store = Store::in_memory().unwrap();
+        let maya = hatched(&store, "maya");
+        let sam = hatched(&store, "sam");
+        let t = hatch_time(&store, maya);
+        let first = active(&store, maya).unwrap();
+        give_rays(&store, maya, 100);
+        store.pet_rays(maya, "adopt", 0, 0, t + 10).unwrap();
+        store.pet_name(maya, "sprout", t + 20).unwrap();
+        assert!(store.pet_switch(sam, first, t + 30).is_err());
+        assert!(store.pet_feed_home(sam, first, 0, t + 2 * DAY).is_err());
+        assert_eq!(store.pet_face(first).unwrap().unwrap()["owner"], "maya");
+        store.pet_reset(maya).unwrap();
+        assert_eq!(active(&store, maya), Some(first));
+        assert!(store.pet_home_view(maya, t + 40).unwrap().is_empty());
+        assert_eq!(store.egg_price(maya).unwrap(), Some(50));
+    }
+}
