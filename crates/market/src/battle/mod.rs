@@ -1,6 +1,9 @@
-//! Orien battles: teams of three Oriens fight turn by turn with cards their
-//! body parts give them. The Market runs every battle from a seed and the
-//! players' card picks; the apps only draw what happened. Any battle can be
+//! Orien battles: turn-based duels, one Orien in the arena per side, teams
+//! of up to three. Each turn the player picks one of the four moves their
+//! body parts give the Orien in the arena, or swaps in another from the
+//! bench; moves have uses (like PP), priority and a class that is strong or
+//! weak against the other's. The Market runs every battle from a seed and
+//! the players' picks; the apps only draw what happened. Any battle can be
 //! replayed from its seed and picks and checked.
 //!
 //! The first mode is the adventure "Back Through the Checkpoints": on the
@@ -13,8 +16,8 @@
 //!
 //! - `parts`: what an Orien is made of, drawn from its seed exactly as the
 //!   apps draw it (features/pets/orien.ts `looks`).
-//! - `cards`: the six classes, the 23 cards, the eight eye traits, stats.
-//! - `engine`: one battle, round by round, from a seed.
+//! - `cards`: the six classes, the 23 moves (and Scuffle), the eight eye traits, stats.
+//! - `engine`: one battle, turn by turn, from a seed.
 //! - `strays`: the adventure's stages and the Strays in each.
 //! - `team`: which Oriens someone can field, their own and borrowed ones.
 //! - `adventure`: progress, battles kept for replay, rewards and the cap.

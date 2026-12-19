@@ -1,21 +1,20 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import Swords from '@lucide/svelte/icons/swords';
-  import Shield from '@lucide/svelte/icons/shield';
-  import Heart from '@lucide/svelte/icons/heart';
-  import Zap from '@lucide/svelte/icons/zap';
   import Sunrise from '@lucide/svelte/icons/sunrise';
   import DoorOpen from '@lucide/svelte/icons/door-open';
   import FastForward from '@lucide/svelte/icons/fast-forward';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import ArrowRight from '@lucide/svelte/icons/arrow-right';
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
   import ArrowDown from '@lucide/svelte/icons/arrow-down';
+  import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
+  import Heart from '@lucide/svelte/icons/heart';
   import Trophy from '@lucide/svelte/icons/trophy';
   import MapIcon from '@lucide/svelte/icons/map';
-  import Layers from '@lucide/svelte/icons/layers';
   import Info from '@lucide/svelte/icons/info';
   import MoonStar from '@lucide/svelte/icons/moon-star';
+  import CircleQuestion from '@lucide/svelte/icons/circle-question-mark';
   import Sun from '@lucide/svelte/icons/sun';
   import Moon from '@lucide/svelte/icons/moon';
   import Wind from '@lucide/svelte/icons/wind';
@@ -27,28 +26,26 @@
   import Ray from '../../components/Ray.svelte';
   import Toast from '../../components/Toast.svelte';
   import { lift } from '../../components/popup.ts';
-  import type { Template } from '../../labels.ts';
   import { display } from '../../preferences.svelte.ts';
   import type { Action, Result } from '../../services/messages.ts';
   import Orien from '../pets/Orien.svelte';
   import type { Stage as Level } from '../pets/orien.ts';
-  import BattleCard from './BattleCard.svelte';
   import ClassTag from './ClassTag.svelte';
+  import HpBar from './HpBar.svelte';
+  import MoveButton from './MoveButton.svelte';
   import StatusIcon from './StatusIcon.svelte';
   import Stray from './Stray.svelte';
+  import TypeChart from './TypeChart.svelte';
   import { tip } from './tip.ts';
   import {
-    BOSS_TEXTS, CLASS_COLOURS, LINE, STATUS_NAMES, STATUS_TEXTS, apply, costNow, dawnBite, energyLeft, failure, fighterAt,
-    skyName, unplayable,
-    type BattleEvent, type BattleResponse, type Card, type Fighter, type HandCard, type Shown, type Sky, type StatusKey,
-    type Trait,
+    BOSS_TEXTS, CLASS_COLOURS, STATUS_NAMES, STATUS_TEXTS, apply, dawnBite, failure, fighterAt, skyName, swapPick,
+    type BattleEvent, type BattleResponse, type Card, type Fighter, type Move, type Shown, type Sky, type StatusKey, type Trait,
   } from './battle.ts';
 
-  // One battle: your Oriens on the left facing the Strays on the right, the
-  // front of each line nearest the middle. Pick cards from the hand, in
-  // order, and Fight; the Market plays the round and answers what happened,
-  // which plays out here event by event before the new state shows. When
-  // it ends, what it paid and where to go next.
+  // One battle, the classic way: their Orien up on the right, yours down on the left, each side's bench in small
+  // portraits. A text box tells what happens one line at a time; under it are your four moves and Swap. Each turn
+  // you send one pick (a move, or a swap) and the Market answers with the log of what happened, which plays out
+  // here line by line before the new state shows. When it ends, what it paid and where to go next.
   let { response, act, cards, traits, sky, chapterName, map, again, next, starting = false, touch = false }: {
     response: BattleResponse; act: <A extends Action>(action: A) => Promise<Result<A['kind']>>;
     cards: Card[]; traits: Trait[]; sky: Sky; chapterName: string;
@@ -59,70 +56,75 @@
   const { t, tr, format, join } = display();
 
   // Class names stay clear of the phone page's own (.status, .note), which would otherwise style these.
-  type Tone = 'hit' | 'crit' | 'shield' | 'heal' | 'miss' | 'tag' | 'stand' | 'sleep' | 'hurt';
+  type Tone = 'hit' | 'crit' | 'heal' | 'miss' | 'tag' | 'stand' | 'sleep' | 'hurt';
   type Floater = { id: number; at: string; text: string; tone: Tone; lane: number; note?: string; edge?: -1 | 0 | 1 };
 
   let current = $state.raw<BattleResponse>(untrack(() => response));
   let shown = $state.raw<Shown>(view(untrack(() => response)));
-  let queued = $state.raw<HandCard[]>([]);
-  let picked = $state.raw(new Set<number>());
   let playing = $state(false);
   let sending = $state(false);
   let notice = $state('');
-  let hint = $state('');
   let leaving = $state<'ask' | 'busy'>();
+  let chart = $state(false);
+  let menu = $state<'moves' | 'swap'>('moves');
+  let info = $state.raw<Card>();
   let floaters = $state.raw<Floater[]>([]);
-  let acting = $state('');
-  let played = $state.raw<{ at: string; card: Card }>();
-  let banner = $state.raw<{ text: string; kind: 'round' | 'dawn' | 'boss' | 'won' | 'lost' }>();
+  let banner = $state.raw<{ text: string; kind: 'dawn' | 'boss' | 'won' | 'lost' }>();
   let dawnLight = $state(false);
-  let energyNote = $state('');
-  let drawNote = $state('');
   let said = $state('');
   let width = $state(0);
   let height = $state(0);
-  let room = $state(0);
-  let tags = $state<Record<string, number>>({});
-  let handBox = $state<HTMLElement>();
-  let handHold = $state(0);
   let field = $state<HTMLElement>();
   let skipping = false, disposed = false, serial = 0;
   let hurry: (() => void) | undefined;
   const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // On a phone the Leave dialog goes over the battle's own layers in the phone page.
+  // On a phone the dialogs go over the battle's own layers in the phone page.
   const ABOVE_PHONE_LAYER = 10050;
   const weatherIcons = { clear: Sun, wind: Wind, rain: Drizzle, fog: Fog, storm: Lightning, snow: Snowflake };
 
   function view(r: BattleResponse): Shown {
-    return { round: r.state.round, energy: r.state.energy, sides: r.state.sides };
+    return { round: r.state.round, turn: r.state.turn, active: [...r.state.active] as [number, number], sides: r.state.sides };
   }
   const cardOf = (key: string) => cards.find(card => card.key === key);
-  const energyOf = (key: string) => cardOf(key)?.energy ?? 0;
   const traitOf = (eyes: string | null) => eyes ? traits.find(trait => trait.eyes === eyes) : undefined;
   const board = $derived(current.state);
   const result = $derived(!playing ? current.result : null);
-  const left = $derived(energyLeft(board.energy, queued, energyOf));
-  const hand = $derived(board.hand.filter(card => !picked.has(card.uid)));
-  const narrow = $derived(width > 0 && width < 720);
-  // A phone (a touch screen under 720 wide): the teams face each other across the screen, front to rear, and
-  // the hand and Fight sit under the thumb. Before the field is measured, the window says which it will be.
-  const thumb = $derived(touch && (width > 0 ? width < 720 : typeof innerWidth === 'number' && innerWidth < 720));
+  const compact = $derived(width > 0 ? width < 720 : typeof innerWidth === 'number' && innerWidth < 720);
+  const thumb = $derived(touch && compact);
   const slim = $derived(thumb && (width || innerWidth) < 380);
-  // The field's height, held while a round plays so nothing jumps.
-  $effect(() => { if (!playing) room = height; });
-  // A short phone (or the result open under the field): health and its numbers share a line, the line between the
-  // teams slims down. Judged by the field's height alone, so it never flips back and forth with the art.
-  const tight = $derived(thumb && room > 0 && room < 300);
-  // The art grows with the room the field has. On a phone two rows of three share the field's height with
-  // the tallest nameplate of each row and the line between them; a boss, a quarter wider, still fits its column.
-  const plates = $derived(shown.sides.reduce((sum, side, s) => sum + Math.max(0, ...side.map(f => tags[s + ':' + f.slot] ?? 0)), 0));
-  function fit(tall: number, wide: number) {
-    const rows = (tall - plates - (tight ? 38 : 58)) / 2.12, columns = ((wide - 32) / 3 - 6) / 1.25;
-    return Math.floor(Math.max(tight ? 28 : 32, Math.min(108, rows, columns)) / 4) * 4;
-  }
-  const art = $derived(thumb ? fit(room, width || innerWidth) : narrow ? 50 : Math.round(Math.max(64, Math.min(168, (height - 196) * .7))));
+  const mine = $derived(fighterAt(shown.sides, 0, shown.active[0]));
+  const foe = $derived(fighterAt(shown.sides, 1, shown.active[1]));
+  const benchOf = (side: 0 | 1) => shown.sides[side]?.filter(f => f.slot !== shown.active[side]) ?? [];
+  const standing = $derived(board.sides[0].filter(f => f.slot !== board.active[0] && !f.asleep));
+  // The arena's art grows with the room: the foe a little smaller, as it is farther away. On a phone the width limits it too.
+  const art = $derived.by(() => {
+    const tall = (height / 2 - (compact ? 14 : 22)) / 1.06, wide = compact ? ((width || innerWidth) - 32) * .42 : 260;
+    return Math.floor(Math.max(72, Math.min(240, tall, wide)) / 4) * 4;
+  });
+  const foeArt = $derived(Math.round(art * .78 / 4) * 4);
   const dawnAt = $derived(board.dawn);
   const Weather = $derived(sky.night && sky.weather === 'clear' ? Moon : weatherIcons[sky.weather]);
+  const busy = $derived(playing || sending || !!current.result);
+  const forced = $derived(board.must_swap && !playing && !current.result);
+  const swapping = $derived(!result && (forced || menu === 'swap') && !playing);
+  // While a turn plays, the moves show what the log has used so far; between turns, what the Market says is usable.
+  const moves = $derived.by((): (Omit<Move, 'card'> & { card: Card })[] => {
+    const rows: (Omit<Move, 'card'> & { card: Card })[] = [];
+    if (playing && mine) {
+      mine.cards.forEach((key, i) => {
+        const card = cardOf(key);
+        if (card) rows.push({ i, card: card, uses: mine.uses?.[i] ?? card.uses, max: card.uses, edge: 0, usable: false });
+      });
+      return rows;
+    }
+    for (const move of board.moves) {
+      const card = cardOf(move.card);
+      if (card) rows.push({ ...move, card });
+    }
+    return rows;
+  });
+  // Every move out of uses: one Scuffle button stands in.
+  const scuffle = $derived(!playing && moves.length > 0 && moves.every(move => !move.usable) ? moves[0] : undefined);
 
   // Adventure passes a new battle (Try again, Next stage): start over with it.
   $effect(() => {
@@ -132,50 +134,39 @@
       skip();
       current = fresh;
       shown = view(fresh);
-      queued = [];
-      picked = new Set();
-      notice = hint = '';
+      notice = said = '';
+      menu = 'moves';
     });
   });
+  // A described move clears itself after a while (on a phone nothing "leaves" it).
+  $effect(() => {
+    if (!info) return;
+    const timer = setTimeout(() => info = undefined, 9000);
+    return () => clearTimeout(timer);
+  });
 
-  function reasonOf(card: HandCard) {
-    const why = unplayable(card, queued, left, fighterAt(board.sides, 0, card.slot), energyOf);
-    if (!why) return '';
-    return why.values.length ? format(why.key as Template, ...why.values) : t(why.key);
+  function describe(card: Card, on: boolean) {
+    if (on) info = card;
+    else if (info === card) info = undefined;
   }
 
-  function toggle(card: HandCard) {
-    if (playing || sending || current.result) return;
-    if (queued.some(other => other.uid === card.uid)) {
-      queued = queued.filter(other => other.uid !== card.uid);
-      hint = '';
-      return;
-    }
-    const why = reasonOf(card);
-    if (why) { hint = why; return; }
-    hint = '';
-    queued = [...queued, card];
-  }
-
-  async function fight() {
-    if (playing || sending || current.result) return;
+  async function choose(pick: number) {
+    if (busy) return;
     sending = true;
-    notice = hint = '';
-    const before = current, picks = queued.map(card => card.uid);
+    notice = '';
+    info = undefined;
+    const before = current;
     try {
-      const answer = await act({ kind: 'battleround', id: before.id, round: before.state.round, picks });
+      const answer = await act({ kind: 'battleround', id: before.id, round: before.state.round, picks: [pick] });
       if (disposed) return;
-      // The played cards leave the hand; on a phone it keeps its height until the round is over.
-      handHold = handBox?.offsetHeight ?? 0;
-      picked = new Set(picks);
-      queued = [];
       sending = false;
+      menu = 'moves';
       await play(before, answer);
     } catch (error) {
       if (disposed) return;
       notice = failure(error);
-      // The round may have been played after all: show the battle as the Market has it.
-      if (error === 'unconfirmed' || (typeof error === 'string' && error.startsWith('That round was already played'))) await resync();
+      // The turn may have been played after all: show the battle as the Market has it.
+      if (error === 'unconfirmed' || (typeof error === 'string' && /^That (round|turn) was already played/.test(error))) await resync();
     } finally { sending = false; }
   }
 
@@ -185,8 +176,6 @@
       if (disposed) return;
       current = answer;
       shown = view(answer);
-      queued = [];
-      picked = new Set();
     } catch { /* The notice already says what went wrong. */ }
   }
 
@@ -198,7 +187,6 @@
       skip();
       current = answer;
       shown = view(answer);
-      queued = [];
       leaving = undefined;
     } catch (error) {
       if (disposed) return;
@@ -218,6 +206,8 @@
       hurry = finish;
     });
   }
+  /** Tapping the text box: on to the next line. */
+  function nudge() { if (playing) hurry?.(); }
   function skip() { skipping = true; hurry?.(); }
 
   function float(side: number, slot: number, text: string, tone: Tone, note?: string, edge?: -1 | 0 | 1) {
@@ -232,107 +222,127 @@
   }
   function motion(at: string, frames: Keyframe[], duration: number) {
     if (reduced || skipping) return;
-    field?.querySelector(`[data-at="${at}"] .art`)?.animate(frames, { duration, easing: 'cubic-bezier(.3,.7,.3,1)' });
+    field?.querySelector(`[data-at="${at}"] .figure`)?.animate(frames, { duration, easing: 'cubic-bezier(.3,.7,.3,1)' });
   }
+  const shake = [{ transform: 'none' }, { transform: 'translateX(-9px) rotate(-3deg)' }, { transform: 'translateX(8px) rotate(2deg)' },
+    { transform: 'translateX(-4px)' }, { transform: 'none' }];
+  const blink = (colour: string) => [{ filter: 'none' }, { filter: `brightness(2.6) saturate(.3) drop-shadow(0 0 14px ${colour})` },
+    { filter: 'none' }, { filter: `brightness(1.8) drop-shadow(0 0 10px ${colour})` }, { filter: 'none' }];
 
   async function play(before: BattleResponse, answer: BattleResponse) {
     playing = true;
     skipping = false;
-    let now = view(before);
-    shown = now;
+    shown = view(before);
+    said = '';
     for (const event of answer.log) {
       if (disposed) return;
-      const was = now;
-      now = apply(now, event);
-      shown = now;
-      await step(event, was);
-      if (skipping) break;
+      await step(event);
+      if (skipping) {
+        // Skipped: the rest of the log lands at once.
+        const rest = answer.log.slice(answer.log.indexOf(event) + 1);
+        for (const later of rest) shown = apply(shown, later);
+        break;
+      }
     }
     floaters = [];
-    acting = '';
-    played = undefined;
     banner = undefined;
     dawnLight = false;
-    energyNote = '';
     current = answer;
     shown = view(answer);
-    picked = new Set();
-    handHold = 0;
     playing = false;
     skipping = false;
-    if (answer.result) said = answer.result.outcome === 'won' ? t('Won') : t('Lost');
+    said = '';
   }
 
-  async function step(event: BattleEvent, was: Shown) {
+  async function step(event: BattleEvent) {
+    const was = shown;
     const nameAt = (side: number, slot: number) => {
       const fighter = fighterAt(was.sides, side, slot);
       return fighter ? side ? tr(fighter.name) : fighter.name : '';
     };
+    const moveName = (key: string) => { const card = cardOf(key); return card ? tr(card.name) : ''; };
+    const commit = () => { shown = apply(shown, event); };
     switch (event.t) {
-      case 'round':
-        banner = { text: format('Round {0}', event.n), kind: 'round' };
-        said = banner.text;
-        acting = '';
-        played = undefined;
-        await pause(720);
-        banner = undefined;
+      case 'turn':
+        commit();
         return;
-      case 'play': {
-        const card = cardOf(event.card);
-        const at = event.side + ':' + event.slot;
-        acting = at;
-        played = card && { at, card };
-        said = format('{0} plays {1}', nameAt(event.side, event.slot), card ? tr(card.name) : '');
-        motion(at, [{ transform: 'none' }, { transform: `translateX(${event.side ? -16 : 16}px) scale(1.04)` }, { transform: 'none' }], 420);
-        return pause(560);
+      case 'swap': {
+        const name = nameAt(event.side, event.slot);
+        // The Orien leaving steps back before the next one comes in.
+        motion(event.side + ':' + event.from, [{ transform: 'none', opacity: 1 }, { transform: `translateX(${event.side ? 34 : -34}px) scale(.6)`, opacity: 0 }], 300);
+        if (!skipping && !reduced) await pause(300);
+        commit();
+        said = event.side ? format('{0} appears!', name) : format('Go, {0}!', name);
+        return pause(900);
       }
-      case 'shield':
-        float(event.side, event.slot, '+' + event.amount, 'shield');
-        return pause(360);
+      case 'move': {
+        commit();
+        said = format('{0} used {1}!', nameAt(event.side, event.slot), moveName(event.card));
+        motion(event.side + ':' + event.slot, [{ transform: 'none' }, { transform: `translate(${event.side ? -26 : 26}px, ${event.side ? 10 : -10}px) scale(1.06)` }, { transform: 'none' }], 420);
+        return pause(850);
+      }
       case 'hit': {
+        commit();
         const at = event.side + ':' + event.slot;
-        float(event.side, event.slot, '−' + event.damage, event.crit ? 'crit' : 'hit',
-          event.crit ? t('Critical hit') : undefined, event.edge);
-        if (event.blocked > 0) setTimeout(() => float(event.side, event.slot, format('Shield took {0}', event.blocked), 'shield'), reduced ? 0 : 140);
-        motion(at, [{ transform: 'none' }, { transform: 'translateX(-7px) rotate(-3deg)' }, { transform: 'translateX(6px) rotate(2deg)' }, { transform: 'none' }], 360);
-        said = format('{0} takes {1}', nameAt(event.side, event.slot), event.damage);
-        return pause(event.crit ? 720 : 600);
+        float(event.side, event.slot, '−' + event.damage, event.crit ? 'crit' : 'hit', undefined, event.edge);
+        motion(at, shake, 420);
+        motion(at, blink(event.edge === 1 ? '#8fdc7a' : event.edge === -1 ? '#ff8f8f' : '#ffd36b'), 520);
+        const lines = [event.crit ? t('A critical hit!') : '', event.edge === 1 ? t('It’s super effective!')
+          : event.edge === -1 ? t('It’s not very effective…') : ''].filter(Boolean);
+        if (!lines.length) return pause(700);
+        for (const line of lines) { said = line; await pause(850); if (skipping) return; }
+        return;
       }
       case 'miss':
-        float(event.side, event.slot, t('Missed'), 'miss', t(STATUS_NAMES[event.why]));
-        motion(event.side + ':' + event.slot, [{ transform: 'none' }, { transform: `translateX(${event.side ? 14 : -14}px)` }, { transform: 'none' }], 380);
-        return pause(520);
+        said = format('{0}’s attack missed!', nameAt(event.side, event.slot));
+        float(event.side ? 0 : 1, event.side ? was.active[0] : was.active[1], t('Missed'), 'miss', t(STATUS_NAMES[event.why]));
+        motion(event.side ? '0:' + was.active[0] : '1:' + was.active[1], [{ transform: 'none' }, { transform: `translateX(${event.side ? -14 : 14}px)` }, { transform: 'none' }], 380);
+        return pause(800);
       case 'hurt': {
-        const why = { burn: t('Burn'), dawn: t('Dawn'), reflect: t('Reflect'), splash: t('Splash') }[event.why];
-        float(event.side, event.slot, '−' + event.damage, 'hurt', why);
-        return pause(event.why === 'dawn' ? 260 : 440);
+        commit();
+        float(event.side, event.slot, '−' + event.damage, 'hurt', { burn: t('Burn'), dawn: t('Dawn'), reflect: t('Reflect'), recoil: t('Recoil') }[event.why]);
+        motion(event.side + ':' + event.slot, shake, 360);
+        const name = nameAt(event.side, event.slot);
+        if (event.why === 'burn') said = format('{0} is hurt by the burn.', name);
+        else if (event.why === 'recoil') said = format('{0} is hurt by the recoil.', name);
+        else if (event.why === 'reflect') said = format('{0} takes the damage back.', name);
+        return pause(event.why === 'dawn' ? 420 : 780);
       }
       case 'heal':
+        commit();
         float(event.side, event.slot, '+' + event.amount, 'heal');
-        return pause(440);
-      case 'status':
-        if (!event.on) return pause(60);
+        said = format('{0} recovered health.', nameAt(event.side, event.slot));
+        return pause(800);
+      case 'status': {
+        commit();
+        if (!event.on) return;
         float(event.side, event.slot, t(STATUS_NAMES[event.status]), 'tag');
-        return pause(360);
-      case 'stand':
-        float(event.side, event.slot, event.why === 'second_wind' ? t('Second wind') : t('Last stand'), 'stand');
-        said = format('{0} stands with 1 health', nameAt(event.side, event.slot));
-        return pause(720);
-      case 'sleep': {
-        const name = nameAt(event.side, event.slot);
-        said = event.side ? format('{0} calmed down', name) : format('{0} fell asleep', name);
-        float(event.side, event.slot, event.side ? t('Calmed') : t('Asleep'), 'sleep');
-        return pause(780);
+        said = format('{0} is {1}!', nameAt(event.side, event.slot), t(STATUS_NAMES[event.status]));
+        return pause(700);
       }
+      case 'stand':
+        commit();
+        float(event.side, event.slot, t('Second wind'), 'stand');
+        said = format('{0} stands with 1 health', nameAt(event.side, event.slot));
+        return pause(900);
+      case 'sleep':
+        commit();
+        said = format('{0} fainted.', nameAt(event.side, event.slot));
+        float(event.side, event.slot, event.side ? t('Calmed') : t('Asleep'), 'sleep');
+        return pause(1100);
       case 'boss': {
+        commit();
         const name = nameAt(event.side, event.slot);
         banner = { text: event.what === 'split' ? format('{0} strikes twice', name) : format('{0} turns back time', name), kind: 'boss' };
         said = banner.text;
         if (event.what === 'rewind') float(event.side, event.slot, String(event.hp), 'heal');
-        await pause(980);
+        await pause(1000);
         banner = undefined;
         return;
       }
+      case 'fail':
+        said = t('But it failed!');
+        return pause(800);
       case 'dawn':
         banner = { text: format('Dawn: {0} to everyone standing', event.damage), kind: 'dawn' };
         said = banner.text;
@@ -341,17 +351,7 @@
         banner = undefined;
         dawnLight = false;
         return;
-      case 'energy':
-        energyNote = format('+{0} energy', event.gained);
-        setTimeout(() => energyNote = '', 1400);
-        return pause(380);
-      case 'draw':
-        drawNote = event.count === 1 ? t('Drew a card') : format('Drew {0} cards', event.count);
-        setTimeout(() => drawNote = '', 2600);
-        return pause(300);
       case 'end':
-        acting = '';
-        played = undefined;
         banner = { text: event.outcome === 'won' ? t('Won') : t('Lost'), kind: event.outcome };
         said = banner.text;
         await pause(900);
@@ -389,7 +389,7 @@
   }
 
   function keys(event: KeyboardEvent) {
-    if (event.defaultPrevented || leaving) return;
+    if (event.defaultPrevented || leaving || chart) return;
     if (event.key === 'Escape' && current.result && !playing) { event.preventDefault(); map(); }
   }
   onMount(() => {
@@ -401,11 +401,6 @@
     const timer = setTimeout(() => notice = '', 6000);
     return () => clearTimeout(timer);
   });
-  $effect(() => {
-    if (!hint) return;
-    const timer = setTimeout(() => hint = '', 3500);
-    return () => clearTimeout(timer);
-  });
 
   const ending = $derived.by(() => {
     if (!result) return '';
@@ -415,102 +410,110 @@
   });
 </script>
 
-{#snippet fighter(f: Fighter, side: 0 | 1)}
-  {@const at = side + ':' + f.slot}
+{#snippet portrait(f: Fighter, size: number)}
   {@const look = f.look}
-  {@const trait = traitOf(f.eyes)}
-  {@const health = Math.max(0, Math.min(100, 100 * f.hp / Math.max(1, f.max_hp)))}
-  <div class="fighter s{Math.min(2, f.slot)}" class:asleep={f.asleep} class:acting={acting === at} class:boss={!!f.boss} data-at={at}
-    style:--c={CLASS_COLOURS[f.class]}>
-    <div class="art">
-      {#if look.kind === 'orien'}
-        <Orien seed={look.seed} stage={look.stage as Level} outfit={look.outfit} size={art} mood={f.asleep ? 'asleep' : undefined}/>
-      {:else}
-        <Stray {look} size={art} asleep={f.asleep}/>
-      {/if}
-      {#if played?.at === at}
-        <span class="played" style:--k={CLASS_COLOURS[played.card.class]}>
-          <span class="gem">{played.card.energy}</span>{tr(played.card.name)}
-        </span>
-      {/if}
-      {#each floaters.filter(item => item.at === at) as item (item.id)}
-        <span class="float {item.tone}" style:--i={item.lane % 4}>
-          {#if item.edge === 1}<span class="edge up" title={t('Strong hit')}><ArrowUp size={13} strokeWidth={2.6}/></span>{/if}
-          {#if item.edge === -1}<span class="edge down" title={t('Weak hit')}><ArrowDown size={13} strokeWidth={2.6}/></span>{/if}
-          {#if item.tone === 'shield'}<Shield size={14} strokeWidth={2.4}/>{/if}
-          {#if item.tone === 'heal'}<Heart size={14} strokeWidth={2.4}/>{/if}
-          {#if item.tone === 'sleep'}<MoonStar size={14} strokeWidth={2.4}/>{/if}
-          <b>{item.text}</b>
-          {#if item.note}<small>{item.note}</small>{/if}
-        </span>
-      {/each}
-    </div>
-    <div class="info" bind:clientHeight={tags[at]}>
-      <small class="place">{t(LINE[f.slot] ?? 'Rear')}</small>
-      <!-- On a phone the class's sign leads the name, and the line under it only comes for a trait or a boss. -->
-      <b class="name">{#if thumb}<span class="sign"><ClassTag of={f.class} size={13} bare/></span>{/if}{side ? tr(f.name) : f.name}</b>
-      {#if !thumb || trait || f.boss}
-        <span class="sub">
-          {#if !thumb}<ClassTag of={f.class} size={12} bare={narrow}/>{/if}
-          {#if trait}<span class="trait" tabindex="-1" use:tip={tr(trait.text)}>{tr(trait.name)}</span>{/if}
-          {#if f.boss}<span class="trait boss-rule" tabindex="-1" use:tip={t(BOSS_TEXTS[f.boss])}>{t('Boss')}</span>{/if}
-        </span>
-      {/if}
-      {#if look.kind === 'orien'}<span class="lent">{look.owner ? format('Borrowed from {0}', look.owner.name) : t('Your Orien')}</span>{/if}
-      <span class="life">
-        <span class="health" role="meter" aria-label={t('Health')} aria-valuemin={0} aria-valuemax={f.max_hp} aria-valuenow={f.hp}
-          class:low={health < 34}><i style:width={health + '%'}></i></span>
-        <span class="hp">{format('{0} / {1}', f.hp, f.max_hp)}</span>
-        {#if f.shield > 0}<span class="shield" tabindex="-1" use:tip={t('Shield')}><Shield size={12} strokeWidth={2.4}/>{f.shield}</span>{/if}
-      </span>
-      <span class="statuses" class:resting={f.asleep}>
-        {#if f.asleep}
-          <span class="rest">{side ? t('Calmed') : t('Asleep')}</span>
-        {:else}
-          {#each f.statuses as status (status.status)}
-            <span class="condition" tabindex="-1" use:tip={statusTip(status)} aria-label={statusTip(status)}>
-              <StatusIcon status={status.status} size={thumb ? 15 : 13}/>{#if status.rounds}<sup>{status.rounds}</sup>{/if}
-            </span>
-          {/each}
-        {/if}
-      </span>
-    </div>
-  </div>
+  {#if look.kind === 'orien'}
+    <Orien seed={look.seed} stage={look.stage as Level} outfit={look.outfit} size={size} mood={f.asleep ? 'asleep' : undefined}/>
+  {:else}
+    <Stray {look} size={size} asleep={f.asleep}/>
+  {/if}
 {/snippet}
 
-{#snippet gauge()}
-  {@const energy = playing ? shown.energy : left}
-  <span class="energy" role="meter" aria-label={t('Energy')} aria-valuemin={0} aria-valuemax={board.energy_max} aria-valuenow={energy}
-    use:tip={format('{0} of {1} energy', energy, board.energy_max)}>
-    <Zap size={15} strokeWidth={2.4}/>
-    <span class="pips">
-      {#each Array(board.energy_max) as _, i}
-        <i class:on={i < energy} class:spent={!playing && i >= energy && i < board.energy}></i>
+<!-- An Orien in the arena: it stands on its ground, and what happens to it (numbers, hits) shows over it. -->
+{#snippet stand(f: Fighter | undefined, side: 0 | 1)}
+  {#if f}
+    {@const at = side + ':' + f.slot}
+    {#key at}
+      <div class="stand" class:down={f.asleep} class:boss={!!f.boss} data-at={at} style:--c={CLASS_COLOURS[f.class]}
+        style:--from={(side ? 46 : -46) + 'px'} style:--size={(side ? foeArt : art) + 'px'}>
+        <div class="figure">
+          {@render portrait(f, side ? foeArt : art)}
+        </div>
+        {#each floaters.filter(item => item.at === at) as item (item.id)}
+          <span class="float {item.tone}" style:--i={item.lane % 3}>
+            {#if item.edge === 1}<span class="edge up" title={t('Strong hit')}><ArrowUp size={13} strokeWidth={2.8}/></span>{/if}
+            {#if item.edge === -1}<span class="edge down" title={t('Weak hit')}><ArrowDown size={13} strokeWidth={2.8}/></span>{/if}
+            {#if item.tone === 'heal'}<Heart size={14} strokeWidth={2.4}/>{/if}
+            {#if item.tone === 'sleep'}<MoonStar size={14} strokeWidth={2.4}/>{/if}
+            <b>{item.text}</b>
+            {#if item.note}<small>{item.note}</small>{/if}
+          </span>
+        {/each}
+      </div>
+    {/key}
+  {/if}
+{/snippet}
+
+<!-- The nameplate: name, class, health and what is on it; the bench under it. -->
+{#snippet plate(f: Fighter | undefined, side: 0 | 1)}
+  {#if f}
+    {@const look = f.look}
+    {@const trait = traitOf(f.eyes)}
+    <div class="plate" class:down={f.asleep} style:--c={CLASS_COLOURS[f.class]}>
+      <div class="who">
+        <b class="name">{side ? tr(f.name) : f.name}</b>
+        <ClassTag of={f.class} size={13} bare={thumb}/>
+        {#if f.boss}<span class="trait boss-rule" tabindex="-1" use:tip={t(BOSS_TEXTS[f.boss])}>{t('Boss')}</span>{/if}
+        {#if trait && !thumb}<span class="trait" tabindex="-1" use:tip={tr(trait.text)}>{tr(trait.name)}</span>{/if}
+      </div>
+      <HpBar hp={f.hp} max={f.max_hp}/>
+      {#if look.kind === 'orien' && look.owner && !thumb}<span class="lent">{format('Borrowed from {0}', look.owner.name)}</span>{/if}
+      <div class="under">
+        {@render bench(side)}
+        <span class="statuses">
+          {#if f.asleep}
+            <span class="rest">{side ? t('Calmed') : t('Asleep')}</span>
+          {:else}
+            {#each f.statuses as status (status.status)}
+              <span class="condition" tabindex="-1" use:tip={statusTip(status)} aria-label={statusTip(status)}>
+                <StatusIcon status={status.status} size={thumb ? 16 : 14}/>{#if status.rounds}<sup>{status.rounds}</sup>{/if}
+              </span>
+            {/each}
+          {/if}
+        </span>
+      </div>
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet bench(side: 0 | 1)}
+  {@const rest = benchOf(side)}
+  {#if rest.length}
+    <span class="bench" role="group" aria-label={side ? t('Stray checkpoints') : t('Your team')}>
+      {#each rest as f (f.slot)}
+        {#snippet mate()}
+          <span class="mini" style:--c={CLASS_COLOURS[f.class]}>
+            <span class="face">{@render portrait(f, 34)}</span>
+            <HpBar hp={f.hp} max={f.max_hp} mini/>
+          </span>
+        {/snippet}
+        {#if side === 0}
+          <button class="mate" class:down={f.asleep} disabled={busy} onclick={() => menu = 'swap'}
+            aria-label={join(f.name, f.asleep ? t('Asleep') : format('{0} / {1}', f.hp, f.max_hp))}>{@render mate()}</button>
+        {:else}
+          <span class="mate" class:down={f.asleep} role="img" aria-label={join(tr(f.name), f.asleep ? t('Calmed') : format('{0} / {1}', f.hp, f.max_hp))}>{@render mate()}</span>
+        {/if}
       {/each}
     </span>
-    <b>{energy}</b>
-    {#if energyNote}<span class="gain">{energyNote}</span>{/if}
-  </span>
+  {/if}
 {/snippet}
 
-<div class="battle" class:night={board.night} class:narrow={narrow && !thumb} class:touch class:thumb class:tight class:playing use:clearance={touch}>
+<div class="battle" class:night={board.night} class:compact class:touch class:thumb class:playing use:clearance={touch}>
   <header class="top">
     <div class="where">
       <small>{tr(chapterName)} · <span class="whole">{format('Stage {0}', current.stage)}</span></small>
       <b>{tr(current.stage_name)}</b>
     </div>
     <div class="gauges">
-      <span class="round">{format('Round {0}', shown.round)}</span>
-      {#if !thumb}{@render gauge()}{/if}
-      <span class="dawn" class:active={shown.round >= dawnAt} tabindex="-1"
-        use:tip={t('From Dawn on, everyone standing loses health at the end of each round, a little more each round, so every battle ends.')}>
+      <span class="round">{format('Turn {0}', shown.turn)}</span>
+      <span class="dawn" class:active={shown.turn >= dawnAt} tabindex="-1"
+        use:tip={t('From Dawn on, everyone standing loses health at the end of each turn, a little more each turn, so every battle ends.')}>
         <Sunrise size={15}/>
-        {#if shown.round >= dawnAt}{format('Dawn: {0} each round', dawnBite(shown.round, dawnAt))}
-        {:else if dawnAt - shown.round === 1}{t('Dawn next round')}
-        {:else}{format('Dawn in {0} rounds', dawnAt - shown.round)}{/if}
+        {#if shown.turn >= dawnAt}{format('Dawn: {0} each turn', dawnBite(shown.turn, dawnAt))}
+        {:else if dawnAt - shown.turn === 1}{t('Dawn next turn')}
+        {:else}{format('Dawn in {0} turns', dawnAt - shown.turn)}{/if}
       </span>
       {#if board.weather}
-        <!-- On a phone the sky moves into the tip, so the round, Dawn and the boost share one line. -->
         <span class="boost" tabindex="-1" aria-label={thumb ? tr(skyName(sky)) : undefined}
           use:tip={thumb ? join(tr(skyName(sky)) + ':', t('Fighters of this class, Strays too, deal 5% more damage today.'))
             : t('Fighters of this class, Strays too, deal 5% more damage today.')}>
@@ -519,9 +522,10 @@
       {/if}
     </div>
     <div class="exits">
-      {#if playing && !thumb}
-        <button class="action" onclick={skip}><FastForward size={15}/>{t('Skip')}</button>
-      {:else if !current.result}
+      <button class="action help" onclick={() => chart = true} aria-label={t('How classes match up')} title={t('How classes match up')}>
+        <CircleQuestion size={thumb ? 20 : 17}/>
+      </button>
+      {#if !current.result}
         <!-- On the narrowest phones the door alone, so the stage's name keeps its line; the dialog says what it does. -->
         <button class="action leave" onclick={() => leaving = 'ask'} disabled={sending || playing}
           aria-label={slim ? t('Leave battle') : undefined} title={slim ? t('Leave battle') : undefined}>
@@ -532,27 +536,19 @@
   </header>
 
   <div class="field" bind:this={field} bind:clientWidth={width} bind:clientHeight={height} style:--art={art + 'px'}>
-    <div class="side mine" aria-label={t('Your team')} role="group">
-      {#each shown.sides[0] ?? [] as f (f.slot)}{@render fighter(f, 0)}{/each}
-    </div>
-    <div class="versus" aria-hidden="true">
-      {#if !thumb}
-        <Swords size={narrow ? 16 : 20}/>
-      {:else if playing}
-        <span class="call"><b>{banner ? '' : said}</b></span>
-      {:else}
-        {#each LINE as line (line)}<span><b>{t(line)}</b></span>{/each}
-      {/if}
-    </div>
-    <div class="side theirs" aria-label={t('Stray checkpoints')} role="group">
-      {#each shown.sides[1] ?? [] as f (f.slot)}{@render fighter(f, 1)}{/each}
-    </div>
+    <section class="zone foe" aria-label={t('Stray checkpoints')}>
+      {@render plate(foe, 1)}
+      <div class="spot">{@render stand(foe, 1)}</div>
+    </section>
+    <section class="zone me" aria-label={t('Your team')}>
+      <div class="spot">{@render stand(mine, 0)}</div>
+      {@render plate(mine, 0)}
+    </section>
     {#if dawnLight}<div class="dawn-light" aria-hidden="true"></div>{/if}
     {#if banner}
       {#key banner}<div class="banner {banner.kind}" aria-hidden="true">{banner.text}</div>{/key}
     {/if}
   </div>
-  <p class="said" aria-live="polite">{said}</p>
 
   {#if result}
     <section class="result {result.outcome}" aria-label={result.outcome === 'won' ? t('Won') : t('Lost')}>
@@ -587,46 +583,81 @@
       </div>
     </section>
   {:else}
-    <section class="deck" aria-label={t('Your hand')}>
-      <div class="hand-bar">
-        {#if !thumb}<span class="title">{t('Your hand')}</span>{/if}
-        <span class="supply">
-          {#if thumb}{@render gauge()}{/if}
-          <span class="piles"><Layers size={14}/>{format('Deck {0} · Discard {1}', board.deck, board.discard)}</span>
-        </span>
-        <span class="hint" role="status">
-          {#if hint}<Info size={14}/>{hint}
-          {:else if drawNote}{drawNote}
-          {:else if queued.length}{queued.length === 1 ? format('1 card queued · {0} energy left', left) : format('{0} cards queued · {1} energy left', queued.length, left)}
-          {:else if !playing}{t('Pick cards in the order they should play.')}{/if}
-        </span>
-        {#if thumb && playing}
-          <button class="action fight skip" onclick={skip}><FastForward size={17}/>{t('Skip')}</button>
+    <section class="console" aria-label={t('Your moves')}>
+      <!-- The text box: what is happening, one line at a time (a tap goes on to the next); between turns, what to do,
+           or what the move you point at does. -->
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+      <div class="talk" class:live={playing} onclick={nudge}>
+        {#if playing}
+          <p class="line">{said}</p>
+          <button class="skip" onclick={(event) => { event.stopPropagation(); skip(); }}><FastForward size={15}/>{t('Skip')}</button>
+        {:else if forced}
+          <p class="line">{t('Choose your next Orien')}</p>
+        {:else if info}
+          <p class="line"><b>{tr(info.name)}</b> {tr(info.effect)}</p>
+          <span class="facts">
+            {#if info.power > 0}<span>{format('Power {0}', info.power)}</span>{/if}
+            <ClassTag of={info.class} size={13}/>
+          </span>
+        {:else if swapping}
+          <p class="line">{t('Choose an Orien to send out.')}</p>
         {:else}
-          <button class="action primary fight" disabled={playing || sending} onclick={fight}>
-            <Swords size={thumb ? 18 : 16}/>{sending ? t('Fighting…') : queued.length ? t('Fight') : t('Pass')}
-          </button>
+          <p class="line">{format('What will {0} do?', mine?.name ?? '')}</p>
         {/if}
       </div>
-      <div class="hand" class:quiet={playing} bind:this={handBox} style:min-height={thumb && handHold ? handHold + 'px' : undefined}>
-        {#each hand as held (held.uid)}
-          {@const card = cardOf(held.card)}
-          {#if card}
-            {@const order = queued.findIndex(other => other.uid === held.uid) + 1}
-            {@const reason = order || playing ? '' : reasonOf(held)}
-            <div class="slot">
-              <BattleCard {card} cost={costNow(held, queued, energyOf)} owner={fighterAt(board.sides, 0, held.slot)}
-                order={order || undefined} muted={!!reason || playing} {reason} compact={thumb} onclick={() => toggle(held)}/>
-            </div>
-          {/if}
+      <p class="said" aria-live="polite">{said}</p>
+
+      <div class="panel" class:quiet={playing}>
+        {#if swapping}
+          <div class="bench-list">
+            {#if !forced}
+              <div class="list-head">
+                <b>{t('Swap')}</b>
+                <button class="action back" onclick={() => menu = 'moves'}><ArrowLeft size={15}/>{t('Back')}</button>
+              </div>
+            {/if}
+            {#each board.sides[0].filter(f => f.slot !== board.active[0]) as f (f.slot)}
+              <button class="row" class:down={f.asleep} style:--c={CLASS_COLOURS[f.class]} disabled={f.asleep || busy}
+                aria-label={join(f.name, t(f.asleep ? 'Asleep' : 'Send out'))} onclick={() => choose(swapPick(f.slot))}>
+                <span class="face">{@render portrait(f, 44)}</span>
+                <span class="meta">
+                  <span class="line1"><b>{f.name}</b><ClassTag of={f.class} size={12}/></span>
+                  <HpBar hp={f.hp} max={f.max_hp}/>
+                </span>
+                <span class="go">{f.asleep ? t('Asleep') : t('Send out')}</span>
+              </button>
+            {/each}
+          </div>
+        {:else if scuffle}
+          <div class="moves">
+            <MoveButton card={scuffle.card} uses={0} max={0} wide disabled={busy} onpick={() => choose(0)}
+              ondescribe={on => describe(scuffle.card, on)}/>
+          </div>
+          <button class="swap" disabled={busy || !standing.length} onclick={() => menu = 'swap'}><ArrowLeftRight size={17}/>{t('Swap')}</button>
         {:else}
-          <p class="empty-hand">{t('No cards in hand. Pass to draw more.')}</p>
-        {/each}
+          <div class="moves">
+            {#each moves as move (move.i)}
+              <MoveButton card={move.card} uses={move.uses} max={move.max} edge={move.edge}
+                disabled={busy || !move.usable} onpick={() => choose(move.i)} ondescribe={on => describe(move.card, on)}/>
+            {/each}
+          </div>
+          <button class="swap" disabled={busy || !standing.length} onclick={() => menu = 'swap'}>
+            <ArrowLeftRight size={17}/>{t('Swap')}
+            <span class="count" aria-hidden="true">{#if standing.length}{standing.length}{/if}</span>
+          </button>
+        {/if}
       </div>
     </section>
   {/if}
 </div>
 
+{#if chart}
+  <div class="mount"><div use:lift>
+    <Modal size="sm" title={t('How classes match up')} close={() => chart = false} z={touch ? ABOVE_PHONE_LAYER : undefined}>
+      <TypeChart/>
+    </Modal>
+  </div></div>
+{/if}
 {#if leaving}
   <div class="mount"><div use:lift>
     <Modal size="sm" title={t('Leave this battle?')} busy={leaving === 'busy'} close={() => leaving = undefined} z={touch ? ABOVE_PHONE_LAYER : undefined}>
@@ -655,91 +686,84 @@
   .where b { font-size: 16.5px; font-weight: 660; letter-spacing: -.02em; line-height: 1.2; }
   .gauges { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 20px; font-size: 13px; }
   .round { font-weight: 680; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .energy { position: relative; display: inline-flex; align-items: center; gap: 7px; color: #ffd36b; }
-  .energy b { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; min-width: 2ch; }
-  .pips { display: inline-flex; gap: 3px; }
-  .pips i { width: 9px; height: 15px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 11%, transparent); transition: background .2s ease; }
-  .pips i.on { background: linear-gradient(180deg, #ffe7a3, #ffc94d); box-shadow: 0 0 6px #ffcf6a55; }
-  .pips i.spent { background: transparent; box-shadow: inset 0 0 0 1.5px #ffcf6a99; }
-  .energy .gain { position: absolute; left: 50%; top: -6px; transform: translate(-50%, -100%); white-space: nowrap; font-weight: 700; color: #ffd36b;
-    animation: rise 1.4s ease-out forwards; }
   .dawn { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); white-space: nowrap; }
   .dawn.active { color: #ffb35c; font-weight: 620; }
   .boost { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   .boost b { font-weight: 680; }
   .exits { display: flex; gap: 8px; margin-inline-start: auto; }
   .exits .action { white-space: nowrap; }
+  .help { min-width: 36px; padding: 0 8px; }
 
-  /* ---- The field: back, middle, front | front, middle, back ---- */
-  .field { position: relative; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center;
-    gap: 0 clamp(8px, 1.6vw, 26px); padding: 14px var(--gutter) 10px; overflow: hidden; }
-  .field::before { content: ''; position: absolute; inset: auto 0 0; height: 46%; pointer-events: none;
-    background: radial-gradient(ellipse 60% 70% at 50% 100%, color-mix(in srgb, #ffcf6a 9%, transparent), transparent 70%); }
-  .night .field::before { background: radial-gradient(ellipse 60% 70% at 50% 100%, color-mix(in srgb, #b9a6ff 12%, transparent), transparent 70%); }
-  .side { position: relative; display: flex; align-items: flex-start; justify-content: space-evenly; gap: clamp(6px, 1.2vw, 18px); min-width: 0; }
-  .mine { flex-direction: row-reverse; }
-  .versus { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--dim);
-    border: 1px solid var(--stroke); align-self: center; }
-  .fighter { position: relative; flex: 1 1 0; max-width: 190px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px;
-    transition: opacity .4s ease, filter .4s ease; }
-  /* Every fighter stands on the same ground line, whatever its height. */
-  .art { position: relative; display: grid; place-items: end center; height: calc(var(--art) * 1.06); }
-  .art::after { content: ''; position: absolute; left: 50%; bottom: -3px; width: 70%; height: 9px; transform: translateX(-50%); border-radius: 50%;
-    background: color-mix(in srgb, var(--c) 22%, transparent); filter: blur(4px); z-index: -1; }
-  .acting .art::after { background: color-mix(in srgb, var(--c) 55%, transparent); }
-  .asleep { opacity: .55; filter: grayscale(.55); }
-  .info { display: grid; justify-items: center; gap: 3px; text-align: center; width: 100%; min-width: 0; }
-  .place { font-size: 11px; color: var(--dim); }
-  .name { font-size: 14px; font-weight: 650; letter-spacing: -.01em; line-height: 1.2; overflow-wrap: anywhere; }
-  .sub { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 8px; font-size: 12px; }
-  .trait { color: var(--dim); border-bottom: 1px dotted color-mix(in srgb, var(--dim) 60%, transparent); cursor: help; }
+  /* ---- The field: theirs up on the right, yours down on the left ---- */
+  .field { position: relative; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 4px;
+    padding: 14px var(--gutter) 10px; overflow: hidden; }
+  .field::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+    background:
+      radial-gradient(ellipse 34% 11% at 80% 46%, color-mix(in srgb, var(--ink) 9%, transparent), transparent 80%),
+      radial-gradient(ellipse 40% 13% at 20% 96%, color-mix(in srgb, var(--ink) 11%, transparent), transparent 80%),
+      radial-gradient(ellipse 60% 70% at 50% 100%, color-mix(in srgb, #ffcf6a 8%, transparent), transparent 70%); }
+  .night .field::before {
+    background:
+      radial-gradient(ellipse 34% 11% at 80% 46%, color-mix(in srgb, var(--ink) 9%, transparent), transparent 80%),
+      radial-gradient(ellipse 40% 13% at 20% 96%, color-mix(in srgb, var(--ink) 11%, transparent), transparent 80%),
+      radial-gradient(ellipse 60% 70% at 50% 100%, color-mix(in srgb, #b9a6ff 12%, transparent), transparent 70%); }
+  .zone { position: relative; min-height: 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+  .me { align-items: flex-end; }
+  .spot { position: relative; flex: none; display: flex; align-items: flex-end; justify-content: center; align-self: stretch; }
+  .foe .spot { align-items: center; padding-inline-end: clamp(0px, 5vw, 70px); }
+  .me .spot { padding-inline-start: clamp(0px, 5vw, 70px); }
+  .stand { position: relative; display: grid; place-items: end center; width: var(--size); height: calc(var(--size) * 1.06); animation: enter .55s cubic-bezier(.2, .8, .3, 1.15); }
+  .stand::after { content: ''; position: absolute; left: 50%; bottom: -4px; width: 86%; height: 12px; transform: translateX(-50%); border-radius: 50%;
+    background: color-mix(in srgb, var(--c) 28%, transparent); filter: blur(5px); z-index: -1; }
+  .figure { display: grid; place-items: end center; }
+  .down .figure { animation: faint .8s ease-in forwards; }
+  @keyframes enter { from { opacity: 0; transform: translateX(var(--from)) scale(.5); } }
+  @keyframes faint { 0% { opacity: 1; transform: none; filter: none; } 35% { filter: grayscale(1); } 100% { opacity: 0; transform: translateY(46%) scale(.82); filter: grayscale(1); } }
+
+  /* The nameplate: a square-cornered panel with the class colour down its edge. */
+  .plate { flex: 0 1 min(340px, 46%); min-width: 0; display: grid; gap: 7px; padding: 11px 14px 12px; border: 1px solid var(--stroke);
+    border-inline-start: 4px solid var(--c); border-radius: 4px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+  .plate.down { opacity: .6; }
+  .who { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 9px; min-width: 0; }
+  .name { font-size: 17px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; overflow-wrap: anywhere; }
+  .trait { font-size: 12px; color: var(--dim); border-bottom: 1px dotted color-mix(in srgb, var(--dim) 60%, transparent); cursor: help; }
   .boss-rule { color: color-mix(in srgb, var(--c) 75%, var(--ink)); }
   .lent { font-size: 11.5px; color: var(--dim); line-height: 1.25; }
-  .life { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 7px; width: 100%; }
-  .health { flex: 1 1 100%; height: 7px; border-radius: 9px; overflow: hidden; background: color-mix(in srgb, var(--ink) 11%, transparent); }
-  .health i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, #79d98a, #a6ead6); transition: width .45s ease; }
-  .health.low i { background: linear-gradient(90deg, #ff8a5c, #ffb35c); }
-  .hp { font-size: 12px; font-weight: 620; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .shield { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px 1px 5px; border-radius: 99px; font-size: 11.5px; font-weight: 700;
-    color: #bfe9ff; background: color-mix(in srgb, #5fd0ff 18%, transparent); font-variant-numeric: tabular-nums; cursor: default; }
-  .statuses { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; min-height: 22px; }
-  .condition { position: relative; display: inline-flex; align-items: center; gap: 1px; padding: 3px 5px; border-radius: 7px; cursor: help;
+  .under { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 46px; padding-top: 7px; border-top: 1px solid var(--stroke); }
+  .statuses { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; min-width: 0; }
+  .condition { position: relative; display: inline-flex; align-items: center; gap: 1px; padding: 3px 6px; border-radius: 6px; cursor: help;
     background: color-mix(in srgb, var(--ink) 8%, transparent); }
   .condition sup { font-size: 9.5px; font-weight: 700; line-height: 1; }
-  .rest { font-size: 11.5px; color: var(--dim); font-style: italic; }
+  .rest { font-size: 12px; color: var(--dim); font-style: italic; }
+  .bench { display: flex; gap: 8px; }
+  .mate { position: relative; display: block; padding: 2px 2px 3px; border-radius: 6px; }
+  button.mate:enabled:hover { background: color-mix(in srgb, var(--c, var(--ink)) 14%, transparent); }
+  button.mate:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .mini { display: grid; gap: 3px; width: 38px; }
+  .face { display: grid; place-items: center; width: 100%; overflow: hidden; }
+  .mate.down .face { opacity: .4; filter: grayscale(1); }
 
-  .played { position: absolute; left: 50%; top: -6px; transform: translate(-50%, -60%); z-index: 3; display: inline-flex; align-items: center; gap: 6px;
-    padding: 4px 10px 4px 5px; border-radius: 99px; white-space: nowrap; font-size: 12.5px; font-weight: 650;
-    background: color-mix(in srgb, var(--k) 26%, var(--panel)); border: 1px solid color-mix(in srgb, var(--k) 70%, transparent);
-    box-shadow: 0 6px 18px #0005; animation: pop .32s cubic-bezier(.3, .7, .3, 1.3); }
-  .played .gem { width: 17px; height: 18px; display: grid; place-items: center; font-size: 11px; font-weight: 750; color: #14100a; background: var(--k);
-    clip-path: polygon(50% 0, 100% 28%, 100% 72%, 50% 100%, 0 72%, 0 28%); }
-  /* A floater rises from its lane; later lanes start lower, so a newer one never catches an older one. */
-  .float { --x: -50%; position: absolute; left: 50%; top: calc(24% + var(--i) * 30px); z-index: 6; display: inline-flex; align-items: center; gap: 4px;
+  /* Numbers over the target: they start low and rise. */
+  .float { --x: -50%; position: absolute; left: 50%; top: calc(14% + var(--i) * 30px); z-index: 6; display: inline-flex; align-items: center; gap: 4px;
     white-space: nowrap; pointer-events: none; text-shadow: 0 2px 6px #000, 0 0 2px #000; animation: rise 1.5s cubic-bezier(.2, .7, .3, 1) forwards; }
-  .float b { font-size: 21px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .float b { font-size: 24px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
   .float small { font-size: 11.5px; font-weight: 650; opacity: .9; }
   .float.hit b, .float.hurt b { color: #ff9a8a; }
-  .float.crit b { color: #ffd36b; font-size: 27px; }
-  .float.crit small { color: #ffd36b; text-transform: uppercase; letter-spacing: .06em; }
-  .float.shield { color: #9fdcff; }
-  .float.shield b { font-size: 15px; }
+  .float.crit b { color: #ffd36b; font-size: 30px; }
   .float.heal { color: #8fdc7a; }
   .float.miss { color: var(--ink); }
-  .float.miss b { font-size: 16px; }
-  .float.tag b, .float.stand b, .float.sleep b { font-size: 14px; color: #ffe9a0; }
-  .float.sleep { color: #c9bcff; }
-  .float.sleep b { color: #c9bcff; }
-  .edge { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; }
+  .float.miss b { font-size: 18px; }
+  .float.tag b, .float.stand b, .float.sleep b { font-size: 15px; color: #ffe9a0; }
+  .float.sleep, .float.sleep b { color: #c9bcff; }
+  .edge { display: inline-grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; }
   .edge.up { background: #8fdc7a; color: #10220c; }
   .edge.down { background: #ff8f8f; color: #2a0d0d; }
   @keyframes rise { 0% { opacity: 0; transform: translate(var(--x), 6px) scale(.8); } 8% { opacity: 1; transform: translate(var(--x), 0) scale(1.1); }
     20% { transform: translate(var(--x), -3px) scale(1); } 78% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), -30px); } }
-  @keyframes pop { from { opacity: 0; transform: translate(-50%, -20%) scale(.7); } }
 
-  .banner { position: absolute; left: 50%; top: 42%; z-index: 5; transform: translate(-50%, -50%); padding: 10px 22px; border-radius: 14px;
+  .banner { position: absolute; left: 50%; top: 46%; z-index: 5; transform: translate(-50%, -50%); padding: 10px 22px; border-radius: 6px;
     font-size: 22px; font-weight: 760; letter-spacing: -.02em; white-space: nowrap; pointer-events: none;
-    background: color-mix(in srgb, var(--panel) 86%, transparent); border: 1px solid var(--stroke); box-shadow: 0 16px 40px #0006;
+    background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--stroke); box-shadow: 0 16px 40px #0006;
     animation: banner .5s cubic-bezier(.3, .7, .3, 1.2); }
   .banner.dawn { color: #ffcf8a; border-color: #ffb35c88; }
   .banner.boss { color: #ffd0c2; border-color: #ff8a5c88; }
@@ -752,23 +776,44 @@
   @keyframes dawn { 0% { opacity: 0; } 35% { opacity: 1; } 100% { opacity: 0; } }
   .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-  /* ---- Hand ---- */
-  .deck { border-top: 1px solid var(--stroke); min-width: 0; }
-  .hand-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px var(--gutter) 0; font-size: 12.5px; }
-  .hand-bar .title { font-weight: 640; font-size: 13.5px; }
-  .supply { display: contents; }
-  .piles { display: inline-flex; align-items: center; gap: 5px; color: var(--dim); white-space: nowrap; }
-  .hint { flex: 1; min-width: 180px; display: inline-flex; align-items: center; gap: 6px; color: var(--dim); }
-  .hint :global(svg) { color: #ffb35c; }
-  .fight { min-width: 132px; min-height: 40px; border-radius: 11px; font-size: 14px; font-weight: 640; background: var(--ink); color: var(--background); border-color: transparent; }
-  .fight:enabled:hover { background: var(--accent); color: var(--background); }
-  .fight:disabled { opacity: .45; }
-  .hand { display: grid; grid-auto-flow: column; grid-auto-columns: 158px; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain;
-    padding: 20px var(--gutter) 16px; scroll-padding-inline: var(--gutter);
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--gutter)), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - var(--gutter)), transparent); }
-  .hand.quiet { pointer-events: none; }
-  .slot { display: flex; min-height: 196px; }
-  .empty-hand { color: var(--dim); font-size: 13px; padding: 30px 0; white-space: nowrap; }
+  /* ---- The console: the text box beside the commands ---- */
+  .console { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); align-items: stretch; border-top: 1px solid var(--stroke); min-width: 0; }
+  .talk { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 8px; min-height: 120px; padding: 18px var(--gutter);
+    border-inline-end: 1px solid var(--stroke); background: color-mix(in srgb, var(--ink) 3%, transparent); }
+  .talk.live { cursor: pointer; }
+  .line { margin: 0; font-size: clamp(17px, 1.8vw, 22px); font-weight: 560; letter-spacing: -.015em; line-height: 1.35; overflow-wrap: break-word; }
+  .line b { font-weight: 720; margin-inline-end: 4px; }
+  .facts { display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: var(--dim); }
+  .skip { position: absolute; inset-inline-end: 12px; bottom: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 99px;
+    font-size: 12.5px; color: var(--dim); border: 1px solid var(--stroke); }
+  .skip:hover { color: var(--ink); }
+  .panel { display: grid; gap: 10px; align-content: start; padding: 14px var(--gutter) 14px 16px; }
+  .panel.quiet { opacity: .55; pointer-events: none; }
+  .moves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .swap { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; border-radius: 10px;
+    font-size: 15px; font-weight: 640; border: 1px solid var(--stroke); color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); }
+  .swap:enabled:hover { border-color: var(--ink); }
+  .swap:disabled { opacity: .45; cursor: not-allowed; }
+  .swap:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; display: grid; place-items: center; font-size: 12px; font-weight: 720;
+    color: var(--background); background: var(--ink); }
+  .count:empty { display: none; }
+  .bench-list { display: grid; gap: 8px; }
+  .list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; }
+  .list-head b { font-size: 15px; font-weight: 680; }
+  .back { min-height: 36px; border-radius: 9px; }
+  .row { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px 14px 8px 8px; text-align: start; color: var(--ink);
+    border-radius: 10px; border: 1px solid color-mix(in srgb, var(--c) 38%, var(--stroke)); border-inline-start: 5px solid var(--c);
+    background: linear-gradient(160deg, color-mix(in srgb, var(--c) 14%, var(--panel)), var(--panel) 70%); }
+  .row:enabled:hover { border-color: var(--c); }
+  .row:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .row:disabled { cursor: not-allowed; }
+  .row.down { opacity: .5; filter: grayscale(.7); }
+  .row .meta { display: grid; gap: 5px; min-width: 0; }
+  .row .line1 { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+  .row .line1 b { font-size: 15px; font-weight: 680; }
+  .row .go { font-size: 13px; font-weight: 650; color: color-mix(in srgb, var(--c) 70%, var(--ink)); white-space: nowrap; }
+  .row.down .go { color: var(--dim); font-weight: 500; font-style: italic; }
 
   /* ---- Results ---- */
   .result { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(220px, 1.1fr) auto; align-items: center; gap: 16px 30px;
@@ -794,165 +839,61 @@
   .danger:enabled:hover { background: #d9453c !important; }
   .leave-text { color: var(--dim); line-height: 1.5; }
 
-  /* ---- Narrow: each line stacks, front on top; the hand still scrolls sideways ---- */
-  .narrow .field { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: 0 8px; padding-top: 12px; overflow-y: auto; }
-  .narrow .side { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; }
-  .narrow .versus { align-self: center; width: 26px; height: 26px; }
-  .narrow .fighter { max-width: none; flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
-  .narrow .art { width: calc(var(--art) * 1.1); }
-  .narrow .theirs .fighter { grid-template-columns: minmax(0, 1fr) auto; }
-  .narrow .theirs .fighter .art { order: 2; }
-  .narrow .info { justify-items: start; text-align: start; }
-  .narrow .theirs .info { justify-items: end; text-align: end; }
-  .narrow .sub, .narrow .life, .narrow .statuses { justify-content: flex-start; }
-  .narrow .theirs .sub, .narrow .theirs .life, .narrow .theirs .statuses { justify-content: flex-end; }
-  .narrow .name { font-size: 13px; }
-  .narrow .place, .narrow .lent { display: none; }
-  .narrow .sub { font-size: 11.5px; gap: 2px 6px; }
-  .narrow .hp { font-size: 11.5px; }
-  .narrow .statuses { min-height: 0; }
-  /* Narrow: chips and floaters lean toward the middle of the field, so the window's edge never cuts them.
-     The card chip sits at the foot of the art and the numbers rise from its head; both get a dark
-     backing, since in a row this tight they pass over names and health. */
-  .narrow .played { font-size: 11.5px; top: auto; bottom: 0; transform: translateY(35%); animation: none; }
-  .narrow .mine .played { left: 0; }
-  .narrow .theirs .played { left: auto; right: 0; }
-  .narrow .float { top: calc(var(--i) * 22px - 6px); padding: 1px 8px; border-radius: 999px;
-    background: color-mix(in srgb, #0b0a12 80%, transparent); box-shadow: 0 2px 10px #0006; }
-  .narrow .mine .float { --x: 0%; left: 0; }
-  .narrow .theirs .float { --x: -100%; left: 100%; }
-  .narrow .float b { font-size: 17px; }
-  .narrow .float.crit b { font-size: 21px; }
-  .narrow .banner { font-size: 17px; white-space: normal; text-align: center; max-width: 86%; }
   @container adventure (max-width: 900px) {
     .result { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
     .next { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; }
     .next .action { flex: 1; }
+    .console { grid-template-columns: minmax(0, 1fr); }
+    .talk { min-height: 84px; padding-block: 14px; border-inline-end: 0; border-bottom: 1px solid var(--stroke); }
+    .panel { padding-inline: var(--gutter); }
   }
   @container adventure (max-width: 560px) {
     .top { gap: 8px 14px; padding-block: 10px; }
     .gauges { justify-content: flex-start; gap: 6px 14px; order: 3; flex-basis: 100%; }
-    .pips i { width: 7px; height: 13px; }
-    .hand { grid-auto-columns: 146px; gap: 10px; }
-    .hint { flex-basis: 100%; order: 3; min-width: 0; }
-    .fight { margin-inline-start: auto; }
     .result { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   }
 
   /* ---- Touch screens: the phone app's page styles every <header> as its own top bar; this one is the battle's. ---- */
   .touch .top { position: static; height: auto; margin: 0; justify-content: normal; -webkit-app-region: no-drag; }
-  /* …and its .hint and .primary too: no margin, no fixed size, no shadow. */
-  .touch .hint { margin: 0; }
   .touch .action.primary { width: auto; height: auto; box-shadow: none; }
 
-  /* ---- Phone: the Strays across the top, your Oriens facing them across the line, front to rear; the hand,
-     the energy and Fight under the thumb. Hairlines run edge to edge, words keep the gutter. ---- */
-  .thumb { --gutter: 16px; }
+  /* ---- Compact (a phone, or a narrow window): the plates sit beside the art, the benches under the names ---- */
+  .compact { --gutter: 16px; }
+  .compact .field { padding: 8px var(--gutter) 6px; }
+  .compact .zone { gap: 8px; }
+  .compact .plate { flex: 1 1 0; max-width: 58%; padding: 8px 11px 8px; gap: 5px; }
+  .compact .under { padding-top: 5px; min-height: 0; }
+  .compact .foe .spot, .compact .me .spot { padding-inline: 0; flex: none; }
+  .compact .name { font-size: 16px; }
+  .compact .float b { font-size: 20px; }
+  .compact .float.crit b { font-size: 25px; }
+  .compact .float { padding: 1px 9px; border-radius: 999px; background: color-mix(in srgb, #0b0a12 78%, transparent); box-shadow: 0 2px 10px #0006; }
+  .compact .banner { font-size: 18px; white-space: normal; text-align: center; max-width: 86%; }
+  .compact .banner.won, .compact .banner.lost { font-size: 26px; }
+  .compact .console { grid-template-columns: minmax(0, 1fr); }
+
+  /* The phone: the command panel sits at the thumb's end of the screen, the text box a line above it. Hairlines
+     run edge to edge, words keep the gutter. */
   .thumb .top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px;
     padding: calc(8px + var(--inset-top, 0px)) var(--gutter) 10px; }
   .thumb .where { grid-area: 1 / 1; }
   .thumb .where .whole { white-space: nowrap; }
-  .thumb .exits .leave[aria-label] { min-width: 44px; padding: 0; }
   .thumb .where b { font-size: 17px; }
   .thumb .exits { grid-area: 1 / 2; margin: 0; }
   .thumb .exits .action { min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 13.5px; }
+  .thumb .exits .help { min-width: 44px; padding: 0; }
+  .thumb .exits .leave[aria-label] { min-width: 44px; padding: 0; }
   .thumb .gauges { grid-area: 2 / 1 / 3 / 3; order: 0; flex-basis: auto; justify-content: flex-start; gap: 4px 16px; font-size: 13px; }
-
-  /* Centred while there's room to spare; when there isn't (a short screen, the result open), it scrolls from the top. */
-  .thumb .field { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto auto minmax(0, 1fr); align-items: stretch;
-    gap: 0; padding: 6px var(--gutter) 8px; overflow-x: hidden; overflow-y: auto; }
-  .thumb .side { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
-  .thumb .theirs { grid-row: 2; align-items: end; }
-  .thumb .versus { grid-row: 3; }
-  .thumb .mine { grid-row: 4; align-items: start; }
-  .thumb .fighter { flex: none; max-width: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-inline: 4px; }
-  .thumb .theirs .fighter { flex-direction: column-reverse; }
-  .thumb .fighter.s0 { grid-column: 1; }
-  .thumb .fighter.s1 { grid-column: 2; }
-  .thumb .fighter.s2 { grid-column: 3; }
-  .thumb .art { width: 100%; }
-  .thumb .info { justify-items: center; text-align: center; gap: 3px; }
-  /* The line between the teams names the places; who lent an Orien is on the map's team. */
-  .thumb .place, .thumb .lent { display: none; }
-  .thumb .sub, .thumb .life, .thumb .statuses { justify-content: center; }
-  .thumb .name { font-size: 14.5px; overflow-wrap: break-word; }
-  .thumb .name .sign { display: inline-flex; vertical-align: -1px; margin-inline-end: 5px; }
-  .thumb .sub { font-size: 12.5px; gap: 1px 6px; }
-  .thumb .health { height: 6px; }
-  .thumb .hp { font-size: 12.5px; }
-  /* A shield stands on the other side of the art, the same way. */
-  .thumb .shield { position: absolute; z-index: 2; inset-inline-start: 0; padding: 2px 7px 2px 5px; font-size: 12.5px;
-    background: color-mix(in srgb, #5fd0ff 22%, var(--panel)); box-shadow: 0 1px 6px #0004; }
-  .thumb .mine .shield { top: 2px; }
-  .thumb .theirs .shield { bottom: 2px; }
-  /* Statuses stand beside the art, on the side nearest the line, so a nameplate never grows mid-round; asleep
-     or calmed is said over the art. */
-  .thumb .statuses { position: absolute; z-index: 2; inset-inline-end: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 3px;
-    min-height: 0; pointer-events: none; }
-  .thumb .mine .statuses { top: 2px; }
-  .thumb .theirs .statuses { bottom: 2px; flex-direction: column-reverse; }
-  .thumb .statuses.resting { inset-inline: 0; align-items: center; }
-  .thumb .mine .statuses.resting { top: calc(var(--art) * 1.06 - 26px); }
-  .thumb .theirs .statuses.resting { bottom: 6px; }
-  .thumb .statuses > * { pointer-events: auto; }
-  .thumb .condition { padding: 3px 5px; border-radius: 8px; background: color-mix(in srgb, var(--panel) 82%, transparent); box-shadow: 0 1px 6px #0004; }
-  .thumb .rest { padding: 1px 9px; border-radius: 99px; background: color-mix(in srgb, var(--panel) 80%, transparent); font-style: normal; }
-  /* Small to see, a thumb to tap: the tip opens from a little around it. */
+  .thumb .talk { min-height: 66px; padding: 12px var(--gutter); }
+  .thumb .line { font-size: 17px; }
+  .thumb .skip { bottom: 8px; min-height: 32px; }
+  .thumb .panel { padding: 10px var(--gutter) calc(12px + var(--inset-bottom, 0px)); }
+  .thumb .moves { gap: 8px; }
+  .thumb .swap { min-height: 50px; font-size: 16px; }
   .thumb .condition::before { content: ''; position: absolute; inset: -6px -2px; }
-  .thumb .condition sup { font-size: 10.5px; }
-  .thumb .rest { font-size: 12.5px; }
-
-  /* The line between the teams: front, middle and rear over their columns, and what happens while a round plays. */
-  .thumb .versus { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); place-items: stretch; width: auto; height: auto; min-height: 26px;
-    margin: 7px calc(-1 * var(--gutter)) 4px; padding: 0 var(--gutter); border: 0; border-radius: 0; color: var(--dim); font-size: 11.5px; letter-spacing: .02em; }
-  .thumb .versus > span { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .thumb .versus > span::before, .thumb .versus > span::after { content: ''; flex: 1 1 0; min-width: 10px; height: 1px; background: var(--stroke); }
-  .thumb .versus > span:first-child::before { margin-inline-start: calc(-1 * var(--gutter)); }
-  .thumb .versus > span:last-child::after { margin-inline-end: calc(-1 * var(--gutter)); }
-  .thumb .versus b { flex: none; font-weight: 560; }
-  .thumb .versus .call { grid-column: 1 / -1; }
-  .thumb .versus .call b { flex: 0 1 auto; color: var(--ink); font-size: 13px; font-weight: 620; letter-spacing: -.01em; text-align: center; line-height: 1.3; }
-  .thumb .versus .call b:empty { display: none; }
-
-  /* The card being played shows at the fighter's edge nearest the line; numbers rise from its middle, so they
-     pass over the art more than the nameplate. Both stay inside the window: the left column's lean right, the
-     right column's lean left. */
-  .thumb .played { --y: 30%; top: auto; bottom: 0; transform: translate(-50%, var(--y)); font-size: 12.5px; animation: none; }
-  .thumb .mine .played { --y: -20%; top: 0; bottom: auto; }
-  .thumb .s0 .played { left: 0; transform: translate(0, var(--y)); }
-  .thumb .s2 .played { left: auto; right: 0; transform: translate(0, var(--y)); }
-  .thumb .float { top: calc(34% + var(--i) * 25px); padding: 1px 9px; border-radius: 999px;
-    background: color-mix(in srgb, #0b0a12 80%, transparent); box-shadow: 0 2px 10px #0006; }
-  .thumb .mine .float { top: calc(52% + var(--i) * 25px); }
-  .thumb .s0 .float { --x: 0%; left: 0; }
-  .thumb .s2 .float { --x: -100%; left: 100%; }
-  .thumb .float b { font-size: 19px; }
-  .thumb .float.crit b { font-size: 23px; }
-  .thumb .float.shield b, .thumb .float.miss b { font-size: 15px; }
-  .thumb .float.tag b, .thumb .float.stand b, .thumb .float.sleep b { font-size: 14px; }
-  .thumb .banner { top: 50%; font-size: 19px; white-space: normal; text-align: center; max-width: calc(100% - 2 * var(--gutter)); padding: 10px 18px; }
-  .thumb .banner.won, .thumb .banner.lost { font-size: 26px; }
-
-  /* The hand: what to do (or what just happened) over the cards; the energy, the piles and Fight under them. */
-  .thumb .deck { display: grid; grid-template-columns: minmax(0, 1fr) auto var(--gutter); grid-template-areas: 'hint hint hint' 'hand hand hand' 'supply fight .';
-    align-items: center; padding-bottom: calc(10px + var(--inset-bottom, 0px)); }
-  .thumb .hand-bar { display: contents; }
-  .thumb .hint { grid-area: hint; order: 0; flex-basis: auto; min-width: 0; min-height: calc(8px + 1.4em); padding: 8px var(--gutter) 0; font-size: 13px; line-height: 1.4;
-    display: block; }
-  .thumb .hint :global(svg) { display: inline-block; vertical-align: -2px; margin-inline-end: 5px; }
-  /* Two cards and the edge of a third across the screen: more of the hand is a swipe away. */
-  .thumb .hand { grid-area: hand; grid-auto-columns: clamp(158px, 42.5vw, 186px); gap: 10px; padding: 18px var(--gutter) 10px;
-    scroll-snap-type: x proximity; }
-  .thumb .slot { min-height: 0; scroll-snap-align: start; }
-  .thumb .empty-hand { white-space: normal; padding: 16px 0; }
-  .thumb .supply { grid-area: supply; display: grid; gap: 3px; justify-items: start; min-width: 0; padding-inline-start: var(--gutter); }
-  .thumb .energy { gap: 6px; font-size: 15px; }
-  .thumb .energy b { font-size: 16px; }
-  .thumb .pips { gap: 3px; }
-  .thumb .pips i { width: 8px; height: 16px; }
-  .thumb .piles { font-size: 12.5px; white-space: normal; }
-  .thumb .fight { grid-area: fight; margin: 0; min-width: 132px; min-height: 50px; padding: 0 22px; border-radius: 12px; font-size: 16px; gap: 8px; }
-  .thumb .fight.skip { background: none; color: var(--ink); border: 1px solid var(--stroke); font-weight: 600; }
+  .thumb .mate { padding: 3px; }
+  .thumb .mini { width: 40px; }
+  .thumb .row { grid-template-columns: 48px minmax(0, 1fr) auto; min-height: 60px; }
 
   /* The result: the verdict, then each Ray on its own line, then where to go, each band between hairlines. */
   .thumb .result { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 0 calc(12px + var(--inset-bottom, 0px)); }
@@ -964,34 +905,20 @@
   .thumb .earned li { padding: 10px var(--gutter); border-top: 1px solid var(--stroke); }
   .thumb .earned .total { padding-top: 10px; }
   .thumb .earned:empty { display: none; }
-  /* A tap leaves :hover behind on a phone: the buttons keep their own colours. */
-  .touch .fight:enabled:hover, .touch .next .primary:enabled:hover { background: var(--ink); color: var(--background); }
-
-  /* Short: health and its numbers on one line, a slimmer line between the teams. */
-  .tight .field { padding-block: 4px 6px; }
-  .tight .life { flex-wrap: nowrap; gap: 6px; }
-  .tight .health { flex: 1 1 auto; min-width: 24px; }
-  .tight .hp { font-size: 12px; }
-  .tight .versus { min-height: 20px; margin-block: 2px; }
-  .tight .top { padding-block: calc(6px + var(--inset-top, 0px)) 8px; row-gap: 4px; }
-  .tight .hand { padding-block: 16px 8px; }
-  .tight .fight { min-height: 46px; }
-  .tight .deck { padding-bottom: calc(6px + var(--inset-bottom, 0px)); }
-  .tight .verdict { padding-block: 10px; }
-  .tight .earned li { padding-block: 8px; }
-  .tight .next { padding-top: 10px; }
-  .tight .next .action { min-height: 46px; }
-  .tight .result { padding-bottom: calc(8px + var(--inset-bottom, 0px)); }
-
-  /* Where to go: side by side, the way on at the thumb's side; each on its own line when the words need it. */
   .thumb .next { grid-column: auto; flex-direction: row-reverse; flex-wrap: wrap; gap: 8px; padding: 12px var(--gutter) 0; border-top: 1px solid var(--stroke); }
   .thumb .next .action { flex: 1 1 140px; width: auto; min-height: 48px; padding: 6px 14px; font-size: 15px; white-space: normal; }
+  /* A tap leaves :hover behind on a phone: the buttons keep their own colours. */
+  .touch .next .primary:enabled:hover { background: var(--ink); color: var(--background); }
 
+  @media (max-height: 700px) {
+    .thumb .talk { min-height: 54px; padding-block: 8px; }
+    .thumb .line { font-size: 16px; }
+  }
   @media (prefers-reduced-motion: reduce) {
     .float { animation: fade 1.1s ease forwards; }
-    .played, .banner { animation: none; }
+    .banner, .stand { animation: none; }
+    .down .figure { animation: none; opacity: 0; }
     .dawn-light { animation: fade 1s ease forwards; }
-    .health i, .pips i, .fighter { transition: none; }
     @keyframes fade { 0%, 80% { opacity: 1; transform: translate(var(--x, 0), 0); } 100% { opacity: 0; transform: translate(var(--x, 0), 0); } }
   }
 </style>

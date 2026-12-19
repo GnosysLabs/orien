@@ -3,7 +3,7 @@
 //!
 //! Strays are stray checkpoints: bits of checkpoints that never made it
 //! into Orien's history, lost and a little glitchy, never evil. Beating one
-//! calms it. They come in the same six classes and play the same 23 cards,
+//! calms it. They come in the same six classes and play the same 23 moves,
 //! one per part like an Orien, mostly of their own class (a class with no
 //! card for some part borrows its partner's: Solar and Astral, Grove and
 //! Tidal, Ember and Storm). Their stats come from their class and cards
@@ -78,8 +78,8 @@ const KINDS: [Kind; 21] = [
     kind("Jitter", Class::Storm, ["slipstream", "nibble", "puffball", "tiger_rush"]),
     // Two heads already double its first attack each round: less damage.
     boss("The Split", Class::Storm, ["static_ping", "nibble", "gust", "tiger_rush"], Boss::Split, (120, 90)),
-    // Its rewind gives back up to half its health once: less of both.
-    boss("The Rewind", Class::Astral, ["sunburst", "stargaze", "comet_trail", "glow_up"], Boss::Rewind, (110, 80)),
+    // Its rewind gives back up to half its health once, so it needs the guards to be frail.
+    boss("The Rewind", Class::Astral, ["sunburst", "stargaze", "comet_trail", "glow_up"], Boss::Rewind, (150, 110)),
     boss(
         "The First Checkpoint",
         Class::Solar,
@@ -94,39 +94,39 @@ const KINDS: [Kind; 21] = [
 /// the balance tools in tests.rs).
 const MAP: [[(&str, &[&str]); 10]; 3] = [
     [
-        ("Lighthouse Steps", &["Puddle", "Twinkle"]),
-        ("Fresh Footprints", &["Echo", "Fizz"]),
-        ("The Miners' Hum", &["Cinder", "Smudge", "Sprig"]),
-        ("Lantern Market", &["Flicker", "Gleam", "Moss"]),
-        ("Yesterday's Echo", &["Echo", "Glint", "Sprig"]),
-        ("Crosswind Relay", &["Hush", "Jitter", "Twinkle"]),
-        ("Gazette Corner", &["Mote", "Bud", "Twinkle"]),
-        ("Static Meadow", &["Static", "Moss", "Glint"]),
-        ("The Narrow Hour", &["Blip", "Drip", "Mote"]),
+        ("Lighthouse Steps", &["Echo", "Gleam"]),
+        ("Fresh Footprints", &["Glint", "Mote"]),
+        ("The Miners' Hum", &["Hush", "Blip", "Sprig"]),
+        ("Lantern Market", &["Twinkle", "Flicker", "Jitter"]),
+        ("Yesterday's Echo", &["Drip", "Static", "Bud"]),
+        ("Crosswind Relay", &["Moss", "Jitter", "Puddle"]),
+        ("Gazette Corner", &["Smudge", "Twinkle", "Hush"]),
+        ("Static Meadow", &["Fizz", "Sprig", "Hush"]),
+        ("The Narrow Hour", &["Puddle", "Mote", "Blip"]),
         ("Where Paths Split", &["Static", "The Split", "Puddle"]),
     ],
     [
-        ("Dust on the Ledger", &["Jitter", "Smudge", "Sprig"]),
-        ("Hushed Epoch", &["Drip", "Cinder", "Sprig"]),
-        ("Sleeping Validators", &["Glint", "Gleam", "Moss"]),
-        ("Slow Tide", &["Echo", "Bud", "Mote"]),
-        ("Still Waters", &["Twinkle", "Puddle", "Mote"]),
-        ("Backwards Breeze", &["Blip", "Static", "Twinkle"]),
-        ("Forgotten Wallets", &["Bud", "Flicker", "Sprig"]),
-        ("Clockwork Hollow", &["Flicker", "Echo", "Mote"]),
-        ("The Long Lull", &["Fizz", "Drip", "Mote"]),
-        ("The Looping Hour", &["Hush", "The Rewind", "Echo"]),
+        ("Dust on the Ledger", &["Moss", "Static", "Bud"]),
+        ("Hushed Epoch", &["Echo", "Static", "Moss"]),
+        ("Sleeping Validators", &["Fizz", "Mote", "Drip"]),
+        ("Slow Tide", &["Cinder", "Hush", "Twinkle"]),
+        ("Still Waters", &["Blip", "Echo", "Flicker"]),
+        ("Backwards Breeze", &["Drip", "Jitter", "Gleam"]),
+        ("Forgotten Wallets", &["Cinder", "Puddle", "Moss"]),
+        ("Clockwork Hollow", &["Twinkle", "Blip", "Glint"]),
+        ("The Long Lull", &["Jitter", "Gleam", "Sprig"]),
+        ("The Looping Hour", &["Cinder", "The Rewind", "Echo"]),
     ],
     [
-        ("Thin Signal", &["Cinder", "Flicker", "Moss"]),
-        ("Old Starlight", &["Fizz", "Smudge", "Echo"]),
-        ("Seed Fields", &["Gleam", "Smudge", "Sprig"]),
-        ("Edge of the Map", &["Fizz", "Jitter", "Mote"]),
-        ("The Quiet Before", &["Hush", "Drip", "Gleam"]),
-        ("First Miners' Camp", &["Blip", "Fizz", "Twinkle"]),
-        ("Early Lights", &["Static", "Sprig", "Gleam"]),
-        ("Unwritten Pages", &["Flicker", "Moss", "Glint"]),
-        ("Launch Eve", &["Bud", "Smudge", "Twinkle"]),
+        ("Thin Signal", &["Bud", "Twinkle", "Static"]),
+        ("Old Starlight", &["Blip", "Bud", "Twinkle"]),
+        ("Seed Fields", &["Static", "Mote", "Sprig"]),
+        ("Edge of the Map", &["Jitter", "Mote", "Glint"]),
+        ("The Quiet Before", &["Blip", "Echo", "Hush"]),
+        ("First Miners' Camp", &["Jitter", "Twinkle", "Echo"]),
+        ("Early Lights", &["Static", "Mote", "Glint"]),
+        ("Unwritten Pages", &["Jitter", "Puddle", "Gleam"]),
+        ("Launch Eve", &["Static", "Glint", "Gleam"]),
         ("Launch Day", &["Fizz", "The First Checkpoint", "Moss"]),
     ],
 ];

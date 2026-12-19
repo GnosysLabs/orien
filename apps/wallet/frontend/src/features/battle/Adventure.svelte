@@ -18,7 +18,6 @@
   import Snowflake from '@lucide/svelte/icons/snowflake';
   import Drizzle from '@lucide/svelte/icons/cloud-rain';
   import Users from '@lucide/svelte/icons/users';
-  import Layers from '@lucide/svelte/icons/layers';
   import Sunrise from '@lucide/svelte/icons/sunrise';
   import MoonStar from '@lucide/svelte/icons/moon-star';
   import Ray from '../../components/Ray.svelte';
@@ -235,9 +234,9 @@
   <section class="guide {place}" aria-label={t('How a battle goes')}>
     <h4>{t('How a battle goes')}</h4>
     <ul>
-      <li><Users size={16}/><span>{t('Field up to three Oriens, one of them your own. The front one takes the hits first.')}</span></li>
-      <li><Layers size={16}/><span>{t('Each round, pick cards in the order they should play. You start with 3 energy and get 2 more each round.')}</span></li>
-      <li><Sunrise size={16}/><span>{t('From round 10, Dawn wears everyone down a little more each round, so every battle ends.')}</span></li>
+      <li><Users size={16}/><span>{t('Field up to three Oriens, one of them your own. The front one battles first; the others wait on the bench.')}</span></li>
+      <li><Swords size={16}/><span>{t('Each turn, pick one of four moves or swap in a bench Orien. Moves have limited uses, and a Bright move beats Wild, Wild beats Tempest, Tempest beats Bright.')}</span></li>
+      <li><Sunrise size={16}/><span>{t('From turn 12, Dawn wears everyone down a little more each turn, so every battle ends.')}</span></li>
       <li><MoonStar size={16}/><span>{t('Oriens never get hurt. Knocked out, they fall asleep until the battle is over.')}</span></li>
     </ul>
   </section>
@@ -400,7 +399,7 @@
                           {@const card = cardOf(key)}
                           {#if card}
                             <li style:--k={CLASS_COLOURS[card.class]} use:tip={tr(card.effect)} tabindex="-1">
-                              <span class="gem">{card.energy}</span><span>{tr(card.name)}</span>
+                              <span class="gem" aria-hidden="true">{card.power || '–'}</span><span>{tr(card.name)}</span>
                             </li>
                           {/if}
                         {/each}
@@ -626,7 +625,7 @@
   .cards { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 3px; width: 100%; }
   .cards li { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 7px; font-size: 12px; text-align: start;
     background: color-mix(in srgb, var(--k) 10%, transparent); border-inline-start: 2px solid var(--k); cursor: default; }
-  .gem { flex: none; width: 15px; height: 16px; display: grid; place-items: center; font-size: 10.5px; font-weight: 750; color: #14100a; background: var(--k);
+  .gem { flex: none; min-width: 26px; height: 16px; padding: 0 2px; display: grid; place-items: center; font-size: 10.5px; font-weight: 750; color: #14100a; background: var(--k);
     clip-path: polygon(50% 0, 100% 28%, 100% 72%, 50% 100%, 0 72%, 0 28%); }
   .team { padding-top: 14px; padding-bottom: 6px; }
   .slots { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
