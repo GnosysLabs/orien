@@ -239,6 +239,8 @@ export type Action =
   | { kind: 'petactive'; id: number }
   | { kind: 'worldhelp'; district: number; project: string; day: number }
   | { kind: 'petforget'; id?: number }
+  /** The owner's own edit of what their Orien remembers; empty clears it. */
+  | { kind: 'petmemory'; memory: string }
   | { kind: 'announcements'; before?: number }
   | { kind: 'announce'; body: string; pictures?: string[] }
   | { kind: 'announceedit'; id: number; body: string }
@@ -282,6 +284,7 @@ interface Results {
   petactive: { state: PetState };
   worldhelp: import('../features/orienverse/world.ts').Projects;
   petforget: PetState;
+  petmemory: PetState;
   announcements: Announcements;
   announce: { id: number };
   shout: ShoutInfo;

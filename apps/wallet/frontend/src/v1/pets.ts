@@ -37,6 +37,8 @@ export function petActions(call: (method: string, path: string, body?: object) =
         return call('POST', '/pets/orders', { kind: a.item, meals: a.meals, rays: a.rays || undefined, tz: a.tz });
       case 'petforget':
         return a.id === undefined ? call('POST', '/pets/forget', {}) : call('DELETE', '/pets/facts/' + a.id);
+      case 'petmemory':
+        return call('POST', '/pets/memory', { memory: a.memory });
       // The adventure "Back Through the Checkpoints".
       case 'adventure':
         if (!Number.isInteger(a.tz) || a.tz < -840 || a.tz > 720) throw 'invalid';

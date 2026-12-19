@@ -32,9 +32,10 @@
 //! own @ never sets another Orien or OrienBot talking.
 //!
 //! It talks through OpenRouter with DeepSeek V4.1 Flash, thinking on high, on
-//! hosts that neither keep nor train on what they're sent. It remembers up
-//! to 40 short facts about its owner, which the owner can read and delete,
-//! and reads the last 20 messages with each reply. All Oriens together stop
+//! hosts that neither keep nor train on what they're sent. What it knows
+//! about its owner is one short document it keeps rewriting as they chat
+//! (memory.rs), which the owner can read, edit and wipe, and it reads the
+//! last 30 messages with each reply. All Oriens together stop
 //! talking for the day once they have cost `DAILY_DOLLARS`, and one Orien
 //! takes at most `PER_DAY` messages a day, which normal chatting never
 //! reaches.
@@ -64,6 +65,7 @@ use crate::store::{Store, now, orn};
 
 mod figures;
 mod house;
+pub mod memory;
 pub mod nesting;
 pub(crate) mod world;
 pub use house::{EGGS, HOUSE, OrienRef};
@@ -101,9 +103,8 @@ const LONGEST_REPLY: usize = 1200;
 const TEXTS: usize = 3;
 /// What all Oriens together may cost in a UTC day, in dollars.
 pub const DAILY_DOLLARS: f64 = 5.0;
-/// Facts an Orien keeps about its owner.
-pub const FACTS: usize = 40;
-/// Get to know the owner before bringing village stories into the chat.
+/// Get to know the owner (this many things known) before bringing village
+/// stories into the chat.
 const INTRO_FACTS: usize = 4;
 /// Messages read with each reply.
 const CONTEXT: usize = 30;
@@ -541,7 +542,8 @@ impl Store {
                  at INTEGER NOT NULL
              );
              CREATE INDEX IF NOT EXISTS pet_messages_by_owner ON pet_messages(owner, id);
-             -- What it remembers about its owner.
+             -- What it remembered about its owner before memory.rs: moved
+             -- into pet_memory at start, so always empty after.
              CREATE TABLE IF NOT EXISTS pet_facts (
                  id INTEGER PRIMARY KEY,
                  owner INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
@@ -615,6 +617,7 @@ impl Store {
         if !has {
             self.db.execute("ALTER TABLE pet_orders ADD COLUMN sent INTEGER", [])?;
         }
+        self.create_memory_tables()?;
         self.create_house_tables()?;
         self.create_nesting_tables()?;
         world::create_homes(self)
@@ -702,14 +705,17 @@ impl Store {
         Ok(())
     }
 
-    fn pet_facts(&self, owner: i64) -> Result<Vec<(i64, String)>> {
-        let mut query = self.db.prepare_cached("SELECT id, fact FROM pet_facts WHERE owner = ?1 ORDER BY id")?;
-        let rows = query.query_map([owner], |r| Ok((r.get(0)?, r.get(1)?)))?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
-    }
-
     fn pet_spent_today(&self) -> Result<f64> {
         Ok(self.db.query_row("SELECT dollars FROM pet_spend WHERE day = ?1", [today()], |r| r.get(0)).optional()?.unwrap_or(0.0))
+    }
+
+    /// What a call that isn't a reply cost, such as a memory rewrite.
+    fn pet_add_cost(&self, dollars: f64) -> Result<()> {
+        self.db.execute(
+            "INSERT INTO pet_spend (day, dollars) VALUES (?1, ?2) ON CONFLICT(day) DO UPDATE SET dollars = dollars + ?2",
+            params![today(), dollars],
+        )?;
+        Ok(())
     }
 
     fn pet_add_spend(&self, dollars: f64) -> Result<()> {
@@ -751,7 +757,9 @@ impl Store {
         let Some(pet) = self.pet(owner)? else { return Ok(Value::Null) };
         let since = pet.since(at);
         let (stage, next) = stage(pet.fed_days);
-        let facts: Vec<Value> = self.pet_facts(owner)?.into_iter().map(|(id, fact)| json!({ "id": id, "fact": fact })).collect();
+        let memory = self.pet_memory(owner)?;
+        // Apps from before list facts: the document's points.
+        let facts: Vec<Value> = memory::points(&memory.text).into_iter().map(|(id, fact)| json!({ "id": id, "fact": fact })).collect();
         let last = self.pet_last(owner)?;
         let unread = last.as_ref().is_some_and(|m| m["mine"] == false && m["id"].as_i64().unwrap_or(0) > pet.read);
         let can_feed = since >= 1 && pet.meals > 0 && at as i64 - pet.fed_at >= FEED_GAP as i64;
@@ -784,6 +792,8 @@ impl Store {
             "dozing": self.pets_dozing()?,
             "hatched": pet.hatched,
             "outfit": self.outfit(owner)?,
+            "memory": memory.text,
+            "memory_at": memory.at,
             "facts": facts,
             "last": last,
             "unread": unread,
@@ -860,29 +870,6 @@ impl Store {
         Ok(rows)
     }
 
-    /// Adds what it picked up and drops what it was told to forget, by the
-    /// numbers its facts were shown with. Keeps the newest `FACTS`.
-    fn pet_learn(&self, owner: i64, shown: &[(i64, String)], remember: &[String], forget: &[usize], at: u64) -> Result<()> {
-        for &n in forget {
-            if let Some((id, _)) = n.checked_sub(1).and_then(|i| shown.get(i)) {
-                self.db.execute("DELETE FROM pet_facts WHERE id = ?1 AND owner = ?2", params![id, owner])?;
-            }
-        }
-        let mut known: HashSet<String> = self.pet_facts(owner)?.into_iter().map(|(_, f)| f.to_lowercase()).collect();
-        for fact in remember.iter().take(5) {
-            let fact: String = fact.split_whitespace().collect::<Vec<_>>().join(" ");
-            if fact.is_empty() || fact.chars().count() > 160 || !known.insert(fact.to_lowercase()) || crate::support::looks_like_phrase(&fact) {
-                continue;
-            }
-            self.db.execute("INSERT INTO pet_facts (owner, fact, at) VALUES (?1, ?2, ?3)", params![owner, fact, at as i64])?;
-        }
-        self.db.execute(
-            "DELETE FROM pet_facts WHERE owner = ?1 AND id NOT IN (SELECT id FROM pet_facts WHERE owner = ?1 ORDER BY id DESC LIMIT ?2)",
-            params![owner, FACTS as i64],
-        )?;
-        Ok(())
-    }
-
     /// Takes `owner`'s Orien away for good, for the founder to start an
     /// account over: its own account (and so its group chat messages and
     /// its name, which is free again), the chat with it and all it
@@ -900,7 +887,7 @@ impl Store {
             tx.execute("DELETE FROM accounts WHERE id = ?1", [account])?;
         }
         tx.execute("DELETE FROM pet_messages WHERE owner = ?1", [owner])?;
-        tx.execute("DELETE FROM pet_facts WHERE owner = ?1", [owner])?;
+        tx.execute("DELETE FROM pet_memory WHERE owner = ?1", [owner])?;
         let slots = house::outfit_slots();
         tx.execute(&format!("DELETE FROM shop_worn WHERE account = ?1 AND slot IN ({slots})"), [owner])?;
         // The next Orien at home comes to Messages; with nobody home, the
@@ -912,14 +899,14 @@ impl Store {
         Ok(Some(pet.name.unwrap_or_else(|| "an unnamed egg".into())))
     }
 
-    /// Forgets one fact, or everything it knows and has heard so far.
+    /// Forgets one point of its memory (`fact`, its line number, from apps
+    /// before the memory document), or everything it knows and has heard
+    /// so far.
     pub fn pet_forget(&self, owner: i64, fact: Option<i64>) -> Result<()> {
         match fact {
-            Some(id) => {
-                self.db.execute("DELETE FROM pet_facts WHERE id = ?1 AND owner = ?2", params![id, owner])?;
-            }
+            Some(line) => self.pet_memory_drop(owner, line, now())?,
             None => {
-                self.db.execute("DELETE FROM pet_facts WHERE owner = ?1", [owner])?;
+                self.pet_memory_forget(owner)?;
                 world::life::forget(self, owner, now())?;
                 self.db.execute(
                     "UPDATE pets SET context_from = COALESCE((SELECT MAX(id) FROM pet_messages WHERE owner = ?1), 0) + 1 WHERE owner = ?1",
@@ -1479,20 +1466,19 @@ fn cut(text: &str, most: usize) -> String {
 pub enum Brain {
     OpenRouter(String),
     /// Answers "You said: <the last line of their last words>", and
-    /// remembers what follows "remember " in them.
+    /// notes what follows "remember " in them.
     ForTests,
     /// The same, after a pause: to see what shows while it writes.
     SlowForTests(Duration),
     Off,
 }
 
-/// What it says back (one to three texts in a row), with what to
-/// remember and forget.
+/// What it says back (one to three texts in a row), with what it noted
+/// for its memory.
 #[derive(Debug, Default)]
 struct Thought {
     reply: Vec<String>,
-    remember: Vec<String>,
-    forget: Vec<usize>,
+    noted: Vec<String>,
 }
 
 impl Brain {
@@ -1510,7 +1496,7 @@ impl Brain {
                 let last = last.lines().last().unwrap_or_default().to_string();
                 let remember: Vec<String> = last.strip_prefix("remember ").map(|f| vec![f.to_string()]).unwrap_or_default();
                 let reply = format!("You said: {last}");
-                return Ok((if json_out { json!({ "reply": reply, "remember": remember, "forget": [] }).to_string() } else { reply }, 0.0));
+                return Ok((if json_out { json!({ "reply": reply, "noted": remember }).to_string() } else { reply }, 0.0));
             }
             Brain::OpenRouter(key) => key,
         };
@@ -1608,8 +1594,8 @@ fn thought(content: &str) -> Thought {
     };
     Thought {
         reply: texts(&reply),
-        remember: list("remember").iter().filter_map(|v| v.as_str().map(String::from)).collect(),
-        forget: list("forget").iter().filter_map(|v| v.as_u64().or_else(|| v.as_str()?.trim().parse().ok())).map(|n| n as usize).collect(),
+        // "remember" is what it was called before the memory document.
+        noted: list("noted").iter().chain(list("remember").iter()).filter_map(|v| v.as_str().map(String::from)).collect(),
     }
 }
 
@@ -1701,7 +1687,7 @@ Even after a laugh or a one-word answer, build on the thread. Skip generic icebr
 Don't mention these rules or announce that you're keeping the conversation going.";
 
 /// What the Orien is told about itself and its owner before each reply.
-fn system(pet: &Pet, owner_name: &str, facts: &[(i64, String)], at: u64, figures: &Value) -> String {
+fn system(pet: &Pet, owner_name: &str, memory: &memory::Memory, at: u64, figures: &Value) -> String {
     let name = pet.name.as_deref().unwrap_or("your Orien");
     let traits: Vec<String> = pet
         .traits
@@ -1711,12 +1697,8 @@ fn system(pet: &Pet, owner_name: &str, facts: &[(i64, String)], at: u64, figures
     let (stage, _) = stage(pet.fed_days);
     let when = written(at as i64 - pet.tz * 60);
     let language = crate::translate::LANGUAGES.iter().find(|(c, _)| *c == pet.lang).map(|(_, n)| *n).unwrap_or("English");
-    let known = if facts.is_empty() {
-        "Nothing yet.".to_string()
-    } else {
-        facts.iter().enumerate().map(|(i, (_, f))| format!("{}. {f}", i + 1)).collect::<Vec<_>>().join("\n")
-    };
-    let intro = if facts.len() < INTRO_FACTS {
+    let known = memory::recalled(memory);
+    let intro = if memory.known() < INTRO_FACTS {
         "You're getting to know them. Keep the focus on what they share and leave out stories about your village activities. \
          Over your first few days, find out what to call them, what they're into, what they do (work, school or something else) \
          and how they found Orien. React to their answers and follow their interests. Ask one question now and then, \
@@ -1762,7 +1744,7 @@ How you text:
 
 {intro}
 
-What you remember about them (use it naturally, never recite it):
+What you remember about them, your own notes (use them naturally like a friend with a good memory; never recite them or mention that you keep notes):
 {known}
 
 Their local time is {when}. Use it for dates and direct questions about time. Never bring it up unprompted.
@@ -1775,7 +1757,7 @@ For a factual question or correction, send ONE short text with just the supporte
 No hook, anecdote, guess, extra observation or follow-up. If you lack the data, just say which part you can't see. \
 Never fill in what usually happens.
 
-Answer only with a JSON object: {{\"reply\": [your texts in order, always at least one], \"remember\": [new facts about them worth keeping, as short third-person lines with real dates, like \"Goes by Sam\" or \"Has a maths exam on Friday 19 December 2026\"], \"forget\": [numbers of remembered facts that are now wrong, done, or that they asked you to forget; never just to tidy up]}}. Use [] for remember or forget when there's nothing.",
+Answer only with a JSON object: {{\"reply\": [your texts in order, always at least one], \"noted\": [what this exchange adds to your notes about them, as short third-person lines with real dates: something new about them or their life (\"Goes by Sam\"), something that changed or is done (\"Passed the maths exam on Friday 19 December 2026\"), a running joke or nickname between you, something to ask about later with its date, or \"Forget: <what>\" when they ask you to forget something. Only what's worth keeping and not already in your notes]}}. Use [] for noted when there's nothing new.",
         hatched = written(pet.hatched - pet.tz * 60),
         days = pet.fed_days,
         traits = traits.join(" and "),
@@ -1842,8 +1824,8 @@ fn compose(mut system: String, mut draft: impl FnMut(&str) -> Result<Thought>) -
 
 /// Naming and feeding open the conversation. Save outings for later replies,
 /// even when the Orien already knows its owner well.
-fn village_context(store: &Store, owner: i64, fact_count: usize, event: Option<&str>, at: u64) -> String {
-    if event.is_some() || fact_count < INTRO_FACTS {
+fn village_context(store: &Store, owner: i64, known: usize, event: Option<&str>, at: u64) -> String {
+    if event.is_some() || known < INTRO_FACTS {
         return String::new();
     }
     world::life::recall(store, owner, at).unwrap_or_default()
@@ -1852,31 +1834,39 @@ fn village_context(store: &Store, owner: i64, fact_count: usize, event: Option<&
 /// Asks `owner`'s Orien for its next texts, after `event` when the app
 /// did something (fed it, named it). Keeps what it learns and the texts.
 fn think(app: &Arc<App>, owner: i64, event: Option<&str>) -> Result<Vec<Value>> {
-    let (pet, owner_name, facts, mut turns, village) = {
+    let (pet, owner_name, memory, mut turns, village) = {
         let store = app.store();
         let pet = store.pet(owner)?.context("no Orien")?;
         if store.pets_dozing()? {
             return Ok(Vec::new());
         }
         let owner_name = store.account(owner)?.map(|a| a.name).unwrap_or_default();
-        let facts = store.pet_facts(owner)?;
+        let memory = store.pet_memory(owner)?;
         let turns = store.pet_recent(owner, pet.context_from)?;
-        let village = village_context(&store, owner, facts.len(), event, now());
-        (pet, owner_name, facts, turns, village)
+        let village = village_context(&store, owner, memory.known(), event, now());
+        (pet, owner_name, memory, turns, village)
     };
     if let Some(event) = event {
         turns.push((false, format!("(App: {event})")));
     }
     let at = now();
-    let system = system(&pet, &owner_name, &facts, at, &figures::snapshot(app)) + &village;
+    let system = system(&pet, &owner_name, &memory, at, &figures::snapshot(app)) + &village;
     let said = compose(system, |prompt| {
         let (content, cost) = app.pets_brain().ask(prompt, &turns, true, 400)?;
         app.store().pet_add_spend(cost)?;
         Ok(thought(&content))
     })?;
-    let store = app.store();
-    store.pet_learn(owner, &facts, &said.remember, &said.forget, at)?;
-    said.reply.iter().map(|text| store.pet_say(owner, false, text, "text", at)).collect()
+    let (texts, fold) = {
+        let store = app.store();
+        let fold = store.pet_note(owner, &said.noted)?;
+        let texts: Result<Vec<Value>> = said.reply.iter().map(|text| store.pet_say(owner, false, text, "text", at)).collect();
+        (texts?, fold)
+    };
+    // Folds what it noted into its memory document, after the reply.
+    if fold {
+        memory::rewrite_soon(app, owner);
+    }
+    Ok(texts)
 }
 
 /// One reply at a time for each owner.
@@ -2106,6 +2096,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/market/pets/house", post(house::add_house))
         .route("/api/market/pets/facts/{id}", delete(forget_one))
         .route("/api/market/pets/forget", post(forget_all))
+        .route("/api/market/pets/memory", post(edit_memory))
         .merge(nesting::routes())
 }
 
@@ -2420,6 +2411,19 @@ async fn forget_one(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): P
     Ok(fresh(view(&store, owner, now())?))
 }
 
+#[derive(Deserialize)]
+struct MemoryEdit {
+    memory: String,
+}
+
+/// The owner's own version of what their Orien remembers.
+async fn edit_memory(State(app): State<Arc<App>>, headers: HeaderMap, Json(edit): Json<MemoryEdit>) -> Result<Response, Failure> {
+    let owner = owner_of(&app, &headers)?;
+    let store = app.store();
+    store.pet_memory_set(owner, &edit.memory, now()).map_err(refused)?;
+    Ok(fresh(view(&store, owner, now())?))
+}
+
 async fn forget_all(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Response, Failure> {
     let owner = owner_of(&app, &headers)?;
     let store = app.store();
@@ -2639,7 +2643,7 @@ mod tests {
         let sam = hatched(&store, "sam");
         let pet = store.pet(maya).unwrap().unwrap().account.unwrap();
         store.db.execute("INSERT INTO pet_messages (owner, mine, kind, body, at) VALUES (?1, 1, 'text', 'hi', ?2)", params![maya, AT as i64]).unwrap();
-        store.db.execute("INSERT INTO pet_facts (owner, fact, at) VALUES (?1, 'likes tea', ?2)", params![maya, AT as i64]).unwrap();
+        store.pet_memory_set(maya, "- likes tea", AT).unwrap();
         store.db.execute("INSERT INTO room_messages (author, body, created) VALUES (?1, 'hello all', ?2)", params![pet, AT as i64]).unwrap();
         assert!(store.pet_room_take(pet, sam, AT).unwrap());
 
@@ -2649,7 +2653,7 @@ mod tests {
         assert!(store.account(maya).unwrap().is_some(), "maya stays");
         let left = |sql: &str| store.db.query_row(sql, [maya], |r| r.get::<_, i64>(0)).unwrap();
         assert_eq!(left("SELECT COUNT(*) FROM pet_messages WHERE owner = ?1"), 0);
-        assert_eq!(left("SELECT COUNT(*) FROM pet_facts WHERE owner = ?1"), 0);
+        assert_eq!(left("SELECT COUNT(*) FROM pet_memory WHERE owner = ?1"), 0);
         assert_eq!(store.db.query_row("SELECT COUNT(*) FROM room_messages WHERE author = ?1", [pet], |r| r.get::<_, i64>(0)).unwrap(), 0);
         assert!(store.pet(sam).unwrap().is_some(), "nobody else's");
         assert_eq!(store.pet_reset(maya).unwrap(), None, "nothing left to reset");
@@ -2712,30 +2716,35 @@ mod tests {
         assert_eq!(store.pet_notes(day2 + 5400 + 3 * DAY).unwrap(), 0);
     }
 
-    #[test]
-    fn it_remembers_forgets_and_keeps_at_most_forty_facts() {
+    #[tokio::test]
+    async fn it_keeps_one_memory_document_and_forgets_on_request() {
         let store = Store::in_memory().unwrap();
         let maya = hatched(&store, "maya");
-        let none: Vec<(i64, String)> = Vec::new();
-        store.pet_learn(maya, &none, &["Goes by Maya".into(), "goes by maya".into(), "".into()], &[], AT).unwrap();
-        assert_eq!(store.pet_facts(maya).unwrap().len(), 1, "no repeats or blanks");
-        let shown = store.pet_facts(maya).unwrap();
-        store.pet_learn(maya, &shown, &["Has an exam on Friday".into()], &[1, 9], AT).unwrap();
-        let facts: Vec<String> = store.pet_facts(maya).unwrap().into_iter().map(|(_, f)| f).collect();
-        assert_eq!(facts, vec!["Has an exam on Friday".to_string()]);
-        for n in 0..50 {
-            let shown = store.pet_facts(maya).unwrap();
-            store.pet_learn(maya, &shown, &[format!("Fact {n}")], &[], AT).unwrap();
+        let app = app_with(store, Brain::ForTests);
+        // The test brain notes what follows "remember ", then folds it in.
+        for words in ["remember Goes by May", "remember Has an exam on Friday", "hello", "remember Forget: exam"] {
+            app.store().pet_say(maya, true, words, "text", now()).unwrap();
+            let app = app.clone();
+            tokio::task::spawn_blocking(move || think(&app, maya, None)).await.unwrap().unwrap();
         }
-        let facts = store.pet_facts(maya).unwrap();
-        assert_eq!(facts.len(), FACTS);
-        assert_eq!(facts.last().unwrap().1, "Fact 49", "the newest stay");
-        let first = facts[0].0;
-        store.pet_forget(maya, Some(first)).unwrap();
-        assert_eq!(store.pet_facts(maya).unwrap().len(), FACTS - 1);
-        store.pet_say(maya, true, "hello", "text", AT).unwrap();
+        let memory = app.store().pet_memory(maya).unwrap();
+        assert_eq!((memory.text.as_str(), memory.pending.as_str()), ("- Goes by May", ""));
+        assert!(memory.at.is_some());
+        let view = app.store().pet_view(maya, now()).unwrap();
+        assert_eq!(view["memory"], "- Goes by May");
+        assert_eq!(view["facts"], json!([{ "id": 1, "fact": "Goes by May" }]), "what apps from before list");
+        // Notes not folded in yet are read with the next reply.
+        app.store().pet_note(maya, &["Has a cat".into()]).unwrap();
+        let (pet, remembered) = {
+            let store = app.store();
+            (store.pet(maya).unwrap().unwrap(), store.pet_memory(maya).unwrap())
+        };
+        let prompt = system(&pet, "maya", &remembered, AT, &Value::Null);
+        assert!(prompt.contains("- Goes by May") && prompt.contains("not in your notes yet:\n- Has a cat"), "{prompt}");
+        // Forget everything: the document, the notes and what it heard.
+        let store = app.store();
         store.pet_forget(maya, None).unwrap();
-        assert!(store.pet_facts(maya).unwrap().is_empty());
+        assert_eq!(store.pet_memory(maya).unwrap(), memory::Memory::default());
         let pet = store.pet(maya).unwrap().unwrap();
         assert!(store.pet_recent(maya, pet.context_from).unwrap().is_empty(), "nor what it heard before");
     }
@@ -2872,9 +2881,10 @@ mod tests {
 
     #[test]
     fn replies_are_read_leniently_and_tidied() {
-        let t = thought(r#"{"reply": "Morning! *stretches* How did it go?", "remember": ["Has a cat"], "forget": [2, "3"]}"#);
+        let t = thought(r#"{"reply": "Morning! *stretches* How did it go?", "noted": ["Has a cat"]}"#);
         assert_eq!(t.reply, ["Morning! How did it go?"]);
-        assert_eq!((t.remember, t.forget), (vec!["Has a cat".to_string()], vec![2, 3]));
+        assert_eq!(t.noted, ["Has a cat"]);
+        assert_eq!(thought(r#"{"reply": "Hi", "remember": ["Has a dog"], "forget": [2]}"#).noted, ["Has a dog"], "the old shape still reads");
         assert_eq!(thought("just words").reply, ["just words"]);
         // Broken JSON is never shown: it reads as no answer, so it's asked again.
         assert!(thought(r#"{"sure"#).reply.is_empty() && thought(r#"{"reply": ["Hi"#).reply.is_empty());
@@ -2909,7 +2919,7 @@ mod tests {
         }).unwrap();
         assert_eq!(calls, 2);
         assert_eq!(said.reply, ["How big is this mural?"]);
-        assert!(said.remember.is_empty());
+        assert!(said.noted.is_empty());
         assert!(!signs_off("That was a good night for debugging. Does anyone on this team sleep?"));
         assert!(!signs_off("Does it let you get back into the app?"));
         assert!(signs_off("I won't keep you, get back to the code."));
@@ -2923,8 +2933,8 @@ mod tests {
         let maya = hatched(&store, "maya");
         let pet = store.pet(maya).unwrap().unwrap();
         let figures = json!({"network": {"current_epoch": 732}});
-        let prompt = system(&pet, "maya", &[(1, "Goes by May".into())], AT, &figures);
-        assert!(prompt.contains("maya_pet") && prompt.contains("1. Goes by May") && prompt.contains("Tuesday 15 December 2026, 10:00"));
+        let prompt = system(&pet, "maya", &memory::Memory { text: "- Goes by May".into(), ..Default::default() }, AT, &figures);
+        assert!(prompt.contains("maya_pet") && prompt.contains("- Goes by May") && prompt.contains("Tuesday 15 December 2026, 10:00"));
         assert!(prompt.contains(&pet.traits[0]) && prompt.contains(&pet.likes[1]));
         assert!(prompt.contains("what to call them") && prompt.contains(CONVERSATION));
         assert!(prompt.contains("checkpoint by checkpoint") && prompt.contains("No spoilers"));
@@ -2984,7 +2994,7 @@ mod tests {
     fn the_test_brain_answers_and_remembers() {
         let (content, _) = Brain::ForTests.ask("", &[(false, "remember Likes jazz".into())], true, 100).unwrap();
         let t = thought(&content);
-        assert_eq!((t.reply, t.remember), (vec!["You said: remember Likes jazz".to_string()], vec!["Likes jazz".to_string()]));
+        assert_eq!((t.reply, t.noted), (vec!["You said: remember Likes jazz".to_string()], vec!["Likes jazz".to_string()]));
     }
 
     /// Waits up to five seconds for the Orien's answer to group chat
@@ -3263,7 +3273,7 @@ mod live {
             let room = room_system(&pet, "sam", source);
             let line = format!("The message to answer, from alex:\nalex: {question}");
             let (answer, _) = brain.ask(&room, &[(false, line)], false, 160).unwrap();
-            let dm = system(&pet, "sam", &[], now(), source);
+            let dm = system(&pet, "sam", &memory::Memory::default(), now(), source);
             let (answer_dm, _) = brain.ask(&dm, &[(false, question.into())], true, 400).unwrap();
             println!("{question}\nRoom: {answer}\nPrivate: {:?}", thought(&answer_dm).reply);
         }
@@ -3291,7 +3301,7 @@ mod live {
                 hatched: 0, meals: 2, fed_days: 3, fed_day: 0, fed_at: 0, tz: 300, lang: "en".into(), noted_day: 0, read: 0, context_from: 0,
             };
             pet.fed_day = local_day(now(), pet.tz);
-            let mut facts: Vec<(i64, String)> = Vec::new();
+            let mut memory = memory::Memory::default();
             let hello = first_hello("sam", first_pick().unwrap());
             let mut turns: Vec<(bool, String)> = vec![(false, format!("(App: {hello})"))];
             println!("\n=== {traits:?} {likes:?}");
@@ -3300,12 +3310,12 @@ mod live {
                     println!("  them: {line}");
                     turns.push((false, line.to_string()));
                 }
-                let (content, cost) = brain.ask(&system(&pet, "sam", &facts, now(), &Value::Null), &turns, true, 400).unwrap();
+                let (content, cost) = brain.ask(&system(&pet, "sam", &memory, now(), &Value::Null), &turns, true, 400).unwrap();
                 let t = thought(&content);
-                println!("  Momo: {}   [{:.5}$ remember {:?} forget {:?}]", t.reply.join(" / "), cost, t.remember, t.forget);
+                println!("  Momo: {}   [{:.5}$ noted {:?}]", t.reply.join(" / "), cost, t.noted);
                 assert!(!t.reply.is_empty() && !t.reply.iter().any(|r| r.contains('*')), "{content}");
-                for f in t.remember {
-                    facts.push((facts.len() as i64 + 1, f));
+                for note in t.noted {
+                    memory.pending.push_str(&format!("{note}\n"));
                 }
                 turns.extend(t.reply.into_iter().map(|r| (true, r)));
             }

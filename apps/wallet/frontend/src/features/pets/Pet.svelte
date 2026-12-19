@@ -7,7 +7,6 @@
   import Back from '@lucide/svelte/icons/chevron-left';
   import Info from '@lucide/svelte/icons/panel-right';
   import Up from '@lucide/svelte/icons/arrow-up';
-  import X from '@lucide/svelte/icons/x';
   import Shirt from '@lucide/svelte/icons/shirt';
   import { display } from '../../preferences.svelte.ts';
   import type { Label } from '../../labels.ts';
@@ -25,11 +24,14 @@
   import { feed as feedState } from '../community/feed.svelte.ts';
   import { byId } from '../looks/looks.ts';
   import { OUTFIT_SLOTS, type Outfit } from './outfits.ts';
+  import { ago } from '../exchange/clock.ts';
+  import { remembered } from './memory.ts';
 
   let { act, narrow, back, changed, closed = false }: {
     act: Act; narrow: boolean; back: () => void; changed: (readThrough?: number) => void; closed?: boolean;
   } = $props();
-  const { t, tr, format, settings, lookName } = display();
+  const shown = display();
+  const { t, tr, format, settings, lookName } = shown;
   const lang = () => settings.language;
   const list = $derived(new Intl.ListFormat(settings.language, { type: 'unit' }));
   // Outfits are bought through the Rays shop, which Messages reaches when Community is in this build.
@@ -49,6 +51,8 @@
   let eating = $state(false);
   let paying = $state<{ item: 'adopt' | 'food'; meals: number }>();
   let forgetting = $state(false);
+  /** Their own edit of what it remembers, while they write it. */
+  let rewriting = $state<string>();
   let showing = $state(false);
   let dressing = $state(false);
   let width = $state(900);
@@ -80,7 +84,7 @@
       // An egg paid for while this was open hatches in front of you.
       if (next.pet && before && (!before.pet || (!next.pet.name && next.pet.seed !== before.pet.seed))) void hatch();
       // Another of their Oriens came to Messages: its own chat, from the start.
-      if (before?.pet && next.pet && next.pet.seed !== before.pet.seed) { messages = []; more = false; }
+      if (before?.pet && next.pet && next.pet.seed !== before.pet.seed) { messages = []; more = false; rewriting = undefined; }
       if (next.pet?.name && (next.pet.last?.id ?? 0) > (messages.at(-1)?.id ?? 0)) await history();
       if (open && !disposed) changed(next.pet?.last?.id);
     } catch (error) {
@@ -221,6 +225,7 @@
       view = answer.state;
       messages = [];
       more = false;
+      rewriting = undefined;
       if (answer.state.pet?.name) await history();
       changed(answer.state.pet?.last?.id);
     } catch (error) { fail(error); }
@@ -237,10 +242,26 @@
     finally { busy = false; }
   }
 
-  async function forget(id?: number) {
+  async function forget() {
     if (busy) return;
     busy = true;
-    try { view = await act({ kind: 'petforget', id }); forgetting = false; }
+    try { view = await act({ kind: 'petforget' }); forgetting = false; rewriting = undefined; }
+    catch (error) { fail(error); }
+    finally { busy = false; }
+  }
+
+  // What it remembers is one document it keeps rewriting as you chat; the
+  // owner can fix or remove anything in it. The Market keeps 6000 characters.
+  const memory = $derived(remembered(pet?.memory ?? ''));
+  const written = $derived(rewriting === undefined ? 0 : Array.from(rewriting.trim()).length);
+  function rewrite() { rewriting = pet?.memory ?? ''; forgetting = false; }
+  async function keep() {
+    if (busy || rewriting === undefined || written > 6000) return;
+    const text = rewriting.replace(/\r\n?/g, '\n').trim();
+    if (text === (pet?.memory ?? '').trim()) { rewriting = undefined; return; }
+    busy = true;
+    issue = '';
+    try { view = await act({ kind: 'petmemory', memory: text }); rewriting = undefined; }
     catch (error) { fail(error); }
     finally { busy = false; }
   }
@@ -348,14 +369,22 @@
       </div>
     </div>
     <div class="memory">
-      <h3>{format('What {0} remembers', p.name ?? '')}<small>{p.facts.length}</small></h3>
-      {#if p.facts.length}
-        <ul>
-          {#each p.facts as fact (fact.id)}
-            <li><span dir="auto">{fact.fact}</span>
-              <button class="icon" disabled={busy} aria-label={t('Forget this')} title={t('Forget this')} onclick={() => forget(fact.id)}><X size={13}/></button></li>
-          {/each}
-        </ul>
+      <h3>{format('What {0} remembers', p.name ?? '')}
+        {#if memory.length && rewriting === undefined}<button class="action tiny" disabled={busy} onclick={rewrite}>{t('Edit')}</button>{/if}</h3>
+      {#if rewriting !== undefined}
+        <textarea class="rewrite" bind:value={rewriting} dir="auto" rows={Math.max(6, rewriting.split('\n').length + 1)} spellcheck="true"
+          aria-label={format('What {0} remembers', p.name ?? '')}></textarea>
+        <p class="hint">{t('It keeps this up to date as you chat. Fix or remove anything here.')}{#if written > 5500}
+          <span class:over={written > 6000}>{written}/6000</span>{/if}</p>
+        <p class="confirm">
+          <button class="action primary" disabled={busy || written > 6000} onclick={keep}>{t('Save')}</button>
+          <button class="action" disabled={busy} onclick={() => rewriting = undefined}>{t('Cancel')}</button></p>
+      {:else if memory.length}
+        {#each memory as part, i (i)}
+          {#if part.head}<h4 dir="auto">{part.head}</h4>{/if}
+          {#if part.lines.length}<ul class:open={!part.head}>{#each part.lines as line}<li dir="auto">{line}</li>{/each}</ul>{/if}
+        {/each}
+        {#if p.memory_at}<p class="when">{format('Updated {0}', ago(p.memory_at, shown))}</p>{/if}
         {#if forgetting}
           <p class="confirm">{format('{0} forgets everything about you and your chats so far. This can’t be undone.', p.name ?? '')}
             <button class="action danger" disabled={busy} onclick={() => forget()}>{t('Forget everything')}</button>
@@ -603,12 +632,25 @@
   .house .grow { flex: 1; min-width: 0; display: grid; }
   .house .grow b { font-weight: 560; overflow-wrap: anywhere; }
   .house .grow small { font-size: 11.5px; }
-  .memory li { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px 8px var(--gutter); border-bottom: 1px solid var(--divider);
-    font-size: 12.5px; line-height: 1.45; color: var(--ink); }
-  .memory li span { flex: 1; min-width: 0; padding-top: 2px; }
-  .memory li .icon { width: 24px; height: 24px; color: var(--dim); }
-  .memory li .icon:hover { color: var(--ink); }
+  /* What it remembers: its own headings as small labels, each point a
+     hairline row edge to edge, the text keeping the column's padding. */
+  .memory h3 { align-items: center; min-height: 24px; box-sizing: content-box; }
+  .memory h3 .action { margin: -4px 0; }
+  .memory h4 { margin: 0; padding: 12px var(--gutter) 6px; font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--dim);
+    overflow-wrap: anywhere; }
+  .memory h3 + h4 { padding-top: 2px; }
+  .memory li { padding: 8px var(--gutter); border-bottom: 1px solid var(--divider); font-size: 12.5px; line-height: 1.45; color: var(--ink);
+    overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+  .memory ul + ul.open { border-top: 0; }
+  .when { margin: 0; padding: 8px var(--gutter) 0; font-size: 11.5px; color: var(--dim); }
   .memory > .action { margin: 12px var(--gutter) 0; }
+  /* Editing: the same column, a plain field between two hairlines. */
+  .memory .rewrite { display: block; box-sizing: border-box; width: 100%; max-height: none; min-height: 140px; padding: 10px var(--gutter);
+    border-top: 1px solid var(--divider); border-bottom: 1px solid var(--divider); font-size: 12.5px; line-height: 1.5; }
+  .memory .rewrite:focus { border-bottom-color: var(--accent); }
+  .hint { margin: 0; padding: 8px var(--gutter) 0; font-size: 11.5px; line-height: 1.45; color: var(--dim); }
+  .hint span { margin-left: 6px; white-space: nowrap; }
+  .hint .over { color: var(--ink); font-weight: 600; }
   .none, .confirm, .fine { padding: 0 var(--gutter); font-size: 12px; color: var(--dim); line-height: 1.5; }
   .none { padding-top: 10px; border-top: 1px solid var(--divider); }
   .confirm { padding-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--quiet); }

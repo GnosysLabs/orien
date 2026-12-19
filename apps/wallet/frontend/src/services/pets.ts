@@ -14,7 +14,15 @@ export type Pet = PetSummary & {
   account: number | null; traits: string[]; likes: string[]; next: { stage: Stage; days: number } | null;
   battle_level?: number; battle_xp?: number; level_xp?: number; next_xp?: number | null;
   fed_days: number; meals: number; fed_today: boolean; can_feed: boolean; full: boolean; chat: boolean; dozing: boolean;
-  hatched: number; facts: { id: number; fact: string }[]; said: number; limit: number;
+  hatched: number; said: number; limit: number;
+  /** What it remembers about you: one document it keeps rewriting as you
+   *  chat, "" while it knows nothing yet. Lines starting "- " are points;
+   *  other lines are short section headings; blank lines part sections. */
+  memory: string;
+  /** When it last rewrote it, in unix seconds. */
+  memory_at: number | null;
+  /** The old list of facts, still sent for apps from before; unused here. */
+  facts?: { id: number; fact: string }[];
 };
 /** The Market still sends ORN prices, its wallet, verified wallets and a
  *  waiting ORN order for older apps; an Orien takes Rays only, so this app

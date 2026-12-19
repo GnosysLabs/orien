@@ -646,6 +646,7 @@ export const labels = [
   'Personality', 'Into', 'Buy food', 'What {0} remembers', 'Forget this',
   '{0} forgets everything about you and your chats so far. This can’t be undone.', 'Forget everything',
   'Nothing yet. Tell it about yourself and it remembers.',
+  'Updated {0}', 'It keeps this up to date as you chat. Fix or remove anything here.',
   'Oriens are AI. Chats stay between you and your Orien, and only what it remembers is kept. It never shares them in the group chat.',
   'Adopt an Orien', 'Your own AI friend', 'About your Orien',
   'A little friend that lives in your Messages. It hatches with its own look and personality, gets to know you, and remembers what you tell it.',
