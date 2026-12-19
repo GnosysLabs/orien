@@ -73,12 +73,29 @@
     return composer?.escape() ?? false;
   }
 
-  // Follows the newest post until the reader scrolls up, also while pictures load.
+  // Follows the newest post until the reader scrolls up, also while pictures,
+  // videos and translations load.
   let stuck = true;
+  // Where bottom() last left the reader. Only scrolling above it lets go: a
+  // post that grows (a picture, a translation) before our own scroll event
+  // arrives must not count as the reader scrolling up.
+  let pinnedTop = 0;
+  // The log height the ResizeObserver last saw. A scroll event after a resize
+  // (the composer growing, the window changing) isn't the reader scrolling.
+  let seenHeight = 0;
   const pinned = () => stuck;
-  function bottom() { stuck = true; if (log) log.scrollTop = log.scrollHeight; }
+  function bottom() {
+    stuck = true;
+    if (!log) return;
+    log.scrollTop = log.scrollHeight;
+    pinnedTop = log.scrollTop;
+  }
   function follow(box: HTMLDivElement) {
-    const observer = new ResizeObserver(() => { if (stuck) box.scrollTop = box.scrollHeight; });
+    const observer = new ResizeObserver(() => {
+      if (!box.clientHeight) return;
+      seenHeight = box.clientHeight;
+      if (stuck) bottom();
+    });
     observer.observe(box);
     if (box.firstElementChild) observer.observe(box.firstElementChild);
     return { destroy: () => observer.disconnect() };
@@ -133,14 +150,18 @@
       posts = [...earlier, ...posts];
       more = earlier.length > 0 && page.more;
       await tick();
-      if (log) log.scrollTop = log.scrollHeight - fromBottom;
+      if (stuck) bottom();
+      else if (log) log.scrollTop = log.scrollHeight - fromBottom;
     } catch { olderFailed = true; }
     finally { loadingOlder = false; }
   }
 
   function scrolled() {
-    if (log) stuck = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
-    if (log && log.scrollTop < Math.max(300, log.clientHeight) && !olderFailed) void older();
+    if (!log || !log.clientHeight) return;
+    if (stuck && log.clientHeight !== seenHeight) { seenHeight = log.clientHeight; bottom(); return; }
+    if (stuck && log.scrollTop >= pinnedTop - 1) bottom();
+    else stuck = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    if (log.scrollTop < Math.max(300, log.clientHeight) && !olderFailed) void older();
   }
 
   async function send() {
