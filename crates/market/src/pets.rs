@@ -669,15 +669,17 @@ impl Store {
             .db
             .query_row("SELECT owner, seed, fed_days FROM pets WHERE account = ?1", [account], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
             .optional()?;
+        // The one in Messages wears its owner's outfit slots; one at home
+        // keeps its own under its account (see house.rs).
         let found = match found {
-            Some(found) => Some(found),
-            None => self.pet_home_of_account(account)?,
+            Some((owner, seed, days)) => Some((owner, seed, days, owner)),
+            None => self.pet_home_of_account(account)?.map(|(owner, seed, days)| (owner, seed, days, account)),
         };
         Ok(match found {
-            Some((owner, seed, days)) => {
+            Some((owner, seed, days, wearer)) => {
                 let owner_name: Option<String> =
                     self.db.query_row("SELECT name FROM accounts WHERE id = ?1", [owner], |r| r.get(0)).optional()?;
-                Some(json!({ "seed": seed, "stage": stage(days).0, "owner": owner_name, "outfit": self.outfit(owner)? }))
+                Some(json!({ "seed": seed, "stage": stage(days).0, "owner": owner_name, "outfit": self.outfit(wearer)? }))
             }
             None => None,
         })
@@ -861,7 +863,8 @@ impl Store {
     /// Takes `owner`'s Orien away for good, for the founder to start an
     /// account over: its own account (and so its group chat messages and
     /// its name, which is free again), the chat with it and all it
-    /// remembers. What was paid stays on record. Returns the name it had.
+    /// remembers, and what it had on (the pieces stay bought). What was
+    /// paid stays on record. Returns the name it had.
     pub fn pet_reset(&self, owner: i64) -> Result<Option<String>> {
         let Some(pet) = self.pet(owner)? else { return Ok(None) };
         let tx = self.db.unchecked_transaction()?;
@@ -871,6 +874,8 @@ impl Store {
         }
         tx.execute("DELETE FROM pet_messages WHERE owner = ?1", [owner])?;
         tx.execute("DELETE FROM pet_facts WHERE owner = ?1", [owner])?;
+        let slots = house::outfit_slots();
+        tx.execute(&format!("DELETE FROM shop_worn WHERE account = ?1 AND slot IN ({slots})"), [owner])?;
         // The next Orien at home comes to Messages; with nobody home, the
         // house is given up.
         if !self.pet_promote(owner)? {

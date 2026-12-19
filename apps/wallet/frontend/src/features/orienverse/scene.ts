@@ -151,7 +151,7 @@ export function scene(
       mates.set(
         resident.plot,
         list.map((m) =>
-          prepare({ plot: resident.plot, name: m.name, seed: m.seed, stage: m.stage }, () => {
+          prepare({ plot: resident.plot, name: m.name, seed: m.seed, stage: m.stage, outfit: m.outfit }, () => {
             dirty = true;
           }),
         ),

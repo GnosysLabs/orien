@@ -289,7 +289,7 @@
         <ul>
           {#each view.home as mate (mate.id)}
             <li>
-              <span class="mate"><Orien seed={mate.seed} stage={mate.stage} mood={mate.mood} size={34} portrait label={mate.name ?? undefined}/></span>
+              <span class="mate"><Orien seed={mate.seed} stage={mate.stage} mood={mate.mood} outfit={mate.outfit} size={34} portrait label={mate.name ?? undefined}/></span>
               <span class="grow"><b>{mate.name ?? 'Orien'}</b><small>{levelName(mate.stage)} · {mate.fed_today ? t('Fed today') : t('Hungry')}</small></span>
               <span class="acts">
                 <button class="action tiny" disabled={busy || !p.name} onclick={() => swap(mate.id)}>{t('Bring to Messages')}</button>
