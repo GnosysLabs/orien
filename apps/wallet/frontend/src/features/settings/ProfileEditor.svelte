@@ -219,8 +219,9 @@
   .cam { position: absolute; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #000a; color: #fff; }
   .banner .cam { top: 10px; right: 10px; }
   .face { position: relative; border-radius: 50%; padding: 0; border: 3px solid var(--background); background: var(--background); }
-  .face :global(span) { border-radius: 50%; overflow: hidden; }
-  .face .cam { right: -4px; bottom: -2px; width: 26px; height: 26px; }
+  .face:has(> :global(.look-frame)) { border-color: transparent; background: transparent; }
+  .face :global(.face) { border-radius: 50%; overflow: hidden; }
+  .face .cam { right: -4px; bottom: -2px; width: 26px; height: 26px; z-index: 3; }
   .remove { justify-self: end; color: var(--dim); font-size: 12px; }
   .remove:hover { color: var(--ink); }
   form { display: flex; flex-direction: column; gap: 16px; }

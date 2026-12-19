@@ -5134,6 +5134,7 @@
   body.phone .tx .face { width: 36px; height: 36px; }
   .chosen-recipient { align-items: center; }
   .chosen-recipient .face { width: 22px; height: 22px; font-size: 10.5px; }
+  .chosen-recipient .look-frame { margin: 0 5px 0 4px; }
   .ct-hero { display: flex; flex-direction: column; align-items: center; margin: 4px 0 26px; }
   .ct-hero .ct-face { width: 84px; height: 84px; font-size: 32px; font-family: "Jost", sans-serif; font-weight: 700; }
   .ct-hero .ct-face:not(:has(img)) { background: var(--pearl); background-size: 300% 100%; animation: drift 24s linear infinite; color: var(--pearl-ink);
@@ -5480,7 +5481,7 @@
   #network-results .sub { overflow-wrap: anywhere; white-space: normal; }
   #network-results .title { white-space: normal; overflow-wrap: anywhere; }
   /* The recipient, once chosen: their name, or the address's two ends. */
-  .chosen-recipient { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; overflow: hidden; white-space: nowrap; }
+  .chosen-recipient { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; overflow: visible; white-space: nowrap; }
   .chosen-recipient .who { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
   .chosen-recipient .addr { font: 12.5px ui-monospace, "SF Mono", monospace; color: var(--faint); }
   .chosen-recipient .addr.solo { color: var(--ink); }
@@ -13798,7 +13799,7 @@
     $("sol-send-to").hidden = validShape;
     $("sol-to-chosen").hidden = !validShape;
     if (validShape && !profiles.has(to.toLowerCase())) loadProfiles([to]).then((found) => found && devnetSend === state && paintDevnetSend(state));
-    const pic = who && profileOf(to)?.picture ? face(to, who) : "";
+    const pic = who && profileOf(to)?.picture ? face(to, who, 22) : "";
     $("sol-to-chosen").innerHTML = !validShape ? "" : who
       ? `${pic}<span class="who">${walletLabel(who, "SOL")}</span><span class="addr">${phone ? "…" + to.slice(-4) : short(to)}</span>`
       : `<span class="addr solo">${short(to)}</span>`;
@@ -14284,7 +14285,7 @@
     $("to").hidden = chosen;
     $("to-chosen").hidden = !chosen;
     if (chosen && !profiles.has(lower)) loadProfiles([lower]).then((found) => found && validate());
-    const pic = chosen && (official(lower) || (profileOf(lower) && profileOf(lower).picture)) ? face(lower, who) : "";
+    const pic = chosen && (official(lower) || (profileOf(lower) && profileOf(lower).picture)) ? face(lower, who, 22) : "";
     $("to-chosen").innerHTML = !chosen ? "" : who
       // iPhones: with a name shown, only the address's last four, so the
       // name has the room.
