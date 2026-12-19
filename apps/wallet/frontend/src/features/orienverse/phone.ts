@@ -8,4 +8,6 @@ export interface PhoneVillage {
   check: (to: 'chat' | 'community') => Promise<{ id: number; verified: boolean; banned?: boolean } | null>;
   upload: (png: string) => Promise<string>;
   post: (to: 'chat' | 'community', body: string, name: string) => Promise<boolean>;
+  /** Nesting, the Arena and an extra house: their own Market requests, under the shell's session guard. */
+  market?: (method: 'GET' | 'POST', path: string, body?: unknown) => Promise<any>;
 }

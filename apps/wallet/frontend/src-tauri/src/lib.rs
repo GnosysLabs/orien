@@ -283,7 +283,7 @@ async fn market_call(
 ) -> std::result::Result<serde_json::Value, String> {
     let nest_req = |rest: &str| {
         let Some((id, tail)) = rest.split_once('/') else { return false };
-        !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()) && matches!(tail, "accept" | "decline")
+        !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()) && matches!(tail, "accept" | "decline" | "cancel")
     };
     let egg_hatch = |rest: &str| {
         let Some((id, tail)) = rest.split_once('/') else { return false };
@@ -294,7 +294,7 @@ async fn market_call(
         "POST" => {
             matches!(
                 path.as_str(),
-                "/pets/house" | "/pets/nest" | "/pets/nest/request" | "/pets/nest/setting" | "/battle/arena/defence" | "/battle/arena/fight"
+                "/pets/house" | "/pets/nest" | "/pets/nest/partner" | "/pets/nest/request" | "/pets/nest/setting" | "/battle/arena/defence" | "/battle/arena/fight"
             ) || path.strip_prefix("/pets/nest/requests/").is_some_and(nest_req)
                 || path.strip_prefix("/pets/eggs/").is_some_and(egg_hatch)
         }

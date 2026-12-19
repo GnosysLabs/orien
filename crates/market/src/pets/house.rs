@@ -32,6 +32,9 @@ pub const EXTRA_HOUSE_RAYS: i64 = 300;
 /// Rays for someone's first, second and third egg.
 pub const EGGS: [i64; HOUSE as usize] = [ADOPT_RAYS, 50, 100];
 
+/// What adopting is refused with while nested eggs wait on the last spots.
+pub const EGG_WAITS: &str = "Your last house spot is kept for a waiting egg. Buy an extra house to adopt another Orien.";
+
 /// The columns that belong to an Orien itself and move with it.
 const OWN: &str = "account, seed, traits, likes, hatched, fed_days, fed_day, fed_at, noted_day, read, context_from";
 
@@ -174,15 +177,29 @@ impl Store {
         Ok(next)
     }
 
-    /// The Rays `owner`'s next egg costs, or None when the house is full.
+    /// The Rays `owner`'s next egg costs, or None when the house is full
+    /// or its last spots are kept for nested eggs waiting to hatch.
     pub fn egg_price(&self, owner: i64) -> Result<Option<i64>> {
+        if self.egg_waits(owner)? {
+            return Ok(None);
+        }
         let had = self.oriens(owner)?.len();
         Ok(EGGS.get(had).copied())
     }
 
-    /// Checks that a new egg can come to Messages: room in the house, and
-    /// a name on the Orien there now, so it can move home.
+    /// Whether nested eggs waiting to hatch hold every spot `owner` has
+    /// left, so adopting would leave one of them nowhere to hatch. Never
+    /// for someone with no Orien: a first one is what lets an egg hatch.
+    pub fn egg_waits(&self, owner: i64) -> Result<bool> {
+        let had = self.oriens(owner)?.len();
+        Ok(had > 0 && had < EGGS.len() && self.nest_free_spots(owner)? == 0)
+    }
+
+    /// Checks that a new egg can come to Messages: room in the house, none
+    /// of it kept for a nested egg, and a name on the Orien there now, so
+    /// it can move home.
     pub(super) fn egg_allowed(&self, owner: i64) -> Result<i64> {
+        ensure!(!self.egg_waits(owner)?, EGG_WAITS);
         let price = self.egg_price(owner)?.context("Your house is full. Three Oriens live in a house.")?;
         if let Some(pet) = self.pet(owner)? {
             ensure!(pet.account.is_some(), "Name your Orien first, so it can move into your house.");

@@ -11,12 +11,17 @@
   import Info from '@lucide/svelte/icons/info';
   import Users from '@lucide/svelte/icons/users';
   import Orien from '../pets/Orien.svelte';
-  import type { Evo, Stage } from '../pets/orien.ts';
+  import { level, type Evo, type Stage } from '../pets/orien.ts';
   import type { Outfit } from '../pets/outfits.ts';
   import { zone, type PetState } from '../../services/pets.ts';
   import { display } from '../../preferences.svelte.ts';
   import type { Act } from '../../services/messages.ts';
   import Ray from '../../components/Ray.svelte';
+  import { marketMessage } from './copy.ts';
+  import TwinAsk from './TwinAsk.svelte';
+  import { market } from '../orienverse/market.ts';
+  import { haptic } from '../../platform.ts';
+  import type { Label } from '../../labels.ts';
 
   type Egg = { id: number; seed: number; parent_a: number; parent_b: number; created: number; hatch_at: number; ready: boolean;
     parent_a_name?: string | null; parent_b_name?: string | null };
@@ -28,6 +33,8 @@
   type ParentFacts = {
     id: number; nests_done: number; nests_left: number; cost: number | null; rest_until: number;
     fed_days: number; fed_today: boolean; ready: boolean; why: string | null;
+    /** Its parts that came out Starborn, when the server says: shape, eyes, mouth, ears, mark, tail. */
+    starborn?: string[];
   };
   type NestInfo = {
     eggs: Egg[];
@@ -51,7 +58,7 @@
   const NEST_COSTS = [30, 45, 70, 100, 150];
   const MIN_FED_DAYS = 7;
   const MAX_NESTS = 5;
-  const PRIVACY: { key: NestInfo['setting']; label: string }[] = [
+  const PRIVACY: { key: NestInfo['setting']; label: Label }[] = [
     { key: 'anyone', label: 'Anyone' },
     { key: 'following', label: 'People I follow' },
     { key: 'nobody', label: 'Nobody' },
@@ -64,7 +71,13 @@
     touch?: boolean;
   } = $props();
 
-  const { settings } = display();
+  const { settings, t, tr, format, join } = display();
+  /** Orien Network's own words about nesting, in the person's language. */
+  const said = (text: string) => marketMessage(text, t, format);
+  const fault = (e: unknown) => said(String((e as { message?: string } | null)?.message ?? e));
+  const raysText = (n: number) => n === 1 ? t('1 Ray') : format('{0} Rays', n);
+  /** The sentence about Starborn, around the word itself, which stands out. */
+  const rare = $derived(t('Every part also has a 1 in 100 chance of turning out {0}, the rarest kind.').split('{0}'));
   let info = $state<NestInfo | null>(null);
   let petView = $state<PetState | null>(null);
   let a = $state<number>(0);
@@ -103,16 +116,16 @@
   const parentA = $derived(oriens.find(o => o.id === a) ?? null);
   const parentB = $derived(oriens.find(o => o.id === b) ?? null);
   const facts = $derived(new Map((info?.parents ?? []).map(p => [p.id, p])));
-  const nameOf = (o: SimpleOrien | null | undefined) => o?.name ?? 'Orien';
+  const nameOf = (o: SimpleOrien | null | undefined) => o?.name ?? t('Orien');
 
   /** Whether an Orien can nest now, and the one plain reason when it can't. The Market's word wins;
    *  without it, the two rules this page can see for itself. */
   function standing(o: SimpleOrien): { ready: boolean; why: string | null; cost: number | null; nest: number | null } {
     const f = facts.get(o.id);
-    if (f) return { ready: f.ready, why: f.why, cost: f.cost, nest: f.nests_done < MAX_NESTS ? f.nests_done + 1 : null };
+    if (f) return { ready: f.ready, why: f.why && said(f.why), cost: f.cost, nest: f.nests_done < MAX_NESTS ? f.nests_done + 1 : null };
     const days = o.fed_days ?? MIN_FED_DAYS;
-    if (days < MIN_FED_DAYS) return { ready: false, why: `Needs ${MIN_FED_DAYS} fed days (${days} so far)`, cost: null, nest: null };
-    if (o.fed_today === false) return { ready: false, why: 'Feed it today first', cost: null, nest: null };
+    if (days < MIN_FED_DAYS) return { ready: false, why: format('Needs {0} fed days ({1} so far)', MIN_FED_DAYS, days), cost: null, nest: null };
+    if (o.fed_today === false) return { ready: false, why: t('Feed it today first'), cost: null, nest: null };
     return { ready: true, why: null, cost: null, nest: null };
   }
 
@@ -127,18 +140,24 @@
     : null);
   /** Why Start is off, in the order someone would fix it. Empty when it can go. */
   const blocked = $derived.by(() => {
-    if (!a || !b) return a ? 'Pick a second parent above.' : 'Pick two parents above.';
-    if (freeSpots === 0) return 'No free spot in your houses. Get another house first (Your Houses, in the village).';
-    if (!free && info?.pay_blocked) return `You can’t pay with Rays yet: ${info.pay_blocked}.`;
-    if (total != null && rays != null && rays < total) return `You need ${total} Rays and have ${rays}.`;
+    if (oriens.length < 2) return t('You need two Oriens to nest');
+    if (!a || !b) return a ? t('Pick a second parent above.') : t('Pick two parents above.');
+    if (freeSpots === 0) return t('No free spot in your houses. Get another house first (Your Houses, in the village).');
+    if (!free && info?.pay_blocked) return format('You can’t pay with Rays yet: {0}.', tr(info.pay_blocked));
+    if (total != null && rays != null && rays < total) return format('You need {0} Rays and have {1}.', total, rays);
     return '';
   });
 
+  // The app's door to Orien Network; in the phone app, the one its village goes through.
+  const door = market();
   async function invokeMarket(method: 'GET' | 'POST', path: string, body?: unknown) {
     const invoke = (window as any).__TAURI__?.core?.invoke;
-    if (!invoke) throw new Error('Nesting requires the Orien Wallet app.');
-    return await invoke('market_call', { method, path, body: body ?? null });
+    if (!invoke) throw new Error(t('Nesting requires the Orien Wallet app.'));
+    return await door(method, path, body);
   }
+  /** The phone's back gesture, and Escape: a step open inside the page closes first. False when there is none. */
+  export function back() { return (twin as { back?: () => boolean } | undefined)?.back?.() ?? false; }
+  let twin = $state<TwinAsk>();
 
   async function load() {
     try {
@@ -154,20 +173,29 @@
       if (!a && b) { a = b; b = 0; }
       loaded = true;
     } catch (e: any) {
-      say('page', false, String(e?.message ?? e));
+      say('page', false, fault(e));
     }
   }
 
   onMount(() => {
     void load();
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      if (!back()) close();
+    };
     addEventListener('keydown', key);
     // The countdowns on waiting eggs.
     const tick = setInterval(() => clock = Math.floor(Date.now() / 1000), 30_000);
-    return () => { removeEventListener('keydown', key); clearInterval(tick); };
+    // Back from the background (a phone most of all): the clock jumps, and an egg may be ready.
+    const wake = () => { if (document.hidden) return; clock = Math.floor(Date.now() / 1000); if (!busy) void load(); };
+    document.addEventListener('visibilitychange', wake);
+    return () => { removeEventListener('keydown', key); clearInterval(tick); document.removeEventListener('visibilitychange', wake); };
   });
 
   function say(where: Spot, good: boolean, text: string) { spot = where; ok = good; notice = text; }
+  /** What a tap answered may land off screen (on a phone, Start is docked at the foot): bring it into view. */
+  const reveal = (node: HTMLElement) => { node.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
 
   /** Tap an Orien to put it in the pair; tap it again to take it out. A third tap swaps the second parent. */
   function pick(o: SimpleOrien) {
@@ -176,6 +204,7 @@
     else if (b === o.id) b = 0;
     else if (!a) a = o.id;
     else b = o.id;
+    haptic('select');
     if (spot === 'start') notice = '';
   }
 
@@ -186,10 +215,12 @@
       await invokeMarket('POST', '/pets/nest', { a, b });
       a = 0; b = 0;
       await load();
-      say('start', true, 'Egg started! It’s waiting under “Your eggs” and hatches in 24 hours.');
+      say('start', true, t('Egg started! It’s waiting under “Your eggs” and hatches in 24 hours.'));
+      haptic('success');
       changed?.();
     } catch (e: any) {
-      say('start', false, String(e?.message ?? e));
+      say('start', false, fault(e));
+      haptic('error');
     } finally { busy = false; }
   }
 
@@ -197,12 +228,17 @@
     if (busy) return;
     busy = true; notice = ''; ok = false;
     try {
-      await invokeMarket('POST', `/pets/eggs/${id}/hatch`, {});
+      const born = await invokeMarket('POST', `/pets/eggs/${id}/hatch`, {}) as { name?: string; starborn?: string[] } | null;
       await load();
-      say('eggs', true, 'Your new Orien hatched and moved into your houses!');
+      // Newer servers say what the baby is called, and which of its parts came out Starborn.
+      say('eggs', true, join(
+        born?.name ? format('{0} hatched and moved into your houses!', born.name) : t('Your new Orien hatched and moved into your houses!'),
+        born?.starborn?.length ? t('It has a Starborn part, the rarest kind!') : ''));
+      haptic('success');
       changed?.();
     } catch (e: any) {
-      say('eggs', false, String(e?.message ?? e));
+      say('eggs', false, fault(e));
+      haptic('error');
     } finally { busy = false; }
   }
 
@@ -212,11 +248,11 @@
     try {
       await invokeMarket('POST', `/pets/nest/requests/${id}/${action}`, {});
       await load();
-      if (action === 'accept') say('eggs', true, 'Twin eggs started! Yours hatches in 24 hours.');
-      else say('twins', true, 'Request declined.');
+      if (action === 'accept') say('eggs', true, t('Twin eggs started! Yours hatches in 24 hours.'));
+      else say('twins', true, t('Request declined.'));
       changed?.();
     } catch (e: any) {
-      say('twins', false, String(e?.message ?? e));
+      say('twins', false, fault(e));
     } finally { busy = false; }
   }
 
@@ -226,20 +262,23 @@
     try {
       await invokeMarket('POST', '/pets/nest/setting', { setting });
       if (info) info = { ...info, setting };
-      say('twins', true, 'Saved.');
+      say('twins', true, t('Saved.'));
     } catch (e: any) {
-      say('twins', false, String(e?.message ?? e));
+      say('twins', false, fault(e));
     } finally { busy = false; }
   }
 
   const span = (secs: number) => {
     const h = Math.floor(secs / 3600);
     const m = Math.floor((secs % 3600) / 60);
-    return h > 0 ? `${h}h ${m}m` : `${Math.max(1, m)}m`;
+    return h > 0 ? format('{0}h {1}m', h, m) : format('{0}m', Math.max(1, m));
   };
   const timeLeft = (hatchAt: number) => {
     const secs = Math.max(0, hatchAt - clock);
-    return secs === 0 ? 'Ready to hatch!' : `${span(secs)} left`;
+    if (secs === 0) return t('Ready to hatch!');
+    const h = Math.floor(secs / 3600);
+    const m = Math.floor((secs % 3600) / 60);
+    return h > 0 ? format('{0}h {1}m left', h, m) : format('{0}m left', Math.max(1, m));
   };
   /** How far along an egg is, 0 to 1. */
   const grown = (egg: Egg) => {
@@ -247,57 +286,60 @@
     return Math.min(1, Math.max(0, (clock - egg.created) / whole));
   };
   const mine = (id: number) => oriens.find(o => o.id === id);
+  /** Requests others sent you. Those you sent are listed by TwinAsk, where you can take them back; a Market
+   *  from before asking was built has no TwinAsk, so they stay in this list. */
+  const asks = $derived((info?.requests ?? []).filter(r => r.direction === 'received' || (info as { requests_left?: number } | null)?.requests_left == null));
   /** A parent's name for an egg: yours by your own list, a friend's by the Market's word when it is a real name. */
   const parentName = (id: number, sent?: string | null) => {
     const own = mine(id);
     if (own) return nameOf(own);
-    return sent && !/^orien_\d+(_\d+)?$/.test(sent) ? sent : 'another Orien';
+    return sent && !/^orien_\d+(_\d+)?$/.test(sent) ? sent : t('another Orien');
   };
 </script>
 
 {#snippet message(where: Spot)}
   {#if notice && spot === where}
-    <p class="result" class:ok role="status">
+    <p class="result" class:ok role="status" use:reveal>
       {#if ok}<Check size={17}/>{:else}<Info size={17}/>{/if}<span>{notice}</span>
     </p>
   {/if}
 {/snippet}
 
-<section class="nest-page" class:touch aria-label="Nesting">
+<section class="nest-page" class:touch aria-label={t('Nesting')}>
   <div class="veil"></div>
   <div class="sheet">
     {#if touch}
       <!-- A phone's own top bar, as the adventure has: back to the village. -->
       <div class="navbar">
-        <button class="icon leave" aria-label="Back" onclick={close}><ChevronLeft size={26}/></button>
-        <h2>Nesting</h2>
+        <button class="icon leave" aria-label={t('Back')} onclick={close}><ChevronLeft size={26}/></button>
+        <h2>{t('Nesting')}</h2>
       </div>
     {:else}
       <header>
         <span class="crest"><Heart size={20}/></span>
         <div class="title">
-          <h2>Nesting</h2>
-          <p>Pair two of your Oriens to get an egg. A day later it hatches into a new Orien that lives in your houses.</p>
+          <h2>{t('Nesting')}</h2>
+          <p>{t('Pair two of your Oriens to get an egg. A day later it hatches into a new Orien that lives in your houses.')}</p>
         </div>
-        <button class="icon close" aria-label="Close" title="Close" onclick={close}><X size={18}/></button>
+        <button class="icon close" aria-label={t('Close')} title={t('Close')} onclick={close}><X size={18}/></button>
       </header>
     {/if}
 
-    <div class="scroll">
+    <div class="nest-scroll">
       <!-- How it works: the whole thing in three lines, before anything asks for a tap. -->
-      <p class="eyebrow">How nesting works</p>
-      <ol class="how" aria-label="How nesting works">
+      <p class="eyebrow">{t('How nesting works')}</p>
+      <ol class="how" aria-label={t('How nesting works')}>
         <li>
           <span class="num">1</span>
-          <div><b>Pick two parents</b><p>Each must be Local level or higher (fed on {MIN_FED_DAYS} days) and fed today.</p></div>
+          <div><b>{t('Pick two parents')}</b><p>{format('Each must be Local level or higher (fed on {0} days) and fed today.', MIN_FED_DAYS)}</p></div>
         </li>
         <li>
           <span class="num">2</span>
-          <div><b>Start the nest</b><p>You pay Rays for each parent: {NEST_COSTS[0]} for its first nest, then {NEST_COSTS.slice(1).join(', ')}.</p></div>
+          <div><b>{t('Start the nest')}</b><p>{format('You pay Rays for each parent: {0} for its first nest, then {1}.', NEST_COSTS[0], NEST_COSTS.slice(1).join(', '))}</p></div>
         </li>
         <li>
           <span class="num">3</span>
-          <div><b>Hatch it in 24 hours</b><p>The egg becomes a new Orien with a mix of both parents’ looks.</p></div>
+          <div><b>{t('Hatch it in 24 hours')}</b><p>{t('The egg becomes a new Orien with a mix of both parents’ looks.')}</p></div>
         </li>
       </ol>
 
@@ -306,8 +348,8 @@
       {#if !loaded}
         <div class="empty" role="status">
           {#if notice && spot === 'page'}
-            <button class="btn" onclick={() => { notice = ''; void load(); }}>Try again</button>
-          {:else}Loading…{/if}
+            <button class="btn" onclick={() => { notice = ''; void load(); }}>{t('Try again')}</button>
+          {:else}{t('Loading…')}{/if}
         </div>
       {:else}
         <div class="body">
@@ -317,8 +359,8 @@
               <div class="step-head">
                 <span class="num">1</span>
                 <div>
-                  <h3 id="nest-s1">Pick two parents</h3>
-                  <p>Tap two Oriens. {readyCount} of your {oriens.length} can nest right now.</p>
+                  <h3 id="nest-s1">{t('Pick two parents')}</h3>
+                  {#if oriens.length >= 2}<p>{format('Tap two Oriens. {0} of your {1} can nest right now.', readyCount, oriens.length)}</p>{/if}
                 </div>
               </div>
               {#if oriens.length >= 2}
@@ -328,25 +370,25 @@
                     {@const on = o.id === a || o.id === b}
                     <button type="button" class="unit" class:on class:off={!st.ready} aria-pressed={on} aria-disabled={!st.ready}
                       onclick={() => pick(o)}>
-                      {#if on}<span class="badge"><Check size={12}/>Parent {o.id === a ? 1 : 2}</span>{/if}
+                      {#if on}<span class="badge"><Check size={12}/>{format('Parent {0}', o.id === a ? 1 : 2)}</span>{/if}
                       <Orien seed={o.seed} stage={o.stage} evo={o.evo ?? 0} outfit={o.outfit} size={76} portrait/>
                       <b>{nameOf(o)}</b>
-                      <small class="lvl">{o.stage}</small>
+                      <small class="lvl">{t(level(o.stage))}{#if facts.get(o.id)?.starborn?.length}<span class="star"><Sparkles size={12}/>{t('Starborn')}</span>{/if}</small>
                       {#if st.ready}
-                        <span class="state good"><Check size={13}/>Ready{#if st.cost != null && !free}<i>·</i><Ray size={12}/>{st.cost}{/if}</span>
-                        {#if st.nest}<small class="nth">Nest {st.nest} of {MAX_NESTS}</small>{/if}
+                        <span class="state good"><Check size={13}/>{t('Ready')}{#if st.cost != null && !free}<i>·</i><Ray size={12}/>{st.cost}{/if}</span>
+                        {#if st.nest}<small class="nth">{format('Nest {0} of {1}', st.nest, MAX_NESTS)}</small>{/if}
                       {:else}
                         <span class="state wait">{st.why}</span>
                       {/if}
                     </button>
                   {/each}
                 </div>
-                <p class="fine"><Info size={14}/>Family can’t nest together (a parent with its child, or two siblings). After a nest, each parent rests for 3 days, and an Orien can nest {MAX_NESTS} times in its life.</p>
+                <p class="fine"><Info size={14}/>{format('Family can’t nest together (a parent with its child, or two siblings). After a nest, each parent rests for 3 days, and an Orien can nest {0} times in its life.', MAX_NESTS)}</p>
               {:else}
                 <div class="lonely">
                   <Orien size={64} egg="idle"/>
-                  <b>You need two Oriens to nest</b>
-                  <p>Adopt another Orien in the village first. Once both are Local level and fed today, you can pair them here.</p>
+                  <b>{t('You need two Oriens to nest')}</b>
+                  <p>{t('Adopt another Orien in the village first. Once both are Local level and fed today, you can pair them here.')}</p>
                 </div>
               {/if}
             </section>
@@ -356,8 +398,8 @@
               <div class="step-head">
                 <span class="num">2</span>
                 <div>
-                  <h3 id="nest-s2">Start the nest</h3>
-                  <p>Check the pair and what it costs, then start.</p>
+                  <h3 id="nest-s2">{t('Start the nest')}</h3>
+                  <p>{t('Check the pair and what it costs, then start.')}</p>
                 </div>
               </div>
               <div class="pairing">
@@ -365,52 +407,54 @@
                   {#if parentA}
                     <Orien seed={parentA.seed} stage={parentA.stage} evo={parentA.evo ?? 0} outfit={parentA.outfit} size={84} portrait/>
                     <b>{nameOf(parentA)}</b>
-                  {:else}<span class="ghost">1</span><b class="hint">First parent</b>{/if}
+                  {:else}<span class="ghost">1</span><b class="hint">{t('First parent')}</b>{/if}
                 </div>
                 <span class="glyph"><Plus size={18}/></span>
                 <div class="slot" class:filled={!!parentB}>
                   {#if parentB}
                     <Orien seed={parentB.seed} stage={parentB.stage} evo={parentB.evo ?? 0} outfit={parentB.outfit} size={84} portrait/>
                     <b>{nameOf(parentB)}</b>
-                  {:else}<span class="ghost">2</span><b class="hint">Second parent</b>{/if}
+                  {:else}<span class="ghost">2</span><b class="hint">{t('Second parent')}</b>{/if}
                 </div>
                 <span class="glyph"><Equal size={18}/></span>
                 <div class="slot filled egg">
                   <Orien size={62} egg="idle"/>
-                  <b>One egg</b>
+                  <b>{t('One egg')}</b>
                 </div>
               </div>
               <dl class="receipt">
                 <div>
-                  <dt>Cost</dt>
+                  <dt>{t('Cost')}</dt>
                   <dd>
                     {#if free}
-                      Free
+                      {t('Free')}
                     {:else if total != null}
-                      <Ray size={14}/>{total} Rays
+                      <Ray size={14}/>{raysText(total)}
                       <small>{nameOf(parentA)} {costA} + {nameOf(parentB)} {costB}</small>
                     {:else}
-                      <Ray size={14}/>{NEST_COSTS[0]} to {NEST_COSTS[NEST_COSTS.length - 1]} Rays per parent
-                      <small>Less for an Orien’s first nests, more for later ones</small>
+                      <Ray size={14}/>{format('{0} to {1} Rays per parent', NEST_COSTS[0], NEST_COSTS[NEST_COSTS.length - 1])}
+                      <small>{t('Less for an Orien’s first nests, more for later ones')}</small>
                     {/if}
                   </dd>
                 </div>
                 {#if rays != null}
-                  <div><dt>You have</dt><dd><Ray size={14}/>{rays} Rays</dd></div>
+                  <div><dt>{t('You have')}</dt><dd><Ray size={14}/>{raysText(rays)}</dd></div>
                 {/if}
                 <div>
-                  <dt>Room for the baby</dt>
+                  <dt>{t('Room for the baby')}</dt>
                   <dd class:bad={freeSpots === 0}>
-                    {#if freeSpots == null}…{:else if freeSpots === 0}No free spot{:else}{freeSpots} free {freeSpots === 1 ? 'spot' : 'spots'}{/if}
-                    {#if info}<small>{info.houses.used} of {info.houses.size} spots used, in {info.houses.count} {info.houses.count === 1 ? 'house' : 'houses'}</small>{/if}
+                    {#if freeSpots == null}…{:else if freeSpots === 0}{t('No free spot')}{:else}{freeSpots === 1 ? t('1 free spot') : format('{0} free spots', freeSpots)}{/if}
+                    {#if info}<small>{info.houses.count === 1
+                      ? format('{0} of {1} spots used, in 1 house', info.houses.used, info.houses.size)
+                      : format('{0} of {1} spots used, in {2} houses', info.houses.used, info.houses.size, info.houses.count)}</small>{/if}
                   </dd>
                 </div>
-                <div><dt>Hatches</dt><dd><Clock size={14}/>24 hours after you start</dd></div>
+                <div><dt>{t('Hatches')}</dt><dd><Clock size={14}/>{t('24 hours after you start')}</dd></div>
               </dl>
               {@render message('start')}
               <div class="go">
                 <button class="btn primary" disabled={busy || !!blocked} onclick={pair}>
-                  <Heart size={16}/>{busy ? 'Starting…' : total ? `Start nesting · ${total} Rays` : 'Start nesting'}
+                  <Heart size={16}/>{busy ? t('Starting…') : total ? format('Start nesting · {0} Rays', total) : t('Start nesting')}
                 </button>
                 {#if blocked}<span class="why">{blocked}</span>{/if}
               </div>
@@ -423,8 +467,8 @@
               <div class="step-head">
                 <span class="num">3</span>
                 <div>
-                  <h3 id="nest-s3">Your eggs</h3>
-                  <p>Eggs wait here until they’re ready to hatch.</p>
+                  <h3 id="nest-s3">{t('Your eggs')}</h3>
+                  <p>{t('Eggs wait here until they’re ready to hatch.')}</p>
                 </div>
               </div>
               {@render message('eggs')}
@@ -435,68 +479,69 @@
                     <li class:done>
                       <Orien size={46} egg={done ? 'w2' : 'idle'}/>
                       <span class="grow">
-                        <b>{done ? 'Ready to hatch!' : timeLeft(egg.hatch_at)}</b>
-                        <small>From {parentName(egg.parent_a, egg.parent_a_name)} and {parentName(egg.parent_b, egg.parent_b_name)}</small>
+                        <b>{done ? t('Ready to hatch!') : timeLeft(egg.hatch_at)}</b>
+                        <small>{format('From {0} and {1}', parentName(egg.parent_a, egg.parent_a_name), parentName(egg.parent_b, egg.parent_b_name))}</small>
                         {#if !done}<span class="bar" aria-hidden="true"><i style:width="{Math.round(grown(egg) * 100)}%"></i></span>{/if}
                       </span>
                       {#if done}
-                        <button class="btn primary small" disabled={busy} onclick={() => hatch(egg.id)}>Hatch</button>
+                        <button class="btn primary small" disabled={busy} onclick={() => hatch(egg.id)}>{t('Hatch')}</button>
                       {/if}
                     </li>
                   {/each}
                 </ul>
               {:else}
-                <p class="none">No eggs yet. Start a nest and your egg shows up here with a countdown.</p>
+                <p class="none">{t('No eggs yet. Start a nest and your egg shows up here with a countdown.')}</p>
               {/if}
             </section>
 
             <section class="panel plain" aria-labelledby="nest-look">
-              <h3 id="nest-look"><Sparkles size={16}/>What will the baby look like?</h3>
-              <p>Its shape, eyes, mouth, ears, mark and tail each come from one of the two parents. Most often it’s the look you can see, but now and then a hidden look from further back in the family shows up.</p>
-              <p>Every part also has a 1 in 100 chance of turning out <b>Starborn</b>, the rarest kind.</p>
+              <h3 id="nest-look"><Sparkles size={16}/>{t('What will the baby look like?')}</h3>
+              <p>{t('Its shape, eyes, mouth, ears, mark and tail each come from one of the two parents. Most often it’s the look you can see, but now and then a hidden look from further back in the family shows up.')}</p>
+              <p>{rare[0]}<b>{t('Starborn')}</b>{rare[1] ?? ''}</p>
             </section>
 
             <section class="panel plain" aria-labelledby="nest-twins">
-              <h3 id="nest-twins"><Users size={16}/>Twin eggs with another player</h3>
-              <p>Another player can ask to pair one of their Oriens with one of yours. If you accept, you each get an egg, and each of you pays only for your own Orien.</p>
+              <h3 id="nest-twins"><Users size={16}/>{t('Twin eggs with another player')}</h3>
+              <p>{t('Another player can ask to pair one of their Oriens with one of yours. If you accept, you each get an egg, and each of you pays only for your own Orien.')}</p>
+              {#if info}<TwinAsk bind:this={twin} {info} {oriens} {rays} {free} {freeSpots} {clock} {touch} reload={load}/>{/if}
               {@render message('twins')}
-              {#if info?.requests.length}
+              {#if asks.length}
                 <ul class="asks">
-                  {#each info.requests as r (r.id)}
+                  {#each asks as r (r.id)}
                     {@const got = r.direction === 'received'}
                     {@const own = mine(got ? r.to_orien : r.from_orien)}
                     {@const price = own ? standing(own).cost : null}
                     <li>
                       <span class="grow">
                         {#if got}
-                          <b>{r.from_name ?? 'A player'} asks to nest with {nameOf(own)}</b>
-                          <small>Their Orien: {r.from_orien_name ?? `#${r.from_orien}`} · answer within {span(Math.max(60, r.expires - clock))}</small>
+                          <b>{format('{0} asks to nest with {1}', r.from_name ?? t('A player'), nameOf(own))}</b>
+                          <small>{format('Their Orien: {0} · answer within {1}', r.from_orien_name ?? `#${r.from_orien}`, span(Math.max(60, r.expires - clock)))}</small>
                         {:else}
-                          <b>You asked {r.to_name ?? 'a player'} to nest with {nameOf(own)}</b>
-                          <small>Waiting for their answer · {span(Math.max(60, r.expires - clock))} left</small>
+                          <b>{format('You asked {0} to nest with {1}', r.to_name ?? t('a player'), nameOf(own))}</b>
+                          <small>{format('Waiting for their answer · {0} left', span(Math.max(60, r.expires - clock)))}</small>
                         {/if}
                       </span>
                       {#if got}
                         <span class="pair-btns">
                           <button class="btn primary small" disabled={busy} onclick={() => respond(r.id, 'accept')}>
-                            Accept{#if price != null && !free}&nbsp;· {price} Rays{/if}
+                            {price != null && !free ? format('Accept · {0} Rays', price) : t('Accept')}
                           </button>
-                          <button class="btn small" disabled={busy} onclick={() => respond(r.id, 'decline')}>Decline</button>
+                          <button class="btn small" disabled={busy} onclick={() => respond(r.id, 'decline')}>{t('Decline')}</button>
                         </span>
                       {/if}
                     </li>
                   {/each}
                 </ul>
               {:else}
-                <p class="none">Nobody has asked yet.</p>
+                <p class="none">{t('Nobody has asked yet.')}</p>
               {/if}
               {#if info}
-                <div class="privacy" role="group" aria-label="Who can ask you">
-                  <span>Who can ask you</span>
+                <div class="privacy" role="group" aria-label={t('Who can ask you')}>
+                  <span>{t('Who can ask you')}</span>
                   <div class="seg">
                     {#each PRIVACY as opt (opt.key)}
                       <button type="button" class:on={info.setting === opt.key} aria-pressed={info.setting === opt.key}
-                        disabled={busy} onclick={() => setSetting(opt.key)}>{opt.label}</button>
+                        disabled={busy} onclick={() => setSetting(opt.key)}>{t(opt.label)}</button>
                     {/each}
                   </div>
                 </div>
@@ -515,9 +560,10 @@
   .nest-page { --nest: #ff8fb0; --nest-ink: #4a2030; --good: #4fd8b8; --warn: #ffb35c;
     grid-row: 2; grid-column: 1; position: relative; z-index: 4; min-height: 0; margin-left: var(--inset, 0px);
     display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); container: nest / inline-size; color: var(--ink); }
-  .veil { position: absolute; inset: 0; background: color-mix(in srgb, var(--background) 82%, transparent);
+  /* (the plain colour first: iOS 16.0 and 16.1 have no color-mix() and would leave this see-through) */
+  .veil { position: absolute; inset: 0; background: var(--background); background: color-mix(in srgb, var(--background) 82%, transparent);
     -webkit-backdrop-filter: blur(12px) saturate(1.05); backdrop-filter: blur(12px) saturate(1.05); }
-  .sheet { --gutter: clamp(18px, 2.4vw, 34px); position: relative; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+  .sheet { --gutter: clamp(18px, 2.4vw, 34px); position: relative; min-height: 0; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden; }
   header { display: flex; align-items: flex-start; gap: 14px; padding: 18px var(--gutter) 16px; border-bottom: 1px solid var(--stroke); }
   .crest { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 11px; color: var(--nest-ink);
     background: linear-gradient(150deg, #fff0f4, #ffc6d6); }
@@ -526,8 +572,9 @@
   .title p { margin: 0; color: var(--ink); opacity: .82; font-size: 14px; line-height: 1.45; max-width: 78ch; }
   .close { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--surface); }
 
-  .scroll { min-height: 0; overflow-y: auto; padding: 18px var(--gutter) 28px; display: grid; align-content: start; gap: 16px; }
-  .scroll > * { width: 100%; max-width: 1180px; margin-inline: auto; }
+  /* Its own name: the phone app's page already styles .scroll (side margins, a rounded mask). */
+  .nest-scroll { min-height: 0; overflow-y: auto; padding: 18px var(--gutter) 28px; display: grid; align-content: start; gap: 16px; }
+  .nest-scroll > * { width: 100%; max-width: 1180px; margin-inline: auto; }
 
   .num { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13.5px; font-weight: 760;
     background: var(--nest); color: var(--nest-ink); font-variant-numeric: tabular-nums; }
@@ -573,7 +620,7 @@
   .state.good { color: color-mix(in srgb, var(--good) 72%, var(--ink)); }
   .state.wait { color: color-mix(in srgb, var(--warn) 78%, var(--ink)); font-weight: 600; }
   .badge { position: absolute; top: 7px; left: 7px; display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px 2px 6px; border-radius: 999px;
-    font-size: 11.5px; font-weight: 720; background: var(--nest); color: var(--nest-ink); }
+    font-size: 11.5px; line-height: 1.4; font-weight: 720; background: var(--nest); color: var(--nest-ink); }
   .fine { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink); opacity: .78; }
   .fine :global(svg) { flex: none; margin-top: 2px; }
   .lonely { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 14px 0 6px; }
@@ -587,7 +634,10 @@
   .slot.filled { border-style: solid; border-color: color-mix(in srgb, var(--nest) 55%, var(--stroke)); background: color-mix(in srgb, var(--nest) 10%, transparent); }
   .slot.egg { border-color: var(--stroke); background: none; }
   .slot b { font-size: 13.5px; font-weight: 680; text-align: center; overflow-wrap: anywhere; }
-  .slot .hint { font-weight: 560; opacity: .75; }
+  /* The level line is one fixed height, so a tile with the Starborn tag stays as tall as its neighbours. */
+  .unit .lvl { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; min-height: 18px; line-height: 18px; }
+  .lvl .star { display: inline-flex; align-items: center; gap: 3px; height: 18px; margin-inline-start: 7px; color: #ffd98a; font-weight: 680; }
+  .slot .hint { margin: 0; min-height: 0; color: inherit; font-weight: 560; opacity: .75; }
   .ghost { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-size: 19px; font-weight: 760;
     color: color-mix(in srgb, var(--nest) 80%, var(--ink)); border: 1.5px dashed color-mix(in srgb, var(--nest) 55%, var(--stroke)); }
   .glyph { flex: none; color: color-mix(in srgb, var(--nest) 75%, var(--ink)); display: grid; place-items: center; }
@@ -605,7 +655,9 @@
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 8px 16px; border-radius: 11px;
     border: 1.5px solid color-mix(in srgb, var(--nest) 50%, var(--stroke)); background: none; color: var(--ink); font: inherit; font-size: 14px; font-weight: 660; cursor: pointer; white-space: nowrap; }
   .btn:hover:enabled { background: color-mix(in srgb, var(--nest) 14%, transparent); }
-  .btn.primary { min-height: 44px; padding: 10px 22px; font-size: 15px; font-weight: 720; background: var(--nest); border-color: var(--nest); color: var(--nest-ink); }
+  /* The phone app's page has a .primary of its own (full width, 48px tall, a shadow, a top margin after .done): not here. */
+  .btn.primary { width: auto; height: auto; margin: 0; box-shadow: none; min-height: 44px; padding: 10px 22px; font-size: 15px; font-weight: 720;
+    background: var(--nest); border-color: var(--nest); color: var(--nest-ink); }
   .btn.primary:hover:enabled { background: #ffa5c0; }
   .btn.small { min-height: 36px; padding: 6px 14px; font-size: 13.5px; }
   .btn:disabled { opacity: .45; cursor: default; }
@@ -621,7 +673,8 @@
 
   /* Step 3 and the side notes */
   .eggs, .asks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-  .eggs li, .asks li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); }
+  .eggs li, .asks li { display: flex; align-items: center; justify-content: flex-start; gap: 12px; padding: 10px 12px; border-radius: 12px; text-align: start;
+    border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); }
   .eggs li.done { border-color: color-mix(in srgb, var(--good) 60%, var(--stroke)); background: color-mix(in srgb, var(--good) 10%, transparent); }
   .asks li { flex-direction: column; align-items: stretch; gap: 10px; }
   .grow { flex: 1; min-width: 0; display: grid; gap: 3px; }
@@ -657,15 +710,36 @@
   .touch .sheet { --gutter: 16px; height: 100%; }
   .navbar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 2px; min-height: calc(var(--safe-top, 0px) + 52px);
     padding: var(--safe-top, 0px) var(--gutter) 0 4px; border-bottom: 1px solid var(--stroke);
-    background: color-mix(in srgb, var(--background) 92%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.3); backdrop-filter: blur(20px) saturate(1.3); }
+    background: var(--background); background: color-mix(in srgb, var(--background) 92%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(1.3); backdrop-filter: blur(20px) saturate(1.3); }
   .navbar h2 { flex: 1; min-width: 0; padding: 9px 0; font-size: 17px; line-height: 1.25; font-weight: 640; letter-spacing: -.024em; }
-  .leave { flex: none; color: var(--ink); }
-  .touch .scroll { padding: 14px var(--gutter) calc(var(--safe-bottom, 0px) + 28px); overscroll-behavior: contain; }
+  .leave { flex: none; min-width: 44px; min-height: 44px; display: grid; place-items: center; color: var(--ink); }
+  /* Room at the foot for the docked Start button and the home bar. */
+  .touch .nest-scroll { padding: 14px var(--gutter) calc(var(--safe-bottom, 0px) + 132px); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
   .touch .panel { padding: 16px 14px; }
   .touch .unit { min-height: 52px; }
-  .touch .go { flex-direction: column; align-items: stretch; }
-  .touch .go .btn { width: 100%; min-height: 48px; }
-  .touch .why { min-width: 0; }
+  /* Nothing a thumb must read is under 13px. */
+  .touch .eyebrow, .touch .lvl, .touch .nth, .touch .state, .touch .receipt dd small, .touch .grow small { font-size: 13px; }
+  /* The "Parent 1" tag rides the tile's top edge, clear of the Orien's face. */
+  .touch .badge { top: -11px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 12.5px; }
+  .touch .roster { gap: 14px 10px; padding-top: 4px; }
+  /* Start stays under the thumb whatever is on screen: the button, and over it the one reason it is off. */
+  .touch .go { position: fixed; inset: auto 0 0; z-index: 3; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 7px;
+    padding: 10px var(--gutter) calc(var(--safe-bottom, 0px) + 10px); border-top: 1px solid var(--stroke);
+    background: var(--background); background: color-mix(in srgb, var(--background) 94%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(1.3); backdrop-filter: blur(20px) saturate(1.3); }
+  .touch .go .btn { width: 100%; min-height: 50px; border-radius: 14px; font-size: 16px; }
+  .touch .why { order: -1; flex: none; min-width: 0; text-align: center; font-size: 13.5px; }
+  /* While you are asking another player (that form has its own Send button, and a keyboard), the dock stands down. */
+  .touch:has(:global(.ask [role="group"])) .go, .touch:has(:global(:is(input, textarea):focus)) .go { display: none; }
+  /* What a tap answered scrolls into view clear of the dock. */
+  .touch .result { scroll-margin: 12px 0 calc(var(--safe-bottom, 0px) + 124px); }
   .touch .btn.small { min-height: 44px; }
   .touch .seg button { min-height: 44px; }
+  /* A narrow phone: the pair still sits on one line. */
+  @container nest (max-width: 372px) {
+    .slot { width: 88px; min-height: 104px; }
+    .pairing { gap: 6px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .unit { transition: none; } }
 </style>

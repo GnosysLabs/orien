@@ -10,8 +10,6 @@
   import Trophy from '@lucide/svelte/icons/trophy';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
-  import ChevronUp from '@lucide/svelte/icons/chevron-up';
-  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Sun from '@lucide/svelte/icons/sun';
   import Moon from '@lucide/svelte/icons/moon';
   import Wind from '@lucide/svelte/icons/wind';
@@ -32,6 +30,7 @@
   import type { Stage as Level } from '../pets/orien.ts';
   import Battle from './Battle.svelte';
   import Arena from './Arena.svelte';
+  import { market } from '../orienverse/market.ts';
   import ClassTag from './ClassTag.svelte';
   import Stray from './Stray.svelte';
   import { tip } from './tip.ts';
@@ -55,6 +54,9 @@
   const { t, tr, format } = display();
   let data = $state.raw<Adventure>();
   let mode = $state<'adventure' | 'arena'>('adventure');
+  let arenaView = $state<Arena>();
+  // The Arena's door to Orien Network; in the phone app, the one its village goes through.
+  const door = market();
   let problem = $state('');
   let notice = $state('');
   let chosen = $state<{ chapter: number; stage: number }>();
@@ -66,6 +68,9 @@
   /** How far a finger has pulled the stage's sheet down, to put it away. */
   let pulled = $state(0);
   let sheet = $state<HTMLElement>();
+  /** On a phone: the stage's sheet itself, and the team seat whose choices are open in it. */
+  let stageSheet = $state<HTMLElement>();
+  let swapping = $state<number>();
   let disposed = false;
   const weather = { clear: Sun, wind: Wind, rain: Drizzle, fog: Fog, storm: Lightning, snow: Snowflake };
   const WAVE = [64, 38, 58, 30, 52, 26, 46, 68, 42];
@@ -184,6 +189,47 @@
     }
     return '';
   }
+  /** On a phone: why this Orien can't take that seat, or '' when it can. The rules are add()'s, with the seat given up. */
+  function whyAt(index: number, p: Pick) {
+    if (team.some(m => m.id === p.id)) return '';
+    const rest = team.filter((_, i) => i !== index);
+    if (rest.length >= 3) return t('Your team is full. Take an Orien out first.');
+    if (p.borrowed) {
+      const lent = rest.filter(m => m.borrowed).length;
+      if (maxBorrowed === 0) return t('You already have three Oriens, so you can’t borrow any.');
+      if (rest.length - lent < (data?.oriens.length ?? 0)) return t('Add all of your own Oriens before borrowing.');
+      if (lent >= maxBorrowed) return t('You can borrow up to 2 Oriens.');
+    }
+    return '';
+  }
+  /** On a phone: who could take that seat. Oriens outside the team first, then teammates to trade places with. */
+  const choices = (index: number) => {
+    const seated = (p: Pick) => team.some(m => m.id === p.id);
+    const others = pool.filter(p => !seated(p));
+    return index < team.length ? [...others, ...pool.filter(p => seated(p) && p.id !== team[index]!.id)] : others;
+  };
+  /** On a phone: puts an Orien in that seat. One already in the team trades places with whoever sits there. */
+  function seatIn(index: number, p: Pick) {
+    const at = team.findIndex(m => m.id === p.id);
+    if (at >= 0) {
+      if (at !== index && index < team.length) {
+        const next = [...team];
+        [next[index], next[at]] = [next[at]!, next[index]!];
+        team = next;
+      }
+    } else {
+      if (whyAt(index, p)) return;
+      const member = { id: p.id, borrowed: p.borrowed };
+      team = index < team.length ? team.map((m, i) => i === index ? member : m) : [...team, member];
+    }
+    swapping = undefined;
+  }
+  /** On a phone: the team step before a battle. The stage's sheet comes up from its top, team first. */
+  function openTeam() {
+    swapping = undefined;
+    if (stageSheet) stageSheet.scrollTop = 0;
+    detail = true;
+  }
   const bossLook = (s: Stage) => s.strays.find(f => f.boss)?.look as StrayLook | undefined;
   const calmed = (c: Chapter) => c.stages.filter(s => s.cleared).length;
   const cardOf = (key: string): Card | undefined => data?.cards.find(c => c.key === key);
@@ -201,7 +247,7 @@
   }
   function pick(c: Chapter, s: Stage) {
     chosen = { chapter: c.n, stage: s.n };
-    if (touch) detail = true;
+    if (touch) openTeam();
   }
   /** On a phone, the sheet's head is its handle: pulled down far enough, the sheet goes. */
   function handle(node: HTMLElement) {
@@ -234,8 +280,12 @@
   }
   /** The phone's back gesture: puts the stage's sheet away first. False when there's nothing here to put away. */
   export function back() {
+    // In the Arena, a battle's result goes away first.
+    if (mode === 'arena') return arenaView?.back() ?? false;
     if (!detail || fight) return false;
-    detail = false;
+    // A seat's choices close first, then the sheet.
+    if (swapping !== undefined) swapping = undefined;
+    else detail = false;
     return true;
   }
   function keys(event: KeyboardEvent) {
@@ -248,6 +298,8 @@
     addEventListener('keydown', keys);
     return () => { disposed = true; removeEventListener('keydown', keys); };
   });
+  // A sheet put away forgets which seat was being changed.
+  $effect(() => { if (!detail) swapping = undefined; });
   $effect(() => {
     if (!notice) return;
     const timer = setTimeout(() => notice = '', 6000);
@@ -273,6 +325,56 @@
   </section>
 {/snippet}
 
+<!-- The Strays a stage sends out. Beside the team on a computer; under it on a phone, where the team comes first. -->
+{#snippet foes(stage: Stage)}
+  <section class="strays">
+    <h4>{t('Stray checkpoints')}</h4>
+    <div class="line">
+      {#each stage.strays as foe (foe.slot)}
+        <div class="foe" style:--c={CLASS_COLOURS[foe.class]}>
+          <small>{t(LINE[foe.slot] ?? 'Rear')}</small>
+          <Stray look={foe.look as StrayLook} size={touch ? 56 : foe.boss ? 70 : 64} label={foe.name}/>
+          <span class="title-line">
+            <b>{tr(foe.name)}</b>
+            <span class="meta"><ClassTag of={foe.class} size={12}/><span class="hp"><Heart size={12}/>{foe.max_hp}</span></span>
+          </span>
+          <ul class="cards">
+            {#each foe.cards as key}
+              {@const card = cardOf(key)}
+              {#if card}
+                <li style:--k={CLASS_COLOURS[card.class]} use:tip={tr(card.effect)} tabindex="-1">
+                  <span class="gem" aria-hidden="true">{card.power || '–'}</span><span>{tr(card.name)}</span>
+                </li>
+              {/if}
+            {/each}
+          </ul>
+        </div>
+      {/each}
+    </div>
+  </section>
+{/snippet}
+
+<!-- One Orien you could field: its face, where it comes from and its moves. -->
+{#snippet whoOf(p: Pick)}
+  {@const trait = traitOf(p.eyes)}
+  <Orien seed={p.seed} stage={p.stage as Level} evo={p.evo} outfit={p.outfit} size={42} close/>
+  <div class="who">
+    <b>{p.name} <ClassTag of={p.class} size={12}/>{#if p.battle_level} <small class="lvl">{format('Lv. {0}', p.battle_level)}</small>{/if}{#if p.evo} <small class="form">{format('Form {0}', p.evo + 1)}</small>{/if}</b>
+    <span>
+      {#if 'owner' in p && p.borrowed}
+        <span class="owner"><Avatar name={p.owner.name} file={p.owner.picture} look={p.owner.look} load={picture} size={16}/>{format('Borrowed from {0}', p.owner.name)}</span>
+        · {t(p.via === 'crew' ? 'Crewmate' : 'District neighbour')}
+      {:else}
+        {t('Your Orien')}{#if !p.fed}{' · '}<em>{t('Not fed today')}</em>{/if}
+      {/if}
+    </span>
+    <span class="kit">
+      {#each p.cards as key, n}{@const card = cardOf(key)}{#if card}{n ? ' · ' : ''}<span style:--k={CLASS_COLOURS[card.class]}>{tr(card.name)}</span>{/if}{/each}
+      {#if trait}<span class="trait" use:tip={tr(trait.text)}> · {tr(trait.name)}</span>{/if}
+    </span>
+  </div>
+{/snippet}
+
 {#snippet warnings()}
   {#each hungry as p (p.id)}
     <p class="why"><Info size={15}/>{format('{0} hasn’t eaten today, so this battle won’t earn Rays.', p.name)}</p>
@@ -287,10 +389,22 @@
 {/snippet}
 
 <!-- The two ways to battle: the adventure against Strays, and the Carnival Arena against other players. -->
+<!-- The name and the line under it, for both modes at once, in one cell: only the open mode's words
+     show, but the bar is always as tall as the longer of the two. So the switch beside them stays put
+     when it is pressed, and nothing under it jumps up or down. -->
+{#snippet names()}
+  <span class:away={mode !== 'adventure'}>{t('Back Through the Checkpoints')}</span>
+  <span class:away={mode !== 'arena'}>{t('Carnival Arena')}</span>
+{/snippet}
+{#snippet abouts()}
+  <span class:away={mode !== 'adventure'}>{t('Oriens travelling back through Orien’s history keep meeting stray checkpoints: lost, a little glitchy, never evil. Beat one and it calms down.')}</span>
+  <span class:away={mode !== 'arena'}>{t('Send your team against other players’ teams and climb the season ranking.')}</span>
+{/snippet}
+
 {#snippet modes()}
-  <div class="mode-tabs" role="tablist" aria-label="Battle mode">
-    <button role="tab" aria-selected={mode === 'adventure'} class:on={mode === 'adventure'} onclick={() => mode = 'adventure'}><MapIcon size={15}/>Adventure</button>
-    <button role="tab" aria-selected={mode === 'arena'} class:on={mode === 'arena'} onclick={() => mode = 'arena'}><Trophy size={15}/>Arena</button>
+  <div class="mode-tabs" role="tablist" aria-label={t('Battle mode')}>
+    <button role="tab" aria-selected={mode === 'adventure'} class:on={mode === 'adventure'} onclick={() => mode = 'adventure'}><MapIcon size={15}/>{t('Adventure')}</button>
+    <button role="tab" aria-selected={mode === 'arena'} class:on={mode === 'arena'} onclick={() => mode = 'arena'}><Trophy size={15}/>{t('Arena')}</button>
   </div>
 {/snippet}
 
@@ -303,23 +417,20 @@
   {:else}
     <div class="sheet" bind:this={sheet}>
       {#if touch}
-        <!-- A phone's own top bar, under the status bar: back to the village, and the adventure's name. -->
+        <!-- A phone's own top bar, under the status bar: back to the village, the adventure's name, and the
+             Adventure/Arena switch, which stays in sight however far the page scrolls. -->
         <div class="navbar">
           <button class="icon leave" aria-label={t('Back')} onclick={close}><ChevronLeft size={26}/></button>
-          <h2>{mode === 'arena' ? 'Carnival Arena' : t('Back Through the Checkpoints')}</h2>
+          <h2 class="both">{@render names()}</h2>
+          {@render modes()}
         </div>
-        {@render modes()}
-        <p class="intro">{mode === 'arena'
-          ? 'Send your team against other players’ teams and climb the season ranking.'
-          : t('Oriens travelling back through Orien’s history keep meeting stray checkpoints: lost, a little glitchy, never evil. Beat one and it calms down.')}</p>
+        <p class="intro both">{@render abouts()}</p>
       {:else}
         <header>
           <span class="crest"><Swords size={20}/></span>
           <div class="title">
-            <h2>{mode === 'arena' ? 'Carnival Arena' : t('Back Through the Checkpoints')}</h2>
-            <p>{mode === 'arena'
-              ? 'Send your team against other players’ teams and climb the season ranking.'
-              : t('Oriens travelling back through Orien’s history keep meeting stray checkpoints: lost, a little glitchy, never evil. Beat one and it calms down.')}</p>
+            <h2 class="both">{@render names()}</h2>
+            <p class="both">{@render abouts()}</p>
           </div>
           {@render modes()}
           <button class="icon close" aria-label={t('Close')} title={t('Close')} onclick={close}><X size={18}/></button>
@@ -335,13 +446,14 @@
       {:else if mode === 'arena'}
         <div class="arena-page">
           <Arena
+            bind:this={arenaView}
             viewerId={viewer}
             {touch}
             oriens={data.oriens.map(o => ({ id: o.id, name: o.name, seed: o.seed, stage: o.stage as Level, evo: o.evo, outfit: o.outfit, class: o.class, battle_level: o.battle_level }))}
             call={async (method, path, body) => {
               const invoke = (window as any).__TAURI__?.core?.invoke;
-              if (!invoke) throw new Error('Carnival Arena requires the Orien Wallet app.');
-              return await invoke('market_call', { method, path, body: body ?? null });
+              if (!invoke) throw new Error(t('Carnival Arena requires the Orien Wallet app.'));
+              return await door(method, path, body);
             }}
           />
         </div>
@@ -426,7 +538,7 @@
           {#if touch}
             <button class="scrim" class:raised={detail} tabindex="-1" aria-label={t('Close')} onclick={() => detail = false}></button>
           {/if}
-          <aside class="stage" class:raised={detail} class:pulled={pulled > 0} inert={touch && !detail}
+          <aside class="stage" bind:this={stageSheet} class:raised={detail} class:pulled={pulled > 0} inert={touch && !detail}
             role={touch ? 'dialog' : undefined} aria-modal={touch && detail ? 'true' : undefined} aria-label={touch && stage ? tr(stage.name) : undefined}
             style:transform={pulled ? `translateY(${pulled}px)` : undefined}>
             {#if stage && chapter}
@@ -441,56 +553,68 @@
                   <button class="icon dismiss" aria-label={t('Close')} onclick={() => detail = false}><X size={18}/></button>
                 {/if}
               </div>
-              <section class="strays">
-                <h4>{t('Stray checkpoints')}</h4>
-                <div class="line">
-                  {#each stage.strays as foe (foe.slot)}
-                    <div class="foe" style:--c={CLASS_COLOURS[foe.class]}>
-                      <small>{t(LINE[foe.slot] ?? 'Rear')}</small>
-                      <Stray look={foe.look as StrayLook} size={touch ? 56 : foe.boss ? 70 : 64} label={foe.name}/>
-                      <span class="title-line">
-                        <b>{tr(foe.name)}</b>
-                        <span class="meta"><ClassTag of={foe.class} size={12}/><span class="hp"><Heart size={12}/>{foe.max_hp}</span></span>
-                      </span>
-                      <ul class="cards">
-                        {#each foe.cards as key}
-                          {@const card = cardOf(key)}
-                          {#if card}
-                            <li style:--k={CLASS_COLOURS[card.class]} use:tip={tr(card.effect)} tabindex="-1">
-                              <span class="gem" aria-hidden="true">{card.power || '–'}</span><span>{tr(card.name)}</span>
-                            </li>
-                          {/if}
-                        {/each}
-                      </ul>
-                    </div>
-                  {/each}
-                </div>
-              </section>
+              {#if !touch}{@render foes(stage)}{/if}
               <section class="team">
                 <h4>{t('Your team')}</h4>
-                <ol class="slots">
-                  {#each LINE as place, i}
-                    {@const member = team[i]}
-                    {@const p = member && find(member)}
-                    {#if touch}
-                      <!-- On a phone, a row each: front to rear, top to bottom. -->
-                      <li class="seat" class:filled={!!p}>
+                {#if touch}
+                  <!-- On a phone this is the step before every battle: who goes in, a row each, front to rear.
+                       Each seat opens its own choices, so changing one never means hunting down the sheet. -->
+                  {@const spare = pool.some(c => !team.some(m => m.id === c.id))}
+                  {#if pool.length > 1}<p class="lead">{t('This is your team. You can change any Orien before the battle starts.')}</p>{/if}
+                  <ol class="slots">
+                    {#each LINE as place, i}
+                      {@const member = team[i]}
+                      {@const p = member && find(member)}
+                      {@const open = swapping === i}
+                      <li class="seat" class:filled={!!p} class:open>
                         {#if p}<Orien seed={p.seed} stage={p.stage as Level} evo={p.evo} outfit={p.outfit} size={48} portrait/>
                         {:else}<span class="hole" aria-hidden="true"></span>{/if}
                         <small>{t(place)}</small>
                         {#if p}
                           <b>{p.name} <ClassTag of={p.class} size={12}/></b>
-                          <span class="lent">{p.borrowed && 'owner' in p ? format('Borrowed from {0}', p.owner.name) : t('Your Orien')}</span>
-                          <span class="moves">
-                            <button class="icon" aria-label={t('Move forward')} disabled={i === 0} onclick={() => move(i, -1)}><ChevronUp size={18}/></button>
-                            <button class="icon" aria-label={t('Move back')} disabled={i >= team.length - 1} onclick={() => move(i, 1)}><ChevronDown size={18}/></button>
-                            <button class="icon" aria-label={t('Take out of the team')} onclick={() => remove(i)}><X size={18}/></button>
+                          <span class="lent">
+                            {#if 'owner' in p && p.borrowed}{format('Borrowed from {0}', p.owner.name)}
+                            {:else}{t('Your Orien')}{#if !p.fed}{' · '}<em>{t('Not fed today')}</em>{/if}{/if}
                           </span>
                         {:else}
-                          <span class="lent">{t('Pick an Orien below')}</span>
+                          <b class="vacant">{t('Empty spot')}</b>
+                        {/if}
+                        {#if p ? pool.length > 1 : i === team.length && spare}
+                          <button class="action change" class:on={open} aria-expanded={open} onclick={() => swapping = open ? undefined : i}>
+                            {open ? t('Done') : p ? t('Change') : t('Add')}
+                          </button>
                         {/if}
                       </li>
-                    {:else}
+                      {#if open}
+                        {@const rows = choices(i)}
+                        {@const blocked = rows.map(c => whyAt(i, c)).find(Boolean)}
+                        <li class="choices">
+                          <p class="ask">{p ? format('Choose who replaces {0}', p.name) : t('Choose who joins the team')}</p>
+                          <!-- A tap can't show a disabled button's tip, so say it once here. -->
+                          {#if blocked}<p class="tell"><Info size={15}/>{blocked}</p>{/if}
+                          <ul class="pool">
+                            {#each rows as c (c.borrowed + ':' + c.id)}
+                              {@const seated = team.some(m => m.id === c.id)}
+                              <li class="pick">
+                                {@render whoOf(c)}
+                                <button class="action" disabled={!!whyAt(i, c)} onclick={() => seatIn(i, c)}>
+                                  {seated ? t('Trade places') : p ? t('Swap in') : t('Add')}
+                                </button>
+                              </li>
+                            {/each}
+                          </ul>
+                          {#if p && team.length > 1}
+                            <button class="action out" onclick={() => { remove(i); swapping = undefined; }}><X size={16}/>{t('Take out of the team')}</button>
+                          {/if}
+                        </li>
+                      {/if}
+                    {/each}
+                  </ol>
+                {:else}
+                  <ol class="slots">
+                    {#each LINE as place, i}
+                      {@const member = team[i]}
+                      {@const p = member && find(member)}
                       <li class="slot" class:filled={!!p}>
                         <small>{t(place)}</small>
                         {#if p}
@@ -508,50 +632,25 @@
                           <span class="lent">{t('Pick an Orien below')}</span>
                         {/if}
                       </li>
-                    {/if}
-                  {/each}
-                </ol>
-                {#if touch}
-                  <!-- A tap can't show a disabled button's tip, so say it once here. -->
-                  {#if team.length >= 3}
-                    <p class="tell"><Info size={15}/>{t('Your team is full. Take an Orien out first.')}</p>
-                  {:else if maxBorrowed > 0 && missingOwn > 0 && pool.some(p => p.borrowed && !team.some(m => m.id === p.id))}
-                    <p class="tell"><Info size={15}/>{t('Add all of your own Oriens before borrowing.')}</p>
-                  {:else if maxBorrowed > 0 && borrowed >= maxBorrowed && pool.some(p => p.borrowed && !team.some(m => m.id === p.id))}
-                    <p class="tell"><Info size={15}/>{t('You can borrow up to 2 Oriens.')}</p>
-                  {/if}
+                    {/each}
+                  </ol>
+                  <ul class="pool">
+                    {#each pool as p (p.borrowed + ':' + p.id)}
+                      {@const inTeam = team.some(m => m.id === p.id)}
+                      {@const reason = why(p)}
+                      <li class="pick" class:in={inTeam}>
+                        {@render whoOf(p)}
+                        {#if inTeam}
+                          <span class="state"><Check size={14}/>{t('In the team')}</span>
+                        {:else}
+                          <button class="action" disabled={!!reason} onclick={() => add(p)} use:tip={reason}>{t('Add')}</button>
+                        {/if}
+                      </li>
+                    {/each}
+                  </ul>
                 {/if}
-                <ul class="pool">
-                  {#each pool as p (p.borrowed + ':' + p.id)}
-                    {@const inTeam = team.some(m => m.id === p.id)}
-                    {@const reason = why(p)}
-                    {@const trait = traitOf(p.eyes)}
-                    <li class="pick" class:in={inTeam}>
-                      <Orien seed={p.seed} stage={p.stage as Level} evo={p.evo} outfit={p.outfit} size={42} close/>
-                      <div class="who">
-                        <b>{p.name} <ClassTag of={p.class} size={12}/>{#if p.battle_level} <small class="lvl">{format('Lv. {0}', p.battle_level)}</small>{/if}{#if p.evo} <small class="form">{format('Form {0}', p.evo + 1)}</small>{/if}</b>
-                        <span>
-                          {#if 'owner' in p && p.borrowed}
-                            <span class="owner"><Avatar name={p.owner.name} file={p.owner.picture} look={p.owner.look} load={picture} size={16}/>{format('Borrowed from {0}', p.owner.name)}</span>
-                            · {t(p.via === 'crew' ? 'Crewmate' : 'District neighbour')}
-                          {:else}
-                            {t('Your Orien')}{#if !p.fed} · <em>{t('Not fed today')}</em>{/if}
-                          {/if}
-                        </span>
-                        <span class="kit">
-                          {#each p.cards as key, n}{@const card = cardOf(key)}{#if card}{n ? ' · ' : ''}<span style:--k={CLASS_COLOURS[card.class]}>{tr(card.name)}</span>{/if}{/each}
-                          {#if trait}<span class="trait" use:tip={tr(trait.text)}> · {tr(trait.name)}</span>{/if}
-                        </span>
-                      </div>
-                      {#if inTeam}
-                        <span class="state"><Check size={14}/>{t('In the team')}</span>
-                      {:else}
-                        <button class="action" disabled={!!reason} onclick={() => add(p)} use:tip={touch ? null : reason}>{t('Add')}</button>
-                      {/if}
-                    </li>
-                  {/each}
-                </ul>
               </section>
+              {#if touch}{@render foes(stage)}{/if}
               <div class="go">
                 {@render warnings()}
                 {@render startButton()}
@@ -561,18 +660,23 @@
           {@render guide('after')}
         </div>
         {#if touch && stage && chapter}
-          <!-- The chosen stage and Start, under the thumb; the stage opens its sheet. -->
+          <!-- The chosen stage and the way on, under the thumb. Both open the stage's sheet: the team step
+               every battle starts from, so nobody fights without having seen who they are sending in. -->
           <div class="dock">
-            {@render warnings()}
             <div class="dock-row">
-              <button class="chosen" style:--c={CHAPTER_COLOURS[chapter.n - 1]} onclick={() => detail = true}
+              <button class="chosen" style:--c={CHAPTER_COLOURS[chapter.n - 1]} onclick={openTeam}
                 aria-label={format('Stage {0}', stage.n) + ' · ' + tr(stage.name)} aria-expanded={detail}>
                 <span class="hexagon" class:boss={stage.boss}>
                   {#if stage.boss && bossLook(stage)}<Stray look={bossLook(stage)!} size={30}/>{:else}{stage.n}{/if}
                 </span>
                 <b class="chosen-name">{tr(stage.name)}{#if !stage.rewarded}<span class="prize"><Ray size={12}/>+{stage.rays}</span>{/if}</b>
               </button>
-              {@render startButton()}
+              <button class="action primary start lineup" onclick={openTeam} aria-haspopup="dialog" aria-expanded={detail}>
+                <span class="faces" aria-hidden="true">
+                  {#each team as m (m.borrowed + ':' + m.id)}{@const p = find(m)}{#if p}<Orien seed={p.seed} stage={p.stage as Level} evo={p.evo} outfit={p.outfit} size={26} close/>{/if}{/each}
+                </span>
+                {t('Choose team')}<ChevronRight size={17}/>
+              </button>
             </div>
           </div>
         {/if}
@@ -591,7 +695,8 @@
     display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); container: adventure / inline-size; }
   /* The village stays just behind, softened. The blur sits on its own layer,
      so dialogs inside still centre on the window. */
-  .veil { position: absolute; inset: 0; background: color-mix(in srgb, var(--background) 76%, transparent);
+  /* (the plain colour first: iOS 16.0 and 16.1 have no color-mix() and would leave this see-through) */
+  .veil { position: absolute; inset: 0; background: var(--background); background: color-mix(in srgb, var(--background) 76%, transparent);
     -webkit-backdrop-filter: blur(9px) saturate(1.05); backdrop-filter: blur(9px) saturate(1.05); }
   .sheet { --gutter: clamp(18px, 2.4vw, 34px); position: relative; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr);
     overflow: hidden; }
@@ -599,6 +704,9 @@
   .crest { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 11px; color: #1f2a52;
     background: linear-gradient(150deg, #e6eeff, #b9c9ff); }
   .title { flex: 1; min-width: 0; display: grid; gap: 4px; }
+  .both { display: grid; }
+  .both > span { grid-area: 1 / 1; min-width: 0; }
+  .both > .away { visibility: hidden; }
   h2 { font-size: 21px; line-height: 1.2; font-weight: 680; letter-spacing: -.028em; }
   .title p { color: var(--dim); font-size: 13.5px; line-height: 1.45; max-width: 78ch; }
   .close { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--surface); }
@@ -704,12 +812,13 @@
   .who .lvl, .who .form { font-size: 11px; font-weight: 640; padding: 1px 6px; border-radius: 999px; background: var(--surface); border: 1px solid var(--stroke); color: var(--dim); font-variant-numeric: tabular-nums; }
   .who .form { color: var(--ink); border-color: color-mix(in srgb, #ffcf6a 55%, var(--stroke)); background: color-mix(in srgb, #ffcf6a 14%, transparent); }
   /* Adventure or Arena: the chosen one is solid gold, so the switch reads at a glance. */
-  .mode-tabs { display: inline-flex; gap: 3px; padding: 3px; border-radius: 999px; border: 1px solid var(--stroke); flex: none; margin-right: 6px; align-self: center; }
+  .mode-tabs { display: inline-flex; gap: 3px; padding: 3px; border-radius: 999px; border: 1px solid var(--stroke); flex: none; margin: -2px 6px 0 0; align-self: flex-start; }
   .mode-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 15px; border-radius: 999px;
     font-size: 13.5px; font-weight: 650; color: var(--ink); background: none; border: 0; cursor: pointer; }
   .mode-tabs button:hover:not(.on) { background: color-mix(in srgb, #ffcf6a 14%, transparent); }
   .mode-tabs button.on { background: #ffcf6a; color: #2a1d00; }
-  .touch .mode-tabs { display: grid; grid-template-columns: 1fr 1fr; margin: 12px var(--gutter) 0; align-self: stretch; }
+  /* On a phone the switch is the top bar's second row (the bar's own left padding is 4px, for the chevron). */
+  .touch .mode-tabs { flex: 1 1 100%; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; margin: 0 0 10px calc(var(--gutter) - 4px); }
   .touch .mode-tabs button { min-height: 44px; font-size: 14.5px; }
   /* The arena fills the sheet under the header, on the same glass, and scrolls inside it like the adventure's body. */
   .arena-page { grid-row: 2 / -1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; width: 100%; }
@@ -754,10 +863,12 @@
   /* A battle takes the same screen, kept clear of the notch and the home bar here, once: inside, the safe areas are 0. */
   .touch .sheet { --gutter: 18px; height: 100%; display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; }
   .touch .sheet > * { flex-shrink: 0; }
-  .navbar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 2px; min-height: calc(var(--safe-top, 0px) + 52px);
+  .navbar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-height: calc(var(--safe-top, 0px) + 52px);
     padding: var(--safe-top, 0px) var(--gutter) 0 4px; border-bottom: 1px solid var(--stroke);
-    background: color-mix(in srgb, var(--background) 92%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.3); backdrop-filter: blur(20px) saturate(1.3); }
-  .navbar h2 { flex: 1; min-width: 0; padding: 9px 0; font-size: 17px; line-height: 1.25; font-weight: 640; letter-spacing: -.024em; }
+    background: var(--background); background: color-mix(in srgb, var(--background) 92%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(1.3); backdrop-filter: blur(20px) saturate(1.3); }
+  .navbar h2 { flex: 1; min-width: 0; min-height: 52px; display: flex; align-items: center; padding: 9px 0; font-size: 17px; line-height: 1.25; font-weight: 640; letter-spacing: -.024em; }
+  .navbar h2.both { display: grid; align-content: center; }
   .leave { flex: none; color: var(--ink); }
   .intro { padding: 14px var(--gutter) 14px; color: var(--dim); font-size: 14px; line-height: 1.45; }
   .touch .empty { flex: 1; min-height: 50vh; padding: 32px var(--gutter); }
@@ -827,19 +938,35 @@
 
   .touch .team { padding-top: 16px; padding-bottom: 10px; }
   .touch .slots { display: block; }
-  /* The moves sit beside the place and name; where the Orien comes from runs on under them. */
-  .seat { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; grid-template-areas: 'art place moves' 'art name moves' 'art lent lent';
+  .lead { margin: 0 0 12px; color: color-mix(in srgb, var(--ink) 86%, var(--dim)); font-size: 14px; line-height: 1.4; }
+  /* A seat's Change button sits beside the place and name; where the Orien comes from runs on under them. */
+  .seat { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; grid-template-areas: 'art place act' 'art name act' 'art lent act';
     align-items: center; gap: 1px 12px; min-height: 68px;
-    margin-inline: calc(var(--gutter) * -1); padding: 8px calc(var(--gutter) - 10px) 9px var(--gutter); border-top: 1px solid var(--stroke); }
+    margin-inline: calc(var(--gutter) * -1); padding: 8px var(--gutter) 9px; border-top: 1px solid var(--stroke); }
+  .seat.open { background: color-mix(in srgb, #ffcf6a 9%, transparent); }
   .seat > :global(.creature), .seat > .hole { grid-area: art; justify-self: center; }
-  .seat small { grid-area: place; align-self: end; font-size: 12px; color: var(--dim); }
+  .seat small { grid-area: place; align-self: end; font-size: 13px; color: var(--dim); }
   .seat b { grid-area: name; align-self: start; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 15px; font-weight: 640; }
-  .seat .lent { grid-area: lent; font-size: 12.5px; }
-  .seat:not(.filled) .lent { grid-row: 2 / span 2; align-self: start; }
-  .seat .hole { width: 46px; height: 46px; margin: 0; }
-  .seat .moves { grid-area: moves; margin: 0; padding: 0; gap: 0; }
-  .seat .moves .icon { min-width: 44px; min-height: 44px; border-radius: 12px; color: var(--ink); }
-  .seat .moves .icon:disabled { opacity: .28; }
+  .seat .vacant { grid-row: 2 / span 2; color: var(--dim); font-weight: 560; }
+  .seat .lent { grid-area: lent; font-size: 13px; }
+  .seat .lent em { font-style: normal; color: color-mix(in srgb, #ffb35c 70%, var(--ink)); }
+  .seat .hole { width: 46px; height: 46px; margin: 0; border-color: color-mix(in srgb, var(--ink) 34%, transparent); }
+  .seat .change { grid-area: act; min-width: 86px; min-height: 44px; padding: 0 16px; border-radius: 12px; font-size: 14px; font-weight: 600;
+    color: var(--ink); background: none; border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); }
+  /* An empty spot asks to be filled; an open seat's button closes it again. */
+  .seat:not(.filled) .change, .seat .change.on { color: #2a1d00; background: #ffcf6a; border-color: transparent; }
+  /* The seat's choices open right under it, tied to it by the same gold. */
+  .choices { margin-inline: calc(var(--gutter) * -1); padding: 12px var(--gutter) 10px; border-inline-start: 3px solid #ffcf6a;
+    background: color-mix(in srgb, #ffcf6a 5%, transparent); }
+  .ask { font-size: 14.5px; font-weight: 640; letter-spacing: -.01em; }
+  .choices .tell { padding-top: 6px; }
+  .touch .choices .pool { margin-top: 8px; }
+  .choices .pick { padding-inline-start: calc(var(--gutter) - 3px); }
+  .touch .choices .pick .action { color: var(--ink); background: none; border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); }
+  .touch .choices .pick .action:disabled { opacity: .4; }
+  .out { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; min-height: 44px; margin-top: 2px; padding: 0 16px;
+    border-radius: 12px; font-size: 14px; font-weight: 560; color: var(--ink); background: none;
+    border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); }
   .tell { display: flex; align-items: flex-start; gap: 7px; padding-top: 12px; color: var(--dim); font-size: 13.5px; line-height: 1.4; }
   .tell :global(svg) { flex: none; margin-top: 1px; }
   .touch .pool { margin-top: 16px; }
@@ -861,7 +988,7 @@
   .touch .start:enabled:hover { background: var(--ink); }
 
   .dock { position: sticky; bottom: 0; z-index: 2; margin-top: auto; display: grid; gap: 8px; padding: 10px var(--gutter) calc(10px + var(--safe-bottom, 0px));
-    border-top: 1px solid var(--stroke); background: color-mix(in srgb, var(--background) 92%, transparent);
+    border-top: 1px solid var(--stroke); background: var(--background); background: color-mix(in srgb, var(--background) 92%, transparent);
     -webkit-backdrop-filter: blur(20px) saturate(1.3); backdrop-filter: blur(20px) saturate(1.3); }
   .dock-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
   .chosen { flex: 999 1 120px; min-width: 0; min-height: 50px; display: flex; align-items: center; gap: 10px; text-align: start; color: var(--ink); }
@@ -872,6 +999,12 @@
   .prize { display: inline-flex; align-items: center; gap: 2px; margin-inline-start: 8px; font-size: 12.5px; font-weight: 650; color: var(--dim);
     white-space: nowrap; vertical-align: 1px; }
   .dock .start { flex: 1 0 auto; width: auto; max-width: 100%; padding: 0 16px; font-size: 15.5px; }
+  /* The way on shows who is going in: the team's faces, then where the button leads. */
+  .dock .lineup { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 10px 0 9px; }
+  .faces { display: inline-flex; flex: none; }
+  .faces :global(.creature) { border-radius: 50%; overflow: hidden; background: color-mix(in srgb, var(--background) 88%, var(--ink));
+    box-shadow: 0 0 0 2px var(--ink); }
+  .faces :global(.creature + .creature) { margin-inline-start: -7px; }
   @media (prefers-reduced-motion: reduce) {
     .node, .node.open { animation: none; transition: none; }
     .scrim, .touch .stage { transition: none; }

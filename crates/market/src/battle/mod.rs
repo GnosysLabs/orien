@@ -21,6 +21,8 @@
 //! - `strays`: the adventure's stages and the Strays in each.
 //! - `team`: which Oriens someone can field, their own and borrowed ones.
 //! - `adventure`: progress, battles kept for replay, rewards and the cap.
+//! - `arena`: the Carnival Arena, ranked battles against other players'
+//!   teams in 4-week seasons, each paying a reward in Rays as it ends.
 //! - `routes`: the HTTP API under /api/market/battle.
 
 pub(crate) mod arena;
@@ -34,3 +36,5 @@ mod routes;
 mod team;
 
 pub(crate) use routes::routes;
+/// Settles Carnival Arena seasons as they end (arena.rs).
+pub use arena::watch as watch_arena;

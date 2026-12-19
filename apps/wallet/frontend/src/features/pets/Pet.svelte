@@ -292,7 +292,7 @@
     </div>
     {#if view?.home && (view.home.length || view.prices.rays?.egg != null)}
       <div class="house">
-        <h3>{t('Your house')}<small>{view.house?.count ?? 1}/{view.house?.max ?? 4} houses · {format('{0} of {1}', view.house?.used ?? view.home.length + 1, view.house?.size ?? 3)}</small></h3>
+        <h3>{t('Your house')}<small>{format('{0}/{1} houses', view.house?.count ?? 1, view.house?.max ?? 4)} · {format('{0} of {1}', view.house?.used ?? view.home.length + 1, view.house?.size ?? 3)}</small></h3>
         <ul>
           {#each view.home as mate (mate.id)}
             <li>
@@ -316,7 +316,7 @@
           {#if view.house?.price != null && (view.house.count ?? 1) < (view.house.max ?? 4)}
             <li class="spot">
               <span class="mate">🏠</span>
-              <span class="grow"><b>Add a house</b><small>{view.free ? t('Free') : price(view.house.price)} · +3 spots</small></span>
+              <span class="grow"><b>{t('Add a house')}</b><small>{view.free ? t('Free') : price(view.house.price)} · {format('+{0} spots', 3)}</small></span>
               <span class="acts"><span class="dim">{view.house.count ?? 1}/{view.house.max ?? 4}</span></span>
             </li>
           {/if}

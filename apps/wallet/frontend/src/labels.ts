@@ -1,4 +1,5 @@
 import { engineTexts } from './features/exchange/engine.ts';
+import type { pending } from './labels-pending.ts';
 
 // Only UI copy is translated. Names, addresses and quantities never enter the dictionary.
 export const labels = [
@@ -1092,7 +1093,7 @@ export const properNames = [
   'Moonrise', 'San Francisco', 'Koi', 'Mesa', 'Citrus', 'Drift',
 ] as const;
 
-export type Label = (typeof labels)[number] | (typeof properNames)[number];
+export type Label = (typeof labels)[number] | (typeof properNames)[number] | (typeof pending)[number];
 export type Template = Extract<Label, `${string}{0}${string}`>;
 export type Pack = {
   name: string;

@@ -8,12 +8,14 @@
   import Close from '@lucide/svelte/icons/x';
   import Chat from '@lucide/svelte/icons/message-circle';
   import { display } from '../../preferences.svelte.ts';
+  import { marketMessage } from '../pets/copy.ts';
   import type { Label } from '../../labels.ts';
   import type { Act } from '../../services/messages.ts';
   import { zone, type PetState } from '../../services/pets.ts';
   import { problem } from '../messages/model.ts';
   import Orien from '../pets/Orien.svelte';
   import PetPay from '../pets/PetPay.svelte';
+  import { market } from './market.ts';
   import { level, type Mood, type Stage } from '../pets/orien.ts';
 
   let { act, close, chat, changed, touch = false }: {
@@ -27,6 +29,8 @@
     changed: () => void;
   } = $props();
   const { t, tr, format, settings } = display();
+  // The app's door to Orien Network for an extra house; in the phone app, the one its village goes through.
+  const door = market();
   const numbers = $derived(new Intl.NumberFormat(settings.language, { maximumFractionDigits: 2 }));
 
   let view = $state.raw<PetState>();
@@ -102,7 +106,7 @@
   <header>
     <House size={17}/>
     <h2 id="house-title">{t('Your house')}</h2>
-    {#if view}<span class="count">{view.house?.count ?? 1}/{view.house?.max ?? 4} houses · {format('{0} of {1}', used, size)}</span>{/if}
+    {#if view}<span class="count">{format('{0}/{1} houses', view.house?.count ?? 1, view.house?.max ?? 4)} · {format('{0} of {1}', used, size)}</span>{/if}
     <button class="icon" aria-label={t('Close')} title={t('Close')} onclick={close}><Close size={16}/></button>
   </header>
 
@@ -116,11 +120,11 @@
     {@const houseIdx = Math.min(selectedHouse, houseCount - 1)}
     {@const slice = allOriens.slice(houseIdx * 3, houseIdx * 3 + 3)}
     {#if houseCount > 1}
-      <div class="htabs" role="tablist" aria-label="Your houses">
+      <div class="htabs" role="tablist" aria-label={t('Your Houses')}>
         {#each Array(houseCount) as _, i}
           {@const occ = Math.max(0, Math.min(3, allOriens.length - i * 3))}
           <button type="button" role="tab" aria-selected={houseIdx === i} class:on={houseIdx === i} onclick={() => selectedHouse = i}>
-            House {i + 1} · {occ}/3
+            {format('House {0}', i + 1)} · {occ}/3
           </button>
         {/each}
       </div>
@@ -149,7 +153,7 @@
         {/if}
       {/each}
       {#each Array(Math.max(0, 3 - slice.length)) as _}
-        <li class="spot empty-spot"><span class="who"><small>Empty spot in House {houseIdx + 1}</small></span></li>
+        <li class="spot empty-spot"><span class="who"><small>{format('Empty spot in House {0}', houseIdx + 1)}</small></span></li>
       {/each}
       {#if egg != null && used < size}
         <li class="spot">
@@ -162,13 +166,15 @@
         </li>
       {:else if used >= size}
         <li class="spot full"><span class="who"><small>{t('Your house is full. Three Oriens live in a house.')}</small></span></li>
+      {:else if view.prices.rays?.egg_waiting}
+        <li class="spot full"><span class="who"><small>{t('This spot is kept for your waiting egg. It moves in when it hatches.')}</small></span></li>
       {/if}
       {#if view.house?.price != null && houseCount < (view.house.max ?? 4)}
         <li class="spot">
           <span class="face">🏠</span>
           <span class="who">
-            <b>{confirmingHouse ? `Buy House ${houseCount + 1}?` : 'Add a house'}</b>
-            <small>{view.free ? t('Free') : price(view.house.price)} · +3 spots ({houseCount}/{view.house.max ?? 4} owned)</small>
+            <b>{confirmingHouse ? format('Buy House {0}?', houseCount + 1) : t('Add a house')}</b>
+            <small>{view.free ? t('Free') : price(view.house.price)} · {format('+{0} spots', 3)} ({format('{0}/{1} owned', houseCount, view.house.max ?? 4)})</small>
           </span>
           {#if confirmingHouse}
             <div class="confirm-row">
@@ -177,7 +183,7 @@
                 if (!invoke) { issue = 'Extra houses require the Orien Wallet app.'; confirmingHouse = false; return; }
                 busy = true; issue = ''; addedHouse = null;
                 try {
-                  const res = await invoke('market_call', { method: 'POST', path: '/pets/house', body: null }) as { count?: number };
+                  const res = await door('POST', '/pets/house') as { count?: number };
                   confirmingHouse = false;
                   await load();
                   changed?.();
@@ -186,17 +192,17 @@
                   addedHouse = nextCount;
                 } catch (e: any) { issue = String(e?.message ?? e); confirmingHouse = false; }
                 finally { busy = false; }
-              }}>{busy ? 'Adding…' : 'Confirm'}</button>
-              <button class="action" disabled={busy} onclick={() => confirmingHouse = false}>Cancel</button>
+              }}>{busy ? t('Adding…') : t('Confirm')}</button>
+              <button class="action" disabled={busy} onclick={() => confirmingHouse = false}>{t('Cancel')}</button>
             </div>
           {:else}
-            <button class="action" disabled={busy} onclick={() => { addedHouse = null; confirmingHouse = true; }}>Add a house</button>
+            <button class="action" disabled={busy} onclick={() => { addedHouse = null; confirmingHouse = true; }}>{t('Add a house')}</button>
           {/if}
         </li>
       {/if}
     </ul>
-    {#if addedHouse != null}<p class="done" role="status">House {addedHouse} added! You now have {addedHouse} of {view.house?.max ?? 4} houses ({addedHouse * 3} spots).</p>{/if}
-    {#if issue}<p class="alert" role="alert">{tr(issue)}</p>
+    {#if addedHouse != null}<p class="done" role="status">{format('House {0} added! You now have {1} of {2} houses ({3} spots).', addedHouse, addedHouse, view.house?.max ?? 4, addedHouse * 3)}</p>{/if}
+    {#if issue}<p class="alert" role="alert">{marketMessage(issue, t, format)}</p>
     {:else if moved !== undefined}
       <p class="done" role="status">{format('{0} is with you in Messages now.', moved ?? 'Orien')}
         <button class="action" onclick={chat}>{t('Open chat')}</button></p>

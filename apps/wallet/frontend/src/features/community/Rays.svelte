@@ -9,6 +9,7 @@
   import Muted from '@lucide/svelte/icons/volume-x';
   import Megaphone from '@lucide/svelte/icons/megaphone';
   import Swords from '@lucide/svelte/icons/swords';
+  import Trophy from '@lucide/svelte/icons/trophy';
   import Phrase from '../../components/Phrase.svelte';
   import Ray from '../../components/Ray.svelte';
   import { display } from '../../preferences.svelte.ts';
@@ -36,7 +37,7 @@
     got_follow: t('{0} followed you'), chat_reply: t('{0} replied to you in chat'), chat_reaction: t('{0} reacted to your message'),
     post: t('{0} posted'), reply: t('{0} replied'), streak: t('7-day streak'),
     crew_goal: t('Crew goal met: {0}'), crew_invite: t('{0} qualified through your invite'),
-    wheel: t('Lucky wheel'), battle: t('Adventure battles'),
+    wheel: t('Lucky wheel'), battle: t('Adventure battles'), arena: t('Carnival Arena season reward'),
   });
   type Row =
     | { type: 'event'; row: Rays['events'][number] }
@@ -116,7 +117,8 @@
       {@const mine = row.kind === 'post' || row.kind === 'reply' || row.kind === 'crew_goal'}
       {@const wheel = row.kind === 'wheel'}
       {@const battle = row.kind === 'battle'}
-      {@const person = wheel || battle ? undefined : mine ? f.you : row.from}
+      {@const arena = row.kind === 'arena'}
+      {@const person = wheel || battle || arena ? undefined : mine ? f.you : row.from}
       {@const dropped = row.status === 'dropped'}
       <div class="event" class:dropped>
         {#if person}
@@ -127,6 +129,9 @@
         {:else if battle}
           <!-- Won in the Orienverse adventure, Back Through the Checkpoints. -->
           <span class="symbol battle"><Swords size={19}/></span>
+        {:else if arena}
+          <!-- The Carnival Arena's Rays for a finished season. -->
+          <span class="symbol battle"><Trophy size={19}/></span>
         {:else}
           <span class="symbol"><Ray size={21}/></span>
         {/if}
@@ -165,6 +170,8 @@
         <span class="symbol"><Orien size={22} egg="still"/></span>
         <div class="description">
           {#if row.kind === 'adopt'}<span>{t('Adopted an Orien')}</span>
+          {:else if row.kind === 'nest'}<span>{t('Started a nest')}</span>
+          {:else if row.kind === 'house'}<span>{t('Bought an extra house')}</span>
           {:else}<Phrase text={t('Bought {0}')} values={[row.meals === 1 ? t('1 day of food') : format('{0} days of food', row.meals)]} bold={[0]}/>{/if}
           <div class="meta"><time datetime={date.toISOString()}>{clock.format(date)}</time></div>
         </div>
