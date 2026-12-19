@@ -25,6 +25,11 @@ export default function AdminOverview() {
         const free = disk ? disk.free / disk.total : null
         return (
           <>
+            {data.cloudflare_email?.problem && (
+              <p className="rounded-xl border border-stop/40 bg-stop/10 px-4 py-2 text-sm text-ink">
+                {data.cloudflare_email.problem}. Sign-in codes may be affected.
+              </p>
+            )}
             {data.email && <EmailWarning email={data.email} />}
             <h2 className="-mb-2 text-sm font-bold text-muted">Needs attention</h2>
             <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">

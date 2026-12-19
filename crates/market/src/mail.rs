@@ -1,4 +1,4 @@
-//! Sending email through Resend: sign-in codes, notices, and messages from
+//! Transactional email: sign-in codes, notices, and messages from
 //! the site's contact form.
 
 /// Where the contact form's messages go.
@@ -9,7 +9,15 @@ use std::sync::Mutex;
 
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde_json::{Value, json};
+
+mod cloudflare;
+pub(crate) use cloudflare::CloudflareUsage;
+
+enum Transport {
+    Resend(String),
+    Cloudflare(cloudflare::Client),
+}
 
 /// Resend's free plan: 100 emails a day (until midnight UTC), 3,000 a month.
 pub const DAILY_LIMIT: u64 = 100;
@@ -37,22 +45,41 @@ pub struct Refused {
 }
 
 pub struct Mailer {
-    /// The Resend key, or none to print codes to the server's log instead,
-    /// which is for trying the marketplace on one's own computer only.
-    key: Option<String>,
-    from: String,
+    /// None only for local development and tests.
+    transport: Option<Transport>,
+    from: Value,
     usage: Mutex<Usage>,
     /// Where the usage is kept between restarts.
     file: Option<PathBuf>,
 }
 
 impl Mailer {
+    pub fn cloudflare(account: &str, token: String, from: &str) -> Result<Mailer> {
+        let client = cloudflare::Client::new(account, token)?;
+        Ok(Mailer {
+            transport: Some(Transport::Cloudflare(client)),
+            from: cloudflare::sender(from)?,
+            ..Self::log_only()
+        })
+    }
+
     pub fn resend(key: String, from: &str) -> Mailer {
-        Mailer { key: Some(key), from: from.into(), usage: Mutex::new(Usage::default()), file: None }
+        Mailer { transport: Some(Transport::Resend(key)), from: json!(from), ..Self::log_only() }
     }
 
     pub fn log_only() -> Mailer {
-        Mailer { key: None, from: String::new(), usage: Mutex::new(Usage::default()), file: None }
+        Mailer { transport: None, from: Value::Null, usage: Mutex::new(Usage::default()), file: None }
+    }
+
+    pub(crate) fn cloudflare_usage(&self) -> Option<CloudflareUsage> {
+        match &self.transport {
+            Some(Transport::Cloudflare(client)) => Some(client.usage()),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn resend_usage(&self) -> Option<Usage> {
+        matches!(self.transport, Some(Transport::Resend(_))).then(|| self.usage())
     }
 
     /// Keeps the usage in `file`, and starts from what it holds.
@@ -99,7 +126,7 @@ impl Mailer {
             Some(title) => format!("{} sent you a message about {}", notice.from_name, title),
             None => format!("{} sent you a message", notice.from_name),
         };
-        let Some(key) = &self.key else {
+        let Some(transport) = &self.transport else {
             println!("would email {}: {subject} ({link})", notice.to_email);
             return Ok(());
         };
@@ -109,7 +136,7 @@ impl Mailer {
             "<p>{} on Orien Network.</p><p><a href=\"{link}\">Read it and reply</a></p>",
             escape(&subject)
         );
-        self.deliver(key, &notice.to_email, &subject, &text, &html)
+        self.deliver(transport, &notice.to_email, &subject, &text, &html)
     }
 
     /// Tells a seller someone took their swap offer: their wallet must be
@@ -120,7 +147,7 @@ impl Mailer {
             "{taker} took your offer on the Orien swap board.\n\nOpen Orien Wallet within 30 minutes so it can start the swap; \
              otherwise the offer goes back on the board.\n\n{origin}/swap/\n"
         );
-        let Some(key) = &self.key else {
+        let Some(transport) = &self.transport else {
             println!("would email {to}: {subject}");
             return Ok(());
         };
@@ -130,7 +157,7 @@ impl Mailer {
              otherwise the offer goes back on the board.</p>",
             escape(taker)
         );
-        self.deliver(key, to, &subject, &text, &html)
+        self.deliver(transport, to, &subject, &text, &html)
     }
 
     /// Tells a buyer the seller's wallet accepted their swap: their ORN are
@@ -143,7 +170,7 @@ impl Mailer {
              Your turn: open Orien Wallet and pay exactly what it shows ({btc}) to the address it shows, from your own wallet, \
              as soon as you can. Your ORN arrive once the seller takes the payment.\n\n{origin}/swap/\n"
         );
-        let Some(key) = &self.key else {
+        let Some(transport) = &self.transport else {
             println!("would email {to}: {subject}");
             return Ok(());
         };
@@ -154,7 +181,7 @@ impl Mailer {
              from your own wallet, as soon as you can. Your ORN arrive once the seller takes the payment.</p>",
             escape(seller)
         );
-        self.deliver(key, to, &subject, &text, &html)
+        self.deliver(transport, to, &subject, &text, &html)
     }
 
     /// Sends a message from the contact form to CONTACT, with the sender's
@@ -164,7 +191,7 @@ impl Mailer {
         let subject = format!("Message from {name}{at} on orien.network");
         let line = if business.is_empty() { String::new() } else { format!("Business: {business}\n") };
         let text = format!("From: {name} <{email}>\n{line}\n{message}\n\nReply to this email to answer them.\n");
-        let Some(key) = &self.key else {
+        let Some(transport) = &self.transport else {
             println!("would email {CONTACT}: {subject}\n{text}");
             return Ok(());
         };
@@ -176,18 +203,22 @@ impl Mailer {
             if business.is_empty() { String::new() } else { format!("<p><strong>Business:</strong> {}</p>", escape(business)) },
             escape(message)
         );
-        self.send(key, CONTACT, Some(email), &subject, &text, &html)
+        self.send(transport, CONTACT, Some(email), &subject, &text, &html)
     }
 
-    fn deliver(&self, key: &str, to: &str, subject: &str, text: &str, html: &str) -> Result<()> {
-        self.send(key, to, None, subject, text, html)
+    fn deliver(&self, transport: &Transport, to: &str, subject: &str, text: &str, html: &str) -> Result<()> {
+        self.send(transport, to, None, subject, text, html)
     }
 
-    fn send(&self, key: &str, to: &str, reply_to: Option<&str>, subject: &str, text: &str, html: &str) -> Result<()> {
+    fn send(&self, transport: &Transport, to: &str, reply_to: Option<&str>, subject: &str, text: &str, html: &str) -> Result<()> {
         let mut body = json!({ "from": self.from, "to": [to], "subject": subject, "text": text, "html": html });
         if let Some(reply_to) = reply_to {
             body["reply_to"] = json!(reply_to);
         }
+        let key = match transport {
+            Transport::Cloudflare(client) => return client.send(to, &body),
+            Transport::Resend(key) => key,
+        };
         let response = ureq::post("https://api.resend.com/emails")
             .header("Authorization", &format!("Bearer {key}"))
             .config()
@@ -206,15 +237,15 @@ impl Mailer {
                 .and_then(|answer| answer["name"].as_str().map(str::to_string))
                 .filter(|name| name.ends_with("_quota_exceeded"));
             self.note_usage(daily, monthly, why.as_deref(), at);
-            bail!("Resend refused the email ({status}): {detail}");
+            bail!("Resend refused the email ({status})");
         }
         self.note_usage(daily, monthly, None, at);
         Ok(())
     }
 
-    /// Sends `code` to `to`. Blocks while Resend answers.
+    /// Sends `code` to `to`. Blocks until the provider answers.
     pub fn send_code(&self, to: &str, code: &str) -> Result<()> {
-        let Some(key) = &self.key else {
+        let Some(transport) = &self.transport else {
             println!("sign-in code for {to}: {code}");
             return Ok(());
         };
@@ -229,7 +260,7 @@ impl Mailer {
              <p>It works for 15 minutes. If you did not ask for it, someone typed your email by mistake, \
              and you can ignore this.</p>"
         );
-        self.deliver(key, to, &format!("{code} is your Orien Network code"), &text, &html)
+        self.deliver(transport, to, &format!("{code} is your Orien Network code"), &text, &html)
     }
 }
 

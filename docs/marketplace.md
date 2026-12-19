@@ -92,9 +92,9 @@ together, with the founder's yes for what is installed:
    - a system user `orien-market`, and `/var/lib/orien-market` for its
      database and pictures;
    - `/usr/local/bin/orien-market`;
-   - `/etc/orien-market/` holding the Resend and OpenRouter keys (copied from
-     `~/.config/orien/` without being shown) and a copy of the genesis file,
-     readable by `orien-market` only;
+   - `/etc/orien-market/` holding the mail configuration described below,
+     the OpenRouter key and a copy of the genesis file, readable only by
+     the service and administrators;
    - the service `deploy/orien-market.service`, enabled and started;
    - nginx: `deploy/nginx-orien-market-limits.conf` into `conf.d`, the two
      `orien-market*.conf` snippets into `snippets`, and one `include` line
@@ -119,6 +119,114 @@ minute. `deploy/market.sh --rollback` goes back to the program from before;
 `--build-only` builds and tests without touching the server. It refuses a
 commit that lacks code the live server runs, so one deploy can't quietly
 undo another's.
+
+## Switching outbound email
+
+The website and wallets call Market. Only Market needs the sending token.
+The same templates, `--from` identity and contact form Reply-To work with
+either provider. Select one provider at startup. Market never retries a
+submission through the other provider, since the first may have accepted it.
+
+1. Check the account's [Email Sending limits](https://developers.cloudflare.com/email-service/platform/limits/)
+   and allow for login peaks. Sending to arbitrary users requires Workers
+   Paid. In [Email Sending](https://developers.cloudflare.com/email-service/get-started/send-emails/),
+   verify the existing sender domain `orien.network`. Leave Email Routing
+   off. Keep the apex MX records pointing to iCloud and preserve Apple
+   verification, SPF, DKIM, DMARC and Resend records. Review the proposed
+   MX and SPF records on `cf-bounce` and DKIM on `cf-bounce._domainkey`.
+   Check any proposed new DMARC policy against all senders before approving.
+   Stop if setup would replace incoming mail records. Wait for sending
+   domain verification before switching.
+2. Provision two files under `/etc/orien-market/`, owned by root with the
+   service group and mode `0640`. See [first-time setup](#first-time-mail-file-setup).
+   Put only the account ID in
+   `cloudflare-account-id` and only a token scoped to that account with
+   **Email Sending: Edit** in `cloudflare-email.token`. Keep the existing
+   Resend file and unit backup for rollback. Never pass tokens on the command line.
+3. From the reviewed, pushed commit, run `bash deploy/market.sh <commit>`
+   with the existing Resend unit still active. The script updates the binary
+   and leaves the installed unit alone. Publish the matching admin UI and
+   privacy page with `MARKETPLACE=1 bash deploy/site.sh` from the release
+   checkout with the site assets. No wallet release is needed.
+4. In the installed `/etc/systemd/system/orien-market.service` replace only
+   the `--resend-key` argument and its path with these two arguments, keeping
+   the line continuations as in `deploy/orien-market.service`.
+
+   ```text
+   --cloudflare-account-id-file /etc/orien-market/cloudflare-account-id
+   --cloudflare-token-file /etc/orien-market/cloudflare-email.token
+   ```
+
+   Run `systemctl daemon-reload`, `systemctl restart orien-market` and
+   `systemctl is-active orien-market`. Check the public listings endpoint
+   and the private admin Server page. After approval for live mail, verify
+   sign-in with a controlled account and a contact form message received
+   in iCloud with the submitter as Reply-To. Confirm receipt and sender
+   authentication. Check the [Activity log](https://developers.cloudflare.com/email-service/observability/logs/)
+   for delivery. The dashboard counts this process's submissions since
+   restart. [API acceptance](https://developers.cloudflare.com/email-service/api/send-emails/rest-api/)
+   includes queued mail and cannot guarantee final delivery. A request
+   failure warning clears on the next successful submission.
+
+For rollback restore the previous unit with only `--resend-key` for mail,
+reload systemd and restart Market. Verify service health and the Resend
+dashboard. Restore the unit **before** any binary rollback, since older
+binaries do not recognize the Cloudflare flags. No database change is needed.
+
+### First-time mail file setup
+
+Run this personally in a private Mac Terminal session without input recording.
+Use the known SSH host key and your usual SSH key. The default destination
+comes from `deploy/market.sh`. The unit runs as user and group `orien-market`,
+so `root:orien-market` and `0640` give the service read access without write
+access. This assumes the existing service directory is accessible to that group.
+
+Copy the entire block unchanged. Enter each value only at its hidden prompt.
+Python's [getpass](https://docs.python.org/3/library/getpass.html) aborts here
+if it cannot hide input. The values go to SSH over [standard input](https://docs.python.org/3/library/subprocess.html).
+They are absent from the shell command, command arguments and environment.
+The remote command refuses to replace files and prints only ownership, modes
+and names. If a file already exists, stop and check the installation separately.
+
+```sh
+python3 -I - <<'PY'
+import getpass, re, subprocess, warnings
+warnings.simplefilter("error", getpass.GetPassWarning)
+account = getpass.getpass("Cloudflare account ID (hidden): ").strip()
+if not re.fullmatch(r"[0-9a-fA-F]{32}", account):
+    raise SystemExit("Expected a 32-digit hexadecimal account ID")
+token = getpass.getpass("Email Sending token (hidden): ").strip()
+if not re.fullmatch(r"[!-~]+", token):
+    raise SystemExit("Expected a single nonempty token")
+remote = r"""
+set -eu
+umask 077
+cd /etc/orien-market
+a=cloudflare-account-id
+t=cloudflare-email.token
+for f in "$a" "$t"; do
+    if [ -e "$f" ] || [ -L "$f" ]; then echo "$f already exists" >&2; exit 1; fi
+done
+d=$(mktemp -d .mail.XXXXXXXX)
+trap 'rm -f "$d/$a" "$d/$t"; rmdir "$d"' EXIT
+IFS= read -r account
+printf '%s\n' "$account" > "$d/$a"
+cat > "$d/$t"
+test -s "$d/$t"
+chown root:orien-market "$d/$a" "$d/$t"
+chmod 0640 "$d/$a" "$d/$t"
+ln -T "$d/$a" "$a"
+ln -T "$d/$t" "$t"
+stat -c '%U:%G %a %n' "$a" "$t"
+"""
+subprocess.run(["ssh", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
+                "root@cyphers-vps", remote], input=(account + "\n" + token).encode(), check=True)
+PY
+```
+
+Expect two lines beginning with `root:orien-market 640`. This step does not
+activate the files or restart the service. If SSH cannot verify the host key,
+verify the host independently before trying again.
 
 ## In pieces
 

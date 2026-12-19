@@ -119,7 +119,8 @@ export default function PrivacyPage() {
             To end the connection, disconnect ORIEN Network in your wallet.
           </li>
           <li>
-            <strong>Resend</strong> delivers our emails, so it handles your email address and the emails we send you.
+            We use <strong>Cloudflare Email Sending</strong> or <strong>Resend</strong> to deliver email. The provider we
+            use receives your email address and the contents of the email.
           </li>
           <li>
             <strong>OpenRouter</strong> and the AI model it runs check everything posted before anyone else sees it:

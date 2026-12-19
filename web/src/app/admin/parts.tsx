@@ -94,7 +94,15 @@ export type Overview = {
   /** Each validator asked over the network, wherever it runs. */
   validators: { seat: number; name: string; up: boolean; epoch: number }[] | null
   /** Emails Resend says we've used, as of the last email sent. */
-  email?: Email
+  email?: Email | null
+  cloudflare_email?: CloudflareEmail | null
+}
+
+type CloudflareEmail = {
+  accepted: number
+  rejected: number
+  failed: number
+  problem: string | null
 }
 
 export type Email = {
@@ -802,6 +810,20 @@ export function EmailWarning({ email }: { email: Email }) {
         ? `Resend stopped sending ${ago(use.refused.at)}: the ${use.refused.why.startsWith('daily') ? 'daily' : 'monthly'} email limit is used up. Sign-in codes can't be sent until it resets.`
         : `Emails are near Resend's limit: ${count(use.today)} of ${count(email.daily_limit)} today, ${count(use.month)} of ${count(email.monthly_limit)} this month.`}
     </p>
+  )
+}
+
+export function CloudflareEmailCard({ email }: { email: CloudflareEmail }) {
+  return (
+    <Card title="Cloudflare Email Sending">
+      <Row label="Accepted or queued">{count(email.accepted)}</Row>
+      <Row label="Rejected or bounced">{count(email.rejected)}</Row>
+      <Row label="Request failures">{count(email.failed)}</Row>
+      {email.problem && <p className="mt-2 text-sm text-stop">{email.problem}</p>}
+      <p className="mt-2 text-xs leading-relaxed text-muted">
+        Market counts requests since its last restart. Check Cloudflare’s Activity log for final delivery.
+      </p>
+    </Card>
   )
 }
 

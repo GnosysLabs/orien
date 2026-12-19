@@ -1,6 +1,6 @@
 'use client'
 
-import { bytes, Card, EmailCard, Frame, NetworkView, Row, usePoll, type Overview } from '../parts'
+import { bytes, Card, CloudflareEmailCard, EmailCard, Frame, NetworkView, Row, usePoll, type Overview } from '../parts'
 
 /** Server: the validators, the disk, the emails and the services. */
 export default function AdminServer() {
@@ -35,6 +35,7 @@ export default function AdminServer() {
                 <p className="text-sm text-muted">The network did not answer.</p>
               )}
             </Card>
+            {data.cloudflare_email && <CloudflareEmailCard email={data.cloudflare_email} />}
             {data.email && <EmailCard email={data.email} />}
             <Card title="Services on this server">
               {data.server.services.map((s) => (

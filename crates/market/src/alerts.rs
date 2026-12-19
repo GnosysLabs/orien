@@ -6,7 +6,7 @@
 //! such as a new report, is said once.
 //!
 //! The watcher looks every five minutes at the validators, checkpoints, the
-//! server's disk and Resend's email counts, and hourly at the OpenRouter
+//! server's disk and the email service, and hourly at the OpenRouter
 //! credit. Short blips are let pass: a validator must miss twice in a row
 //! before it's said.
 //!
@@ -366,8 +366,16 @@ fn look_at_disk(alerts: &Alerts) {
 
 fn look_at_email(app: &crate::api::App) {
     let alerts = app.alerts();
-    let usage = app.mailer().usage();
-    if usage.at == 0 {
+    if let Some(usage) = app.mailer().cloudflare_usage() {
+        if let Some(problem) = usage.problem {
+            alerts.trouble("cloudflare email", format!("{problem}. Sign-in codes may be affected."));
+        } else {
+            alerts.fine("cloudflare email", "Cloudflare is accepting emails again.");
+        }
+        return;
+    }
+    let Some(usage) = app.mailer().resend_usage() else { return };
+    if usage.at == 0 && usage.refused.is_none() {
         return;
     }
     let midnight = now() / 86_400 * 86_400;

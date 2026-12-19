@@ -27,8 +27,13 @@ struct Args {
     /// marketplace on this computer. On the server, nginx serves the site.
     #[arg(long)]
     site: Option<PathBuf>,
-    /// A file holding the Resend key that sends sign-in codes. Without it,
-    /// codes are printed here instead: for trying it on this computer.
+    /// Cloudflare account ID file for outbound Email Sending.
+    #[arg(long, requires = "cloudflare_token_file", conflicts_with = "resend_key")]
+    cloudflare_account_id_file: Option<PathBuf>,
+    /// File containing a Cloudflare token with Email Sending edit permission.
+    #[arg(long, requires = "cloudflare_account_id_file", conflicts_with = "resend_key")]
+    cloudflare_token_file: Option<PathBuf>,
+    /// Use Resend instead, reading its sending key from this file.
     #[arg(long)]
     resend_key: Option<PathBuf>,
     /// A file holding the OpenRouter key that checks listings and names
@@ -392,6 +397,23 @@ fn admin(store: &Store, images: &Folder, command: Admin) -> Result<()> {
     Ok(())
 }
 
+impl Args {
+    fn mailer(&self, secure: bool) -> Result<Mailer> {
+        let read = |path: &PathBuf| -> Result<String> {
+            let text = std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
+            anyhow::ensure!(!text.trim().is_empty(), "empty mail configuration file {}", path.display());
+            Ok(text.trim().to_owned())
+        };
+        match (&self.cloudflare_account_id_file, &self.cloudflare_token_file, &self.resend_key) {
+            (Some(account), Some(token), None) => Mailer::cloudflare(&read(account)?, read(token)?, &self.from),
+            (None, None, Some(path)) => Ok(Mailer::resend(read(path)?, &self.from)
+                .keeping_usage_in(self.db.parent().unwrap_or(std::path::Path::new(".")).join("resend-usage.json"))),
+            (None, None, None) if !secure => Ok(Mailer::log_only()),
+            _ => anyhow::bail!("configure --cloudflare-account-id-file and --cloudflare-token-file together, or --resend-key alone"),
+        }
+    }
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let args = Args::parse();
@@ -401,15 +423,7 @@ async fn main() -> Result<()> {
     }
     let address = args.address.clone().ok_or_else(|| anyhow::anyhow!("say the marketplace's own Orien address with --address"))?;
     let secure = args.origin.starts_with("https://");
-    let mailer = match &args.resend_key {
-        Some(path) => {
-            let key = std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
-            Mailer::resend(key.trim().to_string(), &args.from)
-                .keeping_usage_in(args.db.parent().unwrap_or(std::path::Path::new(".")).join("resend-usage.json"))
-        }
-        None if secure => anyhow::bail!("a live marketplace needs --resend-key to send sign-in codes"),
-        None => Mailer::log_only(),
-    };
+    let mailer = args.mailer(secure)?;
     let mut translator = orien_market::translate::Translator::Off;
     let mut pets_brain = orien_market::pets::Brain::Off;
     let screener = match &args.openrouter_key {
@@ -617,4 +631,23 @@ async fn main() -> Result<()> {
         })
         .await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod mail_tests {
+    use super::*;
+
+    #[test]
+    fn require_one_complete_provider_for_https() {
+        let args = Args::try_parse_from(["market"]).unwrap();
+        assert!(args.mailer(true).is_err());
+        assert!(args.mailer(false).is_ok());
+        let account = "--cloudflare-account-id-file";
+        let token = "--cloudflare-token-file";
+        assert!(Args::try_parse_from(["market", account, "a"]).is_err());
+        assert!(Args::try_parse_from(["market", token, "b"]).is_err());
+        assert!(Args::try_parse_from(["market", account, "a", token, "b", "--resend-key", "c"]).is_err());
+        assert!(Args::try_parse_from(["market", account, "a", token, "b"]).is_ok());
+        assert!(Args::try_parse_from(["market", "--resend-key", "c"]).is_ok());
+    }
 }
