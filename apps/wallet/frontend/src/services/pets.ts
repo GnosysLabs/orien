@@ -22,9 +22,19 @@ export type PetState = {
   pet: Pet | null; free: boolean;
   /** In Rays. A Market from before an Orien took Rays only names no `rays`
    *  prices: then nothing can be paid here. */
-  prices: { packs: { meals: number; rays?: number }[]; rays?: { adopt: number; meal: number } };
+  prices: { packs: { meals: number; rays?: number }[]; rays?: { adopt: number; meal: number;
+    /** The next egg when they already have an Orien; null once the house is full. */
+    egg?: number | null; eggs?: number[] } };
+  /** The other Oriens living in their house. A Market from before houses sends none. */
+  home?: HomePet[];
+  /** Spots in the house, the one in Messages counted. */
+  house?: { size: number; used: number };
   /** Settled Rays that can pay, and why they can't if they can't. */
   rays?: { balance: number; on_hold: number; reason: string | null };
+};
+/** An Orien living at home, not the one in Messages. */
+export type HomePet = {
+  id: number; name: string | null; seed: number; stage: Stage; mood: Mood; fed_today: boolean; can_feed: boolean; fed_days: number;
 };
 export type PetSaid = { messages: PetMessage[]; state: PetState };
 

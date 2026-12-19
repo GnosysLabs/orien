@@ -232,7 +232,10 @@ export type Action =
   /** Paid with settled Rays, or free for the shop's own accounts (no `rays`). */
   | { kind: 'petorder'; item: 'adopt' | 'food'; meals: number; rays?: boolean; tz: number }
   | { kind: 'petname'; name: string; tz: number; lang: string }
-  | { kind: 'petfeed'; tz: number; lang: string }
+  /** The Orien in Messages, or `id` (one at home), or `all` that can eat now. */
+  | { kind: 'petfeed'; tz: number; lang: string; id?: number; all?: boolean }
+  /** Home Orien `id` comes to Messages; the one there goes home. */
+  | { kind: 'petactive'; id: number }
   | { kind: 'worldhelp'; district: number; project: string; day: number }
   | { kind: 'petforget'; id?: number }
   | { kind: 'announcements'; before?: number }
@@ -268,6 +271,7 @@ interface Results {
   petorder: { order: null; state?: PetState };
   petname: PetSaid;
   petfeed: PetSaid;
+  petactive: { state: PetState };
   worldhelp: import('../features/orienverse/world.ts').Projects;
   petforget: PetState;
   announcements: Announcements;

@@ -63,7 +63,9 @@ use crate::rays::RAY;
 use crate::store::{Store, now, orn};
 
 mod figures;
+mod house;
 mod world;
+pub use house::{EGGS, HOUSE, OrienRef};
 pub(crate) use figures::Live;
 
 const DAY: u64 = 24 * 3600;
@@ -607,6 +609,7 @@ impl Store {
         if !has {
             self.db.execute("ALTER TABLE pet_orders ADD COLUMN sent INTEGER", [])?;
         }
+        self.create_house_tables()?;
         world::create_homes(self)
     }
 
@@ -666,6 +669,10 @@ impl Store {
             .db
             .query_row("SELECT owner, seed, fed_days FROM pets WHERE account = ?1", [account], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
             .optional()?;
+        let found = match found {
+            Some(found) => Some(found),
+            None => self.pet_home_of_account(account)?,
+        };
         Ok(match found {
             Some((owner, seed, days)) => {
                 let owner_name: Option<String> =
@@ -864,7 +871,11 @@ impl Store {
         }
         tx.execute("DELETE FROM pet_messages WHERE owner = ?1", [owner])?;
         tx.execute("DELETE FROM pet_facts WHERE owner = ?1", [owner])?;
-        tx.execute("DELETE FROM pets WHERE owner = ?1", [owner])?;
+        // The next Orien at home comes to Messages; with nobody home, the
+        // house is given up.
+        if !self.pet_promote(owner)? {
+            tx.execute("DELETE FROM pets WHERE owner = ?1", [owner])?;
+        }
         tx.commit()?;
         Ok(Some(pet.name.unwrap_or_else(|| "an unnamed egg".into())))
     }
@@ -890,9 +901,7 @@ impl Store {
     /// A new Orien for `owner`: looks and personality picked now, the first
     /// meal eaten, the rest in the pantry. Today counts as fed.
     fn pet_hatch(&self, owner: i64, tz: i64, at: u64) -> Result<()> {
-        let seed = u32::from_le_bytes(crate::store::random::<4>()?) as i64;
-        let traits = two(TRAITS)?.map(|(name, _)| name);
-        let likes = two(LIKES)?;
+        let (seed, traits, likes) = house::hatchling()?;
         let day = local_day(at, zone(tz));
         self.db.execute(
             "INSERT INTO pets (owner, seed, traits, likes, hatched, meals, fed_days, fed_day, fed_at, tz, noted_day)
@@ -900,8 +909,8 @@ impl Store {
             params![
                 owner,
                 seed,
-                serde_json::to_string(&traits)?,
-                serde_json::to_string(&likes)?,
+                traits,
+                likes,
                 at as i64,
                 FIRST_MEALS - 1,
                 day,
@@ -957,8 +966,11 @@ impl Store {
         ensure!(self.shop_free(owner)?, "Pay with Rays to do that.");
         match kind {
             "adopt" => {
-                ensure!(self.pet(owner)?.is_none(), "You already have an Orien.");
-                self.pet_hatch(owner, tz, at)
+                self.egg_allowed(owner)?;
+                match self.pet(owner)? {
+                    Some(_) => self.pet_hatch_another(owner, tz, at),
+                    None => self.pet_hatch(owner, tz, at),
+                }
             }
             "food" => {
                 ensure!(PACKS.contains(&meals), "Pick a food pack.");
@@ -979,13 +991,11 @@ impl Store {
         }
         let pet = self.pet(owner)?;
         let (meals, price) = match kind {
-            "adopt" => {
-                ensure!(pet.is_none(), "You already have an Orien.");
-                (FIRST_MEALS, ADOPT_RAYS)
-            }
+            // A first egg brings its meals; later ones share the pantry.
+            "adopt" => (if pet.is_none() { FIRST_MEALS } else { 0 }, self.egg_allowed(owner)?),
             "food" => {
                 ensure!(PACKS.contains(&meals), "Pick a food pack.");
-                let pet = pet.context("Adopt an Orien first.")?;
+                let pet = pet.as_ref().context("Adopt an Orien first.")?;
                 ensure!(pet.meals + meals <= PANTRY_MAX, "The pantry is full.");
                 (meals, meals * MEAL_RAYS)
             }
@@ -1005,7 +1015,9 @@ impl Store {
                 (cost - balance + RAY - 1) / RAY
             );
         }
-        if kind == "adopt" {
+        if kind == "adopt" && pet.is_some() {
+            self.pet_hatch_another(owner, tz, at)?;
+        } else if kind == "adopt" {
             self.pet_hatch(owner, tz, at)?;
         } else {
             self.db.execute("UPDATE pets SET meals = meals + ?2 WHERE owner = ?1", params![owner, meals])?;
@@ -2035,6 +2047,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/market/pets/orders/{id}", post(paid))
         .route("/api/market/pets/name", post(name))
         .route("/api/market/pets/feed", post(feed))
+        .route("/api/market/pets/active", post(house::switch))
         .route("/api/market/pets/facts/{id}", delete(forget_one))
         .route("/api/market/pets/forget", post(forget_all))
 }
@@ -2069,8 +2082,15 @@ fn view(store: &Store, account: i64, at: u64) -> Result<Value> {
             "adopt": ADOPT_RAYS.to_string(),
             "meal": MEAL_RAYS.to_string(),
             "packs": PACKS.iter().map(|m| json!({ "meals": m, "orn": (m * MEAL_RAYS).to_string(), "rays": m * MEAL_RAYS })).collect::<Vec<_>>(),
-            "rays": { "adopt": ADOPT_RAYS, "meal": MEAL_RAYS },
+            // `egg`: the next egg's price when someone already has an
+            // Orien and their house has room (else null).
+            "rays": {
+                "adopt": ADOPT_RAYS, "meal": MEAL_RAYS, "eggs": EGGS,
+                "egg": if store.pet(account)?.is_some() { store.egg_price(account)? } else { None },
+            },
         },
+        "home": store.pet_home_view(account, at)?,
+        "house": { "size": HOUSE, "used": store.oriens(account)?.len() },
         // Settled Rays only, and why not if they can't use them.
         "rays": {
             "balance": store.shop_balance(account)? as f64 / RAY as f64,
@@ -2089,7 +2109,7 @@ fn fresh(value: Value) -> Response {
 fn owner_of(app: &App, headers: &HeaderMap) -> Result<i64, Failure> {
     let account = app.signed_in(headers)?;
     let store = app.store();
-    if store.pet_of_account(account)?.is_some() || store.room_bot_id()? == Some(account) {
+    if store.pet_of_account(account)?.is_some() || store.pet_home_of_account(account)?.is_some() || store.room_bot_id()? == Some(account) {
         return Err(Failure::Forbidden("this account can't have an Orien".into()));
     }
     Ok(account)
@@ -2224,6 +2244,11 @@ pub(crate) struct Feeding {
     #[serde(default)]
     tz: i64,
     lang: Option<String>,
+    /// An Orien at home, by its own account, instead of the one in Messages.
+    id: Option<i64>,
+    /// Every Orien that can eat now, the one in Messages included.
+    #[serde(default)]
+    all: bool,
 }
 
 /// Feeds it; it thanks them, and the day's chat opens.
@@ -2232,8 +2257,24 @@ async fn feed(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Js
     let named = {
         let store = app.store();
         store.pet_seen(owner, request.tz, request.lang.as_deref())?;
-        store.pet_feed(owner, request.tz, now()).map_err(refused)?;
-        store.pet(owner)?.is_some_and(|p| p.name.is_some())
+        if let Some(id) = request.id {
+            store.pet_feed_home(owner, id, request.tz, now()).map_err(refused)?;
+            return Ok(fresh(json!({ "messages": [], "state": view(&store, owner, now())? })));
+        }
+        if request.all {
+            // The one in Messages eats first; then the ones at home while
+            // the pantry lasts. Refused only if nobody could eat.
+            let first = store.pet_feed(owner, request.tz, now());
+            let home = store.pet_feed_homes(owner, request.tz, now())?;
+            let ate = first.is_ok();
+            if !ate && home == 0 {
+                first.map_err(refused)?;
+            }
+            ate && store.pet(owner)?.is_some_and(|p| p.name.is_some())
+        } else {
+            store.pet_feed(owner, request.tz, now()).map_err(refused)?;
+            store.pet(owner)?.is_some_and(|p| p.name.is_some())
+        }
     };
     let mut said = Vec::new();
     if named {
@@ -2634,7 +2675,7 @@ mod tests {
         assert!(store.pet_recent(maya, pet.context_from).unwrap().is_empty(), "nor what it heard before");
     }
 
-    fn give_rays(store: &Store, account: i64, rays: i64) {
+    pub(super) fn give_rays(store: &Store, account: i64, rays: i64) {
         store
             .db
             .execute(
@@ -2670,7 +2711,7 @@ mod tests {
                 "adopt": "10",
                 "meal": "1",
                 "packs": [{ "meals": 1, "orn": "1", "rays": 1 }, { "meals": 7, "orn": "7", "rays": 7 }, { "meals": 30, "orn": "30", "rays": 30 }],
-                "rays": { "adopt": 10, "meal": 1 },
+                "rays": { "adopt": 10, "meal": 1, "eggs": [10, 50, 100], "egg": null },
             })
         );
         let short = store.pet_rays(maya, "adopt", 0, TZ, AT).unwrap_err().to_string();
@@ -2683,7 +2724,8 @@ mod tests {
         let pet = store.pet(maya).unwrap().unwrap();
         assert_eq!((pet.meals, pet.fed_days), (2, 1), "three meals, the first eaten at hatching");
         assert_eq!(store.shop_balance(maya).unwrap(), 10 * RAY);
-        assert!(store.pet_rays(maya, "adopt", 0, TZ, AT).unwrap_err().to_string().contains("already have"));
+        // A second egg waits until this one has a name and can move home.
+        assert!(store.pet_rays(maya, "adopt", 0, TZ, AT).unwrap_err().to_string().contains("Name your Orien first"));
         assert!(store.pet_rays(maya, "food", 5, TZ, AT).unwrap_err().to_string().contains("food pack"));
         store.pet_rays(maya, "food", 7, TZ, AT + 60).unwrap();
         assert_eq!(store.pet(maya).unwrap().unwrap().meals, 9);
@@ -2759,7 +2801,8 @@ mod tests {
         let (status, body) = ask_order(&app, &session, json!({ "kind": "food", "meals": 7, "rays": true, "tz": TZ })).await;
         assert_eq!(status, StatusCode::OK, "{body}");
         assert_eq!((body["state"]["rays"]["balance"].as_f64(), body["state"]["pet"]["meals"].as_i64()), (Some(3.0), Some(9)));
-        assert_eq!(body["state"]["prices"]["rays"], json!({ "adopt": 10, "meal": 1 }));
+        assert_eq!(body["state"]["prices"]["rays"], json!({ "adopt": 10, "meal": 1, "eggs": [10, 50, 100], "egg": 50 }));
+        assert_eq!(body["state"]["house"], json!({ "size": 3, "used": 1 }));
     }
 
     #[test]

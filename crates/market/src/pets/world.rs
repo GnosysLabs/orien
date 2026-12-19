@@ -111,6 +111,8 @@ fn neighborhood(store: &Store, viewer: i64, requested: Option<u32>) -> Result<Va
             "seed": row.get::<_, i64>(3)?,
             "stage": stage(row.get(4)?).0,
             "outfit": store.outfit(owner)?,
+            // The other Oriens living in this house (pets/house.rs).
+            "housemates": store.housemates(owner)?,
         }));
     }
     let at = crate::store::now();
@@ -144,7 +146,8 @@ mod tests {
         assert_eq!(initial["mine"], 2);
         assert_eq!(initial["residents"][0]["name"], "maya_pet");
         assert_eq!(initial["residents"][0]["owner"]["name"], "maya");
-        assert_eq!(initial["residents"][0].as_object().unwrap().len(), 8);
+        assert_eq!(initial["residents"][0].as_object().unwrap().len(), 9);
+        assert_eq!(initial["residents"][0]["housemates"], json!([]));
         assert!(initial["residents"][0]["decor"].is_string());
         assert_eq!(initial["residents"][0]["friends"],json!([]));
         store

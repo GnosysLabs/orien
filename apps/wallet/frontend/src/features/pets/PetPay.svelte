@@ -24,6 +24,8 @@
   const blocked = !!known.rays?.reason;
   const balance = known.rays?.balance ?? 0;
   const meal = known.prices.rays?.meal;
+  // Another egg for the house: it hatches in Messages and the one there moves home.
+  const another = what === 'adopt' && !!known.pet;
   const numbers = $derived(new Intl.NumberFormat(settings.language, { maximumFractionDigits: 2 }));
   let stage = $state<'loading' | 'review' | 'paying'>(known.free ? 'loading' : 'review');
   let error = $state('');
@@ -70,7 +72,7 @@
   {/if}
 {/snippet}
 
-<Modal title={what === 'adopt' ? t('Adopt an Orien') : t('Buy food')}
+<Modal title={another ? t('Adopt another Orien') : what === 'adopt' ? t('Adopt an Orien') : t('Buy food')}
   subtitle={ready ? t('Check the details, then confirm.') : undefined}
   {close} busy={stage === 'paying'} submit={ready ? pay : undefined} footer={foot}>
   <div class="hero" class:waiting={stage !== 'review'}>
@@ -82,7 +84,8 @@
   <div class="lines">
     <div class="line">
       <span class="grow"><b>{what === 'adopt' ? t('An Orien egg') : count === 1 ? t('1 day of food') : format('{0} days of food', count)}</b>
-        {#if what === 'adopt'}<small>{t('Includes 3 days of food')}</small>
+        {#if another}<small>{format('Hatches in Messages. {0} moves into your house.', known.pet?.name ?? '')}</small>
+        {:else if what === 'adopt'}<small>{t('Includes 3 days of food')}</small>
         {:else if meal !== undefined}<small>{meal === 1 ? t('1 Ray a day') : format('{0} Rays a day', numbers.format(meal))}</small>{/if}</span>
     </div>
     {#if !known.free && cost !== undefined}

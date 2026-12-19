@@ -74,7 +74,9 @@
       view = next;
       shut = false;
       // An egg paid for while this was open hatches in front of you.
-      if (next.pet && before && !before.pet) void hatch();
+      if (next.pet && before && (!before.pet || (!next.pet.name && next.pet.seed !== before.pet.seed))) void hatch();
+      // Another of their Oriens came to Messages: its own chat, from the start.
+      if (before?.pet && next.pet && next.pet.seed !== before.pet.seed) { messages = []; more = false; }
       if (next.pet?.name && (next.pet.last?.id ?? 0) > (messages.at(-1)?.id ?? 0)) await history();
       if (open && !disposed) changed(next.pet?.last?.id);
     } catch (error) {
@@ -114,7 +116,8 @@
 
   function adopted(next: PetState, rays = false) {
     paying = undefined;
-    const fresh = !view?.pet && !!next.pet;
+    const fresh = !!next.pet && (!view?.pet || (!next.pet.name && next.pet.seed !== view.pet.seed));
+    if (fresh && view?.pet) { messages = []; more = false; }
     view = next;
     if (fresh) void hatch();
     // Rays spent here: the Rays count in Community shows it at once.
@@ -203,6 +206,33 @@
     }
   }
 
+  /** Brings Orien `id` from home into Messages; this one goes home. */
+  async function swap(id: number) {
+    if (busy) return;
+    busy = true;
+    issue = '';
+    try {
+      const answer = await act({ kind: 'petactive', id });
+      if (disposed) return;
+      view = answer.state;
+      messages = [];
+      more = false;
+      if (answer.state.pet?.name) await history();
+      changed(answer.state.pet?.last?.id);
+    } catch (error) { fail(error); }
+    finally { busy = false; }
+  }
+
+  /** Feeds one Orien living at home, from the same pantry. */
+  async function feedHome(id: number) {
+    if (busy) return;
+    busy = true;
+    issue = '';
+    try { view = (await act({ kind: 'petfeed', id, tz: zone(), lang: lang() })).state; }
+    catch (error) { fail(error); }
+    finally { busy = false; }
+  }
+
   async function forget(id?: number) {
     if (busy) return;
     busy = true;
@@ -253,6 +283,32 @@
       <h2>{p.name}</h2>
       <small>{format('{0} Orien · day {1}', levelName(p.stage), p.fed_days)}</small>
     </div>
+    {#if view?.home && (view.home.length || view.prices.rays?.egg != null)}
+      <div class="house">
+        <h3>{t('Your house')}<small>{format('{0} of {1}', view.house?.used ?? view.home.length + 1, view.house?.size ?? 3)}</small></h3>
+        <ul>
+          {#each view.home as mate (mate.id)}
+            <li>
+              <span class="mate"><Orien seed={mate.seed} stage={mate.stage} mood={mate.mood} size={34} portrait label={mate.name ?? undefined}/></span>
+              <span class="grow"><b>{mate.name ?? 'Orien'}</b><small>{levelName(mate.stage)} · {mate.fed_today ? t('Fed today') : t('Hungry')}</small></span>
+              <span class="acts">
+                <button class="action tiny" disabled={busy || !p.name} onclick={() => swap(mate.id)}>{t('Bring to Messages')}</button>
+                {#if mate.can_feed && p.meals > 0}
+                  <button class="action tiny" disabled={busy} onclick={() => feedHome(mate.id)}>{t('Feed')}</button>
+                {/if}
+              </span>
+            </li>
+          {/each}
+          {#if view.prices.rays?.egg != null && payable}
+            <li class="spot">
+              <span class="mate"><Orien size={26} egg="still"/></span>
+              <span class="grow"><b>{t('Adopt another Orien')}</b><small>{view.free ? t('Free') : price(view.prices.rays.egg)}</small></span>
+              <span class="acts"><button class="action tiny" disabled={busy} onclick={() => paying = { item: 'adopt', meals: 0 }}>{t('Adopt')}</button></span>
+            </li>
+          {/if}
+        </ul>
+      </div>
+    {/if}
     <dl>
       {#if shop}
         <div class="outfit"><dt>{t('Outfit')}</dt><dd>{worn.length ? list.format(worn.map(id => lookName(byId.get(id)!.label))) : t('Nothing on yet')}
@@ -518,6 +574,14 @@
   .packs b { font-size: 12.5px; font-weight: 600; }
   .packs b, .packs small { text-wrap: balance; }
   ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--divider); }
+  /* Your house: the others at home, one hairline row each. */
+  .house { margin-bottom: 4px; }
+  .house li { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; column-gap: 10px; row-gap: 7px; padding: 9px 16px 10px var(--gutter); border-bottom: 1px solid var(--divider); font-size: 12.5px; }
+  .house .acts { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; }
+  .house .mate { width: 34px; height: 34px; display: grid; place-items: center; flex: none; }
+  .house .grow { flex: 1; min-width: 0; display: grid; }
+  .house .grow b { font-weight: 560; overflow-wrap: anywhere; }
+  .house .grow small { font-size: 11.5px; }
   .memory li { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px 8px var(--gutter); border-bottom: 1px solid var(--divider);
     font-size: 12.5px; line-height: 1.45; color: var(--ink); }
   .memory li span { flex: 1; min-width: 0; padding-top: 2px; }
