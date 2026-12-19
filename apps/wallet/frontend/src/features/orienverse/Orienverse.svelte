@@ -160,6 +160,7 @@
   export function refresh() { return visit(world?.district); }
   export function back() {
     if (adventuring) adventuring = false;
+    else if (housing) housing = false;
     else if (quest) quest = undefined;
     else if (selected?.focused) current?.select(null);
     else exit();
@@ -260,7 +261,7 @@
         </div>
       {/if}
       {@const toggle = t(paused ? 'Return to live view' : 'Pause view')}
-      <footer class:visiting={selected?.room}>
+      <footer class:visiting={selected?.room} class:picked={!!selected}>
         {#if selected}
           {@const pet = selected.resident}
           <div class="hud resident" class:hint={!selected.focused} aria-live="polite">
@@ -293,7 +294,7 @@
                   <House size={15}/>{selected.inside ? t('Peek inside') : t('See home')}
                 </button>
               {/if}
-              {#if act && pet.plot === world.mine}
+              {#if act && pet.plot === world.mine && !touch}
                 <button class="jump" onclick={() => housing = true}><House size={15}/>{t('Your house')}</button>
               {/if}
               <button class="icon" aria-label={t('Close')} onclick={() => current?.select(null)}><Close size={16}/></button>
@@ -315,20 +316,23 @@
           <button class="shutter" title={t('Take a snapshot')} aria-label={t('Take a snapshot')} onclick={capture}>
             <Camera size={19} strokeWidth={2.25}/><span>{t('Take a snapshot')}</span>
           </button>
-          {#if world.mine && act}
-            <button class="housebtn" onclick={() => housing = !housing} aria-pressed={housing} aria-label={t('Your house')}>
-              <House size={18}/><span>{t('Your house')}</span>
-            </button>
-          {/if}
-          {#if world.mine}
-            <button class="finder" onclick={findMine} disabled={busy} aria-label={t('Find My Orien')}>
-              <Locate size={18} strokeWidth={2.25}/><span>{t('Find My Orien')}</span>
-            </button>
-          {:else if touch}
-            <button class="finder" onclick={adopt} aria-label={t('Adopt an Orien')}>
-              <Heart size={18}/><span>{t('Adopt an Orien')}</span>
-            </button>
-          {/if}
+          <!-- On a phone, a row of its own under the map's tools: labelled, under the thumb. -->
+          <div class="go">
+            {#if world.mine && act}
+              <button class="housebtn" onclick={() => housing = !housing} aria-pressed={housing} aria-label={t('Your house')}>
+                <House size={18}/><span>{t('Your house')}</span>
+              </button>
+            {/if}
+            {#if world.mine}
+              <button class="finder" onclick={findMine} disabled={busy} aria-label={t('Find My Orien')}>
+                <Locate size={18} strokeWidth={2.25}/><span>{t('Find My Orien')}</span>
+              </button>
+            {:else if touch}
+              <button class="finder" onclick={adopt} aria-label={t('Adopt an Orien')}>
+                <Heart size={18}/><span>{t('Adopt an Orien')}</span>
+              </button>
+            {/if}
+          </div>
         </div>
       </footer>
     {/if}
@@ -419,6 +423,7 @@
   }
   footer .hud { position: relative; }
   .controls { display: flex; align-items: center; gap: 10px; pointer-events: auto; }
+  .go { display: contents; }
   .finder, .shutter {
     display: flex; align-items: center; gap: 8px; padding: 0 15px; min-height: 44px;
     border-radius: 14px; background: #ffe881; color: #322533; border: 1px solid #402e4066;
@@ -484,17 +489,19 @@
     .touch .friends .jump:only-child span { display:block; max-width:21vw; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
   }
   .touch footer { inset:auto 10px calc(10px + var(--safe-bottom,0px)); gap:8px; }
-  .touch .controls { flex:1; gap:7px; justify-content:flex-end; }
+  /* Two rows on a phone: the map's tools and the camera, then Your house and
+     Find My Orien with their labels, side by side under the thumb. A long
+     language puts each on its own line; a label is never cut or hidden. */
+  .touch .controls { flex:1; flex-wrap:wrap; gap:8px; justify-content:space-between; }
   .touch .tools { padding:1px; gap:0; }
-  .touch .tools .jump span, .touch .shutter span { display:none; }
-  .touch .controls.indoors .tools .jump { color:#ffe6aa; background:#443354; border-radius:14px; }
-  @media(min-width:375px) and (orientation:portrait) {
-    .touch .controls.indoors .finder span { display:none; }
-    .touch .controls.indoors .tools .jump span { display:inline; max-width:30vw; overflow:hidden; text-overflow:ellipsis; }
-  }
-  .touch .shutter { min-width:48px; min-height:48px; padding:0; justify-content:center; }
-  .touch .finder { min-height:48px; min-width:48px; justify-content:center; padding:0 12px; gap:6px; max-width:45vw; }
-  .touch .finder span { overflow:hidden; text-overflow:ellipsis; }
+  .touch .tools :is(.icon, .jump) { min-height:46px; }
+  .touch .shutter span { display:none; }
+  .touch .controls.indoors .tools .jump { color:#ffe6aa; background:#443354; border-radius:14px; padding-inline:10px 12px; }
+  .touch .shutter { min-width:48px; min-height:48px; padding:0; justify-content:center; border-radius:16px; }
+  .touch .go { display:flex; flex:1 1 100%; flex-wrap:wrap; gap:8px; }
+  .touch .go > button { flex:1 1 0; min-width:max-content; }
+  .touch .finder, .touch .housebtn { min-height:48px; min-width:48px; justify-content:center; padding:0 16px; gap:8px; border-radius:16px; }
+  .touch .housebtn span { display:inline; }
   .touch .resident { width:100%; padding:8px; display:grid; grid-template-columns:minmax(0,1fr) auto 44px; gap:5px; }
   .touch .resident .pet { grid-column:1; grid-row:1; }
   .touch .resident .owner { grid-column:1 / 3; grid-row:2; padding:5px 8px; border-radius:12px; border:0; }
@@ -502,12 +509,13 @@
   .touch .resident .jump { grid-column:2 / 4; grid-row:1; font-size:12px; padding:4px 8px; }
   .touch .resident .icon { grid-column:3; grid-row:2; }
   .touch .resident .identity { overflow:hidden; padding:4px 0; }
+  /* A long name or activity wraps; it is never cut. */
+  .touch .description strong, .touch .description span { white-space:normal; overflow:visible; overflow-wrap:anywhere; }
   .touch .resident .identity :global(.look-name) { max-width:100%; }
   .touch .status { width:max-content; max-width:calc(100% - 32px); flex-wrap:wrap; justify-content:center; }
   @media(max-width:374px) {
-    .touch .gazette span, .touch .finder span { display:none; }
+    .touch .gazette span { display:none; }
     .touch .location.linked .season { display:none; }
-    .touch .controls { justify-content:space-between; }
   }
   @media(max-width:430px) {
     .touch .quest { min-width:44px; justify-content:center; }
@@ -526,10 +534,13 @@
     .touch .visiting .resident { max-width:min(38%,310px); }
     .touch .visiting .resident .jump { padding-inline:4px; }
     .touch .tools .jump span { display:none; }
-    .touch .finder span { display:none; }
+    .touch .picked .finder span, .touch .picked .housebtn span { display:none; }
     .touch .location { top:6px; }
     .touch .friends { top:6px; }
-    .touch .controls { flex:0 0 auto; align-self:end; }
+    /* One row along the bottom: the screen is short, not narrow. */
+    .touch .controls { flex:0 0 auto; align-self:end; flex-wrap:nowrap; }
+    .touch .go { flex:0 0 auto; flex-wrap:nowrap; }
+    .touch .go > button { flex:none; padding:0 12px; }
     .touch .resident .pet { overflow:hidden; }
   }
 </style>
