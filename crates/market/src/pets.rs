@@ -64,7 +64,7 @@ use crate::store::{Store, now, orn};
 
 mod figures;
 mod house;
-mod world;
+pub(crate) mod world;
 pub use house::{EGGS, HOUSE, OrienRef};
 pub(crate) use figures::Live;
 

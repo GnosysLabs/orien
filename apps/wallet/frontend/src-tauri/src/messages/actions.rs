@@ -4,6 +4,7 @@ use super::{
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
+use std::{io::Read, sync::Mutex};
 use tauri::AppHandle;
 
 #[derive(Deserialize)]
@@ -195,6 +196,116 @@ pub enum Action {
     },
     /// End the live shout (moderators and whoever shouted it).
     ShoutEnd {},
+    /// The adventure "Back Through the Checkpoints": its chapters, the
+    /// Oriens you can field and today's battle Rays.
+    Adventure {
+        tz: i64,
+    },
+    /// Start a battle at a stage with a team of 1 to 3, front first.
+    BattleStart {
+        chapter: u8,
+        stage: u8,
+        team: Vec<Member>,
+    },
+    /// Play one round: card ids from the hand, in the order they go. None passes.
+    BattleRound {
+        id: u64,
+        round: u32,
+        picks: Vec<u8>,
+    },
+    /// Leave a battle: it counts as lost.
+    BattleLeave {
+        id: u64,
+    },
+    /// A battle as it stands, to pick it up again.
+    Battle {
+        id: u64,
+    },
+}
+
+/// One Orien in a battle team: yours, or one borrowed from its owner.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Member {
+    id: u64,
+    #[serde(default)]
+    borrowed: bool,
+}
+
+/// A team as the Market takes it: 1 to 3, at most 2 borrowed, each once.
+fn team(members: &[Member]) -> Result<Value> {
+    let mut ids: Vec<u64> = members.iter().map(|m| m.id).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    if !(1..=3).contains(&members.len())
+        || members.iter().filter(|m| m.borrowed).count() > 2
+        || ids.len() != members.len()
+        || ids.contains(&0)
+    {
+        return Err("invalid");
+    }
+    Ok(Value::Array(
+        members
+            .iter()
+            .map(|m| json!({"id":m.id,"borrowed":m.borrowed}))
+            .collect(),
+    ))
+}
+
+/// Card ids from the hand (at most 12), each once.
+fn picks(picks: &[u8]) -> Result<()> {
+    let mut seen = [false; 256];
+    if picks.len() > 12
+        || picks
+            .iter()
+            .any(|&p| std::mem::replace(&mut seen[p as usize], true))
+    {
+        return Err("invalid");
+    }
+    Ok(())
+}
+
+/// A refused battle request in the Market's own English ("That stage is
+/// still locked."), so the adventure can say why in the player's language.
+/// Each distinct reason is kept once, at most 64 of them; past that, or for
+/// anything that isn't a short line of text, it is just refused.
+fn reason(text: &str) -> Option<&'static str> {
+    static KEPT: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
+    let text = text.trim();
+    if text.is_empty() || text.len() > 300 || text.chars().any(char::is_control) {
+        return None;
+    }
+    let mut kept = KEPT.lock().ok()?;
+    if let Some(known) = kept.iter().find(|known| **known == text) {
+        return Some(known);
+    }
+    if kept.len() >= 64 {
+        return None;
+    }
+    let reason: &'static str = Box::leak(text.to_owned().into_boxed_str());
+    kept.push(reason);
+    Some(reason)
+}
+
+/// A battle answer. A refusal carries the Market's reason; signing out, a
+/// missing battle and too many requests keep their usual codes.
+fn battle(
+    response: std::result::Result<ureq::Response, ureq::Error>,
+    write: bool,
+) -> Result<Value> {
+    match response {
+        Err(ureq::Error::Status(status @ 400..=499, answer))
+            if !matches!(status, 401 | 404 | 429) =>
+        {
+            let answer = serde_json::from_reader::<_, Value>(answer.into_reader().take(4096))
+                .unwrap_or_default();
+            Err(answer["error"]
+                .as_str()
+                .and_then(reason)
+                .unwrap_or("refused"))
+        }
+        other => decode(other, write),
+    }
 }
 
 fn group_name(name: &str) -> Result<String> {
@@ -245,6 +356,8 @@ impl Network {
         };
         let post = |path: String, body| send("POST", path, body);
         let delete = |path: String| send("DELETE", path, Value::Null);
+        let fight =
+            |path: String, body: Value| battle(self.request("POST", &path).send_json(body), true);
         match action {
             Read { id } if id > 0 => post("room/read".into(), json!({"id":id})),
             Typing { chat, on } => post(format!("{}/typing", chat.base()?), json!({"on":on})),
@@ -456,6 +569,34 @@ impl Network {
             Shout {} => self.get("room/shout"),
             ShoutMessage { id } if id > 0 => post(format!("room/messages/{id}/shout"), Value::Null),
             ShoutEnd {} => delete("room/shout".into()),
+            Adventure { tz } if (-840..=720).contains(&tz) => battle(
+                self.request("GET", &format!("battle/adventure?tz={tz}"))
+                    .call(),
+                false,
+            ),
+            BattleStart {
+                chapter,
+                stage,
+                team: members,
+            } if (1..=3).contains(&chapter) && (1..=10).contains(&stage) => fight(
+                "battle/start".into(),
+                json!({"chapter":chapter,"stage":stage,"team":team(&members)?}),
+            ),
+            BattleRound {
+                id,
+                round,
+                picks: cards,
+            } if id > 0 && (1..=1000).contains(&round) => {
+                picks(&cards)?;
+                fight(
+                    format!("battle/{id}/round"),
+                    json!({"round":round,"picks":cards}),
+                )
+            }
+            BattleLeave { id } if id > 0 => fight(format!("battle/{id}/leave"), json!({})),
+            Battle { id } if id > 0 => {
+                battle(self.request("GET", &format!("battle/{id}")).call(), false)
+            }
             _ => Err("invalid"),
         }
     }
@@ -560,5 +701,43 @@ mod tests {
         assert!(serde_json::from_value::<Action>(json!({"kind":"shoutmessage"})).is_err());
         assert!(serde_json::from_value::<Action>(json!({"kind":"shout","path":"me"})).is_err());
         assert!(serde_json::from_value::<Action>(json!({"kind":"shoutend","id":"../me"})).is_err());
+        // Battles: numbers and a team only, nothing else goes along.
+        assert!(serde_json::from_value::<Action>(json!({"kind":"adventure","tz":-60})).is_ok());
+        assert!(
+            serde_json::from_value::<Action>(json!({"kind":"battlestart","chapter":1,"stage":3,
+                "team":[{"id":1,"borrowed":false},{"id":5,"borrowed":true}]}))
+            .is_ok()
+        );
+        assert!(
+            serde_json::from_value::<Action>(json!({"kind":"battlestart","chapter":1,"stage":3,
+                "team":[{"id":1,"owner":"me"}]}))
+            .is_err()
+        );
+        assert!(
+            serde_json::from_value::<Action>(
+                json!({"kind":"battleround","id":7,"round":3,"picks":[4,9,1]})
+            )
+            .is_ok()
+        );
+        assert!(
+            serde_json::from_value::<Action>(
+                json!({"kind":"battleround","id":7,"round":3,"picks":[300]})
+            )
+            .is_err()
+        );
+        assert!(serde_json::from_value::<Action>(json!({"kind":"battleleave","id":7})).is_ok());
+        assert!(serde_json::from_value::<Action>(json!({"kind":"battle","id":"../me"})).is_err());
+        let mate = |id, borrowed| Member { id, borrowed };
+        assert!(team(&[mate(1, false), mate(5, true), mate(6, true)]).is_ok());
+        assert!(team(&[mate(5, true), mate(6, true), mate(7, true)]).is_err());
+        assert!(team(&[mate(1, false), mate(1, true)]).is_err());
+        assert!(team(&[]).is_err());
+        assert!(picks(&[4, 9, 1]).is_ok() && picks(&[]).is_ok());
+        assert!(picks(&[4, 4]).is_err());
+        assert_eq!(
+            reason("That stage is still locked."),
+            Some("That stage is still locked.")
+        );
+        assert_eq!(reason("bad\u{7}"), None);
     }
 }

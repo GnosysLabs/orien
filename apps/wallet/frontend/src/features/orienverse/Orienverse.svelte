@@ -6,6 +6,8 @@
   import type { PhoneVillage } from './phone.ts';
   import Gazette from './Gazette.svelte';
   import Newspaper from '@lucide/svelte/icons/newspaper';
+  import Swords from '@lucide/svelte/icons/swords';
+  import Adventure from '../battle/Adventure.svelte';
   import type { Project } from './world.ts';
   import Camera from '@lucide/svelte/icons/camera';
   import Postcard from './Postcard.svelte';
@@ -50,6 +52,16 @@
   let canvas: HTMLCanvasElement;
   let shot = $state.raw<Snapshot>();
   let reading = $state(false);
+  // The adventure "Back Through the Checkpoints" over the village, and why
+  // it can't open yet (signed out, or no Orien of your own).
+  let adventuring = $state(false);
+  let quest = $state<'login' | 'adopt'>();
+  function adventure() {
+    if (!chat || legacy || !world) return;
+    if (viewer == null || error === 'login') quest = 'login';
+    else if (!world.mine) quest = 'adopt';
+    else { quest = undefined; reading = false; adventuring = true; }
+  }
   // Your house: the desktop's overlay of the Oriens living with you.
   let housing = $state(false);
   const act: Act | undefined = $derived(chat && !touch ? (action => chat!.action(viewer ?? null, action)) as Act : undefined);
@@ -120,7 +132,7 @@
       if (!same || !current || JSON.stringify(data.residents) !== JSON.stringify(world?.residents)) {
         const previous = same ? current?.position() : undefined;
         clear();
-        current = scene(canvas, data, s => selected = s, p => period = p, touch);
+        current = scene(canvas, data, s => selected = s, p => period = p, touch, chat && !legacy ? key => { if (key === 'lighthouse') adventure(); } : undefined);
         current.pause(paused);
         if (previous) current.restore(previous);
       }
@@ -145,12 +157,15 @@
   }
   export function refresh() { return visit(world?.district); }
   export function back() {
-    if (selected?.focused) current?.select(null);
+    if (adventuring) adventuring = false;
+    else if (quest) quest = undefined;
+    else if (selected?.focused) current?.select(null);
     else exit();
   }
   export function home() { current?.reset(); }
   export function keyboard(event: KeyboardEvent) {
-    if (reading || shot || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (adventuring || reading || shot || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (quest && event.key === 'Escape') { quest = undefined; event.preventDefault(); return; }
     if (housing) { if (event.key === 'Escape') { housing = false; event.preventDefault(); } return; }
     switch (event.key) {
       case 'Escape': if (selected) current?.select(null); else exit(); break;
@@ -188,6 +203,14 @@
   {/if}
 {/snippet}
 
+{#snippet questButton()}
+  {#if world && chat && !legacy}
+    <button class="hud quest" onclick={adventure} title={t('Adventure')} aria-label={t('Adventure')}>
+      <Swords size={17}/><span>{t('Adventure')}</span>
+    </button>
+  {/if}
+{/snippet}
+
 <div class="verse" class:touch>
   <header data-tauri-drag-region>
     {@render menu()}
@@ -196,10 +219,10 @@
     {#if world && !world.mine && !touch}
       <button class="action" onclick={adopt}>{t('Adopt an Orien')}</button>
     {/if}
-    {#if touch}{@render newspaper()}{/if}
+    {#if touch}{@render newspaper()}{@render questButton()}{/if}
     {@render banner?.(busy)}
   </header>
-  <main aria-label="Orienverse" aria-busy={busy}>
+  <main aria-label="Orienverse" aria-busy={busy} class:away={adventuring}>
     <canvas bind:this={canvas} aria-label={t('Drag to explore. Select an Orien or a house to follow its resident.')} class:visible={!!world}></canvas>
     {#if world}
       <div class="hud location" class:linked={!!selected?.focused && !!selected?.resident.friends?.length}>
@@ -220,7 +243,7 @@
           {/if}
         {/if}
       </div>
-      {#if !touch}{@render newspaper()}{/if}
+      {#if !touch}<div class="hud-row">{@render newspaper()}{@render questButton()}</div>{/if}
       {#if selected?.focused && selected.resident.friends?.length}
         <div class="hud friends">
           {#each selected.resident.friends as link}
@@ -318,6 +341,18 @@
         {:else}{t('No Oriens live here yet.')}{/if}
       </div>
     {/if}
+    {#if quest && !adventuring}
+      <div class="hud status quest-note" role="status">
+        <Swords size={17}/>
+        <span>{quest === 'login' ? t('Sign in to go on the adventure.') : t('Adopt an Orien to go on the adventure.')}</span>
+        {#if quest === 'login'}
+          <button class="action" onclick={() => { quest = undefined; signIn(); }}>{t('Sign in to Orien Network')}</button>
+        {:else}
+          <button class="action" onclick={() => { quest = undefined; adopt(); }}>{t('Adopt an Orien')}</button>
+        {/if}
+        <button class="icon" aria-label={t('Close')} title={t('Close')} onclick={() => quest = undefined}><Close size={16}/></button>
+      </div>
+    {/if}
     {#if housing && act && world?.mine}
       <HousePanel {act} close={() => housing = false} chat={() => { housing = false; adopt(); }} changed={() => void refresh()}/>
     {/if}
@@ -333,6 +368,10 @@
       follow={plot=>{reading=false; current?.select({plot,home:false});}}
       locate={key=>{reading=false; current?.site(key);}}/>
   {/if}
+  {#if adventuring && chat}
+    {@const messenger = chat}
+    <Adventure act={action => messenger.action(viewer ?? null, action)} close={() => adventuring = false} {picture}/>
+  {/if}
   {#if shot}
     {@const where = shot.district === 0 ? 'Ornlandia' : t('Neighborhood') + ' ' + (shot.district + 1)}
     {@const occasion = shot.period.event ? tr(activities[shot.period.event]) : t(sky[shot.period.weather])}
@@ -347,11 +386,19 @@
   header { border-bottom: 1px solid var(--stroke); padding: 0 20px 0 var(--traffic,26px); color: var(--dim); }
   h1, .location { font-size: 13px; font-weight: 540; color: var(--ink); }
   .drag { flex: 1; align-self: stretch; }
-  main { position: relative; margin-left: var(--inset, 0px); overflow: hidden; container-type: inline-size; }
+  main { position: relative; grid-row: 2; grid-column: 1; margin-left: var(--inset, 0px); overflow: hidden; container-type: inline-size; }
   canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; touch-action: none; opacity: 0; cursor: grab; }
   canvas.visible { opacity: 1; }
   .hud { position: absolute; background: var(--panel); color: var(--ink); box-shadow: 0 3px 12px #20112333; border: 1px solid var(--stroke); border-radius: 14px; font-size: 13px; }
   .gazette { left:18px; top:69px; padding:10px 14px; font-weight:650; color:#442d2b; background:#fff0cd; }
+  .hud-row { position:absolute; left:18px; top:69px; display:flex; flex-wrap:wrap; gap:8px; max-width:calc(100% - 36px); }
+  .hud-row .hud { position:relative; inset:auto; }
+  /* Under the adventure the map stays as a blurred backdrop; its controls would only show through as dark smudges. */
+  main.away .hud { visibility:hidden; }
+  .quest { padding:10px 14px; font-weight:650; color:#1f2a52; background:#dbe6ff; }
+  .quest:hover { background:#ebf1ff; }
+  .quest-note { gap:10px; flex-wrap:wrap; justify-content:center; max-width:calc(100% - 32px); }
+  .quest-note > :global(svg) { color:var(--dim); }
   .gazette:hover { background:#fffae7; }
   .gazette i { width:7px; height:7px; border-radius:50%; background:#b7492b; }
   .location { left: 18px; top: 18px; padding: 10px 14px; }
@@ -417,6 +464,7 @@
   .touch > header { padding:0 10px 0 4px; gap:5px; }
   .touch h1 { font-size:16px; font-weight:650; gap:6px; }
   .touch .gazette { position:relative; inset:auto; padding:0 12px; height:40px; gap:6px; box-shadow:none; }
+  .touch .quest { position:relative; inset:auto; padding:0 12px; height:40px; gap:6px; box-shadow:none; }
   .touch .gazette i { position:absolute; right:-1px; top:0; width:9px; height:9px; border:1px solid #ffe9c5; }
   .touch button { touch-action:manipulation; }
   .touch .hud { border-radius:16px; }
@@ -459,6 +507,10 @@
     .touch .gazette span, .touch .finder span { display:none; }
     .touch .location.linked .season { display:none; }
     .touch .controls { justify-content:space-between; }
+  }
+  @media(max-width:430px) {
+    .touch .quest { min-width:44px; justify-content:center; }
+    .touch .quest span { display:none; }
   }
   @media(max-width:520px) {
     .touch .location.linked { max-width:calc(59% - 22px); }

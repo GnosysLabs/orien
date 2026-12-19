@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import Dropdown from '../components/Dropdown.svelte';
   import FlaskConical from '@lucide/svelte/icons/flask-conical';
   import App from '../App.svelte';
@@ -54,6 +54,23 @@
       },
     };
   }
+  // ?battle=map|fight|won opens the Orienverse and its adventure (preview/battle.ts says what each shows).
+  if (new URLSearchParams(location.search).has('battle')) onMount(() => {
+    let tries = 0;
+    const named = (text: string) => [...document.querySelectorAll<HTMLButtonElement>('button')]
+      .find(button => button.textContent?.trim() === text || button.getAttribute('aria-label') === text);
+    let went = false, more = false;
+    const timer = setInterval(() => {
+      const quest = document.querySelector<HTMLButtonElement>('.verse button.quest');
+      if (quest || ++tries > 120) { quest?.click(); clearInterval(timer); return; }
+      if (went || document.querySelector('.verse')) return;
+      const page = named('Orienverse');
+      // A narrow window keeps the sidebar in a drawer: open it first.
+      if (page) { went = true; page.click(); }
+      else if (!more) { more = true; (named('More') ?? document.querySelector<HTMLButtonElement>('button[aria-label^="Open ·"]'))?.click(); }
+    }, 160);
+    return () => clearInterval(timer);
+  });
   const source = $derived(sampleSource(scenario, [sky, dawn]));
   const key = 'orien-v2-minimal-display';
 

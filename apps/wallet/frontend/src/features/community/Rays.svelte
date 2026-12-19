@@ -8,6 +8,7 @@
   import Volume from '@lucide/svelte/icons/volume-2';
   import Muted from '@lucide/svelte/icons/volume-x';
   import Megaphone from '@lucide/svelte/icons/megaphone';
+  import Swords from '@lucide/svelte/icons/swords';
   import Phrase from '../../components/Phrase.svelte';
   import Ray from '../../components/Ray.svelte';
   import { display } from '../../preferences.svelte.ts';
@@ -35,7 +36,7 @@
     got_follow: t('{0} followed you'), chat_reply: t('{0} replied to you in chat'), chat_reaction: t('{0} reacted to your message'),
     post: t('{0} posted'), reply: t('{0} replied'), streak: t('7-day streak'),
     crew_goal: t('Crew goal met: {0}'), crew_invite: t('{0} qualified through your invite'),
-    wheel: t('Lucky wheel'),
+    wheel: t('Lucky wheel'), battle: t('Adventure battles'),
   });
   type Row =
     | { type: 'event'; row: Rays['events'][number] }
@@ -114,7 +115,8 @@
       {@const row = entry.row}
       {@const mine = row.kind === 'post' || row.kind === 'reply' || row.kind === 'crew_goal'}
       {@const wheel = row.kind === 'wheel'}
-      {@const person = wheel ? undefined : mine ? f.you : row.from}
+      {@const battle = row.kind === 'battle'}
+      {@const person = wheel || battle ? undefined : mine ? f.you : row.from}
       {@const dropped = row.status === 'dropped'}
       <div class="event" class:dropped>
         {#if person}
@@ -122,6 +124,9 @@
         {:else if wheel}
           <!-- Won on the lucky wheel in Messages: its little wheel. -->
           <span class="symbol"><svg class="wheel" viewBox="-52 -52 104 104" aria-hidden="true"><circle r="49" fill="#2a1d06"/><circle r="45.5" fill="none" stroke="#f2c94c" stroke-width="7"/><path d="M0 0L0 -40A40 40 0 0 1 34.64 -20Z" fill="#f2c94c"/><path d="M0 0L34.64 -20A40 40 0 0 1 34.64 20Z" fill="#e8404a"/><path d="M0 0L34.64 20A40 40 0 0 1 0 40Z" fill="#4f8cff"/><path d="M0 0L0 40A40 40 0 0 1 -34.64 20Z" fill="#3fbf7f"/><path d="M0 0L-34.64 20A40 40 0 0 1 -34.64 -20Z" fill="#a66bff"/><path d="M0 0L-34.64 -20A40 40 0 0 1 0 -40Z" fill="#0d0904"/><circle r="40" fill="none" stroke="#f7d774" stroke-width="1.5"/><circle r="9" fill="#f2c94c" stroke="#7a4f0e" stroke-width="1.5"/></svg></span>
+        {:else if battle}
+          <!-- Won in the Orienverse adventure, Back Through the Checkpoints. -->
+          <span class="symbol battle"><Swords size={19}/></span>
         {:else}
           <span class="symbol"><Ray size={21}/></span>
         {/if}
@@ -239,6 +244,7 @@
   .event { gap: 12px; padding: 9px 0; }
   .symbol { width: 36px; height: 36px; flex: none; display: grid; place-items: center; background: var(--surface); border-radius: 50%; }
   .symbol .wheel { width: 26px; height: 26px; display: block; }
+  .symbol.battle { color: #1f2a52; background: linear-gradient(150deg, #e6eeff, #b9c9ff); }
   .description { flex: 1; min-width: 0; font-size: 13.5px; color: var(--quiet); line-height: 1.4; }
   .description :global(b) { color: var(--ink); font-weight: 570; }
   .meta { margin-top: 2px; font-size: 11.5px; color: var(--dim); }

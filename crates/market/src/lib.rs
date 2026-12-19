@@ -13,6 +13,7 @@ pub mod app_submissions;
 pub mod app_sync;
 pub mod articles;
 pub mod badges;
+pub mod battle;
 pub mod alerts;
 pub mod admin;
 pub mod api;

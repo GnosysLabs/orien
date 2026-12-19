@@ -12,7 +12,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
-pub(super) mod life;
+pub(crate) mod life;
 pub(super) mod projects;
 
 // Part of the v1 map layout. Never compact plots after a pet is removed.

@@ -83,6 +83,7 @@ export function scene(
   update: (selected: Selection | null) => void,
   weather?: (period: Period) => void,
   touch = false,
+  onLandmark?: (key: Project) => void,
 ) {
   const g = cv.getContext('2d', { alpha: false })!;
   const map = layout(world.district),
@@ -245,7 +246,7 @@ export function scene(
     // Check under the pointer again as residents walk past. Inspecting
     // another resident temporarily leaves the camera following its target.
     const hover = pointer && target(pointer);
-    if (pointer) cv.style.cursor = hover ? 'zoom-in' : focus?.home ? 'zoom-out' : 'grab';
+    if (pointer) cv.style.cursor = hover ? 'zoom-in' : focus?.home ? 'zoom-out' : beacon(pointer) ? 'pointer' : 'grab';
     const selected = hover && hover.plot !== focus?.plot ? hover : focus;
     const focused = !!focus && selected === focus;
     const picked = selected && people.find((p) => p.resident.plot === selected.plot);
@@ -545,6 +546,15 @@ export function scene(
     const house = people.find((p) => abs(p.home.x - x) < 26 && y < p.home.y - 6 && y > p.home.y - 52);
     return house ? { plot: house.resident.plot, home: true } : null;
   }
+  // The lighthouse opens the adventure, when there is one to open.
+  function beacon(pt: Point) {
+    if (!onLandmark || focus?.home || !village?.projects.items.some((item) => item.kind === 'lighthouse')) return false;
+    const { x, y } = sites.lighthouse,
+      px = originX + pt.x / zoom,
+      py = originY + pt.y / zoom,
+      reach = touch ? 6 : 2;
+    return abs(px - x) < 15 + reach && py > y - 72 - reach && py < y + 4 + reach;
+  }
   function changeZoom(k: number, anchor?: Point) {
     if (focus?.home) return;
     const factor = limit(vw / 960, 0.69, 1.25);
@@ -636,7 +646,12 @@ export function scene(
   );
   function lift(e: PointerEvent) {
     if (!contacts.delete(e.pointerId)) return;
-    if (e.type === 'pointerup' && !drag && start) select(target(point(e)));
+    if (e.type === 'pointerup' && !drag && start) {
+      const pt = point(e),
+        found = target(pt);
+      if (!found && beacon(pt)) onLandmark?.('lighthouse');
+      else select(found);
+    }
     pinch = undefined;
     start = undefined;
     if (!contacts.size) cv.style.cursor = 'grab';

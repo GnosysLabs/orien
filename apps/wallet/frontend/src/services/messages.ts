@@ -3,6 +3,7 @@ import type { Look, Photo as PostPhoto } from './community.ts';
 import type { Label } from '../labels.ts';
 import type { PetFace, PetMessage, PetSaid, PetState, PetSummary } from './pets.ts';
 import type { Sticker, StickerMood } from '../features/pets/stickers.ts';
+import type { Adventure, BattleResponse, Member } from '../features/battle/battle.ts';
 
 export type Person = { id: number; name: string; picture?: string | null;
   admin?: boolean; banned?: boolean; moderator?: boolean; bot?: boolean; verified?: boolean; bio?: string; look?: Look | null;
@@ -242,7 +243,14 @@ export type Action =
   | { kind: 'announce'; body: string; pictures?: string[] }
   | { kind: 'announceedit'; id: number; body: string }
   | { kind: 'announceremove'; id: number }
-  | { kind: 'announceread'; upto: number };
+  | { kind: 'announceread'; upto: number }
+  /** The adventure's map, your Oriens and lenders, and today's battle Rays. `tz` as pets send it. */
+  | { kind: 'adventure'; tz: number }
+  /** A team of 1 to 3, front first, at most 2 borrowed. */
+  | { kind: 'battlestart'; chapter: number; stage: number; team: Member[] }
+  /** `round` must be the battle's current round; `picks` are hand uids in play order (none passes). */
+  | { kind: 'battleround'; id: number; round: number; picks: number[] }
+  | { kind: 'battleleave' | 'battle'; id: number };
 export interface EnvelopeConfig {
   address: string; min_orn: string; min_share: string; max_shares: number; allowance_per_mille: number; hours: number;
 }
@@ -279,6 +287,11 @@ interface Results {
   shout: ShoutInfo;
   shoutmessage: { shout: Shout };
   shoutend: { ended: boolean };
+  adventure: Adventure;
+  battlestart: BattleResponse;
+  battleround: BattleResponse;
+  battleleave: BattleResponse;
+  battle: BattleResponse;
 }
 export type Result<K> = K extends keyof Results ? Results[K] : unknown;
 export type Act = <A extends Action>(action: A) => Promise<Result<A['kind']>>;
