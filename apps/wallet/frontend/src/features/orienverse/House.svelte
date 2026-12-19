@@ -119,8 +119,8 @@
       <div class="htabs" role="tablist" aria-label="Your houses">
         {#each Array(houseCount) as _, i}
           {@const occ = Math.max(0, Math.min(3, allOriens.length - i * 3))}
-          <button type="button" role="tab" aria-selected={houseIdx === i} class:on={houseIdx === i} onclick={() => selectedHouse = i}>
-            House {i + 1} · {occ}/3
+          <button type="button" role="tab" aria-selected={houseIdx === i} class:on={houseIdx === i} onclick={() => selectedHouse = i} aria-label={`House ${i + 1}, ${occ} of 3`} title={`House ${i + 1}`}>
+            <House size={12} aria-hidden="true"/>{i + 1} · {occ}/3
           </button>
         {/each}
       </div>
@@ -323,7 +323,7 @@
   @keyframes sheet { from { transform: translateY(40px); opacity: 0; } }
   .htabs { display: flex; gap: 6px; padding: 8px 14px 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--divider, var(--stroke)); }
   .htabs::-webkit-scrollbar { display: none; }
-  .htabs button { flex: 0 0 auto; white-space: nowrap; padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: var(--surface); border: 1px solid var(--stroke); color: var(--dim); }
+  .htabs button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; padding: 4px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: var(--surface); border: 1px solid var(--stroke); color: var(--dim); }
   .htabs button.on { background: var(--ink); color: var(--background); border-color: transparent; }
   .empty-spot { opacity: .65; }
   .confirm-row { display: flex; gap: 6px; flex: none; }
