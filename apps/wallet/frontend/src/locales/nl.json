@@ -1487,5 +1487,7 @@
   "From round 10, Dawn wears everyone down a little more each round, so every battle ends.": "Vanaf ronde 10 put de Dageraad iedereen elke ronde iets meer uit, zodat elk gevecht eindigt.",
   "Oriens never get hurt. Knocked out, they fall asleep until the battle is over.": "Oriens raken nooit gewond. Na een knock-out vallen ze in slaap tot het gevecht voorbij is.",
   "Static Meadow": "Ruisweide",
-  "Rear": "Achter"
+  "Rear": "Achter",
+  "Couldn’t read this wallet’s Touch ID key from Keychain. Try again and allow access if your Mac asks.": "De Touch ID-sleutel van deze wallet kon niet uit Sleutelhanger worden gelezen. Probeer het opnieuw en sta toegang toe als je Mac erom vraagt.",
+  "This wallet’s Touch ID key from Wallet 1.x no longer opens it.": "De Touch ID-sleutel van deze wallet uit Wallet 1.x opent hem niet meer."
 }

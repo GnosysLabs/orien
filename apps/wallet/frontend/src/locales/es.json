@@ -1487,5 +1487,7 @@
   "From round 10, Dawn wears everyone down a little more each round, so every battle ends.": "Desde la ronda 10, el Amanecer desgasta a todos un poco más cada ronda, así que toda batalla termina.",
   "Oriens never get hurt. Knocked out, they fall asleep until the battle is over.": "Los Oriens nunca salen heridos. Si caen derrotados, se duermen hasta que termina la batalla.",
   "Static Meadow": "Prado chisporroteante",
-  "Rear": "Detrás"
+  "Rear": "Detrás",
+  "Couldn’t read this wallet’s Touch ID key from Keychain. Try again and allow access if your Mac asks.": "No se pudo leer la clave de Touch ID de esta billetera en el llavero. Inténtalo de nuevo y permite el acceso si tu Mac lo pide.",
+  "This wallet’s Touch ID key from Wallet 1.x no longer opens it.": "La clave de Touch ID de esta billetera de Wallet 1.x ya no la abre."
 }
