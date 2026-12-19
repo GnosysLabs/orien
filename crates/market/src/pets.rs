@@ -684,7 +684,8 @@ impl Store {
             Some((owner, seed, days, wearer)) => {
                 let owner_name: Option<String> =
                     self.db.query_row("SELECT name FROM accounts WHERE id = ?1", [owner], |r| r.get(0)).optional()?;
-                Some(json!({ "seed": seed, "stage": stage(days).0, "owner": owner_name, "outfit": self.outfit(wearer)? }))
+                let evo = self.pet_evo(account)?;
+                Some(json!({ "seed": seed, "stage": stage(days).0, "evo": evo, "owner": owner_name, "outfit": self.outfit(wearer)? }))
             }
             None => None,
         })
@@ -752,6 +753,11 @@ impl Store {
         let last = self.pet_last(owner)?;
         let unread = last.as_ref().is_some_and(|m| m["mine"] == false && m["id"].as_i64().unwrap_or(0) > pet.read);
         let can_feed = since >= 1 && pet.meals > 0 && at as i64 - pet.fed_at >= FEED_GAP as i64;
+        let xp = match pet.account {
+            Some(id) => self.pet_battle_xp(id)?,
+            None => 0,
+        };
+        let (evo, battle_level, battle_xp, level_xp, next_xp) = crate::battle::growth::view_json(xp);
         Ok(json!({
             "name": pet.name,
             "account": pet.account,
@@ -759,6 +765,11 @@ impl Store {
             "traits": pet.traits,
             "likes": pet.likes,
             "stage": stage,
+            "evo": evo,
+            "battle_level": battle_level,
+            "battle_xp": battle_xp,
+            "level_xp": level_xp,
+            "next_xp": next_xp,
             "next": next.map(|(name, days)| json!({ "stage": name, "days": days })),
             "fed_days": pet.fed_days,
             "meals": pet.meals,
@@ -784,10 +795,15 @@ impl Store {
         let Some(pet) = self.pet(owner)? else { return Ok(Value::Null) };
         let last = self.pet_last(owner)?;
         let unread = last.as_ref().is_some_and(|m| m["mine"] == false && m["id"].as_i64().unwrap_or(0) > pet.read);
+        let evo = match pet.account {
+            Some(id) => self.pet_evo(id)?,
+            None => 0,
+        };
         Ok(json!({
             "name": pet.name,
             "seed": pet.seed,
             "stage": stage(pet.fed_days).0,
+            "evo": evo,
             "mood": mood(pet.since(at)),
             "outfit": self.outfit(owner)?,
             "last": last,

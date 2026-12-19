@@ -1584,5 +1584,12 @@
   "That Orien can't fight.": "Orien itu tidak bisa bertarung.",
   "That Orien is already in the arena.": "Orien itu sudah ada di arena.",
   "No uses left for that move.": "Pemakaian jurus itu sudah habis.",
-  "{0} used {1}!": "{0} memakai {1}!"
+  "{0} used {1}!": "{0} memakai {1}!",
+  "Lv. {0}": "Lv. {0}",
+  "+{0} XP": "+{0} XP",
+  "Evolved!": "Berevolusi!",
+  "Form {0}": "Bentuk {0}",
+  "Every Orien you own earned XP.": "Semua Orien milikmu mendapat XP.",
+  "Add all of your own Oriens before borrowing.": "Tambahkan semua Orien milikmu sebelum meminjam.",
+  "You already have three Oriens, so you can’t borrow any.": "Kamu sudah memiliki tiga Orien, jadi tidak bisa meminjam lagi."
 }

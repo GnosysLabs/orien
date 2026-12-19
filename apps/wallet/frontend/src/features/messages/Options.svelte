@@ -207,7 +207,7 @@
       {@const pet = p.pet ?? panel.person.pet ?? seen?.pet}
       <div class="line" style:justify-content={pet ? 'center' : undefined}>
         {#if pet}
-          <Orien seed={pet.seed} stage={pet.stage} outfit={pet.outfit} portrait size={212} label={p.name}/>
+          <Orien seed={pet.seed} stage={pet.stage} evo={pet.evo} outfit={pet.outfit} portrait size={212} label={p.name}/>
         {:else}
           <Avatar name={p.name} id={p.id} file={p.picture} kind={bot ? 'room' : 'direct'} load={picture} size={56}/>
           {#if !bot}<Sign look={lookOf(p)} size={22}/>{/if}

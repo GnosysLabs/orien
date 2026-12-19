@@ -49,6 +49,7 @@ use serde_json::{Value, json};
 
 use super::cards::{self, CLASSES, Card, Class, Stats};
 use super::engine::{Battle, Boss, Event, Fighter, Outcome, Setup, fighter_json};
+use super::growth;
 use super::strays::{self, CHAPTER_NAMES, CHAPTERS, STAGES};
 use super::team::{self, Member};
 use crate::rays::{Kind, RAY};
@@ -78,6 +79,8 @@ pub const CHAPTER_LOCKED: &str = "Calm the previous chapter's boss to open this 
 pub const TEAM_SIZE: &str = "Pick one to three Oriens for your team.";
 pub const TEAM_TWICE: &str = "Each Orien can be in the team only once.";
 pub const TOO_MANY_BORROWED: &str = "You can borrow at most two Oriens.";
+pub const BORROW_OWN_FIRST: &str = "Add all of your own Oriens before borrowing.";
+pub const BORROW_FULL: &str = "You already have three Oriens, so you can’t borrow any.";
 pub const NO_ORIEN: &str = "Adopt an Orien to go on the adventure.";
 pub const OWN_NEEDED: &str = "Bring at least one Orien of your own.";
 pub const NOT_YOURS: &str = "That Orien isn't yours.";
@@ -382,7 +385,12 @@ impl Store {
                  at INTEGER NOT NULL,
                  PRIMARY KEY (account, day)
              );
-             CREATE INDEX IF NOT EXISTS battle_goals_by_connection ON battle_goals(connection, day);",
+             CREATE INDEX IF NOT EXISTS battle_goals_by_connection ON battle_goals(connection, day);
+             -- Battle XP per named Orien (its own account id, kept across moving between Messages and home).
+             CREATE TABLE IF NOT EXISTS pet_battle_xp (
+                 account INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+                 xp INTEGER NOT NULL DEFAULT 0
+             );",
         )?;
         // The rules a battle was played under, added with the turn-based
         // battles: the ones kept before are rules 1.
@@ -494,6 +502,7 @@ impl Store {
             "outcome": "lost",
             "first_clear": false,
             "rays": { "first": 0, "goal": 0, "paid": 0, "owed": rays(self.battle_owed(account)?), "why": null },
+            "xp": { "gained": 0, "oriens": [] },
             "next": null,
         }))
     }
@@ -545,10 +554,14 @@ impl Store {
             } else {
                 (chapter < CHAPTERS).then_some((chapter + 1, 1))
             };
+            let boss = strays::stage(chapter, n).is_some_and(|s| s.boss);
+            let gained_xp = growth::win_xp(first_clear, boss);
+            let xp_oriens = self.battle_award_xp(account, gained_xp, at)?;
             json!({
                 "outcome": "won",
                 "first_clear": first_clear,
                 "rays": { "first": rays(first), "goal": rays(goal), "paid": rays(paid), "owed": rays(owed), "why": why },
+                "xp": { "gained": gained_xp, "oriens": xp_oriens },
                 "next": next.map(|(chapter, stage)| json!({ "chapter": chapter, "stage": stage })),
             })
         } else {
@@ -630,6 +643,22 @@ impl Store {
         if team.iter().all(|s| s.borrowed) {
             return Err(no(OWN_NEEDED));
         }
+        // Only borrow to fill slots you don't own yourself: 1 own -> up to 2
+        // borrowed, 2 own -> both required + up to 1 borrowed, 3 own -> none.
+        let allowed_borrowed = TEAM.saturating_sub(own.len());
+        let borrowed_count = team.iter().filter(|s| s.borrowed).count();
+        let own_count = team.len() - borrowed_count;
+        if borrowed_count > 0 {
+            if allowed_borrowed == 0 {
+                return Err(no(BORROW_FULL));
+            }
+            if own_count < own.len() {
+                return Err(no(BORROW_OWN_FIRST));
+            }
+            if borrowed_count > allowed_borrowed {
+                return Err(no(TOO_MANY_BORROWED));
+            }
+        }
         let lenders = if team.iter().any(|s| s.borrowed) { team::lenders(self, account, at)? } else { Vec::new() };
         team.iter()
             .map(|s| {
@@ -651,10 +680,13 @@ impl Store {
             .into_iter()
             .filter(there)
             .collect();
-        if team.iter().all(|s| s.borrowed) {
+        let allowed_borrowed = TEAM.saturating_sub(own.len()).min(MOST_BORROWED);
+        let borrowed_count = team.iter().filter(|s| s.borrowed).count();
+        let own_count = team.len() - borrowed_count;
+        if team.iter().all(|s| s.borrowed) || borrowed_count > allowed_borrowed || (borrowed_count > 0 && own_count < own.len()) {
             team = own.iter().take(TEAM).map(|m| Slot { id: m.id, borrowed: false }).collect();
             if !team.is_empty() {
-                let room = (TEAM - team.len()).min(MOST_BORROWED);
+                let room = (TEAM - team.len()).min(allowed_borrowed);
                 team.extend(lenders.iter().take(room).map(|m| Slot { id: m.id, borrowed: true }));
             }
         }
@@ -666,7 +698,7 @@ impl Store {
     pub(crate) fn battle_adventure(&self, account: i64, at: u64) -> Result<Value> {
         self.battle_retire_old(account, at)?;
         let own = team::own_oriens(self, account, at)?;
-        let lenders = team::lenders(self, account, at)?;
+        let lenders = if own.len() < TEAM { team::lenders(self, account, at)? } else { Vec::new() };
         let team = self.battle_last_team(account, &own, &lenders)?;
         let why = if own.is_empty() { Some(NO_ORIEN) } else { self.battle_why_not(account, &self.battle_fed(account, &team, at)?, at)? };
         if why.is_none() && self.battle_owed(account)? > 0 {
@@ -989,13 +1021,22 @@ pub(super) mod tests {
         let maya = player(&store, "maya");
         let result = win(&store, maya, 1, 1, None, AT);
         assert_eq!(
-            result,
-            json!({
-                "outcome": "won",
-                "first_clear": true,
-                "rays": { "first": 3, "goal": 0, "paid": 3, "owed": 0, "why": null },
-                "next": { "chapter": 1, "stage": 2 },
-            })
+            (
+                &result["outcome"],
+                &result["first_clear"],
+                &result["rays"],
+                &result["next"],
+                &result["xp"]["gained"],
+                result["xp"]["oriens"].as_array().map(|a| a.len()),
+            ),
+            (
+                &json!("won"),
+                &json!(true),
+                &json!({ "first": 3, "goal": 0, "paid": 3, "owed": 0, "why": null }),
+                &json!({ "chapter": 1, "stage": 2 }),
+                &json!(100),
+                Some(1),
+            )
         );
         let again = win(&store, maya, 1, 1, None, AT + 60);
         assert_eq!((&again["first_clear"], &again["rays"]["first"], &again["rays"]["paid"]), (&json!(false), &json!(0), &json!(0)));
@@ -1016,7 +1057,62 @@ pub(super) mod tests {
         ready(&store, maya, AT + DAY);
         let boss = win(&store, maya, 1, 10, None, AT + DAY);
         assert_eq!(boss["rays"], json!({ "first": 20, "goal": 0, "paid": 20, "owed": 0, "why": null }));
+        assert_eq!(boss["xp"]["gained"], json!(250));
         assert_eq!(given(&store, maya), 23 * RAY);
+    }
+
+    #[test]
+    fn winning_gives_xp_to_every_owned_orien_and_evolves_them() {
+        let store = Store::in_memory().unwrap();
+        let maya = player(&store, "maya");
+        let sam = player(&store, "sam");
+        let active_id: i64 = store.db.query_row("SELECT account FROM pets WHERE owner = ?1", [maya], |r| r.get(0)).unwrap();
+        let sam_pet: i64 = store.db.query_row("SELECT account FROM pets WHERE owner = ?1", [sam], |r| r.get(0)).unwrap();
+        let home_id = store.create_account("maya_home", "maya_home").unwrap().id;
+        let today = crate::pets::local_day(AT, 0);
+        store
+            .db
+            .execute(
+                "INSERT INTO pet_home (owner, account, seed, traits, likes, hatched, fed_days, fed_day, fed_at, moved)
+                 VALUES (?1, ?2, 77, '[]', '[]', 1, 8, ?3, 1, 1)",
+                params![maya, home_id, today],
+            )
+            .unwrap();
+        // Put maya and sam in the same crew so maya can borrow sam's Orien.
+        crew(&store, &[maya, sam]);
+        // Bring only maya's active Orien (leaving home_id at home) to verify home Oriens still earn XP.
+        let solo_team = [Slot { id: active_id, borrowed: false }];
+        // And bring both of maya's own + sam's borrowed Orien (borrowing requires all own Oriens).
+        let team = [
+            Slot { id: active_id, borrowed: false },
+            Slot { id: home_id, borrowed: false },
+            Slot { id: sam_pet, borrowed: true },
+        ];
+        // Pre-seed both of maya's Oriens right below Lv. 10 (1050 XP -> 1080 evolves).
+        store.db.execute("INSERT INTO pet_battle_xp (account, xp) VALUES (?1, 1050), (?2, 1050)", params![active_id, home_id]).unwrap();
+        let started = store.battle_start(maya, 1, 1, &solo_team, AT).unwrap();
+        let id = started["id"].as_i64().unwrap();
+        let ended = end(&store, maya, id, Outcome::Won, None, AT);
+        let awarded = ended["xp"]["oriens"].as_array().unwrap();
+        assert_eq!(awarded.len(), 2, "both active and home Oriens gain XP even when home isn't fielded");
+        for entry in awarded {
+            assert_eq!((&entry["before_evo"], &entry["after_evo"], &entry["evolved"]), (&json!(0), &json!(1), &json!(true)));
+            assert_eq!(entry["after_level"], json!(10));
+        }
+        assert_eq!(store.pet_battle_xp(active_id).unwrap(), 1150);
+        assert_eq!(store.pet_battle_xp(home_id).unwrap(), 1150);
+        // Winning with a borrowed Orien gives the lender zero XP.
+        let borrowed_start = store.battle_start(maya, 1, 1, &team, AT + 30).unwrap();
+        end(&store, maya, borrowed_start["id"].as_i64().unwrap(), Outcome::Won, None, AT + 30);
+        assert_eq!(store.pet_battle_xp(sam_pet).unwrap(), 0, "borrowed Orien gains no XP");
+        let own = team::own_oriens(&store, maya, AT).unwrap();
+        assert_eq!((own[0].evo, own[0].fighter().health_pct, own[0].fighter().damage_pct), (1, 110, 108));
+        assert_eq!((own[1].evo, own[1].fighter().health_pct, own[1].fighter().damage_pct), (1, 110, 108));
+        // A loss grants no XP.
+        let lost_start = store.battle_start(maya, 1, 1, &team, AT + 60).unwrap();
+        let lost = end(&store, maya, lost_start["id"].as_i64().unwrap(), Outcome::Lost, None, AT + 60);
+        assert_eq!(lost["xp"]["gained"], json!(0));
+        assert_eq!(store.pet_battle_xp(active_id).unwrap(), 1190);
     }
 
     #[test]
@@ -1155,6 +1251,37 @@ pub(super) mod tests {
         assert_eq!((&mine["id"], &mine["fed"], &mine["stage"], &mine["look"]["kind"]), (&json!(o(maya)), &json!(true), &json!("Visitor"), &json!("orien")));
         // Without a team kept, your own Oriens come first, then up to two to borrow.
         assert_eq!(store.battle_adventure(ana, AT).unwrap()["team"], json!([{ "id": o(ana), "borrowed": false }, { "id": o(maya), "borrowed": true }, { "id": o(bo), "borrowed": true }]));
+        // Add a second Orien to maya's house: now she must bring both before borrowing 1.
+        let home2 = store.create_account("maya_home2", "maya_home2").unwrap().id;
+        let today = crate::pets::local_day(AT, 0);
+        store
+            .db
+            .execute(
+                "INSERT INTO pet_home (owner, account, seed, traits, likes, hatched, fed_days, fed_day, fed_at, moved)
+                 VALUES (?1, ?2, 88, '[]', '[]', 1, 1, ?3, 1, 1)",
+                params![maya, home2, today],
+            )
+            .unwrap();
+        let own2 = Slot { id: home2, borrowed: false };
+        assert_eq!(refused(maya, &[own(maya), lent(sam)]), Err(BORROW_OWN_FIRST.into()));
+        assert_eq!(refused(maya, &[own(maya), lent(sam), lent(ana)]), Err(BORROW_OWN_FIRST.into()));
+        assert!(store.battle_start(maya, 1, 1, &[own(maya), own2], AT).is_ok());
+        assert!(store.battle_start(maya, 1, 1, &[own(maya), own2, lent(sam)], AT).is_ok());
+        // Add a third Orien: maya can no longer borrow at all, and adventure offers no lenders.
+        let home3 = store.create_account("maya_home3", "maya_home3").unwrap().id;
+        store
+            .db
+            .execute(
+                "INSERT INTO pet_home (owner, account, seed, traits, likes, hatched, fed_days, fed_day, fed_at, moved)
+                 VALUES (?1, ?2, 99, '[]', '[]', 1, 1, ?3, 1, 1)",
+                params![maya, home3, today],
+            )
+            .unwrap();
+        let own3 = Slot { id: home3, borrowed: false };
+        assert_eq!(refused(maya, &[own(maya), own2, lent(sam)]), Err(BORROW_FULL.into()));
+        assert!(store.battle_start(maya, 1, 1, &[own(maya), own2, own3], AT).is_ok());
+        let adv = store.battle_adventure(maya, AT).unwrap();
+        assert!(adv["lenders"].as_array().unwrap().is_empty());
     }
 
     #[test]

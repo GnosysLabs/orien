@@ -1584,5 +1584,12 @@
   "That Orien can't fight.": "那只 Orien 无法战斗。",
   "That Orien is already in the arena.": "那只 Orien 已经在场上。",
   "No uses left for that move.": "那个招式没有剩余次数了。",
-  "{0} used {1}!": "{0} 使用了{1}！"
+  "{0} used {1}!": "{0} 使用了{1}！",
+  "Lv. {0}": "Lv.{0}",
+  "+{0} XP": "+{0} XP",
+  "Evolved!": "进化了！",
+  "Form {0}": "形态 {0}",
+  "Every Orien you own earned XP.": "你拥有的所有 Orien 都获得了 XP。",
+  "Add all of your own Oriens before borrowing.": "借用前请先加入你自己的所有 Orien。",
+  "You already have three Oriens, so you can’t borrow any.": "你已经拥有三只 Orien，不能再借用了。"
 }

@@ -25,6 +25,7 @@
 
 pub(crate) mod cards;
 pub(crate) mod engine;
+pub(crate) mod growth;
 pub(crate) mod parts;
 pub(crate) mod strays;
 mod adventure;

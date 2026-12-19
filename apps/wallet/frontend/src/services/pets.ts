@@ -1,4 +1,4 @@
-import type { Mood, Stage } from '../features/pets/orien.ts';
+import type { Evo, Mood, Stage } from '../features/pets/orien.ts';
 import type { Outfit } from '../features/pets/outfits.ts';
 
 // An Orien: the AI pet adopted in Messages. The Market keeps it; these are
@@ -6,12 +6,13 @@ import type { Outfit } from '../features/pets/outfits.ts';
 
 export type PetMessage = { id: number; mine: boolean; body: string; kind: 'text' | 'note'; at: number };
 /** What it has on is bought in the Rays shop and dressed in its chat. */
-export type PetFace = { seed: number; stage: Stage; owner?: string | null; outfit?: Outfit | null };
+export type PetFace = { seed: number; stage: Stage; evo?: Evo; owner?: string | null; outfit?: Outfit | null };
 /** The light view in the Messages list. */
-export type PetSummary = { name: string | null; seed: number; stage: Stage; mood: Mood; last: PetMessage | null; unread: boolean;
+export type PetSummary = { name: string | null; seed: number; stage: Stage; evo?: Evo; mood: Mood; last: PetMessage | null; unread: boolean;
   outfit?: Outfit | null };
 export type Pet = PetSummary & {
   account: number | null; traits: string[]; likes: string[]; next: { stage: Stage; days: number } | null;
+  battle_level?: number; battle_xp?: number; level_xp?: number; next_xp?: number | null;
   fed_days: number; meals: number; fed_today: boolean; can_feed: boolean; full: boolean; chat: boolean; dozing: boolean;
   hatched: number; facts: { id: number; fact: string }[]; said: number; limit: number;
 };
@@ -34,7 +35,8 @@ export type PetState = {
 };
 /** An Orien living at home, not the one in Messages. */
 export type HomePet = {
-  id: number; name: string | null; seed: number; stage: Stage; mood: Mood; fed_today: boolean; can_feed: boolean; fed_days: number;
+  id: number; name: string | null; seed: number; stage: Stage; evo?: Evo; mood: Mood; fed_today: boolean; can_feed: boolean; fed_days: number;
+  battle_level?: number; battle_xp?: number; level_xp?: number; next_xp?: number | null;
   /** What it has on: each Orien keeps its own. A Market from before that sends none. */
   outfit?: Outfit | null;
 };

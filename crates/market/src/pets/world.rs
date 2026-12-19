@@ -88,10 +88,11 @@ fn neighborhood(store: &Store, viewer: i64, requested: Option<u32>) -> Result<Va
              UNION SELECT blocker FROM blocks WHERE blocked=?1
              UNION SELECT blocked FROM blocks WHERE blocker=?1
          )
-         SELECT h.plot, p.owner, a.name, p.seed, p.fed_days, owner.name, owner.picture
+         SELECT h.plot, p.owner, a.name, p.seed, p.fed_days, owner.name, owner.picture, COALESCE(x.xp, 0)
          FROM orien_homes h JOIN pets p ON p.owner=h.owner
          JOIN accounts owner ON owner.id=p.owner
          LEFT JOIN accounts a ON a.id=p.account
+         LEFT JOIN pet_battle_xp x ON x.account=p.account
          WHERE h.plot>?2 AND h.plot<=?3
            AND NOT EXISTS (SELECT 1 FROM hidden WHERE id=p.owner OR id=p.account)
          ORDER BY h.plot",
@@ -110,6 +111,7 @@ fn neighborhood(store: &Store, viewer: i64, requested: Option<u32>) -> Result<Va
             },
             "seed": row.get::<_, i64>(3)?,
             "stage": stage(row.get(4)?).0,
+            "evo": crate::battle::growth::evo(row.get(7)?),
             "outfit": store.outfit(owner)?,
             // The other Oriens living in this house (pets/house.rs).
             "housemates": store.housemates(owner)?,
@@ -146,7 +148,8 @@ mod tests {
         assert_eq!(initial["mine"], 2);
         assert_eq!(initial["residents"][0]["name"], "maya_pet");
         assert_eq!(initial["residents"][0]["owner"]["name"], "maya");
-        assert_eq!(initial["residents"][0].as_object().unwrap().len(), 9);
+        assert_eq!(initial["residents"][0].as_object().unwrap().len(), 10);
+        assert_eq!(initial["residents"][0]["evo"], 0);
         assert_eq!(initial["residents"][0]["housemates"], json!([]));
         assert!(initial["residents"][0]["decor"].is_string());
         assert_eq!(initial["residents"][0]["friends"],json!([]));

@@ -1,14 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { drawEgg, drawOrien, type Mood, type Stage } from './orien.ts';
+  import { drawEgg, drawOrien, evoOf, type Evo, type Mood, type Stage } from './orien.ts';
   import { orbitFrames, type Outfit } from './outfits.ts';
 
   // An Orien drawn from its seed, alive: it bobs, blinks and breathes, in
   // whatever `outfit` it has on. Without a seed it's still an egg. `close`
   // is the small face for lists. `size` is the width; the box is as tall as
   // the drawing, so nothing it draws spills onto the text below it.
-  let { seed, stage, mood, size = 120, close = false, portrait = false, eat = false, hop = false, egg = 'idle', label, outfit }: {
-    seed?: number | null; stage?: Stage; mood?: Mood; size?: number; close?: boolean; portrait?: boolean; eat?: boolean; hop?: boolean;
+  let { seed, stage, evo = 0, mood, size = 120, close = false, portrait = false, eat = false, hop = false, egg = 'idle', label, outfit }: {
+    seed?: number | null; stage?: Stage; evo?: Evo; mood?: Mood; size?: number; close?: boolean; portrait?: boolean; eat?: boolean; hop?: boolean;
     egg?: string; label?: string; outfit?: Outfit | null;
   } = $props();
   const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -17,7 +17,7 @@
   const hat = $derived(outfit?.hat), face = $derived(outfit?.face), neck = $derived(outfit?.neck);
   const back = $derived(outfit?.back), aura = $derived(outfit?.aura);
   const markup = $derived(seed == null ? drawEgg(egg) : drawOrien(seed, {
-    stage, mood, eat, close, portrait, still, outfit: { hat, face, neck, back, aura },
+    stage, evo: evoOf(evo), mood, eat, close, portrait, still, outfit: { hat, face, neck, back, aura },
   }));
   let host: HTMLSpanElement;
   // Both halves of every orbit share the document timeline. Replacing a

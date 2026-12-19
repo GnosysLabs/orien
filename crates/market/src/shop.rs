@@ -468,7 +468,10 @@ impl Store {
             .collect();
         let balance = self.shop_balance(account)?;
         // Their Orien, for the Outfits tab to dress.
-        let orien = self.pet(account)?.map(|pet| json!({ "seed": pet.seed, "stage": crate::pets::stage(pet.fed_days).0, "name": pet.name }));
+        let orien = self.pet(account)?.map(|pet| {
+            let evo = pet.account.and_then(|id| self.pet_evo(id).ok()).unwrap_or(0);
+            json!({ "seed": pet.seed, "stage": crate::pets::stage(pet.fed_days).0, "evo": evo, "name": pet.name })
+        });
         Ok(json!({
             "items": items,
             "worn": self.look(account)?,

@@ -1,7 +1,7 @@
 import type { Face } from '../../services/community.ts';
 import type { PetFace } from '../../services/pets.ts';
 
-export type Resident = Pick<PetFace, 'seed' | 'stage' | 'outfit'> & {
+export type Resident = Pick<PetFace, 'seed' | 'stage' | 'evo' | 'outfit'> & {
   plot: number;
   name: string | null;
   decor?: 'garden' | 'music' | 'library' | 'stars' | 'kitchen' | 'studio';
@@ -10,7 +10,7 @@ export type Resident = Pick<PetFace, 'seed' | 'stage' | 'outfit'> & {
   /** The other Oriens living in this house (at most 2). */
   housemates?: Housemate[];
 };
-export type Housemate = Pick<PetFace, 'seed' | 'stage'> & { name: string | null; outfit?: PetFace['outfit'] };
+export type Housemate = Pick<PetFace, 'seed' | 'stage' | 'evo'> & { name: string | null; outfit?: PetFace['outfit'] };
 export const sites = {
   fountain: { x: 73, y: 198 },
   playground: { x: 1261, y: 471 },

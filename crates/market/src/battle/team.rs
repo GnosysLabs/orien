@@ -22,6 +22,7 @@ use serde_json::{Value, json};
 
 use super::cards;
 use super::engine::{Fighter, fighter_json};
+use super::growth;
 use super::parts;
 use crate::pets::{self, OrienRef};
 use crate::store::Store;
@@ -50,6 +51,10 @@ pub struct Member {
     pub seed: i64,
     /// Visitor, Local, Regular or Legend.
     pub stage: &'static str,
+    /// Battle evolution form (0 = Base, 1 = Evolved, 2 = Final), level (1..=30) and XP.
+    pub evo: u8,
+    pub battle_level: u32,
+    pub battle_xp: i64,
     /// Fed today, in its owner's day.
     pub fed: bool,
     pub outfit: Value,
@@ -73,12 +78,17 @@ impl Member {
         };
         let (name, picture): (String, Option<String>) =
             store.db.query_row("SELECT name, picture FROM accounts WHERE id = ?1", [owner], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        let battle_xp = store.pet_battle_xp(id)?;
+        let (evo, battle_level, battle_xp, _, _) = growth::view_json(battle_xp);
         Ok(Some(Member {
             id,
             name: orien.name.clone().unwrap_or_else(|| "Orien".into()),
             owner: Owner { id: owner, name, picture, look: store.look(owner)? },
             seed: orien.seed,
             stage: pets::stage(orien.fed_days).0,
+            evo,
+            battle_level,
+            battle_xp,
             fed: pets::local_day(at, active.tz) == fed_day,
             outfit: store.orien_outfit(owner, orien)?,
             via,
@@ -90,9 +100,11 @@ impl Member {
     }
 
     /// How it enters a battle: its parts' class, cards, eye trait and
-    /// stats, at full strength. A borrowed one's look names its owner.
+    /// stats, boosted by its battle evolution form. A borrowed one's look
+    /// names its owner.
     pub fn fighter(&self) -> Fighter {
         let kit = cards::kit(&parts::looks(self.seed));
+        let (health_pct, damage_pct) = growth::bonuses(self.evo);
         let owner = self.via.map(|_| json!({ "name": self.owner.name, "picture": self.owner.picture, "look": self.owner.look }));
         Fighter {
             name: self.name.clone(),
@@ -100,21 +112,27 @@ impl Member {
             cards: kit.cards,
             eyes: Some(kit.eyes),
             stats: kit.stats,
-            health_pct: 100,
-            damage_pct: 100,
+            health_pct,
+            damage_pct,
             boss: None,
-            look: json!({ "kind": "orien", "seed": self.seed, "outfit": self.outfit, "stage": self.stage, "owner": owner }),
+            look: json!({ "kind": "orien", "seed": self.seed, "outfit": self.outfit, "stage": self.stage, "evo": self.evo, "owner": owner }),
         }
     }
 
     /// As the adventure lists it: the fighter at the front at full health,
-    /// with its id, seed, stage, fed and outfit; one to borrow also with
-    /// its owner and how it is known.
+    /// with its id, seed, stage, evolution, battle XP, fed and outfit; one to
+    /// borrow also with its owner and how it is known.
     pub fn json(&self) -> Value {
         let mut out = fighter_json(0, &self.fighter());
+        let (level_xp, next_xp) = growth::progress(self.battle_xp);
         out["id"] = json!(self.id);
         out["seed"] = json!(self.seed);
         out["stage"] = json!(self.stage);
+        out["evo"] = json!(self.evo);
+        out["battle_level"] = json!(self.battle_level);
+        out["battle_xp"] = json!(self.battle_xp);
+        out["level_xp"] = json!(level_xp);
+        out["next_xp"] = json!(next_xp);
         out["fed"] = json!(self.fed);
         out["outfit"] = self.outfit.clone();
         if let Some(via) = self.via {
@@ -208,7 +226,7 @@ mod tests {
         let kit = cards::kit(&parts::looks(orien.seed));
         assert_eq!((fighter.class, fighter.cards, fighter.eyes, fighter.stats), (kit.class, kit.cards, Some(kit.eyes), kit.stats));
         assert_eq!((fighter.health_pct, fighter.damage_pct, fighter.boss), (100, 100, None));
-        assert_eq!(fighter.look, json!({ "kind": "orien", "seed": orien.seed, "outfit": null, "stage": "Visitor", "owner": null }));
+        assert_eq!(fighter.look, json!({ "kind": "orien", "seed": orien.seed, "outfit": null, "stage": "Visitor", "evo": 0, "owner": null }));
         let listed = orien.json();
         assert_eq!((&listed["id"], &listed["fed"], &listed["slot"], &listed["owner"]), (&json!(orien_id), &json!(true), &json!(0), &Value::Null));
         // One at home fights too, under its own account id, in its own outfit (none here).

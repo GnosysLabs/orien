@@ -74,32 +74,47 @@
   const trackHeight = (c: Chapter) => FIRST + (Math.ceil(c.stages.length / ROW) - 1) * NEXT + 52;
 
   type Pick = (OwnOrien | Lender) & { borrowed: boolean };
+  const maxBorrowed = $derived(Math.min(MAX_BORROWED, Math.max(0, 3 - (data?.oriens.length ?? 0))));
   const pool = $derived<Pick[]>(data ? [
     ...data.oriens.map(o => ({ ...o, borrowed: false })),
-    ...data.lenders.map(l => ({ ...l, borrowed: true })),
+    ...(maxBorrowed > 0 ? data.lenders.map(l => ({ ...l, borrowed: true })) : []),
   ] : []);
   const find = (m: Member) => pool.find(p => p.id === m.id && p.borrowed === m.borrowed);
   const borrowed = $derived(team.filter(m => m.borrowed).length);
+  const ownCount = $derived(team.length - borrowed);
+  const missingOwn = $derived(Math.max(0, (data?.oriens.length ?? 0) - ownCount));
   const chapter = $derived(chosen && data?.chapters.find(c => c.n === chosen!.chapter));
   const stage = $derived(chosen && chapter?.stages.find(s => s.n === chosen!.stage));
   const hungry = $derived(team.map(find).filter(p => p && !p.borrowed && !p.fed) as Pick[]);
-  const ready = $derived(!!stage?.open && team.length > 0 && team.some(m => !m.borrowed) && !starting);
+  const ready = $derived(
+    !!stage?.open && team.length > 0 && team.some(m => !m.borrowed)
+    && (borrowed === 0 || (borrowed <= maxBorrowed && missingOwn === 0)) && !starting,
+  );
 
   function frontier(next: Adventure) {
     const open = next.chapters.flatMap(c => c.stages.filter(s => s.open).map(s => ({ chapter: c.n, stage: s.n, cleared: s.cleared })));
     const ahead = open.find(s => !s.cleared) ?? open.at(-1);
     return ahead && { chapter: ahead.chapter, stage: ahead.stage };
   }
-  /** The last team, keeping only Oriens still there: at most 3, at most 2 borrowed. */
+  /** The last team, keeping only Oriens still there: own first, and borrowed only for slots not owned. */
   function tidy(members: Member[], next: Adventure) {
-    const known = (m: Member) => m.borrowed ? next.lenders.some(l => l.id === m.id) : next.oriens.some(o => o.id === m.id);
+    const allow = Math.min(MAX_BORROWED, Math.max(0, 3 - next.oriens.length));
+    const known = (m: Member) => m.borrowed ? allow > 0 && next.lenders.some(l => l.id === m.id) : next.oriens.some(o => o.id === m.id);
     const kept: Member[] = [];
     for (const m of members) {
       if (kept.length >= 3 || !known(m) || kept.some(k => k.id === m.id)) continue;
-      if (m.borrowed && kept.filter(k => k.borrowed).length >= MAX_BORROWED) continue;
+      if (m.borrowed && kept.filter(k => k.borrowed).length >= allow) continue;
       kept.push({ id: m.id, borrowed: m.borrowed });
     }
-    if (!kept.some(m => !m.borrowed) && next.oriens[0]) kept.unshift({ id: next.oriens[0].id, borrowed: false });
+    const ownIn = kept.filter(m => !m.borrowed).length;
+    if (!kept.some(m => !m.borrowed) || (kept.some(m => m.borrowed) && ownIn < next.oriens.length)) {
+      const filled: Member[] = next.oriens.slice(0, 3).map(o => ({ id: o.id, borrowed: false }));
+      for (const m of kept) {
+        if (filled.length >= 3) break;
+        if (m.borrowed && filled.filter(k => k.borrowed).length < allow && !filled.some(k => k.id === m.id)) filled.push(m);
+      }
+      return filled;
+    }
     return kept.slice(0, 3);
   }
 
@@ -136,10 +151,16 @@
   }
 
   function add(p: Pick) {
-    if (team.length >= 3 || team.some(m => m.id === p.id) || (p.borrowed && borrowed >= MAX_BORROWED)) return;
+    if (team.length >= 3 || team.some(m => m.id === p.id)) return;
+    if (p.borrowed && (maxBorrowed === 0 || missingOwn > 0 || borrowed >= maxBorrowed)) return;
     team = [...team, { id: p.id, borrowed: p.borrowed }];
   }
-  function remove(index: number) { team = team.filter((_, i) => i !== index); }
+  function remove(index: number) {
+    const gone = team[index];
+    const next = team.filter((_, i) => i !== index);
+    // Dropping one of your own while borrowing leaves an own slot unfilled: drop borrowed slots too.
+    team = gone && !gone.borrowed && next.some(m => m.borrowed) ? next.filter(m => !m.borrowed) : next;
+  }
   function move(index: number, by: number) {
     const to = index + by;
     if (to < 0 || to >= team.length) return;
@@ -150,7 +171,11 @@
   function why(p: Pick) {
     if (team.some(m => m.id === p.id)) return '';
     if (team.length >= 3) return t('Your team is full. Take an Orien out first.');
-    if (p.borrowed && borrowed >= MAX_BORROWED) return t('You can borrow up to 2 Oriens.');
+    if (p.borrowed) {
+      if (maxBorrowed === 0) return t('You already have three Oriens, so you can’t borrow any.');
+      if (missingOwn > 0) return t('Add all of your own Oriens before borrowing.');
+      if (borrowed >= maxBorrowed) return t('You can borrow up to 2 Oriens.');
+    }
     return '';
   }
   const bossLook = (s: Stage) => s.strays.find(f => f.boss)?.look as StrayLook | undefined;
@@ -417,7 +442,7 @@
                     {#if touch}
                       <!-- On a phone, a row each: front to rear, top to bottom. -->
                       <li class="seat" class:filled={!!p}>
-                        {#if p}<Orien seed={p.seed} stage={p.stage as Level} outfit={p.outfit} size={48} portrait/>
+                        {#if p}<Orien seed={p.seed} stage={p.stage as Level} evo={p.evo} outfit={p.outfit} size={48} portrait/>
                         {:else}<span class="hole" aria-hidden="true"></span>{/if}
                         <small>{t(place)}</small>
                         {#if p}
@@ -436,7 +461,7 @@
                       <li class="slot" class:filled={!!p}>
                         <small>{t(place)}</small>
                         {#if p}
-                          <Orien seed={p.seed} stage={p.stage as Level} outfit={p.outfit} size={60} portrait/>
+                          <Orien seed={p.seed} stage={p.stage as Level} evo={p.evo} outfit={p.outfit} size={60} portrait/>
                           <b>{p.name}</b>
                           <ClassTag of={p.class} size={12}/>
                           <span class="lent">{p.borrowed && 'owner' in p ? format('Borrowed from {0}', p.owner.name) : t('Your Orien')}</span>
@@ -457,7 +482,9 @@
                   <!-- A tap can't show a disabled button's tip, so say it once here. -->
                   {#if team.length >= 3}
                     <p class="tell"><Info size={15}/>{t('Your team is full. Take an Orien out first.')}</p>
-                  {:else if borrowed >= MAX_BORROWED && pool.some(p => p.borrowed && !team.some(m => m.id === p.id))}
+                  {:else if maxBorrowed > 0 && missingOwn > 0 && pool.some(p => p.borrowed && !team.some(m => m.id === p.id))}
+                    <p class="tell"><Info size={15}/>{t('Add all of your own Oriens before borrowing.')}</p>
+                  {:else if maxBorrowed > 0 && borrowed >= maxBorrowed && pool.some(p => p.borrowed && !team.some(m => m.id === p.id))}
                     <p class="tell"><Info size={15}/>{t('You can borrow up to 2 Oriens.')}</p>
                   {/if}
                 {/if}
@@ -467,9 +494,9 @@
                     {@const reason = why(p)}
                     {@const trait = traitOf(p.eyes)}
                     <li class="pick" class:in={inTeam}>
-                      <Orien seed={p.seed} stage={p.stage as Level} outfit={p.outfit} size={42} close/>
+                      <Orien seed={p.seed} stage={p.stage as Level} evo={p.evo} outfit={p.outfit} size={42} close/>
                       <div class="who">
-                        <b>{p.name} <ClassTag of={p.class} size={12}/></b>
+                        <b>{p.name} <ClassTag of={p.class} size={12}/>{#if p.battle_level} <small class="lvl">{format('Lv. {0}', p.battle_level)}</small>{/if}{#if p.evo} <small class="form">{format('Form {0}', p.evo + 1)}</small>{/if}</b>
                         <span>
                           {#if 'owner' in p && p.borrowed}
                             <span class="owner"><Avatar name={p.owner.name} file={p.owner.picture} look={p.owner.look} load={picture} size={16}/>{format('Borrowed from {0}', p.owner.name)}</span>
@@ -640,6 +667,8 @@
     margin-inline: calc(var(--gutter) * -1); border-top: 1px solid var(--stroke); }
   .who { display: grid; gap: 2px; min-width: 0; font-size: 12px; color: var(--dim); }
   .who b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13.5px; font-weight: 640; color: var(--ink); }
+  .who .lvl, .who .form { font-size: 11px; font-weight: 640; padding: 1px 6px; border-radius: 999px; background: var(--surface); border: 1px solid var(--stroke); color: var(--dim); font-variant-numeric: tabular-nums; }
+  .who .form { color: var(--ink); border-color: color-mix(in srgb, #ffcf6a 55%, var(--stroke)); background: color-mix(in srgb, #ffcf6a 14%, transparent); }
   .who em { font-style: normal; color: color-mix(in srgb, #ffb35c 70%, var(--ink)); }
   .owner { display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; }
   .kit span[style] { color: color-mix(in srgb, var(--k) 70%, var(--ink)); }

@@ -413,7 +413,7 @@
 {#snippet portrait(f: Fighter, size: number)}
   {@const look = f.look}
   {#if look.kind === 'orien'}
-    <Orien seed={look.seed} stage={look.stage as Level} outfit={look.outfit} size={size} mood={f.asleep ? 'asleep' : undefined}/>
+    <Orien seed={look.seed} stage={look.stage as Level} evo={look.evo} outfit={look.outfit} size={size} mood={f.asleep ? 'asleep' : undefined}/>
   {:else}
     <Stray {look} size={size} asleep={f.asleep}/>
   {/if}
@@ -563,6 +563,9 @@
         {#if result.rays.first > 0}<li><Ray size={15}/><b>+{result.rays.first}</b><span>{t('First win of this stage')}</span></li>{/if}
         {#if result.rays.goal > 0}<li><Ray size={15}/><b>+{result.rays.goal}</b><span>{t('Daily goal: 3 wins')}</span></li>{/if}
         {#if result.rays.paid > 0}<li class="total"><Ray size={15}/><b>{result.rays.paid}</b><span>{t('Paid now')}</span></li>{/if}
+        {#if result.xp && result.xp.gained > 0}
+          <li class="xp-row"><b class="xp-gain">{format('+{0} XP', result.xp.gained)}</b><span>{t('Every Orien you own earned XP.')}</span></li>
+        {/if}
         {#if result.rays.owed > 0}<li class="aside"><Info size={15}/><span>{format('{0} Rays are waiting: they are paid on a later day.', result.rays.owed)}</span></li>{/if}
         {#if result.rays.why}
           <li class="aside"><Info size={15}/><span>{tr(result.rays.why)}</span></li>
@@ -570,6 +573,19 @@
           <li class="aside"><Info size={15}/><span>{t('This stage paid its first win before. Wins here still count toward the daily goal.')}</span></li>
         {/if}
       </ul>
+      {#if result.xp && result.xp.oriens.some(o => o.evolved)}
+        <div class="evo-strip">
+          {#each result.xp.oriens.filter(o => o.evolved) as o (o.id)}
+            <div class="evo-card">
+              <span class="evo-glow"><Orien seed={o.seed} stage={o.stage as Level} evo={o.after_evo} outfit={o.outfit} size={74} portrait hop/></span>
+              <div>
+                <strong>{t('Evolved!')} · {o.name}</strong>
+                <span>{format('Lv. {0}', o.before_level)} → {format('Lv. {0}', o.after_level)} · {format('Form {0}', o.after_evo + 1)}</span>
+              </div>
+            </div>
+          {/each}
+        </div>
+      {/if}
       <div class="next">
         {#if result.outcome === 'won' && result.next}
           {@const ahead = result.next}
@@ -830,6 +846,17 @@
   .earned .total { padding-top: 6px; border-top: 1px solid var(--stroke); }
   .earned .aside { align-items: flex-start; color: color-mix(in srgb, #ffb35c 70%, var(--ink)); line-height: 1.4; }
   .earned .aside :global(svg) { margin-top: 1px; }
+  .earned .xp-row { padding-top: 4px; color: color-mix(in srgb, var(--accent, #b9a6ff) 78%, var(--ink)); }
+  .earned .xp-gain { color: var(--ink); }
+  .evo-strip { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; }
+  .evo-card { display: flex; align-items: center; gap: 12px; padding: 10px 16px 10px 10px; border-radius: 16px;
+    border: 1px solid color-mix(in srgb, #ffcf6a 55%, var(--stroke));
+    background: linear-gradient(135deg, color-mix(in srgb, #ffcf6a 16%, var(--surface)), color-mix(in srgb, #b9a6ff 16%, var(--surface)));
+    animation: evo-pop .55s cubic-bezier(.25, 1.4, .4, 1); }
+  .evo-glow { display: grid; place-items: center; filter: drop-shadow(0 0 12px #ffcf6a88); }
+  .evo-card strong { display: block; font-size: 14px; font-weight: 720; color: var(--ink); }
+  .evo-card span:not(.evo-glow) { font-size: 12.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  @keyframes evo-pop { 0% { opacity: 0; transform: scale(.88) translateY(8px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
   .next { display: flex; flex-direction: column; gap: 8px; }
   .next .action { min-height: 42px; border-radius: 11px; padding: 0 18px; font-size: 13.5px; white-space: nowrap; }
   .next .primary { background: var(--ink); color: var(--background); border-color: transparent; font-weight: 640; }

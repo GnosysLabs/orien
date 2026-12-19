@@ -1,4 +1,4 @@
-import { drawOrien, type Stage } from './orien.ts';
+import { drawOrien, type Evo, type Stage } from './orien.ts';
 import type { Outfit } from './outfits.ts';
 
 // Orien stickers: the owner's own Orien in 8 moods, drawn from its seed in
@@ -25,10 +25,10 @@ export const MOOD_NAME: Record<StickerMood, string> = {
 };
 
 /** A sticker as the Market sends it on a message. */
-export type Sticker = { pack: 'orien'; mood: StickerMood; seed: number; stage?: string | null; outfit?: Outfit | null };
+export type Sticker = { pack: 'orien'; mood: StickerMood; seed: number; stage?: string | null; evo?: Evo; outfit?: Outfit | null };
 
 /** A sticker's SVG markup: the whole Orien (portrait framing) showing `mood`,
  *  its face and props drawn by expressions.ts. Sticker.svelte moves it. */
-export function drawSticker(seed: number, mood: StickerMood, options: { stage?: Stage | string | null; outfit?: Outfit | null; still?: boolean } = {}) {
-  return drawOrien(seed, { stage: (options.stage ?? undefined) as Stage | undefined, expression: mood, portrait: true, still: options.still, outfit: options.outfit });
+export function drawSticker(seed: number, mood: StickerMood, options: { stage?: Stage | string | null; evo?: Evo; outfit?: Outfit | null; still?: boolean } = {}) {
+  return drawOrien(seed, { stage: (options.stage ?? undefined) as Stage | undefined, evo: options.evo, expression: mood, portrait: true, still: options.still, outfit: options.outfit });
 }

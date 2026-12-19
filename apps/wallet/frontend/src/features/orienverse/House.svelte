@@ -110,7 +110,7 @@
   {:else}
     <ul>
       <li class="here">
-        <span class="face"><Orien seed={pet.seed} stage={pet.stage} mood={pet.mood} outfit={pet.outfit} size={46} portrait label={pet.name ?? undefined}/></span>
+        <span class="face"><Orien seed={pet.seed} stage={pet.stage} evo={pet.evo} mood={pet.mood} outfit={pet.outfit} size={46} portrait label={pet.name ?? undefined}/></span>
         <span class="who">
           <b>{pet.name ?? t('An Orien egg')}</b>
           <small><span>{levelName(pet.stage)} ·</span> <span>{t(moods[pet.mood] ?? 'Hungry')}</span></small>
@@ -119,7 +119,7 @@
       </li>
       {#each home as mate (mate.id)}
         <li>
-          <span class="face"><Orien seed={mate.seed} stage={mate.stage} mood={mate.mood} size={46} portrait label={mate.name ?? undefined}/></span>
+          <span class="face"><Orien seed={mate.seed} stage={mate.stage} evo={mate.evo} mood={mate.mood} size={46} portrait label={mate.name ?? undefined}/></span>
           <span class="who">
             <b>{mate.name ?? 'Orien'}</b>
             <small><span>{levelName(mate.stage)} ·</span> <span>{t(moods[mate.mood] ?? 'Hungry')}</span></small>

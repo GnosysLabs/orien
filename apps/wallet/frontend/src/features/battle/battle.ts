@@ -6,6 +6,7 @@
 
 import type { Look } from '../../services/community.ts';
 import type { Label } from '../../labels.ts';
+import type { Evo } from '../pets/orien.ts';
 import type { Outfit } from '../pets/outfits.ts';
 
 export type ClassKey = 'solar' | 'astral' | 'grove' | 'tidal' | 'ember' | 'storm';
@@ -16,7 +17,7 @@ export type Stats = { vigor: number; speed: number; spirit: number; focus: numbe
 
 /** Who an Orien belongs to, when it isn't yours. */
 export type Owner = { name: string; picture?: string | null; look?: Look | null };
-export type OrienLook = { kind: 'orien'; seed: number; outfit?: Outfit | null; stage: string; owner?: Owner | null };
+export type OrienLook = { kind: 'orien'; seed: number; outfit?: Outfit | null; stage: string; evo?: Evo; owner?: Owner | null };
 export type StrayLook = { kind: 'stray'; seed: number; class: ClassKey; boss: BossKey | null };
 
 /** A fighter at full health before a battle, or as it stands in one. `slot` 0 is the front of the line. */
@@ -29,7 +30,11 @@ export type Fighter = {
   boss: BossKey | null; look: OrienLook | StrayLook;
 };
 /** One of your own Oriens. `id` is the owner's account. */
-export type Orien = Fighter & { id: number; seed: number; stage: string; fed: boolean; outfit?: Outfit | null };
+export type Orien = Fighter & {
+  id: number; seed: number; stage: string; evo?: Evo;
+  battle_level?: number; battle_xp?: number; level_xp?: number; next_xp?: number | null;
+  fed: boolean; outfit?: Outfit | null;
+};
 /** An Orien a crewmate or district neighbour lends for the adventure. */
 export type Lender = Orien & { owner: Owner & { id: number }; via: 'crew' | 'district' };
 
@@ -86,9 +91,16 @@ export type BattleEvent =
   | At & { t: 'fail'; why: 'again' }
   | { t: 'dawn'; damage: number }
   | { t: 'end'; outcome: Outcome };
+export type BattleXpOrien = {
+  id: number; name: string; seed: number; stage: string; outfit?: Outfit | null;
+  gained: number; xp: number; level_xp: number; next_xp: number | null;
+  before_level: number; after_level: number; before_evo: Evo; after_evo: Evo;
+  evolved: boolean; leveled_up: boolean;
+};
 export type BattleResult = {
   outcome: Outcome; first_clear: boolean;
   rays: { first: number; goal: number; paid: number; owed: number; why: string | null };
+  xp?: { gained: number; oriens: BattleXpOrien[] };
   next: { chapter: number; stage: number } | null;
 };
 export type BattleResponse = {

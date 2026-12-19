@@ -252,11 +252,18 @@ impl Store {
             .into_iter()
             .map(|h| {
                 let since = today - h.fed_day;
+                let (evo, battle_level, battle_xp, level_xp, next_xp) =
+                    crate::battle::growth::view_json(self.pet_battle_xp(h.account).unwrap_or(0));
                 json!({
                     "id": h.account,
                     "name": h.name,
                     "seed": h.seed,
                     "stage": stage(h.fed_days).0,
+                    "evo": evo,
+                    "battle_level": battle_level,
+                    "battle_xp": battle_xp,
+                    "level_xp": level_xp,
+                    "next_xp": next_xp,
                     "mood": mood(since),
                     "fed_days": h.fed_days,
                     "outfit": self.outfit(h.account).unwrap_or(Value::Null),
@@ -274,7 +281,10 @@ impl Store {
             .homes(owner)?
             .into_iter()
             .filter(|h| !self.is_suspended(h.account).unwrap_or(true))
-            .map(|h| json!({ "name": h.name, "seed": h.seed, "stage": stage(h.fed_days).0, "outfit": self.outfit(h.account).unwrap_or(Value::Null) }))
+            .map(|h| {
+                let evo = self.pet_evo(h.account).unwrap_or(0);
+                json!({ "name": h.name, "seed": h.seed, "stage": stage(h.fed_days).0, "evo": evo, "outfit": self.outfit(h.account).unwrap_or(Value::Null) })
+            })
             .collect())
     }
 

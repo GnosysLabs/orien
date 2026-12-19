@@ -280,19 +280,24 @@ fn tank(class: Class, cards: [&str; 4]) -> Fighter {
     f
 }
 
-fn orien(seed: i64) -> Fighter {
+fn orien_evo(seed: i64, evo: u8) -> Fighter {
     let k = kit(&looks(seed));
+    let (health_pct, damage_pct) = crate::battle::growth::bonuses(evo);
     Fighter {
         name: format!("Orien {seed}"),
         class: k.class,
         cards: k.cards,
         eyes: Some(k.eyes),
         stats: k.stats,
-        health_pct: 100,
-        damage_pct: 100,
+        health_pct,
+        damage_pct,
         boss: None,
-        look: json!({"kind": "orien", "seed": seed, "outfit": null, "stage": "Local", "owner": null}),
+        look: json!({"kind": "orien", "seed": seed, "outfit": null, "stage": "Local", "evo": evo, "owner": null}),
     }
+}
+
+fn orien(seed: i64) -> Fighter {
+    orien_evo(seed, 0)
 }
 
 fn battle_with(seed: u64, mine: Vec<Fighter>, theirs: Vec<Fighter>) -> Battle {
@@ -1398,7 +1403,7 @@ fn pairs(name: &str) -> Option<Vec<(i32, i32)>> {
 /// The `run`th battle the balance tools play against `strays`: a random
 /// team of three Oriens, weather and time of day, and the seed the player
 /// bot blurs its picks with.
-fn trial(strays: &[Fighter], run: u64) -> (Setup, u64) {
+fn trial_evo(strays: &[Fighter], run: u64, evo: u8) -> (Setup, u64) {
     const SKIES: [Option<Class>; 7] = [
         None,
         Some(Class::Solar),
@@ -1409,18 +1414,22 @@ fn trial(strays: &[Fighter], run: u64) -> (Setup, u64) {
         Some(Class::Ember),
     ];
     let mut r = Rng(run * 7919 + 17);
-    let team = (0..3).map(|_| orien(i64::from(r.next() as u32))).collect();
+    let team = (0..3).map(|_| orien_evo(i64::from(r.next() as u32), evo)).collect();
     let weather = SKIES[r.below(7) as usize];
     let setup = Setup { seed: r.next(), sides: [team, strays.to_vec()], weather, night: r.chance(40) };
     (setup, r.next())
 }
 
+fn trial(strays: &[Fighter], run: u64) -> (Setup, u64) {
+    trial_evo(strays, run, 0)
+}
+
 /// `runs` battles of random teams of three Oriens, played greedily, against
 /// `strays`: wins, turns played and battles that saw Dawn.
-fn simulate(strays: &[Fighter], runs: u64) -> (u64, u64, u64) {
+fn simulate_evo(strays: &[Fighter], runs: u64, evo: u8) -> (u64, u64, u64) {
     let (mut wins, mut turns, mut dawn) = (0, 0, 0);
     for run in 0..runs {
-        let (setup, bot) = trial(strays, run);
+        let (setup, bot) = trial_evo(strays, run, evo);
         let mut b = Battle::new(setup);
         play_out(&mut b, bot);
         wins += u64::from(b.outcome() == Some(Outcome::Won));
@@ -1428,6 +1437,10 @@ fn simulate(strays: &[Fighter], runs: u64) -> (u64, u64, u64) {
         dawn += u64::from(b.turn > DAWN);
     }
     (wins, turns, dawn)
+}
+
+fn simulate(strays: &[Fighter], runs: u64) -> (u64, u64, u64) {
+    simulate_evo(strays, runs, 0)
 }
 
 /// A stage's Strays at other strengths: guards (h, d), a boss as many
@@ -1453,18 +1466,23 @@ fn at_strength(mut strays: Vec<Fighter>, (h, d): (i32, i32), lift: Option<(i32, 
 #[ignore]
 fn balance() {
     let runs: u64 = std::env::var("BATTLE_RUNS").ok().and_then(|n| n.parse().ok()).unwrap_or(400);
+    let evo_mode = std::env::var("BATTLE_EVO").unwrap_or_else(|_| "0".into());
     let strength = pairs("BATTLE_STRENGTH");
     let lift = pairs("BATTLE_BOSS").map(|p| p[0]);
-    println!("stage  win%  turns  dawn%");
+    println!("stage  evo  win%  turns  dawn%");
     for chapter in 1..=CHAPTERS {
+        let evo: u8 = match evo_mode.as_str() {
+            "chapter" => chapter - 1,
+            other => other.parse().unwrap_or(0),
+        };
         for n in 1..=STAGES {
             let mut strays = strays::stage(chapter, n).unwrap().strays;
             if let Some(table) = &strength {
                 strays = at_strength(strays, table[usize::from((chapter - 1) * 10 + n - 1)], lift);
             }
-            let (wins, turns, dawn) = simulate(&strays, runs);
+            let (wins, turns, dawn) = simulate_evo(&strays, runs, evo);
             let pct = |x: u64| x as f64 * 100.0 / runs as f64;
-            println!("{chapter}-{n:<3}  {:>4.0}  {:>5.1}  {:>5.0}", pct(wins), turns as f64 / runs as f64, pct(dawn));
+            println!("{chapter}-{n:<3}   {evo}   {:>4.0}  {:>5.1}  {:>5.0}", pct(wins), turns as f64 / runs as f64, pct(dawn));
         }
     }
 }

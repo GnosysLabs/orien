@@ -1584,5 +1584,12 @@
   "That Orien can't fight.": "そのOrienは戦えません。",
   "That Orien is already in the arena.": "そのOrienはすでにバトルに出ています。",
   "No uses left for that move.": "その技はもう使えません。",
-  "{0} used {1}!": "{0}の{1}！"
+  "{0} used {1}!": "{0}の{1}！",
+  "Lv. {0}": "Lv.{0}",
+  "+{0} XP": "+{0} XP",
+  "Evolved!": "進化した！",
+  "Form {0}": "フォーム{0}",
+  "Every Orien you own earned XP.": "持っているすべてのOrienがXPを獲得しました。",
+  "Add all of your own Oriens before borrowing.": "借りる前に自分のOrienをすべてチームに入れてください。",
+  "You already have three Oriens, so you can’t borrow any.": "すでに3体のOrienを持っているため、借りることはできません。"
 }

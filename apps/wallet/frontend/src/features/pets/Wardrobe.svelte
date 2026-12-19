@@ -112,7 +112,7 @@
       <div class="grid">
         <button class="cell" aria-pressed={!look[slot]} onclick={() => pick(null)}>
           <span class="sample" class:near={near(slot)}>
-            <Orien seed={pet.seed} stage={pet.stage} outfit={{ ...look, [slot]: null }} close={near(slot)} size={near(slot) ? 66 : 92}/>
+            <Orien seed={pet.seed} stage={pet.stage} evo={pet.evo} outfit={{ ...look, [slot]: null }} close={near(slot)} size={near(slot) ? 66 : 92}/>
           </span>
           <span class="label">{plain[slot]}</span>
           <span class="state ui-chip" class:have={!base[slot]}>{base[slot] ? t('Take off') : t('Wearing')}</span>
@@ -120,7 +120,7 @@
         {#each rack as item (item.id)}
           <button class="cell" data-id={item.id} aria-pressed={(look[slot] ?? null) === item.id} onclick={() => pick(item)}>
             <span class="sample" class:near={near(slot)}>
-              <Orien seed={pet.seed} stage={pet.stage} outfit={{ ...look, [slot]: item.id }} close={near(slot)} size={near(slot) ? 66 : 92}/>
+              <Orien seed={pet.seed} stage={pet.stage} evo={pet.evo} outfit={{ ...look, [slot]: item.id }} close={near(slot)} size={near(slot) ? 66 : 92}/>
             </span>
             <span class="label">{lookName(item.label)}</span>
             <span class="state ui-chip" class:have={owns(item.id) || (base[slot] ?? null) === item.id}>{status(item)}</span>
@@ -132,7 +132,7 @@
 
   <aside class="fitting">
     <div class="mirror">
-      <Orien seed={pet.seed} stage={pet.stage} mood={pet.mood} outfit={look} {hop} size={wide ? 200 : 150} label={pet.name ?? undefined}/>
+      <Orien seed={pet.seed} stage={pet.stage} evo={pet.evo} mood={pet.mood} outfit={look} {hop} size={wide ? 200 : 150} label={pet.name ?? undefined}/>
     </div>
     <div class="checkout">
       {#each changes as change (change.slot)}

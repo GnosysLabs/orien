@@ -83,8 +83,8 @@
           {#if pet && topics[article.kind]}
             <button class="story" onclick={()=>follow(article.plot)} disabled={!!sending}>
               <span class="photo">
-                <Orien seed={pet.seed} stage={pet.stage} outfit={pet.outfit} size={52} portrait/>
-                {#if peer && pair}<span><Orien seed={peer.seed} stage={peer.stage} outfit={peer.outfit} size={37} portrait/></span>{/if}
+                <Orien seed={pet.seed} stage={pet.stage} evo={pet.evo} outfit={pet.outfit} size={52} portrait/>
+                {#if peer && pair}<span><Orien seed={peer.seed} stage={peer.stage} evo={peer.evo} outfit={peer.outfit} size={37} portrait/></span>{/if}
               </span>
               <span class="copy">
                 <small>{date.format((article.turn+(article.kind==='arrival'?0:1))*90000)} · {tr(topics[article.kind]!)}</small>

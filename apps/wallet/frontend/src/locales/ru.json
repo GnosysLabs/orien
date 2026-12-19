@@ -1584,5 +1584,12 @@
   "That Orien can't fight.": "Этот Orien не может сражаться.",
   "That Orien is already in the arena.": "Этот Orien уже на арене.",
   "No uses left for that move.": "У этого приёма не осталось использований.",
-  "{0} used {1}!": "{0} использует «{1}»!"
+  "{0} used {1}!": "{0} использует «{1}»!",
+  "Lv. {0}": "Ур. {0}",
+  "+{0} XP": "+{0} опыта",
+  "Evolved!": "Эволюция!",
+  "Form {0}": "Форма {0}",
+  "Every Orien you own earned XP.": "Все ваши Orien получили опыт.",
+  "Add all of your own Oriens before borrowing.": "Сначала добавьте всех своих Orien, прежде чем одалживать.",
+  "You already have three Oriens, so you can’t borrow any.": "У вас уже три Orien, поэтому одалживать нельзя."
 }

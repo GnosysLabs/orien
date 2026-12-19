@@ -220,7 +220,7 @@
   const onOrien = $derived(dressing && (view === OUTFITS || (view === 'All' || view === OWNED) && !!lastSlot && isOutfitSlot(lastSlot)));
   // And the wheel and envelope in Skins, or in All or Owned once a skin was the last thing picked.
   const onSkins = $derived(!onOrien && (view === SKINS || (view === 'All' || view === OWNED) && isSkin(lastSlot)));
-  const pet = $derived(shop?.orien ? { seed: Number(shop.orien.seed), stage: level(shop.orien.stage), name: shop.orien.name } : null);
+  const pet = $derived(shop?.orien ? { seed: Number(shop.orien.seed), stage: level(shop.orien.stage), evo: shop.orien.evo, name: shop.orien.name } : null);
   // The envelope skin tried on, as one sent to a chat: a sample from you (or the gift's receiver).
   const envelope = $derived<Sent | undefined>(who && { id: 0, sender: { id: who.id, name: who.name, picture: who.picture, look },
     orn: '8880000000', shares: 5, left: 3, state: 'open', expires: 0, mine: null, yours: false, claims: [] });
@@ -398,7 +398,7 @@
     {#key party}
       <div class="stage" class:party={party > 0}>
         <section class="wearer">
-          <div class="figure"><Orien seed={pet?.seed ?? SAMPLE_ORIEN} stage={pet?.stage ?? 'Regular'} outfit={outfitOf(look)} size={phoneLayout ? 150 : 176}/></div>
+          <div class="figure"><Orien seed={pet?.seed ?? SAMPLE_ORIEN} stage={pet?.stage ?? 'Regular'} evo={pet?.evo} outfit={outfitOf(look)} size={phoneLayout ? 150 : 176}/></div>
           {#if pet}
             <h2>{pet.name}</h2>
           {:else}
@@ -628,7 +628,7 @@
     {:else if onOrien}
       <!-- Pinned: your Orien (or a sample one) in what's picked. -->
       <div class="strip">
-        <div class="seat"><Orien seed={pet?.seed ?? SAMPLE_ORIEN} stage={pet?.stage ?? 'Regular'} outfit={outfitOf(look)} size={62}/></div>
+        <div class="seat"><Orien seed={pet?.seed ?? SAMPLE_ORIEN} stage={pet?.stage ?? 'Regular'} evo={pet?.evo} outfit={outfitOf(look)} size={62}/></div>
         <div class="who">
           {#if pet}<div class="nm"><span class="crop">{pet.name}</span></div>{/if}
           <small class="hint">{pet ? t('Outfits are worn by your Orien.') : t('Shown on a sample Orien. Adopt your own in Messages to dress it.')}</small>

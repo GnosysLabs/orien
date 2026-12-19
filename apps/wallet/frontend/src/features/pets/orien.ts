@@ -9,6 +9,10 @@ import type { StickerMood } from './stickers.ts';
 
 /** Its level by days fed: Visitor, Local at 7, Regular at 30, Legend at 100. */
 export type Stage = 'Visitor' | 'Local' | 'Regular' | 'Legend';
+/** Its battle evolution form: 0 Base (Lv. 1–9), 1 Evolved (Lv. 10–19), 2 Final (Lv. 20+). */
+export type Evo = 0 | 1 | 2;
+/** Normalizes any evolution value from the Market. */
+export const evoOf = (value: number | null | undefined): Evo => value === 2 ? 2 : value === 1 ? 1 : 0;
 // A Market from before the levels were renamed still sends these.
 const RENAMED: Record<string, Stage> = { Baby: 'Visitor', Young: 'Local', Grown: 'Regular', Radiant: 'Legend' };
 /** The level as this app names it, whichever name the Market sent. */
@@ -199,7 +203,162 @@ function markOf(T: Looks, G: Geometry) {
 }
 
 const SCALE: Record<Stage, number> = { Visitor: .64, Local: .82, Regular: 1, Legend: 1 };
+const EVO_LIFT: Record<Evo, Record<Stage, number>> = {
+  0: { Visitor: .64, Local: .82, Regular: 1, Legend: 1 },
+  1: { Visitor: .72, Local: .88, Regular: 1.03, Legend: 1.03 },
+  2: { Visitor: .78, Local: .94, Regular: 1.06, Legend: 1.06 },
+};
 let ids = 0;
+
+/** The six battle classes from body shape, matching battle/cards.rs. */
+function classOfShape(shape: string): 'solar' | 'astral' | 'grove' | 'tidal' | 'ember' | 'storm' {
+  switch (shape) {
+    case 'orb': return 'solar';
+    case 'star': return 'astral';
+    case 'bean': return 'grove';
+    case 'drop': return 'tidal';
+    case 'bun': return 'ember';
+    default: return 'storm';
+  }
+}
+
+/** Back flourish added at Final evolution (evo 2), tucked behind the body. */
+function evoBack(T: Looks, G: Geometry, evo: Evo, hasBackOutfit: boolean) {
+  if (evo < 2 || hasBackOutfit) return '';
+  const { cx, cy, rx, a, gl, b } = G, dk = mix(b, '#000000', .22);
+  const side = (draw: (s: number) => string) => [-1, 1].map(draw).join('');
+  switch (classOfShape(T.shape)) {
+    case 'solar':
+      return side(s => `<g class="flap ${s < 0 ? 'l' : 'r'}">`
+        + `<path d="M${cx + s * (rx - 10)},${cy - 2} L${cx + s * (rx + 28)},${cy - 34} L${cx + s * (rx + 18)},${cy + 4} Z" fill="${gl}" opacity=".88"/>`
+        + `<path d="M${cx + s * (rx - 8)},${cy + 6} L${cx + s * (rx + 32)},${cy - 10} L${cx + s * (rx + 12)},${cy + 22} Z" fill="${a}" opacity=".82"/>`
+        + `<path d="M${cx + s * (rx - 6)},${cy + 14} L${cx + s * (rx + 22)},${cy + 18} L${cx + s * (rx + 4)},${cy + 30} Z" fill="${gl}" opacity=".7"/>`
+        + `</g>`);
+    case 'astral':
+      return side(s => `<g class="flap ${s < 0 ? 'l' : 'r'}">`
+        + `<path d="M${cx + s * (rx - 6)},${cy - 14} Q${cx + s * (rx + 34)},${cy - 34} ${cx + s * (rx + 28)},${cy + 6} Q${cx + s * (rx + 16)},${cy - 10} ${cx + s * (rx - 4)},${cy + 2} Z" fill="${gl}" opacity=".88"/>`
+        + `<path class="tw" d="${star4(cx + s * (rx + 26), cy - 22, 5.5)}" fill="#fff"/>`
+        + `<path d="M${cx + s * (rx - 4)},${cy + 8} Q${cx + s * (rx + 24)},${cy + 10} ${cx + s * (rx + 16)},${cy + 28} Q${cx + s * (rx + 8)},${cy + 18} ${cx + s * (rx - 2)},${cy + 22} Z" fill="${a}" opacity=".78"/>`
+        + `</g>`);
+    case 'grove':
+      return side(s => `<g class="flap ${s < 0 ? 'l' : 'r'}">`
+        + `<path d="M${cx + s * (rx - 8)},${cy + 4} Q${cx + s * (rx + 24)},${cy - 40} ${cx + s * (rx + 32)},${cy - 10} Q${cx + s * (rx + 20)},${cy + 22} ${cx + s * (rx - 6)},${cy + 18} Z" fill="#59b86b" stroke="${mix('#59b86b', '#000000', .28)}" stroke-width="1.4"/>`
+        + `<path d="M${cx + s * (rx - 4)},${cy + 8} Q${cx + s * (rx + 14)},${cy - 12} ${cx + s * (rx + 28)},${cy - 8}" stroke="#d9ffb8" stroke-width="1.6" fill="none" opacity=".75"/>`
+        + `</g>`);
+    case 'tidal':
+      return side(s => `<g class="flap ${s < 0 ? 'l' : 'r'}">`
+        + `<path d="M${cx + s * (rx - 8)},${cy - 6} Q${cx + s * (rx + 26)},${cy - 28} ${cx + s * (rx + 30)},${cy + 4} Q${cx + s * (rx + 26)},${cy + 26} ${cx + s * (rx - 6)},${cy + 20} Z" fill="${gl}" opacity=".78" stroke="${a}" stroke-width="1.4"/>`
+        + `<path d="M${cx + s * (rx - 2)},${cy} L${cx + s * (rx + 22)},${cy - 8} M${cx + s * (rx - 2)},${cy + 10} L${cx + s * (rx + 20)},${cy + 12}" stroke="#fff" stroke-width="1.4" opacity=".6" stroke-linecap="round"/>`
+        + `</g>`);
+    case 'ember':
+      return side(s => `<g class="flap ${s < 0 ? 'l' : 'r'}">`
+        + `<path class="flick" d="M${cx + s * (rx - 8)},${cy + 16} Q${cx + s * (rx + 10)},${cy - 30} ${cx + s * (rx + 26)},${cy - 34} Q${cx + s * (rx + 32)},${cy - 4} ${cx + s * (rx + 20)},${cy + 16} Q${cx + s * (rx + 10)},${cy + 28} ${cx + s * (rx - 6)},${cy + 24} Z" fill="${a}"/>`
+        + `<path class="flick" d="M${cx + s * (rx - 2)},${cy + 10} Q${cx + s * (rx + 10)},${cy - 14} ${cx + s * (rx + 20)},${cy - 16} Q${cx + s * (rx + 18)},${cy + 6} ${cx + s * (rx + 4)},${cy + 14} Z" fill="${gl}" opacity=".9"/>`
+        + `</g>`);
+    case 'storm':
+      return side(s => `<g class="flap ${s < 0 ? 'l' : 'r'}">`
+        + `<path d="M${cx + s * (rx - 10)},${cy - 4} L${cx + s * (rx + 24)},${cy - 30} L${cx + s * (rx + 12)},${cy - 4} L${cx + s * (rx + 32)},${cy - 6} L${cx + s * (rx + 6)},${cy + 22} Z" fill="${gl}" stroke="${dk}" stroke-width="1.3" stroke-linejoin="round"/>`
+        + `<path d="M${cx + s * (rx + 2)},${cy - 4} L${cx + s * (rx + 18)},${cy - 16}" stroke="#fff" stroke-width="1.5" opacity=".75" stroke-linecap="round"/>`
+        + `</g>`);
+  }
+}
+
+/** Evolution upgrades layered on ears (and a small crest if ears are 'none'). */
+function evoEars(T: Looks, G: Geometry, evo: Evo) {
+  if (evo === 0) return '';
+  const { cx, ty, b, a, gl } = G, dk = mix(b, '#000000', .2), lt = mix(b, '#ffffff', .55);
+  const side = (draw: (s: number) => string) => [-1, 1].map(draw).join('');
+  let s = '';
+  switch (T.ears) {
+    case 'cat':
+      // Lynx tufts at evo 1, tall gilded tips at evo 2.
+      s = side(x => `<path d="M${cx + x * 40},${ty - 16} L${cx + x * (48 + evo * 4)},${ty - (26 + evo * 5)} L${cx + x * 42},${ty - 6} Z" fill="${evo === 2 ? gl : a}"/>`);
+      break;
+    case 'bunny':
+      // Swept ear bands at evo 1, luminous tips at evo 2.
+      s = side(x => `<ellipse cx="${cx + x * (24 + evo * 2)}" cy="${ty - 36}" rx="6.5" ry="${evo === 2 ? 9 : 6}" transform="rotate(${x * 18} ${cx + x * (24 + evo * 2)} ${ty - 36})" fill="${evo === 2 ? gl : a}" opacity=".9"/>`);
+      break;
+    case 'antenna':
+      s = side(x => `<path class="tw" d="${star4(cx + x * 31, ty - 29, evo === 2 ? 12 : 8.5)}" fill="${evo === 2 ? '#fff' : gl}"/>`
+        + (evo === 2 ? `<path d="M${cx + x * 18},${ty - 10} Q${cx + x * 28},${ty - 20} ${cx + x * 42},${ty - 22}" stroke="${dk}" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="${cx + x * 43}" cy="${ty - 22}" r="4.5" fill="${a}"/>` : ''));
+      break;
+    case 'horns':
+      s = side(x => `<path d="M${cx + x * 30},${ty - 14} Q${cx + x * (46 + evo * 4)},${ty - (28 + evo * 5)} ${cx + x * (42 + evo * 6)},${ty - (38 + evo * 6)} Q${cx + x * 38},${ty - 18} ${cx + x * 32},${ty - 4} Z" fill="${evo === 2 ? gl : lt}" stroke="${dk}" stroke-width="1.3"/>`
+        + `<path d="M${cx + x * 25},${ty - 8} L${cx + x * 33},${ty - 4}" stroke="${a}" stroke-width="3" stroke-linecap="round"/>`);
+      break;
+    case 'sprout':
+      // A blossom opens on top of the sprout!
+      s = `<circle cx="${cx}" cy="${ty - 20}" r="${evo === 2 ? 8 : 5.5}" fill="${evo === 2 ? '#ffd95e' : '#ffb3d1'}" stroke="${dk}" stroke-width="1.2"/>`
+        + (evo === 2 ? [0, 72, 144, 216, 288].map(deg => `<circle cx="${f1(cx + Math.cos(deg * Math.PI / 180) * 8)}" cy="${f1(ty - 20 + Math.sin(deg * Math.PI / 180) * 8)}" r="4.5" fill="#fff0f6"/>`).join('') + `<circle cx="${cx}" cy="${ty - 20}" r="4.5" fill="#ffd95e"/>` : '');
+      break;
+    case 'flame':
+      s = side(x => `<path class="flick" d="M${cx + x * 12},${ty + 2} Q${cx + x * 26},${ty - 18} ${cx + x * (20 + evo * 3)},${ty - (22 + evo * 7)} Q${cx + x * 12},${ty - 12} ${cx + x * 8},${ty + 2} Z" fill="${evo === 2 ? '#fff6c2' : a}" opacity=".9"/>`);
+      break;
+    case 'rays':
+      for (let i = -3; i <= 3; i++) if (evo === 2 || Math.abs(i) === 3) {
+        s += `<rect x="${cx - 2.5}" y="${ty - (31 + evo * 5)}" width="5" height="${12 + evo * 4}" rx="2.5" fill="${evo === 2 ? '#fff' : a}" opacity=".9" transform="rotate(${i * 19} ${cx} ${ty + 16})"/>`;
+      }
+      break;
+    default:
+      // Ears 'none': a crisp evolution crest grows on the brow.
+      s = `<path d="M${cx - (8 + evo * 2)},${ty + 8} L${cx},${ty - (10 + evo * 7)} L${cx + (8 + evo * 2)},${ty + 8} Z" fill="${evo === 2 ? gl : a}" stroke="${dk}" stroke-width="1.3" stroke-linejoin="round"/>`;
+      break;
+  }
+  return s;
+}
+
+/** Evolution upgrades layered on the tail (full and portrait views). */
+function evoTail(T: Looks, G: Geometry, evo: Evo, part: 'back' | 'front') {
+  if (evo === 0) return '';
+  const { cx, cy, rx, ry, a, gl } = G, sx = cx + rx * .82, sy = cy + ry * .45;
+  if (T.tail === 'ring') {
+    if (evo < 2) return '';
+    const arc = (sweep: number) => `<path d="M${cx - 94},${cy + 8} A94 22 0 0 ${sweep} ${cx + 94},${cy + 8}" stroke="${gl}" stroke-width="3" fill="none" opacity=".8" stroke-dasharray="10 6" transform="rotate(-12 ${cx} ${cy + 8})"/>`;
+    return part === 'back' ? arc(1) : arc(0);
+  }
+  if (part !== 'back') return '';
+  switch (T.tail) {
+    case 'wisp': return `<path class="tw" d="${star4(sx + 20, sy - 37, evo === 2 ? 12 : 8.5)}" fill="#fff"/>`;
+    case 'comet': return `<path d="M${sx + 44},${sy - 28} L${sx + (72 + evo * 8)},${sy - (44 + evo * 5)} L${sx + 40},${sy - 14} Z" fill="${a}" opacity=".65"/><path class="tw" d="${star4(sx + 66, sy - 36, evo === 2 ? 8 : 5.5)}" fill="#fff"/>`;
+    case 'fluffy': return `<circle cx="${sx + 26}" cy="${sy - 16}" r="${evo === 2 ? 10 : 7}" fill="${gl}" opacity=".85"/>` + (evo === 2 ? `<path class="tw" d="${star4(sx + 30, sy - 24, 6)}" fill="#fff"/>` : '');
+    case 'leaf': return `<path d="M${sx - 2},${sy + 4} Q${sx + 34},${sy + 8} ${sx + (48 + evo * 6)},${sy - (16 + evo * 4)} Q${sx + 22},${sy - 10} ${sx - 2},${sy + 4} Z" fill="${gl}" opacity=".85"/>`;
+    case 'none': return `<path d="M${sx - 8},${sy + 2} Q${sx + 18},${sy + 4} ${sx + (22 + evo * 6)},${sy - (14 + evo * 6)} Q${sx + 12},${sy - 6} ${sx - 6},${sy - 4} Z" fill="${a}" opacity=".85"/>`;
+  }
+  return '';
+}
+
+/** Clipped body accent marks that appear at Evolved (1) and Final (2) forms. */
+function evoMark(T: Looks, G: Geometry, evo: Evo) {
+  if (evo === 0) return '';
+  const { cx, cy, rx, ry, a, gl } = G;
+  // A crisp chest chevron/crest and, at evo 2, bright rim arcs along the shoulders.
+  const y = cy + ry * .52;
+  let s = `<path d="M${cx - 18},${y} L${cx},${y + 11} L${cx + 18},${y} L${cx},${y + 4} Z" fill="${evo === 2 ? gl : a}" opacity="${evo === 2 ? .9 : .65}"/>`;
+  if (evo === 2) {
+    s += `<path d="M${cx - rx * .85},${cy + ry * .25} Q${cx},${cy + ry * .92} ${cx + rx * .85},${cy + ry * .25}" stroke="${gl}" stroke-width="4" fill="none" opacity=".55" stroke-linecap="round"/>`;
+    s += `<path d="M${cx - 11},${y + 11} L${cx},${y + 18} L${cx + 11},${y + 11}" stroke="#fff" stroke-width="2" fill="none" opacity=".6" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+  if (T.mark === 'none') {
+    s += `<circle cx="${cx}" cy="${y - 4}" r="${evo === 2 ? 4.5 : 3}" fill="#fff" opacity=".75"/>`;
+  }
+  return s;
+}
+
+/** Forehead gem / crown star visible even in small avatars when evolved. */
+function evoCrown(T: Looks, G: Geometry, evo: Evo, hasHat: boolean) {
+  if (evo === 0 || hasHat) return '';
+  const { cx, ty, a, gl } = G;
+  if (evo === 1) {
+    // Small confident forehead mark.
+    return `<path d="M${cx},${ty + 11} L${cx + 5},${ty + 17} L${cx},${ty + 23} L${cx - 5},${ty + 17} Z" fill="${gl}" stroke="${mix(a, '#000000', .2)}" stroke-width="1"/>`;
+  }
+  // Final form: luminous forehead crest + floating halo star above the crown.
+  const crown = `<path d="M${cx},${ty + 8} L${cx + 6.5},${ty + 16} L${cx},${ty + 24} L${cx - 6.5},${ty + 16} Z" fill="${gl}" stroke="#fff" stroke-width="1.2"/>`
+    + `<circle cx="${cx}" cy="${ty + 16}" r="2.2" fill="#fff"/>`;
+  const crest = T.ears === 'sprout' || T.ears === 'flame' ? ''
+    : `<g class="float"><path class="tw" d="${star4(cx, ty - 14, 9)}" fill="${gl}"/><path d="${star4(cx, ty - 14, 4.5)}" fill="#fff"/></g>`;
+  return crown + crest;
+}
 
 /** The face an Orien shows for its mood. */
 export function face(mood: Mood | undefined) {
@@ -214,9 +373,10 @@ export function face(mood: Mood | undefined) {
  * `expression` draws it as a sticker (stickers.ts): framed like a portrait
  * with room for the mood's props, on no glow, cut out with a white edge.
  */
-export function drawOrien(seed: number, options: { stage?: Stage; mood?: Mood; eat?: boolean; close?: boolean; portrait?: boolean; still?: boolean; outfit?: Outfit | null; expression?: StickerMood } = {}) {
+export function drawOrien(seed: number, options: { stage?: Stage; evo?: Evo; mood?: Mood; eat?: boolean; close?: boolean; portrait?: boolean; still?: boolean; outfit?: Outfit | null; expression?: StickerMood } = {}) {
   const T = looks(seed), id = 'orien' + (++ids), stage = level(options.stage ?? 'Regular'), mood = face(options.mood);
-  const close = !!options.close, k = close || options.portrait ? 1 : SCALE[stage] ?? 1;
+  const evo = evoOf(options.evo);
+  const close = !!options.close, k = close || options.portrait ? 1 : EVO_LIFT[evo][stage] ?? SCALE[stage] ?? 1;
   const [rx, ry, tk] = DIM[T.shape]!, cx = 100, cy = 186 - ry, ty = cy - ry * tk, fy = T.shape === 'bun' ? cy - 2 : cy - 6;
   const pal = T.pal, b = pal.b;
   const G: Geometry = { cx, cy, rx, ry, ty, fy, b, a: pal.a, gl: pal.g, id, seed: T.seed, little: stage === 'Visitor' };
@@ -226,7 +386,7 @@ export function drawOrien(seed: number, options: { stage?: Stage; mood?: Mood; e
     const turn = options.still ? '' : '<animateTransform attributeName="gradientTransform" type="rotate" from="0 .5 .5" to="360 .5 .5" dur="8s" repeatCount="indefinite"/>';
     defs = `<linearGradient id="${id}b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb3e1"/><stop offset=".25" stop-color="#ffe29a"/><stop offset=".5" stop-color="#9ff7d9"/><stop offset=".75" stop-color="#9fc4ff"/><stop offset="1" stop-color="#d6a8ff"/>${turn}</linearGradient>`;
   }
-  defs += `<radialGradient id="${id}g"><stop offset="0" stop-color="${pal.g}" stop-opacity="${stage === 'Legend' ? .75 : .38}"/><stop offset="1" stop-color="${pal.g}" stop-opacity="0"/></radialGradient><clipPath id="${id}k"><path d="${body}"/></clipPath><linearGradient id="${id}c" x1="0" x2="1"><stop offset="0" stop-color="${pal.g}"/><stop offset="1" stop-color="${pal.g}" stop-opacity="0"/></linearGradient>`;
+  defs += `<radialGradient id="${id}g"><stop offset="0" stop-color="${pal.g}" stop-opacity="${stage === 'Legend' ? .75 : evo === 2 ? .58 : evo === 1 ? .46 : .38}"/><stop offset="1" stop-color="${pal.g}" stop-opacity="0"/></radialGradient><clipPath id="${id}k"><path d="${body}"/></clipPath><linearGradient id="${id}c" x1="0" x2="1"><stop offset="0" stop-color="${pal.g}"/><stop offset="1" stop-color="${pal.g}" stop-opacity="0"/></linearGradient>`;
   let cosmic = '';
   if (pal.rare === 'cosmic') {
     const r = rng(T.seed + 3);
@@ -242,34 +402,45 @@ export function drawOrien(seed: number, options: { stage?: Stage; mood?: Mood; e
   const masked = !!options.outfit?.face && PIECES[options.outfit.face]?.slot === 'face';
   const ex = options.expression && !close ? express(options.expression, { cx, cy, rx, ry, ty, fy, b, a: pal.a, gl: pal.g, eyes: T.eyes,
     little: G.little, masked, id, span, still: !!options.still }) : null;
-  const limbs = [-1, 1].map(s => `<ellipse cx="${cx + s * 22}" cy="${cy + ry - 3}" rx="13" ry="8" fill="${dk}"/>` + (ex?.arm && s < 0 ? ex.arm
-    : `<ellipse cx="${cx + s * (rx - 3)}" cy="${cy + 12}" rx="9" ry="13" transform="rotate(${s * -24} ${cx + s * (rx - 3)} ${cy + 12})" fill="${dk}"/>`)).join('');
+  const limbs = [-1, 1].map(s => `<ellipse cx="${cx + s * 22}" cy="${cy + ry - 3}" rx="13" ry="8" fill="${dk}"/>`
+    + (evo > 0 ? `<ellipse cx="${cx + s * 22}" cy="${cy + ry - 6}" rx="9" ry="2.4" fill="${evo === 2 ? pal.g : pal.a}" opacity=".85"/>` : '')
+    + (ex?.arm && s < 0 ? ex.arm
+      : `<ellipse cx="${cx + s * (rx - 3)}" cy="${cy + 12}" rx="${evo === 2 ? 10.5 : 9}" ry="${evo === 2 ? 14.5 : 13}" transform="rotate(${s * -24} ${cx + s * (rx - 3)} ${cy + 12})" fill="${dk}"/>`
+      + (evo === 2 ? `<path d="M${cx + s * (rx - 10)},${cy + 10} L${cx + s * (rx + 4)},${cy + 13}" stroke="${pal.g}" stroke-width="2.4" stroke-linecap="round" opacity=".9"/>` : ''))).join('');
   const cheeks = [-1, 1].map(s => `<ellipse cx="${cx + s * 33}" cy="${fy + 10}" rx="8" ry="5" fill="#ff7fa6" opacity=".42"/>`).join('');
   // Center the pet horizontally. Fit the tallest accessory and widest
   // animation at rest so the frame never shifts as the pet moves.
+  const hasBackOutfit = !!options.outfit?.back && !!PIECES[options.outfit.back];
+  const hasHat = !!options.outfit?.hat && !!PIECES[options.outfit.hat];
   let view = '0 0 200 210';
   if (close || options.portrait || ex) {
     let top = Math.min(ty - 26, wear.top - 3), radius = Math.max(rx + 20, wear.radius);
     if (!close) {
       const ears = T.ears === 'bunny' ? 46 : T.ears === 'antenna' ? 36 : 30;
       const tail = T.tail === 'comet' ? rx * .82 + 66 : T.tail === 'none' ? 0 : 96;
-      radius = Math.max(radius, tail, radiant ? 96 : 0);
-      top = Math.min(top, ty - ears, radiant ? cy - 86 : Infinity, zz ? ty - 44 : Infinity) - 6;
+      const evoSide = evo === 2 && !hasBackOutfit ? rx + 34 : 0;
+      const evoTop = evo > 0 ? ears + (evo === 2 ? 18 : 10) : 0;
+      radius = Math.max(radius, tail, evoSide, radiant ? 96 : 0);
+      top = Math.min(top, ty - Math.max(ears, evoTop), radiant ? cy - 86 : Infinity, zz ? ty - 44 : Infinity) - 6;
       // Every mood's props, the white edge and the motion fit in a sticker,
       // and a wisp or leaf as far as it reaches on the widest bodies.
       if (ex) {
         radius = Math.max(radius, REACH.side, T.tail === 'wisp' || T.tail === 'leaf' ? rx * .82 + 46 : 0) + 7;
         top = Math.min(top, ty - REACH.top - 6) - 10;
       }
+    } else if (evo > 0) {
+      radius = Math.max(radius, rx + (evo === 2 && !hasBackOutfit ? 30 : 18));
+      top = Math.min(top, ty - (evo === 2 ? 38 : 28));
     }
     const bottom = close ? cy + ry + 8 : 201; // include the ground shadow in portraits
     const side = Math.max(2 * radius, bottom - top);
     view = `${f1(cx - side / 2)} ${f1((top + bottom - side) / 2)} ${f1(side)} ${f1(side)}`;
   }
-  const scene = `<g class="bod${ex ? ex.motion : ''}">${wear.back}${close ? '' : tailOf(T, G, 'back')}${earsOf(T, G)}${limbs}<path d="${body}" fill="url(#${id}b)"/>`
-    + `<g clip-path="url(#${id}k)">${cosmic}${markOf(T, G)}<ellipse cx="${cx + rx * .3}" cy="${cy + ry * .75}" rx="${rx * .9}" ry="${ry * .45}" fill="#000" opacity=".12"/><ellipse cx="${cx - rx * .35}" cy="${cy - ry * .55}" rx="${rx * .28}" ry="${ry * .16}" fill="#fff" opacity=".3" transform="rotate(-25 ${cx - rx * .35} ${cy - ry * .55})"/>${ex ? ex.skin : ''}</g>`
-    + `${ex ? ex.cheeks : cheeks}${ex ? ex.eyes : eyeSet(T, G, mood)}${ex ? ex.mouth : mouthOf(T, G, mood, !!options.eat)}${close ? '' : tailOf(T, G, 'front')}${wear.front}${ex ? ex.front : ''}${zz}</g>${wear.over}${radiant}${ex ? ex.over : ''}`;
-  return `<svg class="pet ${stage} ${mood}${options.eat ? ' eat' : ''}${ex ? ' mood-' + options.expression : ''}" viewBox="${view}" aria-hidden="true"><defs>${defs}${wear.defs}${ex ? ex.defs : ''}</defs>`
+  const bodyStroke = evo === 2 ? ` stroke="${pal.g}" stroke-width="2.2" stroke-opacity=".7"` : evo === 1 ? ` stroke="${dk}" stroke-width="1.6" stroke-opacity=".55"` : '';
+  const scene = `<g class="bod${ex ? ex.motion : ''}">${wear.back}${evoBack(T, G, evo, hasBackOutfit)}${close ? '' : tailOf(T, G, 'back') + evoTail(T, G, evo, 'back')}${earsOf(T, G)}${evoEars(T, G, evo)}${limbs}<path d="${body}" fill="url(#${id}b)"${bodyStroke}/>`
+    + `<g clip-path="url(#${id}k)">${cosmic}${markOf(T, G)}${evoMark(T, G, evo)}<ellipse cx="${cx + rx * .3}" cy="${cy + ry * .75}" rx="${rx * .9}" ry="${ry * .45}" fill="#000" opacity=".12"/><ellipse cx="${cx - rx * .35}" cy="${cy - ry * .55}" rx="${rx * .28}" ry="${ry * .16}" fill="#fff" opacity=".3" transform="rotate(-25 ${cx - rx * .35} ${cy - ry * .55})"/>${ex ? ex.skin : ''}</g>`
+    + `${ex ? ex.cheeks : cheeks}${ex ? ex.eyes : eyeSet(T, G, mood)}${ex ? ex.mouth : mouthOf(T, G, mood, !!options.eat)}${evoCrown(T, G, evo, hasHat)}${close ? '' : tailOf(T, G, 'front') + evoTail(T, G, evo, 'front')}${wear.front}${ex ? ex.front : ''}${zz}</g>${wear.over}${radiant}${ex ? ex.over : ''}`;
+  return `<svg class="pet ${stage}${evo ? ' evo' + evo : ''} ${mood}${options.eat ? ' eat' : ''}${ex ? ' mood-' + options.expression : ''}" viewBox="${view}" aria-hidden="true"><defs>${defs}${wear.defs}${ex ? ex.defs : ''}</defs>`
     + `<g transform="translate(100 196) scale(${k}) translate(-100 -196)">`
     + (close ? '' : `${ex ? '' : `<ellipse class="glow" cx="${cx}" cy="${cy}" rx="98" ry="92" fill="url(#${id}g)"/>`}<ellipse cx="${cx}" cy="194" rx="${rx * .85}" ry="7" fill="#000" opacity="${ex ? '.22' : '.4'}"/>`)
     + `${ex ? cutOut(scene) : ''}${scene}</g></svg>`;

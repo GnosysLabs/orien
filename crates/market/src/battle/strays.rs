@@ -131,14 +131,16 @@ const MAP: [[(&str, &[&str]); 10]; 3] = [
     ],
 ];
 
-/// The Strays' health and damage in each stage, in percent of an Orien's
+/// The Strays' health and damage in each stage, in percent of a base Orien's
 /// with the same parts: little and glassy, they hit harder than they can
-/// take. Both rise a little each stage and step up each chapter. A boss
-/// stage's guards use its numbers; the boss has its lift on top.
+/// take. Both rise a little each stage and step up each chapter, tuned for
+/// Form 1 in Chapter 1, Form 2 in Chapter 2 (110% HP / 108% DMG) and Form 3
+/// in Chapter 3 (120% HP / 116% DMG). A boss stage's guards use its numbers;
+/// the boss has its lift on top.
 const STRENGTH: [[(i32, i32); 10]; 3] = [
     [(42, 145), (42, 146), (43, 147), (43, 148), (44, 149), (44, 150), (45, 151), (45, 152), (46, 153), (46, 153)],
-    [(46, 158), (46, 159), (47, 160), (47, 161), (47, 162), (48, 163), (48, 164), (48, 165), (49, 166), (49, 166)],
-    [(48, 172), (48, 173), (49, 174), (49, 175), (49, 176), (50, 177), (50, 178), (50, 179), (51, 180), (51, 180)],
+    [(50, 170), (50, 171), (51, 172), (51, 173), (51, 174), (52, 175), (52, 176), (52, 177), (53, 178), (53, 178)],
+    [(57, 198), (57, 199), (58, 200), (58, 201), (58, 202), (59, 203), (59, 204), (59, 205), (60, 206), (60, 206)],
 ];
 
 /// Stage `n` (1 to 10) of chapter `chapter` (1 to 3).

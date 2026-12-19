@@ -128,7 +128,7 @@ export type Shop = {
   items: { id: string; slot: Slot; price: number; owned: boolean; gift_from?: string }[];
   worn: Look | null; balance: number; on_hold?: number; free: boolean; eligible: boolean;
   /** What your Orien has on, and your Orien to dress (null without one; absent from an older Market). */
-  outfit?: Look | null; orien?: { seed: number; stage: import('../features/pets/orien.ts').Stage; name: string | null } | null;
+  outfit?: Look | null; orien?: { seed: number; stage: import('../features/pets/orien.ts').Stage; evo?: import('../features/pets/orien.ts').Evo; name: string | null } | null;
 };
 
 export type MessageTarget = { person: Person } | { conversation: number } | { room: number };

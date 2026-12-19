@@ -279,9 +279,12 @@
 {#snippet panel(p: Pet)}
   <aside class:sheet={!wide}>
     <div class="portrait">
-      <Orien seed={p.seed} stage={p.stage} mood={eating ? 'fed' : p.mood} eat={eating} hop={eating} {outfit} size={wide ? 190 : 210} label={p.name ?? undefined}/>
+      <Orien seed={p.seed} stage={p.stage} evo={p.evo} mood={eating ? 'fed' : p.mood} eat={eating} hop={eating} {outfit} size={wide ? 190 : 210} label={p.name ?? undefined}/>
       <h2>{p.name}</h2>
-      <small>{format('{0} Orien · day {1}', levelName(p.stage), p.fed_days)}</small>
+      <small>{format('{0} Orien · day {1}', levelName(p.stage), p.fed_days)}{#if p.battle_level} · {format('Lv. {0}', p.battle_level)}{/if}{#if p.evo} · {format('Form {0}', p.evo + 1)}{/if}</small>
+      {#if p.battle_level && p.next_xp != null}
+        <span class="xp-bar" aria-label={format('Lv. {0}', p.battle_level)}><i style:width="{Math.min(100, Math.round((p.level_xp ?? 0) * 100 / p.next_xp))}%"></i></span>
+      {/if}
     </div>
     {#if view?.home && (view.home.length || view.prices.rays?.egg != null)}
       <div class="house">
@@ -289,8 +292,8 @@
         <ul>
           {#each view.home as mate (mate.id)}
             <li>
-              <span class="mate"><Orien seed={mate.seed} stage={mate.stage} mood={mate.mood} outfit={mate.outfit} size={34} portrait label={mate.name ?? undefined}/></span>
-              <span class="grow"><b>{mate.name ?? 'Orien'}</b><small>{levelName(mate.stage)} · {mate.fed_today ? t('Fed today') : t('Hungry')}</small></span>
+              <span class="mate"><Orien seed={mate.seed} stage={mate.stage} evo={mate.evo} mood={mate.mood} outfit={mate.outfit} size={34} portrait label={mate.name ?? undefined}/></span>
+              <span class="grow"><b>{mate.name ?? 'Orien'}</b><small>{levelName(mate.stage)}{#if mate.battle_level} · {format('Lv. {0}', mate.battle_level)}{/if} · {mate.fed_today ? t('Fed today') : t('Hungry')}</small></span>
               <span class="acts">
                 <button class="action tiny" disabled={busy || !p.name} onclick={() => swap(mate.id)}>{t('Bring to Messages')}</button>
                 {#if mate.can_feed && p.meals > 0}
@@ -405,7 +408,7 @@
         <Orien size={170} egg={hatching}/>
         <h2>{t('Hatching…')}</h2>
       {:else}
-        <span class="born"><Orien seed={pet.seed} stage={pet.stage} mood="fed" {outfit} size={210}/></span>
+        <span class="born"><Orien seed={pet.seed} stage={pet.stage} evo={pet.evo} mood="fed" {outfit} size={210}/></span>
         <h2>{t('It hatched!')}</h2>
         <p class="lead">{t('Give it a name nobody else has. People can @mention it in the group chat.')}</p>
         <form class="name" onsubmit={event => { event.preventDefault(); void give(); }}>
@@ -557,6 +560,8 @@
   aside.sheet { border-left: 0; }
   .portrait { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 18px var(--gutter) 16px; }
   .portrait h2 { font-size: 18px; font-weight: 600; letter-spacing: -.02em; margin: 2px 0 0; }
+  .xp-bar { display: block; width: 120px; height: 5px; margin-top: 6px; border-radius: 999px; background: var(--stroke); overflow: hidden; }
+  .xp-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #b9a6ff, #ffcf6a); transition: width .35s ease; }
   dl { margin: 0; border-top: 1px solid var(--divider); }
   dl div { display: flex; justify-content: space-between; gap: 14px; padding: 10px var(--gutter); border-bottom: 1px solid var(--divider); font-size: 12.5px; }
   dt { color: var(--dim); flex: none; }

@@ -1584,5 +1584,12 @@
   "That Orien can't fight.": "वह Orien लड़ नहीं सकता।",
   "That Orien is already in the arena.": "वह Orien पहले से मैदान में है।",
   "No uses left for that move.": "उस चाल के इस्तेमाल ख़त्म हो गए।",
-  "{0} used {1}!": "{0} ने {1} चलाया!"
+  "{0} used {1}!": "{0} ने {1} चलाया!",
+  "Lv. {0}": "स्तर {0}",
+  "+{0} XP": "+{0} XP",
+  "Evolved!": "विकसित हुआ!",
+  "Form {0}": "रूप {0}",
+  "Every Orien you own earned XP.": "आपके सभी Orien को XP मिला।",
+  "Add all of your own Oriens before borrowing.": "उधार लेने से पहले अपने सभी Orien जोड़ें।",
+  "You already have three Oriens, so you can’t borrow any.": "आपके पास पहले से तीन Orien हैं, इसलिए आप कोई उधार नहीं ले सकते।"
 }

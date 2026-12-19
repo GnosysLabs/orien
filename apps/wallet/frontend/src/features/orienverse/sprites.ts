@@ -70,7 +70,7 @@ function makePixels(svg: string, done: (frame: Frame, height: number) => void) {
 }
 export function prepare(resident: Resident, ready: () => void) {
   const c: Coat = { ...resident, height: 27 };
-  const svg = drawOrien(c.seed, { stage: c.stage, outfit: { ...c.outfit, aura: null }, still: true })
+  const svg = drawOrien(c.seed, { stage: c.stage, evo: c.evo, outfit: { ...c.outfit, aura: null }, still: true })
     .replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" width="${source}" height="${source}" `)
     .replace('viewBox="0 0 200 210"', 'viewBox="-28 -28 256 256"')
     .replace(/<ellipse class="glow".*?<g class="bod">/, '<g class="bod">');

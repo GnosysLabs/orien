@@ -8,7 +8,7 @@
   let { pet, size, name, standalone = false }: {
     pet: PetFace & { mood?: Mood }; size: number; name?: string; standalone?: boolean;
   } = $props();
-  const drawing = $derived({ seed: pet.seed, stage: pet.stage, mood: pet.mood, outfit: pet.outfit });
+  const drawing = $derived({ seed: pet.seed, stage: pet.stage, evo: pet.evo, mood: pet.mood, outfit: pet.outfit });
   let anchor: HTMLElement;
   let mode = $state<'hover' | 'tap'>();
   const close = () => mode = undefined;

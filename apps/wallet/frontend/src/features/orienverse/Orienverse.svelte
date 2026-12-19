@@ -255,7 +255,7 @@
             {@const peer = world.residents.find(p => p.plot === link.plot)}
             {#if peer}
               <button class="jump" aria-label={t(relationships[link.kind]) + ' · ' + (peer.name || 'Orien')} title={t(relationships[link.kind]) + " · " + (peer.name || "Orien")} onclick={() => current?.select({ plot: peer.plot, home: false })}>
-                <Orien seed={peer.seed} stage={peer.stage} outfit={peer.outfit} size={32} portrait/>
+                <Orien seed={peer.seed} stage={peer.stage} evo={peer.evo} outfit={peer.outfit} size={32} portrait/>
                 <span><small>{t(relationships[link.kind])}</small>{peer.name || 'Orien'}</span>
               </button>
             {/if}
@@ -268,7 +268,7 @@
           {@const pet = selected.resident}
           <div class="hud resident" class:hint={!selected.focused} aria-live="polite">
             <div class="pet">
-              <Orien seed={pet.seed} stage={pet.stage} outfit={pet.outfit} size={54} portrait/>
+              <Orien seed={pet.seed} stage={pet.stage} evo={pet.evo} outfit={pet.outfit} size={54} portrait/>
               <div class="description">
                 <strong>{pet.name || 'Orien'}</strong>
                 <span>{#if selected.close}<b title={t('Close friends')}>♥</b> {/if}{selected.activity === 'Visiting with {0}' ? format('Visiting with {0}', selected.friend || t('another Orien')) : tr(selected.activity)}</span>
