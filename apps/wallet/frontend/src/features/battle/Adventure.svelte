@@ -6,6 +6,8 @@
   import Heart from '@lucide/svelte/icons/heart';
   import Info from '@lucide/svelte/icons/info';
   import Swords from '@lucide/svelte/icons/swords';
+  import MapIcon from '@lucide/svelte/icons/map';
+  import Trophy from '@lucide/svelte/icons/trophy';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import ChevronUp from '@lucide/svelte/icons/chevron-up';
@@ -43,10 +45,12 @@
   // three chapters' paths, the chosen stage's Strays, your team of three and
   // today's battle Rays. A battle opens on top of it, and an unfinished one
   // is picked up again as it opens.
-  let { act, close, picture, touch = false }: {
+  let { act, close, picture, touch = false, viewer }: {
     act: <A extends Action>(action: A) => Promise<Result<A['kind']>>; close: () => void; picture?: Messenger['picture'];
     /** On a phone: full screen, laid out for a thumb. */
     touch?: boolean;
+    /** The signed-in account, so the Carnival Arena can tell which ranking row is yours. */
+    viewer?: number | null;
   } = $props();
   const { t, tr, format } = display();
   let data = $state.raw<Adventure>();
@@ -282,6 +286,14 @@
   </button>
 {/snippet}
 
+<!-- The two ways to battle: the adventure against Strays, and the Carnival Arena against other players. -->
+{#snippet modes()}
+  <div class="mode-tabs" role="tablist" aria-label="Battle mode">
+    <button role="tab" aria-selected={mode === 'adventure'} class:on={mode === 'adventure'} onclick={() => mode = 'adventure'}><MapIcon size={15}/>Adventure</button>
+    <button role="tab" aria-selected={mode === 'arena'} class:on={mode === 'arena'} onclick={() => mode = 'arena'}><Trophy size={15}/>Arena</button>
+  </div>
+{/snippet}
+
 <section class="adventure" class:touch aria-label={t('Back Through the Checkpoints')}>
   <div class="veil"></div>
   {#if fight && data}
@@ -295,24 +307,21 @@
         <div class="navbar">
           <button class="icon leave" aria-label={t('Back')} onclick={close}><ChevronLeft size={26}/></button>
           <h2>{mode === 'arena' ? 'Carnival Arena' : t('Back Through the Checkpoints')}</h2>
-          <button class="mode-btn" class:on={mode === 'arena'} onclick={() => mode = mode === 'arena' ? 'adventure' : 'arena'}>
-            {mode === 'arena' ? 'Adventure' : 'Arena'}
-          </button>
         </div>
-        <p class="intro">{t('Oriens travelling back through Orien’s history keep meeting stray checkpoints: lost, a little glitchy, never evil. Beat one and it calms down.')}</p>
+        {@render modes()}
+        <p class="intro">{mode === 'arena'
+          ? 'Send your team against other players’ teams and climb the season ranking.'
+          : t('Oriens travelling back through Orien’s history keep meeting stray checkpoints: lost, a little glitchy, never evil. Beat one and it calms down.')}</p>
       {:else}
         <header>
           <span class="crest"><Swords size={20}/></span>
           <div class="title">
             <h2>{mode === 'arena' ? 'Carnival Arena' : t('Back Through the Checkpoints')}</h2>
             <p>{mode === 'arena'
-              ? 'Async ranked battles against other players’ defence teams in calm weather.'
+              ? 'Send your team against other players’ teams and climb the season ranking.'
               : t('Oriens travelling back through Orien’s history keep meeting stray checkpoints: lost, a little glitchy, never evil. Beat one and it calms down.')}</p>
           </div>
-          <div class="mode-tabs" role="tablist" aria-label="Battle mode">
-            <button role="tab" aria-selected={mode === 'adventure'} class:on={mode === 'adventure'} onclick={() => mode = 'adventure'}>Adventure</button>
-            <button role="tab" aria-selected={mode === 'arena'} class:on={mode === 'arena'} onclick={() => mode = 'arena'}>Arena</button>
-          </div>
+          {@render modes()}
           <button class="icon close" aria-label={t('Close')} title={t('Close')} onclick={close}><X size={18}/></button>
         </header>
       {/if}
@@ -326,6 +335,8 @@
       {:else if mode === 'arena'}
         <div class="arena-page">
           <Arena
+            viewerId={viewer}
+            {touch}
             oriens={data.oriens.map(o => ({ id: o.id, name: o.name, seed: o.seed, stage: o.stage as Level, evo: o.evo, outfit: o.outfit, class: o.class, battle_level: o.battle_level }))}
             call={async (method, path, body) => {
               const invoke = (window as any).__TAURI__?.core?.invoke;
@@ -692,14 +703,17 @@
   .who b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13.5px; font-weight: 640; color: var(--ink); }
   .who .lvl, .who .form { font-size: 11px; font-weight: 640; padding: 1px 6px; border-radius: 999px; background: var(--surface); border: 1px solid var(--stroke); color: var(--dim); font-variant-numeric: tabular-nums; }
   .who .form { color: var(--ink); border-color: color-mix(in srgb, #ffcf6a 55%, var(--stroke)); background: color-mix(in srgb, #ffcf6a 14%, transparent); }
-  .mode-tabs { display: inline-flex; gap: 4px; padding: 3px; border-radius: 999px; border: 1px solid var(--stroke); flex: none; margin-right: 6px; align-self: center; }
-  .mode-tabs button { padding: 5px 13px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--dim); background: none; border: 1px solid transparent; }
-  .mode-tabs button:hover { color: var(--ink); }
-  .mode-tabs button.on { color: var(--ink); border-color: color-mix(in srgb, #ffcf6a 60%, var(--stroke)); background: color-mix(in srgb, #ffcf6a 12%, transparent); }
-  .mode-btn { padding: 5px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; border: 1px solid var(--stroke); background: none; color: var(--ink); margin-left: auto; }
-  .mode-btn.on { border-color: color-mix(in srgb, #ffcf6a 60%, var(--stroke)); background: color-mix(in srgb, #ffcf6a 12%, transparent); }
+  /* Adventure or Arena: the chosen one is solid gold, so the switch reads at a glance. */
+  .mode-tabs { display: inline-flex; gap: 3px; padding: 3px; border-radius: 999px; border: 1px solid var(--stroke); flex: none; margin-right: 6px; align-self: center; }
+  .mode-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 15px; border-radius: 999px;
+    font-size: 13.5px; font-weight: 650; color: var(--ink); background: none; border: 0; cursor: pointer; }
+  .mode-tabs button:hover:not(.on) { background: color-mix(in srgb, #ffcf6a 14%, transparent); }
+  .mode-tabs button.on { background: #ffcf6a; color: #2a1d00; }
+  .touch .mode-tabs { display: grid; grid-template-columns: 1fr 1fr; margin: 12px var(--gutter) 0; align-self: stretch; }
+  .touch .mode-tabs button { min-height: 44px; font-size: 14.5px; }
   /* The arena fills the sheet under the header, on the same glass, and scrolls inside it like the adventure's body. */
   .arena-page { grid-row: 2 / -1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; width: 100%; }
+  .touch .arena-page { overflow: visible; }
   .who em { font-style: normal; color: color-mix(in srgb, #ffb35c 70%, var(--ink)); }
   .owner { display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; }
   .kit span[style] { color: color-mix(in srgb, var(--k) 70%, var(--ink)); }
