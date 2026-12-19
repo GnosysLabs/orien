@@ -857,7 +857,9 @@
   .here-count::before { content: ''; width: 7px; height: 7px; background: #4fc27f; border-radius: 50%; }
   .here-count:hover { color: var(--ink); }
   .here-faces button { position: relative; border-radius: 50%; border: 2px solid var(--background); background: var(--surface); }
-  .here-faces button:not(.more) { isolation: isolate; clip-path: inset(-1px round 50%); }
+  /* A grid, so the button is exactly the avatar plus its border: the dark circle stays round and
+     centred on a frame's ring, not stretched below it by the line height. */
+  .here-faces button:not(.more) { display: grid; place-items: center; line-height: 0; isolation: isolate; clip-path: inset(-1px round 50%); }
   /* A Rays shop frame's art (horns, hats, wings) stands out past the circle: let it show. */
   .here-faces button:not(.more):has(> :global(.look-frame)) { clip-path: none; }
   .here-faces button + button { margin-left: -8px; }
