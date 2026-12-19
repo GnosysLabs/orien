@@ -19,7 +19,7 @@ export type Dialog =
   | { kind: 'emoji' | 'share' | 'repost' | 'delete' | 'spotlight'; post: Post }
   | { kind: 'tip'; name: string; picture?: string | null; to: string; post?: Post }
   | { kind: 'gif'; draft: Draft }
-  | { kind: 'moderate'; person: Person; post?: Post }
+  | { kind: 'moderate'; person: Person; post?: Post; action?: 'report' | 'block' }
   | { kind: 'list'; person: Person; which: List }
   | { kind: 'card'; name: string }
   | { kind: 'rays' }
