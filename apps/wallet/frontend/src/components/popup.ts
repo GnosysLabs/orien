@@ -14,9 +14,11 @@ export function menuKey(event: KeyboardEvent & { currentTarget: HTMLButtonElemen
 // A fixed popup left inside a chat transcript gets clipped at the transcript's
 // edges in the Mac app's WebView, so its top hides under the chat header (or
 // its bottom behind the composer). The root still carries the theme and
-// language, so the popup looks the same.
+// language, so the popup looks the same. On a 1.x phone a 2.0 page (.v1-shop)
+// is its own full-screen layer over the old app: the popup stays in it, or it
+// would sit behind the page.
 export function lift(panel: HTMLElement) {
-  (panel.closest('.orien') ?? document.body).append(panel);
+  (panel.closest('.v1-shop') ?? panel.closest('.orien') ?? document.body).append(panel);
   return { destroy() { panel.remove(); } };
 }
 

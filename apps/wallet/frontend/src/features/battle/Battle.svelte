@@ -89,8 +89,7 @@
   let skipping = false, disposed = false, serial = 0;
   let hurry: (() => void) | undefined;
   const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // On a phone the adventure lives in the phone page's full-screen layer (z-index 10000) inside the wallet's
-  // root; the Leave dialog, lifted to that root, goes above it (and so do the tips and the toast, below).
+  // On a phone the Leave dialog goes over the battle's own layers in the phone page.
   const ABOVE_PHONE_LAYER = 10050;
   const weatherIcons = { clear: Sun, wind: Wind, rain: Drizzle, fog: Fog, storm: Lightning, snow: Snowflake };
 
@@ -598,7 +597,7 @@
         <span class="hint" role="status">
           {#if hint}<Info size={14}/>{hint}
           {:else if drawNote}{drawNote}
-          {:else if queued.length}{format('{0} cards queued · {1} energy left', queued.length, left)}
+          {:else if queued.length}{queued.length === 1 ? format('1 card queued · {0} energy left', left) : format('{0} cards queued · {1} energy left', queued.length, left)}
           {:else if !playing}{t('Pick cards in the order they should play.')}{/if}
         </span>
         {#if thumb && playing}
@@ -648,11 +647,6 @@
     grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden;
     background: linear-gradient(180deg, color-mix(in srgb, var(--background) 42%, transparent), color-mix(in srgb, var(--background) 82%, transparent)); }
   .mount { display: contents; }
-  /* On a phone the tips, the toast and the Leave dialog are lifted out of the phone page's full-screen layer
-     (z-index 10000), where the wallet's --rail isn't set either: above it, on the page's surface. */
-  :global(body:has(.battle.touch) .battle-tip) { z-index: 10060 !important; background: var(--rail, var(--surface)) !important; }
-  :global(body:has(.battle.touch) .toast-place) { z-index: 10060; }
-  :global(body:has(.battle.touch) .toast-place.top) { top: calc(12px + var(--safe-top, 0px)); }
 
   /* ---- Top bar ---- */
   .top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 12px var(--gutter); border-bottom: 1px solid var(--stroke); }

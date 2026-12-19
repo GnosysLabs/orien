@@ -1302,6 +1302,7 @@
   "Your hand": "Bài trên tay",
   "Deck {0} · Discard {1}": "Bộ bài {0} · Đã bỏ {1}",
   "{0} cards queued · {1} energy left": "{0} lá đang chờ · còn {1} năng lượng",
+  "1 card queued · {0} energy left": "1 lá đang chờ · còn {0} năng lượng",
   "Pick cards in the order they should play.": "Chọn lá theo thứ tự muốn đánh ra.",
   "Fighting…": "Đang chiến đấu…",
   "Fight": "Chiến đấu",

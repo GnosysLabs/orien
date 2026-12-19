@@ -1004,7 +1004,7 @@ export const labels = [
   'Dawn next round', 'Dawn in {0} rounds', 'Fighters of this class, Strays too, deal 5% more damage today.', 'Skip', 'Leave battle', 'Your team',
   'Stray checkpoints', 'First win of this stage', 'Daily goal: 3 wins', 'Paid now', '{0} Rays are waiting: they are paid on a later day.',
   'This stage paid its first win before. Wins here still count toward the daily goal.', 'Next stage', 'Back to the map', 'Your hand',
-  'Deck {0} · Discard {1}', '{0} cards queued · {1} energy left', 'Pick cards in the order they should play.', 'Fighting…', 'Fight', 'Pass',
+  'Deck {0} · Discard {1}', '{0} cards queued · {1} energy left', '1 card queued · {0} energy left', 'Pick cards in the order they should play.', 'Fighting…', 'Fight', 'Pass',
   'No cards in hand. Pass to draw more.', 'Leave this battle?', 'Keep playing',
   'It ends as lost. Your Oriens are fine, and you can try again any time.', 'Your team is full. Take an Orien out first.',
   'You can borrow up to 2 Oriens.', 'Back Through the Checkpoints',

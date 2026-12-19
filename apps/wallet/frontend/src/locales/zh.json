@@ -1302,6 +1302,7 @@
   "Your hand": "你的手牌",
   "Deck {0} · Discard {1}": "牌堆 {0} · 弃牌 {1}",
   "{0} cards queued · {1} energy left": "已选 {0} 张 · 剩余能量 {1}",
+  "1 card queued · {0} energy left": "已选 1 张 · 剩余能量 {0}",
   "Pick cards in the order they should play.": "按出牌顺序选择卡牌。",
   "Fighting…": "战斗中…",
   "Fight": "出击",

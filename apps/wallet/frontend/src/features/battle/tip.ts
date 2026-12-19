@@ -15,7 +15,7 @@ export function tip(node: HTMLElement, text: string | null | undefined) {
     bubble.textContent = current;
     Object.assign(bubble.style, {
       position: 'fixed', zIndex: '80', maxWidth: '260px', padding: '7px 10px', borderRadius: '9px', pointerEvents: 'none',
-      background: 'var(--rail)', color: 'var(--ink)', border: '1px solid var(--stroke)', font: '500 12.5px/1.4 system-ui, -apple-system, sans-serif',
+      background: 'var(--rail, var(--surface))', color: 'var(--ink)', border: '1px solid var(--stroke)', font: '500 12.5px/1.4 system-ui, -apple-system, sans-serif',
       boxShadow: '0 8px 24px #0006', overflowWrap: 'break-word', left: '0', top: '0', visibility: 'hidden',
     });
     (node.closest('.v1-shop') ?? node.closest('.orien') ?? document.body).append(bubble);

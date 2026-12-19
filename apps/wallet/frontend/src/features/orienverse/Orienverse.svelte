@@ -57,6 +57,7 @@
   // The adventure "Back Through the Checkpoints" over the village, and why
   // it can't open yet (signed out, or no Orien of your own).
   let adventuring = $state(false);
+  let questView = $state<Adventure>();
   let quest = $state<'login' | 'adopt'>();
   function adventure() {
     if (!act || !world) return;
@@ -159,7 +160,8 @@
   }
   export function refresh() { return visit(world?.district); }
   export function back() {
-    if (adventuring) adventuring = false;
+    // A stage sheet in the adventure closes first.
+    if (adventuring) { if (!questView?.back()) adventuring = false; }
     else if (housing) housing = false;
     else if (quest) quest = undefined;
     else if (selected?.focused) current?.select(null);
@@ -375,7 +377,7 @@
       locate={key=>{reading=false; current?.site(key);}}/>
   {/if}
   {#if adventuring && act}
-    <Adventure {act} {touch} close={() => adventuring = false} {picture}/>
+    <Adventure bind:this={questView} {act} {touch} close={() => adventuring = false} {picture}/>
   {/if}
   {#if shot}
     {@const where = shot.district === 0 ? 'Ornlandia' : t('Neighborhood') + ' ' + (shot.district + 1)}

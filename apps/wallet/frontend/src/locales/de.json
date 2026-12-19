@@ -1302,6 +1302,7 @@
   "Your hand": "Deine Hand",
   "Deck {0} · Discard {1}": "Stapel {0} · Ablage {1}",
   "{0} cards queued · {1} energy left": "{0} Karten gewählt · noch {1} Energie",
+  "1 card queued · {0} energy left": "1 Karte gewählt · noch {0} Energie",
   "Pick cards in the order they should play.": "Wähle Karten in der Reihenfolge, in der sie gespielt werden sollen.",
   "Fighting…": "Kampf läuft…",
   "Fight": "Kämpfen",

@@ -256,7 +256,7 @@
   </button>
 {/snippet}
 
-<section class="adventure" class:touch class:fighting={!!(fight && data)} aria-label={t('Back Through the Checkpoints')}>
+<section class="adventure" class:touch aria-label={t('Back Through the Checkpoints')}>
   <div class="veil"></div>
   {#if fight && data}
     <Battle response={fight} {act} cards={data.cards} traits={data.traits} sky={data.sky}
@@ -679,8 +679,6 @@
   .touch { position: fixed; inset: 0; z-index: 4; margin: 0; }
   .touch .veil { background: color-mix(in srgb, var(--background) 84%, transparent); }
   /* A battle takes the same screen, kept clear of the notch and the home bar here, once: inside, the safe areas are 0. */
-  .touch.fighting { padding: var(--safe-top, 0px) 0 var(--safe-bottom, 0px); }
-  .touch.fighting > :global(:not(.veil)) { --safe-top: 0px; --safe-bottom: 0px; }
   .touch .sheet { --gutter: 18px; height: 100%; display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; }
   .touch .sheet > * { flex-shrink: 0; }
   .navbar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 2px; min-height: calc(var(--safe-top, 0px) + 52px);

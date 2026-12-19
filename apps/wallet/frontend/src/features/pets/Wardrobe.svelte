@@ -97,7 +97,7 @@
 
 <div class="dress" class:wide>
   <div class="rack">
-    <div class="tabs" data-sticky-header role="tablist" aria-label={format('Dress {0}', pet.name ?? '')}>
+    <div class="slot-tabs" data-sticky-header role="tablist" aria-label={format('Dress {0}', pet.name ?? '')}>
       {#each OUTFIT_SLOTS as s (s)}
         <button class="ui-chip" role="tab" aria-selected={slot === s} onclick={() => slot = s}>
           {lookName(slotName[s])}
@@ -181,10 +181,10 @@
   .rack { --gutter: clamp(18px, 2.2vw, 30px); min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; }
   .dress:not(.wide) .rack { grid-row: 2; }
   /* Tabs, then a table of hairlines, each edge to edge. */
-  .tabs { display: flex; gap: 6px; padding: 8px var(--gutter); border-bottom: 1px solid var(--stroke); z-index: 2;
+  .slot-tabs { display: flex; gap: 6px; padding: 8px var(--gutter); border-bottom: 1px solid var(--stroke); z-index: 2;
     overflow-x: auto; scrollbar-width: none; }
-  .tabs::-webkit-scrollbar { display: none; }
-  .tabs button { flex: none; }
+  .slot-tabs::-webkit-scrollbar { display: none; }
+  .slot-tabs button { flex: none; }
   .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); overflow: hidden; }
   .cell { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; text-align: left;
