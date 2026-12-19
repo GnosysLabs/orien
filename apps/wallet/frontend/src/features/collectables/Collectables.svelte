@@ -6,7 +6,7 @@
   import X from '@lucide/svelte/icons/x';
   import { display } from '../../preferences.svelte.ts';
   import Clip from './Clip.svelte';
-  import { clipUrl, collections, itemsOf, numbered, stillUrl } from './collections.ts';
+  import { clipUrl, collections, itemsOf, numbered } from './collections.ts';
 
   let { menu, banner, exit }: {
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; exit: () => void;
@@ -58,7 +58,7 @@
       <div class="grid">
         {#each items as n (n)}
           <button class="card" aria-label={collection.name + ' · ' + numbered(n)} onclick={() => open = n}>
-            <Clip clip={clipUrl(collection.id, n)} still={stillUrl(collection.id, n)} label={collection.name + ' · ' + numbered(n)}/>
+            <Clip clip={clipUrl(collection.id, n)} label={collection.name + ' · ' + numbered(n)}/>
             <span class="no">#{numbered(n)}</span>
           </button>
         {/each}
@@ -72,7 +72,7 @@
       <button class="shade" aria-label={t('Close')} onclick={() => open = undefined}></button>
       <div class="sheet">
         {#key n}
-          <Clip always clip={clipUrl(collection.id, n)} still={stillUrl(collection.id, n)} label={collection.name + ' · ' + numbered(n)}/>
+          <Clip always clip={clipUrl(collection.id, n)} label={collection.name + ' · ' + numbered(n)}/>
         {/key}
         <div class="bar">
           <button class="icon" aria-label={t('Back')} onclick={() => step(-1)}><ChevronLeft size={18}/></button>

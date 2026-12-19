@@ -1,5 +1,5 @@
 // Collectables: short looping clips, grouped into collections. The files live on
-// orien.network/media/collectables/<collection>/<number>.mp4 (with a .jpg still),
+// orien.network/media/collectables/<collection>/<number>.mp4,
 // outside git, so a deploy of the site neither uploads nor keeps copies of them.
 // Owner and price arrive with the buy and sell step; for now this is a gallery.
 
@@ -19,5 +19,4 @@ export const collections: Collection[] = [
 
 export const numbered = (n: number) => String(n).padStart(2, '0');
 export const clipUrl = (collection: string, n: number) => `${mediaBase}${collection}/${numbered(n)}.mp4`;
-export const stillUrl = (collection: string, n: number) => `${mediaBase}${collection}/${numbered(n)}.jpg`;
 export const itemsOf = (collection: Collection) => Array.from({ length: collection.count }, (_, i) => i + 1);

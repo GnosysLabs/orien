@@ -1,39 +1,35 @@
 <script lang="ts">
   import { onMount } from 'svelte';
 
-  // One collectable: its still frame always, and the clip only while it is on screen
-  // (or always, when `always` is set, as in the large view). Clips are muted and loop,
-  // so they behave like a GIF. People who ask for less motion get the still frame.
-  let { clip, still, label, always = false }: { clip: string; still: string; label: string; always?: boolean } = $props();
+  // One collectable: its clip, playing and looping like a GIF, with no still frame.
+  // Every card has its video; one that scrolls out of view pauses and picks up again
+  // when it returns, so a long grid doesn't decode dozens of videos at once.
+  let { clip, label, always = false }: { clip: string; label: string; always?: boolean } = $props();
   let box = $state<HTMLDivElement>();
-  let seen = $state(false);
-  let playing = $state(false);
-  let still_only = $state(false);
-  const live = $derived((always || seen) && !still_only);
+  let video = $state<HTMLVideoElement>();
+  let ready = $state(false);
+
+  function play() { void video?.play().catch(() => {}); }
 
   onMount(() => {
-    still_only = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (always || !box) return;
     const watcher = new IntersectionObserver(entries => {
-      for (const entry of entries) seen = entry.isIntersecting;
-    }, { threshold: 0.5 });
+      for (const entry of entries) {
+        if (entry.isIntersecting) play(); else video?.pause();
+      }
+    }, { rootMargin: '240px' });
     watcher.observe(box);
     return () => watcher.disconnect();
   });
-  $effect(() => { if (!live) playing = false; });
 </script>
 
-<div class="clip" bind:this={box}>
-  <img src={still} alt={label} loading="lazy" draggable="false"/>
-  {#if live}
-    <video src={clip} class:playing muted loop autoplay playsinline preload="auto" aria-hidden="true"
-      onplaying={() => playing = true}></video>
-  {/if}
+<div class="clip" bind:this={box} role="img" aria-label={label}>
+  <video bind:this={video} src={clip} class:ready muted loop autoplay playsinline preload="auto" disablepictureinpicture
+    onloadeddata={() => { ready = true; }}></video>
 </div>
 
 <style>
   .clip { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #0c0c0c; overflow: hidden; }
-  img, video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-  video { opacity: 0; transition: opacity .25s ease; }
-  video.playing { opacity: 1; }
+  video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity .25s ease; }
+  video.ready { opacity: 1; }
 </style>
