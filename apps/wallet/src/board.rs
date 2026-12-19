@@ -967,23 +967,31 @@ pub fn listings(dir: &Path, category: &str, text: &str, offset: u32) -> Result<V
     market_get(dir, "/listings", &[("category", category), ("q", text.trim()), ("offset", &offset)])
 }
 
-/// Allow only the Market routes used by the wallet with its session cookie.
-pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
+/// The Market routes the wallet may ask for only while signed in, each one
+/// spelled out: its method, its exact path, and the shape of any number or
+/// query in it. The Market checks every request again on its side.
+fn session_route(method: &str, path: &str) -> bool {
     let number = |prefix: &str| path.strip_prefix(prefix).is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()));
     // The shared village accepts a numeric district. Pet queries also carry
     // the reader's language, local day, read marker and pagination.
+    // A twin-egg request by number: the one asked accepts or declines it,
+    // the one who asked takes it back.
+    let numbered = |id: &str| !id.is_empty() && id.len() <= 19 && !id.starts_with('0') && id.bytes().all(|b| b.is_ascii_digit());
     let nest_req = |rest: &str| {
         let Some((id, tail)) = rest.split_once('/') else { return false };
-        !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()) && matches!(tail, "accept" | "decline")
+        numbered(id) && matches!(tail, "accept" | "decline" | "cancel")
     };
     let egg_hatch = |rest: &str| {
         let Some((id, tail)) = rest.split_once('/') else { return false };
-        !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()) && tail == "hatch"
+        numbered(id) && tail == "hatch"
     };
     let pets = match method {
         "GET" => path == "/pets/summary" || path == "/pets/world" || path == "/pets/nest" || number("/pets/world?district=") || matches!(path.split('?').next(), Some("/pets/me" | "/pets/messages")),
         "POST" => {
-            matches!(path, "/pets/world/help" | "/pets/messages" | "/pets/name" | "/pets/feed" | "/pets/orders" | "/pets/forget" | "/pets/memory" | "/pets/active" | "/pets/house" | "/pets/nest" | "/pets/nest/request" | "/pets/nest/setting")
+            // Nesting: your own nest, another player's Oriens to ask about
+            // (the name goes in the body, never in the path), asking, and
+            // who may ask you.
+            matches!(path, "/pets/world/help" | "/pets/messages" | "/pets/name" | "/pets/feed" | "/pets/orders" | "/pets/forget" | "/pets/memory" | "/pets/active" | "/pets/house" | "/pets/nest" | "/pets/nest/partner" | "/pets/nest/request" | "/pets/nest/setting")
                 || path.strip_prefix("/pets/nest/requests/").is_some_and(nest_req)
                 || path.strip_prefix("/pets/eggs/").is_some_and(egg_hatch)
         }
@@ -997,12 +1005,12 @@ pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) ->
             Some((id, tail)) => (id, Some(tail)),
             None => (rest, None),
         };
-        let numbered = !id.is_empty() && id.len() <= 19 && !id.starts_with('0') && id.bytes().all(|b| b.is_ascii_digit());
-        numbered && matches!((method, tail), ("GET", None) | ("POST", Some("round" | "leave")))
+        numbered(id) && matches!((method, tail), ("GET", None) | ("POST", Some("round" | "leave")))
     };
     let zone = |tz: &str| tz.strip_prefix('-').unwrap_or(tz).parse::<u16>().is_ok_and(|m| m <= 840) && tz.len() <= 4;
     let battle = match path.strip_prefix("/battle/") {
         Some("start") => method == "POST",
+        // The Carnival Arena: the season's ranking, saving a team, a fight.
         Some("arena") => method == "GET",
         Some("arena/defence" | "arena/fight") => method == "POST",
         Some(rest) => match rest.strip_prefix("adventure?tz=") {
@@ -1031,7 +1039,7 @@ pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) ->
     } && !path.contains("..");
     // The lucky wheel: `?unit=rays` asks for the Rays prizes; the bare path
     // is the old ORN wheel.
-    if (matches!(path, "/me/referrals" | "/me/wheel" | "/me/wheel?unit=rays") && matches!(method, "GET" | "POST"))
+    (matches!(path, "/me/referrals" | "/me/wheel" | "/me/wheel?unit=rays") && matches!(method, "GET" | "POST"))
         || (path == "/me/rays" && method == "GET")
         // Spotlight: where it stands, and putting a post of your own in it.
         || (path == "/me/spotlight" && matches!(method, "GET" | "POST"))
@@ -1040,7 +1048,11 @@ pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) ->
         || pets
         || battle
         || (path == "/me/wallet/sol-devnet" && method == "DELETE")
-    {
+}
+
+/// Allow only the Market routes used by the wallet with its session cookie.
+pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
+    if session_route(method, path) {
         if load(dir).cookie.is_none() {
             return Err(Failed::SignIn.into());
         }
@@ -1841,4 +1853,37 @@ pub fn nexus(dir: &Path, request: NexusRequest) -> Result<Value, String> {
     };
     if !current() { return Err("account-changed".into()); }
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::session_route;
+
+    // The phone app asks for nesting and the Carnival Arena through `market_call`.
+    // Each route is one method and one exact path; nothing near it gets through.
+    #[test]
+    fn nesting_and_arena_routes_are_spelled_out() {
+        for (method, path) in [
+            ("GET", "/pets/nest"), ("POST", "/pets/nest"), ("POST", "/pets/nest/partner"), ("POST", "/pets/nest/request"),
+            ("POST", "/pets/nest/setting"), ("POST", "/pets/nest/requests/12/accept"), ("POST", "/pets/nest/requests/12/decline"),
+            ("POST", "/pets/nest/requests/12/cancel"), ("POST", "/pets/eggs/7/hatch"), ("POST", "/pets/house"),
+            ("GET", "/battle/arena"), ("POST", "/battle/arena/defence"), ("POST", "/battle/arena/fight"),
+            // What the pages read beside their own routes: your Oriens, and the adventure's map.
+            ("GET", "/pets/me?tz=-480&open=false&lang=en"), ("GET", "/battle/adventure?tz=-480"),
+        ] {
+            assert!(session_route(method, path), "{method} {path}");
+        }
+        for (method, path) in [
+            ("GET", "/pets/nest/partner"), ("GET", "/pets/nest?x=1"), ("POST", "/pets/nest/"), ("POST", "/pets/nest/partner/3"),
+            ("POST", "/pets/nest/partner?name=a"), ("PUT", "/pets/nest"), ("GET", "/pets/house"),
+            ("POST", "/pets/nest/requests/12"), ("POST", "/pets/nest/requests/12/accept/"), ("POST", "/pets/nest/requests//accept"),
+            ("POST", "/pets/nest/requests/1a/accept"), ("POST", "/pets/nest/requests/12/delete"), ("GET", "/pets/nest/requests/12/cancel"),
+            ("POST", "/pets/nest/requests/../setting"),
+            ("POST", "/pets/eggs/7"), ("POST", "/pets/eggs/7/hatch/x"), ("POST", "/pets/eggs/-7/hatch"), ("GET", "/pets/eggs/7/hatch"),
+            ("POST", "/battle/arena"), ("GET", "/battle/arena/fight"), ("GET", "/battle/arena?season=1"),
+            ("POST", "/battle/arena/fight/2"), ("DELETE", "/battle/arena/defence"),
+        ] {
+            assert!(!session_route(method, path), "{method} {path}");
+        }
+    }
 }

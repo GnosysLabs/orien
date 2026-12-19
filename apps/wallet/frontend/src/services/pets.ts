@@ -33,7 +33,9 @@ export type PetState = {
    *  prices: then nothing can be paid here. */
   prices: { packs: { meals: number; rays?: number }[]; rays?: { adopt: number; meal: number;
     /** The next egg when they already have an Orien; null once the house is full. */
-    egg?: number | null; eggs?: number[] } };
+    egg?: number | null; eggs?: number[];
+    /** The last free spot is kept for an egg from a nest, so another Orien can't be adopted into it. */
+    egg_waiting?: boolean } };
   /** The other Oriens living in their house. A Market from before houses sends none. */
   home?: HomePet[];
   /** Spots in the house, the one in Messages counted. */

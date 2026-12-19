@@ -4,6 +4,7 @@
   import Heart from '@lucide/svelte/icons/heart';
   import Planet from './Planet.svelte';
   import type { PhoneVillage } from './phone.ts';
+  import { direct, setMarket } from './market.ts';
   import Gazette from './Gazette.svelte';
   import Newspaper from '@lucide/svelte/icons/newspaper';
   import Swords from '@lucide/svelte/icons/swords';
@@ -70,6 +71,7 @@
   let housing = $state(false);
   // Dedicated Nesting Sanctuary page over the village.
   let nesting = $state(false);
+  let nestView = $state<NestingPage>();
   function openNesting() {
     if (!act || !world) return;
     if (viewer == null || error === 'login') quest = 'login';
@@ -77,6 +79,21 @@
     else { quest = undefined; reading = false; adventuring = false; housing = false; nesting = true; }
   }
   const act: Act | undefined = $derived(chat ? (action => chat!.action(viewer ?? null, action)) as Act : phoneAct);
+  // Nesting, the Arena and an extra house ask Orien Network themselves. In the phone app that
+  // goes through the shell's guard, and a session that ended there (signed out, another
+  // account, the app locked) puts the page away onto the village's own "Sign in".
+  setMarket(async (method, path, body) => {
+    if (!legacy?.market) return direct(method, path, body);
+    try { return await legacy.market(method, path, body); }
+    catch (e) {
+      if ((e === 'signed-out' || e === 'account-changed' || e === 'locked') && !disposed) {
+        adventuring = false; nesting = false; housing = false; reading = false; shot = undefined; quest = undefined;
+        clear();
+        error = 'login';
+      }
+      throw e;
+    }
+  });
   let helpDue = $state(0);
   // Anchor the server's remaining seconds when they arrive, even if the
   // Gazette is closed. A phone's clock and time zone never set eligibility.
@@ -169,11 +186,31 @@
     if (current && world.residents.some(p => p.plot === plot)) current.select({ plot, home: false });
     else void visit(districtOf(plot), true);
   }
+  // A dot on Nesting when something waits there: an egg ready to hatch, or another player asking.
+  // It only looks; a session that ended is left for the page itself to notice.
+  let nestDue = $state(false);
+  let nestTick = $state(0);
+  const nestHome = $derived(world?.mine ?? null);
+  $effect(() => {
+    void nestTick;
+    if (nestHome == null || viewer == null || !act) { nestDue = false; return; }
+    if (nesting) return;
+    const ask = legacy?.market ?? direct;
+    let stale = false;
+    ask('GET', '/pets/nest').then((nest: { eggs?: { ready?: boolean; hatch_at?: number }[]; requests?: { direction?: string; status?: string }[] } | null) => {
+      if (stale) return;
+      const now = Date.now() / 1000;
+      nestDue = !!nest?.eggs?.some(egg => egg.ready || (egg.hatch_at ?? Infinity) <= now)
+        || !!nest?.requests?.some(r => r.direction === 'received' && (r.status ?? 'pending') === 'pending');
+    }).catch(() => { if (!stale) nestDue = false; });
+    return () => { stale = true; };
+  });
   export function refresh() { return visit(world?.district); }
   export function back() {
     // A stage sheet in the adventure closes first.
     if (adventuring) { if (!questView?.back()) adventuring = false; }
-    else if (nesting) nesting = false;
+    // A step open inside Nesting (asking another player) closes first.
+    else if (nesting) { if (!nestView?.back()) nesting = false; }
     else if (housing) housing = false;
     else if (quest) quest = undefined;
     else if (selected?.focused) current?.select(null);
@@ -182,7 +219,7 @@
   export function home() { current?.reset(); }
   export function keyboard(event: KeyboardEvent) {
     if (adventuring || reading || shot || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (nesting) { if (event.key === 'Escape') { nesting = false; event.preventDefault(); } return; }
+    if (nesting) { if (event.key === 'Escape') { if (!nestView?.back()) nesting = false; event.preventDefault(); } return; }
     if (quest && event.key === 'Escape') { quest = undefined; event.preventDefault(); return; }
     if (housing) { if (event.key === 'Escape') { housing = false; event.preventDefault(); } return; }
     switch (event.key) {
@@ -201,12 +238,17 @@
   onMount(() => {
     void refresh();
     const wake = () => { if (!document.hidden) void refresh(); };
+    const seen = () => {
+      if (document.hidden) return;
+      void refresh();
+      if (!nesting) nestTick++;
+    };
     const timer = setInterval(wake, 30000);
-    document.addEventListener('visibilitychange', wake);
+    document.addEventListener('visibilitychange', seen);
     return () => {
       disposed = true;
       clearInterval(timer);
-      document.removeEventListener('visibilitychange', wake);
+      document.removeEventListener('visibilitychange', seen);
       current?.destroy();
     };
   });
@@ -223,16 +265,17 @@
 
 {#snippet questButton()}
   {#if world && act}
-    <button class="hud quest" onclick={adventure} title="Battle" aria-label="Battle">
-      <Swords size={17}/><span>Battle</span>
+    <button class="hud quest" onclick={adventure} title={t('Battle')} aria-label={t('Battle')}>
+      <Swords size={17}/><span>{t('Battle')}</span>
     </button>
   {/if}
 {/snippet}
 
 {#snippet nestingButton()}
   {#if world && act}
-    <button class="hud nest" onclick={openNesting} title="Nesting" aria-label="Nesting">
-      <Heart size={17}/><span>Nesting</span>
+    <button class="hud nest" onclick={openNesting} title={t('Nesting')} aria-label={nestDue ? t('Nesting: something is waiting for you') : t('Nesting')}>
+      <Heart size={17}/><span>{t('Nesting')}</span>
+      {#if nestDue}<i></i>{/if}
     </button>
   {/if}
 {/snippet}
@@ -318,7 +361,7 @@
                 </button>
               {/if}
               {#if act && yours(pet) && !touch}
-                <button class="jump" onclick={() => housing = true}><House size={15}/>Your Houses</button>
+                <button class="jump" onclick={() => housing = true}><House size={15}/>{t('Your Houses')}</button>
               {/if}
               <button class="icon" aria-label={t('Close')} onclick={() => current?.select(null)}><Close size={16}/></button>
             {/if}
@@ -342,8 +385,8 @@
           <!-- On a phone, a row of its own under the map's tools: labelled, under the thumb. -->
           <div class="go">
             {#if world.mine && act}
-              <button class="housebtn" onclick={() => housing = !housing} aria-pressed={housing} aria-label="Your Houses">
-                <House size={18}/><span>Your Houses</span>
+              <button class="housebtn" onclick={() => housing = !housing} aria-pressed={housing} aria-label={t('Your Houses')}>
+                <House size={18}/><span>{t('Your Houses')}</span>
               </button>
             {/if}
             {#if world.mine}
@@ -401,7 +444,7 @@
     <Adventure bind:this={questView} {act} {touch} {viewer} close={() => adventuring = false} {picture}/>
   {/if}
   {#if nesting && act}
-    <NestingPage {act} {touch} close={() => nesting = false} changed={() => void refresh()}/>
+    <NestingPage bind:this={nestView} {act} {touch} close={() => nesting = false} changed={() => void refresh()}/>
   {/if}
   {#if shot}
     {@const where = shot.district === 0 ? 'Ornlandia' : t('Neighborhood') + ' ' + (shot.district + 1)}
@@ -434,6 +477,7 @@
   .quest-note > :global(svg) { color:var(--dim); }
   .gazette:hover { background:#fffae7; }
   .gazette i { width:7px; height:7px; border-radius:50%; background:#b7492b; }
+  .nest i { width:7px; height:7px; border-radius:50%; background:#d6336c; }
   .location { left: 18px; top: 18px; padding: 10px 14px; }
   .season, .outing { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); border-inline-start: 1px solid var(--stroke); padding-inline-start: 10px; }
   .outing { cursor: pointer; color: var(--ink); font: inherit; }
@@ -500,7 +544,10 @@
   .touch h1 { font-size:16px; font-weight:650; gap:6px; }
   .touch .gazette { position:relative; inset:auto; padding:0 12px; height:40px; gap:6px; box-shadow:none; }
   .touch .quest { position:relative; inset:auto; padding:0 12px; height:40px; gap:6px; box-shadow:none; }
+  /* Nesting sits in the top bar with them (it floated over the title before). */
+  .touch .nest { position:relative; inset:auto; padding:0 12px; height:40px; gap:6px; box-shadow:none; }
   .touch .gazette i { position:absolute; right:-1px; top:0; width:9px; height:9px; border:1px solid #ffe9c5; }
+  .touch .nest i { position:absolute; right:-1px; top:0; width:9px; height:9px; border:1px solid #ffe0e8; }
   .touch button { touch-action:manipulation; }
   .touch .hud { border-radius:16px; }
   .touch .icon, .touch .jump { min-width:44px; min-height:44px; justify-content:center; }
@@ -547,8 +594,8 @@
     .touch .location.linked .season { display:none; }
   }
   @media(max-width:430px) {
-    .touch .quest { min-width:44px; justify-content:center; }
-    .touch .quest span { display:none; }
+    .touch .quest, .touch .nest { min-width:44px; justify-content:center; }
+    .touch .quest span, .touch .nest span { display:none; }
   }
   @media(max-width:520px) {
     .touch .location.linked { max-width:calc(59% - 22px); }

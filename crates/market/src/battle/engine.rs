@@ -523,9 +523,30 @@ impl Battle {
         Ok((battle, logs))
     }
 
+    /// Plays the battle to its end with nobody at the controls: the
+    /// player's side picks as the computer does for its own, move by move
+    /// (the Carnival Arena, where both teams fight by themselves). `bot`
+    /// seeds the player's side's picks, which draw nothing from the
+    /// battle's own numbers. The same setup and `bot` always give the same
+    /// battle.
+    pub fn play_out(&mut self, bot: u64) {
+        let mut rng = Rng(bot);
+        while self.outcome.is_none() {
+            let pick = self.choose(0, &mut rng);
+            if self.round(&[pick]).is_err() {
+                break;
+            }
+        }
+    }
+
     /// The step about to be played (1 before any; a forced swap is a step).
     pub fn round_number(&self) -> u32 {
         self.step
+    }
+
+    /// The turn about to be played (1 before any).
+    pub fn turn_number(&self) -> u32 {
+        self.turn
     }
 
     pub fn outcome(&self) -> Option<Outcome> {

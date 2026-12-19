@@ -410,8 +410,9 @@ impl Store {
     }
 
     /// Why `account` can't earn battle Rays now, if it can't. `fed` says
-    /// for each of its own Oriens in the team whether it ate today.
-    fn battle_why_not(&self, account: i64, fed: &[bool], at: u64) -> Result<Option<&'static str>> {
+    /// for each of its own Oriens in the team whether it ate today (none
+    /// for the Carnival Arena's season rewards, arena.rs, which ask the rest).
+    pub(super) fn battle_why_not(&self, account: i64, fed: &[bool], at: u64) -> Result<Option<&'static str>> {
         if self.shop_free(account)? {
             return Ok(Some(FREE_ACCOUNT));
         }

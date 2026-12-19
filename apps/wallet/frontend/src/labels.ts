@@ -1,4 +1,5 @@
 import { engineTexts } from './features/exchange/engine.ts';
+import type { pending } from './labels-pending.ts';
 
 // Only UI copy is translated. Names, addresses and quantities never enter the dictionary.
 export const labels = [
@@ -1084,6 +1085,122 @@ export const labels = [
   'That turn was already played. Open the battle again to carry on.', 'Pick one move, or one Orien to swap in.',
   'Your Orien fell asleep. Pick one to swap in.', "That Orien can't fight.", 'That Orien is already in the arena.',
   'No uses left for that move.',
+
+  // The Nesting page in the Orienverse: pick two parents, start the nest, hatch the egg.
+  'Pair two of your Oriens to get an egg. A day later it hatches into a new Orien that lives in your houses.', 'How nesting works',
+  'Pick two parents', 'Each must be Local level or higher (fed on {0} days) and fed today.', 'Start the nest',
+  'You pay Rays for each parent: {0} for its first nest, then {1}.', 'Hatch it in 24 hours',
+  'The egg becomes a new Orien with a mix of both parents’ looks.', 'Tap two Oriens. {0} of your {1} can nest right now.', 'Parent {0}', 'Ready',
+  'Nest {0} of {1}',
+  'Family can’t nest together (a parent with its child, or two siblings). After a nest, each parent rests for 3 days, and an Orien can nest {0} times in its life.',
+  'You need two Oriens to nest', 'Adopt another Orien in the village first. Once both are Local level and fed today, you can pair them here.',
+  'Check the pair and what it costs, then start.', 'One egg', 'Cost', '{0} to {1} Rays per parent',
+  'Less for an Orien’s first nests, more for later ones', 'You have', 'Room for the baby', 'No free spot', '1 free spot', '{0} free spots',
+  '{0} of {1} spots used, in 1 house', '{0} of {1} spots used, in {2} houses', 'Hatches', '24 hours after you start', 'Start nesting',
+  'Start nesting · {0} Rays', 'Pick two parents above.', 'Pick a second parent above.',
+  'No free spot in your houses. Get another house first (Your Houses, in the village).', 'You can’t pay with Rays yet: {0}.',
+  'You need {0} Rays and have {1}.', 'Your eggs', 'Eggs wait here until they’re ready to hatch.', 'Ready to hatch!', '{0}h {1}m', '{0}m',
+  'From {0} and {1}', 'No eggs yet. Start a nest and your egg shows up here with a countdown.', 'What will the baby look like?',
+  'Its shape, eyes, mouth, ears, mark and tail each come from one of the two parents. Most often it’s the look you can see, but now and then a hidden look from further back in the family shows up.',
+  'Every part also has a 1 in 100 chance of turning out {0}, the rarest kind.', 'Starborn', 'Twin eggs with another player',
+  'Another player can ask to pair one of their Oriens with one of yours. If you accept, you each get an egg, and each of you pays only for your own Orien.',
+  '{0} asks to nest with {1}', 'A player', 'Their Orien: {0} · answer within {1}', 'You asked {0} to nest with {1}', 'a player',
+  'Waiting for their answer · {0} left', 'Accept · {0} Rays', 'Nobody has asked yet.', 'Who can ask you', 'Anyone', 'People I follow', 'Nobody',
+  'Egg started! It’s waiting under “Your eggs” and hatches in 24 hours.', 'Your new Orien hatched and moved into your houses!',
+  'Twin eggs started! Yours hatches in 24 hours.', 'Request declined.', 'Saved.', 'Nesting requires the Orien Wallet app.',
+  // What Orien Network answers about nesting (crates/market/src/pets/nesting.rs), word for word.
+  'Needs {0} fed days ({1} so far)', 'Feed it today first', 'Has nested {0} times, the most allowed', 'Resting until it has had 3 days off',
+  'Both parents must be Local level (7 fed days) to nest.', 'Both parents must be fed today to nest.',
+  'This Orien has completed all 5 nests for life.', 'This Orien is resting after nesting (3 days).', 'Invalid nesting privacy setting.',
+  'Not enough ready Rays. You need {0} Rays to nest.', 'Pick two different Oriens to nest.', 'No free house spot. Buy an extra house to nest.',
+  'Oriens in the same family cannot nest together.', 'No such egg waiting to hatch.', "This egg isn't ready to hatch yet.", 'No free house spot.',
+  'Use own nesting for two of your own Oriens.', "That player isn't accepting nest requests.", "You've sent the maximum of 10 nest requests today.",
+  'No such nest request.', 'This nest request is no longer pending.', 'This nest request has expired.', 'The sender has no free house spot.',
+  'You have no free house spot.', 'No pending nest request found.', 'That Orien just nested. Try again.', 'No player by that name.',
+  "You've already asked. Wait for their answer.", "They've already asked you. Accept their request instead.",
+  'Adopt an Orien first, then hatch this egg.', 'Your Orien has had its 2 twin nests this week.',
+  'Their Orien has had its 2 twin nests this week.',
+  // Extra houses, and what Orien Network answers about them (crates/market/src/pets/house.rs).
+  'Battle', 'Your Houses', '{0}/{1} houses', 'House {0}', 'Empty spot in House {0}', 'Add a house', 'Buy House {0}?', '+{0} spots', '{0}/{1} owned',
+  'Adding…', 'Confirm', 'House {0} added! You now have {1} of {2} houses ({3} spots).', 'Extra houses require the Orien Wallet app.',
+  'You already have the maximum of {0} houses.', 'Not enough ready Rays. You need {0} Rays for an extra house.',
+  // The Carnival Arena: your team against other players’ teams, by season.
+  'Carnival Arena', 'Arena', 'Battle mode', 'Send your team against other players’ teams and climb the season ranking.',
+  'Carnival Arena requires the Orien Wallet app.', 'Loading the Arena…', 'The Arena could not be loaded.', 'Sign in to Orien first, then try again.',
+  'Your team could not be saved. Try again.', 'The battle could not start. Try again.', 'How the Arena works', 'Pick your team',
+  'Choose up to 3 Oriens. They attack and defend for you.', 'Challenge players',
+  'The battle plays out by itself, right away. Win to raise your rating.', 'Earn Rays each season',
+  'Fight {0} battles in a 4-week season to get Rays for your league.', 'Your season', '{0} league', '{0} league.', 'Spark', 'Flare', 'Nova',
+  'Supernova', 'Prism', 'Under {0}', '{0} and up', '{0} and up, top 10', 'Starting rating', 'Rating', 'rating', '{0} rating', 'Rating · Rank #{0}',
+  'Rank {0}', 'Record', '{0} wins · {1} losses', '1 win · {0} losses', '{0} wins · 1 loss', '1 win · 1 loss', 'Next league',
+  '{0} more rating for {1}', '{0} more rating for {1} (top 10 only)', 'You are in the top league', 'Season ends', 'today', 'tomorrow',
+  'You are not in the ranking yet.', 'Save your team in step 1 to join. Everyone starts at {0} rating, and this season ends today.',
+  'Save your team in step 1 to join. Everyone starts at {0} rating, and this season ends tomorrow.',
+  'Save your team in step 1 to join. Everyone starts at {0} rating, and this season ends in {1} days.', 'Battles this season',
+  'Your league reward right now:', 'Fight 1 more battle to earn your league’s reward', 'Fight {0} more battles to earn your league’s reward',
+  'This team attacks and defends for you. Tap an Orien to add it or take it out.', '{0} of {1} picked',
+  'Your team is full. Take one out to add another.', 'Pick at least one Orien.', 'This team is fighting for you now.',
+  'You changed your team. Save it to use it.', 'Save to set who fights for you.', 'Save your team to join the ranking at {0} rating.', 'Team saved',
+  'Update team', 'Save team', 'You need an Orien to play. Adopt one in the Orienverse first, then come back.', 'Challenge a player',
+  'The battle plays out by itself, right away: your team against theirs, in calm weather with no class bonus. You can battle the same player for rating {0} times a day.',
+  'Refresh the ranking', 'You won against {0}!', 'You lost to {0}.', '{0} beat {1}.', '{0} beat {1} in 1 turn.', '{0} beat {1} in {2} turns.',
+  'The battle took 1 turn.', 'The battle took {0} turns.', 'Keep going to climb the ranking.',
+  'Try a different team, or pick a player with a lower rating.', 'Battling…', 'Battle again', 'No rated battles left with {0} today.', 'Dismiss',
+  'You need an Orien before you can battle.', 'Save your team first, so you choose who fights. Without one, your first three Oriens go in.',
+  'Challenge', 'None left today', '{0} of {1} left today', 'You are the only one here so far. Others can challenge you as soon as they join.',
+  'No one is in the ranking yet', 'Save your team and you will be the first. Others can challenge you as soon as they join.', 'Season rewards',
+  'When the 4-week season ends, everyone with {0} or more battles gets Rays for the league they are in. The higher your rating, the better the league.',
+  'You are here', 'You start here',
+  // What Orien Network answers in the Arena (crates/market/src/battle/arena.rs), word for word.
+  'Pick one to three of your Oriens for defence.', 'Every defence Orien must be yours.', 'You cannot challenge yourself.',
+  'You already battled this opponent 3 times today.', 'Adopt an Orien to enter the Carnival Arena.',
+  'That opponent has no Oriens ready for the arena.', "That player hasn't entered the Carnival Arena yet.",
+  // Asking another player for a twin nest (features/pets/TwinAsk.svelte).
+  'Ask another player', 'None of your Oriens can nest with another player right now.', 'You’ve sent all {0} requests for today.',
+  '{0} of {1} requests left today', 'Nothing is paid until they accept. Then each of you pays for your own Orien, and you each get an egg.',
+  'Pick your Orien', 'Find the other player', 'Their username', 'Looking…', 'Find', 'Pick one of {0}’s Oriens',
+  'When {0} accepts, you each get an egg that hatches a day later. It costs you nothing.',
+  'When {0} accepts, you pay {1} Rays for {2} and they pay for {3}. You each get an egg that hatches a day later.',
+  'When {0} accepts, you each pay for your own Orien and you each get an egg that hatches a day later.', 'Send request',
+  '{0} of {1} requests left today. A request waits 24 hours for an answer, and an Orien can have {2} twin nests a week.',
+  'Requests you sent', 'Their Orien: {0}', 'Take back', 'Request sent. {0} has 24 hours to answer.', 'Request taken back.',
+  'That’s you. To pair two of your own Oriens, use steps 1 and 2 of this page.', '{0} isn’t taking nest requests.',
+  '{0} only takes nest requests from people they follow.', '{0} has no named Oriens yet.', 'Already asked', 'Same family as {0}',
+  'Has had its {0} twin nests this week', 'Can’t nest right now', 'Pick one of your Oriens.', 'Find the other player.',
+  'Pick one of their Oriens.', 'Find a different player to ask.',
+  // What Orien Network answers about a nest between two players (crates/market/src/pets/nesting.rs), word for word.
+  'Your Orien must be Local level (7 fed days) to nest.', 'Feed your Orien today first.', 'Your Orien has had all 5 of its nests.',
+  'Your Orien is resting after its last nest (3 days).', 'Their Orien must be Local level (7 fed days) to nest.',
+  "Their Orien hasn't been fed today.", 'Their Orien has had all 5 of its nests.', 'Their Orien is resting after its last nest (3 days).',
+  "That Orien doesn't belong to that player.", 'That player only takes nest requests from people they follow.',
+  "The player who asked can't pay for their Orien right now. Nothing was charged.",
+  // The Arena's last season, recent battles and the season reward in the Rays history.
+  'Last season',
+  'Last season you finished #{0} in {1} league and got {2} Rays.',
+  'Last season you finished #{0} in {1} league. Your {2} Rays are waiting.',
+  'Last season you fought {0} of {1} battles, so there was no reward.',
+  'Last season you finished #{0} in {1} league.',
+  'They are on their way.',
+  'When challenged',
+  'Rays are paid when the season ends, under the same rules as adventure Rays: a verified wallet that mined for 3 hours that day. If you are not ready then, your Rays wait for you.',
+  'Recent battles',
+  'Other players can challenge your team at any time. Those battles change your rating too.',
+  'You beat {0}',
+  'You lost to {0}',
+  'Your team held off {0}',
+  '{0} beat your team',
+  'No battles yet this season.',
+  'Carnival Arena season reward',
+  'Started a nest', 'Bought an extra house',
+  '{0} hatched and moved into your houses!', 'It has a Starborn part, the rarest kind!',
+  // The phone's team step before an adventure battle (Adventure.svelte).
+  'Choose team', 'This is your team. You can change any Orien before the battle starts.', 'Empty spot',
+  'Choose who replaces {0}', 'Choose who joins the team', 'Swap in', 'Trade places',
+  "You can't use Rays right now: {0}.",
+  'Your last house spot is kept for a waiting egg. Buy an extra house to adopt another Orien.',
+  'Nesting: something is waiting for you',
+  'This spot is kept for your waiting egg. It moves in when it hatches.',
+  "This account can't enter the Carnival Arena right now.", "Invalid request body.",
 ] as const;
 
 // Product and theme names retain their spelling across languages.
@@ -1093,7 +1210,7 @@ export const properNames = [
   'Moonrise', 'San Francisco', 'Koi', 'Mesa', 'Citrus', 'Drift',
 ] as const;
 
-export type Label = (typeof labels)[number] | (typeof properNames)[number];
+export type Label = (typeof labels)[number] | (typeof properNames)[number] | (typeof pending)[number];
 export type Template = Extract<Label, `${string}{0}${string}`>;
 export type Pack = {
   name: string;

@@ -57,6 +57,18 @@
       if (!reply?.id) throw 'unconfirmed';
       if (to === 'chat') pending = undefined;
       return reply.consolidate === true;
+    },
+    // Nesting, the Arena and an extra house ask the Market themselves: here they share this
+    // screen's guard, so an ended session or another account stops them as it stops the village.
+    async market(method, path, body) {
+      try { return await request('market_call', { method, path, body: body ?? null }); }
+      catch (error) {
+        // A route this build of the app doesn't carry: say it as any refusal is said.
+        if (error === 'not a Market call') throw 'Orien Network didn’t accept that. Check the details and try again.';
+        // No connection: the shell's own English for it isn't in the language packs, this is.
+        if (typeof error === 'string' && /can.t be reached/i.test(error)) throw 'Couldn’t reach Orien Network. Try again.';
+        throw error;
+      }
     }
   };
   export function back() { view?.back(); }

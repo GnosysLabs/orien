@@ -17,7 +17,9 @@
 //! spins are limited by hours mined. Wheel Rays don't count toward the
 //! streak or the Sunday card, which stay about taking part. Orien battles
 //! (battle/adventure.rs) pay the same way, outside the daily cap on social
-//! Rays and the streak, within a daily game cap of their own.
+//! Rays and the streak, within a daily game cap of their own. The Carnival
+//! Arena (battle/arena.rs) pays one reward a season, outside the caps, to
+//! someone able to earn battle Rays.
 //!
 //! Each new reward and its spendable balance update are one atomic insert.
 //! A removed action cannot earn again. On upgrade, pending rewards are
@@ -101,6 +103,9 @@ pub enum Kind {
     /// daily goal, paid within the game's own daily cap. The target is the
     /// payment.
     Battle,
+    /// A Carnival Arena season reward (battle/arena.rs), paid once the
+    /// season has ended, outside the daily caps. The target is the season.
+    Arena,
 }
 
 impl Kind {
@@ -119,6 +124,7 @@ impl Kind {
             Kind::CrewInvite => "crew_invite",
             Kind::Wheel => "wheel",
             Kind::Battle => "battle",
+            Kind::Arena => "arena",
         }
     }
 
@@ -137,6 +143,7 @@ impl Kind {
             "crew_invite" => Kind::CrewInvite,
             "wheel" => Kind::Wheel,
             "battle" => Kind::Battle,
+            "arena" => Kind::Arena,
             _ => return None,
         })
     }
@@ -154,7 +161,7 @@ impl Kind {
             Kind::ChatReaction => 25,
             Kind::Streak => 500,
             // Set by crews.rs, wheel.rs and battles, which give them with `rays_grant`.
-            Kind::CrewGoal | Kind::CrewInvite | Kind::Wheel | Kind::Battle => 0,
+            Kind::CrewGoal | Kind::CrewInvite | Kind::Wheel | Kind::Battle | Kind::Arena => 0,
         }
     }
 
@@ -164,7 +171,7 @@ impl Kind {
 
     /// Earned from your own doing, not given by someone else.
     fn own(self) -> bool {
-        matches!(self, Kind::Post | Kind::Reply | Kind::Streak | Kind::CrewGoal | Kind::Wheel | Kind::Battle)
+        matches!(self, Kind::Post | Kind::Reply | Kind::Streak | Kind::CrewGoal | Kind::Wheel | Kind::Battle | Kind::Arena)
     }
 }
 
@@ -271,12 +278,13 @@ impl Store {
     }
 
     /// What `account` earned on UTC day `day`, not counting the streak,
-    /// crew Rays (which have their own weekly cap), lucky wheel prizes or
-    /// battle Rays (which have their own daily cap).
+    /// crew Rays (which have their own weekly cap), lucky wheel prizes,
+    /// battle Rays (which have their own daily cap) or Carnival Arena
+    /// season rewards.
     fn rays_day(&self, account: i64, day: u64) -> Result<i64> {
         self.rays_sum(
             "SELECT SUM(amount) FROM rays_events WHERE account = ?1 AND day = ?2
-               AND kind NOT IN ('streak', 'crew_goal', 'crew_invite', 'wheel', 'battle') AND status != 'dropped'",
+               AND kind NOT IN ('streak', 'crew_goal', 'crew_invite', 'wheel', 'battle', 'arena') AND status != 'dropped'",
             params![account, day],
         )
     }
@@ -563,7 +571,7 @@ impl Store {
             .collect::<rusqlite::Result<_>>()?;
         for week in &weeks {
             let (total, people): (i64, i64) = tx.query_row(
-                "SELECT COALESCE(SUM(amount), 0), COUNT(DISTINCT account) FROM rays_events WHERE week = ?1 AND status != 'dropped' AND kind NOT IN ('wheel', 'battle')",
+                "SELECT COALESCE(SUM(amount), 0), COUNT(DISTINCT account) FROM rays_events WHERE week = ?1 AND status != 'dropped' AND kind NOT IN ('wheel', 'battle', 'arena')",
                 [week],
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )?;
@@ -606,7 +614,7 @@ impl Store {
     fn rays_top(&self, week: i64, limit: i64) -> Result<Vec<Value>> {
         let mut query = self.db.prepare(
             "SELECT a.name, a.picture, SUM(e.amount) AS got FROM rays_events e JOIN accounts a ON a.id = e.account
-             WHERE e.week = ?1 AND e.status != 'dropped' AND e.kind NOT IN ('wheel', 'battle') GROUP BY e.account ORDER BY got DESC, a.name LIMIT ?2",
+             WHERE e.week = ?1 AND e.status != 'dropped' AND e.kind NOT IN ('wheel', 'battle', 'arena') GROUP BY e.account ORDER BY got DESC, a.name LIMIT ?2",
         )?;
         let rows = query.query_map(params![week, limit], |r| {
             Ok(json!({ "name": r.get::<_, String>(0)?, "picture": r.get::<_, Option<String>>(1)?, "rays": rays(r.get(2)?) }))

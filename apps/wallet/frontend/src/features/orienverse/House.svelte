@@ -8,12 +8,14 @@
   import Close from '@lucide/svelte/icons/x';
   import Chat from '@lucide/svelte/icons/message-circle';
   import { display } from '../../preferences.svelte.ts';
+  import { marketMessage } from '../pets/copy.ts';
   import type { Label } from '../../labels.ts';
   import type { Act } from '../../services/messages.ts';
   import { zone, type PetState } from '../../services/pets.ts';
   import { problem } from '../messages/model.ts';
   import Orien from '../pets/Orien.svelte';
   import PetPay from '../pets/PetPay.svelte';
+  import { market } from './market.ts';
   import { level, type Mood, type Stage } from '../pets/orien.ts';
 
   let { act, close, chat, changed, touch = false }: {
@@ -27,6 +29,8 @@
     changed: () => void;
   } = $props();
   const { t, tr, format, settings } = display();
+  // The app's door to Orien Network for an extra house; in the phone app, the one its village goes through.
+  const door = market();
   const numbers = $derived(new Intl.NumberFormat(settings.language, { maximumFractionDigits: 2 }));
 
   let view = $state.raw<PetState>();
@@ -102,7 +106,7 @@
   <header>
     <House size={17}/>
     <h2 id="house-title">{t('Your house')}</h2>
-    {#if view}<span class="count">{view.house?.count ?? 1}/{view.house?.max ?? 4} houses · {format('{0} of {1}', used, size)}</span>{/if}
+    {#if view}<span class="count">{format('{0}/{1} houses', view.house?.count ?? 1, view.house?.max ?? 4)} · {format('{0} of {1}', used, size)}</span>{/if}
     <button class="icon" aria-label={t('Close')} title={t('Close')} onclick={close}><Close size={16}/></button>
   </header>
 
@@ -116,10 +120,10 @@
     {@const houseIdx = Math.min(selectedHouse, houseCount - 1)}
     {@const slice = allOriens.slice(houseIdx * 3, houseIdx * 3 + 3)}
     {#if houseCount > 1}
-      <div class="htabs" role="tablist" aria-label="Your houses">
+      <div class="htabs" role="tablist" aria-label={t('Your Houses')}>
         {#each Array(houseCount) as _, i}
           {@const occ = Math.max(0, Math.min(3, allOriens.length - i * 3))}
-          <button type="button" role="tab" aria-selected={houseIdx === i} class:on={houseIdx === i} onclick={() => selectedHouse = i} aria-label={`House ${i + 1}, ${occ} of 3`} title={`House ${i + 1}`}>
+          <button type="button" role="tab" aria-selected={houseIdx === i} class:on={houseIdx === i} onclick={() => selectedHouse = i} aria-label={`${format('House {0}', i + 1)} · ${occ}/3`} title={format('House {0}', i + 1)}>
             <House size={12} aria-hidden="true"/>{i + 1} · {occ}/3
           </button>
         {/each}
@@ -141,7 +145,7 @@
           <li>
             <span class="face"><Orien seed={mate.seed} stage={mate.stage} evo={mate.evo} mood={mate.mood} size={46} portrait label={mate.name ?? undefined}/></span>
             <span class="who">
-              <b>{mate.name ?? 'Orien'}</b>
+              <b>{mate.name ?? t('Orien')}</b>
               <small><span>{levelName(mate.stage)} ·</span> <span>{t(moods[mate.mood] ?? 'Hungry')}</span></small>
             </span>
             <button class="action" disabled={busy || !pet.name} onclick={() => bring(mate.id)}>{t('Bring to Messages')}</button>
@@ -149,7 +153,7 @@
         {/if}
       {/each}
       {#each Array(Math.max(0, 3 - slice.length)) as _}
-        <li class="spot empty-spot"><span class="who"><small>Empty spot in House {houseIdx + 1}</small></span></li>
+        <li class="spot empty-spot"><span class="who"><small>{format('Empty spot in House {0}', houseIdx + 1)}</small></span></li>
       {/each}
       {#if egg != null && used < size}
         <li class="spot">
@@ -162,43 +166,48 @@
         </li>
       {:else if used >= size}
         <li class="spot full"><span class="who"><small>{t('Your house is full. Three Oriens live in a house.')}</small></span></li>
+      {:else if view.prices.rays?.egg_waiting}
+        <li class="spot full"><span class="who"><small>{t('This spot is kept for your waiting egg. It moves in when it hatches.')}</small></span></li>
       {/if}
       {#if view.house?.price != null && houseCount < (view.house.max ?? 4)}
         <li class="spot">
           <span class="face">🏠</span>
           <span class="who">
-            <b>{confirmingHouse ? `Buy House ${houseCount + 1}?` : 'Add a house'}</b>
-            <small>{view.free ? t('Free') : price(view.house.price)} · +3 spots ({houseCount}/{view.house.max ?? 4} owned)</small>
+            <b>{confirmingHouse ? format('Buy House {0}?', houseCount + 1) : t('Add a house')}</b>
+            <small>{view.free ? t('Free') : price(view.house.price)} · {format('+{0} spots', 3)} ({format('{0}/{1} owned', houseCount, view.house.max ?? 4)})</small>
           </span>
           {#if confirmingHouse}
             <div class="confirm-row">
               <button class="action primary" disabled={busy} onclick={async () => {
-                const invoke = (window as any).__TAURI__?.core?.invoke;
-                if (!invoke) { issue = 'Extra houses require the Orien Wallet app.'; confirmingHouse = false; return; }
                 busy = true; issue = ''; addedHouse = null;
                 try {
-                  const res = await invoke('market_call', { method: 'POST', path: '/pets/house', body: null }) as { count?: number };
+                  const res = await door('POST', '/pets/house') as { count?: number };
+                  if (disposed) return;
                   confirmingHouse = false;
                   await load();
+                  if (disposed) return;
                   changed?.();
                   const nextCount = res?.count ?? houseCount + 1;
                   selectedHouse = nextCount - 1;
                   addedHouse = nextCount;
-                } catch (e: any) { issue = String(e?.message ?? e); confirmingHouse = false; }
-                finally { busy = false; }
-              }}>{busy ? 'Adding…' : 'Confirm'}</button>
-              <button class="action" disabled={busy} onclick={() => confirmingHouse = false}>Cancel</button>
+                } catch (e: any) {
+                  if (disposed) return;
+                  issue = e === 'unavailable' ? 'Extra houses require the Orien Wallet app.' : String(e?.message ?? e);
+                  confirmingHouse = false;
+                } finally { if (!disposed) busy = false; }
+              }}>{busy ? t('Adding…') : t('Confirm')}</button>
+              <button class="action" disabled={busy} onclick={() => confirmingHouse = false}>{t('Cancel')}</button>
             </div>
           {:else}
-            <button class="action" disabled={busy} onclick={() => { addedHouse = null; confirmingHouse = true; }}>Add a house</button>
+            <button class="action" disabled={busy} onclick={() => { addedHouse = null; confirmingHouse = true; }}>{t('Add a house')}</button>
           {/if}
         </li>
       {/if}
     </ul>
-    {#if addedHouse != null}<p class="done" role="status">House {addedHouse} added! You now have {addedHouse} of {view.house?.max ?? 4} houses ({addedHouse * 3} spots).</p>{/if}
-    {#if issue}<p class="alert" role="alert">{tr(issue)}</p>
+    {#if addedHouse != null}<p class="done" role="status">{format('House {0} added! You now have {1} of {2} houses ({3} spots).', addedHouse, addedHouse, view.house?.max ?? 4, addedHouse * 3)}</p>{/if}
+    {#if issue}<p class="alert" role="alert">{marketMessage(issue, t, format)}</p>
     {:else if moved !== undefined}
-      <p class="done" role="status">{format('{0} is with you in Messages now.', moved ?? 'Orien')}
+      <p class="done" role="status">{format('{0} is with you in Messages now.', moved ?? t('Orien'))}
         <button class="action" onclick={chat}>{t('Open chat')}</button></p>
     {/if}
     <footer>
@@ -256,7 +265,7 @@
     box-shadow: 0 -1px 0 var(--stroke), 0 -12px 40px #0006;
   }
   /* Every line reaches the sheet's edges; its text keeps the gutter. */
-  .touch :where(header, footer, li, .note, .alert, .done) {
+  .touch :where(header, .htabs, footer, li, .note, .alert, .done) {
     margin: 0 calc(var(--gutter) * -1); padding-inline: var(--gutter);
   }
   /* The header and footer stay put while a long list scrolls between them.
@@ -325,6 +334,16 @@
   .htabs::-webkit-scrollbar { display: none; }
   .htabs button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; padding: 4px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: var(--surface); border: 1px solid var(--stroke); color: var(--dim); }
   .htabs button.on { background: var(--ink); color: var(--background); border-color: transparent; }
+  .touch .htabs button { min-height: 44px; padding: 0 12px; font-size: 13px; }
   .empty-spot { opacity: .65; }
   .confirm-row { display: flex; gap: 6px; flex: none; }
+  .confirm-row .action.primary {
+    width: auto; height: auto; margin: 0; box-shadow: none;
+    background: var(--ink); color: var(--background, var(--ground)); border-color: transparent;
+  }
+  .confirm-row .action.primary:disabled { opacity: .4; }
+  .touch li:has(.confirm-row) .who b { grid-column: 2 / 4; }
+  .touch li > .confirm-row {
+    grid-area: 3 / 2 / 4 / 4; justify-self: start; flex-wrap: wrap; margin-top: 8px;
+  }
 </style>

@@ -4,12 +4,14 @@ import { test } from 'node:test';
 import { parse } from 'svelte/compiler';
 import { readPacks } from '../scripts/packs.ts';
 import { labels } from '../src/labels.ts';
+import { pending } from '../src/labels-pending.ts';
+import { marketMessage, marketTemplates } from '../src/features/pets/copy.ts';
 import { byId, lookWords, signDates } from '../src/features/looks/looks.ts';
 import { stakingMessage, stakingTime } from '../src/features/staking/copy.ts';
 import type { Display } from '../src/preferences.svelte.ts';
 
 // The pack validator can't see a label that never went through t() at all.
-test('wallet forms, staking, gift cards, the exchange and the Rays shop have no untranslated static copy', () => {
+test('wallet forms, staking, gift cards, the exchange, the Rays shop, nesting, houses and the Arena have no untranslated static copy', () => {
   const literals = new Set(['ORN', 'SOL', 'ORN/SOL', 'ORN / SOL', 'Telegram', 'X', 'Discord', 'https://', '7-orbit-lantern', 'Rays', 'Orien Rays', 'Aa']);
   for (const name of [
     'settings/LinkDevice', 'settings/ProfileEditor', 'settings/Wallets', 'settings/AddWallet',
@@ -17,6 +19,7 @@ test('wallet forms, staking, gift cards, the exchange and the Rays shop have no 
     'exchange/Exchange', 'exchange/Chart', 'exchange/OrderBook', 'exchange/Ticket', 'exchange/Trades', 'exchange/Orders',
     'exchange/Detail', 'exchange/Others',
     'community/Shop', 'community/Rays', 'community/Spotlight', 'looks/Sample',
+    'pets/NestingPage', 'pets/TwinAsk', 'battle/Arena', 'battle/Adventure', 'orienverse/House',
   ]) {
     const source = readFileSync(new URL('../src/features/' + name + '.svelte', import.meta.url), 'utf8');
     function visit(node: unknown) {
@@ -103,4 +106,57 @@ test('every refusal the Market gives for a super reaction is translated', () => 
   for (const reason of ['verify a wallet to earn Rays', "this account can't earn Rays right now"]) assert.ok(known.has(reason), reason);
   const zh = readPacks().zh!;
   assert.equal(zh.labels["You can't super react right now: {0}."], '暂时无法超级回应：{0}。');
+});
+
+// Nesting, extra houses and the Carnival Arena go straight to Orien Network (market_call), which
+// refuses and explains in its own English. The app says those words again in the person's
+// language (features/pets/copy.ts), so each sentence must be a label, and one that carries a
+// value must also be a template the app can match.
+test('every sentence the Market gives about nesting, extra houses and the Arena is translated', () => {
+  const read = (file: string) => readFileSync(new URL('../../../../crates/market/src/' + file, import.meta.url), 'utf8')
+    .split('\n#[cfg(test)]')[0]!;
+  const house = read('pets/house.rs');
+  const buying = house.slice(house.indexOf('fn buy_house'), house.indexOf('\n    }\n', house.indexOf('fn buy_house')));
+  const text = '"((?:[^"\\\\]|\\\\.)*)"';
+  const last = (code: string) => [...code.matchAll(new RegExp(text, 'g'))].at(-1)?.[1];
+  const said = [...new Set([read('pets/nesting.rs'), buying, read('battle/arena.rs')].flatMap(code => [
+    ...[...code.matchAll(/ensure!\(([\s\S]*?)\);/g)].map(m => last(m[1]!)),
+    ...[...code.matchAll(new RegExp('bail!\\(\\s*' + text, 'g'))].map(m => m[1]),
+    ...[...code.matchAll(new RegExp('\\.context\\(\\s*' + text + '\\s*\\)', 'g'))].map(m => m[1]),
+    ...[...code.matchAll(new RegExp('Block::\\w+ => (?:format!\\()?' + text, 'g'))].map(m => m[1]),
+    // A sentence kept as a constant: const NOT_YOURSELF: &str = "You cannot challenge yourself.";
+    ...[...code.matchAll(/const \w+: &str = "([A-Z](?:[^"\\]|\\.)*[.!?])";/g)].map(m => m[1]),
+  ]).filter((s): s is string => !!s).map(s => {
+    // Rust names its values ({fed_days}); a label numbers them in the same order.
+    let n = 0;
+    return s.replace(/\\"/g, '"').replace(/\{[A-Za-z_]*\}/g, () => `{${n++}}`);
+  }).filter(s => s.includes(' ') && /[a-z]/i.test(s.replace(/\{\d+\}/g, ''))))];
+  assert.ok(said.length >= 30, String(said.length));
+  // Until its translations are in, a new sentence waits in labels-pending.ts.
+  const known = new Set<string>([...labels, ...pending]);
+  for (const sentence of said) {
+    // The Arena page says this one in its own words.
+    if (sentence === 'sign in required') { assert.ok(known.has('Sign in to Orien first, then try again.')); continue; }
+    // Internal 500 errors (Failure::Broken) are never shown verbatim to players.
+    if (sentence === 'Arena clock moved behind the current season.' || sentence === 'Arena battle did not reach an outcome.') continue;
+    assert.ok(known.has(sentence), 'not a label: ' + sentence);
+    if (/\{\d+\}/.test(sentence)) assert.ok((marketTemplates as string[]).includes(sentence), 'not a template the app matches: ' + sentence);
+  }
+  // A sentence with a value keeps the value, an unknown one is shown as it came.
+  const t: Display['t'] = key => key;
+  const format: Display['format'] = (key, ...values) => t(key).replace(/\{(\d+)\}/g, (_, i) => '<' + String(values[i]) + '>');
+  assert.equal(marketMessage('Needs 7 fed days (3 so far)', t, format), 'Needs <7> fed days (<3> so far)');
+  assert.equal(marketMessage('Not enough ready Rays. You need 45 Rays to nest.', t, format), 'Not enough ready Rays. You need <45> Rays to nest.');
+  assert.equal(marketMessage('You already have the maximum of 4 houses.', t, format), 'You already have the maximum of <4> houses.');
+  assert.equal(marketMessage('Feed it today first', key => key === 'Feed it today first' ? 'translated' : key, format), 'translated');
+  assert.equal(marketMessage('Market returned HTTP 502', t, format), 'Market returned HTTP 502');
+});
+
+// A key in labels-pending.ts shows its English in every language. scripts/packs.ts cannot check it,
+// so this does: nothing ships while copy is still waiting for its translations.
+test('no copy is still waiting for its translations', () => {
+  assert.equal(pending.length, 0, pending.length + ' keys in src/labels-pending.ts have no translations yet: '
+    + 'add each to the 14 packs in src/locales, then move them into labels in src/labels.ts');
+  const listed = new Set<string>(labels);
+  for (const key of pending) assert.ok(!listed.has(key), 'in both labels and pending: ' + key);
 });

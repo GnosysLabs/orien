@@ -880,6 +880,10 @@ impl Store {
         let tx = self.db.unchecked_transaction()?;
         if let Some(account) = pet.account {
             tx.execute("DELETE FROM pet_room_asks WHERE pet = ?1", [account])?;
+            tx.execute(
+                "UPDATE nest_requests SET status = 'expired' WHERE status = 'pending' AND (from_orien = ?1 OR to_orien = ?1)",
+                [account],
+            )?;
             tx.execute("DELETE FROM accounts WHERE id = ?1", [account])?;
         }
         tx.execute("DELETE FROM pet_messages WHERE owner = ?1", [owner])?;
@@ -2131,6 +2135,8 @@ fn view(store: &Store, account: i64, at: u64) -> Result<Value> {
             "rays": {
                 "adopt": ADOPT_RAYS, "meal": MEAL_RAYS, "eggs": EGGS,
                 "egg": if store.pet(account)?.is_some() { store.egg_price(account)? } else { None },
+                // No price because nested eggs waiting to hatch hold the last spots.
+                "egg_waiting": store.egg_waits(account)?,
             },
         },
         "home": store.pet_home_view(account, at)?,
@@ -2779,7 +2785,7 @@ mod tests {
                 "adopt": "10",
                 "meal": "1",
                 "packs": [{ "meals": 1, "orn": "1", "rays": 1 }, { "meals": 7, "orn": "7", "rays": 7 }, { "meals": 30, "orn": "30", "rays": 30 }],
-                "rays": { "adopt": 10, "meal": 1, "eggs": [10, 50, 100], "egg": null },
+                "rays": { "adopt": 10, "meal": 1, "eggs": [10, 50, 100], "egg": null, "egg_waiting": false },
             })
         );
         let short = store.pet_rays(maya, "adopt", 0, TZ, AT).unwrap_err().to_string();
@@ -2869,7 +2875,7 @@ mod tests {
         let (status, body) = ask_order(&app, &session, json!({ "kind": "food", "meals": 7, "rays": true, "tz": TZ })).await;
         assert_eq!(status, StatusCode::OK, "{body}");
         assert_eq!((body["state"]["rays"]["balance"].as_f64(), body["state"]["pet"]["meals"].as_i64()), (Some(3.0), Some(9)));
-        assert_eq!(body["state"]["prices"]["rays"], json!({ "adopt": 10, "meal": 1, "eggs": [10, 50, 100], "egg": 50 }));
+        assert_eq!(body["state"]["prices"]["rays"], json!({ "adopt": 10, "meal": 1, "eggs": [10, 50, 100], "egg": 50, "egg_waiting": false }));
         assert_eq!(body["state"]["house"], json!({ "size": 3, "used": 1, "count": 1, "max": 4, "price": 300 }));
     }
 
