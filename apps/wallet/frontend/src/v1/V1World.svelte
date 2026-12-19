@@ -5,6 +5,7 @@
   import { setupRobots } from '../services/robots.ts';
   import Orienverse from '../features/orienverse/Orienverse.svelte';
   import type { PhoneVillage } from '../features/orienverse/phone.ts';
+  import { petActions } from './pets.ts';
 
   let { viewer, language, ios, current, invoke, signIn, adopt, close, sendId }: {
     viewer: number; language: string; ios: boolean; current: () => boolean;
@@ -31,6 +32,14 @@
     }
   }
   const call = (path: string, body?: object) => request('market_call', { method: body ? 'POST' : 'GET', path, body: body ?? null });
+  // Your house and the adventure: the desktop's requests, through the phone's Market session.
+  const act = petActions(async (method, path, body) => {
+    try { return await request('market_call', { method, path, body: body ?? null }); }
+    catch (error) {
+      if (typeof error === 'string' && /not found|gone or closed/i.test(error)) throw 'not-found';
+      throw error;
+    }
+  });
   // A lost reply can leave a successful chat send looking retryable.
   let pending: { name: string; body: string; id: string } | undefined;
   const legacy: PhoneVillage = {
@@ -54,7 +63,7 @@
 </script>
 
 <div class="v1-shop village">
-  <Orienverse bind:this={view} {viewer} {legacy} {signIn} {adopt} exit={close}
+  <Orienverse bind:this={view} {viewer} {legacy} {act} {signIn} {adopt} exit={close}
     picture={name => request('market_image', {name})}
     read={(_, district) => call('/pets/world' + (district === undefined ? '' : '?district='+district))}>
     {#snippet menu()}

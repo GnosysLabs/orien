@@ -4,43 +4,67 @@
   import { display } from '../../preferences.svelte.ts';
   import Orien from '../pets/Orien.svelte';
   import { PART_ART } from './art.ts';
-  import { CLASS_COLOURS, type Card, type Fighter } from './battle.ts';
+  import { CLASS_COLOURS, CLASS_NAMES, type Card, type Fighter } from './battle.ts';
   import ClassTag from './ClassTag.svelte';
   import { tip } from './tip.ts';
 
   // A battle card as it sits in the hand: its energy cost, name, the part it
   // comes from, attack and shield, what else it does, and the face of the
   // Orien that plays it. Queued, it rises with its place in the order;
-  // when it can't be played it greys out and says why.
-  let { card, cost = card.energy, owner, order, muted = false, reason, flying = false, onclick }: {
+  // when it can't be played it greys out and says why. `compact` is the
+  // phone's face: the same facts in rows, without the boxes, so the whole
+  // effect fits a thumb-sized card.
+  let { card, cost = card.energy, owner, order, muted = false, reason, flying = false, compact = false, onclick }: {
     card: Card; cost?: number; owner?: Fighter; order?: number; muted?: boolean; reason?: string; flying?: boolean;
-    onclick?: () => void;
+    compact?: boolean; onclick?: () => void;
   } = $props();
   const { t, tr } = display();
   const look = $derived(owner?.look.kind === 'orien' ? owner.look : undefined);
+  // A number keeps its unit on its line ("20 %" in German, say).
+  const effect = $derived(tr(card.effect).replace(/(\d) (%)/g, '$1\u00a0$2'));
 </script>
 
-<button class="battle-card" class:queued={!!order} class:muted class:flying style:--c={CLASS_COLOURS[card.class]} {onclick}
-  aria-pressed={!!order} aria-disabled={muted} aria-label={tr(card.name) + (reason ? ' · ' + reason : '')} use:tip={reason}>
-  <span class="top">
-    <span class="gem" class:cheaper={cost < card.energy} class:dearer={cost > card.energy} title={t('Energy')}>{cost}</span>
-    <span class="name">{tr(card.name)}</span>
-    {#if order}<span class="order">{order}</span>{/if}
-  </span>
-  <span class="art">
-    <svg viewBox="0 0 60 40" aria-hidden="true">{@html PART_ART[card.part + '-' + card.variant] ?? ''}</svg>
-    <ClassTag of={card.class} size={12}/>
-  </span>
-  <span class="nums">
-    <span class:zero={!card.attack} title={t('Attack')}><Sword size={13} strokeWidth={2.2}/>{card.attack}</span>
-    <span class:zero={!card.shield} title={t('Shield')}><Shield size={13} strokeWidth={2.2}/>{card.shield}</span>
-  </span>
-  <span class="effect">{tr(card.effect)}</span>
-  {#if owner}
-    <span class="who">
-      {#if look}<Orien seed={look.seed} stage={look.stage as never} outfit={look.outfit} size={20} close/>{/if}
-      <span>{owner.name}</span>
+<button class="battle-card" class:queued={!!order} class:muted class:flying class:compact style:--c={CLASS_COLOURS[card.class]} {onclick}
+  aria-pressed={!!order} aria-disabled={muted} aria-label={tr(card.name) + (compact && owner ? ' · ' + owner.name : '') + (reason ? ' · ' + reason : '')}
+  use:tip={reason}>
+  {#if compact}
+    <span class="head">
+      <span class="gem" class:cheaper={cost < card.energy} class:dearer={cost > card.energy} title={t('Energy')}>{cost}</span>
+      <span class="stat" class:zero={!card.attack} title={t('Attack')}><Sword size={12} strokeWidth={2.3}/>{card.attack}</span>
+      <span class="stat" class:zero={!card.shield} title={t('Shield')}><Shield size={12} strokeWidth={2.3}/>{card.shield}</span>
+      {#if owner}
+        <span class="owner" title={owner.name}>
+          {#if look}<Orien seed={look.seed} stage={look.stage as never} outfit={look.outfit} size={22} close/>{:else}{owner.name}{/if}
+        </span>
+      {/if}
     </span>
+    <span class="title">
+      <span class="name">{tr(card.name)}</span>
+      <span class="sign" title={t(CLASS_NAMES[card.class])}><ClassTag of={card.class} size={14} bare/></span>
+    </span>
+    <span class="effect">{effect}</span>
+    {#if order}<span class="order">{order}</span>{/if}
+  {:else}
+    <span class="top">
+      <span class="gem" class:cheaper={cost < card.energy} class:dearer={cost > card.energy} title={t('Energy')}>{cost}</span>
+      <span class="name">{tr(card.name)}</span>
+      {#if order}<span class="order">{order}</span>{/if}
+    </span>
+    <span class="art">
+      <svg viewBox="0 0 60 40" aria-hidden="true">{@html PART_ART[card.part + '-' + card.variant] ?? ''}</svg>
+      <ClassTag of={card.class} size={12}/>
+    </span>
+    <span class="nums">
+      <span class:zero={!card.attack} title={t('Attack')}><Sword size={13} strokeWidth={2.2}/>{card.attack}</span>
+      <span class:zero={!card.shield} title={t('Shield')}><Shield size={13} strokeWidth={2.2}/>{card.shield}</span>
+    </span>
+    <span class="effect">{effect}</span>
+    {#if owner}
+      <span class="who">
+        {#if look}<Orien seed={look.seed} stage={look.stage as never} outfit={look.outfit} size={20} close/>{/if}
+        <span>{owner.name}</span>
+      </span>
+    {/if}
   {/if}
 </button>
 
@@ -82,6 +106,23 @@
   .who { display: flex; align-items: center; gap: 6px; padding-top: 6px; border-top: 1px solid color-mix(in srgb, var(--c) 18%, var(--stroke));
     font-size: 11.5px; color: var(--dim); }
   .who > span { min-width: 0; overflow-wrap: anywhere; }
+
+  /* ---- Compact (phones): the gem, attack and shield and whose card it is in one row, then the name with its class,
+     then the whole effect. Nothing boxed inside the card. ---- */
+  .compact { gap: 5px; padding: 9px 10px 11px; border-radius: 14px; }
+  .compact .head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; min-height: 28px; }
+  .compact .gem { width: 24px; height: 27px; }
+  .compact .stat { display: inline-flex; align-items: center; gap: 2px; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .compact .stat :global(svg) { color: var(--dim); }
+  .compact .stat.zero { color: var(--dim); font-weight: 500; }
+  .compact .owner { margin-inline-start: auto; display: inline-grid; place-items: center; font-size: 12px; color: var(--dim); }
+  .compact .title { display: flex; align-items: flex-start; gap: 6px; }
+  .compact .name { flex: 1; min-width: 0; font-size: 14.5px; line-height: 1.2; overflow-wrap: break-word; }
+  .compact .sign { flex: none; display: inline-grid; place-items: center; padding-top: 1px; }
+  .compact .effect { font-size: 13px; line-height: 1.36; }
+  /* Its place in the order sits on the corner, above the gem's row. */
+  .compact .order { top: -11px; right: -7px; min-width: 26px; height: 26px; font-size: 13.5px; }
+  .compact.queued { transform: translateY(-7px); }
   @media (prefers-reduced-motion: reduce) {
     .battle-card { transition: none; }
     .flying { animation: none; opacity: 0; }

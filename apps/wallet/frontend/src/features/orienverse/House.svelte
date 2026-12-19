@@ -16,8 +16,10 @@
   import PetPay from '../pets/PetPay.svelte';
   import { level, type Mood, type Stage } from '../pets/orien.ts';
 
-  let { act, close, chat, changed }: {
+  let { act, close, chat, changed, touch = false }: {
     act: Act;
+    /** On a phone: laid out for a thumb, over the whole village. */
+    touch?: boolean;
     close: () => void;
     /** Opens the chat with the Orien in Messages (to hatch a new egg, too). */
     chat: () => void;
@@ -92,7 +94,8 @@
   });
 </script>
 
-<div class="house" role="dialog" aria-modal="false" aria-labelledby="house-title">
+{#if touch}<button class="veil" tabindex="-1" aria-label={t('Close')} onclick={close}></button>{/if}
+<div class="house" class:touch role="dialog" aria-modal="false" aria-labelledby="house-title">
   <header>
     <House size={17}/>
     <h2 id="house-title">{t('Your house')}</h2>
@@ -110,7 +113,7 @@
         <span class="face"><Orien seed={pet.seed} stage={pet.stage} mood={pet.mood} outfit={pet.outfit} size={46} portrait label={pet.name ?? undefined}/></span>
         <span class="who">
           <b>{pet.name ?? t('An Orien egg')}</b>
-          <small>{levelName(pet.stage)} · {t(moods[pet.mood] ?? 'Hungry')}</small>
+          <small><span>{levelName(pet.stage)} ·</span> <span>{t(moods[pet.mood] ?? 'Hungry')}</span></small>
         </span>
         <span class="tag"><Chat size={13}/>{t('With you in Messages')}</span>
       </li>
@@ -119,7 +122,7 @@
           <span class="face"><Orien seed={mate.seed} stage={mate.stage} mood={mate.mood} size={46} portrait label={mate.name ?? undefined}/></span>
           <span class="who">
             <b>{mate.name ?? 'Orien'}</b>
-            <small>{levelName(mate.stage)} · {t(moods[mate.mood] ?? 'Hungry')}</small>
+            <small><span>{levelName(mate.stage)} ·</span> <span>{t(moods[mate.mood] ?? 'Hungry')}</span></small>
           </span>
           <button class="action" disabled={busy || !pet.name} onclick={() => bring(mate.id)}>{t('Bring to Messages')}</button>
         </li>
@@ -129,7 +132,7 @@
           <span class="face"><Orien size={30} egg="still"/></span>
           <span class="who">
             <b>{t('Adopt another Orien')}</b>
-            <small>{view.free ? t('Free') : price(egg)} · {t('Hatches in Messages')}</small>
+            <small><span>{view.free ? t('Free') : price(egg)} ·</span> <span>{t('Hatches in Messages')}</span></small>
           </span>
           <button class="action" disabled={busy || !pet.name} onclick={() => paying = true}>{t('Adopt')}</button>
         </li>
@@ -184,4 +187,82 @@
   footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px 12px 18px; }
   .pantry { display: grid; color: var(--dim); font-size: 11.5px; }
   .pantry b { color: var(--ink); font-size: 13px; font-weight: 560; }
+
+  /* On a phone: a bottom sheet over the village, full width, above the home
+     bar. Hairlines run edge to edge; text keeps the gutter. Every target is
+     at least 44 pt, and nothing is ever cut: text wraps instead. */
+  .veil { display: block; position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; cursor: default;
+    background: color-mix(in srgb, #000 46%, transparent); }
+  .house.touch {
+    --gutter: 16px; inset: auto 0 0; width: min(100%, 560px); margin-inline: auto; max-height: calc(100% - 12px); padding-inline: var(--gutter);
+    container: house / inline-size;
+    overscroll-behavior: contain; border: 0; border-radius: 22px 22px 0 0; font-size: 15px; line-height: 1.3;
+    box-shadow: 0 -1px 0 var(--stroke), 0 -12px 40px #0006;
+  }
+  /* Every line reaches the sheet's edges; its text keeps the gutter. */
+  .touch :where(header, footer, li, .note, .alert, .done) {
+    margin: 0 calc(var(--gutter) * -1); padding-inline: var(--gutter);
+  }
+  /* The header and footer stay put while a long list scrolls between them.
+     The 1.x page sizes every header and .note for its own screens. */
+  .touch header {
+    position: sticky; top: 0; z-index: 1; height: auto; min-height: 58px; justify-content: flex-start; gap: 10px;
+    padding-block: 7px; padding-inline-end: 6px; background: var(--panel);
+  }
+  .touch header > :global(svg) { color: var(--dim); }
+  .touch h2 { font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
+  .touch .count { font-size: 14px; }
+  .touch header .icon { min-width: 44px; min-height: 44px; border-radius: 50%; }
+  /* A row: the face; the name beside its action; level and mood below,
+     the whole width of the row, so a long language never squeezes them. */
+  .touch li {
+    display: grid; grid-template-columns: 46px minmax(5em, 1fr) auto; grid-template-rows: auto auto;
+    gap: 2px 12px; min-height: 76px; padding-block: 12px;
+  }
+  .touch .face { grid-area: 1 / 1 / 3 / 2; }
+  .touch .who { display: contents; }
+  .touch .who b { grid-area: 1 / 2; font-size: 16px; font-weight: 600; line-height: 1.25; }
+  .touch .who small { grid-area: 2 / 2 / 3 / 4; align-self: start; font-size: 13.5px; line-height: 1.35; }
+  .touch .who small span { display: inline-block; }
+  .touch li > :is(.action, .tag) { grid-area: 1 / 3; }
+  /* Only a narrow phone in a long language wraps a button's label; it is never cut. */
+  .touch li .action { min-height: 44px; padding: 6px 15px; border-radius: 12px; font-size: 14.5px; font-weight: 560;
+    white-space: normal; text-align: center; line-height: 1.2; }
+  .touch .tag { gap: 6px; padding: 7px 11px; border-radius: 13px; font-size: 13px; line-height: 1.2; text-align: start; }
+  .touch .tag > :global(svg) { flex: none; }
+  /* A phone narrower than 362 pt (the sheet's text box under 330): the action
+     takes its own line under level and mood. */
+  @container house (max-width: 330px) {
+    .touch .who b { grid-column: 2 / 4; }
+    .touch li > :is(.action, .tag) { grid-area: 3 / 2 / 4 / 4; justify-self: start; margin-top: 8px; }
+  }
+  .touch .spot.full { display: block; min-height: 0; padding-block: 14px; }
+  .touch .spot.full .who small { display: block; padding: 0; font-size: 14px; line-height: 1.4; }
+  .touch :is(.note, .alert, .done) { padding-block: 14px; border: 0; border-radius: 0; background: none; font-size: 14.5px; text-align: start; }
+  .touch .alert { border-bottom: 1px solid var(--divider); }
+  .touch .done { border-bottom: 1px solid var(--divider); }
+  .touch .done .action { min-height: 44px; padding: 0 16px; border-radius: 12px; font-size: 14.5px; font-weight: 560; }
+  /* The pantry, and Feed all as the sheet's main button under the thumb,
+     above the home bar. On a narrow screen in a long language the button
+     takes its own line. */
+  .touch footer {
+    position: sticky; bottom: 0; z-index: 1; flex-wrap: wrap; gap: 12px 16px; background: var(--panel);
+    margin-top: -1px; border-top: 1px solid var(--divider);
+    padding-block: 14px calc(14px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+  }
+  .touch .pantry { flex: 0 0 auto; gap: 1px; font-size: 13px; }
+  .touch .pantry b { font-size: 16px; font-weight: 600; }
+  /* 2.0's primary button: ink on the sheet, where the 1.x page's own .primary
+     would stretch it across the row and leave it transparent. */
+  .touch footer .action.primary {
+    flex: 1 0 auto; width: auto; height: auto; min-height: 48px; padding: 0 20px; margin: 0; border: 0; border-radius: 13px;
+    background: var(--ink); color: var(--background, var(--ground)); box-shadow: none; font-size: 15px; font-weight: 600;
+  }
+  .touch footer .action.primary:disabled { opacity: .4; }
+  @media (prefers-reduced-motion: no-preference) {
+    .veil { animation: fade .2s ease-out both; }
+    .house.touch { animation: sheet .28s cubic-bezier(.2, .8, .2, 1) both; }
+  }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes sheet { from { transform: translateY(40px); opacity: 0; } }
 </style>

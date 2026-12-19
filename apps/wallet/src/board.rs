@@ -974,9 +974,28 @@ pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) ->
     // the reader's language, local day, read marker and pagination.
     let pets = match method {
         "GET" => path == "/pets/summary" || path == "/pets/world" || number("/pets/world?district=") || matches!(path.split('?').next(), Some("/pets/me" | "/pets/messages")),
-        "POST" => matches!(path, "/pets/world/help" | "/pets/messages" | "/pets/name" | "/pets/feed" | "/pets/orders" | "/pets/forget"),
+        "POST" => matches!(path, "/pets/world/help" | "/pets/messages" | "/pets/name" | "/pets/feed" | "/pets/orders" | "/pets/forget" | "/pets/active"),
         "DELETE" => number("/pets/facts/"),
         _ => false,
+    };
+    // The adventure: its map (with the reader's minutes from UTC), starting
+    // a battle, and one battle by number (read, play a round, leave).
+    let battle_of = |rest: &str| {
+        let (id, tail) = match rest.split_once('/') {
+            Some((id, tail)) => (id, Some(tail)),
+            None => (rest, None),
+        };
+        let numbered = !id.is_empty() && id.len() <= 19 && !id.starts_with('0') && id.bytes().all(|b| b.is_ascii_digit());
+        numbered && matches!((method, tail), ("GET", None) | ("POST", Some("round" | "leave")))
+    };
+    let zone = |tz: &str| tz.strip_prefix('-').unwrap_or(tz).parse::<u16>().is_ok_and(|m| m <= 840) && tz.len() <= 4;
+    let battle = match path.strip_prefix("/battle/") {
+        Some("start") => method == "POST",
+        Some(rest) => match rest.strip_prefix("adventure?tz=") {
+            Some(tz) => method == "GET" && zone(tz),
+            None => rest != "adventure" && battle_of(rest),
+        },
+        None => false,
     };
     // The Rays shop, exactly the calls the shop makes. The
     // Market checks every item, price and wallet again on its side.
@@ -1005,6 +1024,7 @@ pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) ->
         || shop
         || crew
         || pets
+        || battle
         || (path == "/me/wallet/sol-devnet" && method == "DELETE")
     {
         if load(dir).cookie.is_none() {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import X from '@lucide/svelte/icons/x';
   import Check from '@lucide/svelte/icons/check';
   import Lock from '@lucide/svelte/icons/lock';
@@ -8,6 +8,8 @@
   import Swords from '@lucide/svelte/icons/swords';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import ChevronUp from '@lucide/svelte/icons/chevron-up';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Sun from '@lucide/svelte/icons/sun';
   import Moon from '@lucide/svelte/icons/moon';
   import Wind from '@lucide/svelte/icons/wind';
@@ -41,8 +43,10 @@
   // three chapters' paths, the chosen stage's Strays, your team of three and
   // today's battle Rays. A battle opens on top of it, and an unfinished one
   // is picked up again as it opens.
-  let { act, close, picture }: {
+  let { act, close, picture, touch = false }: {
     act: <A extends Action>(action: A) => Promise<Result<A['kind']>>; close: () => void; picture?: Messenger['picture'];
+    /** On a phone: full screen, laid out for a thumb. */
+    touch?: boolean;
   } = $props();
   const { t, tr, format } = display();
   let data = $state.raw<Adventure>();
@@ -52,9 +56,23 @@
   let team = $state<Member[]>([]);
   let fight = $state.raw<BattleResponse>();
   let starting = $state(false);
+  /** On a phone: the chosen stage's sheet (its Strays, your team and Start) is up. */
+  let detail = $state(false);
+  /** How far a finger has pulled the stage's sheet down, to put it away. */
+  let pulled = $state(0);
+  let sheet = $state<HTMLElement>();
   let disposed = false;
   const weather = { clear: Sun, wind: Wind, rain: Drizzle, fog: Fog, storm: Lightning, snow: Snowflake };
   const WAVE = [64, 38, 58, 30, 52, 26, 46, 68, 42];
+  // On a phone a chapter's path snakes over rows of five stages, so each one
+  // gets a thumb's room: x in a 1000-wide box, y in pixels.
+  const ROW = 5, FIRST = 30, NEXT = 86;
+  function bend(i: number) {
+    const row = Math.floor(i / ROW), col = row % 2 ? ROW - 1 - i % ROW : i % ROW;
+    return { x: 100 + col * 200, y: FIRST + row * NEXT + (i % 2 ? 12 : 0) };
+  }
+  const trail = (c: Chapter) => c.stages.map((_, i) => { const { x, y } = bend(i); return x + ',' + y; }).join(' ');
+  const trackHeight = (c: Chapter) => FIRST + (Math.ceil(c.stages.length / ROW) - 1) * NEXT + 52;
 
   type Pick = (OwnOrien | Lender) & { borrowed: boolean };
   const pool = $derived<Pick[]>(data ? [
@@ -86,7 +104,7 @@
     return kept.slice(0, 3);
   }
 
-  async function load() {
+  async function load(andReveal = false) {
     problem = '';
     try {
       const next = await act({ kind: 'adventure', tz: zone() });
@@ -96,6 +114,7 @@
       const still = chosen && next.chapters.find(c => c.n === chosen!.chapter)?.stages.find(s => s.n === chosen!.stage);
       if (!still?.open) chosen = frontier(next);
       if (next.battle && !next.battle.result) fight = next.battle;
+      else if (touch && andReveal) void tick().then(reveal);
     } catch (error) {
       if (!disposed) problem = failure(error);
     }
@@ -109,6 +128,7 @@
       const answer = await act({ kind: 'battlestart', chapter: at.chapter, stage: at.stage, team: team.map(m => ({ ...m })) });
       if (disposed) return;
       chosen = { chapter: at.chapter, stage: at.stage };
+      detail = false;
       fight = answer;
     } catch (error) {
       notice = failure(error);
@@ -139,11 +159,62 @@
   const cardOf = (key: string): Card | undefined => data?.cards.find(c => c.key === key);
   const traitOf = (eyes: string | null) => eyes ? data?.traits.find(trait => trait.eyes === eyes) : undefined;
 
+  /** On a phone, brings the stage you're up to into view, clear of the top bar and the dock. */
+  function reveal() {
+    const node = sheet?.querySelector('.node.selected');
+    if (!sheet || !node) return;
+    const box = node.getBoundingClientRect(), room = 30;
+    const top = sheet.querySelector('.navbar')?.getBoundingClientRect().bottom ?? 0;
+    const bottom = sheet.querySelector('.dock')?.getBoundingClientRect().top ?? innerHeight;
+    if (box.bottom + room > bottom) sheet.scrollTop += box.bottom + room - bottom;
+    else if (box.top - room < top) sheet.scrollTop -= top - box.top + room;
+  }
+  function pick(c: Chapter, s: Stage) {
+    chosen = { chapter: c.n, stage: s.n };
+    if (touch) detail = true;
+  }
+  /** On a phone, the sheet's head is its handle: pulled down far enough, the sheet goes. */
+  function handle(node: HTMLElement) {
+    if (!touch) return;
+    let grip: { id: number; y: number } | undefined;
+    const grab = (event: PointerEvent) => {
+      if (event.pointerType === 'mouse' || (event.target as Element).closest('button')) return;
+      grip = { id: event.pointerId, y: event.clientY };
+      node.setPointerCapture(event.pointerId);
+    };
+    const pull = (event: PointerEvent) => { if (grip?.id === event.pointerId) pulled = Math.max(0, event.clientY - grip.y); };
+    const release = (event: PointerEvent) => {
+      if (grip?.id !== event.pointerId) return;
+      grip = undefined;
+      if (pulled > 80) detail = false;
+      pulled = 0;
+    };
+    node.addEventListener('pointerdown', grab);
+    node.addEventListener('pointermove', pull);
+    node.addEventListener('pointerup', release);
+    node.addEventListener('pointercancel', release);
+    return {
+      destroy() {
+        node.removeEventListener('pointerdown', grab);
+        node.removeEventListener('pointermove', pull);
+        node.removeEventListener('pointerup', release);
+        node.removeEventListener('pointercancel', release);
+      },
+    };
+  }
+  /** The phone's back gesture: puts the stage's sheet away first. False when there's nothing here to put away. */
+  export function back() {
+    if (!detail || fight) return false;
+    detail = false;
+    return true;
+  }
   function keys(event: KeyboardEvent) {
-    if (event.key === 'Escape' && !fight && !event.defaultPrevented) { event.preventDefault(); close(); }
+    if (event.key !== 'Escape' || fight || event.defaultPrevented) return;
+    event.preventDefault();
+    if (!back()) close();
   }
   onMount(() => {
-    void load();
+    void load(true);
     addEventListener('keydown', keys);
     return () => { disposed = true; removeEventListener('keydown', keys); };
   });
@@ -155,7 +226,7 @@
   // Back from a battle: the map shows what it changed.
   function map() {
     fight = undefined;
-    untrack(() => void load());
+    untrack(() => void load(true));
   }
 </script>
 
@@ -172,32 +243,54 @@
   </section>
 {/snippet}
 
-<section class="adventure" aria-label={t('Back Through the Checkpoints')}>
+{#snippet warnings()}
+  {#each hungry as p (p.id)}
+    <p class="why"><Info size={15}/>{format('{0} hasn’t eaten today, so this battle won’t earn Rays.', p.name)}</p>
+  {/each}
+  {#if !team.some(m => !m.borrowed)}<p class="why"><Info size={15}/>{t('Bring at least one Orien of your own.')}</p>{/if}
+{/snippet}
+
+{#snippet startButton()}
+  <button class="action primary start" disabled={!ready} onclick={() => start()}>
+    <Swords size={17}/>{starting ? t('Starting…') : t('Start battle')}
+  </button>
+{/snippet}
+
+<section class="adventure" class:touch aria-label={t('Back Through the Checkpoints')}>
   <div class="veil"></div>
   {#if fight && data}
     <Battle response={fight} {act} cards={data.cards} traits={data.traits} sky={data.sky}
       chapterName={data.chapters.find(c => c.n === fight!.chapter)?.name ?? ''}
-      {map} again={() => start({ chapter: fight!.chapter, stage: fight!.stage })} next={at => start(at)} {starting}/>
+      {map} again={() => start({ chapter: fight!.chapter, stage: fight!.stage })} next={at => start(at)} {starting} {touch}/>
   {:else}
-    <div class="sheet">
-      <header>
-        <span class="mark"><Swords size={20}/></span>
-        <div class="title">
+    <div class="sheet" bind:this={sheet}>
+      {#if touch}
+        <!-- A phone's own top bar, under the status bar: back to the village, and the adventure's name. -->
+        <div class="navbar">
+          <button class="icon leave" aria-label={t('Back')} onclick={close}><ChevronLeft size={26}/></button>
           <h2>{t('Back Through the Checkpoints')}</h2>
-          <p>{t('Oriens travelling back through Orien’s history keep meeting stray checkpoints: lost, a little glitchy, never evil. Beat one and it calms down.')}</p>
         </div>
-        <button class="icon close" aria-label={t('Close')} title={t('Close')} onclick={close}><X size={18}/></button>
-      </header>
+        <p class="intro">{t('Oriens travelling back through Orien’s history keep meeting stray checkpoints: lost, a little glitchy, never evil. Beat one and it calms down.')}</p>
+      {:else}
+        <header>
+          <span class="crest"><Swords size={20}/></span>
+          <div class="title">
+            <h2>{t('Back Through the Checkpoints')}</h2>
+            <p>{t('Oriens travelling back through Orien’s history keep meeting stray checkpoints: lost, a little glitchy, never evil. Beat one and it calms down.')}</p>
+          </div>
+          <button class="icon close" aria-label={t('Close')} title={t('Close')} onclick={close}><X size={18}/></button>
+        </header>
+      {/if}
       {#if !data}
         <div class="empty" role="status">
           {#if problem}
             <p>{tr(problem)}</p>
-            <button class="action" onclick={load}>{t('Try again')}</button>
+            <button class="action" onclick={() => load(true)}>{t('Try again')}</button>
           {:else}{t('Loading…')}{/if}
         </div>
       {:else}
         {@const rays = data.rays}
-        <div class="day">
+        <div class="today">
           <div class="meter-row">
             <span class="caption">{t('Battle Rays today')}</span>
             <span class="figure"><Ray size={16}/>{format('{0} of {1}', rays.today, rays.cap)}</span>
@@ -230,26 +323,33 @@
                   <b>{tr(c.name)}</b>
                   <span>{c.open ? format('{0} of {1} calmed', calmed(c), c.stages.length) : t('Locked')}</span>
                 </div>
-                <div class="track">
-                  <svg class="trail" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
-                    <polyline points={c.stages.slice(0, 9).map((_, i) => (30 + i * 98) + ',' + WAVE[i]).join(' ') + ' 935,50'}/>
-                  </svg>
-                  {#each c.stages as s (s.n)}
+                <div class="track" style:height={touch ? trackHeight(c) + 'px' : undefined}>
+                  {#if touch}
+                    <svg class="trail" viewBox="0 0 1000 {trackHeight(c)}" preserveAspectRatio="none" aria-hidden="true">
+                      <polyline points={trail(c)}/>
+                    </svg>
+                  {:else}
+                    <svg class="trail" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+                      <polyline points={c.stages.slice(0, 9).map((_, i) => (30 + i * 98) + ',' + WAVE[i]).join(' ') + ' 935,50'}/>
+                    </svg>
+                  {/if}
+                  {#each c.stages as s, i (s.n)}
                     {@const selected = chosen?.chapter === c.n && chosen.stage === s.n}
                     {@const label = format('Stage {0}', s.n) + ' · ' + tr(s.name) + ' · ' + (s.cleared ? t('Calmed') : s.open ? t('Open') : t('Locked'))}
+                    {@const spot = touch ? bend(i) : undefined}
                     {#if s.boss}
                       {@const look = bossLook(s)}
                       <button class="node boss" class:cleared={s.cleared} class:open={s.open && !s.cleared} class:shut={!s.open} class:selected
-                        style:left="93.5%" style:top="50px" aria-label={label} aria-pressed={selected} disabled={!s.open}
-                        onclick={() => chosen = { chapter: c.n, stage: s.n }} use:tip={tr(c.boss)}>
+                        style:left={spot ? spot.x / 10 + '%' : '93.5%'} style:top={spot ? spot.y + 'px' : '50px'} aria-label={label} aria-pressed={selected} disabled={!s.open}
+                        onclick={() => pick(c, s)} use:tip={touch ? null : tr(c.boss)}>
                         {#if look}<Stray {look} size={44}/>{:else}<Swords size={18}/>{/if}
                         {#if s.open && !s.rewarded}<span class="gain"><Ray size={11}/>+{s.rays}</span>{/if}
                       </button>
                     {:else}
                       <button class="node" class:cleared={s.cleared} class:open={s.open && !s.cleared} class:shut={!s.open} class:selected
-                        style:left={(3 + (s.n - 1) * 9.8) + '%'} style:top={WAVE[s.n - 1] + 'px'} aria-label={label} aria-pressed={selected}
-                        disabled={!s.open} onclick={() => chosen = { chapter: c.n, stage: s.n }}>
-                        {#if s.cleared}<Check size={15} strokeWidth={2.6}/>{:else if !s.open}<Lock size={12}/>{:else}{s.n}{/if}
+                        style:left={spot ? spot.x / 10 + '%' : (3 + (s.n - 1) * 9.8) + '%'} style:top={spot ? spot.y + 'px' : WAVE[s.n - 1] + 'px'} aria-label={label} aria-pressed={selected}
+                        disabled={!s.open} onclick={() => pick(c, s)}>
+                        {#if s.cleared}<Check size={touch ? 17 : 15} strokeWidth={2.6}/>{:else if !s.open}<Lock size={touch ? 14 : 12}/>{:else}{s.n}{/if}
                         {#if s.open && !s.rewarded}<span class="gain"><Ray size={11}/>+{s.rays}</span>{/if}
                       </button>
                     {/if}
@@ -266,15 +366,23 @@
             {@render guide('within')}
           </div>
 
-          <aside class="stage">
+          {#if touch}
+            <button class="scrim" class:raised={detail} tabindex="-1" aria-label={t('Close')} onclick={() => detail = false}></button>
+          {/if}
+          <aside class="stage" class:raised={detail} class:pulled={pulled > 0} inert={touch && !detail}
+            role={touch ? 'dialog' : undefined} aria-modal={touch && detail ? 'true' : undefined} aria-label={touch && stage ? tr(stage.name) : undefined}
+            style:transform={pulled ? `translateY(${pulled}px)` : undefined}>
             {#if stage && chapter}
-              <div class="stage-head" style:--c={CHAPTER_COLOURS[chapter.n - 1]}>
-                <small>{tr(chapter.name)} · {format('Stage {0}', stage.n)}{#if stage.boss} · {t('Boss')}{/if}</small>
+              <div class="stage-head" style:--c={CHAPTER_COLOURS[chapter.n - 1]} use:handle>
+                <small>{tr(chapter.name)} · {format('Stage {0}', stage.n)}{#if stage.boss}{' · ' + t('Boss')}{/if}</small>
                 <h3>{tr(stage.name)}</h3>
                 <p>
                   {#if !stage.rewarded}<Ray size={14}/>{format('First win: {0} Rays', stage.rays)}
                   {:else}<Check size={14}/>{t('Calmed. Wins here still count toward the daily goal.')}{/if}
                 </p>
+                {#if touch}
+                  <button class="icon dismiss" aria-label={t('Close')} onclick={() => detail = false}><X size={18}/></button>
+                {/if}
               </div>
               <section class="strays">
                 <h4>{t('Stray checkpoints')}</h4>
@@ -282,9 +390,11 @@
                   {#each stage.strays as foe (foe.slot)}
                     <div class="foe" style:--c={CLASS_COLOURS[foe.class]}>
                       <small>{t(LINE[foe.slot] ?? 'Rear')}</small>
-                      <Stray look={foe.look as StrayLook} size={foe.boss ? 70 : 64} label={foe.name}/>
-                      <b>{tr(foe.name)}</b>
-                      <span class="meta"><ClassTag of={foe.class} size={12}/><span class="hp"><Heart size={12}/>{foe.max_hp}</span></span>
+                      <Stray look={foe.look as StrayLook} size={touch ? 56 : foe.boss ? 70 : 64} label={foe.name}/>
+                      <span class="title-line">
+                        <b>{tr(foe.name)}</b>
+                        <span class="meta"><ClassTag of={foe.class} size={12}/><span class="hp"><Heart size={12}/>{foe.max_hp}</span></span>
+                      </span>
                       <ul class="cards">
                         {#each foe.cards as key}
                           {@const card = cardOf(key)}
@@ -305,26 +415,54 @@
                   {#each LINE as place, i}
                     {@const member = team[i]}
                     {@const p = member && find(member)}
-                    <li class="slot" class:filled={!!p}>
-                      <small>{t(place)}</small>
-                      {#if p}
-                        <Orien seed={p.seed} stage={p.stage as Level} outfit={p.outfit} size={60} portrait/>
-                        <b>{p.name}</b>
-                        <ClassTag of={p.class} size={12}/>
-                        <span class="lent">{p.borrowed && 'owner' in p ? format('Borrowed from {0}', p.owner.name) : t('Your Orien')}</span>
-                        <span class="moves">
-                          <button class="icon" aria-label={t('Move forward')} title={t('Move forward')} disabled={i === 0} onclick={() => move(i, -1)}><ChevronLeft size={15}/></button>
-                          <button class="icon" aria-label={t('Take out of the team')} title={t('Take out of the team')} onclick={() => remove(i)}><X size={15}/></button>
-                          <button class="icon" aria-label={t('Move back')} title={t('Move back')} disabled={i >= team.length - 1} onclick={() => move(i, 1)}><ChevronRight size={15}/></button>
-                        </span>
-                      {:else}
-                        <span class="hole" aria-hidden="true"></span>
-                        <span class="lent">{t('Pick an Orien below')}</span>
-                      {/if}
-                    </li>
+                    {#if touch}
+                      <!-- On a phone, a row each: front to rear, top to bottom. -->
+                      <li class="seat" class:filled={!!p}>
+                        {#if p}<Orien seed={p.seed} stage={p.stage as Level} outfit={p.outfit} size={48} portrait/>
+                        {:else}<span class="hole" aria-hidden="true"></span>{/if}
+                        <small>{t(place)}</small>
+                        {#if p}
+                          <b>{p.name} <ClassTag of={p.class} size={12}/></b>
+                          <span class="lent">{p.borrowed && 'owner' in p ? format('Borrowed from {0}', p.owner.name) : t('Your Orien')}</span>
+                          <span class="moves">
+                            <button class="icon" aria-label={t('Move forward')} disabled={i === 0} onclick={() => move(i, -1)}><ChevronUp size={18}/></button>
+                            <button class="icon" aria-label={t('Move back')} disabled={i >= team.length - 1} onclick={() => move(i, 1)}><ChevronDown size={18}/></button>
+                            <button class="icon" aria-label={t('Take out of the team')} onclick={() => remove(i)}><X size={18}/></button>
+                          </span>
+                        {:else}
+                          <span class="lent">{t('Pick an Orien below')}</span>
+                        {/if}
+                      </li>
+                    {:else}
+                      <li class="slot" class:filled={!!p}>
+                        <small>{t(place)}</small>
+                        {#if p}
+                          <Orien seed={p.seed} stage={p.stage as Level} outfit={p.outfit} size={60} portrait/>
+                          <b>{p.name}</b>
+                          <ClassTag of={p.class} size={12}/>
+                          <span class="lent">{p.borrowed && 'owner' in p ? format('Borrowed from {0}', p.owner.name) : t('Your Orien')}</span>
+                          <span class="moves">
+                            <button class="icon" aria-label={t('Move forward')} title={t('Move forward')} disabled={i === 0} onclick={() => move(i, -1)}><ChevronLeft size={15}/></button>
+                            <button class="icon" aria-label={t('Take out of the team')} title={t('Take out of the team')} onclick={() => remove(i)}><X size={15}/></button>
+                            <button class="icon" aria-label={t('Move back')} title={t('Move back')} disabled={i >= team.length - 1} onclick={() => move(i, 1)}><ChevronRight size={15}/></button>
+                          </span>
+                        {:else}
+                          <span class="hole" aria-hidden="true"></span>
+                          <span class="lent">{t('Pick an Orien below')}</span>
+                        {/if}
+                      </li>
+                    {/if}
                   {/each}
                 </ol>
-                <ul class="bench">
+                {#if touch}
+                  <!-- A tap can't show a disabled button's tip, so say it once here. -->
+                  {#if team.length >= 3}
+                    <p class="tell"><Info size={15}/>{t('Your team is full. Take an Orien out first.')}</p>
+                  {:else if borrowed >= MAX_BORROWED && pool.some(p => p.borrowed && !team.some(m => m.id === p.id))}
+                    <p class="tell"><Info size={15}/>{t('You can borrow up to 2 Oriens.')}</p>
+                  {/if}
+                {/if}
+                <ul class="pool">
                   {#each pool as p (p.borrowed + ':' + p.id)}
                     {@const inTeam = team.some(m => m.id === p.id)}
                     {@const reason = why(p)}
@@ -349,25 +487,36 @@
                       {#if inTeam}
                         <span class="state"><Check size={14}/>{t('In the team')}</span>
                       {:else}
-                        <button class="action" disabled={!!reason} onclick={() => add(p)} use:tip={reason}>{t('Add')}</button>
+                        <button class="action" disabled={!!reason} onclick={() => add(p)} use:tip={touch ? null : reason}>{t('Add')}</button>
                       {/if}
                     </li>
                   {/each}
                 </ul>
               </section>
               <div class="go">
-                {#each hungry as p (p.id)}
-                  <p class="why"><Info size={15}/>{format('{0} hasn’t eaten today, so this battle won’t earn Rays.', p.name)}</p>
-                {/each}
-                {#if !team.some(m => !m.borrowed)}<p class="why"><Info size={15}/>{t('Bring at least one Orien of your own.')}</p>{/if}
-                <button class="action primary start" disabled={!ready} onclick={() => start()}>
-                  <Swords size={17}/>{starting ? t('Starting…') : t('Start battle')}
-                </button>
+                {@render warnings()}
+                {@render startButton()}
               </div>
             {/if}
           </aside>
           {@render guide('after')}
         </div>
+        {#if touch && stage && chapter}
+          <!-- The chosen stage and Start, under the thumb; the stage opens its sheet. -->
+          <div class="dock">
+            {@render warnings()}
+            <div class="dock-row">
+              <button class="chosen" style:--c={CHAPTER_COLOURS[chapter.n - 1]} onclick={() => detail = true}
+                aria-label={format('Stage {0}', stage.n) + ' · ' + tr(stage.name)} aria-expanded={detail}>
+                <span class="hexagon" class:boss={stage.boss}>
+                  {#if stage.boss && bossLook(stage)}<Stray look={bossLook(stage)!} size={30}/>{:else}{stage.n}{/if}
+                </span>
+                <b class="chosen-name">{tr(stage.name)}{#if !stage.rewarded}<span class="prize"><Ray size={12}/>+{stage.rays}</span>{/if}</b>
+              </button>
+              {@render startButton()}
+            </div>
+          </div>
+        {/if}
       {/if}
     </div>
   {/if}
@@ -388,7 +537,7 @@
   .sheet { --gutter: clamp(18px, 2.4vw, 34px); position: relative; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr);
     overflow: hidden; }
   header { display: flex; align-items: flex-start; gap: 14px; padding: 18px var(--gutter) 16px; border-bottom: 1px solid var(--stroke); }
-  .mark { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 11px; color: #1f2a52;
+  .crest { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 11px; color: #1f2a52;
     background: linear-gradient(150deg, #e6eeff, #b9c9ff); }
   .title { flex: 1; min-width: 0; display: grid; gap: 4px; }
   h2 { font-size: 21px; line-height: 1.2; font-weight: 680; letter-spacing: -.028em; }
@@ -396,7 +545,7 @@
   .close { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--surface); }
   .empty { display: grid; place-content: center; justify-items: center; gap: 12px; padding: 40px; color: var(--dim); text-align: center; }
 
-  .day { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; padding: 12px var(--gutter); border-bottom: 1px solid var(--stroke); font-size: 13px; }
+  .today { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; padding: 12px var(--gutter); border-bottom: 1px solid var(--stroke); font-size: 13px; }
   .meter-row { display: flex; align-items: center; gap: 9px; }
   .caption { color: var(--dim); }
   .figure { display: inline-flex; align-items: center; gap: 5px; font-weight: 640; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -410,7 +559,7 @@
   .boost b { font-weight: 680; }
   .why { display: flex; align-items: flex-start; gap: 7px; color: color-mix(in srgb, #ffb35c 70%, var(--ink)); font-size: 13px; line-height: 1.4; }
   .why :global(svg) { margin-top: 1px; }
-  .day .why { flex-basis: 100%; }
+  .today .why { flex-basis: 100%; }
 
   .body { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(360px, 1fr); min-height: 0; }
   .map { --gutter-inner: var(--gutter); overflow-y: auto; padding: 0 var(--gutter) 18px; min-height: 0; }
@@ -470,6 +619,7 @@
   .line { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 14px 10px; }
   .foe { display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; min-width: 0; }
   .foe small, .slot small { font-size: 11.5px; color: var(--dim); }
+  .title-line { display: contents; }
   .foe b { font-size: 13.5px; font-weight: 640; line-height: 1.2; }
   .meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 8px; font-size: 12px; }
   .hp { display: inline-flex; align-items: center; gap: 3px; color: var(--dim); font-variant-numeric: tabular-nums; }
@@ -486,7 +636,7 @@
   .lent { font-size: 11.5px; color: var(--dim); line-height: 1.3; }
   .moves { display: flex; gap: 2px; margin-top: auto; padding-top: 2px; }
   .moves .icon { min-width: 28px; min-height: 28px; padding: 0; border-radius: 8px; }
-  .bench { list-style: none; margin: 12px 0 0; padding: 0; }
+  .pool { list-style: none; margin: 12px 0 0; padding: 0; }
   .pick { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px var(--gutter);
     margin-inline: calc(var(--gutter) * -1); border-top: 1px solid var(--stroke); }
   .who { display: grid; gap: 2px; min-width: 0; font-size: 12px; color: var(--dim); }
@@ -519,11 +669,138 @@
     .node { width: 28px; height: 28px; margin: -14px 0 0 -14px; font-size: 11.5px; }
     .node.boss { width: 48px; height: 48px; margin: -24px 0 0 -24px; }
     .node.boss :global(.stray-art) { width: 38px !important; height: 38px !important; }
-    .day { gap: 8px 18px; }
+    .today { gap: 8px 18px; }
     .title p { font-size: 13px; }
     h2 { font-size: 18px; }
   }
+  /* ---- On a phone: the whole screen, laid out for a thumb ---- */
+  /* One scroller under the phone's own top bar, with the chosen stage and Start docked under the thumb. The
+     stage's Strays and your team come up in a sheet over the map. Lines run edge to edge; words keep the gutter. */
+  .touch { position: fixed; inset: 0; z-index: 4; margin: 0; }
+  .touch .veil { background: color-mix(in srgb, var(--background) 84%, transparent); }
+  /* A battle takes the same screen, kept clear of the notch and the home bar here, once: inside, the safe areas are 0. */
+  .touch .sheet { --gutter: 18px; height: 100%; display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; }
+  .touch .sheet > * { flex-shrink: 0; }
+  .navbar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 2px; min-height: calc(var(--safe-top, 0px) + 52px);
+    padding: var(--safe-top, 0px) var(--gutter) 0 4px; border-bottom: 1px solid var(--stroke);
+    background: color-mix(in srgb, var(--background) 92%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.3); backdrop-filter: blur(20px) saturate(1.3); }
+  .navbar h2 { flex: 1; min-width: 0; padding: 9px 0; font-size: 17px; line-height: 1.25; font-weight: 640; letter-spacing: -.024em; }
+  .leave { flex: none; color: var(--ink); }
+  .intro { padding: 14px var(--gutter) 14px; color: var(--dim); font-size: 14px; line-height: 1.45; }
+  .touch .empty { flex: 1; min-height: 50vh; padding: 32px var(--gutter); }
+
+  .touch .today { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 0; margin: 0; padding: 0; border-top: 1px solid var(--stroke);
+    font-size: 13.5px; font-weight: inherit; color: inherit; }
+  .touch .meter-row { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 6px 10px; min-width: 0; padding: 12px var(--gutter) 14px; }
+  .touch .meter-row + .meter-row { border-inline-start: 1px solid var(--stroke); }
+  .touch .caption, .touch .figure { flex-basis: 100%; }
+  .touch .figure { font-size: 16px; }
+  .touch .meter { flex: 1; width: auto; min-width: 48px; }
+  .touch .reward { white-space: normal; }
+  .touch .boost, .touch .today .why { grid-column: 1 / -1; padding: 11px var(--gutter); border-top: 1px solid var(--stroke); }
+  .touch .boost { flex-wrap: wrap; white-space: normal; }
+  .touch .why { font-size: 13.5px; }
+
+  .touch .map { padding: 0 var(--gutter) 6px; }
+  .touch .chapter { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 14px var(--gutter) 4px; }
+  .touch .chapter-name { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px; }
+  .touch .chapter-name small { grid-area: 1 / 1; font-size: 12.5px; }
+  .touch .chapter-name span { grid-area: 1 / 2; text-align: end; font-size: 12.5px; }
+  .touch .chapter-name b { grid-column: 1 / -1; font-size: 17px; }
+  .touch .track { min-width: 0; }
+  .touch .track .node { width: 44px; height: 44px; margin: -22px 0 0 -22px; font-size: 15px; }
+  .touch .track .node.boss { width: 56px; height: 56px; margin: -28px 0 0 -28px; }
+  .touch .node.boss :global(.stray-art) { width: 46px !important; height: 46px !important; }
+  /* A tap leaves :hover on; only the chosen stage stands out. */
+  .touch .node:enabled:hover:not(.selected) { transform: none; }
+  .touch .node.selected { transform: scale(1.1); }
+  .touch .gain { font-size: 12px; }
+  .touch .node:not(.boss) .gain { bottom: -21px; }
+  .touch .key { gap: 10px 18px; padding-top: 12px; font-size: 13px; }
+  .touch .guide.after { padding: 16px var(--gutter) 22px; }
+  .touch .guide li { font-size: 13.5px; }
+
+  .scrim { position: fixed; inset: 0; z-index: 5; background: #0009; opacity: 0; visibility: hidden; cursor: default; touch-action: none;
+    transition: opacity .25s ease, visibility 0s .25s; }
+  .scrim.raised { opacity: 1; visibility: visible; transition: opacity .25s ease; }
+  .touch .stage { position: fixed; inset: auto 0 0; z-index: 6; max-height: calc(100% - var(--safe-top, 0px) - 60px); overflow: hidden auto; overscroll-behavior: contain;
+    border: 0; border-top: 1px solid var(--stroke); border-radius: 20px 20px 0 0; background: var(--panel); box-shadow: 0 -18px 50px #0006;
+    transform: translateY(105%); visibility: hidden; transition: transform .3s cubic-bezier(.2, .8, .2, 1), visibility 0s .3s; }
+  .touch .stage.raised { transform: none; visibility: visible; transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+  .touch .stage.pulled { transition: none; }
+  /* Its head holds the sheet: pulled down, the sheet goes. */
+  .touch .stage-head { position: sticky; top: 0; z-index: 1; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 6px; padding-top: 20px;
+    padding-inline-end: 6px; background: var(--panel); touch-action: none; }
+  .touch .stage-head::before { content: ''; position: absolute; top: 7px; left: 50%; width: 36px; height: 5px; border-radius: 3px;
+    transform: translateX(-50%); background: color-mix(in srgb, var(--ink) 22%, transparent); }
+  .touch .stage-head > :not(.dismiss) { grid-column: 1; }
+  .touch .stage-head p { align-items: flex-start; font-size: 13.5px; line-height: 1.4; }
+  .touch .stage-head p :global(svg) { flex: none; margin-top: 2px; }
+  .dismiss { grid-area: 1 / 2 / span 3; align-self: start; margin-top: -8px; border-radius: 50%; color: var(--ink); }
+  .touch h4 { font-size: 13px; margin-bottom: 8px; }
+
+  .touch .strays { padding-top: 14px; padding-bottom: 6px; }
+  .touch .line { display: block; }
+  .touch .foe { display: grid; grid-template-columns: 60px minmax(0, 1fr); grid-template-areas: 'art place' 'art name' 'art cards';
+    align-items: center; justify-items: start; gap: 3px 14px; text-align: start;
+    margin-inline: calc(var(--gutter) * -1); padding: 12px var(--gutter); border-top: 1px solid var(--stroke); }
+  .touch .foe > small { grid-area: place; font-size: 12px; }
+  .touch .foe > :global(.stray-art) { grid-area: art; justify-self: center; }
+  .touch .title-line { grid-area: name; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+  .touch .foe b { font-size: 15px; }
+  .touch .meta { gap: 3px 10px; font-size: 12.5px; }
+  .touch .cards { grid-area: cards; display: flex; flex-wrap: wrap; gap: 5px; width: auto; margin-top: 4px; }
+  .touch .cards li { padding: 4px 9px 4px 5px; font-size: 12.5px; }
+
+  .touch .team { padding-top: 16px; padding-bottom: 10px; }
+  .touch .slots { display: block; }
+  /* The moves sit beside the place and name; where the Orien comes from runs on under them. */
+  .seat { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; grid-template-areas: 'art place moves' 'art name moves' 'art lent lent';
+    align-items: center; gap: 1px 12px; min-height: 68px;
+    margin-inline: calc(var(--gutter) * -1); padding: 8px calc(var(--gutter) - 10px) 9px var(--gutter); border-top: 1px solid var(--stroke); }
+  .seat > :global(.creature), .seat > .hole { grid-area: art; justify-self: center; }
+  .seat small { grid-area: place; align-self: end; font-size: 12px; color: var(--dim); }
+  .seat b { grid-area: name; align-self: start; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 15px; font-weight: 640; }
+  .seat .lent { grid-area: lent; font-size: 12.5px; }
+  .seat:not(.filled) .lent { grid-row: 2 / span 2; align-self: start; }
+  .seat .hole { width: 46px; height: 46px; margin: 0; }
+  .seat .moves { grid-area: moves; margin: 0; padding: 0; gap: 0; }
+  .seat .moves .icon { min-width: 44px; min-height: 44px; border-radius: 12px; color: var(--ink); }
+  .seat .moves .icon:disabled { opacity: .28; }
+  .tell { display: flex; align-items: flex-start; gap: 7px; padding-top: 12px; color: var(--dim); font-size: 13.5px; line-height: 1.4; }
+  .tell :global(svg) { flex: none; margin-top: 1px; }
+  .touch .pool { margin-top: 16px; }
+  /* Add sits beside the name; who lent it and its cards run on to the edge under it. */
+  .touch .pick { grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: 'art name act' 'art info info' 'art kit kit';
+    gap: 2px 12px; padding-block: 10px 12px; }
+  .touch .pick > :global(.creature) { grid-area: art; align-self: start; margin-top: 2px; }
+  .touch .who { display: contents; font-size: 12.5px; }
+  .touch .who > b { grid-area: name; font-size: 15px; }
+  .touch .who > span:not(.kit) { grid-area: info; }
+  .touch .who > .kit { grid-area: kit; }
+  .touch .pick > .action, .touch .pick > .state { grid-area: act; }
+  .touch .kit span[style] { white-space: nowrap; }
+  .touch .pick .action { min-height: 44px; padding: 0 16px; border-radius: 12px; font-size: 14px; font-weight: 560; }
+  .touch .state { font-size: 13px; }
+  .touch .go { margin-top: 0; padding-top: 12px; padding-bottom: calc(12px + var(--safe-bottom, 0px)); border-top: 1px solid var(--stroke); background: var(--panel); }
+  /* Over the old app's .primary, which would add its own height and glow. */
+  .touch .start { width: 100%; height: auto; min-height: 50px; border-radius: 14px; font-size: 16px; box-shadow: none; }
+  .touch .start:enabled:hover { background: var(--ink); }
+
+  .dock { position: sticky; bottom: 0; z-index: 2; margin-top: auto; display: grid; gap: 8px; padding: 10px var(--gutter) calc(10px + var(--safe-bottom, 0px));
+    border-top: 1px solid var(--stroke); background: color-mix(in srgb, var(--background) 92%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(1.3); backdrop-filter: blur(20px) saturate(1.3); }
+  .dock-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .chosen { flex: 999 1 120px; min-width: 0; min-height: 50px; display: flex; align-items: center; gap: 10px; text-align: start; color: var(--ink); }
+  .hexagon { flex: none; width: 40px; height: 40px; display: grid; place-items: center; font-size: 15px; font-weight: 720; color: #15121e;
+    background: var(--c); clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); }
+  .hexagon.boss { clip-path: none; border-radius: 50%; background: color-mix(in srgb, var(--c) 20%, transparent); border: 2px solid color-mix(in srgb, var(--c) 60%, transparent); }
+  .chosen-name { flex: 1; min-width: 0; font-size: 15.5px; font-weight: 650; line-height: 1.3; letter-spacing: -.012em; }
+  .prize { display: inline-flex; align-items: center; gap: 2px; margin-inline-start: 8px; font-size: 12.5px; font-weight: 650; color: var(--dim);
+    white-space: nowrap; vertical-align: 1px; }
+  .dock .start { flex: 1 0 auto; width: auto; max-width: 100%; padding: 0 16px; font-size: 15.5px; }
   @media (prefers-reduced-motion: reduce) {
     .node, .node.open { animation: none; transition: none; }
+    .scrim, .touch .stage { transition: none; }
   }
 </style>

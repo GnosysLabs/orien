@@ -28,4 +28,7 @@
     transform: translateX(-50%); }
   .top { top: 56px; }
   .bottom { bottom: 18px; }
+  /* A 1.x phone's 2.0 page: under the notch, over the page's own top bar; over the home bar. */
+  :global(.v1-shop > .toast-place.top) { top: calc(12px + var(--safe-top, 0px)); }
+  :global(.v1-shop > .toast-place.bottom) { bottom: calc(18px + var(--safe-bottom, 0px)); }
 </style>

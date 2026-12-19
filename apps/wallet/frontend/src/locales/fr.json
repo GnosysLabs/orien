@@ -1302,6 +1302,7 @@
   "Your hand": "Ta main",
   "Deck {0} · Discard {1}": "Pioche {0} · Défausse {1}",
   "{0} cards queued · {1} energy left": "{0} cartes choisies · {1} énergie restante",
+  "1 card queued · {0} energy left": "1 carte choisie · {0} énergie restante",
   "Pick cards in the order they should play.": "Choisis les cartes dans l’ordre où elles doivent être jouées.",
   "Fighting…": "Combat en cours…",
   "Fight": "Combattre",

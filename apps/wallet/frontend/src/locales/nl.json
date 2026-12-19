@@ -1302,6 +1302,7 @@
   "Your hand": "Je hand",
   "Deck {0} · Discard {1}": "Stapel {0} · Aflegstapel {1}",
   "{0} cards queued · {1} energy left": "{0} kaarten gekozen · nog {1} energie",
+  "1 card queued · {0} energy left": "1 kaart gekozen · nog {0} energie",
   "Pick cards in the order they should play.": "Kies kaarten in de volgorde waarin ze gespeeld moeten worden.",
   "Fighting…": "Vechten…",
   "Fight": "Vechten",
