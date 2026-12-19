@@ -1,7 +1,7 @@
 import type { Look, Post } from '../services/community.ts';
 import { ogLink, ogPicture } from './og.ts';
 import { squareGif, tallGif } from './gif.ts';
-import type { PetMessage, PetState } from '../services/pets.ts';
+import type { HomePet, PetMessage, PetState } from '../services/pets.ts';
 import { outfitNow, sampleEffects, sampleOrien, stickerPack } from './wardrobe.ts';
 import { EMOJI, type Sticker, type StickerMood } from '../features/pets/stickers.ts';
 import { sampleWorld } from './world.ts';
@@ -139,14 +139,27 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   // ?petpay=1 pays in Rays like everyone else, from 24 sample Rays.
   const petMode = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('pet') ?? '';
   const petPays = typeof location !== 'undefined' && new URLSearchParams(location.search).has('petpay');
+  // ?house=0|1|2 Oriens at home beside the one in Messages (2: a full house of 3).
+  const homeCount = typeof location === 'undefined' ? 2 : Math.min(2, Math.max(0, Number(new URLSearchParams(location.search).get('house') ?? 2) || 0));
   const pet: PetState = { free: !petPays,
-    prices: { packs: [{ meals: 1, rays: 1 }, { meals: 7, rays: 7 }, { meals: 30, rays: 30 }], rays: { adopt: 10, meal: 1 } },
-    rays: { balance: 24, on_hold: 0, reason: null }, pet: null };
+    prices: { packs: [{ meals: 1, rays: 1 }, { meals: 7, rays: 7 }, { meals: 30, rays: 30 }], rays: { adopt: 10, meal: 1, egg: null, eggs: [10, 50, 100] } },
+    rays: { balance: petPays ? 124 : 24, on_hold: 0, reason: null }, pet: null, home: [], house: { size: 3, used: 0 } };
+  let nextHome = 100;
+  const homeSample: HomePet[] = [
+    { id: ++nextHome, name: 'Pip', seed: 4242, stage: 'Regular', mood: 'fed', fed_today: true, can_feed: false, fed_days: 34 },
+    { id: ++nextHome, name: 'Mossy', seed: 9001, stage: 'Visitor', mood: 'hungry', fed_today: false, can_feed: true, fed_days: 3 },
+  ];
+  // The Market's house numbers: spots used, and the next egg's price.
+  function housed() {
+    const used = (pet.pet ? 1 : 0) + (pet.home?.length ?? 0);
+    pet.house = { size: 3, used };
+    pet.prices.rays!.egg = pet.pet && used < 3 ? pet.prices.rays!.eggs![used]! : null;
+  }
   let petLog: PetMessage[] = [];
   const said = (mine: boolean, body: string, minutes = 0, kind: 'text' | 'note' = 'text'): PetMessage =>
     ({ id: ++next, mine, body, kind, at: now - minutes * 60 });
-  function hatch(name: string | null) {
-    pet.pet = { name, account: name ? 41 : null, seed: 31337, stage: 'Local', mood: 'fed', traits: ['dry-humoured', 'curious'],
+  function hatch(name: string | null, seed = 31337) {
+    pet.pet = { name, account: name ? 41 : null, seed, stage: 'Local', mood: 'fed', traits: ['dry-humoured', 'curious'],
       likes: ['space', 'old films'], next: { stage: 'Regular', days: 21 }, fed_days: 9, meals: 12, fed_today: true, can_feed: false,
       full: false, chat: !!name, dozing: false, hatched: now - 9 * 86400, last: null, unread: false, said: 6, limit: 200,
       facts: [{ id: 1, fact: 'Their name is Rowan.' }, { id: 2, fact: 'Mines on a Mac mini at home.' },
@@ -172,10 +185,15 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     pet.pet!.last = petLog.at(-1)!;
     pet.pet!.unread = petMode === 'hungry';
   }
-  if (pet.pet) pet.pet.outfit = outfitNow();
+  if (pet.pet) { pet.pet.outfit = outfitNow(); pet.home = homeSample.slice(0, homeCount); }
+  housed();
   // The adventure's battles, run by a small stand-in for the Market's engine.
   const battles = sampleAdventure(me, { seed: sampleOrien.seed, stage: sampleOrien.stage, name: pet.pet?.name ?? sampleOrien.name, outfit: outfitNow });
   inbox.pet = pet.pet && { name: pet.pet.name, seed: pet.pet.seed, stage: pet.pet.stage, mood: pet.pet.mood, last: pet.pet.last, unread: pet.pet.unread, outfit: pet.pet.outfit };
+  /** The one in Messages, as it lives at home. */
+  function away(p: NonNullable<PetState['pet']>): HomePet {
+    return { id: ++nextHome, name: p.name, seed: p.seed, stage: p.stage, mood: p.mood, fed_today: p.fed_today, can_feed: p.can_feed, fed_days: p.fed_days };
+  }
   function petAnswer(body: string) {
     const replies = ['Fair enough. Tell me more.', 'Ha, I like that. What happened next?', 'Noted. I’m keeping that one.',
       'You always say that, and I always believe you.'];
@@ -300,7 +318,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   let nextHelp = 0;
   const sites = new Map<number, import('../features/orienverse/world.ts').Projects['items']>();
   function village(district = 0) {
-    const data = sampleWorld(pet.pet, district, [me, ...people]);
+    const data = sampleWorld(pet.pet, district, [me, ...people], pet.home);
     const board = data.village!.projects;
     board.items = sites.get(district) ?? board.items;
     board.retryAfter = Math.max(0, Math.ceil((nextHelp - Date.now()) / 1000));
@@ -429,10 +447,25 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       case 'petorder':
         // Rays only, as the Market; the free accounts pay nothing.
         if (!pet.free && !a.rays) throw 'invalid';
+        if (a.item === 'adopt' && pet.pet) {
+          if (!pet.pet.name) throw 'Name your Orien first.';
+          if (pet.prices.rays!.egg == null) throw 'Your house is full.';
+        }
         if (a.rays) {
-          const cost = a.item === 'adopt' ? pet.prices.rays!.adopt : pet.prices.packs.find(p => p.meals === a.meals)!.rays!;
+          const cost = a.item === 'adopt' ? pet.prices.rays!.egg ?? pet.prices.rays!.adopt : pet.prices.packs.find(p => p.meals === a.meals)!.rays!;
           if (pet.rays!.balance < cost) throw 'short';
           pet.rays!.balance -= cost;
+        }
+        if (a.item === 'adopt' && pet.pet) {
+          // The one in Messages moves home; the new egg takes its place.
+          pet.home = [...pet.home ?? [], away(pet.pet)];
+          const meals = pet.pet.meals;
+          hatch(null, 5150 + nextHome);
+          Object.assign(pet.pet!, { fed_days: 1, stage: 'Visitor', next: { stage: 'Local', days: 6 }, facts: [], meals, chat: false });
+          petLog = [];
+          housed();
+          petSummary();
+          return { order: null, state: pet };
         }
         if (a.item === 'adopt') { hatch(null); pet.pet!.fed_days = 1; pet.pet!.stage = 'Visitor'; pet.pet!.next = { stage: 'Local', days: 6 }; pet.pet!.facts = []; pet.pet!.meals = 2; }
         else pet.pet!.meals += a.meals;
@@ -447,11 +480,31 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
         return { messages: [hello], state: pet };
       }
       case 'petfeed': {
+        const meal = () => { if (pet.pet!.meals < 1) throw 'The pantry is empty. Buy food first.'; pet.pet!.meals -= 1; };
+        for (const h of pet.home ?? []) if ((a.all || a.id === h.id) && h.can_feed) {
+          meal();
+          Object.assign(h, { fed_today: true, can_feed: false, mood: 'fed', fed_days: h.fed_days + 1 });
+        }
+        if (a.id !== undefined || (a.all && !pet.pet!.can_feed)) { petSummary(); return { messages: [], state: pet }; }
+        pet.pet!.meals += 1;
         Object.assign(pet.pet!, { meals: pet.pet!.meals - 1, fed_today: true, can_feed: false, chat: true, mood: 'fed', fed_days: pet.pet!.fed_days + 1 });
         const thanks = said(false, 'Food. Excellent. Thanks. So what’s the plan today?');
         petLog.push(thanks);
         petSummary();
         return { messages: [thanks], state: pet };
+      }
+      case 'petactive': {
+        const coming = pet.home?.find(h => h.id === a.id);
+        if (!coming || !pet.pet) throw 'not-found';
+        if (!pet.pet.name) throw 'Name your Orien first.';
+        pet.home = [...pet.home!.filter(h => h !== coming), away(pet.pet)];
+        const meals = pet.pet.meals;
+        hatch(coming.name, coming.seed);
+        Object.assign(pet.pet!, { stage: coming.stage, mood: coming.mood, fed_today: coming.fed_today, can_feed: coming.can_feed,
+          chat: coming.fed_today, fed_days: coming.fed_days, meals, facts: [], outfit: outfitNow() });
+        petLog = [said(false, 'Back in Messages. The house is nice, but I missed this window.')];
+        petSummary();
+        return { state: pet };
       }
       case 'petsay': {
         const mine = said(true, a.body), reply = petAnswer(a.body);

@@ -7,7 +7,10 @@ export type Resident = Pick<PetFace, 'seed' | 'stage' | 'outfit'> & {
   decor?: 'garden' | 'music' | 'library' | 'stars' | 'kitchen' | 'studio';
   friends?: { plot: number; kind: 'best' | 'friends' | 'rivals' }[];
   owner?: Pick<Face, 'name' | 'picture' | 'look'>;
+  /** The other Oriens living in this house (at most 2). */
+  housemates?: Housemate[];
 };
+export type Housemate = Pick<PetFace, 'seed' | 'stage'> & { name: string | null };
 export const sites = {
   fountain: { x: 73, y: 198 },
   playground: { x: 1261, y: 471 },

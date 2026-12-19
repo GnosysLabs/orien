@@ -142,6 +142,21 @@ export function scene(
         dirty = true;
       }),
     );
+  // Up to two housemates per house: the other Oriens of its owner. They
+  // stay by the door by day and go in at night or when it rains.
+  const mates = new Map<number, Coat[]>();
+  for (const resident of world.residents) {
+    const list = (resident.housemates ?? []).slice(0, 2);
+    if (list.length)
+      mates.set(
+        resident.plot,
+        list.map((m) =>
+          prepare({ plot: resident.plot, name: m.name, seed: m.seed, stage: m.stage }, () => {
+            dirty = true;
+          }),
+        ),
+      );
+  }
   const nature = environment(pen, map, inside);
   const sprite = spritePainter(g, coats, pen);
   const greet = greetings(g, pen, coats);
@@ -342,6 +357,26 @@ export function scene(
         }
       }
     }
+    if (dusk < 0.5 && !['rain', 'storm', 'snow'].includes(period.weather))
+      for (const p of people) {
+        const list = mates.get(p.resident.plot);
+        if (!list || !inside(p.home.x, p.home.y, 60)) continue;
+        list.forEach((c, i) => {
+          const frame = ((time * 0.8 + p.resident.plot * 3 + i * 2.5) % 6 < 0.15 && c.blink) || c.frame;
+          if (!frame) return;
+          const side = i ? 1 : -1,
+            x = p.home.x + side * 33,
+            ground = p.home.y + 3,
+            y = ground - rnd(abs(sin(time * 1.1 + i * 2 + p.resident.plot)) * 1.4);
+          disk(x, ground, c.stage === 'Visitor' ? 5 : 7, 2, '#42283e63');
+          g.save();
+          g.translate(pixel(x), pixel(y));
+          // Turned toward the door, a little smaller than the one out walking.
+          g.scale(-side * 0.82, 0.82);
+          g.drawImage(pen.scale >= 3.5 ? frame.close : frame.small, -pixel(20), -pixel(35), pixel(40), pixel(40));
+          g.restore();
+        });
+      }
     people
       .slice()
       .sort((a, b) => a.depth - b.depth || a.resident.plot - b.resident.plot)

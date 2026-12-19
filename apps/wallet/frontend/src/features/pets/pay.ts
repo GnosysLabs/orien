@@ -7,7 +7,9 @@ import type { PetState } from '../../services/pets.ts';
  *  price (one from before an Orien took Rays only), so nothing can be paid. */
 export function raysCost(state: PetState, item: 'adopt' | 'food', meals: number): number | undefined {
   if (!state.prices.rays) return;
-  return item === 'adopt' ? state.prices.rays.adopt : state.prices.packs.find(p => p.meals === meals)?.rays;
+  // Another egg, once they have an Orien, costs the next egg's price.
+  if (item === 'adopt') return state.pet ? state.prices.rays.egg ?? undefined : state.prices.rays.adopt;
+  return state.prices.packs.find(p => p.meals === meals)?.rays;
 }
 
 /** Ready Rays still missing to pay `cost`; 0 when there are enough. */

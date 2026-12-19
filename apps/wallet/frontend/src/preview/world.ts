@@ -1,4 +1,4 @@
-import type { Pet } from '../services/pets.ts';
+import type { HomePet, Pet } from '../services/pets.ts';
 import {
   sites,
   localPeriod,
@@ -60,7 +60,7 @@ const styles = [
 ];
 
 // Offline preview only. Nova follows the preview owner's wardrobe in Messages.
-export function sampleWorld(pet: Pet | null, district = 0, people: NonNullable<Resident['owner']>[] = []): World {
+export function sampleWorld(pet: Pet | null, district = 0, people: NonNullable<Resident['owner']>[] = [], home: HomePet[] = []): World {
   const residents: Resident[] = [];
   const mine = pet ? 1 : null;
   for (let i = 0; i < (district ? 13 : size); ++i) {
@@ -70,12 +70,17 @@ export function sampleWorld(pet: Pet | null, district = 0, people: NonNullable<R
       ? { name: person.name, picture: person.picture, look: person.look }
       : { name: 'neighbor_' + plot };
     if (plot === 1) {
-      if (pet) residents.push({ plot, name: pet.name, owner, seed: pet.seed, stage: pet.stage, outfit: outfitNow() });
+      if (pet) residents.push({ plot, name: pet.name, owner, seed: pet.seed, stage: pet.stage, outfit: outfitNow(),
+        housemates: home.map(h => ({ name: h.name, seed: h.seed, stage: h.stage })) });
       continue;
     }
     const outfit: Outfit = {};
     for (const item of styles[i]!.split(' ')) outfit[PIECES[item]!.slot] = item;
-    residents.push({ plot, seed: plot, name: names[plot - 1]!, owner, stage: i % 7 ? 'Regular' : 'Legend', outfit });
+    // A few neighbours have more than one Orien at home.
+    const housemates = i % 4 === 2 ? [{ name: names[(plot + 20) % names.length]!, seed: plot * 97, stage: 'Local' as const }]
+      : i % 9 === 4 ? [{ name: names[(plot + 9) % names.length]!, seed: plot * 61, stage: 'Visitor' as const },
+        { name: names[(plot + 30) % names.length]!, seed: plot * 13, stage: 'Regular' as const }] : undefined;
+    residents.push({ plot, seed: plot, name: names[plot - 1]!, owner, stage: i % 7 ? 'Regular' : 'Legend', outfit, ...housemates && { housemates } });
   }
   const time = Date.now(),
     turn = Math.floor(time / 90000);

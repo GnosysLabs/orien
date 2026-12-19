@@ -11,6 +11,8 @@
   import type { Project } from './world.ts';
   import Camera from '@lucide/svelte/icons/camera';
   import Postcard from './Postcard.svelte';
+  import HousePanel from './House.svelte';
+  import type { Act } from '../../services/messages.ts';
   import type { Snapshot } from './postcard.ts';
   import type { CommunityClient } from '../../services/community.ts';
   import Moon from '@lucide/svelte/icons/moon';
@@ -60,6 +62,9 @@
     else if (!world.mine) quest = 'adopt';
     else { quest = undefined; reading = false; adventuring = true; }
   }
+  // Your house: the desktop's overlay of the Oriens living with you.
+  let housing = $state(false);
+  const act: Act | undefined = $derived(chat && !touch ? (action => chat!.action(viewer ?? null, action)) as Act : undefined);
   let helpDue = $state(0);
   // Anchor the server's remaining seconds when they arrive, even if the
   // Gazette is closed. A phone's clock and time zone never set eligibility.
@@ -161,6 +166,7 @@
   export function keyboard(event: KeyboardEvent) {
     if (adventuring || reading || shot || event.ctrlKey || event.metaKey || event.altKey) return;
     if (quest && event.key === 'Escape') { quest = undefined; event.preventDefault(); return; }
+    if (housing) { if (event.key === 'Escape') { housing = false; event.preventDefault(); } return; }
     switch (event.key) {
       case 'Escape': if (selected) current?.select(null); else exit(); break;
       case '+': case '=': current?.zoom(1.25); break;
@@ -285,6 +291,9 @@
                   <House size={15}/>{selected.inside ? t('Peek inside') : t('See home')}
                 </button>
               {/if}
+              {#if act && pet.plot === world.mine}
+                <button class="jump" onclick={() => housing = true}><House size={15}/>{t('Your house')}</button>
+              {/if}
               <button class="icon" aria-label={t('Close')} onclick={() => current?.select(null)}><Close size={16}/></button>
             {/if}
           </div>
@@ -304,6 +313,11 @@
           <button class="shutter" title={t('Take a snapshot')} aria-label={t('Take a snapshot')} onclick={capture}>
             <Camera size={19} strokeWidth={2.25}/><span>{t('Take a snapshot')}</span>
           </button>
+          {#if world.mine && act}
+            <button class="housebtn" onclick={() => housing = !housing} aria-pressed={housing} aria-label={t('Your house')}>
+              <House size={18}/><span>{t('Your house')}</span>
+            </button>
+          {/if}
           {#if world.mine}
             <button class="finder" onclick={findMine} disabled={busy} aria-label={t('Find My Orien')}>
               <Locate size={18} strokeWidth={2.25}/><span>{t('Find My Orien')}</span>
@@ -338,6 +352,9 @@
         {/if}
         <button class="icon" aria-label={t('Close')} title={t('Close')} onclick={() => quest = undefined}><Close size={16}/></button>
       </div>
+    {/if}
+    {#if housing && act && world?.mine}
+      <HousePanel {act} close={() => housing = false} chat={() => { housing = false; adopt(); }} changed={() => void refresh()}/>
     {/if}
     {#if captureFailed}
       <div role="alert" class="hud status">{t('Couldn’t create the postcard. Try again.')}
@@ -410,6 +427,14 @@
   .finder:enabled:hover { background: #fff1aa; }
   .finder:enabled:active { background: #ffd459; }
   .shutter { color: #322047; background: #d9c5ff; }
+  .housebtn {
+    display: flex; align-items: center; gap: 8px; padding: 0 15px; min-height: 44px; border-radius: 14px; white-space: nowrap;
+    background: var(--panel); color: var(--ink); border: 1px solid var(--stroke); font-size: 13px; font-weight: 650;
+    box-shadow: 0 3px 12px #20112340;
+  }
+  .housebtn:hover, .housebtn[aria-pressed='true'] { background: var(--surface); }
+  .housebtn:focus-visible { outline: 3px solid #402e40; outline-offset: 2px; }
+  @container (max-width: 760px) { .housebtn span { display: none; } }
   .shutter:hover { background: #e9dbff; }
   .shutter:active { background: #c5a6ff; }
   @container (max-width: 620px) {
