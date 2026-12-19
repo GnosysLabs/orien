@@ -1487,5 +1487,7 @@
   "From round 10, Dawn wears everyone down a little more each round, so every battle ends.": "Ab Runde 10 zehrt das Morgengrauen jede Runde etwas mehr an allen. So endet jeder Kampf.",
   "Oriens never get hurt. Knocked out, they fall asleep until the battle is over.": "Oriens werden nie verletzt. Gehen sie K.o., schlafen sie ein, bis der Kampf vorbei ist.",
   "Static Meadow": "Knisterwiese",
-  "Rear": "Hinten"
+  "Rear": "Hinten",
+  "Couldn’t read this wallet’s Touch ID key from Keychain. Try again and allow access if your Mac asks.": "Der Touch-ID-Schlüssel dieser Wallet konnte nicht aus dem Schlüsselbund gelesen werden. Versuche es erneut und erlaube den Zugriff, wenn dein Mac fragt.",
+  "This wallet’s Touch ID key from Wallet 1.x no longer opens it.": "Der Touch-ID-Schlüssel dieser Wallet aus Wallet 1.x öffnet sie nicht mehr."
 }

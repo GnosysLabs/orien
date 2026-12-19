@@ -1487,5 +1487,7 @@
   "From round 10, Dawn wears everyone down a little more each round, so every battle ends.": "Từ hiệp 10, Bình minh bào mòn mọi người nhiều hơn một chút sau mỗi hiệp, nên trận nào cũng sẽ kết thúc.",
   "Oriens never get hurt. Knocked out, they fall asleep until the battle is over.": "Orien không bao giờ bị thương. Khi bị hạ gục, chúng chỉ ngủ thiếp đến khi trận đấu kết thúc.",
   "Static Meadow": "Đồng Cỏ Rè Rè",
-  "Rear": "Hàng sau"
+  "Rear": "Hàng sau",
+  "Couldn’t read this wallet’s Touch ID key from Keychain. Try again and allow access if your Mac asks.": "Không đọc được khóa Touch ID của ví này từ Chuỗi khóa. Hãy thử lại và cho phép truy cập nếu máy Mac hỏi.",
+  "This wallet’s Touch ID key from Wallet 1.x no longer opens it.": "Khóa Touch ID của ví này từ Wallet 1.x không còn mở được ví."
 }

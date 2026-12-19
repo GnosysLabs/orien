@@ -138,6 +138,9 @@ export const labels = [
   'Add', 'Update', 'Permissions', 'Servers', 'Read a folder you choose', 'Search apps',
   'Remember wallet password',
   'Use Touch ID',
+  // payments/mac.rs: a wallet Wallet 1.x locked with Touch ID on a Mac.
+  'Couldn’t read this wallet’s Touch ID key from Keychain. Try again and allow access if your Mac asks.',
+  'This wallet’s Touch ID key from Wallet 1.x no longer opens it.',
   'Save the password for “{0}” in Keychain to approve payments, sign-ins and other signatures.',
   'Save as .txt', 'This file is unencrypted. Anyone with it can spend your funds.',
   'That file already exists. Choose a new name.', 'Couldn’t save the file. Try again.',

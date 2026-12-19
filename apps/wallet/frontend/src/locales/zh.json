@@ -1487,5 +1487,7 @@
   "From round 10, Dawn wears everyone down a little more each round, so every battle ends.": "从第 10 回合起，黎明会让场上全员每回合损失更多生命值，因此每场战斗都会结束。",
   "Oriens never get hurt. Knocked out, they fall asleep until the battle is over.": "Orien 从不会受伤。被击倒后，它们只是睡着了，直到战斗结束。",
   "Static Meadow": "静电草地",
-  "Rear": "后排"
+  "Rear": "后排",
+  "Couldn’t read this wallet’s Touch ID key from Keychain. Try again and allow access if your Mac asks.": "无法从钥匙串读取此钱包的触控 ID 密钥。请重试，如果 Mac 询问，请允许访问。",
+  "This wallet’s Touch ID key from Wallet 1.x no longer opens it.": "此钱包来自 Wallet 1.x 的触控 ID 密钥已无法打开它。"
 }
