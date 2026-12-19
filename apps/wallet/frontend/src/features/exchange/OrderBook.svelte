@@ -75,7 +75,7 @@
   .asks, .bids { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .asks > :first-child { margin-top: auto; }
   .asks > *, .bids > * { flex: none; }
-  .row { position: relative; align-items: center; width: 100%; min-height: 29px; align-content: center; text-align: left; color: var(--quiet); border-bottom: 1px solid var(--divider); }
+  .row { position: relative; isolation: isolate; align-items: center; width: 100%; min-height: 29px; align-content: center; text-align: left; color: var(--quiet); border-bottom: 1px solid var(--divider); }
   .row > span { position: relative; z-index: 1; white-space: nowrap; }
   .row:enabled:hover { background: var(--surface); }
   .row:disabled { cursor: default; opacity: 1; }
