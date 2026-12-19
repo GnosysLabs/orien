@@ -2355,6 +2355,7 @@
   .gp-panel .pill.bad { color: var(--bad); }
   .avatar.gp-icon { background: var(--surface-hover); color: var(--ink); border: 1px solid var(--line); }
   .avatar.gp-icon svg { width: 56%; height: 56%; }
+  .avatar.gp-crew { --crew-emblem: 100%; background: none; border: 0; border-radius: 0; overflow: visible; }
   .ch-day.gp-note { max-width: 80%; text-align: center; margin: 6px auto; }
   .rm-body.gone { color: var(--faint); font-style: italic; }
   #chat.grp .ch-log { gap: 0; }
@@ -24544,11 +24545,18 @@
     for (const [re, key] of GRP_NOTES) { const m = re.exec(body || ""); if (m) return m.slice(1).reduce((s, v, i) => s.replace(`{${i}}`, v), say(key)); }
     return body || "";
   }
+  // A crew's chat shows the crew's hexagon emblem, as on desktop; other
+  // groups the plain group icon.
+  function grpIcon(g) {
+    let crew = "";
+    try { crew = g && g.crew && window.OrienV1?.crewIconHtml ? OrienV1.crewIconHtml(g.crew, "avatar gp-crew") : ""; } catch {}
+    return crew || `<span class="avatar rm-icon gp-icon">${GROUP_ICON}</span>`;
+  }
   function grpRow(g) {
     const m = g.last, who = m && m.author ? (m.mine ? "You" : m.author.name || "Someone") : "";
     const line = !m ? `<span>${esc(`${g.count} members`)}</span>` : who ? `<span>${esc(who)}</span>: <span>${esc(grpLast(m))}</span>` : `<span data-no-i18n>${esc(grpNote(m.body))}</span>`;
     return `<button class="ib-row${g.unread && ($("chat").hidden || chat.grp !== g.id) ? " unread" : ""}${chat.grp === g.id ? " on" : ""}" data-group="${g.id}">
-      <span class="avatar rm-icon gp-icon">${GROUP_ICON}</span>
+      ${grpIcon(g)}
       <div class="mw0"><div class="nm"><b data-no-i18n>${esc(g.name)}</b><span class="when">${esc(ago(g.updated))}</span></div>
         <div class="last">${line}</div></div>
       <span class="udot"></span>
@@ -24569,7 +24577,7 @@
   function grpMsgs() { return grp.older.concat((grp.data && grp.data.messages) || []); }
   function grpHead() {
     const g = (grp.data && grp.data.group) || grp.list.find((x) => x.id === chat.grp) || { name: "", count: 0 };
-    $("ch-who").innerHTML = `<span class="avatar rm-icon gp-icon">${GROUP_ICON}</span><div class="mw0"><b data-no-i18n>${esc(g.name)}</b><small>${esc(`${g.count} members`)}</small></div>`;
+    $("ch-who").innerHTML = `${grpIcon(g)}<div class="mw0"><b data-no-i18n>${esc(g.name)}</b><small>${esc(`${g.count} members`)}</small></div>`;
     $("ch-text").placeholder = `Write to ${g.name}`;
   }
   async function openGroup(id, from) {

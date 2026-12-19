@@ -36,6 +36,7 @@ import Hosted from './Hosted.svelte';
 import Orien from '../features/pets/Orien.svelte';
 import PetAvatar from '../features/pets/PetAvatar.svelte';
 import Emblem from '../features/looks/Emblem.svelte';
+import CrewEmblem from '../features/crew/Emblem.svelte';
 import Effect from '../features/looks/Effect.svelte';
 import Rain from '../features/looks/Rain.svelte';
 import {
@@ -331,6 +332,15 @@ export function emblemHtml(look: Look | null | undefined, size = 15) {
   const item = emblemOf(look);
   return item ? `<span class="v1-emblem" data-v1-emblem="${item.id}" data-size="${size}"></span>` : '';
 }
+/** A crew's chat icon: the crew's hexagon emblem, as desktop draws it, in
+ *  place of the plain group icon. `cls` are the avatar's classes; the emblem
+ *  fills the avatar box. Empty when the group isn't a crew's. */
+export function crewIconHtml(crew: { emblem?: unknown; colour?: unknown; animated?: unknown } | null | undefined, cls = 'avatar') {
+  if (!crew || typeof crew.emblem !== 'string' || !crew.emblem) return '';
+  const data = JSON.stringify({ emblem: crew.emblem, colour: typeof crew.colour === 'string' ? crew.colour : null, animated: crew.animated === true });
+  const attr = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return `<span class="${attr(cls)} v1-crew-icon" data-v1-crew="${attr(data)}" aria-hidden="true"></span>`;
+}
 export function effectHtml(look: Look | null | undefined) {
   const item = effectOf(look);
   return item ? `<span class="v1-effect" data-v1-effect="${item.id}"></span>` : '';
@@ -376,6 +386,15 @@ export function hydrate(root: ParentNode = document) {
     if (!item) continue;
     el.dataset.v1Mounted = '1';
     place(el, Emblem, { item, size: Number(el.dataset.size) || 15 });
+  }
+  // A crew icon can be the added node itself (a chat's header sets it first in its row).
+  const crews = [...root.querySelectorAll<HTMLElement>('[data-v1-crew]:not([data-v1-mounted])')];
+  if (root instanceof HTMLElement && root.matches('[data-v1-crew]:not([data-v1-mounted])')) crews.unshift(root);
+  for (const el of crews) {
+    el.dataset.v1Mounted = '1';
+    let crew;
+    try { crew = JSON.parse(el.dataset.v1Crew || ''); } catch { /* Not one to draw. */ }
+    if (crew?.emblem) place(el, CrewEmblem, { emblem: crew.emblem, colour: crew.colour, animated: !!crew.animated, size: 40 });
   }
   for (const el of root.querySelectorAll<HTMLElement>('[data-v1-effect]:not([data-v1-mounted])')) {
     const item = byId.get(el.dataset.v1Effect || '');
