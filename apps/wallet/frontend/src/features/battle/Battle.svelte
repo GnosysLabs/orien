@@ -49,10 +49,12 @@
   // order, and Fight; the Market plays the round and answers what happened,
   // which plays out here event by event before the new state shows. When
   // it ends, what it paid and where to go next.
-  let { response, act, cards, traits, sky, chapterName, map, again, next, starting = false }: {
+  let { response, act, cards, traits, sky, chapterName, map, again, next, starting = false, touch = false }: {
     response: BattleResponse; act: <A extends Action>(action: A) => Promise<Result<A['kind']>>;
     cards: Card[]; traits: Trait[]; sky: Sky; chapterName: string;
     map: () => void; again: () => void; next: (at: { chapter: number; stage: number }) => void; starting?: boolean;
+    /** On a phone: laid out for a thumb. */
+    touch?: boolean;
   } = $props();
   const { t, tr, format, join } = display();
 

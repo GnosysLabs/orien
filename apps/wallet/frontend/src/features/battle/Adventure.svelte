@@ -41,8 +41,10 @@
   // three chapters' paths, the chosen stage's Strays, your team of three and
   // today's battle Rays. A battle opens on top of it, and an unfinished one
   // is picked up again as it opens.
-  let { act, close, picture }: {
+  let { act, close, picture, touch = false }: {
     act: <A extends Action>(action: A) => Promise<Result<A['kind']>>; close: () => void; picture?: Messenger['picture'];
+    /** On a phone: full screen, laid out for a thumb. */
+    touch?: boolean;
   } = $props();
   const { t, tr, format } = display();
   let data = $state.raw<Adventure>();
@@ -177,7 +179,7 @@
   {#if fight && data}
     <Battle response={fight} {act} cards={data.cards} traits={data.traits} sky={data.sky}
       chapterName={data.chapters.find(c => c.n === fight!.chapter)?.name ?? ''}
-      {map} again={() => start({ chapter: fight!.chapter, stage: fight!.stage })} next={at => start(at)} {starting}/>
+      {map} again={() => start({ chapter: fight!.chapter, stage: fight!.stage })} next={at => start(at)} {starting} {touch}/>
   {:else}
     <div class="sheet">
       <header>

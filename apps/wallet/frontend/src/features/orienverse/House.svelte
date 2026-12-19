@@ -16,8 +16,10 @@
   import PetPay from '../pets/PetPay.svelte';
   import { level, type Mood, type Stage } from '../pets/orien.ts';
 
-  let { act, close, chat, changed }: {
+  let { act, close, chat, changed, touch = false }: {
     act: Act;
+    /** On a phone: laid out for a thumb, over the whole village. */
+    touch?: boolean;
     close: () => void;
     /** Opens the chat with the Orien in Messages (to hatch a new egg, too). */
     chat: () => void;

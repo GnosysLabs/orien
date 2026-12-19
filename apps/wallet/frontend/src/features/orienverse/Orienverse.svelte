@@ -41,8 +41,10 @@
   import { districtOf, readWorld, type Period, type World } from './world.ts';
   import { activities, scene, type Selection } from './scene.ts';
 
-  let { read, picture, viewer, legacy, chat, community, menu, banner, signIn, adopt, exit }: {
+  let { read, picture, viewer, legacy, act: phoneAct, chat, community, menu, banner, signIn, adopt, exit }: {
     legacy?: PhoneVillage; chat?: Messenger; community?: CommunityClient;
+    /** On phones: your house and the adventure's requests, through the phone's Market session. */
+    act?: Act;
     picture?: Messenger['picture'];
     read: NonNullable<Messenger['world']>; viewer?: number; menu: Snippet;
     banner?: Snippet<[boolean?, boolean?]>; signIn: () => void; adopt: () => void; exit: () => void;
@@ -57,14 +59,14 @@
   let adventuring = $state(false);
   let quest = $state<'login' | 'adopt'>();
   function adventure() {
-    if (!chat || legacy || !world) return;
+    if (!act || !world) return;
     if (viewer == null || error === 'login') quest = 'login';
     else if (!world.mine) quest = 'adopt';
     else { quest = undefined; reading = false; adventuring = true; }
   }
-  // Your house: the desktop's overlay of the Oriens living with you.
+  // Your house: the Oriens living with you, over the village.
   let housing = $state(false);
-  const act: Act | undefined = $derived(chat && !touch ? (action => chat!.action(viewer ?? null, action)) as Act : undefined);
+  const act: Act | undefined = $derived(chat ? (action => chat!.action(viewer ?? null, action)) as Act : phoneAct);
   let helpDue = $state(0);
   // Anchor the server's remaining seconds when they arrive, even if the
   // Gazette is closed. A phone's clock and time zone never set eligibility.
@@ -132,7 +134,7 @@
       if (!same || !current || JSON.stringify(data.residents) !== JSON.stringify(world?.residents)) {
         const previous = same ? current?.position() : undefined;
         clear();
-        current = scene(canvas, data, s => selected = s, p => period = p, touch, chat && !legacy ? key => { if (key === 'lighthouse') adventure(); } : undefined);
+        current = scene(canvas, data, s => selected = s, p => period = p, touch, act ? key => { if (key === 'lighthouse') adventure(); } : undefined);
         current.pause(paused);
         if (previous) current.restore(previous);
       }
@@ -204,7 +206,7 @@
 {/snippet}
 
 {#snippet questButton()}
-  {#if world && chat && !legacy}
+  {#if world && act}
     <button class="hud quest" onclick={adventure} title={t('Adventure')} aria-label={t('Adventure')}>
       <Swords size={17}/><span>{t('Adventure')}</span>
     </button>
@@ -354,7 +356,7 @@
       </div>
     {/if}
     {#if housing && act && world?.mine}
-      <HousePanel {act} close={() => housing = false} chat={() => { housing = false; adopt(); }} changed={() => void refresh()}/>
+      <HousePanel {act} {touch} close={() => housing = false} chat={() => { housing = false; adopt(); }} changed={() => void refresh()}/>
     {/if}
     {#if captureFailed}
       <div role="alert" class="hud status">{t('Couldn’t create the postcard. Try again.')}
@@ -368,9 +370,8 @@
       follow={plot=>{reading=false; current?.select({plot,home:false});}}
       locate={key=>{reading=false; current?.site(key);}}/>
   {/if}
-  {#if adventuring && chat}
-    {@const messenger = chat}
-    <Adventure act={action => messenger.action(viewer ?? null, action)} close={() => adventuring = false} {picture}/>
+  {#if adventuring && act}
+    <Adventure {act} {touch} close={() => adventuring = false} {picture}/>
   {/if}
   {#if shot}
     {@const where = shot.district === 0 ? 'Ornlandia' : t('Neighborhood') + ' ' + (shot.district + 1)}
