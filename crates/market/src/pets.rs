@@ -1296,7 +1296,10 @@ impl Store {
         }
         {
             let mut statement = self.db.prepare_cached(
-                "SELECT id FROM room_messages WHERE id <= ?1 AND removed = 0 AND created > ?2 ORDER BY id DESC LIMIT ?3",
+                // Lucky wheel wins are left out: they'd crowd out the talk.
+                "SELECT id FROM room_messages m WHERE id <= ?1 AND removed = 0 AND created > ?2
+                   AND NOT EXISTS (SELECT 1 FROM wheel_spins WHERE room_message = m.id)
+                 ORDER BY id DESC LIMIT ?3",
             )?;
             let since = at.saturating_sub(ROOM_RECENT_FOR) as i64;
             let recent = statement.query_map(params![id, since, ROOM_RECENT as i64], |r| r.get::<_, i64>(0))?;
@@ -1330,7 +1333,7 @@ impl Store {
                 }
                 continue;
             };
-            let hidden = self.is_suspended(author)? || self.blocked_by(owner, author)? || self.blocked_by(author, owner)?;
+            let hidden = self.is_suspended(author)? || self.blocked_by(owner, author)? || self.blocked_by(author, owner)? || self.room_wheel(message)?.is_some();
             if hidden && message != id {
                 continue;
             }
@@ -3150,6 +3153,19 @@ sam, answering maya_pet: how are you?"
         );
         assert_eq!(read.people, HashSet::from([maya, sam, ana, lee]), "who it may @: the people it read, those named, its owner");
         assert!(later > follow);
+        // Lucky wheel wins stay out, in the chat and in a thread.
+        store.db.execute("INSERT INTO room_messages (author, body, created) VALUES (?1, '🎡 I won 50 Rays on the lucky wheel!', ?2)", params![ana, at as i64]).unwrap();
+        let win = store.db.last_insert_rowid();
+        store
+            .db
+            .execute(
+                "INSERT INTO wheel_spins (account, wallet, day, prize, rays, spun, epoch, room_message) VALUES ('ana', 'w', 0, 0, 50, ?1, 0, ?2)",
+                params![at as i64, win],
+            )
+            .unwrap();
+        let nice = store.room_send(sam, "nice win @maya_pet", &[], None, Some(win)).unwrap();
+        let read = store.pet_room_read(pet, maya, nice, at).unwrap().unwrap();
+        assert!(!read.read.contains("lucky wheel") && read.read.contains("sam, answering ana: nice win"), "{}", read.read);
         // Too many messages: the latest 20 and the thread.
         for n in 0..ROOM_RECENT {
             store.db.execute("INSERT INTO room_messages (author, body, created) VALUES (?1, ?2, ?3)", params![lee, format!("line {n}"), at as i64]).unwrap();
