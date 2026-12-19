@@ -1201,6 +1201,7 @@ export const labels = [
   'Nesting: something is waiting for you',
   'This spot is kept for your waiting egg. It moves in when it hatches.',
   "This account can't enter the Carnival Arena right now.", "Invalid request body.",
+  'Collectables',
 ] as const;
 
 // Product and theme names retain their spelling across languages.

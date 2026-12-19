@@ -1908,5 +1908,6 @@
   "Nesting: something is waiting for you": "Yuvalanma: seni bekleyen bir şey var",
   "This spot is kept for your waiting egg. It moves in when it hatches.": "Bu yer bekleyen yumurtan için ayrıldı. Çıktığında buraya taşınacak.",
   "This account can't enter the Carnival Arena right now.": "Bu hesap şu anda Karnaval Arenası’na giremiyor.",
-  "Invalid request body.": "Geçersiz istek içeriği."
+  "Invalid request body.": "Geçersiz istek içeriği.",
+  "Collectables": "Koleksiyon ürünleri"
 }

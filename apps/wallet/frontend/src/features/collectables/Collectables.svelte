@@ -1,0 +1,123 @@
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import Gem from '@lucide/svelte/icons/gem';
+  import X from '@lucide/svelte/icons/x';
+  import { display } from '../../preferences.svelte.ts';
+  import Clip from './Clip.svelte';
+  import { clipUrl, collections, itemsOf, numbered, stillUrl } from './collections.ts';
+
+  let { menu, banner, exit }: {
+    menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; exit: () => void;
+  } = $props();
+  const { t } = display();
+  let chosen = $state(collections[0]!.id);
+  let open = $state<number>();
+  const collection = $derived(collections.find(c => c.id === chosen) ?? collections[0]!);
+  const items = $derived(itemsOf(collection));
+
+  export function home() { open = undefined; }
+  export function back() { if (open) open = undefined; else exit(); }
+
+  function step(by: number) {
+    if (!open) return;
+    open = ((open - 1 + by + collection.count) % collection.count) + 1;
+  }
+  function keys(event: KeyboardEvent) {
+    if (!open) return;
+    if (event.key === 'Escape') open = undefined;
+    else if (event.key === 'ArrowLeft') step(-1);
+    else if (event.key === 'ArrowRight') step(1);
+  }
+</script>
+
+<svelte:window onkeydown={keys}/>
+
+<div class="page">
+  <header data-tauri-drag-region>
+    {@render menu()}
+    <h1><Gem size={17}/>{t('Collectables')}</h1>
+    <span class="drag" data-tauri-drag-region></span>
+    {@render banner?.(false, true)}
+  </header>
+  <div class="body">
+    {#if collections.length > 1}
+      <nav aria-label={t('Collectables')}>
+        {#each collections as c}
+          <button aria-pressed={chosen === c.id} onclick={() => { chosen = c.id; open = undefined; }}>{c.name}</button>
+        {/each}
+      </nav>
+    {/if}
+    <div class="scroll">
+      <div class="intro">
+        <h2>{collection.name}</h2>
+        <p>{collection.about}</p>
+        <span class="count">{collection.count}</span>
+      </div>
+      <div class="grid">
+        {#each items as n (n)}
+          <button class="card" aria-label={collection.name + ' · ' + numbered(n)} onclick={() => open = n}>
+            <Clip clip={clipUrl(collection.id, n)} still={stillUrl(collection.id, n)} label={collection.name + ' · ' + numbered(n)}/>
+            <span class="no">#{numbered(n)}</span>
+          </button>
+        {/each}
+      </div>
+    </div>
+  </div>
+
+  {#if open}
+    {@const n = open}
+    <div class="view" role="dialog" aria-modal="true" aria-label={collection.name + ' · ' + numbered(n)}>
+      <button class="shade" aria-label={t('Close')} onclick={() => open = undefined}></button>
+      <div class="sheet">
+        {#key n}
+          <Clip always clip={clipUrl(collection.id, n)} still={stillUrl(collection.id, n)} label={collection.name + ' · ' + numbered(n)}/>
+        {/key}
+        <div class="bar">
+          <button class="icon" aria-label={t('Back')} onclick={() => step(-1)}><ChevronLeft size={18}/></button>
+          <strong>{collection.name} · #{numbered(n)}</strong>
+          <span class="of">{n} / {collection.count}</span>
+          <span class="grow"></span>
+          <button class="icon" aria-label={t('Next')} onclick={() => step(1)}><ChevronRight size={18}/></button>
+          <button class="icon" aria-label={t('Close')} onclick={() => open = undefined}><X size={17}/></button>
+        </div>
+      </div>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .page, .body { display: flex; flex-direction: column; min-height: 0; height: 100%; position: relative; }
+  header, h1, nav { display: flex; align-items: center; gap: 8px; }
+  header { flex: none; height: 50px; padding: 0 20px 0 var(--traffic, 26px); border-bottom: 1px solid var(--stroke); }
+  h1 { font-size: 13px; font-weight: 540; }
+  .drag { flex: 1; align-self: stretch; }
+  .body { margin-left: var(--inset, 0px); flex: 1; --pad: clamp(22px, 2.6vw, 40px); }
+  nav { flex: none; height: 56px; padding: 0 var(--pad); gap: 21px; border-bottom: 1px solid var(--stroke); }
+  nav > button { height: 100%; font-size: 13px; font-weight: 520; padding: 2px 1px 0; color: var(--dim); border-bottom: 2px solid transparent; }
+  nav > button[aria-pressed=true] { color: var(--ink); border-color: var(--accent); }
+  .scroll { flex: 1; min-height: 0; overflow: auto; padding: 0 var(--pad) 36px; }
+  .intro { padding: 22px 0 16px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .intro h2 { font-size: 20px; font-weight: 600; }
+  .intro p { color: var(--dim); font-size: 13px; flex: 1; min-width: 200px; }
+  .count { color: var(--dim); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 14px; }
+  .card { position: relative; display: block; padding: 0; border-radius: 10px; overflow: hidden; text-align: left;
+    border: 1px solid var(--stroke); background: var(--surface); transition: transform .15s ease, border-color .15s ease; }
+  .card:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .card:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+  .no { position: absolute; left: 8px; bottom: 7px; font-size: 11.5px; font-weight: 600; color: #fff; padding: 2px 7px;
+    border-radius: 99px; background: rgba(0, 0, 0, .55); backdrop-filter: blur(6px); font-variant-numeric: tabular-nums; }
+  .view { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; padding: 20px; }
+  .shade { position: absolute; inset: 0; background: rgba(0, 0, 0, .72); cursor: default; }
+  .sheet { position: relative; width: min(100%, 980px); border-radius: 12px; overflow: hidden; background: var(--surface);
+    border: 1px solid var(--stroke); box-shadow: 0 24px 80px rgba(0, 0, 0, .5); }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 13px; }
+  .of { color: var(--dim); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .grow { flex: 1; }
+  @media (max-width: 520px) {
+    .grid { grid-template-columns: 1fr; }
+    .view { padding: 10px; }
+  }
+</style>

@@ -1908,5 +1908,6 @@
   "Nesting: something is waiting for you": "ネスティング：あなたを待っているものがあります",
   "This spot is kept for your waiting egg. It moves in when it hatches.": "この場所は孵化待ちのたまごのために空けてあります。孵るとここに入ります。",
   "This account can't enter the Carnival Arena right now.": "このアカウントは現在カーニバルアリーナに参加できません。",
-  "Invalid request body.": "リクエストの内容が正しくありません。"
+  "Invalid request body.": "リクエストの内容が正しくありません。",
+  "Collectables": "コレクタブル"
 }
