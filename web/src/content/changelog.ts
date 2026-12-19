@@ -26,6 +26,19 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-12-19',
+    products: ['wallet'],
+    version: '2.2.0',
+    title: 'Orien Wallet 2.2 for Windows, Mac, Linux and Android',
+    changes: [
+      'Find My Orien now lets you choose which of your Oriens to locate, housemates included, even when they live in another district.',
+      'Every house you buy gets its own spot on the map, and every Orien in it walks the Orienverse.',
+      'Add a rig shows your pairing code and the command to run straight away. Your rigs now lead with three large figures (machines mining, your speed and shares an hour), and each machine’s dot is green while mining, amber when online but idle, and red when offline.',
+      'The order book lists your own buy orders, marked as yours, so the buy side shows its real depth.',
+      'On phones the Gazette button is a compact icon like Battle and Nesting, and the owner banner no longer repeats Your Houses.',
+    ],
+  },
+  {
     date: '2026-12-18',
     products: ['wallet'],
     version: '2.1.0',
