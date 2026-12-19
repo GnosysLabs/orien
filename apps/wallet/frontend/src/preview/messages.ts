@@ -139,8 +139,9 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   // ?petpay=1 pays in Rays like everyone else, from 24 sample Rays.
   const petMode = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('pet') ?? '';
   const petPays = typeof location !== 'undefined' && new URLSearchParams(location.search).has('petpay');
-  // ?house=0|1|2 Oriens at home beside the one in Messages (2: a full house of 3).
-  const homeCount = typeof location === 'undefined' ? 2 : Math.min(2, Math.max(0, Number(new URLSearchParams(location.search).get('house') ?? 2) || 0));
+  // ?house=0..5 Oriens at home beside the one in Messages (2: a full house of 3,
+  // 3 to 5: a second house too, with its own spot in the Orienverse).
+  const homeCount = typeof location === 'undefined' ? 2 : Math.min(5, Math.max(0, Number(new URLSearchParams(location.search).get('house') ?? 2) || 0));
   const pet: PetState = { free: !petPays,
     prices: { packs: [{ meals: 1, rays: 1 }, { meals: 7, rays: 7 }, { meals: 30, rays: 30 }], rays: { adopt: 10, meal: 1, egg: null, eggs: [10, 50, 100] } },
     rays: { balance: petPays ? 124 : 24, on_hold: 0, reason: null }, pet: null, home: [], house: { size: 3, used: 0 } };
@@ -148,11 +149,15 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   const homeSample: HomePet[] = [
     { id: ++nextHome, name: 'Pip', seed: 4242, stage: 'Regular', mood: 'fed', fed_today: true, can_feed: false, fed_days: 34 },
     { id: ++nextHome, name: 'Mossy', seed: 9001, stage: 'Visitor', mood: 'hungry', fed_today: false, can_feed: true, fed_days: 3 },
+    { id: ++nextHome, name: 'Juniper', seed: 5150, stage: 'Local', mood: 'fed', fed_today: true, can_feed: false, fed_days: 12 },
+    { id: ++nextHome, name: 'Quill', seed: 2718, stage: 'Regular', mood: 'fed', fed_today: true, can_feed: false, fed_days: 41 },
+    { id: ++nextHome, name: 'Sable', seed: 1618, stage: 'Visitor', mood: 'hungry', fed_today: false, can_feed: true, fed_days: 2 },
   ];
   // The Market's house numbers: spots used, and the next egg's price.
   function housed() {
     const used = (pet.pet ? 1 : 0) + (pet.home?.length ?? 0);
-    pet.house = { size: 3, used };
+    const count = Math.max(1, Math.ceil(used / 3));
+    pet.house = { ...pet.house, size: count * 3, used, count, max: 4 };
     pet.prices.rays!.egg = pet.pet && used < 3 ? pet.prices.rays!.eggs![used]! : null;
   }
   let petLog: PetMessage[] = [];

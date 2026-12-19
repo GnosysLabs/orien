@@ -166,7 +166,7 @@ pub fn lenders(store: &Store, owner: i64, at: u64) -> Result<Vec<Member>> {
         Some(district) => {
             let mut near = store
                 .db
-                .prepare_cached("SELECT owner FROM orien_homes WHERE plot > ?1 AND plot <= ?2 AND owner != ?3 ORDER BY plot")?;
+                .prepare_cached("SELECT owner FROM orien_homes WHERE plot > ?1 AND plot <= ?2 AND owner != ?3 GROUP BY owner ORDER BY MIN(plot)")?;
             near.query_map(params![district * DISTRICT, (district + 1) * DISTRICT, owner], |r| r.get(0))?
                 .collect::<rusqlite::Result<_>>()?
         }
@@ -202,7 +202,7 @@ pub fn lenders(store: &Store, owner: i64, at: u64) -> Result<Vec<Member>> {
 pub fn home_district(store: &Store, owner: i64) -> Result<Option<i64>> {
     Ok(store
         .db
-        .query_row("SELECT (plot - 1) / ?2 FROM orien_homes WHERE owner = ?1", params![owner, DISTRICT], |r| r.get(0))
+        .query_row("SELECT (plot - 1) / ?2 FROM orien_homes WHERE owner = ?1 AND house = 0", params![owner, DISTRICT], |r| r.get(0))
         .optional()?)
 }
 

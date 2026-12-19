@@ -63,15 +63,22 @@ const styles = [
 export function sampleWorld(pet: Pet | null, district = 0, people: NonNullable<Resident['owner']>[] = [], home: HomePet[] = []): World {
   const residents: Resident[] = [];
   const mine = pet ? 1 : null;
+  // As the Market does: three Oriens to a house, the one in Messages first,
+  // and each house on its own spot. A second house goes on plot 7.
+  const yours = pet ? [{ name: pet.name, seed: pet.seed, stage: pet.stage, outfit: outfitNow() as Outfit | undefined }, ...home] : [];
+  const houses = [1, 7, 12, 19].slice(0, Math.max(pet ? 1 : 0, Math.ceil(yours.length / 3)));
   for (let i = 0; i < (district ? 13 : size); ++i) {
     const plot = district * size + i + 1;
     const person = people[plot - 1];
     const owner = person
       ? { name: person.name, picture: person.picture, look: person.look }
       : { name: 'neighbor_' + plot };
-    if (plot === 1) {
-      if (pet) residents.push({ plot, name: pet.name, owner, seed: pet.seed, stage: pet.stage, outfit: outfitNow(),
-        housemates: home.map(h => ({ name: h.name, seed: h.seed, stage: h.stage })) });
+    const house = district ? -1 : houses.indexOf(plot);
+    if (plot === 1 || house > 0) {
+      const [first, ...mates] = yours.slice(house * 3, house * 3 + 3);
+      const me = people[0] ? { name: people[0].name, picture: people[0].picture, look: people[0].look } : owner;
+      if (first) residents.push({ plot, house, name: first.name, owner: me, seed: first.seed, stage: first.stage, outfit: first.outfit,
+        housemates: mates.map(h => ({ name: h.name, seed: h.seed, stage: h.stage, outfit: h.outfit })) });
       continue;
     }
     const outfit: Outfit = {};
@@ -132,5 +139,5 @@ export function sampleWorld(pet: Pet | null, district = 0, people: NonNullable<R
       return { kind, goal, progress, finished: progress === goal ? turn - 12 : null };
     }),
   };
-  return { layout: 1, time, district, districts: 2, mine, residents, village: { homes, trails, news, projects } };
+  return { layout: 1, time, district, districts: 2, mine, houses, residents, village: { homes, trails, news, projects } };
 }

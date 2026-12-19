@@ -13,6 +13,8 @@ import {
   type Period,
   layout,
   journeys,
+  walkers,
+  homeOf,
   river,
   limit,
   H,
@@ -86,14 +88,16 @@ export function scene(
   onLandmark?: (key: Project) => void,
 ) {
   const g = cv.getContext('2d', { alpha: false })!;
+  // Every Orien of every house walks: the houses' first ones, then housemates.
+  const everyone = walkers(world.residents);
   const map = layout(world.district),
-    sample = journeys(map, world.residents);
+    sample = journeys(map, everyone);
   let schedule = world.timeline;
   let period: Period;
   function periodAt(time: number) {
     const turn = floor(time / turnSeconds);
     return (
-      schedule?.find((s) => s.turn === turn) ?? (period?.turn === turn ? period : localPeriod(turn, world.residents))
+      schedule?.find((s) => s.turn === turn) ?? (period?.turn === turn ? period : localPeriod(turn, everyone))
     );
   }
   period = periodAt(world.time / 1000);
@@ -106,7 +110,7 @@ export function scene(
     const known = schedule?.find((s) => s.turn === turn)?.weather ?? (period?.turn === turn ? period.weather : undefined);
     if (known) skies.set(turn, known);
     if (skies.size > 16) skies.delete(skies.keys().next().value!);
-    return skies.get(turn) ?? (schedule ? undefined : localPeriod(turn, world.residents).weather);
+    return skies.get(turn) ?? (schedule ? undefined : localPeriod(turn, everyone).weather);
   }
   function skyNow(time: number): Sky {
     const turn = floor(time / turnSeconds);
@@ -135,28 +139,13 @@ export function scene(
   let disposed = false,
     dirty = true;
   const coats = new Map<number, Coat>();
-  for (const resident of world.residents)
+  for (const resident of everyone)
     coats.set(
       resident.plot,
       prepare(resident, () => {
         dirty = true;
       }),
     );
-  // Up to two housemates per house: the other Oriens of its owner. They
-  // stay by the door by day and go in at night or when it rains.
-  const mates = new Map<number, Coat[]>();
-  for (const resident of world.residents) {
-    const list = (resident.housemates ?? []).slice(0, 2);
-    if (list.length)
-      mates.set(
-        resident.plot,
-        list.map((m) =>
-          prepare({ plot: resident.plot, name: m.name, seed: m.seed, stage: m.stage, outfit: m.outfit }, () => {
-            dirty = true;
-          }),
-        ),
-      );
-  }
   const nature = environment(pen, map, inside);
   const sprite = spritePainter(g, coats, pen);
   const greet = greetings(g, pen, coats);
@@ -357,26 +346,6 @@ export function scene(
         }
       }
     }
-    if (dusk < 0.5 && !['rain', 'storm', 'snow'].includes(period.weather))
-      for (const p of people) {
-        const list = mates.get(p.resident.plot);
-        if (!list || !inside(p.home.x, p.home.y, 60)) continue;
-        list.forEach((c, i) => {
-          const frame = ((time * 0.8 + p.resident.plot * 3 + i * 2.5) % 6 < 0.15 && c.blink) || c.frame;
-          if (!frame) return;
-          const side = i ? 1 : -1,
-            x = p.home.x + side * 33,
-            ground = p.home.y + 3,
-            y = ground - rnd(abs(sin(time * 1.1 + i * 2 + p.resident.plot)) * 1.4);
-          disk(x, ground, c.stage === 'Visitor' ? 5 : 7, 2, '#42283e63');
-          g.save();
-          g.translate(pixel(x), pixel(y));
-          // Turned toward the door, a little smaller than the one out walking.
-          g.scale(-side * 0.82, 0.82);
-          g.drawImage(pen.scale >= 3.5 ? frame.close : frame.small, -pixel(20), -pixel(35), pixel(40), pixel(40));
-          g.restore();
-        });
-      }
     people
       .slice()
       .sort((a, b) => a.depth - b.depth || a.resident.plot - b.resident.plot)
@@ -570,9 +539,15 @@ export function scene(
     pointer = null;
     dirty = true;
   }
+  // A house's room belongs to its first Orien, whoever opened it.
+  function room(obj: Target | null): Target | null {
+    if (!obj?.home) return obj;
+    const walker = everyone.find((r) => r.plot === obj.plot);
+    return walker ? { plot: homeOf(walker), home: true } : obj;
+  }
   function select(obj: Target | null) {
     pointer = null;
-    focus = obj;
+    focus = room(obj);
     manualZoom = false;
     dirty = true;
     draw();
@@ -742,7 +717,7 @@ export function scene(
     restore(state: { camera: typeof camera; focus: Target | null; manualZoom?: boolean }) {
       camera = state.camera;
       manualZoom = !!state.manualZoom;
-      focus = people.some((p) => p.resident.plot === state.focus?.plot) ? state.focus : null;
+      focus = people.some((p) => p.resident.plot === state.focus?.plot) ? room(state.focus) : null;
       dirty = true;
       draw();
     },
