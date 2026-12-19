@@ -1016,6 +1016,7 @@ export const labels = [
   'Battle Rays today', 'Daily goal', '{0} of {1} wins', 'Paid today', 'Chapters', 'Chapter {0}', '{0} of {1} calmed', 'Locked',
   'First win pays Rays', 'First win: {0} Rays', 'Calmed. Wins here still count toward the daily goal.', 'Move forward', 'Take out of the team',
   'Move back', 'Pick an Orien below', 'Crewmate', 'District neighbour', 'Your Orien', 'Not fed today', 'In the team',
+  'Orien', 'Ready!', '{0}h {1}m left', '{0}m left', 'Nesting', 'Pair two of your Oriens and a new egg starts to grow. It hatches in 24 hours and the little one moves into your house.', '{0} of {1} spots', '{0} of {1} houses', 'First parent', 'Second parent', 'Both parents need Local level (7 fed days) and today’s meal. Each nest costs more than the last.', 'Rays', 'Nest', 'Adopt or hatch at least two Oriens to nest them together.', 'Eggs', 'Nested egg', 'Hatch', 'No eggs growing right now.', 'Twin-egg requests', 'Incoming twin-egg request', 'Sent twin-egg request', 'Decline', 'Who can send you twin-egg requests',
   '{0} hasn’t eaten today, so this battle won’t earn Rays.', 'Start battle', 'Adventure', 'Sign in to go on the adventure.',
   'Adopt an Orien to go on the adventure.', 'The next ally card this round deals +20%.', 'Clear night', '{0} is asleep',
   '{0} already plays 4 cards this round', 'Once per round', 'Not enough energy', 'The adventure isn’t open on Orien Network yet.', 'Slipstream',

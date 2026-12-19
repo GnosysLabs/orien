@@ -16,7 +16,6 @@
   import { problem } from '../messages/model.ts';
   import Orien from './Orien.svelte';
   import PetAvatar from './PetAvatar.svelte';
-  import Nesting from './Nesting.svelte';
   import { level } from './orien.ts';
   import PetPay from './PetPay.svelte';
   import Wardrobe from './Wardrobe.svelte';
@@ -319,20 +318,6 @@
           {/if}
         </ul>
       </div>
-      {#if view.pet?.account != null}
-        <Nesting
-          oriens={[
-            ...(view.pet.account != null ? [{ id: view.pet.account, name: view.pet.name, seed: view.pet.seed, stage: view.pet.stage, evo: view.pet.evo, outfit: view.pet.outfit }] : []),
-            ...(view.home ?? []),
-          ]}
-          call={async (method, path, body) => {
-            const invoke = (window as any).__TAURI__?.core?.invoke;
-            if (!invoke) throw new Error('Nesting requires the Orien Wallet app.');
-            return await invoke('market_call', { method, path, body: body ?? null });
-          }}
-          onChange={() => void load()}
-        />
-      {/if}
     {/if}
     <dl>
       {#if shop}
