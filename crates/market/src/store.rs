@@ -352,6 +352,7 @@ impl Store {
         store.create_rays_tables()?;
         store.create_shop_tables()?;
         store.create_pet_tables()?;
+        store.create_battle_tables()?;
         store.create_oidc_tables()?;
         store.create_community_tables()?;
         store.create_spotlight_tables()?;

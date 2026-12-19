@@ -5,6 +5,7 @@ import type { PetMessage, PetState } from '../services/pets.ts';
 import { outfitNow, sampleEffects, sampleOrien, stickerPack } from './wardrobe.ts';
 import { EMOJI, type Sticker, type StickerMood } from '../features/pets/stickers.ts';
 import { sampleWorld } from './world.ts';
+import { sampleAdventure } from './battle.ts';
 import { untrack } from 'svelte';
 import { lookOf } from '../features/looks/known.svelte.ts';
 import { chatKey, type Action, type Announcement, type Announcements, type Chat, type Envelope, type Group, type Result, type Shout, type ShoutInfo, type Wheel, type Inbox, type Message, type Messenger, type Person, type Thread } from '../services/messages.ts';
@@ -172,6 +173,8 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     pet.pet!.unread = petMode === 'hungry';
   }
   if (pet.pet) pet.pet.outfit = outfitNow();
+  // The adventure's battles, run by a small stand-in for the Market's engine.
+  const battles = sampleAdventure(me, { seed: sampleOrien.seed, stage: sampleOrien.stage, name: pet.pet?.name ?? sampleOrien.name, outfit: outfitNow });
   inbox.pet = pet.pet && { name: pet.pet.name, seed: pet.pet.seed, stage: pet.pet.stage, mood: pet.pet.mood, last: pet.pet.last, unread: pet.pet.unread, outfit: pet.pet.outfit };
   function petAnswer(body: string) {
     const replies = ['Fair enough. Tell me more.', 'Ha, I like that. What happened next?', 'Noted. I’m keeping that one.',
@@ -495,6 +498,11 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
       }
       case 'announceread': news.read = Math.max(news.read, a.upto); settle(); break;
       case 'shout': return shoutCheck();
+      case 'adventure': if (!pet.pet) throw 'Adopt an Orien to go on the adventure.'; return battles.adventure();
+      case 'battlestart': return battles.start(a.chapter, a.stage, a.team);
+      case 'battleround': return battles.round(a.id, a.round, a.picks);
+      case 'battleleave': return battles.leave(a.id);
+      case 'battle': return battles.battle(a.id);
       case 'shoutmessage': {
         const m = room.messages.find(m => m.id === a.id);
         if (!m) throw 'shout-gone';

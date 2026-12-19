@@ -63,7 +63,7 @@ use crate::rays::RAY;
 use crate::store::{Store, now, orn};
 
 mod figures;
-mod world;
+pub(crate) mod world;
 pub(crate) use figures::Live;
 
 const DAY: u64 = 24 * 3600;

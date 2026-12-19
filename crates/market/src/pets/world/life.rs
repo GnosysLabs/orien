@@ -138,6 +138,12 @@ fn sky(district: i64, turn: i64) -> Sky {
     }
 }
 
+/// The weather in `district` at unix time `at`, as the timeline shows it:
+/// clear, rain, fog, wind, storm or snow. Battles there use it.
+pub(crate) fn weather_at(district: i64, at: u64) -> &'static str {
+    sky(district, at as i64 / TURN).weather
+}
+
 fn neighbors(store: &Store, district: i64) -> Result<Vec<Neighbor>> {
     let first = district * SIZE;
     let mut q = store.db.prepare_cached(
