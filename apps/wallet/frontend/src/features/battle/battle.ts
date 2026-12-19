@@ -101,7 +101,7 @@ export const CLASS_NAMES = {
 } as const satisfies Record<ClassKey, Label>;
 /** Each chapter's colour on the map, as the plan drew them. */
 export const CHAPTER_COLOURS = ['#9fb4d8', '#b9a6ff', '#ffcf6a'];
-export const LINE = ['Front', 'Middle', 'Back'] as const satisfies readonly Label[];
+export const LINE = ['Front', 'Middle', 'Rear'] as const satisfies readonly Label[];
 
 export const STATUS_NAMES = {
   burn: 'Burn', jam: 'Jammed', gust: 'Gust', dazzle: 'Dazzled', hop: 'Hop Away', reflect: 'Reflect', cheer: 'Cheer', steady: 'Steady',

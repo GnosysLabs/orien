@@ -981,7 +981,7 @@ export const labels = [
   // Orien's adventure battles, "Back Through the Checkpoints" (features/battle): the map, the team, the battle,
   // its cards, traits and statuses, the Market's chapters, stages and Strays (crates/market/src/battle/strays.rs)
   // and every reason it gives (adventure.rs, engine.rs).
-  'Solar', 'Astral', 'Grove', 'Tidal', 'Ember', 'Storm', 'Energy', 'Attack', 'Shield', 'Strong hit', 'Weak hit', 'Front', 'Middle',
+  'Solar', 'Astral', 'Grove', 'Tidal', 'Ember', 'Storm', 'Energy', 'Attack', 'Shield', 'Strong hit', 'Weak hit', 'Front', 'Middle', 'Rear',
   'Takes 25% less damage while either guard stands.', 'Two heads: its first attack each round strikes twice.',
   'Once, when it first drops under half health, it goes back to the health it had two rounds before.', 'Boss', 'Borrowed from {0}', 'Health',
   '{0} / {1}', 'Calmed', 'Asleep', 'Won', 'Lost', 'Round {0}', '{0} plays {1}', 'Critical hit', 'Shield took {0}', '{0} takes {1}', 'Dazzled',
@@ -1022,9 +1022,9 @@ export const labels = [
   'Echo', 'Twinkle', 'Mote', 'Sprig', 'Moss', 'Bud', 'Drip', 'Hush', 'Puddle', 'Cinder', 'Fizz', 'Smudge', 'Blip', 'Static', 'Jitter',
   'Lighthouse Steps', 'Fresh Footprints', "Yesterday's Echo", "The Miners' Hum", 'Lantern Market', 'Crosswind Relay', 'Gazette Corner',
   'The Narrow Hour', 'Where Paths Split', 'Hushed Epoch', 'Dust on the Ledger', 'Sleeping Validators', 'The Long Lull',
-  'Mossy Hashes', 'Slow Tide', 'Forgotten Wallets', 'Clockwork Hollow', 'Backwards Breeze', 'The Looping Hour', 'Early Lights', "First Miners' Camp",
+  'Still Waters', 'Slow Tide', 'Forgotten Wallets', 'Clockwork Hollow', 'Backwards Breeze', 'The Looping Hour', 'Early Lights', "First Miners' Camp",
   'Thin Signal', 'Unwritten Pages', 'The Quiet Before', 'Old Starlight', 'Seed Fields', 'Edge of the Map', 'Launch Eve', 'Launch Day',
-  'There is no such stage.', 'Clear the stage before this one first.', 'Calm the boss of the chapter before to open this one.',
+  'There is no such stage.', 'Clear the stage before this one first.', "Calm the previous chapter's boss to open this one.",
   'Pick one to three Oriens for your team.', 'Each Orien can be in the team only once.', 'You can borrow at most two Oriens.',
   'Bring at least one Orien of your own.', "That Orien isn't yours.", 'You can only borrow Oriens from your crew or your district.',
   'This battle is over.', 'That round was already played. Open the battle again to carry on.', "Free shop accounts don't earn Rays from battles.",

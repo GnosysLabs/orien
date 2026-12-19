@@ -116,34 +116,35 @@ const KINDS: Kind[] = [
   ['Cinder', 'ember', ['kindle', 'nibble', 'gust', 'tiger_rush']], ['Fizz', 'ember', ['ram', 'nibble', 'puffball', 'tiger_rush']],
   ['Smudge', 'ember', ['ram', 'nibble', 'gust', 'tiger_rush']], ['Blip', 'storm', ['slipstream', 'nibble', 'gust', 'tiger_rush']],
   ['Static', 'storm', ['static_ping', 'nibble', 'puffball', 'tiger_rush']], ['Jitter', 'storm', ['slipstream', 'nibble', 'puffball', 'tiger_rush']],
-  ['The Split', 'storm', ['static_ping', 'nibble', 'gust', 'tiger_rush'], 'split', 170],
-  ['The Rewind', 'astral', ['sunburst', 'stargaze', 'comet_trail', 'glow_up'], 'rewind', 170],
+  ['The Split', 'storm', ['static_ping', 'nibble', 'gust', 'tiger_rush'], 'split', 120],
+  ['The Rewind', 'astral', ['sunburst', 'stargaze', 'comet_trail', 'glow_up'], 'rewind', 110],
   ['The First Checkpoint', 'solar', ['sunburst', 'beam', 'halo', 'dazzle'], 'first_checkpoint', 170],
 ];
 const MAP: [string, string[]][][] = [
   [
-    ['Lighthouse Steps', ['Blip', 'Drip']], ['Fresh Footprints', ['Sprig', 'Glint']], ['Crosswind Relay', ['Jitter', 'Blip', 'Drip']],
-    ["Yesterday's Echo", ['Hush', 'Moss', 'Echo']], ["The Miners' Hum", ['Cinder', 'Echo', 'Puddle']],
-    ['Lantern Market', ['Moss', 'Sprig', 'Jitter']], ['Static Meadow', ['Static', 'Twinkle', 'Sprig']], ['Gazette Corner', ['Fizz', 'Gleam', 'Drip']],
-    ['The Narrow Hour', ['Drip', 'Hush', 'Glint']], ['Where Paths Split', ['Jitter', 'The Split', 'Cinder']],
+    ['Lighthouse Steps', ['Puddle', 'Twinkle']], ['Fresh Footprints', ['Echo', 'Fizz']], ["The Miners' Hum", ['Cinder', 'Smudge', 'Sprig']],
+    ['Lantern Market', ['Flicker', 'Gleam', 'Moss']], ["Yesterday's Echo", ['Echo', 'Glint', 'Sprig']],
+    ['Crosswind Relay', ['Hush', 'Jitter', 'Twinkle']], ['Gazette Corner', ['Mote', 'Bud', 'Twinkle']],
+    ['Static Meadow', ['Static', 'Moss', 'Glint']], ['The Narrow Hour', ['Blip', 'Drip', 'Mote']],
+    ['Where Paths Split', ['Static', 'The Split', 'Puddle']],
   ],
   [
-    ['Dust on the Ledger', ['Mote', 'Echo', 'Sprig']], ['Hushed Epoch', ['Static', 'Glint', 'Hush']],
-    ['Sleeping Validators', ['Static', 'Moss', 'Twinkle']], ['Slow Tide', ['Fizz', 'Twinkle', 'Drip']],
-    ['Backwards Breeze', ['Static', 'Sprig', 'Mote']], ['Forgotten Wallets', ['Cinder', 'Flicker', 'Bud']],
-    ['The Long Lull', ['Hush', 'Cinder', 'Twinkle']], ['Clockwork Hollow', ['Puddle', 'Smudge', 'Mote']],
-    ['Mossy Hashes', ['Bud', 'Static', 'Gleam']], ['The Looping Hour', ['Hush', 'The Rewind', 'Echo']],
+    ['Dust on the Ledger', ['Jitter', 'Smudge', 'Sprig']], ['Hushed Epoch', ['Drip', 'Cinder', 'Sprig']],
+    ['Sleeping Validators', ['Glint', 'Gleam', 'Moss']], ['Slow Tide', ['Echo', 'Bud', 'Mote']], ['Still Waters', ['Twinkle', 'Puddle', 'Mote']],
+    ['Backwards Breeze', ['Blip', 'Static', 'Twinkle']], ['Forgotten Wallets', ['Bud', 'Flicker', 'Sprig']],
+    ['Clockwork Hollow', ['Flicker', 'Echo', 'Mote']], ['The Long Lull', ['Fizz', 'Drip', 'Mote']],
+    ['The Looping Hour', ['Hush', 'The Rewind', 'Echo']],
   ],
   [
-    ['Thin Signal', ['Jitter', 'Echo', 'Puddle']], ['Old Starlight', ['Smudge', 'Echo', 'Puddle']], ['Seed Fields', ['Static', 'Blip', 'Echo']],
-    ['Edge of the Map', ['Fizz', 'Smudge', 'Moss']], ['The Quiet Before', ['Smudge', 'Glint', 'Drip']],
-    ["First Miners' Camp", ['Glint', 'Gleam', 'Drip']], ['Early Lights', ['Moss', 'Sprig', 'Blip']],
-    ['Unwritten Pages', ['Bud', 'Puddle', 'Flicker']], ['Launch Eve', ['Cinder', 'Flicker', 'Bud']],
+    ['Thin Signal', ['Cinder', 'Flicker', 'Moss']], ['Old Starlight', ['Fizz', 'Smudge', 'Echo']], ['Seed Fields', ['Gleam', 'Smudge', 'Sprig']],
+    ['Edge of the Map', ['Fizz', 'Jitter', 'Mote']], ['The Quiet Before', ['Hush', 'Drip', 'Gleam']],
+    ["First Miners' Camp", ['Blip', 'Fizz', 'Twinkle']], ['Early Lights', ['Static', 'Sprig', 'Gleam']],
+    ['Unwritten Pages', ['Flicker', 'Moss', 'Glint']], ['Launch Eve', ['Bud', 'Smudge', 'Twinkle']],
     ['Launch Day', ['Fizz', 'The First Checkpoint', 'Moss']],
   ],
 ];
 const STRENGTH = [
-  [55, 60, 55, 60, 64, 68, 72, 76, 80, 80], [84, 87, 90, 93, 96, 99, 102, 105, 108, 104], [110, 113, 116, 119, 122, 125, 128, 131, 134, 128],
+  [42, 42, 43, 43, 44, 44, 45, 45, 46, 46], [46, 46, 47, 47, 47, 48, 48, 48, 49, 49], [48, 48, 49, 49, 49, 50, 50, 50, 51, 51],
 ];
 const CHAPTERS: [string, string][] = [
   ['Recent checkpoints', 'The Split'], ['The quiet epochs', 'The Rewind'], ['Toward launch day', 'The First Checkpoint'],
@@ -220,7 +221,7 @@ export function sampleAdventure(me: { id: number; name: string }, mine: { seed: 
   function start(chapter: number, n: number, team: Member[]): BattleResponse {
     const stage = chapters[chapter - 1]?.stages[n - 1];
     if (!stage) throw 'There is no such stage.';
-    if (!stage.open) throw n === 1 ? 'Calm the boss of the chapter before to open this one.' : 'Clear the stage before this one first.';
+    if (!stage.open) throw n === 1 ? "Calm the previous chapter's boss to open this one." : 'Clear the stage before this one first.';
     if (!team.length || team.length > 3) throw 'Pick one to three Oriens for your team.';
     if (!team.some(m => !m.borrowed)) throw 'Bring at least one Orien of your own.';
     const mine = team.map((m, slot): Fighter => {

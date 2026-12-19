@@ -66,7 +66,7 @@ const TURN: f64 = 90.0;
 // What the player is told, in plain words the apps translate.
 pub const NO_STAGE: &str = "There is no such stage.";
 pub const STAGE_LOCKED: &str = "Clear the stage before this one first.";
-pub const CHAPTER_LOCKED: &str = "Calm the boss of the chapter before to open this one.";
+pub const CHAPTER_LOCKED: &str = "Calm the previous chapter's boss to open this one.";
 pub const TEAM_SIZE: &str = "Pick one to three Oriens for your team.";
 pub const TEAM_TWICE: &str = "Each Orien can be in the team only once.";
 pub const TOO_MANY_BORROWED: &str = "You can borrow at most two Oriens.";
@@ -842,8 +842,14 @@ pub(super) mod tests {
         store.pet_feed(account, 0, at).unwrap();
     }
 
-    fn alone(account: i64) -> Vec<Slot> {
-        vec![Slot { id: account, borrowed: false }]
+    /// The id `owner`'s Orien in Messages fights under: its own account
+    /// id (the owner's for someone without one, which nothing matches).
+    pub(in crate::battle) fn orien(store: &Store, owner: i64) -> i64 {
+        store.pet(owner).unwrap().and_then(|p| p.account).unwrap_or(owner)
+    }
+
+    fn alone(store: &Store, account: i64) -> Vec<Slot> {
+        vec![Slot { id: orien(store, account), borrowed: false }]
     }
 
     /// What a refusal says, or what else went wrong.
@@ -865,7 +871,7 @@ pub(super) mod tests {
 
     /// Starts stage `n` of `chapter` with `account`'s own Orien and wins it.
     fn win(store: &Store, account: i64, chapter: u8, n: u8, connection: Option<&str>, at: u64) -> Value {
-        let started = store.battle_start(account, chapter, n, &alone(account), at).unwrap();
+        let started = store.battle_start(account, chapter, n, &alone(&store, account), at).unwrap();
         end(store, account, started["id"].as_i64().unwrap(), Outcome::Won, connection, at)
     }
 
@@ -909,7 +915,7 @@ pub(super) mod tests {
     fn stages_open_in_order_and_chapters_after_their_boss() {
         let store = Store::in_memory().unwrap();
         let maya = player(&store, "maya");
-        let team = alone(maya);
+        let team = alone(&store, maya);
         let refused = |chapter: u8, n: u8| store.battle_start(maya, chapter, n, &team, AT).map(|_| ()).map_err(refusal);
         assert_eq!(refused(1, 2), Err(STAGE_LOCKED.into()));
         assert_eq!(refused(2, 1), Err(CHAPTER_LOCKED.into()));
@@ -1080,10 +1086,10 @@ pub(super) mod tests {
         store.block_account(fay, maya, true).unwrap();
         store.suspend(cy, "test").unwrap();
         let eve = store.create_account("eve", "eve").unwrap().id;
-        let lenders: Vec<(i64, &str)> = team::lenders(&store, maya, AT).unwrap().iter().map(|m| (m.id, m.via.unwrap())).collect();
+        let lenders: Vec<(i64, &str)> = team::lenders(&store, maya, AT).unwrap().iter().map(|m| (m.owner.id, m.via.unwrap())).collect();
         assert_eq!(lenders, [(sam, "crew"), (ana, "district"), (dee, "district")]);
-        let own = |id| Slot { id, borrowed: false };
-        let lent = |id| Slot { id, borrowed: true };
+        let own = |owner| Slot { id: orien(&store, owner), borrowed: false };
+        let lent = |owner| Slot { id: orien(&store, owner), borrowed: true };
         let refused = |account: i64, team: &[Slot]| store.battle_start(account, 1, 1, team, AT).map(|_| ()).map_err(refusal);
         assert_eq!(refused(maya, &[]), Err(TEAM_SIZE.into()));
         assert_eq!(refused(maya, &[own(maya), lent(sam), lent(ana), lent(dee)]), Err(TEAM_SIZE.into()));
@@ -1106,20 +1112,21 @@ pub(super) mod tests {
         assert_eq!((given(&store, sam), given(&store, ana)), (0, 0));
         // The adventure offers them, and the team last fielded.
         let adventure = store.battle_adventure(maya, AT).unwrap();
-        assert_eq!(adventure["team"], json!([{ "id": sam, "borrowed": true }, { "id": maya, "borrowed": false }, { "id": ana, "borrowed": true }]));
+        let o = |owner| orien(&store, owner);
+        assert_eq!(adventure["team"], json!([{ "id": o(sam), "borrowed": true }, { "id": o(maya), "borrowed": false }, { "id": o(ana), "borrowed": true }]));
         let first = &adventure["lenders"][0];
-        assert_eq!((&first["id"], &first["owner"]["name"], &first["via"], &first["name"]), (&json!(sam), &json!("sam"), &json!("crew"), &json!("sam_pet")));
+        assert_eq!((&first["id"], &first["owner"]["name"], &first["via"], &first["name"]), (&json!(o(sam)), &json!("sam"), &json!("crew"), &json!("sam_pet")));
         let mine = &adventure["oriens"][0];
-        assert_eq!((&mine["id"], &mine["fed"], &mine["stage"], &mine["look"]["kind"]), (&json!(maya), &json!(true), &json!("Visitor"), &json!("orien")));
+        assert_eq!((&mine["id"], &mine["fed"], &mine["stage"], &mine["look"]["kind"]), (&json!(o(maya)), &json!(true), &json!("Visitor"), &json!("orien")));
         // Without a team kept, your own Oriens come first, then up to two to borrow.
-        assert_eq!(store.battle_adventure(ana, AT).unwrap()["team"], json!([{ "id": ana, "borrowed": false }, { "id": maya, "borrowed": true }, { "id": bo, "borrowed": true }]));
+        assert_eq!(store.battle_adventure(ana, AT).unwrap()["team"], json!([{ "id": o(ana), "borrowed": false }, { "id": o(maya), "borrowed": true }, { "id": o(bo), "borrowed": true }]));
     }
 
     #[test]
     fn a_stale_round_is_refused_and_a_kept_battle_replays_the_same() {
         let store = Store::in_memory().unwrap();
         let maya = player(&store, "maya");
-        let started = store.battle_start(maya, 1, 1, &alone(maya), AT).unwrap();
+        let started = store.battle_start(maya, 1, 1, &alone(&store, maya), AT).unwrap();
         let id = started["id"].as_i64().unwrap();
         assert_eq!((&started["state"]["round"], &started["log"], &started["result"]), (&json!(1), &json!([]), &Value::Null));
         assert_eq!((&started["chapter"], &started["stage"], &started["stage_name"]), (&json!(1), &json!(1), &json!(strays::stage(1, 1).unwrap().name)));
@@ -1148,7 +1155,7 @@ pub(super) mod tests {
     fn nobody_else_can_see_or_play_your_battle() {
         let store = Store::in_memory().unwrap();
         let (maya, sam) = (player(&store, "maya"), player(&store, "sam"));
-        let id = store.battle_start(maya, 1, 1, &alone(maya), AT).unwrap()["id"].as_i64().unwrap();
+        let id = store.battle_start(maya, 1, 1, &alone(&store, maya), AT).unwrap()["id"].as_i64().unwrap();
         for answer in [store.battle_read(sam, id), store.battle_round(sam, id, 1, &[], None, AT), store.battle_leave(sam, id, AT)] {
             assert!(answer.unwrap_err().downcast_ref::<Missing>().is_some());
         }
@@ -1162,9 +1169,9 @@ pub(super) mod tests {
     fn starting_another_battle_ends_the_unfinished_one_as_lost() {
         let store = Store::in_memory().unwrap();
         let maya = player(&store, "maya");
-        let first = store.battle_start(maya, 1, 1, &alone(maya), AT).unwrap()["id"].as_i64().unwrap();
+        let first = store.battle_start(maya, 1, 1, &alone(&store, maya), AT).unwrap()["id"].as_i64().unwrap();
         assert_eq!(store.battle_adventure(maya, AT).unwrap()["battle"]["id"], first);
-        let second = store.battle_start(maya, 1, 1, &alone(maya), AT + 1).unwrap()["id"].as_i64().unwrap();
+        let second = store.battle_start(maya, 1, 1, &alone(&store, maya), AT + 1).unwrap()["id"].as_i64().unwrap();
         let old = store.battle_read(maya, first).unwrap();
         assert_eq!((&old["state"]["outcome"], &old["result"]["outcome"]), (&json!("lost"), &json!("lost")));
         assert_eq!(store.battle_round(maya, first, 1, &[], None, AT).map_err(refusal).err().as_deref(), Some(OVER));
@@ -1180,7 +1187,7 @@ pub(super) mod tests {
     fn a_battle_played_to_its_end_keeps_its_result() {
         let store = Store::in_memory().unwrap();
         let maya = player(&store, "maya");
-        let mut answer = store.battle_start(maya, 1, 1, &alone(maya), AT).unwrap();
+        let mut answer = store.battle_start(maya, 1, 1, &alone(&store, maya), AT).unwrap();
         let id = answer["id"].as_i64().unwrap();
         for _ in 0..LAST_ROUND {
             if !answer["result"].is_null() {
@@ -1211,7 +1218,7 @@ pub(super) mod tests {
         assert_eq!((sky.weather, sky.night), (crate::pets::world::life::weather_at(0, AT), daylight(AT) < 0.5));
         assert_eq!(sky.boost, boost(sky.weather, sky.night));
         // A battle keeps the sky it started under.
-        let state = store.battle_start(maya, 1, 1, &alone(maya), AT).unwrap()["state"].clone();
+        let state = store.battle_start(maya, 1, 1, &alone(&store, maya), AT).unwrap()["state"].clone();
         assert_eq!((&state["night"], &state["weather"]), (&json!(sky.night), &json!(sky.boost.map(Class::key))));
         assert!(MINE_FIRST.contains(&format!("{} hours", crate::wheel::HOURS)), "the words name the wheel's hours");
     }

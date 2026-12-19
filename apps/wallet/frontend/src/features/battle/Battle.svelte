@@ -395,7 +395,7 @@
       {/each}
     </div>
     <div class="info">
-      <small class="place">{t(LINE[f.slot] ?? 'Back')}</small>
+      <small class="place">{t(LINE[f.slot] ?? 'Rear')}</small>
       <b class="name">{side ? tr(f.name) : f.name}</b>
       <span class="sub">
         <ClassTag of={f.class} size={12} bare={narrow}/>

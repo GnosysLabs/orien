@@ -281,7 +281,7 @@
                 <div class="line">
                   {#each stage.strays as foe (foe.slot)}
                     <div class="foe" style:--c={CLASS_COLOURS[foe.class]}>
-                      <small>{t(LINE[foe.slot] ?? 'Back')}</small>
+                      <small>{t(LINE[foe.slot] ?? 'Rear')}</small>
                       <Stray look={foe.look as StrayLook} size={foe.boss ? 70 : 64} label={foe.name}/>
                       <b>{tr(foe.name)}</b>
                       <span class="meta"><ClassTag of={foe.class} size={12}/><span class="hp"><Heart size={12}/>{foe.max_hp}</span></span>

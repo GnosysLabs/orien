@@ -145,6 +145,7 @@ mod tests {
         let store = Store::in_memory().unwrap();
         let (maya, sam) = (player(&store, "maya"), player(&store, "sam"));
         let (mine, theirs) = (store.start_session(maya).unwrap(), store.start_session(sam).unwrap());
+        let orien = crate::battle::adventure::tests::orien(&store, maya);
         let app = app_with(store);
         assert_eq!(ask(&app, "", "GET", "/api/market/battle/adventure", None).await.0, StatusCode::UNAUTHORIZED);
         let (status, adventure) = ask(&app, &mine, "GET", "/api/market/battle/adventure?tz=300", None).await;
@@ -153,7 +154,7 @@ mod tests {
             assert!(adventure.get(key).is_some(), "{key}");
         }
         assert_eq!((adventure["cards"].as_array().unwrap().len(), adventure["traits"].as_array().unwrap().len()), (23, 8));
-        let team = json!([{ "id": maya, "borrowed": false }]);
+        let team = json!([{ "id": orien, "borrowed": false }]);
         let locked = ask(&app, &mine, "POST", "/api/market/battle/start", Some(json!({ "chapter": 1, "stage": 2, "team": team }))).await;
         assert_eq!(locked, (StatusCode::BAD_REQUEST, json!({ "error": STAGE_LOCKED })));
         let (status, started) = ask(&app, &mine, "POST", "/api/market/battle/start", Some(json!({ "chapter": 1, "stage": 1, "team": team }))).await;
