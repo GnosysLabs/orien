@@ -598,7 +598,8 @@
   .why :global(svg) { margin-top: 1px; }
   .today .why { flex-basis: 100%; }
 
-  .body { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(360px, 1fr); min-height: 0; }
+  /* The map and stage keep their own room; the Carnival Arena follows under them and the page scrolls to it. */
+  .body { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(360px, 1fr); grid-template-rows: minmax(480px, 1fr) auto; min-height: 0; overflow-y: auto; }
   .map { --gutter-inner: var(--gutter); overflow-y: auto; padding: 0 var(--gutter) 18px; min-height: 0; }
   .chapter { display: grid; grid-template-columns: minmax(150px, 190px) minmax(0, 1fr); align-items: center; gap: 18px;
     margin-inline: calc(var(--gutter) * -1); padding: 16px var(--gutter); border-bottom: 1px solid var(--stroke); }
@@ -696,7 +697,7 @@
   @container adventure (max-width: 900px) {
     /* One scrolling column. A grid here would squeeze the map to fit the window. */
     .sheet { display: block; overflow-y: auto; overscroll-behavior: contain; }
-    .body { grid-template-columns: minmax(0, 1fr); }
+    .body { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; overflow: visible; }
     .map, .stage { overflow: visible; }
     .stage { border-inline-start: 0; border-top: 1px solid var(--stroke); }
     .guide.within { display: none; }
