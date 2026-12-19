@@ -1908,5 +1908,6 @@
   "Nesting: something is waiting for you": "Гнездование: вас что-то ждёт",
   "This spot is kept for your waiting egg. It moves in when it hatches.": "Это место занято для вашего яйца. Когда оно вылупится, малыш переедет сюда.",
   "This account can't enter the Carnival Arena right now.": "Этот аккаунт сейчас не может войти на Карнавальную арену.",
-  "Invalid request body.": "Некорректные данные запроса."
+  "Invalid request body.": "Некорректные данные запроса.",
+  "Collectables": "Коллекционные предметы"
 }

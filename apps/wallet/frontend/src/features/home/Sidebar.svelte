@@ -14,6 +14,7 @@
   import Users from '@lucide/svelte/icons/users-round';
   import Blocks from '@lucide/svelte/icons/blocks';
   import Flag from '@lucide/svelte/icons/flag';
+  import Gem from '@lucide/svelte/icons/gem';
   import Planet from '../orienverse/Planet.svelte';
   import Settings from '@lucide/svelte/icons/settings';
   import PanelLeft from '@lucide/svelte/icons/panel-left';
@@ -55,7 +56,7 @@
   }
   const groups = [
     { title: null, links: [['Wallet', Wallet], ['Nexus', Dashboard], ['Exchange', ArrowLeftRight]] },
-    { title: 'Network', links: [['Mining', Pickaxe], ['Staking', ShieldUser], ['Explorer', Telescope]] },
+    { title: 'Network', links: [['Mining', Pickaxe], ['Staking', ShieldUser], ['Explorer', Telescope], ['Collectables', Gem]] },
     { title: 'Social', links: [['Messages', Message], ['Community', Users], ['Orienverse', Planet], ['Crew', Flag], ['Apps', Blocks]] },
   ] as const;
 </script>

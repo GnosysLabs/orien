@@ -1908,5 +1908,6 @@
   "Nesting: something is waiting for you": "घोंसला: आपके लिए कुछ इंतज़ार कर रहा है",
   "This spot is kept for your waiting egg. It moves in when it hatches.": "यह जगह आपके इंतज़ार कर रहे अंडे के लिए रखी है। फूटने पर वह यहाँ आ जाएगा।",
   "This account can't enter the Carnival Arena right now.": "यह खाता अभी कार्निवल एरीना में शामिल नहीं हो सकता।",
-  "Invalid request body.": "अनुरोध का डेटा अमान्य है।"
+  "Invalid request body.": "अनुरोध का डेटा अमान्य है।",
+  "Collectables": "संग्रहणीय"
 }

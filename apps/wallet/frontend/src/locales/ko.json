@@ -1908,5 +1908,6 @@
   "Nesting: something is waiting for you": "둥지 틀기: 확인할 것이 있어요",
   "This spot is kept for your waiting egg. It moves in when it hatches.": "이 자리는 부화를 기다리는 알을 위해 비워 두었습니다. 부화하면 여기로 옵니다.",
   "This account can't enter the Carnival Arena right now.": "이 계정은 지금 카니발 아레나에 입장할 수 없습니다.",
-  "Invalid request body.": "요청 내용이 올바르지 않습니다."
+  "Invalid request body.": "요청 내용이 올바르지 않습니다.",
+  "Collectables": "컬렉터블"
 }

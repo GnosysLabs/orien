@@ -1908,5 +1908,6 @@
   "Nesting: something is waiting for you": "Nidification : quelque chose t’attend",
   "This spot is kept for your waiting egg. It moves in when it hatches.": "Cette place est réservée à ton œuf en attente. Il s’y installera dès l’éclosion.",
   "This account can't enter the Carnival Arena right now.": "Ce compte ne peut pas entrer dans l’Arène du Carnaval pour le moment.",
-  "Invalid request body.": "Corps de requête invalide."
+  "Invalid request body.": "Corps de requête invalide.",
+  "Collectables": "Objets de collection"
 }
