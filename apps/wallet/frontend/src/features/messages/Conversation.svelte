@@ -707,6 +707,7 @@
         {@const showTools = !out && viewer && (allowed || (room && !own)) && !['deleted', 'paid', 'request'].includes(message.kind ?? '')}
         {@const bare = big > 0 || sticker || (!!message.envelope && message.kind !== 'deleted')}
         {@const skin = !bare && !media && message.kind !== 'deleted' ? bubbleOf(lookOf(message)) : undefined}
+        {@const captionSkin = media && message.kind !== 'deleted' ? bubbleOf(lookOf(message)) : undefined}
         {@const reactions = chips(message)}
         {@const sentWith = effectOf(message)}
         {#if message.kind === 'system'}
@@ -755,7 +756,7 @@
                       <span dir="auto">{quoteText(quote)}</span>
                     </button>
                   {/snippet}
-                  <Content {message} {members} {picture} {open} youtube={client.youtube} quote={message.reply_to ? replyQuote : undefined}
+                  <Content {message} {members} skin={captionSkin} {picture} {open} youtube={client.youtube} quote={message.reply_to ? replyQuote : undefined}
                     translation={translated(message.id)} bind:original={originals[message.id]}/>
                   {#if !hasByline}
                     {@render timestamp(message)}
@@ -927,6 +928,9 @@
   .named .bubble { outline: 1px solid var(--accent); }
   /* A bubble skin from the Rays shop, on both sides of the chat. */
   .bubble.skin, .own .bubble.skin { background: var(--skin); box-shadow: var(--skin-edge, none); }
+  /* A caption under a photo, GIF or shared post wears the sender's skin too. */
+  :is(.media, .sticker) .bubble :global(.caption.skin), .own :is(.media, .sticker) .bubble :global(.caption.skin) { background: var(--skin); box-shadow: var(--skin-edge, none); position: relative; overflow: hidden; isolation: isolate; }
+  .own :is(.media, .sticker) .bubble :global(.caption.skin)::before { display: none; }
   .own .bubble.skin::before { display: none; }
   .removed { color: var(--dim); font-style: italic; }
   .bubble strong { display: block; margin-top: 3px; font-weight: 570; }
