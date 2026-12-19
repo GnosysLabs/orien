@@ -105,7 +105,10 @@
 /* The outer box keeps the avatar's size, the face sits inside it.
    --s is the avatar size, so every frame scales with it. */
 .look-frame { position: relative; flex: none; display: inline-grid; grid-template: 100% / 100%; box-sizing: border-box;
-  border-radius: 50%; padding: max(1.5px, calc(var(--s) * .065)); isolation: isolate; }
+  border-radius: 50%; padding: max(1.5px, calc(var(--s) * .065)); isolation: isolate;
+  /* Top, not the text baseline: on a baseline the line's descender space would make whatever
+     holds the frame taller than wide, and a dark circle behind it would sit lower than the ring. */
+  vertical-align: top; }
 .look-frame > * { position: relative; z-index: 1; width: 100% !important; height: 100% !important; }
 .look-frame::before, .look-frame::after { pointer-events: none; }
 .look-ring { padding: max(1.5px, calc(var(--s) * .05)); background: var(--look-tone); }
