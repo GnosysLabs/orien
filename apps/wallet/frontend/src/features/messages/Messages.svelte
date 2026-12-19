@@ -22,11 +22,14 @@
   import Dialog from '../community/Dialog.svelte';
   import Loading from '../../components/Loading.svelte';
   import { FeedState, setFeed, type FeedMemory } from '../community/feed.svelte.ts';
+  import type { Tip } from '../community/tips.ts';
   import type { CommunityClient } from '../../services/community.ts';
   import { superSource } from '../looks/supers.svelte.ts';
 
-  let { menu, banner, client, exit, mailbox, owner, openPost, names = {}, community, feedMemory, viewProfile, openShop }: {
+  let { menu, banner, client, exit, mailbox, owner, openPost, names = {}, community, feedMemory, viewProfile, openShop, tip }: {
     community?: CommunityClient; feedMemory?: FeedMemory; viewProfile?: (name: string) => void;
+    /** The wallet a profile card's Tip pays from: the same ORN send as Community's tips. */
+    tip?: Tip;
     /** The Rays shop, on a tab: the effect picker opens it on Send effects, the sticker picker on Stickers. */
     openShop?: (tab: string) => void;
     names?: Record<string, string>;
@@ -39,7 +42,7 @@
   // The small profile card on hover (and its tip, list and card dialogs) uses
   // the same Community loader; "View profile" goes to the Community page.
   const cards = untrack(() => community && feedMemory
-    ? setFeed(new FeedState(community, feedMemory, { message: target => void navigate(target), explorer: () => {}, tip: undefined }, settings.language)) : undefined);
+    ? setFeed(new FeedState(community, feedMemory, { message: target => void navigate(target), explorer: () => {}, tip }, settings.language)) : undefined);
   if (cards && viewProfile) cards.profile = name => viewProfile(name);
   // Share the chats' pictures, so a face already in the list is instant on the card.
   if (cards) { cards.picture = name => picture(name); cards.say = format; }
