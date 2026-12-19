@@ -701,8 +701,8 @@
         {@const hasByline = room || group}
         {@const person = own ? message.author ?? page.you ?? you : message.author ?? peer}
         {@const invite = message.kind !== 'deleted' && crewCards && !!crewInviteIn(message.body)}
-        {@const media = message.kind !== 'deleted' && (!!message.pictures?.length || !!message.gif || invite)}
-        {@const privateMedia = media && !room && !group && !invite}
+        {@const media = message.kind !== 'deleted' && (!!message.pictures?.length || !!message.gif || invite || (!!message.post && !message.post.gone))}
+        {@const privateMedia = media && !room && !group && !invite && !message.post}
         {@const out = message.id < 0 ? going.get(message.id) : undefined}
         {@const showTools = !out && viewer && (allowed || (room && !own)) && !['deleted', 'paid', 'request'].includes(message.kind ?? '')}
         {@const bare = big > 0 || sticker || (!!message.envelope && message.kind !== 'deleted')}
@@ -915,7 +915,7 @@
   .media .bubble time { display: block; margin: 2px 0 0; font-size: 11px; color: var(--dim); }
   .own .media time { text-align: right; }
   /* A tall picture narrows to its own shape; yours stays against your side. */
-  .own .media .bubble :global(.media), .own .media .bubble :global(.invite) { margin-left: auto; }
+  .own .media .bubble :global(.media), .own .media .bubble :global(.invite), .own .media .bubble :global(.post) { margin-left: auto; }
   :is(.media, .sticker) .bubble :global(.caption) { width: fit-content; max-width: 100%; background: var(--surface); border-radius: 5px 15px 15px; padding: 10px 13px; }
   .own :is(.media, .sticker) .bubble :global(.caption) { margin-left: auto; border-radius: 15px 5px 15px 15px; background: var(--selected); position: relative; isolation: isolate; text-align: left; }
   .own :is(.media, .sticker) .bubble :global(.caption)::before { content: ''; background: var(--accent); opacity: .14; border-radius: inherit; position: absolute; inset: 0; z-index: -1; }
