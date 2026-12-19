@@ -66,14 +66,6 @@
     else if (!world.mine) quest = 'adopt';
     else { quest = undefined; reading = false; adventuring = true; }
   }
-  // Nesting: pair two Oriens for an egg, as a page over the village like the adventure.
-  let nesting = $state(false);
-  function nest() {
-    if (!act || !world) return;
-    if (viewer == null || error === 'login') quest = 'login';
-    else if (!world.mine) quest = 'adopt';
-    else { quest = undefined; reading = false; nesting = true; }
-  }
   // Your house: the Oriens living with you, over the village.
   let housing = $state(false);
   // Dedicated Nesting Sanctuary page over the village.
@@ -223,14 +215,6 @@
     <button class="hud gazette" onclick={() => reading=true} title={t('Gazette')} aria-label={t('Gazette')}>
       <Newspaper size={17}/><span>{t('Gazette')}</span>
       {#if !world.village.projects.helped && world.village.projects.items.some(item=>item.finished==null)}<i></i>{/if}
-    </button>
-  {/if}
-{/snippet}
-
-{#snippet nestButton()}
-  {#if world && act}
-    <button class="hud nest" onclick={nest} title={t('Nesting')} aria-label={t('Nesting')}>
-      <Egg size={17}/><span>{t('Nesting')}</span>
     </button>
   {/if}
 {/snippet}

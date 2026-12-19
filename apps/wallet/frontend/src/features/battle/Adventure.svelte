@@ -692,12 +692,14 @@
   .who b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13.5px; font-weight: 640; color: var(--ink); }
   .who .lvl, .who .form { font-size: 11px; font-weight: 640; padding: 1px 6px; border-radius: 999px; background: var(--surface); border: 1px solid var(--stroke); color: var(--dim); font-variant-numeric: tabular-nums; }
   .who .form { color: var(--ink); border-color: color-mix(in srgb, #ffcf6a 55%, var(--stroke)); background: color-mix(in srgb, #ffcf6a 14%, transparent); }
-  .mode-tabs { display: inline-flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--surface); border: 1px solid var(--stroke); flex: none; margin-right: 6px; }
-  .mode-tabs button { padding: 5px 12px; border-radius: 7px; font-size: 12.5px; font-weight: 600; color: var(--dim); }
-  .mode-tabs button.on { background: var(--ink); color: var(--background); }
-  .mode-btn { padding: 5px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 600; border: 1px solid var(--stroke); background: var(--surface); color: var(--ink); margin-left: auto; }
-  .mode-btn.on { background: var(--ink); color: var(--background); border-color: transparent; }
-  .arena-page { padding: 6px var(--gutter, 22px) 24px; max-width: 760px; margin: 0 auto; width: 100%; }
+  .mode-tabs { display: inline-flex; gap: 4px; padding: 3px; border-radius: 999px; border: 1px solid var(--stroke); flex: none; margin-right: 6px; align-self: center; }
+  .mode-tabs button { padding: 5px 13px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--dim); background: none; border: 1px solid transparent; }
+  .mode-tabs button:hover { color: var(--ink); }
+  .mode-tabs button.on { color: var(--ink); border-color: color-mix(in srgb, #ffcf6a 60%, var(--stroke)); background: color-mix(in srgb, #ffcf6a 12%, transparent); }
+  .mode-btn { padding: 5px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; border: 1px solid var(--stroke); background: none; color: var(--ink); margin-left: auto; }
+  .mode-btn.on { border-color: color-mix(in srgb, #ffcf6a 60%, var(--stroke)); background: color-mix(in srgb, #ffcf6a 12%, transparent); }
+  /* The arena fills the sheet under the header, on the same glass, and scrolls inside it like the adventure's body. */
+  .arena-page { grid-row: 2 / -1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; width: 100%; }
   .who em { font-style: normal; color: color-mix(in srgb, #ffb35c 70%, var(--ink)); }
   .owner { display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; }
   .kit span[style] { color: color-mix(in srgb, var(--k) 70%, var(--ink)); }

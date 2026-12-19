@@ -16,7 +16,6 @@
   import { problem } from '../messages/model.ts';
   import Orien from './Orien.svelte';
   import PetAvatar from './PetAvatar.svelte';
-  import Nesting from './Nesting.svelte';
   import { bubbleOf } from '../looks/looks.ts';
   import Rain from '../looks/Rain.svelte';
   import Avatar from '../messages/Avatar.svelte';
