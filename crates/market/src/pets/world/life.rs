@@ -3,6 +3,7 @@
 mod friends;
 pub(super) mod history;
 use super::SIZE;
+use super::houses::{Dweller, houses_of};
 use crate::pets::drawn;
 use crate::store::Store;
 use anyhow::Result;
@@ -15,6 +16,10 @@ pub(super) const TURN: i64 = 90;
 pub(super) const DAY: i64 = 8;
 // 96 turns = twelve Orienverse days. Keep visits bounded per home.
 const KEEP: i64 = 96;
+// The everyday places an Orien goes on its own.
+const ORDINARY: [&str; 8] = [
+    "music", "garden", "flowers", "fish", "market", "bakery", "picnic", "mill",
+];
 
 pub(super) fn create(store: &Store) -> Result<()> {
     store.db.execute_batch(
@@ -49,6 +54,17 @@ struct Neighbor {
 }
 
 impl Neighbor {
+    fn of(plot: i64, owner: i64, orien: &Dweller) -> Self {
+        Neighbor {
+            plot,
+            owner,
+            account: orien.account,
+            seed: orien.seed,
+            traits: orien.traits.clone(),
+            likes: orien.likes.clone(),
+            hatched: orien.hatched,
+        }
+    }
     fn birthday(&self, turn: i64) -> bool {
         // One Orienverse year is four seasons of one real day each.
         let age = turn - self.hatched / TURN;
@@ -81,10 +97,7 @@ impl Neighbor {
                 return event;
             }
         }
-        let ordinary = [
-            "music", "garden", "flowers", "fish", "market", "bakery", "picnic", "mill",
-        ];
-        let mut choices = ordinary.to_vec();
+        let mut choices = ORDINARY.to_vec();
         for interest in self.traits.iter().chain(&self.likes) {
             let place = match interest.as_str() {
                 "warm" | "cooking" => "bakery",
@@ -101,6 +114,25 @@ impl Neighbor {
             choices.extend([place; 3]);
         }
         choices[drawn(self.seed, turn as u64 + 321, choices.len())]
+    }
+    // A housemate lives its own day, and now and then tags along when the
+    // Orien leading its house goes somewhere ordinary on its own. Never on
+    // a visit: friendships belong to the house.
+    fn housemate(&self, turn: i64, sky: &Sky, lead: Option<&Value>) -> String {
+        if self.birthday(turn) {
+            return "birthday".into();
+        }
+        let own = self.outing(turn, sky);
+        if let Some(plan) = lead
+            && plan["peer"].is_null()
+            && let Some(kind) = plan["kind"].as_str()
+            && ORDINARY.contains(&kind)
+            && !matches!(own, "sleep" | "shelter")
+            && self.roll(turn, 11) < 30
+        {
+            return kind.into();
+        }
+        own.into()
     }
 }
 
@@ -144,29 +176,36 @@ pub(crate) fn weather_at(district: i64, at: u64) -> &'static str {
     sky(district, at as i64 / TURN).weather
 }
 
+// One per house with an Orien in it, led by the first Orien there
+// (houses.rs). Each house has its own outings and friends.
 fn neighbors(store: &Store, district: i64) -> Result<Vec<Neighbor>> {
     let first = district * SIZE;
-    let mut q = store.db.prepare_cached(
-        "SELECT h.plot,p.owner,p.account,p.seed,p.traits,p.likes,p.hatched FROM orien_homes h
-         JOIN pets p ON p.owner=h.owner WHERE h.plot>?1 AND h.plot<=?2
-         AND NOT EXISTS (SELECT 1 FROM suspended WHERE account IN (p.owner,p.account))
-         ORDER BY h.plot",
-    )?;
-    let rows = q.query_map([first, first + SIZE], |r| {
-        let list = |i| -> rusqlite::Result<Vec<String>> {
-            Ok(serde_json::from_str(&r.get::<_, String>(i)?).unwrap_or_default())
+    let plots: Vec<(i64, i64, i64)> = store
+        .db
+        .prepare_cached(
+            "SELECT h.plot,h.owner,h.house FROM orien_homes h WHERE h.plot>?1 AND h.plot<=?2
+             AND NOT EXISTS (SELECT 1 FROM suspended WHERE account=h.owner)
+             ORDER BY h.plot",
+        )?
+        .query_map([first, first + SIZE], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut known = HashMap::new();
+    let mut people = Vec::new();
+    for (plot, owner, house) in plots {
+        let Some(lead) = houses_of(store, &mut known, owner)?
+            .get(house as usize)
+            .and_then(|oriens| oriens.first())
+        else {
+            continue;
         };
-        Ok(Neighbor {
-            plot: r.get(0)?,
-            owner: r.get(1)?,
-            account: r.get(2)?,
-            seed: r.get(3)?,
-            traits: list(4)?,
-            likes: list(5)?,
-            hatched: r.get(6)?,
-        })
-    })?;
-    Ok(rows.collect::<rusqlite::Result<_>>()?)
+        if let Some(account) = lead.account
+            && store.is_suspended(account)?
+        {
+            continue;
+        }
+        people.push(Neighbor::of(plot, owner, lead));
+    }
+    Ok(people)
 }
 
 fn blocked(store: &Store, a: &Neighbor, b: &Neighbor) -> Result<bool> {
@@ -342,11 +381,14 @@ pub(crate) fn advance(store: &Store, at: u64) -> Result<()> {
     Ok(())
 }
 
+// `crews` has the housemates each resident shows, by plot, with their
+// owner: `mates` gives what each of those does, by its place in the list.
 pub(super) fn timeline(
     store: &Store,
     district: i64,
     at: u64,
     residents: &mut [Value],
+    crews: &HashMap<i64, (i64, Vec<Dweller>)>,
 ) -> Result<Value> {
     let turn = at as i64 / TURN;
     let people = neighbors(store, district)?;
@@ -385,20 +427,36 @@ pub(super) fn timeline(
             }
             plans.push(json!({"plot":plot,"kind":kind,"peer":peer,"bond":bond.min(3)}));
         }
-        timeline.push(json!({"turn":slot,"weather":sky.weather,"event":sky.event,"season":sky.season,"plans":plans}));
+        // Kept out of plans, which older wallets read one per plot.
+        let mut mates = Vec::new();
+        for resident in residents.iter() {
+            let Some(plot) = resident["plot"].as_i64() else {
+                continue;
+            };
+            let Some((owner, crew)) = crews.get(&plot) else {
+                continue;
+            };
+            let lead = plans.iter().find(|p| p["plot"] == plot);
+            for (i, mate) in crew.iter().enumerate() {
+                let kind = Neighbor::of(plot, *owner, mate).housemate(slot, &sky, lead);
+                mates.push(json!({"plot":plot,"mate":i,"kind":kind}));
+            }
+        }
+        timeline.push(json!({"turn":slot,"weather":sky.weather,"event":sky.event,"season":sky.season,"plans":plans,"mates":mates}));
     }
     Ok(json!(timeline))
 }
 
 // A reset clears memories without cancelling an outing another Orien is on.
 pub(crate) fn forget(store: &Store, owner: i64, at: u64) -> Result<()> {
-    store.db.execute("DELETE FROM orien_keepsakes WHERE plot=(SELECT plot FROM orien_homes WHERE owner=?1)", [owner])?;
+    // Only the first house: the one the Orien in Messages leads.
+    store.db.execute("DELETE FROM orien_keepsakes WHERE plot=(SELECT plot FROM orien_homes WHERE owner=?1 AND house=0)", [owner])?;
     store.db.execute(
-        "DELETE FROM orien_bonds WHERE (SELECT plot FROM orien_homes WHERE owner=?1) IN (a,b)",
+        "DELETE FROM orien_bonds WHERE (SELECT plot FROM orien_homes WHERE owner=?1 AND house=0) IN (a,b)",
         [owner],
     )?;
     store.db.execute(
-        "DELETE FROM orien_visits WHERE plot=(SELECT plot FROM orien_homes WHERE owner=?1)
+        "DELETE FROM orien_visits WHERE plot=(SELECT plot FROM orien_homes WHERE owner=?1 AND house=0)
          AND turn<?2",
         params![owner, at as i64 / TURN],
     )?;
@@ -438,14 +496,19 @@ pub(crate) fn recall(store: &Store, owner: i64, at: u64) -> Result<String> {
         "SELECT v.turn,v.kind,v.bond,a.name,v.plot,v.peer FROM orien_homes home
          JOIN pets p ON p.owner=home.owner JOIN orien_visits v ON v.plot=home.plot
          LEFT JOIN orien_homes other ON other.plot=v.peer
-         LEFT JOIN pets friend ON friend.owner=other.owner
-         LEFT JOIN accounts a ON a.id=friend.account
-         WHERE home.owner=?1 AND v.turn<?2 AND v.turn>=?3 AND v.kind!='sleep'
+         -- The friend leads the other house: the one in Messages in a first
+         -- house, else the first of its three at home (houses.rs).
+         LEFT JOIN accounts a ON a.id=CASE other.house
+            WHEN 0 THEN (SELECT account FROM pets WHERE owner=other.owner)
+            ELSE (SELECT h.account FROM pet_home h WHERE h.owner=other.owner
+                  AND (SELECT COUNT(*) FROM pet_home e WHERE e.owner=h.owner AND e.id<h.id)=other.house*3-1)
+         END
+         WHERE home.owner=?1 AND home.house=0 AND v.turn<?2 AND v.turn>=?3 AND v.kind!='sleep'
          AND (v.bond=0 OR (a.name IS NOT NULL AND
-            NOT EXISTS (SELECT 1 FROM suspended WHERE account IN (friend.owner,friend.account))
+            NOT EXISTS (SELECT 1 FROM suspended WHERE account IN (other.owner,a.id))
             AND NOT EXISTS(SELECT 1 FROM blocks WHERE
-             (blocker IN (p.owner,p.account) AND blocked IN (friend.owner,friend.account)) OR
-             (blocker IN (friend.owner,friend.account) AND blocked IN (p.owner,p.account)))))
+             (blocker IN (p.owner,p.account) AND blocked IN (other.owner,a.id)) OR
+             (blocker IN (other.owner,a.id) AND blocked IN (p.owner,p.account)))))
          ORDER BY v.turn DESC LIMIT 16",
     )?;
     let mut rows = q.query([owner, turn, turn - KEEP])?;
@@ -570,20 +633,20 @@ mod tests {
         advance(&store, start).unwrap();
         assert!(recall(&store, a, start).unwrap().is_empty());
         let mut people = vec![json!({"plot":1}), json!({"plot":2})];
-        let before = timeline(&store, 0, start, &mut people).unwrap();
+        let before = timeline(&store, 0, start, &mut people, &HashMap::new()).unwrap();
         advance(&store, start + 20).unwrap();
         assert_eq!(
             before,
-            timeline(&store, 0, start + 20, &mut people).unwrap()
+            timeline(&store, 0, start + 20, &mut people, &HashMap::new()).unwrap()
         );
         for i in 0..64 {
             let at = start + i * 90;
-            let view = timeline(&store, 0, at, &mut people).unwrap();
+            let view = timeline(&store, 0, at, &mut people, &HashMap::new()).unwrap();
             let plan = &view[0]["plans"][0];
             if plan["peer"] == 2 {
                 assert_eq!(view[0]["plans"][1]["peer"], 1);
                 assert_eq!(view[0]["plans"][1]["kind"], plan["kind"]);
-                let private = timeline(&store, 0, at, &mut people[..1]).unwrap();
+                let private = timeline(&store, 0, at, &mut people[..1], &HashMap::new()).unwrap();
                 assert!(private[0]["plans"][0]["peer"].is_null());
                 assert!(recall(&store, a, at + 90).unwrap().contains("sam_pet"));
                 store.block_account(b, a, true).unwrap();
@@ -603,5 +666,82 @@ mod tests {
             }
         }
         panic!("the two neighbors never met");
+    }
+
+    #[test]
+    fn housemates_live_their_own_day_and_sometimes_tag_along() {
+        let mate = Neighbor {
+            plot: 1,
+            owner: 1,
+            account: None,
+            seed: 7,
+            traits: vec!["calm".into(), "curious".into()],
+            likes: vec!["tea".into(), "music".into()],
+            hatched: 0,
+        };
+        let solo = json!({"plot":1,"kind":"mill","peer":null,"bond":0});
+        let visit = json!({"plot":1,"kind":"visit","peer":2,"bond":1});
+        let asleep = json!({"plot":1,"kind":"sleep","peer":null,"bond":0});
+        let mut along = 0;
+        for turn in 1000..1400 {
+            let sky = sky(0, turn);
+            let own = mate.outing(turn, &sky);
+            for lead in [None, Some(&visit), Some(&asleep)] {
+                assert_eq!(mate.housemate(turn, &sky, lead), own);
+            }
+            let with = mate.housemate(turn, &sky, Some(&solo));
+            assert_eq!(with, mate.housemate(turn, &sky, Some(&solo)));
+            if with != own {
+                assert_eq!(with, "mill");
+                assert!(!matches!(own, "sleep" | "shelter"), "{own}");
+                along += 1;
+            }
+        }
+        assert!((40..160).contains(&along), "{along}");
+        let birthday = 4 * 86400 / TURN;
+        assert_eq!(mate.housemate(birthday, &sky(0, birthday), Some(&solo)), "birthday");
+    }
+
+    #[test]
+    fn only_the_orien_in_messages_remembers_its_own_house() {
+        use crate::pets::world::tests::at_home;
+        let store = Store::in_memory().unwrap();
+        let maya = hatched(&store, "maya");
+        let sam = hatched(&store, "sam");
+        store
+            .db
+            .execute("INSERT INTO shop_free(account) VALUES (?1)", [maya])
+            .unwrap();
+        store.buy_house(maya, 10).unwrap();
+        for (name, seed) in [("ash", 1), ("bay", 2), ("cove", 3)] {
+            at_home(&store, maya, name, seed);
+        }
+        // Sam's Orien met cove, who leads maya's second house (plot 3).
+        store
+            .db
+            .execute_batch(
+                "INSERT INTO orien_visits(plot,turn,kind,peer,bond) VALUES
+                 (2,1,'gift',3,1),(3,1,'gift',2,1),(3,2,'bonfire',NULL,0)",
+            )
+            .unwrap();
+        let at = 3 * TURN as u64;
+        let memories = recall(&store, sam, at).unwrap();
+        assert!(memories.contains("with the Orien cove"), "{memories}");
+        assert!(recall(&store, maya, at).unwrap().is_empty());
+        let cove = store
+            .db
+            .query_row("SELECT id FROM accounts WHERE name='cove'", [], |r| r.get::<_, i64>(0))
+            .unwrap();
+        store.block_account(cove, sam, true).unwrap();
+        assert!(!recall(&store, sam, at).unwrap().contains("cove"));
+        // Forgetting is only for the Orien in Messages and its own plot.
+        store.pet_forget(maya, None).unwrap();
+        assert_eq!(
+            store
+                .db
+                .query_row("SELECT COUNT(*) FROM orien_visits WHERE plot=3", [], |r| r.get::<_, i64>(0))
+                .unwrap(),
+            2
+        );
     }
 }
