@@ -106,6 +106,10 @@
     </dl>
     {#if adding}
       <section>
+        <div class="signin">
+          <strong>Orien Wallet</strong>
+          <p>{t('On the new computer, sign in to the same Orien Network account. No pairing code needed.')}</p>
+        </div>
         <div class="pair">
           <span>{t('Pairing code')}</span>
           <b>{validCode(code) ? code : '—'}</b>
@@ -128,7 +132,6 @@
         {/if}
         <details>
           <summary>Orien Wallet</summary>
-          <p>{t('On the new computer, sign in to the same Orien Network account. No pairing code needed.')}</p>
           <p class="path">{t('Settings')} → {t('Edit Profile')}</p>
           <p class="path">{t('Mining')} → {t('This computer')} → {t('Start mining')}</p>
           <p>{t('Check the payout address before you start mining. Signing in does not copy your wallets.')}</p>
@@ -203,6 +206,9 @@
   .path { color: var(--ink); margin: 4px 0; }
   details { margin-top: 10px; }
   summary { cursor: pointer; padding: 6px 0; font-size: 13px; }
+  .signin { margin-bottom: 20px; padding: 14px 16px; border-radius: 12px; background: var(--background); border: 1px solid var(--stroke); }
+  .signin strong { font-size: 14px; }
+  .signin p { margin-top: 2px; color: var(--quiet); }
   .pair { margin-bottom: 12px; }
   .fine { font-size: 12px; }
   section details { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--divider); }
