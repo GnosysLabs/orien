@@ -237,7 +237,9 @@ mod tests {
         let kept: String = orien_net::keys::random_seed().iter().map(|b| format!("{b:02x}")).collect();
         let mut wallet = Wallet::create(&file).unwrap();
         wallet.set_password(Some(&kept)).unwrap();
-        let typed = Wallet::open(&file, Some("the password I know")).unwrap_err();
+        let typed = Wallet::open(&file, Some("the password I know"))
+            .err()
+            .expect("a typed password must not open it");
         assert_eq!(Source::Typed.failure(&typed), WRONG);
         assert_eq!(Wallet::open(&file, Some(&kept)).unwrap().address(), wallet.address());
         let _ = std::fs::remove_dir_all(&dir);
