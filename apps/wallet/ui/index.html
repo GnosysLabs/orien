@@ -23752,24 +23752,23 @@
     try { Promise.resolve(OrienV1.playSendEffect(kind, $("chat"), from || null)).catch(() => {}); } catch {}
   }
   // After the open chat's messages come in. The first look at a chat plays
-  // its newest effect if it's under a day old and hasn't played here (one,
-  // never a run of them); after that, what's new since the last look plays
+  // nothing: effects are only for whoever was in the chat when they arrived.
+  // After that, what's new since the last look plays
   // as it lands (the latest, when a few land together). Nothing plays, and
   // nothing counts as seen, while the chat or the app is out of sight.
   function sfxScan() {
     const scope = sfxScope();
     if (!sfx || !scope || !sfxOn() || $("chat").hidden || document.hidden) return;
     const msgs = sfxMsgs();
-    let newest = 0, last = null;
+    let newest = 0;
     for (const m of msgs) {
       const id = Number(m.id) || 0;
       if (id > newest) newest = id;
-      if (sfxLive(m) && (!last || id > Number(last.id))) last = m;
     }
     if (scope !== sfx.scope) {
       if (!msgs.length) return;
+      // What's already there when the chat opens stays still.
       sfx.scope = scope; sfx.newest = newest;
-      if (last && Date.now() / 1000 - Number(last.created) < 86400 && OrienV1.firstPlay(`${scope}:${last.id}`)) sfxPlay(last.effect, sfxFrom(last.id));
       return;
     }
     if (newest <= sfx.newest) return;
