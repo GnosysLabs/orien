@@ -40,7 +40,7 @@
   import Rain from '../looks/Rain.svelte';
   import { bubbleOf, effectOf } from '../looks/looks.ts';
   import Orien from '../pets/Orien.svelte';
-  import { districtOf, homeOf, readWorld, type Period, type Resident, type World } from './world.ts';
+  import { districtOf, mateKey, readWorld, type Period, type World } from './world.ts';
   import { activities, scene, type Selection } from './scene.ts';
 
   let { read, picture, viewer, legacy, act: phoneAct, chat, community, menu, banner, signIn, adopt, exit }: {
@@ -135,8 +135,6 @@
   const seasons = { spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter' } as const;
   let world = $state.raw<World>();
   let selected = $state.raw<Selection | null>(null);
-  // Any Orien living in one of the viewer's houses, the first one or not.
-  const yours = (pet: Resident) => homeOf(pet) === world?.mine || !!world?.houses?.includes(homeOf(pet));
   let busy = $state(false);
   let error = $state<'login' | 'unavailable'>();
   let paused = $state(matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -149,14 +147,15 @@
     world = undefined;
   }
 
-  async function visit(district?: number, find = false) {
+  async function visit(district?: number, find = false, target?: number) {
     if (busy || disposed) return;
     busy = true;
     const start = performance.now();
     try {
       const data = readWorld(await read(viewer ?? null, district));
       if (disposed) return;
-      if (find && !data.residents.some(p => p.plot === data.mine)) throw 'unavailable';
+      const aim = target ?? data.mine;
+      if (find && !data.residents.some(p => p.plot === (aim && aim >= mateKey(0, 0) ? aim % mateKey(0, 0) : aim))) throw 'unavailable';
       // Align the local monotonic clock with the server, allowing for the return trip.
       const offset = data.time - (start + performance.now()) / 2;
       const same = world?.district === data.district;
@@ -171,7 +170,7 @@
       current.sync(performance.now() + offset, data.timeline);
       world = data;
       error = undefined;
-      if (find && data.mine) current.select({ plot: data.mine, home: false });
+      if (find && aim) current.select({ plot: aim, home: false });
     } catch (e) {
       if (disposed) return;
       const login = e === 'signed-out' || e === 'account-changed' || e === 'locked';
@@ -180,11 +179,39 @@
     } finally { busy = false; }
   }
 
-  function findMine() {
-    if (!world?.mine) return;
-    const plot = world.mine;
-    if (current && world.residents.some(p => p.plot === plot)) current.select({ plot, home: false });
-    else void visit(districtOf(plot), true);
+  // Find My Orien: with more than one Orien (or house), a short list chooses which to show.
+  // Houses in other districts are read when the list opens, to learn who lives there.
+  type Mine = { key: number; name: string | null; house: number };
+  let picking = $state(false);
+  let others = $state.raw<Mine[]>([]);
+  const owned = (data: World): Mine[] => (data.houses ?? (data.mine ? [data.mine] : [])).flatMap((plot, house) => {
+    const r = data.residents.find(p => p.plot === plot);
+    return r ? [{ key: plot, name: r.name, house }, ...(r.housemates ?? []).slice(0, 2).map((m, i) => ({ key: mateKey(plot, i), name: m.name, house }))] : [];
+  });
+  const roster = $derived.by(() => {
+    if (!world) return [] as Mine[];
+    const here = owned(world);
+    const seen = new Set(here.map(m => m.key));
+    return [...here, ...others.filter(m => !seen.has(m.key))].sort((a, b) => a.house - b.house || a.key - b.key);
+  });
+  const crowd = $derived((world?.houses?.length ?? 0) > 1 || roster.length > 1);
+  async function openList() {
+    picking = !picking;
+    const w = world;
+    if (!picking || !w?.houses) return;
+    const away = [...new Set(w.houses.map(districtOf))].filter(d => d !== w.district);
+    const found: Mine[] = [];
+    for (const d of away) {
+      try { found.push(...owned(readWorld(await read(viewer ?? null, d)))); } catch { /* that district stays unlisted */ }
+    }
+    if (!disposed) others = found;
+  }
+  function findMine(key = world?.mine ?? undefined) {
+    picking = false;
+    if (!key) return;
+    const plot = key >= mateKey(0, 0) ? key % mateKey(0, 0) : key;
+    if (current && world?.residents.some(p => p.plot === plot)) current.select({ plot: key, home: false });
+    else void visit(districtOf(plot), true, key);
   }
   // A dot on Nesting when something waits there: an egg ready to hatch, or another player asking.
   // It only looks; a session that ended is left for the page itself to notice.
@@ -360,9 +387,6 @@
                   <House size={15}/>{selected.inside ? t('Peek inside') : t('See home')}
                 </button>
               {/if}
-              {#if act && yours(pet) && !touch}
-                <button class="jump" onclick={() => housing = true}><House size={15}/>{t('Your Houses')}</button>
-              {/if}
               <button class="icon" aria-label={t('Close')} onclick={() => current?.select(null)}><Close size={16}/></button>
             {/if}
           </div>
@@ -390,9 +414,19 @@
               </button>
             {/if}
             {#if world.mine}
-              <button class="finder" onclick={findMine} disabled={busy} aria-label={t('Find My Orien')}>
-                <Locate size={18} strokeWidth={2.25}/><span>{t('Find My Orien')}</span>
-              </button>
+              <span class="findwrap">
+                {#if picking && crowd}
+                  <span class="picks" role="menu">
+                    {#each roster as m (m.key)}
+                      <button role="menuitem" onclick={() => findMine(m.key)}>{m.name ?? t('Your Orien')}</button>
+                    {/each}
+                  </span>
+                {/if}
+                <button class="finder" onclick={() => crowd ? void openList() : findMine()} disabled={busy}
+                  aria-label={t('Find My Orien')} aria-haspopup={crowd ? 'menu' : undefined} aria-expanded={crowd ? picking : undefined}>
+                  <Locate size={18} strokeWidth={2.25}/><span>{t('Find My Orien')}</span>
+                </button>
+              </span>
             {:else if touch}
               <button class="finder" onclick={adopt} aria-label={t('Adopt an Orien')}>
                 <Heart size={18}/><span>{t('Adopt an Orien')}</span>
@@ -496,6 +530,12 @@
   footer .hud { position: relative; }
   .controls { display: flex; align-items: center; gap: 10px; pointer-events: auto; }
   .go { display: contents; }
+  .findwrap { position: relative; display: flex; }
+  .picks { position: absolute; bottom: calc(100% + 8px); left: 0; display: flex; flex-direction: column; gap: 2px; padding: 6px; min-width: 100%;
+    border-radius: 14px; background: #ffe881; border: 1px solid #402e4066; box-shadow: 0 6px 18px #20112360; z-index: 5; }
+  .picks button { padding: 10px 12px; min-height: 40px; border-radius: 10px; text-align: left; white-space: nowrap; font-size: 13px; font-weight: 650; color: #322533; }
+  .picks button:hover { background: #fff1aa; }
+  .picks button:active { background: #ffd459; }
   .finder, .shutter {
     display: flex; align-items: center; gap: 8px; padding: 0 15px; min-height: 44px;
     border-radius: 14px; background: #ffe881; color: #322533; border: 1px solid #402e4066;
@@ -590,12 +630,11 @@
   .touch .resident .identity :global(.look-name) { max-width:100%; }
   .touch .status { width:max-content; max-width:calc(100% - 32px); flex-wrap:wrap; justify-content:center; }
   @media(max-width:374px) {
-    .touch .gazette span { display:none; }
     .touch .location.linked .season { display:none; }
   }
   @media(max-width:430px) {
-    .touch .quest, .touch .nest { min-width:44px; justify-content:center; }
-    .touch .quest span, .touch .nest span { display:none; }
+    .touch .gazette, .touch .quest, .touch .nest { min-width:44px; justify-content:center; }
+    .touch .gazette span, .touch .quest span, .touch .nest span { display:none; }
   }
   @media(max-width:520px) {
     .touch .location.linked { max-width:calc(59% - 22px); }
