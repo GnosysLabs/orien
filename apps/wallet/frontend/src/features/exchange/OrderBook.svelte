@@ -48,9 +48,10 @@
   <div class="middle"><b>{middle}</b><span>{note}</span></div>
   <div class="bids">
     {#each levels.bids as { row, total: sum, share } (row.id)}
-      <button type="button" class="row bid" title={row.name ?? ''} onclick={() => pick(row, 'sell')}>
+      <button type="button" class="row bid" class:mine={row.mine} title={row.name ?? ''} disabled={row.mine} onclick={() => pick(row, 'sell')}>
         <i style:width={(share * 100).toFixed(1) + '%'} aria-hidden="true"></i>
         <span class="price">{unit(row.price)}</span><span class="num">{ornText(row.orn, settings.language)}</span><span class="num dim">{total(sum)}</span>
+        {#if row.mine}<em class="tag">{t('Your offer')}</em>{/if}
       </button>
     {:else}<p class="none">{t('No open buy offers right now')}</p>{/each}
   </div>

@@ -81,11 +81,13 @@ test('the book puts the cheapest sell and the dearest buy nearest the middle', (
     { id: 4, coin: 'btc', side: 'sell', orn: 500e9, lamports: 1e9 },
   ]);
   assert.deepEqual(sales.map(s => s.id), [1, 2]);
-  const book = bookRows([buy(10, '1000', '3'), buy(11, '500', '1.9'), buy(12, '2000', '9', true)], sales);
+  const book = bookRows([buy(10, '1000', '3'), buy(11, '500', '1.9'), buy(12, '2000', '2', true)], sales);
   assert.deepEqual(book.asks.map(r => r.id), [2, 1]);
-  assert.deepEqual(book.bids.map(r => r.id), [11, 10]);
-  assert.equal(book.bids[1]!.depth, 10);
-  assert.equal(book.bids[0]!.depth, 5);
+  // The wallet's own buy order is listed too, marked, so it is never counted out of the depth.
+  assert.deepEqual(book.bids.map(r => r.id), [11, 10, 12]);
+  assert.deepEqual(book.bids.map(r => !!r.mine), [false, false, true]);
+  assert.equal(book.bids[2]!.depth, 10);
+  assert.equal(book.bids[1]!.depth, 5);
   assert.ok(book.asks.every(r => r.depth >= 1 && r.depth <= 10));
   const gap = spread(book)!;
   assert.ok(Math.abs(gap.amount - (0.004 - 0.0038)) < 1e-12);

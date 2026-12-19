@@ -166,7 +166,7 @@ export interface Row {
   depth: number;
   /** The buy order itself, for selling into; sell offers are shown only. */
   offer?: Offer;
-  /** A sell offer of this wallet's own, or whose seller is away. */
+  /** An offer (sell or buy) of this wallet's own, or a sell offer whose seller is away. */
   mine?: boolean; offline?: boolean;
 }
 /** A sell offer the market lists. This wallet can show it but not take it. */
@@ -211,12 +211,12 @@ export interface Book { asks: Row[]; bids: Row[] }
  */
 export function bookRows(buys: readonly Offer[], sales: readonly Sale[]): Book {
   const asks = [...sales].sort((a, b) => a.price - b.price);
-  const bids = buys.filter(o => !o.mine).map(o => ({ o, orn: unitsOf(o.orn), sol: unitsOf(o.sol), price: offerPrice(o) }))
+  const bids = buys.map(o => ({ o, orn: unitsOf(o.orn), sol: unitsOf(o.sol), price: offerPrice(o) }))
     .filter(x => x.orn > 0).sort((a, b) => b.price - a.price);
   const mostAsk = Math.max(1, ...asks.map(a => a.orn)), mostBid = Math.max(1, ...bids.map(b => b.orn));
   return {
     asks: asks.map(a => ({ id: a.id, price: a.price, orn: a.orn, sol: a.sol, name: a.name, depth: depthOf(a.orn, mostAsk), mine: a.mine, offline: a.offline })),
-    bids: bids.map(b => ({ id: b.o.id, price: b.price, orn: b.orn, sol: b.sol, name: b.o.name, depth: depthOf(b.orn, mostBid), offer: b.o })),
+    bids: bids.map(b => ({ id: b.o.id, price: b.price, orn: b.orn, sol: b.sol, name: b.o.name, depth: depthOf(b.orn, mostBid), offer: b.o, mine: b.o.mine })),
   };
 }
 /** A book row with what the orders up to and including it come to, counted from the middle outward. */
