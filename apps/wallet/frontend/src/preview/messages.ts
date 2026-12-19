@@ -163,13 +163,26 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   let petLog: PetMessage[] = [];
   const said = (mine: boolean, body: string, minutes = 0, kind: 'text' | 'note' = 'text'): PetMessage =>
     ({ id: ++next, mine, body, kind, at: now - minutes * 60 });
+  // What it remembers: one document it keeps rewriting as you chat.
+  const MEMORY = [
+    'About you',
+    '- Rowan, a nurse, mostly on night shifts',
+    '- Has a dog called Pepper, who waits up for every shift',
+    '- Mines on a Mac mini at home',
+    '',
+    'Lately',
+    '- Tired after a long run of nights, sleeping through the afternoons',
+    '- Thinking about asking for more day shifts',
+    '',
+    'Between us',
+    '- Found me through a friend on Discord',
+    '- Likes it when I keep things short after a shift',
+  ].join('\n');
   function hatch(name: string | null, seed = 31337) {
     pet.pet = { name, account: name ? 41 : null, seed, stage: 'Local', mood: 'fed', traits: ['dry-humoured', 'curious'],
       likes: ['space', 'old films'], next: { stage: 'Regular', days: 21 }, fed_days: 9, meals: 12, fed_today: true, can_feed: false,
       full: false, chat: !!name, dozing: false, hatched: now - 9 * 86400, last: null, unread: false, said: 6, limit: 200,
-      facts: [{ id: 1, fact: 'Their name is Rowan.' }, { id: 2, fact: 'Mines on a Mac mini at home.' },
-        { id: 3, fact: 'Found Orien through a friend on Discord.' }, { id: 4, fact: 'Works as a nurse, mostly night shifts.' },
-        { id: 5, fact: 'Has a dog called Pepper.' }] };
+      memory: MEMORY, memory_at: now - 1444 * 60 };
   }
   if (petMode !== 'egg') {
     hatch('Nova');
@@ -466,13 +479,13 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
           pet.home = [...pet.home ?? [], away(pet.pet)];
           const meals = pet.pet.meals;
           hatch(null, 5150 + nextHome);
-          Object.assign(pet.pet!, { fed_days: 1, stage: 'Visitor', next: { stage: 'Local', days: 6 }, facts: [], meals, chat: false });
+          Object.assign(pet.pet!, { fed_days: 1, stage: 'Visitor', next: { stage: 'Local', days: 6 }, memory: '', memory_at: null, meals, chat: false });
           petLog = [];
           housed();
           petSummary();
           return { order: null, state: pet };
         }
-        if (a.item === 'adopt') { hatch(null); pet.pet!.fed_days = 1; pet.pet!.stage = 'Visitor'; pet.pet!.next = { stage: 'Local', days: 6 }; pet.pet!.facts = []; pet.pet!.meals = 2; }
+        if (a.item === 'adopt') { hatch(null); pet.pet!.fed_days = 1; pet.pet!.stage = 'Visitor'; pet.pet!.next = { stage: 'Local', days: 6 }; pet.pet!.memory = ''; pet.pet!.memory_at = null; pet.pet!.meals = 2; }
         else pet.pet!.meals += a.meals;
         petSummary();
         return { order: null, state: pet };
@@ -506,7 +519,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
         const meals = pet.pet.meals;
         hatch(coming.name, coming.seed);
         Object.assign(pet.pet!, { stage: coming.stage, mood: coming.mood, fed_today: coming.fed_today, can_feed: coming.can_feed,
-          chat: coming.fed_today, fed_days: coming.fed_days, meals, facts: [], outfit: outfitNow() });
+          chat: coming.fed_today, fed_days: coming.fed_days, meals, memory: '', memory_at: null, outfit: outfitNow() });
         petLog = [said(false, 'Back in Messages. The house is nice, but I missed this window.')];
         petSummary();
         return { state: pet };
@@ -531,8 +544,15 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
         return copy(board);
       }
       case 'petforget':
-        pet.pet!.facts = a.id ? pet.pet!.facts.filter(f => f.id !== a.id) : [];
+        // Forget everything: the whole document goes.
+        Object.assign(pet.pet!, { memory: '', memory_at: null });
         return pet;
+      case 'petmemory': {
+        const memory = a.memory.trim();
+        if (Array.from(memory).length > 6000) throw 'invalid';
+        Object.assign(pet.pet!, { memory, memory_at: memory ? Math.floor(Date.now() / 1000) : null });
+        return pet;
+      }
       case 'announcements': {
         const page = a.before ? news.messages.filter(m => m.id < a.before!) : news.messages;
         return { ...news, messages: page.slice(-50), more: page.length > 50 };

@@ -643,6 +643,8 @@
   "{0} forgets everything about you and your chats so far. This can’t be undone.": "{0} 将忘记关于你和你们到目前为止聊天的一切。此操作无法撤销。",
   "Forget everything": "全部忘掉",
   "Nothing yet. Tell it about yourself and it remembers.": "还没有。跟它聊聊你自己，它会记住。",
+  "Updated {0}": "更新于 {0}",
+  "It keeps this up to date as you chat. Fix or remove anything here.": "它会在聊天中不断更新这些内容。你可以在这里修改或删除任何内容。",
   "Oriens are AI. Chats stay between you and your Orien, and only what it remembers is kept. It never shares them in the group chat.": "Orien 是 AI。聊天只在你和你的 Orien 之间，只保存它记住的内容。它从不在群聊中分享。",
   "Adopt an Orien": "领养一只 Orien",
   "Your own AI friend": "你专属的 AI 朋友",

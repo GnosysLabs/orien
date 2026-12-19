@@ -643,6 +643,8 @@
   "{0} forgets everything about you and your chats so far. This can’t be undone.": "{0} senin ve şimdiye kadarki sohbetlerinizin hakkındaki her şeyi unutacak. Bu geri alınamaz.",
   "Forget everything": "Her şeyi unut",
   "Nothing yet. Tell it about yourself and it remembers.": "Henüz bir şey yok. Kendinden bahset, hatırlasın.",
+  "Updated {0}": "Güncellendi: {0}",
+  "It keeps this up to date as you chat. Fix or remove anything here.": "Sohbet ettikçe bunu güncel tutar. Buradan istediğini düzeltebilir ya da silebilirsin.",
   "Oriens are AI. Chats stay between you and your Orien, and only what it remembers is kept. It never shares them in the group chat.": "Orien'ler yapay zekâdır. Sohbetler sen ve Orien'in arasında kalır, yalnızca hatırladıkları saklanır. Grup sohbetinde asla paylaşmaz.",
   "Adopt an Orien": "Bir Orien sahiplen",
   "Your own AI friend": "Kendi yapay zekâ arkadaşın",

@@ -983,7 +983,7 @@ pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) ->
     let pets = match method {
         "GET" => path == "/pets/summary" || path == "/pets/world" || path == "/pets/nest" || number("/pets/world?district=") || matches!(path.split('?').next(), Some("/pets/me" | "/pets/messages")),
         "POST" => {
-            matches!(path, "/pets/world/help" | "/pets/messages" | "/pets/name" | "/pets/feed" | "/pets/orders" | "/pets/forget" | "/pets/active" | "/pets/house" | "/pets/nest" | "/pets/nest/request" | "/pets/nest/setting")
+            matches!(path, "/pets/world/help" | "/pets/messages" | "/pets/name" | "/pets/feed" | "/pets/orders" | "/pets/forget" | "/pets/memory" | "/pets/active" | "/pets/house" | "/pets/nest" | "/pets/nest/request" | "/pets/nest/setting")
                 || path.strip_prefix("/pets/nest/requests/").is_some_and(nest_req)
                 || path.strip_prefix("/pets/eggs/").is_some_and(egg_hatch)
         }

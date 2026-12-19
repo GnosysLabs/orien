@@ -8,6 +8,7 @@ import { raysCost, raysShort } from '../src/features/pets/pay.ts';
 import { orbitFrames, OUTFIT_SLOTS, outfitOf, PIECES } from '../src/features/pets/outfits.ts';
 import { items } from '../src/features/looks/looks.ts';
 import type { PetState } from '../src/services/pets.ts';
+import { remembered } from '../src/features/pets/memory.ts';
 
 test('an Orien looks the same from its seed, every time and on every computer', () => {
   // Pinned: changing the draws would change every Orien already hatched.
@@ -129,4 +130,18 @@ test('portraits frame the complete outfit at full size without changing normal g
   assert.equal(left! + width! / 2, 100);
   assert.ok(width! >= 220 && top! + height! >= 201);
   assert.match(drawOrien(seed, { stage: 'Visitor', outfit }), /scale\(0.64\)/);
+});
+
+test('what an Orien remembers reads as headings with their points', () => {
+  assert.deepEqual(remembered(''), []);
+  assert.deepEqual(remembered('About you\n- Rowan, a nurse\n- Has a dog called Pepper\n\nLately:\r\n- Night shifts\n\n\n## Between us\n* Short after a shift'), [
+    { head: 'About you', lines: ['Rowan, a nurse', 'Has a dog called Pepper'] },
+    { head: 'Lately', lines: ['Night shifts'] },
+    { head: 'Between us', lines: ['Short after a shift'] },
+  ]);
+  // Points before any heading, a heading straight after points, and a long line that is no heading.
+  const long = 'Rowan works nights at the hospital and sleeps through most afternoons, so mornings are a bad time.';
+  assert.deepEqual(remembered('- First\nÜber dich\n- Zweiter\n' + long + '\n-\n'), [
+    { lines: ['First'] }, { head: 'Über dich', lines: ['Zweiter', long] },
+  ]);
 });
