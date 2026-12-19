@@ -34,6 +34,9 @@
   let issue = $state('');
   let paying = $state(false);
   let moved = $state<string | null>();
+  let selectedHouse = $state(0);
+  let confirmingHouse = $state(false);
+  let addedHouse = $state<number | null>(null);
   let disposed = false;
 
   const pet = $derived(view?.pet ?? null);
@@ -99,7 +102,7 @@
   <header>
     <House size={17}/>
     <h2 id="house-title">{t('Your house')}</h2>
-    {#if view}<span class="count">{format('{0} of {1}', used, size)}</span>{/if}
+    {#if view}<span class="count">{view.house?.count ?? 1}/{view.house?.max ?? 4} houses · {format('{0} of {1}', used, size)}</span>{/if}
     <button class="icon" aria-label={t('Close')} title={t('Close')} onclick={close}><Close size={16}/></button>
   </header>
 
@@ -108,24 +111,45 @@
   {:else if !pet}
     <p class="note">{t('Adopt an Orien and it moves in here.')}</p>
   {:else}
+    {@const houseCount = view.house?.count ?? 1}
+    {@const allOriens = [{ active: true as const, pet }, ...home.map(mate => ({ active: false as const, mate }))]}
+    {@const houseIdx = Math.min(selectedHouse, houseCount - 1)}
+    {@const slice = allOriens.slice(houseIdx * 3, houseIdx * 3 + 3)}
+    {#if houseCount > 1}
+      <div class="htabs" role="tablist" aria-label="Your houses">
+        {#each Array(houseCount) as _, i}
+          {@const occ = Math.max(0, Math.min(3, allOriens.length - i * 3))}
+          <button type="button" role="tab" aria-selected={houseIdx === i} class:on={houseIdx === i} onclick={() => selectedHouse = i}>
+            House {i + 1} · {occ}/3
+          </button>
+        {/each}
+      </div>
+    {/if}
     <ul>
-      <li class="here">
-        <span class="face"><Orien seed={pet.seed} stage={pet.stage} evo={pet.evo} mood={pet.mood} outfit={pet.outfit} size={46} portrait label={pet.name ?? undefined}/></span>
-        <span class="who">
-          <b>{pet.name ?? t('An Orien egg')}</b>
-          <small><span>{levelName(pet.stage)} ·</span> <span>{t(moods[pet.mood] ?? 'Hungry')}</span></small>
-        </span>
-        <span class="tag"><Chat size={13}/>{t('With you in Messages')}</span>
-      </li>
-      {#each home as mate (mate.id)}
-        <li>
-          <span class="face"><Orien seed={mate.seed} stage={mate.stage} evo={mate.evo} mood={mate.mood} size={46} portrait label={mate.name ?? undefined}/></span>
-          <span class="who">
-            <b>{mate.name ?? 'Orien'}</b>
-            <small><span>{levelName(mate.stage)} ·</span> <span>{t(moods[mate.mood] ?? 'Hungry')}</span></small>
-          </span>
-          <button class="action" disabled={busy || !pet.name} onclick={() => bring(mate.id)}>{t('Bring to Messages')}</button>
-        </li>
+      {#each slice as entry (entry.active ? 'active' : entry.mate.id)}
+        {#if entry.active}
+          <li class="here">
+            <span class="face"><Orien seed={pet.seed} stage={pet.stage} evo={pet.evo} mood={pet.mood} outfit={pet.outfit} size={46} portrait label={pet.name ?? undefined}/></span>
+            <span class="who">
+              <b>{pet.name ?? t('An Orien egg')}</b>
+              <small><span>{levelName(pet.stage)} ·</span> <span>{t(moods[pet.mood] ?? 'Hungry')}</span></small>
+            </span>
+            <span class="tag"><Chat size={13}/>{t('With you in Messages')}</span>
+          </li>
+        {:else}
+          {@const mate = entry.mate}
+          <li>
+            <span class="face"><Orien seed={mate.seed} stage={mate.stage} evo={mate.evo} mood={mate.mood} size={46} portrait label={mate.name ?? undefined}/></span>
+            <span class="who">
+              <b>{mate.name ?? 'Orien'}</b>
+              <small><span>{levelName(mate.stage)} ·</span> <span>{t(moods[mate.mood] ?? 'Hungry')}</span></small>
+            </span>
+            <button class="action" disabled={busy || !pet.name} onclick={() => bring(mate.id)}>{t('Bring to Messages')}</button>
+          </li>
+        {/if}
+      {/each}
+      {#each Array(Math.max(0, 3 - slice.length)) as _}
+        <li class="spot empty-spot"><span class="who"><small>Empty spot in House {houseIdx + 1}</small></span></li>
       {/each}
       {#if egg != null && used < size}
         <li class="spot">
@@ -139,24 +163,39 @@
       {:else if used >= size}
         <li class="spot full"><span class="who"><small>{t('Your house is full. Three Oriens live in a house.')}</small></span></li>
       {/if}
-      {#if view.house?.price != null && (view.house.count ?? 1) < (view.house.max ?? 4)}
+      {#if view.house?.price != null && houseCount < (view.house.max ?? 4)}
         <li class="spot">
           <span class="face">🏠</span>
           <span class="who">
-            <b>Add a house</b>
-            <small>{view.free ? t('Free') : price(view.house.price)} · +3 spots ({view.house.count ?? 1}/{view.house.max ?? 4})</small>
+            <b>{confirmingHouse ? `Buy House ${houseCount + 1}?` : 'Add a house'}</b>
+            <small>{view.free ? t('Free') : price(view.house.price)} · +3 spots ({houseCount}/{view.house.max ?? 4} owned)</small>
           </span>
-          <button class="action" disabled={busy} onclick={async () => {
-            const invoke = (window as any).__TAURI__?.core?.invoke;
-            if (!invoke) { issue = 'Extra houses require the Orien Wallet app.'; return; }
-            busy = true; issue = '';
-            try { await invoke('market_call', { method: 'POST', path: '/pets/house', body: null }); await load(); changed?.(); }
-            catch (e: any) { issue = String(e?.message ?? e); }
-            finally { busy = false; }
-          }}>Add</button>
+          {#if confirmingHouse}
+            <div class="confirm-row">
+              <button class="action primary" disabled={busy} onclick={async () => {
+                const invoke = (window as any).__TAURI__?.core?.invoke;
+                if (!invoke) { issue = 'Extra houses require the Orien Wallet app.'; confirmingHouse = false; return; }
+                busy = true; issue = ''; addedHouse = null;
+                try {
+                  const res = await invoke('market_call', { method: 'POST', path: '/pets/house', body: null }) as { count?: number };
+                  confirmingHouse = false;
+                  await load();
+                  changed?.();
+                  const nextCount = res?.count ?? houseCount + 1;
+                  selectedHouse = nextCount - 1;
+                  addedHouse = nextCount;
+                } catch (e: any) { issue = String(e?.message ?? e); confirmingHouse = false; }
+                finally { busy = false; }
+              }}>{busy ? 'Adding…' : 'Confirm'}</button>
+              <button class="action" disabled={busy} onclick={() => confirmingHouse = false}>Cancel</button>
+            </div>
+          {:else}
+            <button class="action" disabled={busy} onclick={() => { addedHouse = null; confirmingHouse = true; }}>Add a house</button>
+          {/if}
         </li>
       {/if}
     </ul>
+    {#if addedHouse != null}<p class="done" role="status">House {addedHouse} added! You now have {addedHouse} of {view.house?.max ?? 4} houses ({addedHouse * 3} spots).</p>{/if}
     {#if issue}<p class="alert" role="alert">{tr(issue)}</p>
     {:else if moved !== undefined}
       <p class="done" role="status">{format('{0} is with you in Messages now.', moved ?? 'Orien')}
@@ -282,4 +321,10 @@
   }
   @keyframes fade { from { opacity: 0; } }
   @keyframes sheet { from { transform: translateY(40px); opacity: 0; } }
+  .htabs { display: flex; gap: 6px; padding: 8px 14px 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--divider, var(--stroke)); }
+  .htabs::-webkit-scrollbar { display: none; }
+  .htabs button { flex: 0 0 auto; white-space: nowrap; padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: var(--surface); border: 1px solid var(--stroke); color: var(--dim); }
+  .htabs button.on { background: var(--ink); color: var(--background); border-color: transparent; }
+  .empty-spot { opacity: .65; }
+  .confirm-row { display: flex; gap: 6px; flex: none; }
 </style>

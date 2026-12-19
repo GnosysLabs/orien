@@ -56,7 +56,7 @@
   const groups = [
     { title: null, links: [['Wallet', Wallet], ['Nexus', Dashboard], ['Exchange', ArrowLeftRight]] },
     { title: 'Network', links: [['Mining', Pickaxe], ['Staking', ShieldUser], ['Explorer', Telescope]] },
-    { title: 'Social', links: [['Messages', Message], ['Community', Users], ['Crew', Flag], ['Orienverse', Planet], ['Apps', Blocks]] },
+    { title: 'Social', links: [['Messages', Message], ['Community', Users], ['Orienverse', Planet], ['Crew', Flag], ['Apps', Blocks]] },
   ] as const;
 </script>
 

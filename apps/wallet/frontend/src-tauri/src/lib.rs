@@ -275,6 +275,71 @@ fn lock(app: AppHandle) {
 }
 
 #[tauri::command]
+async fn market_call(
+    app: AppHandle,
+    method: String,
+    path: String,
+    body: Option<serde_json::Value>,
+) -> std::result::Result<serde_json::Value, String> {
+    let nest_req = |rest: &str| {
+        let Some((id, tail)) = rest.split_once('/') else { return false };
+        !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()) && matches!(tail, "accept" | "decline")
+    };
+    let egg_hatch = |rest: &str| {
+        let Some((id, tail)) = rest.split_once('/') else { return false };
+        !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()) && tail == "hatch"
+    };
+    let allowed = match method.as_str() {
+        "GET" => matches!(path.as_str(), "/pets/nest" | "/battle/arena"),
+        "POST" => {
+            matches!(
+                path.as_str(),
+                "/pets/house" | "/pets/nest" | "/pets/nest/request" | "/pets/nest/setting" | "/battle/arena/defence" | "/battle/arena/fight"
+            ) || path.strip_prefix("/pets/nest/requests/").is_some_and(nest_req)
+                || path.strip_prefix("/pets/eggs/").is_some_and(egg_hatch)
+        }
+        _ => false,
+    };
+    if !allowed {
+        return Err("route not allowed".into());
+    }
+    let cookie = messages::login(&app)
+        .map_err(|_| "sign in required".to_string())?
+        .ok_or_else(|| "sign in required".to_string())?;
+    let base = std::env::var("ORIEN_MARKET_URL").unwrap_or_else(|_| "https://orien.network".into());
+    let url = format!("{}/api/market{}", base.trim_end_matches('/'), path);
+    tauri::async_runtime::spawn_blocking(move || {
+        let agent = ureq::AgentBuilder::new()
+            .timeout(std::time::Duration::from_secs(20))
+            .build();
+        let response = match method.as_str() {
+            "GET" => agent.get(&url).set("Cookie", &format!("orien_market={cookie}")).call(),
+            _ => {
+                let req = agent.post(&url).set("Cookie", &format!("orien_market={cookie}"));
+                match body {
+                    Some(b) => req.send_json(b),
+                    None => req.call(),
+                }
+            }
+        };
+        match response {
+            Ok(res) => res.into_json::<serde_json::Value>().map_err(|e| e.to_string()),
+            Err(ureq::Error::Status(code, res)) => {
+                if let Ok(json) = res.into_json::<serde_json::Value>()
+                    && let Some(msg) = json.get("error").and_then(|v| v.as_str())
+                {
+                    return Err(msg.to_string());
+                }
+                Err(format!("Market returned HTTP {code}"))
+            }
+            Err(e) => Err(e.to_string()),
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 fn check_session(app: AppHandle, generation: u64) -> Result<()> {
     session(&app).check(generation)
 }
@@ -508,6 +573,7 @@ pub fn run() {
             wallets::receive::cancel_receiving,
             lock,
             check_session,
+            market_call,
             list_exchanges,
             open_exchange,
             payments::payment_quote,

@@ -972,9 +972,21 @@ pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) ->
     let number = |prefix: &str| path.strip_prefix(prefix).is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()));
     // The shared village accepts a numeric district. Pet queries also carry
     // the reader's language, local day, read marker and pagination.
+    let nest_req = |rest: &str| {
+        let Some((id, tail)) = rest.split_once('/') else { return false };
+        !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()) && matches!(tail, "accept" | "decline")
+    };
+    let egg_hatch = |rest: &str| {
+        let Some((id, tail)) = rest.split_once('/') else { return false };
+        !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()) && tail == "hatch"
+    };
     let pets = match method {
-        "GET" => path == "/pets/summary" || path == "/pets/world" || number("/pets/world?district=") || matches!(path.split('?').next(), Some("/pets/me" | "/pets/messages")),
-        "POST" => matches!(path, "/pets/world/help" | "/pets/messages" | "/pets/name" | "/pets/feed" | "/pets/orders" | "/pets/forget" | "/pets/active"),
+        "GET" => path == "/pets/summary" || path == "/pets/world" || path == "/pets/nest" || number("/pets/world?district=") || matches!(path.split('?').next(), Some("/pets/me" | "/pets/messages")),
+        "POST" => {
+            matches!(path, "/pets/world/help" | "/pets/messages" | "/pets/name" | "/pets/feed" | "/pets/orders" | "/pets/forget" | "/pets/active" | "/pets/house" | "/pets/nest" | "/pets/nest/request" | "/pets/nest/setting")
+                || path.strip_prefix("/pets/nest/requests/").is_some_and(nest_req)
+                || path.strip_prefix("/pets/eggs/").is_some_and(egg_hatch)
+        }
         "DELETE" => number("/pets/facts/"),
         _ => false,
     };
@@ -991,6 +1003,8 @@ pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) ->
     let zone = |tz: &str| tz.strip_prefix('-').unwrap_or(tz).parse::<u16>().is_ok_and(|m| m <= 840) && tz.len() <= 4;
     let battle = match path.strip_prefix("/battle/") {
         Some("start") => method == "POST",
+        Some("arena") => method == "GET",
+        Some("arena/defence" | "arena/fight") => method == "POST",
         Some(rest) => match rest.strip_prefix("adventure?tz=") {
             Some(tz) => method == "GET" && zone(tz),
             None => rest != "adventure" && battle_of(rest),
