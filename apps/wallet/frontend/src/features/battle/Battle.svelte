@@ -58,7 +58,8 @@
   } = $props();
   const { t, tr, format, join } = display();
 
-  type Tone = 'hit' | 'crit' | 'shield' | 'heal' | 'miss' | 'status' | 'stand' | 'sleep' | 'hurt';
+  // Class names stay clear of the phone page's own (.status, .note), which would otherwise style these.
+  type Tone = 'hit' | 'crit' | 'shield' | 'heal' | 'miss' | 'tag' | 'stand' | 'sleep' | 'hurt';
   type Floater = { id: number; at: string; text: string; tone: Tone; lane: number; note?: string; edge?: -1 | 0 | 1 };
 
   let current = $state.raw<BattleResponse>(untrack(() => response));
@@ -80,10 +81,17 @@
   let said = $state('');
   let width = $state(0);
   let height = $state(0);
+  let room = $state(0);
+  let tags = $state<Record<string, number>>({});
+  let handBox = $state<HTMLElement>();
+  let handHold = $state(0);
   let field = $state<HTMLElement>();
   let skipping = false, disposed = false, serial = 0;
   let hurry: (() => void) | undefined;
   const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // On a phone the adventure lives in the phone page's full-screen layer (z-index 10000) inside the wallet's
+  // root; the Leave dialog, lifted to that root, goes above it (and so do the tips and the toast, below).
+  const ABOVE_PHONE_LAYER = 10050;
   const weatherIcons = { clear: Sun, wind: Wind, rain: Drizzle, fog: Fog, storm: Lightning, snow: Snowflake };
 
   function view(r: BattleResponse): Shown {
@@ -97,8 +105,23 @@
   const left = $derived(energyLeft(board.energy, queued, energyOf));
   const hand = $derived(board.hand.filter(card => !picked.has(card.uid)));
   const narrow = $derived(width > 0 && width < 720);
-  // The art grows with the room the field has.
-  const art = $derived(narrow ? 50 : Math.round(Math.max(64, Math.min(168, (height - 196) * .7))));
+  // A phone (a touch screen under 720 wide): the teams face each other across the screen, front to rear, and
+  // the hand and Fight sit under the thumb. Before the field is measured, the window says which it will be.
+  const thumb = $derived(touch && (width > 0 ? width < 720 : typeof innerWidth === 'number' && innerWidth < 720));
+  const slim = $derived(thumb && (width || innerWidth) < 380);
+  // The field's height, held while a round plays so nothing jumps.
+  $effect(() => { if (!playing) room = height; });
+  // A short phone (or the result open under the field): health and its numbers share a line, the line between the
+  // teams slims down. Judged by the field's height alone, so it never flips back and forth with the art.
+  const tight = $derived(thumb && room > 0 && room < 300);
+  // The art grows with the room the field has. On a phone two rows of three share the field's height with
+  // the tallest nameplate of each row and the line between them; a boss, a quarter wider, still fits its column.
+  const plates = $derived(shown.sides.reduce((sum, side, s) => sum + Math.max(0, ...side.map(f => tags[s + ':' + f.slot] ?? 0)), 0));
+  function fit(tall: number, wide: number) {
+    const rows = (tall - plates - (tight ? 38 : 58)) / 2.12, columns = ((wide - 32) / 3 - 6) / 1.25;
+    return Math.floor(Math.max(tight ? 28 : 32, Math.min(108, rows, columns)) / 4) * 4;
+  }
+  const art = $derived(thumb ? fit(room, width || innerWidth) : narrow ? 50 : Math.round(Math.max(64, Math.min(168, (height - 196) * .7))));
   const dawnAt = $derived(board.dawn);
   const Weather = $derived(sky.night && sky.weather === 'clear' ? Moon : weatherIcons[sky.weather]);
 
@@ -143,6 +166,8 @@
     try {
       const answer = await act({ kind: 'battleround', id: before.id, round: before.state.round, picks });
       if (disposed) return;
+      // The played cards leave the hand; on a phone it keeps its height until the round is over.
+      handHold = handBox?.offsetHeight ?? 0;
       picked = new Set(picks);
       queued = [];
       sending = false;
@@ -233,6 +258,7 @@
     current = answer;
     shown = view(answer);
     picked = new Set();
+    handHold = 0;
     playing = false;
     skipping = false;
     if (answer.result) said = answer.result.outcome === 'won' ? t('Won') : t('Lost');
@@ -287,7 +313,7 @@
         return pause(440);
       case 'status':
         if (!event.on) return pause(60);
-        float(event.side, event.slot, t(STATUS_NAMES[event.status]), 'status');
+        float(event.side, event.slot, t(STATUS_NAMES[event.status]), 'tag');
         return pause(360);
       case 'stand':
         float(event.side, event.slot, event.why === 'second_wind' ? t('Second wind') : t('Last stand'), 'stand');
@@ -339,6 +365,30 @@
       status.rounds ? format('{0} rounds left.', status.rounds) : undefined);
   }
 
+  /** On a touch screen: how far the notch and the home bar reach into the battle, wherever its host puts it,
+   *  as --inset-top and --inset-bottom. */
+  function clearance(node: HTMLElement, on: boolean) {
+    if (!on) return;
+    const probe = document.createElement('i');
+    probe.setAttribute('aria-hidden', 'true');
+    probe.style.cssText = 'position:absolute;top:0;left:0;width:0;visibility:hidden;pointer-events:none;'
+      + 'height:var(--safe-top,0px);padding-bottom:var(--safe-bottom,0px)';
+    node.append(probe);
+    const measure = () => {
+      const style = getComputedStyle(probe), box = node.getBoundingClientRect();
+      const top = (parseFloat(style.height) || 0) - box.top, bottom = (parseFloat(style.paddingBottom) || 0) - (innerHeight - box.bottom);
+      node.style.setProperty('--inset-top', Math.max(0, Math.round(top)) + 'px');
+      node.style.setProperty('--inset-bottom', Math.max(0, Math.round(bottom)) + 'px');
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(node);
+    addEventListener('resize', measure);
+    // Once a host's opening slide has settled.
+    const settled = setTimeout(measure, 450);
+    return { destroy() { clearTimeout(settled); watch.disconnect(); removeEventListener('resize', measure); probe.remove(); } };
+  }
+
   function keys(event: KeyboardEvent) {
     if (event.defaultPrevented || leaving) return;
     if (event.key === 'Escape' && current.result && !playing) { event.preventDefault(); map(); }
@@ -371,7 +421,7 @@
   {@const look = f.look}
   {@const trait = traitOf(f.eyes)}
   {@const health = Math.max(0, Math.min(100, 100 * f.hp / Math.max(1, f.max_hp)))}
-  <div class="fighter" class:asleep={f.asleep} class:acting={acting === at} class:boss={!!f.boss} data-at={at}
+  <div class="fighter s{Math.min(2, f.slot)}" class:asleep={f.asleep} class:acting={acting === at} class:boss={!!f.boss} data-at={at}
     style:--c={CLASS_COLOURS[f.class]}>
     <div class="art">
       {#if look.kind === 'orien'}
@@ -396,14 +446,17 @@
         </span>
       {/each}
     </div>
-    <div class="info">
+    <div class="info" bind:clientHeight={tags[at]}>
       <small class="place">{t(LINE[f.slot] ?? 'Rear')}</small>
-      <b class="name">{side ? tr(f.name) : f.name}</b>
-      <span class="sub">
-        <ClassTag of={f.class} size={12} bare={narrow}/>
-        {#if trait}<span class="trait" tabindex="-1" use:tip={tr(trait.text)}>{tr(trait.name)}</span>{/if}
-        {#if f.boss}<span class="trait boss-rule" tabindex="-1" use:tip={t(BOSS_TEXTS[f.boss])}>{t('Boss')}</span>{/if}
-      </span>
+      <!-- On a phone the class's sign leads the name, and the line under it only comes for a trait or a boss. -->
+      <b class="name">{#if thumb}<span class="sign"><ClassTag of={f.class} size={13} bare/></span>{/if}{side ? tr(f.name) : f.name}</b>
+      {#if !thumb || trait || f.boss}
+        <span class="sub">
+          {#if !thumb}<ClassTag of={f.class} size={12} bare={narrow}/>{/if}
+          {#if trait}<span class="trait" tabindex="-1" use:tip={tr(trait.text)}>{tr(trait.name)}</span>{/if}
+          {#if f.boss}<span class="trait boss-rule" tabindex="-1" use:tip={t(BOSS_TEXTS[f.boss])}>{t('Boss')}</span>{/if}
+        </span>
+      {/if}
       {#if look.kind === 'orien'}<span class="lent">{look.owner ? format('Borrowed from {0}', look.owner.name) : t('Your Orien')}</span>{/if}
       <span class="life">
         <span class="health" role="meter" aria-label={t('Health')} aria-valuemin={0} aria-valuemax={f.max_hp} aria-valuenow={f.hp}
@@ -411,13 +464,13 @@
         <span class="hp">{format('{0} / {1}', f.hp, f.max_hp)}</span>
         {#if f.shield > 0}<span class="shield" tabindex="-1" use:tip={t('Shield')}><Shield size={12} strokeWidth={2.4}/>{f.shield}</span>{/if}
       </span>
-      <span class="statuses">
+      <span class="statuses" class:resting={f.asleep}>
         {#if f.asleep}
           <span class="rest">{side ? t('Calmed') : t('Asleep')}</span>
         {:else}
           {#each f.statuses as status (status.status)}
-            <span class="status" tabindex="-1" use:tip={statusTip(status)} aria-label={statusTip(status)}>
-              <StatusIcon status={status.status}/>{#if status.rounds}<sup>{status.rounds}</sup>{/if}
+            <span class="condition" tabindex="-1" use:tip={statusTip(status)} aria-label={statusTip(status)}>
+              <StatusIcon status={status.status} size={thumb ? 15 : 13}/>{#if status.rounds}<sup>{status.rounds}</sup>{/if}
             </span>
           {/each}
         {/if}
@@ -426,28 +479,30 @@
   </div>
 {/snippet}
 
-<div class="battle" class:night={board.night} class:narrow class:playing>
+{#snippet gauge()}
+  {@const energy = playing ? shown.energy : left}
+  <span class="energy" role="meter" aria-label={t('Energy')} aria-valuemin={0} aria-valuemax={board.energy_max} aria-valuenow={energy}
+    use:tip={format('{0} of {1} energy', energy, board.energy_max)}>
+    <Zap size={15} strokeWidth={2.4}/>
+    <span class="pips">
+      {#each Array(board.energy_max) as _, i}
+        <i class:on={i < energy} class:spent={!playing && i >= energy && i < board.energy}></i>
+      {/each}
+    </span>
+    <b>{energy}</b>
+    {#if energyNote}<span class="gain">{energyNote}</span>{/if}
+  </span>
+{/snippet}
+
+<div class="battle" class:night={board.night} class:narrow={narrow && !thumb} class:touch class:thumb class:tight class:playing use:clearance={touch}>
   <header class="top">
     <div class="where">
-      <small>{tr(chapterName)} · {format('Stage {0}', current.stage)}</small>
+      <small>{tr(chapterName)} · <span class="whole">{format('Stage {0}', current.stage)}</span></small>
       <b>{tr(current.stage_name)}</b>
     </div>
     <div class="gauges">
       <span class="round">{format('Round {0}', shown.round)}</span>
-      {#if true}
-        {@const energy = playing ? shown.energy : left}
-        <span class="energy" role="meter" aria-label={t('Energy')} aria-valuemin={0} aria-valuemax={board.energy_max} aria-valuenow={energy}
-          use:tip={format('{0} of {1} energy', energy, board.energy_max)}>
-          <Zap size={15} strokeWidth={2.4}/>
-          <span class="pips">
-            {#each Array(board.energy_max) as _, i}
-              <i class:on={i < energy} class:spent={!playing && i >= energy && i < board.energy}></i>
-            {/each}
-          </span>
-          <b>{energy}</b>
-          {#if energyNote}<span class="note">{energyNote}</span>{/if}
-        </span>
-      {/if}
+      {#if !thumb}{@render gauge()}{/if}
       <span class="dawn" class:active={shown.round >= dawnAt} tabindex="-1"
         use:tip={t('From Dawn on, everyone standing loses health at the end of each round, a little more each round, so every battle ends.')}>
         <Sunrise size={15}/>
@@ -456,16 +511,23 @@
         {:else}{format('Dawn in {0} rounds', dawnAt - shown.round)}{/if}
       </span>
       {#if board.weather}
-        <span class="boost" tabindex="-1" use:tip={t('Fighters of this class, Strays too, deal 5% more damage today.')}>
-          <Weather size={15}/><span>{tr(skyName(sky))}:</span><ClassTag of={board.weather} size={13}/><b>+5%</b>
+        <!-- On a phone the sky moves into the tip, so the round, Dawn and the boost share one line. -->
+        <span class="boost" tabindex="-1" aria-label={thumb ? tr(skyName(sky)) : undefined}
+          use:tip={thumb ? join(tr(skyName(sky)) + ':', t('Fighters of this class, Strays too, deal 5% more damage today.'))
+            : t('Fighters of this class, Strays too, deal 5% more damage today.')}>
+          {#if !thumb}<Weather size={15}/><span>{tr(skyName(sky))}:</span>{/if}<ClassTag of={board.weather} size={13}/><b>+5%</b>
         </span>
       {/if}
     </div>
     <div class="exits">
-      {#if playing}
+      {#if playing && !thumb}
         <button class="action" onclick={skip}><FastForward size={15}/>{t('Skip')}</button>
       {:else if !current.result}
-        <button class="action" onclick={() => leaving = 'ask'} disabled={sending}><DoorOpen size={15}/>{t('Leave battle')}</button>
+        <!-- On the narrowest phones the door alone, so the stage's name keeps its line; the dialog says what it does. -->
+        <button class="action leave" onclick={() => leaving = 'ask'} disabled={sending || playing}
+          aria-label={slim ? t('Leave battle') : undefined} title={slim ? t('Leave battle') : undefined}>
+          <DoorOpen size={slim ? 18 : 15}/>{#if !slim}{t('Leave battle')}{/if}
+        </button>
       {/if}
     </div>
   </header>
@@ -474,7 +536,15 @@
     <div class="side mine" aria-label={t('Your team')} role="group">
       {#each shown.sides[0] ?? [] as f (f.slot)}{@render fighter(f, 0)}{/each}
     </div>
-    <div class="versus" aria-hidden="true"><Swords size={narrow ? 16 : 20}/></div>
+    <div class="versus" aria-hidden="true">
+      {#if !thumb}
+        <Swords size={narrow ? 16 : 20}/>
+      {:else if playing}
+        <span class="call"><b>{banner ? '' : said}</b></span>
+      {:else}
+        {#each LINE as line (line)}<span><b>{t(line)}</b></span>{/each}
+      {/if}
+    </div>
     <div class="side theirs" aria-label={t('Stray checkpoints')} role="group">
       {#each shown.sides[1] ?? [] as f (f.slot)}{@render fighter(f, 1)}{/each}
     </div>
@@ -498,11 +568,11 @@
         {#if result.rays.first > 0}<li><Ray size={15}/><b>+{result.rays.first}</b><span>{t('First win of this stage')}</span></li>{/if}
         {#if result.rays.goal > 0}<li><Ray size={15}/><b>+{result.rays.goal}</b><span>{t('Daily goal: 3 wins')}</span></li>{/if}
         {#if result.rays.paid > 0}<li class="total"><Ray size={15}/><b>{result.rays.paid}</b><span>{t('Paid now')}</span></li>{/if}
-        {#if result.rays.owed > 0}<li class="note"><Info size={15}/><span>{format('{0} Rays are waiting: they are paid on a later day.', result.rays.owed)}</span></li>{/if}
+        {#if result.rays.owed > 0}<li class="aside"><Info size={15}/><span>{format('{0} Rays are waiting: they are paid on a later day.', result.rays.owed)}</span></li>{/if}
         {#if result.rays.why}
-          <li class="note"><Info size={15}/><span>{tr(result.rays.why)}</span></li>
+          <li class="aside"><Info size={15}/><span>{tr(result.rays.why)}</span></li>
         {:else if result.outcome === 'won' && !result.rays.first && !result.rays.goal && !result.rays.paid}
-          <li class="note"><Info size={15}/><span>{t('This stage paid its first win before. Wins here still count toward the daily goal.')}</span></li>
+          <li class="aside"><Info size={15}/><span>{t('This stage paid its first win before. Wins here still count toward the daily goal.')}</span></li>
         {/if}
       </ul>
       <div class="next">
@@ -520,19 +590,26 @@
   {:else}
     <section class="deck" aria-label={t('Your hand')}>
       <div class="hand-bar">
-        <span class="title">{t('Your hand')}</span>
-        <span class="piles"><Layers size={14}/>{format('Deck {0} · Discard {1}', board.deck, board.discard)}</span>
+        {#if !thumb}<span class="title">{t('Your hand')}</span>{/if}
+        <span class="supply">
+          {#if thumb}{@render gauge()}{/if}
+          <span class="piles"><Layers size={14}/>{format('Deck {0} · Discard {1}', board.deck, board.discard)}</span>
+        </span>
         <span class="hint" role="status">
           {#if hint}<Info size={14}/>{hint}
           {:else if drawNote}{drawNote}
           {:else if queued.length}{format('{0} cards queued · {1} energy left', queued.length, left)}
           {:else if !playing}{t('Pick cards in the order they should play.')}{/if}
         </span>
-        <button class="action primary fight" disabled={playing || sending} onclick={fight}>
-          <Swords size={16}/>{sending ? t('Fighting…') : queued.length ? t('Fight') : t('Pass')}
-        </button>
+        {#if thumb && playing}
+          <button class="action fight skip" onclick={skip}><FastForward size={17}/>{t('Skip')}</button>
+        {:else}
+          <button class="action primary fight" disabled={playing || sending} onclick={fight}>
+            <Swords size={thumb ? 18 : 16}/>{sending ? t('Fighting…') : queued.length ? t('Fight') : t('Pass')}
+          </button>
+        {/if}
       </div>
-      <div class="hand" class:quiet={playing}>
+      <div class="hand" class:quiet={playing} bind:this={handBox} style:min-height={thumb && handHold ? handHold + 'px' : undefined}>
         {#each hand as held (held.uid)}
           {@const card = cardOf(held.card)}
           {#if card}
@@ -540,7 +617,7 @@
             {@const reason = order || playing ? '' : reasonOf(held)}
             <div class="slot">
               <BattleCard {card} cost={costNow(held, queued, energyOf)} owner={fighterAt(board.sides, 0, held.slot)}
-                order={order || undefined} muted={!!reason || playing} {reason} onclick={() => toggle(held)}/>
+                order={order || undefined} muted={!!reason || playing} {reason} compact={thumb} onclick={() => toggle(held)}/>
             </div>
           {/if}
         {:else}
@@ -553,7 +630,7 @@
 
 {#if leaving}
   <div class="mount"><div use:lift>
-    <Modal size="sm" title={t('Leave this battle?')} busy={leaving === 'busy'} close={() => leaving = undefined}>
+    <Modal size="sm" title={t('Leave this battle?')} busy={leaving === 'busy'} close={() => leaving = undefined} z={touch ? ABOVE_PHONE_LAYER : undefined}>
       {#snippet footer()}
         <button class="action primary danger" disabled={leaving === 'busy'} onclick={leave}><DoorOpen size={15}/>{t('Leave battle')}</button>
         <button class="action" disabled={leaving === 'busy'} onclick={() => leaving = undefined}>{t('Keep playing')}</button>
@@ -571,6 +648,11 @@
     grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden;
     background: linear-gradient(180deg, color-mix(in srgb, var(--background) 42%, transparent), color-mix(in srgb, var(--background) 82%, transparent)); }
   .mount { display: contents; }
+  /* On a phone the tips, the toast and the Leave dialog are lifted out of the phone page's full-screen layer
+     (z-index 10000), where the wallet's --rail isn't set either: above it, on the page's surface. */
+  :global(body:has(.battle.touch) .battle-tip) { z-index: 10060 !important; background: var(--rail, var(--surface)) !important; }
+  :global(body:has(.battle.touch) .toast-place) { z-index: 10060; }
+  :global(body:has(.battle.touch) .toast-place.top) { top: calc(12px + var(--safe-top, 0px)); }
 
   /* ---- Top bar ---- */
   .top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 12px var(--gutter); border-bottom: 1px solid var(--stroke); }
@@ -585,7 +667,7 @@
   .pips i { width: 9px; height: 15px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 11%, transparent); transition: background .2s ease; }
   .pips i.on { background: linear-gradient(180deg, #ffe7a3, #ffc94d); box-shadow: 0 0 6px #ffcf6a55; }
   .pips i.spent { background: transparent; box-shadow: inset 0 0 0 1.5px #ffcf6a99; }
-  .energy .note { position: absolute; left: 50%; top: -6px; transform: translate(-50%, -100%); white-space: nowrap; font-weight: 700; color: #ffd36b;
+  .energy .gain { position: absolute; left: 50%; top: -6px; transform: translate(-50%, -100%); white-space: nowrap; font-weight: 700; color: #ffd36b;
     animation: rise 1.4s ease-out forwards; }
   .dawn { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); white-space: nowrap; }
   .dawn.active { color: #ffb35c; font-weight: 620; }
@@ -627,9 +709,9 @@
   .shield { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px 1px 5px; border-radius: 99px; font-size: 11.5px; font-weight: 700;
     color: #bfe9ff; background: color-mix(in srgb, #5fd0ff 18%, transparent); font-variant-numeric: tabular-nums; cursor: default; }
   .statuses { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; min-height: 22px; }
-  .status { position: relative; display: inline-flex; align-items: center; gap: 1px; padding: 3px 5px; border-radius: 7px; cursor: help;
+  .condition { position: relative; display: inline-flex; align-items: center; gap: 1px; padding: 3px 5px; border-radius: 7px; cursor: help;
     background: color-mix(in srgb, var(--ink) 8%, transparent); }
-  .status sup { font-size: 9.5px; font-weight: 700; line-height: 1; }
+  .condition sup { font-size: 9.5px; font-weight: 700; line-height: 1; }
   .rest { font-size: 11.5px; color: var(--dim); font-style: italic; }
 
   .played { position: absolute; left: 50%; top: -6px; transform: translate(-50%, -60%); z-index: 3; display: inline-flex; align-items: center; gap: 6px;
@@ -651,7 +733,7 @@
   .float.heal { color: #8fdc7a; }
   .float.miss { color: var(--ink); }
   .float.miss b { font-size: 16px; }
-  .float.status b, .float.stand b, .float.sleep b { font-size: 14px; color: #ffe9a0; }
+  .float.tag b, .float.stand b, .float.sleep b { font-size: 14px; color: #ffe9a0; }
   .float.sleep { color: #c9bcff; }
   .float.sleep b { color: #c9bcff; }
   .edge { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; }
@@ -680,6 +762,7 @@
   .deck { border-top: 1px solid var(--stroke); min-width: 0; }
   .hand-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px var(--gutter) 0; font-size: 12.5px; }
   .hand-bar .title { font-weight: 640; font-size: 13.5px; }
+  .supply { display: contents; }
   .piles { display: inline-flex; align-items: center; gap: 5px; color: var(--dim); white-space: nowrap; }
   .hint { flex: 1; min-width: 180px; display: inline-flex; align-items: center; gap: 6px; color: var(--dim); }
   .hint :global(svg) { color: #ffb35c; }
@@ -706,13 +789,13 @@
   .earned li { display: flex; align-items: center; gap: 8px; }
   .earned b { font-weight: 720; font-variant-numeric: tabular-nums; min-width: 3ch; }
   .earned .total { padding-top: 6px; border-top: 1px solid var(--stroke); }
-  .earned .note { align-items: flex-start; color: color-mix(in srgb, #ffb35c 70%, var(--ink)); line-height: 1.4; }
-  .earned .note :global(svg) { margin-top: 1px; }
+  .earned .aside { align-items: flex-start; color: color-mix(in srgb, #ffb35c 70%, var(--ink)); line-height: 1.4; }
+  .earned .aside :global(svg) { margin-top: 1px; }
   .next { display: flex; flex-direction: column; gap: 8px; }
   .next .action { min-height: 42px; border-radius: 11px; padding: 0 18px; font-size: 13.5px; white-space: nowrap; }
   .next .primary { background: var(--ink); color: var(--background); border-color: transparent; font-weight: 640; }
   .next .primary:enabled:hover { background: var(--accent); }
-  .toast { padding: 10px 16px; border-radius: 12px; background: var(--rail); color: var(--ink); border: 1px solid var(--stroke); box-shadow: 0 10px 30px #0005; font-size: 13px; }
+  .toast { padding: 10px 16px; border-radius: 12px; background: var(--rail, var(--surface)); color: var(--ink); border: 1px solid var(--stroke); box-shadow: 0 10px 30px #0005; font-size: 13px; }
   .danger { background: #c4372f !important; color: #fff !important; border-color: transparent !important; }
   .danger:enabled:hover { background: #d9453c !important; }
   .leave-text { color: var(--dim); line-height: 1.5; }
@@ -761,6 +844,155 @@
     .fight { margin-inline-start: auto; }
     .result { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   }
+
+  /* ---- Touch screens: the phone app's page styles every <header> as its own top bar; this one is the battle's. ---- */
+  .touch .top { position: static; height: auto; margin: 0; justify-content: normal; -webkit-app-region: no-drag; }
+  /* …and its .hint and .primary too: no margin, no fixed size, no shadow. */
+  .touch .hint { margin: 0; }
+  .touch .action.primary { width: auto; height: auto; box-shadow: none; }
+
+  /* ---- Phone: the Strays across the top, your Oriens facing them across the line, front to rear; the hand,
+     the energy and Fight under the thumb. Hairlines run edge to edge, words keep the gutter. ---- */
+  .thumb { --gutter: 16px; }
+  .thumb .top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px;
+    padding: calc(8px + var(--inset-top, 0px)) var(--gutter) 10px; }
+  .thumb .where { grid-area: 1 / 1; }
+  .thumb .where .whole { white-space: nowrap; }
+  .thumb .exits .leave[aria-label] { min-width: 44px; padding: 0; }
+  .thumb .where b { font-size: 17px; }
+  .thumb .exits { grid-area: 1 / 2; margin: 0; }
+  .thumb .exits .action { min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 13.5px; }
+  .thumb .gauges { grid-area: 2 / 1 / 3 / 3; order: 0; flex-basis: auto; justify-content: flex-start; gap: 4px 16px; font-size: 13px; }
+
+  /* Centred while there's room to spare; when there isn't (a short screen, the result open), it scrolls from the top. */
+  .thumb .field { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto auto minmax(0, 1fr); align-items: stretch;
+    gap: 0; padding: 6px var(--gutter) 8px; overflow-x: hidden; overflow-y: auto; }
+  .thumb .side { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
+  .thumb .theirs { grid-row: 2; align-items: end; }
+  .thumb .versus { grid-row: 3; }
+  .thumb .mine { grid-row: 4; align-items: start; }
+  .thumb .fighter { flex: none; max-width: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-inline: 4px; }
+  .thumb .theirs .fighter { flex-direction: column-reverse; }
+  .thumb .fighter.s0 { grid-column: 1; }
+  .thumb .fighter.s1 { grid-column: 2; }
+  .thumb .fighter.s2 { grid-column: 3; }
+  .thumb .art { width: 100%; }
+  .thumb .info { justify-items: center; text-align: center; gap: 3px; }
+  /* The line between the teams names the places; who lent an Orien is on the map's team. */
+  .thumb .place, .thumb .lent { display: none; }
+  .thumb .sub, .thumb .life, .thumb .statuses { justify-content: center; }
+  .thumb .name { font-size: 14.5px; overflow-wrap: break-word; }
+  .thumb .name .sign { display: inline-flex; vertical-align: -1px; margin-inline-end: 5px; }
+  .thumb .sub { font-size: 12.5px; gap: 1px 6px; }
+  .thumb .health { height: 6px; }
+  .thumb .hp { font-size: 12.5px; }
+  /* A shield stands on the other side of the art, the same way. */
+  .thumb .shield { position: absolute; z-index: 2; inset-inline-start: 0; padding: 2px 7px 2px 5px; font-size: 12.5px;
+    background: color-mix(in srgb, #5fd0ff 22%, var(--panel)); box-shadow: 0 1px 6px #0004; }
+  .thumb .mine .shield { top: 2px; }
+  .thumb .theirs .shield { bottom: 2px; }
+  /* Statuses stand beside the art, on the side nearest the line, so a nameplate never grows mid-round; asleep
+     or calmed is said over the art. */
+  .thumb .statuses { position: absolute; z-index: 2; inset-inline-end: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 3px;
+    min-height: 0; pointer-events: none; }
+  .thumb .mine .statuses { top: 2px; }
+  .thumb .theirs .statuses { bottom: 2px; flex-direction: column-reverse; }
+  .thumb .statuses.resting { inset-inline: 0; align-items: center; }
+  .thumb .mine .statuses.resting { top: calc(var(--art) * 1.06 - 26px); }
+  .thumb .theirs .statuses.resting { bottom: 6px; }
+  .thumb .statuses > * { pointer-events: auto; }
+  .thumb .condition { padding: 3px 5px; border-radius: 8px; background: color-mix(in srgb, var(--panel) 82%, transparent); box-shadow: 0 1px 6px #0004; }
+  .thumb .rest { padding: 1px 9px; border-radius: 99px; background: color-mix(in srgb, var(--panel) 80%, transparent); font-style: normal; }
+  /* Small to see, a thumb to tap: the tip opens from a little around it. */
+  .thumb .condition::before { content: ''; position: absolute; inset: -6px -2px; }
+  .thumb .condition sup { font-size: 10.5px; }
+  .thumb .rest { font-size: 12.5px; }
+
+  /* The line between the teams: front, middle and rear over their columns, and what happens while a round plays. */
+  .thumb .versus { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); place-items: stretch; width: auto; height: auto; min-height: 26px;
+    margin: 7px calc(-1 * var(--gutter)) 4px; padding: 0 var(--gutter); border: 0; border-radius: 0; color: var(--dim); font-size: 11.5px; letter-spacing: .02em; }
+  .thumb .versus > span { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .thumb .versus > span::before, .thumb .versus > span::after { content: ''; flex: 1 1 0; min-width: 10px; height: 1px; background: var(--stroke); }
+  .thumb .versus > span:first-child::before { margin-inline-start: calc(-1 * var(--gutter)); }
+  .thumb .versus > span:last-child::after { margin-inline-end: calc(-1 * var(--gutter)); }
+  .thumb .versus b { flex: none; font-weight: 560; }
+  .thumb .versus .call { grid-column: 1 / -1; }
+  .thumb .versus .call b { flex: 0 1 auto; color: var(--ink); font-size: 13px; font-weight: 620; letter-spacing: -.01em; text-align: center; line-height: 1.3; }
+  .thumb .versus .call b:empty { display: none; }
+
+  /* The card being played shows at the fighter's edge nearest the line; numbers rise from its middle, so they
+     pass over the art more than the nameplate. Both stay inside the window: the left column's lean right, the
+     right column's lean left. */
+  .thumb .played { --y: 30%; top: auto; bottom: 0; transform: translate(-50%, var(--y)); font-size: 12.5px; animation: none; }
+  .thumb .mine .played { --y: -20%; top: 0; bottom: auto; }
+  .thumb .s0 .played { left: 0; transform: translate(0, var(--y)); }
+  .thumb .s2 .played { left: auto; right: 0; transform: translate(0, var(--y)); }
+  .thumb .float { top: calc(34% + var(--i) * 25px); padding: 1px 9px; border-radius: 999px;
+    background: color-mix(in srgb, #0b0a12 80%, transparent); box-shadow: 0 2px 10px #0006; }
+  .thumb .mine .float { top: calc(52% + var(--i) * 25px); }
+  .thumb .s0 .float { --x: 0%; left: 0; }
+  .thumb .s2 .float { --x: -100%; left: 100%; }
+  .thumb .float b { font-size: 19px; }
+  .thumb .float.crit b { font-size: 23px; }
+  .thumb .float.shield b, .thumb .float.miss b { font-size: 15px; }
+  .thumb .float.tag b, .thumb .float.stand b, .thumb .float.sleep b { font-size: 14px; }
+  .thumb .banner { top: 50%; font-size: 19px; white-space: normal; text-align: center; max-width: calc(100% - 2 * var(--gutter)); padding: 10px 18px; }
+  .thumb .banner.won, .thumb .banner.lost { font-size: 26px; }
+
+  /* The hand: what to do (or what just happened) over the cards; the energy, the piles and Fight under them. */
+  .thumb .deck { display: grid; grid-template-columns: minmax(0, 1fr) auto var(--gutter); grid-template-areas: 'hint hint hint' 'hand hand hand' 'supply fight .';
+    align-items: center; padding-bottom: calc(10px + var(--inset-bottom, 0px)); }
+  .thumb .hand-bar { display: contents; }
+  .thumb .hint { grid-area: hint; order: 0; flex-basis: auto; min-width: 0; min-height: calc(8px + 1.4em); padding: 8px var(--gutter) 0; font-size: 13px; line-height: 1.4;
+    display: block; }
+  .thumb .hint :global(svg) { display: inline-block; vertical-align: -2px; margin-inline-end: 5px; }
+  /* Two cards and the edge of a third across the screen: more of the hand is a swipe away. */
+  .thumb .hand { grid-area: hand; grid-auto-columns: clamp(158px, 42.5vw, 186px); gap: 10px; padding: 18px var(--gutter) 10px;
+    scroll-snap-type: x proximity; }
+  .thumb .slot { min-height: 0; scroll-snap-align: start; }
+  .thumb .empty-hand { white-space: normal; padding: 16px 0; }
+  .thumb .supply { grid-area: supply; display: grid; gap: 3px; justify-items: start; min-width: 0; padding-inline-start: var(--gutter); }
+  .thumb .energy { gap: 6px; font-size: 15px; }
+  .thumb .energy b { font-size: 16px; }
+  .thumb .pips { gap: 3px; }
+  .thumb .pips i { width: 8px; height: 16px; }
+  .thumb .piles { font-size: 12.5px; white-space: normal; }
+  .thumb .fight { grid-area: fight; margin: 0; min-width: 132px; min-height: 50px; padding: 0 22px; border-radius: 12px; font-size: 16px; gap: 8px; }
+  .thumb .fight.skip { background: none; color: var(--ink); border: 1px solid var(--stroke); font-weight: 600; }
+
+  /* The result: the verdict, then each Ray on its own line, then where to go, each band between hairlines. */
+  .thumb .result { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 0 calc(12px + var(--inset-bottom, 0px)); }
+  .thumb .verdict { padding: 14px var(--gutter); }
+  .thumb .seal { width: 44px; height: 44px; }
+  .thumb .verdict h3 { font-size: 21px; }
+  .thumb .verdict p { font-size: 14px; }
+  .thumb .earned { gap: 0; font-size: 14px; }
+  .thumb .earned li { padding: 10px var(--gutter); border-top: 1px solid var(--stroke); }
+  .thumb .earned .total { padding-top: 10px; }
+  .thumb .earned:empty { display: none; }
+  /* A tap leaves :hover behind on a phone: the buttons keep their own colours. */
+  .touch .fight:enabled:hover, .touch .next .primary:enabled:hover { background: var(--ink); color: var(--background); }
+
+  /* Short: health and its numbers on one line, a slimmer line between the teams. */
+  .tight .field { padding-block: 4px 6px; }
+  .tight .life { flex-wrap: nowrap; gap: 6px; }
+  .tight .health { flex: 1 1 auto; min-width: 24px; }
+  .tight .hp { font-size: 12px; }
+  .tight .versus { min-height: 20px; margin-block: 2px; }
+  .tight .top { padding-block: calc(6px + var(--inset-top, 0px)) 8px; row-gap: 4px; }
+  .tight .hand { padding-block: 16px 8px; }
+  .tight .fight { min-height: 46px; }
+  .tight .deck { padding-bottom: calc(6px + var(--inset-bottom, 0px)); }
+  .tight .verdict { padding-block: 10px; }
+  .tight .earned li { padding-block: 8px; }
+  .tight .next { padding-top: 10px; }
+  .tight .next .action { min-height: 46px; }
+  .tight .result { padding-bottom: calc(8px + var(--inset-bottom, 0px)); }
+
+  /* Where to go: side by side, the way on at the thumb's side; each on its own line when the words need it. */
+  .thumb .next { grid-column: auto; flex-direction: row-reverse; flex-wrap: wrap; gap: 8px; padding: 12px var(--gutter) 0; border-top: 1px solid var(--stroke); }
+  .thumb .next .action { flex: 1 1 140px; width: auto; min-height: 48px; padding: 6px 14px; font-size: 15px; white-space: normal; }
+
   @media (prefers-reduced-motion: reduce) {
     .float { animation: fade 1.1s ease forwards; }
     .played, .banner { animation: none; }
