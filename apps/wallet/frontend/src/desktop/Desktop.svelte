@@ -460,7 +460,6 @@
   function shortcut(event: KeyboardEvent) {
     if (!generation || !(event.metaKey || event.ctrlKey)) return;
     switch (event.key.toLowerCase()) {
-      case 'l': event.preventDefault(); lock(); break;
       case 'r': event.preventDefault(); manualRefresh(); break;
     }
   }
@@ -550,7 +549,6 @@
           {#if pageBusy === undefined && profile?.historyLocal && !refreshing && currency === 'ORN'}<span>{t('Local history')}</span>{/if}
           {#if !phone}<button class="icon" disabled={busy} aria-label={t('Refresh')}
             title={t('Refresh') + (frameless ? ' (Ctrl+R)' : ' (⌘R)')} onclick={manualRefresh}><Refresh size={15} class={busy ? 'turn' : ''}/></button>{/if}
-          {#if !phone}<button class="icon" title={t('Lock')} aria-label={t('Lock')} onclick={lock}><Lock size={15}/></button>{/if}
           {@render beside?.()}
           {#if account}
             <AccountMenu {account} onWallets={() => workspace?.manageWallets()}

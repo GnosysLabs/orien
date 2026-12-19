@@ -380,7 +380,7 @@
 
         {:else if page === 'privacy' && device}
           <div class="group">
-            {#if device.lockAvailable !== false}
+            {#if phone && device.lockAvailable !== false}
               {@render preference('lock', 'Lock on startup', t('Require authentication when you open the app. You can lock the wallet manually at any time.'))}
             {/if}
             {#if approvalOwner && approval !== null}
