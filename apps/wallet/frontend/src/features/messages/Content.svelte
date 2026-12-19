@@ -47,7 +47,7 @@
   const showText = $derived(!!text && !message.post_only && !sticker && !(message.kind === 'gif' && gif) && !(message.kind === 'photo' && photos));
   // A photo or GIF stays outside the bubble; its caption and any reply quote get a bubble of their own.
   // A crew invite card and a sticker also sit outside the bubble, like a photo.
-  const caption = $derived(message.kind !== 'deleted' && !!(photos || gif || crewCode || sticker) && (showText || !!quote));
+  const caption = $derived(message.kind !== 'deleted' && !!(photos || gif || crewCode || sticker || (message.post && !message.post.gone)) && (showText || !!quote));
   const big = $derived(!message.reply_to && (!message.kind || message.kind === 'text') ? emojiCount(message.body) : 0);
   // A lucky wheel win: Rays, or ORN on the old wheel in chat history.
   const win = $derived(wheelWin(message));
@@ -117,15 +117,17 @@
     {@const post = message.post}
     {@const sharedVideo = youtube && !post.gone && post.body && video(post.body)}
     <div class="card post">
-      <button disabled={post.gone} onclick={() => open({ kind: 'post', id: post.id })}>
-        <small>{t('Community')} · {#if post.author}<UserLabel person={post.author} load={picture}/>{:else}Orien Network{/if}</small>
-        {post.gone ? t('Not available') : post.body || message.body}
+      {#if !post.gone && post.author?.banner}<span class="art" aria-hidden="true"><Picture file={post.author.banner} load={picture} label=""/></span>{/if}
+      <button class="open" disabled={post.gone} onclick={() => open({ kind: 'post', id: post.id })}>
+        <small class="eyebrow">{t('Community')}</small>
+        <span class="who">{#if post.author}<UserLabel person={post.author} load={picture}/>{:else}Orien Network{/if}</span>
+        <span class="said" dir="auto">{post.gone ? t('Not available') : post.body || message.body}</span>
       </button>
       {#if sharedVideo && sharedVideo !== videoId}{@render player(sharedVideo)}{/if}
       {#if !post.gone && (post.pictures?.length || post.gif)}
         <Media pictures={post.pictures} gif={post.gif} {picture} {open}/>
       {/if}
-      <small>{post.replies ?? 0} replies · {post.reposts ?? 0} reposts</small>
+      <small class="foot">{post.replies ?? 0} replies · {post.reposts ?? 0} reposts</small>
     </div>
   {/if}
   {#if crewCode && crewFeed}
@@ -180,7 +182,15 @@
   .video { position: relative; width: 460px; max-width: 100%; aspect-ratio: 16 / 9; margin-top: 8px;
     overflow: hidden; border-radius: 12px; background: #000; }
   .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-  .post { position: relative; width: min(420px, 100%); grid-template-columns: minmax(0, 1fr); }
+  .post { position: relative; overflow: hidden; isolation: isolate; width: min(420px, 100%); grid-template-columns: minmax(0, 1fr); gap: 9px; padding: 13px 15px;
+    margin: 4px 0 2px; border: 1px solid var(--stroke); border-radius: 16px; background: var(--surface, var(--panel)); }
+  .post .art { position: absolute; top: 0; left: 0; width: 75%; max-height: 150px; overflow: hidden; opacity: .5; z-index: -1; pointer-events: none;
+    mask-image: linear-gradient(to bottom, #000, transparent), linear-gradient(to right, #000 40%, transparent); mask-composite: intersect; }
+  .post .art :global(img) { display: block; width: 100%; height: 150px; object-fit: cover; }
+  .post .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--quiet); }
+  .post .who { display: block; margin: 5px 0 4px; font-weight: 600; }
+  .post .said { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .post .foot { padding-top: 2px; }
   .post .video { margin-top: 0; }
   .post button { text-align: left; }
   .post button::after { content: ''; position: absolute; inset: 0; }

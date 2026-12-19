@@ -5,7 +5,7 @@ import type { PetFace, PetMessage, PetSaid, PetState, PetSummary } from './pets.
 import type { Sticker, StickerMood } from '../features/pets/stickers.ts';
 import type { Adventure, BattleResponse, Member } from '../features/battle/battle.ts';
 
-export type Person = { id: number; name: string; picture?: string | null;
+export type Person = { id: number; name: string; picture?: string | null; banner?: string | null;
   admin?: boolean; banned?: boolean; moderator?: boolean; bot?: boolean; verified?: boolean; bio?: string; look?: Look | null;
   /** Someone's Orien (the pet), drawn from its seed instead of a picture. */
   pet?: PetFace | null };
