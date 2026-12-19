@@ -575,7 +575,7 @@
   .packs b, .packs small { text-wrap: balance; }
   ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--divider); }
   /* Your house: the others at home, one hairline row each. */
-  .house { margin-bottom: 4px; }
+  .house li:last-child { border-bottom: 0; }
   .house li { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; column-gap: 10px; row-gap: 7px; padding: 9px 16px 10px var(--gutter); border-bottom: 1px solid var(--divider); font-size: 12.5px; }
   .house .acts { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; }
   .house .mate { width: 34px; height: 34px; display: grid; place-items: center; flex: none; }
