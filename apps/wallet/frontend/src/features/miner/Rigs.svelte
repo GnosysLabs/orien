@@ -139,7 +139,7 @@
       {@const os = rig.system?.split('-')[0]}
       {@const perHour = rate(rig)}
       <div class="machine">
-        <i class:on={rig.mining}></i>
+        <i class:on={rig.online} class:off={!rig.online} title={rig.online ? t('Connected') : t('Offline')}></i>
         <div class="identity">
           {#if editId === rig.id}
             <form onsubmit={e => { e.preventDefault(); if (!confirm) void apply({ kind: 'rename', id: rig.id, name: name.trim() }); }}>
@@ -207,8 +207,9 @@
   .command { justify-content: space-between; margin: 10px 0 12px; background: var(--background); padding: 10px 10px 10px 14px; border-radius: 8px; }
   code { user-select: text; -webkit-user-select: text; font: 12px/1.65 ui-monospace, Menlo, monospace; color: var(--quiet); }
   .machine { min-height: 78px; padding-block: 12px; border-bottom: 1px solid var(--divider); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }
-  .machine i { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); flex-shrink: 0; }
-  .machine i.on { background: var(--good); }
+  .machine i { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .machine i.on { background: #22d05f; box-shadow: 0 0 7px #22d05f99; }
+  .machine i.off { background: #f04a45; box-shadow: 0 0 7px #f04a4580; }
   .identity { flex: 1; min-width: 0; }
   .name { gap: 5px; }
   strong { font-weight: 540; }
