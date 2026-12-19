@@ -28,9 +28,10 @@
   const { t, tr } = display();
   const manageWallets = useWalletSettings();
   const f = feed();
+  let action = $state<'block'|'report' | undefined>(dialog.kind === 'moderate' ? dialog.action : undefined);
   const title = $derived({
     photo:t('Photos'), emoji:t('React'), gif:t('Add a GIF'), delete:t('Delete'), tip:t('Tip'), share:t('Share'),
-    repost:t('Repost'), moderate:t('More'), rays:'Rays', blocked:t('Manage blocks'), spotlight:t('Spotlight this post'),
+    repost:t('Repost'), moderate:t(action === 'report' ? 'Report' : action === 'block' ? 'Block' : 'More'), rays:'Rays', blocked:t('Manage blocks'), spotlight:t('Spotlight this post'),
     join:t(f.you ? 'Link a wallet' : 'Sign in'), card:t('Community'),
     list:dialog.kind === 'list' && dialog.which === 'following' ? t('Following') : t('Followers'),
   }[dialog.kind]);
@@ -46,7 +47,6 @@
   const card = $derived(dialog.kind === 'card');
   let body = $state('');
   let sharing = $state(false);
-  let action = $state<'block'|'report'>();
   const footed = $derived(!!action || sharing || dialog.kind === 'delete' || dialog.kind === 'join');
   function close() { if (!pending) f.dialog = undefined; }
   onMount(() => { f.issue = ''; });

@@ -4,6 +4,9 @@
   import Badge from '@lucide/svelte/icons/badge-check';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import Flag from '@lucide/svelte/icons/flag';
+  import Ban from '@lucide/svelte/icons/ban';
+  import { lift, popup } from '../../components/popup.ts';
   import { display } from '../../preferences.svelte.ts';
   import { units, type Profile, type Social } from '../../services/community.ts';
   import { orn, shortAddress } from '../../services/explorer.ts';
@@ -31,6 +34,14 @@
     streak: 'Mined for a full week without a break.', holder: 'Holds at least 10,000 ORN in linked wallets.',
     referrer: 'Invited someone who linked a wallet and mined.', bughunter: 'Reported a wallet issue that was fixed.',
   };
+  // … opens a small menu floating by the button, like + in chats; picking a row
+  // goes straight to that step instead of a dialog that only lists the rows.
+  let menu = $state(false);
+  let trigger = $state<HTMLButtonElement>();
+  function moderate(action: 'report' | 'block') {
+    menu = false;
+    if (f.verify(false)) f.dialog = { kind:'moderate', person:p, action };
+  }
   function contact(base: string, handle: string) {
     if (f.client.offline) return f.toast('Links stay offline in the preview.');
     void f.run('contact', async () => { await f.call({kind:'open',url:base + encodeURIComponent(handle.replace(/^@/,''))}); });
@@ -38,8 +49,14 @@
 </script>
 
 {#snippet more()}
-  <button class="icon" class:corner={mini} aria-label={t('More')} title={t('More')}
-    onclick={() => f.dialog = {kind:'moderate', person:p}}><Ellipsis size={mini ? 19 : 16}/></button>
+  <button bind:this={trigger} class="icon" class:corner={mini} class:open={menu} aria-label={t('More')} title={t('More')}
+    aria-haspopup="menu" aria-expanded={menu} onclick={() => menu = !menu}><Ellipsis size={mini ? 19 : 16}/></button>
+  {#if menu && trigger}
+    <div class="dropdown profile-more" role="menu" aria-label={p.name} use:lift use:popup={{ trigger, close: () => menu = false, align: 'end' }}>
+      <button role="menuitem" onclick={() => moderate('report')}><span>{t('Report')} {p.name}</span><span class="glyph"><Flag size={16}/></span></button>
+      <button role="menuitem" onclick={() => moderate('block')}><span>{t('Block')} {p.name}</span><span class="glyph"><Ban size={16}/></span></button>
+    </div>
+  {/if}
 {/snippet}
 
 {#if !details}
@@ -209,6 +226,15 @@
   .corner:enabled:hover { background: #000c; color: #fff; }
   .corner:focus-visible { outline: 2px solid white; outline-offset: 2px; }
   @media (pointer: coarse) { .corner { width: 44px; height: 44px; } }
+  .icon.open { color: var(--ink); background: var(--selected); }
+  .corner.open { background: #000c; color: #fff; }
+  .profile-more { min-width: 210px; transform-origin: top right; animation: more-in .16s cubic-bezier(.2, .9, .3, 1.2); }
+  @keyframes more-in { from { opacity: 0; transform: scale(.94); } }
+  @media (prefers-reduced-motion: reduce) { .profile-more { animation: none; } }
+  .profile-more > button { position: relative; justify-content: space-between; }
+  .profile-more > button + button::before { content: ''; position: absolute; top: 0; left: 10px; right: 10px; height: 1px; background: var(--stroke); }
+  .profile-more > button:is(:hover, :focus-visible)::before, .profile-more > button:is(:hover, :focus-visible) + button::before { opacity: 0; }
+  .profile-more .glyph { display: grid; place-items: center; flex: none; width: 18px; height: 18px; color: var(--dim); }
   .face { position: absolute; left: 16px; bottom: 0; border-radius: 50%; box-shadow: 0 0 0 4px var(--rail); line-height: 0; }
   .who { margin: 8px 0 12px; min-width: 0; }
   .who h2 { overflow-wrap: anywhere; display: flex; align-items: center; gap: 7px; }
