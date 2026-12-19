@@ -2216,6 +2216,8 @@
     border: 0; border-bottom: 1px solid rgba(var(--shout), 0.55); border-radius: 0; cursor: pointer; color: var(--ink); font-size: 14px;
     background: linear-gradient(180deg, rgba(var(--shout), 0.13), rgba(var(--shout), 0.06)); }
   .rm-shout[hidden] { display: none; }
+  /* The gold line is the divide: the messages run right up to it, no gap. */
+  #chat:not(:has(> #env-bar:not([hidden]), > #rm-bans:not([hidden]), > #ch-search:not([hidden]))) > .rm-shout:not([hidden]) ~ #ch-log { margin-top: 0; }
   @keyframes rm-shout-glow { from { box-shadow: 0 0 4px rgba(var(--shout), 0.10); } to { box-shadow: 0 0 16px rgba(var(--shout), 0.30); } }
   .rm-shout-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .rm-shout-face { flex: none; display: grid; width: 26px; height: 26px; }
