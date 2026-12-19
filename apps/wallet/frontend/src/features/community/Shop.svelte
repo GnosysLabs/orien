@@ -379,13 +379,13 @@
 {#snippet stage()}
   {#if onStickers}
     <!-- The pack: its eight stickers of your Orien in what it wears now, or of a sample one. -->
-    {@const face = stickerFace ?? { seed: SAMPLE_ORIEN, stage: 'Regular', outfit: null }}
+    {@const face = stickerFace ?? { seed: SAMPLE_ORIEN, stage: 'Regular', evo: 0, outfit: null }}
     {#key party}
       <div class="stage" class:party={party > 0}>
         <section class="pack">
           <div class="stickers">
             {#each MOODS as m (m)}
-              <span class="sticker-cell"><Sticker seed={face.seed} mood={m} stage={face.stage} outfit={face.outfit} size={phoneLayout ? 64 : 68} label={mood(m)}/><small>{mood(m)}</small></span>
+              <span class="sticker-cell"><Sticker seed={face.seed} mood={m} stage={face.stage} evo={face.evo} outfit={face.outfit} size={phoneLayout ? 64 : 68} label={mood(m)}/><small>{mood(m)}</small></span>
             {/each}
           </div>
           <p class="hint" class:have={packOwned && !gift && !!pet}>{stickerHint}</p>
@@ -613,9 +613,9 @@
   <div class="shop pshop" bind:this={root}>
     {#if onStickers}
       <!-- Pinned: a few of the pack's stickers, and whose they are. -->
-      {@const face = stickerFace ?? { seed: SAMPLE_ORIEN, stage: 'Regular', outfit: null }}
+      {@const face = stickerFace ?? { seed: SAMPLE_ORIEN, stage: 'Regular', evo: 0, outfit: null }}
       <div class="strip">
-        <div class="peek">{#each MOODS.slice(0, 3) as m (m)}<Sticker seed={face.seed} mood={m} stage={face.stage} outfit={face.outfit} size={50} label={mood(m)}/>{/each}</div>
+        <div class="peek">{#each MOODS.slice(0, 3) as m (m)}<Sticker seed={face.seed} mood={m} stage={face.stage} evo={face.evo} outfit={face.outfit} size={50} label={mood(m)}/>{/each}</div>
         <div class="who">
           {#if packItem}<div class="nm"><span class="crop">{lookName(packItem.label)}</span></div>{/if}
           <small class="hint">{stickerHint}</small>

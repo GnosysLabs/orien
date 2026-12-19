@@ -139,6 +139,23 @@
       {:else if used >= size}
         <li class="spot full"><span class="who"><small>{t('Your house is full. Three Oriens live in a house.')}</small></span></li>
       {/if}
+      {#if view.house?.price != null && (view.house.count ?? 1) < (view.house.max ?? 4)}
+        <li class="spot">
+          <span class="face">🏠</span>
+          <span class="who">
+            <b>Add a house</b>
+            <small>{view.free ? t('Free') : price(view.house.price)} · +3 spots ({view.house.count ?? 1}/{view.house.max ?? 4})</small>
+          </span>
+          <button class="action" disabled={busy} onclick={async () => {
+            const invoke = (window as any).__TAURI__?.core?.invoke;
+            if (!invoke) { issue = 'Extra houses require the Orien Wallet app.'; return; }
+            busy = true; issue = '';
+            try { await invoke('market_call', { method: 'POST', path: '/pets/house', body: null }); await load(); changed?.(); }
+            catch (e: any) { issue = String(e?.message ?? e); }
+            finally { busy = false; }
+          }}>Add</button>
+        </li>
+      {/if}
     </ul>
     {#if issue}<p class="alert" role="alert">{tr(issue)}</p>
     {:else if moved !== undefined}

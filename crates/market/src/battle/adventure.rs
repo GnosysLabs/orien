@@ -392,6 +392,7 @@ impl Store {
                  xp INTEGER NOT NULL DEFAULT 0
              );",
         )?;
+        self.create_arena_tables()?;
         // The rules a battle was played under, added with the turn-based
         // battles: the ones kept before are rules 1.
         let has = self.db.prepare("SELECT 1 FROM pragma_table_info('battles') WHERE name = 'rules'")?.exists([])?;

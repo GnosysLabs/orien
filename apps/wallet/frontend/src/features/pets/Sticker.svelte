@@ -1,13 +1,14 @@
 <script lang="ts">
   import { drawSticker, MOOD_NAME, type StickerMood } from './stickers.ts';
+  import type { Evo } from './orien.ts';
   import type { Outfit } from './outfits.ts';
 
   // One Orien sticker, `size` pixels square: in a chat, the picker and the shop.
-  let { seed, mood, stage, outfit, size = 132, label }: {
-    seed: number; mood: StickerMood; stage?: string | null; outfit?: Outfit | null; size?: number; label?: string;
+  let { seed, mood, stage, evo, outfit, size = 132, label }: {
+    seed: number; mood: StickerMood; stage?: string | null; evo?: Evo; outfit?: Outfit | null; size?: number; label?: string;
   } = $props();
   const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const markup = $derived(drawSticker(seed, mood, { stage, outfit, still }));
+  const markup = $derived(drawSticker(seed, mood, { stage, evo, outfit, still }));
 </script>
 
 <span class="sticker" class:still role="img" aria-label={label ?? MOOD_NAME[mood]} style:width={size + 'px'} style:height={size + 'px'}>{@html markup}</span>

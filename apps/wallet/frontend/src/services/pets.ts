@@ -29,7 +29,7 @@ export type PetState = {
   /** The other Oriens living in their house. A Market from before houses sends none. */
   home?: HomePet[];
   /** Spots in the house, the one in Messages counted. */
-  house?: { size: number; used: number };
+  house?: { size: number; used: number; count?: number; max?: number; price?: number | null };
   /** Settled Rays that can pay, and why they can't if they can't. */
   rays?: { balance: number; on_hold: number; reason: string | null };
 };

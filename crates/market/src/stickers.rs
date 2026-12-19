@@ -87,6 +87,8 @@ pub struct Sticker {
     pub mood: &'static str,
     pub seed: i64,
     pub stage: &'static str,
+    /// Battle evolution form when sent (0 Base, 1 Evolved, 2 Final).
+    pub evo: u8,
     /// What the Orien wears (null: nothing), as the shop's `outfit` gives it.
     pub outfit: Value,
 }
@@ -99,7 +101,7 @@ impl Sticker {
 
     /// What the apps read beside the message.
     pub fn json(&self) -> Value {
-        json!({ "pack": "orien", "mood": self.mood, "seed": self.seed, "stage": self.stage, "outfit": self.outfit })
+        json!({ "pack": "orien", "mood": self.mood, "seed": self.seed, "stage": self.stage, "evo": self.evo, "outfit": self.outfit })
     }
 }
 
@@ -130,6 +132,10 @@ impl Store {
                  DELETE FROM message_stickers WHERE place = 'group' AND message = OLD.id;
              END;",
         )?;
+        let has_evo = self.db.prepare("SELECT 1 FROM pragma_table_info('message_stickers') WHERE name = 'evo'")?.exists([])?;
+        if !has_evo {
+            self.db.execute("ALTER TABLE message_stickers ADD COLUMN evo INTEGER NOT NULL DEFAULT 0", [])?;
+        }
         Ok(())
     }
 
@@ -142,29 +148,33 @@ impl Store {
             bail!(NO_PACK);
         }
         let Some(pet) = self.pet(account)? else { bail!(NO_ORIEN) };
-        Ok(Sticker { mood, seed: pet.seed, stage: crate::pets::stage(pet.fed_days).0, outfit: self.outfit(account)? })
+        let evo = match pet.account {
+            Some(id) => self.pet_evo(id)?,
+            None => 0,
+        };
+        Ok(Sticker { mood, seed: pet.seed, stage: crate::pets::stage(pet.fed_days).0, evo, outfit: self.outfit(account)? })
     }
 
     /// Keeps the sticker sent as `message`.
     pub(crate) fn sticker_keep(&self, place: Spot, message: i64, sticker: &Sticker) -> Result<()> {
         let outfit = (!sticker.outfit.is_null()).then(|| sticker.outfit.to_string());
         self.db.execute(
-            "INSERT OR REPLACE INTO message_stickers (place, message, mood, seed, stage, outfit) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![place.name(), message, sticker.mood, sticker.seed, sticker.stage, outfit],
+            "INSERT OR REPLACE INTO message_stickers (place, message, mood, seed, stage, evo, outfit) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![place.name(), message, sticker.mood, sticker.seed, sticker.stage, sticker.evo, outfit],
         )?;
         Ok(())
     }
 
     /// The sticker `message` is, as the apps read it, or None.
     pub(crate) fn sticker_of(&self, place: Spot, message: i64) -> Result<Option<Value>> {
-        let found: Option<(String, i64, String, Option<String>)> = self
+        let found: Option<(String, i64, String, u8, Option<String>)> = self
             .db
-            .prepare_cached("SELECT mood, seed, stage, outfit FROM message_stickers WHERE place = ?1 AND message = ?2")?
-            .query_row(params![place.name(), message], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))
+            .prepare_cached("SELECT mood, seed, stage, evo, outfit FROM message_stickers WHERE place = ?1 AND message = ?2")?
+            .query_row(params![place.name(), message], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)))
             .optional()?;
-        Ok(found.map(|(mood, seed, stage, outfit)| {
+        Ok(found.map(|(mood, seed, stage, evo, outfit)| {
             let outfit = outfit.and_then(|o| serde_json::from_str(&o).ok()).unwrap_or(Value::Null);
-            json!({ "pack": "orien", "mood": mood, "seed": seed, "stage": stage, "outfit": outfit })
+            json!({ "pack": "orien", "mood": mood, "seed": seed, "stage": stage, "evo": evo, "outfit": outfit })
         }))
     }
 
@@ -273,7 +283,7 @@ mod tests {
         let sticker = store.sticker_check(maya, "love").unwrap();
         assert_eq!(
             sticker.json(),
-            json!({ "pack": "orien", "mood": "love", "seed": 123, "stage": "Regular", "outfit": { "hat": "hat-crown" } })
+            json!({ "pack": "orien", "mood": "love", "seed": 123, "stage": "Regular", "evo": 0, "outfit": { "hat": "hat-crown" } })
         );
     }
 
@@ -294,7 +304,7 @@ mod tests {
         assert_eq!(sent["reply_to"]["id"], hello);
         assert_eq!(
             sent["sticker"],
-            json!({ "pack": "orien", "mood": "love", "seed": 123, "stage": "Regular", "outfit": { "hat": "hat-crown" } })
+            json!({ "pack": "orien", "mood": "love", "seed": 123, "stage": "Regular", "evo": 0, "outfit": { "hat": "hat-crown" } })
         );
         assert_eq!(messages.iter().find(|m| m["id"] == hello).unwrap()["sticker"], Value::Null);
         // Never edited; deleted like any message, sticker and all.
@@ -316,7 +326,7 @@ mod tests {
         assert_eq!(sent.sticker.as_ref().unwrap()["mood"], "haha");
         let (conversation, messages) = store.read(chat, sam).unwrap();
         let read = serde_json::to_value(&messages[0]).unwrap();
-        assert_eq!(read["sticker"], json!({ "pack": "orien", "mood": "haha", "seed": 123, "stage": "Regular", "outfit": { "hat": "hat-crown" } }));
+        assert_eq!(read["sticker"], json!({ "pack": "orien", "mood": "haha", "seed": 123, "stage": "Regular", "evo": 0, "outfit": { "hat": "hat-crown" } }));
         assert_eq!(read["body"], "😂 Orien sticker");
         assert_eq!(conversation.last.unwrap().body, "😂 Orien sticker");
         assert_eq!(store.conversations(sam).unwrap()[0].last.as_ref().unwrap().sticker.as_ref().unwrap()["mood"], "haha");
@@ -372,7 +382,7 @@ mod tests {
         let id = store.room_send_sticker(cypher, "wow", None).unwrap().id;
         let page = store.room_page(Some(sam), &crate::room::RoomAsk::default()).unwrap();
         let sent = page["messages"].as_array().unwrap().iter().find(|m| m["id"] == id).unwrap().clone();
-        assert_eq!(sent["sticker"], json!({ "pack": "orien", "mood": "wow", "seed": 123, "stage": "Regular", "outfit": null }));
+        assert_eq!(sent["sticker"], json!({ "pack": "orien", "mood": "wow", "seed": 123, "stage": "Regular", "evo": 0, "outfit": null }));
         assert_eq!(sent["body"], "😮 Orien sticker");
     }
 
@@ -383,5 +393,20 @@ mod tests {
         assert!(store.is_sticker(Spot::Room, id).unwrap());
         store.db.execute("DELETE FROM room_messages WHERE id = ?1", [id]).unwrap();
         assert!(!store.is_sticker(Spot::Room, id).unwrap(), "so a new message with its id isn't one");
+    }
+
+    #[test]
+    fn sent_sticker_snapshots_evolution_form() {
+        let (store, maya, sam, _) = people();
+        let pet_id = store.create_account("maya_pet", "maya_pet").unwrap().id;
+        store.db.execute("UPDATE pets SET account = ?2 WHERE owner = ?1", params![maya, pet_id]).unwrap();
+        store.db.execute("INSERT INTO pet_battle_xp (account, xp) VALUES (?1, 1200)", [pet_id]).unwrap();
+        let id = store.room_send_sticker(maya, "cool", None).unwrap().id;
+        // Evolving further later doesn't change the sticker already sent.
+        store.db.execute("UPDATE pet_battle_xp SET xp = 2400 WHERE account = ?1", [pet_id]).unwrap();
+        let page = store.room_page(Some(sam), &crate::room::RoomAsk::default()).unwrap();
+        let sent = page["messages"].as_array().unwrap().iter().find(|m| m["id"] == id).unwrap();
+        assert_eq!(sent["sticker"]["evo"], 1);
+        assert_eq!(store.sticker_check(maya, "cool").unwrap().evo, 2);
     }
 }

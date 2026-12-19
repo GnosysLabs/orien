@@ -14,7 +14,7 @@
   import { feed } from '../community/feed.svelte.ts';
   import Sticker from '../pets/Sticker.svelte';
   import { MOOD_NAME, MOODS, PACK, type StickerMood } from '../pets/stickers.ts';
-  import { level, type Stage } from '../pets/orien.ts';
+  import { level, type Evo, type Stage } from '../pets/orien.ts';
   import { outfitOf, SAMPLE_ORIEN, type Outfit } from '../pets/outfits.ts';
 
   let { pet, pick, shop, adopt }: {
@@ -33,13 +33,13 @@
   const sold = $derived(f?.shop?.items.find(item => item.id === PACK));
   /** Yours, not yet, or undefined while the shop loads. A shop that can't load leaves it to the Market. */
   const owned = $derived(!f || (!f.shop && !!f.shopIssue) ? true : f.shop ? f.shop.free || !!sold?.owned : undefined);
-  const orien = $derived.by((): { seed: number; stage: Stage; outfit: Outfit | null } | null => {
+  const orien = $derived.by((): { seed: number; stage: Stage; evo?: Evo; outfit: Outfit | null } | null => {
     const known = f?.shop ? f.shop.orien : undefined;
-    if (known) return { seed: Number(known.seed), stage: level(known.stage), outfit: outfitOf(f!.shop!.outfit) };
+    if (known) return { seed: Number(known.seed), stage: level(known.stage), evo: known.evo, outfit: outfitOf(f!.shop!.outfit) };
     if (known === null || !pet) return null;
-    return { seed: Number(pet.seed), stage: level(pet.stage), outfit: pet.outfit ?? null };
+    return { seed: Number(pet.seed), stage: level(pet.stage), evo: pet.evo, outfit: pet.outfit ?? null };
   });
-  const face = $derived(orien ?? { seed: SAMPLE_ORIEN, stage: 'Regular' as Stage, outfit: null });
+  const face = $derived(orien ?? { seed: SAMPLE_ORIEN, stage: 'Regular' as Stage, evo: 0 as Evo, outfit: null });
   const usable = $derived(!!orien && owned === true);
   const name = (mood: StickerMood) => t(MOOD_NAME[mood] as Label);
 </script>
@@ -47,7 +47,7 @@
 <div class="grid" class:locked={owned === false || !orien} aria-busy={owned === undefined} role="group" aria-label={t('Stickers')}>
   {#each MOODS as mood (mood)}
     <button class="cell" disabled={!usable} title={name(mood)} onclick={() => pick(mood)}>
-      <Sticker seed={face.seed} {mood} stage={face.stage} outfit={face.outfit} size={phone ? 66 : 76} label={name(mood)}/>
+      <Sticker seed={face.seed} {mood} stage={face.stage} evo={face.evo} outfit={face.outfit} size={phone ? 66 : 76} label={name(mood)}/>
       <span>{name(mood)}</span>
     </button>
   {/each}

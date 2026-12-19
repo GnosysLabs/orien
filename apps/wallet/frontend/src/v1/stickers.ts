@@ -1,4 +1,4 @@
-import { level, type Stage } from '../features/pets/orien.ts';
+import { level, type Evo, type Stage } from '../features/pets/orien.ts';
 import { outfitOf, type Outfit } from '../features/pets/outfits.ts';
 import { isMood, PACK, type Sticker } from '../features/pets/stickers.ts';
 import type { Shop } from '../services/community.ts';
@@ -10,7 +10,7 @@ import type { Shop } from '../services/community.ts';
 
 export type Invoke = (cmd: string, args?: Record<string, unknown>) => Promise<any>;
 /** Your Orien for the stickers: null without one, undefined when the shop didn't say. */
-export type StickerOrien = { seed: number; stage: Stage; outfit: Outfit | null };
+export type StickerOrien = { seed: number; stage: Stage; evo?: Evo; outfit: Outfit | null };
 export type StickerShop = { owned: boolean; price: number | null; orien: StickerOrien | null | undefined };
 
 let kept: { viewer: number | null; shop: Promise<StickerShop> } | undefined;
@@ -26,7 +26,7 @@ export function stickerShop(viewer: number | null, invoke: Invoke): Promise<Stic
       return {
         owned: !!shop.free || !!sold?.owned,
         price: sold ? Number(sold.price) : null,
-        orien: known ? { seed: Number(known.seed), stage: level(known.stage), outfit: outfitOf(shop.outfit) } : known === null ? null : undefined,
+        orien: known ? { seed: Number(known.seed), stage: level(known.stage), ...(known.evo != null ? { evo: known.evo } : {}), outfit: outfitOf(shop.outfit) } : known === null ? null : undefined,
       };
     } catch {
       // Ask again next time. Meanwhile the Market decides when one is sent.

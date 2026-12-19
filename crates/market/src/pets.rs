@@ -64,6 +64,7 @@ use crate::store::{Store, now, orn};
 
 mod figures;
 mod house;
+pub mod nesting;
 pub(crate) mod world;
 pub use house::{EGGS, HOUSE, OrienRef};
 pub(crate) use figures::Live;
@@ -615,6 +616,7 @@ impl Store {
             self.db.execute("ALTER TABLE pet_orders ADD COLUMN sent INTEGER", [])?;
         }
         self.create_house_tables()?;
+        self.create_nesting_tables()?;
         world::create_homes(self)
     }
 
@@ -2094,8 +2096,10 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/market/pets/name", post(name))
         .route("/api/market/pets/feed", post(feed))
         .route("/api/market/pets/active", post(house::switch))
+        .route("/api/market/pets/house", post(house::add_house))
         .route("/api/market/pets/facts/{id}", delete(forget_one))
         .route("/api/market/pets/forget", post(forget_all))
+        .merge(nesting::routes())
 }
 
 #[derive(Deserialize)]
@@ -2136,7 +2140,13 @@ fn view(store: &Store, account: i64, at: u64) -> Result<Value> {
             },
         },
         "home": store.pet_home_view(account, at)?,
-        "house": { "size": HOUSE, "used": store.oriens(account)?.len() },
+        "house": {
+            "size": store.house_capacity(account)?,
+            "used": store.oriens(account)?.len(),
+            "count": store.house_count(account)?,
+            "max": house::MAX_HOUSES,
+            "price": store.house_price(account)?,
+        },
         // Settled Rays only, and why not if they can't use them.
         "rays": {
             "balance": store.shop_balance(account)? as f64 / RAY as f64,
@@ -2848,7 +2858,7 @@ mod tests {
         assert_eq!(status, StatusCode::OK, "{body}");
         assert_eq!((body["state"]["rays"]["balance"].as_f64(), body["state"]["pet"]["meals"].as_i64()), (Some(3.0), Some(9)));
         assert_eq!(body["state"]["prices"]["rays"], json!({ "adopt": 10, "meal": 1, "eggs": [10, 50, 100], "egg": 50 }));
-        assert_eq!(body["state"]["house"], json!({ "size": 3, "used": 1 }));
+        assert_eq!(body["state"]["house"], json!({ "size": 3, "used": 1, "count": 1, "max": 4, "price": 300 }));
     }
 
     #[test]

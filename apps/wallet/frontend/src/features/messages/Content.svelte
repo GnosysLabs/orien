@@ -84,7 +84,7 @@
 {#if message.kind === 'deleted'}
   {t('message removed')}
 {:else if sticker}
-  <Sticker seed={Number(sticker.seed)} mood={sticker.mood} stage={sticker.stage} outfit={sticker.outfit} size={small.current ? 104 : 132}
+  <Sticker seed={Number(sticker.seed)} mood={sticker.mood} stage={sticker.stage} evo={sticker.evo} outfit={sticker.outfit} size={small.current ? 104 : 132}
     label={t(MOOD_NAME[sticker.mood] as Label)}/>
 {:else if envelope}
   <button class="gift" onclick={() => open({ kind: 'envelope', id: envelope.id })}>

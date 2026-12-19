@@ -23,6 +23,7 @@
 //! - `adventure`: progress, battles kept for replay, rewards and the cap.
 //! - `routes`: the HTTP API under /api/market/battle.
 
+pub(crate) mod arena;
 pub(crate) mod cards;
 pub(crate) mod engine;
 pub(crate) mod growth;

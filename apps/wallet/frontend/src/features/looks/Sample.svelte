@@ -47,13 +47,13 @@
 {:else if kind === 'stickers' && all}
   <span class="row">
     {#each MOODS as mood (mood)}
-      <Sticker seed={orien?.seed ?? SAMPLE_ORIEN} {mood} stage={orien?.stage ?? 'Regular'} outfit={orien?.outfit} size={size * 1.25}/>
+      <Sticker seed={orien?.seed ?? SAMPLE_ORIEN} {mood} stage={orien?.stage ?? 'Regular'} evo={orien?.evo} outfit={orien?.outfit} size={size * 1.25}/>
     {/each}
   </span>
 {:else if kind === 'stickers'}
   <span class="fan" style:--overlap="{-size * .4}px">
     {#each fanned as mood (mood)}
-      <Sticker seed={orien?.seed ?? SAMPLE_ORIEN} {mood} stage={orien?.stage ?? 'Regular'} outfit={orien?.outfit} size={size * 1.12}/>
+      <Sticker seed={orien?.seed ?? SAMPLE_ORIEN} {mood} stage={orien?.stage ?? 'Regular'} evo={orien?.evo} outfit={orien?.outfit} size={size * 1.12}/>
     {/each}
   </span>
 {:else if kind === 'name' || kind === 'font' || kind === 'size'}

@@ -29,6 +29,7 @@
   import Orien from '../pets/Orien.svelte';
   import type { Stage as Level } from '../pets/orien.ts';
   import Battle from './Battle.svelte';
+  import Arena from './Arena.svelte';
   import ClassTag from './ClassTag.svelte';
   import Stray from './Stray.svelte';
   import { tip } from './tip.ts';
@@ -526,6 +527,16 @@
             {/if}
           </aside>
           {@render guide('after')}
+          {#if data}
+            <Arena
+              oriens={data.oriens.map(o => ({ id: o.id, name: o.name }))}
+              call={async (method, path, body) => {
+                const invoke = (window as any).__TAURI__?.core?.invoke;
+                if (!invoke) throw new Error('Carnival Arena requires the Orien Wallet app.');
+                return await invoke('market_call', { method, path, body: body ?? null });
+              }}
+            />
+          {/if}
         </div>
         {#if touch && stage && chapter}
           <!-- The chosen stage and Start, under the thumb; the stage opens its sheet. -->

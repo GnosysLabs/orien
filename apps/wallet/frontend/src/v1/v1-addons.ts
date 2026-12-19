@@ -298,7 +298,7 @@ export { forgetStickerShop };
 export function stickerHtml(value: unknown, size = 120) {
   const sticker = knownSticker(value);
   if (!sticker) return '';
-  const data = JSON.stringify({ mood: sticker.mood, seed: Number(sticker.seed), stage: sticker.stage ?? null, outfit: sticker.outfit ?? null });
+  const data = JSON.stringify({ mood: sticker.mood, seed: Number(sticker.seed), stage: sticker.stage ?? null, evo: sticker.evo ?? 0, outfit: sticker.outfit ?? null });
   const attr = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   return `<span class="v1-sticker" data-v1-sticker="${attr(data)}" data-size="${size}" style="width:${size}px;height:${size}px"></span>`;
 }
@@ -413,7 +413,7 @@ export function hydrate(root: ParentNode = document) {
     if (!sticker) continue;
     const mood: StickerMood = sticker.mood;
     place(el, Sticker, {
-      seed: Number(sticker.seed), mood, stage: sticker.stage, outfit: outfitOf(sticker.outfit as Record<string, string | null> | null),
+      seed: Number(sticker.seed), mood, stage: sticker.stage, evo: sticker.evo, outfit: outfitOf(sticker.outfit as Record<string, string | null> | null),
       size: Number(el.dataset.size) || 120, label: packs[language()]?.labels[MOOD_NAME[mood] as Label] ?? MOOD_NAME[mood],
     });
   }

@@ -12,7 +12,7 @@
   import type { Label } from '../labels.ts';
   import Sticker from '../features/pets/Sticker.svelte';
   import { MOOD_NAME, MOODS, type StickerMood } from '../features/pets/stickers.ts';
-  import { level, type Stage } from '../features/pets/orien.ts';
+  import { level, type Evo, type Stage } from '../features/pets/orien.ts';
   import { SAMPLE_ORIEN, type Outfit } from '../features/pets/outfits.ts';
   import type { PetSummary } from '../services/pets.ts';
   import { stickerShop, type Invoke, type StickerOrien, type StickerShop } from './stickers.ts';
@@ -43,10 +43,10 @@
   const owned = $derived(known?.owned);
   const orien = $derived.by((): StickerOrien | null | undefined => {
     if (known?.orien !== undefined) return known.orien;
-    if (pet) return { seed: Number(pet.seed), stage: level(pet.stage), outfit: pet.outfit ?? null };
+    if (pet) return { seed: Number(pet.seed), stage: level(pet.stage), evo: pet.evo, outfit: pet.outfit ?? null };
     return known ? null : undefined;
   });
-  const face = $derived<{ seed: number; stage: Stage; outfit: Outfit | null }>(orien ?? { seed: SAMPLE_ORIEN, stage: 'Regular', outfit: null });
+  const face = $derived<{ seed: number; stage: Stage; evo?: Evo; outfit: Outfit | null }>(orien ?? { seed: SAMPLE_ORIEN, stage: 'Regular', evo: 0, outfit: null });
   const usable = $derived(!!orien && owned === true);
   const name = (mood: StickerMood) => t(MOOD_NAME[mood] as Label);
 
@@ -85,7 +85,7 @@
     <div class="grid" class:locked={!loading && !usable} aria-busy={loading} role="group" aria-label={t('Stickers')}>
       {#each MOODS as mood (mood)}
         <button class="cell" disabled={!usable} onclick={() => send(mood)}>
-          <Sticker seed={face.seed} {mood} stage={face.stage} outfit={face.outfit} size={64} label={name(mood)}/>
+          <Sticker seed={face.seed} {mood} stage={face.stage} evo={face.evo} outfit={face.outfit} size={64} label={name(mood)}/>
           <span>{name(mood)}</span>
         </button>
       {/each}

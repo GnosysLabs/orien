@@ -35,6 +35,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/market/battle/{id}", get(read))
         .route("/api/market/battle/{id}/round", post(round))
         .route("/api/market/battle/{id}/leave", post(leave))
+        .merge(super::arena::routes())
 }
 
 fn fresh(value: Value) -> Response {

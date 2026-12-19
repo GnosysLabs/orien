@@ -16,6 +16,7 @@
   import { problem } from '../messages/model.ts';
   import Orien from './Orien.svelte';
   import PetAvatar from './PetAvatar.svelte';
+  import Nesting from './Nesting.svelte';
   import { level } from './orien.ts';
   import PetPay from './PetPay.svelte';
   import Wardrobe from './Wardrobe.svelte';
@@ -309,8 +310,29 @@
               <span class="acts"><button class="action tiny" disabled={busy} onclick={() => paying = { item: 'adopt', meals: 0 }}>{t('Adopt')}</button></span>
             </li>
           {/if}
+          {#if view.house?.price != null && (view.house.count ?? 1) < (view.house.max ?? 4)}
+            <li class="spot">
+              <span class="mate">🏠</span>
+              <span class="grow"><b>Add a house</b><small>{view.free ? t('Free') : price(view.house.price)} · +3 spots</small></span>
+              <span class="acts"><span class="dim">{view.house.count ?? 1}/{view.house.max ?? 4}</span></span>
+            </li>
+          {/if}
         </ul>
       </div>
+      {#if view.pet?.account != null}
+        <Nesting
+          oriens={[
+            ...(view.pet.account != null ? [{ id: view.pet.account, name: view.pet.name, seed: view.pet.seed, stage: view.pet.stage, evo: view.pet.evo, outfit: view.pet.outfit }] : []),
+            ...(view.home ?? []),
+          ]}
+          call={async (method, path, body) => {
+            const invoke = (window as any).__TAURI__?.core?.invoke;
+            if (!invoke) throw new Error('Nesting requires the Orien Wallet app.');
+            return await invoke('market_call', { method, path, body: body ?? null });
+          }}
+          onChange={() => void load()}
+        />
+      {/if}
     {/if}
     <dl>
       {#if shop}

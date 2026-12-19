@@ -25,6 +25,10 @@ use super::*;
 
 /// Oriens in one house, the one in Messages included.
 pub const HOUSE: i64 = 3;
+/// Most houses one person can own (up to 4 × 3 = 12 Oriens).
+pub const MAX_HOUSES: i64 = 4;
+/// Rays for each extra house (houses 2, 3 and 4).
+pub const EXTRA_HOUSE_RAYS: i64 = 300;
 /// Rays for someone's first, second and third egg.
 pub const EGGS: [i64; HOUSE as usize] = [ADOPT_RAYS, 50, 100];
 
@@ -75,7 +79,13 @@ impl Store {
                  context_from INTEGER NOT NULL DEFAULT 0,
                  moved INTEGER NOT NULL
              );
-             CREATE INDEX IF NOT EXISTS pet_home_by_owner ON pet_home(owner, id);",
+             CREATE INDEX IF NOT EXISTS pet_home_by_owner ON pet_home(owner, id);
+             -- Extra houses bought (count starts at 1 for the free first house, up to 4).
+             CREATE TABLE IF NOT EXISTS pet_houses (
+                 owner INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+                 count INTEGER NOT NULL DEFAULT 1,
+                 updated INTEGER NOT NULL
+             );",
         )?;
         Ok(())
     }
@@ -102,6 +112,66 @@ impl Store {
             all.push(OrienRef { account: Some(home.account), name: home.name, seed: home.seed, fed_days: home.fed_days, active: false });
         }
         Ok(all)
+    }
+
+    /// How many houses `owner` owns (1 free, up to `MAX_HOUSES`).
+    pub fn house_count(&self, owner: i64) -> Result<i64> {
+        let count: i64 = self
+            .db
+            .query_row("SELECT count FROM pet_houses WHERE owner = ?1", [owner], |r| r.get(0))
+            .optional()?
+            .unwrap_or(1);
+        Ok(count.clamp(1, MAX_HOUSES))
+    }
+
+    /// Total Orien spots across all of `owner`'s houses.
+    pub fn house_capacity(&self, owner: i64) -> Result<i64> {
+        Ok(self.house_count(owner)? * HOUSE)
+    }
+
+    /// Rays for the next extra house, or None at `MAX_HOUSES`.
+    pub fn house_price(&self, owner: i64) -> Result<Option<i64>> {
+        Ok((self.house_count(owner)? < MAX_HOUSES).then_some(EXTRA_HOUSE_RAYS))
+    }
+
+    /// Buys one extra house (3 more Orien spots) for `EXTRA_HOUSE_RAYS` settled Rays.
+    /// Free shop accounts get it free. Returns the new house count.
+    pub fn buy_house(&self, owner: i64, at: u64) -> Result<i64> {
+        let current = self.house_count(owner)?;
+        ensure!(current < MAX_HOUSES, "You already have the maximum of {MAX_HOUSES} houses.");
+        ensure!(self.pet(owner)?.is_some(), "Adopt an Orien first.");
+        let free = self.shop_free(owner)?;
+        if !free {
+            if let Some(reason) = self.rays_why_not(owner)? {
+                bail!("{reason}");
+            }
+            let cost = EXTRA_HOUSE_RAYS * RAY;
+            let tx = self.db.unchecked_transaction()?;
+            let taken = self.db.execute(
+                "UPDATE rays_balances SET carry = carry - ?2 WHERE account = ?1 AND carry >= ?2",
+                params![owner, cost],
+            )?;
+            ensure!(taken == 1, "Not enough ready Rays. You need {EXTRA_HOUSE_RAYS} Rays for an extra house.");
+            self.db.execute(
+                "INSERT INTO pet_rays (account, kind, meals, rays, at) VALUES (?1, 'house', 0, ?2, ?3)",
+                params![owner, cost, at as i64],
+            )?;
+            let next = current + 1;
+            self.db.execute(
+                "INSERT INTO pet_houses (owner, count, updated) VALUES (?1, ?2, ?3)
+                 ON CONFLICT(owner) DO UPDATE SET count = ?2, updated = ?3",
+                params![owner, next, at as i64],
+            )?;
+            tx.commit()?;
+            return Ok(next);
+        }
+        let next = current + 1;
+        self.db.execute(
+            "INSERT INTO pet_houses (owner, count, updated) VALUES (?1, ?2, ?3)
+             ON CONFLICT(owner) DO UPDATE SET count = ?2, updated = ?3",
+            params![owner, next, at as i64],
+        )?;
+        Ok(next)
     }
 
     /// The Rays `owner`'s next egg costs, or None when the house is full.
@@ -314,6 +384,14 @@ pub(super) fn hatchling() -> Result<(i64, String, String)> {
 #[derive(Deserialize)]
 pub(crate) struct Switch {
     id: i64,
+}
+
+/// Buys one extra house (3 more Orien spots) for 300 Rays.
+pub(super) async fn add_house(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Response, Failure> {
+    let owner = owner_of(&app, &headers)?;
+    let store = app.store();
+    let count = store.buy_house(owner, now()).map_err(refused)?;
+    Ok(fresh(json!({ "count": count, "state": view(&store, owner, now())? })))
 }
 
 /// The Orien at home `id` comes to Messages; the one there goes home.
