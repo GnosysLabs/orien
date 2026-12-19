@@ -74,31 +74,43 @@
   }
 
   // Follows the newest post until the reader scrolls up, also while pictures,
-  // videos and translations load.
+  // videos and translations load. Only the reader's own hand lets go (a
+  // wheel, a swipe, a key, the scrollbar): a scroll event caused by a post
+  // growing or shrinking, which WebKit can deliver late and out of order,
+  // never does.
   let stuck = true;
-  // Where bottom() last left the reader. Only scrolling above it lets go: a
-  // post that grows (a picture, a translation) before our own scroll event
-  // arrives must not count as the reader scrolling up.
-  let pinnedTop = 0;
-  // The log height the ResizeObserver last saw. A scroll event after a resize
-  // (the composer growing, the window changing) isn't the reader scrolling.
-  let seenHeight = 0;
+  let handled = 0;
+  let holding = false;
   const pinned = () => stuck;
+  const reader = () => holding || performance.now() - handled < 1200;
   function bottom() {
     stuck = true;
-    if (!log) return;
-    log.scrollTop = log.scrollHeight;
-    pinnedTop = log.scrollTop;
+    if (log) log.scrollTop = log.scrollHeight;
   }
   function follow(box: HTMLDivElement) {
-    const observer = new ResizeObserver(() => {
-      if (!box.clientHeight) return;
-      seenHeight = box.clientHeight;
-      if (stuck) bottom();
-    });
+    const observer = new ResizeObserver(() => { if (stuck && box.clientHeight) bottom(); });
     observer.observe(box);
     if (box.firstElementChild) observer.observe(box.firstElementChild);
-    return { destroy: () => observer.disconnect() };
+    const touch = () => { handled = performance.now(); };
+    // On the log itself, not a post: the scrollbar.
+    const press = (event: PointerEvent) => { if (event.target === box) { holding = true; touch(); } };
+    const release = () => { if (holding) { holding = false; touch(); } };
+    const keys = (event: KeyboardEvent) => {
+      if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) touch();
+    };
+    box.addEventListener('wheel', touch, { passive: true });
+    box.addEventListener('touchmove', touch, { passive: true });
+    box.addEventListener('keydown', keys);
+    box.addEventListener('pointerdown', press);
+    window.addEventListener('pointerup', release);
+    return { destroy: () => {
+      observer.disconnect();
+      box.removeEventListener('wheel', touch);
+      box.removeEventListener('touchmove', touch);
+      box.removeEventListener('keydown', keys);
+      box.removeEventListener('pointerdown', press);
+      window.removeEventListener('pointerup', release);
+    } };
   }
 
   async function load() {
@@ -158,9 +170,9 @@
 
   function scrolled() {
     if (!log || !log.clientHeight) return;
-    if (stuck && log.clientHeight !== seenHeight) { seenHeight = log.clientHeight; bottom(); return; }
-    if (stuck && log.scrollTop >= pinnedTop - 1) bottom();
-    else stuck = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    const near = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    if (reader()) stuck = near;
+    else if (stuck && log.scrollHeight - log.scrollTop - log.clientHeight > 1) bottom();
     if (log.scrollTop < Math.max(300, log.clientHeight) && !olderFailed) void older();
   }
 
