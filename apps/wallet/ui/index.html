@@ -543,6 +543,17 @@
      stay compact. */
   body.phone .ch-top .ch-who { flex: 1 1 auto; min-width: 0; }
   body.phone .ch-top .ch-who > div { min-width: 0; }
+  /* Phones, typing in a chat: the ORIEN bar and the chat's title row glide
+     up out of the way, so the conversation runs from the status bar down
+     to the keyboard. They come back as the keyboard goes down (a tap on
+     the conversation puts it away). Not while searching the chat: its
+     box sits under the title row. */
+  body.phone:has(#chat:not([hidden])) header,
+  body.phone #chat > :is(.ch-top, .ch-about) { transition: height 0.25s ease, margin 0.25s ease, padding 0.25s ease, opacity 0.2s ease; }
+  body.phone.kb-up:has(#chat:not([hidden]) #ch-search[hidden]) header { height: 0; margin-bottom: 0; opacity: 0; overflow: hidden; pointer-events: none; }
+  body.phone.kb-up:has(#chat:not([hidden]) #ch-search[hidden]) #chat > :is(.ch-top, .ch-about) {
+    height: 0; min-height: 0; margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; border-width: 0; opacity: 0; overflow: hidden; pointer-events: none; }
+  body.phone.kb-up:has(#chat:not([hidden]) #ch-search[hidden]) #ch-menu { display: none; }
   body.phone .screen { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
   /* Swiping back: the screen follows the finger, then slides off or back. */
   body.phone .swiping { transition: none; will-change: transform; }
@@ -8339,6 +8350,37 @@
     }).catch(() => {});
     window.addEventListener("resize", showSoon);
     document.addEventListener("focusin", () => { if (keyboardUp) showSoon(); });
+    // Android doesn't say: the app shrinks the page above the keyboard, so
+    // a page much shorter than it was at this width, with a box in focus,
+    // means the keyboard is up.
+    if (android) {
+      let tallest = 0, width = 0;
+      const guess = () => {
+        if (innerWidth !== width) { width = innerWidth; tallest = 0; }
+        tallest = Math.max(tallest, innerHeight);
+        const up = tallest - innerHeight > 150 && !!document.activeElement?.matches("input, textarea");
+        if (up === keyboardUp) return;
+        keyboardUp = up;
+        document.body.classList.toggle("kb-up", up);
+        if (up) showSoon();
+      };
+      window.addEventListener("resize", guess);
+      document.addEventListener("focusin", () => setTimeout(guess, 300));
+      document.addEventListener("focusout", () => setTimeout(guess, 300));
+    }
+    // In a chat, a tap on the conversation (not on a message's buttons,
+    // links or pictures) puts the keyboard away, bringing back the title
+    // row and Back, which slide away while typing.
+    let tapAt = null;
+    const chLog = document.getElementById("ch-log");
+    chLog.addEventListener("touchstart", (e) => { const t = e.touches[0]; tapAt = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, at: Date.now() } : null; }, { passive: true });
+    chLog.addEventListener("touchend", (e) => {
+      const t = e.changedTouches[0], was = tapAt; tapAt = null;
+      if (!was || !keyboardUp || Date.now() - was.at > 350 || Math.hypot(t.clientX - was.x, t.clientY - was.y) > 10) return;
+      if (e.target.closest("button, a, img, video, input, textarea, [role=button], [contenteditable]")) return;
+      const box = document.activeElement;
+      if (box && box.matches("input, textarea") && box.closest("#chat")) box.blur();
+    }, { passive: true });
     // No pinching to zoom.
     for (const gesture of ["gesturestart", "gesturechange", "gestureend"]) {
       document.addEventListener(gesture, (e) => e.preventDefault(), { passive: false });
