@@ -11,7 +11,7 @@
 //! itself, so the server keeps no read state. Someone whose message is
 //! answered hears it in the bell; ordinary messages ring nothing.
 
-use crate::api::{App, Failure, refused, screened};
+use crate::api::{App, Failure, refused};
 use crate::community::{Gif, MAX_PICTURES, REACTIONS, is_reaction};
 use crate::stickers::{Spot, Sticker};
 use crate::store::{Store, now};
@@ -411,6 +411,7 @@ impl Store {
 
     /// The send limit: `A_MINUTE` a minute, `A_DAY` a day.
     pub(crate) fn room_limit(&self, account: i64) -> Result<()> {
+        self.posting_open(account, now())?;
         let since = |seconds: u64| -> Result<i64> {
             Ok(self.db.query_row(
                 "SELECT COUNT(*) FROM room_messages WHERE author = ?1 AND created > ?2",
@@ -799,6 +800,7 @@ impl Store {
     /// new words are screened: only their own words, never a red envelope,
     /// a wheel win or a shared post. Gives the tidied words.
     pub fn room_check_edit(&self, author: i64, id: i64, body: &str) -> Result<String> {
+        self.posting_open(author, now())?;
         self.may_talk(author)?;
         let found: Option<(String, bool)> = self
             .db
@@ -1392,6 +1394,7 @@ async fn send(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): Json
 }
 
 async fn send_once(app: Arc<App>, author: i64, given: NewMessage) -> Result<Response, Failure> {
+    let _writer = app.writers.lock(author).await;
     // A shout that can't start sends nothing, so the writer can choose.
     if given.shout
         && let Some(not) = app.store().shout_why_not(author, now())?
@@ -1431,9 +1434,8 @@ async fn send_message(app: Arc<App>, author: i64, given: NewMessage) -> Result<V
         let text = given.body.trim().to_string();
         if !text.is_empty() {
             app.store().room_check(author, &text, &[], None, None).map_err(refused)?;
-            let words = text.clone();
-            screened(&app, "message", move |s| s.message(&words)).await?;
         }
+        crate::spam::check(&app, author, crate::spam::Place::Room(None), &text, text.clone()).await?;
         let id = app.store().room_share_post(author, &text, post).map_err(refused)?;
         return Ok(json!({ "id": id, "bot": false }));
     }
@@ -1443,9 +1445,7 @@ async fn send_message(app: Arc<App>, author: i64, given: NewMessage) -> Result<V
         store.send_effect(author, given.effect.as_deref()).map_err(refused)?;
         text
     };
-    if !text.is_empty() {
-        screened(&app, "message", move |s| s.message(&text)).await?;
-    }
+    crate::spam::check(&app, author, crate::spam::Place::Room(given.reply_to), &text, text.clone()).await?;
     let sent = app
         .store()
         .room_send_with(author, &given.body, &given.pictures, given.gif.as_ref(), given.reply_to, given.effect.as_deref())
@@ -1490,11 +1490,9 @@ pub struct NewWords {
 /// any message is.
 async fn edit(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(given): Json<NewWords>) -> Result<Response, Failure> {
     let author = app.signed_in(&headers)?;
+    let _writer = app.writers.lock(author).await;
     let text = app.store().room_check_edit(author, id, &given.body).map_err(refused)?;
-    if !text.is_empty() {
-        let words = text.clone();
-        screened(&app, "message", move |s| s.message(&words)).await?;
-    }
+    crate::spam::check(&app, author, crate::spam::Place::Edit(id), &text, text.clone()).await?;
     app.store().room_edit(author, id, &text).map_err(refused)?;
     if let Some(link) = crate::links::first_link(&text)
         && app.store().link_room_message(id, &link).unwrap_or(false)

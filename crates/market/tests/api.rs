@@ -2873,3 +2873,23 @@ async fn orien_announcements_are_translated_once_per_language_and_again_after_an
     // The edit and delete routes are untouched by the new one.
     assert_eq!(market.ask("PUT", "/api/market/announcements/translate", Some(&orien), Some(json!({ "body": "x" }))).await.0, StatusCode::METHOD_NOT_ALLOWED);
 }
+
+#[tokio::test]
+async fn spam_duplicate_across_public_surfaces_is_refused_once_even_when_concurrent() {
+    let market = Market::new();
+    let ana = sign_in_for_tests(&market.app, "Ana");
+    let room = "/api/market/room/messages";
+    let feed = "/api/market/community/posts";
+    let draft = json!({"body":"Let players build houses, trade goods and manage shops!", "client_id":"one"});
+    let post = json!({"body":"LET players build houses trade goods AND manage shops."});
+    let (a, b) = tokio::join!(
+        market.ask("POST", room, Some(&ana), Some(draft.clone())),
+        market.ask("POST", feed, Some(&ana), Some(post))
+    );
+    let (sent, refused) = if a.0 == StatusCode::OK { (a, b) } else { (b, a) };
+    assert_eq!(sent.0, StatusCode::OK, "{sent:?}");
+    assert_eq!(refused.0, StatusCode::BAD_REQUEST);
+    assert!(refused.1["error"].as_str().unwrap().contains("already shared"));
+    let (status, _) = market.ask("POST", room, Some(&ana), Some(json!({"body":"What about fixing the lag while typing?"}))).await;
+    assert_eq!(status, StatusCode::OK);
+}

@@ -38,6 +38,13 @@ impl Store {
                  created INTEGER NOT NULL,
                  handled INTEGER NOT NULL DEFAULT 0
              );
+             CREATE TABLE IF NOT EXISTS posting_pauses (
+                 account INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+                 strikes INTEGER NOT NULL,
+                 last INTEGER NOT NULL,
+                 until INTEGER NOT NULL,
+                 review INTEGER REFERENCES reports(id) ON DELETE SET NULL
+             );
              CREATE TABLE IF NOT EXISTS removed_listings (
                  listing INTEGER PRIMARY KEY REFERENCES listings(id) ON DELETE CASCADE,
                  reason TEXT NOT NULL,
@@ -110,7 +117,9 @@ impl Store {
     /// Reports not yet dealt with, oldest first.
     pub fn open_reports(&self) -> Result<Vec<Report>> {
         let mut statement = self.db.prepare(
-            "SELECT r.id, r.reporter, a.name, r.kind, r.target, r.reason, r.created,
+            "SELECT r.id, r.reporter,
+                    CASE WHEN EXISTS (SELECT 1 FROM posting_pauses WHERE account=r.target AND review=r.id)
+                    THEN 'Orien anti-spam' ELSE a.name END, r.kind, r.target, r.reason, r.created,
                     CASE r.kind
                         WHEN 'listing' THEN (SELECT title FROM listings WHERE id = r.target)
                         WHEN 'account' THEN (SELECT name FROM accounts WHERE id = r.target)

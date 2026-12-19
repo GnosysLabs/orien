@@ -33,6 +33,7 @@ pub mod mail;
 pub mod nicknames;
 pub mod messages;
 pub mod moderation;
+mod spam;
 pub mod notices;
 pub mod pair;
 pub mod pets;

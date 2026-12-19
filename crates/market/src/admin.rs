@@ -61,6 +61,8 @@ pub fn admin_router(app: Arc<App>, admins: Admins, site: Option<&std::path::Path
         .route("/api/admin/traffic", get(traffic))
         .route("/api/admin/reports", get(reports))
         .route("/api/admin/reports/{id}/handled", post(handled))
+        .route("/api/admin/reports/{id}/pause", post(pause_posting))
+        .route("/api/admin/reports/{id}/clear", post(clear_posting))
         .route("/api/admin/listings/{id}/remove", post(remove_listing))
         .route("/api/admin/accounts", get(find_accounts))
         .route("/api/admin/accounts/{id}", get(account))
@@ -504,6 +506,18 @@ async fn reports(State(admin): State<Admin>, headers: HeaderMap) -> Answer {
 struct Reason {
     #[serde(default)]
     reason: String,
+}
+
+async fn pause_posting(State(admin): State<Admin>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
+    admin.admins.check(&headers)?;
+    admin.app.store().review_spam(id, true, crate::store::now()).map_err(refused)?;
+    Ok(Json(json!({ "ok": true })).into_response())
+}
+
+async fn clear_posting(State(admin): State<Admin>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
+    admin.admins.check(&headers)?;
+    admin.app.store().review_spam(id, false, crate::store::now()).map_err(refused)?;
+    Ok(Json(json!({ "ok": true })).into_response())
 }
 
 async fn handled(State(admin): State<Admin>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {

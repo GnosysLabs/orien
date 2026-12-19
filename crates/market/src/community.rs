@@ -531,6 +531,7 @@ impl Store {
     }
 
     fn may_post(&self, account: i64) -> Result<()> {
+        self.posting_open(account, now())?;
         if self.verified_wallets(account)?.is_empty() {
             bail!("verify one of your wallets first: only accounts with a verified wallet can post");
         }
@@ -1779,7 +1780,11 @@ pub struct NewPoll {
 
 async fn new_post(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): Json<NewPost>) -> Result<Response, Failure> {
     let author = app.signed_in(&headers)?;
+    let _writer = app.writers.lock(author).await;
     let media = !given.pictures.is_empty() || given.poll.is_some() || given.gif.is_some();
+    if given.body.chars().count() > MAX_POST {
+        return Err(Failure::Refused(format!("a post is at most {MAX_POST} characters")));
+    }
     let kinds = usize::from(!given.pictures.is_empty()) + usize::from(given.poll.is_some()) + usize::from(given.gif.is_some());
     if kinds > 1 {
         return Err(Failure::Refused("a post has photos, a GIF or a poll: one of them".into()));
@@ -1814,9 +1819,7 @@ async fn new_post(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): 
             text.push_str(&format!("\n- {option}"));
         }
     }
-    if !text.is_empty() {
-        screened(&app, "post", move |s| s.message(&text)).await?;
-    }
+    crate::spam::check(&app, author, crate::spam::Place::Community(given.parent), &given.body, text).await?;
     let id = if media {
         let poll = given.poll.as_ref().map(|p| (p.options.as_slice(), p.hours));
         app.store()

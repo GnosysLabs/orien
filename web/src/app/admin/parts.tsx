@@ -463,6 +463,12 @@ export function Reports({ reports, onChange }: { reports: Report[] | null; onCha
                 {r.kind === 'theme' && !removed && (
                   <Action label="Take the theme down" path={`/themes/${r.target}/remove`} onDone={onChange} danger />
                 )}
+                {r.reporter === null && r.reporter_name === 'Orien anti-spam' && owner && (
+                  <>
+                    <Action label="Pause public posting for 24 hours" sure={`Pause ${owner.name} in group chat and Community for 24 hours? Private messages stay available.`} path={`/reports/${r.id}/pause`} onDone={onChange} danger />
+                    <Action label="Clear posting pause and warning" sure={`Clear the warning and pause for ${owner.name} and close this report?`} path={`/reports/${r.id}/clear`} onDone={onChange} />
+                  </>
+                )}
                 {owner && !owner.suspended && (
                   <Action
                     label={`Suspend ${owner.name}`}

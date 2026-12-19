@@ -67,6 +67,7 @@ pub struct App {
     pub(crate) typing: crate::typing::Typing,
     /// Messages already sent, by the id their app gave them.
     pub(crate) sends: crate::once::Sends,
+    pub(crate) writers: crate::spam::Writers,
     /// Who may register websites for Sign in with Orien.
     sign_in: crate::oidc::Gate,
     /// The community's leaderboards, kept current by its watcher.
@@ -151,6 +152,7 @@ impl App {
             validators: crate::validators::Validators::default(),
             typing: crate::typing::Typing::default(),
             sends: crate::once::Sends::default(),
+            writers: crate::spam::Writers::default(),
             sign_in: crate::oidc::Gate::default(),
             community: crate::community::Community::default(),
             spendable: Mutex::new(HashMap::new()),

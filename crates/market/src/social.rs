@@ -197,6 +197,7 @@ impl Store {
             return Ok(false);
         }
         self.may_repost(account)?;
+        self.public_burst(account, crate::spam::Place::Community(None), false, now())?;
         let at = now();
         self.db.execute(
             "INSERT INTO posts (author, kind, body, created, repost) VALUES (?1, 'post', '', ?2, ?3)",
@@ -429,6 +430,7 @@ impl Store {
         let original = self.repost_target(post)?;
         self.may_talk(author)?;
         self.room_limit(author)?;
+        self.check_share(author, original, body, now())?;
         self.db.execute(
             "INSERT INTO room_messages (author, body, created) VALUES (?1, ?2, ?3)",
             params![author, body.trim(), now() as i64],
@@ -469,6 +471,7 @@ pub fn routes() -> Router<Arc<App>> {
 
 async fn repost(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Result<Response, Failure> {
     let account = app.signed_in(&headers)?;
+    let _writer = app.writers.lock(account).await;
     let on = app.store().toggle_repost(account, id).map_err(refused)?;
     Ok(Json(json!({ "reposted": on })).into_response())
 }
