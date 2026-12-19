@@ -100,40 +100,39 @@
     </div>
     {#if adding}
       <section>
-        <h3>Orien Wallet</h3>
-        <p>{t('On the new computer, sign in to the same Orien Network account. No pairing code needed.')}</p>
-        <p class="path">{t('Settings')} → {t('Edit Profile')}</p>
-        <p class="path">{t('Mining')} → {t('This computer')} → {t('Start mining')}</p>
-        <p>{t('Check the payout address before you start mining. Signing in does not copy your wallets.')}</p>
-        <details>
-          <summary>{t('Use my other device')}</summary>
-          <p>{t('Only copy wallets to a computer you trust.')}</p>
-          <p class="path">{t('Settings')} → {t('Wallets')} → {t('Use my other device')}</p>
-          <p>{t('On your other device, open Orien Wallet, go to')} <b>{t('Settings')}</b> {t('and choose')} <b>{t('Link a new device')}</b>{t('. Then scan this code, or type it.')}</p>
-        </details>
-        <h3 class="cli">{t('Command line or HiveOS')}</h3>
-        {#if miner.pairing}
-          <div class="pair">
-            <span>{t('Pairing code')}</span>
-            <b>{validCode(code) ? code : '—'}</b>
-            {#if confirm === 'rotate'}
-              <button class="action" disabled={!editable} onclick={() => apply({ kind: 'rotate' })}>{t('Change code')}</button>
-              <button class="action" disabled={miner.editing} onclick={clear}>{t('Cancel')}</button>
-            {:else}
-              <button class="action" disabled={!editable || !validCode(code)} onclick={() => { clear(); confirm = 'rotate'; }}>{t('Change code')}</button>
-            {/if}
-          </div>
+        <div class="pair">
+          <span>{t('Pairing code')}</span>
+          <b>{validCode(code) ? code : '—'}</b>
           {#if confirm === 'rotate'}
-            <p role="alert">Replace this code? The old one will stop working. Paired machines stay connected.</p>
-          {:else if validCode(code)}
-            {@const command = 'orien mine ' + address + ' --pair ' + code}
-            <p>{t('Run this command once on the new computer to mine for the selected wallet. Keep the code private.')}</p>
-            <div class="command"><code>{command}</code><CopyButton text={command} label={t('Copy')}/></div>
-            <p>For HiveOS, add <code>--pair {code}</code> to the flight sheet’s Extra config arguments. Rigs use their worker names.</p>
+            <button class="action" disabled={!editable} onclick={() => apply({ kind: 'rotate' })}>{t('Change code')}</button>
+            <button class="action" disabled={miner.editing} onclick={clear}>{t('Cancel')}</button>
           {:else}
-            <p role="status">{miner.listing || miner.editing ? t('Loading…') : t('Not available')}</p>
+            <button class="action" disabled={!editable || !validCode(code)} onclick={() => { clear(); confirm = 'rotate'; }}>{t('Change code')}</button>
           {/if}
+        </div>
+        {#if confirm === 'rotate'}
+          <p role="alert">Replace this code? The old one will stop working. Paired machines stay connected.</p>
+        {:else if validCode(code)}
+          {@const command = 'orien mine ' + address + ' --pair ' + code}
+          <p>{t('Run this command once on the new computer to mine for the selected wallet. Keep the code private.')}</p>
+          <div class="command"><code>{command}</code><CopyButton text={command} label={t('Copy')}/></div>
+          <p class="fine">For HiveOS, add <code>--pair {code}</code> to the flight sheet’s Extra config arguments. Rigs use their worker names.</p>
+        {:else}
+          <p role="status">{miner.listing || miner.editing ? t('Loading…') : t('Not available')}</p>
         {/if}
+        <details>
+          <summary>Orien Wallet</summary>
+          <p>{t('On the new computer, sign in to the same Orien Network account. No pairing code needed.')}</p>
+          <p class="path">{t('Settings')} → {t('Edit Profile')}</p>
+          <p class="path">{t('Mining')} → {t('This computer')} → {t('Start mining')}</p>
+          <p>{t('Check the payout address before you start mining. Signing in does not copy your wallets.')}</p>
+          <details>
+            <summary>{t('Use my other device')}</summary>
+            <p>{t('Only copy wallets to a computer you trust.')}</p>
+            <p class="path">{t('Settings')} → {t('Wallets')} → {t('Use my other device')}</p>
+            <p>{t('On your other device, open Orien Wallet, go to')} <b>{t('Settings')}</b> {t('and choose')} <b>{t('Link a new device')}</b>{t('. Then scan this code, or type it.')}</p>
+          </details>
+        </details>
       </section>
     {/if}
     {#each miner.rows as rig (rig.id)}
@@ -195,16 +194,17 @@
   h2 { font-size: 17px; font-weight: 530; margin-bottom: 4px; }
   p, .pair, .warning { font-size: 12.5px; color: var(--dim); line-height: 1.6; }
   section { padding-block: 18px; margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); background: var(--rail); border-block: 1px solid var(--stroke); margin-bottom: 18px; }
-  h3 { font-size: 14px; font-weight: 560; margin-bottom: 6px; }
   .path { color: var(--ink); margin: 4px 0; }
   details { margin-top: 10px; }
   summary { cursor: pointer; padding: 6px 0; font-size: 13px; }
-  .cli { margin-top: 14px; }
-  .pair { margin-top: 14px; }
+  .pair { margin-bottom: 12px; }
+  .fine { font-size: 12px; }
+  section details { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--divider); }
+  details details { border-top: 0; padding-top: 0; }
   .command code { min-width: 0; overflow-wrap: anywhere; }
   .pair, form { flex-wrap: wrap; margin-bottom: 8px; gap: 8px; }
-  .pair b { color: var(--ink); font: 550 16px ui-monospace, Menlo, monospace; letter-spacing: .08em; margin-right: auto; }
-  .command { justify-content: space-between; margin: 10px 0; background: var(--background); padding: 6px 9px 6px 13px; border-radius: 5px; }
+  .pair b { color: var(--ink); font: 550 20px ui-monospace, Menlo, monospace; letter-spacing: .1em; margin-right: auto; }
+  .command { justify-content: space-between; margin: 10px 0 12px; background: var(--background); padding: 10px 10px 10px 14px; border-radius: 8px; }
   code { user-select: text; -webkit-user-select: text; font: 12px/1.65 ui-monospace, Menlo, monospace; color: var(--quiet); }
   .machine { min-height: 78px; padding-block: 12px; border-bottom: 1px solid var(--divider); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }
   .machine i { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); flex-shrink: 0; }
