@@ -1,14 +1,16 @@
-//! The six classes, the 23 battle cards, the eight eye traits and how an
-//! Orien's stats come from its parts.
+//! The six classes, the 23 battle moves (and Scuffle), the eight eye traits
+//! and how an Orien's stats come from its parts.
 //!
 //! Classes come from body shape and pair up: Bright (Solar, Astral), Wild
 //! (Grove, Tidal), Tempest (Ember, Storm). Bright beats Wild, Wild beats
-//! Tempest, Tempest beats Bright: +15% damage with the edge, -15% against
-//! it. A card of the Orien's own class does +10%.
+//! Tempest, Tempest beats Bright. A move does x1.5 to a defender its class
+//! has the edge on ("It's super effective!") and x0.65 against one that has
+//! the edge on it ("It's not very effective..."). A move of the Orien's own
+//! class does +20%.
 //!
-//! Each of four parts (ears, mouth, tail, mark) gives one card. Eyes give
-//! a trait instead of a card. Coat is looks only. Feeding level never
-//! changes battle power.
+//! Each of four parts (ears, mouth, tail, mark) gives one move, with its
+//! power, uses (like PP) and priority. Eyes give a trait instead of a move.
+//! Coat is looks only. Feeding level never changes battle power.
 
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -76,13 +78,17 @@ impl Class {
     }
 }
 
-/// Damage with the edge, against it, and for a card of the Orien's own class, in percent.
-pub const EDGE_BONUS: i32 = 15;
-pub const SAME_CLASS_BONUS: i32 = 10;
+/// Damage with the class edge and against it, and for a move of the
+/// attacker's own class (same-class bonus), in percent.
+pub const EDGE_BONUS: i32 = 50;
+pub const EDGE_PENALTY: i32 = -35;
+pub const SAME_CLASS_BONUS: i32 = 20;
 /// The district weather's bonus to one class, adventure only.
 pub const WEATHER_BONUS: i32 = 5;
+/// Power of Scuffle, used when every move is out of uses.
+pub const SCUFFLE_POWER: i32 = 40;
 
-/// One battle card.
+/// One battle move (a "card" in the API, as each body part gives one).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct Card {
     /// How the API and the apps name it, e.g. "tuck_in".
@@ -92,9 +98,12 @@ pub struct Card {
     pub variant: &'static str,
     pub class: Class,
     pub name: &'static str,
-    pub energy: u8,
-    pub attack: i32,
-    pub shield: i32,
+    /// Damage before anything multiplies it (0: it does no damage).
+    pub power: i32,
+    /// How many times it can be used in a battle (like PP).
+    pub uses: u8,
+    /// Higher goes first; a swap always goes before any move.
+    pub priority: i8,
     /// What else it does, in the words the apps show (and translate).
     pub effect: &'static str,
 }
@@ -106,45 +115,52 @@ const fn card(
     variant: &'static str,
     class: Class,
     name: &'static str,
-    energy: u8,
-    attack: i32,
-    shield: i32,
+    power: i32,
+    uses: u8,
+    priority: i8,
     effect: &'static str,
 ) -> Card {
-    Card { key, part, variant, class, name, energy, attack, shield, effect }
+    Card { key, part, variant, class, name, power, uses, priority, effect }
 }
 
 use Class::*;
 
-pub const CARDS: [Card; 23] = [
+pub const CARDS: [Card; 24] = [
     // Ears
-    card("slipstream", "ears", "none", Storm, "Slipstream", 1, 40, 0, "Acts first this round."),
-    card("pounce", "ears", "cat", Grove, "Pounce", 1, 60, 20, "+20% damage on a target at full health."),
-    card("hop_away", "ears", "bunny", Grove, "Hop Away", 1, 0, 60, "The first attack aimed at this Orien this round misses."),
-    card("static_ping", "ears", "antenna", Storm, "Static Ping", 1, 50, 0, "Jams the target: its next card costs 1 more energy."),
-    card("ram", "ears", "horns", Ember, "Ram", 2, 120, 20, "Ignores half the target's shield."),
-    card("photosynth", "ears", "sprout", Grove, "Photosynth", 1, 0, 40, "Heals 50, or 80 in daylight."),
-    card("kindle", "ears", "flame", Ember, "Kindle", 2, 90, 0, "Burn: 20 damage at the end of the next 2 rounds."),
-    card("sunburst", "ears", "rays", Solar, "Sunburst", 2, 70, 0, "Hits every enemy."),
+    card("slipstream", "ears", "none", Storm, "Slipstream", 45, 10, 1, "Goes first."),
+    card("pounce", "ears", "cat", Grove, "Pounce", 65, 8, 0, "+30% damage on a target at full health."),
+    card("hop_away", "ears", "bunny", Grove, "Hop Away", 0, 4, 3, "Dodges every attack this turn. Fails if used last turn."),
+    card("static_ping", "ears", "antenna", Storm, "Static Ping", 55, 10, 0, "Slows the target: it moves last next turn."),
+    card("ram", "ears", "horns", Ember, "Ram", 105, 4, 0, "Recoil: hurts itself for a quarter of the damage it deals."),
+    card("photosynth", "ears", "sprout", Grove, "Photosynth", 0, 4, 0, "Heals 40% of its health, 55% in daylight."),
+    card("kindle", "ears", "flame", Ember, "Kindle", 70, 8, 0, "Burn: the target loses 8% of its health at the end of each of the next 3 turns."),
+    card("sunburst", "ears", "rays", Solar, "Sunburst", 85, 6, 0, "Also clears its own burn."),
     // Mouth
-    card("beam", "mouth", "smile", Solar, "Beam", 1, 70, 30, "Cheer: the next ally card this round deals +20%."),
-    card("stargaze", "mouth", "cat", Astral, "Stargaze", 1, 50, 30, "Draw 1 card."),
-    card("bubble", "mouth", "o", Tidal, "Bubble", 1, 30, 60, "Its shield goes to the weakest ally."),
-    card("nibble", "mouth", "fang", Ember, "Nibble", 1, 80, 0, "Heals this Orien by half the damage dealt."),
+    card("beam", "mouth", "smile", Solar, "Beam", 70, 8, 0, "Cheer: its next attack deals +25%."),
+    card("stargaze", "mouth", "cat", Astral, "Stargaze", 50, 8, 0, "Insight: its next attack is a sure critical hit."),
+    card("bubble", "mouth", "o", Tidal, "Bubble", 40, 8, 0, "Heals 20% of its health."),
+    card("nibble", "mouth", "fang", Ember, "Nibble", 70, 8, 0, "Drain: heals half the damage it deals."),
     // Tail
-    card("tuck_in", "tail", "none", Tidal, "Tuck In", 0, 0, 40, "Free shield, once per round."),
-    card("gust", "tail", "wisp", Storm, "Gust", 1, 50, 0, "The target's next attack this round is 30% weaker."),
-    card("comet_trail", "tail", "comet", Astral, "Comet Trail", 2, 110, 0, "Hits the back of the line first."),
-    card("puffball", "tail", "fluffy", Storm, "Puffball", 1, 0, 90, "Big shield."),
-    card("leaf_blade", "tail", "leaf", Grove, "Leaf Blade", 1, 70, 10, "+40 if another Grove card was played this round."),
-    card("halo", "tail", "ring", Astral, "Halo", 2, 0, 60, "Shields the whole team."),
+    card("tuck_in", "tail", "none", Tidal, "Tuck In", 0, 5, 1, "Takes half damage this turn. Fails if used last turn."),
+    card("gust", "tail", "wisp", Storm, "Gust", 50, 10, 0, "Weakens the target: its next attack deals 30% less."),
+    card("comet_trail", "tail", "comet", Astral, "Comet Trail", 125, 4, -1, "Moves last, hits hard."),
+    card("puffball", "tail", "fluffy", Storm, "Puffball", 0, 6, 0, "Lull: the target's next attack deals 50% less."),
+    card("leaf_blade", "tail", "leaf", Grove, "Leaf Blade", 70, 8, 0, "+30% damage on a target that is burned or slowed."),
+    card("halo", "tail", "ring", Astral, "Halo", 0, 4, 0, "Heals 25% of its health and clears its burn."),
     // Mark
-    card("glow_up", "mark", "none", Solar, "Glow Up", 0, 0, 0, "Gain 1 energy (once per round)."),
-    card("ripple", "mark", "spots", Tidal, "Ripple", 1, 60, 20, "Splashes 20 onto the enemy beside the target."),
-    card("belly_bounce", "mark", "belly", Tidal, "Belly Bounce", 1, 40, 50, "Reflects 20% of damage taken this round."),
-    card("tiger_rush", "mark", "stripes", Ember, "Tiger Rush", 2, 130, 0, "+40% damage while this Orien is under half health."),
-    card("dazzle", "mark", "freckles", Solar, "Dazzle", 1, 40, 0, "Dazzled: the target's next attack misses."),
+    card("glow_up", "mark", "none", Solar, "Glow Up", 0, 5, 0, "Charge: its next attack deals +60%."),
+    card("ripple", "mark", "spots", Tidal, "Ripple", 75, 10, 0, "A reliable hit."),
+    card("belly_bounce", "mark", "belly", Tidal, "Belly Bounce", 40, 6, 0, "Sends back half the damage it takes this turn."),
+    card("tiger_rush", "mark", "stripes", Ember, "Tiger Rush", 110, 4, 0, "+40% damage while it is under half health."),
+    card("dazzle", "mark", "freckles", Solar, "Dazzle", 40, 6, 0, "Dazzle: the target's next attack misses."),
+    // Not any part's: what an Orien does when every move is out of uses.
+    card("scuffle", "none", "none", Solar, "Scuffle", SCUFFLE_POWER, 0, 0, "Used when every move is out of uses."),
 ];
+
+/// The class of Scuffle is the Orien's own; this is its card.
+pub fn scuffle() -> &'static Card {
+    &CARDS[23]
+}
 
 /// The card called `key`.
 pub fn by_key(key: &str) -> Option<&'static Card> {
@@ -168,22 +184,23 @@ pub struct Trait {
 }
 
 pub const TRAITS: [Trait; 8] = [
-    Trait { eyes: "round", name: "Steady", text: "+5% shield." },
+    Trait { eyes: "round", name: "Steady", text: "Takes 5% less damage." },
     Trait { eyes: "sparkle", name: "Lucky", text: "+10% critical hit chance." },
     Trait { eyes: "sleepy", name: "Second wind", text: "Survives one knockout with 1 health, once per battle." },
     Trait { eyes: "dot", name: "Focused", text: "+10 Focus." },
     Trait { eyes: "happy", name: "Cheerful", text: "Allies deal +5% damage while it stands." },
     Trait { eyes: "star", name: "Stargazer", text: "+10% damage at night." },
-    Trait { eyes: "cyclops", name: "Sharpshooter", text: "Ignores 20% of shields." },
-    Trait { eyes: "mismatch", name: "Wildcard", text: "Its first card each battle costs 0 energy." },
+    Trait { eyes: "cyclops", name: "Sharpshooter", text: "Its attacks can't be dodged, and it is never weakened." },
+    Trait { eyes: "mismatch", name: "Wildcard", text: "Its first move each battle goes first." },
 ];
 
 pub fn trait_of(eyes: &str) -> Option<&'static Trait> {
     TRAITS.iter().find(|t| t.eyes == eyes)
 }
 
-/// Vigor (health), Speed (who acts first), Spirit (critical hits and a last
-/// stand), Focus (bonus when it plays 2 or more cards in a round).
+/// Vigor (health), Speed (who moves first among equal priorities), Spirit
+/// (critical hits and who moves first among equal Speeds), Focus (bonus
+/// damage: +Focus/4 %).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
 pub struct Stats {
     pub vigor: i32,
@@ -212,7 +229,7 @@ pub fn base(class: Class) -> Stats {
     Stats { vigor, speed, spirit, focus }
 }
 
-/// What each card part of a class adds: 4 points.
+/// What each move part of a class adds: 4 points.
 pub fn part_points(class: Class) -> Stats {
     let (vigor, speed, spirit, focus) = match class {
         Solar => (1, 1, 2, 0),
@@ -257,9 +274,12 @@ pub fn kit(parts: &Parts) -> Kit {
     Kit { class, cards, eyes: parts.eyes, stats }
 }
 
-/// Every card, for the apps to draw and explain.
+/// Every move, for the apps to draw and explain.
 pub fn cards_json() -> Value {
-    json!(CARDS)
+    let mut cards = json!(CARDS);
+    // Scuffle is of whatever class the Orien using it is.
+    cards[CARDS.len() - 1]["class"] = Value::Null;
+    cards
 }
 
 /// Every eye trait.

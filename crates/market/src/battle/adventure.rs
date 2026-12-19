@@ -9,10 +9,16 @@
 //! as leaving it does. A lost battle just ends; Oriens never get hurt.
 //!
 //! A battle is kept as its seed, both sides' fighters as they entered, the
-//! sky it started under and the player's card picks, round by round. Every
-//! request plays it again from those (engine.rs `Battle::replay`), so an
-//! app can't fake a win, any battle can be checked, and a later change to
-//! anyone's Orien (or to the Strays) never changes a kept battle.
+//! sky it started under and the player's picks, step by step (one number a
+//! step: a move 0 to 3 or a swap 4 to 6). Every request plays it again from
+//! those (engine.rs `Battle::replay`), so an app can't fake a win, any
+//! battle can be checked, and a later change to anyone's Orien (or to the
+//! Strays) never changes a kept battle.
+//!
+//! Each battle keeps the `rules` it was played under: 1 for the first, card
+//! and energy battles, 2 for the turn-based moves and swaps. A battle
+//! still playing under rules 1 is ended as lost when it is next looked at,
+//! and one of those is never played again from its old picks.
 //!
 //! Rays, within a game cap of 20 a UTC day of their own, outside the 30 a
 //! day of social Rays and the streak (like the lucky wheel's):
@@ -60,6 +66,8 @@ pub const DAILY_CAP: i64 = 20 * RAY;
 /// Oriens in a team at most, and borrowed ones among them.
 pub const TEAM: usize = 3;
 pub const MOST_BORROWED: usize = 2;
+/// The battle rules new battles are played under (1: the card battles).
+pub const RULES: i64 = 2;
 /// Seconds in one Orienverse outing (pets/world/life.rs TURN, world.ts turnSeconds).
 const TURN: f64 = 90.0;
 
@@ -209,14 +217,20 @@ struct Row {
     team: Vec<Slot>,
     setup: Setup,
     picks: Vec<Vec<u8>>,
+    /// The battle rules it was played under.
+    rules: i64,
     /// playing, won or lost.
     status: String,
     result: Option<Value>,
 }
 
 impl Row {
-    /// Plays it again from its seed and picks.
+    /// Plays it again from its seed and picks. One played under the old
+    /// rules is never played again from its picks: it shows as it began.
     fn replay(&self) -> Result<Battle> {
+        if self.rules != RULES {
+            return Ok(Battle::new(self.setup.clone()));
+        }
         let (battle, _) = Battle::replay(self.setup.clone(), &self.picks).with_context(|| format!("battle {} no longer replays", self.id))?;
         Ok(battle)
     }
@@ -315,7 +329,7 @@ impl Store {
                  team TEXT NOT NULL,
                  -- Both sides' fighters as they entered, the player's first.
                  sides TEXT NOT NULL,
-                 -- The player's card picks: a list of card ids for each round played.
+                 -- The player's picks: a list of one number (a move 0 to 3, a swap 4 to 6) for each step played.
                  picks TEXT NOT NULL DEFAULT '[]',
                  -- The district's weather and night it started under, and the class favoured.
                  weather TEXT NOT NULL,
@@ -370,6 +384,12 @@ impl Store {
              );
              CREATE INDEX IF NOT EXISTS battle_goals_by_connection ON battle_goals(connection, day);",
         )?;
+        // The rules a battle was played under, added with the turn-based
+        // battles: the ones kept before are rules 1.
+        let has = self.db.prepare("SELECT 1 FROM pragma_table_info('battles') WHERE name = 'rules'")?.exists([])?;
+        if !has {
+            self.db.execute("ALTER TABLE battles ADD COLUMN rules INTEGER NOT NULL DEFAULT 1", [])?;
+        }
         Ok(())
     }
 
@@ -538,13 +558,24 @@ impl Store {
         Ok(result)
     }
 
+    /// Ends `account`'s unfinished battles from the old rules as lost.
+    fn battle_retire_old(&self, account: i64, at: u64) -> Result<()> {
+        let lost = self.battle_lost(account)?.to_string();
+        self.db.execute(
+            "UPDATE battles SET status = 'lost', ended = ?2, result = ?3 WHERE account = ?1 AND status = 'playing' AND rules != ?4",
+            params![account, at as i64, lost, RULES],
+        )?;
+        Ok(())
+    }
+
     /// Battle `id`, if it is `account`'s.
     fn battle_row(&self, account: i64, id: i64) -> Result<Row> {
-        type Found = (i64, u8, u8, i64, String, String, String, Option<String>, bool, String, Option<String>);
+        self.battle_retire_old(account, crate::store::now())?;
+        type Found = (i64, u8, u8, i64, String, String, String, Option<String>, bool, String, Option<String>, i64);
         let found: Option<Found> = self
             .db
             .query_row(
-                "SELECT account, chapter, stage, seed, team, sides, picks, boost, night, status, result FROM battles WHERE id = ?1",
+                "SELECT account, chapter, stage, seed, team, sides, picks, boost, night, status, result, rules FROM battles WHERE id = ?1",
                 [id],
                 |r| {
                     Ok((
@@ -559,11 +590,12 @@ impl Store {
                         r.get(8)?,
                         r.get(9)?,
                         r.get(10)?,
+                        r.get(11)?,
                     ))
                 },
             )
             .optional()?;
-        let Some((owner, chapter, stage, seed, team, sides, picks, boost, night, status, result)) = found.filter(|f| f.0 == account) else {
+        let Some((owner, chapter, stage, seed, team, sides, picks, boost, night, status, result, rules)) = found.filter(|f| f.0 == account) else {
             return Err(Missing.into());
         };
         Ok(Row {
@@ -574,6 +606,7 @@ impl Store {
             team: serde_json::from_str(&team)?,
             setup: setup_of(seed as u64, &sides, boost.as_deref(), night)?,
             picks: serde_json::from_str(&picks)?,
+            rules,
             status,
             result: result.map(|r| serde_json::from_str(&r)).transpose()?,
         })
@@ -631,6 +664,7 @@ impl Store {
     /// The adventure as the app opens it. Pays what is owed first, if the
     /// player is able to earn.
     pub(crate) fn battle_adventure(&self, account: i64, at: u64) -> Result<Value> {
+        self.battle_retire_old(account, at)?;
         let own = team::own_oriens(self, account, at)?;
         let lenders = team::lenders(self, account, at)?;
         let team = self.battle_last_team(account, &own, &lenders)?;
@@ -730,19 +764,30 @@ impl Store {
             params![account, at as i64, lost],
         )?;
         self.db.execute(
-            "INSERT INTO battles (account, chapter, stage, seed, team, sides, weather, night, boost, started)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-            params![account, chapter, n, seed as i64, serde_json::to_string(&team)?, sides, sky.weather, sky.night, boost, at as i64],
+            "INSERT INTO battles (account, chapter, stage, seed, team, sides, weather, night, boost, started, rules)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            params![account, chapter, n, seed as i64, serde_json::to_string(&team)?, sides, sky.weather, sky.night, boost, at as i64, RULES],
         )?;
         let id = self.db.last_insert_rowid();
         tx.commit()?;
-        let row = Row { id, account, chapter, stage: n, team, setup: setup.clone(), picks: Vec::new(), status: "playing".into(), result: None };
+        let row = Row {
+            id,
+            account,
+            chapter,
+            stage: n,
+            team,
+            setup: setup.clone(),
+            picks: Vec::new(),
+            rules: RULES,
+            status: "playing".into(),
+            result: None,
+        };
         Ok(row.json(&Battle::new(setup), &[]))
     }
 
-    /// Plays round `round` of battle `id` with the player's `picks`. A
-    /// round number that isn't the battle's next is refused, so a retried
-    /// request never plays twice.
+    /// Plays step `round` of battle `id` with the player's `picks` (one
+    /// number). A step number that isn't the battle's next is refused, so a
+    /// retried request never plays twice.
     pub(crate) fn battle_round(&self, account: i64, id: i64, round: u32, picks: &[u8], connection: Option<&str>, at: u64) -> Result<Value> {
         let mut row = self.battle_row(account, id)?;
         let mut battle = row.replay()?;
@@ -883,32 +928,22 @@ pub(super) mod tests {
             .unwrap()
     }
 
-    /// Cards from the hand the player can pay for now: each card once, at
-    /// most four for each Orien still awake. Only an Orien's first card
-    /// costs what the hand says (Jam, Wildcard); the rest cost their energy.
-    pub(in crate::battle) fn affordable(state: &Value) -> Vec<u8> {
-        let mut energy = state["energy"].as_i64().unwrap();
-        let mut played = [0; TEAM];
-        let mut picked: Vec<&str> = Vec::new();
-        let mut picks = Vec::new();
-        for card in state["hand"].as_array().unwrap() {
-            let (slot, key) = (card["slot"].as_u64().unwrap() as usize, card["card"].as_str().unwrap());
-            let cost = if played[slot] == 0 { card["cost"].as_i64().unwrap() } else { i64::from(cards::by_key(key).unwrap().energy) };
-            let awake = state["sides"][0][slot]["asleep"] == false;
-            if awake && cost <= energy && played[slot] < 4 && !picked.contains(&key) {
-                energy -= cost;
-                played[slot] += 1;
-                picked.push(key);
-                picks.push(card["uid"].as_u64().unwrap() as u8);
-            }
+    /// The player's next pick: the first Orien on the bench when one has to
+    /// come in, else the first move with uses left (Scuffle when none is).
+    pub(in crate::battle) fn pick(state: &Value) -> Vec<u8> {
+        if state["must_swap"] == true {
+            let line = state["sides"][0].as_array().unwrap();
+            let slot = line.iter().position(|f| f["asleep"] == false).expect("somebody stands");
+            return vec![4 + slot as u8];
         }
-        picks
+        let moves = state["moves"].as_array().unwrap();
+        vec![moves.iter().position(|m| m["usable"] == true).expect("a usable move") as u8]
     }
 
-    /// Plays the next round with what the player can afford.
+    /// Plays the next step with that pick.
     fn play(store: &Store, account: i64, id: i64, state: &Value, at: u64) -> Value {
         let round = state["round"].as_u64().unwrap() as u32;
-        store.battle_round(account, id, round, &affordable(state), None, at).unwrap()
+        store.battle_round(account, id, round, &pick(state), None, at).unwrap()
     }
 
     #[test]
@@ -1184,12 +1219,45 @@ pub(super) mod tests {
     }
 
     #[test]
+    fn battles_kept_under_the_old_rules_end_as_lost_and_are_never_replayed() {
+        let store = Store::in_memory().unwrap();
+        let maya = player(&store, "maya");
+        let old = store.battle_start(maya, 1, 1, &alone(&store, maya), AT).unwrap()["id"].as_i64().unwrap();
+        let rules = |id: i64| -> i64 { store.db.query_row("SELECT rules FROM battles WHERE id = ?1", [id], |r| r.get(0)).unwrap() };
+        assert_eq!(rules(old), RULES);
+        // A database from before: no rules column, and picks of card ids it can't play again.
+        store.db.execute("ALTER TABLE battles DROP COLUMN rules", []).unwrap();
+        store.db.execute("UPDATE battles SET picks = '[[3, 4, 9]]' WHERE id = ?1", [old]).unwrap();
+        store.create_battle_tables().unwrap();
+        store.create_battle_tables().unwrap();
+        assert_eq!(rules(old), 1, "kept battles are rules 1");
+        let adventure = store.battle_adventure(maya, AT).unwrap();
+        assert_eq!(adventure["battle"], Value::Null);
+        let status: String = store.db.query_row("SELECT status FROM battles WHERE id = ?1", [old], |r| r.get(0)).unwrap();
+        assert_eq!(status, "lost");
+        let read = store.battle_read(maya, old).unwrap();
+        assert_eq!((&read["state"]["outcome"], &read["result"]["outcome"], &read["state"]["round"]), (&json!("lost"), &json!("lost"), &json!(1)));
+        assert_eq!(store.battle_round(maya, old, 1, &[0], None, AT).map_err(refusal).err().as_deref(), Some(OVER));
+        // One still playing is ended as lost when it is looked at, without opening the adventure.
+        let other = store.battle_start(maya, 1, 1, &alone(&store, maya), AT).unwrap()["id"].as_i64().unwrap();
+        assert_eq!(rules(other), RULES);
+        store.db.execute("UPDATE battles SET rules = 1 WHERE id = ?1", [other]).unwrap();
+        let read = store.battle_read(maya, other).unwrap();
+        assert_eq!(read["result"]["outcome"], "lost");
+        assert_eq!(store.battle_leave(maya, other, AT).unwrap()["result"], read["result"]);
+        // New ones are played under the new rules.
+        let fresh = store.battle_start(maya, 1, 1, &alone(&store, maya), AT).unwrap();
+        assert_eq!(rules(fresh["id"].as_i64().unwrap()), RULES);
+        assert_eq!(store.battle_adventure(maya, AT).unwrap()["battle"]["id"], fresh["id"]);
+    }
+
+    #[test]
     fn a_battle_played_to_its_end_keeps_its_result() {
         let store = Store::in_memory().unwrap();
         let maya = player(&store, "maya");
         let mut answer = store.battle_start(maya, 1, 1, &alone(&store, maya), AT).unwrap();
         let id = answer["id"].as_i64().unwrap();
-        for _ in 0..LAST_ROUND {
+        for _ in 0..LAST_ROUND + 3 {
             if !answer["result"].is_null() {
                 break;
             }

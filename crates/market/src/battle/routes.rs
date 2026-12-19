@@ -5,7 +5,8 @@
 //!   and traits, and an unfinished battle to carry on.
 //! - POST /api/market/battle/start {"chapter","stage","team":[{"id","borrowed"}]}
 //! - GET /api/market/battle/{id}: a battle as it stands.
-//! - POST /api/market/battle/{id}/round {"round","picks":[uid, ...]}
+//! - POST /api/market/battle/{id}/round {"round","picks":[n]}: `round` is
+//!   the state's step, `n` one number: a move 0 to 3, or a swap 4 to 6.
 //! - POST /api/market/battle/{id}/leave: it ends as lost.
 //!
 //! Refusals are short sentences (adventure.rs lists them) the apps
@@ -153,7 +154,7 @@ mod tests {
         for key in ["chapters", "oriens", "lenders", "team", "rays", "sky", "cards", "traits", "battle"] {
             assert!(adventure.get(key).is_some(), "{key}");
         }
-        assert_eq!((adventure["cards"].as_array().unwrap().len(), adventure["traits"].as_array().unwrap().len()), (23, 8));
+        assert_eq!((adventure["cards"].as_array().unwrap().len(), adventure["traits"].as_array().unwrap().len()), (24, 8));
         let team = json!([{ "id": orien, "borrowed": false }]);
         let locked = ask(&app, &mine, "POST", "/api/market/battle/start", Some(json!({ "chapter": 1, "stage": 2, "team": team }))).await;
         assert_eq!(locked, (StatusCode::BAD_REQUEST, json!({ "error": STAGE_LOCKED })));
@@ -162,10 +163,10 @@ mod tests {
         let id = started["id"].as_i64().unwrap();
         let path = format!("/api/market/battle/{id}");
         assert_eq!(ask(&app, &theirs, "GET", &path, None).await.0, StatusCode::NOT_FOUND);
-        let round = json!({ "round": 1, "picks": [] });
+        let round = json!({ "round": 1, "picks": [0] });
         assert_eq!(ask(&app, &theirs, "POST", &format!("{path}/round"), Some(round.clone())).await.0, StatusCode::NOT_FOUND);
         assert_eq!(ask(&app, &theirs, "POST", &format!("{path}/leave"), None).await.0, StatusCode::NOT_FOUND);
-        let stale = ask(&app, &mine, "POST", &format!("{path}/round"), Some(json!({ "round": 2, "picks": [] }))).await;
+        let stale = ask(&app, &mine, "POST", &format!("{path}/round"), Some(json!({ "round": 2, "picks": [0] }))).await;
         assert_eq!(stale, (StatusCode::BAD_REQUEST, json!({ "error": STALE_ROUND })));
         let (status, played) = ask(&app, &mine, "POST", &format!("{path}/round"), Some(round)).await;
         assert_eq!((status, &played["state"]["round"]), (StatusCode::OK, &json!(2)), "{played}");

@@ -256,8 +256,7 @@ fn parts_match_the_app() {
 
 // ---- Helpers ----
 
-/// A test fighter with no Spirit, so no critical hits or last stands
-/// blur the numbers.
+/// A test fighter with no Spirit, so no critical hits blur the numbers.
 fn fighter(class: Class, cards: [&str; 4], eyes: Option<&'static str>) -> Fighter {
     let mut stats = base(class);
     stats.spirit = 0;
@@ -272,6 +271,13 @@ fn fighter(class: Class, cards: [&str; 4], eyes: Option<&'static str>) -> Fighte
         boss: None,
         look: json!({"kind": "test"}),
     }
+}
+
+/// A fighter that won't fall in a few hits.
+fn tank(class: Class, cards: [&str; 4]) -> Fighter {
+    let mut f = fighter(class, cards, None);
+    f.health_pct = 1000;
+    f
 }
 
 fn orien(seed: i64) -> Fighter {
@@ -289,49 +295,69 @@ fn orien(seed: i64) -> Fighter {
     }
 }
 
-fn battle(mine: Vec<Fighter>, theirs: Vec<Fighter>) -> Battle {
-    Battle::new(Setup { seed: 7, sides: [mine, theirs], weather: None, night: false })
+fn battle_with(seed: u64, mine: Vec<Fighter>, theirs: Vec<Fighter>) -> Battle {
+    Battle::new(Setup { seed, sides: [mine, theirs], weather: None, night: false })
 }
 
-/// Empties every pile, then puts exactly these cards (fighter slot, card)
-/// in each side's hand, with uids 0, 1, 2, ... (side 1's from 50).
-fn deal(b: &mut Battle, mine: &[(u8, &str)], theirs: &[(u8, &str)]) {
-    for (side, cards) in [mine, theirs].into_iter().enumerate() {
-        b.piles[side] = Piles::default();
-        for (i, &(slot, key)) in cards.iter().enumerate() {
-            let uid = (side * 50 + i) as u8;
-            b.piles[side].hand.push(Held { uid, slot, card: by_key(key).unwrap() });
-        }
+fn battle(mine: Vec<Fighter>, theirs: Vec<Fighter>) -> Battle {
+    battle_with(7, mine, theirs)
+}
+
+/// Leaves `side`'s Orien in `slot` only the move `key` to use, so the
+/// computer has no other pick.
+fn only(b: &mut Battle, side: usize, slot: usize, key: &str) {
+    let u = &mut b.units[side][slot];
+    for i in 0..4 {
+        u.uses[i] = if u.f.cards[i].key == key { 99 } else { 0 };
     }
 }
 
-fn hits(ev: &[Event], side: u8) -> Vec<(i32, i32)> {
+/// Who moved, in order, as (side, card).
+fn moved(ev: &[Event]) -> Vec<(u8, &'static str)> {
     ev.iter()
         .filter_map(|e| match *e {
-            Event::Hit { side: s, damage, blocked, .. } if s == side => Some((damage, blocked)),
+            Event::Move { side, card, .. } => Some((side, card)),
             _ => None,
         })
         .collect()
 }
 
-fn hand_costs(b: &Battle) -> Vec<i64> {
-    b.view()["hand"].as_array().unwrap().iter().map(|c| c["cost"].as_i64().unwrap()).collect()
+fn sides_moved(ev: &[Event]) -> Vec<u8> {
+    moved(ev).into_iter().map(|m| m.0).collect()
+}
+
+/// The damage of every hit on `side`, in order.
+fn hits(ev: &[Event], side: u8) -> Vec<i32> {
+    ev.iter()
+        .filter_map(|e| match *e {
+            Event::Hit { side: s, damage, .. } if s == side => Some(damage),
+            _ => None,
+        })
+        .collect()
 }
 
 fn refusal(b: &mut Battle, picks: &[u8]) -> String {
     b.round(picks).unwrap_err().to_string()
 }
 
+fn focus(class: Class) -> f64 {
+    1.0 + f64::from(base(class).focus) / 400.0
+}
+
+fn rounded(x: f64) -> i32 {
+    x.round() as i32
+}
+
 /// Plays a battle to its end, the player picking as the computer would.
 fn play_out(b: &mut Battle, bot: u64) -> (Vec<Vec<u8>>, Vec<Vec<Event>>) {
     let mut rng = Rng(bot);
-    let (mut rounds, mut logs) = (Vec::new(), Vec::new());
+    let (mut steps, mut logs) = (Vec::new(), Vec::new());
     while b.outcome().is_none() {
-        let picks = b.choose(0, &mut rng, 10);
+        let picks = vec![b.choose(0, &mut rng)];
         logs.push(b.round(&picks).unwrap());
-        rounds.push(picks);
+        steps.push(picks);
     }
-    (rounds, logs)
+    (steps, logs)
 }
 
 // ---- Engine ----
@@ -346,69 +372,324 @@ fn same_seed_and_picks_same_battle() {
     };
     let mut b = Battle::new(setup.clone());
     let opening = b.view();
-    let (rounds, logs) = play_out(&mut b, 9);
+    let (steps, logs) = play_out(&mut b, 9);
     assert!(matches!(logs.last().unwrap().last(), Some(Event::End { .. })));
+    assert!(steps.iter().all(|s| s.len() == 1 && s[0] <= 6));
     for _ in 0..2 {
         assert_eq!(Battle::new(setup.clone()).view(), opening);
-        let (again, again_logs) = Battle::replay(setup.clone(), &rounds).unwrap();
+        let (again, again_logs) = Battle::replay(setup.clone(), &steps).unwrap();
         assert_eq!(again_logs, logs);
         assert_eq!(again.view(), b.view());
         assert_eq!(again.outcome(), b.outcome());
+        assert_eq!(again.round_number(), b.round_number());
     }
-    // A finished battle takes no more rounds.
-    assert_eq!(refusal(&mut b, &[]), "This battle is over.");
+    // A finished battle takes no more steps.
+    assert_eq!(refusal(&mut b, &[0]), "This battle is over.");
+    // Another seed plays another battle.
+    let other = Setup { seed: 43, ..setup };
+    let (_, other_logs) = play_out(&mut Battle::new(other), 9);
+    assert_ne!(other_logs, logs);
 }
 
 #[test]
 fn picks_are_checked() {
-    let tidal = fighter(Class::Tidal, ["pounce", "bubble", "tuck_in", "ripple"], None);
-    let mut b = battle(vec![tidal.clone()], vec![tidal]);
-    deal(&mut b, &[(0, "pounce"), (0, "pounce"), (0, "tuck_in"), (0, "tuck_in"), (0, "ripple"), (0, "bubble")], &[]);
+    let tidal = tank(Class::Tidal, ["ripple", "bubble", "gust", "belly_bounce"]);
+    let mut b = battle(vec![tidal.clone(), tidal.clone()], vec![tidal]);
+    only(&mut b, 1, 0, "bubble");
+    b.units[0][0].uses[1] = 0;
     let before = b.view();
-    assert_eq!(refusal(&mut b, &[99]), "That card isn't in your hand.");
-    assert_eq!(refusal(&mut b, &[0, 0]), "That card is picked twice.");
-    assert_eq!(refusal(&mut b, &[2, 3]), "Each Orien can play Tuck In and Glow Up once a round.");
-    assert_eq!(refusal(&mut b, &[0, 1, 2, 4, 5]), "An Orien can play at most 4 cards a round.");
-    assert_eq!(refusal(&mut b, &[0, 1, 4, 5]), "Not enough energy.");
+    assert_eq!(refusal(&mut b, &[]), "Pick one move, or one Orien to swap to.");
+    assert_eq!(refusal(&mut b, &[0, 1]), "Pick one move, or one Orien to swap to.");
+    assert_eq!(refusal(&mut b, &[7]), "That isn't a move or an Orien.");
+    assert_eq!(refusal(&mut b, &[1]), "No uses left for that move.");
+    assert_eq!(refusal(&mut b, &[4]), "That Orien is already out.");
+    assert_eq!(refusal(&mut b, &[6]), "There is no Orien there.");
     assert_eq!(b.view(), before, "a refused pick changes nothing");
     assert_eq!(b.round_number(), 1);
-    // Three energy: three 1-energy cards and the free Tuck In.
-    let ev = b.round(&[0, 1, 2, 4]).unwrap();
-    assert_eq!(ev.iter().filter(|e| matches!(e, Event::Play { side: 0, .. })).count(), 4);
-    assert_eq!(b.round_number(), 2);
-    assert_eq!(b.view()["energy"], 2, "0 left + 2 for round 2");
-    // Passing is allowed.
-    assert!(b.round(&[]).is_ok());
+    b.units[0][1].asleep = true;
+    assert_eq!(refusal(&mut b, &[5]), "That Orien is asleep.");
+    let ev = b.round(&[0]).unwrap();
+    assert_eq!(ev[0], Event::Turn { n: 1 });
+    assert_eq!((b.round_number(), b.view()["turn"].as_i64()), (2, Some(2)));
 }
 
 #[test]
-fn energy_and_hands() {
-    let mut b = battle(vec![orien(1), orien(2), orien(3)], vec![orien(4), orien(5), orien(6)]);
+fn priority_then_speed_then_spirit_then_the_seed() {
+    let order = |mine: &str, theirs: &str, speeds: (i32, i32)| {
+        let mut a = tank(Class::Storm, [mine, "ripple", "bubble", "gust"]);
+        let mut c = tank(Class::Grove, [theirs, "ripple", "bubble", "gust"]);
+        (a.stats.speed, c.stats.speed) = speeds;
+        let mut b = battle(vec![a], vec![c]);
+        only(&mut b, 1, 0, theirs);
+        sides_moved(&b.round(&[0]).unwrap())
+    };
+    // Priority beats Speed: Slipstream +1, Comet Trail -1, Hop Away +3.
+    assert_eq!(order("slipstream", "ram", (1, 99)), [0, 1]);
+    assert_eq!(order("ram", "slipstream", (99, 1)), [1, 0]);
+    assert_eq!(order("comet_trail", "ram", (99, 1)), [1, 0]);
+    assert_eq!(order("hop_away", "slipstream", (1, 99)), [0, 1]);
+    assert_eq!(order("slipstream", "hop_away", (99, 1)), [1, 0]);
+    // Equal priorities: the faster first, then the higher Spirit.
+    assert_eq!(order("ripple", "ripple", (50, 40)), [0, 1]);
+    assert_eq!(order("ripple", "ripple", (40, 50)), [1, 0]);
+    let spirit = |mine: i32, theirs: i32| {
+        let mut a = tank(Class::Storm, ["ripple", "bubble", "gust", "dazzle"]);
+        let mut c = tank(Class::Grove, ["ripple", "bubble", "gust", "dazzle"]);
+        (a.stats.spirit, c.stats.spirit, a.stats.speed, c.stats.speed) = (mine, theirs, 40, 40);
+        let mut b = battle(vec![a], vec![c]);
+        only(&mut b, 1, 0, "ripple");
+        sides_moved(&b.round(&[0]).unwrap())
+    };
+    assert_eq!((spirit(10, 5), spirit(5, 10)), (vec![0, 1], vec![1, 0]));
+    // Equal in everything: the seed, the same every time and not always the same side.
+    let first = |seed: u64| {
+        let mut a = tank(Class::Storm, ["ripple", "bubble", "gust", "dazzle"]);
+        let mut c = tank(Class::Grove, ["ripple", "bubble", "gust", "dazzle"]);
+        (a.stats.speed, c.stats.speed) = (40, 40);
+        let mut b = battle_with(seed, vec![a], vec![c]);
+        only(&mut b, 1, 0, "ripple");
+        sides_moved(&b.round(&[0]).unwrap())[0]
+    };
+    let firsts: Vec<u8> = (0..40).map(first).collect();
+    assert!(firsts.contains(&0) && firsts.contains(&1));
+    assert_eq!(firsts, (0..40).map(first).collect::<Vec<_>>());
+}
+
+#[test]
+fn the_class_edge_scales_damage() {
+    // Ripple 75, of its own class (+20%), Tidal Focus 30. Wild beats Tempest,
+    // Bright beats Wild, and the same pair is even.
+    let hit = |defender: Class| {
+        let mut b = battle(
+            vec![tank(Class::Tidal, ["ripple", "bubble", "gust", "dazzle"])],
+            vec![tank(defender, ["photosynth", "bubble", "gust", "dazzle"])],
+        );
+        only(&mut b, 1, 0, "photosynth");
+        let ev = b.round(&[0]).unwrap();
+        let edge = ev.iter().find_map(|e| match e {
+            Event::Hit { side: 1, edge, .. } => Some(*edge),
+            _ => None,
+        });
+        (hits(&ev, 1)[0], edge.unwrap())
+    };
+    let plain = 75.0 * 1.2 * focus(Class::Tidal);
+    assert_eq!(hit(Class::Ember), (rounded(plain * 1.5), 1));
+    assert_eq!(hit(Class::Storm), (rounded(plain * 1.5), 1));
+    assert_eq!(hit(Class::Solar), (rounded(plain * 0.65), -1));
+    assert_eq!(hit(Class::Astral), (rounded(plain * 0.65), -1));
+    assert_eq!(hit(Class::Grove), (rounded(plain), 0));
+    assert_eq!(hit(Class::Tidal), (rounded(plain), 0));
+    // A move of another class than its user's has no same-class bonus.
+    let mut b = battle(
+        vec![tank(Class::Tidal, ["static_ping", "bubble", "gust", "dazzle"])],
+        vec![tank(Class::Ember, ["photosynth", "bubble", "gust", "dazzle"])],
+    );
+    only(&mut b, 1, 0, "photosynth");
+    assert_eq!(hits(&b.round(&[0]).unwrap(), 1), [rounded(55.0 * focus(Class::Tidal))]);
+    // The view tells the edge of each move, 0 for one that does no damage.
+    let b = battle(
+        vec![tank(Class::Tidal, ["ripple", "photosynth", "static_ping", "dazzle"])],
+        vec![tank(Class::Ember, ["photosynth", "bubble", "gust", "dazzle"])],
+    );
+    let moves = b.view()["moves"].clone();
+    let edges: Vec<i64> = moves.as_array().unwrap().iter().map(|m| m["edge"].as_i64().unwrap()).collect();
+    assert_eq!(edges, [1, 0, 0, -1], "ripple, photosynth (no damage), storm, solar");
+}
+
+#[test]
+fn damage_bonuses_stack() {
+    // Weather +5% for the attacker's class, night Stargazer +10%, Cheerful allies +5% each.
+    let setup = |weather: Option<Class>, night: bool, team: Vec<Fighter>| {
+        let mut foe = tank(Class::Grove, ["photosynth", "bubble", "gust", "dazzle"]);
+        foe.health_pct = 3000;
+        let mut b = Battle::new(Setup { seed: 7, sides: [team, vec![foe]], weather, night });
+        only(&mut b, 1, 0, "photosynth");
+        hits(&b.round(&[0]).unwrap(), 1)[0]
+    };
+    let lead = || tank(Class::Tidal, ["ripple", "bubble", "gust", "dazzle"]);
+    let plain = 75.0 * 1.2 * 1.0 * focus(Class::Tidal);
+    assert_eq!(setup(None, false, vec![lead()]), rounded(plain));
+    assert_eq!(setup(Some(Class::Tidal), false, vec![lead()]), rounded(plain * 1.05));
+    assert_eq!(setup(Some(Class::Solar), false, vec![lead()]), rounded(plain));
+    let mut star = lead();
+    star.eyes = Some("star");
+    assert_eq!(setup(None, true, vec![star.clone()]), rounded(plain * 1.1));
+    assert_eq!(setup(None, false, vec![star]), rounded(plain));
+    let mut happy = lead();
+    happy.eyes = Some("happy");
+    let bench = vec![lead(), happy.clone(), happy.clone()];
+    assert_eq!(setup(None, false, bench), rounded(plain * 1.05 * 1.05), "two Cheerful on the bench");
+    assert_eq!(setup(None, false, vec![happy]), rounded(plain), "not for itself");
+    // Steady eyes take 5% less.
+    let mut steady = tank(Class::Grove, ["photosynth", "bubble", "gust", "dazzle"]);
+    steady.eyes = Some("round");
+    let mut b = battle(vec![lead()], vec![steady]);
+    only(&mut b, 1, 0, "photosynth");
+    assert_eq!(hits(&b.round(&[0]).unwrap(), 1), [rounded(plain * 0.95)]);
+    // A damage_pct of 150 is 50% more.
+    let mut strong = lead();
+    strong.damage_pct = 150;
+    assert_eq!(setup(None, false, vec![strong]), rounded(plain * 1.5));
+}
+
+#[test]
+fn uses_run_out_and_scuffle_takes_over() {
+    let tidal = tank(Class::Tidal, ["ripple", "bubble", "gust", "belly_bounce"]);
+    let mut b = battle(vec![tidal.clone()], vec![tidal]);
+    only(&mut b, 1, 0, "bubble");
+    assert_eq!(b.view()["moves"][0]["uses"], 10);
+    assert_eq!(b.view()["sides"][0][0]["uses"], json!([10, 8, 10, 6]));
+    assert_eq!(b.view()["sides"][1][0]["uses"], json!([]), "the computer's are hidden");
+    b.units[0][0].uses = [2, 1, 0, 0];
+    let ev = b.round(&[0]).unwrap();
+    assert!(ev.contains(&Event::Move { side: 0, slot: 0, card: "ripple", uses: 1 }));
+    assert!(ev.contains(&Event::Move { side: 1, slot: 0, card: "bubble", uses: -1 }));
+    assert_eq!(b.view()["moves"][0]["uses"], 1);
+    b.round(&[1]).unwrap();
+    assert_eq!(refusal(&mut b, &[1]), "No uses left for that move.");
+    assert_eq!(b.view()["moves"][1], json!({"i": 1, "card": "bubble", "uses": 0, "max": 8, "edge": 0, "usable": false}));
+    b.round(&[0]).unwrap();
+    // Everything out: pick 0 is Scuffle, power 40 of its own class.
+    let moves = b.view()["moves"].clone();
+    assert_eq!(moves[0], json!({"i": 0, "card": "scuffle", "uses": 0, "max": 0, "edge": 0, "usable": true}));
+    assert_eq!(moves[1]["usable"], false);
+    assert_eq!(refusal(&mut b, &[2]), "No uses left for that move.");
+    let ev = b.round(&[0]).unwrap();
+    assert!(ev.contains(&Event::Move { side: 0, slot: 0, card: "scuffle", uses: 0 }));
+    assert_eq!(hits(&ev, 1), [rounded(40.0 * 1.2 * focus(Class::Tidal))]);
+    // The computer plays Scuffle too when it has nothing else.
+    b.units[1][0].uses = [0; 4];
+    let ev = b.round(&[0]).unwrap();
+    assert!(ev.contains(&Event::Move { side: 1, slot: 0, card: "scuffle", uses: -1 }));
+}
+
+#[test]
+fn a_swap_goes_first_and_takes_the_turn() {
+    let a = tank(Class::Tidal, ["ripple", "bubble", "gust", "belly_bounce"]);
+    let mut c = tank(Class::Grove, ["pounce", "bubble", "gust", "belly_bounce"]);
+    c.stats.speed = 99;
+    let mut b = battle(vec![a.clone(), a], vec![c]);
+    only(&mut b, 1, 0, "pounce");
+    let ev = b.round(&[5]).unwrap();
+    assert_eq!(ev[1], Event::Swap { side: 0, slot: 1, from: 0 });
+    // The attack lands on the one that came in, and the one swapped in didn't move.
+    assert_eq!(moved(&ev), [(1, "pounce")]);
+    let hit = ev.iter().find(|e| matches!(e, Event::Hit { .. })).unwrap();
+    assert!(matches!(hit, Event::Hit { side: 0, slot: 1, .. }));
+    assert_eq!(b.view()["active"], json!([1, 0]));
+    assert_eq!(b.view()["sides"][0][1]["active"], true);
+    assert_eq!(b.view()["sides"][0][0]["active"], false);
+    assert_eq!(b.units[0][0].hp, b.units[0][0].max_hp, "the one that left is untouched");
+    // Swapping back is allowed; the moves view follows the Orien in the arena.
+    b.round(&[4]).unwrap();
+    assert_eq!(b.view()["active"], json!([0, 0]));
+}
+
+#[test]
+fn a_fallen_orien_makes_a_forced_swap() {
+    let mut a = tank(Class::Tidal, ["ripple", "bubble", "gust", "belly_bounce"]);
+    a.stats.speed = 1;
+    let mut c = tank(Class::Ember, ["ram", "bubble", "gust", "belly_bounce"]);
+    c.stats.speed = 99;
+    let mut b = battle(vec![a.clone(), a.clone(), a], vec![c]);
+    only(&mut b, 1, 0, "ram");
+    b.units[0][0].hp = 1;
+    let ev = b.round(&[0]).unwrap();
+    assert!(ev.contains(&Event::Sleep { side: 0, slot: 0 }));
+    assert!(!ev.iter().any(|e| matches!(e, Event::End { .. })));
+    assert_eq!(sides_moved(&ev), [1], "it fell before its move");
     let v = b.view();
-    assert_eq!((v["energy"].as_i64(), v["hand"].as_array().unwrap().len(), v["deck"].as_i64()), (Some(3), 6, Some(18)));
-    assert_eq!(v["enemy_hand"], 6);
-    // The computer has nothing to play, so the player can wait.
-    b.piles[1] = Piles::default();
-    let ev = b.round(&[]).unwrap();
-    assert_eq!(ev[0], Event::Round { n: 1, energy: 3 });
-    assert!(ev.contains(&Event::Draw { count: 3 }));
-    for (round, energy) in [(2, 5), (3, 7), (4, 9), (5, 10), (6, 10)] {
-        assert_eq!(b.view()["energy"], energy, "round {round}");
-        b.round(&[]).unwrap();
-    }
-    assert_eq!(b.view()["hand"].as_array().unwrap().len(), MAX_HAND, "hands stop at 12");
+    assert_eq!((&v["must_swap"], &v["turn"], &v["round"]), (&json!(true), &json!(2), &json!(2)));
+    assert_eq!(v["moves"][0]["usable"], false);
+    let before = b.view();
+    assert_eq!(refusal(&mut b, &[0]), "Your Orien fell asleep. Pick one to send in.");
+    assert_eq!(refusal(&mut b, &[4]), "That Orien is asleep.");
+    assert_eq!(b.view(), before);
+    // The swap is a step of its own: free, nothing else happens, same turn.
+    let ev = b.round(&[6]).unwrap();
+    assert_eq!(ev, [Event::Swap { side: 0, slot: 2, from: 0 }]);
+    let v = b.view();
+    assert_eq!((&v["must_swap"], &v["turn"], &v["round"], &v["active"]), (&json!(false), &json!(2), &json!(3), &json!([2, 0])));
+    assert_eq!(b.round_number(), 3);
+    assert_eq!(b.units[1][0].uses[0], 98, "the computer didn't move again: only the first turn's Ram was used");
+    // The next turn is turn 2.
+    assert_eq!(b.round(&[0]).unwrap()[0], Event::Turn { n: 2 });
 }
 
 #[test]
-fn dawn_bites_from_round_ten() {
-    let grove = fighter(Class::Grove, ["pounce", "bubble", "leaf_blade", "ripple"], None);
+fn the_computer_sends_in_its_next_orien() {
+    let mut a = tank(Class::Ember, ["ram", "bubble", "gust", "belly_bounce"]);
+    a.stats.speed = 99;
+    let weak = fighter(Class::Grove, ["pounce", "bubble", "gust", "belly_bounce"], None);
+    let mut b = battle(vec![a], vec![weak.clone(), weak]);
+    b.units[1][0].hp = 1;
+    let ev = b.round(&[0]).unwrap();
+    let at = ev.iter().position(|e| *e == Event::Sleep { side: 1, slot: 0 }).unwrap();
+    assert_eq!(ev[at + 1], Event::Swap { side: 1, slot: 1, from: 0 });
+    assert_eq!(b.view()["active"], json!([0, 1]));
+    assert_eq!(b.view()["must_swap"], false);
+    assert_eq!(b.outcome(), None);
+    // The one that was replaced doesn't get its move this turn.
+    assert_eq!(sides_moved(&ev), [0]);
+}
+
+#[test]
+fn a_battle_ends_when_a_side_has_nobody_standing() {
+    let a = tank(Class::Ember, ["ram", "bubble", "gust", "belly_bounce"]);
+    let weak = fighter(Class::Grove, ["pounce", "bubble", "gust", "belly_bounce"], None);
+    let mut b = battle(vec![a.clone()], vec![weak.clone()]);
+    b.units[1][0].hp = 1;
+    let ev = b.round(&[0]).unwrap();
+    assert_eq!(ev.last(), Some(&Event::End { outcome: Outcome::Won }));
+    assert_eq!(b.view()["outcome"], "won");
+    assert_eq!(b.view()["must_swap"], false);
+    // Falling asleep with nobody on the bench is a loss.
+    let mut b = battle(vec![weak.clone()], vec![a.clone()]);
+    only(&mut b, 1, 0, "ram");
+    b.units[0][0].hp = 1;
+    b.units[1][0].f.stats.speed = 99;
+    let ev = b.round(&[0]).unwrap();
+    assert_eq!(ev.last(), Some(&Event::End { outcome: Outcome::Lost }));
+    assert_eq!(b.view()["outcome"], "lost");
+}
+
+#[test]
+fn both_falling_together_is_a_loss_for_the_player() {
+    // Ram's recoil knocks out its user after it knocked out the last foe.
+    let mut a = tank(Class::Ember, ["ram", "bubble", "gust", "belly_bounce"]);
+    a.stats.speed = 99;
+    let weak = fighter(Class::Grove, ["pounce", "bubble", "gust", "belly_bounce"], None);
+    let mut b = battle(vec![a], vec![weak]);
+    b.units[1][0].hp = 1;
+    b.units[0][0].hp = 1;
+    let ev = b.round(&[0]).unwrap();
+    assert!(ev.contains(&Event::Sleep { side: 1, slot: 0 }));
+    assert!(ev.contains(&Event::Sleep { side: 0, slot: 0 }));
+    assert_eq!(ev.last(), Some(&Event::End { outcome: Outcome::Lost }));
+    assert_eq!(b.outcome(), Some(Outcome::Lost));
+    // And so is Dawn knocking out both.
+    let f = fighter(Class::Grove, ["puffball", "bubble", "gust", "belly_bounce"], None);
+    let mut b = battle(vec![f.clone()], vec![f]);
+    only(&mut b, 1, 0, "puffball");
+    b.turn = DAWN;
+    b.units[0][0].hp = 20;
+    b.units[1][0].hp = 20;
+    let ev = b.round(&[0]).unwrap();
+    assert_eq!(ev.last(), Some(&Event::End { outcome: Outcome::Lost }));
+    assert!(ev.contains(&Event::Sleep { side: 1, slot: 0 }));
+}
+
+#[test]
+fn dawn_bites_everyone_standing_from_turn_twelve() {
+    assert_eq!(DAWN, 12);
+    let grove = tank(Class::Grove, ["puffball", "bubble", "gust", "belly_bounce"]);
     let mut b = battle(vec![grove.clone(), grove.clone()], vec![grove]);
-    deal(&mut b, &[], &[]);
-    b.round = DAWN - 1;
-    let ev = b.round(&[]).unwrap();
+    only(&mut b, 1, 0, "puffball");
+    b.turn = DAWN - 1;
+    let ev = b.round(&[0]).unwrap();
     assert!(!ev.iter().any(|e| matches!(e, Event::Dawn { .. } | Event::Hurt { .. })));
-    let ev = b.round(&[]).unwrap();
-    let at = ev.iter().position(|e| *e == Event::Dawn { damage: DAWN_FIRST }).expect("dawn at round 10");
+    let ev = b.round(&[0]).unwrap();
+    let at = ev.iter().position(|e| *e == Event::Dawn { damage: DAWN_FIRST }).expect("dawn at turn 12");
     let hurt: Vec<_> = ev[at + 1..]
         .iter()
         .filter_map(|e| match *e {
@@ -416,222 +697,510 @@ fn dawn_bites_from_round_ten() {
             _ => None,
         })
         .collect();
-    assert_eq!(hurt, vec![(0, 0, 30), (0, 1, 30), (1, 0, 30)]);
-    let ev = b.round(&[]).unwrap();
-    assert!(ev.contains(&Event::Dawn { damage: DAWN_FIRST + DAWN_MORE }));
-}
-
-#[test]
-fn hop_away_dodges_the_first_attack() {
-    let grove = fighter(Class::Grove, ["hop_away", "bubble", "leaf_blade", "ripple"], None);
-    let ember = fighter(Class::Ember, ["ram", "nibble", "gust", "tiger_rush"], None);
-    let mut b = battle(vec![grove], vec![ember]);
-    deal(&mut b, &[(0, "hop_away")], &[(0, "nibble"), (0, "nibble")]);
-    let full = b.units[0][0].hp;
+    assert_eq!(hurt, vec![(0, 0, 30), (0, 1, 30), (1, 0, 30)], "the bench too");
     let ev = b.round(&[0]).unwrap();
-    assert!(ev.contains(&Event::Status { side: 0, slot: 0, status: "hop", on: true }));
-    let miss = ev.iter().position(|e| *e == Event::Miss { side: 0, slot: 0, why: "hop" }).expect("a miss");
-    let hit = ev.iter().position(|e| matches!(e, Event::Hit { side: 0, .. })).expect("a hit");
-    assert!(miss < hit, "the first attack misses, the second lands");
+    assert!(ev.contains(&Event::Dawn { damage: DAWN_FIRST + DAWN_MORE }));
+    // Still going after turn 40: the player loses.
+    let mut b = battle(vec![tank(Class::Grove, ["puffball", "bubble", "gust", "belly_bounce"])], vec![tank(Class::Grove, ["puffball", "bubble", "gust", "belly_bounce"])]);
+    b.units[0][0].f.health_pct = 1000;
+    only(&mut b, 1, 0, "puffball");
+    b.turn = LAST_ROUND;
+    b.units[0][0].hp = 10_000;
+    b.units[1][0].hp = 10_000;
+    b.units[0][0].max_hp = 10_000;
+    b.units[1][0].max_hp = 10_000;
+    // (Dawn has been biting for a long time; its bites are small next to that.)
+    let ev = b.round(&[0]).unwrap();
+    assert_eq!(ev.last(), Some(&Event::End { outcome: Outcome::Lost }));
+}
+
+#[test]
+fn hop_away_and_tuck_in_fail_twice_in_a_row() {
+    let hopper = tank(Class::Grove, ["hop_away", "tuck_in", "gust", "puffball"]);
+    let attacker = tank(Class::Tidal, ["ripple", "bubble", "gust", "belly_bounce"]);
+    let mut b = battle(vec![hopper.clone()], vec![attacker.clone()]);
+    only(&mut b, 1, 0, "ripple");
+    let ev = b.round(&[0]).unwrap();
+    // It goes first (+3), dodges, the attack misses, and the dodge ends with the turn.
+    assert_eq!(ev[1], Event::Move { side: 0, slot: 0, card: "hop_away", uses: 3 });
+    assert_eq!(ev[2], Event::Status { side: 0, slot: 0, status: "dodge", on: true });
+    assert!(ev.contains(&Event::Miss { side: 1, slot: 0, why: "dodge" }));
+    assert!(hits(&ev, 0).is_empty());
+    assert!(ev.contains(&Event::Status { side: 0, slot: 0, status: "dodge", on: false }));
+    assert_eq!(b.view()["sides"][0][0]["statuses"], json!([]));
+    // Twice in a row: it fails and the attack lands.
+    let ev = b.round(&[0]).unwrap();
+    assert!(ev.contains(&Event::Fail { side: 0, slot: 0, why: "again" }));
+    assert!(!ev.iter().any(|e| matches!(e, Event::Miss { .. } | Event::Status { status: "dodge", .. })));
     assert_eq!(hits(&ev, 0).len(), 1);
-    // Nibble 80 x1.1 (own class) x1.093 (Focus 28, second attack) x0.85
-    // (Wild beats Tempest) = 82, 60 of it on the shield.
-    assert_eq!(hits(&ev, 0)[0], (22, 60));
-    assert_eq!(b.units[0][0].hp, full - 22);
+    assert_eq!(b.units[0][0].uses[0], 2, "a failed move still spends its use");
+    // A failure resets it: next turn it works again.
+    let ev = b.round(&[0]).unwrap();
+    assert!(ev.contains(&Event::Miss { side: 1, slot: 0, why: "dodge" }));
+    // Another move in between resets it too.
+    b.round(&[3]).unwrap();
+    let ev = b.round(&[0]).unwrap();
+    assert!(ev.contains(&Event::Miss { side: 1, slot: 0, why: "dodge" }));
+
+    // Sharpshooter's attacks can't be dodged.
+    let mut sharp = attacker.clone();
+    sharp.eyes = Some("cyclops");
+    let mut b = battle(vec![hopper], vec![sharp]);
+    only(&mut b, 1, 0, "ripple");
+    let ev = b.round(&[0]).unwrap();
+    assert!(!ev.iter().any(|e| matches!(e, Event::Miss { .. })));
+    assert_eq!(hits(&ev, 0).len(), 1);
+
+    // Tuck In halves the damage of the turn, and fails twice in a row.
+    let tucker = tank(Class::Grove, ["tuck_in", "puffball", "gust", "bubble"]);
+    let hit_with = |pick: u8, turns: usize| {
+        let mut b = battle(vec![tucker.clone()], vec![attacker.clone()]);
+        only(&mut b, 1, 0, "ripple");
+        let mut last = Vec::new();
+        for _ in 0..turns {
+            last = b.round(&[pick]).unwrap();
+        }
+        last
+    };
+    let plain = hits(&hit_with(1, 1), 0)[0];
+    let ev = hit_with(0, 1);
+    assert!(ev.contains(&Event::Status { side: 0, slot: 0, status: "guard", on: true }));
+    let guarded = hits(&ev, 0)[0];
+    assert!((guarded * 2 - plain).abs() <= 1, "{guarded} {plain}");
+    let ev = hit_with(0, 2);
+    assert!(ev.contains(&Event::Fail { side: 0, slot: 0, why: "again" }));
+    assert_eq!(hits(&ev, 0)[0], plain);
 }
 
 #[test]
-fn jam_makes_the_next_card_cost_more() {
-    let storm = fighter(Class::Storm, ["static_ping", "nibble", "puffball", "tiger_rush"], None);
-    let grove = fighter(Class::Grove, ["pounce", "bubble", "leaf_blade", "ripple"], None);
-    let mut b = battle(vec![grove.clone()], vec![storm.clone()]);
-    deal(&mut b, &[(0, "pounce"), (0, "leaf_blade")], &[(0, "static_ping")]);
-    assert_eq!(hand_costs(&b), vec![1, 1]);
-    let ev = b.round(&[]).unwrap();
-    assert!(ev.contains(&Event::Status { side: 0, slot: 0, status: "jam", on: true }));
-    assert_eq!(hand_costs(&b), vec![2, 2], "the jammed Orien's first card costs 1 more");
-    assert_eq!(b.view()["sides"][0][0]["statuses"], json!([{"status": "jam"}]));
-    // 5 energy: 2 for the jammed first card, 1 for the second.
-    let ev = b.round(&[0, 1]).unwrap();
-    assert!(ev.contains(&Event::Status { side: 0, slot: 0, status: "jam", on: false }));
-    assert_eq!(b.energy[0], 5 - 3 + 2);
-    // The computer pays it too.
-    let mut b = battle(vec![storm], vec![grove]);
-    deal(&mut b, &[(0, "static_ping")], &[(0, "pounce")]);
+fn drain_and_recoil() {
+    let ember = tank(Class::Ember, ["nibble", "ram", "gust", "bubble"]);
+    let foe = tank(Class::Ember, ["photosynth", "bubble", "gust", "dazzle"]);
+    let mut b = battle(vec![ember.clone()], vec![foe.clone()]);
+    only(&mut b, 1, 0, "photosynth");
+    b.units[0][0].hp = b.units[0][0].max_hp / 2;
+    let start = b.units[0][0].hp;
+    let ev = b.round(&[0]).unwrap();
+    let dealt = hits(&ev, 1)[0];
+    assert_eq!(dealt, rounded(70.0 * 1.2 * focus(Class::Ember)));
+    let healed = ev.iter().find_map(|e| match *e {
+        Event::Heal { side: 0, amount, hp, .. } => Some((amount, hp)),
+        _ => None,
+    });
+    assert_eq!(healed, Some((dealt / 2, start + dealt / 2)));
+    // Ram hurts its user for a quarter of what it dealt.
+    let mut b = battle(vec![ember], vec![foe]);
+    only(&mut b, 1, 0, "photosynth");
+    let ev = b.round(&[1]).unwrap();
+    let dealt = hits(&ev, 1)[0];
+    assert_eq!(dealt, rounded(105.0 * 1.2 * focus(Class::Ember)));
+    let recoil = ev.iter().find_map(|e| match *e {
+        Event::Hurt { side: 0, damage, why: "recoil", .. } => Some(damage),
+        _ => None,
+    });
+    assert_eq!(recoil, Some(dealt / 4));
+    assert_eq!(b.units[0][0].hp, b.units[0][0].max_hp - dealt / 4);
+}
+
+#[test]
+fn burn_takes_8_percent_for_3_turns_and_can_be_cleared() {
+    let ember = tank(Class::Ember, ["kindle", "puffball", "sunburst", "halo"]);
+    let foe = tank(Class::Grove, ["puffball", "bubble", "gust", "dazzle"]);
+    let mut b = battle(vec![ember.clone()], vec![foe.clone()]);
+    only(&mut b, 1, 0, "puffball");
+    let tick = b.units[1][0].max_hp * 8 / 100;
+    let ev = b.round(&[0]).unwrap();
+    assert!(ev.contains(&Event::Status { side: 1, slot: 0, status: "burn", on: true }));
+    let burn = |ev: &[Event]| ev.iter().find_map(|e| match *e {
+        Event::Hurt { side: 1, damage, why: "burn", .. } => Some(damage),
+        _ => None,
+    });
+    assert_eq!(burn(&ev), Some(tick));
+    assert_eq!(b.view()["sides"][1][0]["statuses"], json!([{"status": "burn", "rounds": 2}]));
+    assert_eq!(burn(&b.round(&[1]).unwrap()), Some(tick));
+    let ev = b.round(&[1]).unwrap();
+    assert_eq!(burn(&ev), Some(tick));
+    assert!(ev.contains(&Event::Status { side: 1, slot: 0, status: "burn", on: false }));
+    assert_eq!(burn(&b.round(&[1]).unwrap()), None, "three turns");
+    // Burning again refreshes it to three.
     b.round(&[0]).unwrap();
-    assert!(b.units[1][0].has(JAM));
-    assert_eq!(b.units[1][0].cost(by_key("pounce").unwrap(), true), 2);
+    b.round(&[1]).unwrap();
+    b.round(&[0]).unwrap();
+    assert_eq!(b.view()["sides"][1][0]["statuses"][0], json!({"status": "burn", "rounds": 2}));
+    // Halo clears the user's own burn and heals 25%; so does Sunburst the burn alone.
+    let mut b = battle(vec![ember.clone()], vec![foe.clone()]);
+    only(&mut b, 1, 0, "puffball");
+    b.units[0][0].burn = 2;
+    b.units[0][0].hp = b.units[0][0].max_hp / 2;
+    let max = b.units[0][0].max_hp;
+    let ev = b.round(&[3]).unwrap();
+    assert!(ev.contains(&Event::Status { side: 0, slot: 0, status: "burn", on: false }));
+    assert!(ev.iter().any(|e| matches!(e, Event::Heal { side: 0, amount, .. } if *amount == max * 25 / 100)));
+    assert!(!ev.iter().any(|e| matches!(e, Event::Hurt { why: "burn", .. })));
+    let mut b = battle(vec![ember], vec![foe]);
+    only(&mut b, 1, 0, "puffball");
+    b.units[0][0].burn = 2;
+    let ev = b.round(&[2]).unwrap();
+    assert!(ev.contains(&Event::Status { side: 0, slot: 0, status: "burn", on: false }));
+    assert_eq!(b.units[0][0].burn, 0);
+    // Burn only ticks for the Orien in the arena and waits on the bench.
+    let grove = tank(Class::Grove, ["puffball", "bubble", "gust", "dazzle"]);
+    let mut b = battle(vec![grove.clone(), grove.clone()], vec![grove]);
+    only(&mut b, 1, 0, "puffball");
+    b.units[0][0].burn = 3;
+    let ev = b.round(&[5]).unwrap();
+    assert!(!ev.iter().any(|e| matches!(e, Event::Hurt { why: "burn", .. })));
+    assert_eq!(b.units[0][0].burn, 3);
 }
 
 #[test]
-fn wildcard_first_card_is_free() {
-    let wild = fighter(Class::Ember, ["ram", "nibble", "gust", "tiger_rush"], Some("mismatch"));
-    let mut tough = fighter(Class::Grove, ["pounce", "bubble", "leaf_blade", "ripple"], None);
-    tough.health_pct = 300;
-    let mut b = battle(vec![wild.clone(), wild], vec![tough]);
-    deal(&mut b, &[(0, "tiger_rush"), (0, "ram"), (1, "ram")], &[]);
-    assert_eq!(hand_costs(&b), vec![0, 0, 0]);
-    // Slot 0's Tiger Rush is free, its Ram costs 2, slot 1's Ram is free.
-    b.round(&[0, 1, 2]).unwrap();
-    assert_eq!(b.energy[0], 3 - 2 + 2);
-    deal(&mut b, &[(0, "ram"), (1, "ram")], &[]);
-    assert_eq!(hand_costs(&b), vec![2, 2], "only the first card of the battle");
+fn slow_makes_the_target_move_last_next_turn() {
+    let mut a = tank(Class::Storm, ["static_ping", "puffball", "gust", "bubble"]);
+    a.stats.speed = 10;
+    let mut c = tank(Class::Grove, ["ripple", "bubble", "gust", "dazzle"]);
+    c.stats.speed = 99;
+    let mut b = battle(vec![a], vec![c]);
+    only(&mut b, 1, 0, "ripple");
+    let ev = b.round(&[0]).unwrap();
+    assert_eq!(sides_moved(&ev), [1, 0]);
+    assert!(ev.contains(&Event::Status { side: 1, slot: 0, status: "slow", on: true }));
+    assert_eq!(b.view()["sides"][1][0]["statuses"], json!([{"status": "slow"}]));
+    let ev = b.round(&[1]).unwrap();
+    assert_eq!(sides_moved(&ev), [0, 1], "slowed: last, even though faster");
+    assert!(ev.contains(&Event::Status { side: 1, slot: 0, status: "slow", on: false }));
+    assert_eq!(sides_moved(&b.round(&[1]).unwrap()), [1, 0], "only for the one turn");
+    // It stacks with a move's own priority: a slowed Comet Trail still goes last.
+    let mut c = tank(Class::Astral, ["comet_trail", "bubble", "gust", "dazzle"]);
+    c.stats.speed = 99;
+    let a = tank(Class::Storm, ["static_ping", "puffball", "gust", "bubble"]);
+    let mut b = battle(vec![a], vec![c]);
+    only(&mut b, 1, 0, "comet_trail");
+    b.units[1][0].slow = 2;
+    assert_eq!(sides_moved(&b.round(&[1]).unwrap()), [0, 1]);
 }
 
 #[test]
-fn second_wind_and_last_stand() {
-    let sleepy = fighter(Class::Ember, ["ram", "nibble", "gust", "tiger_rush"], Some("sleepy"));
-    let ember = fighter(Class::Ember, ["ram", "nibble", "gust", "tiger_rush"], None);
-    let mut b = battle(vec![sleepy], vec![ember.clone()]);
-    deal(&mut b, &[], &[(0, "nibble")]);
+fn the_wildcards_first_move_goes_first_once() {
+    let mut wild = tank(Class::Ember, ["ripple", "bubble", "gust", "dazzle"]);
+    wild.eyes = Some("mismatch");
+    wild.stats.speed = 1;
+    let mut c = tank(Class::Grove, ["ripple", "bubble", "gust", "dazzle"]);
+    c.stats.speed = 99;
+    let mut b = battle(vec![wild], vec![c]);
+    only(&mut b, 1, 0, "ripple");
+    assert_eq!(sides_moved(&b.round(&[0]).unwrap()), [0, 1]);
+    assert_eq!(sides_moved(&b.round(&[0]).unwrap()), [1, 0]);
+    // Swapping doesn't use it up.
+    let mut wild = tank(Class::Ember, ["ripple", "bubble", "gust", "dazzle"]);
+    wild.eyes = Some("mismatch");
+    wild.stats.speed = 1;
+    let plain = tank(Class::Ember, ["ripple", "bubble", "gust", "dazzle"]);
+    let mut c = tank(Class::Grove, ["ripple", "bubble", "gust", "dazzle"]);
+    c.stats.speed = 99;
+    let mut b = battle(vec![plain, wild], vec![c]);
+    only(&mut b, 1, 0, "ripple");
+    b.round(&[5]).unwrap();
+    assert_eq!(sides_moved(&b.round(&[0]).unwrap()), [0, 1]);
+}
+
+#[test]
+fn second_wind_stands_once() {
+    let mut sleepy = tank(Class::Ember, ["ripple", "bubble", "gust", "dazzle"]);
+    sleepy.eyes = Some("sleepy");
+    sleepy.stats.speed = 1;
+    sleepy.health_pct = 100;
+    let mut c = tank(Class::Ember, ["ram", "bubble", "gust", "dazzle"]);
+    c.stats.speed = 99;
+    let mut b = battle(vec![sleepy], vec![c]);
+    only(&mut b, 1, 0, "ram");
     b.units[0][0].hp = 5;
-    let ev = b.round(&[]).unwrap();
-    let hit = ev.iter().position(|e| matches!(e, Event::Hit { side: 0, hp: 1, .. })).expect("stands on 1");
+    let ev = b.round(&[0]).unwrap();
+    let hit = ev.iter().position(|e| matches!(e, Event::Hit { side: 0, hp: 1, damage: 4, .. })).expect("stands on 1");
     assert_eq!(ev[hit + 1], Event::Stand { side: 0, slot: 0, why: "second_wind" });
-    deal(&mut b, &[], &[(0, "nibble")]);
-    let ev = b.round(&[]).unwrap();
+    assert_eq!(b.units[0][0].hp, 1);
+    let ev = b.round(&[0]).unwrap();
     assert!(ev.contains(&Event::Sleep { side: 0, slot: 0 }));
     assert_eq!(ev.last(), Some(&Event::End { outcome: Outcome::Lost }));
-    assert_eq!(b.view()["outcome"], "lost");
-
-    // Last stand: 88 damage on 60 health is 28 too many, under Spirit 30.
-    let mut hardy = ember.clone();
-    hardy.stats.spirit = 30;
-    let mut b = battle(vec![hardy], vec![ember]);
-    deal(&mut b, &[], &[(0, "nibble")]);
-    b.units[0][0].hp = 60;
-    let ev = b.round(&[]).unwrap();
-    assert!(ev.contains(&Event::Stand { side: 0, slot: 0, why: "last_stand" }));
-    assert_eq!(b.units[0][0].hp, 1);
-    deal(&mut b, &[], &[(0, "nibble")]);
-    let ev = b.round(&[]).unwrap();
-    assert!(ev.contains(&Event::Sleep { side: 0, slot: 0 }), "once a battle");
 }
 
 #[test]
-fn the_split_strikes_twice() {
-    let grove = fighter(Class::Grove, ["pounce", "bubble", "leaf_blade", "ripple"], None);
-    let mut split = fighter(Class::Storm, ["static_ping", "nibble", "gust", "tiger_rush"], None);
+fn the_split_strikes_twice_for_60_percent() {
+    let mut split = tank(Class::Storm, ["gust", "nibble", "puffball", "tiger_rush"]);
     split.boss = Some(Boss::Split);
-    let mut b = battle(vec![grove], vec![split]);
-    deal(&mut b, &[], &[(0, "nibble"), (0, "static_ping")]);
-    let ev = b.round(&[]).unwrap();
-    let nibbles = ev.iter().filter(|e| matches!(e, Event::Hit { card: "nibble", .. })).count();
-    let pings = ev.iter().filter(|e| matches!(e, Event::Hit { card: "static_ping", .. })).count();
-    assert!(ev.iter().any(|e| matches!(e, Event::Boss { side: 1, slot: 0, what: "split", .. })));
-    // Its first attack (whichever the computer played first) twice, the other once.
-    assert_eq!(nibbles + pings, 3);
+    let plain = tank(Class::Storm, ["gust", "nibble", "puffball", "tiger_rush"]);
+    let target = tank(Class::Storm, ["puffball", "bubble", "gust", "dazzle"]);
+    let run = |boss: Fighter| {
+        let mut b = battle(vec![target.clone()], vec![boss]);
+        only(&mut b, 1, 0, "gust");
+        b.round(&[0]).unwrap()
+    };
+    let (ev, normal) = (run(split), hits(&run(plain), 0));
+    let strikes = hits(&ev, 0);
+    assert_eq!(strikes.len(), 2);
+    assert_eq!(normal.len(), 1);
+    for s in &strikes {
+        assert!((s - rounded(f64::from(normal[0]) * 0.6)).abs() <= 1, "{s} of {}", normal[0]);
+    }
+    let boss = ev.iter().position(|e| matches!(e, Event::Boss { side: 1, slot: 0, what: "split", .. })).unwrap();
+    let first = ev.iter().position(|e| matches!(e, Event::Hit { .. })).unwrap();
+    assert!(first < boss, "the second strike follows the first");
+    // Gust's weakening lands once.
+    assert_eq!(ev.iter().filter(|e| matches!(e, Event::Status { side: 0, status: "weak", on: true, .. })).count(), 1);
 }
 
 #[test]
-fn the_rewind_goes_back_two_rounds() {
-    let ember = fighter(Class::Ember, ["ram", "nibble", "gust", "tiger_rush"], None);
-    let mut rewind = fighter(Class::Astral, ["sunburst", "stargaze", "comet_trail", "glow_up"], None);
+fn the_rewind_goes_back_two_turns_once() {
+    let ember = tank(Class::Ember, ["tiger_rush", "bubble", "gust", "dazzle"]);
+    let mut rewind = fighter(Class::Astral, ["puffball", "stargaze", "comet_trail", "glow_up"], None);
     rewind.boss = Some(Boss::Rewind);
     rewind.health_pct = 300;
     let mut b = battle(vec![ember], vec![rewind]);
+    only(&mut b, 1, 0, "puffball");
     let max = b.units[1][0].max_hp;
-    b.round = 5;
+    b.turn = 5;
     b.units[1][0].past = vec![max, max - 10, max - 20, max - 30];
     b.units[1][0].hp = max / 2 + 5;
-    deal(&mut b, &[(0, "tiger_rush")], &[]);
     let ev = b.round(&[0]).unwrap();
     let hit = ev.iter().position(|e| matches!(e, Event::Hit { side: 1, .. })).unwrap();
-    // Back to its health at the start of round 3.
+    // Back to its health at the start of turn 3.
     assert_eq!(ev[hit + 1], Event::Boss { side: 1, slot: 0, what: "rewind", hp: max - 20 });
     assert_eq!(b.units[1][0].hp, max - 20);
     // Only once.
     b.units[1][0].hp = max / 2 + 5;
-    deal(&mut b, &[(0, "tiger_rush")], &[]);
     let ev = b.round(&[0]).unwrap();
     assert!(!ev.iter().any(|e| matches!(e, Event::Boss { .. })));
 }
 
 #[test]
 fn the_first_checkpoint_hides_behind_its_guards() {
-    let ember = fighter(Class::Ember, ["ram", "nibble", "gust", "tiger_rush"], None);
-    let mut first = fighter(Class::Solar, ["sunburst", "beam", "halo", "dazzle"], None);
+    let ember = tank(Class::Ember, ["tiger_rush", "bubble", "gust", "dazzle"]);
+    let mut first = fighter(Class::Solar, ["puffball", "beam", "halo", "dazzle"], None);
     first.boss = Some(Boss::FirstCheckpoint);
-    first.health_pct = 300;
-    let mut guard = fighter(Class::Grove, ["pounce", "bubble", "leaf_blade", "ripple"], None);
+    first.health_pct = 3000;
+    let mut guard = fighter(Class::Grove, ["puffball", "bubble", "leaf_blade", "ripple"], None);
     guard.health_pct = 10;
-    // Alone, then with a guard behind it.
+    // Alone, then with a guard on the bench.
     let mut alone = battle(vec![ember.clone()], vec![first.clone()]);
     let mut guarded = battle(vec![ember], vec![first, guard]);
     assert_eq!(alone.view()["sides"][1][0]["statuses"], json!([]));
     assert_eq!(guarded.view()["sides"][1][0]["statuses"], json!([{"status": "steady"}]));
-    deal(&mut alone, &[(0, "tiger_rush")], &[]);
-    deal(&mut guarded, &[(0, "tiger_rush")], &[]);
-    let full = hits(&alone.round(&[0]).unwrap(), 1)[0].0;
-    let cut = hits(&guarded.round(&[0]).unwrap(), 1)[0].0;
-    // Tiger Rush 130 x1.1 x1.15 = 164, a quarter less while guarded.
-    assert_eq!((full, cut), (164, 123));
+    only(&mut alone, 1, 0, "puffball");
+    only(&mut guarded, 1, 0, "puffball");
+    let full = hits(&alone.round(&[0]).unwrap(), 1)[0];
+    let cut = hits(&guarded.round(&[0]).unwrap(), 1)[0];
+    // Tiger Rush 110 x1.2 (Ember own) x1.5 (Tempest beats Bright) x focus, a quarter less while guarded.
+    let expected = 110.0 * 1.2 * 1.5 * focus(Class::Ember);
+    assert_eq!((full, cut), (rounded(expected), rounded(expected * 0.75)));
     // The guard falls asleep: no more cut.
     guarded.units[1][1].hp = 1;
-    let mut t = Turn::default();
-    guarded.hurt(&mut t, 1, 1, 50, "burn");
-    assert!(t.ev.contains(&Event::Sleep { side: 1, slot: 1 }));
-    assert!(t.ev.contains(&Event::Status { side: 1, slot: 0, status: "steady", on: false }));
+    let mut ev = Vec::new();
+    guarded.hurt(&mut ev, 1, 1, 50, "burn");
+    assert!(ev.contains(&Event::Sleep { side: 1, slot: 1 }));
+    assert!(ev.contains(&Event::Status { side: 1, slot: 0, status: "steady", on: false }));
 }
 
 #[test]
-fn cards_do_what_they_say() {
-    let solar = fighter(Class::Solar, ["sunburst", "beam", "halo", "dazzle"], None);
-    let tidal = fighter(Class::Tidal, ["pounce", "bubble", "tuck_in", "ripple"], None);
-    let ember = fighter(Class::Ember, ["kindle", "nibble", "gust", "tiger_rush"], None);
+fn moves_do_what_they_say() {
+    let grove = |cards: [&str; 4]| tank(Class::Grove, cards);
+    // The foe does nothing but charge itself.
+    let foe = || grove(["glow_up", "bubble", "gust", "dazzle"]);
+    let play = |cards: [&str; 4], pick: u8| {
+        let mut b = battle(vec![grove(cards)], vec![foe()]);
+        only(&mut b, 1, 0, "glow_up");
+        (b.round(&[pick]).unwrap(), b)
+    };
+    // Pounce: +30% on a target at full health.
+    let pounce = |hp_off: i32| {
+        let mut b = battle(vec![grove(["pounce", "bubble", "gust", "dazzle"])], vec![foe()]);
+        only(&mut b, 1, 0, "glow_up");
+        b.units[1][0].hp -= hp_off;
+        hits(&b.round(&[0]).unwrap(), 1)[0]
+    };
+    let base_pounce = 65.0 * 1.2 * focus(Class::Grove);
+    assert_eq!((pounce(0), pounce(1)), (rounded(base_pounce * 1.3), rounded(base_pounce)));
+    // Leaf Blade: +30% on a target that is burned or slowed.
+    let leaf = |burn: u8, slow: u8| {
+        let mut b = battle(vec![grove(["leaf_blade", "bubble", "gust", "dazzle"])], vec![foe()]);
+        only(&mut b, 1, 0, "glow_up");
+        b.units[1][0].burn = burn;
+        b.units[1][0].slow = slow;
+        hits(&b.round(&[0]).unwrap(), 1)[0]
+    };
+    let base_leaf = 70.0 * 1.2 * focus(Class::Grove);
+    assert_eq!((leaf(0, 0), leaf(2, 0), leaf(0, 1)), (rounded(base_leaf), rounded(base_leaf * 1.3), rounded(base_leaf * 1.3)));
+    // Tiger Rush: +40% under half health.
+    let rush = |hp: i32| {
+        let mut b = battle(vec![tank(Class::Ember, ["tiger_rush", "bubble", "gust", "dazzle"])], vec![tank(Class::Ember, ["glow_up", "bubble", "gust", "dazzle"])]);
+        only(&mut b, 1, 0, "glow_up");
+        b.units[0][0].hp = hp;
+        hits(&b.round(&[0]).unwrap(), 1)[0]
+    };
+    let max = tank(Class::Ember, ["tiger_rush", "bubble", "gust", "dazzle"]).stats.health() * 10;
+    let base_rush = 110.0 * 1.2 * focus(Class::Ember);
+    assert_eq!((rush(max), rush(max / 2 - 1)), (rounded(base_rush), rounded(base_rush * 1.4)));
 
-    // Sunburst hits every enemy; Halo shields the whole team before anyone acts.
-    let mut b = battle(vec![solar.clone(), solar.clone()], vec![tidal.clone(), tidal.clone(), tidal.clone()]);
-    deal(&mut b, &[(0, "sunburst"), (1, "halo")], &[]);
-    b.energy[0] = 10;
-    let ev = b.round(&[0, 1]).unwrap();
-    assert_eq!(hits(&ev, 1).len(), 3);
-    assert!(matches!(ev[1], Event::Shield { side: 0, slot: 0, amount: 60, .. }));
-    assert!(matches!(ev[2], Event::Shield { side: 0, slot: 1, amount: 60, .. }));
+    // Heals: Photosynth 40% (55% in daylight), Bubble 20% of the health it has, Halo 25%.
+    let heal = |cards: [&str; 4], pick: u8, night: bool| {
+        let mut b = Battle::new(Setup { seed: 7, sides: [vec![grove(cards)], vec![foe()]], weather: None, night });
+        only(&mut b, 1, 0, "glow_up");
+        b.units[0][0].hp = 100;
+        let max = b.units[0][0].max_hp;
+        let ev = b.round(&[pick]).unwrap();
+        let amount = ev.iter().find_map(|e| match *e {
+            Event::Heal { side: 0, amount, .. } => Some(amount),
+            _ => None,
+        });
+        (amount, max)
+    };
+    let (amount, max) = heal(["photosynth", "bubble", "halo", "dazzle"], 0, false);
+    assert_eq!(amount, Some(max * 55 / 100));
+    assert_eq!(heal(["photosynth", "bubble", "halo", "dazzle"], 0, true).0, Some(max * 40 / 100));
+    assert!(heal(["photosynth", "bubble", "halo", "dazzle"], 1, false).0.unwrap() >= max * 20 / 100 - 1);
+    assert_eq!(heal(["photosynth", "bubble", "halo", "dazzle"], 2, false).0, Some(max * 25 / 100));
+    // Healing never goes past full.
+    let (ev, _) = play(["photosynth", "bubble", "halo", "dazzle"], 0);
+    assert!(!ev.iter().any(|e| matches!(e, Event::Heal { side: 0, .. })));
+}
 
-    // Kindle burns at the end of this round and the next.
-    let mut b = battle(vec![ember.clone()], vec![tidal.clone()]);
-    deal(&mut b, &[(0, "kindle")], &[]);
+#[test]
+fn buffs_and_debuffs_last_until_the_next_attack() {
+    let me = |cards: [&str; 4]| {
+        let mut f = tank(Class::Solar, cards);
+        f.stats.speed = 99;
+        f
+    };
+    let foe = |cards: [&str; 4]| tank(Class::Solar, cards);
+    let attack = |b: &mut Battle, pick: u8| hits(&b.round(&[pick]).unwrap(), 1);
+    let setup = |cards: [&str; 4]| {
+        let mut b = battle(vec![me(cards)], vec![foe(["photosynth", "bubble", "gust", "dazzle"])]);
+        only(&mut b, 1, 0, "photosynth");
+        b
+    };
+    let plain = rounded(70.0 * 1.2 * focus(Class::Solar));
+    // Beam cheers the NEXT attack, not its own: +25%, once.
+    let mut b = setup(["beam", "ripple", "gust", "glow_up"]);
     let ev = b.round(&[0]).unwrap();
-    assert!(ev.iter().any(|e| matches!(e, Event::Hurt { side: 1, damage: 20, why: "burn", .. })));
-    assert_eq!(b.view()["sides"][1][0]["statuses"], json!([{"status": "burn", "rounds": 1}]));
-    let ev = b.round(&[]).unwrap();
-    assert!(ev.contains(&Event::Status { side: 1, slot: 0, status: "burn", on: false }));
-
-    // Dazzle: the target's next attack misses, even a round later.
-    let mut b = battle(vec![solar.clone()], vec![ember.clone()]);
-    deal(&mut b, &[(0, "dazzle")], &[]);
-    b.round(&[0]).unwrap();
-    deal(&mut b, &[], &[(0, "nibble")]);
-    let ev = b.round(&[]).unwrap();
-    assert!(ev.contains(&Event::Miss { side: 0, slot: 0, why: "dazzle" }));
-
-    // Ripple splashes the one behind; Bubble shields the weakest ally.
-    let mut b = battle(vec![tidal.clone(), tidal.clone()], vec![ember.clone(), ember.clone()]);
-    b.units[0][1].hp = 50;
-    deal(&mut b, &[(0, "ripple"), (0, "bubble")], &[]);
-    let ev = b.round(&[0, 1]).unwrap();
-    assert!(ev.contains(&Event::Hurt { side: 1, slot: 1, damage: 20, hp: b.units[1][1].max_hp - 20, why: "splash" }));
-    assert!(ev.contains(&Event::Shield { side: 0, slot: 1, amount: 60, shield: 60 }));
-
-    // Glow Up: one more energy at the end of the round.
-    let mut b = battle(vec![solar.clone()], vec![tidal.clone()]);
-    let mut glow = solar.clone();
-    glow.cards[3] = by_key("glow_up").unwrap();
-    b.units[0][0] = Unit::new(glow);
-    deal(&mut b, &[(0, "glow_up")], &[]);
-    let ev = b.round(&[0]).unwrap();
-    assert!(ev.contains(&Event::Energy { gained: 1, energy: 4 }));
-    assert_eq!(b.view()["energy"], 6);
-
-    // Beam cheers the next card an ally plays: +20%.
-    let mut b = battle(vec![solar.clone(), ember.clone()], vec![tidal.clone()]);
-    b.units[0][0].f.stats.speed = 99;
-    deal(&mut b, &[(0, "beam"), (1, "nibble")], &[]);
-    let ev = b.round(&[0, 1]).unwrap();
-    // Nibble 80 x1.1 x0.85 (Wild beats Tempest) x1.2 = 90.
-    assert!(ev.iter().any(|e| matches!(e, Event::Hit { card: "nibble", damage: 90, .. })));
+    assert_eq!(hits(&ev, 1), [plain]);
+    assert!(ev.contains(&Event::Status { side: 0, slot: 0, status: "cheer", on: true }));
+    let ev = b.round(&[1]).unwrap();
+    let ripple = 75.0 * focus(Class::Solar);
+    assert_eq!(hits(&ev, 1), [rounded(ripple * 1.25 * 0.65)], "ripple is Wild, Solar is Bright");
     assert!(ev.contains(&Event::Status { side: 0, slot: 0, status: "cheer", on: false }));
+    assert_eq!(attack(&mut b, 1), [rounded(ripple * 0.65)]);
+    // Glow Up charges +60%.
+    let mut b = setup(["bubble", "glow_up", "gust", "ripple"]);
+    let ev = b.round(&[1]).unwrap();
+    assert!(ev.contains(&Event::Status { side: 0, slot: 0, status: "charge", on: true }));
+    assert_eq!(attack(&mut b, 3), [rounded(ripple * 0.65 * 1.6)]);
+    assert_eq!(attack(&mut b, 3), [rounded(ripple * 0.65)]);
+    // Stargaze: the next attack is a sure critical hit.
+    let mut b = setup(["beam", "stargaze", "gust", "ripple"]);
+    let ev = b.round(&[1]).unwrap();
+    assert!(ev.iter().any(|e| matches!(e, Event::Hit { crit: false, .. })));
+    assert!(ev.contains(&Event::Status { side: 0, slot: 0, status: "crit", on: true }));
+    let ev = b.round(&[0]).unwrap();
+    assert!(ev.iter().any(|e| matches!(e, Event::Hit { crit: true, .. })));
+    assert_eq!(hits(&ev, 1), [rounded(plain as f64 * 1.5)]);
+    let ev = b.round(&[0]).unwrap();
+    assert!(ev.iter().any(|e| matches!(e, Event::Hit { crit: false, .. })));
+    // Dazzle: the target's next attack misses, even turns later.
+    let mut b = battle(vec![me(["dazzle", "gust", "puffball", "bubble"])], vec![foe(["ripple", "bubble", "gust", "dazzle"])]);
+    only(&mut b, 1, 0, "ripple");
+    let ev = b.round(&[0]).unwrap();
+    assert!(ev.contains(&Event::Miss { side: 1, slot: 0, why: "dazzle" }), "it was dazzled before its move");
+    assert!(hits(&ev, 0).is_empty());
+    assert_eq!(b.view()["sides"][1][0]["statuses"], json!([]));
+    assert_eq!(hits(&b.round(&[2]).unwrap(), 0).len(), 1, "once");
+    // A move that does no damage doesn't use the dazzle up.
+    let mut b = battle(vec![me(["dazzle", "gust", "puffball", "bubble"])], vec![foe(["puffball", "ripple", "gust", "dazzle"])]);
+    b.units[1][0].flags |= DAZZLED;
+    only(&mut b, 1, 0, "puffball");
+    b.round(&[3]).unwrap();
+    assert!(b.units[1][0].has(DAZZLED));
+    // Gust weakens the next attack 30%, Puffball 50%; a Sharpshooter is never weakened.
+    let theirs = |eyes: Option<&'static str>| {
+        let mut f = tank(Class::Tidal, ["ripple", "bubble", "gust", "dazzle"]);
+        f.eyes = eyes;
+        f
+    };
+    let weakened = |pick: u8, eyes: Option<&'static str>| {
+        let mut b = battle(vec![me(["gust", "puffball", "bubble", "dazzle"])], vec![theirs(eyes)]);
+        only(&mut b, 1, 0, "ripple");
+        let ev = b.round(&[pick]).unwrap();
+        (hits(&ev, 0)[0], ev)
+    };
+    let normal = {
+        let mut b = battle(vec![me(["gust", "puffball", "bubble", "dazzle"])], vec![theirs(None)]);
+        only(&mut b, 1, 0, "ripple");
+        b.units[0][0].uses = [0, 0, 1, 0];
+        hits(&b.round(&[2]).unwrap(), 0)[0]
+    };
+    let (gust, ev) = weakened(0, None);
+    assert!((gust - rounded(f64::from(normal) * 0.7)).abs() <= 1, "{gust} {normal}");
+    assert!(ev.contains(&Event::Status { side: 1, slot: 0, status: "weak", on: true }));
+    assert!(ev.contains(&Event::Status { side: 1, slot: 0, status: "weak", on: false }));
+    let (lull, _) = weakened(1, None);
+    assert!((lull - rounded(f64::from(normal) * 0.5)).abs() <= 1, "{lull} {normal}");
+    assert_eq!(weakened(1, Some("cyclops")).0, normal);
+}
+
+#[test]
+fn belly_bounce_sends_back_half() {
+    let mut a = tank(Class::Tidal, ["belly_bounce", "bubble", "gust", "dazzle"]);
+    a.stats.speed = 99;
+    let c = tank(Class::Tidal, ["ripple", "bubble", "gust", "dazzle"]);
+    let mut b = battle(vec![a], vec![c]);
+    only(&mut b, 1, 0, "ripple");
+    let ev = b.round(&[0]).unwrap();
+    assert!(ev.contains(&Event::Status { side: 0, slot: 0, status: "reflect", on: true }));
+    let taken = hits(&ev, 0)[0];
+    let sent = ev.iter().find_map(|e| match *e {
+        Event::Hurt { side: 1, slot: 0, damage, why: "reflect", .. } => Some(damage),
+        _ => None,
+    });
+    assert_eq!(sent, Some(taken / 2));
+    assert!(ev.contains(&Event::Status { side: 0, slot: 0, status: "reflect", on: false }));
+}
+
+#[test]
+fn the_computer_plays_sensibly() {
+    // Under 40% health with a heal, it heals.
+    let cards = ["photosynth", "ripple", "nibble", "static_ping"];
+    let mut b = battle(vec![tank(Class::Grove, ["ripple", "bubble", "gust", "dazzle"])], vec![fighter(Class::Grove, cards, None)]);
+    b.units[1][0].hp = b.units[1][0].max_hp / 4;
+    for seed in 0..30 {
+        assert_eq!(b.choose(1, &mut Rng(seed)), 0, "seed {seed}");
+    }
+    // At full health it attacks, with the move that has the class edge.
+    let foe = |class| tank(class, ["ripple", "bubble", "gust", "dazzle"]);
+    let theirs = || fighter(Class::Tidal, ["ripple", "nibble", "bubble", "bubble"], None);
+    let b = battle(vec![foe(Class::Ember)], vec![theirs()]);
+    assert!((0..30).all(|s| b.choose(1, &mut Rng(s)) == 0), "Wild's Ripple beats Tempest");
+    let b = battle(vec![foe(Class::Solar)], vec![theirs()]);
+    assert!((0..30).all(|s| b.choose(1, &mut Rng(s)) == 1), "Tempest's Nibble beats Bright");
+    // It never picks a move that is out of uses, and plays Scuffle with none left.
+    let mut b = battle(vec![foe(Class::Ember)], vec![theirs()]);
+    b.units[1][0].uses = [0, 0, 3, 0];
+    assert!((0..30).all(|s| b.choose(1, &mut Rng(s)) == 2));
+    b.units[1][0].uses = [0; 4];
+    assert!((0..30).all(|s| b.choose(1, &mut Rng(s)) == 0));
+    // Badly out-matched, with a better one on the bench, it sometimes swaps; never otherwise.
+    let weak_lead = fighter(Class::Storm, ["gust", "puffball", "static_ping", "puffball"], None);
+    let bright = fighter(Class::Solar, ["sunburst", "beam", "halo", "dazzle"], None);
+    let b = battle(vec![tank(Class::Grove, ["pounce", "bubble", "gust", "dazzle"])], vec![weak_lead.clone(), bright]);
+    let picks: Vec<u8> = (0..100).map(|s| b.choose(1, &mut Rng(s))).collect();
+    let swaps = picks.iter().filter(|&&p| p >= 4).count();
+    assert!((10..70).contains(&swaps), "{swaps} swaps");
+    assert!(picks.iter().all(|&p| p < 4 || p == 5), "to the one on the bench");
+    let alone = battle(vec![tank(Class::Grove, ["pounce", "bubble", "gust", "dazzle"])], vec![weak_lead]);
+    assert!((0..100).all(|s| alone.choose(1, &mut Rng(s)) < 4), "nobody to swap to");
+    // Whatever it picks is accepted, over whole battles of Oriens against Strays.
+    for run in 0..30 {
+        let (setup, bot) = trial(&strays::stage(1 + (run % 3) as u8, 10).unwrap().strays, run);
+        let mut b = Battle::new(setup);
+        let (steps, _) = play_out(&mut b, bot);
+        assert!(!steps.is_empty());
+    }
 }
 
 #[test]
@@ -640,21 +1209,54 @@ fn view_shows_no_secrets() {
     let setup = Setup {
         seed,
         sides: [vec![orien(11), orien(12)], strays::stage(2, 10).unwrap().strays],
-        weather: None,
-        night: false,
+        weather: Some(Class::Grove),
+        night: true,
     };
     let mut b = Battle::new(setup);
+    let v = b.view();
+    let mut keys: Vec<&String> = v.as_object().unwrap().keys().collect();
+    keys.sort();
+    assert_eq!(keys, ["active", "dawn", "moves", "must_swap", "night", "outcome", "round", "sides", "turn", "weather"]);
+    assert_eq!((&v["round"], &v["turn"], &v["dawn"], &v["night"], &v["weather"]), (&json!(1), &json!(1), &json!(12), &json!(true), &json!("grove")));
+    assert_eq!(v["moves"].as_array().unwrap().len(), 4);
+    assert_eq!(v["sides"][0][0]["uses"].as_array().unwrap().len(), 4);
+    assert_eq!(v["sides"][1][0]["uses"], json!([]));
+    assert_eq!(v["moves"][0]["max"], v["sides"][0][0]["uses"][0].clone());
     let mut rng = Rng(3);
     while b.outcome().is_none() {
         let view = b.view().to_string();
         assert!(!view.contains(&seed.to_string()) && !view.contains(&(seed as i64).to_string()));
-        let hand: Vec<u64> = b.view()["hand"].as_array().unwrap().iter().map(|c| c["uid"].as_u64().unwrap()).collect();
-        assert!(hand.iter().all(|&uid| b.piles[0].hand.iter().any(|h| u64::from(h.uid) == uid)));
-        assert_eq!(b.view()["enemy_hand"], b.piles[1].hand.len());
-        let picks = b.choose(0, &mut rng, 10);
+        let picks = vec![b.choose(0, &mut rng)];
         let log = serde_json::to_string(&b.round(&picks).unwrap()).unwrap();
         assert!(!log.contains(&seed.to_string()));
     }
+    let v = b.view();
+    assert!(v["outcome"] == "won" || v["outcome"] == "lost");
+    assert!(v["moves"].as_array().unwrap().iter().all(|m| m["usable"] == false));
+}
+
+#[test]
+fn events_serialize_as_the_contract_says() {
+    let ev = [
+        Event::Turn { n: 2 },
+        Event::Swap { side: 0, slot: 1, from: 0 },
+        Event::Move { side: 1, slot: 0, card: "ram", uses: -1 },
+        Event::Hit { side: 0, slot: 0, from_side: 1, from_slot: 0, card: "ram", damage: 5, hp: 4, crit: false, edge: -1 },
+        Event::Miss { side: 1, slot: 0, why: "dodge" },
+        Event::Status { side: 0, slot: 0, status: "slow", on: true },
+        Event::Hurt { side: 0, slot: 0, damage: 3, hp: 1, why: "burn" },
+        Event::Heal { side: 0, slot: 0, amount: 3, hp: 4 },
+        Event::Stand { side: 0, slot: 0, why: "second_wind" },
+        Event::Sleep { side: 0, slot: 0 },
+        Event::Boss { side: 1, slot: 0, what: "split", hp: 9 },
+        Event::Fail { side: 0, slot: 0, why: "again" },
+        Event::Dawn { damage: 30 },
+        Event::End { outcome: Outcome::Won },
+    ];
+    let tags: Vec<String> = ev.iter().map(|e| json!(e)["t"].as_str().unwrap().to_string()).collect();
+    assert_eq!(tags, ["turn", "swap", "move", "hit", "miss", "status", "hurt", "heal", "stand", "sleep", "boss", "fail", "dawn", "end"]);
+    assert_eq!(json!(ev[3]), json!({"t": "hit", "side": 0, "slot": 0, "from_side": 1, "from_slot": 0, "card": "ram", "damage": 5, "hp": 4, "crit": false, "edge": -1}));
+    assert_eq!(json!(ev[13]), json!({"t": "end", "outcome": "won"}));
 }
 
 #[test]
@@ -665,14 +1267,12 @@ fn fighter_json_shape() {
     keys.sort();
     assert_eq!(
         keys,
-        [
-            "asleep", "boss", "cards", "class", "eyes", "hp", "look", "max_hp", "name", "shield", "slot", "stats",
-            "statuses"
-        ]
+        ["active", "asleep", "boss", "cards", "class", "eyes", "hp", "look", "max_hp", "name", "slot", "stats", "statuses", "uses"]
     );
     assert_eq!(v["slot"], 2);
     assert_eq!(v["hp"], f.stats.health());
     assert_eq!(v["max_hp"], f.stats.health());
+    assert_eq!(v["uses"], json!(f.cards.map(|c| c.uses)));
     assert_eq!(
         v["stats"],
         json!({"vigor": f.stats.vigor, "speed": f.stats.speed, "spirit": f.stats.spirit, "focus": f.stats.focus})
@@ -701,7 +1301,7 @@ fn stages_are_complete() {
                 assert_eq!(f.look["class"], f.class.key());
                 assert_eq!(f.boss.is_some(), n == STAGES && slot == 1, "{chapter}-{n} boss in the middle");
                 seeds.push(f.look["seed"].as_u64().unwrap());
-                // One card per part, of its class or its partner's, mostly its own.
+                // One move per part, of its class or its partner's, mostly its own.
                 for (card, part) in f.cards.iter().zip(["ears", "mouth", "tail", "mark"]) {
                     assert_eq!(card.part, part, "{}", f.name);
                     assert_eq!(card.class.edge(f.class), 0, "{} {}", f.name, card.key);
@@ -733,8 +1333,53 @@ fn stages_are_complete() {
             && strays::stage(1, 0).is_none()
             && strays::stage(1, 11).is_none()
     );
-    assert_eq!(CARDS.len(), 23);
 }
+
+#[test]
+fn the_moves_table_is_the_contract() {
+    assert_eq!(CARDS.len(), 24);
+    // key, class, power, uses, priority
+    let table = [
+        ("slipstream", Class::Storm, 45, 10, 1),
+        ("pounce", Class::Grove, 65, 8, 0),
+        ("hop_away", Class::Grove, 0, 4, 3),
+        ("static_ping", Class::Storm, 55, 10, 0),
+        ("ram", Class::Ember, 105, 4, 0),
+        ("photosynth", Class::Grove, 0, 4, 0),
+        ("kindle", Class::Ember, 70, 8, 0),
+        ("sunburst", Class::Solar, 85, 6, 0),
+        ("beam", Class::Solar, 70, 8, 0),
+        ("stargaze", Class::Astral, 50, 8, 0),
+        ("bubble", Class::Tidal, 40, 8, 0),
+        ("nibble", Class::Ember, 70, 8, 0),
+        ("tuck_in", Class::Tidal, 0, 5, 1),
+        ("gust", Class::Storm, 50, 10, 0),
+        ("comet_trail", Class::Astral, 125, 4, -1),
+        ("puffball", Class::Storm, 0, 6, 0),
+        ("leaf_blade", Class::Grove, 70, 8, 0),
+        ("halo", Class::Astral, 0, 4, 0),
+        ("glow_up", Class::Solar, 0, 5, 0),
+        ("ripple", Class::Tidal, 75, 10, 0),
+        ("belly_bounce", Class::Tidal, 40, 6, 0),
+        ("tiger_rush", Class::Ember, 110, 4, 0),
+        ("dazzle", Class::Solar, 40, 6, 0),
+    ];
+    for (key, class, power, uses, priority) in table {
+        let c = by_key(key).unwrap();
+        assert_eq!((c.class, c.power, c.uses, c.priority), (class, power, uses, priority), "{key}");
+    }
+    let scuffle = by_key("scuffle").unwrap();
+    assert_eq!((scuffle.power, scuffle.uses, scuffle.part), (40, 0, "none"));
+    let json = crate::battle::cards::cards_json();
+    assert_eq!(json.as_array().unwrap().len(), 24);
+    assert_eq!(json[0], serde_json::json!({
+        "key": "slipstream", "part": "ears", "variant": "none", "class": "storm", "name": "Slipstream",
+        "power": 45, "uses": 10, "priority": 1, "effect": "Goes first.",
+    }));
+    assert_eq!(json[23]["class"], serde_json::Value::Null);
+}
+
+// ---- Balance tools ----
 
 /// Pairs "a,b;c,d;..." from an environment variable, for trying other
 /// numbers in `balance` without building again.
@@ -771,18 +1416,18 @@ fn trial(strays: &[Fighter], run: u64) -> (Setup, u64) {
 }
 
 /// `runs` battles of random teams of three Oriens, played greedily, against
-/// `strays`: wins, rounds played and battles that saw Dawn.
+/// `strays`: wins, turns played and battles that saw Dawn.
 fn simulate(strays: &[Fighter], runs: u64) -> (u64, u64, u64) {
-    let (mut wins, mut rounds, mut dawn) = (0, 0, 0);
+    let (mut wins, mut turns, mut dawn) = (0, 0, 0);
     for run in 0..runs {
         let (setup, bot) = trial(strays, run);
         let mut b = Battle::new(setup);
         play_out(&mut b, bot);
         wins += u64::from(b.outcome() == Some(Outcome::Won));
-        rounds += u64::from(b.round_number() - 1);
-        dawn += u64::from(b.round_number() > DAWN);
+        turns += u64::from(b.turn - 1);
+        dawn += u64::from(b.turn > DAWN);
     }
-    (wins, rounds, dawn)
+    (wins, turns, dawn)
 }
 
 /// A stage's Strays at other strengths: guards (h, d), a boss as many
@@ -801,7 +1446,7 @@ fn at_strength(mut strays: Vec<Fighter>, (h, d): (i32, i32), lift: Option<(i32, 
 }
 
 /// The balance check: a team of three random Oriens, played greedily,
-/// against every stage. Prints win rates, rounds and how often Dawn came.
+/// against every stage. Prints win rates, turns and how often Dawn came.
 /// BATTLE_RUNS (default 400), and to try other Stray strengths,
 /// BATTLE_STRENGTH="h,d;h,d;..." (30 stages) and BATTLE_BOSS="h,d".
 #[test]
@@ -810,16 +1455,16 @@ fn balance() {
     let runs: u64 = std::env::var("BATTLE_RUNS").ok().and_then(|n| n.parse().ok()).unwrap_or(400);
     let strength = pairs("BATTLE_STRENGTH");
     let lift = pairs("BATTLE_BOSS").map(|p| p[0]);
-    println!("stage  win%  rounds  dawn%");
+    println!("stage  win%  turns  dawn%");
     for chapter in 1..=CHAPTERS {
         for n in 1..=STAGES {
             let mut strays = strays::stage(chapter, n).unwrap().strays;
             if let Some(table) = &strength {
                 strays = at_strength(strays, table[usize::from((chapter - 1) * 10 + n - 1)], lift);
             }
-            let (wins, rounds, dawn) = simulate(&strays, runs);
+            let (wins, turns, dawn) = simulate(&strays, runs);
             let pct = |x: u64| x as f64 * 100.0 / runs as f64;
-            println!("{chapter}-{n:<3}  {:>4.0}  {:>6.1}  {:>5.0}", pct(wins), rounds as f64 / runs as f64, pct(dawn));
+            println!("{chapter}-{n:<3}  {:>4.0}  {:>5.1}  {:>5.0}", pct(wins), turns as f64 / runs as f64, pct(dawn));
         }
     }
 }
@@ -845,19 +1490,20 @@ fn tune() {
             let win = |h: i32| {
                 simulate(&at_strength(strays.clone(), (h, damage[i]), lift), runs).0 as f64 * 100.0 / runs as f64
             };
-            let (mut lo, mut hi) = (10, 150);
+            let (mut lo, mut hi) = (10, 400);
             while hi - lo > 1 {
                 let mid = (lo + hi) / 2;
+                // More health for the Strays, fewer wins.
                 if win(mid) >= f64::from(target[i]) { lo = mid } else { hi = mid }
             }
-            let (wins, rounds, dawn) = simulate(&at_strength(strays.clone(), (lo, damage[i]), lift), runs);
+            let (wins, turns, dawn) = simulate(&at_strength(strays.clone(), (lo, damage[i]), lift), runs);
             let pct = |x: u64| x as f64 * 100.0 / runs as f64;
             println!(
-                "{chapter}-{n:<3} h {lo:>3} d {:>3}  win {:>4.0} (want {:>3})  rounds {:>4.1}  dawn {:>3.0}",
+                "{chapter}-{n:<3} h {lo:>3} d {:>3}  win {:>4.0} (want {:>3})  turns {:>4.1}  dawn {:>3.0}",
                 damage[i],
                 pct(wins),
                 target[i],
-                rounds as f64 / runs as f64,
+                turns as f64 / runs as f64,
                 pct(dawn)
             );
             table.push(format!("({lo}, {})", damage[i]));
@@ -869,7 +1515,7 @@ fn tune() {
 /// Picks a lineup for every regular stage: for the strengths in
 /// BATTLE_HEALTH and BATTLE_DAMAGE ("x;x;...", 30 each), the unused lineup
 /// whose win rate is nearest BATTLE_TARGET, among BATTLE_TRIES random ones
-/// (default 300), avoiding long battles and leaning on every kind evenly.
+/// (default 300), avoiding long battles (over about 9 turns, or Dawn often) and leaning on every kind evenly.
 #[test]
 #[ignore]
 fn pick_lineups() {
@@ -887,7 +1533,7 @@ fn pick_lineups() {
         for n in 1..STAGES {
             let i = usize::from((chapter - 1) * 10 + n - 1);
             let size = if chapter == 1 && n <= 2 { 2 } else { 3 };
-            // Score, lineup, and its wins, rounds and Dawns.
+            // Score, lineup, and its wins, turns and Dawns.
             let mut best: Option<(f64, Vec<&str>, [u64; 3])> = None;
             for _ in 0..tries {
                 let mut pick: Vec<&str> = Vec::new();
@@ -904,27 +1550,27 @@ fn pick_lineups() {
                     continue;
                 }
                 let strays: Vec<Fighter> = pick.iter().map(|k| strays::named(k, health[i], damage[i])).collect();
-                let (wins, rounds, dawn) = simulate(&strays, runs);
+                let (wins, turns, dawn) = simulate(&strays, runs);
                 let win = wins as f64 * 100.0 / runs as f64;
-                let length = rounds as f64 / runs as f64;
+                let length = turns as f64 / runs as f64;
                 let late = dawn as f64 * 100.0 / runs as f64;
                 let overuse: i32 = pick.iter().map(|k| count.get(k).copied().unwrap_or(0)).sum();
                 let score = (win - f64::from(target[i])).abs()
-                    + (length - 6.5).max(0.0) * 4.0
-                    + (late - 10.0).max(0.0) * 0.3
+                    + (length - 9.5).max(0.0) * 4.0
+                    + (late - 25.0).max(0.0) * 0.3
                     + f64::from(overuse) * 0.7;
                 if best.as_ref().is_none_or(|b| score < b.0) {
-                    best = Some((score, pick, [wins, rounds, dawn]));
+                    best = Some((score, pick, [wins, turns, dawn]));
                 }
             }
-            let (_, pick, [wins, rounds, dawn]) = best.unwrap();
+            let (_, pick, [wins, turns, dawn]) = best.unwrap();
             let pct = |x: u64| x as f64 * 100.0 / runs as f64;
             println!(
-                "{chapter}-{n:<2} {:?}  win {:>3.0} (want {})  rounds {:.1}  dawn {:.0}",
+                "{chapter}-{n:<2} {:?}  win {:>3.0} (want {})  turns {:.1}  dawn {:.0}",
                 pick,
                 pct(wins),
                 target[i],
-                rounds as f64 / runs as f64,
+                turns as f64 / runs as f64,
                 pct(dawn)
             );
             for k in &pick {
@@ -938,7 +1584,7 @@ fn pick_lineups() {
     println!("{count:?}");
 }
 
-/// Prints one battle of the balance runs, round by round:
+/// Prints one battle of the balance runs, turn by turn:
 /// BATTLE_STAGE="2-10" (default 1-1), BATTLE_RUN (default 0).
 #[test]
 #[ignore]
@@ -954,10 +1600,10 @@ fn show_a_battle() {
     let mut b = Battle::new(setup);
     let mut rng = Rng(bot);
     while b.outcome().is_none() {
-        let picks = b.choose(0, &mut rng, 10);
-        let hand: Vec<_> = b.piles[0].hand.iter().map(|h| (h.uid, h.card.key)).collect();
-        println!("--- energy {} hand {hand:?} picks {picks:?}", b.energy[0]);
-        for e in b.round(&picks).unwrap() {
+        let pick = b.choose(0, &mut rng);
+        let v = b.view();
+        println!("--- turn {} active {} pick {pick} uses {}", v["turn"], v["active"], v["sides"][0][b.active[0]]["uses"]);
+        for e in b.round(&[pick]).unwrap() {
             println!("{}", serde_json::to_string(&e).unwrap());
         }
     }
