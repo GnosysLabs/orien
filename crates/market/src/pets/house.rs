@@ -4,8 +4,8 @@
 //! its owner, so the chat, notes and group chat code read it unchanged.
 //! The others live at home in `pet_home`, up to `HOUSE` Oriens in all.
 //! Swapping moves an Orien's own columns between the two rows with
-//! UPDATEs: never DELETE a `pets` row to swap, as the house plot
-//! (orien_homes) goes with it.
+//! UPDATEs: never DELETE a `pets` row to swap, as the house plots
+//! (orien_homes, one per house) go with it.
 //!
 //! An Orien's chat and what it remembers move with it: while it's at home
 //! its `pet_messages` and `pet_facts` rows are kept under its own account id
@@ -344,20 +344,6 @@ impl Store {
             .collect())
     }
 
-    /// The other Oriens living in `owner`'s house, for the Orienverse.
-    /// Suspended accounts' Oriens stay inside.
-    pub(super) fn housemates(&self, owner: i64) -> Result<Vec<Value>> {
-        Ok(self
-            .homes(owner)?
-            .into_iter()
-            .filter(|h| !self.is_suspended(h.account).unwrap_or(true))
-            .map(|h| {
-                let evo = self.pet_evo(h.account).unwrap_or(0);
-                json!({ "name": h.name, "seed": h.seed, "stage": stage(h.fed_days).0, "evo": evo, "outfit": self.outfit(h.account).unwrap_or(Value::Null) })
-            })
-            .collect())
-    }
-
     /// An Orien at home whose own account is `account`: (owner, seed, fed days).
     pub(super) fn pet_home_of_account(&self, account: i64) -> Result<Option<(i64, i64, i64)>> {
         Ok(self
@@ -482,7 +468,8 @@ mod tests {
         assert_eq!(store.outfit(maya).unwrap(), Value::Null, "the egg starts bare");
         let home = store.pet_home_view(maya, t + 1_000).unwrap();
         assert_eq!(home[0]["outfit"], json!({ "hat": "hat-crown", "back": "back-cape" }));
-        assert_eq!(store.housemates(maya).unwrap()[0]["outfit"], json!({ "hat": "hat-crown", "back": "back-cape" }));
+        let houses = world::houses::houses(&store, maya).unwrap();
+        assert_eq!(houses[0][1].face(&store, maya).unwrap()["outfit"], json!({ "hat": "hat-crown", "back": "back-cape" }));
         assert_eq!(store.pet_face(first).unwrap().unwrap()["outfit"], json!({ "hat": "hat-crown", "back": "back-cape" }));
         assert_eq!(store.look(first).unwrap(), Value::Null, "never on its own look");
 

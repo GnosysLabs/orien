@@ -2,12 +2,19 @@ import type { Face } from '../../services/community.ts';
 import type { PetFace } from '../../services/pets.ts';
 
 export type Resident = Pick<PetFace, 'seed' | 'stage' | 'evo' | 'outfit'> & {
+  /** The house's plot, or for a housemate out walking its own key (`mateKey`). */
   plot: number;
+  /** Which of its owner's houses this is, from 0. */
+  house?: number;
+  /** A housemate out walking: the plot of the house it lives in. */
+  home?: number;
+  /** A housemate out walking: its place in its house's `housemates`. */
+  mate?: number;
   name: string | null;
   decor?: 'garden' | 'music' | 'library' | 'stars' | 'kitchen' | 'studio';
   friends?: { plot: number; kind: 'best' | 'friends' | 'rivals' }[];
   owner?: Pick<Face, 'name' | 'picture' | 'look'>;
-  /** The other Oriens living in this house (at most 2). */
+  /** The other Oriens living in this house (at most 2). They walk too. */
   housemates?: Housemate[];
 };
 export type Housemate = Pick<PetFace, 'seed' | 'stage' | 'evo'> & { name: string | null; outfit?: PetFace['outfit'] };
@@ -33,6 +40,8 @@ export type Chronicle = {
 };
 export type World = {
   village?: Chronicle;
+  /** The viewer's own houses, house 0 first (any district). */
+  houses?: number[];
   layout: 1;
   timeline?: Period[];
   time: number;
@@ -304,7 +313,41 @@ export type Activity =
   | 'visit'
   | 'chase';
 export type Plan = { plot: number; kind: Activity; peer?: number | null; bond?: number };
-export type Period = { turn: number; weather: Weather; season: Season; event: Occasion | null; plans: Plan[] };
+/** A housemate's outing: `mate` is its place in the house's `housemates`. */
+export type MatePlan = { plot: number; mate: number; kind: Activity };
+export type Period = {
+  turn: number;
+  weather: Weather;
+  season: Season;
+  event: Occasion | null;
+  plans: Plan[];
+  mates?: MatePlan[];
+};
+
+// Every Orien in a house goes out, not only the first. A housemate walks
+// under a key of its own, past any plot number, and lives at its house.
+export const mateKey = (plot: number, mate: number) => plot + (mate + 1) * 10_000_000;
+export const homeOf = (resident: Pick<Resident, 'plot' | 'home'>) => resident.home ?? resident.plot;
+/** The houses' first Oriens, then each house's housemates as walkers. */
+export function walkers(residents: Resident[]): Resident[] {
+  const mates = residents.flatMap((r) =>
+    (r.housemates ?? []).slice(0, 2).map(
+      (m, mate): Resident => ({
+        plot: mateKey(r.plot, mate),
+        home: r.plot,
+        mate,
+        house: r.house,
+        name: m.name,
+        seed: m.seed,
+        stage: m.stage,
+        evo: m.evo,
+        outfit: m.outfit,
+        owner: r.owner,
+      }),
+    ),
+  );
+  return mates.length ? [...residents, ...mates] : residents;
+}
 
 // Used by the offline preview, and while reconnecting after missing both
 // scheduled turns. Never infer another owner's relationships on the client.
@@ -350,7 +393,7 @@ export function daylight(seconds: number) {
 
 export function journeys(map: Layout, residents: Resident[]) {
   const people: Walker[] = residents.map((resident) => {
-    const home = map.homes[(resident.plot - 1) % size]!;
+    const home = map.homes[(homeOf(resident) - 1) % size]!;
     return {
       resident,
       home,
@@ -365,7 +408,13 @@ export function journeys(map: Layout, residents: Resident[]) {
     };
   });
   const byPlot = new Map(people.map((p) => [p.resident.plot, p]));
-  const paths = people.map((p) => routes(p.home));
+  // Housemates share their house's routes.
+  const routed = new Map<Place, Trip[]>();
+  const paths = people.map((p) => {
+    let found = routed.get(p.home);
+    if (!found) routed.set(p.home, (found = routes(p.home)));
+    return found;
+  });
   const stage = map.green;
   const docks = map.nodes.filter((n) => n.tag === 'fish');
   function destination(plan: Plan, p: Walker, i: number, turn: number) {
@@ -383,11 +432,20 @@ export function journeys(map: Layout, residents: Resident[]) {
     const r = dice(host.resident.seed ^ Math.imul(turn, 547)).r;
     return options[r(min(2, options.length))]?.end ?? stage;
   }
-  function prepare(period: Pick<Period, 'turn' | 'plans'>) {
+  function prepare(period: Pick<Period, 'turn' | 'plans' | 'mates'>) {
     const plans = new Map(period.plans.map((p) => [p.plot, p]));
+    for (const { plot, mate, kind } of period.mates ?? []) {
+      const key = mateKey(plot, mate);
+      if (byPlot.has(key)) plans.set(key, { plot: key, kind });
+    }
     const seats = new Map<number, number>();
     const outings = people.map((p, i) => {
-      const plan = plans.get(p.resident.plot) ?? { plot: p.resident.plot, kind: 'market' as const };
+      const plan =
+        plans.get(p.resident.plot) ??
+        // A Market from before housemates went out: they choose on their own.
+        (p.resident.home !== undefined
+          ? localPeriod(period.turn, [p.resident]).plans[0]!
+          : { plot: p.resident.plot, kind: 'market' as const });
       // A three-way picnic links each neighbor to the next. Anchor all
       // three routes at one blanket, independent of viewer or arrival time.
       const next = plan.peer && plans.get(plan.peer);

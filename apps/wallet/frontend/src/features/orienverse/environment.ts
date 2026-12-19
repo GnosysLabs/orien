@@ -68,7 +68,8 @@ export function environment(pen: ReturnType<typeof paint>, map: Layout, inside: 
     const { season, event } = period;
     for (const p of people) {
       const { x, y } = p.home;
-      if (inside(x, y)) {
+      // One garden per house: housemates out walking share it.
+      if (inside(x, y) && p.resident.home === undefined) {
         const home = village?.homes[p.resident.plot];
         const care = (home?.collection.garden ?? 0) + (home?.collection.flowers ?? 0);
         // Each garden grows on its own cycle, even with the map closed.

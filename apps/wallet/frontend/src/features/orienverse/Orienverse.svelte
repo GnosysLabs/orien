@@ -39,7 +39,7 @@
   import Rain from '../looks/Rain.svelte';
   import { bubbleOf, effectOf } from '../looks/looks.ts';
   import Orien from '../pets/Orien.svelte';
-  import { districtOf, readWorld, type Period, type World } from './world.ts';
+  import { districtOf, homeOf, readWorld, type Period, type Resident, type World } from './world.ts';
   import { activities, scene, type Selection } from './scene.ts';
 
   let { read, picture, viewer, legacy, act: phoneAct, chat, community, menu, banner, signIn, adopt, exit }: {
@@ -118,6 +118,8 @@
   const seasons = { spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter' } as const;
   let world = $state.raw<World>();
   let selected = $state.raw<Selection | null>(null);
+  // Any Orien living in one of the viewer's houses, the first one or not.
+  const yours = (pet: Resident) => homeOf(pet) === world?.mine || !!world?.houses?.includes(homeOf(pet));
   let busy = $state(false);
   let error = $state<'login' | 'unavailable'>();
   let paused = $state(matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -315,7 +317,7 @@
                   <House size={15}/>{selected.inside ? t('Peek inside') : t('See home')}
                 </button>
               {/if}
-              {#if act && pet.plot === world.mine && !touch}
+              {#if act && yours(pet) && !touch}
                 <button class="jump" onclick={() => housing = true}><House size={15}/>Your Houses</button>
               {/if}
               <button class="icon" aria-label={t('Close')} onclick={() => current?.select(null)}><Close size={16}/></button>
