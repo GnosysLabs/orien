@@ -1,0 +1,354 @@
+//! Solana as the buy orders read it and write to it: the paid service first
+//! (Helius, when its key is given), and the free public services only when
+//! that one fails: out of credits or busy (429), failing (5xx), not
+//! answering in time, or giving an answer that makes no sense.
+//!
+//! The free services lag, and one may be at an older block than another,
+//! so their answers are trusted less:
+//!
+//! - Solana's time, a recent blockhash, sending a transaction and whether
+//!   one landed: one free service's answer will do. Their time only while
+//!   it is no more than 5 minutes behind this server's clock, so a deadline
+//!   never seems further off than it is.
+//! - An account found: only when every free service answers and they all
+//!   hold exactly the same account.
+//! - An account missing: never on one service's word. Only when every free
+//!   service (at least two) says so, and they still all say so at least
+//!   `MISSING_CONFIRM` later by this server's own clock. Until then the read
+//!   is an error ([`NotSeenYet`]), so nothing is closed, finished or
+//!   released that round. A free service behind the others can say an order
+//!   that exists isn't there; closing an order on that would stop this
+//!   server settling it while a seller's ORN are locked for it. The book
+//!   orders' own rule (two "no account" reads 30 s apart in Solana's time)
+//!   still comes on top of this.
+//!
+//! What the paid service says is taken as before.
+
+use anyhow::{Result, anyhow, bail};
+use orien_swap::solana::{self, Account, Pubkey, Solana, TransactionStatus};
+use std::collections::HashMap;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+/// The free public Solana services the buy orders fall back on.
+pub const PUBLIC: [&str; 2] = ["https://api.mainnet-beta.solana.com", "https://solana-rpc.publicnode.com"];
+
+/// How long the paid service is passed over once it fails: asked again
+/// after this, so one that is down or slow to time out doesn't hold up
+/// every read meanwhile.
+const PRIMARY_REST: Duration = Duration::from_secs(30);
+/// A "missing" from the free services counts only once they all still say
+/// so this long after they first did.
+pub const MISSING_CONFIRM: Duration = Duration::from_secs(30);
+/// A "missing" this long after the last one starts the count again: what
+/// happened in between is not known.
+const MISSING_GAP: Duration = Duration::from_secs(300);
+/// The free services' time is used only while it is at most this far
+/// behind this server's own clock. A deadline must never be thought
+/// further off than it is: ORN are claimed for a buyer only with time left
+/// to pay the seller on Solana.
+const SPARE_TIME_BEHIND: i64 = 300;
+
+/// The free services don't (all) show an account, and that isn't confirmed:
+/// the read is put off, never taken as the account being gone.
+#[derive(Debug)]
+pub struct NotSeenYet;
+
+impl std::fmt::Display for NotSeenYet {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("That order isn't showing on Solana yet. Try again in a moment.")
+    }
+}
+
+impl std::error::Error for NotSeenYet {}
+
+/// Whether `error` is a [`NotSeenYet`].
+pub fn not_seen_yet(error: &anyhow::Error) -> bool {
+    error.chain().any(|cause| cause.is::<NotSeenYet>())
+}
+
+pub struct OrderSolana {
+    primary: Solana,
+    /// The primary services as they may be logged: any key hidden.
+    shown: String,
+    /// Each free service by itself, so their answers can be compared here.
+    spare: Vec<Solana>,
+    confirm: Duration,
+    state: Mutex<State>,
+}
+
+#[derive(Default)]
+struct State {
+    /// Reading through the free services: logged once each way.
+    on_spare: bool,
+    primary_rests_until: Option<Instant>,
+    /// Accounts the free services all said were missing: first and last time.
+    missing: HashMap<Pubkey, (Instant, Instant)>,
+}
+
+impl OrderSolana {
+    /// Solana through `primary`, falling back on `fallback` (those of them
+    /// that aren't already in `primary`; none: no fallback).
+    pub fn new(primary: &[&str], fallback: &[&str]) -> OrderSolana {
+        let same = |a: &str, b: &str| a.trim().trim_end_matches('/') == b.trim().trim_end_matches('/');
+        let spare: Vec<&str> = fallback.iter().copied().filter(|f| !f.trim().is_empty() && !primary.iter().any(|p| same(p, f))).collect();
+        OrderSolana {
+            primary: Solana::with(primary, None),
+            shown: primary.iter().map(|base| solana::hidden(base)).collect::<Vec<_>>().join(", "),
+            spare: spare.iter().map(|base| Solana::with(&[base.trim()], None)).collect(),
+            confirm: MISSING_CONFIRM,
+            state: Mutex::new(State::default()),
+        }
+    }
+
+    /// How long a "missing" from the free services must hold before it
+    /// counts: `MISSING_CONFIRM` unless changed (tests make it short).
+    pub fn missing_confirmed_after(mut self, wait: Duration) -> OrderSolana {
+        self.confirm = wait;
+        self
+    }
+
+    /// Whether there is anything to fall back on.
+    pub fn has_fallback(&self) -> bool {
+        !self.spare.is_empty()
+    }
+
+    fn state(&self) -> std::sync::MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn primary_resting(&self) -> bool {
+        self.state().primary_rests_until.is_some_and(|until| Instant::now() < until)
+    }
+
+    fn primary_failed(&self, error: &anyhow::Error) {
+        let mut state = self.state();
+        state.primary_rests_until = Some(Instant::now() + PRIMARY_REST);
+        if !state.on_spare {
+            state.on_spare = true;
+            eprintln!(
+                "Solana for buy orders: {} failed ({}); reading through the free public services until it answers again",
+                self.shown,
+                solana::hidden(&format!("{error:#}"))
+            );
+        }
+    }
+
+    fn primary_answered(&self) {
+        let mut state = self.state();
+        state.primary_rests_until = None;
+        if state.on_spare {
+            state.on_spare = false;
+            eprintln!("Solana for buy orders: {} answers again; reading through it", self.shown);
+        }
+    }
+
+    /// The primary's answer; the free services' when it fails, or while
+    /// it rests after failing. Whether the answer is theirs.
+    fn either<T>(&self, primary: impl FnOnce(&Solana) -> Result<T>, spare: impl FnOnce(&[Solana]) -> Result<T>) -> Result<(T, bool)> {
+        if self.spare.is_empty() {
+            return primary(&self.primary).map(|answer| (answer, false));
+        }
+        if !self.primary_resting() {
+            match primary(&self.primary) {
+                Ok(answer) => {
+                    self.primary_answered();
+                    return Ok((answer, false));
+                }
+                Err(error) => self.primary_failed(&error),
+            }
+        }
+        spare(&self.spare).map(|answer| (answer, true))
+    }
+
+    /// Solana's finalized time: the latest any service that answers gives;
+    /// from the free services, only while it isn't far behind this server's
+    /// own clock.
+    pub fn time(&self) -> Result<i64> {
+        self.either(Solana::time, |spare| {
+            let time = answers(ask_each(spare, Solana::time))?.into_iter().max().expect("at least one");
+            let here = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |since| since.as_secs() as i64);
+            if time < here - SPARE_TIME_BEHIND {
+                bail!("the free Solana services' time is {} s behind this server's; trying again shortly", here - time);
+            }
+            Ok(time)
+        })
+        .map(|(time, _)| time)
+    }
+
+    /// A recent blockhash.
+    pub fn blockhash(&self) -> Result<[u8; 32]> {
+        self.either(Solana::blockhash, |spare| first(ask_each(spare, Solana::blockhash))).map(|(hash, _)| hash)
+    }
+
+    /// Sends a signed transaction: through the primary, and through the
+    /// free services when it can't be reached or is busy. One that answers
+    /// with an error about the transaction itself is believed: the free
+    /// services would only be paid to fail it again on Solana.
+    pub fn send(&self, transaction: &[u8]) -> Result<String> {
+        if self.spare.is_empty() || !self.primary_resting() {
+            match self.primary.send(transaction) {
+                Ok(signature) => {
+                    if !self.spare.is_empty() {
+                        self.primary_answered();
+                    }
+                    return Ok(signature);
+                }
+                Err(error) if self.spare.is_empty() || !service_failed(&error) => return Err(error),
+                Err(error) => self.primary_failed(&error),
+            }
+        }
+        first(ask_each(&self.spare, |one| one.send(transaction)))
+    }
+
+    /// How far a sent transaction has landed, if it has: from the free
+    /// services, the furthest any of them says, or an error if any says it
+    /// failed.
+    pub fn transaction_status(&self, signature: &str) -> Result<Option<TransactionStatus>> {
+        self.either(
+            |primary| primary.transaction_status(signature),
+            |spare| {
+                let mut best: Option<TransactionStatus> = None;
+                for status in answers(ask_each(spare, |one| one.transaction_status(signature)))?.into_iter().flatten() {
+                    if status.error.is_some() {
+                        return Ok(Some(status));
+                    }
+                    if best.as_ref().is_none_or(|b| status.level > b.level) {
+                        best = Some(status);
+                    }
+                }
+                Ok(best)
+            },
+        )
+        .map(|(status, _)| status)
+    }
+
+    /// The account at `who`, finalized, as `parse` reads it (None: not
+    /// there, or not what `parse` looks for). From the free services, by
+    /// the rules at the top of this file.
+    pub fn read<T>(&self, who: &Pubkey, parse: impl Fn(&Account) -> Option<T>) -> Result<Option<T>> {
+        let (found, spare) = self.either(|primary| primary.account(who), |spare| spare_account(spare, who))?;
+        let read = found.as_ref().and_then(parse);
+        let mut state = self.state();
+        if read.is_some() {
+            state.missing.remove(who);
+            return Ok(read);
+        }
+        if !spare {
+            return Ok(None);
+        }
+        let now = Instant::now();
+        state.missing.retain(|_, (_, last)| now.saturating_duration_since(*last) <= MISSING_GAP);
+        let (keep, confirmed) = missing_reads(state.missing.get(who).copied(), now, self.confirm);
+        state.missing.insert(*who, keep);
+        if confirmed { Ok(None) } else { Err(anyhow::Error::new(NotSeenYet)) }
+    }
+}
+
+/// The "missing" reads of an account kept so far (first, last) and one
+/// more `now`: what to keep, and whether it now counts as missing.
+fn missing_reads(kept: Option<(Instant, Instant)>, now: Instant, confirm: Duration) -> ((Instant, Instant), bool) {
+    let since = match kept {
+        Some((since, last)) if now >= last && now - last <= MISSING_GAP => since,
+        _ => now,
+    };
+    ((since, now), now - since >= confirm)
+}
+
+/// The account at `who` as every free service gives it: the same account
+/// from all of them; missing only if all of them (at least two) say so; and
+/// otherwise not seen yet. An error if any of them doesn't answer.
+fn spare_account(spare: &[Solana], who: &Pubkey) -> Result<Option<Account>> {
+    let mut found = Vec::new();
+    for answer in ask_each(spare, |one| one.account(who)) {
+        found.push(answer?);
+    }
+    if found.iter().all(Option::is_some) {
+        if found.windows(2).any(|pair| pair[0] != pair[1]) {
+            bail!("the free Solana services disagree about {}; trying again shortly", solana::text(who));
+        }
+        return Ok(found.into_iter().next().flatten());
+    }
+    if found.len() >= 2 && found.iter().all(Option::is_none) {
+        return Ok(None);
+    }
+    Err(anyhow::Error::new(NotSeenYet))
+}
+
+/// Each service's answer, in their order, asked at the same time.
+fn ask_each<T: Send>(services: &[Solana], ask: impl Fn(&Solana) -> Result<T> + Sync) -> Vec<Result<T>> {
+    let ask = &ask;
+    std::thread::scope(|scope| {
+        let asked: Vec<_> = services.iter().map(|one| scope.spawn(move || ask(one))).collect();
+        asked.into_iter().map(|one| one.join().unwrap_or_else(|_| Err(anyhow!("a Solana request stopped short")))).collect()
+    })
+}
+
+/// The answers given; an error only if there are none.
+fn answers<T>(results: Vec<Result<T>>) -> Result<Vec<T>> {
+    let (mut answers, mut last) = (Vec::new(), None);
+    for result in results {
+        match result {
+            Ok(answer) => answers.push(answer),
+            Err(error) => last = Some(error),
+        }
+    }
+    if answers.is_empty() {
+        return Err(last.unwrap_or_else(|| anyhow!("no Solana service is set")));
+    }
+    Ok(answers)
+}
+
+/// The first answer, in order.
+fn first<T>(results: Vec<Result<T>>) -> Result<T> {
+    answers(results).map(|answers| answers.into_iter().next().expect("at least one"))
+}
+
+/// Whether a service failed (couldn't be reached, was busy or out of
+/// credits, gave no JSON) rather than answering with an error about the
+/// request.
+fn service_failed(error: &anyhow::Error) -> bool {
+    let text = format!("{error:#}");
+    error.chain().any(|cause| cause.is::<std::io::Error>()) || ["is busy", "cannot reach", "gave no JSON"].iter().any(|said| text.contains(said))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_missing_counts_only_once_it_holds_for_the_wait_without_a_long_gap() {
+        let start = Instant::now();
+        let wait = MISSING_CONFIRM;
+        let (kept, gone) = missing_reads(None, start, wait);
+        assert!(!gone, "one read is never enough");
+        let (kept, gone) = missing_reads(Some(kept), start + Duration::from_secs(10), wait);
+        assert!(!gone, "nor two 10 s apart");
+        assert_eq!(kept.0, start);
+        let (kept, gone) = missing_reads(Some(kept), start + Duration::from_secs(30), wait);
+        assert!(gone, "still missing 30 s after the first");
+        // A gap longer than MISSING_GAP starts the count again.
+        let later = kept.1 + MISSING_GAP + Duration::from_secs(1);
+        let (kept, gone) = missing_reads(Some(kept), later, wait);
+        assert!(!gone);
+        assert_eq!(kept, (later, later));
+    }
+
+    #[test]
+    fn no_fallback_when_the_free_services_are_the_primary() {
+        let same = OrderSolana::new(&PUBLIC, &PUBLIC);
+        assert!(!same.has_fallback());
+        let paid = OrderSolana::new(&["https://mainnet.helius-rpc.com/?api-key=secret"], &PUBLIC);
+        assert!(paid.has_fallback());
+        assert!(!paid.shown.contains("secret"), "{}", paid.shown);
+        let off = OrderSolana::new(&["https://mainnet.helius-rpc.com/?api-key=secret"], &[]);
+        assert!(!off.has_fallback());
+    }
+
+    #[test]
+    fn a_busy_or_unreachable_service_failed_but_a_refused_transaction_did_not() {
+        assert!(service_failed(&anyhow!("https://x is busy (429); asking the other services")));
+        assert!(service_failed(&anyhow::Error::new(std::io::Error::other("timed out")).context("cannot reach https://x")));
+        assert!(!service_failed(&anyhow!("https://x: Transaction simulation failed: Error processing Instruction 0")));
+    }
+}

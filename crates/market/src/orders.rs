@@ -18,7 +18,8 @@ use anyhow::{Context, Result, anyhow, bail};
 use orien_ledger::AccountId;
 use orien_swap::order::{self, OrderAccount, STATE_FILLED, STATE_OPEN};
 use orien_swap::sol::MIN_LAMPORTS;
-use orien_swap::solana::{self, Keypair, Pubkey, Solana};
+use crate::order_solana::OrderSolana;
+use orien_swap::solana::{self, Keypair, Pubkey};
 use rusqlite::{OptionalExtension, params};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -91,15 +92,16 @@ pub trait OrderChain: Send + Sync {
 
 /// Live Solana `orien-order` relayer using `orien_swap::solana::Solana`.
 pub struct LiveOrderChain {
-    solana: Solana,
+    /// The paid service, and the free ones when it fails: see `order_solana`
+    /// for how far their answers are trusted.
+    solana: Arc<OrderSolana>,
     program: Pubkey,
     relayer: Option<Keypair>,
 }
 
 impl LiveOrderChain {
-    pub fn new(rpc_urls: &[&str], program_id: &str, relayer_secret: Option<[u8; 32]>) -> Result<LiveOrderChain> {
+    pub fn new(solana: Arc<OrderSolana>, program_id: &str, relayer_secret: Option<[u8; 32]>) -> Result<LiveOrderChain> {
         let program = solana::address(program_id).context("invalid --order-program Solana address")?;
-        let solana = Solana::with(rpc_urls, None);
         let relayer = relayer_secret.map(|s| Keypair::from_secret(&s));
         Ok(LiveOrderChain { solana, program, relayer })
     }
@@ -126,7 +128,7 @@ impl OrderChain for LiveOrderChain {
     }
 
     fn read_order(&self, order_pubkey: &Pubkey) -> Result<Option<OrderAccount>> {
-        self.solana.order(&self.program, order_pubkey)
+        self.solana.read(order_pubkey, |account| OrderAccount::read(account, &self.program))
     }
 
     fn relay_fill(&self, order_pubkey: &Pubkey, seller: &Pubkey, fill_window: i64) -> Result<String> {
@@ -606,7 +608,10 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
             }
         };
 
-        // 1. Account already closed on Solana.
+        // 1. Account already closed on Solana. Taken on one read of the
+        // paid service, as before; a "no account" from the free public
+        // services gets here only once they all said so twice, 30 s apart
+        // (`order_solana`).
         let Some(acct) = on_chain else {
             if order.orn_claimed {
                 // Both ORN and SOL are settled.

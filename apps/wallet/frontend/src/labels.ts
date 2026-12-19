@@ -416,6 +416,7 @@ export const labels = [
   "Most {0} SOL",
   "Waiting for payment",
   "Locking on Solana",
+  "SOL locked · listing on the order book",
   "Live on the order book",
   "Order progress",
   "Send exactly this amount",

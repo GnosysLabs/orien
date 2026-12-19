@@ -28,6 +28,12 @@ struct State {
     time: i64,
     /// Per transaction: the balances it left, as Solana records them.
     after: HashMap<String, Vec<(String, u64)>>,
+    /// Methods every service answers with an error (out of credits).
+    failing: std::collections::HashSet<String>,
+    /// Per transaction: its status, when not "finalized, no error" (null: Solana has none).
+    statuses: HashMap<String, Value>,
+    /// The finalized block height.
+    height: u64,
 }
 
 #[derive(Clone, Default)]
@@ -60,6 +66,21 @@ impl Chain {
 
     pub(crate) fn set_book(&self, at: &[u8; 32], data: Vec<u8>) {
         self.0.lock().unwrap().accounts.insert(b58(at), (PROGRAM, data));
+    }
+
+    /// Every service answers `method` with an error from now on (or again not).
+    pub(crate) fn fail(&self, method: &str, failing: bool) {
+        let mut state = self.0.lock().unwrap();
+        if failing {
+            state.failing.insert(method.to_string());
+        } else {
+            state.failing.remove(method);
+        }
+    }
+
+    /// What Solana says of transaction `signature` (null: it has none).
+    pub(crate) fn status(&self, signature: &str, status: Value) {
+        self.0.lock().unwrap().statuses.insert(signature.to_string(), status);
     }
 
     /// The same chain through a new connection, as after a restart: the
@@ -110,6 +131,11 @@ fn serve(mut stream: std::net::TcpStream, state: Arc<Mutex<State>>) {
     let request: Value = serde_json::from_slice(&body).unwrap_or_default();
     let params = &request["params"];
     let mut state = state.lock().unwrap();
+    if state.failing.contains(request["method"].as_str().unwrap_or("")) {
+        let reply = serde_json::json!({ "jsonrpc": "2.0", "id": 1, "error": { "code": -32000, "message": "this service is out of credits" } }).to_string();
+        let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}", reply.len());
+        return;
+    }
     let result = match request["method"].as_str().unwrap_or("") {
         "getBalance" => {
             let who = params[0].as_str().unwrap_or("");
@@ -156,7 +182,11 @@ fn serve(mut stream: std::net::TcpStream, state: Arc<Mutex<State>>) {
             }),
             None => Value::Null,
         },
-        "getSignatureStatuses" => serde_json::json!({ "value": [{ "confirmationStatus": "finalized", "err": null }] }),
+        "getSignatureStatuses" => match state.statuses.get(params[0][0].as_str().unwrap_or("")) {
+            Some(status) => serde_json::json!({ "value": [status] }),
+            None => serde_json::json!({ "value": [{ "confirmationStatus": "finalized", "err": null }] }),
+        },
+        "getBlockHeight" => serde_json::json!(state.height),
         "sendTransaction" => {
             use base64::Engine;
             let tx = base64::engine::general_purpose::STANDARD.decode(params[0].as_str().unwrap_or("")).unwrap_or_default();
@@ -1843,4 +1873,269 @@ fn find_my_funds_sweeps_nothing_while_a_list_has_entries_it_cant_read() {
     let sol = chain.connect();
     let env = Env { sol: &sol, ..env };
     assert_eq!(find_funds(&env, &owner, &keys, SCAN, Some(&b58(&refund)), None).unwrap().returned_sol, show_sol(200_000_000 - FEE));
+}
+
+// ---- When Solana can't be read ------------------------------------------------------
+// (The Market's paid Solana service, the wallet's backup, ran out of credits.)
+
+/// A buy order paid and opened: its open sent, the order Opening.
+fn opening(dir: &Path, chain: &Chain, market: &FakeMarket, w: &Wallet) -> (String, KeptOrder) {
+    let owner = w.address().to_string();
+    let sol = chain.connect();
+    let env = env(dir, &sol, market);
+    let id = buy(&env, w, &owner, &[1; 32], chain);
+    let order = only(dir);
+    chain.pay(&hex_key(&order), order.to_pay);
+    let sol = chain.connect();
+    let env = Env { sol: &sol, ..env };
+    step_all(&env, &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
+    let order = only(dir);
+    assert_eq!(order.stage, OrderStage::Opening, "{:?}", order.problem);
+    assert!(order.open_sent);
+    (id, order)
+}
+
+#[test]
+fn an_open_that_is_final_goes_on_even_when_its_order_cant_be_read() {
+    let dir = folder("open-final");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    opening(&dir, &chain, &market, &w);
+    // The open is final, but no service will read the order's account.
+    chain.fail("getAccountInfo", true);
+    let sol = chain.connect();
+    let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
+    step_all(&env, &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
+    let order = only(&dir);
+    assert_eq!(order.stage, OrderStage::Registering, "{:?}", order.problem);
+    assert_eq!(order.problem, None);
+    assert_eq!(chain.sent(), 2, "the open once, then what was left at its address goes back");
+    // The Market won't take it: said on the order, not a silent wait.
+    *market.fail_register.lock().unwrap() = 1;
+    step_all(&env, &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
+    let shown = view(&only(&dir));
+    assert_eq!((shown.stage, shown.problem.as_deref()), ("registering", Some("The Market can't be reached.")));
+    assert!(shown.can_cancel);
+}
+
+#[test]
+fn an_open_is_never_taken_as_lost_while_solana_cant_say_how_it_went() {
+    let dir = folder("open-unknown");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let (_, order) = opening(&dir, &chain, &market, &w);
+    let open = order.sent.clone().unwrap().0;
+    let step = || {
+        let sol = chain.connect();
+        let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
+        step_all(&env, &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
+        only(&dir)
+    };
+    // Long past the time to send it again, Solana can't say how the open went.
+    chain.fail("getSignatureStatuses", true);
+    chain.0.lock().unwrap().time += RESEND_SECONDS + 1;
+    let order = step();
+    assert_eq!((order.stage.clone(), order.problem.clone()), (OrderStage::Opening, None), "the order isn't there yet: waits");
+    // Nor the order: the order says so.
+    chain.fail("getAccountInfo", true);
+    let order = step();
+    assert_eq!(order.stage, OrderStage::Opening);
+    assert!(order.problem.as_deref().is_some_and(|p| p.starts_with("Could not check Solana: ")), "{:?}", order.problem);
+    assert!(view(&order).problem.is_some());
+    assert_eq!(chain.sent(), 1, "never opened again on a read that failed");
+    // Solana answers, and has no such transaction: opened again.
+    chain.fail("getSignatureStatuses", false);
+    chain.fail("getAccountInfo", false);
+    chain.status(&open, Value::Null);
+    let order = step();
+    assert_eq!((order.stage.clone(), order.problem.clone()), (OrderStage::Funding, None));
+    // (The pretend open took its fees and top-up: what's needed is there again.)
+    chain.pay(&hex_key(&order), order.to_pay);
+    let order = step();
+    assert_eq!(order.stage, OrderStage::Opening, "{:?}", order.problem);
+    assert_eq!(chain.sent(), 2);
+    // Refused: opened again at once.
+    chain.status(&order.sent.clone().unwrap().0, serde_json::json!({ "confirmationStatus": "processed", "err": { "InstructionError": [0, "Custom"] } }));
+    assert_eq!(step().stage, OrderStage::Funding);
+}
+
+#[test]
+fn a_payment_solana_cant_say_anything_about_is_never_sent_again() {
+    let chain = Chain::new();
+    let own = [65u8; 32];
+    let to = Keypair::from_secret(&[66u8; 32]).pubkey();
+    chain.pay(&Keypair::from_secret(&own).pubkey(), 500_000_000);
+    let sol = chain.connect();
+    let mut paid = None;
+    pay_once(&sol, &own, &to, 40_000_000, &mut paid, true).unwrap();
+    assert_eq!(chain.sent(), 1);
+    // Nothing shows at the address, the payment couldn't land any more if
+    // it hadn't, and Solana can't say whether it did.
+    chain.empty(&to);
+    chain.0.lock().unwrap().height = 2_000;
+    chain.fail("getSignatureStatuses", true);
+    let sol = chain.connect();
+    for untouched in [true, false] {
+        assert_eq!(pay_once(&sol, &own, &to, 40_000_000, &mut paid, untouched).unwrap(), 0);
+    }
+    assert_eq!(chain.sent(), 1, "never paid again on a read that failed");
+    assert!(paid.is_some(), "still waited for");
+    // Solana answers: it has no such payment. Only now is it paid again.
+    chain.fail("getSignatureStatuses", false);
+    chain.status(&paid.clone().unwrap().0, Value::Null);
+    let sol = chain.connect();
+    pay_once(&sol, &own, &to, 40_000_000, &mut paid, true).unwrap();
+    assert_eq!(chain.sent(), 2);
+}
+
+#[test]
+fn an_order_whose_open_was_sent_is_never_paid_from_the_wallet_again() {
+    let dir = folder("own-pay-opened");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let own = own_address(&w);
+    chain.pay(&own, 1_000_000_000);
+    let sol = chain.connect();
+    let env = env(&dir, &sol, &market);
+    let id = own_buy(&env, &w, &owner, &b58(&own), 100_000_000).unwrap();
+    let payment = only(&dir).auto_paid.clone().unwrap().0;
+    let sol = chain.connect();
+    let env = Env { sol: &sol, ..env };
+    step_all(&env, &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
+    let order = only(&dir);
+    assert_eq!(order.stage, OrderStage::Opening);
+    assert_eq!(chain.sent(), 2, "paid, then opened");
+    // The open landed (its SOL is in the order) but no service shows it or
+    // the order: back to Funding. Nor the payment, which can't land now.
+    chain.status(&order.sent.clone().unwrap().0, Value::Null);
+    chain.status(&payment, Value::Null);
+    chain.empty(&hex_key(&order));
+    chain.0.lock().unwrap().time += RESEND_SECONDS + 1;
+    chain.0.lock().unwrap().height = 2_000;
+    let sol = chain.connect();
+    let env = Env { sol: &sol, ..env };
+    step_all(&env, &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
+    assert_eq!(only(&dir).stage, OrderStage::Funding);
+    for _ in 0..2 {
+        pay_order(&env, &id, &w.solana_devnet_secret()).unwrap();
+        step_all(&env, &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
+    }
+    assert_eq!(chain.sent(), 2, "never paid again from the wallet once an open was sent");
+    assert_eq!(only(&dir).auto_paid.map(|p| p.0), Some(payment));
+}
+
+#[test]
+fn an_order_cancelled_while_opening_is_cancelled_on_solana_once_solana_answers() {
+    let dir = folder("cancel-opening");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let (id, order) = opening(&dir, &chain, &market, &w);
+    assert!(view(&order).can_cancel, "an order still opening can be cancelled");
+    let order_pk = solana::address(&order.order_pubkey).unwrap();
+    let step = || {
+        let sol = chain.connect();
+        let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
+        step_all(&env, &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
+        only(&dir)
+    };
+    // The open landed (its SOL is in the order), and Solana can't be read.
+    chain.empty(&hex_key(&order));
+    chain.set_book(&order_pk, book_bytes(&order, ORN, &[]));
+    chain.fail("getAccountInfo", true);
+    chain.fail("getSignatureStatuses", true);
+    assert!(step().problem.is_some_and(|p| p.starts_with("Could not check Solana: ")));
+    let sol = chain.connect();
+    cancel_buy_order(&Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market }, &id).unwrap();
+    assert!(matches!(only(&dir).stage, OrderStage::Cancelled { .. }));
+    // A quarter of an hour on, still not: kept, and it says why.
+    change(&dir, |all| {
+        all[0].cancelled_at = Some(now() - 901);
+        Ok(())
+    })
+    .unwrap();
+    chain.0.lock().unwrap().time += RESEND_SECONDS + 1;
+    let before = chain.sent();
+    step();
+    let order = step();
+    assert!(!order.finished(), "kept while its order may still hold the SOL");
+    assert!(order.problem.as_deref().is_some_and(|p| p.starts_with("Could not check Solana: ")), "{:?}", order.problem);
+    assert_eq!(chain.sent(), before);
+    // Solana answers: the order is there, so it is cancelled, once.
+    chain.fail("getAccountInfo", false);
+    chain.fail("getSignatureStatuses", false);
+    assert_eq!(step().stage, OrderStage::Cancelling);
+    assert_eq!(chain.sent(), before + 1, "the cancel");
+    step();
+    assert_eq!(chain.sent(), before + 1, "not again before it could have landed");
+    // It landed: the order is gone for sure, and let go of.
+    chain.0.lock().unwrap().accounts.remove(&b58(&order_pk));
+    let order = step();
+    assert!(matches!(order.stage, OrderStage::Cancelled { .. }));
+    assert!(order.finished());
+    assert_eq!(order.problem, None);
+    assert_eq!(chain.sent(), before + 1);
+}
+
+#[test]
+fn a_cancelled_order_is_watched_only_until_its_expiry_and_never_if_the_market_has_it() {
+    let dir = folder("cancel-bounds");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let book_key = [44u8; 32];
+    let t = chain.0.lock().unwrap().time;
+    // Cancelled before it went live, a while ago, with an open sent.
+    let place = |server_id: Option<i64>, expiry: i64| {
+        let order = serde_json::from_value::<KeptOrder>(serde_json::json!({
+            "id": "b4", "role": "Buyer", "stage": { "Cancelled": { "why": "cancelled" } }, "cluster": "mainnet",
+            "program": program(), "order_pubkey": b58(&book_key), "orn": ORN, "lamports": 100_000_000u64,
+            "hash": vec![0x11u8; 32], "buyer_orien": Hash32([0xab; 32]).to_string(), "buyer_sol": b58(&[1; 32]),
+            "expiry": expiry, "max_fill_window": 18_000, "created": 0, "book": true, "owner": owner,
+            "authority_key": hex::encode([9u8; 32]), "cancelled_at": now() - 1_000, "server_id": server_id }))
+        .unwrap();
+        change(&dir, |all| {
+            all.clear();
+            all.push(order);
+            Ok(())
+        })
+        .unwrap();
+    };
+    let step = || {
+        let sol = chain.connect();
+        let env = Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &market };
+        step_all(&env, &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
+        only(&dir)
+    };
+    // On the Market (it has its number): never cancelled by this step.
+    let live = serde_json::from_value::<KeptOrder>(serde_json::json!({
+        "id": "x", "role": "Buyer", "stage": "Open", "cluster": "mainnet", "program": "x", "order_pubkey": "x",
+        "orn": ORN, "lamports": 100_000_000u64, "hash": vec![0x11u8; 32], "buyer_orien": Hash32([0xab; 32]).to_string(),
+        "buyer_sol": b58(&[1; 32]), "expiry": 0, "max_fill_window": 18_000, "created": 0 }))
+    .unwrap();
+    chain.set_book(&book_key, book_bytes(&live, ORN, &[]));
+    place(Some(5), t + 1_000);
+    assert!(step().finished());
+    assert_eq!(chain.sent(), 0);
+    // Solana can't be read: watched until the order's expiry, then let go.
+    chain.fail("getAccountInfo", true);
+    place(None, t + 1_000);
+    let order = step();
+    assert!(!order.finished() && order.problem.is_some());
+    place(None, t - 1);
+    let order = step();
+    assert!(order.finished() && order.problem.is_none());
+    assert_eq!(chain.sent(), 0);
+    // Solana answers that it isn't there: believed on two reads 30 s apart.
+    chain.fail("getAccountInfo", false);
+    chain.0.lock().unwrap().accounts.clear();
+    place(None, t + 1_000);
+    assert!(!step().finished(), "one read isn't believed");
+    chain.0.lock().unwrap().time += 31;
+    let order = step();
+    assert!(order.finished() && order.problem.is_none());
+    assert_eq!(chain.sent(), 0);
 }

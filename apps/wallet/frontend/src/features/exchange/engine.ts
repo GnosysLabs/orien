@@ -46,6 +46,7 @@ export const engineTexts = [
   'Only the buyer can cancel a buy order.',
   'Your payment to this order is on its way. It can be cancelled once it lands or runs out, within a minute or two.',
   'cancelled before funding; anything sent goes back to your SOL wallet',
+  'cancelled before it went live; your SOL goes back to your SOL wallet',
   'order already closed on Solana',
   'That order cannot be cancelled right now.',
   '{0} after {1} ORN were bought; the rest of your SOL went back to your wallet',

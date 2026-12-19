@@ -19,7 +19,8 @@ use crate::store::{Store, now};
 use anyhow::{Context, Result, anyhow, bail};
 use orien_ledger::AccountId;
 use orien_swap::book::{self, BookAccount, SECRETS, Secrets};
-use orien_swap::solana::{self, Keypair, Pubkey, Solana};
+use crate::order_solana::OrderSolana;
+use orien_swap::solana::{self, Keypair, Pubkey};
 use rusqlite::{OptionalExtension, params};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -278,15 +279,17 @@ pub trait BookChain: Send + Sync {
 }
 
 pub struct LiveBookChain {
-    solana: Solana,
+    /// The paid service, and the free ones when it fails: see `order_solana`
+    /// for how far their answers are trusted.
+    solana: Arc<OrderSolana>,
     program: Pubkey,
     relayer: Option<Keypair>,
 }
 
 impl LiveBookChain {
-    pub fn new(rpc_urls: &[&str], program_id: &str, relayer_secret: Option<[u8; 32]>) -> Result<LiveBookChain> {
+    pub fn new(solana: Arc<OrderSolana>, program_id: &str, relayer_secret: Option<[u8; 32]>) -> Result<LiveBookChain> {
         let program = solana::address(program_id).context("invalid --book-program Solana address")?;
-        Ok(LiveBookChain { solana: Solana::with(rpc_urls, None), program, relayer: relayer_secret.map(|s| Keypair::from_secret(&s)) })
+        Ok(LiveBookChain { solana, program, relayer: relayer_secret.map(|s| Keypair::from_secret(&s)) })
     }
 
     fn send(&self, ixs: &[solana::Instruction]) -> Result<String> {
@@ -307,7 +310,7 @@ impl BookChain for LiveBookChain {
         self.solana.time()
     }
     fn read(&self, order: &Pubkey) -> Result<Option<BookAccount>> {
-        self.solana.book(&self.program, order)
+        self.solana.read(order, |account| BookAccount::read(account, &self.program))
     }
     fn fill(&self, order: &Pubkey, index: usize, hash: &[u8; 32], proof: &[[u8; 32]; book::DEPTH], seller: &Pubkey, orn: u64, window: i64) -> Result<String> {
         let filler = self.filler().ok_or_else(|| anyhow!("no Solana relayer key configured"))?;
@@ -1022,7 +1025,9 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
         };
         let Some(acct) = acct else {
             // An order still open here is closed only once that is
-            // confirmed (`gone_reads`); until then nothing changes.
+            // confirmed (`gone_reads`); until then nothing changes. A
+            // "no account" from the free public services gets here only
+            // once they all said so twice, 30 s apart (`order_solana`).
             if order.state == "open" {
                 let missing = app.store_lock().book_order_missing(id)?;
                 let (keep, gone) = gone_reads(missing, t);

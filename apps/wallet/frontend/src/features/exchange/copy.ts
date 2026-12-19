@@ -88,7 +88,8 @@ export function stageLine(order: Order, d: Display, short = false): string {
         if (order.shortBy) return format("Add {0} SOL to this wallet's Solana address", shown(order.shortBy));
         if (order.fromWallet) return t('Paying from your wallet');
         return format('Your turn: send {0} SOL to fund', shown(order.payAmount ?? order.sol));
-      case 'opening': case 'registering': return t('Locking on Solana');
+      case 'opening': return t('Locking on Solana');
+      case 'registering': return t('SOL locked · listing on the order book');
       case 'open': return bought > 0 && bought < whole
         ? format('{0} of {1} ORN bought · the rest live on order book', shown(order.ornBought), shown(order.orn))
         : t('Live on order book · settles automatically');

@@ -115,6 +115,12 @@ struct Args {
     /// Solana RPC endpoints for funded buy orders (comma-separated).
     #[arg(long, value_delimiter = ',')]
     solana_rpc: Vec<String>,
+    /// Solana RPC endpoints the buy orders fall back on when the ones above
+    /// (or Helius) fail, out of credits say (comma-separated; "none" for no
+    /// fallback). Their answers are trusted less: an order is never closed
+    /// on their word alone (see order_solana.rs).
+    #[arg(long, value_delimiter = ',', default_values = orien_market::order_solana::PUBLIC)]
+    solana_fallback: Vec<String>,
     /// A file holding the Helius API key the wallet's Solana requests are
     /// relayed with, at /api/market/solana.
     #[arg(long)]
@@ -457,25 +463,31 @@ async fn main() -> Result<()> {
     // transactions: the endpoints named, else the paid one the wallet's
     // requests use when its key is given, and only it: an account read
     // counts as missing if any service says so, and the free public ones
-    // lag and slow down under many orders. They are used only when there
-    // is no key.
+    // lag and slow down under many orders. They are used alone only when
+    // there is no key; with one, they stand in only while the paid one
+    // fails (--solana-fallback), trusted less (see order_solana.rs).
     let chain_rpcs: Vec<String> = if !args.solana_rpc.is_empty() {
         args.solana_rpc.clone()
     } else if let Some(path) = &args.helius_key {
         let key = std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
         vec![format!("https://mainnet.helius-rpc.com/?api-key={}", key.trim())]
     } else {
-        vec!["https://api.mainnet-beta.solana.com".into(), "https://solana-rpc.publicnode.com".into()]
+        orien_market::order_solana::PUBLIC.map(String::from).to_vec()
     };
+    let fallback: Vec<&str> = if args.solana_fallback.iter().any(|f| matches!(f.trim(), "" | "none" | "off")) {
+        Vec::new()
+    } else {
+        args.solana_fallback.iter().map(|f| f.trim()).collect()
+    };
+    let rpc_refs: Vec<&str> = chain_rpcs.iter().map(String::as_str).collect();
+    let order_solana = Arc::new(orien_market::order_solana::OrderSolana::new(&rpc_refs, &fallback));
     let app = match &args.order_program {
         Some(program_id) => {
-            let rpc_owned = chain_rpcs.clone();
-            let rpc_refs: Vec<&str> = rpc_owned.iter().map(String::as_str).collect();
             let relayer = match &args.solana_relayer_key {
                 Some(path) => Some(orien_market::orders::load_relayer_keypair(path)?),
                 None => None,
             };
-            let chain = Arc::new(orien_market::orders::LiveOrderChain::new(&rpc_refs, program_id, relayer)?);
+            let chain = Arc::new(orien_market::orders::LiveOrderChain::new(order_solana.clone(), program_id, relayer)?);
             println!("funded buy orders enabled for program {program_id}");
             app.with_order_chain(chain)
         }
@@ -483,13 +495,11 @@ async fn main() -> Result<()> {
     };
     let app = match &args.book_program {
         Some(program_id) => {
-            let rpc_owned = chain_rpcs.clone();
-            let rpc_refs: Vec<&str> = rpc_owned.iter().map(String::as_str).collect();
             let relayer = match &args.solana_relayer_key {
                 Some(path) => Some(orien_market::orders::load_relayer_keypair(path)?),
                 None => anyhow::bail!("--book-program needs --solana-relayer-key: it fills the parts"),
             };
-            let chain = Arc::new(orien_market::books::LiveBookChain::new(&rpc_refs, program_id, relayer)?);
+            let chain = Arc::new(orien_market::books::LiveBookChain::new(order_solana.clone(), program_id, relayer)?);
             println!("part-filling buy orders enabled for program {program_id}");
             app.with_book_chain(chain)
         }

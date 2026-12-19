@@ -230,10 +230,16 @@ pub struct KeptOrder {
     pub arrived: u64,
     #[serde(default)]
     pub swept: bool,
-    /// Buyer: when an order still being paid was cancelled. SOL that lands
-    /// after it (a payment already on its way) goes back for a while yet.
+    /// Buyer: when an order still being paid or opened was cancelled. SOL
+    /// that lands after it (a payment already on its way) goes back for a
+    /// while yet, and an open that landed is cancelled on Solana.
     #[serde(default)]
     pub cancelled_at: Option<u64>,
+    /// Buyer: an open was sent for this order at least once. From then on
+    /// it is never paid again from the wallet's own balance: its SOL went
+    /// into the order, or is still at its address, which opens it again.
+    #[serde(default)]
+    pub open_sent: bool,
     /// Book order (the buyer's, or the one a sale is into): when Solana (its
     /// time) first answered that the order's account is gone, and when last. One answer isn't believed:
     /// a service behind the others can say so of a live order.
@@ -647,6 +653,7 @@ pub fn create_buy_order(env: &Env, new: &NewBuy) -> Result<String> {
         arrived: 0,
         swept: false,
         cancelled_at: None,
+        open_sent: false,
         gone_seen: None,
         sent: None,
         seller_sol: None,
@@ -768,7 +775,10 @@ pub fn pay_once(sol: &Solana, own: &[u8; 32], to: &Pubkey, to_pay: u64, paid: &m
         return Ok(0);
     }
     if let Some((signature, last)) = paid.as_ref() {
-        if sol.transaction_status(signature).ok().flatten().is_some_and(|s| s.error.is_none()) {
+        // Solana couldn't be asked about it: not known either way, so it is
+        // waited for, never paid again on a guess.
+        let Ok(status) = sol.transaction_status(signature) else { return Ok(0) };
+        if status.is_some_and(|s| s.error.is_none()) {
             // It landed. Once the order or the lock is made, the address
             // keeps a little (rent, fees) that would look like a short
             // payment: never paid again from here then. Untouched, what it
@@ -844,13 +854,20 @@ pub fn pay_order(env: &Env, id: &str, own: &[u8; 32]) -> Result<()> {
             if order.role != OrderRole::Buyer || order.stage != OrderStage::Funding {
                 return Ok(());
             }
+            // An open was sent for it once (and it is back here, refused or
+            // not seen): its SOL went into the order, or is still at its
+            // address, which opens it again by itself. Never paid again from
+            // the wallet, whatever Solana can or can't say of the payment.
+            if order.open_sent {
+                return Ok(());
+            }
             if order.buyer_sol != solana::text(&Keypair::from_secret(own).pubkey()) {
                 return Ok(());
             }
             order.self_pay = true;
             let to = key_from_hex(order.one_time.as_deref().ok_or("missing funding key")?)?.pubkey();
             let mut paid = order.auto_paid.clone();
-            // Still being paid: no order is opened from that address yet.
+            // Still being paid: no open was ever sent from that address.
             let result = pay_once(env.sol, own, &to, order.to_pay, &mut paid, true);
             order.auto_paid = paid;
             match &result {
@@ -982,6 +999,7 @@ pub fn fill_book_order(
         arrived: 0,
         swept: true,
         cancelled_at: None,
+        open_sent: false,
         gone_seen: None,
         sent: None,
         seller_sol: Some(payout.to_string()),
@@ -1016,10 +1034,10 @@ fn book_cancel(sol: &Solana, order: &KeptOrder) -> Result<Option<String>> {
     let order_pk = solana::address(&order.order_pubkey).map_err(|e| e.to_string())?;
     let buyer_pk = solana::address(&order.buyer_sol).map_err(|e| e.to_string())?;
     let auth = key_from_hex(order.authority_key.as_deref().ok_or("Missing cancel authority key.")?)?;
-    let Some(acct) = sol.book(&program, &order_pk).map_err(|e| e.to_string())? else {
+    let Some(acct) = sol.book(&program, &order_pk).map_err(|e| format!("Could not check Solana: {e}"))? else {
         return Ok(None);
     };
-    let t = sol.time().map_err(|e| e.to_string())?;
+    let t = sol.time().map_err(|e| format!("Could not check Solana: {e}"))?;
     if let Some(last) = acct.parts.iter().map(|p| p.deadline).filter(|d| t < *d).max() {
         // Filled or given up, a part's SOL stays held until its time runs
         // out: Solana gives it back only then.
@@ -1057,6 +1075,17 @@ pub fn cancel_buy_order(env: &Env, id: &str) -> Result<()> {
             }
             OrderStage::Funding => {
                 order.stage = OrderStage::Cancelled { why: "cancelled before funding; anything sent goes back to your SOL wallet".into() };
+                order.cancelled_at = Some(now());
+                order.problem = None;
+                Ok(())
+            }
+            // Its open is sent and may still land, but it was never given to
+            // the Market, so it is on no one's book. What is still at its
+            // address goes back now; if the open landed, the steps cancel the
+            // order on Solana too (the Done | Cancelled step), however long
+            // Solana can't be read, up to the order's own expiry.
+            OrderStage::Opening if order.book && order.server_id.is_none() => {
+                order.stage = OrderStage::Cancelled { why: "cancelled before it went live; your SOL goes back to your SOL wallet".into() };
                 order.cancelled_at = Some(now());
                 order.problem = None;
                 Ok(())
@@ -1169,6 +1198,31 @@ fn closed_book(env: &Env, order: &mut KeptOrder, t: i64, gone: bool) {
     };
 }
 
+/// For a buy order cancelled before it was given to the Market: cancels it
+/// on Solana if its open landed after all. A cancel goes out at most every
+/// [`RESEND_SECONDS`] (counted from the open, or the last cancel); once one
+/// is sent, the order is Cancelling. True once there's nothing more to look
+/// for: Solana said twice that the order isn't there, or its expiry passed
+/// (never in the first quarter of an hour, `early`, while an open could
+/// still land).
+fn cancel_if_opened(sol: &Solana, order: &mut KeptOrder, early: bool) -> Result<bool> {
+    let t = sol.time().map_err(|e| format!("Could not check Solana: {e}"))?;
+    if !early && order.expiry > 0 && t >= order.expiry {
+        return Ok(true);
+    }
+    if order.sent.as_ref().is_some_and(|(_, at)| t < at + RESEND_SECONDS) {
+        return Ok(false);
+    }
+    match book_cancel(sol, order)? {
+        Some(signature) => {
+            order.sent = Some((signature, t));
+            order.stage = OrderStage::Cancelling;
+            Ok(false)
+        }
+        None => Ok(gone_confirmed(order, t)),
+    }
+}
+
 fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> {
     let sol = env.sol;
     let program = solana::address(&order.program).map_err(|e| e.to_string())?;
@@ -1221,6 +1275,8 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
             }
             let bh = sol.blockhash().map_err(|e| e.to_string())?;
             let tx = solana::transaction(&one_time, &[&order_kp], &ixs, bh).map_err(|e| e.to_string())?;
+            // Noted before it is sent: from here the wallet never pays it again.
+            order.open_sent = true;
             let sig = sol.send(&tx).map_err(|e| format!("Could not open buy order on Solana: {e}"))?;
             order.expiry = expiry;
             order.sent = Some((sig, t));
@@ -1228,26 +1284,44 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
             Ok(())
         }
         (OrderRole::Buyer, OrderStage::Opening) => {
-            if let Ok(Some(acct)) = sol.book(&program, &order_pk) {
+            // Orders already opening when this build came: never paid again.
+            order.open_sent = true;
+            let book = sol.book(&program, &order_pk);
+            if let Ok(Some(acct)) = &book {
                 order.expiry = acct.terms.expiry;
                 sweep_one_time(order, sol);
                 order.stage = OrderStage::Registering;
                 return Ok(());
             }
-            if let Some((sig, sent_at)) = &order.sent {
-                match sol.landed(sig) {
-                    Ok(Some(Landed::Finalized)) => {}
-                    Ok(Some(_)) => return Ok(()),
-                    Err(error) if solana::refused(&error) => {
+            let Some((sig, sent_at)) = order.sent.clone() else { return Ok(()) };
+            match sol.transaction_status(&sig) {
+                // The open itself is final: the order is on Solana, whatever
+                // a service that can't read its account (or is behind) says.
+                Ok(Some(status)) if status.error.is_none() && status.level == Landed::Finalized => {
+                    sweep_one_time(order, sol);
+                    order.stage = OrderStage::Registering;
+                }
+                // Refused: it never opens. Opened again from Funding.
+                Ok(Some(status)) if status.error.is_some() => {
+                    order.stage = OrderStage::Funding;
+                    order.sent = None;
+                }
+                // On its way.
+                Ok(Some(_)) => {}
+                // Solana answered and has no such transaction: opened again
+                // once it can no longer land.
+                Ok(None) => {
+                    if sol.time().is_ok_and(|t| t >= sent_at + RESEND_SECONDS) {
                         order.stage = OrderStage::Funding;
                         order.sent = None;
                     }
-                    // Solana couldn't be asked: as if not seen yet.
-                    Err(_) | Ok(None) => {
-                        if sol.time().is_ok_and(|t| t >= sent_at + RESEND_SECONDS) {
-                            order.stage = OrderStage::Funding;
-                            order.sent = None;
-                        }
+                }
+                // Solana couldn't be asked: not known either way, so never
+                // as if it didn't land. When the order can't be read either,
+                // the order says so rather than wait without a word.
+                Err(error) => {
+                    if book.is_err() {
+                        return Err(format!("Could not check Solana: {error}"));
                     }
                 }
             }
@@ -1314,19 +1388,38 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
             Ok(())
         }
         (OrderRole::Buyer, OrderStage::Done | OrderStage::Cancelled { .. }) => {
-            // Cancelled before it opened, while its opening could still
-            // land: if it opened after all, it is cancelled on Solana too,
-            // so its SOL comes back rather than sit in an order nobody runs.
-            if order.book
-                && order.cancelled_at.is_some_and(|at| now() < at + 900)
-                && let Ok(Some(signature)) = book_cancel(sol, order)
-            {
-                order.sent = Some((signature, sol.time().unwrap_or(0)));
-                order.stage = OrderStage::Cancelling;
+            // Cancelled before it was given to the Market (so on no one's
+            // book), while its opening could still land or had landed
+            // unseen: if it opened, it is cancelled on Solana too, so its SOL
+            // comes back rather than sit in an order nobody runs. Looked for
+            // a quarter of an hour in any case; once an open was sent (it has
+            // an expiry), until Solana says twice that it isn't there, or
+            // until its expiry, however long Solana can't be read. Kept in
+            // the list (not finished) till then.
+            let early = order.cancelled_at.is_some_and(|at| now() < at + 900);
+            let opened = order.expiry > 0;
+            if !(order.book && order.server_id.is_none() && order.cancelled_at.is_some() && (early || opened)) {
+                sweep_one_time(order, sol);
+                return Ok(());
+            }
+            let looked = cancel_if_opened(sol, order, early);
+            if order.stage == OrderStage::Cancelling {
                 return Ok(());
             }
             sweep_one_time(order, sol);
-            Ok(())
+            match looked {
+                Ok(true) => Ok(()),
+                Ok(false) => {
+                    order.swept = false;
+                    Ok(())
+                }
+                Err(error) if opened => {
+                    order.swept = false;
+                    Err(error)
+                }
+                // Never opened: nothing of it can be on Solana after all.
+                Err(_) => Ok(()),
+            }
         }
 
         // ---- Seller: one part ----
@@ -1924,7 +2017,9 @@ pub fn view(o: &KeptOrder) -> View {
         needs_approval: approval,
         // While the wallet's own payment is on its way, the cancel answers
         // that it can be cancelled once it lands or runs out (1.x).
-        can_cancel: buyer && matches!(o.stage, OrderStage::Open | OrderStage::Registering | OrderStage::Funding),
+        can_cancel: buyer
+            && (matches!(o.stage, OrderStage::Open | OrderStage::Registering | OrderStage::Funding)
+                || (o.stage == OrderStage::Opening && o.book && o.server_id.is_none())),
         finished: o.finished(),
         other: o.other_name.clone(),
         sent_sig: o.sent.as_ref().map(|(sig, _)| sig.clone()),
