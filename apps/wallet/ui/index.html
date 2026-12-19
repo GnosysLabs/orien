@@ -2019,6 +2019,9 @@
   .ch-amount input { flex: 1; min-width: 0; border: 0; background: none; color: var(--ink); font: inherit; outline: none; }
   .ch-amount span { color: var(--faint); font-size: 12.5px; }
   /* A problem sits clear of the message box below it. */
+  #posting-tip { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 60px); left: 50%; transform: translateX(-50%);
+    z-index: 1500; pointer-events: none; width: max-content; max-width: min(90vw, 380px); padding: 10px 15px;
+    font-size: 14px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 4px 18px #0003; }
   #ch-problem { flex-shrink: 0; margin-bottom: 10px; }
   /* Why you can't write yet, and the way to: plain words and a button under
      the messages, not a box. */
@@ -9156,6 +9159,16 @@
     const top = screen.querySelector(":scope > .topline") || (phone && screen.querySelector(":scope > .st-side > .topline"));
     if (top) top.classList.toggle("stuck", screen.scrollTop > 4);
   }, { capture: true, passive: true });
+  function postingTip(receipt) {
+    if (!receipt?.consolidate) return;
+    $("posting-tip")?.remove();
+    const el = document.createElement("div");
+    el.id = "posting-tip";
+    el.setAttribute("role", "status");
+    el.textContent = "Sent. Please keep related points in one message.";
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 5000);
+  }
   function problem(id, text) { $(id).textContent = String(text); $(id).hidden = false; problemArm($(id)); feel("error"); if (id !== "bug-problem") bugError(text); }
   // Red notices clear themselves: a few seconds after they show, or as
   // soon as anything near them is edited. A state that keeps holding,
@@ -18896,7 +18909,7 @@
         for (const ph of d.photos) names.push(ph.name || (ph.name = (await invoke("community_picture", { path: ph.path })).name));
         post.pictures = names;
       } else if (d.gif) post.gif = { id: d.gif.id, url: d.gif.url, preview: d.gif.preview, width: d.gif.width, height: d.gif.height };
-      await cmCall("POST", "/posts", post);
+      postingTip(await cmCall("POST", "/posts", post));
       ryGave(go || box);
       cm.rdraft.delete(key);
       feel("success");
@@ -18936,7 +18949,7 @@
         else if (draft.poll) post.poll = { options: pollChoices().filter(Boolean), hours: draft.poll.hours };
         if (cm.quoting) post.quote = cm.quoting.id;
       }
-      await cmCall("POST", "/posts", post);
+      postingTip(await cmCall("POST", "/posts", post));
       $(box).value = ""; $(box).style.height = "auto";
       if ($("cm-left")) $("cm-left").textContent = "";
       if (main) { draft.photos = []; draft.gif = null; draft.poll = null; paintDraft(); cmUnquote(); }
@@ -19467,7 +19480,7 @@
     const f = cmShFor;
     if (!f) return;
     $("sh-go").disabled = true;
-    try { await mk("POST", "/room/messages", { body: $("sh-text").value.trim(), post: f.post.id }); }
+    try { postingTip(await mk("POST", "/room/messages", { body: $("sh-text").value.trim(), post: f.post.id })); }
     catch (err) { problem("sh-problem", mkProblem(err)); $("sh-go").disabled = false; return; }
     feel("success");
     shClose();
@@ -24232,7 +24245,7 @@
     if (!e) return;
     $("ch-send").disabled = true;
     try {
-      if (e.room) await mk("PUT", `/room/messages/${e.id}`, { body });
+      if (e.room) postingTip(await mk("PUT", `/room/messages/${e.id}`, { body }));
       else if (e.grp) await mk("PUT", `/groups/${e.grp}/messages/${e.id}`, { body });
       else await mk("PUT", `/conversations/${chat.id}/messages/${e.id}`, { body });
       feel("success");
@@ -24541,6 +24554,7 @@
   // the room is looked at until the message is there (then any Rays a
   // reply earned are said).
   async function roomSent(sent, msg, before) {
+    if (chat.room) postingTip(sent);
     if (msg.effect) sfxSent("room", msg.effect, sent && sent.id);
     const receipt = before && sent?.id && ryLoad();
     if (sent && sent.bot === "thinking") room.botWait = { id: sent.id, at: Date.now() };

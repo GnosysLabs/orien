@@ -1,3 +1,5 @@
+export const postingTip = 'Sent. Please keep related points in one message.';
+
 /** Public chat and Community share one posting pause. */
 export function postingProblem(error: unknown) {
   switch (error) {

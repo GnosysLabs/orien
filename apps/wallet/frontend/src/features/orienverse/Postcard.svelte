@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { postingTip } from '../../services/posting.ts';
   import { onDestroy } from 'svelte';
   import Share from '@lucide/svelte/icons/share';
   import { phone } from '../../platform.ts';
@@ -27,6 +28,7 @@
   let busy = $state<'chat' | 'community' | 'save'>();
   let error = $state('');
   let sent = $state(false);
+  let consolidate = $state(false);
   let posted = $state(false);
   let saved = $state<Frame>();
   let alive = true;
@@ -91,7 +93,7 @@
         if (!current() || !name) throw 'unconfirmed';
         if (to === 'chat') photo = { data: card.png, uploaded: name };
         else picture = name;
-        await legacy.post(to, body, name);
+        consolidate = await legacy.post(to, body, name);
         if (to === 'chat') sent = true; else posted = true;
       } else if (to === 'chat' && chat) {
         const room = { kind: 'room' } as const;
@@ -101,7 +103,10 @@
         if (!you.verified) { error = t('Link one of your wallets to chat, reply or react.'); return; }
         // The chat bridge takes JPEG. Downloads and Community keep the PNG.
         photo ??= { data: card.image.toDataURL('image/jpeg', .94) };
-        await deliver(chat, id, room, { body, photos: [photo] }, current, () => sent = true);
+        await deliver(chat, id, room, { body, photos: [photo] }, current, (_, _bot, _id, receipt) => {
+          sent = true;
+          consolidate = receipt.consolidate === true;
+        });
       } else if (to === 'community' && community) {
         const { you } = await community.request(id, { kind: 'board' });
         if (!current() || you?.id !== id) throw 'account-changed';
@@ -112,6 +117,7 @@
         const receipt = await community.request(id, { kind: 'publish', post: { body, pictures: [picture] } });
         if (!receipt.id) throw 'unconfirmed';
         posted = true;
+        consolidate = receipt.consolidate === true;
       }
     } catch (e) {
       error = tr(to === 'chat' ? chatProblem(e) : communityProblem(e));
@@ -161,7 +167,7 @@
           </button>
         {/if}
       {/if}
-      {#if error}<p role="alert">{error}</p>{/if}
+      {#if error}<p role="alert">{error}</p>{:else if consolidate}<p role="status">{t(postingTip)}</p>{/if}
     </div>
   </div>
 </Modal>

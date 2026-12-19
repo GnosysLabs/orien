@@ -7,6 +7,7 @@ import {
   type List, type Look, type MessageTarget, type NewPost, type Page, type Person,
   type Post, type Profile, type Query, type Rays, type Results, type Shop, type Slot, type Social, type Tag,
 } from '../../services/community.ts';
+import { postingTip } from '../../services/posting.ts';
 import type { Tip } from './tips.ts';
 import type { Display } from '../../preferences.svelte.ts';
 import { remember } from '../looks/known.svelte.ts';
@@ -720,6 +721,7 @@ export class FeedState {
         this.memory.filter = 'people';
         this.home();
       }
+      if (receipt.consolidate) this.toast(postingTip);
       void this.loadRail(true);
     } catch (e) { draft.error = problem(e); }
     finally { draft.sending = false; }

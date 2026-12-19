@@ -615,6 +615,7 @@ export const labels = [
   'Fee unavailable. Please try again.', 'This post or profile is no longer available.',
   'This looks like a recovery phrase. Keep those words private.', 'Too many requests. Try again in a moment.',
   'Orien Network declined this request. Check your account and the content.', 'Check the text or attachment and try again.',
+  'Sent. Please keep related points in one message.',
   'You already shared something similar. Please add new details to the original discussion instead.',
   'Give others a chance to respond. Please wait 30 seconds or edit your earlier message.',
   'Give others a chance to post. Please wait up to two minutes or reply on your previous post.',

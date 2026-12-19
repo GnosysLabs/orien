@@ -233,7 +233,7 @@ export type Results = {
   shop: Shop; buy: Shop; gift_for: { owned: string[] }; wear: Shop;
   spotlight: SpotlightStatus; spotlight_buy: SpotlightStatus;
   translate: { translations: Record<number, string | null> }; set_translation: unknown;
-  gifs: { gifs: Gif[]; next: number | null }; upload: Photo; publish: { id: number };
+  gifs: { gifs: Gif[]; next: number | null }; upload: Photo; publish: { id: number; consolidate?: boolean };
   delete: { removed: boolean }; vote: Poll; react: { on: boolean; super?: boolean; balance?: number }; repost: { reposted: boolean };
   share: { id: number }; follow: Social; block: { blocked: boolean }; report: unknown; tip: Tips; open: unknown; sign_out: unknown;
   crew: CrewPage; crews: CrewList; crew_invite: CrewInvite; crew_start: CrewPage; crew_join: CrewPage;

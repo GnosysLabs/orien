@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { postingTip } from '../../services/posting.ts';
   import { onDestroy, tick, untrack } from 'svelte';
   import Up from '@lucide/svelte/icons/arrow-up';
   import X from '@lucide/svelte/icons/x';
@@ -171,6 +172,7 @@
     ping = 0;
   }
   function input() {
+    draft.consolidate = false;
     look();
     if (draft.edit || active.chat.kind === 'person' || channel || !compose.value.trim()) { stop(); return; }
     if (Date.now() - ping >= 3000) {
@@ -311,7 +313,8 @@
 {#snippet wheel()}<svg viewBox="-52 -52 104 104"><circle r="49" fill="#2a1d06"/><circle r="45.5" fill="none" stroke="#f2c94c" stroke-width="7"/><path d="M0 0L0 -40A40 40 0 0 1 34.64 -20Z" fill="#f2c94c"/><path d="M0 0L34.64 -20A40 40 0 0 1 34.64 20Z" fill="#e8404a"/><path d="M0 0L34.64 20A40 40 0 0 1 0 40Z" fill="#4f8cff"/><path d="M0 0L0 40A40 40 0 0 1 -34.64 20Z" fill="#3fbf7f"/><path d="M0 0L-34.64 20A40 40 0 0 1 -34.64 -20Z" fill="#a66bff"/><path d="M0 0L-34.64 -20A40 40 0 0 1 0 -40Z" fill="#0d0904"/><circle r="40" fill="none" stroke="#f7d774" stroke-width="1.5"/><circle r="9" fill="#f2c94c" stroke="#7a4f0e" stroke-width="1.5"/></svg>{/snippet}
 
 <div class="composer" bind:this={shell}>
-  {#if draft.issue}<p role="alert">{tr(draft.issue)}</p>{/if}
+  {#if draft.issue}<p role="alert">{tr(draft.issue)}</p>
+  {:else if draft.consolidate}<p role="status">{t(postingTip)}</p>{/if}
   {#if shouting && draft.shout}
     <div class="shouting" role="status">
       <span class="mark" aria-hidden="true"><Megaphone size={15} strokeWidth={2.2}/></span>

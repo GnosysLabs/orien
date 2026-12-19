@@ -533,6 +533,7 @@
   // OrienBot's answer is awaited, a first message moves the chat to its conversation.
   function afterSend(from: string, chat: Chat, receipt: Receipt, effect?: string) {
     const id = receipt.id, bot = receipt.bot;
+    if (drafts[from]) drafts[from].consolidate = receipt.consolidate === true;
     // Your own effect plays at once, not when the chat next reads its messages.
     if (effect) void tick().then(() => { if (!disposed && key === chatKey(chat)) conversation?.sent(effect, id); });
     if (bot === 'thinking') {

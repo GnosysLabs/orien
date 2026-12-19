@@ -7,5 +7,5 @@ export interface PhoneVillage {
   save: (png: string) => Promise<boolean>;
   check: (to: 'chat' | 'community') => Promise<{ id: number; verified: boolean; banned?: boolean } | null>;
   upload: (png: string) => Promise<string>;
-  post: (to: 'chat' | 'community', body: string, name: string) => Promise<void>;
+  post: (to: 'chat' | 'community', body: string, name: string) => Promise<boolean>;
 }

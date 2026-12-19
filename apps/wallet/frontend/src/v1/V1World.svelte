@@ -47,6 +47,7 @@
         { body, pictures: [name], ...(to === 'chat' ? { client_id: pending?.id } : {}) });
       if (!reply?.id) throw 'unconfirmed';
       if (to === 'chat') pending = undefined;
+      return reply.consolidate === true;
     }
   };
   export function back() { view?.back(); }

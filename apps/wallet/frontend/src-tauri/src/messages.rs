@@ -885,6 +885,9 @@ fn receipt(chat: &Chat, answer: &Value, shout: bool) -> Result<Value> {
         _ => (answer["id"].as_u64(), None),
     };
     let mut sent = json!({"id":id.ok_or("unconfirmed")?, "conversation":conversation,"bot":answer["bot"]});
+    if answer["consolidate"] == true {
+        sent["consolidate"] = json!(true);
+    }
     if shout {
         if let Some(live) = answer.get("shout") {
             sent["shout"] = live.clone();

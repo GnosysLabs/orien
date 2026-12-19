@@ -166,7 +166,7 @@ export interface Inbox {
   groups: Group[];
 }
 export type Attachment = { data: string; uploaded?: string };
-export type Draft = { body: string; photos?: Attachment[]; gif?: Gif; edit?: { id: number; original: string }; reply?: { id: number; author: string; body: string }; sending?: boolean; issue?: string;
+export type Draft = { body: string; consolidate?: boolean; photos?: Attachment[]; gif?: Gif; edit?: { id: number; original: string }; reply?: { id: number; author: string; body: string }; sending?: boolean; issue?: string;
   /** Shout mode in the group chat: the next message is sent as a shout, for these Rays (0 when free). */
   shout?: { rays: number; minutes: number };
   /** A send effect you own ("send-confetti"), carried by the next message sent. */
@@ -193,7 +193,7 @@ export type TextRequest = { viewer: number; chat: Chat; body: string; replyTo?: 
   sticker?: StickerMood;
   /** The message's own id, kept across Try again, so Orien Network posts it once. */
   clientId?: string };
-export type Receipt = { id: number; conversation?: number | null; bot?: string | boolean;
+export type Receipt = { id: number; consolidate?: boolean; conversation?: number | null; bot?: string | boolean;
   /** For a message sent as a shout: the shout it started, or null with `shout_error` when someone
    *  else's started first and it went out as a normal message. Missing: the Market can't shout yet. */
   shout?: Shout | null; shout_error?: string };

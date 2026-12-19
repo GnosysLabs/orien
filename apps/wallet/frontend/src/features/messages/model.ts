@@ -97,7 +97,8 @@ export async function deliver(client: Messenger, viewer: number, target: Chat, d
   const room = chat.kind === 'room';
   const body = draft.body.trim();
   if (draft.edit) {
-    await client.action(viewer, { kind: 'edit', chat, id: draft.edit.id, body });
+    const result = await client.action(viewer, { kind: 'edit', chat, id: draft.edit.id, body });
+    draft.consolidate = room && (result as { consolidate?: boolean } | undefined)?.consolidate === true;
     resetEdit(draft);
     return;
   }
