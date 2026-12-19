@@ -150,9 +150,11 @@ pub fn prefs(app: &AppHandle) -> Result<Prefs> {
 }
 
 pub fn skip_launch_lock(app: &AppHandle) -> bool {
-    // Windows and Linux open straight to the wallet, as 1.x did. There is no
-    // system prompt to unlock with there; payments ask for the wallet password.
-    cfg!(any(windows, target_os = "linux")) || prefs(app).is_ok_and(|p| p.skip_launch_lock)
+    // Computers open straight to the wallet, as 1.x did, the same on Mac,
+    // Windows and Linux (the person chose one behaviour everywhere, so there is
+    // no lock at startup or Lock button on any computer). Payments still ask
+    // for the wallet password or Touch ID. Only the iPhone keeps Face ID to open.
+    cfg!(desktop) || prefs(app).is_ok_and(|p| p.skip_launch_lock)
 }
 
 #[derive(Deserialize, Serialize, Clone, Copy)]
