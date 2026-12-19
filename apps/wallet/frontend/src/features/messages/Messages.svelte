@@ -21,6 +21,7 @@
   import HoverCard from '../community/HoverCard.svelte';
   import Dialog from '../community/Dialog.svelte';
   import Loading from '../../components/Loading.svelte';
+  import Toast from '../../components/Toast.svelte';
   import { FeedState, setFeed, type FeedMemory } from '../community/feed.svelte.ts';
   import type { Tip } from '../community/tips.ts';
   import type { CommunityClient } from '../../services/community.ts';
@@ -815,6 +816,8 @@
       {/if}
     </main>
     {#if cards}<HoverCard/>{#if cards.dialog}{#key cards.dialog}<Dialog dialog={cards.dialog}/>{/key}{/if}{/if}
+    <!-- What a profile card did, e.g. "Tip sent.", as on the Community page. -->
+    {#if cards?.status}<Toast><div class="toast" role="status">{tr(cards.status)}</div></Toast>{/if}
     {#if panel}
       {#key panel}
         <Options {names} {panel} {active} {page} {owner} {viewer} {client} {act} {picture} {changed}
@@ -840,6 +843,8 @@
   h1 { font-size: 13px; font-weight: 540; }
   .warning { color: var(--dim); font-size: 12px; padding: 10px; justify-content: center; border-bottom: 1px solid var(--stroke); }
   .messages > :is(.warning, main, .empty) { margin-left: var(--inset, 0px); }
+  .toast { width: fit-content; border: 1px solid var(--stroke); background: var(--rail); box-shadow: 0 4px 15px #0003; border-radius: 7px; padding: 9px 14px; }
+  :global(.phone) .toast { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom)); left: 16px; right: 16px; margin: 0 auto; text-align: center; border-radius: 12px; padding: 10px 16px; z-index: 40; }
   main { display: grid; grid-template-columns: clamp(260px, 24vw, 350px) minmax(0, 1fr); flex: 1; min-height: 0; }
   @media (max-width: 700px) {
     main { grid-template-columns: minmax(0, 1fr); }
