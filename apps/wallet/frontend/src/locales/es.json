@@ -1903,5 +1903,8 @@
   "Trade places": "Cambiar de lugar",
   "You can't use Rays right now: {0}.": "Ahora mismo no puedes usar Rays: {0}.",
   "Your last house spot is kept for a waiting egg. Buy an extra house to adopt another Orien.": "El último lugar de tus casas está reservado para un huevo en espera. Compra otra casa para adoptar otro Orien.",
-  "Nesting: something is waiting for you": "Anidar: algo te espera"
+  "Nesting: something is waiting for you": "Anidar: algo te espera",
+  "This spot is kept for your waiting egg. It moves in when it hatches.": "Este espacio está reservado para tu huevo en espera. Se mudará aquí cuando eclosione.",
+  "This account can't enter the Carnival Arena right now.": "Esta cuenta no puede entrar en la Arena del Carnaval ahora mismo.",
+  "Invalid request body.": "Cuerpo de solicitud no válido."
 }

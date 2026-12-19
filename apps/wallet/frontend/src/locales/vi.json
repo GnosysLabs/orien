@@ -1903,5 +1903,8 @@
   "Trade places": "Đổi chỗ",
   "You can't use Rays right now: {0}.": "Hiện bạn chưa dùng được Rays: {0}.",
   "Your last house spot is kept for a waiting egg. Buy an extra house to adopt another Orien.": "Chỗ cuối cùng trong nhà được giữ cho một quả trứng đang chờ. Hãy mua thêm một căn nhà để nhận nuôi Orien khác.",
-  "Nesting: something is waiting for you": "Làm tổ: có điều đang chờ bạn"
+  "Nesting: something is waiting for you": "Làm tổ: có điều đang chờ bạn",
+  "This spot is kept for your waiting egg. It moves in when it hatches.": "Chỗ này được giữ cho quả trứng đang chờ của bạn. Khi nở nó sẽ chuyển vào đây.",
+  "This account can't enter the Carnival Arena right now.": "Tài khoản này hiện không thể vào Đấu trường Lễ hội.",
+  "Invalid request body.": "Nội dung yêu cầu không hợp lệ."
 }

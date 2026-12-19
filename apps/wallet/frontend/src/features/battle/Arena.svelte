@@ -16,7 +16,7 @@
   import type { ClassKey } from './battle.ts';
   import Ray from '../../components/Ray.svelte';
   import { display } from '../../preferences.svelte.ts';
-  import { marketMessage } from '../pets/copy.ts';
+  import { marketError, marketMessage } from '../pets/copy.ts';
   import { haptic } from '../../platform.ts';
   import type { Label } from '../../labels.ts';
 
@@ -98,18 +98,15 @@
   // A battle that could not start says so at the top of step 2, which may be a screen away from the row tapped.
   let troubleEl = $state<HTMLElement>();
   /** Rated battles left today per player, as the last fight with them said; the ranking's own figure wins when it has one. */
+  const utcDay = (secs: number) => Math.floor(secs / 86400);
   let leftAfter = $state<Record<number, number>>({});
+  let leftDay = utcDay(Math.floor(Date.now() / 1000));
   let now = $state(Math.floor(Date.now() / 1000));
+  let loadId = 0;
 
   const { t, tr, format, join, settings } = display();
   /** What went wrong, in the person's language: Orien Network's own sentence when it sent one, else `fallback`. */
-  const say = (e: unknown, fallback: string) => {
-    const text = typeof e === 'string' ? e : (e as { message?: string } | null)?.message;
-    if (!text) return fallback;
-    // The desktop app's words for it, then the phone app's.
-    if (/^sign in (required|first)|^signin:|^(signed-out|account-changed|locked)$/i.test(text)) return t('Sign in to Orien first, then try again.');
-    return marketMessage(text, t, format);
-  };
+  const say = (e: unknown, fallback: string) => marketError(e, t, format, fallback);
   const fmt = (n: number) => n.toLocaleString(settings.language);
   /** "Nova, Pip and Juno": English as Britain writes it, every other language its own way. */
   const listed = (items: string[]) =>
@@ -163,12 +160,16 @@
   const lineup = $derived(selected.map(id => oriens.find(o => o.id === id)).filter((o): o is ArenaOrien => !!o));
 
   async function load() {
+    const id = ++loadId;
     refreshing = true;
     try {
       const fresh = await call('GET', '/battle/arena') as Board;
+      if (id !== loadId) return;
       board = fresh;
       failed = '';
       now = Math.floor(Date.now() / 1000);
+      const today = utcDay(now);
+      if (today !== leftDay) { leftDay = today; leftAfter = {}; }
       const held = fresh.me?.defence?.filter(id => oriens.some(o => o.id === id));
       if (held?.length) {
         savedTeam = held;
@@ -178,9 +179,10 @@
         selected = oriens.slice(0, 3).map(o => o.id);
       }
     } catch (e) {
+      if (id !== loadId) return;
       const text = say(e, t('The Arena could not be loaded.'));
       if (board) trouble = text; else failed = text;
-    } finally { refreshing = false; }
+    } finally { if (id === loadId) refreshing = false; }
   }
 
   onMount(() => {
@@ -190,11 +192,11 @@
     document.addEventListener('visibilitychange', wake);
     return () => document.removeEventListener('visibilitychange', wake);
   });
-  /** The phone's back gesture: puts a battle's result away first. False when there is none. */
+  /** The phone's back gesture: puts a battle's result away first, then the team editor. False when there is none. */
   export function back() {
-    if (!result) return false;
-    result = null;
-    return true;
+    if (result) { result = null; return true; }
+    if (editing) { editing = false; return true; }
+    return false;
   }
 
   function toggle(id: number) {
@@ -235,7 +237,11 @@
         before: res.old_rating ?? before, after: res.rating, delta: res.delta,
         rounds: res.rounds, mine: res.team, theirs: res.opponent_team,
       };
-      if (res.left_today != null) leftAfter = { ...leftAfter, [defender]: res.left_today };
+      if (res.left_today != null) {
+        const today = utcDay(Math.floor(Date.now() / 1000));
+        if (today !== leftDay) { leftDay = today; leftAfter = {}; }
+        leftAfter = { ...leftAfter, [defender]: res.left_today };
+      }
       haptic(res.outcome === 'won' ? 'success' : 'warning');
       await load();
     } catch (e) {
@@ -248,8 +254,9 @@
 
   /** When the season ends, as the end of a sentence: today, tomorrow, in 26 days. */
   const ends = $derived(daysLeft === 0 ? t('today') : daysLeft === 1 ? t('tomorrow') : format('in {0} days', daysLeft));
-  const leftOf = (row: Row) => row.left_today ?? leftAfter[row.account];
-  const leftWith = (account: number) => board?.leaderboard.find(r => r.account === account)?.left_today ?? leftAfter[account];
+  const activeLeftAfter = () => utcDay(now) === leftDay ? leftAfter : {};
+  const leftOf = (row: Row) => row.left_today ?? activeLeftAfter()[row.account];
+  const leftWith = (account: number) => board?.leaderboard.find(r => r.account === account)?.left_today ?? activeLeftAfter()[account];
 
   const last = $derived(me?.last_season ?? null);
   const recent = $derived(me?.recent ?? []);
@@ -556,7 +563,7 @@
             </header>
             {#if recent.length}
               <ul class="log">
-                {#each recent as r (r.at + ':' + r.opponent + ':' + r.attacked)}
+                {#each recent as r, i (r.at + ':' + r.opponent + ':' + r.attacked + ':' + i)}
                   <li class:won={r.won}>
                     <span class="side" aria-hidden="true">{#if r.attacked}<Swords size={15}/>{:else}<Shield size={15}/>{/if}</span>
                     <span class="said"><b>{told(r)}</b><small>{ago(r.at)}</small></span>

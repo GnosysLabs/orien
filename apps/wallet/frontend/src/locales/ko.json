@@ -1903,5 +1903,8 @@
   "Trade places": "자리 바꾸기",
   "You can't use Rays right now: {0}.": "지금은 Rays를 쓸 수 없어요: {0}.",
   "Your last house spot is kept for a waiting egg. Buy an extra house to adopt another Orien.": "내 집의 마지막 빈자리는 기다리는 알을 위해 남겨 뒀어요. 다른 Orien을 입양하려면 집을 하나 더 사세요.",
-  "Nesting: something is waiting for you": "둥지 틀기: 확인할 것이 있어요"
+  "Nesting: something is waiting for you": "둥지 틀기: 확인할 것이 있어요",
+  "This spot is kept for your waiting egg. It moves in when it hatches.": "이 자리는 부화를 기다리는 알을 위해 비워 두었습니다. 부화하면 여기로 옵니다.",
+  "This account can't enter the Carnival Arena right now.": "이 계정은 지금 카니발 아레나에 입장할 수 없습니다.",
+  "Invalid request body.": "요청 내용이 올바르지 않습니다."
 }

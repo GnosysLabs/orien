@@ -137,6 +137,8 @@ test('every sentence the Market gives about nesting, extra houses and the Arena 
   for (const sentence of said) {
     // The Arena page says this one in its own words.
     if (sentence === 'sign in required') { assert.ok(known.has('Sign in to Orien first, then try again.')); continue; }
+    // Internal 500 errors (Failure::Broken) are never shown verbatim to players.
+    if (sentence === 'Arena clock moved behind the current season.' || sentence === 'Arena battle did not reach an outcome.') continue;
     assert.ok(known.has(sentence), 'not a label: ' + sentence);
     if (/\{\d+\}/.test(sentence)) assert.ok((marketTemplates as string[]).includes(sentence), 'not a template the app matches: ' + sentence);
   }

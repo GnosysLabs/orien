@@ -893,6 +893,10 @@ impl Store {
         let tx = self.db.unchecked_transaction()?;
         if let Some(account) = pet.account {
             tx.execute("DELETE FROM pet_room_asks WHERE pet = ?1", [account])?;
+            tx.execute(
+                "UPDATE nest_requests SET status = 'expired' WHERE status = 'pending' AND (from_orien = ?1 OR to_orien = ?1)",
+                [account],
+            )?;
             tx.execute("DELETE FROM accounts WHERE id = ?1", [account])?;
         }
         tx.execute("DELETE FROM pet_messages WHERE owner = ?1", [owner])?;

@@ -1903,5 +1903,8 @@
   "Trade places": "जगह बदलें",
   "You can't use Rays right now: {0}.": "आप अभी Rays इस्तेमाल नहीं कर सकते: {0}।",
   "Your last house spot is kept for a waiting egg. Buy an extra house to adopt another Orien.": "आपके घर की आख़िरी जगह इंतज़ार कर रहे अंडे के लिए रखी गई है। एक और Orien अपनाने के लिए एक और घर खरीदें।",
-  "Nesting: something is waiting for you": "घोंसला: आपके लिए कुछ इंतज़ार कर रहा है"
+  "Nesting: something is waiting for you": "घोंसला: आपके लिए कुछ इंतज़ार कर रहा है",
+  "This spot is kept for your waiting egg. It moves in when it hatches.": "यह जगह आपके इंतज़ार कर रहे अंडे के लिए रखी है। फूटने पर वह यहाँ आ जाएगा।",
+  "This account can't enter the Carnival Arena right now.": "यह खाता अभी कार्निवल एरीना में शामिल नहीं हो सकता।",
+  "Invalid request body.": "अनुरोध का डेटा अमान्य है।"
 }

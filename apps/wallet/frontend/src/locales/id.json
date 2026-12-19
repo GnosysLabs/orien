@@ -1903,5 +1903,8 @@
   "Trade places": "Tukar tempat",
   "You can't use Rays right now: {0}.": "Kamu belum bisa memakai Rays sekarang: {0}.",
   "Your last house spot is kept for a waiting egg. Buy an extra house to adopt another Orien.": "Tempat terakhir di rumahmu disimpan untuk telur yang sedang menunggu. Beli rumah tambahan untuk mengadopsi Orien lain.",
-  "Nesting: something is waiting for you": "Bersarang: ada yang menunggumu"
+  "Nesting: something is waiting for you": "Bersarang: ada yang menunggumu",
+  "This spot is kept for your waiting egg. It moves in when it hatches.": "Tempat ini disiapkan untuk telurmu yang sedang menunggu. Ia akan pindah ke sini saat menetas.",
+  "This account can't enter the Carnival Arena right now.": "Akun ini tidak dapat masuk ke Arena Karnaval saat ini.",
+  "Invalid request body.": "Isi permintaan tidak valid."
 }

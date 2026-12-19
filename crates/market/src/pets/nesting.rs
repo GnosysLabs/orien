@@ -484,6 +484,12 @@ impl Store {
         if !has_answered {
             self.db.execute("ALTER TABLE nest_requests ADD COLUMN answered INTEGER NOT NULL DEFAULT 0", [])?;
         }
+        self.db.execute_batch(
+            "CREATE INDEX IF NOT EXISTS nest_requests_accepted_from ON nest_requests(from_orien, answered) WHERE status = 'accepted';
+             CREATE INDEX IF NOT EXISTS nest_requests_accepted_to ON nest_requests(to_orien, answered) WHERE status = 'accepted';
+             CREATE INDEX IF NOT EXISTS nest_requests_pending_from ON nest_requests(from_orien) WHERE status = 'pending';
+             CREATE INDEX IF NOT EXISTS nest_requests_pending_to ON nest_requests(to_orien) WHERE status = 'pending';",
+        )?;
         Ok(())
     }
 
@@ -769,22 +775,22 @@ impl Store {
     /// List `owner`'s unhatched eggs.
     pub fn nest_eggs(&self, owner: i64, at: u64) -> Result<Vec<Value>> {
         let mut q = self.db.prepare_cached(
-            "SELECT e.id, e.seed, e.genes, e.parent_a, e.parent_b, e.created, e.hatch_at, pa.name, pb.name
+            "SELECT e.id, e.seed, e.parent_a, e.parent_b, e.created, e.hatch_at, pa.name, pb.name
              FROM pet_eggs e
              LEFT JOIN accounts pa ON pa.id = e.parent_a
              LEFT JOIN accounts pb ON pb.id = e.parent_b
              WHERE e.owner = ?1 AND e.hatched IS NULL ORDER BY e.id",
         )?;
         let rows = q.query_map([owner], |r| {
-            let hatch_at: i64 = r.get(6)?;
+            let hatch_at: i64 = r.get(5)?;
             Ok(json!({
                 "id": r.get::<_, i64>(0)?,
                 "seed": r.get::<_, i64>(1)?,
-                "parent_a": r.get::<_, i64>(3)?,
-                "parent_b": r.get::<_, i64>(4)?,
-                "parent_a_name": r.get::<_, Option<String>>(7)?,
-                "parent_b_name": r.get::<_, Option<String>>(8)?,
-                "created": r.get::<_, i64>(5)?,
+                "parent_a": r.get::<_, i64>(2)?,
+                "parent_b": r.get::<_, i64>(3)?,
+                "parent_a_name": r.get::<_, Option<String>>(6)?,
+                "parent_b_name": r.get::<_, Option<String>>(7)?,
+                "created": r.get::<_, i64>(4)?,
                 "hatch_at": hatch_at,
                 "ready": at as i64 >= hatch_at,
             }))
@@ -810,10 +816,9 @@ impl Store {
         self.new_name(&format!("Egg{}", hex::encode(random::<6>()?)), None)
     }
 
-    /// Hatches a ready nested egg into a free house spot, once. It takes
-    /// the name its owner gives it, as any Orien does, or a friendly one
-    /// nobody has when they give none. Gives its account and its name.
-    pub fn hatch_egg(&self, owner: i64, egg_id: i64, name: Option<&str>, at: u64) -> Result<(i64, String)> {
+    /// Validates that `owner` can hatch `egg_id` at `at` with optional `name`,
+    /// without mutating anything or running a seed search.
+    fn check_hatch(&self, owner: i64, egg_id: i64, name: Option<&str>, at: u64) -> Result<(i64, String, crate::pets::Pet, Option<String>)> {
         let row: Option<(i64, String, i64)> = self
             .db
             .query_row(
@@ -827,6 +832,18 @@ impl Store {
         // The house keeps its time zone and pantry on the Orien in Messages.
         let pet = self.pet(owner)?.context("Adopt an Orien first, then hatch this egg.")?;
         ensure!((self.oriens(owner)?.len() as i64) < self.house_capacity(owner)?, "No free house spot.");
+        let chosen = match name.map(|name| name.trim().trim_start_matches('@')).filter(|name| !name.is_empty()) {
+            Some(chosen) => Some(self.new_name(chosen, None)?),
+            None => None,
+        };
+        Ok((seed, genes_raw, pet, chosen))
+    }
+
+    /// Hatches a ready nested egg into a free house spot, once. It takes
+    /// the name its owner gives it, as any Orien does, or a friendly one
+    /// nobody has when they give none. Gives its account and its name.
+    pub fn hatch_egg(&self, owner: i64, egg_id: i64, name: Option<&str>, at: u64) -> Result<(i64, String)> {
+        let (seed, genes_raw, pet, chosen) = self.check_hatch(owner, egg_id, name, at)?;
         // An egg nothing found a seed for yet: one from before eggs were
         // given the seed that draws what they inherited, or one whose
         // search never finished. The long search is `settle`'s, with the
@@ -839,8 +856,8 @@ impl Store {
             genes = found;
             (seed, serde_json::to_string(&genes)?)
         };
-        let name = match name.map(|name| name.trim().trim_start_matches('@')).filter(|name| !name.is_empty()) {
-            Some(chosen) => self.new_name(chosen, None)?,
+        let name = match chosen {
+            Some(chosen) => chosen,
             None => self.baby_name()?,
         };
         let (_, traits, likes) = super::house::hatchling()?;
@@ -852,8 +869,8 @@ impl Store {
         )?;
         let account = self.db.last_insert_rowid();
         self.db.execute(
-            "INSERT INTO pet_home (owner, account, seed, traits, likes, hatched, fed_days, fed_day, fed_at, moved)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1, ?7, ?6, ?6)",
+            "INSERT INTO pet_home (owner, account, seed, traits, likes, hatched, fed_days, fed_day, fed_at, noted_day, moved)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1, ?7, ?6, ?7, ?6)",
             params![owner, account, seed, traits, likes, at as i64, local_day(at, pet.tz)],
         )?;
         self.db.execute(
@@ -1011,7 +1028,10 @@ impl Store {
         let (from_owner, from_orien, to_orien, expires, status) = row.context("No such nest request.")?;
         ensure!(status == "pending", "This nest request is no longer pending.");
         ensure!((at as i64) < expires, "This nest request has expired.");
-        ensure!(!self.blocked_either(from_owner, to_owner)? && !self.is_suspended(from_owner)?, "This nest request is no longer pending.");
+        ensure!(
+            !self.blocked_either(from_owner, to_owner)? && !self.is_suspended(from_owner)? && !self.is_suspended(to_owner)?,
+            "This nest request is no longer pending."
+        );
         ensure!(self.free_spot(from_owner)?, "The sender has no free house spot.");
         ensure!(self.free_spot(to_owner)?, "You have no free house spot.");
         let theirs = self.check_parent(from_owner, from_orien, Whose::Theirs, at)?;
@@ -1036,7 +1056,19 @@ impl Store {
         Ok((egg_a, egg_b))
     }
 
-    pub fn nest_decline(&self, to_owner: i64, req_id: i64) -> Result<()> {
+    pub fn nest_decline(&self, to_owner: i64, req_id: i64, at: u64) -> Result<()> {
+        let row: Option<(i64, i64, String)> = self
+            .db
+            .query_row(
+                "SELECT from_owner, expires, status FROM nest_requests WHERE id = ?1 AND to_owner = ?2",
+                params![req_id, to_owner],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()?;
+        let (from_owner, expires, status) = row.context("No pending nest request found.")?;
+        ensure!(status == "pending", "No pending nest request found.");
+        ensure!(expires > at as i64, "This nest request has expired.");
+        ensure!(!self.blocked_either(from_owner, to_owner)? && !self.is_suspended(from_owner)?, "No pending nest request found.");
         let changed = self.db.execute(
             "UPDATE nest_requests SET status = 'declined' WHERE id = ?1 AND to_owner = ?2 AND status = 'pending'",
             params![req_id, to_owner],
@@ -1266,14 +1298,14 @@ async fn request(State(app): State<Arc<App>>, headers: HeaderMap, Json(body): Js
 async fn accept(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Result<Response, Failure> {
     let owner = owner_of(&app, &headers)?;
     let (egg_a, egg_b) = app.store().nest_accept(owner, id, now()).map_err(refused)?;
-    settle(&app, &[egg_a, egg_b], None).await;
     tell(&app, id, Told::Accepted);
+    settle(&app, &[egg_a, egg_b], None).await;
     Ok(Json(json!({ "egg_a": egg_a, "egg_b": egg_b })).into_response())
 }
 
 async fn decline(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Result<Response, Failure> {
     let owner = owner_of(&app, &headers)?;
-    app.store().nest_decline(owner, id).map_err(refused)?;
+    app.store().nest_decline(owner, id, now()).map_err(refused)?;
     tell(&app, id, Told::Declined);
     Ok(Json(json!({ "ok": true })).into_response())
 }
@@ -1293,7 +1325,12 @@ async fn setting(State(app): State<Arc<App>>, headers: HeaderMap, Json(body): Js
 /// The body is optional: an app that names nothing sends none, or `{}`.
 async fn hatch(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, body: axum::body::Bytes) -> Result<Response, Failure> {
     let owner = owner_of(&app, &headers)?;
-    let body: HatchBody = serde_json::from_slice(&body).unwrap_or_default();
+    let body: HatchBody = if body.iter().all(|b| b.is_ascii_whitespace()) {
+        HatchBody::default()
+    } else {
+        serde_json::from_slice(&body).map_err(|_| Failure::Refused("Invalid request body.".into()))?
+    };
+    app.store().check_hatch(owner, id, body.name.as_deref(), now()).map_err(refused)?;
     // An egg whose seed doesn't draw what it inherited yet gets it now.
     settle(&app, &[id], Some(owner)).await;
     let store = app.store();
@@ -1761,7 +1798,7 @@ mod tests {
         assert_eq!((store.nest_twin_left(hers, t + 60).unwrap(), store.nest_twin_left(his, t + 60).unwrap()), (1, 1));
         // Answered once: a second tap, a decline or a cancel find nothing waiting.
         refused_with(store.nest_accept(sam, asked, t + 61), "no longer pending");
-        refused_with(store.nest_decline(sam, asked), "No pending nest request");
+        refused_with(store.nest_decline(sam, asked, t + 61), "No pending nest request");
         refused_with(store.nest_cancel(maya, asked), "No pending nest request");
         assert_eq!((rays(&store, maya), eggs(&store, maya), eggs(&store, sam)), (0, 1, 1));
         // Each egg is its owner's, with their own Orien first, and the two babies are family.
@@ -1774,7 +1811,7 @@ mod tests {
         let store = Store::in_memory().unwrap();
         let ((maya, hers), (sam, his), t) = neighbours(&store, 100);
         let first = store.nest_request(maya, hers, sam, his, t).unwrap();
-        store.nest_decline(sam, first).unwrap();
+        store.nest_decline(sam, first, t).unwrap();
         refused_with(store.nest_accept(sam, first, t), "no longer pending");
         let second = store.nest_request(maya, hers, sam, his, t).unwrap();
         store.nest_cancel(maya, second).unwrap();
@@ -1946,6 +1983,24 @@ mod tests {
             None => request.body(axum::body::Body::empty()),
         }
         .unwrap();
+        let response = crate::api::router(app.clone()).oneshot(request).await.unwrap();
+        let status = response.status();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+    }
+
+    /// Sends raw bytes as the request body (for testing malformed or whitespace-only JSON).
+    async fn ask_raw(app: &Arc<App>, session: Option<&str>, method: &str, path: &str, body: &'static [u8]) -> (axum::http::StatusCode, Value) {
+        use http_body_util::BodyExt;
+        use tower::ServiceExt;
+        let mut request = axum::http::Request::builder().method(method).uri(format!("/api/market{path}"));
+        if let Some(session) = session {
+            request = request.header(axum::http::header::COOKIE, format!("{}={session}", crate::api::COOKIE));
+        }
+        let request = request
+            .header(axum::http::header::CONTENT_TYPE, "application/json")
+            .body(axum::body::Body::from(body))
+            .unwrap();
         let response = crate::api::router(app.clone()).oneshot(request).await.unwrap();
         let status = response.status();
         let bytes = response.into_body().collect().await.unwrap().to_bytes();
@@ -2137,6 +2192,187 @@ mod tests {
         for block in [Block::Young, Block::Hungry, Block::Spent, Block::Resting] {
             assert!(!block.refusal().is_empty() && !block.why(0).is_empty());
         }
+    }
+
+    #[tokio::test]
+    async fn decline_route_notifies_and_rejects_blocked_expired_or_suspended_requests() {
+        use axum::http::StatusCode;
+        let store = Store::in_memory().unwrap();
+        let ((maya, hers), (sam, his), _) = neighbours(&store, 100);
+        let t = now();
+        grow(&store, maya, t);
+        grow(&store, sam, t);
+        let maya_s = store.start_session(maya).unwrap();
+        let sam_s = store.start_session(sam).unwrap();
+        let app = app(store);
+
+        let (status, sent) = ask(&app, Some(maya_s.as_str()), "POST", "/pets/nest/request", Some(json!({ "from_orien": hers, "to_owner": sam, "to_orien": his }))).await;
+        assert_eq!(status, StatusCode::OK, "{sent}");
+        let id = sent["id"].as_i64().unwrap();
+        app.take_events();
+
+        let (status, body) = ask(&app, Some(sam_s.as_str()), "POST", &format!("/pets/nest/requests/{id}/decline"), None).await;
+        assert_eq!((status, body), (StatusCode::OK, json!({ "ok": true })));
+        let told = app.take_events();
+        assert_eq!(told.len(), 1, "{told:?}");
+        assert_eq!((told[0].account, told[0].body.as_str()), (maya, "sam said no to nesting maya_pet with sam_pet"));
+
+        // A second request declined after blocking fails, stays pending, and notifies nobody.
+        let (status, sent) = ask(&app, Some(maya_s.as_str()), "POST", "/pets/nest/request", Some(json!({ "from_orien": hers, "to_owner": sam, "to_orien": his }))).await;
+        assert_eq!(status, StatusCode::OK, "{sent}");
+        let second = sent["id"].as_i64().unwrap();
+        app.take_events();
+        app.store().block_account(sam, maya, true).unwrap();
+        let (status, body) = ask(&app, Some(sam_s.as_str()), "POST", &format!("/pets/nest/requests/{second}/decline"), None).await;
+        assert_eq!((status, body), (StatusCode::BAD_REQUEST, json!({ "error": "No pending nest request found." })));
+        assert!(app.take_events().is_empty());
+        let status_in_db: String = app.store().db.query_row("SELECT status FROM nest_requests WHERE id = ?1", [second], |r| r.get(0)).unwrap();
+        assert_eq!(status_in_db, "pending");
+        app.store().block_account(sam, maya, false).unwrap();
+
+        // Declining an expired request fails, stays pending, and notifies nobody.
+        app.store().db.execute("UPDATE nest_requests SET expires = 0 WHERE id = ?1", [second]).unwrap();
+        let (status, body) = ask(&app, Some(sam_s.as_str()), "POST", &format!("/pets/nest/requests/{second}/decline"), None).await;
+        assert_eq!((status, body), (StatusCode::BAD_REQUEST, json!({ "error": "This nest request has expired." })));
+        assert!(app.take_events().is_empty());
+        let status_in_db: String = app.store().db.query_row("SELECT status FROM nest_requests WHERE id = ?1", [second], |r| r.get(0)).unwrap();
+        assert_eq!(status_in_db, "pending");
+
+        // Declining when the asker is suspended fails, stays pending, and notifies nobody.
+        app.store().db.execute("UPDATE nest_requests SET expires = ?2 WHERE id = ?1", params![second, now() as i64 + 3600]).unwrap();
+        app.store().db.execute("INSERT INTO suspended (account, reason, at) VALUES (?1, 'spam', ?2)", params![maya, now() as i64]).unwrap();
+        let (status, body) = ask(&app, Some(sam_s.as_str()), "POST", &format!("/pets/nest/requests/{second}/decline"), None).await;
+        assert_eq!((status, body), (StatusCode::BAD_REQUEST, json!({ "error": "No pending nest request found." })));
+        assert!(app.take_events().is_empty());
+        let status_in_db: String = app.store().db.query_row("SELECT status FROM nest_requests WHERE id = ?1", [second], |r| r.get(0)).unwrap();
+        assert_eq!(status_in_db, "pending");
+    }
+
+    #[tokio::test]
+    async fn hatch_with_malformed_json_returns_400_and_leaves_egg_unsettled() {
+        use axum::http::StatusCode;
+        let store = Store::in_memory().unwrap();
+        let (maya, a, b, t) = two(&store, "maya");
+        let child = inherit(&genes_from_seed(11), a, &genes_from_seed(12), b).unwrap();
+        let egg = old_egg(&store, maya, &child, t);
+        let hers = store.start_session(maya).unwrap();
+        let app = app(store);
+
+        let (status, body) = ask_raw(&app, Some(hers.as_str()), "POST", &format!("/pets/eggs/{egg}/hatch"), b"{bad").await;
+        assert_eq!((status, body), (StatusCode::BAD_REQUEST, json!({ "error": "Invalid request body." })));
+        assert_eq!(eggs(&app.store(), maya), 1);
+        assert_eq!(app.store().eggs_unsettled(&[egg], Some(maya)).unwrap().len(), 1);
+
+        let (status, body) = ask_raw(&app, Some(hers.as_str()), "POST", &format!("/pets/eggs/{egg}/hatch"), br#"{"name": 123}"#).await;
+        assert_eq!((status, body), (StatusCode::BAD_REQUEST, json!({ "error": "Invalid request body." })));
+        assert_eq!(eggs(&app.store(), maya), 1);
+
+        // Reserved name fails before `settle` runs.
+        let (status, body) = ask(&app, Some(hers.as_str()), "POST", &format!("/pets/eggs/{egg}/hatch"), Some(json!({ "name": "admin" }))).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+        assert!(body["error"].as_str().unwrap_or_default().contains("kept for Orien itself"), "{body}");
+        assert_eq!(eggs(&app.store(), maya), 1);
+        assert_eq!(app.store().eggs_unsettled(&[egg], Some(maya)).unwrap().len(), 1);
+
+        // Whitespace-only body defaults cleanly and hatches with a random name.
+        let (status, baby) = ask_raw(&app, Some(hers.as_str()), "POST", &format!("/pets/eggs/{egg}/hatch"), b"   \n\t ").await;
+        assert_eq!(status, StatusCode::OK, "{baby}");
+        assert!(baby["name"].is_string() && eggs(&app.store(), maya) == 0);
+    }
+
+    #[test]
+    fn hatch_egg_rejects_reserved_names_and_initializes_noted_day() {
+        let store = Store::in_memory().unwrap();
+        let (maya, a, b, t) = two(&store, "maya");
+        let pet = store.pet(maya).unwrap().unwrap();
+        let child = inherit(&genes_from_seed(11), a, &genes_from_seed(12), b).unwrap();
+        let egg = old_egg(&store, maya, &child, t);
+
+        refused_with(store.hatch_egg(maya, egg, Some("admin"), t), "kept for Orien itself");
+        refused_with(store.hatch_egg(maya, egg, Some("orien_baby"), t), "kept for Orien itself");
+        assert_eq!(eggs(&store, maya), 1);
+
+        let generated = store.baby_name().unwrap();
+        assert!(crate::store::username(&generated).is_ok() && !crate::store::reserved(&generated), "{generated}");
+
+        let hatch_time = t + 2 * DAYS;
+        let (baby, _) = store.hatch_egg(maya, egg, None, hatch_time).unwrap();
+        let (fed_day, noted_day): (i64, i64) = store
+            .db
+            .query_row("SELECT fed_day, noted_day FROM pet_home WHERE account = ?1", [baby], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap();
+        let expected = local_day(hatch_time, pet.tz);
+        assert_eq!((fed_day, noted_day), (expected, expected));
+    }
+
+    #[test]
+    fn nest_accept_rejects_when_parent_becomes_ineligible_after_ask() {
+        let store = Store::in_memory().unwrap();
+        let ((maya, hers), (sam, his), t) = neighbours(&store, 1000);
+        houses(&store, maya, 4);
+        houses(&store, sam, 4);
+        let asked = store.nest_request(maya, hers, sam, his, t).unwrap();
+
+        // Simulate midnight rollover leaving the acceptor's Orien hungry.
+        store.db.execute("UPDATE pets SET fed_day = fed_day - 1 WHERE owner = ?1", [sam]).unwrap();
+        refused_with(store.nest_accept(sam, asked, t + 60), "Feed your Orien today first.");
+        grow(&store, sam, t + 60);
+
+        // Simulate midnight rollover leaving the asker's Orien hungry.
+        store.db.execute("UPDATE pets SET fed_day = fed_day - 1 WHERE owner = ?1", [maya]).unwrap();
+        refused_with(store.nest_accept(sam, asked, t + 60), "Their Orien hasn't been fed today.");
+        grow(&store, maya, t + 60);
+
+        // Suspended acceptor cannot accept even if free.
+        store.db.execute("INSERT INTO suspended (account, reason, at) VALUES (?1, 'test', ?2)", params![sam, t as i64]).unwrap();
+        refused_with(store.nest_accept(sam, asked, t + 60), "no longer pending");
+        store.db.execute("DELETE FROM suspended WHERE account = ?1", [sam]).unwrap();
+
+        // Weekly twin limit reached between ask and accept: first check acceptor's limit, then asker's.
+        store.db.execute(
+            "INSERT INTO nest_requests (from_owner, from_orien, to_owner, to_orien, status, created, expires, answered)
+             VALUES (?1, 0, ?2, ?3, 'accepted', ?4, ?4, ?4), (?1, 0, ?2, ?3, 'accepted', ?4, ?4, ?4)",
+            params![maya, sam, his, (t + 60) as i64],
+        ).unwrap();
+        assert_eq!(store.nest_twin_left(his, t + 60).unwrap(), 0);
+        refused_with(store.nest_accept(sam, asked, t + 60), "Your Orien has had its 2 twin nests this week.");
+        store.db.execute("DELETE FROM nest_requests WHERE from_orien = 0", []).unwrap();
+        store.db.execute(
+            "INSERT INTO nest_requests (from_owner, from_orien, to_owner, to_orien, status, created, expires, answered)
+             VALUES (?1, ?2, ?3, 0, 'accepted', ?4, ?4, ?4), (?1, ?2, ?3, 0, 'accepted', ?4, ?4, ?4)",
+            params![maya, hers, sam, (t + 60) as i64],
+        ).unwrap();
+        assert_eq!(store.nest_twin_left(hers, t + 60).unwrap(), 0);
+        refused_with(store.nest_accept(sam, asked, t + 60), "Their Orien has had its 2 twin nests this week.");
+        assert_eq!((eggs(&store, maya), eggs(&store, sam), nests(&store, hers), nests(&store, his)), (0, 0, 0, 0));
+    }
+
+    #[test]
+    fn egg_waits_with_one_orien_and_two_waiting_twin_eggs() {
+        let store = Store::in_memory().unwrap();
+        let (maya, hers, t) = one(&store, "maya");
+        let (_, his, _) = one(&store, "sam");
+        assert_eq!((store.egg_waits(maya).unwrap(), store.egg_price(maya).unwrap()), (false, Some(crate::pets::house::EGGS[1])));
+        let child = inherit(&genes_from_seed(1), hers, &genes_from_seed(2), his).unwrap();
+        old_egg(&store, maya, &child, t);
+        old_egg(&store, maya, &child, t);
+        assert_eq!((store.oriens(maya).unwrap().len(), eggs(&store, maya), store.nest_free_spots(maya).unwrap()), (1, 2, 0));
+        assert!(store.egg_waits(maya).unwrap());
+        assert_eq!(store.egg_price(maya).unwrap(), None);
+        refused_with(store.egg_allowed(maya), "kept for a waiting egg");
+        let v = crate::pets::view(&store, maya, t).unwrap();
+        assert_eq!(v["prices"]["rays"]["egg_waiting"], true);
+        assert!(v["prices"]["rays"]["egg"].is_null());
+    }
+
+    #[test]
+    fn pet_reset_expires_pending_nest_requests() {
+        let store = Store::in_memory().unwrap();
+        let ((maya, hers), (sam, his), t) = neighbours(&store, 100);
+        let req = store.nest_request(maya, hers, sam, his, t).unwrap();
+        store.pet_reset(maya).unwrap();
+        let status: String = store.db.query_row("SELECT status FROM nest_requests WHERE id = ?1", [req], |r| r.get(0)).unwrap();
+        assert_eq!(status, "expired");
     }
 
     #[test]

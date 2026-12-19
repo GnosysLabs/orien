@@ -1903,5 +1903,8 @@
   "Trade places": "交換位置",
   "You can't use Rays right now: {0}.": "暫時無法使用 Rays：{0}。",
   "Your last house spot is kept for a waiting egg. Buy an extra house to adopt another Orien.": "你最後一個空位留給了一顆等待孵化的蛋。再添購一間房子，才能再領養一隻 Orien。",
-  "Nesting: something is waiting for you": "築巢：有新動態等著你"
+  "Nesting: something is waiting for you": "築巢：有新動態等著你",
+  "This spot is kept for your waiting egg. It moves in when it hatches.": "這個位置已為等待孵化的蛋留出。孵化後會住進來。",
+  "This account can't enter the Carnival Arena right now.": "此帳戶目前無法進入嘉年華競技場。",
+  "Invalid request body.": "請求內容無效。"
 }

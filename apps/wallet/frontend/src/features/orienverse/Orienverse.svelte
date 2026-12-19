@@ -189,9 +189,12 @@
   // A dot on Nesting when something waits there: an egg ready to hatch, or another player asking.
   // It only looks; a session that ended is left for the page itself to notice.
   let nestDue = $state(false);
+  let nestTick = $state(0);
   const nestHome = $derived(world?.mine ?? null);
   $effect(() => {
-    if (nestHome == null || viewer == null || !act || nesting) return;
+    void nestTick;
+    if (nestHome == null || viewer == null || !act) { nestDue = false; return; }
+    if (nesting) return;
     const ask = legacy?.market ?? direct;
     let stale = false;
     ask('GET', '/pets/nest').then((nest: { eggs?: { ready?: boolean; hatch_at?: number }[]; requests?: { direction?: string; status?: string }[] } | null) => {
@@ -235,12 +238,17 @@
   onMount(() => {
     void refresh();
     const wake = () => { if (!document.hidden) void refresh(); };
+    const seen = () => {
+      if (document.hidden) return;
+      void refresh();
+      if (!nesting) nestTick++;
+    };
     const timer = setInterval(wake, 30000);
-    document.addEventListener('visibilitychange', wake);
+    document.addEventListener('visibilitychange', seen);
     return () => {
       disposed = true;
       clearInterval(timer);
-      document.removeEventListener('visibilitychange', wake);
+      document.removeEventListener('visibilitychange', seen);
       current?.destroy();
     };
   });

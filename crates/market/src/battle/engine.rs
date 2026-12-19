@@ -544,6 +544,11 @@ impl Battle {
         self.step
     }
 
+    /// The turn about to be played (1 before any).
+    pub fn turn_number(&self) -> u32 {
+        self.turn
+    }
+
     pub fn outcome(&self) -> Option<Outcome> {
         self.outcome
     }

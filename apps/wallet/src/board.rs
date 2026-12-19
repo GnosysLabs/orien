@@ -976,13 +976,14 @@ fn session_route(method: &str, path: &str) -> bool {
     // the reader's language, local day, read marker and pagination.
     // A twin-egg request by number: the one asked accepts or declines it,
     // the one who asked takes it back.
+    let numbered = |id: &str| !id.is_empty() && id.len() <= 19 && !id.starts_with('0') && id.bytes().all(|b| b.is_ascii_digit());
     let nest_req = |rest: &str| {
         let Some((id, tail)) = rest.split_once('/') else { return false };
-        !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()) && matches!(tail, "accept" | "decline" | "cancel")
+        numbered(id) && matches!(tail, "accept" | "decline" | "cancel")
     };
     let egg_hatch = |rest: &str| {
         let Some((id, tail)) = rest.split_once('/') else { return false };
-        !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()) && tail == "hatch"
+        numbered(id) && tail == "hatch"
     };
     let pets = match method {
         "GET" => path == "/pets/summary" || path == "/pets/world" || path == "/pets/nest" || number("/pets/world?district=") || matches!(path.split('?').next(), Some("/pets/me" | "/pets/messages")),
@@ -1004,8 +1005,7 @@ fn session_route(method: &str, path: &str) -> bool {
             Some((id, tail)) => (id, Some(tail)),
             None => (rest, None),
         };
-        let numbered = !id.is_empty() && id.len() <= 19 && !id.starts_with('0') && id.bytes().all(|b| b.is_ascii_digit());
-        numbered && matches!((method, tail), ("GET", None) | ("POST", Some("round" | "leave")))
+        numbered(id) && matches!((method, tail), ("GET", None) | ("POST", Some("round" | "leave")))
     };
     let zone = |tz: &str| tz.strip_prefix('-').unwrap_or(tz).parse::<u16>().is_ok_and(|m| m <= 840) && tz.len() <= 4;
     let battle = match path.strip_prefix("/battle/") {

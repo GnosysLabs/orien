@@ -22,16 +22,36 @@ const patterns = marketTemplates.map(template => [
   template,
 ] as const);
 
+const AUTH_ERROR = /^sign in (required|first)|^signin:|^(signed-out|account-changed|locked)$/i;
+
+function knownText(said: string, t: Display['t']): string | null {
+  if (known.has(said)) return t(said as Parameters<Display['t']>[0]);
+  if (said && said[0] !== said[0]!.toLowerCase()) {
+    const lower = said[0]!.toLowerCase() + said.slice(1);
+    if (known.has(lower)) return t(lower as Parameters<Display['t']>[0]);
+  }
+  return null;
+}
+
 export function marketMessage(text: string, t: Display['t'], format: Display['format']) {
   // The phone app adds a full stop to a refusal that has none, so a reason
   // the Market wrote without one is also tried as it was sent.
   for (const said of text.endsWith('.') ? [text, text.slice(0, -1)] : [text]) {
-    if (known.has(said)) return t(said as Parameters<Display['t']>[0]);
+    const direct = knownText(said, t);
+    if (direct !== null) return direct;
     for (const [pattern, template] of patterns) {
       const match = pattern.exec(said);
       // A value that is itself one of Orien Network's phrases (a reason) is said in the person's language too.
-      if (match) return format(template, ...match.slice(1).map(value => known.has(value) ? t(value as Parameters<Display['t']>[0]) : value));
+      if (match) return format(template, ...match.slice(1).map(value => knownText(value, t) ?? value));
     }
   }
   return text;
+}
+
+export function marketError(error: unknown, t: Display['t'], format: Display['format'], fallback?: string): string {
+  const text = typeof error === 'string' ? error : (error as { message?: string } | null)?.message;
+  if (!text) return fallback ?? marketMessage(String(error), t, format);
+  // The desktop app's words for it, then the phone app's.
+  if (AUTH_ERROR.test(text)) return t('Sign in to Orien first, then try again.');
+  return marketMessage(text, t, format);
 }

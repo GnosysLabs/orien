@@ -12,7 +12,7 @@
   import type { Outfit } from './outfits.ts';
   import { display } from '../../preferences.svelte.ts';
   import Ray from '../../components/Ray.svelte';
-  import { marketMessage } from './copy.ts';
+  import { marketError, marketMessage } from './copy.ts';
   import { market } from '../orienverse/market.ts';
   import { haptic, keepInView } from '../../platform.ts';
 
@@ -55,10 +55,10 @@
     reload: () => Promise<void> | void;
   } = $props();
 
-  const { t, format } = display();
+  const { t, tr, format } = display();
   const door = market();
   const said = (text: string) => marketMessage(text, t, format);
-  const fault = (e: unknown) => said(String((e as { message?: string } | null)?.message ?? e));
+  const fault = (e: unknown) => marketError(e, t, format);
   const nameOf = (o: { name: string | null } | null | undefined) => o?.name ?? t('Orien');
 
   const MIN_FED_DAYS = 7;
@@ -70,6 +70,7 @@
   let found = $state<Partner | null>(null);
   let theirs = $state(0);
   let seeking = $state(false);
+  let findId = 0;
   let busy = $state(false);
   /** What went wrong finding the player. */
   let issue = $state('');
@@ -133,7 +134,7 @@
     if (!found.allowed || found.reason) return t('Find a different player to ask.');
     if (!partner) return t('Pick one of their Oriens.');
     if (left <= 0) return format('You’ve sent all {0} requests for today.', daily);
-    if (!free && info.pay_blocked) return format('You can’t pay with Rays yet: {0}.', info.pay_blocked);
+    if (!free && info.pay_blocked) return format('You can’t pay with Rays yet: {0}.', tr(info.pay_blocked));
     if (!free && picked.cost != null && rays != null && rays < picked.cost) return format('You need {0} Rays and have {1}.', picked.cost, rays);
     return '';
   });
@@ -160,6 +161,8 @@
   }
 
   function stop() {
+    findId++;
+    seeking = false;
     open = false; mine = 0; wanted = ''; found = null; theirs = 0; issue = '';
   }
   /** The phone's back gesture: closes the asking, not the whole page. False when it isn't open. */
@@ -172,16 +175,23 @@
   /** Looks the player up. Their Oriens come back marked for the Orien you picked, so it is asked again when that changes. */
   async function find(quiet = false) {
     const who = (quiet ? found?.owner.name ?? '' : wanted).trim().replace(/^@/, '');
-    if (!who || seeking) return;
+    if (!who) return;
+    const id = ++findId;
     seeking = true; issue = '';
     if (!quiet) { found = null; theirs = 0; }
     try {
       const answer = await door('POST', '/pets/nest/partner', { name: who, from_orien: mine || null }) as Partner;
+      if (id !== findId) return;
       found = answer;
       if (!answer.oriens.some(x => x.id === theirs && x.ready && !x.family && !x.asked)) theirs = 0;
     } catch (e) {
-      if (!quiet) issue = fault(e);
-    } finally { seeking = false; }
+      if (id !== findId) return;
+      if (quiet && found) {
+        found = { ...found, oriens: found.oriens.map(x => ({ ...x, family: false, asked: false })) };
+        theirs = 0;
+      }
+      issue = fault(e);
+    } finally { if (id === findId) seeking = false; }
   }
 
   function pickMine(id: number) {

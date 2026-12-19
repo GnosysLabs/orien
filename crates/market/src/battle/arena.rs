@@ -31,11 +31,11 @@
 //! earn Rays, not a free shop account). Someone who can't yet keeps the
 //! reward: it is paid when they next open the arena able to earn.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Result, ensure};
 use axum::extract::State;
 use axum::http::{HeaderMap, header};
 use axum::response::{IntoResponse, Response};
@@ -45,7 +45,8 @@ use rusqlite::{OptionalExtension, params};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::api::{App, Failure, refused};
+use crate::api::{App, Failure};
+use crate::battle::adventure::{Refusal, TEAM_TWICE};
 use crate::battle::engine::{Battle, Outcome, Setup};
 use crate::battle::team;
 use crate::rays::{Kind, RAY};
@@ -53,7 +54,9 @@ use crate::store::{Store, now, random};
 
 /// Starting Elo-style rating.
 pub const START_RATING: i64 = 1000;
-/// Nobody's rating goes under this.
+/// Nobody's rating goes under this. When a loss clamps at this floor, the
+/// loser drops less than `elo_delta` while the winner still gains the full
+/// delta, so ratings near the floor aren't strictly zero-sum.
 pub const LOWEST_RATING: i64 = 100;
 /// Season length: 4 weeks.
 pub const SEASON_DAYS: u64 = 28;
@@ -72,6 +75,11 @@ pub const THREE_TODAY: &str = "You already battled this opponent 3 times today."
 pub const NO_ORIEN: &str = "Adopt an Orien to enter the Carnival Arena.";
 pub const NOT_IN_ARENA: &str = "That player hasn't entered the Carnival Arena yet.";
 pub const NO_OPPONENT_ORIEN: &str = "That opponent has no Oriens ready for the arena.";
+pub const CANT_ENTER: &str = "This account can't enter the Carnival Arena right now.";
+
+fn no(reason: impl Into<String>) -> anyhow::Error {
+    Refusal(reason.into()).into()
+}
 
 /// League name and season reward in whole Rays for a rating. `rank`
 /// counts from 0.
@@ -207,8 +215,22 @@ impl Store {
         }
         self.db.execute_batch(
             "CREATE INDEX IF NOT EXISTS arena_profiles_by_season ON arena_profiles(season, rating);
-             CREATE INDEX IF NOT EXISTS arena_matches_by_defender ON arena_matches(defender, id);",
+             CREATE INDEX IF NOT EXISTS arena_matches_by_defender ON arena_matches(defender, id);
+             CREATE INDEX IF NOT EXISTS arena_matches_by_attacker ON arena_matches(season, attacker, id);
+             CREATE INDEX IF NOT EXISTS arena_matches_by_season_defender ON arena_matches(season, defender, id);
+             CREATE INDEX IF NOT EXISTS arena_matches_attacker_day ON arena_matches(attacker, day, defender);",
         )?;
+        Ok(())
+    }
+
+    fn arena_blocked(&self, account: i64) -> Result<bool> {
+        Ok(self.is_suspended(account)? || self.room_banned(account)?)
+    }
+
+    fn ensure_season_not_future(&self, account: i64, season: i64) -> Result<()> {
+        let existing: Option<i64> =
+            self.db.query_row("SELECT season FROM arena_profiles WHERE account = ?1", [account], |r| r.get(0)).optional()?;
+        ensure!(existing.is_none_or(|s| s <= season), "Arena clock moved behind the current season.");
         Ok(())
     }
 
@@ -233,20 +255,29 @@ impl Store {
         }
         let tx = self.db.unchecked_transaction()?;
         for old in &ended {
-            let rows: Vec<(i64, i64, i64, i64, i64)> = {
+            let rows: Vec<(i64, i64, i64, i64, i64, bool)> = {
                 let mut q = self.db.prepare_cached(
-                    "SELECT account, rating, wins, losses, defence_wins + defence_losses FROM arena_profiles
-                     WHERE season = ?1 ORDER BY rating DESC, wins DESC, account",
+                    "SELECT p.account, p.rating, p.wins, p.losses, p.defence_wins + p.defence_losses,
+                            EXISTS(SELECT 1 FROM suspended s WHERE s.account = p.account)
+                              OR EXISTS(SELECT 1 FROM room_bans b WHERE b.account = p.account)
+                     FROM arena_profiles p
+                     WHERE p.season = ?1 ORDER BY p.rating DESC, p.wins DESC, p.account",
                 )?;
-                q.query_map([old], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?.collect::<rusqlite::Result<_>>()?
+                q.query_map([old], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?.collect::<rusqlite::Result<_>>()?
             };
             let (mut players, mut rewards) = (0i64, 0i64);
-            for (rank, (account, rating, wins, losses, defences)) in rows.into_iter().enumerate() {
+            let mut prism_rank = 0usize;
+            for (rank, (account, rating, wins, losses, defences, blocked)) in rows.into_iter().enumerate() {
                 // Someone who only saved a team has nothing to look back on.
                 if wins + losses + defences == 0 {
                     continue;
                 }
-                let (lg, reward) = league(rating, Some(rank));
+                let league_rank = (!blocked).then(|| {
+                    let r = prism_rank;
+                    prism_rank += 1;
+                    r
+                });
+                let (lg, reward) = league(rating, league_rank);
                 let reward = if wins + losses >= QUALIFY_BATTLES { reward } else { 0 };
                 let added = self.db.execute(
                     "INSERT OR IGNORE INTO arena_results (season, account, rating, rank, wins, losses, league, reward)
@@ -275,10 +306,31 @@ impl Store {
                 q.query_map([old], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
             };
             for account in owed {
-                self.arena_pay(account, at)?;
+                if let Err(error) = self.arena_pay(account, at) {
+                    eprintln!("arena: paying season {old} reward to account {account}: {error:#}");
+                }
             }
         }
         Ok(ended)
+    }
+
+    /// Retries paying every account that still has an unpaid season reward.
+    /// An error on one account is logged and skipped so the others still run.
+    pub fn arena_pay_unpaid(&self, at: u64) -> Result<i64> {
+        let owed: Vec<i64> = {
+            let mut q = self
+                .db
+                .prepare_cached("SELECT DISTINCT account FROM arena_results WHERE reward > 0 AND paid IS NULL ORDER BY account")?;
+            q.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
+        };
+        let mut paid = 0;
+        for account in owed {
+            match self.arena_pay(account, at) {
+                Ok(amount) => paid += amount,
+                Err(error) => eprintln!("arena: retrying reward for account {account}: {error:#}"),
+            }
+        }
+        Ok(paid)
     }
 
     /// Pays `account` every season reward it is still owed, if it can earn
@@ -349,14 +401,47 @@ impl Store {
         )?)
     }
 
+    /// Zero-based rank among accounts eligible for Prism (not suspended or
+    /// room-banned) in `season`, in the board's order; `None` if `account`
+    /// itself is suspended or room-banned.
+    fn arena_prism_rank(&self, account: i64, season: i64, rating: i64, wins: i64) -> Result<Option<usize>> {
+        if self.arena_blocked(account)? {
+            return Ok(None);
+        }
+        let ahead: i64 = self.db.query_row(
+            "SELECT COUNT(*) FROM arena_profiles p
+             WHERE p.season = ?1
+               AND NOT EXISTS(SELECT 1 FROM suspended s WHERE s.account = p.account)
+               AND NOT EXISTS(SELECT 1 FROM room_bans b WHERE b.account = p.account)
+               AND (p.rating > ?2 OR (p.rating = ?2 AND (p.wins > ?3 OR (p.wins = ?3 AND p.account < ?4))))",
+            params![season, rating, wins, account],
+            |r| r.get(0),
+        )?;
+        Ok(Some(ahead as usize))
+    }
+
     pub fn arena_set_defence(&self, account: i64, oriens: &[i64], at: u64) -> Result<()> {
-        ensure!(!oriens.is_empty() && oriens.len() <= TEAM, "Pick one to three of your Oriens for defence.");
+        if self.arena_blocked(account)? {
+            return Err(no(CANT_ENTER));
+        }
+        if oriens.is_empty() || oriens.len() > TEAM {
+            return Err(no("Pick one to three of your Oriens for defence."));
+        }
+        let mut seen = HashSet::new();
+        for id in oriens {
+            if !seen.insert(*id) {
+                return Err(no(TEAM_TWICE));
+            }
+        }
         let own = team::own_oriens(self, account, at)?;
         for id in oriens {
-            ensure!(own.iter().any(|m| m.id == *id), "Every defence Orien must be yours.");
+            if !own.iter().any(|m| m.id == *id) {
+                return Err(no("Every defence Orien must be yours."));
+            }
         }
         self.arena_settle(at)?;
         let season = current_season(at);
+        self.ensure_season_not_future(account, season)?;
         let raw = serde_json::to_string(oriens)?;
         self.db.execute(
             "INSERT INTO arena_profiles (account, season, rating, defence, updated)
@@ -369,7 +454,9 @@ impl Store {
 
     pub fn arena_board(&self, season: i64) -> Result<Vec<Value>> {
         let mut q = self.db.prepare_cached(
-            "SELECT p.account, a.name, p.rating, p.wins, p.losses
+            "SELECT p.account, a.name, p.rating, p.wins, p.losses,
+                    EXISTS(SELECT 1 FROM suspended s WHERE s.account = p.account)
+                      OR EXISTS(SELECT 1 FROM room_bans b WHERE b.account = p.account)
              FROM arena_profiles p JOIN accounts a ON a.id = p.account
              WHERE p.season = ?1
              ORDER BY p.rating DESC, p.wins DESC, p.account
@@ -378,11 +465,18 @@ impl Store {
         let mut out = Vec::new();
         let mut rows = q.query([season])?;
         let mut rank = 0usize;
+        let mut prism_rank = 0usize;
         while let Some(r) = rows.next()? {
             let rating: i64 = r.get(2)?;
             let wins: i64 = r.get(3)?;
             let losses: i64 = r.get(4)?;
-            let (lg, reward) = league(rating, Some(rank));
+            let blocked: bool = r.get(5)?;
+            let league_rank = (!blocked).then(|| {
+                let lr = prism_rank;
+                prism_rank += 1;
+                lr
+            });
+            let (lg, reward) = league(rating, league_rank);
             out.push(json!({
                 "rank": rank + 1,
                 "account": r.get::<_, i64>(0)?,
@@ -433,6 +527,7 @@ impl Store {
     /// How `account` finished the last settled season it battled in, and
     /// whether its reward was paid; `why` says in the adventure's words
     /// what keeps a reward waiting. Nothing for someone with no such season.
+    /// Older unpaid seasons are still paid automatically by `arena_pay`.
     fn arena_last_season(&self, account: i64, at: u64) -> Result<Value> {
         let found: Option<(Value, bool)> = self
             .db
@@ -473,11 +568,14 @@ impl Store {
         let standing = self.arena_standing(account, season)?;
         let Standing { rating, wins, losses, defence_wins, defence_losses } =
             standing.unwrap_or(Standing { rating: START_RATING, wins: 0, losses: 0, defence_wins: 0, defence_losses: 0 });
-        let rank: Option<i64> = match standing {
-            Some(_) => Some(self.arena_rank(account, season, rating, wins)?),
-            None => None,
+        let (rank, prism_rank) = match standing {
+            Some(_) => (
+                Some(self.arena_rank(account, season, rating, wins)?),
+                self.arena_prism_rank(account, season, rating, wins)?,
+            ),
+            None => (None, None),
         };
-        let (lg, reward) = league(rating, rank.map(|rank| (rank - 1) as usize));
+        let (lg, reward) = league(rating, prism_rank);
         Ok(json!({
             "account": account,
             "rating": rating,
@@ -512,24 +610,37 @@ impl Store {
     }
 
     fn arena_fight_seeded(&self, attacker: i64, defender: i64, seed: u64, at: u64) -> Result<Value> {
-        ensure!(attacker != defender, NOT_YOURSELF);
+        if attacker == defender {
+            return Err(no(NOT_YOURSELF));
+        }
+        if self.arena_blocked(attacker)? {
+            return Err(no(CANT_ENTER));
+        }
         // A season that ended is settled before anyone's rating moves again.
         self.arena_settle(at)?;
         let season = current_season(at);
+        self.ensure_season_not_future(attacker, season)?;
+        self.ensure_season_not_future(defender, season)?;
         let day = (at / 86_400) as i64;
         let seen_today: i64 = self.db.query_row(
             "SELECT COUNT(*) FROM arena_matches WHERE attacker = ?1 AND defender = ?2 AND day = ?3",
             params![attacker, defender, day],
             |r| r.get(0),
         )?;
-        ensure!(seen_today < SAME_OPPONENT_DAILY, THREE_TODAY);
+        if seen_today >= SAME_OPPONENT_DAILY {
+            return Err(no(THREE_TODAY));
+        }
         let my_own = team::own_oriens(self, attacker, at)?;
-        ensure!(!my_own.is_empty(), NO_ORIEN);
+        if my_own.is_empty() {
+            return Err(no(NO_ORIEN));
+        }
         // Only someone who came to the arena themselves can be challenged:
         // nobody's rating starts moving without them.
-        let Some(theirs_before) = self.arena_standing(defender, season)? else { anyhow::bail!(NOT_IN_ARENA) };
+        let Some(theirs_before) = self.arena_standing(defender, season)? else { return Err(no(NOT_IN_ARENA)) };
         let opp_own = team::own_oriens(self, defender, at)?;
-        ensure!(!opp_own.is_empty(), NO_OPPONENT_ORIEN);
+        if opp_own.is_empty() {
+            return Err(no(NO_OPPONENT_ORIEN));
+        }
         // Each side's saved team, else its first three.
         let line_up = |own: &[team::Member], saved: Vec<i64>| -> Vec<team::Member> {
             let ids: Vec<i64> = own.iter().map(|m| m.id).collect();
@@ -545,13 +656,15 @@ impl Store {
         // Both teams pick as the computer does; the challenger's side from
         // numbers of its own, so neither side's picks shift the other's.
         battle.play_out(seed.rotate_left(32) ^ 0xA5A5_5A5A_C3C3_3C3C);
+        ensure!(battle.outcome().is_some(), "Arena battle did not reach an outcome.");
         let won = battle.outcome() == Some(Outcome::Won);
         // Turns played: the battle's turn counter starts at 1.
-        let rounds = battle.view()["turn"].as_u64().unwrap_or(1).saturating_sub(1);
+        let rounds = u64::from(battle.turn_number()).saturating_sub(1);
         let mine_before = self.arena_standing(attacker, season)?;
         let my_rating = mine_before.map_or(START_RATING, |s| s.rating);
         let opp_rating = theirs_before.rating;
-        // Zero-sum: what one wins the other loses, down to the lowest rating.
+        // Zero-sum except when a loser clamps at LOWEST_RATING (the winner still
+        // gains the full delta).
         let delta = elo_delta(my_rating, opp_rating, won);
         let new_rating = (my_rating + delta).max(LOWEST_RATING);
         let opp_new = (opp_rating - delta).max(LOWEST_RATING);
@@ -578,7 +691,8 @@ impl Store {
         tx.commit()?;
         let wins = mine_before.map_or(0, |s| s.wins) + i64::from(won);
         let rank = self.arena_rank(attacker, season, new_rating, wins)?;
-        let (lg, reward) = league(new_rating, Some((rank - 1) as usize));
+        let prism_rank = self.arena_prism_rank(attacker, season, new_rating, wins)?;
+        let (lg, reward) = league(new_rating, prism_rank);
         Ok(json!({
             "outcome": if won { "won" } else { "lost" },
             "rating": new_rating,
@@ -598,17 +712,21 @@ impl Store {
 }
 
 /// Settles a season within a minute of its end, also when nobody opens
-/// the arena then.
+/// the arena then, and retries any season rewards still waiting to be paid.
 pub fn watch(app: Arc<App>) {
     std::thread::spawn(move || {
         loop {
-            match app.store().arena_settle(now()) {
+            let at = now();
+            match app.store().arena_settle(at) {
                 Ok(seasons) => {
                     for season in seasons {
                         println!("arena: season {season} settled");
                     }
                 }
                 Err(error) => eprintln!("arena: settling a season: {error:#}"),
+            }
+            if let Err(error) = app.store().arena_pay_unpaid(at) {
+                eprintln!("arena: retrying unpaid rewards: {error:#}");
             }
             std::thread::sleep(Duration::from_secs(60));
         }
@@ -620,24 +738,33 @@ struct DefenceBody { oriens: Vec<i64> }
 #[derive(Deserialize)]
 struct FightBody { defender: i64 }
 
+fn failure(error: anyhow::Error) -> Failure {
+    if let Some(refusal) = error.downcast_ref::<Refusal>() {
+        return Failure::Refused(refusal.0.clone());
+    }
+    Failure::Broken(error)
+}
+
 /// Who is asking, if they are signed in: by the session cookie, as the
 /// wallet and the website send it, else by a bearer token.
 fn viewer(app: &App, headers: &HeaderMap) -> Result<Option<i64>, Failure> {
-    if let Ok(account) = app.signed_in(headers) {
-        return Ok(Some(account));
+    match app.signed_in(headers) {
+        Ok(account) => return Ok(Some(account)),
+        Err(Failure::SignIn) => {}
+        Err(other) => return Err(other),
     }
     let token = headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
         .and_then(|s| s.strip_prefix("Bearer "));
     match token {
-        Some(token) => Ok(app.store().session(token).map_err(refused)?),
+        Some(token) => Ok(app.store().session(token)?),
         None => Ok(None),
     }
 }
 
 fn who(app: &App, headers: &HeaderMap) -> Result<i64, Failure> {
-    viewer(app, headers)?.context("sign in required").map_err(refused)
+    viewer(app, headers)?.ok_or(Failure::SignIn)
 }
 
 /// Never kept by a browser or anything between: it differs by who asks.
@@ -662,8 +789,8 @@ async fn board(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Respon
     // Anyone may read the board: a session that can't be read is no session.
     let viewer = viewer(&app, &headers).unwrap_or(None);
     let store = app.store();
-    store.arena_settle(at).map_err(refused)?;
-    let mut rows = store.arena_board(season).map_err(refused)?;
+    store.arena_settle(at).map_err(failure)?;
+    let mut rows = store.arena_board(season).map_err(failure)?;
     let mut out = json!({
         "season": season,
         "season_ends": season_ends(season),
@@ -671,14 +798,14 @@ async fn board(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Respon
         "same_opponent_daily": SAME_OPPONENT_DAILY,
     });
     if let Some(account) = viewer {
-        store.arena_pay(account, at).map_err(refused)?;
-        let fought = store.arena_fought_today(account, at).map_err(refused)?;
+        store.arena_pay(account, at).map_err(failure)?;
+        let fought = store.arena_fought_today(account, at).map_err(failure)?;
         for row in &mut rows {
             let other = row["account"].as_i64().unwrap_or(0);
             let left = if other == account { 0 } else { (SAME_OPPONENT_DAILY - fought.get(&other).copied().unwrap_or(0)).max(0) };
             row["left_today"] = json!(left);
         }
-        out["me"] = store.arena_me(account, season, at).map_err(refused)?;
+        out["me"] = store.arena_me(account, season, at).map_err(failure)?;
     }
     out["leaderboard"] = json!(rows);
     Ok(fresh(out))
@@ -686,13 +813,13 @@ async fn board(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Respon
 
 async fn defence(State(app): State<Arc<App>>, headers: HeaderMap, Json(body): Json<DefenceBody>) -> Result<Response, Failure> {
     let account = who(&app, &headers)?;
-    app.store().arena_set_defence(account, &body.oriens, now()).map_err(refused)?;
+    app.store().arena_set_defence(account, &body.oriens, now()).map_err(failure)?;
     Ok(fresh(json!({ "ok": true })))
 }
 
 async fn fight(State(app): State<Arc<App>>, headers: HeaderMap, Json(body): Json<FightBody>) -> Result<Response, Failure> {
     let account = who(&app, &headers)?;
-    let result = app.store().arena_fight(account, body.defender, now()).map_err(refused)?;
+    let result = app.store().arena_fight(account, body.defender, now()).map_err(failure)?;
     Ok(fresh(result))
 }
 

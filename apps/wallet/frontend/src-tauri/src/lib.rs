@@ -281,13 +281,14 @@ async fn market_call(
     path: String,
     body: Option<serde_json::Value>,
 ) -> std::result::Result<serde_json::Value, String> {
+    let numbered = |id: &str| !id.is_empty() && id.len() <= 19 && !id.starts_with('0') && id.bytes().all(|b| b.is_ascii_digit());
     let nest_req = |rest: &str| {
         let Some((id, tail)) = rest.split_once('/') else { return false };
-        !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()) && matches!(tail, "accept" | "decline" | "cancel")
+        numbered(id) && matches!(tail, "accept" | "decline" | "cancel")
     };
     let egg_hatch = |rest: &str| {
         let Some((id, tail)) = rest.split_once('/') else { return false };
-        !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()) && tail == "hatch"
+        numbered(id) && tail == "hatch"
     };
     let allowed = match method.as_str() {
         "GET" => matches!(path.as_str(), "/pets/nest" | "/battle/arena"),
@@ -302,6 +303,9 @@ async fn market_call(
     };
     if !allowed {
         return Err("route not allowed".into());
+    }
+    if !session(&app).open {
+        return Err("sign in required".into());
     }
     let cookie = messages::login(&app)
         .map_err(|_| "sign in required".to_string())?

@@ -17,7 +17,7 @@
   import { display } from '../../preferences.svelte.ts';
   import type { Act } from '../../services/messages.ts';
   import Ray from '../../components/Ray.svelte';
-  import { marketMessage } from './copy.ts';
+  import { marketError, marketMessage } from './copy.ts';
   import TwinAsk from './TwinAsk.svelte';
   import { market } from '../orienverse/market.ts';
   import { haptic } from '../../platform.ts';
@@ -74,7 +74,9 @@
   const { settings, t, tr, format, join } = display();
   /** Orien Network's own words about nesting, in the person's language. */
   const said = (text: string) => marketMessage(text, t, format);
-  const fault = (e: unknown) => said(String((e as { message?: string } | null)?.message ?? e));
+  const fault = (e: unknown) => e === 'unavailable'
+    ? t('Nesting requires the Orien Wallet app.')
+    : marketError(e, t, format);
   const raysText = (n: number) => n === 1 ? t('1 Ray') : format('{0} Rays', n);
   /** The sentence about Starborn, around the word itself, which stands out. */
   const rare = $derived(t('Every part also has a 1 in 100 chance of turning out {0}, the rarest kind.').split('{0}'));
@@ -87,6 +89,7 @@
   let notice = $state('');
   let spot = $state<Spot>('page');
   let loaded = $state(false);
+  let loadId = 0;
   let clock = $state(Math.floor(Date.now() / 1000));
 
   const oriens = $derived.by<SimpleOrien[]>(() => {
@@ -150,21 +153,18 @@
 
   // The app's door to Orien Network; in the phone app, the one its village goes through.
   const door = market();
-  async function invokeMarket(method: 'GET' | 'POST', path: string, body?: unknown) {
-    const invoke = (window as any).__TAURI__?.core?.invoke;
-    if (!invoke) throw new Error(t('Nesting requires the Orien Wallet app.'));
-    return await door(method, path, body);
-  }
   /** The phone's back gesture, and Escape: a step open inside the page closes first. False when there is none. */
   export function back() { return (twin as { back?: () => boolean } | undefined)?.back?.() ?? false; }
   let twin = $state<TwinAsk>();
 
   async function load() {
+    const id = ++loadId;
     try {
       const [pv, ni] = await Promise.all([
         act({ kind: 'pet', tz: zone(), open: false, lang: settings.language }),
-        invokeMarket('GET', '/pets/nest') as Promise<NestInfo>,
+        door('GET', '/pets/nest') as Promise<NestInfo>,
       ]);
+      if (id !== loadId) return;
       petView = pv;
       info = ni;
       // A parent that has just nested rests; it steps out of the pair.
@@ -173,6 +173,7 @@
       if (!a && b) { a = b; b = 0; }
       loaded = true;
     } catch (e: any) {
+      if (id !== loadId) return;
       say('page', false, fault(e));
     }
   }
@@ -212,7 +213,7 @@
     if (!a || !b || a === b || busy) return;
     busy = true; notice = ''; ok = false;
     try {
-      await invokeMarket('POST', '/pets/nest', { a, b });
+      await door('POST', '/pets/nest', { a, b });
       a = 0; b = 0;
       await load();
       say('start', true, t('Egg started! It’s waiting under “Your eggs” and hatches in 24 hours.'));
@@ -228,7 +229,7 @@
     if (busy) return;
     busy = true; notice = ''; ok = false;
     try {
-      const born = await invokeMarket('POST', `/pets/eggs/${id}/hatch`, {}) as { name?: string; starborn?: string[] } | null;
+      const born = await door('POST', `/pets/eggs/${id}/hatch`, {}) as { name?: string; starborn?: string[] } | null;
       await load();
       // Newer servers say what the baby is called, and which of its parts came out Starborn.
       say('eggs', true, join(
@@ -246,7 +247,7 @@
     if (busy) return;
     busy = true; notice = ''; ok = false;
     try {
-      await invokeMarket('POST', `/pets/nest/requests/${id}/${action}`, {});
+      await door('POST', `/pets/nest/requests/${id}/${action}`, {});
       await load();
       if (action === 'accept') say('eggs', true, t('Twin eggs started! Yours hatches in 24 hours.'));
       else say('twins', true, t('Request declined.'));
@@ -260,7 +261,7 @@
     if (busy || info?.setting === setting) return;
     busy = true; notice = ''; ok = false;
     try {
-      await invokeMarket('POST', '/pets/nest/setting', { setting });
+      await door('POST', '/pets/nest/setting', { setting });
       if (info) info = { ...info, setting };
       say('twins', true, t('Saved.'));
     } catch (e: any) {

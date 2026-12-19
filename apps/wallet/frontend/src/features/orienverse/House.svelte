@@ -145,7 +145,7 @@
           <li>
             <span class="face"><Orien seed={mate.seed} stage={mate.stage} evo={mate.evo} mood={mate.mood} size={46} portrait label={mate.name ?? undefined}/></span>
             <span class="who">
-              <b>{mate.name ?? 'Orien'}</b>
+              <b>{mate.name ?? t('Orien')}</b>
               <small><span>{levelName(mate.stage)} ·</span> <span>{t(moods[mate.mood] ?? 'Hungry')}</span></small>
             </span>
             <button class="action" disabled={busy || !pet.name} onclick={() => bring(mate.id)}>{t('Bring to Messages')}</button>
@@ -179,19 +179,22 @@
           {#if confirmingHouse}
             <div class="confirm-row">
               <button class="action primary" disabled={busy} onclick={async () => {
-                const invoke = (window as any).__TAURI__?.core?.invoke;
-                if (!invoke) { issue = 'Extra houses require the Orien Wallet app.'; confirmingHouse = false; return; }
                 busy = true; issue = ''; addedHouse = null;
                 try {
                   const res = await door('POST', '/pets/house') as { count?: number };
+                  if (disposed) return;
                   confirmingHouse = false;
                   await load();
+                  if (disposed) return;
                   changed?.();
                   const nextCount = res?.count ?? houseCount + 1;
                   selectedHouse = nextCount - 1;
                   addedHouse = nextCount;
-                } catch (e: any) { issue = String(e?.message ?? e); confirmingHouse = false; }
-                finally { busy = false; }
+                } catch (e: any) {
+                  if (disposed) return;
+                  issue = e === 'unavailable' ? 'Extra houses require the Orien Wallet app.' : String(e?.message ?? e);
+                  confirmingHouse = false;
+                } finally { if (!disposed) busy = false; }
               }}>{busy ? t('Adding…') : t('Confirm')}</button>
               <button class="action" disabled={busy} onclick={() => confirmingHouse = false}>{t('Cancel')}</button>
             </div>
@@ -204,7 +207,7 @@
     {#if addedHouse != null}<p class="done" role="status">{format('House {0} added! You now have {1} of {2} houses ({3} spots).', addedHouse, addedHouse, view.house?.max ?? 4, addedHouse * 3)}</p>{/if}
     {#if issue}<p class="alert" role="alert">{marketMessage(issue, t, format)}</p>
     {:else if moved !== undefined}
-      <p class="done" role="status">{format('{0} is with you in Messages now.', moved ?? 'Orien')}
+      <p class="done" role="status">{format('{0} is with you in Messages now.', moved ?? t('Orien'))}
         <button class="action" onclick={chat}>{t('Open chat')}</button></p>
     {/if}
     <footer>
@@ -262,7 +265,7 @@
     box-shadow: 0 -1px 0 var(--stroke), 0 -12px 40px #0006;
   }
   /* Every line reaches the sheet's edges; its text keeps the gutter. */
-  .touch :where(header, footer, li, .note, .alert, .done) {
+  .touch :where(header, .htabs, footer, li, .note, .alert, .done) {
     margin: 0 calc(var(--gutter) * -1); padding-inline: var(--gutter);
   }
   /* The header and footer stay put while a long list scrolls between them.
@@ -331,6 +334,16 @@
   .htabs::-webkit-scrollbar { display: none; }
   .htabs button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; padding: 4px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: var(--surface); border: 1px solid var(--stroke); color: var(--dim); }
   .htabs button.on { background: var(--ink); color: var(--background); border-color: transparent; }
+  .touch .htabs button { min-height: 44px; padding: 0 12px; font-size: 13px; }
   .empty-spot { opacity: .65; }
   .confirm-row { display: flex; gap: 6px; flex: none; }
+  .confirm-row .action.primary {
+    width: auto; height: auto; margin: 0; box-shadow: none;
+    background: var(--ink); color: var(--background, var(--ground)); border-color: transparent;
+  }
+  .confirm-row .action.primary:disabled { opacity: .4; }
+  .touch li:has(.confirm-row) .who b { grid-column: 2 / 4; }
+  .touch li > .confirm-row {
+    grid-area: 3 / 2 / 4 / 4; justify-self: start; flex-wrap: wrap; margin-top: 8px;
+  }
 </style>

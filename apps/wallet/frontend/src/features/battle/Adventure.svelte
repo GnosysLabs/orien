@@ -280,13 +280,28 @@
   }
   /** The phone's back gesture: puts the stage's sheet away first. False when there's nothing here to put away. */
   export function back() {
-    // In the Arena, a battle's result goes away first.
+    if (fight) return true;
+    // In the Arena, a battle's result or team editor goes away first.
     if (mode === 'arena') return arenaView?.back() ?? false;
-    if (!detail || fight) return false;
+    if (!detail) return false;
     // A seat's choices close first, then the sheet.
     if (swapping !== undefined) swapping = undefined;
     else detail = false;
     return true;
+  }
+  function setMode(next: 'adventure' | 'arena') {
+    if (mode === next) return;
+    mode = next;
+    if (touch && sheet) sheet.scrollTop = 0;
+  }
+  function modeKeys(event: KeyboardEvent) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
+    event.preventDefault();
+    const next = event.key === 'Home' ? 'adventure'
+      : event.key === 'End' ? 'arena'
+      : mode === 'adventure' ? 'arena' : 'adventure';
+    setMode(next);
+    (event.currentTarget as HTMLElement)?.querySelector<HTMLButtonElement>(`#mode-tab-${next}`)?.focus();
   }
   function keys(event: KeyboardEvent) {
     if (event.key !== 'Escape' || fight || event.defaultPrevented) return;
@@ -402,13 +417,13 @@
 {/snippet}
 
 {#snippet modes()}
-  <div class="mode-tabs" role="tablist" aria-label={t('Battle mode')}>
-    <button role="tab" aria-selected={mode === 'adventure'} class:on={mode === 'adventure'} onclick={() => mode = 'adventure'}><MapIcon size={15}/>{t('Adventure')}</button>
-    <button role="tab" aria-selected={mode === 'arena'} class:on={mode === 'arena'} onclick={() => mode = 'arena'}><Trophy size={15}/>{t('Arena')}</button>
+  <div class="mode-tabs" role="tablist" tabindex="-1" aria-label={t('Battle mode')} onkeydown={modeKeys}>
+    <button id="mode-tab-adventure" role="tab" aria-selected={mode === 'adventure'} aria-controls="battle-panel-adventure" tabindex={mode === 'adventure' ? 0 : -1} class:on={mode === 'adventure'} onclick={() => setMode('adventure')}><MapIcon size={15}/>{t('Adventure')}</button>
+    <button id="mode-tab-arena" role="tab" aria-selected={mode === 'arena'} aria-controls="battle-panel-arena" tabindex={mode === 'arena' ? 0 : -1} class:on={mode === 'arena'} onclick={() => setMode('arena')}><Trophy size={15}/>{t('Arena')}</button>
   </div>
 {/snippet}
 
-<section class="adventure" class:touch aria-label={t('Back Through the Checkpoints')}>
+<section class="adventure" class:touch aria-label={mode === 'arena' ? t('Carnival Arena') : t('Back Through the Checkpoints')}>
   <div class="veil"></div>
   {#if fight && data}
     <Battle response={fight} {act} cards={data.cards} traits={data.traits} sky={data.sky}
@@ -444,21 +459,25 @@
           {:else}{t('Loading…')}{/if}
         </div>
       {:else if mode === 'arena'}
-        <div class="arena-page">
+        <div class="arena-page" id="battle-panel-arena" role="tabpanel" aria-labelledby="mode-tab-arena">
           <Arena
             bind:this={arenaView}
             viewerId={viewer}
             {touch}
             oriens={data.oriens.map(o => ({ id: o.id, name: o.name, seed: o.seed, stage: o.stage as Level, evo: o.evo, outfit: o.outfit, class: o.class, battle_level: o.battle_level }))}
             call={async (method, path, body) => {
-              const invoke = (window as any).__TAURI__?.core?.invoke;
-              if (!invoke) throw new Error(t('Carnival Arena requires the Orien Wallet app.'));
-              return await door(method, path, body);
+              try {
+                return await door(method, path, body);
+              } catch (e) {
+                if (e === 'unavailable') throw new Error(t('Carnival Arena requires the Orien Wallet app.'));
+                throw e;
+              }
             }}
           />
         </div>
       {:else}
         {@const rays = data.rays}
+        <div class="adventure-panel" id="battle-panel-adventure" role="tabpanel" aria-labelledby="mode-tab-adventure">
         <div class="today">
           <div class="meter-row">
             <span class="caption">{t('Battle Rays today')}</span>
@@ -680,6 +699,7 @@
             </div>
           </div>
         {/if}
+        </div>
       {/if}
     </div>
   {/if}
@@ -821,7 +841,9 @@
   .touch .mode-tabs { flex: 1 1 100%; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; margin: 0 0 10px calc(var(--gutter) - 4px); }
   .touch .mode-tabs button { min-height: 44px; font-size: 14.5px; }
   /* The arena fills the sheet under the header, on the same glass, and scrolls inside it like the adventure's body. */
+  .adventure-panel { display: grid; grid-template-rows: auto minmax(0, 1fr); grid-row: 2 / -1; min-height: 0; }
   .arena-page { grid-row: 2 / -1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; width: 100%; }
+  .touch .adventure-panel { display: flex; flex-direction: column; flex: 1 0 auto; }
   .touch .arena-page { overflow: visible; }
   .who em { font-style: normal; color: color-mix(in srgb, #ffb35c 70%, var(--ink)); }
   .owner { display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; }
@@ -839,6 +861,7 @@
   @container adventure (max-width: 900px) {
     /* One scrolling column. A grid here would squeeze the map to fit the window. */
     .sheet { display: block; overflow-y: auto; overscroll-behavior: contain; }
+    .adventure-panel { display: block; }
     .body { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; overflow: visible; }
     .map, .stage { overflow: visible; }
     .stage { border-inline-start: 0; border-top: 1px solid var(--stroke); }

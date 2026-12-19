@@ -1903,5 +1903,8 @@
   "Trade places": "Поменять местами",
   "You can't use Rays right now: {0}.": "Сейчас нельзя использовать Rays: {0}.",
   "Your last house spot is kept for a waiting egg. Buy an extra house to adopt another Orien.": "Последнее место в домах оставлено для яйца, которое ждёт своего часа. Чтобы завести ещё одного Orien, нужен ещё один дом.",
-  "Nesting: something is waiting for you": "Гнездование: вас что-то ждёт"
+  "Nesting: something is waiting for you": "Гнездование: вас что-то ждёт",
+  "This spot is kept for your waiting egg. It moves in when it hatches.": "Это место занято для вашего яйца. Когда оно вылупится, малыш переедет сюда.",
+  "This account can't enter the Carnival Arena right now.": "Этот аккаунт сейчас не может войти на Карнавальную арену.",
+  "Invalid request body.": "Некорректные данные запроса."
 }

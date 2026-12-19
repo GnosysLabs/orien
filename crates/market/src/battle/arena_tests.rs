@@ -580,10 +580,11 @@ async fn the_api_takes_the_wallets_session_and_plays_a_challenge() {
     // A session nobody has is nobody: the board, without `me`.
     assert!(ask(&app, By::Cookie("nobody"), "GET", BOARD, None).await.1.get("me").is_none());
 
-    // Saving a team and challenging need a session.
+    // Saving a team and challenging need a session (401 Unauthorized).
     let refused = |words: &str| (StatusCode::BAD_REQUEST, json!({ "error": words }));
-    assert_eq!(ask(&app, By::Nobody, "POST", DEFENCE, Some(json!({ "oriens": [her_orien] }))).await, refused("sign in required"));
-    assert_eq!(ask(&app, By::Nobody, "POST", FIGHT, Some(json!({ "defender": bob }))).await, refused("sign in required"));
+    let sign_in = (StatusCode::UNAUTHORIZED, json!({ "error": "sign in first" }));
+    assert_eq!(ask(&app, By::Nobody, "POST", DEFENCE, Some(json!({ "oriens": [her_orien] }))).await, sign_in);
+    assert_eq!(ask(&app, By::Nobody, "POST", FIGHT, Some(json!({ "defender": bob }))).await, sign_in);
     assert_eq!(ask(&app, By::Cookie(&hers), "POST", DEFENCE, Some(json!({ "oriens": [his_orien] }))).await, refused("Every defence Orien must be yours."));
     assert_eq!(ask(&app, By::Cookie(&hers), "POST", DEFENCE, Some(json!({ "oriens": [] }))).await, refused("Pick one to three of your Oriens for defence."));
     assert_eq!(ask(&app, By::Cookie(&hers), "POST", DEFENCE, Some(json!({ "oriens": [her_orien] }))).await, (StatusCode::OK, json!({ "ok": true })));
@@ -624,4 +625,135 @@ async fn the_api_takes_the_wallets_session_and_plays_a_challenge() {
     // He may still challenge her today.
     let row = |id: i64| board["leaderboard"].as_array().unwrap().iter().find(|row| row["account"] == id).unwrap().clone();
     assert_eq!(row(ann)["left_today"], 3);
+}
+
+fn home_orien(store: &Store, owner: i64, name: &str, seed: i64) -> i64 {
+    let id = store.create_account(name, name).unwrap().id;
+    store
+        .db
+        .execute(
+            "INSERT INTO pet_home (owner, account, seed, traits, likes, hatched, fed_days, fed_day, fed_at, moved)
+             VALUES (?1, ?2, ?3, '[]', '[]', 1, 8, 1, 1, 1)",
+            params![owner, id, seed],
+        )
+        .unwrap();
+    id
+}
+
+#[test]
+fn defence_rejects_duplicate_and_more_than_three_oriens() {
+    let store = Store::in_memory().unwrap();
+    let ann = player(&store, "ann");
+    let o1 = orien(&store, ann);
+    let o2 = home_orien(&store, ann, "ann_h1", 2);
+    let o3 = home_orien(&store, ann, "ann_h2", 3);
+    let o4 = home_orien(&store, ann, "ann_h3", 4);
+    let at = early_in(current_season(AT));
+
+    assert_eq!(says(store.arena_set_defence(ann, &[o1, o1], at).unwrap_err()), TEAM_TWICE);
+    assert_eq!(says(store.arena_set_defence(ann, &[o1, o2, o3, o4], at).unwrap_err()), "Pick one to three of your Oriens for defence.");
+    store.arena_set_defence(ann, &[o1, o2, o3], at).unwrap();
+    assert_eq!(store.arena_defence(ann).unwrap(), vec![o1, o2, o3]);
+}
+
+#[test]
+fn suspended_and_banned_accounts_are_refused_and_excluded_from_prism() {
+    let store = Store::in_memory().unwrap();
+    let season = current_season(AT);
+    let t0 = early_in(season);
+    let end = season_ends(season) + 60;
+
+    // 12 players above 1700: #1 is suspended, #2 is room-banned, so the
+    // other 10 all take Prism slots.
+    let top: Vec<i64> = (0..12).map(|i| player(&store, &format!("p{i:02}"))).collect();
+    for (i, id) in top.iter().enumerate() {
+        orien(&store, *id);
+        profile(&store, *id, season, 2000 - 10 * i as i64, 12, 0, "[]");
+        mined(&store, *id, end);
+    }
+    store.suspend(top[0], "test").unwrap();
+    store.room_ban(None, top[1], "test").unwrap();
+
+    // Suspended and room-banned callers cannot save a defence or challenge.
+    let o0 = store.oriens(top[0]).unwrap()[0].account.unwrap();
+    let o1 = store.oriens(top[1]).unwrap()[0].account.unwrap();
+    assert_eq!(says(store.arena_set_defence(top[0], &[o0], t0).unwrap_err()), CANT_ENTER);
+    assert_eq!(says(store.arena_set_defence(top[1], &[o1], t0).unwrap_err()), CANT_ENTER);
+    assert_eq!(says(store.arena_fight_seeded(top[0], top[2], 1, t0).unwrap_err()), CANT_ENTER);
+    assert_eq!(says(store.arena_fight_seeded(top[1], top[2], 2, t0).unwrap_err()), CANT_ENTER);
+
+    // The board and `me` agree that suspended/banned accounts do not hold Prism.
+    let board = store.arena_board(season).unwrap();
+    let row = |id: i64| board.iter().find(|r| r["account"] == id).unwrap().clone();
+    assert_eq!(row(top[0])["league"], "Supernova");
+    assert_eq!(row(top[1])["league"], "Supernova");
+    for id in &top[2..] {
+        assert_eq!(row(*id)["league"], "Prism", "{id}");
+    }
+    assert_eq!(store.arena_me(top[0], season, t0).unwrap()["league"], "Supernova");
+    assert_eq!(store.arena_me(top[1], season, t0).unwrap()["league"], "Supernova");
+    assert_eq!(store.arena_me(top[11], season, t0).unwrap()["league"], "Prism");
+
+    // Settlement awards Supernova (unpaid) to blocked accounts and Prism to the 10 eligible.
+    assert_eq!(store.arena_settle(end).unwrap(), vec![season]);
+    assert_eq!(result(&store, top[0], season), Some((2000, 1, "Supernova".into(), 300, false)));
+    assert_eq!(result(&store, top[1], season), Some((1990, 2, "Supernova".into(), 300, false)));
+    for (i, id) in top[2..].iter().enumerate() {
+        assert_eq!(result(&store, *id, season), Some((1980 - 10 * i as i64, i as i64 + 3, "Prism".into(), 500, true)), "eligible {i}");
+    }
+}
+
+#[test]
+fn unpaid_rewards_are_retried_and_claimable_two_seasons_later() {
+    let store = Store::in_memory().unwrap();
+    let (ann, bob) = (player(&store, "ann"), player(&store, "bob"));
+    let season = current_season(AT);
+    profile(&store, ann, season, 1350, 10, 0, "[]");
+    profile(&store, bob, season, 1150, 10, 0, "[]");
+
+    // Season settles while neither has mined: both rewards wait unpaid.
+    let s1 = early_in(season + 1);
+    assert_eq!(store.arena_settle(s1).unwrap(), vec![season]);
+    assert_eq!(result(&store, ann, season), Some((1350, 1, "Nova".into(), 150, false)));
+    assert_eq!(result(&store, bob, season), Some((1150, 2, "Flare".into(), 60, false)));
+
+    // Retry helper pays bob once he mines, leaves ann waiting, and is idempotent.
+    mined(&store, bob, s1 + DAY);
+    assert_eq!(store.arena_pay_unpaid(s1 + DAY).unwrap(), 60 * RAY);
+    assert_eq!(store.arena_pay_unpaid(s1 + DAY + 1).unwrap(), 0);
+    assert_eq!(result(&store, bob, season).unwrap().4, true);
+    assert_eq!(result(&store, ann, season).unwrap().4, false);
+
+    // Two seasons later, ann mines and claims her unpaid reward from `season`.
+    let s3 = early_in(season + 3);
+    mined(&store, ann, s3);
+    assert_eq!(store.arena_pay(ann, s3).unwrap(), 150 * RAY);
+    assert_eq!(store.arena_pay(ann, s3 + 1).unwrap(), 0);
+    assert_eq!(rewards(&store, ann), vec![(season, 150 * RAY)]);
+    assert_eq!(result(&store, ann, season).unwrap().4, true);
+}
+
+#[test]
+fn fight_refuses_defender_without_oriens_and_future_season_clock_skew() {
+    let store = Store::in_memory().unwrap();
+    let (ann, bob) = (player(&store, "ann"), player(&store, "bob"));
+    let season = current_season(AT);
+    let t0 = early_in(season);
+    orien(&store, ann);
+    let bob_orien = orien(&store, bob);
+    store.arena_set_defence(bob, &[bob_orien], t0).unwrap();
+
+    // Defender loses their last named Orien after joining the arena.
+    store.db.execute("UPDATE pets SET account = NULL WHERE owner = ?1", [bob]).unwrap();
+    assert_eq!(says(store.arena_fight_seeded(ann, bob, 1, t0).unwrap_err()), NO_OPPONENT_ORIEN);
+
+    // Backward clock skew refuses updates rather than merging future-season counters.
+    let future = season + 5;
+    store.db.execute("UPDATE arena_profiles SET season = ?2 WHERE account = ?1", params![bob, future]).unwrap();
+    assert!(store.arena_set_defence(ann, &[store.oriens(ann).unwrap()[0].account.unwrap()], t0).is_ok());
+    store.db.execute("UPDATE arena_profiles SET season = ?2 WHERE account = ?1", params![ann, future]).unwrap();
+    let err = store.arena_set_defence(ann, &[store.oriens(ann).unwrap()[0].account.unwrap()], t0).unwrap_err();
+    assert!(says(err).contains("clock moved behind"));
+    let err = store.arena_fight_seeded(ann, bob, 2, t0).unwrap_err();
+    assert!(says(err).contains("clock moved behind"));
 }

@@ -1903,5 +1903,8 @@
   "Trade places": "位置を入れ替える",
   "You can't use Rays right now: {0}.": "今はRaysを使えません：{0}。",
   "Your last house spot is kept for a waiting egg. Buy an extra house to adopt another Orien.": "家の最後の空きは、待っているたまごのために取ってあります。別のOrienを迎えるには、家を買い足してください。",
-  "Nesting: something is waiting for you": "ネスティング：あなたを待っているものがあります"
+  "Nesting: something is waiting for you": "ネスティング：あなたを待っているものがあります",
+  "This spot is kept for your waiting egg. It moves in when it hatches.": "この場所は孵化待ちのたまごのために空けてあります。孵るとここに入ります。",
+  "This account can't enter the Carnival Arena right now.": "このアカウントは現在カーニバルアリーナに参加できません。",
+  "Invalid request body.": "リクエストの内容が正しくありません。"
 }
