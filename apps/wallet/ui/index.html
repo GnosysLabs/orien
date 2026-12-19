@@ -21931,9 +21931,8 @@
   const annOpen = () => !$("ann").hidden;
   // Whether the channel follows the newest post. Only the reader scrolling
   // up lets go; a repaint, a picture or a translation never does.
-  let annPinned = true, annTop = 0;
-  // Every scroll we make ourselves, so its scroll event isn't read as the reader's.
-  function annScroll(log, top) { log.scrollTop = top; annTop = log.scrollTop; }
+  let annPinned = true;
+  function annScroll(log, top) { log.scrollTop = top; }
   const annText = (m) => !m ? "" : m.body ? annBody(m).replace(/\s+/g, " ").trim() : (m.pictures || []).length ? say("Sent a picture") : "";
   // Each post in the language the wallet is set to, translated on the
   // server as the group chat's messages are, the original a tap away. The
@@ -22078,16 +22077,21 @@
   {
     const log = $("an-log");
     const stick = () => { if (annPinned && annOpen() && log.clientHeight) annScroll(log, log.scrollHeight); };
+    // Only the reader's own hand lets go (a swipe, a wheel, a key, the
+    // scrollbar). A scroll event caused by a post growing or shrinking,
+    // which WebKit can deliver late, never does.
+    let hand = 0, holding = false;
+    const touch = () => { hand = performance.now(); };
+    log.addEventListener("touchmove", touch, { passive: true });
+    log.addEventListener("wheel", touch, { passive: true });
+    log.addEventListener("keydown", touch);
+    log.addEventListener("pointerdown", (e) => { if (e.target === log) { holding = true; touch(); } });
+    addEventListener("pointerup", () => { if (holding) { holding = false; touch(); } });
     log.addEventListener("scroll", () => {
       if (!log.clientHeight) return;
-      const top = log.scrollTop;
-      const near = log.scrollHeight - top - log.clientHeight < 80;
-      // Only the reader scrolling above where we last put it lets go: a
-      // picture or translation growing before this event arrives makes the
-      // log look short of the bottom when nobody scrolled.
-      if (top < annTop - 1) annPinned = near;
-      else if (near) annPinned = true;
-      annTop = top;
+      const near = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+      if (holding || performance.now() - hand < 1200) annPinned = near;
+      else if (annPinned && log.scrollHeight - log.scrollTop - log.clientHeight > 1) stick();
     }, { passive: true });
     log.addEventListener("load", stick, true);
     log.addEventListener("loadedmetadata", stick, true);
