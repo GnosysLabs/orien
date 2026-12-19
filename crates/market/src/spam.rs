@@ -221,52 +221,51 @@ impl Store {
         Ok(())
     }
 
-    // Only an explicit public reply to this author's own proposal can
-    // qualify. Require an already published substantive follow-up to the
-    // same response. A rejection never becomes evidence for the next one.
+    // An immediate continuation of one's own pitch, or a reply to
+    // someone who responded to it. The model must distinguish an
+    // acknowledgment from an invitation to answer a question. Only
+    // published, visible public text supplies context, never rejected drafts.
     fn topic_context(&self, author: i64, place: Place, at: u64) -> Result<Option<Value>> {
-        let (target, sql) = match place {
-            Place::Room(Some(id)) => (
-                id,
-                "SELECT original.body, response.body, follow.body
-                 FROM room_messages response
-                 JOIN room_messages original ON original.id=response.reply_to
-                 JOIN room_messages follow ON follow.reply_to=response.id
-                 WHERE response.id=?1 AND response.author<>?2 AND original.author=?2 AND follow.author=?2
-                   AND original.removed=0 AND response.removed=0 AND follow.removed=0
-                   AND response.created>?3 AND follow.created>=response.created AND length(trim(follow.body))>=60
-                 ORDER BY follow.id DESC LIMIT 1",
+        let (target, sql, parent) = match place {
+            Place::Edit(_) => return Ok(None),
+            Place::Room(reply) => (
+                reply,
+                "SELECT r.author,r.body,r.created,o.body FROM room_messages r
+                 LEFT JOIN room_messages o ON o.id=r.reply_to AND o.author=?2 AND o.removed=0
+                 WHERE r.id=coalesce(?1,(SELECT max(id) FROM room_messages WHERE removed=0))
+                   AND r.removed=0 AND r.created>?3",
+                None,
             ),
-            Place::Community(Some(parent), Some(id)) => {
-                // Community flattens replies to replies under the first reply.
-                let valid: bool = self.db.query_row(
-                    "SELECT EXISTS(SELECT 1 FROM posts WHERE id=?1 AND parent=?2 AND removed=0)",
-                    params![id, parent],
-                    |r| r.get(0),
-                )?;
-                if !valid {
-                    return Ok(None);
-                }
-                (
-                    id,
-                    "SELECT original.body, response.body, follow.body
-                 FROM posts response
-                 JOIN posts original ON original.id=coalesce(response.reply_to,response.parent)
-                 JOIN posts follow ON follow.parent=response.parent AND follow.reply_to=coalesce(response.reply_to,response.id)
-                 WHERE response.id=?1 AND response.author<>?2 AND original.author=?2 AND follow.author=?2
-                   AND original.removed=0 AND response.removed=0 AND follow.removed=0
-                   AND response.created>?3 AND follow.id>response.id AND length(trim(follow.body))>=60
-                 ORDER BY follow.id DESC LIMIT 1",
-                )
-            }
-            _ => return Ok(None),
+            Place::Community(parent, reply) => (
+                reply.or(parent),
+                "SELECT r.author,r.body,r.created,o.body FROM posts r
+                 LEFT JOIN posts o ON o.id=coalesce(r.reply_to,r.parent) AND o.author=?2 AND o.removed=0
+                 WHERE r.id=coalesce(?1,(SELECT max(id) FROM posts WHERE parent IS NULL AND removed=0 AND kind='post'))
+                   AND r.removed=0 AND r.kind='post' AND r.created>?3
+                   AND (r.parent IS ?4 OR r.id=?4)",
+                parent,
+            ),
         };
-        self.db
-            .query_row(sql, params![target, author, at.saturating_sub(3600)], |row| {
-                Ok(json!({"proposal": row.get::<_,String>(0)?, "response": row.get::<_,String>(1)?, "follow_up": row.get::<_,String>(2)?}))
-            })
-            .optional()
-            .map_err(Into::into)
+        let mut stmt = self.db.prepare(sql)?;
+        let mut args = vec![target, Some(author), Some(at.saturating_sub(3600) as i64)];
+        if matches!(place, Place::Community(..)) {
+            args.push(parent);
+        }
+        let mut rows = stmt.query(rusqlite::params_from_iter(args))?;
+        let Some(row) = rows.next()? else { return Ok(None) };
+        let body: String = row.get(1)?;
+        if row.get::<_, Option<i64>>(0)? == Some(author) {
+            if row.get::<_, u64>(2)? + 600 > at && body.trim().chars().count() >= 60 {
+                return Ok(Some(json!({"proposal": body})));
+            }
+        } else if target.is_some()
+            && let Some(original) = row.get::<_, Option<String>>(3)?
+            && original.trim().chars().count() >= 60
+            && !body.trim().is_empty()
+        {
+            return Ok(Some(json!({"proposal":original,"response":body})));
+        }
+        Ok(None)
     }
 
     // A nudge is part of the sender's receipt only. A borderline repeat
@@ -275,7 +274,7 @@ impl Store {
         if repeat >= 0.85 {
             return self.repeated(author, at);
         }
-        if repeat >= 0.75 || saturation >= 0.80 {
+        if repeat >= 0.75 || saturation >= 0.70 {
             bail!(WARNING);
         }
         Ok(repeat >= 0.65)
@@ -451,12 +450,12 @@ mod tests {
     fn spam_scores_separate_advice_from_holds_and_strikes() {
         let (s, a, _) = setup();
         let at = now();
-        assert!(!s.decide(a, at, 0.649, 0.799).unwrap());
+        assert!(!s.decide(a, at, 0.649, 0.699).unwrap());
         assert!(s.decide(a, at, 0.65, 0.0).unwrap());
         assert!(s.decide(a, at, 0.749, 0.0).unwrap());
         assert_eq!(s.decide(a, at, 0.75, 0.0).unwrap_err().to_string(), WARNING);
         assert_eq!(s.decide(a, at + 20, 0.849, 0.0).unwrap_err().to_string(), WARNING);
-        assert_eq!(s.decide(a, at + 40, 0.3, 0.8).unwrap_err().to_string(), WARNING);
+        assert_eq!(s.decide(a, at + 40, 0.3, 0.70).unwrap_err().to_string(), WARNING);
         let count: i64 = s.db.query_row("SELECT count(*) FROM posting_pauses", [], |r| r.get(0)).unwrap();
         assert_eq!(count, 0);
         assert_eq!(s.decide(a, at + 60, 0.85, 0.99).unwrap_err().to_string(), WARNING);
@@ -466,17 +465,18 @@ mod tests {
     }
 
     #[test]
-    fn spam_topic_requires_another_person_and_a_prior_follow_up() {
+    fn spam_topic_requires_a_recent_public_proposal_and_excludes_deleted_items() {
         let (s, a, b) = setup();
-        let idea = "Let players build and run their own shops.";
+        let idea = "Let players build their own shops, sell items and run their own businesses in the game.";
         let answer = "We will consider it.";
-        let detail = "One concrete addition would be maps so you can find shops with specific items.";
         let first = s.room_send(a, idea, &[], None, None).unwrap();
+        let immediate = json!({"proposal":idea});
+        assert_eq!(s.topic_context(a, Place::Room(Some(first)), now()).unwrap().unwrap(), immediate);
+        assert_eq!(s.topic_context(a, Place::Room(None), now()).unwrap().unwrap(), immediate);
+        assert!(s.topic_context(a, Place::Room(None), now() + 601).unwrap().is_none());
         let ack = s.room_send(b, answer, &[], None, Some(first)).unwrap();
         let room = Place::Room(Some(ack));
-        assert!(s.topic_context(a, room, now()).unwrap().is_none());
-        s.room_send(a, detail, &[], None, Some(ack)).unwrap();
-        let expected = json!({"proposal":idea,"response":answer,"follow_up":detail});
+        let expected = json!({"proposal":idea,"response":answer});
         assert_eq!(s.topic_context(a, room, now()).unwrap().unwrap(), expected);
         assert!(s.topic_context(b, room, now()).unwrap().is_none());
         assert!(s.topic_context(a, room, now() + 3601).unwrap().is_none());
@@ -484,12 +484,12 @@ mod tests {
         assert!(s.topic_context(a, room, now()).unwrap().is_none());
 
         let post = s.add_post(a, idea, None).unwrap();
+        assert_eq!(s.topic_context(a, Place::Community(None, None), now()).unwrap().unwrap(), immediate);
+        assert_eq!(s.topic_context(a, Place::Community(Some(post), None), now()).unwrap().unwrap(), immediate);
         let response = s.add_post(b, answer, Some(post)).unwrap();
         let thread = Place::Community(Some(post), Some(response));
-        assert!(s.topic_context(a, thread, now()).unwrap().is_none());
-        let follow = s.add_reply(a, detail, Some(post), Some(response)).unwrap();
         assert_eq!(s.topic_context(a, thread, now()).unwrap().unwrap(), expected);
-        s.remove_own_post(a, follow).unwrap();
+        s.remove_own_post(b, response).unwrap();
         assert!(s.topic_context(a, thread, now()).unwrap().is_none());
     }
 }
