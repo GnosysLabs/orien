@@ -21883,6 +21883,11 @@
   const MEGAPHONE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/></svg>';
   $("an-who-icon").innerHTML = MEGAPHONE_ICON;
   const annOpen = () => !$("ann").hidden;
+  // Whether the channel follows the newest post. Only the reader scrolling
+  // up lets go; a repaint, a picture or a translation never does.
+  let annPinned = true, annTop = 0;
+  // Every scroll we make ourselves, so its scroll event isn't read as the reader's.
+  function annScroll(log, top) { log.scrollTop = top; annTop = log.scrollTop; }
   const annText = (m) => !m ? "" : m.body ? annBody(m).replace(/\s+/g, " ").trim() : (m.pictures || []).length ? say("Sent a picture") : "";
   // Each post in the language the wallet is set to, translated on the
   // server as the group chat's messages are, the original a tap away. The
@@ -21969,7 +21974,7 @@
   function annPaint(toBottom) {
     const log = $("an-log");
     const below = log.scrollHeight - log.scrollTop;
-    const atBottom = toBottom || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    const atBottom = toBottom || annPinned;
     let day = "", out = ann.more ? '<button class="pill an-older" id="an-older">Show older</button>' : "";
     if (!ann.msgs.length) out += ann.loaded ? '<div class="an-empty">No announcements yet.</div>' : "";
     for (const m of ann.msgs) {
@@ -21978,8 +21983,8 @@
       out += annPost(m);
     }
     log.innerHTML = out;
-    if (atBottom) log.scrollTop = log.scrollHeight;
-    else log.scrollTop = log.scrollHeight - below;
+    if (atBottom) annPinned = true;
+    annScroll(log, atBottom ? log.scrollHeight : log.scrollHeight - below);
     annGate();
     annTranslate();
   }
@@ -22022,22 +22027,42 @@
       if (JSON.stringify(ann.msgs) !== before) { annPaint(false); annMarkRead(); } else annGate();
     } catch {}
   }
-  // Opens at the newest post, and stays there while pictures load, until
-  // the reader scrolls up.
+  // Opens at the newest post, and stays there while pictures, videos and
+  // translations load, until the reader scrolls up.
   {
     const log = $("an-log");
-    let pinned = true;
-    const stick = () => { if (pinned && annOpen() && log.clientHeight) log.scrollTop = log.scrollHeight; };
-    log.addEventListener("scroll", () => { if (log.clientHeight) pinned = log.scrollHeight - log.scrollTop - log.clientHeight < 80; }, { passive: true });
+    const stick = () => { if (annPinned && annOpen() && log.clientHeight) annScroll(log, log.scrollHeight); };
+    log.addEventListener("scroll", () => {
+      if (!log.clientHeight) return;
+      const top = log.scrollTop;
+      const near = log.scrollHeight - top - log.clientHeight < 80;
+      // Only the reader scrolling above where we last put it lets go: a
+      // picture or translation growing before this event arrives makes the
+      // log look short of the bottom when nobody scrolled.
+      if (top < annTop - 1) annPinned = near;
+      else if (near) annPinned = true;
+      annTop = top;
+    }, { passive: true });
     log.addEventListener("load", stick, true);
-    new ResizeObserver(stick).observe(log);
+    log.addEventListener("loadedmetadata", stick, true);
+    // The log's own box only changes with the window; its posts grow as
+    // pictures, fonts and translations arrive, so watch those too.
+    const grow = new ResizeObserver(stick);
+    grow.observe(log);
+    const watch = () => { for (const el of log.children) grow.observe(el); };
+    new MutationObserver((list) => {
+      for (const r of list) for (const el of r.removedNodes) if (el.nodeType === 1) grow.unobserve(el);
+      watch();
+    }).observe(log, { childList: true });
+    watch();
   }
   $("an-back").onclick = () => { ann.editing = null; goBack("ann"); if (!$("inbox").hidden) paintInbox(); };
   $("an-log").addEventListener("click", async (e) => {
     if (e.target.closest("#an-older")) {
       const b = e.target.closest("#an-older"), log = $("an-log"), below = log.scrollHeight - log.scrollTop;
       b.disabled = true;
-      try { await annLoad(true); annPaint(false); log.scrollTop = log.scrollHeight - below; }
+      annPinned = false;
+      try { await annLoad(true); annPaint(false); annScroll(log, log.scrollHeight - below); }
       catch (err) { b.disabled = false; problem("an-problem", mkProblem(err)); }
       return;
     }
