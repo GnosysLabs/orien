@@ -156,6 +156,75 @@ pub fn nest_cost(nests_done: i64) -> Option<i64> {
     NEST_COSTS.get(nests_done as usize).copied()
 }
 
+/// What keeps an Orien from nesting right now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Block {
+    /// Not yet Local level.
+    Young,
+    /// Not fed today.
+    Hungry,
+    /// Has nested all the times it may.
+    Spent,
+    /// Still resting after its last nest.
+    Resting,
+}
+
+impl Block {
+    /// What someone is told when they try to nest it anyway.
+    fn refusal(self) -> &'static str {
+        match self {
+            Block::Young => "Both parents must be Local level (7 fed days) to nest.",
+            Block::Hungry => "Both parents must be fed today to nest.",
+            Block::Spent => "This Orien has completed all 5 nests for life.",
+            Block::Resting => "This Orien is resting after nesting (3 days).",
+        }
+    }
+
+    /// The same, as one short line beside the Orien before anyone tries.
+    fn why(self, fed_days: i64) -> String {
+        match self {
+            Block::Young => format!("Needs {MIN_FED_DAYS} fed days ({fed_days} so far)"),
+            Block::Hungry => "Feed it today first".into(),
+            Block::Spent => format!("Has nested {MAX_NESTS} times, the most allowed"),
+            Block::Resting => "Resting until it has had 3 days off".into(),
+        }
+    }
+}
+
+/// Where one Orien stands for nesting, as kept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Standing {
+    pub fed_days: i64,
+    pub fed_today: bool,
+    pub nests_done: i64,
+    /// When it last nested, 0 for never.
+    pub last_nest: i64,
+}
+
+impl Standing {
+    /// The first thing in its way at `at`, or None when it may nest. Both
+    /// the nest itself and the page that lists who is ready ask here.
+    pub fn block(&self, at: u64) -> Option<Block> {
+        if self.fed_days < MIN_FED_DAYS {
+            Some(Block::Young)
+        } else if !self.fed_today {
+            Some(Block::Hungry)
+        } else if self.nests_done >= MAX_NESTS {
+            Some(Block::Spent)
+        } else if self.rest_until(at) != 0 {
+            Some(Block::Resting)
+        } else {
+            None
+        }
+    }
+
+    /// When it may nest again, 0 when it isn't resting at `at`.
+    pub fn rest_until(&self, at: u64) -> i64 {
+        let until = self.last_nest + REST_SECONDS;
+        if self.last_nest != 0 && (at as i64) < until { until } else { 0 }
+    }
+}
+
 fn family(a: i64, ga: &Genes, b: i64, gb: &Genes) -> bool {
     if a == b {
         return true;
@@ -262,29 +331,75 @@ impl Store {
     }
 
     fn free_spot(&self, owner: i64) -> Result<bool> {
+        Ok(self.nest_free_spots(owner)? > 0)
+    }
+
+    /// Where each of `owner`'s Oriens stands for nesting, in the order they
+    /// are listed everywhere. One without an account of its own can't nest
+    /// and is left out.
+    fn nest_standings(&self, owner: i64, at: u64) -> Result<Vec<(crate::pets::OrienRef, i64, Standing)>> {
+        let Some(pet) = self.pet(owner)? else { return Ok(Vec::new()) };
+        let today = local_day(at, pet.tz);
+        let mut out = Vec::new();
+        for orien in self.oriens(owner)? {
+            let Some(id) = orien.account else { continue };
+            let fed_day: i64 = if orien.active {
+                pet.fed_day
+            } else {
+                self.db.query_row("SELECT fed_day FROM pet_home WHERE account = ?1", [id], |r| r.get(0))?
+            };
+            let (nests_done, last_nest) = self.orien_nest_stats(id)?;
+            let standing = Standing { fed_days: orien.fed_days, fed_today: fed_day == today, nests_done, last_nest };
+            out.push((orien, id, standing));
+        }
+        Ok(out)
+    }
+
+    /// Each of `owner`'s Oriens as the nesting page lists it: whether it
+    /// can nest now, what its next nest costs, and what is in its way.
+    pub fn nest_parents(&self, owner: i64, at: u64) -> Result<Vec<Value>> {
+        Ok(self
+            .nest_standings(owner, at)?
+            .into_iter()
+            .map(|(orien, id, standing)| {
+                let block = standing.block(at);
+                json!({
+                    "id": id,
+                    "name": orien.name,
+                    "nests_done": standing.nests_done,
+                    "nests_left": (MAX_NESTS - standing.nests_done).max(0),
+                    "cost": nest_cost(standing.nests_done),
+                    "rest_until": standing.rest_until(at),
+                    "fed_days": standing.fed_days,
+                    "fed_today": standing.fed_today,
+                    "ready": block.is_none(),
+                    "why": block.map(|block| block.why(standing.fed_days)),
+                })
+            })
+            .collect())
+    }
+
+    /// Spots left for a new egg: house room less the Oriens living there
+    /// and the eggs still waiting to hatch.
+    pub fn nest_free_spots(&self, owner: i64) -> Result<i64> {
         let used = self.oriens(owner)?.len() as i64 + self.pending_eggs(owner)?;
-        Ok(used < self.house_capacity(owner)?)
+        Ok((self.house_capacity(owner)? - used).max(0))
     }
 
     fn check_parent(&self, owner: i64, orien_id: i64, at: u64) -> Result<(i64, Genes, i64, i64)> {
-        let own = self.oriens(owner)?;
-        let orien = own.iter().find(|o| o.account == Some(orien_id)).context("That Orien isn't yours.")?;
-        ensure!(orien.fed_days >= MIN_FED_DAYS, "Both parents must be Local level (7 fed days) to nest.");
-        // Check fed today.
-        let pet = self.pet(owner)?.context("Adopt an Orien first.")?;
-        let today = local_day(at, pet.tz);
-        let fed_day: i64 = if orien.active {
-            pet.fed_day
-        } else {
-            self.db.query_row("SELECT fed_day FROM pet_home WHERE account = ?1", [orien_id], |r| r.get(0))?
-        };
-        ensure!(fed_day == today, "Both parents must be fed today to nest.");
+        ensure!(self.oriens(owner)?.iter().any(|o| o.account == Some(orien_id)), "That Orien isn't yours.");
+        ensure!(self.pet(owner)?.is_some(), "Adopt an Orien first.");
+        let (orien, _, standing) = self
+            .nest_standings(owner, at)?
+            .into_iter()
+            .find(|(_, id, _)| *id == orien_id)
+            .context("That Orien isn't yours.")?;
+        if let Some(block) = standing.block(at) {
+            bail!("{}", block.refusal());
+        }
         let genes = self.orien_genes(orien_id, orien.seed)?;
-        let (nests_done, last_nest) = self.orien_nest_stats(orien_id)?;
-        ensure!(nests_done < MAX_NESTS, "This Orien has completed all 5 nests for life.");
-        ensure!(last_nest == 0 || at as i64 - last_nest >= REST_SECONDS, "This Orien is resting after nesting (3 days).");
-        let cost = nest_cost(nests_done).context("This Orien has completed all 5 nests for life.")?;
-        Ok((orien_id, genes, nests_done, cost))
+        let cost = nest_cost(standing.nests_done).context("This Orien has completed all 5 nests for life.")?;
+        Ok((orien_id, genes, standing.nests_done, cost))
     }
 
     fn charge_rays(&self, owner: i64, rays_cost: i64, kind: &str, at: u64) -> Result<()> {
@@ -337,7 +452,11 @@ impl Store {
     /// List `owner`'s unhatched eggs.
     pub fn nest_eggs(&self, owner: i64, at: u64) -> Result<Vec<Value>> {
         let mut q = self.db.prepare_cached(
-            "SELECT id, seed, genes, parent_a, parent_b, created, hatch_at FROM pet_eggs WHERE owner = ?1 AND hatched IS NULL ORDER BY id",
+            "SELECT e.id, e.seed, e.genes, e.parent_a, e.parent_b, e.created, e.hatch_at, pa.name, pb.name
+             FROM pet_eggs e
+             LEFT JOIN accounts pa ON pa.id = e.parent_a
+             LEFT JOIN accounts pb ON pb.id = e.parent_b
+             WHERE e.owner = ?1 AND e.hatched IS NULL ORDER BY e.id",
         )?;
         let rows = q.query_map([owner], |r| {
             let hatch_at: i64 = r.get(6)?;
@@ -346,6 +465,8 @@ impl Store {
                 "seed": r.get::<_, i64>(1)?,
                 "parent_a": r.get::<_, i64>(3)?,
                 "parent_b": r.get::<_, i64>(4)?,
+                "parent_a_name": r.get::<_, Option<String>>(7)?,
+                "parent_b_name": r.get::<_, Option<String>>(8)?,
                 "created": r.get::<_, i64>(5)?,
                 "hatch_at": hatch_at,
                 "ready": at as i64 >= hatch_at,
@@ -450,10 +571,17 @@ impl Store {
     }
 
     pub fn nest_requests_view(&self, owner: i64, at: u64) -> Result<Value> {
+        // Owners and Oriens are both accounts, so each has its name there.
         let mut q = self.db.prepare_cached(
-            "SELECT id, from_owner, from_orien, to_owner, to_orien, status, created, expires
-             FROM nest_requests WHERE (to_owner = ?1 OR from_owner = ?1) AND status = 'pending' AND expires > ?2
-             ORDER BY id DESC LIMIT 30",
+            "SELECT r.id, r.from_owner, r.from_orien, r.to_owner, r.to_orien, r.status, r.created, r.expires,
+                    fo.name, fp.name, tw.name, tp.name
+             FROM nest_requests r
+             LEFT JOIN accounts fo ON fo.id = r.from_owner
+             LEFT JOIN accounts fp ON fp.id = r.from_orien
+             LEFT JOIN accounts tw ON tw.id = r.to_owner
+             LEFT JOIN accounts tp ON tp.id = r.to_orien
+             WHERE (r.to_owner = ?1 OR r.from_owner = ?1) AND r.status = 'pending' AND r.expires > ?2
+             ORDER BY r.id DESC LIMIT 30",
         )?;
         let rows = q.query_map(params![owner, at as i64], |r| {
             let from_owner: i64 = r.get(1)?;
@@ -464,6 +592,10 @@ impl Store {
                 "from_orien": r.get::<_, i64>(2)?,
                 "to_owner": r.get::<_, i64>(3)?,
                 "to_orien": r.get::<_, i64>(4)?,
+                "from_name": r.get::<_, Option<String>>(8)?,
+                "from_orien_name": r.get::<_, Option<String>>(9)?,
+                "to_name": r.get::<_, Option<String>>(10)?,
+                "to_orien_name": r.get::<_, Option<String>>(11)?,
                 "status": r.get::<_, String>(5)?,
                 "created": r.get::<_, i64>(6)?,
                 "expires": r.get::<_, i64>(7)?,
@@ -494,6 +626,8 @@ async fn info(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Respons
     let owner = owner_of(&app, &headers)?;
     let store = app.store();
     let t = now();
+    // Nesting is free for the accounts the shop is free for.
+    let free = store.shop_free(owner)?;
     Ok(axum::Json(json!({
         "eggs": store.nest_eggs(owner, t)?,
         "requests": store.nest_requests_view(owner, t)?,
@@ -507,6 +641,17 @@ async fn info(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Respons
         },
         "costs": NEST_COSTS,
         "per_house": HOUSE,
+        // Each of the owner's Oriens: whether it can nest now, and its next nest's cost.
+        "parents": store.nest_parents(owner, t)?,
+        "free_spots": store.nest_free_spots(owner)?,
+        // Whole Rays ready to spend, and anything that stops them being spent at all.
+        "rays": store.shop_balance(owner)? / RAY,
+        "free": free,
+        "pay_blocked": if free { None } else { store.rays_why_not(owner)? },
+        "max_nests": MAX_NESTS,
+        "min_fed_days": MIN_FED_DAYS,
+        "rest_seconds": REST_SECONDS,
+        "hatch_seconds": HATCH_SECONDS,
     })).into_response())
 }
 
@@ -564,6 +709,33 @@ mod tests {
             assert_eq!(g.ears.shown, p.ears);
             assert_eq!(g.mark.shown, p.mark);
             assert_eq!(g.tail.shown, p.tail);
+        }
+    }
+
+    #[test]
+    fn an_orien_is_blocked_by_the_first_rule_in_its_way() {
+        let at = 1_000_000u64;
+        let ready = Standing { fed_days: MIN_FED_DAYS, fed_today: true, nests_done: 0, last_nest: 0 };
+        assert_eq!(ready.block(at), None);
+        assert_eq!(ready.rest_until(at), 0);
+        // In the order a nest refuses them.
+        let young = Standing { fed_days: 3, fed_today: false, nests_done: MAX_NESTS, ..ready };
+        assert_eq!(young.block(at), Some(Block::Young));
+        assert_eq!(Block::Young.why(3), "Needs 7 fed days (3 so far)");
+        assert_eq!(Standing { fed_today: false, nests_done: MAX_NESTS, ..ready }.block(at), Some(Block::Hungry));
+        let spent = Standing { nests_done: MAX_NESTS, last_nest: at as i64 - 10, ..ready };
+        assert_eq!(spent.block(at), Some(Block::Spent));
+        assert_eq!(nest_cost(spent.nests_done), None);
+        // Three days of rest, to the second.
+        let rested = Standing { nests_done: 1, last_nest: at as i64 - REST_SECONDS, ..ready };
+        assert_eq!((rested.block(at), rested.rest_until(at)), (None, 0));
+        let resting = Standing { nests_done: 1, last_nest: at as i64 - REST_SECONDS + 1, ..ready };
+        assert_eq!(resting.block(at), Some(Block::Resting));
+        assert_eq!(resting.rest_until(at), at as i64 + 1);
+        assert_eq!(nest_cost(resting.nests_done), Some(45));
+        // Each has its own words, for the refusal and for the page.
+        for block in [Block::Young, Block::Hungry, Block::Spent, Block::Resting] {
+            assert!(!block.refusal().is_empty() && !block.why(0).is_empty());
         }
     }
 

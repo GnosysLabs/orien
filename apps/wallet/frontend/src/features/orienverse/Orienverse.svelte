@@ -396,7 +396,7 @@
       locate={key=>{reading=false; current?.site(key);}}/>
   {/if}
   {#if adventuring && act}
-    <Adventure bind:this={questView} {act} {touch} close={() => adventuring = false} {picture}/>
+    <Adventure bind:this={questView} {act} {touch} {viewer} close={() => adventuring = false} {picture}/>
   {/if}
   {#if nesting && act}
     <NestingPage {act} {touch} close={() => nesting = false} changed={() => void refresh()}/>
