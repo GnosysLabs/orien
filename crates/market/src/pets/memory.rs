@@ -7,8 +7,13 @@
 //! later, or "Forget: ..." when they asked it to forget something. Those
 //! wait in `pending` (and are read with replies straight away), and a
 //! second call folds them into the document soon after, rewriting it
-//! whole: merged, updated, stale bits dropped, kept to about 200 words.
+//! whole: merged, updated, stale bits dropped, kept to about 600 words (the person found 200 too few).
 //! The reply never waits for that.
+//!
+//! "Forget: ..." notes are also kept apart in `forgotten` for as long as
+//! the chat they were said in is still read with replies (`CONTEXT`
+//! messages), so the Orien doesn't note the same thing again from those
+//! messages; then they go too.
 //!
 //! The owner reads the document in the app and can edit it or forget
 //! everything. Apps from before still ask for `facts`: they get the
@@ -21,18 +26,18 @@
 use super::*;
 
 /// The longest the document may be, in characters, the owner's edits too.
-pub const LONGEST_MEMORY: usize = 2000;
+pub const LONGEST_MEMORY: usize = 6000;
 /// The longest a note waiting to be folded in may be.
 const LONGEST_NOTE: usize = 200;
 /// Notes waiting: past this, the oldest go.
-const LONGEST_PENDING: usize = 3000;
+const LONGEST_PENDING: usize = 4000;
 /// The document is shorter than this share of what it was: something went
 /// wrong, unless they asked it to forget something.
 const SHRANK: usize = 3;
 /// Rewrites in one go, while notes keep coming.
 const REWRITES: usize = 3;
 /// What the rewrite may write.
-const REWRITE_TOKENS: u32 = 900;
+const REWRITE_TOKENS: u32 = 2000;
 
 /// Owners whose document is being rewritten right now.
 static REWRITING: Mutex<Option<HashSet<i64>>> = Mutex::new(None);
@@ -46,6 +51,9 @@ pub struct Memory {
     pub pending: String,
     /// When the document last changed.
     pub at: Option<i64>,
+    /// What they asked it to forget, while the chat it was said in is
+    /// still read with replies: "Forget: ..." lines.
+    pub forgotten: Vec<String>,
 }
 
 impl Memory {
@@ -119,7 +127,9 @@ impl Store {
                  owner INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
                  memory TEXT NOT NULL DEFAULT '',
                  pending TEXT NOT NULL DEFAULT '',
-                 at INTEGER
+                 at INTEGER,
+                 -- Forget notes, as JSON [[newest message id then, note]].
+                 forgotten TEXT NOT NULL DEFAULT '[]'
              );",
         )?;
         self.memory_from_facts()
@@ -159,13 +169,31 @@ impl Store {
 
     /// What `owner`'s Orien remembers.
     pub fn pet_memory(&self, owner: i64) -> Result<Memory> {
-        Ok(self
+        let Some((text, pending, at, forgotten)) = self
             .db
-            .query_row("SELECT memory, pending, at FROM pet_memory WHERE owner = ?1", [owner], |r| {
-                Ok(Memory { text: r.get(0)?, pending: r.get(1)?, at: r.get(2)? })
+            .query_row("SELECT memory, pending, at, forgotten FROM pet_memory WHERE owner = ?1", [owner], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, String>(3)?))
             })
             .optional()?
-            .unwrap_or_default())
+        else {
+            return Ok(Memory::default());
+        };
+        let mut still = Vec::new();
+        for (from, note) in self.forgotten(&forgotten) {
+            if self.pet_messages_since(owner, from)? < CONTEXT as i64 {
+                still.push(note);
+            }
+        }
+        Ok(Memory { text, pending, at, forgotten: still })
+    }
+
+    fn forgotten(&self, json: &str) -> Vec<(i64, String)> {
+        serde_json::from_str(json).unwrap_or_default()
+    }
+
+    /// Messages in `owner`'s chat after message `id`.
+    fn pet_messages_since(&self, owner: i64, id: i64) -> Result<i64> {
+        Ok(self.db.query_row("SELECT COUNT(*) FROM pet_messages WHERE owner = ?1 AND id > ?2", params![owner, id], |r| r.get(0))?)
     }
 
     /// Keeps what it noted in a chat, to fold into the document soon.
@@ -180,6 +208,27 @@ impl Store {
         let mut pending = self.pet_memory(owner)?.pending;
         if notes.is_empty() {
             return Ok(!pending.is_empty());
+        }
+        let asked: Vec<&String> = notes.iter().filter(|n| forgets(n)).collect();
+        if !asked.is_empty() {
+            let newest: i64 = self.db.query_row("SELECT COALESCE(MAX(id), 0) FROM pet_messages WHERE owner = ?1", [owner], |r| r.get(0))?;
+            let kept: String = self
+                .db
+                .query_row("SELECT forgotten FROM pet_memory WHERE owner = ?1", [owner], |r| r.get(0))
+                .optional()?
+                .unwrap_or_else(|| "[]".into());
+            let mut forgotten: Vec<(i64, String)> = Vec::new();
+            for (from, note) in self.forgotten(&kept) {
+                if self.pet_messages_since(owner, from)? < CONTEXT as i64 {
+                    forgotten.push((from, note));
+                }
+            }
+            forgotten.extend(asked.into_iter().map(|n| (newest, n.clone())));
+            let forgotten = json!(forgotten).to_string();
+            self.db.execute(
+                "INSERT INTO pet_memory (owner, forgotten) VALUES (?1, ?2) ON CONFLICT(owner) DO UPDATE SET forgotten = ?2",
+                params![owner, forgotten],
+            )?;
         }
         for note in notes {
             if !pending.is_empty() {
@@ -261,6 +310,22 @@ impl Store {
     }
 }
 
+/// Whether a note asks for something to be forgotten.
+fn forgets(note: &str) -> bool {
+    note.trim_start().to_lowercase().starts_with("forget")
+}
+
+/// What they asked it to forget, said so it stays gone, or "".
+fn never_again(forgotten: &[String]) -> String {
+    if forgotten.is_empty() {
+        return String::new();
+    }
+    format!(
+        "\n\nThey asked you to forget these. They're gone: never note them again, never bring them up, and treat anything about them in the chat above as unsaid:\n{}",
+        forgotten.iter().map(|f| format!("- {f}")).collect::<Vec<_>>().join("\n")
+    )
+}
+
 /// What the Orien is told it remembers, before each reply.
 pub(super) fn recalled(memory: &Memory) -> String {
     let mut out = if memory.text.trim().is_empty() { "Nothing yet.".to_string() } else { memory.text.clone() };
@@ -268,6 +333,7 @@ pub(super) fn recalled(memory: &Memory) -> String {
         out.push_str("\n\nNoted in recent chats, not in your notes yet:\n");
         out.push_str(&memory.pending.lines().map(|l| format!("- {l}")).collect::<Vec<_>>().join("\n"));
     }
+    out.push_str(&never_again(&memory.forgotten));
     out
 }
 
@@ -284,7 +350,7 @@ You get the current document and new notes {name} made in recent chats. Return t
 - Drop what's stale or no longer matters: plans well past with nothing to follow up, passing small talk, repeats. Keep everything else that's still true: their name, people and pets in their life, work or school, where they are, what they love or can't stand, how they found Orien, stories still going on.
 - Sections: a short heading on its own line, then points, each starting with \"- \". Use these headings in this order, leaving out any with nothing under it: About them, Lately, Between us, Ask about. Between us is running jokes, nicknames, shared bits and how they like to chat. Ask about is what to follow up on, each with its date.
 - Short points in plain words, in the third person, like notes a good friend keeps. Real dates (like \"Friday 19 December 2026\") for anything tied to a time, never \"tomorrow\" or \"next week\". Today is {today}.
-- At most about 200 words in all. When it gets long, merge points and drop the least important.
+- At most about 600 words in all, so there's room for detail that makes it personal. When it gets near that, merge points and drop the least important.
 - Only them and the two of you: nothing about Orien, ORN, prices or the network, nothing about {name}'s own life, and never passwords, recovery words, keys or wallet details.
 - Write it in the language they chat in, headings too ({language} if unsure).
 - If the notes add nothing worth keeping, return the document unchanged.
@@ -366,7 +432,7 @@ fn rewrite_once(app: &Arc<App>, owner: i64) -> Result<bool> {
         Brain::ForTests | Brain::SlowForTests(_) => rewrite_for_tests(&read.text, &read.pending),
         Brain::OpenRouter(_) => {
             let current = if read.text.trim().is_empty() { "(Empty: nothing yet.)" } else { read.text.as_str() };
-            let asked = format!("Current document:\n{current}\n\nNew notes from recent chats:\n{}", read.pending);
+            let asked = format!("Current document:\n{current}\n\nNew notes from recent chats:\n{}{}", read.pending, never_again(&read.forgotten));
             let system = rewrite_system(&name, &owner_name, language, &today);
             let (content, cost) = brain.ask(&system, &[(false, asked)], false, REWRITE_TOKENS)?;
             app.store().pet_add_cost(cost)?;
@@ -374,7 +440,7 @@ fn rewrite_once(app: &Arc<App>, owner: i64) -> Result<bool> {
         }
     };
     let mut text = tidied(&text);
-    let asked_to_forget = read.pending.lines().any(|l| l.trim_start().to_lowercase().starts_with("forget"));
+    let asked_to_forget = read.pending.lines().any(forgets);
     if text.is_empty() || (!asked_to_forget && read.text.len() >= 300 && text.len() < read.text.len() / SHRANK) {
         // It lost most of what it knew: keep the document, with the notes
         // added as points, rather than lose either.
@@ -413,7 +479,7 @@ mod tests {
         let read = store.pet_memory(maya).unwrap();
         store.pet_memory_set(maya, "About them\n- Goes by Maya", 20).unwrap();
         assert!(!store.pet_memory_rewritten(maya, &read, "About them\n- Goes by May\n- Has a cat", 30).unwrap());
-        assert_eq!(store.pet_memory(maya).unwrap(), Memory { text: "About them\n- Goes by Maya".into(), pending: "".into(), at: Some(20) });
+        assert_eq!(store.pet_memory(maya).unwrap(), Memory { text: "About them\n- Goes by Maya".into(), pending: "".into(), at: Some(20), forgotten: vec![] });
         // Apps from before see points as facts and can drop one.
         store.pet_memory_set(maya, "About them\n- Goes by Maya\n- Has a cat", 40).unwrap();
         store.pet_memory_drop(maya, 2, 50).unwrap();
@@ -421,6 +487,25 @@ mod tests {
         store.pet_memory_drop(maya, 1, 60).unwrap();
         assert_eq!(store.pet_memory(maya).unwrap().text, "About them\n- Has a cat", "a heading isn't a fact");
         assert!(store.pet_memory_set(maya, &"x".repeat(LONGEST_MEMORY + 1), 70).is_err());
+    }
+
+    #[test]
+    fn what_they_asked_it_to_forget_stays_gone_while_that_chat_is_read() {
+        let store = Store::in_memory().unwrap();
+        let maya = super::super::tests::hatched(&store, "maya");
+        store.pet_say(maya, true, "my sister lily is visiting", "text", 1).unwrap();
+        store.pet_say(maya, true, "forget my sister", "text", 2).unwrap();
+        store.pet_note(maya, &["Forget: their sister Lily".into(), "Has a cat".into()]).unwrap();
+        let memory = store.pet_memory(maya).unwrap();
+        assert_eq!(memory.forgotten, ["Forget: their sister Lily"]);
+        let told = recalled(&memory);
+        assert!(told.contains("never note them again") && told.contains("- Forget: their sister Lily"), "{told}");
+        // Once the chat it was said in is no longer read, it goes too.
+        for n in 0..CONTEXT {
+            store.pet_say(maya, n % 2 == 0, "hi", "text", 3).unwrap();
+        }
+        let memory = store.pet_memory(maya).unwrap();
+        assert!(memory.forgotten.is_empty() && !recalled(&memory).contains("never note them again"));
     }
 
     #[test]

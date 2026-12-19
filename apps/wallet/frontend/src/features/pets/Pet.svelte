@@ -251,12 +251,12 @@
   }
 
   // What it remembers is one document it keeps rewriting as you chat; the
-  // owner can fix or remove anything in it. The Market keeps 2000 characters.
+  // owner can fix or remove anything in it. The Market keeps 6000 characters.
   const memory = $derived(remembered(pet?.memory ?? ''));
   const written = $derived(rewriting === undefined ? 0 : Array.from(rewriting.trim()).length);
   function rewrite() { rewriting = pet?.memory ?? ''; forgetting = false; }
   async function keep() {
-    if (busy || rewriting === undefined || written > 2000) return;
+    if (busy || rewriting === undefined || written > 6000) return;
     const text = rewriting.replace(/\r\n?/g, '\n').trim();
     if (text === (pet?.memory ?? '').trim()) { rewriting = undefined; return; }
     busy = true;
@@ -374,10 +374,10 @@
       {#if rewriting !== undefined}
         <textarea class="rewrite" bind:value={rewriting} dir="auto" rows={Math.max(6, rewriting.split('\n').length + 1)} spellcheck="true"
           aria-label={format('What {0} remembers', p.name ?? '')}></textarea>
-        <p class="hint">{t('It keeps this up to date as you chat. Fix or remove anything here.')}{#if written > 1800}
-          <span class:over={written > 2000}>{written}/2000</span>{/if}</p>
+        <p class="hint">{t('It keeps this up to date as you chat. Fix or remove anything here.')}{#if written > 5500}
+          <span class:over={written > 6000}>{written}/6000</span>{/if}</p>
         <p class="confirm">
-          <button class="action primary" disabled={busy || written > 2000} onclick={keep}>{t('Save')}</button>
+          <button class="action primary" disabled={busy || written > 6000} onclick={keep}>{t('Save')}</button>
           <button class="action" disabled={busy} onclick={() => rewriting = undefined}>{t('Cancel')}</button></p>
       {:else if memory.length}
         {#each memory as part, i (i)}

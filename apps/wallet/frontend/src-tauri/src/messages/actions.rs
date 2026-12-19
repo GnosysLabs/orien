@@ -171,7 +171,7 @@ pub enum Action {
         id: Option<u64>,
     },
     /// The owner rewrites what their Orien remembers: one document, at most
-    /// 2000 characters. Empty clears it.
+    /// 6000 characters. Empty clears it.
     PetMemory {
         memory: String,
     },
@@ -546,7 +546,7 @@ impl Network {
             PetMemory { memory } => {
                 let memory = memory.trim();
                 if !memory.is_empty() {
-                    validate_text(memory, 2000)?;
+                    validate_text(memory, 6000)?;
                 }
                 post("pets/memory".into(), json!({"memory":memory}))
             }

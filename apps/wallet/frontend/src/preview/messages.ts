@@ -544,7 +544,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
         return pet;
       case 'petmemory': {
         const memory = a.memory.trim();
-        if (Array.from(memory).length > 2000) throw 'invalid';
+        if (Array.from(memory).length > 6000) throw 'invalid';
         Object.assign(pet.pet!, { memory, memory_at: memory ? Math.floor(Date.now() / 1000) : null });
         return pet;
       }
