@@ -50,7 +50,10 @@
   function showPerson(person: Pick<Person, 'name' | 'bot' | 'pet'> & { id?: number }) {
     const seen = person.id == null ? undefined : page?.messages.find(m => m.author?.id === person.id)?.author;
     if (!cards || person.bot || person.pet || seen?.bot || seen?.pet) return false;
-    cards.dialog = { kind: 'card', name: person.name };
+    // What the chat already shows of them opens the card at once (no loading line).
+    const face = seen ?? page?.messages.find(m => m.author?.name?.toLowerCase() === person.name.toLowerCase())?.author;
+    const known = { ...face, ...person } as Partial<Person>;
+    cards.dialog = { kind: 'card', name: person.name, person: { id: known.id, name: person.name, picture: known.picture, look: known.look } };
     return true;
   }
   // Mention writes @Name in the group chat, for a linked wallet, and in a private group,
