@@ -130,18 +130,6 @@
         {:else}
           <p role="status">{miner.listing || miner.editing ? t('Loading…') : t('Not available')}</p>
         {/if}
-        <details>
-          <summary>Orien Wallet</summary>
-          <p class="path">{t('Settings')} → {t('Edit Profile')}</p>
-          <p class="path">{t('Mining')} → {t('This computer')} → {t('Start mining')}</p>
-          <p>{t('Check the payout address before you start mining. Signing in does not copy your wallets.')}</p>
-          <details>
-            <summary>{t('Use my other device')}</summary>
-            <p>{t('Only copy wallets to a computer you trust.')}</p>
-            <p class="path">{t('Settings')} → {t('Wallets')} → {t('Use my other device')}</p>
-            <p>{t('On your other device, open Orien Wallet, go to')} <b>{t('Settings')}</b> {t('and choose')} <b>{t('Link a new device')}</b>{t('. Then scan this code, or type it.')}</p>
-          </details>
-        </details>
       </section>
     {/if}
     {#each miner.rows as rig (rig.id)}
@@ -203,16 +191,11 @@
   h2 { font-size: 17px; font-weight: 530; margin-bottom: 4px; }
   p, .pair, .warning { font-size: 12.5px; color: var(--dim); line-height: 1.6; }
   section { padding-block: 18px; margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); background: var(--rail); border-block: 1px solid var(--stroke); margin-bottom: 18px; }
-  .path { color: var(--ink); margin: 4px 0; }
-  details { margin-top: 10px; }
-  summary { cursor: pointer; padding: 6px 0; font-size: 13px; }
   .signin { margin-bottom: 20px; padding: 14px 16px; border-radius: 12px; background: var(--background); border: 1px solid var(--stroke); }
   .signin strong { font-size: 14px; }
   .signin p { margin-top: 2px; color: var(--quiet); }
   .pair { margin-bottom: 12px; }
   .fine { font-size: 12px; }
-  section details { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--divider); }
-  details details { border-top: 0; padding-top: 0; }
   .command code { min-width: 0; overflow-wrap: anywhere; }
   .pair, form { flex-wrap: wrap; margin-bottom: 8px; gap: 8px; }
   .pair b { color: var(--ink); font: 550 20px ui-monospace, Menlo, monospace; letter-spacing: .1em; margin-right: auto; }
