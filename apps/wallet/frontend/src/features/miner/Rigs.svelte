@@ -92,12 +92,18 @@
   {#if fleet}
     <div class="head">
       <div><h2>{t('Machines')} · {miner.rows.length + Number(miner.missingLocal)}</h2>
-        <p>{t('Machines mining')} {mining} · {hashrate(miner.total)}{#if net && miner.total}{' · '}<span class="nowrap">{t('Shares an hour')} ≈ {(miner.total * fleet.wanted / net).toLocaleString(settings.language, { maximumFractionDigits: 1 })}</span>{/if}</p>
       </div>
       <button class="action" aria-expanded={adding} disabled={miner.editing} onclick={toggleSetup}>
         {#if !adding}<Plus size={14}/>{/if}{t(adding ? 'Done' : 'Add a rig')}
       </button>
     </div>
+    <dl class="stats">
+      <div><dd>{mining}<small> / {miner.rows.length + Number(miner.missingLocal)}</small></dd><dt>{t('Machines mining')}</dt></div>
+      <div><dd>{hashrate(miner.total)}</dd><dt>{t('Your speed')}</dt></div>
+      {#if net && miner.total}
+        <div><dd>≈ {(miner.total * fleet.wanted / net).toLocaleString(settings.language, { maximumFractionDigits: 1 })}</dd><dt>{t('Shares an hour')}</dt></div>
+      {/if}
+    </dl>
     {#if adding}
       <section>
         <div class="pair">
@@ -139,7 +145,7 @@
       {@const os = rig.system?.split('-')[0]}
       {@const perHour = rate(rig)}
       <div class="machine">
-        <i class:on={rig.online} class:off={!rig.online} title={rig.online ? t('Connected') : t('Offline')}></i>
+        <i class:on={rig.mining} class:idle={rig.online && !rig.mining} class:off={!rig.online} title={rig.mining ? t('Mining') : rig.online ? t('Not mining') : t('Offline')}></i>
         <div class="identity">
           {#if editId === rig.id}
             <form onsubmit={e => { e.preventDefault(); if (!confirm) void apply({ kind: 'rename', id: rig.id, name: name.trim() }); }}>
@@ -209,6 +215,7 @@
   .machine { min-height: 78px; padding-block: 12px; border-bottom: 1px solid var(--divider); margin-inline: calc(var(--gutter, 0px) * -1); padding-inline: var(--gutter, 0px); }
   .machine i { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
   .machine i.on { background: #22d05f; box-shadow: 0 0 7px #22d05f99; }
+  .machine i.idle { background: #f5b82e; box-shadow: 0 0 7px #f5b82e80; }
   .machine i.off { background: #f04a45; box-shadow: 0 0 7px #f04a4580; }
   .identity { flex: 1; min-width: 0; }
   .name { gap: 5px; }
@@ -218,16 +225,19 @@
   input { border: 1px solid var(--stroke); padding: 6px 9px; width: min(270px,100%); border-radius: 5px; }
   .note, .warning { margin-top: 20px; }
   .head button { flex-shrink: 0; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0 0 20px; }
+  .stats > div { display: flex; flex-direction: column-reverse; gap: 4px; padding: 14px 16px; border-radius: 12px; background: var(--rail); border: 1px solid var(--stroke); min-width: 0; }
+  .stats dd { margin: 0; font-size: 26px; font-weight: 560; line-height: 1.15; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .stats dd small { font-size: 15px; font-weight: 500; color: var(--dim); }
+  .stats dt { font-size: 12px; color: var(--dim); }
   @media (max-width: 540px) { .speed { max-width: 36%; } }
 
   /* iPhone: header as a title with its button beside it and the totals under
      both; each rig one row: dot on the name's line, the name with its edit
      button, compact details, the speed on the right with shares under it. */
-  .nowrap { white-space: nowrap; }
   :global(.phone) .head { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; padding: 20px 0 14px; }
   :global(.phone) .head > div { display: contents; }
   :global(.phone) .head h2 { grid-area: 1 / 1; margin: 0; }
-  :global(.phone) .head p { grid-area: 2 / 1 / 3 / 3; margin-top: -2px; line-height: 1.45; }
   :global(.phone) .head button { grid-area: 1 / 2; }
   :global(.phone) .machine { align-items: flex-start; min-height: 0; padding-block: 11px; gap: 12px; }
   :global(.phone) .machine i { width: 8px; height: 8px; margin-top: 10px; }
