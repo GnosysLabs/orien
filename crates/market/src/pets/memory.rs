@@ -203,7 +203,7 @@ impl Store {
             .iter()
             .take(5)
             .map(|n| n.split_whitespace().collect::<Vec<_>>().join(" "))
-            .filter(|n| !n.is_empty() && n.chars().count() <= LONGEST_NOTE && !crate::support::looks_like_phrase(n))
+            .filter(|n| !n.is_empty() && !empty_note(n) && n.chars().count() <= LONGEST_NOTE && !crate::support::looks_like_phrase(n))
             .collect();
         let mut pending = self.pet_memory(owner)?.pending;
         if notes.is_empty() {
@@ -313,6 +313,13 @@ impl Store {
 /// Whether a note asks for something to be forgotten.
 fn forgets(note: &str) -> bool {
     note.trim_start().to_lowercase().starts_with("forget")
+}
+
+/// A note that says nothing, such as "Forget: nothing" (seen on the real
+/// model when there was nothing to forget).
+fn empty_note(note: &str) -> bool {
+    let rest = note.trim().trim_start_matches(|c: char| !c.is_whitespace() && c != ':').trim_start_matches(':');
+    forgets(note) && matches!(rest.trim().trim_end_matches('.').to_lowercase().as_str(), "" | "nothing" | "none" | "n/a" | "-")
 }
 
 /// What they asked it to forget, said so it stays gone, or "".
@@ -495,9 +502,10 @@ mod tests {
         let maya = super::super::tests::hatched(&store, "maya");
         store.pet_say(maya, true, "my sister lily is visiting", "text", 1).unwrap();
         store.pet_say(maya, true, "forget my sister", "text", 2).unwrap();
-        store.pet_note(maya, &["Forget: their sister Lily".into(), "Has a cat".into()]).unwrap();
+        store.pet_note(maya, &["Forget: their sister Lily".into(), "Has a cat".into(), "Forget: nothing".into()]).unwrap();
         let memory = store.pet_memory(maya).unwrap();
-        assert_eq!(memory.forgotten, ["Forget: their sister Lily"]);
+        assert_eq!(memory.forgotten, ["Forget: their sister Lily"], "\"Forget: nothing\" is no note");
+        assert_eq!(memory.pending, "Forget: their sister Lily\nHas a cat");
         let told = recalled(&memory);
         assert!(told.contains("never note them again") && told.contains("- Forget: their sister Lily"), "{told}");
         // Once the chat it was said in is no longer read, it goes too.
