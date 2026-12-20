@@ -2,6 +2,63 @@
   // A profile and its viewer can live in different Svelte roots on the phone.
   let viewers = $state(0);
 
+  // Desktop cards share a single preview. Hover the whole button (including
+  // the caption), and don't start a download for a card passing the cursor.
+  let stopDesktop: (() => void) | undefined;
+  function watchCard(card: HTMLButtonElement, play: (value: boolean) => void) {
+    let visible = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const stop = () => {
+      clearTimeout(timer);
+      if (stopDesktop === stop) stopDesktop = undefined;
+      play(false);
+    };
+    const start = () => {
+      if (viewers) return;
+      if (stopDesktop !== stop) stopDesktop?.();
+      stopDesktop = stop;
+      play(true);
+    };
+    const sync = () => {
+      clearTimeout(timer);
+      if (!visible) return stop();
+      if (card.matches(':focus-visible')) return start();
+      if (!card.matches(':hover')) return stop();
+      if (stopDesktop !== stop) {
+        timer = setTimeout(() => {
+          if (card.matches(':hover')) start();
+        }, 100);
+      }
+    };
+    const enter = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return;
+      document.addEventListener('scroll', sync, true);
+      sync();
+    };
+    const leave = () => {
+      document.removeEventListener('scroll', sync, true);
+      if (!card.matches(':focus-visible')) stop();
+    };
+    const observer = new IntersectionObserver(entries => {
+      visible = entries[entries.length - 1]!.intersectionRatio > 0;
+      sync();
+    }, { threshold: 0.001 });
+    observer.observe(card);
+    card.addEventListener('pointerenter', enter);
+    card.addEventListener('pointerleave', leave);
+    card.addEventListener('focus', sync);
+    card.addEventListener('blur', sync);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('scroll', sync, true);
+      card.removeEventListener('pointerenter', enter);
+      card.removeEventListener('pointerleave', leave);
+      card.removeEventListener('focus', sync);
+      card.removeEventListener('blur', sync);
+      stop();
+    };
+  }
+
   // Only recently visible, loaded loops may stay mounted just outside
   // the grid. Evict the oldest first, even on very wide displays.
   const retained = new Set<() => void>();
@@ -62,6 +119,8 @@
 
   onMount(() => {
     if (expanded) {
+      // A viewer can cover a hovered button without a pointerleave in WebKit.
+      stopDesktop?.();
       for (const drop of retained) drop();
       viewers++;
       return () => { viewers--; };
@@ -84,6 +143,27 @@
       // Profiles, featured pieces and hover cards live outside the grid.
       poster = true;
     }
+    const sync = () => {
+      foreground = !document.hidden;
+      if (!foreground && retained.has(release)) release();
+    };
+    sync();
+    document.addEventListener('visibilitychange', sync);
+
+    // Badge popovers already appear on hover and have no enclosing button.
+    const card = mobile ? null : box.closest('button');
+    if (card) {
+      const unwatch = watchCard(card, value => {
+        if (value) poster = true;
+        active = value;
+      });
+      return () => {
+        unwatch();
+        ahead?.disconnect();
+        document.removeEventListener('visibilitychange', sync);
+      };
+    }
+
     // Retain a row for a quick reversal without starting any new
     // offscreen downloads. A large scroll releases it immediately.
     let nearby = false;
@@ -93,12 +173,6 @@
     }, { root: gallery, rootMargin: '180px 0px' });
     proximity?.observe(box);
 
-    const sync = () => {
-      foreground = !document.hidden;
-      if (!foreground && retained.has(release)) release();
-    };
-    sync();
-    document.addEventListener('visibilitychange', sync);
     // Defer first visits during a swipe. Returning tiles can start right away.
     let settle: ReturnType<typeof setTimeout>;
     const observer = new IntersectionObserver(entries => {
