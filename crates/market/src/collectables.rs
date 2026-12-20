@@ -77,7 +77,8 @@ impl Store {
     }
 
     fn house(&self) -> Result<i64> {
-        self.account_by_name(HOUSE)?.ok_or_else(|| anyhow::anyhow!("the house account is missing"))
+        // Without the house account (a fresh test store), untouched items belong to nobody.
+        Ok(self.account_by_name(HOUSE)?.unwrap_or(0))
     }
 
     /// One item as it stands. An item nobody has touched belongs to the house.

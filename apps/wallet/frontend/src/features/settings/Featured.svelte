@@ -55,6 +55,4 @@
 
 <style>
   .picks { display: flex; flex-wrap: wrap; gap: 8px; }
-  .picks button { min-height: 34px; padding: 0 14px; border-radius: 999px; }
-  .picks button[aria-pressed=true] { background: var(--selected); color: var(--accent); border-color: var(--accent); }
 </style>
