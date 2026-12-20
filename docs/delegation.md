@@ -122,7 +122,12 @@ that opens with a wallet's question is closed as a wallet's would be.
 validators' addresses still answers every check they make. Miners find it
 out. A miner hands every share to every validator, and from 1.11.4 writes
 up to three of those that did not take its last shares into the top bits
-of each share's nonce (`crates/net/src/reach.rs`). The work is done over
+of each share's nonce (`crates/net/src/reach.rs`). A slot holding a place
+no list has (40 and up: a list holds at most 33) names nobody, and from
+1.11.8 a miner fills its spare slots with such places, and orders the
+slots, at random: below a report there are only 30 bits to count through,
+and with one top per report the machines mining for one account searched
+the same nonces and found the same shares. The work is done over
 the nonce, so a report counts for exactly as much work as the share it
 rides on and cannot be changed or moved to another share without redoing
 the work. Every validator holds nearly all of the hour's shares, so each

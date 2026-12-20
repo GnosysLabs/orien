@@ -33,8 +33,19 @@
 //!
 //! - 16 bits: `MARK`, which says it carries one;
 //! - three 6-bit slots, each the place of a validator in the hour's list
-//!   that the miner could not reach, or 63 for none;
+//!   that the miner could not reach, or a place no list has, for none;
 //! - 30 bits the miner counts through.
+//!
+//! A list holds at most 33 validators, so a slot from 40 up names nobody: 63
+//! once stood for nobody alone. The order of the slots says nothing either.
+//! A miner fills the slots it has spare with places nobody holds, and puts
+//! them in an order, both at random (`search_prefix`). Every machine mining
+//! for one account reports nearly the same thing, and 30 bits are all there
+//! is to count through below a report: with one fixed top per report, the
+//! machines of one account searched the same nonces and found the same
+//! shares, and only one copy of each counted. One big miner's account found
+//! no more shares in epoch 835 with twice the machines it had in 834. With
+//! the spare slots there are thousands of tops for each report.
 //!
 //! A nonce without the mark says nothing, as every nonce from a miner older
 //! than this said nothing.
@@ -48,6 +59,9 @@ const SLOTS: u32 = 3;
 const SLOT_BITS: u32 = 6;
 /// A slot that names nobody.
 const NOBODY: u64 = (1 << SLOT_BITS) - 1;
+/// The first place no list of validators has: the genesis rules allow at
+/// most 33 (`max_validators`). From here up to `NOBODY`, a slot names nobody.
+const NO_PLACE: u64 = 40;
 /// The bits below the report that the miner counts through.
 pub const COUNT_BITS: u32 = 30;
 pub const COUNT_MASK: u64 = (1 << COUNT_BITS) - 1;
@@ -65,6 +79,43 @@ pub fn prefix(places: &[u16]) -> u64 {
     prefix
 }
 
+/// The places of `places` that a report holds: the first three that are
+/// places in a list, in rising order, as `read` gives them back.
+pub fn reported(places: &[u16]) -> Vec<u16> {
+    let mut held: Vec<u16> = places.iter().copied().filter(|place| u64::from(*place) < NO_PLACE).take(SLOTS as usize).collect();
+    held.sort_unstable();
+    held.dedup();
+    held
+}
+
+/// A top for one search's nonces that reads as `prefix(places)` does, but
+/// with the spare slots holding places nobody has, and the slots in an
+/// order, both picked by `random`. Two searches for one account, on two
+/// machines or one after the other, so almost never go through the same
+/// nonces: 13,824 tops say that every validator could be reached, 1,728
+/// that one could not, and 144 that two could not.
+pub fn search_prefix(places: &[u16], random: u64) -> u64 {
+    let mut slots: Vec<u64> = reported(places).into_iter().map(u64::from).collect();
+    let mut bits = random;
+    let mut pick = |choices: u64| {
+        let picked = bits % choices;
+        bits /= choices;
+        picked
+    };
+    while slots.len() < SLOTS as usize {
+        slots.push(NO_PLACE + pick(NOBODY + 1 - NO_PLACE));
+    }
+    for i in (1..slots.len()).rev() {
+        let j = pick(i as u64 + 1) as usize;
+        slots.swap(i, j);
+    }
+    let mut prefix = MARK << 48;
+    for (slot, place) in slots.into_iter().enumerate() {
+        prefix |= place << (COUNT_BITS + SLOT_BITS * slot as u32);
+    }
+    prefix
+}
+
 /// `nonce`, made to carry no report.
 pub fn plain(nonce: u64) -> u64 {
     if nonce >> 48 == MARK { nonce ^ (1 << 63) } else { nonce }
@@ -78,7 +129,7 @@ pub fn read(nonce: u64) -> Option<BTreeSet<u16>> {
     }
     let named = (0..SLOTS)
         .map(|slot| (nonce >> (COUNT_BITS + SLOT_BITS * slot)) & NOBODY)
-        .filter(|place| *place != NOBODY)
+        .filter(|place| *place < NO_PLACE)
         .map(|place| place as u16)
         .collect();
     Some(named)
@@ -198,6 +249,47 @@ mod tests {
         assert_eq!(read(12_345), None);
         assert_eq!(read(plain(top)), None);
         assert_eq!(plain(12_345), 12_345);
+    }
+
+    /// The numbers a run of searches would pick at random.
+    fn randoms(count: usize) -> impl Iterator<Item = u64> {
+        let mut state = 0x9E37_79B9_7F4A_7C15u64;
+        (0..count).map(move |_| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        })
+    }
+
+    #[test]
+    fn a_search_reports_what_a_plain_prefix_reports() {
+        for places in [vec![], vec![4], vec![5, 2], vec![7, 0, 3], vec![1, 2, 3, 4], vec![32, 6]] {
+            for random in randoms(500) {
+                let top = search_prefix(&places, random);
+                assert_eq!(top & COUNT_MASK, 0, "the bits counted through stay free");
+                for count in [0, 1, COUNT_MASK] {
+                    assert_eq!(read(top | count), read(prefix(&places)), "{places:?}");
+                }
+            }
+        }
+        // Places nobody holds, in any slot, name nobody.
+        assert_eq!(read(prefix(&[40, 62])), Some(BTreeSet::new()));
+        assert_eq!(read(prefix(&[45, 3])), Some(BTreeSet::from([3])));
+        assert_eq!(reported(&[6, 1, 6, 9, 2]), vec![1, 6]);
+    }
+
+    #[test]
+    fn machines_on_one_account_search_apart() {
+        // A thousand machines, or restarts, on one account that reach every
+        // validator: before, all of them counted through one top.
+        let tops: BTreeSet<u64> = randoms(1_000).map(|random| search_prefix(&[], random)).collect();
+        assert!(tops.len() > 900, "only {} tops", tops.len());
+        let one_missed: BTreeSet<u64> = randoms(1_000).map(|random| search_prefix(&[3], random)).collect();
+        assert!(one_missed.len() > 600, "only {} tops", one_missed.len());
+        // Three missed leave no slot spare, only their order.
+        let three: BTreeSet<u64> = randoms(1_000).map(|random| search_prefix(&[3, 1, 2], random)).collect();
+        assert_eq!(three.len(), 6);
     }
 
     #[test]
