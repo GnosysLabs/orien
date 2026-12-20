@@ -36,7 +36,9 @@ function reviewEntry(draft: Draft, viewer: number, load: NonNullable<CommunityCl
   return { ...draft, read(n, file) {
     const video = file === 'large.mp4';
     if (video && last?.n === n) return last.data;
-    const data = load({ viewer, id: draft.id, revision: draft.revision, n, file });
+    // The native bridge checks the unlocked profile. Do not subscribe a
+    // tile to balance refreshes and tear down its image mid-download.
+    const data = untrack(() => load({ viewer, id: draft.id, revision: draft.revision, n, file }));
     if (video) {
       last = { n, data };
       void data.catch(() => { if (last?.data === data) last = undefined; });
