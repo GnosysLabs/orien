@@ -16191,17 +16191,24 @@
     return { total: ` ≈ ${fmtUsd(usd)}`, rate: `${fmtUsd(usd / (orn / 1e9))} per ORN · ${satsText}` };
   }
 
+  let boardFaceKey;
   function renderBoardBar() {
     const me = board.me;
     // The signed-in account is its picture (or initial); its name shows on hover.
     paintUnread();
-    $("board-who").hidden = !me;
-    // Your own look comes with your account (and the shop updates it), so
-    // the frame never waits on, or loses to, whatever another list last
-    // said about your name.
-    const look = me ? (me.look !== undefined ? me.look : lookFor(me)) : null;
-    $("board-who").innerHTML = me ? avatar({ seller_name: me.name, seller_picture: me.picture, look }, phone ? 44 : 32) : "";
-    $("board-who").title = me ? `${me.name}: your profile` : "";
+    const who = $("board-who");
+    who.hidden = !me;
+    // Account refreshes need not include cosmetics. Use only this account's
+    // saved look and request it on first display, before opening Messages.
+    const look = me?.look !== undefined ? me.look : me && lookCache.get(lookKey("id", me.id));
+    if (me && look === undefined) void myLookLoad();
+    // Keep the mounted picture and frame through navigation and unread polls.
+    const key = me && JSON.stringify([me.id, me.name, me.picture, look?.frame]);
+    if (key !== boardFaceKey) {
+      boardFaceKey = key;
+      who.innerHTML = me ? avatar({ seller_name: me.name, seller_picture: me.picture, look: look ?? null }, phone ? 44 : 32) : "";
+      who.title = me ? `${me.name}: your profile` : "";
+    }
     // Signed out: "Sign in". Signed in: just the picture; signing out is on
     // your profile, so the top bar stays uncluttered.
     const go = $("board-signin-go");
@@ -23413,12 +23420,16 @@
     const me = board.me;
     if (!me || !window.OrienV1 || myLookAsked === me.id) return;
     myLookAsked = me.id;
+    const previous = lookCache.get(lookKey("id", me.id));
     let worn;
     try { worn = (await mk("GET", "/me/shop")).worn; } catch { myLookAsked = null; return; }
-    if (!worn || typeof worn !== "object" || board.me?.id !== me.id) return;
+    // A shop edit or newer account look wins over an earlier request.
+    if (board.me?.id !== me.id || lookCache.get(lookKey("id", me.id)) !== previous) return;
+    if (worn !== null && typeof worn !== "object") return;
     board.me.look = worn;
     if (cm.you && cm.you.id === me.id) cm.you.look = worn;
     rememberLook(lookKey("id", me.id), worn);
+    rememberLook(lookKey("name", me.name), worn);
     renderBoardBar();
     whMine();
     if (!$("wh-veil").hidden && wh.status && !wh.busy) whPaint();
