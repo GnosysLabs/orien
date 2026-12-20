@@ -172,12 +172,13 @@
   .owner { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13.5px; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); opacity: .5; }
   .dot.mine { background: var(--accent); opacity: 1; box-shadow: 0 0 10px var(--accent); }
+  .details :global(button), .details :global(input) { font-family: inherit; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
   .sell { display: flex; gap: 10px; align-items: center; }
-  .field { height: 44px; box-sizing: border-box; width: 190px; min-width: 0; display: flex; align-items: center; border-radius: 12px; border: 1px solid var(--stroke); background: var(--bg, var(--surface)); padding: 0 14px; transition: border-color .15s ease; }
+  .field { height: 44px; box-sizing: border-box; width: 190px; min-width: 0; display: flex; align-items: center; border-radius: 12px; border: 1px solid var(--stroke); background: color-mix(in srgb, var(--ink) 6%, transparent); padding: 0 14px; transition: border-color .15s ease; }
   .field:focus-within { border-color: var(--accent); }
   .field input { flex: 1; min-width: 0; padding: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 15px; font-variant-numeric: tabular-nums; }
-  .sell .action, .buy { height: 44px; box-sizing: border-box; padding: 0 20px; border-radius: 12px; }
+  .sell .action, .buy { flex: none; height: 44px; box-sizing: border-box; padding: 0 20px; border-radius: 12px; white-space: nowrap; font-size: 14px; line-height: 1; }
   .alert, .status { padding: 11px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--stroke); line-height: 1.5; color: var(--ink); margin: 0; }
   .fine { color: var(--dim); font-size: 12.5px; line-height: 1.55; margin: 0; }
   dl { display: grid; margin: 0; border-radius: 14px; background: var(--surface); border: 1px solid var(--divider); padding: 4px 16px; }

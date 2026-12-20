@@ -114,7 +114,7 @@
   {/if}
 {/snippet}
 
-<Modal {title} {close} {busy} size="md" footer={foot} submit={finished ? undefined : () => void submit()}>
+<Modal {title} {close} {busy} size="xl" footer={foot} submit={finished ? undefined : () => void submit()}>
   {#if finished}
     <div class="finished">
       <span class="tick"><Check size={26} strokeWidth={2.6}/></span>
@@ -122,6 +122,8 @@
       <p>{finished.say}</p>
     </div>
   {:else}
+    <div class="cols">
+      <div class="col">
     {#if validator && who}
       <Party name={who.name} detail={who.operator ? format('Run by {0}', who.operator.name) : undefined}>
         {#snippet avatar()}
@@ -134,6 +136,8 @@
       placeholder={ask.action === 'commission' && now.own && rated ? session.rate(now.own.account) ?? '0' : '0'} oninput={edit}
       max={ask.action !== 'commission' ? { label: t('Max'), pick: fill, disabled: busy || most === null } : undefined}
       note={wrong || (ask.action === 'stake' && balance ? format('{0} ORN available', ornText(balance)) : ask.action === 'unstake' && behind ? format('{0} ORN staked', ornText(behind.amount)) : undefined)}/>
+      </div>
+      <div class="col">
     <dl>
       {#if ask.action === 'stake'}
         {#if net}<div><dt>{t('Commission')}</dt><dd>{session.rate(ask.validator)}%</dd></div>{/if}
@@ -167,10 +171,16 @@
     {/if}
     {#if !now.open}<p class="problem" role="alert">{t("Staking hasn't opened yet.")}</p>{/if}
     {#if issue}<p class="problem" role="alert">{issue}</p>{/if}
+      </div>
+    </div>
   {/if}
 </Modal>
 
 <style>
+  /* Side by side on a wide window, stacked on a narrow one. */
+  .cols { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); padding-bottom: 6px; }
+  .col { display: grid; gap: 16px; align-content: start; min-width: 0; }
+  @media (min-width: 720px) { .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; } }
   dl { display: grid; margin: 0; padding: 4px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--divider); }
   dl div { display: flex; justify-content: space-between; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--divider); }
   dl div:last-child { border-bottom: 0; }
