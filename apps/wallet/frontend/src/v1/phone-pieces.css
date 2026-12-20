@@ -1,0 +1,11 @@
+/* 2.0 collectable pieces inside 1.x phone screens (a profile, Edit Profile) and the
+   large viewer over them: 2.0's theme names mapped to the 1.x ones, as on the
+   Collectables screen. */
+.phone-pieces {
+  --background: var(--ground); --panel: var(--surface); --stroke: var(--line);
+  --quiet: var(--dim); --muted: var(--faint); --divider: var(--line);
+  --selected: var(--surface-hover); --danger: var(--bad); --accent: var(--ink);
+  color: var(--ink);
+}
+.phone-pieces .action.primary { width: auto; height: auto; background: var(--ink); color: var(--ground); border-color: transparent; box-shadow: none; font-weight: 600; }
+.phone-pieces .action.primary:disabled { opacity: .4; }

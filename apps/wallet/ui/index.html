@@ -4580,6 +4580,11 @@
     #seller.about :is(#sl-feed, #sl-feed-more) { display: none !important; }
     #seller.about .sl-main { padding-bottom: 0; }
   }
+  /* Their featured collectable above the tabs, and everything they own as its own tab. */
+  .sl-featured { margin: 0 0 14px; }
+  #seller:not(.collect) .sl-pieces { display: none; }
+  #seller.collect :is(#sl-feed, #sl-feed-more) { display: none !important; }
+  @media (max-width: 859px) { #seller.collect .sl-side { display: none; } }
   /* The side column of a profile: About first, then what they're part of. */
   .sl-about { padding-bottom: 14px; }
   .sl-about > :not(h3) { padding: 0 14px; }
@@ -6922,7 +6927,9 @@
           <div class="cm-box cm-board" id="sl-similar" hidden></div>
         </aside>
         <div class="sl-main">
-          <div class="cm-filter chip-row" id="sl-filter" role="tablist"><button class="ui-chip on" data-sl-only="people">Posts</button><button class="ui-chip" data-sl-only="network">Network</button><button class="sl-about-tab ui-chip" id="sl-about-tab">About</button></div>
+          <div class="sl-featured" id="sl-featured" hidden></div>
+          <div class="cm-filter chip-row" id="sl-filter" role="tablist"><button class="ui-chip on" data-sl-only="people">Posts</button><button class="ui-chip" data-sl-only="network">Network</button><button class="ui-chip" id="sl-collect-tab" hidden>Collectables</button><button class="sl-about-tab ui-chip" id="sl-about-tab">About</button></div>
+          <div class="sl-pieces" id="sl-pieces"></div>
           <div class="cm-feed" id="sl-feed"></div>
           <button class="pill mk-more" id="sl-feed-more" hidden>Show more</button>
         </div>
@@ -6964,6 +6971,7 @@
             <div class="box plain social"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg><input id="pf-discord" placeholder="Discord" aria-label="Your Discord username" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
           </div>
         </section>
+        <section class="pf-card" id="pf-featured" hidden></section>
         <div class="pf-settings-row">
           <div class="field pf-dm">
             <label id="pf-dm-label" for="pf-dm-trigger">Who can message you</label>
@@ -8947,7 +8955,7 @@
     if (androidPlay && id === "mine") return;
     window.OrienV1?.closeNexus?.();
     window.OrienV1?.closeCrew?.();
-    window.OrienV1?.closeCollectables?.();
+    window.OrienV1?.closeCollectables?.(); window.OrienV1?.closePieceViewer?.();
     window.OrienV1?.closeWorld?.();
     if (document.querySelector(".v1-addon-host .pet-host")) window.OrienV1?.closeShop();
     // Crew invite cards in the chat: only while it shows.
@@ -13383,7 +13391,7 @@
     if (!lockOn() || unlocking) return;
     window.OrienV1?.closeNexus?.();
     window.OrienV1?.closeCrew?.();
-    window.OrienV1?.closeCollectables?.();
+    window.OrienV1?.closeCollectables?.(); window.OrienV1?.closePieceViewer?.();
     window.OrienV1?.closeWorld?.();
     window.OrienV1?.closePortfolio?.();
     $("lock-veil").hidden = false;
@@ -13403,7 +13411,7 @@
     if (document.hidden) {
       if (systemSheet || unlocking) return;
       hiddenAt = Date.now();
-      if (phone) { window.OrienV1?.closeNexus?.(); window.OrienV1?.closeCrew?.(); window.OrienV1?.closeCollectables?.(); window.OrienV1?.closeWorld?.(); window.OrienV1?.closePortfolio?.(); $("lock-veil").hidden = false; }
+      if (phone) { window.OrienV1?.closeNexus?.(); window.OrienV1?.closeCrew?.(); window.OrienV1?.closeCollectables?.(); window.OrienV1?.closePieceViewer?.(); window.OrienV1?.closeWorld?.(); window.OrienV1?.closePortfolio?.(); $("lock-veil").hidden = false; }
       return;
     }
     if (!hiddenAt) return;
@@ -19879,6 +19887,7 @@
       return `<button class="cm-row" data-sl-wallet="${address}">${identiconFace(address)}<span class="cm-rname">${w.name ? `<span data-no-i18n>${esc(w.name)}</span>` : "Wallet"}<span class="cm-rsub" data-no-i18n>${esc(short(address))}</span></span>${CHEV_SVG}</button>`;
     }).join("") + '<div class="sl-wallets-end"></div>' : "";
     paintSellerTools(answer);
+    slPaintPieces(answer);
     slPaintBadges(a, a.wallet_verified || linked.length);
     slPaintValidator(a.id, linked.map((w) => w.address.toLowerCase()));
     slLoadSocial(a.id);
@@ -19912,11 +19921,15 @@
   // network said about them.
   function slPaintFilter() {
     const about = $("seller").classList.contains("about");
-    for (const b of document.querySelectorAll("[data-sl-only]")) b.classList.toggle("on", !about && b.dataset.slOnly === sl.only);
+    const collect = $("seller").classList.contains("collect");
+    for (const b of document.querySelectorAll("[data-sl-only]")) b.classList.toggle("on", !about && !collect && b.dataset.slOnly === sl.only);
     $("sl-about-tab").classList.toggle("on", about);
+    $("sl-collect-tab").classList.toggle("on", collect);
   }
-  $("sl-about-tab").onclick = () => { $("seller").classList.add("about"); slPaintFilter(); slFitEdges(); };
+  $("sl-about-tab").onclick = () => { $("seller").classList.remove("collect"); $("seller").classList.add("about"); slPaintFilter(); slFitEdges(); };
+  $("sl-collect-tab").onclick = () => { $("seller").classList.remove("about"); $("seller").classList.add("collect"); slPaintFilter(); slFitEdges(); };
   for (const b of document.querySelectorAll("[data-sl-only]")) b.onclick = () => {
+    if ($("seller").classList.contains("collect")) { $("seller").classList.remove("collect"); if (sl.only === b.dataset.slOnly) { slPaintFilter(); slFitEdges(); return; } }
     if ($("seller").classList.contains("about")) { $("seller").classList.remove("about"); if (sl.only === b.dataset.slOnly) { slPaintFilter(); slFitEdges(); return; } }
     if (sl.only === b.dataset.slOnly) return;
     sl.only = b.dataset.slOnly; slPaintFilter();
@@ -19979,7 +19992,7 @@
   function paintSellerTools(answer) {
     const a = answer.account || {};
     // Another person's page starts on their own posts.
-    if (a.id !== sl.id) { sl.only = "people"; $("seller").classList.remove("about"); slPaintFilter(); }
+    if (a.id !== sl.id) { sl.only = "people"; $("seller").classList.remove("about", "collect"); slPaintFilter(); }
     sl.id = a.id; sl.name = a.name || ""; sl.blocked = !!answer.blocked; sl.armed = false; sl.look = a.look;
     $("sl-tools").hidden = !board.me || board.me.id === a.id;
     sl.picture = a.picture;
@@ -20733,13 +20746,35 @@
   }
   // Collectables: the 2.0 page over the wallet. Buying pays from this wallet as a tip does:
   // by the fingerprint or face when the wallet has one, else with the typed password.
+  // Their featured collectable above their tabs and everything they own as a tab.
+  // Opening a piece shows its owner and price, and buys it with this phone's wallet.
+  function slPaintPieces(answer) {
+    const v1 = window.OrienV1;
+    const owned = (answer.collectables || []).filter((p) => p && p.collection && p.n);
+    const featured = answer.featured && answer.featured.collection ? answer.featured : null;
+    $("sl-collect-tab").hidden = !owned.length;
+    if (!owned.length) $("seller").classList.remove("collect");
+    $("sl-featured").hidden = !featured;
+    if (!v1?.mountPieces) return;
+    const viewer = board.me?.id ?? null;
+    const current = () => (board.me?.id ?? null) === viewer && $("lock-veil").hidden;
+    const base = { viewer, invoke, current, pay: viewer ? phonePay(current) : undefined };
+    v1.mountPieces($("sl-featured"), featured ? { ...base, show: "featured", featured } : null);
+    v1.mountPieces($("sl-pieces"), owned.length ? { ...base, show: "pieces", owned } : null);
+  }
   function openCollectables() {
     if (!handset || !window.OrienV1?.openCollectables || !$("lock-veil").hidden) return;
     const signIn = () => { signinReturn = "collectables"; resetSignin(); show("board-signin"); };
     if (!board.me) return signIn();
     const viewer = board.me.id;
     const current = () => board.me?.id === viewer && $("lock-veil").hidden;
-    const pay = {
+    feel("selection");
+    OrienV1.openCollectables({ viewer, invoke, current, pay: phonePay(current) });
+  }
+  // How a collectable is paid for from this phone: the wallet's own send, with Face ID
+  // or the password as for any payment.
+  function phonePay(current) {
+    return {
       password: () => !!(view && view.locked && !view.biometric),
       async send(to, amount, password) {
         if (!current()) throw "This account changed. Open Collectables again.";
@@ -20751,8 +20786,6 @@
         } catch (error) { throw String(error).replace(/^Error: /, ""); }
       },
     };
-    feel("selection");
-    OrienV1.openCollectables({ viewer, invoke, current, pay });
   }
   $("go-collectables").onclick = openCollectables;
   // An orien.network/c/ link in some words: {slug?, code?}. Phones only:
@@ -25503,6 +25536,12 @@
     renderVerify();
     $("pf-delete-box").hidden = true;
     $("pf-delete").hidden = false;
+    const pick = $("pf-featured"), v1 = window.OrienV1;
+    pick.hidden = !v1?.mountPieces;
+    if (v1?.mountPieces) {
+      const viewer = me.id;
+      v1.mountPieces(pick, { show: "pick", viewer, invoke, current: () => board.me?.id === viewer && $("lock-veil").hidden });
+    }
     show("profile");
   }
   const profileLinkBusy = new Set();

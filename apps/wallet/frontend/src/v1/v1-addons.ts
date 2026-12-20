@@ -21,6 +21,9 @@ import type { Label } from '../labels.ts';
 import V1Nexus from './V1Nexus.svelte';
 import V1Crew from './V1Crew.svelte';
 import V1Collectables from './V1Collectables.svelte';
+import V1ProfilePieces from './V1ProfilePieces.svelte';
+import V1PieceViewer from './V1PieceViewer.svelte';
+import type { Pay } from '../features/collectables/pay.ts';
 import V1CrewInvite from './V1CrewInvite.svelte';
 import V1Envelope, { type V1EnvelopeView } from './V1Envelope.svelte';
 import type { Messenger } from '../services/messages.ts';
@@ -145,6 +148,8 @@ export function openCrew(options: Omit<ComponentProps<typeof V1Crew>, 'language'
   crew = { host, app };
 }
 
+let pieceViewer: { host: HTMLElement; app: ReturnType<typeof mount> & { back(): void } } | undefined;
+const pieceSlots = new Map<HTMLElement, ReturnType<typeof mount>>();
 let collectables: { host: HTMLElement; app: ReturnType<typeof mount> & { back(): void } } | undefined;
 export function closeCollectables() {
   if (!collectables) return;
@@ -163,6 +168,36 @@ export function openCollectables(options: Omit<ComponentProps<typeof V1Collectab
   document.body.appendChild(host);
   const app = mount(V1Collectables, { target: host, props: { ...options, language: language(), close: closeCollectables } }) as NonNullable<typeof collectables>['app'];
   collectables = { host, app };
+}
+
+/** Collectables inside a 1.x screen: OrienV1.mountPieces(element, { show, viewer, owned,
+ *  featured, invoke, current, pay }). `show` is 'featured', 'pieces' or 'pick'. Mounting
+ *  again into the same element replaces what was there; an empty `show` just clears it. */
+export function mountPieces(target: HTMLElement, options: (Omit<ComponentProps<typeof V1ProfilePieces>, 'language' | 'open'> & { pay?: Pay }) | null) {
+  const before = pieceSlots.get(target);
+  if (before) { void unmount(before); pieceSlots.delete(target); }
+  target.replaceChildren();
+  if (!options) return;
+  const { pay, ...rest } = options;
+  const open = (list: { collection: string; n: number }[], index: number) =>
+    openPieceViewer({ list, index, viewer: rest.viewer, invoke: rest.invoke, current: rest.current, pay });
+  pieceSlots.set(target, mount(V1ProfilePieces, { target, props: { ...rest, language: language(), open } }));
+}
+export function closePieceViewer() {
+  if (!pieceViewer) return;
+  const { host, app } = pieceViewer;
+  pieceViewer = undefined;
+  void unmount(app);
+  host.remove();
+}
+function openPieceViewer(options: Omit<ComponentProps<typeof V1PieceViewer>, 'language' | 'close'>) {
+  closePieceViewer();
+  const host = document.createElement('div');
+  host.className = 'orien v1-addon-host v1-piece-viewer-host';
+  host.setAttribute('data-no-i18n', '');
+  document.body.appendChild(host);
+  const app = mount(V1PieceViewer, { target: host, props: { ...options, language: language(), close: () => queueMicrotask(closePieceViewer) } }) as NonNullable<typeof pieceViewer>['app'];
+  pieceViewer = { host, app };
 }
 
 export type CrewLink = { slug?: string; code?: string };
@@ -248,6 +283,7 @@ export function openWorld(options: Omit<ComponentProps<typeof V1World>, 'languag
 }
 export function back() {
   if (wc?.back()) return true;
+  if (pieceViewer) { pieceViewer.app.back(); return true; }
   if (stickers) { closeStickers(); return true; }
   if (village) {
     const veil = village.host.querySelector<HTMLButtonElement>('.layer .veil');
@@ -453,6 +489,6 @@ export { byId, items, slots, tabs, wear, type Item, type Look, type Slot };
 export { envelopeLook, envelopeOf, miniWheel, slice, SPECKS, wheelOf, wheelSkin };
 
 if (typeof window !== 'undefined') {
-  (window as any).OrienV1 = { worldLabel, openWorld, closeWorld, openShop, closeShop, openCollectables, closeCollectables, back, nameHtml, frameHtml, bubbleInfo, emblemHtml, effectHtml, rainHtml, hydrate, items, byId, slots, tabs, wear,
+  (window as any).OrienV1 = { worldLabel, openWorld, closeWorld, openShop, closeShop, openCollectables, closeCollectables, mountPieces, closePieceViewer, back, nameHtml, frameHtml, bubbleInfo, emblemHtml, effectHtml, rainHtml, hydrate, items, byId, slots, tabs, wear,
     playSendEffect, sendEffectOf, firstPlay, sendEffects };
 }
