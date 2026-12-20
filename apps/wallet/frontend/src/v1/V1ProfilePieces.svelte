@@ -1,9 +1,9 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Display, setDisplay } from '../preferences.svelte.ts';
-  import Clip from '../features/collectables/Clip.svelte';
+  import GalleryMedia from '../features/collectables/GalleryMedia.svelte';
   import Featured from '../features/settings/Featured.svelte';
-  import { collections, pieceName, thumbUrl } from '../features/collectables/collections.ts';
+  import { collections, pieceName } from '../features/collectables/collections.ts';
   import { collectablesClient } from './collectables-client.ts';
   import type { Invoke } from './crew-client.ts';
 
@@ -22,7 +22,7 @@
   const client = collectablesClient({ invoke: (name, args) => invoke(name, args), viewer: untrack(() => viewer), current: () => current(), live: () => true });
   const named = (p: Piece) => {
     const c = collections.find(c => c.id === p.collection);
-    return c ? { ...p, clip: thumbUrl(p.collection, p.n), name: pieceName(c, p.n), of: c.name } : undefined;
+    return c ? { ...p, name: pieceName(c, p.n), of: c.name } : undefined;
   };
   const shown = $derived(owned.flatMap(p => { const x = named(p); return x ? [x] : []; }));
   const top = $derived(featured ? named(featured) : undefined);
@@ -31,7 +31,7 @@
 <div class="phone-pieces {show}">
   {#if show === 'featured' && top}
     <button class="open" aria-label={top.of + ' · ' + top.name} onclick={() => open([featured!], 0)}>
-      <Clip clip={top.clip} label={top.of + ' · ' + top.name}/>
+      <GalleryMedia collection={top.collection} n={top.n} label={top.of + ' · ' + top.name}/>
     </button>
     <small>{top.name} · {top.of}</small>
   {:else if show === 'pieces'}
@@ -39,7 +39,7 @@
         {#each shown as piece, i (piece.collection + '/' + piece.n)}
           <figure>
             <button class="open" aria-label={piece.of + ' · ' + piece.name} onclick={() => open(owned, i)}>
-              <Clip clip={piece.clip} label={piece.of + ' · ' + piece.name}/>
+              <GalleryMedia collection={piece.collection} n={piece.n} label={piece.of + ' · ' + piece.name}/>
             </button>
             <figcaption><strong>{piece.name}</strong><small>{piece.of}</small></figcaption>
           </figure>

@@ -16,9 +16,9 @@
   import People from './People.svelte';
   import Flag from '@lucide/svelte/icons/flag';
   import { onMount } from 'svelte';
-  import Clip from '../collectables/Clip.svelte';
+  import GalleryMedia from '../collectables/GalleryMedia.svelte';
   import Viewer from '../collectables/Viewer.svelte';
-  import { collections, pieceName, thumbUrl } from '../collectables/collections.ts';
+  import { collections, pieceName } from '../collectables/collections.ts';
   import Emblem from '../crew/Emblem.svelte';
   import type { CrewBoardRow } from '../../services/community.ts';
 
@@ -55,7 +55,7 @@
     {#if piece}
       <div class="featured">
         <button class="open" aria-label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)} onclick={() => look = 0}>
-          <Clip clip={thumbUrl(piece.collection.id, piece.n)} label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)}/>
+          <GalleryMedia collection={piece.collection.id} n={piece.n} label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)}/>
         </button>
         <small>{pieceName(piece.collection, piece.n)} · {piece.collection.name}</small>
       </div>

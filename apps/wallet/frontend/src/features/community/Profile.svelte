@@ -24,9 +24,9 @@
   import CopyButton from '../../components/CopyButton.svelte';
   import { feed } from './feed.svelte.ts';
   import People from './People.svelte';
-  import Clip from '../collectables/Clip.svelte';
+  import GalleryMedia from '../collectables/GalleryMedia.svelte';
   import Viewer from '../collectables/Viewer.svelte';
-  import { collections, pieceName, thumbUrl } from '../collectables/collections.ts';
+  import { collections, pieceName } from '../collectables/collections.ts';
 
   let { profile, social, details = false, mini = false }: { profile: Profile; social?: Social; details?: boolean; mini?: boolean } = $props();
   const manageWallets = useWalletSettings();
@@ -93,7 +93,7 @@
     {#if piece && !mini}
       <div class="featured">
         <button class="open" aria-label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)} onclick={() => look = 0}>
-          <Clip clip={thumbUrl(piece.collection.id, piece.n)} label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)}/>
+          <GalleryMedia collection={piece.collection.id} n={piece.n} label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)}/>
         </button>
         <small>{pieceName(piece.collection, piece.n)} · {piece.collection.name}</small>
       </div>

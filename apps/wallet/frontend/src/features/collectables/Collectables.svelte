@@ -84,7 +84,7 @@
           {@const row = rows[n]}
           <button class="cbx-card" aria-label={collection.name + ' · ' + pieceName(collection, n)} onclick={() => open = n - 1}>
             <span class="cbx-art">
-              <GalleryMedia hold={open !== undefined} collection={collection.id} {n} label={collection.name + ' · ' + pieceName(collection, n)}/>
+              <GalleryMedia collection={collection.id} {n} label={collection.name + ' · ' + pieceName(collection, n)}/>
               <span class="cbx-no">#{numbered(n)}</span>
             </span>
             <span class="cbx-meta">

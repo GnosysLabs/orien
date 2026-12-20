@@ -4,8 +4,8 @@
   import type { Look } from '../../services/community.ts';
   import Gem from '@lucide/svelte/icons/gem';
   import Emblem from './Emblem.svelte';
-  import Clip from '../collectables/Clip.svelte';
-  import { collections, pieceName, thumbUrl } from '../collectables/collections.ts';
+  import GalleryMedia from '../collectables/GalleryMedia.svelte';
+  import { collections, pieceName } from '../collectables/collections.ts';
   import { display } from '../../preferences.svelte.ts';
   import { emblemOf } from './looks.ts';
   let { look, size = 15 }: { look?: Look | null; size?: number } = $props();
@@ -36,7 +36,7 @@
 {#if item}<span class="sign"><Emblem {item} {size}/></span>{/if}
 {#if at && piece}
   <span class="peek" class:below={at.below} style:left="{at.x}px" style:top="{at.y}px" aria-hidden="true">
-    <Clip always clip={thumbUrl(piece.collection.id, piece.n)} label={pieceName(piece.collection, piece.n)}/>
+    <GalleryMedia collection={piece.collection.id} n={piece.n} label={pieceName(piece.collection, piece.n)}/>
     <span class="name"><b>{pieceName(piece.collection, piece.n)}</b><small>{piece.collection.name}</small></span>
   </span>
 {/if}

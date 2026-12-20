@@ -1388,6 +1388,10 @@
     body.phone #wallet-name .chip-emoji { display: none; }
   }
   .me-face { padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
+  /* Full-page add-ons leave the wordmark visible. Hide the Home toolbar
+     underneath, including frame decorations that extend above the page.
+     The embedded portfolio inside Home is not a body-level overlay. */
+  body.phone:has(> .v1-addon-host) #home .home-top { opacity: 0; pointer-events: none; }
   /* A shop frame's glow reaches past the face: room for it inside the screen's edge. */
   body.phone .me-face:has(.look-frame) { margin-right: 10px; }
   .me-face .avatar { transition: box-shadow .15s; }
@@ -6917,9 +6921,9 @@
           <div class="cm-box cm-board" id="sl-similar" hidden></div>
         </aside>
         <div class="sl-main">
-          <div class="sl-featured" id="sl-featured" hidden></div>
+          <div class="sl-featured" id="sl-featured" data-no-i18n hidden></div>
           <div class="cm-filter chip-row" id="sl-filter" role="tablist"><button class="ui-chip on" data-sl-only="people">Posts</button><button class="ui-chip" data-sl-only="network">Network</button><button class="ui-chip" id="sl-collect-tab" hidden>Collectables</button><button class="sl-about-tab ui-chip" id="sl-about-tab">About</button></div>
-          <div class="sl-pieces" id="sl-pieces"></div>
+          <div class="sl-pieces" id="sl-pieces" data-no-i18n></div>
           <div class="cm-feed" id="sl-feed"></div>
           <button class="pill mk-more" id="sl-feed-more" hidden>Show more</button>
         </div>
@@ -19973,7 +19977,8 @@
     cmTranslate();
   }
   $("sl-feed-more").onclick = () => slLoadFeed(true);
-  moreOnScroll("seller", () => sl.more, () => slLoadFeed(true));
+  // A shortened page can fire scroll as the Posts tab disappears.
+  moreOnScroll("seller", () => sl.more && !$("seller").matches(".collect, .about"), () => slLoadFeed(true));
   // No Add to contacts on profiles: Follow is how you keep someone here.
   $("sl-send").onclick = () => {
     if (!sl.sendTo) return;

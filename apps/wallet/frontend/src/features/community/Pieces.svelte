@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { collections, pieceName, thumbUrl } from '../collectables/collections.ts';
-  import Clip from '../collectables/Clip.svelte';
+  import { collections, pieceName } from '../collectables/collections.ts';
+  import GalleryMedia from '../collectables/GalleryMedia.svelte';
   import Viewer from '../collectables/Viewer.svelte';
   import { feed } from './feed.svelte.ts';
 
@@ -10,7 +10,7 @@
   let open = $state<number>();
   const shown = $derived(owned.flatMap(({ collection, n }) => {
     const found = collections.find(c => c.id === collection);
-    return found ? [{ key: collection + '/' + n, clip: thumbUrl(collection, n), name: pieceName(found, n), of: found.name }] : [];
+    return found ? [{ key: collection + '/' + n, collection, n, name: pieceName(found, n), of: found.name }] : [];
   }));
 </script>
 
@@ -18,7 +18,7 @@
   {#each shown as piece, i (piece.key)}
     <figure>
       <button class="open" aria-label={piece.of + ' · ' + piece.name} onclick={() => open = i}>
-        <Clip clip={piece.clip} label={piece.of + ' · ' + piece.name}/>
+        <GalleryMedia collection={piece.collection} n={piece.n} label={piece.of + ' · ' + piece.name}/>
       </button>
       <figcaption><strong>{piece.name}</strong><small>{piece.of}</small></figcaption>
     </figure>
