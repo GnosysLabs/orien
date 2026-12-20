@@ -1,6 +1,6 @@
-# Testing RandomX memory placement on Linux
+# RandomX memory placement on Linux
 
-This experiment keeps the existing mining behavior by default. Enable it per process on a
+Extra dataset copies are opt-in. Enable memory placement per process on a
 Linux machine with one to eight visible CPU sockets. The binary must include the project’s
 patched RandomX dependency. No changes to kernel settings or container privileges are needed.
 
@@ -84,11 +84,11 @@ sequential tests on one rental. They do not establish long-term rates or ORN ear
 The finished binary’s SHA-256 was
 `a2820e556434ae2cd800ad9a9047cbd06f94b308100426b95f367a040a2abc01`.
 
-## Second experiment — batching RandomX on CPU workers
+## Batching RandomX on CPU workers
 
-Set `ORIEN_PIPELINE=1` to run RandomX's first, next and last calls in batches of eight.
-The option is independent of socket placement. Leave it unset to use the ordinary
-per-nonce call. The native batch wrapper
+Orien 1.11.9 and Wallet 2.3.0 run RandomX in batches of eight by default on x86-64 Linux.
+Set `ORIEN_PIPELINE=0` to use the ordinary per-nonce call or `ORIEN_PIPELINE=1` to
+enable batching on other platforms. This is independent of socket placement. The native batch wrapper
 uses the public RandomX API and builds separately from the upstream source tree.
 
 ```sh

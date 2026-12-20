@@ -3985,7 +3985,7 @@ dependencies = [
 
 [[package]]
 name = "orien-crypto"
-version = "1.11.8"
+version = "1.11.9"
 dependencies = [
  "blake3",
  "borsh",
@@ -3995,7 +3995,7 @@ dependencies = [
 
 [[package]]
 name = "orien-ledger"
-version = "1.11.8"
+version = "1.11.9"
 dependencies = [
  "borsh",
  "orien-crypto",
@@ -4006,7 +4006,7 @@ dependencies = [
 
 [[package]]
 name = "orien-net"
-version = "1.11.8"
+version = "1.11.9"
 dependencies = [
  "anyhow",
  "argon2",
@@ -4025,7 +4025,7 @@ dependencies = [
 
 [[package]]
 name = "orien-swap"
-version = "1.11.8"
+version = "1.11.9"
 dependencies = [
  "anyhow",
  "base64 0.22.1",

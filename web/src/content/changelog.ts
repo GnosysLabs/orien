@@ -28,6 +28,30 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-20',
     products: ['wallet'],
+    version: '2.3.0',
+    unreleased: true,
+    title: 'A new Collectables gallery and a clearer view of your miners',
+    changes: [
+      'Browse, buy and sell Collectables on desktop and phone. Feature a piece on your profile and open a collector’s gallery from their profile. Collectors get a gem beside their name.',
+      'On phones, the gallery loads stills as you scroll and plays the piece you open. You can also pinch to zoom, pan and swipe down to close photos in chat.',
+      'Separately paired mining rigs now keep their own speeds and status even when their hosts share a machine ID. This also fixes the combined speed and estimated shares per hour.',
+      'The Linux desktop miner batches RandomX work on x86-64 processors. Operators can also choose how to place mining data across CPU sockets or memory nodes.',
+    ],
+  },
+  {
+    date: '2026-12-20',
+    products: ['orien'],
+    version: '1.11.9',
+    unreleased: true,
+    title: 'Faster RandomX mining on x86-64 Linux and new options for large rigs',
+    changes: [
+      'On x86-64 Linux, orien now processes eight tries together. Set ORIEN_PIPELINE=0 to compare with the previous method. On other platforms you can try batching with ORIEN_PIPELINE=1.',
+      'Linux miners can use ORIEN_NUMA=socket or ORIEN_NUMA=node to keep a copy of the mining data near each group of workers. Each copy takes about 2 GB plus setup memory. ORIEN_NUMA=shared spreads workers across CPUs with one copy. Extra copies are off by default.',
+    ],
+  },
+  {
+    date: '2026-12-20',
+    products: ['wallet'],
     version: '2.2.1',
     title: 'Orien Wallet 2.2.1: computers mining for one account no longer find the same shares',
     changes: [

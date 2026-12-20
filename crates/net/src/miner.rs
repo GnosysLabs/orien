@@ -144,7 +144,11 @@ impl Workers {
     ) -> Workers {
         let batch = ready.sets[0].batch();
         #[cfg(feature = "randomx")]
-        let pipeline = ready.sets[0].math() == Math::RandomX && std::env::var("ORIEN_PIPELINE").as_deref() == Ok("1");
+        let pipeline = ready.sets[0].math() == Math::RandomX
+            && match std::env::var_os("ORIEN_PIPELINE") {
+                Some(value) => value == "1",
+                None => cfg!(all(target_os = "linux", target_arch = "x86_64")),
+            };
         let halt = Arc::new(AtomicBool::new(false));
         let tries = Arc::new(AtomicU64::new(0));
         let (found, shares) = std::sync::mpsc::channel();
