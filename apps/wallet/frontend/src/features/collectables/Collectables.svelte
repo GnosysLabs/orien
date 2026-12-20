@@ -6,11 +6,12 @@
   import Viewer from './Viewer.svelte';
   import type { CollectableRow, CommunityClient } from '../../services/community.ts';
   import type { Tip } from '../community/tips.ts';
+  import type { Pay } from './pay.ts';
   import { collections, itemsOf, numbered, pieceName, thumbUrl, toOrn } from './collections.ts';
 
-  let { menu, banner, exit, client, viewer, tip }: {
+  let { menu, banner, exit, client, viewer, tip, pay }: {
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; exit: () => void;
-    client?: CommunityClient; viewer?: number | null; tip?: Tip;
+    client?: CommunityClient; viewer?: number | null; tip?: Tip; pay?: Pay;
   } = $props();
   const { t } = display();
   let chosen = $state(collections[0]!.id);
@@ -68,7 +69,7 @@
     </div>
   </div>
 
-  <Viewer list={items.map(n => ({ collection: collection.id, n }))} bind:index={open} {client} {viewer} {tip} changed={reload}/>
+  <Viewer list={items.map(n => ({ collection: collection.id, n }))} bind:index={open} {client} {viewer} {tip} {pay} changed={reload}/>
 </div>
 
 <style>

@@ -1,0 +1,18 @@
+/* The 2.0 Collectables page as its own phone screen over the 1.x wallet: edge to edge
+   under the safe areas, with 2.0's theme names mapped to the 1.x ones. */
+.v1-addon-host .v1-shop.phone-collectables {
+  position: fixed; inset: 0; z-index: 1; isolation: isolate;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  background: var(--ground); color: var(--ink);
+  --background: var(--ground); --panel: var(--surface); --stroke: var(--line);
+  --quiet: var(--dim); --muted: var(--faint); --divider: var(--line);
+  --selected: var(--surface-hover); --danger: var(--bad); --accent: var(--ink);
+  --pad: 16px; --traffic: 6px;
+}
+/* A header with the back arrow at its left, as every phone screen has. */
+.phone-collectables .page > header { padding: 0 16px 0 6px; }
+.phone-collectables .page > header h1 { font-size: 15px; font-weight: 600; }
+.phone-collectables .scroll { padding-bottom: calc(36px + var(--safe-bottom, 0px)); }
+/* 1.x styles .primary and .action for its own screens; 2.0's buttons are ink on the ground. */
+.phone-collectables .action.primary { width: auto; height: auto; background: var(--ink); color: var(--ground); border-color: transparent; box-shadow: none; font-weight: 600; }
+.phone-collectables .action.primary:disabled { opacity: .4; }

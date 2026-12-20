@@ -6458,6 +6458,10 @@
           <span class="icon pearl"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/></svg></span>
           Crew
         </button>
+        <button class="tile" id="go-collectables" hidden>
+          <span class="icon pearl"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 3 8 9l4 13 4-13-2.5-6"/><path d="M17 3a2 2 0 0 1 1.6.8l3 4a2 2 0 0 1 .013 2.382l-7.99 10.986a2 2 0 0 1-3.247 0l-7.99-10.986A2 2 0 0 1 2.4 7.8l2.998-3.997A2 2 0 0 1 7 3z"/><path d="M2 9h20"/></svg></span>
+          Collectables
+        </button>
         <div class="tile-tip" id="tile-tip" aria-hidden="true"><div class="tt-move"><div class="tt-blob"><span></span></div></div></div>
         <button class="tile" id="go-send" aria-label="Send" title="Send">
           <span class="icon pearl"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span>
@@ -8412,7 +8416,7 @@
   const $ = (id) => document.getElementById(id);
   if (handset) {
     const grid = document.querySelector("#home .actions.five");
-    for (const id of ["activity", "world", "nexus", "crew"]) $("go-" + id).hidden = false;
+    for (const id of ["activity", "world", "nexus", "crew", "collectables"]) $("go-" + id).hidden = false;
     // Move the existing controls so handlers, network availability and badges stay intact.
     const pages = document.createElement("div");
     pages.className = "shortcut-pages";
@@ -8429,12 +8433,14 @@
       button.append(label);
       row.append(button);
     }
-    for (const id of ["send","receive","activity","wc","messages","market","world","crew","nexus","explorer-tile","articles","settings-tile"]) {
+    for (const id of ["send","receive","activity","wc","messages","market","world","crew","nexus","explorer-tile","collectables","settings-tile"]) {
       addShortcut(grid, id);
     }
     addShortcut(more, "staking");
     // Crew took Contacts' place on page one; Contacts moves here, handler and all.
     addShortcut(more, "contacts-tile");
+    // Collectables took Articles' place on page one; Articles moves here, handler and all.
+    addShortcut(more, "articles");
     if (!android) {
       const rigs = $("go-rigs");
       rigs.className = "tile";
@@ -8941,6 +8947,7 @@
     if (androidPlay && id === "mine") return;
     window.OrienV1?.closeNexus?.();
     window.OrienV1?.closeCrew?.();
+    window.OrienV1?.closeCollectables?.();
     window.OrienV1?.closeWorld?.();
     if (document.querySelector(".v1-addon-host .pet-host")) window.OrienV1?.closeShop();
     // Crew invite cards in the chat: only while it shows.
@@ -13376,6 +13383,7 @@
     if (!lockOn() || unlocking) return;
     window.OrienV1?.closeNexus?.();
     window.OrienV1?.closeCrew?.();
+    window.OrienV1?.closeCollectables?.();
     window.OrienV1?.closeWorld?.();
     window.OrienV1?.closePortfolio?.();
     $("lock-veil").hidden = false;
@@ -13395,7 +13403,7 @@
     if (document.hidden) {
       if (systemSheet || unlocking) return;
       hiddenAt = Date.now();
-      if (phone) { window.OrienV1?.closeNexus?.(); window.OrienV1?.closeCrew?.(); window.OrienV1?.closeWorld?.(); window.OrienV1?.closePortfolio?.(); $("lock-veil").hidden = false; }
+      if (phone) { window.OrienV1?.closeNexus?.(); window.OrienV1?.closeCrew?.(); window.OrienV1?.closeCollectables?.(); window.OrienV1?.closeWorld?.(); window.OrienV1?.closePortfolio?.(); $("lock-veil").hidden = false; }
       return;
     }
     if (!hiddenAt) return;
@@ -20723,6 +20731,30 @@
     feel("selection");
     OrienV1.openCrew({ viewer, invoke, current, signIn, link });
   }
+  // Collectables: the 2.0 page over the wallet. Buying pays from this wallet as a tip does:
+  // by the fingerprint or face when the wallet has one, else with the typed password.
+  function openCollectables() {
+    if (!handset || !window.OrienV1?.openCollectables || !$("lock-veil").hidden) return;
+    const signIn = () => { signinReturn = "collectables"; resetSignin(); show("board-signin"); };
+    if (!board.me) return signIn();
+    const viewer = board.me.id;
+    const current = () => board.me?.id === viewer && $("lock-veil").hidden;
+    const pay = {
+      password: () => !!(view && view.locked && !view.biometric),
+      async send(to, amount, password) {
+        if (!current()) throw "This account changed. Open Collectables again.";
+        try {
+          if (!password && view && view.biometric) await invoke("biometric_unlock");
+          const sent = await invoke("send_payment", { to, amount: String(amount), password });
+          if (sent && sent.earlier) throw "An earlier payment from this wallet had to finish first, so nothing was sent yet. Tap Buy again.";
+          return { from: view.address, seq: sent.seq };
+        } catch (error) { throw String(error).replace(/^Error: /, ""); }
+      },
+    };
+    feel("selection");
+    OrienV1.openCollectables({ viewer, invoke, current, pay });
+  }
+  $("go-collectables").onclick = openCollectables;
   // An orien.network/c/ link in some words: {slug?, code?}. Phones only:
   // a computer keeps its links in the browser.
   function crewLinkIn(text) {
@@ -25954,6 +25986,7 @@
         if (signinReturn === "crew") { signinReturn = "swaps"; await loadBoard();
           const link = crewAfterSignin; crewAfterSignin = null;
           await home(); if (board.me && !$("home").hidden) openCrew(link); return; }
+        if (signinReturn === "collectables") { signinReturn = "swaps"; await loadBoard(); await home(); if (board.me && !$("home").hidden) openCollectables(); return; }
         if (signinReturn === "messages") { signinReturn = "swaps"; await loadBoard(); openInbox(); return; }
         if (signinReturn === "message-person") { signinReturn = "swaps"; await loadBoard(); const m = messageAfterSignin; messageAfterSignin = null; if (m) messagePerson(m.person, m.from); else openInbox(); return; }
         if (signinReturn === "listing") { signinReturn = "swaps"; await loadBoard(); if (market.listing) openListing(market.listing.id, market.from); return; }

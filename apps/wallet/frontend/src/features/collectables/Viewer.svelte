@@ -7,13 +7,14 @@
   import Details from './Details.svelte';
   import type { CollectableRow, CommunityClient } from '../../services/community.ts';
   import type { Tip } from '../community/tips.ts';
+  import type { Pay } from './pay.ts';
   import { clipUrl, collections, pieceName, thumbUrl } from './collections.ts';
 
   // One collectable, large: the clip, who owns it and what it costs, with arrows through
   // the list it was opened from. Used on the Collectables page and on profiles.
-  let { list, index = $bindable(), client, viewer, tip, changed }: {
+  let { list, index = $bindable(), client, viewer, tip, pay, changed }: {
     list: { collection: string; n: number }[]; index: number | undefined;
-    client?: CommunityClient; viewer?: number | null; tip?: Tip; changed?: () => void;
+    client?: CommunityClient; viewer?: number | null; tip?: Tip; pay?: Pay; changed?: () => void;
   } = $props();
   const { t } = display();
   const at = $derived(index === undefined ? undefined : list[index]);
@@ -64,7 +65,7 @@
         <button class="glass top" aria-label={t('Close')} onclick={close}><X size={17}/></button>
       </div>
       <Details collection={at.collection} name={collection.name} title={pieceName(collection, n)} {n}
-        row={rows[at.collection + '/' + n]} {client} {viewer} {tip} {reload}/>
+        row={rows[at.collection + '/' + n]} {client} {viewer} {tip} {pay} {reload}/>
     </div>
   </div>
 {/if}

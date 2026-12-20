@@ -20,6 +20,7 @@ import { packs } from '../preferences.svelte.ts';
 import type { Label } from '../labels.ts';
 import V1Nexus from './V1Nexus.svelte';
 import V1Crew from './V1Crew.svelte';
+import V1Collectables from './V1Collectables.svelte';
 import V1CrewInvite from './V1CrewInvite.svelte';
 import V1Envelope, { type V1EnvelopeView } from './V1Envelope.svelte';
 import type { Messenger } from '../services/messages.ts';
@@ -69,7 +70,7 @@ export function closePortfolio() {
   portfolio = undefined;
 }
 export function openPortfolio(options: Omit<ComponentProps<typeof V1Portfolio>, 'language' | 'close'>) {
-  if (shop || portfolio || crew) return;
+  if (shop || portfolio || crew || collectables) return;
   const host = options.tab === undefined ? document.createElement('div') : document.getElementById('chain-home')!;
   host.hidden = false;
   host.className = 'orien v1-addon-host';
@@ -113,7 +114,7 @@ export function closeNexus() {
   host.remove();
 }
 export function openNexus(options: Omit<ComponentProps<typeof V1Nexus>, 'language' | 'close'>) {
-  if (nexus || shop || village || crew) return;
+  if (nexus || shop || village || crew || collectables) return;
   const host = document.createElement('div');
   host.className = 'orien v1-addon-host';
   host.setAttribute('data-no-i18n', '');
@@ -135,13 +136,33 @@ export function closeCrew() {
  *  the crew; when Crew is already open, the link goes to the open page. */
 export function openCrew(options: Omit<ComponentProps<typeof V1Crew>, 'language' | 'close'>) {
   if (crew) { if (options.link) crew.app.follow(options.link); return; }
-  if (nexus || shop || village || portfolio) return;
+  if (nexus || shop || village || portfolio || collectables) return;
   const host = document.createElement('div');
   host.className = 'orien v1-addon-host v1-crew-host';
   host.setAttribute('data-no-i18n', '');
   document.body.appendChild(host);
   const app = mount(V1Crew, { target: host, props: { ...options, language: language(), close: closeCrew } }) as NonNullable<typeof crew>['app'];
   crew = { host, app };
+}
+
+let collectables: { host: HTMLElement; app: ReturnType<typeof mount> & { back(): void } } | undefined;
+export function closeCollectables() {
+  if (!collectables) return;
+  const { host, app } = collectables;
+  collectables = undefined;
+  void unmount(app);
+  host.remove();
+}
+/** The 2.0 Collectables page: OrienV1.openCollectables({ viewer, invoke, current, pay }).
+ *  `pay` is how this phone sends ORN (features/collectables/pay.ts). */
+export function openCollectables(options: Omit<ComponentProps<typeof V1Collectables>, 'language' | 'close'>) {
+  if (collectables || nexus || shop || village || portfolio || crew) return;
+  const host = document.createElement('div');
+  host.className = 'orien v1-addon-host v1-collectables-host';
+  host.setAttribute('data-no-i18n', '');
+  document.body.appendChild(host);
+  const app = mount(V1Collectables, { target: host, props: { ...options, language: language(), close: closeCollectables } }) as NonNullable<typeof collectables>['app'];
+  collectables = { host, app };
 }
 
 export type CrewLink = { slug?: string; code?: string };
@@ -241,6 +262,11 @@ export function back() {
   if (crew) {
     const veils = crew.host.querySelectorAll<HTMLButtonElement>('.layer .veil');
     if (veils.length) veils[veils.length - 1]?.click(); else crew.app.back();
+    return true;
+  }
+  if (collectables) {
+    const veils = collectables.host.querySelectorAll<HTMLButtonElement>('.layer .veil');
+    if (veils.length) veils[veils.length - 1]?.click(); else collectables.app.back();
     return true;
   }
   if (nexus) {
@@ -427,6 +453,6 @@ export { byId, items, slots, tabs, wear, type Item, type Look, type Slot };
 export { envelopeLook, envelopeOf, miniWheel, slice, SPECKS, wheelOf, wheelSkin };
 
 if (typeof window !== 'undefined') {
-  (window as any).OrienV1 = { worldLabel, openWorld, closeWorld, openShop, closeShop, back, nameHtml, frameHtml, bubbleInfo, emblemHtml, effectHtml, rainHtml, hydrate, items, byId, slots, tabs, wear,
+  (window as any).OrienV1 = { worldLabel, openWorld, closeWorld, openShop, closeShop, openCollectables, closeCollectables, back, nameHtml, frameHtml, bubbleInfo, emblemHtml, effectHtml, rainHtml, hydrate, items, byId, slots, tabs, wear,
     playSendEffect, sendEffectOf, firstPlay, sendEffects };
 }

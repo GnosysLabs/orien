@@ -4,13 +4,14 @@
   import type { CollectableRow, CommunityClient } from '../../services/community.ts';
   import { confirmed, current, reviewTip, unavailable, type Tip, type TipReview } from '../community/tips.ts';
   import { fromOrn, toOrn } from './collections.ts';
+  import type { Pay } from './pay.ts';
   import { display } from '../../preferences.svelte.ts';
 
   // Who owns one collectable and what it costs. The owner prices it; anyone else can buy
   // it: a payment of ORN from their wallet straight to the owner, then the Market moves it.
-  let { collection, name, title, n, row, client, viewer, tip, reload, }: {
+  let { collection, name, title, n, row, client, viewer, tip, pay: phone, reload, }: {
     collection: string; name: string; title: string; n: number; row?: CollectableRow; client?: CommunityClient; viewer?: number | null;
-    tip?: Tip; reload: () => Promise<void>;
+    tip?: Tip; pay?: Pay; reload: () => Promise<void>;
   } = $props();
 
   const { t, format } = display();
@@ -22,6 +23,9 @@
   let order = $state.raw<TipReview>();
   let payTo = $state('');
   let problem = $state('');
+  // On a phone the 1.x app pays (see ./pay.ts): the review has no fee line and may ask for the password.
+  let amount = $state('');
+  let secret = $state('');
   const wallet = $derived(tip?.());
   const signedIn = $derived(!!client && !!viewer);
 
@@ -46,28 +50,20 @@
   }
 
   async function startBuying() {
-    if (!client || !viewer || !wallet) return;
-    problem = ''; order = undefined; stage = 'review';
+    if (!client || !viewer || !(wallet || phone)) return;
+    problem = ''; order = undefined; stage = 'review'; secret = '';
     const held = await run(() => client.request(viewer, { kind: 'collectable_hold', collection, n }),
       t('This one can’t be bought right now.'));
     if (!held?.pay_to) return;
-    payTo = held.pay_to;
-    try { order = await reviewTip(wallet, held.pay_to, toOrn(held.price)); buying = true; }
+    payTo = held.pay_to; amount = toOrn(held.price);
+    if (!wallet) { buying = true; return; }
+    try { order = await reviewTip(wallet, held.pay_to, amount); buying = true; }
     catch (e) { message = typeof e === 'string' ? e : t('Fee unavailable. Please try again.'); }
   }
 
-  async function pay() {
-    const account = wallet, review = order;
-    if (!client || !viewer || !account || !review || !current(account, review, payTo)) return;
-    stage = 'sending'; problem = '';
-    let receipt: { from: string; seq: number };
-    try { receipt = confirmed(review, await account.payments.submit(review.owner, review.review)); }
-    catch (e) {
-      stage = 'unknown';
-      problem = typeof e === 'string' ? e : t('Result unknown. Check Activity before sending again.');
-      return;
-    }
-    // The payment is made. Only claiming it is retried, while the network catches up.
+  // The payment is made. Only claiming it is retried, while the network catches up.
+  async function claim(receipt: { from: string; seq: number }) {
+    if (!client || !viewer) return;
     for (let i = 0; i < 12; i++) {
       try {
         await client.request(viewer, { kind: 'collectable_buy', collection, n, ...receipt });
@@ -79,6 +75,29 @@
     }
     stage = 'unknown';
     problem = t('Your payment went through, but this collectable hasn’t moved to you yet. Don’t pay again: check back in a few minutes.');
+  }
+
+  async function pay() {
+    const account = wallet, review = order;
+    if (!client || !viewer) return;
+    if (!account && phone) {
+      stage = 'sending'; problem = '';
+      let receipt: { from: string; seq: number };
+      try { receipt = await phone.send(payTo, amount, phone.password() ? secret : null); }
+      catch (e) { stage = 'review'; problem = typeof e === 'string' && e ? e : t('Result unknown. Check Activity before sending again.'); return; }
+      await claim(receipt);
+      return;
+    }
+    if (!account || !review || !current(account, review, payTo)) return;
+    stage = 'sending'; problem = '';
+    let receipt: { from: string; seq: number };
+    try { receipt = confirmed(review, await account.payments.submit(review.owner, review.review)); }
+    catch (e) {
+      stage = 'unknown';
+      problem = typeof e === 'string' ? e : t('Result unknown. Check Activity before sending again.');
+      return;
+    }
+    await claim(receipt);
   }
 
   const close = () => { if (stage !== 'sending') { buying = false; order = undefined; void reload(); } };
@@ -118,7 +137,7 @@
             {#if row.price}<button class="action" disabled={busy} onclick={() => setPrice(null)}>{t('Take off sale')}</button>{/if}
           </div>
         {:else if row.price}
-          <button class="action primary cb-buy" disabled={busy || row.held || !wallet} onclick={startBuying}>
+          <button class="action primary cb-buy" disabled={busy || row.held || !(wallet || phone)} onclick={startBuying}>
             {row.held ? t('Someone is buying this') : format('Buy for {0} ORN', toOrn(row.price))}
           </button>
         {/if}
@@ -129,7 +148,7 @@
   {/if}
 </div>
 
-{#if buying && order && wallet}
+{#if buying && (order || phone)}
   <Modal title={stage === 'done' ? t('It’s yours') : format('Buy {0}', title)}
     subtitle={stage === 'review' ? t('Check the details, then confirm.') : undefined} {close} busy={stage === 'sending'}
     submit={stage === 'review' ? pay : undefined}>
@@ -140,17 +159,23 @@
     {:else}
       <Party role={t('To')} name={row?.owner ?? t('Owner')} address={payTo}/>
       <dl>
-        <div><dt>{t('Price')}</dt><dd>{order.review.amount} ORN</dd></div>
-        <div><dt>{t('Network fee')}</dt><dd>{order.review.fee} ORN</dd></div>
-        <div class="cb-total"><dt>{t('Total')}</dt><dd>{order.total} ORN</dd></div>
+        <div><dt>{t('Price')}</dt><dd>{amount} ORN</dd></div>
+        {#if order}
+          <div><dt>{t('Network fee')}</dt><dd>{order.review.fee} ORN</dd></div>
+          <div class="cb-total"><dt>{t('Total')}</dt><dd>{order.total} ORN</dd></div>
+        {/if}
       </dl>
-      {#if unavailable(wallet, payTo)}<p class="cb-alert" role="alert">{unavailable(wallet, payTo)}</p>{/if}
+      {#if wallet && unavailable(wallet, payTo)}<p class="cb-alert" role="alert">{unavailable(wallet, payTo)}</p>{/if}
+      {#if !wallet && phone?.password()}
+        <label class="cb-secret"><span>{t('Wallet password')}</span><input type="password" autocomplete="current-password" bind:value={secret} disabled={stage === 'sending'}/></label>
+      {/if}
+      {#if problem && stage === 'review'}<p class="cb-alert" role="alert">{problem}</p>{/if}
       <p class="cb-fine">{t('Held for you for 15 minutes. This payment can’t be reversed.')}</p>
       {#if stage === 'sending'}<p class="cb-status" role="status">{t('Paying and waiting for the network. Don’t pay again.')}</p>{/if}
     {/if}
     {#snippet footer()}
       {#if stage === 'review'}
-        <button class="action primary" onclick={pay}>{format('Buy for {0} ORN', order!.review.amount)}</button>
+        <button class="action primary" disabled={!wallet && !!phone?.password() && !secret} onclick={pay}>{format('Buy for {0} ORN', amount)}</button>
         <button class="action" onclick={close}>{t('Cancel')}</button>
       {:else if stage !== 'sending'}
         <button class="action primary" onclick={close}>{t('Close')}</button>
@@ -160,7 +185,7 @@
 {/if}
 
 <style>
-  .cb-details { display: grid; gap: 14px; padding: 18px 22px 22px; }
+  .cb-details { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 18px 22px 22px; }
   .cb-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
   .cb-title, .cb-cost { display: grid; gap: 2px; }
   .cb-cost { text-align: right; }
@@ -174,8 +199,8 @@
   .cb-dot.cb-mine { background: var(--accent); opacity: 1; box-shadow: 0 0 10px var(--accent); }
   .cb-details :global(button), .cb-details :global(input) { font-family: inherit; }
   .cb-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-  .cb-sell { display: flex; gap: 10px; align-items: center; }
-  .cb-field { height: 44px; box-sizing: border-box; width: 190px; min-width: 0; display: flex; align-items: center; border-radius: 12px; border: 1px solid var(--stroke); background: color-mix(in srgb, var(--ink) 6%, transparent); padding: 0 14px; transition: border-color .15s ease; }
+  .cb-sell { display: flex; gap: 10px; align-items: center; min-width: 0; }
+  .cb-field { height: 44px; box-sizing: border-box; flex: 0 1 190px; width: 190px; min-width: 0; display: flex; align-items: center; border-radius: 12px; border: 1px solid var(--stroke); background: color-mix(in srgb, var(--ink) 6%, transparent); padding: 0 14px; transition: border-color .15s ease; }
   .cb-field:focus-within { border-color: var(--accent); }
   .cb-field input { flex: 1; min-width: 0; padding: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 15px; font-variant-numeric: tabular-nums; }
   /* Buttons look the same wherever a piece is opened, whatever the page around it styles. */
@@ -185,6 +210,8 @@
   .cb-details .action.primary:enabled:hover { background: var(--accent); }
   .cb-details .action:disabled { opacity: .45; }
   .cb-sell .action, .cb-buy { flex: none; height: 44px; box-sizing: border-box; padding: 0 20px; border-radius: 12px; white-space: nowrap; font-size: 14px; line-height: 1; }
+  .cb-secret { display: grid; gap: 7px; color: var(--quiet, var(--dim)); font-size: 12.5px; }
+  .cb-secret input { padding: 12px 14px; background: var(--surface); border: 1px solid var(--stroke); border-radius: 12px; color: var(--ink); font: inherit; font-size: 15px; outline: none; }
   .cb-alert, .cb-status { padding: 11px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--stroke); line-height: 1.5; color: var(--ink); margin: 0; }
   .cb-fine { color: var(--dim); font-size: 12.5px; line-height: 1.55; margin: 0; }
   dl { display: grid; margin: 0; border-radius: 14px; background: var(--surface); border: 1px solid var(--divider); padding: 4px 16px; }
@@ -193,4 +220,11 @@
   dt { color: var(--dim); }
   dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
   .cb-total dt, .cb-total dd { color: var(--ink); font-weight: 620; }
+  /* A narrow screen: the price box and its button share the full row. */
+  @media (max-width: 520px) {
+    .cb-details { padding: 16px 16px 20px; }
+    .cb-sell { flex: 1 1 100%; }
+    .cb-field { flex: 1 1 auto; width: auto; }
+    .cb-buy { flex: 1 1 100%; }
+  }
 </style>
