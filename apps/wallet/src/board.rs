@@ -316,11 +316,10 @@ pub fn me(dir: &Path) -> Result<Option<Value>, String> {
     match call(dir, "GET", "/me", None) {
         Ok(me) => {
             let account = &me["account"];
-            Ok(Some(json!({
+            let mut result = json!({
                 "id": account["id"],
                 "name": account["name"],
                 "picture": account["picture"],
-                "look": account["look"],
                 "bio": account["bio"],
                 "banner": account["banner"],
                 "contact": account["contact"],
@@ -342,7 +341,13 @@ pub fn me(dir: &Path) -> Result<Option<Value>, String> {
                 // Their own listings, open first.
                 "listings": me["listings"],
                 "email": load(dir).email,
-            })))
+            });
+            // /me can omit the shop look. Only an explicit null means the
+            // account took everything off. Preserve that distinction for the UI.
+            if let Some(look) = account.get("look") {
+                result["look"] = look.clone();
+            }
+            Ok(Some(result))
         }
         Err(Failed::SignIn) => Ok(None),
         Err(failed) => Err(failed.into()),
