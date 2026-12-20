@@ -4,15 +4,18 @@
   import Send from '@lucide/svelte/icons/send';
   import X from '@lucide/svelte/icons/x';
   import Modal from '../../components/Modal.svelte';
+  import { phone } from '../../platform.ts';
   import { display } from '../../preferences.svelte.ts';
   import { problem } from '../../services/community.ts';
-  import { clipUrl, numbered, posterUrl, stillUrl } from './collections.ts';
+  import { clipUrl, numbered, posterUrl, previewUrl, stillUrl } from './collections.ts';
+  import PreviewLoop from './PreviewLoop.svelte';
   import { sharing } from './share.ts';
 
   let { viewer, collection, n, name, title, close }: {
     viewer: number; collection: string; n: number; name: string; title: string; close: () => void;
   } = $props();
   const scope = sharing();
+  const mobile = phone || import.meta.env.MODE === 'v1';
   const { t, tr } = display();
   let caption = $state('');
   let busy = $state<'community' | 'room'>();
@@ -44,10 +47,15 @@
 <Modal title={t('Share')} z={42} size="wide" bare busy={!!busy} {close}>
   <div class="studio">
     <figure>
-      <img src={posterUrl(collection, n, false)} alt={title} draggable="false" onerror={e => {
-        const fallback = stillUrl(collection, n);
-        if (e.currentTarget.getAttribute('src') !== fallback) e.currentTarget.setAttribute('src', fallback);
-      }}/>
+      <div class="preview">
+        <img src={posterUrl(collection, n, false)} alt={title} draggable="false" onerror={e => {
+          const fallback = stillUrl(collection, n);
+          if (e.currentTarget.getAttribute('src') !== fallback) e.currentTarget.setAttribute('src', fallback);
+        }}/>
+        <!-- The open viewer pauses gallery tiles. Play this preview independently,
+             reusing its cached desktop clip or the phone's wide animation. -->
+        <PreviewLoop full={previewUrl(collection, n, false)} video={mobile ? undefined : clipUrl(collection, n)}/>
+      </div>
       <figcaption>
         <small>{name} · #{numbered(n)}</small>
         <strong>{title}</strong>
@@ -74,6 +82,7 @@
 <style>
   .studio { display: grid; grid-template-columns: minmax(0, 1fr) clamp(272px, 30vw, 324px); overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
   figure { display: grid; align-content: center; margin: 0; min-width: 0; background: var(--surface); }
+  .preview { position: relative; min-width: 0; }
   img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
   figcaption { display: grid; gap: 4px; padding: 18px 22px 22px; overflow-wrap: anywhere; }
   small { color: var(--dim); font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
@@ -99,7 +108,8 @@
     textarea { font-size: 16px; padding: 8px 10px; height: 60px; }
   }
   @media (max-height: 650px) {
-    img { max-height: max(140px, calc(100dvh - 116px)); object-fit: contain; }
+    img { max-height: max(140px, calc(100dvh - 116px)); }
+    .preview :global(img), .preview :global(video) { object-fit: contain; }
     figcaption { padding: 10px 16px; }
     .options { gap: 6px; padding: 10px 14px; }
     textarea { height: 50px; }
