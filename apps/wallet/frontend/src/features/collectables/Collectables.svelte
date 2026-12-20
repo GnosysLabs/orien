@@ -7,7 +7,7 @@
   import type { CollectableRow, CommunityClient } from '../../services/community.ts';
   import type { Tip } from '../community/tips.ts';
   import type { Pay } from './pay.ts';
-  import { collections, itemsOf, numbered, pieceName, thumbUrl, toOrn } from './collections.ts';
+  import { collections, itemsOf, numbered, pieceName, stillUrl, thumbUrl, toOrn } from './collections.ts';
 
   let { menu, banner, exit, client, viewer, tip, pay }: {
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; exit: () => void;
@@ -62,7 +62,7 @@
     <div class="cbx-in">
       <section class="cbx-hero">
         <div class="cbx-backdrop" aria-hidden="true">
-          {#each [.3, .55, .8].map(f => items[Math.floor(f * items.length)] ?? 1) as n (collection.id + n)}<span class="cbx-tile"><Clip always hold={open !== undefined} clip={thumbUrl(collection.id, n)} label=""/></span>{/each}
+          {#each [.3, .55, .8].map(f => items[Math.floor(f * items.length)] ?? 1) as n (collection.id + n)}<span class="cbx-tile"><img src={stillUrl(collection.id, n)} alt="" decoding="async" draggable="false"/></span>{/each}
         </div>
         <div class="cbx-hero-in">
           <h2>{collection.name}</h2>
@@ -119,7 +119,7 @@
     background: #0b0b0d; color: #fff; display: flex; align-items: flex-end; }
   .cbx-backdrop { position: absolute; inset: 0; z-index: -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
   .cbx-tile { position: relative; overflow: hidden; }
-  .cbx-tile :global(.clip) { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
+  .cbx-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
   .cbx-hero::after { content: ""; position: absolute; inset: 0; z-index: -1;
     background: linear-gradient(180deg, rgba(8, 8, 10, .1) 0%, rgba(8, 8, 10, .5) 40%, rgba(8, 8, 10, .92) 100%); }
   .cbx-hero-in { padding: 22px 22px 20px; display: grid; gap: 8px; max-width: 640px; }

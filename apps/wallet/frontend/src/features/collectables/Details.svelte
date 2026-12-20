@@ -16,14 +16,6 @@
 
   const { t, format } = display();
   let price = $state('');
-  // Your own piece on sale: its price is in the box, ready to change.
-  let filled = '';
-  $effect(() => {
-    const key = `${collection}/${n}:${row?.mine ? row.price ?? '' : ''}`;
-    if (key === filled) return;
-    filled = key;
-    price = row?.mine && row.price ? String(toOrn(row.price)) : '';
-  });
   let busy = $state(false);
   let message = $state('');
   let buying = $state(false);

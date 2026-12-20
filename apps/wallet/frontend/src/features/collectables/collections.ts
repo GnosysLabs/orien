@@ -31,6 +31,8 @@ export const collections: Collection[] = [
 export const numbered = (n: number) => String(n).padStart(2, '0');
 export const clipUrl = (collection: string, n: number) => `${mediaBase}${collection}/large/${numbered(n)}.mp4`;
 /** The small 600-wide loop used in the grid, so the page fills fast. */
+/** A piece's still: a small JPEG of its clip, for before the video comes and where nothing needs to move. */
+export const stillUrl = (collection: string, n: number) => `${mediaBase}${collection}/${numbered(n)}.jpg`;
 export const thumbUrl = (collection: string, n: number) => `${mediaBase}${collection}/small/${numbered(n)}.mp4`;
 export const pieceName = (collection: Collection, n: number) => collection.names[n - 1] ?? '';
 export const itemsOf = (collection: Collection) => Array.from({ length: collection.count }, (_, i) => i + 1);

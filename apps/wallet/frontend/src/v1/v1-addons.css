@@ -37,3 +37,9 @@
 /* A collector's gem after a name (emblemHtml). */
 .v1-gem { display: inline-flex; flex: none; vertical-align: middle; margin-inline-start: .3em; line-height: 0; color: #5ad1c9; }
 .v1-gem svg { width: var(--s, 14px); height: var(--s, 14px); fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The Back button of the phone's own screens (ui/index.html .back), for the 2.0 screens
+   over it: a 16px chevron in a 44px square, 10px from the screen's edge, dim until pressed. */
+.v1-addon-host .v1-back { width: 44px; height: 44px; min-width: 44px; margin: 0; padding: 0; border: 0; border-radius: 10px;
+  background: transparent; color: var(--dim); display: grid; place-items: center; flex: none; }
+.v1-addon-host .v1-back:active { background: rgba(var(--tint), 0.05); color: var(--ink); }

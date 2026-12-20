@@ -9,10 +9,12 @@
   --selected: var(--surface-hover); --danger: var(--bad); --accent: var(--ink);
   --pad: 16px; --traffic: 6px;
 }
-/* A header with the back arrow at its left, as every phone screen has. */
-.phone-collectables .page > header { padding: 0 16px 0 6px; }
-.phone-collectables .page > header h1 { font-size: 15px; font-weight: 600; }
-.phone-collectables .scroll { padding-bottom: calc(36px + var(--safe-bottom, 0px)); }
+/* The title row as on every phone screen: Back 10px in, then the title in Jost. 1.x's
+   own `body.phone header` rule (a -16px margin) must not reach it. */
+.v1-addon-host .phone-collectables .cbx-page > header { height: 56px; margin: 0; padding: 6px 16px 0 10px; gap: 0; border-bottom: 0; }
+.phone-collectables .cbx-page > header h1 { margin: 0 0 0 4px; font: 600 19px/1.2 "Jost", sans-serif; letter-spacing: .01em; color: var(--ink); }
+.phone-collectables .cbx-page > header h1 svg { display: none; }
+.phone-collectables .cbx-scroll { padding-bottom: var(--safe-bottom, 0px); }
 /* 1.x styles .primary and .action for its own screens; 2.0's buttons are ink on the ground. */
 .phone-collectables .action.primary { width: auto; height: auto; background: var(--ink); color: var(--ground); border-color: transparent; box-shadow: none; font-weight: 600; }
 .phone-collectables .action.primary:disabled { opacity: .4; }

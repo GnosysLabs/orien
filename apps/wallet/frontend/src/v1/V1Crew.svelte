@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack } from 'svelte';
-  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import { Display, setDisplay } from '../preferences.svelte.ts';
   import { setupRobots } from '../services/robots.ts';
   import Crew from '../features/crew/Crew.svelte';
@@ -43,7 +43,7 @@
 <div class="v1-shop phone-crew">
   <Crew bind:this={crew} {client} {viewer} {signIn}>
     {#snippet menu()}
-      <button class="icon back" aria-label={t('Back')} title={t('Back')} onclick={back}><ArrowLeft size={21}/></button>
+      <button class="icon back v1-back" aria-label={t('Back')} onclick={back}><ChevronLeft size={16} strokeWidth={2}/></button>
     {/snippet}
   </Crew>
 </div>

@@ -2,7 +2,9 @@
 // grid laggy. The ones most on screen play; the rest wait on their first frame and
 // take a turn as soon as they scroll more into view.
 
-const MAX_PLAYING = 10;
+// Phones have far fewer video decoders and less memory than computers: past a few
+// at once, an iPhone starts blanking the page.
+const MAX_PLAYING = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 4 : 10;
 
 type Entry = { ratio: number; set: (on: boolean) => void; on: boolean };
 const entries = new Map<symbol, Entry>();

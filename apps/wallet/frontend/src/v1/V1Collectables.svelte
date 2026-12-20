@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import { Display, setDisplay } from '../preferences.svelte.ts';
   import Collectables from '../features/collectables/Collectables.svelte';
   import type { Pay } from '../features/collectables/pay.ts';
@@ -32,7 +32,7 @@
 <div class="v1-shop phone-collectables">
   <Collectables bind:this={page} {client} {viewer} {pay} exit={close}>
     {#snippet menu()}
-      <button class="icon back" aria-label={t('Back')} title={t('Back')} onclick={back}><ArrowLeft size={21}/></button>
+      <button class="icon back v1-back" aria-label={t('Back')} onclick={back}><ChevronLeft size={16} strokeWidth={2}/></button>
     {/snippet}
   </Collectables>
 </div>

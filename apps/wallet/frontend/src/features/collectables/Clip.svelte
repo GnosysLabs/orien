@@ -47,6 +47,9 @@
     void localClip(wanted).then(url => { if (wanted === full) bigSrc = url; });
   });
   let turn = $state(false);
+  // Each piece's still (the same name as its clip, a small JPEG next to the folders), shown
+  // at once so a card is never an empty box while its video comes.
+  const still = $derived(clip.replace(/\/(small|large)\/(\d+)\.mp4$/, '/$2.jpg'));
 
   function play() { if (!hold) void video?.play().catch(() => {}); }
 
@@ -71,6 +74,7 @@
 </script>
 
 <div class="clip" bind:this={box} role="img" aria-label={label}>
+  {#if still !== clip}<img class="still" src={still} alt="" decoding="async" draggable="false"/>{/if}
   <video bind:this={video} class:dim={full && !bigReady} {src} class:ready muted loop playsinline preload="auto" disablepictureinpicture
     onloadeddata={() => { ready = true; }}></video>
   {#if full && !bigReady}
@@ -84,6 +88,7 @@
 
 <style>
   .clip { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #0c0c0c; overflow: hidden; }
+  .still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
   video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity .25s ease; }
   video.ready { opacity: 1; }
   video.dim { filter: blur(14px) brightness(.55) saturate(1.2); transform: scale(1.06); }
