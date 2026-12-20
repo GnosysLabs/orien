@@ -6,17 +6,25 @@ const store = 'collectables-v1';
 const ready = new Map<string, string>();
 const pending = new Map<string, Promise<string>>();
 
+export const cachedClip = (url: string) => ready.has(url);
+
+export async function readClip(url: string): Promise<Blob> {
+  let cache: Cache | undefined;
+  try {
+    cache = await caches.open(store);
+    const res = await cache.match(url);
+    if (res) return await res.blob();
+  } catch { /* Cache Storage may be disabled in the webview. */ }
+  const fresh = await fetch(url, { mode: 'cors' });
+  if (!fresh.ok) throw new Error('Clip unavailable');
+  // A disk write must never gate the first frame.
+  if (cache) void cache.put(url, fresh.clone()).catch(() => {});
+  return fresh.blob();
+}
+
 async function fetchLocal(url: string): Promise<string> {
   try {
-    const cache = await caches.open(store);
-    let res = await cache.match(url);
-    if (!res) {
-      const fresh = await fetch(url, { mode: 'cors' });
-      if (!fresh.ok) return url;
-      await cache.put(url, fresh.clone());
-      res = fresh;
-    }
-    const local = URL.createObjectURL(await res.blob());
+    const local = URL.createObjectURL(await readClip(url));
     ready.set(url, local);
     return local;
   } catch {

@@ -5,7 +5,7 @@
   // Desktop cards share a single preview. Hover the whole button (including
   // the caption), and don't start a download for a card passing the cursor.
   let stopDesktop: (() => void) | undefined;
-  function watchCard(card: HTMLButtonElement, play: (value: boolean) => void) {
+  function watchCard(card: HTMLButtonElement, play: (value: boolean) => void, visibility: (value: boolean) => void) {
     let visible = false;
     let timer: ReturnType<typeof setTimeout>;
     const stop = () => {
@@ -27,7 +27,7 @@
       if (stopDesktop !== stop) {
         timer = setTimeout(() => {
           if (card.matches(':hover')) start();
-        }, 100);
+        }, 55);
       }
     };
     const enter = (event: PointerEvent) => {
@@ -41,6 +41,7 @@
     };
     const observer = new IntersectionObserver(entries => {
       visible = entries[entries.length - 1]!.intersectionRatio > 0;
+      visibility(visible);
       sync();
     }, { threshold: 0.001 });
     observer.observe(card);
@@ -95,6 +96,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { phone } from '../../platform.ts';
+  import HoverClip from './HoverClip.svelte';
+  import { hoverSources, warmHover } from './hover.ts';
   import Clip from './Clip.svelte';
   import DraftMedia from './DraftMedia.svelte';
   import PreviewLoop, { previouslyLoaded } from './PreviewLoop.svelte';
@@ -117,6 +120,11 @@
     active = false;
   }
   let foreground = $state(false);
+  let visible = $state(false);
+  const hover = $derived(visible && foreground && !viewers ? hoverSources(collection, n, draft) : undefined);
+  $effect(() => {
+    if (hover && box?.closest('.cbx-grid')) return warmHover(hover);
+  });
 
   onMount(() => {
     if (expanded) {
@@ -157,7 +165,7 @@
       const unwatch = watchCard(card, value => {
         if (value) poster = true;
         active = value;
-      });
+      }, value => visible = value);
       return () => {
         unwatch();
         ahead?.disconnect();
@@ -217,6 +225,7 @@
       release();
       return;
     }
+    if (!mobile && !autoplay) { preview = full; return; }
     return queuePreview(() => { preview = full; });
   });
 </script>
@@ -234,7 +243,11 @@
         }}/>
     {/if}
     {#each preview ? [preview] : [] as full (full)}
-      {#if draft}
+      {#if hover}
+        {#key hover}
+          <HoverClip source={hover} fallback={draft ? undefined : full}/>
+        {/key}
+      {:else if draft}
         <DraftMedia {draft} {n} file={mobile ? shape + '.webp' : 'large.mp4'}/>
       {:else}
         <PreviewLoop {full} video={mobile || lightweight ? undefined : clipUrl(collection, n)}/>
