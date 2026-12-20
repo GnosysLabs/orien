@@ -1,5 +1,6 @@
 <script lang="ts">
   import UserLabel from './UserLabel.svelte';
+  import { photoGestures } from '../../components/photoGestures.ts';
   import { autoGrow } from '../../components/autoGrow.ts';
   import { onMount, tick } from 'svelte';
   import X from '@lucide/svelte/icons/x';
@@ -148,15 +149,17 @@
 <svelte:window onkeydown={keyboard}/>
 {#if panel.kind === 'photo'}
   <div class="overlay viewer" role="dialog" aria-modal="true" aria-label={t('Photos')} bind:this={dialog} tabindex="-1">
-    <button class="zoom" aria-label={t('Close')} onclick={close}>
-      {#await picture?.(panel.files[index]!)}
-        {t('Loading…')}
-      {:then src}
-        {#if src}<img {src} alt={t('Photos') + ' ' + (index + 1)}/>{:else}{t('Not available')}{/if}
-      {:catch}
-        {t('Not available')}
-      {/await}
-    </button>
+    {#key panel.files[index]}
+      <button class="zoom" use:photoGestures={close} aria-label={t('Close')} onclick={close}>
+        {#await picture?.(panel.files[index]!)}
+          {t('Loading…')}
+        {:then src}
+          {#if src}<img {src} alt={t('Photos') + ' ' + (index + 1)}/>{:else}{t('Not available')}{/if}
+        {:catch}
+          {t('Not available')}
+        {/await}
+      </button>
+    {/key}
     {#if panel.files.length > 1}
       <button class="previous" aria-label="Previous photo" onclick={() => step(-1)}><Left size={20}/></button>
       <button class="next" aria-label="Next photo" onclick={() => step(1)}><Right size={20}/></button>
@@ -272,8 +275,9 @@
 <style>
   .overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; }
   .viewer { color: white; background: rgba(0,0,0,.85); }
-  .viewer .zoom { width: 100%; height: 100%; position: absolute; inset: 0; cursor: zoom-out; }
-  .zoom img { display: block; margin: auto; max-width: calc(100vw - 64px); max-height: calc(100vh - 64px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  .viewer .zoom { touch-action: none; overflow: hidden; width: 100%; height: 100%; position: absolute; inset: 0; cursor: zoom-out; }
+  .viewer .zoom:active { opacity: 1; }
+  .zoom img { -webkit-touch-callout: default; display: block; margin: auto; max-width: calc(100vw - 64px); max-height: calc(100vh - 64px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     border-radius: 14px; object-fit: contain; }
   .previous, .next { position: absolute; width: 36px; height: 36px; border-radius: 50%; background: #0007; display: grid; place-items: center; }
   .previous { left: 14px; }

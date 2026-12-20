@@ -6,6 +6,7 @@ import './shop-base.css';
 import '../components/super.css';
 import { mount, unmount } from 'svelte';
 export { networkTabs, linkedRecipients, usernameTerm } from '../services/portfolio.ts';
+export { photoGestures } from '../components/photoGestures.ts';
 export { matchesMessage } from '../services/messages.ts';
 // Super reactions: the same prismatic burst and chip as Wallet 2.0.
 export { superBurst, SUPER_PRICE } from '../components/superBurst.ts';
