@@ -1,8 +1,8 @@
 /* The 2.0 Collectables page as its own phone screen over the 1.x wallet: edge to edge
    under the safe areas, with 2.0's theme names mapped to the 1.x ones. */
 .v1-addon-host .v1-shop.phone-collectables {
-  position: fixed; inset: 0; z-index: 1; isolation: isolate;
-  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  position: fixed; inset: var(--v1-top) 0 0; z-index: 1; isolation: isolate;
+  padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
   background: var(--ground); color: var(--ink);
   --background: var(--ground); --panel: var(--surface); --stroke: var(--line);
   --quiet: var(--dim); --muted: var(--faint); --divider: var(--line);
@@ -11,9 +11,7 @@
 }
 /* The title row as on every phone screen: Back 10px in, then the title in Jost. 1.x's
    own `body.phone header` rule (a -16px margin) must not reach it. */
-.v1-addon-host .phone-collectables .cbx-page > header { height: 56px; margin: 0; padding: 6px 16px 0 10px; gap: 0; border-bottom: 0; }
-.phone-collectables .cbx-page > header h1 { margin: 0 0 0 4px; font: 600 19px/1.2 "Jost", sans-serif; letter-spacing: .01em; color: var(--ink); }
-.phone-collectables .cbx-page > header h1 svg { display: none; }
+.phone-collectables .cbx-in { padding-top: 14px; }
 .phone-collectables .cbx-scroll { padding-bottom: var(--safe-bottom, 0px); }
 /* 1.x styles .primary and .action for its own screens; 2.0's buttons are ink on the ground. */
 .phone-collectables .action.primary { width: auto; height: auto; background: var(--ink); color: var(--ground); border-color: transparent; box-shadow: none; font-weight: 600; }

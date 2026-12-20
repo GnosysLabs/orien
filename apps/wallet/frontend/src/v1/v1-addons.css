@@ -43,3 +43,20 @@
 .v1-addon-host .v1-back { width: 44px; height: 44px; min-width: 44px; margin: 0; padding: 0; border: 0; border-radius: 10px;
   background: transparent; color: var(--dim); display: grid; place-items: center; flex: none; }
 .v1-addon-host .v1-back:active { background: rgba(var(--tint), 0.05); color: var(--ink); }
+
+/* Every 2.0 page on a phone sits under the app's own ORIEN bar (44px), as the phone's own
+   screens do, with the same title row as Community: Back 10px in, the title in Jost 19
+   beside it, nothing under it. --v1-top is where a page starts. */
+:root { --v1-top: calc(var(--safe-top, 0px) + 44px); }
+.v1-addon-host :is(.phone-collectables .cbx-page, .phone-crew .crew, .phone-nexus .nexus, .village .verse, .v1-shop.phone:not(.pet-host)) > header { display: flex; align-items: center; justify-content: flex-start; gap: 0; height: 54px; min-height: 54px; margin: 0;
+  padding: 10px 16px 0 10px; border: 0; background: var(--ground); box-sizing: border-box; }
+.v1-addon-host :is(.phone-collectables .cbx-page, .phone-crew .crew, .phone-nexus .nexus, .village .verse, .v1-shop.phone:not(.pet-host)) > header :is(h1, b) { margin: 0 0 0 4px; font: 600 19px/1.2 "Jost", sans-serif; letter-spacing: .01em;
+  color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.v1-addon-host :is(.phone-collectables .cbx-page, .phone-crew .crew, .phone-nexus .nexus, .village .verse, .v1-shop.phone:not(.pet-host)) > header :is(h1, b) svg { display: none; }
+/* Every page on a phone stands on the same colour as the phone's own screens: the page
+   ground (black on the default theme), not the lighter panel ground. Their "background"
+   follows it, so tabs, sticky bars and title rows match too. */
+.v1-addon-host.v1-addon-host :is(.phone-collectables, .phone-crew, .phone-nexus, .village, .v1-shop.phone, .phone-pieces) {
+  --background: var(--ground-deep); background-color: var(--ground-deep);
+}
+.v1-addon-host.v1-addon-host :is(.phone-collectables .cbx-page, .phone-crew .crew, .phone-nexus .nexus, .village .verse, .v1-shop.phone:not(.pet-host)) > header { background: var(--ground-deep); }

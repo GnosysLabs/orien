@@ -5894,6 +5894,14 @@
   .rays-defs { position: absolute; width: 0; height: 0; }
   /* Phone home. Keep the four columns stable across assets and let short screens scroll. */
   body.handset-grid:not(.at-home) > header #rays-chip { display:none; }
+  /* Rays and the bell in the wallet row (moved there at start): plain glyphs in the row's
+     own 44px rhythm, not the top bar's floating ones. */
+  body.handset-grid .home-top .account { gap: 6px; }
+  body.handset-grid .home-top .account #hd-notices { position: static; transform: none; width: 44px; height: 44px; }
+  body.handset-grid .home-top .account #hd-notices .dot { top: 8px; right: 9px; }
+  body.handset-grid .home-top .account #rays-chip { min-height: 44px; padding: 0 8px; gap: 4px; font-size: 14px; }
+  body.handset-grid .home-top .account #rays-chip .rays-sun { width: 20px; height: 20px; }
+  body.handset-grid .home-top .account #board-who { margin-left: 6px; }
   body.handset-grid.at-home > header .wm-wrap { margin-inline:26%; }
   body.handset-grid.at-home > header #rays-chip { position:absolute; left:12px; min-height:36px; padding:5px 8px; gap:3px; font-size:13px; }
   body.handset-grid #rays-chip .rays-sun { width:18px; height:18px; }
@@ -8336,6 +8344,9 @@
     const explorer = document.getElementById("go-explorer");
     document.getElementById(ipad ? "go-notices" : "hd-notices").before(explorer);
     if (!ipad) explorer.classList.add("hd-btn");
+    // Phones: Rays and the bell sit in Home's wallet row, beside your picture, so the
+    // top bar is only ORIEN on every screen.
+    if (handset) document.querySelector("#home .home-top .account").prepend(document.getElementById("rays-chip"), document.getElementById("hd-notices"));
     if (android) {
       document.body.classList.add("android");
       if (androidPlay) document.body.classList.add("android-play");

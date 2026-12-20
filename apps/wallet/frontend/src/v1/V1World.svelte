@@ -79,22 +79,20 @@
     picture={name => request('market_image', {name})}
     read={(_, district) => call('/pets/world' + (district === undefined ? '' : '?district='+district))}>
     {#snippet menu()}
-      <button class="return" aria-label={t('Back')} onclick={back}><ChevronLeft size={22}/></button>
+      <button class="v1-back" aria-label={t('Back')} onclick={back}><ChevronLeft size={16} strokeWidth={2}/></button>
     {/snippet}
   </Orienverse>
 </div>
 
 <style>
   .village {
-    position:fixed; inset:0; z-index:10000; isolation:isolate; background:var(--ground); color:var(--ink);
-    padding:var(--safe-top) var(--safe-right) 0 var(--safe-left);
+    position:fixed; inset:var(--v1-top) 0 0; z-index:10000; isolation:isolate; background:var(--ground); color:var(--ink);
+    padding:0 var(--safe-right) 0 var(--safe-left);
     --background:var(--ground); --panel:var(--surface); --stroke:var(--line); --quiet:var(--faint);
     --muted:var(--faint); --divider:var(--line); --selected:var(--surface-hover);
   }
-  .return { display:grid; place-items:center; min-width:44px; min-height:44px; }
-  .village :global(.verse > header) { height:auto; margin:0; padding:0 12px 0 0; }
   .village :global(.verse > main) { margin:0; padding:0; height:auto; min-height:0; width:100%; }
   .village :global(.studio header) { height:auto; margin:0; padding:0; }
   .village :global(.verse .layer) { padding-inline:var(--safe-left) var(--safe-right); }
-  .village :global(.verse .frame.bare) { max-height:calc(100% - var(--safe-top) - 8px); }
+  .village :global(.verse .frame.bare) { max-height:calc(100% - 8px); }
 </style>

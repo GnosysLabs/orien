@@ -1,15 +1,14 @@
 /* Keep the phone shell and its home tile styles outside the shared board. */
 .v1-addon-host .v1-shop.phone-nexus {
-  position: fixed; inset: 0; z-index: 10000; isolation: isolate;
-  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  position: fixed; inset: var(--v1-top) 0 0; z-index: 10000; isolation: isolate;
+  padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
   background: var(--ground); color: var(--ink);
   --background: var(--ground); --panel: var(--surface); --stroke: var(--line);
   --quiet: var(--dim); --muted: var(--faint); --divider: var(--line);
   --selected: var(--surface-hover); --danger: var(--bad);
 }
-.phone-nexus .nexus { --pad: 16px; grid-template-rows: 56px minmax(0,1fr); font-size: 14px; }
-.phone-nexus .nexus > header { height: auto; margin: 0; padding: 0 11px 0 4px; gap: 2px; }
-.phone-nexus .nexus > header h1 { color: var(--ink); font-size: 17px; font-weight: 600; }
+.phone-nexus .nexus { --pad: 16px; grid-template-rows: 54px minmax(0,1fr); font-size: 14px; }
+.phone-nexus .nexus > header { gap: 2px; }
 /* A 34px circle inside a 44px touch target. */
 .phone-nexus .board-tool {
   display: grid; place-items: center; width: 44px; height: 44px;
@@ -62,3 +61,5 @@
 .phone-nexus .nexus .tile[data-tracker="orn"] .quotes { grid-template-columns: repeat(3,minmax(0,1fr)); }
 .phone-nexus .nexus .tile[data-tracker="orn"] .quotes > div + div { grid-column: auto; border-left: 1px solid var(--nx-rule); padding-left: 8px; }
 .phone-nexus .nexus .quotes b { overflow-wrap: anywhere; }
+/* Its Back is the standard one; Nexus's own .icon size must not shrink it. */
+.v1-addon-host .phone-nexus .nexus > header .v1-back { width: 44px; height: 44px; min-width: 44px; margin: 0; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--dim); }

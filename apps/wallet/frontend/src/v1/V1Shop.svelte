@@ -2,6 +2,7 @@
   // The shop and pet share the mobile Market session, both paid in Rays.
   // The desktop components supply both screens.
   import { onDestroy, onMount } from 'svelte';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import { Display, setDisplay } from '../preferences.svelte';
   import { FeedMemory, FeedState, setFeed } from '../features/community/feed.svelte';
   import Pet from '../features/pets/Pet.svelte';
@@ -105,9 +106,8 @@
     <Pet {act} narrow back={done} changed={pet.changed}/>
   {:else}
     <header>
-      <button class="back" onclick={done} aria-label={t('Back')}>‹</button>
+      <button class="v1-back" onclick={done} aria-label={t('Back')}><ChevronLeft size={16} strokeWidth={2}/></button>
       <h1>{t('Rays shop')}</h1>
-      <span class="balance-space"></span>
     </header>
     <Shop narrow phoneLayout {startTab} />
   {/if}
@@ -139,14 +139,10 @@
   .pet-host :global(.pet .bubble) { font-size: 15px; }
   .pet-host :global(.dress:not(.wide) .fitting) { max-height: 48vh; }
   .v1-shop :global(.frame > header) { margin: 0; height: auto; padding: 20px 20px 6px; }
-  /* Wallet 1.x styles every phone <header> (fixed height, negative side margins), so
-     these rules name .v1-shop to win: the safe area on top, then a 44px row, one
-     hairline under it edge to edge. */
-  .v1-shop header { flex: none; display: flex; align-items: center; gap: 0; height: auto; margin: 0; padding: var(--safe-top, env(safe-area-inset-top)) 6px 0; background: var(--ground); border-bottom: 1px solid var(--line); }
-  .v1-shop header h1 { flex: 1; min-width: 0; margin: 0; font-size: 17px; font-weight: 600; line-height: 44px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .balance-space { width: 44px; height: 44px; flex: none; }
-  .v1-shop header button { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 0; border-radius: 12px; background: none; color: var(--ink); font-size: 32px; line-height: 1; padding: 0 0 4px; }
-  .v1-shop header button:active { background: var(--surface-hover); }
+  /* The title row is the standard one for 2.0 pages on a phone (v1-addons.css). */
+  .v1-shop > header { flex: none; }
+  /* Under the app's ORIEN bar, as every phone screen; the AI friend keeps the whole screen. */
+  .v1-shop.phone:not(.pet-host) { top: var(--v1-top); }
   .v1-shop :global(.shop) { flex: 1; min-height: 0; }
   .toast { position: absolute; left: 16px; right: 16px; top: calc(52px + var(--safe-top, env(safe-area-inset-top))); z-index: 30; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 10px 30px #0006; }
   .toast.issue { color: var(--bad); }

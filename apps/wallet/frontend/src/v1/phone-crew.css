@@ -5,8 +5,8 @@
 .v1-addon-host .v1-shop.phone-crew {
   /* Its host is already above the 1.x page; z-index 1 leaves room for the
      Toast that Crew lifts to the host (z-index 40). */
-  position: fixed; inset: 0; z-index: 1; isolation: isolate;
-  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  position: fixed; inset: var(--v1-top) 0 0; z-index: 1; isolation: isolate;
+  padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
   background: var(--ground); color: var(--ink);
   --background: var(--ground); --panel: var(--surface); --stroke: var(--line);
   --quiet: var(--dim); --muted: var(--faint); --divider: var(--line);
@@ -40,15 +40,11 @@
 .phone-crew .crew .body { display: block; min-height: 0; overflow: visible; --pad: var(--gutter); }
 .phone-crew .crew .body > :is(main, aside), .phone-crew .crew .body.board { overflow: visible; }
 .phone-crew .crew .center { min-height: 60vh; }
-.phone-crew .crew :is(.list, .ranked).labels { top: 56px; }
+.phone-crew .crew :is(.list, .ranked).labels { top: 54px; }
 
-/* Header: back, the title, then its tools, in one 56px row that stays at the
-   top while the page scrolls under it. */
-.v1-addon-host .phone-crew .crew > header {
-  position: sticky; top: 0; z-index: 3; margin: 0; background: var(--ground);
-  display: flex; flex-wrap: nowrap; align-items: center; height: 56px; min-height: 56px;
-  padding: 6px 12px 6px 10px; gap: 0 4px; white-space: nowrap;
-}
+/* Header: the standard title row (v1-addons.css), with its tools, staying at the top
+   while the page scrolls under it. */
+.v1-addon-host .phone-crew .crew > header { position: sticky; top: 0; z-index: 3; flex-wrap: nowrap; gap: 0 4px; white-space: nowrap; }
 .phone-crew .crew > header :is(h1, .sep, .seats) { display: none; }
 .phone-crew .crew > header b { flex: 0 1 auto; min-width: 0; color: var(--ink); margin-left: 4px; font: 600 19px/1.2 "Jost", sans-serif; letter-spacing: .01em; }
 .phone-crew .crew > header .drag { flex: 1 1 0; min-width: 4px; align-self: auto; height: 44px; }

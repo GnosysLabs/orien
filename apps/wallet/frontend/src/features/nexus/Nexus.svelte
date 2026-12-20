@@ -27,6 +27,7 @@
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
   import ArrowDown from '@lucide/svelte/icons/arrow-down';
   import ArrowRight from '@lucide/svelte/icons/arrow-right';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Plus from '@lucide/svelte/icons/plus';
@@ -304,7 +305,7 @@
   <header data-tauri-drag-region>
     {@render menu()}
     {#if exit}
-      <button class="icon" aria-label={editing ? 'Finish editing' : screen === 'board' ? 'Back to wallet' : 'Back to board'} onclick={back}><ArrowLeft size={21}/></button>
+      <button class="icon v1-back" aria-label={editing ? 'Finish editing' : screen === 'board' ? 'Back to wallet' : 'Back to board'} onclick={back}><ChevronLeft size={16} strokeWidth={2}/></button>
       <h1>{screen === 'board' ? 'Nexus' : screen === 'add' ? 'Add tracker' : trackers[screen][0]}</h1>
     {:else}
     {#if screen !== 'board'}<button class="icon" aria-label="Back to board" onclick={home}><ArrowLeft size={16}/></button>{/if}
