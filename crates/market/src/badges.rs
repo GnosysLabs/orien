@@ -104,8 +104,8 @@ impl Store {
             "SELECT DISTINCT a.id FROM referral_claims c JOIN accounts a ON a.handle = c.inviter WHERE c.earned_epoch IS NOT NULL",
             None,
         )?;
-        // Owns a collectable of their own: the house keeps every piece it hasn't sold.
-        each("collector", "SELECT DISTINCT owner FROM collectables WHERE owner <> ?1", Some(self.house()?))?;
+        // Match the name emblem in Store::collects for every owner.
+        each("collector", "SELECT DISTINCT owner FROM collectables", None)?;
         each("bughunter", "SELECT DISTINCT account FROM app_reports WHERE done IS NOT NULL AND account IS NOT NULL", None)?;
         Ok(found)
     }
@@ -231,7 +231,7 @@ mod tests {
     }
 
     #[test]
-    fn owning_a_collectable_earns_the_gem_but_the_house_does_not() {
+    fn the_house_and_other_owners_earn_the_same_collector_gem() {
         let store = Store::in_memory().unwrap();
         let house = store.create_account("cyph3r", "cyph3r").unwrap().id;
         let maya = store.create_account("Maya", "maya").unwrap().id;
@@ -239,13 +239,22 @@ mod tests {
             store.db.execute("INSERT INTO collectables (collection, n, owner, price, hold_by, hold_until) VALUES ('1', ?1, ?2, NULL, NULL, 0)", params![n, owner]).unwrap();
         };
         add(house, 1);
-        assert!(!store.recorded_badges().unwrap().contains(&(house, "collector")));
+        assert!(!store.recorded_badges().unwrap().contains(&(maya, "collector")));
+        assert!(store.look(maya).unwrap().is_null());
         add(maya, 2);
-        assert!(store.recorded_badges().unwrap().contains(&(maya, "collector")));
-        assert_eq!(store.look(maya).unwrap()["gem"], "1", "the gem goes after their name");
-        assert!(store.look(house).unwrap().is_null(), "the house wears no gem");
+        let earned = store.recorded_badges().unwrap().into_iter().collect();
+        store.set_auto_badges(&earned).unwrap();
+        for owner in [house, maya] {
+            assert!(store.badges(owner).unwrap().iter().any(|kind| kind == "collector"));
+            assert_eq!(store.look(owner).unwrap()["gem"], "1", "the gem goes after their name");
+        }
+        store.feature_collectable(house, Some(("1", 1)), crate::store::now()).unwrap();
+        assert_eq!(store.look(house).unwrap()["gem"], "1/1");
         store.feature_collectable(maya, Some(("1", 2)), crate::store::now()).unwrap();
         assert_eq!(store.look(maya).unwrap()["gem"], "1/2", "the gem names the piece they feature");
+        store.db.execute("UPDATE collectables SET owner = ?1 WHERE owner = ?2", params![maya, house]).unwrap();
+        assert!(store.look(house).unwrap().is_null(), "no permanent founder override");
+        assert!(!store.recorded_badges().unwrap().contains(&(house, "collector")));
     }
 
     #[test]

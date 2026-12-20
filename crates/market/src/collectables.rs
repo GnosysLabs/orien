@@ -76,13 +76,10 @@ impl Store {
         Ok(())
     }
 
-    /// Whether `account` owns a collectable (the house keeps its unsold ones and doesn't count).
+    /// Every recorded owner wears the collector gem, including the house.
     pub fn collects(&self, account: i64) -> Result<bool> {
-        Ok(self.db.prepare_cached(
-            "SELECT EXISTS (SELECT 1 FROM collectables WHERE owner = ?1
-                 AND owner NOT IN (SELECT id FROM accounts WHERE lower(name) = lower(?2)))",
-        )?
-        .query_row(params![account, HOUSE], |row| row.get(0))?)
+        Ok(self.db.prepare_cached("SELECT EXISTS (SELECT 1 FROM collectables WHERE owner = ?1)")?
+            .query_row([account], |row| row.get(0))?)
     }
 
     pub(crate) fn house(&self) -> Result<i64> {
