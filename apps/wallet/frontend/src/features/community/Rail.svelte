@@ -157,7 +157,7 @@
   /* One row always, at every column width: compact figures, and the words
      drop out (the glyphs say what each is) when the column gets narrow. */
   .stats { flex-wrap: nowrap; container-type: inline-size; }
-  .stats .ui-chip { flex: 0 1 auto; min-height: 30px; padding: 5px 10px; gap: 4px; color: var(--dim); white-space: nowrap; }
+  .stats .ui-chip { flex: 0 1 auto; min-height: 30px; padding: 5px 12px; gap: 4px; color: var(--dim); white-space: nowrap; }
   @container (max-width: 270px) { .stats .word { display: none; } }
   i { width: 8px; height: 8px; border-radius: 50%; background: var(--selected); }
   i.lit { background: #db9a3c; }

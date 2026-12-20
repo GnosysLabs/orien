@@ -28,10 +28,12 @@
 
 <style>
   .pieces { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 14px; padding: 14px 0 28px; }
-  .open { display: block; padding: 0; width: 100%; text-align: left; border-radius: 12px; transition: transform .15s ease; }
-  .open:hover { transform: translateY(-2px); }
-  figure { margin: 0; display: grid; gap: 8px; }
-  figure :global(.clip) { border-radius: 12px; border: 1px solid var(--stroke); }
+  /* The card clips its own video and never moves: a hover that shifted it left the playing
+     video behind in the wrong place. */
+  .open { position: relative; display: block; padding: 0; width: 100%; text-align: left; border-radius: 12px; overflow: hidden;
+    border: 1px solid var(--stroke); transition: border-color .15s ease; }
+  .open:hover { border-color: var(--accent); }
+  figure { margin: 0; display: grid; gap: 8px; min-width: 0; }
   figcaption { display: grid; gap: 1px; padding-inline: 2px; }
   figcaption strong { font-size: 13.5px; font-weight: 600; }
   figcaption small { color: var(--dim); font-size: 12px; }
