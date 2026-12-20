@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run from /var/www/orien.network/media/collectables/<collection> with the piece
 # count, e.g. bash collectable-previews.sh 35. Keep older preview URLs intact.
-# For existing preview-v2 assets, append --openings-only to add just the loops.
+# Existing preview-v2 assets can add --posters-only or --openings-only.
 set -euo pipefail
 count=${1:?Expected the number of pieces}
 [[ "$count" =~ ^[1-9][0-9]*$ ]]
@@ -9,8 +9,8 @@ dest=preview-v2
 
 # Each ANMF chunk is one complete frame. Copy the first 12 (0.8 s at 15 fps)
 # with the original animation header, pixels and timings. Only the size changes.
-openings() {
-    python3 - "$1" "$2" "$count" <<'PY'
+extract() {
+    python3 - "$1" "$2" "$count" "$3" <<'PY'
 from pathlib import Path
 import sys
 src, out = map(Path, sys.argv[1:3])
@@ -22,6 +22,7 @@ for shape in ('square', 'wide'):
         data = path.read_bytes()
         if data[:4] != b'RIFF' or data[8:16] != b'WEBPVP8X' or len(data) != 8 + int.from_bytes(data[4:8], 'little'):
             raise SystemExit(f'Invalid WebP: {path}')
+        poster = sys.argv[4] == 'first'
         pos, frames, loop = 12, 0, False
         while pos + 8 <= len(data) and frames < 12:
             tag = data[pos:pos+4]
@@ -29,8 +30,21 @@ for shape in ('square', 'wide'):
             if tag == b'ANIM':
                 loop = size == 6 and data[pos+12:pos+14] == bytes(2)
             if tag == b'ANMF':
+                if poster:
+                    # Rewrap the exact first frame without decoding or recompressing it.
+                    frame = data[pos+8:pos+8+size]
+                    if (len(frame) != size or frame[:12] != bytes(6) + data[24:30]
+                            or frame[16:20] not in (b'VP8 ', b'VP8L')):
+                        raise SystemExit(f'Expected a complete opaque first frame: {path}')
+                    still = b'WEBP' + frame[16:]
+                    (out / shape / name).write_bytes(b'RIFF' + len(still).to_bytes(4, 'little') + still)
+                    break
                 frames += 1
             pos += 8 + size + (size & 1)
+        if poster:
+            if not (out / shape / name).is_file():
+                raise SystemExit(f'Missing first frame: {path}')
+            continue
         if not loop or frames != 12 or pos > len(data):
             raise SystemExit(f'Incomplete animation: {path}')
         (out / shape / name).write_bytes(b'RIFF' + (pos - 8).to_bytes(4, 'little') + data[8:pos])
@@ -39,15 +53,17 @@ PY
     chmod 644 "$2"/*/*.webp
 }
 
-if [[ ${2:-} == --openings-only ]]; then
-    [[ -d $dest && ! -e $dest/start ]] || { echo "Expected $dest without start" >&2; exit 1; }
+if [[ ${2:-} == --openings-only || ${2:-} == --posters-only ]]; then
+    part=start
+    if [[ $2 == --posters-only ]]; then part=first; fi
+    [[ -d $dest && ! -e $dest/$part ]] || { echo "Expected $dest without $part" >&2; exit 1; }
     stage=$(mktemp -d .openings.XXXXXXXX)
     trap 'rm -rf "$stage"' EXIT
-    openings "$dest" "$stage"
-    mv -Tn "$stage" "$dest/start"
+    extract "$dest" "$stage" "$part"
+    mv -Tn "$stage" "$dest/$part"
     test ! -e "$stage"
     trap - EXIT
-    du -sh "$dest"/start/*
+    du -sh "$dest/$part"/*
     exit 0
 fi
 if [[ -e $dest ]]; then echo "$dest already exists" >&2; exit 1; fi
@@ -93,7 +109,8 @@ for i in range(1, int(sys.argv[2]) + 1):
 PY
 chmod 755 "$stage" "$stage"/*
 chmod 644 "$stage"/*/*
-openings "$stage" "$stage/start"
+extract "$stage" "$stage/start" start
+extract "$stage" "$stage/first" first
 mv -Tn "$stage" "$dest"
 test ! -e "$stage"
 trap - EXIT

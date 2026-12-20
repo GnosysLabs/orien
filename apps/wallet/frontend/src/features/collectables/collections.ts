@@ -35,7 +35,7 @@ export const stillUrl = (collection: string, n: number) => `${mediaBase}${collec
 export const previewUrl = (collection: string, n: number, square: boolean) =>
   `${mediaBase}${collection}/preview-v2/${square ? 'square' : 'wide'}/${numbered(n)}.webp`;
 export const posterUrl = (collection: string, n: number, square: boolean) =>
-  square ? `${mediaBase}${collection}/preview-v2/square/${numbered(n)}.jpg` : stillUrl(collection, n);
+  `${mediaBase}${collection}/preview-v2/first/${square ? 'square' : 'wide'}/${numbered(n)}.webp`;
 /** Small video used while opening the full piece or if the large video stalls. */
 export const thumbUrl = (collection: string, n: number) => `${mediaBase}${collection}/small/${numbered(n)}.mp4`;
 export const pieceName = (collection: Collection, n: number) => collection.names[n - 1] ?? '';

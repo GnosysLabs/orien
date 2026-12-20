@@ -231,7 +231,7 @@
         }}/>
     {/if}
     {#each preview ? [preview] : [] as full (full)}
-      <PreviewLoop {full}/>
+      <PreviewLoop {full} video={mobile ? undefined : clipUrl(collection, n)}/>
     {/each}
   </div>
 {:else if mobile}
