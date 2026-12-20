@@ -23,6 +23,52 @@ if [ ! -f web/public/downloads/latest ]; then
     exit 1
 fi
 
+# Nor may a deploy put up older downloads than the live ones. Every checkout
+# keeps whatever downloads it last had, and on 19 December 2026 a deploy from
+# one still holding 1.11.6 quietly took 1.11.7 off the site for a day. It may
+# not drop a file the live downloads have either, such as an older HiveOS
+# package, except the builds of another orien version, which release.sh
+# replaces.
+# ORIEN_DOWNLOADS_ROLLBACK=1 puts older downloads up on purpose.
+older_than() {
+    local IFS=. i
+    local -a a=($1) b=($2)
+    for ((i = 0; i < ${#a[@]} || i < ${#b[@]}; i++)); do
+        ((10#${a[i]:-0} < 10#${b[i]:-0})) && return 0
+        ((10#${a[i]:-0} > 10#${b[i]:-0})) && return 1
+    done
+    return 1
+}
+if [ "${ORIEN_DOWNLOADS_ROLLBACK:-0}" != 1 ]; then
+    here=$(cat web/public/downloads/latest)
+    # One login: the live version on the first line, then every live file.
+    live_files=$($SSH "$HOST" "cd '$WEB_ROOT/current/downloads' 2>/dev/null || exit 0; cat latest 2>/dev/null || echo; find . -type f | sed 's|^\./||' | sort") || {
+        echo "Could not read the live downloads on $HOST, so this deploy can't check it keeps them." >&2
+        exit 1
+    }
+    if [ -n "$live_files" ]; then
+        live=$(printf '%s\n' "$live_files" | head -1)
+        live_files=$(printf '%s\n' "$live_files" | tail -n +2)
+        if [ -n "$live" ] && older_than "$here" "$live"; then
+            echo "web/public/downloads here holds orien $here, but the live site serves $live." >&2
+            echo "This deploy would roll orien back. Copy the newest downloads in first (deploy/release.sh makes them)," >&2
+            echo "or set ORIEN_DOWNLOADS_ROLLBACK=1 if you mean to go back to $here." >&2
+            exit 1
+        fi
+        # Builds of another version of orien are the only ones it may drop.
+        missing=$(cd web/public/downloads && printf '%s\n' "$live_files" \
+            | grep -vE "^orien-[0-9][0-9.]*-[a-z0-9_-]+\.(tar\.gz|zip)\$" \
+            | cat - <(printf '%s\n' "$live_files" | grep -F "orien-$here-" || true) \
+            | while read -r file; do [ -z "$file" ] || [ -e "$file" ] || echo "$file"; done)
+        if [ -n "$missing" ]; then
+            echo "The live downloads have files this checkout lacks, so this deploy would take them off the site:" >&2
+            printf '%s\n' "$missing" | sed 's/^/  /' >&2
+            echo "Copy them into web/public/downloads first, or set ORIEN_DOWNLOADS_ROLLBACK=1 to drop them." >&2
+            exit 1
+        fi
+    fi
+fi
+
 # The network map page loads the files web/src/lib/netviz.json names. They
 # must be the ones in web/public/netviz/, or the map is a blank page. The
 # map's publish-to-site.mjs writes both together; commit both together.
