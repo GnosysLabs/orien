@@ -1,6 +1,6 @@
 //! Collectables: short looping clips in numbered collections that people buy and sell
-//! for ORN. The clips themselves live on orien.network/media/collectables and in the
-//! apps; the server only knows who owns each one and its price.
+//! for ORN. Genesis keeps its original media URLs and ownership records.
+//! New collections are published from the private dashboard.
 //!
 //! Every item starts out owned by the founder's account (`HOUSE`) and is not for sale
 //! until its owner sets a price. A sale is an ordinary ORN payment from the buyer's
@@ -9,6 +9,8 @@
 //! paying for something that sells meanwhile, they first take a short hold on it
 //! (`HOLD_FOR`); while it lasts nobody else can hold or buy it and the price can't
 //! change.
+
+pub(crate) mod catalog;
 
 use std::sync::Arc;
 
@@ -29,21 +31,8 @@ use crate::store::{Store, now, orn};
 pub const HOUSE: &str = "cyph3r";
 /// How long a buyer's hold on an item lasts.
 pub const HOLD_FOR: u64 = 15 * 60;
-/// The most of one collection a single account may hold. The house is exempt: it starts with all of them.
-pub const HOLD_LIMIT: i64 = 3;
 /// The most an item may be priced at: a million ORN.
 pub const MOST: u64 = 1_000_000 * 1_000_000_000;
-
-/// The collections that exist.
-pub const COLLECTIONS: [&str; 1] = ["1"];
-
-/// The collections, and how many items each has.
-pub fn count(collection: &str) -> Option<u32> {
-    match collection {
-        "1" => Some(35),
-        _ => None,
-    }
-}
 
 #[derive(Debug, PartialEq)]
 pub struct Item {
@@ -73,7 +62,7 @@ impl Store {
                 PRIMARY KEY (sender, seq)
             );",
         )?;
-        Ok(())
+        self.init_catalog()
     }
 
     /// Every recorded owner wears the collector gem, including the house.
@@ -89,6 +78,7 @@ impl Store {
 
     /// One item as it stands. An item nobody has touched belongs to the house.
     pub fn collectable(&self, collection: &str, n: u32, at: u64) -> Result<Item> {
+        anyhow::ensure!((1..=self.collection_rules(collection, at)?.0).contains(&n), "there is no such collectable");
         let row: Option<(i64, Option<i64>, Option<i64>, i64)> = self
             .db
             .query_row(
@@ -109,8 +99,17 @@ impl Store {
     }
 
     pub fn collectables_of(&self, collection: &str, at: u64) -> Result<Vec<Item>> {
-        let total = count(collection).ok_or_else(|| anyhow::anyhow!("no such collection"))?;
-        (1..=total).map(|n| self.collectable(collection, n, at)).collect()
+        let total = self.collection_rules(collection, at)?.0;
+        let house = self.house()?;
+        let mut items: Vec<_> = (1..=total).map(|n| Item { n, owner: house, price: None, held_by: None }).collect();
+        let mut stmt = self.db.prepare_cached("SELECT n,owner,price,CASE WHEN hold_until>?2 THEN hold_by END
+            FROM collectables WHERE collection=?1 AND n BETWEEN 1 AND ?3")?;
+        let mut rows = stmt.query(params![collection, at, total])?;
+        while let Some(row) = rows.next()? {
+            let n: u32 = row.get(0)?;
+            items[n as usize - 1] = Item { n, owner: row.get(1)?, price: row.get(2)?, held_by: row.get(3)? };
+        }
+        Ok(items)
     }
 
     fn save_collectable(&self, collection: &str, item: &Item, hold_until: u64) -> Result<()> {
@@ -125,7 +124,6 @@ impl Store {
     /// The owner puts an item up for sale at `price` (ORN's smallest units), or takes
     /// it off sale with `None`. Not while a buyer holds it.
     pub fn set_collectable_price(&self, collection: &str, n: u32, by: i64, price: Option<u64>, at: u64) -> Result<()> {
-        anyhow::ensure!(n >= 1 && Some(n) <= count(collection), "there is no such collectable");
         let item = self.collectable(collection, n, at)?;
         anyhow::ensure!(item.owner == by, "you don't own this collectable");
         anyhow::ensure!(item.held_by.is_none(), "someone is buying this right now; try again in a few minutes");
@@ -138,10 +136,8 @@ impl Store {
 
     /// A buyer holds an item for `HOLD_FOR`. Returns the price and when the hold ends.
     pub fn hold_collectable(&self, collection: &str, n: u32, buyer: i64, at: u64) -> Result<(u64, u64)> {
-        anyhow::ensure!(n >= 1 && Some(n) <= count(collection), "there is no such collectable");
         let item = self.collectable(collection, n, at)?;
         anyhow::ensure!(item.owner != buyer, "you already own this");
-        self.check_limit(collection, buyer)?;
         let Some(price) = item.price else { anyhow::bail!("this one isn't for sale") };
         // Older clients start a brand new payment on a second hold, even
         // when the first payment settled but its receipt never arrived.
@@ -152,6 +148,15 @@ impl Store {
         );
         anyhow::ensure!(item.held_by.is_none(), "someone else is buying this right now; try again in a few minutes");
         anyhow::ensure!(!self.verified_wallets(item.owner)?.is_empty(), "the owner has no verified wallet to be paid at");
+        self.check_limit(collection, buyer, at)?;
+        // Reserve a slot before authorizing payment, even on two different devices.
+        if buyer != self.house()? {
+            let limit = self.collection_rules(collection, at)?.1;
+            let reserved: i64 = self.db.query_row("SELECT count(*) FROM collectables
+                WHERE collection=?1 AND hold_by=?2 AND hold_until>?3", params![collection,buyer,at], |r| r.get(0))?;
+            anyhow::ensure!(self.collectables_held(collection,buyer)? + reserved < limit,
+                "another purchase in progress would reach this collection's limit");
+        }
         let until = at + HOLD_FOR;
         self.save_collectable(collection, &Item { held_by: Some(buyer), ..item }, until)?;
         Ok((price, until))
@@ -164,13 +169,14 @@ impl Store {
             return Ok(touched);
         }
         let any: i64 = self.db.query_row("SELECT COUNT(*) FROM collectables WHERE collection = ?1", [collection], |r| r.get(0))?;
-        Ok(touched + count(collection).map_or(0, |c| c as i64) - any)
+        Ok(touched + i64::from(self.collection_rules(collection, now())?.0) - any)
     }
 
-    fn check_limit(&self, collection: &str, buyer: i64) -> Result<()> {
+    fn check_limit(&self, collection: &str, buyer: i64, at: u64) -> Result<()> {
+        let limit = self.collection_rules(collection, at)?.1;
         anyhow::ensure!(
-            buyer == self.house()? || self.collectables_held(collection, buyer)? < HOLD_LIMIT,
-            "you already hold {HOLD_LIMIT} from this collection, the most one account can"
+            buyer == self.house()? || self.collectables_held(collection, buyer)? < limit,
+            "you already hold {limit} from this collection, the most one account can"
         );
         Ok(())
     }
@@ -178,8 +184,15 @@ impl Store {
     /// Everything an account owns, in collection order.
     pub fn owned_collectables(&self, account: i64, at: u64) -> Result<Vec<(String, u32)>> {
         let mut out = Vec::new();
-        for collection in COLLECTIONS {
-            for item in self.collectables_of(collection, at)? {
+        if account != self.house()? {
+            let mut stmt = self.db.prepare_cached("SELECT p.collection,p.n FROM collectables p
+                JOIN collection_catalog c ON c.id=p.collection WHERE p.owner=?1 AND c.opens<=?2 ORDER BY c.opens DESC,c.id,p.n")?;
+            return Ok(stmt.query_map(params![account, at], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?);
+        }
+        let mut stmt = self.db.prepare("SELECT id FROM collection_catalog WHERE opens<=?1 ORDER BY opens DESC,id")?;
+        for row in stmt.query_map([at], |r| r.get::<_, String>(0))? {
+            let collection = row?;
+            for item in self.collectables_of(&collection, at)? {
                 if item.owner == account {
                     out.push((collection.to_string(), item.n));
                 }
@@ -195,7 +208,6 @@ impl Store {
                 self.db.execute("DELETE FROM collectable_featured WHERE account = ?1", [account])?;
             }
             Some((collection, n)) => {
-                anyhow::ensure!(n >= 1 && Some(n) <= count(collection), "there is no such collectable");
                 anyhow::ensure!(self.collectable(collection, n, at)?.owner == account, "you don't own this collectable");
                 self.db.execute(
                     "INSERT INTO collectable_featured (account, collection, n) VALUES (?1, ?2, ?3)
@@ -238,7 +250,7 @@ impl Store {
             "someone else got there first, and your payment still needs to be sorted out"
         );
         anyhow::ensure!(paid >= price, "that payment is less than the price");
-        self.check_limit(collection, buyer)?;
+        self.check_limit(collection, buyer, at)?;
         let seller = item.owner;
         let tx = self.db.unchecked_transaction()?;
         let new = self.db.execute(
@@ -254,6 +266,7 @@ impl Store {
 
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
+        .merge(catalog::routes())
         .route("/api/market/collectables/{collection}", get(list))
         .route("/api/market/collectables/feature", post(feature))
         .route("/api/market/collectables/{collection}/{n}/price", post(price))
@@ -382,7 +395,7 @@ async fn buy(State(app): State<Arc<App>>, headers: HeaderMap, Path((collection, 
         address: None,
         body: format!("{name} bought your collectable #{n:02} for {} ORN", orn(paid)),
         kind: "collectable",
-        open: json!({ "collectable": n }),
+        open: json!({ "collection": collection, "collectable": n }),
     });
     Ok(done(Some(name)))
 }

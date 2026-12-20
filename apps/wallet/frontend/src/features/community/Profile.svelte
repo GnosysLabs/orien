@@ -26,11 +26,13 @@
   import People from './People.svelte';
   import GalleryMedia from '../collectables/GalleryMedia.svelte';
   import Viewer from '../collectables/Viewer.svelte';
-  import { collections, pieceName } from '../collectables/collections.ts';
+  import { catalog, refreshCatalog } from '../collectables/catalog.svelte.ts';
+  import { pieceName } from '../collectables/collections.ts';
 
   let { profile, social, details = false, mini = false }: { profile: Profile; social?: Social; details?: boolean; mini?: boolean } = $props();
   const manageWallets = useWalletSettings();
   const f = feed();
+  $effect(() => { void refreshCatalog(f.client, f.you?.id); });
   const { t, format } = display();
   const p = $derived(profile.account);
   const wallets = $derived(profile.wallets.filter(w => /^[0-9a-f]{64}$/i.test(w.address)));
@@ -49,7 +51,7 @@
   // A collectable they show off, when it is one this app knows.
   const piece = $derived.by(() => {
     const shown = profile.featured;
-    const collection = shown && collections.find(c => c.id === shown.collection);
+    const collection = shown && catalog.entries.find(c => c.id === shown.collection);
     return shown && collection ? { collection, n: shown.n } : undefined;
   });
   let look = $state<number>();

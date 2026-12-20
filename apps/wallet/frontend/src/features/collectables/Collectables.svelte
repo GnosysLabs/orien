@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { tick, type Snippet } from 'svelte';
   import Gem from '@lucide/svelte/icons/gem';
   import { display } from '../../preferences.svelte.ts';
   import GalleryMedia from './GalleryMedia.svelte';
@@ -7,114 +7,179 @@
   import type { CollectableRow, CommunityClient } from '../../services/community.ts';
   import type { Tip } from '../community/tips.ts';
   import type { Pay } from './pay.ts';
-  import { collections, itemsOf, numbered, pieceName, stillUrl, toOrn } from './collections.ts';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import { catalog, refreshCatalog } from './catalog.svelte.ts';
+  import { itemsOf, numbered, pieceName, stillUrl, toOrn } from './collections.ts';
 
   let { menu, banner, exit, client, viewer, tip, pay }: {
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; exit: () => void;
     client?: CommunityClient; viewer?: number | null; tip?: Tip; pay?: Pay;
   } = $props();
-  const { t } = display();
-  let chosen = $state(collections[0]!.id);
-  // Which card is open large, as a place in the collection.
+  const { t, format } = display();
+  const nativeBack = import.meta.env.MODE === 'v1';
+  let chosen = $state<string>();
   let open = $state<number>();
-  // Owners and prices, from the Market; the gallery works without them.
-  let rows = $state<Record<number, CollectableRow>>({});
-  async function reload() {
-    if (!client || !viewer) { rows = {}; return; }
-    try {
-      const answer = await client.request(viewer, { kind: 'collectables', collection: chosen });
-      rows = Object.fromEntries(answer.items.map(item => [item.n, item]));
-    } catch { /* the gallery still shows; owners and prices come back on the next try */ }
+  let scroll: HTMLDivElement;
+  let listTop = 0;
+  let rows = $state.raw<Record<number, CollectableRow>>({});
+  let stamp = 0;
+  let clock = $state(Date.now());
+  const now = $derived(Math.floor((clock + catalog.offset) / 1000));
+  const collection = $derived(catalog.entries.find(c => c.id === chosen && c.names.length));
+  const items = $derived(collection ? itemsOf(collection) : []);
+
+  function countdown(seconds: number) {
+    return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map(numbered).join(':');
   }
-  $effect(() => { chosen; viewer; void reload(); });
-  const collection = $derived(collections.find(c => c.id === chosen) ?? collections[0]!);
-  const items = $derived(itemsOf(collection));
 
-  // What the collection is doing right now, from the owners and prices the Market sent.
-  const forSale = $derived(items.filter(n => rows[n]?.price).length);
-  const floor = $derived(items.reduce<number | undefined>((low, n) => {
-    const price = rows[n]?.price;
-    if (!price) return low;
-    return low === undefined || price < low ? price : low;
-  }, undefined));
-  const known = $derived(Object.keys(rows).length > 0);
+  $effect(() => {
+    const current = client, account = viewer;
+    const update = () => { if (!document.hidden) void refreshCatalog(current, account, true); };
+    update();
+    const timer = setInterval(update, 60_000);
+    document.addEventListener('visibilitychange', update);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', update); };
+  });
+  $effect(() => {
+    clock = Date.now();
+    const scheduled = catalog.entries.filter(c => !c.names.length);
+    if (!scheduled.length) return;
+    const timer = setInterval(() => {
+      const before = now;
+      clock = Date.now();
+      if (scheduled.some(c => c.opensAt > before && c.opensAt <= Math.floor((clock + catalog.offset) / 1000))) {
+        void refreshCatalog(client, viewer, true);
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  });
 
-  export function home() { open = undefined; }
-  export function back() { if (open !== undefined) open = undefined; else exit(); }
+  async function reload() {
+    const request = ++stamp;
+    const id = chosen;
+    if (!client || !viewer || !id) return;
+    try {
+      const answer = await client.request(viewer, { kind: 'collectables', collection: id });
+      if (request === stamp && chosen === id) rows = Object.fromEntries(answer.items.map(item => [item.n, item]));
+    } catch { /* cached artwork remains available offline */ }
+  }
+  $effect(() => { rows = {}; void reload(); });
 
+  async function enter(id: string) {
+    listTop = scroll.scrollTop;
+    chosen = id;
+    await tick();
+    scroll?.scrollTo(0, 0);
+    scroll?.querySelector<HTMLElement>('.cbx-return')?.focus({ preventScroll: true });
+  }
+  export function home() {
+    const id = chosen;
+    open = undefined;
+    chosen = undefined;
+    void refreshCatalog(client, viewer, true);
+    void tick().then(() => {
+      scroll?.scrollTo(0, id ? listTop : 0);
+      if (id) scroll?.querySelector<HTMLElement>(`[data-id="${id}"]`)?.focus({ preventScroll: true });
+    });
+  }
+  export function back() { if (open !== undefined) open = undefined; else if (chosen) home(); else exit(); }
 </script>
 
 <div class="cbx-page">
   <header data-tauri-drag-region>
     {@render menu()}
-    <h1><Gem size={17}/>{t('Collectables')}</h1>
+    <h1><Gem size={17}/>{nativeBack && collection ? collection.name : t('Collectables')}</h1>
     <span class="cbx-drag" data-tauri-drag-region></span>
     {@render banner?.(false, true)}
   </header>
-  {#if collections.length > 1}
-    <nav aria-label={t('Collectables')}>
-      {#each collections as c}
-        <button aria-pressed={chosen === c.id} onclick={() => { chosen = c.id; open = undefined; }}>{c.name}</button>
-      {/each}
-    </nav>
-  {/if}
-  <div class="cbx-scroll">
+  <div class="cbx-scroll" bind:this={scroll}>
     <div class="cbx-in">
-      <section class="cbx-hero">
-        <div class="cbx-backdrop" aria-hidden="true">
-          {#each [.3, .55, .8].map(f => items[Math.floor(f * items.length)] ?? 1) as n (collection.id + n)}<span class="cbx-tile"><img src={stillUrl(collection.id, n)} alt="" decoding="async" draggable="false"/></span>{/each}
-        </div>
-        <div class="cbx-hero-in">
-          <h2>{collection.name}</h2>
-          <p>{collection.about}</p>
-          <div class="cbx-stats">
-            <span><b>{collection.count}</b>{t('pieces')}</span>
-            {#if known}
-              <span><b>{forSale}</b>{t('for sale')}</span>
-              {#if floor !== undefined}<span>{t('from')}<b>{toOrn(floor)}</b>ORN</span>{/if}
+      {#if !collection}
+        {#each catalog.entries as c (c.id)}
+          {@const scheduled = !c.names.length}
+          <button type="button" class="cbx-hero" data-id={c.id} disabled={scheduled} onclick={() => enter(c.id)}>
+            <span class="cbx-backdrop" aria-hidden="true">
+              {#each c.covers as n}
+                <span class="cbx-tile"><img src={stillUrl(c.id, n)} alt="" loading="lazy" decoding="async" draggable="false"/></span>
+              {/each}
+            </span>
+            <span class="cbx-hero-in">
+              <strong>{c.name}</strong>
+              {#if c.about}<span class="cbx-about">{c.about}</span>{/if}
+              <span class="cbx-stats">
+                <span><b>{c.count}</b>{c.count === 1 ? t('piece') : t('pieces')}</span>
+                {#if scheduled}
+                  <span>{format('Opens in {0}', countdown(Math.max(0, c.opensAt - now)))}</span>
+                {:else}
+                  {#if c.forSale !== undefined}<span><b>{c.forSale}</b>{t('for sale')}</span>{/if}
+                  {#if c.floor}<span>{t('from')}<b>{toOrn(c.floor)}</b>ORN</span>{/if}
+                  {#if c.mine}<span>{format('{0} owned', String(c.mine))}</span>{/if}
+                {/if}
+              </span>
+            </span>
+            {#if !scheduled}
+              <span class="cbx-arrow"><ChevronRight size={20}/></span>
+              {#if c.opensAt && now - c.opensAt < 604800}<span class="cbx-new">{t('New collection')}</span>{/if}
             {/if}
-          </div>
-        </div>
-      </section>
-
-      <p class="cbx-rules"><Gem size={15}/><span>{t('Each collectable is one of a kind and can be owned by only one person. Open one to see its owner and price. Buy it from them with ORN, with no fee, and sell it again whenever you like. You can hold up to 3 from each collection, and feature one on your profile.')}</span></p>
-
-      <div class="cbx-grid">
-        {#each items as n (n)}
-          {@const row = rows[n]}
-          <button class="cbx-card" aria-label={collection.name + ' · ' + pieceName(collection, n)} onclick={() => open = n - 1}>
-            <span class="cbx-art">
-              <GalleryMedia collection={collection.id} {n} label={collection.name + ' · ' + pieceName(collection, n)}/>
-              <span class="cbx-no">#{numbered(n)}</span>
-            </span>
-            <span class="cbx-meta">
-              <span class="cbx-name">{pieceName(collection, n)}</span>
-              {#if row?.price}<span class="cbx-price"><b>{toOrn(row.price)}</b> ORN</span>
-              {:else if row?.owner}<span class="cbx-price off">{t('Not for sale')}</span>{/if}
-            </span>
           </button>
         {/each}
-      </div>
+      {:else}
+        {#if !nativeBack}
+        <div class="cbx-detail">
+          <button class="cbx-return" onclick={home}><ChevronLeft size={16}/>{t('Collectables')}</button>
+          <h2>{collection.name}</h2>
+        </div>
+        {/if}
+        <p class="cbx-rules"><Gem size={15}/><span>{format('Each collectable is one of a kind and can be owned by only one person. Open one to see its owner and price. Buy it from them with ORN, with no fee, and sell it again whenever you like. You can hold up to {0} from this collection, and feature one on your profile.', String(collection.limit))}</span></p>
+
+        <div class="cbx-grid">
+          {#each items as n (n)}
+            {@const row = rows[n]}
+            <button class="cbx-card" aria-label={collection.name + ' · ' + pieceName(collection, n)} onclick={() => open = n - 1}>
+              <span class="cbx-art">
+                <GalleryMedia collection={collection.id} {n} label={collection.name + ' · ' + pieceName(collection, n)}/>
+                <span class="cbx-no">#{numbered(n)}</span>
+              </span>
+              <span class="cbx-meta">
+                <span class="cbx-name">{pieceName(collection, n)}</span>
+                {#if row?.price}<span class="cbx-price"><b>{toOrn(row.price)}</b> ORN</span>
+                {:else if row?.owner}<span class="cbx-price off">{t('Not for sale')}</span>{/if}
+              </span>
+            </button>
+          {/each}
+        </div>
+      {/if}
     </div>
   </div>
 
-  <Viewer list={items.map(n => ({ collection: collection.id, n }))} bind:index={open} {client} {viewer} {tip} {pay} changed={reload}/>
+  {#if collection}
+    <Viewer list={items.map(n => ({ collection: collection.id, n }))} bind:index={open} {client} {viewer} {tip} {pay} changed={reload}/>
+  {/if}
 </div>
 
 <style>
   .cbx-page { display: flex; flex-direction: column; min-height: 0; height: 100%; position: relative; container: cbx / inline-size; }
-  header, h1, nav { display: flex; align-items: center; gap: 8px; }
+  header, h1 { display: flex; align-items: center; gap: 8px; }
   header { flex: none; height: 50px; padding: 0 20px 0 var(--traffic, 26px); border-bottom: 1px solid var(--stroke); }
-  h1 { font-size: 13px; font-weight: 540; margin: 0; }
+  h1 { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; font-weight: 540; margin: 0; }
   .cbx-drag { flex: 1; align-self: stretch; }
-  nav { flex: none; height: 52px; padding: 0 var(--cbx-pad); gap: 21px; border-bottom: 1px solid var(--stroke); }
-  nav > button { height: 100%; font-size: 13px; font-weight: 520; padding: 2px 1px 0; color: var(--dim); border-bottom: 2px solid transparent; }
-  nav > button[aria-pressed=true] { color: var(--ink); border-color: var(--accent); }
   .cbx-page { --cbx-pad: clamp(16px, 3cqi, 40px); }
   .cbx-scroll { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 0; }
-  .cbx-in { margin-left: var(--inset, 0px); padding: var(--cbx-pad) var(--cbx-pad) 44px; display: grid; gap: 18px; max-width: 1400px; }
+  .cbx-in { grid-template-columns: minmax(0, 1fr); margin-left: var(--inset, 0px); padding: var(--cbx-pad) var(--cbx-pad) 44px; display: grid; gap: 18px; max-width: 1400px; }
 
-  /* The collection: its first piece, blurred and dark behind its name. */
+  .cbx-detail { display: grid; justify-items: start; gap: 10px; }
+  .cbx-return { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0; color: var(--dim); background: none; border: none; font-size: 14px; cursor: pointer; }
+  .cbx-return:hover { color: var(--ink); }
+  .cbx-detail h2, .cbx-hero strong { font-size: clamp(21px, 2.3cqi, 28px); font-weight: 650; line-height: 1.2; letter-spacing: -.025em; margin: 0; overflow-wrap: anywhere; }
+  .cbx-hero { width: 100%; padding: 0; text-align: start; cursor: pointer; font: inherit; }
+  .cbx-hero:disabled { cursor: default; opacity: 1; }
+  .cbx-hero:enabled:hover { border-color: rgba(255,255,255,.48); }
+  .cbx-hero:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .cbx-arrow, .cbx-new { display: grid; place-items: center; position: absolute; top: 16px; background: rgba(8,8,10,.65); border: 1px solid #ffffff38; border-radius: 24px; }
+  .cbx-arrow { inset-inline-end: 16px; width: 34px; height: 34px; }
+  .cbx-new { inset-inline-start: 16px; padding: 6px 12px; font-size: 12px; font-weight: 600; }
+
   .cbx-hero { position: relative; min-height: clamp(240px, 26cqi, 340px); overflow: hidden; isolation: isolate; border-radius: 18px; border: 1px solid var(--stroke);
     background: #0b0b0d; color: #fff; display: flex; align-items: flex-end; }
   .cbx-backdrop { position: absolute; inset: 0; z-index: -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
@@ -122,8 +187,8 @@
   .cbx-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
   .cbx-hero::after { content: ""; position: absolute; inset: 0; z-index: -1;
     background: linear-gradient(180deg, rgba(8, 8, 10, .1) 0%, rgba(8, 8, 10, .5) 40%, rgba(8, 8, 10, .92) 100%); }
-  .cbx-hero-in { padding: 22px 22px 20px; display: grid; gap: 8px; max-width: 640px; }
-  .cbx-hero p { margin: 0; color: rgba(255, 255, 255, .78); font-size: 14px; line-height: 1.45; }
+  .cbx-hero-in { padding: 62px 22px 20px; overflow-wrap: anywhere; display: grid; gap: 8px; max-width: 640px; }
+  .cbx-about { margin: 0; color: rgba(255, 255, 255, .78); font-size: 14px; line-height: 1.45; }
   .cbx-stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
   .cbx-stats > span { display: inline-flex; align-items: baseline; gap: 5px; padding: 6px 12px; border-radius: 999px; font-size: 12.5px;
     color: rgba(255, 255, 255, .8); background: rgba(20, 20, 22, .72); border: 1px solid rgba(255, 255, 255, .14);
@@ -154,7 +219,7 @@
   /* Phones: two square tiles a row, name over price. */
   @container cbx (max-width: 600px) {
     .cbx-hero { min-height: 260px; border-radius: 16px; }
-    .cbx-hero-in { padding: 18px 16px 16px; }
+    .cbx-hero-in { padding: 64px 16px 16px; }
     .cbx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 10px; }
     .cbx-art { border-radius: 12px; }
     .cbx-art :global(.clip) { aspect-ratio: 1 / 1; }

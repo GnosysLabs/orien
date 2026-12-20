@@ -1201,7 +1201,7 @@ export const labels = [
   'Nesting: something is waiting for you',
   'This spot is kept for your waiting egg. It moves in when it hatches.',
   "This account can't enter the Carnival Arena right now.", "Invalid request body.",
-  'Collectables', 'Collector', 'pieces', 'for sale', 'from',
+  'Collectables', 'New collection', 'Opens in {0}', 'Collector', 'piece', 'pieces', 'for sale', 'from',
   "Enter a price like 5 or 0.25.",
   "Couldn’t save that price. Check that you have a verified wallet, and try again.",
   "Check payment",
@@ -1231,7 +1231,7 @@ export const labels = [
   "You don’t own any collectables yet.",
   "Pick one you own to show above your details on your profile. Everyone sees it move.",
   "Couldn’t save that. Try again.",
-  'Each collectable is one of a kind and can be owned by only one person. Open one to see its owner and price. Buy it from them with ORN, with no fee, and sell it again whenever you like. You can hold up to 3 from each collection, and feature one on your profile.',
+  'Each collectable is one of a kind and can be owned by only one person. Open one to see its owner and price. Buy it from them with ORN, with no fee, and sell it again whenever you like. You can hold up to {0} from this collection, and feature one on your profile.',
 ] as const;
 
 // Product and theme names retain their spelling across languages.

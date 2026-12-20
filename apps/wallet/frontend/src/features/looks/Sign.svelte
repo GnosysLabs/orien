@@ -5,7 +5,8 @@
   import Gem from '@lucide/svelte/icons/gem';
   import Emblem from './Emblem.svelte';
   import GalleryMedia from '../collectables/GalleryMedia.svelte';
-  import { collections, pieceName } from '../collectables/collections.ts';
+  import { catalog } from '../collectables/catalog.svelte.ts';
+  import { pieceName } from '../collectables/collections.ts';
   import { display } from '../../preferences.svelte.ts';
   import { emblemOf } from './looks.ts';
   let { look, size = 15 }: { look?: Look | null; size?: number } = $props();
@@ -14,9 +15,9 @@
   // The gem names the collectable they feature ("collection/n"), or is "1" when they feature none.
   const piece = $derived.by(() => {
     const [id, n] = (look?.gem ?? '').split('/');
-    const collection = collections.find(c => c.id === id);
+    const collection = catalog.entries.find(c => c.id === id);
     const number = Number(n);
-    return collection && Number.isInteger(number) && number > 0 ? { collection, n: number } : undefined;
+    return collection && Number.isInteger(number) && number > 0 && number <= collection.names.length ? { collection, n: number } : undefined;
   });
   let at = $state<{ x: number; y: number; below: boolean }>();
   let gem = $state<HTMLElement>();

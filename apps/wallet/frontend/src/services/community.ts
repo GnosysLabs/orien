@@ -215,6 +215,7 @@ export type CommunityRequest =
   | { kind: 'block'; id: number; block: boolean }
   | { kind: 'report'; id: number; target: 'account' | 'post'; reason: string }
   | { kind: 'tip'; id: number; from: string; seq: number }
+  | { kind: 'collectable_catalog' }
   | { kind: 'collectables'; collection: string }
   | { kind: 'collectable_price'; collection: string; n: number; orn: number | null }
   | { kind: 'collectable_feature'; collection: string | null; n: number | null }
@@ -248,6 +249,7 @@ export type Results = {
   gifs: { gifs: Gif[]; next: number | null }; upload: Photo; publish: { id: number; consolidate?: boolean };
   delete: { removed: boolean }; vote: Poll; react: { on: boolean; super?: boolean; balance?: number }; repost: { reposted: boolean };
   share: { id: number }; follow: Social; block: { blocked: boolean }; report: unknown; tip: Tips; open: unknown;
+  collectable_catalog: { collections: import('../features/collectables/collections.ts').Collection[]; now: number };
   collectables: { items: CollectableRow[] }; collectable_price: { price: number | null };
   collectable_feature: { featured: { collection: string; n: number } | null };
   collectable_hold: { price: number; until: number; pay_to: string | null }; collectable_buy: { owner: string | null }; sign_out: unknown;

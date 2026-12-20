@@ -20,6 +20,7 @@ const place = (n: number) => Number.isSafeInteger(n) && n >= 1 && n <= 999;
 
 function route(request: CommunityRequest): [string, string, unknown?] {
   switch (request.kind) {
+    case 'collectable_catalog': return ['GET', '/collectables/catalog'];
     case 'collectables':
       if (!word(request.collection)) throw 'invalid';
       return ['GET', '/collectables/' + request.collection];
@@ -52,8 +53,10 @@ export function collectablesClient({ invoke, viewer, current, live = () => true 
     },
     async request<R extends CommunityRequest>(user: number | null, request: R): Promise<Results[R['kind']]> {
       guard();
-      if (user === null || !viewer) throw 'signed-out';
-      if (user !== viewer) throw 'account-changed';
+      if (request.kind !== 'collectable_catalog') {
+        if (user === null || !viewer) throw 'signed-out';
+        if (user !== viewer) throw 'account-changed';
+      }
       const [method, path, body] = route(request);
       let result: Results[R['kind']];
       try { result = await invoke<Results[R['kind']]>('market_call', { method, path, body: body ?? null }); }

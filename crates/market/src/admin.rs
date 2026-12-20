@@ -7,6 +7,8 @@
 //! come through Tailscale and is refused. The public site never forwards
 //! to this listener.
 
+mod collections;
+
 use crate::api::{App, Failure, router};
 use crate::store::{Store, now};
 use anyhow::Result;
@@ -116,6 +118,7 @@ pub fn admin_router(app: Arc<App>, admins: Admins, site: Option<&std::path::Path
         .route("/api/admin/sites", get(sites))
         .route("/api/admin/sites/{id}/off", post(site_off))
         .route("/api/admin/sites/{id}/on", post(site_on))
+        .merge(collections::routes())
         .with_state(state)
         .merge(router(app));
     match site {

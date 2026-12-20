@@ -3,7 +3,7 @@
   import { localClip } from './clipCache.ts';
 
   // Only the expanded desktop viewer needs video players.
-  let { clip, label, full }: { clip: string; label: string; full: string } = $props();
+  let { clip, label, full, still }: { still: string; clip: string; label: string; full: string } = $props();
   let video = $state<HTMLVideoElement>();
   let ready = $state(false);
   let big = $state<HTMLVideoElement>();
@@ -26,7 +26,6 @@
   }
   let src = $state<string>();
   let bigSrc = $state<string>();
-  const still = $derived(clip.replace(/\/small\/(\d+)\.mp4$/, '/$1.jpg'));
   onMount(() => {
     let closed = false;
     void localClip(clip).then(url => { if (!closed) src = url; });

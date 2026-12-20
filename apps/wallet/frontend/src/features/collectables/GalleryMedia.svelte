@@ -237,7 +237,7 @@
 {:else if mobile}
   <PhoneClip {collection} {n} {label}/>
 {:else}
-  <Clip clip={thumbUrl(collection, n)} full={clipUrl(collection, n)} {label}/>
+  <Clip still={stillUrl(collection, n)} clip={thumbUrl(collection, n)} full={clipUrl(collection, n)} {label}/>
 {/if}
 
 <style>

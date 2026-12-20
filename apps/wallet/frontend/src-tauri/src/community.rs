@@ -238,6 +238,7 @@ pub enum Request {
         from: String,
         seq: u64,
     },
+    CollectableCatalog {},
     /// The collectables of one collection: owners and prices.
     Collectables {
         collection: String,
@@ -602,6 +603,7 @@ impl Request {
                 )
             }
             Shop {} => return network.get("me/shop"),
+            CollectableCatalog {} => return network.get("collectables/catalog"),
             Collectables { collection } if crew_word(&collection) => return network.get(&format!("collectables/{collection}")),
             GiftFor { id } => return network.get(&format!("me/shop/gift/{id}")),
             Spotlight {} => return network.get("me/spotlight"),

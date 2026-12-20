@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { collections, pieceName } from '../collectables/collections.ts';
+  import { catalog, refreshCatalog } from '../collectables/catalog.svelte.ts';
+  import { pieceName } from '../collectables/collections.ts';
   import GalleryMedia from '../collectables/GalleryMedia.svelte';
   import Viewer from '../collectables/Viewer.svelte';
   import { feed } from './feed.svelte.ts';
@@ -7,9 +8,10 @@
   // Every collectable someone owns, moving, with its name.
   let { owned }: { owned: { collection: string; n: number }[] } = $props();
   const f = feed();
+  $effect(() => { void refreshCatalog(f.client, f.you?.id); });
   let open = $state<number>();
   const shown = $derived(owned.flatMap(({ collection, n }) => {
-    const found = collections.find(c => c.id === collection);
+    const found = catalog.entries.find(c => c.id === collection);
     return found ? [{ key: collection + '/' + n, collection, n, name: pieceName(found, n), of: found.name }] : [];
   }));
 </script>
@@ -24,7 +26,7 @@
     </figure>
   {/each}
 </div>
-<Viewer list={owned} bind:index={open} client={f.client} viewer={f.you?.id} tip={f.actions.tip}/>
+<Viewer list={shown} bind:index={open} client={f.client} viewer={f.you?.id} tip={f.actions.tip}/>
 
 <style>
   .pieces { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 14px; padding: 14px 0 28px; }

@@ -1,6 +1,4 @@
-// Collectables: short looping clips, grouped into collections. The files live on
-// orien.network/media/collectables/<collection>/<number>.mp4,
-// outside git, so a deploy of the site neither uploads nor keeps copies of them.
+// Genesis media retains its original static URLs. New releases use the Market media endpoint.
 
 export const mediaBase = 'https://orien.network/media/collectables/';
 
@@ -10,13 +8,20 @@ export type Collection = {
   name: string;
   about: string;
   count: number;
+  covers: [number, number, number];
+  limit: number;
+  opensAt: number;
+  forSale?: number;
+  floor?: number | null;
+  mine?: number;
   /** The name of each piece, in order. */
   names: string[];
 };
 
+// Fallback for a first offline launch or a Market that predates the catalog.
 export const collections: Collection[] = [
   {
-    id: '1', name: 'Genesis At The End', about: 'Thirty-five visions from the first light to the last.', count: 35,
+    id: '1', name: 'Genesis At The End', about: 'Thirty-five visions from the first light to the last.', count: 35, covers: [11, 20, 29], limit: 3, opensAt: 0,
     names: [
       'Contact', 'Sovereign', 'Aurelian', 'Gilded Lament', 'Release', 'Small Worlds', 'Convocation',
       'Chrysalis', 'Ember Grove', 'Afterglow', 'Velocity', 'Violet Hour', 'Inward', 'Strata', 'Borrowed Time',
@@ -28,16 +33,22 @@ export const collections: Collection[] = [
 ];
 
 export const numbered = (n: number) => String(n).padStart(2, '0');
-export const clipUrl = (collection: string, n: number) => `${mediaBase}${collection}/large/${numbered(n)}.mp4`;
+// Only server-assigned IDs and fixed file names are ever used in a media URL.
+function media(id: string, n: number, file: string, genesis: string) {
+  if (!Number.isInteger(n) || n < 1 || n > 999) return '';
+  if (id === '1') return mediaBase + '1/' + genesis;
+  return /^c[0-9a-f]{16}$/.test(id) ? `https://orien.network/api/market/collectables/media/${id}/${n}/${file}` : '';
+}
+export const clipUrl = (collection: string, n: number) => media(collection, n, 'large.mp4', `large/${numbered(n)}.mp4`);
 /** A piece's still: a small JPEG of its clip, for before the video comes and where nothing needs to move. */
-export const stillUrl = (collection: string, n: number) => `${mediaBase}${collection}/${numbered(n)}.jpg`;
+export const stillUrl = (collection: string, n: number) => media(collection, n, 'still.jpg', `${numbered(n)}.jpg`);
 /** Animated previews use the image decoder even on phones with autoplay disabled. */
 export const previewUrl = (collection: string, n: number, square: boolean) =>
-  `${mediaBase}${collection}/preview-v2/${square ? 'square' : 'wide'}/${numbered(n)}.webp`;
+  media(collection, n, square ? 'square.webp' : 'wide.webp', `preview-v2/${square ? 'square' : 'wide'}/${numbered(n)}.webp`);
 export const posterUrl = (collection: string, n: number, square: boolean) =>
-  `${mediaBase}${collection}/preview-v2/first/${square ? 'square' : 'wide'}/${numbered(n)}.webp`;
+  media(collection, n, square ? 'square.jpg' : 'wide.jpg', `preview-v2/first/${square ? 'square' : 'wide'}/${numbered(n)}.webp`);
 /** Small video used while opening the full piece or if the large video stalls. */
-export const thumbUrl = (collection: string, n: number) => `${mediaBase}${collection}/small/${numbered(n)}.mp4`;
+export const thumbUrl = (collection: string, n: number) => media(collection, n, 'small.mp4', `small/${numbered(n)}.mp4`);
 export const pieceName = (collection: Collection, n: number) => collection.names[n - 1] ?? '';
 export const itemsOf = (collection: Collection) => Array.from({ length: collection.count }, (_, i) => i + 1);
 

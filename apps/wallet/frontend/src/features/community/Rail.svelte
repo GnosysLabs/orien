@@ -18,7 +18,8 @@
   import { onMount } from 'svelte';
   import GalleryMedia from '../collectables/GalleryMedia.svelte';
   import Viewer from '../collectables/Viewer.svelte';
-  import { collections, pieceName } from '../collectables/collections.ts';
+  import { catalog, refreshCatalog } from '../collectables/catalog.svelte.ts';
+  import { pieceName } from '../collectables/collections.ts';
   import Emblem from '../crew/Emblem.svelte';
   import type { CrewBoardRow } from '../../services/community.ts';
 
@@ -26,6 +27,7 @@
   let { crews }: { crews?: () => void } = $props();
 
   const f = feed();
+  $effect(() => { void refreshCatalog(f.client, f.you?.id); });
   const { t, tr, format } = display();
   const miners = $derived(f.board?.board?.miners ?? []);
   const rays = $derived(f.rays);
@@ -39,7 +41,7 @@
     f.client.request(me.id, { kind: 'profile', name: me.name }).then(p => { if (f.you?.id === me.id) shown = p.featured; }).catch(() => {});
   });
   const piece = $derived.by(() => {
-    const found = shown && collections.find(c => c.id === shown!.collection);
+    const found = shown && catalog.entries.find(c => c.id === shown!.collection);
     return shown && found ? { collection: found, n: shown.n } : undefined;
   });
   onMount(() => {

@@ -8,7 +8,8 @@
   import type { CollectableRow, CommunityClient } from '../../services/community.ts';
   import type { Tip } from '../community/tips.ts';
   import type { Pay } from './pay.ts';
-  import { collections, pieceName } from './collections.ts';
+  import { catalog, refreshCatalog } from './catalog.svelte.ts';
+  import { pieceName } from './collections.ts';
 
   // One collectable, large: the clip, who owns it and what it costs, with arrows through
   // the list it was opened from. Used on the Collectables page and on profiles.
@@ -17,19 +18,23 @@
     client?: CommunityClient; viewer?: number | null; tip?: Tip; pay?: Pay; changed?: () => void;
   } = $props();
   const { t } = display();
+  $effect(() => { if (index !== undefined) void refreshCatalog(client, viewer); });
   const at = $derived(index === undefined ? undefined : list[index]);
-  const collection = $derived(at && collections.find(c => c.id === at.collection));
+  const collection = $derived(at && catalog.entries.find(c => c.id === at.collection));
   let rows = $state<Record<string, CollectableRow>>({});
 
   async function reload() {
     const current = at;
+    const account = viewer;
     if (!current || !client || !viewer) return;
     try {
       const answer = await client.request(viewer, { kind: 'collectables', collection: current.collection });
+      if (account !== viewer || current.collection !== at?.collection) return;
       for (const item of answer.items) rows[current.collection + '/' + item.n] = item;
     } catch { /* owner and price come back on the next try */ }
     changed?.();
   }
+  $effect(() => { viewer; rows = {}; });
   $effect(() => { at?.collection; viewer; void reload(); });
 
   const close = () => { index = undefined; pull = 0; };

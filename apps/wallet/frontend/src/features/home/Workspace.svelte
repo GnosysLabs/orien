@@ -24,6 +24,7 @@
   import { indexActivity, matches, startOfPeriod, type Filter, type Period, type Row } from '../activity/activity.ts';
   import Apps from '../apps/Apps.svelte';
   import Orienverse from '../orienverse/Orienverse.svelte';
+  import { refreshCatalog } from '../collectables/catalog.svelte.ts';
   import Collectables from '../collectables/Collectables.svelte';
   import Community from '../community/Community.svelte';
   import Notices from '../community/Notices.svelte';
@@ -87,6 +88,7 @@
   let apps = $state<Apps>();
   let page = $state<'Nexus' | 'WalletConnect' | 'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Community' | 'Crew' | 'Orienverse' | 'Collectables' | 'Staking' | 'Exchange' | 'Settings' | 'More'>();
   let world = $state<Orienverse>();
+  $effect(() => { if (network && viewer) void refreshCatalog(network, viewer); });
   let collectables = $state<Collectables>();
   let exchange = $state<Exchange>();
   let staking = $state<Staking>();

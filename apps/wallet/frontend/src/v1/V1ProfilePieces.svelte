@@ -3,7 +3,8 @@
   import { Display, setDisplay } from '../preferences.svelte.ts';
   import GalleryMedia from '../features/collectables/GalleryMedia.svelte';
   import Featured from '../features/settings/Featured.svelte';
-  import { collections, pieceName } from '../features/collectables/collections.ts';
+  import { catalog, refreshCatalog } from '../features/collectables/catalog.svelte.ts';
+  import { pieceName } from '../features/collectables/collections.ts';
   import { collectablesClient } from './collectables-client.ts';
   import type { Invoke } from './crew-client.ts';
 
@@ -20,8 +21,9 @@
   } = $props();
   setDisplay(new Display({ language: untrack(() => language) }));
   const client = collectablesClient({ invoke: (name, args) => invoke(name, args), viewer: untrack(() => viewer), current: () => current(), live: () => true });
+  $effect(() => { void refreshCatalog(client, viewer); });
   const named = (p: Piece) => {
-    const c = collections.find(c => c.id === p.collection);
+    const c = catalog.entries.find(c => c.id === p.collection);
     return c ? { ...p, name: pieceName(c, p.n), of: c.name } : undefined;
   };
   const shown = $derived(owned.flatMap(p => { const x = named(p); return x ? [x] : []; }));
@@ -38,7 +40,7 @@
     <div class="grid">
         {#each shown as piece, i (piece.collection + '/' + piece.n)}
           <figure>
-            <button class="open" aria-label={piece.of + ' · ' + piece.name} onclick={() => open(owned, i)}>
+            <button class="open" aria-label={piece.of + ' · ' + piece.name} onclick={() => open(shown, i)}>
               <GalleryMedia collection={piece.collection} n={piece.n} label={piece.of + ' · ' + piece.name}/>
             </button>
             <figcaption><strong>{piece.name}</strong><small>{piece.of}</small></figcaption>
