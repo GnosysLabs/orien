@@ -46,10 +46,11 @@
 
 /* Every 2.0 page on a phone sits under the app's own ORIEN bar (44px), as the phone's own
    screens do, with the same title row as Community: Back 10px in, the title in Jost 19
-   beside it, and the same 18px gap under it before the page starts. --v1-top is where a page starts. */
+   beside it. The page starts at the row's foot, and its content 14px further down (inside
+   the scrolling part), so it rests where Community's does and clear of the rounded edge. --v1-top is where a page starts. */
 :root { --v1-top: calc(var(--safe-top, 0px) + 44px); }
-.v1-addon-host :is(.phone-collectables .cbx-page, .phone-crew .crew, .phone-nexus .nexus, .village .verse, .v1-shop.phone:not(.pet-host)) > header { display: flex; align-items: center; justify-content: flex-start; gap: 0; height: 68px; min-height: 68px; margin: 0;
-  padding: 10px 16px 14px 10px; border: 0; background: var(--ground); box-sizing: border-box; }
+.v1-addon-host :is(.phone-collectables .cbx-page, .phone-crew .crew, .phone-nexus .nexus, .village .verse, .v1-shop.phone:not(.pet-host)) > header { display: flex; align-items: center; justify-content: flex-start; gap: 0; height: 54px; min-height: 54px; margin: 0;
+  padding: 10px 16px 0 10px; border: 0; background: var(--ground); box-sizing: border-box; }
 .v1-addon-host :is(.phone-collectables .cbx-page, .phone-crew .crew, .phone-nexus .nexus, .village .verse, .v1-shop.phone:not(.pet-host)) > header :is(h1, b) { margin: 0 0 0 4px; font: 600 19px/1.2 "Jost", sans-serif; letter-spacing: .01em;
   color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 .v1-addon-host :is(.phone-collectables .cbx-page, .phone-crew .crew, .phone-nexus .nexus, .village .verse, .v1-shop.phone:not(.pet-host)) > header :is(h1, b) svg { display: none; }
@@ -65,7 +66,7 @@
    A mask, not border-radius: on an iPhone pictures on their own layer slide past rounded
    corners. Crew's title row scrolls with its page (sticky), so its corners sit under it. */
 .v1-addon-host :is(.phone-collectables .cbx-scroll, .phone-nexus .nexus > main, .phone-crew .crew) {
-  --rt: 20px; --rb: 20px; --it: 16px; --ib: 16px; --top: 0px; --m: linear-gradient(#000, #000);
+  --rt: 20px; --rb: 20px; --it: 14px; --ib: 14px; --top: 0px; --m: linear-gradient(#000, #000);
   --tl: radial-gradient(circle at 100% 100%, #000 calc(var(--rt) - 0.5px), transparent var(--rt));
   --tr: radial-gradient(circle at 0 100%, #000 calc(var(--rt) - 0.5px), transparent var(--rt));
   --bl: radial-gradient(circle at 100% 0, #000 calc(var(--rb) - 0.5px), transparent var(--rb));
@@ -78,4 +79,11 @@
     var(--bl) left var(--ib) bottom 0 / var(--rb) var(--rb) no-repeat, var(--br) right var(--ib) bottom 0 / var(--rb) var(--rb) no-repeat;
   -webkit-mask: var(--M); mask: var(--M);
 }
-.v1-addon-host.v1-addon-host .phone-crew .crew { --top: 68px; }
+.v1-addon-host.v1-addon-host .phone-crew .crew { --top: 54px; }
+/* The 14px under the title row, inside each scrolling part: content at rest never meets
+   the rounded edge, only content scrolled up to it. */
+.v1-addon-host .phone-collectables .cbx-scroll { padding-top: 14px; }
+.v1-addon-host .phone-nexus .nexus > main { padding-top: 14px; }
+.v1-addon-host .phone-crew .crew > header + * { margin-top: 14px; }
+/* Orienverse has no rounded edge (its map fills the page): the gap is the row's own. */
+.v1-addon-host .village .verse > header { height: 68px; min-height: 68px; padding-bottom: 14px; }
