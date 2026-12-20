@@ -41,6 +41,8 @@ export type Reaction = {
   emoji: string; count: number; me: boolean; names?: string[];
   super?: number; super_at?: number; super_me?: boolean;
 };
+/** One collectable as the Market shows it; prices are ORN's smallest units. */
+export type CollectableRow = { n: number; owner: string | null; price: number | null; mine: boolean; held: boolean };
 export type Tips = { count: number; orn: number | string };
 export type Story = {
   miners?: number | (Partial<Face> & { address?: string })[]; count?: number; epoch?: number;
@@ -208,6 +210,10 @@ export type CommunityRequest =
   | { kind: 'block'; id: number; block: boolean }
   | { kind: 'report'; id: number; target: 'account' | 'post'; reason: string }
   | { kind: 'tip'; id: number; from: string; seq: number }
+  | { kind: 'collectables'; collection: string }
+  | { kind: 'collectable_price'; collection: string; n: number; orn: number | null }
+  | { kind: 'collectable_hold'; collection: string; n: number }
+  | { kind: 'collectable_buy'; collection: string; n: number; from: string; seq: number }
   | { kind: 'open'; url: string }
   | { kind: 'crew' }
   | { kind: 'crews'; term: string }
@@ -235,7 +241,9 @@ export type Results = {
   translate: { translations: Record<number, string | null> }; set_translation: unknown;
   gifs: { gifs: Gif[]; next: number | null }; upload: Photo; publish: { id: number; consolidate?: boolean };
   delete: { removed: boolean }; vote: Poll; react: { on: boolean; super?: boolean; balance?: number }; repost: { reposted: boolean };
-  share: { id: number }; follow: Social; block: { blocked: boolean }; report: unknown; tip: Tips; open: unknown; sign_out: unknown;
+  share: { id: number }; follow: Social; block: { blocked: boolean }; report: unknown; tip: Tips; open: unknown;
+  collectables: { items: CollectableRow[] }; collectable_price: { price: number | null };
+  collectable_hold: { price: number; until: number; pay_to: string | null }; collectable_buy: { owner: string | null }; sign_out: unknown;
   crew: CrewPage; crews: CrewList; crew_invite: CrewInvite; crew_start: CrewPage; crew_join: CrewPage;
   crew_edit: CrewPage; crew_leave: CrewPage; crew_member: CrewPage;
 };

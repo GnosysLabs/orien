@@ -18,6 +18,7 @@ pub mod alerts;
 pub mod admin;
 pub mod api;
 pub mod books;
+pub mod collectables;
 pub mod community;
 pub mod crews;
 pub mod developers;

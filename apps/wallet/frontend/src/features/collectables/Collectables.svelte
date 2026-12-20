@@ -6,14 +6,28 @@
   import X from '@lucide/svelte/icons/x';
   import { display } from '../../preferences.svelte.ts';
   import Clip from './Clip.svelte';
-  import { clipUrl, collections, itemsOf, numbered, thumbUrl } from './collections.ts';
+  import Details from './Details.svelte';
+  import type { CollectableRow, CommunityClient } from '../../services/community.ts';
+  import type { Tip } from '../community/tips.ts';
+  import { clipUrl, collections, itemsOf, numbered, thumbUrl, toOrn } from './collections.ts';
 
-  let { menu, banner, exit }: {
+  let { menu, banner, exit, client, viewer, tip }: {
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; exit: () => void;
+    client?: CommunityClient; viewer?: number | null; tip?: Tip;
   } = $props();
   const { t } = display();
   let chosen = $state(collections[0]!.id);
   let open = $state<number>();
+  // Owners and prices, from the Market; the gallery works without them.
+  let rows = $state<Record<number, CollectableRow>>({});
+  async function reload() {
+    if (!client || !viewer) { rows = {}; return; }
+    try {
+      const answer = await client.request(viewer, { kind: 'collectables', collection: chosen });
+      rows = Object.fromEntries(answer.items.map(item => [item.n, item]));
+    } catch { /* the gallery still shows; owners and prices come back on the next try */ }
+  }
+  $effect(() => { chosen; viewer; void reload(); });
   const collection = $derived(collections.find(c => c.id === chosen) ?? collections[0]!);
   const items = $derived(itemsOf(collection));
 
@@ -59,7 +73,7 @@
         {#each items as n (n)}
           <button class="card" aria-label={collection.name + ' · ' + numbered(n)} onclick={() => open = n}>
             <Clip hold={open !== undefined} clip={thumbUrl(collection.id, n)} label={collection.name + ' · ' + numbered(n)}/>
-            <span class="no">#{numbered(n)}</span>
+            <span class="no">#{numbered(n)}{#if rows[n]?.price} · {toOrn(rows[n]!.price!)} ORN{/if}</span>
           </button>
         {/each}
       </div>
@@ -74,6 +88,7 @@
         {#key n}
           <Clip always clip={thumbUrl(collection.id, n)} full={clipUrl(collection.id, n)} label={collection.name + ' · ' + numbered(n)}/>
         {/key}
+        <Details collection={collection.id} {n} row={rows[n]} {client} {viewer} {tip} {reload}/>
         <div class="bar">
           <button class="icon" aria-label={t('Back')} onclick={() => step(-1)}><ChevronLeft size={18}/></button>
           <strong>{collection.name} · #{numbered(n)}</strong>

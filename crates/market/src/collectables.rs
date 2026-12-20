@@ -1,0 +1,353 @@
+//! Collectables: short looping clips in numbered collections that people buy and sell
+//! for ORN. The clips themselves live on orien.network/media/collectables and in the
+//! apps; the server only knows who owns each one and its price.
+//!
+//! Every item starts out owned by the founder's account (`HOUSE`) and is not for sale
+//! until its owner sets a price. A sale is an ordinary ORN payment from the buyer's
+//! wallet straight to a verified wallet of the owner, with no fee: the server checks
+//! on the network that the payment settled, then moves the item. To keep a buyer from
+//! paying for something that sells meanwhile, they first take a short hold on it
+//! (`HOLD_FOR`); while it lasts nobody else can hold or buy it and the price can't
+//! change.
+
+use std::sync::Arc;
+
+use anyhow::Result;
+use axum::extract::{Path, State};
+use axum::http::HeaderMap;
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use rusqlite::{OptionalExtension, params};
+use serde::Deserialize;
+use serde_json::json;
+
+use crate::api::{App, Failure};
+use crate::store::{Store, now, orn};
+
+/// The account that owns every collectable nobody has bought yet.
+pub const HOUSE: &str = "cyph3r";
+/// How long a buyer's hold on an item lasts.
+pub const HOLD_FOR: u64 = 15 * 60;
+/// The most an item may be priced at: a million ORN.
+pub const MOST: u64 = 1_000_000 * 1_000_000_000;
+
+/// The collections, and how many items each has.
+pub fn count(collection: &str) -> Option<u32> {
+    match collection {
+        "1" => Some(35),
+        _ => None,
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Item {
+    pub n: u32,
+    pub owner: i64,
+    pub price: Option<u64>,
+    pub held_by: Option<i64>,
+}
+
+impl Store {
+    pub(crate) fn create_collectable_tables(&self) -> Result<()> {
+        self.db.execute_batch(
+            "CREATE TABLE IF NOT EXISTS collectables (
+                collection TEXT NOT NULL, n INTEGER NOT NULL,
+                owner INTEGER NOT NULL, price INTEGER,
+                hold_by INTEGER, hold_until INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (collection, n)
+            );
+            CREATE TABLE IF NOT EXISTS collectable_sales (
+                sender TEXT NOT NULL, seq INTEGER NOT NULL,
+                collection TEXT NOT NULL, n INTEGER NOT NULL,
+                seller INTEGER NOT NULL, buyer INTEGER NOT NULL,
+                orn INTEGER NOT NULL, at INTEGER NOT NULL,
+                PRIMARY KEY (sender, seq)
+            );",
+        )?;
+        Ok(())
+    }
+
+    fn house(&self) -> Result<i64> {
+        self.account_by_name(HOUSE)?.ok_or_else(|| anyhow::anyhow!("the house account is missing"))
+    }
+
+    /// One item as it stands. An item nobody has touched belongs to the house.
+    pub fn collectable(&self, collection: &str, n: u32, at: u64) -> Result<Item> {
+        let row: Option<(i64, Option<i64>, Option<i64>, i64)> = self
+            .db
+            .query_row(
+                "SELECT owner, price, hold_by, hold_until FROM collectables WHERE collection = ?1 AND n = ?2",
+                params![collection, n],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+            .optional()?;
+        Ok(match row {
+            None => Item { n, owner: self.house()?, price: None, held_by: None },
+            Some((owner, price, hold_by, until)) => Item {
+                n,
+                owner,
+                price: price.map(|p| p as u64),
+                held_by: if until as u64 > at { hold_by } else { None },
+            },
+        })
+    }
+
+    pub fn collectables_of(&self, collection: &str, at: u64) -> Result<Vec<Item>> {
+        let total = count(collection).ok_or_else(|| anyhow::anyhow!("no such collection"))?;
+        (1..=total).map(|n| self.collectable(collection, n, at)).collect()
+    }
+
+    fn save_collectable(&self, collection: &str, item: &Item, hold_until: u64) -> Result<()> {
+        self.db.execute(
+            "INSERT INTO collectables (collection, n, owner, price, hold_by, hold_until) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT (collection, n) DO UPDATE SET owner = ?3, price = ?4, hold_by = ?5, hold_until = ?6",
+            params![collection, item.n, item.owner, item.price.map(|p| p as i64), item.held_by, hold_until as i64],
+        )?;
+        Ok(())
+    }
+
+    /// The owner puts an item up for sale at `price` (ORN's smallest units), or takes
+    /// it off sale with `None`. Not while a buyer holds it.
+    pub fn set_collectable_price(&self, collection: &str, n: u32, by: i64, price: Option<u64>, at: u64) -> Result<()> {
+        anyhow::ensure!(n >= 1 && Some(n) <= count(collection), "there is no such collectable");
+        let item = self.collectable(collection, n, at)?;
+        anyhow::ensure!(item.owner == by, "you don't own this collectable");
+        anyhow::ensure!(item.held_by.is_none(), "someone is buying this right now; try again in a few minutes");
+        if let Some(price) = price {
+            anyhow::ensure!(price > 0 && price <= MOST, "that isn't a price this can have");
+            anyhow::ensure!(!self.verified_wallets(by)?.is_empty(), "verify a wallet first, so buyers have somewhere to pay you");
+        }
+        self.save_collectable(collection, &Item { price, ..item }, 0)
+    }
+
+    /// A buyer holds an item for `HOLD_FOR`. Returns the price and when the hold ends.
+    pub fn hold_collectable(&self, collection: &str, n: u32, buyer: i64, at: u64) -> Result<(u64, u64)> {
+        anyhow::ensure!(n >= 1 && Some(n) <= count(collection), "there is no such collectable");
+        let item = self.collectable(collection, n, at)?;
+        anyhow::ensure!(item.owner != buyer, "you already own this");
+        let Some(price) = item.price else { anyhow::bail!("this one isn't for sale") };
+        anyhow::ensure!(
+            item.held_by.is_none() || item.held_by == Some(buyer),
+            "someone else is buying this right now; try again in a few minutes"
+        );
+        anyhow::ensure!(!self.verified_wallets(item.owner)?.is_empty(), "the owner has no verified wallet to be paid at");
+        let until = at + HOLD_FOR;
+        self.save_collectable(collection, &Item { held_by: Some(buyer), ..item }, until)?;
+        Ok((price, until))
+    }
+
+    pub fn collectable_sale_known(&self, sender: &str, seq: u64) -> Result<bool> {
+        Ok(self
+            .db
+            .query_row("SELECT 1 FROM collectable_sales WHERE sender = ?1 AND seq = ?2", params![sender, seq as i64], |_| Ok(()))
+            .optional()?
+            .is_some())
+    }
+
+    /// Moves an item to its buyer once their payment has been seen on the network.
+    /// `paid` is what the owner's wallet received. Returns the previous owner.
+    pub fn complete_collectable_sale(&self, collection: &str, n: u32, buyer: i64, sender: &str, seq: u64, paid: u64, at: u64) -> Result<i64> {
+        let item = self.collectable(collection, n, at)?;
+        let Some(price) = item.price else { anyhow::bail!("this one is no longer for sale") };
+        anyhow::ensure!(item.owner != buyer, "you already own this");
+        anyhow::ensure!(
+            item.held_by.is_none() || item.held_by == Some(buyer),
+            "someone else got there first, and your payment still needs to be sorted out"
+        );
+        anyhow::ensure!(paid >= price, "that payment is less than the price");
+        let seller = item.owner;
+        let tx = self.db.unchecked_transaction()?;
+        let new = self.db.execute(
+            "INSERT OR IGNORE INTO collectable_sales (sender, seq, collection, n, seller, buyer, orn, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![sender, seq as i64, collection, n, seller, buyer, paid as i64, at as i64],
+        )?;
+        anyhow::ensure!(new == 1, "that payment was already used");
+        self.save_collectable(collection, &Item { owner: buyer, price: None, held_by: None, ..item }, 0)?;
+        tx.commit()?;
+        Ok(seller)
+    }
+}
+
+pub fn routes() -> Router<Arc<App>> {
+    Router::new()
+        .route("/api/market/collectables/{collection}", get(list))
+        .route("/api/market/collectables/{collection}/{n}/price", post(price))
+        .route("/api/market/collectables/{collection}/{n}/hold", post(hold))
+        .route("/api/market/collectables/{collection}/{n}/buy", post(buy))
+}
+
+fn refuse(error: anyhow::Error) -> Failure {
+    Failure::Refused(error.to_string())
+}
+
+async fn list(State(app): State<Arc<App>>, headers: HeaderMap, Path(collection): Path<String>) -> Result<Response, Failure> {
+    let me = app.signed_in(&headers).ok();
+    let store = app.store();
+    let items = store.collectables_of(&collection, now()).map_err(|_| Failure::NotFound)?;
+    let mut out = Vec::new();
+    for item in items {
+        let owner = store.account(item.owner)?;
+        out.push(json!({
+            "n": item.n,
+            "owner": owner.map(|a| a.name),
+            "price": item.price,
+            "mine": me == Some(item.owner),
+            "held": item.held_by.is_some() && item.held_by != me,
+        }));
+    }
+    Ok(Json(json!({ "items": out })).into_response())
+}
+
+#[derive(Deserialize)]
+struct Price {
+    /// In ORN's smallest units; none takes it off sale.
+    orn: Option<u64>,
+}
+
+async fn price(State(app): State<Arc<App>>, headers: HeaderMap, Path((collection, n)): Path<(String, u32)>, Json(given): Json<Price>) -> Result<Response, Failure> {
+    let me = app.signed_in(&headers)?;
+    app.store().set_collectable_price(&collection, n, me, given.orn, now()).map_err(refuse)?;
+    Ok(Json(json!({ "price": given.orn })).into_response())
+}
+
+async fn hold(State(app): State<Arc<App>>, headers: HeaderMap, Path((collection, n)): Path<(String, u32)>) -> Result<Response, Failure> {
+    let me = app.signed_in(&headers)?;
+    let store = app.store();
+    let (price, until) = store.hold_collectable(&collection, n, me, now()).map_err(refuse)?;
+    let owner = store.collectable(&collection, n, now())?.owner;
+    let wallets: Vec<String> = store.verified_wallets(owner)?.into_iter().map(|w| w.address).collect();
+    Ok(Json(json!({ "price": price, "until": until, "pay_to": wallets.first() })).into_response())
+}
+
+#[derive(Deserialize)]
+struct Buy {
+    /// The paying wallet, 64 hex characters.
+    from: String,
+    /// The payment's order number in that wallet's account.
+    seq: u64,
+}
+
+/// A buyer says which payment they made. Once the network shows it settled to one of the
+/// owner's verified wallets for at least the price, the item is theirs.
+async fn buy(State(app): State<Arc<App>>, headers: HeaderMap, Path((collection, n)): Path<(String, u32)>, Json(given): Json<Buy>) -> Result<Response, Failure> {
+    let me = app.signed_in(&headers)?;
+    let sender: orien_ledger::AccountId = given.from.trim().parse().map_err(|_| Failure::Refused("that is not an Orien address".into()))?;
+    let sender_hex = hex::encode(sender.as_bytes());
+    let item = app.store().collectable(&collection, n, now()).map_err(|_| Failure::NotFound)?;
+    let done = |owner: Option<String>| Json(json!({ "owner": owner })).into_response();
+    if app.store().collectable_sale_known(&sender_hex, given.seq)? {
+        let name = app.store().account(me)?.map(|a| a.name);
+        return Ok(done(name));
+    }
+    let wallets: Vec<String> = app.store().verified_wallets(item.owner)?.into_iter().map(|w| w.address).collect();
+    let key = format!("{sender_hex}:{}", given.seq);
+    let payments = app.payments();
+    let paid = tokio::task::spawn_blocking(move || -> anyhow::Result<Option<u64>> {
+        let epoch = payments.epoch()?;
+        for wallet in &wallets {
+            let Ok(to) = wallet.parse::<orien_ledger::AccountId>() else { continue };
+            if let Some(credit) = payments.credits(&to, epoch.saturating_sub(48))?.into_iter().find(|c| !c.mined && c.key == key) {
+                return Ok(Some(credit.amount));
+            }
+        }
+        Ok(None)
+    })
+    .await
+    .map_err(|e| Failure::Broken(e.into()))?
+    .map_err(|_| Failure::Unavailable("the Orien network is not answering right now; try again in a minute".into()))?;
+    let Some(paid) = paid else {
+        return Err(Failure::Refused("that payment to the owner isn't settled on the network yet".into()));
+    };
+    let seller = app.store().complete_collectable_sale(&collection, n, me, &sender_hex, given.seq, paid, now()).map_err(refuse)?;
+    let name = app.store().account(me)?.map(|a| a.name).unwrap_or_default();
+    app.tell(crate::push::Event {
+        account: seller,
+        address: None,
+        body: format!("{name} bought your collectable #{n:02} for {} ORN", orn(paid)),
+        kind: "collectable",
+        open: json!({ "collectable": n }),
+    });
+    Ok(done(Some(name)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn person(store: &Store, name: &str, wallet: bool) -> i64 {
+        let id = store.create_account(name, name).unwrap().id;
+        if wallet {
+            store
+                .db
+                .execute(
+                    "INSERT INTO verified_wallets (account, address, amount, epoch, created, proven) VALUES (?1, ?2, 1, 1, 1, 1)",
+                    params![id, format!("{:0>64}", hex::encode(name))],
+                )
+                .unwrap();
+        }
+        id
+    }
+
+    #[test]
+    fn everything_starts_with_the_house_and_off_sale() {
+        let store = Store::in_memory().unwrap();
+        let house = person(&store, HOUSE, true);
+        let items = store.collectables_of("1", 100).unwrap();
+        assert_eq!(items.len(), 35);
+        assert!(items.iter().all(|i| i.owner == house && i.price.is_none()));
+        assert!(store.collectables_of("9", 100).is_err());
+    }
+
+    #[test]
+    fn only_the_owner_prices_and_a_wallet_is_needed() {
+        let store = Store::in_memory().unwrap();
+        let house = person(&store, HOUSE, true);
+        let sam = person(&store, "sam", true);
+        assert!(store.set_collectable_price("1", 3, sam, Some(5), 100).is_err(), "not sam's");
+        assert!(store.set_collectable_price("1", 36, house, Some(5), 100).is_err(), "no such item");
+        assert!(store.set_collectable_price("1", 3, house, Some(0), 100).is_err(), "free is not a price");
+        store.set_collectable_price("1", 3, house, Some(5), 100).unwrap();
+        assert_eq!(store.collectable("1", 3, 100).unwrap().price, Some(5));
+        store.set_collectable_price("1", 3, house, None, 100).unwrap();
+        assert_eq!(store.collectable("1", 3, 100).unwrap().price, None);
+    }
+
+    #[test]
+    fn a_sale_moves_the_item_once_and_the_hold_keeps_others_out() {
+        let store = Store::in_memory().unwrap();
+        let house = person(&store, HOUSE, true);
+        let amy = person(&store, "amy", true);
+        let bob = person(&store, "bob", true);
+        assert!(store.hold_collectable("1", 1, amy, 100).is_err(), "not for sale");
+        store.set_collectable_price("1", 1, house, Some(10), 100).unwrap();
+        assert!(store.hold_collectable("1", 1, house, 100).is_err(), "can't buy your own");
+        assert_eq!(store.hold_collectable("1", 1, amy, 100).unwrap(), (10, 100 + HOLD_FOR));
+        assert!(store.hold_collectable("1", 1, bob, 101).is_err(), "amy holds it");
+        assert!(store.set_collectable_price("1", 1, house, Some(1), 101).is_err(), "price is locked during a hold");
+        assert!(store.complete_collectable_sale("1", 1, bob, "s", 1, 10, 102).is_err(), "bob didn't hold it");
+        assert!(store.complete_collectable_sale("1", 1, amy, "s", 1, 9, 102).is_err(), "short of the price");
+        assert_eq!(store.complete_collectable_sale("1", 1, amy, "s", 1, 10, 102).unwrap(), house);
+        let sold = store.collectable("1", 1, 103).unwrap();
+        assert_eq!((sold.owner, sold.price), (amy, None));
+        assert!(store.complete_collectable_sale("1", 1, bob, "s", 1, 10, 104).is_err(), "no longer for sale");
+        assert!(store.collectable_sale_known("s", 1).unwrap());
+        // Amy can resell, and a lapsed hold frees the item.
+        store.set_collectable_price("1", 1, amy, Some(20), 200).unwrap();
+        store.hold_collectable("1", 1, bob, 300).unwrap();
+        assert!(store.hold_collectable("1", 1, house, 300 + HOLD_FOR + 1).is_ok(), "bob's hold ended");
+    }
+
+    #[test]
+    fn a_payment_pays_for_one_sale_only() {
+        let store = Store::in_memory().unwrap();
+        let house = person(&store, HOUSE, true);
+        let amy = person(&store, "amy", true);
+        store.set_collectable_price("1", 1, house, Some(10), 100).unwrap();
+        store.set_collectable_price("1", 2, house, Some(10), 100).unwrap();
+        store.hold_collectable("1", 1, amy, 100).unwrap();
+        store.hold_collectable("1", 2, amy, 100).unwrap();
+        store.complete_collectable_sale("1", 1, amy, "s", 1, 10, 101).unwrap();
+        assert!(store.complete_collectable_sale("1", 2, amy, "s", 1, 10, 102).is_err(), "same payment twice");
+    }
+}

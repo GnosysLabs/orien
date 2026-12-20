@@ -625,7 +625,7 @@
             signIn={editProfile} adopt={() => openMessages({ pet: true })}/>
         {/key}
       {:else if page === 'Collectables'}
-        <Collectables bind:this={collectables} {menu} banner={phone || !banner ? banner : pageBanner} exit={() => { if (phone) page = 'More'; else void leavePage(); }}/>
+        <Collectables bind:this={collectables} {menu} client={network} {viewer} tip={() => tipWallet(controls, snapshot)} banner={phone || !banner ? banner : pageBanner} exit={() => { if (phone) page = 'More'; else void leavePage(); }}/>
       {:else if page === 'Crew' && controls?.community}
         {#key viewer}
           <Crew bind:this={crewPage} {menu} banner={phone || !banner ? banner : pageBanner} client={network!} {viewer} signIn={editProfile}/>
