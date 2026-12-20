@@ -2,6 +2,7 @@
   import { tick, type Snippet } from 'svelte';
   import Gem from '@lucide/svelte/icons/gem';
   import { display } from '../../preferences.svelte.ts';
+  import DraftMedia from './DraftMedia.svelte';
   import GalleryMedia from './GalleryMedia.svelte';
   import Viewer from './Viewer.svelte';
   import type { CollectableRow, CommunityClient } from '../../services/community.ts';
@@ -10,7 +11,7 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import { catalog, refreshCatalog } from './catalog.svelte.ts';
-  import { itemsOf, numbered, pieceName, stillUrl, toOrn } from './collections.ts';
+  import { itemsOf, numbered, pieceName, stillUrl, toOrn, type Collection, type Review } from './collections.ts';
 
   let { menu, banner, exit, client, viewer, tip, pay }: {
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; exit: () => void;
@@ -26,16 +27,53 @@
   let stamp = 0;
   let clock = $state(Date.now());
   const now = $derived(Math.floor((clock + catalog.offset) / 1000));
-  const collection = $derived(catalog.entries.find(c => c.id === chosen && c.names.length));
+  let reviews = $state.raw<Review[]>([]);
+  let reviewer = $state<number>();
+  const drafts = $derived(viewer && reviewer === viewer ? reviews : []);
+  const entries = $derived<(Collection | Review)[]>([...drafts, ...catalog.entries]);
+  const collection = $derived(entries.find(c => c.id === chosen && c.names.length));
+  const draft = $derived(drafts.find(c => c.id === chosen));
+  function refresh() {
+    const account = viewer;
+    void refreshCatalog(client, account, true, results => {
+      if (account !== viewer) return;
+      // Keep existing object URLs and playback when polling an unchanged draft.
+      const previous = reviewer === account ? reviews : [];
+      // Processing may fill a gap before the piece currently on screen. Follow
+      // its number across revisions and leave preview mode on publication.
+      const active = previous.find(d => d.id === chosen);
+      if (active) {
+        const next = results.find(d => d.id === active.id);
+        if (!next) {
+          open = undefined;
+          chosen = undefined;
+        } else if (open !== undefined) {
+          const piece = active.ready[open];
+          const index = piece === undefined ? -1 : next.ready.indexOf(piece);
+          open = index < 0 ? undefined : index;
+        }
+      }
+      reviews = results.map(d => previous.find(p => p.id === d.id && p.revision === d.revision) ?? d);
+      reviewer = account ?? undefined;
+    });
+  }
   const items = $derived(collection ? itemsOf(collection) : []);
+  const playable = $derived(draft ? draft.ready : items);
 
   function countdown(seconds: number) {
     return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map(numbered).join(':');
   }
 
   $effect(() => {
-    const current = client, account = viewer;
-    const update = () => { if (!document.hidden) void refreshCatalog(current, account, true); };
+    viewer;
+    reviews = [];
+    reviewer = undefined;
+    chosen = undefined;
+    open = undefined;
+  });
+  $effect(() => {
+    client; viewer;
+    const update = () => { if (!document.hidden) refresh(); };
     update();
     const timer = setInterval(update, 60_000);
     document.addEventListener('visibilitychange', update);
@@ -49,7 +87,7 @@
       const before = now;
       clock = Date.now();
       if (scheduled.some(c => c.opensAt > before && c.opensAt <= Math.floor((clock + catalog.offset) / 1000))) {
-        void refreshCatalog(client, viewer, true);
+        refresh();
       }
     }, 1000);
     return () => clearInterval(timer);
@@ -58,7 +96,7 @@
   async function reload() {
     const request = ++stamp;
     const id = chosen;
-    if (!client || !viewer || !id) return;
+    if (!client || !viewer || !id || draft) return;
     try {
       const answer = await client.request(viewer, { kind: 'collectables', collection: id });
       if (request === stamp && chosen === id) rows = Object.fromEntries(answer.items.map(item => [item.n, item]));
@@ -77,7 +115,7 @@
     const id = chosen;
     open = undefined;
     chosen = undefined;
-    void refreshCatalog(client, viewer, true);
+    refresh();
     void tick().then(() => {
       scroll?.scrollTo(0, id ? listTop : 0);
       if (id) scroll?.querySelector<HTMLElement>(`[data-id="${id}"]`)?.focus({ preventScroll: true });
@@ -96,12 +134,18 @@
   <div class="cbx-scroll" bind:this={scroll}>
     <div class="cbx-in">
       {#if !collection}
-        {#each catalog.entries as c (c.id)}
+        {#each entries as c (c.id)}
           {@const scheduled = !c.names.length}
           <button type="button" class="cbx-hero" data-id={c.id} disabled={scheduled} onclick={() => enter(c.id)}>
             <span class="cbx-backdrop" aria-hidden="true">
               {#each c.covers as n}
-                <span class="cbx-tile"><img src={stillUrl(c.id, n)} alt="" loading="lazy" decoding="async" draggable="false"/></span>
+                <span class="cbx-tile">
+                  {#if 'ready' in c}
+                    {#if c.ready.includes(n)}<DraftMedia draft={c} {n} file="still.jpg"/>{/if}
+                  {:else}
+                    <img src={stillUrl(c.id, n)} alt="" loading="lazy" decoding="async" draggable="false"/>
+                  {/if}
+                </span>
               {/each}
             </span>
             <span class="cbx-hero-in">
@@ -120,7 +164,8 @@
             </span>
             {#if !scheduled}
               <span class="cbx-arrow"><ChevronRight size={20}/></span>
-              {#if c.opensAt && now - c.opensAt < 604800}<span class="cbx-new">{t('New collection')}</span>{/if}
+              {#if 'ready' in c}<span class="cbx-new">{t('Draft')}</span>
+              {:else if c.opensAt && now - c.opensAt < 604800}<span class="cbx-new">{t('New collection')}</span>{/if}
             {/if}
           </button>
         {/each}
@@ -131,14 +176,23 @@
           <h2>{collection.name}</h2>
         </div>
         {/if}
-        <p class="cbx-rules"><Gem size={15}/><span>{format('Each collectable is one of a kind and can be owned by only one person. Open one to see its owner and price. Buy it from them with ORN, with no fee, and sell it again whenever you like. You can hold up to {0} from this collection, and feature one on your profile.', String(collection.limit))}</span></p>
+        {#if draft}
+          <p class="cbx-rules"><Gem size={15}/>{t('Draft')} · {t('Preview')} · {draft.ready.length}/{draft.count}</p>
+        {:else}
+          <p class="cbx-rules"><Gem size={15}/><span>{format('Each collectable is one of a kind and can be owned by only one person. Open one to see its owner and price. Buy it from them with ORN, with no fee, and sell it again whenever you like. You can hold up to {0} from this collection, and feature one on your profile.', String(collection.limit))}</span></p>
+        {/if}
 
         <div class="cbx-grid">
           {#each items as n (n)}
             {@const row = rows[n]}
-            <button class="cbx-card" aria-label={collection.name + ' · ' + pieceName(collection, n)} onclick={() => open = n - 1}>
+            {@const ready = !draft || draft.ready.includes(n)}
+            <button class="cbx-card" disabled={!ready} aria-label={collection.name + ' · ' + pieceName(collection, n)} onclick={() => open = playable.indexOf(n)}>
               <span class="cbx-art">
-                <GalleryMedia collection={collection.id} {n} label={collection.name + ' · ' + pieceName(collection, n)}/>
+                {#if ready}
+                  <GalleryMedia collection={collection.id} {draft} {n} label={collection.name + ' · ' + pieceName(collection, n)}/>
+                {:else}
+                  <span class="cbx-pending">{t('Pending')}</span>
+                {/if}
                 <span class="cbx-no">#{numbered(n)}</span>
               </span>
               <span class="cbx-meta">
@@ -154,7 +208,7 @@
   </div>
 
   {#if collection}
-    <Viewer list={items.map(n => ({ collection: collection.id, n }))} bind:index={open} {client} {viewer} {tip} {pay} changed={reload}/>
+    <Viewer {draft} list={playable.map(n => ({ collection: collection.id, n }))} bind:index={open} {client} {viewer} {tip} {pay} changed={reload}/>
   {/if}
 </div>
 
@@ -205,6 +259,8 @@
   @media (hover: hover) {
     .cbx-card:hover .cbx-art { border-color: color-mix(in srgb, var(--ink) 35%, transparent); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
   }
+  .cbx-card:disabled { cursor: default; }
+  .cbx-pending { display: grid; aspect-ratio: 16/9; place-items: center; font-size: 13px; color: #bbb; }
   .cbx-card:focus-visible .cbx-art { box-shadow: 0 0 0 2px var(--accent); }
   /* No backdrop blur here or on the hero's pills: a blur is redrawn from what is under it
      on every scroll frame, and dozens of them froze iPhones. Plain dark backgrounds instead. */
@@ -222,7 +278,7 @@
     .cbx-hero-in { padding: 64px 16px 16px; }
     .cbx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 10px; }
     .cbx-art { border-radius: 12px; }
-    .cbx-art :global(.clip) { aspect-ratio: 1 / 1; }
+    .cbx-pending, .cbx-art :global(.clip) { aspect-ratio: 1 / 1; }
     .cbx-meta { flex-direction: column; align-items: flex-start; gap: 1px; }
     .cbx-name { font-size: 13.5px; max-width: 100%; }
   }

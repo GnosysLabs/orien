@@ -1909,6 +1909,7 @@
   "This spot is kept for your waiting egg. It moves in when it hatches.": "この場所は孵化待ちのたまごのために空けてあります。孵るとここに入ります。",
   "This account can't enter the Carnival Arena right now.": "このアカウントは現在カーニバルアリーナに参加できません。",
   "Invalid request body.": "リクエストの内容が正しくありません。",
+  "Draft": "下書き",
   "New collection": "新着コレクション",
   "Opens in {0}": "公開まで {0}",
   "Collectables": "コレクタブル",

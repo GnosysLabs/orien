@@ -12,6 +12,8 @@ mod apps;
 use apps as miniapps;
 use apps::profile_dir as folder;
 mod alerts;
+#[path = "../../../src/draft_media.rs"]
+mod draft_media;
 #[allow(dead_code)]
 #[path = "../../../src/approval.rs"]
 mod approval;
@@ -614,6 +616,7 @@ pub fn run() {
             stake::validator_picture_upload,
             stake::validator_picture_remove,
             community::community_request,
+            community::collection_preview,
             settings::settings_request,
             explorer::read_explorer,
             miner::miner,

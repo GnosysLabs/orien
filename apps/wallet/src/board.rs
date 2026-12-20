@@ -1055,6 +1055,15 @@ fn session_route(method: &str, path: &str) -> bool {
         || (path == "/me/wallet/sol-devnet" && method == "DELETE")
 }
 
+pub fn collection_preview(dir: &Path, asset: crate::draft_media::DraftMedia) -> Result<tauri::ipc::Response, String> {
+    let cookie = load(dir).cookie.ok_or("signed-out")?;
+    let response = asset.read(&cookie)?;
+    if load(dir).cookie.as_ref() != Some(&cookie) {
+        return Err("account-changed".into());
+    }
+    Ok(response)
+}
+
 /// Allow only the Market routes used by the wallet with its session cookie.
 pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
     if session_route(method, path) {

@@ -9,24 +9,24 @@
   import type { Tip } from '../community/tips.ts';
   import type { Pay } from './pay.ts';
   import { catalog, refreshCatalog } from './catalog.svelte.ts';
-  import { pieceName } from './collections.ts';
+  import { pieceName, type Review } from './collections.ts';
 
   // One collectable, large: the clip, who owns it and what it costs, with arrows through
   // the list it was opened from. Used on the Collectables page and on profiles.
-  let { list, index = $bindable(), client, viewer, tip, pay, changed }: {
-    list: { collection: string; n: number }[]; index: number | undefined;
+  let { list, draft, index = $bindable(), client, viewer, tip, pay, changed }: {
+    draft?: Review; list: { collection: string; n: number }[]; index: number | undefined;
     client?: CommunityClient; viewer?: number | null; tip?: Tip; pay?: Pay; changed?: () => void;
   } = $props();
   const { t } = display();
   $effect(() => { if (index !== undefined) void refreshCatalog(client, viewer); });
   const at = $derived(index === undefined ? undefined : list[index]);
-  const collection = $derived(at && catalog.entries.find(c => c.id === at.collection));
+  const collection = $derived(at && (draft ?? catalog.entries.find(c => c.id === at.collection)));
   let rows = $state<Record<string, CollectableRow>>({});
 
   async function reload() {
     const current = at;
     const account = viewer;
-    if (!current || !client || !viewer) return;
+    if (draft || !current || !client || !viewer) return;
     try {
       const answer = await client.request(viewer, { kind: 'collectables', collection: current.collection });
       if (account !== viewer || current.collection !== at?.collection) return;
@@ -67,7 +67,7 @@
       <div class="grab" aria-hidden="true" onpointerdown={grab} onpointermove={drag} onpointerup={drop} onpointercancel={drop}><i></i></div>
       <div class="stage">
         {#key at.collection + '/' + n}
-          <GalleryMedia expanded collection={at.collection} {n} {label}/>
+          <GalleryMedia expanded {draft} collection={at.collection} {n} {label}/>
         {/key}
         <span class="of">{(index ?? 0) + 1} / {list.length}</span>
         {#if list.length > 1}
@@ -76,10 +76,14 @@
         {/if}
         <button class="glass top" aria-label={t('Close')} onclick={close}><X size={17}/></button>
       </div>
+      {#if draft}
+        <div class="draft-caption"><strong>{pieceName(draft, n)}</strong><span>{draft.name} · {t('Draft')}</span></div>
+      {:else}
       {#key viewer + '/' + at.collection + '/' + n}
         <Details collection={at.collection} name={collection.name} title={pieceName(collection, n)} {n}
           row={rows[at.collection + '/' + n]} {client} {viewer} {tip} {pay} {reload}/>
       {/key}
+      {/if}
     </div>
   </div>
 {/if}
@@ -89,6 +93,8 @@
   .shade { position: absolute; inset: 0; background: rgba(0, 0, 0, .72); cursor: default; }
   .sheet { position: relative; width: min(100%, 720px, max(320px, calc((100vh - 330px) * 16 / 9))); border-radius: 12px; overflow: hidden; background: var(--surface);
     border: 1px solid var(--stroke); box-shadow: 0 24px 80px rgba(0, 0, 0, .5); }
+  .draft-caption { display: grid; gap: 5px; padding: 16px 20px; overflow-wrap: anywhere; }
+  .draft-caption span { color: var(--dim); font-size: 13px; }
   .stage { position: relative; }
   .glass { position: absolute; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: #fff;
     background: rgba(0, 0, 0, .45); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, .14);

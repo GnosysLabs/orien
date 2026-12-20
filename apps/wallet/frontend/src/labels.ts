@@ -1201,7 +1201,7 @@ export const labels = [
   'Nesting: something is waiting for you',
   'This spot is kept for your waiting egg. It moves in when it hatches.',
   "This account can't enter the Carnival Arena right now.", "Invalid request body.",
-  'Collectables', 'New collection', 'Opens in {0}', 'Collector', 'piece', 'pieces', 'for sale', 'from',
+  'Collectables', 'Draft', 'New collection', 'Opens in {0}', 'Collector', 'piece', 'pieces', 'for sale', 'from',
   "Enter a price like 5 or 0.25.",
   "Couldn’t save that price. Check that you have a verified wallet, and try again.",
   "Check payment",

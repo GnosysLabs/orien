@@ -96,12 +96,13 @@
   import { onMount } from 'svelte';
   import { phone } from '../../platform.ts';
   import Clip from './Clip.svelte';
+  import DraftMedia from './DraftMedia.svelte';
   import PreviewLoop, { previouslyLoaded } from './PreviewLoop.svelte';
   import PhoneClip from './PhoneClip.svelte';
-  import { clipUrl, posterUrl, previewUrl, stillUrl, thumbUrl } from './collections.ts';
+  import { clipUrl, posterUrl, previewUrl, stillUrl, thumbUrl, type Review } from './collections.ts';
 
-  let { collection, n, label, expanded = false }: {
-    collection: string; n: number; label: string; expanded?: boolean;
+  let { collection, draft, n, label, expanded = false }: {
+    collection: string; draft?: Review; n: number; label: string; expanded?: boolean;
   } = $props();
   const mobile = phone || import.meta.env.MODE === 'v1';
   let box = $state<HTMLDivElement>();
@@ -222,7 +223,9 @@
 
 {#if !expanded}
   <div class="clip" bind:this={box} bind:contentRect={size} role="img" aria-label={label}>
-    {#if shape && poster}
+    {#if shape && poster && draft}
+      <DraftMedia {draft} {n} file={shape + '.jpg'}/>
+    {:else if shape && poster}
       <img src={posterUrl(collection, n, shape === 'square')} alt="" loading="eager" decoding="async" draggable="false"
         fetchpriority={active ? 'high' : 'auto'}
         onerror={e => {
@@ -231,8 +234,17 @@
         }}/>
     {/if}
     {#each preview ? [preview] : [] as full (full)}
-      <PreviewLoop {full} video={mobile ? undefined : clipUrl(collection, n)}/>
+      {#if draft}
+        <DraftMedia {draft} {n} file={mobile ? shape + '.webp' : 'large.mp4'}/>
+      {:else}
+        <PreviewLoop {full} video={mobile ? undefined : clipUrl(collection, n)}/>
+      {/if}
     {/each}
+  </div>
+{:else if draft}
+  <div class="clip" role="img" aria-label={label}>
+    <DraftMedia {draft} {n} file="still.jpg"/>
+    <DraftMedia {draft} {n} file="large.mp4" expanded/>
   </div>
 {:else if mobile}
   <PhoneClip {collection} {n} {label}/>

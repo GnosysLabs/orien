@@ -18,9 +18,9 @@ function refusal(error: unknown): string {
 const word = (text: string) => /^[a-z0-9-]{1,32}$/.test(text);
 const place = (n: number) => Number.isSafeInteger(n) && n >= 1 && n <= 999;
 
-function route(request: CommunityRequest): [string, string, unknown?] {
+function route(request: CommunityRequest, user: number | null): [string, string, unknown?] {
   switch (request.kind) {
-    case 'collectable_catalog': return ['GET', '/collectables/catalog'];
+    case 'collectable_catalog': return ['GET', request.review && user ? '/collectables/catalog?review=' + user : '/collectables/catalog'];
     case 'collectables':
       if (!word(request.collection)) throw 'invalid';
       return ['GET', '/collectables/' + request.collection];
@@ -45,6 +45,13 @@ export function collectablesClient({ invoke, viewer, current, live = () => true 
 }): CommunityClient {
   const guard = () => { if (!live() || !current()) throw 'account-changed'; };
   return {
+    async draftMedia(asset) {
+      guard();
+      if (!viewer || asset.viewer !== viewer) throw 'account-changed';
+      const bytes = await invoke<ArrayBuffer | number[]>('collection_preview', { asset });
+      guard();
+      return bytes;
+    },
     async picture(name) {
       guard();
       const data = await invoke<string | null>('market_image', { name });
@@ -53,11 +60,11 @@ export function collectablesClient({ invoke, viewer, current, live = () => true 
     },
     async request<R extends CommunityRequest>(user: number | null, request: R): Promise<Results[R['kind']]> {
       guard();
-      if (request.kind !== 'collectable_catalog') {
+      if (request.kind !== 'collectable_catalog' || request.review) {
         if (user === null || !viewer) throw 'signed-out';
         if (user !== viewer) throw 'account-changed';
       }
-      const [method, path, body] = route(request);
+      const [method, path, body] = route(request, user);
       let result: Results[R['kind']];
       try { result = await invoke<Results[R['kind']]>('market_call', { method, path, body: body ?? null }); }
       catch (e) { throw refusal(e); }

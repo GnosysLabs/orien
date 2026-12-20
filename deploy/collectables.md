@@ -13,4 +13,6 @@ Open **Collectables** on the private dashboard, choose **New collection** and se
 
 Review the numbering before saving. A collection contains 1–999 pieces. The first save fixes the count. Keep the tab open while videos process. If interrupted, reopen the draft and select files for unfinished slots. Edit names, choose covers and set the ownership limit. Click a processed thumbnail to preview the video.
 
+Before publishing, sign in to an updated wallet as **Cyph3r** or **SpaceFace** and open **Collectables**. Saved drafts appear at the top with a Draft badge. The gallery refreshes on entry and every minute. Processed pieces can be opened and played, while unfinished pieces are marked pending. Drafts cannot be listed, bought or featured. Market checks the signed-in reviewer on both the catalog and media requests. The wallet keeps draft data out of its persistent public cache.
+
 Confirm publication only after review. The collection becomes immutable on confirmation, including the launch date. A scheduled collection immediately reveals its name, description, count, limit and selected cover stills. Its other media, piece names and trading open at the chosen time. Pieces start with the existing house account, unlisted. The owner sets prices from the wallet. A collection stays visible when there are no current listings, and resales appear in its statistics.

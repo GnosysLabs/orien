@@ -238,7 +238,7 @@ pub enum Request {
         from: String,
         seq: u64,
     },
-    CollectableCatalog {},
+    CollectableCatalog { review: Option<bool> },
     /// The collectables of one collection: owners and prices.
     Collectables {
         collection: String,
@@ -603,7 +603,12 @@ impl Request {
                 )
             }
             Shop {} => return network.get("me/shop"),
-            CollectableCatalog {} => return network.get("collectables/catalog"),
+            CollectableCatalog { review } => {
+                if let (Some(true), Some(account)) = (review, viewer) {
+                    return network.get(&format!("collectables/catalog?review={account}"));
+                }
+                return network.get("collectables/catalog");
+            }
             Collectables { collection } if crew_word(&collection) => return network.get(&format!("collectables/{collection}")),
             GiftFor { id } => return network.get(&format!("me/shop/gift/{id}")),
             Spotlight {} => return network.get("me/spotlight"),
@@ -786,6 +791,24 @@ impl Request {
         };
         decode(response, true)
     }
+}
+
+#[tauri::command]
+pub async fn collection_preview(
+    app: AppHandle,
+    generation: u64,
+    asset: crate::draft_media::DraftMedia,
+) -> Result<tauri::ipc::Response> {
+    tauri::async_runtime::spawn_blocking(move || {
+        check_session(app.clone(), generation)?;
+        let cookie = crate::messages::login(&app)?.ok_or("signed-out")?;
+        let response = asset.read(&cookie)?;
+        check_session(app.clone(), generation)?;
+        if crate::messages::login(&app)?.as_ref() != Some(&cookie) {
+            return Err("account-changed");
+        }
+        Ok(response)
+    }).await.map_err(|_| "unavailable")?
 }
 
 #[tauri::command]
