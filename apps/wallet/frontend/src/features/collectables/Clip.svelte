@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { join } from './playing.ts';
+  import { join, touch } from './playing.ts';
   import { localClip } from './clipCache.ts';
 
   // One collectable: its clip, looping like a GIF. A card fetches its video only when
@@ -37,7 +37,7 @@
   let src = $state<string>();
   let bigSrc = $state<string>();
   $effect(() => {
-    if (!(near || always)) { src = undefined; return; }
+    if (!(near || always) || !live) { src = undefined; ready = false; return; }
     const wanted = clip;
     void localClip(wanted).then(url => { if (wanted === clip) src = url; });
   });
@@ -50,6 +50,11 @@
   // Each piece's still (the same name as its clip, a small JPEG next to the folders), shown
   // at once so a card is never an empty box while its video comes.
   const still = $derived(clip.replace(/\/(small|large)\/(\d+)\.mp4$/, '/$2.jpg'));
+
+  // On a phone a card in a grid is only its still until it is one of the two that play:
+  // every <video> holds memory and a layer even when paused, and a grid full of them is
+  // what blacks out an iPhone while scrolling. Off its turn the element goes entirely.
+  const live = $derived(always || !touch || turn);
 
   function play() { if (!hold) void video?.play().catch(() => {}); }
 
@@ -75,8 +80,10 @@
 
 <div class="clip" bind:this={box} role="img" aria-label={label}>
   {#if still !== clip}<img class="still" src={still} alt="" decoding="async" draggable="false"/>{/if}
-  <video bind:this={video} class:dim={full && !bigReady} {src} class:ready muted loop playsinline preload="auto" disablepictureinpicture
-    onloadeddata={() => { ready = true; }}></video>
+  {#if live}
+    <video bind:this={video} class:dim={full && !bigReady} {src} class:ready muted loop playsinline preload="auto" disablepictureinpicture
+      onloadeddata={() => { ready = true; }}></video>
+  {/if}
   {#if full && !bigReady}
     <div class="loading" aria-hidden="true"><span class="ring"></span><span class="ring two"></span><span class="core"></span></div>
   {/if}
