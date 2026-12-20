@@ -1935,5 +1935,8 @@
   "The payment settled and {0} is now yours.": "결제가 완료되어 {0}은(는) 이제 내 것입니다.",
   "Held for you for 15 minutes. This payment can’t be reversed.": "15분 동안 보류되었습니다. 이 결제는 되돌릴 수 없습니다.",
   "Paying and waiting for the network. Don’t pay again.": "결제 중이며 네트워크를 기다리는 중입니다. 다시 결제하지 마세요.",
-  "Collector": "수집가"
+  "Collector": "수집가",
+  "pieces": "점",
+  "for sale": "판매 중",
+  "from": "최저"
 }

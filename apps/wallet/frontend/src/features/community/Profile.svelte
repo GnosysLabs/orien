@@ -90,7 +90,7 @@
         {#if p.created}<small>Joined {new Date(p.created * 1000).toLocaleDateString(undefined,{month:'long', year:'numeric'})}</small>{/if}
       </div>
     {/if}
-    {#if piece}
+    {#if piece && !mini}
       <div class="featured">
         <button class="open" aria-label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)} onclick={() => look = 0}>
           <Clip clip={thumbUrl(piece.collection.id, piece.n)} label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)}/>

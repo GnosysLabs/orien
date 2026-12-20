@@ -341,12 +341,17 @@ impl Store {
     pub fn look(&self, account: i64) -> Result<Value> {
         let mut look = self.worn(account, false)?;
         // Owning a collectable shows as a gem after the name: "gem" rides with what they wear.
+        // It names their featured piece ("collection/n") for the gem's hover, else "1".
         if self.collects(account)? {
+            let gem = match self.featured_collectable(account, crate::store::now())? {
+                Some((collection, n)) => format!("{collection}/{n}"),
+                None => "1".into(),
+            };
             match &mut look {
                 Value::Object(worn) => {
-                    worn.insert("gem".into(), Value::String("1".into()));
+                    worn.insert("gem".into(), Value::String(gem));
                 }
-                other => *other = serde_json::json!({ "gem": "1" }),
+                other => *other = serde_json::json!({ "gem": gem }),
             }
         }
         Ok(look)

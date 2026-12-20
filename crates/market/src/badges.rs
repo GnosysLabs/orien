@@ -244,6 +244,8 @@ mod tests {
         assert!(store.recorded_badges().unwrap().contains(&(maya, "collector")));
         assert_eq!(store.look(maya).unwrap()["gem"], "1", "the gem goes after their name");
         assert!(store.look(house).unwrap().is_null(), "the house wears no gem");
+        store.feature_collectable(maya, Some(("1", 2)), crate::store::now()).unwrap();
+        assert_eq!(store.look(maya).unwrap()["gem"], "1/2", "the gem names the piece they feature");
     }
 
     #[test]

@@ -1935,5 +1935,8 @@
   "The payment settled and {0} is now yours.": "付款已完成，{0} 現在是你的了。",
   "Held for you for 15 minutes. This payment can’t be reversed.": "已為你保留 15 分鐘。此付款無法撤銷。",
   "Paying and waiting for the network. Don’t pay again.": "正在付款，等待網路確認。請勿重複付款。",
-  "Collector": "收藏家"
+  "Collector": "收藏家",
+  "pieces": "件",
+  "for sale": "出售中",
+  "from": "最低"
 }

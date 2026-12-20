@@ -1935,5 +1935,8 @@
   "The payment settled and {0} is now yours.": "भुगतान पूरा हुआ और {0} अब आपका है।",
   "Held for you for 15 minutes. This payment can’t be reversed.": "आपके लिए 15 मिनट रोका गया है। इस भुगतान को वापस नहीं किया जा सकता।",
   "Paying and waiting for the network. Don’t pay again.": "भुगतान हो रहा है, नेटवर्क का इंतज़ार है। दोबारा भुगतान न करें।",
-  "Collector": "संग्राहक"
+  "Collector": "संग्राहक",
+  "pieces": "टुकड़े",
+  "for sale": "बिक्री के लिए",
+  "from": "से शुरू"
 }
