@@ -18,6 +18,8 @@
   import CopyButton from '../../components/CopyButton.svelte';
   import { feed } from './feed.svelte.ts';
   import People from './People.svelte';
+  import Clip from '../collectables/Clip.svelte';
+  import { collections, pieceName, thumbUrl } from '../collectables/collections.ts';
 
   let { profile, social, details = false, mini = false }: { profile: Profile; social?: Social; details?: boolean; mini?: boolean } = $props();
   const manageWallets = useWalletSettings();
@@ -37,6 +39,12 @@
   // … opens a small menu floating by the button, like + in chats; picking a row
   // goes straight to that step instead of a dialog that only lists the rows.
   let menu = $state(false);
+  // A collectable they show off, when it is one this app knows.
+  const piece = $derived.by(() => {
+    const shown = profile.featured;
+    const collection = shown && collections.find(c => c.id === shown.collection);
+    return shown && collection ? { collection, n: shown.n } : undefined;
+  });
   let trigger = $state<HTMLButtonElement>();
   function moderate(action: 'report' | 'block') {
     menu = false;
@@ -72,6 +80,12 @@
       <div class="who">
         <h2><span use:named={p.look}>{p.name}</span>{#if emblemOf(p.look)}<Emblem item={emblemOf(p.look)!} size={21}/>{/if}</h2>
         {#if p.created}<small>Joined {new Date(p.created * 1000).toLocaleDateString(undefined,{month:'long', year:'numeric'})}</small>{/if}
+      </div>
+    {/if}
+    {#if piece}
+      <div class="featured">
+        <Clip clip={thumbUrl(piece.collection.id, piece.n)} label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)}/>
+        <small>{pieceName(piece.collection, piece.n)} · {piece.collection.name}</small>
       </div>
     {/if}
     <div class="line wrap" class:actions={!mini} class:minibar={mini}>
@@ -200,6 +214,9 @@
 {/if}
 
 <style>
+  .featured { display: grid; gap: 6px; }
+  .featured :global(.clip) { border-radius: 12px; border: 1px solid var(--stroke); }
+  .featured small { color: var(--dim); font-size: 12px; }
   .metrics, .contacts { margin-top: 10px; }
   .hero { padding: 20px 0 4px; }
   .hero:not(.mini) { border-bottom: 1px solid var(--divider); padding-bottom: 14px; }

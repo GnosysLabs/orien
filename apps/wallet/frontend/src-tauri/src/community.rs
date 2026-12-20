@@ -248,6 +248,11 @@ pub enum Request {
         n: u32,
         orn: Option<u64>,
     },
+    /// Shows one of your collectables on your profile, or none.
+    CollectableFeature {
+        collection: Option<String>,
+        n: Option<u32>,
+    },
     /// A buyer's hold: nobody else can buy it for a few minutes. The Market answers with the
     /// price and the wallet to pay.
     CollectableHold {
@@ -545,6 +550,7 @@ impl Request {
                     | Spotlight {}
                     | Collectables { .. }
                     | CollectablePrice { .. }
+                    | CollectableFeature { .. }
                     | CollectableHold { .. }
                     | CollectableBuy { .. }
                     | Preference {}
@@ -623,6 +629,11 @@ impl Request {
             Seen {} => ("POST", "notices/seen".into(), json!({})),
             CollectablePrice { collection, n, orn } if crew_word(&collection) && (1..=999).contains(&n) => {
                 ("POST", format!("collectables/{collection}/{n}/price"), json!({"orn":orn}))
+            }
+            CollectableFeature { collection, n }
+                if collection.as_deref().is_none_or(crew_word) && n.is_none_or(|n| (1..=999).contains(&n)) =>
+            {
+                ("POST", "collectables/feature".into(), json!({"collection":collection,"n":n}))
             }
             CollectableHold { collection, n } if crew_word(&collection) && (1..=999).contains(&n) => {
                 ("POST", format!("collectables/{collection}/{n}/hold"), json!({}))

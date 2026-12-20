@@ -11,16 +11,28 @@ export type Collection = {
   name: string;
   about: string;
   count: number;
+  /** The name of each piece, in order. */
+  names: string[];
 };
 
 export const collections: Collection[] = [
-  { id: '1', name: 'Collection 1', about: 'Thirty-five short loops of light, wings and wonder.', count: 35 },
+  {
+    id: '1', name: 'Genesis At The End', about: 'Thirty-five visions from the first light to the last.', count: 35,
+    names: [
+      'Contact', 'Sovereign', 'Aurelian', 'Gilded Lament', 'Release', 'Small Worlds', 'Convocation',
+      'Chrysalis', 'Ember Grove', 'Afterglow', 'Velocity', 'Violet Hour', 'Inward', 'Strata', 'Borrowed Time',
+      'Resonance', 'Ruin', 'Threshold', 'Soft Blindness', 'The Vessels', 'Spectrum',
+      'Eclipse', 'Nocturne', 'Exhale', 'Follow', 'Haze', 'Kindling', 'Procession',
+      'Custodian', 'Primordial', 'Vesper', 'Chorus of Ash', 'Union', 'Lift', 'Return',
+    ],
+  },
 ];
 
 export const numbered = (n: number) => String(n).padStart(2, '0');
 export const clipUrl = (collection: string, n: number) => `${mediaBase}${collection}/large/${numbered(n)}.mp4`;
 /** The small 600-wide loop used in the grid, so the page fills fast. */
 export const thumbUrl = (collection: string, n: number) => `${mediaBase}${collection}/small/${numbered(n)}.mp4`;
+export const pieceName = (collection: Collection, n: number) => collection.names[n - 1] ?? '';
 export const itemsOf = (collection: Collection) => Array.from({ length: collection.count }, (_, i) => i + 1);
 
 /** ORN's smallest units as a plain amount: 5000000000 is "5", 1500000000 is "1.5". */

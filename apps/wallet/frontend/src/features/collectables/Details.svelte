@@ -8,8 +8,8 @@
 
   // Who owns one collectable and what it costs. The owner prices it; anyone else can buy
   // it: a payment of ORN from their wallet straight to the owner, then the Market moves it.
-  let { collection, n, row, client, viewer, tip, reload }: {
-    collection: string; n: number; row?: CollectableRow; client?: CommunityClient; viewer?: number | null;
+  let { collection, name, title, n, row, client, viewer, tip, reload, }: {
+    collection: string; name: string; title: string; n: number; row?: CollectableRow; client?: CommunityClient; viewer?: number | null;
     tip?: Tip; reload: () => Promise<void>;
   } = $props();
 
@@ -37,6 +37,12 @@
     const done = await run(() => client.request(viewer, { kind: 'collectable_price', collection, n, orn: units }),
       'Couldn’t save that price. Check that you have a verified wallet, and try again.');
     if (done) { price = ''; await reload(); }
+  }
+  async function feature(on: boolean) {
+    if (!client || !viewer) return;
+    const done = await run(() => client.request(viewer, { kind: 'collectable_feature', collection: on ? collection : null, n: on ? n : null }),
+      'Couldn’t change your profile. Try again.');
+    if (done) await reload();
   }
   function putOnSale() {
     const units = fromOrn(price);
@@ -84,38 +90,59 @@
 </script>
 
 <div class="details">
-  {#if row}
-    <div class="line">
-      <span class="owner">{row.mine ? 'You own this' : row.owner ? 'Owned by ' + row.owner : ''}</span>
-      <span class="price">{row.price ? toOrn(row.price) + ' ORN' : 'Not for sale'}</span>
+  <div class="head">
+    <div class="title">
+      <span class="kicker">{name} · #{String(n).padStart(2, '0')}</span>
+      <strong>{title}</strong>
     </div>
-    {#if signedIn}
-      {#if row.mine}
-        <div class="sell">
-          <input inputmode="decimal" placeholder="Price in ORN" bind:value={price} disabled={busy} onkeydown={e => { if (e.key === 'Enter') putOnSale(); }}/>
-          <button class="action primary" disabled={busy || !price.trim()} onclick={putOnSale}>{row.price ? 'Change price' : 'Put up for sale'}</button>
-          {#if row.price}<button class="action" disabled={busy} onclick={() => setPrice(null)}>Take off sale</button>{/if}
-        </div>
-      {:else if row.price}
-        <div class="sell">
-          <button class="action primary" disabled={busy || row.held || !wallet} onclick={startBuying}>
+    {#if row}
+      <div class="cost">
+        {#if row.price}
+          <span class="kicker">Price</span>
+          <strong class="amount">{toOrn(row.price)} <small>ORN</small></strong>
+        {:else}
+          <span class="kicker">Status</span>
+          <strong class="off">Not for sale</strong>
+        {/if}
+      </div>
+    {/if}
+  </div>
+  {#if row}
+    <div class="row">
+      <div class="owner">
+        <span class="dot" class:mine={row.mine}></span>
+        {#if row.mine}<span>You own this</span>{:else if row.owner}<span>Owned by <b>{row.owner}</b></span>{/if}
+      </div>
+      {#if signedIn}
+        {#if row.mine}
+          <div class="sell">
+            <label class="field">
+              <input inputmode="decimal" placeholder="Price in ORN" bind:value={price} disabled={busy} onkeydown={e => { if (e.key === 'Enter') putOnSale(); }}/>
+            </label>
+            <button class="action primary" disabled={busy || !price.trim()} onclick={putOnSale}>{row.price ? 'Change price' : 'Put up for sale'}</button>
+            {#if row.price}<button class="action" disabled={busy} onclick={() => setPrice(null)}>Take off sale</button>{/if}
+          </div>
+        {:else if row.price}
+          <button class="action primary buy" disabled={busy || row.held || !wallet} onclick={startBuying}>
             {row.held ? 'Someone is buying this' : 'Buy for ' + toOrn(row.price) + ' ORN'}
           </button>
-        </div>
+        {/if}
       {/if}
-    {:else}
-      <p class="fine">Sign in to buy or sell.</p>
+    </div>
+    {#if signedIn && row.mine}
+      <button class="action wide" disabled={busy} onclick={() => feature(!row.featured)}>{row.featured ? 'Remove from my profile' : 'Feature on my profile'}</button>
     {/if}
+    {#if !signedIn}<p class="fine">Sign in to buy or sell.</p>{/if}
     {#if message}<p class="alert" role="alert">{message}</p>{/if}
   {/if}
 </div>
 
 {#if buying && order && wallet}
-  <Modal title={stage === 'done' ? 'It’s yours' : 'Buy collectable #' + String(n).padStart(2, '0')}
+  <Modal title={stage === 'done' ? 'It’s yours' : 'Buy ' + title}
     subtitle={stage === 'review' ? 'Check the details, then confirm.' : undefined} {close} busy={stage === 'sending'}
     submit={stage === 'review' ? pay : undefined}>
     {#if stage === 'done'}
-      <p class="alert">The payment settled and collectable #{String(n).padStart(2, '0')} is now yours.</p>
+      <p class="alert">The payment settled and {title} is now yours.</p>
     {:else if stage === 'unknown'}
       <p class="alert" role="alert">{problem}</p>
     {:else}
@@ -141,12 +168,25 @@
 {/if}
 
 <style>
-  .details { display: grid; gap: 10px; padding: 12px 14px 14px; border-top: 1px solid var(--divider); }
-  .line { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
-  .owner { color: var(--dim); }
-  .price { font-weight: 620; font-variant-numeric: tabular-nums; }
-  .sell { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .sell input { flex: 1 1 120px; min-width: 0; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--stroke); background: var(--surface); color: var(--ink); font: inherit; }
+  .details { display: grid; gap: 14px; padding: 18px 22px 22px; }
+  .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+  .title, .cost { display: grid; gap: 2px; }
+  .cost { text-align: right; }
+  .kicker { color: var(--dim); font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+  .title strong { font-size: 30px; font-weight: 620; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .amount { font-size: 30px; font-weight: 620; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .amount small { font-size: 14px; font-weight: 600; color: var(--dim); letter-spacing: 0; }
+  .off { font-size: 17px; font-weight: 540; color: var(--dim); line-height: 1.6; }
+  .owner { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13.5px; }
+  .owner b { color: var(--ink); font-weight: 580; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); opacity: .5; }
+  .dot.mine { background: var(--accent); opacity: 1; box-shadow: 0 0 10px var(--accent); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .sell { display: flex; gap: 10px; align-items: center; }
+  .field { height: 44px; box-sizing: border-box; width: 190px; min-width: 0; display: flex; align-items: center; border-radius: 12px; border: 1px solid var(--stroke); background: var(--bg, var(--surface)); padding: 0 14px; transition: border-color .15s ease; }
+  .field:focus-within { border-color: var(--accent); }
+  .field input { flex: 1; min-width: 0; padding: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .sell .action, .buy { height: 44px; box-sizing: border-box; padding: 0 20px; border-radius: 12px; }
   .alert, .status { padding: 11px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--stroke); line-height: 1.5; color: var(--ink); margin: 0; }
   .fine { color: var(--dim); font-size: 12.5px; line-height: 1.55; margin: 0; }
   dl { display: grid; margin: 0; border-radius: 14px; background: var(--surface); border: 1px solid var(--divider); padding: 4px 16px; }

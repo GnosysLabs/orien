@@ -25,6 +25,8 @@ export type Operator = {
 export type Profile = {
   account: Person & { wallet?: string | null }; wallets: { address: string; name?: string }[]; mining?: Stats | null;
   takes_messages?: boolean; blocked?: boolean;
+  /** A collectable they show on their profile. */
+  featured?: { collection: string; n: number };
 };
 export type Viewer = Person & { verified: boolean; stats?: Stats | null; social: Social };
 export type Board = { you: Viewer | null; board: { miners: Miner[] } | null };
@@ -42,7 +44,7 @@ export type Reaction = {
   super?: number; super_at?: number; super_me?: boolean;
 };
 /** One collectable as the Market shows it; prices are ORN's smallest units. */
-export type CollectableRow = { n: number; owner: string | null; price: number | null; mine: boolean; held: boolean };
+export type CollectableRow = { n: number; owner: string | null; price: number | null; mine: boolean; held: boolean; featured?: boolean };
 export type Tips = { count: number; orn: number | string };
 export type Story = {
   miners?: number | (Partial<Face> & { address?: string })[]; count?: number; epoch?: number;
@@ -212,6 +214,7 @@ export type CommunityRequest =
   | { kind: 'tip'; id: number; from: string; seq: number }
   | { kind: 'collectables'; collection: string }
   | { kind: 'collectable_price'; collection: string; n: number; orn: number | null }
+  | { kind: 'collectable_feature'; collection: string | null; n: number | null }
   | { kind: 'collectable_hold'; collection: string; n: number }
   | { kind: 'collectable_buy'; collection: string; n: number; from: string; seq: number }
   | { kind: 'open'; url: string }
@@ -243,6 +246,7 @@ export type Results = {
   delete: { removed: boolean }; vote: Poll; react: { on: boolean; super?: boolean; balance?: number }; repost: { reposted: boolean };
   share: { id: number }; follow: Social; block: { blocked: boolean }; report: unknown; tip: Tips; open: unknown;
   collectables: { items: CollectableRow[] }; collectable_price: { price: number | null };
+  collectable_feature: { featured: { collection: string; n: number } | null };
   collectable_hold: { price: number; until: number; pay_to: string | null }; collectable_buy: { owner: string | null }; sign_out: unknown;
   crew: CrewPage; crews: CrewList; crew_invite: CrewInvite; crew_start: CrewPage; crew_join: CrewPage;
   crew_edit: CrewPage; crew_leave: CrewPage; crew_member: CrewPage;

@@ -2,7 +2,7 @@
 // grid laggy. The ones most on screen play; the rest wait on their first frame and
 // take a turn as soon as they scroll more into view.
 
-const MAX_PLAYING = 6;
+const MAX_PLAYING = 10;
 
 type Entry = { ratio: number; set: (on: boolean) => void; on: boolean };
 const entries = new Map<symbol, Entry>();

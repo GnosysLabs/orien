@@ -29,6 +29,8 @@ use crate::store::{Store, now, orn};
 pub const HOUSE: &str = "cyph3r";
 /// How long a buyer's hold on an item lasts.
 pub const HOLD_FOR: u64 = 15 * 60;
+/// The most of one collection a single account may hold. The house is exempt: it starts with all of them.
+pub const HOLD_LIMIT: i64 = 3;
 /// The most an item may be priced at: a million ORN.
 pub const MOST: u64 = 1_000_000 * 1_000_000_000;
 
@@ -56,6 +58,9 @@ impl Store {
                 owner INTEGER NOT NULL, price INTEGER,
                 hold_by INTEGER, hold_until INTEGER NOT NULL DEFAULT 0,
                 PRIMARY KEY (collection, n)
+            );
+            CREATE TABLE IF NOT EXISTS collectable_featured (
+                account INTEGER PRIMARY KEY, collection TEXT NOT NULL, n INTEGER NOT NULL
             );
             CREATE TABLE IF NOT EXISTS collectable_sales (
                 sender TEXT NOT NULL, seq INTEGER NOT NULL,
@@ -126,6 +131,7 @@ impl Store {
         anyhow::ensure!(n >= 1 && Some(n) <= count(collection), "there is no such collectable");
         let item = self.collectable(collection, n, at)?;
         anyhow::ensure!(item.owner != buyer, "you already own this");
+        self.check_limit(collection, buyer)?;
         let Some(price) = item.price else { anyhow::bail!("this one isn't for sale") };
         anyhow::ensure!(
             item.held_by.is_none() || item.held_by == Some(buyer),
@@ -135,6 +141,52 @@ impl Store {
         let until = at + HOLD_FOR;
         self.save_collectable(collection, &Item { held_by: Some(buyer), ..item }, until)?;
         Ok((price, until))
+    }
+
+    /// How many of a collection an account holds. Items nobody has touched belong to the house.
+    pub fn collectables_held(&self, collection: &str, account: i64) -> Result<i64> {
+        let touched: i64 = self.db.query_row("SELECT COUNT(*) FROM collectables WHERE collection = ?1 AND owner = ?2", params![collection, account], |r| r.get(0))?;
+        if account != self.house()? {
+            return Ok(touched);
+        }
+        let any: i64 = self.db.query_row("SELECT COUNT(*) FROM collectables WHERE collection = ?1", [collection], |r| r.get(0))?;
+        Ok(touched + count(collection).map_or(0, |c| c as i64) - any)
+    }
+
+    fn check_limit(&self, collection: &str, buyer: i64) -> Result<()> {
+        anyhow::ensure!(
+            buyer == self.house()? || self.collectables_held(collection, buyer)? < HOLD_LIMIT,
+            "you already hold {HOLD_LIMIT} from this collection, the most one account can"
+        );
+        Ok(())
+    }
+
+    /// Shows one of the owner's collectables on their profile, or none. Only one they own.
+    pub fn feature_collectable(&self, account: i64, pick: Option<(&str, u32)>, at: u64) -> Result<()> {
+        match pick {
+            None => {
+                self.db.execute("DELETE FROM collectable_featured WHERE account = ?1", [account])?;
+            }
+            Some((collection, n)) => {
+                anyhow::ensure!(n >= 1 && Some(n) <= count(collection), "there is no such collectable");
+                anyhow::ensure!(self.collectable(collection, n, at)?.owner == account, "you don't own this collectable");
+                self.db.execute(
+                    "INSERT INTO collectable_featured (account, collection, n) VALUES (?1, ?2, ?3)
+                     ON CONFLICT (account) DO UPDATE SET collection = ?2, n = ?3",
+                    params![account, collection, n],
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    /// The collectable on someone's profile, if they still own it; selling it takes it down.
+    pub fn featured_collectable(&self, account: i64, at: u64) -> Result<Option<(String, u32)>> {
+        let row: Option<(String, u32)> = self
+            .db
+            .query_row("SELECT collection, n FROM collectable_featured WHERE account = ?1", [account], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?;
+        Ok(row.filter(|(c, n)| self.collectable(c, *n, at).is_ok_and(|item| item.owner == account)))
     }
 
     pub fn collectable_sale_known(&self, sender: &str, seq: u64) -> Result<bool> {
@@ -156,6 +208,7 @@ impl Store {
             "someone else got there first, and your payment still needs to be sorted out"
         );
         anyhow::ensure!(paid >= price, "that payment is less than the price");
+        self.check_limit(collection, buyer)?;
         let seller = item.owner;
         let tx = self.db.unchecked_transaction()?;
         let new = self.db.execute(
@@ -172,6 +225,7 @@ impl Store {
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/api/market/collectables/{collection}", get(list))
+        .route("/api/market/collectables/feature", post(feature))
         .route("/api/market/collectables/{collection}/{n}/price", post(price))
         .route("/api/market/collectables/{collection}/{n}/hold", post(hold))
         .route("/api/market/collectables/{collection}/{n}/buy", post(buy))
@@ -185,6 +239,7 @@ async fn list(State(app): State<Arc<App>>, headers: HeaderMap, Path(collection):
     let me = app.signed_in(&headers).ok();
     let store = app.store();
     let items = store.collectables_of(&collection, now()).map_err(|_| Failure::NotFound)?;
+    let shown = me.and_then(|me| store.featured_collectable(me, now()).ok().flatten());
     let mut out = Vec::new();
     for item in items {
         let owner = store.account(item.owner)?;
@@ -193,10 +248,28 @@ async fn list(State(app): State<Arc<App>>, headers: HeaderMap, Path(collection):
             "owner": owner.map(|a| a.name),
             "price": item.price,
             "mine": me == Some(item.owner),
+            "featured": shown.as_ref().is_some_and(|(c, n)| *c == collection && *n == item.n),
             "held": item.held_by.is_some() && item.held_by != me,
         }));
     }
     Ok(Json(json!({ "items": out })).into_response())
+}
+
+#[derive(Deserialize)]
+struct Feature {
+    /// Both, to show one on your profile; neither takes it down.
+    collection: Option<String>,
+    n: Option<u32>,
+}
+
+async fn feature(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): Json<Feature>) -> Result<Response, Failure> {
+    let me = app.signed_in(&headers)?;
+    let pick = match (&given.collection, given.n) {
+        (Some(c), Some(n)) => Some((c.as_str(), n)),
+        _ => None,
+    };
+    app.store().feature_collectable(me, pick, now()).map_err(refuse)?;
+    Ok(Json(json!({ "featured": pick.map(|(c, n)| json!({ "collection": c, "n": n })) })).into_response())
 }
 
 #[derive(Deserialize)]
@@ -336,6 +409,40 @@ mod tests {
         store.set_collectable_price("1", 1, amy, Some(20), 200).unwrap();
         store.hold_collectable("1", 1, bob, 300).unwrap();
         assert!(store.hold_collectable("1", 1, house, 300 + HOLD_FOR + 1).is_ok(), "bob's hold ended");
+    }
+
+    #[test]
+    fn nobody_holds_more_than_three_of_a_collection() {
+        let store = Store::in_memory().unwrap();
+        let house = person(&store, HOUSE, true);
+        let amy = person(&store, "amy", true);
+        for n in 1..=4 {
+            store.set_collectable_price("1", n, house, Some(10), 100).unwrap();
+        }
+        for n in 1..=3 {
+            store.hold_collectable("1", n, amy, 100).unwrap();
+            store.complete_collectable_sale("1", n, amy, "s", n as u64, 10, 101).unwrap();
+        }
+        assert_eq!(store.collectables_held("1", amy).unwrap(), 3);
+        assert_eq!(store.collectables_held("1", house).unwrap(), 32);
+        assert!(store.hold_collectable("1", 4, amy, 102).is_err(), "a fourth is refused");
+    }
+
+    #[test]
+    fn only_an_owner_features_and_a_sale_takes_it_down() {
+        let store = Store::in_memory().unwrap();
+        let house = person(&store, HOUSE, true);
+        let amy = person(&store, "amy", true);
+        assert!(store.feature_collectable(amy, Some(("1", 1)), 100).is_err(), "not hers");
+        store.feature_collectable(house, Some(("1", 1)), 100).unwrap();
+        assert_eq!(store.featured_collectable(house, 100).unwrap(), Some(("1".into(), 1)));
+        store.set_collectable_price("1", 1, house, Some(10), 100).unwrap();
+        store.hold_collectable("1", 1, amy, 100).unwrap();
+        store.complete_collectable_sale("1", 1, amy, "s", 1, 10, 101).unwrap();
+        assert_eq!(store.featured_collectable(house, 102).unwrap(), None, "sold, so it comes down");
+        store.feature_collectable(amy, Some(("1", 1)), 102).unwrap();
+        store.feature_collectable(amy, None, 103).unwrap();
+        assert_eq!(store.featured_collectable(amy, 103).unwrap(), None);
     }
 
     #[test]
