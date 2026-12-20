@@ -19,7 +19,7 @@ test('wallet forms, staking, gift cards, the exchange, the Rays shop, nesting, h
     'exchange/Exchange', 'exchange/Chart', 'exchange/OrderBook', 'exchange/Ticket', 'exchange/Trades', 'exchange/Orders',
     'exchange/Detail', 'exchange/Others',
     'community/Shop', 'community/Rays', 'community/Spotlight', 'looks/Sample',
-    'collectables/Collectables', 'collectables/Clip', 'pets/NestingPage', 'pets/TwinAsk', 'battle/Arena', 'battle/Adventure', 'orienverse/House',
+    'collectables/Collectables', 'collectables/Clip', 'community/Pieces', 'pets/NestingPage', 'pets/TwinAsk', 'battle/Arena', 'battle/Adventure', 'orienverse/House',
   ]) {
     const source = readFileSync(new URL('../src/features/' + name + '.svelte', import.meta.url), 'utf8');
     function visit(node: unknown) {

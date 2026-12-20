@@ -16,6 +16,8 @@
   import People from './People.svelte';
   import Flag from '@lucide/svelte/icons/flag';
   import { onMount } from 'svelte';
+  import Clip from '../collectables/Clip.svelte';
+  import { collections, pieceName, thumbUrl } from '../collectables/collections.ts';
   import Emblem from '../crew/Emblem.svelte';
   import type { CrewBoardRow } from '../../services/community.ts';
 
@@ -27,6 +29,17 @@
   const miners = $derived(f.board?.board?.miners ?? []);
   const rays = $derived(f.rays);
   let top = $state<CrewBoardRow[]>([]);
+  // The collectable you show on your profile sits above your details here too.
+  let shown = $state<{ collection: string; n: number }>();
+  $effect(() => {
+    const me = f.you;
+    if (!me) { shown = undefined; return; }
+    f.client.request(me.id, { kind: 'profile', name: me.name }).then(p => { if (f.you?.id === me.id) shown = p.featured; }).catch(() => {});
+  });
+  const piece = $derived.by(() => {
+    const found = shown && collections.find(c => c.id === shown!.collection);
+    return shown && found ? { collection: found, n: shown.n } : undefined;
+  });
   onMount(() => {
     // The board ranks every crew, those with no hours yet included; `top`
     // from older Markets leaves those out.
@@ -37,6 +50,12 @@
 <section class="group">
   {#if f.you}
     {@const you = f.you}
+    {#if piece}
+      <div class="featured">
+        <Clip clip={thumbUrl(piece.collection.id, piece.n)} label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)}/>
+        <small>{pieceName(piece.collection, piece.n)} · {piece.collection.name}</small>
+      </div>
+    {/if}
     <button class="line name" onclick={() => f.profile(you.name)}>
       <Avatar name={you.name} file={you.picture} look={you.look} load={f.picture} size={38}/>
       <div><strong use:named={you.look}>{you.name}</strong><Sign look={you.look}/><div class="muted">{you.verified ? t('Your profile') : 'No linked wallet yet'}</div></div>
@@ -120,6 +139,9 @@
 {/if}
 
 <style>
+  .featured { display: grid; gap: 12px; margin-bottom: 14px; }
+  .featured :global(.clip) { border-radius: 12px; border: 1px solid var(--stroke); }
+  .featured small { color: var(--dim); font-size: 12px; }
   .total { display: flex; align-items: center; gap: 12px; padding: 4px 0 8px; text-align: left; }
   .total strong { font-size: 40px; font-weight: 620; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
   .total span { color: var(--dim); font-size: 16px; font-weight: 600; align-self: flex-end; padding-bottom: 5px; }

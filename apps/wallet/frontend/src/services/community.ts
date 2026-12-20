@@ -27,6 +27,8 @@ export type Profile = {
   takes_messages?: boolean; blocked?: boolean;
   /** A collectable they show on their profile. */
   featured?: { collection: string; n: number };
+  /** Every collectable they own. */
+  collectables?: { collection: string; n: number }[];
 };
 export type Viewer = Person & { verified: boolean; stats?: Stats | null; social: Social };
 export type Board = { you: Viewer | null; board: { miners: Miner[] } | null };

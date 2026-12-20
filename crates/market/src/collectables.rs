@@ -34,6 +34,9 @@ pub const HOLD_LIMIT: i64 = 3;
 /// The most an item may be priced at: a million ORN.
 pub const MOST: u64 = 1_000_000 * 1_000_000_000;
 
+/// The collections that exist.
+pub const COLLECTIONS: [&str; 1] = ["1"];
+
 /// The collections, and how many items each has.
 pub fn count(collection: &str) -> Option<u32> {
     match collection {
@@ -159,6 +162,19 @@ impl Store {
             "you already hold {HOLD_LIMIT} from this collection, the most one account can"
         );
         Ok(())
+    }
+
+    /// Everything an account owns, in collection order.
+    pub fn owned_collectables(&self, account: i64, at: u64) -> Result<Vec<(String, u32)>> {
+        let mut out = Vec::new();
+        for collection in COLLECTIONS {
+            for item in self.collectables_of(collection, at)? {
+                if item.owner == account {
+                    out.push((collection.to_string(), item.n));
+                }
+            }
+        }
+        Ok(out)
     }
 
     /// Shows one of the owner's collectables on their profile, or none. Only one they own.
@@ -426,6 +442,20 @@ mod tests {
         assert_eq!(store.collectables_held("1", amy).unwrap(), 3);
         assert_eq!(store.collectables_held("1", house).unwrap(), 32);
         assert!(store.hold_collectable("1", 4, amy, 102).is_err(), "a fourth is refused");
+    }
+
+    #[test]
+    fn what_someone_owns_is_listed() {
+        let store = Store::in_memory().unwrap();
+        let house = person(&store, HOUSE, true);
+        let amy = person(&store, "amy", true);
+        assert_eq!(store.owned_collectables(house, 100).unwrap().len(), 35);
+        assert!(store.owned_collectables(amy, 100).unwrap().is_empty());
+        store.set_collectable_price("1", 2, house, Some(10), 100).unwrap();
+        store.hold_collectable("1", 2, amy, 100).unwrap();
+        store.complete_collectable_sale("1", 2, amy, "s", 1, 10, 101).unwrap();
+        assert_eq!(store.owned_collectables(amy, 102).unwrap(), vec![("1".to_string(), 2)]);
+        assert_eq!(store.owned_collectables(house, 102).unwrap().len(), 34);
     }
 
     #[test]

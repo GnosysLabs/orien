@@ -2891,6 +2891,10 @@ async fn profile(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path
     if let Some((collection, n)) = store.featured_collectable(id, crate::store::now())? {
         answer["featured"] = json!({ "collection": collection, "n": n });
     }
+    let owned = store.owned_collectables(id, crate::store::now())?;
+    if !owned.is_empty() {
+        answer["collectables"] = json!(owned.iter().map(|(c, n)| json!({ "collection": c, "n": n })).collect::<Vec<_>>());
+    }
     // Signed in: whether you've blocked this person.
     if let Some(viewer) = viewer {
         answer["blocked"] = json!(store.blocked_by(viewer, id)?);

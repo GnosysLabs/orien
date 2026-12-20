@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pieces from './Pieces.svelte';
   import { flushSync, onMount, untrack, type Snippet } from 'svelte';
   import SearchIcon from '@lucide/svelte/icons/search';
   import { phone } from '../../platform.ts';
@@ -61,6 +62,9 @@
   const narrow = $derived(width < 790);
   const side = $derived(narrow && f.explore);
   const about = $derived(narrow && v.about);
+  // Someone's collectables, shown in place of their posts.
+  let pieces = $state(false);
+  $effect(() => { v.query.about; pieces = false; });
   const filters = $derived(v.query.about ? ['people', 'network'] as const : ['foryou', 'people', 'following', 'network'] as const);
   $effect(() => { if (!narrow) { f.explore = false; v.about = false; } });
 
@@ -181,10 +185,13 @@
             {#if !v.id}
               <div class="tabs chip-row">
                 {#each filters as only}
-                  <button class="ui-chip" aria-pressed={!about && v.query.only === only} onclick={() => f.filter(only)}>
+                  <button class="ui-chip" aria-pressed={!about && !pieces && v.query.only === only} onclick={() => { pieces = false; f.filter(only); }}>
                     {only === 'people' ? t(v.query.about ? 'Posts' : 'Latest') : t(only === 'foryou' ? 'For you' : only === 'following' ? 'Following' : 'Network')}
                   </button>
                 {/each}
+                {#if v.query.about && v.profile?.collectables?.length}
+                  <button class="ui-chip" aria-pressed={pieces} onclick={() => { pieces = true; if (v) v.about = false; }}>{t('Collectables')}</button>
+                {/if}
                 {#if narrow && v.query.about}
                   <button class="ui-chip" aria-pressed={!!about} onclick={() => v.about = true}>{t('About')}</button>
                 {/if}
@@ -192,6 +199,8 @@
             {/if}
             {#if about && v.profile}
               <Profile profile={v.profile} social={v.social} details/>
+            {:else if pieces && v.profile?.collectables}
+              <Pieces owned={v.profile.collectables}/>
             {:else}
               {#if v.query.tag}
                 <div class="notice"><strong>#{v.query.tag}</strong> Posts with this tag
