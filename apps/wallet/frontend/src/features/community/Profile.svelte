@@ -223,7 +223,7 @@
 <style>
   .glyph-action { display: inline-grid; place-items: center; min-width: 40px; padding: 0 12px; }
   .hero .actions .glyph-action, .minibar .glyph-action { min-height: 34px; padding: 0 13px; }
-  .featured { display: grid; gap: 6px; }
+  .featured { display: grid; gap: 12px; margin-bottom: 14px; }
   .featured :global(.clip) { border-radius: 12px; border: 1px solid var(--stroke); }
   .featured small { color: var(--dim); font-size: 12px; }
   .metrics, .contacts { margin-top: 10px; }

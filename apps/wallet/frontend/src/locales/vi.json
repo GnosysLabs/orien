@@ -1910,5 +1910,9 @@
   "This account can't enter the Carnival Arena right now.": "Tài khoản này hiện không thể vào Đấu trường Lễ hội.",
   "Invalid request body.": "Nội dung yêu cầu không hợp lệ.",
   "Collectables": "Vật phẩm sưu tầm",
-  "Each collectable is one of a kind and can be owned by only one person. Open one to see its owner and price. Buy it from them with ORN, with no fee, and sell it again whenever you like. You can hold up to 3 from each collection, and feature one on your profile.": "Mỗi vật phẩm sưu tầm là duy nhất và chỉ một người sở hữu. Mở một món để xem chủ sở hữu và giá. Mua bằng ORN, không mất phí, và bán lại bất cứ lúc nào. Bạn có thể giữ tối đa 3 món từ mỗi bộ sưu tập và ghim một món lên hồ sơ."
+  "Each collectable is one of a kind and can be owned by only one person. Open one to see its owner and price. Buy it from them with ORN, with no fee, and sell it again whenever you like. You can hold up to 3 from each collection, and feature one on your profile.": "Mỗi vật phẩm sưu tầm là duy nhất và chỉ một người sở hữu. Mở một món để xem chủ sở hữu và giá. Mua bằng ORN, không mất phí, và bán lại bất cứ lúc nào. Bạn có thể giữ tối đa 3 món từ mỗi bộ sưu tập và ghim một món lên hồ sơ.",
+  "Featured collectable": "Vật phẩm nổi bật",
+  "You don’t own any collectables yet.": "Bạn chưa sở hữu vật phẩm sưu tầm nào.",
+  "Pick one you own to show above your details on your profile. Everyone sees it move.": "Chọn một món bạn sở hữu để hiển thị phía trên thông tin hồ sơ. Mọi người sẽ thấy nó chuyển động.",
+  "Couldn’t save that. Try again.": "Không lưu được. Hãy thử lại."
 }

@@ -1910,5 +1910,9 @@
   "This account can't enter the Carnival Arena right now.": "यह खाता अभी कार्निवल एरीना में शामिल नहीं हो सकता।",
   "Invalid request body.": "अनुरोध का डेटा अमान्य है।",
   "Collectables": "संग्रहणीय",
-  "Each collectable is one of a kind and can be owned by only one person. Open one to see its owner and price. Buy it from them with ORN, with no fee, and sell it again whenever you like. You can hold up to 3 from each collection, and feature one on your profile.": "हर संग्रहणीय अनोखा है और केवल एक व्यक्ति के पास हो सकता है। मालिक और कीमत देखने के लिए किसी को खोलें। उसे ORN से बिना शुल्क खरीदें और जब चाहें दोबारा बेचें। हर संग्रह से आप अधिकतम 3 रख सकते हैं और एक को अपनी प्रोफ़ाइल पर दिखा सकते हैं।"
+  "Each collectable is one of a kind and can be owned by only one person. Open one to see its owner and price. Buy it from them with ORN, with no fee, and sell it again whenever you like. You can hold up to 3 from each collection, and feature one on your profile.": "हर संग्रहणीय अनोखा है और केवल एक व्यक्ति के पास हो सकता है। मालिक और कीमत देखने के लिए किसी को खोलें। उसे ORN से बिना शुल्क खरीदें और जब चाहें दोबारा बेचें। हर संग्रह से आप अधिकतम 3 रख सकते हैं और एक को अपनी प्रोफ़ाइल पर दिखा सकते हैं।",
+  "Featured collectable": "चुना हुआ संग्रहणीय",
+  "You don’t own any collectables yet.": "आपके पास अभी कोई संग्रहणीय नहीं है।",
+  "Pick one you own to show above your details on your profile. Everyone sees it move.": "अपनी प्रोफ़ाइल पर जानकारी के ऊपर दिखाने के लिए अपना एक चुनें। सभी इसे चलते हुए देखते हैं।",
+  "Couldn’t save that. Try again.": "सहेजा नहीं जा सका। फिर कोशिश करें।"
 }

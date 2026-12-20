@@ -8,6 +8,8 @@
   import { autoGrow } from '../../components/autoGrow.ts';
   import Dropdown from '../../components/Dropdown.svelte';
   import SignIn from './SignIn.svelte';
+  import Featured from './Featured.svelte';
+  import type { CommunityClient } from '../../services/community.ts';
   import { onMount, onDestroy } from 'svelte';
   import Camera from '@lucide/svelte/icons/camera';
   import Avatar from '../messages/Avatar.svelte';
@@ -16,8 +18,8 @@
   import { settingsProblem, type Me, type ProfileFields, type SettingsService } from '../../services/settings.ts';
 
   const { t } = display();
-  let { service, picture, onSaved }: {
-    service: SettingsService; picture?: (name: string) => Promise<string>; onSaved?: () => void;
+  let { service, picture, onSaved, community }: {
+    service: SettingsService; picture?: (name: string) => Promise<string>; onSaved?: () => void; community?: CommunityClient;
   } = $props();
   onDestroy(setupRobots());
   let signedOut = $state(false);
@@ -181,6 +183,7 @@
     <label>{t('About you')}
       <textarea use:autoGrow={form.bio} class="field" rows="4" maxlength="1000" bind:value={form.bio}></textarea>
     </label>
+    {#if community}<Featured client={community} viewer={me.id}/>{/if}
     <h3>{t('Socials')}</h3>
     <p class="dim">{t('Show your accounts on your profile, if you like. Everyone can see them.')}</p>
     <div class="socials">

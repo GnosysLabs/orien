@@ -14,7 +14,7 @@ import type { Display } from '../src/preferences.svelte.ts';
 test('wallet forms, staking, gift cards, the exchange, the Rays shop, nesting, houses and the Arena have no untranslated static copy', () => {
   const literals = new Set(['ORN', 'SOL', 'ORN/SOL', 'ORN / SOL', 'Telegram', 'X', 'Discord', 'https://', '7-orbit-lantern', 'Rays', 'Orien Rays', 'Aa']);
   for (const name of [
-    'settings/LinkDevice', 'settings/ProfileEditor', 'settings/Wallets', 'settings/AddWallet',
+    'settings/LinkDevice', 'settings/ProfileEditor', 'settings/Featured', 'settings/Wallets', 'settings/AddWallet',
     'staking/Staking', 'staking/Card', 'staking/Sheet', 'staking/Own', 'messages/Envelope', 'messages/Wheel', 'messages/Wins',
     'exchange/Exchange', 'exchange/Chart', 'exchange/OrderBook', 'exchange/Ticket', 'exchange/Trades', 'exchange/Orders',
     'exchange/Detail', 'exchange/Others',

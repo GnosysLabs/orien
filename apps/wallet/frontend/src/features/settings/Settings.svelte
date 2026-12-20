@@ -331,7 +331,7 @@
           {:else if !device && loading}<p class="lede">{t('Loading…')}</p>{/if}
         {/if}
         {#if page === 'profile'}
-          {#if service}{#key reload}<ProfileEditor {service} picture={community?.picture} onSaved={onProfileSaved}/>{/key}{/if}
+          {#if service}{#key reload}<ProfileEditor {service} picture={community?.picture} {community} onSaved={onProfileSaved}/>{/key}{/if}
 
         {:else if page === 'wallets'}
           {#if settings.hidden}

@@ -38,12 +38,6 @@
       'Couldn’t save that price. Check that you have a verified wallet, and try again.');
     if (done) { price = ''; await reload(); }
   }
-  async function feature(on: boolean) {
-    if (!client || !viewer) return;
-    const done = await run(() => client.request(viewer, { kind: 'collectable_feature', collection: on ? collection : null, n: on ? n : null }),
-      'Couldn’t change your profile. Try again.');
-    if (done) await reload();
-  }
   function putOnSale() {
     const units = fromOrn(price);
     if (units === undefined) { message = 'Enter a price like 5 or 0.25.'; return; }
@@ -129,9 +123,6 @@
         {/if}
       {/if}
     </div>
-    {#if signedIn && row.mine}
-      <button class="action wide" disabled={busy} onclick={() => feature(!row.featured)}>{row.featured ? 'Remove from my profile' : 'Feature on my profile'}</button>
-    {/if}
     {#if !signedIn}<p class="fine">Sign in to buy or sell.</p>{/if}
     {#if message}<p class="alert" role="alert">{message}</p>{/if}
   {/if}

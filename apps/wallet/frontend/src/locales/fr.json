@@ -1910,5 +1910,9 @@
   "This account can't enter the Carnival Arena right now.": "Ce compte ne peut pas entrer dans l’Arène du Carnaval pour le moment.",
   "Invalid request body.": "Corps de requête invalide.",
   "Collectables": "Objets de collection",
-  "Each collectable is one of a kind and can be owned by only one person. Open one to see its owner and price. Buy it from them with ORN, with no fee, and sell it again whenever you like. You can hold up to 3 from each collection, and feature one on your profile.": "Chaque objet de collection est unique et ne peut appartenir qu'à une seule personne. Ouvrez-en un pour voir son propriétaire et son prix. Achetez-le en ORN, sans frais, et revendez-le quand vous voulez. Vous pouvez en détenir 3 par collection et en mettre un en avant sur votre profil."
+  "Each collectable is one of a kind and can be owned by only one person. Open one to see its owner and price. Buy it from them with ORN, with no fee, and sell it again whenever you like. You can hold up to 3 from each collection, and feature one on your profile.": "Chaque objet de collection est unique et ne peut appartenir qu'à une seule personne. Ouvrez-en un pour voir son propriétaire et son prix. Achetez-le en ORN, sans frais, et revendez-le quand vous voulez. Vous pouvez en détenir 3 par collection et en mettre un en avant sur votre profil.",
+  "Featured collectable": "Objet de collection à la une",
+  "You don’t own any collectables yet.": "Vous n’avez pas encore d’objets de collection.",
+  "Pick one you own to show above your details on your profile. Everyone sees it move.": "Choisissez-en un que vous possédez pour l’afficher au-dessus de vos informations de profil. Tout le monde le voit bouger.",
+  "Couldn’t save that. Try again.": "Impossible d’enregistrer. Réessayez."
 }

@@ -1910,5 +1910,9 @@
   "This account can't enter the Carnival Arena right now.": "Этот аккаунт сейчас не может войти на Карнавальную арену.",
   "Invalid request body.": "Некорректные данные запроса.",
   "Collectables": "Коллекционные предметы",
-  "Each collectable is one of a kind and can be owned by only one person. Open one to see its owner and price. Buy it from them with ORN, with no fee, and sell it again whenever you like. You can hold up to 3 from each collection, and feature one on your profile.": "Каждый коллекционный предмет уникален и может принадлежать только одному человеку. Откройте его, чтобы увидеть владельца и цену. Купите за ORN без комиссии и продайте снова, когда захотите. Из каждой коллекции можно держать до 3 и показать один в профиле."
+  "Each collectable is one of a kind and can be owned by only one person. Open one to see its owner and price. Buy it from them with ORN, with no fee, and sell it again whenever you like. You can hold up to 3 from each collection, and feature one on your profile.": "Каждый коллекционный предмет уникален и может принадлежать только одному человеку. Откройте его, чтобы увидеть владельца и цену. Купите за ORN без комиссии и продайте снова, когда захотите. Из каждой коллекции можно держать до 3 и показать один в профиле.",
+  "Featured collectable": "Избранный предмет",
+  "You don’t own any collectables yet.": "У вас пока нет коллекционных предметов.",
+  "Pick one you own to show above your details on your profile. Everyone sees it move.": "Выберите предмет, которым вы владеете, чтобы показать его над данными профиля. Все увидят, как он движется.",
+  "Couldn’t save that. Try again.": "Не удалось сохранить. Попробуйте ещё раз."
 }

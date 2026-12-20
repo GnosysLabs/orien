@@ -132,7 +132,7 @@
     border-radius: 99px; background: rgba(0, 0, 0, .55); backdrop-filter: blur(6px); font-variant-numeric: tabular-nums; }
   .view { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; padding: 20px; }
   .shade { position: absolute; inset: 0; background: rgba(0, 0, 0, .72); cursor: default; }
-  .sheet { position: relative; width: min(100%, 720px); border-radius: 12px; overflow: hidden; background: var(--surface);
+  .sheet { position: relative; width: min(100%, 720px, max(320px, calc((100vh - 330px) * 16 / 9))); border-radius: 12px; overflow: hidden; background: var(--surface);
     border: 1px solid var(--stroke); box-shadow: 0 24px 80px rgba(0, 0, 0, .5); }
   .stage { position: relative; }
   .glass { position: absolute; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: #fff;

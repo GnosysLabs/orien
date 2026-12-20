@@ -824,8 +824,7 @@
   .match { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 6px 12px; text-align: left; font-size: 13px; color: var(--ink); }
   .match.active { background: var(--selected); color: var(--accent); }
   .gifting { gap: 6px; }
-  .tabs, .ptabs { display: flex; gap: 6px; padding-block: 8px; border-bottom: 1px solid var(--stroke); z-index: 2;
-    overflow-x: auto; scrollbar-width: none; }
+  .tabs, .ptabs { display: flex; flex-wrap: wrap; gap: 6px; padding-block: 8px; border-bottom: 1px solid var(--stroke); z-index: 2; }
   .tabs::-webkit-scrollbar, .ptabs::-webkit-scrollbar { display: none; }
   /* Room after the last tab when the row scrolls sideways on a phone. */
   .tabs::after, .ptabs::after { content: ''; flex: none; width: 1px; }
@@ -977,8 +976,8 @@
   .askrow .matches { top: 100%; left: 0; right: 0; width: auto; border-radius: 0; border-inline: 0; box-shadow: 0 10px 20px #0004; }
   .askrow .match { min-height: 48px; padding-inline: var(--gutter); font-size: 14px; }
   .pshop .notice { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding-block: 12px; font-size: 13px; color: var(--dim); border-bottom: 1px solid var(--divider); }
-  /* One compact row of chips that scrolls sideways, starting and ending on the gutter. */
-  .ptabs { flex: none; gap: 6px; padding-block: 8px; border-bottom: 1px solid var(--stroke); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; background: var(--background); }
+  /* Chips that wrap onto a second line instead of scrolling sideways. */
+  .ptabs { flex: none; gap: 6px; padding-block: 8px; border-bottom: 1px solid var(--stroke); background: var(--background); }
   .ptabs::after { width: calc(var(--gutter) - 6px); }
   .ptabs button.ui-chip { min-height: 34px; min-width: 0; padding: 0 13px; border-radius: 999px; font-size: 13.5px; line-height: 1; white-space: nowrap; }
   .ptabs .split { margin-block: 8px; margin-inline: 4px; }

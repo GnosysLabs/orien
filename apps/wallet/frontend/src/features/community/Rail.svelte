@@ -62,16 +62,13 @@
 {#if rays?.active}
   {@const balance = Math.round(rays.balance * 100) / 100}
   <section class="group">
-    <button class="line name" onclick={() => f.dialog = {kind:'rays'}}>
-      <Ray size={22}/><h2>{format('{0} Rays', balance)}</h2>
+    <button class="total" onclick={() => f.dialog = {kind:'rays'}} aria-label={format('{0} Rays', balance)}>
+      <Ray size={34}/><strong>{balance}</strong><span>{t('Rays')}</span>
     </button>
     {#if rays.reason}<p>{tr(rays.reason)}</p>{/if}
-    <div class="line muted">{t('Today')}<progress class="grow" max={rays.daily_cap} value={rays.today}></progress>{rays.today} / {rays.daily_cap}</div>
     <div class="line muted streak">{t('Streak')} {#each rays.streak as lit}<i class:lit></i>{/each}</div>
     {#if rays.today >= rays.daily_cap}<p>{t('Full sun today. Back tomorrow.')}</p>{/if}
-    <div class="line spend">
-      <button class="action tiny" onclick={() => f.openShop()}><Store size={14}/>{t('Shop')}</button>
-    </div>
+    <button class="action primary shop" onclick={() => f.openShop()}><Store size={18}/>{t('Shop')}</button>
   </section>
 {/if}
 {#if f.people.length}
@@ -123,7 +120,10 @@
 {/if}
 
 <style>
-  progress { height: 6px; accent-color: #db9a3c; }
+  .total { display: flex; align-items: center; gap: 12px; padding: 4px 0 8px; text-align: left; }
+  .total strong { font-size: 40px; font-weight: 620; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .total span { color: var(--dim); font-size: 16px; font-weight: 600; align-self: flex-end; padding-bottom: 5px; }
+  .shop { width: 100%; height: 46px; justify-content: center; gap: 9px; font-size: 15px; margin-top: 14px; border-radius: 12px; }
   .streak { margin-top: 9px; }
   .stats { margin: 0 0 6px; }
   /* One row always, at every column width: compact figures, and the words
@@ -131,8 +131,6 @@
   .stats { flex-wrap: nowrap; container-type: inline-size; }
   .stats .ui-chip { flex: 0 1 auto; min-height: 30px; padding: 5px 10px; gap: 4px; color: var(--dim); white-space: nowrap; }
   @container (max-width: 270px) { .stats .word { display: none; } }
-  .spend { margin-top: 13px; gap: 6px; justify-content: center; }
-  .spend .action { gap: 6px; }
   i { width: 8px; height: 8px; border-radius: 50%; background: var(--selected); }
   i.lit { background: #db9a3c; }
 </style>

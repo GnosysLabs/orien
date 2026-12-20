@@ -1910,5 +1910,9 @@
   "This account can't enter the Carnival Arena right now.": "Akun ini tidak dapat masuk ke Arena Karnaval saat ini.",
   "Invalid request body.": "Isi permintaan tidak valid.",
   "Collectables": "Koleksi",
-  "Each collectable is one of a kind and can be owned by only one person. Open one to see its owner and price. Buy it from them with ORN, with no fee, and sell it again whenever you like. You can hold up to 3 from each collection, and feature one on your profile.": "Setiap koleksi itu unik dan hanya dapat dimiliki satu orang. Buka salah satunya untuk melihat pemilik dan harganya. Beli darinya dengan ORN, tanpa biaya, dan jual lagi kapan saja. Anda dapat memiliki hingga 3 dari setiap koleksi dan menampilkan satu di profil Anda."
+  "Each collectable is one of a kind and can be owned by only one person. Open one to see its owner and price. Buy it from them with ORN, with no fee, and sell it again whenever you like. You can hold up to 3 from each collection, and feature one on your profile.": "Setiap koleksi itu unik dan hanya dapat dimiliki satu orang. Buka salah satunya untuk melihat pemilik dan harganya. Beli darinya dengan ORN, tanpa biaya, dan jual lagi kapan saja. Anda dapat memiliki hingga 3 dari setiap koleksi dan menampilkan satu di profil Anda.",
+  "Featured collectable": "Koleksi unggulan",
+  "You don’t own any collectables yet.": "Anda belum memiliki koleksi apa pun.",
+  "Pick one you own to show above your details on your profile. Everyone sees it move.": "Pilih satu milik Anda untuk ditampilkan di atas info profil Anda. Semua orang melihatnya bergerak.",
+  "Couldn’t save that. Try again.": "Tidak dapat disimpan. Coba lagi."
 }
