@@ -238,6 +238,29 @@ pub enum Request {
         from: String,
         seq: u64,
     },
+    /// The collectables of one collection: owners and prices.
+    Collectables {
+        collection: String,
+    },
+    /// The owner prices one (ORN's smallest units), or takes it off sale with none.
+    CollectablePrice {
+        collection: String,
+        n: u32,
+        orn: Option<u64>,
+    },
+    /// A buyer's hold: nobody else can buy it for a few minutes. The Market answers with the
+    /// price and the wallet to pay.
+    CollectableHold {
+        collection: String,
+        n: u32,
+    },
+    /// Names an already confirmed payment for the item. No signing here.
+    CollectableBuy {
+        collection: String,
+        n: u32,
+        from: String,
+        seq: u64,
+    },
     Open {
         url: String,
     },
@@ -520,6 +543,10 @@ impl Request {
                     | Shop {}
                     | GiftFor { .. }
                     | Spotlight {}
+                    | Collectables { .. }
+                    | CollectablePrice { .. }
+                    | CollectableHold { .. }
+                    | CollectableBuy { .. }
                     | Preference {}
                     | Gifs { .. }
                     | Crew {}
@@ -569,6 +596,7 @@ impl Request {
                 )
             }
             Shop {} => return network.get("me/shop"),
+            Collectables { collection } if crew_word(&collection) => return network.get(&format!("collectables/{collection}")),
             GiftFor { id } => return network.get(&format!("me/shop/gift/{id}")),
             Spotlight {} => return network.get("me/spotlight"),
             Preference {} => return network.get("translation"),
@@ -593,6 +621,20 @@ impl Request {
             CrewInvite { code } if crew_code(&code) => return network.get(&format!("crews/invite/{code}")),
             _ if viewer.is_none() => return Err("signed-out"),
             Seen {} => ("POST", "notices/seen".into(), json!({})),
+            CollectablePrice { collection, n, orn } if crew_word(&collection) && (1..=999).contains(&n) => {
+                ("POST", format!("collectables/{collection}/{n}/price"), json!({"orn":orn}))
+            }
+            CollectableHold { collection, n } if crew_word(&collection) && (1..=999).contains(&n) => {
+                ("POST", format!("collectables/{collection}/{n}/hold"), json!({}))
+            }
+            CollectableBuy { collection, n, from, seq }
+                if crew_word(&collection)
+                    && (1..=999).contains(&n)
+                    && from.len() == 64
+                    && from.bytes().all(|c| c.is_ascii_hexdigit()) =>
+            {
+                ("POST", format!("collectables/{collection}/{n}/buy"), json!({"from":from,"seq":seq}))
+            }
             // Only shop item ids and slots, never art or prices: the server prices everything.
             Buy { item, to } if shop_item(&item) => {
                 ("POST", "me/shop/buy".into(), json!({"item":item,"to":to}))
