@@ -4466,7 +4466,8 @@
   }
   .cm-filter { margin-bottom: 14px; }
   .cm-filter button { flex: 1 0 auto; }
-  #sl-filter button { flex-basis: 0; padding-inline: 10px; }
+  /* Share spare space equally, but give long profile labels their full width. */
+  #sl-filter button { flex-basis: 0; min-width: max-content; white-space: nowrap; padding-inline: clamp(4px, 6vw - 15px, 10px); }
   .cm-box { border: 1px solid var(--line); border-radius: 18px; background: var(--surface); overflow: hidden; }
   .cm-find { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; color: var(--dim); }
   .cm-find input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--ink); font: inherit; font-size: 14px; }

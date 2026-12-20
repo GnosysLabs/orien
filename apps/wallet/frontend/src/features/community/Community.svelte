@@ -183,7 +183,7 @@
           <div class="stream">
             {#if narrow && v.profile}<Profile profile={v.profile} social={v.social}/>{/if}
             {#if !v.id}
-              <div class="tabs chip-row">
+              <div class="tabs chip-row" class:profileTabs={!!v.query.about}>
                 {#each filters as only}
                   <button class="ui-chip" aria-pressed={!about && !pieces && v.query.only === only} onclick={() => { pieces = false; f.filter(only); }}>
                     {only === 'people' ? t(v.query.about ? 'Posts' : 'Latest') : t(only === 'foryou' ? 'For you' : only === 'following' ? 'Following' : 'Network')}
@@ -321,6 +321,7 @@
   .hasBanner h2 { color: white; text-wrap: balance; text-shadow: 0 1px 6px #000a; }
   .join { justify-content: space-between; }
   .tabs { padding-block: 9px; border-bottom: 1px solid var(--stroke); }
+  .profileTabs .ui-chip { white-space: nowrap; padding-inline: clamp(4px, 6vw - 15px, 10px); }
   .mobile { justify-content: center; }
   .toast, .fresh { width: fit-content; z-index: 1; }
   .toast { border: 1px solid var(--stroke); background: var(--rail); box-shadow: 0 4px 15px #0003; border-radius: 7px; padding: 9px 14px; }
