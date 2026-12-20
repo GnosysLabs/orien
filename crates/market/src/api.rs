@@ -669,6 +669,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(crate::nexus::routes())
         .merge(crate::wallet_signin::routes())
         .merge(crate::community::routes())
+        .merge(crate::collectables::routes())
         .merge(crate::social::routes())
         .merge(crate::notices::routes())
         .merge(crate::room::routes())
