@@ -1,16 +1,17 @@
 <script module lang="ts">
   // Only URLs, never image data. Let the browser manage its own cache.
   const seen = new Set<string>();
+  export const previouslyLoaded = (url: string) => seen.has(url);
 </script>
 
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
 
-  // Keyed by the full URL. Leaving the viewport or opening the viewer
+  // Keyed by the full URL. Releasing the tile or opening the viewer
   // destroys both layers and all work associated with this tile.
   const urls: { full: string; opening: string } = $props();
   const { full, opening } = untrack(() => ({ full: urls.full, opening: urls.opening }));
-  const warm = seen.has(full);
+  const warm = previouslyLoaded(full);
   let closed = false;
   let showOpening = $state(!warm);
   let loadFull = $state(warm);

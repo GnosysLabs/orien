@@ -2,6 +2,10 @@
   // A profile and its viewer can live in different Svelte roots on the phone.
   let viewers = $state(0);
 
+  // Only recently visible, loaded loops may stay mounted just outside
+  // the grid. Evict the oldest first, even on very wide displays.
+  const retained = new Set<() => void>();
+
   // Share one frame budget across the gallery and profile roots. Leave a
   // frame for the posters to paint before starting animated image decoders.
   const waiting = new Set<() => void>();
@@ -35,7 +39,7 @@
   import { onMount } from 'svelte';
   import { phone } from '../../platform.ts';
   import Clip from './Clip.svelte';
-  import PreviewLoop from './PreviewLoop.svelte';
+  import PreviewLoop, { previouslyLoaded } from './PreviewLoop.svelte';
   import PhoneClip from './PhoneClip.svelte';
   import { clipUrl, posterUrl, previewUrl, stillUrl, thumbUrl } from './collections.ts';
 
@@ -49,11 +53,16 @@
   let size = $state<DOMRectReadOnly>();
   const shape = $derived(size?.width && size.height ? (size.height > size.width * 0.9 ? 'square' : 'wide') : undefined);
   let poster = $state(false);
-  let visible = $state(false);
+  let active = $state(false);
+  function release() {
+    retained.delete(release);
+    active = false;
+  }
   let foreground = $state(false);
 
   onMount(() => {
     if (expanded) {
+      for (const drop of retained) drop();
       viewers++;
       return () => { viewers--; };
     }
@@ -75,24 +84,46 @@
       // Profiles, featured pieces and hover cards live outside the grid.
       poster = true;
     }
-    const sync = () => { foreground = !document.hidden; };
+    // Retain a row for a quick reversal without starting any new
+    // offscreen downloads. A large scroll releases it immediately.
+    let nearby = false;
+    const proximity = gallery && new IntersectionObserver(entries => {
+      nearby = entries[entries.length - 1]!.isIntersecting;
+      if (!nearby && retained.has(release)) release();
+    }, { root: gallery, rootMargin: '180px 0px' });
+    proximity?.observe(box);
+
+    const sync = () => {
+      foreground = !document.hidden;
+      if (!foreground && retained.has(release)) release();
+    };
     sync();
     document.addEventListener('visibilitychange', sync);
-    // Skip tiles swept past in a swipe. Offscreen cards retain just the still.
+    // Defer first visits during a swipe. Returning tiles can start right away.
     let settle: ReturnType<typeof setTimeout>;
     const observer = new IntersectionObserver(entries => {
       const last = entries[entries.length - 1]!;
       clearTimeout(settle);
       if (last.isIntersecting && last.intersectionRatio > 0) {
+        retained.delete(release);
         poster = true;
-        settle = setTimeout(() => { visible = true; }, 100);
+        if (active || (shape && previouslyLoaded(previewUrl(collection, n, shape === 'square')))) {
+          active = true;
+        } else {
+          settle = setTimeout(() => { active = true; }, 100);
+        }
+      } else if (nearby && foreground && !viewers && preview && previouslyLoaded(preview.full)) {
+        retained.add(release);
+        if (retained.size > (mobile ? 2 : 4)) retained.values().next().value!();
       } else {
-        visible = false;
+        release();
       }
     }, { threshold: 0.001 });
     observer.observe(box);
     return () => {
       ahead?.disconnect();
+      proximity?.disconnect();
+      retained.delete(release);
       observer.disconnect();
       clearTimeout(settle);
       document.removeEventListener('visibilitychange', sync);
@@ -104,8 +135,13 @@
   let preview = $state.raw<{ full: string; opening: string }>();
   $effect(() => {
     preview = undefined;
-    if (expanded || !visible || !foreground || viewers || !shape) return;
+    if (expanded || !active || !foreground || viewers || !shape) return;
     const full = previewUrl(collection, n, shape === 'square');
+    // A resize must not fetch a different shape for a retained tile.
+    if (retained.has(release)) {
+      release();
+      return;
+    }
     const opening = previewUrl(collection, n, shape === 'square', true);
     return queuePreview(() => { preview = { full, opening }; });
   });
@@ -115,7 +151,7 @@
   <div class="clip" bind:this={box} bind:contentRect={size} role="img" aria-label={label}>
     {#if shape && poster}
       <img src={posterUrl(collection, n, shape === 'square')} alt="" loading="eager" decoding="async" draggable="false"
-        fetchpriority={visible ? 'high' : 'auto'}
+        fetchpriority={active ? 'high' : 'auto'}
         onerror={e => {
           const fallback = stillUrl(collection, n);
           if (e.currentTarget.getAttribute("src") !== fallback) e.currentTarget.setAttribute("src", fallback);
