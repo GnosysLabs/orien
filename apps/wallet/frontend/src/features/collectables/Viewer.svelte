@@ -3,12 +3,12 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import X from '@lucide/svelte/icons/x';
   import { display } from '../../preferences.svelte.ts';
-  import Clip from './Clip.svelte';
+  import GalleryMedia from './GalleryMedia.svelte';
   import Details from './Details.svelte';
   import type { CollectableRow, CommunityClient } from '../../services/community.ts';
   import type { Tip } from '../community/tips.ts';
   import type { Pay } from './pay.ts';
-  import { clipUrl, collections, pieceName, thumbUrl } from './collections.ts';
+  import { collections, pieceName } from './collections.ts';
 
   // One collectable, large: the clip, who owns it and what it costs, with arrows through
   // the list it was opened from. Used on the Collectables page and on profiles.
@@ -62,7 +62,7 @@
       <div class="grab" aria-hidden="true" onpointerdown={grab} onpointermove={drag} onpointerup={drop} onpointercancel={drop}><i></i></div>
       <div class="stage">
         {#key at.collection + '/' + n}
-          <Clip always clip={thumbUrl(at.collection, n)} full={clipUrl(at.collection, n)} {label}/>
+          <GalleryMedia expanded collection={at.collection} {n} {label}/>
         {/key}
         <span class="of">{(index ?? 0) + 1} / {list.length}</span>
         {#if list.length > 1}

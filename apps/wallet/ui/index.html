@@ -28375,7 +28375,12 @@
     };
     let queued = false;
     const soon = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; check(); }); } };
-    document.addEventListener("scroll", soon, true);
+    // The gallery covers the shell and has no More button. Avoid measuring
+    // the screens underneath it on every frame of a swipe.
+    document.addEventListener("scroll", (event) => {
+      if (event.target instanceof Element && event.target.classList.contains("cbx-scroll")) return;
+      soon();
+    }, { capture: true, passive: true });
     window.addEventListener("resize", soon);
     new MutationObserver(soon).observe(document.querySelector("main"), { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden", "class"] });
     setInterval(check, 800);

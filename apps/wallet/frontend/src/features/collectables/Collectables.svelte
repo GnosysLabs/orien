@@ -2,12 +2,12 @@
   import type { Snippet } from 'svelte';
   import Gem from '@lucide/svelte/icons/gem';
   import { display } from '../../preferences.svelte.ts';
-  import Clip from './Clip.svelte';
+  import GalleryMedia from './GalleryMedia.svelte';
   import Viewer from './Viewer.svelte';
   import type { CollectableRow, CommunityClient } from '../../services/community.ts';
   import type { Tip } from '../community/tips.ts';
   import type { Pay } from './pay.ts';
-  import { collections, itemsOf, numbered, pieceName, stillUrl, thumbUrl, toOrn } from './collections.ts';
+  import { collections, itemsOf, numbered, pieceName, stillUrl, toOrn } from './collections.ts';
 
   let { menu, banner, exit, client, viewer, tip, pay }: {
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; exit: () => void;
@@ -84,7 +84,7 @@
           {@const row = rows[n]}
           <button class="cbx-card" aria-label={collection.name + ' · ' + pieceName(collection, n)} onclick={() => open = n - 1}>
             <span class="cbx-art">
-              <Clip hold={open !== undefined} clip={thumbUrl(collection.id, n)} label={collection.name + ' · ' + pieceName(collection, n)}/>
+              <GalleryMedia hold={open !== undefined} collection={collection.id} {n} label={collection.name + ' · ' + pieceName(collection, n)}/>
               <span class="cbx-no">#{numbered(n)}</span>
             </span>
             <span class="cbx-meta">
@@ -137,7 +137,9 @@
   .cbx-card { display: grid; gap: 9px; padding: 0; min-width: 0; text-align: left; background: none; border: 0; color: var(--ink); cursor: pointer; }
   .cbx-art { position: relative; display: block; border-radius: 14px; overflow: hidden; border: 1px solid var(--stroke);
     background: #0c0c0c; transition: border-color .15s ease, box-shadow .15s ease; }
-  .cbx-card:hover .cbx-art { border-color: color-mix(in srgb, var(--ink) 35%, transparent); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+  @media (hover: hover) {
+    .cbx-card:hover .cbx-art { border-color: color-mix(in srgb, var(--ink) 35%, transparent); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+  }
   .cbx-card:focus-visible .cbx-art { box-shadow: 0 0 0 2px var(--accent); }
   /* No backdrop blur here or on the hero's pills: a blur is redrawn from what is under it
      on every scroll frame, and dozens of them froze iPhones. Plain dark backgrounds instead. */
