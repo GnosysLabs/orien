@@ -26,9 +26,13 @@ use cmake::Config;
 
 #[allow(clippy::too_many_lines)]
 fn main() {
-    println!("cargo:rerun-if-changed=RandomX/src/randomx.cpp");
+    println!("cargo:rerun-if-changed=src/batch.c");
     println!("cargo:rerun-if-env-changed=RANDOMX_DIR");
-    let mut config = Config::new(env::var("RANDOMX_DIR").unwrap_or_else(|_| "RandomX".to_string()));
+    let source = std::path::PathBuf::from(env::var_os("RANDOMX_DIR").unwrap_or_else(|| "RandomX".into()));
+    println!("cargo:rerun-if-changed={}", source.join("src/randomx.h").display());
+    // The shim only depends on RandomX's public API, including for external source trees.
+    cc::Build::new().file("src/batch.c").include(source.join("src")).compile("orien_batch");
+    let mut config = Config::new(source);
     config.define("DARCH", "native");
     // Android: CMake builds with the NDK's own toolchain file.
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {

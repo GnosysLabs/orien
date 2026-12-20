@@ -85,9 +85,8 @@ The finished binary’s SHA-256 was
 
 Set `ORIEN_PIPELINE=1` to run RandomX's first, next and last calls in batches of eight.
 The option is independent of socket placement. Leave it unset to use the ordinary
-per-nonce call. The code uses the vendored RandomX source, including the native
-batch wrapper. External unpatched RandomX trees supplied via `RANDOMX_DIR` lack this
-wrapper.
+per-nonce call. The native batch wrapper
+uses the public RandomX API and builds separately from the upstream source tree.
 
 ```sh
 ORIEN_NUMA=socket ORIEN_PIPELINE=1 ./target/release/orien mine "$ACCOUNT" --threads 256 --no-auto-update
@@ -110,10 +109,10 @@ The following rates are tries per second for one worker using the same VM and da
 
 | Trial | First mode | Scalar | Pipelined |
 | --- | --- | ---: | ---: |
-| 1 | Scalar | 565.53 | 599.69 |
-| 2 | Pipelined | 399.05 | 584.07 |
-| 3 | Scalar | 571.53 | 551.26 |
-| 4 | Pipelined | 311.79 | 481.74 |
+| 1 | Scalar | 521.18 | 602.09 |
+| 2 | Pipelined | 595.85 | 583.26 |
+| 3 | Scalar | 538.48 | 563.61 |
+| 4 | Pipelined | 529.58 | 574.94 |
 
-The single-worker timings fluctuated substantially. They establish correctness for the
-sampled values but do not establish a sustained multicore speedup.
+The median rose from 534.03 to 579.10 tries per second for one worker. These short
+trials varied and do not establish a sustained multicore speedup.
