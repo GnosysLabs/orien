@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import Share from './Share.svelte';
   import Modal from '../../components/Modal.svelte';
   import Party from '../../components/Party.svelte';
   import type { CollectableRow, CommunityClient } from '../../services/community.ts';
@@ -9,8 +11,8 @@
 
   // Who owns one collectable and what it costs. The owner prices it; anyone else can buy
   // it: a payment of ORN from their wallet straight to the owner, then the Market moves it.
-  let { collection, name, title, n, row, client, viewer, tip, pay: phone, reload, }: {
-    collection: string; name: string; title: string; n: number; row?: CollectableRow; client?: CommunityClient; viewer?: number | null;
+  let { collection, name, title, n, row, buy, client, viewer, tip, pay: phone, reload, }: {
+    collection: string; name: string; title: string; n: number; row?: CollectableRow; buy?: CollectableRow; client?: CommunityClient; viewer?: number | null;
     tip?: Tip; pay?: Pay; reload: () => Promise<void>;
   } = $props();
 
@@ -62,6 +64,17 @@
       if (row.mine && saved) book.clear(saved);
       pending = row.mine ? undefined : saved;
     } catch { blocked = true; }
+  });
+
+  // Only an explicit Buy click on a shared card can start a review. If the
+  // listing changed, leave the fresh details open for another decision.
+  let checked = false;
+  $effect(() => {
+    if (!buy || !row || checked) return;
+    checked = true;
+    if (!row.mine && !row.held && row.price && row.n === buy.n && row.owner === buy.owner && row.price === buy.price) {
+      untrack(() => void startBuying());
+    }
   });
 
   function uncertain() {
@@ -187,6 +200,7 @@
       <div class="cb-owner">
         <span class="cb-dot" class:cb-mine={row.mine}></span>
         {#if row.mine}<span>{t('You own this')}</span>{:else if row.owner}<span>{format('Owned by {0}', row.owner)}</span>{/if}
+        {#if viewer && signedIn}<Share {viewer} {collection} {n} {name} {title}/>{/if}
       </div>
       {#if signedIn}
         {#if row.mine}
@@ -259,7 +273,7 @@
   .cb-amount { font-size: 30px; font-weight: 620; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
   .cb-amount small { font-size: 14px; font-weight: 600; color: var(--dim); letter-spacing: 0; }
   .cb-off { font-size: 17px; font-weight: 540; color: var(--dim); line-height: 1.6; }
-  .cb-owner { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13.5px; }
+  .cb-owner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--dim); font-size: 13.5px; }
   .cb-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); opacity: .5; }
   .cb-dot.cb-mine { background: var(--accent); opacity: 1; box-shadow: 0 0 10px var(--accent); }
   .cb-details :global(button), .cb-details :global(input) { font-family: inherit; }

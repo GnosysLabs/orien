@@ -101,8 +101,8 @@
   import PhoneClip from './PhoneClip.svelte';
   import { clipUrl, posterUrl, previewUrl, stillUrl, thumbUrl, type Review } from './collections.ts';
 
-  let { collection, draft, n, label, autoplay = false, expanded = false }: {
-    collection: string; draft?: Review; n: number; label: string; autoplay?: boolean; expanded?: boolean;
+  let { collection, draft, n, label, autoplay = false, lightweight = false, expanded = false }: {
+    collection: string; draft?: Review; n: number; label: string; autoplay?: boolean; lightweight?: boolean; expanded?: boolean;
   } = $props();
   const mobile = phone || import.meta.env.MODE === 'v1';
   let box = $state<HTMLDivElement>();
@@ -237,7 +237,7 @@
       {#if draft}
         <DraftMedia {draft} {n} file={mobile ? shape + '.webp' : 'large.mp4'}/>
       {:else}
-        <PreviewLoop {full} video={mobile ? undefined : clipUrl(collection, n)}/>
+        <PreviewLoop {full} video={mobile || lightweight ? undefined : clipUrl(collection, n)}/>
       {/if}
     {/each}
   </div>

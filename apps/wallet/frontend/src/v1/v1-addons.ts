@@ -26,6 +26,8 @@ import { clearBanners, warmBanners } from '../features/collectables/catalog.svel
 import { collectablesClient } from './collectables-client.ts';
 import type { Invoke } from './crew-client.ts';
 import V1ProfilePieces from './V1ProfilePieces.svelte';
+export { sharedPiece, captionOf } from '../features/collectables/share.ts';
+import V1SharedPiece from './V1SharedPiece.svelte';
 import V1PieceViewer from './V1PieceViewer.svelte';
 import type { Pay } from '../features/collectables/pay.ts';
 import V1CrewInvite from './V1CrewInvite.svelte';
@@ -197,6 +199,13 @@ export function mountPieces(target: HTMLElement, options: (Omit<ComponentProps<t
     openPieceViewer({ list, index, viewer: rest.viewer, invoke: rest.invoke, current: rest.current, pay });
   pieceSlots.set(target, mount(V1ProfilePieces, { target, props: { ...rest, language: language(), open } }));
 }
+export function mountSharedPiece(target: HTMLElement, options: Omit<ComponentProps<typeof V1SharedPiece>, 'language' | 'open'> & { pay?: Pay }) {
+  const { pay, ...rest } = options;
+  const app = mount(V1SharedPiece, { target, props: { ...rest, language: language(),
+    open: (piece, buy) => openPieceViewer({ list: [piece], index: 0, buy, viewer: rest.viewer, invoke: rest.invoke, current: rest.current, pay }),
+  } });
+  return () => { void unmount(app); };
+}
 export function closePieceViewer() {
   if (!pieceViewer) return;
   const { host, app } = pieceViewer;
@@ -297,7 +306,11 @@ export function openWorld(options: Omit<ComponentProps<typeof V1World>, 'languag
 }
 export function back() {
   if (wc?.back()) return true;
-  if (pieceViewer) { pieceViewer.app.back(); return true; }
+  if (pieceViewer) {
+    const veils = pieceViewer.host.querySelectorAll<HTMLButtonElement>('.layer .veil');
+    if (veils.length) veils[veils.length - 1]?.click(); else pieceViewer.app.back();
+    return true;
+  }
   if (stickers) { closeStickers(); return true; }
   if (village) {
     const veil = village.host.querySelector<HTMLButtonElement>('.layer .veil');

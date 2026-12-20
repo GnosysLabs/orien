@@ -1,0 +1,75 @@
+import { getContext, setContext } from 'svelte';
+import type { CollectableRow, CommunityClient } from '../../services/community.ts';
+import { clipUrl } from './collections.ts';
+
+export type Piece = { collection: string; n: number };
+export type SharedPiece = Piece & { url: string; caption: string };
+export type Sharing = {
+  viewer?: number | null;
+  client?: CommunityClient;
+  open?: (piece: Piece, buy?: CollectableRow) => void;
+  send?: (destination: 'community' | 'room', body: string, clientId: string) => Promise<unknown>;
+};
+const key = Symbol('collectable sharing');
+export const setSharing = (scope: Sharing) => setContext(key, scope);
+export const sharing = () => getContext<Sharing | undefined>(key);
+
+// Older clients see a playable public link. Only an exact official URL on the
+// last line identifies a piece. Never take a seller, price or address from text.
+export function sharedPiece(body?: string | null): SharedPiece | undefined {
+  const match = /(?:^|\n)(https:\/\/orien\.network\/(?:media\/collectables\/1\/large\/(\d{2,3})\.mp4|api\/market\/collectables\/media\/(c[0-9a-f]{16})\/(\d{1,3})\/large\.mp4))$/.exec(body ?? '');
+  if (!body || !match) return;
+  const collection = match[3] ?? '1';
+  const n = Number(match[2] ?? match[4]);
+  if (match[1] !== clipUrl(collection, n)) return;
+  return { collection, n, url: match[1], caption: body.slice(0, match.index).trimEnd() };
+}
+
+export function captionOf(piece: SharedPiece | undefined, text: string) {
+  if (!piece) return text;
+  if (!piece.caption) return '';
+  return text.endsWith(piece.url) ? text.slice(0, -piece.url.length).trimEnd() : text;
+}
+
+// Visible cards for the same account and collection share a single poll.
+// Discard a late poll if a checkout or listing change supplied fresher data.
+type Reader = { client: CommunityClient; update: (items: CollectableRow[]) => void };
+type Watch = { readers: Set<Reader>; items?: CollectableRow[]; version: number; stop?: () => void };
+const watches = new Map<string, Watch>();
+export function updateListings(viewer: number, collection: string, items: CollectableRow[]) {
+  const watch = watches.get(viewer + '/' + collection);
+  if (!watch) return;
+  watch.version++;
+  watch.items = items;
+  for (const reader of watch.readers) reader.update(items);
+}
+export function watchListings(viewer: number, collection: string, reader: Reader) {
+  const id = viewer + '/' + collection;
+  let watch = watches.get(id);
+  if (!watch) {
+    const group: Watch = { readers: new Set(), version: 0 };
+    watches.set(id, group);
+    watch = group;
+    const refresh = async () => {
+      const first = group.readers.values().next().value;
+      if (!first) return;
+      const version = group.version;
+      try {
+        const { items } = await first.client.request(viewer, { kind: 'collectables', collection });
+        if (watches.get(id) === group && version === group.version) updateListings(viewer, collection, items);
+      } catch { /* Retry on the next poll. The viewer always rechecks before review. */ }
+      if (watches.get(id) === group) timer = setTimeout(refresh, 30_000);
+    };
+    let timer = setTimeout(refresh, 0);
+    group.stop = () => clearTimeout(timer);
+  }
+  watch.readers.add(reader);
+  if (watch.items) reader.update(watch.items);
+  return () => {
+    watch.readers.delete(reader);
+    if (!watch.readers.size) {
+      watch.stop?.();
+      watches.delete(id);
+    }
+  };
+}

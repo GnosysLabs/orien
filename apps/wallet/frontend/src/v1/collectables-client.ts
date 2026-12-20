@@ -73,3 +73,15 @@ export function collectablesClient({ invoke, viewer, current, live = () => true 
     },
   };
 }
+
+/** The same two publishing routes as the phone's Community and Orien Group Chat composers. */
+export function sendPiece(invoke: Invoke, current: () => boolean) {
+  return async (destination: 'community' | 'room', body: string, clientId: string) => {
+    if (!current()) throw 'account-changed';
+    const room = destination === 'room';
+    try {
+      await invoke('market_call', { method: 'POST', path: room ? '/room/messages' : '/community/posts',
+        body: room ? { body, client_id: clientId } : { body } });
+    } catch (e) { throw refusal(e); }
+  };
+}

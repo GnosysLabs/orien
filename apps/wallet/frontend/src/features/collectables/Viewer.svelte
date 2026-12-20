@@ -4,6 +4,7 @@
   import X from '@lucide/svelte/icons/x';
   import { display } from '../../preferences.svelte.ts';
   import GalleryMedia from './GalleryMedia.svelte';
+  import { updateListings } from './share.ts';
   import Details from './Details.svelte';
   import type { CollectableRow, CommunityClient } from '../../services/community.ts';
   import type { Tip } from '../community/tips.ts';
@@ -13,8 +14,8 @@
 
   // One collectable, large: the clip, who owns it and what it costs, with arrows through
   // the list it was opened from. Used on the Collectables page and on profiles.
-  let { list, draft, index = $bindable(), client, viewer, tip, pay, changed }: {
-    draft?: Review; list: { collection: string; n: number }[]; index: number | undefined;
+  let { list, draft, buy, index = $bindable(), client, viewer, tip, pay, changed }: {
+    draft?: Review; buy?: CollectableRow; list: { collection: string; n: number }[]; index: number | undefined;
     client?: CommunityClient; viewer?: number | null; tip?: Tip; pay?: Pay; changed?: () => void;
   } = $props();
   const { t } = display();
@@ -30,6 +31,7 @@
     try {
       const answer = await client.request(viewer, { kind: 'collectables', collection: current.collection });
       if (account !== viewer || current.collection !== at?.collection) return;
+      updateListings(viewer, current.collection, answer.items);
       for (const item of answer.items) rows[current.collection + '/' + item.n] = item;
     } catch { /* owner and price come back on the next try */ }
     changed?.();
@@ -49,8 +51,10 @@
     index = (index + by + list.length) % list.length;
   }
   function keys(event: KeyboardEvent) {
-    if (index === undefined) return;
+    if (index === undefined || event.defaultPrevented) return;
+    if (event.target instanceof Element && event.target.closest('.layer')) return;
     if (event.key === 'Escape') close();
+    else if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
     else if (event.key === 'ArrowLeft') step(-1);
     else if (event.key === 'ArrowRight') step(1);
   }
@@ -80,7 +84,7 @@
         <div class="draft-caption"><strong>{pieceName(draft, n)}</strong><span>{draft.name} · {t('Draft')}</span></div>
       {:else}
       {#key viewer + '/' + at.collection + '/' + n}
-        <Details collection={at.collection} name={collection.name} title={pieceName(collection, n)} {n}
+        <Details {buy} collection={at.collection} name={collection.name} title={pieceName(collection, n)} {n}
           row={rows[at.collection + '/' + n]} {client} {viewer} {tip} {pay} {reload}/>
       {/key}
       {/if}

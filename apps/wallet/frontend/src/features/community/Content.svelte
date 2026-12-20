@@ -2,6 +2,8 @@
   import Check from '@lucide/svelte/icons/check';
   import { display } from '../../preferences.svelte.ts';
   import { banner, linked, video, klipy, type Post } from '../../services/community.ts';
+  import SharedCard from '../collectables/SharedCard.svelte';
+  import { sharedPiece, captionOf } from '../collectables/share.ts';
   import Picture from '../messages/Picture.svelte';
   import Quote from './Quote.svelte';
   import { feed } from './feed.svelte.ts';
@@ -12,6 +14,8 @@
   const id = $derived(video(post.body));
   const photos = $derived(post.pictures?.slice(0, 4) ?? []);
   const poll = $derived(post.poll);
+  const piece = $derived(post.kind === 'post' && !poll && !photos.length && !post.gif ? sharedPiece(post.body) : undefined);
+  const text = $derived(captionOf(piece, f.text(post)));
   const link = $derived(post.link);
   function open(url: string) {
     if (f.client.offline) { f.toast('Links stay offline in the preview.'); return; }
@@ -37,8 +41,8 @@
   }
 </script>
 
-{#if post.body}
-  <p dir="auto">{#each linked(f.text(post), post.mentions) as part}{#if part.url}<button class="link" title={part.url} onclick={() => open(part.url!)}>{part.text}</button>{:else if part.tag}<button class="link" onclick={() => f.tag(part.tag!)}>{part.text}</button>{:else if part.name}<button class="link" onclick={() => f.dialog = {kind:'card', name:part.name!}}>{part.text}</button>{:else}{part.text}{/if}{/each}</p>
+{#if text}
+  <p dir="auto">{#each linked(text, post.mentions) as part}{#if part.url}<button class="link" title={part.url} onclick={() => open(part.url!)}>{part.text}</button>{:else if part.tag}<button class="link" onclick={() => f.tag(part.tag!)}>{part.text}</button>{:else if part.name}<button class="link" onclick={() => f.dialog = {kind:'card', name:part.name!}}>{part.text}</button>{:else}{part.text}{/if}{/each}</p>
   {#if f.translating && f.translations[post.id]}
     <button class="link muted" onclick={() => f.originals[post.id] = !f.originals[post.id]}>
       {t(f.originals[post.id] ? 'Show translation' : 'Show original')}
@@ -49,7 +53,9 @@
   <iframe src={'https://orien.network/embed/youtube/?v=' + id} title="YouTube video" loading="lazy"
     sandbox="allow-scripts allow-same-origin allow-presentation" allow="encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
 {/if}
-{#if photos.length}
+{#if piece}
+  <SharedCard {piece}/>
+{:else if photos.length}
   <div class="photos" class:single={photos.length === 1} style:--ratio={photos.length === 1 ? shape(photos[0]!) : undefined}>
     {#each photos as photo}
       <button aria-label="Open photo" onclick={() => f.dialog = { kind:'photo', file:photo.name }}>

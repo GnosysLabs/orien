@@ -33,6 +33,7 @@
   import Sign from '../looks/Sign.svelte';
   import { lookOf as known } from '../looks/known.svelte.ts';
   import Composer from './Composer.svelte';
+  import { sharedPiece } from '../collectables/share.ts';
   import Content from './Content.svelte';
   import Wins from './Wins.svelte';
   import { emojiCount } from './model.ts';
@@ -701,7 +702,8 @@
         {@const hasByline = room || group}
         {@const person = own ? message.author ?? page.you ?? you : message.author ?? peer}
         {@const invite = message.kind !== 'deleted' && crewCards && !!crewInviteIn(message.body)}
-        {@const media = message.kind !== 'deleted' && (!!message.pictures?.length || !!message.gif || invite || (!!message.post && !message.post.gone))}
+        {@const piece = room && community && (!message.kind || message.kind === 'text') && !message.envelope && !message.post && !message.gif && !message.pictures?.length && !sticker ? sharedPiece(message.body) : undefined}
+        {@const media = message.kind !== 'deleted' && (!!piece || !!message.pictures?.length || !!message.gif || invite || (!!message.post && !message.post.gone))}
         {@const privateMedia = media && !room && !group && !invite && !message.post}
         {@const out = message.id < 0 ? going.get(message.id) : undefined}
         {@const showTools = !out && viewer && (allowed || (room && !own)) && !['deleted', 'paid', 'request'].includes(message.kind ?? '')}
@@ -756,7 +758,7 @@
                       <span dir="auto">{quoteText(quote)}</span>
                     </button>
                   {/snippet}
-                  <Content {message} {members} skin={captionSkin} {picture} {open} youtube={client.youtube} quote={message.reply_to ? replyQuote : undefined}
+                  <Content {piece} {message} {members} skin={captionSkin} {picture} {open} youtube={client.youtube} quote={message.reply_to ? replyQuote : undefined}
                     translation={translated(message.id)} bind:original={originals[message.id]}/>
                   {#if !hasByline}
                     {@render timestamp(message)}

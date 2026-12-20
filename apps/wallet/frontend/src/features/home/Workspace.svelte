@@ -45,6 +45,9 @@
   import Sidebar from './Sidebar.svelte';
   import BalanceCard from './BalanceCard.svelte';
   import Inspector from './Inspector.svelte';
+  import PieceViewer from '../collectables/Viewer.svelte';
+  import { setSharing, type Piece } from '../collectables/share.ts';
+  import type { CollectableRow } from '../../services/community.ts';
   import EmojiZoom from '../../components/EmojiZoom.svelte';
   import Mark from '../../components/Mark.svelte';
   import UnlockAddresses from '../../components/UnlockAddresses.svelte';
@@ -71,6 +74,20 @@
   // Every answer from Orien Network leaves the looks it carries for the places that lack them.
   const network = $derived(controls?.community && watching(controls.community));
   const chat = $derived(controls?.messages && watching(controls.messages));
+  let shared = $state.raw<{ piece: Piece; buy?: CollectableRow; viewer?: number }>();
+  let pieceIndex = $state<number>();
+  setSharing({
+    get viewer() { return viewer; },
+    get client() { return network; },
+    open(piece, buy) { shared = { piece, buy, viewer }; pieceIndex = 0; },
+    async send(destination, body, clientId) {
+      if (!network || !viewer) throw 'signed-out';
+      if (destination === 'community') return network.request(viewer, { kind: 'publish', post: { body } });
+      if (!chat) throw 'unavailable';
+      return chat.send({ viewer, chat: { kind: 'room' }, body, clientId });
+    },
+  });
+  $effect(() => { if (shared?.viewer !== viewer) pieceIndex = undefined; });
   let wc = $state<WalletConnect>();
   const panelId = $props.id();
   let width = $state(window.innerWidth);
@@ -487,7 +504,7 @@
   }
 
   function keyboard(event: KeyboardEvent) {
-    if (sending || portfolio || swapping || showExchanges || document.querySelector("dialog.wc-sheet[open]")) return;
+    if (pieceIndex !== undefined || sending || portfolio || swapping || showExchanges || document.querySelector("dialog.wc-sheet[open]")) return;
     if (event.defaultPrevented || event.isComposing || event.target instanceof HTMLSelectElement) return;
     if (page) {
       if (overlay && event.key === 'Escape') drawer = false;
@@ -732,6 +749,11 @@
   {/if}
   {#if phone && !sending}
     <PhoneTabs connect={wc ? () => wc?.manage() : undefined} current={tab} unread={mailbox.unread} choose={chooseTab}/>
+  {/if}
+  {#if shared && shared.viewer === viewer && pieceIndex !== undefined}
+    {#key shared}
+      <PieceViewer list={[shared.piece]} bind:index={pieceIndex} client={network} {viewer} tip={() => tipWallet(controls, snapshot)} buy={shared.buy}/>
+    {/key}
   {/if}
   <EmojiZoom/>
 </div>

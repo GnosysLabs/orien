@@ -2163,6 +2163,7 @@
   .rm-quote svg { flex: none; width: 12px; height: 12px; }
   .rm-quote b { flex: none; color: var(--dim); font-weight: 600; }
   .rm-quote > span:not(.ry-note) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  orien-piece.orien { display: block; width: 100%; max-width: 420px; }
   .rm-main .cm-media { max-width: 420px; margin-top: 6px; border-radius: 14px; }
   .rm-reacts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .rm-reacts .cm-chip { height: 26px; padding: 0 8px; gap: 5px; font-size: 12.5px; }
@@ -13395,6 +13396,7 @@
   function prepareCollectables() {
     if (!handset) return;
     const id = $("lock-veil").hidden ? marketAccount?.id : undefined;
+    for (const slot of document.querySelectorAll("orien-piece")) slot.refresh?.();
     window.OrienV1?.prepareCollectables?.(id, invoke, () => $("lock-veil").hidden && marketAccount?.id === id);
   }
 
@@ -18147,10 +18149,29 @@
     } else cmPaintFeed();
   }
   setInterval(cmSpotTick, 20000);
+  // Feed redraws and chat pagination can replace just one message or an entire
+  // screen. Give each attachment exactly the lifetime of its element.
+  function pieceSlot(piece) {
+    return `<orien-piece class="orien" data-no-i18n data-url="${esc(piece.url)}"></orien-piece>`;
+  }
+  if (handset && window.OrienV1?.mountSharedPiece) customElements.define("orien-piece", class extends HTMLElement {
+    connectedCallback() { this.refresh(); }
+    disconnectedCallback() { this.dispose?.(); this.dispose = null; }
+    refresh() {
+      this.dispose?.(); this.dispose = null;
+      const piece = OrienV1.sharedPiece(this.dataset.url);
+      if (!piece || !$("lock-veil").hidden) return;
+      const viewer = board.me?.id ?? null;
+      const current = () => (board.me?.id ?? null) === viewer && $("lock-veil").hidden;
+      this.dispose = OrienV1.mountSharedPiece(this, { piece, viewer, invoke, current, pay: viewer ? phonePay(current) : undefined });
+    }
+  });
   function cmCard(post, inThread, spot) {
     // Orien Exchange is gone from the app: its trades aren't news here.
     if (post.kind === "swap" || post.hidden) return "";
     const network = post.kind !== "post";
+    const piece = handset && !network && !post.poll && !post.pictures?.length && !post.gif && OrienV1.sharedPiece(post.body);
+    const text = network ? "" : piece ? OrienV1.captionOf(piece, cmBody(post)) : cmBody(post);
     // Your own post, not a reply or someone's repost of it, can go in the spotlight.
     const spotGo = post.mine && !network && !post.parent && !post.reposted_by && !inThread
       ? `<button class="cm-spot-go${cmSpotNow(true).some((p) => p.id === post.id) ? " on" : ""}" data-spot="${post.id}" aria-label="Spotlight" title="Spotlight">${rySun()}<span>Spotlight</span></button>` : "";
@@ -18164,7 +18185,7 @@
     const top = !inThread && !post.parent;
     return `<article class="cm-card${network ? " network" : ""}${spot ? " spot" : ""}" data-post="${post.id}">${art}
       <div class="cm-in">${spot ? cmSpotTag(post) : ""}${post.reposted_by ? cmRepostedBy(post) : ""}<div class="cm-head">${head}</div>
-      ${network ? cmNews(post) : `${post.body ? `<div class="cm-text">${cmLinked(cmBody(post), post.mentions || [])}</div>${cmTrPill(post)}` : ""}${cmYouTube(post.body)}${cmMedia(post)}${post.quote ? cmQuote(post.quote) : ""}`}
+      ${network ? cmNews(post) : `${text ? `<div class="cm-text">${cmLinked(text, post.mentions || [])}</div>${cmTrPill(post)}` : ""}${cmYouTube(post.body)}${piece ? pieceSlot(piece) : cmMedia(post)}${post.quote ? cmQuote(post.quote) : ""}`}
       <div class="cm-foot">${replies}${top ? cmRepostChip(post) : ""}${chips}<button class="cm-chip" data-pick="${post.id}" aria-label="React" title="React">${SMILE_ICON}</button>${!network && !post.mine && post.author && post.author.tip_to ? `<button class="cm-chip" data-tip="${post.id}" title="Tip ${esc(post.author.name || "")} some ORN">${COINS_ICON}<span>Tip</span></button>` : ""}${network ? "" : cmTips(post)}${top ? cmShareChip(post) : ""}</div>
       ${post.mine && !network ? ryPostTag(post.id) : ""}
       ${!post.parent && !inThread && cm.open.has(post.id) ? cmInline(post) : ""}</div></article>`;
@@ -23088,14 +23109,17 @@
     const shoutable = mine && !shouted && !m.envelope && !m.wheel && !m.rays && !m.post_only && !!(room.you && room.you.verified && !room.you.banned);
     // An Orien sticker stands in for its words.
     const sticker = stickerOf(m);
+    const piece = handset && !sticker && !m.deleted && !m.post && !m.envelope && !m.pictures?.length && !m.gif
+      && !m.wheel && !m.wheel_rays && !m.rays && !m.crew && !m.post_only && OrienV1.sharedPiece(m.body);
+    const text = piece ? OrienV1.captionOf(piece, roomBody(m)) : roomBody(m);
     return `<div class="rm-msg${cont ? " cont" : ""}${q ? " quoted" : ""}${named ? " named" : ""}${shouted ? " shouted" : ""}" data-rm="${m.id}">
       ${q ? `<button class="rm-quote" data-rm-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc((!room.orig.has(q.id) && roomTr(q.id)) || q.body || "")}</span></button>` : ""}
       ${cont ? `<span class="rm-at">${esc(at)}</span>` : a.bot || a.pet ? `<span class="rm-face">${a.pet ? petFace(a.pet, 40, a.name) : BOT_FACE}</span>` : `<button class="rm-face" data-rm-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture, look, 40)}</button>`}
       <div class="rm-main">
         ${cont ? "" : `<div class="rm-head">${a.bot || a.pet ? `<span class="rm-name">${esc(a.name)}</span><span class="rm-badge bot">${a.pet ? "Orien" : "Bot"}</span>` : `<button class="rm-name" data-rm-who="${a.id || ""}">${lookName(a.name || "Someone", look)}</button>${lookEmblem(look, 14)}`}${a.bot || a.pet ? "" : badgeRow(a.badges, a.verified)}${a.moderator && !(a.badges || []).includes("moderator") ? '<span class="rm-badge mod">Moderator</span>' : ""}${a.banned ? '<span class="rm-badge">Banned</span>' : ""}<time>${esc(at)}</time></div>`}
-        ${sticker ? `<div class="rm-sticker">${stickerHtml(sticker)}</div>` : m.body && !m.envelope && !m.wheel && !m.wheel_rays && !m.rays && !win && !m.post_only ? `<div class="rm-body${big ? ` big e${big}` : ""} ${skin.class}" style="${skin.style}">${skin.rain ? lookRain() : ""}${roomRich(roomBody(m), m.mentions)}${m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : ""}</div>` : ""}
-        ${m.body && !sticker && !m.envelope && !m.wheel && !m.wheel_rays && !m.rays && !win && !m.post_only ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
-        ${m.envelope ? "" : cmYouTube(m.body)}${cmMedia({ pictures: roomPics(m), gif: m.gif, link: invite ? null : m.link })}${crewSlot(invite)}
+        ${sticker ? `<div class="rm-sticker">${stickerHtml(sticker)}</div>` : text && !m.envelope && !m.wheel && !m.wheel_rays && !m.rays && !win && !m.post_only ? `<div class="rm-body${big ? ` big e${big}` : ""} ${skin.class}" style="${skin.style}">${skin.rain ? lookRain() : ""}${roomRich(text, m.mentions)}${m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : ""}</div>` : ""}
+        ${text && !sticker && !m.envelope && !m.wheel && !m.wheel_rays && !m.rays && !win && !m.post_only ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
+        ${m.envelope ? "" : cmYouTube(m.body)}${piece ? pieceSlot(piece) : cmMedia({ pictures: roomPics(m), gif: m.gif, link: invite ? null : m.link }) + crewSlot(invite)}
         ${envCard(m.envelope)}${whCard(m.wheel || m.wheel_rays, look)}${m.rays ? ryWeekCard(m.rays) : ""}${win}${m.post ? rmPostCard(m.post) : ""}${m.pend ? pendBits(m.pend, sticker) : ""}${sfxTag(m)}
         ${chips ? `<div class="rm-reacts">${chips}</div>` : ""}
       </div>
