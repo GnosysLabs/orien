@@ -40,7 +40,7 @@
 .phone-crew .crew .body { display: block; min-height: 0; overflow: visible; --pad: var(--gutter); }
 .phone-crew .crew .body > :is(main, aside), .phone-crew .crew .body.board { overflow: visible; }
 .phone-crew .crew .center { min-height: 60vh; }
-.phone-crew .crew :is(.list, .ranked).labels { top: 54px; }
+.phone-crew .crew :is(.list, .ranked).labels { top: 68px; }
 
 /* Header: the standard title row (v1-addons.css), with its tools, staying at the top
    while the page scrolls under it. */

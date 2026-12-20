@@ -91,6 +91,7 @@
     --background:var(--ground); --panel:var(--surface); --stroke:var(--line); --quiet:var(--faint);
     --muted:var(--faint); --divider:var(--line); --selected:var(--surface-hover);
   }
+  .village :global(.verse) { grid-template-rows: 68px minmax(0,1fr); }
   .village :global(.verse > main) { margin:0; padding:0; height:auto; min-height:0; width:100%; }
   .village :global(.studio header) { height:auto; margin:0; padding:0; }
   .village :global(.verse .layer) { padding-inline:var(--safe-left) var(--safe-right); }

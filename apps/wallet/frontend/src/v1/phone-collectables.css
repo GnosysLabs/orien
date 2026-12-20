@@ -11,7 +11,6 @@
 }
 /* The title row as on every phone screen: Back 10px in, then the title in Jost. 1.x's
    own `body.phone header` rule (a -16px margin) must not reach it. */
-.phone-collectables .cbx-in { padding-top: 14px; }
 .phone-collectables .cbx-scroll { padding-bottom: var(--safe-bottom, 0px); }
 /* 1.x styles .primary and .action for its own screens; 2.0's buttons are ink on the ground. */
 .phone-collectables .action.primary { width: auto; height: auto; background: var(--ink); color: var(--ground); border-color: transparent; box-shadow: none; font-weight: 600; }

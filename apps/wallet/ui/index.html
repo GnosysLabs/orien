@@ -5902,7 +5902,10 @@
   body.handset-grid .home-top .account #rays-chip { min-height: 44px; padding: 0 8px; gap: 4px; font-size: 14px; }
   body.handset-grid .home-top .account #rays-chip .rays-sun { width: 20px; height: 20px; }
   body.handset-grid .home-top .account #board-who { margin-left: 6px; }
-  body.handset-grid.at-home > header .wm-wrap { margin-inline:26%; }
+  /* ORIEN stands in the same place on every screen: just the word, centred, with the status
+     dot floating beside it (as off Home), never in the row where it would push the word aside. */
+  body.handset-grid.at-home > header .wm-wrap { flex:none; margin-inline:auto; container-type:normal; }
+  body.handset-grid.at-home .wm-wrap .status { position:absolute; left:calc(100% + 6px); top:50%; transform:translateY(-50%); }
   body.handset-grid.at-home > header #rays-chip { position:absolute; left:12px; min-height:36px; padding:5px 8px; gap:3px; font-size:13px; }
   body.handset-grid #rays-chip .rays-sun { width:18px; height:18px; }
   body.handset-grid #rays-chip-num:has(.d:nth-child(8)) { display:none; }

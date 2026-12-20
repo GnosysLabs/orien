@@ -7,7 +7,7 @@
   --quiet: var(--dim); --muted: var(--faint); --divider: var(--line);
   --selected: var(--surface-hover); --danger: var(--bad);
 }
-.phone-nexus .nexus { --pad: 16px; grid-template-rows: 54px minmax(0,1fr); font-size: 14px; }
+.phone-nexus .nexus { --pad: 16px; grid-template-rows: 68px minmax(0,1fr); font-size: 14px; }
 .phone-nexus .nexus > header { gap: 2px; }
 /* A 34px circle inside a 44px touch target. */
 .phone-nexus .board-tool {
