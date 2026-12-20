@@ -135,7 +135,7 @@
 
   .cbx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px 14px; }
   .cbx-card { display: grid; gap: 9px; padding: 0; min-width: 0; text-align: left; background: none; border: 0; color: var(--ink); cursor: pointer; }
-  .cbx-art { position: relative; display: block; border-radius: 14px; overflow: hidden; border: 1px solid var(--stroke);
+  .cbx-art { position: relative; display: block; border-radius: 14px; overflow: hidden; overflow: clip; border: 1px solid var(--stroke);
     background: #0c0c0c; transition: border-color .15s ease, box-shadow .15s ease; }
   @media (hover: hover) {
     .cbx-card:hover .cbx-art { border-color: color-mix(in srgb, var(--ink) 35%, transparent); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }

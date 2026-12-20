@@ -8,8 +8,10 @@
 
   // Keyed by the full URL. Leaving the viewport or opening the viewer
   // destroys both layers and all work associated with this tile.
-  let { full, opening }: { full: string; opening: string } = $props();
-  const warm = untrack(() => seen.has(full));
+  const urls: { full: string; opening: string } = $props();
+  const { full, opening } = untrack(() => ({ full: urls.full, opening: urls.opening }));
+  const warm = seen.has(full);
+  let closed = false;
   let showOpening = $state(!warm);
   let loadFull = $state(warm);
   let ready = $state(false);
@@ -28,6 +30,7 @@
       }
     }, warm ? 300 : 1500);
     return () => {
+      closed = true;
       clearTimeout(fallback);
       clearTimeout(retryTimer);
       clearTimeout(fade);
@@ -35,11 +38,13 @@
   });
 
   function opened() {
+    if (closed) return;
     clearTimeout(fallback);
     loadFull = true;
   }
 
   function loaded() {
+    if (closed) return;
     clearTimeout(fallback);
     seen.add(full);
     ready = true;
@@ -47,6 +52,7 @@
   }
 
   function failed() {
+    if (closed) return;
     seen.delete(full);
     if (warm) showOpening = true;
     if (!retry) retryTimer = setTimeout(() => { retry = 1; }, 1500);

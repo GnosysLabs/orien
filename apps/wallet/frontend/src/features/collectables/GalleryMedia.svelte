@@ -48,6 +48,7 @@
   // stay wide even on a phone, and narrow desktop windows can be square.
   let size = $state<DOMRectReadOnly>();
   const shape = $derived(size?.width && size.height ? (size.height > size.width * 0.9 ? 'square' : 'wide') : undefined);
+  let poster = $state(false);
   let visible = $state(false);
   let foreground = $state(false);
 
@@ -57,6 +58,23 @@
       return () => { viewers--; };
     }
     if (!box) return;
+    // Measure against the gallery's own scroll area. A viewport margin
+    // alone is clipped by that inner scroller. Keep each JPEG mounted
+    // after it arrives so scrolling back reuses it and the HTTP cache.
+    const gallery = box.closest('.cbx-scroll');
+    let ahead: IntersectionObserver | undefined;
+    if (gallery) {
+      ahead = new IntersectionObserver(entries => {
+        if (entries.some(entry => entry.isIntersecting)) {
+          poster = true;
+          ahead?.disconnect();
+        }
+      }, { root: gallery, rootMargin: '1100px 0px' });
+      ahead.observe(box);
+    } else {
+      // Profiles, featured pieces and hover cards live outside the grid.
+      poster = true;
+    }
     const sync = () => { foreground = !document.hidden; };
     sync();
     document.addEventListener('visibilitychange', sync);
@@ -66,6 +84,7 @@
       const last = entries[entries.length - 1]!;
       clearTimeout(settle);
       if (last.isIntersecting && last.intersectionRatio > 0) {
+        poster = true;
         settle = setTimeout(() => { visible = true; }, 100);
       } else {
         visible = false;
@@ -73,6 +92,7 @@
     }, { threshold: 0.001 });
     observer.observe(box);
     return () => {
+      ahead?.disconnect();
       observer.disconnect();
       clearTimeout(settle);
       document.removeEventListener('visibilitychange', sync);
@@ -93,18 +113,17 @@
 
 {#if !expanded}
   <div class="clip" bind:this={box} bind:contentRect={size} role="img" aria-label={label}>
-    {#if shape}
-      <img src={posterUrl(collection, n, shape === 'square')} alt="" loading="lazy" decoding="async" draggable="false"
+    {#if shape && poster}
+      <img src={posterUrl(collection, n, shape === 'square')} alt="" loading="eager" decoding="async" draggable="false"
+        fetchpriority={visible ? 'high' : 'auto'}
         onerror={e => {
           const fallback = stillUrl(collection, n);
           if (e.currentTarget.getAttribute("src") !== fallback) e.currentTarget.setAttribute("src", fallback);
         }}/>
     {/if}
-    {#if preview}
-      {#key preview.full}
-        <PreviewLoop full={preview.full} opening={preview.opening}/>
-      {/key}
-    {/if}
+    {#each preview ? [preview] : [] as urls (urls.full)}
+      <PreviewLoop full={urls.full} opening={urls.opening}/>
+    {/each}
   </div>
 {:else if mobile}
   <PhoneClip {collection} {n} {label}/>
@@ -113,6 +132,6 @@
 {/if}
 
 <style>
-  .clip { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: #0c0c0c; }
+  .clip { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; overflow: clip; background: #0c0c0c; }
   img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 </style>
