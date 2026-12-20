@@ -129,6 +129,15 @@ export function machines(fleet: Fleet, local: Status | undefined, now: number) {
   const named = (r: Rig) => 'name:' + r.name.toLowerCase() + '|' + (r.system ?? '');
   const score = (r: Rig) => (r.mining ? 2 : 0) + Number(r.online);
   const tags = new Map(fleet.rigs.filter(r => r.machine).map(r => [named(r), r.machine]));
+  // Cloned Linux images can give independently paired CLI rigs the same
+  // machine ID. Only trust a tag on its own when it identifies at most one rig.
+  const seen = new Set<string>();
+  const shared = new Set<string>();
+  for (const r of fleet.rigs) {
+    if (r.kind !== 'rig' || !r.machine) continue;
+    if (seen.has(r.machine)) shared.add(r.machine);
+    seen.add(r.machine);
+  }
   const groups = new Map<string, Rig[]>();
   for (let rig of fleet.rigs) {
     if (rig.id === fleet.this && local) {
@@ -137,7 +146,8 @@ export function machines(fleet: Fleet, local: Status | undefined, now: number) {
     } else if (!rig.last_seen || !rig.online || now / 1000 - rig.last_seen > (fleet.online_for || 20) + 3) {
       rig = { ...rig, online: false, mining: false, tries_per_second: 0 };
     }
-    const key = rig.machine || tags.get(named(rig)) || named(rig);
+    const tag = rig.machine || tags.get(named(rig));
+    const key = !tag ? named(rig) : shared.has(tag) ? named(rig) + '|' + tag : tag;
     const group = groups.get(key) ?? [];
     group.push(rig);
     groups.set(key, group);
