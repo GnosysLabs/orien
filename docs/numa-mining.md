@@ -116,3 +116,27 @@ The following rates are tries per second for one worker using the same VM and da
 
 The median rose from 534.03 to 579.10 tries per second for one worker. These short
 trials varied and do not establish a sustained multicore speedup.
+
+### Four-socket Linux trial
+
+The second host had four Xeon E5-4667 v4 sockets and a cgroup quota of 3,600,000 µs per
+100,000 µs period. The process could see 144 logical CPUs and had 36 CPUs worth of runtime.
+We ran 36 workers in socket mode. Each of the four 2,080 MiB datasets occupied 1,040
+two-MiB huge pages on its own NUMA node. All tests used the same Linux binary and account,
+with automatic updates off. The first two runs only varied `ORIEN_PIPELINE`.
+
+| Mode | Tries per second in report order | Mean KH/s | Accepted / submitted |
+| --- | --- | ---: | ---: |
+| Scalar | 8236, 8231, 8500, 8297, 8062, 7971, 8369 | 8.238 | 1 / 1 |
+| Batched | 9058, 8938, 8838, 8895, 8639, 9066, 9021 | 8.922 | 8 / 8 |
+| Batched, sibling CPUs | 5784, 5814, 5787, 5805, 5820, 5789 | 5.800 | 3 / 3 |
+
+The first comparison showed an 8.3% improvement in epoch 852 on 2026-12-20 UTC.
+The third run restricted the process to allowed CPUs 72–143 to try less busy SMT
+siblings. That reduced throughput on this host. The first two runs used all allowed
+CPUs for placement, with one worker on each of 36 distinct cores. All three used
+the same 36-worker limit. Shared host load and the short samples limit generalization.
+Accepted shares are reported for validation only, as a few rounds cannot estimate earnings.
+
+Linux binary SHA-256 for this comparison
+`6b9b8bceffcc1027247dcf4711836025f220d2eb8eaab817cc57b2fa1ed0656b`.
