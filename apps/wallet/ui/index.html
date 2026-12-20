@@ -11589,8 +11589,19 @@
     const named = (r) => `name:${(r.name || "").toLowerCase()}|${r.system || ""}`;
     const groups = new Map(), byName = new Map();
     const add = (key, r) => { if (!groups.has(key)) groups.set(key, []); groups.get(key).push(r); };
-    for (const r of list) if (r.machine) { add(r.machine, r); byName.set(named(r), r.machine); }
-    for (const r of list) if (!r.machine) add(byName.get(named(r)) || named(r), r);
+    // Cloned images can give separate CLI rigs a shared machine ID.
+    const seen = new Set(), shared = new Set();
+    for (const r of list) {
+      if (!r.machine) continue;
+      byName.set(named(r), r.machine);
+      if (r.kind !== "rig") continue;
+      if (seen.has(r.machine)) shared.add(r.machine);
+      seen.add(r.machine);
+    }
+    for (const r of list) {
+      const tag = r.machine || byName.get(named(r));
+      add(!tag ? named(r) : shared.has(tag) ? named(r) + "|" + tag : tag, r);
+    }
     const out = [];
     for (const [key, group] of groups) {
       // Two of a kind under a name alone may be two computers: both stay.

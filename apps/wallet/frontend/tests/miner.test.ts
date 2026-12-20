@@ -110,3 +110,18 @@ test('pairing requires a signed-in viewer, safe code and explicit reveal', async
   await assert.rejects(unavailable.command({ kind: 'start', threads: 2 }));
   assert.equal((await unavailable.command({ kind: 'status' })).status.running, false);
 });
+
+test('separately paired miners on cloned hosts keep both speeds and age independently', () => {
+  const now = 1_800_000_000_000;
+  const first = { id: 'a', name: 'rental-a', kind: 'rig' as const, system: 'linux-x86_64', machine: 'a'.repeat(32),
+    mining: true, online: true, threads: 256, last_seen: now / 1000 - 5, tries_per_second: 63750 };
+  const second = { ...first, id: 'b', name: 'rental-b', last_seen: now / 1000, tries_per_second: 80680 };
+  const app = { ...first, id: 'wallet', kind: 'app' as const, mining: false, tries_per_second: 0 };
+  const fleet = { viewer: 1, this: null, wanted: 100, online_for: 20, rigs: [second, first, app] };
+  const rows = machines(fleet, undefined, now);
+  assert.deepEqual(rows.map(r => r.id), ['a', 'b']);
+  assert.equal(rows.reduce((sum, r) => sum + r.tries_per_second, 0), 144430);
+  const later = machines(fleet, undefined, now + 20000);
+  assert.deepEqual(later.map(r => r.tries_per_second), [0, 80680]);
+  assert.equal(machines({ ...fleet, rigs: [first, { ...second, name: first.name }] }, undefined, now).length, 2);
+});
