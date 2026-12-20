@@ -1909,5 +1909,6 @@
   "This spot is kept for your waiting egg. It moves in when it hatches.": "这个位置已为等待孵化的蛋留出。孵化后会住进来。",
   "This account can't enter the Carnival Arena right now.": "此账户当前无法进入嘉年华竞技场。",
   "Invalid request body.": "请求内容无效。",
-  "Collectables": "收藏品"
+  "Collectables": "收藏品",
+  "Each collectable is one of a kind and can be owned by only one person. Open one to see its owner and price. Buy it from them with ORN, with no fee, and sell it again whenever you like. You can hold up to 3 from each collection, and feature one on your profile.": "每件收藏品都是独一无二的，只能由一个人拥有。打开一件即可查看其持有者和价格。用 ORN 免手续费购买，并可随时再次出售。每个系列最多可持有 3 件，并可在个人资料中展示一件。"
 }

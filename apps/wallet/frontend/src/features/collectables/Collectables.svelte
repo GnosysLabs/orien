@@ -64,6 +64,7 @@
       </nav>
     {/if}
     <div class="scroll">
+      <aside class="explain"><Gem size={18}/><p>{t('Each collectable is one of a kind and can be owned by only one person. Open one to see its owner and price. Buy it from them with ORN, with no fee, and sell it again whenever you like. You can hold up to 3 from each collection, and feature one on your profile.')}</p></aside>
       <div class="intro">
         <h2>{collection.name}</h2>
         <p>{collection.about}</p>
@@ -112,6 +113,10 @@
   nav > button { height: 100%; font-size: 13px; font-weight: 520; padding: 2px 1px 0; color: var(--dim); border-bottom: 2px solid transparent; }
   nav > button[aria-pressed=true] { color: var(--ink); border-color: var(--accent); }
   .scroll { flex: 1; min-height: 0; overflow: auto; padding: 0 var(--pad) 36px; }
+  .explain { display: flex; gap: 14px; align-items: flex-start; margin-top: 22px; padding: 16px 18px; border-radius: 14px;
+    border: 1px solid var(--stroke); background: var(--surface); color: var(--dim); line-height: 1.55; font-size: 13.5px; }
+  .explain :global(svg) { flex: none; margin-top: 2px; color: var(--accent); }
+  .explain p { margin: 0; }
   .intro { padding: 22px 0 16px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
   .intro h2 { font-size: 20px; font-weight: 600; }
   .intro p { color: var(--dim); font-size: 13px; flex: 1; min-width: 200px; }

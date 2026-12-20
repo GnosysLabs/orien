@@ -1909,5 +1909,6 @@
   "This spot is kept for your waiting egg. It moves in when it hatches.": "この場所は孵化待ちのたまごのために空けてあります。孵るとここに入ります。",
   "This account can't enter the Carnival Arena right now.": "このアカウントは現在カーニバルアリーナに参加できません。",
   "Invalid request body.": "リクエストの内容が正しくありません。",
-  "Collectables": "コレクタブル"
+  "Collectables": "コレクタブル",
+  "Each collectable is one of a kind and can be owned by only one person. Open one to see its owner and price. Buy it from them with ORN, with no fee, and sell it again whenever you like. You can hold up to 3 from each collection, and feature one on your profile.": "コレクタブルはどれも一点物で、持てるのは一人だけです。開くと持ち主と価格が見られます。ORNで手数料なしに購入でき、いつでも再び売れます。各コレクションから最大3つまで持て、1つをプロフィールに飾れます。"
 }
