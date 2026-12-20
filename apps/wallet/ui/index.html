@@ -13391,6 +13391,13 @@
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-legal]"); if (b) invoke("open_legal", { page: b.dataset.legal }).catch(() => {}); });
   window.__TAURI__.app?.getVersion?.().then((v) => { $("st-version").textContent = v; }).catch(() => {});
 
+  let marketAccount = null;
+  function prepareCollectables() {
+    if (!handset) return;
+    const id = $("lock-veil").hidden ? marketAccount?.id : undefined;
+    window.OrienV1?.prepareCollectables?.(id, invoke, () => $("lock-veil").hidden && marketAccount?.id === id);
+  }
+
   // The app lock: Touch ID or Face ID when the app opens, and when it comes
   // back after a minute or more away.
   // On iPhones it locks the moment the app is left, and covers it (so the
@@ -13405,8 +13412,9 @@
     window.OrienV1?.closeWorld?.();
     window.OrienV1?.closePortfolio?.();
     $("lock-veil").hidden = false;
+    prepareCollectables();
     unlocking = true;
-    try { await invoke("app_unlock"); $("lock-veil").hidden = true; } catch {}
+    try { await invoke("app_unlock"); $("lock-veil").hidden = true; prepareCollectables(); } catch {}
     finally { unlocking = false; }
   }
   $("lock-go").onclick = lockApp;
@@ -16173,7 +16181,12 @@
   // ---- The swap board ----
   const boardCache = (() => { try { return JSON.parse(localStorage.getItem("ex-board-cache") || "null"); } catch { return null; } })();
   const board = {
-    me: null,
+    get me() { return marketAccount; },
+    set me(value) {
+      const previous = marketAccount?.id;
+      marketAccount = value;
+      if (previous !== value?.id) prepareCollectables();
+    },
     offers: (boardCache && boardCache.offers) || [],
     usd: boardCache && boardCache.usd,
     solUsd: boardCache && boardCache.solUsd,

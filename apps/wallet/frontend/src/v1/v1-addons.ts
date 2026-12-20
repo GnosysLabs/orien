@@ -22,6 +22,9 @@ import type { Label } from '../labels.ts';
 import V1Nexus from './V1Nexus.svelte';
 import V1Crew from './V1Crew.svelte';
 import V1Collectables from './V1Collectables.svelte';
+import { clearBanners, warmBanners } from '../features/collectables/catalog.svelte.ts';
+import { collectablesClient } from './collectables-client.ts';
+import type { Invoke } from './crew-client.ts';
 import V1ProfilePieces from './V1ProfilePieces.svelte';
 import V1PieceViewer from './V1PieceViewer.svelte';
 import type { Pay } from '../features/collectables/pay.ts';
@@ -151,6 +154,16 @@ export function openCrew(options: Omit<ComponentProps<typeof V1Crew>, 'language'
 
 let pieceViewer: { host: HTMLElement; app: ReturnType<typeof mount> & { back(): void } } | undefined;
 const pieceSlots = new Map<HTMLElement, ReturnType<typeof mount>>();
+// This host survives closing the gallery. Discard its private covers on lock
+// or sign-out, and never capture the lifetime of one mounted phone screen.
+let bannerViewer: number | undefined;
+export function prepareCollectables(viewer: number | undefined, invoke: Invoke, current: () => boolean) {
+  if (viewer === bannerViewer) return;
+  clearBanners();
+  bannerViewer = viewer;
+  if (viewer) warmBanners(collectablesClient({ invoke, viewer, current }), viewer);
+}
+
 let collectables: { host: HTMLElement; app: ReturnType<typeof mount> & { back(): void } } | undefined;
 export function closeCollectables() {
   if (!collectables) return;

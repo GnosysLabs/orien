@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { readPoster } from './posters.ts';
   import type { Review } from './collections.ts';
   import { display } from '../../preferences.svelte.ts';
   import Play from '@lucide/svelte/icons/play';
@@ -20,32 +21,6 @@
     return () => clearTimeout(timer);
   });
 
-  // Use an inline JPEG for private posters, just like native profile
-  // pictures. Check decoding before swapping, and fall back to the other
-  // crop without exposing a public URL or writing to the disk cache.
-  async function poster(item: Review, piece: number, name: string, signal: AbortSignal) {
-    for (const variant of [name, name === 'still.jpg' ? 'wide.jpg' : 'still.jpg']) {
-      try {
-        const data = await item.read(piece, variant);
-        if (signal.aborted) return;
-        const bytes = data instanceof ArrayBuffer ? data : new Uint8Array(data);
-        const image = new Image();
-        image.src = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result as string);
-          reader.onerror = () => reject(reader.error);
-          reader.readAsDataURL(new Blob([bytes], { type: 'image/jpeg' }));
-        });
-        await image.decode();
-        if (!signal.aborted) url = image.src;
-        return;
-      } catch {
-        if (signal.aborted) return;
-      }
-    }
-    retry = true;
-  }
-
   // Blob URLs belong to one mounted tile. A new revision invalidates that
   // tile, and leaving the gallery or changing accounts releases its bytes.
   $effect(() => {
@@ -57,7 +32,11 @@
     retry = false;
     if (jpeg) {
       const controller = new AbortController();
-      void poster(draft, piece, name, controller.signal);
+      void readPoster(draft, piece, name, controller.signal).then(src => {
+        if (controller.signal.aborted) return;
+        url = src;
+        retry = !src;
+      });
       return () => controller.abort();
     }
     const type = video ? 'video/mp4' : 'image/webp';

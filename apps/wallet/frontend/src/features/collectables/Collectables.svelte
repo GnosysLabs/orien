@@ -1,8 +1,7 @@
 <script lang="ts">
-  import { tick, type Snippet } from 'svelte';
+  import { tick, untrack, type Snippet } from 'svelte';
   import Gem from '@lucide/svelte/icons/gem';
   import { display } from '../../preferences.svelte.ts';
-  import DraftMedia from './DraftMedia.svelte';
   import GalleryMedia from './GalleryMedia.svelte';
   import Viewer from './Viewer.svelte';
   import type { CollectableRow, CommunityClient } from '../../services/community.ts';
@@ -10,7 +9,7 @@
   import type { Pay } from './pay.ts';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
-  import { catalog, refreshCatalog } from './catalog.svelte.ts';
+  import { catalog, refreshCatalog, preparingBanners, reviewsFor } from './catalog.svelte.ts';
   import { itemsOf, numbered, pieceName, stillUrl, toOrn, type Collection, type Review } from './collections.ts';
 
   let { menu, banner, exit, client, viewer, tip, pay }: {
@@ -27,23 +26,25 @@
   let stamp = 0;
   let clock = $state(Date.now());
   const now = $derived(Math.floor((clock + catalog.offset) / 1000));
-  let reviews = $state.raw<Review[]>([]);
-  let reviewer = $state<number>();
-  const drafts = $derived(viewer && reviewer === viewer ? reviews : []);
-  const entries = $derived<(Collection | Review)[]>([...drafts, ...catalog.entries]);
+  const drafts = $derived(reviewsFor(client, viewer));
+  const entries = $derived<(Collection | Review)[]>([
+    ...drafts.filter(d => !catalog.entries.some(c => c.id === d.id)), ...catalog.entries,
+  ]);
   const collection = $derived(entries.find(c => c.id === chosen && c.names.length));
-  const draft = $derived(drafts.find(c => c.id === chosen));
+  const draft = $derived(collection && 'ready' in collection ? collection : undefined);
   function refresh() {
-    const account = viewer;
-    void refreshCatalog(client, account, true, results => {
-      if (account !== viewer) return;
-      // Keep existing object URLs and playback when polling an unchanged draft.
-      const previous = reviewer === account ? reviews : [];
-      // Processing may fill a gap before the piece currently on screen. Follow
-      // its number across revisions and leave preview mode on publication.
+    void refreshCatalog(client, viewer, true, true);
+  }
+
+  // Keep the selected piece as uploads fill in gaps. Leave private review
+  // if that collection is published or access changes.
+  let previous: Review[] = [];
+  $effect.pre(() => {
+    const current = drafts;
+    untrack(() => {
       const active = previous.find(d => d.id === chosen);
       if (active) {
-        const next = results.find(d => d.id === active.id);
+        const next = current.find(d => d.id === active.id);
         if (!next) {
           open = undefined;
           chosen = undefined;
@@ -53,10 +54,9 @@
           open = index < 0 ? undefined : index;
         }
       }
-      reviews = results.map(d => previous.find(p => p.id === d.id && p.revision === d.revision) ?? d);
-      reviewer = account ?? undefined;
+      previous = current;
     });
-  }
+  });
   const items = $derived(collection ? itemsOf(collection) : []);
   const playable = $derived(draft ? draft.ready : items);
 
@@ -66,8 +66,6 @@
 
   $effect(() => {
     viewer;
-    reviews = [];
-    reviewer = undefined;
     chosen = undefined;
     open = undefined;
   });
@@ -133,7 +131,9 @@
   </header>
   <div class="cbx-scroll" bind:this={scroll}>
     <div class="cbx-in">
-      {#if !collection}
+      {#if !collection && preparingBanners(viewer)}
+        <span class="cbx-loading" role="status">{t('Loading…')}</span>
+      {:else if !collection}
         {#each entries as c (c.id)}
           {@const scheduled = !c.names.length}
           <button type="button" class="cbx-hero" data-id={c.id} disabled={scheduled} onclick={() => enter(c.id)}>
@@ -141,7 +141,7 @@
               {#each c.covers as n}
                 <span class="cbx-tile">
                   {#if 'ready' in c}
-                    {#if c.ready.includes(n)}<DraftMedia draft={c} {n} file="still.jpg"/>{/if}
+                    {#if c.posters[n]}<img src={c.posters[n]} alt="" decoding="sync" draggable="false"/>{/if}
                   {:else}
                     <img src={stillUrl(c.id, n)} alt="" loading="lazy" decoding="async" draggable="false"/>
                   {/if}
@@ -226,6 +226,7 @@
   .cbx-return { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0; color: var(--dim); background: none; border: none; font-size: 14px; cursor: pointer; }
   .cbx-return:hover { color: var(--ink); }
   .cbx-detail h2, .cbx-hero strong { font-size: clamp(21px, 2.3cqi, 28px); font-weight: 650; line-height: 1.2; letter-spacing: -.025em; margin: 0; overflow-wrap: anywhere; }
+  .cbx-loading { color: var(--dim); font-size: 14px; }
   .cbx-hero { width: 100%; padding: 0; text-align: start; cursor: pointer; font: inherit; }
   .cbx-hero:disabled { cursor: default; opacity: 1; }
   .cbx-hero:enabled:hover { border-color: rgba(255,255,255,.48); }

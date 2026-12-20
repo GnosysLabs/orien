@@ -18,9 +18,9 @@ export type Collection = {
   names: string[];
 };
 
-// Drafts exist only on the open gallery page. Never persist them with the public catalog.
+// Drafts only live in the signed-in session. Never persist them with the public catalog.
 export type Draft = Collection & { revision: number; ready: number[] };
-export type Review = Draft & { read: (n: number, file: string) => Promise<ArrayBuffer | number[]> };
+export type Review = Draft & { posters: Record<number, string>; read: (n: number, file: string) => Promise<ArrayBuffer | number[]> };
 
 // Fallback for a first offline launch or a Market that predates the catalog.
 export const collections: Collection[] = [
