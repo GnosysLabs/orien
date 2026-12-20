@@ -573,7 +573,7 @@ impl Prepared {
     pub fn batch(&self) -> u64 {
         match self.math {
             Math::Blake3 => 4096,
-            Math::RandomX => 8,
+            Math::RandomX => RANDOMX_BATCH as u64,
         }
     }
 
@@ -620,7 +620,24 @@ pub struct Hasher {
     vm: Option<Machine>,
 }
 
+/// Keep the existing stop-check cadence when pipelining RandomX.
+pub const RANDOMX_BATCH: usize = 8;
+
 impl Hasher {
+    /// Pipelined mining only. Return results in nonce order, including across wraparound.
+    #[cfg(feature = "randomx")]
+    pub fn randomx_batch(&mut self, first: Share, stride: u64) -> [u64; RANDOMX_BATCH] {
+        let mut inputs = [input(&self.seed, &first); RANDOMX_BATCH];
+        let mut nonce = first.nonce;
+        for bytes in &mut inputs[1..] {
+            nonce = nonce.wrapping_add(stride);
+            bytes[64..].copy_from_slice(&nonce.to_le_bytes());
+        }
+        let mut outputs = [[0; 32]; RANDOMX_BATCH];
+        self.vm.as_mut().expect("RandomX worker").hash_batch(&inputs, &mut outputs);
+        outputs.map(|bytes| number(&bytes))
+    }
+
     /// The share's number: below the target, it counts.
     pub fn number(&self, share: &Share) -> u64 {
         match &self.vm {

@@ -546,6 +546,24 @@ impl RandomXVM {
         }
     }
 
+    /// Hash equal-length inputs directly into the caller's output buffer.
+    /// The native pipeline emits the previous result at each step and flushes the last one.
+    pub fn hash_batch<const WIDTH: usize, const COUNT: usize>(
+        &mut self,
+        inputs: &[[u8; WIDTH]; COUNT],
+        outputs: &mut [[u8; RANDOMX_HASH_SIZE as usize]; COUNT],
+    ) {
+        unsafe extern "C" {
+            fn orien_randomx_batch(vm: *mut randomx_vm, inputs: *const u8, width: usize, count: usize, outputs: *mut u8);
+        }
+        assert!(WIDTH > 0 && COUNT > 0);
+        // SAFETY: exclusive live VM, disjoint contiguous arrays with equal counts,
+        // each output exactly RANDOMX_HASH_SIZE bytes. No pointer escapes the call.
+        unsafe {
+            orien_randomx_batch(self.vm, inputs.as_ptr().cast(), WIDTH, COUNT, outputs.as_mut_ptr().cast());
+        }
+    }
+
     /// Calculates hashes from a set of inputs.
     ///
     /// `input` is an array of a sequence of u8 to be hashed.

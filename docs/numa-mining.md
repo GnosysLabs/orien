@@ -80,3 +80,40 @@ The installed miner varied more between runs than the socket build. These are sh
 sequential tests on one rental. They do not establish long-term rates or ORN earnings.
 The finished binary’s SHA-256 was
 `a2820e556434ae2cd800ad9a9047cbd06f94b308100426b95f367a040a2abc01`.
+
+## Second experiment — batching RandomX on CPU workers
+
+Set `ORIEN_PIPELINE=1` to run RandomX's first, next and last calls in batches of eight.
+The option is independent of socket placement. Leave it unset to use the ordinary
+per-nonce call. The code uses the vendored RandomX source, including the native
+batch wrapper. External unpatched RandomX trees supplied via `RANDOMX_DIR` lack this
+wrapper.
+
+```sh
+ORIEN_NUMA=socket ORIEN_PIPELINE=1 ./target/release/orien mine "$ACCOUNT" --threads 256 --no-auto-update
+```
+
+Each worker reuses stack buffers. The native call restores the floating-point environment
+before returning to Rust. Workers check for shutdown at the original eight-try boundary.
+A winning share can wait for up to seven additional tries before submission. The validator
+stays on the single-input path. Test this option on a new machine before relying on it.
+
+Run the offline check without a wallet or network connection using
+
+```sh
+cargo test --release --locked -p orien-net --lib randomx_pipeline_comparison -- --ignored --nocapture
+```
+
+On an ARM64 Mac on 2026-12-20, the 24 strided results matched both the scalar miner and
+the validator, including nonce wraparound. All 2,048 results in the timed portion matched.
+The following rates are tries per second for one worker using the same VM and dataset.
+
+| Trial | First mode | Scalar | Pipelined |
+| --- | --- | ---: | ---: |
+| 1 | Scalar | 565.53 | 599.69 |
+| 2 | Pipelined | 399.05 | 584.07 |
+| 3 | Scalar | 571.53 | 551.26 |
+| 4 | Pipelined | 311.79 | 481.74 |
+
+The single-worker timings fluctuated substantially. They establish correctness for the
+sampled values but do not establish a sustained multicore speedup.

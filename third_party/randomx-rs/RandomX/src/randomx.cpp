@@ -418,6 +418,30 @@ extern "C" {
 		machine->getFinalResult(output, RANDOMX_HASH_SIZE);
 	}
 
+	// Keep the pipeline inside a single native call. The first/next/last API
+	// changes rounding modes, which must be restored before returning to Rust.
+	void orien_randomx_batch(randomx_vm* machine, const uint8_t* inputs, size_t width,
+		size_t count, uint8_t* output) {
+		assert(count > 0 && width > 0);
+#ifdef USE_CSR_INTRINSICS
+		const unsigned int fpstate = _mm_getcsr();
+#else
+		fenv_t fpstate;
+		fegetenv(&fpstate);
+#endif
+		randomx_calculate_hash_first(machine, inputs, width);
+		for (size_t i = 1; i < count; ++i) {
+			randomx_calculate_hash_next(machine, inputs + i * width, width, output);
+			output += RANDOMX_HASH_SIZE;
+		}
+		randomx_calculate_hash_last(machine, output);
+#ifdef USE_CSR_INTRINSICS
+		_mm_setcsr(fpstate);
+#else
+		fesetenv(&fpstate);
+#endif
+	}
+
 	void randomx_calculate_commitment(const void* input, size_t inputSize, const void* hash_in, void* com_out) {
 		assert(inputSize == 0 || input != nullptr);
 		assert(hash_in != nullptr);

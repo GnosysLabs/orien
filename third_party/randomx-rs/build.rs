@@ -26,6 +26,8 @@ use cmake::Config;
 
 #[allow(clippy::too_many_lines)]
 fn main() {
+    println!("cargo:rerun-if-changed=RandomX/src/randomx.cpp");
+    println!("cargo:rerun-if-env-changed=RANDOMX_DIR");
     let mut config = Config::new(env::var("RANDOMX_DIR").unwrap_or_else(|_| "RandomX".to_string()));
     config.define("DARCH", "native");
     // Android: CMake builds with the NDK's own toolchain file.

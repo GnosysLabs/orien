@@ -143,6 +143,8 @@ impl Workers {
         report: Option<Vec<u16>>,
     ) -> Workers {
         let batch = ready.sets[0].batch();
+        #[cfg(feature = "randomx")]
+        let pipeline = ready.sets[0].math() == Math::RandomX && std::env::var("ORIEN_PIPELINE").as_deref() == Ok("1");
         let halt = Arc::new(AtomicBool::new(false));
         let tries = Arc::new(AtomicU64::new(0));
         let (found, shares) = std::sync::mpsc::channel();
@@ -154,6 +156,21 @@ impl Workers {
                     full_speed();
                     let hasher = ready.for_worker(offset as usize).hasher();
                     let mut nonce = start;
+                    #[cfg(feature = "randomx")]
+                    if pipeline {
+                        let mut hasher = hasher;
+                        while !halt.load(Ordering::Relaxed) {
+                            let results = hasher.randomx_batch(Share { account, nonce }, threads as u64);
+                            for value in results {
+                                if value < target && found.send(Share { account, nonce }).is_err() {
+                                    return;
+                                }
+                                nonce = nonce.wrapping_add(threads as u64);
+                            }
+                            tries.fetch_add(batch, Ordering::Relaxed);
+                        }
+                        return;
+                    }
                     while !halt.load(Ordering::Relaxed) {
                         for _ in 0..batch {
                             let share = Share { account, nonce };
@@ -339,6 +356,49 @@ pub fn run_adjustable(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "randomx")]
+    #[test]
+    #[ignore = "full dataset, offline single-worker comparison"]
+    fn randomx_pipeline_comparison() {
+        use orien_ledger::work::{RANDOMX_BATCH, judge};
+        let seed = Hash32([71; 32]);
+        let account = Hash32([3; 32]);
+        let prepared = Prepared::for_mining(Math::RandomX, &seed);
+        assert!(!prepared.light());
+        let mut miner = prepared.hasher();
+        for (nonce, stride) in [(0, 1), (123, 144), (u64::MAX - 3, 256)] {
+            let first = Share { account, nonce };
+            let results = miner.randomx_batch(first, stride);
+            for (i, value) in results.into_iter().enumerate() {
+                let share = Share { account, nonce: nonce.wrapping_add(i as u64 * stride) };
+                assert_eq!(value, judge(Math::RandomX, &seed, &share));
+                assert_eq!(value, miner.number(&share));
+            }
+        }
+
+        // Compare the same nonces in both orders on the same VM. Keep the work
+        // offline and compare every output, without including asserts in the timings.
+        const GROUPS: usize = 64;
+        let mut scalar = [[0; RANDOMX_BATCH]; GROUPS];
+        let mut pipeline = scalar;
+        for trial in 0..4 {
+            for batched in [trial % 2 != 0, trial % 2 == 0] {
+                let start = Instant::now();
+                for i in 0..GROUPS {
+                    let nonce = ((trial * GROUPS + i) * RANDOMX_BATCH) as u64;
+                    if batched {
+                        pipeline[i] = miner.randomx_batch(Share { account, nonce }, 1);
+                    } else {
+                        scalar[i] = std::array::from_fn(|j| miner.number(&Share { account, nonce: nonce + j as u64 }));
+                    }
+                }
+                let rate = (GROUPS * RANDOMX_BATCH) as f64 / start.elapsed().as_secs_f64();
+                eprintln!("trial {trial} pipeline={batched} {rate:.2} H/s");
+            }
+            assert_eq!(scalar, pipeline);
+        }
+    }
 
     #[test]
     fn counts_end_at_every_thread() {
