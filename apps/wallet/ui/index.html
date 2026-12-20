@@ -5432,6 +5432,9 @@
     body:not(.phone) #home { margin-top: -20px; }
   }
   body.phone .screen { margin: -8px -8px 0; padding: 8px 8px 16px; }
+  /* Headwear extends up to 40% above the 44px face. Raise Home's scroll
+     edge and offset it with equal padding so the wallet row stays put. */
+  body.phone main > #home:not(.chain-history) { margin-top: -20px; padding-top: 20px; }
   /* Your profile and a contact show a framed face at the content's left
      edge: their scroll box reaches the window's sides instead of stopping
      8px in, so a frame's wings or tail aren't cut. The content stays put. */
