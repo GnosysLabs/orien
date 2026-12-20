@@ -42,7 +42,6 @@ export const CHANGELOG: Entry[] = [
     date: '2026-12-20',
     products: ['orien'],
     version: '1.11.9',
-    unreleased: true,
     title: 'Faster RandomX mining on x86-64 Linux and new options for large rigs',
     changes: [
       'On x86-64 Linux, orien now processes eight tries together. Set ORIEN_PIPELINE=0 to compare with the previous method. On other platforms you can try batching with ORIEN_PIPELINE=1.',
