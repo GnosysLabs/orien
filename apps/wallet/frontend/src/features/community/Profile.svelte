@@ -6,6 +6,12 @@
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Flag from '@lucide/svelte/icons/flag';
   import Ban from '@lucide/svelte/icons/ban';
+  import UserPlus from '@lucide/svelte/icons/user-plus';
+  import UserCheck from '@lucide/svelte/icons/user-check';
+  import HandCoins from '@lucide/svelte/icons/hand-coins';
+  import MessageCircle from '@lucide/svelte/icons/message-circle';
+  import Gift from '@lucide/svelte/icons/gift';
+  import AtSign from '@lucide/svelte/icons/at-sign';
   import { lift, popup } from '../../components/popup.ts';
   import { display } from '../../preferences.svelte.ts';
   import { units, type Profile, type Social } from '../../services/community.ts';
@@ -91,23 +97,24 @@
     <div class="line wrap" class:actions={!mini} class:minibar={mini}>
       {#if p.id !== f.you?.id}
         {#if social}
-          <button class="action" disabled={f.pending['follow'+p.id]} onclick={() => f.follow(p,!social?.you_follow,social)}>
-            {t(social.you_follow ? 'Following' : 'Follow')}
+          <button class="action glyph-action" disabled={f.pending['follow'+p.id]} aria-label={t(social.you_follow ? 'Following' : 'Follow')} title={t(social.you_follow ? 'Following' : 'Follow')}
+            onclick={() => f.follow(p,!social?.you_follow,social)}>
+            {#if social.you_follow}<UserCheck size={17}/>{:else}<UserPlus size={17}/>{/if}
           </button>
         {/if}
         {#if recipient}
-          <button class="action" onclick={() => {
+          <button class="action glyph-action" aria-label={t('Tip')} title={t('Tip')} onclick={() => {
             if (recipient && f.verify(false)) f.dialog = { kind:'tip', name:p.name, picture:p.picture, to:recipient };
-          }}>{t('Tip')}</button>
+          }}><HandCoins size={17}/></button>
         {/if}
         {#if mini && f.mention}
-          <button class="action" onclick={() => { f.dialog = undefined; f.mention?.(p.name); }}>{t('Mention')}</button>
+          <button class="action glyph-action" aria-label={t('Mention')} title={t('Mention')} onclick={() => { f.dialog = undefined; f.mention?.(p.name); }}><AtSign size={17}/></button>
         {/if}
         {#if profile.takes_messages !== false}
-          <button class="action" onclick={() => { if (f.verify(false)) f.actions.message({person:p}); }}>{t('Message')}</button>
+          <button class="action glyph-action" aria-label={t('Message')} title={t('Message')} onclick={() => { if (f.verify(false)) f.actions.message({person:p}); }}><MessageCircle size={17}/></button>
         {/if}
         {#if !mini && f.rays?.active}
-          <button class="action" title={format('Buy {0} something from the Rays shop', p.name)} onclick={() => f.openShop(p)}>{t('Gift')}</button>
+          <button class="action glyph-action" aria-label={t('Gift')} title={format('Buy {0} something from the Rays shop', p.name)} onclick={() => f.openShop(p)}><Gift size={17}/></button>
         {/if}
         {#if !mini}{@render more()}{/if}
       {:else}
@@ -214,6 +221,8 @@
 {/if}
 
 <style>
+  .glyph-action { display: inline-grid; place-items: center; min-width: 40px; padding: 0 12px; }
+  .hero .actions .glyph-action, .minibar .glyph-action { min-height: 34px; padding: 0 13px; }
   .featured { display: grid; gap: 6px; }
   .featured :global(.clip) { border-radius: 12px; border: 1px solid var(--stroke); }
   .featured small { color: var(--dim); font-size: 12px; }
