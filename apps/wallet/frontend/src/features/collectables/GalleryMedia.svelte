@@ -35,6 +35,7 @@
   import { onMount } from 'svelte';
   import { phone } from '../../platform.ts';
   import Clip from './Clip.svelte';
+  import PreviewLoop from './PreviewLoop.svelte';
   import PhoneClip from './PhoneClip.svelte';
   import { clipUrl, posterUrl, previewUrl, stillUrl, thumbUrl } from './collections.ts';
 
@@ -49,8 +50,6 @@
   const shape = $derived(size?.width && size.height ? (size.height > size.width * 0.9 ? 'square' : 'wide') : undefined);
   let visible = $state(false);
   let foreground = $state(false);
-  let retry = $state(0);
-  let timer: ReturnType<typeof setTimeout>;
 
   onMount(() => {
     if (expanded) {
@@ -82,24 +81,14 @@
 
   // Scrolling away, opening another viewer or leaving the page cancels
   // queued work. Read the piece and shape here so a resize cancels it too.
-  let preview = $state<string>();
+  let preview = $state.raw<{ full: string; opening: string }>();
   $effect(() => {
     preview = undefined;
     if (expanded || !visible || !foreground || viewers || !shape) return;
-    const url = previewUrl(collection, n, shape === 'square');
-    return queuePreview(() => { preview = url; });
+    const full = previewUrl(collection, n, shape === 'square');
+    const opening = previewUrl(collection, n, shape === 'square', true);
+    return queuePreview(() => { preview = { full, opening }; });
   });
-
-  // A transient download failure leaves the poster in place. Retry once,
-  // and give the card a fresh attempt when it returns to the viewport.
-  $effect(() => {
-    if (preview) retry = 0;
-    return () => clearTimeout(timer);
-  });
-  function failed(event: Event) {
-    (event.currentTarget as HTMLImageElement).hidden = true;
-    if (!retry) timer = setTimeout(() => { retry = 1; }, 1500);
-  }
 </script>
 
 {#if !expanded}
@@ -112,8 +101,8 @@
         }}/>
     {/if}
     {#if preview}
-      {#key preview + retry}
-        <img class="loop" src={preview} alt="" decoding="async" draggable="false" onerror={failed}/>
+      {#key preview.full}
+        <PreviewLoop full={preview.full} opening={preview.opening}/>
       {/key}
     {/if}
   </div>

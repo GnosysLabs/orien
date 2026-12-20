@@ -32,8 +32,8 @@ export const clipUrl = (collection: string, n: number) => `${mediaBase}${collect
 /** A piece's still: a small JPEG of its clip, for before the video comes and where nothing needs to move. */
 export const stillUrl = (collection: string, n: number) => `${mediaBase}${collection}/${numbered(n)}.jpg`;
 /** Animated previews use the image decoder even on phones with autoplay disabled. */
-export const previewUrl = (collection: string, n: number, square: boolean) =>
-  `${mediaBase}${collection}/preview-v2/${square ? 'square' : 'wide'}/${numbered(n)}.webp`;
+export const previewUrl = (collection: string, n: number, square: boolean, opening = false) =>
+  `${mediaBase}${collection}/preview-v2/${opening ? 'start/' : ''}${square ? 'square' : 'wide'}/${numbered(n)}.webp`;
 export const posterUrl = (collection: string, n: number, square: boolean) =>
   square ? `${mediaBase}${collection}/preview-v2/square/${numbered(n)}.jpg` : stillUrl(collection, n);
 /** Small video used while opening the full piece or if the large video stalls. */
