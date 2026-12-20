@@ -35,7 +35,6 @@ export const CHANGELOG: Entry[] = [
       'Each machine now searches a range of its own, so the shares it finds are its own. Nothing changes for validators, and miners still tell them which validators they couldn’t reach exactly as before.',
       'Orien Wallet gets the same fix in its next release.',
     ],
-    unreleased: true,
   },
   {
     date: '2026-12-19',
