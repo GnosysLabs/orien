@@ -28,6 +28,18 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-20',
     products: ['wallet'],
+    version: '2.3.1',
+    unreleased: true,
+    title: 'Smoother Collectables previews and safer purchase retries',
+    changes: [
+      'If a Collectables purchase is interrupted, the wallet checks the original payment before you can pay again. Reopening the wallet preserves unfinished purchases.',
+      'Hover over a desktop card or focus it with the keyboard to play its preview from the beginning. On phones, visible previews play automatically.',
+      'Sharper stills load ahead as you scroll. Opening a collector’s profile and closing an expanded piece are smoother, and the avatar frame stays on the home screen.',
+    ],
+  },
+  {
+    date: '2026-12-20',
+    products: ['wallet'],
     version: '2.3.0',
     title: 'A new Collectables gallery and a clearer view of your miners',
     changes: [

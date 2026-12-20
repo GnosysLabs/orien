@@ -206,10 +206,15 @@ def run():
         return
     sign.sign_updates(req,args.notes)
     stage(req,hosts["web"])
-    testflight(req,args.notes)
-    with (TOOLS/"publish.sh").open() as script:
-        subprocess.run([*SSH,hosts["web"],"bash","-se","--",args.version,ticket],stdin=script,check=True)
-    verify_live(req)
+    # Both channels have passed packaging and signing. Apple processing
+    # must not hold back the independently verified direct downloads.
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        beta = pool.submit(testflight, req, args.notes)
+        with (TOOLS/"publish.sh").open() as script:
+            subprocess.run([*SSH,hosts["web"],"bash","-se","--",args.version,ticket],stdin=script,check=True)
+        verify_live(req)
+        print("Direct downloads published and verified", args.version, flush=True)
+        beta.result()
     print("Published and verified",args.version)
 
 
