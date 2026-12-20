@@ -1,6 +1,34 @@
 <script module lang="ts">
   // A profile and its viewer can live in different Svelte roots on the phone.
   let viewers = $state(0);
+
+  // Share one frame budget across the gallery and profile roots. Leave a
+  // frame for the posters to paint before starting animated image decoders.
+  const waiting = new Set<() => void>();
+  const perFrame = 3;
+  let frame: number | undefined;
+
+  function startBatch() {
+    let started = 0;
+    for (const start of waiting) {
+      waiting.delete(start);
+      start();
+      if (++started === perFrame) break;
+    }
+    frame = waiting.size ? requestAnimationFrame(startBatch) : undefined;
+  }
+
+  function queuePreview(start: () => void) {
+    waiting.add(start);
+    frame ??= requestAnimationFrame(() => { frame = requestAnimationFrame(startBatch); });
+    return () => {
+      waiting.delete(start);
+      if (!waiting.size && frame !== undefined) {
+        cancelAnimationFrame(frame);
+        frame = undefined;
+      }
+    };
+  }
 </script>
 
 <script lang="ts">
@@ -52,9 +80,18 @@
     };
   });
 
+  // Scrolling away, opening another viewer or leaving the page cancels
+  // queued work. Read the piece and shape here so a resize cancels it too.
+  let preview = $state<string>();
+  $effect(() => {
+    preview = undefined;
+    if (expanded || !visible || !foreground || viewers || !shape) return;
+    const url = previewUrl(collection, n, shape === 'square');
+    return queuePreview(() => { preview = url; });
+  });
+
   // A transient download failure leaves the poster in place. Retry once,
   // and give the card a fresh attempt when it returns to the viewport.
-  const preview = $derived(shape && visible && foreground && !viewers ? previewUrl(collection, n, shape === 'square') : undefined);
   $effect(() => {
     if (preview) retry = 0;
     return () => clearTimeout(timer);
