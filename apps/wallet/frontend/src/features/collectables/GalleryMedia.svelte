@@ -8,13 +8,17 @@
   import { phone } from '../../platform.ts';
   import Clip from './Clip.svelte';
   import PhoneClip from './PhoneClip.svelte';
-  import { clipUrl, previewUrl, stillUrl, thumbUrl } from './collections.ts';
+  import { clipUrl, posterUrl, previewUrl, stillUrl, thumbUrl } from './collections.ts';
 
   let { collection, n, label, expanded = false }: {
     collection: string; n: number; label: string; expanded?: boolean;
   } = $props();
   const mobile = phone || import.meta.env.MODE === 'v1';
   let box = $state<HTMLDivElement>();
+  // The gallery changes shape at its container breakpoint. Profile tiles
+  // stay wide even on a phone, and narrow desktop windows can be square.
+  let size = $state<DOMRectReadOnly>();
+  const shape = $derived(size?.width && size.height ? (size.height > size.width * 0.9 ? 'square' : 'wide') : undefined);
   let visible = $state(false);
   let foreground = $state(false);
   let retry = $state(0);
@@ -50,7 +54,7 @@
 
   // A transient download failure leaves the poster in place. Retry once,
   // and give the card a fresh attempt when it returns to the viewport.
-  const preview = $derived(visible && foreground && !viewers ? previewUrl(collection, n) : undefined);
+  const preview = $derived(shape && visible && foreground && !viewers ? previewUrl(collection, n, shape === 'square') : undefined);
   $effect(() => {
     if (preview) retry = 0;
     return () => clearTimeout(timer);
@@ -62,8 +66,14 @@
 </script>
 
 {#if !expanded}
-  <div class="clip" bind:this={box} role="img" aria-label={label}>
-    <img src={stillUrl(collection, n)} alt="" loading="lazy" decoding="async" draggable="false"/>
+  <div class="clip" bind:this={box} bind:contentRect={size} role="img" aria-label={label}>
+    {#if shape}
+      <img src={posterUrl(collection, n, shape === 'square')} alt="" loading="lazy" decoding="async" draggable="false"
+        onerror={e => {
+          const fallback = stillUrl(collection, n);
+          if (e.currentTarget.getAttribute("src") !== fallback) e.currentTarget.setAttribute("src", fallback);
+        }}/>
+    {/if}
     {#if preview}
       {#key preview + retry}
         <img class="loop" src={preview} alt="" decoding="async" draggable="false" onerror={failed}/>
