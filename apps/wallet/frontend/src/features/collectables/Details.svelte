@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import Share from './Share.svelte';
+  import Share from '@lucide/svelte/icons/share';
   import Modal from '../../components/Modal.svelte';
   import Party from '../../components/Party.svelte';
   import type { CollectableRow, CommunityClient } from '../../services/community.ts';
@@ -11,9 +11,9 @@
 
   // Who owns one collectable and what it costs. The owner prices it; anyone else can buy
   // it: a payment of ORN from their wallet straight to the owner, then the Market moves it.
-  let { collection, name, title, n, row, buy, client, viewer, tip, pay: phone, reload, }: {
+  let { collection, name, title, n, row, buy, client, viewer, tip, pay: phone, reload, onshare, }: {
     collection: string; name: string; title: string; n: number; row?: CollectableRow; buy?: CollectableRow; client?: CommunityClient; viewer?: number | null;
-    tip?: Tip; pay?: Pay; reload: () => Promise<void>;
+    tip?: Tip; pay?: Pay; onshare?: () => void; reload: () => Promise<void>;
   } = $props();
 
   const { t, format } = display();
@@ -200,7 +200,9 @@
       <div class="cb-owner">
         <span class="cb-dot" class:cb-mine={row.mine}></span>
         {#if row.mine}<span>{t('You own this')}</span>{:else if row.owner}<span>{format('Owned by {0}', row.owner)}</span>{/if}
-        {#if viewer && signedIn}<Share {viewer} {collection} {n} {name} {title}/>{/if}
+        {#if signedIn && onshare}
+          <button type="button" class="share-piece" onclick={onshare}><Share size={16}/>{t('Share')}</button>
+        {/if}
       </div>
       {#if signedIn}
         {#if row.mine}
@@ -274,6 +276,8 @@
   .cb-amount small { font-size: 14px; font-weight: 600; color: var(--dim); letter-spacing: 0; }
   .cb-off { font-size: 17px; font-weight: 540; color: var(--dim); line-height: 1.6; }
   .cb-owner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--dim); font-size: 13.5px; }
+  .share-piece { display: inline-flex; align-items: center; gap: 6px; padding: 8px 11px; background: transparent; border: 1px solid var(--stroke); border-radius: 9px; color: var(--ink); font-size: 13px; }
+  .share-piece:hover { background: var(--surface-hover); }
   .cb-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); opacity: .5; }
   .cb-dot.cb-mine { background: var(--accent); opacity: 1; box-shadow: 0 0 10px var(--accent); }
   .cb-details :global(button), .cb-details :global(input) { font-family: inherit; }
