@@ -5510,7 +5510,7 @@
   .pf-dm-options button:is(:focus-visible, [aria-checked="true"]) { background: var(--surface-hover); }
   @media (hover: hover) { .pf-dm-options button:hover { background: var(--surface-hover); } }
   .pf-dm-options button[aria-checked="true"]::after { content: ""; width: 5px; height: 9px; margin-inline-end: 3px; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-  .pf-account-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .pf-account-actions { display: grid; min-width: 0; }
   #profile .pf-account-actions .secondary { width: 100%; min-width: 0; min-height: 42px; height: auto; padding: 7px 10px; margin: 0; overflow-wrap: anywhere; font-family: inherit; line-height: 1.25; }
   #pf-delete { color: var(--bad); }
   .bp-verify { margin: 0 0 18px; }
@@ -5566,7 +5566,7 @@
     .pf-columns { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: 28px; }
     #pf-panel-details { column-gap: 28px; }
     #pf-panel-details > .pf-card + .pf-card { margin-top: 0; padding-top: 0; border: 0; }
-    /* Messages, blocks and the account sit in the right column, under
+    /* Messages and the account sit in the right column, under
        Socials; Profile details takes the left column's full height. */
     #pf-panel-details { grid-template-rows: auto 1fr; }
     #pf-panel-details > .pf-card:first-child { grid-row: 1 / span 2; display: flex; flex-direction: column; }
@@ -6155,6 +6155,7 @@
       <div class="set-group">
         <label class="set-row" id="st-lock-row"><span class="set-txt"><b>Lock with Touch ID</b><small>Ask each time Orien Wallet opens</small></span><input type="checkbox" class="switch" id="st-lock"></label>
         <label class="set-row" id="st-appsync-row"><span class="set-txt"><b>Keep apps in your account</b><small>Your apps and what they save follow you to every computer signed in to Orien Network</small></span><input type="checkbox" class="switch" id="st-appsync"></label>
+        <button class="set-row" id="st-blocks" hidden><span class="set-txt"><b>Manage blocks</b></span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
       </div>
       </div>
       <div class="st-page" data-page="notify" hidden>
@@ -6980,7 +6981,6 @@
           </div>
           <h3 class="pf-account-head">Account</h3>
           <div class="pf-account-actions">
-            <button class="secondary" id="pf-blocks">Manage blocks</button>
             <button class="secondary" id="pf-delete">Delete my account</button>
           </div>
           <div class="report-box" id="pf-delete-box" hidden>
@@ -9002,7 +9002,7 @@
       const key = screenKey(id);
       if (trail.lastIndexOf(key) < 0 || (key === shownKey && !document.body.classList.contains("pop"))) { trailBack(); return; }
     }
-    const under = id === "blocks" ? "profile" : addPop ? "wallets" : signinPop ? lastBase : id === "send" && (sendFrom === "seller" || sendFrom === "explorer") ? sendFrom : SWAP_POPS.includes(id) ? "swaps" : "home";
+    const under = id === "blocks" ? "settings" : addPop ? "wallets" : signinPop ? lastBase : id === "send" && (sendFrom === "seller" || sendFrom === "explorer") ? sendFrom : SWAP_POPS.includes(id) ? "swaps" : "home";
     if (id !== "walletconnect" && lastBase === "walletconnect") OrienV1.leaveWalletConnect();
     for (const s of document.querySelectorAll(".screen")) s.hidden = !(s.id === id || ((both || underSplit) && (s.id === "inbox" || s.id === "chat")) || (pop && s.id === under));
     document.body.classList.toggle("split", both || underSplit);
@@ -13706,8 +13706,7 @@
   const closePop = () => {
     // Signing in for an app: turned back, the app shows again.
     if (signinReturn === "app" && !$("board-signin").hidden) { appSigninDone(false); return; }
-    // Blocked accounts floats over the profile it was opened from.
-    if (!$("blocks").hidden) { show("profile"); return; }
+    if (!$("blocks").hidden) { closeBlocks(); return; }
     // Adding a wallet: closed back to Wallets, but never past a new wallet's
     // recovery phrase or its password, which must be seen through.
     if (EDIT_FLOW.some((x) => !$(x).hidden)) {
@@ -16185,7 +16184,11 @@
     set me(value) {
       const previous = marketAccount?.id;
       marketAccount = value;
-      if (previous !== value?.id) prepareCollectables();
+      if (previous !== value?.id) {
+        $("st-blocks").hidden = !value?.id;
+        if (!$("blocks").hidden) closeBlocks();
+        prepareCollectables();
+      }
     },
     offers: (boardCache && boardCache.offers) || [],
     usd: boardCache && boardCache.usd,
@@ -18624,7 +18627,7 @@
     if (!phone) setTimeout(() => $("rp-reason").focus(), 50);
   };
   // Blocking, as on their profile: a second tap to be sure. You won't see
-  // each other's posts or messages; Manage blocks, on your profile, undoes it.
+  // each other's posts or messages; Manage blocks in Privacy and security undoes it.
   $("cm-block").onclick = async () => {
     if (!blockWho) return;
     if (!board.me) { $("cm-post-menu").hidden = true; cmJoin(); return; }
@@ -20116,7 +20119,7 @@
       $("sl-menu").hidden = true;
       feel("success");
       // Blocked: they're hidden from you now, so their profile closes.
-      // Manage blocks, on your profile, unblocks them.
+      // Manage blocks in Privacy and security unblocks them.
       // Back where you came from, unless that showed them too: from their
       // contact card, to Contacts (where they're hidden now); from a chat
       // with them, to Messages.
@@ -25966,25 +25969,49 @@
           <button class="pill" data-unblock="${p.id}">Unblock</button></div>`).join("")}</div>`
       : '<div class="empty">You haven\'t blocked anyone.</div>';
   }
+  let blocksVisit = 0;
   async function openBlocks() {
+    if (!board.me?.id) return;
+    const visit = ++blocksVisit;
     show("blocks");
     $("bk-problem").hidden = true;
-    if (!blockedList.length) $("bk-list").innerHTML = '<div class="empty">Loading…</div>';
-    try { blockedList = (await mk("GET", "/me/blocked")).blocked || []; } catch (e) { blockedList = []; problem("bk-problem", mkProblem(e)); }
-    paintBlocks();
+    $("bk-list").innerHTML = '<div class="empty">Loading…</div>';
+    try {
+      const result = await mk("GET", "/me/blocked");
+      if (visit !== blocksVisit) return;
+      blockedList = result.blocked || [];
+      paintBlocks();
+    } catch (e) {
+      if (visit !== blocksVisit) return;
+      $("bk-list").replaceChildren();
+      problem("bk-problem", mkProblem(e));
+    }
   }
-  $("pf-blocks").onclick = () => openBlocks();
-  $("bk-back").onclick = () => show("profile");
+  function closeBlocks() {
+    blocksVisit++;
+    blockedList = [];
+    $("bk-list").replaceChildren();
+    show("settings");
+    settingsPage("privacy");
+  }
+  $("st-blocks").onclick = openBlocks;
+  $("bk-back").onclick = closeBlocks;
   $("bk-list").onclick = async (e) => {
     const b = e.target.closest("[data-unblock]");
-    if (!b) return;
+    if (!b || b.disabled) return;
+    const visit = blocksVisit;
     b.disabled = true;
     try {
       await mk("POST", `/accounts/${b.dataset.unblock}/block`, { block: false });
+      if (visit !== blocksVisit) return;
       blockedList = blockedList.filter((p) => String(p.id) !== b.dataset.unblock);
       feel("success");
       paintBlocks();
-    } catch (err) { b.disabled = false; problem("bk-problem", mkProblem(err)); }
+    } catch (err) {
+      if (visit !== blocksVisit) return;
+      b.disabled = false;
+      problem("bk-problem", mkProblem(err));
+    }
   };
   // Who can message you: saved as soon as it's picked.
   const dmButtons = Array.from(document.querySelectorAll("#pf-dm [data-dm]"));

@@ -1,6 +1,5 @@
 <script lang="ts">
   import UserLabel from '../messages/UserLabel.svelte';
-  import { useWalletSettings } from '../settings/navigation.ts';
   import Badge from '@lucide/svelte/icons/badge-check';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
@@ -30,7 +29,6 @@
   import { pieceName } from '../collectables/collections.ts';
 
   let { profile, social, details = false, mini = false }: { profile: Profile; social?: Social; details?: boolean; mini?: boolean } = $props();
-  const manageWallets = useWalletSettings();
   const f = feed();
   $effect(() => { void refreshCatalog(f.client, f.you?.id); });
   const { t, format } = display();
@@ -95,14 +93,14 @@
     {#if piece && !mini}
       <div class="featured">
         <button class="open" aria-label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)} onclick={() => look = 0}>
-          <GalleryMedia collection={piece.collection.id} n={piece.n} label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)}/>
+          <GalleryMedia autoplay collection={piece.collection.id} n={piece.n} label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)}/>
         </button>
         <small>{pieceName(piece.collection, piece.n)} · {piece.collection.name}</small>
       </div>
       <Viewer list={[{ collection: piece.collection.id, n: piece.n }]} bind:index={look} client={f.client} viewer={f.you?.id} tip={f.actions.tip}/>
     {/if}
-    <div class="line wrap" class:actions={!mini} class:minibar={mini}>
-      {#if p.id !== f.you?.id}
+    {#if p.id !== f.you?.id}
+      <div class="line wrap" class:actions={!mini} class:minibar={mini}>
         {#if social}
           <button class="action glyph-action" disabled={f.pending['follow'+p.id]} aria-label={t(social.you_follow ? 'Following' : 'Follow')} title={t(social.you_follow ? 'Following' : 'Follow')}
             onclick={() => f.follow(p,!social?.you_follow,social)}>
@@ -124,11 +122,8 @@
           <button class="action glyph-action" aria-label={t('Gift')} title={format('Buy {0} something from the Rays shop', p.name)} onclick={() => f.openShop(p)}><Gift size={17}/></button>
         {/if}
         {#if !mini}{@render more()}{/if}
-      {:else}
-        <button class="action" onclick={manageWallets}>Manage wallets</button>
-        <button class="action" onclick={() => f.dialog = {kind:'blocked'}}>{t('Manage blocks')}</button>
-      {/if}
-    </div>
+      </div>
+    {/if}
     {#if p.bio}<p class="selectable" dir="auto">{p.bio}</p>{/if}
     {#if !mini && p.created}
       <small class="joined">Joined {new Date(p.created * 1000).toLocaleDateString(undefined,{month:'long', year:'numeric'})}</small>

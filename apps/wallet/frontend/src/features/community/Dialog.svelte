@@ -31,13 +31,13 @@
   let action = $state<'block'|'report' | undefined>(dialog.kind === 'moderate' ? dialog.action : undefined);
   const title = $derived({
     photo:t('Photos'), emoji:t('React'), gif:t('Add a GIF'), delete:t('Delete'), tip:t('Tip'), share:t('Share'),
-    repost:t('Repost'), moderate:t(action === 'report' ? 'Report' : action === 'block' ? 'Block' : 'More'), rays:'Rays', blocked:t('Manage blocks'), spotlight:t('Spotlight this post'),
+    repost:t('Repost'), moderate:t(action === 'report' ? 'Report' : action === 'block' ? 'Block' : 'More'), rays:'Rays', spotlight:t('Spotlight this post'),
     join:t(f.you ? 'Link a wallet' : 'Sign in'), card:t('Community'),
     list:dialog.kind === 'list' && dialog.which === 'following' ? t('Following') : t('Followers'),
   }[dialog.kind]);
   const subtitle = $derived<string | undefined>({
     delete: 'This can’t be undone.', share: 'Send this post to someone.', join: undefined, moderate: undefined,
-    blocked: 'People you’ve blocked can’t see your posts.', emoji: undefined,
+    emoji: undefined,
   }[dialog.kind as string]);
   const pending = $derived(!!f.pending.dialog);
   let box = $state<HTMLDivElement>();
@@ -147,13 +147,11 @@
     <div class="minicard">
       <MiniCard name={dialog.name} person={dialog.person}/>
     </div>
-  {:else if dialog.kind === 'list' || dialog.kind === 'blocked'}
-    {#await dialog.kind === 'list'
-      ? f.call({kind:'list', id:dialog.person.id, which:dialog.which}).then(r => r.people)
-      : f.call({kind:'blocked'}).then(r => r.blocked)}
+  {:else if dialog.kind === 'list'}
+    {#await f.call({kind:'list', id:dialog.person.id, which:dialog.which}).then(r => r.people)}
       <p class="notice">{t('Loading…')}</p>
     {:then people}
-      <People {people} blocked={dialog.kind === 'blocked'}/>
+      <People {people}/>
       {#if !people.length}<p class="notice">{t('Nothing here yet.')}</p>{/if}
     {:catch e}<p role="alert">{problem(e)}</p>{/await}
   {:else if dialog.kind === 'join'}

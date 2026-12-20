@@ -57,7 +57,7 @@
     {#if piece}
       <div class="featured">
         <button class="open" aria-label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)} onclick={() => look = 0}>
-          <GalleryMedia collection={piece.collection.id} n={piece.n} label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)}/>
+          <GalleryMedia autoplay collection={piece.collection.id} n={piece.n} label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)}/>
         </button>
         <small>{pieceName(piece.collection, piece.n)} · {piece.collection.name}</small>
       </div>

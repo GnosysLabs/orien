@@ -101,8 +101,8 @@
   import PhoneClip from './PhoneClip.svelte';
   import { clipUrl, posterUrl, previewUrl, stillUrl, thumbUrl, type Review } from './collections.ts';
 
-  let { collection, draft, n, label, expanded = false }: {
-    collection: string; draft?: Review; n: number; label: string; expanded?: boolean;
+  let { collection, draft, n, label, autoplay = false, expanded = false }: {
+    collection: string; draft?: Review; n: number; label: string; autoplay?: boolean; expanded?: boolean;
   } = $props();
   const mobile = phone || import.meta.env.MODE === 'v1';
   let box = $state<HTMLDivElement>();
@@ -151,8 +151,8 @@
     sync();
     document.addEventListener('visibilitychange', sync);
 
-    // Badge popovers already appear on hover and have no enclosing button.
-    const card = mobile ? null : box.closest('button');
+    // Featured pieces follow visibility. Ordinary desktop tiles require hover or focus.
+    const card = mobile || autoplay ? null : box.closest('button');
     if (card) {
       const unwatch = watchCard(card, value => {
         if (value) poster = true;
@@ -182,7 +182,7 @@
       if (last.isIntersecting && last.intersectionRatio > 0) {
         retained.delete(release);
         poster = true;
-        if (active || (shape && previouslyLoaded(previewUrl(collection, n, shape === 'square')))) {
+        if (autoplay || active || (shape && previouslyLoaded(previewUrl(collection, n, shape === 'square')))) {
           active = true;
         } else {
           settle = setTimeout(() => { active = true; }, 100);

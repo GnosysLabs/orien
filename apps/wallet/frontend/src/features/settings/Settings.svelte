@@ -26,6 +26,7 @@
   import Check from '@lucide/svelte/icons/check';
   import { display, packs, themes, type Theme } from '../../preferences.svelte.ts';
   import { enabled as chimeOn, chime as playChime } from '../community/rewards.ts';
+  import Blocks from './Blocks.svelte';
   import type { CommunityClient } from '../../services/community.ts';
   import { settingsProblem, type Device, type DeviceKey, type SettingsService } from '../../services/settings.ts';
   import Referrals from './Referrals.svelte';
@@ -40,8 +41,8 @@
   import pkg from '../../../package.json';
   import { phone } from '../../platform.ts';
 
-  let { menu, banner, snapshot, controls, refreshWallet, service, community, section = $bindable(), onProfileSaved, identity }: {
-    identity?: Identity | null;
+  let { menu, banner, snapshot, controls, refreshWallet, service, community, section = $bindable(), onProfileSaved, identity, accountId }: {
+    identity?: Identity | null; accountId?: number;
     snapshot: Snapshot; controls?: WalletControls; refreshWallet: () => Promise<void> | undefined;
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
     service?: SettingsService; community?: CommunityClient; section?: string; onProfileSaved?: () => void;
@@ -96,6 +97,7 @@
     && controls?.manager?.manageOrnApproval && controls.manager.ornApproval ? snapshot.overview.address : undefined);
   let chime = $state(chimeOn());
   let translate = $state<boolean | null>(null);
+  let showBlocks = $state(false);
   let viewer = $state<number | null>(null);
   let translateBusy = $state(false);
   let translationError = $state<Label>();
@@ -207,6 +209,7 @@
   $effect(() => { void page; void social; void guideOpen; if (main) main.scrollTop = 0; });
 
   function choose(id: Page) {
+    showBlocks = false;
     page = id; social = false; guideOpen = false; problem = fallback = '';
     listing = false;
     if (id === 'language') void loadTranslation();
@@ -405,6 +408,11 @@
               {/if}
             {/if}
             {#if !phone}{@render preference('sync', 'Keep apps in your account', t('Sync supported mini-app data with your Orien Network account. Apps loaded from local folders stay on this computer.'))}{/if}
+            {#if community && accountId}
+              <button class="row" aria-haspopup="dialog" onclick={() => showBlocks = true}>
+                <span class="txt"><b>{t('Manage blocks')}</b></span><ChevronRight size={15}/>
+              </button>
+            {/if}
           </div>
 
         {:else if page === 'notify' && device}
@@ -482,6 +490,12 @@
     {/if}
   </div>
 </div>
+
+{#if showBlocks && accountId && community}
+  {#key accountId}
+    <Blocks client={community} viewer={accountId} close={() => showBlocks = false}/>
+  {/key}
+{/if}
 
 <style>
   .settings { height: 100%; display: grid; grid-template-rows: 50px minmax(0, 1fr); font-size: 13px; }

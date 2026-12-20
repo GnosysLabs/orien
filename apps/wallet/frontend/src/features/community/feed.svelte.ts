@@ -23,7 +23,7 @@ export type Dialog =
   | { kind: 'list'; person: Person; which: List }
   | { kind: 'card'; name: string; person?: Partial<Person> }
   | { kind: 'rays' }
-  | { kind: 'blocked' | 'join' };
+  | { kind: 'join' };
 type Card = { profile: Profile; social: Social };
 type ReplyState = { open: boolean; items: Post[]; busy?: boolean; error?: string; answer?: number; serial?: number };
 type View = {
