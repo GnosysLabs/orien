@@ -342,7 +342,8 @@ export function back() {
   if (!shop) return false;
   const find = (selector: string) => shop?.host.querySelector<HTMLButtonElement>(selector);
   const button = find('.ask-card button[type=button]') ?? find('.layer .veil') ??
-    find('.pet > .heading [aria-pressed=true]') ?? find('.pet > .heading button') ?? find('header .back');
+    find('.pshop .sheet .done') ?? find('.pet > .heading [aria-pressed=true]') ??
+    find('.pet > .heading button') ?? find('.v1-shop > header .v1-back');
   button?.click();
   return true;
 }
