@@ -86,8 +86,8 @@ fn save_draft(store: &Store, given: Save) -> Result<String> {
     if let Some(id) = given.id {
         let previous = draft(store, &id, given.revision)?;
         ensure!(
-            previous.names.len() == given.data.names.len(),
-            "A saved draft has fixed piece numbers"
+            previous.names.len() <= given.data.names.len(),
+            "Pieces can be added to a draft, but saved pieces cannot be removed"
         );
         store.db.execute(
             "UPDATE collection_catalog SET metadata=?2,revision=revision+1 WHERE id=?1",
@@ -277,13 +277,30 @@ mod tests {
                 data: Collection {
                     name: "Second".into(),
                     about: "".into(),
-                    names: vec!["A".into(), "B".into(), "C".into(), "D".into()],
+                    names: vec!["A".into(), "B".into(), "C".into()],
                     covers: [3, 2, 1],
                     limit: 1,
                 },
             },
         )?;
-        assert!(draft(&store, &id, 0).is_err());
+        let edit = |revision, data| {
+            save_draft(
+                &store,
+                Save {
+                    id: Some(id.clone()),
+                    revision,
+                    data,
+                },
+            )
+        };
+        let mut extended = draft(&store, &id, 1)?;
+        extended.names.push("D".into());
+        assert_eq!(edit(1, extended)?, id);
+        assert!(draft(&store, &id, 1).is_err());
+        let mut shortened = draft(&store, &id, 2)?;
+        assert_eq!(shortened.names, ["A", "B", "C", "D"]);
+        shortened.names.pop();
+        assert!(edit(2, shortened).is_err());
         assert_eq!(
             store.catalog(None, 10)?["collections"]
                 .as_array()
@@ -299,7 +316,7 @@ mod tests {
                 &root,
                 &id,
                 Publish {
-                    revision: 1,
+                    revision: 2,
                     opens: Some(20),
                 },
                 10,
@@ -307,6 +324,9 @@ mod tests {
         };
         assert!(publish().is_err());
         for n in 1..=4 {
+            if n == 4 {
+                assert!(publish().is_err());
+            }
             let dir = root.join(&id).join(n.to_string());
             fs::create_dir_all(&dir)?;
             for f in FILES {
@@ -315,7 +335,7 @@ mod tests {
         }
         publish()?;
         fs::remove_dir_all(&root)?;
-        assert!(draft(&store, &id, 1).is_err());
+        assert!(draft(&store, &id, 2).is_err());
         assert!(publish().is_err());
         assert_eq!(
             store.catalog(None, 19)?["collections"][0]["names"],
