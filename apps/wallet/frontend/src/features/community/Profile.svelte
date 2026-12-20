@@ -25,6 +25,7 @@
   import { feed } from './feed.svelte.ts';
   import People from './People.svelte';
   import Clip from '../collectables/Clip.svelte';
+  import Viewer from '../collectables/Viewer.svelte';
   import { collections, pieceName, thumbUrl } from '../collectables/collections.ts';
 
   let { profile, social, details = false, mini = false }: { profile: Profile; social?: Social; details?: boolean; mini?: boolean } = $props();
@@ -51,6 +52,7 @@
     const collection = shown && collections.find(c => c.id === shown.collection);
     return shown && collection ? { collection, n: shown.n } : undefined;
   });
+  let look = $state<number>();
   let trigger = $state<HTMLButtonElement>();
   function moderate(action: 'report' | 'block') {
     menu = false;
@@ -90,9 +92,12 @@
     {/if}
     {#if piece}
       <div class="featured">
-        <Clip clip={thumbUrl(piece.collection.id, piece.n)} label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)}/>
+        <button class="open" aria-label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)} onclick={() => look = 0}>
+          <Clip clip={thumbUrl(piece.collection.id, piece.n)} label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)}/>
+        </button>
         <small>{pieceName(piece.collection, piece.n)} · {piece.collection.name}</small>
       </div>
+      <Viewer list={[{ collection: piece.collection.id, n: piece.n }]} bind:index={look} client={f.client} viewer={f.you?.id} tip={f.actions.tip}/>
     {/if}
     <div class="line wrap" class:actions={!mini} class:minibar={mini}>
       {#if p.id !== f.you?.id}
@@ -225,6 +230,7 @@
   .hero .actions .glyph-action, .minibar .glyph-action { min-height: 34px; padding: 0 13px; }
   .featured { display: grid; gap: 12px; margin-bottom: 14px; }
   .featured :global(.clip) { border-radius: 12px; border: 1px solid var(--stroke); }
+  .featured .open { display: block; padding: 0; width: 100%; text-align: left; border-radius: 12px; }
   .featured small { color: var(--dim); font-size: 12px; }
   .metrics, .contacts { margin-top: 10px; }
   .hero { padding: 20px 0 4px; }

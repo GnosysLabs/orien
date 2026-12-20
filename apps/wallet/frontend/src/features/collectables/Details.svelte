@@ -1,10 +1,10 @@
 <script lang="ts">
   import Modal from '../../components/Modal.svelte';
   import Party from '../../components/Party.svelte';
-  import { ornText } from '../../components/format.ts';
   import type { CollectableRow, CommunityClient } from '../../services/community.ts';
   import { confirmed, current, reviewTip, unavailable, type Tip, type TipReview } from '../community/tips.ts';
   import { fromOrn, toOrn } from './collections.ts';
+  import { display } from '../../preferences.svelte.ts';
 
   // Who owns one collectable and what it costs. The owner prices it; anyone else can buy
   // it: a payment of ORN from their wallet straight to the owner, then the Market moves it.
@@ -13,6 +13,7 @@
     tip?: Tip; reload: () => Promise<void>;
   } = $props();
 
+  const { t, format } = display();
   let price = $state('');
   let busy = $state(false);
   let message = $state('');
@@ -27,7 +28,7 @@
   async function run<T>(work: () => Promise<T>, fail: string): Promise<T | undefined> {
     busy = true; message = '';
     try { return await work(); }
-    catch (e) { message = e === 'locked' ? 'Unlock your wallet to continue.' : typeof e === 'string' && e !== 'refused' ? e : fail; }
+    catch (e) { message = e === 'locked' ? t('Unlock your wallet to continue.') : typeof e === 'string' && e !== 'refused' ? e : fail; }
     finally { busy = false; }
   }
 
@@ -35,12 +36,12 @@
     if (!client || !viewer) return;
     const units = orn;
     const done = await run(() => client.request(viewer, { kind: 'collectable_price', collection, n, orn: units }),
-      'Couldn’t save that price. Check that you have a verified wallet, and try again.');
+      t('Couldn’t save that price. Check that you have a verified wallet, and try again.'));
     if (done) { price = ''; await reload(); }
   }
   function putOnSale() {
     const units = fromOrn(price);
-    if (units === undefined) { message = 'Enter a price like 5 or 0.25.'; return; }
+    if (units === undefined) { message = t('Enter a price like 5 or 0.25.'); return; }
     void setPrice(units);
   }
 
@@ -48,11 +49,11 @@
     if (!client || !viewer || !wallet) return;
     problem = ''; order = undefined; stage = 'review';
     const held = await run(() => client.request(viewer, { kind: 'collectable_hold', collection, n }),
-      'This one can’t be bought right now.');
+      t('This one can’t be bought right now.'));
     if (!held?.pay_to) return;
     payTo = held.pay_to;
     try { order = await reviewTip(wallet, held.pay_to, toOrn(held.price)); buying = true; }
-    catch (e) { message = typeof e === 'string' ? e : 'Fee unavailable. Please try again.'; }
+    catch (e) { message = typeof e === 'string' ? e : t('Fee unavailable. Please try again.'); }
   }
 
   async function pay() {
@@ -63,7 +64,7 @@
     try { receipt = confirmed(review, await account.payments.submit(review.owner, review.review)); }
     catch (e) {
       stage = 'unknown';
-      problem = typeof e === 'string' ? e : 'Result unknown. Check Activity before paying again.';
+      problem = typeof e === 'string' ? e : t('Result unknown. Check Activity before sending again.');
       return;
     }
     // The payment is made. Only claiming it is retried, while the network catches up.
@@ -77,7 +78,7 @@
       await new Promise(done => setTimeout(done, 5000));
     }
     stage = 'unknown';
-    problem = 'Your payment went through, but this collectable hasn’t moved to you yet. Don’t pay again: check back in a few minutes.';
+    problem = t('Your payment went through, but this collectable hasn’t moved to you yet. Don’t pay again: check back in a few minutes.');
   }
 
   const close = () => { if (stage !== 'sending') { buying = false; order = undefined; void reload(); } };
@@ -92,11 +93,11 @@
     {#if row}
       <div class="cost">
         {#if row.price}
-          <span class="kicker">Price</span>
+          <span class="kicker">{t('Price')}</span>
           <strong class="amount">{toOrn(row.price)} <small>ORN</small></strong>
         {:else}
-          <span class="kicker">Status</span>
-          <strong class="off">Not for sale</strong>
+          <span class="kicker">{t('Status')}</span>
+          <strong class="off">{t('Not for sale')}</strong>
         {/if}
       </div>
     {/if}
@@ -105,54 +106,54 @@
     <div class="row">
       <div class="owner">
         <span class="dot" class:mine={row.mine}></span>
-        {#if row.mine}<span>You own this</span>{:else if row.owner}<span>Owned by <b>{row.owner}</b></span>{/if}
+        {#if row.mine}<span>{t('You own this')}</span>{:else if row.owner}<span>{format('Owned by {0}', row.owner)}</span>{/if}
       </div>
       {#if signedIn}
         {#if row.mine}
           <div class="sell">
             <label class="field">
-              <input inputmode="decimal" placeholder="Price in ORN" bind:value={price} disabled={busy} onkeydown={e => { if (e.key === 'Enter') putOnSale(); }}/>
+              <input inputmode="decimal" placeholder={t('Price in ORN')} bind:value={price} disabled={busy} onkeydown={e => { if (e.key === 'Enter') putOnSale(); }}/>
             </label>
-            <button class="action primary" disabled={busy || !price.trim()} onclick={putOnSale}>{row.price ? 'Change price' : 'Put up for sale'}</button>
-            {#if row.price}<button class="action" disabled={busy} onclick={() => setPrice(null)}>Take off sale</button>{/if}
+            <button class="action primary" disabled={busy || !price.trim()} onclick={putOnSale}>{row.price ? t('Change price') : t('Put up for sale')}</button>
+            {#if row.price}<button class="action" disabled={busy} onclick={() => setPrice(null)}>{t('Take off sale')}</button>{/if}
           </div>
         {:else if row.price}
           <button class="action primary buy" disabled={busy || row.held || !wallet} onclick={startBuying}>
-            {row.held ? 'Someone is buying this' : 'Buy for ' + toOrn(row.price) + ' ORN'}
+            {row.held ? t('Someone is buying this') : format('Buy for {0} ORN', toOrn(row.price))}
           </button>
         {/if}
       {/if}
     </div>
-    {#if !signedIn}<p class="fine">Sign in to buy or sell.</p>{/if}
+    {#if !signedIn}<p class="fine">{t('Sign in to buy or sell.')}</p>{/if}
     {#if message}<p class="alert" role="alert">{message}</p>{/if}
   {/if}
 </div>
 
 {#if buying && order && wallet}
-  <Modal title={stage === 'done' ? 'It’s yours' : 'Buy ' + title}
-    subtitle={stage === 'review' ? 'Check the details, then confirm.' : undefined} {close} busy={stage === 'sending'}
+  <Modal title={stage === 'done' ? t('It’s yours') : format('Buy {0}', title)}
+    subtitle={stage === 'review' ? t('Check the details, then confirm.') : undefined} {close} busy={stage === 'sending'}
     submit={stage === 'review' ? pay : undefined}>
     {#if stage === 'done'}
-      <p class="alert">The payment settled and {title} is now yours.</p>
+      <p class="alert">{format('The payment settled and {0} is now yours.', title)}</p>
     {:else if stage === 'unknown'}
       <p class="alert" role="alert">{problem}</p>
     {:else}
-      <Party role="To" name={row?.owner ?? 'Owner'} address={payTo}/>
+      <Party role={t('To')} name={row?.owner ?? t('Owner')} address={payTo}/>
       <dl>
-        <div><dt>Price</dt><dd>{order.review.amount} ORN</dd></div>
-        <div><dt>Network fee</dt><dd>{order.review.fee} ORN</dd></div>
-        <div class="total"><dt>Total</dt><dd>{order.total} ORN</dd></div>
+        <div><dt>{t('Price')}</dt><dd>{order.review.amount} ORN</dd></div>
+        <div><dt>{t('Network fee')}</dt><dd>{order.review.fee} ORN</dd></div>
+        <div class="total"><dt>{t('Total')}</dt><dd>{order.total} ORN</dd></div>
       </dl>
       {#if unavailable(wallet, payTo)}<p class="alert" role="alert">{unavailable(wallet, payTo)}</p>{/if}
-      <p class="fine">Held for you for 15 minutes. This payment can’t be reversed. Your balance: {wallet.balance ? ornText(wallet.balance) : '–'} ORN.</p>
-      {#if stage === 'sending'}<p class="status" role="status">Paying and waiting for the network. Don’t pay again.</p>{/if}
+      <p class="fine">{t('Held for you for 15 minutes. This payment can’t be reversed.')}</p>
+      {#if stage === 'sending'}<p class="status" role="status">{t('Paying and waiting for the network. Don’t pay again.')}</p>{/if}
     {/if}
     {#snippet footer()}
       {#if stage === 'review'}
-        <button class="action primary" onclick={pay}>Buy for {order!.review.amount} ORN</button>
-        <button class="action" onclick={close}>Cancel</button>
+        <button class="action primary" onclick={pay}>{format('Buy for {0} ORN', order!.review.amount)}</button>
+        <button class="action" onclick={close}>{t('Cancel')}</button>
       {:else if stage !== 'sending'}
-        <button class="action primary" onclick={close}>Close</button>
+        <button class="action primary" onclick={close}>{t('Close')}</button>
       {/if}
     {/snippet}
   </Modal>
@@ -169,7 +170,6 @@
   .amount small { font-size: 14px; font-weight: 600; color: var(--dim); letter-spacing: 0; }
   .off { font-size: 17px; font-weight: 540; color: var(--dim); line-height: 1.6; }
   .owner { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13.5px; }
-  .owner b { color: var(--ink); font-weight: 580; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); opacity: .5; }
   .dot.mine { background: var(--accent); opacity: 1; box-shadow: 0 0 10px var(--accent); }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }

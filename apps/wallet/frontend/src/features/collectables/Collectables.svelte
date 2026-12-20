@@ -1,15 +1,12 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
-  import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Gem from '@lucide/svelte/icons/gem';
-  import X from '@lucide/svelte/icons/x';
   import { display } from '../../preferences.svelte.ts';
   import Clip from './Clip.svelte';
-  import Details from './Details.svelte';
+  import Viewer from './Viewer.svelte';
   import type { CollectableRow, CommunityClient } from '../../services/community.ts';
   import type { Tip } from '../community/tips.ts';
-  import { clipUrl, collections, itemsOf, numbered, pieceName, thumbUrl, toOrn } from './collections.ts';
+  import { collections, itemsOf, numbered, pieceName, thumbUrl, toOrn } from './collections.ts';
 
   let { menu, banner, exit, client, viewer, tip }: {
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; exit: () => void;
@@ -17,6 +14,7 @@
   } = $props();
   const { t } = display();
   let chosen = $state(collections[0]!.id);
+  // Which card is open large, as a place in the collection.
   let open = $state<number>();
   // Owners and prices, from the Market; the gallery works without them.
   let rows = $state<Record<number, CollectableRow>>({});
@@ -32,21 +30,9 @@
   const items = $derived(itemsOf(collection));
 
   export function home() { open = undefined; }
-  export function back() { if (open) open = undefined; else exit(); }
+  export function back() { if (open !== undefined) open = undefined; else exit(); }
 
-  function step(by: number) {
-    if (!open) return;
-    open = ((open - 1 + by + collection.count) % collection.count) + 1;
-  }
-  function keys(event: KeyboardEvent) {
-    if (!open) return;
-    if (event.key === 'Escape') open = undefined;
-    else if (event.key === 'ArrowLeft') step(-1);
-    else if (event.key === 'ArrowRight') step(1);
-  }
 </script>
-
-<svelte:window onkeydown={keys}/>
 
 <div class="page">
   <header data-tauri-drag-region>
@@ -72,7 +58,7 @@
       </div>
       <div class="grid">
         {#each items as n (n)}
-          <button class="card" aria-label={collection.name + ' · ' + pieceName(collection, n)} onclick={() => open = n}>
+          <button class="card" aria-label={collection.name + ' · ' + pieceName(collection, n)} onclick={() => open = n - 1}>
             <Clip hold={open !== undefined} clip={thumbUrl(collection.id, n)} label={collection.name + ' · ' + pieceName(collection, n)}/>
             <span class="no">#{numbered(n)} {pieceName(collection, n)}</span>
             {#if rows[n]?.price}<span class="cost">{toOrn(rows[n]!.price!)} ORN</span>{/if}
@@ -82,24 +68,7 @@
     </div>
   </div>
 
-  {#if open}
-    {@const n = open}
-    <div class="view" role="dialog" aria-modal="true" aria-label={collection.name + ' · ' + pieceName(collection, n)}>
-      <button class="shade" aria-label={t('Close')} onclick={() => open = undefined}></button>
-      <div class="sheet">
-        <div class="stage">
-          {#key n}
-            <Clip always clip={thumbUrl(collection.id, n)} full={clipUrl(collection.id, n)} label={collection.name + ' · ' + pieceName(collection, n)}/>
-          {/key}
-          <span class="of">{n} / {collection.count}</span>
-          <button class="glass side left" aria-label={t('Back')} onclick={() => step(-1)}><ChevronLeft size={20}/></button>
-          <button class="glass side right" aria-label={t('Next')} onclick={() => step(1)}><ChevronRight size={20}/></button>
-          <button class="glass top" aria-label={t('Close')} onclick={() => open = undefined}><X size={17}/></button>
-        </div>
-        <Details collection={collection.id} name={collection.name} title={pieceName(collection, n)} {n} row={rows[n]} {client} {viewer} {tip} {reload}/>
-      </div>
-    </div>
-  {/if}
+  <Viewer list={items.map(n => ({ collection: collection.id, n }))} bind:index={open} {client} {viewer} {tip} changed={reload}/>
 </div>
 
 <style>
@@ -130,24 +99,7 @@
     border-radius: 99px; background: rgba(0, 0, 0, .55); backdrop-filter: blur(6px); font-variant-numeric: tabular-nums; }
   .cost { position: absolute; right: 8px; bottom: 7px; font-size: 11.5px; font-weight: 600; color: #fff; padding: 2px 7px;
     border-radius: 99px; background: rgba(0, 0, 0, .55); backdrop-filter: blur(6px); font-variant-numeric: tabular-nums; }
-  .view { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; padding: 20px; }
-  .shade { position: absolute; inset: 0; background: rgba(0, 0, 0, .72); cursor: default; }
-  .sheet { position: relative; width: min(100%, 720px, max(320px, calc((100vh - 330px) * 16 / 9))); border-radius: 12px; overflow: hidden; background: var(--surface);
-    border: 1px solid var(--stroke); box-shadow: 0 24px 80px rgba(0, 0, 0, .5); }
-  .stage { position: relative; }
-  .glass { position: absolute; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: #fff;
-    background: rgba(0, 0, 0, .45); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, .14);
-    opacity: .85; transition: opacity .15s ease, background .15s ease, transform .15s ease; z-index: 3; }
-  .glass:hover { opacity: 1; background: rgba(0, 0, 0, .65); }
-  .glass.side { top: 50%; transform: translateY(-50%); }
-  .glass.side:hover { transform: translateY(-50%) scale(1.06); }
-  .glass.left { left: 12px; }
-  .glass.right { right: 12px; }
-  .glass.top { top: 12px; right: 12px; width: 34px; height: 34px; }
-  .of { position: absolute; left: 12px; top: 12px; z-index: 3; font-size: 11.5px; font-weight: 600; color: #fff; padding: 4px 10px;
-    border-radius: 99px; background: rgba(0, 0, 0, .45); backdrop-filter: blur(10px); font-variant-numeric: tabular-nums; }
   @media (max-width: 520px) {
     .grid { grid-template-columns: 1fr; }
-    .view { padding: 10px; }
   }
 </style>

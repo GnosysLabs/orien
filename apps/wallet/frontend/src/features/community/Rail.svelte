@@ -17,6 +17,7 @@
   import Flag from '@lucide/svelte/icons/flag';
   import { onMount } from 'svelte';
   import Clip from '../collectables/Clip.svelte';
+  import Viewer from '../collectables/Viewer.svelte';
   import { collections, pieceName, thumbUrl } from '../collectables/collections.ts';
   import Emblem from '../crew/Emblem.svelte';
   import type { CrewBoardRow } from '../../services/community.ts';
@@ -31,6 +32,7 @@
   let top = $state<CrewBoardRow[]>([]);
   // The collectable you show on your profile sits above your details here too.
   let shown = $state<{ collection: string; n: number }>();
+  let look = $state<number>();
   $effect(() => {
     const me = f.you;
     if (!me) { shown = undefined; return; }
@@ -52,9 +54,12 @@
     {@const you = f.you}
     {#if piece}
       <div class="featured">
-        <Clip clip={thumbUrl(piece.collection.id, piece.n)} label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)}/>
+        <button class="open" aria-label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)} onclick={() => look = 0}>
+          <Clip clip={thumbUrl(piece.collection.id, piece.n)} label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)}/>
+        </button>
         <small>{pieceName(piece.collection, piece.n)} · {piece.collection.name}</small>
       </div>
+      <Viewer list={[{ collection: piece.collection.id, n: piece.n }]} bind:index={look} client={f.client} viewer={f.you?.id} tip={f.actions.tip}/>
     {/if}
     <button class="line name" onclick={() => f.profile(you.name)}>
       <Avatar name={you.name} file={you.picture} look={you.look} load={f.picture} size={38}/>
@@ -141,6 +146,7 @@
 <style>
   .featured { display: grid; gap: 12px; margin-bottom: 14px; }
   .featured :global(.clip) { border-radius: 12px; border: 1px solid var(--stroke); }
+  .featured .open { display: block; padding: 0; width: 100%; text-align: left; border-radius: 12px; }
   .featured small { color: var(--dim); font-size: 12px; }
   .total { display: flex; align-items: center; gap: 12px; padding: 4px 0 8px; text-align: left; }
   .total strong { font-size: 40px; font-weight: 620; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }

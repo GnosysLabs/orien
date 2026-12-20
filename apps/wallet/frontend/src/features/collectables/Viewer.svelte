@@ -1,0 +1,92 @@
+<script lang="ts">
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import X from '@lucide/svelte/icons/x';
+  import { display } from '../../preferences.svelte.ts';
+  import Clip from './Clip.svelte';
+  import Details from './Details.svelte';
+  import type { CollectableRow, CommunityClient } from '../../services/community.ts';
+  import type { Tip } from '../community/tips.ts';
+  import { clipUrl, collections, pieceName, thumbUrl } from './collections.ts';
+
+  // One collectable, large: the clip, who owns it and what it costs, with arrows through
+  // the list it was opened from. Used on the Collectables page and on profiles.
+  let { list, index = $bindable(), client, viewer, tip, changed }: {
+    list: { collection: string; n: number }[]; index: number | undefined;
+    client?: CommunityClient; viewer?: number | null; tip?: Tip; changed?: () => void;
+  } = $props();
+  const { t } = display();
+  const at = $derived(index === undefined ? undefined : list[index]);
+  const collection = $derived(at && collections.find(c => c.id === at.collection));
+  let rows = $state<Record<string, CollectableRow>>({});
+
+  async function reload() {
+    const current = at;
+    if (!current || !client || !viewer) return;
+    try {
+      const answer = await client.request(viewer, { kind: 'collectables', collection: current.collection });
+      for (const item of answer.items) rows[current.collection + '/' + item.n] = item;
+    } catch { /* owner and price come back on the next try */ }
+    changed?.();
+  }
+  $effect(() => { at?.collection; viewer; void reload(); });
+
+  const close = () => { index = undefined; };
+  function step(by: number) {
+    if (index === undefined || !list.length) return;
+    index = (index + by + list.length) % list.length;
+  }
+  function keys(event: KeyboardEvent) {
+    if (index === undefined) return;
+    if (event.key === 'Escape') close();
+    else if (event.key === 'ArrowLeft') step(-1);
+    else if (event.key === 'ArrowRight') step(1);
+  }
+</script>
+
+<svelte:window onkeydown={keys}/>
+
+{#if at && collection}
+  {@const n = at.n}
+  {@const label = collection.name + ' · ' + pieceName(collection, n)}
+  <div class="view" role="dialog" aria-modal="true" aria-label={label}>
+    <button class="shade" aria-label={t('Close')} onclick={close}></button>
+    <div class="sheet">
+      <div class="stage">
+        {#key at.collection + '/' + n}
+          <Clip always clip={thumbUrl(at.collection, n)} full={clipUrl(at.collection, n)} {label}/>
+        {/key}
+        <span class="of">{(index ?? 0) + 1} / {list.length}</span>
+        {#if list.length > 1}
+          <button class="glass side left" aria-label={t('Back')} onclick={() => step(-1)}><ChevronLeft size={20}/></button>
+          <button class="glass side right" aria-label={t('Next')} onclick={() => step(1)}><ChevronRight size={20}/></button>
+        {/if}
+        <button class="glass top" aria-label={t('Close')} onclick={close}><X size={17}/></button>
+      </div>
+      <Details collection={at.collection} name={collection.name} title={pieceName(collection, n)} {n}
+        row={rows[at.collection + '/' + n]} {client} {viewer} {tip} {reload}/>
+    </div>
+  </div>
+{/if}
+
+<style>
+  .view { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 20px; }
+  .shade { position: absolute; inset: 0; background: rgba(0, 0, 0, .72); cursor: default; }
+  .sheet { position: relative; width: min(100%, 720px, max(320px, calc((100vh - 330px) * 16 / 9))); border-radius: 12px; overflow: hidden; background: var(--surface);
+    border: 1px solid var(--stroke); box-shadow: 0 24px 80px rgba(0, 0, 0, .5); }
+  .stage { position: relative; }
+  .glass { position: absolute; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: #fff;
+    background: rgba(0, 0, 0, .45); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, .14);
+    opacity: .85; transition: opacity .15s ease, background .15s ease, transform .15s ease; z-index: 3; }
+  .glass:hover { opacity: 1; background: rgba(0, 0, 0, .65); }
+  .glass.side { top: 50%; transform: translateY(-50%); }
+  .glass.side:hover { transform: translateY(-50%) scale(1.06); }
+  .glass.left { left: 12px; }
+  .glass.right { right: 12px; }
+  .glass.top { top: 12px; right: 12px; width: 34px; height: 34px; }
+  .of { position: absolute; left: 12px; top: 12px; z-index: 3; font-size: 11.5px; font-weight: 600; color: #fff; padding: 4px 10px;
+    border-radius: 99px; background: rgba(0, 0, 0, .45); backdrop-filter: blur(10px); font-variant-numeric: tabular-nums; }
+  @media (max-width: 520px) {
+    .view { padding: 10px; }
+  }
+</style>
