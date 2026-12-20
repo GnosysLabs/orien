@@ -170,3 +170,29 @@ The first three trials used the single-socket build with SHA-256
 `febe2ec0a20259163592b01ab6d603926cc2ba59c9281eefd9a476e099d862d6`.
 The fourth added discovery of per-CPU node IDs with SHA-256
 `6ec7bfe47ff9f6c458b62aef4d04e568a007c283be76fe61302eed96e60cbbb6`.
+
+### Dual EPYC 7B12 with eight NUMA nodes and preallocated huge pages
+
+On 2026-12-20 UTC the Linux host exposed two 64-core CPUs, 256 logical CPUs, eight
+NUMA nodes, no cgroup CPU quota and 9,601 free 2 MiB huge pages. The trial used
+the same per-node-capable Linux binary as the preceding trial, with batching enabled.
+No host settings changed. All runs mined for the same account, sequentially.
+
+Each full copy occupied 1,040 huge pages for the dataset and 128 for the cache.
+With eight copies and 256 worker scratchpads the process used 9,600 huge pages
+(18.75 GiB). The memory maps placed each dataset on its own node in node mode,
+while the two datasets in socket mode landed on nodes 0 and 4. The benchmark
+therefore compares different working sets and different memory placement.
+
+| Placement | Workers | Tries per second in report order | Mean KH/s | Accepted / submitted |
+| --- | ---: | --- | ---: | ---: |
+| Node | 256 | 80579, 80951, 80789, 80973, 80503, 81026, 80825 | 80.807 | 24 / 27 |
+| Socket | 256 | 19353, 19397, 19288, 19338, 19343, 19341 | 19.343 | 6 / 6 |
+| Node | 128 | 61082, 61185, 60975, 60724, 60767 | 60.947 | 10 / 10 |
+| Node, repeat | 256 | 80920, 80353, 81179, 80686, 81196, 80869, 81063, 80909, 81298 | 80.941 | 27 / 27 |
+
+The first run crossed from epoch 852 to 853. Three shares were not accepted near
+the transition and the CLI reported a share limit. The miner rebuilt the datasets and
+resumed without intervention. All 53 shares reported during epoch 853 across the four
+runs were accepted. No cgroup CPU throttling occurred. These are short-run measurements,
+not a guarantee of long-term earnings.
