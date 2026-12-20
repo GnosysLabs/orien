@@ -8675,7 +8675,9 @@
     return lookFrame(`<span class="face"${attrs}>${initial}${img}</span>`, look, size);
   }
   const initial = (name) => name.trim().charAt(0).toUpperCase();
-  const esc = (t) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  // Anything, made safe to put in the page: numbers and missing values too (a
+  // weekly Rays card's total is a number, and once broke the whole room).
+  const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   // Who reacted, for the bubble a hover (a long press on iPhones) shows over
   // a reaction: "Ana, Musty and 3 more". Only once the server sends names.
   function reactWho(r) {
