@@ -84,48 +84,48 @@
   const close = () => { if (stage !== 'sending') { buying = false; order = undefined; void reload(); } };
 </script>
 
-<div class="details">
-  <div class="head">
-    <div class="title">
-      <span class="kicker">{name} · #{String(n).padStart(2, '0')}</span>
+<div class="cb-details">
+  <div class="cb-head">
+    <div class="cb-title">
+      <span class="cb-kicker">{name} · #{String(n).padStart(2, '0')}</span>
       <strong>{title}</strong>
     </div>
     {#if row}
-      <div class="cost">
+      <div class="cb-cost">
         {#if row.price}
-          <span class="kicker">{t('Price')}</span>
-          <strong class="amount">{toOrn(row.price)} <small>ORN</small></strong>
+          <span class="cb-kicker">{t('Price')}</span>
+          <strong class="cb-amount">{toOrn(row.price)} <small>ORN</small></strong>
         {:else}
-          <span class="kicker">{t('Status')}</span>
-          <strong class="off">{t('Not for sale')}</strong>
+          <span class="cb-kicker">{t('Status')}</span>
+          <strong class="cb-off">{t('Not for sale')}</strong>
         {/if}
       </div>
     {/if}
   </div>
   {#if row}
-    <div class="row">
-      <div class="owner">
-        <span class="dot" class:mine={row.mine}></span>
+    <div class="cb-row">
+      <div class="cb-owner">
+        <span class="cb-dot" class:cb-mine={row.mine}></span>
         {#if row.mine}<span>{t('You own this')}</span>{:else if row.owner}<span>{format('Owned by {0}', row.owner)}</span>{/if}
       </div>
       {#if signedIn}
         {#if row.mine}
-          <div class="sell">
-            <label class="field">
+          <div class="cb-sell">
+            <label class="cb-field">
               <input inputmode="decimal" placeholder={t('Price in ORN')} bind:value={price} disabled={busy} onkeydown={e => { if (e.key === 'Enter') putOnSale(); }}/>
             </label>
             <button class="action primary" disabled={busy || !price.trim()} onclick={putOnSale}>{row.price ? t('Change price') : t('Put up for sale')}</button>
             {#if row.price}<button class="action" disabled={busy} onclick={() => setPrice(null)}>{t('Take off sale')}</button>{/if}
           </div>
         {:else if row.price}
-          <button class="action primary buy" disabled={busy || row.held || !wallet} onclick={startBuying}>
+          <button class="action primary cb-buy" disabled={busy || row.held || !wallet} onclick={startBuying}>
             {row.held ? t('Someone is buying this') : format('Buy for {0} ORN', toOrn(row.price))}
           </button>
         {/if}
       {/if}
     </div>
-    {#if !signedIn}<p class="fine">{t('Sign in to buy or sell.')}</p>{/if}
-    {#if message}<p class="alert" role="alert">{message}</p>{/if}
+    {#if !signedIn}<p class="cb-fine">{t('Sign in to buy or sell.')}</p>{/if}
+    {#if message}<p class="cb-alert" role="alert">{message}</p>{/if}
   {/if}
 </div>
 
@@ -134,19 +134,19 @@
     subtitle={stage === 'review' ? t('Check the details, then confirm.') : undefined} {close} busy={stage === 'sending'}
     submit={stage === 'review' ? pay : undefined}>
     {#if stage === 'done'}
-      <p class="alert">{format('The payment settled and {0} is now yours.', title)}</p>
+      <p class="cb-alert">{format('The payment settled and {0} is now yours.', title)}</p>
     {:else if stage === 'unknown'}
-      <p class="alert" role="alert">{problem}</p>
+      <p class="cb-alert" role="alert">{problem}</p>
     {:else}
       <Party role={t('To')} name={row?.owner ?? t('Owner')} address={payTo}/>
       <dl>
         <div><dt>{t('Price')}</dt><dd>{order.review.amount} ORN</dd></div>
         <div><dt>{t('Network fee')}</dt><dd>{order.review.fee} ORN</dd></div>
-        <div class="total"><dt>{t('Total')}</dt><dd>{order.total} ORN</dd></div>
+        <div class="cb-total"><dt>{t('Total')}</dt><dd>{order.total} ORN</dd></div>
       </dl>
-      {#if unavailable(wallet, payTo)}<p class="alert" role="alert">{unavailable(wallet, payTo)}</p>{/if}
-      <p class="fine">{t('Held for you for 15 minutes. This payment can’t be reversed.')}</p>
-      {#if stage === 'sending'}<p class="status" role="status">{t('Paying and waiting for the network. Don’t pay again.')}</p>{/if}
+      {#if unavailable(wallet, payTo)}<p class="cb-alert" role="alert">{unavailable(wallet, payTo)}</p>{/if}
+      <p class="cb-fine">{t('Held for you for 15 minutes. This payment can’t be reversed.')}</p>
+      {#if stage === 'sending'}<p class="cb-status" role="status">{t('Paying and waiting for the network. Don’t pay again.')}</p>{/if}
     {/if}
     {#snippet footer()}
       {#if stage === 'review'}
@@ -160,31 +160,37 @@
 {/if}
 
 <style>
-  .details { display: grid; gap: 14px; padding: 18px 22px 22px; }
-  .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
-  .title, .cost { display: grid; gap: 2px; }
-  .cost { text-align: right; }
-  .kicker { color: var(--dim); font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-  .title strong { font-size: 30px; font-weight: 620; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
-  .amount { font-size: 30px; font-weight: 620; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
-  .amount small { font-size: 14px; font-weight: 600; color: var(--dim); letter-spacing: 0; }
-  .off { font-size: 17px; font-weight: 540; color: var(--dim); line-height: 1.6; }
-  .owner { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13.5px; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); opacity: .5; }
-  .dot.mine { background: var(--accent); opacity: 1; box-shadow: 0 0 10px var(--accent); }
-  .details :global(button), .details :global(input) { font-family: inherit; }
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-  .sell { display: flex; gap: 10px; align-items: center; }
-  .field { height: 44px; box-sizing: border-box; width: 190px; min-width: 0; display: flex; align-items: center; border-radius: 12px; border: 1px solid var(--stroke); background: color-mix(in srgb, var(--ink) 6%, transparent); padding: 0 14px; transition: border-color .15s ease; }
-  .field:focus-within { border-color: var(--accent); }
-  .field input { flex: 1; min-width: 0; padding: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 15px; font-variant-numeric: tabular-nums; }
-  .sell .action, .buy { flex: none; height: 44px; box-sizing: border-box; padding: 0 20px; border-radius: 12px; white-space: nowrap; font-size: 14px; line-height: 1; }
-  .alert, .status { padding: 11px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--stroke); line-height: 1.5; color: var(--ink); margin: 0; }
-  .fine { color: var(--dim); font-size: 12.5px; line-height: 1.55; margin: 0; }
+  .cb-details { display: grid; gap: 14px; padding: 18px 22px 22px; }
+  .cb-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+  .cb-title, .cb-cost { display: grid; gap: 2px; }
+  .cb-cost { text-align: right; }
+  .cb-kicker { color: var(--dim); font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+  .cb-title strong { font-size: 30px; font-weight: 620; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .cb-amount { font-size: 30px; font-weight: 620; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .cb-amount small { font-size: 14px; font-weight: 600; color: var(--dim); letter-spacing: 0; }
+  .cb-off { font-size: 17px; font-weight: 540; color: var(--dim); line-height: 1.6; }
+  .cb-owner { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13.5px; }
+  .cb-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); opacity: .5; }
+  .cb-dot.cb-mine { background: var(--accent); opacity: 1; box-shadow: 0 0 10px var(--accent); }
+  .cb-details :global(button), .cb-details :global(input) { font-family: inherit; }
+  .cb-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .cb-sell { display: flex; gap: 10px; align-items: center; }
+  .cb-field { height: 44px; box-sizing: border-box; width: 190px; min-width: 0; display: flex; align-items: center; border-radius: 12px; border: 1px solid var(--stroke); background: color-mix(in srgb, var(--ink) 6%, transparent); padding: 0 14px; transition: border-color .15s ease; }
+  .cb-field:focus-within { border-color: var(--accent); }
+  .cb-field input { flex: 1; min-width: 0; padding: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 15px; font-variant-numeric: tabular-nums; }
+  /* Buttons look the same wherever a piece is opened, whatever the page around it styles. */
+  .cb-details .action { color: var(--ink); background: none; border: 1px solid var(--stroke); }
+  .cb-details .action:enabled:hover { background: var(--surface); }
+  .cb-details .action.primary { color: var(--background); background: var(--ink); border-color: transparent; }
+  .cb-details .action.primary:enabled:hover { background: var(--accent); }
+  .cb-details .action:disabled { opacity: .45; }
+  .cb-sell .action, .cb-buy { flex: none; height: 44px; box-sizing: border-box; padding: 0 20px; border-radius: 12px; white-space: nowrap; font-size: 14px; line-height: 1; }
+  .cb-alert, .cb-status { padding: 11px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--stroke); line-height: 1.5; color: var(--ink); margin: 0; }
+  .cb-fine { color: var(--dim); font-size: 12.5px; line-height: 1.55; margin: 0; }
   dl { display: grid; margin: 0; border-radius: 14px; background: var(--surface); border: 1px solid var(--divider); padding: 4px 16px; }
   dl div { display: flex; justify-content: space-between; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--divider); }
   dl div:last-child { border-bottom: 0; }
   dt { color: var(--dim); }
   dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
-  .total dt, .total dd { color: var(--ink); font-weight: 620; }
+  .cb-total dt, .cb-total dd { color: var(--ink); font-weight: 620; }
 </style>

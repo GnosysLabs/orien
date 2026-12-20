@@ -197,8 +197,14 @@ export function sampleCommunity(
       case 'profile': {
         const account = all.find(p => p.name.toLowerCase() === r.name.toLowerCase() && shown(p));
         if (!account) throw 'not-found';
-        return {account,wallets:[],mining:miners.find(m => m.name === account.name)};
+        return {account,wallets:[],mining:miners.find(m => m.name === account.name),collectables:account.id === me.id ? [{collection:'1',n:1},{collection:'1',n:2},{collection:'1',n:15}] : []};
       }
+      case 'collectables': return {items: Array.from({length: 35}, (_, i) => {
+        const n = i + 1, mine = [1, 2, 15].includes(n);
+        return {n, owner: mine ? me.name : n === 3 ? 'ember' : 'cyph3r', price: n === 3 ? 4000000000 : null, mine, held: false};
+      })};
+      case 'collectable_price': return {price: r.orn};
+      case 'collectable_feature': return {featured: r.collection && r.n ? {collection: r.collection, n: r.n} : null};
       case 'social': return social(r.id);
       case 'list': return {people:people.filter(p => shown(p) && p.id !== r.id &&
         (r.id === 1 && r.which === 'following' ? following.has(p.id) : p.id < 4)).map(p => ({...p,you_follow:following.has(p.id)}))};
