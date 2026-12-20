@@ -79,7 +79,7 @@
 </script>
 
 <div class="clip" bind:this={box} role="img" aria-label={label}>
-  {#if still !== clip}<img class="still" src={still} alt="" decoding="async" draggable="false"/>{/if}
+  {#if still !== clip}<img class="still" src={still} alt="" loading={always ? "eager" : "lazy"} decoding="async" draggable="false"/>{/if}
   {#if live}
     <video bind:this={video} class:dim={full && !bigReady} {src} class:ready muted loop playsinline preload="auto" disablepictureinpicture
       onloadeddata={() => { ready = true; }}></video>

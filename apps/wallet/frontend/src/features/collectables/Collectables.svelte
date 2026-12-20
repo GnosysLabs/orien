@@ -126,8 +126,8 @@
   .cbx-hero p { margin: 0; color: rgba(255, 255, 255, .78); font-size: 14px; line-height: 1.45; }
   .cbx-stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
   .cbx-stats > span { display: inline-flex; align-items: baseline; gap: 5px; padding: 6px 12px; border-radius: 999px; font-size: 12.5px;
-    color: rgba(255, 255, 255, .8); background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .14);
-    backdrop-filter: blur(10px); font-variant-numeric: tabular-nums; }
+    color: rgba(255, 255, 255, .8); background: rgba(20, 20, 22, .72); border: 1px solid rgba(255, 255, 255, .14);
+    font-variant-numeric: tabular-nums; }
   .cbx-stats b { color: #fff; font-weight: 650; font-size: 13.5px; }
 
   .cbx-rules { margin: 0; display: flex; gap: 10px; align-items: flex-start; color: var(--dim); font-size: 13px; line-height: 1.5; padding: 0 2px; }
@@ -139,8 +139,10 @@
     background: #0c0c0c; transition: border-color .15s ease, box-shadow .15s ease; }
   .cbx-card:hover .cbx-art { border-color: color-mix(in srgb, var(--ink) 35%, transparent); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
   .cbx-card:focus-visible .cbx-art { box-shadow: 0 0 0 2px var(--accent); }
+  /* No backdrop blur here or on the hero's pills: a blur is redrawn from what is under it
+     on every scroll frame, and dozens of them froze iPhones. Plain dark backgrounds instead. */
   .cbx-no { position: absolute; left: 8px; top: 8px; z-index: 3; font-size: 11px; font-weight: 650; color: #fff; padding: 2px 7px;
-    border-radius: 99px; background: rgba(0, 0, 0, .5); backdrop-filter: blur(6px); font-variant-numeric: tabular-nums; }
+    border-radius: 99px; background: rgba(0, 0, 0, .62); font-variant-numeric: tabular-nums; }
   .cbx-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 2px; min-width: 0; }
   .cbx-name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .cbx-price { flex: none; font-size: 12.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
