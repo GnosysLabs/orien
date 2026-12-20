@@ -112,7 +112,7 @@
         } else {
           settle = setTimeout(() => { active = true; }, 100);
         }
-      } else if (nearby && foreground && !viewers && preview && previouslyLoaded(preview.full)) {
+      } else if (nearby && foreground && !viewers && preview && previouslyLoaded(preview)) {
         retained.add(release);
         if (retained.size > (mobile ? 2 : 4)) retained.values().next().value!();
       } else {
@@ -132,7 +132,7 @@
 
   // Scrolling away, opening another viewer or leaving the page cancels
   // queued work. Read the piece and shape here so a resize cancels it too.
-  let preview = $state.raw<{ full: string; opening: string }>();
+  let preview = $state<string>();
   $effect(() => {
     preview = undefined;
     if (expanded || !active || !foreground || viewers || !shape) return;
@@ -142,8 +142,7 @@
       release();
       return;
     }
-    const opening = previewUrl(collection, n, shape === 'square', true);
-    return queuePreview(() => { preview = { full, opening }; });
+    return queuePreview(() => { preview = full; });
   });
 </script>
 
@@ -157,8 +156,8 @@
           if (e.currentTarget.getAttribute("src") !== fallback) e.currentTarget.setAttribute("src", fallback);
         }}/>
     {/if}
-    {#each preview ? [preview] : [] as urls (urls.full)}
-      <PreviewLoop full={urls.full} opening={urls.opening}/>
+    {#each preview ? [preview] : [] as full (full)}
+      <PreviewLoop {full}/>
     {/each}
   </div>
 {:else if mobile}
