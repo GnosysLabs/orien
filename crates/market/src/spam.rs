@@ -10,6 +10,8 @@ use std::sync::{Arc, Mutex, Weak};
 use tokio::sync::{Mutex as Gate, OwnedMutexGuard};
 
 const DAY: u64 = 86400;
+const SHORT_PAUSE: u64 = 300;
+const LONG_PAUSE: u64 = 1800;
 const WARNING: &str = "You already shared something similar. Please add new details to the original discussion instead.";
 const PAUSE: &str = "Give others a chance to respond. Please wait 30 seconds or edit your earlier message.";
 const FEED_PAUSE: &str = "Give others a chance to post. Please wait up to two minutes or reply on your previous post.";
@@ -75,15 +77,29 @@ fn compare(new: &[String], old: &[String], same_thread: bool) -> Match {
 
 impl Store {
     pub(crate) fn posting_open(&self, author: i64, at: u64) -> Result<()> {
-        let until: Option<u64> = self
+        self.check_pause(author, at, false)
+    }
+
+    pub(crate) fn room_posting_open(&self, author: i64, at: u64) -> Result<()> {
+        self.check_pause(author, at, true)
+    }
+
+    fn check_pause(&self, author: i64, at: u64, in_room: bool) -> Result<()> {
+        let pause: Option<(u64, u64)> = self
             .db
             .query_row(
-                "SELECT until FROM posting_pauses WHERE account=?1 AND until>?2",
+                "SELECT until,last FROM posting_pauses WHERE account=?1 AND until>?2",
                 params![author, at],
-                |r| r.get(0),
+                |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .optional()?;
-        if let Some(until) = until {
+        if let Some((until, last)) = pause {
+            // Only skip automatic pauses. A reviewed pause runs for a day
+            // from last, even when only a few minutes remain.
+            let automatic = matches!(until.checked_sub(last), Some(SHORT_PAUSE | LONG_PAUSE));
+            if in_room && automatic && self.room_moderator(author)? {
+                return Ok(());
+            }
             let minutes = (until - at).div_ceil(60);
             let unit = if minutes == 1 { "minute" } else { "minutes" };
             bail!("Public posting paused for repeated messages. Try again in {minutes} {unit}. You can still read and use private chats.");
@@ -108,8 +124,8 @@ impl Store {
         let strikes = prior.map_or(1, |(n, _)| n + 1);
         let wait = match strikes {
             1 => 0,
-            2 => 300,
-            _ => 1800,
+            2 => SHORT_PAUSE,
+            _ => LONG_PAUSE,
         };
         let tx = self.db.unchecked_transaction()?;
         tx.execute(
@@ -137,7 +153,7 @@ impl Store {
     }
 
     pub(crate) fn public_burst(&self, author: i64, place: Place, substantial: bool, at: u64) -> Result<()> {
-        self.posting_open(author, at)?;
+        self.check_pause(author, at, !matches!(place, Place::Community(..)))?;
         let (sql, parent, count, wait) = match place {
             Place::Edit(_) => return Ok(()),
             Place::Room(_) if !substantial => return Ok(()),
@@ -186,7 +202,7 @@ impl Store {
             params![author, post, at.saturating_sub(3600), body.trim()],
             |r| r.get(0),
         )?;
-        if shared {
+        if shared && !self.room_moderator(author)? {
             return self.repeated(author, at);
         }
         Ok(())
@@ -208,7 +224,7 @@ impl Store {
         if pause {
             let changed = tx.execute(
                 "UPDATE posting_pauses SET until=?2, last=?3 WHERE account=?1 AND last>?4 AND until<=?5",
-                params![author, at + DAY, at, at.saturating_sub(DAY), at + 1800],
+                params![author, at + DAY, at, at.saturating_sub(DAY), at + LONG_PAUSE],
             )?;
             if changed == 0 {
                 bail!("This pause has expired or was already extended.")
@@ -280,6 +296,21 @@ impl Store {
         Ok(repeat >= 0.65)
     }
 
+    // Moderators can repeat group announcements. No history or topic
+    // context means no repeat score, while normal content screening runs.
+    fn repetition_context(&self, author: i64, place: Place, body: &str, at: u64) -> Result<(Vec<String>, Option<Value>)> {
+        if matches!(place, Place::Room(_) | Place::Edit(_)) && self.room_moderator(author)? {
+            return Ok((vec![], None));
+        }
+        let candidates = self.history(author, place, body, at)?;
+        let thread = if body.trim().chars().count() >= 60 {
+            self.topic_context(author, place, at)?
+        } else {
+            None
+        };
+        Ok((candidates, thread))
+    }
+
     fn history(&self, author: i64, place: Place, text: &str, at: u64) -> Result<Vec<String>> {
         let new = words(text);
         if new.iter().map(|s| s.chars().count()).sum::<usize>() < 18 && !text.contains("://") {
@@ -326,16 +357,11 @@ pub(crate) async fn check(app: &App, author: i64, place: Place, body: &str, text
     let (old, thread) = {
         let store = app.store();
         let at = now();
-        let candidates = store.history(author, place, body, at).map_err(refused)?;
+        let context = store.repetition_context(author, place, body, at).map_err(refused)?;
         store
             .public_burst(author, place, body.trim().chars().count() >= 60, at)
             .map_err(refused)?;
-        let thread = if body.trim().chars().count() >= 60 {
-            store.topic_context(author, place, at).map_err(refused)?
-        } else {
-            None
-        };
-        (candidates, thread)
+        context
     };
     if text.is_empty() {
         return Ok(false);
@@ -405,6 +431,50 @@ mod tests {
         assert!(s.review_spam(id, true, at + 4002).is_err());
         assert_eq!(repeat(at + 4003), WARNING);
         assert_eq!(repeat(at + 4004 + DAY), WARNING);
+    }
+
+    #[test]
+    fn moderators_can_repeat_in_chat_only_while_their_role_is_active() {
+        let (s, a, b) = setup();
+        let body = "Please use the support channel for help with your wallet and never share recovery words.";
+        let id = s.room_send(a, body, &[], None, None).unwrap();
+        let post = s.add_post(b, "Updates", None).unwrap();
+        s.room_share_post(a, "", post).unwrap();
+        s.room_set_moderator(a, true).unwrap();
+        let at = now();
+        for place in [Place::Room(None), Place::Room(Some(id)), Place::Edit(id)] {
+            assert_eq!(s.repetition_context(a, place, body, at).unwrap(), (vec![], None));
+        }
+        s.room_share_post(a, "", post).unwrap();
+        assert!(s.repetition_context(a, Place::Community(None, None), body, at).is_err());
+        let strikes: u64 = s.db.query_row("SELECT strikes FROM posting_pauses WHERE account=?1", [a], |r| r.get(0)).unwrap();
+        assert_eq!(strikes, 1);
+        s.room_set_moderator(a, false).unwrap();
+        assert!(s.repetition_context(a, Place::Room(None), body, at).is_err());
+        assert!(s.check_share(a, post, "", at).is_err());
+    }
+
+    #[test]
+    fn moderator_chat_ignores_existing_automatic_pauses_but_respects_admin_review() {
+        let (s, a, _) = setup();
+        let id = s.room_send(a, "First message", &[], None, None).unwrap();
+        let at = now();
+        s.repeated::<()>(a, at - 20).unwrap_err();
+        s.repeated::<()>(a, at).unwrap_err();
+        assert!(s.room_limit(a).is_err());
+        s.room_set_moderator(a, true).unwrap();
+        s.room_limit(a).unwrap();
+        s.room_check_edit(a, id, "Changed message").unwrap();
+        s.public_burst(a, Place::Room(None), true, at).unwrap();
+        assert!(s.public_burst(a, Place::Community(None, None), false, at).is_err());
+        s.room_set_moderator(a, false).unwrap();
+        assert!(s.room_limit(a).is_err());
+        s.room_set_moderator(a, true).unwrap();
+        s.repeated::<()>(a, at + 301).unwrap_err();
+        s.room_posting_open(a, at + 302).unwrap();
+        s.repeated::<()>(a, at + 2200).unwrap_err();
+        s.review_spam(s.open_reports().unwrap()[0].id, true, at + 2201).unwrap();
+        assert!(s.room_posting_open(a, at + 2201 + DAY - 60).is_err());
     }
 
     #[test]

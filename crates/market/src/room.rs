@@ -411,7 +411,7 @@ impl Store {
 
     /// The send limit: `A_MINUTE` a minute, `A_DAY` a day.
     pub(crate) fn room_limit(&self, account: i64) -> Result<()> {
-        self.posting_open(account, now())?;
+        self.room_posting_open(account, now())?;
         let since = |seconds: u64| -> Result<i64> {
             Ok(self.db.query_row(
                 "SELECT COUNT(*) FROM room_messages WHERE author = ?1 AND created > ?2",
@@ -800,7 +800,7 @@ impl Store {
     /// new words are screened: only their own words, never a red envelope,
     /// a wheel win or a shared post. Gives the tidied words.
     pub fn room_check_edit(&self, author: i64, id: i64, body: &str) -> Result<String> {
-        self.posting_open(author, now())?;
+        self.room_posting_open(author, now())?;
         self.may_talk(author)?;
         let found: Option<(String, bool)> = self
             .db

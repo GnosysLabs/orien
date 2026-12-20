@@ -195,7 +195,7 @@ impl Store {
     /// `FOR`, taking `PRICE` settled Rays (none from the free accounts).
     /// Gives the shout's id.
     pub fn shout_start(&self, account: i64, message: i64, at: u64) -> Result<i64> {
-        self.posting_open(account, at)?;
+        self.room_posting_open(account, at)?;
         let found: Option<(i64, bool)> = self
             .db
             .query_row("SELECT author, removed = 1 FROM room_messages WHERE id = ?1", [message], |r| Ok((r.get(0)?, r.get(1)?)))
