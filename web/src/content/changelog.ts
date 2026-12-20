@@ -29,7 +29,6 @@ export const CHANGELOG: Entry[] = [
     date: '2026-12-20',
     products: ['wallet'],
     version: '2.3.1',
-    unreleased: true,
     title: 'Smoother Collectables previews and safer purchase retries',
     changes: [
       'If a Collectables purchase is interrupted, the wallet checks the original payment before you can pay again. Reopening the wallet preserves unfinished purchases.',
