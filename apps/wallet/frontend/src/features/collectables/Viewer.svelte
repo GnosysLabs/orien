@@ -71,8 +71,10 @@
         {/if}
         <button class="glass top" aria-label={t('Close')} onclick={close}><X size={17}/></button>
       </div>
-      <Details collection={at.collection} name={collection.name} title={pieceName(collection, n)} {n}
-        row={rows[at.collection + '/' + n]} {client} {viewer} {tip} {pay} {reload}/>
+      {#key viewer + '/' + at.collection + '/' + n}
+        <Details collection={at.collection} name={collection.name} title={pieceName(collection, n)} {n}
+          row={rows[at.collection + '/' + n]} {client} {viewer} {tip} {pay} {reload}/>
+      {/key}
     </div>
   </div>
 {/if}

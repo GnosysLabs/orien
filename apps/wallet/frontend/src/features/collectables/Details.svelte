@@ -4,7 +4,7 @@
   import type { CollectableRow, CommunityClient } from '../../services/community.ts';
   import { confirmed, current, reviewTip, unavailable, type Tip, type TipReview } from '../community/tips.ts';
   import { fromOrn, toOrn } from './collections.ts';
-  import type { Pay } from './pay.ts';
+  import { checkout, settled, type Pay, type Purchase, type Receipt } from './pay.ts';
   import { display } from '../../preferences.svelte.ts';
 
   // Who owns one collectable and what it costs. The owner prices it; anyone else can buy
@@ -49,55 +49,116 @@
     void setPrice(units);
   }
 
-  async function startBuying() {
-    if (!client || !viewer || !(wallet || phone)) return;
-    problem = ''; order = undefined; stage = 'review'; secret = '';
-    const held = await run(() => client.request(viewer, { kind: 'collectable_hold', collection, n }),
-      t('This one can’t be bought right now.'));
-    if (!held?.pay_to) return;
-    payTo = held.pay_to; amount = toOrn(held.price);
-    if (!wallet) { buying = true; return; }
-    try { order = await reviewTip(wallet, held.pay_to, amount); buying = true; }
-    catch (e) { message = typeof e === 'string' ? e : t('Fee unavailable. Please try again.'); }
+  let hold = $state<{ pay_to: string; price: number; until: number }>();
+  let pending = $state.raw<Purchase>();
+  let blocked = $state(false);
+  function journal() { return checkout(viewer!, collection, n, localStorage); }
+
+  $effect(() => {
+    if (!viewer || !row) return;
+    try {
+      const book = journal();
+      const saved = book.read();
+      if (row.mine && saved) book.clear(saved);
+      pending = row.mine ? undefined : saved;
+    } catch { blocked = true; }
+  });
+
+  function uncertain() {
+    stage = 'unknown';
+    problem = t('Payment unconfirmed. Do not pay again. Check the original payment.');
   }
 
-  // The payment is made. Only claiming it is retried, while the network catches up.
-  async function claim(receipt: { from: string; seq: number }) {
-    if (!client || !viewer) return;
+  async function startBuying() {
+    if (busy || buying || blocked || !client || !viewer || !(wallet || phone)) return;
+    problem = ''; order = undefined; stage = 'review'; secret = ''; message = '';
+    busy = true;
+    try {
+      // Reread before every checkout, even after leaving or reopening the viewer.
+      pending = journal().read();
+      if (pending) {
+        buying = true; stage = 'sending';
+        const saved = pending;
+        try {
+          if (await settled(saved, wallet?.explore ?? phone?.explore)) {
+            await claim(saved);
+            return;
+          }
+        } catch { /* Keep the original reference for a later check. */ }
+        uncertain();
+        return;
+      }
+      // A cancelled review can reuse its original, unexpired reservation.
+      if (!hold || hold.until * 1000 <= Date.now()) {
+        const held = await client.request(viewer, { kind: 'collectable_hold', collection, n });
+        if (!held?.pay_to) throw 'refused';
+        hold = { ...held, pay_to: held.pay_to };
+      }
+      payTo = hold.pay_to; amount = toOrn(hold.price);
+      if (wallet) order = await reviewTip(wallet, payTo, amount);
+      buying = true;
+    } catch (e) {
+      message = typeof e === 'string' && e !== 'refused' ? e : t('This one can’t be bought right now.');
+    } finally { busy = false; }
+  }
+
+  // Only retry delivery of the original receipt. Never call Send from here.
+  async function claim(p: Purchase) {
+    if (!client || !viewer) { uncertain(); return; }
+    const book = journal();
     for (let i = 0; i < 12; i++) {
       try {
-        await client.request(viewer, { kind: 'collectable_buy', collection, n, ...receipt });
-        stage = 'done'; await reload(); return;
+        await client.request(viewer, { kind: 'collectable_buy', collection, n, from: p.from, seq: p.seq });
       } catch (e) {
-        if (e !== 'refused' && e !== 'unavailable') break;
+        if (i === 11 || (e !== 'refused' && e !== 'unavailable' && !/isn.t settled on the network yet/i.test(String(e)))) break;
+        await new Promise(done => setTimeout(done, 5000));
+        continue;
       }
-      await new Promise(done => setTimeout(done, 5000));
+      stage = 'done'; hold = undefined;
+      try { book.clear(p); pending = undefined; } catch { blocked = true; }
+      await reload();
+      return;
     }
-    stage = 'unknown';
-    problem = t('Your payment went through, but this collectable hasn’t moved to you yet. Don’t pay again: check back in a few minutes.');
+    uncertain();
   }
 
   async function pay() {
-    const account = wallet, review = order;
-    if (!client || !viewer) return;
-    if (!account && phone) {
-      stage = 'sending'; problem = '';
-      let receipt: { from: string; seq: number };
-      try { receipt = await phone.send(payTo, amount, phone.password() ? secret : null); }
-      catch (e) { stage = 'review'; problem = typeof e === 'string' && e ? e : t('Result unknown. Check Activity before sending again.'); return; }
-      await claim(receipt);
-      return;
-    }
-    if (!account || !review || !current(account, review, payTo)) return;
+    const account = wallet, review = order, reservation = hold;
+    if (stage !== 'review' || !buying || !client || !viewer || !reservation || pending || blocked) return;
+    if (account ? !review || !current(account, review, payTo) : !phone || (phone.password() && !secret)) return;
     stage = 'sending'; problem = '';
-    let receipt: { from: string; seq: number };
-    try { receipt = confirmed(review, await account.payments.submit(review.owner, review.review)); }
-    catch (e) {
-      stage = 'unknown';
-      problem = typeof e === 'string' ? e : t('Result unknown. Check Activity before sending again.');
-      return;
-    }
-    await claim(receipt);
+    let submitted = false;
+    try {
+      const expected: Receipt = account && review
+        ? { from: review.owner, seq: Number(review.review.sequence) }
+        : await phone!.prepare();
+      const book = journal();
+      const p = { ...expected, to: payTo, units: reservation.price, until: reservation.until, confirmed: false };
+      if (Date.now() >= p.until * 1000) {
+        stage = 'unknown'; problem = t('Your hold expired. Check the price again.'); return;
+      }
+      book.begin(p);
+      pending = p;
+      submitted = true;
+      const receipt = account && review
+        ? confirmed(review, await account.payments.submit(review.owner, review.review))
+        : await phone!.send(payTo, amount, phone!.password() ? secret : null, expected);
+      book.confirm(p, receipt);
+      pending = { ...p, confirmed: true };
+      await claim(pending);
+    } catch (e) {
+      // Only explicit pre-signing failures can reopen a review. Transport
+      // errors, interrupted approvals and missing replies may hide a debit.
+      const refused = ['Payment approval cancelled.', 'Approval cancelled.', 'Cancelled.', 'password: wrong', 'password: needed',
+        'Insufficient funds for this purchase.', 'The selected wallet changed.'];
+      if (submitted && pending && refused.includes(String(e))) {
+        try { journal().clear(pending); pending = undefined; submitted = false; } catch { blocked = true; }
+      }
+      if (submitted) { uncertain(); return; }
+      stage = 'review';
+      problem = e === 'Insufficient funds for this purchase.' ? t('Insufficient funds for this purchase.')
+        : t('Couldn’t start payment. Check your wallet and approval.');
+    } finally { secret = ''; }
   }
 
   const close = () => { if (stage !== 'sending') { buying = false; order = undefined; void reload(); } };
@@ -136,8 +197,12 @@
             <button class="action primary" disabled={busy || !price.trim()} onclick={putOnSale}>{row.price ? t('Change price') : t('Put up for sale')}</button>
             {#if row.price}<button class="action" disabled={busy} onclick={() => setPrice(null)}>{t('Take off sale')}</button>{/if}
           </div>
+        {:else if blocked}
+          <p class="cb-alert" role="alert">{t('Check Activity and any pending payments in Send before trying again.')}</p>
+        {:else if pending}
+          <button class="action primary cb-buy" disabled={busy || buying} onclick={startBuying}>{t('Check payment')}</button>
         {:else if row.price}
-          <button class="action primary cb-buy" disabled={busy || row.held || !(wallet || phone)} onclick={startBuying}>
+          <button class="action primary cb-buy" disabled={busy || buying || row.held || !(wallet || phone)} onclick={startBuying}>
             {row.held ? t('Someone is buying this') : format('Buy for {0} ORN', toOrn(row.price))}
           </button>
         {/if}
@@ -148,8 +213,8 @@
   {/if}
 </div>
 
-{#if buying && (order || phone)}
-  <Modal title={stage === 'done' ? t('It’s yours') : format('Buy {0}', title)}
+{#if buying}
+  <Modal z={40} title={stage === 'done' ? t('It’s yours') : format('Buy {0}', title)}
     subtitle={stage === 'review' ? t('Check the details, then confirm.') : undefined} {close} busy={stage === 'sending'}
     submit={stage === 'review' ? pay : undefined}>
     {#if stage === 'done'}

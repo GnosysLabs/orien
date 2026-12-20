@@ -20810,14 +20810,25 @@
   function phonePay(current) {
     return {
       password: () => !!(view && view.locked && !view.biometric),
-      async send(to, amount, password) {
+      async prepare() {
         if (!current()) throw "This account changed. Open Collectables again.";
-        try {
-          if (!password && view && view.biometric) await invoke("biometric_unlock");
-          const sent = await invoke("send_payment", { to, amount: String(amount), password });
-          if (sent && sent.earlier) throw "An earlier payment from this wallet had to finish first, so nothing was sent yet. Tap Buy again.";
-          return { from: view.address, seq: sent.seq };
-        } catch (error) { throw String(error).replace(/^Error: /, ""); }
+        const fresh = await invoke("overview_now");
+        if (!current() || !fresh.quorum || fresh.address !== view?.address)
+          throw "Could not verify the current wallet. Refresh and try again.";
+        if (fresh.biometric) await invoke("biometric_unlock");
+        if (!current() || fresh.address !== view?.address) throw "The wallet changed.";
+        return { from: fresh.address, seq: fresh.payments };
+      },
+      async send(to, amount, password, expected) {
+        if (!current() || view?.address !== expected.from) throw "The wallet changed.";
+        const sent = await invoke("send_payment_at", { to, amount: String(amount), at: expected.seq, expectedFrom: expected.from, password });
+        if (sent?.earlier || sent?.to !== to || sent.seq !== expected.seq || view?.address !== expected.from)
+          throw "Could not confirm this payment.";
+        return { from: expected.from, seq: sent.seq };
+      },
+      explore(query) {
+        if (!current() || query.kind !== "address") throw "Account changed.";
+        return invoke("explorer", { path: "/address/" + query.address });
       },
     };
   }

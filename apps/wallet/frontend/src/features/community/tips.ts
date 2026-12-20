@@ -1,3 +1,4 @@
+import type { ExplorerRead } from '../../services/explorer.ts';
 import type { Snapshot } from '../../services/wallet.ts';
 
 // Narrow subset of Send's contracts. A host can include Community without
@@ -20,11 +21,11 @@ interface Payments {
   submit(owner: string, review: Review): Promise<Receipt>;
 }
 
-export function tipWallet(controls: { payments?: Payments } | undefined,
+export function tipWallet(controls: { payments?: Payments; explore?: ExplorerRead } | undefined,
   snapshot: Snapshot & { payment?: PaymentState }) {
   if (!controls?.payments || !snapshot.payment) return;
   return {
-    payments: controls.payments, state: snapshot.payment, owner: snapshot.overview.address,
+    payments: controls.payments, explore: controls.explore, state: snapshot.payment, owner: snapshot.overview.address,
     name: ((snapshot.wallets?.find(w => w.address === snapshot.overview.address)?.icon ?? "") + " " + (snapshot.walletName ?? "")).trim(), balance: snapshot.overview.balance,
   };
 }

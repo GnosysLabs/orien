@@ -2079,17 +2079,17 @@ fn quote(amount: String) -> money::Quote {
 /// Sends `amount` to the address `to` and waits until it is final.
 #[tauri::command]
 async fn send_payment(app: AppHandle, to: String, amount: String, password: Option<String>) -> Result<send::Sent, String> {
-    send_payment_inner(app, to, amount, None, password).await
+    send_payment_inner(app, to, amount, None, None, password).await
 }
 
 /// The same payment, but only under the order number the shop reviewed. If
 /// another payment is ahead, it finishes and this one is not signed.
 #[tauri::command]
-async fn send_payment_at(app: AppHandle, to: String, amount: String, at: u64, password: Option<String>) -> Result<send::Sent, String> {
-    send_payment_inner(app, to, amount, Some(at), password).await
+async fn send_payment_at(app: AppHandle, to: String, amount: String, at: u64, expected_from: Option<String>, password: Option<String>) -> Result<send::Sent, String> {
+    send_payment_inner(app, to, amount, Some(at), expected_from, password).await
 }
 
-async fn send_payment_inner(app: AppHandle, to: String, amount: String, at: Option<u64>, password: Option<String>) -> Result<send::Sent, String> {
+async fn send_payment_inner(app: AppHandle, to: String, amount: String, at: Option<u64>, expected_from: Option<String>, password: Option<String>) -> Result<send::Sent, String> {
     let to: AccountId = to.trim().parse().map_err(|_| "That is not an Orien address. An address is 64 letters and digits.".to_string())?;
     let amount = money::read(&amount)?;
     let dir = folder(&app)?;
@@ -2109,7 +2109,27 @@ async fn send_payment_inner(app: AppHandle, to: String, amount: String, at: Opti
             return Err("That is this wallet's own address.".into());
         }
         let client = wallet_client(&genesis)?;
-        let sent = send::send_order_at(&client, &mut wallet, money::fees(GENESIS), orien_ledger::Kind::Payment, to, amount, at);
+        let fees = money::fees(GENESIS);
+        let kind = orien_ledger::Kind::Payment;
+        let sent = if let Some(expected) = expected_from {
+            // Collectables journals a specific wallet and sequence before approval.
+            // Never finish a different pending order (even one with the same price).
+            if expected != wallet.address().to_string() {
+                return Err("The selected wallet changed.".into());
+            }
+            let total = i128::from(amount) + i128::from(fees.on(&kind, amount));
+            send::send_order_checked(&client, &mut wallet, fees, kind, to, amount, at, |status, pending| {
+                if Some(status.seq) != at || !pending.is_empty() || !status.locks.is_empty() {
+                    return Err("Check your pending payment in Activity.".into());
+                }
+                if status.spendable.is_some_and(|balance| balance < total) {
+                    return Err("Insufficient funds for this purchase.".into());
+                }
+                Ok(())
+            })
+        } else {
+            send::send_order_at(&client, &mut wallet, fees, kind, to, amount, at)
+        };
         if let Ok(sent) = &sent {
             record_sent(&dir, &wallet.address().to_string(), sent);
         }
