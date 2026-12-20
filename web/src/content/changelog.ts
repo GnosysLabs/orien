@@ -26,6 +26,18 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-12-20',
+    products: ['orien'],
+    version: '1.11.8',
+    title: 'Machines mining for one account no longer find the same shares',
+    changes: [
+      'Since 1.11.4, every machine mining for one account searched the same narrow range of numbers, so machines on one account kept finding the same shares. Validators keep one copy of each share, so the copies earned nothing, while each machine still showed its copy as taken by validators. The more machines an account had, the more of its work was lost.',
+      'Each machine now searches a range of its own, so the shares it finds are its own. Nothing changes for validators, and miners still tell them which validators they couldn’t reach exactly as before.',
+      'Orien Wallet gets the same fix in its next release.',
+    ],
+    unreleased: true,
+  },
+  {
     date: '2026-12-19',
     products: ['wallet'],
     version: '2.2.0',

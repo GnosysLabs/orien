@@ -85,9 +85,10 @@ struct Workers {
     seed: Hash32,
     target: u64,
     threads: usize,
-    /// The report every nonce searched carries (see `reach`), if any, and
-    /// the nonce the search began at.
-    report: Option<u64>,
+    /// The places of the validators every nonce searched reports could not
+    /// be reached (see `reach`), if it carries a report, and the nonce the
+    /// search began at.
+    report: Option<Vec<u16>>,
     first: u64,
     halt: Arc<AtomicBool>,
     tries: Arc<AtomicU64>,
@@ -105,7 +106,7 @@ impl Workers {
         target: u64,
         threads: usize,
         next: u64,
-        report: Option<u64>,
+        report: Option<Vec<u16>>,
     ) -> Workers {
         let batch = ready.batch();
         let halt = Arc::new(AtomicBool::new(false));
@@ -235,7 +236,7 @@ pub fn run_adjustable(
                 let turn = (rounds / 12) as usize % missed.len();
                 missed.rotate_left(turn);
             }
-            reach::prefix(&missed)
+            reach::reported(&missed)
         });
         rounds += 1;
         // Other work, another number of threads or another report: the old
@@ -268,12 +269,15 @@ pub fn run_adjustable(
         let ready = &prepared.as_ref().expect("set above").1;
         let running = workers.get_or_insert_with(|| {
             // Under a report, from a random place in the bits below it,
-            // with room to spare.
-            next = match says {
-                Some(says) => says | (random() & (reach::COUNT_MASK >> 2)),
+            // with room to spare. The report's top is picked at random too,
+            // from the many that say the same: the other machines mining for
+            // this account report nearly the same, and with one top they
+            // went through the same nonces and found the same shares.
+            next = match &says {
+                Some(says) => reach::search_prefix(says, random()) | (random() & (reach::COUNT_MASK >> 2)),
                 None => reach::plain(next),
             };
-            Workers::start(ready, account, seed, target, want, next, says)
+            Workers::start(ready, account, seed, target, want, next, says.clone())
         });
         // Search for a few seconds, then check the epoch again.
         let (started, before) = (Instant::now(), running.tries.load(Ordering::Relaxed));
