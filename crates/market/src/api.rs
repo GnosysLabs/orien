@@ -2888,6 +2888,9 @@ async fn profile(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path
     let mining = app.community().stats_of(id);
     let mut answer = json!({ "account": account, "listings": listings, "swaps_done": swaps_done, "wallets": wallets, "mining": mining });
     answer["account"]["look"] = store.look(id)?;
+    if let Some((collection, n)) = store.featured_collectable(id, crate::store::now())? {
+        answer["featured"] = json!({ "collection": collection, "n": n });
+    }
     // Signed in: whether you've blocked this person.
     if let Some(viewer) = viewer {
         answer["blocked"] = json!(store.blocked_by(viewer, id)?);

@@ -1909,5 +1909,6 @@
   "This spot is kept for your waiting egg. It moves in when it hatches.": "이 자리는 부화를 기다리는 알을 위해 비워 두었습니다. 부화하면 여기로 옵니다.",
   "This account can't enter the Carnival Arena right now.": "이 계정은 지금 카니발 아레나에 입장할 수 없습니다.",
   "Invalid request body.": "요청 내용이 올바르지 않습니다.",
-  "Collectables": "컬렉터블"
+  "Collectables": "컬렉터블",
+  "Each collectable is one of a kind and can be owned by only one person. Open one to see its owner and price. Buy it from them with ORN, with no fee, and sell it again whenever you like. You can hold up to 3 from each collection, and feature one on your profile.": "모든 컬렉터블은 하나뿐이며 한 사람만 소유할 수 있습니다. 열어서 소유자와 가격을 확인하세요. ORN으로 수수료 없이 구매하고 언제든 다시 팔 수 있습니다. 컬렉션마다 최대 3개까지 보유할 수 있고, 하나는 프로필에 표시할 수 있습니다."
 }

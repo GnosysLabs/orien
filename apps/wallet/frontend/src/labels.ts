@@ -1202,6 +1202,7 @@ export const labels = [
   'This spot is kept for your waiting egg. It moves in when it hatches.',
   "This account can't enter the Carnival Arena right now.", "Invalid request body.",
   'Collectables',
+  'Each collectable is one of a kind and can be owned by only one person. Open one to see its owner and price. Buy it from them with ORN, with no fee, and sell it again whenever you like. You can hold up to 3 from each collection, and feature one on your profile.',
 ] as const;
 
 // Product and theme names retain their spelling across languages.
