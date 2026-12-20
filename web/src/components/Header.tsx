@@ -420,7 +420,7 @@ export function Header() {
   const admin = pathname.startsWith("/admin");
 
   return (
-    <header className={`sticky top-0 z-30 print:hidden border-b border-line/70 bg-bg/55 backdrop-blur-md ${SIDEBAR && !admin ? "lg:hidden" : ""}`}>
+    <header className={`sticky top-0 ${admin ? "z-50" : "z-30"} print:hidden border-b border-line/70 bg-bg/55 backdrop-blur-md ${SIDEBAR && !admin ? "lg:hidden" : ""}`}>
       <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-3 px-4">
         <Link
           href={admin ? "/admin/" : "/"}
@@ -432,7 +432,7 @@ export function Header() {
 
         {admin ? (
           <>
-            <span className="ml-1 shrink-0 rounded-md border border-line px-2 py-0.5 text-xs font-semibold text-muted">
+            <span className="ml-1 hidden shrink-0 rounded-md border border-line px-2 py-0.5 text-xs font-semibold text-muted sm:block">
               Admin
             </span>
             <AdminNav />
