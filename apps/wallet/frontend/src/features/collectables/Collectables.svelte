@@ -5,11 +5,11 @@
   import Gem from '@lucide/svelte/icons/gem';
   import X from '@lucide/svelte/icons/x';
   import { display } from '../../preferences.svelte.ts';
-  import Clip from './Clip.svelte';
+  import GalleryMedia from './GalleryMedia.svelte';
   import Details from './Details.svelte';
   import type { CollectableRow, CommunityClient } from '../../services/community.ts';
   import type { Tip } from '../community/tips.ts';
-  import { clipUrl, collections, itemsOf, numbered, pieceName, thumbUrl, toOrn } from './collections.ts';
+  import { collections, itemsOf, numbered, pieceName, toOrn } from './collections.ts';
 
   let { menu, banner, exit, client, viewer, tip }: {
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; exit: () => void;
@@ -73,7 +73,7 @@
       <div class="grid">
         {#each items as n (n)}
           <button class="card" aria-label={collection.name + ' · ' + pieceName(collection, n)} onclick={() => open = n}>
-            <Clip hold={open !== undefined} clip={thumbUrl(collection.id, n)} label={collection.name + ' · ' + pieceName(collection, n)}/>
+            <GalleryMedia hold={open !== undefined} collection={collection.id} {n} label={collection.name + ' · ' + pieceName(collection, n)}/>
             <span class="no">#{numbered(n)} {pieceName(collection, n)}</span>
             {#if rows[n]?.price}<span class="cost">{toOrn(rows[n]!.price!)} ORN</span>{/if}
           </button>
@@ -89,7 +89,7 @@
       <div class="sheet">
         <div class="stage">
           {#key n}
-            <Clip always clip={thumbUrl(collection.id, n)} full={clipUrl(collection.id, n)} label={collection.name + ' · ' + pieceName(collection, n)}/>
+            <GalleryMedia expanded collection={collection.id} {n} label={collection.name + ' · ' + pieceName(collection, n)}/>
           {/key}
           <span class="of">{n} / {collection.count}</span>
           <button class="glass side left" aria-label={t('Back')} onclick={() => step(-1)}><ChevronLeft size={20}/></button>
@@ -130,6 +130,10 @@
     border-radius: 99px; background: rgba(0, 0, 0, .55); backdrop-filter: blur(6px); font-variant-numeric: tabular-nums; }
   .cost { position: absolute; right: 8px; bottom: 7px; font-size: 11.5px; font-weight: 600; color: #fff; padding: 2px 7px;
     border-radius: 99px; background: rgba(0, 0, 0, .55); backdrop-filter: blur(6px); font-variant-numeric: tabular-nums; }
+  @media (hover: none) {
+    .card:hover { transform: none; }
+    .no, .cost { background: rgba(0, 0, 0, .72); backdrop-filter: none; }
+  }
   .view { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; padding: 20px; }
   .shade { position: absolute; inset: 0; background: rgba(0, 0, 0, .72); cursor: default; }
   .sheet { position: relative; width: min(100%, 720px); border-radius: 12px; overflow: hidden; background: var(--surface);
