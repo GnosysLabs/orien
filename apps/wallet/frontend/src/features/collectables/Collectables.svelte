@@ -6,7 +6,7 @@
   import X from '@lucide/svelte/icons/x';
   import { display } from '../../preferences.svelte.ts';
   import Clip from './Clip.svelte';
-  import { clipUrl, collections, itemsOf, numbered } from './collections.ts';
+  import { clipUrl, collections, itemsOf, numbered, thumbUrl } from './collections.ts';
 
   let { menu, banner, exit }: {
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; exit: () => void;
@@ -58,7 +58,7 @@
       <div class="grid">
         {#each items as n (n)}
           <button class="card" aria-label={collection.name + ' · ' + numbered(n)} onclick={() => open = n}>
-            <Clip clip={clipUrl(collection.id, n)} label={collection.name + ' · ' + numbered(n)}/>
+            <Clip hold={open !== undefined} clip={thumbUrl(collection.id, n)} label={collection.name + ' · ' + numbered(n)}/>
             <span class="no">#{numbered(n)}</span>
           </button>
         {/each}
@@ -72,7 +72,7 @@
       <button class="shade" aria-label={t('Close')} onclick={() => open = undefined}></button>
       <div class="sheet">
         {#key n}
-          <Clip always clip={clipUrl(collection.id, n)} label={collection.name + ' · ' + numbered(n)}/>
+          <Clip always clip={thumbUrl(collection.id, n)} full={clipUrl(collection.id, n)} label={collection.name + ' · ' + numbered(n)}/>
         {/key}
         <div class="bar">
           <button class="icon" aria-label={t('Back')} onclick={() => step(-1)}><ChevronLeft size={18}/></button>
@@ -111,7 +111,7 @@
     border-radius: 99px; background: rgba(0, 0, 0, .55); backdrop-filter: blur(6px); font-variant-numeric: tabular-nums; }
   .view { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; padding: 20px; }
   .shade { position: absolute; inset: 0; background: rgba(0, 0, 0, .72); cursor: default; }
-  .sheet { position: relative; width: min(100%, 980px); border-radius: 12px; overflow: hidden; background: var(--surface);
+  .sheet { position: relative; width: min(100%, 720px); border-radius: 12px; overflow: hidden; background: var(--surface);
     border: 1px solid var(--stroke); box-shadow: 0 24px 80px rgba(0, 0, 0, .5); }
   .bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 13px; }
   .of { color: var(--dim); font-size: 12.5px; font-variant-numeric: tabular-nums; }
