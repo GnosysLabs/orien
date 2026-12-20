@@ -61,7 +61,7 @@
           <button class="card" aria-label={collection.name + ' · ' + pieceName(collection, n)} onclick={() => open = n - 1}>
             <Clip hold={open !== undefined} clip={thumbUrl(collection.id, n)} label={collection.name + ' · ' + pieceName(collection, n)}/>
             <span class="no">#{numbered(n)} {pieceName(collection, n)}</span>
-            {#if rows[n]?.price}<span class="cost">{toOrn(rows[n]!.price!)} ORN</span>{/if}
+            {#if rows[n]?.price}<span class="cost">{toOrn(rows[n]!.price!)} ORN</span>{:else if rows[n]?.owner}<span class="cost off">{t('Not for sale')}</span>{/if}
           </button>
         {/each}
       </div>
@@ -99,6 +99,7 @@
     border-radius: 99px; background: rgba(0, 0, 0, .55); backdrop-filter: blur(6px); font-variant-numeric: tabular-nums; }
   .cost { position: absolute; right: 8px; bottom: 7px; font-size: 11.5px; font-weight: 600; color: #fff; padding: 2px 7px;
     border-radius: 99px; background: rgba(0, 0, 0, .55); backdrop-filter: blur(6px); font-variant-numeric: tabular-nums; }
+  .cost.off { color: rgba(255, 255, 255, .72); }
   @media (max-width: 520px) {
     .grid { grid-template-columns: 1fr; }
   }
