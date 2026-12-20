@@ -34,17 +34,17 @@
 /* The add-ons' centred empty state would leave a tall gap in the Invite sheet. */
 .phone-crew .layer .empty { display: block; min-height: 0; text-align: left; }
 
-/* One scroller for the whole page: the header's first row stays, everything
-   else (its second row included) scrolls. */
-.phone-crew .crew { --pad: var(--gutter); display: block; height: 100%; overflow-y: auto; overscroll-behavior: contain; }
-.phone-crew .crew .body { display: block; min-height: 0; overflow: visible; --pad: var(--gutter); }
-.phone-crew .crew .body > :is(main, aside), .phone-crew .crew .body.board { overflow: visible; }
+/* Keep the title outside the masked scroll view. The body fills the
+   remaining height, so sticky labels always meet its top edge. */
+.phone-crew .crew { --pad: var(--gutter); }
+.phone-crew .crew > .body {
+  display: block; overflow-y: auto; overscroll-behavior: contain;
+  --pad: var(--gutter); padding-block: 14px 20px;
+}
+.phone-crew .crew .body > :is(main, aside) { overflow: visible; }
 .phone-crew .crew .center { min-height: 60vh; }
-.phone-crew .crew :is(.list, .ranked).labels { top: 54px; }
 
-/* Header: the standard title row (v1-addons.css), with its tools, staying at the top
-   while the page scrolls under it. */
-.v1-addon-host .phone-crew .crew > header { position: sticky; top: 0; z-index: 3; flex-wrap: nowrap; gap: 0 4px; white-space: nowrap; }
+.v1-addon-host .phone-crew .crew > header { flex-wrap: nowrap; gap: 0 4px; white-space: nowrap; }
 .phone-crew .crew > header :is(h1, .sep, .seats) { display: none; }
 .phone-crew .crew > header b { flex: 0 1 auto; min-width: 0; color: var(--ink); margin-left: 4px; font: 600 19px/1.2 "Jost", sans-serif; letter-spacing: .01em; }
 .phone-crew .crew > header .drag { flex: 1 1 0; min-width: 4px; align-self: auto; height: 44px; }
