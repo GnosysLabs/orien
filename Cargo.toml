@@ -36,7 +36,7 @@ opt-level = 2
 lto = "thin"
 codegen-units = 1
 
-# randomx-rs with one fix: it reports when RandomX could not make a machine
-# (see third_party/randomx-rs/src/lib.rs, RandomXVM::new).
+# randomx-rs with VM error reporting and parallel dataset initialization
+# (see third_party/randomx-rs/src/lib.rs).
 [patch.crates-io]
 randomx-rs = { path = "third_party/randomx-rs" }

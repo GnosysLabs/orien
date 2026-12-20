@@ -476,7 +476,17 @@ impl Prepared {
 
     /// `for_mining`, trying large pages first only if `try_large`.
     fn prepare(math: Math, seed: &Hash32, try_large: bool) -> Prepared {
-        let _ = try_large;
+        Self::prepare_with(math, seed, try_large, 1, &|_| {})
+    }
+
+    /// The miner may place first touches on distinct CPUs within a socket.
+    #[cfg(all(target_os = "linux", feature = "randomx"))]
+    pub fn for_socket(seed: &Hash32, workers: usize, setup: &(dyn Fn(usize) + Sync)) -> Prepared {
+        Self::prepare_with(Math::RandomX, seed, TRY_LARGE, workers, setup)
+    }
+
+    fn prepare_with(math: Math, seed: &Hash32, try_large: bool, workers: usize, setup: &(dyn Fn(usize) + Sync)) -> Prepared {
+        let _ = (try_large, workers, setup);
         #[allow(unused_mut)]
         let (mut dataset, mut cache, mut large) = (None, None, false);
         #[allow(unused_mut)]
@@ -496,7 +506,15 @@ impl Prepared {
             if try_large {
                 spare = spare::claim(std::thread::available_parallelism().map_or(8, |n| n.get()));
             }
-            let in_large = || RandomXDataset::new(mining_flags(true) | RandomXFlag::FLAG_FULL_MEM, made.clone(), 0).ok();
+            let build = |large| {
+                let flags = mining_flags(large) | RandomXFlag::FLAG_FULL_MEM;
+                #[cfg(target_os = "linux")]
+                if workers > 1 {
+                    return RandomXDataset::new_parallel(flags, made.clone(), workers, setup);
+                }
+                RandomXDataset::new(flags, made.clone(), 0)
+            };
+            let in_large = || build(true).ok();
             let mut full_large = if try_large { in_large() } else { None };
             // The blocks set aside may be what the dataset lacked: it comes
             // first, so give them back and try again.
@@ -510,7 +528,7 @@ impl Prepared {
             } else if !room_for_dataset() {
                 cache = Some(Shared(made));
             } else {
-                match RandomXDataset::new(mining_flags(false) | RandomXFlag::FLAG_FULL_MEM, made.clone(), 0) {
+                match build(false) {
                     Ok(full) => dataset = Some(Shared(full)),
                     Err(_) => cache = Some(Shared(made)),
                 }

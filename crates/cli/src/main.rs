@@ -1906,7 +1906,7 @@ fn benchmark(account: &str, genesis_file: &Path) -> Result<()> {
     let stop = AtomicBool::new(false);
     let (mut step, mut skip, mut speeds, mut results) = (0, true, Vec::new(), Vec::new());
     miner::run_adjustable(&client, account, &threads, &stop, |_, event| match event {
-        Event::Preparing { .. } => println!("getting RandomX ready (up to a minute, with 2 GB of memory)..."),
+        Event::Preparing { .. } => println!("getting RandomX ready (up to a minute, about 2 GB per dataset)..."),
         Event::Prepared { light, large_pages, .. } => {
             println!(
                 "  ready{}",
@@ -1985,7 +1985,7 @@ fn mine(account: &str, threads: usize, genesis_file: &Path, paired: Option<rig::
             );
         }
         Event::Preparing { epoch } => {
-            println!("epoch {epoch}: getting RandomX ready (up to a minute, with 2 GB of memory)...");
+            println!("epoch {epoch}: getting RandomX ready (up to a minute, about 2 GB per dataset)...");
         }
         Event::Prepared { light, large_pages, .. } => {
             if light {
