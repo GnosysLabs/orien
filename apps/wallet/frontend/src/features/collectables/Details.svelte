@@ -16,6 +16,14 @@
 
   const { t, format } = display();
   let price = $state('');
+  // Your own piece on sale: its price is in the box, ready to change.
+  let filled = '';
+  $effect(() => {
+    const key = `${collection}/${n}:${row?.mine ? row.price ?? '' : ''}`;
+    if (key === filled) return;
+    filled = key;
+    price = row?.mine && row.price ? String(toOrn(row.price)) : '';
+  });
   let busy = $state(false);
   let message = $state('');
   let buying = $state(false);
@@ -221,10 +229,12 @@
   dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
   .cb-total dt, .cb-total dd { color: var(--ink); font-weight: 620; }
   /* A narrow screen: the price box and its button share the full row. */
-  @media (max-width: 520px) {
-    .cb-details { padding: 16px 16px 20px; }
-    .cb-sell { flex: 1 1 100%; }
-    .cb-field { flex: 1 1 auto; width: auto; }
-    .cb-buy { flex: 1 1 100%; }
+  @media (max-width: 600px) {
+    .cb-details { padding: 18px 18px 22px; }
+    .cb-sell { flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .cb-field { grid-column: 1 / -1; width: auto; height: 50px; }
+    .cb-sell .action { height: 48px; width: 100%; }
+    .cb-sell .action:only-of-type { grid-column: 1 / -1; }
+    .cb-buy { flex: 1 1 100%; height: 50px; }
   }
 </style>

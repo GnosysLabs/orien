@@ -32,7 +32,13 @@
   }
   $effect(() => { at?.collection; viewer; void reload(); });
 
-  const close = () => { index = undefined; };
+  const close = () => { index = undefined; pull = 0; };
+  // On a phone the sheet comes up from the bottom; pulling its handle down far enough closes it.
+  let pull = $state(0);
+  let from: number | undefined;
+  function grab(event: PointerEvent) { from = event.clientY; (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId); }
+  function drag(event: PointerEvent) { if (from !== undefined) pull = Math.max(0, event.clientY - from); }
+  function drop() { if (from === undefined) return; from = undefined; if (pull > 90) close(); else pull = 0; }
   function step(by: number) {
     if (index === undefined || !list.length) return;
     index = (index + by + list.length) % list.length;
@@ -52,7 +58,8 @@
   {@const label = collection.name + ' · ' + pieceName(collection, n)}
   <div class="view" role="dialog" aria-modal="true" aria-label={label}>
     <button class="shade" aria-label={t('Close')} onclick={close}></button>
-    <div class="sheet">
+    <div class="sheet" class:pulled={pull > 0} style:--pull="{pull}px">
+      <div class="grab" aria-hidden="true" onpointerdown={grab} onpointermove={drag} onpointerup={drop} onpointercancel={drop}><i></i></div>
       <div class="stage">
         {#key at.collection + '/' + n}
           <Clip always clip={thumbUrl(at.collection, n)} full={clipUrl(at.collection, n)} {label}/>
@@ -87,7 +94,22 @@
   .glass.top { top: 12px; right: 12px; width: 34px; height: 34px; }
   .of { position: absolute; left: 12px; top: 12px; z-index: 3; font-size: 11.5px; font-weight: 600; color: #fff; padding: 4px 10px;
     border-radius: 99px; background: rgba(0, 0, 0, .45); backdrop-filter: blur(10px); font-variant-numeric: tabular-nums; }
-  @media (max-width: 520px) {
-    .view { padding: 10px; }
+  .grab { display: none; }
+  /* Phones: a sheet that slides up from the bottom, the full width, with room for selling. */
+  @media (max-width: 600px) {
+    .view { place-items: end center; padding: 0; }
+    .shade { animation: fade .22s ease both; }
+    .sheet { width: 100%; max-height: calc(100% - var(--safe-top, env(safe-area-inset-top, 0px)) - 12px); overflow-y: auto;
+      overscroll-behavior: contain; border-radius: 24px 24px 0 0; border-bottom: 0;
+      padding-bottom: var(--safe-bottom, env(safe-area-inset-bottom, 0px));
+      transform: translateY(var(--pull, 0px)); animation: rise .32s cubic-bezier(.2, .9, .25, 1) both; }
+    .sheet:not(.pulled) { transition: transform .2s ease; }
+    .grab { display: grid; place-items: center; height: 26px; touch-action: none; cursor: grab; }
+    .grab i { width: 38px; height: 5px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 28%, transparent); }
+    .stage { margin: 0 12px; border-radius: 16px; overflow: hidden; }
+    .glass.side { width: 34px; height: 34px; }
   }
+  @keyframes rise { from { transform: translateY(100%); } }
+  @keyframes fade { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .sheet, .shade { animation: none; } }
 </style>
