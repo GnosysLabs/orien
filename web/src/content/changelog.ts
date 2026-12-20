@@ -29,7 +29,6 @@ export const CHANGELOG: Entry[] = [
     date: '2026-12-20',
     products: ['wallet'],
     version: '2.3.0',
-    unreleased: true,
     title: 'A new Collectables gallery and a clearer view of your miners',
     changes: [
       'Browse, buy and sell Collectables on desktop and phone. Feature a piece on your profile and open a collector’s gallery from their profile. Collectors get a gem beside their name.',
