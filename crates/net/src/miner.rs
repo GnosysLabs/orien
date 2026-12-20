@@ -64,7 +64,7 @@ pub enum Event {
     /// `u64::MAX / target` makes a share.
     Epoch { epoch: u64, target: u64 },
     /// Getting RandomX ready for a new epoch: a few seconds to a minute,
-    /// once an hour, with 2 GB of memory.
+    /// once an hour, using about 2 GB per dataset.
     Preparing { epoch: u64 },
     /// RandomX is ready. `light` when this computer lacked the memory for
     /// the full dataset and mines several times slower; `large_pages` when
@@ -78,6 +78,40 @@ pub enum Event {
 /// `report` as it goes. Stops within about a fifth of a second.
 pub fn run(client: &Client, account: AccountId, threads: usize, stop: &AtomicBool, report: impl FnMut(&Client, Event)) {
     run_adjustable(client, account, &AtomicUsize::new(threads), stop, report)
+}
+
+#[cfg(all(target_os = "linux", feature = "randomx"))]
+mod numa;
+
+// Keep the same share stream across all sockets. Only memory placement
+// and the mapping of workers to identical datasets differ.
+struct MiningMemory {
+    sets: Vec<Prepared>,
+    #[cfg(all(target_os = "linux", feature = "randomx"))]
+    workers: Vec<numa::Placement>,
+}
+
+impl MiningMemory {
+    fn prepare(math: Math, seed: &Hash32, _threads: usize) -> Self {
+        #[cfg(all(target_os = "linux", feature = "randomx"))]
+        if math == Math::RandomX && let Some(memory) = numa::prepare(seed, _threads) {
+            return memory;
+        }
+        Self {
+            sets: vec![Prepared::for_mining(math, seed)],
+            #[cfg(all(target_os = "linux", feature = "randomx"))]
+            workers: Vec::new(),
+        }
+    }
+
+    fn for_worker(&self, _offset: usize) -> &Prepared {
+        #[cfg(all(target_os = "linux", feature = "randomx"))]
+        if let Some(w) = self.workers.get(_offset) {
+            numa::pin(w.cpu);
+            return &self.sets[w.set];
+        }
+        &self.sets[0]
+    }
 }
 
 /// The threads searching now, for one epoch's work at one target.
@@ -100,7 +134,7 @@ impl Workers {
     /// Starts `threads` threads searching from nonce `next`, each taking
     /// every `threads`th nonce.
     fn start(
-        ready: &Arc<Prepared>,
+        ready: &Arc<MiningMemory>,
         account: AccountId,
         seed: Hash32,
         target: u64,
@@ -108,7 +142,9 @@ impl Workers {
         next: u64,
         report: Option<Vec<u16>>,
     ) -> Workers {
-        let batch = ready.batch();
+        let batch = ready.sets[0].batch();
+        #[cfg(feature = "randomx")]
+        let pipeline = ready.sets[0].math() == Math::RandomX && std::env::var("ORIEN_PIPELINE").as_deref() == Ok("1");
         let halt = Arc::new(AtomicBool::new(false));
         let tries = Arc::new(AtomicU64::new(0));
         let (found, shares) = std::sync::mpsc::channel();
@@ -118,8 +154,23 @@ impl Workers {
                 let start = next.wrapping_add(offset);
                 thread::spawn(move || {
                     full_speed();
-                    let hasher = ready.hasher();
+                    let hasher = ready.for_worker(offset as usize).hasher();
                     let mut nonce = start;
+                    #[cfg(feature = "randomx")]
+                    if pipeline {
+                        let mut hasher = hasher;
+                        while !halt.load(Ordering::Relaxed) {
+                            let results = hasher.randomx_batch(Share { account, nonce }, threads as u64);
+                            for value in results {
+                                if value < target && found.send(Share { account, nonce }).is_err() {
+                                    return;
+                                }
+                                nonce = nonce.wrapping_add(threads as u64);
+                            }
+                            tries.fetch_add(batch, Ordering::Relaxed);
+                        }
+                        return;
+                    }
                     while !halt.load(Ordering::Relaxed) {
                         for _ in 0..batch {
                             let share = Share { account, nonce };
@@ -206,7 +257,7 @@ pub fn run_adjustable(
     let mut next = reach::plain(random());
     let mut rounds = 0u64;
     let mut shown_epoch = None;
-    let mut prepared: Option<(Hash32, Arc<Prepared>)> = None;
+    let mut prepared: Option<(Hash32, Arc<MiningMemory>)> = None;
     let mut workers: Option<Workers> = None;
     let submit = |share: Share, sent: &mut u64, taken: &mut u64| {
         *sent += 1;
@@ -227,7 +278,7 @@ pub fn run_adjustable(
         }
         let math = client.committee().work().math(epoch);
         let want = threads.load(Ordering::Relaxed).clamp(1, cores());
-        let fresh = prepared.as_ref().is_none_or(|(key, ready)| *key != seed || ready.math() != math);
+        let fresh = prepared.as_ref().is_none_or(|(key, ready)| *key != seed || ready.sets[0].math() != math);
         // What the shares found next report: the validators that did not
         // take this miner's last ones, by their place in the list. Three
         // fit; when more missed, which three changes every minute or so.
@@ -244,7 +295,7 @@ pub fn run_adjustable(
         if workers.as_ref().is_some_and(|w| {
             fresh || w.seed != seed || w.target != target || w.threads != want || w.report != says || w.running_out()
         }) {
-            let batch = prepared.as_ref().map_or(1, |(_, ready)| ready.batch());
+            let batch = prepared.as_ref().map_or(1, |(_, ready)| ready.sets[0].batch());
             let (carry_on, left) = workers.take().expect("checked above").stop(next, batch);
             next = carry_on;
             for share in left {
@@ -252,14 +303,18 @@ pub fn run_adjustable(
             }
         }
         if fresh {
-            // The old dataset goes first, so two never hold 4 GB at once.
+            // Release all datasets before allocating the next epoch’s memory.
             drop(prepared.take());
             if math == Math::RandomX {
                 report(client, Event::Preparing { epoch });
             }
-            let ready = Prepared::for_mining(math, &seed);
+            let ready = MiningMemory::prepare(math, &seed, want);
             if math == Math::RandomX {
-                report(client, Event::Prepared { epoch, light: ready.light(), large_pages: ready.large_pages() });
+                report(client, Event::Prepared {
+                    epoch,
+                    light: ready.sets[0].light(),
+                    large_pages: ready.sets.iter().all(Prepared::large_pages),
+                });
             }
             prepared = Some((seed, Arc::new(ready)));
             if stop.load(Ordering::Relaxed) {
@@ -291,7 +346,7 @@ pub fn run_adjustable(
         report(client, Event::Round { tries_per_second, sent, taken });
     }
     if let Some(running) = workers.take() {
-        let batch = prepared.as_ref().map_or(1, |(_, ready)| ready.batch());
+        let batch = prepared.as_ref().map_or(1, |(_, ready)| ready.sets[0].batch());
         for share in running.stop(next, batch).1 {
             let _ = client.submit_share(share);
         }
@@ -301,6 +356,49 @@ pub fn run_adjustable(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "randomx")]
+    #[test]
+    #[ignore = "full dataset, offline single-worker comparison"]
+    fn randomx_pipeline_comparison() {
+        use orien_ledger::work::{RANDOMX_BATCH, judge};
+        let seed = Hash32([71; 32]);
+        let account = Hash32([3; 32]);
+        let prepared = Prepared::for_mining(Math::RandomX, &seed);
+        assert!(!prepared.light());
+        let mut miner = prepared.hasher();
+        for (nonce, stride) in [(0, 1), (123, 144), (u64::MAX - 3, 256)] {
+            let first = Share { account, nonce };
+            let results = miner.randomx_batch(first, stride);
+            for (i, value) in results.into_iter().enumerate() {
+                let share = Share { account, nonce: nonce.wrapping_add(i as u64 * stride) };
+                assert_eq!(value, judge(Math::RandomX, &seed, &share));
+                assert_eq!(value, miner.number(&share));
+            }
+        }
+
+        // Compare the same nonces in both orders on the same VM. Keep the work
+        // offline and compare every output, without including asserts in the timings.
+        const GROUPS: usize = 64;
+        let mut scalar = [[0; RANDOMX_BATCH]; GROUPS];
+        let mut pipeline = scalar;
+        for trial in 0..4 {
+            for batched in [trial % 2 != 0, trial % 2 == 0] {
+                let start = Instant::now();
+                for i in 0..GROUPS {
+                    let nonce = ((trial * GROUPS + i) * RANDOMX_BATCH) as u64;
+                    if batched {
+                        pipeline[i] = miner.randomx_batch(Share { account, nonce }, 1);
+                    } else {
+                        scalar[i] = std::array::from_fn(|j| miner.number(&Share { account, nonce: nonce + j as u64 }));
+                    }
+                }
+                let rate = (GROUPS * RANDOMX_BATCH) as f64 / start.elapsed().as_secs_f64();
+                eprintln!("trial {trial} pipeline={batched} {rate:.2} H/s");
+            }
+            assert_eq!(scalar, pipeline);
+        }
+    }
 
     #[test]
     fn counts_end_at_every_thread() {
@@ -320,7 +418,8 @@ mod tests {
     fn whole_cores_at_least_one() {
         let cores = cores();
         assert_eq!(threads_for(100), cores);
-        assert_eq!(threads_for(1), 1);
+        // A dual-socket host with 256 logical CPUs rounds 1% to three workers.
+        assert_eq!(threads_for(1), ((cores as f64 / 100.0).round() as usize).max(1));
         assert!((1..=cores).contains(&threads_for(50)));
     }
 }

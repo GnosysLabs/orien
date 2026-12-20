@@ -49,6 +49,9 @@ version = "0.4.3"
 [dev-dependencies.quickcheck]
 version = "1"
 
+[build-dependencies.cc]
+version = "1"
+
 [build-dependencies.cmake]
 version = "0.1"
 

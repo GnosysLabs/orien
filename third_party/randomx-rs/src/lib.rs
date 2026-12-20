@@ -60,7 +60,7 @@ use bindings::{
     RANDOMX_HASH_SIZE,
 };
 use bitflags::bitflags;
-use libc::{c_ulong, c_void};
+use libc::c_void;
 use thiserror::Error;
 
 /// The size, in bytes, of a single RandomX dataset item. The full dataset returned by
@@ -213,6 +213,25 @@ pub struct RandomXDataset {
     inner: Arc<RandomXDatasetInner>,
 }
 
+// Private to RandomXDataset::build. Each value owns a single non-overlapping range.
+struct DatasetPart {
+    dataset: *mut randomx_dataset,
+    cache: *mut randomx_cache,
+    first: u32,
+    len: u32,
+}
+
+// SAFETY: only sent to scoped workers while both allocations are alive, and no
+// worker reads or writes another worker's range. No shared mutable cache access.
+unsafe impl Send for DatasetPart {}
+
+impl DatasetPart {
+    #[allow(clippy::useless_conversion)] // c_ulong varies by platform.
+    fn init(self) {
+        unsafe { randomx_init_dataset(self.dataset, self.cache, self.first.into(), self.len.into()) }
+    }
+}
+
 impl RandomXDataset {
     /// Creates a new dataset object, allocates memory to the `dataset` object and initializes it.
     ///
@@ -236,11 +255,30 @@ impl RandomXDataset {
     /// with every other RandomX implementation.
     ///
     /// The only legitimate use of a non-zero `start` in the upstream API is splitting the initialization of a single
-    /// *shared* dataset across several threads, each initializing a different item range. This wrapper cannot express
-    /// that, because `new` always allocates its own dataset, so there is no correct value other than 0.
-    // Conversions may be lossy on Windows or Linux
-    #[allow(clippy::useless_conversion)]
+    /// *shared* dataset across several threads, each initializing a different item range. Use `new_parallel` for this case.
+    /// Each call to `new` allocates a separate dataset, so callers should always pass 0.
     pub fn new(flags: RandomXFlag, cache: RandomXCache, start: u32) -> Result<RandomXDataset, RandomXError> {
+        Self::build(flags, cache, start, 1, &|_| {})
+    }
+
+    /// Initialize one complete dataset on several threads. The callback runs before each
+    /// worker touches its slice so the caller can select the CPU for first-touch allocation.
+    pub fn new_parallel(
+        flags: RandomXFlag,
+        cache: RandomXCache,
+        workers: usize,
+        setup: &(dyn Fn(usize) + Sync),
+    ) -> Result<RandomXDataset, RandomXError> {
+        Self::build(flags, cache, 0, workers.clamp(1, 64), setup)
+    }
+
+    fn build(
+        flags: RandomXFlag,
+        cache: RandomXCache,
+        start: u32,
+        workers: usize,
+        setup: &(dyn Fn(usize) + Sync),
+    ) -> Result<RandomXDataset, RandomXError> {
         let item_count = RandomXDataset::count()
             .map_err(|e| RandomXError::CreationError(format!("Could not get dataset count: {e:?}")))?;
 
@@ -285,13 +323,31 @@ impl RandomXDataset {
                         ptr::write_bytes(memory.cast::<u8>(), 0, prefix_len);
                     }
                 }
-                unsafe {
-                    randomx_init_dataset(
-                        result.inner.dataset_ptr,
-                        result.inner.cache.inner.cache_ptr,
-                        c_ulong::from(start),
-                        c_ulong::from(remaining),
-                    );
+                let chunk = (remaining as usize).div_ceil(workers);
+                // randomx.h permits disjoint item sequences. The cache is read-only here;
+                // the dataset is private to this constructor until all workers have joined.
+                let part = |first: u32| DatasetPart {
+                    dataset: result.inner.dataset_ptr,
+                    cache: result.inner.cache.inner.cache_ptr,
+                    first,
+                    len: (item_count - first).min(chunk as u32),
+                };
+                if workers == 1 {
+                    part(start).init();
+                } else {
+                    std::thread::scope(|scope| {
+                        for (i, first) in (start..item_count).step_by(chunk).enumerate() {
+                            let slice = part(first);
+                            let launched = std::thread::Builder::new().spawn_scoped(scope, move || {
+                                setup(i);
+                                slice.init();
+                            });
+                            // A process/thread limit must never leave an uninitialized range.
+                            if launched.is_err() {
+                                part(first).init();
+                            }
+                        }
+                    });
                 }
                 Ok(result)
             } else {
@@ -487,6 +543,24 @@ impl RandomXVM {
                 let result = arr.to_vec();
                 Ok(result)
             }
+        }
+    }
+
+    /// Hash equal-length inputs directly into the caller's output buffer.
+    /// The native pipeline emits the previous result at each step and flushes the last one.
+    pub fn hash_batch<const WIDTH: usize, const COUNT: usize>(
+        &mut self,
+        inputs: &[[u8; WIDTH]; COUNT],
+        outputs: &mut [[u8; RANDOMX_HASH_SIZE as usize]; COUNT],
+    ) {
+        unsafe extern "C" {
+            fn orien_randomx_batch(vm: *mut randomx_vm, inputs: *const u8, width: usize, count: usize, outputs: *mut u8);
+        }
+        assert!(WIDTH > 0 && COUNT > 0);
+        // SAFETY: exclusive live VM, disjoint contiguous arrays with equal counts,
+        // each output exactly RANDOMX_HASH_SIZE bytes. No pointer escapes the call.
+        unsafe {
+            orien_randomx_batch(self.vm, inputs.as_ptr().cast(), WIDTH, COUNT, outputs.as_mut_ptr().cast());
         }
     }
 
