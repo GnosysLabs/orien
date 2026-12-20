@@ -13,7 +13,7 @@ use rusqlite::params;
 use crate::store::{Store, now};
 
 /// Every kind, in the order they're shown: Verified first, then the rarer.
-pub const KINDS: [&str; 8] = ["verified", "team", "validator", "early", "streak", "holder", "referrer", "bughunter"];
+pub const KINDS: [&str; 9] = ["verified", "team", "collector", "validator", "early", "streak", "holder", "referrer", "bughunter"];
 
 /// Linked a wallet before this time (14 December 2026, UTC): Orien's
 /// first month, the network having opened on 14 November.
@@ -104,6 +104,8 @@ impl Store {
             "SELECT DISTINCT a.id FROM referral_claims c JOIN accounts a ON a.handle = c.inviter WHERE c.earned_epoch IS NOT NULL",
             None,
         )?;
+        // Owns a collectable of their own: the house keeps every piece it hasn't sold.
+        each("collector", "SELECT DISTINCT owner FROM collectables WHERE owner <> ?1", Some(self.house()?))?;
         each("bughunter", "SELECT DISTINCT account FROM app_reports WHERE done IS NOT NULL AND account IS NOT NULL", None)?;
         Ok(found)
     }
@@ -131,12 +133,12 @@ impl Store {
     }
 }
 
-/// Verified and Orien team first; the rest in an order of each person's own,
+/// Verified, Orien team and the collector's gem first (the gem always shows beside a name); the rest in an order of each person's own,
 /// the same wherever they show, so the first three differ from one person
 /// to the next.
 pub fn shuffled(account: i64, mut kinds: Vec<String>) -> Vec<String> {
     use std::hash::{Hash, Hasher};
-    let fixed = kinds.iter().take_while(|k| *k == "verified" || *k == "team").count();
+    let fixed = kinds.iter().take_while(|k| matches!(k.as_str(), "verified" | "team" | "collector")).count();
     kinds[fixed..].sort_by_key(|kind| {
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         (account, kind.as_str()).hash(&mut hasher);
@@ -224,8 +226,24 @@ mod tests {
         let orders: std::collections::HashSet<Vec<String>> = (1..20).map(|id| shuffled(id, all.clone())).collect();
         assert!(orders.len() > 5, "different people, different orders");
         for order in &orders {
-            assert_eq!(&order[..2], ["verified", "team"]);
+            assert_eq!(&order[..3], ["verified", "team", "collector"]);
         }
+    }
+
+    #[test]
+    fn owning_a_collectable_earns_the_gem_but_the_house_does_not() {
+        let store = Store::in_memory().unwrap();
+        let house = store.create_account("cyph3r", "cyph3r").unwrap().id;
+        let maya = store.create_account("Maya", "maya").unwrap().id;
+        let add = |owner: i64, n: i64| {
+            store.db.execute("INSERT INTO collectables (collection, n, owner, price, hold_by, hold_until) VALUES ('1', ?1, ?2, NULL, NULL, 0)", params![n, owner]).unwrap();
+        };
+        add(house, 1);
+        assert!(!store.recorded_badges().unwrap().contains(&(house, "collector")));
+        add(maya, 2);
+        assert!(store.recorded_badges().unwrap().contains(&(maya, "collector")));
+        assert_eq!(store.look(maya).unwrap()["gem"], "1", "the gem goes after their name");
+        assert!(store.look(house).unwrap().is_null(), "the house wears no gem");
     }
 
     #[test]

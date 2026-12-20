@@ -1934,5 +1934,6 @@
   "It’s yours": "Het is van jou",
   "The payment settled and {0} is now yours.": "De betaling is voltooid en {0} is nu van jou.",
   "Held for you for 15 minutes. This payment can’t be reversed.": "15 minuten voor je gereserveerd. Deze betaling kan niet worden teruggedraaid.",
-  "Paying and waiting for the network. Don’t pay again.": "Betalen en wachten op het netwerk. Betaal niet opnieuw."
+  "Paying and waiting for the network. Don’t pay again.": "Betalen en wachten op het netwerk. Betaal niet opnieuw.",
+  "Collector": "Verzamelaar"
 }

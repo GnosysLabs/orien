@@ -5,7 +5,8 @@ import type { NexusBoard, Feeds } from '../features/nexus/board.ts';
 export type Filter = 'foryou' | 'people' | 'following' | 'network';
 export type List = 'followers' | 'following';
 // What someone wears from the Rays shop: item ids by slot (see features/looks).
-export type Look = Partial<Record<Slot, string | null>>;
+/** What someone wears, by slot; `gem` is set for anyone who owns a collectable. */
+export type Look = Partial<Record<Slot, string | null>> & { gem?: string };
 export type Face = { name: string; picture?: string | null; banner?: string | null; badges?: string[]; look?: Look | null };
 export type Person = Face & {
   id: number; bio?: string; you?: boolean; you_follow?: boolean; tip_to?: string | null;

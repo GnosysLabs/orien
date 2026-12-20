@@ -33,3 +33,7 @@
 /* An Orien sticker in a 1.x chat (stickerHtml): its size is kept before
    hydrate() draws it, so the chat doesn't jump. */
 .v1-sticker { display: block; flex: none; max-width: 100%; line-height: 0; }
+
+/* A collector's gem after a name (emblemHtml). */
+.v1-gem { display: inline-flex; flex: none; vertical-align: middle; margin-inline-start: .3em; line-height: 0; color: #5ad1c9; }
+.v1-gem svg { width: var(--s, 14px); height: var(--s, 14px); fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }

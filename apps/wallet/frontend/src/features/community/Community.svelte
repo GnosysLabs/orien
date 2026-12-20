@@ -17,9 +17,9 @@
   import { FeedState, setFeed, type FeedMemory } from './feed.svelte.ts';
   import Avatar from '../messages/Avatar.svelte';
 
-  import Emblem from '../looks/Emblem.svelte';
+  import Sign from '../looks/Sign.svelte';
   import Effect from '../looks/Effect.svelte';
-  import { effectOf, emblemOf, frameOf, named } from '../looks/looks.ts';
+  import { effectOf, frameOf, named } from '../looks/looks.ts';
   import Shop from './Shop.svelte';
   import RaysPop from './RaysPop.svelte';
   import Toast from '../../components/Toast.svelte';
@@ -176,7 +176,7 @@
               </div>
               <h2 style:font-size="{nameSize}px">
                 <span use:named={person.look}>{person.name}</span>
-                {#if emblemOf(person.look)}<Emblem item={emblemOf(person.look)!} size={nameSize}/>{/if}
+                <Sign look={person.look} size={nameSize}/>
               </h2>
             </div>
           {/if}

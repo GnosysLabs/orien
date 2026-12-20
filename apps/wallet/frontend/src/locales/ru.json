@@ -1934,5 +1934,6 @@
   "It’s yours": "Теперь это ваше",
   "The payment settled and {0} is now yours.": "Платёж прошёл, и {0} теперь ваше.",
   "Held for you for 15 minutes. This payment can’t be reversed.": "Зарезервировано для вас на 15 минут. Этот платёж нельзя отменить.",
-  "Paying and waiting for the network. Don’t pay again.": "Идёт оплата, ожидаем сеть. Не платите снова."
+  "Paying and waiting for the network. Don’t pay again.": "Идёт оплата, ожидаем сеть. Не платите снова.",
+  "Collector": "Коллекционер"
 }

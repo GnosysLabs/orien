@@ -1934,5 +1934,6 @@
   "It’s yours": "Artık senin",
   "The payment settled and {0} is now yours.": "Ödeme tamamlandı ve {0} artık senin.",
   "Held for you for 15 minutes. This payment can’t be reversed.": "15 dakika boyunca senin için ayrıldı. Bu ödeme geri alınamaz.",
-  "Paying and waiting for the network. Don’t pay again.": "Ödeme yapılıyor, ağ bekleniyor. Tekrar ödeme yapma."
+  "Paying and waiting for the network. Don’t pay again.": "Ödeme yapılıyor, ağ bekleniyor. Tekrar ödeme yapma.",
+  "Collector": "Koleksiyoncu"
 }

@@ -1934,5 +1934,6 @@
   "It’s yours": "Agora é seu",
   "The payment settled and {0} is now yours.": "O pagamento foi concluído e {0} agora é seu.",
   "Held for you for 15 minutes. This payment can’t be reversed.": "Reservado para você por 15 minutos. Este pagamento não pode ser desfeito.",
-  "Paying and waiting for the network. Don’t pay again.": "Pagando e aguardando a rede. Não pague de novo."
+  "Paying and waiting for the network. Don’t pay again.": "Pagando e aguardando a rede. Não pague de novo.",
+  "Collector": "Colecionador"
 }

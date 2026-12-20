@@ -1934,5 +1934,6 @@
   "It’s yours": "あなたのものになりました",
   "The payment settled and {0} is now yours.": "支払いが完了し、{0} はあなたのものになりました。",
   "Held for you for 15 minutes. This payment can’t be reversed.": "15分間あなたのために確保されています。この支払いは取り消せません。",
-  "Paying and waiting for the network. Don’t pay again.": "支払い中です。ネットワークを待っています。再度支払わないでください。"
+  "Paying and waiting for the network. Don’t pay again.": "支払い中です。ネットワークを待っています。再度支払わないでください。",
+  "Collector": "コレクター"
 }

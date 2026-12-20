@@ -49,7 +49,7 @@ export function sampleCommunity(
     me.look = worn;
   }
   // The same as in the sample chats (preview/messages.ts).
-  let worn: Look = { name: 'name-mint', frame: 'frame-mint', emblem: 'sign-sagittarius' };
+  let worn: Look = { name: 'name-mint', frame: 'frame-mint', emblem: 'sign-sagittarius', gem: '1' };
   me.look = worn;
   const shop = (): Shop => ({
     items: catalog.map(i => ({ id: i.id, slot: i.slot, price: i.price, owned: owned.has(i.id), ...(owned.get(i.id) ? { gift_from: owned.get(i.id) } : {}) })),

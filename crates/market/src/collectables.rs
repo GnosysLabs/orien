@@ -76,7 +76,16 @@ impl Store {
         Ok(())
     }
 
-    fn house(&self) -> Result<i64> {
+    /// Whether `account` owns a collectable (the house keeps its unsold ones and doesn't count).
+    pub fn collects(&self, account: i64) -> Result<bool> {
+        Ok(self.db.prepare_cached(
+            "SELECT EXISTS (SELECT 1 FROM collectables WHERE owner = ?1
+                 AND owner NOT IN (SELECT id FROM accounts WHERE lower(name) = lower(?2)))",
+        )?
+        .query_row(params![account, HOUSE], |row| row.get(0))?)
+    }
+
+    pub(crate) fn house(&self) -> Result<i64> {
         // Without the house account (a fresh test store), untouched items belong to nobody.
         Ok(self.account_by_name(HOUSE)?.unwrap_or(0))
     }

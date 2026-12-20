@@ -336,10 +336,20 @@ impl Store {
     }
 
     /// What `account` wears, for everyone to see: an object with a key per
-    /// slot worn, or null when nothing is (or the account is suspended).
+    /// slot worn, or null when nothing is (or the account is suspended), and "gem" for a collector.
     /// Its Orien's outfit isn't part of it (see `outfit`).
     pub fn look(&self, account: i64) -> Result<Value> {
-        self.worn(account, false)
+        let mut look = self.worn(account, false)?;
+        // Owning a collectable shows as a gem after the name: "gem" rides with what they wear.
+        if self.collects(account)? {
+            match &mut look {
+                Value::Object(worn) => {
+                    worn.insert("gem".into(), Value::String("1".into()));
+                }
+                other => *other = serde_json::json!({ "gem": "1" }),
+            }
+        }
+        Ok(look)
     }
 
     /// What `owner`'s Orien wears: an object with a key per outfit slot

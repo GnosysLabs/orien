@@ -1934,5 +1934,6 @@
   "It’s yours": "Sekarang milik Anda",
   "The payment settled and {0} is now yours.": "Pembayaran selesai dan {0} sekarang milik Anda.",
   "Held for you for 15 minutes. This payment can’t be reversed.": "Ditahan untuk Anda selama 15 menit. Pembayaran ini tidak dapat dibatalkan.",
-  "Paying and waiting for the network. Don’t pay again.": "Membayar dan menunggu jaringan. Jangan bayar lagi."
+  "Paying and waiting for the network. Don’t pay again.": "Membayar dan menunggu jaringan. Jangan bayar lagi.",
+  "Collector": "Kolektor"
 }

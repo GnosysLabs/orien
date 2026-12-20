@@ -17,9 +17,9 @@
   import { units, type Profile, type Social } from '../../services/community.ts';
   import { orn, shortAddress } from '../../services/explorer.ts';
   import Avatar from '../messages/Avatar.svelte';
-  import Emblem from '../looks/Emblem.svelte';
+  import Sign from '../looks/Sign.svelte';
   import Effect from '../looks/Effect.svelte';
-  import { effectOf, emblemOf, named } from '../looks/looks.ts';
+  import { effectOf, named } from '../looks/looks.ts';
   import Picture from '../messages/Picture.svelte';
   import CopyButton from '../../components/CopyButton.svelte';
   import { feed } from './feed.svelte.ts';
@@ -41,7 +41,7 @@
     verified: 'Proved ownership of a linked wallet.', team: 'Part of the team that builds Orien.',
     validator: 'Runs a validator for Orien Network.', early: 'Linked a wallet in Orien’s first month.',
     streak: 'Mined for a full week without a break.', holder: 'Holds at least 10,000 ORN in linked wallets.',
-    referrer: 'Invited someone who linked a wallet and mined.', bughunter: 'Reported a wallet issue that was fixed.',
+    referrer: 'Invited someone who linked a wallet and mined.', bughunter: 'Reported a wallet issue that was fixed.', collector: 'Owns a collectable.',
   };
   // … opens a small menu floating by the button, like + in chats; picking a row
   // goes straight to that step instead of a dialog that only lists the rows.
@@ -86,7 +86,7 @@
         {#if p.id !== f.you?.id}{@render more()}{/if}
       </div>
       <div class="who">
-        <h2><span use:named={p.look}>{p.name}</span>{#if emblemOf(p.look)}<Emblem item={emblemOf(p.look)!} size={21}/>{/if}</h2>
+        <h2><span use:named={p.look}>{p.name}</span><Sign look={p.look} size={21}/></h2>
         {#if p.created}<small>Joined {new Date(p.created * 1000).toLocaleDateString(undefined,{month:'long', year:'numeric'})}</small>{/if}
       </div>
     {/if}

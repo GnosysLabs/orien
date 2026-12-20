@@ -1934,5 +1934,6 @@
   "It’s yours": "现在是你的了",
   "The payment settled and {0} is now yours.": "付款已完成，{0} 现在是你的了。",
   "Held for you for 15 minutes. This payment can’t be reversed.": "已为你保留 15 分钟。此付款无法撤销。",
-  "Paying and waiting for the network. Don’t pay again.": "正在付款，等待网络确认。请勿重复付款。"
+  "Paying and waiting for the network. Don’t pay again.": "正在付款，等待网络确认。请勿重复付款。",
+  "Collector": "收藏家"
 }

@@ -330,7 +330,11 @@ export function bubbleInfo(look?: Look | null) {
 /** Placeholders are mounted by hydrate(), after the old UI sets innerHTML. */
 export function emblemHtml(look: Look | null | undefined, size = 15) {
   const item = emblemOf(look);
-  return item ? `<span class="v1-emblem" data-v1-emblem="${item.id}" data-size="${size}"></span>` : '';
+  // A collector's gem comes first, as on desktop (features/looks/Sign.svelte).
+  const gem = look?.gem
+    ? `<span class="v1-gem" role="img" aria-label="Collector" title="Collector" style="--s:${Math.round(size * .9)}px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3 8 9l4 13 4-13-2.5-6"/><path d="M17 3a2 2 0 0 1 1.6.8l3 4a2 2 0 0 1 .013 2.382l-7.99 10.986a2 2 0 0 1-3.247 0l-7.99-10.986A2 2 0 0 1 2.4 7.8l2.998-3.997A2 2 0 0 1 7 3z"/><path d="M2 9h20"/></svg></span>`
+    : '';
+  return gem + (item ? `<span class="v1-emblem" data-v1-emblem="${item.id}" data-size="${size}"></span>` : '');
 }
 /** A crew's chat icon: the crew's hexagon emblem, as desktop draws it, in
  *  place of the plain group icon. `cls` are the avatar's classes; the emblem
