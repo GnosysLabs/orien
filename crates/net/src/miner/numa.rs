@@ -1,4 +1,4 @@
-//! Linux multi-socket mining. Only use CPUs in our original affinity mask.
+//! Linux socket-aware mining. Only use CPUs in our original affinity mask.
 //! The calling thread's affinity never changes: the cache, dataset and
 //! scratchpads are allocated by short-lived setup threads or mining workers.
 use super::{Hash32, MiningMemory, Prepared};
@@ -17,14 +17,16 @@ struct Layout {
     workers: Vec<Placement>,
 }
 
-// Spread small jobs over sockets, using physical cores before SMT siblings.
+// Spread small jobs over sockets or nodes, using physical cores before SMT siblings.
 // Package IDs needn't start at zero and our cpuset may exclude some siblings.
 fn layout(cpus: &[(usize, usize, usize)]) -> Option<Layout> {
     let mut packages = BTreeMap::<usize, BTreeMap<usize, Vec<usize>>>::new();
     for &(cpu, package, core) in cpus {
         packages.entry(package).or_default().entry(core).or_default().push(cpu);
     }
-    if !(2..=8).contains(&packages.len()) {
+    // Even a single package may have multiple NUMA nodes. First-touch
+    // initialization can still spread pages across the allowed cores.
+    if !(1..=8).contains(&packages.len()) {
         return None;
     }
     let mut builders = Vec::new();
@@ -45,7 +47,7 @@ fn layout(cpus: &[(usize, usize, usize)]) -> Option<Layout> {
     Some(Layout { builders, workers })
 }
 
-fn detect() -> Option<Layout> {
+fn detect(per_node: bool) -> Option<Layout> {
     // SAFETY: initialized buffer, with the exact size passed to the kernel.
     let mut mask: libc::cpu_set_t = unsafe { mem::zeroed() };
     if unsafe { libc::sched_getaffinity(0, mem::size_of_val(&mask), &mut mask) } != 0 {
@@ -63,7 +65,24 @@ fn detect() -> Option<Layout> {
                 .parse::<usize>()
                 .ok()
         };
-        cpus.push((cpu, read("physical_package_id")?, read("core_id")?));
+        let group = if per_node {
+            // Linux exposes each allowed CPU's node through a node<N> link.
+            // Use the actual node IDs, including non-contiguous subsets.
+            fs::read_dir(format!("/sys/devices/system/cpu/cpu{cpu}"))
+                .ok()?
+                .find_map(|entry| {
+                    entry
+                        .ok()?
+                        .file_name()
+                        .to_str()?
+                        .strip_prefix("node")?
+                        .parse::<usize>()
+                        .ok()
+                })?
+        } else {
+            read("physical_package_id")?
+        };
+        cpus.push((cpu, group, read("core_id")?));
     }
     layout(&cpus)
 }
@@ -104,7 +123,7 @@ fn has_memory(sets: usize) -> Option<bool> {
 
 pub(super) fn prepare(seed: &Hash32, threads: usize) -> Option<MiningMemory> {
     let mode = std::env::var("ORIEN_NUMA").ok()?;
-    if !matches!(mode.as_str(), "socket" | "shared") {
+    if !matches!(mode.as_str(), "socket" | "shared" | "node") {
         return None;
     }
     let result = try_prepare(seed, threads, &mode);
@@ -115,7 +134,7 @@ pub(super) fn prepare(seed: &Hash32, threads: usize) -> Option<MiningMemory> {
 }
 
 fn try_prepare(seed: &Hash32, threads: usize, mode: &str) -> Option<MiningMemory> {
-    let mut plan = detect()?;
+    let mut plan = detect(mode == "node")?;
     if threads < plan.builders.len() || threads > plan.workers.len() {
         return None;
     }
@@ -141,7 +160,7 @@ fn try_prepare(seed: &Hash32, threads: usize, mode: &str) -> Option<MiningMemory
                     }
                     let n = per_set.min(cpus.len());
                     let dataset = Prepared::for_socket(seed, n, &|i| {
-                        // Sample CPUs across the package, even when using fewer
+                        // Sample CPUs across the group, even when using fewer
                         // setup threads than physical cores.
                         pin(cpus[i * cpus.len() / n]);
                     });
@@ -194,6 +213,9 @@ mod tests {
         assert_eq!(plan.builders, [vec![1], vec![5, 6]]);
         let sequence: Vec<_> = plan.workers.iter().map(|p| (p.set, p.cpu)).collect();
         assert_eq!(sequence, [(0, 1), (1, 5), (1, 6), (0, 8), (1, 9)]);
-        assert!(layout(&cpus[1..3]).is_none());
+        let single = layout(&cpus[1..3]).unwrap();
+        assert_eq!(single.builders, [vec![5, 6]]);
+        assert!(single.workers.iter().all(|w| w.set == 0));
+        assert!(layout(&[]).is_none());
     }
 }

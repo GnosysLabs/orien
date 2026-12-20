@@ -1,7 +1,7 @@
-# Testing RandomX on multi-socket Linux hosts
+# Testing RandomX memory placement on Linux
 
 This experiment keeps the existing mining behavior by default. Enable it per process on a
-Linux machine with two to eight visible CPU sockets. The binary must include the project’s
+Linux machine with one to eight visible CPU sockets. The binary must include the project’s
 patched RandomX dependency. No changes to kernel settings or container privileges are needed.
 
 ```sh
@@ -12,7 +12,10 @@ ORIEN_NUMA=socket ./target/release/orien mine "$ACCOUNT" --threads 256 --no-auto
 Set `ACCOUNT` to the public mining address and choose a thread count within the rental’s CPU
 allocation. Stop with Ctrl-C. Omit `ORIEN_NUMA` to use the default path. For a lower-memory
 comparison, `ORIEN_NUMA=shared` constructs one dataset across the sockets and pins workers
-in the same order. Both options also work with `orien benchmark`.
+in the same order. On a single-socket machine with multiple NUMA nodes, socket mode
+builds one dataset in parallel across the socket. To test one full copy per visible
+NUMA node, try `ORIEN_NUMA=node`. This mode supports up to eight nodes and can use
+much more memory. The same environment settings also work with `orien benchmark`.
 
 ## What changes
 
@@ -23,8 +26,8 @@ in the same order. Both options also work with `orien benchmark`.
   sequence and use the copy assigned to their socket. The validator code is unchanged.
 * A full dataset uses about 2,080 MiB, plus a 256 MiB cache and worker scratch space.
   The opt-in path checks for 3 GiB per copy plus 1 GiB of headroom across the host and
-  visible cgroup v2 memory limit. Two sockets therefore need 7 GiB available at startup.
-  This check does not reserve memory.
+  visible cgroup v2 memory limit. Two copies require 7 GiB available at startup,
+  while eight copies require 25 GiB. This check does not reserve memory.
 * If topology, memory checks or initial socket affinity fail, the miner reports a fallback
   and uses its ordinary path. Worker placement is best effort. The kernel may migrate pages.
   No huge page reservations or changes to NUMA policy are required.
@@ -140,3 +143,30 @@ Accepted shares are reported for validation only, as a few rounds cannot estimat
 
 Linux binary SHA-256 for this comparison
 `6b9b8bceffcc1027247dcf4711836025f220d2eb8eaab817cc57b2fa1ed0656b`.
+
+### Single-socket Linux trial with eight NUMA nodes
+
+The EPYC 7C13 host exposed 64 physical cores, 128 logical CPUs and eight NUMA nodes
+with 8 physical cores each. Its cgroup allowed all 128 CPUs with no CPU quota. The
+following short runs used the same account in epoch 852 on 2026-12-20 UTC. Means
+include all complete reports after initialization. The first run also synchronized
+a fresh checkpoint history, so startup times are not directly comparable.
+
+| Placement | Workers | Tries per second in report order | Mean KH/s | Accepted / submitted |
+| --- | ---: | --- | ---: | ---: |
+| Socket, scalar | 128 | 32009, 32286, 32405, 32437, 32447, 32405 | 32.332 | 2 / 2 |
+| Socket, batched | 128 | 33303, 33698, 33431, 33346, 33396, 33463 | 33.440 | 13 / 13 |
+| Socket, batched | 64 | 21482, 22650, 22409, 21583, 21391 | 21.903 | 9 / 9 |
+| Node, batched | 128 | 34987, 34785, 34690, 34704, 34798, 34752 | 34.786 | 12 / 12 |
+
+With 128 workers, batching improved the one-copy mean by 3.4%. The eight-copy
+experiment added 4.0% over the one-copy batched run, for a combined gain of 7.6%.
+Process resident memory increased from about 2.3 GiB to 18.3 GiB. The memory maps
+showed a dataset's worth of pages on each node. No CPU throttling was reported.
+These measurements cover one host and a single epoch. The extra memory cost may
+outweigh the benefit on smaller hosts.
+
+The first three trials used the single-socket build with SHA-256
+`febe2ec0a20259163592b01ab6d603926cc2ba59c9281eefd9a476e099d862d6`.
+The fourth added discovery of per-CPU node IDs with SHA-256
+`6ec7bfe47ff9f6c458b62aef4d04e568a007c283be76fe61302eed96e60cbbb6`.
