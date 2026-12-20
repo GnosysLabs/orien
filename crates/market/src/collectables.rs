@@ -146,10 +146,14 @@ impl Store {
         anyhow::ensure!(item.owner != buyer, "you already own this");
         self.check_limit(collection, buyer)?;
         let Some(price) = item.price else { anyhow::bail!("this one isn't for sale") };
+        // Older clients start a brand new payment on a second hold, even
+        // when the first payment settled but its receipt never arrived.
+        // Keep the original deadline and let /buy retry the receipt instead.
         anyhow::ensure!(
-            item.held_by.is_none() || item.held_by == Some(buyer),
-            "someone else is buying this right now; try again in a few minutes"
+            item.held_by != Some(buyer),
+            "you already started buying this piece. Check Activity. If you sent ORN, do not pay again. Otherwise wait for the 15-minute hold to expire"
         );
+        anyhow::ensure!(item.held_by.is_none(), "someone else is buying this right now; try again in a few minutes");
         anyhow::ensure!(!self.verified_wallets(item.owner)?.is_empty(), "the owner has no verified wallet to be paid at");
         let until = at + HOLD_FOR;
         self.save_collectable(collection, &Item { held_by: Some(buyer), ..item }, until)?;
@@ -215,12 +219,15 @@ impl Store {
         Ok(row.filter(|(c, n)| self.collectable(c, *n, at).is_ok_and(|item| item.owner == account)))
     }
 
-    pub fn collectable_sale_known(&self, sender: &str, seq: u64) -> Result<bool> {
-        Ok(self
-            .db
-            .query_row("SELECT 1 FROM collectable_sales WHERE sender = ?1 AND seq = ?2", params![sender, seq as i64], |_| Ok(()))
-            .optional()?
-            .is_some())
+    /// Only the same buyer retrying the same piece can get a successful replay.
+    fn sale_retry(&self, sender: &str, seq: u64, buyer: i64, collection: &str, n: u32) -> Result<bool> {
+        let matches: Option<bool> = self.db.query_row(
+            "SELECT buyer = ?3 AND collection = ?4 AND n = ?5 FROM collectable_sales WHERE sender = ?1 AND seq = ?2",
+            params![sender, seq as i64, buyer, collection, n],
+            |row| row.get(0),
+        ).optional()?;
+        anyhow::ensure!(matches != Some(false), "that payment was already used for a different purchase");
+        Ok(matches.is_some())
     }
 
     /// Moves an item to its buyer once their payment has been seen on the network.
@@ -335,7 +342,7 @@ async fn buy(State(app): State<Arc<App>>, headers: HeaderMap, Path((collection, 
     let sender_hex = hex::encode(sender.as_bytes());
     let item = app.store().collectable(&collection, n, now()).map_err(|_| Failure::NotFound)?;
     let done = |owner: Option<String>| Json(json!({ "owner": owner })).into_response();
-    if app.store().collectable_sale_known(&sender_hex, given.seq)? {
+    if app.store().sale_retry(&sender_hex, given.seq, me, &collection, n).map_err(refuse)? {
         let name = app.store().account(me)?.map(|a| a.name);
         return Ok(done(name));
     }
@@ -358,8 +365,21 @@ async fn buy(State(app): State<Arc<App>>, headers: HeaderMap, Path((collection, 
     let Some(paid) = paid else {
         return Err(Failure::Refused("that payment to the owner isn't settled on the network yet".into()));
     };
-    let seller = app.store().complete_collectable_sale(&collection, n, me, &sender_hex, given.seq, paid, now()).map_err(refuse)?;
-    let name = app.store().account(me)?.map(|a| a.name).unwrap_or_default();
+    // Another request may have settled during the network lookup. Recheck
+    // under the same store lock as the transfer so we notify the seller once.
+    let (seller, name) = {
+        let store = app.store();
+        let name = store.account(me)?.map(|a| a.name).unwrap_or_default();
+        if store.sale_retry(&sender_hex, given.seq, me, &collection, n).map_err(refuse)? {
+            return Ok(done(Some(name)));
+        }
+        let current = store.collectable(&collection, n, now())?;
+        if current.owner != item.owner || current.price != item.price {
+            return Err(Failure::Refused("the listing changed while checking the payment. Do not pay again".into()));
+        }
+        let seller = store.complete_collectable_sale(&collection, n, me, &sender_hex, given.seq, paid, now()).map_err(refuse)?;
+        (seller, name)
+    };
     app.tell(crate::push::Event {
         account: seller,
         address: None,
@@ -423,6 +443,8 @@ mod tests {
         assert!(store.hold_collectable("1", 1, house, 100).is_err(), "can't buy your own");
         assert_eq!(store.hold_collectable("1", 1, amy, 100).unwrap(), (10, 100 + HOLD_FOR));
         assert!(store.hold_collectable("1", 1, bob, 101).is_err(), "amy holds it");
+        assert!(store.hold_collectable("1", 1, amy, 101).is_err(), "a retry cannot start another checkout");
+        assert_eq!(store.collectable("1", 1, 100 + HOLD_FOR).unwrap().held_by, None, "retry did not extend the hold");
         assert!(store.set_collectable_price("1", 1, house, Some(1), 101).is_err(), "price is locked during a hold");
         assert!(store.complete_collectable_sale("1", 1, bob, "s", 1, 10, 102).is_err(), "bob didn't hold it");
         assert!(store.complete_collectable_sale("1", 1, amy, "s", 1, 9, 102).is_err(), "short of the price");
@@ -430,7 +452,10 @@ mod tests {
         let sold = store.collectable("1", 1, 103).unwrap();
         assert_eq!((sold.owner, sold.price), (amy, None));
         assert!(store.complete_collectable_sale("1", 1, bob, "s", 1, 10, 104).is_err(), "no longer for sale");
-        assert!(store.collectable_sale_known("s", 1).unwrap());
+        assert!(store.sale_retry("s", 1, amy, "1", 1).unwrap());
+        assert!(store.sale_retry("s", 1, bob, "1", 1).is_err());
+        assert!(store.sale_retry("s", 1, amy, "1", 2).is_err());
+        assert!(!store.sale_retry("s", 2, amy, "1", 1).unwrap());
         // Amy can resell, and a lapsed hold frees the item.
         store.set_collectable_price("1", 1, amy, Some(20), 200).unwrap();
         store.hold_collectable("1", 1, bob, 300).unwrap();
