@@ -63,13 +63,26 @@ export default function Collections() {
     setDraft({...draft, data: {...draft.data,...change}})
     setDirty(true)
   }
-  function choose(list: FileList | null) {
-    if (!list?.length) return
+  function addClips(list: FileList | null) {
+    if (!draft || !list?.length || busy) return
+    const { data } = draft
+    const offset = data.names.length
+    if (offset + list.length > 999) return setError(`You can add up to ${999 - offset} more pieces.`)
     const sorted = Array.from(list).sort((a,b) => a.name.localeCompare(b.name,'en',{numeric:true}))
-    if (sorted.length > 999) return setError('Choose up to 999 pieces.')
-    const names = sorted.map(f => f.name.replace(/\.mp4$/i,'').replace(/^\d+[-_. ]+(?=.)/,'').replaceAll('_',' '))
-    setFiles(Object.fromEntries(sorted.map((f,i) => [i+1,f])))
-    patch({ names, covers: [1, Math.ceil((names.length+1)/2), names.length], limit: Math.min(3,names.length) })
+    const invalid = sorted.find(f => !/\.mp4$/i.test(f.name) || !f.size || f.size > 64*1024*1024)
+    if (invalid) return setError(`${invalid.name} must be a non-empty MP4 up to 64 MB.`)
+    const titles = sorted.map(f => f.name.replace(/\.mp4$/i,'').replace(/^\d+[-_. ]+(?=.)/,'').replaceAll('_',' '))
+    const names = [...data.names, ...titles]
+    // Smaller drafts repeat a cover. Fill only duplicate positions as new pieces become available.
+    const covers = offset ? [...data.covers] : [1, Math.ceil((names.length+1)/2), names.length]
+    let next = offset + 1
+    if (offset && offset < 3) {
+      covers.forEach((n,i) => {
+        if (covers.indexOf(n) < i && next <= names.length) covers[i] = next++
+      })
+    }
+    setFiles({...files, ...Object.fromEntries(sorted.map((f,i) => [offset+i+1,f]))})
+    patch({ names, covers, limit: offset ? data.limit : Math.min(3,names.length) })
     setError('')
   }
   async function save() {
@@ -128,10 +141,13 @@ export default function Collections() {
           <div className="min-w-0 space-y-5">
             <label className="block text-sm">Collection name<input className={field} maxLength={90} value={data.name} onChange={e => patch({name:e.target.value})}/></label>
             <label className="block text-sm">Description<textarea className={field} maxLength={320} rows={2} value={data.about} onChange={e=>patch({about:e.target.value})}/></label>
-            {!draft.id && <label className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border border-dashed border-line p-6 text-center text-sm hover:bg-raised">
-              <Upload size={20}/> Choose MP4 files
-              <span className="text-xs text-muted">1–30 seconds each, up to 64 MB. Numbered by filename. The first save fixes the piece count.</span>
-              <input className="max-w-full text-xs" type="file" multiple accept="video/mp4" onChange={e => choose(e.target.files)}/>
+            {data.names.length < 999 && <label className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border border-dashed border-line p-5 text-center text-sm hover:bg-raised focus-within:outline">
+              <span className="inline-flex items-center gap-2 font-semibold"><Upload size={18}/> {data.names.length ? 'Add clips' : 'Choose MP4 files'}</span>
+              <span className="text-xs text-muted">
+                {data.names.length ? `New clips start at ${label(data.names.length+1)} in filename order. Existing pieces keep their numbers.` : 'Clips are numbered in filename order.'}
+              </span>
+              <span className="text-xs text-muted">MP4 · 1–30 seconds each · up to 64 MB per clip</span>
+              <input className="sr-only" type="file" multiple accept="video/mp4,.mp4" onChange={e => { addClips(e.target.files); e.target.value = '' }}/>
             </label>}
             {!!data.names.length && <>
               <h2 className="font-semibold">Pieces <span className="text-sm font-normal text-muted"> · {ready}/{data.names.length} ready</span></h2>

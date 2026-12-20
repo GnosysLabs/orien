@@ -9,9 +9,9 @@
 
 ## Each collection
 
-Open **Collectables** on the private dashboard, choose **New collection** and select all MP4 files. Use 16:9 landscape sources up to 64 MiB each, 1–30 seconds. The importer sorts numbered filenames naturally, center-crops to 16:9, removes audio and creates a large clip, a small clip, square and wide animated previews, matching posters and a cover still. The source upload is temporary. Keep your original masters separately.
+Open **Collectables** on the private dashboard, choose **New collection** and select one or more MP4 files. Use 16:9 landscape sources up to 64 MiB each, 1–30 seconds. The importer sorts numbered filenames naturally, center-crops to 16:9, removes audio and creates a large clip, a small clip, square and wide animated previews, matching posters and a cover still. The source upload is temporary. Keep your original masters separately.
 
-Review the numbering before saving. A collection contains 1–999 pieces. The first save fixes the count. Keep the tab open while videos process. If interrupted, reopen the draft and select files for unfinished slots. Edit names, choose covers and set the ownership limit. Click a processed thumbnail to preview the video.
+Review the numbering before saving. A collection contains 1–999 pieces. To add another batch, choose **Edit draft → Add clips**, review the new titles and click **Save draft and process videos**. Each batch is sorted by filename and appended after the last piece. Existing numbers stay fixed. Use **Replace** on a specific row to change that clip instead. Keep the tab open while videos process. If interrupted, reopen the draft and select files for unfinished slots. Edit names, choose covers and set the ownership limit. Click a processed thumbnail to preview the video.
 
 Before publishing, sign in to an updated wallet as **Cyph3r** or **SpaceFace** and open **Collectables**. Saved drafts appear at the top with a Draft badge. The gallery refreshes on entry and every minute. Processed pieces can be opened and played, while unfinished pieces are marked pending. Drafts cannot be listed, bought or featured. Market checks the signed-in reviewer on both the catalog and media requests. The wallet keeps draft data out of its persistent public cache.
 
