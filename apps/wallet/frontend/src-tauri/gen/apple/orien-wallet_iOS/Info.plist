@@ -53,6 +53,8 @@
 	<string>Unlock your wallet with Face ID instead of typing its password.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Scan a WalletConnect QR code, payment address or device transfer code.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Save pictures you choose in Orien Wallet to your Photos library.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 </dict>

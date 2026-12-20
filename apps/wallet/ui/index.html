@@ -4830,12 +4830,12 @@
   .cm-chip.on.super-chip { --super-fill: var(--surface-hover); }
   .cm-chip .super-mark { width: 11px; height: 11px; margin-left: -1px; }
   /* A picture, large, over the app. */
-  #pic-veil { position: fixed; inset: 0; z-index: 62; display: grid; place-items: center; padding: 32px;
+  #pic-veil { touch-action: none; overflow: hidden; position: fixed; inset: 0; z-index: 62; display: grid; place-items: center; padding: 32px;
     background: rgba(0, 0, 0, 0.85); opacity: 0; transition: opacity 0.2s ease; cursor: zoom-out; }
   #pic-veil.on { opacity: 1; }
   /* Sized to the window itself: a grid cell grows with a tall picture, so
      a share of the cell would let it run off the bottom. */
-  #pic-big { max-width: calc(100vw - 64px); max-height: calc(100vh - 64px - var(--safe-top, 0px) - var(--safe-bottom, 0px));
+  #pic-big { -webkit-touch-callout: default; max-width: calc(100vw - 64px); max-height: calc(100vh - 64px - var(--safe-top, 0px) - var(--safe-bottom, 0px));
     border-radius: 14px; object-fit: contain; }
   #cm-more, #sl-feed-more { display: none !important; }
   /* A post on its own replies inside its card, as in the feed. */
@@ -19114,13 +19114,29 @@
     draft.gif = g;
     gifClose(); paintDraft(); feel("selection");
   });
-  // A post's picture, large; a tap anywhere closes it.
+  // Chats and posts share the full-screen viewer. A new picture starts at fit.
+  let picGestures, picHide;
   function picOpen(src) {
-    $("pic-big").src = src;
     const veil = $("pic-veil");
-    if (veil.hidden) { veil.hidden = false; requestAnimationFrame(() => veil.classList.add("on")); }
+    clearTimeout(picHide);
+    picHide = undefined;
+    picGestures?.destroy();
+    $("pic-big").src = src;
+    veil.hidden = false;
+    picGestures = window.OrienV1?.photoGestures?.(veil, picClose);
+    requestAnimationFrame(() => { if (!picHide) veil.classList.add("on"); });
   }
-  function picClose() { const veil = $("pic-veil"); veil.classList.remove("on"); setTimeout(() => { veil.hidden = true; $("pic-big").src = ""; }, 200); }
+  function picClose() {
+    const veil = $("pic-veil");
+    if (veil.hidden || picHide) return;
+    veil.classList.remove("on");
+    picHide = setTimeout(() => {
+      veil.hidden = true;
+      picGestures?.destroy();
+      picGestures = picHide = undefined;
+      $("pic-big").removeAttribute("src");
+    }, 200);
+  }
   $("pic-veil").onclick = picClose;
   // Every emoji, for reactions (as Koven's picker): a small card beside
   // the React button with the categories along the top, a search, then
