@@ -1,5 +1,5 @@
 //! The Discord side: listening in the server, answering, the role buttons
-//! in #welcome and removing recovery phrases.
+//! in #welcome, removing recovery phrases and banning impostors (impostors.rs).
 //!
 //! It finds its channels and roles by name: #welcome, #help, #mining, and
 //! the roles Member, Miner and Verified Holder. Validator is the founder's to give. It never reads or sends private
@@ -14,13 +14,15 @@ use serenity::all::{
     ButtonStyle, ChannelId, ChannelType, Client, ComponentInteraction, Context, CreateActionRow, CreateAllowedMentions,
     CreateButton, CreateInteractionResponse, CreateInteractionResponseMessage, CreateMessage, EditChannel, EditMessage,
     EventHandler,
-    GatewayIntents, GetMessages, Guild, GuildId, Interaction, Message, MessageFlags, MessageType, Ready, RoleId, UserId,
+    GatewayIntents, GetMessages, Guild, GuildId, GuildMemberUpdateEvent, Interaction, Member, Message, MessageFlags, MessageType,
+    Ready, RoleId, User, UserId,
 };
 use serenity::async_trait;
 use tokio::sync::Mutex;
 
 use crate::expert::{Expert, Question, WARNING, clip};
 use crate::holders::{self, Holders};
+use crate::impostors::Guard;
 use crate::safety;
 use crate::texts;
 
@@ -125,11 +127,20 @@ struct Handler {
     me: OnceLock<UserId>,
     /// The one server the bot works in: the first it sees.
     home: OnceLock<GuildId>,
+    /// Bans people posing as the founder or Orien; there once the server is known.
+    guard: OnceLock<Arc<Guard>>,
+    /// A folder the bot may write in.
+    state: Option<std::path::PathBuf>,
     places: Mutex<Option<Arc<Places>>>,
     limits: Mutex<Limits>,
 }
 
 impl Handler {
+    /// The guard, for something that happened in the bot's own server.
+    fn guard(&self, guild: GuildId) -> Option<&Arc<Guard>> {
+        self.guard.get().filter(|_| self.home.get() == Some(&guild))
+    }
+
     async fn places(&self, ctx: &Context, guild: GuildId) -> Option<Arc<Places>> {
         let mut held = self.places.lock().await;
         if let Some(places) = held.as_ref()
@@ -446,6 +457,11 @@ impl EventHandler for Handler {
             return;
         }
         eprintln!("working in the server {}", guild.name);
+        // Discord says this again after each reconnection; one guard is enough.
+        let guard = Arc::new(Guard::new(ctx.http.clone(), guild.id, guild.owner_id, self.state.clone()));
+        if self.guard.set(guard.clone()).is_ok() {
+            tokio::spawn(guard.watch());
+        }
         *self.places.lock().await = None;
         if let Some(places) = self.places(&ctx, guild.id).await
             && let Err(error) = self.keep_welcome(&ctx, &places).await
@@ -454,9 +470,35 @@ impl EventHandler for Handler {
         }
     }
 
+    async fn guild_member_addition(&self, _ctx: Context, member: Member) {
+        if let Some(guard) = self.guard(member.guild_id) {
+            guard.check(&member.user, member.nick.as_deref(), &member.roles).await;
+        }
+    }
+
+    /// Also comes when someone changes their name on Discord as a whole.
+    async fn guild_member_update(&self, _ctx: Context, _old: Option<Member>, _new: Option<Member>, event: GuildMemberUpdateEvent) {
+        if let Some(guard) = self.guard(event.guild_id) {
+            guard.check(&event.user, event.nick.as_deref(), &event.roles).await;
+        }
+    }
+
+    async fn guild_ban_removal(&self, _ctx: Context, guild: GuildId, user: User) {
+        if let Some(guard) = self.guard(guild) {
+            guard.unbanned(&user).await;
+        }
+    }
+
     async fn message(&self, ctx: Context, msg: Message) {
         let Some(guild) = msg.guild_id else { return };
         if msg.author.bot || msg.webhook_id.is_some() || self.home.get() != Some(&guild) {
+            return;
+        }
+        if let (Some(guard), Some(member)) = (self.guard(guild), msg.member.as_ref())
+            && guard.check(&msg.author, member.nick.as_deref(), &member.roles).await
+        {
+            // A ban takes their messages along; this is for when it was refused.
+            let _ = msg.delete(&ctx.http).await;
             return;
         }
         if !matches!(msg.kind, MessageType::Regular | MessageType::InlineReply) {
@@ -517,18 +559,26 @@ pub async fn run(
     holders: Option<Holders>,
     checkpoints: bool,
     announce: bool,
+    state: Option<std::path::PathBuf>,
 ) -> Result<()> {
     let holders = holders.map(Arc::new);
     if let Some(shipped) = shipped {
         tokio::spawn(crate::study::keep_current(expert.clone(), shipped));
     }
-    // Servers and their messages only: no private messages, no member lists.
-    let intents = GatewayIntents::GUILDS | GatewayIntents::GUILD_MESSAGES | GatewayIntents::MESSAGE_CONTENT;
+    // The server, its messages, and who joins, changes their name or is
+    // unbanned, to catch people posing as the founder. No private messages.
+    let intents = GatewayIntents::GUILDS
+        | GatewayIntents::GUILD_MESSAGES
+        | GatewayIntents::MESSAGE_CONTENT
+        | GatewayIntents::GUILD_MEMBERS
+        | GatewayIntents::GUILD_MODERATION;
     let handler = Handler {
         expert: expert.clone(),
         holders: holders.clone(),
         me: OnceLock::new(),
         home: OnceLock::new(),
+        guard: OnceLock::new(),
+        state,
         places: Mutex::new(None),
         limits: Mutex::new(Limits { per_person, per_hour, everyone: VecDeque::new(), people: HashMap::new(), told: HashMap::new() }),
     };

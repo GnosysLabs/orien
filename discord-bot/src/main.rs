@@ -1,7 +1,7 @@
 //! The Orien community's Discord bot. It answers questions about Orien from
 //! the project's own material, gives Member to people who accept the rules,
-//! lets them pick Miner and Validator for themselves, and removes recovery
-//! phrases posted by mistake.
+//! lets them pick Miner and Validator for themselves, removes recovery
+//! phrases posted by mistake, and bans people posing as the founder or Orien.
 //!
 //!     orien-discord run --token ~/.config/orien/discord-bot.token \
 //!         --openrouter-key ~/.config/orien/openrouter.key --knowledge discord-bot/knowledge.md
@@ -16,6 +16,7 @@ mod bot;
 mod checkpoints;
 mod expert;
 mod holders;
+mod impostors;
 mod live;
 mod news;
 mod safety;
@@ -170,6 +171,13 @@ enum Command {
         #[arg(long)]
         dry_run: bool,
     },
+    /// Show who the bot would ban right now for posing as the founder, Orien
+    /// or its staff. Bans nobody.
+    Impostors {
+        /// A file holding the bot's Discord token.
+        #[arg(long)]
+        token: PathBuf,
+    },
     /// Post each channel's introduction, or bring it up to date. Done by
     /// hand; the running bot never posts them.
     Intros {
@@ -253,7 +261,7 @@ async fn main() -> Result<()> {
                     }
                 });
             }
-            bot::run(token, expert, per_person, per_hour, news, shipped, holders, checkpoints, announce).await
+            bot::run(token, expert, per_person, per_hour, news, shipped, holders, checkpoints, announce, state).await
         }
         Command::Web { brain, listen } => {
             let expert = std::sync::Arc::new(expert(&brain)?);
@@ -318,6 +326,7 @@ async fn main() -> Result<()> {
             }
         }
         Command::Topics { token, dry_run } => bot::topics(secret(&token)?, dry_run).await,
+        Command::Impostors { token } => impostors::preview(secret(&token)?).await,
         Command::Intros { token, dry_run } => bot::intros(secret(&token)?, dry_run).await,
         Command::Hello { brain, name } => {
             let hello = expert(&brain)?.hello(&name).await?;

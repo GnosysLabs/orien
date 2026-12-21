@@ -24,6 +24,7 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 axum = "0.8"
 futures-util = "0.3"
 tokio-stream = "0.1"
+unicode-normalization = "0.1"
 serenity = { version = "0.12", default-features = false, features = ["client", "gateway", "http", "model", "builder", "utils", "rustls_backend"] }
 
 [profile.release]
