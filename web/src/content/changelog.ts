@@ -26,6 +26,19 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-12-21',
+    products: ['wallet'],
+    version: '2.3.2',
+    unreleased: true,
+    title: 'Explore collections, see who owns each piece and follow sales',
+    changes: [
+      'New collections appear in Collectables as they open. See who holds each piece, browse completed sales on an interactive chart and open any piece to see its sale history.',
+      'Share a piece in Community or Orien Group Chat. People can see its current owner and price and start a purchase from the post. Featured pieces play automatically on profiles and in Community.',
+      'Desktop previews start faster on hover. Checkout now handles reserved prices consistently, including the issue that prevented some purchases from starting.',
+      'Find blocked accounts under Privacy and Security. On phones, going back from a sticker preview in the Rays shop returns you to the shop.',
+    ],
+  },
+  {
     date: '2026-12-20',
     products: ['wallet'],
     version: '2.3.1',
