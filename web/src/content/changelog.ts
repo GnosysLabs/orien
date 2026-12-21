@@ -27,6 +27,18 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-21',
+    products: ['orien', 'validators'],
+    version: '1.12.0',
+    unreleased: true,
+    title: 'Validators that don’t update no longer hold the network up',
+    changes: [
+      'Each validator now says which release it runs. A release that changes the network’s rules announces the epoch it changes them at ahead of time, in a notice signed with the Orien release key. At the checkpoint before, validators still on an older release leave the vote, so the new rules start without waiting for them. Before, they kept their weight for 6 hours, and if they held more than a third of the vote the network stopped.',
+      'A validator that leaves this way keeps its place, and its weight comes back from the epoch after it updates. If validators holding more than two thirds of the vote are still behind, nobody leaves and the network carries on under the old rules.',
+      'This switches on at an epoch announced with the release. Validators: be on orien 1.12.0 before it begins. Validators that update themselves need do nothing. One still on an older release then stops agreeing with the rest, and earns nothing, until it updates.',
+    ],
+  },
+  {
+    date: '2026-12-21',
     products: ['wallet'],
     version: '2.3.2',
     unreleased: true,

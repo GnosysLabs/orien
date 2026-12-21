@@ -1292,6 +1292,7 @@ mod tests {
                 next_key: None,
                 cheats: Vec::new(),
                 shares: Default::default(),
+                release: None,
             };
             self.nodes[v].pinned = self.nodes[v].digests.len();
             let own = self.nodes[v].digests.clone();

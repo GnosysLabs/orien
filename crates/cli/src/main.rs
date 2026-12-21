@@ -376,6 +376,20 @@ enum Command {
         /// Refused on the live network
         #[arg(long, hide = true)]
         rehearse_resilience_from: Option<u64>,
+        /// Test networks only, for rehearsing an upgrade: name releases in
+        /// statements, and drop validators behind an announced upgrade
+        /// from the vote, from this epoch. Refused on the live network
+        #[arg(long, hide = true)]
+        rehearse_versions_from: Option<u64>,
+        /// Test networks only: the release this validator says it runs, in
+        /// place of its own version. Refused on the live network
+        #[arg(long, hide = true)]
+        rehearse_release: Option<String>,
+        /// Test networks only: a notice of an upgrade to announce, as
+        /// `orien release notice` prints it: FROM:VERSION:SIGNATURE.
+        /// Refused on the live network
+        #[arg(long, hide = true)]
+        rehearse_notice: Vec<String>,
     },
     /// Create a validator key
     Keygen {
@@ -464,6 +478,23 @@ enum ReleaseCommand {
     /// Keep the release key's password, read from standard input, in this
     /// Mac's Keychain, where signing finds it after Touch ID
     RememberPassword,
+    /// Sign a notice that from an epoch on, validators need a release at
+    /// least so new: those still on an older one leave the vote at the
+    /// checkpoint before, rather than hold the network up. Printed as a
+    /// line for LIVE_NOTICES in crates/ledger/src/work.rs
+    Notice {
+        #[arg(long)]
+        key: PathBuf,
+        /// The epoch the new rules begin at
+        #[arg(long)]
+        from: u64,
+        /// The oldest release that keeps its validator's weight from then
+        #[arg(long)]
+        version: String,
+        /// A test network's genesis file. Left out, the live network
+        #[arg(long)]
+        genesis: Option<PathBuf>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -541,6 +572,17 @@ enum DevnetCommand {
         /// for steady validators. Left out, the network never does
         #[arg(long)]
         resilience_from: Option<u64>,
+        /// The first epoch whose statements name their validator's release:
+        /// from then on, validators behind an upgrade announced with a
+        /// notice leave the vote at the checkpoint before it. Left out, the
+        /// network never does
+        #[arg(long)]
+        versions_from: Option<u64>,
+        /// The key that signs this network's notices of upgrades, as
+        /// ROOT:HEIGHT (`orien release keygen` prints both). Left out, the
+        /// network takes no notices
+        #[arg(long, value_parser = parse_release_key)]
+        release_key: Option<orien_ledger::versions::ReleaseKey>,
     },
     /// Run every validator of a local network in this process
     Run {
@@ -791,13 +833,22 @@ fn run(cli: Cli) -> Result<()> {
             max_connections,
             max_per_address,
             rehearse_resilience_from,
+            rehearse_versions_from,
+            rehearse_release,
+            rehearse_notice,
         } => {
             let limits = orien_net::node::Limits {
                 total: max_connections,
                 per_address: max_per_address,
                 ..orien_net::node::Limits::default()
             };
-            node(&key, data, listen, &network.file(), !no_auto_update, limits, rehearse_resilience_from)
+            let rehearsal = Rehearsal {
+                resilience_from: rehearse_resilience_from,
+                versions_from: rehearse_versions_from,
+                release: rehearse_release,
+                notices: rehearse_notice,
+            };
+            node(&key, data, listen, &network.file(), !no_auto_update, limits, rehearsal)
         }
         Command::Keygen { out, height } => keygen(&out, height),
         Command::Update => release::update(),
@@ -805,6 +856,13 @@ fn run(cli: Cli) -> Result<()> {
         Command::Release(ReleaseCommand::Sign { key, sums }) => release::sign(&key, &sums),
         Command::Release(ReleaseCommand::Seal { key }) => release::seal(&key),
         Command::Release(ReleaseCommand::RememberPassword) => release::remember_password(),
+        Command::Release(ReleaseCommand::Notice { key, from, version, genesis }) => {
+            let network = match genesis {
+                Some(file) => load_genesis(&file)?.id(),
+                None => orien_ledger::work::LIVE_NETWORK.parse()?,
+            };
+            release::notice(&key, &network, from, &version)
+        }
         Command::Genesis(GenesisCommand::New { out, name, validators, bitcoin, start, epoch_seconds }) => {
             genesis_new(&out, &name, &validators, bitcoin, start, epoch_seconds)
         }
@@ -822,12 +880,15 @@ fn run(cli: Cli) -> Result<()> {
             bitcoin,
             delegation_from,
             resilience_from,
+            versions_from,
+            release_key,
         }) => {
             let addresses = match addresses.is_empty() {
                 true => (0..validators).map(|i| format!("{host}:{}", base_port as usize + i)).collect(),
                 false => addresses,
             };
-            let start = Start { epoch_seconds, from_nothing, bitcoin, delegation_from, resilience_from };
+            let start =
+                Start { epoch_seconds, from_nothing, bitcoin, delegation_from, resilience_from, versions_from, release_key };
             devnet_init(&dir, &name, &addresses, height, start)
         }
         Command::Devnet(DevnetCommand::Run { dir }) => devnet_run(&dir),
@@ -2353,6 +2414,28 @@ fn genesis_show(genesis: &Genesis) -> Result<()> {
     Ok(())
 }
 
+/// Settings for rehearsing an upgrade on a test network.
+struct Rehearsal {
+    resilience_from: Option<u64>,
+    versions_from: Option<u64>,
+    release: Option<String>,
+    /// FROM:VERSION:SIGNATURE, as `orien release notice` prints them.
+    notices: Vec<String>,
+}
+
+/// Reads a notice written FROM:VERSION:SIGNATURE.
+fn parse_notice(text: &str) -> Result<orien_ledger::versions::Notice> {
+    use orien_ledger::versions::{Notice, Version};
+    let mut parts = text.trim().splitn(3, ':');
+    let (Some(from), Some(version), Some(signature)) = (parts.next(), parts.next(), parts.next()) else {
+        bail!("a notice is written FROM:VERSION:SIGNATURE");
+    };
+    let from = from.parse().map_err(|_| anyhow!("'{from}' is not an epoch"))?;
+    let version = Version::parse(version).ok_or_else(|| anyhow!("'{version}' is not a version such as 1.12.0"))?;
+    let signature = borsh::from_slice(&hex::decode(signature)?).map_err(|_| anyhow!("that is not a notice's signature"))?;
+    Ok(Notice { from, version, signature })
+}
+
 fn node(
     key: &Path,
     data: PathBuf,
@@ -2360,7 +2443,7 @@ fn node(
     genesis: &Path,
     auto_update: bool,
     limits: orien_net::node::Limits,
-    resilience_from: Option<u64>,
+    rehearsal: Rehearsal,
 ) -> Result<()> {
     // Read before anything could replace it, for starting again after an update.
     let exe = std::env::current_exe()?;
@@ -2371,7 +2454,16 @@ fn node(
     config.log = true;
     capacity::check(limits);
     config.limits = limits;
-    config.resilience_from = resilience_from;
+    config.resilience_from = rehearsal.resilience_from;
+    config.versions_from = rehearsal.versions_from;
+    config.release_version = match rehearsal.release {
+        Some(text) => Some(
+            orien_ledger::versions::Version::parse(&text)
+                .ok_or_else(|| anyhow!("'{text}' is not a version such as 1.12.0"))?,
+        ),
+        None => None,
+    };
+    config.notices = rehearsal.notices.iter().map(|text| parse_notice(text)).collect::<Result<_>>()?;
     config.exit_on_fault = true;
     println!("building the key tree...");
     let node = std::sync::Arc::new(Node::start(config, None)?);
@@ -2399,6 +2491,16 @@ struct Start {
     bitcoin: Option<BitcoinBlock>,
     delegation_from: Option<u64>,
     resilience_from: Option<u64>,
+    versions_from: Option<u64>,
+    release_key: Option<orien_ledger::versions::ReleaseKey>,
+}
+
+/// Reads ROOT:HEIGHT.
+fn parse_release_key(text: &str) -> Result<orien_ledger::versions::ReleaseKey, String> {
+    let (root, height) = text.split_once(':').ok_or("expected ROOT:HEIGHT")?;
+    let root = root.trim().parse().map_err(|_| format!("'{root}' is not a 64-character key root"))?;
+    let height = height.trim().parse().map_err(|_| format!("'{height}' is not a key tree height"))?;
+    Ok(orien_ledger::versions::ReleaseKey { root, height })
 }
 
 /// Reads HEIGHT:HASH.
@@ -2450,6 +2552,8 @@ fn devnet_init(dir: &Path, network: &str, addresses: &[String], height: u8, star
     genesis.bitcoin = start.bitcoin;
     genesis.delegation_from = start.delegation_from;
     genesis.resilience_from = start.resilience_from;
+    genesis.versions_from = start.versions_from;
+    genesis.release_key = start.release_key;
     genesis.validate().map_err(|e| anyhow!("{e}"))?;
     save_genesis(&dir.join("genesis.json"), &genesis)?;
     println!("network id {}", genesis.id());

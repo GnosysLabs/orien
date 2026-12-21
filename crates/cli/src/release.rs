@@ -18,9 +18,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// The public half of the Orien release key.
-const RELEASE_ROOT: &str = "58f7ebd7712eeeca98f1a66d23046345b462f1a1f500443d362f5a94c116d25f";
-const RELEASE_HEIGHT: u8 = 10;
+/// The public half of the Orien release key. The live network checks
+/// notices of upgrades against the same key (see `orien_ledger::versions`).
+const RELEASE_ROOT: &str = orien_ledger::work::LIVE_RELEASE_ROOT;
+const RELEASE_HEIGHT: u8 = orien_ledger::work::LIVE_RELEASE_HEIGHT;
 
 /// Where releases are published.
 const DOWNLOADS: &str = "https://orien.network/downloads";
@@ -209,6 +210,34 @@ pub fn sign(key_path: &Path, sums_path: &Path) -> Result<()> {
     let out = signature_path(sums_path);
     fs::write(&out, hex::encode(borsh::to_vec(&signature)?) + "\n")?;
     println!("signed {} with release key {} (one-time key {leaf})", sums_path.display(), tree.root().short());
+    Ok(())
+}
+
+/// Signs a notice that from epoch `from` on, validators of `network` need
+/// release `version` or later (see `orien_ledger::versions`), and prints
+/// it as a line for `LIVE_NOTICES`. Like a release signature it uses one of
+/// the release key's one-time keys, counted off before it is made.
+pub fn notice(key_path: &Path, network: &Hash32, from: u64, version: &str) -> Result<()> {
+    let version = orien_ledger::versions::Version::parse(version)
+        .ok_or_else(|| anyhow!("'{version}' is not a version such as 1.12.0"))?;
+    let mut file = read_key(key_path)?;
+    let tree = KeyTree::generate(seed_of(&file)?, file.height);
+    if file.next >= tree.capacity() {
+        bail!("this release key has signed all {} things it can", tree.capacity());
+    }
+    let leaf = file.next;
+    file.next += 1;
+    write_key(key_path, &file)?;
+
+    let notice = orien_ledger::versions::Notice::sign(&tree, leaf, network, from, version);
+    let key = orien_ledger::versions::ReleaseKey { root: tree.root(), height: tree.height() };
+    if !notice.holds(network, &key) {
+        bail!("the notice does not check out against the key that signed it");
+    }
+    let signature = hex::encode(borsh::to_vec(&notice.signature)?);
+    println!("signed: from epoch {from}, validators need {version} or later (release key {}, one-time key {leaf})", tree.root().short());
+    println!("for LIVE_NOTICES in crates/ledger/src/work.rs:");
+    println!("    ({from}, \"{version}\", \"{signature}\"),");
     Ok(())
 }
 

@@ -26,6 +26,7 @@ use anyhow::{Context, Result, anyhow, bail};
 use orien_crypto::keytree::{self, KeyTree, TreeSignature};
 use orien_crypto::{Hash32, merkle};
 use orien_ledger::close::{self, Cheat, Decided, Message, NextKey, Pin, Share, Statement};
+use orien_ledger::versions::{MOST_NOTICES, Notice, Release, Version};
 use orien_ledger::work::Math;
 use orien_ledger::{
     Accepted, AccountId, Applied, Certificate, Committee, Confirmation, Genesis, Income, Kind, Order, Proofs, Reject,
@@ -89,6 +90,20 @@ pub struct NodeConfig {
     /// releases from before and after the rules do on the live network,
     /// where it is refused.
     pub resilience_from: Option<u64>,
+    /// For rehearsing an upgrade on a test network: the first epoch whose
+    /// statements name their validator's release, and whose checkpoint
+    /// applies the rules of `orien_ledger::versions`, in place of the one
+    /// the genesis file names. Refused on the live network.
+    pub versions_from: Option<u64>,
+    /// For rehearsing an upgrade on a test network: the release this
+    /// validator says it runs, in place of this program's own version.
+    /// Refused on the live network.
+    pub release_version: Option<Version>,
+    /// For rehearsing an upgrade on a test network: notices of upgrades this
+    /// validator announces, as a newer release would. On the live network a
+    /// validator announces those its release names (`LIVE_NOTICES`), and
+    /// this is refused.
+    pub notices: Vec<Notice>,
     /// End the whole process if a thread the validator cannot work without
     /// stops on a fault, so that the service starting it again brings it
     /// back, instead of it running on unable to answer. Off in tests.
@@ -206,6 +221,9 @@ impl NodeConfig {
             log: false,
             limits: Limits::default(),
             resilience_from: None,
+            versions_from: None,
+            release_version: None,
+            notices: Vec::new(),
             exit_on_fault: false,
         }
     }
@@ -807,6 +825,9 @@ struct Core {
     caught: Vec<u16>,
     /// Work shares taken this epoch.
     shares: BTreeSet<Share>,
+    /// The release this validator runs and the upgrades it announces, named
+    /// in its statements once the network notes releases.
+    release: Release,
     /// What the miners of those shares report about reaching validators.
     reach: crate::reach::Tally,
     least_reports: u64,
@@ -1138,6 +1159,7 @@ impl Core {
             next_key: self.next_key.as_ref().map(|(_, tree)| NextKey { root: tree.root(), height: tree.height() }),
             cheats: self.cheats.clone(),
             shares: self.shares.iter().copied().collect(),
+            release: self.committee.versioned().then(|| self.statement_release()),
         };
         let own_log = self.digests.clone();
         let said = self.close_step(|closer, env| closer.freeze(statement, own_log, env));
@@ -1150,6 +1172,14 @@ impl Core {
             );
         }
         self.say(said);
+    }
+
+    /// The release this validator names in its statement this epoch: its
+    /// version, and the notices of upgrades still to begin.
+    fn statement_release(&self) -> Release {
+        let epoch = self.committee.epoch();
+        let coming = self.release.notices.iter().filter(|notice| notice.from > epoch);
+        Release { version: self.release.version, notices: coming.take(MOST_NOTICES).cloned().collect() }
     }
 
     fn save_checkpoint(&mut self, decided: &Decided) {
@@ -2379,6 +2409,20 @@ pub fn is_live(network: &Hash32) -> bool {
     network.to_string() == LIVE_NETWORK
 }
 
+/// The notices of upgrades this release announces to the live network, as
+/// `orien_ledger::work::LIVE_NOTICES` writes them.
+pub fn live_notices() -> Vec<Notice> {
+    orien_ledger::work::LIVE_NOTICES
+        .iter()
+        .map(|(from, version, signature)| {
+            let version = Version::parse(version).expect("a live notice names a version as three numbers");
+            let bytes = hex::decode(signature).expect("a live notice's signature is hexadecimal");
+            let signature = borsh::from_slice(&bytes).expect("a live notice's signature is a key tree signature");
+            Notice { from: *from, version, signature }
+        })
+        .collect()
+}
+
 /// The first epoch in which a network takes locked payments: on the live
 /// network the one set above, and from the start on any other network.
 pub fn locks_from(network: &Hash32) -> u64 {
@@ -2478,6 +2522,22 @@ impl Node {
             }
             genesis_committee = genesis_committee.with_resilience_from(epoch);
         }
+        let rehearsing = config.versions_from.is_some() || config.release_version.is_some() || !config.notices.is_empty();
+        if rehearsing && is_live(&network) {
+            bail!("the live network applies its own rules; a rehearsal setting is refused there");
+        }
+        if let Some(epoch) = config.versions_from {
+            genesis_committee = genesis_committee.with_versions_from(epoch);
+        }
+        // What this validator's statements say about its release, once the
+        // network notes releases.
+        let release = Release {
+            version: config.release_version.unwrap_or_else(Version::this_build),
+            notices: match is_live(&network) {
+                true => live_notices(),
+                false => config.notices.clone(),
+            },
+        };
         let original = KeyTree::generate(config.key.seed, config.key.height);
         // A launch seat is named in the genesis file. Any other validator
         // starts outside the list, follows the checkpoints, and takes part
@@ -2678,6 +2738,7 @@ impl Node {
             caught: Vec::new(),
             reach: tally_of(&shares),
             shares,
+            release,
             least_reports: config.least_reports,
             share_log,
             shared: shared.clone(),
@@ -2756,6 +2817,21 @@ impl Drop for Node {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A notice pasted into `LIVE_NOTICES` wrongly would be dropped by every
+    /// validator, and the upgrade would leave nobody behind out of the vote.
+    #[test]
+    fn every_live_notice_is_signed_by_the_release_key_for_the_live_network() {
+        let network: Hash32 = LIVE_NETWORK.parse().unwrap();
+        let key = orien_ledger::work::live_release_key();
+        for notice in live_notices() {
+            assert!(notice.holds(&network, &key), "the notice for epoch {} does not hold", notice.from);
+        }
+        let mut epochs: Vec<u64> = live_notices().iter().map(|notice| notice.from).collect();
+        epochs.dedup();
+        assert_eq!(epochs.len(), live_notices().len(), "two notices for one epoch");
+        assert!(live_notices().len() <= MOST_NOTICES);
+    }
 
     #[test]
     fn an_essential_thread_that_is_not_told_to_exit_fails_as_before() {
