@@ -203,9 +203,9 @@
       <div class="cb-owner">
         <span class="cb-dot" class:cb-mine={row.mine}></span>
         {#if row.mine}<span>{t('You own this')}</span>{:else if row.owner}<span>{format('Owned by {0}', row.owner)}</span>{/if}
-        <button type="button" class="share-piece" onclick={onhistory}><History size={16}/>{t('Sale history')}</button>
+        <button type="button" class="piece-action" aria-label={t('Sale history')} title={t('Sale history')} onclick={onhistory}><History size={16}/></button>
         {#if signedIn && onshare}
-          <button type="button" class="share-piece" onclick={onshare}><Share size={16}/>{t('Share')}</button>
+          <button type="button" class="piece-action" aria-label={t('Share')} title={t('Share')} onclick={onshare}><Share size={16}/></button>
         {/if}
       </div>
       {#if signedIn}
@@ -280,8 +280,9 @@
   .cb-amount small { font-size: 14px; font-weight: 600; color: var(--dim); letter-spacing: 0; }
   .cb-off { font-size: 17px; font-weight: 540; color: var(--dim); line-height: 1.6; }
   .cb-owner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--dim); font-size: 13.5px; }
-  .share-piece { display: inline-flex; align-items: center; gap: 6px; padding: 8px 11px; background: transparent; border: 1px solid var(--stroke); border-radius: 9px; color: var(--ink); font-size: 13px; }
-  .share-piece:hover { background: var(--surface-hover); }
+  .piece-action { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; background: transparent; border: 1px solid var(--stroke); border-radius: 9px; color: var(--ink); }
+  .piece-action:hover { background: var(--surface-hover); }
+  @media (pointer: coarse) { .piece-action { width: 44px; height: 44px; } }
   .cb-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); opacity: .5; }
   .cb-dot.cb-mine { background: var(--accent); opacity: 1; box-shadow: 0 0 10px var(--accent); }
   .cb-details :global(button), .cb-details :global(input) { font-family: inherit; }
