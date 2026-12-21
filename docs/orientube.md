@@ -24,8 +24,17 @@ and cleanup. The validator host does not have to process or relay video.
    Use the library API key only. Keep the account API key out of this setup.
    The script creates `~/.config/orien/orientube.json` with mode 0600 and
    refuses to overwrite an existing file. An empty creator list allows viewing
-   only. Edit `creator_codes` in that private file and restart Market to change
-   invitations.
+   only. Run `python3 deploy/setup-orientube.py --check` to verify library
+   read access without uploading media. Playback and write permissions need
+   their own test.
+   To invite existing accounts by username before deploying the wallet,
+   run `python3 deploy/setup-orientube.py --invite NAME1 NAME2` on the
+   operator's Mac with Tailscale connected. This checks library access,
+   then performs a read-only lookup on cyphers-vps over SSH. It adds the
+   stable creator codes to the local file only if both accounts resolve.
+   A later rename does not transfer the invitation to a new account. Remove
+   codes from the private list to revoke invitations. Apply the updated file
+   to the service and restart Market for changes to take effect.
 4. For local testing add `--orientube-config "$HOME/.config/orien/orientube.json"`
    to the Market command. In production provision that file outside Git, readable
    only by the service owner, and pass the service its path with

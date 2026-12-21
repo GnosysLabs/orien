@@ -177,7 +177,10 @@ impl Store {
     // Numeric account IDs may be reused after deletion. Invitations must not be.
     fn creator_code(&self, owner: i64) -> Result<String> {
         let handle = self.handle_of(owner)?;
-        Ok(blake3::hash(format!("orientube/{handle}").as_bytes()).to_hex()[..20].to_string())
+        // The provisioning helper can derive this in the server's Python standard
+        // library without sending the internal account handle off the server.
+        let digest = openssl::sha::sha256(format!("orientube/{handle}").as_bytes());
+        Ok(hex::encode(&digest[..10]))
     }
 
     pub(crate) fn create_video_table(&self) -> Result<()> {
@@ -595,6 +598,7 @@ mod tests {
                 .is_some()
         );
         let code = store.creator_code(owner).unwrap();
+        assert_eq!(code, "2beca3690a7da0af90a2");
         store.delete_account(owner).unwrap();
         assert_eq!(
             store.next_cleanup(12, 200_003).unwrap().as_deref(),
