@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { uploadVideo } from '../src/features/orientube/upload.ts'
 import { middle } from '../src/features/orientube/poster.ts'
+import { duration, findVideo, sharedVideo, videoLink } from '../src/features/orientube/share.ts'
 
 const ticket = { id: 'guid', library: 123, signature: 'scoped-ticket', expires: 1800000000 }
 const small = new File(['test'], 'test.mp4', { type: 'video/mp4' })
@@ -62,4 +63,35 @@ test('a thumbnail keeps the middle of the picture at 16:9', () => {
   assert.deepEqual(middle(1920, 1080), { x: 0, y: 0, w: 1920, h: 1080 })
   assert.deepEqual(middle(1000, 1000), { x: 0, y: 218.75, w: 1000, h: 562.5 })
   assert.deepEqual(middle(3200, 900), { x: 800, y: 0, w: 1600, h: 900 })
+})
+
+const guid = '0f8fad5b-d9cb-469f-a165-70867728950e'
+test('a shared video is an exact link on the last line, with the caption above it', () => {
+  const url = videoLink(guid)
+  assert.deepEqual(sharedVideo('Watch this\nnow\n' + url), { video: guid, url, caption: 'Watch this\nnow' })
+  assert.deepEqual(sharedVideo(url), { video: guid, url, caption: '' })
+  for (const body of ['', null, 'see ' + url, url + ' ', url + '\nmore', url + '&x=1', url.replace('orien.network', 'orien.network.evil.com'),
+    url.replace('https', 'http'), videoLink('../../x'), videoLink(guid.toUpperCase())]) assert.equal(sharedVideo(body), undefined)
+})
+
+test('cards of one account share one read, and look again only for a video that is missing', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 })
+  let calls = 0
+  let videos = [{ id: guid, title: 'One', creator: 'Ada', poster: null, seconds: 65, state: 'ready' }]
+  const ask = async (_: string, path: string, body: any) => { calls++; assert.equal(path, '/orientube/feed'); return { viewer: body.viewer, videos } }
+  const [a, b] = await Promise.all([findVideo(71, guid, ask), findVideo(71, guid, ask)])
+  assert.equal(a?.title, 'One')
+  assert.equal(b, a)
+  assert.equal(calls, 1)
+  const other = guid.replace('0f', '1f')
+  assert.equal(await findVideo(71, other, ask), undefined)
+  assert.equal(calls, 1)
+  videos = [...videos, { ...videos[0]!, id: other, title: 'New' }]
+  t.mock.timers.tick(20_000)
+  assert.equal((await findVideo(71, other, ask))?.title, 'New')
+  assert.equal(calls, 2)
+  assert.equal((await findVideo(72, guid, ask))?.title, 'One')
+  assert.equal(calls, 3)
+  await assert.rejects(findVideo(73, guid, async () => ({ viewer: 1, videos })))
+  assert.equal(duration(65), '1:05')
 })

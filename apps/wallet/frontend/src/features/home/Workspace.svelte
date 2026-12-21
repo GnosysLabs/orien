@@ -81,6 +81,12 @@
     get viewer() { return viewer; },
     get client() { return network; },
     open(piece, buy) { shared = { piece, buy, viewer }; pieceIndex = 0; },
+    // OrienTube plays only in the Live app for now (docs/orientube.md).
+    watch: import.meta.env.VITE_ORIEN_LIVE_VIDEO === 'true' ? (id, message) => {
+      const from = page;
+      open('OrienTube');
+      if (page === 'OrienTube') tubeStart = { id, from, message };
+    } : undefined,
     async send(destination, body, clientId) {
       if (!network || !viewer) throw 'signed-out';
       if (destination === 'community') return network.request(viewer, { kind: 'publish', post: { body } });
@@ -112,6 +118,16 @@
     return clearBanners;
   });
   let tube = $state<OrienTube>();
+  // A shared video being watched, and the page it was opened from.
+  let tubeStart = $state.raw<{ id: string; from: typeof page; message?: number }>();
+  $effect(() => { if (page !== 'OrienTube') tubeStart = undefined; });
+  function leaveTube() {
+    const back = tubeStart;
+    // Back to the message it was shared in. One still being sent has no number yet.
+    if (back?.from === 'Messages') openMessages({ room: Math.max(0, back.message ?? 0) });
+    else if (back?.from) open(back.from);
+    else void leavePage();
+  }
   let collectables = $state<Collectables>();
   let exchange = $state<Exchange>();
   let staking = $state<Staking>();
@@ -651,7 +667,7 @@
         {/key}
       {:else if page === 'OrienTube'}
         {#key viewer}
-          <OrienTube bind:this={tube} picture={profiles.picture} {menu} {viewer} signIn={editProfile} banner={phone || !banner ? banner : pageBanner}/>
+          <OrienTube bind:this={tube} start={tubeStart?.id} leave={leaveTube} picture={profiles.picture} {menu} {viewer} signIn={editProfile} banner={phone || !banner ? banner : pageBanner}/>
         {/key}
       {:else if page === 'Collectables'}
         <Collectables bind:this={collectables} {menu} client={network} {viewer} tip={() => tipWallet(controls, snapshot)} banner={phone || !banner ? banner : pageBanner} exit={() => { if (phone) page = 'More'; else void leavePage(); }}/>

@@ -27,7 +27,11 @@ import { clearBanners, warmBanners } from '../features/collectables/catalog.svel
 import { collectablesClient } from './collectables-client.ts';
 import type { Invoke } from './crew-client.ts';
 import V1ProfilePieces from './V1ProfilePieces.svelte';
-export { sharedPiece, captionOf } from '../features/collectables/share.ts';
+import { sharedPiece as pieceIn, captionOf } from '../features/collectables/share.ts';
+import { sharedVideo } from '../features/orientube/share.ts';
+export { captionOf };
+/** A collectable or an OrienTube video shared in a post or message. */
+export const sharedPiece = (body?: string | null) => pieceIn(body) ?? sharedVideo(body);
 import V1SharedPiece from './V1SharedPiece.svelte';
 import V1PieceViewer from './V1PieceViewer.svelte';
 import type { Pay } from '../features/collectables/pay.ts';

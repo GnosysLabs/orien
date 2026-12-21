@@ -8,6 +8,9 @@ export type Sharing = {
   viewer?: number | null;
   client?: CommunityClient;
   open?: (piece: Piece, buy?: CollectableRow) => void;
+  /** Opens an OrienTube video, from this group chat message if it's shared in one.
+   *  Absent where OrienTube can't play yet. */
+  watch?: (id: string, message?: number) => void;
   send?: (destination: 'community' | 'room', body: string, clientId: string) => Promise<unknown>;
 };
 const key = Symbol('collectable sharing');
@@ -25,7 +28,8 @@ export function sharedPiece(body?: string | null): SharedPiece | undefined {
   return { collection, n, url: match[1], caption: body.slice(0, match.index).trimEnd() };
 }
 
-export function captionOf(piece: SharedPiece | undefined, text: string) {
+/** The words shown above a shared piece or video: everything but its link. */
+export function captionOf(piece: { url: string; caption: string } | undefined, text: string) {
   if (!piece) return text;
   if (!piece.caption) return '';
   return text.endsWith(piece.url) ? text.slice(0, -piece.url.length).trimEnd() : text;

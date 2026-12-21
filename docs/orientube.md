@@ -7,8 +7,7 @@ only the app origin as a referrer. Packaged Apple WebKit omitted the referrer
 from `tauri://localhost`, and Bunny returned HTTP 403 even with a valid token.
 Keep packaged and phone shortcuts hidden until playback works there.
 
-OrienTube opens inside Orien Wallet. It has no public page, search listing or
-share link. The wallet asks Market for the feed and individual playback grants
+OrienTube opens inside Orien Wallet. It has no public page or search listing. The wallet asks Market for the feed and individual playback grants
 using its existing signed-in session. Members need a verified wallet. Publishing
 is limited to invited creators. The wallet sends the video from the creator’s device to Bunny
 Stream, which stores, encodes and delivers it. Market handles metadata, signing
@@ -33,6 +32,18 @@ its discussion. Blocks and suspensions also apply to replies and counts.
 Comments are limited to 2,000 characters. Market checks posting restrictions,
 screens text when enabled and rejects duplicate submissions in the same
 thread within a minute.
+
+## Share a video
+
+**Share** on the watch page posts the video to Community or sends it to the
+Orien Group Chat, with an optional caption. The post is ordinary text whose last
+line is `https://orien.network/community/?video=<id>`. Wallets that know the link
+draw a card from the viewer's own feed (thumbnail, title, creator, length). Older
+wallets and the website show the link, which opens Community. The link gives no
+access: playback still needs a grant for a signed-in, verified member. A removed
+or blocked video shows Not available, and so does one past the latest 200.
+The card opens OrienTube only where it can play (Live). Elsewhere, phones
+included, it says the video can't play in that app yet. Market needs no change.
 
 ## Edit a video
 

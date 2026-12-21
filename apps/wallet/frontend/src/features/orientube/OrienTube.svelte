@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick, type Snippet } from 'svelte';
+  import { onMount, tick, untrack, type Snippet } from 'svelte';
   import Clapperboard from '@lucide/svelte/icons/clapperboard';
   import Upload from '@lucide/svelte/icons/upload';
   import Play from '@lucide/svelte/icons/play';
@@ -10,6 +10,10 @@
   import Pencil from '@lucide/svelte/icons/pencil';
   import ImageUp from '@lucide/svelte/icons/image-up';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+  import Share2 from '@lucide/svelte/icons/share-2';
+  import ShareDialog from '../collectables/ShareDialog.svelte';
+  import { sharing } from '../collectables/share.ts';
+  import { duration, videoLink } from './share.ts';
   import Comments from './Comments.svelte';
   import { autoGrow } from '../../components/autoGrow.ts';
   import { direct } from '../orienverse/market.ts';
@@ -27,7 +31,9 @@
   type Playback = { description?: string; library: number; token: string; expires: number };
 
   // The parent keys this page by account. Never reuse a feed, file or iframe between accounts.
-  let { viewer, menu, banner, picture, signIn, current = () => true }: {
+  let { viewer, menu, banner, picture, signIn, start, leave, current = () => true }: {
+    /** A video opened from a post or chat: it plays at once, and Back calls `leave`. */
+    start?: string; leave?: () => void;
     viewer?: number; menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
     picture?: (file: string) => Promise<string>; signIn?: () => void; current?: () => boolean;
   } = $props();
@@ -37,6 +43,10 @@
   let playerState = $state<'loading' | 'ready' | 'blocked' | 'slow'>('loading');
   let pending = $state('');
   let mine = $state(false);
+  const scope = sharing();
+  let shareOpen = $state(false);
+  // The shared video this page was opened for, until it plays or turns out to be gone.
+  let starting = $state(untrack(() => start));
   let query = $state('');
   let error = $state('');
   let removing = $state('');
@@ -92,7 +102,12 @@
   }
 
   onMount(() => {
-    void refresh();
+    void refresh().then(() => {
+      const video = feed?.videos.find(v => v.id === starting && v.state === 'ready');
+      if (!starting || !live) return;
+      if (video) return play(video);
+      if (feed) error = 'This video isn’t available any more.';
+    }).finally(() => starting = undefined);
     const timer = setInterval(() => {
       if (!document.hidden && !loading && !editing && feed?.videos.some(v => v.state === 'processing')) void refresh();
     }, 12000);
@@ -294,23 +309,21 @@
   }
 
   export function back() {
+    if (shareOpen) { shareOpen = false; return true; }
     if (uploading) {
       if (controller) controller.abort(); else closeUpload();
     } else if (editing) stopEditing();
     else if (active) {
+      const shared = active.video.id === start && leave;
       active = undefined;
-      restore();
+      if (shared) shared(); else restore();
     } else if (removing) removing = '';
     else return false;
     return true;
   }
 
   export function keyboard(event: KeyboardEvent) {
-    if (active && !editing && event.key === 'Escape' && !document.fullscreenElement) back();
-  }
-
-  function duration(seconds: number) {
-    return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+    if (active && !editing && !shareOpen && event.key === 'Escape' && !document.fullscreenElement) back();
   }
 </script>
 
@@ -362,7 +375,7 @@
     {@render menu()}
     {#if active || uploading || editing}
       <button class="return" bind:this={backButton} disabled={progress !== undefined || saving} onclick={back}>
-        <ArrowLeft size={17}/>{active && editing ? 'Back to video' : mine ? 'Back to My videos' : query ? 'Back to results' : 'Back to videos'}
+        <ArrowLeft size={17}/>{active && editing ? 'Back to video' : active?.video.id === start && leave ? 'Back' : mine ? 'Back to My videos' : query ? 'Back to results' : 'Back to videos'}
       </button>
     {:else}
       <h1><Clapperboard size={17}/>OrienTube</h1>
@@ -424,7 +437,10 @@
           {:else}
             <div class="info tube-row">
               <div><h2>{playing.title}</h2><p>{playing.creator}</p></div>
-              {#if playing.mine}<button class="pill" onclick={() => edit({ ...playing, description: active?.description })}><Pencil size={15}/>Edit</button>{/if}
+              <div class="tube-row">
+                {#if scope?.send}<button class="pill" aria-haspopup="dialog" onclick={() => shareOpen = true}><Share2 size={15}/>Share</button>{/if}
+                {#if playing.mine}<button class="pill" onclick={() => edit({ ...playing, description: active?.description })}><Pencil size={15}/>Edit</button>{/if}
+              </div>
             </div>
             {#if active.description}<p class="description">{active.description}</p>{/if}
           {/if}
@@ -435,6 +451,8 @@
         </div>
       {:else if editing}
         {@render editor(editing)}
+      {:else if starting}
+        <p role="status">Opening video…</p>
       {:else}
         <div class="tube-row toolbar">
           <div class="tube-row">
@@ -497,7 +515,21 @@
   </div>
 </div>
 
+{#if shareOpen && active && viewer}
+  {@const video = active.video}
+  <ShareDialog {viewer} url={videoLink(video.id)} name={'OrienTube · ' + video.creator} title={video.title} close={() => shareOpen = false}>
+    {#snippet preview()}
+      <div class="share-screen">
+        <Play size={30}/>
+        {#if video.poster}<img src={video.poster} alt={video.title} draggable="false" onerror={e => (e.currentTarget as HTMLImageElement).hidden = true}/>{/if}
+      </div>
+    {/snippet}
+  </ShareDialog>
+{/if}
+
 <style>
+  .share-screen { position:relative; display:grid; place-items:center; aspect-ratio:16 / 9; overflow:hidden; color:white; background:radial-gradient(ellipse at 88% 120%,#5568a2,transparent 64%),linear-gradient(125deg,#13141f,#423358); }
+  .share-screen img { position:absolute; inset:0; }
   .tube { display:flex; flex-direction:column; height:100%; min-height:0; min-width:0; color:var(--ink); container:tube / inline-size; font-size:14px; }
   header, h1, .tube-row, .pill, .search, .details small, .watch-btn { display:flex; align-items:center; gap:8px; }
   header { flex:none; height:50px; padding:0 20px 0 var(--traffic,26px); border-bottom:1px solid var(--stroke); }
@@ -542,7 +574,7 @@
   .info { margin-top:clamp(20px,2.5cqi,28px); }
   .info.tube-row { align-items:start; }
   .info > div { min-width:0; }
-  .info .pill { flex:none; }
+  .info > div:last-child { flex:none; }
   .info p { margin:10px 0 0; }
   .watch .description { margin:14px 0 0; color:var(--ink); white-space:pre-wrap; user-select:text; -webkit-user-select:text; }
   .shelf { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr)); gap:24px 16px; }
