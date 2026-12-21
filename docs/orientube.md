@@ -45,6 +45,15 @@ or blocked video shows Not available, and so does one past the latest 200.
 The card opens OrienTube only where it can play (Live). Elsewhere, phones
 included, it says the video can't play in that app yet. Market needs no change.
 
+## Creator pages
+
+A creator's name on a card, the latest video or the watch page opens their page:
+banner, picture, look, bio, followers and links from their Orien profile, with
+Follow, Tip and Message, above their finished videos. Back returns to the video
+or list it was opened from. The profile comes from the same Community reads the
+profile card uses, and the videos from the member's own feed, so only those among
+the latest 200 show. Market needs no change.
+
 ## Edit a video
 
 Creators can change the title, description and thumbnail of their own

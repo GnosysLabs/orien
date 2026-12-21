@@ -20,7 +20,7 @@
   import Effect from '../looks/Effect.svelte';
   import { effectOf, named } from '../looks/looks.ts';
   import Picture from '../messages/Picture.svelte';
-  import CopyButton from '../../components/CopyButton.svelte';
+  import Contacts from './Contacts.svelte';
   import { feed } from './feed.svelte.ts';
   import People from './People.svelte';
   import GalleryMedia from '../collectables/GalleryMedia.svelte';
@@ -57,10 +57,6 @@
   function moderate(action: 'report' | 'block') {
     menu = false;
     if (f.verify(false)) f.dialog = { kind:'moderate', person:p, action };
-  }
-  function contact(base: string, handle: string) {
-    if (f.client.offline) return f.toast('Links stay offline in the preview.');
-    void f.run('contact', async () => { await f.call({kind:'open',url:base + encodeURIComponent(handle.replace(/^@/,''))}); });
   }
 </script>
 
@@ -129,30 +125,7 @@
       <small class="joined">Joined {new Date(p.created * 1000).toLocaleDateString(undefined,{month:'long', year:'numeric'})}</small>
     {/if}
     <People person={p} counts={social}/>
-    {#if p.contact?.telegram || p.contact?.x || p.contact?.discord}
-      <div class="chip-row contacts">
-        {#each ['telegram', 'x'] as platform}
-          {@const telegram = platform === 'telegram'}
-          {@const handle = (telegram ? p.contact.telegram : p.contact.x)?.replace(/^@/, '')}
-          {#if handle}
-            {@const label = (telegram ? 'Telegram' : 'X') + ' · @' + handle}
-            <button class="ui-chip contact-chip" title={label} aria-label={label}
-              onclick={() => contact(telegram ? 'https://t.me/' : 'https://x.com/', handle)}>
-              <span class="contact-mark {platform}" aria-hidden="true"></span>
-              <bdi class="chip-text" dir="ltr">@{handle}</bdi>
-              <ArrowUpRight size={13}/>
-            </button>
-          {/if}
-        {/each}
-        {#if p.contact.discord}
-          {@const handle = p.contact.discord.replace(/^@/, '')}
-          <CopyButton text={handle} label={t('Copy') + ' · Discord · ' + handle}>
-            <span class="contact-mark discord" aria-hidden="true"></span>
-            <bdi class="chip-text" dir="ltr">{handle}</bdi>
-          </CopyButton>
-        {/if}
-      </div>
-    {/if}
+    <Contacts person={p}/>
     {#if mini}<button class="action full" onclick={() => f.profile(p.name)}>View profile</button>{/if}
   </div>
 {:else}
@@ -229,7 +202,7 @@
   .featured :global(.clip) { border-radius: 12px; border: 1px solid var(--stroke); }
   .featured .open { display: block; padding: 0; width: 100%; text-align: left; border-radius: 12px; }
   .featured small { color: var(--dim); font-size: 12px; }
-  .metrics, .contacts { margin-top: 10px; }
+  .metrics { margin-top: 10px; }
   .hero { padding: 20px 0 4px; }
   .hero:not(.mini) { border-bottom: 1px solid var(--divider); padding-bottom: 14px; }
   .hero .actions { gap: 5px; }

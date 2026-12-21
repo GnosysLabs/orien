@@ -21,6 +21,15 @@ export function duration(seconds: number) {
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
 }
 
+/** How long ago, from unix seconds. */
+export function age(created: number) {
+  const seconds = Date.now() / 1000 - created;
+  if (seconds < 60) return 'Just now';
+  const [n, unit] = seconds < 3600 ? [Math.floor(seconds / 60), 'minute']
+    : seconds < 86400 ? [Math.floor(seconds / 3600), 'hour'] : [Math.floor(seconds / 86400), 'day'];
+  return n + ' ' + unit + (n === 1 ? '' : 's') + ' ago';
+}
+
 // Every card of one account shares a single read of the list. Signed thumbnails
 // last 15 minutes, so a list is kept for 10.
 const lists = new Map<number, { at: number; videos: Promise<TubeVideo[]> }>();

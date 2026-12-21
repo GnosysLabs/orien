@@ -667,7 +667,8 @@
         {/key}
       {:else if page === 'OrienTube'}
         {#key viewer}
-          <OrienTube bind:this={tube} start={tubeStart?.id} leave={leaveTube} picture={profiles.picture} {menu} {viewer} signIn={editProfile} banner={phone || !banner ? banner : pageBanner}/>
+          <OrienTube bind:this={tube} start={tubeStart?.id} leave={leaveTube} picture={profiles.picture}
+            community={network} memory={feedMemory} tip={() => tipWallet(controls, snapshot)} message={openMessages} profile={showProfile} {menu} {viewer} signIn={editProfile} banner={phone || !banner ? banner : pageBanner}/>
         {/key}
       {:else if page === 'Collectables'}
         <Collectables bind:this={collectables} {menu} client={network} {viewer} tip={() => tipWallet(controls, snapshot)} banner={phone || !banner ? banner : pageBanner} exit={() => { if (phone) page = 'More'; else void leavePage(); }}/>

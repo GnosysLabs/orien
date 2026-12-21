@@ -6,6 +6,7 @@
   import Trash from '@lucide/svelte/icons/trash-2';
   import Refresh from '@lucide/svelte/icons/refresh-cw';
   import Avatar from '../messages/Avatar.svelte';
+  import { age } from './share.ts';
   import CommentComposer from './CommentComposer.svelte';
 
   type Profile = { name: string; picture: string | null };
@@ -101,14 +102,6 @@
         count--;
       }
     });
-  }
-
-  function age(created: number) {
-    const seconds = Date.now() / 1000 - created;
-    if (seconds < 60) return 'Just now';
-    const [n, unit] = seconds < 3600 ? [Math.floor(seconds / 60), 'minute']
-      : seconds < 86400 ? [Math.floor(seconds / 3600), 'hour'] : [Math.floor(seconds / 86400), 'day'];
-    return n + ' ' + unit + (n === 1 ? '' : 's') + ' ago';
   }
 </script>
 

@@ -13,7 +13,16 @@
   import Share2 from '@lucide/svelte/icons/share-2';
   import ShareDialog from '../collectables/ShareDialog.svelte';
   import { sharing } from '../collectables/share.ts';
-  import { duration, videoLink } from './share.ts';
+  import { age, duration, videoLink } from './share.ts';
+  import Creator from './Creator.svelte';
+  import Avatar from '../messages/Avatar.svelte';
+  import HoverCard from '../community/HoverCard.svelte';
+  import Dialog from '../community/Dialog.svelte';
+  import Toast from '../../components/Toast.svelte';
+  import { FeedState, setFeed, type FeedMemory } from '../community/feed.svelte.ts';
+  import type { Tip } from '../community/tips.ts';
+  import type { CommunityClient, MessageTarget } from '../../services/community.ts';
+  import { display } from '../../preferences.svelte.ts';
   import Comments from './Comments.svelte';
   import { autoGrow } from '../../components/autoGrow.ts';
   import { direct } from '../orienverse/market.ts';
@@ -31,18 +40,33 @@
   type Playback = { description?: string; library: number; token: string; expires: number };
 
   // The parent keys this page by account. Never reuse a feed, file or iframe between accounts.
-  let { viewer, menu, banner, picture, signIn, start, leave, current = () => true }: {
+  let { viewer, menu, banner, picture, signIn, start, leave, current = () => true,
+    community, memory, tip, message, profile }: {
+    /** For creators' profiles: the same loader Community and Messages use. */
+    community?: CommunityClient; memory?: FeedMemory; tip?: Tip;
+    message?: (target: MessageTarget) => void; profile?: (name: string) => void;
     /** A video opened from a post or chat: it plays at once, and Back calls `leave`. */
     start?: string; leave?: () => void;
     viewer?: number; menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
     picture?: (file: string) => Promise<string>; signIn?: () => void; current?: () => boolean;
   } = $props();
 
+  const { settings, tr, format } = display();
+  const people = untrack(() => community && memory
+    ? setFeed(new FeedState(community, memory, { message: target => message?.(target), explorer: () => {}, tip }, settings.language)) : undefined);
+  if (people) untrack(() => {
+    people.profile = name => { people.dialog = undefined; profile?.(name); };
+    people.say = format;
+    if (picture) people.picture = picture;
+  });
+
   let feed = $state.raw<Feed>();
   let active = $state<{ video: Video; src: string; description: string }>();
   let playerState = $state<'loading' | 'ready' | 'blocked' | 'slow'>('loading');
   let pending = $state('');
   let mine = $state(false);
+  // The creator whose page is open, and where Back goes: the video it was opened from, or the list.
+  let creator = $state.raw<{ name: string; from?: Video; top: number; target: string }>();
   const scope = sharing();
   let shareOpen = $state(false);
   // The shared video this page was opened for, until it plays or turns out to be gone.
@@ -70,7 +94,7 @@
   let live = true;
   let stamp = 0;
   let loading = $state(false);
-  const videos = $derived((feed?.videos ?? []).filter(v => (mine ? v.mine : v.state === 'ready') &&
+  const videos = $derived((feed?.videos ?? []).filter(v => creator ? v.state === 'ready' && v.creator === creator.name : (mine ? v.mine : v.state === 'ready') &&
     (v.title + ' ' + v.creator).toLowerCase().includes(query.trim().toLowerCase())));
   const featured = $derived(videos.find(v => v.state === 'ready'));
 
@@ -154,7 +178,7 @@
     if (pending || video.state !== 'ready') return;
     if (!active) {
       returnTop = scroll.scrollTop;
-      returnTarget = feature ? '.feature' : `[data-video="${CSS.escape(video.id)}"]`;
+      returnTarget = feature ? '.whole' : `[data-video="${CSS.escape(video.id)}"]`;
     }
     pending = video.id;
     error = '';
@@ -169,6 +193,37 @@
       if (live && active) backButton?.focus({ preventScroll: true });
     } catch (e) { error = reason(e); }
     finally { pending = ''; }
+  }
+
+  function openCreator(name: string, video: Video) {
+    if (saving || progress !== undefined) return;
+    pending = '';
+    error = '';
+    removing = '';
+    // From one of their own videos, their page is already underneath.
+    if (creator?.name === name) {
+      if (active) { active = undefined; restore(); }
+      return;
+    }
+    creator = active ? { name, from: active.video, top: returnTop, target: returnTarget }
+      : { name, top: scroll.scrollTop, target: `[data-creator="${CSS.escape(video.id)}"]` };
+    active = undefined;
+    scroll.scrollTop = 0;
+    void tick().then(() => { if (live && creator) backButton?.focus({ preventScroll: true }); });
+  }
+
+  async function closeCreator() {
+    const page = creator;
+    if (!page) return;
+    // A video still opening from this page no longer should.
+    pending = '';
+    const from = page.from && feed?.videos.find(v => v.id === page.from!.id);
+    if (from) await play(from);
+    if (!live || creator !== page) return;
+    creator = undefined;
+    returnTop = page.top;
+    returnTarget = page.target;
+    if (!active) restore();
   }
 
   async function remove(id: string) {
@@ -310,6 +365,7 @@
 
   export function back() {
     if (shareOpen) { shareOpen = false; return true; }
+    if (people?.dialog) { people.dialog = undefined; return true; }
     if (uploading) {
       if (controller) controller.abort(); else closeUpload();
     } else if (editing) stopEditing();
@@ -318,12 +374,13 @@
       active = undefined;
       if (shared) shared(); else restore();
     } else if (removing) removing = '';
+    else if (creator) void closeCreator();
     else return false;
     return true;
   }
 
   export function keyboard(event: KeyboardEvent) {
-    if (active && !editing && !shareOpen && event.key === 'Escape' && !document.fullscreenElement) back();
+    if ((active || creator) && !editing && !shareOpen && !people?.dialog && event.key === 'Escape' && !document.fullscreenElement) back();
   }
 </script>
 
@@ -373,9 +430,9 @@
 <div class="tube cbx-page">
   <header data-tauri-drag-region>
     {@render menu()}
-    {#if active || uploading || editing}
+    {#if active || uploading || editing || creator}
       <button class="return" bind:this={backButton} disabled={progress !== undefined || saving} onclick={back}>
-        <ArrowLeft size={17}/>{active && editing ? 'Back to video' : active?.video.id === start && leave ? 'Back' : mine ? 'Back to My videos' : query ? 'Back to results' : 'Back to videos'}
+        <ArrowLeft size={17}/>{active && editing ? 'Back to video' : active && active.video.id === start && leave ? 'Back' : creator && (active || editing) ? 'Back to ' + creator.name : creator?.from ? 'Back to video' : mine ? 'Back to My videos' : query ? 'Back to results' : 'Back to videos'}
       </button>
     {:else}
       <h1><Clapperboard size={17}/>OrienTube</h1>
@@ -436,7 +493,16 @@
             {@render editor(editing)}
           {:else}
             <div class="info tube-row">
-              <div><h2>{playing.title}</h2><p>{playing.creator}</p></div>
+              <div><h2>{playing.title}</h2>
+                <button class="by maker" data-mp-name={playing.creator} onclick={() => openCreator(playing.creator, playing)}>
+                  {#if people}
+                    <span class="portrait">{#await people.card(playing.creator) then { profile: { account } }}
+                      <Avatar name={account.name} id={account.id} file={account.picture} look={account.look} size={34} load={people.picture}/>
+                    {:catch}<Avatar name={playing.creator} size={34}/>{/await}</span>
+                  {/if}
+                  {playing.creator}
+                </button>
+              </div>
               <div class="tube-row">
                 {#if scope?.send}<button class="pill" aria-haspopup="dialog" onclick={() => shareOpen = true}><Share2 size={15}/>Share</button>{/if}
                 {#if playing.mine}<button class="pill" onclick={() => edit({ ...playing, description: active?.description })}><Pencil size={15}/>Edit</button>{/if}
@@ -454,31 +520,43 @@
       {:else if starting}
         <p role="status">Opening video…</p>
       {:else}
-        <div class="tube-row toolbar">
-          <div class="tube-row">
-            <button class="pill" aria-pressed={!mine} onclick={() => {mine = false; removing = '';}}>Latest</button>
-            <button class="pill" aria-pressed={mine} onclick={() => {mine = true; removing = '';}}>My videos</button>
+        {#if creator}
+          {#if people}
+            {#key creator.name}
+              <Creator name={creator.name} {viewer} edit={signIn}
+                videos={feed ? videos.length + (feed.videos.length < 200 ? '' : '+') + (videos.length === 1 ? ' video' : ' videos') : ''}/>
+            {/key}
+          {:else}<h2 class="plain">{creator.name}</h2>{/if}
+        {:else}
+          <div class="tube-row toolbar">
+            <div class="tube-row">
+              <button class="pill" aria-pressed={!mine} onclick={() => {mine = false; removing = '';}}>Latest</button>
+              <button class="pill" aria-pressed={mine} onclick={() => {mine = true; removing = '';}}>My videos</button>
+            </div>
+            <label class="search"><Search size={16}/><input aria-label="Search videos" type="search" placeholder="Search videos or creators" bind:value={query}/></label>
+            <button class="pill" aria-label="Refresh videos" disabled={loading} onclick={refresh}><Refresh size={15}/></button>
+            <button class="pill publish" disabled={!feed} onclick={() => {active = undefined; uploading = true; scroll.scrollTop = 0;}}><Upload size={15}/>Upload</button>
           </div>
-          <label class="search"><Search size={16}/><input aria-label="Search videos" type="search" placeholder="Search videos or creators" bind:value={query}/></label>
-          <button class="pill" aria-label="Refresh videos" disabled={loading} onclick={refresh}><Refresh size={15}/></button>
-          <button class="pill publish" disabled={!feed} onclick={() => {active = undefined; uploading = true; scroll.scrollTop = 0;}}><Upload size={15}/>Upload</button>
-        </div>
+        {/if}
         {#if error}<p role="alert">{error}</p>{/if}
-        {#if featured && !mine && !query}
-          <button class="feature" onclick={() => play(featured, true)} disabled={!!pending}>
+        {#if featured && !mine && !query && !creator}
+          <div class="feature">
             {#if featured.poster}<img src={featured.poster} alt="" onerror={e => (e.currentTarget as HTMLImageElement).hidden = true}/>{/if}
+            <!-- The whole picture plays the video; the creator's name on it opens their page. -->
+            <button class="whole" aria-label={'Watch ' + featured.title} onclick={() => play(featured, true)} disabled={!!pending}></button>
             <span class="details"><small><Lock size={13}/>Latest video</small><strong>{featured.title}</strong>
-              <span>{featured.creator}</span><span class="watch-btn"><Play size={15} fill="currentColor"/>{pending === featured.id ? 'Opening…' : 'Watch now'}</span>
+              <button class="by" data-mp-name={featured.creator} data-creator={featured.id} onclick={() => openCreator(featured.creator, featured)}>{featured.creator}</button>
+              <span class="watch-btn"><Play size={15} fill="currentColor"/>{pending === featured.id ? 'Opening…' : 'Watch now'}</span>
             </span>
-          </button>
+          </div>
         {/if}
         {#if loading && !feed}<p role="status">Loading videos…</p>
         {:else if !videos.length && !error}
           <div class="empty">
             <Clapperboard size={36}/>
-            <h2>{query ? 'No matching videos' : mine ? 'No uploads yet' : 'The first screening awaits'}</h2>
-            <p>{query ? 'Try a different title or creator.' : 'Only signed-in members with a verified Orien wallet can browse.'}</p>
-            {#if !query && feed && !feed.canUpload}
+            <h2>{creator ? 'No videos right now' : query ? 'No matching videos' : mine ? 'No uploads yet' : 'The first screening awaits'}</h2>
+            <p>{creator ? 'New videos will show here.' : query ? 'Try a different title or creator.' : 'Only signed-in members with a verified Orien wallet can browse.'}</p>
+            {#if !creator && !query && feed && !feed.canUpload}
               <button class="pill" onclick={() => uploading = true}>Preview a local video</button>
             {/if}
           </div>
@@ -493,8 +571,13 @@
                     {#if video.seconds}<small>{duration(video.seconds)}</small>{/if}
                   </span>
                   <strong>{video.title}</strong>
-                  <span>{video.state === 'ready' ? video.creator : video.state === 'failed' ? 'Upload failed' : 'Processing…'}</span>
+                  {#if creator || video.state !== 'ready'}
+                    <span>{video.state === 'ready' ? age(video.created) : video.state === 'failed' ? 'Upload failed' : 'Processing…'}</span>
+                  {/if}
                 </button>
+                {#if !creator && video.state === 'ready'}
+                  <button class="by" data-mp-name={video.creator} data-creator={video.id} onclick={() => openCreator(video.creator, video)}>{video.creator}</button>
+                {/if}
                 {#if video.mine}
                   {#if removing === video.id}
                     <div class="tube-row confirm"><button class="pill" onclick={() => removing = ''}>Cancel</button>
@@ -514,6 +597,12 @@
     </div>
   </div>
 </div>
+
+{#if people}
+  <HoverCard/>
+  {#if people.dialog}{#key people.dialog}<Dialog dialog={people.dialog}/>{/key}{/if}
+  {#if people.status}<Toast><div class="toast" role="status">{tr(people.status)}</div></Toast>{/if}
+{/if}
 
 {#if shareOpen && active && viewer}
   {@const video = active.video}
@@ -559,11 +648,23 @@
   .tube :is(h2, strong, p, code, .details, .item) { overflow-wrap:anywhere; }
   .tube h2 { font-size:clamp(19px,3cqi,26px); letter-spacing:-.025em; line-height:1.18; font-weight:600; margin:0; }
   .tube p { color:var(--quiet); line-height:1.5; margin:6px 0; }
+  .tube .by { max-width:100%; font-size:13px; text-align:left; color:var(--quiet); overflow-wrap:anywhere; }
+  .tube .by:hover { color:var(--ink); }
+  article > .by { display:block; margin-top:5px; }
+  .tube .maker { display:flex; align-items:center; gap:10px; margin-top:12px; font-size:14px; font-weight:570; color:var(--ink); }
+  .tube .maker:hover { opacity:.8; }
+  .portrait { flex:none; width:34px; height:34px; border-radius:50%; background:var(--selected); }
+  .tube .details .by { pointer-events:auto; font-size:14px; color:white; }
+  .tube .details .by:hover { color:white; text-decoration:underline; }
+  .tube .whole { position:absolute; inset:0; z-index:1; border-radius:18px; }
+  .tube .whole:focus-visible { outline-offset:-4px; outline-color:white; }
+  .tube .plain { margin-bottom:20px; }
+  .toast { width:fit-content; border:1px solid var(--stroke); background:var(--rail); box-shadow:0 4px 15px #0003; border-radius:7px; padding:9px 14px; }
   .tube .feature, .thumb, .empty { position:relative; overflow:hidden; border-radius:18px; background:radial-gradient(ellipse at 88% 120%,#5568a2,transparent 64%),linear-gradient(125deg,#13141f,#423358); color:white; }
   .tube .feature { display:flex; width:100%; text-align:left; align-items:end; min-height:clamp(240px,34cqi,425px); margin-bottom:24px; }
   .tube img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
   .feature::after { content:''; position:absolute; inset:0; background:linear-gradient(85deg,rgba(10,8,20,.92),rgba(10,8,20,.58) 43%,transparent 90%),linear-gradient(transparent 52%,rgba(10,8,20,.47)); }
-  .details { z-index:1; display:grid; justify-items:start; gap:8px; width:min(86%,680px); padding:clamp(20px,4cqi,50px); }
+  .details { position:relative; z-index:2; pointer-events:none; display:grid; justify-items:start; gap:8px; width:min(86%,680px); padding:clamp(20px,4cqi,50px); }
   .details small { font-size:12px; font-weight:550; }
   .details strong { font-size:clamp(24px,4.6cqi,48px); font-weight:620; line-height:1.1; letter-spacing:-.036em; }
   .watch-btn { margin-top:12px; padding:0 18px; background:white; color:#13141f; }
