@@ -1,6 +1,7 @@
 @import '../features/looks/looks.css';
 @import '../features/looks/frames.css';
 @import '../styles/chips.css';
+@import '../styles/dropdown.css';
 
 /* The old app's light themes need the same ink-darkening as 2.0's light
    themes, or a pale bought colour disappears on white. */

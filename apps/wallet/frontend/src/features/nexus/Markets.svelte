@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Dropdown from '../../components/Dropdown.svelte';
   import Mark from '../../components/Mark.svelte';
   import Search from '@lucide/svelte/icons/search';
   import Star from '@lucide/svelte/icons/star';
@@ -108,7 +109,8 @@
       {#if board.alerts.length >= 3}
         <button class="chosen" onclick={() => go('alerts')} type="button">Manage your 3 alerts</button>
       {:else}
-        <select aria-label="Direction" bind:value={direction}><option value="above">Above</option><option value="below">Below</option></select>
+        <Dropdown label="Direction" value={direction} onchange={value => direction = value}
+          options={[{ value: 'above', label: 'Above' }, { value: 'below', label: 'Below' }]}/>
         <input type="number" min="0" step="any" placeholder="Price in USD" aria-label="Price in USD" bind:value={amount}/>
         <button class="action primary" disabled={!valid}>Set alert</button>
       {/if}

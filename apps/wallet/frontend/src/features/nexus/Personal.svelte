@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import Dropdown from '../../components/Dropdown.svelte';
   import Link from '@lucide/svelte/icons/external-link';
   import { live } from './live.svelte.ts';
   import type { NexusSession } from './session.svelte.ts';
@@ -97,7 +98,7 @@
     {#if kind==='countdowns'}
       <input class="nx-field" type="datetime-local" required aria-label="Local date and time" bind:value={value}/>
     {:else if kind==='goals'}
-      <select class="nx-field" aria-label="Goal type" bind:value={staked}><option value={false}>Available ORN</option><option value={true}>Staked ORN</option></select>
+      <Dropdown label="Goal type" value={staked} onchange={value=>staked=value} options={[{value:false,label:'Available ORN'},{value:true,label:'Staked ORN'}]}/>
       <input class="nx-field" required maxlength="22" inputmode="decimal" aria-label="Target ORN" placeholder="Target ORN" bind:value={value}/>
     {:else}
       <input class="nx-field" required maxlength="2048" type="url" aria-label="HTTPS link" placeholder={kind==='rss'?'https://site.com/feed.xml':'https://'} bind:value={value}/>

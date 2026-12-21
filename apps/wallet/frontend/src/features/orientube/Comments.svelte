@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ThumbsUp from '@lucide/svelte/icons/thumbs-up';
+  import Dropdown from '../../components/Dropdown.svelte';
   import Sort from '@lucide/svelte/icons/arrow-down-wide-narrow';
   import Trash from '@lucide/svelte/icons/trash-2';
   import Refresh from '@lucide/svelte/icons/refresh-cw';
@@ -154,15 +155,8 @@
 <section aria-label="Comments">
   <div class="heading">
     <h3>{me ? total.toLocaleString() + (total === 1 ? ' comment' : ' comments') : 'Comments'}</h3>
-    <label>
-      <Sort size={16}/>
-      <select aria-label="Sort comments" disabled={busy} value={newest ? 'new' : 'top'}
-        onchange={event => refresh(event.currentTarget.value === 'new')}>
-        <option value="top">Top comments</option>
-        <option value="new">Newest first</option>
-      </select>
-      <ChevronDown size={14}/>
-    </label>
+    <Dropdown variant="compact" label="Sort comments" icon={Sort} disabled={busy} value={newest} onchange={value => refresh(value)}
+      options={[{ value: false, label: 'Top comments' }, { value: true, label: 'Newest first' }]}/>
     <button class="refresh" disabled={busy} aria-label="Refresh comments" onclick={() => refresh()}><Refresh size={15}/></button>
   </div>
   {#if me}
@@ -184,15 +178,12 @@
     padding:clamp(22px,3cqi,32px) var(--tube-gutter) 0;
     border-top:1px solid var(--stroke);
   }
-  .heading, .byline, .actions, label, button { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .heading, .byline, .actions, button { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
   .heading { gap:10px 18px; }
   h3 { margin:0; font-size:19px; letter-spacing:-.025em; font-weight:620; }
-  button, label, select { background:transparent; border:0; cursor:pointer; font:inherit; font-size:13px; color:var(--ink); font-weight:540; }
-  button, label { padding:7px 10px; border-radius:18px; min-height:32px; box-sizing:border-box; }
-  label { position:relative; flex-wrap:nowrap; }
-  select { appearance:none; padding:0 20px 0 0; }
-  label :global(svg:last-child) { position:absolute; right:10px; pointer-events:none; }
-  button:enabled:hover, label:hover, .creator, .more { background:var(--selected); }
+  button { background:transparent; border:0; cursor:pointer; font:inherit; font-size:13px; color:var(--ink); font-weight:540; }
+  button { padding:7px 10px; border-radius:18px; min-height:32px; box-sizing:border-box; }
+  button:enabled:hover, .creator, .more { background:var(--selected); }
   button:disabled { cursor:default; }
   .refresh, .trash { margin-left:auto; color:var(--quiet); }
   article { display:flex; align-items:flex-start; margin-top:32px; gap:var(--avatar-gap); }

@@ -3,6 +3,7 @@
   import { fresh, type Coin } from './board.ts';
   import type { NexusSession } from './session.svelte.ts';
   import type { Rates } from '../../services/market.ts';
+  import Dropdown from '../../components/Dropdown.svelte';
   import Swap from '@lucide/svelte/icons/arrow-left-right';
   let {
     session,
@@ -38,6 +39,7 @@
     ...(orn > 0 ? [{ key: 'orn', label: 'ORN · ORIEN', price: orn }] : []),
     ...coins.map((c) => ({ key: String(c.id), label: c.symbol + ' · ' + c.name, price: c.price })),
   ]);
+  const choices = $derived(units.map((u) => ({ value: u.key, label: u.label })));
   let [from, to] = $state(untrack(() => session.local('pair', ['90', 'usd']) as [string, string]));
   let amount = $state<number | undefined>(1);
   const base = $derived(units.find((u) => u.key === from));
@@ -83,13 +85,9 @@
     {#if full}
       <label>Amount<input class="nx-field" type="number" min="0" step="any" bind:value={amount}/></label>
       <div class="line">
-        <select class="nx-field" aria-label="From" bind:value={from} onchange={e=>session.store('pair',[e.currentTarget.value,to])}>
-          {#each units as u}<option value={u.key}>{u.label}</option>{/each}
-        </select>
+        <Dropdown label="From" value={from} options={choices} onchange={value=>{from=value;session.store('pair',[from,to]);}}/>
         <button class="action" aria-label="Swap currencies" onclick={swap}><Swap size={16}/></button>
-        <select class="nx-field" aria-label="To" bind:value={to} onchange={e=>session.store('pair',[from,e.currentTarget.value])}>
-          {#each units as u}<option value={u.key}>{u.label}</option>{/each}
-        </select>
+        <Dropdown label="To" value={to} options={choices} onchange={value=>{to=value;session.store('pair',[from,to]);}}/>
       </div>
     {:else}<p>1 {base?.label??'—'} ≈</p>{/if}
     {#if Number.isFinite(result) && result>=0}

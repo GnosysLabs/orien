@@ -2,6 +2,7 @@
   import { onMount, type Snippet } from 'svelte';
   import { phone, haptic } from '../../platform.ts';
   import Heart from '@lucide/svelte/icons/heart';
+  import Dropdown from '../../components/Dropdown.svelte';
   import Planet from './Planet.svelte';
   import type { PhoneVillage } from './phone.ts';
   import { direct, setMarket } from './market.ts';
@@ -324,12 +325,8 @@
       <div class="hud location" class:linked={!!selected?.focused && !!selected?.resident.friends?.length}>
         <Orbit size={18}/>
         {#if world.districts > 1}
-          <select aria-label={t('Neighborhood')} value={world.district} disabled={busy}
-            onchange={event => void visit(Number(event.currentTarget.value))}>
-            {#each Array(world.districts) as _, i}
-              <option value={i}>{i === 0 ? 'Ornlandia' : t('Neighborhood') + ' ' + (i + 1)}</option>
-            {/each}
-          </select>
+          <Dropdown variant="plain" label={t('Neighborhood')} value={world.district} disabled={busy} onchange={district => void visit(district)}
+            options={Array.from({ length: world.districts }, (_, i) => ({ value: i, label: i === 0 ? 'Ornlandia' : t('Neighborhood') + ' ' + (i + 1) }))}/>
         {:else}Ornlandia{/if}
         {#if period}
           {@const Weather = period.weather === 'clear' && period.turn % 8 >= 5 ? Moon : weather[period.weather]}
@@ -517,7 +514,8 @@
   .outing { cursor: pointer; color: var(--ink); font: inherit; }
   .outing:hover { text-decoration: underline; }
   .description b { color: #eb6784; }
-  select { background: var(--panel); color: inherit; font: inherit; cursor: pointer; border: none; }
+  .location :global(.select) { min-width: 0; min-height: 28px; margin-block: -6px; padding: 0 7px; color: inherit; font: inherit; }
+  .location :global(.select span) { display: block; }
   .friends { top: 18px; right: 18px; padding: 2px; gap: 0; max-width: calc(100% - 395px); overflow-x: auto; }
   .friends .jump { padding: 4px 9px; gap: 5px; font-size: 12px; }
   .friends small { display: block; color: var(--dim); font-size: 10px; }
@@ -593,7 +591,7 @@
   .touch .icon, .touch .jump { min-width:44px; min-height:44px; justify-content:center; }
   .touch .location { inset:10px auto auto 10px; padding:0 12px; min-height:44px; max-width:calc(100% - 20px); gap:6px; }
   .touch .location > :global(svg) { display:none; }
-  .touch .location select { min-height:42px; min-width:0; max-width:42vw; }
+  .touch .location :global(.select) { min-height:42px; margin-block:0; min-width:0; max-width:42vw; }
   .touch .season { white-space:nowrap; padding-inline-start:8px; }
   .touch .outing { position:absolute; top:50px; left:0; padding:0 12px; min-height:44px; max-width:calc(100vw - 32px); white-space:nowrap; border:1px solid var(--stroke); border-radius:15px; background:var(--panel); box-shadow:0 2px 8px #20112333; }
   .touch .outing span { min-width:0; overflow:hidden; text-overflow:ellipsis; }
@@ -638,7 +636,7 @@
   }
   @media(max-width:520px) {
     .touch .location.linked { max-width:calc(59% - 22px); }
-    .touch .location.linked select { flex:1; }
+    .touch .location.linked :global(.select) { flex:1; }
     .touch .friends { border-radius:22px; }
     .touch .location.linked .season { font-size:11px; }
   }

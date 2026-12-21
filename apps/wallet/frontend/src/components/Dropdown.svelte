@@ -1,4 +1,4 @@
-<script lang="ts" generics="T extends string | boolean">
+<script lang="ts" generics="T extends string | boolean | number">
   import { tick } from 'svelte';
   import Check from '@lucide/svelte/icons/check';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';

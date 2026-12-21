@@ -107,12 +107,12 @@
 .nexus .tools button:not(.action,.icon) { color: var(--dim); padding: 7px 11px; font-size: 12.5px; font-weight: 520; border-radius: 7px; }
 .nexus .tools button.chosen:not(.icon) { color: var(--active-ink, var(--ink)); background: var(--selected); }
 .nexus .tools button:hover:not(.icon,.primary,.chosen) { color: var(--ink); background: var(--surface); }
-.nexus input, .nexus select, .nexus .search { width: auto; background: var(--surface); padding: 7px 10px; border: 1px solid var(--stroke); border-radius: 8px; color: var(--ink); font: inherit; }
-.nexus input, .nexus select { max-width: 190px; }
+.nexus input, .nexus .search { width: auto; background: var(--surface); padding: 7px 10px; border: 1px solid var(--stroke); border-radius: 8px; color: var(--ink); font: inherit; }
+.nexus input { max-width: 190px; }
 .nexus .search { display: flex; align-items: center; gap: 8px; color: var(--dim); margin-left: auto; }
 .nexus .search input { padding: 0; border: 0; background: none; width: 150px; }
 .nexus .search input::placeholder { color: var(--dim); }
-.nexus .search:focus-within, .nexus select:focus-visible, .nexus input:focus-visible { border-color: var(--accent); }
+.nexus .search:focus-within, .nexus input:focus-visible { border-color: var(--accent); }
 .nexus .action, .nexus .on {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   padding: 0 12px; border: 1px solid var(--stroke); border-radius: 8px; min-height: 32px;
@@ -171,4 +171,10 @@
   background: var(--surface); font: inherit; text-overflow: ellipsis;
 }
 .nexus .nx-field:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Dropdowns stand among those fields, at their size. */
+.nexus .select.full { justify-content: space-between; min-height: 40px; padding: 0 12px; border-radius: 10px; font-size: inherit; font-weight: inherit; }
+.nexus .select.full:not(:hover, [aria-expanded="true"]) { background: var(--surface); }
+.nexus form .select.full { flex: 1 1 160px; width: auto; }
+.nexus .tools .select.full { flex: none; width: 112px; min-height: 36px; border-radius: 8px; }
+.phone-nexus .nexus .select.full { font-size: 16px; min-height: 44px; }
 .phone-nexus .nexus .nx-field { font-size: 16px; min-height: 44px; }

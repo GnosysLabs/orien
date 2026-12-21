@@ -1,5 +1,6 @@
 <script lang="ts">
   import { getMoonIllumination, getTimes } from 'suncalc';
+  import Dropdown from '../../components/Dropdown.svelte';
   import { paint, type Quake } from './planet.ts';
   import { locations, presets } from './places.ts';
   import { live, visible } from './live.svelte.ts';
@@ -114,9 +115,8 @@
   {#if full}{#each calendar as p}<div class="line"><b>{p.name}</b><small>{p.at.toLocaleString()}</small></div>{/each}{/if}
 {:else if kind==='sunrise'}
   {#if full}
-    <select class="nx-field" aria-label="Sun location" value={place.name} onchange={e=>{city=e.currentTarget.value;session.store('sun-city',city);}}>
-      {#each cities as p}<option value={p.name}>{p.name}</option>{/each}
-    </select>
+    <Dropdown label="Sun location" value={place.name} options={cities.map(p=>({value:p.name,label:p.name}))}
+      onchange={value=>{city=value;session.store('sun-city',city);}}/>
   {/if}
   <div class="line"><b>{place.name}</b><small>{time(new Date(now))}</small></div>
   {#if sun.sunrise && sun.sunset}

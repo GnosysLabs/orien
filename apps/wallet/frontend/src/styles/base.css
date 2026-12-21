@@ -1,5 +1,6 @@
 @import './themes.css';
 @import './chips.css';
+@import './dropdown.css';
 @import '../components/super.css';
 @import '../features/looks/looks.css';
 @import '../features/looks/frames.css';
@@ -60,19 +61,6 @@
 }
 :where(.orien) .action { border: 1px solid var(--stroke); }
 :where(.orien) :where(.icon,.select) { padding: 0 6px; color: var(--dim); }
-:where(.orien) .dropdown {
-  position: fixed; z-index: 60; display: flex; flex-direction: column;
-  width: max-content; max-width: calc(100vw - 16px); padding: 5px;
-  overflow-y: auto; overscroll-behavior: contain; text-align: left;
-  border-radius: 10px; border: 1px solid var(--stroke); background: var(--rail); color: var(--ink);
-  box-shadow: 0 10px 30px #0003, 0 2px 6px #0001;
-}
-:where(.orien) .dropdown[role="menu"] { min-width: 200px; }
-:where(.orien) .dropdown > button {
-  flex: none; display: flex; gap: 12px; align-items: center; min-height: 33px; text-align: left;
-  padding: 7px 10px; border-radius: 6px; font-size: 13px; font-weight: 440; color: var(--ink);
-}
-:where(.orien) .dropdown > :is(.highlight, button[role="menuitem"]:hover, button:focus-visible) { background: var(--selected); }
 :where(.orien) :where(.select:enabled:hover, .action:enabled:hover, .icon:enabled:hover) { color: var(--ink); background: var(--surface); }
 :where(.orien) .icon[aria-pressed=true] { color: var(--ink); background: var(--selected); }
 :where(.orien) .empty {
