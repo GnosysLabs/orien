@@ -1,5 +1,6 @@
 //! OrienTube only handles metadata. The wallet uploads directly to Bunny
 //! using a signature for one video. Only Bunny can confirm it is playable.
+mod comments;
 use crate::api::{Answer, App, Failure, screened};
 use crate::store::{Store, clean_text, now};
 use anyhow::{Context, Result, ensure};
@@ -200,6 +201,7 @@ impl Store {
           INSERT OR IGNORE INTO tube_cleanup(library,guid) VALUES(OLD.library,OLD.guid);
         END;",
         )?;
+        self.db.execute_batch(comments::SCHEMA)?;
         let has_description: bool = self.db.query_row(
             "SELECT EXISTS(SELECT 1 FROM pragma_table_info('tube_video') WHERE name='description')",
             [],
@@ -397,6 +399,29 @@ async fn list(
         .into_response())
 }
 
+impl Store {
+    fn watchable(
+        &self,
+        library: u64,
+        id: &str,
+        viewer: i64,
+    ) -> Result<(i64, i64, String), Failure> {
+        if !guid(id) {
+            return Err(Failure::NotFound);
+        }
+        self.db.query_row(
+            "SELECT v.id,v.owner,v.description FROM tube_video v WHERE guid=?1 AND library=?2 AND state='ready'
+           AND owner NOT IN (SELECT account FROM suspended)
+           AND NOT EXISTS(SELECT 1 FROM blocks WHERE (blocker=?3 AND blocked=v.owner) OR (blocked=?3 AND blocker=v.owner))",
+            params![id, library, viewer],
+            |row| Ok((row.get(0)?,row.get(1)?,row.get(2)?)),
+        )
+        .optional()
+        .map_err(anyhow::Error::from)?
+        .ok_or(Failure::NotFound)
+    }
+}
+
 async fn watch_video(
     State(app): State<Arc<App>>,
     headers: HeaderMap,
@@ -404,22 +429,9 @@ async fn watch_video(
 ) -> Answer {
     let viewer = member(&app, &headers, input.viewer)?;
     let library = app.tube.as_ref().ok_or(Failure::NotFound)?;
-    if !guid(&input.id) {
-        return Err(Failure::NotFound);
-    }
-    let description: String = app
+    let (_, _, description) = app
         .store()
-        .db
-        .query_row(
-            "SELECT v.description FROM tube_video v WHERE guid=?1 AND library=?2 AND state='ready'
-           AND owner NOT IN (SELECT account FROM suspended)
-           AND NOT EXISTS(SELECT 1 FROM blocks WHERE (blocker=?3 AND blocked=v.owner) OR (blocked=?3 AND blocker=v.owner))",
-            params![input.id, library.library_id, viewer],
-            |row| row.get(0),
-        )
-        .optional()
-        .map_err(anyhow::Error::from)?
-        .ok_or(Failure::NotFound)?;
+        .watchable(library.library_id, &input.id, viewer)?;
     Ok((
         [(header::CACHE_CONTROL, "private, no-store")],
         Json(library.player(&input.id, now() + 300, description)),
@@ -530,6 +542,7 @@ async fn remove(
 pub(crate) fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/api/market/orientube/feed", post(list))
+        .route("/api/market/orientube/comments", post(comments::handle))
         .route("/api/market/orientube/watch", post(watch_video))
         .route("/api/market/orientube/upload", post(create))
         .route("/api/market/orientube/remove", post(remove))
@@ -695,14 +708,16 @@ mod tests {
             ("origin", "https://orien.network"),
             ("sec-fetch-site", "same-origin"),
         ] {
-            for action in ["feed", "watch"] {
+            for action in ["feed", "watch", "comments"] {
                 let req = Request::builder()
                     .uri(format!("/api/market/orientube/{action}"))
                     .method("POST")
                     .header(header::CONTENT_TYPE, "application/json")
                     .header(header::COOKIE, format!("{COOKIE}={a}"))
                     .header(name, value)
-                    .body(Body::from(json!({"viewer":owner,"id":ID}).to_string()))
+                    .body(Body::from(
+                        json!({"viewer":owner,"id":ID,"action":"list"}).to_string(),
+                    ))
                     .unwrap();
                 assert_eq!(
                     api.clone().oneshot(req).await.unwrap().status(),
@@ -711,6 +726,10 @@ mod tests {
             }
         }
         for (who, viewer, action, status) in [
+            (&session[..], unverified, "comments", StatusCode::FORBIDDEN),
+            ("", owner, "comments", StatusCode::UNAUTHORIZED),
+            (&b[..], owner, "comments", StatusCode::FORBIDDEN),
+            (&b[..], other, "comments", StatusCode::OK),
             (&session[..], unverified, "feed", StatusCode::FORBIDDEN),
             (&session[..], unverified, "watch", StatusCode::FORBIDDEN),
             ("", owner, "feed", StatusCode::UNAUTHORIZED),
@@ -728,7 +747,7 @@ mod tests {
                 .header(header::CONTENT_TYPE, "application/json")
                 .header(header::COOKIE, format!("{COOKIE}={who}"))
                 .body(Body::from(
-                    json!({"viewer":viewer,"id":ID,"title":" "}).to_string(),
+                    json!({"viewer":viewer,"id":ID,"title":" ","action":"list"}).to_string(),
                 ))
                 .unwrap();
             let res = api.clone().oneshot(req).await.unwrap();
