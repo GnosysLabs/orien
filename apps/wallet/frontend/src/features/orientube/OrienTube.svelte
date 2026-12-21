@@ -493,7 +493,7 @@
                     {#if video.seconds}<small>{duration(video.seconds)}</small>{/if}
                   </span>
                   <strong>{video.title}</strong>
-                  <span>{video.state === 'ready' ? video.creator : video.state === 'failed' ? 'Upload failed' : 'Awaiting upload or processing…'}</span>
+                  <span>{video.state === 'ready' ? video.creator : video.state === 'failed' ? 'Upload failed' : 'Processing…'}</span>
                 </button>
                 {#if video.mine}
                   {#if removing === video.id}
