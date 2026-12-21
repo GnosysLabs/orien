@@ -40,11 +40,14 @@
   }
 
   async function setPrice(orn: number | null) {
-    if (!client || !viewer) return;
+    if (!client || !viewer || !row?.mine || row.held) return;
     const units = orn;
     const done = await run(() => client.request(viewer, { kind: 'collectable_price', collection, n, orn: units }),
       t('Couldn’t save that price. Check that you have a verified wallet, and try again.'));
-    if (done) { price = ''; await reload(); }
+    if (done) price = '';
+    // A buyer may have reserved the piece since the seller opened it.
+    await reload();
+    if (row?.held) message = '';
   }
   function putOnSale() {
     const units = fromOrn(price);
@@ -209,7 +212,9 @@
         {/if}
       </div>
       {#if signedIn}
-        {#if row.mine}
+        {#if row.mine && row.held}
+          <p class="cb-fine" role="status">{t('Someone is buying this')}</p>
+        {:else if row.mine}
           <div class="cb-sell">
             <label class="cb-field">
               <input inputmode="decimal" placeholder={t('Price in ORN')} bind:value={price} disabled={busy} onkeydown={e => { if (e.key === 'Enter') putOnSale(); }}/>
