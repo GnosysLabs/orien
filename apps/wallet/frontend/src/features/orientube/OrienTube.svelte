@@ -8,6 +8,7 @@
   import Search from '@lucide/svelte/icons/search';
   import Trash from '@lucide/svelte/icons/trash-2';
   import Close from '@lucide/svelte/icons/x';
+  import { autoGrow } from '../../components/autoGrow.ts';
   import { direct } from '../orienverse/market.ts';
   import { uploadVideo, type Ticket } from './upload.ts';
 
@@ -219,7 +220,7 @@
           </label>
           <label>
             <span class="tube-row"><span>Description <small>(optional)</small></span><small aria-hidden="true">{description.length}/2,000</small></span>
-            <textarea class="field" rows="4" maxlength="2000" placeholder="Tell members about your video"
+            <textarea use:autoGrow={description} class="field" rows="4" maxlength="2000" placeholder="Tell members about your video"
               disabled={progress !== undefined} bind:value={description}></textarea>
           </label>
           {#if uploadError}<p role="alert">{uploadError}</p>{/if}
@@ -358,7 +359,7 @@
   .studio video { max-height:clamp(148px,28vh,260px); }
   .studio small { color:var(--quiet); font-size:12px; font-weight:450; font-variant-numeric:tabular-nums; }
   .studio .field { box-sizing:border-box; width:100%; min-height:44px; padding:11px 14px; border:1px solid var(--stroke); border-radius:10px; background:var(--panel); color:var(--ink); font:inherit; font-weight:400; line-height:1.5; }
-  .studio textarea.field { resize:none; overflow-y:auto; min-height:96px; }
+  .studio textarea.field { resize:none; overflow-y:hidden; }
   .field::placeholder { color:var(--quiet); }
   .picker { position:relative; justify-items:center; padding:clamp(20px,4vh,36px) 12px; border:1px dashed var(--quiet); border-radius:16px; background:var(--panel); }
   .picker.replace { display:flex; justify-content:center; border:none; padding:12px; }
