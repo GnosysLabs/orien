@@ -400,7 +400,8 @@
   .search { margin-left:auto; width:clamp(200px,35%,380px); min-width:0; color:var(--quiet); }
   .tube input { color:var(--ink); min-width:0; width:100%; padding:0; font:inherit; background:transparent; border:0; }
   .search input { outline:none; }
-  .tube button:focus-visible, .field:focus-visible, .search:focus-within, .picker:focus-within { outline:2px solid var(--ink); outline-offset:2px; }
+  .tube button:focus-visible, .field:focus-visible, .picker:focus-within { outline:2px solid var(--ink); outline-offset:2px; }
+  .search:focus-within { border-color:var(--ink); }
   .tube :is(h2, strong, p, code, .details, .item) { overflow-wrap:anywhere; }
   .tube h2 { font-size:clamp(19px,3cqi,26px); letter-spacing:-.025em; line-height:1.18; font-weight:600; margin:0; }
   .tube p { color:var(--quiet); line-height:1.5; margin:6px 0; }

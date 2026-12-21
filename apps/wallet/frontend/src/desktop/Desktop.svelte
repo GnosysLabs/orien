@@ -3,7 +3,6 @@
   import { watchUpdates } from './idleUpdates.ts';
   import WindowControls, { type DesktopWindow } from './WindowControls.svelte';
   import PasswordPrompt, { type PromptHost } from './PasswordPrompt.svelte';
-  import Lock from '@lucide/svelte/icons/lock-keyhole';
   import Refresh from '@lucide/svelte/icons/refresh-cw';
   import ScanFace from '@lucide/svelte/icons/scan-face';
   import Mark from '../components/Mark.svelte';
@@ -95,7 +94,9 @@
     return (['SOL', 'USDC'] as const).map(unit => ({ unit, balance: null, entries: [], notice, loading }));
   });
 
-  function lock() {
+  // `close` is false when the wallet opens again at once: opening retires the
+  // old session itself, and a late 'lock' would close the new one.
+  function lock(close = true) {
     ++revision;
     generation = 0;
     firstWallet = false;
@@ -105,15 +106,27 @@
     view.expanded = false;
     issue = '';
     refreshing = loadingTokens = fresh = false;
-    void bridge?.core.invoke('lock').catch(() => {});
+    if (close) void bridge?.core.invoke('lock').catch(() => {});
+  }
+
+  // The session ended or the wallet changed under the page. A computer has no
+  // lock, so it opens again by itself; a second time within five seconds says
+  // so instead of going round. An iPhone locks, as Face ID to open expects.
+  let reopened = -Infinity;
+  function ended(error: unknown = 'locked') {
+    const now = performance.now();
+    if (phone || now - reopened < 5_000) return error === 'locked' ? lock() : failure(error);
+    reopened = now;
+    lock(false);
+    void unlock(true);
   }
 
   function failure(error: unknown) {
     lock();
     switch (error) {
-      case 'locked': issue = 'Locked. Unlock to continue.'; break;
+      case 'locked': issue = phone ? 'Locked. Unlock to continue.' : 'Your wallet didn’t open. Try again.'; break;
       case 'missing': issue = phone ? 'The selected Orien wallet could not be found on this iPhone.' : 'The selected Orien wallet could not be found on this computer.'; break;
-      case 'changed': issue = 'Your active wallet changed. Unlock to reload it.'; break;
+      case 'changed': issue = phone ? 'Your active wallet changed. Unlock to reload it.' : 'Your active wallet changed. Try again to reload it.'; break;
       case 'history': issue = 'Local history could not be read. Your files are unchanged.'; break;
       default: issue = 'Couldn’t read your Orien profile. Try again.';
     }
@@ -169,7 +182,7 @@
       if (version !== revision) throw 'locked';
       return result;
     } catch (error) {
-      if (version === revision && error === 'locked') lock();
+      if (version === revision && error === 'locked') ended();
       throw error;
     }
   }
@@ -356,7 +369,7 @@
         if (version !== revision) throw 'locked';
         return result;
       } catch (error) {
-        if (version === revision && error === 'locked') lock();
+        if (version === revision && error === 'locked') ended();
         throw error;
       }
     },
@@ -368,7 +381,7 @@
           { generation, owner: profile.overview.address });
         return version === revision ? balances : {};
       } catch (error) {
-        if (version === revision && error === 'locked') lock();
+        if (version === revision && error === 'locked') ended();
         return {};
       }
     },
@@ -384,7 +397,7 @@
       try {
         const next = await bridge.core.invoke<Profile>('read_profile', { generation, owner, online: false });
         if (version !== revision) return;
-        if (next.overview.address !== owner) return failure('changed');
+        if (next.overview.address !== owner) return ended('changed');
         profile = next;
         void refresh();
       } catch (error) { if (version === revision) failure(error); }
@@ -401,7 +414,7 @@
       if (version !== revision) throw 'locked';
       return result;
     } catch (error) {
-      if (version === revision && error === 'locked') lock();
+      if (version === revision && error === 'locked') ended();
       throw error;
     }
   }
@@ -418,13 +431,13 @@
     try {
       const result = await bridge.core.invoke<Profile>('read_profile', { generation: id, owner, online: true });
       if (version !== revision || request !== readId) return;
-      if (result.overview.address !== owner) return failure('changed');
+      if (result.overview.address !== owner) return ended('changed');
       const newAddress = result.solanaAddress !== profile.solanaAddress;
       if (newAddress) tokens = undefined;
       profile = result;
       fresh = true;
       if (newAddress && currency !== 'ORN') void readTokens();
-    } catch (error) { if (version === revision && request === readId) failure(error); }
+    } catch (error) { if (version === revision && request === readId) ended(error); }
     finally { if (version === revision && request === readId) refreshing = false; }
   }
 
@@ -436,13 +449,13 @@
     try {
       const result = await bridge.core.invoke<Solana>('read_solana', { generation: id, owner: profile.overview.address });
       if (version !== revision) return;
-      if (result.owner !== profile?.overview.address) return failure('changed');
-      if (result.address !== profile.solanaAddress) return failure('changed');
+      if (result.owner !== profile?.overview.address) return ended('changed');
+      if (result.address !== profile.solanaAddress) return ended('changed');
       tokens = result;
     } catch (error) {
       if (version !== revision) return;
       tokens = undefined;
-      if (error === 'locked' || error === 'changed') failure(error);
+      if (error === 'locked' || error === 'changed') ended(error);
     } finally { if (version === revision) loadingTokens = false; }
   }
 
@@ -455,7 +468,7 @@
     if (!generation || !bridge) return;
     const id = generation;
     try { await bridge.core.invoke('check_session', { generation: id }); }
-    catch { if (id === generation) lock(); }
+    catch { if (id === generation) ended(); }
   }
 
   function shortcut(event: KeyboardEvent) {
@@ -575,7 +588,7 @@
         <p>Live updates unavailable. Using the bundled interface.</p>
       {/if}
       <button class="action unlock" onclick={() => unlock()} disabled={unlocking || !bridge}>
-        {#if phone}<ScanFace size={17}/>{:else}<Lock size={15}/>{/if}{unlocking ? 'Opening…' : 'Unlock'}
+        {#if phone}<ScanFace size={17}/>{/if}{unlocking ? 'Opening…' : phone ? 'Unlock' : 'Try again'}
       </button>
       {#if !bridge || issue}<p role="status">{bridge ? issue : 'Open the Orien Wallet 2.0 desktop app.'}</p>{/if}
     </div>

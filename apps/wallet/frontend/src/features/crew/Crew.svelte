@@ -261,7 +261,7 @@
         <section class="stats">
           <div><small>{t('Mined this week')}</small><b>{whole(crew.mined)}<span>ORN</span></b></div>
           <div><small>{t('Hours mined')}</small><b>{crew.hours}<span>h</span></b></div>
-          <div><small>{t('Staked now')}</small><b>{whole(crew.staked)}<span>ORN</span></b><em>{t('Stakers')} {stakers} · {validators(crew.validators)}</em></div>
+          <div><small>{t('Staked now')}</small><b>{whole(crew.staked)}<span>ORN</span></b><span class="pills"><em>{t('Stakers')} {stakers}</em><em>{validators(crew.validators)}</em></span></div>
           <div><small>{t('Mining now')}</small><b>{crew.mining}<span>{format('of {0}', crew.members)}</span></b></div>
           <div><small>{t('Newcomers who returned')}</small><b>{crew.recruits}</b><em>{crew.next_level ? format('{0} more for Level {1}', crew.next_level.recruits - crew.recruits, crew.next_level.level) : t('Top level')}</em></div>
           <div class="rays"><small>{t('Your Rays this week')}</small><b><Ray size={18}/>{page.rays_week}</b></div>
@@ -530,7 +530,10 @@
   .stats b { display: flex; align-items: baseline; gap: 5px; margin-top: 6px; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .stats b span { font-size: 13px; color: var(--dim); font-weight: 500; }
   .stats .rays b { align-items: center; gap: 7px; color: #f3d9a0; }
-  .stats em { display: inline-block; margin-top: 6px; font-style: normal; font-size: 12px; line-height: 1.35; }
+  .stats .pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .stats em { display: inline-block; margin-top: 8px; padding: 2px 9px; border: 0; border-radius: 999px; background: var(--selected); color: var(--quiet);
+    font-size: 11.5px; font-weight: 550; line-height: 1.45; }
+  .stats .pills em { margin: 0; white-space: nowrap; }
   .goals .head h3 { padding: 0; }
   .goals .head, h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 20px var(--pad) 14px; }
   h3 { justify-content: flex-start; font-size: 14px; font-weight: 600; }
