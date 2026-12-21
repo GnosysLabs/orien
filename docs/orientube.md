@@ -135,7 +135,12 @@ rebuilt wallet, because `/orientube/edit` is a new native route.
   Access to the underlying assets depends on Bunny's security settings.
 - The feed and its filters cover the latest 200 visible entries. Suspensions and
   blocks are checked again on playback. Only the owner sees unfinished uploads.
+- View counts are Bunny's own, read every five minutes. Its player counts them,
+  so they can lag behind and include repeat and creators' own plays.
 - The beta allows 10 upload attempts per invited creator per rolling day.
+  Creators whose codes are in `ORIEN_MARKET_ORIENTUBE_UNLIMITED` (comma
+  separated, in the systemd drop-in) have no daily or size limit, and 24 hours
+  to finish an upload. They must be invited as well.
   The picker checks 1 GB locally. This is not a provider-enforced spending cap.
   Upload permissions expire after two hours. Restrict invitations to trusted
   creators and set billing alerts before expanding access.

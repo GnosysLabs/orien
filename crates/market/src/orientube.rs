@@ -21,10 +21,14 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
     sync::{Arc, LazyLock},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 const UPLOAD_SECONDS: u64 = 7200;
+/// For creators without limits: a very large file over a slow line.
+const LONG_UPLOAD_SECONDS: u64 = 86400;
+/// How often Bunny is asked for everyone's view counts.
+const COUNT_VIEWS: Duration = Duration::from_secs(300);
 /// Videos in one answer. A creator's own list continues with `before`.
 const PAGE: usize = 200;
 const DAILY_UPLOADS: i64 = 10;
@@ -47,12 +51,19 @@ pub(crate) struct Library {
     cdn_token_key: Option<String>,
     cdn_hostname: String,
     creator_codes: Vec<String>,
+    /// Of those, the ones without upload limits.
+    #[serde(skip)]
+    unlimited: Vec<String>,
 }
 
 impl App {
-    pub fn with_orientube(mut self, path: Option<&std::path::Path>) -> Result<Self> {
+    pub fn with_orientube(
+        mut self,
+        path: Option<&std::path::Path>,
+        unlimited: Vec<String>,
+    ) -> Result<Self> {
         if let Some(path) = path {
-            let config: Library = serde_json::from_slice(
+            let mut config: Library = serde_json::from_slice(
                 &std::fs::read(path).context("cannot read OrienTube settings")?,
             )
             .map_err(|_| anyhow::anyhow!("invalid OrienTube settings"))?;
@@ -73,6 +84,7 @@ impl App {
                         .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-')),
                 "check the Bunny library ID, key and default CDN hostname"
             );
+            config.unlimited = unlimited;
             self.tube = Some(Arc::new(config));
         }
         Ok(self)
@@ -161,6 +173,28 @@ impl Library {
         Ok(video)
     }
 
+    /// Every video's view count, as Bunny's player counts them.
+    fn views(&self) -> Result<Vec<Views>> {
+        let mut found = Vec::new();
+        for page in 1..=100 {
+            let answer: ViewsPage = HTTP
+                .get(format!(
+                    "{}?page={page}&itemsPerPage=100&orderBy=date",
+                    self.url()
+                ))
+                .header("AccessKey", &self.api_key)
+                .call()?
+                .body_mut()
+                .read_json()?;
+            let last = answer.items.len() < 100;
+            found.extend(answer.items);
+            if last {
+                break;
+            }
+        }
+        Ok(found)
+    }
+
     // Bunny keeps the picture under a new file name. Read it back afterwards.
     fn set_poster(&self, id: &str, jpeg: &[u8]) -> Result<Option<String>> {
         HTTP.post(format!("{}/{id}/thumbnail", self.url()))
@@ -201,6 +235,17 @@ struct VideoStatus {
     status: u8,
     length: Option<u64>,
     thumbnail_file_name: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Views {
+    guid: String,
+    views: i64,
+}
+
+#[derive(Deserialize)]
+struct ViewsPage {
+    items: Vec<Views>,
 }
 
 fn poster_file(name: Option<String>) -> Option<String> {
@@ -294,17 +339,22 @@ impl Store {
             self.db
                 .execute("ALTER TABLE tube_video ADD COLUMN published INTEGER", [])?;
         }
-        // Whether Bunny has the whole file. Until then nothing is processing.
-        let has_arrived: bool = self.db.query_row(
-            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('tube_video') WHERE name='arrived')",
-            [],
-            |row| row.get(0),
-        )?;
-        if !has_arrived {
-            self.db.execute(
-                "ALTER TABLE tube_video ADD COLUMN arrived INTEGER NOT NULL DEFAULT 0",
-                [],
+        for (name, column) in [
+            // Whether Bunny has the whole file. Until then nothing is processing.
+            ("arrived", "arrived INTEGER NOT NULL DEFAULT 0"),
+            // When the permission to upload it ends.
+            ("expires", "expires INTEGER"),
+            ("views", "views INTEGER NOT NULL DEFAULT 0"),
+        ] {
+            let there: bool = self.db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM pragma_table_info('tube_video') WHERE name=?1)",
+                [name],
+                |row| row.get(0),
             )?;
+            if !there {
+                self.db
+                    .execute(&format!("ALTER TABLE tube_video ADD COLUMN {column}"), [])?;
+            }
         }
         Ok(())
     }
@@ -345,18 +395,19 @@ impl Store {
         title: &str,
         description: &str,
         at: u64,
+        daily: i64,
     ) -> Result<Option<i64>> {
         let n = self.db.execute(
             "INSERT INTO tube_video(owner,library,title,description,created)
           SELECT ?1,?2,?3,?4,?5 WHERE (SELECT count(*) FROM tube_video WHERE owner=?1 AND created>?5-86400) < ?6",
-            params![owner, library, title, description, at, DAILY_UPLOADS],
+            params![owner, library, title, description, at, daily],
         )?;
         Ok((n == 1).then(|| self.db.last_insert_rowid()))
     }
 
     fn videos(&self, library: &Library, viewer: i64, pick: &Pick) -> Result<Listed> {
         let mut query = self.db.prepare(&format!(
-            "SELECT v.guid,v.title,v.created,v.state,v.seconds,v.poster,a.name,a.id,v.description,v.state='processing' AND NOT v.arrived
+            "SELECT v.guid,v.title,v.created,v.state,v.seconds,v.poster,a.name,a.id,v.description,v.state='processing' AND NOT v.arrived,v.views
             {LISTED}
             AND (?6 IS NULL OR v.guid=?6)
             AND (?7 IS NULL OR v.id<(SELECT id FROM tube_video WHERE guid=?7))
@@ -383,7 +434,7 @@ impl Store {
             let description = if mine { Some(row.get::<_, String>(8)?) } else { None };
             Ok(json!({"id":id, "title":row.get::<_,String>(1)?, "description":description, "created":row.get::<_,i64>(2)?,
                 "state":row.get::<_,String>(3)?, "seconds":row.get::<_,Option<u64>>(4)?, "poster":poster,
-                "creator":row.get::<_,String>(6)?, "mine":mine, "waiting":row.get::<_,bool>(9)?}))
+                "creator":row.get::<_,String>(6)?, "mine":mine, "waiting":row.get::<_,bool>(9)?, "views":row.get::<_,i64>(10)?}))
         })?;
         let mut videos = rows.collect::<rusqlite::Result<Vec<_>>>()?;
         let more = videos.len() > PAGE;
@@ -408,12 +459,9 @@ impl Store {
             0 => {
                 self.db.execute(
                     "UPDATE tube_video SET state='failed'
-                    WHERE guid=?1 AND library=?2 AND state='processing' AND created<?3",
-                    params![
-                        video.guid,
-                        video.video_library_id,
-                        now().saturating_sub(UPLOAD_SECONDS + 600)
-                    ],
+                    WHERE guid=?1 AND library=?2 AND state='processing'
+                        AND ifnull(expires,created+?3)+600<?4",
+                    params![video.guid, video.video_library_id, UPLOAD_SECONDS, now()],
                 )?;
                 return Ok(());
             }
@@ -489,9 +537,20 @@ impl Store {
             .optional()?)
     }
 
+    fn count_views(&self, library: u64, counts: &[Views]) -> Result<()> {
+        let all = self.db.unchecked_transaction()?;
+        for video in counts {
+            all.execute(
+                "UPDATE tube_video SET views=?1 WHERE guid=?2 AND library=?3 AND views!=?1",
+                params![video.views, video.guid, library],
+            )?;
+        }
+        Ok(all.commit()?)
+    }
+
     fn next_video(&self, library: u64, at: u64) -> Result<Option<String>> {
         self.db.execute(
-            "UPDATE tube_video SET state='failed' WHERE state='processing' AND library=?1 AND created<?2-86400",
+            "UPDATE tube_video SET state='failed' WHERE state='processing' AND library=?1 AND created<?2-90000",
             params![library, at],
         )?;
         Ok(self
@@ -514,8 +573,22 @@ pub fn watch(app: Arc<App>) {
         return;
     };
     tokio::spawn(async move {
+        let mut counted: Option<Instant> = None;
         loop {
             tokio::time::sleep(Duration::from_secs(5)).await;
+            if counted.is_none_or(|at| at.elapsed() >= COUNT_VIEWS) {
+                counted = Some(Instant::now());
+                let provider = library.clone();
+                match tokio::task::spawn_blocking(move || provider.views()).await {
+                    Ok(Ok(counts)) => {
+                        if let Err(e) = app.store().count_views(library.library_id, &counts) {
+                            eprintln!("OrienTube views: {e}")
+                        }
+                    }
+                    Ok(Err(e)) => eprintln!("OrienTube views: {e}"),
+                    Err(_) => {}
+                }
+            }
             let cleanup = app.store().next_cleanup(library.library_id, now());
             if let Ok(Some(id)) = cleanup {
                 let provider = library.clone();
@@ -615,6 +688,7 @@ async fn list(
     };
     let mut total = None;
     let mut can_upload = false;
+    let mut unlimited = false;
     if let Some(library) = &app.tube {
         let store = app.store();
         let owner = match &input.creator {
@@ -635,11 +709,12 @@ async fn list(
             total = Some(store.count_videos(library.library_id, viewer, &pick)?);
         }
         can_upload = library.creator_codes.contains(&code);
+        unlimited = library.unlimited.contains(&code);
     }
     Ok((
         [(header::CACHE_CONTROL, "private, no-store")],
         Json(json!({"configured":app.tube.is_some(),
-        "viewer":viewer,"creatorCode":code,"canUpload":can_upload,
+        "viewer":viewer,"creatorCode":code,"canUpload":can_upload,"unlimited":unlimited,
         "videos":listed.videos,"more":listed.more,"total":total})),
     )
         .into_response())
@@ -715,10 +790,13 @@ async fn create(
         .tube
         .clone()
         .ok_or_else(|| Failure::Unavailable("Publishing is not configured.".into()))?;
-    if !library
-        .creator_codes
-        .contains(&app.store().creator_code(owner)?)
-    {
+    let code = app.store().creator_code(owner)?;
+    let (daily, seconds) = if library.unlimited.contains(&code) {
+        (i64::MAX, LONG_UPLOAD_SECONDS)
+    } else {
+        (DAILY_UPLOADS, UPLOAD_SECONDS)
+    };
+    if !library.creator_codes.contains(&code) {
         return Err(Failure::Forbidden(
             "Uploads are invite-only during the beta.".into(),
         ));
@@ -728,7 +806,14 @@ async fn create(
     screened(&app, "video", move |s| s.message(&text)).await?;
     let row = app
         .store()
-        .reserve_video(owner, library.library_id, &title, &description, now())?
+        .reserve_video(
+            owner,
+            library.library_id,
+            &title,
+            &description,
+            now(),
+            daily,
+        )?
         .ok_or_else(|| {
             Failure::Refused("You’ve reached the limit of 10 uploads in 24 hours.".into())
         })?;
@@ -737,9 +822,10 @@ async fn create(
         .await
         .map_err(|_| unavailable())?
         .map_err(|_| unavailable())?;
+    let expires = now() + seconds;
     let stored = app.store().db.execute(
-        "UPDATE tube_video SET guid=?1,state='processing' WHERE id=?2",
-        params![id, row],
+        "UPDATE tube_video SET guid=?1,state='processing',expires=?3 WHERE id=?2",
+        params![id, row, expires],
     );
     if !matches!(stored, Ok(1)) {
         let _ = tokio::task::spawn_blocking(move || library.remove(&id)).await;
@@ -747,7 +833,7 @@ async fn create(
     }
     Ok((
         [(header::CACHE_CONTROL, "no-store")],
-        Json(library.ticket(&id, now() + UPLOAD_SECONDS)),
+        Json(library.ticket(&id, expires)),
     )
         .into_response())
 }
@@ -921,7 +1007,48 @@ mod tests {
             cdn_token_key: None,
             cdn_hostname: "vz-test.b-cdn.net".into(),
             creator_codes: vec![],
+            unlimited: vec![],
         }
+    }
+
+    #[test]
+    fn views_come_from_bunny_and_some_creators_have_no_daily_limit() {
+        let page: ViewsPage = serde_json::from_value(json!({"totalItems":2,"items":[
+            {"guid":ID,"views":41,"title":"Clip"},{"guid":"elsewhere","views":7}]}))
+        .unwrap();
+        let store = Store::in_memory().unwrap();
+        let owner = store.create_account("Creator", "one").unwrap().id;
+        for _ in 0..DAILY_UPLOADS + 5 {
+            assert!(
+                store
+                    .reserve_video(owner, 12, "Clip", "", 100_000, i64::MAX)
+                    .unwrap()
+                    .is_some()
+            );
+        }
+        assert!(
+            store
+                .reserve_video(owner, 12, "Clip", "", 100_000, DAILY_UPLOADS)
+                .unwrap()
+                .is_none()
+        );
+        store
+            .db
+            .execute(
+                "UPDATE tube_video SET guid=?1,state='ready' WHERE id=1",
+                [ID],
+            )
+            .unwrap();
+        let views = || {
+            store
+                .videos(&library(), owner, &Pick::default())
+                .unwrap()
+                .videos[0]["views"]
+                .clone()
+        };
+        assert_eq!(views(), 0);
+        store.count_views(12, &page.items).unwrap();
+        assert_eq!(views(), 41);
     }
 
     #[test]
@@ -971,6 +1098,16 @@ mod tests {
             .unwrap();
         update(&other, 0);
         assert_eq!(seen(&other), ("failed".into(), false));
+        // A longer permission keeps it waiting for longer.
+        store
+            .db
+            .execute(
+                "UPDATE tube_video SET state='processing',expires=?1 WHERE guid=?2",
+                params![now(), other],
+            )
+            .unwrap();
+        update(&other, 0);
+        assert_eq!(seen(&other), ("processing".into(), true));
     }
 
     #[test]
@@ -980,7 +1117,7 @@ mod tests {
         let owner = store.create_account("Creator", "one").unwrap().id;
         let seen = |viewer| store.videos(&lib, viewer, &Pick::default()).unwrap().videos;
         let id = store
-            .reserve_video(owner, 12, "First post", "", 100_000)
+            .reserve_video(owner, 12, "First post", "", 100_000, DAILY_UPLOADS)
             .unwrap()
             .unwrap();
         store
@@ -1018,20 +1155,20 @@ mod tests {
         for _ in 1..DAILY_UPLOADS {
             assert!(
                 store
-                    .reserve_video(owner, 12, "Test", "", 100_001)
+                    .reserve_video(owner, 12, "Test", "", 100_001, DAILY_UPLOADS)
                     .unwrap()
                     .is_some()
             )
         }
         assert!(
             store
-                .reserve_video(owner, 12, "Test", "", 100_002)
+                .reserve_video(owner, 12, "Test", "", 100_002, DAILY_UPLOADS)
                 .unwrap()
                 .is_none()
         );
         assert!(
             store
-                .reserve_video(owner, 12, "Test", "", 200_002)
+                .reserve_video(owner, 12, "Test", "", 200_002, DAILY_UPLOADS)
                 .unwrap()
                 .is_some()
         );
@@ -1309,7 +1446,7 @@ mod tests {
         app.tube = Some(Arc::new(library()));
         let row = app
             .store()
-            .reserve_video(owner, 12, "Clip", "Before", 1)
+            .reserve_video(owner, 12, "Clip", "Before", 1, DAILY_UPLOADS)
             .unwrap()
             .unwrap();
         app.store()
@@ -1479,7 +1616,7 @@ mod tests {
         }));
         let row = app
             .store()
-            .reserve_video(owner, 12, "Clip", "One\nTwo 🎬", 1)
+            .reserve_video(owner, 12, "Clip", "One\nTwo 🎬", 1, DAILY_UPLOADS)
             .unwrap()
             .unwrap();
         app.store()

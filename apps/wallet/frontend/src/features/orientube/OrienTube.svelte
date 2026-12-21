@@ -13,7 +13,7 @@
   import Share2 from '@lucide/svelte/icons/share-2';
   import ShareDialog from '../collectables/ShareDialog.svelte';
   import { sharing } from '../collectables/share.ts';
-  import { age, duration, newest, oneVideo, videoLink } from './share.ts';
+  import { age, duration, newest, oneVideo, videoLink, views } from './share.ts';
   import Creator from './Creator.svelte';
   import Maker from './Maker.svelte';
   import Dialog from '../community/Dialog.svelte';
@@ -37,9 +37,10 @@
     description?: string | null;
     /** Still processing, but Bunny doesn't have the whole file yet. */
     waiting?: boolean;
+    views?: number;
   };
   type Edited = { id: string; title: string; description: string; poster: string | null };
-  type Feed = { viewer: number; creatorCode: string; configured: boolean; canUpload: boolean; videos: Video[];
+  type Feed = { viewer: number; creatorCode: string; configured: boolean; canUpload: boolean; unlimited?: boolean; videos: Video[];
     /** Whether older ones follow, and how many there are in all: only for one creator's list. */
     more?: boolean; total?: number | null };
   type Playback = { description?: string; library: number; token: string; expires: number };
@@ -396,8 +397,8 @@
     if (source) URL.revokeObjectURL(source);
     source = '';
     file = undefined;
-    if (!next.type.startsWith('video/') || !next.size || next.size > 1024 ** 3) {
-      uploadError = 'Choose a video up to 1 GB.';
+    if (!next.type.startsWith('video/') || !next.size || (!feed?.unlimited && next.size > 1024 ** 3)) {
+      uploadError = feed?.unlimited ? 'Choose a video.' : 'Choose a video up to 1 GB.';
       return;
     }
     uploadError = '';
@@ -438,8 +439,10 @@
     finally { publishing = false; }
   }
 
+  const stats = (video: Video) => [views(video.views), age(video.created)].filter(Boolean).join(' · ');
+
   function stage(video: Video) {
-    if (video.state === 'ready') return age(video.created);
+    if (video.state === 'ready') return stats(video);
     if (video.state === 'failed') return 'Upload failed';
     const upload = uploads.of(video.id);
     if (upload?.error) return upload.error;
@@ -545,7 +548,7 @@
           <label class="picker" class:replace={!!source}>
             <Clapperboard size={source ? 16 : 32}/>{source ? 'Choose another video' : 'Choose a video'}
             <input type="file" accept="video/*" aria-label="Video file" disabled={publishing} onchange={e => {choose(e.currentTarget.files?.[0]); e.currentTarget.value = '';}}/>
-            {#if !source}<small>Local preview · Up to 1 GB</small>{/if}
+            {#if !source}<small>Local preview{feed?.unlimited ? '' : ' · Up to 1 GB'}</small>{/if}
           </label>
           {@render words(draft, publishing, () => titleEdited = true)}
           {#if uploadError}<p role="alert">{uploadError}</p>{/if}
@@ -580,6 +583,7 @@
           {:else}
             <div class="info tube-row">
               <div><h2>{playing.title}</h2>
+                <span class="stats">{stats(playing)}</span>
                 {#if people}<Maker name={playing.creator} {viewer} open={() => openCreator(playing.creator, playing)}/>
                 {:else}<button class="by maker" onclick={() => openCreator(playing.creator, playing)}>{playing.creator}</button>{/if}
               </div>
@@ -627,7 +631,7 @@
             {#if featured.poster}<img src={featured.poster} alt="" onerror={e => (e.currentTarget as HTMLImageElement).hidden = true}/>{/if}
             <!-- The whole picture plays the video; the creator's name on it opens their page. -->
             <button class="whole" aria-label={'Watch ' + featured.title} onclick={() => play(featured, true)} disabled={!!pending}></button>
-            <span class="details"><small><Lock size={13}/>Latest video</small><strong>{featured.title}</strong>
+            <span class="details"><small><Lock size={13}/>Latest video{featured.views === undefined ? '' : ' · ' + views(featured.views)}</small><strong>{featured.title}</strong>
               <button class="by" data-creator={featured.id} onclick={() => openCreator(featured.creator, featured)}>{featured.creator}</button>
               <span class="watch-btn"><Play size={15} fill="currentColor"/>{pending === featured.id ? 'Opening…' : 'Watch now'}</span>
             </span>
@@ -664,6 +668,7 @@
                 {:else if upload?.error}<button class="pill" onclick={() => upload.send()}>Try again</button>{/if}
                 {#if !creator && video.state === 'ready'}
                   <button class="by" data-creator={video.id} onclick={() => openCreator(video.creator, video)}>{video.creator}</button>
+                  <span class="stats">{stats(video)}</span>
                 {/if}
                 {#if video.mine}
                     <div class="tools">
@@ -749,6 +754,8 @@
   .tube .by { max-width:100%; font-size:13px; text-align:left; color:var(--quiet); overflow-wrap:anywhere; }
   .tube .by:hover { color:var(--ink); }
   article > .by { display:block; margin-top:5px; }
+  .stats { display:block; margin-top:3px; color:var(--quiet); font-size:13px; }
+  .info .stats { margin-top:7px; }
   .tube .maker { display:flex; align-items:center; gap:10px; margin-top:12px; font-size:14px; font-weight:570; color:var(--ink); }
   .tube .maker:hover { opacity:.8; }
   .tube .details .by { pointer-events:auto; font-size:14px; color:white; }

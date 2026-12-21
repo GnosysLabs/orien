@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { uploadVideo } from '../src/features/orientube/upload.ts'
 import { middle } from '../src/features/orientube/poster.ts'
-import { duration, findVideo, sharedVideo, videoLink } from '../src/features/orientube/share.ts'
+import { duration, findVideo, sharedVideo, videoLink, views } from '../src/features/orientube/share.ts'
 
 const ticket = { id: 'guid', library: 123, signature: 'scoped-ticket', expires: 1800000000 }
 const small = new File(['test'], 'test.mp4', { type: 'video/mp4' })
@@ -136,4 +136,8 @@ test('an upload outlives its page, says why it stopped, and can be sent again', 
   assert.equal(uploads.busy(), false, 'a finished one is never sent twice');
   uploads.drop(ticket.id);
   assert.equal(uploads.of(ticket.id), undefined);
+});
+
+test('view counts are short, and absent when the Market has none', () => {
+  assert.deepEqual([undefined, 0, 1, 999, 1234, 2500000].map(views), ['', '0 views', '1 view', '999 views', '1.2K views', '2.5M views']);
 });

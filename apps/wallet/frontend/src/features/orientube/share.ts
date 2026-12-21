@@ -30,6 +30,11 @@ export function age(created: number) {
   return n + ' ' + unit + (n === 1 ? '' : 's') + ' ago';
 }
 
+/** "1.2K views". Nothing from a Market that doesn't count them. */
+export function views(n?: number) {
+  return n === undefined ? '' : new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n) + (n === 1 ? ' view' : ' views');
+}
+
 /** How many videos the Market's list holds: older ones are reached by creator or by id. */
 export const newest = 200;
 

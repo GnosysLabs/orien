@@ -54,6 +54,11 @@ struct Args {
     /// Private Bunny Stream library settings for OrienTube. Omit for read-only mode.
     #[arg(long, env = "ORIEN_MARKET_ORIENTUBE_CONFIG")]
     orientube_config: Option<PathBuf>,
+    /// Creator codes with no limit on how many videos, how large, or (almost)
+    /// how long one takes to upload. Kept out of the settings file, which an
+    /// older program would refuse to read with a field it doesn't know.
+    #[arg(long, env = "ORIEN_MARKET_ORIENTUBE_UNLIMITED", value_delimiter = ',')]
+    orientube_unlimited: Vec<String>,
     /// The Discord bot's alert inbox, such as http://127.0.0.1:7301/alert:
     /// problems (screening failing, for one) are posted in its private
     /// #network-alerts channel. Without it, they're only written to the log.
@@ -457,7 +462,7 @@ async fn main() -> Result<()> {
         payments,
         &address,
     )?
-    .with_orientube(args.orientube_config.as_deref())?
+    .with_orientube(args.orientube_config.as_deref(), args.orientube_unlimited.clone())?
     .with_traffic(orien_market::traffic::Traffic::open(traffic))
     .with_min_swap_version(args.min_swap_version)
     .with_alerts(args.alerts.clone())
