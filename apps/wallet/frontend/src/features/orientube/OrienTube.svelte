@@ -27,6 +27,7 @@
 
   let feed = $state.raw<Feed>();
   let active = $state<{ video: Video; src: string; description: string }>();
+  let playerState = $state<'loading' | 'ready' | 'blocked' | 'slow'>('loading');
   let pending = $state('');
   let mine = $state(false);
   let query = $state('');
@@ -93,6 +94,34 @@
     };
   });
 
+  function monitorPlayer(frame: HTMLIFrameElement) {
+    const slow = setTimeout(() => {
+      if (playerState === 'loading') playerState = 'slow';
+    }, 12000);
+    function ready(event: MessageEvent) {
+      if (event.origin !== 'https://player.mediadelivery.net' || event.source !== frame.contentWindow) return;
+      let data = event.data;
+      if (typeof data === 'string') {
+        try { data = JSON.parse(data); } catch { return; }
+      }
+      if (data?.event === 'ready' || data?.method === 'ready') playerState = 'ready';
+    }
+    function blocked(event: SecurityPolicyViolationEvent) {
+      if (event.effectiveDirective === 'frame-src' && event.blockedURI.startsWith('https://player.mediadelivery.net')) {
+        playerState = 'blocked';
+      }
+    }
+    window.addEventListener('message', ready);
+    document.addEventListener('securitypolicyviolation', blocked);
+    return {
+      destroy() {
+        clearTimeout(slow);
+        window.removeEventListener('message', ready);
+        document.removeEventListener('securitypolicyviolation', blocked);
+      },
+    };
+  }
+
   async function play(video: Video) {
     if (pending || video.state !== 'ready') return;
     pending = video.id;
@@ -101,6 +130,7 @@
       const { library, token, expires, description = '' } = await call<Playback>('watch', { id: video.id });
       if (pending !== video.id || uploading || !feed?.videos.some(v => v.id === video.id)) return;
       if (!Number.isSafeInteger(library) || !/^[a-f0-9]{64}$/.test(token) || !Number.isSafeInteger(expires)) throw Error('Invalid playback permission.');
+      playerState = 'loading';
       active = { video, description, src: `https://player.mediadelivery.net/embed/${library}/${video.id}?token=${token}&expires=${expires}&autoplay=true` };
       scroll.scrollTop = 0;
     } catch (e) { error = reason(e); }
@@ -247,10 +277,23 @@
         </div>
         {#if error}<p role="alert">{error}</p>{/if}
         {#if active}
+          {@const playing = active.video}
           <div class="watch">
-            {#key active.src}
-              <iframe title={active.video.title} src={active.src} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>
-            {/key}
+            <div class="player">
+              {#key active}
+                <iframe use:monitorPlayer title={playing.title} src={active.src} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>
+              {/key}
+              {#if playerState === 'loading'}
+                <span class="opening" role="status">Loading player…</span>
+              {:else if playerState === 'blocked'}
+                <span class="opening" role="alert">Wallet blocked the video player. Quit and reopen Orien Wallet Live to refresh its playback permissions.</span>
+              {/if}
+            </div>
+            {#if playerState === 'slow'}
+              <div class="tube-row"><p role="status">Still waiting for the player?</p>
+                <button class="pill" disabled={!!pending} onclick={() => play(playing)}>Retry playback</button>
+              </div>
+            {/if}
             <div class="tube-row info"><div><h2>{active.video.title}</h2><p>{active.video.creator}</p></div>
               <button class="pill" aria-label="Close player" onclick={() => active = undefined}><Close size={16}/></button>
             </div>
@@ -340,6 +383,8 @@
   .details strong { font-size:clamp(24px,4.6cqi,48px); font-weight:620; line-height:1.1; letter-spacing:-.036em; }
   .watch-btn { margin-top:12px; padding:0 18px; background:white; color:#13141f; }
   .watch { margin-bottom:26px; }
+  .player { position:relative; }
+  .opening { position:absolute; inset:0; display:grid; place-items:center; color:#eee; text-align:center; padding:16px; max-width:48ch; margin:auto; pointer-events:none; }
   .watch iframe, .studio video { display:block; width:100%; aspect-ratio:16 / 9; max-height:65vh; background:#050509; border:0; border-radius:14px; }
   .info { margin-top:16px; }
   .watch .description { margin:14px 0 0; color:var(--ink); white-space:pre-wrap; user-select:text; -webkit-user-select:text; }

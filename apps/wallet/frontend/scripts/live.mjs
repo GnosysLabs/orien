@@ -10,8 +10,20 @@ const csp = config.app.security.csp
 const server = await createServer({
   mode: 'desktop',
   plugins: [{
-    name: 'orientube-local-upload',
-    configureServer(server) { server.middlewares.use(tubeUpload(port)); },
+    name: 'orien-live',
+    configureServer(server) {
+      // Vite hashes the HTML alone. A 304 omits the CSP, so WebKit can keep
+      // an old frame-src or connect-src even after a Live rebuild.
+      server.middlewares.use((req, _res, next) => {
+        const path = req.url?.split('?', 1)[0];
+        if (path === '/' || path === '/index.html') {
+          delete req.headers['if-none-match'];
+          delete req.headers['if-modified-since'];
+        }
+        next();
+      });
+      server.middlewares.use(tubeUpload(port));
+    },
   }],
   logLevel: 'error',
   // The ordinary dev server scans the sample app. Keep its dependency cache separate.
