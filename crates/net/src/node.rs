@@ -95,6 +95,10 @@ pub struct NodeConfig {
     /// applies the rules of `orien_ledger::versions`, in place of the one
     /// the genesis file names. Refused on the live network.
     pub versions_from: Option<u64>,
+    /// For rehearsing an upgrade on a test network: the first epoch whose
+    /// checkpoint gives stake 25% of the coins it releases, in place of the
+    /// one the genesis file names. Refused on the live network.
+    pub stakers_25_from: Option<u64>,
     /// For rehearsing an upgrade on a test network: the release this
     /// validator says it runs, in place of this program's own version.
     /// Refused on the live network.
@@ -222,6 +226,7 @@ impl NodeConfig {
             limits: Limits::default(),
             resilience_from: None,
             versions_from: None,
+            stakers_25_from: None,
             release_version: None,
             notices: Vec::new(),
             exit_on_fault: false,
@@ -2561,12 +2566,18 @@ impl Node {
             }
             genesis_committee = genesis_committee.with_resilience_from(epoch);
         }
-        let rehearsing = config.versions_from.is_some() || config.release_version.is_some() || !config.notices.is_empty();
+        let rehearsing = config.versions_from.is_some()
+            || config.stakers_25_from.is_some()
+            || config.release_version.is_some()
+            || !config.notices.is_empty();
         if rehearsing && is_live(&network) {
             bail!("the live network applies its own rules; a rehearsal setting is refused there");
         }
         if let Some(epoch) = config.versions_from {
             genesis_committee = genesis_committee.with_versions_from(epoch);
+        }
+        if let Some(epoch) = config.stakers_25_from {
+            genesis_committee = genesis_committee.with_stakers_25_from(epoch);
         }
         // What this validator's statements say about its release, once the
         // network notes releases.

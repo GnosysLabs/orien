@@ -775,7 +775,7 @@ fn outcome_of(
         let earners = earners(committee, start, &state, &caught, statements);
         let released = state.release_up_to(release::released(since_start).min(work.cap));
         if earners.iter().any(|earner| earner.weight > 0) {
-            state.share_release(released);
+            state.share_release(released, committee.stakers_share());
         }
         state.pay_staked(&earners);
         state.pay_rewards(&shares);

@@ -132,12 +132,30 @@ themselves are tested in `crates/ledger/tests/versions.rs`.
 ## Upgrading
 
 This rule is itself a change to what validators agree on. The switch is an
-epoch number, `LIVE_VERSIONS_FROM`, like `LIVE_RESILIENCE_FROM`. Set it
-about three hours after the release goes out, so that the launch seats and
-the Market server (which reads state snapshots) run the release before it
-starts. Before that epoch, the new release behaves exactly as the old one:
-statements name no release, and checkpoints, state roots and snapshots are
-byte for byte the same.
+epoch number, `LIVE_VERSIONS_FROM`, like `LIVE_RESILIENCE_FROM`. Before
+that epoch, the new release behaves exactly as the old one: statements name
+no release, and checkpoints, state roots and snapshots are byte for byte the
+same.
+
+Release 1.12.0 also raises stakers' share of each hour's new coins from 7%
+to 25% (`LIVE_STAKERS_25_FROM`, see `docs/delegation.md`). Set both
+constants to the same epoch. That raise cannot come with a notice: notices
+move validators out of the vote by the release they last named, and
+validators from before 1.12.0 name none. It switches like 1.11.4 did, and
+the paragraph below holds for it too.
+
+**When.** The launch seats hold about 80% of the vote, so the switch is
+safe once all four run the release, and the Market server (which reads
+state snapshots) is deployed with it. Left to themselves the seats look
+for a release every 60 to 70 minutes and restart on it in their turn after
+the next checkpoint: up to about 2 hours 15 minutes after it is published.
+To switch sooner, restart the four seats on the release by hand right after
+publishing, one at a time, each once the one before is back in the vote,
+and pick the first epoch that begins at least 30 minutes after publishing.
+Check that all four answer with the new release before that epoch begins.
+If one is still behind, three seats hold less than two thirds: the network
+waits (it does not split) until the fourth restarts on the release, so
+restart it.
 
 **A validator that never upgrades to 1.12.0** stops agreeing at the
 checkpoint that closes that epoch, as at the 1.11.4 switch. It cannot read

@@ -244,6 +244,7 @@ impl TestNet {
             delegation_from: options.delegation_from,
             resilience_from: options.resilience_from,
             versions_from: options.versions_from,
+            stakers_25_from: None,
             release_key: options.release_key,
         };
         let network = genesis.id();

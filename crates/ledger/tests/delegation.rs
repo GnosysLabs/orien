@@ -534,6 +534,32 @@ fn stake_earns_a_share_of_the_released_coins_and_those_behind_it_earn_with_it() 
     assert_eq!(weights(&committee)[2..], [(1, 10_000 + 80_000), (2, 40_000)]);
 }
 
+/// From the network's `stakers_25_from` epoch, stake takes 25% of the coins
+/// a checkpoint releases and work the other 75%. Checkpoints closing the
+/// epochs before it still give stake 7%.
+#[test]
+fn stake_earns_a_quarter_of_the_released_coins_from_the_raise_on() {
+    let earned_at = |raise_from: u64| {
+        let mut genesis = paying(&[(1, 100_000)]);
+        genesis.stakers_25_from = Some(raise_from);
+        let network = genesis.id();
+        let (committee, state) = start(&genesis);
+        // Ana runs the only staked validator, with nobody behind it.
+        let orders = [stake(&network, 1, 0, 10_000), commission(1, 1, 0)];
+        let (committee, state) = epoch(&committee, &state, 0, &orders);
+        let before = [balance(&state, 1), balance(&state, 5)];
+        // Account 5 mines the epoch's only work share.
+        let reported = statement(&committee, Vec::new(), &[5]);
+        let (_, end) = close_with(&committee, &state, 3_600, reported, &[]);
+        assert_eq!((pot(&end, FEES), pot(&end, REWARDS)), (0, 0));
+        [balance(&end, 1) - before[0], balance(&end, 5) - before[1]]
+    };
+    // The checkpoint closing epoch 1 releases 1,000,000.
+    assert_eq!(earned_at(1), [250_000, 750_000], "from the raise: a quarter to stake");
+    assert_eq!(earned_at(2), [70_000, 930_000], "before the raise: 7% to stake");
+    assert_eq!(earned_at(u64::MAX), [70_000, 930_000], "a network that never raises it");
+}
+
 /// An hour's pay is for an hour's work: a validator whose statement is not
 /// among those the checkpoint was built from earns nothing for the epoch,
 /// and neither do the coins behind it. Its share goes to those that were

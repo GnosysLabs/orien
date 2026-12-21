@@ -110,6 +110,12 @@ pub struct Genesis {
     /// network, made before this, has its own in `work`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub versions_from: Option<u64>,
+    /// The first epoch whose checkpoint gives stake 25% of the coins it
+    /// releases rather than 7% (see `delegation::RAISED_STAKERS_SHARE`).
+    /// None for a network that never does; the live network, made before
+    /// this, has its own in `work`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stakers_25_from: Option<u64>,
     /// The key that signs notices of upgrades on this network. None for a
     /// network that takes none; the live network's is the Orien release
     /// key, in `work`.
@@ -275,6 +281,7 @@ impl Genesis {
             delegation_from: None,
             resilience_from: None,
             versions_from: None,
+            stakers_25_from: None,
             release_key: None,
         }
     }
@@ -344,6 +351,10 @@ impl Genesis {
             bytes.extend_from_slice(b"versions");
             bytes.extend_from_slice(&epoch.to_le_bytes());
         }
+        if let Some(epoch) = self.stakers_25_from {
+            bytes.extend_from_slice(b"stakers 25");
+            bytes.extend_from_slice(&epoch.to_le_bytes());
+        }
         if let Some(key) = &self.release_key {
             bytes.extend_from_slice(b"release key");
             bytes.extend_from_slice(key.root.as_bytes());
@@ -383,6 +394,17 @@ impl Genesis {
             crate::work::LIVE_VERSIONS_FROM
         } else {
             self.versions_from.unwrap_or(u64::MAX)
+        }
+    }
+
+    /// The first epoch whose checkpoint gives stake 25% of the coins it
+    /// releases: on the live network the one set in `work`, on any other the
+    /// one its genesis file names, and never without one.
+    pub fn stakers_25_from(&self) -> u64 {
+        if self.id().to_string() == crate::work::LIVE_NETWORK {
+            crate::work::LIVE_STAKERS_25_FROM
+        } else {
+            self.stakers_25_from.unwrap_or(u64::MAX)
         }
     }
 
@@ -539,6 +561,9 @@ pub struct Committee {
     /// whose checkpoint applies the rules of `versions` (never, as
     /// u64::MAX).
     versions_from: u64,
+    /// The first epoch whose checkpoint gives stake 25% of the coins it
+    /// releases rather than 7% (never, as u64::MAX).
+    stakers_25_from: u64,
     /// The key that signs notices of upgrades, if the network takes any.
     release_key: Option<ReleaseKey>,
 }
@@ -602,6 +627,7 @@ impl Committee {
         let delegation_from = genesis.delegation_from();
         let resilience_from = genesis.resilience_from();
         let versions_from = genesis.versions_from();
+        let stakers_25_from = genesis.stakers_25_from();
         let release_key = genesis.release_key();
         Committee {
             network,
@@ -615,6 +641,7 @@ impl Committee {
             delegation_from,
             resilience_from,
             versions_from,
+            stakers_25_from,
             release_key,
         }
     }
@@ -676,6 +703,29 @@ impl Committee {
     /// not name one, as a validator built before it would not.
     pub fn with_versions_from(&self, epoch: u64) -> Committee {
         Committee { versions_from: epoch, ..self.clone() }
+    }
+
+    /// The first epoch whose checkpoint gives stake 25% of the coins it
+    /// releases on this network (never, as u64::MAX).
+    pub fn stakers_25_from(&self) -> u64 {
+        self.stakers_25_from
+    }
+
+    /// The share of the coins released at the checkpoint closing this
+    /// validator set's epoch that goes to stake, in hundredths, once
+    /// delegation is open and there is a staked validator to pay.
+    pub fn stakers_share(&self) -> u64 {
+        match self.epoch >= self.stakers_25_from {
+            true => crate::delegation::RAISED_STAKERS_SHARE,
+            false => crate::delegation::STAKERS_SHARE,
+        }
+    }
+
+    /// The same validators on a network that gives stake 25% of the coins
+    /// released from `epoch`: for trying an upgrade on a network that does
+    /// not name one, as a validator built before it would not.
+    pub fn with_stakers_25_from(&self, epoch: u64) -> Committee {
+        Committee { stakers_25_from: epoch, ..self.clone() }
     }
 
     /// The key that signs this network's notices of upgrades, if any.
@@ -753,6 +803,7 @@ impl Committee {
             delegation_from: self.delegation_from,
             resilience_from: self.resilience_from,
             versions_from: self.versions_from,
+            stakers_25_from: self.stakers_25_from,
             release_key: self.release_key,
         }
     }
