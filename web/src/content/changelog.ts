@@ -31,11 +31,11 @@ export const CHANGELOG: Entry[] = [
     version: '1.12.0',
     title: 'Stakers earn 25% of new ORN, and validators that don’t update no longer hold the network up',
     changes: [
-      'From epoch 880, which begins at about 13:35 UTC on 21 December, 25% of each hour’s new ORN goes to stakers with the hour’s fees, up from 7%. Launch seats still take no share. The other 75% goes to miners.',
+      'From epoch 881, which begins at about 14:35 UTC on 21 December, 25% of each hour’s new ORN goes to stakers with the hour’s fees, up from 7%. Launch seats still take no share. The other 75% goes to miners.',
       'Each validator now says which release it runs. A release that changes the network’s rules announces the epoch it changes them at ahead of time, in a notice signed with the Orien release key. At the checkpoint before, validators still on an older release leave the vote, so the new rules start without waiting for them. Before, they kept their weight for 6 hours, and if they held more than a third of the vote the network stopped.',
       'A validator that leaves this way keeps its place, and its weight comes back from the epoch after it updates. If validators holding more than two thirds of the vote are still behind, nobody leaves and the network carries on under the old rules.',
       'A validator running an older release than an announced upgrade needs now warns loudly in its log, every ten minutes and every minute in the last hour: which release it needs, from which epoch and how soon, and that it will drop out of the vote and earn nothing, as will anyone staking behind it, until it updates with `orien update`. Operators who turned automatic updates off see it there.',
-      'This switches on at epoch 880, about 13:35 UTC on 21 December. Validators: be on orien 1.12.0 before it begins. Validators that update themselves need do nothing. One still on an older release then stops agreeing with the rest, and earns nothing, until it updates.',
+      'This switches on at epoch 881, about 14:35 UTC on 21 December. Validators: be on orien 1.12.0 before it begins. Validators that update themselves need do nothing. One still on an older release then stops agreeing with the rest, and earns nothing, until it updates.',
     ],
   },
   {

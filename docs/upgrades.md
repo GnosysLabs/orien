@@ -1,7 +1,7 @@
 # When validators don't upgrade
 
 Status: comes with orien 1.12.0 and applies on the live network from
-epoch 880 (about 2026-12-21 13:35 UTC), as named by `LIVE_VERSIONS_FROM` in
+epoch 881 (about 2026-12-21 14:35 UTC), as named by `LIVE_VERSIONS_FROM` in
 `crates/ledger/src/work.rs` (see "Upgrading"). Test
 networks name it in their genesis file. The code is
 `crates/ledger/src/versions.rs`.
