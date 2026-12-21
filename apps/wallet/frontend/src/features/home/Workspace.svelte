@@ -26,6 +26,7 @@
   import Orienverse from '../orienverse/Orienverse.svelte';
   import { clearBanners, warmBanners } from '../collectables/catalog.svelte.ts';
   import OrienTube from '../orientube/OrienTube.svelte';
+  import { uploads } from '../orientube/uploads.svelte.ts';
   import Collectables from '../collectables/Collectables.svelte';
   import Community from '../community/Community.svelte';
   import Notices from '../community/Notices.svelte';
@@ -203,7 +204,7 @@
   // Drafts survive navigation but not a restart, including attachments
   // and replies in conversations that are no longer on screen.
   export function updateBlocked() {
-    return sending || shown === 'Send' || swapping || !!exchangeSession?.paying || mailbox.funding
+    return sending || shown === 'Send' || swapping || !!exchangeSession?.paying || mailbox.funding || uploads.busy()
       || Object.values(mailbox.drafts).some(d => d.sending || d.body.trim() || d.photos?.length || d.gif || d.edit || d.reply)
       || Object.values(feedMemory.drafts).some(d => d.sending || d.body.trim() || d.photos.length || d.gif || d.poll || d.quote);
   }

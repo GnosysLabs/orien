@@ -294,6 +294,18 @@ impl Store {
             self.db
                 .execute("ALTER TABLE tube_video ADD COLUMN published INTEGER", [])?;
         }
+        // Whether Bunny has the whole file. Until then nothing is processing.
+        let has_arrived: bool = self.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('tube_video') WHERE name='arrived')",
+            [],
+            |row| row.get(0),
+        )?;
+        if !has_arrived {
+            self.db.execute(
+                "ALTER TABLE tube_video ADD COLUMN arrived INTEGER NOT NULL DEFAULT 0",
+                [],
+            )?;
+        }
         Ok(())
     }
 
@@ -344,7 +356,7 @@ impl Store {
 
     fn videos(&self, library: &Library, viewer: i64, pick: &Pick) -> Result<Listed> {
         let mut query = self.db.prepare(&format!(
-            "SELECT v.guid,v.title,v.created,v.state,v.seconds,v.poster,a.name,a.id,v.description
+            "SELECT v.guid,v.title,v.created,v.state,v.seconds,v.poster,a.name,a.id,v.description,v.state='processing' AND NOT v.arrived
             {LISTED}
             AND (?6 IS NULL OR v.guid=?6)
             AND (?7 IS NULL OR v.id<(SELECT id FROM tube_video WHERE guid=?7))
@@ -371,7 +383,7 @@ impl Store {
             let description = if mine { Some(row.get::<_, String>(8)?) } else { None };
             Ok(json!({"id":id, "title":row.get::<_,String>(1)?, "description":description, "created":row.get::<_,i64>(2)?,
                 "state":row.get::<_,String>(3)?, "seconds":row.get::<_,Option<u64>>(4)?, "poster":poster,
-                "creator":row.get::<_,String>(6)?, "mine":mine}))
+                "creator":row.get::<_,String>(6)?, "mine":mine, "waiting":row.get::<_,bool>(9)?}))
         })?;
         let mut videos = rows.collect::<rusqlite::Result<Vec<_>>>()?;
         let more = videos.len() > PAGE;
@@ -391,7 +403,27 @@ impl Store {
         let state = match video.status {
             4 => "ready",
             5 | 6 => "failed",
-            _ => return Ok(()),
+            // Bunny has no complete file, and the permission to send one is over.
+            // Ten minutes more for a last piece still on its way.
+            0 => {
+                self.db.execute(
+                    "UPDATE tube_video SET state='failed'
+                    WHERE guid=?1 AND library=?2 AND state='processing' AND created<?3",
+                    params![
+                        video.guid,
+                        video.video_library_id,
+                        now().saturating_sub(UPLOAD_SECONDS + 600)
+                    ],
+                )?;
+                return Ok(());
+            }
+            _ => {
+                self.db.execute(
+                    "UPDATE tube_video SET arrived=1 WHERE guid=?1 AND library=?2 AND state='processing'",
+                    params![video.guid, video.video_library_id],
+                )?;
+                return Ok(());
+            }
         };
         let poster =
             poster_file(video.thumbnail_file_name).unwrap_or_else(|| "thumbnail.jpg".into());
@@ -885,6 +917,55 @@ mod tests {
     }
 
     #[test]
+    fn a_video_that_never_arrived_says_so_and_fails_when_its_permission_ends() {
+        let store = Store::in_memory().unwrap();
+        let lib = library();
+        let owner = store.create_account("Creator", "one").unwrap().id;
+        let add = |guid: &str, created: u64| {
+            store.db.execute(
+                "INSERT INTO tube_video(owner,library,guid,title,created,state) VALUES(?1,12,?2,'Clip',?3,'processing')",
+                params![owner, guid, created],
+            ).unwrap();
+        };
+        let update = |guid: &str, status| {
+            store
+                .update_video(VideoStatus {
+                    guid: guid.into(),
+                    video_library_id: 12,
+                    status,
+                    length: None,
+                    thumbnail_file_name: None,
+                })
+                .unwrap()
+        };
+        let seen = |guid: &str| {
+            let pick = Pick {
+                id: Some(guid),
+                ..Pick::default()
+            };
+            let video = store.videos(&lib, owner, &pick).unwrap().videos.remove(0);
+            (
+                video["state"].as_str().unwrap().to_owned(),
+                video["waiting"] == true,
+            )
+        };
+        let other = ID.replace(char::is_numeric, "0");
+        add(ID, now() - UPLOAD_SECONDS);
+        add(&other, now() - UPLOAD_SECONDS - 700);
+        update(ID, 0);
+        assert_eq!(seen(ID), ("processing".into(), true));
+        // Encoding may take longer than the permission lasts.
+        update(&other, 3);
+        assert_eq!(seen(&other), ("processing".into(), false));
+        store
+            .db
+            .execute("UPDATE tube_video SET arrived=0", [])
+            .unwrap();
+        update(&other, 0);
+        assert_eq!(seen(&other), ("failed".into(), false));
+    }
+
+    #[test]
     fn pending_is_private_and_only_a_finished_video_can_appear() {
         let store = Store::in_memory().unwrap();
         let lib = library();
@@ -1164,7 +1245,10 @@ mod tests {
         // Removed, blocked or unfollowed, it's gone from both.
         store
             .db
-            .execute("INSERT INTO blocks(blocker,blocked) VALUES(?1,?2)", [maker, fan])
+            .execute(
+                "INSERT INTO blocks(blocker,blocked) VALUES(?1,?2)",
+                [maker, fan],
+            )
             .unwrap();
         assert!(listed().is_empty() && rung().is_empty());
         store.db.execute("DELETE FROM blocks", []).unwrap();

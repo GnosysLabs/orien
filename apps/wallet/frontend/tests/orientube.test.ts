@@ -114,3 +114,26 @@ test('a shared video older than the list is asked for by itself, once a minute a
   // A Market that doesn't know the question answers with its list.
   assert.equal(await findVideo(82, guid, async (_, __, body: any) => ({ viewer: body.viewer, videos: full })), undefined)
 })
+
+test('an upload outlives its page, says why it stopped, and can be sent again', async t => {
+  (globalThis as any).$state = Object.assign((v: unknown) => v, { raw: (v: unknown) => v });
+  const { uploads } = await import('../src/features/orientube/uploads.svelte.ts');
+  let online = false;
+  t.mock.method(globalThis, 'fetch', async (_: string, init: any) => {
+    if (!online) throw new TypeError('Load failed');
+    return init.method === 'POST' ? started() : acknowledged(small.size);
+  });
+  const upload = uploads.start(small, 'Title', ticket);
+  assert.equal(uploads.busy(), true);
+  await upload.running;
+  assert.match(upload.error, /Could not connect to Bunny/);
+  assert.equal(uploads.busy(), false);
+  online = true;
+  upload.send();
+  await upload.running;
+  assert.deepEqual([upload.error, upload.done, upload.progress], ['', true, 100]);
+  upload.send();
+  assert.equal(uploads.busy(), false, 'a finished one is never sent twice');
+  uploads.drop(ticket.id);
+  assert.equal(uploads.of(ticket.id), undefined);
+});

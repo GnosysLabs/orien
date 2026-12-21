@@ -13,8 +13,11 @@ is limited to invited creators. The wallet sends the video from the creator’s 
 Stream, which stores, encodes and delivers it. Market handles metadata, signing
 and cleanup. The validator host does not have to process or relay video.
 If WebKit cannot connect, Mac Live retries through its own loopback server.
-Restart Live after updating its server scripts. Repeating Publish for an
-unchanged draft in the same upload form reuses its unexpired permission.
+Restart Live after updating its server scripts. An upload runs in the app, not
+in the OrienTube page, so members can leave the page while it goes. Quitting the
+app stops it. My videos shows its progress, and Try again after a lost connection.
+A video whose file never fully reached Bunny says so there, and counts as failed
+once its two-hour upload permission is over.
 Latest shows playable videos only. Unfinished attempts appear in My videos.
 
 ## Watch and comment

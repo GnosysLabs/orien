@@ -25,7 +25,8 @@
   import Comments from './Comments.svelte';
   import { autoGrow } from '../../components/autoGrow.ts';
   import { direct } from '../orienverse/market.ts';
-  import { uploadVideo, type Ticket } from './upload.ts';
+  import type { Ticket } from './upload.ts';
+  import { uploads } from './uploads.svelte.ts';
   import { posterFrom } from './poster.ts';
 
   type Video = {
@@ -33,6 +34,8 @@
     mine: boolean; state: 'ready' | 'processing' | 'failed'; seconds: number | null;
     /** Only on the viewer's own videos. */
     description?: string | null;
+    /** Still processing, but Bunny doesn't have the whole file yet. */
+    waiting?: boolean;
   };
   type Edited = { id: string; title: string; description: string; poster: string | null };
   type Feed = { viewer: number; creatorCode: string; configured: boolean; canUpload: boolean; videos: Video[];
@@ -85,14 +88,13 @@
   let editing = $state<{ video: Video; title: string; description: string; poster: string }>();
   let saving = $state(false);
   let editError = $state('');
-  let reservation: { ticket: Ticket; title: string; description: string } | undefined;
-  let progress = $state<number>();
+  // Publish was pressed and Market is being asked for the permission to upload.
+  let publishing = $state(false);
   let uploadError = $state('');
   let scroll: HTMLDivElement;
   let returnTop = 0;
   let returnTarget = '';
   let backButton = $state<HTMLButtonElement>();
-  let controller: AbortController | undefined;
   let live = true;
   let stamp = 0;
   let loading = $state(false);
@@ -200,7 +202,6 @@
     document.addEventListener('visibilitychange', visible);
     return () => {
       live = false;
-      controller?.abort();
       clearInterval(timer);
       document.removeEventListener('visibilitychange', visible);
       if (source) URL.revokeObjectURL(source);
@@ -257,7 +258,7 @@
   }
 
   function openCreator(name: string, video: Video) {
-    if (saving || progress !== undefined) return;
+    if (saving) return;
     pending = '';
     error = '';
     removing = '';
@@ -287,8 +288,10 @@
   }
 
   async function remove(id: string) {
+    uploads.of(id)?.stop();
     try {
       await call('remove', { id });
+      uploads.drop(id);
       if (active?.video.id === id) active = undefined;
       removing = '';
       await refresh();
@@ -378,7 +381,6 @@
       return;
     }
     uploadError = '';
-    reservation = undefined;
     file = next;
     if (!titleEdited || !draft.title.trim()) {
       titleEdited = false;
@@ -391,7 +393,6 @@
     if (source) URL.revokeObjectURL(source);
     source = '';
     file = undefined;
-    reservation = undefined;
     draft = { title: '', description: '' };
     titleEdited = false;
     uploadError = '';
@@ -399,37 +400,38 @@
   }
 
   async function publish() {
-    if (!file || !feed?.canUpload || !draft.title.trim() || controller) return;
-    const ctrl = new AbortController();
-    controller = ctrl;
-    progress = 0;
+    if (!viewer || !file || !feed?.canUpload || !draft.title.trim() || publishing) return;
+    const words = { title: draft.title.trim(), description: draft.description.trim() };
+    publishing = true;
     uploadError = '';
     try {
-      const words = { title: draft.title.trim(), description: draft.description.trim() };
-      if (!reservation || reservation.title !== words.title || reservation.description !== words.description ||
-          reservation.ticket.expires <= Date.now() / 1000) {
-        const ticket = await call<Ticket>('upload', words);
-        reservation = { ticket, ...words };
-      }
-      if (ctrl.signal.aborted) return;
-      await uploadVideo(file, words.title, reservation.ticket, ctrl.signal, n => progress = n);
+      // Not `call`: once Market has made the video, send it even if this page is gone.
+      const ticket: Ticket = await direct('POST', '/orientube/upload', { viewer, ...words });
+      uploads.start(file, words.title, ticket);
+      if (!live) return;
       closeUpload();
       query = '';
       tab = 'mine';
-    } catch (e) {
-      uploadError = ctrl.signal.aborted ? 'Upload stopped. Check My videos before retrying.' : reason(e);
-    } finally {
-      controller = undefined;
-      progress = undefined;
-      if (live) void refresh();
-    }
+      scroll.scrollTop = 0;
+      void refresh();
+    } catch (e) { uploadError = reason(e); }
+    finally { publishing = false; }
+  }
+
+  function stage(video: Video) {
+    if (video.state === 'ready') return age(video.created);
+    if (video.state === 'failed') return 'Upload failed';
+    const upload = uploads.of(video.id);
+    if (upload?.error) return upload.error;
+    if (upload && !upload.done) return `Uploading · ${upload.progress}%`;
+    return video.waiting && !upload ? 'Upload not finished' : 'Processing…';
   }
 
   export function back() {
     if (shareOpen) { shareOpen = false; return true; }
     if (people?.dialog) { people.dialog = undefined; return true; }
     if (uploading) {
-      if (controller) controller.abort(); else closeUpload();
+      if (!publishing) closeUpload();
     } else if (editing) stopEditing();
     else if (active) {
       const shared = active.video.id === start && leave;
@@ -498,7 +500,7 @@
   <header data-tauri-drag-region>
     {@render menu()}
     {#if active || uploading || editing || creator}
-      <button class="return" bind:this={backButton} disabled={progress !== undefined || saving} onclick={back}>
+      <button class="return" bind:this={backButton} disabled={publishing || saving} onclick={back}>
         <ArrowLeft size={17}/>{active && editing ? 'Back to video' : active && active.video.id === start && leave ? 'Back' : creator && (active || editing) ? 'Back to ' + creator.name : creator?.from ? 'Back to video' : mine ? 'Back to My videos' : tab === 'following' ? 'Back to Following' : query ? 'Back to results' : 'Back to videos'}
       </button>
     {:else}
@@ -522,17 +524,14 @@
           {/if}
           <label class="picker" class:replace={!!source}>
             <Clapperboard size={source ? 16 : 32}/>{source ? 'Choose another video' : 'Choose a video'}
-            <input type="file" accept="video/*" aria-label="Video file" disabled={progress !== undefined} onchange={e => {choose(e.currentTarget.files?.[0]); e.currentTarget.value = '';}}/>
+            <input type="file" accept="video/*" aria-label="Video file" disabled={publishing} onchange={e => {choose(e.currentTarget.files?.[0]); e.currentTarget.value = '';}}/>
             {#if !source}<small>Local preview · Up to 1 GB</small>{/if}
           </label>
-          {@render words(draft, progress !== undefined, () => titleEdited = true)}
+          {@render words(draft, publishing, () => titleEdited = true)}
           {#if uploadError}<p role="alert">{uploadError}</p>{/if}
-          {#if progress !== undefined}
-            <p role="status">Uploading · {progress}%</p><progress value={progress} max="100"></progress>
-            <button class="pill" onclick={() => controller?.abort()}>Stop upload</button>
-          {:else if feed?.canUpload}
-            <p>Members will see this video under your Orien name when processing finishes.</p>
-            <button class="pill publish" disabled={!file || !draft.title.trim()} onclick={publish}>Publish to OrienTube</button>
+          {#if feed?.canUpload}
+            <p>Members will see this video under your Orien name when processing finishes. Keep Orien Wallet open until it’s uploaded.</p>
+            <button class="pill publish" disabled={publishing || !file || !draft.title.trim()} onclick={publish}>{publishing ? 'Starting…' : 'Publish to OrienTube'}</button>
           {:else if feed}
             <p>{feed.configured ? 'Publishing is invite-only during the beta.' : 'Publishing isn’t connected yet.'} Your creator code</p>
             <code>{feed.creatorCode}</code>
@@ -626,6 +625,8 @@
         {:else}
           <div class="shelf">
             {#each videos as video (video.id)}
+              {@const upload = video.state === 'processing' ? uploads.of(video.id) : undefined}
+              {@const sending = !!upload && !upload.done && !upload.error}
               <article>
                 <button class="item" data-video={video.id} disabled={!!pending || video.state !== 'ready'} onclick={() => play(video)}>
                   <span class="thumb">
@@ -635,20 +636,22 @@
                   </span>
                   <strong>{video.title}</strong>
                   {#if creator || video.state !== 'ready'}
-                    <span>{video.state === 'ready' ? age(video.created) : video.state === 'failed' ? 'Upload failed' : 'Processing…'}</span>
+                    <span>{stage(video)}</span>
                   {/if}
                 </button>
+                {#if sending}<progress value={upload?.progress} max="100" aria-label={'Uploading ' + video.title}></progress>
+                {:else if upload?.error}<button class="pill" onclick={() => upload.send()}>Try again</button>{/if}
                 {#if !creator && video.state === 'ready'}
                   <button class="by" data-creator={video.id} onclick={() => openCreator(video.creator, video)}>{video.creator}</button>
                 {/if}
                 {#if video.mine}
                   {#if removing === video.id}
                     <div class="tube-row confirm"><button class="pill" onclick={() => removing = ''}>Cancel</button>
-                      <button class="pill danger" onclick={() => remove(video.id)}>Delete forever</button></div>
+                      <button class="pill danger" onclick={() => remove(video.id)}>{sending ? 'Stop upload' : 'Delete forever'}</button></div>
                   {:else}
                     <div class="tools">
                       {#if video.state !== 'failed'}<button aria-label={'Edit ' + video.title} title="Edit" onclick={() => edit(video)}><Pencil size={15}/></button>{/if}
-                      <button aria-label={'Delete ' + video.title} title="Delete" onclick={() => removing = video.id}><Trash size={15}/></button>
+                      <button aria-label={(sending ? 'Stop uploading ' : 'Delete ') + video.title} title={sending ? 'Stop upload' : 'Delete'} onclick={() => removing = video.id}><Trash size={15}/></button>
                     </div>
                   {/if}
                 {/if}
@@ -764,7 +767,8 @@
   .cover .pill input { position:absolute; inset:0; height:100%; opacity:0; cursor:pointer; }
   .cover .pill:focus-within { outline:2px solid var(--ink); outline-offset:2px; }
   .actions { justify-content:end; }
-  .studio video { max-height:clamp(148px,28vh,260px); }
+  /* Its own shape, never bars: as wide as the form, or as tall as leaves room for it. */
+  .studio video { justify-self:center; width:auto; max-width:100%; max-height:clamp(200px,50vh,480px); aspect-ratio:auto; }
   .studio small { color:var(--quiet); font-size:12px; font-weight:450; font-variant-numeric:tabular-nums; }
   .studio .field { box-sizing:border-box; width:100%; min-height:44px; padding:11px 14px; border:1px solid var(--stroke); border-radius:10px; background:var(--panel); color:var(--ink); font:inherit; font-weight:400; line-height:1.5; }
   .studio textarea.field { resize:none; overflow-y:hidden; }
@@ -773,7 +777,11 @@
   .picker.replace { display:flex; justify-content:center; border:none; padding:12px; }
   .picker input { cursor:pointer; position:absolute; inset:0; height:100%; opacity:0; }
   .studio code { user-select:text; -webkit-user-select:text; }
-  progress { width:100%; }
+  progress { appearance:none; -webkit-appearance:none; display:block; width:100%; height:4px; margin-top:10px; border:none; border-radius:99px; overflow:hidden; background:var(--stroke); }
+  progress::-webkit-progress-bar { background:var(--stroke); }
+  progress::-webkit-progress-value { background:var(--ink); border-radius:99px; }
+  progress::-moz-progress-bar { background:var(--ink); border-radius:99px; }
+  article > .pill { margin-top:10px; }
   @container tube (max-width:640px) {
     .toolbar { gap:10px 6px; }
     .toolbar .tube-row { gap:0; }
