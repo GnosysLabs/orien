@@ -24,6 +24,7 @@
   "Get notifications while Orien Wallet is running. Names, amounts and message text stay hidden.": "Orien Wallet이 실행 중일 때 알림을 받습니다. 이름, 금액, 메시지 내용은 숨겨집니다.",
   "Incoming ORN payments to the selected wallet": "선택한 지갑으로 받은 ORN",
   "New mining rewards for the selected wallet": "선택한 지갑의 새 채굴 보상",
+  "New staking rewards for the selected wallet": "선택한 지갑의 새 스테이킹 보상",
   "Unread direct and group messages on Orien Network": "Orien Network에서 읽지 않은 개인 및 그룹 메시지",
   "New replies, reactions and other Network activity": "새 답글, 반응 및 기타 네트워크 활동",
   "Close to the tray or menu bar. While mining, the wallet always stays open. Choose Quit to exit.": "창을 닫으면 트레이나 메뉴 막대로 이동합니다. 채굴 중에는 지갑이 계속 실행됩니다. 끝내려면 종료를 선택하세요.",

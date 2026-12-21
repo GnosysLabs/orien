@@ -98,8 +98,11 @@ pub fn sync() {
     if *TOLD.lock().unwrap_or_else(|e| e.into_inner()) == now {
         return;
     }
+    // Asked for by name: the server sends staking rewards only to apps that
+    // have a switch for them. A server from before them ignores it.
+    let staking = !mute.iter().any(|kind| kind == "staking");
     let url = format!("{}/api/market/push/register", crate::board::base());
-    let body = serde_json::json!({ "token": token, "sandbox": sandbox(), "addresses": addresses, "mute": mute });
+    let body = serde_json::json!({ "token": token, "sandbox": sandbox(), "addresses": addresses, "mute": mute, "staking": staking });
     let agent = ureq::AgentBuilder::new()
         .redirects(0)
         .timeout(std::time::Duration::from_secs(15))

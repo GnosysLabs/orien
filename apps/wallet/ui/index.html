@@ -6163,6 +6163,7 @@
       <div class="set-group">
         <label class="set-row"><span class="set-txt"><b>ORN received</b><small>When someone sends you ORN</small></span><input type="checkbox" class="switch" id="st-n-received"></label>
         <label class="set-row"><span class="set-txt"><b>Mining rewards</b><small>Your share of each hour's new ORN</small></span><input type="checkbox" class="switch" id="st-n-mining"></label>
+        <label class="set-row"><span class="set-txt"><b>Staking rewards</b><small>What your staked ORN earn each hour</small></span><input type="checkbox" class="switch" id="st-n-staking"></label>
         <label class="set-row"><span class="set-txt"><b>Messages</b><small>New messages and payment requests</small></span><input type="checkbox" class="switch" id="st-n-market"></label>
         <label class="set-row" id="st-n-community-row"><span class="set-txt"><b>Community</b><small>Replies, reactions and the network’s posts about you</small></span><input type="checkbox" class="switch" id="st-n-community"></label>
         <label class="set-row" id="st-n-swaps-row" hidden><span class="set-txt"><b>Exchange updates</b><small>When an order is taken and as it finishes</small></span><input type="checkbox" class="switch" id="st-n-swaps"></label>
@@ -13297,7 +13298,7 @@
     $("st-lock-row").hidden = !touch;
     $("st-lock").checked = localStorage.getItem("app-lock") === "on";
     $("st-lock-row").querySelector("b").textContent = `Lock with ${bio}`;
-    for (const kind of ["received", "mining", "market", "community", "swaps"]) $(`st-n-${kind}`).checked = !mutedKinds.includes(kind);
+    for (const kind of ["received", "mining", "staking", "market", "community", "swaps"]) $(`st-n-${kind}`).checked = !mutedKinds.includes(kind);
     // Every kind on iPhones too: the network sends them as push notifications,
     // and these switches tell it which to leave out.
     $("st-cat-computer").hidden = phone;
@@ -13357,7 +13358,7 @@
     try { localStorage.setItem("app-lock", on ? "on" : "off"); } catch {}
     feel("selection");
   };
-  for (const kind of ["received", "mining", "market", "community", "swaps"]) {
+  for (const kind of ["received", "mining", "staking", "market", "community", "swaps"]) {
     $(`st-n-${kind}`).onchange = async () => {
       const on = $(`st-n-${kind}`).checked;
       try { await invoke("set_notification", { kind, on }); mutedKinds = on ? mutedKinds.filter((k) => k !== kind) : [...mutedKinds, kind]; feel("selection"); }
@@ -14744,14 +14745,14 @@
     if (!$("activity").hidden) renderAll();
   }
   // On computers, money that arrives while the app is open is announced
-  // the way other apps announce things: "You received 25 ORN". Only what
-  // someone sent, not mining or fees, which arrive every hour. iPhones are
+  // the way other apps announce things: "You received 25 ORN". Mining
+  // and staking rewards have their own switches in Settings. iPhones are
   // told by the network instead, even with the app closed.
   const heard = new Map();  // wallet address -> payments already seen
   const paymentKey = (e) => `${e.time}/${e.amount}/${e.counterparty || ""}`;
   async function noticeIncoming() {
     if (phone || !view) return;
-    const incoming = entries.filter((e) => e.direction === "received" && (e.kind === "payment" || e.kind === "claim" || e.kind === "mining"));
+    const incoming = entries.filter((e) => e.direction === "received" && (e.kind === "payment" || e.kind === "claim" || e.kind === "mining" || e.kind === "fees"));
     const seen = heard.get(view.address);
     heard.set(view.address, new Set(incoming.map(paymentKey)));
     // The first look at a wallet only learns what it already has.
@@ -14761,6 +14762,7 @@
     if (!fresh.length) return;
     for (const e of fresh) {
       if (e.kind === "mining") { await tell(tr(`You mined ${e.amount} ORN`), "mining"); continue; }
+      if (e.kind === "fees") { await tell(tr(`You earned ${e.amount} ORN from staking`), "staking"); continue; }
       const who = e.counterparty && nameOf(e.counterparty);
       await tell(tr(`You received ${e.amount} ORN` + (who ? ` from ${who}` : "")), "received");
     }

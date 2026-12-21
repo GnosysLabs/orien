@@ -6,7 +6,7 @@ import type { Links, WalletManager } from '../services/management.ts';
 export function sampleSettings(): SettingsService {
   let device: Device = {
     lock: true, sync: true, login: true, background: true, awake: false, updates: true,
-    received: true, mining: true, messages: true, community: false, developer: false,
+    received: true, mining: true, staking: true, messages: true, community: false, developer: false,
     systemAlerts: true, lockAvailable: true, version: '2.0.3', live: true, update: { current: true },
   };
   let me: Me = {

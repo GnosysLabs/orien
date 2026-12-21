@@ -411,6 +411,8 @@
   "Mining in large pages of memory, for extra speed.": "Minerando com páginas grandes de memória para mais velocidade.",
   "Mining reward": "Recompensa de mineração",
   "Mining rewards": "Recompensas de mineração",
+  "Staking rewards": "Recompensas de staking",
+  "What your staked ORN earn each hour": "O que seus ORN em staking rendem a cada hora",
   "Moderator": "Moderador",
   "More": "Mais",
   "More below": "Mais abaixo",
@@ -2175,6 +2177,10 @@
     [
       "^You mined ([0-9.,]+) ORN$",
       "Você minerou {0} ORN"
+    ],
+    [
+      "^You earned ([0-9.,]+) ORN from staking$",
+      "Você ganhou {0} ORN com staking"
     ],
     [
       "^You received ([0-9.,]+) ORN$",

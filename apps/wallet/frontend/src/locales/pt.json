@@ -24,6 +24,7 @@
   "Get notifications while Orien Wallet is running. Names, amounts and message text stay hidden.": "Receba notificações enquanto a Orien Wallet estiver em execução. Nomes, valores e conteúdo das mensagens ficam ocultos.",
   "Incoming ORN payments to the selected wallet": "Pagamentos em ORN recebidos na carteira selecionada",
   "New mining rewards for the selected wallet": "Novas recompensas de mineração da carteira selecionada",
+  "New staking rewards for the selected wallet": "Novas recompensas de staking da carteira selecionada",
   "Unread direct and group messages on Orien Network": "Mensagens diretas e de grupo não lidas na Orien Network",
   "New replies, reactions and other Network activity": "Novas respostas, reações e outras atividades da rede",
   "Close to the tray or menu bar. While mining, the wallet always stays open. Choose Quit to exit.": "Ao fechar, minimize para a bandeja ou barra de menus. Durante a mineração a carteira continua aberta. Escolha Sair para encerrar.",

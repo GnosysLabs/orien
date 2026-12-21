@@ -24,6 +24,7 @@
   "Get notifications while Orien Wallet is running. Names, amounts and message text stay hidden.": "Orien Wallet の実行中に通知を受け取ります。名前、金額、メッセージ本文は表示されません。",
   "Incoming ORN payments to the selected wallet": "選択したウォレットへの ORN の入金",
   "New mining rewards for the selected wallet": "選択したウォレットの新しいマイニング報酬",
+  "New staking rewards for the selected wallet": "選択したウォレットの新しいステーキング報酬",
   "Unread direct and group messages on Orien Network": "Orien Network の未読のダイレクトメッセージとグループメッセージ",
   "New replies, reactions and other Network activity": "新しい返信、リアクション、その他のネットワーク上の動き",
   "Close to the tray or menu bar. While mining, the wallet always stays open. Choose Quit to exit.": "閉じるとトレイまたはメニューバーに格納します。マイニング中は常に動作し続けます。終了するには「終了」を選びます。",

@@ -1548,6 +1548,75 @@ async fn two_devices_pass_sealed_bytes_through_a_pairing_mailbox() {
 }
 
 #[tokio::test]
+async fn only_phones_that_ask_hear_about_staking_rewards() {
+    use orien_market::push::check_once;
+    use orien_market::wallets::Incoming;
+    let payments = Arc::new(Fake::default());
+    *payments.epoch.lock().unwrap() = 30;
+    let app = App::new(Store::in_memory().unwrap(), folder(), "https://orien.network", true, Mailer::log_only(), Screener::off(), payments.clone(), MARKET);
+    let market = Market { app: Arc::new(app.unwrap().with_prices(Prices::fixed_for_tests(65_000.0))) };
+    let (old, new, staker) = ("ab".repeat(32), "ba".repeat(32), "cd".repeat(32));
+    let id = |hex: &str| orien_crypto::Hash32(hex::decode(hex).unwrap().try_into().unwrap());
+    let earn = |amount: u64, epoch: u64| payments.earned.lock().unwrap().push((id(&staker), amount, epoch));
+    let register = |token: &str, more: Value| {
+        let mut body = json!({ "token": token, "addresses": [staker] });
+        body.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        body
+    };
+    let notebook = Notebook::default();
+    let told = || -> Vec<(String, String)> {
+        std::mem::take(&mut *notebook.0.lock().unwrap())
+            .into_iter()
+            .map(|(token, _, payload)| (token, serde_json::from_str::<Value>(&payload).unwrap()["aps"]["alert"]["body"].as_str().unwrap().to_string()))
+            .collect()
+    };
+
+    // An app from before the switch says nothing about staking.
+    earn(9_000_000_000, 30);
+    market.ask("POST", "/api/market/push/register", None, Some(register(&old, json!({})))).await;
+    let (status, body) = market.ask("POST", "/api/market/push/register", None, Some(register(&new, json!({ "staking": true })))).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(check_once(&market.app, &notebook).unwrap(), 0, "rewards from before registering are not told");
+
+    // Two rewards seen at once: one notification with their sum, once, and
+    // only on the phone that asked.
+    earn(1_000_000_000, 30);
+    earn(1_504_000_000, 31);
+    *payments.epoch.lock().unwrap() = 31;
+    assert_eq!(check_once(&market.app, &notebook).unwrap(), 1);
+    assert_eq!(told(), [(new.clone(), "You earned 2.5 ORN from staking".to_string())]);
+    assert_eq!(check_once(&market.app, &notebook).unwrap(), 0, "not twice");
+
+    // Payments and mining rewards still reach both, apart from staking.
+    payments.payments.lock().unwrap().push((id(&staker), Incoming { from: id(&"ef".repeat(32)), amount: 5_000_000_000, epoch: 31 }));
+    payments.mined.lock().unwrap().push((id(&staker), 3_000_000_000, 31));
+    earn(2_000_000_000, 31);
+    assert_eq!(check_once(&market.app, &notebook).unwrap(), 5);
+    let all = told();
+    for phone in [&old, &new] {
+        for text in ["You received 5 ORN", "You mined 3 ORN"] {
+            assert!(all.contains(&(phone.clone(), text.to_string())), "{text}: {all:?}");
+        }
+    }
+    assert!(all.contains(&(new.clone(), "You earned 2 ORN from staking".to_string())), "{all:?}");
+
+    // Turned off, as the app says it (or muted): nothing, and what was
+    // earned meanwhile is not told on turning it on again.
+    for off in [json!({ "staking": false, "mute": ["staking"] }), json!({ "staking": true, "mute": ["staking"] })] {
+        market.ask("POST", "/api/market/push/register", None, Some(register(&new, off))).await;
+        earn(6_000_000_000, 31);
+        assert_eq!(check_once(&market.app, &notebook).unwrap(), 0);
+    }
+    market.ask("POST", "/api/market/push/register", None, Some(register(&new, json!({ "staking": true })))).await;
+    assert_eq!(check_once(&market.app, &notebook).unwrap(), 0);
+
+    // An older app on the same phone again: staking stops with it.
+    market.ask("POST", "/api/market/push/register", None, Some(register(&new, json!({})))).await;
+    earn(7_000_000_000, 31);
+    assert_eq!(check_once(&market.app, &notebook).unwrap(), 0);
+}
+
+#[tokio::test]
 async fn a_phone_can_mute_kinds_of_notification() {
     use orien_market::push::check_once;
     use orien_market::wallets::Incoming;

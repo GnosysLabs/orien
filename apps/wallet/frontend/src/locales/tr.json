@@ -24,6 +24,7 @@
   "Get notifications while Orien Wallet is running. Names, amounts and message text stay hidden.": "Orien Wallet çalışırken bildirim alın. Adlar, tutarlar ve mesaj içeriği gizli kalır.",
   "Incoming ORN payments to the selected wallet": "Seçili cüzdana gelen ORN ödemeleri",
   "New mining rewards for the selected wallet": "Seçili cüzdanın yeni madencilik ödülleri",
+  "New staking rewards for the selected wallet": "Seçili cüzdanın yeni staking ödülleri",
   "Unread direct and group messages on Orien Network": "Orien Network’te okunmamış özel mesajlar ve grup mesajları",
   "New replies, reactions and other Network activity": "Yeni yanıtlar, tepkiler ve diğer ağ etkinlikleri",
   "Close to the tray or menu bar. While mining, the wallet always stays open. Choose Quit to exit.": "Kapatınca sistem tepsisine veya menü çubuğuna küçültün. Madencilik sırasında cüzdan açık kalır. Kapatmak için Çık’ı seçin.",

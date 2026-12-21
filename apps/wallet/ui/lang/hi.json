@@ -411,6 +411,8 @@
   "Mining in large pages of memory, for extra speed.": "अतिरिक्त गति के लिए मेमोरी के लार्ज पेजेज़ में माइनिंग हो रही है।",
   "Mining reward": "माइनिंग पुरस्कार",
   "Mining rewards": "माइनिंग पुरस्कार",
+  "Staking rewards": "स्टेकिंग पुरस्कार",
+  "What your staked ORN earn each hour": "आपके स्टेक किए गए ORN हर घंटे जो कमाते हैं",
   "Moderator": "मॉडरेटर",
   "More": "अधिक",
   "More below": "नीचे और है",
@@ -2175,6 +2177,10 @@
     [
       "^You mined ([0-9.,]+) ORN$",
       "आपने {0} ORN माइन किए"
+    ],
+    [
+      "^You earned ([0-9.,]+) ORN from staking$",
+      "आपने स्टेकिंग से {0} ORN कमाए"
     ],
     [
       "^You received ([0-9.,]+) ORN$",

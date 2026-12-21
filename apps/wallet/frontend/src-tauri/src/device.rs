@@ -107,6 +107,7 @@ pub struct Prefs {
     updates: Option<bool>,
     pub received: bool,
     pub mining: bool,
+    pub staking: bool,
     pub messages: bool,
     pub community: bool,
 }
@@ -121,6 +122,7 @@ impl Default for Prefs {
             updates: None,
             received: false,
             mining: false,
+            staking: false,
             messages: true,
             community: false,
         }
@@ -169,6 +171,7 @@ pub enum Key {
     Awake,
     Received,
     Mining,
+    Staking,
     Messages,
     Community,
 }
@@ -228,9 +231,10 @@ pub fn read(app: &AppHandle) -> Result<Value> {
 
 /// The settings' alert keys and the kinds the Market server knows them by.
 #[cfg(target_os = "ios")]
-const PUSHED: [(&str, &str); 4] = [
+const PUSHED: [(&str, &str); 5] = [
     ("received", "received"),
     ("mining", "mining"),
+    ("staking", "staking"),
     ("messages", "market"),
     ("community", "community"),
 ];
@@ -273,9 +277,9 @@ pub fn set(app: &AppHandle, generation: u64, key: Key, on: bool) -> Result<Value
         Key::Lock if !on => authenticate("turn off authentication at startup for Orien Wallet 2.0")
             .map_err(|_| "cancelled")?,
         #[cfg(not(target_os = "ios"))]
-        Key::Received | Key::Mining | Key::Messages | Key::Community if on => crate::alerts::permission()?,
+        Key::Received | Key::Mining | Key::Staking | Key::Messages | Key::Community if on => crate::alerts::permission()?,
         #[cfg(target_os = "ios")]
-        Key::Received | Key::Mining | Key::Messages | Key::Community
+        Key::Received | Key::Mining | Key::Staking | Key::Messages | Key::Community
             if on && !crate::push::permission() =>
         {
             return Err("permission");
@@ -289,7 +293,7 @@ pub fn set(app: &AppHandle, generation: u64, key: Key, on: bool) -> Result<Value
     check_session(app.clone(), generation)?;
     match key {
         #[cfg(target_os = "ios")]
-        Key::Received | Key::Mining | Key::Messages | Key::Community => {
+        Key::Received | Key::Mining | Key::Staking | Key::Messages | Key::Community => {
             set_pushed(app, key, on)?
         }
         #[cfg(desktop)]
@@ -756,6 +760,7 @@ mod tests {
         assert!(Prefs::default().messages);
         let old: Prefs = serde_json::from_value(json!({"mining": true})).unwrap();
         assert!(old.messages && old.mining);
+        assert!(!old.staking, "staking rewards wait to be turned on");
         let off: Prefs = serde_json::from_value(json!({"messages": false})).unwrap();
         assert!(!off.messages);
     }

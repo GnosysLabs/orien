@@ -422,6 +422,7 @@
           <div class="group">
             {@render preference('received', 'ORN received', t('Incoming ORN payments to the selected wallet'))}
             {@render preference('mining', 'Mining rewards', t('New mining rewards for the selected wallet'))}
+            {@render preference('staking', 'Staking rewards', t('New staking rewards for the selected wallet'))}
             {@render preference('messages', 'Messages', t('Unread direct and group messages on Orien Network'))}
             {@render preference('community', 'Community', t('New replies, reactions and other Network activity'))}
           </div>

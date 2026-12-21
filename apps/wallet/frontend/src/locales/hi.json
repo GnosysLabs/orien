@@ -24,6 +24,7 @@
   "Get notifications while Orien Wallet is running. Names, amounts and message text stay hidden.": "Orien Wallet चलने के दौरान सूचनाएँ पाएँ। नाम, राशि और संदेश का पाठ छिपा रहता है।",
   "Incoming ORN payments to the selected wallet": "चुने हुए वॉलेट में मिले ORN भुगतान",
   "New mining rewards for the selected wallet": "चुने हुए वॉलेट के नए माइनिंग पुरस्कार",
+  "New staking rewards for the selected wallet": "चुने हुए वॉलेट के नए स्टेकिंग पुरस्कार",
   "Unread direct and group messages on Orien Network": "Orien Network पर अपठित निजी और समूह संदेश",
   "New replies, reactions and other Network activity": "नए जवाब, प्रतिक्रियाएँ और नेटवर्क पर अन्य गतिविधि",
   "Close to the tray or menu bar. While mining, the wallet always stays open. Choose Quit to exit.": "बंद करने पर ट्रे या मेन्यू बार में रखें। माइनिंग के दौरान वॉलेट खुला रहता है। पूरी तरह बंद करने के लिए Quit चुनें।",

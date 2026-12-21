@@ -411,6 +411,8 @@
   "Mining in large pages of memory, for extra speed.": "Minen in large pages-geheugen, voor extra snelheid.",
   "Mining reward": "Miningbeloning",
   "Mining rewards": "Miningbeloningen",
+  "Staking rewards": "Stakingbeloningen",
+  "What your staked ORN earn each hour": "Wat je gestakete ORN elk uur verdienen",
   "Moderator": "Moderator",
   "More": "Meer",
   "More below": "Meer hieronder",
@@ -2175,6 +2177,10 @@
     [
       "^You mined ([0-9.,]+) ORN$",
       "Je hebt {0} ORN gemined"
+    ],
+    [
+      "^You earned ([0-9.,]+) ORN from staking$",
+      "Je hebt {0} ORN verdiend met staking"
     ],
     [
       "^You received ([0-9.,]+) ORN$",

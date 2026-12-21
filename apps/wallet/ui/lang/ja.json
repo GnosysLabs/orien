@@ -270,6 +270,8 @@
   "Mining in large pages of memory, for extra speed.": "ラージページメモリを使用して高速にマイニングしています。",
   "Mining reward": "マイニング報酬",
   "Mining rewards": "マイニング報酬",
+  "Staking rewards": "ステーキング報酬",
+  "What your staked ORN earn each hour": "ステーキング中の ORN が1時間ごとに得る報酬",
   "More": "その他",
   "More heat, no more ORN": "発熱増・ORN 増加なし",
   "My theme": "マイテーマ",
@@ -2175,6 +2177,10 @@
     [
       "^You mined ([0-9.,]+) ORN$",
       "{0} ORN をマイニングしました"
+    ],
+    [
+      "^You earned ([0-9.,]+) ORN from staking$",
+      "ステーキングで {0} ORN を獲得しました"
     ],
     [
       "^You received ([0-9.,]+) ORN$",
