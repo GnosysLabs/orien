@@ -535,7 +535,7 @@ mod tests {
         assert_eq!(plain_letters("ϹΥΡΗΕR"), "cypheR");
         assert_eq!(plain_letters("ƈƴƥɦɛɾ"), "cypher");
         assert_eq!(plain_letters("ᏟᎩᏢᎻᎬᏒ"), "cypher");
-        assert_eq!(plain_letters("ґ я þ ɵ s"), "r r p o s");
+        assert_eq!(plain_letters("г я þ ɵ ß"), "r r p o s");
     }
 
     #[test]
