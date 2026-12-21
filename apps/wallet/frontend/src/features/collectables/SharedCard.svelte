@@ -67,6 +67,6 @@
   .title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 17px; line-height: 1.35; }
   .title b { font-size: 15px; white-space: nowrap; }
   small { color: var(--dim); font-size: 12.5px; line-height: 1.4; }
-  .purchase { border: none; width: 100%; margin-top: 8px; padding: 10px; border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--ground); background: var(--ink); }
-  .purchase:disabled { opacity: .55; }
+  .purchase { border: none; width: 100%; margin-top: 8px; padding: 10px; border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--background); background: var(--ink); }
+  .purchase:disabled { opacity: .75; -webkit-text-fill-color: currentColor; }
 </style>
