@@ -1,8 +1,8 @@
 # When validators don't upgrade
 
-Status: **not on yet.** It comes with orien 1.12.0. The rules below apply
-from the epoch named by `LIVE_VERSIONS_FROM` in `crates/ledger/src/work.rs`,
-which stays at "never" until that release goes out (see "Upgrading"). Test
+Status: comes with orien 1.12.0 and applies on the live network from
+epoch 881 (about 2026-12-21 14:35 UTC), as named by `LIVE_VERSIONS_FROM` in
+`crates/ledger/src/work.rs` (see "Upgrading"). Test
 networks name it in their genesis file. The code is
 `crates/ledger/src/versions.rs`.
 
@@ -45,6 +45,20 @@ two thirds of the vote between them, nobody leaves and the upgrade is
 called off. They are the network then, and they carry on under the old
 rules. Either way nothing stalls: with at most two thirds behind, they
 leave and the rest carry on; with more, they carry on themselves.
+
+## Warnings in the log
+
+A node running an older release than an upgrade the network has noted
+says so loudly in its log, in a block of `!!` lines: the release it runs,
+the release needed, the epoch it is needed from and roughly how soon, what
+happens if it is not updated (a validator drops out of the vote with
+weight 1 and earns nothing, and so does anyone staking behind it), and to
+run `orien update`. It repeats every ten minutes, every minute in the last
+hour, and once at every checkpoint. Once the upgrade has begun it says the
+validator is out of the vote until it updates. Automatic updates
+(`--no-auto-update` turns them off) normally mean nobody sees this; it is
+for operators who update by hand. The code is `warn_if_behind` in
+`crates/net/src/node.rs`, from `Versions::lag`.
 
 ## Why the limit
 
@@ -118,12 +132,30 @@ themselves are tested in `crates/ledger/tests/versions.rs`.
 ## Upgrading
 
 This rule is itself a change to what validators agree on. The switch is an
-epoch number, `LIVE_VERSIONS_FROM`, like `LIVE_RESILIENCE_FROM`. Set it
-about three hours after the release goes out, so that the launch seats and
-the Market server (which reads state snapshots) run the release before it
-starts. Before that epoch, the new release behaves exactly as the old one:
-statements name no release, and checkpoints, state roots and snapshots are
-byte for byte the same.
+epoch number, `LIVE_VERSIONS_FROM`, like `LIVE_RESILIENCE_FROM`. Before
+that epoch, the new release behaves exactly as the old one: statements name
+no release, and checkpoints, state roots and snapshots are byte for byte the
+same.
+
+Release 1.12.0 also raises stakers' share of each hour's new coins from 7%
+to 25% (`LIVE_STAKERS_25_FROM`, see `docs/delegation.md`). Set both
+constants to the same epoch. That raise cannot come with a notice: notices
+move validators out of the vote by the release they last named, and
+validators from before 1.12.0 name none. It switches like 1.11.4 did, and
+the paragraph below holds for it too.
+
+**When.** The launch seats hold about 80% of the vote, so the switch is
+safe once all four run the release, and the Market server (which reads
+state snapshots) is deployed with it. Left to themselves the seats look
+for a release every 60 to 70 minutes and restart on it in their turn after
+the next checkpoint: up to about 2 hours 15 minutes after it is published.
+To switch sooner, restart the four seats on the release by hand right after
+publishing, one at a time, each once the one before is back in the vote,
+and pick the first epoch that begins at least 30 minutes after publishing.
+Check that all four answer with the new release before that epoch begins.
+If one is still behind, three seats hold less than two thirds: the network
+waits (it does not split) until the fourth restarts on the release, so
+restart it.
 
 **A validator that never upgrades to 1.12.0** stops agreeing at the
 checkpoint that closes that epoch, as at the 1.11.4 switch. It cannot read

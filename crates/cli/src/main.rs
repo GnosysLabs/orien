@@ -381,6 +381,10 @@ enum Command {
         /// from the vote, from this epoch. Refused on the live network
         #[arg(long, hide = true)]
         rehearse_versions_from: Option<u64>,
+        /// Test networks only, for rehearsing an upgrade: give stake 25% of
+        /// the coins released from this epoch. Refused on the live network
+        #[arg(long, hide = true)]
+        rehearse_stakers_25_from: Option<u64>,
         /// Test networks only: the release this validator says it runs, in
         /// place of its own version. Refused on the live network
         #[arg(long, hide = true)]
@@ -578,6 +582,10 @@ enum DevnetCommand {
         /// network never does
         #[arg(long)]
         versions_from: Option<u64>,
+        /// The first epoch whose checkpoint gives stake 25% of the coins it
+        /// releases rather than 7%. Left out, the network never does
+        #[arg(long)]
+        stakers_25_from: Option<u64>,
         /// The key that signs this network's notices of upgrades, as
         /// ROOT:HEIGHT (`orien release keygen` prints both). Left out, the
         /// network takes no notices
@@ -834,6 +842,7 @@ fn run(cli: Cli) -> Result<()> {
             max_per_address,
             rehearse_resilience_from,
             rehearse_versions_from,
+            rehearse_stakers_25_from,
             rehearse_release,
             rehearse_notice,
         } => {
@@ -845,6 +854,7 @@ fn run(cli: Cli) -> Result<()> {
             let rehearsal = Rehearsal {
                 resilience_from: rehearse_resilience_from,
                 versions_from: rehearse_versions_from,
+                stakers_25_from: rehearse_stakers_25_from,
                 release: rehearse_release,
                 notices: rehearse_notice,
             };
@@ -881,14 +891,23 @@ fn run(cli: Cli) -> Result<()> {
             delegation_from,
             resilience_from,
             versions_from,
+            stakers_25_from,
             release_key,
         }) => {
             let addresses = match addresses.is_empty() {
                 true => (0..validators).map(|i| format!("{host}:{}", base_port as usize + i)).collect(),
                 false => addresses,
             };
-            let start =
-                Start { epoch_seconds, from_nothing, bitcoin, delegation_from, resilience_from, versions_from, release_key };
+            let start = Start {
+                epoch_seconds,
+                from_nothing,
+                bitcoin,
+                delegation_from,
+                resilience_from,
+                versions_from,
+                stakers_25_from,
+                release_key,
+            };
             devnet_init(&dir, &name, &addresses, height, start)
         }
         Command::Devnet(DevnetCommand::Run { dir }) => devnet_run(&dir),
@@ -2418,6 +2437,7 @@ fn genesis_show(genesis: &Genesis) -> Result<()> {
 struct Rehearsal {
     resilience_from: Option<u64>,
     versions_from: Option<u64>,
+    stakers_25_from: Option<u64>,
     release: Option<String>,
     /// FROM:VERSION:SIGNATURE, as `orien release notice` prints them.
     notices: Vec<String>,
@@ -2456,6 +2476,7 @@ fn node(
     config.limits = limits;
     config.resilience_from = rehearsal.resilience_from;
     config.versions_from = rehearsal.versions_from;
+    config.stakers_25_from = rehearsal.stakers_25_from;
     config.release_version = match rehearsal.release {
         Some(text) => Some(
             orien_ledger::versions::Version::parse(&text)
@@ -2492,6 +2513,7 @@ struct Start {
     delegation_from: Option<u64>,
     resilience_from: Option<u64>,
     versions_from: Option<u64>,
+    stakers_25_from: Option<u64>,
     release_key: Option<orien_ledger::versions::ReleaseKey>,
 }
 
@@ -2553,6 +2575,7 @@ fn devnet_init(dir: &Path, network: &str, addresses: &[String], height: u8, star
     genesis.delegation_from = start.delegation_from;
     genesis.resilience_from = start.resilience_from;
     genesis.versions_from = start.versions_from;
+    genesis.stakers_25_from = start.stakers_25_from;
     genesis.release_key = start.release_key;
     genesis.validate().map_err(|e| anyhow!("{e}"))?;
     save_genesis(&dir.join("genesis.json"), &genesis)?;

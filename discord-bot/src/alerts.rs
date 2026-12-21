@@ -41,6 +41,12 @@ const REPORTS_TOPIC: &str =
 /// The longest alert posted; longer ones are cut.
 const MOST: usize = 1800;
 
+/// Alerts said at most once a day, however often they come, by how they
+/// start. The Market says low OpenRouter credit again every few hours and
+/// forgets it said it each time it restarts; the founder wants it once a day.
+const DAILY: &[&str] = &["🔴 OpenRouter credit is low"];
+const DAY: std::time::Duration = std::time::Duration::from_secs(86_400);
+
 struct Inbox {
     http: Arc<Http>,
     /// The bot's state folder, where each channel's id is kept so a
@@ -52,6 +58,28 @@ struct Inbox {
     reports: Mutex<Option<ChannelId>>,
     /// The new themes channel, once found or made.
     themes: Mutex<Option<ChannelId>>,
+    /// When each `DAILY` alert was last posted, in seconds since 1970, kept
+    /// in the state folder so a restart doesn't say it again.
+    daily: Mutex<std::collections::HashMap<String, u64>>,
+}
+
+/// Where the `DAILY` alerts' last times are kept.
+fn daily_file(state: Option<&Path>) -> Option<PathBuf> {
+    state.map(|dir| dir.join("daily-alerts.json"))
+}
+
+fn now_secs() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+/// The `DAILY` prefix `text` starts with, if any.
+fn daily_kind(text: &str) -> Option<&'static str> {
+    DAILY.iter().copied().find(|prefix| text.starts_with(prefix))
+}
+
+/// Whether an alert last posted at `last` may be posted again at `now`.
+fn daily_due(last: Option<u64>, now: u64) -> bool {
+    last.is_none_or(|last| now.saturating_sub(last) >= DAY.as_secs())
 }
 
 /// The private alerts channel.
@@ -149,6 +177,14 @@ async fn alert(State(inbox): State<Arc<Inbox>>, Json(alert): Json<Alert>) -> Res
         },
     };
     drop(known);
+    let daily = daily_kind(&text);
+    if let Some(kind) = daily {
+        let last = inbox.daily.lock().await.get(kind).copied();
+        if !daily_due(last, now_secs()) {
+            eprintln!("alerts: not posted, said less than a day ago: {}", text.lines().next().unwrap_or(""));
+            return StatusCode::NO_CONTENT.into_response();
+        }
+    }
     // Nothing in an alert can ping anyone, and links show no card.
     let mut message = CreateMessage::new().content(&text).allowed_mentions(CreateAllowedMentions::new()).flags(MessageFlags::SUPPRESS_EMBEDS);
     if let Some(nonce) = alert.nonce {
@@ -157,6 +193,15 @@ async fn alert(State(inbox): State<Arc<Inbox>>, Json(alert): Json<Alert>) -> Res
     match channel.send_message(&inbox.http, message).await {
         Ok(_) => {
             eprintln!("alerts: posted: {}", text.lines().next().unwrap_or(""));
+            if let Some(kind) = daily {
+                let mut times = inbox.daily.lock().await;
+                times.insert(kind.to_string(), now_secs());
+                if let Some(file) = daily_file(inbox.state.as_deref())
+                    && let Err(error) = std::fs::write(&file, serde_json::to_string(&*times).unwrap_or_default())
+                {
+                    eprintln!("alerts: cannot keep when a daily alert was said: {error}");
+                }
+            }
             StatusCode::NO_CONTENT.into_response()
         }
         Err(error) => {
@@ -225,7 +270,18 @@ pub async fn serve(http: Arc<Http>, listen: String, state: Option<PathBuf>) -> R
             None
         }
     };
-    let inbox = Arc::new(Inbox { http, state, channel: Mutex::new(first), reports: Mutex::new(None), themes: Mutex::new(None) });
+    let daily = daily_file(state.as_deref())
+        .and_then(|file| std::fs::read_to_string(file).ok())
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default();
+    let inbox = Arc::new(Inbox {
+        http,
+        state,
+        channel: Mutex::new(first),
+        reports: Mutex::new(None),
+        themes: Mutex::new(None),
+        daily: Mutex::new(daily),
+    });
     let app = axum::Router::new()
         .route("/alert", post(alert))
         .route("/report", post(report))
@@ -235,4 +291,19 @@ pub async fn serve(http: Arc<Http>, listen: String, state: Option<PathBuf>) -> R
     eprintln!("alerts: listening on {listen} for #{CHANNEL}");
     axum::serve(listener, app).await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn low_credit_is_said_once_a_day() {
+        assert_eq!(daily_kind("🔴 OpenRouter credit is low: $4.20 left."), Some("🔴 OpenRouter credit is low"));
+        assert_eq!(daily_kind("🟢 OpenRouter credit is topped up: $50.00 left."), None);
+        assert_eq!(daily_kind("🔴 Validator 3 isn't answering."), None);
+        assert!(daily_due(None, 1_000_000));
+        assert!(!daily_due(Some(1_000_000), 1_000_000 + 6 * 3600));
+        assert!(daily_due(Some(1_000_000), 1_000_000 + 86_400));
+    }
 }

@@ -123,7 +123,7 @@ orien send --to ADDRESS --amount 5
   network: it opens at an epoch announced in advance. Anyone will be able to
   lock coins behind a validator someone else runs with `orien delegate
   --validator ACCOUNT --amount 500`, earn a share of each hour's fees and
-  of 7% of its newly released coins, less the operator's commission
+  of 25% of its newly released coins, less the operator's commission
   (`orien commission --percent 5`), and take them back with `orien
   undelegate` after a week's wait. `orien validators` lists who can be
   staked behind and `orien staked` shows what an account has staked. The

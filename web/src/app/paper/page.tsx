@@ -468,8 +468,8 @@ fee(Delegate) = fee(Undelegate) = fee(Commission) = min`}</Formula>
             account whose stake backs a launch seat.
           </p>
           <p>
-            <strong>Earnings.</strong> At each checkpoint 7% of the coins the checkpoint releases are set beside the
-            epoch’s fees, and the other 93% go to work as in section 8. When no staked validator is there to earn them,
+            <strong>Earnings.</strong> At each checkpoint 25% of the coins the checkpoint releases are set beside the
+            epoch’s fees, and the other 75% go to work as in section 8 (7% and 93% before epoch 881). When no staked validator is there to earn them,
             all of it goes to work. That pot is shared among the epoch’s staked validators in proportion to weight, as
             the weights stood when the epoch began; launch seats take no share. Of a validator’s share, the part its
             own stake earned goes to the operator. Of the part the coins behind it earned, the operator keeps its
@@ -607,8 +607,8 @@ fee(stake) = fee(unstake) = min`}</Formula>
           remainder waits for the next checkpoint.
         </p>
         <p>
-          Once staking behind validators opens, the pot also holds 7% of the epoch’s new coins and is shared by
-          weight, as section 5.5 describes.
+          Once staking behind validators opens, the pot also holds 25% of the epoch’s new coins (7% before epoch
+          881) and is shared by weight, as section 5.5 describes.
         </p>
       </PaperSection>
 
@@ -657,8 +657,8 @@ a share counts when work < target           seed = digest of the previous checkp
             each account receives ⌊pot · its_shares / all_shares⌋, and the remainder waits.
           </p>
           <p>
-            Once staking behind validators opens, 7% of each epoch’s release goes to stake instead (section 5.5),
-            and work shares the other 93%.
+            Once staking behind validators opens, 25% of each epoch’s release goes to stake instead (section 5.5),
+            and work shares the other 75% (7% and 93% before epoch 881).
           </p>
           <p>
             Every counted share is listed in the statements that close the epoch. A statement writes each account once,
@@ -1135,7 +1135,7 @@ Refund [lock, buyer]            at or after the deadline: buyer += everything`}<
             ['Launch seats', '3,000,000 ORN of weight, shared equally, fading as stake arrives'],
             ['Staking behind validators', 'from epoch 664 (section 5.5)'],
             ['Coins counted behind a validator', 'at most 20 times its operator’s own stake'],
-            ['New coins shared among stake', '7% of each epoch’s release, with the fees'],
+            ['New coins shared among stake', '25% of each epoch’s release, with the fees (7% before epoch 881)'],
             ['Commission', '0 to 50%; a raise takes effect after 168 epochs'],
             ['Penalty for a convicted validator', '3 times the share of the vote convicted together, at least 10%, at most 100%'],
             ['Validators one account can stake behind', '8, with at most 64 amounts on their way back'],

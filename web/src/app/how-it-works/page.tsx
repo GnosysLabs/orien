@@ -207,7 +207,8 @@ export default function HowItWorksPage() {
           <strong>Staking behind a validator is coming.</strong> Soon anyone will be able to lock coins behind a
           validator someone else runs, from Orien Wallet, without running a server. The coins stay yours: the
           validator’s operator can never spend them. They add to that validator’s weight in the vote, and earn a share
-          of each hour’s fees and of 7% of the hour’s new coins, less the commission the operator keeps. Getting them
+          of each hour’s fees and of 25% of the hour’s new coins,
+          less the commission the operator keeps. Getting them
           back takes a week. If the validator cheats, part of everything staked on it is burned, its operator’s coins
           and yours at the same rate: at least a tenth, and everything when a third of the vote cheats together. It
           opens on 12 December 2026 at about 13:25 UTC.
