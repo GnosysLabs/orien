@@ -46,6 +46,20 @@ called off. They are the network then, and they carry on under the old
 rules. Either way nothing stalls: with at most two thirds behind, they
 leave and the rest carry on; with more, they carry on themselves.
 
+## Warnings in the log
+
+A node running an older release than an upgrade the network has noted
+says so loudly in its log, in a block of `!!` lines: the release it runs,
+the release needed, the epoch it is needed from and roughly how soon, what
+happens if it is not updated (a validator drops out of the vote with
+weight 1 and earns nothing, and so does anyone staking behind it), and to
+run `orien update`. It repeats every ten minutes, every minute in the last
+hour, and once at every checkpoint. Once the upgrade has begun it says the
+validator is out of the vote until it updates. Automatic updates
+(`--no-auto-update` turns them off) normally mean nobody sees this; it is
+for operators who update by hand. The code is `warn_if_behind` in
+`crates/net/src/node.rs`, from `Versions::lag`.
+
 ## Why the limit
 
 A notice is only as safe as the release key. Without the limit, someone
