@@ -382,7 +382,7 @@
   h1 { margin:0; font-size:13px; font-weight:540; white-space:nowrap; }
   .drag { flex:1; align-self:stretch; }
   .stream { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
-  .inside { margin-left:var(--inset,0px); padding:clamp(14px,3cqi,40px); padding-bottom:calc(36px + var(--safe-bottom,0px)); }
+  .inside { --tube-gutter:clamp(14px,3cqi,40px); margin-left:var(--inset,0px); padding:var(--tube-gutter); padding-bottom:calc(36px + var(--safe-bottom,0px)); }
   .tube-row { justify-content:space-between; }
   .toolbar { flex-wrap:wrap; margin-bottom:20px; }
   .tube button { cursor:pointer; color:inherit; font:inherit; border:none; background:transparent; padding:0; }
@@ -416,7 +416,8 @@
   .player { position:relative; }
   .opening { position:absolute; inset:0; display:grid; place-items:center; color:#eee; text-align:center; padding:16px; max-width:48ch; margin:auto; pointer-events:none; }
   .watch iframe, .studio video { display:block; width:100%; aspect-ratio:16 / 9; background:#050509; border:0; border-radius:14px; }
-  .info { margin-top:16px; }
+  .info { margin-top:clamp(20px,2.5cqi,28px); }
+  .info p { margin:10px 0 0; }
   .watch .description { margin:14px 0 0; color:var(--ink); white-space:pre-wrap; user-select:text; -webkit-user-select:text; }
   .shelf { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr)); gap:24px 16px; }
   article { position:relative; min-width:0; }

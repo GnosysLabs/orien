@@ -58,7 +58,7 @@
 </div>
 
 <style>
-  .composer { display:flex; gap:12px; margin:14px 0; }
+  .composer { display:flex; gap:var(--avatar-gap); margin:26px 0 0; }
   .entry { flex:1; min-width:0; }
   textarea { display:block; width:100%; box-sizing:border-box; resize:none; overflow-y:hidden; padding:6px 0;
     color:var(--ink); background:transparent; font:inherit; line-height:1.5; border:0; border-bottom:1px solid var(--stroke); border-radius:0; }
