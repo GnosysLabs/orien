@@ -85,6 +85,7 @@ export function sampleCommunity(
     {kind:'react',post:98,time:now-300,people:[face(people[1]!)],unseen:true,emojis:['☀️'],super:true},
     {kind:'room_react',message:13,time:now-900,people:[face(people[3]!)],emojis:['🔥'],super:true},
     {kind:'react',post:98,time:now-1800,people:people.slice(1,3).map(face),others:2,emojis:['❤️','🎉']},
+    {kind:'video',video:'00000000-0000-4000-8000-000000000001',time:now-400,people:[face(people[0]!)],unseen:true,text:'A morning above the clouds'},
     {kind:'follow',time:now-7200,people:[face(people[3]!)]},
     {kind:'network',post:88,time:now-90000,post_kind:'milestone'},
   ];

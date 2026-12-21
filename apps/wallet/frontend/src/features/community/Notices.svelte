@@ -10,9 +10,11 @@
   import Avatar from '../messages/Avatar.svelte';
   import { phone } from '../../platform.ts';
 
-  let { client, viewer, picture, message, profile, post, disabled = false }: {
+  let { client, viewer, picture, message, profile, post, video, disabled = false }: {
     client: CommunityClient; viewer: number; picture: CommunityClient['picture']; disabled?: boolean;
     message: (target: MessageTarget) => void; profile: (name: string) => void; post: (id: number) => void;
+    /** Plays an OrienTube video. Without it, this app has none to announce. */
+    video?: (id: string) => void;
   } = $props();
 
   const { t, format, settings } = display();
@@ -27,8 +29,9 @@
   async function refresh(opening = false) {
     const request = ++revision;
     try {
-      const { notices } = await client.request(viewer, { kind: 'notices' });
+      const answer = await client.request(viewer, { kind: 'notices' });
       if (request !== revision) return;
+      const notices = answer.notices.filter(n => video || n.kind !== 'video');
       items = notices;
       // Direct messages already have a separate unread indicator in the sidebar.
       unread = notices.some(n => n.unseen && n.kind !== 'message');
@@ -68,6 +71,7 @@
     if (n.kind === 'message' && n.conversation) message({ conversation: n.conversation });
     else if (n.kind.startsWith('room_')) message({ room: n.message ?? 0 });
     else if (n.kind === 'follow' && n.people?.[0]) profile(n.people[0].name);
+    else if (n.kind === 'video' && n.video) video?.(n.video);
     else if (n.post) post(n.post);
   }
   function ago(time: number) {
@@ -96,6 +100,7 @@
       case 'repost': return 'reposted ' + theirs;
       case 'quote': return 'quoted your post';
       case 'follow': return 'followed you';
+      case 'video': return 'posted a new video';
       case 'tip': return 'tipped you ' + units(n.orn) + ' ORN for your post';
       default: return '';
     }

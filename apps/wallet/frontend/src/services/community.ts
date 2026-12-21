@@ -99,6 +99,8 @@ export type Notice = {
   emojis?: string[]; reply?: boolean; post?: number; post_kind?: string;
   /** A reaction that was a super reaction. */
   super?: boolean;
+  /** An OrienTube video by someone they follow. */
+  video?: string;
   conversation?: number; message?: number; listing?: string; name?: string; picture?: string | null; orn?: number;
 };
 export type Rays = {

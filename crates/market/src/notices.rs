@@ -322,6 +322,20 @@ impl Store {
     /// As `notices_with_mentions`, and with `social`, mentions in posts,
     /// reposts, quotes and follows, for apps that show them.
     pub fn notices_social(&self, account: i64, room: bool, reacts: bool, mentions: bool, social: bool) -> Result<Vec<Value>> {
+        self.notices_watching(account, room, reacts, mentions, social, None)
+    }
+
+    /// As `notices_social`, and with `videos` (OrienTube's library), new
+    /// videos by people they follow (kind "video"), for apps that play them.
+    pub fn notices_watching(
+        &self,
+        account: i64,
+        room: bool,
+        reacts: bool,
+        mentions: bool,
+        social: bool,
+        videos: Option<u64>,
+    ) -> Result<Vec<Value>> {
         let (upto, at) = self.seen(account)?.unwrap_or((0, 0));
         let mut query = self.db.prepare(&format!(
             "SELECT n.id, n.kind, n.post, n.emoji, n.created, a.name, a.picture,
@@ -433,6 +447,9 @@ impl Store {
         if social {
             lines.extend(self.follow_notices(account, now().saturating_sub(KEEP), at)?);
         }
+        if let Some(library) = videos {
+            lines.extend(self.video_notices(library, account, now().saturating_sub(KEEP), at)?);
+        }
         if room {
             lines.extend(self.room_notices(account, now().saturating_sub(KEEP), at, reacts)?);
             if mentions {
@@ -500,6 +517,9 @@ struct Ask {
     /// "1" from apps that show mentions in posts, reposts, quotes and follows.
     #[serde(default)]
     social: String,
+    /// "1" from apps with OrienTube: new videos by people they follow.
+    #[serde(default)]
+    videos: String,
 }
 
 async fn list(State(app): State<Arc<App>>, headers: HeaderMap, axum::extract::Query(ask): axum::extract::Query<Ask>) -> Result<Response, Failure> {
@@ -508,7 +528,13 @@ async fn list(State(app): State<Arc<App>>, headers: HeaderMap, axum::extract::Qu
     let reacts = room && matches!(ask.reacts.as_str(), "1" | "true");
     let mentions = room && matches!(ask.mentions.as_str(), "1" | "true");
     let social = matches!(ask.social.as_str(), "1" | "true");
-    let lines = app.store().notices_social(account, room, reacts, mentions, social)?;
+    let store = app.store();
+    // OrienTube is for members with a verified wallet.
+    let videos = match app.orientube_library() {
+        Some(library) if matches!(ask.videos.as_str(), "1" | "true") && store.wallet_verified(account)? => Some(library),
+        _ => None,
+    };
+    let lines = store.notices_watching(account, room, reacts, mentions, social, videos)?;
     Ok(Json(json!({ "notices": lines })).into_response())
 }
 

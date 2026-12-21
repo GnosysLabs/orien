@@ -15,7 +15,7 @@
   import { sharing } from '../collectables/share.ts';
   import { age, duration, newest, oneVideo, videoLink } from './share.ts';
   import Creator from './Creator.svelte';
-  import Avatar from '../messages/Avatar.svelte';
+  import Maker from './Maker.svelte';
   import Dialog from '../community/Dialog.svelte';
   import Toast from '../../components/Toast.svelte';
   import { FeedState, setFeed, type FeedMemory } from '../community/feed.svelte.ts';
@@ -65,7 +65,8 @@
   let active = $state<{ video: Video; src: string; description: string }>();
   let playerState = $state<'loading' | 'ready' | 'blocked' | 'slow'>('loading');
   let pending = $state('');
-  let mine = $state(false);
+  let tab = $state<'latest' | 'following' | 'mine'>('latest');
+  const mine = $derived(tab === 'mine');
   // The creator whose page is open, and where Back goes: the video it was opened from, or the list.
   let creator = $state.raw<{ name: string; from?: Video; top: number; target: string }>();
   const scope = sharing();
@@ -95,15 +96,16 @@
   let live = true;
   let stamp = 0;
   let loading = $state(false);
-  // One creator's whole list, or your own. The latest ones are in the feed already and show
-  // at once; the rest come from the Market, a page at a time.
-  let shelf = $state.raw<{ key: string; videos: Video[]; total: number; more: boolean }>();
+  // One creator's whole list, those of everyone you follow, or your own. Except for Following,
+  // the latest are in the feed already and show at once; the rest come from the Market, a page
+  // at a time. Each list read is kept, so Back finds it as it was.
+  let shelves = $state.raw<Record<string, { videos: Video[]; total: number; more: boolean }>>({});
   let filling = $state(false);
   let shelfStamp = 0;
-  const key = $derived(creator ? 'by ' + creator.name : mine ? 'mine' : '');
-  const listed = $derived(shelf?.key === key ? shelf : undefined);
+  const key = $derived(creator ? 'by ' + creator.name : tab === 'latest' ? '' : tab);
+  const listed = $derived(shelves[key]);
   $effect(() => { if (key) untrack(() => { if (feed) void fill(); }); });
-  const videos = $derived((listed?.videos ?? feed?.videos ?? []).filter(v => creator ? v.state === 'ready' && v.creator === creator.name : (mine ? v.mine : v.state === 'ready') &&
+  const videos = $derived((listed?.videos ?? (key === 'following' ? [] : feed?.videos) ?? []).filter(v => creator ? v.state === 'ready' && v.creator === creator.name : (mine ? v.mine : v.state === 'ready') &&
     (v.title + ' ' + v.creator).toLowerCase().includes(query.trim().toLowerCase())));
   const featured = $derived(videos.find(v => v.state === 'ready'));
 
@@ -123,7 +125,7 @@
   async function fill(older = false) {
     const request = ++shelfStamp, list = key;
     if (!list) return;
-    const pick = creator ? { creator: creator.name } : { mine: true };
+    const pick = creator ? { creator: creator.name } : mine ? { mine: true } : { following: true };
     const before = listed?.videos ?? [];
     const found = older ? [...before] : [];
     const wanted = before.length + (older ? 1 : 0);
@@ -134,10 +136,13 @@
         answer = await call<Feed>('feed', { ...pick, before: found.at(-1)?.id });
         if (request !== shelfStamp || list !== key) return;
         // A Market from before this existed answers with the feed: keep to what that holds.
-        if (typeof answer.total !== 'number') return;
+        if (typeof answer.total !== 'number') {
+          if (list === 'following') error = 'Following isn’t ready on Orien Network yet. Try again later.';
+          return;
+        }
         found.push(...answer.videos);
       } while (answer.more && answer.videos.length && found.length < wanted);
-      shelf = { key: list, videos: found, total: answer.total, more: !!answer.more };
+      shelves = { ...shelves, [list]: { videos: found, total: answer.total, more: !!answer.more } };
     } catch (e) { if (request === shelfStamp) error = reason(e); }
     finally { if (request === shelfStamp) filling = false; }
   }
@@ -158,19 +163,36 @@
       const still = result.videos.length >= newest && await oneVideo(viewer, playing, direct).catch(() => true);
       if (live && !still && active?.video.id === playing) active = undefined;
     } catch (e) {
-      if (request === stamp) { feed = shelf = active = undefined; error = reason(e); }
+      if (request === stamp) { feed = active = undefined; shelves = {}; error = reason(e); }
     } finally { if (request === stamp) loading = false; }
   }
 
+  async function playById(id: string) {
+    await refresh();
+    if (!live || !viewer) return;
+    const video = feed?.videos.find(v => v.id === id && v.state === 'ready')
+      ?? (feed && feed.videos.length >= newest ? await oneVideo<Video>(viewer, id).catch(() => undefined) : undefined);
+    if (!live) return;
+    if (video) return play(video);
+    if (feed) error = 'This video isn’t available any more.';
+  }
+
+  /** Plays a video from the bell while this page is already open. */
+  export async function watch(id: string) {
+    if (uploading || editing) { people?.toast(uploading ? 'Finish or close your upload first.' : 'Finish editing your video first.'); return; }
+    shareOpen = false;
+    if (active?.video.id !== id) await playById(id);
+  }
+
+  function show(next: typeof tab) {
+    tab = next;
+    removing = '';
+    error = '';
+  }
+
   onMount(() => {
-    void refresh().then(async () => {
-      if (!starting || !live || !viewer) return;
-      const video = feed?.videos.find(v => v.id === starting && v.state === 'ready')
-        ?? (feed && feed.videos.length >= newest ? await oneVideo<Video>(viewer, starting).catch(() => undefined) : undefined);
-      if (!live) return;
-      if (video) return play(video);
-      if (feed) error = 'This video isn’t available any more.';
-    }).finally(() => starting = undefined);
+    if (starting) void playById(starting).finally(() => starting = undefined);
+    else void refresh();
     const timer = setInterval(() => {
       if (!document.hidden && !loading && !editing && feed?.videos.some(v => v.state === 'processing')) void refresh();
     }, 12000);
@@ -334,7 +356,7 @@
       });
       const change = (list: Video[]) => list.map(v => v.id === saved.id ? { ...v, ...saved } : v);
       if (feed) feed = { ...feed, videos: change(feed.videos) };
-      if (shelf) shelf = { ...shelf, videos: change(shelf.videos) };
+      shelves = Object.fromEntries(Object.entries(shelves).map(([k, s]) => [k, { ...s, videos: change(s.videos) }]));
       if (active?.video.id === saved.id) {
         // Keep `active` itself: a new one would reload the player.
         active.video = { ...active.video, ...saved };
@@ -393,7 +415,7 @@
       await uploadVideo(file, words.title, reservation.ticket, ctrl.signal, n => progress = n);
       closeUpload();
       query = '';
-      mine = true;
+      tab = 'mine';
     } catch (e) {
       uploadError = ctrl.signal.aborted ? 'Upload stopped. Check My videos before retrying.' : reason(e);
     } finally {
@@ -412,7 +434,12 @@
     else if (active) {
       const shared = active.video.id === start && leave;
       active = undefined;
-      if (shared) shared(); else restore();
+      if (shared) shared();
+      else {
+        restore();
+        // They may have been followed or unfollowed under the player.
+        if (key === 'following') void fill();
+      }
     } else if (removing) removing = '';
     else if (creator) void closeCreator();
     else return false;
@@ -472,7 +499,7 @@
     {@render menu()}
     {#if active || uploading || editing || creator}
       <button class="return" bind:this={backButton} disabled={progress !== undefined || saving} onclick={back}>
-        <ArrowLeft size={17}/>{active && editing ? 'Back to video' : active && active.video.id === start && leave ? 'Back' : creator && (active || editing) ? 'Back to ' + creator.name : creator?.from ? 'Back to video' : mine ? 'Back to My videos' : query ? 'Back to results' : 'Back to videos'}
+        <ArrowLeft size={17}/>{active && editing ? 'Back to video' : active && active.video.id === start && leave ? 'Back' : creator && (active || editing) ? 'Back to ' + creator.name : creator?.from ? 'Back to video' : mine ? 'Back to My videos' : tab === 'following' ? 'Back to Following' : query ? 'Back to results' : 'Back to videos'}
       </button>
     {:else}
       <h1><Clapperboard size={17}/>OrienTube</h1>
@@ -534,14 +561,8 @@
           {:else}
             <div class="info tube-row">
               <div><h2>{playing.title}</h2>
-                <button class="by maker" onclick={() => openCreator(playing.creator, playing)}>
-                  {#if people}
-                    <span class="portrait">{#await people.card(playing.creator) then { profile: { account } }}
-                      <Avatar name={account.name} id={account.id} file={account.picture} look={account.look} size={34} load={people.picture}/>
-                    {:catch}<Avatar name={playing.creator} size={34}/>{/await}</span>
-                  {/if}
-                  {playing.creator}
-                </button>
+                {#if people}<Maker name={playing.creator} {viewer} open={() => openCreator(playing.creator, playing)}/>
+                {:else}<button class="by maker" onclick={() => openCreator(playing.creator, playing)}>{playing.creator}</button>{/if}
               </div>
               <div class="tube-row">
                 {#if scope?.send}<button class="pill" aria-haspopup="dialog" onclick={() => shareOpen = true}><Share2 size={15}/>Share</button>{/if}
@@ -571,8 +592,9 @@
         {:else}
           <div class="tube-row toolbar">
             <div class="tube-row">
-              <button class="pill" aria-pressed={!mine} onclick={() => {mine = false; removing = '';}}>Latest</button>
-              <button class="pill" aria-pressed={mine} onclick={() => {mine = true; removing = '';}}>My videos</button>
+              <button class="pill" aria-pressed={tab === 'latest'} onclick={() => show('latest')}>Latest</button>
+              <button class="pill" aria-pressed={tab === 'following'} onclick={() => show('following')}>Following</button>
+              <button class="pill" aria-pressed={mine} onclick={() => show('mine')}>My videos</button>
             </div>
             <label class="search"><Search size={16}/><input aria-label="Search videos" type="search" placeholder="Search videos or creators" bind:value={query}/></label>
             <button class="pill" aria-label="Refresh videos" disabled={loading} onclick={refresh}><Refresh size={15}/></button>
@@ -580,7 +602,7 @@
           </div>
         {/if}
         {#if error}<p role="alert">{error}</p>{/if}
-        {#if featured && !mine && !query && !creator}
+        {#if featured && tab === 'latest' && !query && !creator}
           <div class="feature">
             {#if featured.poster}<img src={featured.poster} alt="" onerror={e => (e.currentTarget as HTMLImageElement).hidden = true}/>{/if}
             <!-- The whole picture plays the video; the creator's name on it opens their page. -->
@@ -595,9 +617,9 @@
         {:else if !videos.length && !error}
           <div class="empty">
             <Clapperboard size={36}/>
-            <h2>{creator ? 'No videos right now' : query ? 'No matching videos' : mine ? 'No uploads yet' : 'The first screening awaits'}</h2>
-            <p>{creator ? 'New videos will show here.' : query ? 'Try a different title or creator.' : 'Only signed-in members with a verified Orien wallet can browse.'}</p>
-            {#if !creator && !query && feed && !feed.canUpload}
+            <h2>{creator ? 'No videos right now' : query ? 'No matching videos' : mine ? 'No uploads yet' : tab === 'following' ? 'No videos from people you follow' : 'The first screening awaits'}</h2>
+            <p>{creator ? 'New videos will show here.' : query ? 'Try a different title or creator.' : tab === 'following' ? 'Follow a creator and their videos show up here. Your bell tells you about new ones.' : 'Only signed-in members with a verified Orien wallet can browse.'}</p>
+            {#if !creator && !query && tab !== 'following' && feed && !feed.canUpload}
               <button class="pill" onclick={() => uploading = true}>Preview a local video</button>
             {/if}
           </div>
@@ -696,7 +718,6 @@
   article > .by { display:block; margin-top:5px; }
   .tube .maker { display:flex; align-items:center; gap:10px; margin-top:12px; font-size:14px; font-weight:570; color:var(--ink); }
   .tube .maker:hover { opacity:.8; }
-  .portrait { flex:none; width:34px; height:34px; border-radius:50%; background:var(--selected); }
   .tube .details .by { pointer-events:auto; font-size:14px; color:white; }
   .tube .details .by:hover { color:white; text-decoration:underline; }
   .tube .whole { position:absolute; inset:0; z-index:1; border-radius:18px; }

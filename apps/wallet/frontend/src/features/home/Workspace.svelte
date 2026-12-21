@@ -82,11 +82,7 @@
     get client() { return network; },
     open(piece, buy) { shared = { piece, buy, viewer }; pieceIndex = 0; },
     // OrienTube plays only in the Live app for now (docs/orientube.md).
-    watch: import.meta.env.VITE_ORIEN_LIVE_VIDEO === 'true' ? (id, message) => {
-      const from = page;
-      open('OrienTube');
-      if (page === 'OrienTube') tubeStart = { id, from, message };
-    } : undefined,
+    watch: import.meta.env.VITE_ORIEN_LIVE_VIDEO === 'true' ? watchVideo : undefined,
     async send(destination, body, clientId) {
       if (!network || !viewer) throw 'signed-out';
       if (destination === 'community') return network.request(viewer, { kind: 'publish', post: { body } });
@@ -121,6 +117,12 @@
   // A shared video being watched, and the page it was opened from.
   let tubeStart = $state.raw<{ id: string; from: typeof page; message?: number }>();
   $effect(() => { if (page !== 'OrienTube') tubeStart = undefined; });
+  function watchVideo(id: string, message?: number) {
+    const from = page;
+    if (from === 'OrienTube') { void tube?.watch(id); return; }
+    open('OrienTube');
+    if (page === 'OrienTube') tubeStart = { id, from, message };
+  }
   function leaveTube() {
     const back = tubeStart;
     // Back to the message it was shared in. One still being sent has no number yet.
@@ -605,7 +607,8 @@
     {#if controls?.community && viewer}
       {#key viewer}
         <Notices client={network!} {viewer} picture={profiles.picture} disabled={sending}
-          message={openMessages} profile={showProfile} post={id => {
+          message={openMessages} profile={showProfile}
+          video={import.meta.env.VITE_ORIEN_LIVE_VIDEO === 'true' ? id => watchVideo(id) : undefined} post={id => {
             if (page === 'Community' && community) community.post(id);
             else { open('Community'); sharedPost = id; }
           }}/>

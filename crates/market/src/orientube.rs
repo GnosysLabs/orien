@@ -77,6 +77,11 @@ impl App {
         }
         Ok(self)
     }
+
+    /// OrienTube's library, where it is set up.
+    pub(crate) fn orientube_library(&self) -> Option<u64> {
+        self.tube.as_ref().map(|library| library.library_id)
+    }
 }
 
 fn guid(id: &str) -> bool {
@@ -212,6 +217,8 @@ struct Pick<'a> {
     owner: Option<i64>,
     /// Only finished ones, also of the viewer's own.
     finished: bool,
+    /// Only by people the viewer follows.
+    following: bool,
     id: Option<&'a str>,
     /// Older than this video.
     before: Option<&'a str>,
@@ -223,10 +230,11 @@ struct Listed {
 }
 
 /// What `viewer` (?2) may see in the list of library ?1, from account ?3 if given.
-/// ?4 leaves out the viewer's own unfinished ones.
+/// ?4 leaves out the viewer's own unfinished ones, ?5 everyone they don't follow.
 const LISTED: &str = "FROM tube_video v JOIN accounts a ON a.id=v.owner
     WHERE v.library=?1 AND (v.state='ready' OR (NOT ?4 AND v.owner=?2 AND v.state IN ('processing','failed')))
     AND (?3 IS NULL OR v.owner=?3)
+    AND (NOT ?5 OR EXISTS (SELECT 1 FROM follows WHERE follower=?2 AND followed=v.owner))
     AND a.id NOT IN (SELECT account FROM suspended)
     AND NOT EXISTS (SELECT 1 FROM blocks WHERE (blocker=?2 AND blocked=a.id) OR (blocked=?2 AND blocker=a.id))";
 
@@ -275,7 +283,46 @@ impl Store {
                 [],
             )?;
         }
+        // When a video could first be watched. Ones from before this was kept
+        // have none, so they never ring a bell.
+        let has_published: bool = self.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('tube_video') WHERE name='published')",
+            [],
+            |row| row.get(0),
+        )?;
+        if !has_published {
+            self.db
+                .execute("ALTER TABLE tube_video ADD COLUMN published INTEGER", [])?;
+        }
         Ok(())
+    }
+
+    /// The bell's lines for videos by people `account` follows: each one
+    /// finished since they followed its creator, and since `from`.
+    pub(crate) fn video_notices(
+        &self,
+        library: u64,
+        account: i64,
+        from: u64,
+        seen_at: u64,
+    ) -> Result<Vec<Value>> {
+        let mut query = self.db.prepare(
+            "SELECT v.guid,v.title,v.published,a.name,a.picture
+            FROM follows f JOIN tube_video v ON v.owner=f.followed JOIN accounts a ON a.id=v.owner
+            WHERE f.follower=?1 AND v.library=?2 AND v.state='ready' AND v.published>=f.at AND v.published>?3
+            AND a.id NOT IN (SELECT account FROM suspended)
+            AND NOT EXISTS (SELECT 1 FROM blocks WHERE (blocker=?1 AND blocked=a.id) OR (blocked=?1 AND blocker=a.id))
+            ORDER BY v.published DESC,v.id DESC LIMIT 40",
+        )?;
+        let rows = query.query_map(params![account, library, from], |row| {
+            let time: i64 = row.get(2)?;
+            Ok(
+                json!({"kind":"video","video":row.get::<_,String>(0)?,"text":row.get::<_,String>(1)?,
+                "time":time,"unseen":time > seen_at as i64,"others":0,"emojis":[],
+                "people":[{"name":row.get::<_,String>(3)?,"picture":row.get::<_,Option<String>>(4)?}]}),
+            )
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     // Called under the store lock, including the count, before any network call.
@@ -299,9 +346,9 @@ impl Store {
         let mut query = self.db.prepare(&format!(
             "SELECT v.guid,v.title,v.created,v.state,v.seconds,v.poster,a.name,a.id,v.description
             {LISTED}
-            AND (?5 IS NULL OR v.guid=?5)
-            AND (?6 IS NULL OR v.id<(SELECT id FROM tube_video WHERE guid=?6))
-            ORDER BY v.id DESC LIMIT ?7"
+            AND (?6 IS NULL OR v.guid=?6)
+            AND (?7 IS NULL OR v.id<(SELECT id FROM tube_video WHERE guid=?7))
+            ORDER BY v.id DESC LIMIT ?8"
         ))?;
         // One more than fits tells whether there are older ones.
         let picked = params![
@@ -309,6 +356,7 @@ impl Store {
             viewer,
             pick.owner,
             pick.finished,
+            pick.following,
             pick.id,
             pick.before,
             PAGE + 1
@@ -334,7 +382,7 @@ impl Store {
     fn count_videos(&self, library: u64, viewer: i64, pick: &Pick) -> Result<i64> {
         Ok(self.db.query_row(
             &format!("SELECT count(*) {LISTED}"),
-            params![library, viewer, pick.owner, pick.finished],
+            params![library, viewer, pick.owner, pick.finished, pick.following],
             |row| row.get(0),
         )?)
     }
@@ -348,8 +396,9 @@ impl Store {
         let poster =
             poster_file(video.thumbnail_file_name).unwrap_or_else(|| "thumbnail.jpg".into());
         self.db.execute(
-            "UPDATE tube_video SET state=?1,seconds=?2,poster=?3 WHERE guid=?4 AND library=?5 AND state='processing'",
-            params![state, video.length, poster, video.guid, video.video_library_id],
+            "UPDATE tube_video SET state=?1,seconds=?2,poster=?3,published=CASE WHEN ?1='ready' THEN ?6 END
+            WHERE guid=?4 AND library=?5 AND state='processing'",
+            params![state, video.length, poster, video.guid, video.video_library_id, now()],
         )?;
         Ok(())
     }
@@ -490,6 +539,9 @@ struct Browse {
     /// Only the viewer's own, unfinished ones too.
     #[serde(default)]
     mine: bool,
+    /// Only finished ones by people the viewer follows.
+    #[serde(default)]
+    following: bool,
     /// Only this video.
     id: Option<String>,
     /// The last video of the page before, for the next one.
@@ -541,12 +593,13 @@ async fn list(
         };
         let pick = Pick {
             owner,
-            finished: input.creator.is_some() && !input.mine,
+            finished: (input.creator.is_some() || input.following) && !input.mine,
+            following: input.following,
             id: input.id.as_deref(),
             before: input.before.as_deref(),
         };
         listed = store.videos(library, viewer, &pick)?;
-        if owner.is_some() {
+        if owner.is_some() || input.following {
             total = Some(store.count_videos(library.library_id, viewer, &pick)?);
         }
         can_upload = library.creator_codes.contains(&code);
@@ -1022,6 +1075,109 @@ mod tests {
             .unwrap();
         let blocked = feed(&b, json!({"viewer":other,"creator":name})).await;
         assert_eq!((ids(&blocked).len(), &blocked["total"]), (0, &json!(0)));
+    }
+
+    #[test]
+    fn following_someone_lists_their_videos_and_rings_the_bell_for_new_ones() {
+        let store = Store::in_memory().unwrap();
+        let lib = library();
+        let account = |name: &str| store.create_account(name, name).unwrap().id;
+        let (fan, maker, stranger) = (account("Fan"), account("Maker"), account("Stranger"));
+        let video = |n: usize| format!("00000000-0000-4000-8000-{n:012}");
+        let add = |n: usize, who: i64| {
+            store.db.execute(
+                "INSERT INTO tube_video(owner,library,guid,title,created,state) VALUES(?1,12,?2,?3,1,'processing')",
+                params![who, video(n), format!("Clip {n}")],
+            ).unwrap();
+        };
+        let finish = |n: usize| {
+            store
+                .update_video(VideoStatus {
+                    guid: video(n),
+                    video_library_id: 12,
+                    status: 4,
+                    length: Some(9),
+                    thumbnail_file_name: None,
+                })
+                .unwrap()
+        };
+        let pick = Pick {
+            finished: true,
+            following: true,
+            ..Pick::default()
+        };
+        let listed = || -> Vec<String> {
+            let found = store.videos(&lib, fan, &pick).unwrap().videos;
+            assert_eq!(
+                store.count_videos(12, fan, &pick).unwrap(),
+                found.len() as i64
+            );
+            found
+                .iter()
+                .map(|v| v["id"].as_str().unwrap().to_owned())
+                .collect()
+        };
+        let rung = || store.video_notices(12, fan, 0, 0).unwrap();
+
+        // One from before the follow, one a stranger's.
+        add(1, maker);
+        finish(1);
+        store
+            .db
+            .execute("UPDATE tube_video SET published=published-100", [])
+            .unwrap();
+        add(2, stranger);
+        finish(2);
+        assert!(listed().is_empty());
+        store.follow(fan, maker, true).unwrap();
+        assert_eq!(listed(), [video(1)]);
+        assert!(rung().is_empty(), "older than the follow");
+
+        // A new one counts from when it can be watched, not from its upload.
+        add(3, maker);
+        assert_eq!(listed(), [video(1)]);
+        assert!(rung().is_empty());
+        finish(3);
+        assert_eq!(listed(), [video(3), video(1)]);
+        let lines = rung();
+        assert_eq!(lines.len(), 1);
+        assert_eq!(
+            (&lines[0]["video"], &lines[0]["text"], &lines[0]["unseen"]),
+            (&json!(video(3)), &json!("Clip 3"), &json!(true))
+        );
+        assert_eq!(lines[0]["people"][0]["name"], "Maker");
+        assert_eq!(
+            store.video_notices(12, fan, 0, now() + 1).unwrap()[0]["unseen"],
+            false
+        );
+        assert!(store.video_notices(13, fan, 0, 0).unwrap().is_empty());
+
+        // Only bells that ask for videos have them.
+        let has = |lines: Vec<Value>| lines.iter().any(|l| l["kind"] == "video");
+        assert!(!has(store
+            .notices_social(fan, true, true, true, true)
+            .unwrap()));
+        assert!(has(store
+            .notices_watching(fan, true, true, true, true, Some(12))
+            .unwrap()));
+
+        // Removed, blocked or unfollowed, it's gone from both.
+        store
+            .db
+            .execute("INSERT INTO blocks(blocker,blocked) VALUES(?1,?2)", [maker, fan])
+            .unwrap();
+        assert!(listed().is_empty() && rung().is_empty());
+        store.db.execute("DELETE FROM blocks", []).unwrap();
+        store
+            .db
+            .execute(
+                "UPDATE tube_video SET state='removed' WHERE guid=?1",
+                [video(3)],
+            )
+            .unwrap();
+        assert!(rung().is_empty());
+        store.follow(fan, maker, false).unwrap();
+        assert!(listed().is_empty());
     }
 
     #[test]

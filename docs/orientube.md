@@ -56,6 +56,17 @@ My videos ask it for one account's list instead (`creator` or `mine`), 200 at a
 time with `before`, and get the `total`. With a Market from before this, they
 show the ones in the feed. Search covers the videos loaded so far.
 
+## Following
+
+Following someone is also subscribing to their videos. It is the one follow Orien
+Network has: from Community, a creator page or the button under the player.
+**Following** lists finished videos by everyone the viewer follows (`following`
+on the feed, paged as above). A video that finishes processing after they
+followed rings the bell with its title, and the line plays it. Market sends those
+lines only to wallets that ask (`videos=1` on `/notices`), and only a wallet that
+plays OrienTube shows them. Phones get no push. Videos finished before Market kept
+the time (`published`) ring nothing.
+
 ## Edit a video
 
 Creators can change the title, description and thumbnail of their own

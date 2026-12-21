@@ -1,8 +1,6 @@
 <script lang="ts">
   // The top of a creator's page: who they are on Orien Network, from the same
   // profile Community shows. Their name is there at once; the rest fills in.
-  import UserPlus from '@lucide/svelte/icons/user-plus';
-  import UserCheck from '@lucide/svelte/icons/user-check';
   import HandCoins from '@lucide/svelte/icons/hand-coins';
   import MessageCircle from '@lucide/svelte/icons/message-circle';
   import UserRound from '@lucide/svelte/icons/user-round';
@@ -11,6 +9,7 @@
   import { display } from '../../preferences.svelte.ts';
   import { problem, type Profile, type Social } from '../../services/community.ts';
   import { feed } from '../community/feed.svelte.ts';
+  import Follow from './Follow.svelte';
   import Contacts from '../community/Contacts.svelte';
   import Avatar from '../messages/Avatar.svelte';
   import Picture from '../messages/Picture.svelte';
@@ -65,10 +64,7 @@
         {#if mine}
           {#if edit}<button class="pill" onclick={edit}><Pencil size={15}/>Edit profile</button>{/if}
         {:else}
-          <button class="pill" class:solid={!social.you_follow} disabled={f.pending['follow' + person.id]} aria-pressed={social.you_follow}
-            onclick={() => f.follow(person, !social.you_follow, social)}>
-            {#if social.you_follow}<UserCheck size={16}/>{t('Following')}{:else}<UserPlus size={16}/>{t('Follow')}{/if}
-          </button>
+          <Follow {person} {social}/>
           {#if recipient}
             <button class="pill" onclick={() => { if (f.verify(false)) f.dialog = { kind:'tip', name:person.name, picture:person.picture, to:recipient }; }}><HandCoins size={16}/>{t('Tip')}</button>
           {/if}
@@ -108,8 +104,6 @@
   .pill { display:flex; align-items:center; justify-content:center; gap:7px; box-sizing:border-box; min-height:38px; padding:0 15px;
     border:1px solid var(--stroke); border-radius:22px; background:var(--panel); font-size:13px; font-weight:550; white-space:nowrap; }
   .pill:enabled:hover { background:var(--selected); }
-  .pill.solid { background:var(--ink); color:var(--background); border-color:transparent; }
-  .pill.solid:enabled:hover { background:var(--ink); opacity:.85; }
   .round { width:38px; padding:0; }
   .bio { max-width:72ch; margin:16px 0 0; line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; -webkit-user-select:text; }
   .bio, .creator > :global(.contacts), [role=alert] { margin-inline:clamp(14px,2.2cqi,26px); }
