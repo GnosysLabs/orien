@@ -67,10 +67,16 @@
 </div>
 
 <style>
-  .story { position: relative; background: #11131c; color: white; border-radius: 10px; overflow: hidden; margin-top: 12px; isolation: isolate; }
-  img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; }
-  .inside { min-height: 170px; padding: 22px; background: linear-gradient(90deg,#05060cdd,#05060c44); display: flex; flex-direction: column; justify-content: end; align-items: start; gap: 5px; }
-  .story h2 { font-size: clamp(21px, 2vw, 28px); letter-spacing: -.03em; }
-  p { font-size: 13px; max-width: 42ch; }
-  .action { background: #0006; border-color: #fff5; margin-top: 7px; }
+  .story { position: relative; background: var(--surface); color: var(--ink); border: 1px solid var(--divider); border-radius: 12px; overflow: hidden; margin-top: 10px; isolation: isolate; }
+  /* The art fades into the card on the left and at the foot, where the words are. */
+  img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; opacity: .5;
+    -webkit-mask-image: linear-gradient(90deg, transparent 10%, #000 95%), linear-gradient(#000 40%, transparent);
+    -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(90deg, transparent 10%, #000 95%), linear-gradient(#000 40%, transparent);
+    mask-composite: intersect; }
+  .inside { padding: 16px 18px 18px; display: flex; flex-direction: column; justify-content: end; align-items: start; gap: 4px; }
+  .story h2 { font-size: 19px; font-weight: 650; letter-spacing: -.02em; line-height: 1.2; }
+  p { font-size: 13px; max-width: 46ch; color: var(--dim); }
+  .line.name { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  .action { margin-top: 7px; }
 </style>
