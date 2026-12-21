@@ -327,13 +327,28 @@ async fn price(State(app): State<Arc<App>>, headers: HeaderMap, Path((collection
     Ok(Json(json!({ "price": given.orn })).into_response())
 }
 
+// Desktop 2.3.1 converts unsigned JSON prices to strings in exact_units,
+// but its checkout journal only accepts numbers. For that build alone, send
+// the same integer with a decimal point. MOST fits exactly, and all pricing,
+// payment verification and storage continue to use integers.
+fn hold_price(headers: &HeaderMap, units: u64) -> serde_json::Value {
+    const _: () = assert!(MOST < (1 << 53));
+    if headers.get(axum::http::header::USER_AGENT).is_some_and(|v| v == "orien-wallet/2.3.1")
+        && units <= MOST
+    {
+        json!(units as f64)
+    } else {
+        json!(units)
+    }
+}
+
 async fn hold(State(app): State<Arc<App>>, headers: HeaderMap, Path((collection, n)): Path<(String, u32)>) -> Result<Response, Failure> {
     let me = app.signed_in(&headers)?;
     let store = app.store();
     let (price, until) = store.hold_collectable(&collection, n, me, now()).map_err(refuse)?;
     let owner = store.collectable(&collection, n, now())?.owner;
     let wallets: Vec<String> = store.verified_wallets(owner)?.into_iter().map(|w| w.address).collect();
-    Ok(Json(json!({ "price": price, "until": until, "pay_to": wallets.first() })).into_response())
+    Ok(Json(json!({ "price": hold_price(&headers, price), "until": until, "pay_to": wallets.first() })).into_response())
 }
 
 #[derive(Deserialize)]
@@ -416,6 +431,24 @@ mod tests {
                 .unwrap();
         }
         id
+    }
+
+    #[test]
+    fn desktop_231_hold_price_survives_the_wallet_bridge_as_an_exact_number() {
+        use axum::http::header::USER_AGENT;
+        let mut headers = HeaderMap::new();
+        for units in [1, 23_000_000_000, 23_000_000_001, MOST - 1, MOST] {
+            for agent in ["orien-wallet/1.12.27", "orien-wallet/2.3.0", "orien-wallet/2.3.2"] {
+                headers.insert(USER_AGENT, agent.parse().unwrap());
+                assert_eq!(hold_price(&headers, units).as_u64(), Some(units));
+            }
+            headers.insert(USER_AGENT, "orien-wallet/2.3.1".parse().unwrap());
+            let wire = json!({"price": hold_price(&headers, units)}).to_string();
+            let decoded: serde_json::Value = serde_json::from_str(&wire).unwrap();
+            // messages.rs::exact_units stringifies price only when is_u64().
+            assert!(!decoded["price"].is_u64());
+            assert_eq!(decoded["price"].as_f64(), Some(units as f64));
+        }
     }
 
     #[test]
