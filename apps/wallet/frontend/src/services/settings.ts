@@ -2,7 +2,7 @@ import type { Label } from '../labels.ts';
 
 // The desktop exposes only these operations to an unlocked Settings view.
 export type DeviceKey = 'lock' | 'sync' | 'login' | 'background' | 'awake' | 'updates'
-  | 'received' | 'mining' | 'messages' | 'community' | 'developer';
+  | 'received' | 'mining' | 'staking' | 'messages' | 'community' | 'developer';
 export type Update = { current?: boolean; failed?: boolean; version?: string; installed?: boolean };
 export type Device = Record<Exclude<DeviceKey, 'login'>, boolean> & {
   systemAlerts?: boolean; lockAvailable?: boolean; login: boolean | null; version: string; live: boolean; update?: Update | null;

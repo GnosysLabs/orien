@@ -1,4 +1,4 @@
-//! Local notifications for ORN and mining contain no amounts. Message
+//! Local notifications for ORN, mining and staking contain no amounts. Message
 //! notifications name who wrote and show the text, as 1.x did. The first
 //! observation after starting or changing accounts is a baseline.
 use crate::{
@@ -188,6 +188,8 @@ struct Watch {
     epoch: Option<u64>,
     payments: HashSet<(u64, String)>,
     rewards: HashSet<u64>,
+    /// The epochs that paid staking rewards.
+    staked: HashSet<u64>,
 }
 
 impl Watch {
@@ -280,7 +282,7 @@ impl Watch {
     }
 
     fn history(&mut self, app: &AppHandle, prefs: Prefs) -> Result<()> {
-        if !(prefs.received || prefs.mining) {
+        if !(prefs.received || prefs.mining || prefs.staking) {
             self.epoch = None;
             return Ok(());
         }
@@ -303,6 +305,7 @@ impl Watch {
         .saturating_sub(1);
         let mut payments = HashSet::new();
         let mut rewards = HashSet::new();
+        let mut staked = HashSet::new();
         // Complete pages only. Epoch and order remain stable when a payment
         // gains a timestamp at checkpoint close.
         for _ in 0..32 {
@@ -320,6 +323,9 @@ impl Watch {
                 match item.income {
                     Income::Mining => {
                         rewards.insert(item.epoch);
+                    }
+                    Income::Fees => {
+                        staked.insert(item.epoch);
                     }
                     Income::Payment | Income::Claim => {
                         if let Some((sender, seq)) = item.order {
@@ -347,17 +353,24 @@ impl Watch {
                 if prefs.mining && saved.mining && !rewards.is_subset(&self.rewards) {
                     notify(app, "You earned a mining reward.");
                 }
+                if prefs.staking && saved.staking && !staked.is_subset(&self.staked) {
+                    notify(app, "You earned a staking reward.");
+                }
             } else {
                 self.payments.clear();
                 self.rewards.clear();
+                self.staked.clear();
             }
             self.owner = owner;
             self.epoch = Some(page.epoch);
             self.payments.extend(payments);
             self.rewards.extend(rewards);
+            self.staked.extend(staked);
             self.payments
                 .retain(|(epoch, _)| *epoch >= page.epoch.saturating_sub(1));
             self.rewards
+                .retain(|epoch| *epoch >= page.epoch.saturating_sub(1));
+            self.staked
                 .retain(|epoch| *epoch >= page.epoch.saturating_sub(1));
             return Ok(());
         }

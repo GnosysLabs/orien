@@ -411,6 +411,8 @@
   "Mining in large pages of memory, for extra speed.": "Майнинг в больших страницах памяти для дополнительной скорости.",
   "Mining reward": "Награда за майнинг",
   "Mining rewards": "Награды за майнинг",
+  "Staking rewards": "Награды за стейкинг",
+  "What your staked ORN earn each hour": "Сколько ваши ORN в стейкинге приносят каждый час",
   "Moderator": "Модератор",
   "More": "Ещё",
   "More below": "Ниже есть ещё",
@@ -2175,6 +2177,10 @@
     [
       "^You mined ([0-9.,]+) ORN$",
       "Вы добыли {0} ORN"
+    ],
+    [
+      "^You earned ([0-9.,]+) ORN from staking$",
+      "Вы заработали {0} ORN на стейкинге"
     ],
     [
       "^You received ([0-9.,]+) ORN$",

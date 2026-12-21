@@ -27,6 +27,8 @@ pub struct Credit {
     pub epoch: u64,
     /// A mining reward, rather than something someone sent.
     pub mined: bool,
+    /// A staking reward: only `Payments::income` has these.
+    pub staked: bool,
 }
 
 /// Where the marketplace learns what was paid to it.
@@ -43,8 +45,14 @@ pub trait Payments: Send + Sync {
                 amount: p.amount,
                 epoch: p.epoch,
                 mined: false,
+                staked: false,
             })
             .collect())
+    }
+    /// What `credits` finds and the staking rewards too, for phones that
+    /// asked to hear about those.
+    fn income(&self, to: &AccountId, from: u64) -> Result<Vec<Credit>> {
+        self.credits(to, from)
     }
     /// The epoch the network is in now.
     fn epoch(&self) -> Result<u64>;
@@ -319,21 +327,34 @@ impl Payments for Network {
     }
 
     fn credits(&self, to: &AccountId, from: u64) -> Result<Vec<Credit>> {
+        let mut credits = self.income(to, from)?;
+        credits.retain(|credit| !credit.staked);
+        Ok(credits)
+    }
+
+    fn income(&self, to: &AccountId, from: u64) -> Result<Vec<Credit>> {
         let page = self.client.history(to, from, 1000).context("no validator keeps history")?;
         Ok(page
             .entries
             .iter()
-            .filter(|entry| matches!(entry.income, Income::Payment | Income::Claim | Income::Mining))
+            .filter(|entry| matches!(entry.income, Income::Payment | Income::Claim | Income::Mining | Income::Fees))
             .map(|entry| Credit {
                 // The order behind it names it; anything without one, by
                 // what and when.
                 key: match entry.order {
                     Some((from, seq)) => format!("{}:{seq}", hex::encode(from.as_bytes())),
+                    // Coins behind two validators can earn the same amount
+                    // in one epoch: the validator tells them apart.
+                    None if entry.income == Income::Fees => {
+                        let behind = entry.counterparty.map(|v| hex::encode(v.as_bytes())).unwrap_or_default();
+                        format!("Fees:{}:{behind}:{}", entry.epoch, entry.amount)
+                    }
                     None => format!("{:?}:{}:{}", entry.income, entry.epoch, entry.amount),
                 },
                 amount: entry.amount,
                 epoch: entry.epoch,
                 mined: entry.income == Income::Mining,
+                staked: entry.income == Income::Fees,
             })
             .collect())
     }
@@ -639,6 +660,8 @@ pub struct Fake {
     pub held: Mutex<Vec<AccountId>>,
     /// Mining rewards: to whom, how much, in which epoch.
     pub mined: Mutex<Vec<(AccountId, u64, u64)>>,
+    /// Staking rewards, likewise.
+    pub earned: Mutex<Vec<(AccountId, u64, u64)>>,
     /// What accounts can spend; any other has plenty.
     pub spendable: Mutex<Vec<(AccountId, u64)>>,
     /// Settled payments by their order: (to, from, seq, amount).
@@ -688,7 +711,7 @@ impl Payments for Fake {
             .received(to, from)?
             .into_iter()
             .enumerate()
-            .map(|(i, p)| Credit { key: format!("paid:{}:{i}", p.epoch), amount: p.amount, epoch: p.epoch, mined: false })
+            .map(|(i, p)| Credit { key: format!("paid:{}:{i}", p.epoch), amount: p.amount, epoch: p.epoch, mined: false, staked: false })
             .collect();
         let mined = self.mined.lock().unwrap();
         credits.extend(mined.iter().enumerate().filter(|(_, (t, _, epoch))| t == to && *epoch >= from).map(|(i, (_, amount, epoch))| Credit {
@@ -696,6 +719,7 @@ impl Payments for Fake {
             amount: *amount,
             epoch: *epoch,
             mined: true,
+            staked: false,
         }));
         // Payments named by their order, as the network names them.
         credits.extend(self.orders.lock().unwrap().iter().filter(|(t, ..)| t == to).map(|(_, from, seq, amount)| Credit {
@@ -703,8 +727,22 @@ impl Payments for Fake {
             amount: *amount,
             epoch: 0,
             mined: false,
+            staked: false,
         }));
         Ok(credits)
+    }
+
+    fn income(&self, to: &AccountId, from: u64) -> Result<Vec<Credit>> {
+        let mut income = self.credits(to, from)?;
+        let earned = self.earned.lock().unwrap();
+        income.extend(earned.iter().enumerate().filter(|(_, (t, _, epoch))| t == to && *epoch >= from).map(|(i, (_, amount, epoch))| Credit {
+            key: format!("earned:{epoch}:{i}"),
+            amount: *amount,
+            epoch: *epoch,
+            mined: false,
+            staked: true,
+        }));
+        Ok(income)
     }
 
     fn operators(&self) -> Option<orien_net::client::Operators> {

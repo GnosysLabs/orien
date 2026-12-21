@@ -24,6 +24,7 @@
   "Get notifications while Orien Wallet is running. Names, amounts and message text stay hidden.": "Orien Wallet 執行時接收通知。姓名、金額及訊息內容都會隱藏。",
   "Incoming ORN payments to the selected wallet": "所選錢包收到的 ORN 款項",
   "New mining rewards for the selected wallet": "所選錢包的新挖礦獎勵",
+  "New staking rewards for the selected wallet": "所選錢包的新質押獎勵",
   "Unread direct and group messages on Orien Network": "Orien Network 上未讀的私訊和群組訊息",
   "New replies, reactions and other Network activity": "新回覆、表情回應和其他網路動態",
   "Close to the tray or menu bar. While mining, the wallet always stays open. Choose Quit to exit.": "關閉時縮到系統匣或選單列。挖礦時錢包會持續執行。選擇「結束」即可關閉。",

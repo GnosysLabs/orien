@@ -7,8 +7,9 @@
 //! network every few seconds what each registered address has received,
 //! and for each new payment, or locked payment claimed for it, tells
 //! Apple's push service to show "You received 25 ORN" on every phone that
-//! registered the address. Mining payouts, fees, refunds and unstaking are
-//! left out: mining pays every hour.
+//! registered the address. Mining rewards seen together are told as one, and
+//! so are staking rewards, but only to phones whose app says it has a switch
+//! for them. Refunds and unstaking are left out.
 //!
 //! Apple's push service is reached with curl, which speaks HTTP/2 as Apple
 //! requires, signed with a short-lived token made from the founder's Apple
@@ -37,7 +38,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// The kinds of notification a phone can turn off.
-pub const MUTABLE: [&str; 5] = ["received", "mining", "market", "swaps", "community"];
+pub const MUTABLE: [&str; 6] = ["received", "mining", "staking", "market", "swaps", "community"];
 
 /// Wallets one phone may ask about.
 pub const MAX_ADDRESSES: usize = 50;
@@ -112,6 +113,13 @@ impl Store {
         if !has_mute {
             self.db.execute("ALTER TABLE push_tokens ADD COLUMN mute TEXT NOT NULL DEFAULT ''", [])?;
         }
+        // Whether the phone's app asked for staking rewards. They come every
+        // hour, and apps from before the switch could not turn them off.
+        let has_staking: bool =
+            self.db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('push_tokens') WHERE name = 'staking'", [], |row| row.get(0))?;
+        if !has_staking {
+            self.db.execute("ALTER TABLE push_tokens ADD COLUMN staking INTEGER NOT NULL DEFAULT 0", [])?;
+        }
         Ok(())
     }
 
@@ -120,9 +128,10 @@ impl Store {
     /// `account` is the Market account the app is signed in to, if any:
     /// registering again signed out stops its messages reaching the phone.
     /// `mute` lists the kinds of notification turned off: "received",
-    /// "mining", "market" or "swaps"; anything else is ignored.
+    /// "mining", "staking", "market" or "swaps"; anything else is ignored.
+    /// `staking` says the app wants staking rewards; without it they never come.
     /// `token` is as `device_token` keeps it ("fcm:" in front for Android).
-    pub fn register_push(&self, token: &str, sandbox: bool, addresses: &[String], account: Option<i64>, mute: &[String]) -> Result<usize> {
+    pub fn register_push(&self, token: &str, sandbox: bool, addresses: &[String], account: Option<i64>, mute: &[String], staking: bool) -> Result<usize> {
         let token = match token.strip_prefix(FCM) {
             Some(android) => device_token(android, true)?,
             None => device_token(token, false)?,
@@ -146,9 +155,9 @@ impl Store {
         }
         let tx = self.db.unchecked_transaction()?;
         tx.execute(
-            "INSERT INTO push_tokens (token, sandbox, updated, account, mute) VALUES (?1, ?2, ?3, ?4, ?5)
-             ON CONFLICT(token) DO UPDATE SET sandbox = ?2, updated = ?3, account = ?4, mute = ?5",
-            params![token, sandbox, now() as i64, account, muted],
+            "INSERT INTO push_tokens (token, sandbox, updated, account, mute, staking) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT(token) DO UPDATE SET sandbox = ?2, updated = ?3, account = ?4, mute = ?5, staking = ?6",
+            params![token, sandbox, now() as i64, account, muted, staking],
         )?;
         tx.execute("DELETE FROM push_addresses WHERE token = ?1", [&token])?;
         for address in &tidy {
@@ -203,11 +212,13 @@ impl Store {
 
     /// The phones that ask about `address`: their tokens, and whether each
     /// is a development build's.
-    /// The phones that ask about `address` and haven't muted `kind`.
+    /// The phones that ask about `address` and haven't muted `kind`; for
+    /// "staking", only those that asked for it.
     fn phones_for(&self, address: &str, kind: &str) -> Result<Vec<(String, bool)>> {
         let mut statement = self.db.prepare(
             "SELECT t.token, t.sandbox FROM push_addresses a JOIN push_tokens t ON t.token = a.token
-             WHERE a.address = ?1 AND instr(',' || t.mute || ',', ',' || ?2 || ',') = 0",
+             WHERE a.address = ?1 AND instr(',' || t.mute || ',', ',' || ?2 || ',') = 0
+               AND (?2 <> 'staking' OR t.staking = 1)",
         )?;
         let rows = statement.query_map(params![address, kind], |row| Ok((row.get(0)?, row.get(1)?)))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -248,8 +259,17 @@ pub fn received_text(amount: u64) -> String {
 /// "You mined 12.35 ORN": rewards rounded to hundredths, since a share of an
 /// epoch's coins rarely comes out round.
 pub fn mined_text(amount: u64) -> String {
+    format!("You mined {} ORN", grouped(rounded(amount)))
+}
+
+/// "You earned 0.42 ORN from staking", rounded like mining rewards.
+pub fn staked_text(amount: u64) -> String {
+    format!("You earned {} ORN from staking", grouped(rounded(amount)))
+}
+
+fn rounded(amount: u64) -> u64 {
     let hundredths = (amount + 5_000_000) / 10_000_000 * 10_000_000;
-    format!("You mined {} ORN", grouped(if hundredths == 0 { amount } else { hundredths }))
+    if hundredths == 0 { amount } else { hundredths }
 }
 
 /// ORN written as people write them: "1,234.5".
@@ -679,7 +699,7 @@ pub fn check_once(app: &App, notify: &dyn Notify) -> Result<usize> {
     for (address, primed) in watched {
         let Ok(bytes) = hex::decode(&address) else { continue };
         let Ok(id) = <[u8; 32]>::try_from(bytes) else { continue };
-        let credits = match payments.credits(&orien_crypto::Hash32(id), from) {
+        let credits = match payments.income(&orien_crypto::Hash32(id), from) {
             Ok(credits) => credits,
             Err(error) => {
                 eprintln!("push: cannot read what {}… received: {error:#}", &address[..8]);
@@ -687,20 +707,25 @@ pub fn check_once(app: &App, notify: &dyn Notify) -> Result<usize> {
             }
         };
         // Each payment on its own; mining rewards seen together, one
-        // notification for all of them.
-        let (mut bodies, mut mined) = (Vec::new(), 0u64);
+        // notification for all of them, and one for staking rewards.
+        let (mut bodies, mut mined, mut staked) = (Vec::new(), 0u64, 0u64);
         for credit in credits {
             if !app.store().first_sight(&address, &credit.key, credit.epoch)? || !primed {
                 continue;
             }
             if credit.mined {
                 mined = mined.saturating_add(credit.amount);
+            } else if credit.staked {
+                staked = staked.saturating_add(credit.amount);
             } else {
                 bodies.push(("received", received_text(credit.amount)));
             }
         }
         if mined > 0 {
             bodies.push(("mining", mined_text(mined)));
+        }
+        if staked > 0 {
+            bodies.push(("staking", staked_text(staked)));
         }
         for (kind, body) in bodies {
             let payload = payload(&body, &address);
@@ -764,9 +789,13 @@ pub struct Register {
     sandbox: bool,
     #[serde(default)]
     addresses: Vec<String>,
-    /// Kinds of notification turned off: "received", "mining", "market", "swaps".
+    /// Kinds of notification turned off: "received", "mining", "staking", "market", "swaps".
     #[serde(default)]
     mute: Vec<String>,
+    /// Whether to tell this phone about staking rewards. Apps without a
+    /// switch for them don't send it, and never hear about them.
+    #[serde(default)]
+    staking: bool,
     /// "android" for a Firebase token; Apple's otherwise.
     #[serde(default)]
     platform: String,
@@ -780,7 +809,7 @@ pub async fn register(State(app): State<Arc<App>>, headers: HeaderMap, Json(body
     // Signed in, the phone also hears about that account's messages and swaps.
     let account = app.signed_in(&headers).ok();
     let kept =
-        app.store().register_push(&token, body.sandbox, &body.addresses, account, &body.mute).map_err(|e| Failure::Refused(e.to_string()))?;
+        app.store().register_push(&token, body.sandbox, &body.addresses, account, &body.mute, body.staking).map_err(|e| Failure::Refused(e.to_string()))?;
     Ok(Json(json!({ "addresses": kept, "account": account.is_some() })).into_response())
 }
 
@@ -803,7 +832,7 @@ mod tests {
     fn a_phone_that_mutes_the_community_hears_no_tips() {
         let store = crate::store::Store::in_memory().unwrap();
         let maya = store.create_account("Maya", "maya").unwrap().id;
-        store.register_push(&"ab".repeat(32), false, &[], Some(maya), &["community".to_string()]).unwrap();
+        store.register_push(&"ab".repeat(32), false, &[], Some(maya), &["community".to_string()], false).unwrap();
         assert!(store.phones_for_account(maya, "community").unwrap().is_empty());
         assert_eq!(store.phones_for_account(maya, "market").unwrap().len(), 1, "messages still come");
     }
@@ -820,6 +849,8 @@ mod tests {
         assert_eq!(mined_text(4_123_456_789), "You mined 4.12 ORN");
         assert_eq!(mined_text(1_829_996_000_000), "You mined 1,830 ORN");
         assert_eq!(mined_text(3_000_000), "You mined 0.003 ORN", "too small to round");
+        assert_eq!(staked_text(4_123_456_789), "You earned 4.12 ORN from staking");
+        assert_eq!(staked_text(3_000_000), "You earned 0.003 ORN from staking");
     }
 
     #[test]
@@ -873,7 +904,7 @@ mod tests {
         assert!(device_token(&fcm, false).is_err(), "not Apple's");
         let store = crate::store::Store::in_memory().unwrap();
         let wallet = "cd".repeat(32);
-        store.register_push(&format!("fcm:{fcm}"), false, std::slice::from_ref(&wallet), None, &[]).unwrap();
+        store.register_push(&format!("fcm:{fcm}"), false, std::slice::from_ref(&wallet), None, &[], false).unwrap();
         assert_eq!(store.phones_for(&wallet, "received").unwrap(), vec![(format!("fcm:{fcm}"), false)]);
         store.unregister_push(&format!("fcm:{fcm}")).unwrap();
         assert!(store.phones_for(&wallet, "received").unwrap().is_empty());

@@ -411,6 +411,8 @@
   "Mining in large pages of memory, for extra speed.": "正在使用大页内存挖矿，以获得更快速度。",
   "Mining reward": "挖矿奖励",
   "Mining rewards": "挖矿奖励",
+  "Staking rewards": "质押奖励",
+  "What your staked ORN earn each hour": "你质押的 ORN 每小时赚取的收益",
   "Moderator": "版主",
   "More": "更多",
   "More below": "向下滚动",
@@ -2175,6 +2177,10 @@
     [
       "^You mined ([0-9.,]+) ORN$",
       "你挖出了 {0} ORN"
+    ],
+    [
+      "^You earned ([0-9.,]+) ORN from staking$",
+      "你通过质押赚取了 {0} ORN"
     ],
     [
       "^You received ([0-9.,]+) ORN$",

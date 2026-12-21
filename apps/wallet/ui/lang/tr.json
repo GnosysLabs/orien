@@ -411,6 +411,8 @@
   "Mining in large pages of memory, for extra speed.": "Ekstra hız için büyük bellek sayfalarında madencilik yapılıyor.",
   "Mining reward": "Madencilik ödülü",
   "Mining rewards": "Madencilik ödülleri",
+  "Staking rewards": "Staking ödülleri",
+  "What your staked ORN earn each hour": "Stake ettiğiniz ORN'lerin her saat kazandırdığı",
   "Moderator": "Moderatör",
   "More": "Daha fazla",
   "More below": "Aşağıda daha fazlası var",
@@ -2175,6 +2177,10 @@
     [
       "^You mined ([0-9.,]+) ORN$",
       "{0} ORN kazdınız"
+    ],
+    [
+      "^You earned ([0-9.,]+) ORN from staking$",
+      "Staking ile {0} ORN kazandınız"
     ],
     [
       "^You received ([0-9.,]+) ORN$",

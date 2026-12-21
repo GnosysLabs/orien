@@ -81,8 +81,11 @@ fn tell() -> bool {
     if *TOLD.lock().unwrap() == now {
         return true;
     }
+    // Asked for by name: the server sends staking rewards only to apps that
+    // have a switch for them. A server from before them ignores it.
+    let staking = !mute.iter().any(|kind| kind == "staking");
     let url = format!("{}/api/market/push/register", crate::board::base());
-    let body = serde_json::json!({ "token": token, "platform": "android", "addresses": addresses, "mute": mute });
+    let body = serde_json::json!({ "token": token, "platform": "android", "addresses": addresses, "mute": mute, "staking": staking });
     let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(15)).user_agent("orien-wallet").build();
     let mut request = agent.post(&url);
     if let Some(cookie) = &session {

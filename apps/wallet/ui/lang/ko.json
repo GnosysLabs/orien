@@ -270,6 +270,8 @@
   "Mining in large pages of memory, for extra speed.": "더 빠른 속도를 위해 대형 메모리 페이지로 채굴 중입니다.",
   "Mining reward": "채굴 보상",
   "Mining rewards": "채굴 보상",
+  "Staking rewards": "스테이킹 보상",
+  "What your staked ORN earn each hour": "스테이킹한 ORN이 매시간 받는 보상",
   "More": "더 보기",
   "More heat, no more ORN": "발열 증가, ORN 증가 없음",
   "My theme": "내 테마",
@@ -2175,6 +2177,10 @@
     [
       "^You mined ([0-9.,]+) ORN$",
       "{0} ORN 채굴함"
+    ],
+    [
+      "^You earned ([0-9.,]+) ORN from staking$",
+      "스테이킹으로 {0} ORN 획득함"
     ],
     [
       "^You received ([0-9.,]+) ORN$",

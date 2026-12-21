@@ -411,6 +411,8 @@
   "Mining in large pages of memory, for extra speed.": "Menambang dengan halaman memori besar, untuk kecepatan ekstra.",
   "Mining reward": "Imbalan penambangan",
   "Mining rewards": "Imbalan penambangan",
+  "Staking rewards": "Imbalan staking",
+  "What your staked ORN earn each hour": "Hasil ORN yang Anda stake setiap jam",
   "Moderator": "Moderator",
   "More": "Lainnya",
   "More below": "Lainnya di bawah",
@@ -2175,6 +2177,10 @@
     [
       "^You mined ([0-9.,]+) ORN$",
       "Anda menambang {0} ORN"
+    ],
+    [
+      "^You earned ([0-9.,]+) ORN from staking$",
+      "Anda mendapat {0} ORN dari staking"
     ],
     [
       "^You received ([0-9.,]+) ORN$",
