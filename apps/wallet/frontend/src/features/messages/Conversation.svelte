@@ -936,7 +936,8 @@
   .own .bubble.skin::before { display: none; }
   .removed { color: var(--dim); font-style: italic; }
   .bubble strong { display: block; margin-top: 3px; font-weight: 570; }
-  .quote { white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
+  /* Not pre-wrap: it showed the gap between the name and the text as an empty line. */
+  .quote { white-space: normal; user-select: text; -webkit-user-select: text; }
   .quote { display: block; text-align: left; max-width: 100%; border-left: 2px solid var(--accent); padding: 1px 0 1px 9px; color: var(--quiet); font-size: 12px; margin: 0 0 6px; }
   time, .edited { display: inline-block; font-size: 10.5px; color: var(--dim); white-space: nowrap; }
   .bubble time, .edited { margin-left: 9px; }
