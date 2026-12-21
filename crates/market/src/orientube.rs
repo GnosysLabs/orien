@@ -859,18 +859,26 @@ async fn remove(
     if !exists {
         return Err(Failure::NotFound);
     }
-    let target = id.clone();
-    tokio::task::spawn_blocking(move || library.remove(&target))
-        .await
-        .map_err(|_| unavailable())?
-        .map_err(|_| unavailable())?;
-    app.store()
-        .db
-        .execute(
+    // Gone from Orien at once, whatever state it's in. The worker deletes it at
+    // Bunny within seconds, and keeps trying if Bunny can't be reached.
+    {
+        let store = app.store();
+        let both = store
+            .db
+            .unchecked_transaction()
+            .map_err(anyhow::Error::from)?;
+        both.execute(
+            "INSERT OR IGNORE INTO tube_cleanup(library,guid) VALUES(?1,?2)",
+            params![library.library_id, id],
+        )
+        .map_err(anyhow::Error::from)?;
+        both.execute(
             "UPDATE tube_video SET state='removed',title='',description='',poster=NULL WHERE guid=?1",
             [id],
         )
         .map_err(anyhow::Error::from)?;
+        both.commit().map_err(anyhow::Error::from)?;
+    }
     Ok(Json(json!({"removed":true})).into_response())
 }
 
@@ -1483,7 +1491,8 @@ mod tests {
             .unwrap();
         let unverified = app.store().create_account("Third", "unlinked").unwrap().id;
         let session = app.store().start_session(unverified).unwrap();
-        let api = routes().with_state(Arc::new(app));
+        let app = Arc::new(app);
+        let api = routes().with_state(app.clone());
         for (name, value) in [
             ("origin", "https://orien.network"),
             ("sec-fetch-site", "same-origin"),
@@ -1543,6 +1552,33 @@ mod tests {
                 assert!(ticket["expires"].as_u64().unwrap() <= now() + 300);
                 assert_eq!(ticket["token"].as_str().unwrap().len(), 64);
             }
+        }
+        // Its owner can delete it finished, processing or failed, once.
+        for state in ["ready", "processing", "failed"] {
+            app.store()
+                .db
+                .execute(
+                    "UPDATE tube_video SET state=?1,title='Clip' WHERE id=?2",
+                    params![state, row],
+                )
+                .unwrap();
+            for status in [StatusCode::OK, StatusCode::NOT_FOUND] {
+                let req = Request::builder()
+                    .uri("/api/market/orientube/remove")
+                    .method("POST")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .header(header::COOKIE, format!("{COOKIE}={a}"))
+                    .body(Body::from(json!({"viewer":owner,"id":ID}).to_string()))
+                    .unwrap();
+                assert_eq!(api.clone().oneshot(req).await.unwrap().status(), status);
+            }
+            let store = app.store();
+            assert_eq!(
+                store.next_cleanup(12, now()).unwrap().as_deref(),
+                Some(ID),
+                "{state}"
+            );
+            store.db.execute("DELETE FROM tube_cleanup", []).unwrap();
         }
     }
 }

@@ -17,6 +17,7 @@
   import Creator from './Creator.svelte';
   import Maker from './Maker.svelte';
   import Dialog from '../community/Dialog.svelte';
+  import Modal from '../../components/Modal.svelte';
   import Toast from '../../components/Toast.svelte';
   import { FeedState, setFeed, type FeedMemory } from '../community/feed.svelte.ts';
   import type { Tip } from '../community/tips.ts';
@@ -78,7 +79,10 @@
   let starting = $state(untrack(() => start));
   let query = $state('');
   let error = $state('');
-  let removing = $state('');
+  // The video its owner is asked about before it goes.
+  let removing = $state.raw<Video>();
+  let deleting = $state(false);
+  let removeError = $state('');
   let uploading = $state(false);
   let file = $state.raw<File>();
   let source = $state('');
@@ -188,7 +192,7 @@
 
   function show(next: typeof tab) {
     tab = next;
-    removing = '';
+    removing = undefined;
     error = '';
   }
 
@@ -261,7 +265,7 @@
     if (saving) return;
     pending = '';
     error = '';
-    removing = '';
+    removing = undefined;
     // From one of their own videos, their page is already underneath.
     if (creator?.name === name) {
       if (active) { active = undefined; restore(); }
@@ -287,21 +291,37 @@
     if (!active) restore();
   }
 
-  async function remove(id: string) {
+  function askRemove(video: Video) {
+    removeError = '';
+    removing = video;
+  }
+
+  async function remove() {
+    const id = removing?.id;
+    if (!id || deleting) return;
+    deleting = true;
+    removeError = '';
     uploads.of(id)?.stop();
     try {
       await call('remove', { id });
       uploads.drop(id);
-      if (active?.video.id === id) active = undefined;
-      removing = '';
-      await refresh();
-    } catch (e) { error = reason(e); }
+      const without = (list: Video[]) => list.filter(v => v.id !== id);
+      if (feed) feed = { ...feed, videos: without(feed.videos) };
+      shelves = Object.fromEntries(Object.entries(shelves).map(([k, s]) => {
+        const videos = without(s.videos);
+        return [k, { ...s, videos, total: s.total - (s.videos.length - videos.length) }];
+      }));
+      if (active?.video.id === id) { active = undefined; restore(); }
+      removing = undefined;
+      void refresh();
+    } catch (e) { removeError = reason(e); }
+    finally { deleting = false; }
   }
 
   // From My videos this takes the page. While watching it opens under the player, which keeps playing.
   async function edit(video: Video) {
     if (saving) return;
-    removing = '';
+    removing = undefined;
     editError = '';
     if (!active) {
       returnTop = scroll.scrollTop;
@@ -428,6 +448,7 @@
   }
 
   export function back() {
+    if (removing) { if (!deleting) removing = undefined; return true; }
     if (shareOpen) { shareOpen = false; return true; }
     if (people?.dialog) { people.dialog = undefined; return true; }
     if (uploading) {
@@ -442,14 +463,13 @@
         // They may have been followed or unfollowed under the player.
         if (key === 'following') void fill();
       }
-    } else if (removing) removing = '';
-    else if (creator) void closeCreator();
+    } else if (creator) void closeCreator();
     else return false;
     return true;
   }
 
   export function keyboard(event: KeyboardEvent) {
-    if ((active || creator) && !editing && !shareOpen && !people?.dialog && event.key === 'Escape' && !document.fullscreenElement) back();
+    if ((active || creator) && !editing && !shareOpen && !removing && !people?.dialog && event.key === 'Escape' && !document.fullscreenElement) back();
   }
 </script>
 
@@ -565,7 +585,8 @@
               </div>
               <div class="tube-row">
                 {#if scope?.send}<button class="pill" aria-haspopup="dialog" onclick={() => shareOpen = true}><Share2 size={15}/>Share</button>{/if}
-                {#if playing.mine}<button class="pill" onclick={() => edit({ ...playing, description: active?.description })}><Pencil size={15}/>Edit</button>{/if}
+                {#if playing.mine}<button class="pill" onclick={() => edit({ ...playing, description: active?.description })}><Pencil size={15}/>Edit</button>
+                  <button class="pill" onclick={() => askRemove(playing)}><Trash size={15}/>Delete</button>{/if}
               </div>
             </div>
             {#if active.description}<p class="description">{active.description}</p>{/if}
@@ -645,15 +666,10 @@
                   <button class="by" data-creator={video.id} onclick={() => openCreator(video.creator, video)}>{video.creator}</button>
                 {/if}
                 {#if video.mine}
-                  {#if removing === video.id}
-                    <div class="tube-row confirm"><button class="pill" onclick={() => removing = ''}>Cancel</button>
-                      <button class="pill danger" onclick={() => remove(video.id)}>{sending ? 'Stop upload' : 'Delete forever'}</button></div>
-                  {:else}
                     <div class="tools">
                       {#if video.state !== 'failed'}<button aria-label={'Edit ' + video.title} title="Edit" onclick={() => edit(video)}><Pencil size={15}/></button>{/if}
-                      <button aria-label={(sending ? 'Stop uploading ' : 'Delete ') + video.title} title={sending ? 'Stop upload' : 'Delete'} onclick={() => removing = video.id}><Trash size={15}/></button>
+                      <button aria-label={(sending ? 'Stop uploading ' : 'Delete ') + video.title} title={sending ? 'Stop upload' : 'Delete'} onclick={() => askRemove(video)}><Trash size={15}/></button>
                     </div>
-                  {/if}
                 {/if}
               </article>
             {/each}
@@ -670,6 +686,20 @@
 {#if people}
   {#if people.dialog}{#key people.dialog}<Dialog dialog={people.dialog}/>{/key}{/if}
   {#if people.status}<Toast><div class="toast" role="status">{tr(people.status)}</div></Toast>{/if}
+{/if}
+
+{#if removing}
+  {@const upload = removing.state === 'processing' ? uploads.of(removing.id) : undefined}
+  {@const sending = !!upload && !upload.done && !upload.error && !deleting}
+  <Modal title={sending ? 'Stop this upload?' : 'Delete this video?'} subtitle={removing.title} z={42} size="sm" busy={deleting}
+    close={() => removing = undefined}>
+    <p>{sending ? 'The video won’t be published.' : 'It’s removed from OrienTube for everyone. This can’t be undone.'}</p>
+    {#if removeError}<p class="problem" role="alert">{removeError}</p>{/if}
+    {#snippet footer()}
+      <button class="action danger" disabled={deleting} onclick={remove}>{deleting ? 'Deleting…' : sending ? 'Stop upload' : 'Delete'}</button>
+      <button class="action" data-autofocus disabled={deleting} onclick={() => removing = undefined}>Cancel</button>
+    {/snippet}
+  </Modal>
 {/if}
 
 {#if shareOpen && active && viewer}
@@ -707,7 +737,7 @@
   .tube .pill[aria-pressed=false] { background:transparent; border-color:transparent; color:var(--quiet); }
   .tube .pill.publish { color:var(--ground); background:var(--ink); border-color:transparent; }
   .tube .pill.publish:not(:disabled):hover { background:var(--ink); opacity:.85; }
-  .tube .danger, .tube [role=alert] { color:var(--danger); }
+  .tube [role=alert], .problem { color:var(--danger); }
   .search { margin-left:auto; width:clamp(200px,35%,380px); min-width:0; color:var(--quiet); }
   .tube input { color:var(--ink); min-width:0; width:100%; padding:0; font:inherit; background:transparent; border:0; }
   .search input { outline:none; }
@@ -754,7 +784,6 @@
   .thumb small { position:absolute; right:8px; bottom:8px; border-radius:5px; background:rgba(9,8,16,.78); padding:3px 6px; color:white; font-size:12px; font-variant-numeric:tabular-nums; }
   .tools { position:absolute; top:8px; right:8px; display:flex; gap:6px; }
   .tube .tools button { border-radius:50%; display:grid; place-items:center; width:36px; height:36px; background:rgba(9,8,16,.78); color:white; }
-  .confirm { margin-top:10px; justify-content:start; flex-wrap:wrap; }
   .empty { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; min-height:clamp(260px,40cqi,440px); padding:24px; gap:12px; }
   .empty p { color:#e0dfed; max-width:35ch; margin:0 0 10px; }
   .tube .empty .pill { background:white; color:#15151d; }
