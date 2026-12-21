@@ -10,9 +10,13 @@ Keep packaged and phone shortcuts hidden until playback works there.
 OrienTube opens inside Orien Wallet. It has no public page, search listing or
 share link. The wallet asks Market for the feed and individual playback grants
 using its existing signed-in session. Members need a verified wallet. Publishing
-is limited to invited creators. The wallet sends the video directly to Bunny
+is limited to invited creators. The wallet sends the video from the creator’s device to Bunny
 Stream, which stores, encodes and delivers it. Market handles metadata, signing
 and cleanup. The validator host does not have to process or relay video.
+If WebKit cannot connect, Mac Live retries through its own loopback server.
+Restart Live after updating its server scripts. Repeating Publish for an
+unchanged draft in the same upload form reuses its unexpired permission.
+Latest shows playable videos only. Unfinished attempts appear in My videos.
 
 ## Connect a private library
 
@@ -74,7 +78,9 @@ and cleanup. The validator host does not have to process or relay video.
   The picker checks 1 GB locally. This is not a provider-enforced spending cap.
   Upload permissions expire after two hours. Restrict invitations to trusted
   creators and set billing alerts before expanding access.
-- Market screens titles when its screener is enabled. There is no automated
+- Market screens titles and optional descriptions together when its screener
+  is enabled. Descriptions are limited to 2,000 characters and returned only
+  with authorized playback. There is no automated
   review of the video itself. A worker checks pending items and handles cleanup
   after account deletion. Keep the library configured for cleanup.
 - No translations, live streaming, separate Contabo archive or paid playback.

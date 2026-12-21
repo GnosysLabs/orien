@@ -1,5 +1,6 @@
 // The Live app owns this server. Never attach a wallet to an existing listener.
 import { createServer } from 'vite';
+import { tubeUpload } from './orientube-tus.mjs';
 import config from '../src-tauri/tauri.conf.json' with { type: 'json' };
 
 const port = Number(process.argv[2]);
@@ -8,6 +9,10 @@ const csp = config.app.security.csp
   .replace('connect-src ', `connect-src 'self' ws://127.0.0.1:${port} `);
 const server = await createServer({
   mode: 'desktop',
+  plugins: [{
+    name: 'orientube-local-upload',
+    configureServer(server) { server.middlewares.use(tubeUpload(port)); },
+  }],
   logLevel: 'error',
   // The ordinary dev server scans the sample app. Keep its dependency cache separate.
   cacheDir: 'node_modules/.vite-desktop',

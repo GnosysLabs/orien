@@ -16,7 +16,7 @@
     mine: boolean; state: 'ready' | 'processing' | 'failed'; seconds: number | null;
   };
   type Feed = { viewer: number; creatorCode: string; configured: boolean; canUpload: boolean; videos: Video[] };
-  type Playback = { library: number; token: string; expires: number };
+  type Playback = { description?: string; library: number; token: string; expires: number };
 
   // The parent keys this page by account. Never reuse a feed, file or iframe between accounts.
   let { viewer, menu, banner, signIn, current = () => true }: {
@@ -25,7 +25,7 @@
   } = $props();
 
   let feed = $state.raw<Feed>();
-  let active = $state<{ video: Video; src: string }>();
+  let active = $state<{ video: Video; src: string; description: string }>();
   let pending = $state('');
   let mine = $state(false);
   let query = $state('');
@@ -35,6 +35,9 @@
   let file = $state.raw<File>();
   let source = $state('');
   let title = $state('');
+  let titleEdited = false;
+  let description = $state('');
+  let reservation: { ticket: Ticket; title: string; description: string } | undefined;
   let progress = $state<number>();
   let uploadError = $state('');
   let scroll: HTMLDivElement;
@@ -42,7 +45,7 @@
   let live = true;
   let stamp = 0;
   let loading = $state(false);
-  const videos = $derived((feed?.videos ?? []).filter(v => (!mine || v.mine) &&
+  const videos = $derived((feed?.videos ?? []).filter(v => (mine ? v.mine : v.state === 'ready') &&
     (v.title + ' ' + v.creator).toLowerCase().includes(query.trim().toLowerCase())));
   const featured = $derived(videos.find(v => v.state === 'ready'));
 
@@ -94,10 +97,10 @@
     pending = video.id;
     error = '';
     try {
-      const { library, token, expires } = await call<Playback>('watch', { id: video.id });
+      const { library, token, expires, description = '' } = await call<Playback>('watch', { id: video.id });
       if (pending !== video.id || uploading || !feed?.videos.some(v => v.id === video.id)) return;
       if (!Number.isSafeInteger(library) || !/^[a-f0-9]{64}$/.test(token) || !Number.isSafeInteger(expires)) throw Error('Invalid playback permission.');
-      active = { video, src: `https://player.mediadelivery.net/embed/${library}/${video.id}?token=${token}&expires=${expires}&autoplay=true` };
+      active = { video, description, src: `https://player.mediadelivery.net/embed/${library}/${video.id}?token=${token}&expires=${expires}&autoplay=true` };
       scroll.scrollTop = 0;
     } catch (e) { error = reason(e); }
     finally { pending = ''; }
@@ -122,8 +125,12 @@
       return;
     }
     uploadError = '';
+    reservation = undefined;
     file = next;
-    title = next.name.replace(/\.[^.]+$/, '').slice(0, 100);
+    if (!titleEdited || !title.trim()) {
+      titleEdited = false;
+      title = next.name.replace(/\.[^.]+$/, '').slice(0, 100);
+    }
     source = URL.createObjectURL(next);
   }
 
@@ -131,6 +138,10 @@
     if (source) URL.revokeObjectURL(source);
     source = '';
     file = undefined;
+    reservation = undefined;
+    title = '';
+    titleEdited = false;
+    description = '';
     uploadError = '';
     uploading = false;
   }
@@ -142,9 +153,14 @@
     progress = 0;
     uploadError = '';
     try {
-      const ticket = await call<Ticket>('upload', { title: title.trim() });
+      const draft = { title: title.trim(), description: description.trim() };
+      if (!reservation || reservation.title !== draft.title || reservation.description !== draft.description ||
+          reservation.ticket.expires <= Date.now() / 1000) {
+        const ticket = await call<Ticket>('upload', draft);
+        reservation = { ticket, ...draft };
+      }
       if (ctrl.signal.aborted) return;
-      await uploadVideo(file, title.trim(), ticket, ctrl.signal, n => progress = n);
+      await uploadVideo(file, draft.title, reservation.ticket, ctrl.signal, n => progress = n);
       closeUpload();
       query = '';
       mine = true;
@@ -196,7 +212,16 @@
             <input type="file" accept="video/*" aria-label="Video file" disabled={progress !== undefined} onchange={e => {choose(e.currentTarget.files?.[0]); e.currentTarget.value = '';}}/>
             {#if !source}<small>Local preview · Up to 1 GB</small>{/if}
           </label>
-          {#if file}<label>Title<input class="title" maxlength="100" disabled={progress !== undefined} bind:value={title}/></label>{/if}
+          <label>
+            <span class="tube-row">Title <small aria-hidden="true">{title.length}/100</small></span>
+            <input class="field" required maxlength="100" placeholder="Give your video a title"
+              disabled={progress !== undefined} bind:value={title} oninput={() => titleEdited = true}/>
+          </label>
+          <label>
+            <span class="tube-row"><span>Description <small>(optional)</small></span><small aria-hidden="true">{description.length}/2,000</small></span>
+            <textarea class="field" rows="4" maxlength="2000" placeholder="Tell members about your video"
+              disabled={progress !== undefined} bind:value={description}></textarea>
+          </label>
           {#if uploadError}<p role="alert">{uploadError}</p>{/if}
           {#if progress !== undefined}
             <p role="status">Uploading · {progress}%</p><progress value={progress} max="100"></progress>
@@ -228,6 +253,7 @@
             <div class="tube-row info"><div><h2>{active.video.title}</h2><p>{active.video.creator}</p></div>
               <button class="pill" aria-label="Close player" onclick={() => active = undefined}><Close size={16}/></button>
             </div>
+            {#if active.description}<p class="description">{active.description}</p>{/if}
           </div>
         {:else if featured && !mine && !query}
           <button class="feature" onclick={() => play(featured)} disabled={!!pending}>
@@ -258,7 +284,7 @@
                     {#if video.seconds}<small>{duration(video.seconds)}</small>{/if}
                   </span>
                   <strong>{video.title}</strong>
-                  <span>{video.state === 'ready' ? video.creator : video.state === 'failed' ? 'Upload failed' : 'Processing…'}</span>
+                  <span>{video.state === 'ready' ? video.creator : video.state === 'failed' ? 'Upload failed' : 'Awaiting upload or processing…'}</span>
                 </button>
                 {#if video.mine}
                   {#if removing === video.id}
@@ -289,7 +315,7 @@
   .toolbar { flex-wrap:wrap; margin-bottom:20px; }
   .tube button { cursor:pointer; color:inherit; font:inherit; border:none; background:transparent; padding:0; }
   .tube button:disabled, .picker:has(:disabled) { cursor:default; opacity:.55; }
-  .tube .pill, .search, .tube .title, .watch-btn { box-sizing:border-box; min-height:38px; padding:0 14px; border:1px solid var(--stroke); border-radius:22px; background:var(--panel); font-size:13px; font-weight:550; white-space:nowrap; }
+  .tube .pill, .search, .watch-btn { box-sizing:border-box; min-height:38px; padding:0 14px; border:1px solid var(--stroke); border-radius:22px; background:var(--panel); font-size:13px; font-weight:550; white-space:nowrap; }
   .tube .pill { justify-content:center; width:auto; }
   .tube .pill[aria-label] { padding:0; width:38px; }
   .tube .pill[aria-pressed=true], .tube .pill:not(:disabled):hover { background:var(--selected); }
@@ -300,7 +326,7 @@
   .search { margin-left:auto; width:clamp(200px,35%,380px); min-width:0; color:var(--quiet); }
   .tube input { color:var(--ink); min-width:0; width:100%; padding:0; font:inherit; background:transparent; border:0; }
   .search input { outline:none; }
-  .tube button:focus-visible, .search:focus-within, .picker:focus-within { outline:2px solid var(--ink); outline-offset:2px; }
+  .tube button:focus-visible, .field:focus-visible, .search:focus-within, .picker:focus-within { outline:2px solid var(--ink); outline-offset:2px; }
   .tube :is(h2, strong, p, code, .details, .item) { overflow-wrap:anywhere; }
   .tube h2 { font-size:clamp(19px,3cqi,26px); letter-spacing:-.025em; line-height:1.18; font-weight:600; margin:0; }
   .tube p { color:var(--quiet); line-height:1.5; margin:6px 0; }
@@ -315,6 +341,7 @@
   .watch { margin-bottom:26px; }
   .watch iframe, .studio video { display:block; width:100%; aspect-ratio:16 / 9; max-height:65vh; background:#050509; border:0; border-radius:14px; }
   .info { margin-top:16px; }
+  .watch .description { margin:14px 0 0; color:var(--ink); white-space:pre-wrap; user-select:text; -webkit-user-select:text; }
   .shelf { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr)); gap:24px 16px; }
   article { position:relative; min-width:0; }
   .tube .item { display:grid; gap:5px; width:100%; text-align:left; color:var(--quiet); font-size:13px; }
@@ -328,10 +355,13 @@
   .tube .empty .pill { background:white; color:#15151d; }
   .studio { display:grid; gap:16px; width:min(100%,680px); margin:0 auto; }
   .studio label { display:grid; gap:8px; font-weight:550; min-width:0; }
-  .studio .title { border-radius:10px; min-height:44px; font-size:16px; }
-  .picker { position:relative; justify-items:center; padding:clamp(34px,8cqi,76px) 12px; border:1px dashed var(--quiet); border-radius:16px; background:var(--panel); }
+  .studio video { max-height:clamp(148px,28vh,260px); }
+  .studio small { color:var(--quiet); font-size:12px; font-weight:450; font-variant-numeric:tabular-nums; }
+  .studio .field { box-sizing:border-box; width:100%; min-height:44px; padding:11px 14px; border:1px solid var(--stroke); border-radius:10px; background:var(--panel); color:var(--ink); font:inherit; font-weight:400; line-height:1.5; }
+  .studio textarea.field { resize:vertical; min-height:96px; }
+  .field::placeholder { color:var(--quiet); }
+  .picker { position:relative; justify-items:center; padding:clamp(20px,4vh,36px) 12px; border:1px dashed var(--quiet); border-radius:16px; background:var(--panel); }
   .picker.replace { display:flex; justify-content:center; border:none; padding:12px; }
-  .picker small { color:var(--quiet); }
   .picker input { cursor:pointer; position:absolute; inset:0; height:100%; opacity:0; }
   .studio code { user-select:text; -webkit-user-select:text; }
   progress { width:100%; }
