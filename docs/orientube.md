@@ -37,8 +37,16 @@ and cleanup. The validator host does not have to process or relay video.
    to the service and restart Market for changes to take effect.
 4. For local testing add `--orientube-config "$HOME/.config/orien/orientube.json"`
    to the Market command. In production provision that file outside Git, readable
-   only by the service owner, and pass the service its path with
-   `--orientube-config`. Keep secrets out of wallet builds, screenshots and chat.
+   only by the service owner. Set the path in a systemd drop-in for
+   `orien-market.service` so that a rollback to an older binary can ignore it.
+
+   ```ini
+   [Service]
+   Environment=ORIEN_MARKET_ORIENTUBE_CONFIG=/etc/orien-market/orientube.json
+   ```
+
+   Reload systemd before deploying Market. Keep secrets out of the unit,
+   wallet builds, screenshots and chat.
 5. Use a short, non-sensitive test clip. Verify upload progress and processing
    in **My videos**, then check playback from another verified wallet. Confirm
    a signed-out wallet cannot browse. Check that unsigned player, thumbnail

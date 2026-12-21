@@ -52,7 +52,7 @@ struct Args {
     #[arg(long)]
     klipy_key: Option<PathBuf>,
     /// Private Bunny Stream library settings for OrienTube. Omit for read-only mode.
-    #[arg(long)]
+    #[arg(long, env = "ORIEN_MARKET_ORIENTUBE_CONFIG")]
     orientube_config: Option<PathBuf>,
     /// The Discord bot's alert inbox, such as http://127.0.0.1:7301/alert:
     /// problems (screening failing, for one) are posted in its private
