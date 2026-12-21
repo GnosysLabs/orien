@@ -111,9 +111,9 @@ impl Library {
     }
 
     // Embed view tokens and direct CDN asset tokens use different Bunny formats.
-    fn player(&self, id: &str, expires: u64) -> Value {
+    fn player(&self, id: &str, expires: u64, description: String) -> Value {
         let signed = format!("{}{id}{expires}", self.token_key);
-        json!({"library":self.library_id,"expires":expires,"token":hex::encode(openssl::sha::sha256(signed.as_bytes()))})
+        json!({"library":self.library_id,"expires":expires,"description":description,"token":hex::encode(openssl::sha::sha256(signed.as_bytes()))})
     }
 
     fn poster(&self, id: &str, file: &str, expires: u64) -> Result<String> {
@@ -188,7 +188,7 @@ impl Store {
             "CREATE TABLE IF NOT EXISTS tube_video (
           id INTEGER PRIMARY KEY AUTOINCREMENT, library INTEGER NOT NULL,
           owner INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
-          guid TEXT UNIQUE, title TEXT NOT NULL, created INTEGER NOT NULL,
+          guid TEXT UNIQUE, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL,
           state TEXT NOT NULL DEFAULT 'creating', seconds INTEGER, poster TEXT,
           checked INTEGER NOT NULL DEFAULT 0
         );
@@ -200,15 +200,33 @@ impl Store {
           INSERT OR IGNORE INTO tube_cleanup(library,guid) VALUES(OLD.library,OLD.guid);
         END;",
         )?;
+        let has_description: bool = self.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('tube_video') WHERE name='description')",
+            [],
+            |row| row.get(0),
+        )?;
+        if !has_description {
+            self.db.execute(
+                "ALTER TABLE tube_video ADD COLUMN description TEXT NOT NULL DEFAULT ''",
+                [],
+            )?;
+        }
         Ok(())
     }
 
     // Called under the store lock, including the count, before any network call.
-    fn reserve_video(&self, owner: i64, library: u64, title: &str, at: u64) -> Result<Option<i64>> {
+    fn reserve_video(
+        &self,
+        owner: i64,
+        library: u64,
+        title: &str,
+        description: &str,
+        at: u64,
+    ) -> Result<Option<i64>> {
         let n = self.db.execute(
-            "INSERT INTO tube_video(owner,library,title,created)
-          SELECT ?1,?2,?3,?4 WHERE (SELECT count(*) FROM tube_video WHERE owner=?1 AND created>?4-86400) < ?5",
-            params![owner, library, title, at, DAILY_UPLOADS],
+            "INSERT INTO tube_video(owner,library,title,description,created)
+          SELECT ?1,?2,?3,?4,?5 WHERE (SELECT count(*) FROM tube_video WHERE owner=?1 AND created>?5-86400) < ?6",
+            params![owner, library, title, description, at, DAILY_UPLOADS],
         )?;
         Ok((n == 1).then(|| self.db.last_insert_rowid()))
     }
@@ -354,6 +372,8 @@ struct Selection {
 struct Draft {
     viewer: i64,
     title: String,
+    #[serde(default)]
+    description: String,
 }
 
 async fn list(
@@ -384,23 +404,25 @@ async fn watch_video(
 ) -> Answer {
     let viewer = member(&app, &headers, input.viewer)?;
     let library = app.tube.as_ref().ok_or(Failure::NotFound)?;
-    let allowed: bool = app
+    if !guid(&input.id) {
+        return Err(Failure::NotFound);
+    }
+    let description: String = app
         .store()
         .db
         .query_row(
-            "SELECT EXISTS(SELECT 1 FROM tube_video v WHERE guid=?1 AND library=?2 AND state='ready'
+            "SELECT v.description FROM tube_video v WHERE guid=?1 AND library=?2 AND state='ready'
            AND owner NOT IN (SELECT account FROM suspended)
-           AND NOT EXISTS(SELECT 1 FROM blocks WHERE (blocker=?3 AND blocked=v.owner) OR (blocked=?3 AND blocker=v.owner)))",
+           AND NOT EXISTS(SELECT 1 FROM blocks WHERE (blocker=?3 AND blocked=v.owner) OR (blocked=?3 AND blocker=v.owner))",
             params![input.id, library.library_id, viewer],
             |row| row.get(0),
         )
-        .map_err(anyhow::Error::from)?;
-    if !allowed || !guid(&input.id) {
-        return Err(Failure::NotFound);
-    }
+        .optional()
+        .map_err(anyhow::Error::from)?
+        .ok_or(Failure::NotFound)?;
     Ok((
         [(header::CACHE_CONTROL, "private, no-store")],
-        Json(library.player(&input.id, now() + 300)),
+        Json(library.player(&input.id, now() + 300, description)),
     )
         .into_response())
 }
@@ -433,11 +455,17 @@ async fn create(
             "Give the video a title of 1 to 100 characters.".into(),
         ));
     }
-    let text = title.clone();
-    screened(&app, "video title", move |s| s.message(&text)).await?;
+    let description = clean_text(&draft.description);
+    if description.chars().count() > 2000 {
+        return Err(Failure::Refused(
+            "Keep the video description to 2,000 characters or fewer.".into(),
+        ));
+    }
+    let text = format!("{title}\n{description}");
+    screened(&app, "video", move |s| s.message(&text)).await?;
     let row = app
         .store()
-        .reserve_video(owner, library.library_id, &title, now())?
+        .reserve_video(owner, library.library_id, &title, &description, now())?
         .ok_or_else(|| {
             Failure::Refused("You’ve reached the limit of 10 uploads in 24 hours.".into())
         })?;
@@ -492,7 +520,7 @@ async fn remove(
     app.store()
         .db
         .execute(
-            "UPDATE tube_video SET state='removed',title='',poster=NULL WHERE guid=?1",
+            "UPDATE tube_video SET state='removed',title='',description='',poster=NULL WHERE guid=?1",
             [id],
         )
         .map_err(anyhow::Error::from)?;
@@ -505,7 +533,7 @@ pub(crate) fn routes() -> Router<Arc<App>> {
         .route("/api/market/orientube/watch", post(watch_video))
         .route("/api/market/orientube/upload", post(create))
         .route("/api/market/orientube/remove", post(remove))
-        .layer(DefaultBodyLimit::max(2048))
+        .layer(DefaultBodyLimit::max(16 * 1024))
 }
 
 #[cfg(test)]
@@ -542,7 +570,7 @@ mod tests {
         let lib = library();
         let owner = store.create_account("Creator", "one").unwrap().id;
         let id = store
-            .reserve_video(owner, 12, "First post", 100_000)
+            .reserve_video(owner, 12, "First post", "", 100_000)
             .unwrap()
             .unwrap();
         store
@@ -580,20 +608,20 @@ mod tests {
         for _ in 1..DAILY_UPLOADS {
             assert!(
                 store
-                    .reserve_video(owner, 12, "Test", 100_001)
+                    .reserve_video(owner, 12, "Test", "", 100_001)
                     .unwrap()
                     .is_some()
             )
         }
         assert!(
             store
-                .reserve_video(owner, 12, "Test", 100_002)
+                .reserve_video(owner, 12, "Test", "", 100_002)
                 .unwrap()
                 .is_none()
         );
         assert!(
             store
-                .reserve_video(owner, 12, "Test", 200_002)
+                .reserve_video(owner, 12, "Test", "", 200_002)
                 .unwrap()
                 .is_some()
         );
@@ -648,18 +676,19 @@ mod tests {
             creator_codes: vec![code],
             ..library()
         }));
+        let row = app
+            .store()
+            .reserve_video(owner, 12, "Clip", "One\nTwo 🎬", 1)
+            .unwrap()
+            .unwrap();
         app.store()
             .db
             .execute(
-                "INSERT INTO tube_video(library,owner,guid,title,created,state) VALUES(12,?1,?2,'Clip',1,'ready')",
-                params![owner, ID],
+                "UPDATE tube_video SET guid=?1,state='ready' WHERE id=?2",
+                params![ID, row],
             )
             .unwrap();
-        let unverified = app
-            .store()
-            .create_account("Third", "unlinked")
-            .unwrap()
-            .id;
+        let unverified = app.store().create_account("Third", "unlinked").unwrap().id;
         let session = app.store().start_session(unverified).unwrap();
         let api = routes().with_state(Arc::new(app));
         for (name, value) in [
@@ -711,6 +740,7 @@ mod tests {
             assert!(!data.contains("test-only-secret") && !data.contains("test-playback-key"));
             if status == StatusCode::OK && action == "watch" {
                 let ticket: Value = serde_json::from_str(&data).unwrap();
+                assert_eq!(ticket["description"], "One\nTwo 🎬");
                 assert!(ticket["expires"].as_u64().unwrap() <= now() + 300);
                 assert_eq!(ticket["token"].as_str().unwrap().len(), 64);
             }
