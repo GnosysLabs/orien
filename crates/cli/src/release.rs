@@ -238,6 +238,8 @@ pub fn notice(key_path: &Path, network: &Hash32, from: u64, version: &str) -> Re
     println!("signed: from epoch {from}, validators need {version} or later (release key {}, one-time key {leaf})", tree.root().short());
     println!("for LIVE_NOTICES in crates/ledger/src/work.rs:");
     println!("    ({from}, \"{version}\", \"{signature}\"),");
+    println!("on a test network, for orien node --rehearse-notice:");
+    println!("    {from}:{version}:{signature}");
     Ok(())
 }
 
@@ -493,6 +495,22 @@ mod tests {
         .is_err());
         // A program that is not the version it is published as.
         assert!(attempt("mislabelled", &|site| release_folder(site, "9.9.9", "1.0.0", &tree)).is_err());
+    }
+
+    /// A notice uses up a one-time key, like a release signature, so the
+    /// same key never signs two different things.
+    #[cfg(unix)]
+    #[test]
+    fn a_notice_uses_the_next_one_time_key_and_moves_the_counter_on() {
+        let dir = folder("notice");
+        let path = dir.join("release.key");
+        let file = ReleaseKeyFile { seed: hex::encode([7u8; 32]), height: RELEASE_HEIGHT, next: 3, sealed: None };
+        write_key(&path, &file).unwrap();
+        let network = Hash32([5; 32]);
+        notice(&path, &network, 900, "1.13.0").unwrap();
+        assert_eq!(read_key(&path).unwrap().next, 4);
+        assert!(notice(&path, &network, 900, "not a version").is_err());
+        assert_eq!(read_key(&path).unwrap().next, 4, "nothing signed, nothing used");
     }
 
     #[test]
