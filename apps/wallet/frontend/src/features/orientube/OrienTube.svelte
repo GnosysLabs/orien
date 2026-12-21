@@ -7,16 +7,22 @@
   import Refresh from '@lucide/svelte/icons/refresh-cw';
   import Search from '@lucide/svelte/icons/search';
   import Trash from '@lucide/svelte/icons/trash-2';
+  import Pencil from '@lucide/svelte/icons/pencil';
+  import ImageUp from '@lucide/svelte/icons/image-up';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import Comments from './Comments.svelte';
   import { autoGrow } from '../../components/autoGrow.ts';
   import { direct } from '../orienverse/market.ts';
   import { uploadVideo, type Ticket } from './upload.ts';
+  import { posterFrom } from './poster.ts';
 
   type Video = {
     id: string; creator: string; title: string; created: number; poster: string | null;
     mine: boolean; state: 'ready' | 'processing' | 'failed'; seconds: number | null;
+    /** Only on the viewer's own videos. */
+    description?: string | null;
   };
+  type Edited = { id: string; title: string; description: string; poster: string | null };
   type Feed = { viewer: number; creatorCode: string; configured: boolean; canUpload: boolean; videos: Video[] };
   type Playback = { description?: string; library: number; token: string; expires: number };
 
@@ -37,9 +43,12 @@
   let uploading = $state(false);
   let file = $state.raw<File>();
   let source = $state('');
-  let title = $state('');
+  let draft = $state({ title: '', description: '' });
   let titleEdited = false;
-  let description = $state('');
+  // The video being edited. `poster` is a new thumbnail (a JPEG data URL), if one was chosen.
+  let editing = $state<{ video: Video; title: string; description: string; poster: string }>();
+  let saving = $state(false);
+  let editError = $state('');
   let reservation: { ticket: Ticket; title: string; description: string } | undefined;
   let progress = $state<number>();
   let uploadError = $state('');
@@ -55,7 +64,7 @@
     (v.title + ' ' + v.creator).toLowerCase().includes(query.trim().toLowerCase())));
   const featured = $derived(videos.find(v => v.state === 'ready'));
 
-  async function call<T>(action: 'feed' | 'upload' | 'watch' | 'remove' | 'comments', body = {}): Promise<T> {
+  async function call<T>(action: 'feed' | 'upload' | 'watch' | 'edit' | 'remove' | 'comments', body = {}): Promise<T> {
     if (!viewer || !live || !current()) throw Error('Sign in to Orien Network.');
     const answer = await direct('POST', '/orientube/' + action, { viewer, ...body });
     if (!live || !current()) throw Error('The wallet account changed.');
@@ -85,9 +94,9 @@
   onMount(() => {
     void refresh();
     const timer = setInterval(() => {
-      if (!document.hidden && !loading && feed?.videos.some(v => v.state === 'processing')) void refresh();
+      if (!document.hidden && !loading && !editing && feed?.videos.some(v => v.state === 'processing')) void refresh();
     }, 12000);
-    const visible = () => { if (!document.hidden && !loading) void refresh(); };
+    const visible = () => { if (!document.hidden && !loading && !editing) void refresh(); };
     document.addEventListener('visibilitychange', visible);
     return () => {
       live = false;
@@ -156,6 +165,77 @@
     } catch (e) { error = reason(e); }
   }
 
+  // From My videos this takes the page. While watching it opens under the player, which keeps playing.
+  async function edit(video: Video) {
+    if (saving) return;
+    removing = '';
+    editError = '';
+    if (!active) {
+      returnTop = scroll.scrollTop;
+      returnTarget = `[data-video="${CSS.escape(video.id)}"]`;
+    }
+    editing = { video, title: video.title, description: video.description ?? '', poster: '' };
+    if (active) {
+      await tick();
+      scroll.querySelector('.studio')?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    scroll.scrollTop = 0;
+    await tick();
+    if (live && editing) backButton?.focus({ preventScroll: true });
+  }
+
+  function stopEditing() {
+    if (saving) return;
+    editing = undefined;
+    // A slow save can go through after the wallet stops waiting for it.
+    if (editError) void refresh();
+    editError = '';
+    if (!active) restore();
+  }
+
+  function restore() {
+    void tick().then(() => {
+      if (!live || active || editing) return;
+      scroll.scrollTop = returnTop;
+      scroll.querySelector<HTMLButtonElement>(returnTarget)?.focus({ preventScroll: true });
+    });
+  }
+
+  async function choosePoster(next?: File) {
+    const target = editing;
+    if (!next || !target) return;
+    editError = '';
+    try {
+      const poster = await posterFrom(next);
+      if (editing === target) target.poster = poster;
+    } catch {
+      if (editing === target) editError = 'Choose a JPEG, PNG or WebP picture under 8 MB.';
+    }
+  }
+
+  async function save() {
+    if (!editing || saving || !editing.title.trim()) return;
+    const { video, poster } = editing;
+    saving = true;
+    editError = '';
+    try {
+      const saved = await call<Edited>('edit', {
+        id: video.id, title: editing.title.trim(), description: editing.description.trim(),
+        ...(poster && { picture: poster.slice(poster.indexOf(',') + 1) }),
+      });
+      if (feed) feed = { ...feed, videos: feed.videos.map(v => v.id === saved.id ? { ...v, ...saved } : v) };
+      if (active?.video.id === saved.id) {
+        // Keep `active` itself: a new one would reload the player.
+        active.video = { ...active.video, ...saved };
+        active.description = saved.description;
+      }
+      saving = false;
+      stopEditing();
+    } catch (e) { editError = reason(e); }
+    finally { saving = false; }
+  }
+
   function choose(next?: File) {
     if (!next) return;
     if (source) URL.revokeObjectURL(source);
@@ -168,9 +248,9 @@
     uploadError = '';
     reservation = undefined;
     file = next;
-    if (!titleEdited || !title.trim()) {
+    if (!titleEdited || !draft.title.trim()) {
       titleEdited = false;
-      title = next.name.replace(/\.[^.]+$/, '').slice(0, 100);
+      draft.title = next.name.replace(/\.[^.]+$/, '').slice(0, 100);
     }
     source = URL.createObjectURL(next);
   }
@@ -180,28 +260,27 @@
     source = '';
     file = undefined;
     reservation = undefined;
-    title = '';
+    draft = { title: '', description: '' };
     titleEdited = false;
-    description = '';
     uploadError = '';
     uploading = false;
   }
 
   async function publish() {
-    if (!file || !feed?.canUpload || !title.trim() || controller) return;
+    if (!file || !feed?.canUpload || !draft.title.trim() || controller) return;
     const ctrl = new AbortController();
     controller = ctrl;
     progress = 0;
     uploadError = '';
     try {
-      const draft = { title: title.trim(), description: description.trim() };
-      if (!reservation || reservation.title !== draft.title || reservation.description !== draft.description ||
+      const words = { title: draft.title.trim(), description: draft.description.trim() };
+      if (!reservation || reservation.title !== words.title || reservation.description !== words.description ||
           reservation.ticket.expires <= Date.now() / 1000) {
-        const ticket = await call<Ticket>('upload', draft);
-        reservation = { ticket, ...draft };
+        const ticket = await call<Ticket>('upload', words);
+        reservation = { ticket, ...words };
       }
       if (ctrl.signal.aborted) return;
-      await uploadVideo(file, draft.title, reservation.ticket, ctrl.signal, n => progress = n);
+      await uploadVideo(file, words.title, reservation.ticket, ctrl.signal, n => progress = n);
       closeUpload();
       query = '';
       mine = true;
@@ -217,20 +296,17 @@
   export function back() {
     if (uploading) {
       if (controller) controller.abort(); else closeUpload();
-    } else if (active) {
+    } else if (editing) stopEditing();
+    else if (active) {
       active = undefined;
-      void tick().then(() => {
-        if (!live || active) return;
-        scroll.scrollTop = returnTop;
-        scroll.querySelector<HTMLButtonElement>(returnTarget)?.focus({ preventScroll: true });
-      });
+      restore();
     } else if (removing) removing = '';
     else return false;
     return true;
   }
 
   export function keyboard(event: KeyboardEvent) {
-    if (active && event.key === 'Escape' && !document.fullscreenElement) back();
+    if (active && !editing && event.key === 'Escape' && !document.fullscreenElement) back();
   }
 
   function duration(seconds: number) {
@@ -238,12 +314,55 @@
   }
 </script>
 
+{#snippet words(text: { title: string; description: string }, locked: boolean, typed?: () => void)}
+  <label>
+    <span class="tube-row">Title <small aria-hidden="true">{text.title.length}/100</small></span>
+    <input class="field" required maxlength="100" placeholder="Give your video a title"
+      disabled={locked} bind:value={text.title} oninput={typed}/>
+  </label>
+  <label>
+    <span class="tube-row"><span>Description <small>(optional)</small></span><small aria-hidden="true">{text.description.length}/2,000</small></span>
+    <textarea use:autoGrow={text.description} class="field" rows="4" maxlength="2000" placeholder="Tell members about your video"
+      disabled={locked} bind:value={text.description}></textarea>
+  </label>
+{/snippet}
+
+{#snippet editor(change: NonNullable<typeof editing>)}
+  <div class="studio" class:below={!!active}>
+    <h2>Edit video</h2>
+    {#if change.video.state === 'ready'}
+      <div class="cover">
+        <span class="thumb">
+          <Play size={22}/>
+          {#if change.poster || change.video.poster}
+            <img src={change.poster || change.video.poster} alt="Thumbnail" onerror={e => (e.currentTarget as HTMLImageElement).hidden = true}/>
+          {/if}
+        </span>
+        <label class="pill">
+          <ImageUp size={15}/>Change thumbnail
+          <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Thumbnail picture" disabled={saving}
+            onchange={e => {void choosePoster(e.currentTarget.files?.[0]); e.currentTarget.value = '';}}/>
+        </label>
+      </div>
+    {:else}
+      <p>You can change the thumbnail when the video finishes processing.</p>
+    {/if}
+    {@render words(change, saving)}
+    {#if editError}<p role="alert">{editError}</p>{/if}
+    <div class="tube-row actions">
+      <button class="pill" disabled={saving} onclick={stopEditing}>Cancel</button>
+      <button class="pill publish" onclick={save} disabled={saving || !change.title.trim() || (!change.poster &&
+        change.title.trim() === change.video.title && change.description.trim() === (change.video.description ?? ''))}>{saving ? 'Saving…' : 'Save changes'}</button>
+    </div>
+  </div>
+{/snippet}
+
 <div class="tube cbx-page">
   <header data-tauri-drag-region>
     {@render menu()}
-    {#if active || uploading}
-      <button class="return" bind:this={backButton} disabled={progress !== undefined} onclick={back}>
-        <ArrowLeft size={17}/>{mine ? 'Back to My videos' : query ? 'Back to results' : 'Back to videos'}
+    {#if active || uploading || editing}
+      <button class="return" bind:this={backButton} disabled={progress !== undefined || saving} onclick={back}>
+        <ArrowLeft size={17}/>{active && editing ? 'Back to video' : mine ? 'Back to My videos' : query ? 'Back to results' : 'Back to videos'}
       </button>
     {:else}
       <h1><Clapperboard size={17}/>OrienTube</h1>
@@ -269,23 +388,14 @@
             <input type="file" accept="video/*" aria-label="Video file" disabled={progress !== undefined} onchange={e => {choose(e.currentTarget.files?.[0]); e.currentTarget.value = '';}}/>
             {#if !source}<small>Local preview · Up to 1 GB</small>{/if}
           </label>
-          <label>
-            <span class="tube-row">Title <small aria-hidden="true">{title.length}/100</small></span>
-            <input class="field" required maxlength="100" placeholder="Give your video a title"
-              disabled={progress !== undefined} bind:value={title} oninput={() => titleEdited = true}/>
-          </label>
-          <label>
-            <span class="tube-row"><span>Description <small>(optional)</small></span><small aria-hidden="true">{description.length}/2,000</small></span>
-            <textarea use:autoGrow={description} class="field" rows="4" maxlength="2000" placeholder="Tell members about your video"
-              disabled={progress !== undefined} bind:value={description}></textarea>
-          </label>
+          {@render words(draft, progress !== undefined, () => titleEdited = true)}
           {#if uploadError}<p role="alert">{uploadError}</p>{/if}
           {#if progress !== undefined}
             <p role="status">Uploading · {progress}%</p><progress value={progress} max="100"></progress>
             <button class="pill" onclick={() => controller?.abort()}>Stop upload</button>
           {:else if feed?.canUpload}
             <p>Members will see this video under your Orien name when processing finishes.</p>
-            <button class="pill publish" disabled={!file || !title.trim()} onclick={publish}>Publish to OrienTube</button>
+            <button class="pill publish" disabled={!file || !draft.title.trim()} onclick={publish}>Publish to OrienTube</button>
           {:else if feed}
             <p>{feed.configured ? 'Publishing is invite-only during the beta.' : 'Publishing isn’t connected yet.'} Your creator code</p>
             <code>{feed.creatorCode}</code>
@@ -309,13 +419,22 @@
               <button class="pill" disabled={!!pending} onclick={() => play(playing)}>Retry playback</button>
             </div>
           {/if}
-          <div class="info"><h2>{playing.title}</h2><p>{playing.creator}</p></div>
-          {#if active.description}<p class="description">{active.description}</p>{/if}
+          {#if editing}
+            {@render editor(editing)}
+          {:else}
+            <div class="info tube-row">
+              <div><h2>{playing.title}</h2><p>{playing.creator}</p></div>
+              {#if playing.mine}<button class="pill" onclick={() => edit({ ...playing, description: active?.description })}><Pencil size={15}/>Edit</button>{/if}
+            </div>
+            {#if active.description}<p class="description">{active.description}</p>{/if}
+          {/if}
           {#if error}<p role="alert">{error}</p>{/if}
           {#key playing.id}
             <Comments {viewer} {picture} {reason} request={payload => call('comments', { ...payload, id: playing.id })}/>
           {/key}
         </div>
+      {:else if editing}
+        {@render editor(editing)}
       {:else}
         <div class="tube-row toolbar">
           <div class="tube-row">
@@ -363,7 +482,10 @@
                     <div class="tube-row confirm"><button class="pill" onclick={() => removing = ''}>Cancel</button>
                       <button class="pill danger" onclick={() => remove(video.id)}>Delete forever</button></div>
                   {:else}
-                    <button class="trash" aria-label={'Delete ' + video.title} onclick={() => removing = video.id}><Trash size={15}/></button>
+                    <div class="tools">
+                      {#if video.state !== 'failed'}<button aria-label={'Edit ' + video.title} title="Edit" onclick={() => edit(video)}><Pencil size={15}/></button>{/if}
+                      <button aria-label={'Delete ' + video.title} title="Delete" onclick={() => removing = video.id}><Trash size={15}/></button>
+                    </div>
                   {/if}
                 {/if}
               </article>
@@ -417,6 +539,9 @@
   .opening { position:absolute; inset:0; display:grid; place-items:center; color:#eee; text-align:center; padding:16px; max-width:48ch; margin:auto; pointer-events:none; }
   .watch iframe, .studio video { display:block; width:100%; aspect-ratio:16 / 9; background:#050509; border:0; border-radius:14px; }
   .info { margin-top:clamp(20px,2.5cqi,28px); }
+  .info.tube-row { align-items:start; }
+  .info > div { min-width:0; }
+  .info .pill { flex:none; }
   .info p { margin:10px 0 0; }
   .watch .description { margin:14px 0 0; color:var(--ink); white-space:pre-wrap; user-select:text; -webkit-user-select:text; }
   .shelf { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr)); gap:24px 16px; }
@@ -424,14 +549,22 @@
   .tube .item { display:grid; gap:5px; width:100%; text-align:left; color:var(--quiet); font-size:13px; }
   .item strong { font-size:15px; font-weight:590; color:var(--ink); }
   .thumb { display:grid; place-items:center; width:100%; aspect-ratio:16 / 9; border-radius:12px; margin-bottom:5px; }
-  .thumb small, .tube .trash { position:absolute; right:8px; bottom:8px; border-radius:5px; background:rgba(9,8,16,.78); padding:3px 6px; color:white; font-size:12px; font-variant-numeric:tabular-nums; }
-  .tube .trash { top:8px; bottom:auto; border-radius:50%; display:grid; place-items:center; width:36px; height:36px; }
+  .thumb small { position:absolute; right:8px; bottom:8px; border-radius:5px; background:rgba(9,8,16,.78); padding:3px 6px; color:white; font-size:12px; font-variant-numeric:tabular-nums; }
+  .tools { position:absolute; top:8px; right:8px; display:flex; gap:6px; }
+  .tube .tools button { border-radius:50%; display:grid; place-items:center; width:36px; height:36px; background:rgba(9,8,16,.78); color:white; }
   .confirm { margin-top:10px; justify-content:start; flex-wrap:wrap; }
   .empty { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; min-height:clamp(260px,40cqi,440px); padding:24px; gap:12px; }
   .empty p { color:#e0dfed; max-width:35ch; margin:0 0 10px; }
   .tube .empty .pill { background:white; color:#15151d; }
   .studio { display:grid; gap:16px; width:min(100%,680px); margin:0 auto; }
-  .studio label { display:grid; gap:8px; font-weight:550; min-width:0; }
+  .studio.below { margin:clamp(20px,2.5cqi,28px) 0 0; }
+  .studio label:not(.pill) { display:grid; gap:8px; font-weight:550; min-width:0; }
+  .cover { display:flex; flex-wrap:wrap; align-items:center; gap:16px; }
+  .cover .thumb { width:min(100%,280px); margin:0; }
+  .cover .pill { position:relative; overflow:hidden; cursor:pointer; }
+  .cover .pill input { position:absolute; inset:0; height:100%; opacity:0; cursor:pointer; }
+  .cover .pill:focus-within { outline:2px solid var(--ink); outline-offset:2px; }
+  .actions { justify-content:end; }
   .studio video { max-height:clamp(148px,28vh,260px); }
   .studio small { color:var(--quiet); font-size:12px; font-weight:450; font-variant-numeric:tabular-nums; }
   .studio .field { box-sizing:border-box; width:100%; min-height:44px; padding:11px 14px; border:1px solid var(--stroke); border-radius:10px; background:var(--panel); color:var(--ink); font:inherit; font-weight:400; line-height:1.5; }

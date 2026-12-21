@@ -46,6 +46,12 @@ pub fn listing_picture(bytes: &[u8]) -> Result<Vec<u8>> {
     Ok(jpeg(&image.resize_to_fill(LISTING_WIDTH, LISTING_HEIGHT, image::imageops::FilterType::Lanczos3)))
 }
 
+/// An OrienTube video's thumbnail, 16:9, cut to fill.
+pub fn video_poster(bytes: &[u8]) -> Result<Vec<u8>> {
+    let image = decode(bytes)?;
+    Ok(jpeg(&image.resize_to_fill(POSTER_WIDTH, POSTER_HEIGHT, image::imageops::FilterType::Lanczos3)))
+}
+
 /// A profile's wide banner, 3:1, cut to fill.
 pub fn banner(bytes: &[u8]) -> Result<Vec<u8>> {
     let image = decode(bytes)?;
@@ -64,6 +70,10 @@ pub fn post_picture(bytes: &[u8]) -> Result<(Vec<u8>, u32, u32)> {
     };
     Ok((jpeg(&image), image.width(), image.height()))
 }
+
+/// A video thumbnail's width and height, in pixels.
+pub const POSTER_WIDTH: u32 = 1280;
+pub const POSTER_HEIGHT: u32 = 720;
 
 /// A community photo's longest side, at most, in pixels.
 pub const POST_PICTURE: u32 = 2000;

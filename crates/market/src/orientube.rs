@@ -1,7 +1,8 @@
 //! OrienTube only handles metadata. The wallet uploads directly to Bunny
 //! using a signature for one video. Only Bunny can confirm it is playable.
 mod comments;
-use crate::api::{Answer, App, Failure, screened};
+use crate::api::{Answer, App, Failure, refused, screened};
+use crate::images;
 use crate::store::{Store, clean_text, now};
 use anyhow::{Context, Result, ensure};
 use axum::{
@@ -11,7 +12,10 @@ use axum::{
     response::IntoResponse,
     routing::post,
 };
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use base64::{
+    Engine,
+    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
+};
 use rusqlite::{OptionalExtension, params};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -22,6 +26,8 @@ use std::{
 
 const UPLOAD_SECONDS: u64 = 7200;
 const DAILY_UPLOADS: i64 = 10;
+/// An edit may carry a new thumbnail, as base64.
+const EDIT_LIMIT: usize = 4 << 20;
 static HTTP: LazyLock<ureq::Agent> = LazyLock::new(|| {
     ureq::Agent::config_builder()
         .max_redirects(0)
@@ -148,6 +154,22 @@ impl Library {
         Ok(video)
     }
 
+    // Bunny keeps the picture under a new file name. Read it back afterwards.
+    fn set_poster(&self, id: &str, jpeg: &[u8]) -> Result<Option<String>> {
+        HTTP.post(format!("{}/{id}/thumbnail", self.url()))
+            .header("AccessKey", &self.api_key)
+            .header("Content-Type", "application/octet-stream")
+            .send(jpeg)?;
+        Ok(poster_file(self.status(id)?.thumbnail_file_name))
+    }
+
+    fn rename(&self, id: &str, title: &str) -> Result<()> {
+        HTTP.post(format!("{}/{id}", self.url()))
+            .header("AccessKey", &self.api_key)
+            .send_json(json!({"title":title}))?;
+        Ok(())
+    }
+
     fn remove(&self, id: &str) -> Result<()> {
         let result = HTTP
             .delete(format!("{}/{id}", self.url()))
@@ -172,6 +194,20 @@ struct VideoStatus {
     status: u8,
     length: Option<u64>,
     thumbnail_file_name: Option<String>,
+}
+
+fn poster_file(name: Option<String>) -> Option<String> {
+    name.filter(|s| {
+        !s.is_empty()
+            && s.bytes()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
+    })
+}
+
+struct OwnVideo {
+    title: String,
+    description: String,
+    ready: bool,
 }
 
 impl Store {
@@ -235,7 +271,7 @@ impl Store {
 
     fn videos(&self, library: &Library, viewer: i64) -> Result<Vec<Value>> {
         let mut query = self.db.prepare(
-            "SELECT v.guid,v.title,v.created,v.state,v.seconds,v.poster,a.name,a.id
+            "SELECT v.guid,v.title,v.created,v.state,v.seconds,v.poster,a.name,a.id,v.description
             FROM tube_video v JOIN accounts a ON a.id=v.owner
             WHERE v.library=?1 AND (v.state='ready' OR (v.owner=?2 AND v.state IN ('processing','failed')))
             AND a.id NOT IN (SELECT account FROM suspended)
@@ -247,9 +283,12 @@ impl Store {
             let poster = row
                 .get::<_, Option<String>>(5)?
                 .and_then(|file| library.poster(&id, &file, now() + 900).ok());
-            Ok(json!({"id":id, "title":row.get::<_,String>(1)?, "created":row.get::<_,i64>(2)?,
+            let mine = row.get::<_, i64>(7)? == viewer;
+            // Everyone else gets the description with playback.
+            let description = if mine { Some(row.get::<_, String>(8)?) } else { None };
+            Ok(json!({"id":id, "title":row.get::<_,String>(1)?, "description":description, "created":row.get::<_,i64>(2)?,
                 "state":row.get::<_,String>(3)?, "seconds":row.get::<_,Option<u64>>(4)?, "poster":poster,
-                "creator":row.get::<_,String>(6)?, "mine":row.get::<_,i64>(7)?==viewer}))
+                "creator":row.get::<_,String>(6)?, "mine":mine}))
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
@@ -260,19 +299,54 @@ impl Store {
             5 | 6 => "failed",
             _ => return Ok(()),
         };
-        let poster = video
-            .thumbnail_file_name
-            .filter(|s| {
-                !s.is_empty()
-                    && s.bytes()
-                        .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
-            })
-            .unwrap_or_else(|| "thumbnail.jpg".into());
+        let poster =
+            poster_file(video.thumbnail_file_name).unwrap_or_else(|| "thumbnail.jpg".into());
         self.db.execute(
             "UPDATE tube_video SET state=?1,seconds=?2,poster=?3 WHERE guid=?4 AND library=?5 AND state='processing'",
             params![state, video.length, poster, video.guid, video.video_library_id],
         )?;
         Ok(())
+    }
+
+    fn own_video(&self, library: u64, id: &str, owner: i64) -> Result<Option<OwnVideo>> {
+        Ok(self
+            .db
+            .query_row(
+                "SELECT title,description,state='ready' FROM tube_video
+            WHERE guid=?1 AND library=?2 AND owner=?3 AND state IN ('processing','ready')",
+                params![id, library, owner],
+                |row| {
+                    Ok(OwnVideo {
+                        title: row.get(0)?,
+                        description: row.get(1)?,
+                        ready: row.get(2)?,
+                    })
+                },
+            )
+            .optional()?)
+    }
+
+    // Keeps the current poster unless there is a new one. Gives the poster now
+    // in use, or nothing when the video has gone since it was read.
+    fn edit_video(
+        &self,
+        library: u64,
+        id: &str,
+        owner: i64,
+        title: &str,
+        description: &str,
+        poster: Option<&str>,
+    ) -> Result<Option<Option<String>>> {
+        Ok(self
+            .db
+            .query_row(
+                "UPDATE tube_video SET title=?4,description=?5,poster=coalesce(?6,poster)
+            WHERE guid=?1 AND library=?2 AND owner=?3 AND state IN ('processing','ready')
+            RETURNING poster",
+                params![id, library, owner, title, description, poster],
+                |row| row.get(0),
+            )
+            .optional()?)
     }
 
     fn next_cleanup(&self, library: u64, at: u64) -> Result<Option<String>> {
@@ -378,6 +452,16 @@ struct Draft {
     description: String,
 }
 
+#[derive(Deserialize)]
+struct Edit {
+    viewer: i64,
+    id: String,
+    title: String,
+    description: String,
+    /// A new thumbnail: a JPEG, PNG or WebP as base64.
+    picture: Option<String>,
+}
+
 async fn list(
     State(app): State<Arc<App>>,
     headers: HeaderMap,
@@ -443,6 +527,22 @@ fn unavailable() -> Failure {
     Failure::Unavailable("Bunny Stream is unavailable. Try again shortly.".into())
 }
 
+fn checked_text(title: &str, description: &str) -> Result<(String, String), Failure> {
+    let title = clean_text(title).trim().to_owned();
+    if title.is_empty() || title.contains('\n') || title.chars().count() > 100 {
+        return Err(Failure::Refused(
+            "Give the video a title of 1 to 100 characters.".into(),
+        ));
+    }
+    let description = clean_text(description);
+    if description.chars().count() > 2000 {
+        return Err(Failure::Refused(
+            "Keep the video description to 2,000 characters or fewer.".into(),
+        ));
+    }
+    Ok((title, description))
+}
+
 async fn create(
     State(app): State<Arc<App>>,
     headers: HeaderMap,
@@ -461,18 +561,7 @@ async fn create(
             "Uploads are invite-only during the beta.".into(),
         ));
     }
-    let title = clean_text(&draft.title).trim().to_owned();
-    if title.is_empty() || title.contains('\n') || title.chars().count() > 100 {
-        return Err(Failure::Refused(
-            "Give the video a title of 1 to 100 characters.".into(),
-        ));
-    }
-    let description = clean_text(&draft.description);
-    if description.chars().count() > 2000 {
-        return Err(Failure::Refused(
-            "Keep the video description to 2,000 characters or fewer.".into(),
-        ));
-    }
+    let (title, description) = checked_text(&draft.title, &draft.description)?;
     let text = format!("{title}\n{description}");
     screened(&app, "video", move |s| s.message(&text)).await?;
     let row = app
@@ -497,6 +586,90 @@ async fn create(
     Ok((
         [(header::CACHE_CONTROL, "no-store")],
         Json(library.ticket(&id, now() + UPLOAD_SECONDS)),
+    )
+        .into_response())
+}
+
+async fn edit(State(app): State<Arc<App>>, headers: HeaderMap, Json(input): Json<Edit>) -> Answer {
+    let owner = member(&app, &headers, input.viewer)?;
+    let library = app.tube.clone().ok_or(Failure::NotFound)?;
+    let id = input.id;
+    if !guid(&id) {
+        return Err(Failure::NotFound);
+    }
+    let _writer = app.writers.lock(owner).await;
+    let before = {
+        let store = app.store();
+        let video = store
+            .own_video(library.library_id, &id, owner)?
+            .ok_or(Failure::NotFound)?;
+        store.posting_open(owner, now()).map_err(refused)?;
+        video
+    };
+    let (title, description) = checked_text(&input.title, &input.description)?;
+    if input.picture.is_some() && !before.ready {
+        return Err(Failure::Refused(
+            "You can change the thumbnail when the video finishes processing.".into(),
+        ));
+    }
+    let picture = match input.picture {
+        None => None,
+        Some(data) => {
+            let bytes = STANDARD
+                .decode(data)
+                .map_err(|_| Failure::Refused("That thumbnail could not be read.".into()))?;
+            let jpeg = tokio::task::spawn_blocking(move || images::video_poster(&bytes))
+                .await
+                .map_err(|e| Failure::Broken(e.into()))?
+                .map_err(refused)?;
+            Some(jpeg)
+        }
+    };
+    let renamed = title != before.title;
+    if renamed || description != before.description {
+        let text = format!("{title}\n{description}");
+        screened(&app, "video", move |s| s.message(&text)).await?;
+    }
+    let mut poster = None;
+    if let Some(jpeg) = picture {
+        let look = jpeg.clone();
+        screened(&app, "picture", move |s| s.picture(&look)).await?;
+        // Screening can take seconds. Recheck before anything changes at Bunny.
+        member(&app, &headers, owner)?;
+        app.store()
+            .own_video(library.library_id, &id, owner)?
+            .ok_or(Failure::NotFound)?;
+        let (provider, target) = (library.clone(), id.clone());
+        poster = tokio::task::spawn_blocking(move || provider.set_poster(&target, &jpeg))
+            .await
+            .map_err(|_| unavailable())?
+            .map_err(|_| unavailable())?;
+    }
+    member(&app, &headers, owner)?;
+    let poster = app
+        .store()
+        .edit_video(
+            library.library_id,
+            &id,
+            owner,
+            &title,
+            &description,
+            poster.as_deref(),
+        )?
+        .ok_or(Failure::NotFound)?
+        .and_then(|file| library.poster(&id, &file, now() + 900).ok());
+    if renamed {
+        // Members only see Market's title. Bunny's copy is for the operator.
+        let (target, name) = (id.clone(), title.clone());
+        tokio::task::spawn_blocking(move || {
+            if let Err(e) = library.rename(&target, &name) {
+                eprintln!("OrienTube title: {e}")
+            }
+        });
+    }
+    Ok((
+        [(header::CACHE_CONTROL, "private, no-store")],
+        Json(json!({"id":id,"title":title,"description":description,"poster":poster})),
     )
         .into_response())
 }
@@ -545,6 +718,10 @@ pub(crate) fn routes() -> Router<Arc<App>> {
         .route("/api/market/orientube/comments", post(comments::handle))
         .route("/api/market/orientube/watch", post(watch_video))
         .route("/api/market/orientube/upload", post(create))
+        .route(
+            "/api/market/orientube/edit",
+            post(edit).layer(DefaultBodyLimit::max(EDIT_LIMIT)),
+        )
         .route("/api/market/orientube/remove", post(remove))
         .layer(DefaultBodyLimit::max(16 * 1024))
 }
@@ -664,6 +841,172 @@ mod tests {
         assert_ne!(ticket["signature"], lib.ticket(ID, 456)["signature"]);
         assert!(guid(ID));
         assert!(!guid("../library"));
+    }
+
+    #[tokio::test]
+    async fn only_the_owner_can_edit_and_only_they_get_the_description_in_the_feed() {
+        let folder = Folder::open(&std::env::temp_dir().join("orientube-edit-tests")).unwrap();
+        let mut app = App::new(
+            Store::in_memory().unwrap(),
+            folder,
+            "https://orien.network",
+            true,
+            Mailer::log_only(),
+            Screener::refusing_for_tests("forbidden"),
+            Arc::new(Fake::default()),
+            &format!("{:064x}", 1),
+        )
+        .unwrap();
+        let a = sign_in_for_tests(&app, "First");
+        let b = sign_in_for_tests(&app, "Second");
+        let owner = app.store().session(&a).unwrap().unwrap();
+        let other = app.store().session(&b).unwrap().unwrap();
+        app.tube = Some(Arc::new(library()));
+        let row = app
+            .store()
+            .reserve_video(owner, 12, "Clip", "Before", 1)
+            .unwrap()
+            .unwrap();
+        app.store()
+            .db
+            .execute(
+                "UPDATE tube_video SET guid=?1,state='ready',poster='old.jpg' WHERE id=?2",
+                params![ID, row],
+            )
+            .unwrap();
+        let app = Arc::new(app);
+        let api = routes().with_state(app.clone());
+        let send = |who: &str, action: &str, body: Value| {
+            let req = Request::builder()
+                .uri(format!("/api/market/orientube/{action}"))
+                .method("POST")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::COOKIE, format!("{COOKIE}={who}"))
+                .body(Body::from(body.to_string()))
+                .unwrap();
+            let api = api.clone();
+            async move {
+                let res = api.oneshot(req).await.unwrap();
+                let status = res.status();
+                let bytes = axum::body::to_bytes(res.into_body(), 1 << 20)
+                    .await
+                    .unwrap();
+                (
+                    status,
+                    serde_json::from_slice::<Value>(&bytes).unwrap_or_default(),
+                )
+            }
+        };
+        // The title stays the same throughout: a new one is also sent to Bunny.
+        let text = |viewer: i64, title: &str, description: &str| json!({"viewer":viewer,"id":ID,"title":title,"description":description});
+        for (who, body, status) in [
+            (&b, text(other, "Clip", "Mine now"), StatusCode::NOT_FOUND),
+            (&b, text(owner, "Clip", "Mine now"), StatusCode::FORBIDDEN),
+            (&a, text(owner, " ", "After"), StatusCode::BAD_REQUEST),
+            (
+                &a,
+                text(owner, &"x".repeat(101), "After"),
+                StatusCode::BAD_REQUEST,
+            ),
+            (
+                &a,
+                text(owner, "Clip", &"x".repeat(2001)),
+                StatusCode::BAD_REQUEST,
+            ),
+            (
+                &a,
+                text(owner, "Clip", "a forbidden word"),
+                StatusCode::BAD_REQUEST,
+            ),
+            (
+                &a,
+                json!({"viewer":owner,"id":"../library","title":"Clip","description":""}),
+                StatusCode::NOT_FOUND,
+            ),
+        ] {
+            assert_eq!(send(who, "edit", body).await.0, status);
+        }
+        let (_, feed) = send(&a, "feed", json!({"viewer":owner})).await;
+        assert_eq!(feed["videos"][0]["description"], "Before");
+
+        let (status, saved) = send(&a, "edit", text(owner, " Clip ", "After\nit")).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(saved["title"], "Clip");
+        assert_eq!(saved["description"], "After\nit");
+        assert!(
+            saved["poster"]
+                .as_str()
+                .unwrap()
+                .contains("/old.jpg?token=")
+        );
+        let (_, feed) = send(&a, "feed", json!({"viewer":owner})).await;
+        assert_eq!(feed["videos"][0]["description"], "After\nit");
+        let (_, feed) = send(&b, "feed", json!({"viewer":other})).await;
+        assert_eq!(feed["videos"][0]["title"], "Clip");
+        assert!(feed["videos"][0]["description"].is_null());
+
+        // Bigger than the other routes take, and refused for what it is.
+        let picture = |data: String| json!({"viewer":owner,"id":ID,"title":"Clip","description":"With a picture","picture":data});
+        for data in ["not base64!".to_owned(), STANDARD.encode([7u8; 60_000])] {
+            assert_eq!(
+                send(&a, "edit", picture(data)).await.0,
+                StatusCode::BAD_REQUEST
+            );
+        }
+        assert_eq!(
+            send(&a, "edit", picture("A".repeat(EDIT_LIMIT))).await.0,
+            StatusCode::PAYLOAD_TOO_LARGE
+        );
+
+        app.store()
+            .db
+            .execute("UPDATE tube_video SET state='processing'", [])
+            .unwrap();
+        let (status, answer) = send(&a, "edit", picture(STANDARD.encode("x"))).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(answer["error"].as_str().unwrap().contains("processing"));
+        assert_eq!(
+            send(&a, "edit", text(owner, "Clip", "While waiting"))
+                .await
+                .0,
+            StatusCode::OK
+        );
+        for state in ["failed", "removed"] {
+            app.store()
+                .db
+                .execute("UPDATE tube_video SET state=?1", [state])
+                .unwrap();
+            assert_eq!(
+                send(&a, "edit", text(owner, "Clip", "")).await.0,
+                StatusCode::NOT_FOUND
+            );
+        }
+    }
+
+    #[test]
+    fn an_edit_keeps_the_poster_unless_there_is_a_new_one() {
+        let store = Store::in_memory().unwrap();
+        let owner = store.create_account("Creator", "one").unwrap().id;
+        store.db.execute("INSERT INTO tube_video(owner,library,guid,title,created,state,poster) VALUES(?1,12,?2,'Old',1,'ready','old.jpg')", params![owner, ID]).unwrap();
+        let edit = |library, who, poster| {
+            store
+                .edit_video(library, ID, who, "New", "Text", poster)
+                .unwrap()
+        };
+        assert_eq!(edit(13, owner, None), None);
+        assert_eq!(edit(12, owner + 1, None), None);
+        assert_eq!(
+            store.own_video(12, ID, owner).unwrap().unwrap().title,
+            "Old"
+        );
+        assert_eq!(edit(12, owner, None), Some(Some("old.jpg".into())));
+        assert_eq!(
+            edit(12, owner, Some("new.jpg")),
+            Some(Some("new.jpg".into()))
+        );
+        let video = store.own_video(12, ID, owner).unwrap().unwrap();
+        assert_eq!((&*video.title, &*video.description), ("New", "Text"));
+        assert_eq!(poster_file(Some("../x".into())), None);
     }
 
     #[tokio::test]
