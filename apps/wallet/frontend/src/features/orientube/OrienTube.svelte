@@ -54,6 +54,7 @@
   }
 
   function reason(e: unknown) {
+    if (String(e) === 'route not allowed') return 'This version of Orien Wallet can’t open OrienTube. Quit and reopen the updated app.';
     return e instanceof Error ? e.message : String(e) === 'unavailable' ? 'Open OrienTube inside Orien Wallet.' : String(e);
   }
 
@@ -222,7 +223,7 @@
         {#if active}
           <div class="watch">
             {#key active.src}
-              <iframe title={active.video.title} src={active.src} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>
+              <iframe title={active.video.title} src={active.src} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>
             {/key}
             <div class="tube-row info"><div><h2>{active.video.title}</h2><p>{active.video.creator}</p></div>
               <button class="pill" aria-label="Close player" onclick={() => active = undefined}><Close size={16}/></button>
