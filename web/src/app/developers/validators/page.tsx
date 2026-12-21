@@ -337,9 +337,9 @@ export default function ValidatorsPage() {
           </p>
           <ul className="list-disc space-y-2 pl-5">
             <li>
-              <strong>What a validator earns.</strong> At every checkpoint the hour’s fees and 7% of the hour’s new
-              ORN are shared among the validators in proportion to weight. That share rises to 25% with orien 1.12.0,
-              from the epoch announced with that release. You keep everything your own stake earns,
+              <strong>What a validator earns.</strong> At every checkpoint the hour’s fees and 25% of the hour’s new
+              ORN are shared among the validators in proportion to weight (7% before epoch 881, 21 December 2026).
+              You keep everything your own stake earns,
               and your commission on what the coins behind you earn. The rest goes straight to their owners.
             </li>
             <li>
