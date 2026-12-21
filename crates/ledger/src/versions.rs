@@ -182,6 +182,36 @@ impl Versions {
     }
 }
 
+/// Where a node running release `running` stands against the upgrades the
+/// network has noted: what its operator, and anyone staking behind it,
+/// must be told loudly.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lag {
+    /// An upgrade it is not ready for begins with epoch `from`: unless it
+    /// runs `version` or later by then, it leaves the vote at the
+    /// checkpoint before (weight 1, no pay) and stops agreeing with the
+    /// network from `from` on.
+    Coming { from: u64, version: Version },
+    /// An upgrade it was not ready for has begun: it votes with next to
+    /// nothing and earns nothing until it runs `version` or later.
+    Begun { version: Version },
+}
+
+impl Versions {
+    /// What a node running `running` is behind, if anything: an upgrade
+    /// that has begun first, as it bites already, and otherwise the
+    /// soonest still to come that needs a newer release.
+    pub fn lag(&self, running: Version) -> Option<Lag> {
+        if let Some(version) = self.needed.filter(|needed| running < *needed) {
+            return Some(Lag::Begun { version });
+        }
+        self.coming
+            .iter()
+            .find(|(_, version)| running < **version)
+            .map(|(from, version)| Lag::Coming { from: *from, version: *version })
+    }
+}
+
 /// The record once the checkpoint closing `epoch` is noted.
 ///
 /// `members` are the validators of that epoch, with the weights they voted
@@ -249,5 +279,22 @@ mod tests {
         assert!(Version::new(1, 12, 0) > Version::new(1, 11, 10));
         assert_eq!(Version::new(1, 12, 0).to_string(), "1.12.0");
         assert!(Version::parse(env!("CARGO_PKG_VERSION")).is_some());
+    }
+
+    #[test]
+    fn a_node_is_told_what_it_is_behind() {
+        let old = Version::new(1, 12, 0);
+        let new = Version::new(1, 13, 0);
+        let mut versions = Versions::default();
+        assert_eq!(versions.lag(old), None, "nothing announced");
+        versions.coming.insert(900, new);
+        assert_eq!(versions.lag(old), Some(Lag::Coming { from: 900, version: new }));
+        assert_eq!(versions.lag(new), None, "ready for it");
+        assert_eq!(versions.lag(Version::new(1, 13, 2)), None, "newer still");
+        versions.coming.insert(950, Version::new(1, 14, 0));
+        assert_eq!(versions.lag(old), Some(Lag::Coming { from: 900, version: new }), "the soonest first");
+        assert_eq!(versions.lag(new), Some(Lag::Coming { from: 950, version: Version::new(1, 14, 0) }));
+        versions.needed = Some(new);
+        assert_eq!(versions.lag(old), Some(Lag::Begun { version: new }), "one that has begun bites already");
     }
 }

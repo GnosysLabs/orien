@@ -26,7 +26,7 @@ use anyhow::{Context, Result, anyhow, bail};
 use orien_crypto::keytree::{self, KeyTree, TreeSignature};
 use orien_crypto::{Hash32, merkle};
 use orien_ledger::close::{self, Cheat, Decided, Message, NextKey, Pin, Share, Statement};
-use orien_ledger::versions::{MOST_NOTICES, Notice, Release, Version};
+use orien_ledger::versions::{Lag, MOST_NOTICES, Notice, Release, Version};
 use orien_ledger::work::Math;
 use orien_ledger::{
     Accepted, AccountId, Applied, Certificate, Committee, Confirmation, Genesis, Income, Kind, Order, Proofs, Reject,
@@ -803,6 +803,9 @@ struct Core {
     pace: Pace,
     /// When closing work was last looked at.
     tended: Instant,
+    /// When this node last warned that it runs a release older than an
+    /// upgrade the network has noted needs (see `warn_if_behind`).
+    lag_warned: Option<Instant>,
     /// The decided checkpoint of this epoch is on disk.
     checkpoint_saved: bool,
     /// Where to send what this validator says: one queue per other validator.
@@ -972,6 +975,38 @@ impl Core {
         }
     }
 
+    /// Warns loudly, and again every ten minutes (every minute in the last
+    /// hour), while this node runs a release older than an upgrade the
+    /// network has noted needs: at the switch its validator drops out of
+    /// the vote and earns nothing, and so do those staking behind it. An
+    /// operator who turned automatic updates off sees it in the log.
+    fn warn_if_behind(&mut self, now: Instant) {
+        if !self.log {
+            return;
+        }
+        let Some(lag) = self.state.versions().lag(self.release.version) else {
+            self.lag_warned = None;
+            return;
+        };
+        let epoch = self.committee.epoch();
+        let starts_in = match lag {
+            Lag::Coming { from, .. } => Some(
+                self.previous_time
+                    .saturating_add(from.saturating_sub(epoch).saturating_mul(self.epoch_seconds))
+                    .saturating_sub(unix_now()),
+            ),
+            Lag::Begun { .. } => None,
+        };
+        let every = if starts_in.is_some_and(|left| left < 3_600) { 60 } else { 600 };
+        if self.lag_warned.is_some_and(|said| now.saturating_duration_since(said) < Duration::from_secs(every)) {
+            return;
+        }
+        self.lag_warned = Some(now);
+        for line in lag_warning(lag, self.release.version, starts_in, self.index.is_some()) {
+            eprintln!("[{}] {line}", self.name);
+        }
+    }
+
     /// How long the core may sleep when nothing arrives.
     fn rest(&self) -> Duration {
         let tick = if self.closer.busy() { Duration::from_millis(20) } else { Duration::from_millis(200) };
@@ -1116,8 +1151,12 @@ impl Core {
             self.save_checkpoint(&decided);
             if let Some(end) = self.closer.take_end() {
                 self.switch(decided, end);
+                // Each new checkpoint may have noted an upgrade, or begun
+                // one: say where this node stands at once.
+                self.lag_warned = None;
             }
         }
+        self.warn_if_behind(now);
         // Start building a new key tree in good time: a validator with no
         // keys left cannot even announce a replacement.
         if self.next_key.is_none() && !self.building_key && self.leaves.used() >= self.tree.capacity() / 2 {
@@ -2730,6 +2769,7 @@ impl Node {
             closer,
             pace,
             tended: Instant::now(),
+            lag_warned: None,
             checkpoint_saved,
             peers: HashMap::new(),
             share_peers: HashMap::new(),
@@ -2814,8 +2854,68 @@ impl Drop for Node {
     }
 }
 
+/// "about 3 hours", "about 40 minutes": how long until an upgrade begins.
+fn about(seconds: u64) -> String {
+    match seconds {
+        0..120 => "a minute or two".into(),
+        120..5_400 => format!("about {} minutes", seconds.div_ceil(60)),
+        _ => format!("about {} hours", (seconds + 1_800) / 3_600),
+    }
+}
+
+/// The lines a node behind an upgrade writes to its log, loud enough to be
+/// seen scrolling past: what it runs, what the network needs and from when,
+/// what happens if it is not updated, and how to update it.
+fn lag_warning(lag: Lag, running: Version, starts_in: Option<u64>, validator: bool) -> Vec<String> {
+    let bar = "!".repeat(76);
+    let mut lines = vec![bar.clone()];
+    match lag {
+        Lag::Coming { from, version } => {
+            let when = starts_in.map_or(String::new(), |left| format!(", in {}", about(left)));
+            lines.push(format!("!! UPDATE NEEDED: this node runs orien {running}; the network needs {version} from epoch {from}{when}."));
+            if validator {
+                lines.push(format!("!! If it is not on {version} by then, this validator drops out of the vote at the checkpoint"));
+                lines.push(format!("!! before epoch {from} (weight 1). It earns nothing, and neither does anyone staking behind it,"));
+                lines.push(format!("!! until it runs {version}."));
+            } else {
+                lines.push(format!("!! If it is not on {version} by then, it stops agreeing with the network from epoch {from}."));
+            }
+        }
+        Lag::Begun { version } => {
+            lines.push(format!("!! OUT OF DATE: this node runs orien {running}; the network has needed {version} since an upgrade began."));
+            if validator {
+                lines.push("!! This validator is out of the vote (weight 1). It earns nothing, and neither does anyone".into());
+                lines.push(format!("!! staking behind it, until it runs {version}."));
+            } else {
+                lines.push(format!("!! It no longer agrees with the network, and will not until it runs {version}."));
+            }
+        }
+    }
+    lines.push("!! Update it now: orien update".into());
+    lines.push(bar);
+    lines
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_node_behind_an_upgrade_says_so_loudly() {
+        use orien_ledger::versions::{Lag, Version};
+        let (old, new) = (Version::new(1, 12, 0), Version::new(1, 13, 0));
+        let text = super::lag_warning(Lag::Coming { from: 950, version: new }, old, Some(4 * 3_600 + 100), true).join("\n");
+        assert!(text.contains("UPDATE NEEDED: this node runs orien 1.12.0; the network needs 1.13.0 from epoch 950, in about 4 hours."), "{text}");
+        assert!(text.contains("drops out of the vote") && text.contains("anyone staking behind it"), "{text}");
+        assert!(text.contains("orien update"), "{text}");
+        let text = super::lag_warning(Lag::Coming { from: 950, version: new }, old, Some(30 * 60), false).join("\n");
+        assert!(text.contains("in about 30 minutes") && text.contains("stops agreeing with the network from epoch 950"), "{text}");
+        let text = super::lag_warning(Lag::Begun { version: new }, old, None, true).join("\n");
+        assert!(text.contains("OUT OF DATE") && text.contains("out of the vote (weight 1)"), "{text}");
+        assert!(!text.contains('\u{2014}'), "no em dashes");
+        assert_eq!(super::about(90), "a minute or two");
+        assert_eq!(super::about(5_399), "about 90 minutes");
+        assert_eq!(super::about(5 * 3_600 + 1_700), "about 5 hours");
+    }
+
     use super::*;
 
     /// A notice pasted into `LIVE_NOTICES` wrongly would be dropped by every
