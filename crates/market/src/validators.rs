@@ -450,7 +450,7 @@ fn availability(checks: &mut Vec<Check>, network: u64, reported: Option<u64>, ac
     }
     if member.is_some_and(|m| m.stake == orien_ledger::attendance::OUT_WEIGHT && m.account.is_some()) {
         checks.push(Check { id: "suspended", ok: false, says:
-            "Voting weight is suspended. Six consecutive checkpoints must include its statement to restore it.".into() });
+            "Voting weight is suspended. Either six checkpoints in a row went without its statement, and six in a row with it restore it, or it runs a release older than an upgrade the network has begun needs, and it comes back once it runs that release.".into() });
     }
 }
 

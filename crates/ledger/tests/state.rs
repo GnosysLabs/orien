@@ -42,6 +42,8 @@ fn genesis(balances: &[(u8, u64)]) -> Genesis {
         seat_addresses: None,
         delegation_from: None,
         resilience_from: None,
+        versions_from: None,
+        release_key: None,
     }
 }
 

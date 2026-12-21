@@ -190,10 +190,18 @@ pub fn is_out(attendance: &Attendance, member: &Member) -> bool {
 /// weighs more than an eighth, or than an equal share where fewer than
 /// eight of them carry the vote alone.
 ///
+/// A member is out of the vote when `attendance` says so, or when `behind`
+/// marks it: its release is older than an upgrade that has begun needs
+/// (see `versions`).
+///
 /// The seats are raised before anyone is cut, and cutting only raises their
 /// share, so both hold at the end.
-pub fn weigh(members: &mut [Member], attendance: &Attendance, seats_stay: bool) {
-    let out: Vec<bool> = members.iter().map(|member| is_out(attendance, member)).collect();
+pub fn weigh(members: &mut [Member], attendance: &Attendance, behind: &[bool], seats_stay: bool) {
+    let out: Vec<bool> = members
+        .iter()
+        .enumerate()
+        .map(|(i, member)| is_out(attendance, member) || behind.get(i).copied().unwrap_or(false))
+        .collect();
     let mut weights: Vec<u64> =
         members.iter().zip(&out).map(|(member, out)| if *out { OUT_WEIGHT } else { member.stake }).collect();
     let seats: Vec<bool> = members.iter().zip(&out).map(|(member, out)| member.seat.is_some() && !out).collect();

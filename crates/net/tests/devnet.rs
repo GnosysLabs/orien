@@ -6,6 +6,7 @@ use orien_ledger::{
     AccountId, Allocation, Genesis, Kind, Order, Reject, SPARE_HEIGHT, Signature, SignedOrder, Signer, Validator,
     ValidatorInfo, address, sign_stake_proof,
 };
+use orien_ledger::versions::{Notice, ReleaseKey, Version};
 use orien_net::client::{Client, Done, Final, Head, TransferError, rpc};
 use orien_net::keys::{ValidatorKey, Wallet};
 use orien_net::node::{Admission, Limits, Node, NodeConfig};
@@ -58,6 +59,10 @@ struct Options {
     /// The first epoch whose checkpoint keeps the network going when
     /// validators go down, if the network ever does.
     resilience_from: Option<u64>,
+    /// The first epoch whose statements name their validator's release, if
+    /// the network ever does, and the key that signs its notices.
+    versions_from: Option<u64>,
+    release_key: Option<ReleaseKey>,
     /// How many epochs released stake waits.
     unstake_epochs: u64,
     /// How long a staked validator may fail to answer at its address
@@ -92,6 +97,8 @@ impl Default for Options {
             shares: 1_000,
             delegation_from: None,
             resilience_from: None,
+            versions_from: None,
+            release_key: None,
             unstake_epochs: 168,
             patience: Duration::from_secs(15 * 60),
             check: Duration::from_secs(1),
@@ -236,6 +243,8 @@ impl TestNet {
             }),
             delegation_from: options.delegation_from,
             resilience_from: options.resilience_from,
+            versions_from: options.versions_from,
+            release_key: options.release_key,
         };
         let network = genesis.id();
         (TestNet { dir, genesis, network, keys, nodes: Vec::new(), options, direct, proxies }, listeners)
@@ -3539,6 +3548,126 @@ fn a_validator_on_the_old_rules_cannot_stall_or_split_the_network() {
     }
     current.stop();
     stale.stop();
+}
+
+/// Starts `net`'s launch seats, each with the settings `set` gives it.
+fn start_seats(net: &mut TestNet, listeners: Vec<TcpListener>, set: impl Fn(usize, &mut NodeConfig)) {
+    for (i, listener) in listeners.into_iter().enumerate() {
+        let mut config = net.config(i);
+        set(i, &mut config);
+        net.nodes.push(Some(Node::start(config, Some(listener)).unwrap()));
+    }
+}
+
+/// The checkpoints validator `at` holds, from the first.
+fn checkpoints_at(address: &str) -> Vec<orien_ledger::close::Decided> {
+    match rpc(address, &Request::Checkpoints { from: 0, max: 64 }, Duration::from_secs(5)).unwrap() {
+        Response::Checkpoints(checkpoints) => checkpoints,
+        other => panic!("unexpected answer: {other:?}"),
+    }
+}
+
+/// A release that changes the rules at an epoch, with half of the vote slow
+/// to install it: four seats at 25% each, two on the new release and two
+/// still on the one before. Without anything more, the two behind would
+/// stop agreeing at the switch while still holding half the vote, and no
+/// checkpoint could be made: the network would stop. The new release
+/// announces the switch with a notice signed by the release key. At the
+/// checkpoint before it the two behind leave the vote, so the new rules
+/// start with only the updated seats voting, and checkpoints and payments
+/// go on. One of the two then installs the new release, catches up, and
+/// has its weight back.
+#[test]
+fn validators_behind_an_upgrade_leave_the_vote_before_it_and_the_rest_carry_on() {
+    let upgrade_at = 8;
+    let release_key = KeyTree::generate([77; 32], 4);
+    let options = Options {
+        epoch: 1,
+        seat: 750,
+        versions_from: Some(0),
+        release_key: Some(ReleaseKey { root: release_key.root(), height: 4 }),
+        ..Options::default()
+    };
+    let (mut net, listeners) = TestNet::prepare("upgrade", options);
+    let (new, old) = (Version::new(2, 0, 0), Version::new(1, 0, 0));
+    let notice = Notice::sign(&release_key, 0, &net.network, upgrade_at, new);
+    // The new release's rule change: here, the rules for validators going
+    // down, which change the state root from the switch on.
+    let updated = move |config: &mut NodeConfig| {
+        config.release_version = Some(new);
+        config.notices = vec![notice.clone()];
+        config.resilience_from = Some(upgrade_at);
+    };
+    start_seats(&mut net, listeners, |i, config| match i < 2 {
+        true => updated(config),
+        false => config.release_version = Some(old),
+    });
+    let carol = net.address("carol");
+    let client = net.client();
+    assert!(epoch_now(&client) < upgrade_at - 1, "the switch came before the test got going");
+
+    wait_up_to(120, "the network passes the switch", || epoch_now(&client) >= upgrade_at + 4);
+    let weights = weights_now(&net, &client, &[]);
+    println!("after the switch: {}", percent(&weights));
+    assert!(weight_of(&weights, "seat 1") > 1 && weight_of(&weights, "seat 2") > 1);
+    assert_eq!((weight_of(&weights, "seat 3"), weight_of(&weights, "seat 4")), (1, 1));
+    net.pay_through("alice", carol, 7);
+
+    // The seats behind stopped at the switch, holding nothing the others
+    // did not decide.
+    let theirs = checkpoints_at(&net.direct[0]);
+    for behind in [2, 3] {
+        for decided in checkpoints_at(&net.direct[behind]) {
+            let same = theirs.iter().find(|other| other.checkpoint.epoch == decided.checkpoint.epoch);
+            assert_eq!(same.map(|other| other.checkpoint.digest()), Some(decided.checkpoint.digest()));
+        }
+    }
+
+    // Seat 3 installs the new release. It catches up and, once its
+    // statements name it, votes with its weight again.
+    net.stop(2);
+    let listener = TcpListener::bind(&net.direct[2]).unwrap();
+    let mut config = net.config(2);
+    updated(&mut config);
+    net.nodes[2] = Some(Node::start(config, Some(listener)).unwrap());
+    wait_up_to(240, "seat 3 is back in the vote", || weight_of(&weights_now(&net, &client, &[]), "seat 3") > 1);
+    println!("seat 3 updated: {}", percent(&weights_now(&net, &client, &[])));
+    net.pay_through("bob", carol, 4);
+    net.wait_until_level_among(&[0, 1, 2]);
+    assert_eq!(net.view(0, &carol).balance, 11);
+}
+
+/// The release that brings named releases, on a network where one seat
+/// never installs it. Up to the epoch they switch on at, it agrees with
+/// everyone; from then on it cannot take the others' statements and stops
+/// agreeing, as with any rule change. It holds a quarter of the vote, so
+/// the others go on without it, and every checkpoint it holds is one they
+/// decided.
+#[test]
+fn a_validator_from_before_named_releases_cannot_stall_or_split_the_network() {
+    let from = 6;
+    let options = Options { epoch: 1, seat: 750, versions_from: Some(from), ..Options::default() };
+    let (mut net, listeners) = TestNet::prepare("unnamed", options);
+    start_seats(&mut net, listeners, |i, config| {
+        if i == 3 {
+            config.versions_from = Some(u64::MAX);
+        }
+    });
+    let carol = net.address("carol");
+    let client = net.client();
+    assert!(epoch_now(&client) < from, "the switch came before the test got going");
+    wait_up_to(120, "the network passes the switch", || epoch_now(&client) >= from + 6);
+    net.pay_through("alice", carol, 9);
+    let epoch = net.wait_until_level_among(&[0, 1, 2]);
+    assert_eq!(net.view(0, &carol).balance, 9);
+    let theirs = checkpoints_at(&net.direct[0]);
+    let its = checkpoints_at(&net.direct[3]);
+    assert!(!its.is_empty());
+    assert!(info_at(&net.direct[3]).unwrap().epoch <= epoch);
+    for decided in &its {
+        let same = theirs.iter().find(|other| other.checkpoint.epoch == decided.checkpoint.epoch);
+        assert_eq!(same.map(|other| other.checkpoint.digest()), Some(decided.checkpoint.digest()));
+    }
 }
 
 #[path = "devnet/scale.rs"]

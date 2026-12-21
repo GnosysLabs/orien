@@ -104,6 +104,11 @@ read the states the others offer it from then on. That validator:
 Validators update themselves unless their operator turned that off
 (`--no-auto-update`).
 
+From orien 1.12.0, once its rules are on, a validator on an older release
+no longer waits out those 6 checkpoints: a release that changes the rules
+announces its epoch ahead, and validators still behind leave the vote at
+the checkpoint before it. See `docs/upgrades.md`.
+
 Proved by `a_validator_on_the_old_rules_cannot_stall_or_split_the_network`
 and `seats_that_go_down_leave_the_vote_and_the_network_survives_the_next`
 in `crates/net/tests/devnet.rs`. `deploy/rehearse-resilience.sh` runs the

@@ -150,6 +150,7 @@ fn run(genesis: &Genesis, delegation: Option<u64>) -> Vec<(String, String, Strin
             next_key: None,
             cheats,
             shares: shares(nonces),
+            release: None,
         };
         let statements = [statement(0, 0..7, cheats), statement(1, 4..11, Vec::new())];
         let statements: Vec<&Statement> = statements.iter().collect();

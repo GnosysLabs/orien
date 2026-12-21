@@ -161,6 +161,7 @@ fn statement(committee: &Committee, cheats: Vec<Cheat>, miners: &[u8]) -> Statem
         next_key: None,
         cheats,
         shares: miners.iter().enumerate().map(|(nonce, miner)| Share { account: id(*miner), nonce: nonce as u64 }).collect(),
+        release: None,
     }
 }
 

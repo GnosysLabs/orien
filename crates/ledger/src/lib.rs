@@ -15,6 +15,7 @@ pub mod genesis;
 pub mod release;
 pub mod state;
 pub mod types;
+pub mod versions;
 pub mod work;
 
 pub use delegation::{Delegations, Operator};

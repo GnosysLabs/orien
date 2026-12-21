@@ -158,6 +158,8 @@ impl World {
             seat_addresses: None,
             delegation_from: None,
             resilience_from: None,
+            versions_from: None,
+            release_key: None,
         };
         genesis.validate().unwrap();
         World {
@@ -266,6 +268,7 @@ impl World {
                 next_key: None,
                 cheats: Vec::new(),
                 shares: Default::default(),
+                release: None,
             };
             self.validators[v].statement = Some(statement);
         }
@@ -333,6 +336,7 @@ impl World {
                     next_key: None,
                     cheats: Vec::new(),
                     shares: Default::default(),
+                    release: None,
                 };
                 let entry = checkpoint.merged.iter_mut().find(|(validator, _)| *validator == victim as u16).unwrap();
                 entry.1 = forged.digest(&self.network);
@@ -1014,6 +1018,7 @@ fn a_replacement_key_takes_over_only_as_the_merged_statements_say() {
         next_key,
         cheats: Vec::new(),
         shares: Default::default(),
+        release: None,
     };
     let next = |statements: &[Statement]| {
         let merged: Vec<&Statement> = statements.iter().collect();
@@ -1069,6 +1074,7 @@ fn signed_statement(world: &mut World, v: usize, shares: &[Share]) -> Signed<Sta
         next_key: None,
         cheats: Vec::new(),
         shares: shares.iter().copied().collect(),
+        release: None,
     };
     let proof = world.sign(v, statement.digest(&world.network));
     Signed { body: statement, proof }
