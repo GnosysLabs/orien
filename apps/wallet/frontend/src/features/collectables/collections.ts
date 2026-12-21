@@ -56,8 +56,18 @@ export const thumbUrl = (collection: string, n: number) => media(collection, n, 
 export const pieceName = (collection: Collection, n: number) => collection.names[n - 1] ?? '';
 export const itemsOf = (collection: Collection) => Array.from({ length: collection.count }, (_, i) => i + 1);
 
+// The desktop bridge protects integer prices by sending decimal strings.
+// Phones send JSON numbers. Both are already in the smallest ORN units.
+const maxPrice = 1_000_000 * 1e9;
+export function priceUnits(value: unknown): number | undefined {
+  const units = typeof value === 'string' && /^[1-9][0-9]{0,15}$/.test(value) ? Number(value) : value;
+  return typeof units === 'number' && Number.isSafeInteger(units) && units > 0 && units <= maxPrice ? units : undefined;
+}
+
 /** ORN's smallest units as a plain amount: 5000000000 is "5", 1500000000 is "1.5". */
-export function toOrn(units: number) {
+export function toOrn(value: number | string) {
+  const units = priceUnits(value);
+  if (units === undefined) return '—';
   const whole = Math.floor(units / 1e9);
   const fraction = String(units % 1e9).padStart(9, '0').replace(/0+$/, '');
   return fraction ? `${whole}.${fraction}` : String(whole);
@@ -68,5 +78,5 @@ export function fromOrn(text: string) {
   const match = /^(\d{1,7})(?:\.(\d{1,9}))?$/.exec(text.trim());
   if (!match) return undefined;
   const units = Number(match[1]) * 1e9 + Number((match[2] ?? '').padEnd(9, '0'));
-  return units > 0 && units <= 1e6 * 1e9 ? units : undefined;
+  return priceUnits(units);
 }

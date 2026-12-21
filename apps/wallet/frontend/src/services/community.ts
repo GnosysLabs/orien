@@ -47,7 +47,7 @@ export type Reaction = {
   super?: number; super_at?: number; super_me?: boolean;
 };
 /** One collectable as the Market shows it; prices are ORN's smallest units. */
-export type CollectableRow = { n: number; owner: string | null; price: number | null; mine: boolean; held: boolean; featured?: boolean };
+export type CollectableRow = { n: number; owner: string | null; price: number | string | null; mine: boolean; held: boolean; featured?: boolean };
 export type Tips = { count: number; orn: number | string };
 export type Story = {
   miners?: number | (Partial<Face> & { address?: string })[]; count?: number; epoch?: number;
@@ -255,9 +255,9 @@ export type Results = {
     reviewer?: number;
     drafts?: import('../features/collectables/collections.ts').Draft[];
   };
-  collectables: { items: CollectableRow[] }; collectable_price: { price: number | null };
+  collectables: { items: CollectableRow[] }; collectable_price: { price: number | string | null };
   collectable_feature: { featured: { collection: string; n: number } | null };
-  collectable_hold: { price: number; until: number; pay_to: string | null }; collectable_buy: { owner: string | null }; sign_out: unknown;
+  collectable_hold: { price: number | string; until: number; pay_to: string | null }; collectable_buy: { owner: string | null }; sign_out: unknown;
   crew: CrewPage; crews: CrewList; crew_invite: CrewInvite; crew_start: CrewPage; crew_join: CrewPage;
   crew_edit: CrewPage; crew_leave: CrewPage; crew_member: CrewPage;
 };

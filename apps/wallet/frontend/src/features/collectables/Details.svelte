@@ -5,7 +5,7 @@
   import Party from '../../components/Party.svelte';
   import type { CollectableRow, CommunityClient } from '../../services/community.ts';
   import { confirmed, current, reviewTip, unavailable, type Tip, type TipReview } from '../community/tips.ts';
-  import { fromOrn, toOrn } from './collections.ts';
+  import { fromOrn, priceUnits, toOrn } from './collections.ts';
   import { checkout, settled, type Pay, type Purchase, type Receipt } from './pay.ts';
   import { display } from '../../preferences.svelte.ts';
 
@@ -72,7 +72,8 @@
   $effect(() => {
     if (!buy || !row || checked) return;
     checked = true;
-    if (!row.mine && !row.held && row.price && row.n === buy.n && row.owner === buy.owner && row.price === buy.price) {
+    const listed = priceUnits(row.price);
+    if (!row.mine && !row.held && listed !== undefined && row.n === buy.n && row.owner === buy.owner && listed === priceUnits(buy.price)) {
       untrack(() => void startBuying());
     }
   });
@@ -104,8 +105,9 @@
       // A cancelled review can reuse its original, unexpired reservation.
       if (!hold || hold.until * 1000 <= Date.now()) {
         const held = await client.request(viewer, { kind: 'collectable_hold', collection, n });
-        if (!held?.pay_to) throw 'refused';
-        hold = { ...held, pay_to: held.pay_to };
+        const units = priceUnits(held?.price);
+        if (!held?.pay_to || units === undefined) throw 'refused';
+        hold = { pay_to: held.pay_to, price: units, until: held.until };
       }
       payTo = hold.pay_to; amount = toOrn(hold.price);
       if (wallet) order = await reviewTip(wallet, payTo, amount);

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { priceUnits, toOrn } from '../src/features/collectables/collections.ts';
 import { checkout, settled } from '../src/features/collectables/pay.ts';
 
 function memory() {
@@ -47,4 +48,21 @@ test('cannot start a payment with an expired hold, broken storage or a corrupt j
   assert.throws(() => order.begin(purchase));
   storage.getItem = () => 'invalid';
   assert.throws(() => order.begin(purchase));
+});
+
+test('desktop text and phone numeric holds journal the same exact price before signing', () => {
+  for (const value of ['23000000000', 23_000_000_000, '23000000001', 23_000_000_001, '1', '1000000000000000']) {
+    const units = priceUnits(value);
+    assert.ok(units);
+    assert.equal(units, Number(value));
+    const book = checkout(1, '1', 11, memory());
+    book.begin({ ...purchase, units });
+    assert.equal(book.read()?.units, Number(value));
+    assert.throws(() => book.begin({ ...purchase, units }));
+  }
+  assert.equal(toOrn('23000000000'), '23');
+  assert.equal(toOrn('23000000001'), '23.000000001');
+  for (const invalid of [0, -1, 1.5, NaN, Infinity, null, true, '', '0', ' 1', '1e9', '1.5', '0x10', '1000000000000001', '9007199254740993']) {
+    assert.equal(priceUnits(invalid), undefined);
+  }
 });
