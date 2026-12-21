@@ -7,7 +7,7 @@
 //!
 //! The watcher looks every five minutes at the validators, checkpoints, the
 //! server's disk and the email service, and hourly at the OpenRouter
-//! credit. Short blips are let pass: a validator must miss twice in a row
+//! credit, whose being low is said once a day. Short blips are let pass: a validator must miss twice in a row
 //! before it's said.
 //!
 //! A validator down or behind is said once when it starts and once when
@@ -427,7 +427,7 @@ fn look_at_credit(alerts: &Alerts, key: &str) {
             format!(
                 "OpenRouter credit is low: ${left:.2} left. Content checks and the Discord bot stop when it runs out. Top up at https://openrouter.ai/settings/credits"
             ),
-            Duration::from_secs(6 * 3600),
+            DAY,
         ),
         Ok(left) => alerts.fine("credit", &format!("OpenRouter credit is topped up: ${left:.2} left.")),
         Err(error) => eprintln!("cannot read the OpenRouter credit: {error:#}"),
