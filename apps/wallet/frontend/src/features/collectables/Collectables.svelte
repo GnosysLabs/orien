@@ -2,6 +2,7 @@
   import { tick, untrack, type Snippet } from 'svelte';
   import Gem from '@lucide/svelte/icons/gem';
   import { display } from '../../preferences.svelte.ts';
+  import Insights from './Insights.svelte';
   import GalleryMedia from './GalleryMedia.svelte';
   import Viewer from './Viewer.svelte';
   import type { CollectableRow, CommunityClient } from '../../services/community.ts';
@@ -23,6 +24,8 @@
   let scroll: HTMLDivElement;
   let listTop = 0;
   let rows = $state.raw<Record<number, CollectableRow>>({});
+  let tab = $state<'Gallery' | 'Holders' | 'Activity'>('Gallery');
+  let listingError = $state(false);
   let stamp = 0;
   let clock = $state(Date.now());
   const now = $derived(Math.floor((clock + catalog.offset) / 1000));
@@ -97,13 +100,17 @@
     if (!client || !viewer || !id || draft) return;
     try {
       const answer = await client.request(viewer, { kind: 'collectables', collection: id });
-      if (request === stamp && chosen === id) rows = Object.fromEntries(answer.items.map(item => [item.n, item]));
-    } catch { /* cached artwork remains available offline */ }
+      if (request === stamp && chosen === id) {
+        rows = Object.fromEntries(answer.items.map(item => [item.n, item]));
+        listingError = false;
+      }
+    } catch { if (request === stamp && chosen === id) listingError = true; }
   }
-  $effect(() => { rows = {}; void reload(); });
+  $effect(() => { rows = {}; listingError = false; void reload(); });
 
   async function enter(id: string) {
     listTop = scroll.scrollTop;
+    tab = 'Gallery';
     chosen = id;
     await tick();
     scroll?.scrollTo(0, 0);
@@ -176,33 +183,41 @@
           <h2>{collection.name}</h2>
         </div>
         {/if}
-        {#if draft}
-          <p class="cbx-rules"><Gem size={15}/>{t('Draft')} · {t('Preview')} · {draft.ready.length}/{draft.count}</p>
-        {:else}
-          <p class="cbx-rules"><Gem size={15}/><span>{format('Each collectable is one of a kind and can be owned by only one person. Open one to see its owner and price. Buy it from them with ORN, with no fee, and sell it again whenever you like. You can hold up to {0} from this collection, and feature one on your profile.', String(collection.limit))}</span></p>
+        {#if !draft}
+          {#key collection.id}
+            <Insights {collection} {rows} {client} {viewer} {listingError} {reload} bind:tab
+              open={n => { const i = playable.indexOf(n); if (i >= 0) open = i; }}/>
+          {/key}
         {/if}
+        {#if draft || tab === 'Gallery'}
+          {#if draft}
+            <p class="cbx-rules"><Gem size={15}/>{t('Draft')} · {t('Preview')} · {draft.ready.length}/{draft.count}</p>
+          {:else}
+            <p class="cbx-rules"><Gem size={15}/><span>{format('Each collectable is one of a kind and can be owned by only one person. Open one to see its owner and price. Buy it from them with ORN, with no fee, and sell it again whenever you like. You can hold up to {0} from this collection, and feature one on your profile.', String(collection.limit))}</span></p>
+          {/if}
 
-        <div class="cbx-grid">
-          {#each items as n (n)}
-            {@const row = rows[n]}
-            {@const ready = !draft || draft.ready.includes(n)}
-            <button class="cbx-card" disabled={!ready} aria-label={collection.name + ' · ' + pieceName(collection, n)} onclick={() => open = playable.indexOf(n)}>
-              <span class="cbx-art">
-                {#if ready}
-                  <GalleryMedia collection={collection.id} {draft} {n} label={collection.name + ' · ' + pieceName(collection, n)}/>
-                {:else}
-                  <span class="cbx-pending">{t('Pending')}</span>
-                {/if}
-                <span class="cbx-no">#{numbered(n)}</span>
-              </span>
-              <span class="cbx-meta">
-                <span class="cbx-name">{pieceName(collection, n)}</span>
-                {#if row?.price}<span class="cbx-price"><b>{toOrn(row.price)}</b> ORN</span>
-                {:else if row?.owner}<span class="cbx-price off">{t('Not for sale')}</span>{/if}
-              </span>
-            </button>
-          {/each}
-        </div>
+          <div class="cbx-grid">
+            {#each items as n (n)}
+              {@const row = rows[n]}
+              {@const ready = !draft || draft.ready.includes(n)}
+              <button class="cbx-card" disabled={!ready} aria-label={collection.name + ' · ' + pieceName(collection, n)} onclick={() => open = playable.indexOf(n)}>
+                <span class="cbx-art">
+                  {#if ready}
+                    <GalleryMedia collection={collection.id} {draft} {n} label={collection.name + ' · ' + pieceName(collection, n)}/>
+                  {:else}
+                    <span class="cbx-pending">{t('Pending')}</span>
+                  {/if}
+                  <span class="cbx-no">#{numbered(n)}</span>
+                </span>
+                <span class="cbx-meta">
+                  <span class="cbx-name">{pieceName(collection, n)}</span>
+                  {#if row?.price}<span class="cbx-price"><b>{toOrn(row.price)}</b> ORN</span>
+                  {:else if row?.owner}<span class="cbx-price off">{t('Not for sale')}</span>{/if}
+                </span>
+              </button>
+            {/each}
+          </div>
+        {/if}
       {/if}
     </div>
   </div>

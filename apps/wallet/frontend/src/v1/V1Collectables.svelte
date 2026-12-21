@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
+  import { setupRobots } from '../services/robots.ts';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import { Display, setDisplay } from '../preferences.svelte.ts';
   import Collectables from '../features/collectables/Collectables.svelte';
@@ -17,6 +18,7 @@
     language: string; viewer?: number | null; current: () => boolean; invoke: Invoke; pay: Pay; close: () => void;
   } = $props();
   const { t } = setDisplay(new Display({ language: untrack(() => language) }));
+  onDestroy(setupRobots());
   let live = true;
   const client = collectablesClient({ invoke: (name, args) => invoke(name, args), viewer: untrack(() => viewer), current: () => current(), live: () => live });
   setSharing({ client, get viewer() { return viewer; }, send: untrack(() => sendPiece(invoke, current)) });

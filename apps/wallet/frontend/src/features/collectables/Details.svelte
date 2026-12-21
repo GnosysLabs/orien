@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import History from '@lucide/svelte/icons/history';
   import Share from '@lucide/svelte/icons/share';
   import Modal from '../../components/Modal.svelte';
   import Party from '../../components/Party.svelte';
@@ -11,9 +12,9 @@
 
   // Who owns one collectable and what it costs. The owner prices it; anyone else can buy
   // it: a payment of ORN from their wallet straight to the owner, then the Market moves it.
-  let { collection, name, title, n, row, buy, client, viewer, tip, pay: phone, reload, onshare, }: {
+  let { collection, name, title, n, row, buy, client, viewer, tip, pay: phone, reload, onshare, onhistory, }: {
     collection: string; name: string; title: string; n: number; row?: CollectableRow; buy?: CollectableRow; client?: CommunityClient; viewer?: number | null;
-    tip?: Tip; pay?: Pay; onshare?: () => void; reload: () => Promise<void>;
+    tip?: Tip; pay?: Pay; onshare?: () => void; onhistory: () => void; reload: () => Promise<void>;
   } = $props();
 
   const { t, format } = display();
@@ -202,6 +203,7 @@
       <div class="cb-owner">
         <span class="cb-dot" class:cb-mine={row.mine}></span>
         {#if row.mine}<span>{t('You own this')}</span>{:else if row.owner}<span>{format('Owned by {0}', row.owner)}</span>{/if}
+        <button type="button" class="share-piece" onclick={onhistory}><History size={16}/>{t('Sale history')}</button>
         {#if signedIn && onshare}
           <button type="button" class="share-piece" onclick={onshare}><Share size={16}/>{t('Share')}</button>
         {/if}

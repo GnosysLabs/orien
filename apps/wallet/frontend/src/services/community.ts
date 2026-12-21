@@ -47,7 +47,7 @@ export type Reaction = {
   super?: number; super_at?: number; super_me?: boolean;
 };
 /** One collectable as the Market shows it; prices are ORN's smallest units. */
-export type CollectableRow = { n: number; owner: string | null; price: number | string | null; mine: boolean; held: boolean; featured?: boolean };
+export type CollectableRow = { n: number; picture?: string | null; owner: string | null; price: number | string | null; mine: boolean; held: boolean; featured?: boolean };
 export type Tips = { count: number; orn: number | string };
 export type Story = {
   miners?: number | (Partial<Face> & { address?: string })[]; count?: number; epoch?: number;

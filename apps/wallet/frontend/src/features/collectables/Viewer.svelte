@@ -6,6 +6,8 @@
   import GalleryMedia from './GalleryMedia.svelte';
   import Share from './Share.svelte';
   import { sharing, updateListings } from './share.ts';
+  import Sales from './Sales.svelte';
+  import Modal from '../../components/Modal.svelte';
   import Details from './Details.svelte';
   import type { CollectableRow, CommunityClient } from '../../services/community.ts';
   import type { Tip } from '../community/tips.ts';
@@ -21,8 +23,10 @@
   } = $props();
   const { t } = display();
   const scope = sharing();
+  let historyOpen = $state(false);
   let shareOpen = $state(false);
   $effect(() => { if (index !== undefined) void refreshCatalog(client, viewer); });
+  $effect(() => { if (index === undefined) historyOpen = false; });
   const at = $derived(index === undefined ? undefined : list[index]);
   const collection = $derived(at && (draft ?? catalog.entries.find(c => c.id === at.collection)));
   let rows = $state<Record<string, CollectableRow>>({});
@@ -54,7 +58,7 @@
     index = (index + by + list.length) % list.length;
   }
   function keys(event: KeyboardEvent) {
-    if (shareOpen || index === undefined || event.defaultPrevented) return;
+    if (historyOpen || shareOpen || index === undefined || event.defaultPrevented) return;
     if (event.target instanceof Element && event.target.closest('.layer')) return;
     if (event.key === 'Escape') close();
     else if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
@@ -87,12 +91,17 @@
         <div class="draft-caption"><strong>{pieceName(draft, n)}</strong><span>{draft.name} · {t('Draft')}</span></div>
       {:else}
       {#key viewer + '/' + at.collection + '/' + n}
-        <Details onshare={scope?.send ? () => shareOpen = true : undefined} {buy} collection={at.collection} name={collection.name} title={pieceName(collection, n)} {n}
+        <Details onhistory={() => historyOpen = true} onshare={scope?.send ? () => shareOpen = true : undefined} {buy} collection={at.collection} name={collection.name} title={pieceName(collection, n)} {n}
           row={rows[at.collection + '/' + n]} {client} {viewer} {tip} {pay} {reload}/>
       {/key}
       {/if}
     </div>
     <!-- Keep the full-size dialog outside the transformed, scrollable phone sheet. -->
+    {#if !draft && historyOpen}
+      <Modal z={42} title={pieceName(collection, n)} subtitle={t('Sale history')} close={() => historyOpen = false}>
+        <Sales id={at.collection} piece={n}/>
+      </Modal>
+    {/if}
     {#if !draft && viewer && shareOpen}
       {#key viewer + '/' + at.collection + '/' + n}
         <Share {viewer} collection={at.collection} {n} name={collection.name} title={pieceName(collection, n)} close={() => shareOpen = false}/>
