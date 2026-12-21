@@ -298,6 +298,7 @@ async fn market_call(
             matches!(
                 path.as_str(),
                 "/orientube/feed" | "/orientube/watch" | "/orientube/upload" | "/orientube/remove"
+                    | "/orientube/comments"
                     | "/pets/house" | "/pets/nest" | "/pets/nest/partner" | "/pets/nest/request" | "/pets/nest/setting" | "/battle/arena/defence" | "/battle/arena/fight"
             ) || path.strip_prefix("/pets/nest/requests/").is_some_and(nest_req)
                 || path.strip_prefix("/pets/eggs/").is_some_and(egg_hatch)

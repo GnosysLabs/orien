@@ -1,11 +1,13 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, onDestroy } from 'svelte';
+  import { setupRobots } from '../services/robots.ts';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import OrienTube from '../features/orientube/OrienTube.svelte';
   import './phone-collectables.css';
   let { viewer, current, close }: { viewer: number; current: () => boolean; close: () => void } = $props();
   let page = $state<OrienTube>();
   export function back() { if (!page?.back()) close(); }
+  onDestroy(setupRobots());
   onMount(() => {
     const timer = setInterval(() => { if (!current()) close(); }, 500);
     return () => clearInterval(timer);

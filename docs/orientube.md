@@ -18,6 +18,22 @@ Restart Live after updating its server scripts. Repeating Publish for an
 unchanged draft in the same upload form reuses its unexpired permission.
 Latest shows playable videos only. Unfinished attempts appear in My videos.
 
+## Watch and comment
+
+Back returns to the previous feed tab, search and scroll position. The 16:9
+Bunny player stays mounted while members browse the discussion.
+
+Market stores comments and likes separately from Community posts. Members
+who can watch a video can comment and reply. Top comments sorts by likes,
+then reply count, then recency. Newest first sorts by recency alone.
+Replies are one level deep. Authors and the video owner can remove comments.
+Removing a thread deletes its replies and likes. Removing a video clears
+its discussion. Blocks and suspensions also apply to replies and counts.
+
+Comments are limited to 2,000 characters. Market checks posting restrictions,
+screens text when enabled and rejects duplicate submissions in the same
+thread within a minute.
+
 ## Connect a private library
 
 1. Run the updated Market service and wallet. With no Bunny configuration,

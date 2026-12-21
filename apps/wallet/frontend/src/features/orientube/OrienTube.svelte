@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, type Snippet } from 'svelte';
+  import { onMount, tick, type Snippet } from 'svelte';
   import Clapperboard from '@lucide/svelte/icons/clapperboard';
   import Upload from '@lucide/svelte/icons/upload';
   import Play from '@lucide/svelte/icons/play';
@@ -7,7 +7,8 @@
   import Refresh from '@lucide/svelte/icons/refresh-cw';
   import Search from '@lucide/svelte/icons/search';
   import Trash from '@lucide/svelte/icons/trash-2';
-  import Close from '@lucide/svelte/icons/x';
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+  import Comments from './Comments.svelte';
   import { autoGrow } from '../../components/autoGrow.ts';
   import { direct } from '../orienverse/market.ts';
   import { uploadVideo, type Ticket } from './upload.ts';
@@ -20,9 +21,9 @@
   type Playback = { description?: string; library: number; token: string; expires: number };
 
   // The parent keys this page by account. Never reuse a feed, file or iframe between accounts.
-  let { viewer, menu, banner, signIn, current = () => true }: {
+  let { viewer, menu, banner, picture, signIn, current = () => true }: {
     viewer?: number; menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
-    signIn?: () => void; current?: () => boolean;
+    picture?: (file: string) => Promise<string>; signIn?: () => void; current?: () => boolean;
   } = $props();
 
   let feed = $state.raw<Feed>();
@@ -43,6 +44,9 @@
   let progress = $state<number>();
   let uploadError = $state('');
   let scroll: HTMLDivElement;
+  let returnTop = 0;
+  let returnTarget = '';
+  let backButton = $state<HTMLButtonElement>();
   let controller: AbortController | undefined;
   let live = true;
   let stamp = 0;
@@ -51,7 +55,7 @@
     (v.title + ' ' + v.creator).toLowerCase().includes(query.trim().toLowerCase())));
   const featured = $derived(videos.find(v => v.state === 'ready'));
 
-  async function call<T>(action: 'feed' | 'upload' | 'watch' | 'remove', body = {}): Promise<T> {
+  async function call<T>(action: 'feed' | 'upload' | 'watch' | 'remove' | 'comments', body = {}): Promise<T> {
     if (!viewer || !live || !current()) throw Error('Sign in to Orien Network.');
     const answer = await direct('POST', '/orientube/' + action, { viewer, ...body });
     if (!live || !current()) throw Error('The wallet account changed.');
@@ -122,8 +126,12 @@
     };
   }
 
-  async function play(video: Video) {
+  async function play(video: Video, feature = false) {
     if (pending || video.state !== 'ready') return;
+    if (!active) {
+      returnTop = scroll.scrollTop;
+      returnTarget = feature ? '.feature' : `[data-video="${CSS.escape(video.id)}"]`;
+    }
     pending = video.id;
     error = '';
     try {
@@ -133,6 +141,8 @@
       playerState = 'loading';
       active = { video, description, src: `https://player.mediadelivery.net/embed/${library}/${video.id}?token=${token}&expires=${expires}&autoplay=true` };
       scroll.scrollTop = 0;
+      await tick();
+      if (live && active) backButton?.focus({ preventScroll: true });
     } catch (e) { error = reason(e); }
     finally { pending = ''; }
   }
@@ -207,10 +217,20 @@
   export function back() {
     if (uploading) {
       if (controller) controller.abort(); else closeUpload();
-    } else if (active) active = undefined;
-    else if (removing) removing = '';
+    } else if (active) {
+      active = undefined;
+      void tick().then(() => {
+        if (!live || active) return;
+        scroll.scrollTop = returnTop;
+        scroll.querySelector<HTMLButtonElement>(returnTarget)?.focus({ preventScroll: true });
+      });
+    } else if (removing) removing = '';
     else return false;
     return true;
+  }
+
+  export function keyboard(event: KeyboardEvent) {
+    if (active && event.key === 'Escape' && !document.fullscreenElement) back();
   }
 
   function duration(seconds: number) {
@@ -221,7 +241,13 @@
 <div class="tube cbx-page">
   <header data-tauri-drag-region>
     {@render menu()}
-    <h1><Clapperboard size={17}/>OrienTube</h1>
+    {#if active || uploading}
+      <button class="return" bind:this={backButton} disabled={progress !== undefined} onclick={back}>
+        <ArrowLeft size={17}/>{mine ? 'Back to My videos' : query ? 'Back to results' : 'Back to videos'}
+      </button>
+    {:else}
+      <h1><Clapperboard size={17}/>OrienTube</h1>
+    {/if}
     <span class="drag" data-tauri-drag-region></span>
     {@render banner?.(false, true)}
   </header>
@@ -234,7 +260,7 @@
         </div>
       {:else if uploading}
         <div class="studio">
-          <div class="tube-row"><h2>Upload video</h2><button class="pill" aria-label="Close upload" disabled={progress !== undefined} onclick={closeUpload}><Close size={16}/></button></div>
+          <h2>Upload video</h2>
           {#if source}
             <video src={source} controls playsinline preload="metadata" aria-label="Local preview"><track kind="captions"/></video>
           {/if}
@@ -265,6 +291,31 @@
             <code>{feed.creatorCode}</code>
           {/if}
         </div>
+      {:else if active}
+        {@const playing = active.video}
+        <div class="watch">
+          <div class="player">
+            {#key active}
+              <iframe use:monitorPlayer title={playing.title} src={active.src} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>
+            {/key}
+            {#if playerState === 'loading'}
+              <span class="opening" role="status">Loading player…</span>
+            {:else if playerState === 'blocked'}
+              <span class="opening" role="alert">Wallet blocked the video player. Quit and reopen Orien Wallet Live to refresh its playback permissions.</span>
+            {/if}
+          </div>
+          {#if playerState === 'slow'}
+            <div class="tube-row"><p role="status">Still waiting for the player?</p>
+              <button class="pill" disabled={!!pending} onclick={() => play(playing)}>Retry playback</button>
+            </div>
+          {/if}
+          <div class="info"><h2>{playing.title}</h2><p>{playing.creator}</p></div>
+          {#if active.description}<p class="description">{active.description}</p>{/if}
+          {#if error}<p role="alert">{error}</p>{/if}
+          {#key playing.id}
+            <Comments {viewer} {picture} {reason} request={payload => call('comments', { ...payload, id: playing.id })}/>
+          {/key}
+        </div>
       {:else}
         <div class="tube-row toolbar">
           <div class="tube-row">
@@ -276,31 +327,8 @@
           <button class="pill publish" disabled={!feed} onclick={() => {active = undefined; uploading = true; scroll.scrollTop = 0;}}><Upload size={15}/>Upload</button>
         </div>
         {#if error}<p role="alert">{error}</p>{/if}
-        {#if active}
-          {@const playing = active.video}
-          <div class="watch">
-            <div class="player">
-              {#key active}
-                <iframe use:monitorPlayer title={playing.title} src={active.src} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>
-              {/key}
-              {#if playerState === 'loading'}
-                <span class="opening" role="status">Loading player…</span>
-              {:else if playerState === 'blocked'}
-                <span class="opening" role="alert">Wallet blocked the video player. Quit and reopen Orien Wallet Live to refresh its playback permissions.</span>
-              {/if}
-            </div>
-            {#if playerState === 'slow'}
-              <div class="tube-row"><p role="status">Still waiting for the player?</p>
-                <button class="pill" disabled={!!pending} onclick={() => play(playing)}>Retry playback</button>
-              </div>
-            {/if}
-            <div class="tube-row info"><div><h2>{active.video.title}</h2><p>{active.video.creator}</p></div>
-              <button class="pill" aria-label="Close player" onclick={() => active = undefined}><Close size={16}/></button>
-            </div>
-            {#if active.description}<p class="description">{active.description}</p>{/if}
-          </div>
-        {:else if featured && !mine && !query}
-          <button class="feature" onclick={() => play(featured)} disabled={!!pending}>
+        {#if featured && !mine && !query}
+          <button class="feature" onclick={() => play(featured, true)} disabled={!!pending}>
             {#if featured.poster}<img src={featured.poster} alt="" onerror={e => (e.currentTarget as HTMLImageElement).hidden = true}/>{/if}
             <span class="details"><small><Lock size={13}/>Latest video</small><strong>{featured.title}</strong>
               <span>{featured.creator}</span><span class="watch-btn"><Play size={15} fill="currentColor"/>{pending === featured.id ? 'Opening…' : 'Watch now'}</span>
@@ -321,7 +349,7 @@
           <div class="shelf">
             {#each videos as video (video.id)}
               <article>
-                <button class="item" disabled={!!pending || video.state !== 'ready'} onclick={() => play(video)}>
+                <button class="item" data-video={video.id} disabled={!!pending || video.state !== 'ready'} onclick={() => play(video)}>
                   <span class="thumb">
                     <Play size={22}/>
                     {#if video.poster && video.state === 'ready'}<img src={video.poster} alt="" loading="lazy" onerror={e => (e.currentTarget as HTMLImageElement).hidden = true}/>{/if}
@@ -358,6 +386,8 @@
   .tube-row { justify-content:space-between; }
   .toolbar { flex-wrap:wrap; margin-bottom:20px; }
   .tube button { cursor:pointer; color:inherit; font:inherit; border:none; background:transparent; padding:0; }
+  .tube .return { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:550; border-radius:9px; padding:8px 10px; }
+  .tube .return:hover { background:var(--selected); }
   .tube button:disabled, .picker:has(:disabled) { cursor:default; opacity:.55; }
   .tube .pill, .search, .watch-btn { box-sizing:border-box; min-height:38px; padding:0 14px; border:1px solid var(--stroke); border-radius:22px; background:var(--panel); font-size:13px; font-weight:550; white-space:nowrap; }
   .tube .pill { justify-content:center; width:auto; }

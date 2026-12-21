@@ -512,7 +512,7 @@
       if (overlay && event.key === 'Escape') drawer = false;
       else if (page === 'Nexus' && event.key === 'Escape') nexusPage?.home();
       else if (page === 'WalletConnect' && event.key === 'Escape') void leavePage();
-      else if (!overlay) (apps ?? community ?? messages ?? world ?? explorer ?? mining ?? staking ?? exchange)?.keyboard(event);
+      else if (!overlay) (apps ?? community ?? messages ?? world ?? tube ?? explorer ?? mining ?? staking ?? exchange)?.keyboard(event);
       return;
     }
     if (event.key === 'Escape') {
@@ -651,7 +651,7 @@
         {/key}
       {:else if page === 'OrienTube'}
         {#key viewer}
-          <OrienTube bind:this={tube} {menu} {viewer} signIn={editProfile} banner={phone || !banner ? banner : pageBanner}/>
+          <OrienTube bind:this={tube} picture={profiles.picture} {menu} {viewer} signIn={editProfile} banner={phone || !banner ? banner : pageBanner}/>
         {/key}
       {:else if page === 'Collectables'}
         <Collectables bind:this={collectables} {menu} client={network} {viewer} tip={() => tipWallet(controls, snapshot)} banner={phone || !banner ? banner : pageBanner} exit={() => { if (phone) page = 'More'; else void leavePage(); }}/>
