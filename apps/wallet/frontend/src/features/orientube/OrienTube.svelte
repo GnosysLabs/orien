@@ -385,7 +385,7 @@
   .watch { margin-bottom:26px; }
   .player { position:relative; }
   .opening { position:absolute; inset:0; display:grid; place-items:center; color:#eee; text-align:center; padding:16px; max-width:48ch; margin:auto; pointer-events:none; }
-  .watch iframe, .studio video { display:block; width:100%; aspect-ratio:16 / 9; max-height:65vh; background:#050509; border:0; border-radius:14px; }
+  .watch iframe, .studio video { display:block; width:100%; aspect-ratio:16 / 9; background:#050509; border:0; border-radius:14px; }
   .info { margin-top:16px; }
   .watch .description { margin:14px 0 0; color:var(--ink); white-space:pre-wrap; user-select:text; -webkit-user-select:text; }
   .shelf { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr)); gap:24px 16px; }
