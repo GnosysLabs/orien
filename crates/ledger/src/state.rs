@@ -5,6 +5,7 @@ use crate::attendance::{self, Attendance};
 use crate::delegation::{self, Delegations, Earner, MAX_BACKED, MAX_COMMISSION, MAX_WAITING, Operator, STAKERS_SHARE};
 use crate::genesis::{Fees, Genesis};
 use crate::types::{AccountId, Kind, LOCK_EPOCHS, Order, SPARE_HEIGHT, SignedBy, Validator, address, lock_hash};
+use crate::versions::{self, Notice, Release, Versions};
 use borsh::{BorshDeserialize, BorshSerialize};
 use orien_crypto::merkle;
 use orien_crypto::{Hash32, Tag, hash};
@@ -461,6 +462,10 @@ pub struct State {
     /// `attendance`). Kept from the epoch that switches those rules on;
     /// part of `root()` once there is any.
     attendance: Attendance,
+    /// The release each validator says it runs, and the upgrades announced
+    /// (see `versions`). Kept from the epoch that switches those rules on;
+    /// part of `root()` once there is any.
+    versions: Versions,
     /// Every credit to an account since `record_credits`, when it was
     /// called. Never part of the root or of snapshots, and never read by
     /// the rules.
@@ -490,6 +495,7 @@ impl State {
             delegations: BTreeMap::new(),
             delegation_from: u64::MAX,
             attendance: Attendance::new(),
+            versions: Versions::default(),
             credits: None,
         }
     }
@@ -561,6 +567,11 @@ impl State {
             let bytes = borsh::to_vec(&self.attendance).expect("writing to memory cannot fail");
             leaves.push(hash(Tag::Attendance, &[&bytes]));
         }
+        // Then the releases validators run, once any is recorded.
+        if !self.versions.is_empty() {
+            let bytes = borsh::to_vec(&self.versions).expect("writing to memory cannot fail");
+            leaves.push(hash(Tag::Versions, &[&bytes]));
+        }
         merkle::Tree::of(merkle::Kind::State, &leaves)
     }
 
@@ -604,7 +615,20 @@ impl State {
     /// before they existed, so that while a network is being upgraded a
     /// validator still on the version before can read it.
     pub fn snapshot(&self) -> Vec<u8> {
-        // Once validators' attendance is kept, it is written last.
+        // Once the releases validators run are kept, they are written last.
+        if !self.versions.is_empty() {
+            return borsh::to_vec(&(
+                &self.accounts,
+                &self.banned,
+                &self.escrows,
+                &self.revealed,
+                &self.delegations,
+                &self.attendance,
+                &self.versions,
+            ))
+            .expect("writing to memory cannot fail");
+        }
+        // Before that, once validators' attendance is kept, it is last.
         if !self.attendance.is_empty() {
             return borsh::to_vec(&(
                 &self.accounts,
@@ -649,23 +673,44 @@ impl State {
             BTreeMap<AccountId, Delegations>,
             Attendance,
         );
-        let (accounts, banned, escrows, revealed, delegations, attendance) = match borsh::from_slice::<Kept>(bytes) {
-            Ok(kept) => kept,
-            Err(_) => match borsh::from_slice::<Now>(bytes) {
-                Ok((accounts, banned, escrows, revealed, delegations)) => {
-                    (accounts, banned, escrows, revealed, delegations, Attendance::new())
+        // And one from after the releases validators run were kept lists
+        // them last of all.
+        type Versioned = (
+            BTreeMap<AccountId, Account>,
+            BTreeSet<Hash32>,
+            BTreeMap<(AccountId, u64), Escrow>,
+            BTreeMap<(AccountId, u64), ([u8; 32], u64)>,
+            BTreeMap<AccountId, Delegations>,
+            Attendance,
+            Versions,
+        );
+        let ((accounts, banned, escrows, revealed, delegations, attendance), versions) =
+            match borsh::from_slice::<Versioned>(bytes) {
+                Ok((accounts, banned, escrows, revealed, delegations, attendance, versions)) => {
+                    ((accounts, banned, escrows, revealed, delegations, attendance), versions)
                 }
-                Err(_) => match borsh::from_slice::<Locks>(bytes) {
-                    Ok((accounts, banned, escrows, revealed)) => {
-                        (accounts, banned, escrows, revealed, BTreeMap::new(), Attendance::new())
-                    }
-                    Err(_) => {
-                        let (accounts, banned): Before = borsh::from_slice(bytes)?;
-                        (accounts, banned, BTreeMap::new(), BTreeMap::new(), BTreeMap::new(), Attendance::new())
-                    }
+                Err(_) => match borsh::from_slice::<Kept>(bytes) {
+                    Ok(kept) => (kept, Versions::default()),
+                    Err(_) => match borsh::from_slice::<Now>(bytes) {
+                        Ok((accounts, banned, escrows, revealed, delegations)) => {
+                            ((accounts, banned, escrows, revealed, delegations, Attendance::new()), Versions::default())
+                        }
+                        Err(_) => match borsh::from_slice::<Locks>(bytes) {
+                            Ok((accounts, banned, escrows, revealed)) => (
+                                (accounts, banned, escrows, revealed, BTreeMap::new(), Attendance::new()),
+                                Versions::default(),
+                            ),
+                            Err(_) => {
+                                let (accounts, banned): Before = borsh::from_slice(bytes)?;
+                                (
+                                    (accounts, banned, BTreeMap::new(), BTreeMap::new(), BTreeMap::new(), Attendance::new()),
+                                    Versions::default(),
+                                )
+                            }
+                        },
+                    },
                 },
-            },
-        };
+            };
         // The state keeps no empty record and writes each in one form, so
         // that equal holdings always make an equal root.
         if delegations.values().any(|record| record.is_empty() || !record.is_canonical()) {
@@ -684,6 +729,7 @@ impl State {
             delegations,
             delegation_from: u64::MAX,
             attendance,
+            versions,
             credits: None,
         })
     }
@@ -869,6 +915,26 @@ impl State {
     /// validators, those `merged` names.
     pub fn note_attendance(&mut self, epoch: u64, members: &[crate::genesis::Member], merged: impl Fn(u16) -> bool) {
         self.attendance = attendance::noted(&self.attendance, epoch, members, merged);
+    }
+
+    /// The release each validator says it runs, and the upgrades announced.
+    pub fn versions(&self) -> &Versions {
+        &self.versions
+    }
+
+    /// Notes the releases named in the statements the checkpoint closing
+    /// `epoch` was built from: of `members`, its validators, `said` gives
+    /// the release in the merged statement of the one at each place, and
+    /// `holds` whether a notice carries the network's release key's
+    /// signature. An upgrade beginning with the next epoch begins here.
+    pub fn note_versions<'a>(
+        &mut self,
+        epoch: u64,
+        members: &[crate::genesis::Member],
+        said: impl Fn(u16) -> Option<&'a Release>,
+        holds: impl Fn(&Notice) -> bool,
+    ) {
+        self.versions = versions::noted(&self.versions, epoch, members, said, holds);
     }
 
     /// The key trees of validators caught cheating, which are never chosen

@@ -93,6 +93,7 @@ fn statement(epoch: u64, validator: u16) -> Statement {
         next_key: None,
         cheats: Vec::new(),
         shares: Default::default(),
+        release: None,
     }
 }
 

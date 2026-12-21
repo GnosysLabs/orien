@@ -112,12 +112,18 @@ pub enum Tag {
     Delegations = 0x4D,
     /// Which validators signed the latest checkpoints, in the state root.
     Attendance = 0x4E,
+    /// The release each validator says it runs, and the upgrades announced,
+    /// in the state root.
+    Versions = 0x4F,
     /// A website sign-in message.
     SignIn = 0x50,
     /// A sign-in key's upper tree signing the root of a tree below it.
     SignInTree = 0x51,
     /// A spare key tying a sign-in key to its address.
     SignInKey = 0x52,
+    /// The release key's notice that from an epoch on validators must run
+    /// a release at least so new.
+    Upgrade = 0x53,
 }
 
 /// Hashes `parts` under `tag`. Parts are concatenated without separators, so

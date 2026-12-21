@@ -1,4 +1,5 @@
 use crate::types::{AccountId, COIN, Certificate, Confirmation, Kind, Receipt, Vote, confirmation_item};
+use crate::versions::ReleaseKey;
 use borsh::{BorshDeserialize, BorshSerialize};
 use orien_crypto::{Hash32, Tag, hash, keytree, merkle};
 use serde::{Deserialize, Serialize};
@@ -102,6 +103,18 @@ pub struct Genesis {
     /// its own in `work`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resilience_from: Option<u64>,
+    /// The first epoch whose statements name the release their validator
+    /// runs, and from which a validator on a release older than an
+    /// announced upgrade needs leaves the vote before the upgrade begins
+    /// (see `versions`). None for a network that never does; the live
+    /// network, made before this, has its own in `work`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub versions_from: Option<u64>,
+    /// The key that signs notices of upgrades on this network. None for a
+    /// network that takes none; the live network's is the Orien release
+    /// key, in `work`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub release_key: Option<ReleaseKey>,
 }
 
 /// When the launch seats move to new addresses, and those addresses.
@@ -261,6 +274,8 @@ impl Genesis {
             seat_addresses: None,
             delegation_from: None,
             resilience_from: None,
+            versions_from: None,
+            release_key: None,
         }
     }
 
@@ -325,6 +340,15 @@ impl Genesis {
             bytes.extend_from_slice(b"resilience");
             bytes.extend_from_slice(&epoch.to_le_bytes());
         }
+        if let Some(epoch) = self.versions_from {
+            bytes.extend_from_slice(b"versions");
+            bytes.extend_from_slice(&epoch.to_le_bytes());
+        }
+        if let Some(key) = &self.release_key {
+            bytes.extend_from_slice(b"release key");
+            bytes.extend_from_slice(key.root.as_bytes());
+            bytes.push(key.height);
+        }
         hash(Tag::Genesis, &[&bytes])
     }
 
@@ -347,6 +371,29 @@ impl Genesis {
             crate::work::LIVE_RESILIENCE_FROM
         } else {
             self.resilience_from.unwrap_or(u64::MAX)
+        }
+    }
+
+    /// The first epoch whose statements name their validator's release and
+    /// whose checkpoints apply the rules of `versions`: on the live network
+    /// the one set in `work`, on any other the one its genesis file names,
+    /// and never without one.
+    pub fn versions_from(&self) -> u64 {
+        if self.id().to_string() == crate::work::LIVE_NETWORK {
+            crate::work::LIVE_VERSIONS_FROM
+        } else {
+            self.versions_from.unwrap_or(u64::MAX)
+        }
+    }
+
+    /// The key that signs this network's notices of upgrades: on the live
+    /// network the Orien release key, on any other the one its genesis file
+    /// names, if any.
+    pub fn release_key(&self) -> Option<ReleaseKey> {
+        if self.id().to_string() == crate::work::LIVE_NETWORK {
+            Some(crate::work::live_release_key())
+        } else {
+            self.release_key
         }
     }
 
@@ -488,6 +535,12 @@ pub struct Committee {
     /// The first epoch whose checkpoint applies the rules of `attendance`
     /// (never, as u64::MAX).
     resilience_from: u64,
+    /// The first epoch whose statements name their validator's release and
+    /// whose checkpoint applies the rules of `versions` (never, as
+    /// u64::MAX).
+    versions_from: u64,
+    /// The key that signs notices of upgrades, if the network takes any.
+    release_key: Option<ReleaseKey>,
 }
 
 impl Committee {
@@ -548,6 +601,8 @@ impl Committee {
         };
         let delegation_from = genesis.delegation_from();
         let resilience_from = genesis.resilience_from();
+        let versions_from = genesis.versions_from();
+        let release_key = genesis.release_key();
         Committee {
             network,
             epoch: 0,
@@ -559,6 +614,8 @@ impl Committee {
             seat_addresses,
             delegation_from,
             resilience_from,
+            versions_from,
+            release_key,
         }
     }
 
@@ -599,6 +656,31 @@ impl Committee {
     /// does not name one, as a validator built before it would not.
     pub fn with_resilience_from(&self, epoch: u64) -> Committee {
         Committee { resilience_from: epoch, ..self.clone() }
+    }
+
+    /// The first epoch whose statements name their validator's release on
+    /// this network (never, as u64::MAX).
+    pub fn versions_from(&self) -> u64 {
+        self.versions_from
+    }
+
+    /// Whether this validator set's epoch is one whose statements name
+    /// their validator's release, and whose checkpoint notes them and
+    /// applies the rules of `versions`.
+    pub fn versioned(&self) -> bool {
+        self.epoch >= self.versions_from
+    }
+
+    /// The same validators on a network that applies the rules of
+    /// `versions` from `epoch`: for trying an upgrade on a network that does
+    /// not name one, as a validator built before it would not.
+    pub fn with_versions_from(&self, epoch: u64) -> Committee {
+        Committee { versions_from: epoch, ..self.clone() }
+    }
+
+    /// The key that signs this network's notices of upgrades, if any.
+    pub fn release_key(&self) -> Option<ReleaseKey> {
+        self.release_key
     }
 
     /// Where launch seat `seat` is reached in `epoch`, if it has moved from
@@ -670,6 +752,8 @@ impl Committee {
             seat_addresses: self.seat_addresses.clone(),
             delegation_from: self.delegation_from,
             resilience_from: self.resilience_from,
+            versions_from: self.versions_from,
+            release_key: self.release_key,
         }
     }
 

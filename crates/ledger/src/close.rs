@@ -31,6 +31,7 @@ use crate::genesis::{Committee, Member, VerifyError};
 use crate::release;
 use crate::state::{Applied, Checked, State};
 use crate::types::{AccountId, Certificate, Order, STAKE_PROOF_LEAF, SignedOrder, Validator, Vote};
+use crate::versions::{MOST_NOTICES, Release};
 use crate::work::Math;
 use orien_crypto::keytree::TreeSignature;
 use borsh::{BorshDeserialize, BorshSerialize};
@@ -75,7 +76,7 @@ pub struct NextKey {
 
 /// What a validator signs when it stops work on an epoch. It makes one per
 /// epoch and never votes or confirms anything in that epoch afterwards.
-#[derive(Clone, Debug, PartialEq, Eq, BorshSerialize, BorshDeserialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Statement {
     pub epoch: u64,
     pub validator: u16,
@@ -90,6 +91,73 @@ pub struct Statement {
     pub cheats: Vec<Cheat>,
     /// Work shares it accepted this epoch.
     pub shares: Shares,
+    /// The release the validator runs, and the upgrades that release
+    /// announces (see `versions`). Named from the epoch the network starts
+    /// noting releases; never before, when a validator on an older release
+    /// could not read it.
+    pub release: Option<Release>,
+}
+
+/// The byte that says whether a statement names a next key also says
+/// whether it names its release: 0 or 1 for no key or a key, as it always
+/// was, and this added on when a release follows the proofs of cheating. A
+/// statement that names none is written exactly as before releases were
+/// named, so its digest is the one it always had. A validator built before
+/// reads the mark as damage and drops the statement, as it must: such
+/// statements are made only from the epoch the network starts noting
+/// releases, at whose checkpoint that validator stops agreeing anyway.
+const NAMES_RELEASE: u8 = 2;
+
+impl Statement {
+    /// Everything but the work shares, which a statement writes after it
+    /// and a proposal in one table for all of its statements.
+    fn write_head<W: std::io::Write>(&self, writer: &mut W) -> std::io::Result<()> {
+        self.epoch.serialize(writer)?;
+        self.validator.serialize(writer)?;
+        self.log.serialize(writer)?;
+        self.evidence.serialize(writer)?;
+        let mark = self.next_key.is_some() as u8 + if self.release.is_some() { NAMES_RELEASE } else { 0 };
+        mark.serialize(writer)?;
+        if let Some(key) = &self.next_key {
+            key.serialize(writer)?;
+        }
+        self.cheats.serialize(writer)?;
+        if let Some(release) = &self.release {
+            release.serialize(writer)?;
+        }
+        Ok(())
+    }
+
+    /// What `write_head` wrote, with no work shares yet.
+    fn read_head<R: std::io::Read>(reader: &mut R) -> std::io::Result<Statement> {
+        let epoch = u64::deserialize_reader(reader)?;
+        let validator = u16::deserialize_reader(reader)?;
+        let log = Pin::deserialize_reader(reader)?;
+        let evidence = Vec::deserialize_reader(reader)?;
+        let mark = u8::deserialize_reader(reader)?;
+        if mark > 1 + NAMES_RELEASE {
+            return Err(invalid("a statement's next key is neither there nor missing"));
+        }
+        let next_key = if mark & 1 == 1 { Some(NextKey::deserialize_reader(reader)?) } else { None };
+        let cheats = Vec::deserialize_reader(reader)?;
+        let release = if mark & NAMES_RELEASE != 0 { Some(Release::deserialize_reader(reader)?) } else { None };
+        Ok(Statement { epoch, validator, log, evidence, next_key, cheats, shares: Shares::default(), release })
+    }
+}
+
+impl BorshSerialize for Statement {
+    fn serialize<W: std::io::Write>(&self, writer: &mut W) -> std::io::Result<()> {
+        self.write_head(writer)?;
+        self.shares.serialize(writer)
+    }
+}
+
+impl BorshDeserialize for Statement {
+    fn deserialize_reader<R: std::io::Read>(reader: &mut R) -> std::io::Result<Self> {
+        let mut statement = Statement::read_head(reader)?;
+        statement.shares = Shares::deserialize_reader(reader)?;
+        Ok(statement)
+    }
 }
 
 /// A statement's work shares, written compactly: each account once, then
@@ -401,11 +469,24 @@ fn replacement(committee: &Committee, statements: &[&Statement], validator: u16)
 /// with more than an eighth, and the seats leave only once ten staked
 /// validators have signed reliably for 720 checkpoints. Until then no seat
 /// weighs less than an eighth.
+///
+/// From the epoch the network notes the releases validators run (see
+/// `versions`), a validator whose latest release is older than an upgrade
+/// that has begun needs votes with next to nothing too, from the epoch the
+/// upgrade begins at until it names a release new enough.
 pub fn next_validators(committee: &Committee, statements: &[&Statement], end: &State) -> Vec<Member> {
     let mut members = chosen(committee, statements, end);
+    let behind: Vec<bool> =
+        members.iter().map(|member| committee.versioned() && end.versions().behind(member)).collect();
     if committee.resilient() {
         let seats_stay = !attendance::seats_may_leave(end.attendance(), committee.epoch());
-        attendance::weigh(&mut members, end.attendance(), seats_stay);
+        attendance::weigh(&mut members, end.attendance(), &behind, seats_stay);
+    } else {
+        for (member, behind) in members.iter_mut().zip(behind) {
+            if behind {
+                member.stake = attendance::OUT_WEIGHT;
+            }
+        }
     }
     members
 }
@@ -730,6 +811,17 @@ fn outcome_of(
         let merged: BTreeSet<u16> = statements.iter().map(|statement| statement.validator).collect();
         state.note_attendance(committee.epoch(), committee.members(), |place| merged.contains(&place));
     }
+    // The release each of them named, and the upgrades their releases
+    // announce. One that begins with the next epoch begins here, and the
+    // next epoch's weights hang on it.
+    if committee.versioned() {
+        let (network, key) = (*committee.network(), committee.release_key());
+        let said = |place: u16| {
+            statements.iter().find(|statement| statement.validator == place).and_then(|statement| statement.release.as_ref())
+        };
+        let holds = |notice: &crate::versions::Notice| key.is_some_and(|key| notice.holds(&network, &key));
+        state.note_versions(committee.epoch(), committee.members(), said, holds);
+    }
     state.set_epoch(committee.epoch() + 1);
     Ok(state)
 }
@@ -1033,13 +1125,7 @@ impl BorshSerialize for Proposal {
         let table = pack_shares(&self.statements)?;
         (self.statements.len() as u32).serialize(writer)?;
         for signed in &self.statements {
-            let s = &signed.body;
-            s.epoch.serialize(writer)?;
-            s.validator.serialize(writer)?;
-            s.log.serialize(writer)?;
-            s.evidence.serialize(writer)?;
-            s.next_key.serialize(writer)?;
-            s.cheats.serialize(writer)?;
+            signed.body.write_head(writer)?;
             signed.proof.serialize(writer)?;
         }
         table.serialize(writer)
@@ -1058,15 +1144,7 @@ impl BorshDeserialize for Proposal {
         }
         let mut heads = Vec::with_capacity(count);
         for _ in 0..count {
-            let statement = Statement {
-                epoch: u64::deserialize_reader(reader)?,
-                validator: u16::deserialize_reader(reader)?,
-                log: Pin::deserialize_reader(reader)?,
-                evidence: Vec::deserialize_reader(reader)?,
-                next_key: Option::deserialize_reader(reader)?,
-                cheats: Vec::deserialize_reader(reader)?,
-                shares: Shares::default(),
-            };
+            let statement = Statement::read_head(reader)?;
             heads.push(Signed { body: statement, proof: Vote::deserialize_reader(reader)? });
         }
         let table = PackedShares::deserialize_reader(reader)?;
@@ -1105,12 +1183,20 @@ pub enum Message {
 /// its kinds of order, as evidence or as proof of cheating, is refused. A
 /// validator still on the version before cannot read such a statement, and
 /// drops it; while a network is being upgraded both must treat it alike,
-/// or the two versions could stop agreeing on which statements exist.
+/// or the two versions could stop agreeing on which statements exist. For
+/// the same reason a statement that names its release is refused before the
+/// epoch the network starts noting releases, and one carrying more than
+/// `MOST_NOTICES` notices always is.
 pub fn verify_statement(committee: &Committee, signed: &Signed<Statement>) -> bool {
     let statement = &signed.body;
+    let release_fits = match &statement.release {
+        None => true,
+        Some(release) => committee.versioned() && release.notices.len() <= MOST_NOTICES,
+    };
     statement.epoch == committee.epoch()
         && statement.validator == signed.proof.validator
         && (committee.delegating() || !statement.names_delegation())
+        && release_fits
         && committee.verify_item(&statement.digest(committee.network()), &signed.proof).is_ok()
 }
 

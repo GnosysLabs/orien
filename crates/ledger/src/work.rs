@@ -119,6 +119,42 @@ pub const LIVE_DELEGATION_FROM: u64 = 664;
 /// up the others, who hold more than two thirds of the vote without it.
 pub const LIVE_RESILIENCE_FROM: u64 = 779;
 
+/// The first epoch on the live network whose statements name the release
+/// their validator runs, and whose checkpoints note them (see `versions`):
+/// from then on, a release that changes the rules can announce the epoch it
+/// changes them at, and every validator still on an older release leaves
+/// the vote at the checkpoint before, rather than holding the network up.
+///
+/// Never, until the release that brings it is out: set it then to an epoch
+/// about three hours on, which that release must reach the launch seats,
+/// and the servers that read state snapshots, before. A validator still on
+/// an older release stops agreeing with the rest at the checkpoint that
+/// closes it, whose state root then holds the first record of releases.
+pub const LIVE_VERSIONS_FROM: u64 = u64::MAX;
+
+/// The public half of the Orien release key, which signs every release and
+/// the live network's notices of upgrades (see `versions`).
+pub const LIVE_RELEASE_ROOT: &str = "58f7ebd7712eeeca98f1a66d23046345b462f1a1f500443d362f5a94c116d25f";
+
+/// The height of the Orien release key's tree: 1,024 one-time keys.
+pub const LIVE_RELEASE_HEIGHT: u8 = 10;
+
+/// The Orien release key, as the live network checks notices against it.
+pub fn live_release_key() -> crate::versions::ReleaseKey {
+    crate::versions::ReleaseKey {
+        root: LIVE_RELEASE_ROOT.parse().expect("the release key's root is 64 hexadecimal characters"),
+        height: LIVE_RELEASE_HEIGHT,
+    }
+}
+
+/// The upgrades this release announces to the live network: the epoch each
+/// begins at, the oldest release that keeps its validator's weight from
+/// then on, and the notice's signature (`orien release notice`, written as
+/// hexadecimal). Validators running this release carry each in their
+/// statements until it begins. A release that changes the rules at an
+/// epoch adds one here, naming that epoch and itself.
+pub const LIVE_NOTICES: &[(u64, &str, &str)] = &[];
+
 /// The live network's launch seats' names, in genesis order.
 pub const LIVE_SEAT_NAMES: [&str; 4] =
     ["v1.orien.network:7101", "v2.orien.network:7102", "v3.orien.network:7103", "v4.orien.network:7104"];

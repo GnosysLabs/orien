@@ -26,6 +26,7 @@ fn statement(shares: Vec<Share>) -> Statement {
         next_key: None,
         cheats: Vec::new(),
         shares,
+        release: None,
     }
 }
 
