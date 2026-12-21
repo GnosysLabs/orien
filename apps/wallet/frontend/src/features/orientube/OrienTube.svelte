@@ -16,7 +16,6 @@
   import { age, duration, newest, oneVideo, videoLink } from './share.ts';
   import Creator from './Creator.svelte';
   import Avatar from '../messages/Avatar.svelte';
-  import HoverCard from '../community/HoverCard.svelte';
   import Dialog from '../community/Dialog.svelte';
   import Toast from '../../components/Toast.svelte';
   import { FeedState, setFeed, type FeedMemory } from '../community/feed.svelte.ts';
@@ -535,7 +534,7 @@
           {:else}
             <div class="info tube-row">
               <div><h2>{playing.title}</h2>
-                <button class="by maker" data-mp-name={playing.creator} onclick={() => openCreator(playing.creator, playing)}>
+                <button class="by maker" onclick={() => openCreator(playing.creator, playing)}>
                   {#if people}
                     <span class="portrait">{#await people.card(playing.creator) then { profile: { account } }}
                       <Avatar name={account.name} id={account.id} file={account.picture} look={account.look} size={34} load={people.picture}/>
@@ -587,7 +586,7 @@
             <!-- The whole picture plays the video; the creator's name on it opens their page. -->
             <button class="whole" aria-label={'Watch ' + featured.title} onclick={() => play(featured, true)} disabled={!!pending}></button>
             <span class="details"><small><Lock size={13}/>Latest video</small><strong>{featured.title}</strong>
-              <button class="by" data-mp-name={featured.creator} data-creator={featured.id} onclick={() => openCreator(featured.creator, featured)}>{featured.creator}</button>
+              <button class="by" data-creator={featured.id} onclick={() => openCreator(featured.creator, featured)}>{featured.creator}</button>
               <span class="watch-btn"><Play size={15} fill="currentColor"/>{pending === featured.id ? 'Opening…' : 'Watch now'}</span>
             </span>
           </div>
@@ -618,7 +617,7 @@
                   {/if}
                 </button>
                 {#if !creator && video.state === 'ready'}
-                  <button class="by" data-mp-name={video.creator} data-creator={video.id} onclick={() => openCreator(video.creator, video)}>{video.creator}</button>
+                  <button class="by" data-creator={video.id} onclick={() => openCreator(video.creator, video)}>{video.creator}</button>
                 {/if}
                 {#if video.mine}
                   {#if removing === video.id}
@@ -644,7 +643,6 @@
 </div>
 
 {#if people}
-  <HoverCard/>
   {#if people.dialog}{#key people.dialog}<Dialog dialog={people.dialog}/>{/key}{/if}
   {#if people.status}<Toast><div class="toast" role="status">{tr(people.status)}</div></Toast>{/if}
 {/if}

@@ -114,13 +114,13 @@
               </button>
             {/if}
           </div>
+          {#if label === 'Community' && controls?.community && import.meta.env.VITE_ORIEN_LIVE_VIDEO === 'true'}
+            <button class="link" aria-label="OrienTube" title="OrienTube"
+              class:current={panel === 'OrienTube'} aria-current={panel === 'OrienTube' ? 'page' : undefined} onclick={() => open('OrienTube')}>
+              <Clapperboard size={slim ? 18 : 16}/>{#if !slim}<span>OrienTube</span>{/if}
+            </button>
+          {/if}
         {/each}
-        {#if group.title === 'Social' && controls?.community && import.meta.env.VITE_ORIEN_LIVE_VIDEO === 'true'}
-          <button class="link" aria-label="OrienTube" title="OrienTube"
-            class:current={panel === 'OrienTube'} aria-current={panel === 'OrienTube' ? 'page' : undefined} onclick={() => open('OrienTube')}>
-            <Clapperboard size={slim ? 18 : 16}/>{#if !slim}<span>OrienTube</span>{/if}
-          </button>
-        {/if}
         {#if group.title === 'Network'}
           <button class="link" aria-label="WalletConnect" title="WalletConnect" class:current={panel === 'WalletConnect'}
             aria-current={panel === 'WalletConnect' ? 'page' : undefined}
