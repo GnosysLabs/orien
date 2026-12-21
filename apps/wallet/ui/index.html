@@ -8451,9 +8451,7 @@
     addShortcut(more, "contacts-tile");
     // Collectables took Articles' place on page one; Articles moves here, handler and all.
     addShortcut(more, "articles");
-    $("go-orientube").hidden = false;
-    $("go-orientube").onclick = openOrienTube;
-    addShortcut(more, "orientube");
+    // Keep OrienTube hidden until packaged WebKit playback is supported.
     if (!android) {
       const rigs = $("go-rigs");
       rigs.className = "tile";

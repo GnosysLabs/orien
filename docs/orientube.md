@@ -1,5 +1,12 @@
 # OrienTube beta
 
+The beta is visible only in Orien Wallet 2.0 Live on Mac. The Live server
+sets `VITE_ORIEN_LIVE_VIDEO`. Use `pnpm build:live` in `apps/wallet/frontend`
+after changes to native routes, then quit and reopen Live. The player receives
+only the app origin as a referrer. Packaged Apple WebKit omitted the referrer
+from `tauri://localhost`, and Bunny returned HTTP 403 even with a valid token.
+Keep packaged and phone shortcuts hidden until playback works there.
+
 OrienTube opens inside Orien Wallet. It has no public page, search listing or
 share link. The wallet asks Market for the feed and individual playback grants
 using its existing signed-in session. Members need a verified wallet. Publishing
@@ -15,7 +22,7 @@ and cleanup. The validator host does not have to process or relay video.
 2. Use a dedicated Bunny Stream library. In its Security settings enable
    **Embed view token authentication** and **CDN token authentication**.
    Keep both enabled. The wallet embeds the Bunny player and uses signed
-   thumbnail URLs. Allow the embedded player to work without a web referrer.
+   thumbnail URLs. Allow the Live app’s local origin to embed the player.
    Keep transcription and translations off.
 3. Run `python3 deploy/setup-orientube.py` from the repository root in a
    private terminal. Enter the numeric library ID, default CDN hostname,

@@ -115,7 +115,7 @@
             {/if}
           </div>
         {/each}
-        {#if group.title === 'Social' && controls?.community}
+        {#if group.title === 'Social' && controls?.community && import.meta.env.VITE_ORIEN_LIVE_VIDEO === 'true'}
           <button class="link" aria-label="OrienTube" title="OrienTube"
             class:current={panel === 'OrienTube'} aria-current={panel === 'OrienTube' ? 'page' : undefined} onclick={() => open('OrienTube')}>
             <Clapperboard size={slim ? 18 : 16}/>{#if !slim}<span>OrienTube</span>{/if}
