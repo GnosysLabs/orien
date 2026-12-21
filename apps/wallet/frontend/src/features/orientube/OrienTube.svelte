@@ -13,7 +13,7 @@
   import Share2 from '@lucide/svelte/icons/share-2';
   import ShareDialog from '../collectables/ShareDialog.svelte';
   import { sharing } from '../collectables/share.ts';
-  import { age, duration, videoLink } from './share.ts';
+  import { age, duration, newest, oneVideo, videoLink } from './share.ts';
   import Creator from './Creator.svelte';
   import Avatar from '../messages/Avatar.svelte';
   import HoverCard from '../community/HoverCard.svelte';
@@ -36,7 +36,9 @@
     description?: string | null;
   };
   type Edited = { id: string; title: string; description: string; poster: string | null };
-  type Feed = { viewer: number; creatorCode: string; configured: boolean; canUpload: boolean; videos: Video[] };
+  type Feed = { viewer: number; creatorCode: string; configured: boolean; canUpload: boolean; videos: Video[];
+    /** Whether older ones follow, and how many there are in all: only for one creator's list. */
+    more?: boolean; total?: number | null };
   type Playback = { description?: string; library: number; token: string; expires: number };
 
   // The parent keys this page by account. Never reuse a feed, file or iframe between accounts.
@@ -94,7 +96,15 @@
   let live = true;
   let stamp = 0;
   let loading = $state(false);
-  const videos = $derived((feed?.videos ?? []).filter(v => creator ? v.state === 'ready' && v.creator === creator.name : (mine ? v.mine : v.state === 'ready') &&
+  // One creator's whole list, or your own. The latest ones are in the feed already and show
+  // at once; the rest come from the Market, a page at a time.
+  let shelf = $state.raw<{ key: string; videos: Video[]; total: number; more: boolean }>();
+  let filling = $state(false);
+  let shelfStamp = 0;
+  const key = $derived(creator ? 'by ' + creator.name : mine ? 'mine' : '');
+  const listed = $derived(shelf?.key === key ? shelf : undefined);
+  $effect(() => { if (key) untrack(() => { if (feed) void fill(); }); });
+  const videos = $derived((listed?.videos ?? feed?.videos ?? []).filter(v => creator ? v.state === 'ready' && v.creator === creator.name : (mine ? v.mine : v.state === 'ready') &&
     (v.title + ' ' + v.creator).toLowerCase().includes(query.trim().toLowerCase())));
   const featured = $derived(videos.find(v => v.state === 'ready'));
 
@@ -110,6 +120,29 @@
     return e instanceof Error ? e.message : String(e) === 'unavailable' ? 'Open OrienTube inside Orien Wallet.' : String(e);
   }
 
+  /** Reads the open list again as far as it was read, or with `older` its next page. */
+  async function fill(older = false) {
+    const request = ++shelfStamp, list = key;
+    if (!list) return;
+    const pick = creator ? { creator: creator.name } : { mine: true };
+    const before = listed?.videos ?? [];
+    const found = older ? [...before] : [];
+    const wanted = before.length + (older ? 1 : 0);
+    filling = true;
+    try {
+      let answer: Feed;
+      do {
+        answer = await call<Feed>('feed', { ...pick, before: found.at(-1)?.id });
+        if (request !== shelfStamp || list !== key) return;
+        // A Market from before this existed answers with the feed: keep to what that holds.
+        if (typeof answer.total !== 'number') return;
+        found.push(...answer.videos);
+      } while (answer.more && answer.videos.length && found.length < wanted);
+      shelf = { key: list, videos: found, total: answer.total, more: !!answer.more };
+    } catch (e) { if (request === shelfStamp) error = reason(e); }
+    finally { if (request === shelfStamp) filling = false; }
+  }
+
   async function refresh() {
     if (!viewer || !live) return;
     const request = ++stamp;
@@ -118,17 +151,24 @@
       const result = await call<Feed>('feed');
       if (request !== stamp || result.viewer !== viewer) return;
       feed = result;
-      if (active && !result.videos.some(v => v.id === active?.video.id && v.state === 'ready')) active = undefined;
       error = '';
+      if (key) void fill();
+      const playing = active?.video.id;
+      if (!playing || result.videos.some(v => v.id === playing && v.state === 'ready')) return;
+      // Older than the feed, or gone. Only a clear answer stops a video that's playing.
+      const still = result.videos.length >= newest && await oneVideo(viewer, playing, direct).catch(() => true);
+      if (live && !still && active?.video.id === playing) active = undefined;
     } catch (e) {
-      if (request === stamp) { feed = undefined; active = undefined; error = reason(e); }
+      if (request === stamp) { feed = shelf = active = undefined; error = reason(e); }
     } finally { if (request === stamp) loading = false; }
   }
 
   onMount(() => {
-    void refresh().then(() => {
-      const video = feed?.videos.find(v => v.id === starting && v.state === 'ready');
-      if (!starting || !live) return;
+    void refresh().then(async () => {
+      if (!starting || !live || !viewer) return;
+      const video = feed?.videos.find(v => v.id === starting && v.state === 'ready')
+        ?? (feed && feed.videos.length >= newest ? await oneVideo<Video>(viewer, starting).catch(() => undefined) : undefined);
+      if (!live) return;
       if (video) return play(video);
       if (feed) error = 'This video isn’t available any more.';
     }).finally(() => starting = undefined);
@@ -184,7 +224,7 @@
     error = '';
     try {
       const { library, token, expires, description = '' } = await call<Playback>('watch', { id: video.id });
-      if (pending !== video.id || uploading || !feed?.videos.some(v => v.id === video.id)) return;
+      if (pending !== video.id || uploading || !feed) return;
       if (!Number.isSafeInteger(library) || !/^[a-f0-9]{64}$/.test(token) || !Number.isSafeInteger(expires)) throw Error('Invalid playback permission.');
       playerState = 'loading';
       active = { video, description, src: `https://player.mediadelivery.net/embed/${library}/${video.id}?token=${token}&expires=${expires}&autoplay=true` };
@@ -217,8 +257,7 @@
     if (!page) return;
     // A video still opening from this page no longer should.
     pending = '';
-    const from = page.from && feed?.videos.find(v => v.id === page.from!.id);
-    if (from) await play(from);
+    if (page.from) await play(page.from);
     if (!live || creator !== page) return;
     creator = undefined;
     returnTop = page.top;
@@ -294,7 +333,9 @@
         id: video.id, title: editing.title.trim(), description: editing.description.trim(),
         ...(poster && { picture: poster.slice(poster.indexOf(',') + 1) }),
       });
-      if (feed) feed = { ...feed, videos: feed.videos.map(v => v.id === saved.id ? { ...v, ...saved } : v) };
+      const change = (list: Video[]) => list.map(v => v.id === saved.id ? { ...v, ...saved } : v);
+      if (feed) feed = { ...feed, videos: change(feed.videos) };
+      if (shelf) shelf = { ...shelf, videos: change(shelf.videos) };
       if (active?.video.id === saved.id) {
         // Keep `active` itself: a new one would reload the player.
         active.video = { ...active.video, ...saved };
@@ -521,10 +562,11 @@
         <p role="status">Opening video…</p>
       {:else}
         {#if creator}
+          {@const count = listed?.total ?? (feed && !filling ? videos.length : undefined)}
           {#if people}
             {#key creator.name}
               <Creator name={creator.name} {viewer} edit={signIn}
-                videos={feed ? videos.length + (feed.videos.length < 200 ? '' : '+') + (videos.length === 1 ? ' video' : ' videos') : ''}/>
+                videos={count === undefined ? '' : count.toLocaleString() + (count === 1 ? ' video' : ' videos')}/>
             {/key}
           {:else}<h2 class="plain">{creator.name}</h2>{/if}
         {:else}
@@ -550,7 +592,7 @@
             </span>
           </div>
         {/if}
-        {#if loading && !feed}<p role="status">Loading videos…</p>
+        {#if (loading && !feed) || (filling && !videos.length && !query)}<p role="status">Loading videos…</p>
         {:else if !videos.length && !error}
           <div class="empty">
             <Clapperboard size={36}/>
@@ -592,6 +634,9 @@
               </article>
             {/each}
           </div>
+        {/if}
+        {#if listed?.more}
+          <button class="pill older" disabled={filling} onclick={() => fill(true)}>{filling ? 'Loading…' : 'Show older videos'}</button>
         {/if}
       {/if}
     </div>
@@ -679,6 +724,7 @@
   .info p { margin:10px 0 0; }
   .watch .description { margin:14px 0 0; color:var(--ink); white-space:pre-wrap; user-select:text; -webkit-user-select:text; }
   .shelf { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr)); gap:24px 16px; }
+  .tube .older { margin:28px auto 0; }
   article { position:relative; min-width:0; }
   .tube .item { display:grid; gap:5px; width:100%; text-align:left; color:var(--quiet); font-size:13px; }
   .item strong { font-size:15px; font-weight:590; color:var(--ink); }

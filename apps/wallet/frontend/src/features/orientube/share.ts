@@ -30,6 +30,9 @@ export function age(created: number) {
   return n + ' ' + unit + (n === 1 ? '' : 's') + ' ago';
 }
 
+/** How many videos the Market's list holds: older ones are reached by creator or by id. */
+export const newest = 200;
+
 // Every card of one account shares a single read of the list. Signed thumbnails
 // last 15 minutes, so a list is kept for 10.
 const lists = new Map<number, { at: number; videos: Promise<TubeVideo[]> }>();
@@ -47,9 +50,29 @@ function list(viewer: number, seconds: number, ask: Market) {
   return videos;
 }
 
+// A video older than the list holds is asked for by itself, once a minute at most.
+const singles = new Map<string, { at: number; video: Promise<TubeVideo | undefined> }>();
+export function oneVideo<T extends TubeVideo = TubeVideo>(viewer: number, id: string, ask: Market = direct): Promise<T | undefined> {
+  return ask('POST', '/orientube/feed', { viewer, id }).then(answer => {
+    if (answer?.viewer !== viewer || !Array.isArray(answer.videos)) throw 'unavailable';
+    // A Market from before this existed answers with the usual list.
+    return (answer.videos as T[]).find(v => v.id === id && v.state === 'ready');
+  });
+}
+
 /** One finished video as `viewer` sees it, or undefined if it's gone. Rejects when the list can't be read. */
 export async function findVideo(viewer: number, id: string, ask: Market = direct): Promise<TubeVideo | undefined> {
   const at = (videos: TubeVideo[]) => videos.find(v => v.id === id && v.state === 'ready');
   // It may have been published since the list was read.
-  return at(await list(viewer, 600, ask)) ?? at(await list(viewer, 15, ask));
+  const known = at(await list(viewer, 600, ask));
+  if (known) return known;
+  const videos = await list(viewer, 15, ask);
+  if (at(videos) || videos.length < newest) return at(videos);
+  const key = viewer + ' ' + id;
+  const kept = singles.get(key);
+  if (kept && Date.now() - kept.at < 60_000) return kept.video;
+  const video = oneVideo(viewer, id, ask);
+  singles.set(key, { at: Date.now(), video });
+  video.catch(() => singles.delete(key));
+  return video;
 }

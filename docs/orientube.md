@@ -41,7 +41,7 @@ line is `https://orien.network/community/?video=<id>`. Wallets that know the lin
 draw a card from the viewer's own feed (thumbnail, title, creator, length). Older
 wallets and the website show the link, which opens Community. The link gives no
 access: playback still needs a grant for a signed-in, verified member. A removed
-or blocked video shows Not available, and so does one past the latest 200.
+or blocked video shows Not available. One past the latest 200 is read by its `id`.
 The card opens OrienTube only where it can play (Live). Elsewhere, phones
 included, it says the video can't play in that app yet. Market needs no change.
 
@@ -51,8 +51,10 @@ A creator's name on a card, the latest video or the watch page opens their page:
 banner, picture, look, bio, followers and links from their Orien profile, with
 Follow, Tip and Message, above their finished videos. Back returns to the video
 or list it was opened from. The profile comes from the same Community reads the
-profile card uses, and the videos from the member's own feed, so only those among
-the latest 200 show. Market needs no change.
+profile card uses. The feed holds everyone's newest 200 videos. A creator page and
+My videos ask it for one account's list instead (`creator` or `mine`), 200 at a
+time with `before`, and get the `total`. With a Market from before this, they
+show the ones in the feed. Search covers the videos loaded so far.
 
 ## Edit a video
 

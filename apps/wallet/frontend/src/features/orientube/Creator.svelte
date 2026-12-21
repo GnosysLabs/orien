@@ -50,7 +50,7 @@
     <div class="who">
       <h2><span use:named={person?.look}>{name}</span><Sign look={person?.look} size={24}/></h2>
       <p class="facts">
-        <span>{videos}</span>
+        {#if videos}<span>{videos}</span>{/if}
         {#if data}
           {@const { profile, social } = data}
           <button onclick={() => f.dialog = { kind:'list', person:profile.account, which:'followers' }}>

@@ -95,3 +95,22 @@ test('cards of one account share one read, and look again only for a video that 
   await assert.rejects(findVideo(73, guid, async () => ({ viewer: 1, videos })))
   assert.equal(duration(65), '1:05')
 })
+
+test('a shared video older than the list is asked for by itself, once a minute at most', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 9_000_000 })
+  const video = (id: string) => ({ id, title: id, creator: 'Ada', poster: null, seconds: 5, state: 'ready' })
+  const full = Array.from({ length: 200 }, (_, i) => video('v' + i))
+  const asked: string[] = []
+  const ask = async (_: string, __: string, body: any) => {
+    if (body.id) asked.push(body.id)
+    return { viewer: body.viewer, videos: body.id ? (body.id === guid ? [video(guid)] : []) : full }
+  }
+  assert.equal((await findVideo(81, 'v7', ask))?.title, 'v7')
+  assert.deepEqual(asked, [])
+  assert.equal((await findVideo(81, guid, ask))?.title, guid)
+  assert.equal((await findVideo(81, guid, ask))?.title, guid)
+  assert.equal(await findVideo(81, 'gone', ask), undefined)
+  assert.deepEqual(asked, [guid, 'gone'])
+  // A Market that doesn't know the question answers with its list.
+  assert.equal(await findVideo(82, guid, async (_, __, body: any) => ({ viewer: body.viewer, videos: full })), undefined)
+})

@@ -25,6 +25,8 @@ use std::{
 };
 
 const UPLOAD_SECONDS: u64 = 7200;
+/// Videos in one answer. A creator's own list continues with `before`.
+const PAGE: usize = 200;
 const DAILY_UPLOADS: i64 = 10;
 /// An edit may carry a new thumbnail, as base64.
 const EDIT_LIMIT: usize = 4 << 20;
@@ -204,6 +206,30 @@ fn poster_file(name: Option<String>) -> Option<String> {
     })
 }
 
+/// Which videos to list: everyone's newest, one account's, or a single one.
+#[derive(Default)]
+struct Pick<'a> {
+    owner: Option<i64>,
+    /// Only finished ones, also of the viewer's own.
+    finished: bool,
+    id: Option<&'a str>,
+    /// Older than this video.
+    before: Option<&'a str>,
+}
+
+struct Listed {
+    videos: Vec<Value>,
+    more: bool,
+}
+
+/// What `viewer` (?2) may see in the list of library ?1, from account ?3 if given.
+/// ?4 leaves out the viewer's own unfinished ones.
+const LISTED: &str = "FROM tube_video v JOIN accounts a ON a.id=v.owner
+    WHERE v.library=?1 AND (v.state='ready' OR (NOT ?4 AND v.owner=?2 AND v.state IN ('processing','failed')))
+    AND (?3 IS NULL OR v.owner=?3)
+    AND a.id NOT IN (SELECT account FROM suspended)
+    AND NOT EXISTS (SELECT 1 FROM blocks WHERE (blocker=?2 AND blocked=a.id) OR (blocked=?2 AND blocker=a.id))";
+
 struct OwnVideo {
     title: String,
     description: String,
@@ -269,16 +295,25 @@ impl Store {
         Ok((n == 1).then(|| self.db.last_insert_rowid()))
     }
 
-    fn videos(&self, library: &Library, viewer: i64) -> Result<Vec<Value>> {
-        let mut query = self.db.prepare(
+    fn videos(&self, library: &Library, viewer: i64, pick: &Pick) -> Result<Listed> {
+        let mut query = self.db.prepare(&format!(
             "SELECT v.guid,v.title,v.created,v.state,v.seconds,v.poster,a.name,a.id,v.description
-            FROM tube_video v JOIN accounts a ON a.id=v.owner
-            WHERE v.library=?1 AND (v.state='ready' OR (v.owner=?2 AND v.state IN ('processing','failed')))
-            AND a.id NOT IN (SELECT account FROM suspended)
-            AND NOT EXISTS (SELECT 1 FROM blocks WHERE (blocker=?2 AND blocked=a.id) OR (blocked=?2 AND blocker=a.id))
-            ORDER BY v.id DESC LIMIT 200",
-        )?;
-        let rows = query.query_map(params![library.library_id, viewer], |row| {
+            {LISTED}
+            AND (?5 IS NULL OR v.guid=?5)
+            AND (?6 IS NULL OR v.id<(SELECT id FROM tube_video WHERE guid=?6))
+            ORDER BY v.id DESC LIMIT ?7"
+        ))?;
+        // One more than fits tells whether there are older ones.
+        let picked = params![
+            library.library_id,
+            viewer,
+            pick.owner,
+            pick.finished,
+            pick.id,
+            pick.before,
+            PAGE + 1
+        ];
+        let rows = query.query_map(picked, |row| {
             let id: String = row.get(0)?;
             let poster = row
                 .get::<_, Option<String>>(5)?
@@ -290,7 +325,18 @@ impl Store {
                 "state":row.get::<_,String>(3)?, "seconds":row.get::<_,Option<u64>>(4)?, "poster":poster,
                 "creator":row.get::<_,String>(6)?, "mine":mine}))
         })?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
+        let mut videos = rows.collect::<rusqlite::Result<Vec<_>>>()?;
+        let more = videos.len() > PAGE;
+        videos.truncate(PAGE);
+        Ok(Listed { videos, more })
+    }
+
+    fn count_videos(&self, library: u64, viewer: i64, pick: &Pick) -> Result<i64> {
+        Ok(self.db.query_row(
+            &format!("SELECT count(*) {LISTED}"),
+            params![library, viewer, pick.owner, pick.finished],
+            |row| row.get(0),
+        )?)
     }
 
     fn update_video(&self, video: VideoStatus) -> Result<()> {
@@ -435,9 +481,19 @@ fn member(app: &App, headers: &HeaderMap, viewer: i64) -> Result<i64, Failure> {
     Ok(user)
 }
 
+/// With nothing but `viewer`, everyone's newest videos.
 #[derive(Deserialize)]
-struct Viewer {
+struct Browse {
     viewer: i64,
+    /// Only this account's finished videos, by name.
+    creator: Option<String>,
+    /// Only the viewer's own, unfinished ones too.
+    #[serde(default)]
+    mine: bool,
+    /// Only this video.
+    id: Option<String>,
+    /// The last video of the page before, for the next one.
+    before: Option<String>,
 }
 #[derive(Deserialize)]
 struct Selection {
@@ -465,20 +521,41 @@ struct Edit {
 async fn list(
     State(app): State<Arc<App>>,
     headers: HeaderMap,
-    Json(input): Json<Viewer>,
+    Json(input): Json<Browse>,
 ) -> Answer {
     let viewer = member(&app, &headers, input.viewer)?;
     let code = app.store().creator_code(viewer)?;
-    let mut videos = Vec::new();
+    let mut listed = Listed {
+        videos: Vec::new(),
+        more: false,
+    };
+    let mut total = None;
     let mut can_upload = false;
     if let Some(library) = &app.tube {
-        videos = app.store().videos(library, viewer)?;
+        let store = app.store();
+        let owner = match &input.creator {
+            _ if input.mine => Some(viewer),
+            // Nobody has account 0, so an unknown name lists nothing.
+            Some(name) => Some(store.account_by_name(name)?.unwrap_or(0)),
+            None => None,
+        };
+        let pick = Pick {
+            owner,
+            finished: input.creator.is_some() && !input.mine,
+            id: input.id.as_deref(),
+            before: input.before.as_deref(),
+        };
+        listed = store.videos(library, viewer, &pick)?;
+        if owner.is_some() {
+            total = Some(store.count_videos(library.library_id, viewer, &pick)?);
+        }
         can_upload = library.creator_codes.contains(&code);
     }
     Ok((
         [(header::CACHE_CONTROL, "private, no-store")],
         Json(json!({"configured":app.tube.is_some(),
-        "viewer":viewer,"creatorCode":code,"canUpload":can_upload,"videos":videos})),
+        "viewer":viewer,"creatorCode":code,"canUpload":can_upload,
+        "videos":listed.videos,"more":listed.more,"total":total})),
     )
         .into_response())
 }
@@ -759,6 +836,7 @@ mod tests {
         let store = Store::in_memory().unwrap();
         let lib = library();
         let owner = store.create_account("Creator", "one").unwrap().id;
+        let seen = |viewer| store.videos(&lib, viewer, &Pick::default()).unwrap().videos;
         let id = store
             .reserve_video(owner, 12, "First post", "", 100_000)
             .unwrap()
@@ -770,8 +848,8 @@ mod tests {
                 params![ID, id],
             )
             .unwrap();
-        assert_eq!(store.videos(&lib, owner).unwrap().len(), 1);
-        assert!(store.videos(&lib, owner + 1).unwrap().is_empty());
+        assert_eq!(seen(owner).len(), 1);
+        assert!(seen(owner + 1).is_empty());
         assert_eq!(store.next_video(12, 100_010).unwrap().as_deref(), Some(ID));
         assert!(store.next_video(12, 100_011).unwrap().is_none());
         let update = |status| {
@@ -786,9 +864,9 @@ mod tests {
                 .unwrap()
         };
         update(3);
-        assert!(store.videos(&lib, owner + 1).unwrap().is_empty());
+        assert!(seen(owner + 1).is_empty());
         update(4);
-        let feed = store.videos(&lib, owner + 1).unwrap();
+        let feed = seen(owner + 1);
         assert_eq!(feed[0]["seconds"], 61);
         assert!(feed[0]["poster"].as_str().unwrap().starts_with(&format!(
             "https://vz-test.b-cdn.net/{ID}/poster.jpg?token=HS256-"
@@ -825,6 +903,125 @@ mod tests {
         assert!(store.next_cleanup(12, 200_004).unwrap().is_none());
         let next = store.create_account("New_user", "other").unwrap().id;
         assert_ne!(store.creator_code(next).unwrap(), code);
+    }
+
+    #[tokio::test]
+    async fn a_creators_list_reaches_every_video_of_theirs() {
+        let folder = Folder::open(&std::env::temp_dir().join("orientube-list-tests")).unwrap();
+        let mut app = App::new(
+            Store::in_memory().unwrap(),
+            folder,
+            "https://orien.network",
+            true,
+            Mailer::log_only(),
+            Screener::off(),
+            Arc::new(Fake::default()),
+            &format!("{:064x}", 1),
+        )
+        .unwrap();
+        let a = sign_in_for_tests(&app, "First");
+        let b = sign_in_for_tests(&app, "Second");
+        let owner = app.store().session(&a).unwrap().unwrap();
+        let other = app.store().session(&b).unwrap().unwrap();
+        let name: String = app
+            .store()
+            .db
+            .query_row("SELECT name FROM accounts WHERE id=?1", [owner], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        app.tube = Some(Arc::new(library()));
+        let video = |n: usize| format!("00000000-0000-4000-8000-{n:012}");
+        let add = |n: usize, who: i64, state: &str| {
+            app.store().db.execute(
+                "INSERT INTO tube_video(owner,library,guid,title,created,state) VALUES(?1,12,?2,'Clip',?3,?4)",
+                params![who, video(n), n as i64, state],
+            ).unwrap();
+        };
+        // 250 finished ones, one still processing, then 210 newer ones by someone else.
+        (0..250).for_each(|n| add(n, owner, "ready"));
+        add(250, owner, "processing");
+        (300..510).for_each(|n| add(n, other, "ready"));
+        let app = Arc::new(app);
+        let api = routes().with_state(app.clone());
+        let feed = |who: &str, body: Value| {
+            let req = Request::builder()
+                .uri("/api/market/orientube/feed")
+                .method("POST")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::COOKIE, format!("{COOKIE}={who}"))
+                .body(Body::from(body.to_string()))
+                .unwrap();
+            let api = api.clone();
+            async move {
+                let res = api.oneshot(req).await.unwrap();
+                assert_eq!(res.status(), StatusCode::OK);
+                let bytes = axum::body::to_bytes(res.into_body(), 1 << 20)
+                    .await
+                    .unwrap();
+                serde_json::from_slice::<Value>(&bytes).unwrap()
+            }
+        };
+        let ids = |answer: &Value| -> Vec<String> {
+            answer["videos"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v["id"].as_str().unwrap().to_owned())
+                .collect()
+        };
+        let newest = |from: usize, to: usize| (to..=from).rev().map(video).collect::<Vec<_>>();
+
+        // Everyone's newest holds none of theirs.
+        let all = feed(&b, json!({"viewer":other})).await;
+        assert_eq!(ids(&all), newest(509, 310));
+        assert!(all["total"].is_null());
+
+        // Their own list, in two pages, by name in any case.
+        let by = name.to_uppercase();
+        let first = feed(&b, json!({"viewer":other,"creator":by})).await;
+        assert_eq!(ids(&first), newest(249, 50));
+        assert_eq!(
+            (&first["more"], &first["total"]),
+            (&json!(true), &json!(250))
+        );
+        let rest = feed(&b, json!({"viewer":other,"creator":by,"before":video(50)})).await;
+        assert_eq!(ids(&rest), newest(49, 0));
+        assert_eq!(
+            (&rest["more"], &rest["total"]),
+            (&json!(false), &json!(250))
+        );
+
+        // The one still processing shows only in their own My videos.
+        let page = feed(&a, json!({"viewer":owner,"creator":name})).await;
+        assert_eq!(
+            (&page["total"], ids(&page)[0].clone()),
+            (&json!(250), video(249))
+        );
+        let mine = feed(&a, json!({"viewer":owner,"mine":true})).await;
+        assert_eq!(
+            (&mine["total"], ids(&mine)[0].clone()),
+            (&json!(251), video(250))
+        );
+
+        // One old video by itself, and names nobody has.
+        let one = feed(&b, json!({"viewer":other,"id":video(3)})).await;
+        assert_eq!(ids(&one), [video(3)]);
+        let hidden = feed(&b, json!({"viewer":other,"id":video(250)})).await;
+        assert!(ids(&hidden).is_empty());
+        let nobody = feed(&b, json!({"viewer":other,"creator":"nobody_here"})).await;
+        assert_eq!((ids(&nobody).len(), &nobody["total"]), (0, &json!(0)));
+
+        // A block hides them all, here too.
+        app.store()
+            .db
+            .execute(
+                "INSERT INTO blocks(blocker,blocked) VALUES(?1,?2)",
+                params![owner, other],
+            )
+            .unwrap();
+        let blocked = feed(&b, json!({"viewer":other,"creator":name})).await;
+        assert_eq!((ids(&blocked).len(), &blocked["total"]), (0, &json!(0)));
     }
 
     #[test]
