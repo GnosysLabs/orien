@@ -250,13 +250,15 @@ async fn auto_unlock(app: AppHandle) -> Result<Option<u64>> {
 async fn open_session(app: AppHandle, automatic: bool) -> Result<Option<u64>> {
     let generation = {
         let mut state = session(&app);
-        if automatic && (state.generation != 0 || !device::skip_launch_lock(&app)) {
+        // A computer has no lock, so its page opens the wallet again after a
+        // reload too. A phone opens by itself only once, at launch.
+        if automatic && ((cfg!(mobile) && state.generation != 0) || !device::skip_launch_lock(&app)) {
             return Ok(None);
         }
         state.lock();
         state.generation
     };
-    if !automatic {
+    if cfg!(mobile) && !automatic {
         tauri::async_runtime::spawn_blocking(|| {
             authenticate("access your wallet and messages in Orien Wallet 2.0")
         })
