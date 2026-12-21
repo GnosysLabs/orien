@@ -299,7 +299,7 @@ async fn market_call(
         "POST" => {
             matches!(
                 path.as_str(),
-                "/orientube/feed" | "/orientube/watch" | "/orientube/upload" | "/orientube/remove"
+                "/orientube/feed" | "/orientube/watch" | "/orientube/upload" | "/orientube/edit" | "/orientube/remove"
                     | "/orientube/comments"
                     | "/pets/house" | "/pets/nest" | "/pets/nest/partner" | "/pets/nest/request" | "/pets/nest/setting" | "/battle/arena/defence" | "/battle/arena/fight"
             ) || path.strip_prefix("/pets/nest/requests/").is_some_and(nest_req)

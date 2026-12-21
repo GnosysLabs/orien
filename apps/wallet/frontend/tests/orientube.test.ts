@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { uploadVideo } from '../src/features/orientube/upload.ts'
+import { middle } from '../src/features/orientube/poster.ts'
 
 const ticket = { id: 'guid', library: 123, signature: 'scoped-ticket', expires: 1800000000 }
 const small = new File(['test'], 'test.mp4', { type: 'video/mp4' })
@@ -55,4 +56,10 @@ test('refuse an unexpected upload host without forwarding credentials', async t 
 test('a partial acknowledgement cannot report success', async t => {
   t.mock.method(globalThis, 'fetch', async (_: string,init: any) => init.method === 'POST' ? started() : acknowledged(1))
   await assert.rejects(uploadVideo(small,'Title',ticket,new AbortController().signal,()=>{}), /confirm/)
+})
+
+test('a thumbnail keeps the middle of the picture at 16:9', () => {
+  assert.deepEqual(middle(1920, 1080), { x: 0, y: 0, w: 1920, h: 1080 })
+  assert.deepEqual(middle(1000, 1000), { x: 0, y: 218.75, w: 1000, h: 562.5 })
+  assert.deepEqual(middle(3200, 900), { x: 800, y: 0, w: 1600, h: 900 })
 })

@@ -34,6 +34,15 @@ Comments are limited to 2,000 characters. Market checks posting restrictions,
 screens text when enabled and rejects duplicate submissions in the same
 thread within a minute.
 
+## Edit a video
+
+Creators can change the title, description and thumbnail of their own
+processing or finished videos. A new thumbnail needs a finished video. Market
+screens changed text and the picture again, cuts the picture to 1280×720 and
+sends it to Bunny. The footage itself cannot be replaced. Losing an invitation
+stops new uploads but not edits. Editing needs the updated Market service and a
+rebuilt wallet, because `/orientube/edit` is a new native route.
+
 ## Connect a private library
 
 1. Run the updated Market service and wallet. With no Bunny configuration,
@@ -96,7 +105,7 @@ thread within a minute.
   creators and set billing alerts before expanding access.
 - Market screens titles and optional descriptions together when its screener
   is enabled. Descriptions are limited to 2,000 characters and returned only
-  with authorized playback. There is no automated
+  with authorized playback, or in the feed for the creator's own videos. There is no automated
   review of the video itself. A worker checks pending items and handles cleanup
   after account deletion. Keep the library configured for cleanup.
 - No translations, live streaming, separate Contabo archive or paid playback.
