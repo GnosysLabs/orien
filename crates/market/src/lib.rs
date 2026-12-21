@@ -43,6 +43,7 @@ pub mod proofs;
 mod sol_profile;
 mod chain_profile;
 mod nexus;
+pub mod orientube;
 mod wallet_signin;
 mod rigs;
 pub mod solana_relay;

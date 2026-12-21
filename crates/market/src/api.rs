@@ -68,6 +68,7 @@ pub struct App {
     /// Messages already sent, by the id their app gave them.
     pub(crate) sends: crate::once::Sends,
     pub(crate) writers: crate::spam::Writers,
+    pub(crate) tube: Option<Arc<crate::orientube::Library>>,
     /// Who may register websites for Sign in with Orien.
     sign_in: crate::oidc::Gate,
     /// The community's leaderboards, kept current by its watcher.
@@ -153,6 +154,7 @@ impl App {
             typing: crate::typing::Typing::default(),
             sends: crate::once::Sends::default(),
             writers: crate::spam::Writers::default(),
+            tube: None,
             sign_in: crate::oidc::Gate::default(),
             community: crate::community::Community::default(),
             spendable: Mutex::new(HashMap::new()),
@@ -667,6 +669,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/listings/{id}/open", post(open_listing))
         .merge(crate::oidc::routes())
         .merge(crate::nexus::routes())
+        .merge(crate::orientube::routes())
         .merge(crate::wallet_signin::routes())
         .merge(crate::community::routes())
         .merge(crate::collectables::routes())

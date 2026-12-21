@@ -1048,6 +1048,7 @@ fn session_route(method: &str, path: &str) -> bool {
         || (path == "/me/rays" && method == "GET")
         // Spotlight: where it stands, and putting a post of your own in it.
         || (path == "/me/spotlight" && matches!(method, "GET" | "POST"))
+        || (method == "POST" && matches!(path, "/orientube/feed" | "/orientube/watch" | "/orientube/upload" | "/orientube/remove"))
         || shop
         || crew
         || pets

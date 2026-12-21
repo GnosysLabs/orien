@@ -22,6 +22,26 @@ fn youtube_player(url: &Url) -> bool {
         })
 }
 
+// Match only the signed iframe format emitted by the wallet.
+fn orientube_player(url: &Url) -> bool {
+    let Some(path) = url.as_str().strip_prefix("https://player.mediadelivery.net/embed/") else {
+        return false;
+    };
+    let Some((library, rest)) = path.split_once('/') else { return false };
+    let Some((id, query)) = rest.split_once("?token=") else { return false };
+    let Some((token, expiry)) = query.split_once("&expires=") else { return false };
+    let Some(seconds) = expiry.strip_suffix("&autoplay=true") else { return false };
+    let number = |s: &str| !s.is_empty() && s.len() < 20 && s.bytes().all(|b| b.is_ascii_digit());
+    number(library)
+        && number(seconds)
+        && id.len() == 36
+        && id.bytes().enumerate().all(|(i, b)| {
+            if matches!(i, 8 | 13 | 18 | 23) { b == b'-' } else { b.is_ascii_hexdigit() }
+        })
+        && token.len() == 64
+        && token.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
 fn serve(node: &str) -> std::io::Result<Child> {
     let mut child = Command::new(node)
         .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/.."))
@@ -72,7 +92,7 @@ pub fn configure<R: Runtime>(
             if view.label().starts_with("miniapp-") {
                 return true;
             }
-            (next.origin() == url.origin() || (view.label() == "main" && youtube_player(next)))
+            (next.origin() == url.origin() || (view.label() == "main" && (youtube_player(next) || orientube_player(next))))
                 && matches!(child.borrow_mut().try_wait(), Ok(None))
         })
         .build();

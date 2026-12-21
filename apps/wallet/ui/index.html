@@ -6451,6 +6451,10 @@
           <span class="icon pearl"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="7.5"/><path transform="rotate(-30 12 12)" d="M5 9.4C2.3 10 .5 10.9 .5 12c0 4.4 23 4.4 23 0 0-1.1-1.8-2-4.5-2.6"/></svg></span>
           Orienverse
         </button>
+        <button class="tile" id="go-orientube" hidden>
+          <span class="icon pearl"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="m10 9 5 3-5 3z"/></svg></span>
+          OrienTube
+        </button>
         <button class="tile" id="go-nexus" hidden>
           <span class="icon pearl"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="11" rx="1"/><rect x="14" y="3" width="7" height="6" rx="1"/><rect x="3" y="18" width="7" height="3" rx="1"/><rect x="14" y="13" width="7" height="8" rx="1"/></svg></span>
           Nexus
@@ -8447,6 +8451,9 @@
     addShortcut(more, "contacts-tile");
     // Collectables took Articles' place on page one; Articles moves here, handler and all.
     addShortcut(more, "articles");
+    $("go-orientube").hidden = false;
+    $("go-orientube").onclick = openOrienTube;
+    addShortcut(more, "orientube");
     if (!android) {
       const rigs = $("go-rigs");
       rigs.className = "tile";
@@ -8955,7 +8962,7 @@
     if (androidPlay && id === "mine") return;
     window.OrienV1?.closeNexus?.();
     window.OrienV1?.closeCrew?.();
-    window.OrienV1?.closeCollectables?.(); window.OrienV1?.closePieceViewer?.();
+    window.OrienV1?.closeOrienTube?.(); window.OrienV1?.closeCollectables?.(); window.OrienV1?.closePieceViewer?.();
     window.OrienV1?.closeWorld?.();
     if (document.querySelector(".v1-addon-host .pet-host")) window.OrienV1?.closeShop();
     // Crew invite cards in the chat: only while it shows.
@@ -13410,7 +13417,7 @@
     if (!lockOn() || unlocking) return;
     window.OrienV1?.closeNexus?.();
     window.OrienV1?.closeCrew?.();
-    window.OrienV1?.closeCollectables?.(); window.OrienV1?.closePieceViewer?.();
+    window.OrienV1?.closeOrienTube?.(); window.OrienV1?.closeCollectables?.(); window.OrienV1?.closePieceViewer?.();
     window.OrienV1?.closeWorld?.();
     window.OrienV1?.closePortfolio?.();
     $("lock-veil").hidden = false;
@@ -13431,7 +13438,7 @@
     if (document.hidden) {
       if (systemSheet || unlocking) return;
       hiddenAt = Date.now();
-      if (phone) { window.OrienV1?.closeNexus?.(); window.OrienV1?.closeCrew?.(); window.OrienV1?.closeCollectables?.(); window.OrienV1?.closePieceViewer?.(); window.OrienV1?.closeWorld?.(); window.OrienV1?.closePortfolio?.(); $("lock-veil").hidden = false; }
+      if (phone) { window.OrienV1?.closeNexus?.(); window.OrienV1?.closeCrew?.(); window.OrienV1?.closeOrienTube?.(); window.OrienV1?.closeCollectables?.(); window.OrienV1?.closePieceViewer?.(); window.OrienV1?.closeWorld?.(); window.OrienV1?.closePortfolio?.(); $("lock-veil").hidden = false; }
       return;
     }
     if (!hiddenAt) return;
@@ -20833,6 +20840,14 @@
     v1.mountPieces($("sl-featured"), featured ? { ...base, show: "featured", featured } : null);
     v1.mountPieces($("sl-pieces"), owned.length ? { ...base, show: "pieces", owned } : null);
   }
+  function openOrienTube() {
+    if (!handset || !window.OrienV1?.openOrienTube || !$("lock-veil").hidden) return;
+    if (!board.me) { signinReturn = "orientube"; resetSignin(); show("board-signin"); return; }
+    const viewer = board.me.id;
+    const current = () => board.me?.id === viewer && $("lock-veil").hidden;
+    feel("selection");
+    OrienV1.openOrienTube({ viewer, current });
+  }
   function openCollectables() {
     if (!handset || !window.OrienV1?.openCollectables || !$("lock-veil").hidden) return;
     const signIn = () => { signinReturn = "collectables"; resetSignin(); show("board-signin"); };
@@ -26138,6 +26153,7 @@
         if (signinReturn === "crew") { signinReturn = "swaps"; await loadBoard();
           const link = crewAfterSignin; crewAfterSignin = null;
           await home(); if (board.me && !$("home").hidden) openCrew(link); return; }
+        if (signinReturn === "orientube") { signinReturn = "swaps"; await loadBoard(); await home(); if (board.me && !$("home").hidden) openOrienTube(); return; }
         if (signinReturn === "collectables") { signinReturn = "swaps"; await loadBoard(); await home(); if (board.me && !$("home").hidden) openCollectables(); return; }
         if (signinReturn === "messages") { signinReturn = "swaps"; await loadBoard(); openInbox(); return; }
         if (signinReturn === "message-person") { signinReturn = "swaps"; await loadBoard(); const m = messageAfterSignin; messageAfterSignin = null; if (m) messagePerson(m.person, m.from); else openInbox(); return; }

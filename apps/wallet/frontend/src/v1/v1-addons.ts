@@ -21,6 +21,7 @@ import { packs } from '../preferences.svelte.ts';
 import type { Label } from '../labels.ts';
 import V1Nexus from './V1Nexus.svelte';
 import V1Crew from './V1Crew.svelte';
+import V1OrienTube from './V1OrienTube.svelte';
 import V1Collectables from './V1Collectables.svelte';
 import { clearBanners, warmBanners } from '../features/collectables/catalog.svelte.ts';
 import { collectablesClient } from './collectables-client.ts';
@@ -164,6 +165,24 @@ export function prepareCollectables(viewer: number | undefined, invoke: Invoke, 
   clearBanners();
   bannerViewer = viewer;
   if (viewer) warmBanners(collectablesClient({ invoke, viewer, current }), viewer);
+}
+
+let tube: { host: HTMLElement; app: ReturnType<typeof mount> & { back(): void } } | undefined;
+export function closeOrienTube() {
+  if (!tube) return;
+  const { app, host } = tube;
+  tube = undefined;
+  void unmount(app);
+  host.remove();
+}
+export function openOrienTube(options: Omit<ComponentProps<typeof V1OrienTube>, 'close'>) {
+  if (tube || collectables || nexus || shop || village || portfolio || crew || !options.current()) return;
+  const host = document.createElement('div');
+  host.className = 'orien v1-addon-host';
+  host.setAttribute('data-no-i18n', '');
+  document.body.appendChild(host);
+  const app = mount(V1OrienTube, { target: host, props: { ...options, close: closeOrienTube } }) as NonNullable<typeof tube>['app'];
+  tube = { host, app };
 }
 
 let collectables: { host: HTMLElement; app: ReturnType<typeof mount> & { back(): void } } | undefined;
@@ -327,6 +346,7 @@ export function back() {
     if (veils.length) veils[veils.length - 1]?.click(); else crew.app.back();
     return true;
   }
+  if (tube) { tube.app.back(); return true; }
   if (collectables) {
     const veils = collectables.host.querySelectorAll<HTMLButtonElement>('.layer .veil');
     if (veils.length) veils[veils.length - 1]?.click(); else collectables.app.back();
@@ -517,6 +537,6 @@ export { byId, items, slots, tabs, wear, type Item, type Look, type Slot };
 export { envelopeLook, envelopeOf, miniWheel, slice, SPECKS, wheelOf, wheelSkin };
 
 if (typeof window !== 'undefined') {
-  (window as any).OrienV1 = { worldLabel, openWorld, closeWorld, openShop, closeShop, openCollectables, closeCollectables, mountPieces, closePieceViewer, back, nameHtml, frameHtml, bubbleInfo, emblemHtml, effectHtml, rainHtml, hydrate, items, byId, slots, tabs, wear,
+  (window as any).OrienV1 = { worldLabel, openWorld, closeWorld, openShop, closeShop, openOrienTube, closeOrienTube, openCollectables, closeCollectables, mountPieces, closePieceViewer, back, nameHtml, frameHtml, bubbleInfo, emblemHtml, effectHtml, rainHtml, hydrate, items, byId, slots, tabs, wear,
     playSendEffect, sendEffectOf, firstPlay, sendEffects };
 }

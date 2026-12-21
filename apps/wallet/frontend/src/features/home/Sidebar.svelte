@@ -15,6 +15,7 @@
   import Blocks from '@lucide/svelte/icons/blocks';
   import Flag from '@lucide/svelte/icons/flag';
   import Gem from '@lucide/svelte/icons/gem';
+  import Clapperboard from '@lucide/svelte/icons/clapperboard';
   import Planet from '../orienverse/Planet.svelte';
   import Settings from '@lucide/svelte/icons/settings';
   import PanelLeft from '@lucide/svelte/icons/panel-left';
@@ -114,6 +115,12 @@
             {/if}
           </div>
         {/each}
+        {#if group.title === 'Social' && controls?.community}
+          <button class="link" aria-label="OrienTube" title="OrienTube"
+            class:current={panel === 'OrienTube'} aria-current={panel === 'OrienTube' ? 'page' : undefined} onclick={() => open('OrienTube')}>
+            <Clapperboard size={slim ? 18 : 16}/>{#if !slim}<span>OrienTube</span>{/if}
+          </button>
+        {/if}
         {#if group.title === 'Network'}
           <button class="link" aria-label="WalletConnect" title="WalletConnect" class:current={panel === 'WalletConnect'}
             aria-current={panel === 'WalletConnect' ? 'page' : undefined}

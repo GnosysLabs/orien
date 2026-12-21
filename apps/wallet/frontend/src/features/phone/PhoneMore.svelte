@@ -1,6 +1,7 @@
 <script lang="ts">
   import Flag from '@lucide/svelte/icons/flag';
   import Gem from '@lucide/svelte/icons/gem';
+  import Clapperboard from '@lucide/svelte/icons/clapperboard';
   import type { Snippet } from 'svelte';
   import Planet from '../orienverse/Planet.svelte';
   import BookUser from '@lucide/svelte/icons/book-user';
@@ -74,6 +75,12 @@
           </button>
         {/if}
       {/each}
+      {#if controls?.community}
+        <button class="row" onclick={() => open('OrienTube')}>
+          <span class="glyph"><Clapperboard size={19}/></span>
+          <span class="label">OrienTube</span>
+        </button>
+      {/if}
       <div class="row plain">
         <span class="glyph">{#if settings.hidden}<EyeOff size={19}/>{:else}<Eye size={19}/>{/if}</span>
         <span class="label">{t('Hide balance')}</span>

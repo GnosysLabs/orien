@@ -1,0 +1,351 @@
+<script lang="ts">
+  import { onMount, type Snippet } from 'svelte';
+  import Clapperboard from '@lucide/svelte/icons/clapperboard';
+  import Upload from '@lucide/svelte/icons/upload';
+  import Play from '@lucide/svelte/icons/play';
+  import Lock from '@lucide/svelte/icons/lock-keyhole';
+  import Refresh from '@lucide/svelte/icons/refresh-cw';
+  import Search from '@lucide/svelte/icons/search';
+  import Trash from '@lucide/svelte/icons/trash-2';
+  import Close from '@lucide/svelte/icons/x';
+  import { direct } from '../orienverse/market.ts';
+  import { uploadVideo, type Ticket } from './upload.ts';
+
+  type Video = {
+    id: string; creator: string; title: string; created: number; poster: string | null;
+    mine: boolean; state: 'ready' | 'processing' | 'failed'; seconds: number | null;
+  };
+  type Feed = { viewer: number; creatorCode: string; configured: boolean; canUpload: boolean; videos: Video[] };
+  type Playback = { library: number; token: string; expires: number };
+
+  // The parent keys this page by account. Never reuse a feed, file or iframe between accounts.
+  let { viewer, menu, banner, signIn, current = () => true }: {
+    viewer?: number; menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
+    signIn?: () => void; current?: () => boolean;
+  } = $props();
+
+  let feed = $state.raw<Feed>();
+  let active = $state<{ video: Video; src: string }>();
+  let pending = $state('');
+  let mine = $state(false);
+  let query = $state('');
+  let error = $state('');
+  let removing = $state('');
+  let uploading = $state(false);
+  let file = $state.raw<File>();
+  let source = $state('');
+  let title = $state('');
+  let progress = $state<number>();
+  let uploadError = $state('');
+  let scroll: HTMLDivElement;
+  let controller: AbortController | undefined;
+  let live = true;
+  let stamp = 0;
+  let loading = $state(false);
+  const videos = $derived((feed?.videos ?? []).filter(v => (!mine || v.mine) &&
+    (v.title + ' ' + v.creator).toLowerCase().includes(query.trim().toLowerCase())));
+  const featured = $derived(videos.find(v => v.state === 'ready'));
+
+  async function call<T>(action: 'feed' | 'upload' | 'watch' | 'remove', body = {}): Promise<T> {
+    if (!viewer || !live || !current()) throw Error('Sign in to Orien Network.');
+    const answer = await direct('POST', '/orientube/' + action, { viewer, ...body });
+    if (!live || !current()) throw Error('The wallet account changed.');
+    return answer;
+  }
+
+  function reason(e: unknown) {
+    return e instanceof Error ? e.message : String(e) === 'unavailable' ? 'Open OrienTube inside Orien Wallet.' : String(e);
+  }
+
+  async function refresh() {
+    if (!viewer || !live) return;
+    const request = ++stamp;
+    loading = true;
+    try {
+      const result = await call<Feed>('feed');
+      if (request !== stamp || result.viewer !== viewer) return;
+      feed = result;
+      if (active && !result.videos.some(v => v.id === active?.video.id && v.state === 'ready')) active = undefined;
+      error = '';
+    } catch (e) {
+      if (request === stamp) { feed = undefined; active = undefined; error = reason(e); }
+    } finally { if (request === stamp) loading = false; }
+  }
+
+  onMount(() => {
+    void refresh();
+    const timer = setInterval(() => {
+      if (!document.hidden && !loading && feed?.videos.some(v => v.state === 'processing')) void refresh();
+    }, 12000);
+    const visible = () => { if (!document.hidden && !loading) void refresh(); };
+    document.addEventListener('visibilitychange', visible);
+    return () => {
+      live = false;
+      controller?.abort();
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', visible);
+      if (source) URL.revokeObjectURL(source);
+    };
+  });
+
+  async function play(video: Video) {
+    if (pending || video.state !== 'ready') return;
+    pending = video.id;
+    error = '';
+    try {
+      const { library, token, expires } = await call<Playback>('watch', { id: video.id });
+      if (pending !== video.id || uploading || !feed?.videos.some(v => v.id === video.id)) return;
+      if (!Number.isSafeInteger(library) || !/^[a-f0-9]{64}$/.test(token) || !Number.isSafeInteger(expires)) throw Error('Invalid playback permission.');
+      active = { video, src: `https://player.mediadelivery.net/embed/${library}/${video.id}?token=${token}&expires=${expires}&autoplay=true` };
+      scroll.scrollTop = 0;
+    } catch (e) { error = reason(e); }
+    finally { pending = ''; }
+  }
+
+  async function remove(id: string) {
+    try {
+      await call('remove', { id });
+      if (active?.video.id === id) active = undefined;
+      removing = '';
+      await refresh();
+    } catch (e) { error = reason(e); }
+  }
+
+  function choose(next?: File) {
+    if (!next) return;
+    if (source) URL.revokeObjectURL(source);
+    source = '';
+    file = undefined;
+    if (!next.type.startsWith('video/') || !next.size || next.size > 1024 ** 3) {
+      uploadError = 'Choose a video up to 1 GB.';
+      return;
+    }
+    uploadError = '';
+    file = next;
+    title = next.name.replace(/\.[^.]+$/, '').slice(0, 100);
+    source = URL.createObjectURL(next);
+  }
+
+  function closeUpload() {
+    if (source) URL.revokeObjectURL(source);
+    source = '';
+    file = undefined;
+    uploadError = '';
+    uploading = false;
+  }
+
+  async function publish() {
+    if (!file || !feed?.canUpload || !title.trim() || controller) return;
+    const ctrl = new AbortController();
+    controller = ctrl;
+    progress = 0;
+    uploadError = '';
+    try {
+      const ticket = await call<Ticket>('upload', { title: title.trim() });
+      if (ctrl.signal.aborted) return;
+      await uploadVideo(file, title.trim(), ticket, ctrl.signal, n => progress = n);
+      closeUpload();
+      query = '';
+      mine = true;
+    } catch (e) {
+      uploadError = ctrl.signal.aborted ? 'Upload stopped. Check My videos before retrying.' : reason(e);
+    } finally {
+      controller = undefined;
+      progress = undefined;
+      if (live) void refresh();
+    }
+  }
+
+  export function back() {
+    if (uploading) {
+      if (controller) controller.abort(); else closeUpload();
+    } else if (active) active = undefined;
+    else if (removing) removing = '';
+    else return false;
+    return true;
+  }
+
+  function duration(seconds: number) {
+    return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  }
+</script>
+
+<div class="tube cbx-page">
+  <header data-tauri-drag-region>
+    {@render menu()}
+    <h1><Clapperboard size={17}/>OrienTube</h1>
+    <span class="drag" data-tauri-drag-region></span>
+    {@render banner?.(false, true)}
+  </header>
+  <div class="stream" bind:this={scroll}>
+    <div class="inside">
+      {#if !viewer}
+        <div class="empty"><Lock size={30}/><h2>Members only</h2>
+          <p>Sign in to Orien Network with your wallet to watch community videos.</p>
+          {#if signIn}<button class="pill publish" onclick={signIn}>Sign in</button>{/if}
+        </div>
+      {:else if uploading}
+        <div class="studio">
+          <div class="tube-row"><h2>Upload video</h2><button class="pill" aria-label="Close upload" disabled={progress !== undefined} onclick={closeUpload}><Close size={16}/></button></div>
+          {#if source}
+            <video src={source} controls playsinline preload="metadata" aria-label="Local preview"><track kind="captions"/></video>
+          {/if}
+          <label class="picker" class:replace={!!source}>
+            <Clapperboard size={source ? 16 : 32}/>{source ? 'Choose another video' : 'Choose a video'}
+            <input type="file" accept="video/*" aria-label="Video file" disabled={progress !== undefined} onchange={e => {choose(e.currentTarget.files?.[0]); e.currentTarget.value = '';}}/>
+            {#if !source}<small>Local preview · Up to 1 GB</small>{/if}
+          </label>
+          {#if file}<label>Title<input class="title" maxlength="100" disabled={progress !== undefined} bind:value={title}/></label>{/if}
+          {#if uploadError}<p role="alert">{uploadError}</p>{/if}
+          {#if progress !== undefined}
+            <p role="status">Uploading · {progress}%</p><progress value={progress} max="100"></progress>
+            <button class="pill" onclick={() => controller?.abort()}>Stop upload</button>
+          {:else if feed?.canUpload}
+            <p>Members will see this video under your Orien name when processing finishes.</p>
+            <button class="pill publish" disabled={!file || !title.trim()} onclick={publish}>Publish to OrienTube</button>
+          {:else if feed}
+            <p>{feed.configured ? 'Publishing is invite-only during the beta.' : 'Publishing isn’t connected yet.'} Your creator code</p>
+            <code>{feed.creatorCode}</code>
+          {/if}
+        </div>
+      {:else}
+        <div class="tube-row toolbar">
+          <div class="tube-row">
+            <button class="pill" aria-pressed={!mine} onclick={() => {mine = false; removing = '';}}>Latest</button>
+            <button class="pill" aria-pressed={mine} onclick={() => {mine = true; removing = '';}}>My videos</button>
+          </div>
+          <label class="search"><Search size={16}/><input aria-label="Search videos" type="search" placeholder="Search videos or creators" bind:value={query}/></label>
+          <button class="pill" aria-label="Refresh videos" disabled={loading} onclick={refresh}><Refresh size={15}/></button>
+          <button class="pill publish" disabled={!feed} onclick={() => {active = undefined; uploading = true; scroll.scrollTop = 0;}}><Upload size={15}/>Upload</button>
+        </div>
+        {#if error}<p role="alert">{error}</p>{/if}
+        {#if active}
+          <div class="watch">
+            {#key active.src}
+              <iframe title={active.video.title} src={active.src} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>
+            {/key}
+            <div class="tube-row info"><div><h2>{active.video.title}</h2><p>{active.video.creator}</p></div>
+              <button class="pill" aria-label="Close player" onclick={() => active = undefined}><Close size={16}/></button>
+            </div>
+          </div>
+        {:else if featured && !mine && !query}
+          <button class="feature" onclick={() => play(featured)} disabled={!!pending}>
+            {#if featured.poster}<img src={featured.poster} alt="" onerror={e => (e.currentTarget as HTMLImageElement).hidden = true}/>{/if}
+            <span class="details"><small><Lock size={13}/>Latest video</small><strong>{featured.title}</strong>
+              <span>{featured.creator}</span><span class="watch-btn"><Play size={15} fill="currentColor"/>{pending === featured.id ? 'Opening…' : 'Watch now'}</span>
+            </span>
+          </button>
+        {/if}
+        {#if loading && !feed}<p role="status">Loading videos…</p>
+        {:else if !videos.length && !error}
+          <div class="empty">
+            <Clapperboard size={36}/>
+            <h2>{query ? 'No matching videos' : mine ? 'No uploads yet' : 'The first screening awaits'}</h2>
+            <p>{query ? 'Try a different title or creator.' : 'Only signed-in members with a verified Orien wallet can browse.'}</p>
+            {#if !query && feed && !feed.canUpload}
+              <button class="pill" onclick={() => uploading = true}>Preview a local video</button>
+            {/if}
+          </div>
+        {:else}
+          <div class="shelf">
+            {#each videos as video (video.id)}
+              <article>
+                <button class="item" disabled={!!pending || video.state !== 'ready'} onclick={() => play(video)}>
+                  <span class="thumb">
+                    <Play size={22}/>
+                    {#if video.poster && video.state === 'ready'}<img src={video.poster} alt="" loading="lazy" onerror={e => (e.currentTarget as HTMLImageElement).hidden = true}/>{/if}
+                    {#if video.seconds}<small>{duration(video.seconds)}</small>{/if}
+                  </span>
+                  <strong>{video.title}</strong>
+                  <span>{video.state === 'ready' ? video.creator : video.state === 'failed' ? 'Upload failed' : 'Processing…'}</span>
+                </button>
+                {#if video.mine}
+                  {#if removing === video.id}
+                    <div class="tube-row confirm"><button class="pill" onclick={() => removing = ''}>Cancel</button>
+                      <button class="pill danger" onclick={() => remove(video.id)}>Delete forever</button></div>
+                  {:else}
+                    <button class="trash" aria-label={'Delete ' + video.title} onclick={() => removing = video.id}><Trash size={15}/></button>
+                  {/if}
+                {/if}
+              </article>
+            {/each}
+          </div>
+        {/if}
+      {/if}
+    </div>
+  </div>
+</div>
+
+<style>
+  .tube { display:flex; flex-direction:column; height:100%; min-height:0; min-width:0; color:var(--ink); container:tube / inline-size; font-size:14px; }
+  header, h1, .tube-row, .pill, .search, .details small, .watch-btn { display:flex; align-items:center; gap:8px; }
+  header { flex:none; height:50px; padding:0 20px 0 var(--traffic,26px); border-bottom:1px solid var(--stroke); }
+  h1 { margin:0; font-size:13px; font-weight:540; white-space:nowrap; }
+  .drag { flex:1; align-self:stretch; }
+  .stream { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+  .inside { margin-left:var(--inset,0px); padding:clamp(14px,3cqi,40px); padding-bottom:calc(36px + var(--safe-bottom,0px)); }
+  .tube-row { justify-content:space-between; }
+  .toolbar { flex-wrap:wrap; margin-bottom:20px; }
+  .tube button { cursor:pointer; color:inherit; font:inherit; border:none; background:transparent; padding:0; }
+  .tube button:disabled, .picker:has(:disabled) { cursor:default; opacity:.55; }
+  .tube .pill, .search, .tube .title, .watch-btn { box-sizing:border-box; min-height:38px; padding:0 14px; border:1px solid var(--stroke); border-radius:22px; background:var(--panel); font-size:13px; font-weight:550; white-space:nowrap; }
+  .tube .pill { justify-content:center; width:auto; }
+  .tube .pill[aria-label] { padding:0; width:38px; }
+  .tube .pill[aria-pressed=true], .tube .pill:not(:disabled):hover { background:var(--selected); }
+  .tube .pill[aria-pressed=false] { background:transparent; border-color:transparent; color:var(--quiet); }
+  .tube .pill.publish { color:var(--ground); background:var(--ink); border-color:transparent; }
+  .tube .pill.publish:not(:disabled):hover { background:var(--ink); opacity:.85; }
+  .tube .danger, .tube [role=alert] { color:var(--danger); }
+  .search { margin-left:auto; width:clamp(200px,35%,380px); min-width:0; color:var(--quiet); }
+  .tube input { color:var(--ink); min-width:0; width:100%; padding:0; font:inherit; background:transparent; border:0; }
+  .search input { outline:none; }
+  .tube button:focus-visible, .search:focus-within, .picker:focus-within { outline:2px solid var(--ink); outline-offset:2px; }
+  .tube :is(h2, strong, p, code, .details, .item) { overflow-wrap:anywhere; }
+  .tube h2 { font-size:clamp(19px,3cqi,26px); letter-spacing:-.025em; line-height:1.18; font-weight:600; margin:0; }
+  .tube p { color:var(--quiet); line-height:1.5; margin:6px 0; }
+  .tube .feature, .thumb, .empty { position:relative; overflow:hidden; border-radius:18px; background:radial-gradient(ellipse at 88% 120%,#5568a2,transparent 64%),linear-gradient(125deg,#13141f,#423358); color:white; }
+  .tube .feature { display:flex; width:100%; text-align:left; align-items:end; min-height:clamp(240px,34cqi,425px); margin-bottom:24px; }
+  .tube img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .feature::after { content:''; position:absolute; inset:0; background:linear-gradient(85deg,rgba(10,8,20,.92),rgba(10,8,20,.58) 43%,transparent 90%),linear-gradient(transparent 52%,rgba(10,8,20,.47)); }
+  .details { z-index:1; display:grid; justify-items:start; gap:8px; width:min(86%,680px); padding:clamp(20px,4cqi,50px); }
+  .details small { font-size:12px; font-weight:550; }
+  .details strong { font-size:clamp(24px,4.6cqi,48px); font-weight:620; line-height:1.1; letter-spacing:-.036em; }
+  .watch-btn { margin-top:12px; padding:0 18px; background:white; color:#13141f; }
+  .watch { margin-bottom:26px; }
+  .watch iframe, .studio video { display:block; width:100%; aspect-ratio:16 / 9; max-height:65vh; background:#050509; border:0; border-radius:14px; }
+  .info { margin-top:16px; }
+  .shelf { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr)); gap:24px 16px; }
+  article { position:relative; min-width:0; }
+  .tube .item { display:grid; gap:5px; width:100%; text-align:left; color:var(--quiet); font-size:13px; }
+  .item strong { font-size:15px; font-weight:590; color:var(--ink); }
+  .thumb { display:grid; place-items:center; width:100%; aspect-ratio:16 / 9; border-radius:12px; margin-bottom:5px; }
+  .thumb small, .tube .trash { position:absolute; right:8px; bottom:8px; border-radius:5px; background:rgba(9,8,16,.78); padding:3px 6px; color:white; font-size:12px; font-variant-numeric:tabular-nums; }
+  .tube .trash { top:8px; bottom:auto; border-radius:50%; display:grid; place-items:center; width:36px; height:36px; }
+  .confirm { margin-top:10px; justify-content:start; flex-wrap:wrap; }
+  .empty { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; min-height:clamp(260px,40cqi,440px); padding:24px; gap:12px; }
+  .empty p { color:#e0dfed; max-width:35ch; margin:0 0 10px; }
+  .tube .empty .pill { background:white; color:#15151d; }
+  .studio { display:grid; gap:16px; width:min(100%,680px); margin:0 auto; }
+  .studio label { display:grid; gap:8px; font-weight:550; min-width:0; }
+  .studio .title { border-radius:10px; min-height:44px; font-size:16px; }
+  .picker { position:relative; justify-items:center; padding:clamp(34px,8cqi,76px) 12px; border:1px dashed var(--quiet); border-radius:16px; background:var(--panel); }
+  .picker.replace { display:flex; justify-content:center; border:none; padding:12px; }
+  .picker small { color:var(--quiet); }
+  .picker input { cursor:pointer; position:absolute; inset:0; height:100%; opacity:0; }
+  .studio code { user-select:text; -webkit-user-select:text; }
+  progress { width:100%; }
+  @container tube (max-width:640px) {
+    .toolbar { gap:10px 6px; }
+    .toolbar .tube-row { gap:0; }
+    .toolbar .pill { padding:0 10px; min-height:42px; }
+    .search { order:1; width:100%; height:42px; }
+    .search input { font-size:16px; }
+    .toolbar > .pill[aria-label] { margin-left:auto; }
+    .details { width:100%; }
+    .feature::after { background:linear-gradient(transparent,rgba(10,8,20,.7) 48%,rgba(10,8,20,.9)); }
+    .shelf { grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr)); }
+  }
+  @container tube (max-width:355px) {
+    .toolbar .pill { padding:0 7px; font-size:12px; gap:4px; }
+  }
+</style>

@@ -52,6 +52,7 @@
   import { Mailbox, provideMessages, type MessageTarget } from '../messages/mailbox.svelte.ts';
   import Mining from '../miner/Mining.svelte';
   import { MiningSession } from '../miner/session.svelte.ts';
+  import OrienTube from '../orientube/OrienTube.svelte';
   import PhoneMore from './PhoneMore.svelte';
   import PhoneTabs, { type Tab } from './PhoneTabs.svelte';
   import { provideWalletSettings } from '../settings/navigation.ts';
@@ -76,7 +77,7 @@
 
   // Navigation: a tab, an optional page pushed from More, and a sheet.
   let tab = $state<Tab>('Wallet');
-  let morePage = $state<'Contacts' | 'Mining' | 'Staking' | 'Settings'>();
+  let morePage = $state<'OrienTube' | 'Contacts' | 'Mining' | 'Staking' | 'Settings'>();
   let sheet = $state<Panel>();
   let sending = $state(false);
 
@@ -149,6 +150,7 @@
   let messages = $state<Messages>();
   let community = $state<Community>();
   let explorer = $state<Explorer>();
+  let tube = $state<OrienTube>();
   let staking = $state<Staking>();
   let settingsPanel = $state<Settings>();
   let mining = $state<Mining>();
@@ -215,7 +217,7 @@
     if (to === 'Send') { if (canSend) sendTo(''); return; }
     if (to === 'Explorer') { tab = 'Explorer'; morePage = undefined; return; }
     if (to === 'Messages' || to === 'Community' || to === 'More') { tab = to; morePage = undefined; sheet = undefined; return; }
-    if (to === 'Mining' || to === 'Staking' || to === 'Settings' || to === 'Contacts') {
+    if (to === 'OrienTube' || to === 'Mining' || to === 'Staking' || to === 'Settings' || to === 'Contacts') {
       if (to === 'Staking' && !controls?.staking) return;
       tab = 'More'; morePage = to; sheet = undefined; return;
     }
@@ -260,7 +262,7 @@
     : snapshot.overview.balance === null ? 'Catching up' : 'Connecting');
 
   function backFromMore() {
-    if (!staking?.back()) morePage = undefined;
+    if (!tube?.back() && !staking?.back()) morePage = undefined;
     haptic();
   }
   function closeSheet() { if (!sending) { transfer?.close(); sheet = undefined; } }
@@ -538,6 +540,10 @@
             close={backFromMore} payments={controls?.payments} {recipient}
             sendTo={canSend ? sendTo : undefined} {showReceipt} {refreshWallet} bind:sending/>
         </div>
+      {:else if morePage === 'OrienTube'}
+        {#key viewer}
+          <OrienTube bind:this={tube} {viewer} menu={navMenu} {banner} signIn={() => { settingsSection = 'profile'; morePage = 'Settings'; }}/>
+        {/key}
       {:else if morePage === 'Mining'}
         <Mining bind:this={mining} menu={navMenu} {banner} {snapshot} {miner} read={controls?.explore}
           exit={backFromMore} editProfile={() => { settingsSection = 'profile'; morePage = 'Settings'; }} rewards={() => { tab = 'Wallet'; morePage = undefined; filter = 'Mining'; }}/>

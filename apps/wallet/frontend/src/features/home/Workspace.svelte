@@ -25,6 +25,7 @@
   import Apps from '../apps/Apps.svelte';
   import Orienverse from '../orienverse/Orienverse.svelte';
   import { clearBanners, warmBanners } from '../collectables/catalog.svelte.ts';
+  import OrienTube from '../orientube/OrienTube.svelte';
   import Collectables from '../collectables/Collectables.svelte';
   import Community from '../community/Community.svelte';
   import Notices from '../community/Notices.svelte';
@@ -103,13 +104,14 @@
   let main = $state<HTMLElement>();
   let shell = $state<HTMLDivElement>();
   let apps = $state<Apps>();
-  let page = $state<'Nexus' | 'WalletConnect' | 'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Community' | 'Crew' | 'Orienverse' | 'Collectables' | 'Staking' | 'Exchange' | 'Settings' | 'More'>();
+  let page = $state<'Nexus' | 'WalletConnect' | 'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Community' | 'Crew' | 'Orienverse' | 'OrienTube' | 'Collectables' | 'Staking' | 'Exchange' | 'Settings' | 'More'>();
   let world = $state<Orienverse>();
   $effect(() => {
     if (!network || !viewer) return;
     warmBanners(network, viewer);
     return clearBanners;
   });
+  let tube = $state<OrienTube>();
   let collectables = $state<Collectables>();
   let exchange = $state<Exchange>();
   let staking = $state<Staking>();
@@ -368,7 +370,7 @@
     if (next === 'Orienverse' && !controls?.messages?.world) return;
     if (phone && next === 'Nexus') return;
     if (next === 'Crew' && !controls?.community) return;
-    if (next === 'Nexus' || next === 'WalletConnect' || next === 'Apps' || next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Community' || next === 'Crew' || next === 'Orienverse' || next === 'Collectables' || next === 'Settings' || next === 'More' || (next === 'Exchange' && !!exchangeSession) || (next === 'Staking' && controls?.staking)) {
+    if (next === 'Nexus' || next === 'WalletConnect' || next === 'Apps' || next === 'Explorer' || next === 'Messages' || next === 'Mining' || next === 'Community' || next === 'Crew' || next === 'Orienverse' || next === 'Collectables' || next === 'OrienTube' || next === 'Settings' || next === 'More' || (next === 'Exchange' && !!exchangeSession) || (next === 'Staking' && controls?.staking)) {
       if (next === page) {
         if (next === 'Nexus') nexusPage?.home();
         else if (next === 'Mining') ++miningVisit;
@@ -442,7 +444,7 @@
 
   // Which tab of the iPhone's bar is lit: the pages reached from More keep
   // More lit, and Back on them returns there.
-  const fromMore = ['Mining', 'Staking', 'Settings', 'Apps', 'Orienverse', 'Collectables', 'More'] as const;
+  const fromMore = ['Mining', 'Staking', 'Settings', 'Apps', 'Orienverse', 'Collectables', 'OrienTube', 'More'] as const;
   const tab = $derived<Tab>(!page ? (paneFromMore && shown ? 'More' : 'Wallet') : (fromMore as readonly string[]).includes(page) ? 'More' : page as Tab);
   let switching = $state(false);
   let switcher = $state<HTMLButtonElement>();
@@ -574,7 +576,7 @@
   {#snippet menu()}
     {#if phone}
       {#if page && page !== 'More' && tab === 'More'}
-        <button class="icon back" aria-label={t('Back')} title={t('Back')} onclick={() => { if (page === 'Orienverse') world?.back(); else page = 'More'; }}><ChevronLeft size={20}/></button>
+        <button class="icon back" aria-label={t('Back')} title={t('Back')} onclick={() => { if (page === 'Orienverse') world?.back(); else if (!tube?.back()) page = 'More'; }}><ChevronLeft size={20}/></button>
       {/if}
     {:else if slim || !split}
       <button class="icon" disabled={sending} aria-label={t('Open') + ' · ' + t('Wallet')} aria-expanded="false"
@@ -646,6 +648,10 @@
         {#key viewer}
           <Orienverse bind:this={world} {menu} banner={phone || !banner ? banner : pageBanner} {viewer} {chat} community={network} read={controls.messages.world} picture={profiles.picture} exit={() => { if (phone) page = 'More'; else void leavePage(); }}
             signIn={editProfile} adopt={() => openMessages({ pet: true })}/>
+        {/key}
+      {:else if page === 'OrienTube'}
+        {#key viewer}
+          <OrienTube bind:this={tube} {menu} {viewer} signIn={editProfile} banner={phone || !banner ? banner : pageBanner}/>
         {/key}
       {:else if page === 'Collectables'}
         <Collectables bind:this={collectables} {menu} client={network} {viewer} tip={() => tipWallet(controls, snapshot)} banner={phone || !banner ? banner : pageBanner} exit={() => { if (phone) page = 'More'; else void leavePage(); }}/>

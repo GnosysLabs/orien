@@ -377,6 +377,7 @@ impl Store {
         store.create_nickname_table()?;
         store.create_book_tables()?;
         store.create_rig_tables()?;
+        store.create_video_table()?;
         store.create_app_sync_tables()?;
         store.create_app_score_tables()?;
         store.create_app_signing_columns()?;

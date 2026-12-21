@@ -1,0 +1,715 @@
+//! OrienTube only handles metadata. The wallet uploads directly to Bunny
+//! using a signature for one video. Only Bunny can confirm it is playable.
+use crate::api::{Answer, App, Failure, screened};
+use crate::store::{Store, clean_text, now};
+use anyhow::{Context, Result, ensure};
+use axum::{
+    Json, Router,
+    extract::{DefaultBodyLimit, State},
+    http::{HeaderMap, header},
+    response::IntoResponse,
+    routing::post,
+};
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use rusqlite::{OptionalExtension, params};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::{
+    sync::{Arc, LazyLock},
+    time::Duration,
+};
+
+const UPLOAD_SECONDS: u64 = 7200;
+const DAILY_UPLOADS: i64 = 10;
+static HTTP: LazyLock<ureq::Agent> = LazyLock::new(|| {
+    ureq::Agent::config_builder()
+        .max_redirects(0)
+        .timeout_global(Some(Duration::from_secs(15)))
+        .build()
+        .new_agent()
+});
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Library {
+    library_id: u64,
+    api_key: String,
+    token_key: String,
+    cdn_token_key: Option<String>,
+    cdn_hostname: String,
+    creator_codes: Vec<String>,
+}
+
+impl App {
+    pub fn with_orientube(mut self, path: Option<&std::path::Path>) -> Result<Self> {
+        if let Some(path) = path {
+            let config: Library = serde_json::from_slice(
+                &std::fs::read(path).context("cannot read OrienTube settings")?,
+            )
+            .map_err(|_| anyhow::anyhow!("invalid OrienTube settings"))?;
+            ensure!(
+                config.library_id > 0
+                    && !config.token_key.is_empty()
+                    && config.token_key.bytes().all(|b| b.is_ascii_graphic())
+                    && config.cdn_token_key.as_ref().is_none_or(|s| !s.is_empty()
+                        && s != &config.api_key
+                        && s.bytes().all(|b| b.is_ascii_graphic()))
+                    && config.token_key != config.api_key
+                    && !config.api_key.trim().is_empty()
+                    && config.api_key.bytes().all(|b| b.is_ascii_graphic())
+                    && config.cdn_hostname.ends_with(".b-cdn.net")
+                    && config
+                        .cdn_hostname
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-')),
+                "check the Bunny library ID, key and default CDN hostname"
+            );
+            self.tube = Some(Arc::new(config));
+        }
+        Ok(self)
+    }
+}
+
+fn guid(id: &str) -> bool {
+    id.len() == 36
+        && id.bytes().enumerate().all(|(i, c)| {
+            if matches!(i, 8 | 13 | 18 | 23) {
+                c == b'-'
+            } else {
+                c.is_ascii_hexdigit()
+            }
+        })
+}
+
+impl Library {
+    fn url(&self) -> String {
+        format!(
+            "https://video.bunnycdn.com/library/{}/videos",
+            self.library_id
+        )
+    }
+
+    fn create(&self, title: &str) -> Result<String> {
+        let video: Value = HTTP
+            .post(self.url())
+            .header("AccessKey", &self.api_key)
+            .send_json(json!({"title":title}))?
+            .body_mut()
+            .read_json()?;
+        let id = video["guid"]
+            .as_str()
+            .filter(|id| guid(id))
+            .context("missing video id")?;
+        Ok(id.to_owned())
+    }
+
+    fn ticket(&self, id: &str, expires: u64) -> Value {
+        // Bunny TUS requires these four fields concatenated in this order.
+        let signed = format!("{}{}{expires}{id}", self.library_id, self.api_key);
+        json!({"id":id,"library":self.library_id,"expires":expires,
+               "signature":hex::encode(openssl::sha::sha256(signed.as_bytes()))})
+    }
+
+    // Embed view tokens and direct CDN asset tokens use different Bunny formats.
+    fn player(&self, id: &str, expires: u64) -> Value {
+        let signed = format!("{}{id}{expires}", self.token_key);
+        json!({"library":self.library_id,"expires":expires,"token":hex::encode(openssl::sha::sha256(signed.as_bytes()))})
+    }
+
+    fn poster(&self, id: &str, file: &str, expires: u64) -> Result<String> {
+        let path = format!("/{id}/{file}");
+        let key = openssl::pkey::PKey::hmac(
+            self.cdn_token_key
+                .as_ref()
+                .unwrap_or(&self.token_key)
+                .as_bytes(),
+        )?;
+        let mut signer = openssl::sign::Signer::new(openssl::hash::MessageDigest::sha256(), &key)?;
+        signer.update(format!("{path}{expires}").as_bytes())?;
+        let token = URL_SAFE_NO_PAD.encode(signer.sign_to_vec()?);
+        Ok(format!(
+            "https://{}{path}?token=HS256-{token}&expires={expires}",
+            self.cdn_hostname
+        ))
+    }
+
+    fn status(&self, id: &str) -> Result<VideoStatus> {
+        let video: VideoStatus = HTTP
+            .get(format!("{}/{id}", self.url()))
+            .header("AccessKey", &self.api_key)
+            .call()?
+            .body_mut()
+            .read_json()?;
+        ensure!(
+            video.guid == id && video.video_library_id == self.library_id,
+            "unexpected video"
+        );
+        Ok(video)
+    }
+
+    fn remove(&self, id: &str) -> Result<()> {
+        let result = HTTP
+            .delete(format!("{}/{id}", self.url()))
+            .header("AccessKey", &self.api_key)
+            .config()
+            .http_status_as_error(false)
+            .build()
+            .call()?;
+        ensure!(
+            result.status().is_success() || result.status().as_u16() == 404,
+            "could not remove video"
+        );
+        Ok(())
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct VideoStatus {
+    guid: String,
+    video_library_id: u64,
+    status: u8,
+    length: Option<u64>,
+    thumbnail_file_name: Option<String>,
+}
+
+impl Store {
+    // Numeric account IDs may be reused after deletion. Invitations must not be.
+    fn creator_code(&self, owner: i64) -> Result<String> {
+        let handle = self.handle_of(owner)?;
+        Ok(blake3::hash(format!("orientube/{handle}").as_bytes()).to_hex()[..20].to_string())
+    }
+
+    pub(crate) fn create_video_table(&self) -> Result<()> {
+        self.db.execute_batch(
+            "CREATE TABLE IF NOT EXISTS tube_video (
+          id INTEGER PRIMARY KEY AUTOINCREMENT, library INTEGER NOT NULL,
+          owner INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+          guid TEXT UNIQUE, title TEXT NOT NULL, created INTEGER NOT NULL,
+          state TEXT NOT NULL DEFAULT 'creating', seconds INTEGER, poster TEXT,
+          checked INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE INDEX IF NOT EXISTS tube_owner ON tube_video(owner,created);
+        CREATE INDEX IF NOT EXISTS tube_pending ON tube_video(library,state,checked);
+        CREATE TABLE IF NOT EXISTS tube_cleanup(library INTEGER NOT NULL,guid TEXT PRIMARY KEY,checked INTEGER DEFAULT 0);
+        CREATE TRIGGER IF NOT EXISTS tube_deleted AFTER DELETE ON tube_video
+        WHEN OLD.guid IS NOT NULL AND OLD.state!='removed' BEGIN
+          INSERT OR IGNORE INTO tube_cleanup(library,guid) VALUES(OLD.library,OLD.guid);
+        END;",
+        )?;
+        Ok(())
+    }
+
+    // Called under the store lock, including the count, before any network call.
+    fn reserve_video(&self, owner: i64, library: u64, title: &str, at: u64) -> Result<Option<i64>> {
+        let n = self.db.execute(
+            "INSERT INTO tube_video(owner,library,title,created)
+          SELECT ?1,?2,?3,?4 WHERE (SELECT count(*) FROM tube_video WHERE owner=?1 AND created>?4-86400) < ?5",
+            params![owner, library, title, at, DAILY_UPLOADS],
+        )?;
+        Ok((n == 1).then(|| self.db.last_insert_rowid()))
+    }
+
+    fn videos(&self, library: &Library, viewer: i64) -> Result<Vec<Value>> {
+        let mut query = self.db.prepare(
+            "SELECT v.guid,v.title,v.created,v.state,v.seconds,v.poster,a.name,a.id
+            FROM tube_video v JOIN accounts a ON a.id=v.owner
+            WHERE v.library=?1 AND (v.state='ready' OR (v.owner=?2 AND v.state IN ('processing','failed')))
+            AND a.id NOT IN (SELECT account FROM suspended)
+            AND NOT EXISTS (SELECT 1 FROM blocks WHERE (blocker=?2 AND blocked=a.id) OR (blocked=?2 AND blocker=a.id))
+            ORDER BY v.id DESC LIMIT 200",
+        )?;
+        let rows = query.query_map(params![library.library_id, viewer], |row| {
+            let id: String = row.get(0)?;
+            let poster = row
+                .get::<_, Option<String>>(5)?
+                .and_then(|file| library.poster(&id, &file, now() + 900).ok());
+            Ok(json!({"id":id, "title":row.get::<_,String>(1)?, "created":row.get::<_,i64>(2)?,
+                "state":row.get::<_,String>(3)?, "seconds":row.get::<_,Option<u64>>(4)?, "poster":poster,
+                "creator":row.get::<_,String>(6)?, "mine":row.get::<_,i64>(7)?==viewer}))
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    fn update_video(&self, video: VideoStatus) -> Result<()> {
+        let state = match video.status {
+            4 => "ready",
+            5 | 6 => "failed",
+            _ => return Ok(()),
+        };
+        let poster = video
+            .thumbnail_file_name
+            .filter(|s| {
+                !s.is_empty()
+                    && s.bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
+            })
+            .unwrap_or_else(|| "thumbnail.jpg".into());
+        self.db.execute(
+            "UPDATE tube_video SET state=?1,seconds=?2,poster=?3 WHERE guid=?4 AND library=?5 AND state='processing'",
+            params![state, video.length, poster, video.guid, video.video_library_id],
+        )?;
+        Ok(())
+    }
+
+    fn next_cleanup(&self, library: u64, at: u64) -> Result<Option<String>> {
+        Ok(self
+            .db
+            .query_row(
+                "UPDATE tube_cleanup SET checked=?2 WHERE guid=(
+            SELECT guid FROM tube_cleanup WHERE library=?1 AND checked<?2-300 ORDER BY checked LIMIT 1)
+            RETURNING guid",
+                params![library, at],
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
+
+    fn next_video(&self, library: u64, at: u64) -> Result<Option<String>> {
+        self.db.execute(
+            "UPDATE tube_video SET state='failed' WHERE state='processing' AND library=?1 AND created<?2-86400",
+            params![library, at],
+        )?;
+        Ok(self
+            .db
+            .query_row(
+                "UPDATE tube_video SET checked=?2 WHERE id=(
+            SELECT id FROM tube_video WHERE library=?1 AND state='processing' AND checked<?2-CASE WHEN created<?2-1800 THEN 300 WHEN created<?2-300 THEN 60 ELSE 10 END
+            ORDER BY checked,id LIMIT 1) RETURNING guid",
+                params![library, at],
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
+}
+
+// One bounded worker, independent of the number of viewers. Pending uploads
+// survive closing the wallet and restarting Market. No client can mark one ready.
+pub fn watch(app: Arc<App>) {
+    let Some(library) = app.tube.clone() else {
+        return;
+    };
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            let cleanup = app.store().next_cleanup(library.library_id, now());
+            if let Ok(Some(id)) = cleanup {
+                let provider = library.clone();
+                let target = id.clone();
+                if let Ok(Ok(())) =
+                    tokio::task::spawn_blocking(move || provider.remove(&target)).await
+                {
+                    let _ = app
+                        .store()
+                        .db
+                        .execute("DELETE FROM tube_cleanup WHERE guid=?1", [id]);
+                }
+            }
+            let next = app.store().next_video(library.library_id, now());
+            let Ok(Some(id)) = next else { continue };
+            let provider = library.clone();
+            if let Ok(Ok(video)) = tokio::task::spawn_blocking(move || provider.status(&id)).await {
+                if let Err(e) = app.store().update_video(video) {
+                    eprintln!("OrienTube status: {e}")
+                }
+            }
+        }
+    });
+}
+
+// The wallet calls these routes through its native Market bridge. No browser
+// origins, anonymous previews or durable playback URLs. Bind every operation
+// to the account on screen, even if the wallet switches mid-request.
+fn member(app: &App, headers: &HeaderMap, viewer: i64) -> Result<i64, Failure> {
+    let user = app.signed_in(headers)?;
+    if user != viewer
+        || headers.contains_key(header::ORIGIN)
+        || headers.contains_key("sec-fetch-site")
+    {
+        return Err(Failure::Forbidden(
+            "Open OrienTube in your signed-in wallet.".into(),
+        ));
+    }
+    if !app.store().wallet_verified(user)? {
+        return Err(Failure::Forbidden(
+            "Link a verified Orien wallet to watch community videos.".into(),
+        ));
+    }
+    Ok(user)
+}
+
+#[derive(Deserialize)]
+struct Viewer {
+    viewer: i64,
+}
+#[derive(Deserialize)]
+struct Selection {
+    viewer: i64,
+    id: String,
+}
+#[derive(Deserialize)]
+struct Draft {
+    viewer: i64,
+    title: String,
+}
+
+async fn list(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    Json(input): Json<Viewer>,
+) -> Answer {
+    let viewer = member(&app, &headers, input.viewer)?;
+    let code = app.store().creator_code(viewer)?;
+    let mut videos = Vec::new();
+    let mut can_upload = false;
+    if let Some(library) = &app.tube {
+        videos = app.store().videos(library, viewer)?;
+        can_upload = library.creator_codes.contains(&code);
+    }
+    Ok((
+        [(header::CACHE_CONTROL, "private, no-store")],
+        Json(json!({"configured":app.tube.is_some(),
+        "viewer":viewer,"creatorCode":code,"canUpload":can_upload,"videos":videos})),
+    )
+        .into_response())
+}
+
+async fn watch_video(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    Json(input): Json<Selection>,
+) -> Answer {
+    let viewer = member(&app, &headers, input.viewer)?;
+    let library = app.tube.as_ref().ok_or(Failure::NotFound)?;
+    let allowed: bool = app
+        .store()
+        .db
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM tube_video v WHERE guid=?1 AND library=?2 AND state='ready'
+           AND owner NOT IN (SELECT account FROM suspended)
+           AND NOT EXISTS(SELECT 1 FROM blocks WHERE (blocker=?3 AND blocked=v.owner) OR (blocked=?3 AND blocker=v.owner)))",
+            params![input.id, library.library_id, viewer],
+            |row| row.get(0),
+        )
+        .map_err(anyhow::Error::from)?;
+    if !allowed || !guid(&input.id) {
+        return Err(Failure::NotFound);
+    }
+    Ok((
+        [(header::CACHE_CONTROL, "private, no-store")],
+        Json(library.player(&input.id, now() + 300)),
+    )
+        .into_response())
+}
+
+fn unavailable() -> Failure {
+    Failure::Unavailable("Bunny Stream is unavailable. Try again shortly.".into())
+}
+
+async fn create(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    Json(draft): Json<Draft>,
+) -> Answer {
+    let owner = member(&app, &headers, draft.viewer)?;
+    let library = app
+        .tube
+        .clone()
+        .ok_or_else(|| Failure::Unavailable("Publishing is not configured.".into()))?;
+    if !library
+        .creator_codes
+        .contains(&app.store().creator_code(owner)?)
+    {
+        return Err(Failure::Forbidden(
+            "Uploads are invite-only during the beta.".into(),
+        ));
+    }
+    let title = clean_text(&draft.title).trim().to_owned();
+    if title.is_empty() || title.contains('\n') || title.chars().count() > 100 {
+        return Err(Failure::Refused(
+            "Give the video a title of 1 to 100 characters.".into(),
+        ));
+    }
+    let text = title.clone();
+    screened(&app, "video title", move |s| s.message(&text)).await?;
+    let row = app
+        .store()
+        .reserve_video(owner, library.library_id, &title, now())?
+        .ok_or_else(|| {
+            Failure::Refused("You’ve reached the limit of 10 uploads in 24 hours.".into())
+        })?;
+    let provider = library.clone();
+    let id = tokio::task::spawn_blocking(move || provider.create(&title))
+        .await
+        .map_err(|_| unavailable())?
+        .map_err(|_| unavailable())?;
+    let stored = app.store().db.execute(
+        "UPDATE tube_video SET guid=?1,state='processing' WHERE id=?2",
+        params![id, row],
+    );
+    if !matches!(stored, Ok(1)) {
+        let _ = tokio::task::spawn_blocking(move || library.remove(&id)).await;
+        return Err(unavailable());
+    }
+    Ok((
+        [(header::CACHE_CONTROL, "no-store")],
+        Json(library.ticket(&id, now() + UPLOAD_SECONDS)),
+    )
+        .into_response())
+}
+
+async fn remove(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    Json(input): Json<Selection>,
+) -> Answer {
+    let owner = member(&app, &headers, input.viewer)?;
+    let id = input.id;
+    let library = app.tube.clone().ok_or(Failure::NotFound)?;
+    if !guid(&id) {
+        return Err(Failure::NotFound);
+    }
+    let exists: bool = app
+        .store()
+        .db
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM tube_video WHERE guid=?1 AND owner=?2 AND library=?3 AND state!='removed')",
+            params![id, owner, library.library_id],
+            |r| r.get(0),
+        )
+        .map_err(anyhow::Error::from)?;
+    if !exists {
+        return Err(Failure::NotFound);
+    }
+    let target = id.clone();
+    tokio::task::spawn_blocking(move || library.remove(&target))
+        .await
+        .map_err(|_| unavailable())?
+        .map_err(|_| unavailable())?;
+    app.store()
+        .db
+        .execute(
+            "UPDATE tube_video SET state='removed',title='',poster=NULL WHERE guid=?1",
+            [id],
+        )
+        .map_err(anyhow::Error::from)?;
+    Ok(Json(json!({"removed":true})).into_response())
+}
+
+pub(crate) fn routes() -> Router<Arc<App>> {
+    Router::new()
+        .route("/api/market/orientube/feed", post(list))
+        .route("/api/market/orientube/watch", post(watch_video))
+        .route("/api/market/orientube/upload", post(create))
+        .route("/api/market/orientube/remove", post(remove))
+        .layer(DefaultBodyLimit::max(2048))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        api::{COOKIE, sign_in_for_tests},
+        images::Folder,
+        mail::Mailer,
+        screen::Screener,
+        wallets::Fake,
+    };
+    use axum::{
+        body::Body,
+        http::{Request, StatusCode},
+    };
+    use tower::ServiceExt;
+    const ID: &str = "12345678-1234-1234-1234-123456789abc";
+
+    fn library() -> Library {
+        Library {
+            library_id: 12,
+            api_key: "test-only-secret".into(),
+            token_key: "test-playback-key".into(),
+            cdn_token_key: None,
+            cdn_hostname: "vz-test.b-cdn.net".into(),
+            creator_codes: vec![],
+        }
+    }
+
+    #[test]
+    fn pending_is_private_and_only_a_finished_video_can_appear() {
+        let store = Store::in_memory().unwrap();
+        let lib = library();
+        let owner = store.create_account("Creator", "one").unwrap().id;
+        let id = store
+            .reserve_video(owner, 12, "First post", 100_000)
+            .unwrap()
+            .unwrap();
+        store
+            .db
+            .execute(
+                "UPDATE tube_video SET guid=?1,state='processing' WHERE id=?2",
+                params![ID, id],
+            )
+            .unwrap();
+        assert_eq!(store.videos(&lib, owner).unwrap().len(), 1);
+        assert!(store.videos(&lib, owner + 1).unwrap().is_empty());
+        assert_eq!(store.next_video(12, 100_010).unwrap().as_deref(), Some(ID));
+        assert!(store.next_video(12, 100_011).unwrap().is_none());
+        let update = |status| {
+            store
+                .update_video(VideoStatus {
+                    guid: ID.into(),
+                    video_library_id: 12,
+                    status,
+                    length: Some(61),
+                    thumbnail_file_name: Some("poster.jpg".into()),
+                })
+                .unwrap()
+        };
+        update(3);
+        assert!(store.videos(&lib, owner + 1).unwrap().is_empty());
+        update(4);
+        let feed = store.videos(&lib, owner + 1).unwrap();
+        assert_eq!(feed[0]["seconds"], 61);
+        assert!(feed[0]["poster"].as_str().unwrap().starts_with(&format!(
+            "https://vz-test.b-cdn.net/{ID}/poster.jpg?token=HS256-"
+        )));
+        assert_eq!(feed[0]["mine"], false);
+        assert!(store.next_video(12, 100_030).unwrap().is_none());
+        for _ in 1..DAILY_UPLOADS {
+            assert!(
+                store
+                    .reserve_video(owner, 12, "Test", 100_001)
+                    .unwrap()
+                    .is_some()
+            )
+        }
+        assert!(
+            store
+                .reserve_video(owner, 12, "Test", 100_002)
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            store
+                .reserve_video(owner, 12, "Test", 200_002)
+                .unwrap()
+                .is_some()
+        );
+        let code = store.creator_code(owner).unwrap();
+        store.delete_account(owner).unwrap();
+        assert_eq!(
+            store.next_cleanup(12, 200_003).unwrap().as_deref(),
+            Some(ID)
+        );
+        assert!(store.next_cleanup(12, 200_004).unwrap().is_none());
+        let next = store.create_account("New_user", "other").unwrap().id;
+        assert_ne!(store.creator_code(next).unwrap(), code);
+    }
+
+    #[test]
+    fn ticket_is_bound_to_video_and_expiration() {
+        let lib = library();
+        let ticket = lib.ticket(ID, 123);
+        assert!(!ticket.to_string().contains(&lib.api_key));
+        assert_eq!(
+            ticket["signature"],
+            hex::encode(openssl::sha::sha256(
+                format!("12test-only-secret123{ID}").as_bytes()
+            ))
+        );
+        assert_ne!(ticket["signature"], lib.ticket(ID, 456)["signature"]);
+        assert!(guid(ID));
+        assert!(!guid("../library"));
+    }
+
+    #[tokio::test]
+    async fn uploads_require_an_invitation_and_removal_requires_ownership() {
+        let folder = Folder::open(&std::env::temp_dir().join("orientube-api-tests")).unwrap();
+        let mut app = App::new(
+            Store::in_memory().unwrap(),
+            folder,
+            "https://orien.network",
+            true,
+            Mailer::log_only(),
+            Screener::off(),
+            Arc::new(Fake::default()),
+            &format!("{:064x}", 1),
+        )
+        .unwrap();
+        let a = sign_in_for_tests(&app, "First");
+        let b = sign_in_for_tests(&app, "Second");
+        let owner = app.store().session(&a).unwrap().unwrap();
+        let other = app.store().session(&b).unwrap().unwrap();
+        let code = app.store().creator_code(owner).unwrap();
+        app.tube = Some(Arc::new(Library {
+            creator_codes: vec![code],
+            ..library()
+        }));
+        app.store()
+            .db
+            .execute(
+                "INSERT INTO tube_video(library,owner,guid,title,created,state) VALUES(12,?1,?2,'Clip',1,'ready')",
+                params![owner, ID],
+            )
+            .unwrap();
+        let unverified = app
+            .store()
+            .create_account("Third", "unlinked")
+            .unwrap()
+            .id;
+        let session = app.store().start_session(unverified).unwrap();
+        let api = routes().with_state(Arc::new(app));
+        for (name, value) in [
+            ("origin", "https://orien.network"),
+            ("sec-fetch-site", "same-origin"),
+        ] {
+            for action in ["feed", "watch"] {
+                let req = Request::builder()
+                    .uri(format!("/api/market/orientube/{action}"))
+                    .method("POST")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .header(header::COOKIE, format!("{COOKIE}={a}"))
+                    .header(name, value)
+                    .body(Body::from(json!({"viewer":owner,"id":ID}).to_string()))
+                    .unwrap();
+                assert_eq!(
+                    api.clone().oneshot(req).await.unwrap().status(),
+                    StatusCode::FORBIDDEN
+                );
+            }
+        }
+        for (who, viewer, action, status) in [
+            (&session[..], unverified, "feed", StatusCode::FORBIDDEN),
+            (&session[..], unverified, "watch", StatusCode::FORBIDDEN),
+            ("", owner, "feed", StatusCode::UNAUTHORIZED),
+            ("", owner, "watch", StatusCode::UNAUTHORIZED),
+            (&b[..], owner, "feed", StatusCode::FORBIDDEN),
+            (&a[..], owner, "feed", StatusCode::OK),
+            (&a[..], owner, "watch", StatusCode::OK),
+            (&b[..], other, "upload", StatusCode::FORBIDDEN),
+            (&a[..], owner, "upload", StatusCode::BAD_REQUEST),
+            (&b[..], other, "remove", StatusCode::NOT_FOUND),
+        ] {
+            let req = Request::builder()
+                .uri(format!("/api/market/orientube/{action}"))
+                .method("POST")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::COOKIE, format!("{COOKIE}={who}"))
+                .body(Body::from(
+                    json!({"viewer":viewer,"id":ID,"title":" "}).to_string(),
+                ))
+                .unwrap();
+            let res = api.clone().oneshot(req).await.unwrap();
+            assert_eq!(res.status(), status);
+            let bytes = axum::body::to_bytes(res.into_body(), 1 << 20)
+                .await
+                .unwrap();
+            let data = String::from_utf8(bytes.to_vec()).unwrap();
+            assert!(!data.contains("test-only-secret") && !data.contains("test-playback-key"));
+            if status == StatusCode::OK && action == "watch" {
+                let ticket: Value = serde_json::from_str(&data).unwrap();
+                assert!(ticket["expires"].as_u64().unwrap() <= now() + 300);
+                assert_eq!(ticket["token"].as_str().unwrap().len(), 64);
+            }
+        }
+    }
+}

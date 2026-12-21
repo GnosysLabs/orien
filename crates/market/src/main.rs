@@ -51,6 +51,9 @@ struct Args {
     /// Without it, GIFs can't be searched.
     #[arg(long)]
     klipy_key: Option<PathBuf>,
+    /// Private Bunny Stream library settings for OrienTube. Omit for read-only mode.
+    #[arg(long)]
+    orientube_config: Option<PathBuf>,
     /// The Discord bot's alert inbox, such as http://127.0.0.1:7301/alert:
     /// problems (screening failing, for one) are posted in its private
     /// #network-alerts channel. Without it, they're only written to the log.
@@ -454,6 +457,7 @@ async fn main() -> Result<()> {
         payments,
         &address,
     )?
+    .with_orientube(args.orientube_config.as_deref())?
     .with_traffic(orien_market::traffic::Traffic::open(traffic))
     .with_min_swap_version(args.min_swap_version)
     .with_alerts(args.alerts.clone())
@@ -542,6 +546,7 @@ async fn main() -> Result<()> {
     };
     orien_market::push::watch(app.clone(), orien_market::push::Phones { apple: apns, android: fcm });
     orien_market::community::watch(app.clone());
+    orien_market::orientube::watch(app.clone());
     orien_market::proofs::watch(app.clone());
     orien_market::orders::watch(app.clone());
     orien_market::books::watch(app.clone());

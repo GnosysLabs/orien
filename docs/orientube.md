@@ -1,0 +1,63 @@
+# OrienTube beta
+
+OrienTube opens inside Orien Wallet. It has no public page, search listing or
+share link. The wallet asks Market for the feed and individual playback grants
+using its existing signed-in session. Members need a verified wallet. Publishing
+is limited to invited creators. The wallet sends the video directly to Bunny
+Stream, which stores, encodes and delivers it. Market handles metadata, signing
+and cleanup. The validator host does not have to process or relay video.
+
+## Connect a private library
+
+1. Run the updated Market service and wallet. With no Bunny configuration,
+   a member can open **OrienTube → Upload** to see their creator code and
+   preview a local video. Previewing does not send the file anywhere.
+2. Use a dedicated Bunny Stream library. In its Security settings enable
+   **Embed view token authentication** and **CDN token authentication**.
+   Keep both enabled. The wallet embeds the Bunny player and uses signed
+   thumbnail URLs. Allow the embedded player to work without a web referrer.
+   Keep transcription and translations off.
+3. Run `python3 deploy/setup-orientube.py` from the repository root in a
+   private terminal. Enter the numeric library ID, default CDN hostname,
+   invited creator codes, library write API key and token authentication key.
+   If the CDN uses a separate signing key, supply it at the last prompt.
+   Use the library API key only. Keep the account API key out of this setup.
+   The script creates `~/.config/orien/orientube.json` with mode 0600 and
+   refuses to overwrite an existing file. An empty creator list allows viewing
+   only. Edit `creator_codes` in that private file and restart Market to change
+   invitations.
+4. For local testing add `--orientube-config "$HOME/.config/orien/orientube.json"`
+   to the Market command. In production provision that file outside Git, readable
+   only by the service owner, and pass the service its path with
+   `--orientube-config`. Keep secrets out of wallet builds, screenshots and chat.
+5. Use a short, non-sensitive test clip. Verify upload progress and processing
+   in **My videos**, then check playback from another verified wallet. Confirm
+   a signed-out wallet cannot browse. Check that unsigned player, thumbnail
+   and playlist URLs fail in a private browser window and an expired player
+   URL fails to start a new session. Resolve any access failures before
+   inviting members. Delete the test clip and verify removal in Bunny.
+
+## Scope and limits
+
+- Anyone signed in with a verified Orien wallet can browse. This is a membership
+  check, not device attestation. There is no end-to-end encryption. A copied
+  playback grant can be reused for up to five minutes. Signed thumbnails last
+  15 minutes. Playback already in progress can continue after a grant expires.
+  Access to the underlying assets depends on Bunny's security settings.
+- The feed and its filters cover the latest 200 visible entries. Suspensions and
+  blocks are checked again on playback. Only the owner sees unfinished uploads.
+- The beta allows 10 upload attempts per invited creator per rolling day.
+  The picker checks 1 GB locally. This is not a provider-enforced spending cap.
+  Upload permissions expire after two hours. Restrict invitations to trusted
+  creators and set billing alerts before expanding access.
+- Market screens titles when its screener is enabled. There is no automated
+  review of the video itself. A worker checks pending items and handles cleanup
+  after account deletion. Keep the library configured for cleanup.
+- No translations, live streaming, separate Contabo archive or paid playback.
+  Keep independent copies of originals.
+
+## Checks
+
+Run `cargo test --offline -p orien-market --lib orientube` from the repository,
+then `pnpm check`, `pnpm test`, `pnpm build:v1-addons`, `pnpm build:desktop` and
+`pnpm build:phone` from `apps/wallet/frontend`.
