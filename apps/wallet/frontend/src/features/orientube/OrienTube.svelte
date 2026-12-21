@@ -358,7 +358,7 @@
   .studio video { max-height:clamp(148px,28vh,260px); }
   .studio small { color:var(--quiet); font-size:12px; font-weight:450; font-variant-numeric:tabular-nums; }
   .studio .field { box-sizing:border-box; width:100%; min-height:44px; padding:11px 14px; border:1px solid var(--stroke); border-radius:10px; background:var(--panel); color:var(--ink); font:inherit; font-weight:400; line-height:1.5; }
-  .studio textarea.field { resize:vertical; min-height:96px; }
+  .studio textarea.field { resize:none; overflow-y:auto; min-height:96px; }
   .field::placeholder { color:var(--quiet); }
   .picker { position:relative; justify-items:center; padding:clamp(20px,4vh,36px) 12px; border:1px dashed var(--quiet); border-radius:16px; background:var(--panel); }
   .picker.replace { display:flex; justify-content:center; border:none; padding:12px; }
