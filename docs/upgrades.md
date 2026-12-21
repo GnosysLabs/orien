@@ -1,8 +1,8 @@
 # When validators don't upgrade
 
-Status: **not on yet.** It comes with orien 1.12.0. The rules below apply
-from the epoch named by `LIVE_VERSIONS_FROM` in `crates/ledger/src/work.rs`,
-which stays at "never" until that release goes out (see "Upgrading"). Test
+Status: comes with orien 1.12.0 and applies on the live network from
+epoch 880 (about 2026-12-21 13:35 UTC), as named by `LIVE_VERSIONS_FROM` in
+`crates/ledger/src/work.rs` (see "Upgrading"). Test
 networks name it in their genesis file. The code is
 `crates/ledger/src/versions.rs`.
 

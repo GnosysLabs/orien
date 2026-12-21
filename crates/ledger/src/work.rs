@@ -130,7 +130,9 @@ pub const LIVE_RESILIENCE_FROM: u64 = 779;
 /// and the servers that read state snapshots, before. A validator still on
 /// an older release stops agreeing with the rest at the checkpoint that
 /// closes it, whose state root then holds the first record of releases.
-pub const LIVE_VERSIONS_FROM: u64 = u64::MAX;
+///
+/// Epoch 880, which begins at about 2026-12-21 13:35 UTC, with release 1.12.0.
+pub const LIVE_VERSIONS_FROM: u64 = 880;
 
 /// The first epoch on the live network whose checkpoint gives stake 25% of
 /// the coins it releases (`delegation::RAISED_STAKERS_SHARE`) rather than
@@ -144,7 +146,10 @@ pub const LIVE_VERSIONS_FROM: u64 = u64::MAX;
 /// name none, so a notice could not move them out of the vote. As with any
 /// rule change, a validator still on an older release stops agreeing with
 /// the rest at the checkpoint that closes that epoch, the first to pay 25%.
-pub const LIVE_STAKERS_25_FROM: u64 = u64::MAX;
+///
+/// Epoch 880, which begins at about 2026-12-21 13:35 UTC, with release 1.12.0:
+/// the checkpoint closing it, at about 14:35 UTC, is the first to pay 25%.
+pub const LIVE_STAKERS_25_FROM: u64 = 880;
 
 /// The public half of the Orien release key, which signs every release and
 /// the live network's notices of upgrades (see `versions`).
