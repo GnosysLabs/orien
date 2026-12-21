@@ -41,7 +41,6 @@ export const CHANGELOG: Entry[] = [
     date: '2026-12-21',
     products: ['wallet'],
     version: '2.3.2',
-    unreleased: true,
     title: 'Explore collections, see who owns each piece and follow sales',
     changes: [
       'New collections appear in Collectables as they open. See who holds each piece, browse completed sales on an interactive chart and open any piece to see its sale history.',
