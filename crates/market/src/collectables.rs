@@ -10,6 +10,7 @@
 //! (`HOLD_FOR`); while it lasts nobody else can hold or buy it and the price can't
 //! change.
 
+mod activity;
 pub(crate) mod catalog;
 
 use std::sync::Arc;
@@ -60,7 +61,8 @@ impl Store {
                 seller INTEGER NOT NULL, buyer INTEGER NOT NULL,
                 orn INTEGER NOT NULL, at INTEGER NOT NULL,
                 PRIMARY KEY (sender, seq)
-            );",
+            );
+            CREATE INDEX IF NOT EXISTS collectable_sales_by_collection ON collectable_sales(collection);",
         )?;
         self.init_catalog()
     }
@@ -267,6 +269,7 @@ impl Store {
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .merge(catalog::routes())
+        .route("/api/market/collectables/media/{collection}/activity.json", get(activity::page))
         .route("/api/market/collectables/{collection}", get(list))
         .route("/api/market/collectables/feature", post(feature))
         .route("/api/market/collectables/{collection}/{n}/price", post(price))
@@ -288,7 +291,8 @@ async fn list(State(app): State<Arc<App>>, headers: HeaderMap, Path(collection):
         let owner = store.account(item.owner)?;
         out.push(json!({
             "n": item.n,
-            "owner": owner.map(|a| a.name),
+            "owner": owner.as_ref().map(|a| &a.name),
+            "picture": owner.as_ref().and_then(|a| a.picture.as_deref()),
             "price": item.price,
             "mine": me == Some(item.owner),
             "featured": shown.as_ref().is_some_and(|(c, n)| *c == collection && *n == item.n),
