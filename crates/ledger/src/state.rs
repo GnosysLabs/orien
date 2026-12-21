@@ -2,7 +2,7 @@
 //! when to vote for an order, and how a certified order changes balances.
 
 use crate::attendance::{self, Attendance};
-use crate::delegation::{self, Delegations, Earner, MAX_BACKED, MAX_COMMISSION, MAX_WAITING, Operator, STAKERS_SHARE};
+use crate::delegation::{self, Delegations, Earner, MAX_BACKED, MAX_COMMISSION, MAX_WAITING, Operator};
 use crate::genesis::{Fees, Genesis};
 use crate::types::{AccountId, Kind, LOCK_EPOCHS, Order, SPARE_HEIGHT, SignedBy, Validator, address, lock_hash};
 use crate::versions::{self, Notice, Release, Versions};
@@ -1027,11 +1027,11 @@ impl State {
         }
     }
 
-    /// Moves the stakers' share of the coins just released from the
-    /// rewards pot to the fees pot, to be paid out with the fees. Returns
-    /// how much moved.
-    pub fn share_release(&mut self, released: u64) -> u64 {
-        let share = (released as u128 * STAKERS_SHARE as u128 / 100) as u64;
+    /// Moves the stakers' share of the coins just released, `percent`
+    /// hundredths of them, from the rewards pot to the fees pot, to be paid
+    /// out with the fees. Returns how much moved.
+    pub fn share_release(&mut self, released: u64, percent: u64) -> u64 {
+        let share = (released as u128 * percent.min(100) as u128 / 100) as u64;
         if share > 0 {
             self.accounts.entry(REWARDS).or_insert_with(|| Account::holding(0)).balance -= share as i128;
             self.accounts.entry(FEES).or_insert_with(|| Account::holding(0)).balance += share as i128;

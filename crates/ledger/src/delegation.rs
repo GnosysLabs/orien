@@ -46,8 +46,13 @@ pub const WEIGHT_CAP: u64 = 20;
 
 /// The share of each epoch's released coins that goes to stake rather than
 /// to work, in hundredths: 7%. Nothing, in an epoch with no staked
-/// validator to pay.
+/// validator to pay. From the network's `stakers_25_from` epoch on it is
+/// `RAISED_STAKERS_SHARE` instead.
 pub const STAKERS_SHARE: u64 = 7;
+
+/// The stakers' share of each epoch's released coins, in hundredths, from
+/// the network's `stakers_25_from` epoch on: 25%. The other 75% goes to work.
+pub const RAISED_STAKERS_SHARE: u64 = 25;
 
 /// The least a validator caught cheating costs its operator and those
 /// behind it, in millionths of what they have at stake: a tenth.

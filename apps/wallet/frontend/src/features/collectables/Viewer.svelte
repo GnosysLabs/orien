@@ -5,7 +5,7 @@
   import { display } from '../../preferences.svelte.ts';
   import GalleryMedia from './GalleryMedia.svelte';
   import Share from './Share.svelte';
-  import { sharing, updateListings } from './share.ts';
+  import { sharing, updateListings, watchListings } from './share.ts';
   import Sales from './Sales.svelte';
   import Modal from '../../components/Modal.svelte';
   import Details from './Details.svelte';
@@ -45,6 +45,19 @@
   }
   $effect(() => { viewer; rows = {}; });
   $effect(() => { at?.collection; viewer; void reload(); });
+
+  // Keep the seller's controls in sync as a hold starts, expires or settles.
+  // Reuse the collection poll already running for any visible shared cards.
+  const row = $derived(at && rows[at.collection + '/' + at.n]);
+  const selling = $derived(!!(row?.mine && row.price));
+  $effect(() => {
+    if (!selling || draft || !at || !client || !viewer) return;
+    const { collection, n } = at;
+    return watchListings(viewer, collection, { client, update(items) {
+      const item = items.find(item => item.n === n);
+      if (item) rows[collection + '/' + n] = item;
+    } });
+  });
 
   const close = () => { shareOpen = false; index = undefined; pull = 0; };
   // On a phone the sheet comes up from the bottom; pulling its handle down far enough closes it.
@@ -92,7 +105,7 @@
       {:else}
       {#key viewer + '/' + at.collection + '/' + n}
         <Details onhistory={() => historyOpen = true} onshare={scope?.send ? () => shareOpen = true : undefined} {buy} collection={at.collection} name={collection.name} title={pieceName(collection, n)} {n}
-          row={rows[at.collection + '/' + n]} {client} {viewer} {tip} {pay} {reload}/>
+          {row} {client} {viewer} {tip} {pay} {reload}/>
       {/key}
       {/if}
     </div>

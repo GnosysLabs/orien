@@ -25,7 +25,8 @@ ORN. Now anyone can lock coins **behind a validator someone else runs**:
 - They add to that validator's weight in the vote, so the network is held
   up by more coins and more people.
 - They earn. Each hourly checkpoint shares out the hour's fees, plus 7% of
-  the coins that hour released, among everything staked, in proportion. Of
+  the coins that hour released (25% from the epoch announced with release
+  1.12.0), among everything staked, in proportion. Of
   what your coins earn, the validator's operator keeps a commission and the
   rest is yours, paid straight to your balance.
 - To get them back you ask, and wait a week (168 checkpoints). They earn
@@ -72,8 +73,11 @@ backs a launch seat, for as long as the seats sit.
 At each checkpoint, once delegation is open:
 
 1. 7% of the coins the checkpoint releases (`STAKERS_SHARE`) are set beside
-   the epoch's fees. The other 93% go to work as before. When no staked
-   validator is there to earn them, all of it goes to work.
+   the epoch's fees. The other 93% go to work as before. From
+   `LIVE_STAKERS_25_FROM` (on a network of your own, `"stakers_25_from"` in
+   the genesis file) it is 25% (`RAISED_STAKERS_SHARE`), and the other 75%
+   go to work. When no staked validator is there to earn them, all of it
+   goes to work.
 2. That pot is shared among the epoch's staked validators in proportion to
    weight, as the weights stood when the epoch began. Launch seats take no
    share.
@@ -375,7 +379,8 @@ release before it opens.
    the rest at the first checkpoint that pays stakers. The Market server
    reads state snapshots and must be on it too.
 3. **At the epoch** validators take the new orders, weights count
-   delegations from the next checkpoint, 7% of each release goes to stake,
+   delegations from the next checkpoint, 7% of each release goes to stake
+   (25% from `LIVE_STAKERS_25_FROM`, a later rule change in release 1.12.0),
    and the new penalty applies.
 
 Two things keep the mix of old and new validators before the epoch safe.

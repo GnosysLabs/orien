@@ -30,8 +30,9 @@ export const CHANGELOG: Entry[] = [
     products: ['orien', 'validators'],
     version: '1.12.0',
     unreleased: true,
-    title: 'Validators that don’t update no longer hold the network up',
+    title: 'Stakers earn 25% of new ORN, and validators that don’t update no longer hold the network up',
     changes: [
+      'From the epoch announced with this release, 25% of each hour’s new ORN goes to stakers with the hour’s fees, up from 7%. Launch seats still take no share. The other 75% goes to miners.',
       'Each validator now says which release it runs. A release that changes the network’s rules announces the epoch it changes them at ahead of time, in a notice signed with the Orien release key. At the checkpoint before, validators still on an older release leave the vote, so the new rules start without waiting for them. Before, they kept their weight for 6 hours, and if they held more than a third of the vote the network stopped.',
       'A validator that leaves this way keeps its place, and its weight comes back from the epoch after it updates. If validators holding more than two thirds of the vote are still behind, nobody leaves and the network carries on under the old rules.',
       'This switches on at an epoch announced with the release. Validators: be on orien 1.12.0 before it begins. Validators that update themselves need do nothing. One still on an older release then stops agreeing with the rest, and earns nothing, until it updates.',

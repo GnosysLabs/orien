@@ -132,6 +132,20 @@ pub const LIVE_RESILIENCE_FROM: u64 = 779;
 /// closes it, whose state root then holds the first record of releases.
 pub const LIVE_VERSIONS_FROM: u64 = u64::MAX;
 
+/// The first epoch on the live network whose checkpoint gives stake 25% of
+/// the coins it releases (`delegation::RAISED_STAKERS_SHARE`) rather than
+/// 7%, and work the other 75%.
+///
+/// Never, until the release that brings it is out. It ships in the same
+/// release as `LIVE_VERSIONS_FROM` and switches on at the same epoch: set
+/// both to one epoch then, which that release must reach the launch seats,
+/// and the servers that read state snapshots, before. No notice is needed
+/// or possible for it: validators on releases from before named releases
+/// name none, so a notice could not move them out of the vote. As with any
+/// rule change, a validator still on an older release stops agreeing with
+/// the rest at the checkpoint that closes that epoch, the first to pay 25%.
+pub const LIVE_STAKERS_25_FROM: u64 = u64::MAX;
+
 /// The public half of the Orien release key, which signs every release and
 /// the live network's notices of upgrades (see `versions`).
 pub const LIVE_RELEASE_ROOT: &str = "58f7ebd7712eeeca98f1a66d23046345b462f1a1f500443d362f5a94c116d25f";
