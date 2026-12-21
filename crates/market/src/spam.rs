@@ -316,24 +316,34 @@ impl Store {
         if new.iter().map(|s| s.chars().count()).sum::<usize>() < 18 && !text.contains("://") {
             return Ok(vec![]);
         }
-        let edit = if let Place::Edit(id) = place { id } else { -1 };
-        let mut stmt = self.db.prepare(
-            "SELECT body, created, reply_to, 1 FROM room_messages
-             WHERE author=?1 AND created>?2 AND removed=0 AND id<>?3 AND body<>''
-             UNION ALL SELECT body, created, parent, 0 FROM posts
-             WHERE author=?1 AND created>?2 AND removed=0 AND kind='post' AND body<>'' ORDER BY created DESC",
-        )?;
-        let mut rows = stmt.query(params![author, at.saturating_sub(DAY), edit])?;
+        // Sharing once in each destination is intentional. Keep both exact
+        // matches and candidates for semantic review within that destination.
+        let sql = match place {
+            Place::Community(..) =>
+                "SELECT body, created, parent FROM posts
+                 WHERE author=?1 AND created>?2 AND removed=0 AND kind='post' AND body<>''
+                 ORDER BY created DESC",
+            Place::Room(_) | Place::Edit(_) =>
+                "SELECT body, created, reply_to FROM room_messages
+                 WHERE author=?1 AND created>?2 AND removed=0 AND (?3 IS NULL OR id<>?3) AND body<>''
+                 ORDER BY created DESC",
+        };
+        let mut stmt = self.db.prepare(sql)?;
+        let since = at.saturating_sub(DAY);
+        let mut rows = match place {
+            Place::Community(..) => stmt.query(params![author, since])?,
+            Place::Room(_) => stmt.query(params![author, since, None::<i64>])?,
+            Place::Edit(id) => stmt.query(params![author, since, id])?,
+        };
         let mut candidates = Vec::new();
         while let Some(row) = rows.next()? {
             let old: String = row.get(0)?;
             let created: u64 = row.get(1)?;
             let target: Option<i64> = row.get(2)?;
-            let room: bool = row.get(3)?;
             let same_thread = created + 600 > at
                 && match place {
-                    Place::Room(reply) => room && reply == target,
-                    Place::Community(parent, _) => !room && parent == target,
+                    Place::Room(reply) => reply == target,
+                    Place::Community(parent, _) => parent == target,
                     Place::Edit(_) => false,
                 };
             match compare(&new, &words(&old), same_thread) {
@@ -446,6 +456,7 @@ mod tests {
             assert_eq!(s.repetition_context(a, place, body, at).unwrap(), (vec![], None));
         }
         s.room_share_post(a, "", post).unwrap();
+        s.add_post(a, body, None).unwrap();
         assert!(s.repetition_context(a, Place::Community(None, None), body, at).is_err());
         let strikes: u64 = s.db.query_row("SELECT strikes FROM posting_pauses WHERE account=?1", [a], |r| r.get(0)).unwrap();
         assert_eq!(strikes, 1);
@@ -478,12 +489,40 @@ mod tests {
     }
 
     #[test]
+    fn cross_posting_in_either_order_never_adds_a_strike() {
+        let (s, a, b) = setup();
+        let body = "Orien Wallet is out! See the new collections and share your favourite piece.";
+        let feed = Place::Community(None, None);
+        let room = Place::Room(None);
+        let post = s.add_post(a, body, None).unwrap();
+        let message = s.room_send(b, body, &[], None, None).unwrap();
+        let at = now();
+        for (author, place) in [
+            (a, room), (a, Place::Room(Some(message))), (b, feed), (b, Place::Community(Some(post), None)),
+        ] {
+            assert_eq!(s.repetition_context(author, place, body, at).unwrap(), (vec![], None));
+            s.public_burst(author, place, true, at).unwrap();
+        }
+        let id = s.room_send(a, body, &[], None, None).unwrap();
+        s.add_post(b, body, None).unwrap();
+        assert!(s.history(a, Place::Edit(id), body, at).unwrap().is_empty());
+        let strikes: i64 = s.db.query_row("SELECT count(*) FROM posting_pauses", [], |r| r.get(0)).unwrap();
+        assert_eq!(strikes, 0);
+        assert_eq!(s.history(a, room, body, at).unwrap_err().to_string(), WARNING);
+        assert_eq!(s.history(b, feed, body, at).unwrap_err().to_string(), WARNING);
+    }
+
+    #[test]
     fn spam_candidates_include_reworded_pitch_but_exclude_self_edits() {
         let (s, a, b) = setup();
         let first = "Let people trade goods and build houses. Use ORN to buy land and RAY for everyday activities.";
         let second = "My suggestion is that players use RAY for daily activities, trade goods, buy land with ORN and build their houses.";
         let id = s.room_send(a, first, &[], None, None).unwrap();
-        assert_eq!(s.history(a, Place::Community(None, None), second, now()).unwrap(), vec![first]);
+        assert_eq!(s.history(a, Place::Room(None), second, now()).unwrap(), vec![first]);
+        assert!(s.history(a, Place::Community(None, None), second, now()).unwrap().is_empty());
+        s.add_post(b, first, None).unwrap();
+        assert_eq!(s.history(b, Place::Community(None, None), second, now()).unwrap(), vec![first]);
+        assert!(s.history(b, Place::Room(None), second, now()).unwrap().is_empty());
         assert!(s.history(a, Place::Edit(id), first, now()).unwrap().is_empty());
         assert!(s.history(b, Place::Room(None), first, now()).unwrap().is_empty());
         assert!(s.history(a, Place::Room(None), first, now() + DAY + 1).unwrap().is_empty());
