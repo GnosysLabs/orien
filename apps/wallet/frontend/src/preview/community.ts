@@ -81,6 +81,7 @@ export function sampleCommunity(
   // As the server does: a notice names people by name and picture only.
   const face = ({ name, picture }: Person) => ({ name, picture });
   const notices: Notice[] = [
+    {kind:'trade',side:'sell',state:'taken',orn:1000e9,coin:'sol',amount:113_004_172,time:now-30,people:[face(people[1]!)],unseen:true},
     {kind:'reply',post:98,time:now-120,people:[face(people[0]!)],unseen:true,text:'That’s a great milestone.'},
     {kind:'room_reply',message:16,time:now-240,people:[face(people[0]!)],unseen:true,text:'Nice. I’m going to try mine after work.'},
     {kind:'message',conversation:2,time:now-660,people:[face(people[0]!)],text:'Six works for me. See you there!'},
@@ -88,6 +89,7 @@ export function sampleCommunity(
     {kind:'room_react',message:13,time:now-900,people:[face(people[3]!)],emojis:['🔥'],super:true},
     {kind:'react',post:98,time:now-1800,people:people.slice(1,3).map(face),others:2,emojis:['❤️','🎉']},
     {kind:'video',video:'00000000-0000-4000-8000-000000000001',time:now-400,people:[face(people[0]!)],unseen:true,text:'A morning above the clouds'},
+    {kind:'trade',side:'buy',state:'done',orn:250.5e9,coin:'sol',amount:28_300_000,time:now-5400,people:[face(people[2]!)]},
     {kind:'follow',time:now-7200,people:[face(people[3]!)]},
     {kind:'network',post:88,time:now-90000,post_kind:'milestone'},
   ];

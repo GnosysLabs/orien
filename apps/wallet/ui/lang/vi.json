@@ -2857,6 +2857,18 @@
       "đã thả {0} vào tin nhắn của bạn trong nhóm chat Orien"
     ],
     [
+      "^took your offer: (.+) ORN for (.+) (SOL|BTC)$",
+      "đã nhận lời chào bán của bạn: {0} ORN với giá {1} {2}"
+    ],
+    [
+      "^bought your (.+) ORN for (.+) (SOL|BTC)$",
+      "đã mua {0} ORN của bạn với giá {1} {2}"
+    ],
+    [
+      "^sold (.+) ORN to your buy order for (.+) (SOL|BTC)$",
+      "đã bán {0} ORN cho lệnh mua của bạn với giá {1} {2}"
+    ],
+    [
       "^tipped you ([0-9.,]+) ORN for your post$",
       "đã boa bạn {0} ORN cho bài đăng của bạn"
     ],

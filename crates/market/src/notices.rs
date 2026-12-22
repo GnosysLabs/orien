@@ -336,6 +336,22 @@ impl Store {
         social: bool,
         videos: Option<u64>,
     ) -> Result<Vec<Value>> {
+        self.notices_trading(account, room, reacts, mentions, social, videos, false)
+    }
+
+    /// As `notices_watching`, and with `trades`, who took the person's offers
+    /// and filled their buy orders (kind "trade"), for apps that show them.
+    #[allow(clippy::too_many_arguments)]
+    pub fn notices_trading(
+        &self,
+        account: i64,
+        room: bool,
+        reacts: bool,
+        mentions: bool,
+        social: bool,
+        videos: Option<u64>,
+        trades: bool,
+    ) -> Result<Vec<Value>> {
         let (upto, at) = self.seen(account)?.unwrap_or((0, 0));
         let mut query = self.db.prepare(&format!(
             "SELECT n.id, n.kind, n.post, n.emoji, n.created, a.name, a.picture,
@@ -450,6 +466,9 @@ impl Store {
         if let Some(library) = videos {
             lines.extend(self.video_notices(library, account, now().saturating_sub(KEEP), at)?);
         }
+        if trades {
+            lines.extend(self.trade_notices(account, now().saturating_sub(KEEP), at)?);
+        }
         if room {
             lines.extend(self.room_notices(account, now().saturating_sub(KEEP), at, reacts)?);
             if mentions {
@@ -520,6 +539,9 @@ struct Ask {
     /// "1" from apps with OrienTube: new videos by people they follow.
     #[serde(default)]
     videos: String,
+    /// "1" from apps that show trades on the person's offers and buy orders.
+    #[serde(default)]
+    trades: String,
 }
 
 async fn list(State(app): State<Arc<App>>, headers: HeaderMap, axum::extract::Query(ask): axum::extract::Query<Ask>) -> Result<Response, Failure> {
@@ -528,13 +550,14 @@ async fn list(State(app): State<Arc<App>>, headers: HeaderMap, axum::extract::Qu
     let reacts = room && matches!(ask.reacts.as_str(), "1" | "true");
     let mentions = room && matches!(ask.mentions.as_str(), "1" | "true");
     let social = matches!(ask.social.as_str(), "1" | "true");
+    let trades = matches!(ask.trades.as_str(), "1" | "true");
     let store = app.store();
     // OrienTube is for members with a verified wallet.
     let videos = match app.orientube_library() {
         Some(library) if matches!(ask.videos.as_str(), "1" | "true") && store.wallet_verified(account)? => Some(library),
         _ => None,
     };
-    let lines = store.notices_watching(account, room, reacts, mentions, social, videos)?;
+    let lines = store.notices_trading(account, room, reacts, mentions, social, videos, trades)?;
     Ok(Json(json!({ "notices": lines })).into_response())
 }
 

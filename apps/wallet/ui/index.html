@@ -20698,17 +20698,27 @@
       default: return "";
     }
   }
+  // Someone traded with an offer or buy order of this person's.
+  function ntTrade(l) {
+    const orn = `${cmOrn(l.orn)} ORN`;
+    const btc = l.coin === "btc";
+    const paid = `${(Number(l.amount || 0) / (btc ? 1e8 : 1e9)).toLocaleString(undefined, { maximumFractionDigits: btc ? 8 : 4 })} ${btc ? "BTC" : "SOL"}`;
+    if (l.side === "buy") return `sold ${orn} to your buy order for ${paid}`;
+    return l.state === "done" ? `bought your ${orn} for ${paid}` : `took your offer: ${orn} for ${paid}`;
+  }
   function ntLine(l) {
     if (l.kind === "network") return `<b>Orien Network</b> posted about you: <b>${esc(EYEBROWS[l.post_kind] || "news")}</b>`;
     // A tip names one person: each tip is its own line.
     if (l.kind === "tip") return `<b data-no-i18n>${l.name ? lookName(l.name, lookFor(l)) : "Someone"}</b> tipped you ${cmOrn(l.orn)} ORN for your post`;
+    // In its own element without a name too, so the rest translates alone.
+    if (l.kind === "trade") return `${l.people?.length ? ntNames(l.people, l.others) : "<b>Someone</b>"} ${ntTrade(l)}`;
     return `${ntNames(l.people, l.others)} ${ntSaid(l)}`;
   }
   function paintNotices() {
     $("nt-list").innerHTML = nt.lines.length
       ? `<div class="list">${nt.lines.map((l, i) => {
           const faces = l.kind === "network" ? '<span class="cm-net nt-net"><span class="mark"></span></span>'
-            : `<span class="nt-faces">${(l.people || (l.name ? [{ name: l.name, picture: l.picture }] : [])).slice(0, 2).map((p, n) => {
+            : `<span class="nt-faces">${(l.kind === "trade" && !l.people?.length ? [{ name: "Someone" }] : l.people || (l.name ? [{ name: l.name, picture: l.picture }] : [])).slice(0, 2).map((p, n) => {
                 const face = p.name === "OrienBot" && !p.picture ? BOT_FACE : mkAvatar(p.name, p.picture, undefined, n ? 22 : 40);
                 return n ? `<span class="nt-face-2"><span>${face}</span></span>` : face;
               }).join("")}</span>`;
@@ -20742,7 +20752,7 @@
     }
     $("nt-list").scrollTop = 0;
     if (!nt.lines.length) $("nt-list").innerHTML = '<div class="empty">Loading…</div>';
-    try { nt.lines = (await mk("GET", "/notices?room=1&reacts=1&mentions=1&social=1")).notices || []; $("nt-problem").hidden = true; }
+    try { nt.lines = (await mk("GET", "/notices?room=1&reacts=1&mentions=1&social=1&trades=1")).notices || []; $("nt-problem").hidden = true; }
     catch (e) { problem("nt-problem", mkProblem(e)); }
     paintNotices();
     // Seen: the dot goes, here and on the website.
@@ -20789,6 +20799,8 @@
       return opening;
     }
     if (l.kind === "follow") { closeNotices(); return openPerson((l.people && l.people[0] || {}).name); }
+    // Phones have no Exchange: the ORN that moved is in Activity.
+    if (l.kind === "trade") { closeNotices(); actSol = false; renderAll(); return show("activity"); }
     // The post on its own in the Community, its comments open.
     let found;
     try { found = await cmCall("GET", `/posts/${l.post}`); } catch (err) { problem("nt-problem", /not found|gone|no such/i.test(String(err)) ? "That post has been removed." : err); return; }
@@ -20811,7 +20823,7 @@
     const account = board.me.id;
     const refresh = ++nt.refresh;
     let lines;
-    try { lines = (await mk("GET", "/notices?room=1&reacts=1&mentions=1&social=1")).notices || []; } catch { return; }
+    try { lines = (await mk("GET", "/notices?room=1&reacts=1&mentions=1&social=1&trades=1")).notices || []; } catch { return; }
     if (board.me?.id !== account || refresh !== nt.refresh) return;
     nt.account = account;
     nt.unread = lines.some((l) => l.unseen && l.kind !== "message");
@@ -20822,7 +20834,8 @@
     const first = heard === null;
     heard = heard || {};
     for (const l of lines) {
-      if (!l.unseen || l.kind === "message") continue;
+      // Swaps are told as they happen, not again from the bell.
+      if (!l.unseen || l.kind === "message" || l.kind === "trade") continue;
       // Each tip is its own line: told on its own.
       const key = l.kind === "tip" ? `tip:${l.post}:${l.time}:${l.name}` : l.kind === "room_reply" ? `room:${l.message}` : l.kind === "room_react" ? `room-react:${l.message}` : l.kind === "room_mention" ? `room-mention:${l.message}` : l.kind === "follow" ? `follow:${l.time}` : `${l.kind}:${l.post}`;
       if ((heard[key] || 0) >= l.time) continue;

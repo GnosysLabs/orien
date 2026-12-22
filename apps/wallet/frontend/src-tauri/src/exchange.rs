@@ -287,6 +287,10 @@ pub struct KeptOrder {
     /// Buyer: how much more SOL the wallet's own balance needs to pay, if short.
     #[serde(default)]
     pub short_by: u64,
+    /// Buyer: the press of the button that placed it, as the window named
+    /// it. Asked again with the same name, this order is the answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request: Option<String>,
     /// Fields a newer build wrote that this one doesn't know: kept, and
     /// written back as they were.
     #[serde(flatten)]
@@ -495,7 +499,7 @@ fn book_secrets(seed: &[u8; 32]) -> Vec<[u8; 32]> {
 fn used(env: &Env, program: &Pubkey, derived: &Derived) -> Result<bool> {
     let one_time = Keypair::from_secret(&derived.one_time).pubkey();
     let order = Keypair::from_secret(&derived.order).pubkey();
-    let reach = |e: anyhow::Error| format!("Could not reach Solana: {e}");
+    let reach = |e: anyhow::Error| not_placed(e);
     if env.sol.balance(&one_time).map_err(reach)? > 0 {
         return Ok(true);
     }
@@ -570,7 +574,27 @@ pub struct NewBuy<'a> {
     /// When refunds go there, the order is paid from that balance at once,
     /// as in 1.x: nothing to send by hand.
     pub own: Option<[u8; 32]>,
+    /// The window's name for this one order. While the order it placed is
+    /// still going, asking again with it gives that order, never a second.
+    pub request: Option<&'a str>,
 }
+
+/// Why an order wasn't placed. Nothing goes on by itself after any of
+/// these: the person decides whether to place it again.
+pub const NO_SOLANA: &str = "Order not placed. The wallet couldn't reach Solana. Try again later.";
+pub const SOLANA_DISAGREES: &str = "Order not placed. Solana's services gave different answers. Try again later.";
+pub const NO_NETWORK: &str = "Order not placed. The wallet couldn't reach Orien Network. Try again later.";
+/// The payment was handed to Solana, which didn't say it took it.
+pub const NOT_PAID: &str = "Order not placed. Solana didn't accept the payment. Try again later. If any SOL left this wallet, it comes back by itself.";
+
+/// What a Solana read that failed before an order was made means.
+fn not_placed(error: impl std::fmt::Display) -> String {
+    if error.to_string().contains("disagree") { SOLANA_DISAGREES } else { NO_SOLANA }.into()
+}
+
+/// Held while an order is placed, so a second press waits for the first
+/// and then finds its order.
+static PLACING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// Whether `refund` can be paid SOL back.
 pub fn check_refund(sol: &Solana, refund: &str) -> Result<String> {
@@ -597,20 +621,32 @@ pub fn create_buy_order(env: &Env, new: &NewBuy) -> Result<String> {
     }
     let filler = solana::address(new.filler.trim()).map_err(|_| "The Market has no order book open right now.".to_string())?;
     let program = book_program_id(env.cluster)?;
+    let _placing = PLACING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    // This press placed its order already (the answer was lost, or it was
+    // pressed again meanwhile): that order, never another.
+    if let Some(request) = new.request
+        && let Some(placed) = load(env.dir).into_iter().find(|o| {
+            o.request.as_deref() == Some(request)
+                && o.owner.as_deref() == Some(new.owner)
+                && !matches!(o.stage, OrderStage::Done | OrderStage::Cancelled { .. })
+        })
+    {
+        return Ok(placed.id);
+    }
     // Paid from this wallet's own Solana balance when that's where refunds go (1.x).
     let own = new.own.filter(|key| new.refund.trim() == solana::text(&Keypair::from_secret(key).pubkey()));
     let refund = if own.is_some() { new.refund.trim().to_string() } else { check_refund(env.sol, new.refund)? };
     let buyer_orien = new.owner.to_string();
     let auth_kp = Keypair::from_secret(&new.authority);
 
-    let order_rent = env.sol.rent(BOOK_LEN).map_err(|e| format!("Could not reach Solana: {e}"))?;
-    let rent0 = env.sol.rent(0).map_err(|e| format!("Could not reach Solana: {e}"))?;
-    let auth_topup = authority_topup(env.sol, &auth_kp.pubkey())?;
+    let order_rent = env.sol.rent(BOOK_LEN).map_err(not_placed)?;
+    let rent0 = env.sol.rent(0).map_err(not_placed)?;
+    let auth_topup = authority_topup(env.sol, &auth_kp.pubkey()).map_err(not_placed)?;
     let needed = new.lamports + order_rent + rent0 + 3 * FEE + auth_topup;
     // Checked before anything is made: Solana refuses a payment that would
     // leave a wallet with some SOL but less than its minimum.
     if let Some(key) = own {
-        let balance = env.sol.balance(&Keypair::from_secret(&key).pubkey()).map_err(|e| format!("Could not reach Solana: {e}"))?;
+        let balance = env.sol.balance(&Keypair::from_secret(&key).pubkey()).map_err(not_placed)?;
         if let Some(problem) = short_for_order(balance, new.lamports, needed + CUSHION, rent0) {
             return Err(problem);
         }
@@ -673,6 +709,7 @@ pub fn create_buy_order(env: &Env, new: &NewBuy) -> Result<String> {
         index: None,
         auto_paid: None,
         short_by: 0,
+        request: new.request.map(str::to_string),
         extra: Default::default(),
     };
     // The key is journaled first, then the order listed. Whatever happens
@@ -682,12 +719,48 @@ pub fn create_buy_order(env: &Env, new: &NewBuy) -> Result<String> {
     all.push(kept);
     save_with(env.dir, &all, &unknown)?;
     drop(_held);
-    // The order exists now, whatever paying says: a failed payment shows on
-    // the order and is tried again by the steps, never by placing it twice.
-    if let Some(key) = own {
-        let _ = pay_order(env, &id, &key);
+    // Paid at once, tried once. If the payment doesn't go, the order is given
+    // up here and the person is told: it never goes on trying by itself.
+    if let Some(key) = own
+        && let Err(unpaid) = pay_order_once(env, &id, &key)
+    {
+        return give_up(env, id, unpaid);
     }
     Ok(id)
+}
+
+/// Takes back an order just made whose payment didn't go, and says why it
+/// wasn't placed. One paid meanwhile after all (by the steps) stands.
+fn give_up(env: &Env, id: String, unpaid: Unpaid) -> Result<String> {
+    let stands = change(env.dir, |all| {
+        let Some(at) = all.iter().position(|o| o.id == id) else { return Ok(false) };
+        let order = &mut all[at];
+        if order.stage != OrderStage::Funding || order.open_sent || order.auto_paid.is_some() {
+            return Ok(true);
+        }
+        match unpaid {
+            // Nothing was sent: as if it was never made. Its key stays in
+            // the journal, so its number is never used again.
+            Unpaid::NotSent(_) => {
+                all.remove(at);
+            }
+            // It may have reached Solana all the same: kept as cancelled, so
+            // the steps send back whatever arrives.
+            Unpaid::Unsure(_) => {
+                order.stage = OrderStage::Cancelled { why: "cancelled before funding; anything sent goes back to your SOL wallet".into() };
+                order.cancelled_at = Some(now());
+                order.problem = None;
+            }
+        }
+        Ok(false)
+    })?;
+    if stands {
+        return Ok(id);
+    }
+    Err(match unpaid {
+        Unpaid::NotSent(error) => not_placed(error),
+        Unpaid::Unsure(_) => NOT_PAID.into(),
+    })
 }
 
 /// Everything a buy order paid from this wallet's own Solana balance needs
@@ -837,57 +910,74 @@ pub fn send_amount(balance: u64, need: u64, minimum: u64) -> u64 {
     if left > 0 && left < minimum { balance - FEE } else { need }
 }
 
+/// Why a buy order's payment didn't go.
+enum Unpaid {
+    /// Nothing was handed to Solana.
+    NotSent(String),
+    /// It was, and Solana's answer wasn't a yes; or it couldn't be noted.
+    Unsure(String),
+}
+
 /// Pays buy order `id` from the wallet's own Solana balance (`own`), if it
 /// was placed to be and isn't paid yet. Tries a few times over a few
 /// seconds, as one slow answer from Solana must not leave it to the person.
+/// For an order already placed; placing one tries once (`create_buy_order`).
 pub fn pay_order(env: &Env, id: &str, own: &[u8; 32]) -> Result<()> {
     let mut last = Ok(());
     for attempt in 0..3 {
         if attempt > 0 {
             std::thread::sleep(std::time::Duration::from_secs(2));
         }
-        // Saved whatever happens (a failure too), so the order shows why
-        // and the steps try again.
-        let mut outcome = Ok(());
-        let saved = change(env.dir, |all| {
-            let Some(order) = all.iter_mut().find(|o| o.id == id) else { return Ok(()) };
-            if order.role != OrderRole::Buyer || order.stage != OrderStage::Funding {
-                return Ok(());
-            }
-            // An open was sent for it once (and it is back here, refused or
-            // not seen): its SOL went into the order, or is still at its
-            // address, which opens it again by itself. Never paid again from
-            // the wallet, whatever Solana can or can't say of the payment.
-            if order.open_sent {
-                return Ok(());
-            }
-            if order.buyer_sol != solana::text(&Keypair::from_secret(own).pubkey()) {
-                return Ok(());
-            }
-            order.self_pay = true;
-            let to = key_from_hex(order.one_time.as_deref().ok_or("missing funding key")?)?.pubkey();
-            let mut paid = order.auto_paid.clone();
-            // Still being paid: no open was ever sent from that address.
-            let result = pay_once(env.sol, own, &to, order.to_pay, &mut paid, true);
-            order.auto_paid = paid;
-            match &result {
-                Ok(short) => {
-                    order.short_by = *short;
-                    if order.problem.as_deref().is_some_and(|p| p.starts_with(PAY_FAILED)) {
-                        order.problem = None;
-                    }
-                }
-                Err(error) => order.problem = Some(error.clone()),
-            }
-            outcome = result.map(|_| ());
-            Ok(())
+        last = pay_order_once(env, id, own).map_err(|unpaid| match unpaid {
+            Unpaid::NotSent(error) | Unpaid::Unsure(error) => error,
         });
-        last = saved.and(outcome);
         if last.is_ok() {
             break;
         }
     }
     last
+}
+
+fn pay_order_once(env: &Env, id: &str, own: &[u8; 32]) -> std::result::Result<(), Unpaid> {
+    // Saved whatever happens (a failure too), so the order shows why
+    // and the steps try again.
+    let mut outcome = Ok(());
+    change(env.dir, |all| {
+        let Some(order) = all.iter_mut().find(|o| o.id == id) else { return Ok(()) };
+        if order.role != OrderRole::Buyer || order.stage != OrderStage::Funding {
+            return Ok(());
+        }
+        // An open was sent for it once (and it is back here, refused or
+        // not seen): its SOL went into the order, or is still at its
+        // address, which opens it again by itself. Never paid again from
+        // the wallet, whatever Solana can or can't say of the payment.
+        if order.open_sent {
+            return Ok(());
+        }
+        if order.buyer_sol != solana::text(&Keypair::from_secret(own).pubkey()) {
+            return Ok(());
+        }
+        order.self_pay = true;
+        let to = key_from_hex(order.one_time.as_deref().ok_or("missing funding key")?)?.pubkey();
+        let mut paid = order.auto_paid.clone();
+        // Still being paid: no open was ever sent from that address.
+        let result = pay_once(env.sol, own, &to, order.to_pay, &mut paid, true);
+        order.auto_paid = paid;
+        match &result {
+            Ok(short) => {
+                order.short_by = *short;
+                if order.problem.as_deref().is_some_and(|p| p.starts_with(PAY_FAILED)) {
+                    order.problem = None;
+                }
+            }
+            Err(error) => order.problem = Some(error.clone()),
+        }
+        outcome = result.map(|_| ());
+        Ok(())
+    })
+    .map_err(Unpaid::Unsure)?;
+    // Only sending says `PAY_FAILED`; anything else failed before it.
+    outcome.map_err(|error| if error.starts_with(PAY_FAILED) { Unpaid::Unsure(error) } else { Unpaid::NotSent(error) })
 }
 
 fn authority_topup(sol: &Solana, auth: &Pubkey) -> Result<u64> {
@@ -1017,6 +1107,7 @@ pub fn fill_book_order(
         index,
         auto_paid: None,
         short_by: 0,
+        request: None,
         extra: Default::default(),
     };
     change(env.dir, |all| {

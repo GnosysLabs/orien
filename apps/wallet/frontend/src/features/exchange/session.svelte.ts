@@ -1,4 +1,4 @@
-import { errorText, findOrder, Poller, recheckDelay, type Book, type Mine, type OrienExchange, type Order, type SellOffer } from '../../services/exchange.ts';
+import { errorText, findOrder, Placing, Poller, recheckDelay, type Book, type Mine, type OrienExchange, type Order, type SellOffer } from '../../services/exchange.ts';
 import { GoalSession } from './goal.svelte.ts';
 import { DAY, isFrame, isMoney, mergeTrades, parseRates, parseSales, parseTrades, type Frame, type Money, type Rates, type Sale, type Trade } from '../../services/market.ts';
 
@@ -42,9 +42,12 @@ export class ExchangeSession {
   frame = $state<Frame>(isFrame(saved('ex-chart-tf')) ? saved('ex-chart-tf') as Frame : '1h');
   /** The day's shared trades goal, in the page's top bar. */
   readonly goal: GoalSession;
+  /** Places buy orders; kept here so leaving the page and coming back can't place one twice. */
+  readonly placing: Placing;
   private poller: Poller;
   constructor(readonly service: OrienExchange) {
     this.goal = new GoalSession(service);
+    this.placing = new Placing(service);
     // Last time's prices and trades show at once, before the first answer arrives.
     try {
       const kept = JSON.parse(saved('ex-last') ?? 'null') as { trades?: Trade[]; sales?: Sale[]; rates?: Rates } | null;

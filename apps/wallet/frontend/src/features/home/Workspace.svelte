@@ -30,6 +30,7 @@
   import Collectables from '../collectables/Collectables.svelte';
   import Community from '../community/Community.svelte';
   import Notices from '../community/Notices.svelte';
+  import TradeAlert from '../exchange/TradeAlert.svelte';
   import { tipWallet } from '../community/tips.ts';
   import { FeedMemory } from '../community/feed.svelte.ts';
   import { Mailbox, provideMessages, type MessageTarget } from '../messages/mailbox.svelte.ts';
@@ -647,6 +648,7 @@
       buy={exchangeSession ? buyOrn : undefined} {refreshWallet} close={() => swapping = false}/>
   {/key}
 {/if}
+{#if exchangeSession}<TradeAlert open={() => open('Exchange')}/>{/if}
 {#if showExchanges && controls?.exchanges}
   <Exchanges client={controls.exchanges} close={() => showExchanges = false}/>
 {/if}
@@ -680,6 +682,7 @@
       {#key viewer}
         <Notices client={network!} {viewer} picture={profiles.picture} disabled={sending}
           message={openMessages} profile={showProfile}
+          trade={exchangeSession ? () => open('Exchange') : undefined}
           video={id => watchVideo(id)} post={id => {
             if (page === 'Community' && community) community.post(id);
             else { open('Community'); sharedPost = id; }

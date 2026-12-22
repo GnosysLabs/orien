@@ -275,7 +275,7 @@
       orien: {
         book: () => network('exchange_book', { owner: profile?.overview.address }),
         mine: () => network('exchange_mine', { owner: profile?.overview.address }),
-        buy: (orn, sol, refund, password) => network('exchange_buy', { owner: profile?.overview.address, orn, sol, refund, password }),
+        buy: (orn, sol, refund, password, request) => network('exchange_buy', { owner: profile?.overview.address, orn, sol, refund, password, request: request ?? null }),
         sell: (serverId, orn, payout, password, batch) => network('exchange_sell', { owner: profile?.overview.address, serverId, orn, payout, password, batch: batch ?? null }),
         cancel: id => network('exchange_cancel', { owner: profile?.overview.address, id }),
         finish: (id, password) => network('exchange_finish', { owner: profile?.overview.address, id, password }),

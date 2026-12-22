@@ -175,6 +175,15 @@ pub fn tell(app: &AppHandle, body: &str) {
         let _ = window.request_user_attention(Some(tauri::UserAttentionType::Informational));
         #[cfg(mobile)]
         let _ = window;
+        // A Mac shows no notification of the app in front, so the window says
+        // it itself (TradeAlert.svelte). Windows and Linux show theirs anyway.
+        if cfg!(target_os = "macos")
+            && watching(app)
+            && let Ok(text) = serde_json::to_string(body)
+            && window.eval(format!("window.dispatchEvent(new CustomEvent('orien-exchange-alert',{{detail:{text}}}))")).is_ok()
+        {
+            return;
+        }
     }
     notify(app, body);
 }
