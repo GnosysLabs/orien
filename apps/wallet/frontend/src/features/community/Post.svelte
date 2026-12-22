@@ -135,7 +135,7 @@
       </button>
     {/if}
     {#if !p.parent}
-      <button class="icon share" title={t('Share')} aria-label={t('Share')} onclick={() => f.dialog = {kind:'share',post:p}}><Share size={15}/></button>
+      <button class="icon share" title={t('Share')} aria-label={t('Share')} onclick={() => { if (f.verify(false)) f.dialog = {kind:'share',post:p}; }}><Share size={15}/></button>
     {/if}
   </div>
 {/snippet}

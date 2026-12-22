@@ -2,23 +2,21 @@
   import UserLabel from '../messages/UserLabel.svelte';
   import { useWalletSettings } from '../settings/navigation.ts';
   import { autoGrow } from '../../components/autoGrow.ts';
-  import { onMount, tick } from 'svelte';
+  import { onMount } from 'svelte';
   import X from '@lucide/svelte/icons/x';
   import Flag from '@lucide/svelte/icons/flag';
   import Ban from '@lucide/svelte/icons/ban';
-  import Copy from '@lucide/svelte/icons/copy';
-  import Chat from '@lucide/svelte/icons/message-circle';
   import Modal from '../../components/Modal.svelte';
   import Repeat from '@lucide/svelte/icons/repeat-2';
   import QuoteIcon from '@lucide/svelte/icons/quote';
   import { repostAnchor } from './repostAnchor.ts';
   import Tip from './Tip.svelte';
   import Spotlight from './Spotlight.svelte';
+  import SharePost from './SharePost.svelte';
   import { display } from '../../preferences.svelte.ts';
-  import { problem, shareText, type Post } from '../../services/community.ts';
+  import { problem, type Post } from '../../services/community.ts';
   import { feed, type Dialog } from './feed.svelte.ts';
   import MiniCard from './MiniCard.svelte';
-  import Quote from './Quote.svelte';
   import People from './People.svelte';
   import Rays from './Rays.svelte';
   import Emoji from './Emoji.svelte';
@@ -37,18 +35,16 @@
     list:dialog.kind === 'list' && dialog.which === 'following' ? t('Following') : t('Followers'),
   }[dialog.kind]);
   const subtitle = $derived<string | undefined>({
-    delete: 'This can’t be undone.', share: 'Send this post to someone.', join: undefined, moderate: undefined,
+    delete: 'This can’t be undone.', join: undefined, moderate: undefined,
     emoji: undefined,
   }[dialog.kind as string]);
   const pending = $derived(!!f.pending.dialog);
-  let box = $state<HTMLDivElement>();
   const popover = $derived(dialog.kind === 'repost');
   const rewards = $derived(dialog.kind === 'rays' && !!f.rays);
   const lightbox = $derived(dialog.kind === 'photo');
   const card = $derived(dialog.kind === 'card');
   let body = $state('');
-  let sharing = $state(false);
-  const footed = $derived(!!action || sharing || dialog.kind === 'delete' || dialog.kind === 'join');
+  const footed = $derived(!!action || dialog.kind === 'delete' || dialog.kind === 'join');
   function close() { if (!pending) f.dialog = undefined; }
   onMount(() => { f.issue = ''; });
 
@@ -74,16 +70,6 @@
     f.patch(p.id, { reposted:result.reposted, reposts:Math.max(0,(p.reposts || 0) + (result.reposted ? 1 : -1)) });
     if (!f.view.id) void f.load();
     void f.updateRays();
-  }
-  async function copy(p: Post) {
-    try { await navigator.clipboard.writeText(shareText(p)); f.toast(t('Copied')); }
-    catch { f.toast('Couldn’t copy this post.'); }
-    close();
-  }
-  async function share(p: Post) {
-    const sent = await f.call({kind:'share',id:p.id,body:body.trim()});
-    if (!sent.id) throw 'unconfirmed';
-    f.actions.message({room:sent.id});
   }
 
 </script>
@@ -115,10 +101,6 @@
       f.replies = {}; f.home(); void f.loadRail(true);
     })}>{t('Block')} {person.name}</button>
     <button class="action" disabled={pending} onclick={close}>{t('Cancel')}</button>
-  {:else if dialog.kind === 'share' && sharing}
-    {@const post = dialog.post}
-    <button class="action primary" disabled={pending} onclick={() => perform(() => share(post))}>{t('Share')} · {t('Orien Group Chat')}</button>
-    <button class="action" disabled={pending} onclick={close}>{t('Cancel')}</button>
   {/if}
 {/snippet}
 
@@ -128,10 +110,12 @@
   <MemeMaker from={dialog.from} troupe={() => f.call({ kind: 'troupe' })} post={meme => f.postMeme(meme)} {problem} close={() => f.dialog = undefined}/>
 {:else if dialog.kind === 'spotlight'}
   <Spotlight post={dialog.post}/>
+{:else if dialog.kind === 'share'}
+  <SharePost post={dialog.post} {close}/>
 {:else}
 <Modal z={6} {title} {subtitle} {close} busy={pending} {popover} anchor={repostAnchor.rect} bare={lightbox || rewards || card}
   size={lightbox ? 'fit' : card ? 'sm' : 'md'}
-  footer={footed ? foot : undefined} bind:frame={box}>
+  footer={footed ? foot : undefined}>
   {#if f.issue}<div class="notice" role="alert">{tr(f.issue)}</div>{/if}
   {#if dialog.kind === 'photo'}
     {#await f.picture(dialog.file)}
@@ -184,17 +168,6 @@
     <button class="choice" disabled={pending || f.memory.drafts.main?.sending} onclick={() => f.quote(post)}>
       <QuoteIcon size={18}/>{t('Quote')}
     </button>
-  {:else if dialog.kind === 'share'}
-    {@const post = dialog.post}
-    {#if sharing}
-      <textarea use:autoGrow={body} class="field" bind:value={body} rows="3" maxlength="500" placeholder="Add a message (optional)" aria-label="Message"></textarea>
-      <Quote {post} picture={f.picture}/>
-    {:else}
-      <div class="options">
-        <button class="option" onclick={() => copy(post)}><Copy size={17}/><span>{t('Copy')}<small>Text and link</small></span></button>
-        <button class="option" onclick={() => { if (f.verify()) { sharing = true; void tick().then(() => box?.querySelector('textarea')?.focus()); } }}><Chat size={17}/>{t('Orien Group Chat')}</button>
-      </div>
-    {/if}
   {/if}
   {#if pending}<p class="muted" role="status">{t('Loading…')}</p>{/if}
 </Modal>
@@ -207,8 +180,6 @@
   .option { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 52px; padding: 0 16px; border-radius: 14px; text-align: left;
     background: var(--surface); border: 1px solid var(--divider); font-size: 14px; font-weight: 540; transition: background .15s, border-color .15s; }
   .option:enabled:hover, .option:focus-visible { background: var(--selected); border-color: var(--stroke); }
-  .option span { display: grid; }
-  .option small { color: var(--dim); font-size: 12px; font-weight: 400; }
   .choice { display: flex; align-items: center; gap: 11px; width: 100%; padding: 10px 14px; border: 0; border-radius: 10px;
     background: transparent; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; white-space: nowrap; }
   .choice:hover:enabled, .choice:focus-visible { background: var(--selected); }

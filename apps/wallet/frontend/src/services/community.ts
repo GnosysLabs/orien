@@ -300,14 +300,6 @@ export function banner(image?: { width?: number; height?: number }) {
 export function video(body: string) {
   return body.match(/https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^\s]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/i)?.[1];
 }
-export function shareText(p: Post) {
-  const author = p.kind === 'post' && p.author?.name;
-  const url = author ? 'https://orien.network/u/' + encodeURIComponent(author) + '/' : 'https://orien.network/community/';
-  const words = (author ? p.body : headlines[p.kind] || 'Orien Network').replace(/\s+/g, ' ').trim();
-  const short = words.length > 240 ? words.slice(0, 239) + '…' : words;
-  return (short ? '“' + short + '”\n' : '') + (author || 'Orien Network') + ' on Orien\n' + url;
-}
-
 // Keep punctuation and non-mentions literal. Render as Svelte text, never HTML.
 export function linked(text: string, mentions: string[] = []) {
   const parts: { text: string; tag?: string; name?: string; url?: string }[] = [];

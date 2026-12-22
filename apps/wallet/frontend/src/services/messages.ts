@@ -1,6 +1,7 @@
 import { sharedVideo } from '../features/orientube/share.ts';
 import { sharedPiece } from '../features/collectables/share.ts';
 import { sharedOffer } from '../features/exchange/share.ts';
+import { linkedPost } from '../features/community/postLink.ts';
 import type { Meme } from '../features/memes/meme.ts';
 import { crewNotice, crewWin } from '../features/crew/notices.ts';
 import type { Look, Photo as PostPhoto, Post } from './community.ts';
@@ -53,6 +54,7 @@ export function wheelWin(message: Message): WheelWin | undefined {
 }
 export interface SharedPost {
   id: number; body?: string; author?: Person | null; gone?: boolean; kind?: string;
+  /** Shared by a link that hasn't been looked up yet. */ loading?: boolean;
   replies?: number; reposts?: number; pictures?: PostPhoto[]; gif?: Gif;
   /** A meme from the meme maker, drawn in place of `body`: its captions. */
   meme?: Meme | null;
@@ -388,6 +390,8 @@ export function messageText(message: Message, t: (key: Label) => string): string
   const piece = sharedPiece(message.body);
   const offer = sharedOffer(message.body);
   if (offer) return offer.caption || t('Shared an Exchange offer');
+  const post = linkedPost(message.body);
+  if (post) return post.caption || t('Shared a post');
   return tube ? tube.caption || t('OrienTube video') : piece ? piece.caption || t('Shared a collectable') : message.body;
 }
 

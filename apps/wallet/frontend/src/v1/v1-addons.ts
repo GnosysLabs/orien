@@ -32,8 +32,10 @@ import { sharedPiece as pieceIn, captionOf } from '../features/collectables/shar
 import { resume, sharedVideo } from '../features/orientube/share.ts';
 export { captionOf };
 import { sharedOffer } from '../features/exchange/share.ts';
-/** A collectable, an OrienTube video or an Exchange offer shared in a post or message. */
-export const sharedPiece = (body?: string | null) => pieceIn(body) ?? sharedVideo(body) ?? sharedOffer(body);
+import { linkedPost } from '../features/community/postLink.ts';
+/** A collectable, an OrienTube video, an Exchange offer or a Community post shared in a post or message. */
+export const sharedPiece = (body?: string | null) => pieceIn(body) ?? sharedVideo(body) ?? sharedOffer(body) ?? linkedPost(body);
+import V1SharePost from './V1SharePost.svelte';
 import V1SharedPiece from './V1SharedPiece.svelte';
 import V1PieceViewer from './V1PieceViewer.svelte';
 import type { Pay } from '../features/collectables/pay.ts';
@@ -260,6 +262,27 @@ function openPieceViewer(options: Omit<ComponentProps<typeof V1PieceViewer>, 'la
   pieceViewer = { host, app };
 }
 
+let sharePost: { host: HTMLElement; app: ReturnType<typeof mount> } | undefined;
+export function closeSharePost() {
+  if (!sharePost) return;
+  const { host, app } = sharePost;
+  sharePost = undefined;
+  void unmount(app);
+  host.remove();
+}
+/** The 2.0 share sheet for a Community post, to the group chat or in a direct message:
+ *  OrienV1.openSharePost({ post, viewer, invoke, current, sent }). `sent` gets the
+ *  Market's answer once it's in the group chat. */
+export function openSharePost(options: Omit<ComponentProps<typeof V1SharePost>, 'language' | 'close'>) {
+  closeSharePost();
+  const host = document.createElement('div');
+  host.className = 'orien v1-addon-host v1-share-post-host';
+  host.setAttribute('data-no-i18n', '');
+  document.body.appendChild(host);
+  const app = mount(V1SharePost, { target: host, props: { ...options, language: language(), close: () => queueMicrotask(closeSharePost) } });
+  sharePost = { host, app };
+}
+
 export type CrewLink = { slug?: string; code?: string };
 /** The first orien.network/c/<slug>[?i=<code>] link in a message, if any:
  *  its crew's slug and its 8-character invite code (upper case, as inviteCode gives). */
@@ -383,13 +406,19 @@ export function openWorld(options: Omit<ComponentProps<typeof V1World>, 'languag
 /** Whether Back would stay on the open page (a video to its list) rather than
  *  close it. The iPhone swipe asks, so Home never shows behind a step inside a page. */
 export function backInside() {
-  if (pieceViewer || stickers || portfolio || maker) return false;
+  if (sharePost || pieceViewer || stickers || portfolio || maker) return false;
   const page = village ?? crew ?? tube ?? collectables;
   if (page) return page.app.inside();
   return !nexus && !!shop?.host.querySelector('.pshop .sheet .done, .pet > .heading [aria-pressed=true]');
 }
 export function back() {
   if (wc?.back()) return true;
+  if (sharePost) {
+    // From picking a person to the sheet, then out of it. Not while something is being sent.
+    const veil = sharePost.host.querySelector<HTMLButtonElement>('.layer .veil');
+    if (veil) veil.click(); else closeSharePost();
+    return true;
+  }
   if (pieceViewer) {
     const veils = pieceViewer.host.querySelectorAll<HTMLButtonElement>('.layer .veil');
     if (veils.length) veils[veils.length - 1]?.click(); else pieceViewer.app.back();
@@ -603,6 +632,6 @@ export { byId, items, slots, tabs, wear, type Item, type Look, type Slot };
 export { envelopeLook, envelopeOf, miniWheel, slice, SPECKS, wheelOf, wheelSkin };
 
 if (typeof window !== 'undefined') {
-  (window as any).OrienV1 = { worldLabel, openWorld, closeWorld, openShop, closeShop, openOrienTube, closeOrienTube, watchVideo, openCollectables, closeCollectables, mountPieces, closePieceViewer, back, nameHtml, frameHtml, bubbleInfo, emblemHtml, effectHtml, rainHtml, hydrate, items, byId, slots, tabs, wear,
+  (window as any).OrienV1 = { worldLabel, openWorld, closeWorld, openShop, closeShop, openOrienTube, closeOrienTube, watchVideo, openCollectables, closeCollectables, mountPieces, closePieceViewer, openSharePost, closeSharePost, back, nameHtml, frameHtml, bubbleInfo, emblemHtml, effectHtml, rainHtml, hydrate, items, byId, slots, tabs, wear,
     playSendEffect, sendEffectOf, firstPlay, sendEffects };
 }
