@@ -1589,6 +1589,14 @@ export const labels = [
   'Type right on the picture. Tap an Orien to change its mood.', 'See it as others will',
   'Your own words are translated for each reader after you post.', 'Posted. Everyone reads it in their own language.',
   'Adopt an Orien to put your own in the picture.', 'Those captions have too many words.',
+  // The day's trades goal, in the Exchange's top bar. The last four are the Market's own reasons (services/goal.ts).
+  'Trades today', 'Trades today: {0} of {1}', 'Trade {0} of {1}', 'The next trade fills this one', '{0} ORN for {1} SOL, {2}', 'Claim',
+  'Claim {0}', '{0} claimed', 'When the last circle fills, everyone can claim {0}', 'We did it!', 'One more trade to go',
+  '{0} more trades to go', 'You have your {0}. See you tomorrow.', 'Everyone can claim {0} for the next {1}.',
+  'Reach {0} together and everyone can claim {1}.', '1 day in a row', '{0} days in a row', 'A new streak starts with today’s goal',
+  'No trades yet today. Yours could be the first.', 'Trades of {0} SOL or more count, once a day for the same two people.',
+  'New circles in {0}, at {1} your time.', '{0} min', '{0} h {1} min', 'Sign in to claim', 'Verify a wallet to claim',
+  'Someone on this connection has already claimed today', "This account can't claim right now",
   // Page names: written the way each language would say them.
   'Nexus', 'OrienTube', 'Orienverse', 'Nexus is hidden while privacy mode is on.',
 ] as const;

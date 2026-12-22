@@ -56,6 +56,19 @@ export function sampleExchange(open = true): OrienExchange {
     coin: 'sol', side: 'sell', seller_online: true,
   }));
   const history = trades();
+  // The day's trades goal, one trade short; finishing a sample sale reaches it.
+  const goal = { claimed: false, streak: 3, target: 3, reward: 10,
+    trades: history.slice(0, 2).reverse().map(({ orn, lamports, at }) => ({ orn, lamports, at: Math.floor(at) })) };
+  const goalPage = () => {
+    const met = goal.trades.length >= goal.target;
+    return { on: true, goal: goal.target, reward: goal.reward, min_lamports: 0.05 * UNIT, count: goal.trades.length, trades: [...goal.trades], met,
+      streak: goal.streak + (met ? 1 : 0), week: [false, false, false, true, true, true, met], ends: (Math.floor(now() / 86_400) + 1) * 86_400, now: now(),
+      signed_in: true, claimed: goal.claimed, can_claim: met && !goal.claimed, reason: null };
+  };
+  const finished = (order: Order) => {
+    order.stage = 'done'; order.finished = true; order.needsApproval = false;
+    goal.trades.push({ orn: units(order.orn), lamports: units(order.sol), at: now() });
+  };
   const standing: SellOffer[] = [
     [201, 'Halcyon', 300, 0.00396, false, false], [202, 'Mira Lin', 120, 0.00399, false, true], [203, 'Tern', 800, 0.00403, false, false],
     [204, 'You', 450, 0.00408, true, false], [205, 'Quill', 1_100, 0.00412, false, false], [206, 'Rook', 650, 0.00427, false, false],
@@ -139,7 +152,12 @@ export function sampleExchange(open = true): OrienExchange {
         const older = history.filter(x => x.at < before);
         return { last: history[0], swaps: older.slice(0, 30), more: older.length > 30 };
       }
+      if (page === 'swaps/goal') return goalPage();
       return { swaps: [] };
+    },
+    async claimGoal() {
+      if (goalPage().can_claim) goal.claimed = true;
+      return goalPage();
     },
     async offers() { return structuredClone(standing); },
     async postOffer(orn, sol) {
@@ -163,7 +181,7 @@ export function sampleExchange(open = true): OrienExchange {
     },
     async finishOffer(id) {
       const order = orders.find(o => o.id === id);
-      if (order) { order.stage = 'done'; order.finished = true; order.needsApproval = false; }
+      if (order) finished(order);
     },
     async update() {},
     async planBuy(by, amountText, limit, offer?: number) {
@@ -203,7 +221,7 @@ export function sampleExchange(open = true): OrienExchange {
     },
     async finish(id) {
       const order = orders.find(o => o.id === id)!;
-      order.stage = 'done'; order.finished = true; order.needsApproval = false;
+      finished(order);
       return structuredClone(order);
     },
   };

@@ -1280,15 +1280,20 @@ pub async fn exchange_cancel(app: AppHandle, generation: u64, owner: String, id:
     .await
 }
 
+/// The few Market pages `exchange_market` may read.
+fn market_page(path: &str) -> bool {
+    let (page, query) = path.split_once('?').unwrap_or((path, ""));
+    matches!(page, "swaps" | "swaps/history" | "swaps/mine" | "swaps/goal" | "books/mine")
+        && path.len() <= 300
+        && query.chars().all(|c| c.is_ascii_alphanumeric() || "=&,._-".contains(c))
+}
+
 /// A read-only look at the Market's exchange pages (the chart's history,
-/// the order book, this account's swaps), as the old Exchange drew them.
-/// Only these few pages can be asked for.
+/// the order book, this account's swaps, the day's trades goal), as the old
+/// Exchange drew them. Only these few pages can be asked for.
 #[tauri::command]
 pub async fn exchange_market(app: AppHandle, generation: u64, path: String) -> Result<Value> {
-    let page = path.split('?').next().unwrap_or_default();
-    let query = path.split_once('?').map_or("", |(_, q)| q);
-    let allowed = matches!(page, "swaps" | "swaps/history" | "swaps/mine" | "books/mine");
-    if !allowed || path.len() > 300 || !query.chars().all(|c| c.is_ascii_alphanumeric() || "=&,._-".contains(c)) {
+    if !market_page(&path) {
         return Err("That page isn't available here.".into());
     }
     run(app, generation, move |app| {
@@ -1298,6 +1303,19 @@ pub async fn exchange_market(app: AppHandle, generation: u64, path: String) -> R
     .await
 }
 
+/// Claims this account's Rays for today's trades goal. The Market decides
+/// whether it may, and answers with the goal as `swaps/goal` reads it.
+#[tauri::command]
+pub async fn exchange_claim_goal(app: AppHandle, generation: u64) -> Result<Value> {
+    run(app, generation, move |app| {
+        let session = Session(Network::new(app).map_err(str::to_string)?);
+        if !session.signed_in() {
+            return Err("signed-out".into());
+        }
+        session.board_post("swaps/goal", json!({}))
+    })
+    .await
+}
 
 // ---- Sell offers on the swap board ---------------------------------------------------------
 
@@ -1658,6 +1676,17 @@ mod unlock_tests {
         // Too late: asked again.
         *APPROVED.lock().unwrap() = Some(("w".into(), 1, "order-a".into(), std::time::Instant::now() - ONE_ORDER, None));
         assert!(approved_just_now("w", 1, Some("order-a")).is_none());
+    }
+
+    #[test]
+    fn only_the_exchange_pages_can_be_read() {
+        for path in ["swaps", "swaps?coins=sol&sides=sell,buy", "swaps/history?before=1797960000", "swaps/mine", "swaps/goal", "books/mine"] {
+            assert!(market_page(path), "{path}");
+        }
+        for path in ["", "me", "swaps/goal/", "swaps/goals", "swaps/../me", "/swaps/goal", "swaps/goal#x", "swaps/goal?a=../me", "admin/trades-goal"] {
+            assert!(!market_page(path), "{path}");
+        }
+        assert!(!market_page(&format!("swaps?coins={}", "a".repeat(300))));
     }
 
     #[test]

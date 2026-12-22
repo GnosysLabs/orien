@@ -165,6 +165,13 @@ pub trait Payments: Send + Sync {
     fn proven_lock_checked(&self, from: &AccountId, seq: u64) -> Result<Option<orien_net::client::ProvenLock>> {
         self.proven_lock(from, seq)
     }
+    /// The secret the locked payment `from` made as order number `seq` was
+    /// claimed with, as soon as validators holding a quorum of the stake
+    /// say so (`proven_lock` shows it only from the next checkpoint on).
+    /// Only one that opens `hash`. None while it isn't claimed.
+    fn lock_claimed(&self, _from: &AccountId, _seq: u64, _hash: &[u8; 32]) -> Result<Option<[u8; 32]>> {
+        Ok(None)
+    }
     /// How long an Orien epoch lasts, as genesis sets it. None when unknown.
     fn epoch_seconds(&self) -> Option<u64> {
         None
@@ -383,6 +390,10 @@ impl Payments for Network {
 
     fn proven_lock_checked(&self, from: &AccountId, seq: u64) -> Result<Option<orien_net::client::ProvenLock>> {
         Ok(self.client.proven_lock_checked(from, seq))
+    }
+
+    fn lock_claimed(&self, from: &AccountId, seq: u64, hash: &[u8; 32]) -> Result<Option<[u8; 32]>> {
+        Ok(self.client.locked(from, seq, hash).secret)
     }
 
     fn epoch_seconds(&self) -> Option<u64> {
@@ -814,6 +825,11 @@ impl Payments for Fake {
         }
         let checked = !*self.locks_unproven.lock().unwrap();
         Ok(Some(orien_net::client::ProvenLock { epoch, made, secret: claimed, checked }))
+    }
+
+    fn lock_claimed(&self, from: &AccountId, seq: u64, hash: &[u8; 32]) -> Result<Option<[u8; 32]>> {
+        let claimed = self.claimed_locks.lock().unwrap();
+        Ok(claimed.iter().find(|(f, s, ..)| f == from && *s == seq).map(|c| c.4).filter(|s| orien_ledger::types::lock_hash(s) == *hash))
     }
 
     fn claim_lock(&self, from: &AccountId, seq: u64, to: &AccountId, amount: u64, secret: [u8; 32]) -> Result<()> {

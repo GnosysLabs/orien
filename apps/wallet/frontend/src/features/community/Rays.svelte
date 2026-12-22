@@ -38,6 +38,7 @@
     post: t('{0} posted'), reply: t('{0} replied'), streak: t('7-day streak'),
     crew_goal: t('Crew goal met: {0}'), crew_invite: t('{0} qualified through your invite'),
     wheel: t('Lucky wheel'), battle: t('Adventure battles'), arena: t('Carnival Arena season reward'),
+    trades_goal: t('Trades today'),
   });
   type Row =
     | { type: 'event'; row: Rays['events'][number] }

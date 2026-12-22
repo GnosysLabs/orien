@@ -106,6 +106,9 @@ pub enum Kind {
     /// A Carnival Arena season reward (battle/arena.rs), paid once the
     /// season has ended, outside the daily caps. The target is the season.
     Arena,
+    /// The day's trades goal was met and its reward claimed
+    /// (trades_goal.rs), outside the daily caps. The target is the UTC day.
+    TradesGoal,
 }
 
 impl Kind {
@@ -125,6 +128,7 @@ impl Kind {
             Kind::Wheel => "wheel",
             Kind::Battle => "battle",
             Kind::Arena => "arena",
+            Kind::TradesGoal => "trades_goal",
         }
     }
 
@@ -144,6 +148,7 @@ impl Kind {
             "wheel" => Kind::Wheel,
             "battle" => Kind::Battle,
             "arena" => Kind::Arena,
+            "trades_goal" => Kind::TradesGoal,
             _ => return None,
         })
     }
@@ -161,7 +166,7 @@ impl Kind {
             Kind::ChatReaction => 25,
             Kind::Streak => 500,
             // Set by crews.rs, wheel.rs and battles, which give them with `rays_grant`.
-            Kind::CrewGoal | Kind::CrewInvite | Kind::Wheel | Kind::Battle | Kind::Arena => 0,
+            Kind::CrewGoal | Kind::CrewInvite | Kind::Wheel | Kind::Battle | Kind::Arena | Kind::TradesGoal => 0,
         }
     }
 
@@ -171,7 +176,7 @@ impl Kind {
 
     /// Earned from your own doing, not given by someone else.
     fn own(self) -> bool {
-        matches!(self, Kind::Post | Kind::Reply | Kind::Streak | Kind::CrewGoal | Kind::Wheel | Kind::Battle | Kind::Arena)
+        matches!(self, Kind::Post | Kind::Reply | Kind::Streak | Kind::CrewGoal | Kind::Wheel | Kind::Battle | Kind::Arena | Kind::TradesGoal)
     }
 }
 
@@ -279,12 +284,12 @@ impl Store {
 
     /// What `account` earned on UTC day `day`, not counting the streak,
     /// crew Rays (which have their own weekly cap), lucky wheel prizes,
-    /// battle Rays (which have their own daily cap) or Carnival Arena
-    /// season rewards.
+    /// battle Rays (which have their own daily cap), Carnival Arena
+    /// season rewards or the trades goal.
     fn rays_day(&self, account: i64, day: u64) -> Result<i64> {
         self.rays_sum(
             "SELECT SUM(amount) FROM rays_events WHERE account = ?1 AND day = ?2
-               AND kind NOT IN ('streak', 'crew_goal', 'crew_invite', 'wheel', 'battle', 'arena') AND status != 'dropped'",
+               AND kind NOT IN ('streak', 'crew_goal', 'crew_invite', 'wheel', 'battle', 'arena', 'trades_goal') AND status != 'dropped'",
             params![account, day],
         )
     }
@@ -571,7 +576,7 @@ impl Store {
             .collect::<rusqlite::Result<_>>()?;
         for week in &weeks {
             let (total, people): (i64, i64) = tx.query_row(
-                "SELECT COALESCE(SUM(amount), 0), COUNT(DISTINCT account) FROM rays_events WHERE week = ?1 AND status != 'dropped' AND kind NOT IN ('wheel', 'battle', 'arena')",
+                "SELECT COALESCE(SUM(amount), 0), COUNT(DISTINCT account) FROM rays_events WHERE week = ?1 AND status != 'dropped' AND kind NOT IN ('wheel', 'battle', 'arena', 'trades_goal')",
                 [week],
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )?;
@@ -614,7 +619,7 @@ impl Store {
     fn rays_top(&self, week: i64, limit: i64) -> Result<Vec<Value>> {
         let mut query = self.db.prepare(
             "SELECT a.name, a.picture, SUM(e.amount) AS got FROM rays_events e JOIN accounts a ON a.id = e.account
-             WHERE e.week = ?1 AND e.status != 'dropped' AND e.kind NOT IN ('wheel', 'battle', 'arena') GROUP BY e.account ORDER BY got DESC, a.name LIMIT ?2",
+             WHERE e.week = ?1 AND e.status != 'dropped' AND e.kind NOT IN ('wheel', 'battle', 'arena', 'trades_goal') GROUP BY e.account ORDER BY got DESC, a.name LIMIT ?2",
         )?;
         let rows = query.query_map(params![week, limit], |r| {
             Ok(json!({ "name": r.get::<_, String>(0)?, "picture": r.get::<_, Option<String>>(1)?, "rays": rays(r.get(2)?) }))

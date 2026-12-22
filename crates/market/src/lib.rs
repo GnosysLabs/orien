@@ -72,6 +72,7 @@ pub mod swaps;
 pub mod themes;
 pub mod tokenomics;
 mod trade_notices;
+pub mod trades_goal;
 pub mod traffic;
 pub mod validator_pages;
 mod validator_health;
