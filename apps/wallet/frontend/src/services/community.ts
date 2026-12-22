@@ -63,6 +63,8 @@ export type Post = {
   mentions?: string[]; pictures?: Photo[]; gif?: Gif; poll?: Poll;
   link?: { url: string; image?: Photo; title?: string; description?: string; site?: string };
   quote?: Quote; reposted?: boolean; reposts?: number; reposted_by?: Person; reposted_mine?: boolean;
+  /** Made in the meme maker (features/memes). */
+  meme?: import('../features/memes/meme.ts').Meme;
   reposters?: { count: number; people: Person[] }; reactions?: Reaction[]; tips?: Tips; rays?: number;
   /** On a post in a People page's `spotlight` list: when its time on top began and ends. */
   spotlight?: { starts: number; ends: number };
@@ -71,6 +73,7 @@ export type Quote = (Post & { gone?: false }) | { gone: true };
 export type NewPost = {
   body: string; parent?: number; reply_to?: number; quote?: number; pictures?: string[]; gif?: Gif;
   poll?: { hours: number; options: string[] };
+  meme?: import('../features/memes/meme.ts').NewMeme;
 };
 export type Draft = {
   body: string; photos: { data: string; name?: string; ratio?: number }[]; gif?: Gif;
@@ -195,7 +198,7 @@ export type CommunityRequest =
   | { kind: 'nexus_board' | 'nexus_articles' }
   | { kind: 'nexus_save'; revision: number; board: NexusBoard }
   | { kind: 'nexus_alert'; symbol: string; above: boolean; usd: number }
-  | { kind: 'board' | 'tags' | 'suggested' | 'blocked' | 'notices' | 'seen' | 'rays' | 'shop' | 'preference' | 'validators' | 'spotlight' }
+  | { kind: 'board' | 'tags' | 'suggested' | 'blocked' | 'notices' | 'seen' | 'rays' | 'shop' | 'preference' | 'validators' | 'spotlight' | 'troupe' }
   | { kind: 'spotlight_buy'; post: number; hours: number }
   | { kind: 'buy'; item: string; to?: number }
   | { kind: 'gift_for'; id: number }
@@ -248,6 +251,7 @@ export type Results = {
   social: Social; list: { people: Person[] }; blocked: { blocked: Person[] };
   notices: { notices: Notice[] }; seen: unknown; rays: Rays; preference: { on: boolean };
   shop: Shop; buy: Shop; gift_for: { owned: string[] }; wear: Shop;
+  troupe: import('../features/memes/meme.ts').Troupe;
   spotlight: SpotlightStatus; spotlight_buy: SpotlightStatus;
   translate: { translations: Record<number, string | null> }; set_translation: unknown;
   gifs: { gifs: Gif[]; next: number | null }; upload: Photo; publish: { id: number; consolidate?: boolean };

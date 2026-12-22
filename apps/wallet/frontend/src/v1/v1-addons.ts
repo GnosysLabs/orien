@@ -44,6 +44,11 @@ import { crewNotice, crewWin } from '../features/crew/notices.ts';
 import { grantNames, inviteCode } from '../features/crew/crew.ts';
 import V1World from './V1World.svelte';
 import V1Shop from './V1Shop.svelte';
+import V1Meme, { type V1MemeView } from './V1Meme.svelte';
+import V1MemeMaker from './V1MemeMaker.svelte';
+import { drawable } from '../features/memes/templates.ts';
+import { typed } from '../features/memes/reader.ts';
+import type { Meme } from '../features/memes/meme.ts';
 import V1Stickers from './V1Stickers.svelte';
 import Sticker from '../features/pets/Sticker.svelte';
 import { MOOD_NAME, type StickerMood } from '../features/pets/stickers';
@@ -297,6 +302,45 @@ export function mountEnvelope(host: HTMLElement, view: V1EnvelopeView, picture?:
   };
 }
 
+/** Whether this app can draw a post's meme. Its captions show as words otherwise. */
+export const drawableMeme = (meme?: Meme | null) => drawable(meme);
+/** A meme of ready captions only: this app has those in every language, so the
+ *  Market has nothing to translate. */
+export const memeSpoken = (meme: Meme | null | undefined, lang: string) => drawable(meme) && !typed(meme, lang);
+/** A meme on a 1.x post: OrienV1.mountMeme(element, { meme, translation, translating,
+ *  plain, remix, profile }). Returns the function that takes it away; its `set`
+ *  tells the same picture what changed (a translation that arrived), so it isn't
+ *  drawn again. */
+export function mountMeme(target: HTMLElement, options: Omit<V1MemeView, 'language'> & Omit<ComponentProps<typeof V1Meme>, 'view'>) {
+  const { plain, remix, profile, ...view } = options;
+  const app = mount(V1Meme, { target, props: { view: { ...view, language: language() }, plain, remix, profile } }) as ReturnType<typeof mount> & { set(view: V1MemeView): void };
+  return Object.assign(() => { void unmount(app); }, {
+    set: (next: Omit<V1MemeView, 'language'>) => app.set({ ...next, language: language() }),
+  });
+}
+
+let maker: { host: HTMLElement; app: ReturnType<typeof mount> & { back(): void } } | undefined;
+export function closeMemeMaker() {
+  if (!maker) return;
+  const { host, app } = maker;
+  maker = undefined;
+  void unmount(app);
+  host.remove();
+}
+/** The 2.0 meme maker: OrienV1.openMemeMaker({ from, troupe, post, problem, current }).
+ *  `from` ({ id, name, meme }) starts a remix. `post` sends the meme, then the
+ *  page closes the maker; what it throws is shown in it, in `problem`'s words. */
+export function openMemeMaker(options: Omit<ComponentProps<typeof V1MemeMaker>, 'language' | 'close'>) {
+  if (maker || shop || nexus || village || crew || portfolio || tube || collectables) return;
+  closeStickers();
+  const host = document.createElement('div');
+  host.className = 'orien v1-addon-host v1-meme-host';
+  host.setAttribute('data-no-i18n', '');
+  document.body.appendChild(host);
+  const app = mount(V1MemeMaker, { target: host, props: { ...options, language: language(), close: closeMemeMaker } }) as NonNullable<typeof maker>['app'];
+  maker = { host, app };
+}
+
 let village: { host: HTMLElement; app: ReturnType<typeof mount> & { inside(): boolean; back(): void } } | undefined;
 export function closeWorld() {
   if (!village) return;
@@ -339,7 +383,7 @@ export function openWorld(options: Omit<ComponentProps<typeof V1World>, 'languag
 /** Whether Back would stay on the open page (a video to its list) rather than
  *  close it. The iPhone swipe asks, so Home never shows behind a step inside a page. */
 export function backInside() {
-  if (pieceViewer || stickers || portfolio) return false;
+  if (pieceViewer || stickers || portfolio || maker) return false;
   const page = village ?? crew ?? tube ?? collectables;
   if (page) return page.app.inside();
   return !nexus && !!shop?.host.querySelector('.pshop .sheet .done, .pet > .heading [aria-pressed=true]');
@@ -352,6 +396,7 @@ export function back() {
     return true;
   }
   if (stickers) { closeStickers(); return true; }
+  if (maker) { maker.app.back(); return true; }
   if (village) {
     const veil = village.host.querySelector<HTMLButtonElement>('.layer .veil');
     if (veil) veil.click(); else village.app.back();

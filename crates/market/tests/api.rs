@@ -2968,3 +2968,74 @@ async fn simultaneous_community_and_room_posts_are_allowed_but_room_repeats_are_
     let (status, _) = market.ask("POST", room, Some(&ana), Some(json!({"body":"What about fixing the lag while typing?"}))).await;
     assert_eq!(status, StatusCode::OK);
 }
+
+#[tokio::test]
+async fn memes_are_posted_remixed_and_read_with_their_parts() {
+    let market = Market::screened("stolen");
+    let cypher = sticker_sender(&market).await;
+    let sam = sign_in_for_tests(&market.app, "Sam");
+    let posts = "/api/market/community/posts";
+    let refusal = |body: &Value| body["error"].as_str().unwrap_or_default().to_string();
+    let meme = |more: Value| {
+        let mut meme = json!({ "template": "the-talk", "lang": "de", "words": ["  The fans\nare loud ", ""], "moods": [null, "sad"] });
+        meme.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        json!({ "body": "", "meme": meme })
+    };
+
+    // Refused: an unknown scene, words that don't fit it, none at all, too many, another mood or language, stolen words.
+    for (bad, why) in [
+        (json!({ "template": "nope" }), "that scene isn't in the meme maker"),
+        (json!({ "words": ["one"] }), "that meme doesn't fit its scene"),
+        (json!({ "words": [" ", ""] }), "write something on it first"),
+        (json!({ "words": ["a".repeat(121), ""] }), "those captions have too many words"),
+        (json!({ "moods": ["dance"] }), "an Orien can't make that face"),
+        (json!({ "lang": "xx" }), "no such language"),
+        (json!({ "friend": 99_999 }), "that Orien can't be in your meme"),
+        (json!({ "from": 99_999 }), "the meme you're remixing is gone"),
+    ] {
+        let (status, body) = market.ask("POST", posts, Some(&sam), Some(meme(bad))).await;
+        assert_eq!((status, refusal(&body).to_lowercase()), (StatusCode::BAD_REQUEST, why.to_lowercase()));
+    }
+    let (status, body) = market.ask("POST", posts, Some(&sam), Some(meme(json!({ "words": ["stolen", ""] })))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "screened: {body}");
+    let mut both = meme(json!({}));
+    both["body"] = json!("hello");
+    assert_eq!(market.ask("POST", posts, Some(&sam), Some(both)).await.0, StatusCode::BAD_REQUEST, "a meme goes alone");
+
+    // cyph3r's meme, starring their own Orien.
+    let (status, body) = market.ask("POST", posts, Some(&cypher), Some(meme(json!({})))).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let first = body["id"].as_i64().unwrap();
+
+    // Who can be in Sam's memes: a stand-in for Sam, and cyph3r's Orien.
+    let troupe = "/api/market/community/memes/troupe";
+    assert_eq!(market.ask("GET", troupe, None, None).await.0, StatusCode::UNAUTHORIZED);
+    let (_, cast) = market.ask("GET", troupe, Some(&sam), None).await;
+    assert_eq!(cast["you"]["adopted"], false);
+    assert_eq!(cast["friends"][0]["name"], "cyph3r");
+    let friend = cast["friends"][0]["id"].clone();
+    let (status, body) = market.ask("POST", posts, Some(&sam), Some(meme(json!({ "friend": friend, "from": first, "words": ["Same here", "Louder"] })))).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let second = body["id"].as_i64().unwrap();
+    // A remix keeps its scene.
+    let other = meme(json!({ "template": "moon-launch", "from": first }));
+    assert_eq!(market.ask("POST", posts, Some(&sam), Some(other)).await.0, StatusCode::BAD_REQUEST);
+
+    let (_, feed) = market.ask("GET", "/api/market/community/feed", Some(&sam), None).await;
+    let find = |feed: &Value, id: i64| feed["posts"].as_array().unwrap().iter().find(|p| p["id"] == id).unwrap().clone();
+    let made = find(&feed, first);
+    assert_eq!(made["body"], "The fans are loud");
+    assert_eq!((made["meme"]["words"].clone(), made["meme"]["moods"].clone()), (json!(["The fans are loud", ""]), json!([null, "sad"])));
+    assert_eq!((made["meme"]["remixes"].as_i64(), made["meme"]["from"].clone(), made["meme"]["lang"].as_str()), (Some(1), Value::Null, Some("de")));
+    let remix = find(&feed, second);
+    assert_eq!(remix["body"], "Same here\nLouder");
+    assert_eq!(remix["meme"]["from"], json!({ "id": first, "name": "cyph3r" }));
+    let actors = remix["meme"]["actors"].as_array().unwrap();
+    assert_eq!((actors.len(), actors[0]["seed"].clone()), (2, cast["you"]["seed"].clone()));
+    assert_eq!(actors[1]["seed"], made["meme"]["actors"][0]["seed"]);
+
+    // The credit goes with the post it remixed, and a deleted remix no longer counts.
+    market.ask("DELETE", &format!("{posts}/{first}"), Some(&cypher), None).await;
+    let (_, feed) = market.ask("GET", "/api/market/community/feed", Some(&sam), None).await;
+    assert_eq!(find(&feed, second)["meme"]["from"], Value::Null);
+}

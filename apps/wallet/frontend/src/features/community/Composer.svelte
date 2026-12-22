@@ -158,6 +158,10 @@
       <button class="icon" aria-label={t('Add a GIF')} title={t('Add a GIF')} disabled={!available}
         onclick={() => f.dialog = { kind: 'gif', draft }}><strong>GIF</strong></button>
       {#if !parent}
+        <button class="icon" aria-label={t('Make a meme')} title={t('Make a meme')} disabled={!available}
+          onclick={() => { if (f.verify()) f.dialog = { kind: 'meme' }; }}><strong>Meme</strong></button>
+      {/if}
+      {#if !parent}
         <button class="icon" aria-label={t('Poll')} title={t('Poll')} disabled={!available}
           onclick={() => { draft.poll = { hours: 24, options: ['',''] }; text.focus(); }}><Chart size={17}/></button>
       {/if}

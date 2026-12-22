@@ -1582,6 +1582,11 @@ export const labels = [
   "Could not read the selected wallet.",
   "The payment or balance changed. Check Activity and review again.",
   "The selected wallet is no longer available.",
+  // The meme maker. Its captions, scene names and hints are in features/memes/words.
+  'Make a meme', 'Remix', 'Remix {0}’s meme', 'Remix of {0}', 'Another caption', 'Starring',
+  'Type right on the picture. Tap an Orien to change its mood.', 'See it as others will',
+  'Your own words are translated for each reader after you post.', 'Posted. Everyone reads it in their own language.',
+  'Adopt an Orien to put your own in the picture.', 'Those captions have too many words.',
   // Page names: written the way each language would say them.
   'Nexus', 'OrienTube', 'Orienverse', 'Nexus is hidden while privacy mode is on.',
 ] as const;

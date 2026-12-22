@@ -9,6 +9,9 @@ import {
 } from '../../services/community.ts';
 import { postingTip } from '../../services/posting.ts';
 import type { Tip } from './tips.ts';
+import type { NewMeme, Remix } from '../memes/meme.ts';
+import { typed } from '../memes/reader.ts';
+import { drawable } from '../memes/templates.ts';
 import type { Display } from '../../preferences.svelte.ts';
 import { remember } from '../looks/known.svelte.ts';
 import { superBurst } from '../../components/superBurst.ts';
@@ -19,6 +22,7 @@ export type Dialog =
   | { kind: 'emoji' | 'share' | 'repost' | 'delete' | 'spotlight'; post: Post }
   | { kind: 'tip'; name: string; picture?: string | null; to: string; post?: Post }
   | { kind: 'gif'; draft: Draft }
+  | { kind: 'meme'; from?: Remix }
   | { kind: 'moderate'; person: Person; post?: Post; action?: 'report' | 'block' }
   | { kind: 'list'; person: Person; which: List }
   | { kind: 'card'; name: string; person?: Partial<Person> }
@@ -433,8 +437,8 @@ export class FeedState {
     for (const p of [...this.spotlit, ...this.posts]) {
       const thread = this.replies[p.id];
       for (const row of [p, thread?.open ? thread.items : []].flat()) {
-        if (row.kind === 'post' && row.body) ids.add(row.id);
-        if (row.quote && !row.quote.gone && row.quote.body) ids.add(row.quote.id);
+        if (row.kind === 'post' && row.body && !this.spoken(row)) ids.add(row.id);
+        if (row.quote && !row.quote.gone && row.quote.body && !this.spoken(row.quote)) ids.add(row.quote.id);
       }
     }
     const batch = [...ids].filter(id => !(id in this.translations) && Date.now() - (this.attempted.get(id) ?? 0) >= 60000).slice(0, 40);
@@ -448,6 +452,9 @@ export class FeedState {
     finally { this.translatingNow = false; }
     void this.translate();
   }
+
+  /** A meme of ready captions only: this app has them in every language itself. */
+  private spoken = (p: Post) => drawable(p.meme) && !typed(p.meme, this.lang);
 
   text(p: Post) {
     return (this.translating && !this.originals[p.id] && this.translations[p.id]) || p.body;
@@ -738,6 +745,18 @@ export class FeedState {
     this.memory.filter = 'people';
     this.home();
     void tick().then(() => this.scroller?.querySelector<HTMLTextAreaElement>('textarea')?.focus());
+  }
+
+  /** Posts a meme. Its words go as words, so everyone reads them in their own language. */
+  async postMeme(meme: NewMeme) {
+    if (!this.verify()) return;
+    const receipt = await this.call({ kind: 'publish', post: { body: '', meme } });
+    if (!receipt.id) throw 'unconfirmed';
+    this.dialog = undefined;
+    this.memory.filter = 'people';
+    this.home();
+    this.toast(receipt.consolidate ? postingTip : 'Posted. Everyone reads it in their own language.');
+    void this.loadRail(true);
   }
 
   async submit(key: string, parent?: number, reply_to?: number) {

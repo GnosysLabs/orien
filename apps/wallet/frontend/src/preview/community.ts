@@ -8,6 +8,7 @@ import { squareGif, tallGif, wideGif } from './gif.ts';
 import { offerLine, offerLink } from '../features/exchange/share.ts';
 import { sampleCrews } from './crew.ts';
 import { sampleShouts } from './messages.ts';
+import { made, sampleMemes, troupe } from './memes.ts';
 
 // Synthetic accounts, photos and receipts. This module never imports the
 // desktop entry and the standalone page still works under default-src 'none'.
@@ -120,6 +121,7 @@ export function sampleCommunity(
     make(93,8,'What’s everyone working on this weekend?'),
     make(92,4,'Me waiting for the next checkpoint', {gif:tallGif}),
     make(91,6,'Mining rig at full speed', {gif:wideGif}),
+    ...sampleMemes(make, now),
   ];
   const replies: Post[] = [
     make(101,3,'Glad it worked! What was your longest streak before that?',{parent:100}),
@@ -288,10 +290,14 @@ export function sampleCommunity(
         pictures.set(name,r.data);
         return {name};
       }
+      case 'troupe': return troupe();
       case 'gifs': return {gifs:[squareGif, tallGif, wideGif],next:null};
       case 'publish': {
-        const {body, parent, reply_to, quote, pictures, poll, gif} = r.post;
-        const post = make(++next,1,body,{created:Math.floor(Date.now()/1000),parent,reply_to,
+        const {body, parent, reply_to, quote, pictures, poll, gif, meme} = r.post;
+        const from = meme?.from ? find(meme.from) : undefined;
+        if (from?.meme) from.meme.remixes = (from.meme.remixes ?? 0) + 1;
+        const post = make(++next,1,meme ? meme.words.filter(Boolean).join('\n') : body,{
+          ...(meme && { meme: made(meme, from) }),created:Math.floor(Date.now()/1000),parent,reply_to,
           quote:quote ? find(quote) : undefined, gif, pictures:pictures?.map(name => ({name})),
           mentions:all.filter(p => body.includes('@'+p.name)).map(p => p.name),
           poll:poll && {voted:null,closed:false,ends:now+poll.hours*3600,total:0,options:poll.options.map(text => ({text,votes:0}))},

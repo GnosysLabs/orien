@@ -11,6 +11,8 @@
   import Picture from '../messages/Picture.svelte';
   import Quote from './Quote.svelte';
   import { feed } from './feed.svelte.ts';
+  import PostMeme from '../memes/PostMeme.svelte';
+  import { drawable } from '../memes/templates.ts';
 
   let { post }: { post: Post } = $props();
   const f = feed();
@@ -22,7 +24,9 @@
   const piece = $derived(plain ? sharedPiece(post.body) : undefined);
   const tube = $derived(plain ? sharedVideo(post.body) : undefined);
   const offer = $derived(plain ? sharedOffer(post.body) : undefined);
-  const text = $derived(captionOf(piece ?? tube ?? offer, f.text(post)));
+  // A meme's words are on its picture. The body holds them for apps that can't draw it.
+  const meme = $derived(drawable(post.meme) ? post.meme : undefined);
+  const text = $derived(meme ? '' : captionOf(piece ?? tube ?? offer, f.text(post)));
   const link = $derived(post.link);
   function open(url: string) {
     if (f.client.offline) { f.toast('Links stay offline in the preview.'); return; }
@@ -59,6 +63,10 @@
 {#if id && !f.client.offline}
   <iframe src={'https://orien.network/embed/youtube/?v=' + id} title="YouTube video" loading="lazy"
     sandbox="allow-scripts allow-same-origin allow-presentation" allow="encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+{/if}
+{#if meme}
+  <PostMeme {meme} translation={f.translations[post.id]} translating={f.translating} profile={name => f.profile(name)}
+    remix={() => { if (f.verify()) f.dialog = { kind: 'meme', from: { id: post.id, name: post.author?.name ?? '', meme } }; }}/>
 {/if}
 {#if piece}
   <SharedCard {piece}/>
