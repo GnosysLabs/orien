@@ -20857,6 +20857,12 @@
       message: (person) => { OrienV1.closeOrienTube(); messagePerson(person, "inbox"); },
       profile: (name) => { OrienV1.closeOrienTube(); openPerson(name, "home"); } });
   }
+  // The return button on an iPhone's picture in picture: the video's page again.
+  window.addEventListener("orien-video", (event) => {
+    if (!$("lock-veil").hidden || !board.me || window.OrienV1?.watchVideo?.(event.detail)) return;
+    for (const close of ["closeNexus", "closeCrew", "closeCollectables", "closePieceViewer", "closeWorld", "closePortfolio", "closeShop"]) window.OrienV1?.[close]?.();
+    openOrienTube(event.detail);
+  });
   function openCollectables() {
     if (!handset || !window.OrienV1?.openCollectables || !$("lock-veil").hidden) return;
     const signIn = () => { signinReturn = "collectables"; resetSignin(); show("board-signin"); };

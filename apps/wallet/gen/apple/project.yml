@@ -52,6 +52,7 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+        UIBackgroundModes: [audio]
         CFBundleShortVersionString: 1.12.11
         CFBundleVersion: "1.12.11"
     entitlements:

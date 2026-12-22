@@ -314,6 +314,7 @@
     const visible = () => { if (!document.hidden && !away && !loading && !editing) void refresh(); };
     document.addEventListener('visibilitychange', visible);
     return () => {
+      pop();
       live = false;
       clearInterval(timer);
       document.removeEventListener('visibilitychange', visible);
@@ -381,10 +382,17 @@
     finally { pending = ''; }
   }
 
-  /** Leaves the video's page. It plays on in the corner, unless it's paused or over. */
+  /** Leaves the video's page. It plays on in the corner, unless it's paused or over.
+      Phones have no corner: an iPhone's own picture in picture takes over instead. */
   function dock() {
-    if (stopped) active = undefined;
+    pop();
+    if (stopped || phone) active = undefined;
     else docked = true;
+  }
+
+  /** Tells the iPhone the playing video's page is closing, before its frame goes (Pip.m). */
+  function pop() {
+    if (phone && shown && !stopped && playerState === 'ready') document.dispatchEvent(new CustomEvent('orien-video-leave'));
   }
 
   /** From the corner back to the video's own page. */
@@ -397,6 +405,23 @@
     if (away) reopen?.();
     void tick().then(() => { if (live && shown) backButton?.focus({ preventScroll: true }); });
   }
+
+  // Android shrinks the whole app into its picture in picture: the page shows
+  // nothing but the video then. iPhones do without the page (Pip.m).
+  let pip = $state(false);
+  $effect(() => {
+    const android = phone ? (globalThis as { OrienAndroid?: { video?: (playing: boolean) => void } }).OrienAndroid : undefined;
+    if (!android?.video) return;
+    const small = (event: Event) => { pip = (event as CustomEvent<boolean>).detail; };
+    window.addEventListener('orien-pip', small);
+    return () => window.removeEventListener('orien-pip', small);
+  });
+  $effect(() => {
+    const android = phone ? (globalThis as { OrienAndroid?: { video?: (playing: boolean) => void } }).OrienAndroid : undefined;
+    if (!android?.video) return;
+    android.video(!!shown && playerState === 'ready' && !stopped);
+    return () => android.video?.(false);
+  });
 
   let player = $state<HTMLDivElement>();
   let drag = $state.raw<{ id: number; x: number; y: number; dx: number; dy: number; moving: boolean }>();
@@ -723,9 +748,9 @@
   <div class="stream" bind:this={scroll}>
     <div class="inside">
       {#if active}
-        <div class="player" class:mini class:left={!place.right} class:top={!place.bottom} class:moving={!!drag} bind:this={player}
+        <div class="player" class:mini class:pip class:left={!place.right} class:top={!place.bottom} class:moving={!!drag} bind:this={player}
           style:transform={drag?.moving ? `translate(${drag.dx}px, ${drag.dy}px)` : undefined}>
-          <div class="screen">
+          <div class="cinema">
             {#key active}
               <iframe use:monitorPlayer title={titled(active.video)} src={active.src} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>
             {/key}
@@ -1012,13 +1037,15 @@
   .details strong { font-size:clamp(24px,4.6cqi,48px); font-weight:620; line-height:1.1; letter-spacing:-.036em; }
   .watch-btn { margin-top:12px; padding:0 18px; background:white; color:#13141f; }
   .watch { margin-bottom:26px; }
-  .screen { position:relative; }
+  .cinema { position:relative; }
   .tube { position:relative; }
   .tube.away { visibility:hidden; }
   .player.mini { visibility:visible; position:absolute; z-index:3; right:16px; bottom:16px; width:min(320px,calc(100% - 32px)); overflow:hidden;
     border:1px solid var(--stroke); border-radius:14px; background:var(--rail); box-shadow:0 12px 40px #0007; }
   .player.mini.left { right:auto; left:calc(16px + var(--inset,0px)); }
   .player.mini.top { bottom:auto; top:66px; }
+  .player.pip { position:fixed; inset:0; z-index:99; background:#000; }
+  .player.pip .cinema, .player.pip iframe { width:100%; height:100%; aspect-ratio:auto; border-radius:0; }
   .player.mini iframe { border-radius:0; }
   .player.moving iframe { pointer-events:none; }
   .bar { display:flex; align-items:center; gap:2px; padding:6px 6px 6px 12px; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }

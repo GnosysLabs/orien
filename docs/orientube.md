@@ -40,6 +40,15 @@ bar opens the video's page again or closes it. A paused or finished video
 just closes. The frame never moves in the document, since that would restart
 it; `OrienTube.svelte` stays mounted, hidden, for as long as it plays.
 
+Phones have no corner player; the system's picture in picture does that job.
+On iPhone (`gen/apple/Sources/orien-wallet/Pip.m`) a silent, lowest-quality copy of
+the stream runs behind the page while a video plays, because iOS won't start picture
+in picture for a video inside a web page. It takes over when the app is left or the
+video's page is closed (`orien-video-leave`), and its return button opens the page
+again (`orien-video`). Its audio session must stay mixed: otherwise starting the copy
+pauses the page's video. On Android (`MainActivity.kt`) the whole app shrinks, so it
+starts only when the app is left, and the page shows just the video (`orien-pip`).
+
 Market stores comments and likes separately from Community posts. Members
 who can watch a video can comment and reply. Top comments sorts by likes,
 then reply count, then recency. Newest first sorts by recency alone.

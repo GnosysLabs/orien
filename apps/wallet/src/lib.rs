@@ -279,6 +279,10 @@ mod keyboard {
             SCROLL.store(scroll as usize, std::sync::atomic::Ordering::Relaxed);
             pin_page();
             WEB.store(web as usize, std::sync::atomic::Ordering::Relaxed);
+            // OrienTube's picture in picture (gen/apple/Sources/orien-wallet/Pip.m).
+            if let Some(pip) = AnyClass::get(c"OrienPip") {
+                let _: () = msg_send![pip, attach: web];
+            }
         });
     }
 

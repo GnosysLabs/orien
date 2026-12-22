@@ -9,6 +9,8 @@
   --selected: var(--surface-hover); --danger: var(--bad); --accent: var(--ink);
   --pad: 16px; --traffic: 6px;
 }
+/* Android's picture in picture shows this whole page: only the video, edge to edge. */
+.v1-addon-host .v1-shop.phone-collectables:has(.player.pip) { inset: 0; padding: 0; z-index: 99; background: #000; }
 /* The title row as on every phone screen: Back 10px in, then the title in Jost. 1.x's
    own `body.phone header` rule (a -16px margin) must not reach it. */
 .phone-collectables .cbx-scroll { padding-block: 14px var(--safe-bottom, 0px); }

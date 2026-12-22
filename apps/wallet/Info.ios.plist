@@ -11,6 +11,11 @@
 	<string>Scan a WalletConnect QR code, payment address or device transfer code.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Save pictures you choose in Orien Wallet to your Photos library.</string>
+	<!-- An OrienTube video goes on in picture in picture outside the app. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<!-- Only standard encryption, to protect wallets and sign payments (exempt
 	     from export rules): App Store Connect stops asking on every upload. -->
 	<key>ITSAppUsesNonExemptEncryption</key>

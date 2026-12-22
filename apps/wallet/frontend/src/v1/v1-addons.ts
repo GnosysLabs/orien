@@ -171,13 +171,19 @@ export function prepareCollectables(viewer: number | undefined, invoke: Invoke, 
   if (viewer) warmBanners(collectablesClient({ invoke, viewer, current }), viewer);
 }
 
-let tube: { host: HTMLElement; app: ReturnType<typeof mount> & { back(): void } } | undefined;
+let tube: { host: HTMLElement; app: ReturnType<typeof mount> & { back(): void; watch(id: string): void } } | undefined;
 export function closeOrienTube() {
   if (!tube) return;
   const { app, host } = tube;
   tube = undefined;
   void unmount(app);
   host.remove();
+}
+/** Shows a video on the OrienTube page if that's open; says whether it is. */
+export function watchVideo(id: string) {
+  if (!tube) return false;
+  tube.app.watch(id);
+  return true;
 }
 export function openOrienTube(options: Omit<ComponentProps<typeof V1OrienTube>, 'language' | 'close'>) {
   if (tube || collectables || nexus || shop || village || portfolio || crew || !options.current()) return;
@@ -541,6 +547,6 @@ export { byId, items, slots, tabs, wear, type Item, type Look, type Slot };
 export { envelopeLook, envelopeOf, miniWheel, slice, SPECKS, wheelOf, wheelSkin };
 
 if (typeof window !== 'undefined') {
-  (window as any).OrienV1 = { worldLabel, openWorld, closeWorld, openShop, closeShop, openOrienTube, closeOrienTube, openCollectables, closeCollectables, mountPieces, closePieceViewer, back, nameHtml, frameHtml, bubbleInfo, emblemHtml, effectHtml, rainHtml, hydrate, items, byId, slots, tabs, wear,
+  (window as any).OrienV1 = { worldLabel, openWorld, closeWorld, openShop, closeShop, openOrienTube, closeOrienTube, watchVideo, openCollectables, closeCollectables, mountPieces, closePieceViewer, back, nameHtml, frameHtml, bubbleInfo, emblemHtml, effectHtml, rainHtml, hydrate, items, byId, slots, tabs, wear,
     playSendEffect, sendEffectOf, firstPlay, sendEffects };
 }

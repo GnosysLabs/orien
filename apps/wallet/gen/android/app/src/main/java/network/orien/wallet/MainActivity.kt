@@ -1,9 +1,14 @@
 package network.orien.wallet
 
+import android.app.PictureInPictureParams
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
+import android.util.Rational
 import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
@@ -19,6 +24,9 @@ class MainActivity : TauriActivity() {
   // page asks for these instead (window.OrienAndroid.insets()).
   @Volatile private var safe = "0,0,0,0"
   private var web: WebView? = null
+  // An OrienTube video is playing: leaving the app shrinks it to the
+  // phone's own picture in picture instead of stopping it.
+  private var video = false
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
@@ -49,6 +57,7 @@ class MainActivity : TauriActivity() {
     web = webView
     webView.addJavascriptInterface(object {
       @JavascriptInterface fun insets(): String = safe
+      @JavascriptInterface fun video(playing: Boolean) { runOnUiThread { watch(playing) } }
       @JavascriptInterface fun isPlayBuild(): Boolean = BuildConfig.PLAY_BUILD
       // Android's web view refuses the page's own clipboard, so Copy and
       // Paste go through the app's.
@@ -67,6 +76,46 @@ class MainActivity : TauriActivity() {
   override fun onWindowFocusChanged(hasFocus: Boolean) {
     super.onWindowFocusChanged(hasFocus)
     if (hasFocus) hideSystemBars()
+  }
+
+  private val pictures by lazy {
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+  }
+
+  private fun watch(playing: Boolean) {
+    video = playing
+    // From Android 12 the system does it by itself, also for a swipe home.
+    if (pictures && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setPictureInPictureParams(shape())
+  }
+
+  @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
+  private fun shape(): PictureInPictureParams = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).apply {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setAutoEnterEnabled(video)
+  }.build()
+
+  override fun onUserLeaveHint() {
+    super.onUserLeaveHint()
+    if (video && pictures && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+      try { enterPictureInPictureMode(shape()) } catch (e: Exception) { }
+    }
+  }
+
+  override fun onPause() {
+    super.onPause()
+    // Pausing the app pauses its page; in the small picture it plays on.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isInPictureInPictureMode) web?.onResume()
+  }
+
+  override fun onStop() {
+    super.onStop()
+    // The small picture was closed.
+    web?.onPause()
+  }
+
+  override fun onPictureInPictureModeChanged(small: Boolean, config: Configuration) {
+    super.onPictureInPictureModeChanged(small, config)
+    if (small) web?.onResume()
+    web?.evaluateJavascript("window.dispatchEvent(new CustomEvent('orien-pip', { detail: $small }))", null)
   }
 
   private fun hideSystemBars() {

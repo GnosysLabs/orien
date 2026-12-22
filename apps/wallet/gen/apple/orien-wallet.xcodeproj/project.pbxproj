@@ -13,6 +13,7 @@
 		3617EDD92EC3B0F30DEB89A3 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BF6CA79DD2429D52AE633AF3 /* Security.framework */; };
 		422BE147056E48DC5885E446 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = C3DA90301B0B8FE9593CADD4 /* LaunchScreen.storyboard */; };
 		4976534D080A84371113CB43 /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6B08043D5F6B5565E607C05B /* CoreGraphics.framework */; };
+		0F1A7C52D9E34B6088A1C3E5 /* Pip.m in Sources */ = {isa = PBXBuildFile; fileRef = 0F1A7C52D9E34B6088A1C3E4 /* Pip.m */; };
 		8E2E95A7389840DA3DF8BDB1 /* main.mm in Sources */ = {isa = PBXBuildFile; fileRef = F83E4F3362D19D0ED7FEBA2F /* main.mm */; };
 		B12582440E1E713500ADE1E5 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 19D411B3DF6753F9D975B047 /* Assets.xcassets */; };
 		BE02FC55491C26106F64E4F3 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 583A55FD8BBD1D240CD24E4A /* Metal.framework */; };
@@ -70,6 +71,7 @@
 		ED11D05292B528F611B70878 /* orien-wallet_iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "orien-wallet_iOS.entitlements"; sourceTree = "<group>"; };
 		F24121289D85E14E7FFF4B5D /* send.rs */ = {isa = PBXFileReference; path = send.rs; sourceTree = "<group>"; };
 		F69440AD37D49C9F933D75AD /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
+		0F1A7C52D9E34B6088A1C3E4 /* Pip.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Pip.m; sourceTree = "<group>"; };
 		F83E4F3362D19D0ED7FEBA2F /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
 		FC09E5CEAA0C45A90C861F2C /* profile_link.rs */ = {isa = PBXFileReference; path = profile_link.rs; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -201,6 +203,7 @@
 			isa = PBXGroup;
 			children = (
 				F83E4F3362D19D0ED7FEBA2F /* main.mm */,
+				0F1A7C52D9E34B6088A1C3E4 /* Pip.m */,
 				C93FAFF7CE418B091846DBDC /* bindings */,
 			);
 			path = "orien-wallet";
@@ -313,6 +316,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				8E2E95A7389840DA3DF8BDB1 /* main.mm in Sources */,
+				0F1A7C52D9E34B6088A1C3E5 /* Pip.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
