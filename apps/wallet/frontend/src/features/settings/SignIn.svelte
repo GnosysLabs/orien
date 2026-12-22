@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { portal } from '../../platform.ts';
   import { display } from '../../preferences.svelte.ts';
   import { settingsProblem, type SettingsService } from '../../services/settings.ts';
 
@@ -35,7 +36,7 @@
 
 <form onsubmit={submit}>
   <h3>{t('Sign in to Orien Network')}</h3>
-  <p>{t("One account for all of Orien Network. Enter your email and type the 6-digit code we send; new here, you'll pick a username too. Signed up on orien.network already? Use the same email.")} {t('Wallet 1.x and 2.0 share this sign-in.')}</p>
+  <p>{t("One account for all of Orien Network. Enter your email and type the 6-digit code we send; new here, you'll pick a username too. Signed up on orien.network already? Use the same email.")} {portal ? '' : t('Wallet 1.x and 2.0 share this sign-in.')}</p>
   {#if step === 'email'}
     <label>{t('Email')}<input class="field" type="email" autocomplete="email" maxlength="254" bind:value={email} disabled={busy} required/></label>
   {:else}

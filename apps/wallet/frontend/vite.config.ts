@@ -2,6 +2,7 @@ import { CHANGELOG } from '../../../web/src/content/changelog.ts';
 import { readPacks } from './scripts/packs.ts';
 import { typeScale } from './scripts/type-scale.ts';
 import { touchStates } from './scripts/touch-hover.ts';
+import { portal } from './scripts/portal.ts';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
@@ -20,6 +21,7 @@ export default defineConfig(({ mode }) => ({
     (mode === 'phone' || mode === 'preview' || mode === 'development') && typeScale(),
     // iPhone: nothing stays highlighted after a tap (scripts/touch-hover.ts).
     mode === 'phone' && touchStates(),
+    mode === 'portal' && portal(),
     svelte(),
     {
       name: 'orien-avatar-license',
@@ -40,15 +42,23 @@ export default defineConfig(({ mode }) => ({
     },
   ],
   base: './',
-  server: { host: '127.0.0.1', fs: { allow: [import.meta.dirname, ui, resolve(import.meta.dirname, '../../../web/src/lib/explorer-data.ts')] } },
+  server: { host: '127.0.0.1', fs: { allow: [import.meta.dirname, ui, resolve(import.meta.dirname, '../../../web/src/lib/explorer-data.ts'),
+    resolve(import.meta.dirname, '../../../crates/net/src/words.txt')] },
+    // Checking the Portal: its pages read the live site. Its sign-in cookie never comes along, so everything is seen as a guest;
+    // ORIEN_PORTAL_API=http://127.0.0.1:7210 (a Market of your own) is for trying what members see.
+    ...(mode === 'portal' ? { proxy: { '/api': { target: process.env.ORIEN_PORTAL_API ?? 'https://orien.network', changeOrigin: true } } } : {}) },
   define: {
     __NEXUS_RELEASES__: JSON.stringify(mode === 'phone' ? [] : CHANGELOG.filter(e => !e.unreleased)
       .slice(0, 12).map(({ date, title }) => ({ date, title }))),
-    __ORIEN_PACKS__: JSON.stringify(readPacks()) },
+    __ORIEN_PACKS__: mode === 'portal' ? 'globalThis.__ORIEN_PACKS__' : JSON.stringify(readPacks()) },
   build: {
     // Explicitly target the WebViews we support instead of Vite's newer defaults.
     target: ['safari15.2', 'ios16', 'chrome96', 'edge96', 'firefox102'],
     outDir: mode === 'desktop' ? 'dist-desktop' : mode === 'phone' ? 'dist-phone' : 'dist',
+    // A page of the website puts it on screen (web/src/components/PortalFrame.tsx), so there is no page here.
+    ...(mode === 'portal' ? { outDir: '../../../web/public/portal-app', emptyOutDir: true, cssCodeSplit: false,
+      rolldownOptions: { input: 'src/portal/main.ts', output: { entryFileNames: 'portal.js', assetFileNames: file => file.names?.[0]?.endsWith('.css') ? 'portal.css' : 'assets/[name]-[hash][extname]' } },
+    } : {}),
     ...(mode === 'host' ? {
       outDir: 'dist-host',
       rolldownOptions: {

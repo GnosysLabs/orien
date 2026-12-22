@@ -45,15 +45,5 @@ export const CHROME_EXTENSION = 'https://chromewebstore.google.com/detail/orien-
 /** Orien Wallet's extension on Firefox Add-ons. */
 export const FIREFOX_EXTENSION = 'https://addons.mozilla.org/firefox/addon/orien-wallet/'
 
-/** Whether the Sign in with Orien Wallet developer docs (/developers/sign-in/
- * and its demo) are linked from the menus, the Developers page and the
- * sitemap, and open to search engines. */
-export const WALLET_SIGN_IN_DOCS = true
-
-/** A notice at the top of the sign-in docs and their demo while the browser
- * extension that can do it waits for store approval. Empty: no notice. The
- * demo (public/developers/sign-in/demo/index.html) has the same text. */
-export const WALLET_SIGN_IN_NOTICE = ''
-
 /** Whether the community page is open and linked. Until then it says it opens soon. */
 export const COMMUNITY_LIVE = true

@@ -1,0 +1,7 @@
+/* On the website the page's own reset (Tailwind's) comes first: no margins, no heading sizes, pictures as
+   blocks. The wallet's pages are written for a browser's plain styles, so inside the Portal those come
+   back, below every rule of the wallet's own. Pictures keep the sizes their tags give. */
+:where(.portal, .portal *):where(:not(svg, svg *, img, video, canvas, iframe)) { all: revert; }
+:where(.portal) :where(img, video, canvas, iframe) { display: inline; max-width: none; vertical-align: baseline; }
+/* A dialog covers the site's bar as well. */
+.portal:has([aria-modal=true], .player.pip) { z-index: 31; }

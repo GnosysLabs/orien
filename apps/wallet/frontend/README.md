@@ -179,3 +179,13 @@ The Mac app above uses `src/desktop` and its own Rust commands. The separate `pn
 2. Coordinate a shared writer across all releases and the CLI before allowing them to sign concurrently. The ORN payment controls are optional and the legacy host prototype has no signing capability.
 3. Expand the Solana history, contacts, explorer and staking views. Keep signing, recovery and approvals behind the existing native controls as their screens move over.
 4. Check parity across desktop and mobile, including cold start, long histories, memory use, language changes and offline behavior. Keep shipping 1.x until the native build and rollback path have been validated.
+
+## The Portal
+
+`orien.network/portal/` is these pages in a browser, without the wallet: `pnpm build:portal`
+(Vite mode `portal`, `src/portal`). The website's page draws them under its own top bar
+(`web/src/components/PortalFrame.tsx`), and `deploy/site.sh` builds both. Where the app asks Rust,
+the Portal asks Orien Network itself (`src/portal/network.ts`): a route, limit or refusal
+changed in `src-tauri/src/{community,messages,settings}.rs` changes there too. `portal` in
+`src/platform.ts` leaves out what needs a wallet. To check it, build the site, then
+`pnpm exec vite preview --mode portal --outDir ../../../web/out` serves it against the live site, as a guest.

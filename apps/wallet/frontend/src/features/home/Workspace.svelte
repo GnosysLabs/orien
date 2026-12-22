@@ -62,10 +62,14 @@
   import WalletMenu from './WalletMenu.svelte';
   import PhoneTabs, { type Tab } from '../phone/PhoneTabs.svelte';
   import PhoneMore from '../phone/PhoneMore.svelte';
-  import { haptic, phone } from '../../platform.ts';
+  import { haptic, phone, portal } from '../../platform.ts';
   import { watching } from '../looks/known.svelte.ts';
 
-  let { snapshot, banner, onCurrency, controls, refreshWallet, profileSaved, viewer, identity }: {
+  let { snapshot, banner, onCurrency, controls, refreshWallet, profileSaved, viewer, identity, onpage, signIn }: {
+    /** The website's own sign-in, over the page, in the Portal. */
+    signIn?: () => void;
+    /** The Portal keeps the open page in its address. */
+    onpage?: (page: string | undefined) => void;
     identity?: Identity | null;
     viewer?: number;
     refreshWallet: () => Promise<void> | undefined; profileSaved?: () => void;
@@ -112,7 +116,17 @@
   let main = $state<HTMLElement>();
   let shell = $state<HTMLDivElement>();
   let apps = $state<Apps>();
-  let page = $state<'Nexus' | 'WalletConnect' | 'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Community' | 'Crew' | 'Orienverse' | 'OrienTube' | 'Collectables' | 'Staking' | 'Exchange' | 'Settings' | 'More'>();
+  let page = $state<'Nexus' | 'WalletConnect' | 'Apps' | 'Explorer' | 'Messages' | 'Mining' | 'Community' | 'Crew' | 'Orienverse' | 'OrienTube' | 'Collectables' | 'Staking' | 'Exchange' | 'Settings' | 'More' | undefined>(portal ? 'Community' : undefined);
+  // The Portal has no wallet to come back to: Community is its first page.
+  const home = portal ? 'Community' : undefined;
+  const rooms: readonly string[] = ['Nexus', 'Messages', 'Community', 'Crew', 'Orienverse', 'OrienTube', 'Collectables', 'Settings'];
+  $effect(() => onpage?.(page));
+  /** Opens a page by its name in the address; false when there is none. */
+  export function visit(name: string) {
+    const next = rooms.find(room => room.toLowerCase() === name.toLowerCase());
+    if (next && next !== page) open(next as Destination);
+    return !!next;
+  }
   let world = $state<Orienverse>();
   $effect(() => {
     if (!network || !viewer) return;
@@ -217,9 +231,16 @@
     if (community) { if (page !== 'Community') open('Community'); community.shop(tab); }
     else { pendingShop = tab; open('Community'); }
   }
-  export function manageWallets() { settingsSection = 'wallets'; open('Settings'); }
+  export function manageWallets() {
+    // Linking a wallet is the website's own page: it proves the wallet is yours without holding it.
+    if (portal) { if (viewer) window.open('/account/', '_blank', 'noopener'); else editProfile(); return; }
+    settingsSection = 'wallets'; open('Settings');
+  }
   provideWalletSettings(manageWallets);
-  export function editProfile() { settingsSection = 'profile'; open('Settings'); }
+  export function editProfile() {
+    if (signIn && !viewer) { signIn(); return; }
+    settingsSection = 'profile'; open('Settings');
+  }
   let networkPanel = $state<Portfolio>();
   let start = $state<TransferTarget>();
   let launchId = $state(0);
@@ -243,7 +264,7 @@
   }
 
   async function leavePage() {
-    page = undefined;
+    page = home;
     drawer = false;
     await tick();
     if (main) main.scrollTop = savedScroll;
@@ -397,8 +418,16 @@
     if (main) main.scrollTop = 0;
   }
 
+  // The Explorer is a website of its own, so the Portal goes there.
+  const EXPLORER = 'https://explorer.orien.network/';
+  function showAddress(address: string) {
+    if (portal) { window.open(EXPLORER + 'address/' + address + '/', '_blank', 'noopener'); return; }
+    open('Explorer');
+    void tick().then(() => explorer?.open({ kind: 'address', address }));
+  }
   function open(next: Destination) {
-    if (sending) return;
+    if (portal && next === 'Explorer') { window.open(EXPLORER, '_blank', 'noopener'); return; }
+    if (sending || (portal && !rooms.includes(next))) return;
     if (next === 'Send') {
       if (canSend) sendTo('');
       return;
@@ -621,8 +650,8 @@
         <button class="icon back" aria-label={t('Back')} title={t('Back')} onclick={() => { if (page === 'Orienverse') world?.back(); else if (page !== 'OrienTube' || !tube?.back()) page = 'More'; }}><ChevronLeft size={20}/></button>
       {/if}
     {:else if slim || !split}
-      <button class="icon" disabled={sending} aria-label={t('Open') + ' · ' + t('Wallet')} aria-expanded="false"
-        title={t('Open') + ' · ' + t('Wallet')} onclick={() => { if (compact) drawer = true; else settings.collapsed = false; }}><PanelLeft size={17}/></button>
+      <button class="icon" disabled={sending} aria-label={t('Open') + ' · ' + (portal ? 'Portal' : t('Wallet'))} aria-expanded="false"
+        title={t('Open') + ' · ' + (portal ? 'Portal' : t('Wallet'))} onclick={() => { if (compact) drawer = true; else settings.collapsed = false; }}><PanelLeft size={17}/></button>
     {/if}
   {/snippet}
 
@@ -679,7 +708,7 @@
           <Staking bind:this={staking} {menu} banner={phone || !banner ? banner : pageBanner} session={stakingSession} {snapshot} picture={controls.community?.picture ?? controls.messages?.picture}
             exit={leavePage} {refreshWallet} message={controls.messages ? openMessages : undefined}
             profile={controls.community ? name => { pendingProfile = name; open('Community'); } : undefined}
-            explore={address => { open('Explorer'); void tick().then(() => explorer?.open({ kind: 'address', address })); }}
+            explore={showAddress}
             openLink={controls.community ? url => controls.community!.request(null, { kind: 'open', url }) : undefined}/>
         {/key}
       {:else if page === 'Exchange' && exchangeSession}
@@ -702,7 +731,7 @@
         <Community bind:this={community} {menu} banner={phone || !banner ? banner : pageBanner} client={network!} memory={feedMemory}
           initialPost={sharedPost} exit={leavePage} {editProfile} tip={() => tipWallet(controls, snapshot)} message={openMessages}
           validator={controls?.staking ? address => { pendingValidator = address; open('Staking'); } : undefined} crews={() => { open('Crew'); void tick().then(() => crewPage?.leaderboard()); }}
-          explore={address => { open('Explorer'); void tick().then(() => explorer?.open({ kind: 'address', address })); }}/>
+          explore={showAddress}/>
       {:else if page === 'Messages'}
         <Messages bind:this={messages} {mailbox} community={network} feedMemory={feedMemory} viewProfile={showProfile} openShop={showShop} tip={() => tipWallet(controls, snapshot)} owner={snapshot.overview.address} names={Object.fromEntries((snapshot.wallets ?? []).map(w => [w.address, w.name]))} {menu} banner={phone || !banner ? banner : pageBanner} client={chat} exit={leavePage}
           openPost={controls?.community ? id => { open('Community'); sharedPost = id; } : undefined}/>

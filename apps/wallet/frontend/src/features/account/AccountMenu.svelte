@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { portal } from '../../platform.ts';
   import { display } from '../../preferences.svelte.ts';
   import { onDestroy, onMount } from 'svelte';
   import LogOut from '@lucide/svelte/icons/log-out';
@@ -59,7 +60,7 @@
         {#if failure}<div class="who bad" role="alert">{t('Couldn’t sign out. Try again.')}</div>{/if}
         <button role="menuitem" onclick={() => { open = false; onView(you!.name); }}><span>{t('View Profile')}</span><User size={15}/></button>
         <button role="menuitem" onclick={() => { open = false; onEdit(); }}><span>{t('Edit Profile')}</span><Pencil size={15}/></button>
-        <button role="menuitem" onclick={() => { open = false; onWallets(); }}><span>{t('Manage wallets')}</span><Wallet size={15}/></button>
+        <button role="menuitem" onclick={() => { open = false; onWallets(); }}><span>{t(portal ? 'Link a wallet' : 'Manage wallets')}</span><Wallet size={15}/></button>
         <button role="menuitem" class="bad" disabled={account.leaving} onclick={signOut}><span>{t('Sign Out')}</span><LogOut size={15}/></button>
       </div>
     {/if}
@@ -73,7 +74,7 @@
 <style>
   .wrap { display: flex; }
   .me { padding: 0; border-radius: 50%; overflow: visible; }
-  img { border-radius: 50%; object-fit: cover; }
+  img { border-radius: 50%; object-fit: cover; aspect-ratio: 1; }
   .who { display: flex; align-items: center; gap: 9px; padding: 7px 10px 8px; border-bottom: 1px solid var(--stroke); margin-bottom: 4px; color: var(--ink); font-size: 13px; }
   .who b { display: flex; align-items: center; min-width: 0; }
   .crop { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

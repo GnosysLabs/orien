@@ -39,7 +39,7 @@
   import edge from '../../../../ui/browsers/edge.png';
   import brave from '../../../../ui/browsers/brave.png';
   import pkg from '../../../package.json';
-  import { phone } from '../../platform.ts';
+  import { phone, portal } from '../../platform.ts';
 
   let { menu, banner, snapshot, controls, refreshWallet, service, community, section = $bindable(), onProfileSaved, identity, accountId }: {
     identity?: Identity | null; accountId?: number;
@@ -54,6 +54,8 @@
     | 'extensions' | 'developers' | 'guide' | 'report' | 'about';
   // iPhone: nothing about this computer, browser extensions or mini apps.
   const desktopOnly: Page[] = ['computer', 'extensions', 'developers'];
+  // In a browser: nothing about a wallet, this computer or the app itself.
+  const appOnly: Page[] = ['wallets', 'link', 'notify', 'computer', 'extensions', 'developers', 'guide'];
   const sections: { id: Page; title: Label; icon: typeof Palette }[] = ([
     { id: 'profile', title: 'Edit Profile', icon: UserRound },
     { id: 'wallets', title: 'Wallets', icon: Wallet },
@@ -69,7 +71,7 @@
     { id: 'guide', title: 'User Guide', icon: BookOpen },
     { id: 'report', title: 'Report a Problem', icon: Bug },
     { id: 'about', title: 'About', icon: Info },
-  ] as { id: Page; title: Label; icon: typeof Palette }[]).filter(s => !phone || !desktopOnly.includes(s.id));
+  ] as { id: Page; title: Label; icon: typeof Palette }[]).filter(s => (!phone || !desktopOnly.includes(s.id)) && (!portal || !appOnly.includes(s.id)));
   // iPhone: the sections as a list first, then one section at a time.
   let listing = $state(phone);
   let page = $state<Page>('appearance');
@@ -407,7 +409,7 @@
                 </div>
               {/if}
             {/if}
-            {#if !phone}{@render preference('sync', 'Keep apps in your account', t('Sync supported mini-app data with your Orien Network account. Apps loaded from local folders stay on this computer.'))}{/if}
+            {#if !phone && !portal}{@render preference('sync', 'Keep apps in your account', t('Sync supported mini-app data with your Orien Network account. Apps loaded from local folders stay on this computer.'))}{/if}
             {#if community && accountId}
               <button class="row" aria-haspopup="dialog" onclick={() => showBlocks = true}>
                 <span class="txt"><b>{t('Manage blocks')}</b></span><ChevronRight size={15}/>
@@ -478,7 +480,7 @@
 
         {:else if page === 'about'}
           <div class="group">
-            {#if service && !phone}{@render updates()}{:else}<div class="row">{t('Version')} {device?.version ?? pkg.version}</div>{/if}
+            {#if portal}<!-- Always the newest: it comes with the website. -->{:else if service && !phone}{@render updates()}{:else}<div class="row">{t('Version')} {device?.version ?? pkg.version}</div>{/if}
             <button class="row" onclick={() => go('https://orien.network/')}><span class="txt"><b>{t('Official Website')}</b></span><ExternalLink size={14}/></button>
             <button class="row" onclick={() => social = true}><span class="txt"><b>{t('Social Links')}</b></span><ChevronRight size={15}/></button>
             <button class="row" onclick={() => go('https://orien.network/privacy/')}><span class="txt"><b>{t('Privacy policy')}</b></span><ExternalLink size={14}/></button>

@@ -95,7 +95,7 @@
         <Gift bind:amount bind:count update={next => config = next} {active} {owner} {viewer} {config} {act} {busy} {run} {close} {changed}/>
         {#if issue}<div class="row"><p class="alert" role="alert">{issue}</p></div>{/if}
       {:else if envelope}
-        {#if opened && recipient && recipient !== owner}
+        {#if opened && owner && recipient && recipient !== owner}
           <div class="row"><p class="note">{t("Paid to your wallet linked to Orien Network, as this one isn't linked.")}</p></div>
         {/if}
         <div class="row meter">

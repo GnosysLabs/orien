@@ -146,9 +146,9 @@
         {#key f.you?.id}<Shop {narrow} startTab={f.shopping.tab}/>{/key}
       {:else}
       {#if narrow && !v.query.about && !v.id}
-        <div class="tabs mobile">
-          <button aria-pressed={!side} onclick={() => f.explore = false}>{t('Community')}</button>
-          <button aria-pressed={side} onclick={() => f.explore = true}>{t('Explore')}</button>
+        <div class="tabs mobile" class:chip-row={!phone}>
+          <button class:ui-chip={!phone} aria-pressed={!side} onclick={() => f.explore = false}>{t('Community')}</button>
+          <button class:ui-chip={!phone} aria-pressed={side} onclick={() => f.explore = true}>{t('Explore')}</button>
         </div>
       {/if}
       {#key f.you?.id}
@@ -281,6 +281,8 @@
   .identity { container-type: inline-size; padding: 20px 26px 0; }
   .join { justify-content: space-between; }
   .tabs { padding-block: 9px; border-bottom: 1px solid var(--stroke); }
+  .mobile.chip-row { padding-inline: 14px; }
+  .join .action { flex: none; white-space: nowrap; }
   .profileTabs .ui-chip { white-space: nowrap; padding-inline: clamp(4px, 6vw - 15px, 10px); }
   .mobile { justify-content: center; }
   .toast, .fresh { width: fit-content; z-index: 1; }

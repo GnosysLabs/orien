@@ -149,10 +149,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <SiteOnly>
             <Header />
             <SignInGate />
+          </SiteOnly>
+          <SiteOnly portal={false}>
             <MessagesGate />
           </SiteOnly>
           <Main>{children}</Main>
-          <SiteOnly>
+          <SiteOnly portal={false}>
           {/* With the sidebar, computers have these links at its foot instead. */}
           <footer className={`border-t border-line px-4 print:hidden pb-24 pt-6 text-center text-xs text-muted ${SIDEBAR ? 'lg:hidden' : 'lg:pb-8'}`}>
             <p className="mb-2 flex items-center justify-center gap-2 font-semibold text-ink/85">
@@ -210,9 +212,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </footer>
           </SiteOnly>
         </SiteColumn>
-        <SiteOnly>
+        <SiteOnly portal={false}>
           <BottomNav />
           <AskOrien />
+        </SiteOnly>
+        <SiteOnly>
           <ExchangesModal />
         </SiteOnly>
       </body>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { portal } from '../../platform.ts';
   import UserLabel from '../messages/UserLabel.svelte';
   import Badge from '@lucide/svelte/icons/badge-check';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
@@ -72,7 +73,7 @@
             {#if social.you_follow}<UserCheck size={17}/>{:else}<UserPlus size={17}/>{/if}
           </button>
         {/if}
-        {#if recipient}
+        {#if recipient && !portal}
           <button class="action glyph-action" aria-label={t('Tip')} title={t('Tip')} onclick={() => {
             if (recipient && f.verify(false)) f.dialog = { kind:'tip', name:p.name, picture:p.picture, to:recipient };
           }}><HandCoins size={17}/></button>

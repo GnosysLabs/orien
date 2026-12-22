@@ -1,3 +1,4 @@
+import { portal } from '../../platform.ts';
 import type { CommunityClient } from '../../services/community.ts';
 import type { Place } from './places.ts';
 import { Uploads } from './uploads.svelte.ts';
@@ -26,7 +27,8 @@ export class NexusSession {
   board = $state.raw<NexusBoard>(defaults());
   uploads = new Uploads();
   channels = $derived(this.board.youtube ?? ['UCyzIILxPmYH94f15MBIXHog']);
-  source = $derived(this.board.orn_source ?? 'xendris');
+  // ORIEN Exchange's prices come through the wallet, which the Portal doesn't have.
+  source = $derived(portal ? 'xendris' : this.board.orn_source ?? 'xendris');
   feeds = $state.raw<Feeds>({});
   state = $state<'local' | 'loading' | 'synced' | 'pending' | 'conflict'>('local');
   offline = $state(false);

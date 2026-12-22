@@ -9,6 +9,7 @@
 - [Get started](https://orien.network/try/): download Orien Wallet for Mac, Windows and Linux, or install the orien command line; mine, send, receive, run a validator
 - [Technical paper](https://orien.network/paper/): every rule in full detail ([PDF](https://orien.network/orien-paper.pdf))
 - [Exchanges](https://orien.network/#exchanges): the exchanges where ORN is listed
+- [Portal](https://orien.network/portal/): the community, chat and videos as in the wallet app, in a browser
 - [Market](https://orien.network/marketplace/): work and goods offered for ORN
 - [Changelog](https://orien.network/changelog/): every change to the network and the apps
 - [Contact](https://orien.network/contact/): write to the Orien team (hello@orien.network)

@@ -1,13 +1,13 @@
 import type { Metadata } from 'next'
 import { ArrowUpRight } from 'lucide-react'
 import { CopyText } from '@/components/CopyText'
-import { DISCORD, SOURCE_CODE, WALLET_SIGN_IN_DOCS } from '@/lib/brand'
+import { DISCORD, SOURCE_CODE } from '@/lib/brand'
 import { pageMeta } from '@/lib/seo'
 
 export const metadata: Metadata = pageMeta({
   title: 'Build with Orien: everything developers need',
   description:
-    `Everything a developer needs to build with the Orien cryptocurrency: accepting and sending ORN, the explorer API,${WALLET_SIGN_IN_DOCS ? ' Sign in with Orien Wallet,' : ''} mining, running a validator, locked payments and swaps, and the code.`,
+    'Everything a developer needs to build with the Orien cryptocurrency: accepting and sending ORN, the explorer API, mining, running a validator, locked payments and swaps, and the code.',
   path: '/developers/',
 })
 
@@ -17,7 +17,6 @@ const SECTIONS = [
   { id: 'accept', title: 'Accepting ORN' },
   { id: 'send', title: 'Sending ORN' },
   { id: 'read', title: 'Reading the network' },
-  ...(WALLET_SIGN_IN_DOCS ? [{ id: 'sign-in', title: 'Sign in with Orien Wallet' }] : []),
   { id: 'mini-apps', title: 'Orien Mini Apps' },
   { id: 'locks', title: 'Locked payments and swaps' },
   { id: 'mining', title: 'Mining' },
@@ -152,7 +151,7 @@ export default function DevelopersPage() {
         <h1 className="text-balance text-4xl font-bold tracking-tight text-ink sm:text-5xl">Build with Orien</h1>
         <p className="max-w-2xl text-lg leading-relaxed text-muted">
           Orien is a quantum-proof cryptocurrency whose payments are final in a fraction of a second. Everything here is
-          free and open: the network, its code{WALLET_SIGN_IN_DOCS ? ', the explorer’s API and Sign in with Orien Wallet' : ' and the explorer’s API'}. This page is everything you
+          free and open: the network, its code and the explorer’s API. This page is everything you
           need to build with it.
         </p>
         <div className="flex flex-wrap gap-2 pt-1">
@@ -223,11 +222,6 @@ export default function DevelopersPage() {
             <strong>An address for each customer or order.</strong> Make a wallet for each with{' '}
             <Code>orien wallet new</Code> and watch its address.
           </li>
-          {WALLET_SIGN_IN_DOCS && <li>
-            <strong>Know who your customers are.</strong> With{' '}
-            <Link href="#sign-in">Sign in with Orien Wallet</Link>, people sign in with their wallet, so you know its
-            address and a payment from it is theirs.
-          </li>}
         </ul>
         <p>
           To see payments arrive, ask the explorer’s API about your address. Final payments appear within seconds, with
@@ -271,18 +265,6 @@ export default function DevelopersPage() {
           with real answers.
         </p>
       </Section>
-
-      {WALLET_SIGN_IN_DOCS && <Section id="sign-in" title="Sign in with Orien Wallet">
-        <p>
-          Let people sign in to your website with their Orien wallet, as with Phantom or MetaMask: no email, no
-          password, and no ORN moves. They approve in the Orien Wallet browser extension, and your website gets their
-          wallet address with a proof it checks itself, offline, with Orien’s quantum-safe signatures.
-        </p>
-        <p>
-          <Link href="/developers/sign-in/">Sign in with Orien Wallet for developers</Link> has the code, and a demo to
-          try.
-        </p>
-      </Section>}
 
       <Section id="mini-apps" title="Orien Mini Apps">
         <p>

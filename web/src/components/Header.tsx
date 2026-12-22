@@ -7,19 +7,18 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   Activity,
+  AppWindow,
   ArrowLeftRight,
   BookOpen,
   Code2,
   FileText,
   History,
-  KeyRound,
   ChevronDown,
   Download,
   Monitor,
   Smartphone,
   Terminal,
   Compass,
-  Users,
   Rocket,
   type LucideIcon,
   Landmark,
@@ -32,7 +31,7 @@ import {
   Newspaper,
   FaceSlightlySmilingPlus,
 } from "lucide-react";
-import { COMMUNITY_LIVE, MARKETPLACE_LIVE, WALLET_SIGN_IN_DOCS } from "@/lib/brand";
+import { COMMUNITY_LIVE, MARKETPLACE_LIVE } from "@/lib/brand";
 import { SIDEBAR } from "@/lib/nav";
 import { NotificationBell } from "./NotificationBell";
 import { AccountMenu } from "./AccountMenu";
@@ -51,6 +50,10 @@ type NavItem = {
   /** Left out of the phone's bottom bar, which has room for five. */
   wide?: boolean;
 };
+
+/** The Portal: Orien Wallet's own screens, in the browser, under this bar. It brings its own
+ * styles (components/PortalFrame.tsx), so its links load it in full. */
+const PORTAL = "/portal/";
 
 const ITEMS: NavItem[] = [
   {
@@ -75,11 +78,10 @@ const ITEMS: NavItem[] = [
   ...(COMMUNITY_LIVE
     ? [
         {
-          href: "/community/",
-          label: "Community",
-          icon: Users,
-          match: (p: string) => p.startsWith("/community"),
-          wide: true,
+          href: PORTAL,
+          label: "Portal",
+          icon: AppWindow,
+          match: (p: string) => p.startsWith(PORTAL),
         },
       ]
     : []),
@@ -305,17 +307,6 @@ function NavMenu({ label, icon: Icon, items, on }: { label: string; icon: Lucide
 }
 
 /** The top bar's groups, also the sidebar's. */
-/** The top bar's Community menu: the feed, then the Exchange. */
-const COMMUNITY: MenuItem[] = [
-  ...(COMMUNITY_LIVE
-    ? [{ href: "/community/", label: "Feed", detail: "What miners and the network are saying", icon: Users }]
-    : []),
-  ...(MARKETPLACE_LIVE
-    ? [
-        { href: "#exchanges", label: "Exchanges", detail: "Where ORN is listed", icon: ArrowLeftRight },
-      ]
-    : []),
-];
 const LEARN: MenuItem[] = [
   { href: "/articles/", label: "Articles", detail: "News and guides from the Orien team", icon: Newspaper },
   { href: "/how-it-works/", label: "How it works", detail: "Payments and mining, in plain words", icon: BookOpen },
@@ -332,9 +323,6 @@ const ADVANCED: MenuItem[] = [
 const BUILD: MenuItem[] = [
   { href: "/developers/", label: "Developers", detail: "Everything you need to build with Orien", icon: Code2 },
   { href: "/developers/apps/", label: "Orien Mini Apps", detail: "Apps and games that open inside Orien Wallet", icon: FaceSlightlySmilingPlus },
-  ...(WALLET_SIGN_IN_DOCS
-    ? [{ href: "/developers/sign-in/", label: "Sign in with Orien Wallet", detail: "Let people sign in to your website with their wallet", icon: KeyRound }]
-    : []),
   { href: "/developers/exchanges/", label: "Exchanges", detail: "Listing ORN: what an exchange needs", icon: Landmark },
   { href: "https://explorer.orien.network/api/", label: "Explorer API", detail: "The network's figures, as JSON", icon: Activity },
   { href: "/brand/", label: "Logos", detail: "The ORN coin icon, as SVG and PNG", icon: ImageIcon },
@@ -381,6 +369,9 @@ export function DiscordIcon({ className = "" }: { className?: string }) {
   );
 }
 
+/** Links in the top bar on their own, beside its menus. */
+const TOP = [PORTAL, "https://explorer.orien.network/", "#exchanges"];
+
 const isActive = (item: NavItem, pathname: string) =>
   item.match ? item.match(pathname) : pathname === item.href;
 
@@ -418,6 +409,8 @@ export function Header() {
   const { account } = useMe();
   // The admin dashboard is its own place: just the wordmark.
   const admin = pathname.startsWith("/admin");
+  // The Portal has its own messages, bell and account, right below this bar.
+  const portal = pathname.startsWith(PORTAL);
 
   return (
     <header className={`sticky top-0 ${admin ? "z-50" : "z-30"} print:hidden border-b border-line/70 bg-bg/55 backdrop-blur-md ${SIDEBAR && !admin ? "lg:hidden" : ""}`}>
@@ -442,11 +435,12 @@ export function Header() {
             aria-label="Pages"
             className="ml-3 hidden items-center gap-1 lg:flex"
           >
-            {ITEMS.filter((item) => item.href === "https://explorer.orien.network/").map((item) => {
+            {ITEMS.filter((item) => TOP.includes(item.href)).map((item) => {
               const on = isActive(item, pathname);
               const Icon = item.icon;
+              const Anchor = item.href === PORTAL ? "a" : Link;
               return (
-                <Link
+                <Anchor
                   key={item.href}
                   href={item.href}
                   aria-current={on ? "page" : undefined}
@@ -462,12 +456,9 @@ export function Header() {
                     aria-hidden
                   />
                   <span>{item.label}</span>
-                </Link>
+                </Anchor>
               );
             })}
-            {COMMUNITY.length > 0 && (
-              <NavMenu label="Community" icon={Users} items={COMMUNITY} on={COMMUNITY.some((i) => pathname.startsWith(i.href))} />
-            )}
             <NavMenu label="Learn" icon={BookOpen} items={LEARN} on={LEARN.some((i) => pathname.startsWith(i.href))} />
             <NavMenu label="Build" icon={Code2} items={BUILD} on={pathname.startsWith("/developers") || pathname.startsWith("/brand")} />
             <DownloadsMenu />
@@ -518,9 +509,9 @@ export function Header() {
             </Link>
             )}
             <LanguagePicker />
-            {MARKETPLACE_LIVE && <MessagesButton />}
-            {MARKETPLACE_LIVE && <NotificationBell />}
-            {MARKETPLACE_LIVE && (
+            {MARKETPLACE_LIVE && !portal && <MessagesButton />}
+            {MARKETPLACE_LIVE && !portal && <NotificationBell />}
+            {MARKETPLACE_LIVE && !portal && (
               <div className="ml-1.5">
                 <AccountMenu />
               </div>
@@ -547,8 +538,9 @@ export function BottomNav() {
         const on = isActive(item, pathname);
         const Icon = item.icon;
         const isPrimary = item.href === "/try/";
+        const Anchor = item.href === PORTAL ? "a" : Link;
         return (
-          <Link
+          <Anchor
             key={item.href}
             href={item.href}
             aria-current={on ? "page" : undefined}
@@ -568,7 +560,7 @@ export function BottomNav() {
               />
             )}
             {item.short ?? item.label}
-          </Link>
+          </Anchor>
         );
       })}
     </nav>
@@ -673,17 +665,9 @@ export function Sidebar() {
             href="/developers/"
             label="Developers"
             icon={Code2}
-            on={pathname.startsWith("/developers") && !pathname.startsWith("/developers/sign-in") && !pathname.startsWith("/developers/validators") && !pathname.startsWith("/developers/apps")}
+            on={pathname.startsWith("/developers") && !pathname.startsWith("/developers/validators") && !pathname.startsWith("/developers/apps")}
           />
           <SidebarLink href="/developers/apps/" label="Orien Mini Apps" icon={FaceSlightlySmilingPlus} on={pathname.startsWith("/developers/apps")} />
-          {WALLET_SIGN_IN_DOCS && (
-            <SidebarLink
-              href="/developers/sign-in/"
-              label="Sign in with Orien Wallet"
-              icon={KeyRound}
-              on={pathname.startsWith("/developers/sign-in")}
-            />
-          )}
           <SidebarLink href="/developers/validators/" label="Run a validator" icon={Server} on={pathname.startsWith("/developers/validators")} />
           <SidebarLink href="/brand/" label="Logos" icon={ImageIcon} on={pathname.startsWith("/brand")} />
         </SidebarGroup>

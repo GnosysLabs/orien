@@ -35,6 +35,7 @@
   import Undo from '@lucide/svelte/icons/undo-2';
   import Grip from '@lucide/svelte/icons/grip-vertical';
   import Pin from '@lucide/svelte/icons/pin';
+  import { portal } from '../../platform.ts';
   import { display } from '../../preferences.svelte.ts';
   import { loadPage, type Overview } from '../../services/explorer.ts';
   import type { Snapshot, WalletControls } from '../../services/wallet.ts';
@@ -122,7 +123,9 @@
   };
   const categories = ['All', ...new Set(tiles.map(t => trackers[t][1]))];
   // Keep unavailable trackers on the synced board when editing from another platform.
-  const available = (tile:Tile) => (rigsEnabled || tile !== 'mining') && (!exit || tile !== 'system');
+  // A browser can't read this computer, the wallet, or feeds whose sites refuse other pages.
+  const appOnly: Tile[] = ['mining', 'staking', 'goals', 'system', 'rss', 'hacker', 'youtube'];
+  const available = (tile:Tile) => !(portal && appOnly.includes(tile)) && (rigsEnabled || tile !== 'mining') && (!exit || tile !== 'system');
   const visible = $derived(board.tiles.filter(available));
   const filtered = $derived(tiles.filter(t => available(t) && (family === 'All' || trackers[t][1] === family) &&
     trackers[t].join(' ').toLowerCase().includes(query.trim().toLowerCase())));
@@ -243,16 +246,16 @@
 </script>
 
 {#snippet sourcePicker()}
-  <div class="source">
+  {#if !portal}<div class="source">
     <Dropdown label="ORN market source" variant="compact" value={session.source} options={sources}
       text={session.source === 'xendris' ? 'Xendris' : 'ORIEN Exchange'}
       onchange={orn_source => session.update({orn_source})}/>
-  </div>
+  </div>{/if}
 {/snippet}
 
 {#snippet content(tile:Tile, full:boolean)}
   {#if tile === 'orn'}
-    {#if full}<div class="tools"><b>Price source</b>{@render sourcePicker()}</div>{/if}
+    {#if full && !portal}<div class="tools"><b>Price source</b>{@render sourcePicker()}</div>{/if}
     <OrnMarket mobile={!!exit} {session} {now} {full} {exchange} exchanges={controls?.exchanges} {open}/>
   {:else if tile === 'watch' || tile === 'top' || tile === 'alerts'}
     <Markets mobile={!!exit} {session} kind={tile} {now} {full} {go} rates={exchange?.rates ?? {}} currency={exchange?.money ?? 'usd'}/>

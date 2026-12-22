@@ -1,6 +1,7 @@
 <script lang="ts">
   // The top of someone's page, in Community and in OrienTube alike: banner,
   // picture, name, numbers and what you can do. `page` says which one it's on.
+  import { portal } from '../../platform.ts';
   import Gift from '@lucide/svelte/icons/gift';
   import type { Snippet } from 'svelte';
   import HandCoins from '@lucide/svelte/icons/hand-coins';
@@ -72,7 +73,7 @@
           {#if edit}<button class="pill" onclick={edit}><Pencil size={15}/>{t('Edit profile')}</button>{/if}
         {:else}
           {#if social}<Follow {person} {social}/>{/if}
-          {#if recipient}
+          {#if recipient && !portal}
             <button class="pill" onclick={() => { if (f.verify(false)) f.dialog = { kind:'tip', name:person.name, picture:person.picture, to:recipient }; }}><HandCoins size={16}/>{t('Tip')}</button>
           {/if}
           {#if profile.takes_messages !== false}

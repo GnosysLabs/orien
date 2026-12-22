@@ -6,6 +6,7 @@
   import Planet from './Planet.svelte';
   import type { PhoneVillage } from './phone.ts';
   import { direct, setMarket } from './market.ts';
+  import MembersOnly from '../../components/MembersOnly.svelte';
   import Gazette from './Gazette.svelte';
   import Newspaper from '@lucide/svelte/icons/newspaper';
   import Swords from '@lucide/svelte/icons/swords';
@@ -435,11 +436,11 @@
         </div>
       </footer>
     {/if}
-    {#if error || !world || !world.residents.length}
+    {#if error === 'login'}
+      <div class="gate"><MembersOnly why={t('Sign in to Orien Network to visit the Orienverse.')} {signIn}/></div>
+    {:else if error || !world || !world.residents.length}
       <div class="hud status" role="status">
-        {#if error === 'login'}
-          <button class="action" onclick={signIn}>{t('Sign in to Orien Network')}</button>
-        {:else if error}
+        {#if error}
           {t('Orienverse is unavailable right now.')}
           <button class="action" disabled={busy} onclick={refresh}>{t('Try again')}</button>
         {:else if !world}{t('Loading…')}
@@ -563,6 +564,7 @@
   .finder:focus-visible, .shutter:focus-visible { outline: 3px solid #402e40; outline-offset: 2px; }
   .tools { padding: 4px; gap: 2px; }
   .tools button { color: var(--ink); }
+  .gate { position: absolute; inset: 0; z-index: 1; overflow-y: auto; padding: clamp(14px,3cqi,40px); background: var(--background); }
   .status { top: 50%; left: 50%; transform: translate(-50%,-50%); padding: 12px 18px; }
   .resident { margin-right: auto; padding: 6px 10px; max-width: 100%; flex-wrap: wrap; pointer-events: auto; }
   .hint { pointer-events: none; }

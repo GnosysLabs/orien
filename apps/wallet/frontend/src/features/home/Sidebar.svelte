@@ -23,6 +23,7 @@
   import Mark from '../../components/Mark.svelte';
   import WalletMenu from './WalletMenu.svelte';
   import type { Snapshot, WalletControls } from '../../services/wallet.ts';
+  import { portal } from '../../platform.ts';
   import { display } from '../../preferences.svelte.ts';
   import type { Destination } from './panels.ts';
 
@@ -55,20 +56,26 @@
     expanded = false;
     if (focus) trigger?.focus({ preventScroll: true });
   }
+  // OrienTube is drawn right under Community, so Collectables comes after it.
   const groups = [
     { title: null, links: [['Wallet', Wallet], ['Nexus', Dashboard], ['Exchange', ArrowLeftRight]] },
-    { title: 'Network', links: [['Mining', Pickaxe], ['Staking', ShieldUser], ['Explorer', Telescope], ['Collectables', Gem]] },
-    { title: 'Social', links: [['Messages', Message], ['Community', Users], ['Orienverse', Planet], ['Crew', Flag], ['Apps', Blocks]] },
+    { title: 'Network', links: [['Mining', Pickaxe], ['Staking', ShieldUser], ['Explorer', Telescope]] },
+    { title: 'Social', links: [['Messages', Message], ['Community', Users], ['Collectables', Gem], ['Orienverse', Planet], ['Crew', Flag], ['Apps', Blocks]] },
   ] as const;
+  const walletOnly: readonly string[] = ['Wallet', 'Exchange', 'Mining', 'Staking', 'Explorer', 'Apps'];
+  const title = portal ? 'Portal' : t('Wallet');
 </script>
 
-<nav class:slim aria-label={t('Wallet')}>
+<nav class:slim aria-label={title}>
   {#if !slim}
     <div class="rail-head" data-tauri-drag-region>
-      <button class="icon" aria-label={t('Close') + ' · ' + t('Wallet')} aria-expanded="true"
-        title={t('Close') + ' · ' + t('Wallet')} onclick={close}><PanelLeft size={17}/></button>
+      <button class="icon" aria-label={t('Close') + ' · ' + title} aria-expanded="true"
+        title={t('Close') + ' · ' + title} onclick={close}><PanelLeft size={17}/></button>
     </div>
   {/if}
+  {#if portal}
+    <a class="wallet" href="/" aria-label="ORIEN Portal" title={slim ? 'orien.network' : undefined}><Mark size={21}/>{#if !slim}<strong>ORIEN Portal</strong>{/if}</a>
+  {:else}
   <button bind:this={trigger} class="wallet" aria-label={name}
     aria-haspopup={canSwitch ? 'dialog' : undefined} aria-expanded={canSwitch ? expanded : undefined}
     onclick={() => { if (canSwitch) expanded = !expanded; else open('Your wallet'); }}>
@@ -76,16 +83,17 @@
     {:else}<Mark size={21}/>{/if}
     {#if !slim}<strong>{name}</strong>{#if canSwitch}<Chevrons size={15}/>{/if}{/if}
   </button>
+  {/if}
   {#if expanded && controls && canSwitch && trigger}
     <WalletMenu {snapshot} {controls} {trigger} {slim} close={closeMenu}/>
   {/if}
   <div class="sections">
     <div class="links">
       {#each groups as group}
-        {#if group.title}
+        {#if group.title && !(portal && group.title === 'Network')}
           {#if slim}<hr/>{:else}<h2>{t(group.title)}</h2>{/if}
         {/if}
-        {#each group.links as [label, Icon]}
+        {#each group.links.filter(([label]) => !portal || !walletOnly.includes(label)) as [label, Icon]}
           {@const caption = t(label)}
           {@const future = ((label === 'Community' || label === 'Crew') && !controls?.community) || (label === 'Exchange' && !controls?.exchanges)
             || (label === 'Orienverse' && !controls?.messages?.world)
@@ -121,7 +129,7 @@
             </button>
           {/if}
         {/each}
-        {#if group.title === 'Network'}
+        {#if group.title === 'Network' && !portal}
           <button class="link" aria-label="WalletConnect" title={slim ? 'WalletConnect' : undefined} class:current={panel === 'WalletConnect'}
             aria-current={panel === 'WalletConnect' ? 'page' : undefined}
             disabled={!connect} onclick={connect}>
@@ -196,6 +204,8 @@
   .emoji { flex: none; width: 21px; font-size: 18px; line-height: 21px; text-align: center; }
   .slim .wallet[aria-expanded="true"]::after { display: none; }
   .slim button { position: relative; justify-content: center; padding: 0; }
+  a.wallet { text-decoration: none; }
+  .slim a.wallet { justify-content: center; padding: 0; }
   .slim .link, .slim .wallet {
     width: 36px; height: 36px; margin: 4px auto; border-radius: 7px; color: var(--quiet);
   }

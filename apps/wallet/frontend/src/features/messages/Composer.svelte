@@ -19,7 +19,7 @@
   import SendMotif from '../looks/SendMotif.svelte';
   import { lookOf } from '../looks/known.svelte.ts';
   import Picture from './Picture.svelte';
-  import { haptic, phone } from '../../platform.ts';
+  import { haptic, phone, portal } from '../../platform.ts';
   import { lift, popup } from '../../components/popup.ts';
 
   let { active, draft = $bindable(), replyText, replyAuthor, viewer, client, picture, act, send, open, due, members, shoutCost, live, effects }: {
@@ -359,7 +359,7 @@
       <!-- Your own Orien in eight moods, from the Rays shop's sticker pack. -->
       <button onclick={() => tool('stickers')}><span class="tile"><StickerIcon size={25} strokeWidth={1.8}/></span>{t('Stickers')}</button>
       {#if room || active.chat.kind === 'direct'}
-        <button onclick={() => tool('gift')}><span class="tile"><span class="packet" aria-hidden="true"></span></span>{t('Red envelope')}</button>
+        {#if !portal}<button onclick={() => tool('gift')}><span class="tile"><span class="packet" aria-hidden="true"></span></span>{t('Red envelope')}</button>{/if}
       {/if}
       {#if room}
         <button class:due onclick={() => tool('wheel')}><span class="tile" aria-hidden="true">{@render wheel()}</span>{t('Lucky wheel')}</button>
@@ -378,7 +378,7 @@
       <button role="menuitem" onclick={() => tool('gifs')}><span>GIF</span><span class="glyph gif-mark" aria-hidden="true">GIF</span></button>
       <button role="menuitem" onclick={() => tool('stickers')}><span>{t('Stickers')}</span><span class="glyph" aria-hidden="true"><StickerIcon size={16}/></span></button>
       {#if room || active.chat.kind === 'direct'}
-        <button role="menuitem" onclick={() => tool('gift')}><span>{t('Red envelope')}</span><span class="glyph" aria-hidden="true"><span class="packet small"></span></span></button>
+        {#if !portal}<button role="menuitem" onclick={() => tool('gift')}><span>{t('Red envelope')}</span><span class="glyph" aria-hidden="true"><span class="packet small"></span></span></button>{/if}
       {/if}
       {#if room}
         <button role="menuitem" class:due onclick={() => tool('wheel')}><span>{t('Lucky wheel')}</span><span class="glyph" aria-hidden="true">{@render wheel()}</span></button>

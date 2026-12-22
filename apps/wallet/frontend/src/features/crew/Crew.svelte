@@ -487,7 +487,7 @@
   .drag { flex: 1; align-self: stretch; }
   .seats { color: var(--dim); font-size: 12.5px; }
   .center { flex: 1; display: grid; place-items: center; }
-  .body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); --pad: clamp(20px, 3vw, 52px); }
+  .body { flex: 1; min-height: 0; margin-left: var(--inset, 0px); display: grid; grid-template-columns: minmax(0, 1fr); --pad: clamp(20px, 3vw, 52px); }
   .public-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
   .title .board-link { margin-top: 12px; }
   .body.find { grid-template-columns: minmax(0, 1fr) clamp(300px, 27vw, 400px); }
@@ -683,6 +683,11 @@
   /* Desktop: Toast centres it on the whole window. Phone: it sits over the page. */
   :global(.phone) .problem { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); }
   .problem { margin: 0; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 10px; background: var(--panel); border: 1px solid var(--stroke); font-size: 13px; max-width: 90%; }
+  /* Beside the invite column there is no room for every figure: a crew's name comes first. */
+  @media (min-width: 901px) and (max-width: 1240px) {
+    .find .row.list { grid-template-columns: minmax(0, 1fr) 150px 76px 72px; }
+    .find .row.list > :is(:nth-child(3), :nth-child(5), :nth-child(6)) { display: none; }
+  }
   @media (max-width: 900px) {
     .body.find { grid-template-columns: minmax(0, 1fr); }
     .start { border-left: 0; border-top: 1px solid var(--stroke); }

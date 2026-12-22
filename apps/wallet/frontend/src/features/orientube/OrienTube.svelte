@@ -1,9 +1,9 @@
 <script lang="ts">
+  import { portal } from '../../platform.ts';
   import { onMount, tick, untrack, type Snippet } from 'svelte';
   import Clapperboard from '@lucide/svelte/icons/clapperboard';
   import Upload from '@lucide/svelte/icons/upload';
   import Play from '@lucide/svelte/icons/play';
-  import Lock from '@lucide/svelte/icons/lock-keyhole';
   import Refresh from '@lucide/svelte/icons/refresh-cw';
   import Search from '@lucide/svelte/icons/search';
   import Trash from '@lucide/svelte/icons/trash-2';
@@ -34,6 +34,7 @@
   import { display } from '../../preferences.svelte.ts';
   import Comments from './Comments.svelte';
   import { autoGrow } from '../../components/autoGrow.ts';
+  import MembersOnly from '../../components/MembersOnly.svelte';
   import { direct } from '../orienverse/market.ts';
   import type { Ticket } from './upload.ts';
   import { uploads } from './uploads.svelte.ts';
@@ -795,10 +796,7 @@
         </div>
       {/if}
       {#if !viewer}
-        <div class="empty"><Lock size={30}/><h2>{t('Members only')}</h2>
-          <p>{t('Sign in to Orien Network with your wallet to watch community videos.')}</p>
-          {#if signIn}<button class="pill publish" onclick={signIn}>{t('Sign in')}</button>{/if}
-        </div>
+        <MembersOnly why={t('Sign in to Orien Network with your wallet to watch community videos.')} {signIn}/>
       {:else if uploading}
         <div class="studio">
           <h2>{t('Upload video')}</h2>
@@ -813,7 +811,7 @@
           {@render fields(draft, publishing, () => titleEdited = true)}
           {#if uploadError}<p role="alert">{uploadError}</p>{/if}
           {#if feed?.canUpload}
-            <p>{t('Members will see this video under your Orien name when processing finishes. Keep Orien Wallet open until it’s uploaded.')}</p>
+            <p>{t(portal ? 'Members will see this video under your Orien name when processing finishes. Keep this page open until it’s uploaded.' : 'Members will see this video under your Orien name when processing finishes. Keep Orien Wallet open until it’s uploaded.')}</p>
             <button class="pill publish" disabled={publishing || !file || !draft.title.trim()} onclick={publish}>{t(publishing ? 'Starting…' : 'Publish to OrienTube')}</button>
           {:else if feed}
             <p>{t(feed.configured ? 'You can’t upload videos right now.' : 'Publishing isn’t connected yet.')}</p>
@@ -1099,7 +1097,6 @@
   .tube .tools button { border-radius:50%; display:grid; place-items:center; width:36px; height:36px; background:rgba(9,8,16,.78); color:white; }
   .empty { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; min-height:clamp(260px,40cqi,440px); padding:24px; gap:12px; }
   .empty p { color:var(--quiet); max-width:35ch; margin:0 0 10px; }
-  .tube .empty .pill { background:var(--ink); color:var(--background); border-color:transparent; }
   .studio { display:grid; gap:16px; width:min(100%,680px); margin:0 auto; }
   .studio.below { margin:clamp(20px,2.5cqi,28px) 0 0; }
   .studio label:not(.pill) { display:grid; gap:8px; font-weight:550; min-width:0; }

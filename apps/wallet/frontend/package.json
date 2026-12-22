@@ -13,6 +13,7 @@
     "build:preview": "node scripts/preview.mjs",
     "build:desktop": "vite build --mode desktop",
     "build:phone": "vite build --mode phone",
+    "build:portal": "vite build --mode portal",
     "build:v1-addons": "vite build --config vite.v1.config.ts --mode v1",
     "build:iphone": "node scripts/iphone.mjs",
     "build:mac": "node scripts/mac.mjs",

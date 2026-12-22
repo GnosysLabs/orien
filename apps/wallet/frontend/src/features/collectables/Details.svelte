@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { portal } from '../../platform.ts';
   import { untrack } from 'svelte';
   import History from '@lucide/svelte/icons/history';
   import Share from '@lucide/svelte/icons/share';
@@ -226,6 +227,8 @@
           <p class="cb-alert" role="alert">{t('Check Activity and any pending payments in Send before trying again.')}</p>
         {:else if pending}
           <button class="action primary cb-buy" disabled={busy || buying} onclick={startBuying}>{t('Check payment')}</button>
+        {:else if row.price && portal}
+          <p class="cb-fine">{format('{0} ORN', toOrn(row.price))} · {t('Open Orien Wallet to buy this.')}</p>
         {:else if row.price}
           <button class="action primary cb-buy" disabled={busy || buying || row.held || !(wallet || phone)} onclick={startBuying}>
             {row.held ? t('Someone is buying this') : format('Buy for {0} ORN', toOrn(row.price))}

@@ -6,3 +6,6 @@ out
 *.tsbuildinfo
 next-env.d.ts
 public/downloads
+
+# Built by deploy/site.sh from apps/wallet/frontend.
+public/portal-app

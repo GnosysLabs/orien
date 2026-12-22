@@ -21,7 +21,7 @@
   import Composer from './Composer.svelte';
   import Story from './Story.svelte';
   import Content from './Content.svelte';
-  import { phone } from '../../platform.ts';
+  import { phone, portal } from '../../platform.ts';
   import { superBurst } from '../../components/superBurst.ts';
   import { superChip, superTitle } from '../looks/supers.svelte.ts';
   import { countdown } from './spotlight.ts';
@@ -121,7 +121,7 @@
     {#if answerable && thread}
       <button class="icon" onclick={() => { if (f.verify()) thread.answer = thread.answer === p.id ? undefined : p.id; }}><Reply size={14}/>{t('Reply')}</button>
     {/if}
-    {#if !p.mine && p.author?.tip_to}
+    {#if !portal && !p.mine && p.author?.tip_to}
       <button class="icon" aria-label={t('Tip')} title={t('Tip')} onclick={() => {
         if (p.author?.tip_to && f.verify(false)) f.dialog = { kind:'tip', post:p, name:p.author.name, to:p.author.tip_to };
       }}><Coins size={15}/>{phone ? '' : t('Tip')}</button>
