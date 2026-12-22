@@ -689,7 +689,7 @@
     </div>
   {:else if page && page !== 'OrienTube'}
     <div class="page" inert={overlay}>
-      {#if (page === 'Nexus' || page === 'Crew') && identity === null}
+      {#if (page === 'Nexus' || page === 'Crew') && (identity === null || (portal && !viewer))}
         <MembersPage title={t(page)} icon={page === 'Nexus' ? Dashboard : Flag} signIn={editProfile} {menu} banner={phone || !banner ? banner : pageBanner}
           why={page === 'Nexus' ? t('Sign in to Orien Network to open your Nexus board.') : t('Sign in to Orien Network to start or join a crew.')}/>
       {:else if page === 'Nexus' && nexus}
