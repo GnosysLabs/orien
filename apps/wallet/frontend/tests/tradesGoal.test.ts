@@ -59,25 +59,25 @@ test('every reason not to claim is a label', () => {
   for (const reason of goalReasons) assert.ok(known.has(reason), reason);
 });
 
-const english = { name: 75, count: 28, streak: 28, prize: 136 };
-const russian = { name: 105, count: 28, streak: 28, prize: 172 };
+const english = { count: 28, streak: 28, prize: 136 };
+const russian = { count: 28, streak: 28, prize: 172 };
 const taken = (size: ReturnType<typeof goalSize>, n: number, p: typeof english) =>
-  n * (size.dot + size.gap) + p.count + p.prize + 28 + (size.words ? p.name + p.streak + 23 : 0);
+  n * (size.dot + size.gap) + p.count + p.prize + 28 + (size.flame ? p.streak + 14 : 0);
 
-test('circles shrink first, then the words hide, then a ring stands in', () => {
-  assert.deepEqual(goalSize(1000, 3, english), { words: true, dot: 22, gap: 30 });
+test('circles shrink first, then the flame hides, then a ring stands in', () => {
+  assert.deepEqual(goalSize(1000, 3, english), { flame: true, dot: 22, gap: 30 });
   const steps = Array.from({ length: 90 }, (_, i) => goalSize(1000 - i * 10, 25, english));
-  // Never back to words, or from the ring to circles, on the way down.
-  const words = steps.map(s => s.words), ring = steps.map(s => !s.dot);
-  assert.ok(words[0] && !words.at(-1) && words.indexOf(false) > words.lastIndexOf(true));
+  // Never back to the flame, or from the ring to circles, on the way down.
+  const flame = steps.map(s => s.flame), ring = steps.map(s => !s.dot);
+  assert.ok(flame[0] && !flame.at(-1) && flame.indexOf(false) > flame.lastIndexOf(true));
   assert.ok(!ring[0] && ring.at(-1) && ring.indexOf(true) > ring.lastIndexOf(false));
-  assert.ok(steps.some(s => s.words && s.dot < 15), 'smaller circles before the words go');
+  assert.ok(steps.some(s => s.flame && s.dot < 15), 'smaller circles before the flame goes');
 });
 
 test('nothing is wider than its room, in any language and for any goal', () => {
   for (const pieces of [english, russian]) for (const n of [1, 2, 3, 7, 12, 25, 50]) for (let width = 0; width < 1400; width += 7) {
     const size = goalSize(width, n, pieces);
-    if (!size.dot) { assert.deepEqual(size, { words: false, dot: 0, gap: 0 }); continue; }
+    if (!size.dot) { assert.deepEqual(size, { flame: false, dot: 0, gap: 0 }); continue; }
     assert.ok(taken(size, n, pieces) <= width, `${n} circles in ${width}`);
     assert.ok(size.gap >= 2.4 && size.gap <= 30);
   }
