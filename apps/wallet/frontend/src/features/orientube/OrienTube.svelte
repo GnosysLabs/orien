@@ -839,11 +839,11 @@
                 {:else}<button class="by maker" onclick={() => openCreator(playing.creator, playing)}>{playing.creator}</button>{/if}
               </div>
               <div class="tube-row">
-                {#if scope?.send && playing.state === 'ready'}<button class="pill" aria-haspopup="dialog" onclick={() => shareOpen = true}><Share2 size={15}/>{t('Share')}</button>{/if}
-                {#if !playing.mine && playing.state === 'ready'}<button class="pill" aria-haspopup="dialog" onclick={() => reporting = { id: playing.id, about: titled(playing) }}><Flag size={15}/>{t('Report')}</button>{/if}
-                {#if moderator && !playing.mine && playing.state === 'ready'}<button class="pill" disabled={deciding} onclick={() => takeDown(playing)}><ShieldCheck size={15}/>{t('Take down')}</button>{/if}
-                {#if playing.mine}<button class="pill" onclick={() => edit({ ...playing, description: shown?.description })}><Pencil size={15}/>{t('Edit')}</button>
-                  <button class="pill" onclick={() => askRemove(playing)}><Trash size={15}/>{t('Delete')}</button>{/if}
+                {#if scope?.send && playing.state === 'ready'}<button class="pill" title={t('Share')} aria-label={t('Share')} aria-haspopup="dialog" onclick={() => shareOpen = true}><Share2 size={16}/></button>{/if}
+                {#if !playing.mine && playing.state === 'ready'}<button class="pill" title={t('Report')} aria-label={t('Report')} aria-haspopup="dialog" onclick={() => reporting = { id: playing.id, about: titled(playing) }}><Flag size={16}/></button>{/if}
+                {#if moderator && !playing.mine && playing.state === 'ready'}<button class="pill" title={t('Take down')} aria-label={t('Take down')} disabled={deciding} onclick={() => takeDown(playing)}><ShieldCheck size={16}/></button>{/if}
+                {#if playing.mine}<button class="pill" title={t('Edit')} aria-label={t('Edit')} onclick={() => edit({ ...playing, description: shown?.description })}><Pencil size={16}/></button>
+                  <button class="pill" title={t('Delete')} aria-label={t('Delete')} onclick={() => askRemove(playing)}><Trash size={16}/></button>{/if}
               </div>
             </div>
             {#if shown.description}<p class="description" dir="auto">{!plain && about || shown.description}</p>{/if}
@@ -1185,6 +1185,7 @@
     .toolbar > .pill { flex:none; width:42px; padding:0; margin:0 !important; }
     .info.tube-row { flex-wrap:wrap; gap:16px 8px; }
     .info > div { width:100%; }
+    .info .pill[aria-label] { width:42px; min-height:42px; }
     .info > div:last-child { flex-wrap:wrap; justify-content:flex-start; }
     .info > div:last-child:empty { display:none; }
   }
