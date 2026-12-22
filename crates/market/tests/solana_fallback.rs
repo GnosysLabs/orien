@@ -1,6 +1,6 @@
 //! Buy orders while the paid Solana service is out of credits: the free
-//! public services stand in, and a "missing" from them closes nothing until
-//! they all say so for long enough.
+//! public services stand in. One that shows an order is enough; a "missing"
+//! from them closes nothing until at least two say so for long enough.
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
@@ -109,18 +109,41 @@ fn out_of_credits() -> Service {
     service(|_, _| Err((429, r#"{"jsonrpc":"2.0","error":{"code":-32429,"message":"max usage reached"},"id":1}"#.into())))
 }
 
+/// The slot the pretend services are at, unless one is behind.
+const SLOT: u64 = 300_000_000;
+
+/// This computer's own clock.
+fn here() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64
+}
+
+/// Solana's Clock account, for a service at `slot` with the time `time`.
+fn clock_json(slot: u64, time: i64) -> Value {
+    let mut data = vec![0u8; 40];
+    data[..8].copy_from_slice(&slot.to_le_bytes());
+    data[32..].copy_from_slice(&time.to_le_bytes());
+    account_json(&Account { lamports: 1, owner: solana::address("Sysvar1111111111111111111111111111111111111").unwrap(), data, executable: false })
+}
+
 /// A working Solana service: Solana's time from `clock`, and the accounts
 /// in `accounts` (by address), others missing.
 fn solana_service(clock: Arc<AtomicI64>, accounts: HashMap<String, Value>) -> Service {
+    solana_service_behind(0, clock, accounts)
+}
+
+/// The same, `behind` seconds behind the others and this computer's clock.
+fn solana_service_behind(behind: i64, clock: Arc<AtomicI64>, accounts: HashMap<String, Value>) -> Service {
+    let slot = SLOT - behind as u64 * 5 / 2;
     service(move |method, params| {
         Ok(match method {
+            "getAccountInfo" if params[0] == "SysvarC1ock11111111111111111111111111111111" => json!({ "context": { "slot": slot }, "value": clock_json(slot, here() - 15 - behind) }),
             // The slot is the time, so each time has its own block.
             "getSlot" => json!(clock.load(Ordering::SeqCst)),
             "getBlockTime" => params[0].clone(),
-            "getAccountInfo" => json!({ "context": { "slot": 1 }, "value": accounts.get(params[0].as_str().unwrap_or_default()).cloned().unwrap_or(Value::Null) }),
-            "getLatestBlockhash" => json!({ "context": { "slot": 1 }, "value": { "blockhash": solana::text(&[7; 32]), "lastValidBlockHeight": 1000 } }),
+            "getAccountInfo" => json!({ "context": { "slot": slot }, "value": accounts.get(params[0].as_str().unwrap_or_default()).cloned().unwrap_or(Value::Null) }),
+            "getLatestBlockhash" => json!({ "context": { "slot": slot }, "value": { "blockhash": solana::text(&[if behind == 0 { 7 } else { 6 }; 32]), "lastValidBlockHeight": slot + 150 } }),
             "sendTransaction" => json!(solana::text(&[8; 64])),
-            "getSignatureStatuses" => json!({ "context": { "slot": 1 }, "value": [null] }),
+            "getSignatureStatuses" => json!({ "context": { "slot": slot }, "value": [null] }),
             _ => return Err((400, "not pretended".into())),
         })
     })
@@ -236,16 +259,13 @@ fn the_pretend_book_account_reads_back_as_the_order() {
 #[tokio::test]
 async fn a_buy_order_registers_and_sells_through_the_free_services_while_the_paid_one_is_out_of_credits() {
     let clock = Arc::new(AtomicI64::new(NOW));
-    let (shown, lagging) = ([0x11u8; 32], [0x12u8; 32]);
+    let (shown, unfinished) = ([0x11u8; 32], [0x12u8; 32]);
     let both = HashMap::from([(solana::text(&shown), account_json(&book_account(&book_order())))]);
-    let mut one = both.clone();
-    // Only the first free service has this one yet.
-    one.insert(solana::text(&lagging), account_json(&book_account(&book_order())));
-    let (paid, first, second) = (out_of_credits(), solana_service(clock.clone(), one), solana_service(clock.clone(), both));
+    let (paid, first, second) = (out_of_credits(), solana_service(clock.clone(), both.clone()), solana_service(clock.clone(), both));
     let app = market(Arc::new(OrderSolana::new(&[&paid.url], &[&first.url, &second.url])));
     let sam = sign_in_for_tests(&app, "Sam");
     let maya = sign_in_for_tests(&app, "Maya");
-    let secrets: Vec<String> = secrets().iter().map(hex::encode).collect();
+    let secrets = secrets_text();
 
     let (status, created) = ask(&app, "POST", "/api/market/books", &sam, json!({ "order_pubkey": solana::text(&shown), "secrets": secrets })).await;
     assert_eq!(status, StatusCode::CREATED, "{created}");
@@ -254,14 +274,14 @@ async fn a_buy_order_registers_and_sells_through_the_free_services_while_the_pai
 
     // A seller sells into it: the part is filled on Solana through them.
     let id = created["order"]["id"].as_i64().unwrap();
-    let (status, sold) = ask(&app, "POST", &format!("/api/market/books/{id}/reserve"), &maya, json!({ "seller_sol": solana::text(&[0x33; 32]), "wallet": hex::encode([0xcd; 32]), "orn": 400 * ORN })).await;
+    let (status, sold) = sell_into(&app, id, &maya).await;
     assert_eq!(status, StatusCode::OK, "{sold}");
     assert_eq!(sold["part"]["state"], "reserved");
     assert!(first.asked("sendTransaction") + second.asked("sendTransaction") >= 1);
 
-    // One free service doesn't show an order yet: not finalized, as before.
-    let (status, refused) = ask(&app, "POST", "/api/market/books", &sam, json!({ "order_pubkey": solana::text(&lagging), "secrets": secrets })).await;
-    assert_eq!((status, refused["error"].as_str()), (StatusCode::BAD_REQUEST, Some("That Solana order isn't finalized yet. Try again in a moment.")));
+    // Neither shows an order yet: not finalized, as before.
+    let (status, refused) = ask(&app, "POST", "/api/market/books", &sam, json!({ "order_pubkey": solana::text(&unfinished), "secrets": secrets })).await;
+    assert_eq!((status, refused["error"].as_str()), (StatusCode::BAD_REQUEST, Some(NOT_FINALIZED)));
 
     // Nothing answers at all: said plainly, not in the services' words.
     let (paid, first, second) = (out_of_credits(), out_of_credits(), out_of_credits());
@@ -269,6 +289,140 @@ async fn a_buy_order_registers_and_sells_through_the_free_services_while_the_pai
     let sam = sign_in_for_tests(&app, "Sam");
     let (status, refused) = ask(&app, "POST", "/api/market/books", &sam, json!({ "order_pubkey": solana::text(&shown), "secrets": secrets })).await;
     assert_eq!((status, refused["error"].as_str()), (StatusCode::BAD_REQUEST, Some("Can't reach Solana right now. Try again in a moment.")));
+}
+
+const NOT_FINALIZED: &str = "That Solana order isn't finalized yet. Try again in a moment.";
+const NO_SOLANA: &str = "Can't reach Solana right now. Try again in a moment.";
+
+fn secrets_text() -> Vec<String> {
+    secrets().iter().map(hex::encode).collect()
+}
+
+/// Sells 400 ORN into order `id` through the API.
+async fn sell_into(app: &Arc<App>, id: i64, seller: &str) -> (StatusCode, Value) {
+    ask(app, "POST", &format!("/api/market/books/{id}/reserve"), seller, json!({ "seller_sol": solana::text(&[0x33; 32]), "wallet": hex::encode([0xcd; 32]), "orn": 400 * ORN })).await
+}
+
+/// A Market that reads Solana through these two free services, the paid one
+/// being out of credits; a "missing" counts once it held for `wait`.
+fn market_on(first: &Service, second: &Service, wait: Duration) -> Arc<App> {
+    market(Arc::new(OrderSolana::new(&[&out_of_credits().url], &[&first.url, &second.url]).missing_confirmed_after(wait)))
+}
+
+/// Registers `order` and sells a part of it through the API: both must work.
+async fn registers_and_sells(app: &Arc<App>, order: &Pubkey) -> (i64, i64) {
+    let (sam, maya) = (sign_in_for_tests(app, "Sam"), sign_in_for_tests(app, "Maya"));
+    let (status, created) = ask(app, "POST", "/api/market/books", &sam, json!({ "order_pubkey": solana::text(order), "secrets": secrets_text() })).await;
+    assert_eq!(status, StatusCode::CREATED, "{created}");
+    let id = created["order"]["id"].as_i64().unwrap();
+    let (status, sold) = sell_into(app, id, &maya).await;
+    assert_eq!(status, StatusCode::OK, "{sold}");
+    (id, sold["part"]["id"].as_i64().unwrap())
+}
+
+#[tokio::test]
+async fn one_free_service_is_enough_while_the_other_is_down() {
+    let clock = Arc::new(AtomicI64::new(NOW));
+    let order = [0x61u8; 32];
+    let shows = || HashMap::from([(solana::text(&order), account_json(&book_account(&book_order())))]);
+    for down_first in [true, false] {
+        let (up, down) = (solana_service(clock.clone(), shows()), out_of_credits());
+        let (first, second) = if down_first { (&down, &up) } else { (&up, &down) };
+        let app = market_on(first, second, Duration::ZERO);
+        let (id, part) = registers_and_sells(&app, &order).await;
+        assert!(up.asked("sendTransaction") >= 1);
+        // And settling goes on through it, with nothing closed.
+        let settled = app.clone();
+        tokio::task::spawn_blocking(move || orien_market::books::settle_once(&settled).unwrap()).await.unwrap();
+        assert_eq!((book_state(&app, id), part_state(&app, part)), ("open".into(), "reserved".into()));
+    }
+}
+
+#[tokio::test]
+async fn a_free_service_far_behind_is_not_believed() {
+    let clock = Arc::new(AtomicI64::new(NOW));
+    let order = [0x62u8; 32];
+    // What the order was, and what it is now: 400 ORN of it sold since.
+    let (old, mut new) = (book_order(), book_order());
+    new.orn_left = 600 * ORN;
+    new.lamports_left = SOL / 10 * 3;
+    new.used = 1;
+    let holds = |acct: &BookAccount| HashMap::from([(solana::text(&order), account_json(&book_account(acct)))]);
+    let chain = |first: &Service, second: &Service| {
+        LiveBookChain::new(Arc::new(OrderSolana::new(&[&out_of_credits().url], &[&first.url, &second.url])), book::DEVNET_BOOK_PROGRAM, Some(RELAYER)).unwrap()
+    };
+    let behind = solana_service_behind(200, clock.clone(), holds(&old));
+    let up = solana_service(clock.clone(), holds(&new));
+    assert_eq!(chain(&behind, &up).read(&order).unwrap(), Some(new.clone()));
+    assert_eq!(chain(&up, &behind).read(&order).unwrap(), Some(new.clone()));
+    // The blockhash is the up to date one's too: the other's may have run out.
+    let solana = OrderSolana::new(&[&out_of_credits().url], &[&behind.url, &up.url]);
+    assert_eq!(solana.blockhash().unwrap(), [7; 32]);
+
+    // One a few blocks behind differs for a moment: the newer copy counts.
+    let little = solana_service_behind(4, clock.clone(), holds(&old));
+    assert_eq!(chain(&little, &up).read(&order).unwrap(), Some(new));
+
+    // Showing an order the up to date one doesn't have (closed since): not
+    // believed, and not taken as missing on one service's word either.
+    let without = solana_service(clock.clone(), HashMap::new());
+    let read = chain(&behind, &without).read(&order);
+    assert!(read.as_ref().is_err_and(not_seen_yet), "{read:?}");
+
+    // Left by itself, the one behind is refused: nothing goes on.
+    let alone = chain(&behind, &out_of_credits()).read(&order);
+    assert!(alone.as_ref().is_err_and(|e| !not_seen_yet(e) && e.to_string().contains("behind")), "{alone:?}");
+    let app = market_on(&behind, &out_of_credits(), Duration::ZERO);
+    let sam = sign_in_for_tests(&app, "Sam");
+    let (status, refused) = ask(&app, "POST", "/api/market/books", &sam, json!({ "order_pubkey": solana::text(&order), "secrets": secrets_text() })).await;
+    assert_eq!((status, refused["error"].as_str()), (StatusCode::BAD_REQUEST, Some(NO_SOLANA)));
+}
+
+#[tokio::test]
+async fn a_free_service_wrongly_saying_missing_neither_stops_nor_closes_an_order() {
+    let clock = Arc::new(AtomicI64::new(NOW));
+    let order = [0x63u8; 32];
+    let shows = HashMap::from([(solana::text(&order), account_json(&book_account(&book_order())))]);
+    let (wrong, right) = (solana_service(clock.clone(), HashMap::new()), solana_service(clock.clone(), shows));
+    let app = market_on(&wrong, &right, Duration::ZERO);
+    let (id, part) = registers_and_sells(&app, &order).await;
+    for _ in 0..3 {
+        let settled = app.clone();
+        tokio::task::spawn_blocking(move || orien_market::books::settle_once(&settled).unwrap()).await.unwrap();
+        clock.fetch_add(31, Ordering::SeqCst);
+        tokio::time::sleep(Duration::from_millis(2_100)).await;
+    }
+    assert!(wrong.asked("getAccountInfo") >= 1, "it was asked, and said missing");
+    assert_eq!((book_state(&app, id), part_state(&app, part)), ("open".into(), "reserved".into()));
+}
+
+#[tokio::test]
+async fn one_free_service_alone_saying_missing_closes_nothing() {
+    let clock = Arc::new(AtomicI64::new(NOW));
+    let order = [0x64u8; 32];
+    // One says the account isn't there; one, that something else is (as
+    // when an order closed and its address was sent SOL): no order either.
+    let other = account_json(&Account { lamports: 5, owner: [0; 32], data: Vec::new(), executable: false });
+    for accounts in [HashMap::new(), HashMap::from([(solana::text(&order), other)])] {
+        let only = solana_service(clock.clone(), accounts);
+        let app = market_on(&only, &out_of_credits(), Duration::ZERO);
+        let buyer = store_for_tests(&app, |s| s.create_account("Sam", &hex::encode([0x5a; 16])).unwrap().id);
+        let id = store_for_tests(&app, |s| s.post_book_order(buyer, &solana::text(&order), &book_order(), &secrets(), &filler(), 5 * SOL).unwrap().id);
+        let part = reserve_part(&app, id, &book_order(), order);
+        for _ in 0..3 {
+            let settled = app.clone();
+            tokio::task::spawn_blocking(move || orien_market::books::settle_once(&settled).unwrap()).await.unwrap();
+            clock.fetch_add(31, Ordering::SeqCst);
+            tokio::time::sleep(Duration::from_millis(2_100)).await;
+        }
+        assert!(only.asked("getAccountInfo") >= 1);
+        assert_eq!((book_state(&app, id), part_state(&app, part)), ("open".into(), "reserved".into()));
+
+        // Registering one it doesn't show: not finalized yet, as before.
+        let ann = sign_in_for_tests(&app, "Ann");
+        let (status, refused) = ask(&app, "POST", "/api/market/books", &ann, json!({ "order_pubkey": solana::text(&[0x65; 32]), "secrets": secrets_text() })).await;
+        assert_eq!((status, refused["error"].as_str()), (StatusCode::BAD_REQUEST, Some(NOT_FINALIZED)));
+    }
 }
 
 /// A part reserved in order `id`, by way of a pretend Solana that holds the order.
@@ -358,7 +512,7 @@ fn a_missing_order_from_the_free_services_closes_nothing_until_both_say_so_on_re
 
 #[test]
 fn the_free_services_time_is_not_used_when_it_is_far_behind() {
-    let here = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
+    let here = here();
     let (behind, close) = (Arc::new(AtomicI64::new(here - 1_000)), Arc::new(AtomicI64::new(here - 20)));
     let (paid, first, second) = (out_of_credits(), solana_service(behind.clone(), HashMap::new()), solana_service(behind, HashMap::new()));
     let chain = LiveBookChain::new(Arc::new(OrderSolana::new(&[&paid.url], &[&first.url, &second.url])), book::DEVNET_BOOK_PROGRAM, Some(RELAYER)).unwrap();

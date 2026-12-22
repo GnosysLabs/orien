@@ -344,6 +344,8 @@
   "The swap board isn't available here.": "這裡無法使用交換看板。",
   "could not save the buy order: {0}": "無法儲存買單：{0}",
   "a saved Solana key is damaged": "儲存的 Solana 金鑰已損壞",
+  "Solana isn't answering right now": "Solana 目前沒有回應",
+  "Only one Solana service is answering right now, and it doesn't show this yet": "目前只有一個 Solana 服務有回應，而且還沒有顯示這一項",
   "Could not reach Solana: {0}": "無法連線到 Solana：{0}",
   "no free buy order number": "沒有可用的買單編號",
   "Could not find a free buy order number. Use Find my funds, then try again.": "找不到可用的買單編號。請使用「找回我的資金」，然後再試一次。",

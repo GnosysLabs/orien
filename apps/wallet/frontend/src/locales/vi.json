@@ -344,6 +344,8 @@
   "The swap board isn't available here.": "Bảng hoán đổi không khả dụng ở đây.",
   "could not save the buy order: {0}": "không thể lưu lệnh mua: {0}",
   "a saved Solana key is damaged": "một khóa Solana đã lưu bị hỏng",
+  "Solana isn't answering right now": "Solana hiện không phản hồi",
+  "Only one Solana service is answering right now, and it doesn't show this yet": "Hiện chỉ có một dịch vụ Solana phản hồi và dịch vụ đó chưa hiển thị mục này",
   "Could not reach Solana: {0}": "Không thể kết nối Solana: {0}",
   "no free buy order number": "không còn số lệnh mua trống",
   "Could not find a free buy order number. Use Find my funds, then try again.": "Không tìm thấy số lệnh mua trống. Dùng Tìm tiền của tôi rồi thử lại.",

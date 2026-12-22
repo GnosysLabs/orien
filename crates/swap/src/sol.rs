@@ -55,9 +55,13 @@ pub const LAST_CLAIM_SECONDS: i64 = 180;
 pub fn payable(sol: &dyn Sol, who: &Pubkey) -> Result<Option<u64>> {
     Ok(match sol.account(who)? {
         None => Some(0),
-        Some(account) if account.owner == solana::SYSTEM_PROGRAM && !account.executable => Some(account.lamports),
+        Some(account) if is_wallet(&account) => Some(account.lamports),
         Some(_) => None,
     })
+}
+
+fn is_wallet(account: &solana::Account) -> bool {
+    account.owner == solana::SYSTEM_PROGRAM && !account.executable
 }
 
 /// Why an address [`payable`] refuses can't be used.
@@ -491,8 +495,10 @@ impl SolSwap {
             return Ok(());
         }
         // A payout address that can't be paid would make the SOL unclaimable:
-        // stop before any ORN are locked.
-        if payable(sol, &solana::address(&self.payout)?)?.is_none() {
+        // stop before any ORN are locked. One that isn't there yet can be
+        // paid, and most new sellers' aren't: one service's word is enough.
+        let payout = solana::address(&self.payout)?;
+        if solana::or_missing(sol.account(&payout))?.is_some_and(|account| !is_wallet(&account)) {
             self.stage = SolStage::Cancelled { why: format!("your payout address can't be paid: {NOT_A_WALLET}") };
             return Ok(());
         }
@@ -535,7 +541,8 @@ impl SolSwap {
     /// safe to reveal the secret.
     fn seller_wait(&mut self, sol: &dyn Sol, orien: &dyn Orien) -> Result<()> {
         let at = self.sol_lock_address()?;
-        if let Some(lock) = sol.lock(&at)? {
+        // Not there yet by one service's word: waited for just the same.
+        if let Some(lock) = solana::or_missing(sol.lock(&at))? {
             let now = sol.time()?;
             if self.lock_is_right(&lock, orien, now)? {
                 return self.send_claim(sol, &lock, now);
@@ -562,7 +569,15 @@ impl SolSwap {
             Ok(None) | Err(_) => {}
         }
         let at = self.sol_lock_address()?;
-        match sol.lock(&at)? {
+        let lock = sol.lock(&at);
+        // The claim itself shows the lock was paid out, even when only one
+        // service can say the lock is gone.
+        if lock.as_ref().is_err_and(solana::one_says_missing) && sol.secret(&at, &self.hash)?.is_some() {
+            self.stage = SolStage::Done;
+            self.paid_at = Some(now);
+            return Ok(());
+        }
+        match lock? {
             // Still locked: send the claim again, while the deadline surely
             // allows it to land in time.
             Some(lock) if now >= sent_at + RESEND_SECONDS && now + LAST_CLAIM_SECONDS < lock.deadline => self.send_claim(sol, &lock, now),
@@ -617,8 +632,10 @@ impl SolSwap {
     fn buyer_pay(&mut self, sol: &dyn Sol, orien: &dyn Orien) -> Result<()> {
         let program = self.program(sol)?;
         let at = self.sol_lock_address()?;
-        // A lock sent just before a crash, already there.
-        if let Some(lock) = sol.lock(&at)? {
+        // A lock sent just before a crash, already there. Missed here, it
+        // costs nothing: its SOL has left the one-time address, and Solana
+        // refuses a second lock at the same address.
+        if let Some(lock) = solana::or_missing(sol.lock(&at))? {
             self.deadline = Some(lock.deadline);
             self.stage = SolStage::WaitingForSecret;
             return Ok(());
@@ -721,7 +738,17 @@ impl SolSwap {
     /// After the deadline: takes the SOL back, to the buyer's own wallet.
     fn buyer_refund(&mut self, sol: &dyn Sol) -> Result<()> {
         let at = self.sol_lock_address()?;
-        let Some(lock) = sol.lock(&at)? else {
+        let mut lock = sol.lock(&at);
+        // One service's word that the lock is gone isn't enough to give up
+        // on its SOL. What took it is: the seller's claim, or this wallet's
+        // own refund, landed for good.
+        if lock.as_ref().is_err_and(solana::one_says_missing) {
+            let refunded = self.sent.as_ref().is_some_and(|(signature, _)| sol.landed(signature).is_ok_and(|level| level == Some(Landed::Finalized)));
+            if refunded || sol.secret(&at, &self.hash)?.is_some() {
+                lock = Ok(None);
+            }
+        }
+        let Some(lock) = lock? else {
             // Gone: refunded, or claimed at the last moment.
             if let Some(secret) = sol.secret(&at, &self.hash)? {
                 self.secret = Some(secret);

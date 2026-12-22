@@ -15,6 +15,8 @@ export const engineTexts = [
   'Could not read {0}: {1}',
   "Orien Wallet couldn't save this approval because its approvals file can't be read just now. Try again in a moment.",
   'a saved Solana key is damaged',
+  "Solana isn't answering right now",
+  "Only one Solana service is answering right now, and it doesn't show this yet",
   'Could not reach Solana: {0}',
   'no free buy order number',
   'Could not find a free buy order number. Use Find my funds, then try again.',

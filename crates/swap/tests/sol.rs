@@ -124,6 +124,9 @@ struct Chain {
     /// Transactions sent; with `lose_sends`, they never land.
     sent: usize,
     lose_sends: bool,
+    /// Only one Solana service answers: what it doesn't show isn't known to
+    /// be missing.
+    lone: bool,
 }
 
 #[derive(Clone)]
@@ -292,13 +295,17 @@ impl Sol for FakeSol {
             Some(solana::Account { lamports, owner: [9; 32], data: vec![], executable: true })
         } else if lamports > 0 {
             Some(solana::Account { lamports, owner: solana::SYSTEM_PROGRAM, data: vec![], executable: false })
+        } else if chain.lone {
+            return Err(solana::OneSaysMissing.into());
         } else {
             None
         })
     }
     fn lock(&self, at: &Pubkey) -> Result<Option<Lock>> {
         let chain = self.0.borrow();
-        let Some(data) = chain.locks.get(at) else { return Ok(None) };
+        let Some(data) = chain.locks.get(at) else {
+            return if chain.lone { Err(solana::OneSaysMissing.into()) } else { Ok(None) };
+        };
         let account = solana::Account { lamports: chain.balances.get(at).copied().unwrap_or(0), owner: PROGRAM, data: data.clone(), executable: false };
         Ok(Lock::read(&account, &PROGRAM))
     }
@@ -441,6 +448,47 @@ fn a_whole_swap_pays_both_sides_and_sends_the_leftovers_home() {
     w.pass_seconds(400);
     w.step(&mut seller, &mut buyer, 1);
     assert!(seller.finished());
+}
+
+#[test]
+fn a_whole_swap_needs_only_one_solana_service() {
+    let w = world();
+    w.sol.0.borrow_mut().lone = true;
+    let mut seller = w.sell();
+    let mut buyer = w.take(&mut seller);
+    w.pay(&buyer.pay_address().unwrap(), buyer.to_pay);
+    w.step(&mut seller, &mut buyer, 8);
+    assert_eq!((buyer.stage.clone(), seller.stage.clone()), (SolStage::Done, SolStage::Done));
+    assert!(buyer.finished());
+    assert_eq!((w.orn(&w.buyer), w.sol_balance(&w.payout.pubkey())), (ORN, PRICE));
+}
+
+#[test]
+fn a_refund_needs_only_one_solana_service_but_not_its_word_alone() {
+    let w = world();
+    let mut seller = w.sell();
+    let mut buyer = w.take(&mut seller);
+    let wallet_before = w.sol_balance(&w.wallet.pubkey());
+    w.pay(&buyer.pay_address().unwrap(), buyer.to_pay);
+    for _ in 0..3 {
+        buyer.step(&w.sol, &w.buyer).unwrap();
+    }
+    w.pass_seconds(SOL_LOCK_SECONDS);
+    // The one service that answers wrongly says the lock is gone: its SOL
+    // isn't given up on.
+    let locks = std::mem::take(&mut w.sol.0.borrow_mut().locks);
+    w.sol.0.borrow_mut().lone = true;
+    for _ in 0..4 {
+        let _ = buyer.step(&w.sol, &w.buyer);
+        assert!(!buyer.finished() && !matches!(buyer.stage, SolStage::Cancelled { .. }), "{:?}", buyer.stage);
+    }
+    // It shows the lock again: refunded, and known gone from the refund.
+    w.sol.0.borrow_mut().locks = locks;
+    for _ in 0..6 {
+        let _ = buyer.step(&w.sol, &w.buyer);
+    }
+    assert!(matches!(buyer.stage, SolStage::Cancelled { .. }) && buyer.finished(), "{:?}", buyer.stage);
+    assert!(wallet_before - w.sol_balance(&w.wallet.pubkey()) < PRICE / 10, "the SOL came back");
 }
 
 #[test]

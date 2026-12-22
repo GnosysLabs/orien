@@ -17,7 +17,7 @@ pub(crate) fn b58(key: &[u8; 32]) -> String {
 
 // ---- A pretend Solana --------------------------------------------------------
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct State {
     balances: HashMap<String, u64>,
     /// Program accounts: address -> (owner, data).
@@ -34,6 +34,20 @@ struct State {
     statuses: HashMap<String, Value>,
     /// The finalized block height.
     height: u64,
+    /// The slot its answers are from.
+    slot: u64,
+}
+
+/// One of several services in front of the pretend chain.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Service {
+    Good,
+    /// Can't be reached.
+    Down,
+    /// Stuck where the chain was when it was connected, ten minutes back.
+    Behind,
+    /// Answers, and says that nothing asked about is there.
+    SaysMissing,
 }
 
 #[derive(Clone, Default)]
@@ -42,7 +56,11 @@ pub(crate) struct Chain(Arc<Mutex<State>>);
 impl Chain {
     pub(crate) fn new() -> Chain {
         let chain = Chain::default();
-        chain.0.lock().unwrap().time = 1_800_000_000;
+        {
+            let mut state = chain.0.lock().unwrap();
+            state.time = 1_800_000_000;
+            state.slot = 1_500;
+        }
         chain
     }
 
@@ -102,9 +120,56 @@ impl Chain {
         });
         Solana::with(&[&url], program)
     }
+
+    /// A chain whose time is this computer's, as the only service that
+    /// answers must be close to it.
+    pub(crate) fn now() -> Chain {
+        let chain = Chain::new();
+        chain.0.lock().unwrap().time = now() as i64;
+        chain
+    }
+
+    /// The same chain through several services, in this order.
+    pub(crate) fn through(&self, services: &[Service]) -> Solana {
+        let urls: Vec<String> = services
+            .iter()
+            .map(|service| {
+                let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+                let url = format!("http://{}", listener.local_addr().unwrap());
+                let service = *service;
+                let state = match service {
+                    // The port stays taken: a rested service must not turn
+                    // into another test's good one.
+                    Service::Down => {
+                        std::thread::spawn(move || listener.incoming().for_each(drop));
+                        return url;
+                    }
+                    Service::Behind => {
+                        let mut old = self.0.lock().unwrap().clone();
+                        old.time -= 600;
+                        old.slot = 0;
+                        Arc::new(Mutex::new(old))
+                    }
+                    _ => self.0.clone(),
+                };
+                std::thread::spawn(move || {
+                    for stream in listener.incoming().flatten() {
+                        let state = state.clone();
+                        std::thread::spawn(move || serve_as(stream, state, service));
+                    }
+                });
+                url
+            })
+            .collect();
+        Solana::with(&urls.iter().map(String::as_str).collect::<Vec<_>>(), None)
+    }
 }
 
-fn serve(mut stream: std::net::TcpStream, state: Arc<Mutex<State>>) {
+fn serve(stream: std::net::TcpStream, state: Arc<Mutex<State>>) {
+    serve_as(stream, state, Service::Good);
+}
+
+fn serve_as(mut stream: std::net::TcpStream, state: Arc<Mutex<State>>, service: Service) {
     let mut raw = Vec::new();
     let mut buf = [0u8; 4096];
     let (head, mut body) = loop {
@@ -136,7 +201,27 @@ fn serve(mut stream: std::net::TcpStream, state: Arc<Mutex<State>>) {
         let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}", reply.len());
         return;
     }
-    let result = match request["method"].as_str().unwrap_or("") {
+    let method = request["method"].as_str().unwrap_or("");
+    let missing = service == Service::SaysMissing;
+    let mut result = match method {
+        "getAccountInfo" if params[0] == "SysvarC1ock11111111111111111111111111111111" => {
+            use base64::Engine;
+            let clock = [state.slot.to_le_bytes(), [0; 8], [0; 8], [0; 8], state.time.to_le_bytes()].concat();
+            serde_json::json!({ "value": { "lamports": 1, "owner": SYSTEM, "executable": false,
+                "data": [base64::engine::general_purpose::STANDARD.encode(clock), "base64"] } })
+        }
+        "getBalance" if missing => serde_json::json!({ "value": 0 }),
+        "getAccountInfo" if missing => serde_json::json!({ "value": null }),
+        "getMultipleAccounts" if missing => serde_json::json!({ "value": params[0].as_array().map(|all| vec![Value::Null; all.len()]) }),
+        "getSignaturesForAddress" if missing => serde_json::json!([]),
+        "getSignatureStatuses" if missing => serde_json::json!({ "value": [null] }),
+        "getTransaction" if missing => Value::Null,
+        // It takes a payment like any other; the chain has it once.
+        "sendTransaction" if missing => {
+            use base64::Engine;
+            let tx = base64::engine::general_purpose::STANDARD.decode(params[0].as_str().unwrap_or("")).unwrap_or_default();
+            serde_json::json!(solana::signature_of(&tx))
+        }
         "getBalance" => {
             let who = params[0].as_str().unwrap_or("");
             serde_json::json!({ "value": state.balances.get(who).copied().unwrap_or(0) })
@@ -209,6 +294,9 @@ fn serve(mut stream: std::net::TcpStream, state: Arc<Mutex<State>>) {
         }
         other => panic!("the pretend Solana does not know {other}"),
     };
+    if result.get("value").is_some() {
+        result["context"] = serde_json::json!({ "slot": state.slot });
+    }
     let reply = serde_json::json!({ "jsonrpc": "2.0", "id": 1, "result": result }).to_string();
     let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}", reply.len());
 }
@@ -2229,4 +2317,271 @@ fn a_cancelled_order_is_watched_only_until_its_expiry_and_never_if_the_market_ha
     let order = step();
     assert!(order.finished() && order.problem.is_none());
     assert_eq!(chain.sent(), 0);
+}
+
+// ---- Several services, one of them no good -------------------------------------------
+// One good answer is enough; only "it isn't there" takes a second one.
+
+use Service::{Behind, Down, Good, SaysMissing};
+
+/// The services as the wallet has them (two free ones and Orien's own), with
+/// one that is good and the rest not.
+const ONE_GOOD: [[Service; 3]; 5] = [[Good, Down, Down], [Down, Good, Down], [Behind, Good, Down], [SaysMissing, Good, Down], [Good, SaysMissing, Behind]];
+
+/// Placed, paid once, opened, put on the board, left alone while it is
+/// live, and cancelled, all on one good service.
+#[test]
+fn a_buy_order_goes_all_the_way_on_one_good_service() {
+    std::thread::scope(|scope| {
+        for (n, services) in ONE_GOOD.into_iter().enumerate() {
+            scope.spawn(move || {
+                let dir = folder(&format!("one-good-{n}"));
+                let (chain, market) = (Chain::now(), FakeMarket::default());
+                let w = wallet(&dir);
+                let owner = w.address().to_string();
+                let own = own_address(&w);
+                chain.pay(&own, 1_000_000_000);
+                let sol = chain.through(&services);
+                let id = own_buy(&env(&dir, &sol, &market), &w, &owner, &b58(&own), 100_000_000).unwrap_or_else(|e| panic!("{services:?}: {e}"));
+                let order = only(&dir);
+                assert_eq!((chain.sent(), order.short_by), (1, 0), "{services:?}");
+                assert_eq!(chain.balance(&hex_key(&order)), order.to_pay, "{services:?}");
+                let step = || {
+                    let sol = chain.through(&services);
+                    step_all(&env(&dir, &sol, &market), &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
+                    let order = only(&dir);
+                    assert_eq!(order.problem, None, "{services:?}");
+                    order
+                };
+                assert_eq!(step().stage, OrderStage::Opening, "{services:?}");
+                let order_pk = solana::address(&order.order_pubkey).unwrap();
+                chain.set_book(&order_pk, book_bytes(&order, ORN, &[]));
+                assert_eq!(step().stage, OrderStage::Registering, "{services:?}");
+                assert_eq!(step().stage, OrderStage::Open, "{services:?}");
+                // Live, however long a service says it isn't there.
+                let before = chain.sent();
+                for _ in 0..3 {
+                    chain.0.lock().unwrap().time += 31;
+                    assert_eq!(step().stage, OrderStage::Open, "{services:?}");
+                }
+                assert_eq!(chain.sent(), before, "{services:?}");
+                // Cancelled: known gone from the cancel itself.
+                let sol = chain.through(&services);
+                cancel_buy_order(&env(&dir, &sol, &market), &id).unwrap();
+                assert_eq!(chain.sent(), before + 1, "{services:?}");
+                chain.0.lock().unwrap().accounts.remove(&b58(&order_pk));
+                assert!(matches!(step().stage, OrderStage::Cancelled { .. }), "{services:?}");
+            });
+        }
+    });
+}
+
+/// A service that is behind is no good by itself, nor is one that answers
+/// nothing: no order, no payment.
+#[test]
+fn a_buy_order_is_not_placed_on_a_service_that_is_behind() {
+    for services in [[Behind, Down, Down], [Down, Down, Down]] {
+        let dir = folder("only-behind");
+        let (chain, market) = (Chain::now(), FakeMarket::default());
+        let w = wallet(&dir);
+        let own = own_address(&w);
+        chain.pay(&own, 1_000_000_000);
+        let sol = chain.through(&services);
+        assert_eq!(own_buy(&env(&dir, &sol, &market), &w, &w.address().to_string(), &b58(&own), 100_000_000).unwrap_err(), NO_SOLANA);
+        assert_eq!((load(&dir).len(), chain.sent()), (0, 0));
+    }
+}
+
+/// The only service that answers wrongly says a live order is gone: it stays
+/// as it is and says nothing, until the Market or a second service agrees.
+#[test]
+fn one_service_never_closes_a_live_order() {
+    let dir = folder("one-says-gone");
+    let (chain, market) = (Chain::now(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let live = serde_json::from_value::<KeptOrder>(serde_json::json!({
+        "id": "b9", "role": "Buyer", "stage": "Open", "cluster": "mainnet", "program": program(), "order_pubkey": b58(&[45u8; 32]),
+        "orn": ORN, "lamports": 100_000_000u64, "hash": vec![0x11u8; 32], "buyer_orien": Hash32([0xab; 32]).to_string(),
+        "buyer_sol": b58(&[1; 32]), "expiry": 1_900_000_000i64, "max_fill_window": 18_000, "created": 0, "book": true,
+        "owner": owner, "server_id": 5, "orn_left": ORN, "authority_key": hex::encode([9u8; 32]) }))
+    .unwrap();
+    let place = || {
+        change(&dir, |all| {
+            *all = vec![live.clone()];
+            Ok(())
+        })
+        .unwrap()
+    };
+    let step = |services: &[Service]| {
+        let sol = chain.through(services);
+        step_all(&env(&dir, &sol, &market), &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
+        chain.0.lock().unwrap().time += 31;
+        only(&dir)
+    };
+    place();
+    for _ in 0..3 {
+        let order = step(&[Down, SaysMissing, Down]);
+        assert_eq!((order.stage, order.problem), (OrderStage::Open, None));
+    }
+    // Cancel pressed meanwhile: not taken as cancelled either.
+    let sol = chain.through(&[SaysMissing, Down, Down]);
+    cancel_buy_order(&env(&dir, &sol, &market), "b9").unwrap();
+    for _ in 0..3 {
+        assert_eq!(step(&[SaysMissing, Down, Down]).stage, OrderStage::Cancelling);
+    }
+    // The good service is back and shows it: the cancel goes out.
+    chain.set_book(&[45u8; 32], book_bytes(&live, ORN, &[]));
+    let before = chain.sent();
+    step(&[SaysMissing, Good, Down]);
+    assert_eq!(chain.sent(), before + 1);
+
+    // The Market says it closed too: that is the second one.
+    place();
+    chain.0.lock().unwrap().accounts.clear();
+    *market.mine.lock().unwrap() = serde_json::json!({ "orders": [{ "id": 5, "state": "done", "orn_left": 0 }], "parts": [] });
+    assert_eq!(step(&[SaysMissing, Down, Down]).stage, OrderStage::Done);
+    // Or two services do, 30 s apart, as before.
+    place();
+    *market.mine.lock().unwrap() = serde_json::json!({ "orders": [], "parts": [] });
+    assert_eq!(step(&[SaysMissing, Good, Down]).stage, OrderStage::Open);
+    assert!(matches!(step(&[SaysMissing, Good, Down]).stage, OrderStage::Cancelled { .. }));
+}
+
+/// A payment is made again only once two services say it never landed.
+#[test]
+fn one_service_never_makes_a_payment_go_twice() {
+    let chain = Chain::now();
+    let own = [71u8; 32];
+    let to = Keypair::from_secret(&[72u8; 32]).pubkey();
+    chain.pay(&Keypair::from_secret(&own).pubkey(), 500_000_000);
+    let mut paid = None;
+    pay_once(&chain.through(&[Good, Down, Down]), &own, &to, 40_000_000, &mut paid, true).unwrap();
+    assert_eq!(chain.sent(), 1);
+    // It landed and moved on. One service has never heard of it, and it is
+    // past its time.
+    chain.empty(&to);
+    chain.0.lock().unwrap().height = 2_000;
+    for services in [[SaysMissing, Down, Down], [SaysMissing, Good, Down], [SaysMissing, Behind, Good], [Behind, SaysMissing, Down]] {
+        for untouched in [true, false] {
+            pay_once(&chain.through(&services), &own, &to, 40_000_000, &mut paid, untouched).unwrap();
+            assert_eq!(chain.sent(), 1, "{services:?}");
+        }
+    }
+    // One that is behind doesn't have it because its time isn't over there.
+    chain.status(&paid.clone().unwrap().0, Value::Null);
+    let behind = {
+        chain.0.lock().unwrap().height = 900;
+        let sol = chain.through(&[Behind, SaysMissing, Down]);
+        chain.0.lock().unwrap().height = 2_000;
+        sol
+    };
+    pay_once(&behind, &own, &to, 40_000_000, &mut paid, true).unwrap();
+    assert_eq!(chain.sent(), 1);
+    // Two say so: paid again, once.
+    pay_once(&chain.through(&[SaysMissing, Good, Down]), &own, &to, 40_000_000, &mut paid, true).unwrap();
+    assert_eq!(chain.sent(), 2);
+}
+
+/// This wallet's files are lost, and the only service that answers doesn't
+/// have the address of its first order: the Market knows it.
+#[test]
+fn a_number_only_one_service_calls_free_is_checked_with_the_market() {
+    let dir = folder("one-says-free");
+    let (chain, market) = (Chain::now(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let keys = |i| w.order_key(i);
+    let first = solana::text(&Keypair::from_secret(&derive(w.order_key(0)).order).pubkey());
+    let next = |services: &[Service]| {
+        let sol = chain.through(services);
+        next_index(&env(&dir, &sol, &market), &owner, &PROGRAM, &keys).unwrap()
+    };
+    assert_eq!(next(&[SaysMissing, Down, Down]), 0);
+    *market.mine.lock().unwrap() = serde_json::json!({ "orders": [{ "id": 5, "state": "done", "order_pubkey": first }], "parts": [] });
+    assert_eq!(next(&[SaysMissing, Down, Down]), 1);
+    // A service that has the address in its history settles it as well.
+    *market.mine.lock().unwrap() = serde_json::json!({ "orders": [], "parts": [] });
+    chain.pay(&solana::address(&first).unwrap(), 1);
+    assert_eq!(next(&[SaysMissing, Good, Down]), 1);
+}
+
+/// Selling into a buy order on one good service: the ORN are locked once,
+/// for a part that service shows, and the sale is done once it is paid.
+#[test]
+fn a_sale_goes_all_the_way_on_one_good_service() {
+    std::thread::scope(|scope| {
+        for (n, services) in ONE_GOOD.into_iter().enumerate() {
+            scope.spawn(move || {
+                let dir = folder(&format!("one-good-sale-{n}"));
+                let (chain, market) = (Chain::now(), FakeMarket::default());
+                let w = wallet(&dir);
+                let owner = w.address().to_string();
+                let (buyer_orien, book_key, seller_pay) = (Hash32([0xab; 32]).to_string(), [81u8; 32], [82u8; 32]);
+                let order = serde_json::from_value::<KeptOrder>(serde_json::json!({
+                    "id": "x", "role": "Buyer", "stage": "Open", "cluster": "mainnet", "program": "x", "order_pubkey": "x",
+                    "orn": ORN, "lamports": 100_000_000u64, "hash": vec![0x11u8; 32], "buyer_orien": buyer_orien,
+                    "buyer_sol": b58(&[1; 32]), "expiry": 1_900_000_000i64, "max_fill_window": 18_000, "created": 0, "book": true })).unwrap();
+                chain.set_book(&book_key, book_bytes(&order, ORN, &[]));
+                let hash = [0x33u8; 32];
+                *market.part.lock().unwrap() = serde_json::json!({ "id": 9, "hash": hex::encode(hash), "lamports": 50_000_000u64, "index": 4 });
+                let orien = FakeOrien::new(true);
+                let sol = chain.through(&services);
+                fill_book_order(&env(&dir, &sol, &market), &orien, &owner, Path::new("test.wallet"), 12, &b58(&book_key), ORN / 2, &buyer_orien, None, &b58(&seller_pay))
+                    .unwrap_or_else(|e| panic!("{services:?}: {e}"));
+                let step = || {
+                    let sol = chain.through(&services);
+                    step_all(&env(&dir, &sol, &market), &orien, &owner, Path::new("test.wallet")).unwrap();
+                    let order = only(&dir);
+                    assert_eq!(order.problem, None, "{services:?}");
+                    order.stage
+                };
+                // Not reserved on Solana yet: no ORN are locked.
+                assert_eq!(step(), OrderStage::Reserving, "{services:?}");
+                assert!(orien.locks.lock().unwrap().is_empty());
+                let deadline = chain.0.lock().unwrap().time + 5 * 3_600;
+                chain.set_book(&book_key, book_bytes(&order, ORN / 2, &[(0, 4, hash, seller_pay, ORN / 2, 50_000_000, deadline)]));
+                assert_eq!(step(), OrderStage::ReportingFill, "{services:?}");
+                assert_eq!(orien.locks.lock().unwrap().len(), 1, "{services:?}");
+                assert_eq!(step(), OrderStage::ReportingFill, "{services:?}");
+                // The Market gives the part up by mistake while it is there.
+                *market.mine.lock().unwrap() = serde_json::json!({ "orders": [], "parts": [{ "id": 9, "state": "released" }] });
+                assert_eq!(step(), OrderStage::ReportingFill, "{services:?}");
+                // Paid, and the whole order closed with it.
+                chain.0.lock().unwrap().accounts.clear();
+                *orien.claimed.lock().unwrap() = Some([0x44; 32]);
+                *market.mine.lock().unwrap() = serde_json::json!({ "orders": [], "parts": [{ "id": 9, "state": "done" }] });
+                assert_eq!(step(), OrderStage::Done, "{services:?}");
+            });
+        }
+    });
+}
+
+/// The only service that answers doesn't show a part the seller's ORN are
+/// locked for: never given up on its word, whatever the Market says.
+#[test]
+fn one_service_never_makes_a_seller_give_a_part_up() {
+    let dir = folder("one-says-no-part");
+    let (chain, market) = (Chain::now(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let sale = serde_json::from_value::<KeptOrder>(serde_json::json!({
+        "id": "part-9", "role": "Seller", "stage": "ReportingFill", "cluster": "mainnet", "program": program(), "order_pubkey": b58(&[83u8; 32]),
+        "orn": ORN, "lamports": 100_000_000u64, "hash": vec![0x11u8; 32], "buyer_orien": Hash32([0xab; 32]).to_string(),
+        "buyer_sol": b58(&[1; 32]), "seller_sol": b58(&[82; 32]), "expiry": 1_900_000_000i64, "max_fill_window": 18_000, "created": 0, "book": true,
+        "owner": owner, "part_id": 9, "index": 4, "lock_seq": 7, "reported": true }))
+    .unwrap();
+    change(&dir, |all| {
+        all.push(sale);
+        Ok(())
+    })
+    .unwrap();
+    *market.mine.lock().unwrap() = serde_json::json!({ "orders": [], "parts": [{ "id": 9, "state": "released" }] });
+    let step = |services: &[Service]| {
+        let sol = chain.through(services);
+        step_all(&env(&dir, &sol, &market), &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
+        only(&dir).stage
+    };
+    assert_eq!(step(&[SaysMissing, Down, Down]), OrderStage::ReportingFill);
+    assert!(matches!(step(&[SaysMissing, Good, Down]), OrderStage::Cancelled { .. }), "two say so");
 }

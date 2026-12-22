@@ -344,6 +344,8 @@
   "The swap board isn't available here.": "Papan tukar tidak tersedia di sini.",
   "could not save the buy order: {0}": "tidak dapat menyimpan order beli: {0}",
   "a saved Solana key is damaged": "kunci Solana yang tersimpan rusak",
+  "Solana isn't answering right now": "Solana sedang tidak menjawab",
+  "Only one Solana service is answering right now, and it doesn't show this yet": "Saat ini hanya satu layanan Solana yang menjawab, dan layanan itu belum menampilkan ini",
   "Could not reach Solana: {0}": "Tidak dapat menjangkau Solana: {0}",
   "no free buy order number": "tidak ada nomor order beli yang kosong",
   "Could not find a free buy order number. Use Find my funds, then try again.": "Tidak ada nomor order beli yang kosong. Gunakan Temukan dana saya, lalu coba lagi.",

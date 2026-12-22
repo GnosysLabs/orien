@@ -344,6 +344,8 @@
   "The swap board isn't available here.": "Het ruilbord is hier niet beschikbaar.",
   "could not save the buy order: {0}": "kon de kooporder niet opslaan: {0}",
   "a saved Solana key is damaged": "een opgeslagen Solana-sleutel is beschadigd",
+  "Solana isn't answering right now": "Solana antwoordt nu niet",
+  "Only one Solana service is answering right now, and it doesn't show this yet": "Er antwoordt nu maar één Solana-dienst, en die toont dit nog niet",
   "Could not reach Solana: {0}": "Kan Solana niet bereiken: {0}",
   "no free buy order number": "geen vrij kooporder-nummer",
   "Could not find a free buy order number. Use Find my funds, then try again.": "Geen vrij kooporder-nummer gevonden. Gebruik Mijn tegoeden zoeken en probeer het opnieuw.",

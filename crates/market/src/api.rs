@@ -498,7 +498,7 @@ pub(crate) fn refused(error: anyhow::Error) -> Failure {
 pub(crate) type Answer = Result<Response, Failure>;
 
 /// What a buyer is told when their new order can't be read on Solana:
-/// `not_yet` when the free services don't all show it yet (as when it isn't
+/// `not_yet` when no free service shows it yet (as when it isn't
 /// finalized), else that Solana can't be reached. Never the services' own
 /// words, which name them; those go to the log.
 fn solana_unread(error: anyhow::Error, not_yet: &str) -> Failure {
