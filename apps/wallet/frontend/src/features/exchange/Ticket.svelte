@@ -408,8 +408,7 @@
         <input bind:value={ornTyped} inputmode="decimal" autocomplete="off" placeholder="0"/></label>
     {/if}
     {#if kind === 'limit'}
-      <div class="field total"><span>{t('Total (SOL)')}</span><output>{limitSol ? plainNumber(Number(limitSol), 6) : '0'}</output></div>
-      {#if totalWorth}<p class="hint">{totalWorth}</p>{/if}
+      <div class="field total"><span>{t('Total (SOL)')}</span><output><span>{limitSol ? plainNumber(Number(limitSol), 6) : '0'}</span>{#if totalWorth}<span class="worth">{totalWorth}</span>{/if}</output></div>
     {/if}
 
     <div class="share" class:off={!open} class:sell={!buying}>
@@ -468,7 +467,11 @@
   .field.only span { min-width: 0; overflow-wrap: anywhere; }
   .field.only button { flex: none; color: var(--accent); font-weight: 560; }
   .field.only button:hover { opacity: .72; }
-  .field.total output { font-weight: 520; color: var(--ink); }
+  /* The worth sits beside the total, and under it only when both don't fit. */
+  .field.total > span { flex: none; max-width: 60%; }
+  .field.total output { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 2px 7px; min-width: 0; padding-block: 8px; font-weight: 520; color: var(--ink); }
+  .field.total output span { white-space: nowrap; }
+  .field.total .worth { font-size: 11.5px; font-weight: 400; color: var(--dim); }
   .hint { margin: 0; padding: 0 0 8px; font-size: 11.5px; color: var(--dim); text-align: right; }
   .under { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; margin-top: -4px; }
   .share { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 0; min-height: 40px; border-top: 1px solid var(--divider); font-size: 12px; color: var(--dim); }
