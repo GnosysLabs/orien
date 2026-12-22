@@ -2314,5 +2314,19 @@
   "Your own words are translated for each reader after you post.": "你自己寫的文字會在發布後翻譯成每位讀者的語言。",
   "Posted. Everyone reads it in their own language.": "已發布。每個人都能用自己的語言閱讀。",
   "Adopt an Orien to put your own in the picture.": "領養一隻 Orien，就能把牠放進圖片裡。",
-  "Those captions have too many words.": "這些文字太長了。"
+  "Those captions have too many words.": "這些文字太長了。",
+  "Share offer": "分享掛單",
+  "Sell offer": "賣單",
+  "Buy order": "買單",
+  "Offer from {0}": "{0} 的賣單",
+  "Order from {0}": "{0} 的買單",
+  "{0} of {1} ORN filled": "已成交 {0} / {1} ORN",
+  "Not on the order book right now": "目前不在訂單簿上",
+  "It was filled, withdrawn, or has ended.": "已成交、已撤回或已結束。",
+  "You can buy it when the seller's wallet is open again.": "賣家的錢包再次開啟後即可購買。",
+  "Trade on desktop": "請在電腦上交易",
+  "This offer can't be read just now.": "目前無法讀取此掛單。",
+  "That offer isn't open right now.": "該掛單目前未開放。",
+  "Any offer": "所有掛單",
+  "Shared an Exchange offer": "分享了一筆交易所掛單"
 }

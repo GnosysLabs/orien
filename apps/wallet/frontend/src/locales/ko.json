@@ -2314,5 +2314,19 @@
   "Your own words are translated for each reader after you post.": "직접 쓴 문구는 게시한 뒤 읽는 사람의 언어로 번역돼요.",
   "Posted. Everyone reads it in their own language.": "게시했어요. 모두가 자기 언어로 읽을 수 있어요.",
   "Adopt an Orien to put your own in the picture.": "Orien을 입양하면 그림에 내 Orien을 넣을 수 있어요.",
-  "Those captions have too many words.": "문구가 너무 길어요."
+  "Those captions have too many words.": "문구가 너무 길어요.",
+  "Share offer": "주문 공유",
+  "Sell offer": "매도 주문",
+  "Buy order": "매수 주문",
+  "Offer from {0}": "{0}님의 매도 주문",
+  "Order from {0}": "{0}님의 매수 주문",
+  "{0} of {1} ORN filled": "{1} ORN 중 {0} ORN 체결",
+  "Not on the order book right now": "지금은 주문서에 없습니다",
+  "It was filled, withdrawn, or has ended.": "체결되었거나, 철회되었거나, 종료되었습니다.",
+  "You can buy it when the seller's wallet is open again.": "판매자의 지갑이 다시 열리면 구매할 수 있습니다.",
+  "Trade on desktop": "데스크톱에서 거래하세요",
+  "This offer can't be read just now.": "지금은 이 주문을 읽을 수 없습니다.",
+  "That offer isn't open right now.": "그 주문은 지금 열려 있지 않습니다.",
+  "Any offer": "모든 주문",
+  "Shared an Exchange offer": "거래소 주문을 공유했습니다"
 }

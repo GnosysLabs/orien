@@ -2314,5 +2314,19 @@
   "Your own words are translated for each reader after you post.": "Lời bạn tự viết sẽ được dịch cho từng người đọc sau khi đăng.",
   "Posted. Everyone reads it in their own language.": "Đã đăng. Ai cũng đọc được bằng ngôn ngữ của mình.",
   "Adopt an Orien to put your own in the picture.": "Hãy nhận nuôi Orien để đưa Orien của bạn vào ảnh.",
-  "Those captions have too many words.": "Chú thích có quá nhiều chữ."
+  "Those captions have too many words.": "Chú thích có quá nhiều chữ.",
+  "Share offer": "Chia sẻ lệnh",
+  "Sell offer": "Lệnh bán",
+  "Buy order": "Lệnh mua",
+  "Offer from {0}": "Lệnh bán của {0}",
+  "Order from {0}": "Lệnh mua của {0}",
+  "{0} of {1} ORN filled": "Đã khớp {0} trên {1} ORN",
+  "Not on the order book right now": "Hiện không có trên sổ lệnh",
+  "It was filled, withdrawn, or has ended.": "Lệnh đã khớp, đã rút hoặc đã kết thúc.",
+  "You can buy it when the seller's wallet is open again.": "Bạn có thể mua khi ví của người bán mở lại.",
+  "Trade on desktop": "Giao dịch trên máy tính",
+  "This offer can't be read just now.": "Hiện chưa đọc được lệnh này.",
+  "That offer isn't open right now.": "Lệnh đó hiện không mở.",
+  "Any offer": "Mọi lệnh",
+  "Shared an Exchange offer": "Đã chia sẻ một lệnh trên Sàn giao dịch"
 }

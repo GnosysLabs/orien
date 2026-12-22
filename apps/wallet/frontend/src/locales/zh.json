@@ -2314,5 +2314,19 @@
   "Your own words are translated for each reader after you post.": "你自己写的文字会在发布后翻译成每位读者的语言。",
   "Posted. Everyone reads it in their own language.": "已发布。每个人都能用自己的语言阅读。",
   "Adopt an Orien to put your own in the picture.": "领养一只 Orien，就能把它放进图片里。",
-  "Those captions have too many words.": "这些文字太长了。"
+  "Those captions have too many words.": "这些文字太长了。",
+  "Share offer": "分享挂单",
+  "Sell offer": "卖单",
+  "Buy order": "买单",
+  "Offer from {0}": "{0} 的卖单",
+  "Order from {0}": "{0} 的买单",
+  "{0} of {1} ORN filled": "已成交 {0} / {1} ORN",
+  "Not on the order book right now": "当前不在订单簿上",
+  "It was filled, withdrawn, or has ended.": "已成交、已撤回或已结束。",
+  "You can buy it when the seller's wallet is open again.": "卖家的钱包再次打开后即可购买。",
+  "Trade on desktop": "请在电脑上交易",
+  "This offer can't be read just now.": "暂时无法读取此挂单。",
+  "That offer isn't open right now.": "该挂单当前未开放。",
+  "Any offer": "所有挂单",
+  "Shared an Exchange offer": "分享了一笔交易所挂单"
 }

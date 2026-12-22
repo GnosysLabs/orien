@@ -48,6 +48,15 @@ fn a_plan_by_sol_spends_what_it_is_given() {
 }
 
 #[test]
+fn an_offer_fits_its_own_price_shown_to_nine_decimals() {
+    // 300 ORN for 0.03131524 SOL: 104384.13 lamports an ORN, shown as 0.000104384 SOL.
+    let offers = [Ask { id: 216, orn: 300 * ORN_UNIT, lamports: 31_315_240, mine: false }];
+    let shown = 104_384;
+    assert!(plan(&offers, By::Orn, 300 * ORN_UNIT, Some(shown)).parts.is_empty(), "rounded down, it is above its own price");
+    assert_eq!(plan(&offers, By::Orn, 300 * ORN_UNIT, Some(shown + 1)).parts, [(216, 300 * ORN_UNIT)], "the ticket asks one lamport more");
+}
+
+#[test]
 fn a_plan_honours_the_limit_the_smallest_part_and_five_offers() {
     let offers: Vec<Ask> = (1..=8).map(|i| ask(i, 10 * ORN_UNIT, 100_000_000 * i as u64, false)).collect();
     // At most five offers, and more was asked for.

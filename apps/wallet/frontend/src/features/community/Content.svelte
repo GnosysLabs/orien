@@ -6,6 +6,8 @@
   import { sharedPiece, captionOf } from '../collectables/share.ts';
   import VideoCard from '../orientube/VideoCard.svelte';
   import { sharedVideo } from '../orientube/share.ts';
+  import OfferCard from '../exchange/OfferCard.svelte';
+  import { sharedOffer } from '../exchange/share.ts';
   import Picture from '../messages/Picture.svelte';
   import Quote from './Quote.svelte';
   import { feed } from './feed.svelte.ts';
@@ -21,9 +23,10 @@
   const plain = $derived(post.kind === 'post' && !poll && !photos.length && !post.gif);
   const piece = $derived(plain ? sharedPiece(post.body) : undefined);
   const tube = $derived(plain ? sharedVideo(post.body) : undefined);
+  const offer = $derived(plain ? sharedOffer(post.body) : undefined);
   // A meme's words are on its picture. The body holds them for apps that can't draw it.
   const meme = $derived(drawable(post.meme) ? post.meme : undefined);
-  const text = $derived(meme ? '' : captionOf(piece ?? tube, f.text(post)));
+  const text = $derived(meme ? '' : captionOf(piece ?? tube ?? offer, f.text(post)));
   const link = $derived(post.link);
   function open(url: string) {
     if (f.client.offline) { f.toast('Links stay offline in the preview.'); return; }
@@ -69,6 +72,8 @@
   <SharedCard {piece}/>
 {:else if tube}
   <VideoCard id={tube.video}/>
+{:else if offer}
+  <OfferCard shared={offer}/>
 {:else if photos.length}
   <div class="photos" class:single={photos.length === 1} style:--ratio={photos.length === 1 ? shape(photos[0]!) : undefined}>
     {#each photos as photo}

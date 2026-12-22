@@ -2314,5 +2314,19 @@
   "Your own words are translated for each reader after you post.": "Kata-kata Anda sendiri diterjemahkan untuk setiap pembaca setelah diposting.",
   "Posted. Everyone reads it in their own language.": "Diposting. Semua orang membacanya dalam bahasa masing-masing.",
   "Adopt an Orien to put your own in the picture.": "Adopsi Orien untuk menampilkan Orien Anda sendiri di gambar.",
-  "Those captions have too many words.": "Keterangannya terlalu banyak kata."
+  "Those captions have too many words.": "Keterangannya terlalu banyak kata.",
+  "Share offer": "Bagikan penawaran",
+  "Sell offer": "Penawaran jual",
+  "Buy order": "Order beli",
+  "Offer from {0}": "Penawaran dari {0}",
+  "Order from {0}": "Order dari {0}",
+  "{0} of {1} ORN filled": "{0} dari {1} ORN terisi",
+  "Not on the order book right now": "Sedang tidak ada di buku pesanan",
+  "It was filled, withdrawn, or has ended.": "Sudah terisi, ditarik, atau berakhir.",
+  "You can buy it when the seller's wallet is open again.": "Anda bisa membelinya saat dompet penjual terbuka lagi.",
+  "Trade on desktop": "Perdagangkan di desktop",
+  "This offer can't be read just now.": "Penawaran ini belum bisa dibaca saat ini.",
+  "That offer isn't open right now.": "Penawaran itu sedang tidak terbuka.",
+  "Any offer": "Semua penawaran",
+  "Shared an Exchange offer": "Membagikan penawaran Bursa"
 }

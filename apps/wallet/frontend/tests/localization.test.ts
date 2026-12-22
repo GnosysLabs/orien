@@ -20,7 +20,7 @@ test('wallet forms, staking, gift cards, the exchange, the Rays shop, nesting, h
     'settings/LinkDevice', 'settings/ProfileEditor', 'settings/Featured', 'settings/Wallets', 'settings/AddWallet',
     'staking/Staking', 'staking/Card', 'staking/Sheet', 'staking/Own', 'messages/Envelope', 'messages/Wheel', 'messages/Wins',
     'exchange/Exchange', 'exchange/Chart', 'exchange/OrderBook', 'exchange/Ticket', 'exchange/Trades', 'exchange/Orders',
-    'exchange/Detail', 'exchange/Others',
+    'exchange/Detail', 'exchange/Others', 'exchange/OfferCard', 'exchange/ShareOffer',
     'community/Shop', 'community/Rays', 'community/Spotlight', 'looks/Sample',
     'collectables/Collectables', 'collectables/Clip', 'collectables/Viewer', 'collectables/Details', 'community/Pieces', 'pets/NestingPage', 'pets/TwinAsk', 'battle/Arena', 'battle/Adventure', 'orienverse/House',
     'orientube/OrienTube', 'orientube/Comments', 'orientube/CommentComposer', 'orientube/Creator', 'orientube/Maker', 'orientube/Follow', 'orientube/VideoCard',

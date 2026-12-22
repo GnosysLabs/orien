@@ -3,6 +3,7 @@ import { readPacks } from './scripts/packs.ts';
 import { typeScale } from './scripts/type-scale.ts';
 import { touchStates } from './scripts/touch-hover.ts';
 import { portal } from './scripts/portal.ts';
+import { styleOrder } from './scripts/style-order.ts';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
@@ -22,6 +23,7 @@ export default defineConfig(({ mode }) => ({
     // iPhone: nothing stays highlighted after a tap (scripts/touch-hover.ts).
     mode === 'phone' && touchStates(),
     mode === 'portal' && portal(),
+    styleOrder(),
     svelte(),
     {
       name: 'orien-avatar-license',

@@ -2314,5 +2314,19 @@
   "Your own words are translated for each reader after you post.": "自分で書いた言葉は、投稿後に読む人それぞれの言語に翻訳されます。",
   "Posted. Everyone reads it in their own language.": "投稿しました。みんなが自分の言語で読めます。",
   "Adopt an Orien to put your own in the picture.": "Orienを迎えると、自分のOrienを絵に入れられます。",
-  "Those captions have too many words.": "セリフが長すぎます。"
+  "Those captions have too many words.": "セリフが長すぎます。",
+  "Share offer": "注文を共有",
+  "Sell offer": "売り注文",
+  "Buy order": "買い注文",
+  "Offer from {0}": "{0} さんの売り注文",
+  "Order from {0}": "{0} さんの買い注文",
+  "{0} of {1} ORN filled": "{1} ORN のうち {0} ORN が約定",
+  "Not on the order book right now": "現在、注文板にありません",
+  "It was filled, withdrawn, or has ended.": "約定、取り下げ、または終了しました。",
+  "You can buy it when the seller's wallet is open again.": "売り手のウォレットが再び開くと購入できます。",
+  "Trade on desktop": "パソコンで取引できます",
+  "This offer can't be read just now.": "この注文は現在読み込めません。",
+  "That offer isn't open right now.": "その注文は現在開いていません。",
+  "Any offer": "すべての注文",
+  "Shared an Exchange offer": "取引所の注文を共有しました"
 }

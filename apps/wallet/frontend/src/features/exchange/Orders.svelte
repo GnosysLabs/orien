@@ -6,6 +6,8 @@
   import { engineText } from './engine.ts';
   import { cancelButton, cancelStatus, idle, tapCancel } from './cancelling.ts';
   import type { ExchangeSession } from './session.svelte.ts';
+  import { cardOf, sellCard } from './share.ts';
+  import ShareOffer from './ShareOffer.svelte';
 
   export type Tab = 'open' | 'history' | 'trades' | 'balances';
   // The panel under the chart: what is under way, what finished, the swaps that
@@ -86,22 +88,29 @@
         <span class="title">{offerTitle(offer, d)}</span>
         <span>{offer.offline ? t('Seller offline') : t('On the order book · waiting for a buyer')}</span>
         <span class="r">{approx(offer.sol, session.money, session.rates, settings.language)}</span>
-        <button class="action" disabled={busy} onclick={() => void withdraw(Number(offer.id))} onblur={() => { if (!asking) withdrawing = undefined; }}>
-          {withdrawing === offer.id ? t('Tap again to withdraw') : t('Withdraw')}</button>
+        <span class="acts">
+          <ShareOffer offer={sellCard(offer)} solana={session.rates}/>
+          <button class="action" disabled={busy} onclick={() => void withdraw(Number(offer.id))} onblur={() => { if (!asking) withdrawing = undefined; }}>
+            {withdrawing === offer.id ? t('Tap again to withdraw') : t('Withdraw')}</button>
+        </span>
         <span></span>
       </div>
     {/each}
     {#each list as order (order.id)}
       {@const said = cancelStatus(cancelling, order.id, order.stage)}
       {@const button = order.canCancel ? cancelButton(cancelling, order.id, 'Cancel') : null}
+      {@const card = said ? undefined : cardOf(order, session.offers, session.book?.offers ?? [])}
       <div class="line" role="presentation" onclick={() => open(order.id)}>
         <button class="title" onclick={e => { e.stopPropagation(); open(order.id); }}>{orderTitle(order, d)}</button>
         <span>{said ? t(said) : stageLine(order, d, true)}</span>
         <span class="r">{approx(order.sol, session.money, session.rates, settings.language)}</span>
-        {#if button}
-          <button class="action" disabled={busy || button.disabled} aria-busy={cancelling.working === order.id} onclick={e => { e.stopPropagation(); void cancel(order); }} onblur={() => { if (cancelling.working === undefined) cancelling = { ...cancelling, confirming: undefined }; }}>
-            {t(button.label)}</button>
-        {:else}<span></span>{/if}
+        <span class="acts" role="presentation" onclick={e => e.stopPropagation()}>
+          {#if card}<ShareOffer offer={card} solana={session.rates}/>{/if}
+          {#if button}
+            <button class="action" disabled={busy || button.disabled} aria-busy={cancelling.working === order.id} onclick={() => void cancel(order)} onblur={() => { if (cancelling.working === undefined) cancelling = { ...cancelling, confirming: undefined }; }}>
+              {t(button.label)}</button>
+          {/if}
+        </span>
         <ChevronRight size={14}/>
       </div>
     {/each}
@@ -128,7 +137,8 @@
   .title { text-align: left; color: var(--ink); font-weight: 520; }
   .r { text-align: right; }
   .line :global(svg) { color: var(--dim); }
-  .action { min-height: 28px; }
+  .acts { display: flex; align-items: center; justify-content: flex-end; gap: 8px; cursor: default; }
+  .acts :global(.action) { min-height: 28px; }
   .line.mine { cursor: default; }
   .field { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; padding: 0 var(--gx); border-bottom: 1px solid var(--divider); color: var(--dim); }
   .field input { flex: 1; min-width: 0; text-align: right; outline: none; color: var(--ink); }

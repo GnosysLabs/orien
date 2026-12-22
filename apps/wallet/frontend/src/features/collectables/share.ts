@@ -2,6 +2,7 @@ import { getContext, setContext } from 'svelte';
 import type { CollectableRow, CommunityClient } from '../../services/community.ts';
 import type { Person } from '../../services/messages.ts';
 import type { MessageTarget } from '../messages/mailbox.svelte.ts';
+import type { BoardOffer, ReadBoard } from '../exchange/share.ts';
 import { clipUrl } from './collections.ts';
 
 export type Piece = { collection: string; n: number };
@@ -17,6 +18,11 @@ export type Sharing = {
   watch?: (id: string, chat?: MessageTarget) => void;
   /** Opens someone's page in OrienTube. Absent where OrienTube can't play yet. */
   creator?: (name: string) => void;
+  /** The Market's list of open Exchange offers (exchange/share.ts reads it). */
+  offers?: ReadBoard;
+  /** Opens the Exchange with this offer filled in, to look over before anything is bought or sold.
+   *  Absent where there is no Exchange, as on phones. */
+  trade?: (offer: BoardOffer) => void;
   send?: (destination: Destination, body: string, clientId: string) => Promise<unknown>;
   /** Who can be sent a direct message: with no name, the people last written with. */
   people?: (name: string) => Promise<Person[]>;
@@ -36,11 +42,14 @@ export function sharedPiece(body?: string | null): SharedPiece | undefined {
   return { collection, n, url: match[1], caption: body.slice(0, match.index).trimEnd() };
 }
 
-/** The words shown above a shared piece or video: everything but its link. */
-export function captionOf(piece: { url: string; caption: string } | undefined, text: string) {
+/** The words shown above a shared piece, video or offer: everything but its link, and the line
+ *  that says an offer in words (the last one, whatever language `text` is translated into). */
+export function captionOf(piece: { url: string; caption: string; line?: boolean } | undefined, text: string) {
   if (!piece) return text;
   if (!piece.caption) return '';
-  return text.endsWith(piece.url) ? text.slice(0, -piece.url.length).trimEnd() : text;
+  if (!text.endsWith(piece.url)) return text;
+  const said = text.slice(0, -piece.url.length).trimEnd();
+  return piece.line ? said.slice(0, Math.max(0, said.lastIndexOf('\n'))).trimEnd() : said;
 }
 
 // Visible cards for the same account and collection share a single poll.

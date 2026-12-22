@@ -15,6 +15,7 @@
   import Orders, { type Tab } from './Orders.svelte';
   import Others from './Others.svelte';
   import type { ExchangeSession } from './session.svelte.ts';
+  import type { BoardOffer } from './share.ts';
   import Ticket from './Ticket.svelte';
   import Trades from './Trades.svelte';
   import { engineText } from './engine.ts';
@@ -76,6 +77,11 @@
   export function buy() {
     detail = undefined;
     ticket?.buy();
+  }
+  /** An offer shared in a chat or Community, filled in to look over. Only that offer is traded with. */
+  export function take(shared: BoardOffer) {
+    detail = undefined;
+    ticket?.fill({ id: shared.offer, price: shared.price, orn: shared.orn, sol: shared.sol, name: shared.name, depth: 1 }, shared.side === 'sell' ? 'buy' : 'sell', true);
   }
   export function keyboard(event: KeyboardEvent) {
     if (event.key !== 'Escape') return;
@@ -170,8 +176,8 @@
   dt { font-size: 12px; color: var(--dim); margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   dd { margin: 0; font-size: clamp(15px, 1.25vw, 18px); font-weight: 505; line-height: 1.3; letter-spacing: -.03em; color: var(--ink); white-space: nowrap; }
   dt small { font-size: inherit; color: var(--quiet); }
-  .hero dt { color: var(--ink); font-weight: 540; }
-  .hero dd { font-size: clamp(20px, 1.8vw, 26px); letter-spacing: -.035em; }
+  .hero dt { margin-bottom: 1px; font-size: clamp(15px, 1.3vw, 18px); line-height: 1.3; letter-spacing: -.02em; color: var(--ink); font-weight: 580; }
+  .hero dd { font-size: clamp(17px, 1.45vw, 21px); letter-spacing: -.035em; }
   dd.up { color: var(--good); }
   dd.down { color: var(--danger, #e5675d); }
   .tools { flex: none; display: flex; align-items: center; gap: 10px; padding: 0 var(--gx) 0 clamp(14px, 1.8vw, 30px); border-left: 1px solid var(--stroke); }
@@ -180,7 +186,7 @@
   .trade { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 73fr) minmax(300px, 27fr); }
   .left, .right { display: grid; min-height: 0; min-width: 0; }
   .left { grid-template-rows: minmax(0, 1fr) clamp(180px, 31%, 300px); border-right: 1px solid var(--stroke); }
-  .upper { display: grid; grid-template-columns: minmax(0, 48fr) minmax(238px, 25fr); min-height: 0; min-width: 0; border-bottom: 1px solid var(--stroke); }
+  .upper { display: grid; grid-template-columns: minmax(0, 48fr) minmax(252px, 25fr); min-height: 0; min-width: 0; border-bottom: 1px solid var(--stroke); }
   .right { grid-template-rows: auto minmax(0, 1fr); }
   .cell { min-height: 0; min-width: 0; overflow: hidden; }
   .chart { border-right: 1px solid var(--stroke); }
@@ -198,7 +204,7 @@
      so the order book is never pushed out of view below the fold. */
   @container (max-width: 1029px) {
     .trade { grid-template-columns: minmax(0, 1fr) 268px; }
-    .upper { grid-template-columns: minmax(0, 1fr) minmax(190px, 220px); }
+    .upper { grid-template-columns: minmax(0, 1fr) 246px; }
   }
   /* Narrower still: the chart takes the full width, with the order book and the ticket
      side by side right under it. */

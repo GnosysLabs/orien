@@ -5,6 +5,7 @@ import { ogLink, ogPicture } from './og.ts';
 import { dressSample, outfitNow, sampleEffects, sampleOrien, sampleOwned, stickerPack } from './wardrobe.ts';
 import { PACK } from '../features/pets/stickers.ts';
 import { squareGif, tallGif, wideGif } from './gif.ts';
+import { offerLine, offerLink } from '../features/exchange/share.ts';
 import { sampleCrews } from './crew.ts';
 import { sampleShouts } from './messages.ts';
 import { made, sampleMemes, troupe } from './memes.ts';
@@ -103,6 +104,7 @@ export function sampleCommunity(
   });
   const posts: Post[] = [
     // Feed pages run by id, so a newer sample still has the higher id.
+    make(106,2,'First time selling, be gentle. #mining\n' + offerLine('sell', 800, 3.224) + '\n' + offerLink({ side: 'sell', offer: 203 }), {created:now-150}),
     make(105,5,'ORN straight to the moon', {gif:squareGif, rays:2, created:now-240}),
     first,
     make(104,3,'Send this to anyone who wants to start mining https://orien.network/try/', {link:ogLink, created:now-700,
@@ -186,7 +188,7 @@ export function sampleCommunity(
         const top = (r.only === 'people' || r.only === 'foryou') && !r.before && !r.skip && !r.tag && !r.about
           ? {spotlight:lit().map(s => ({...find(s.post), spotlight:{starts:s.starts, ends:s.ends}}))} : {};
         const from = r.skip ?? 0;
-        return {posts:rows.slice(from,from+4), more:rows.length>from+4, max:500, ...top};
+        return {posts:rows.slice(from,from+5), more:rows.length>from+5, max:500, ...top};
       }
       case 'thread': return {post:find(r.id),replies:replies.filter(p => p.parent === r.id && shown(p.author!))};
       case 'tags': return {tags};

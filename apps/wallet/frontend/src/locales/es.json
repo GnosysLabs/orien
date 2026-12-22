@@ -2315,5 +2315,19 @@
   "Your own words are translated for each reader after you post.": "Lo que escribas tú se traduce para cada lector después de publicar.",
   "Posted. Everyone reads it in their own language.": "Publicado. Cada persona lo lee en su idioma.",
   "Adopt an Orien to put your own in the picture.": "Adopta un Orien para poner el tuyo en la imagen.",
-  "Those captions have too many words.": "Esos textos tienen demasiadas palabras."
+  "Those captions have too many words.": "Esos textos tienen demasiadas palabras.",
+  "Share offer": "Compartir oferta",
+  "Sell offer": "Oferta de venta",
+  "Buy order": "Orden de compra",
+  "Offer from {0}": "Oferta de {0}",
+  "Order from {0}": "Orden de {0}",
+  "{0} of {1} ORN filled": "{0} de {1} ORN completados",
+  "Not on the order book right now": "Ahora no está en el libro de órdenes",
+  "It was filled, withdrawn, or has ended.": "Se completó, se retiró o ha terminado.",
+  "You can buy it when the seller's wallet is open again.": "Podrás comprarla cuando la billetera del vendedor vuelva a estar abierta.",
+  "Trade on desktop": "Opera desde el ordenador",
+  "This offer can't be read just now.": "No se puede leer esta oferta en este momento.",
+  "That offer isn't open right now.": "Esa oferta no está abierta ahora mismo.",
+  "Any offer": "Cualquier oferta",
+  "Shared an Exchange offer": "Compartió una oferta del Intercambio"
 }

@@ -1,5 +1,6 @@
 import { sharedVideo } from '../features/orientube/share.ts';
 import { sharedPiece } from '../features/collectables/share.ts';
+import { sharedOffer } from '../features/exchange/share.ts';
 import { crewNotice, crewWin } from '../features/crew/notices.ts';
 import type { Look, Photo as PostPhoto, Post } from './community.ts';
 import type { Label } from '../labels.ts';
@@ -382,6 +383,8 @@ export function messageText(message: Message, t: (key: Label) => string): string
   if (message.kind === 'photo' || message.pictures?.length) return message.body && message.body !== 'Photo' ? message.body : t('Sent a picture');
   const tube = sharedVideo(message.body);
   const piece = sharedPiece(message.body);
+  const offer = sharedOffer(message.body);
+  if (offer) return offer.caption || t('Shared an Exchange offer');
   return tube ? tube.caption || t('OrienTube video') : piece ? piece.caption || t('Shared a collectable') : message.body;
 }
 

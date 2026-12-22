@@ -2314,5 +2314,19 @@
   "Your own words are translated for each reader after you post.": "आपके अपने शब्द पोस्ट करने के बाद हर पढ़ने वाले के लिए अनुवाद किए जाते हैं।",
   "Posted. Everyone reads it in their own language.": "पोस्ट हो गया। हर कोई इसे अपनी भाषा में पढ़ता है।",
   "Adopt an Orien to put your own in the picture.": "तस्वीर में अपना Orien लाने के लिए एक Orien अपनाएँ।",
-  "Those captions have too many words.": "इन कैप्शन में बहुत ज़्यादा शब्द हैं।"
+  "Those captions have too many words.": "इन कैप्शन में बहुत ज़्यादा शब्द हैं।",
+  "Share offer": "ऑफ़र साझा करें",
+  "Sell offer": "बिक्री ऑफ़र",
+  "Buy order": "खरीद ऑर्डर",
+  "Offer from {0}": "{0} का ऑफ़र",
+  "Order from {0}": "{0} का ऑर्डर",
+  "{0} of {1} ORN filled": "{1} में से {0} ORN पूरे हुए",
+  "Not on the order book right now": "अभी ऑर्डर बुक में नहीं है",
+  "It was filled, withdrawn, or has ended.": "यह पूरा हो गया, वापस ले लिया गया या समाप्त हो गया है।",
+  "You can buy it when the seller's wallet is open again.": "विक्रेता का वॉलेट फिर से खुलने पर आप इसे खरीद सकते हैं।",
+  "Trade on desktop": "कंप्यूटर पर ट्रेड करें",
+  "This offer can't be read just now.": "यह ऑफ़र अभी पढ़ा नहीं जा सकता।",
+  "That offer isn't open right now.": "वह ऑफ़र अभी खुला नहीं है।",
+  "Any offer": "कोई भी ऑफ़र",
+  "Shared an Exchange offer": "एक्सचेंज का एक ऑफ़र साझा किया"
 }
