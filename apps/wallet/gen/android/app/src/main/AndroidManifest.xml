@@ -37,6 +37,20 @@
             <!-- DEEP LINK PLUGIN. AUTO-GENERATED. DO NOT REMOVE. -->
         </activity>
 
+        <!-- An OrienTube video by itself, in picture in picture (VideoActivity.kt).
+             See-through until it shrinks, so the wallet behind it never stops. -->
+        <activity
+            android:name=".VideoActivity"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|density"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="OrienTube"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="${applicationId}.video"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- Notifications through Firebase (Push.kt). -->
         <service
             android:name=".PushService"

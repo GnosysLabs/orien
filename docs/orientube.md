@@ -46,8 +46,11 @@ the stream runs behind the page while a video plays, because iOS won't start pic
 in picture for a video inside a web page. It takes over when the app is left or the
 video's page is closed (`orien-video-leave`), and its return button opens the page
 again (`orien-video`). Its audio session must stay mixed: otherwise starting the copy
-pauses the page's video. On Android (`MainActivity.kt`) the whole app shrinks, so it
-starts only when the app is left, and the page shows just the video (`orien-pip`).
+pauses the page's video. Android shrinks a whole activity, so there are two ways.
+When the app is left, `MainActivity.kt` shrinks and the page shows just the video
+(`orien-pip`). When the video's page is closed inside the app, `VideoActivity.kt`, a
+window of its own with only the player, pops out and the wallet stays full screen.
+Its return button opens the page again at the same second (`orien-video`).
 
 Market stores comments and likes separately from Community posts. Members
 who can watch a video can comment and reply. Top comments sorts by likes,

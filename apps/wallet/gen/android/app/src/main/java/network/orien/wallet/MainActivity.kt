@@ -4,6 +4,7 @@ import android.app.PictureInPictureParams
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
@@ -19,6 +20,16 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 
 class MainActivity : TauriActivity() {
+  companion object {
+    private var current: MainActivity? = null
+
+    /** From the small picture's return button: the video's page, where it got to. */
+    fun watch(from: Context, id: String, at: Double) {
+      from.startActivity(Intent(from, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+      current?.web?.evaluateJavascript("window.dispatchEvent(new CustomEvent('orien-video', { detail: { id: '$id', at: $at } }))", null)
+    }
+  }
+
   // The camera cutout (or the status bar strip), in CSS pixels: top, right,
   // bottom, left. Many web views report no safe area for a cutout, so the
   // page asks for these instead (window.OrienAndroid.insets()).
@@ -27,11 +38,14 @@ class MainActivity : TauriActivity() {
   // An OrienTube video is playing: leaving the app shrinks it to the
   // phone's own picture in picture instead of stopping it.
   private var video = false
+  // Its own small screen is opening over the wallet, which stays awake.
+  private var popping = false
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     Bio.activity = this
+    current = this
     val content = findViewById<View>(android.R.id.content)
     ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
       // Keep inputs above the keyboard. Forward cutout insets to the WebView
@@ -58,6 +72,7 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(object {
       @JavascriptInterface fun insets(): String = safe
       @JavascriptInterface fun video(playing: Boolean) { runOnUiThread { watch(playing) } }
+      @JavascriptInterface fun popVideo(url: String, id: String, at: Double) { runOnUiThread { pop(url, id, at) } }
       @JavascriptInterface fun isPlayBuild(): Boolean = BuildConfig.PLAY_BUILD
       // Android's web view refuses the page's own clipboard, so Copy and
       // Paste go through the app's.
@@ -84,8 +99,18 @@ class MainActivity : TauriActivity() {
 
   private fun watch(playing: Boolean) {
     video = playing
+    if (playing && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) VideoActivity.close()
     // From Android 12 the system does it by itself, also for a swipe home.
     if (pictures && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setPictureInPictureParams(shape())
+  }
+
+  /** A playing video's page is closing: the video goes on in a screen of its own. */
+  private fun pop(url: String, id: String, at: Double) {
+    watch(false)
+    if (!pictures || Build.VERSION.SDK_INT < Build.VERSION_CODES.O || isInPictureInPictureMode || !VideoActivity.playable(url, id)) return
+    popping = true
+    startActivity(Intent(this, VideoActivity::class.java).putExtra("url", url).putExtra("id", id).putExtra("at", at)
+      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION or Intent.FLAG_ACTIVITY_NO_ANIMATION))
   }
 
   @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
@@ -103,7 +128,17 @@ class MainActivity : TauriActivity() {
   override fun onPause() {
     super.onPause()
     // Pausing the app pauses its page; in the small picture it plays on.
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isInPictureInPictureMode) web?.onResume()
+    if (popping || Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isInPictureInPictureMode) web?.onResume()
+  }
+
+  override fun onResume() {
+    super.onResume()
+    popping = false
+  }
+
+  override fun onDestroy() {
+    if (current === this) current = null
+    super.onDestroy()
   }
 
   override fun onStop() {
