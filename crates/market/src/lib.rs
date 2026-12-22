@@ -32,6 +32,7 @@ pub mod images;
 pub mod links;
 pub mod mail;
 pub mod nicknames;
+pub mod memes;
 pub mod messages;
 pub mod moderation;
 mod spam;

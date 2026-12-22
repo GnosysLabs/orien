@@ -530,7 +530,7 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    fn may_post(&self, account: i64) -> Result<()> {
+    pub(crate) fn may_post(&self, account: i64) -> Result<()> {
         self.posting_open(account, now())?;
         if self.verified_wallets(account)?.is_empty() {
             bail!("verify one of your wallets first: only accounts with a verified wallet can post");
@@ -874,6 +874,9 @@ impl Store {
             }
             if let Some(gif) = self.post_gif(id)? {
                 post["gif"] = gif;
+            }
+            if let Some(meme) = self.meme_of(id, viewer)? {
+                post["meme"] = meme;
             }
             if let Some(link) = self.post_link(id)? {
                 post["link"] = link;
@@ -1732,6 +1735,8 @@ pub struct NewPost {
     gif: Option<Gif>,
     /// The post this one quotes.
     quote: Option<i64>,
+    /// A meme from the meme maker (memes.rs), on its own.
+    meme: Option<crate::memes::NewMeme>,
 }
 
 /// A GIF the person picked in KLIPY's search, as KLIPY gave it to their
@@ -1778,9 +1783,16 @@ pub struct NewPoll {
     hours: u64,
 }
 
-async fn new_post(State(app): State<Arc<App>>, headers: HeaderMap, Json(given): Json<NewPost>) -> Result<Response, Failure> {
+async fn new_post(State(app): State<Arc<App>>, headers: HeaderMap, Json(mut given): Json<NewPost>) -> Result<Response, Failure> {
     let author = app.signed_in(&headers)?;
     let _writer = app.writers.lock(author).await;
+    if let Some(meme) = given.meme.take() {
+        let alone = given.body.trim().is_empty() && given.pictures.is_empty() && given.gif.is_none() && given.poll.is_none();
+        if !alone || given.parent.is_some() || given.reply_to.is_some() || given.quote.is_some() {
+            return Err(Failure::Refused("a meme is posted on its own".into()));
+        }
+        return crate::memes::publish(&app, author, meme).await;
+    }
     let media = !given.pictures.is_empty() || given.poll.is_some() || given.gif.is_some();
     if given.body.chars().count() > MAX_POST {
         return Err(Failure::Refused(format!("a post is at most {MAX_POST} characters")));

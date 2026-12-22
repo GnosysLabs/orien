@@ -2303,5 +2303,17 @@
   "Another wallet operation is in progress. Wait for it to finish.": "Hay otra operación de la billetera en curso. Espera a que termine.",
   "Could not read the selected wallet.": "No se pudo leer la billetera seleccionada.",
   "The payment or balance changed. Check Activity and review again.": "El pago o el saldo cambió. Revisa la Actividad y vuelve a comprobarlo.",
-  "Link wallet": "Vincular billetera"
+  "Link wallet": "Vincular billetera",
+  "Make a meme": "Crear un meme",
+  "Remix": "Remezclar",
+  "Remix {0}’s meme": "Remezclar el meme de {0}",
+  "Remix of {0}": "Remix del meme de {0}",
+  "Another caption": "Otro texto",
+  "Starring": "En el reparto",
+  "Type right on the picture. Tap an Orien to change its mood.": "Escribe directamente en la imagen. Toca un Orien para cambiarle el ánimo.",
+  "See it as others will": "Míralo como lo verán los demás",
+  "Your own words are translated for each reader after you post.": "Lo que escribas tú se traduce para cada lector después de publicar.",
+  "Posted. Everyone reads it in their own language.": "Publicado. Cada persona lo lee en su idioma.",
+  "Adopt an Orien to put your own in the picture.": "Adopta un Orien para poner el tuyo en la imagen.",
+  "Those captions have too many words.": "Esos textos tienen demasiadas palabras."
 }

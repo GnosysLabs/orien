@@ -2302,5 +2302,17 @@
   "Unavailable in this build.": "Indisponible dans cette version de l’appli.",
   "Another wallet operation is in progress. Wait for it to finish.": "Une autre opération du portefeuille est en cours. Attendez qu’elle se termine.",
   "Could not read the selected wallet.": "Impossible de lire le portefeuille sélectionné.",
-  "The payment or balance changed. Check Activity and review again.": "Le paiement ou le solde a changé. Consultez Activité, puis vérifiez à nouveau."
+  "The payment or balance changed. Check Activity and review again.": "Le paiement ou le solde a changé. Consultez Activité, puis vérifiez à nouveau.",
+  "Make a meme": "Créer un mème",
+  "Remix": "Remixer",
+  "Remix {0}’s meme": "Remixer le mème de {0}",
+  "Remix of {0}": "Remix de {0}",
+  "Another caption": "Autre légende",
+  "Starring": "Avec",
+  "Type right on the picture. Tap an Orien to change its mood.": "Écrivez directement sur l’image. Appuyez sur un Orien pour changer son humeur.",
+  "See it as others will": "Comme les autres le verront",
+  "Your own words are translated for each reader after you post.": "Vos propres textes sont traduits pour chaque lecteur après la publication.",
+  "Posted. Everyone reads it in their own language.": "Publié. Chacun le lit dans sa langue.",
+  "Adopt an Orien to put your own in the picture.": "Adoptez un Orien pour mettre le vôtre dans l’image.",
+  "Those captions have too many words.": "Ces légendes contiennent trop de mots."
 }

@@ -12,7 +12,8 @@
 //! whoever asks.
 //!
 //! Community posts and their replies are public like the group chat, and
-//! are translated and kept the same way, per post and language.
+//! are translated and kept the same way, per post and language. A meme's
+//! captions are its post's body, one a line, and stay one a line.
 //!
 //! Group chats (crews among them) are translated for their members, per
 //! message and language, leaving out the messages of anyone who turned
@@ -237,7 +238,7 @@ impl Store {
                  WHERE m.id = ?1 AND m.removed = 0 AND ?3 = 0 AND ?4 = 0"
             }
             // Posts people wrote (not the network's own), not removed.
-            Place::Post => {
+            Place::Post | Place::Meme => {
                 "SELECT m.body, t.body, t.message IS NOT NULL
                  FROM posts m LEFT JOIN post_translations t ON t.message = m.id AND t.lang = ?2
                  WHERE m.id = ?1 AND m.removed = 0 AND m.kind = 'post' AND m.author IS NOT NULL AND ?3 = 0 AND ?4 = 0"
@@ -323,7 +324,7 @@ impl Store {
     fn keep_translation(&self, place: Place, id: i64, lang: &str, body: Option<&str>) -> Result<()> {
         let table = match place {
             Place::Room => "room_translations",
-            Place::Post => "post_translations",
+            Place::Post | Place::Meme => "post_translations",
             Place::Announcement => "announcement_translations",
             Place::TubeComment => "tube_comment_translations",
             Place::TubeTitle => "tube_title_translations",
@@ -459,6 +460,10 @@ impl Translator {
             };
             let translated =
                 text.and_then(Value::as_str).map(str::trim).filter(|t| !t.is_empty() && *t != original.trim());
+            // A meme's captions go back on its picture line by line.
+            if matches!(place, Place::Meme) && translated.is_some_and(|t| t.lines().count() != original.lines().count()) {
+                continue;
+            }
             // A translation many times longer than its message is not one.
             if translated.is_some_and(|t| t.chars().count() > original.chars().count() * 4 + 200) {
                 continue;
@@ -529,6 +534,8 @@ pub(crate) fn ask(key: &str, title: &str, system: &str, user: &str, seconds: u64
 pub(crate) enum Place {
     Room,
     Post,
+    /// A post that is a meme (memes.rs), kept with the other posts.
+    Meme,
     Announcement,
     TubeComment,
     TubeTitle,
@@ -544,6 +551,7 @@ impl Place {
             Place::TubeComment => "messages from the comments under videos about the Orien cryptocurrency (ORN)",
             Place::TubeTitle => "messages that are titles of videos in the Orien cryptocurrency (ORN) community",
             Place::TubeDescription => "messages that are descriptions of videos in the Orien cryptocurrency (ORN) community",
+            Place::Meme => "messages that are the captions on memes, one caption a line, in the Orien cryptocurrency (ORN) community",
             Place::Bio => "messages in which members of the Orien cryptocurrency (ORN) community introduce themselves",
             _ => "messages from a public group chat about the Orien cryptocurrency (ORN)",
         }
@@ -563,6 +571,11 @@ impl Place {
                  and \"(DJ Kay Remix) Lost Boys\" in Spanish is \"(Remix de DJ Kay) Niños perdidos\". \
                  Leave words written in decorative symbols (like \"₵HØ§ΞИ\") exactly as they are."
             }
+            Place::Meme => {
+                "Write each caption the way a native speaker would write that meme: casual, short and just as funny, never word for word. \
+                 Keep the same number of lines in the same order, separated by \\n, even when only some lines need translating. \
+                 Keep names and the words Orien, ORN and Rays unchanged."
+            }
             _ => "Keep names unchanged.",
         }
     }
@@ -577,7 +590,13 @@ pub fn room_translate(app: &App, lang: &str, ids: &[i64]) -> Result<BTreeMap<i64
 
 /// The same for Community posts and replies.
 pub fn post_translate(app: &App, lang: &str, ids: &[i64]) -> Result<BTreeMap<i64, Option<String>>> {
-    translate_in(app, Place::Post, lang, ids)
+    let memes = app.store().memes_among(&ids[..ids.len().min(MOST)])?;
+    let posts: Vec<i64> = ids.iter().copied().filter(|id| !memes.contains(id)).collect();
+    let mut done = translate_in(app, Place::Post, lang, &posts)?;
+    if !memes.is_empty() {
+        done.extend(translate_in(app, Place::Meme, lang, &memes)?);
+    }
+    Ok(done)
 }
 
 /// The same for Orien Announcements.

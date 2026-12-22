@@ -1,31 +1,29 @@
 <script lang="ts">
-  import Repeat from '@lucide/svelte/icons/wand-sparkles';
+  import Wand from '@lucide/svelte/icons/wand-sparkles';
   import { display } from '../../preferences.svelte.ts';
-  import { feed } from '../community/feed.svelte.ts';
   import MemeView from './MemeView.svelte';
-  import { read, reader, translate } from './reader.svelte.ts';
+  import { read } from './reader.ts';
   import { template } from './templates.ts';
   import type { Meme } from './meme.ts';
 
-  /** A meme on a post, in the reader's language. */
-  let { meme, by }: { meme: Meme; by?: string } = $props();
-  const f = feed();
-  const { t } = display();
+  /** A meme on a post, in the reader's language. `translation` is the Market's, for typed words. */
+  let { meme, translation, translating = true, remix, profile }: {
+    meme: Meme; translation?: string | null; translating?: boolean; remix?: () => void; profile?: (name: string) => void;
+  } = $props();
+  const { t, format, settings } = display();
   const T = $derived(template(meme.template));
   let original = $state(false);
-  const mine = $derived(read(meme));
-  const language = $derived(new Intl.DisplayNames(['en'], { type: 'language' }).of(meme.lang));
-  // Typed words: asked for once this reader's language needs them.
-  $effect(() => { if (mine.waiting) void translate(meme, reader.lang); });
+  const mine = $derived(read(meme, settings.language, translation));
+  const shown = $derived(translating && mine.translated && !original);
+  const from = $derived(meme.from && format('Remix of {0}', '\n').split('\n'));
 </script>
 
 <div class="made" style:--ratio={T.w / T.h}>
-  <MemeView {meme} words={original ? meme.words : mine.words} lang={original ? meme.lang : reader.lang}/>
+  <MemeView {meme} words={shown ? mine.words : meme.words} lang={shown ? settings.language : meme.lang}/>
   <div class="line wrap under">
-    <button class="action remix" onclick={() => { if (f.verify()) f.dialog = { kind: 'meme', from: meme, by }; }}><Repeat size={14}/>Remix{#if meme.remixes}<b>{meme.remixes}</b>{/if}</button>
-    {#if meme.from}<span class="muted">Remix of <button class="link" onclick={() => f.profile(meme.from!)}>{meme.from}</button></span>{/if}
-    {#if mine.translated}
-      <span class="muted">{original ? 'Written in ' : 'Translated from '}{language}</span>
+    {#if remix}<button class="action remix" onclick={remix}><Wand size={14}/>{t('Remix')}{#if meme.remixes}<b>{meme.remixes.toLocaleString(settings.language)}</b>{/if}</button>{/if}
+    {#if meme.from && from}<span class="muted">{from[0]}<button class="link" onclick={() => profile?.(meme.from!.name)}>{meme.from.name}</button>{from[1]}</span>{/if}
+    {#if translating && mine.translated}
       <button class="link muted" onclick={() => original = !original}>{t(original ? 'Show translation' : 'Show original')}</button>
     {/if}
   </div>

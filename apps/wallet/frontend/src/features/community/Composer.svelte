@@ -158,7 +158,7 @@
       <button class="icon" aria-label={t('Add a GIF')} title={t('Add a GIF')} disabled={!available}
         onclick={() => f.dialog = { kind: 'gif', draft }}><strong>GIF</strong></button>
       {#if !parent}
-        <button class="icon" aria-label="Make a meme" title="Make a meme" disabled={!available}
+        <button class="icon" aria-label={t('Make a meme')} title={t('Make a meme')} disabled={!available}
           onclick={() => { if (f.verify()) f.dialog = { kind: 'meme' }; }}><strong>Meme</strong></button>
       {/if}
       {#if !parent}

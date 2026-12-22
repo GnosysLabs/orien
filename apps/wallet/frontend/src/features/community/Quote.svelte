@@ -5,6 +5,10 @@
   import Name from '../looks/Name.svelte';
   import { lookOf } from '../looks/known.svelte.ts';
   import Picture from '../messages/Picture.svelte';
+  import { display } from '../../preferences.svelte.ts';
+  import MemeView from '../memes/MemeView.svelte';
+  import { read } from '../memes/reader.ts';
+  import { drawable } from '../memes/templates.ts';
 
   function count(n: number | undefined, word: string) {
     return (n ?? 0).toLocaleString() + ' ' + (n === 1 ? word : word === 'reply' ? 'replies' : word + 's');
@@ -13,8 +17,8 @@
   let { post, picture, open, text }: {
     post: Quote; picture?: (file: string) => Promise<string>; open?: (id: number) => void; text?: string;
   } = $props();
-  import MemeView from '../memes/MemeView.svelte';
-  import { read } from '../memes/reader.svelte.ts';
+  const { settings } = display();
+  const meme = $derived(!post.gone && drawable(post.meme) ? post.meme : undefined);
 </script>
 
 {#if post.gone}
@@ -28,8 +32,8 @@
     {#if art}<img class="art" src={art} alt=""/>{/if}
     <div><Avatar {name} id={post.author?.id} file={post.author?.picture} kind={network ? 'room' : 'direct'} look={network ? null : lookOf(post.author)} load={picture} size={22}/>
       <strong>{#if network}{name}{:else}<Name {name} look={lookOf(post.author)} sign={13}/>{/if}</strong> · {new Date(post.created * 1000).toLocaleDateString()}</div>
-    <p>{network ? headlines[post.kind] ?? 'Orien Network' : text ?? post.body}</p>
-    {#if post.meme}<span class="meme"><MemeView meme={post.meme} words={read(post.meme).words}/></span>{/if}
+    {#if !meme}<p>{network ? headlines[post.kind] ?? 'Orien Network' : text ?? post.body}</p>{/if}
+    {#if meme}<span class="meme"><MemeView {meme} words={read(meme, settings.language, text === post.body ? null : text).words} lang={settings.language}/></span>{/if}
     {#if photo}<span><Picture file={photo.name} load={picture}/></span>
     {:else if post.gif && klipy(post.gif.preview)}<img src={post.gif.preview} alt="GIF"/>{/if}
     {#if post.link?.title}<p>{post.link.title}</p>{/if}

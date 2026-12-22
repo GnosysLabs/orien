@@ -2302,5 +2302,17 @@
   "Unavailable in this build.": "Indisponível nesta versão.",
   "Another wallet operation is in progress. Wait for it to finish.": "Outra operação da carteira está em andamento. Aguarde a conclusão.",
   "Could not read the selected wallet.": "Não foi possível ler a carteira selecionada.",
-  "The payment or balance changed. Check Activity and review again.": "O pagamento ou o saldo mudou. Confira a Atividade e revise de novo."
+  "The payment or balance changed. Check Activity and review again.": "O pagamento ou o saldo mudou. Confira a Atividade e revise de novo.",
+  "Make a meme": "Criar um meme",
+  "Remix": "Remixar",
+  "Remix {0}’s meme": "Remixar o meme de {0}",
+  "Remix of {0}": "Remix do meme de {0}",
+  "Another caption": "Outra legenda",
+  "Starring": "No elenco",
+  "Type right on the picture. Tap an Orien to change its mood.": "Escreva direto na imagem. Toque em um Orien para mudar o humor dele.",
+  "See it as others will": "Veja como os outros vão ver",
+  "Your own words are translated for each reader after you post.": "Suas próprias palavras são traduzidas para cada leitor depois que você publica.",
+  "Posted. Everyone reads it in their own language.": "Publicado. Cada pessoa lê no próprio idioma.",
+  "Adopt an Orien to put your own in the picture.": "Adote um Orien para colocar o seu na imagem.",
+  "Those captions have too many words.": "Essas legendas têm palavras demais."
 }

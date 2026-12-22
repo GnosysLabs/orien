@@ -4,11 +4,13 @@ import type { StickerMood } from '../pets/stickers.ts';
 
 // The meme maker's engine. A template is a scene drawn here (no photos, so
 // nothing to license) with Oriens standing in it and places for words. It is
-// one SVG, so the maker shows it sharp at any size and the finished meme is
-// drawn to a picture and posted like any other photo.
+// one SVG, so it is sharp at any size. The Market's memes.rs lists the same
+// templates and keeps a meme's parts beside its post.
 
-/** An Orien in a meme: whose it is and how it looks. */
-export type Actor = { name: string; seed: number; stage?: string | null; evo?: Evo; outfit?: Outfit | null };
+/** An Orien in a meme, as it looked when the meme was made. */
+export type Actor = { seed: number; stage?: string | null; evo?: Evo; outfit?: Outfit | null };
+/** Who can be in your memes: you (a stand-in Orien until you adopt one) and friends. */
+export type Troupe = { you: Actor & { adopted: boolean }; friends: (Actor & { id: number; name: string })[] };
 /** Where an Orien stands, as the square its sticker drawing fills. The feet
  *  are at the bottom of the square; the body takes about its middle 60%.
  *  `who` 0 is the maker's own Orien, 1 and up are friends. */
@@ -34,15 +36,19 @@ export type Meme = {
   /** The language the words were written in. */
   lang: string;
   /** The mood of each Orien in the scene, where it was changed. */
-  moods: (StickerMood | undefined)[];
+  moods: (StickerMood | null)[];
   actors: Actor[];
-  /** Whose meme this one was remixed from, and how many remixes it has. */
-  from?: string; remixes?: number;
+  /** The meme this one was remixed from, and how many remixes it has. */
+  from?: { id: number; name: string } | null; remixes?: number;
 };
+/** A meme about to be posted. The Market adds the Oriens itself. */
+export type NewMeme = Omit<Meme, 'actors' | 'from' | 'remixes'> & { friend?: number; from?: number };
+/** A meme to remix: its post and whose it is. */
+export type Remix = { id: number; name: string; meme: Meme };
 
 let serial = 0;
 /** The whole picture without its words. */
-export function scene(template: Template, actors: Actor[], moods: (StickerMood | undefined)[] = [], still = true) {
+export function scene(template: Template, actors: Actor[], moods: (StickerMood | null)[] = [], still = true) {
   const id = 'meme' + (++serial);
   const cast = template.cast.map((c, i) => {
     const actor = actors[(c.who ?? 0) % actors.length]!;

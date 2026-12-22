@@ -7,7 +7,6 @@
   import sky from '../../../ui/community/welcome.jpg?inline';
   import dawn from '../../../ui/community/record.jpg?inline';
   import { sampleSource, scenarios, type Scenario } from './sample.ts';
-  import { demo as memes } from '../features/memes/reader.svelte.ts';
   import type { Preferences } from '../preferences.svelte.ts';
 
   let scenario = $state<Scenario>('Sample data');
@@ -70,16 +69,6 @@
       if (page) { went = true; page.click(); }
       else if (!more) { more = true; (named('More') ?? document.querySelector<HTMLButtonElement>('button[aria-label^="Open ·"]'))?.click(); }
     }, 160);
-    return () => clearInterval(timer);
-  });
-  // The meme maker's own preview opens straight on Community.
-  if (memes) onMount(() => {
-    let tries = 0;
-    const timer = setInterval(() => {
-      const find = (text: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find(b => (b.textContent?.trim() || b.getAttribute('aria-label')) === text);
-      if (document.querySelector('.community') || ++tries > 80) { clearInterval(timer); return; }
-      (find('Community') ?? find('More') ?? document.querySelector<HTMLButtonElement>('button[aria-label^="Open ·"]'))?.click();
-    }, 120);
     return () => clearInterval(timer);
   });
   const source = $derived(sampleSource(scenario, [sky, dawn]));

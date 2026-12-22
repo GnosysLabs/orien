@@ -2302,5 +2302,17 @@
   "Unavailable in this build.": "Niet beschikbaar in deze versie van de app.",
   "Another wallet operation is in progress. Wait for it to finish.": "Er is nog een andere wallet-bewerking bezig. Wacht tot die klaar is.",
   "Could not read the selected wallet.": "De geselecteerde wallet kon niet worden gelezen.",
-  "The payment or balance changed. Check Activity and review again.": "De betaling of het saldo is gewijzigd. Bekijk Activiteit en controleer opnieuw."
+  "The payment or balance changed. Check Activity and review again.": "De betaling of het saldo is gewijzigd. Bekijk Activiteit en controleer opnieuw.",
+  "Make a meme": "Meme maken",
+  "Remix": "Remixen",
+  "Remix {0}’s meme": "Meme van {0} remixen",
+  "Remix of {0}": "Remix van {0}",
+  "Another caption": "Ander bijschrift",
+  "Starring": "Met",
+  "Type right on the picture. Tap an Orien to change its mood.": "Typ direct op de afbeelding. Tik op een Orien om de stemming te veranderen.",
+  "See it as others will": "Zo zien anderen het",
+  "Your own words are translated for each reader after you post.": "Je eigen tekst wordt na het plaatsen voor elke lezer vertaald.",
+  "Posted. Everyone reads it in their own language.": "Geplaatst. Iedereen leest het in de eigen taal.",
+  "Adopt an Orien to put your own in the picture.": "Adopteer een Orien om je eigen Orien in de afbeelding te zetten.",
+  "Those captions have too many words.": "Die bijschriften hebben te veel woorden."
 }

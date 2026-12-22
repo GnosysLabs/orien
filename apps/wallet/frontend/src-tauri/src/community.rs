@@ -38,6 +38,36 @@ pub struct Post {
     pictures: Vec<String>,
     gif: Option<Gif>,
     poll: Option<Poll>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    meme: Option<Meme>,
+}
+
+/// A meme from the meme maker. The Market puts the Oriens in it.
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Meme {
+    template: String,
+    words: Vec<String>,
+    lang: String,
+    moods: Vec<Option<String>>,
+    friend: Option<Id>,
+    from: Option<Id>,
+}
+
+impl Meme {
+    fn check(&self) -> Result<()> {
+        let word = |s: &str| (1..=32).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
+        if !word(&self.template)
+            || !word(&self.lang)
+            || self.words.len() > 8
+            || self.moods.len() > 8
+            || !self.moods.iter().flatten().all(|mood| word(mood))
+        {
+            return Err("invalid");
+        }
+        // Read together: a phrase must not slip through split over captions.
+        validate_text(self.words.join("\n").trim(), 408)
+    }
 }
 
 fn on_klipy(url: &str) -> bool {
@@ -52,6 +82,13 @@ fn on_klipy(url: &str) -> bool {
 impl Post {
     fn check(&self) -> Result<()> {
         let photos = !self.pictures.is_empty();
+        if let Some(meme) = &self.meme {
+            let alone = self.body.trim().is_empty() && !photos && self.gif.is_none() && self.poll.is_none();
+            if !alone || self.parent.is_some() || self.reply_to.is_some() || self.quote.is_some() {
+                return Err("invalid");
+            }
+            return meme.check();
+        }
         if self.pictures.len() > 4
             || self.pictures.iter().any(|s| {
                 s.is_empty()
@@ -173,6 +210,8 @@ pub enum Request {
     /// Spotlighting one of your posts on top of People: the price, the
     /// spots open and yours, then paying Rays for 1 to 3 hours.
     Spotlight {},
+    /// Whose Oriens can be in a meme of yours.
+    Troupe {},
     SpotlightBuy {
         post: Id,
         hours: u8,
@@ -549,6 +588,7 @@ impl Request {
                     | Shop {}
                     | GiftFor { .. }
                     | Spotlight {}
+                    | Troupe {}
                     | Collectables { .. }
                     | CollectablePrice { .. }
                     | CollectableFeature { .. }
@@ -612,6 +652,7 @@ impl Request {
             Collectables { collection } if crew_word(&collection) => return network.get(&format!("collectables/{collection}")),
             GiftFor { id } => return network.get(&format!("me/shop/gift/{id}")),
             Spotlight {} => return network.get("me/spotlight"),
+            Troupe {} => return network.get("community/memes/troupe"),
             Preference {} => return network.get("translation"),
             Translate { lang, ids }
                 if !ids.is_empty()
@@ -929,5 +970,12 @@ mod tests {
             ),
             Err("recovery")
         );
+        let meme = |words: Value| json!({"body":"","meme":{"template":"the-talk","words":words,"lang":"zh-TW","moods":[null,"sad"]}});
+        assert!(check(meme(json!(["One fan", ""]))).is_ok());
+        assert!(check(meme(json!(["", ""]))).is_err());
+        assert_eq!(check(meme(json!(["abandon ".repeat(6), "abandon ".repeat(6)]))), Err("recovery"));
+        let mut both = meme(json!(["One fan", ""]));
+        both["parent"] = json!(42);
+        assert!(check(both).is_err());
     }
 }

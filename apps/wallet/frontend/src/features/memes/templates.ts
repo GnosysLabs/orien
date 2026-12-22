@@ -1,4 +1,4 @@
-import type { Template } from './meme.ts';
+import type { Meme, Template } from './meme.ts';
 import { scenes as a } from './scenesA.ts';
 import { scenes as b } from './scenesB.ts';
 import { scenes as c } from './scenesC.ts';
@@ -12,3 +12,6 @@ const order = ['breaking-news', 'nope-yep', 'the-trap', 'rig-on-fire', 'big-wave
 /** Every template, in the picker's order. Each has places for words, so no two memes need be the same. */
 export const templates: Template[] = [...all].sort((x, y) => order.indexOf(x.id) - order.indexOf(y.id));
 export const template = (id: string) => templates.find(t => t.id === id) ?? templates[0]!;
+/** Whether this app can draw it. A scene from a newer app shows its captions as plain words instead. */
+export const drawable = (meme?: Meme | null): meme is Meme =>
+  !!meme?.actors?.length && templates.some(t => t.id === meme.template && t.text.length === meme.words.length);

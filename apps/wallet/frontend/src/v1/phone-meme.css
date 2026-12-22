@@ -1,0 +1,62 @@
+/* 2.0's memes in the 1.x wallet: on a post (V1Meme) and the maker (V1MemeMaker).
+   2.0's theme names mapped to the 1.x ones, and the few base classes they use. */
+.v1-meme {
+  --background: var(--ground); --panel: var(--surface); --stroke: var(--line);
+  --quiet: var(--dim); --muted: var(--faint); --divider: var(--line);
+  --selected: var(--surface-hover); --danger: var(--bad); --accent: var(--ink);
+  color: var(--ink);
+}
+.v1-meme, .v1-meme * { box-sizing: border-box; }
+.v1-meme .line { display: flex; align-items: center; min-width: 0; }
+.v1-meme .wrap { flex-wrap: wrap; }
+.v1-meme .muted { color: var(--dim); }
+
+/* On a post: the host is only a place in the 1.x card. */
+orien-meme { display: block; max-width: 100%; }
+orien-meme .v1-meme button { appearance: none; -webkit-appearance: none; margin: 0; font: inherit; letter-spacing: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+orien-meme .v1-meme svg { display: block; flex-shrink: 0; }
+orien-meme .v1-meme button.link { display: inline; height: auto; padding: 6px 0; border: 0; border-radius: 0; background: none; color: var(--ink); font-size: inherit; font-weight: 500; }
+orien-meme .v1-meme button.link.muted { color: var(--dim); font-weight: 400; }
+orien-meme .v1-meme .action { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--line); background: none; color: var(--ink); font-weight: 500; }
+@media (hover: hover) { orien-meme .v1-meme .action:hover { background: var(--surface-hover); } }
+orien-meme .v1-meme.plain { width: min(100%, 240px); margin-top: 8px; }
+
+/* The maker. 1.x's own .primary is a full-width pearl button. */
+.v1-meme-host .v1-meme .action.primary { width: auto; height: auto; box-shadow: none; background: var(--ink); color: var(--ground); font-weight: 600; }
+.v1-meme-host .v1-meme .action { white-space: nowrap; }
+.v1-meme-host .v1-meme .go .dice { flex: none; }
+.v1-meme-host .v1-meme .go .primary { flex: 1 1 0; min-width: 0; }
+.v1-meme-host .v1-meme .frame { background: var(--ground-deep); }
+
+/* On a phone it is the whole screen, clear of the notch and the home bar. The
+   picture has the room left over, so it is never under the keyboard: the 1.x
+   page ends where the keyboard starts. */
+@media (max-width: 860px) {
+  .v1-meme-host .v1-meme .layer { padding: 0; place-items: stretch; }
+  .v1-meme-host .v1-meme .frame { width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; box-shadow: none;
+    padding: var(--safe-top, 0px) var(--safe-right, 0px) 0 var(--safe-left, 0px); }
+  .v1-meme-host .v1-meme .frame > .body { flex: 1; min-height: 0; }
+  .v1-meme-host .v1-meme .maker { flex: 1; height: auto; min-height: 0; }
+  .v1-meme-host .v1-meme .side { background: var(--ground-deep); }
+  /* The board takes what the tip and the languages under it leave, so on a
+     short phone it gets smaller rather than pushing them out of sight. */
+  .v1-meme-host .v1-meme .stage { background: none; justify-content: safe center; overscroll-behavior: contain; container-type: size; }
+  .v1-meme-host .v1-meme .board { flex: none; width: min(100%, calc(max(190px, 100cqh - 136px) * var(--ratio))); }
+  .v1-meme-host .v1-meme :is(.tip, .see) { flex: none; }
+  .v1-meme-host .v1-meme .go { padding-bottom: calc(14px + var(--safe-bottom, 0px)); }
+  /* Scroll sideways to the very edge. */
+  .v1-meme-host .v1-meme .see { width: calc(100% + 28px); }
+  .v1-meme-host .v1-meme .see .chip-row { max-width: 100%; padding-inline: 14px; }
+}
+@media (max-width: 860px) and (max-height: 780px) {
+  .v1-meme-host .v1-meme .pick { width: 66px; font-size: 11px; }
+  /* Little room, as with friends to pick from: the picture needs it more. */
+  @container (max-height: 372px) { .v1-meme-host .v1-meme .tip { display: none; } }
+  @container (max-height: 372px) { .v1-meme-host .v1-meme .board { width: min(100%, calc(max(190px, 100cqh - 90px) * var(--ratio))); } }
+}
+/* Typing with the keyboard up: only the picture and Post. */
+@media (max-width: 860px) and (max-height: 580px) {
+  .v1-meme-host .v1-meme .maker:has([contenteditable]:focus) :is(.tip, .see, .picks, .costar, .adopt) { display: none; }
+  .v1-meme-host .v1-meme .maker:has([contenteditable]:focus) .board { width: min(100%, calc(100cqh * var(--ratio))); }
+  .v1-meme-host .v1-meme .maker:has([contenteditable]:focus) .go { padding-bottom: 14px; }
+}

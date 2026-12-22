@@ -7,8 +7,7 @@ import { PACK } from '../features/pets/stickers.ts';
 import { squareGif, tallGif, wideGif } from './gif.ts';
 import { sampleCrews } from './crew.ts';
 import { sampleShouts } from './messages.ts';
-import { sampleMemes } from './memes.ts';
-import { demo } from '../features/memes/reader.svelte.ts';
+import { made, sampleMemes, troupe } from './memes.ts';
 
 // Synthetic accounts, photos and receipts. This module never imports the
 // desktop entry and the standalone page still works under default-src 'none'.
@@ -65,7 +64,7 @@ export function sampleCommunity(
     { id: 1, item: 'name-mint', rays: 60, at: now - 52 * 3600 },
   ];
   // A cash out from before they ended, still in the history.
-  const cashed: { id: number; at: number; rays: number; orn: string; status: string }[] = demo ? [] : [{ id: 1, at: now - 6 * 86400, rays: 60, orn: '6', status: 'paid' }];
+  const cashed: { id: number; at: number; rays: number; orn: string; status: string }[] = [{ id: 1, at: now - 6 * 86400, rays: 60, orn: '6', status: 'paid' }];
   // Super reactions sent (5 Rays each), newest first, as /me/rays lists them.
   const supers: { id: number; emoji: string; place: string; target: number; rays: number; at: number }[] = [
     { id: 2, emoji: '🔥', place: 'room', target: 12, rays: 5, at: now - 150 * 60 },
@@ -103,7 +102,6 @@ export function sampleCommunity(
     reactions:[{emoji:'🔥',count:3,me:false,names:['jules','river','alex_m'],super:2,super_at:now - 5},{emoji:'👏',count:1,me:false,names:['liam']}],
   });
   const posts: Post[] = [
-    ...sampleMemes(make, now),
     // Feed pages run by id, so a newer sample still has the higher id.
     make(105,5,'ORN straight to the moon', {gif:squareGif, rays:2, created:now-240}),
     first,
@@ -121,6 +119,7 @@ export function sampleCommunity(
     make(93,8,'What’s everyone working on this weekend?'),
     make(92,4,'Me waiting for the next checkpoint', {gif:tallGif}),
     make(91,6,'Mining rig at full speed', {gif:wideGif}),
+    ...sampleMemes(make, now),
   ];
   const replies: Post[] = [
     make(101,3,'Glad it worked! What was your longest streak before that?',{parent:100}),
@@ -139,7 +138,7 @@ export function sampleCommunity(
 
   // Spotlight: two posts on top of People now (mira's and lena's), and one
   // of rowan's from yesterday in the Rays history.
-  const spotlit = demo ? [] : [
+  const spotlit = [
     { post: 93, account: 8, starts: now - 1200, ends: now + 6000 },
     { post: 100, account: 2, starts: now - 4080, ends: now + 3120 },
   ];
@@ -289,11 +288,15 @@ export function sampleCommunity(
         pictures.set(name,r.data);
         return {name};
       }
+      case 'troupe': return troupe();
       case 'gifs': return {gifs:[squareGif, tallGif, wideGif],next:null};
       case 'publish': {
         const {body, parent, reply_to, quote, pictures, poll, gif, meme} = r.post;
-        const post = make(++next,1,body,{created:Math.floor(Date.now()/1000),parent,reply_to,
-          quote:quote ? find(quote) : undefined, gif, meme, pictures:pictures?.map(name => ({name})),
+        const from = meme?.from ? find(meme.from) : undefined;
+        if (from?.meme) from.meme.remixes = (from.meme.remixes ?? 0) + 1;
+        const post = make(++next,1,meme ? meme.words.filter(Boolean).join('\n') : body,{
+          ...(meme && { meme: made(meme, from) }),created:Math.floor(Date.now()/1000),parent,reply_to,
+          quote:quote ? find(quote) : undefined, gif, pictures:pictures?.map(name => ({name})),
           mentions:all.filter(p => body.includes('@'+p.name)).map(p => p.name),
           poll:poll && {voted:null,closed:false,ends:now+poll.hours*3600,total:0,options:poll.options.map(text => ({text,votes:0}))},
         });

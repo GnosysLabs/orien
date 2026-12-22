@@ -2302,5 +2302,17 @@
   "Unavailable in this build.": "이 버전에서는 사용할 수 없습니다.",
   "Another wallet operation is in progress. Wait for it to finish.": "다른 지갑 작업이 진행 중입니다. 완료될 때까지 기다리세요.",
   "Could not read the selected wallet.": "선택한 지갑을 읽을 수 없습니다.",
-  "The payment or balance changed. Check Activity and review again.": "결제 또는 잔액이 변경되었습니다. 활동을 확인하고 다시 검토하세요."
+  "The payment or balance changed. Check Activity and review again.": "결제 또는 잔액이 변경되었습니다. 활동을 확인하고 다시 검토하세요.",
+  "Make a meme": "밈 만들기",
+  "Remix": "리믹스",
+  "Remix {0}’s meme": "{0}님의 밈 리믹스하기",
+  "Remix of {0}": "{0}님의 밈을 리믹스함",
+  "Another caption": "다른 문구",
+  "Starring": "출연",
+  "Type right on the picture. Tap an Orien to change its mood.": "그림 위에 바로 입력하세요. Orien을 탭하면 기분이 바뀌어요.",
+  "See it as others will": "다른 사람에게는 이렇게 보여요",
+  "Your own words are translated for each reader after you post.": "직접 쓴 문구는 게시한 뒤 읽는 사람의 언어로 번역돼요.",
+  "Posted. Everyone reads it in their own language.": "게시했어요. 모두가 자기 언어로 읽을 수 있어요.",
+  "Adopt an Orien to put your own in the picture.": "Orien을 입양하면 그림에 내 Orien을 넣을 수 있어요.",
+  "Those captions have too many words.": "문구가 너무 길어요."
 }

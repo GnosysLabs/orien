@@ -364,6 +364,7 @@ impl Store {
         store.create_group_tables()?;
         store.create_super_tables()?;
         store.create_sticker_tables()?;
+        store.create_meme_tables()?;
         store.create_crew_tables()?;
         store.create_envelope_tables()?;
         store.create_translation_tables()?;
