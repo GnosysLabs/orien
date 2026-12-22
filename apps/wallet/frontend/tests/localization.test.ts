@@ -17,7 +17,7 @@ test('wallet forms, staking, gift cards, the exchange, the Rays shop, nesting, h
     // WalletConnect: its names, and the copyright line of its license.
     'WalletConnect', 'WalletConnect Pay', 'Portions © 2025 Reown, Inc. All Rights Reserved']);
   for (const name of [
-    'settings/LinkDevice', 'settings/ProfileEditor', 'settings/Featured', 'settings/Wallets', 'settings/AddWallet',
+    'settings/ConnectAi', 'settings/LinkDevice', 'settings/ProfileEditor', 'settings/Featured', 'settings/Wallets', 'settings/AddWallet',
     'staking/Staking', 'staking/Card', 'staking/Sheet', 'staking/Own', 'messages/Envelope', 'messages/Wheel', 'messages/Wins',
     'exchange/Exchange', 'exchange/Chart', 'exchange/OrderBook', 'exchange/Ticket', 'exchange/Trades', 'exchange/Orders',
     'exchange/Detail', 'exchange/Others', 'exchange/OfferCard', 'exchange/ShareOffer', 'exchange/TradesGoal',

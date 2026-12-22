@@ -11,6 +11,8 @@ mod apps;
 #[cfg(desktop)]
 use apps as miniapps;
 use apps::profile_dir as folder;
+#[cfg(desktop)]
+mod ai;
 mod alerts;
 #[path = "../../../src/draft_media.rs"]
 mod draft_media;
@@ -276,6 +278,8 @@ async fn open_session(app: AppHandle, automatic: bool) -> Result<Option<u64>> {
 #[tauri::command]
 fn lock(app: AppHandle) {
     session(&app).lock();
+    #[cfg(desktop)]
+    ai::locked();
 }
 
 #[tauri::command]
@@ -461,6 +465,12 @@ pub fn run() {
         firefox::answer_firefox();
         return;
     }
+    // Started by an AI app for its tools: the same.
+    #[cfg(desktop)]
+    if let Some(app) = ai::stdio::asked() {
+        ai::stdio::answer(&app);
+        return;
+    }
     #[cfg(desktop)]
     large_pages::grant_if_asked();
     let context = tauri::generate_context!();
@@ -526,6 +536,7 @@ pub fn run() {
             #[cfg(desktop)]
             {
                 bridge::serve(app.handle().clone());
+                ai::start(app.handle());
                 if !tauri::is_dev() && app.config().identifier == "network.orien.wallet" {
                     std::thread::spawn(firefox::register);
                 }
@@ -577,6 +588,14 @@ pub fn run() {
             prompt::password_answer,
             #[cfg(desktop)]
             prompt::backup::save_backup,
+            #[cfg(desktop)]
+            ai::ai_request,
+            #[cfg(desktop)]
+            ai::ai_ask,
+            #[cfg(desktop)]
+            ai::ai_open,
+            #[cfg(desktop)]
+            ai::ai_answer,
             wallets::setup::needs_setup,
             wallets::setup::create_first_wallet,
             wallets::receive::receive_wallets,

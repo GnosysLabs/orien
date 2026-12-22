@@ -548,6 +548,7 @@ pub async fn install_ready_update(app: AppHandle) -> Result<()> {
     }
     if !crate::prompt::password_waiting().is_empty()
         || crate::bridge::confirming()
+        || crate::ai::busy()
         || crate::mining::status().bench.is_some()
         || crate::exchange_cmd::moving_orders()
         || app.webview_windows().keys().any(|label| label != "main")

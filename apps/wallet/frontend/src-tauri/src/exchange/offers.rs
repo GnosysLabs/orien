@@ -189,6 +189,18 @@ pub struct Kept {
 }
 
 impl Kept {
+    /// Once it is over: whether the ORN and the SOL changed hands. None
+    /// while it goes on.
+    #[cfg(desktop)]
+    pub fn ended(&self) -> Option<bool> {
+        match (&self.swap.stage, self.swap.role) {
+            (SolStage::Done, Role::Buyer) => Some(self.swap.orn_claimed),
+            (SolStage::Done, Role::Seller) => Some(true),
+            (SolStage::Cancelled { .. }, _) => Some(false),
+            _ => None,
+        }
+    }
+
     pub fn belongs_to(&self, owner: &str, wallet_file: &Path) -> bool {
         match &self.owner {
             Some(o) => o == owner,
@@ -893,6 +905,24 @@ pub fn owed(dir: &Path, owner: &str, cluster: &str) -> u64 {
         .map(|o| o.to_pay.saturating_sub(o.arrived))
         .sum();
     takes + orders
+}
+
+/// Whether a take of `offer` waits to hear if the board has it: it may
+/// have gone through.
+#[cfg(desktop)]
+pub fn waiting_take(dir: &Path, owner: &str, offer: i64) -> bool {
+    with_lists(dir, |lists| Ok(lists.links.links.iter().any(|l| l.pending && !l.finished && l.offer == offer && l.owner == owner))).unwrap_or(true)
+}
+
+/// Offers this wallet took that came to nothing before a swap was made: any
+/// SOL sent for them came back.
+#[cfg(desktop)]
+pub fn lapsed_takes(dir: &Path, owner: &str) -> Vec<i64> {
+    with_lists(dir, |lists| {
+        let over = |l: &&Link| l.owner == owner && !l.selling && l.swap.is_none() && l.finished && !l.pending && l.taken.is_some();
+        Ok(lists.links.links.iter().filter(over).map(|l| l.offer).collect())
+    })
+    .unwrap_or_default()
 }
 
 pub fn pay_link(address: &str, lamports: u64) -> String {

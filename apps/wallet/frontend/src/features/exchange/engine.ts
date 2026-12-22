@@ -183,6 +183,28 @@ export const engineTexts = [
   'offer {0} ORN for {1} SOL',
   'buy {0} ORN from a sell offer',
   'finish your swap on the swap board',
+  // ai.rs: Connect your AI. The approval prompt, the notice, and why the log says "Not done."
+  'let your AI use up to {0} SOL and {1} ORN in 24 hours',
+  '{0} wants to change your orders. Open Orien Wallet to answer.',
+  'You didn’t allow it.',
+  'You didn’t answer in time.',
+  'You pressed Stop.',
+  'Trading was off.',
+  'Trading was waiting for your approval.',
+  'Another wallet was open.',
+  'That would go over your limit of {0} SOL in 24 hours.',
+  'That would go over your limit of {0} ORN in 24 hours.',
+  'The price was too far from recent trades.',
+  'The wallet was locked or closed.',
+  // ai/connect.rs: an AI app's own settings file couldn't be changed
+  "Orien couldn't tell where it is on this computer.",
+  "Orien couldn't find your home folder.",
+  "Orien couldn't find {0} on this computer.",
+  "Orien couldn't read {0}'s settings file, so nothing was changed. {1}",
+  "Orien couldn't change {0}'s settings file. {1}",
+  '{0} keeps saving its settings file. Close {0}, then try again.',
+  'Use the line under Another app instead.',
+  'Remove "orien" in that app\'s own settings.',
 ] as const;
 
 type Labels = Pack['labels'];
@@ -235,7 +257,7 @@ function lookup(text: string, labels: Labels, depth: number): string | null {
 
 /** What the engine said, in the person's language: the exact sentence, or
  *  its template with the amounts and names put back. Unknown text stays as it came. */
-export function engineText(text: string | null | undefined, d: Display): string {
+export function engineText(text: string | null | undefined, d: Pick<Display, 'pack'>): string {
   if (!text) return '';
   return lookup(text, d.pack.labels, 0) ?? text;
 }

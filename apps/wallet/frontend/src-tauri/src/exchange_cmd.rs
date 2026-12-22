@@ -652,25 +652,27 @@ fn latest(owner: &str) -> Option<Mine> {
 /// is shown at once, so the window never waits behind Solana.
 #[tauri::command]
 pub async fn exchange_mine(app: AppHandle, generation: u64, owner: String) -> Result<Mine> {
-    run(app, generation, move |app| {
-        payments::current(app, generation, &owner)?;
-        let fresh = exchange::now().saturating_sub(LAST_STEP.load(std::sync::atomic::Ordering::Relaxed)) < 2;
-        match STEPPING.try_lock() {
-            Ok(_held) if !fresh => step_mine(app, generation, &owner),
-            Ok(_held) => match latest(&owner) {
-                Some(mine) => Ok(mine),
-                None => step_mine(app, generation, &owner),
-            },
-            Err(_) => match latest(&owner) {
-                Some(mine) => Ok(mine),
-                None => {
-                    let _held = STEPPING.lock().unwrap_or_else(|e| e.into_inner());
-                    step_mine(app, generation, &owner)
-                }
-            },
-        }
-    })
-    .await
+    run(app, generation, move |app| mine_now(app, generation, &owner)).await
+}
+
+/// `exchange_mine`, waited for.
+fn mine_now(app: &AppHandle, generation: u64, owner: &str) -> Result<Mine> {
+    payments::current(app, generation, owner)?;
+    let fresh = exchange::now().saturating_sub(LAST_STEP.load(std::sync::atomic::Ordering::Relaxed)) < 2;
+    match STEPPING.try_lock() {
+        Ok(_held) if !fresh => step_mine(app, generation, owner),
+        Ok(_held) => match latest(owner) {
+            Some(mine) => Ok(mine),
+            None => step_mine(app, generation, owner),
+        },
+        Err(_) => match latest(owner) {
+            Some(mine) => Ok(mine),
+            None => {
+                let _held = STEPPING.lock().unwrap_or_else(|e| e.into_inner());
+                step_mine(app, generation, owner)
+            }
+        },
+    }
 }
 
 /// One step of everything this wallet has on the exchange, and what to tell
@@ -1257,27 +1259,28 @@ pub async fn exchange_finish(app: AppHandle, generation: u64, owner: String, id:
 /// Cancels an order. The buyer's SOL comes back by itself once Solana has it closed.
 #[tauri::command]
 pub async fn exchange_cancel(app: AppHandle, generation: u64, owner: String, id: String) -> Result<()> {
-    run(app, generation, move |app| {
-        let ctx = context(app, generation, &owner)?;
-        // A sell offer on the swap board: taken down while nobody has taken it.
-        if let Some(offer) = offers::offer_of(&id) {
+    run(app, generation, move |app| cancel_with(&context(app, generation, &owner)?, &owner, &id)).await
+}
+
+/// `exchange_cancel` with the Market and Solana at hand.
+fn cancel_with(ctx: &Context, owner: &str, id: &str) -> Result<()> {
+    // A sell offer on the swap board: taken down while nobody has taken it.
+    if let Some(offer) = offers::offer_of(id) {
         // Never at the same time as the background steps move it along.
         let _held = STEPPING.lock().unwrap_or_else(|e| e.into_inner());
-            // Remembered only once it worked; the steps wait for this lock.
-            offers::cancel_offer(&ctx.env(), &owner, &ctx.profile.file, offer)?;
-            exchange::news::withdrawn_here(&ctx.profile.root, &owner, offer);
-            return Ok(());
-        }
-        if offers::load_kept(&ctx.profile.root).iter().any(|k| k.id == id && k.belongs_to(&owner, &ctx.profile.file)) {
-            return Err("A swap that is under way can't be cancelled. It ends by itself.".into());
-        }
-        let belongs = exchange::load(&ctx.profile.root).iter().any(|o| o.id == id && o.belongs_to(&owner, &ctx.profile.file));
-        if !belongs {
-            return Err("Could not find that buy order.".into());
-        }
-        exchange::cancel_buy_order(&ctx.env(), &id)
-    })
-    .await
+        // Remembered only once it worked; the steps wait for this lock.
+        offers::cancel_offer(&ctx.env(), owner, &ctx.profile.file, offer)?;
+        exchange::news::withdrawn_here(&ctx.profile.root, owner, offer);
+        return Ok(());
+    }
+    if offers::load_kept(&ctx.profile.root).iter().any(|k| k.id == id && k.belongs_to(owner, &ctx.profile.file)) {
+        return Err("A swap that is under way can't be cancelled. It ends by itself.".into());
+    }
+    let belongs = exchange::load(&ctx.profile.root).iter().any(|o| o.id == id && o.belongs_to(owner, &ctx.profile.file));
+    if !belongs {
+        return Err("Could not find that buy order.".into());
+    }
+    exchange::cancel_buy_order(&ctx.env(), id)
 }
 
 /// The few Market pages `exchange_market` may read.
@@ -1728,6 +1731,9 @@ mod unlock_tests {
         assert_eq!(alert_text("A swap stopped."), "A swap stopped.");
     }
 }
+
+#[cfg(desktop)]
+pub(crate) mod ai;
 
 #[cfg(test)]
 mod e2e;

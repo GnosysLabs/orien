@@ -388,7 +388,7 @@ impl Watch {
 }
 
 /// Whether the person is looking at the wallet right now.
-fn watching(app: &AppHandle) -> bool {
+pub(crate) fn watching(app: &AppHandle) -> bool {
     use tauri::Manager;
     #[cfg(desktop)]
     return app.get_webview_window("main").is_some_and(|w| {
