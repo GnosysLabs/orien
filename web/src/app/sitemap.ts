@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next'
-import { MARKETPLACE_LIVE, SITE_URL } from '@/lib/brand'
+import { AI_AGENT_LIVE, MARKETPLACE_LIVE, SITE_URL } from '@/lib/brand'
 
 export const dynamic = 'force-static'
 
@@ -19,6 +19,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ['/developers/apps/submit/', 0.5, 'monthly'],
     ['/developers/exchanges/', 0.6, 'monthly'],
     ['/developers/validators/', 0.6, 'monthly'],
+    ...(AI_AGENT_LIVE ? ([['/advanced/ai/', 0.6, 'monthly']] as const) : []),
     ['/news/randomx/', 0.6, 'yearly'],
     ['/articles/', 0.7, 'weekly'],
     ['/changelog/', 0.5, 'weekly'],

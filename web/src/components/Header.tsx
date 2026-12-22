@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Activity,
   BookOpen,
+  Bot,
   Code2,
   FileText,
   History,
@@ -29,7 +30,7 @@ import {
   Newspaper,
   FaceSlightlySmilingPlus,
 } from "lucide-react";
-import { MARKETPLACE_LIVE } from "@/lib/brand";
+import { AI_AGENT_LIVE, MARKETPLACE_LIVE } from "@/lib/brand";
 import { SIDEBAR } from "@/lib/nav";
 import { Wordmark } from "./Wordmark";
 import { LanguagePicker } from "./LanguagePicker";
@@ -283,6 +284,9 @@ const LEARN: MenuItem[] = [
 ];
 /** For people running servers and rigs: the command line, mining rigs and validators. */
 const ADVANCED: MenuItem[] = [
+  ...(AI_AGENT_LIVE
+    ? [{ href: "/advanced/ai/", label: "Connect Your AI Agent", detail: "Let Claude, ChatGPT or Codex use Orien for you", icon: Bot }]
+    : []),
   { href: "/advanced/#cli", label: "orien command line", detail: "Mac, Linux and Windows", icon: Terminal },
   { href: "/advanced/#hiveos", label: "Orien for HiveOS", detail: "Mining rigs, as a custom miner", icon: Server },
   { href: "/advanced/#docker", label: "Orien on Docker", detail: "Mine on any Linux server", icon: Container },
