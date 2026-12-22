@@ -277,7 +277,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   const alex = (body: string) => postLine({ kind: 'post', body, author: { id: me.id, name: me.name } });
   direct(people[3]!, [message(people[3]!, 3280, 'Just got home. Thanks again!'),
     message(people[3]!, 12, 'Did you see this one?\n' + alex('My first ORN arrived at sunrise. #sunrise') + '\n' + postLink(98)),
-    message(me, 10, postLink(64)), message(people[3]!, 9, 'A post on Orien\n' + postLink(4))]);
+    message(me, 10, postLink(62)), message(people[3]!, 9, 'A post on Orien\n' + postLink(4))]);
   const last = { ...message(people[4]!, 45, 'The build is ready to try.'), effect: 'send-supernova',
     reactions: [{ emoji: '🚀', count: 3, me: false, names: ['river', 'jules', 'jonah'], super: 1, super_at: now - 40 * 60 }] };
   const group = { id: 2, name: 'Weekend projects', count: 4, last, updated: last.created, unread: true };

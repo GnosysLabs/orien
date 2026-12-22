@@ -26,5 +26,5 @@
 {/if}
 
 <style>
-  .card { display: grid; justify-items: center; max-height: min(62vh, 560px); overflow: hidden; padding: 26px 22px; }
+  .card { display: grid; grid-template-columns: min(420px, 100%); justify-content: center; max-height: min(62vh, 560px); overflow: hidden; padding: 26px 22px; }
 </style>

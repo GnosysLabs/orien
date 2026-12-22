@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import { Display, setDisplay } from '../preferences.svelte.ts';
   import ShareDialog from '../features/collectables/ShareDialog.svelte';
   import { setSharing } from '../features/collectables/share.ts';
   import { postLine, postLink } from '../features/community/postLink.ts';
   import PostCard from '../features/messages/PostCard.svelte';
+  import { setupRobots } from '../services/robots.ts';
   import type { Post } from '../services/community.ts';
   import { collectablesClient, findPeople, refusal, sendPiece } from './collectables-client.ts';
   import type { Invoke } from './crew-client.ts';
@@ -18,6 +19,7 @@
     sent?: (receipt: unknown) => void; close: () => void;
   } = $props();
   setDisplay(new Display({ language: untrack(() => language) }));
+  onDestroy(setupRobots());
   const client = untrack(() => collectablesClient({ invoke, viewer, current }));
   setSharing({ client, get viewer() { return viewer; }, send: untrack(() => sendPiece(invoke, current)), people: untrack(() => findPeople(invoke, () => viewer, current)) });
 
@@ -43,7 +45,7 @@
 </div>
 
 <style>
-  .v1-share-post { display: grid; justify-items: center; padding: 26px 22px; }
+  .v1-share-post { display: grid; grid-template-columns: min(420px, 100%); justify-content: center; padding: 26px 22px; }
   @media (max-width: 680px) and (orientation: portrait) {
     /* Room for the sheet's own close button over it. */
     .v1-share-post { padding: 56px 16px 14px; max-height: 46vh; overflow: hidden; align-content: start; }

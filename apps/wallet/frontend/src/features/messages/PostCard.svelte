@@ -55,7 +55,7 @@
     {#if !post.gone && (post.pictures?.length || post.gif)}
       <Media pictures={post.pictures} gif={post.gif} {picture} {open}/>
     {/if}
-    {#if !post.gone}<small class="foot">{post.replies ?? 0} replies · {post.reposts ?? 0} reposts</small>{/if}
+    {#if !post.gone}<small class="foot">{post.replies ?? 0} {post.replies === 1 ? 'reply' : 'replies'} · {post.reposts ?? 0} {post.reposts === 1 ? 'repost' : 'reposts'}</small>{/if}
   </div>
 {/if}
 

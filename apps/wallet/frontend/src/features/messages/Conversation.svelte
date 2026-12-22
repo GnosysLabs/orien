@@ -731,7 +731,7 @@
         {@const piece = plain ? sharedPiece(message.body) : undefined}
         {@const tube = plain ? sharedVideo(message.body) : undefined}
         {@const offer = plain ? sharedOffer(message.body) : undefined}
-        {@const media = message.kind !== 'deleted' && (!!piece || !!tube || !!offer || !!message.pictures?.length || !!message.gif || invite || (!!message.post && !message.post.gone))}
+        {@const media = message.kind !== 'deleted' && (!!piece || !!tube || !!offer || !!message.pictures?.length || !!message.gif || invite || !!message.post)}
         {@const privateMedia = media && !piece && !tube && !offer && !room && !group && !invite && !message.post}
         {@const out = message.id < 0 ? going.get(message.id) : undefined}
         {@const showTools = !out && viewer && (allowed || (room && !own)) && !['deleted', 'paid', 'request'].includes(message.kind ?? '')}
