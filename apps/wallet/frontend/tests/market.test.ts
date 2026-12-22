@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { Offer } from '../src/services/exchange.ts';
 import {
   dayStats, pressure, shareOf, stacked,
-  age, bestBuy, bookRows, candles, change, chartRange, crosses, effective, localTime, menu, mergeTrades, money, offerPrice,
+  age, bestBuy, bookRows, candles, change, chartRange, crosses, effective, localTime, menu, mergeTrades, money, namedPrice, offerPrice,
   parseRates, parseSales, parseTrades, priceIn, sellPlan, solFromTyped, spread, totalSol, typedFromSol, type Trade,
 } from '../src/services/market.ts';
 
@@ -27,6 +27,10 @@ test('prices convert between SOL and the chosen currency and back', () => {
   assert.equal(priceIn(0.004, 'sol', rates, 'en-US'), '0.004 SOL');
   assert.equal(priceIn(0.004, 'eur', rates, 'en-US'), '0.004 SOL');
   assert.equal(money(12.345, 'usd', 'en-US'), '$12.35');
+  assert.equal(namedPrice(0.004, 'usd', rates, 'en-US'), '$0.6 USD');
+  assert.equal(namedPrice(0.004, 'eur', { eur: 100 }, 'de-DE'), '0,4\u00a0€ EUR');
+  assert.equal(namedPrice(0.004, 'chf', { chf: 100 }, 'en-US'), 'CHF\u00a00.4');
+  assert.equal(namedPrice(0.004, 'sol', rates, 'en-US'), '0.004 SOL');
   assert.equal(typedFromSol(0.004, 'usd', rates), '0.6');
   assert.ok(Math.abs(solFromTyped('0.6', 'usd', rates) - 0.004) < 1e-12);
   assert.ok(Math.abs(solFromTyped('1,500', 'jpy', rates) - 1500 / 22_000) < 1e-12);
