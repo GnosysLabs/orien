@@ -215,7 +215,8 @@ export interface Book { asks: Row[]; bids: Row[] }
  * person's own are left out (they live under Your orders).
  */
 export function bookRows(buys: readonly Offer[], sales: readonly Sale[]): Book {
-  const asks = [...sales].sort((a, b) => a.price - b.price);
+  // At one price, in the order the wallet takes them.
+  const asks = [...sales].sort((a, b) => a.price - b.price || a.id - b.id);
   const bids = buys.map(o => ({ o, orn: unitsOf(o.orn), sol: unitsOf(o.sol), price: offerPrice(o) }))
     .filter(x => x.orn > 0).sort((a, b) => b.price - a.price);
   const mostAsk = Math.max(1, ...asks.map(a => a.orn)), mostBid = Math.max(1, ...bids.map(b => b.orn));
@@ -239,6 +240,40 @@ export function stacked(book: Book): { asks: Stacked[]; bids: Stacked[] } {
   const most = Math.max(asks[asks.length - 1]?.total ?? 0, bids[bids.length - 1]?.total ?? 0);
   for (const x of [...asks, ...bids]) x.share = most > 0 ? x.total / most : 0;
   return { asks, bids };
+}
+const unitsIn = (whole: number) => BigInt(Math.round(whole * 1e9));
+/** What clicking an order trades: everything from the best order down to it. */
+export interface Reach {
+  /** The worst price on the way, in SOL for one ORN: the limit. */
+  price: number; orn: number;
+  /** The order lies deeper than one trade reaches, so this stops before it. */
+  short: boolean;
+}
+/**
+ * Trading through a side of the book (best first) down to `row`, leaving out
+ * this wallet's own orders and absent sellers, `mostFills` orders at most.
+ */
+export function reach(side: readonly Row[], row: Row): Reach {
+  const path = side.slice(0, side.findIndex(r => r.id === row.id) + 1).filter(r => !r.mine && !r.offline);
+  const taken = path.slice(0, mostFills);
+  // Added up in units, so the amount is every order's whole size to the last decimal.
+  const units = taken.reduce((sum, r) => sum + unitsIn(r.orn), 0n);
+  return { price: taken[taken.length - 1]?.price ?? row.price, orn: Number(units) / 1e9, short: path.length > taken.length };
+}
+/** Sell offers a buy at a limit takes from, cheapest first. */
+export const metAsks = (offers: readonly SellOffer[], meets: (price: number) => boolean) =>
+  offers.filter(o => !o.mine && !o.offline && Number(o.price) > 0 && meets(Number(o.price)))
+    .sort((a, b) => Number(a.price) - Number(b.price) || a.id - b.id);
+/** What `orn` costs from `asks` (cheapest first), each at its own price, and how many of them it takes. */
+export function costOf(asks: readonly SellOffer[], orn: number): { sol: number; parts: number } {
+  let left = orn > 0 ? orn : 0, sol = 0, parts = 0;
+  for (const ask of asks.slice(0, mostFills)) {
+    if (!(left > 1e-9)) break;
+    const size = unitsOf(ask.orn), part = Math.min(left, size);
+    if (!(part > 0)) continue;
+    sol += unitsOf(ask.sol) * part / size; left -= part; parts++;
+  }
+  return { sol, parts };
 }
 /** Buy against sell pressure from the ORN waiting on each side, in whole percent that add up to 100. */
 export function pressure(book: Book): { buy: number; sell: number } | null {

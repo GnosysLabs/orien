@@ -290,6 +290,8 @@
   "Only part of this can be bought right now.": "目前只能買入其中一部分。",
   "The rest is under 0.01 SOL, the smallest buy from one offer.": "剩餘部分不足 0.01 SOL，低於單個賣單的最小買入量。",
   "One buy takes at most 5 offers. Buy again for the rest.": "一次買入最多接 5 個賣單。剩餘部分請再買一次。",
+  "Use {0} as the price and {1} ORN as the size": "以 {0} 為價格、{1} ORN 為數量",
+  "One sale fills at most 5 buy orders. Sell again for the rest.": "一次賣出最多成交 5 個買單。剩餘部分請再賣一次。",
   "The other sell offers are above your price limit.": "其餘賣單高於你的價格上限。",
   "That's all the sell offers have right now.": "目前賣單只有這麼多。",
   "The rest of your SOL pays Solana's deposit and fees. Most of it comes back.": "其餘的 SOL 用來支付 Solana 的押金和手續費，大部分會退回。",

@@ -290,6 +290,8 @@
   "Only part of this can be bought right now.": "No momento, só parte disso pode ser comprada.",
   "The rest is under 0.01 SOL, the smallest buy from one offer.": "O restante é menos de 0,01 SOL, a menor compra de uma oferta.",
   "One buy takes at most 5 offers. Buy again for the rest.": "Uma compra aceita no máximo 5 ofertas. Compre de novo para o restante.",
+  "Use {0} as the price and {1} ORN as the size": "Usar {0} como preço e {1} ORN como quantidade",
+  "One sale fills at most 5 buy orders. Sell again for the rest.": "Uma venda preenche no máximo 5 ordens de compra. Venda de novo para o restante.",
   "The other sell offers are above your price limit.": "As outras ofertas de venda estão acima do seu limite de preço.",
   "That's all the sell offers have right now.": "Isso é tudo o que as ofertas de venda têm agora.",
   "The rest of your SOL pays Solana's deposit and fees. Most of it comes back.": "O resto do seu SOL paga o depósito e as taxas da Solana. A maior parte volta.",

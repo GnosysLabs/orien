@@ -290,6 +290,8 @@
   "Only part of this can be bought right now.": "अभी इसका केवल एक हिस्सा खरीदा जा सकता है।",
   "The rest is under 0.01 SOL, the smallest buy from one offer.": "बाकी 0.01 SOL से कम है, जो एक ऑफ़र से सबसे छोटी खरीद है।",
   "One buy takes at most 5 offers. Buy again for the rest.": "एक खरीद में ज़्यादा से ज़्यादा 5 ऑफ़र लिए जाते हैं। बाकी के लिए फिर से खरीदें।",
+  "Use {0} as the price and {1} ORN as the size": "कीमत {0} और मात्रा {1} ORN रखें",
+  "One sale fills at most 5 buy orders. Sell again for the rest.": "एक बिक्री ज़्यादा से ज़्यादा 5 खरीद ऑर्डर भरती है। बाकी के लिए फिर से बेचें।",
   "The other sell offers are above your price limit.": "बाकी बिक्री ऑफ़र आपकी मूल्य सीमा से ऊपर हैं।",
   "That's all the sell offers have right now.": "अभी बिक्री ऑफ़र में बस इतना ही है।",
   "The rest of your SOL pays Solana's deposit and fees. Most of it comes back.": "आपका बाकी SOL Solana की जमा राशि और शुल्क चुकाता है। इसका ज़्यादातर हिस्सा वापस आता है।",

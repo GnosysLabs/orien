@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  amount, buyProblem, cappedReason, ceilingOf, findOrder, cheapestAsk, planSummary, takeParts, isFinished, Placing, attemptLife, Poller, recheckDelay, signInRecheck, pricePerOrn, progress, sellQuote, short, shown, statusOf, validAddress,
+  amount, buyProblem, cappedReason, ceilingOf, findOrder, planSummary, takeParts, isFinished, Placing, attemptLife, Poller, recheckDelay, signInRecheck, pricePerOrn, progress, sellQuote, short, shown, statusOf, validAddress,
   type Order,
 } from '../src/services/exchange.ts';
-import { offerSales } from '../src/services/market.ts';
+import { costOf, metAsks, offerSales } from '../src/services/market.ts';
 import { sampleExchange } from '../src/preview/exchange.ts';
 
 const offer = { orn: '1500', sol: '0.33', ornTotal: '3000', solTotal: '0.66' };
@@ -156,12 +156,16 @@ test('a signed-out exchange looks again within seconds, a signed-in one leaves i
   assert.equal(recheckDelay(true), null);
 });
 
-test('the cheapest ask skips own and absent sellers', async () => {
+test('a limit buy meets the offers at its price or cheaper, never own or absent sellers', async () => {
   const list = await sampleExchange().offers();
-  const best = cheapestAsk(list)!;
-  assert.equal(best.id, 201);
-  assert.equal(cheapestAsk(list.filter(o => o.id !== 201))!.id, 203);
-  assert.equal(cheapestAsk([]), null);
+  assert.deepEqual(metAsks(list, price => price <= 0.00412).map(o => o.id), [201, 203, 205]);
+  assert.deepEqual(metAsks(list, () => false), []);
+  // Each offer at its own price, not all at the limit.
+  const met = metAsks(list, price => price <= 0.00412);
+  const { sol, parts } = costOf(met, 1_000);
+  assert.ok(Math.abs(sol - (300 * 0.00396 + 700 * 0.00403)) < 1e-9);
+  assert.equal(parts, 2);
+  assert.deepEqual(costOf(met, 0), { sol: 0, parts: 0 });
   const sales = offerSales(list);
   assert.equal(sales.find(x => x.id === 204)!.mine, true);
   assert.equal(sales.find(x => x.id === 202), undefined); // an away seller is not on the book
