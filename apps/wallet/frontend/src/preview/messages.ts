@@ -4,6 +4,7 @@ import { squareGif, tallGif } from './gif.ts';
 import type { HomePet, PetMessage, PetState } from '../services/pets.ts';
 import { outfitNow, sampleEffects, sampleOrien, stickerPack } from './wardrobe.ts';
 import { EMOJI, type Sticker, type StickerMood } from '../features/pets/stickers.ts';
+import { offerLine, offerLink } from '../features/exchange/share.ts';
 import { sampleWorld } from './world.ts';
 import { sampleAdventure } from './battle.ts';
 import { untrack } from 'svelte';
@@ -265,7 +266,8 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   direct(people[1]!, [message(people[1]!, 90, 'I’ll send the notes this afternoon.'),
     message(people[1]!, 1, 'Mine ORN with me in Hashbrowns on Orien: https://orien.network/c/hashbrowns?i=7c1e9a04')]);
   direct(people[2]!, [message(people[2]!, 1471, 'Coffee tomorrow?'), message(people[2]!, 1470, 'I’m free any time after ten.'),
-    message(me, 1450, 'Sounds good. Usual place?'), message(me, 1449, 'I’ll bring the hardware wallet.')]);
+    message(me, 1450, 'Sounds good. Usual place?'), message(me, 1449, 'I’ll bring the hardware wallet.'),
+    message(people[2]!, 1440, offerLine('sell', 120, 0.4788) + '\n' + offerLink({ side: 'sell', offer: 202 }))]);
   direct(people[3]!, [message(people[3]!, 3280, 'Just got home. Thanks again!')]);
   const last = { ...message(people[4]!, 45, 'The build is ready to try.'), effect: 'send-supernova',
     reactions: [{ emoji: '🚀', count: 3, me: false, names: ['river', 'jules', 'jonah'], super: 1, super_at: now - 40 * 60 }] };
@@ -310,6 +312,12 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
     claims: ['sol_rider', 'kai', 'nor', 'chris', 'minerva', 'lin', 'austin', 'abc', 'zed', 'tova'].map((name, i) => ({ id: 60 + i, name, orn: split[i]!, luckiest: i === 6 })) };
   envelopes.push(emptied);
   room.messages.push({ ...message(people[5]!, 1, 'Red envelope'), kind: 'envelope', envelope: emptied });
+  // Exchange offers shared here, numbered as in preview/exchange.ts: one to buy, one to sell into, one that's gone.
+  const shareOffer = (side: 'sell' | 'buy', offer: number, orn: number, sol: number, said = '') =>
+    [said, offerLine(side, orn, sol), offerLink({ side, offer })].filter(Boolean).join('\n');
+  room.messages.push(message(people[2]!, 0.4, shareOffer('sell', 190, 75, 0.2925)),
+    message(people[3]!, 0.3, shareOffer('sell', 205, 1_100, 4.532, 'Selling some of what I mined this month. Any amount is fine 🌅')),
+    message(people[0]!, 0.2, shareOffer('buy', 2, 1_500, 5.685)));
   // As `me/wheel?unit=rays` answers: Rays prizes, added to your Rays at once.
   const wheel: Wheel = { unit: 'rays', active: true, signed_in: true,
     prizes: [[20, 500], [30, 300], [50, 130], [100, 50], [250, 15], [1000, 5]].map(([rays, chance]) => ({ rays: rays!, chance: chance! })),

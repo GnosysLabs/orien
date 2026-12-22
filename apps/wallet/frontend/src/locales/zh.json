@@ -2302,5 +2302,19 @@
   "Unavailable in this build.": "此版本不可用。",
   "Another wallet operation is in progress. Wait for it to finish.": "另一项钱包操作正在进行中。请等待其完成。",
   "Could not read the selected wallet.": "无法读取所选钱包。",
-  "The payment or balance changed. Check Activity and review again.": "付款或余额已变更。请查看“动态”并重新核对。"
+  "The payment or balance changed. Check Activity and review again.": "付款或余额已变更。请查看“动态”并重新核对。",
+  "Share offer": "分享挂单",
+  "Sell offer": "卖单",
+  "Buy order": "买单",
+  "Offer from {0}": "{0} 的卖单",
+  "Order from {0}": "{0} 的买单",
+  "{0} of {1} ORN filled": "已成交 {0} / {1} ORN",
+  "Not on the order book right now": "当前不在订单簿上",
+  "It was filled, withdrawn, or has ended.": "已成交、已撤回或已结束。",
+  "You can buy it when the seller's wallet is open again.": "卖家的钱包再次打开后即可购买。",
+  "You can trade it in Orien Wallet on a computer.": "可在电脑上的 Orien Wallet 中交易。",
+  "This offer can't be read just now.": "暂时无法读取此挂单。",
+  "That offer isn't open right now.": "该挂单当前未开放。",
+  "Any offer": "所有挂单",
+  "Shared an Exchange offer": "分享了一笔交易所挂单"
 }

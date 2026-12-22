@@ -2302,5 +2302,19 @@
   "Unavailable in this build.": "このバージョンでは利用できません。",
   "Another wallet operation is in progress. Wait for it to finish.": "ウォレットで別の処理が進行中です。完了するまでお待ちください。",
   "Could not read the selected wallet.": "選択中のウォレットを読み取れませんでした。",
-  "The payment or balance changed. Check Activity and review again.": "支払い内容または残高が変わりました。アクティビティを確認してから、もう一度内容を確認してください。"
+  "The payment or balance changed. Check Activity and review again.": "支払い内容または残高が変わりました。アクティビティを確認してから、もう一度内容を確認してください。",
+  "Share offer": "注文を共有",
+  "Sell offer": "売り注文",
+  "Buy order": "買い注文",
+  "Offer from {0}": "{0} さんの売り注文",
+  "Order from {0}": "{0} さんの買い注文",
+  "{0} of {1} ORN filled": "{1} ORN のうち {0} ORN が約定",
+  "Not on the order book right now": "現在、注文板にありません",
+  "It was filled, withdrawn, or has ended.": "約定、取り下げ、または終了しました。",
+  "You can buy it when the seller's wallet is open again.": "売り手のウォレットが再び開くと購入できます。",
+  "You can trade it in Orien Wallet on a computer.": "パソコンの Orien Wallet で取引できます。",
+  "This offer can't be read just now.": "この注文は現在読み込めません。",
+  "That offer isn't open right now.": "その注文は現在開いていません。",
+  "Any offer": "すべての注文",
+  "Shared an Exchange offer": "取引所の注文を共有しました"
 }

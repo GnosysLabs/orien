@@ -50,6 +50,8 @@ export interface Order {
   kind?: 'book' | 'offer' | null;
   /** The swap board's number for the offer. */
   offer?: number | null;
+  /** The Market's number for a buy order, once it is on the order book. */
+  serverId?: number | null;
   /** An open offer whose wallet is not open, so nobody can take it. */
   offline?: boolean;
   /** The engine's own words for where a swap stands, when it has them. */
@@ -74,7 +76,8 @@ export interface OrienExchange {
   takeOffer(offer: number, orn: string, refund: string, password: string | null, batch?: string): Promise<Taken>;
   cancelOffer(offer: number, password: string | null): Promise<void>;
   finishOffer(id: string, password: string | null): Promise<void>;
-  planBuy(by: 'orn' | 'sol', amount: string, limit?: string): Promise<BuyPlan>;
+  /** `offer` keeps the plan to that one sell offer. */
+  planBuy(by: 'orn' | 'sol', amount: string, limit?: string, offer?: number): Promise<BuyPlan>;
   /** Installs the newest Orien Wallet; the app reopens by itself. */
   update(): Promise<void>;
   /** A read-only page of the market: `swaps?coins=sol&sides=sell`, `swaps/history`, `swaps/mine`, `books/mine`. */

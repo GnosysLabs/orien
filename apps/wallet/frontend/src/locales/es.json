@@ -2303,5 +2303,19 @@
   "Another wallet operation is in progress. Wait for it to finish.": "Hay otra operación de la billetera en curso. Espera a que termine.",
   "Could not read the selected wallet.": "No se pudo leer la billetera seleccionada.",
   "The payment or balance changed. Check Activity and review again.": "El pago o el saldo cambió. Revisa la Actividad y vuelve a comprobarlo.",
-  "Link wallet": "Vincular billetera"
+  "Link wallet": "Vincular billetera",
+  "Share offer": "Compartir oferta",
+  "Sell offer": "Oferta de venta",
+  "Buy order": "Orden de compra",
+  "Offer from {0}": "Oferta de {0}",
+  "Order from {0}": "Orden de {0}",
+  "{0} of {1} ORN filled": "{0} de {1} ORN completados",
+  "Not on the order book right now": "Ahora no está en el libro de órdenes",
+  "It was filled, withdrawn, or has ended.": "Se completó, se retiró o ha terminado.",
+  "You can buy it when the seller's wallet is open again.": "Podrás comprarla cuando la billetera del vendedor vuelva a estar abierta.",
+  "You can trade it in Orien Wallet on a computer.": "Puedes operar con ella en Orien Wallet en un ordenador.",
+  "This offer can't be read just now.": "No se puede leer esta oferta en este momento.",
+  "That offer isn't open right now.": "Esa oferta no está abierta ahora mismo.",
+  "Any offer": "Cualquier oferta",
+  "Shared an Exchange offer": "Compartió una oferta del Intercambio"
 }

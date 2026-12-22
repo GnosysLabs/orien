@@ -14,6 +14,8 @@
   import { approx, exchangeFailure, moving, sample, stageLine } from './copy.ts';
   import { engineText } from './engine.ts';
   import type { ExchangeSession } from './session.svelte.ts';
+  import { cardOf } from './share.ts';
+  import ShareOffer from './ShareOffer.svelte';
 
   // One order or sale: what it is, how far along, and what is asked of the person.
   let { session, order, back }: { session: ExchangeSession; order?: Order; back: () => void } = $props();
@@ -45,6 +47,7 @@
   const paying = $derived(!!order && buying && (order.stage === 'pay' || (offer && order.stage === 'waiting' && (order.fromWallet || !!order.shortBy))));
   const stopped = $derived(order?.stage === 'cancelled' || (!!order && cancelling.done.includes(order.id)));
   const said = $derived(order ? cancelStatus(cancelling, order.id, order.stage) : null);
+  const card = $derived(order && !stopped && !said ? cardOf(order, session.offers, session.book?.offers ?? []) : undefined);
   const button = $derived(order?.canCancel && !stopped ? cancelButton(cancelling, order.id, 'Cancel') : null);
   // A take whose SOL is going back: the ORN never arrive, so no step is under way.
   const halted = $derived(stopped || order?.stage === 'refunding');
@@ -141,6 +144,7 @@
         {#if issue}<p class="problem" role="alert">{issue}</p>{/if}
         <div class="buttons">
           {#if order.needsApproval}<button class="action primary" disabled={busy} onclick={finish}>{t('Finish')}</button>{/if}
+          {#if card}<ShareOffer offer={card} solana={session.rates}/>{/if}
           {#if button}
             <button class="action" disabled={busy || button.disabled} aria-busy={cancelling.working === order.id} onclick={cancel} onblur={() => { if (cancelling.working === undefined) cancelling = { ...cancelling, confirming: undefined }; }}>
               {button.label !== 'Cancel' ? t(button.label) : order.kind === 'offer' ? t('Cancel order') : live ? t('Cancel buy order & return SOL') : t('Cancel buy order')}</button>

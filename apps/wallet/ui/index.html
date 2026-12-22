@@ -21274,10 +21274,10 @@
     tr: {}, trTried: {}, trPending: new Set(), orig: new Set(), trBusy: false, trOff: new Set() };
   const dmTr = (id) => { const t = translateOn && (chat.tr[roomLang()] || {})[id]; return typeof t === "string" ? t : null; };
   const dmBody = (m) => (!chat.orig.has(m.id) && dmTr(m.id)) || m.body;
-  // A shared collectable or video in a line of its own: its caption, never its link.
+  // A shared collectable, video or Exchange offer in a line of its own: its caption, never its link.
   function sharedLine(body, text = body) {
     const piece = handset && window.OrienV1?.sharedPiece(body);
-    return !piece ? text || "" : OrienV1.captionOf(piece, text) || (piece.video ? "OrienTube" : say("Shared a collectable"));
+    return !piece ? text || "" : OrienV1.captionOf(piece, text) || (piece.video ? "OrienTube" : say(piece.offer ? "Shared an Exchange offer" : "Shared a collectable"));
   }
   function trPill(id, body, pending, translated, shown, attr) {
     if (translated) return `<button class="rm-tr" ${attr}="${id}">${GLOBE_SMALL}${shown ? '<span>Translated</span><span class="dot">·</span><span>Show original</span>' : "<span>Show translation</span>"}</button>`;
@@ -23222,7 +23222,7 @@
       && !m.wheel && !m.wheel_rays && !m.rays && !m.crew && !m.post_only && OrienV1.sharedPiece(m.body);
     const text = piece ? OrienV1.captionOf(piece, roomBody(m)) : roomBody(m);
     return `<div class="rm-msg${cont ? " cont" : ""}${q ? " quoted" : ""}${named ? " named" : ""}${shouted ? " shouted" : ""}" data-rm="${m.id}">
-      ${q ? `<button class="rm-quote" data-rm-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc((!room.orig.has(q.id) && roomTr(q.id)) || q.body || "")}</span></button>` : ""}
+      ${q ? `<button class="rm-quote" data-rm-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc(sharedLine(q.body, (!room.orig.has(q.id) && roomTr(q.id)) || q.body))}</span></button>` : ""}
       ${cont ? `<span class="rm-at">${esc(at)}</span>` : a.bot || a.pet ? `<span class="rm-face">${a.pet ? petFace(a.pet, 40, a.name) : BOT_FACE}</span>` : `<button class="rm-face" data-rm-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture, look, 40)}</button>`}
       <div class="rm-main">
         ${cont ? "" : `<div class="rm-head">${a.bot || a.pet ? `<span class="rm-name">${esc(a.name)}</span><span class="rm-badge bot">${a.pet ? "Orien" : "Bot"}</span>` : `<button class="rm-name" data-rm-who="${a.id || ""}">${lookName(a.name || "Someone", look)}</button>${lookEmblem(look, 14)}`}${a.bot || a.pet ? "" : badgeRow(a.badges, a.verified)}${a.moderator && !(a.badges || []).includes("moderator") ? '<span class="rm-badge mod">Moderator</span>' : ""}${a.banned ? '<span class="rm-badge">Banned</span>' : ""}<time>${esc(at)}</time></div>`}
@@ -25044,7 +25044,7 @@
       : m.kind === "photo" ? cmMedia({ pictures: m.pictures || [] })
       : m.kind === "gif" && m.gif && fromKlipy(m.gif.url) ? cmMedia({ gif: m.gif }) : `<div class="rm-body">${esc(m.body || "")}</div>`;
     return `<div class="rm-msg${cont ? " cont" : ""}${q ? " quoted" : ""}${named ? " named" : ""}" data-g="${m.id}">
-      ${q ? `<button class="rm-quote" data-g-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc(q.body || "")}</span></button>` : ""}
+      ${q ? `<button class="rm-quote" data-g-jump="${q.id}">${REPLY_ARROW}<b>${esc(q.author_name || "Someone")}</b><span>${esc(sharedLine(q.body))}</span></button>` : ""}
       ${cont ? `<span class="rm-at">${esc(at)}</span>` : `<button class="rm-face" data-g-who="${a.id || ""}" aria-label="${esc(a.name || "")}">${mkAvatar(a.name, a.picture, look, 40)}</button>`}
       <div class="rm-main">
         ${cont ? "" : `<div class="rm-head"><button class="rm-name" data-g-who="${a.id || ""}">${lookName(a.name || "Someone", look)}</button>${lookEmblem(look, 14)}${badgeRow(a.badges)}<time>${esc(at)}</time></div>`}

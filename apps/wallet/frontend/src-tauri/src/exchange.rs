@@ -1967,6 +1967,8 @@ pub struct View {
     pub stage_text: Option<String>,
     /// The swap board's number for the offer (offers).
     pub offer: Option<i64>,
+    /// The Market's number for a buy order, once it is on the order book.
+    pub server_id: Option<i64>,
     /// An open offer of this wallet's whose wallet isn't open, so it can't be taken.
     pub offline: bool,
     /// A taken offer the wallet pays itself, from its own Solana balance.
@@ -2026,6 +2028,7 @@ pub fn view(o: &KeptOrder) -> View {
         kind: "book",
         stage_text: None,
         offer: None,
+        server_id: if buyer { o.server_id } else { None },
         offline: false,
         from_wallet: paying && o.self_pay && o.short_by == 0,
         short_by: (paying && o.self_pay && o.short_by > 0).then(|| show_sol(o.short_by)),

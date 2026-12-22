@@ -33,6 +33,9 @@
   let priceText = $state('');
   let ornTyped = $state('');
   let picked = $state.raw<{ text: string; sol: number }>();
+  /** The one offer this form trades with, opened from its card in a chat or Community.
+   *  Everything else takes the best offers on the book. */
+  let only = $state.raw<{ id: number; side: Side; name: string | null }>();
   let password = $state('');
   let asking = $state(false);
   let busy = $state(false);
@@ -65,15 +68,18 @@
     const rate = rateOf(rates, money);
     return rate && !(picked && picked.text === priceText.trim()) && typedPrice > 0 ? { typed: typedPrice, rate } : undefined;
   });
-  const best = $derived(bestBuy(book?.offers ?? []));
-  const ask = $derived(session.offersKnown ? cheapestAsk(session.offers) : null);
+  const best = $derived(bestBuy((book?.offers ?? []).filter(o => only?.side !== 'sell' || o.id === only.id)));
+  const ask = $derived(session.offersKnown ? cheapestAsk(only?.side === 'buy' ? session.offers.filter(o => o.id === only!.id) : session.offers) : null);
+  // The offer from the card, once the book is read: it may have been taken since.
+  const onlyKnown = $derived(!!only && (only.side === 'buy' ? session.offersKnown : !!book));
+  const onlyGone = $derived(!!only && onlyKnown && !session.loading && !(only.side === 'buy' ? ask : best));
   // A buy at or above the cheapest sell offer takes sell offers; below it, it waits as a buy order.
-  const takesAsk = $derived(buying && kind === 'limit' && !!ask && priceSol > 0 && crosses('buy', priceSol, Number(ask.price), shownAs));
-  const takes = $derived(buying && (kind === 'market' || takesAsk));
+  const takesAsk = $derived(buying && kind === 'limit' && !!ask && (!!only || (priceSol > 0 && crosses('buy', priceSol, Number(ask.price), shownAs))));
+  const takes = $derived(buying && (kind === 'market' || takesAsk || !!only));
   // A sell at or below the dearest buy order sells into the buy orders at that
   // price or better, as 1.x's exMatch; above it, it is posted as a sell offer.
-  const takesBid = $derived(!buying && kind === 'limit' && !!best && priceSol > 0 && crosses('sell', priceSol, offerPrice(best), shownAs));
-  const sells = $derived(!buying && (kind === 'market' || takesBid));
+  const takesBid = $derived(!buying && kind === 'limit' && !!best && (!!only || (priceSol > 0 && crosses('sell', priceSol, offerPrice(best), shownAs))));
+  const sells = $derived(!buying && (kind === 'market' || takesBid || !!only));
 
   const ornAmount = $derived(parseFloat(ornTyped.replace(/,/g, '')));
   const ornUnits = $derived(amount(ornTyped));
@@ -98,7 +104,8 @@
     // (all it has, at most), at its own price, as 1.x's exMatch.
     if (!ornUnits || !ask) return '';
     const most = toUnits(ask.orn) ?? 0n;
-    return 'orn|' + plain(ornUnits < most ? ornUnits : most) + '|' + ask.price;
+    // Its price comes rounded to nine decimals: one more, so rounding down never leaves the offer itself out.
+    return 'orn|' + plain(ornUnits < most ? ornUnits : most) + '|' + plainNumber(Number(ask.price) + 1e-9, 9) + (only ? '|' + only.id : '');
   });
   $effect(() => {
     const key = planKey;
@@ -107,8 +114,8 @@
     planning = true;
     let current = true;
     const timer = setTimeout(() => {
-      const [by, value, limit] = key.split('|') as ['orn' | 'sol', string, string | undefined];
-      session.service.planBuy(by, value, limit).then(
+      const [by, value, limit, one] = key.split('|') as ['orn' | 'sol', string, string | undefined, string | undefined];
+      session.service.planBuy(by, value, limit, one ? Number(one) : undefined).then(
         found => { if (current) { buyPlan = found; planning = false; } },
         error => { if (current) { planIssue = exchangeFailure(errorText(error), d).text; planning = false; } });
     }, 300);
@@ -129,6 +136,8 @@
   const status = $derived.by((): { text: string; warn: boolean; what?: string; value?: string } => {
     if (book && !book.signedIn) return { text: t('Sign in to Orien Network under Community to use the exchange.'), warn: true };
     if (book && !book.open) return { text: t('The exchange is closed right now.'), warn: true };
+    if (onlyGone) return { text: t("That offer isn't open right now."), warn: true };
+    if (only && !(buying ? ask : best)) return { text: t(buying ? 'Checking the sell offers…' : 'Loading…'), warn: false };
     const approx = (sol: number) => { const r = rateOf(rates, money); return r ? '≈ ' + formatMoney(sol * r, money, settings.language) : ''; };
     if (buying) {
       if (takes) {
@@ -191,7 +200,7 @@
     return !!total && !!ornUnits && buyProblem(ornTyped, total, maxOrder, min) === null;
   });
   const ready = $derived(!busy && (buying ? canBuy : sells ? canSell : canPost));
-  const label = $derived(buying ? (kind === 'market' ? t('Buy Market') : takesAsk ? t('Buy ORN') : t('Place Buy Order')) : sells ? t('Sell ORN') : t('Post sell order'));
+  const label = $derived(buying ? (kind === 'market' ? t('Buy Market') : takes ? t('Buy ORN') : t('Place Buy Order')) : sells ? t('Sell ORN') : t('Post sell order'));
   const sellWait = $derived(sells && !!book && book.open && book.signedIn && !book.fillerReady);
 
   // ---- The form ----
@@ -221,16 +230,17 @@
   });
 
   /** An order in the book was clicked: the form takes the other side, its price and all of it. */
-  export function fill(row: Row, next: Side) {
+  export function fill(row: Row, next: Side, shared = false) {
     side = next; kind = 'limit'; issue = ''; notice = '';
+    only = shared ? { id: row.id, side: next, name: row.name } : undefined;
     const text = unit(row.price);
     priceText = text; picked = { text, sol: row.price };
     ornTyped = plainNumber(row.orn, 9);
   }
   /** The Buy side, as after a swap into SOL. */
   export function buy() { choose('buy'); }
-  function choose(next: Side) { if (side === next) return; side = next; kind = next === 'buy' ? 'market' : 'limit'; issue = ''; notice = ''; }
-  function setKind(next: 'market' | 'limit') { kind = next; issue = ''; notice = ''; }
+  function choose(next: Side) { if (side === next) return; side = next; only = undefined; kind = next === 'buy' ? 'market' : 'limit'; issue = ''; notice = ''; }
+  function setKind(next: 'market' | 'limit') { kind = next; only = undefined; issue = ''; notice = ''; }
 
   // What the wallet's SOL can spend on ORN once Solana's deposit and fees are set aside.
   const takeExtra = $derived(Number(book?.takeExtraSol ?? 0) || 0);
@@ -370,13 +380,17 @@
       <button class="ui-chip" type="button" aria-pressed={kind === 'limit'} onclick={() => setKind('limit')}>{t('Limit order')}</button>
     </div>
 
+    {#if only}
+      <div class="field only"><span dir="auto">{only.name ? format(buying ? 'Offer from {0}' : 'Order from {0}', only.name) : t(buying ? 'Sell offer' : 'Buy order')}</span>
+        <button type="button" onclick={() => only = undefined}>{t('Any offer')}</button></div>
+    {/if}
     {#if buying && kind === 'market'}
       <label class="field"><span>{format('Spend ({0})', code)}</span>
         <input bind:value={spend} inputmode="decimal" autocomplete="off" placeholder="0"/></label>
     {/if}
     {#if kind === 'limit'}
       <label class="field"><span>{format('Price per ORN ({0})', code)}</span>
-        <input bind:value={priceText} inputmode="decimal" autocomplete="off" placeholder={placeholder}/></label>
+        <input bind:value={priceText} readonly={!!only} inputmode="decimal" autocomplete="off" placeholder={placeholder}/></label>
       {#if hint}<p class="hint">{hint}</p>{/if}
     {/if}
     {#if !(buying && kind === 'market')}
@@ -439,6 +453,10 @@
   .field { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; border-top: 1px solid var(--divider); color: var(--dim); }
   .field input { flex: 1; min-width: 0; text-align: right; outline: none; color: var(--ink); font-size: 14px; font-weight: 500; }
   .field input::placeholder { color: var(--quiet); opacity: .6; }
+  .field.only { color: var(--ink); font-weight: 520; }
+  .field.only span { min-width: 0; overflow-wrap: anywhere; }
+  .field.only button { flex: none; color: var(--accent); font-weight: 560; }
+  .field.only button:hover { opacity: .72; }
   .field.total output { font-weight: 520; color: var(--ink); }
   .hint { margin: 0; padding: 0 0 8px; font-size: 11.5px; color: var(--dim); text-align: right; }
   .share { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 0; min-height: 40px; border-top: 1px solid var(--divider); font-size: 12px; color: var(--dim); }

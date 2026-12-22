@@ -15,6 +15,8 @@
   import { captionOf, type SharedPiece } from '../collectables/share.ts';
   import VideoCard from '../orientube/VideoCard.svelte';
   import type { SharedVideo } from '../orientube/share.ts';
+  import OfferCard from '../exchange/OfferCard.svelte';
+  import type { SharedOffer } from '../exchange/share.ts';
   import type { MessageTarget } from './mailbox.svelte.ts';
   import Media from './Media.svelte';
   import Emblem from '../crew/Emblem.svelte';
@@ -29,8 +31,8 @@
   import { isMood, MOOD_NAME } from '../pets/stickers.ts';
   import type { Label } from '../../labels.ts';
 
-  let { skin, piece, tube, chat, message, translation, original = $bindable(), picture, open, youtube, quote, members }: {
-    piece?: SharedPiece; tube?: SharedVideo;
+  let { skin, piece, tube, offer, chat, message, translation, original = $bindable(), picture, open, youtube, quote, members }: {
+    piece?: SharedPiece; tube?: SharedVideo; offer?: SharedOffer;
     /** Where a shared video's Back returns to. */
     chat?: MessageTarget; original?: boolean; quote?: Snippet;
     /** The sender's bubble skin, worn by a caption under a photo, GIF or card. */
@@ -51,7 +53,7 @@
   // A mood this app doesn't know shows those words instead.
   const sticker = $derived(message.kind !== 'deleted' && message.sticker && isMood(message.sticker.mood) ? message.sticker : undefined);
   const small = new MediaQuery('max-width: 700px');
-  const text = $derived(captionOf(piece ?? tube, translation && !original ? translation : message.body));
+  const text = $derived(captionOf(piece ?? tube ?? offer, translation && !original ? translation : message.body));
   // Always parse the original. Translation and chat updates must not restart a player.
   const videoId = $derived(youtube && !message.post_only ? video(message.body ?? '') : undefined);
   const mentions = $derived(mentionsOf(message, members));
@@ -59,7 +61,7 @@
   const showText = $derived(!!text && !message.post_only && !sticker && !(message.kind === 'gif' && gif) && !(message.kind === 'photo' && photos));
   // A photo or GIF stays outside the bubble; its caption and any reply quote get a bubble of their own.
   // A crew invite card and a sticker also sit outside the bubble, like a photo.
-  const caption = $derived(message.kind !== 'deleted' && !!(piece || tube || photos || gif || crewCode || sticker || (message.post && !message.post.gone)) && (showText || !!quote));
+  const caption = $derived(message.kind !== 'deleted' && !!(piece || tube || offer || photos || gif || crewCode || sticker || (message.post && !message.post.gone)) && (showText || !!quote));
   const big = $derived(!message.reply_to && (!message.kind || message.kind === 'text') ? emojiCount(message.body) : 0);
   // A lucky wheel win: Rays, or ORN on the old wheel in chat history.
   const win = $derived(wheelWin(message));
@@ -124,7 +126,7 @@
   {#if showText}
     {#if !caption}{@render body()}{/if}
     {#if videoId}{@render player(videoId)}{/if}
-  {:else if !piece && !tube && !gif && !photos && !message.post}{messageText(message, t)}{/if}
+  {:else if !piece && !tube && !offer && !gif && !photos && !message.post}{messageText(message, t)}{/if}
   {#if message.post}
     {@const post = message.post}
     {@const news = !post.gone && post.kind && post.kind !== 'post' ? headlines[post.kind] : undefined}
@@ -149,6 +151,8 @@
     <SharedCard {piece}/>
   {:else if tube}
     <VideoCard id={tube.video} {chat}/>
+  {:else if offer}
+    <OfferCard shared={offer}/>
   {:else if crewCode && crewFeed}
     <InviteCard code={crewCode} f={crewFeed}/>
   {:else if photos || gif}
