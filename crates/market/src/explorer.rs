@@ -102,7 +102,14 @@ pub struct Validator {
     /// Of the latest checkpoints (up to 24), how many it holds too.
     pub agreed: usize,
     pub of: usize,
+    /// Its weight in the vote, which the network's rules may set far below
+    /// what is staked: next to nothing while its vote is suspended.
     pub stake: String,
+    /// The ORN staked with it, its operator's own and everyone else's; none
+    /// for the launch seats and when no validator says.
+    pub staked: Option<String>,
+    /// Whether its vote is suspended.
+    pub suspended: bool,
     /// The account behind its stake; none for the launch seats.
     pub account: Option<String>,
     /// The name its operator chose for it, as the Staking screen shows it;
@@ -533,6 +540,12 @@ impl Explorer {
         }
         let status = payments.status()?;
         self.catch_up(payments, status.epoch);
+        let staked: HashMap<AccountId, u128> = payments
+            .operators()
+            .into_iter()
+            .flat_map(|listed| listed.operators)
+            .map(|operator| (operator.account, operator.own as u128 + operator.delegated as u128))
+            .collect();
         let kept = self.checkpoints.lock().unwrap();
         let members = kept.values().next_back().map(|last| last.next.clone()).unwrap_or_default();
         let recent: Vec<&Checkpoint> = kept.values().rev().take(RECENT).collect();
@@ -549,6 +562,8 @@ impl Explorer {
                     agreed: recent.iter().filter(|c| c.agreed.contains(&(seat as u16))).count(),
                     of: recent.len(),
                     stake: member.stake.to_string(),
+                    staked: member.account.and_then(|account| staked.get(&account)).map(u128::to_string),
+                    suspended: crate::validators::suspended(member),
                     account: member.account.map(|id| hex::encode(id.as_bytes())),
                     known_as: None,
                     address: member.address.clone(),
@@ -841,7 +856,10 @@ pub async fn checkpoint(State(app): State<Arc<App>>, Path(epoch): Path<u64>) -> 
                 let account = member.account.map(|id| hex::encode(id.as_bytes()));
                 serde_json::json!({
                     "seat": seat,
+                    // Its weight in that hour's vote (see `Validator::stake`):
+                    // what was staked then is not kept.
                     "stake": member.stake.to_string(),
+                    "suspended": crate::validators::suspended(member),
                     "known_as": account.as_ref().and_then(|account| names.get(account)),
                     "account": account,
                     "agreed": checkpoint.agreed.contains(&(seat as u16)),
@@ -922,6 +940,68 @@ mod tests {
         assert_eq!(holders(&holds, 259, &digest, 4).collect::<Vec<_>>(), vec![0, 1, 2, 3]);
         assert_eq!(holders(&holds, 259, &digest, 5).count(), 5);
         assert_eq!(holders(&holds, 258, &digest, 5).count(), 0);
+    }
+
+    #[test]
+    fn a_validator_whose_vote_is_suspended_still_shows_what_is_staked_with_it() {
+        const COIN: u64 = 1_000_000_000;
+        let id = |n: u8| orien_crypto::Hash32([n; 32]);
+        let member = |account: Option<AccountId>, stake: u64| orien_ledger::Member {
+            root: id(1),
+            height: 16,
+            stake,
+            address: "203.0.113.5:7101".into(),
+            account,
+            seat: account.is_none().then_some(0),
+        };
+        let operator = |account: AccountId, own: u64, delegated: u64| orien_ledger::delegation::Operator {
+            account,
+            address: "203.0.113.5:7101".into(),
+            key: id(1),
+            own,
+            delegated,
+            backers: 0,
+            commission: 0,
+            raise: None,
+        };
+        let payments = crate::wallets::Fake::default();
+        *payments.epoch.lock().unwrap() = 1;
+        *payments.operators.lock().unwrap() = Some(orien_net::client::Operators {
+            epoch: 1,
+            from: 0,
+            operators: vec![operator(id(2), 70_000 * COIN, 3_600 * COIN), operator(id(3), 20_000 * COIN, 30_000 * COIN)],
+            agreed: true,
+        });
+        let explorer = Explorer::default();
+        let last = Checkpoint {
+            epoch: 0,
+            time: 0,
+            payments: 0,
+            released: "0".into(),
+            agreed: vec![],
+            merged: vec![],
+            of: 1,
+            round: 0,
+            state: String::new(),
+            digest: String::new(),
+            next: vec![
+                member(None, 1),
+                member(Some(id(2)), orien_ledger::attendance::OUT_WEIGHT),
+                member(Some(id(3)), 50_000 * COIN),
+                member(Some(id(4)), orien_ledger::attendance::OUT_WEIGHT),
+            ],
+            target: 0,
+            digest_bytes: id(0),
+        };
+        explorer.checkpoints.lock().unwrap().insert(0, last);
+
+        let found = explorer.overview(&payments).unwrap().validators;
+        let shown: Vec<_> = found.iter().map(|v| (v.staked.clone(), v.suspended)).collect();
+        let units = |orn: u64| Some((orn * COIN).to_string());
+        // A launch seat stakes nothing; nobody said what the last one has.
+        assert_eq!(shown, vec![(None, false), (units(73_600), true), (units(50_000), false), (None, true)]);
+        // Its weight stays as the vote counts it.
+        assert_eq!(found[1].stake, "1");
     }
 }
 

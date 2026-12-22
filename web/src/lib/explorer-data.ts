@@ -22,10 +22,20 @@ export type Validator = {
   /** Of the latest checkpoints, how many it holds too. */
   agreed: number
   of: number
+  /** Its weight in the vote: next to nothing while its vote is suspended. */
   stake: string
+  /** The ORN staked with it; none when no validator says. */
+  staked?: string | null
+  suspended?: boolean
   account: string | null
   /** The name its operator chose for it; none for the launch validators. */
   known_as?: string | null
+}
+
+/** What is staked with a validator, as far as the server says: null when all
+ * it knows is the weight of a suspended vote, which says nothing of the stake. */
+export function stakeOf(validator: Pick<Validator, 'stake' | 'staked' | 'suspended'>): string | null {
+  return validator.staked ?? (validator.suspended ? null : validator.stake)
 }
 
 export type Overview = {
@@ -77,7 +87,7 @@ export type AddressInfo = {
 export type CheckpointInfo = {
   checkpoint: Checkpoint
   previous: string
-  validators: { seat: number; stake: string; account: string | null; known_as?: string | null; agreed: boolean }[]
+  validators: { seat: number; stake: string; suspended?: boolean; account: string | null; known_as?: string | null; agreed: boolean }[]
   latest: number
   rewards?: Rewards
 }

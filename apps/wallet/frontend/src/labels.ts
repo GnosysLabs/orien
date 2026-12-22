@@ -235,7 +235,7 @@ export const labels = [
   'Unread', 'Groups', 'Members', 'Edited', 'Search messages', 'Search older messages', 'Public', 'Direct message',
   'Checkpoints', 'Next checkpoint', 'Top wallets', 'Network hashrate', 'ORN released',
   'Miners last hour', 'Wallets holding ORN', 'Agreed by', 'Agreed',
-  "Didn't answer", 'Not answering', 'Running', 'Launch validator', 'Validator', 'Not recorded',
+  "Didn't answer", 'Not answering', 'Vote suspended', 'Running', 'Launch validator', 'Validator', 'Not recorded',
   'An address, a name or a checkpoint number', 'Miners paid', 'ORN held', 'payments sent', 'staked',
   'The latest 500', 'This hour', 'Mining rewards', 'Fingerprints', "This checkpoint's fingerprint",
   'State after it: every account\'s balance, as one fingerprint', 'The checkpoint before it',

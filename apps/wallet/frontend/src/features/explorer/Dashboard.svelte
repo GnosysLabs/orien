@@ -3,7 +3,7 @@
   import Clock from '@lucide/svelte/icons/clock-3';
   import { display } from '../../preferences.svelte.ts';
   import { dateTime, hashrate, loadPage, orn, type ExplorerRead, type Overview,
-    type Checkpoint, type Target, type Top } from '../../services/explorer.ts';
+    type Checkpoint, type Target, type Top, stakeOf } from '../../services/explorer.ts';
   import type { ExplorerNames } from './names.ts';
   import WalletLabel from './WalletLabel.svelte';
 
@@ -137,6 +137,7 @@
 {:else}
   <div data-sticky-header="rail" class="line head validators"><span>{t('Validator')}</span><span>{t('Checkpoint')}</span><span>{t('Agreed')}</span><span>{t('ORN staked')}</span><span>{t('Network')}</span></div>
   {#each overview.validators as v (v.seat)}
+    {@const staked = stakeOf(v)}
     <button class="line validators" disabled={!v.account} onclick={() => v.account && open({ kind: 'address', address: v.account })}>
       {#if v.account && !v.known_as}
         <WalletLabel address={v.account} name={wallets.get(v.account)} compact/>
@@ -144,8 +145,8 @@
         <strong title={v.account ?? undefined}>{v.known_as || t('Launch validator') + ' ' + (v.seat + 1)}</strong>
       {/if}
       <span>{v.up ? '#' + v.epoch : '—'}</span><span>{v.agreed} / {v.of}</span>
-      <span>{v.account ? orn(v.stake) : '—'}</span>
-      <b class:good={v.up && v.epoch >= overview.epoch}>{t(!v.up ? 'Not answering' : v.epoch < overview.epoch ? 'Catching up' : 'Running')}</b>
+      <span>{v.account && staked != null ? orn(staked) : '—'}</span>
+      <b class:good={v.up && !v.suspended && v.epoch >= overview.epoch}>{t(!v.up ? 'Not answering' : v.suspended ? 'Vote suspended' : v.epoch < overview.epoch ? 'Catching up' : 'Running')}</b>
       {#if v.account}<ChevronRight size={14}/>{/if}
     </button>
   {:else}<p class="empty">{t('No results')}</p>{/each}

@@ -435,6 +435,12 @@ pub fn checks(seen: &Seen) -> Vec<Check> {
     checks
 }
 
+/// Whether a staked validator's vote is suspended: it then weighs next to
+/// nothing, whatever is staked with it.
+pub(crate) fn suspended(member: &Member) -> bool {
+    member.account.is_some() && member.stake == orien_ledger::attendance::OUT_WEIGHT
+}
+
 // Directory eligibility only. One failed outside observer cannot veto a listing.
 fn availability(checks: &mut Vec<Check>, network: u64, reported: Option<u64>, access: Access, member: Option<&Member>) {
     if let Some(epoch) = reported.filter(|epoch| *epoch != network) {
@@ -448,7 +454,7 @@ fn availability(checks: &mut Vec<Check>, network: u64, reported: Option<u64>, ac
             access.current, access.tested
         ) });
     }
-    if member.is_some_and(|m| m.stake == orien_ledger::attendance::OUT_WEIGHT && m.account.is_some()) {
+    if member.is_some_and(suspended) {
         checks.push(Check { id: "suspended", ok: false, says:
             "Voting weight is suspended. Either six checkpoints in a row went without its statement, and six in a row with it restore it, or it runs a release older than an upgrade the network has begun needs, and it comes back once it runs that release.".into() });
     }

@@ -117,7 +117,12 @@ export function CheckpointView() {
                             <a href={addressHref(validator.account)} className="num hover:text-ink">
                               {short(validator.account)}
                             </a>{' '}
-                            · {orn(validator.stake, 0)} ORN staked
+                            ·{' '}
+                            {validator.suspended ? (
+                              <span className="text-warn">Vote suspended</span>
+                            ) : (
+                              <>{orn(validator.stake, 0)} ORN staked</>
+                            )}
                           </>
                         ) : (
                           'Launch validator'
