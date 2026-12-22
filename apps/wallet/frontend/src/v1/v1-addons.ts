@@ -308,12 +308,12 @@ export const drawableMeme = (meme?: Meme | null) => drawable(meme);
  *  Market has nothing to translate. */
 export const memeSpoken = (meme: Meme | null | undefined, lang: string) => drawable(meme) && !typed(meme, lang);
 /** A meme on a 1.x post: OrienV1.mountMeme(element, { meme, translation, translating,
- *  plain, remix, profile }). Returns the function that takes it away; its `set`
+ *  plain, remix, profile, by }). Returns the function that takes it away; its `set`
  *  tells the same picture what changed (a translation that arrived), so it isn't
  *  drawn again. */
 export function mountMeme(target: HTMLElement, options: Omit<V1MemeView, 'language'> & Omit<ComponentProps<typeof V1Meme>, 'view'>) {
-  const { plain, remix, profile, ...view } = options;
-  const app = mount(V1Meme, { target, props: { view: { ...view, language: language() }, plain, remix, profile } }) as ReturnType<typeof mount> & { set(view: V1MemeView): void };
+  const { plain, remix, profile, by, ...view } = options;
+  const app = mount(V1Meme, { target, props: { view: { ...view, language: language() }, plain, remix, profile, by } }) as ReturnType<typeof mount> & { set(view: V1MemeView): void };
   return Object.assign(() => { void unmount(app); }, {
     set: (next: Omit<V1MemeView, 'language'>) => app.set({ ...next, language: language() }),
   });

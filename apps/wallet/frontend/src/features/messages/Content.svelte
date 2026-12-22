@@ -16,6 +16,8 @@
   import VideoCard from '../orientube/VideoCard.svelte';
   import type { SharedVideo } from '../orientube/share.ts';
   import OfferCard from '../exchange/OfferCard.svelte';
+  import PostMeme from '../memes/PostMeme.svelte';
+  import { drawable } from '../memes/templates.ts';
   import type { SharedOffer } from '../exchange/share.ts';
   import type { MessageTarget } from './mailbox.svelte.ts';
   import Media from './Media.svelte';
@@ -31,7 +33,7 @@
   import { isMood, MOOD_NAME } from '../pets/stickers.ts';
   import type { Label } from '../../labels.ts';
 
-  let { skin, piece, tube, offer, chat, message, translation, original = $bindable(), picture, open, youtube, quote, members }: {
+  let { skin, piece, tube, offer, chat, message, translation, original = $bindable(), picture, open, youtube, quote, members, spoken, translating }: {
     piece?: SharedPiece; tube?: SharedVideo; offer?: SharedOffer;
     /** Where a shared video's Back returns to. */
     chat?: MessageTarget; original?: boolean; quote?: Snippet;
@@ -39,6 +41,8 @@
     skin?: { class?: string; style?: string; rain?: boolean };
     /** A group's members, for its messages that don't say whom they name. */
     members?: Person[];
+    /** The Market's translation of a shared meme's captions, and whether chats are translated at all. */
+    spoken?: string | null; translating?: boolean;
     youtube: Messenger['youtube'];
     message: Message; translation?: string | null; picture: Messenger['picture']; open: (panel: Panel) => void;
   } = $props();
@@ -63,6 +67,9 @@
   // A crew invite card and a sticker also sit outside the bubble, like a photo.
   const caption = $derived(message.kind !== 'deleted' && !!(piece || tube || offer || photos || gif || crewCode || sticker || (message.post && !message.post.gone)) && (showText || !!quote));
   const big = $derived(!message.reply_to && (!message.kind || message.kind === 'text') ? emojiCount(message.body) : 0);
+  // A shared meme is a picture like any other: outside the bubble, with no card
+  // around it. If this app doesn't know its scene, its words show on the post's card.
+  const meme = $derived(message.post && !message.post.gone && drawable(message.post.meme) ? message.post.meme : undefined);
   // A lucky wheel win: Rays, or ORN on the old wheel in chat history.
   const win = $derived(wheelWin(message));
   const prize = $derived(win && format(win.unit === 'rays' ? '{0} Rays' : '{0} ORN', win.amount));
@@ -127,7 +134,16 @@
     {#if !caption}{@render body()}{/if}
     {#if videoId}{@render player(videoId)}{/if}
   {:else if !piece && !tube && !offer && !gif && !photos && !message.post}{messageText(message, t)}{/if}
-  {#if message.post}
+  {#if message.post && meme}
+    {@const post = message.post}
+    {@const by = post.author?.name}
+    <!-- Its own buttons work; anywhere else on it opens the post. -->
+    <div class="drawn">
+      <button class="open" aria-label={post.body} onclick={() => open({ kind: 'post', id: post.id })}></button>
+      <PostMeme {meme} translation={spoken} {translating} by={by === message.author?.name ? undefined : by}
+        profile={name => open({ kind: 'profile', person: { id: name === by ? post.author!.id : meme.from!.id, name } })}/>
+    </div>
+  {:else if message.post}
     {@const post = message.post}
     {@const news = !post.gone && post.kind && post.kind !== 'post' ? headlines[post.kind] : undefined}
     {@const sharedVideo = youtube && !post.gone && post.body && video(post.body)}
@@ -205,6 +221,10 @@
   .video { position: relative; width: 460px; max-width: 100%; aspect-ratio: 16 / 9; margin-top: 8px;
     overflow: hidden; border-radius: 12px; background: #000; }
   .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .drawn { position: relative; }
+  .drawn :global(.made) { margin-top: 4px; }
+  .drawn .open { position: absolute; inset: 0; z-index: 1; border-radius: 12px; }
+  .drawn :global(.under button) { position: relative; z-index: 2; }
   .post { position: relative; overflow: hidden; isolation: isolate; width: min(420px, 100%); grid-template-columns: minmax(0, 1fr); gap: 9px; padding: 13px 15px;
     margin: 4px 0 2px; border: 1px solid var(--stroke); border-radius: 16px; background: var(--surface, var(--panel)); }
   .post .art { position: absolute; top: 0; left: 0; width: 75%; max-height: 150px; overflow: hidden; opacity: .5; z-index: -1; pointer-events: none;

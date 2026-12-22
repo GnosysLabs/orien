@@ -22,6 +22,15 @@ export function made({ friend, from: _, ...meme }: NewMeme, from?: Post): Meme {
   return { ...meme, actors: other ? [you, other] : [you], from: from?.author ? { id: from.id, name: from.author.name } : null, remixes: 0 };
 }
 
+/** Captions someone typed, as only the Market can translate them (`spoken`, by language). */
+export const typedMeme: Meme = { template: 'free-heating', lang: 'de', moods: [], remixes: 1, from: { id: 62, name: 'mira' },
+  words: ['Meine Frau fragt, warum es so warm ist', 'Der Miner läuft wieder'],
+  actors: troupe().friends.slice(2).map(({ id: _, name: __, ...actor }): Actor => actor) };
+export const spoken: Record<string, string> = {
+  en: 'My wife asks why it is so warm\nThe miner is running again',
+  ja: '妻に「なんでこんなに暑いの？」と聞かれた\nまたマイナーが動いてる',
+};
+
 /** Memes from members who write in different languages. */
 export function sampleMemes(make: (id: number, author: number, body: string, extra?: Partial<Post>) => Post, now: number): Post[] {
   const [mira, , alex, liam] = troupe().friends.map(({ id: _, name: __, ...actor }): Actor => actor) as [Actor, Actor, Actor, Actor];
