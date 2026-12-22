@@ -9,6 +9,10 @@ export type SharedVideo = { video: string; url: string; caption: string };
 // The video itself stays behind the wallet's sign-in: its id alone plays nothing.
 const guid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const link = new RegExp('(?:^|\\n)(https://orien\\.network/community/\\?video=(' + guid + '))$');
+/** The signed player. The app blocks any other address (`orientube_player` in live.rs), so a
+ *  change here, even one more parameter, needs the same change there and a new build of the app. */
+export const playerUrl = (library: number, id: string, token: string, expires: number) =>
+  `https://player.mediadelivery.net/embed/${library}/${id}?token=${token}&expires=${expires}&autoplay=true`;
 export const videoLink = (id: string) => 'https://orien.network/community/?video=' + id;
 
 /** The video a post or message shares: only an exact link on its last line counts. */

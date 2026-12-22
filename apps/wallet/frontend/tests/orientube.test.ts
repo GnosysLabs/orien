@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { uploadVideo } from '../src/features/orientube/upload.ts'
 import { middle } from '../src/features/orientube/poster.ts'
 import type { Display } from '../src/preferences.svelte.ts'
-import { age, duration, findVideo, sharedVideo, videoLink, views } from '../src/features/orientube/share.ts'
+import { age, duration, findVideo, playerUrl, sharedVideo, videoLink, views } from '../src/features/orientube/share.ts'
 
 const english: Pick<Display, 't' | 'format' | 'settings'> = { t: key => key, format: (key, ...values) => key.replace('{0}', String(values[0])),
   settings: { language: 'en' } as Display['settings'] }
@@ -150,4 +151,13 @@ test('how long ago is said in the reader\'s language', () => {
   const now = Date.now() / 1000
   assert.deepEqual([5, 60, 7300, 86400 * 3].map(s => age(now - s, english)), ['Just now', '1 minute ago', '2 hours ago', '3 days ago'])
   assert.equal(age(now - 7300, german), 'vor 2 Stunden')
+})
+
+test('the player address is the one the app lets through', () => {
+  const guard = readFileSync(new URL('../src-tauri/src/live.rs', import.meta.url), 'utf8')
+  const id = '11111111-1111-4111-8111-111111111111', token = 'a'.repeat(64)
+  const url = playerUrl(123, id, token, 1800000000)
+  const [start, between, before, end] = ['strip_prefix\\("(https://player[^"]+)"', 'split_once\\("(\\?token=)"', 'split_once\\("(&expires=)"', 'expiry\\.strip_suffix\\("([^"]+)"']
+    .map(part => new RegExp(part).exec(guard)?.[1])
+  assert.equal(url, `${start}123/${id}${between}${token}${before}1800000000${end}`)
 })

@@ -13,7 +13,7 @@
   import Share2 from '@lucide/svelte/icons/share-2';
   import ShareDialog from '../collectables/ShareDialog.svelte';
   import { sharing } from '../collectables/share.ts';
-  import { age, duration, newest, oneVideo, videoLink, views } from './share.ts';
+  import { age, duration, newest, oneVideo, playerUrl, videoLink, views } from './share.ts';
   import { words } from './words.svelte.ts';
   import Languages from '@lucide/svelte/icons/languages';
   import Creator from './Creator.svelte';
@@ -281,7 +281,7 @@
       if (!Number.isSafeInteger(library) || !/^[a-f0-9]{64}$/.test(token) || !Number.isSafeInteger(expires)) throw Error('Invalid playback permission.');
       playerState = 'loading';
       original = '';
-      active = { video, description, src: `https://player.mediadelivery.net/embed/${library}/${video.id}?token=${token}&expires=${expires}&autoplay=true&lang=${lang.split('-')[0]}` };
+      active = { video, description, src: playerUrl(library, video.id, token, expires) };
       scroll.scrollTop = 0;
       await tick();
       if (live && active) backButton?.focus({ preventScroll: true });
@@ -793,7 +793,7 @@
   .tube .maker { display:flex; align-items:center; gap:10px; margin-top:12px; font-size:14px; font-weight:570; color:var(--ink); }
   .tube .maker:hover { opacity:.8; }
   .tube .details .by { pointer-events:auto; font-size:14px; color:white; }
-  .tube .details .by:hover { color:white; text-decoration:underline; }
+  .tube .details .by:hover { color:white; }
   .tube .whole { position:absolute; inset:0; z-index:1; border-radius:18px; }
   .tube .whole:focus-visible { outline-offset:-4px; outline-color:white; }
   .tube .plain { margin-bottom:20px; }
