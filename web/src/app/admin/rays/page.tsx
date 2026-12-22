@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { CopyText } from '@/components/CopyText'
 import { usePoll } from '../admin-client'
+import { TradesGoal } from './trades-goal'
 
 type Week = { week: number; starts: number; rays: number; paid: string; people: number; scale: number }
 type Unpaid = { id: number; name: string; wallet: string; orn: string; created: number; outcome: 'sent' | 'failed' | null }
@@ -22,7 +23,7 @@ type Rays = {
 const when = (seconds: number) => new Date(seconds * 1000).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' })
 const day = (seconds: number) => new Date(seconds * 1000).toLocaleDateString('en', { dateStyle: 'medium', timeZone: 'UTC' })
 
-/** Rays: this week so far, past weeks, old cash outs still on their way, and the Rays wallet. Rays are spent in the shop only. */
+/** Rays: the Exchange's daily goal, this week so far, past weeks, old cash outs still on their way, and the Rays wallet. Rays are spent in the shop only. */
 export default function AdminRays() {
   const { data, error } = usePoll<Rays>('/rays', 30_000)
 
@@ -33,11 +34,14 @@ export default function AdminRays() {
         <Link href="/admin/" className="text-sm font-semibold text-pearl hover:underline">Back to Admin</Link>
       </header>
 
+      <TradesGoal />
+
       {error && <p role="alert" className="rounded-xl border border-stop/40 p-3 text-sm text-stop">{error}</p>}
       {!data && !error && <p className="text-sm text-muted">Loading Rays…</p>}
 
       {data && (
-        <section className="grid gap-4 rounded-2xl border border-line bg-surface p-5">
+        <section className="grid grid-cols-1 gap-4 rounded-2xl border border-line bg-surface p-5">
+          <h2 className="font-semibold text-ink">Rays this week</h2>
           <div className="grid gap-3 sm:grid-cols-4">
             <div><p className="text-sm text-muted">This week so far</p><b>{`${(data.earned ?? data.pending).toLocaleString('en')} Rays`}</b></div>
             <div><p className="text-sm text-muted">People earning</p><b>{data.earners}</b></div>

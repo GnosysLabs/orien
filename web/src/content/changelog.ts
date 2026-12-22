@@ -27,11 +27,12 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-22',
-    products: ['wallet'],
+    products: ['wallet', 'marketplace'],
     version: '2.5.0',
     title: 'A daily trades goal on the Exchange, offers you can share, and a meme maker',
     changes: [
-      'The Exchange has a daily trades goal. Each trade fills a circle at the top of the page, and when the day’s goal is met, everyone can claim Rays.',
+      'The Exchange has a daily goal everyone shares, called Trades today. Each finished trade fills a circle at the top of the page, and when the goal is met, every member with a verified wallet can claim Rays, whether or not they traded. The day ends at midnight UTC, and so does the time to claim.',
+      'Only trades whose coins really moved count towards the goal, and trades between the same two people count once a day.',
       'Share any open offer from the order book, yours or someone else’s, in Community, Orien Group Chat or a direct message. It shows as a card with what is left and the price, and on a computer its button opens that offer on the Exchange.',
       'Make memes in Community, on computers and phones: pick one of 16 scenes with your own Orien in it, write the words and post it. Others can remix it, and each reader sees the words in their wallet’s language.',
       'It is clearer that ORN trades against SOL: market buys are always spent in SOL, and an order’s total shows its worth in your currency beside it. Buying with more SOL than the wallet holds is now refused.',

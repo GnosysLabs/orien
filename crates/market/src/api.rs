@@ -91,6 +91,7 @@ pub struct App {
     order_chain: Option<Arc<dyn crate::orders::OrderChain>>,
     /// Solana `orien-book` reader & filler for buy orders that fill in parts.
     book_chain: Option<Arc<dyn crate::books::BookChain>>,
+    swap_chain: Option<Arc<dyn crate::trades_goal::SwapChain>>,
     /// Per-order SOL limit (in lamports) for funded buy orders.
     max_order_lamports: u64,
     /// Who translates the group chat into readers' languages.
@@ -165,6 +166,7 @@ impl App {
             support: None,
             order_chain: None,
             book_chain: None,
+            swap_chain: None,
             max_order_lamports: crate::orders::DEFAULT_MAX_ORDER_LAMPORTS,
             translator: Arc::new(crate::translate::Translator::Off),
             pets_brain: Arc::new(crate::pets::Brain::Off),
@@ -282,6 +284,16 @@ impl App {
     pub fn with_book_chain(mut self, chain: Arc<dyn crate::books::BookChain>) -> App {
         self.book_chain = Some(chain);
         self
+    }
+
+    /// Where the trades goal checks that a swap's SOL were paid.
+    pub fn with_swap_chain(mut self, chain: Arc<dyn crate::trades_goal::SwapChain>) -> App {
+        self.swap_chain = Some(chain);
+        self
+    }
+
+    pub(crate) fn swap_chain(&self) -> Option<Arc<dyn crate::trades_goal::SwapChain>> {
+        self.swap_chain.clone()
     }
 
     pub(crate) fn book_chain(&self) -> Option<Arc<dyn crate::books::BookChain>> {
@@ -615,6 +627,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/market/listings/{id}/pictures/{name}", axum::routing::delete(remove_listing_picture).post(make_cover))
         .route("/api/market/swaps", get(open_swaps).post(post_swap))
         .route("/api/market/swaps/history", get(swap_history))
+        .route("/api/market/swaps/goal", get(crate::trades_goal::status).post(crate::trades_goal::claim))
         .route("/api/market/swaps/mine", get(my_swaps))
         .route("/api/market/swaps/{id}/take", post(take_swap))
         .route("/api/market/swaps/{id}/close", post(close_swap))
@@ -1670,6 +1683,7 @@ async fn my_swaps(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     // Orien Wallet asks this every few seconds while open: the seller is
     // there to lock the ORN of an offer someone takes.
     app.store.lock().unwrap().saw_app(account)?;
+    crate::trades_goal::seen(&app, &headers, account);
     let mut swaps = app.store.lock().unwrap().my_swaps(account)?;
     // The seller's open offers their wallet can no longer cover: off the
     // board, so they can withdraw it or top the wallet up.
@@ -2300,6 +2314,7 @@ async fn post_book_order(State(app): State<Arc<App>>, headers: HeaderMap, Json(r
 
 async fn my_book_orders(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     let account = app.signed_in(&headers)?;
+    crate::trades_goal::seen(&app, &headers, account);
     let (orders, parts) = app.store.lock().unwrap().my_books(account)?;
     Ok(Json(json!({ "orders": orders, "parts": parts })).into_response())
 }

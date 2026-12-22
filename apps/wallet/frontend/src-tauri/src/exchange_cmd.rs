@@ -1070,13 +1070,13 @@ pub async fn exchange_update(app: AppHandle, generation: u64) -> Result<()> {
 /// Places a buy order: made and kept (with its keys) at once, then paid
 /// from the pay screen. Approved like a payment.
 #[tauri::command]
-pub async fn exchange_buy(app: AppHandle, generation: u64, owner: String, orn: String, sol: String, _refund: String, password: Option<String>) -> Result<Value> {
+pub async fn exchange_buy(app: AppHandle, generation: u64, owner: String, orn: String, sol: String, _refund: String, password: Option<String>, request: Option<String>) -> Result<Value> {
     newest_wallet(&app).await?;
     run(app, generation, move |app| {
         let ctx = context(app, generation, &owner)?;
         let orn = money::read(&orn)?;
         let lamports = exchange::read_sol(&sol)?;
-        let book = read_book(&*ctx.market, &owner)?;
+        let book = read_book(&*ctx.market, &owner).map_err(|e| if e == UNREACHED { exchange::NO_NETWORK.into() } else { e })?;
         if !ctx.market.signed_in() {
             return Err("signed-out".into());
         }
@@ -1088,14 +1088,14 @@ pub async fn exchange_buy(app: AppHandle, generation: u64, owner: String, orn: S
             &format!("place a buy order for {} ORN at {} SOL", money::show(orn as i128), exchange::show_sol(lamports)),
             password,
         )?;
-        buy_with(&ctx, &owner, generation, &wallet, used.as_ref().map(|p| p.as_str()), orn, lamports, &filler)
+        buy_with(&ctx, &owner, generation, &wallet, used.as_ref().map(|p| p.as_str()), orn, lamports, &filler, request.as_deref().filter(|r| !r.is_empty()))
     })
     .await
 }
 
 /// `exchange_buy` once the wallet is open.
 #[allow(clippy::too_many_arguments)]
-fn buy_with(ctx: &Context, owner: &str, generation: u64, wallet: &Wallet, used: Option<&str>, orn: u64, lamports: u64, filler: &str) -> Result<Value> {
+fn buy_with(ctx: &Context, owner: &str, generation: u64, wallet: &Wallet, used: Option<&str>, orn: u64, lamports: u64, filler: &str, request: Option<&str>) -> Result<Value> {
     scan_quietly(ctx, owner, generation, wallet);
     // Refunds go to this wallet's own Solana address, and it pays the
     // order from its balance at once (1.x): nothing to send by hand.
@@ -1113,6 +1113,7 @@ fn buy_with(ctx: &Context, owner: &str, generation: u64, wallet: &Wallet, used: 
             order_key: &keys,
             authority: wallet.solana_secret(),
             own: Some(own),
+            request,
         },
     )?;
     // Approved now for paying it from this wallet later, as for a take:
@@ -1279,15 +1280,20 @@ pub async fn exchange_cancel(app: AppHandle, generation: u64, owner: String, id:
     .await
 }
 
+/// The few Market pages `exchange_market` may read.
+fn market_page(path: &str) -> bool {
+    let (page, query) = path.split_once('?').unwrap_or((path, ""));
+    matches!(page, "swaps" | "swaps/history" | "swaps/mine" | "swaps/goal" | "books/mine")
+        && path.len() <= 300
+        && query.chars().all(|c| c.is_ascii_alphanumeric() || "=&,._-".contains(c))
+}
+
 /// A read-only look at the Market's exchange pages (the chart's history,
-/// the order book, this account's swaps), as the old Exchange drew them.
-/// Only these few pages can be asked for.
+/// the order book, this account's swaps, the day's trades goal), as the old
+/// Exchange drew them. Only these few pages can be asked for.
 #[tauri::command]
 pub async fn exchange_market(app: AppHandle, generation: u64, path: String) -> Result<Value> {
-    let page = path.split('?').next().unwrap_or_default();
-    let query = path.split_once('?').map_or("", |(_, q)| q);
-    let allowed = matches!(page, "swaps" | "swaps/history" | "swaps/mine" | "books/mine");
-    if !allowed || path.len() > 300 || !query.chars().all(|c| c.is_ascii_alphanumeric() || "=&,._-".contains(c)) {
+    if !market_page(&path) {
         return Err("That page isn't available here.".into());
     }
     run(app, generation, move |app| {
@@ -1297,6 +1303,19 @@ pub async fn exchange_market(app: AppHandle, generation: u64, path: String) -> R
     .await
 }
 
+/// Claims this account's Rays for today's trades goal. The Market decides
+/// whether it may, and answers with the goal as `swaps/goal` reads it.
+#[tauri::command]
+pub async fn exchange_claim_goal(app: AppHandle, generation: u64) -> Result<Value> {
+    run(app, generation, move |app| {
+        let session = Session(Network::new(app).map_err(str::to_string)?);
+        if !session.signed_in() {
+            return Err("signed-out".into());
+        }
+        session.board_post("swaps/goal", json!({}))
+    })
+    .await
+}
 
 // ---- Sell offers on the swap board ---------------------------------------------------------
 
@@ -1657,6 +1676,17 @@ mod unlock_tests {
         // Too late: asked again.
         *APPROVED.lock().unwrap() = Some(("w".into(), 1, "order-a".into(), std::time::Instant::now() - ONE_ORDER, None));
         assert!(approved_just_now("w", 1, Some("order-a")).is_none());
+    }
+
+    #[test]
+    fn only_the_exchange_pages_can_be_read() {
+        for path in ["swaps", "swaps?coins=sol&sides=sell,buy", "swaps/history?before=1797960000", "swaps/mine", "swaps/goal", "books/mine"] {
+            assert!(market_page(path), "{path}");
+        }
+        for path in ["", "me", "swaps/goal/", "swaps/goals", "swaps/../me", "/swaps/goal", "swaps/goal#x", "swaps/goal?a=../me", "admin/trades-goal"] {
+            assert!(!market_page(path), "{path}");
+        }
+        assert!(!market_page(&format!("swaps?coins={}", "a".repeat(300))));
     }
 
     #[test]

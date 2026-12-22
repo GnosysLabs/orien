@@ -84,6 +84,7 @@ pub fn admin_router(app: Arc<App>, admins: Admins, site: Option<&std::path::Path
         .route("/api/admin/earn", get(earn))
         .route("/api/admin/wheel", get(wheel))
         .route("/api/admin/rays", get(rays))
+        .route("/api/admin/trades-goal", get(trades_goal).post(set_trades_goal))
         .route("/api/admin/crews", get(crews))
         .route("/api/admin/referrals/{id}/{recipient}/confirm", post(confirm_referral_payment))
         .route("/api/admin/themes/{id}/remove", post(remove_theme))
@@ -589,6 +590,18 @@ async fn earn(State(admin): State<Admin>, headers: HeaderMap) -> Answer {
 async fn rays(State(admin): State<Admin>, headers: HeaderMap) -> Answer {
     admin.admins.check(&headers)?;
     Ok(Json(crate::rays::dashboard(&admin.app).await?).into_response())
+}
+
+async fn trades_goal(State(admin): State<Admin>, headers: HeaderMap) -> Answer {
+    admin.admins.check(&headers)?;
+    Ok(Json(admin.app.store().trades_goal_board(now())?).into_response())
+}
+
+async fn set_trades_goal(State(admin): State<Admin>, headers: HeaderMap, Json(settings): Json<crate::trades_goal::Settings>) -> Answer {
+    let login = admin.admins.check(&headers)?;
+    admin.app.store().set_trades_goal(&settings, &login, now()).map_err(refused)?;
+    println!("{login} set the trades goal: {settings:?}");
+    Ok(Json(json!({ "ok": true })).into_response())
 }
 
 async fn crews(State(admin): State<Admin>, headers: HeaderMap) -> Answer {

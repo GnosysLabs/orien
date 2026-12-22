@@ -4,11 +4,11 @@
   import { display } from '../../preferences.svelte.ts';
   import { formatAmount } from '../../services/amount.ts';
   import {
-    amount, buyProblem, cappedReason, ceilingOf, cheapestAsk, errorText, newBatch, planSummary, shown, sellQuote, takeParts, type BuyPlan,
+    amount, buyProblem, cappedReason, ceilingOf, errorText, newBatch, planSummary, shown, sellQuote, takeParts, type BuyPlan,
   } from '../../services/exchange.ts';
   import {
-    bestBuy, bookUnit, crosses, effective, fillTotals, money as formatMoney, offerPrice, ornText, plainNumber, rateOf,
-    sellPlan, shareOf, solFromTyped, totalSol, typedFromSol, unitsOf, type Money, type Row, type Side,
+    bestBuy, bookUnit, costOf, crosses, effective, fillTotals, metAsks, money as formatMoney, mostFills, offerPrice, ornText, plainNumber, rateOf,
+    sellPlan, shareOf, solFromTyped, totalSol, typedFromSol, unitsOf, type Money, type Reach, type Row, type Side,
   } from '../../services/market.ts';
   import type { SwapCoin } from '../../services/payments.ts';
   import { plain, toUnits } from '../../services/staking.ts';
@@ -69,12 +69,15 @@
     return rate && !(picked && picked.text === priceText.trim()) && typedPrice > 0 ? { typed: typedPrice, rate } : undefined;
   });
   const best = $derived(bestBuy((book?.offers ?? []).filter(o => only?.side !== 'sell' || o.id === only.id)));
-  const ask = $derived(session.offersKnown ? cheapestAsk(only?.side === 'buy' ? session.offers.filter(o => o.id === only!.id) : session.offers) : null);
+  const asks = $derived(session.offersKnown ? metAsks(session.offers, () => true).filter(o => only?.side !== 'buy' || o.id === only.id) : []);
+  const ask = $derived(asks[0] ?? null);
   // The offer from the card, once the book is read: it may have been taken since.
   const onlyKnown = $derived(!!only && (only.side === 'buy' ? session.offersKnown : !!book));
   const onlyGone = $derived(!!only && onlyKnown && !session.loading && !(only.side === 'buy' ? ask : best));
   // A buy at or above the cheapest sell offer takes sell offers; below it, it waits as a buy order.
   const takesAsk = $derived(buying && kind === 'limit' && !!ask && (!!only || (priceSol > 0 && crosses('buy', priceSol, Number(ask.price), shownAs))));
+  /** The sell offers a limit buy takes from: every one at its price or cheaper. */
+  const met = $derived(!takesAsk ? [] : only ? asks : metAsks(asks, price => crosses('buy', priceSol, price, shownAs)));
   const takes = $derived(buying && (kind === 'market' || takesAsk || !!only));
   // A sell at or below the dearest buy order sells into the buy orders at that
   // price or better, as 1.x's exMatch; above it, it is posted as a sell offer.
@@ -100,24 +103,29 @@
   const plan = $derived.by(() => {
     if (buying || !book || !ornUnits) return [];
     if (kind === 'market') return sellPlan(book.offers, ornUnits, min);
-    // At a buy order's price: sold into that one order only, as 1.x's exMatch.
-    return takesBid && best ? sellPlan([best], ornUnits, min) : [];
+    // Into every buy order at the price or better, each at its own price; a card's order alone.
+    if (!takesBid || !best) return [];
+    return only ? sellPlan([best], ornUnits, min) : sellPlan(book.offers, ornUnits, min, price => crosses('sell', priceSol, price, shownAs));
   });
   const planned = $derived(fillTotals(plan));
   const limitSol = $derived(totalSol(priceSol, ornAmount));
-  const totalWorth = $derived(kind === 'limit' ? worth(Number(limitSol ?? 0)) : '');
+  const cost = $derived(costOf(met, ornAmount));
+  // Orders better than the limit trade at their own price, so the total is theirs, not price times amount.
+  const total = $derived(kind !== 'limit' ? 0 : takesAsk ? cost.sol : takesBid && plan.length ? Number(planned.sol) / 1e9 : Number(limitSol ?? 0));
+  const totalWorth = $derived(worth(total));
   const summary = $derived(planSummary(buyPlan));
 
   // The engine says which sell offers a buy would take; ask again a moment after typing stops.
   const planKey = $derived.by(() => {
     if (!takes || !book?.signedIn) return '';
     if (kind === 'market') return spendSol > 0 ? 'sol|' + plainNumber(spendSol, 9) : '';
-    // At a sell offer's price: what's typed, from the cheapest offer only
-    // (all it has, at most), at its own price, as 1.x's exMatch.
-    if (!ornUnits || !ask) return '';
-    const most = toUnits(ask.orn) ?? 0n;
-    // Its price comes rounded to nine decimals: one more, so rounding down never leaves the offer itself out.
-    return 'orn|' + plain(ornUnits < most ? ornUnits : most) + '|' + plainNumber(Number(ask.price) + 1e-9, 9) + (only ? '|' + only.id : '');
+    // At or above a sell offer's price: what's typed, from the offers at that
+    // price or cheaper, each at its own price.
+    const dearest = met[met.length - 1];
+    if (!ornUnits || !dearest) return '';
+    // Prices come rounded to nine decimals: one more, so rounding down never leaves the dearest offer out.
+    // The offers themselves are named last, so the plan is made again when they change.
+    return ['orn', plain(ornUnits), plainNumber(Number(dearest.price) + 1e-9, 9), only?.id ?? '', met.map(o => o.id + ':' + o.orn).join(' ')].join('|');
   });
   $effect(() => {
     const key = planKey;
@@ -195,7 +203,7 @@
     const sol = Number(planned.sol) / 1e9, orn = Number(planned.orn) / 1e9;
     const part = planned.orn !== (ornUnits ?? 0n);
     return {
-      text: '', warn: false,
+      text: part && !only && plan.length === mostFills ? t('One sale fills at most 5 buy orders. Sell again for the rest.') : '', warn: false,
       what: part ? format('Sells {0} ORN for {1} SOL', ornText(orn, settings.language, 4), plainNumber(sol, 4)) : format('You get {0} SOL', plainNumber(sol, 4)),
       value: approx(sol),
     };
@@ -243,13 +251,15 @@
     if (sol > 0) { const next = unit(sol); priceText = next; picked = { text: next, sol }; }
   });
 
-  /** An order in the book was clicked: the form takes the other side, its price and all of it. */
-  export function fill(row: Row, next: Side, shared = false) {
+  /** An order in the book was clicked: the form takes the other side, at its price, with all there is
+   *  down to it. Without `through` it is an offer's card: that offer alone. */
+  export function fill(row: Row, next: Side, through?: Reach) {
     side = next; kind = 'limit'; issue = ''; notice = '';
-    only = shared ? { id: row.id, side: next, name: row.name } : undefined;
-    const text = unit(row.price);
-    priceText = text; picked = { text, sol: row.price };
-    ornTyped = plainNumber(row.orn, 9);
+    only = through ? undefined : { id: row.id, side: next, name: row.name };
+    const { price, orn } = through ?? row, text = unit(price);
+    priceText = text; picked = { text, sol: price };
+    ornTyped = plainNumber(orn, 9);
+    if (through?.short) notice = t(next === 'buy' ? 'One buy takes at most 5 offers. Buy again for the rest.' : 'One sale fills at most 5 buy orders. Sell again for the rest.');
   }
   /** The Buy side, as after a swap into SOL. */
   export function buy() { choose('buy'); }
@@ -282,10 +292,10 @@
   const solWanted = $derived.by(() => {
     if (!buying) return 0;
     if (kind === 'market') return spendSol > 0 ? spendSol : 0;
-    const total = totalSol(priceSol, ornAmount);
-    return total ? unitsOf(total) : 0;
+    return total;
   });
-  const shortSol = $derived(solWanted > 0 ? solWanted + (takes ? takeExtra : orderExtra) - solHeld : 0);
+  // Each offer taken needs its own deposit and fees.
+  const shortSol = $derived(solWanted > 0 ? solWanted + (takes ? takeExtra * Math.max(1, cost.parts) : orderExtra) - solHeld : 0);
   const swapOffer = $derived.by(() => {
     if (!buying || !swap || !(shortSol > 1e-9 || solHeld < Math.max(takeExtra, orderExtra, 0.001))) return undefined;
     const coin = coins.map(c => ({ ...c, held: have(c.balance) })).filter(c => c.held > 0).sort((a, b) => b.held - a.held)[0];
@@ -328,7 +338,7 @@
         } else throw error;
       } else if (buying) {
         const total = totalSol(priceSol, ornAmount)!;
-        const made = await session.service.buy(plain(ornUnits!), plain(toUnits(total)!), own ?? '', asking ? password : null);
+        const made = await session.placing.buy(plain(ornUnits!), plain(toUnits(total)!), own ?? '', asking ? password : null);
         password = ''; ornTyped = '';
         session.paying = made.id;
         await session.untilKnown(made.id);
@@ -408,7 +418,7 @@
         <input bind:value={ornTyped} inputmode="decimal" autocomplete="off" placeholder="0"/></label>
     {/if}
     {#if kind === 'limit'}
-      <div class="field total"><span>{t('Total (SOL)')}</span><output><span>{limitSol ? plainNumber(Number(limitSol), 6) : '0'}</span>{#if totalWorth}<span class="worth">{totalWorth}</span>{/if}</output></div>
+      <div class="field total"><span>{t('Total (SOL)')}</span><output><span>{total ? plainNumber(total, 6) : '0'}</span>{#if totalWorth}<span class="worth">{totalWorth}</span>{/if}</output></div>
     {/if}
 
     <div class="share" class:off={!open} class:sell={!buying}>

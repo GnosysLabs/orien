@@ -176,6 +176,14 @@ impl OrderSolana {
         .map(|(time, _)| time)
     }
 
+    /// The claim that took the orien-lock lock at `lock`, if one has. It
+    /// carries the secret behind `hash`, so any one service that shows it
+    /// will do; None while none does.
+    pub fn claimed(&self, program: &Pubkey, lock: &Pubkey, hash: &[u8; 32]) -> Result<Option<solana::Claimed>> {
+        let ask = |one: &Solana| one.claimed(program, lock, hash);
+        self.either(ask, |spare| Ok(answers(ask_each(spare, ask))?.into_iter().flatten().next())).map(|(claimed, _)| claimed)
+    }
+
     /// A recent blockhash.
     pub fn blockhash(&self) -> Result<[u8; 32]> {
         self.either(Solana::blockhash, |spare| first(ask_each(spare, Solana::blockhash))).map(|(hash, _)| hash)

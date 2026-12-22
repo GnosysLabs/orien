@@ -598,6 +598,7 @@ pub fn run() {
             payments::recipient_pictures,
             exchange_cmd::exchange_book,
             exchange_cmd::exchange_market,
+            exchange_cmd::exchange_claim_goal,
             exchange_cmd::exchange_mine,
             exchange_cmd::exchange_buy,
             exchange_cmd::exchange_sell,

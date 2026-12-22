@@ -125,6 +125,10 @@ struct Args {
     /// Solana `orien-book` program ID for buy orders that fill in parts.
     #[arg(long)]
     book_program: Option<String>,
+    /// Solana `orien-lock` program ID the sell offers' SOL are locked in,
+    /// where the trades goal checks that a swap was really paid.
+    #[arg(long, default_value = orien_swap::solana::MAINNET_LOCK_PROGRAM)]
+    lock_program: String,
     /// Solana RPC endpoints for funded buy orders (comma-separated).
     #[arg(long, value_delimiter = ',')]
     solana_rpc: Vec<String>,
@@ -504,6 +508,7 @@ async fn main() -> Result<()> {
     };
     let rpc_refs: Vec<&str> = chain_rpcs.iter().map(String::as_str).collect();
     let order_solana = Arc::new(orien_market::order_solana::OrderSolana::new(&rpc_refs, &fallback));
+    let app = app.with_swap_chain(Arc::new(orien_market::trades_goal::LiveSwapChain::new(order_solana.clone(), &args.lock_program)?));
     let app = match &args.order_program {
         Some(program_id) => {
             let relayer = match &args.solana_relayer_key {
@@ -556,6 +561,7 @@ async fn main() -> Result<()> {
     orien_market::orders::watch(app.clone());
     orien_market::books::watch(app.clone());
     orien_market::badges::watch(app.clone());
+    orien_market::trades_goal::watch(app.clone());
     if let Some(wallet) = &args.earn_wallet {
         let Some(program) = &args.orien else { anyhow::bail!("--earn-wallet needs --orien: it pays with it") };
         let home = args.orien_home.clone().unwrap_or_else(|| wallet.with_file_name("orien-home"));

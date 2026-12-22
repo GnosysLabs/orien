@@ -66,7 +66,9 @@ export interface Mine { signedIn: boolean; orders: Order[]; recovered?: { sol: s
 export interface OrienExchange {
   book(): Promise<Book>;
   mine(): Promise<Mine>;
-  buy(orn: string, sol: string, refund: string, password: string | null): Promise<{ id: string }>;
+  /** `request` names this one order: asked again with it, the wallet answers with
+   *  the order it already placed instead of placing another. */
+  buy(orn: string, sol: string, refund: string, password: string | null, request?: string): Promise<{ id: string }>;
   /** `batch` names the market order a part belongs to: its parts share one approval. */
   sell(serverId: number, orn: string, payout: string, password: string | null, batch?: string): Promise<{ id: string }>;
   cancel(id: string): Promise<void>;
@@ -80,8 +82,10 @@ export interface OrienExchange {
   planBuy(by: 'orn' | 'sol', amount: string, limit?: string, offer?: number): Promise<BuyPlan>;
   /** Installs the newest Orien Wallet; the app reopens by itself. */
   update(): Promise<void>;
-  /** A read-only page of the market: `swaps?coins=sol&sides=sell`, `swaps/history`, `swaps/mine`, `books/mine`. */
+  /** A read-only page of the market: `swaps?coins=sol&sides=sell`, `swaps/history`, `swaps/mine`, `swaps/goal`, `books/mine`. */
   market(path: string): Promise<unknown>;
+  /** Claims this account's Rays for today's trades goal; answers as `swaps/goal` does (services/goal.ts). */
+  claimGoal(): Promise<unknown>;
 }
 
 const UNIT = 1_000_000_000n;
@@ -204,16 +208,6 @@ export function progress(order: Pick<Order, 'orn' | 'ornBought'>): number {
   return Number(done >= total ? 100n : done * 100n / total);
 }
 
-/** The cheapest offer of someone else's that can be taken now, or null. */
-export function cheapestAsk(offers: readonly SellOffer[]): SellOffer | null {
-  let best: SellOffer | null = null;
-  for (const o of offers) {
-    const price = Number(o.price);
-    if (o.mine || o.offline || !(price > 0)) continue;
-    if (!best || price < Number(best.price)) best = o;
-  }
-  return best;
-}
 /** What a plan buys and costs, or null when it takes nothing. */
 export function planSummary(plan: BuyPlan | null | undefined): { orn: number; sol: number; parts: number } | null {
   if (!plan || !plan.parts.length) return null;
@@ -267,6 +261,37 @@ export function newBatch(): string {
   const bytes = new Uint8Array(12);
   crypto.getRandomValues(bytes);
   return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+}
+/** How long a buy order that wasn't answered for keeps its name. */
+export const attemptLife = 10 * 60_000;
+/**
+ * Places buy orders so that one is never placed twice. A press while the same
+ * order is still being placed (from another copy of the form, too) gets that
+ * order's answer; a press after a failure names the same order, so if the
+ * first went through after all, the wallet gives that one back. Once an order
+ * is placed, the next press is a new one. Nothing is tried again by itself.
+ */
+export class Placing {
+  private last: { terms: string; request: string; at: number; going?: Promise<{ id: string }> } | undefined;
+  private service: Pick<OrienExchange, 'buy'>;
+  private now: () => number;
+  constructor(service: Pick<OrienExchange, 'buy'>, now: () => number = Date.now) { this.service = service; this.now = now; }
+  buy(orn: string, sol: string, refund: string, password: string | null): Promise<{ id: string }> {
+    const terms = orn + '|' + sol;
+    let order = this.last;
+    if (order?.terms === terms && order.going) return order.going;
+    if (order?.terms !== terms || this.now() - order.at > attemptLife) order = { terms, request: newBatch(), at: 0 };
+    order.at = this.now();
+    this.last = order;
+    return order.going = this.place(order, orn, sol, refund, password);
+  }
+  private async place(order: NonNullable<Placing['last']>, orn: string, sol: string, refund: string, password: string | null) {
+    try {
+      const made = await this.service.buy(orn, sol, refund, password, order.request);
+      if (this.last === order) this.last = undefined;
+      return made;
+    } finally { order.going = undefined; }
+  }
 }
 /** The dearest price per ORN, in SOL, among `parts`: a re-buy never pays more. */
 export function ceilingOf(parts: readonly BuyPart[]): number {

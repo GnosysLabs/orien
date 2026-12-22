@@ -5,7 +5,7 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Dropdown from '../../components/Dropdown.svelte';
   import { display } from '../../preferences.svelte.ts';
-  import { dayStats, effective, menu as moneyMenu, ornText, priceIn, type Money, type Row, type Side } from '../../services/market.ts';
+  import { dayStats, effective, menu as moneyMenu, ornText, priceIn, type Money, type Reach, type Row, type Side } from '../../services/market.ts';
   import type { Order } from '../../services/exchange.ts';
   import type { SwapCoin } from '../../services/payments.ts';
   import type { Snapshot, WalletControls } from '../../services/wallet.ts';
@@ -18,6 +18,7 @@
   import type { BoardOffer } from './share.ts';
   import Ticket from './Ticket.svelte';
   import Trades from './Trades.svelte';
+  import TradesGoal from './TradesGoal.svelte';
   import { engineText } from './engine.ts';
 
   let { session, snapshot, menu, banner, exit, refreshWallet, others, usdt, swap }: {
@@ -81,7 +82,7 @@
   /** An offer shared in a chat or Community, filled in to look over. Only that offer is traded with. */
   export function take(shared: BoardOffer) {
     detail = undefined;
-    ticket?.fill({ id: shared.offer, price: shared.price, orn: shared.orn, sol: shared.sol, name: shared.name, depth: 1 }, shared.side === 'sell' ? 'buy' : 'sell', true);
+    ticket?.fill({ id: shared.offer, price: shared.price, orn: shared.orn, sol: shared.sol, name: shared.name, depth: 1 }, shared.side === 'sell' ? 'buy' : 'sell');
   }
   export function keyboard(event: KeyboardEvent) {
     if (event.key !== 'Escape') return;
@@ -95,8 +96,8 @@
     return () => { clearInterval(clock); session.stop(); };
   });
 
-  function pick(row: Row, side: Side) {
-    ticket?.fill(row, side);
+  function pick(row: Row, side: Side, through: Reach) {
+    ticket?.fill(row, side, through);
   }
   function made(ids: string[]) {
     void refreshWallet?.();
@@ -115,7 +116,7 @@
     {:else}
       <h1><ArrowLeftRight size={17}/>{t('Exchange')}</h1>
     {/if}
-    <div class="drag" data-tauri-drag-region></div>
+    {#if session.goal.goal}<TradesGoal goal={session.goal}/>{:else}<div class="drag" data-tauri-drag-region></div>{/if}
     {@render banner?.(session.loading)}
   </header>
   <main aria-label={t('Exchange')}>
@@ -162,7 +163,7 @@
     font-size: 13px; font-variant-numeric: tabular-nums; }
   header, h1 { display: flex; align-items: center; gap: 9px; }
   header { border-bottom: 1px solid var(--stroke); padding: 0 20px 0 var(--traffic, 26px); color: var(--dim); }
-  h1, strong, .root { font-size: 13px; font-weight: 540; color: var(--ink); }
+  h1, strong, .root { flex: none; font-size: 13px; font-weight: 540; color: var(--ink); white-space: nowrap; }
   .root { color: var(--dim); }
   .root:hover { color: var(--ink); }
   .drag { flex: 1; align-self: stretch; }

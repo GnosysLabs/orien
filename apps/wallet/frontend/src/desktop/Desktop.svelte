@@ -172,7 +172,7 @@
     if (!workspace?.refreshPage()) void refresh();
   }
 
-  async function network<T>(command: 'list_exchanges' | 'open_exchange' | 'exchange_book' | 'exchange_mine' | 'exchange_buy' | 'exchange_sell' | 'exchange_cancel' | 'exchange_finish' | 'exchange_offers' | 'exchange_post_offer' | 'exchange_take_offer' | 'exchange_cancel_offer' | 'exchange_finish_offer' | 'exchange_plan_buy' | 'exchange_update' | 'exchange_market' | 'apps_request' | 'collection_preview' | 'community_request' | 'read_messages' | 'send_text' | 'chat_picture' | 'save_postcard' | 'message_action' | 'miner' | 'rigs' | 'staking_now' | 'staking_validators' | 'staking_check' | 'staking_send'
+  async function network<T>(command: 'list_exchanges' | 'open_exchange' | 'exchange_book' | 'exchange_mine' | 'exchange_buy' | 'exchange_sell' | 'exchange_cancel' | 'exchange_finish' | 'exchange_offers' | 'exchange_post_offer' | 'exchange_take_offer' | 'exchange_cancel_offer' | 'exchange_finish_offer' | 'exchange_plan_buy' | 'exchange_update' | 'exchange_market' | 'exchange_claim_goal' | 'apps_request' | 'collection_preview' | 'community_request' | 'read_messages' | 'send_text' | 'chat_picture' | 'save_postcard' | 'message_action' | 'miner' | 'rigs' | 'staking_now' | 'staking_validators' | 'staking_check' | 'staking_send'
     | 'validator_page_read' | 'validator_page_save' | 'validator_picture_upload' | 'validator_picture_remove' | 'settings_request' | 'wallet_request',
     args: Record<string, unknown>): Promise<T> {
     if (!bridge || !profile) throw 'locked';
@@ -275,7 +275,7 @@
       orien: {
         book: () => network('exchange_book', { owner: profile?.overview.address }),
         mine: () => network('exchange_mine', { owner: profile?.overview.address }),
-        buy: (orn, sol, refund, password) => network('exchange_buy', { owner: profile?.overview.address, orn, sol, refund, password }),
+        buy: (orn, sol, refund, password, request) => network('exchange_buy', { owner: profile?.overview.address, orn, sol, refund, password, request: request ?? null }),
         sell: (serverId, orn, payout, password, batch) => network('exchange_sell', { owner: profile?.overview.address, serverId, orn, payout, password, batch: batch ?? null }),
         cancel: id => network('exchange_cancel', { owner: profile?.overview.address, id }),
         finish: (id, password) => network('exchange_finish', { owner: profile?.overview.address, id, password }),
@@ -287,6 +287,7 @@
         planBuy: (by, amount, limit, offer) => network('exchange_plan_buy', { owner: profile?.overview.address, by, amount, limit, offer: offer ?? null }),
         update: () => network('exchange_update', {}),
         market: path => network('exchange_market', { path }),
+        claimGoal: () => network('exchange_claim_goal', {}),
       },
     },
     apps: phone ? undefined : {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Offer } from '../src/services/exchange.ts';
 import {
-  dayStats, pressure, shareOf, stacked,
+  dayStats, pressure, reach, shareOf, stacked,
   age, bestBuy, bookRows, candles, change, chartRange, crosses, effective, localTime, menu, mergeTrades, money, namedPrice, offerPrice,
   parseRates, parseSales, parseTrades, priceIn, sellPlan, solFromTyped, spread, totalSol, typedFromSol, type Trade,
 } from '../src/services/market.ts';
@@ -148,6 +148,17 @@ test('the book stacks totals from the middle outward and sizes bars by the large
   assert.deepEqual(asks.map(x => x.orn), [10, 20]);
   assert.equal(asks[1]!.share, 1);
   assert.equal(bids[1]!.share, 0.5);
+});
+
+test('clicking an order trades everything down to it, five orders at most', () => {
+  const row = (id: number, orn: number, extra = {}) => ({ id, price: id / 100, orn, sol: orn * id / 100, name: null, depth: 1, ...extra });
+  const side = [row(1, 72.9139), row(2, 0.1), row(3, 50, { mine: true }), row(4, 0.2), row(5, 9, { offline: true }), row(6, 10), row(7, 20), row(8, 40), row(9, 80)];
+  assert.deepEqual(reach(side, side[0]!), { price: 0.01, orn: 72.9139, short: false });
+  // Own and absent orders are left out, and the sum is exact (0.1 + 0.2 is 0.3).
+  assert.deepEqual(reach(side, side[3]!), { price: 0.04, orn: 73.2139, short: false });
+  assert.deepEqual(reach(side, side[6]!), { price: 0.07, orn: 103.2139, short: false });
+  // Deeper than five: it stops at the fifth, at that order's price.
+  assert.deepEqual(reach(side, side[8]!), { price: 0.07, orn: 103.2139, short: true });
 });
 
 test('buy and sell pressure add up to 100 and are empty without orders', () => {

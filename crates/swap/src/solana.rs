@@ -226,6 +226,16 @@ impl Lock {
     }
 }
 
+/// A lock's claim, as Solana kept it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Claimed {
+    pub secret: [u8; 32],
+    /// Who the claim paid, when the transaction says.
+    pub seller: Option<Pubkey>,
+    /// What their balance grew by, in lamports (0 when it isn't known).
+    pub paid: u64,
+}
+
 /// How far along a sent transaction is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Landed {
@@ -679,6 +689,12 @@ impl Solana {
     /// that has it is enough.
     pub fn secret(&self, lock: &Pubkey, hash: &[u8; 32]) -> Result<Option<[u8; 32]>> {
         let program = self.lock_program.ok_or_else(|| anyhow!("SOL swaps are not open on this network yet"))?;
+        Ok(self.claimed(&program, lock, hash)?.map(|claimed| claimed.secret))
+    }
+
+    /// The claim that took the orien-lock lock at `lock`, if one has: its
+    /// secret, checked against `hash`, who it paid and what they got.
+    pub fn claimed(&self, program: &Pubkey, lock: &Pubkey, hash: &[u8; 32]) -> Result<Option<Claimed>> {
         let found = self.answers(|rpc| {
             let signatures = rpc.call("getSignaturesForAddress", json!([text(lock), { "limit": 20, "commitment": "confirmed" }]), Some(FRESH))?;
             for entry in signatures.as_array().into_iter().flatten().filter(|e| e["err"].is_null()) {
@@ -691,14 +707,25 @@ impl Solana {
                 let keys = &tx["transaction"]["message"]["accountKeys"];
                 for ix in tx["transaction"]["message"]["instructions"].as_array().into_iter().flatten() {
                     let index = ix["programIdIndex"].as_u64().unwrap_or(u64::MAX) as usize;
-                    if keys[index].as_str().and_then(|k| address(k).ok()) != Some(program) {
+                    if keys[index].as_str().and_then(|k| address(k).ok()) != Some(*program) {
+                        continue;
+                    }
+                    // Its accounts are the lock, the seller and the buyer.
+                    let at = |place: usize| ix["accounts"][place].as_u64().unwrap_or(u64::MAX) as usize;
+                    if keys[at(0)].as_str().and_then(|k| address(k).ok()) != Some(*lock) {
                         continue;
                     }
                     let data = bs58::decode(ix["data"].as_str().unwrap_or("")).into_vec().unwrap_or_default();
                     if data.len() == 33 && data[0] == 1 {
                         let secret: [u8; 32] = data[1..].try_into().expect("32 bytes");
                         if &orien_ledger::types::lock_hash(&secret) == hash {
-                            return Ok(Some(secret));
+                            let seller = at(1);
+                            let held = |when: &str| tx["meta"][when][seller].as_u64();
+                            return Ok(Some(Claimed {
+                                secret,
+                                seller: keys[seller].as_str().and_then(|k| address(k).ok()),
+                                paid: held("postBalances").zip(held("preBalances")).map_or(0, |(after, before)| after.saturating_sub(before)),
+                            }));
                         }
                     }
                 }

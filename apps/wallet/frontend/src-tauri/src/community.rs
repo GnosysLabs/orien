@@ -630,7 +630,7 @@ impl Request {
                 return network.get(&format!("community/people/{id}/{which}"));
             }
             Blocked {} => return network.get("me/blocked"),
-            Notices {} => return network.get("notices?room=1&reacts=1&mentions=1&social=1&videos=1"),
+            Notices {} => return network.get("notices?room=1&reacts=1&mentions=1&social=1&videos=1&trades=1"),
             Rays {} => return network.get("me/rays"),
             NexusBoard {} => return network.get("me/nexus?layout=2"),
             NexusSave { revision, board }
