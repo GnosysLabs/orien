@@ -268,12 +268,14 @@ export class FeedState {
     this.issue = '';
     const version = this.revision;
     const view = this.view;
+    // Asked before the wait: a face under the mouse reads the board too (ready), and may be first.
+    const first = !this.board;
     try {
       const board = await this.call({ kind: 'board' });
       if (!board || !('you' in board)) throw 'unavailable';
       const viewer = board.you?.id ?? null;
       if (this.memory.viewer !== undefined && this.memory.viewer !== viewer) this.clear();
-      if (!this.board) {
+      if (first || !this.board) {
         this.view = newView({ only: this.memory.filter });
         if (initialPost) {
           this.history = [this.view];

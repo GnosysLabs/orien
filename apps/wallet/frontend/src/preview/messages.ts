@@ -5,6 +5,7 @@ import type { HomePet, PetMessage, PetState } from '../services/pets.ts';
 import { outfitNow, sampleEffects, sampleOrien, stickerPack } from './wardrobe.ts';
 import { EMOJI, type Sticker, type StickerMood } from '../features/pets/stickers.ts';
 import { offerLine, offerLink } from '../features/exchange/share.ts';
+import { sampleMemes, typedMeme } from './memes.ts';
 import { sampleWorld } from './world.ts';
 import { sampleAdventure } from './battle.ts';
 import { untrack } from 'svelte';
@@ -105,6 +106,10 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   const party = { ...message(people[4]!, 1, 'Mining party tonight at 21:00 UTC 🎉 Bring your rig, say hi in here, and I’ll drop a red envelope for the first ten miners who show up. Newcomers very welcome, ask anything!'),
     pictures: [{ ...ogLink.image }] };
   room.messages.push(party);
+  // Memes from the Community: her own of ready captions, and someone else's, typed in German.
+  const [sample] = sampleMemes((id, author, body, extra) => ({ ...extra, id, body, author: people.find(p => p.id === author) ?? people[0] }) as Post, now);
+  room.messages.push({ ...message(people[0]!, 0.9, ''), post_only: true, post: sample },
+    { ...message(people[1]!, 0.85, 'Every winter'), post: { id: 64, kind: 'post', body: typedMeme.words.join('\n'), author: people[4], created: now - 7200, replies: 2, reposts: 1, meme: typedMeme } });
   const clock = () => Math.floor(Date.now() / 1000);
   let shout: Omit<Shout, 'left'> | null = shoutParam === 'none' ? null
     : { id: ++next, message: party, started: clock() - 80, ends: clock() - 80 + shoutMinutes * 60 };

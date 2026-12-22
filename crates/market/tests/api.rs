@@ -3034,6 +3034,13 @@ async fn memes_are_posted_remixed_and_read_with_their_parts() {
     assert_eq!((actors.len(), actors[0]["seed"].clone()), (2, cast["you"]["seed"].clone()));
     assert_eq!(actors[1]["seed"], made["meme"]["actors"][0]["seed"]);
 
+    // Shared in the group chat, it comes with its parts, so the chat can draw it in the reader's language.
+    let room = "/api/market/room/messages";
+    let (status, body) = market.ask("POST", room, Some(&cypher), Some(json!({ "body": "", "post": second }))).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let (_, page) = market.ask("GET", room, Some(&sam), None).await;
+    assert_eq!(page["messages"].as_array().unwrap().last().unwrap()["post"]["meme"], remix["meme"]);
+
     // The credit goes with the post it remixed, and a deleted remix no longer counts.
     market.ask("DELETE", &format!("{posts}/{first}"), Some(&cypher), None).await;
     let (_, feed) = market.ask("GET", "/api/market/community/feed", Some(&sam), None).await;

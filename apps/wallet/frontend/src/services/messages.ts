@@ -1,6 +1,7 @@
 import { sharedVideo } from '../features/orientube/share.ts';
 import { sharedPiece } from '../features/collectables/share.ts';
 import { sharedOffer } from '../features/exchange/share.ts';
+import type { Meme } from '../features/memes/meme.ts';
 import { crewNotice, crewWin } from '../features/crew/notices.ts';
 import type { Look, Photo as PostPhoto, Post } from './community.ts';
 import type { Label } from '../labels.ts';
@@ -53,6 +54,8 @@ export function wheelWin(message: Message): WheelWin | undefined {
 export interface SharedPost {
   id: number; body?: string; author?: Person | null; gone?: boolean; kind?: string;
   replies?: number; reposts?: number; pictures?: PostPhoto[]; gif?: Gif;
+  /** A meme from the meme maker, drawn in place of `body`: its captions. */
+  meme?: Meme | null;
   /** What one of the network's own posts reports: it has no words in `body`. */
   data?: Post['data']; subject?: Post['subject']; created?: number;
 }

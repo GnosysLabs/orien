@@ -23,6 +23,8 @@
   import Loading from '../../components/Loading.svelte';
   import Toast from '../../components/Toast.svelte';
   import { FeedState, setFeed, type FeedMemory } from '../community/feed.svelte.ts';
+  import { typed } from '../memes/reader.ts';
+  import { drawable } from '../memes/templates.ts';
   import type { Tip } from '../community/tips.ts';
   import type { CommunityClient } from '../../services/community.ts';
   import { superSource } from '../looks/supers.svelte.ts';
@@ -330,6 +332,26 @@
         else previews.push(translate);
       }
       void translatePreviews();
+    });
+  });
+
+  // A meme shared from the Community: its captions are its post's words, so
+  // they are translated as in the feed. Ready captions come with the app.
+  const memeKey = (post: number) => ['post', post, settings.language].join('/');
+  const spoken = (post: number) => translating ? translations[memeKey(post)] : undefined;
+  $effect(() => {
+    if (!translating || !cards || !page) return;
+    const lang = settings.language;
+    const shared = page.messages.flatMap(m => m.post && !m.post.gone && drawable(m.post.meme) && typed(m.post.meme, lang) ? m.post.id : []);
+    untrack(() => {
+      const version = session;
+      const ids = [...new Set(shared)].filter(id => !(memeKey(id) in translations) && Date.now() - (attempted.get(memeKey(id)) ?? 0) > 60_000).slice(-40);
+      if (!ids.length) return;
+      for (const id of ids) attempted.set(memeKey(id), Date.now());
+      void cards.ready().then(() => cards.call({ kind: 'translate', lang, ids })).then(result => {
+        if (disposed || session !== version || !translating) return;
+        for (const id of ids) translations[['post', id, lang].join('/')] = result.translations[id] ?? null;
+      }).catch(() => { /* It stays as written. */ });
     });
   });
 
@@ -803,7 +825,7 @@
       {:else if active && page}
         {#key key}
           <Conversation bind:this={conversation} quick={inbox.room.reactions} {active} {viewer} you={inbox.room.you} {page} {picture} {loading} {loadingOlder} {olderFailed} {act} {client}
-            thinking={key === 'room' && !!botWait} translated={threadTranslation} {send} {narrow} back={() => choose()}
+            thinking={key === 'room' && !!botWait} translated={threadTranslation} {spoken} {send} {narrow} back={() => choose()}
             {translating} translate={toggleTranslation} {effects}
             open={value => { if (value.kind === 'post' && openPost) openPost(value.id); else if (value.kind === 'profile' && showPerson(value.person)) return; else panel = value; }}
             muted={mailbox.muted} mute={() => mailbox.save(mailbox.read, !mailbox.muted)}

@@ -4623,7 +4623,9 @@
   .rm-post-in { position: relative; display: block; }
   .cm-quote > :not(.cm-art) { position: relative; }
   .rm-post { display: block; width: min(420px, 100%); margin-top: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
-  @media (hover: hover) { .rm-post:hover { background: var(--surface-hover); } }
+  .rm-post.meme, .rm-post.meme:hover { padding: 0; border: 0; border-radius: 0; background: none; overflow: visible; }
+  .rm-post.meme .made { margin-top: 0; }
+  @media (hover: hover) { .rm-post:not(.meme):hover { background: var(--surface-hover); } }
   .rm-post.gone { color: var(--dim); font-size: 13.5px; cursor: default; }
   .rm-post-eyebrow { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
   .rm-post-eyebrow svg { width: 13px; height: 13px; color: var(--dim); }
@@ -18244,12 +18246,14 @@
     }
   });
   // A meme on a post (Wallet 2.0's own drawing, OrienV1.mountMeme), in place
-  // of its words. "" where this app can't draw it: they show then. `plain` is
-  // the picture alone, in a post that quotes it.
-  function memeSlot(post, plain) {
+  // of its words. "" where this app can't draw it: they show then. `how` is
+  // "plain" for the picture alone, in a post that quotes it, or "chat" for a
+  // post shared in the group chat, where it isn't remixed.
+  // Whose it is goes under it (`by`) when someone else shares it there.
+  function memeSlot(post, how, by) {
     if (!post || !post.meme || !window.OrienV1?.drawableMeme?.(post.meme)) return "";
     const said = cmTr(post.id);
-    return `<orien-meme data-no-i18n data-meme-of="${post.id}${plain ? ":plain" : ""}" data-name="${esc((post.author && post.author.name) || "")}" data-meme="${esc(JSON.stringify(post.meme))}"${said ? ` data-said="${esc(said)}"` : ""}${translateOn ? " data-translate" : ""}></orien-meme>`;
+    return `<orien-meme data-no-i18n data-meme-of="${post.id}${how ? `:${how}` : ""}" data-name="${esc((post.author && post.author.name) || "")}" data-meme="${esc(JSON.stringify(post.meme))}"${said ? ` data-said="${esc(said)}"` : ""}${by ? ` data-by="${esc(by)}"` : ""}${translateOn ? " data-translate" : ""}></orien-meme>`;
   }
   if (window.OrienV1?.mountMeme) {
     customElements.define("orien-meme", class extends HTMLElement {
@@ -18266,8 +18270,8 @@
         const view = { meme: this.meme, translation: d.said, translating: "translate" in d };
         if (this.drawn) { this.drawn.set(view); return; }
         this.drawn = OrienV1.mountMeme(this, { ...view, plain: d.memeOf.endsWith(":plain"),
-          remix: () => memeOpen({ id, name: this.dataset.name, meme: this.meme }),
-          profile: (name) => openPerson(name) });
+          remix: d.memeOf.endsWith(":chat") ? undefined : () => memeOpen({ id, name: this.dataset.name, meme: this.meme }),
+          by: d.by, profile: (name) => openPerson(name) });
       }
     });
     new MutationObserver(() => { for (const el of document.querySelectorAll("orien-meme")) el.refresh(); })
@@ -18381,6 +18385,23 @@
   function chatRefreshScroll(event) {
     return phone && event.target === $("ch-log") && event.target.scrollTop === chatRefreshTop;
   }
+  // Memes still in what's drawn again stay as they're drawn: `fresh` takes
+  // them from `was`, and each is only told what's new.
+  function keepMemes(was, fresh) {
+    const memes = new Map();
+    for (const el of was.querySelectorAll("orien-meme")) {
+      const k = el.dataset.memeOf;
+      if (!memes.has(k)) memes.set(k, []);
+      memes.get(k).push(el);
+    }
+    for (const el of fresh.querySelectorAll("orien-meme")) {
+      const keep = memes.get(el.dataset.memeOf)?.shift();
+      if (!keep) continue;
+      for (const a of [...keep.attributes]) if (!el.hasAttribute(a.name)) keep.removeAttribute(a.name);
+      for (const a of el.attributes) if (keep.getAttribute(a.name) !== a.value) keep.setAttribute(a.name, a.value);
+      el.replaceWith(keep);
+    }
+  }
   // A chat's log, redrawn piece by piece: each block ([key, the HTML of one
   // element]) that hasn't changed keeps its element, so a video playing in
   // a message keeps playing as new ones arrive, and pictures don't load
@@ -18416,6 +18437,7 @@
           for (const a of img.attributes) if (keep.getAttribute(a.name) !== a.value) keep.setAttribute(a.name, a.value);
           img.replaceWith(keep);
         }
+        keepMemes(el, fresh);
         if (el === reactionRow && fresh.querySelector(".rm-tools")) {
           emo.was = fresh;
           fresh.classList.add("open");
@@ -18450,20 +18472,7 @@
       for (const a of img.attributes) if (keep.getAttribute(a.name) !== a.value) keep.setAttribute(a.name, a.value);
       img.replaceWith(keep);
     }
-    // Memes too: one still here stays as it's drawn, and is only told what's new.
-    const memes = new Map();
-    for (const el of box.querySelectorAll("orien-meme")) {
-      const k = el.dataset.memeOf;
-      if (!memes.has(k)) memes.set(k, []);
-      memes.get(k).push(el);
-    }
-    for (const el of t.content.querySelectorAll("orien-meme")) {
-      const keep = memes.get(el.dataset.memeOf)?.shift();
-      if (!keep) continue;
-      for (const a of [...keep.attributes]) if (!el.hasAttribute(a.name)) keep.removeAttribute(a.name);
-      for (const a of el.attributes) if (keep.getAttribute(a.name) !== a.value) keep.setAttribute(a.name, a.value);
-      el.replaceWith(keep);
-    }
+    keepMemes(box, t.content);
     box.replaceChildren(t.content);
     hydrateLooks(box);
   }
@@ -19574,7 +19583,7 @@
     const network = q.kind !== "post";
     const name = network ? "Orien Network" : (q.author && q.author.name) || "";
     const face = network ? cmFace(null) : cmPerson(name, q.author && q.author.picture, lookFor(q.author), 22);
-    const meme = !network && memeSlot(q, true);
+    const meme = !network && memeSlot(q, "plain");
     const text = network ? (EYEBROWS[q.kind] || "Orien Network") : meme ? "" : cmBody(q) || "";
     const pic = q.pictures && q.pictures[0] ? picImg(q.pictures[0].name).replace("<img ", '<img class="cm-quote-pic" ') : q.gif ? `<img class="cm-quote-pic" src="${esc(q.gif.preview || q.gif.url)}" alt="">` : "";
     return `<${still ? "div" : "button"} class="cm-quote"${still ? "" : ` data-quote-open="${q.id}"`}>${cmArtOf(q)}<div class="cm-quote-head">${face}<b>${lookName(name, lookFor(q.author))}</b>${network ? "" : lookEmblem(lookFor(q.author), 13)}<span class="cm-when">· ${ago(q.created)}</span></div>${meme || (text ? `<div class="cm-quote-text">${esc(text)}</div>` : "")}${pic}</${still ? "div" : "button"}>`;
@@ -19742,10 +19751,13 @@
     return q.author && q.author.banner ? picImg(q.author.banner).replace("<img ", '<img class="cm-art" ') : "";
   }
   // The card a shared post makes in the group chat.
-  function rmPostCard(q) {
+  function rmPostCard(q, sharer) {
     if (!q || q.gone) return '<div class="rm-post gone">This post is no longer available.</div>';
     const network = q.kind !== "post";
     const name = network ? "Orien Network" : (q.author && q.author.name) || "";
+    // A meme is a picture like any other: no card around it, its words in the reader's language.
+    const meme = !network && memeSlot(q, "chat", name === sharer ? "" : name);
+    if (meme) return `<div class="rm-post meme" role="button" tabindex="0" data-rm-post="${q.id}">${meme}</div>`;
     const face = network ? cmFace(null) : cmPerson(name, q.author && q.author.picture, lookFor(q.author), 26);
     const text = network ? (EYEBROWS[q.kind] || "Orien Network") : q.body || "";
     // What the post carries shows as it does in the feed: its video, photos,
@@ -19761,8 +19773,8 @@
   document.addEventListener("click", (e) => {
     const card = e.target.closest("[data-rm-post]");
     if (!card) return;
-    // Its photos open big and its link opens, as in the feed.
-    if (e.target.closest("[data-post-url], img[data-big], .cm-video")) return;
+    // Its photos open big, its link opens and a meme's buttons work, as in the feed.
+    if (e.target.closest("[data-post-url], img[data-big], .cm-video, orien-meme button")) return;
     e.preventDefault(); e.stopPropagation();
     cmOpenPost(Number(card.dataset.rmPost));
   }, true);
@@ -22255,6 +22267,24 @@
     } catch {} finally { room.trBusy = false; for (const id of ids) room.trPending.delete(id); }
     roomPaint(false);
   }
+  // Typed captions on memes shared here: translated as their posts are, and
+  // kept with them, so one read in the Community is ready here too.
+  async function roomMemesTranslate() {
+    const lang = roomLang();
+    if (room.memeBusy || !chat.room || !translateOn) return;
+    const kept = cm.tr[lang] || (cm.tr[lang] = {}), tried = cm.trTried[lang] || (cm.trTried[lang] = {});
+    const want = room.msgs.map((m) => m.post).filter((p) => p && p.meme && p.body && window.OrienV1?.drawableMeme?.(p.meme) && !OrienV1.memeSpoken(p.meme, lang)).map((p) => p.id);
+    const ids = [...new Set(want.reverse())].filter((id) => !(id in kept) && !(Date.now() - (tried[id] || 0) < 60000)).slice(0, 25);
+    if (!ids.length) return;
+    room.memeBusy = true;
+    for (const id of ids) tried[id] = Date.now();
+    try {
+      const a = await mk("POST", "/community/translate", { lang, ids });
+      for (const [id, text] of Object.entries(a.translations || {})) kept[id] = text;
+      room.trv++;
+    } catch {} finally { room.memeBusy = false; }
+    roomPaint(false);
+  }
   const roomText = (m) => m.envelope ? "Sent a red envelope" : m.post_only ? "Shared a post" : m.sticker ? say("Sent a sticker") : roomBody(m) || ((m.pictures || []).length ? "Sent a picture" : m.gif ? "Sent a GIF" : "");
   function roomRow() {
     const m = room.last, muted = roomMuted(), unread = !muted && m && m.id > roomRead() && !(chat.room && !$("chat").hidden);
@@ -23321,7 +23351,7 @@
         ${sticker ? `<div class="rm-sticker">${stickerHtml(sticker)}</div>` : text && !m.envelope && !m.wheel && !m.wheel_rays && !m.rays && !win && !m.post_only ? `<div class="rm-body${big ? ` big e${big}` : ""} ${skin.class}" style="${skin.style}">${skin.rain ? lookRain() : ""}${roomRich(text, m.mentions)}${m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : ""}</div>` : ""}
         ${text && !sticker && !m.envelope && !m.wheel && !m.wheel_rays && !m.rays && !win && !m.post_only ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
         ${m.envelope ? "" : cmYouTube(m.body)}${piece ? pieceSlot(piece) : cmMedia({ pictures: roomPics(m), gif: m.gif, link: invite ? null : m.link }) + crewSlot(invite)}
-        ${envCard(m.envelope)}${whCard(m.wheel || m.wheel_rays, look)}${m.rays ? ryWeekCard(m.rays) : ""}${win}${m.post ? rmPostCard(m.post) : ""}${m.pend ? pendBits(m.pend, sticker) : ""}${sfxTag(m)}
+        ${envCard(m.envelope)}${whCard(m.wheel || m.wheel_rays, look)}${m.rays ? ryWeekCard(m.rays) : ""}${win}${m.post ? rmPostCard(m.post, a.name) : ""}${m.pend ? pendBits(m.pend, sticker) : ""}${sfxTag(m)}
         ${chips ? `<div class="rm-reacts">${chips}</div>` : ""}
       </div>
       <div class="rm-tools">
@@ -23373,6 +23403,7 @@
     const pends = query ? [] : pendDraw("room", room.msgs, mine);
     const key = JSON.stringify([query, room.msgs.map((m) => [m.id, m.body, m.reactions, m.author && m.author.banned, m.author && m.author.pet, m.mentions, m.author && m.author.picture, m.author && m.author.name, m.author && m.author.look, m.link && m.link.url, envKey(m.envelope), m.edited, !!m.crew]), (room.typing || []).map((p) => p.name), room.more, room.armed, room.banArmed, room.you && [room.you.id, room.you.moderator, room.you.banned], !!room.botWait, roomLang(), room.trv, [...room.orig], [...room.trPending], translateOn, shoutedId(), room.shoutArmed, room.shoutCfg.price, room.shoutCfg.free, pends.map((p) => [p.n, p.failed])]);
     roomTranslate();
+    roomMemesTranslate();
     envBar();
     if (key === room.key && !toBottom) return;
     room.key = key;

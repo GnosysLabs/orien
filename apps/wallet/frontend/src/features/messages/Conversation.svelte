@@ -47,7 +47,7 @@
   import { isMood, type StickerMood } from '../pets/stickers.ts';
 
   let { active, viewer, you, quick, page, picture, loading, loadingOlder, olderFailed, older, draft = $bindable(), send,
-    muted, mute, back, open, narrow, thinking, client, act, reload, translated, translating, translate, shouted, effects,
+    muted, mute, back, open, narrow, thinking, client, act, reload, translated, spoken, translating, translate, shouted, effects,
     outgoing = [], retry, discard }: {
     /** Your messages on their way, drawn after the chat's own until it shows them. */
     outgoing?: { message: Message; failed?: string }[];
@@ -60,6 +60,8 @@
     thinking: boolean; muted: boolean; mute: () => void; back: () => void; narrow: boolean; client: Messenger; act: Act;
     reload: (id?: number) => Promise<void>; open: (panel: Panel) => void;
     translated: (id: number) => string | null | undefined;
+    /** A shared meme's captions in your language, by its post, once the Market has them. */
+    spoken?: (post: number) => string | null | undefined;
     active: ThreadRow; viewer: number | null; quick?: string[]; page: Thread; picture: Messenger['picture'];
     /** Your own name and picture. A direct chat page carries only your account id. */
     you?: Person | null;
@@ -777,7 +779,8 @@
                     </button>
                   {/snippet}
                   <Content {piece} {tube} {offer} chat={targetOf(message.id)} {message} {members} skin={captionSkin} {picture} {open} youtube={client.youtube} quote={message.reply_to ? replyQuote : undefined}
-                    translation={translated(message.id)} bind:original={originals[message.id]}/>
+                    translation={translated(message.id)} bind:original={originals[message.id]}
+                    spoken={message.post && spoken?.(message.post.id)} {translating}/>
                   {#if !hasByline}
                     {@render timestamp(message)}
                   {:else if same && message.edited}
@@ -936,7 +939,7 @@
   .media .bubble time { display: block; margin: 2px 0 0; font-size: 11px; color: var(--dim); }
   .own .media time { text-align: right; }
   /* A tall picture narrows to its own shape; yours stays against your side. */
-  .own .media .bubble :global(.media), .own .media .bubble :global(.invite), .own .media .bubble :global(.post) { margin-left: auto; }
+  .own .media .bubble :global(.media), .own .media .bubble :global(.invite), .own .media .bubble :global(:is(.post, .made)) { margin-left: auto; }
   :is(.media, .sticker) .bubble :global(.caption) { width: fit-content; max-width: 100%; background: var(--surface); border-radius: 5px 15px 15px; padding: 10px 13px; }
   .own :is(.media, .sticker) .bubble :global(.caption) { margin-left: auto; border-radius: 15px 5px 15px 15px; background: var(--selected); position: relative; isolation: isolate; text-align: left; }
   .own :is(.media, .sticker) .bubble :global(.caption)::before { content: ''; background: var(--accent); opacity: .14; border-radius: inherit; position: absolute; inset: 0; z-index: -1; }

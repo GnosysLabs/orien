@@ -8,7 +8,7 @@ import { squareGif, tallGif, wideGif } from './gif.ts';
 import { offerLine, offerLink } from '../features/exchange/share.ts';
 import { sampleCrews } from './crew.ts';
 import { sampleShouts } from './messages.ts';
-import { made, sampleMemes, troupe } from './memes.ts';
+import { made, sampleMemes, spoken, troupe } from './memes.ts';
 
 // Synthetic accounts, photos and receipts. This module never imports the
 // desktop entry and the standalone page still works under default-src 'none'.
@@ -282,7 +282,7 @@ export function sampleCommunity(
         ],
       };
       case 'preference': return {on:translation};
-      case 'translate': return {translations:Object.fromEntries(r.ids.map(id => [id,id === 94 && r.lang === 'en' ? 'Good morning to all the miners. #mining' : null]))};
+      case 'translate': return {translations:Object.fromEntries(r.ids.map(id => [id,id === 64 ? spoken[r.lang] ?? null : id === 94 && r.lang === 'en' ? 'Good morning to all the miners. #mining' : null]))};
       case 'set_translation': translation = r.on; return {};
       case 'follow':
         if (r.on) following.add(r.id); else following.delete(r.id);

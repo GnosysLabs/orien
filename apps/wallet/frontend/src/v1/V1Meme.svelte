@@ -19,8 +19,8 @@
   import './phone-meme.css';
 
   // A meme on a 1.x post. `plain` is the picture alone, as in a quoted post.
-  let { view: first, plain = false, remix, profile }: {
-    view: V1MemeView; plain?: boolean; remix?: () => void; profile?: (name: string) => void;
+  let { view: first, plain = false, remix, profile, by }: {
+    view: V1MemeView; plain?: boolean; remix?: () => void; profile?: (name: string) => void; by?: string;
   } = $props();
   const shown = setDisplay(new Display({ language: untrack(() => first.language) }));
   let view = $state.raw(untrack(() => first));
@@ -39,6 +39,6 @@
     <MemeView {meme} words={translating ? read(meme, view.language, view.translation).words : meme.words}
       lang={translating ? view.language : meme.lang}/>
   {:else}
-    <PostMeme {meme} translation={view.translation} {translating} {remix} {profile}/>
+    <PostMeme {meme} translation={view.translation} {translating} {remix} {profile} {by}/>
   {/if}
 </div>
