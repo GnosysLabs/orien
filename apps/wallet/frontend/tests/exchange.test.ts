@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  amount, buyProblem, cappedReason, ceilingOf, findOrder, cheapestAsk, planSummary, takeParts, isFinished, Poller, recheckDelay, signInRecheck, pricePerOrn, progress, sellQuote, short, shown, statusOf, validAddress,
+  amount, buyProblem, cappedReason, ceilingOf, findOrder, cheapestAsk, planSummary, takeParts, isFinished, Placing, attemptLife, Poller, recheckDelay, signInRecheck, pricePerOrn, progress, sellQuote, short, shown, statusOf, validAddress,
   type Order,
 } from '../src/services/exchange.ts';
 import { offerSales } from '../src/services/market.ts';
@@ -307,4 +307,42 @@ test('a cancelled take says Cancelled and what happened to the SOL', async () =>
   const d = { t, format: (key: string, ...v: unknown[]) => key.replace(/\{(\d+)\}/g, (_, i) => String(v[Number(i)])), pack: { labels: {} }, language: 'en' } as never;
   const order = { id: 'offer-159', kind: 'offer', role: 'buy', stage: 'cancelled', orn: '28.69', sol: '0.057', stageText: 'Cancelled. No SOL was paid.' } as never;
   assert.equal(stageLine(order, d), 'Cancelled. No SOL was paid.');
+});
+
+test('a buy order pressed twice is placed once, and nothing is tried again by itself', async () => {
+  const asked: string[] = [];
+  let answer: { ok: (made: { id: string }) => void; no: (why: string) => void } | undefined;
+  let clock = 0;
+  const placing = new Placing({ buy: (_orn, _sol, _refund, _password, request) => {
+    asked.push(request!);
+    return new Promise((ok, no) => { answer = { ok, no }; });
+  } }, () => clock);
+  const press = (orn = '1000') => placing.buy(orn, '0.0948', 'me', null);
+
+  // Twice while it is being placed: asked for once.
+  const first = press(), second = press();
+  assert.equal(asked.length, 1);
+  answer!.no('Order not placed.');
+  await assert.rejects(async () => { try { await first; } catch (e) { throw new Error(String(e)); } }, /Order not placed/);
+  await second.catch(() => {});
+  assert.equal(asked.length, 1);
+
+  // Pressed again after the failure: the same order's name, so it can't be a second one.
+  const again = press();
+  assert.equal(asked.length, 2);
+  assert.equal(asked[1], asked[0]);
+  answer!.ok({ id: 'a' });
+  assert.deepEqual(await again, { id: 'a' });
+
+  // Placed: the next press is a new order, and so is one of another size, or much later.
+  const next = press();
+  assert.notEqual(asked[2], asked[0]);
+  answer!.no('x'); await next.catch(() => {});
+  const other = press('500');
+  assert.notEqual(asked[3], asked[2]);
+  answer!.no('x'); await other.catch(() => {});
+  clock += attemptLife + 1;
+  const late = press('500');
+  assert.notEqual(asked[4], asked[3]);
+  answer!.ok({ id: 'b' }); await late;
 });
