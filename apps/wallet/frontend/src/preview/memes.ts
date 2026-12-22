@@ -23,7 +23,7 @@ export function sampleMemes(make: (id: number, author: number, body: string, ext
   return [
     make(114, 2, '', { created: now - 90, meme: meme('rig-on-fire', 0, 'ru', [mira], 6), replies: 0, rays: 6,
       reactions: [{ emoji: '😂', count: 14, me: false, names: ['jules', 'liam', 'river'] }, { emoji: '🔥', count: 5, me: false, names: ['alex_m'] }] }),
-    make(113, 5, '', { created: now - 420, meme: meme('one-more-block', 0, 'en', [jules], 11), rays: 9,
+    make(113, 5, '', { created: now - 420, meme: meme('breaking-news', 2, 'es', [jules], 11), rays: 9,
       reactions: [{ emoji: '😂', count: 21, me: false, names: ['mira', 'liam', 'jonah'] }, { emoji: '❤️', count: 8, me: false, names: ['lena'] }] }),
     make(112, 7, '', { created: now - 1500, meme: meme('the-talk', 0, 'de', [liam, mira], 3), rays: 4,
       reactions: [{ emoji: '😂', count: 9, me: false, names: ['mira', 'river'] }] }),

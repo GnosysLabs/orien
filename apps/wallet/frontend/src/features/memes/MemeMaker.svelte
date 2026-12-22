@@ -27,8 +27,6 @@
   const T = $derived(template(meme.template));
   const full = $derived<Meme>({ ...meme, actors: [me, friend] });
   const costar = $derived(T.cast.some(c => c.who));
-  let kind = $state<'all' | 'words' | 'none'>('all');
-  const shown = $derived(templates.filter(item => kind === 'all' || (kind === 'none') === !item.text.length));
   const thumbs = $derived(Object.fromEntries(templates.map(item => [item.id, scene(item, [me, friend])])));
   let busy = $state(false);
   let issue = $state('');
@@ -90,7 +88,7 @@
           <MemeView meme={full} words={view.words} lang={seen} type={seen === own ? (i, text) => { const words = T.text.map((_, n) => meme.words[n] ?? ''); words[i] = text; meme.words = words; } : undefined} tap={mood}/>
         {/key}
       </div>
-      <p class="muted tip">{T.text.length ? 'Type right on the picture. Tap an Orien to change its mood.' : 'No words needed, so everyone gets it. Tap an Orien to change its mood.'}</p>
+      <p class="muted tip">Type right on the picture. Tap an Orien to change its mood.</p>
       {#if T.text.length}
         <div class="see">
           <span class="line"><Languages size={15}/>See it as others will</span>
@@ -106,13 +104,8 @@
     <section class="side">
       <header><h2>{by && meme.from ? 'Remix ' + by + '’s meme' : 'Make a meme'}</h2>
         <button class="icon" aria-label={t('Close')} onclick={close}><X size={17}/></button></header>
-      <div class="chip-row kinds">
-        {#each [['all', 'All'], ['words', 'With words'], ['none', 'No words needed']] as const as [id, name]}
-          <button class="ui-chip" aria-pressed={kind === id} onclick={() => kind = id}>{name}</button>
-        {/each}
-      </div>
       <div class="picks">
-        {#each shown as item (item.id)}
+        {#each templates as item (item.id)}
           <button class="pick" aria-pressed={item.id === meme.template} onclick={() => pick(item.id)}>
             <span class="thumb">{@html thumbs[item.id]}</span>{item.name}
           </button>
@@ -149,8 +142,7 @@
   .side { border-left: 1px solid var(--stroke); }
   header { display: flex; align-items: center; justify-content: space-between; padding: 15px 14px 13px 20px; }
   h2 { font-size: 17px; font-weight: 640; letter-spacing: -.02em; }
-  .kinds { padding: 0 20px 13px; border-bottom: 1px solid var(--stroke); }
-  .picks { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; align-content: start; padding: 16px 20px; }
+  .picks { border-top: 1px solid var(--stroke); flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; align-content: start; padding: 16px 20px; }
   .pick { display: grid; gap: 6px; justify-items: center; align-content: start; font-size: 11.5px; line-height: 1.25; color: var(--quiet); text-align: center; overflow-wrap: normal; }
   .thumb { display: block; width: 100%; aspect-ratio: 1; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px var(--stroke); transition: transform .16s cubic-bezier(.2, .8, .2, 1); }
   .thumb :global(> svg) { width: 100%; height: 100%; pointer-events: none; }
@@ -177,8 +169,7 @@
     .side { order: 2; border-left: 0; border-top: 1px solid var(--stroke); flex: none; }
     .side header { position: absolute; top: 0; left: 0; right: 0; padding: 12px 10px 8px 16px; }
     .maker { padding-top: 52px; position: relative; }
-    .kinds { padding: 10px 14px 4px; border: 0; }
-    .picks { flex: none; display: flex; gap: 10px; overflow-x: auto; padding: 8px 14px 10px; scrollbar-width: none; }
+    .picks { border: 0; flex: none; display: flex; gap: 10px; overflow-x: auto; padding: 8px 14px 10px; scrollbar-width: none; }
     .pick { flex: none; width: 82px; }
     .costar { padding: 4px 14px; }
     .go { padding: 10px 14px calc(14px + env(safe-area-inset-bottom)); }

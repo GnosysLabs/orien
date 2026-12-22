@@ -143,63 +143,6 @@ const rigOnFire: Template = {
   ],
 };
 
-const groupChat: Template = {
-  id: 'group-chat-3am', name: '3 AM', w: 1000, h: 900,
-  back: tidy(id => {
-    const u = (n: string) => `url(#${id}${n})`;
-    return `<defs>${blur(id + 'b', 14)}${line(id + 'wall', [[0, '#0d1546'], [1, '#26388c']])}${line(id + 'sky', [[0, '#1c2f8e'], [1, '#6a7be0']])}
-      ${round(id + 'moon', [[0, '#fffef0'], [.7, '#fff0b8'], [1, '#ffd98a']], '.4 .35 .7')}${round(id + 'halo', [[0, '#cfe0ff', .65], [1, '#8fb0ff', 0]])}
-      ${line(id + 'm', [[0, '#5c6fd6'], [.5, '#34429c'], [1, '#1b2462']])}${round(id + 'in', [[0, '#a8f4ff'], [.4, '#3f9fd8'], [1, '#16205c']], '.5 .85 .8')}
-      ${round(id + 'ck', [[0, '#eafff4'], [1, '#6ff0c0']])}${round(id + 'cg', [[0, '#5affc0', .6], [1, '#5affc0', 0]])}${line(id + 'tb', [[0, '#4a4a9c'], [1, '#1c1d52']])}
-      <clipPath id="${id}w">${box(706, 208, 236, 270, '#000', 22)}</clipPath></defs>
-      ${box(0, 0, 1000, 900, u('wall'))}${path(loop(34, i => { const c = i % 7, r = Math.floor(i / 7); return `M${70 + c * 145 + (r % 2) * 70} ${51 + r * 120}l3 6l6 3l-6 3l-3 6l-3-6l-6-3l6-3Z`; }), '#7f95f0', 'opacity=".25"')}
-      ${oval(824, 330, 260, 250, u('halo'), 'opacity=".55"')}${box(690, 192, 268, 302, '#101a50', 32)}${box(690, 192, 268, 302, 'none', 32, 'stroke="#7f92ea" stroke-width="5" opacity=".55"')}
-      <g clip-path="${u('w')}">${box(706, 208, 236, 270, u('sky'))}${oval(850, 300, 130, 130, u('halo'))}<circle cx="850" cy="300" r="56" fill="${u('moon')}"/>
-        ${oval(834, 288, 11, 9, '#f0cf88', 'opacity=".6"')}${oval(866, 318, 15, 12, '#f0cf88', 'opacity=".6"')}${oval(868, 280, 7, 6, '#f0cf88', 'opacity=".6"')}
-        ${[[738, 246, 9], [768, 330, 7], [752, 398, 10], [908, 232, 8], [916, 396, 8]].map(([x, y, r]) => spark(x!, y!, r!, '#fff')).join('')}
-        ${path('M700 450Q740 408 790 436Q830 404 880 440Q920 420 950 446V480H700Z', '#9fb0f6', 'opacity=".75"')}</g>
-      ${box(818, 208, 11, 270, '#1a2564')}${box(706, 340, 236, 11, '#1a2564')}${box(676, 480, 296, 22, '#4656b4', 11)}${box(684, 482, 280, 6, '#b4c4ff', 3, 'opacity=".7"')}
-      ${box(24, 596, 222, 310, u('tb'), 22)}${box(14, 582, 242, 26, '#6a6cc8', 13)}${box(24, 584, 222, 6, '#b8ffe0', 3, 'opacity=".6"')}${box(48, 640, 174, 84, '#2a2b6c', 14)}<circle cx="135" cy="682" r="10" fill="#a4a8f0"/>
-      ${oval(135, 476, 190, 180, u('cg'))}${box(82, 560, 22, 26, '#2f7a78', 8)}${box(166, 560, 22, 26, '#2f7a78', 8)}
-      <circle cx="92" cy="398" r="24" fill="#3aa694"/><circle cx="178" cy="398" r="24" fill="#3aa694"/><circle cx="135" cy="482" r="92" fill="#1f6a72"/><circle cx="135" cy="482" r="88" fill="none" stroke="#8affd8" stroke-width="5" opacity=".7"/><circle cx="135" cy="482" r="74" fill="${u('ck')}"/>
-      ${loop(12, i => `<circle cx="${135 + 60 * Math.sin(i * Math.PI / 6)}" cy="${482 - 60 * Math.cos(i * Math.PI / 6)}" r="${i % 3 ? 3.5 : 6}" fill="#1f6a72"/>`)}
-      ${stroke('M135 482V434', '#14454e', 8)}${stroke('M135 482H168', '#14454e', 11)}<circle cx="135" cy="482" r="9" fill="#ff7a8a"/>
-      ${path('M-20 900V760Q200 690 500 700T1020 760V900Z', '#141c56')}
-      ${path('M150 900C150 760 196 690 214 560C236 330 350 216 500 212C650 216 764 330 786 560C804 690 850 760 850 900Z', u('m'))}
-      ${stroke('M218 548C240 334 352 220 500 216C648 220 760 334 782 548', '#b8c8ff', 8, 'opacity=".65"')}
-      ${stroke('M330 290Q270 380 250 520', '#141c5a', 12, 'opacity=".3"')}${stroke('M680 300Q734 400 744 540', '#141c5a', 12, 'opacity=".3"')}
-      ${path('M276 780C270 420 350 272 500 268C650 272 730 420 724 780Z', u('in'))}${stroke('M282 640C290 400 368 276 500 272C632 276 710 400 718 640', '#c4f6ff', 9, 'opacity=".65"')}`;
-  }),
-  front: tidy(id => {
-    const u = (n: string) => `url(#${id}${n})`;
-    const bubble = (x: number, y: number, s: number, fill: string, dir: number) => `<g transform="translate(${x} ${y}) scale(${s})">
-      <g transform="scale(${dir} 1)">${path('M-46-34H46Q66-34 66-14V14Q66 34 46 34H-26L-54 54L-48 34Q-66 32-66 14V-14Q-66-34-46-34Z', fill)}${stroke('M-46-26H46', '#fff', 6, 'opacity=".6"')}</g>
-      ${loop(3, i => `<circle cx="${-26 + i * 26}" cy="2" r="8" fill="#fff"/>`)}</g>`;
-    return `<defs>${round(id + 'lit', [[0, '#c8fbff', .7], [.4, '#7ae6ff', .2], [1, '#5ac8ff', 0]])}${line(id + 'q', [[0, '#6f84ee'], [.3, '#3d4db0'], [1, '#161e5a']])}
-      ${line(id + 'ph', [[0, '#3a4580'], [1, '#0e1338']])}</defs>
-      ${oval(500, 650, 330, 210, u('lit'))}
-      ${path('M120 900C120 780 190 700 268 660C330 636 372 690 500 694C628 690 670 636 732 660C810 700 880 780 880 900Z', u('q'))}
-      ${stroke('M268 664C330 640 372 694 500 698C628 694 670 640 732 664', '#d0f8ff', 10, 'opacity=".85"')}
-      ${[[260, 710, 210, 900], [350, 726, 330, 900], [650, 726, 670, 900], [740, 710, 790, 900]].map(([a, b, c, d]) => stroke(`M${a} ${b}Q${(a! + c!) / 2 + 14} 800 ${c} ${d}`, '#10174a', 12, 'opacity=".3"')).join('')}
-      ${box(436, 596, 128, 140, '#aaf6ff', 26, `opacity=".9" filter="${u('b')}"`)}${box(436, 592, 128, 170, '#d4fbff', 24)}${box(441, 599, 118, 163, u('ph'), 20)}
-      ${box(454, 612, 40, 40, '#0a0e2c', 13)}<circle cx="474" cy="632" r="11" fill="#5a78c8"/><circle cx="470" cy="628" r="4" fill="#dff"/>
-      ${oval(436, 700, 20, 15, '#5a70dc')}${oval(564, 700, 20, 15, '#5a70dc')}
-      ${bubble(306, 238, .92, '#ff6f9c', -1)}${bubble(338, 640, .62, '#29c8b0', -1)}${bubble(664, 634, .7, '#ffa63c', 1)}`;
-  }),
-  cast: [{ x: 268, y: 244, size: 464, mood: 'wow' }],
-  text: [
-    { x: 30, y: 18, w: 940, h: 160, hint: 'Going to sleep now', align: 'top', max: 88 },
-    { x: 30, y: 730, w: 940, h: 152, hint: 'One new message', align: 'bottom', max: 88 },
-  ],
-  ideas: [
-    ['Said good night at 10', 'Group chat found a new fan curve'],
-    ['One quick look at my shares', 'Three hours later'],
-    ['The rig went quiet', 'Now I cannot sleep'],
-    ['Nobody:', 'Me: is anyone else at checkpoint 41?'],
-    ['Almost lost my streak', 'By four minutes'],
-    ['147 unread messages', 'All about one fan'],
-  ],
-};
 
 const bigSpeech: Template = {
   id: 'big-speech', name: 'Big speech', w: 1000, h: 900,
@@ -248,4 +191,4 @@ const bigSpeech: Template = {
   ],
 };
 
-export const scenes: Template[] = [nopeYep, rigOnFire, groupChat, bigSpeech];
+export const scenes: Template[] = [nopeYep, rigOnFire, bigSpeech];
