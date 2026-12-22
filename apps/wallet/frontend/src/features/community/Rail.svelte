@@ -32,7 +32,7 @@
   const miners = $derived(f.board?.board?.miners ?? []);
   const rays = $derived(f.rays);
   let top = $state<CrewBoardRow[]>([]);
-  // The collectable you show on your profile sits above your details here too.
+  // The collectable you show on your profile sits under your details here too.
   let shown = $state<{ collection: string; n: number }>();
   let look = $state<number>();
   $effect(() => {
@@ -51,15 +51,6 @@
   });
 </script>
 
-{#if f.you && piece}
-  <section class="group featured"><h3>{t('Favorite Collectable')}</h3>
-    <button class="open" aria-label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)} onclick={() => look = 0}>
-      <GalleryMedia autoplay collection={piece.collection.id} n={piece.n} label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)}/>
-    </button>
-    <small>{pieceName(piece.collection, piece.n)} · {piece.collection.name}</small>
-  </section>
-  <Viewer list={[{ collection: piece.collection.id, n: piece.n }]} bind:index={look} client={f.client} viewer={f.you?.id} tip={f.actions.tip}/>
-{/if}
 <section class="group">
   {#if f.you}
     {@const you = f.you}
@@ -82,6 +73,15 @@
     <button class="action" onclick={() => f.dialog = {kind:'join'}}>{t('Sign in')}</button>
   {/if}
 </section>
+{#if f.you && piece}
+  <section class="group featured"><h3>{t('Favorite Collectable')}</h3>
+    <button class="open" aria-label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)} onclick={() => look = 0}>
+      <GalleryMedia autoplay collection={piece.collection.id} n={piece.n} label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)}/>
+    </button>
+    <small>{pieceName(piece.collection, piece.n)} · {piece.collection.name}</small>
+  </section>
+  <Viewer list={[{ collection: piece.collection.id, n: piece.n }]} bind:index={look} client={f.client} viewer={f.you?.id} tip={f.actions.tip}/>
+{/if}
 {#if f.railIssue}
   <div class="group"><p role="alert">{f.railIssue}</p><button class="action" onclick={() => f.loadRail(true)}>{t('Try again')}</button></div>
 {/if}
