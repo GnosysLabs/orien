@@ -676,15 +676,16 @@ pub fn watch(app: Arc<App>) {
     });
 }
 
-// The wallet calls these routes through its native Market bridge. No browser
-// origins, anonymous previews or durable playback URLs. Bind every operation
-// to the account on screen, even if the wallet switches mid-request.
+// The wallet calls these routes through its native Market bridge, and the
+// website's Portal from its own page. No other website, no anonymous previews
+// or durable playback URLs. Bind every operation to the account on screen,
+// even if it switches mid-request.
 fn member(app: &App, headers: &HeaderMap, viewer: i64) -> Result<i64, Failure> {
     let user = app.signed_in(headers)?;
-    if user != viewer
-        || headers.contains_key(header::ORIGIN)
-        || headers.contains_key("sec-fetch-site")
-    {
+    // A browser says which page asks; the wallet's own requests carry neither.
+    let elsewhere = headers.get(header::ORIGIN).is_some_and(|from| from.as_bytes() != app.origin().as_bytes())
+        || headers.get("sec-fetch-site").is_some_and(|from| from.as_bytes() != b"same-origin");
+    if user != viewer || elsewhere {
         return Err(Failure::Forbidden(
             "Open OrienTube in your signed-in wallet.".into(),
         ));
@@ -1875,9 +1876,14 @@ mod tests {
         let session = app.store().start_session(unverified).unwrap();
         let app = Arc::new(app);
         let api = routes().with_state(app.clone());
-        for (name, value) in [
-            ("origin", "https://orien.network"),
-            ("sec-fetch-site", "same-origin"),
+        // The Portal's page on orien.network may ask; no other page may.
+        for (origin, site, status) in [
+            ("https://orien.network", "same-origin", StatusCode::OK),
+            ("https://orien.network.example", "same-origin", StatusCode::FORBIDDEN),
+            ("http://orien.network", "cross-site", StatusCode::FORBIDDEN),
+            ("https://explorer.orien.network", "same-site", StatusCode::FORBIDDEN),
+            ("https://orien.network", "cross-site", StatusCode::FORBIDDEN),
+            ("null", "cross-site", StatusCode::FORBIDDEN),
         ] {
             for action in ["feed", "watch", "comments"] {
                 let req = Request::builder()
@@ -1885,14 +1891,16 @@ mod tests {
                     .method("POST")
                     .header(header::CONTENT_TYPE, "application/json")
                     .header(header::COOKIE, format!("{COOKIE}={a}"))
-                    .header(name, value)
+                    .header(header::ORIGIN, origin)
+                    .header("sec-fetch-site", site)
                     .body(Body::from(
                         json!({"viewer":owner,"id":ID,"action":"list"}).to_string(),
                     ))
                     .unwrap();
                 assert_eq!(
                     api.clone().oneshot(req).await.unwrap().status(),
-                    StatusCode::FORBIDDEN
+                    status,
+                    "{action} from {origin}, {site}"
                 );
             }
         }
