@@ -8,8 +8,8 @@ from `tauri://localhost`, and Bunny returned HTTP 403 even with a valid token.
 Keep packaged and phone shortcuts hidden until playback works there.
 
 OrienTube opens inside Orien Wallet. It has no public page or search listing. The wallet asks Market for the feed and individual playback grants
-using its existing signed-in session. Members need a verified wallet. Publishing
-is limited to invited creators. The wallet sends the video from the creator’s device to Bunny
+using its existing signed-in session. Members need a verified wallet, and any of
+them can publish. The wallet sends the video from the creator’s device to Bunny
 Stream, which stores, encodes and delivers it. Market handles metadata, signing
 and cleanup. The validator host does not have to process or relay video.
 If WebKit cannot connect, Mac Live retries through its own loopback server.
@@ -34,13 +34,34 @@ it; `OrienTube.svelte` stays mounted, hidden, for as long as it plays.
 Market stores comments and likes separately from Community posts. Members
 who can watch a video can comment and reply. Top comments sorts by likes,
 then reply count, then recency. Newest first sorts by recency alone.
-Replies are one level deep. Authors and the video owner can remove comments.
+Replies are one level deep. Authors, the video owner and moderators can remove comments.
 Removing a thread deletes its replies and likes. Removing a video clears
 its discussion. Blocks and suspensions also apply to replies and counts.
 
 Comments are limited to 2,000 characters. Market checks posting restrictions,
 screens text when enabled and rejects duplicate submissions in the same
 thread within a minute.
+
+## Moderation
+
+Every finished video is looked at before anyone can watch it. The Market's worker
+(`orientube/review.rs`) reads the sheets of small frames Bunny makes for free
+(`seek/_0.jpg` and on, 36 frames each, about one for every two seconds) and asks the same
+decision model that checks posts and pictures. That costs about $0.0005 a video.
+The sound is not checked. A refused video is held: hidden from everyone but its owner
+and the moderators, never deleted by itself. If the model or the frames can't be reached
+the worker tries again, and after half an hour the video waits for a moderator.
+Videos finished before this was added stay up unchecked.
+
+Members report a video or a comment with **Report**. Moderators are the group chat's
+(`room_moderators`). They get a **Review** tab with a count: held videos, reported videos
+and comments, and what was taken down. They can watch a held video, **Allow** it,
+**Take down** (it can be allowed again, and its owner sees the reason) or **Delete** it
+for good. Take down is on the watch page too. Every decision is in the group chat's log.
+Held videos and reports also go to the Discord alerts and the dashboard's Reports.
+
+All of it rides on `/orientube/feed` (`report`, `review`, `decide`), so an app needs no
+new native route.
 
 ## Share a video
 
@@ -94,14 +115,13 @@ may see is translated. Speech in the videos is not transcribed or captioned.
 Creators can change the title, description and thumbnail of their own
 processing or finished videos. A new thumbnail needs a finished video. Market
 screens changed text and the picture again, cuts the picture to 1280×720 and
-sends it to Bunny. The footage itself cannot be replaced. Losing an invitation
-stops new uploads but not edits. Editing needs the updated Market service and a
+sends it to Bunny. The footage itself cannot be replaced. Editing needs the updated Market service and a
 rebuilt wallet, because `/orientube/edit` is a new native route.
 
 ## Connect a private library
 
 1. Run the updated Market service and wallet. With no Bunny configuration,
-   a member can open **OrienTube → Upload** to see their creator code and
+   a member can open **OrienTube → Upload** to
    preview a local video. Previewing does not send the file anywhere.
 2. Use a dedicated Bunny Stream library. In its Security settings enable
    **Embed view token authentication** and **CDN token authentication**.
@@ -110,22 +130,14 @@ rebuilt wallet, because `/orientube/edit` is a new native route.
    Keep transcription and translations off: Bunny charges $0.10 a minute per language.
 3. Run `python3 deploy/setup-orientube.py` from the repository root in a
    private terminal. Enter the numeric library ID, default CDN hostname,
-   invited creator codes, library write API key and token authentication key.
+   creator codes (blank is fine), library write API key and token authentication key.
    If the CDN uses a separate signing key, supply it at the last prompt.
    Use the library API key only. Keep the account API key out of this setup.
    The script creates `~/.config/orien/orientube.json` with mode 0600 and
-   refuses to overwrite an existing file. An empty creator list allows viewing
-   only. Run `python3 deploy/setup-orientube.py --check` to verify library
+   refuses to overwrite an existing file. The creator codes date from when
+   uploads were by invitation; only a Market from before this reads them. Run `python3 deploy/setup-orientube.py --check` to verify library
    read access without uploading media. Playback and write permissions need
    their own test.
-   To invite existing accounts by username before deploying the wallet,
-   run `python3 deploy/setup-orientube.py --invite NAME1 NAME2` on the
-   operator's Mac with Tailscale connected. This checks library access,
-   then performs a read-only lookup on cyphers-vps over SSH. It adds the
-   stable creator codes to the local file only if both accounts resolve.
-   A later rename does not transfer the invitation to a new account. Remove
-   codes from the private list to revoke invitations. Apply the updated file
-   to the service and restart Market for changes to take effect.
 4. For local testing add `--orientube-config "$HOME/.config/orien/orientube.json"`
    to the Market command. In production provision that file outside Git, readable
    only by the service owner. Set the path in a systemd drop-in for
@@ -143,7 +155,7 @@ rebuilt wallet, because `/orientube/edit` is a new native route.
    a signed-out wallet cannot browse. Check that unsigned player, thumbnail
    and playlist URLs fail in a private browser window and an expired player
    URL fails to start a new session. Resolve any access failures before
-   inviting members. Delete the test clip and verify removal in Bunny.
+   opening it to members. Delete the test clip and verify removal in Bunny.
 
 ## Scope and limits
 
@@ -156,17 +168,16 @@ rebuilt wallet, because `/orientube/edit` is a new native route.
   blocks are checked again on playback. Only the owner sees unfinished uploads.
 - View counts are Bunny's own, read every five minutes. Its player counts them,
   so they can lag behind and include repeat and creators' own plays.
-- The beta allows 10 upload attempts per invited creator per rolling day.
+- Each member can start 10 uploads per rolling day. Someone banned from the group
+  chat, or whose posting is paused, can't upload.
   Creators whose codes are in `ORIEN_MARKET_ORIENTUBE_UNLIMITED` (comma
   separated, in the systemd drop-in) have no daily or size limit, and 24 hours
-  to finish an upload. They must be invited as well.
+  to finish an upload.
   The picker checks 1 GB locally. This is not a provider-enforced spending cap.
-  Upload permissions expire after two hours. Restrict invitations to trusted
-  creators and set billing alerts before expanding access.
+  Upload permissions expire after two hours. Set billing alerts at Bunny.
 - Market screens titles and optional descriptions together when its screener
   is enabled. Descriptions are limited to 2,000 characters and returned only
-  with authorized playback, or in the feed for the creator's own videos. There is no automated
-  review of the video itself. A worker checks pending items and handles cleanup
+  with authorized playback, or in the feed for the creator's own videos. A worker checks pending items and handles cleanup
   after account deletion. Keep the library configured for cleanup.
 - No captions, live streaming, separate Contabo archive or paid playback.
   Keep independent copies of originals.

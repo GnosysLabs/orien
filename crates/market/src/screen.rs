@@ -110,6 +110,14 @@ const SCREENSHOT_CONTEXT: &str = "A user of Orien Wallet, a cryptocurrency walle
      problem report that only the app's developers will see. Screens of the app, with wallet addresses, balances, \
      amounts, names, profile pictures, messages and error messages, are normal and allowed. Only flag clear violations.";
 
+const VIDEO_CONTEXT: &str = "A member is publishing a video in a community's video area. The attached picture is a sheet \
+     of small frames taken in order through the video. Music videos, film and game clips, art, fan videos, stylised or \
+     fictional violence, horror imagery, swimwear and dancing are normal and allowed. Only flag clear violations.";
+
+const VIDEO_WORDS_CONTEXT: &str = "A member is publishing a video in a community's video area, with this title and \
+     description. Song names, lyrics, band and artist names, unofficial music videos, covers, jokes and dramatic titles \
+     are normal and allowed. Only flag clear violations.";
+
 const NAME_CONTEXT: &str = "A user is choosing the public name and bio shown on their profile on a marketplace where people offer \
      their work and goods for a cryptocurrency. Personal names, business names, nicknames and jokes are normal and \
      allowed. Only flag clear violations.";
@@ -228,6 +236,19 @@ impl Screener {
     pub fn listing_picture(&self, jpeg: &[u8], title: &str) -> Result<Verdict> {
         let note = format!("The picture is attached. It is for a listing titled: {title}");
         self.image(jpeg, LISTING_PICTURE_CONTEXT, &note, &[])
+    }
+
+    /// A sheet of small frames from a video, in order. Famous people in fan
+    /// videos are no reason to refuse one.
+    pub fn frames(&self, jpeg: &[u8], title: &str) -> Result<Verdict> {
+        let note = format!("The frames are attached. The video's title: {title}");
+        self.image(jpeg, VIDEO_CONTEXT, &note, &["impersonation"])
+    }
+
+    /// A video's title and description.
+    pub fn video_words(&self, title: &str, description: &str) -> Result<Verdict> {
+        let details = json!({ "context": VIDEO_WORDS_CONTEXT, "title": title, "description": description });
+        self.screen(vec![details.to_string().into()], false, &["impersonation"])
     }
 
     fn image(&self, jpeg: &[u8], context: &str, note: &str, skip: &[&str]) -> Result<Verdict> {

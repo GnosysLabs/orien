@@ -392,14 +392,14 @@ export function Reports({ reports, onChange }: { reports: Report[] | null; onCha
         {reports.length ? `Reports to look at: ${reports.length}` : 'Reports'}
       </h2>
       {reports.length === 0 ? (
-        <p className="text-sm text-muted">Nothing reported. When someone reports a listing, a profile, a message or a community post, it shows here.</p>
+        <p className="text-sm text-muted">Nothing reported. When someone reports a listing, a profile, a message, a community post or an OrienTube video, it shows here.</p>
       ) : (
         <ul className="space-y-3">
           {reports.map(({ report: r, owner, removed }) => (
             <li key={r.id} className="space-y-2 rounded-xl border border-line bg-surface p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p className="text-sm text-muted">
-                  <span className="font-semibold text-ink">{r.kind === 'listing' ? 'Listing' : r.kind === 'account' ? 'Profile' : r.kind === 'post' ? 'Community post' : r.kind === 'room' ? 'Group chat message' : r.kind === 'theme' ? 'Theme' : 'Message'}</span>{' '}
+                  <span className="font-semibold text-ink">{r.kind === 'listing' ? 'Listing' : r.kind === 'account' ? 'Profile' : r.kind === 'post' ? 'Community post' : r.kind === 'room' ? 'Group chat message' : r.kind === 'theme' ? 'Theme' : r.kind === 'video' ? 'OrienTube video' : r.kind === 'video comment' ? 'OrienTube comment' : 'Message'}</span>{' '}
                   reported by {r.reporter_name ?? 'a deleted account'} · {ago(r.created)}
                 </p>
                 <span className="num text-xs text-muted">report {r.id}</span>
@@ -422,7 +422,7 @@ export function Reports({ reports, onChange }: { reports: Report[] | null; onCha
               </p>
               {owner && (
                 <p className="text-sm text-muted">
-                  {r.kind === 'message' || r.kind === 'room' ? 'Sent by' : r.kind === 'listing' || r.kind === 'post' ? 'Posted by' : r.kind === 'theme' ? 'Made by' : 'Account'}{' '}
+                  {r.kind === 'message' || r.kind === 'room' ? 'Sent by' : r.kind === 'listing' || r.kind === 'post' || r.kind.startsWith('video') ? 'Posted by' : r.kind === 'theme' ? 'Made by' : 'Account'}{' '}
                   <Link href={`/marketplace/profile/?id=${owner.id}`} className="font-semibold text-ink hover:text-pearl">
                     {owner.name}
                   </Link>{' '}
@@ -470,6 +470,16 @@ export function Reports({ reports, onChange }: { reports: Report[] | null; onCha
                 )}
                 {r.kind === 'theme' && !removed && (
                   <Action label="Take the theme down" path={`/themes/${r.target}/remove`} onDone={onChange} danger />
+                )}
+                {r.kind === 'video' && !removed && (
+                  <>
+                    <Action label="Allow the video" path={`/videos/${r.target}/keep`} onDone={onChange} />
+                    <Action label="Take the video down" ask="Why? Its creator sees this. It can be allowed again later." path={`/videos/${r.target}/hide`} onDone={onChange} danger />
+                    <Action label="Delete the video" sure="Delete this video for good? This can't be undone." path={`/videos/${r.target}/delete`} onDone={onChange} danger />
+                  </>
+                )}
+                {r.kind === 'video comment' && !removed && (
+                  <Action label="Delete the comment" path={`/video-comments/${r.target}/remove`} onDone={onChange} danger />
                 )}
                 {r.reporter === null && r.reporter_name === 'Orien anti-spam' && owner && (
                   <>

@@ -24,10 +24,12 @@ WHEN NEW.state='removed' BEGIN
   DELETE FROM tube_comment WHERE video=NEW.id;
 END;";
 
+// Blocking a moderator doesn't hide your comments from them.
 // Filter parents too, so hiding a conversation also hides its replies and counts.
 const VISIBLE: &str = "
 WITH hidden(account) AS (
   SELECT account FROM suspended UNION SELECT blocker FROM blocks WHERE blocked=?2
+    AND ?2 NOT IN (SELECT account FROM room_moderators)
   UNION SELECT blocked FROM blocks WHERE blocker=?2
 ), visible AS (
   SELECT c.* FROM tube_comment c LEFT JOIN tube_comment p ON c.parent=p.id
@@ -71,7 +73,7 @@ enum Action {
     },
 }
 
-struct Discussion<'a> {
+pub(super) struct Discussion<'a> {
     store: &'a Store,
     video: i64,
     viewer: i64,
@@ -79,7 +81,7 @@ struct Discussion<'a> {
 }
 
 impl Discussion<'_> {
-    fn target(&self, id: i64, root: bool) -> Result<i64, Failure> {
+    pub(super) fn target(&self, id: i64, root: bool) -> Result<i64, Failure> {
         self.store
             .db
             .query_row(
@@ -99,6 +101,7 @@ impl Discussion<'_> {
             self.target(id, true)?;
         }
         let viewer = self.viewer;
+        let moderator = self.store.room_moderator(viewer)?;
         let db = &self.store.db;
         let (total, count): (i64, usize) = db
             .query_row(
@@ -128,7 +131,7 @@ impl Discussion<'_> {
                 "id":r.get::<_,i64>(0)?, "body":r.get::<_,String>(1)?, "created":r.get::<_,u64>(2)?,
                 "author":author, "name":r.get::<_,String>(4)?, "picture":r.get::<_,Option<String>>(5)?,
                 "likes":r.get::<_,i64>(6)?, "liked":r.get::<_,bool>(7)?, "replies":r.get::<_,i64>(8)?,
-                "creator":author==self.owner, "canDelete":author==viewer || self.owner==viewer
+                "creator":author==self.owner, "canDelete":author==viewer || self.owner==viewer || moderator, "mine":author==viewer
             }))
         }).map_err(anyhow::Error::from)?.collect::<rusqlite::Result<Vec<_>>>().map_err(anyhow::Error::from)?;
         let me = self.store.account(viewer)?.ok_or(Failure::SignIn)?;
@@ -193,11 +196,13 @@ impl Discussion<'_> {
             }
             Action::Delete { comment } => {
                 let author = self.target(comment, false)?;
-                if self.viewer != author && self.viewer != self.owner {
+                if self.viewer == author || self.viewer == self.owner {
+                    self.store.erase_comment(comment)?;
+                } else if self.store.room_moderator(self.viewer)? {
+                    self.store.remove_video_comment(Some(self.viewer), comment)?;
+                } else {
                     return Err(Failure::NotFound);
                 }
-                db.execute("DELETE FROM tube_comment WHERE id=?1", [comment])
-                    .map_err(anyhow::Error::from)?;
                 Ok(json!({"deleted":true}))
             }
             // Answered before this, off the async threads.
@@ -206,7 +211,7 @@ impl Discussion<'_> {
     }
 }
 
-fn discussion<'a>(
+pub(super) fn discussion<'a>(
     store: &'a Store,
     library: u64,
     id: &str,

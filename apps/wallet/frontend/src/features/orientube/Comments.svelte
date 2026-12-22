@@ -6,6 +6,7 @@
   import ThumbsUp from '@lucide/svelte/icons/thumbs-up';
   import Dropdown from '../../components/Dropdown.svelte';
   import Sort from '@lucide/svelte/icons/arrow-down-wide-narrow';
+  import Flag from '@lucide/svelte/icons/flag';
   import Trash from '@lucide/svelte/icons/trash-2';
   import Refresh from '@lucide/svelte/icons/refresh-cw';
   import Avatar from '../messages/Avatar.svelte';
@@ -15,6 +16,8 @@
   type Profile = { name: string; picture: string | null };
   type Comment = Profile & {
     id: number; author: number; body: string; created: number; creator: boolean;
+    /** The viewer's own. Missing from a Market that takes no reports yet. */
+    mine?: boolean;
     canDelete: boolean; likes: number; liked: boolean; replies: number;
     children?: Comment[]; expanded?: boolean; replying?: boolean;
   };
@@ -25,7 +28,8 @@
     | { action: 'like'; comment: number; liked: boolean }
     | { action: 'translate'; lang: string; ids: number[] };
 
-  let { viewer, picture, request, reason }: {
+  let { viewer, picture, request, reason, report }: {
+    report?: (comment: number, about: string) => void;
     viewer: number; picture?: (file: string) => Promise<string>;
     request: <T>(payload: Action) => Promise<T>; reason: (error: unknown) => string;
   } = $props();
@@ -151,6 +155,7 @@
         {#if words.on && translations[item.id]}
           <button onclick={() => originals[item.id] = !originals[item.id]}>{t(originals[item.id] ? 'Show translation' : 'Show original')}</button>
         {/if}
+        {#if report && item.mine === false}<button class="flag" aria-label={t('Report')} title={t('Report')} onclick={() => report(item.id, item.body)}><Flag size={14}/></button>{/if}
         {#if item.canDelete}
           {#if confirming === item.id}
             <span>{t(parent ? 'Delete reply?' : 'Delete comment and any replies?')}</span>
@@ -214,7 +219,8 @@
   button { padding:7px 10px; border-radius:18px; min-height:32px; box-sizing:border-box; }
   button:enabled:hover, .creator, .more { background:var(--selected); }
   button:disabled { cursor:default; }
-  .refresh, .trash { margin-left:auto; color:var(--quiet); }
+  .refresh, .trash, .flag { margin-left:auto; color:var(--quiet); }
+  .flag + .trash { margin-left:0; }
   article { display:flex; align-items:flex-start; margin-top:32px; gap:var(--avatar-gap); }
   article article { margin-top:22px; }
   .content { flex:1; min-width:0; overflow-wrap:anywhere; }

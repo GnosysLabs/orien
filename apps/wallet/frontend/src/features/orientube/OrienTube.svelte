@@ -20,6 +20,11 @@
   import X from '@lucide/svelte/icons/x';
   import Creator from './Creator.svelte';
   import Maker from './Maker.svelte';
+  import Report from './Report.svelte';
+  import Review from './Review.svelte';
+  import type { Decision, ReviewItem } from './review.ts';
+  import Flag from '@lucide/svelte/icons/flag';
+  import ShieldCheck from '@lucide/svelte/icons/shield-check';
   import Dialog from '../community/Dialog.svelte';
   import Modal from '../../components/Modal.svelte';
   import Toast from '../../components/Toast.svelte';
@@ -37,15 +42,19 @@
 
   type Video = {
     id: string; creator: string; title: string; created: number; poster: string | null;
-    mine: boolean; state: 'ready' | 'processing' | 'failed'; seconds: number | null;
+    mine: boolean; state: 'ready' | 'processing' | 'failed' | 'held'; seconds: number | null;
     /** Only on the viewer's own videos. */
     description?: string | null;
     /** Still processing, but Bunny doesn't have the whole file yet. */
     waiting?: boolean;
     views?: number;
+    /** The viewer's own, hidden by a moderator, and what they wrote. */
+    takenDown?: boolean; held?: string | null;
   };
   type Edited = { id: string; title: string; description: string; poster: string | null };
-  type Feed = { viewer: number; creatorCode: string; configured: boolean; canUpload: boolean; unlimited?: boolean; videos: Video[];
+  type Feed = { viewer: number; configured: boolean; canUpload: boolean; unlimited?: boolean; videos: Video[];
+    /** How many wait for a decision: only for moderators. */
+    reviews?: number | null;
     /** Whether older ones follow, and how many there are in all: only for one creator's list. */
     more?: boolean; total?: number | null };
   type Playback = { description?: string; library: number; token: string; expires: number };
@@ -99,7 +108,7 @@
   const place = corners();
   let playerState = $state<'loading' | 'ready' | 'blocked' | 'slow'>('loading');
   let pending = $state('');
-  let tab = $state<'latest' | 'following' | 'mine'>('latest');
+  let tab = $state<'latest' | 'following' | 'mine' | 'review'>('latest');
   const mine = $derived(tab === 'mine');
   // The creator whose page is open, and where Back goes: the video it was opened from, or the list.
   let creator = $state.raw<{ name: string; from?: Video; top: number; target: string; outside?: boolean }>();
@@ -114,6 +123,15 @@
   let deleting = $state(false);
   let removeError = $state('');
   let uploading = $state(false);
+  // What is being reported: the video on screen, or a comment under it.
+  let reporting = $state.raw<{ id: string; about: string; comment?: number }>();
+  const moderator = $derived(typeof feed?.reviews === 'number');
+  let reviews = $state.raw<ReviewItem[]>();
+  // The item asked about before it's hidden or deleted.
+  let judging = $state.raw<{ item: ReviewItem; decision: Decision }>();
+  let judgeReason = $state('');
+  let judgeError = $state('');
+  let deciding = $state(false);
   let file = $state.raw<File>();
   let source = $state('');
   let draft = $state({ title: '', description: '' });
@@ -138,7 +156,7 @@
   let shelves = $state.raw<Record<string, { videos: Video[]; total: number; more: boolean }>>({});
   let filling = $state(false);
   let shelfStamp = 0;
-  const key = $derived(creator ? 'by ' + creator.name : tab === 'latest' ? '' : tab);
+  const key = $derived(creator ? 'by ' + creator.name : tab === 'latest' || tab === 'review' ? '' : tab);
   const listed = $derived(shelves[key]);
   $effect(() => { if (key) untrack(() => { if (feed) void fill(); }); });
   const videos = $derived((listed?.videos ?? (key === 'following' ? [] : feed?.videos) ?? []).filter(v => creator ? v.state === 'ready' && v.creator === creator.name : (mine ? v.mine : v.state === 'ready') &&
@@ -203,6 +221,9 @@
       if (!ready.some(v => v.id === drawn)) drawn = ready[Math.floor(Math.random() * ready.length)]?.id ?? '';
       error = '';
       if (key) void fill();
+      if (tab === 'review') void loadReviews();
+      // A held video is in no list, but a moderator is looking at it.
+      if (active?.video.state === 'held') return;
       const playing = active?.video.id;
       if (!playing || result.videos.some(v => v.id === playing && v.state === 'ready')) return;
       // Older than the feed, or gone. Only a clear answer stops a video that's playing.
@@ -212,6 +233,33 @@
       if (request === stamp) { feed = undefined; if (!mini) active = undefined; shelves = {}; error = reason(e); }
     } finally { if (request === stamp) loading = false; }
   }
+
+  async function loadReviews() {
+    try { reviews = (await call<{ items: ReviewItem[] }>('feed', { review: true })).items; }
+    catch (e) { error = reason(e); }
+  }
+
+  /** Allowing is done at once: it can be taken down again. The rest is asked about first. */
+  function judge(item: ReviewItem, decision: Decision) {
+    judgeReason = judgeError = '';
+    if (decision === 'keep') void settle(item, decision);
+    else judging = { item, decision };
+  }
+  async function settle(item: ReviewItem, decision: Decision) {
+    if (deciding) return;
+    deciding = true;
+    judgeError = '';
+    try {
+      await call('feed', { decide: { id: item.video.id, comment: item.comment?.id, decision, reason: judgeReason.trim() } });
+      judging = undefined;
+      // Watching it: it's gone, or on the page like any other now.
+      if (!item.comment && active?.video.id === item.video.id) { const page = shown; active = undefined; if (page) restore(); }
+      await Promise.all([loadReviews(), refresh()]);
+    } catch (e) { if (judging) judgeError = reason(e); else error = reason(e); }
+    finally { deciding = false; }
+  }
+  /** From the video's own page. */
+  const takeDown = (video: Video) => judge({ video: { ...video, state: 'ready', mine: false }, held: null, takenDown: false, comment: null, reports: [] }, 'hide');
 
   async function playById(id: string) {
     await refresh();
@@ -233,6 +281,7 @@
 
   function show(next: typeof tab) {
     tab = next;
+    if (next === 'review') void loadReviews();
     removing = undefined;
     error = '';
   }
@@ -244,6 +293,8 @@
       if (gone) {
         if (stopped) active = undefined;
         shareOpen = false;
+        reporting = undefined;
+        if (!deciding) judging = undefined;
         if (!deleting) removing = undefined;
         if (people) people.dialog = undefined;
       } else if (left) void refresh(); // What it lists may be old by now.
@@ -304,7 +355,7 @@
   }
 
   async function play(video: Video, feature = false) {
-    if (pending || video.state !== 'ready') return;
+    if (pending || (video.state !== 'ready' && video.state !== 'held')) return;
     if (!shown) {
       returnTop = scroll.scrollTop;
       returnTarget = feature ? '.whole' : `[data-video="${CSS.escape(video.id)}"]`;
@@ -572,6 +623,7 @@
   function stage(video: Video) {
     if (video.state === 'ready') return stats(video);
     if (video.state === 'failed') return t('Upload failed');
+    if (video.state === 'held') return video.takenDown ? t('Taken down by a moderator') + (video.held ? ': ' + video.held : '') : t('A moderator is checking this video');
     const upload = uploads.of(video.id);
     if (upload?.error) return tr(upload.error);
     if (upload && !upload.done) return format('Uploading · {0}%', upload.progress);
@@ -581,6 +633,8 @@
   export function back() {
     if (removing) { if (!deleting) removing = undefined; return true; }
     if (shareOpen) { shareOpen = false; return true; }
+    if (reporting) { reporting = undefined; return true; }
+    if (judging) { if (!deciding) judging = undefined; return true; }
     if (people?.dialog) { people.dialog = undefined; return true; }
     if (uploading) {
       if (!publishing) closeUpload();
@@ -600,7 +654,7 @@
   }
 
   export function keyboard(event: KeyboardEvent) {
-    if ((shown || creator) && !editing && !shareOpen && !removing && !people?.dialog && event.key === 'Escape' && !document.fullscreenElement) back();
+    if ((shown || creator) && !editing && !shareOpen && !reporting && !judging && !removing && !people?.dialog && event.key === 'Escape' && !document.fullscreenElement) back();
   }
 </script>
 
@@ -655,7 +709,7 @@
     {@render menu()}
     {#if shown || uploading || editing || creator}
       <button class="return" bind:this={backButton} disabled={publishing || saving} onclick={back}>
-        <ArrowLeft size={17}/>{shown && editing ? t('Back to video') : shown && shown.video.id === start && leave ? t('Back') : creator?.outside && leave && !shown && !editing ? t('Back') : creator && (shown || editing) ? format('Back to {0}', creator.name) : creator?.from ? t('Back to video') : mine ? format('Back to {0}', t('My videos')) : tab === 'following' ? format('Back to {0}', t('Following')) : t(query ? 'Back to results' : 'Back to videos')}
+        <ArrowLeft size={17}/>{shown && editing ? t('Back to video') : shown && shown.video.id === start && leave ? t('Back') : creator?.outside && leave && !shown && !editing ? t('Back') : creator && (shown || editing) ? format('Back to {0}', creator.name) : creator?.from ? t('Back to video') : mine ? format('Back to {0}', t('My videos')) : tab === 'review' ? format('Back to {0}', t('Review')) : tab === 'following' ? format('Back to {0}', t('Following')) : t(query ? 'Back to results' : 'Back to videos')}
       </button>
     {:else}
       <h1><Clapperboard size={17}/>{t('OrienTube')}</h1>
@@ -713,8 +767,7 @@
             <p>{t('Members will see this video under your Orien name when processing finishes. Keep Orien Wallet open until it’s uploaded.')}</p>
             <button class="pill publish" disabled={publishing || !file || !draft.title.trim()} onclick={publish}>{t(publishing ? 'Starting…' : 'Publish to OrienTube')}</button>
           {:else if feed}
-            <p>{t(feed.configured ? 'Publishing is invite-only during the beta.' : 'Publishing isn’t connected yet.')} {t('Your creator code')}</p>
-            <code>{feed.creatorCode}</code>
+            <p>{t(feed.configured ? 'You can’t upload videos right now.' : 'Publishing isn’t connected yet.')}</p>
           {/if}
         </div>
       {:else if shown}
@@ -737,7 +790,9 @@
                 {:else}<button class="by maker" onclick={() => openCreator(playing.creator, playing)}>{playing.creator}</button>{/if}
               </div>
               <div class="tube-row">
-                {#if scope?.send}<button class="pill" aria-haspopup="dialog" onclick={() => shareOpen = true}><Share2 size={15}/>{t('Share')}</button>{/if}
+                {#if scope?.send && playing.state === 'ready'}<button class="pill" aria-haspopup="dialog" onclick={() => shareOpen = true}><Share2 size={15}/>{t('Share')}</button>{/if}
+                {#if !playing.mine && playing.state === 'ready'}<button class="pill" aria-haspopup="dialog" onclick={() => reporting = { id: playing.id, about: titled(playing) }}><Flag size={15}/>{t('Report')}</button>{/if}
+                {#if moderator && !playing.mine && playing.state === 'ready'}<button class="pill" disabled={deciding} onclick={() => takeDown(playing)}><ShieldCheck size={15}/>{t('Take down')}</button>{/if}
                 {#if playing.mine}<button class="pill" onclick={() => edit({ ...playing, description: shown?.description })}><Pencil size={15}/>{t('Edit')}</button>
                   <button class="pill" onclick={() => askRemove(playing)}><Trash size={15}/>{t('Delete')}</button>{/if}
               </div>
@@ -749,7 +804,8 @@
           {/if}
           {#if error}<p role="alert">{error}</p>{/if}
           {#key playing.id}
-            <Comments {viewer} {picture} {reason} request={payload => call('comments', { ...payload, id: playing.id })}/>
+            <Comments {viewer} {picture} {reason} request={payload => call('comments', { ...payload, id: playing.id })}
+              report={(comment, about) => reporting = { id: playing.id, about, comment }}/>
           {/key}
         </div>
       {:else if editing}
@@ -771,6 +827,7 @@
               <button class="pill" aria-pressed={tab === 'latest'} onclick={() => show('latest')}>{t('Latest')}</button>
               <button class="pill" aria-pressed={tab === 'following'} onclick={() => show('following')}>{t('Following')}</button>
               <button class="pill" aria-pressed={mine} onclick={() => show('mine')}>{t('My videos')}</button>
+              {#if moderator}<button class="pill" aria-pressed={tab === 'review'} onclick={() => show('review')}>{t('Review')}{#if feed?.reviews}<b class="waiting">{feed.reviews}</b>{/if}</button>{/if}
             </div>
             <label class="search"><Search size={16}/><input aria-label={t('Search videos or creators')} type="search" placeholder={t('Search videos or creators')} bind:value={query}/></label>
             <button class="pill" aria-label={t('Translate videos and comments')} title={t('Translate videos and comments')} aria-pressed={words.on}
@@ -791,15 +848,15 @@
             </span>
           </div>
         {/if}
-        {#if (loading && !feed) || (filling && !videos.length && !query)}<p role="status">{t('Loading…')}</p>
+        {#if tab === 'review' && !creator}
+          {#if reviews}<Review items={reviews.filter(r => (r.video.title + ' ' + r.video.creator).toLowerCase().includes(query.trim().toLowerCase()))} busy={!!pending || deciding} play={item => play(item.video)} decide={judge}/>
+          {:else if !error}<p role="status">{t('Loading…')}</p>{/if}
+        {:else if (loading && !feed) || (filling && !videos.length && !query)}<p role="status">{t('Loading…')}</p>
         {:else if !videos.length && !error}
           <div class="empty">
             <Clapperboard size={36}/>
             <h2>{t(creator ? 'No videos right now' : query ? 'No matching videos' : mine ? 'No uploads yet' : tab === 'following' ? 'No videos from people you follow' : 'The first screening awaits')}</h2>
             <p>{t(creator ? 'New videos will show here.' : query ? 'Try a different title or creator.' : tab === 'following' ? 'Follow a creator and their videos show up here. Your bell tells you about new ones.' : 'Only signed-in members with a verified Orien wallet can browse.')}</p>
-            {#if !creator && !query && tab !== 'following' && feed && !feed.canUpload}
-              <button class="pill" onclick={() => uploading = true}>{t('Choose a video')}</button>
-            {/if}
           </div>
         {:else}
           <div class="shelf">
@@ -826,7 +883,7 @@
                 {/if}
                 {#if video.mine}
                     <div class="tools">
-                      {#if video.state !== 'failed'}<button aria-label={t('Edit') + ': ' + titled(video)} title={t('Edit')} onclick={() => edit(video)}><Pencil size={15}/></button>{/if}
+                      {#if video.state === 'ready' || video.state === 'processing'}<button aria-label={t('Edit') + ': ' + titled(video)} title={t('Edit')} onclick={() => edit(video)}><Pencil size={15}/></button>{/if}
                       <button aria-label={t(sending ? 'Stop upload' : 'Delete') + ': ' + titled(video)} title={t(sending ? 'Stop upload' : 'Delete')} onclick={() => askRemove(video)}><Trash size={15}/></button>
                     </div>
                 {/if}
@@ -861,6 +918,29 @@
   </Modal>
 {/if}
 
+{#if reporting}
+  {@const it = reporting}
+  <Report comment={it.comment !== undefined} about={it.about} {reason} close={() => reporting = undefined}
+    send={why => call('feed', { report: { id: it.id, comment: it.comment, reason: why } })}/>
+{/if}
+
+{#if judging}
+  {@const { item, decision } = judging}
+  <Modal title={t(item.comment ? 'Delete comment and any replies?' : decision === 'hide' ? 'Take down this video?' : 'Delete this video?')}
+    subtitle={item.comment?.body ?? item.video.title} z={42} size="sm" busy={deciding} close={() => judging = undefined}>
+    {#if decision === 'hide'}
+      <p>{t('Nobody can watch it until a moderator allows it again. Its creator sees your reason.')}</p>
+      <textarea use:autoGrow={judgeReason} class="tube-reason" rows="2" maxlength="300" placeholder={t('Reason (optional)')} aria-label={t('Reason (optional)')}
+        disabled={deciding} bind:value={judgeReason}></textarea>
+    {:else if !item.comment}<p>{t('It’s removed from OrienTube for everyone. This can’t be undone.')}</p>{/if}
+    {#if judgeError}<p class="problem" role="alert">{judgeError}</p>{/if}
+    {#snippet footer()}
+      <button class="action danger" disabled={deciding} onclick={() => settle(item, decision)}>{t(decision === 'hide' ? 'Take down' : deciding ? 'Deleting…' : 'Delete')}</button>
+      <button class="action" data-autofocus disabled={deciding} onclick={() => judging = undefined}>{t('Cancel')}</button>
+    {/snippet}
+  </Modal>
+{/if}
+
 {#if shareOpen && active && viewer}
   {@const video = active.video}
   <ShareDialog {viewer} url={videoLink(video.id)} name={t('OrienTube') + ' · ' + video.creator} title={titled(video)} close={() => shareOpen = false}>
@@ -874,6 +954,8 @@
 {/if}
 
 <style>
+  :global(.tube-reason) { box-sizing:border-box; display:block; width:100%; margin-top:12px; padding:11px 14px; border:1px solid var(--stroke); border-radius:10px; background:var(--surface); color:var(--ink); font:inherit; line-height:1.5; resize:none; overflow-y:hidden; }
+  .waiting { min-width:18px; padding:0 5px; border-radius:9px; background:var(--accent); color:var(--on-accent, #000); font-size:11.5px; font-weight:650; line-height:18px; text-align:center; }
   .share-screen { position:relative; display:grid; place-items:center; aspect-ratio:16 / 9; overflow:hidden; color:var(--ink); background:var(--screen-art); }
   .share-screen img { position:absolute; inset:0; }
   .tube { display:flex; flex-direction:column; height:100%; min-height:0; min-width:0; color:var(--ink); container:tube / inline-size; font-size:14px; }
@@ -902,7 +984,7 @@
   .search input { outline:none; }
   .tube button:focus-visible, .field:focus-visible, .picker:focus-within { outline:2px solid var(--ink); outline-offset:2px; }
   .search:focus-within { border-color:var(--ink); }
-  .tube :is(h2, strong, p, code, .details, .item) { overflow-wrap:anywhere; }
+  .tube :is(h2, strong, p, .details, .item) { overflow-wrap:anywhere; }
   .tube h2 { font-size:clamp(19px,3cqi,26px); letter-spacing:-.025em; line-height:1.18; font-weight:600; margin:0; }
   .tube p { color:var(--quiet); line-height:1.5; margin:6px 0; }
   .tube .by { max-width:100%; font-size:13px; text-align:left; color:var(--quiet); overflow-wrap:anywhere; }
@@ -985,7 +1067,6 @@
   .picker { position:relative; justify-items:center; padding:clamp(20px,4vh,36px) 12px; border:1px dashed var(--quiet); border-radius:16px; background:var(--panel); }
   .picker.replace { display:flex; justify-content:center; border:none; padding:12px; }
   .picker input { cursor:pointer; position:absolute; inset:0; height:100%; opacity:0; }
-  .studio code { user-select:text; -webkit-user-select:text; }
   progress { appearance:none; -webkit-appearance:none; display:block; width:100%; height:4px; margin-top:10px; border:none; border-radius:99px; overflow:hidden; background:var(--stroke); }
   progress::-webkit-progress-bar { background:var(--stroke); }
   progress::-webkit-progress-value { background:var(--ink); border-radius:99px; }

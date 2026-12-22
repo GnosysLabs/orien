@@ -74,6 +74,8 @@ pub fn admin_router(app: Arc<App>, admins: Admins, site: Option<&std::path::Path
         .route("/api/admin/accounts/{id}/banner/remove", post(remove_banner))
         .route("/api/admin/validators/{address}/page/remove", post(remove_validator_page))
         .route("/api/admin/posts/{id}/remove", post(remove_post))
+        .route("/api/admin/videos/{id}/{decision}", post(decide_video))
+        .route("/api/admin/video-comments/{id}/remove", post(remove_video_comment))
         .route("/api/admin/room/{id}/remove", post(remove_room_message))
         .route("/api/admin/room", get(room))
         .route("/api/admin/room/bans/{account}/lift", post(room_lift))
@@ -350,6 +352,8 @@ impl Store {
             "post" => "SELECT author FROM posts WHERE id = ?1",
             "room" => "SELECT author FROM room_messages WHERE id = ?1",
             "theme" => "SELECT author FROM themes WHERE id = ?1",
+            "video" => "SELECT owner FROM tube_video WHERE id = ?1",
+            "video comment" => "SELECT author FROM tube_comment WHERE id = ?1",
             _ => return Ok(None),
         };
         Ok(self.db.query_row(sql, params![target], |row| row.get(0)).optional()?)
@@ -1036,6 +1040,19 @@ async fn site_on(State(admin): State<Admin>, headers: HeaderMap, Path(id): Path<
 async fn remove_post(State(admin): State<Admin>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
     admin.admins.check(&headers)?;
     admin.app.store().remove_post(id)?.then_some(()).ok_or(Failure::NotFound)?;
+    Ok(Json(json!({ "ok": true })).into_response())
+}
+
+async fn decide_video(State(admin): State<Admin>, headers: HeaderMap, Path((id, decision)): Path<(i64, String)>, Json(body): Json<Reason>) -> Answer {
+    admin.admins.check(&headers)?;
+    let decision = crate::orientube::Decision::named(&decision).ok_or(Failure::NotFound)?;
+    admin.app.store().decide_video(None, id, decision, &body.reason).map_err(refused)?.then_some(()).ok_or(Failure::NotFound)?;
+    Ok(Json(json!({ "ok": true })).into_response())
+}
+
+async fn remove_video_comment(State(admin): State<Admin>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
+    admin.admins.check(&headers)?;
+    admin.app.store().remove_video_comment(None, id)?.then_some(()).ok_or(Failure::NotFound)?;
     Ok(Json(json!({ "ok": true })).into_response())
 }
 

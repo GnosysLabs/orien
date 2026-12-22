@@ -1,6 +1,8 @@
 //! OrienTube only handles metadata. The wallet uploads directly to Bunny
 //! using a signature for one video. Only Bunny can confirm it is playable.
 mod comments;
+mod review;
+pub(crate) use review::Decision;
 use crate::api::{Answer, App, Failure, refused, screened};
 use crate::images;
 use crate::store::{Store, clean_text, now};
@@ -51,8 +53,11 @@ pub(crate) struct Library {
     token_key: String,
     cdn_token_key: Option<String>,
     cdn_hostname: String,
-    creator_codes: Vec<String>,
-    /// Of those, the ones without upload limits.
+    /// Who was invited while uploads were by invitation. Still read, so the
+    /// file stays good for an older Market.
+    #[serde(default, rename = "creator_codes")]
+    _creator_codes: Vec<String>,
+    /// The codes of creators without upload limits.
     #[serde(skip)]
     unlimited: Vec<String>,
 }
@@ -278,7 +283,7 @@ struct Listed {
 /// What `viewer` (?2) may see in the list of library ?1, from account ?3 if given.
 /// ?4 leaves out the viewer's own unfinished ones, ?5 everyone they don't follow.
 const LISTED: &str = "FROM tube_video v JOIN accounts a ON a.id=v.owner
-    WHERE v.library=?1 AND (v.state='ready' OR (NOT ?4 AND v.owner=?2 AND v.state IN ('processing','failed')))
+    WHERE v.library=?1 AND (v.state='ready' OR (NOT ?4 AND v.owner=?2 AND v.state IN ('processing','failed','held')))
     AND (?3 IS NULL OR v.owner=?3)
     AND (NOT ?5 OR EXISTS (SELECT 1 FROM follows WHERE follower=?2 AND followed=v.owner))
     AND a.id NOT IN (SELECT account FROM suspended)
@@ -291,7 +296,14 @@ struct OwnVideo {
 }
 
 impl Store {
-    // Numeric account IDs may be reused after deletion. Invitations must not be.
+    /// Every member may, unless a moderator banned them from the group chat
+    /// or their posting is paused.
+    fn may_upload(&self, account: i64) -> Result<()> {
+        ensure!(!self.room_banned(account)?, "You can’t upload videos right now.");
+        self.posting_open(account, now())
+    }
+
+    // Numeric account IDs may be reused after deletion. Limits must not be.
     fn creator_code(&self, owner: i64) -> Result<String> {
         let handle = self.handle_of(owner)?;
         // The provisioning helper can derive this in the server's Python standard
@@ -371,7 +383,7 @@ impl Store {
                     .execute(&format!("ALTER TABLE tube_video ADD COLUMN {column}"), [])?;
             }
         }
-        Ok(())
+        self.create_review_columns()
     }
 
     /// The bell's lines for videos by people `account` follows: each one
@@ -422,7 +434,7 @@ impl Store {
 
     fn videos(&self, library: &Library, viewer: i64, pick: &Pick) -> Result<Listed> {
         let mut query = self.db.prepare(&format!(
-            "SELECT v.guid,v.title,v.created,v.state,v.seconds,v.poster,a.name,a.id,v.description,v.state='processing' AND NOT v.arrived,v.views
+            "SELECT v.guid,v.title,v.created,v.state,v.seconds,v.poster,a.name,a.id,v.description,v.state='processing' AND NOT v.arrived,v.views,v.held,v.held_by
             {LISTED}
             AND (?6 IS NULL OR v.guid=?6)
             AND (?7 IS NULL OR v.id<(SELECT id FROM tube_video WHERE guid=?7))
@@ -449,7 +461,10 @@ impl Store {
             let description = if mine { Some(row.get::<_, String>(8)?) } else { None };
             Ok(json!({"id":id, "title":row.get::<_,String>(1)?, "description":description, "created":row.get::<_,i64>(2)?,
                 "state":row.get::<_,String>(3)?, "seconds":row.get::<_,Option<u64>>(4)?, "poster":poster,
-                "creator":row.get::<_,String>(6)?, "mine":mine, "waiting":row.get::<_,bool>(9)?, "views":row.get::<_,i64>(10)?}))
+                "creator":row.get::<_,String>(6)?, "mine":mine, "waiting":row.get::<_,bool>(9)?, "views":row.get::<_,i64>(10)?,
+                // Its owner is told a moderator's words, not the checker's.
+                "takenDown":mine && row.get::<_,bool>(12)?,
+                "held":if mine && row.get::<_,bool>(12)? { row.get::<_,Option<String>>(11)? } else { None }}))
         })?;
         let mut videos = rows.collect::<rusqlite::Result<Vec<_>>>()?;
         let more = videos.len() > PAGE;
@@ -576,7 +591,7 @@ impl Store {
         Ok(all.commit()?)
     }
 
-    fn next_video(&self, library: u64, at: u64) -> Result<Option<String>> {
+    fn next_video(&self, library: u64, at: u64) -> Result<Option<(String, String)>> {
         self.db.execute(
             "UPDATE tube_video SET state='failed' WHERE state='processing' AND library=?1 AND created<?2-90000",
             params![library, at],
@@ -586,9 +601,9 @@ impl Store {
             .query_row(
                 "UPDATE tube_video SET checked=?2 WHERE id=(
             SELECT id FROM tube_video WHERE library=?1 AND state='processing' AND checked<?2-CASE WHEN created<?2-1800 THEN 300 WHEN created<?2-300 THEN 60 ELSE 10 END
-            ORDER BY checked,id LIMIT 1) RETURNING guid",
+            ORDER BY checked,id LIMIT 1) RETURNING guid,title",
                 params![library, at],
-                |row| row.get(0),
+                |row| Ok((row.get(0)?, row.get(1)?)),
             )
             .optional()?)
     }
@@ -631,12 +646,31 @@ pub fn watch(app: Arc<App>) {
                 }
             }
             let next = app.store().next_video(library.library_id, now());
-            let Ok(Some(id)) = next else { continue };
+            let Ok(Some((id, title))) = next else { continue };
             let provider = library.clone();
-            if let Ok(Ok(video)) = tokio::task::spawn_blocking(move || provider.status(&id)).await {
+            let screener = app.screener().clone();
+            let looked = tokio::task::spawn_blocking(move || -> Result<_> {
+                let video = provider.status(&id)?;
+                let look = (video.status == 4).then(|| provider.look(&screener, &id, &title));
+                Ok((video, look))
+            });
+            let Ok(Ok((video, look))) = looked.await else { continue };
+            let Some(look) = look else {
                 if let Err(e) = app.store().update_video(video) {
                     eprintln!("OrienTube status: {e}")
                 }
+                continue;
+            };
+            if let Err(e) = &look {
+                eprintln!("OrienTube check: {e:#}")
+            }
+            let judged = app.store().judge_video(video, look, now());
+            match judged {
+                Ok(Some((title, why))) => app.alerts().event(format!(
+                    "🎬 OrienTube held back “{title}”: {why}. Moderators decide in OrienTube under Review."
+                )),
+                Ok(None) => {}
+                Err(e) => eprintln!("OrienTube status: {e}"),
             }
         }
     });
@@ -682,6 +716,12 @@ struct Browse {
     /// Instead of a list: these videos' words in another language. Part of the
     /// feed's route, so apps that already may read the feed need no update.
     translate: Option<Words>,
+    /// Instead of a list, for the same reason: a report, or, for moderators,
+    /// what waits for them and what they decide.
+    report: Option<review::Reported>,
+    #[serde(default)]
+    review: bool,
+    decide: Option<review::Decided>,
 }
 #[derive(Deserialize)]
 struct Words {
@@ -725,6 +765,15 @@ async fn list(
     if let Some(words) = input.translate {
         return translate(app, viewer, words).await;
     }
+    if let Some(input) = input.report {
+        return review::report(&app, viewer, input);
+    }
+    if let Some(input) = input.decide {
+        return review::decide(&app, viewer, input);
+    }
+    if input.review {
+        return review::list(&app, viewer);
+    }
     let code = app.store().creator_code(viewer)?;
     let mut listed = Listed {
         videos: Vec::new(),
@@ -733,8 +782,13 @@ async fn list(
     let mut total = None;
     let mut can_upload = false;
     let mut unlimited = false;
+    // How many wait for a decision, for moderators only.
+    let mut reviews = None;
     if let Some(library) = &app.tube {
         let store = app.store();
+        if store.room_moderator(viewer)? {
+            reviews = Some(store.waiting_reviews(library.library_id)?);
+        }
         let owner = match &input.creator {
             _ if input.mine => Some(viewer),
             // Nobody has account 0, so an unknown name lists nothing.
@@ -752,14 +806,14 @@ async fn list(
         if owner.is_some() || input.following {
             total = Some(store.count_videos(library.library_id, viewer, &pick)?);
         }
-        can_upload = library.creator_codes.contains(&code);
+        can_upload = store.may_upload(viewer).is_ok();
         unlimited = library.unlimited.contains(&code);
     }
     Ok((
         [(header::CACHE_CONTROL, "private, no-store")],
         Json(json!({"configured":app.tube.is_some(),
         "viewer":viewer,"creatorCode":code,"canUpload":can_upload,"unlimited":unlimited,
-        "videos":listed.videos,"more":listed.more,"total":total})),
+        "videos":listed.videos,"more":listed.more,"total":total,"reviews":reviews})),
     )
         .into_response())
 }
@@ -826,9 +880,11 @@ impl Store {
             return Err(Failure::NotFound);
         }
         self.db.query_row(
-            "SELECT v.id,v.owner,v.description FROM tube_video v WHERE guid=?1 AND library=?2 AND state='ready'
+            // Moderators also watch what is held back, whoever blocked whom.
+            "SELECT v.id,v.owner,v.description FROM tube_video v WHERE guid=?1 AND library=?2 AND ((state='ready'
            AND owner NOT IN (SELECT account FROM suspended)
-           AND NOT EXISTS(SELECT 1 FROM blocks WHERE (blocker=?3 AND blocked=v.owner) OR (blocked=?3 AND blocker=v.owner))",
+           AND NOT EXISTS(SELECT 1 FROM blocks WHERE (blocker=?3 AND blocked=v.owner) OR (blocked=?3 AND blocker=v.owner)))
+           OR (state IN ('ready','held') AND EXISTS(SELECT 1 FROM room_moderators WHERE account=?3)))",
             params![id, library, viewer],
             |row| Ok((row.get(0)?,row.get(1)?,row.get(2)?)),
         )
@@ -891,14 +947,10 @@ async fn create(
     } else {
         (DAILY_UPLOADS, UPLOAD_SECONDS)
     };
-    if !library.creator_codes.contains(&code) {
-        return Err(Failure::Forbidden(
-            "Uploads are invite-only during the beta.".into(),
-        ));
-    }
+    app.store().may_upload(owner).map_err(refused)?;
     let (title, description) = checked_text(&draft.title, &draft.description)?;
-    let text = format!("{title}\n{description}");
-    screened(&app, "video", move |s| s.message(&text)).await?;
+    let said = (title.clone(), description.clone());
+    screened(&app, "video", move |s| s.video_words(&said.0, &said.1)).await?;
     let row = app
         .store()
         .reserve_video(
@@ -971,8 +1023,8 @@ async fn edit(State(app): State<Arc<App>>, headers: HeaderMap, Json(input): Json
     let renamed = title != before.title;
     let described = description != before.description;
     if renamed || described {
-        let text = format!("{title}\n{description}");
-        screened(&app, "video", move |s| s.message(&text)).await?;
+        let said = (title.clone(), description.clone());
+        screened(&app, "video", move |s| s.video_words(&said.0, &said.1)).await?;
     }
     let mut poster = None;
     if let Some(jpeg) = picture {
@@ -1033,38 +1085,19 @@ async fn remove(
     if !guid(&id) {
         return Err(Failure::NotFound);
     }
-    let exists: bool = app
-        .store()
+    // Gone from Orien at once, whatever state it's in.
+    let store = app.store();
+    let row: i64 = store
         .db
         .query_row(
-            "SELECT EXISTS(SELECT 1 FROM tube_video WHERE guid=?1 AND owner=?2 AND library=?3 AND state!='removed')",
+            "SELECT id FROM tube_video WHERE guid=?1 AND owner=?2 AND library=?3 AND state!='removed'",
             params![id, owner, library.library_id],
             |r| r.get(0),
         )
-        .map_err(anyhow::Error::from)?;
-    if !exists {
-        return Err(Failure::NotFound);
-    }
-    // Gone from Orien at once, whatever state it's in. The worker deletes it at
-    // Bunny within seconds, and keeps trying if Bunny can't be reached.
-    {
-        let store = app.store();
-        let both = store
-            .db
-            .unchecked_transaction()
-            .map_err(anyhow::Error::from)?;
-        both.execute(
-            "INSERT OR IGNORE INTO tube_cleanup(library,guid) VALUES(?1,?2)",
-            params![library.library_id, id],
-        )
-        .map_err(anyhow::Error::from)?;
-        both.execute(
-            "UPDATE tube_video SET state='removed',title='',description='',poster=NULL WHERE guid=?1",
-            [id],
-        )
-        .map_err(anyhow::Error::from)?;
-        both.commit().map_err(anyhow::Error::from)?;
-    }
+        .optional()
+        .map_err(anyhow::Error::from)?
+        .ok_or(Failure::NotFound)?;
+    store.erase_video(row)?;
     Ok(Json(json!({"removed":true})).into_response())
 }
 
@@ -1106,7 +1139,7 @@ mod tests {
             token_key: "test-playback-key".into(),
             cdn_token_key: None,
             cdn_hostname: "vz-test.b-cdn.net".into(),
-            creator_codes: vec![],
+            _creator_codes: vec![],
             unlimited: vec![],
         }
     }
@@ -1247,7 +1280,7 @@ mod tests {
             .unwrap();
         assert_eq!(seen(owner).len(), 1);
         assert!(seen(owner + 1).is_empty());
-        assert_eq!(store.next_video(12, 100_010).unwrap().as_deref(), Some(ID));
+        assert_eq!(store.next_video(12, 100_010).unwrap().map(|v| v.0).as_deref(), Some(ID));
         assert!(store.next_video(12, 100_011).unwrap().is_none());
         let update = |status| {
             store
@@ -1807,7 +1840,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn uploads_require_an_invitation_and_removal_requires_ownership() {
+    async fn any_member_uploads_unless_banned_and_removal_requires_ownership() {
         let folder = Folder::open(&std::env::temp_dir().join("orientube-api-tests")).unwrap();
         let mut app = App::new(
             Store::in_memory().unwrap(),
@@ -1824,11 +1857,8 @@ mod tests {
         let b = sign_in_for_tests(&app, "Second");
         let owner = app.store().session(&a).unwrap().unwrap();
         let other = app.store().session(&b).unwrap().unwrap();
-        let code = app.store().creator_code(owner).unwrap();
-        app.tube = Some(Arc::new(Library {
-            creator_codes: vec![code],
-            ..library()
-        }));
+        app.tube = Some(Arc::new(library()));
+        app.store().room_ban(None, other, "spam").unwrap();
         let row = app
             .store()
             .reserve_video(owner, 12, "Clip", "One\nTwo 🎬", 1, DAILY_UPLOADS)
@@ -1878,7 +1908,8 @@ mod tests {
             (&b[..], owner, "feed", StatusCode::FORBIDDEN),
             (&a[..], owner, "feed", StatusCode::OK),
             (&a[..], owner, "watch", StatusCode::OK),
-            (&b[..], other, "upload", StatusCode::FORBIDDEN),
+            (&b[..], other, "upload", StatusCode::BAD_REQUEST),
+            (&session[..], unverified, "upload", StatusCode::FORBIDDEN),
             (&a[..], owner, "upload", StatusCode::BAD_REQUEST),
             (&b[..], other, "remove", StatusCode::NOT_FOUND),
         ] {
@@ -1898,6 +1929,10 @@ mod tests {
                 .unwrap();
             let data = String::from_utf8(bytes.to_vec()).unwrap();
             assert!(!data.contains("test-only-secret") && !data.contains("test-playback-key"));
+            if action == "upload" && status == StatusCode::BAD_REQUEST {
+                // The banned one is told so. The other gets as far as the title.
+                assert_eq!(data.contains("can’t upload"), viewer == other, "{data}");
+            }
             if status == StatusCode::OK && action == "watch" {
                 let ticket: Value = serde_json::from_str(&data).unwrap();
                 assert_eq!(ticket["description"], "One\nTwo 🎬");

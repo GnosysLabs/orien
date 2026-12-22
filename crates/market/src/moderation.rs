@@ -94,6 +94,13 @@ impl Store {
                 .query_row("SELECT 1 FROM themes WHERE id = ?1 AND removed = 0 AND builtin IS NULL", [target], |_| Ok(()))
                 .optional()?
                 .is_some(),
+            // orientube.rs has checked that the reporter can see them.
+            "video" => self
+                .db
+                .query_row("SELECT 1 FROM tube_video WHERE id = ?1 AND state = 'ready'", [target], |_| Ok(()))
+                .optional()?
+                .is_some(),
+            "video comment" => self.db.query_row("SELECT 1 FROM tube_comment WHERE id = ?1", [target], |_| Ok(())).optional()?.is_some(),
             _ => bail!("a report is about a listing, an account, a message, a post, a group chat message or a theme"),
         };
         if !exists {
@@ -119,7 +126,8 @@ impl Store {
         let mut statement = self.db.prepare(
             "SELECT r.id, r.reporter,
                     CASE WHEN EXISTS (SELECT 1 FROM posting_pauses WHERE account=r.target AND review=r.id)
-                    THEN 'Orien anti-spam' ELSE a.name END, r.kind, r.target, r.reason, r.created,
+                    THEN 'Orien anti-spam'
+                    WHEN r.kind='video' AND r.reporter IS NULL THEN 'Orien video check' ELSE a.name END, r.kind, r.target, r.reason, r.created,
                     CASE r.kind
                         WHEN 'listing' THEN (SELECT title FROM listings WHERE id = r.target)
                         WHEN 'account' THEN (SELECT name FROM accounts WHERE id = r.target)
@@ -127,6 +135,8 @@ impl Store {
                         WHEN 'post' THEN (SELECT body FROM posts WHERE id = r.target)
                         WHEN 'room' THEN (SELECT body FROM room_messages WHERE id = r.target)
                         WHEN 'theme' THEN (SELECT name FROM themes WHERE id = r.target)
+                        WHEN 'video' THEN (SELECT title FROM tube_video WHERE id = r.target)
+                        WHEN 'video comment' THEN (SELECT body FROM tube_comment WHERE id = r.target)
                     END
              FROM reports r LEFT JOIN accounts a ON a.id = r.reporter
              WHERE r.handled = 0 ORDER BY r.id",

@@ -1288,6 +1288,10 @@ struct ReportRequest {
 /// Someone flags something for the founder to look at.
 async fn report(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Json<ReportRequest>) -> Answer {
     let reporter = app.signed_in(&headers)?;
+    // OrienTube's own route checks that the reporter can see them.
+    if request.kind.starts_with("video") {
+        return Err(Failure::NotFound);
+    }
     app.store.lock().unwrap().report(reporter, &request.kind, request.id, &request.reason).map_err(refused)?;
     let reason: String = request.reason.trim().chars().take(300).collect();
     let why = if reason.is_empty() { String::new() } else { format!(": “{reason}”") };
