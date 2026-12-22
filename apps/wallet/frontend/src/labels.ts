@@ -1293,7 +1293,7 @@ export const labels = [
   "Search videos or creators",
   "Upload",
   "Translate videos and comments",
-  "Latest video",
+  "Featured video",
   "Opening…",
   "Watch now",
   "No videos right now",

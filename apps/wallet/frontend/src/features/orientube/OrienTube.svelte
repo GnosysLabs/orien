@@ -129,7 +129,10 @@
   $effect(() => { if (key) untrack(() => { if (feed) void fill(); }); });
   const videos = $derived((listed?.videos ?? (key === 'following' ? [] : feed?.videos) ?? []).filter(v => creator ? v.state === 'ready' && v.creator === creator.name : (mine ? v.mine : v.state === 'ready') &&
     (v.title + ' ' + titled(v) + ' ' + v.creator).toLowerCase().includes(query.trim().toLowerCase())));
-  const featured = $derived(videos.find(v => v.state === 'ready'));
+  // The big picture on top: any finished video, drawn anew each time the page opens.
+  // It stays put while the list refreshes, unless that video is gone.
+  let drawn = $state('');
+  const featured = $derived(videos.find(v => v.id === drawn) ?? videos[0]);
   $effect(() => {
     if (!viewer || !words.on) return;
     words.want(viewer, lang, (active ? [active.video] : videos).filter(v => v.state === 'ready'));
@@ -182,6 +185,8 @@
       const result = await call<Feed>('feed');
       if (request !== stamp || result.viewer !== viewer) return;
       feed = result;
+      const ready = result.videos.filter(v => v.state === 'ready');
+      if (!ready.some(v => v.id === drawn)) drawn = ready[Math.floor(Math.random() * ready.length)]?.id ?? '';
       error = '';
       if (key) void fill();
       const playing = active?.video.id;
@@ -660,7 +665,7 @@
             {#if featured.poster}<img src={featured.poster} alt="" onerror={e => (e.currentTarget as HTMLImageElement).hidden = true}/>{/if}
             <!-- The whole picture plays the video; the creator's name on it opens their page. -->
             <button class="whole" aria-label={t('Watch now') + ': ' + titled(featured)} onclick={() => play(featured, true)} disabled={!!pending}></button>
-            <span class="details"><small><Lock size={13}/>{t('Latest video')}{featured.views === undefined ? '' : ' · ' + views(featured.views, say)}</small><strong dir="auto">{titled(featured)}</strong>
+            <span class="details"><small>{t('Featured video')}{featured.views === undefined ? '' : ' · ' + views(featured.views, say)}</small><strong dir="auto">{titled(featured)}</strong>
               <button class="by" data-creator={featured.id} onclick={() => openCreator(featured.creator, featured)}>{featured.creator}</button>
               <span class="watch-btn"><Play size={15} fill="currentColor"/>{t(pending === featured.id ? 'Opening…' : 'Watch now')}</span>
             </span>
