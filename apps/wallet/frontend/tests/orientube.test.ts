@@ -53,6 +53,42 @@ test('lost acknowledgement checks the server position before sending any more da
   assert.deepEqual(calls, ['POST','PATCH','HEAD'])
 })
 
+test('an upload Bunny cannot be reached for goes through orien.network, all of it', async t => {
+  const calls: string[] = []
+  t.mock.method(globalThis, 'fetch', async (url: URL, init: any) => {
+    calls.push(init.method + ' ' + url)
+    if (url.origin === 'https://video.bunnycdn.com') throw new TypeError('Failed to fetch')
+    assert.equal(init.headers.AuthorizationSignature, ticket.signature)
+    assert.equal(init.redirect, 'error')
+    return init.method === 'POST' ? started() : acknowledged(small.size)
+  })
+  await uploadVideo(small, 'Title', ticket, new AbortController().signal, () => {})
+  const relay = 'https://orien.network/api/market/orientube/send'
+  assert.deepEqual(calls, ['POST https://video.bunnycdn.com/tusupload', 'POST ' + relay, 'PATCH ' + relay + '/example'])
+})
+
+test('an address that never answers is given up on, and stopping the upload stays a stop', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const silent = (init: any) => new Promise<Response>((_, fail) =>
+    init.signal.addEventListener('abort', () => fail(new DOMException('Aborted', 'AbortError'))))
+  const hosts: string[] = []
+  t.mock.method(globalThis, 'fetch', (url: URL, init: any) => {
+    hosts.push(url.host)
+    if (url.host === 'video.bunnycdn.com') return silent(init)
+    return Promise.resolve(init.method === 'POST' ? started() : acknowledged(small.size))
+  })
+  const sent = uploadVideo(small, 'Title', ticket, new AbortController().signal, () => {})
+  t.mock.timers.tick(12_000)
+  await sent
+  assert.deepEqual(hosts, ['video.bunnycdn.com', 'orien.network', 'orien.network'])
+  hosts.length = 0
+  const stop = new AbortController()
+  const stopped = uploadVideo(small, 'Title', ticket, stop.signal, () => {})
+  stop.abort()
+  await assert.rejects(stopped, { name: 'AbortError' })
+  assert.deepEqual(hosts, ['video.bunnycdn.com'])
+})
+
 test('refuse an unexpected upload host without forwarding credentials', async t => {
   const mock = t.mock.method(globalThis, 'fetch', async () => new Response(null, {status: 201, headers: { Location: 'https://example.org/p' }}))
   await assert.rejects(uploadVideo(small,'Title',ticket,new AbortController().signal,()=>{}), /destination/)
