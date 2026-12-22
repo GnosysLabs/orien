@@ -46,6 +46,9 @@ export class ExchangeSession {
   frame = $state<Frame>(isFrame(saved('ex-chart-tf')) ? saved('ex-chart-tf') as Frame : '1h');
   /** Which side of the order book shows, kept on this device. */
   bookView = $state<BookView>(isBookView(saved('ex-book-view')) ? saved('ex-book-view') as BookView : 'all');
+  /** The order pointed at, by its row in the book (openOrders.ts): it lights up there and under
+   *  Open orders, and the list that isn't pointed at scrolls to it. */
+  linked = $state.raw<{ row: string; from: 'book' | 'orders' }>();
   /** The day's shared trades goal, in the page's top bar. */
   readonly goal: GoalSession;
   /** Places buy orders; kept here so leaving the page and coming back can't place one twice. */
@@ -67,6 +70,7 @@ export class ExchangeSession {
   setMoney(money: Money) { this.money = money; save('ex-cur', money); }
   setFrame(frame: Frame) { this.frame = frame; save('ex-chart-tf', frame); }
   setBookView(view: BookView) { this.bookView = view; save('ex-book-view', view); }
+  link(row: string | undefined, from: 'book' | 'orders') { this.linked = row ? { row, from } : undefined; }
   dismissRecovered() { this.recovered = undefined; }
   private quick: ReturnType<typeof setInterval> | undefined;
   private again = () => { void this.poller.tick(); };

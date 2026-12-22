@@ -33,6 +33,8 @@ export function sampleExchange(open = true): OrienExchange {
       solTotal: String(+solTotal.toFixed(9)), price: String(price), orderPubkey: fake('order' + id), expiry: now() + 86_400, mine,
     };
   };
+  // Many of one's own, some of the same size at prices close together.
+  const ownBuys: [id: number, orn: number, price: number][] = [[11, 1000, 0.00374], [12, 1000, 0.003735], [13, 500, 0.00365], [14, 1000, 0.00358], [15, 2000, 0.00345], [16, 500, 0.0031]];
   const book: Book = {
     open, signedIn: true, solUsd: rates.usd, maxOrderSol: '25', minPartSol: '0.01', fillerReady: true,
     offers: [
@@ -46,6 +48,7 @@ export function sampleExchange(open = true): OrienExchange {
       buyOrder(8, 'Vesper', 400, 0.00349),
       buyOrder(9, 'You', 250, 0.0034, true),
       buyOrder(10, 'You', 400, 0.0033, true, 600),
+      ...ownBuys.map(([id, orn, price]) => buyOrder(id, 'You', orn, price, true)),
     ],
   };
   const sells = [
@@ -113,6 +116,8 @@ export function sampleExchange(open = true): OrienExchange {
     { ...base, id: 'sample-buy-part', role: 'buy', stage: 'open', serverId: 10, orn: '600', sol: '1.98', ornBought: '200', arrived: '1.98',
       created: now() - 3 * 3600, canCancel: true },
     { ...base, id: 'sample-buy-live', role: 'buy', stage: 'open', serverId: 9, orn: '250', sol: '0.85', arrived: '0.85', created: now() - 5 * 3600, canCancel: true },
+    ...ownBuys.map(([serverId, orn, price]): Order => ({ ...base, id: 'sample-buy-own' + serverId, role: 'buy', stage: 'open', serverId, orn: String(orn),
+      sol: String(+(orn * price).toFixed(9)), arrived: String(+(orn * price).toFixed(9)), created: now() - (6 + serverId % 4) * 3600, canCancel: true })),
     { ...base, id: 'sample-sell-lock', role: 'sell', stage: 'locking', orn: '250', sol: '0.93', payout: fake('me'), created: now() - 240,
       other: 'Northstar' },
     { ...base, id: 'sample-sell-settle', role: 'sell', stage: 'settling', orn: '80', sol: '0.3', payout: fake('me'), created: now() - 1200, other: 'Mira Lin' },

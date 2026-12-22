@@ -142,7 +142,7 @@
         <div class="left">
           <div class="upper">
             <div class="cell chart"><Chart {session}/></div>
-            <div class="cell book"><OrderBook {session} {pick}/></div>
+            <div class="cell book"><OrderBook {session} {pick} own={() => tab = 'open'}/></div>
           </div>
           <div class="cell panel"><Orders {session} bind:tab open={id => detail = id} orn={snapshot.overview.balance} {sol}/></div>
         </div>

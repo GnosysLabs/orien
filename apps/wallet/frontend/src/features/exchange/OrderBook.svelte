@@ -1,21 +1,23 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import Share2 from '@lucide/svelte/icons/share-2';
   import { display } from '../../preferences.svelte.ts';
   import { ago } from './clock.ts';
   import { bookRows, bookTotal, bookUnit, effective, offerSales, ornText, pressure, priceIn, reach, spread, stacked, type Reach, type Row, type Side } from '../../services/market.ts';
   import { sharing } from '../collectables/share.ts';
   import OfferSheet from './OfferSheet.svelte';
+  import { reveal, rowKey } from './openOrders.ts';
   import type { ExchangeSession } from './session.svelte.ts';
   import { rowCard, type BoardOffer } from './share.ts';
 
   // As an exchange shows it: sell orders above, the cheapest nearest the
   // middle, the price between, buy orders below. An order fills the form with
-  // everything down to it, or is shared.
-  let { session, pick }: { session: ExchangeSession; pick: (row: Row, side: Side, through: Reach) => void } = $props();
+  // everything down to it, or is shared. One of the person's own shows itself under Open orders.
+  let { session, pick, own }: { session: ExchangeSession; pick: (row: Row, side: Side, through: Reach) => void; own: () => void } = $props();
   const d = display();
   const { t, format, settings } = d;
   let asksList = $state<HTMLDivElement>();
+  let bidsList = $state<HTMLDivElement>();
   const scope = sharing();
   const share = $derived(!!scope?.send && !!scope.viewer);
   // Kept as it was when its sheet opened, even when the order leaves the book meanwhile.
@@ -31,7 +33,8 @@
   /** What a click on an order would trade, as its hover text says it: the total of every order
    *  down to it at its own price, and the worst of those prices. */
   const says = (row: Row, side: Side) => {
-    if (row.mine || row.offline) return undefined;
+    if (row.mine) return t('Your offer');
+    if (row.offline) return undefined;
     const to = reach(side === 'buy' ? book.asks : book.bids, row);
     const text = format(side === 'buy' ? 'Buy {0} ORN for about {1}, at {2} or better' : 'Sell {0} ORN for about {1}, at {2} or better',
       ornText(to.orn, settings.language, 4), shownMoney === 'sol' ? bookTotal(to.sol) + ' SOL' : price(to.sol), price(to.price));
@@ -46,7 +49,25 @@
     : latest ? format('Last swap · {0}', ago(latest.at, d)) : t('No trades yet'));
   const views = [['all', 'Buy and sell orders'], ['buy', 'Buy orders only'], ['sell', 'Sell orders only']] as const;
   // The cheapest sell order shows, beside the price.
-  $effect(() => { void book; void session.bookView; void tick().then(() => { if (asksList) asksList.scrollTop = asksList.scrollHeight; }); });
+  $effect(() => { void book; void session.bookView; void tick().then(() => { if (asksList) asksList.scrollTop = asksList.scrollHeight; untrack(find); }); });
+  /** The row of the order pointed at under Open orders comes into view. */
+  function find() {
+    if (session.linked?.from !== 'orders') return;
+    for (const list of [asksList, bidsList]) {
+      const row = list?.querySelector<HTMLElement>(`[data-row="${session.linked.row}"]`);
+      if (list && row) reveal(list, row);
+    }
+  }
+  $effect(find);
+  /** Pointing at one of the person's own rows lights up its order. */
+  const point = (row: Row, side: Side) => row.mine ? {
+    onmouseenter: () => session.link(rowKey(side, row.id), 'book'), onmouseleave: () => session.link(undefined, 'book'),
+    onfocusin: () => session.link(rowKey(side, row.id), 'book'), onfocusout: () => session.link(undefined, 'book'),
+  } : {};
+  function choose(row: Row, side: Side) {
+    if (row.mine) { own(); session.link(rowKey(side === 'buy' ? 'sell' : 'buy', row.id), 'book'); }
+    else pick(row, side, reach(side === 'buy' ? book.asks : book.bids, row));
+  }
 </script>
 
 {#snippet shareRow(row: Row, side: Side)}
@@ -69,21 +90,22 @@
   </div>
   {#if session.bookView !== 'buy'}<div class="asks" bind:this={asksList}>
     {#each [...levels.asks].reverse() as { row, total: sum, share } (row.id)}
-      <div class="line"><button type="button" class="row ask" class:mine={row.mine} class:off={row.offline} title={says(row, 'buy')}
-        disabled={row.mine || row.offline} onclick={() => pick(row, 'buy', reach(book.asks, row))}>
+      <div class="line" role="presentation" data-row={rowKey('sell', row.id)} {...point(row, 'sell')}><button type="button" class="row ask" class:mine={row.mine}
+        class:linked={session.linked?.row === rowKey('sell', row.id)} class:off={row.offline} title={says(row, 'buy')}
+        disabled={row.offline && !row.mine} onclick={() => choose(row, 'buy')}>
         <i style:width={(share * 100).toFixed(1) + '%'} aria-hidden="true"></i>
         <span class="price">{unit(row.price)}</span><span class="num">{ornText(row.orn, settings.language)}</span><span class="num dim">{total(sum)}</span>
-        {#if row.mine}<em class="tag">{t('Your offer')}</em>{:else if row.offline}<em class="tag">{t('Seller offline')}</em>{/if}
+        {#if row.offline}<em class="tag">{t('Seller offline')}</em>{/if}
       </button>{@render shareRow(row, 'sell')}</div>
     {:else}<p class="none">{t('No open sell offers right now')}</p>{/each}
   </div>{/if}
   <div class="middle"><b>{middle}</b><span>{note}</span></div>
-  {#if session.bookView !== 'sell'}<div class="bids">
+  {#if session.bookView !== 'sell'}<div class="bids" bind:this={bidsList}>
     {#each levels.bids as { row, total: sum, share } (row.id)}
-      <div class="line"><button type="button" class="row bid" class:mine={row.mine} title={says(row, 'sell')} disabled={row.mine} onclick={() => pick(row, 'sell', reach(book.bids, row))}>
+      <div class="line" role="presentation" data-row={rowKey('buy', row.id)} {...point(row, 'buy')}><button type="button" class="row bid" class:mine={row.mine}
+        class:linked={session.linked?.row === rowKey('buy', row.id)} title={says(row, 'sell')} onclick={() => choose(row, 'sell')}>
         <i style:width={(share * 100).toFixed(1) + '%'} aria-hidden="true"></i>
         <span class="price">{unit(row.price)}</span><span class="num">{ornText(row.orn, settings.language)}</span><span class="num dim">{total(sum)}</span>
-        {#if row.mine}<em class="tag">{t('Your offer')}</em>{/if}
       </button>{@render shareRow(row, 'buy')}</div>
     {:else}<p class="none">{t('No open buy offers right now')}</p>{/each}
   </div>{/if}
@@ -130,9 +152,11 @@
   .row:enabled:hover { background: var(--surface); }
   .row:disabled { cursor: default; opacity: 1; }
   .row.off > span { opacity: .5; }
-  .row.mine { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+  /* The person's own orders carry a bar at the edge. */
+  .row.mine { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+  .row.mine::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; width: 3px; background: var(--accent); }
+  .row.linked, .row.linked:enabled:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); }
   .tag { grid-column: 1 / -1; position: relative; z-index: 1; margin: -4px 0 4px; font-style: normal; font-size: 10.5px; line-height: 1.2; color: var(--dim); }
-  .row.mine .tag { color: var(--ink); font-weight: 520; }
   .row > i { position: absolute; inset: 0 0 0 auto; z-index: 0; pointer-events: none; opacity: .13; }
   .ask > i { background: var(--danger, #e5675d); }
   .bid > i { background: var(--good); }
