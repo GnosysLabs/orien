@@ -68,7 +68,7 @@ const twoDoors: Template = {
     { x: 40, y: 842, w: 920, h: 144, hint: 'Me every night', align: 'bottom', max: 84 },
   ],
   ideas: [
-    ['Go to sleep', 'One more block', 'Me at 3am'],
+    ['Go to sleep', 'One more share', 'Me at 3am'],
     ['Quieter fans', 'More fans', 'I have learned nothing'],
     ['Feed my Orien', 'Check my shares', 'It can hear me choosing'],
     ['Read the guide', 'Ask the group chat', 'Page one was right there'],
@@ -127,10 +127,10 @@ const levelUp: Template = {
   text: [0, 1, 2, 3].map(i => ({ x: 72, y: 32 + i * ROW, w: 394, h: 223, hint: ['Beginner', 'Getting there', 'Pretty good', 'Enlightened'][i]!, look: 'sign' as const, color: ['#474b55', '#6b3410', '#2b2390', '#7a1270'][i]!, max: 56 })),
   ideas: [
     ['Mining for a day', 'Mining for a week', 'Mining on a streak', 'Mining because my Orien looked hungry'],
-    ['Checking once a day', 'Checking every hour', 'Checking every block', 'Dreaming in checkpoints'],
+    ['Checking once a day', 'Checking every hour', 'Checking every share', 'Dreaming in checkpoints'],
     ['Reading the guide', 'Asking the group chat', 'Answering in the group chat', 'Becoming the guide'],
     ['One fan', 'Two fans', 'Six fans', 'The rig is the central heating'],
-    ['Going to bed at 11', 'One more block', 'It is 3am', 'Good morning, validators'],
+    ['Going to bed at 11', 'One more share', 'It is 3am', 'Good morning, validators'],
     ['Opening the bill', 'Hiding the bill', 'Framing the bill', 'The bill has its own Orien'],
   ],
 };
@@ -177,12 +177,12 @@ const rainyWindow: Template = {
   front: id => `<defs>${fade(id + 'knit', [[0, '#8fd6d0'], [1, '#2f7f92']])}</defs>${path('M112 726Q100 676 168 668q60 24 144 24t144-24q68 8 56 58 6 34-24 36H136q-30-2-24-36Z', `url(#${id}knit)`)}${line('M130 700q182 36 364 0M126 730q186 28 372 0', '#e4fffa', 6, 'stroke-dasharray="3 15" opacity=".8"')}${line(times(17, i => `M${144 + i * 21} 762v14`), '#5fb3b5', 7)}`,
   cast: [{ x: 50, y: 258, size: 524, mood: 'sad' }],
   text: [
-    { x: 40, y: 18, w: 920, h: 168, hint: 'When the block', align: 'top' },
-    { x: 40, y: 744, w: 920, h: 144, hint: 'was not yours', align: 'bottom', max: 96 },
+    { x: 40, y: 18, w: 920, h: 168, hint: 'When your streak', align: 'top' },
+    { x: 40, y: 744, w: 920, h: 144, hint: 'ends at day 99', align: 'bottom', max: 96 },
   ],
   ideas: [
     ['Missed my streak', 'by four minutes'],
-    ['One more block', 'said six hours ago'],
+    ['One more share', 'said six hours ago'],
     ['The electricity bill', 'has arrived'],
     ['Someone unplugged the rig', 'to charge a phone'],
     ['My best share all week', 'was in the group chat'],
@@ -232,7 +232,7 @@ const evilPlan: Template = {
     ['Tonight I press restart', 'on a working miner'],
     ['First the spare socket', 'then the whole kitchen'],
     ['They muted my fans', 'I bought louder fans'],
-    ['One Orien in the house', 'soon there will be five'],
+    ['One Orien in the house', 'soon there will be three'],
     ['Phase one: free snacks', 'phase two: group chat admin'],
   ],
 };
