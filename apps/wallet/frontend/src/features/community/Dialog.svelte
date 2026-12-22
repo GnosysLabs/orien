@@ -23,6 +23,7 @@
   import Rays from './Rays.svelte';
   import Emoji from './Emoji.svelte';
   import Gifs from './Gifs.svelte';
+  import MemeMaker from '../memes/MemeMaker.svelte';
 
   let { dialog }: { dialog: Dialog } = $props();
   const { t, tr } = display();
@@ -30,7 +31,7 @@
   const f = feed();
   let action = $state<'block'|'report' | undefined>(dialog.kind === 'moderate' ? dialog.action : undefined);
   const title = $derived({
-    photo:t('Photos'), emoji:t('React'), gif:t('Add a GIF'), delete:t('Delete'), tip:t('Tip'), share:t('Share'),
+    photo:t('Photos'), emoji:t('React'), gif:t('Add a GIF'), meme:'Make a meme', delete:t('Delete'), tip:t('Tip'), share:t('Share'),
     repost:t('Repost'), moderate:t(action === 'report' ? 'Report' : action === 'block' ? 'Block' : 'More'), rays:'Rays', spotlight:t('Spotlight this post'),
     join:t(f.you ? 'Link a wallet' : 'Sign in'), card:t('Community'),
     list:dialog.kind === 'list' && dialog.which === 'following' ? t('Following') : t('Followers'),
@@ -123,6 +124,8 @@
 
 {#if dialog.kind === 'tip'}
   <Tip {dialog}/>
+{:else if dialog.kind === 'meme'}
+  <MemeMaker from={dialog.from} by={dialog.by}/>
 {:else if dialog.kind === 'spotlight'}
   <Spotlight post={dialog.post}/>
 {:else}

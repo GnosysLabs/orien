@@ -29,6 +29,8 @@
   import HoverCard from './HoverCard.svelte';
   import Profile from './Profile.svelte';
   import Loading from '../../components/Loading.svelte';
+  import ReadAs from '../memes/ReadAs.svelte';
+  import { demo } from '../memes/reader.svelte.ts';
   import './community.css';
 
   let { menu, banner, client, memory, initialPost, exit, message, explore, validator, tip, crews, editProfile }: {
@@ -186,6 +188,7 @@
                   <button class="icon" aria-label={t('Clear')} onclick={() => f.back()}><X size={15}/></button>
                 </div>
               {/if}
+              {#if demo && !v.id && !v.query.about}<ReadAs/>{/if}
               {#if !v.id && !v.query.about}
                 {#if f.you?.verified}
                   <Composer/>

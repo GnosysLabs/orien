@@ -9,6 +9,7 @@ import {
 } from '../../services/community.ts';
 import { postingTip } from '../../services/posting.ts';
 import type { Tip } from './tips.ts';
+import type { Meme } from '../memes/meme.ts';
 import type { Display } from '../../preferences.svelte.ts';
 import { remember } from '../looks/known.svelte.ts';
 import { superBurst } from '../../components/superBurst.ts';
@@ -19,6 +20,7 @@ export type Dialog =
   | { kind: 'emoji' | 'share' | 'repost' | 'delete' | 'spotlight'; post: Post }
   | { kind: 'tip'; name: string; picture?: string | null; to: string; post?: Post }
   | { kind: 'gif'; draft: Draft }
+  | { kind: 'meme'; from?: Meme; by?: string }
   | { kind: 'moderate'; person: Person; post?: Post; action?: 'report' | 'block' }
   | { kind: 'list'; person: Person; which: List }
   | { kind: 'card'; name: string; person?: Partial<Person> }
@@ -738,6 +740,18 @@ export class FeedState {
     this.memory.filter = 'people';
     this.home();
     void tick().then(() => this.scroller?.querySelector<HTMLTextAreaElement>('textarea')?.focus());
+  }
+
+  /** Posts a meme. Its words go as words, so everyone reads them in their own language. */
+  async postMeme(meme: Meme) {
+    if (!this.verify()) return;
+    const receipt = await this.call({ kind: 'publish', post: { body: '', meme } });
+    if (!receipt.id) throw 'unconfirmed';
+    this.dialog = undefined;
+    this.memory.filter = 'people';
+    this.home();
+    this.toast(meme.words.some(Boolean) ? 'Posted. Everyone reads it in their own language.' : 'Posted');
+    void this.loadRail(true);
   }
 
   async submit(key: string, parent?: number, reply_to?: number) {

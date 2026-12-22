@@ -13,6 +13,8 @@
   let { post, picture, open, text }: {
     post: Quote; picture?: (file: string) => Promise<string>; open?: (id: number) => void; text?: string;
   } = $props();
+  import MemeView from '../memes/MemeView.svelte';
+  import { read } from '../memes/reader.svelte.ts';
 </script>
 
 {#if post.gone}
@@ -27,6 +29,7 @@
     <div><Avatar {name} id={post.author?.id} file={post.author?.picture} kind={network ? 'room' : 'direct'} look={network ? null : lookOf(post.author)} load={picture} size={22}/>
       <strong>{#if network}{name}{:else}<Name {name} look={lookOf(post.author)} sign={13}/>{/if}</strong> · {new Date(post.created * 1000).toLocaleDateString()}</div>
     <p>{network ? headlines[post.kind] ?? 'Orien Network' : text ?? post.body}</p>
+    {#if post.meme}<span class="meme"><MemeView meme={post.meme} words={read(post.meme).words}/></span>{/if}
     {#if photo}<span><Picture file={photo.name} load={picture}/></span>
     {:else if post.gif && klipy(post.gif.preview)}<img src={post.gif.preview} alt="GIF"/>{/if}
     {#if post.link?.title}<p>{post.link.title}</p>{/if}
@@ -42,6 +45,7 @@
   .quote { position: relative; isolation: isolate; overflow: hidden; }
   .quote .art { position: absolute; inset: 0; z-index: -1; opacity: .28; width: 100%; height: 84px; margin: 0;
     -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent); }
+  .meme { display: block; width: 220px; margin-top: 8px; }
   .quote small { display: block; margin-top: 9px; font-size: 11.5px; }
   button.quote:disabled { cursor: default; opacity: 1; }
   .quote:enabled:hover { background: var(--surface); }

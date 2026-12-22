@@ -63,6 +63,8 @@ export type Post = {
   mentions?: string[]; pictures?: Photo[]; gif?: Gif; poll?: Poll;
   link?: { url: string; image?: Photo; title?: string; description?: string; site?: string };
   quote?: Quote; reposted?: boolean; reposts?: number; reposted_by?: Person; reposted_mine?: boolean;
+  /** Made in the meme maker (features/memes). */
+  meme?: import('../features/memes/meme.ts').Meme;
   reposters?: { count: number; people: Person[] }; reactions?: Reaction[]; tips?: Tips; rays?: number;
   /** On a post in a People page's `spotlight` list: when its time on top began and ends. */
   spotlight?: { starts: number; ends: number };
@@ -71,6 +73,7 @@ export type Quote = (Post & { gone?: false }) | { gone: true };
 export type NewPost = {
   body: string; parent?: number; reply_to?: number; quote?: number; pictures?: string[]; gif?: Gif;
   poll?: { hours: number; options: string[] };
+  meme?: import('../features/memes/meme.ts').Meme;
 };
 export type Draft = {
   body: string; photos: { data: string; name?: string; ratio?: number }[]; gif?: Gif;

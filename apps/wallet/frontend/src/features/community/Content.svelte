@@ -9,6 +9,7 @@
   import Picture from '../messages/Picture.svelte';
   import Quote from './Quote.svelte';
   import { feed } from './feed.svelte.ts';
+  import PostMeme from '../memes/PostMeme.svelte';
 
   let { post }: { post: Post } = $props();
   const f = feed();
@@ -57,6 +58,7 @@
   <iframe src={'https://orien.network/embed/youtube/?v=' + id} title="YouTube video" loading="lazy"
     sandbox="allow-scripts allow-same-origin allow-presentation" allow="encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
 {/if}
+{#if post.meme}<PostMeme meme={post.meme} by={post.author?.name}/>{/if}
 {#if piece}
   <SharedCard {piece}/>
 {:else if tube}
