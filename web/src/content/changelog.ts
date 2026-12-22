@@ -27,6 +27,17 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-22',
+    products: ['wallet', 'marketplace'],
+    title: 'Trades today: a daily goal everyone on the Exchange shares',
+    changes: [
+      'The Exchange shows the day’s trades as a row of circles joined by lines. Each circle fills with colour and gets a checkmark as a trade finishes.',
+      'When the day’s goal is met, every member with a verified wallet can claim Rays, whether or not they traded. The day ends at midnight UTC, and so does the time to claim.',
+      'Only trades whose coins really moved count, and trades between the same two people count once a day.',
+    ],
+    unreleased: true,
+  },
+  {
+    date: '2026-12-22',
     products: ['marketplace'],
     title: 'A new home page, and the Portal has closed',
     changes: [

@@ -388,3 +388,39 @@ fn a_working_paid_service_is_used_as_before_and_the_free_ones_are_not_asked() {
     assert_eq!(first.asked_at_all() + second.asked_at_all(), 0, "the free services are only a fallback");
     assert!(paid.asked("getAccountInfo") >= 2);
 }
+
+/// A claim of `lock` as getTransaction gives it: `paid` to `seller`.
+fn claim_json(program: &Pubkey, lock: &Pubkey, seller: &Pubkey, secret: [u8; 32], paid: u64) -> Value {
+    let keys: Vec<String> = [&[0x31; 32], lock, seller, &[0x32; 32], program].iter().map(|k| solana::text(*k)).collect();
+    let data = [&[1u8][..], &secret].concat();
+    json!({
+        "transaction": { "message": { "accountKeys": keys, "instructions": [{ "programIdIndex": 4, "accounts": [1, 2, 3], "data": solana::text(&data) }] } },
+        "meta": { "err": null, "preBalances": [50_000, paid, 1_000, 5, 1], "postBalances": [45_000, 0, 1_000 + paid, 5, 1] },
+    })
+}
+
+#[test]
+fn a_swaps_claim_tells_who_was_paid_and_how_much_from_any_service_that_has_it() {
+    let program = solana::address(solana::MAINNET_LOCK_PROGRAM).unwrap();
+    let (lock, seller, secret) = ([0x41; 32], [0x42; 32], [0x43; 32]);
+    let hash = orien_ledger::types::lock_hash(&secret);
+    let has_it = move |signature: &'static str| {
+        service(move |method, params| match method {
+            "getSignaturesForAddress" if params[0] == solana::text(&lock) => Ok(json!([{ "signature": "failed", "err": { "InstructionError": [0, "Custom"] } }, { "signature": signature, "err": null }])),
+            "getSignaturesForAddress" => Ok(json!([{ "signature": signature, "err": null }])),
+            "getTransaction" if params[0] == signature => Ok(claim_json(&program, &lock, &seller, secret, SOL)),
+            _ => Err((400, "not pretended".into())),
+        })
+    };
+    let (free, behind) = (has_it("claim"), service(|_, _| Ok(json!([]))));
+    let solana = OrderSolana::new(&[&out_of_credits().url], &[&behind.url, &free.url]);
+    let claimed = solana.claimed(&program, &lock, &hash).unwrap().expect("one service has it");
+    assert_eq!((claimed.secret, claimed.seller, claimed.paid), (secret, Some(seller), SOL));
+    // Another secret's hash, another program, or an address only named in
+    // the claim is not this lock's claim.
+    assert_eq!(solana.claimed(&program, &lock, &[1; 32]).unwrap(), None);
+    assert_eq!(solana.claimed(&[9; 32], &lock, &hash).unwrap(), None);
+    assert_eq!(solana.claimed(&program, &[0x55; 32], &hash).unwrap(), None);
+    let none = OrderSolana::new(&[&behind.url], &[]);
+    assert_eq!(none.claimed(&program, &lock, &hash).unwrap(), None);
+}

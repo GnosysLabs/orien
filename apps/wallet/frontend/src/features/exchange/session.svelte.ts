@@ -1,4 +1,5 @@
 import { errorText, findOrder, Poller, recheckDelay, type Book, type Mine, type OrienExchange, type Order, type SellOffer } from '../../services/exchange.ts';
+import { GoalSession } from './goal.svelte.ts';
 import { DAY, isFrame, isMoney, mergeTrades, parseRates, parseSales, parseTrades, type Frame, type Money, type Rates, type Sale, type Trade } from '../../services/market.ts';
 
 const saved = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -39,8 +40,11 @@ export class ExchangeSession {
   /** The money prices are shown in, and the chart's candle length, kept on this device. */
   money = $state<Money>(isMoney(saved('ex-cur')) ? saved('ex-cur') as Money : 'usd');
   frame = $state<Frame>(isFrame(saved('ex-chart-tf')) ? saved('ex-chart-tf') as Frame : '1h');
+  /** The day's shared trades goal, in the page's top bar. */
+  readonly goal: GoalSession;
   private poller: Poller;
   constructor(readonly service: OrienExchange) {
+    this.goal = new GoalSession(service);
     // Last time's prices and trades show at once, before the first answer arrives.
     try {
       const kept = JSON.parse(saved('ex-last') ?? 'null') as { trades?: Trade[]; sales?: Sale[]; rates?: Rates } | null;
@@ -56,11 +60,13 @@ export class ExchangeSession {
   dismissRecovered() { this.recovered = undefined; }
   private quick: ReturnType<typeof setInterval> | undefined;
   private again = () => { void this.poller.tick(); };
+  private back = () => { this.again(); void this.goal.refresh(); };
   start() {
     this.poller.start();
+    this.goal.start();
     // Signing in happens elsewhere in the app: look again on coming back, and quickly while signed out.
-    window.addEventListener('focus', this.again);
-    document.addEventListener('visibilitychange', this.again);
+    window.addEventListener('focus', this.back);
+    document.addEventListener('visibilitychange', this.back);
     this.quick = setInterval(() => { if (recheckDelay(this.signedIn) !== null) this.again(); }, 3_000);
     // While a swap or order is under way, its checklist follows every step: the orders are read
     // every 2 seconds (the wallet steps them in the background and answers at once).
@@ -75,16 +81,26 @@ export class ExchangeSession {
     try {
       const mine = await this.service.mine();
       this.mine = mine;
+      this.goalMoved();
       if (mine.recovered) this.recovered = mine.recovered;
     } catch { /* the full read says what failed */ } finally { this.reading = false; }
   }
   stop() {
     this.poller.stop();
-    window.removeEventListener('focus', this.again);
-    document.removeEventListener('visibilitychange', this.again);
+    this.goal.stop();
+    window.removeEventListener('focus', this.back);
+    document.removeEventListener('visibilitychange', this.back);
     if (this.quick) clearInterval(this.quick);
     if (this.follow) clearInterval(this.follow);
     this.quick = undefined; this.follow = undefined;
+  }
+  private seen: { done: number; signedIn: boolean } | undefined;
+  /** A trade of one's own just finished, or the person signed in or out: the day's goal is read at once. */
+  private goalMoved() {
+    const now = { done: this.orders.filter(o => o.stage === 'done').length, signedIn: this.signedIn };
+    const before = this.seen;
+    this.seen = now;
+    if (before && (now.done > before.done || now.signedIn !== before.signedIn)) void this.goal.refresh();
   }
   /** One read now, unless one is already running. */
   refresh() { return this.poller.tick(); }
@@ -99,10 +115,10 @@ export class ExchangeSession {
     try {
       await Promise.allSettled([
         this.service.mine().then(
-          mine => { this.mine = mine; if (mine.recovered) this.recovered = mine.recovered; },
+          mine => { this.mine = mine; this.goalMoved(); if (mine.recovered) this.recovered = mine.recovered; },
           reason => { failed ??= reason; }),
         this.service.book().then(
-          book => { this.book = book; usd = book.solUsd; if (!this.marketKnown && usd) this.rates = parseRates(null, usd); },
+          book => { this.book = book; usd = book.solUsd; if (!this.marketKnown && usd) this.rates = parseRates(null, usd); if (this.mine) this.goalMoved(); },
           reason => { failed = reason; }),
         this.service.offers().then(
           offers => { this.offers = Array.isArray(offers) ? offers : []; this.offersKnown = true; },

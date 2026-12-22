@@ -18,6 +18,7 @@
   import type { BoardOffer } from './share.ts';
   import Ticket from './Ticket.svelte';
   import Trades from './Trades.svelte';
+  import TradesGoal from './TradesGoal.svelte';
   import { engineText } from './engine.ts';
 
   let { session, snapshot, menu, banner, exit, refreshWallet, others, usdt, swap }: {
@@ -115,7 +116,7 @@
     {:else}
       <h1><ArrowLeftRight size={17}/>{t('Exchange')}</h1>
     {/if}
-    <div class="drag" data-tauri-drag-region></div>
+    {#if session.goal.goal}<TradesGoal goal={session.goal}/>{:else}<div class="drag" data-tauri-drag-region></div>{/if}
     {@render banner?.(session.loading)}
   </header>
   <main aria-label={t('Exchange')}>
@@ -162,7 +163,7 @@
     font-size: 13px; font-variant-numeric: tabular-nums; }
   header, h1 { display: flex; align-items: center; gap: 9px; }
   header { border-bottom: 1px solid var(--stroke); padding: 0 20px 0 var(--traffic, 26px); color: var(--dim); }
-  h1, strong, .root { font-size: 13px; font-weight: 540; color: var(--ink); }
+  h1, strong, .root { flex: none; font-size: 13px; font-weight: 540; color: var(--ink); white-space: nowrap; }
   .root { color: var(--dim); }
   .root:hover { color: var(--ink); }
   .drag { flex: 1; align-self: stretch; }
