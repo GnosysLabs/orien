@@ -1,16 +1,18 @@
 # OrienTube beta
 
-The beta is visible in Orien Wallet 2.0 Live on Mac and in the phone apps. The Live server
-sets `VITE_ORIEN_LIVE_VIDEO`. Use `pnpm build:live` in `apps/wallet/frontend`
-after changes to native routes, then quit and reopen Live. The player receives
-only the app origin as a referrer. Packaged Apple WebKit omitted the referrer
-from `tauri://localhost`, and Bunny returned HTTP 403 even with a valid token.
-The phone apps therefore frame `https://orien.network/embed/orientube/`
-(`web/public/embed/orientube`), which holds the player and passes its messages on.
-The grant comes after the `#`, so it never reaches our web server. Nginx lets the
-apps frame everything under `/embed/`. Without that page on the site, phones show
-a blank player. The packaged computer app stays hidden: its `frame-src` allows
-only the YouTube page so far.
+OrienTube is in every Orien Wallet app: under Community on computers, on Home
+on phones. The player needs a web address as its referrer. The packaged apps don't
+send one (`tauri://localhost`, or `tauri.localhost` on Windows), and Bunny then
+returns HTTP 403 even with a valid token. So they frame
+`https://orien.network/embed/orientube/` (`web/public/embed/orientube`), which holds
+the player and passes its messages on. The grant comes after the `#`, so it never
+reaches our web server. Nginx lets the apps frame everything under `/embed/`, and
+`frame-src` in `tauri.conf.json` allows the page. Without that page on the site, the
+apps show a blank player.
+
+Orien Wallet 2.0 Live on Mac frames Bunny's player directly instead, and its server
+sets `VITE_ORIEN_LIVE_VIDEO` for YouTube. Use `pnpm build:live` in
+`apps/wallet/frontend` after changes to native routes, then quit and reopen Live.
 
 On phones OrienTube is on Home's first page (`V1OrienTube.svelte`, with Settings on
 the second), and shared videos open it from posts and chats. Its Market routes are
@@ -93,8 +95,7 @@ draw a card from the viewer's own feed (thumbnail, title, creator, length). Olde
 wallets and the website show the link, which opens Community. The link gives no
 access: playback still needs a grant for a signed-in, verified member. A removed
 or blocked video shows Not available. One past the latest 200 is read by its `id`.
-The card opens OrienTube only where it can play (Live and phones). Elsewhere
-it says the video can't play in that app yet. Market needs no change.
+The card opens OrienTube. Market needs no change.
 
 **Send in DM** lists the people last written with, or finds a member by name, and
 sends the same link as a direct message. Shared videos and collectables show as
