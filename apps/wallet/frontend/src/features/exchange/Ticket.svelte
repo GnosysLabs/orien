@@ -328,7 +328,7 @@
         } else throw error;
       } else if (buying) {
         const total = totalSol(priceSol, ornAmount)!;
-        const made = await session.service.buy(plain(ornUnits!), plain(toUnits(total)!), own ?? '', asking ? password : null);
+        const made = await session.placing.buy(plain(ornUnits!), plain(toUnits(total)!), own ?? '', asking ? password : null);
         password = ''; ornTyped = '';
         session.paying = made.id;
         await session.untilKnown(made.id);

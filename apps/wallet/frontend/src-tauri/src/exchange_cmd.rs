@@ -1070,13 +1070,13 @@ pub async fn exchange_update(app: AppHandle, generation: u64) -> Result<()> {
 /// Places a buy order: made and kept (with its keys) at once, then paid
 /// from the pay screen. Approved like a payment.
 #[tauri::command]
-pub async fn exchange_buy(app: AppHandle, generation: u64, owner: String, orn: String, sol: String, _refund: String, password: Option<String>) -> Result<Value> {
+pub async fn exchange_buy(app: AppHandle, generation: u64, owner: String, orn: String, sol: String, _refund: String, password: Option<String>, request: Option<String>) -> Result<Value> {
     newest_wallet(&app).await?;
     run(app, generation, move |app| {
         let ctx = context(app, generation, &owner)?;
         let orn = money::read(&orn)?;
         let lamports = exchange::read_sol(&sol)?;
-        let book = read_book(&*ctx.market, &owner)?;
+        let book = read_book(&*ctx.market, &owner).map_err(|e| if e == UNREACHED { exchange::NO_NETWORK.into() } else { e })?;
         if !ctx.market.signed_in() {
             return Err("signed-out".into());
         }
@@ -1088,14 +1088,14 @@ pub async fn exchange_buy(app: AppHandle, generation: u64, owner: String, orn: S
             &format!("place a buy order for {} ORN at {} SOL", money::show(orn as i128), exchange::show_sol(lamports)),
             password,
         )?;
-        buy_with(&ctx, &owner, generation, &wallet, used.as_ref().map(|p| p.as_str()), orn, lamports, &filler)
+        buy_with(&ctx, &owner, generation, &wallet, used.as_ref().map(|p| p.as_str()), orn, lamports, &filler, request.as_deref().filter(|r| !r.is_empty()))
     })
     .await
 }
 
 /// `exchange_buy` once the wallet is open.
 #[allow(clippy::too_many_arguments)]
-fn buy_with(ctx: &Context, owner: &str, generation: u64, wallet: &Wallet, used: Option<&str>, orn: u64, lamports: u64, filler: &str) -> Result<Value> {
+fn buy_with(ctx: &Context, owner: &str, generation: u64, wallet: &Wallet, used: Option<&str>, orn: u64, lamports: u64, filler: &str, request: Option<&str>) -> Result<Value> {
     scan_quietly(ctx, owner, generation, wallet);
     // Refunds go to this wallet's own Solana address, and it pays the
     // order from its balance at once (1.x): nothing to send by hand.
@@ -1113,6 +1113,7 @@ fn buy_with(ctx: &Context, owner: &str, generation: u64, wallet: &Wallet, used: 
             order_key: &keys,
             authority: wallet.solana_secret(),
             own: Some(own),
+            request,
         },
     )?;
     // Approved now for paying it from this wallet later, as for a take:

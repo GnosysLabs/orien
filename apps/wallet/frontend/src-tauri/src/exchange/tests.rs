@@ -411,6 +411,7 @@ fn buy(env: &Env, w: &Wallet, owner: &str, refund: &[u8; 32], chain: &Chain) -> 
             order_key: &keys,
             authority: w.solana_secret(),
             own: None,
+            request: None,
         },
     )
     .unwrap()
@@ -1030,6 +1031,10 @@ fn a_buy_order_that_is_cancelled_while_unpaid_leaves_nothing_behind() {
 }
 
 fn own_buy(env: &Env, w: &Wallet, owner: &str, refund: &str, lamports: u64) -> Result<String> {
+    pressed_buy(env, w, owner, refund, lamports, None)
+}
+
+fn pressed_buy(env: &Env, w: &Wallet, owner: &str, refund: &str, lamports: u64, request: Option<&str>) -> Result<String> {
     let keys = |i| w.order_key(i);
     create_buy_order(
         env,
@@ -1043,6 +1048,7 @@ fn own_buy(env: &Env, w: &Wallet, owner: &str, refund: &str, lamports: u64) -> R
             order_key: &keys,
             authority: w.solana_secret(),
             own: Some(w.solana_devnet_secret()),
+            request,
         },
     )
 }
@@ -1076,6 +1082,91 @@ fn a_buy_order_is_paid_from_the_wallets_own_solana_balance_once() {
     // It opens by itself on the next step, with nobody sending anything.
     step_all(&Env { sol: &sol, ..env }, &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
     assert_eq!(only(&dir).stage, OrderStage::Opening);
+}
+
+/// The same press twice at once, or again after its answer was lost, is one
+/// order and one payment; another press is another order.
+#[test]
+fn a_buy_order_pressed_twice_is_placed_once() {
+    let dir = folder("own-twice");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let own = own_address(&w);
+    chain.pay(&own, 1_000_000_000);
+    let sol = chain.connect();
+    let env = env(&dir, &sol, &market);
+    let press = |name: &str| pressed_buy(&env, &w, &owner, &b58(&own), 100_000_000, Some(name)).unwrap();
+    let ids: Vec<String> = std::thread::scope(|scope| {
+        let both: Vec<_> = (0..2).map(|_| scope.spawn(|| pressed_buy(&Env { dir: &dir, sol: &sol, cluster: "mainnet", market: &FakeMarket::default() }, &w, &owner, &b58(&own), 100_000_000, Some("one")).unwrap())).collect();
+        both.into_iter().map(|t| t.join().unwrap()).collect()
+    });
+    assert_eq!(ids[0], ids[1]);
+    assert_eq!(press("one"), ids[0]);
+    assert_eq!((load(&dir).len(), chain.sent()), (1, 1));
+    assert_ne!(press("two"), ids[0]);
+    assert_eq!((load(&dir).len(), chain.sent()), (2, 2));
+    // Cancelled, its press is spent: the same one places a new order.
+    change(&dir, |all| {
+        all[0].stage = OrderStage::Cancelled { why: "cancelled".into() };
+        Ok(())
+    })
+    .unwrap();
+    assert_ne!(press("one"), ids[0]);
+}
+
+/// Solana not answering, at any point before the payment goes: no order, no
+/// payment, nothing left to go on by itself, and the reason said plainly.
+#[test]
+fn a_buy_order_solana_doesnt_answer_for_is_not_placed_and_not_tried_again() {
+    for method in ["getMinimumBalanceForRentExemption", "getBalance", "getAccountInfo", "getSignaturesForAddress", "getLatestBlockhash"] {
+        let dir = folder(&format!("own-silent-{method}"));
+        let (chain, market) = (Chain::new(), FakeMarket::default());
+        let w = wallet(&dir);
+        let owner = w.address().to_string();
+        let own = own_address(&w);
+        chain.pay(&own, 1_000_000_000);
+        let sol = chain.connect();
+        let env = env(&dir, &sol, &market);
+        chain.fail(method, true);
+        let error = pressed_buy(&env, &w, &owner, &b58(&own), 100_000_000, Some("one")).unwrap_err();
+        assert_eq!(error, NO_SOLANA, "{method}");
+        assert!(load(&dir).is_empty(), "{method}");
+        // Solana is back: the steps place nothing.
+        chain.fail(method, false);
+        step_all(&env, &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
+        assert_eq!((load(&dir).len(), chain.sent()), (0, 0), "{method}");
+        // Pressed again by the person: one order.
+        pressed_buy(&env, &w, &owner, &b58(&own), 100_000_000, Some("one")).unwrap();
+        assert_eq!((load(&dir).len(), chain.sent()), (1, 1), "{method}");
+    }
+}
+
+/// Solana didn't take the payment: the order is stopped, never paid later,
+/// and whatever arrives all the same goes back.
+#[test]
+fn a_buy_order_whose_payment_is_refused_is_stopped_and_its_sol_returned() {
+    let dir = folder("own-refused");
+    let (chain, market) = (Chain::new(), FakeMarket::default());
+    let w = wallet(&dir);
+    let owner = w.address().to_string();
+    let own = own_address(&w);
+    chain.pay(&own, 1_000_000_000);
+    let sol = chain.connect();
+    let env = env(&dir, &sol, &market);
+    chain.fail("sendTransaction", true);
+    assert_eq!(own_buy(&env, &w, &owner, &b58(&own), 100_000_000).unwrap_err(), NOT_PAID);
+    chain.fail("sendTransaction", false);
+    let order = only(&dir);
+    assert!(matches!(order.stage, OrderStage::Cancelled { .. }));
+    pay_order(&env, &order.id, &w.solana_devnet_secret()).unwrap();
+    assert_eq!(chain.sent(), 0, "never paid later");
+    chain.pay(&hex_key(&order), order.to_pay);
+    let before = chain.balance(&own);
+    let sol = chain.connect();
+    step_all(&Env { sol: &sol, ..env }, &FakeOrien::new(false), &owner, Path::new("test.wallet")).unwrap();
+    assert_eq!(chain.balance(&hex_key(&order)), 0);
+    assert_eq!(chain.balance(&own), before + order.to_pay - FEE);
 }
 
 #[test]
@@ -1372,7 +1463,7 @@ fn devnet_end_to_end() {
     let new_order = |lamports: u64| {
         let id = create_buy_order(
             &env,
-            &NewBuy { owner: &owner, wallet_file: Path::new("test.wallet"), orn: ORN, lamports, refund: &solana::text(&refund.pubkey()), filler: &solana::text(&live.filler.pubkey()), order_key: &keys, authority: w.solana_secret(), own: None },
+            &NewBuy { owner: &owner, wallet_file: Path::new("test.wallet"), orn: ORN, lamports, refund: &solana::text(&refund.pubkey()), filler: &solana::text(&live.filler.pubkey()), order_key: &keys, authority: w.solana_secret(), own: None, request: None },
         )
         .unwrap();
         let kept = load(&dir).into_iter().find(|o| o.id == id).unwrap();

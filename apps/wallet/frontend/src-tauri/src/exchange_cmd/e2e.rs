@@ -367,7 +367,7 @@ impl Party {
     fn buy_order(&self, orn: &str, sol: &str) -> Result<String> {
         let filler = read_book(self.market(), &self.owner)?.filler.ok_or("no filler")?;
         let wallet = self.open();
-        let made = buy_with(&self.ctx, &self.owner, GENERATION, &wallet, Some(&self.password), units(orn), lamports(sol), &filler)?;
+        let made = buy_with(&self.ctx, &self.owner, GENERATION, &wallet, Some(&self.password), units(orn), lamports(sol), &filler, None)?;
         Ok(made["id"].as_str().unwrap_or_default().to_string())
     }
 
