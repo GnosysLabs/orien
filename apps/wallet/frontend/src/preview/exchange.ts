@@ -116,7 +116,7 @@ export function sampleExchange(open = true): OrienExchange {
     },
     async market(path) {
       const [page = '', query = ''] = path.split('?');
-      if (page === 'swaps') return { offers: sells, bitcoin: null, solana: { at: now(), ...rates }, max_order_lamports: 25 * UNIT };
+      if (page === 'swaps') return { offers: query.includes('buy') ? [...sells, ...book.offers.map(o => ({ id: o.id, side: 'buy', book: true, seller: 900 + o.id }))] : sells, bitcoin: null, solana: { at: now(), ...rates }, max_order_lamports: 25 * UNIT };
       if (page === 'swaps/history') {
         const before = Number(/before=(\d+)/.exec(query)?.[1] ?? Infinity);
         const older = history.filter(x => x.at < before);

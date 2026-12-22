@@ -43,6 +43,7 @@
   import Settings from '../settings/Settings.svelte';
   import { MiningSession } from '../miner/session.svelte.ts';
   import type { Destination, Panel } from './panels.ts';
+  import { NewOrders } from '../exchange/newOrders.svelte.ts';
   import Exchanges from '../exchange/Others.svelte';
   import Sidebar from './Sidebar.svelte';
   import MembersPage from './MembersPage.svelte';
@@ -331,6 +332,12 @@
   });
   const stakingSession = $derived(controls?.staking && new StakingSession(controls.staking, () => snapshot.entries, owner));
   const exchangeSession = $derived(controls?.exchanges?.orien && owner ? new ExchangeSession(controls.exchanges.orien) : undefined);
+  const newOrders = new NewOrders();
+  $effect(() => {
+    const market = !phone && controls?.exchanges?.orien;
+    if (market) return untrack(() => newOrders.watch(market));
+  });
+  $effect(() => { if (page === 'Exchange') return untrack(() => newOrders.visit()); });
   const profiles = $derived(new ActivityProfiles(owner, controls));
   provideProfiles(() => profiles);
   const cursor = $derived(asset.next);
@@ -642,7 +649,7 @@
   {#if !phone && (split || drawer)}
     {#if overlay}<button class="backdrop" aria-label={t('Close')} onclick={() => drawer = false}></button>{/if}
     <div class="rail" class:overlay inert={sending}>
-      <Sidebar connect={wc ? () => { drawer = false; wc?.manage(); } : undefined} messagesUnread={mailbox.unread} {snapshot} {slim} {controls} {miner} panel={page ?? shown} {open} reset={() => page ? leavePage() : reset()}
+      <Sidebar connect={wc ? () => { drawer = false; wc?.manage(); } : undefined} messagesUnread={mailbox.unread} ordersNew={!!exchangeSession && newOrders.has(viewer)} {snapshot} {slim} {controls} {miner} panel={page ?? shown} {open} reset={() => page ? leavePage() : reset()}
         close={() => { if (compact) drawer = false; else settings.collapsed = true; }}/>
     </div>
   {/if}

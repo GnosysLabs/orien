@@ -223,7 +223,7 @@ export const labels = [
   'Add photos', 'Add a GIF', 'Poll', 'Add a choice', 'Poll length', 'Final results', 'Post', 'Posting',
   'What’s happening?', 'Ask a question', 'Post your reply', 'Repost', 'Undo repost', 'Quote',
   'Share', 'Tip', 'Mention', 'Follow', 'Manage blocks',
-  'Your profile', 'Posts', 'New posts', 'Badges', 'Wallets', 'Search people, posts and #tags',
+  'Your profile', 'Posts', 'New posts', 'New orders', 'Badges', 'Wallets', 'Search people, posts and #tags',
   'Back to top', 'Refresh', 'No emoji found', 'Search emoji', 'Find an emoji', 'Choose a reaction',
   'Frequently used', 'Smileys & People', 'Animals & Nature', 'Food & Drink', 'Travel & Places', 'Objects', 'Symbols', 'Flags',
   'Editing your message', 'yourself', 'Tap again to delete', 'Tap again to ban',
