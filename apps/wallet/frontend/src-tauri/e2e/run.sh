@@ -109,7 +109,7 @@ solana-keygen new --no-bip39-passphrase --silent --force -o "$DIR/relayer.json" 
 RELAYER="$(solana-keygen pubkey "$DIR/relayer.json")"
 curl -s "$SOL" -H 'content-type: application/json' \
   -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"requestAirdrop\",\"params\":[\"$RELAYER\",10000000000]}" >/dev/null
-CASES="${*:-1 2 3 4 5 6 7 8 9 10 11 12}"
+CASES="${*:-1 2 3 4 5 6 7 8 9 10 11 12 13 14}"
 rm -f "$DIR"/market*.db* "$DIR"/market*.pid "$DIR"/market*.log
 # A Market per case, so no case's buyer plans across another's offers, all
 # on the one Solana and Orien network. Each is started by a script of its
