@@ -682,7 +682,7 @@ export const labels = [
   '{0} Rays left after.', 'To use Rays: {0}.',
   'Your account can’t use Rays right now.', 'Adopted an Orien',
   'Take a snapshot', 'Postcard', 'Airmail', 'Starlight', 'Download PNG',
-  'Add a caption (optional)', 'Send to group chat', 'Post to Community', 'Posted to Community', 'OrienTube video', 'Can’t play in this app yet',
+  'Add a caption (optional)', 'Send to group chat', 'Send in DM', 'Shared a collectable', 'Post to Community', 'Posted to Community', 'OrienTube video', 'Can’t play in this app yet',
   'Couldn’t save the postcard. Try again.', 'Couldn’t create the postcard. Try again.',
   'Gazette', 'Village projects', 'Lend a hand', 'One free contribution every 24 hours', 'Help again in', 'You helped today',
   'Fountain', 'Playground', 'Observatory', 'Lighthouse', 'Carnival', 'New neighbor', 'Big catch', 'No news yet',

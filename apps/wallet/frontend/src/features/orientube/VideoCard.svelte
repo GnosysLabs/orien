@@ -1,12 +1,13 @@
 <script lang="ts">
   import Play from '@lucide/svelte/icons/play';
   import { display } from '../../preferences.svelte.ts';
+  import type { MessageTarget } from '../messages/mailbox.svelte.ts';
   import { sharing } from '../collectables/share.ts';
   import { duration, findVideo, type TubeVideo } from './share.ts';
   import { words } from './words.svelte.ts';
 
-  // An OrienTube video shared in a post or the group chat.
-  let { id, message }: { id: string; message?: number } = $props();
+  // An OrienTube video shared in a post or a chat, which Back returns to.
+  let { id, chat }: { id: string; chat?: MessageTarget } = $props();
   const { t, settings } = display();
   const scope = sharing();
   let found = $state.raw<TubeVideo>();
@@ -35,7 +36,7 @@
 </script>
 
 <svelte:element this={watch ? 'button' : 'div'} type={watch ? 'button' : undefined} role={watch ? 'button' : undefined}
-  class="video-card" class:tube-gone={gone} {@attach observe} onclick={watch ? () => watch(id, message) : undefined}>
+  class="video-card" class:tube-gone={gone} {@attach observe} onclick={watch ? () => watch(id, chat) : undefined}>
   <span class="tube-screen">
     {#if found?.poster}<img src={found.poster} alt="" draggable="false" onerror={e => (e.currentTarget as HTMLImageElement).hidden = true}/>{/if}
     {#if watch}<span class="tube-play"><Play size={22} fill="currentColor"/></span>{/if}

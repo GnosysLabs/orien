@@ -2,6 +2,8 @@
 // the 1.x app's market_call, as the account the page opened for (the same routes as
 // desktop's community.rs: collectables/<collection>, /<n>/price, /hold, /buy).
 import type { CommunityClient, CommunityRequest, Results } from '../services/community.ts';
+import type { Person } from '../services/messages.ts';
+import type { Destination } from '../features/collectables/share.ts';
 import type { Invoke } from './crew-client.ts';
 
 /** The Market's own words become the sentences the page shows; failures to reach it
@@ -74,14 +76,26 @@ export function collectablesClient({ invoke, viewer, current, live = () => true 
   };
 }
 
-/** The same two publishing routes as the phone's Community and Orien Group Chat composers. */
+/** The same publishing routes as the phone's Community, Orien Group Chat and direct message composers. */
 export function sendPiece(invoke: Invoke, current: () => boolean) {
-  return async (destination: 'community' | 'room', body: string, clientId: string) => {
+  return async (destination: Destination, body: string, clientId: string) => {
     if (!current()) throw 'account-changed';
-    const room = destination === 'room';
+    const path = destination === 'community' ? '/community/posts' : destination === 'room' ? '/room/messages'
+      : '/users/' + encodeURIComponent(destination.name) + '/messages';
     try {
-      await invoke('market_call', { method: 'POST', path: room ? '/room/messages' : '/community/posts',
-        body: room ? { body, client_id: clientId } : { body } });
+      await invoke('market_call', { method: 'POST', path,
+        body: destination === 'community' ? { body } : { body, client_id: clientId } });
+    } catch (e) { throw refusal(e); }
+  };
+}
+
+/** Who the phone's share sheet can send a direct message to, as its New message screen finds them. */
+export function findPeople(invoke: Invoke, viewer: () => number | null | undefined, current: () => boolean) {
+  return async (name: string): Promise<Person[]> => {
+    if (!current()) throw 'account-changed';
+    try {
+      const { people } = await invoke<{ people: Person[] }>('market_call', { method: 'GET', path: '/groups/people?q=' + encodeURIComponent(name), body: null });
+      return people.filter(p => p.id !== viewer());
     } catch (e) { throw refusal(e); }
   };
 }

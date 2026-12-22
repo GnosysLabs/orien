@@ -1,17 +1,23 @@
 import { getContext, setContext } from 'svelte';
 import type { CollectableRow, CommunityClient } from '../../services/community.ts';
+import type { Person } from '../../services/messages.ts';
+import type { MessageTarget } from '../messages/mailbox.svelte.ts';
 import { clipUrl } from './collections.ts';
 
 export type Piece = { collection: string; n: number };
 export type SharedPiece = Piece & { url: string; caption: string };
+/** The public feed, the group chat, or one person's direct messages. */
+export type Destination = 'community' | 'room' | Person;
 export type Sharing = {
   viewer?: number | null;
   client?: CommunityClient;
   open?: (piece: Piece, buy?: CollectableRow) => void;
-  /** Opens an OrienTube video, from this group chat message if it's shared in one.
+  /** Opens an OrienTube video, from this chat if it's shared in one.
    *  Absent where OrienTube can't play yet. */
-  watch?: (id: string, message?: number) => void;
-  send?: (destination: 'community' | 'room', body: string, clientId: string) => Promise<unknown>;
+  watch?: (id: string, chat?: MessageTarget) => void;
+  send?: (destination: Destination, body: string, clientId: string) => Promise<unknown>;
+  /** Who can be sent a direct message: with no name, the people last written with. */
+  people?: (name: string) => Promise<Person[]>;
 };
 const key = Symbol('collectable sharing');
 export const setSharing = (scope: Sharing) => setContext(key, scope);

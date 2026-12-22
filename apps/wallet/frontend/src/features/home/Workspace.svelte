@@ -88,7 +88,12 @@
       if (!network || !viewer) throw 'signed-out';
       if (destination === 'community') return network.request(viewer, { kind: 'publish', post: { body } });
       if (!chat) throw 'unavailable';
-      return chat.send({ viewer, chat: { kind: 'room' }, body, clientId });
+      return chat.send({ viewer, chat: destination === 'room' ? { kind: 'room' } : { kind: 'person', id: destination.id, name: destination.name }, body, clientId });
+    },
+    async people(name) {
+      if (!viewer) throw 'signed-out';
+      if (!chat) throw 'unavailable';
+      return (await chat.people(viewer, name)).people.filter(p => p.id !== viewer);
     },
   });
   $effect(() => { if (shared?.viewer !== viewer) pieceIndex = undefined; });
@@ -116,22 +121,22 @@
   });
   let tube = $state<OrienTube>();
   // A shared video being watched, and the page it was opened from.
-  let tubeStart = $state.raw<{ id: string; from: typeof page; message?: number }>();
+  let tubeStart = $state.raw<{ id: string; from: typeof page; chat?: MessageTarget }>();
   $effect(() => { if (page !== 'OrienTube') tubeStart = undefined; });
-  function watchVideo(id: string, message?: number) {
+  function watchVideo(id: string, chat?: MessageTarget) {
     const from = page;
     if (from === 'OrienTube') { void tube?.watch(id); return; }
     // Another video may still be playing in the corner.
     const playing = tube;
     open('OrienTube');
     if (page !== 'OrienTube') return;
-    tubeStart = { id, from, message };
+    tubeStart = { id, from, chat };
     void playing?.watch(id);
   }
   function leaveTube() {
     const back = tubeStart;
-    // Back to the message it was shared in. One still being sent has no number yet.
-    if (back?.from === 'Messages') openMessages({ room: Math.max(0, back.message ?? 0) });
+    // Back to the chat it was shared in.
+    if (back?.from === 'Messages' && back.chat) openMessages(back.chat);
     else if (back?.from) open(back.from);
     else void leavePage();
   }
@@ -775,7 +780,7 @@
   {/if}
   <!-- Stays while its video plays, so the video carries on in a corner of every other page. -->
   {#if page === 'OrienTube' || tube?.watching()}
-    <div class="page tube-page" class:away={page !== 'OrienTube'} inert={overlay}>
+    <div class="page tube-page" class:away={page !== 'OrienTube'} class:under={overlay} inert={overlay}>
       {#key viewer}
         <OrienTube bind:this={tube} start={tubeStart?.id} leave={leaveTube} away={page !== 'OrienTube'} reopen={() => open('OrienTube')} picture={profiles.picture}
           community={network} memory={feedMemory} tip={() => tipWallet(controls, snapshot)} message={openMessages} profile={showProfile} {menu} {viewer} signIn={editProfile} banner={phone || !banner ? banner : pageBanner}/>
@@ -804,11 +809,12 @@
     height: 100%; display: grid; position: relative;
     grid-template: 50px minmax(0, 1fr) / var(--left) minmax(0, 1fr) var(--right);
   }
-  .message-alert { position: absolute; right: 18px; top: 55px; z-index: 2; background: var(--panel); box-shadow: 0 8px 30px #0004; }
+  .message-alert { position: absolute; right: 18px; top: 55px; z-index: 6; background: var(--panel); box-shadow: 0 8px 30px #0004; }
   .wide { --left: 224px; }
   .page { grid-area: 1 / 2 / -1 / -1; min-width: 0; min-height: 0; }
-  /* Over the page, under its dialogs. Hidden but for the small player, so clicks pass through. */
-  .tube-page.away { position: relative; z-index: 1; visibility: hidden; }
+  /* Over everything drawn on a page (up to 5), under dialogs (6 and up) and the open sidebar. Hidden but for the small player, so clicks pass through. */
+  .tube-page.away { position: relative; z-index: 5; visibility: hidden; }
+  .tube-page.away.under { z-index: 1; }
   .slim .page { grid-column-start: 1; --inset: var(--left); }
   :global(.desktop:not(.frameless)) .workspace:not(.wide) .page { --traffic: 96px; }
   .slim { --left: 60px; }

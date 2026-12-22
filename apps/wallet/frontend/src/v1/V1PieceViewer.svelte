@@ -5,7 +5,7 @@
   import Viewer from '../features/collectables/Viewer.svelte';
   import type { Pay } from '../features/collectables/pay.ts';
   import { setSharing } from '../features/collectables/share.ts';
-  import { collectablesClient, sendPiece } from './collectables-client.ts';
+  import { collectablesClient, findPeople, sendPiece } from './collectables-client.ts';
   import type { Invoke } from './crew-client.ts';
 
   import './phone-pieces.css';
@@ -18,7 +18,7 @@
   } = $props();
   setDisplay(new Display({ language: untrack(() => language) }));
   const client = collectablesClient({ invoke: (name, args) => invoke(name, args), viewer: untrack(() => viewer), current: () => current(), live: () => true });
-  setSharing({ client, get viewer() { return viewer; }, send: untrack(() => sendPiece(invoke, current)) });
+  setSharing({ client, get viewer() { return viewer; }, send: untrack(() => sendPiece(invoke, current)), people: untrack(() => findPeople(invoke, () => viewer, current)) });
   let at = $state<number | undefined>(untrack(() => index));
   $effect(() => { if (at === undefined) close(); });
   /** Android's back closes it. */

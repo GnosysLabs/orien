@@ -15,6 +15,7 @@
   import { captionOf, type SharedPiece } from '../collectables/share.ts';
   import VideoCard from '../orientube/VideoCard.svelte';
   import type { SharedVideo } from '../orientube/share.ts';
+  import type { MessageTarget } from './mailbox.svelte.ts';
   import Media from './Media.svelte';
   import Emblem from '../crew/Emblem.svelte';
   import InviteCard from '../crew/InviteCard.svelte';
@@ -26,8 +27,10 @@
   import { isMood, MOOD_NAME } from '../pets/stickers.ts';
   import type { Label } from '../../labels.ts';
 
-  let { skin, piece, tube, message, translation, original = $bindable(), picture, open, youtube, quote, members }: {
-    piece?: SharedPiece; tube?: SharedVideo; original?: boolean; quote?: Snippet;
+  let { skin, piece, tube, chat, message, translation, original = $bindable(), picture, open, youtube, quote, members }: {
+    piece?: SharedPiece; tube?: SharedVideo;
+    /** Where a shared video's Back returns to. */
+    chat?: MessageTarget; original?: boolean; quote?: Snippet;
     /** The sender's bubble skin, worn by a caption under a photo, GIF or card. */
     skin?: { class?: string; style?: string; rain?: boolean };
     /** A group's members, for its messages that don't say whom they name. */
@@ -140,7 +143,7 @@
   {#if piece}
     <SharedCard {piece}/>
   {:else if tube}
-    <VideoCard id={tube.video} message={message.id}/>
+    <VideoCard id={tube.video} {chat}/>
   {:else if crewCode && crewFeed}
     <InviteCard code={crewCode} f={crewFeed}/>
   {:else if photos || gif}

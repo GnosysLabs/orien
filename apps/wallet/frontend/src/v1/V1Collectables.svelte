@@ -6,7 +6,7 @@
   import Collectables from '../features/collectables/Collectables.svelte';
   import type { Pay } from '../features/collectables/pay.ts';
   import { setSharing } from '../features/collectables/share.ts';
-  import { collectablesClient, sendPiece } from './collectables-client.ts';
+  import { collectablesClient, findPeople, sendPiece } from './collectables-client.ts';
   import type { Invoke } from './crew-client.ts';
 
   import './phone-collectables.css';
@@ -21,7 +21,7 @@
   onDestroy(setupRobots());
   let live = true;
   const client = collectablesClient({ invoke: (name, args) => invoke(name, args), viewer: untrack(() => viewer), current: () => current(), live: () => live });
-  setSharing({ client, get viewer() { return viewer; }, send: untrack(() => sendPiece(invoke, current)) });
+  setSharing({ client, get viewer() { return viewer; }, send: untrack(() => sendPiece(invoke, current)), people: untrack(() => findPeople(invoke, () => viewer, current)) });
   let page = $state<ReturnType<typeof Collectables>>();
   /** Back (the arrow, or Android's back): an open piece closes first. */
   export function back() { if (page) page.back(); else close(); }

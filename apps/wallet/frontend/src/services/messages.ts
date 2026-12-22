@@ -1,4 +1,5 @@
 import { sharedVideo } from '../features/orientube/share.ts';
+import { sharedPiece } from '../features/collectables/share.ts';
 import { crewNotice, crewWin } from '../features/crew/notices.ts';
 import type { Look, Photo as PostPhoto } from './community.ts';
 import type { Label } from '../labels.ts';
@@ -378,7 +379,8 @@ export function messageText(message: Message, t: (key: Label) => string): string
   if (message.kind === 'gif' || message.gif) return t('Sent a GIF');
   if (message.kind === 'photo' || message.pictures?.length) return message.body && message.body !== 'Photo' ? message.body : t('Sent a picture');
   const tube = sharedVideo(message.body);
-  return tube ? tube.caption || t('OrienTube video') : message.body;
+  const piece = sharedPiece(message.body);
+  return tube ? tube.caption || t('OrienTube video') : piece ? piece.caption || t('Shared a collectable') : message.body;
 }
 
 // The inbox summary can replace a caption with "Sent a GIF". Search the

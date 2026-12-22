@@ -54,6 +54,11 @@ or blocked video shows Not available. One past the latest 200 is read by its `id
 The card opens OrienTube only where it can play (Live). Elsewhere, phones
 included, it says the video can't play in that app yet. Market needs no change.
 
+**Send in DM** lists the people last written with, or finds a member by name, and
+sends the same link as a direct message. Shared videos and collectables show as
+cards in every chat; Back from a video returns to the chat it was opened in.
+Apps from before this show the link in direct messages.
+
 ## Creator pages
 
 A creator's name on a card, the latest video or the watch page opens their page:
