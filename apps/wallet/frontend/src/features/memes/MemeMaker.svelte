@@ -109,11 +109,13 @@
       </div>
       {#if costar && troupe?.friends.length}
         <div class="costar"><span>{t('Starring')}</span>
-          {#each troupe.friends as person (person.id)}
-            <button aria-label={person.name} aria-pressed={person.id === friend?.id} onclick={() => friend = person}>
-              {@html drawOrien(person.seed, { stage: person.stage as Stage, evo: person.evo, outfit: person.outfit, close: true, still: true })}<small>{person.name}</small>
-            </button>
-          {/each}
+          <div class="friends">
+            {#each troupe.friends as person (person.id)}
+              <button aria-label={person.name} aria-pressed={person.id === friend?.id} onclick={() => friend = person}>
+                {@html drawOrien(person.seed, { stage: person.stage as Stage, evo: person.evo, outfit: person.outfit, close: true, still: true })}<small>{person.name}</small>
+              </button>
+            {/each}
+          </div>
         </div>
       {/if}
       {#if troupe && !troupe.you.adopted}<p class="muted adopt">{t('Adopt an Orien to put your own in the picture.')}</p>{/if}
@@ -145,14 +147,15 @@
   .pick:hover .thumb { transform: translateY(-2px); }
   .pick[aria-pressed=true] { color: var(--ink); font-weight: 600; }
   .pick[aria-pressed=true] .thumb { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--ink); }
-  .costar { display: flex; align-items: center; gap: 6px; padding: 9px 20px; border-top: 1px solid var(--stroke); font-size: 12.5px; color: var(--quiet); }
-  .costar { overflow-x: auto; scrollbar-width: none; }
-  .costar span { margin-right: auto; }
+  .costar { display: flex; align-items: center; gap: 12px; padding: 9px 0 9px 20px; border-top: 1px solid var(--stroke); font-size: 12.5px; color: var(--quiet); }
+  /* Only the friends scroll, to the very edge: the word beside them keeps its full width. */
+  .costar span { flex: none; white-space: nowrap; }
+  .friends { display: flex; align-items: center; gap: 6px; min-width: 0; margin-left: auto; padding-right: 20px; overflow-x: auto; scrollbar-width: none; }
   .costar button { flex: none; }
   .costar button { display: grid; justify-items: center; gap: 2px; padding: 4px 7px; border-radius: 10px; }
   .costar button[aria-pressed=true] { background: var(--selected); color: var(--ink); }
   .costar :global(svg) { width: 34px; height: 34px; }
-  .costar small { font-size: 11px; }
+  .costar small { font-size: 11px; white-space: nowrap; }
   .adopt { padding: 10px 20px 0; font-size: 12.5px; }
   .issue { padding: 10px 20px 0; color: var(--danger, #ff9d9d); }
   .go { display: flex; gap: 8px; padding: 14px 20px 18px; border-top: 1px solid var(--stroke); }
@@ -168,7 +171,8 @@
     .maker { padding-top: 52px; position: relative; }
     .picks { border: 0; flex: none; display: flex; gap: 10px; overflow-x: auto; padding: 8px 14px 10px; scrollbar-width: none; }
     .pick { flex: none; width: 82px; }
-    .costar { padding: 4px 14px; }
+    .costar { padding: 4px 0 4px 14px; }
+    .friends { padding-right: 14px; }
     .go { padding: 10px 14px calc(14px + env(safe-area-inset-bottom)); }
   }
   @media (prefers-reduced-motion: reduce) { .thumb { transition: none; } }
