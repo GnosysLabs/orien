@@ -19275,16 +19275,20 @@
     emoPaint();
     if (!phone) setTimeout(() => $("emo-q").focus({ preventScroll: true }), 30);
   }
-  // Fits the part of the screen you can see: on a phone the keyboard
-  // takes the bottom of it while you search.
+  // Fits the part of the screen you can see: under the camera and the
+  // clock, over the home bar, and on a phone the keyboard takes the
+  // bottom of it while you search.
   function emoPlace() {
     const card = $("emo-card"), r = emo.was.getBoundingClientRect(), edge = 12;
-    const vv = window.visualViewport, tall = vv ? Math.min(window.innerHeight, vv.height + vv.offsetTop) : window.innerHeight;
-    const w = Math.min(352, innerWidth - edge * 2), h = Math.min(420, tall - edge * 2);
+    const vv = window.visualViewport, style = getComputedStyle(document.documentElement);
+    const safe = (side) => parseFloat(style.getPropertyValue("--safe-" + side)) || 0;
+    const high = Math.max(safe("top"), vv ? vv.offsetTop : 0) + edge;
+    const low = Math.min(innerHeight - safe("bottom"), vv ? vv.height + vv.offsetTop : innerHeight) - edge;
+    const w = Math.min(352, innerWidth - edge * 2), h = Math.min(420, low - high);
     card.style.width = w + "px";
     card.style.height = h + "px";
     let top = r.top - h - 6;
-    if (top < edge) top = r.bottom + 6 + h <= tall - edge ? r.bottom + 6 : Math.max(edge, tall - edge - h);
+    if (top < high) top = r.bottom + 6 + h <= low ? r.bottom + 6 : Math.max(high, low - h);
     card.style.top = top + "px";
     card.style.left = Math.max(edge, Math.min(r.right - w, innerWidth - edge - w)) + "px";
   }
