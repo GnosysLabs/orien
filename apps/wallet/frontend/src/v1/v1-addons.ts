@@ -179,13 +179,13 @@ export function closeOrienTube() {
   void unmount(app);
   host.remove();
 }
-export function openOrienTube(options: Omit<ComponentProps<typeof V1OrienTube>, 'close'>) {
+export function openOrienTube(options: Omit<ComponentProps<typeof V1OrienTube>, 'language' | 'close'>) {
   if (tube || collectables || nexus || shop || village || portfolio || crew || !options.current()) return;
   const host = document.createElement('div');
   host.className = 'orien v1-addon-host';
   host.setAttribute('data-no-i18n', '');
   document.body.appendChild(host);
-  const app = mount(V1OrienTube, { target: host, props: { ...options, close: closeOrienTube } }) as NonNullable<typeof tube>['app'];
+  const app = mount(V1OrienTube, { target: host, props: { ...options, language: language(), close: closeOrienTube } }) as NonNullable<typeof tube>['app'];
   tube = { host, app };
 }
 

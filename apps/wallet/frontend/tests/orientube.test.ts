@@ -160,4 +160,12 @@ test('the player address is the one the app lets through', () => {
   const [start, between, before, end] = ['strip_prefix\\("(https://player[^"]+)"', 'split_once\\("(\\?token=)"', 'split_once\\("(&expires=)"', 'expiry\\.strip_suffix\\("([^"]+)"']
     .map(part => new RegExp(part).exec(guard)?.[1])
   assert.equal(url, `${start}123/${id}${between}${token}${before}1800000000${end}`)
+  // The bundled phone app goes through our own page, which must take the same grant apart.
+  const page = readFileSync(new URL('../../../../web/public/embed/orientube/index.html', import.meta.url), 'utf8')
+  const hash = new RegExp(/var m = \/(.+)\/\.exec/.exec(page)![1]!)
+  for (const at of [{ protocol: 'tauri:', hostname: 'localhost' }, { protocol: 'http:', hostname: 'tauri.localhost' }]) {
+    const wrapped = new URL(playerUrl(123, id, token, 1800000000, at))
+    assert.equal(wrapped.origin + wrapped.pathname, 'https://orien.network/embed/orientube/')
+    assert.deepEqual(hash.exec(wrapped.hash)?.slice(1), ['123', id, token, '1800000000'])
+  }
 })

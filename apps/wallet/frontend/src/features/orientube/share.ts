@@ -11,8 +11,13 @@ const guid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const link = new RegExp('(?:^|\\n)(https://orien\\.network/community/\\?video=(' + guid + '))$');
 /** The signed player. The app blocks any other address (`orientube_player` in live.rs), so a
  *  change here, even one more parameter, needs the same change there and a new build of the app. */
-export const playerUrl = (library: number, id: string, token: string, expires: number) =>
-  `https://player.mediadelivery.net/embed/${library}/${id}?token=${token}&expires=${expires}&autoplay=true`;
+export const playerUrl = (library: number, id: string, token: string, expires: number, at: At | undefined = globalThis.location) =>
+  packaged(at) ? `https://orien.network/embed/orientube/#${library}/${id}/${token}/${expires}` : `https://player.mediadelivery.net/embed/${library}/${id}?token=${token}&expires=${expires}&autoplay=true`;
+/** The bundled app gives Bunny no web address as referrer, and Bunny then refuses to play.
+ *  There a page on our site holds the player (web/public/embed/orientube). */
+type At = Pick<Location, 'protocol' | 'hostname'>;
+const packaged = (at?: At) => at?.protocol === 'tauri:' || at?.hostname === 'tauri.localhost';
+export const playerOrigins = ['https://player.mediadelivery.net', 'https://orien.network'];
 export const videoLink = (id: string) => 'https://orien.network/community/?video=' + id;
 
 /** The video a post or message shares: only an exact link on its last line counts. */

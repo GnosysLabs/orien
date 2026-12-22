@@ -1,11 +1,20 @@
 # OrienTube beta
 
-The beta is visible only in Orien Wallet 2.0 Live on Mac. The Live server
+The beta is visible in Orien Wallet 2.0 Live on Mac and in the phone apps. The Live server
 sets `VITE_ORIEN_LIVE_VIDEO`. Use `pnpm build:live` in `apps/wallet/frontend`
 after changes to native routes, then quit and reopen Live. The player receives
 only the app origin as a referrer. Packaged Apple WebKit omitted the referrer
 from `tauri://localhost`, and Bunny returned HTTP 403 even with a valid token.
-Keep packaged and phone shortcuts hidden until playback works there.
+The phone apps therefore frame `https://orien.network/embed/orientube/`
+(`web/public/embed/orientube`), which holds the player and passes its messages on.
+The grant comes after the `#`, so it never reaches our web server. Nginx lets the
+apps frame everything under `/embed/`. Without that page on the site, phones show
+a blank player. The packaged computer app stays hidden: its `frame-src` allows
+only the YouTube page so far.
+
+On phones OrienTube is on Home's first page (`V1OrienTube.svelte`, with Settings on
+the second), and shared videos open it from posts and chats. Its Market routes are
+allowed in `apps/wallet/src/board.rs`.
 
 OrienTube opens inside Orien Wallet. It has no public page or search listing. The wallet asks Market for the feed and individual playback grants
 using its existing signed-in session. Members need a verified wallet, and any of
@@ -72,8 +81,8 @@ draw a card from the viewer's own feed (thumbnail, title, creator, length). Olde
 wallets and the website show the link, which opens Community. The link gives no
 access: playback still needs a grant for a signed-in, verified member. A removed
 or blocked video shows Not available. One past the latest 200 is read by its `id`.
-The card opens OrienTube only where it can play (Live). Elsewhere, phones
-included, it says the video can't play in that app yet. Market needs no change.
+The card opens OrienTube only where it can play (Live and phones). Elsewhere
+it says the video can't play in that app yet. Market needs no change.
 
 **Send in DM** lists the people last written with, or finds a member by name, and
 sends the same link as a direct message. Shared videos and collectables show as

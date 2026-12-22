@@ -8429,7 +8429,7 @@
   const $ = (id) => document.getElementById(id);
   if (handset) {
     const grid = document.querySelector("#home .actions.five");
-    for (const id of ["activity", "world", "nexus", "crew", "collectables"]) $("go-" + id).hidden = false;
+    for (const id of ["activity", "world", "nexus", "crew", "collectables", "orientube"]) $("go-" + id).hidden = false;
     // Move the existing controls so handlers, network availability and badges stay intact.
     const pages = document.createElement("div");
     pages.className = "shortcut-pages";
@@ -8446,7 +8446,7 @@
       button.append(label);
       row.append(button);
     }
-    for (const id of ["send","receive","activity","wc","messages","market","world","crew","nexus","explorer-tile","collectables","settings-tile"]) {
+    for (const id of ["send","receive","activity","wc","messages","market","world","crew","nexus","explorer-tile","collectables","orientube"]) {
       addShortcut(grid, id);
     }
     addShortcut(more, "staking");
@@ -8454,7 +8454,6 @@
     addShortcut(more, "contacts-tile");
     // Collectables took Articles' place on page one; Articles moves here, handler and all.
     addShortcut(more, "articles");
-    // Keep OrienTube hidden until packaged WebKit playback is supported.
     if (!android) {
       const rigs = $("go-rigs");
       rigs.className = "tile";
@@ -8467,6 +8466,8 @@
       // Mine already has a live label and opens both This phone and Your rigs.
       more.append($("go-mine"));
     }
+    // OrienTube took Settings' place on page one; Settings closes page two.
+    addShortcut(more, "settings-tile");
 
     const dots = document.querySelectorAll(".shortcut-dots button");
     let selected = 0;
@@ -18172,7 +18173,7 @@
       if (!piece || !$("lock-veil").hidden) return;
       const viewer = board.me?.id ?? null;
       const current = () => (board.me?.id ?? null) === viewer && $("lock-veil").hidden;
-      this.dispose = OrienV1.mountSharedPiece(this, { piece, viewer, invoke, current, pay: viewer ? phonePay(current) : undefined });
+      this.dispose = OrienV1.mountSharedPiece(this, { piece, viewer, invoke, current, pay: viewer ? phonePay(current) : undefined, watch: openOrienTube });
     }
   });
   function cmCard(post, inThread, spot) {
@@ -20846,13 +20847,15 @@
     v1.mountPieces($("sl-featured"), featured ? { ...base, show: "featured", featured } : null);
     v1.mountPieces($("sl-pieces"), owned.length ? { ...base, show: "pieces", owned } : null);
   }
-  function openOrienTube() {
+  function openOrienTube(start) {
     if (!handset || !window.OrienV1?.openOrienTube || !$("lock-veil").hidden) return;
     if (!board.me) { signinReturn = "orientube"; resetSignin(); show("board-signin"); return; }
     const viewer = board.me.id;
     const current = () => board.me?.id === viewer && $("lock-veil").hidden;
     feel("selection");
-    OrienV1.openOrienTube({ viewer, current });
+    OrienV1.openOrienTube({ viewer, invoke, current, start,
+      message: (person) => { OrienV1.closeOrienTube(); messagePerson(person, "inbox"); },
+      profile: (name) => { OrienV1.closeOrienTube(); openPerson(name, "home"); } });
   }
   function openCollectables() {
     if (!handset || !window.OrienV1?.openCollectables || !$("lock-veil").hidden) return;
@@ -20891,6 +20894,7 @@
     };
   }
   $("go-collectables").onclick = openCollectables;
+  $("go-orientube").onclick = () => openOrienTube();
   // An orien.network/c/ link in some words: {slug?, code?}. Phones only:
   // a computer keeps its links in the browser.
   function crewLinkIn(text) {

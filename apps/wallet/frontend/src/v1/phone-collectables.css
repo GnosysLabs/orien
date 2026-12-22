@@ -15,3 +15,8 @@
 /* 1.x styles .primary and .action for its own screens; 2.0's buttons are ink on the ground. */
 .phone-collectables .action.primary { width: auto; height: auto; background: var(--ink); color: var(--ground); border-color: transparent; box-shadow: none; font-weight: 600; }
 .phone-collectables .action.primary:disabled { opacity: .4; }
+/* 1.x's own page header rule reaches the dialogs' headers too. */
+.v1-addon-host .phone-collectables .layer header { height: auto; margin: 0; padding: 22px 14px 6px 26px; justify-content: flex-start; }
+/* 1.x's balance card and pills share their names with the creator page's. */
+.v1-addon-host .phone-collectables .creator .card { color: var(--ink); box-shadow: none; border-radius: 0; animation: none; }
+.v1-addon-host .phone-collectables .creator .pill.round { width: 44px; padding: 0; }

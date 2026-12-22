@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Video</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  iframe { display: block; width: 100%; height: 100%; border: 0; }
+</style>
+</head>
+<body>
+<!-- The phone apps frame this page to play OrienTube videos: inside the app
+     Bunny gets no https referrer and refuses. The playback grant comes after
+     the # (library/video/token/expires), so it is never sent to this server.
+     Anything else shows nothing. Player messages pass through both ways. -->
+<script>
+  (function () {
+    var m = /^#(\d{1,19})\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/([0-9a-f]{64})\/(\d{1,19})$/.exec(location.hash);
+    if (!m) return;
+    var player = 'https://player.mediadelivery.net';
+    var f = document.createElement('iframe');
+    f.src = player + '/embed/' + m[1] + '/' + m[2] + '?token=' + m[3] + '&expires=' + m[4] + '&autoplay=true';
+    f.title = 'Video';
+    f.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
+    f.allowFullscreen = true;
+    f.referrerPolicy = 'origin';
+    window.addEventListener('message', function (e) {
+      if (e.source === f.contentWindow && e.origin === player) window.parent.postMessage(e.data, '*');
+      else if (e.source === window.parent && window.parent !== window) f.contentWindow.postMessage(e.data, player);
+    });
+    document.body.appendChild(f);
+  })();
+</script>
+</body>
+</html>

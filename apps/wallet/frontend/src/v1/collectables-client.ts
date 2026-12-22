@@ -8,7 +8,7 @@ import type { Invoke } from './crew-client.ts';
 
 /** The Market's own words become the sentences the page shows; failures to reach it
  *  become the codes the page retries on. */
-function refusal(error: unknown): string {
+export function refusal(error: unknown): string {
   const said = String(error ?? '').replace(/[‘’]/g, "'").replace(/^Error: /, '');
   const reason = said.toLowerCase();
   if (/^signin:|sign in|signed-out/.test(reason)) return 'signed-out';

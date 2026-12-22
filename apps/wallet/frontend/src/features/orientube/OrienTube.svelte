@@ -13,7 +13,7 @@
   import Share2 from '@lucide/svelte/icons/share-2';
   import ShareDialog from '../collectables/ShareDialog.svelte';
   import { sharing } from '../collectables/share.ts';
-  import { age, duration, newest, oneVideo, playerUrl, videoLink, views } from './share.ts';
+  import { age, duration, newest, oneVideo, playerOrigins, playerUrl, videoLink, views } from './share.ts';
   import { words } from './words.svelte.ts';
   import Languages from '@lucide/svelte/icons/languages';
   import Expand from '@lucide/svelte/icons/maximize-2';
@@ -60,7 +60,7 @@
   type Playback = { description?: string; library: number; token: string; expires: number };
 
   // The parent keys this page by account. Never reuse a feed, file or iframe between accounts.
-  let { viewer, menu, banner, picture, signIn, start, leave, away = false, reopen, current = () => true,
+  let { viewer, menu, banner, picture, signIn, start, leave, away = false, reopen, current = () => true, phone = false,
     community, memory, tip, message, profile }: {
     /** For creators' profiles: the same loader Community and Messages use. */
     community?: CommunityClient; memory?: FeedMemory; tip?: Tip;
@@ -69,6 +69,8 @@
     start?: string; leave?: () => void;
     /** Another page is showing: only the small player does. */
     away?: boolean; reopen?: () => void;
+    /** On a phone the menu is Back itself, so the title stays put. */
+    phone?: boolean;
     viewer?: number; menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
     picture?: (file: string) => Promise<string>; signIn?: () => void; current?: () => boolean;
   } = $props();
@@ -324,7 +326,7 @@
       if (playerState === 'loading') playerState = 'slow';
     }, 12000);
     function ready(event: MessageEvent) {
-      if (event.origin !== 'https://player.mediadelivery.net' || event.source !== frame.contentWindow) return;
+      if (!playerOrigins.includes(event.origin) || event.source !== frame.contentWindow) return;
       let data = event.data;
       if (typeof data === 'string') {
         try { data = JSON.parse(data); } catch { return; }
@@ -339,7 +341,7 @@
       else if (data?.event === 'pause' || data?.event === 'ended') stopped = true;
     }
     function blocked(event: SecurityPolicyViolationEvent) {
-      if (event.effectiveDirective === 'frame-src' && event.blockedURI.startsWith('https://player.mediadelivery.net')) {
+      if (event.effectiveDirective === 'frame-src' && playerOrigins.some(origin => event.blockedURI.startsWith(origin))) {
         playerState = 'blocked';
       }
     }
@@ -707,7 +709,7 @@
   <header data-tauri-drag-region>
     {#if !away}
     {@render menu()}
-    {#if shown || uploading || editing || creator}
+    {#if !phone && (shown || uploading || editing || creator)}
       <button class="return" bind:this={backButton} disabled={publishing || saving} onclick={back}>
         <ArrowLeft size={17}/>{shown && editing ? t('Back to video') : shown && shown.video.id === start && leave ? t('Back') : creator?.outside && leave && !shown && !editing ? t('Back') : creator && (shown || editing) ? format('Back to {0}', creator.name) : creator?.from ? t('Back to video') : mine ? format('Back to {0}', t('My videos')) : tab === 'review' ? format('Back to {0}', t('Review')) : tab === 'following' ? format('Back to {0}', t('Following')) : t(query ? 'Back to results' : 'Back to videos')}
       </button>
@@ -832,8 +834,8 @@
             <label class="search"><Search size={16}/><input aria-label={t('Search videos or creators')} type="search" placeholder={t('Search videos or creators')} bind:value={query}/></label>
             <button class="pill" aria-label={t('Translate videos and comments')} title={t('Translate videos and comments')} aria-pressed={words.on}
               disabled={switching} onclick={toggleTranslation}><Languages size={15}/></button>
-            <button class="pill" aria-label={t('Refresh')} disabled={loading} onclick={refresh}><Refresh size={15}/></button>
-            <button class="pill publish" disabled={!feed} onclick={() => {uploading = true; scroll.scrollTop = 0;}}><Upload size={15}/>{t('Upload')}</button>
+            <button class="pill again" aria-label={t('Refresh')} disabled={loading} onclick={refresh}><Refresh size={15}/></button>
+            <button class="pill publish" title={t('Upload')} disabled={!feed} onclick={() => {uploading = true; scroll.scrollTop = 0;}}><Upload size={15}/><span>{t('Upload')}</span></button>
           </div>
         {/if}
         {#if error}<p role="alert">{error}</p>{/if}
@@ -1082,6 +1084,19 @@
     .details { width:100%; }
     .feature::after { background:linear-gradient(transparent,rgba(10,8,20,.7) 48%,rgba(10,8,20,.9)); }
     .shelf { grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr)); }
+  }
+  /* A phone: the lists in one row, search with its two buttons in the next. */
+  @container tube (max-width:480px) {
+    .toolbar { flex-wrap:wrap; gap:10px 8px; }
+    .toolbar > .tube-row { width:100%; justify-content:flex-start; overflow-x:auto; scrollbar-width:none; }
+    .toolbar .tube-row .pill { flex:none; }
+    .toolbar .search { order:0; flex:1; width:auto; }
+    .toolbar .again, .toolbar .publish span { display:none; }
+    .toolbar > .pill { flex:none; width:42px; padding:0; margin:0 !important; }
+    .info.tube-row { flex-wrap:wrap; gap:16px 8px; }
+    .info > div { width:100%; }
+    .info > div:last-child { flex-wrap:wrap; justify-content:flex-start; }
+    .info > div:last-child:empty { display:none; }
   }
   @container tube (max-width:355px) {
     .toolbar .pill { padding:0 7px; font-size:12px; gap:4px; }
