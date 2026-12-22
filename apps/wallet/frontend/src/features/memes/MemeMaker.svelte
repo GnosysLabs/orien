@@ -37,6 +37,19 @@
   const T = $derived(template(meme.template));
   const full = $derived<Meme>({ ...meme, lang: own, actors });
   const costar = $derived(T.cast.some(c => c.who));
+  // You may follow hundreds: their Oriens are drawn as you scroll to them.
+  const BATCH = 24;
+  let drawn = $state(BATCH);
+  function along(row: HTMLElement) {
+    if (drawn < (troupe?.friends.length ?? 0) && row.scrollLeft + row.clientWidth * 2 > row.scrollWidth) drawn += BATCH;
+  }
+  /** A mouse wheel only turns up and down; the row goes sideways. */
+  function wheel(event: WheelEvent & { currentTarget: HTMLElement }) {
+    const row = event.currentTarget;
+    if (event.shiftKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX) || row.scrollWidth <= row.clientWidth) return;
+    event.preventDefault();
+    row.scrollLeft += event.deltaMode ? event.deltaY * 30 : event.deltaY;
+  }
   // Someone else's scene stays theirs to be credited for until another is picked.
   const remix = $derived(from && from.meme.template === meme.template ? from : undefined);
   const thumbs = $derived(Object.fromEntries(templates.map(item => [item.id, scene(item, actors)])));
@@ -107,10 +120,12 @@
           </button>
         {/each}
       </div>
-      {#if costar && troupe?.friends.length}
+      {#if costar && troupe && !troupe.friends.length}
+        <p class="muted nobody">{t('Follow people to put their Oriens in your memes.')}</p>
+      {:else if costar && troupe}
         <div class="costar"><span>{t('Starring')}</span>
-          <div class="friends">
-            {#each troupe.friends as person (person.id)}
+          <div class="friends" onscroll={event => along(event.currentTarget)} onwheel={wheel}>
+            {#each troupe.friends.slice(0, drawn) as person (person.id)}
               <button aria-label={person.name} aria-pressed={person.id === friend?.id} onclick={() => friend = person}>
                 {@html drawOrien(person.seed, { stage: person.stage as Stage, evo: person.evo, outfit: person.outfit, close: true, still: true })}<small>{person.name}</small>
               </button>
@@ -156,6 +171,7 @@
   .costar button[aria-pressed=true] { background: var(--selected); color: var(--ink); }
   .costar :global(svg) { width: 34px; height: 34px; }
   .costar small { font-size: 11px; white-space: nowrap; }
+  .nobody { padding: 12px 20px; border-top: 1px solid var(--stroke); font-size: 12.5px; }
   .adopt { padding: 10px 20px 0; font-size: 12.5px; }
   .issue { padding: 10px 20px 0; color: var(--danger, #ff9d9d); }
   .go { display: flex; gap: 8px; padding: 14px 20px 18px; border-top: 1px solid var(--stroke); }
@@ -173,6 +189,7 @@
     .pick { flex: none; width: 82px; }
     .costar { padding: 4px 0 4px 14px; }
     .friends { padding-right: 14px; }
+    .nobody { padding: 10px 14px; }
     .go { padding: 10px 14px calc(14px + env(safe-area-inset-bottom)); }
   }
   @media (prefers-reduced-motion: reduce) { .thumb { transition: none; } }
