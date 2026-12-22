@@ -1,12 +1,14 @@
 <script lang="ts">
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import { tick } from 'svelte';
   import { display } from '../../preferences.svelte.ts';
   import { errorText, isFinished, type Order } from '../../services/exchange.ts';
-  import { approx, exchangeFailure, offerTitle, orderTitle, stageLine } from './copy.ts';
+  import { bookUnit, effective, ornText, priceIn } from '../../services/market.ts';
+  import { exchangeFailure, offerTitle, orderTitle, stageLine } from './copy.ts';
   import { engineText } from './engine.ts';
   import { cancelButton, cancelStatus, idle, tapCancel } from './cancelling.ts';
+  import { openLines, orderLine, reveal, solText, type OrderLine } from './openOrders.ts';
   import type { ExchangeSession } from './session.svelte.ts';
-  import { cardOf, sellCard } from './share.ts';
   import ShareOffer from './ShareOffer.svelte';
 
   export type Tab = 'open' | 'history' | 'trades' | 'balances';
@@ -18,19 +20,40 @@
   let problem = $state('');
   let busy = $state(false);
 
-  const newest = (a: Order, b: Order) => b.created - a.created;
-  const under = $derived(session.orders.filter(o => !isFinished(o)).sort(newest));
-  const finished = $derived(session.orders.filter(isFinished).sort(newest));
+  const buys = $derived(session.book?.offers ?? []);
+  const lines = $derived(openLines(session.orders, session.myOffers, session.offers, buys));
+  const finished = $derived(session.orders.filter(isFinished).sort((a, b) => b.created - a.created));
   const completed = $derived(finished.filter(o => o.stage === 'done'));
-  // An open offer that already has its own order row is not listed twice.
-  const offers = $derived(tab === 'open' ? session.myOffers.filter(o => !session.orders.some(r => r.offer === o.id)) : []);
   const tabs = $derived([
-    { id: 'open' as Tab, label: t('Open orders'), count: under.length + offers.length },
+    { id: 'open' as Tab, label: t('Open orders'), count: lines.length },
     { id: 'history' as Tab, label: t('Order history'), count: finished.length },
     { id: 'trades' as Tab, label: t('My trades'), count: completed.length },
     { id: 'balances' as Tab, label: t('Wallet balances'), count: 0 },
   ]);
-  const list = $derived(tab === 'open' ? under : tab === 'history' ? finished : completed);
+  const list = $derived(tab === 'open' ? lines : (tab === 'history' ? finished : completed).map(o => orderLine(o, session.offers, buys)));
+  // Written as the order book writes them, so an order reads the same in both.
+  const shownMoney = $derived(effective(session.money, session.rates));
+  const code = $derived(shownMoney === 'sol' ? 'SOL' : shownMoney.toUpperCase());
+  const price = (sol: number) => shownMoney === 'sol' ? bookUnit(sol) : priceIn(sol, shownMoney, session.rates, settings.language);
+  const total = (sol: number) => shownMoney === 'sol' ? solText(sol) : priceIn(sol, shownMoney, session.rates, settings.language);
+  let section = $state<HTMLElement>();
+  let tabsRow = $state<HTMLElement>();
+  let headRow = $state<HTMLElement>();
+  /** The order of the row pointed at in the book comes into view. */
+  $effect(() => {
+    if (session.linked?.from !== 'book' || tab !== 'open') return;
+    const { row } = session.linked;
+    void tick().then(() => {
+      const line = section?.querySelector<HTMLElement>(`[data-row="${row}"]`);
+      if (section && line) reveal(section, line, (tabsRow?.offsetHeight ?? 0) + (headRow?.offsetHeight ?? 0));
+    });
+  });
+  /** Pointing at an order lights up its row in the book. */
+  const point = (line: OrderLine) => line.row && tab === 'open' ? {
+    onmouseenter: () => session.link(line.row, 'orders'), onmouseleave: () => session.link(undefined, 'orders'),
+    onfocusin: () => session.link(line.row, 'orders'), onfocusout: () => session.link(undefined, 'orders'),
+  } : {};
+  function show(id: string) { session.link(undefined, 'orders'); open(id); }
   let withdrawing = $state<number>();
   /** Cancelled here: said at once, before the list catches up. */
   let cancelling = $state(idle());
@@ -58,8 +81,15 @@
   }
 </script>
 
-<section aria-label={t('Your orders')}>
-  <nav class="kinds" data-sticky-header>
+{#snippet figures(line: OrderLine)}
+  <span class="price">{price(line.price)}{#if shownMoney !== 'sol'}<small>{bookUnit(line.price)} SOL</small>{/if}</span>
+  <span class="r">{ornText(line.orn, settings.language)}{#if line.filled > 0 && line.filled < line.total}<small>{d.format('{0} of {1} ORN filled',
+    ornText(line.filled, settings.language), ornText(line.total, settings.language))}</small>{/if}</span>
+  <span class="r">{total(line.sol)}{#if shownMoney !== 'sol'}<small>{solText(line.sol)} SOL</small>{/if}</span>
+{/snippet}
+
+<section aria-label={t('Your orders')} bind:this={section}>
+  <nav class="kinds" data-sticky-header bind:this={tabsRow}>
     {#each tabs as item (item.id)}
       <button type="button" aria-pressed={tab === item.id} onclick={() => tab = item.id}>{item.label}{#if item.count}<sup>{item.count}</sup>{/if}</button>
     {/each}
@@ -79,40 +109,44 @@
     <p class="none">{engineText(session.problem, d)}</p>
   {:else if !session.mine.signedIn}
     <p class="none">{t('Sign in to Orien Network under Community to use the exchange.')}</p>
-  {:else if !list.length && !offers.length}
+  {:else if !list.length}
     <p class="none">{tab === 'open' ? t('No open orders') : tab === 'history' ? t('No finished swaps yet') : t('No trades yet')}</p>
   {:else}
-    <div class="line head" aria-hidden="true"><span>{t('Order')}</span><span>{t('Status')}</span><span class="r">{t('Total')}</span><span></span><span></span></div>
-    {#each offers as offer (offer.id)}
-      <div class="line mine">
-        <span class="title">{offerTitle(offer, d)}</span>
-        <span>{offer.offline ? t('Seller offline') : t('On the order book · waiting for a buyer')}</span>
-        <span class="r">{approx(offer.sol, session.money, session.rates, settings.language)}</span>
-        <span class="acts">
-          <ShareOffer offer={sellCard(offer)} solana={session.rates}/>
-          <button class="action" disabled={busy} onclick={() => void withdraw(Number(offer.id))} onblur={() => { if (!asking) withdrawing = undefined; }}>
-            {withdrawing === offer.id ? t('Tap again to withdraw') : t('Withdraw')}</button>
-        </span>
-        <span></span>
-      </div>
-    {/each}
-    {#each list as order (order.id)}
-      {@const said = cancelStatus(cancelling, order.id, order.stage)}
-      {@const button = order.canCancel ? cancelButton(cancelling, order.id, 'Cancel') : null}
-      {@const card = said ? undefined : cardOf(order, session.offers, session.book?.offers ?? [])}
-      <div class="line" role="presentation" onclick={() => open(order.id)}>
-        <button class="title" onclick={e => { e.stopPropagation(); open(order.id); }}>{orderTitle(order, d)}</button>
-        <span>{said ? t(said) : stageLine(order, d, true)}</span>
-        <span class="r">{approx(order.sol, session.money, session.rates, settings.language)}</span>
-        <span class="acts" role="presentation" onclick={e => e.stopPropagation()}>
-          {#if card}<ShareOffer offer={card} solana={session.rates}/>{/if}
-          {#if button}
-            <button class="action" disabled={busy || button.disabled} aria-busy={cancelling.working === order.id} onclick={() => void cancel(order)} onblur={() => { if (cancelling.working === undefined) cancelling = { ...cancelling, confirming: undefined }; }}>
-              {t(button.label)}</button>
-          {/if}
-        </span>
-        <ChevronRight size={14}/>
-      </div>
+    <div class="line head" data-sticky-header bind:this={headRow} aria-hidden="true"><span>{t('Order')}</span>
+      <span>{d.format('Price ({0})', code)}{#if tab === 'open' && shownMoney !== 'sol'}<small>{t('Fixed in SOL')}</small>{/if}</span>
+      <span class="r">{t('Size (ORN)')}</span><span class="r">{d.format('Total ({0})', code)}</span><span class="status">{t('Status')}</span><span></span><span></span></div>
+    {#each list as line (line.id)}
+      {@const { order, offer } = line}
+      {#if order}
+        {@const said = cancelStatus(cancelling, order.id, order.stage)}
+        {@const button = order.canCancel ? cancelButton(cancelling, order.id, 'Cancel') : null}
+        <div class="line {line.side}" class:live={!!line.row && !said} class:linked={session.linked?.row === line.row && !!line.row} data-row={line.row} role="presentation"
+          onclick={() => show(order.id)} {...point(line)}>
+          <button class="title" aria-label={orderTitle(order, d)} onclick={e => { e.stopPropagation(); show(order.id); }}>{t(line.side === 'buy' ? 'Buy' : 'Sell')}</button>
+          {@render figures(line)}
+          <span class="status">{said ? t(said) : line.row ? t('Live on the order book') : stageLine(order, d, true)}</span>
+          <span class="acts" role="presentation" onclick={e => e.stopPropagation()}>
+            {#if line.card && !said}<ShareOffer offer={line.card} solana={session.rates}/>{/if}
+            {#if button}
+              <button class="action" disabled={busy || button.disabled} aria-busy={cancelling.working === order.id} onclick={() => void cancel(order)} onblur={() => { if (cancelling.working === undefined) cancelling = { ...cancelling, confirming: undefined }; }}>
+                {t(button.label)}</button>
+            {/if}
+          </span>
+          <ChevronRight size={14}/>
+        </div>
+      {:else if offer}
+        <div class="line mine {line.side}" class:live={!offer.offline} class:linked={session.linked?.row === line.row} data-row={line.row} role="presentation" {...point(line)}>
+          <span class="title" title={offerTitle(offer, d)}>{t('Sell')}</span>
+          {@render figures(line)}
+          <span class="status">{offer.offline ? t('Seller offline') : t('Live on the order book')}</span>
+          <span class="acts">
+            {#if line.card}<ShareOffer offer={line.card} solana={session.rates}/>{/if}
+            <button class="action" disabled={busy} onclick={() => void withdraw(Number(offer.id))} onblur={() => { if (!asking) withdrawing = undefined; }}>
+              {withdrawing === offer.id ? t('Tap again to withdraw') : t('Withdraw')}</button>
+          </span>
+          <span></span>
+        </div>
+      {/if}
     {/each}
   {/if}
   {#if asking}
@@ -130,12 +164,21 @@
   .kinds button:hover, .kinds button[aria-pressed=true] { color: var(--ink); }
   .kinds button[aria-pressed=true]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); }
   sup { margin-left: 6px; font-size: 11px; color: var(--dim); vertical-align: baseline; }
-  .line { display: grid; flex: none; grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(70px, .8fr) auto 16px; align-items: center; gap: 14px; min-height: 46px; padding: 10px var(--gx); line-height: 1.35; border-bottom: 1px solid var(--divider); color: var(--dim); cursor: pointer; }
+  /* Only the status gives way to the buttons, so the figures stand in line from row to row. */
+  .line { display: grid; flex: none; grid-template-columns: 74px 13% 12% 12% minmax(0, 1fr) auto 16px; align-items: center; gap: 14px; min-height: 46px; padding: 6px var(--gx); line-height: 1.35; border-bottom: 1px solid var(--divider); color: var(--dim); cursor: pointer; }
   .line.bal { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); cursor: default; }
-  .line.head { min-height: 33px; padding-block: 0; font-size: 11.5px; cursor: default; }
+  /* The headings stay under the tabs as the orders scroll. */
+  .line.head { top: 43px; min-height: 33px; padding-block: 3px; font-size: 11.5px; cursor: default; }
   .line:not(.head):not(.bal):hover { background: var(--surface); }
+  .line.linked, .line.linked:not(.head):not(.bal):hover { background: color-mix(in srgb, var(--accent) 24%, transparent); }
   .title { text-align: left; color: var(--ink); font-weight: 520; }
+  .sell .title { color: color-mix(in srgb, var(--danger, #e5675d) 72%, var(--dim)); }
+  .buy .title { color: color-mix(in srgb, var(--good) 78%, var(--dim)); }
   .r { text-align: right; }
+  .line:not(.head):not(.bal) > .price, .line:not(.head):not(.bal) > .r { color: var(--ink); }
+  .line:not(.head) > .price, .line:not(.head) > .r { white-space: nowrap; }
+  small { display: block; white-space: normal; font-size: 11.5px; line-height: 1.3; color: var(--dim); }
+  .status { padding-inline-start: 14px; }
   .line :global(svg) { color: var(--dim); }
   .acts { display: flex; align-items: center; justify-content: flex-end; gap: 8px; cursor: default; }
   .acts :global(.action) { min-height: 28px; }
@@ -145,12 +188,14 @@
   .none { margin: 0; padding: 32px var(--gx); text-align: center; color: var(--dim); font-size: 12.5px; }
   .note { display: flex; justify-content: space-between; gap: 10px; margin: 0; padding: 10px var(--gx); color: var(--quiet); font-size: 12.5px; border-bottom: 1px solid var(--divider); }
   .note button { color: var(--dim); }
-  @container (max-width: 760px) {
-    .line:not(.bal) { grid-template-columns: minmax(0, 1fr) auto 16px; row-gap: 2px; }
-    .line.head { display: none; }
-    .line:not(.bal) > :nth-child(2) { grid-row: 2; grid-column: 1; font-size: 12px; }
-    .line:not(.bal) > :nth-child(3) { display: none; }
-    .line:not(.bal) > :nth-child(4) { grid-row: 1 / span 2; grid-column: 2; }
-    .line:not(.bal) > :nth-child(5) { grid-row: 1 / span 2; grid-column: 3; }
+  /* Narrower, an order's status shows under its figures, and only when it is not simply waiting on the book. */
+  @container (max-width: 1200px) {
+    .line:not(.bal) { grid-template-columns: 66px 15% 13% 18% minmax(0, 1fr) 14px; column-gap: 12px; row-gap: 3px; }
+    .line .status { grid-area: 2 / 2 / auto / 5; padding: 0; font-size: 12px; }
+    .line.head .status, .line.live .status { display: none; }
+    .acts { grid-column: 5; grid-row: 1 / span 2; }
+    .acts :global(.action > span) { display: none; }
+    .line > :global(:last-child) { grid-column: 6; grid-row: 1 / span 2; }
+    .line.live .acts, .line.live > :global(:last-child) { grid-row: 1; }
   }
 </style>
