@@ -31,7 +31,7 @@ export const CHANGELOG: Entry[] = [
     version: '2.5.0',
     title: 'A daily trades goal on the Exchange, offers you can share, and a meme maker',
     changes: [
-      'The Exchange has a daily goal everyone shares, called Trades today. Each finished trade fills a circle at the top of the page, and when the goal is met, every member with a verified wallet can claim Rays, whether or not they traded. The day ends at midnight UTC, and so does the time to claim.',
+      'The Exchange has a daily trades goal everyone shares. Each finished trade fills a circle at the top of the page, and when the goal is met, every member with a verified wallet can claim Rays, whether or not they traded. The day ends at midnight UTC, and so does the time to claim.',
       'Only trades whose coins really moved count towards the goal, and trades between the same two people count once a day.',
       'Share any open offer from the order book, yours or someone else’s, in Community, Orien Group Chat or a direct message. It shows as a card with what is left and the price, and on a computer its button opens that offer on the Exchange.',
       'Click an order deep in the order book to fill the form with every order down to it, up to five at once. Hovering shows the total and the worst price first. A limit order now takes every order at your price or better, and the book can show both sides, only buys or only sells.',
