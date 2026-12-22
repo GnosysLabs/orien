@@ -86,15 +86,6 @@ Held videos and reports also go to the Discord alerts and the dashboard's Report
 All of it rides on `/orientube/feed` (`report`, `review`, `decide`), so an app needs no
 new native route.
 
-## Uploads from China
-
-China's firewall gives false addresses for `video.bunnycdn.com` (on 2026-12-22, 5 of 15
-test points there reached it; `orien.network` and the video files answered at all 15). When an
-upload can't start there within 12 seconds, the wallet starts it at
-`https://orien.network/api/market/orientube/send`, and nginx passes each piece on to Bunny.
-Nothing is kept on the server. Install the nginx file before a wallet that has this; until then
-such an upload fails as it did before.
-
 ## Share a video
 
 **Share** on the watch page posts the video to Community or sends it to the
