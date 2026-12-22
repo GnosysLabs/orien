@@ -42,8 +42,9 @@
   const note = $derived(gap
     ? format('Spread {0}', price(gap.amount)) + ` (${gap.percent.toFixed(1)}%)`
     : latest ? format('Last swap · {0}', ago(latest.at, d)) : t('No trades yet'));
+  const views = [['all', 'Buy and sell orders'], ['buy', 'Buy orders only'], ['sell', 'Sell orders only']] as const;
   // The cheapest sell order shows, beside the price.
-  $effect(() => { void book; void tick().then(() => { if (asksList) asksList.scrollTop = asksList.scrollHeight; }); });
+  $effect(() => { void book; void session.bookView; void tick().then(() => { if (asksList) asksList.scrollTop = asksList.scrollHeight; }); });
 </script>
 
 {#snippet shareRow(row: Row, side: Side)}
@@ -52,11 +53,19 @@
 {/snippet}
 
 <section class:shares={share} aria-label={t('Order book')}>
-  <header><strong>{t('Order book')}</strong></header>
+  <header><strong>{t('Order book')}</strong>
+    <div class="views" role="group" aria-label={t('Order book')}>
+      {#each views as [view, label] (view)}
+        <button type="button" title={t(label)} aria-label={t(label)} aria-pressed={session.bookView === view} onclick={() => session.setBookView(view)}>
+          <i class="sell" class:out={view === 'buy'}></i><i class="buy" class:out={view === 'sell'}></i>
+        </button>
+      {/each}
+    </div>
+  </header>
   <div class="cols" aria-hidden="true">
     <span>{format('Price ({0})', code)}</span><span>{t('Size (ORN)')}</span><span>{t('Cumulative')}</span>
   </div>
-  <div class="asks" bind:this={asksList}>
+  {#if session.bookView !== 'buy'}<div class="asks" bind:this={asksList}>
     {#each [...levels.asks].reverse() as { row, total: sum, share } (row.id)}
       <div class="line"><button type="button" class="row ask" class:mine={row.mine} class:off={row.offline} title={says(row, 'buy')}
         disabled={row.mine || row.offline} onclick={() => pick(row, 'buy', reach(book.asks, row))}>
@@ -65,9 +74,9 @@
         {#if row.mine}<em class="tag">{t('Your offer')}</em>{:else if row.offline}<em class="tag">{t('Seller offline')}</em>{/if}
       </button>{@render shareRow(row, 'sell')}</div>
     {:else}<p class="none">{t('No open sell offers right now')}</p>{/each}
-  </div>
+  </div>{/if}
   <div class="middle"><b>{middle}</b><span>{note}</span></div>
-  <div class="bids">
+  {#if session.bookView !== 'sell'}<div class="bids">
     {#each levels.bids as { row, total: sum, share } (row.id)}
       <div class="line"><button type="button" class="row bid" class:mine={row.mine} title={says(row, 'sell')} disabled={row.mine} onclick={() => pick(row, 'sell', reach(book.bids, row))}>
         <i style:width={(share * 100).toFixed(1) + '%'} aria-hidden="true"></i>
@@ -75,7 +84,7 @@
         {#if row.mine}<em class="tag">{t('Your offer')}</em>{/if}
       </button>{@render shareRow(row, 'buy')}</div>
     {:else}<p class="none">{t('No open buy offers right now')}</p>{/each}
-  </div>
+  </div>{/if}
   {#if balance}
     <div class="pressure" title={`${t('B')} ${balance.buy}% · ${balance.sell}% ${t('S')}`}>
       <span><b>{t('B')}</b> {balance.buy}%</span>
@@ -88,7 +97,16 @@
 
 <style>
   section { display: flex; flex-direction: column; min-height: 0; height: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; }
-  header { flex: none; padding: 14px var(--gx) 10px; }
+  header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px var(--gx) 5px; }
+  /* Which orders show: both sides, only buys, only sells. Each button is a small book in that view. */
+  .views { flex: none; display: flex; gap: 2px; margin-inline-end: -7px; }
+  .views button { display: grid; align-content: center; justify-items: center; gap: 2px; width: 28px; height: 26px; opacity: .6; }
+  .views button:hover, .views button:focus-visible { opacity: 1; }
+  .views button[aria-pressed='true'] { background: var(--selected); opacity: 1; }
+  .views i { display: block; width: 14px; height: 5px; }
+  .views .sell { background: color-mix(in srgb, var(--danger, #e5675d) 72%, var(--dim)); }
+  .views .buy { background: color-mix(in srgb, var(--good) 78%, var(--dim)); }
+  .views .out { opacity: .25; }
   strong { font-size: 13px; font-weight: 520; color: var(--ink); }
   .cols, .row { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding-inline: var(--gx); }
   .cols { flex: none; padding-block: 7px; border-bottom: 1px solid var(--divider); font-size: 11.5px; color: var(--dim); }
@@ -121,6 +139,8 @@
   .bid .price { color: color-mix(in srgb, var(--good) 78%, var(--dim)); }
   .dim { color: var(--dim); }
   .middle { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; padding: 9px var(--gx); border-bottom: 1px solid var(--stroke); }
+  /* With only sells showing, the price sits right on the line below it. */
+  .middle:has(+ .pressure) { border-bottom: 0; }
   .middle b { font-size: 15px; font-weight: 520; color: var(--ink); letter-spacing: -.02em; }
   .middle span { font-size: 12px; color: var(--dim); }
   .pressure { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 0 var(--gx); min-height: 36px; border-top: 1px solid var(--stroke); font-size: 11.5px; color: var(--dim); }
