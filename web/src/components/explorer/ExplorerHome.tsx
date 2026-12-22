@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
-import { type Overview, addressHref, ago, checkpointHref, explore, hashrate, mapHref, orn, short } from '@/lib/explorer'
+import { type Overview, addressHref, ago, checkpointHref, explore, hashrate, mapHref, orn, short, stakeOf } from '@/lib/explorer'
 import { Card, Fact, Facts, Loading, Problem } from './Parts'
 import { TopWallets } from './TopWallets'
 
@@ -138,6 +138,7 @@ export function ExplorerHome() {
             </div>
             <ul className="divide-y divide-line">
               {overview.validators.map((validator) => {
+                const staked = stakeOf(validator)
                 const behind = validator.up && validator.epoch < overview.epoch
                 return (
                   <li
@@ -160,8 +161,9 @@ export function ExplorerHome() {
                           Staked by{' '}
                           <a href={addressHref(validator.account)} className="num hover:text-ink">
                             {short(validator.account)}
-                          </a>{' '}
-                          · {orn(validator.stake, 0)} ORN
+                          </a>
+                          {staked != null && <> · {orn(staked, 0)} ORN</>}
+                          {validator.suspended && <> · <span className="text-warn">Vote suspended</span></>}
                         </>
                       ) : (
                         'Launch validator'

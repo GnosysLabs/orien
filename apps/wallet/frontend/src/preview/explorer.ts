@@ -12,6 +12,8 @@ export function sampleExplorer(): ExplorerRead {
     stake: units(25000 + 950 * seat), account: seat < 2 ? null : address(seat + 1),
     known_as: [null, null, 'Northstar', 'Cascade', 'Bear Creek', 'Solstice'][seat] ?? null,
   }));
+  // One that fell behind: its stake is still there, its vote is not.
+  Object.assign(validators[5]!, { epoch: epoch - 17, agreed: 7, stake: '1', staked: units(73600), suspended: true });
   function checkpoint(n: number): Checkpoint {
     return {
       epoch: n, payments: counts[n % counts.length]!, released: units(2500), time: started - (epoch - 1 - n) * 3600,

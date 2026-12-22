@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { orn, type Overview } from '../../services/explorer.ts';
+  import { orn, stakeOf, type Overview } from '../../services/explorer.ts';
   import type { Destination } from '../home/panels.ts';
   let {
     overview,
@@ -52,7 +52,8 @@
   {#if full}
     <p>Additional outages before losing quorum, largest online validators first · {margin}. This estimate uses Explorer availability. Agreement shows recent checkpoints held.</p>
     {#each list as v}
-      <div class="line"><div><b>{v.known_as||v.name}</b><p>{orn(v.stake,1)} ORN · {pct(BigInt(v.stake))}</p></div>
+      {@const staked=stakeOf(v)}
+      <div class="line"><div><b>{v.known_as||v.name}</b><p>{#if staked!=null}{orn(staked,1)} ORN · {/if}{v.suspended?'Vote suspended':pct(BigInt(v.stake))}</p></div>
         <div><span class:gain={v.up} class:loss={!v.up}>{v.up?'Online':'Offline'}</span><p>{v.agreed}/{v.of} agreed</p></div></div>
     {/each}
   {/if}

@@ -1,7 +1,7 @@
 // Reuse the web Explorer's wire types and exact, integer-based ORN formatter.
 // The desktop uses its own authenticated, fixed-route transport.
 import type { AddressInfo, Checkpoint, CheckpointInfo, Overview, Top } from '../../../../../web/src/lib/explorer-data.ts';
-export { orn, hashrate } from '../../../../../web/src/lib/explorer-data.ts';
+export { orn, hashrate, stakeOf } from '../../../../../web/src/lib/explorer-data.ts';
 export type { AddressInfo, Checkpoint, CheckpointInfo, Overview, Top };
 
 export type Target = { kind: 'address'; address: string } | { kind: 'checkpoint'; epoch: number };

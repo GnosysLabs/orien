@@ -81,7 +81,7 @@
         <strong>{v.known_as || t(v.account ? 'Validator' : 'Launch validator') + ' ' + (v.seat + 1)}</strong>
         {#if v.account}<WalletLabel address={v.account} name={wallets.get(v.account)}/>
         {:else}<span>—</span>{/if}
-        <span>{v.account ? orn(v.stake) : '—'}</span><b class:good={v.agreed}>{t(v.agreed ? 'Agreed' : "Didn't answer")}</b>
+        <span>{v.suspended ? t('Vote suspended') : v.account ? orn(v.stake) : '—'}</span><b class:good={v.agreed}>{t(v.agreed ? 'Agreed' : "Didn't answer")}</b>
         {#if v.account}<ChevronRight size={14}/>{/if}
       </button>
     {:else}<div class="empty">{t('No results')}</div>{/each}
