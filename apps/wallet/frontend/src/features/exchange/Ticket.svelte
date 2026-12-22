@@ -471,6 +471,7 @@
   .kinds { flex-wrap: wrap; gap: 6px; padding-block: 8px; }
   .kinds button[aria-pressed=true] { font-weight: 560; }
   .field { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; border-top: 1px solid var(--divider); color: var(--dim); }
+  .field > span { padding-block: 8px; }
   .field input { flex: 1; min-width: 0; text-align: right; outline: none; color: var(--ink); font-size: 14px; font-weight: 500; }
   .field input::placeholder { color: var(--quiet); opacity: .6; }
   .field.only { color: var(--ink); font-weight: 520; }
@@ -500,7 +501,8 @@
   .share.sell .steps button.on i, .share.sell .steps button:enabled:hover i { border-color: var(--danger, #e5675d); }
   .steps button:disabled { cursor: default; opacity: 1; }
   .share .of { text-align: center; font-size: 11.5px; color: var(--quiet); font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; }
-  .status { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; border-top: 1px solid var(--divider); font-size: 12.5px; font-weight: 500; }
+  /* One line sits in 42px; more lines keep the same space from the line above. */
+  .status { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; padding-block: 11px; border-top: 1px solid var(--divider); font-size: 12.5px; font-weight: 500; }
   .status.warn { color: var(--danger, #e5675d); }
   .status .val { color: var(--dim); font-weight: 440; }
   .note { margin: 0 0 8px; font-size: 12px; line-height: 1.5; color: var(--dim); }
