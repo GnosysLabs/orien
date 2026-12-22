@@ -38,25 +38,22 @@ orien-meme .v1-meme.plain { width: min(100%, 240px); margin-top: 8px; }
   .v1-meme-host .v1-meme .frame > .body { flex: 1; min-height: 0; }
   .v1-meme-host .v1-meme .maker { flex: 1; height: auto; min-height: 0; }
   .v1-meme-host .v1-meme .side { background: var(--ground-deep); }
-  /* The board takes what the tip and the languages under it leave, so on a
+  /* The board takes what the two lines under it leave, so on a
      short phone it gets smaller rather than pushing them out of sight. */
   .v1-meme-host .v1-meme .stage { background: none; justify-content: safe center; overscroll-behavior: contain; container-type: size; }
-  .v1-meme-host .v1-meme .board { flex: none; width: min(100%, calc(max(190px, 100cqh - 136px) * var(--ratio))); }
-  .v1-meme-host .v1-meme :is(.tip, .see) { flex: none; }
+  .v1-meme-host .v1-meme .board { flex: none; width: min(100%, calc(max(190px, 100cqh - 114px) * var(--ratio))); }
+  .v1-meme-host .v1-meme .tip { flex: none; }
   .v1-meme-host .v1-meme .go { padding-bottom: calc(14px + var(--safe-bottom, 0px)); }
-  /* Scroll sideways to the very edge. */
-  .v1-meme-host .v1-meme .see { width: calc(100% + 28px); }
-  .v1-meme-host .v1-meme .see .chip-row { max-width: 100%; padding-inline: 14px; }
 }
 @media (max-width: 860px) and (max-height: 780px) {
   .v1-meme-host .v1-meme .pick { width: 66px; font-size: 11px; }
   /* Little room, as with friends to pick from: the picture needs it more. */
-  @container (max-height: 372px) { .v1-meme-host .v1-meme .tip { display: none; } }
-  @container (max-height: 372px) { .v1-meme-host .v1-meme .board { width: min(100%, calc(max(190px, 100cqh - 90px) * var(--ratio))); } }
+  @container (max-height: 372px) { .v1-meme-host .v1-meme .tip:not(.spoken) { display: none; } }
+  @container (max-height: 372px) { .v1-meme-host .v1-meme .board { width: min(100%, calc(max(190px, 100cqh - 70px) * var(--ratio))); } }
 }
 /* Typing with the keyboard up: only the picture and Post. */
 @media (max-width: 860px) and (max-height: 580px) {
-  .v1-meme-host .v1-meme .maker:has([contenteditable]:focus) :is(.tip, .see, .picks, .costar, .adopt) { display: none; }
+  .v1-meme-host .v1-meme .maker:has([contenteditable]:focus) :is(.tip, .picks, .costar, .adopt) { display: none; }
   .v1-meme-host .v1-meme .maker:has([contenteditable]:focus) .board { width: min(100%, calc(100cqh * var(--ratio))); }
   .v1-meme-host .v1-meme .maker:has([contenteditable]:focus) .go { padding-bottom: 14px; }
 }

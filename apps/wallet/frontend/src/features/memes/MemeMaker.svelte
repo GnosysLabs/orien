@@ -4,14 +4,14 @@
   import Dices from '@lucide/svelte/icons/dices';
   import Languages from '@lucide/svelte/icons/languages';
   import Modal from '../../components/Modal.svelte';
-  import { display, packs } from '../../preferences.svelte.ts';
+  import { display } from '../../preferences.svelte.ts';
   import { MOODS } from '../pets/stickers.ts';
   import { drawOrien, type Stage } from '../pets/orien.ts';
   import { SAMPLE_ORIEN } from '../pets/outfits.ts';
   import MemeView from './MemeView.svelte';
   import { scene, type Actor, type Meme, type NewMeme, type Remix, type Troupe } from './meme.ts';
   import { template, templates } from './templates.ts';
-  import { read, say, typed } from './reader.ts';
+  import { say } from './reader.ts';
 
   /** Pick a scene, type on it, post it. `from` starts as a remix of someone's meme. */
   let { from, troupe: load, post: send, close: leave, problem }: {
@@ -42,20 +42,15 @@
   const thumbs = $derived(Object.fromEntries(templates.map(item => [item.id, scene(item, actors)])));
   let busy = $state(false);
   let issue = $state('');
-  // Seen as a reader in another language; typing happens in your own.
-  let seen = $state(own);
-  const view = $derived(read(full, seen));
 
   const last: Record<string, number> = {};
   function roll() {
-    seen = own;
     const next = last[T.id] === undefined ? Math.floor(Math.random() * T.ideas.length) : (last[T.id]! + 1) % T.ideas.length;
     last[T.id] = next;
     meme.words = T.ideas[next]!.map(word => say(word, own));
   }
   function pick(id: string) {
     if (id === meme.template) return;
-    seen = own;
     // What was typed comes along, as far as the new scene has places for it.
     const places = template(id).text.length;
     const idea = T.ideas[last[meme.template] ?? -1];
@@ -94,20 +89,12 @@
   <div class="maker">
     <section class="stage">
       <div class="board" style:--ratio={T.w / T.h}>
-        {#key meme.template + (seen === own)}
-          <MemeView meme={full} words={view.words} lang={seen} type={seen === own ? write : undefined} tap={mood}/>
+        {#key meme.template}
+          <MemeView meme={full} lang={own} type={write} tap={mood}/>
         {/key}
       </div>
       <p class="muted tip">{t('Type right on the picture. Tap an Orien to change its mood.')}</p>
-      <div class="see">
-          <span class="line"><Languages size={15}/>{t('See it as others will')}</span>
-          <div class="chip-row">
-            {#each Object.entries(packs) as [code, { name }]}
-              <button class="ui-chip" lang={code} aria-pressed={seen === code} onclick={() => seen = code}>{name}</button>
-            {/each}
-          </div>
-          {#if seen !== own && typed(full, seen)}<p class="muted" role="status">{t('Your own words are translated for each reader after you post.')}</p>{/if}
-      </div>
+      <p class="muted tip spoken"><Languages size={15}/>{t('Everyone sees your meme in their own language.')}</p>
     </section>
     <section class="side">
       <!-- Not a <header>: Wallet 1.x sizes every phone header for its screens. -->
@@ -144,12 +131,10 @@
   .maker { display: grid; grid-template-columns: minmax(0, 1fr) 392px; height: min(720px, calc(100dvh - 34px)); min-height: 0; }
   section { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
   .stage { align-items: center; justify-content: safe center; gap: 12px; padding: 22px; background: var(--background); overflow-y: auto; }
-  .board { width: min(100%, calc((min(720px, 100dvh - 34px) - 258px) * var(--ratio))); }
+  .board { width: min(100%, calc((min(720px, 100dvh - 34px) - 130px) * var(--ratio))); }
   .tip { text-align: center; font-size: 12.5px; }
-  .see { display: grid; justify-items: center; gap: 8px; font-size: 12.5px; color: var(--quiet); }
-  .see .line { gap: 7px; }
-  .see .chip-row { justify-content: center; flex-wrap: wrap; }
-  .see p { text-align: center; }
+  .spoken { display: flex; align-items: center; justify-content: center; gap: 7px; }
+  .spoken :global(svg) { flex: none; }
   .side { border-left: 1px solid var(--stroke); }
   .top { display: flex; align-items: center; justify-content: space-between; padding: 15px 14px 13px 20px; }
   h2 { font-size: 17px; font-weight: 640; letter-spacing: -.02em; }
@@ -178,8 +163,6 @@
     .maker { display: flex; flex-direction: column; height: calc(100dvh - 24px); }
     .stage { flex: 1; justify-content: flex-start; padding: 14px 14px 10px; gap: 9px; order: 1; }
     .board { width: min(100%, calc(40dvh * var(--ratio))); }
-    .see .chip-row { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; max-width: calc(100vw - 28px); scrollbar-width: none; }
-    .see .chip-row button { flex: none; }
     .side { order: 2; border-left: 0; border-top: 1px solid var(--stroke); flex: none; }
     .side .top { position: absolute; top: 0; left: 0; right: 0; padding: 12px 10px 8px 16px; }
     .maker { padding-top: 52px; position: relative; }
