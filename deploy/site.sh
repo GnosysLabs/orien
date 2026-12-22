@@ -119,7 +119,13 @@ ls -1dt "$WEB_ROOT"/releases/* | tail -n +4 | xargs -r rm -rf
 REMOTE
 
 # First-time nginx + Let's Encrypt setup if the site is not enabled yet.
-if ! $SSH "$HOST" "[ -e /etc/nginx/sites-enabled/$DOMAIN ]"; then
+# Asked in words: a refused login must not pass for "not set up", or this
+# would put a fresh config over the live one.
+enabled=$($SSH "$HOST" "[ -e /etc/nginx/sites-enabled/$DOMAIN ] && echo yes || echo no") || {
+    echo "Live, but could not check nginx on $HOST; it was left as it is." >&2
+    enabled=unknown
+}
+if [ "$enabled" = no ]; then
     echo "Installing nginx site and provisioning TLS certificate for $DOMAIN"
     scp -q deploy/nginx-$DOMAIN.conf "$HOST:/etc/nginx/sites-available/$DOMAIN"
     $SSH "$HOST" "ln -sfn /etc/nginx/sites-available/$DOMAIN /etc/nginx/sites-enabled/$DOMAIN \
