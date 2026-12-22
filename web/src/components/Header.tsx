@@ -8,7 +8,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   Activity,
   AppWindow,
-  ArrowLeftRight,
   BookOpen,
   Code2,
   FileText,
@@ -47,7 +46,7 @@ type NavItem = {
   short?: string;
   icon: LucideIcon;
   match?: (pathname: string) => boolean;
-  /** Left out of the phone's bottom bar, which has room for five. */
+  /** Left out of the phone's bottom bar, which has room for four. */
   wide?: boolean;
 };
 
@@ -82,17 +81,6 @@ const ITEMS: NavItem[] = [
           label: "Portal",
           icon: AppWindow,
           match: (p: string) => p.startsWith(PORTAL),
-        },
-      ]
-    : []),
-  ...(MARKETPLACE_LIVE
-    ? [
-        {
-          href: "#exchanges",
-          label: "Exchanges",
-          short: "Exchanges",
-          icon: ArrowLeftRight,
-          match: () => false,
         },
       ]
     : []),
@@ -370,7 +358,7 @@ export function DiscordIcon({ className = "" }: { className?: string }) {
 }
 
 /** Links in the top bar on their own, beside its menus. */
-const TOP = [PORTAL, "https://explorer.orien.network/", "#exchanges"];
+const TOP = [PORTAL, "https://explorer.orien.network/"];
 
 const isActive = (item: NavItem, pathname: string) =>
   item.match ? item.match(pathname) : pathname === item.href;
@@ -541,7 +529,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Mobile navigation"
-      className={`fixed inset-x-0 bottom-0 z-40 grid ${MARKETPLACE_LIVE ? "grid-cols-5" : "grid-cols-3"} print:hidden border-t border-line/70 bg-bg/85 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden`}
+      className={`fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 print:hidden border-t border-line/70 bg-bg/85 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden`}
     >
       {mobileItems.map((item) => {
         const on = isActive(item, pathname);

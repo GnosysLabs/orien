@@ -33,28 +33,46 @@ export function ExchangesModal() {
   const [list, setList] = useState<Exchange[] | null>(null)
 
   useEffect(() => {
-    const sync = () => {
+    const open = () => {
       const d = dialog.current
-      if (!d) return
-      if (window.location.hash === OPEN && !d.open) {
-        d.showModal()
-        loadExchanges().then(setList, () => setList([]))
-      } else if (window.location.hash !== OPEN && d.open) d.close()
+      if (!d || d.open) return
+      d.showModal()
+      loadExchanges().then(setList, () => setList([]))
     }
-    sync()
+    const sync = () => {
+      if (window.location.hash === OPEN) open()
+      else dialog.current?.close()
+    }
+    // A link on the page opens it by its click, not by the address: Next.js's
+    // links change the address without a hashchange.
+    const click = (event: MouseEvent) => {
+      if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      if (!(event.target as Element | null)?.closest?.(`a[href="${OPEN}"]`)) return
+      event.preventDefault()
+      open()
+    }
+    if (window.location.hash === OPEN) open()
     window.addEventListener('hashchange', sync)
-    return () => window.removeEventListener('hashchange', sync)
+    document.addEventListener('click', click, true)
+    return () => {
+      window.removeEventListener('hashchange', sync)
+      document.removeEventListener('click', click, true)
+    }
   }, [])
 
+  // However it closed. Not a place to close it: this can come after it was opened again.
+  const closed = () => {
+    if (!dialog.current?.open && window.location.hash === OPEN) history.replaceState(null, '', window.location.pathname + window.location.search)
+  }
   const close = () => {
     dialog.current?.close()
-    if (window.location.hash === OPEN) history.replaceState(null, '', window.location.pathname + window.location.search)
+    closed()
   }
 
   return (
     <dialog
       ref={dialog}
-      onClose={close}
+      onClose={closed}
       onClick={(e) => {
         if (e.target === dialog.current) close()
       }}

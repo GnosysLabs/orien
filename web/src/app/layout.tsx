@@ -176,6 +176,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   Community
                 </Link>
               )}
+              {MARKETPLACE_LIVE && (
+                <a href="#exchanges" className="hover:text-ink">
+                  Exchanges
+                </a>
+              )}
               <Link href="/paper/" className="hover:text-ink">
                 Technical paper
               </Link>
