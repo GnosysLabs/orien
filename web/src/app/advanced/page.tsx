@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowRight, Container, Server, ShieldCheck, Terminal } from 'lucide-react'
+import { ArrowRight, Bot, Container, Server, ShieldCheck, Terminal } from 'lucide-react'
 import { CopyText } from '@/components/CopyText'
+import { AI_AGENT_LIVE } from '@/lib/brand'
 import { pageMeta } from '@/lib/seo'
 
 export const metadata: Metadata = pageMeta({
@@ -159,6 +160,29 @@ export default function AdvancedPage() {
             </Link>
         </div>
       </section>
+
+      {AI_AGENT_LIVE && (
+        <section id="ai" className="mt-6 scroll-mt-24 rounded-2xl border border-line bg-surface">
+          <div className="flex items-center gap-4 p-6 sm:px-8">
+            <Bot className="h-5 w-5 shrink-0 text-pearl" strokeWidth={1.75} aria-hidden />
+            <div className="min-w-0 flex-1">
+              <h2 className="block text-lg font-bold text-ink">Connect Your AI Agent</h2>
+              <span className="block text-sm text-muted">Let Claude, ChatGPT or Codex look after your orders.</span>
+            </div>
+          </div>
+          <div className="space-y-4 border-t border-line p-6 leading-relaxed text-muted sm:p-8">
+            <p>
+              Your agent can look after your Exchange orders through Orien Wallet, within limits you set.
+            </p>
+            <Link
+              href="/advanced/ai/"
+              className="inline-flex h-11 items-center gap-2 rounded-xl border border-line bg-bg px-5 text-sm font-semibold text-ink transition hover:border-pearl"
+            >
+              How to connect it <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+          </div>
+        </section>
+      )}
     </div>
   )
 }

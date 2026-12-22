@@ -6,7 +6,7 @@
   import { setupRobots } from '../../services/robots.ts';
   import { display } from '../../preferences.svelte.ts';
   import { chatKey, matchesMessage, mergeThread, messageText, rows, threadUnread, type Act, type Chat, type Inbox,
-    type Message, type Messenger, type Person, type Receipt, type Shout, type Thread, type ThreadRow } from '../../services/messages.ts';
+    type Message, type Messenger, type Person, type Receipt, type SharedPost, type Shout, type Thread, type ThreadRow } from '../../services/messages.ts';
   import { notOpen } from './shout.ts';
   import { canTranslate, deliver, deliverSticker, outgoingMessage, outgoingParts, outgoingSticker, personRow, problem, resetEdit, rewordable,
     translationKey, translationSources, validDraft, type Effects, type Panel, type TranslationSource } from './model.ts';
@@ -25,6 +25,7 @@
   import { FeedState, setFeed, type FeedMemory } from '../community/feed.svelte.ts';
   import { typed } from '../memes/reader.ts';
   import { drawable } from '../memes/templates.ts';
+  import { linkedPost } from '../community/postLink.ts';
   import type { Tip } from '../community/tips.ts';
   import type { CommunityClient } from '../../services/community.ts';
   import { superSource } from '../looks/supers.svelte.ts';
@@ -335,6 +336,27 @@
     });
   });
 
+  // Posts sent as a link, as in a direct message, are read from the Market. The message only
+  // says which one. Each is read again now and then while its chat is open.
+  let linked = $state.raw<Record<number, SharedPost>>({});
+  const looked = new Map<number, number>();
+  const linkedIds = (messages: Message[] = []) => messages.flatMap(m => (!m.kind || m.kind === 'text') && !m.post ? linkedPost(m.body)?.post ?? [] : []);
+  $effect(() => {
+    if (!cards || !page) return;
+    const wanted = linkedIds(page.messages);
+    untrack(() => {
+      const version = session;
+      const ids = [...new Set(wanted)].filter(id => Date.now() - (looked.get(id) ?? 0) > (linked[id] ? 300_000 : 60_000)).slice(-20);
+      for (const id of ids) {
+        looked.set(id, Date.now());
+        void cards.ready().then(() => cards.call({ kind: 'thread', id })).then(({ post }) => post ?? { id, gone: true },
+          error => { if (error === 'not-found') return { id, gone: true }; throw error; }).then(post => {
+          if (!disposed && session === version) linked = { ...linked, [id]: post };
+        }).catch(() => { /* Looked up again with a later read of the chat. */ });
+      }
+    });
+  });
+
   // A meme shared from the Community: its captions are its post's words, so
   // they are translated as in the feed. Ready captions come with the app.
   const memeKey = (post: number) => ['post', post, settings.language].join('/');
@@ -342,7 +364,8 @@
   $effect(() => {
     if (!translating || !cards || !page) return;
     const lang = settings.language;
-    const shared = page.messages.flatMap(m => m.post && !m.post.gone && drawable(m.post.meme) && typed(m.post.meme, lang) ? m.post.id : []);
+    const shared = [...page.messages.map(m => m.post), ...linkedIds(page.messages).map(id => linked[id])]
+      .flatMap(post => post && !post.gone && drawable(post.meme) && typed(post.meme, lang) ? post.id : []);
     untrack(() => {
       const version = session;
       const ids = [...new Set(shared)].filter(id => !(memeKey(id) in translations) && Date.now() - (attempted.get(memeKey(id)) ?? 0) > 60_000).slice(-40);
@@ -825,7 +848,7 @@
       {:else if active && page}
         {#key key}
           <Conversation bind:this={conversation} quick={inbox.room.reactions} {active} {viewer} you={inbox.room.you} {page} {picture} {loading} {loadingOlder} {olderFailed} {act} {client}
-            thinking={key === 'room' && !!botWait} translated={threadTranslation} {spoken} {send} {narrow} back={() => choose()}
+            thinking={key === 'room' && !!botWait} translated={threadTranslation} {spoken} posts={id => linked[id]} {send} {narrow} back={() => choose()}
             {translating} translate={toggleTranslation} {effects}
             open={value => { if (value.kind === 'post' && openPost) openPost(value.id); else if (value.kind === 'profile' && showPerson(value.person)) return; else panel = value; }}
             muted={mailbox.muted} mute={() => mailbox.save(mailbox.read, !mailbox.muted)}

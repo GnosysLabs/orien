@@ -21,8 +21,10 @@
   // Sends a link with an optional caption to the group chat, Community or people's direct messages. Collectables
   // and OrienTube videos use it with their picture, 16:9, as `preview`; an Exchange offer's preview is its card,
   // which needs no name under it. `line` goes above the link, for apps that can't draw the card.
-  let { viewer, url, line, name, title, preview, close }: {
-    viewer: number; url?: string; line?: string; name?: string; title?: string; preview: Snippet; close: () => void;
+  // A Community post is already there, so it has no `community`, and `room` puts it in the group chat its own way.
+  let { viewer, url, line, name, title, preview, community = true, room, close }: {
+    viewer: number; url?: string; line?: string; name?: string; title?: string; preview: Snippet;
+    community?: boolean; room?: (caption: string) => Promise<unknown>; close: () => void;
   } = $props();
   const scope = sharing();
   const { t, tr } = display();
@@ -77,7 +79,8 @@
     busy = person ? person.id : destination as 'community' | 'room';
     error = '';
     try {
-      await scope.send(destination, body, idFor((person?.id ?? destination) + '\n' + body));
+      if (destination === 'room' && room) await room(caption.trim());
+      else await scope.send(destination, body, idFor((person?.id ?? destination) + '\n' + body));
       if (person) got = [...got, person.id];
       else if (destination === 'room') sent = true;
       else posted = true;
@@ -89,7 +92,7 @@
 <Modal title={t('Share')} z={42} size="wide" bare busy={busy !== undefined} close={() => choosing ? void pick(false) : close()}>
   <div class="studio">
     <figure>
-      <div class="preview">
+      <div class="preview" class:picture={!!title}>
         {@render preview()}
       </div>
       {#if title}
@@ -127,10 +130,10 @@
       {#if scope?.people}
         <button type="button" class="send" bind:this={direct} disabled={busy !== undefined} onclick={() => pick(true)}><MessageCircle size={16}/>{t('Send in DM')}</button>
       {/if}
-      <button type="button" class="publish" disabled={busy !== undefined || posted} onclick={() => send('community')}>
+      {#if community}<button type="button" class="publish" disabled={busy !== undefined || posted} onclick={() => send('community')}>
         {#if posted}<Check size={16}/>{t('Posted to Community')}
         {:else}<Globe size={16}/>{busy === 'community' ? t('Posting') : t('Post to Community')}{/if}
-      </button>
+      </button>{/if}
       {/if}
       {#if error}<p role="alert">{error}</p>{/if}
     </div>
@@ -141,7 +144,7 @@
   .studio { display: grid; grid-template-columns: minmax(0, 1fr) clamp(272px, 30vw, 324px); overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
   figure { display: grid; align-content: center; margin: 0; min-width: 0; background: var(--surface); }
   .preview { position: relative; min-width: 0; }
-  .preview :global(img) { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+  .picture :global(img) { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
   figcaption { display: grid; gap: 4px; padding: 18px 22px 22px; overflow-wrap: anywhere; }
   small { color: var(--dim); font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
   strong { color: var(--ink); font-size: clamp(20px, 2.3vw, 28px); font-weight: 620; letter-spacing: -.03em; line-height: 1.15; }
@@ -182,8 +185,8 @@
     textarea { font-size: 16px; padding: 8px 10px; height: 60px; }
   }
   @media (max-height: 650px) {
-    .preview :global(img) { max-height: max(140px, calc(100dvh - 116px)); }
-    .preview :global(img), .preview :global(video) { object-fit: contain; }
+    .picture :global(img) { max-height: max(140px, calc(100dvh - 116px)); }
+    .picture :global(img), .picture :global(video) { object-fit: contain; }
     figcaption { padding: 10px 16px; }
     .options { gap: 6px; padding: 10px 14px; }
     textarea { height: 50px; }
