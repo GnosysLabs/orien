@@ -5,7 +5,7 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Dropdown from '../../components/Dropdown.svelte';
   import { display } from '../../preferences.svelte.ts';
-  import { dayStats, effective, menu as moneyMenu, ornText, priceIn, type Money, type Row, type Side } from '../../services/market.ts';
+  import { dayStats, effective, menu as moneyMenu, ornText, priceIn, type Money, type Reach, type Row, type Side } from '../../services/market.ts';
   import type { Order } from '../../services/exchange.ts';
   import type { SwapCoin } from '../../services/payments.ts';
   import type { Snapshot, WalletControls } from '../../services/wallet.ts';
@@ -82,7 +82,7 @@
   /** An offer shared in a chat or Community, filled in to look over. Only that offer is traded with. */
   export function take(shared: BoardOffer) {
     detail = undefined;
-    ticket?.fill({ id: shared.offer, price: shared.price, orn: shared.orn, sol: shared.sol, name: shared.name, depth: 1 }, shared.side === 'sell' ? 'buy' : 'sell', true);
+    ticket?.fill({ id: shared.offer, price: shared.price, orn: shared.orn, sol: shared.sol, name: shared.name, depth: 1 }, shared.side === 'sell' ? 'buy' : 'sell');
   }
   export function keyboard(event: KeyboardEvent) {
     if (event.key !== 'Escape') return;
@@ -96,8 +96,8 @@
     return () => { clearInterval(clock); session.stop(); };
   });
 
-  function pick(row: Row, side: Side) {
-    ticket?.fill(row, side);
+  function pick(row: Row, side: Side, through: Reach) {
+    ticket?.fill(row, side, through);
   }
   function made(ids: string[]) {
     void refreshWallet?.();

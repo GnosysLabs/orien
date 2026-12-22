@@ -290,6 +290,8 @@
   "Only part of this can be bought right now.": "現時点では一部しか購入できません。",
   "The rest is under 0.01 SOL, the smallest buy from one offer.": "残りは 0.01 SOL 未満で、1 件の注文から買える最小量を下回ります。",
   "One buy takes at most 5 offers. Buy again for the rest.": "1 回の購入で取れる注文は 5 件までです。残りはもう一度購入してください。",
+  "Use {0} as the price and {1} ORN as the size": "価格を {0}、数量を {1} ORN にする",
+  "One sale fills at most 5 buy orders. Sell again for the rest.": "1 回の売却で約定できる買い注文は 5 件までです。残りはもう一度売却してください。",
   "The other sell offers are above your price limit.": "ほかの売り注文は指定した上限価格を超えています。",
   "That's all the sell offers have right now.": "今ある売り注文はこれで全部です。",
   "The rest of your SOL pays Solana's deposit and fees. Most of it comes back.": "残りの SOL は Solana のデポジットと手数料に使われます。ほとんどは戻ってきます。",

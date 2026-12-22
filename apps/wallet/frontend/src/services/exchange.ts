@@ -208,16 +208,6 @@ export function progress(order: Pick<Order, 'orn' | 'ornBought'>): number {
   return Number(done >= total ? 100n : done * 100n / total);
 }
 
-/** The cheapest offer of someone else's that can be taken now, or null. */
-export function cheapestAsk(offers: readonly SellOffer[]): SellOffer | null {
-  let best: SellOffer | null = null;
-  for (const o of offers) {
-    const price = Number(o.price);
-    if (o.mine || o.offline || !(price > 0)) continue;
-    if (!best || price < Number(best.price)) best = o;
-  }
-  return best;
-}
 /** What a plan buys and costs, or null when it takes nothing. */
 export function planSummary(plan: BuyPlan | null | undefined): { orn: number; sol: number; parts: number } | null {
   if (!plan || !plan.parts.length) return null;

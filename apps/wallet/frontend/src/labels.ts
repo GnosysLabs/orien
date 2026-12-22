@@ -540,6 +540,8 @@ export const labels = [
   "Only part of this can be bought right now.",
   "The rest is under 0.01 SOL, the smallest buy from one offer.",
   "One buy takes at most 5 offers. Buy again for the rest.",
+  "Use {0} as the price and {1} ORN as the size",
+  "One sale fills at most 5 buy orders. Sell again for the rest.",
   "The other sell offers are above your price limit.",
   "That's all the sell offers have right now.",
   "Add SOL to this wallet",

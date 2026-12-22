@@ -290,6 +290,8 @@
   "Only part of this can be bought right now.": "Op dit moment kan slechts een deel worden gekocht.",
   "The rest is under 0.01 SOL, the smallest buy from one offer.": "De rest is minder dan 0,01 SOL, de kleinste aankoop uit één aanbod.",
   "One buy takes at most 5 offers. Buy again for the rest.": "Eén aankoop neemt hooguit 5 aanbiedingen. Koop opnieuw voor de rest.",
+  "Use {0} as the price and {1} ORN as the size": "Gebruik {0} als prijs en {1} ORN als hoeveelheid",
+  "One sale fills at most 5 buy orders. Sell again for the rest.": "Eén verkoop vult hoogstens 5 kooporders. Verkoop opnieuw voor de rest.",
   "The other sell offers are above your price limit.": "De andere verkoopaanbiedingen liggen boven je prijslimiet.",
   "That's all the sell offers have right now.": "Meer hebben de verkoopaanbiedingen nu niet.",
   "The rest of your SOL pays Solana's deposit and fees. Most of it comes back.": "De rest van je SOL betaalt de borg en kosten van Solana. Het meeste komt terug.",

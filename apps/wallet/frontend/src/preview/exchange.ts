@@ -72,7 +72,7 @@ export function sampleExchange(open = true): OrienExchange {
   const standing: SellOffer[] = [
     [201, 'Halcyon', 300, 0.00396, false, false], [202, 'Mira Lin', 120, 0.00399, false, true], [203, 'Tern', 800, 0.00403, false, false],
     [204, 'You', 450, 0.00408, true, false], [205, 'Quill', 1_100, 0.00412, false, false], [206, 'Rook', 650, 0.00427, false, false],
-    [207, 'Sable', 1_800, 0.00436, false, false],
+    [207, 'Sable', 1_800, 0.00436, false, false], [208, 'Basalt', 700, 0.00445, false, false],
   ].map(([id, seller, orn, price, mine, offline]) => ({
     id: id as number, seller: seller as string, orn: String(orn), sol: String(+((orn as number) * (price as number)).toFixed(9)),
     price: String(price), mine: mine as boolean, offline: offline as boolean, min: '0.01',

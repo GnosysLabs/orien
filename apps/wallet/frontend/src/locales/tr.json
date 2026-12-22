@@ -290,6 +290,8 @@
   "Only part of this can be bought right now.": "Şu anda bunun yalnızca bir kısmı satın alınabilir.",
   "The rest is under 0.01 SOL, the smallest buy from one offer.": "Kalan miktar, bir tekliften yapılabilecek en küçük alım olan 0,01 SOL'un altında.",
   "One buy takes at most 5 offers. Buy again for the rest.": "Bir alım en fazla 5 teklif alır. Kalanı için tekrar alın.",
+  "Use {0} as the price and {1} ORN as the size": "Fiyat olarak {0}, miktar olarak {1} ORN kullan",
+  "One sale fills at most 5 buy orders. Sell again for the rest.": "Bir satış en fazla 5 alış emrini doldurur. Kalanı için tekrar sat.",
   "The other sell offers are above your price limit.": "Diğer satış teklifleri fiyat sınırınızın üstünde.",
   "That's all the sell offers have right now.": "Satış tekliflerinde şu an bu kadar var.",
   "The rest of your SOL pays Solana's deposit and fees. Most of it comes back.": "Kalan SOL, Solana'nın depozitosunu ve ücretlerini öder. Çoğu geri gelir.",

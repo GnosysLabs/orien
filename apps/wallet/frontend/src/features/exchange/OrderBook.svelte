@@ -3,15 +3,16 @@
   import Share2 from '@lucide/svelte/icons/share-2';
   import { display } from '../../preferences.svelte.ts';
   import { ago } from './clock.ts';
-  import { bookRows, bookTotal, bookUnit, effective, offerSales, ornText, pressure, priceIn, spread, stacked, type Row, type Side } from '../../services/market.ts';
+  import { bookRows, bookTotal, bookUnit, effective, offerSales, ornText, pressure, priceIn, reach, spread, stacked, type Reach, type Row, type Side } from '../../services/market.ts';
   import { sharing } from '../collectables/share.ts';
   import OfferSheet from './OfferSheet.svelte';
   import type { ExchangeSession } from './session.svelte.ts';
   import { rowCard, type BoardOffer } from './share.ts';
 
   // As an exchange shows it: sell orders above, the cheapest nearest the
-  // middle, the price between, buy orders below. An order fills the form, or is shared.
-  let { session, pick }: { session: ExchangeSession; pick: (row: Row, side: Side) => void } = $props();
+  // middle, the price between, buy orders below. An order fills the form with
+  // everything down to it, or is shared.
+  let { session, pick }: { session: ExchangeSession; pick: (row: Row, side: Side, through: Reach) => void } = $props();
   const d = display();
   const { t, format, settings } = d;
   let asksList = $state<HTMLDivElement>();
@@ -27,6 +28,13 @@
   const unit = (sol: number) => shownMoney === 'sol' ? bookUnit(sol) : price(sol);
   const total = (sol: number) => shownMoney === 'sol' ? bookTotal(sol) : price(sol);
   const levels = $derived(stacked(book));
+  /** What a click on an order fills in, as its hover text says it. */
+  const says = (row: Row, side: Side) => {
+    if (row.mine || row.offline) return undefined;
+    const to = reach(side === 'buy' ? book.asks : book.bids, row);
+    const text = format('Use {0} as the price and {1} ORN as the size', price(to.price), ornText(to.orn, settings.language, 4));
+    return to.short ? text + '\n' + t(side === 'buy' ? 'One buy takes at most 5 offers. Buy again for the rest.' : 'One sale fills at most 5 buy orders. Sell again for the rest.') : text;
+  };
   const balance = $derived(pressure(book));
   const gap = $derived(spread(book));
   const latest = $derived(session.trades[0]);
@@ -50,8 +58,8 @@
   </div>
   <div class="asks" bind:this={asksList}>
     {#each [...levels.asks].reverse() as { row, total: sum, share } (row.id)}
-      <div class="line"><button type="button" class="row ask" class:mine={row.mine} class:off={row.offline} title={row.name ?? ''}
-        disabled={row.mine || row.offline} onclick={() => pick(row, 'buy')}>
+      <div class="line"><button type="button" class="row ask" class:mine={row.mine} class:off={row.offline} title={says(row, 'buy')}
+        disabled={row.mine || row.offline} onclick={() => pick(row, 'buy', reach(book.asks, row))}>
         <i style:width={(share * 100).toFixed(1) + '%'} aria-hidden="true"></i>
         <span class="price">{unit(row.price)}</span><span class="num">{ornText(row.orn, settings.language)}</span><span class="num dim">{total(sum)}</span>
         {#if row.mine}<em class="tag">{t('Your offer')}</em>{:else if row.offline}<em class="tag">{t('Seller offline')}</em>{/if}
@@ -61,7 +69,7 @@
   <div class="middle"><b>{middle}</b><span>{note}</span></div>
   <div class="bids">
     {#each levels.bids as { row, total: sum, share } (row.id)}
-      <div class="line"><button type="button" class="row bid" class:mine={row.mine} title={row.name ?? ''} disabled={row.mine} onclick={() => pick(row, 'sell')}>
+      <div class="line"><button type="button" class="row bid" class:mine={row.mine} title={says(row, 'sell')} disabled={row.mine} onclick={() => pick(row, 'sell', reach(book.bids, row))}>
         <i style:width={(share * 100).toFixed(1) + '%'} aria-hidden="true"></i>
         <span class="price">{unit(row.price)}</span><span class="num">{ornText(row.orn, settings.language)}</span><span class="num dim">{total(sum)}</span>
         {#if row.mine}<em class="tag">{t('Your offer')}</em>{/if}

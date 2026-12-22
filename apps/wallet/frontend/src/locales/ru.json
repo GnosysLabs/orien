@@ -290,6 +290,8 @@
   "Only part of this can be bought right now.": "Сейчас можно купить только часть.",
   "The rest is under 0.01 SOL, the smallest buy from one offer.": "Остаток меньше 0,01 SOL — минимальной покупки по одному предложению.",
   "One buy takes at most 5 offers. Buy again for the rest.": "Одна покупка берёт не больше 5 предложений. Купите ещё раз, чтобы взять остаток.",
+  "Use {0} as the price and {1} ORN as the size": "Цена {0}, количество {1} ORN",
+  "One sale fills at most 5 buy orders. Sell again for the rest.": "Одна продажа исполняет не больше 5 заявок на покупку. Остальное продайте ещё раз.",
   "The other sell offers are above your price limit.": "Остальные предложения о продаже выше вашего лимита цены.",
   "That's all the sell offers have right now.": "Больше в предложениях о продаже сейчас нет.",
   "The rest of your SOL pays Solana's deposit and fees. Most of it comes back.": "Остаток SOL идёт на депозит и комиссии Solana. Большая часть вернётся.",
