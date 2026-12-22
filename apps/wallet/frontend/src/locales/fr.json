@@ -2302,5 +2302,19 @@
   "Unavailable in this build.": "Indisponible dans cette version de l’appli.",
   "Another wallet operation is in progress. Wait for it to finish.": "Une autre opération du portefeuille est en cours. Attendez qu’elle se termine.",
   "Could not read the selected wallet.": "Impossible de lire le portefeuille sélectionné.",
-  "The payment or balance changed. Check Activity and review again.": "Le paiement ou le solde a changé. Consultez Activité, puis vérifiez à nouveau."
+  "The payment or balance changed. Check Activity and review again.": "Le paiement ou le solde a changé. Consultez Activité, puis vérifiez à nouveau.",
+  "Share offer": "Partager l’offre",
+  "Sell offer": "Offre de vente",
+  "Buy order": "Ordre d’achat",
+  "Offer from {0}": "Offre de {0}",
+  "Order from {0}": "Ordre de {0}",
+  "{0} of {1} ORN filled": "{0} sur {1} ORN exécutés",
+  "Not on the order book right now": "Pas dans le carnet d’ordres pour le moment",
+  "It was filled, withdrawn, or has ended.": "Elle a été exécutée, retirée ou a pris fin.",
+  "You can buy it when the seller's wallet is open again.": "Vous pourrez l’acheter quand le portefeuille du vendeur sera de nouveau ouvert.",
+  "You can trade it in Orien Wallet on a computer.": "Vous pouvez l’échanger dans Orien Wallet sur un ordinateur.",
+  "This offer can't be read just now.": "Impossible de lire cette offre pour le moment.",
+  "That offer isn't open right now.": "Cette offre n’est pas ouverte pour le moment.",
+  "Any offer": "Toutes les offres",
+  "Shared an Exchange offer": "A partagé une offre de l’Échange"
 }

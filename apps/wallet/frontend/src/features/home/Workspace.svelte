@@ -44,6 +44,7 @@
   import { MiningSession } from '../miner/session.svelte.ts';
   import type { Destination, Panel } from './panels.ts';
   import { NewOrders } from '../exchange/newOrders.svelte.ts';
+  import { boardPath, type BoardOffer } from '../exchange/share.ts';
   import Exchanges from '../exchange/Others.svelte';
   import Sidebar from './Sidebar.svelte';
   import MembersPage from './MembersPage.svelte';
@@ -92,6 +93,8 @@
     open(piece, buy) { shared = { piece, buy, viewer }; pieceIndex = 0; },
     watch: watchVideo,
     creator: visitCreator,
+    get offers() { const market = controls?.exchanges?.orien; return market && (() => market.market(boardPath)); },
+    get trade() { return exchangeSession && !phone ? tradeOffer : undefined; },
     async send(destination, body, clientId) {
       if (!network || !viewer) throw 'signed-out';
       if (destination === 'community') return network.request(viewer, { kind: 'publish', post: { body } });
@@ -311,6 +314,12 @@
     open('Exchange');
     await tick();
     exchange?.buy();
+  }
+  // An offer's card in a chat or Community: the Exchange, with that offer filled in.
+  async function tradeOffer(offer: BoardOffer) {
+    open('Exchange');
+    await tick();
+    exchange?.take(offer);
   }
   const canSend = $derived(!!controls?.payments && !!snapshot.payment &&
     (asset.unit === 'ORN' || !!controls.payments.transfers));

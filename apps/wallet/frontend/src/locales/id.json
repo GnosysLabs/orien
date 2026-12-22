@@ -2302,5 +2302,19 @@
   "Unavailable in this build.": "Tidak tersedia di versi aplikasi ini.",
   "Another wallet operation is in progress. Wait for it to finish.": "Operasi dompet lain sedang berlangsung. Tunggu hingga selesai.",
   "Could not read the selected wallet.": "Dompet terpilih tidak dapat dibaca.",
-  "The payment or balance changed. Check Activity and review again.": "Pembayaran atau saldo berubah. Periksa Aktivitas dan tinjau lagi."
+  "The payment or balance changed. Check Activity and review again.": "Pembayaran atau saldo berubah. Periksa Aktivitas dan tinjau lagi.",
+  "Share offer": "Bagikan penawaran",
+  "Sell offer": "Penawaran jual",
+  "Buy order": "Order beli",
+  "Offer from {0}": "Penawaran dari {0}",
+  "Order from {0}": "Order dari {0}",
+  "{0} of {1} ORN filled": "{0} dari {1} ORN terisi",
+  "Not on the order book right now": "Sedang tidak ada di buku pesanan",
+  "It was filled, withdrawn, or has ended.": "Sudah terisi, ditarik, atau berakhir.",
+  "You can buy it when the seller's wallet is open again.": "Anda bisa membelinya saat dompet penjual terbuka lagi.",
+  "You can trade it in Orien Wallet on a computer.": "Anda bisa memperdagangkannya di Orien Wallet di komputer.",
+  "This offer can't be read just now.": "Penawaran ini belum bisa dibaca saat ini.",
+  "That offer isn't open right now.": "Penawaran itu sedang tidak terbuka.",
+  "Any offer": "Semua penawaran",
+  "Shared an Exchange offer": "Membagikan penawaran Bursa"
 }

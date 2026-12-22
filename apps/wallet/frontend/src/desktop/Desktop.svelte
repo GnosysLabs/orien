@@ -284,7 +284,7 @@
         takeOffer: (offer, orn, refund, password, batch) => network('exchange_take_offer', { owner: profile?.overview.address, offer, orn, refund, password, batch: batch ?? null }),
         cancelOffer: (offer, password) => network('exchange_cancel_offer', { owner: profile?.overview.address, offer, password }),
         finishOffer: (id, password) => network('exchange_finish_offer', { owner: profile?.overview.address, id, password }),
-        planBuy: (by, amount, limit) => network('exchange_plan_buy', { owner: profile?.overview.address, by, amount, limit }),
+        planBuy: (by, amount, limit, offer) => network('exchange_plan_buy', { owner: profile?.overview.address, by, amount, limit, offer: offer ?? null }),
         update: () => network('exchange_update', {}),
         market: path => network('exchange_market', { path }),
       },

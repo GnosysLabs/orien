@@ -1065,6 +1065,12 @@ pub fn collection_preview(dir: &Path, asset: crate::draft_media::DraftMedia) -> 
     Ok(response)
 }
 
+/// The Exchange's open offers, both sides: what a card for a shared offer reads.
+/// Read only, and nothing else of the swap board.
+fn board_route(method: &str, path: &str) -> bool {
+    method == "GET" && path == "/swaps?coins=sol&sides=sell,buy"
+}
+
 /// Allow only the Market routes used by the wallet with its session cookie.
 pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
     if session_route(method, path) {
@@ -1073,7 +1079,8 @@ pub fn market_call(dir: &Path, method: &str, path: &str, body: Option<Value>) ->
         }
         return call(dir, method, path, body).map_err(String::from);
     }
-    let allowed = ["/listings", "/conversations", "/reports", "/app-reports", "/support", "/accounts", "/community", "/users", "/notices", "/me/blocked", "/me/validators", "/swaps/history", "/room", "/groups", "/translation", "/envelopes", "/announcements", "/collectables"].iter().any(|p| path == *p || path.starts_with(&format!("{p}/")) || path.starts_with(&format!("{p}?")));
+    let allowed = ["/listings", "/conversations", "/reports", "/app-reports", "/support", "/accounts", "/community", "/users", "/notices", "/me/blocked", "/me/validators", "/swaps/history", "/room", "/groups", "/translation", "/envelopes", "/announcements", "/collectables"].iter().any(|p| path == *p || path.starts_with(&format!("{p}/")) || path.starts_with(&format!("{p}?")))
+        || board_route(method, path);
     if !allowed || path.contains("..") || !["GET", "POST", "PUT", "DELETE"].contains(&method) {
         return Err("not a Market call".into());
     }
@@ -1872,7 +1879,7 @@ pub fn nexus(dir: &Path, request: NexusRequest) -> Result<Value, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::session_route;
+    use super::{board_route, market_call, session_route};
 
     // The phone app asks for nesting and the Carnival Arena through `market_call`.
     // Each route is one method and one exact path; nothing near it gets through.
@@ -1899,6 +1906,22 @@ mod tests {
             ("POST", "/battle/arena/fight/2"), ("DELETE", "/battle/arena/defence"),
         ] {
             assert!(!session_route(method, path), "{method} {path}");
+        }
+    }
+
+    // Cards for shared Exchange offers read the open offers. Taking, posting or
+    // closing one stays out of reach of the phone's pages.
+    #[test]
+    fn only_the_list_of_open_offers_is_read() {
+        assert!(board_route("GET", "/swaps?coins=sol&sides=sell,buy"));
+        let nowhere = std::env::temp_dir().join("orien-board-route-test");
+        for (method, path) in [
+            ("POST", "/swaps?coins=sol&sides=sell,buy"), ("DELETE", "/swaps?coins=sol&sides=sell,buy"), ("GET", "/swaps"), ("POST", "/swaps"),
+            ("GET", "/swaps?coins=btc"), ("GET", "/swaps?coins=sol&sides=sell,buy&x=1"), ("GET", "/swaps/mine"), ("POST", "/swaps/12/take"),
+            ("POST", "/swaps/12/close"), ("GET", "/swaps/../wallet"),
+        ] {
+            assert!(!board_route(method, path), "{method} {path}");
+            assert_eq!(market_call(&nowhere, method, path, None), Err("not a Market call".into()), "{method} {path}");
         }
     }
 }

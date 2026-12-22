@@ -45,6 +45,7 @@ export function sampleExchange(open = true): OrienExchange {
       buyOrder(7, 'Basalt', 900, 0.00355),
       buyOrder(8, 'Vesper', 400, 0.00349),
       buyOrder(9, 'You', 250, 0.0034, true),
+      buyOrder(10, 'You', 400, 0.0033, true, 600),
     ],
   };
   const sells = [
@@ -64,6 +65,21 @@ export function sampleExchange(open = true): OrienExchange {
     price: String(price), mine: mine as boolean, offline: offline as boolean, min: '0.01',
   }));
 
+  // Both sides as the Market lists them, for cards shared in chats and Community (exchange/share.ts).
+  // The sample viewer is account 1 (preview/messages.ts).
+  const units = (text: string) => Math.round(Number(text) * UNIT);
+  const board = () => [
+    ...standing.map(o => ({
+      id: o.id, side: 'sell', coin: 'sol', state: 'open', seller: o.mine ? 1 : 1000 + o.id, seller_name: o.mine ? 'rowan' : o.seller, seller_picture: null,
+      seller_done: 3, seller_online: !o.offline, orn: units(o.orn), lamports: units(o.sol), sats: 0, created: now() - 7200, parent: null,
+    })),
+    ...book.offers.map(o => ({
+      id: o.id, side: 'buy', coin: 'sol', state: 'open', book: true, funded: true, parts: true, seller: o.mine ? 1 : 2000 + o.id,
+      seller_name: o.mine ? 'rowan' : o.name ?? 'kai', seller_picture: null, seller_done: 1, seller_online: true, orn: units(o.orn), lamports: units(o.sol),
+      orn_total: units(o.ornTotal), lamports_total: units(o.solTotal), sats: 0, created: now() - 7200, expiry: o.expiry, order_pubkey: o.orderPubkey,
+    })),
+  ];
+
   let sampleRecovered: { sol: string; to: string } | null = null;
   const base = {
     arrived: null, payAddress: null, payAmount: null, payLink: null, refund: fake('me'), payout: null, expiry: null,
@@ -81,9 +97,9 @@ export function sampleExchange(open = true): OrienExchange {
       stageText: "This wallet's Solana balance is 0.012 SOL short. Add it to this wallet's Solana address and this app pays by itself." },
     { ...base, id: 'sample-offer-locking', kind: 'offer', offer: 43, role: 'sell', stage: 'locking', orn: '25', sol: '0.05', payout: fake('me'),
       created: now() - 30, stageText: 'A buyer took your offer. Locking your ORN for them; nothing to do.' },
-    { ...base, id: 'sample-buy-part', role: 'buy', stage: 'open', orn: '600', sol: '2.3', ornBought: '200', arrived: '2.3',
+    { ...base, id: 'sample-buy-part', role: 'buy', stage: 'open', serverId: 10, orn: '600', sol: '1.98', ornBought: '200', arrived: '1.98',
       created: now() - 3 * 3600, canCancel: true },
-    { ...base, id: 'sample-buy-live', role: 'buy', stage: 'open', orn: '150', sol: '0.57', arrived: '0.57', created: now() - 5 * 3600, canCancel: true },
+    { ...base, id: 'sample-buy-live', role: 'buy', stage: 'open', serverId: 9, orn: '250', sol: '0.85', arrived: '0.85', created: now() - 5 * 3600, canCancel: true },
     { ...base, id: 'sample-sell-lock', role: 'sell', stage: 'locking', orn: '250', sol: '0.93', payout: fake('me'), created: now() - 240,
       other: 'Northstar' },
     { ...base, id: 'sample-sell-settle', role: 'sell', stage: 'settling', orn: '80', sol: '0.3', payout: fake('me'), created: now() - 1200, other: 'Mira Lin' },
@@ -116,7 +132,8 @@ export function sampleExchange(open = true): OrienExchange {
     },
     async market(path) {
       const [page = '', query = ''] = path.split('?');
-      if (page === 'swaps') return { offers: query.includes('buy') ? [...sells, ...book.offers.map(o => ({ id: o.id, side: 'buy', book: true, seller: 900 + o.id }))] : sells, bitcoin: null, solana: { at: now(), ...rates }, max_order_lamports: 25 * UNIT };
+      if (page === 'swaps' && /sides=sell,buy/.test(query)) return { offers: board(), bitcoin: null, solana: { at: now(), ...rates }, max_order_lamports: 25 * UNIT };
+      if (page === 'swaps') return { offers: sells, bitcoin: null, solana: { at: now(), ...rates }, max_order_lamports: 25 * UNIT };
       if (page === 'swaps/history') {
         const before = Number(/before=(\d+)/.exec(query)?.[1] ?? Infinity);
         const older = history.filter(x => x.at < before);
@@ -149,11 +166,11 @@ export function sampleExchange(open = true): OrienExchange {
       if (order) { order.stage = 'done'; order.finished = true; order.needsApproval = false; }
     },
     async update() {},
-    async planBuy(by, amountText, limit) {
+    async planBuy(by, amountText, limit, offer?: number) {
       let left = Number(amountText);
       const cap = limit ? Number(limit) : Infinity;
       const parts: BuyPart[] = [];
-      for (const o of [...standing].filter(x => !x.mine && !x.offline).sort((a, b) => Number(a.price) - Number(b.price))) {
+      for (const o of [...standing].filter(x => !x.mine && !x.offline && (offer === undefined || x.id === offer)).sort((a, b) => Number(a.price) - Number(b.price))) {
         if (parts.length >= 5 || left <= 0 || Number(o.price) > cap * (1 + 1e-9)) break;
         const price = Number(o.price);
         const orn = Math.min(Number(o.orn), by === 'orn' ? left : left / price);

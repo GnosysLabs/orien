@@ -19,9 +19,10 @@
   import { sharing, type Destination } from './share.ts';
 
   // Sends a link with an optional caption to the group chat, Community or people's direct messages. Collectables
-  // and OrienTube videos both use it; `preview` is their picture, 16:9.
-  let { viewer, url, name, title, preview, close }: {
-    viewer: number; url?: string; name: string; title: string; preview: Snippet; close: () => void;
+  // and OrienTube videos use it with their picture, 16:9, as `preview`; an Exchange offer's preview is its card,
+  // which needs no name under it. `line` goes above the link, for apps that can't draw the card.
+  let { viewer, url, line, name, title, preview, close }: {
+    viewer: number; url?: string; line?: string; name?: string; title?: string; preview: Snippet; close: () => void;
   } = $props();
   const scope = sharing();
   const { t, tr } = display();
@@ -72,7 +73,7 @@
     const person = typeof destination === 'string' ? undefined : destination;
     const done = person ? got.includes(person.id) : destination === 'room' ? sent : posted;
     if (busy !== undefined || !url || !scope?.send || scope.viewer !== viewer || done) return;
-    const body = [caption.trim(), url].filter(Boolean).join('\n');
+    const body = [caption.trim(), line, url].filter(Boolean).join('\n');
     busy = person ? person.id : destination as 'community' | 'room';
     error = '';
     try {
@@ -91,10 +92,12 @@
       <div class="preview">
         {@render preview()}
       </div>
-      <figcaption>
-        <small>{name}</small>
-        <strong>{title}</strong>
-      </figcaption>
+      {#if title}
+        <figcaption>
+          <small>{name}</small>
+          <strong>{title}</strong>
+        </figcaption>
+      {/if}
     </figure>
     <div class="options" class:choosing>
       <h2>{#if choosing}<button type="button" class="back" disabled={busy !== undefined} aria-label={t('Back')} title={t('Back')} onclick={() => pick(false)}><ArrowLeft size={18}/></button>{/if}{t(choosing ? 'Send in DM' : 'Share')}</h2>

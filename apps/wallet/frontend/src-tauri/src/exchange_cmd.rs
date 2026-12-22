@@ -1575,19 +1575,20 @@ pub struct Planned {
 
 /// How a market buy would be spread over the cheapest offers: by ORN
 /// (`by` "orn", `amount` in ORN) or by SOL ("sol"), with an optional price
-/// limit in SOL per ORN. Nothing is taken.
+/// limit in SOL per ORN, or over the one offer named (`offer`), opened from
+/// its card in a chat. Nothing is taken.
 #[tauri::command]
-pub async fn exchange_plan_buy(app: AppHandle, generation: u64, owner: String, by: String, amount: String, limit: Option<String>) -> Result<Planned> {
+pub async fn exchange_plan_buy(app: AppHandle, generation: u64, owner: String, by: String, amount: String, limit: Option<String>, offer: Option<i64>) -> Result<Planned> {
     run(app, generation, move |app| {
         let ctx = context(app, generation, &owner)?;
-        plan_buy_with(&ctx, &owner, &by, &amount, limit, extras().0)
+        plan_buy_with(&ctx, &owner, &by, &amount, limit, offer, extras().0)
     })
     .await
 }
 
 /// `exchange_plan_buy` with the Market and Solana at hand; `each`: what
 /// taking one offer needs besides the SOL for the ORN, if known.
-fn plan_buy_with(ctx: &Context, owner: &str, by: &str, amount: &str, limit: Option<String>, each: Option<u64>) -> Result<Planned> {
+fn plan_buy_with(ctx: &Context, owner: &str, by: &str, amount: &str, limit: Option<String>, only: Option<i64>, each: Option<u64>) -> Result<Planned> {
     let profile = &ctx.profile;
     let (by, amount) = match by {
         "orn" => (offers::By::Orn, money::read(amount)?),
@@ -1596,7 +1597,7 @@ fn plan_buy_with(ctx: &Context, owner: &str, by: &str, amount: &str, limit: Opti
     };
     let limit = limit.filter(|l| !l.trim().is_empty()).map(|l| exchange::read_sol(&l)).transpose()?;
     let list = read_offers(&*ctx.market)?;
-    let asks: Vec<offers::Ask> = list.iter().map(|(_, a)| a.clone()).collect();
+    let asks: Vec<offers::Ask> = list.iter().map(|(_, a)| a.clone()).filter(|a| only.is_none_or(|id| a.id == id)).collect();
     // A buy spends at most what this wallet's own Solana balance can pay
     // once each offer's deposit and fees are counted (1.x), less what it
     // already owes offers it took and orders it is paying.

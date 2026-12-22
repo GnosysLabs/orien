@@ -35,6 +35,7 @@
   import Composer from './Composer.svelte';
   import { captionOf, sharedPiece } from '../collectables/share.ts';
   import { sharedVideo } from '../orientube/share.ts';
+  import { sharedOffer } from '../exchange/share.ts';
   import type { MessageTarget } from './mailbox.svelte.ts';
   import Content from './Content.svelte';
   import Wins from './Wins.svelte';
@@ -117,7 +118,8 @@
   function quoteText(quote: { id: number; body: string; kind?: string }) {
     if (quote.kind === 'deleted') return t('message removed');
     const text = (!originals[quote.id] && translated(quote.id)) || quote.body;
-    const tube = sharedVideo(quote.body), piece = sharedPiece(quote.body);
+    const tube = sharedVideo(quote.body), piece = sharedPiece(quote.body), offer = sharedOffer(quote.body);
+    if (offer) return captionOf(offer, text) || t('Shared an Exchange offer');
     return tube ? captionOf(tube, text) || t('OrienTube video') : piece ? captionOf(piece, text) || t('Shared a collectable') : text;
   }
 
@@ -718,8 +720,9 @@
         {@const plain = community && (!message.kind || message.kind === 'text') && !message.envelope && !message.post && !message.gif && !message.pictures?.length && !sticker}
         {@const piece = plain ? sharedPiece(message.body) : undefined}
         {@const tube = plain ? sharedVideo(message.body) : undefined}
-        {@const media = message.kind !== 'deleted' && (!!piece || !!tube || !!message.pictures?.length || !!message.gif || invite || (!!message.post && !message.post.gone))}
-        {@const privateMedia = media && !piece && !tube && !room && !group && !invite && !message.post}
+        {@const offer = plain ? sharedOffer(message.body) : undefined}
+        {@const media = message.kind !== 'deleted' && (!!piece || !!tube || !!offer || !!message.pictures?.length || !!message.gif || invite || (!!message.post && !message.post.gone))}
+        {@const privateMedia = media && !piece && !tube && !offer && !room && !group && !invite && !message.post}
         {@const out = message.id < 0 ? going.get(message.id) : undefined}
         {@const showTools = !out && viewer && (allowed || (room && !own)) && !['deleted', 'paid', 'request'].includes(message.kind ?? '')}
         {@const bare = big > 0 || sticker || (!!message.envelope && message.kind !== 'deleted')}
@@ -773,7 +776,7 @@
                       <span dir="auto">{quoteText(quote)}</span>
                     </button>
                   {/snippet}
-                  <Content {piece} {tube} chat={targetOf(message.id)} {message} {members} skin={captionSkin} {picture} {open} youtube={client.youtube} quote={message.reply_to ? replyQuote : undefined}
+                  <Content {piece} {tube} {offer} chat={targetOf(message.id)} {message} {members} skin={captionSkin} {picture} {open} youtube={client.youtube} quote={message.reply_to ? replyQuote : undefined}
                     translation={translated(message.id)} bind:original={originals[message.id]}/>
                   {#if !hasByline}
                     {@render timestamp(message)}

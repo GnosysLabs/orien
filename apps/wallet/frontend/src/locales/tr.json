@@ -2302,5 +2302,19 @@
   "Unavailable in this build.": "Bu sürümde kullanılamıyor.",
   "Another wallet operation is in progress. Wait for it to finish.": "Başka bir cüzdan işlemi sürüyor. Bitmesini bekleyin.",
   "Could not read the selected wallet.": "Seçili cüzdan okunamadı.",
-  "The payment or balance changed. Check Activity and review again.": "Ödeme veya bakiye değişti. Etkinlik’i ve ödemeyi tekrar kontrol edin."
+  "The payment or balance changed. Check Activity and review again.": "Ödeme veya bakiye değişti. Etkinlik’i ve ödemeyi tekrar kontrol edin.",
+  "Share offer": "Teklifi paylaş",
+  "Sell offer": "Satış teklifi",
+  "Buy order": "Alış emri",
+  "Offer from {0}": "{0} teklifi",
+  "Order from {0}": "{0} emri",
+  "{0} of {1} ORN filled": "{1} ORN'un {0} kadarı gerçekleşti",
+  "Not on the order book right now": "Şu anda emir defterinde değil",
+  "It was filled, withdrawn, or has ended.": "Gerçekleşti, geri çekildi veya sona erdi.",
+  "You can buy it when the seller's wallet is open again.": "Satıcının cüzdanı yeniden açıldığında satın alabilirsin.",
+  "You can trade it in Orien Wallet on a computer.": "Bilgisayardaki Orien Wallet'ta alıp satabilirsin.",
+  "This offer can't be read just now.": "Bu teklif şu anda okunamıyor.",
+  "That offer isn't open right now.": "O teklif şu anda açık değil.",
+  "Any offer": "Tüm teklifler",
+  "Shared an Exchange offer": "Bir Borsa teklifi paylaştı"
 }

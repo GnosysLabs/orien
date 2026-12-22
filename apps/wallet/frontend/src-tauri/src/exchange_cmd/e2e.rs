@@ -319,7 +319,7 @@ impl Party {
     }
 
     fn plan(&self, by: &str, amount: &str) -> Result<Planned> {
-        plan_buy_with(&self.ctx, &self.owner, by, amount, None, offers::take_extras(&self.ctx.sol).ok())
+        plan_buy_with(&self.ctx, &self.owner, by, amount, None, None, offers::take_extras(&self.ctx.sol).ok())
     }
 
     fn take(&self, offer: i64, orn: &str, batch: &str) -> Result<TakeStarted> {

@@ -2302,5 +2302,19 @@
   "Unavailable in this build.": "ऐप के इस संस्करण में उपलब्ध नहीं है।",
   "Another wallet operation is in progress. Wait for it to finish.": "वॉलेट में एक और कार्रवाई चल रही है। उसके पूरा होने तक प्रतीक्षा करें।",
   "Could not read the selected wallet.": "चुना हुआ वॉलेट पढ़ा नहीं जा सका।",
-  "The payment or balance changed. Check Activity and review again.": "भुगतान या बैलेंस बदल गया। गतिविधि देखें और फिर से समीक्षा करें।"
+  "The payment or balance changed. Check Activity and review again.": "भुगतान या बैलेंस बदल गया। गतिविधि देखें और फिर से समीक्षा करें।",
+  "Share offer": "ऑफ़र साझा करें",
+  "Sell offer": "बिक्री ऑफ़र",
+  "Buy order": "खरीद ऑर्डर",
+  "Offer from {0}": "{0} का ऑफ़र",
+  "Order from {0}": "{0} का ऑर्डर",
+  "{0} of {1} ORN filled": "{1} में से {0} ORN पूरे हुए",
+  "Not on the order book right now": "अभी ऑर्डर बुक में नहीं है",
+  "It was filled, withdrawn, or has ended.": "यह पूरा हो गया, वापस ले लिया गया या समाप्त हो गया है।",
+  "You can buy it when the seller's wallet is open again.": "विक्रेता का वॉलेट फिर से खुलने पर आप इसे खरीद सकते हैं।",
+  "You can trade it in Orien Wallet on a computer.": "आप कंप्यूटर पर Orien Wallet में इसका लेन-देन कर सकते हैं।",
+  "This offer can't be read just now.": "यह ऑफ़र अभी पढ़ा नहीं जा सकता।",
+  "That offer isn't open right now.": "वह ऑफ़र अभी खुला नहीं है।",
+  "Any offer": "कोई भी ऑफ़र",
+  "Shared an Exchange offer": "एक्सचेंज का एक ऑफ़र साझा किया"
 }

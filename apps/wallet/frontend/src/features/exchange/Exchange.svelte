@@ -15,6 +15,7 @@
   import Orders, { type Tab } from './Orders.svelte';
   import Others from './Others.svelte';
   import type { ExchangeSession } from './session.svelte.ts';
+  import type { BoardOffer } from './share.ts';
   import Ticket from './Ticket.svelte';
   import Trades from './Trades.svelte';
   import { engineText } from './engine.ts';
@@ -76,6 +77,11 @@
   export function buy() {
     detail = undefined;
     ticket?.buy();
+  }
+  /** An offer shared in a chat or Community, filled in to look over. Only that offer is traded with. */
+  export function take(shared: BoardOffer) {
+    detail = undefined;
+    ticket?.fill({ id: shared.offer, price: shared.price, orn: shared.orn, sol: shared.sol, name: shared.name, depth: 1 }, shared.side === 'sell' ? 'buy' : 'sell', true);
   }
   export function keyboard(event: KeyboardEvent) {
     if (event.key !== 'Escape') return;

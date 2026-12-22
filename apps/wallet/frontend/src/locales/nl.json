@@ -2302,5 +2302,19 @@
   "Unavailable in this build.": "Niet beschikbaar in deze versie van de app.",
   "Another wallet operation is in progress. Wait for it to finish.": "Er is nog een andere wallet-bewerking bezig. Wacht tot die klaar is.",
   "Could not read the selected wallet.": "De geselecteerde wallet kon niet worden gelezen.",
-  "The payment or balance changed. Check Activity and review again.": "De betaling of het saldo is gewijzigd. Bekijk Activiteit en controleer opnieuw."
+  "The payment or balance changed. Check Activity and review again.": "De betaling of het saldo is gewijzigd. Bekijk Activiteit en controleer opnieuw.",
+  "Share offer": "Aanbod delen",
+  "Sell offer": "Verkoopaanbod",
+  "Buy order": "Kooporder",
+  "Offer from {0}": "Aanbod van {0}",
+  "Order from {0}": "Order van {0}",
+  "{0} of {1} ORN filled": "{0} van {1} ORN uitgevoerd",
+  "Not on the order book right now": "Nu niet in het orderboek",
+  "It was filled, withdrawn, or has ended.": "Het is uitgevoerd, ingetrokken of afgelopen.",
+  "You can buy it when the seller's wallet is open again.": "Je kunt het kopen zodra de wallet van de verkoper weer open is.",
+  "You can trade it in Orien Wallet on a computer.": "Je kunt het verhandelen in Orien Wallet op een computer.",
+  "This offer can't be read just now.": "Dit aanbod kan nu niet worden gelezen.",
+  "That offer isn't open right now.": "Dat aanbod staat nu niet open.",
+  "Any offer": "Elk aanbod",
+  "Shared an Exchange offer": "Heeft een aanbod van de Beurs gedeeld"
 }

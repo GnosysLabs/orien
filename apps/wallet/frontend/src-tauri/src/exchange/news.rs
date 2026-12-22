@@ -297,6 +297,7 @@ mod tests {
             refund: None,
             payout: None,
             expiry: None,
+            server_id: None,
             created: 1,
             cancelled_why: None,
             problem: None,

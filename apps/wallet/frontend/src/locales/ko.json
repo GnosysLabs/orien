@@ -2302,5 +2302,19 @@
   "Unavailable in this build.": "이 버전에서는 사용할 수 없습니다.",
   "Another wallet operation is in progress. Wait for it to finish.": "다른 지갑 작업이 진행 중입니다. 완료될 때까지 기다리세요.",
   "Could not read the selected wallet.": "선택한 지갑을 읽을 수 없습니다.",
-  "The payment or balance changed. Check Activity and review again.": "결제 또는 잔액이 변경되었습니다. 활동을 확인하고 다시 검토하세요."
+  "The payment or balance changed. Check Activity and review again.": "결제 또는 잔액이 변경되었습니다. 활동을 확인하고 다시 검토하세요.",
+  "Share offer": "주문 공유",
+  "Sell offer": "매도 주문",
+  "Buy order": "매수 주문",
+  "Offer from {0}": "{0}님의 매도 주문",
+  "Order from {0}": "{0}님의 매수 주문",
+  "{0} of {1} ORN filled": "{1} ORN 중 {0} ORN 체결",
+  "Not on the order book right now": "지금은 주문서에 없습니다",
+  "It was filled, withdrawn, or has ended.": "체결되었거나, 철회되었거나, 종료되었습니다.",
+  "You can buy it when the seller's wallet is open again.": "판매자의 지갑이 다시 열리면 구매할 수 있습니다.",
+  "You can trade it in Orien Wallet on a computer.": "컴퓨터의 Orien Wallet에서 거래할 수 있습니다.",
+  "This offer can't be read just now.": "지금은 이 주문을 읽을 수 없습니다.",
+  "That offer isn't open right now.": "그 주문은 지금 열려 있지 않습니다.",
+  "Any offer": "모든 주문",
+  "Shared an Exchange offer": "거래소 주문을 공유했습니다"
 }
