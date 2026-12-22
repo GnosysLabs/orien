@@ -82,9 +82,8 @@
     get viewer() { return viewer; },
     get client() { return network; },
     open(piece, buy) { shared = { piece, buy, viewer }; pieceIndex = 0; },
-    // OrienTube plays only in the Live app for now (docs/orientube.md).
-    watch: import.meta.env.VITE_ORIEN_LIVE_VIDEO === 'true' ? watchVideo : undefined,
-    creator: import.meta.env.VITE_ORIEN_LIVE_VIDEO === 'true' ? visitCreator : undefined,
+    watch: watchVideo,
+    creator: visitCreator,
     async send(destination, body, clientId) {
       if (!network || !viewer) throw 'signed-out';
       if (destination === 'community') return network.request(viewer, { kind: 'publish', post: { body } });
@@ -633,7 +632,7 @@
       {#key viewer}
         <Notices client={network!} {viewer} picture={profiles.picture} disabled={sending}
           message={openMessages} profile={showProfile}
-          video={import.meta.env.VITE_ORIEN_LIVE_VIDEO === 'true' ? id => watchVideo(id) : undefined} post={id => {
+          video={id => watchVideo(id)} post={id => {
             if (page === 'Community' && community) community.post(id);
             else { open('Community'); sharedPost = id; }
           }}/>
