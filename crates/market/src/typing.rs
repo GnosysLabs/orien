@@ -124,6 +124,8 @@ mod tests {
     fn an_answer_being_written_shows_as_typing_until_it_is_done() {
         let typing = Typing::default();
         let first = typing.hold(Place::Room, 9);
+        // On a fast computer both could start at the same reading of the clock.
+        std::thread::sleep(Duration::from_millis(1));
         typing.mark(Place::Room, 1, true);
         assert_eq!(typing.who(Place::Room, Some(3)), vec![9, 1], "first to start first");
         assert!(typing.who(Place::Conversation(1), None).is_empty(), "only where it answers");

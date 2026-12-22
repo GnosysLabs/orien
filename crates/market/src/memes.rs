@@ -8,8 +8,8 @@
 //!
 //! The Oriens are kept as they were when it was posted (seed, level and
 //! outfit), as stickers are. The author's own always stars; without one, a
-//! stand-in does, the same each time. In scenes for two, someone they
-//! follow or someone who posted lately can stand beside it.
+//! stand-in does, the same each time. In scenes for two, the Orien of
+//! someone they follow can stand beside it.
 
 use crate::api::{App, Failure, refused};
 use crate::store::Store;
@@ -48,8 +48,9 @@ pub const SCENES: [(&str, usize, usize); 16] = [
 /// The longest caption, and all of a meme's together, in characters.
 const CAPTION: usize = 120;
 const CAPTIONS: usize = 400;
-/// How many friends' Oriens the maker offers.
-const FRIENDS: usize = 24;
+/// How many friends' Oriens the maker offers, at most: the ones who posted
+/// last. The app draws them as they're scrolled to.
+const FRIENDS: usize = 500;
 
 /// A meme as the app sends it. Which Oriens are in it is worked out here.
 #[derive(Deserialize)]
@@ -141,17 +142,17 @@ impl Store {
     }
 
     /// Who can be in `me`'s memes: their own Orien, and those of people
-    /// they follow, then of people who posted lately. Nobody blocked either
-    /// way, and nobody suspended.
+    /// they follow, who posted last first. Nobody blocked either way, and
+    /// nobody suspended.
     pub fn meme_troupe(&self, me: i64) -> Result<Value> {
         let mut query = self.db.prepare(
-            "SELECT a.id, a.name, EXISTS (SELECT 1 FROM follows f WHERE f.follower = ?1 AND f.followed = a.id) AS near,
+            "SELECT a.id, a.name,
                     (SELECT MAX(p.id) FROM posts p WHERE p.author = a.id AND p.kind = 'post' AND p.removed = 0) AS lately
-             FROM pets o JOIN accounts a ON a.id = o.owner
-             WHERE a.id <> ?1 AND (near OR lately IS NOT NULL)
+             FROM follows f JOIN pets o ON o.owner = f.followed JOIN accounts a ON a.id = o.owner
+             WHERE f.follower = ?1 AND a.id <> ?1
                AND a.id NOT IN (SELECT account FROM suspended)
                AND a.id NOT IN (SELECT blocker FROM blocks WHERE blocked = ?1 UNION SELECT blocked FROM blocks WHERE blocker = ?1)
-             ORDER BY near DESC, lately DESC LIMIT ?2",
+             ORDER BY lately DESC, a.id LIMIT ?2",
         )?;
         let found: Vec<(i64, String)> =
             query.query_map(params![me, FRIENDS as i64], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;

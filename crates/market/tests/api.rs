@@ -3007,11 +3007,18 @@ async fn memes_are_posted_remixed_and_read_with_their_parts() {
     assert_eq!(status, StatusCode::OK, "{body}");
     let first = body["id"].as_i64().unwrap();
 
-    // Who can be in Sam's memes: a stand-in for Sam, and cyph3r's Orien.
+    // Who can be in Sam's memes: a stand-in for Sam, and the Oriens of people Sam follows.
     let troupe = "/api/market/community/memes/troupe";
     assert_eq!(market.ask("GET", troupe, None, None).await.0, StatusCode::UNAUTHORIZED);
     let (_, cast) = market.ask("GET", troupe, Some(&sam), None).await;
+    assert_eq!(cast["friends"], json!([]), "cyph3r posted, but Sam doesn't follow them");
+    let (_, feed) = market.ask("GET", "/api/market/community/feed", Some(&sam), None).await;
+    let id = feed["posts"].as_array().unwrap().iter().find(|p| p["id"] == first).unwrap()["author"]["id"].clone();
+    let follow = format!("/api/market/community/people/{id}/follow");
+    assert_eq!(market.ask("POST", &follow, Some(&sam), None).await.0, StatusCode::OK);
+    let (_, cast) = market.ask("GET", troupe, Some(&sam), None).await;
     assert_eq!(cast["you"]["adopted"], false);
+    assert_eq!(cast["friends"].as_array().unwrap().len(), 1);
     assert_eq!(cast["friends"][0]["name"], "cyph3r");
     let friend = cast["friends"][0]["id"].clone();
     let (status, body) = market.ask("POST", posts, Some(&sam), Some(meme(json!({ "friend": friend, "from": first, "words": ["Same here", "Louder"] })))).await;

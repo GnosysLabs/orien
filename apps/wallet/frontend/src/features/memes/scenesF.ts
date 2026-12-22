@@ -144,7 +144,7 @@ const threeAm: Template = {
     ['Said good night at 10', 'Group chat found a new fan curve'],
     ['One quick look at my shares', 'Three hours later'],
     ['The rig went quiet', 'Now I cannot sleep'],
-    ['Nobody:', 'Me: is anyone else at checkpoint 41?'],
+    ['Nobody:', 'Me: who else is up for the checkpoint?'],
     ['Almost lost my streak', 'By four minutes'],
     ['147 unread messages', 'All about one fan'],
   ],

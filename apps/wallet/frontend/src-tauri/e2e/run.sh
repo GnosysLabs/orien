@@ -109,7 +109,7 @@ solana-keygen new --no-bip39-passphrase --silent --force -o "$DIR/relayer.json" 
 RELAYER="$(solana-keygen pubkey "$DIR/relayer.json")"
 curl -s "$SOL" -H 'content-type: application/json' \
   -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"requestAirdrop\",\"params\":[\"$RELAYER\",10000000000]}" >/dev/null
-CASES="${*:-1 2 3 4 5 6 7 8 9 10 11 12}"
+CASES="${*:-1 2 3 4 5 6 7 8 9 10 11 12 13 14}"
 rm -f "$DIR"/market*.db* "$DIR"/market*.pid "$DIR"/market*.log
 # A Market per case, so no case's buyer plans across another's offers, all
 # on the one Solana and Orien network. Each is started by a script of its
@@ -149,11 +149,13 @@ echo "== running the cases (the wallet engine, as the app runs it)"
 export E2E_DIR="$DIR" E2E_SOLANA="$SOL" E2E_GENESIS="$GENESIS" \
   E2E_MARKET_PORT="$MARKET_PORT" E2E_ALICE="$DIR/orien/wallets/alice.wallet" E2E_CASES="$CASES"
 set +e
-(cd "$TAURI" && cargo test -q --bin orien-wallet exchange_cmd::e2e -- --ignored --nocapture --test-threads 1) 2>&1 | tee "$DIR/cases.log"
+(cd "$TAURI" && cargo test -q --lib exchange_cmd::e2e -- --ignored --nocapture --test-threads 1) 2>&1 | tee "$DIR/cases.log"
 STATUS=${PIPESTATUS[0]}
 set -e
 echo
 echo "== results"
 sed -n '/^RESULTS/,/^END RESULTS/p' "$DIR/cases.log"
+# A run that found no cases to run is not a pass.
+grep -q '^END RESULTS' "$DIR/cases.log" || { echo "No results: the cases didn't run to the end." >&2; [ "$STATUS" != 0 ] || STATUS=1; }
 echo "Logs: $DIR (solana.log, orien.log, market-N.log, cases.log)"
 exit $STATUS
