@@ -2168,7 +2168,7 @@
   .rm-quote svg { flex: none; width: 12px; height: 12px; }
   .rm-quote b { flex: none; color: var(--dim); font-weight: 600; }
   .rm-quote > span:not(.ry-note) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  orien-piece.orien { display: block; width: 100%; max-width: 420px; }
+  orien-piece.orien, orien-post { display: block; width: 100%; max-width: 420px; }
   .rm-main .cm-media { max-width: 420px; margin-top: 6px; border-radius: 14px; }
   .rm-reacts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .rm-reacts .cm-chip { height: 26px; padding: 0 8px; gap: 5px; font-size: 12.5px; }
@@ -4609,14 +4609,6 @@
   .pill.pearl.sl-follow { background-color: color-mix(in srgb, var(--surface) 72%, transparent); }
   @media (hover: hover) { .pill.pearl.sl-follow.on:hover { background: color-mix(in srgb, var(--surface-hover) 86%, transparent); border-color: rgba(var(--tint), 0.24); filter: none; } }
   body.phone .sl-follow { height: 46px; }
-  #sh-veil { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: var(--veil); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-  #sh-card { width: min(460px, 100%); border-radius: 22px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); overflow: hidden; }
-  .sh-body { padding: 14px 18px 18px; }
-  #sh-text { display: block; width: 100%; min-height: 48px; padding: 4px 0 8px; resize: none; border: 0; outline: none; background: transparent; color: var(--ink); font: inherit; font-size: 15px; line-height: 1.45; }
-  #sh-text::placeholder { color: var(--faint); }
-  #sh-post .cm-quote { margin-top: 0; cursor: default; }
-  .sh-buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
-  .sh-buttons .pill { min-width: 96px; }
   /* A Community post shared in the group chat: a card to open it. */
   .rm-post, .cm-quote { position: relative; overflow: hidden; isolation: isolate; }
   .rm-post .cm-art, .cm-quote .cm-art { width: 75%; max-height: 170px; opacity: 0.6; z-index: -1; }
@@ -4626,7 +4618,7 @@
   .rm-post.meme, .rm-post.meme:hover { padding: 0; border: 0; border-radius: 0; background: none; overflow: visible; }
   .rm-post.meme .made { margin-top: 0; }
   @media (hover: hover) { .rm-post:not(.meme):hover { background: var(--surface-hover); } }
-  .rm-post.gone { color: var(--dim); font-size: 13.5px; cursor: default; }
+  .rm-post:is(.gone, .loading) { color: var(--dim); font-size: 13.5px; cursor: default; }
   .rm-post-eyebrow { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
   .rm-post-eyebrow svg { width: 13px; height: 13px; color: var(--dim); }
   .rm-post .cm-quote-head .face { width: 26px; height: 26px; font-size: 11px; }
@@ -8096,19 +8088,6 @@
   <button class="menu-row" id="cm-rp-go"><span id="cm-rp-label">Repost</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg></button>
   <button class="menu-row" id="cm-rp-quote"><span>Quote</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/></svg></button>
 </div>
-<div class="ch-menu" id="cm-sh-menu" role="menu" hidden>
-  <button class="menu-row" id="cm-sh-room"><span>Share to the group chat</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/><path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1"/></svg></button>
-  <button class="menu-row" id="cm-sh-copy"><span>Copy link</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
-</div>
-<div id="sh-veil" hidden><div id="sh-card" role="dialog" aria-modal="true" aria-labelledby="sh-title">
-  <div class="fl-head"><b id="sh-title">Share to the group chat</b><button class="cm-tool" id="sh-close" aria-label="Close" title="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
-  <div class="sh-body">
-    <textarea id="sh-text" rows="2" maxlength="500" placeholder="Add a comment (optional)"></textarea>
-    <div id="sh-post"></div>
-    <div class="problem" id="sh-problem" hidden></div>
-    <div class="sh-buttons"><button class="pill" id="sh-cancel">Cancel</button><button class="pill pearl" id="sh-go">Share</button></div>
-  </div>
-</div></div>
 <!-- Send with effect: the effects you own play with your next message;
      the others are in the Rays shop. -->
 <div id="sfx-veil" hidden><div id="sfx-card" role="dialog" aria-modal="true" aria-labelledby="sfx-title">
@@ -8969,7 +8948,7 @@
     if (androidPlay && id === "mine") return;
     window.OrienV1?.closeNexus?.();
     window.OrienV1?.closeCrew?.();
-    window.OrienV1?.closeOrienTube?.(); window.OrienV1?.closeCollectables?.(); window.OrienV1?.closePieceViewer?.();
+    window.OrienV1?.closeOrienTube?.(); window.OrienV1?.closeCollectables?.(); window.OrienV1?.closePieceViewer?.(); window.OrienV1?.closeSharePost?.();
     window.OrienV1?.closeWorld?.();
     if (document.querySelector(".v1-addon-host .pet-host")) window.OrienV1?.closeShop();
     // Crew invite cards in the chat: only while it shows.
@@ -13486,7 +13465,7 @@
     if (!lockOn() || unlocking) return;
     window.OrienV1?.closeNexus?.();
     window.OrienV1?.closeCrew?.();
-    window.OrienV1?.closeOrienTube?.(); window.OrienV1?.closeCollectables?.(); window.OrienV1?.closePieceViewer?.();
+    window.OrienV1?.closeOrienTube?.(); window.OrienV1?.closeCollectables?.(); window.OrienV1?.closePieceViewer?.(); window.OrienV1?.closeSharePost?.();
     window.OrienV1?.closeWorld?.();
     window.OrienV1?.closePortfolio?.();
     $("lock-veil").hidden = false;
@@ -13507,7 +13486,7 @@
     if (document.hidden) {
       if (systemSheet || unlocking) return;
       hiddenAt = Date.now();
-      if (phone) { window.OrienV1?.closeNexus?.(); window.OrienV1?.closeCrew?.(); window.OrienV1?.closeOrienTube?.(); window.OrienV1?.closeCollectables?.(); window.OrienV1?.closePieceViewer?.(); window.OrienV1?.closeWorld?.(); window.OrienV1?.closePortfolio?.(); $("lock-veil").hidden = false; }
+      if (phone) { window.OrienV1?.closeNexus?.(); window.OrienV1?.closeCrew?.(); window.OrienV1?.closeOrienTube?.(); window.OrienV1?.closeCollectables?.(); window.OrienV1?.closePieceViewer?.(); window.OrienV1?.closeSharePost?.(); window.OrienV1?.closeWorld?.(); window.OrienV1?.closePortfolio?.(); $("lock-veil").hidden = false; }
       return;
     }
     if (!hiddenAt) return;
@@ -18230,7 +18209,8 @@
   setInterval(cmSpotTick, 20000);
   // Feed redraws and chat pagination can replace just one message or an entire
   // screen. Give each attachment exactly the lifetime of its element.
-  function pieceSlot(piece) {
+  function pieceSlot(piece, by) {
+    if (piece.post) return `<orien-post data-id="${piece.post}" data-by="${esc(by || "")}" data-lang="${translateOn ? esc(document.documentElement.lang || "en") : ""}"></orien-post>`;
     return `<orien-piece class="orien" data-no-i18n data-url="${esc(piece.url)}"></orien-piece>`;
   }
   if (handset && window.OrienV1?.mountSharedPiece) customElements.define("orien-piece", class extends HTMLElement {
@@ -18243,6 +18223,58 @@
       const viewer = board.me?.id ?? null;
       const current = () => (board.me?.id ?? null) === viewer && $("lock-veil").hidden;
       this.dispose = OrienV1.mountSharedPiece(this, { piece, viewer, invoke, current, pay: viewer ? phonePay(current) : undefined, watch: openOrienTube });
+    }
+  });
+  // A Community post sent as a link, drawn as one shared in the group chat is.
+  // The Market says what it shows, never the message. Kept for each account, so
+  // a chat drawn again shows it at once, and read again after five minutes.
+  const linkedPosts = new Map();
+  const linkedSlots = (id) => document.querySelectorAll(`orien-post[data-id="${id}"]`);
+  function linkedPost(id) {
+    const key = `${board.me?.id || 0}:${id}`;
+    let kept = linkedPosts.get(key);
+    if (!kept) {
+      if (linkedPosts.size > 200) linkedPosts.delete(linkedPosts.keys().next().value);
+      linkedPosts.set(key, kept = { post: null, at: 0, busy: false });
+    }
+    if (kept.busy || Date.now() - kept.at < (kept.post ? 300000 : 15000)) return kept.post;
+    kept.busy = true; kept.at = Date.now();
+    cmCall("GET", `/posts/${id}`).then((found) => {
+      if (!found) return;
+      kept.post = found.post || { id, gone: true };
+      linkedMeme(kept.post);
+    }, (err) => { if (/not found|gone|no such/i.test(String(err))) kept.post = { id, gone: true }; }).finally(() => {
+      kept.busy = false;
+      if (linkedPosts.get(key) !== kept) return;
+      for (const slot of linkedSlots(id)) slot.draw();
+      // The Market couldn't be reached: while the message is there, once more later.
+      if (!kept.post) setTimeout(() => { if (linkedSlots(id).length) linkedPost(id); }, 20000);
+    });
+    return kept.post;
+  }
+  // Its typed captions, in the reader's language, as for a meme shared in the group chat.
+  async function linkedMeme(post) {
+    const lang = document.documentElement.lang || "en";
+    if (!translateOn || !post.meme || !post.body || !window.OrienV1?.drawableMeme?.(post.meme) || OrienV1.memeSpoken(post.meme, lang)) return;
+    const kept = cm.tr[lang] || (cm.tr[lang] = {}), tried = cm.trTried[lang] || (cm.trTried[lang] = {});
+    if (post.id in kept || Date.now() - (tried[post.id] || 0) < 60000) return;
+    tried[post.id] = Date.now();
+    try {
+      const a = await cmCall("POST", "/translate", { lang, ids: [post.id] });
+      for (const [id, text] of Object.entries(a.translations || {})) kept[id] = text;
+      for (const slot of linkedSlots(post.id)) slot.draw();
+    } catch {}
+  }
+  if (handset) customElements.define("orien-post", class extends HTMLElement {
+    connectedCallback() { this.draw(); }
+    draw() {
+      const post = linkedPost(Number(this.dataset.id));
+      const html = post ? rmPostCard(post, this.dataset.by) : '<div class="rm-post loading"><span>Loading…</span></div>';
+      if (this.html === html) return;
+      this.html = html;
+      this.innerHTML = html;
+      hydrateLooks(this);
+      if (post) linkedMeme(post);
     }
   });
   // A meme on a post (Wallet 2.0's own drawing, OrienV1.mountMeme), in place
@@ -18309,7 +18341,9 @@
     // Orien Exchange is gone from the app: its trades aren't news here.
     if (post.kind === "swap" || post.hidden) return "";
     const network = post.kind !== "post";
-    const piece = handset && !network && !post.poll && !post.pictures?.length && !post.gif && OrienV1.sharedPiece(post.body);
+    const linked = handset && !network && !post.poll && !post.pictures?.length && !post.gif && OrienV1.sharedPiece(post.body);
+    // Another post is quoted or reposted here, not drawn from its link as in a chat.
+    const piece = linked && !linked.post && linked;
     // A meme's words are on its picture.
     const meme = !network && memeSlot(post);
     const text = network || meme ? "" : piece ? OrienV1.captionOf(piece, cmBody(post)) : cmBody(post);
@@ -19626,7 +19660,7 @@
     $("cm-tag-name").textContent = cm.tag ? `#${cm.tag}` : "";
   }
   $("cm-tag-clear").onclick = () => { cm.tag = null; cm.posts = []; cmPaintFeed(); cmLoad(false); };
-  // Repost or quote, from a menu by the button; Share copies the post.
+  // Repost or quote, from a menu by the button; Share opens the sheet.
   let cmRpFor = null, cmRpButton = null;
   async function cmReloadAfter() {
     await cmLoad(false);
@@ -19654,13 +19688,6 @@
     cmReloadAfter();
   };
   $("cm-rp-quote").onclick = () => { $("cm-rp-menu").hidden = true; if (cmRpFor) cmQuoteStart(cmRpFor); };
-  function cmShareText(post) {
-    const network = post.kind !== "post";
-    const name = network ? "Orien Network" : (post.author && post.author.name) || "";
-    const link = network || !name ? "https://orien.network/community/" : `https://orien.network/u/${encodeURIComponent(name)}/`;
-    const said = network ? EYEBROWS[post.kind] || "Orien Network" : cmShort(post.body, 240);
-    return `${said ? `“${said}”\n` : ""}${name} on Orien\n${link}`;
-  }
   document.addEventListener("click", async (e) => {
     const el = e.target.closest("[data-repost], [data-share], [data-quote-open], [data-tag], [data-follow], [data-fl]");
     if (!el) return;
@@ -19678,8 +19705,7 @@
     const post = cmPostById(id);
     if (!post) return;
     if (el.dataset.share) {
-      cmShFor = { post, el };
-      cmMenuBy($("cm-sh-menu"), el);
+      cmShare(post, el);
       return;
     }
     if (!(cm.you && cm.you.verified)) { problem(cmWhere(el), cm.you ? "Link one of your wallets to repost." : "Sign in to Orien Network to repost."); return; }
@@ -19701,49 +19727,16 @@
   }
   document.addEventListener("pointerdown", (e) => {
     if (!$("cm-rp-menu").hidden && !e.target.closest("#cm-rp-menu, [data-repost]")) $("cm-rp-menu").hidden = true;
-    if (!$("cm-sh-menu").hidden && !e.target.closest("#cm-sh-menu, [data-share]")) $("cm-sh-menu").hidden = true;
   }, true);
-  // Share: into the group chat as a card, or the words and a link copied.
-  let cmShFor = null;
-  $("cm-sh-copy").onclick = async () => {
-    $("cm-sh-menu").hidden = true;
-    const f = cmShFor;
-    if (!f) return;
-    try { await copyText(cmShareText(f.post)); } catch { return; }
-    feel("success");
-    const el = f.el, was = el.innerHTML;
-    el.innerHTML = `${CM_SHARE_ICON}<span>Copied</span>`;
-    setTimeout(() => { if (el.isConnected) el.innerHTML = was; }, 1600);
-  };
-  $("cm-sh-room").onclick = () => {
-    $("cm-sh-menu").hidden = true;
-    const f = cmShFor;
-    if (!f) return;
-    if (!(cm.you && cm.you.verified)) { problem(cmWhere(f.el), cm.you ? "Link one of your wallets to share in the group chat." : "Sign in to Orien Network to share in the group chat."); return; }
-    $("sh-text").value = "";
-    $("sh-post").innerHTML = cmQuote(f.post, true);
-    $("sh-problem").hidden = true;
-    $("sh-go").disabled = false;
-    $("sh-veil").hidden = false;
-    $("sh-text").focus();
-  };
-  const shClose = () => { $("sh-veil").hidden = true; };
-  $("sh-close").onclick = shClose;
-  $("sh-cancel").onclick = shClose;
-  $("sh-veil").addEventListener("click", (e) => { if (e.target === $("sh-veil")) shClose(); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("sh-veil").hidden) shClose(); });
-  $("sh-go").onclick = async () => {
-    const f = cmShFor;
-    if (!f) return;
-    $("sh-go").disabled = true;
-    try { postingTip(await mk("POST", "/room/messages", { body: $("sh-text").value.trim(), post: f.post.id })); }
-    catch (err) { problem("sh-problem", mkProblem(err)); $("sh-go").disabled = false; return; }
-    feel("success");
-    shClose();
-    // Into the group chat, to see it there.
-    await openRoom();
-    try { await roomPoll(); $("ch-log").scrollTop = $("ch-log").scrollHeight; } catch {}
-  };
+  // Share: Wallet 2.0's sheet, to the group chat or in a direct message.
+  function cmShare(post, el) {
+    const viewer = board.me?.id ?? null;
+    // Only the group chat needs a linked wallet: the sheet says so there.
+    if (!(viewer && cm.you)) { problem(cmWhere(el), "Sign in to Orien Network to chat, reply or react."); return; }
+    feel("selection");
+    window.OrienV1?.openSharePost?.({ post, viewer, invoke, current: () => (board.me?.id ?? null) === viewer && $("lock-veil").hidden,
+      sent: (receipt) => { feel("success"); postingTip(receipt); } });
+  }
   // The author's banner, or the network's picture, fading into a small card
   // as it does on the post in the feed.
   function cmArtOf(q) {
@@ -21033,7 +21026,7 @@
   window.addEventListener("orien-video", (event) => {
     const { id, at } = typeof event.detail === "string" ? { id: event.detail, at: 0 } : event.detail;
     if (!$("lock-veil").hidden || !board.me || window.OrienV1?.watchVideo?.(id, at)) return;
-    for (const close of ["closeNexus", "closeCrew", "closeCollectables", "closePieceViewer", "closeWorld", "closePortfolio", "closeShop"]) window.OrienV1?.[close]?.();
+    for (const close of ["closeNexus", "closeCrew", "closeCollectables", "closePieceViewer", "closeSharePost", "closeWorld", "closePortfolio", "closeShop"]) window.OrienV1?.[close]?.();
     openOrienTube(id);
   });
   function openCollectables() {
@@ -21378,10 +21371,10 @@
     tr: {}, trTried: {}, trPending: new Set(), orig: new Set(), trBusy: false, trOff: new Set() };
   const dmTr = (id) => { const t = translateOn && (chat.tr[roomLang()] || {})[id]; return typeof t === "string" ? t : null; };
   const dmBody = (m) => (!chat.orig.has(m.id) && dmTr(m.id)) || m.body;
-  // A shared collectable, video or Exchange offer in a line of its own: its caption, never its link.
+  // A shared collectable, video, Exchange offer or post in a line of its own: its caption, never its link.
   function sharedLine(body, text = body) {
     const piece = handset && window.OrienV1?.sharedPiece(body);
-    return !piece ? text || "" : OrienV1.captionOf(piece, text) || (piece.video ? "OrienTube" : say(piece.offer ? "Shared an Exchange offer" : "Shared a collectable"));
+    return !piece ? text || "" : OrienV1.captionOf(piece, text) || (piece.video ? "OrienTube" : say(piece.post ? "Shared a post" : piece.offer ? "Shared an Exchange offer" : "Shared a collectable"));
   }
   function trPill(id, body, pending, translated, shown, attr) {
     if (translated) return `<button class="rm-tr" ${attr}="${id}">${GLOBE_SMALL}${shown ? '<span>Translated</span><span class="dot">·</span><span>Show original</span>' : "<span>Show translation</span>"}</button>`;
@@ -21628,7 +21621,7 @@
         const edited = m.edited ? `<span class="dm-edited">${esc(say("edited"))}</span>` : "";
         if (piece) {
           const said = OrienV1.captionOf(piece, dmBody(m));
-          html += `<div class="env-row dm-piece${mine ? " mine" : ""}">${said ? `<div class="bubble${mine ? " mine" : ""} ${skin.class}" style="${skin.style}">${skin.rain ? lookRain() : ""}<span class="dm-text">${cmLinked(said)}</span>${trPill(m.id, m.body, chat.trPending.has(m.id), !!dmTr(m.id), !chat.orig.has(m.id), "data-dm-orig")}</div>` : ""}${pieceSlot(piece)}<time>${edited}${esc(at)}</time></div>`;
+          html += `<div class="env-row dm-piece${mine ? " mine" : ""}">${said ? `<div class="bubble${mine ? " mine" : ""} ${skin.class}" style="${skin.style}">${skin.rain ? lookRain() : ""}<span class="dm-text">${cmLinked(said)}</span>${trPill(m.id, m.body, chat.trPending.has(m.id), !!dmTr(m.id), !chat.orig.has(m.id), "data-dm-orig")}</div>` : ""}${pieceSlot(piece, mine ? board.me?.name : c.with_name)}<time>${edited}${esc(at)}</time></div>`;
         } else if (big) html += `<div class="dm-big e${big}${mine ? " mine" : ""}"><span class="dm-text">${esc(m.body.replace(/\s+/g, ""))}</span><time>${edited}${esc(at)}</time></div>`;
         else html += `<div class="bubble${mine ? " mine" : ""}${embed ? " embeds" : ""} ${skin.class}" style="${skin.style}">${skin.rain ? lookRain() : ""}<span class="dm-text">${cmLinked(dmBody(m))}</span>${embed}${trPill(m.id, m.body, chat.trPending.has(m.id), !!dmTr(m.id), !chat.orig.has(m.id), "data-dm-orig")}<time>${edited}${esc(at)}</time></div>`;
       }
@@ -23350,7 +23343,7 @@
         ${cont ? "" : `<div class="rm-head">${a.bot || a.pet ? `<span class="rm-name">${esc(a.name)}</span><span class="rm-badge bot">${a.pet ? "Orien" : "Bot"}</span>` : `<button class="rm-name" data-rm-who="${a.id || ""}">${lookName(a.name || "Someone", look)}</button>${lookEmblem(look, 14)}`}${a.bot || a.pet ? "" : badgeRow(a.badges, a.verified)}${a.moderator && !(a.badges || []).includes("moderator") ? '<span class="rm-badge mod">Moderator</span>' : ""}${a.banned ? '<span class="rm-badge">Banned</span>' : ""}<time>${esc(at)}</time></div>`}
         ${sticker ? `<div class="rm-sticker">${stickerHtml(sticker)}</div>` : text && !m.envelope && !m.wheel && !m.wheel_rays && !m.rays && !win && !m.post_only ? `<div class="rm-body${big ? ` big e${big}` : ""} ${skin.class}" style="${skin.style}">${skin.rain ? lookRain() : ""}${roomRich(text, m.mentions)}${m.edited ? `<span class="rm-edited">${esc(say("(edited)"))}</span>` : ""}</div>` : ""}
         ${text && !sticker && !m.envelope && !m.wheel && !m.wheel_rays && !m.rays && !win && !m.post_only ? trPill(m.id, m.body, room.trPending.has(m.id), !!roomTr(m.id), !room.orig.has(m.id), "data-rm-orig") : ""}
-        ${m.envelope ? "" : cmYouTube(m.body)}${piece ? pieceSlot(piece) : cmMedia({ pictures: roomPics(m), gif: m.gif, link: invite ? null : m.link }) + crewSlot(invite)}
+        ${m.envelope ? "" : cmYouTube(m.body)}${piece ? pieceSlot(piece, a.name) : cmMedia({ pictures: roomPics(m), gif: m.gif, link: invite ? null : m.link }) + crewSlot(invite)}
         ${envCard(m.envelope)}${whCard(m.wheel || m.wheel_rays, look)}${m.rays ? ryWeekCard(m.rays) : ""}${win}${m.post ? rmPostCard(m.post, a.name) : ""}${m.pend ? pendBits(m.pend, sticker) : ""}${sfxTag(m)}
         ${chips ? `<div class="rm-reacts">${chips}</div>` : ""}
       </div>
@@ -25166,7 +25159,7 @@
     const said = piece ? OrienV1.captionOf(piece, grpBody(m)) : grpBody(m);
     const body = gone ? `<div class="rm-body gone">${esc(say("This message was deleted"))}</div>`
       : sticker ? `<div class="rm-sticker">${stickerHtml(sticker)}</div>`
-      : m.kind === "text" ? `${piece && !said ? "" : `<div class="rm-body${big ? ` big e${big}` : ""}${big ? "" : ` ${skin.class}`}" style="${big ? "" : skin.style}">${big || !skin.rain ? "" : lookRain()}${roomRich(said || "", names, you)}${edited}</div>${big ? "" : trPill(m.id, m.body, grp.trPending.has(m.id), !!grpTr(m), !grp.orig.has(m.id), "data-g-orig")}`}${cmYouTube(m.body)}${piece ? pieceSlot(piece) : crewSlot(crewInviteIn(m.body))}`
+      : m.kind === "text" ? `${piece && !said ? "" : `<div class="rm-body${big ? ` big e${big}` : ""}${big ? "" : ` ${skin.class}`}" style="${big ? "" : skin.style}">${big || !skin.rain ? "" : lookRain()}${roomRich(said || "", names, you)}${edited}</div>${big ? "" : trPill(m.id, m.body, grp.trPending.has(m.id), !!grpTr(m), !grp.orig.has(m.id), "data-g-orig")}`}${cmYouTube(m.body)}${piece ? pieceSlot(piece, a.name) : crewSlot(crewInviteIn(m.body))}`
       : m.kind === "photo" ? cmMedia({ pictures: m.pictures || [] })
       : m.kind === "gif" && m.gif && fromKlipy(m.gif.url) ? cmMedia({ gif: m.gif }) : `<div class="rm-body">${esc(m.body || "")}</div>`;
     return `<div class="rm-msg${cont ? " cont" : ""}${q ? " quoted" : ""}${named ? " named" : ""}" data-g="${m.id}">

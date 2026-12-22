@@ -10,22 +10,21 @@
   import { messageText, wheelWin, type Message, type Messenger, type Person } from '../../services/messages.ts';
   import { emojiCount, mentionsOf, type Panel } from './model.ts';
   import Picture from './Picture.svelte';
+  import PostCard from './PostCard.svelte';
+  import YouTube from './YouTube.svelte';
   import Rain from '../looks/Rain.svelte';
   import SharedCard from '../collectables/SharedCard.svelte';
   import { captionOf, type SharedPiece } from '../collectables/share.ts';
   import VideoCard from '../orientube/VideoCard.svelte';
   import type { SharedVideo } from '../orientube/share.ts';
   import OfferCard from '../exchange/OfferCard.svelte';
-  import PostMeme from '../memes/PostMeme.svelte';
-  import { drawable } from '../memes/templates.ts';
   import type { SharedOffer } from '../exchange/share.ts';
+  import type { LinkedPost } from '../community/postLink.ts';
   import type { MessageTarget } from './mailbox.svelte.ts';
   import Media from './Media.svelte';
   import Emblem from '../crew/Emblem.svelte';
   import InviteCard from '../crew/InviteCard.svelte';
   import { feed as feedContext, type FeedState } from '../community/feed.svelte.ts';
-  import Story from '../community/Story.svelte';
-  import { headlines, type Post } from '../../services/community.ts';
   import { crewWin } from '../crew/notices.ts';
   import { crewInviteIn } from '../crew/crew.ts';
   import { MediaQuery } from 'svelte/reactivity';
@@ -33,8 +32,9 @@
   import { isMood, MOOD_NAME } from '../pets/stickers.ts';
   import type { Label } from '../../labels.ts';
 
-  let { skin, piece, tube, offer, chat, message, translation, original = $bindable(), picture, open, youtube, quote, members, spoken, translating }: {
+  let { skin, piece, tube, offer, linked, chat, message, translation, original = $bindable(), picture, open, youtube, quote, members, spoken, translating }: {
     piece?: SharedPiece; tube?: SharedVideo; offer?: SharedOffer;
+    /** The link `message.post` was found by, left out of the words. */ linked?: LinkedPost;
     /** Where a shared video's Back returns to. */
     chat?: MessageTarget; original?: boolean; quote?: Snippet;
     /** The sender's bubble skin, worn by a caption under a photo, GIF or card. */
@@ -57,7 +57,7 @@
   // A mood this app doesn't know shows those words instead.
   const sticker = $derived(message.kind !== 'deleted' && message.sticker && isMood(message.sticker.mood) ? message.sticker : undefined);
   const small = new MediaQuery('max-width: 700px');
-  const text = $derived(captionOf(piece ?? tube ?? offer, translation && !original ? translation : message.body));
+  const text = $derived(captionOf(piece ?? tube ?? offer ?? linked, translation && !original ? translation : message.body));
   // Always parse the original. Translation and chat updates must not restart a player.
   const videoId = $derived(youtube && !message.post_only ? video(message.body ?? '') : undefined);
   const mentions = $derived(mentionsOf(message, members));
@@ -67,22 +67,10 @@
   // A crew invite card and a sticker also sit outside the bubble, like a photo.
   const caption = $derived(message.kind !== 'deleted' && !!(piece || tube || offer || photos || gif || crewCode || sticker || (message.post && !message.post.gone)) && (showText || !!quote));
   const big = $derived(!message.reply_to && (!message.kind || message.kind === 'text') ? emojiCount(message.body) : 0);
-  // A shared meme is a picture like any other: outside the bubble, with no card
-  // around it. If this app doesn't know its scene, its words show on the post's card.
-  const meme = $derived(message.post && !message.post.gone && drawable(message.post.meme) ? message.post.meme : undefined);
   // A lucky wheel win: Rays, or ORN on the old wheel in chat history.
   const win = $derived(wheelWin(message));
   const prize = $derived(win && format(win.unit === 'rays' ? '{0} Rays' : '{0} ORN', win.amount));
 </script>
-
-{#snippet player(id: string)}
-  <div class="video">
-    <iframe title="YouTube video" loading="lazy"
-      src={youtube === 'direct' ? 'https://www.youtube-nocookie.com/embed/' + id + '?rel=0' : 'https://orien.network/embed/youtube/?v=' + id}
-      sandbox="allow-scripts allow-same-origin" allow="encrypted-media; picture-in-picture; fullscreen"
-      allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
-  </div>
-{/snippet}
 
 {#snippet body()}
   <span class="body" class:e1={big === 1} class:e2={big === 2} class:e3={big === 3} dir="auto">{#each words as word}
@@ -132,36 +120,10 @@
 {:else}
   {#if showText}
     {#if !caption}{@render body()}{/if}
-    {#if videoId}{@render player(videoId)}{/if}
+    {#if videoId}<YouTube id={videoId} {youtube}/>{/if}
   {:else if !piece && !tube && !offer && !gif && !photos && !message.post}{messageText(message, t)}{/if}
-  {#if message.post && meme}
-    {@const post = message.post}
-    {@const by = post.author?.name}
-    <!-- Its own buttons work; anywhere else on it opens the post. -->
-    <div class="drawn">
-      <button class="open" aria-label={post.body} onclick={() => open({ kind: 'post', id: post.id })}></button>
-      <PostMeme {meme} translation={spoken} {translating} by={by === message.author?.name ? undefined : by}
-        profile={name => open({ kind: 'profile', person: { id: name === by ? post.author!.id : meme.from!.id, name } })}/>
-    </div>
-  {:else if message.post}
-    {@const post = message.post}
-    {@const news = !post.gone && post.kind && post.kind !== 'post' ? headlines[post.kind] : undefined}
-    {@const sharedVideo = youtube && !post.gone && post.body && video(post.body)}
-    <div class="card post">
-      {#if !post.gone && post.author?.banner}<span class="art" aria-hidden="true"><Picture file={post.author.banner} load={picture} label=""/></span>{/if}
-      <button class="open" disabled={post.gone} onclick={() => open({ kind: 'post', id: post.id })}>
-        <small class="eyebrow">{news ?? t('Community')}</small>
-        <span class="who">{#if post.author}<UserLabel person={post.author} load={picture}/>{:else}Orien Network{/if}</span>
-        {#if !news}<span class="said" dir="auto">{post.gone ? t('Not available') : post.body || message.body}</span>{/if}
-      </button>
-      <!-- One of the network's own posts, whole. The card opens it, so nothing inside takes a click. -->
-      {#if news && crewFeed}<div inert><Story post={post as Post}/></div>{/if}
-      {#if sharedVideo && sharedVideo !== videoId}{@render player(sharedVideo)}{/if}
-      {#if !post.gone && (post.pictures?.length || post.gif)}
-        <Media pictures={post.pictures} gif={post.gif} {picture} {open}/>
-      {/if}
-      <small class="foot">{post.replies ?? 0} replies · {post.reposts ?? 0} reposts</small>
-    </div>
+  {#if message.post}
+    <PostCard post={message.post} body={message.body} sharer={message.author?.name} playing={videoId || undefined} {picture} {open} {youtube} {spoken} {translating}/>
   {/if}
   {#if piece}
     <SharedCard {piece}/>
@@ -218,25 +180,6 @@
   .thumb { grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 11px; }
   .thumb .photo { width: 64px; height: 64px; }
   .card:hover { outline: 1px solid var(--accent); }
-  .video { position: relative; width: 460px; max-width: 100%; aspect-ratio: 16 / 9; margin-top: 8px;
-    overflow: hidden; border-radius: 12px; background: #000; }
-  .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-  .drawn { position: relative; }
-  .drawn :global(.made) { margin-top: 4px; }
-  .drawn .open { position: absolute; inset: 0; z-index: 1; border-radius: 12px; }
-  .drawn :global(.under button) { position: relative; z-index: 2; }
-  .post { position: relative; overflow: hidden; isolation: isolate; width: min(420px, 100%); grid-template-columns: minmax(0, 1fr); gap: 9px; padding: 13px 15px;
-    margin: 4px 0 2px; border: 1px solid var(--stroke); border-radius: 16px; background: var(--surface, var(--panel)); }
-  .post .art { position: absolute; top: 0; left: 0; width: 75%; max-height: 150px; overflow: hidden; opacity: .5; z-index: -1; pointer-events: none;
-    mask-image: linear-gradient(to bottom, #000, transparent), linear-gradient(to right, #000 40%, transparent); mask-composite: intersect; }
-  .post .art :global(img) { display: block; width: 100%; height: 150px; object-fit: cover; }
-  .post .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--quiet); }
-  .post .who { display: block; margin: 5px 0 4px; font-weight: 600; }
-  .post .said { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .post .foot { padding-top: 2px; }
-  .post .video { margin-top: 0; }
-  .post button { text-align: left; }
-  .post button::after { content: ''; position: absolute; inset: 0; }
   .body ~ :global(.media), .translate + :global(.media) { margin-top: 6px; }
   .caption + :global(.media) { margin-top: 4px; }
   .wheel-card { display: flex; align-items: center; gap: 12px; width: min(260px, 100%); margin: 6px 0 2px; padding: 12px 16px 12px 12px; border: 0; border-radius: 16px;

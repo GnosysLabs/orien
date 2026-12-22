@@ -5,6 +5,7 @@ import type { HomePet, PetMessage, PetState } from '../services/pets.ts';
 import { outfitNow, sampleEffects, sampleOrien, stickerPack } from './wardrobe.ts';
 import { EMOJI, type Sticker, type StickerMood } from '../features/pets/stickers.ts';
 import { offerLine, offerLink } from '../features/exchange/share.ts';
+import { postLine, postLink } from '../features/community/postLink.ts';
 import { sampleMemes, typedMeme } from './memes.ts';
 import { sampleWorld } from './world.ts';
 import { sampleAdventure } from './battle.ts';
@@ -273,7 +274,10 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   direct(people[2]!, [message(people[2]!, 1471, 'Coffee tomorrow?'), message(people[2]!, 1470, 'I’m free any time after ten.'),
     message(me, 1450, 'Sounds good. Usual place?'), message(me, 1449, 'I’ll bring the hardware wallet.'),
     message(people[2]!, 1440, offerLine('sell', 120, 0.4788) + '\n' + offerLink({ side: 'sell', offer: 202 }))]);
-  direct(people[3]!, [message(people[3]!, 3280, 'Just got home. Thanks again!')]);
+  const alex = (body: string) => postLine({ kind: 'post', body, author: { id: me.id, name: me.name } });
+  direct(people[3]!, [message(people[3]!, 3280, 'Just got home. Thanks again!'),
+    message(people[3]!, 12, 'Did you see this one?\n' + alex('My first ORN arrived at sunrise. #sunrise') + '\n' + postLink(98)),
+    message(me, 10, postLink(64)), message(people[3]!, 9, 'A post on Orien\n' + postLink(4))]);
   const last = { ...message(people[4]!, 45, 'The build is ready to try.'), effect: 'send-supernova',
     reactions: [{ emoji: '🚀', count: 3, me: false, names: ['river', 'jules', 'jonah'], super: 1, super_at: now - 40 * 60 }] };
   const group = { id: 2, name: 'Weekend projects', count: 4, last, updated: last.created, unread: true };

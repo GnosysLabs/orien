@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { append, arrange, cursor, freshPosts, klipy, linked, ready, shareText, video,
+import { append, arrange, cursor, freshPosts, klipy, linked, ready, video,
   visible, type Draft, type Post } from '../src/services/community.ts';
 import { confirmed, current, reviewTip, tipWallet } from '../src/features/community/tips.ts';
 import { sampleCommunity } from '../src/preview/community.ts';
@@ -38,7 +38,6 @@ test('only names in the server mention list become profile links', () => {
   assert.equal(video('https://youtu.be/abcdefghijkX'), undefined);
   assert(klipy('https://static1.klipy.com/media/file.gif'));
   assert(!klipy('https://static.klipy.com.example.org/file.gif'));
-  assert.equal(shareText(post(1, { author: { id: 2, name: 'alex' } })), '“Words”\nalex on Orien\nhttps://orien.network/u/alex/');
 });
 
 test('one level of nested answers, including replies whose parents are gone', () => {

@@ -23,7 +23,7 @@
   import { phone } from '../../platform.ts';
   import { display } from '../../preferences.svelte.ts';
   import { mentionsOf, problem, resetEdit, type Effects, type Panel } from './model.ts';
-  import { chatKey, matchesMessage, messageText, wheelWin, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type Shout, type ShoutInfo, type Thread, type ThreadRow } from '../../services/messages.ts';
+  import { chatKey, matchesMessage, messageText, wheelWin, type Act, type Action, type Envelope, type Draft, type Message, type Messenger, type Person, type SharedPost, type Shout, type ShoutInfo, type Thread, type ThreadRow } from '../../services/messages.ts';
   import Avatar from './Avatar.svelte';
   import Picture from './Picture.svelte';
   import { SHOUT_MINUTES, shoutClock, shoutPrice, shoutProblem, shoutRays } from './shout.ts';
@@ -36,6 +36,7 @@
   import { captionOf, sharedPiece } from '../collectables/share.ts';
   import { sharedVideo } from '../orientube/share.ts';
   import { sharedOffer } from '../exchange/share.ts';
+  import { linkedPost } from '../community/postLink.ts';
   import type { MessageTarget } from './mailbox.svelte.ts';
   import Content from './Content.svelte';
   import Wins from './Wins.svelte';
@@ -47,7 +48,7 @@
   import { isMood, type StickerMood } from '../pets/stickers.ts';
 
   let { active, viewer, you, quick, page, picture, loading, loadingOlder, olderFailed, older, draft = $bindable(), send,
-    muted, mute, back, open, narrow, thinking, client, act, reload, translated, spoken, translating, translate, shouted, effects,
+    muted, mute, back, open, narrow, thinking, client, act, reload, translated, spoken, posts, translating, translate, shouted, effects,
     outgoing = [], retry, discard }: {
     /** Your messages on their way, drawn after the chat's own until it shows them. */
     outgoing?: { message: Message; failed?: string }[];
@@ -62,6 +63,8 @@
     translated: (id: number) => string | null | undefined;
     /** A shared meme's captions in your language, by its post, once the Market has them. */
     spoken?: (post: number) => string | null | undefined;
+    /** A Community post someone sent as a link, once it's looked up. */
+    posts?: (id: number) => SharedPost | undefined;
     active: ThreadRow; viewer: number | null; quick?: string[]; page: Thread; picture: Messenger['picture'];
     /** Your own name and picture. A direct chat page carries only your account id. */
     you?: Person | null;
@@ -117,11 +120,14 @@
     return chat.kind === 'person' ? { person: { id: chat.id, name: chat.name, picture: active.picture } } : undefined;
   }
 
+  const linkedIn = (m: Message) => community && (!m.kind || m.kind === 'text') && !m.post && !m.envelope && !m.gif && !m.pictures?.length && !m.sticker ? linkedPost(m.body) : undefined;
+
   function quoteText(quote: { id: number; body: string; kind?: string }) {
     if (quote.kind === 'deleted') return t('message removed');
     const text = (!originals[quote.id] && translated(quote.id)) || quote.body;
-    const tube = sharedVideo(quote.body), piece = sharedPiece(quote.body), offer = sharedOffer(quote.body);
+    const tube = sharedVideo(quote.body), piece = sharedPiece(quote.body), offer = sharedOffer(quote.body), post = linkedPost(quote.body);
     if (offer) return captionOf(offer, text) || t('Shared an Exchange offer');
+    if (post) return captionOf(post, text) || t('Shared a post');
     return tube ? captionOf(tube, text) || t('OrienTube video') : piece ? captionOf(piece, text) || t('Shared a collectable') : text;
   }
 
@@ -710,7 +716,9 @@
         {#if entry.run}
           <Wins run={entry.run} {picture} {open} skin={wheelSkin}/>
         {:else if entry.message}
-        {@const message = entry.message}
+        <!-- A post sent as a link reads like one the group chat shares, once it's looked up. -->
+        {@const linked = linkedIn(entry.message)}
+        {@const message = linked ? { ...entry.message, post: posts?.(linked.post) ?? { id: linked.post, loading: true } } : entry.message}
         {@const prior = entry.prior}
         {@const own = mine(message)}
         {@const sticker = message.kind !== 'deleted' && !!message.sticker && isMood(message.sticker.mood)}
@@ -778,7 +786,7 @@
                       <span dir="auto">{quoteText(quote)}</span>
                     </button>
                   {/snippet}
-                  <Content {piece} {tube} {offer} chat={targetOf(message.id)} {message} {members} skin={captionSkin} {picture} {open} youtube={client.youtube} quote={message.reply_to ? replyQuote : undefined}
+                  <Content {piece} {tube} {offer} {linked} chat={targetOf(message.id)} {message} {members} skin={captionSkin} {picture} {open} youtube={client.youtube} quote={message.reply_to ? replyQuote : undefined}
                     translation={translated(message.id)} bind:original={originals[message.id]}
                     spoken={message.post && spoken?.(message.post.id)} {translating}/>
                   {#if !hasByline}
