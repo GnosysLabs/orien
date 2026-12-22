@@ -83,7 +83,16 @@
 
   const ornAmount = $derived(parseFloat(ornTyped.replace(/,/g, '')));
   const ornUnits = $derived(amount(ornTyped));
-  const spendSol = $derived(spend.trim() ? solFromTyped(spend, money, rates) : NaN);
+  // What is spent is always typed in SOL, whatever money prices are shown in: SOL is what pays.
+  const spendSol = $derived(spend.trim() ? solFromTyped(spend, 'sol', rates) : NaN);
+  // More than the wallet holds is refused, not fitted to its balance: someone
+  // typing dollars out of habit ("100") must not spend all their SOL.
+  // The balance is shown to four decimals, so typing it as shown still goes.
+  const overspent = $derived(solHeld > 0 && spendSol > solHeld + 1e-4);
+  const spendWorth = $derived.by(() => {
+    const shownIn = money === 'sol' ? 'usd' : money, rate = rateOf(rates, shownIn);
+    return rate && spendSol > 0 ? '≈ ' + formatMoney(spendSol * rate, shownIn, settings.language) : '';
+  });
 
   // Selling: buy orders filled now, dearest first, within the limit when there is one.
   const plan = $derived.by(() => {
@@ -142,6 +151,7 @@
     if (buying) {
       if (takes) {
         if (kind === 'market' && !(spendSol > 0)) return { text: t('Enter how much to spend'), warn: false };
+        if (kind === 'market' && overspent) return { text: t('More than this wallet has'), warn: true };
         if (kind === 'limit' && !(ornAmount > 0)) return { text: t('Enter a price and an amount'), warn: false };
         if (planIssue) return { text: planIssue, warn: true };
         if (planning) return { text: t('Checking the sell offers…'), warn: false };
@@ -150,7 +160,8 @@
           text: buyPlan?.fitted ? t('The rest of your SOL pays Solana\'s deposit and fees. Most of it comes back.')
             : buyPlan?.capped ? t(cappedReason(buyPlan.why)) : '', warn: false,
           what: format('Buys {0} ORN for {1} SOL', ornText(summary.orn, settings.language, 4), plainNumber(summary.sol, 6)),
-          value: approx(summary.sol),
+          // A market order's worth is already under the amount typed.
+          value: kind === 'market' ? '' : approx(summary.sol),
         };
       }
       if (kind === 'market') return { text: t('Enter how much to spend'), warn: false };
@@ -194,7 +205,7 @@
     && !(ornHeld > 0 && ornAmount > ornHeld + 1e-9));
   const canBuy = $derived.by(() => {
     if (!buying || !book?.open || !book.signedIn) return false;
-    if (takes) return !planning && !planIssue && !!summary;
+    if (takes) return !planning && !planIssue && !!summary && !(kind === 'market' && overspent);
     if (kind !== 'limit') return false;
     const total = totalSol(priceSol, ornAmount);
     return !!total && !!ornUnits && buyProblem(ornTyped, total, maxOrder, min) === null;
@@ -251,8 +262,7 @@
   const open = $derived(!buying ? ornHeld > 0 : kind === 'limit' ? base > 0 && priceSol > 0 : solHeld > 0);
   function apply(share: number) {
     if (buying && kind === 'market') {
-      const sol = solFree(takeExtra) * share / 100, rate = rateOf(rates, money);
-      spend = share ? String(money === 'sol' ? Math.floor(sol * 1e4) / 1e4 : Math.floor(sol * (rate ?? 0) * 100) / 100) : '';
+      spend = share ? plainNumber(Math.floor(solFree(takeExtra) * share / 100 * 1e4) / 1e4, 4) : '';
     } else if (buying) {
       ornTyped = share ? plainNumber(Math.floor(base * share / 100 / priceSol * 1e4) / 1e4, 4) : '';
     } else ornTyped = share ? plainNumber(Math.floor(ornHeld * share / 100 * 1e4) / 1e4, 4) : '';
@@ -260,11 +270,7 @@
   // The share of what is held that the amount in the form comes to, when it is one of the buttons.
   const percent = $derived.by(() => {
     if (!open) return null;
-    if (buying && kind === 'market') {
-      const rate = rateOf(rates, money);
-      const free = solFree(takeExtra);
-      return shareOf(parseFloat(spend.replace(/,/g, '')), money === 'sol' ? free : free * (rate ?? 0), money === 'sol' ? 1e-4 : 0.01);
-    }
+    if (buying && kind === 'market') return shareOf(spendSol, solFree(takeExtra), 1e-4);
     return shareOf(ornAmount, buying ? base / priceSol : ornHeld, 1e-4);
   });
   // A buy short of SOL, or a wallet with next to none, and a stablecoin in the
@@ -385,8 +391,9 @@
         <button type="button" onclick={() => only = undefined}>{t('Any offer')}</button></div>
     {/if}
     {#if buying && kind === 'market'}
-      <label class="field"><span>{format('Spend ({0})', code)}</span>
+      <label class="field"><span>{format('Spend ({0})', 'SOL')}</span>
         <input bind:value={spend} inputmode="decimal" autocomplete="off" placeholder="0"/></label>
+      <p class="hint under"><span>{heldNote}</span><span>{spendWorth}</span></p>
     {/if}
     {#if kind === 'limit'}
       <label class="field"><span>{format('Price per ORN ({0})', code)}</span>
@@ -409,7 +416,7 @@
             onclick={() => apply(step)}><i></i><span>{step + '%'}</span></button>
         {/each}
       </div>
-      {#if heldNote}<span class="of">{heldNote}</span>{/if}
+      {#if heldNote && !(buying && kind === 'market')}<span class="of">{heldNote}</span>{/if}
     </div>
 
     <div class="status" class:warn={status.warn}>
@@ -459,6 +466,7 @@
   .field.only button:hover { opacity: .72; }
   .field.total output { font-weight: 520; color: var(--ink); }
   .hint { margin: 0; padding: 0 0 8px; font-size: 11.5px; color: var(--dim); text-align: right; }
+  .under { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; margin-top: -4px; }
   .share { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 0; min-height: 40px; border-top: 1px solid var(--divider); font-size: 12px; color: var(--dim); }
   .share.off { opacity: .45; }
   /* As 1.x: five circles on a line, filled up to the share chosen. */

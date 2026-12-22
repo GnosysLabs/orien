@@ -176,8 +176,8 @@
   dt { font-size: 12px; color: var(--dim); margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   dd { margin: 0; font-size: clamp(15px, 1.25vw, 18px); font-weight: 505; line-height: 1.3; letter-spacing: -.03em; color: var(--ink); white-space: nowrap; }
   dt small { font-size: inherit; color: var(--quiet); }
-  .hero dt { color: var(--ink); font-weight: 540; }
-  .hero dd { font-size: clamp(20px, 1.8vw, 26px); letter-spacing: -.035em; }
+  .hero dt { margin-bottom: 1px; font-size: clamp(15px, 1.3vw, 18px); line-height: 1.3; letter-spacing: -.02em; color: var(--ink); font-weight: 580; }
+  .hero dd { font-size: clamp(17px, 1.45vw, 21px); letter-spacing: -.035em; }
   dd.up { color: var(--good); }
   dd.down { color: var(--danger, #e5675d); }
   .tools { flex: none; display: flex; align-items: center; gap: 10px; padding: 0 var(--gx) 0 clamp(14px, 1.8vw, 30px); border-left: 1px solid var(--stroke); }
