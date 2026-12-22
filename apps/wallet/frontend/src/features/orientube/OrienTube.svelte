@@ -13,7 +13,7 @@
   import Share2 from '@lucide/svelte/icons/share-2';
   import ShareDialog from '../collectables/ShareDialog.svelte';
   import { sharing } from '../collectables/share.ts';
-  import { age, duration, newest, oneVideo, playerOrigins, playerUrl, resume, videoLink, views } from './share.ts';
+  import { age, duration, newest, oneVideo, playerOrigins, playerUrl, resume, videoLink, views, recommended } from './share.ts';
   import { words } from './words.svelte.ts';
   import Languages from '@lucide/svelte/icons/languages';
   import Expand from '@lucide/svelte/icons/maximize-2';
@@ -164,13 +164,15 @@
   $effect(() => { if (key) untrack(() => { if (feed) void fill(); }); });
   const videos = $derived((listed?.videos ?? (key === 'following' ? [] : feed?.videos) ?? []).filter(v => creator ? v.state === 'ready' && v.creator === creator.name : (mine ? v.mine : v.state === 'ready') &&
     (v.title + ' ' + titled(v) + ' ' + v.creator).toLowerCase().includes(query.trim().toLowerCase())));
+  // What the column beside an open video offers.
+  const beside = $derived(shown ? recommended(feed?.videos ?? [], shown.video) : []);
   // The big picture on top: any finished video, drawn anew each time the page opens.
   // It stays put while the list refreshes, unless that video is gone.
   let drawn = $state('');
   const featured = $derived(videos.find(v => v.id === drawn) ?? videos[0]);
   $effect(() => {
     if (!viewer || !words.on) return;
-    words.want(viewer, lang, (shown ? [shown.video] : videos).filter(v => v.state === 'ready'));
+    words.want(viewer, lang, (shown ? [shown.video, ...beside] : videos).filter(v => v.state === 'ready'));
     if (active?.description) void words.wantDescription(viewer, lang, active.video.id, active.description);
   });
 
@@ -769,7 +771,7 @@
     {/if}
   </header>
   <div class="stream" bind:this={scroll}>
-    <div class="inside">
+    <div class="inside" class:watching={!!shown && !uploading && beside.length > 0}>
       {#if active}
         <div class="player" class:mini class:pip class:left={!place.right} class:top={!place.bottom} class:moving={!!drag} bind:this={player}
           style:transform={drag?.moving ? `translate(${drag.dx}px, ${drag.dy}px)` : undefined}>
@@ -855,6 +857,28 @@
               report={(comment, about) => reporting = { id: playing.id, about, comment }}/>
           {/key}
         </div>
+        {#if beside.length}
+          <aside class="beside" aria-label={t('More videos')}>
+            <h3>{t('More videos')}</h3>
+            {#each beside as video (video.id)}
+              <article>
+                <!-- The title right beside it is the same button for a keyboard or a screen reader. -->
+                <button class="still" tabindex="-1" aria-hidden="true" disabled={!!pending || !!editing} onclick={() => play(video)}>
+                  <span class="thumb">
+                    <Play size={18}/>
+                    {#if video.poster}<img src={video.poster} alt="" loading="lazy" onerror={e => (e.currentTarget as HTMLImageElement).hidden = true}/>{/if}
+                    {#if video.seconds}<small>{duration(video.seconds)}</small>{/if}
+                  </span>
+                </button>
+                <div>
+                  <button class="name" disabled={!!pending || !!editing} title={titled(video)} onclick={() => play(video)}><strong dir="auto">{titled(video)}</strong></button>
+                  <button class="by" onclick={() => openCreator(video.creator, playing)}>{video.creator}</button>
+                  <span class="stats">{stats(video)}</span>
+                </div>
+              </article>
+            {/each}
+          </aside>
+        {/if}
       {:else if editing}
         {@render editor(editing)}
       {:else if starting}
@@ -1058,6 +1082,26 @@
   .watch-btn { margin-top:12px; padding:0 18px; background:white; color:#13141f; }
   .watch { margin-bottom:26px; }
   .cinema { position:relative; }
+  /* More videos: a column beside the player where there's room, else under the comments. The player's
+     frame may never move in the document, so the page places it instead. */
+  .beside { display:grid; align-content:start; gap:14px; min-width:0; }
+  .beside h3 { margin:0; font-size:15px; font-weight:600; letter-spacing:-.015em; }
+  .beside article { display:grid; grid-template-columns:minmax(0,9.5rem) minmax(0,1fr); gap:12px; align-items:start; }
+  .beside article > div { min-width:0; }
+  .tube .beside .still { display:block; width:100%; }
+  .beside .thumb { margin:0; border-radius:10px; }
+  .beside .thumb small { right:6px; bottom:6px; padding:2px 5px; font-size:11.5px; }
+  .tube .beside .name { display:block; width:100%; text-align:left; }
+  .beside strong { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; overflow:hidden; font-size:13.5px; font-weight:590; line-height:1.35; }
+  .tube .beside .by { display:block; margin-top:4px; font-size:12.5px; }
+  .beside .stats { margin-top:2px; font-size:12.5px; }
+  @container tube (min-width:900px) {
+    .watching { display:grid; grid-template-columns:minmax(0,1fr) clamp(290px,29cqi,400px); grid-template-rows:auto 1fr; column-gap:clamp(20px,2.4cqi,32px); }
+    .watching > .player:not(.mini) { grid-area:1 / 1; }
+    .watching > .watch { grid-area:2 / 1; min-width:0; --tube-side:0px; }
+    .watching > .beside { grid-area:1 / 2 / span 2; }
+    .watching .beside article { grid-template-columns:minmax(0,44%) minmax(0,1fr); }
+  }
   .tube { position:relative; }
   .tube.away { visibility:hidden; }
   .player.mini { visibility:visible; position:absolute; z-index:3; right:16px; bottom:16px; width:min(320px,calc(100% - 32px)); overflow:hidden;

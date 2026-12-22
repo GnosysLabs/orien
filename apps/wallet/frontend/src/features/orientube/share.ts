@@ -47,6 +47,17 @@ export function views(n: number | undefined, { t, format, settings }: Pick<Displ
   return n === 1 ? t('1 view') : format('{0} views', new Intl.NumberFormat(settings.language, { notation: 'compact', maximumFractionDigits: 1 }).format(n));
 }
 
+/** What to watch beside `playing`: up to three more by the same creator first, newest first, then the
+ *  others, where being new and being watched both count: ten times the views makes up for five days. */
+export function recommended<T extends { id: string; creator: string; state: string; created: number; views?: number }>(
+  videos: readonly T[], playing: { id: string; creator: string }, most = 12): T[] {
+  const others = videos.filter(v => v.state === 'ready' && v.id !== playing.id);
+  const same = others.filter(v => v.creator === playing.creator).sort((a, b) => b.created - a.created).slice(0, 3);
+  const rank = (v: T) => v.created / 432_000 + Math.log10(1 + (v.views ?? 0));
+  const rest = others.filter(v => !same.includes(v)).sort((a, b) => rank(b) - rank(a));
+  return [...same, ...rest].slice(0, most);
+}
+
 /** How many videos the Market's list holds: older ones are reached by creator or by id. */
 export const newest = 200;
 

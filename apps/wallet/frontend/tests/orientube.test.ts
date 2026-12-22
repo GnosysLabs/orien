@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { uploadVideo } from '../src/features/orientube/upload.ts'
 import { middle } from '../src/features/orientube/poster.ts'
 import type { Display } from '../src/preferences.svelte.ts'
-import { age, duration, findVideo, playerUrl, sharedVideo, videoLink, views } from '../src/features/orientube/share.ts'
+import { age, duration, findVideo, playerUrl, recommended, sharedVideo, videoLink, views } from '../src/features/orientube/share.ts'
 
 const english: Pick<Display, 't' | 'format' | 'settings'> = { t: key => key, format: (key, ...values) => key.replace('{0}', String(values[0])),
   settings: { language: 'en' } as Display['settings'] }
@@ -168,4 +168,14 @@ test('the player address is the one the app lets through', () => {
     assert.equal(wrapped.origin + wrapped.pathname, 'https://orien.network/embed/orientube/')
     assert.deepEqual(hash.exec(wrapped.hash)?.slice(1), ['123', id, token, '1800000000'])
   }
+})
+
+test('beside a video: its creator first, then what is new or watched, never itself or one that can\'t play', () => {
+  const day = 86_400
+  const video = (id: string, creator: string, days: number, views = 0, state = 'ready') => ({ id, creator, state, created: 1_800_000_000 - days * day, views })
+  const all = [video('playing', 'ana', 0), video('a1', 'ana', 9), video('a2', 'ana', 2), video('a3', 'ana', 4), video('a4', 'ana', 30),
+    video('new', 'bo', 1), video('loved', 'cy', 6, 999), video('old', 'bo', 20, 9), video('waiting', 'bo', 0, 0, 'processing')]
+  assert.deepEqual(recommended(all, all[0]!).map(v => v.id), ['a2', 'a3', 'a1', 'loved', 'new', 'old', 'a4'])
+  assert.deepEqual(recommended(all, all[0]!, 2).map(v => v.id), ['a2', 'a3'])
+  assert.deepEqual(recommended([all[0]!], all[0]!), [])
 })

@@ -208,8 +208,9 @@
 <style>
   section {
     --avatar-gap:clamp(16px,2cqi,20px);
-    margin:clamp(26px,3.5cqi,36px) calc(0px - var(--tube-gutter)) 0;
-    padding:clamp(22px,3cqi,32px) var(--tube-gutter) 0;
+    /* --tube-side: 0 where a column stands on the right, so the line ends before it. */
+    margin:clamp(26px,3.5cqi,36px) calc(0px - var(--tube-side, var(--tube-gutter))) 0 calc(0px - var(--tube-gutter));
+    padding:clamp(22px,3cqi,32px) var(--tube-side, var(--tube-gutter)) 0 var(--tube-gutter);
     border-top:1px solid var(--stroke);
   }
   .heading, .byline, .actions, button { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
