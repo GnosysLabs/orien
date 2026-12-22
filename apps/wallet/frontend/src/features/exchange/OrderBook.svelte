@@ -28,11 +28,13 @@
   const unit = (sol: number) => shownMoney === 'sol' ? bookUnit(sol) : price(sol);
   const total = (sol: number) => shownMoney === 'sol' ? bookTotal(sol) : price(sol);
   const levels = $derived(stacked(book));
-  /** What a click on an order fills in, as its hover text says it. */
+  /** What a click on an order would trade, as its hover text says it: the total of every order
+   *  down to it at its own price, and the worst of those prices. */
   const says = (row: Row, side: Side) => {
     if (row.mine || row.offline) return undefined;
     const to = reach(side === 'buy' ? book.asks : book.bids, row);
-    const text = format('Use {0} as the price and {1} ORN as the size', price(to.price), ornText(to.orn, settings.language, 4));
+    const text = format(side === 'buy' ? 'Buy {0} ORN for about {1}, at {2} or better' : 'Sell {0} ORN for about {1}, at {2} or better',
+      ornText(to.orn, settings.language, 4), shownMoney === 'sol' ? bookTotal(to.sol) + ' SOL' : price(to.sol), price(to.price));
     return to.short ? text + '\n' + t(side === 'buy' ? 'One buy takes at most 5 offers. Buy again for the rest.' : 'One sale fills at most 5 buy orders. Sell again for the rest.') : text;
   };
   const balance = $derived(pressure(book));

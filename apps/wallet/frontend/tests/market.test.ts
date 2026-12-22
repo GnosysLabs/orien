@@ -153,12 +153,16 @@ test('the book stacks totals from the middle outward and sizes bars by the large
 test('clicking an order trades everything down to it, five orders at most', () => {
   const row = (id: number, orn: number, extra = {}) => ({ id, price: id / 100, orn, sol: orn * id / 100, name: null, depth: 1, ...extra });
   const side = [row(1, 72.9139), row(2, 0.1), row(3, 50, { mine: true }), row(4, 0.2), row(5, 9, { offline: true }), row(6, 10), row(7, 20), row(8, 40), row(9, 80)];
-  assert.deepEqual(reach(side, side[0]!), { price: 0.01, orn: 72.9139, short: false });
+  const at = (r: (typeof side)[number]) => { const { sol, ...rest } = reach(side, r); return rest; };
+  assert.deepEqual(at(side[0]!), { price: 0.01, orn: 72.9139, short: false });
   // Own and absent orders are left out, and the sum is exact (0.1 + 0.2 is 0.3).
-  assert.deepEqual(reach(side, side[3]!), { price: 0.04, orn: 73.2139, short: false });
-  assert.deepEqual(reach(side, side[6]!), { price: 0.07, orn: 103.2139, short: false });
+  assert.deepEqual(at(side[3]!), { price: 0.04, orn: 73.2139, short: false });
+  assert.deepEqual(at(side[6]!), { price: 0.07, orn: 103.2139, short: false });
   // Deeper than five: it stops at the fifth, at that order's price.
-  assert.deepEqual(reach(side, side[8]!), { price: 0.07, orn: 103.2139, short: true });
+  assert.deepEqual(at(side[8]!), { price: 0.07, orn: 103.2139, short: true });
+  // The total is each order at its own price, not all at the last one's.
+  assert.ok(Math.abs(reach(side, side[3]!).sol - (0.729139 + 0.002 + 0.008)) < 1e-12);
+  assert.equal(reach(side, side[8]!).sol, reach(side, side[6]!).sol);
 });
 
 test('buy and sell pressure add up to 100 and are empty without orders', () => {
