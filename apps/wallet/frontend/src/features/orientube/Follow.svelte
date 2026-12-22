@@ -22,7 +22,7 @@
     border:1px solid var(--stroke); border-radius:22px; background:var(--panel); color:inherit; font:inherit; font-size:13px; font-weight:550; white-space:nowrap; }
   button:enabled:hover { background:var(--selected); }
   button.solid { background:var(--ink); color:var(--background); border-color:transparent; }
-  button.solid:enabled:hover { background:var(--ink); opacity:.85; }
+  button.solid.solid:enabled:hover { color:var(--background); background:var(--ink); opacity:.85; }
   button:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
   button:disabled { cursor:default; opacity:.55; }
 </style>

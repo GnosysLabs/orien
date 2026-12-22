@@ -17,13 +17,10 @@
   import { FeedState, setFeed, type FeedMemory } from './feed.svelte.ts';
   import Avatar from '../messages/Avatar.svelte';
 
-  import Sign from '../looks/Sign.svelte';
-  import Effect from '../looks/Effect.svelte';
-  import { effectOf, frameOf, named } from '../looks/looks.ts';
+  import Head from './Head.svelte';
   import Shop from './Shop.svelte';
   import RaysPop from './RaysPop.svelte';
   import Toast from '../../components/Toast.svelte';
-  import Picture from '../messages/Picture.svelte';
   import Search from './Search.svelte';
   import Rail from './Rail.svelte';
   import Composer from './Composer.svelte';
@@ -34,12 +31,14 @@
   import Loading from '../../components/Loading.svelte';
   import './community.css';
 
-  let { menu, banner, client, memory, initialPost, exit, message, explore, tip, crews }: {
+  let { menu, banner, client, memory, initialPost, exit, message, explore, tip, crews, editProfile }: {
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; client: CommunityClient;
     memory: FeedMemory; initialPost?: number; exit: () => void;
     message: (target: MessageTarget) => void; explore: (address: string) => void; tip?: Tip;
     /** Opens the Crew page. */
     crews?: () => void;
+    /** Opens your own profile's settings. */
+    editProfile?: () => void;
   } = $props();
   const { settings, t, tr, format } = display();
   const clearRobots = setupRobots();
@@ -48,13 +47,6 @@
   const v = $derived(f.view);
   let search = $state<Search>();
   let width = $state(900);
-  let bannerWidth = $state(560);
-  const portraitSize = $derived(v.profile?.account.banner
-    ? Math.min(122, Math.round(bannerWidth * 0.224))
-    : Math.max(56, Math.min(76, Math.round(bannerWidth * 0.14))));
-  const nameSize = $derived(v.profile?.account.banner
-    ? Math.max(21, Math.min(42, Math.round(bannerWidth * 0.072)))
-    : Math.max(22, Math.min(28, Math.round(bannerWidth * 0.05))));
   let up = $state(false);
   // On the iPhone the search field opens full width over the navigation bar.
   let searching = $state(false);
@@ -161,23 +153,8 @@
       <div class="layout" class:narrow>
         <main bind:this={f.scroller} onscroll={scroll} hidden={side}>
           {#if v.profile}
-            {@const person = v.profile.account}
-            <div class="identity" class:hasBanner={!!person.banner} class:reach={frameOf(person.look)?.reach} bind:clientWidth={bannerWidth}
-              style:--banner-width="{bannerWidth}px" style:--portrait="{portraitSize}px">
-              {#if person.banner}
-                {@const file = person.banner}
-                <button class="cover" aria-label="View full banner" onclick={() => f.dialog = {kind:'photo', file}}>
-                  <Picture {file} load={f.picture}/>
-                </button>
-              {/if}
-              {#if effectOf(person.look)}<Effect item={effectOf(person.look)!}/>{/if}
-              <div class="portrait look-seat">
-                <Avatar name={person.name} file={person.picture} look={person.look} size={portraitSize} load={f.picture}/>
-              </div>
-              <h2 style:font-size="{nameSize}px">
-                <span use:named={person.look}>{person.name}</span>
-                <Sign look={person.look} size={nameSize}/>
-              </h2>
+            <div class="identity">
+              <Head name={v.profile.account.name} page="community" profile={v.profile} social={v.social} viewer={f.you?.id} edit={editProfile}/>
             </div>
           {/if}
           <div class="stream">
@@ -298,27 +275,8 @@
     margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter);
   }
   aside { padding: 0 22px 32px; border-left: 1px solid var(--stroke); background: var(--panel); }
-  .identity {
-    position: relative; isolation: isolate; display: flex; align-items: center; gap: 18px;
-    padding: 24px 26px 10px;
-  }
-  /* Ears, hats and wings reach up to 44% past the portrait; the scroll box would cut
-     them at its top and left edge, so a header wearing one makes room. */
-  .identity.reach { padding-top: max(24px, calc(var(--portrait) * .44 + 4px)); padding-left: max(26px, calc(var(--portrait) * .43 + 4px)); }
-  .identity h2 { min-width: 0; line-height: 1.1; letter-spacing: -.025em; display: flex; align-items: center; gap: 10px; }
-  /* Over the profile effect, which sits on the banner behind them. */
-  .identity .portrait, .identity h2 { position: relative; }
-  .hasBanner h2 :global(.look-gradient) { filter: drop-shadow(0 1px 4px #000a); }
-  .hasBanner {
-    /* Keep the 3:1 cover unless the portrait or a wrapped name needs more room. */
-    width: 100%; min-height: clamp(128px, calc(var(--banner-width) / 3), 280px);
-    padding-block: 18px; background: var(--panel); border-bottom: 1px solid var(--stroke);
-  }
-  .cover { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; cursor: zoom-in; }
-  .cover::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #08090cbe, #08090c70 42%, transparent 90%); }
-  .hasBanner .portrait, .hasBanner h2 { position: relative; pointer-events: none; }
-  .hasBanner .portrait { border-radius: 50%; box-shadow: 0 0 0 3px #ffffff24; }
-  .hasBanner h2 { color: white; text-wrap: balance; text-shadow: 0 1px 6px #000a; }
+  /* As a creator's page in OrienTube: the header sizes itself to this column. */
+  .identity { container-type: inline-size; padding: 20px 26px 0; }
   .join { justify-content: space-between; }
   .tabs { padding-block: 9px; border-bottom: 1px solid var(--stroke); }
   .profileTabs .ui-chip { white-space: nowrap; padding-inline: clamp(4px, 6vw - 15px, 10px); }
@@ -332,6 +290,7 @@
   @media (max-width: 740px) {
     header { gap: 2px; padding: 0 8px; }
     .stream { --gutter: 15px; }
+    .identity { padding: 15px 15px 0; }
     h1 { display: none; }
     .drag { flex: 0; }
   }
@@ -346,8 +305,6 @@
   :global(.phone) .stream { --gutter: 16px; }
   :global(.phone) aside { padding: 0 16px 32px; border-left: 0; }
   :global(.phone) .identity { padding: 20px 16px 8px; }
-  :global(.phone) .hasBanner { padding-block: 16px; }
-  :global(.phone) .identity.reach { padding-top: max(20px, calc(var(--portrait) * .44 + 4px)); padding-left: max(16px, calc(var(--portrait) * .43 + 4px)); }
   /* The Community / Explore switch is a segmented control, as on iOS. */
   :global(.phone) .mobile { gap: 0; margin: 8px 16px; padding: 2px; border: 0; border-radius: 9px; background: var(--surface); }
   :global(.phone) .mobile button { flex: 1; min-height: 32px; padding: 0; border: 0; border-radius: 7px; font-size: 13px; }

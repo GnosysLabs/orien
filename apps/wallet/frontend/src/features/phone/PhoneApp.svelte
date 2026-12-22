@@ -519,7 +519,7 @@
         openPost={controls?.community ? id => { sharedPost = id; tab = 'Community'; morePage = undefined; } : undefined}/>
     {:else if tab === 'Community' && controls?.community}
       <Community bind:this={community} menu={navMenu} {banner} client={network!} memory={feedMemory}
-        initialPost={sharedPost} exit={() => tab = 'Wallet'} tip={() => tipWallet(controls, snapshot)}
+        initialPost={sharedPost} exit={() => tab = 'Wallet'} editProfile={() => { tab = 'More'; settingsSection = 'profile'; morePage = 'Settings'; }} tip={() => tipWallet(controls, snapshot)}
         message={openMessages}
         explore={address => { tab = 'Explorer'; morePage = undefined; void tick().then(() => explorer?.open({ kind: 'address', address })); }}/>
     {:else if tab === 'WalletConnect'}

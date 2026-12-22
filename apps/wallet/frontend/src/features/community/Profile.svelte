@@ -2,16 +2,11 @@
   import UserLabel from '../messages/UserLabel.svelte';
   import Badge from '@lucide/svelte/icons/badge-check';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
-  import Ellipsis from '@lucide/svelte/icons/ellipsis';
-  import Flag from '@lucide/svelte/icons/flag';
-  import Ban from '@lucide/svelte/icons/ban';
   import UserPlus from '@lucide/svelte/icons/user-plus';
   import UserCheck from '@lucide/svelte/icons/user-check';
   import HandCoins from '@lucide/svelte/icons/hand-coins';
   import MessageCircle from '@lucide/svelte/icons/message-circle';
-  import Gift from '@lucide/svelte/icons/gift';
   import AtSign from '@lucide/svelte/icons/at-sign';
-  import { lift, popup } from '../../components/popup.ts';
   import { display } from '../../preferences.svelte.ts';
   import { units, type Profile, type Social } from '../../services/community.ts';
   import { orn, shortAddress } from '../../services/explorer.ts';
@@ -23,29 +18,27 @@
   import Contacts from './Contacts.svelte';
   import { feed } from './feed.svelte.ts';
   import People from './People.svelte';
+  import More from './More.svelte';
+  import { recipientOf } from './recipient.ts';
   import GalleryMedia from '../collectables/GalleryMedia.svelte';
   import Viewer from '../collectables/Viewer.svelte';
   import { catalog, refreshCatalog } from '../collectables/catalog.svelte.ts';
   import { pieceName } from '../collectables/collections.ts';
 
+  /** `mini`: the hover card. `details`: badges, wallets and the like. Neither: the collectable they show off. */
   let { profile, social, details = false, mini = false }: { profile: Profile; social?: Social; details?: boolean; mini?: boolean } = $props();
   const f = feed();
   $effect(() => { void refreshCatalog(f.client, f.you?.id); });
-  const { t, format } = display();
+  const { t } = display();
   const p = $derived(profile.account);
   const wallets = $derived(profile.wallets.filter(w => /^[0-9a-f]{64}$/i.test(w.address)));
-  const verified = $derived(wallets.map(w => w.address.toLowerCase()));
-  const recipient = $derived(verified.find(a => a === p.wallet?.toLowerCase()) ?? verified[0] ??
-    (f.client.offline ? p.tip_to : undefined));
+  const recipient = $derived(recipientOf(profile, f.client.offline));
   const badges: Record<string, string> = {
     verified: 'Proved ownership of a linked wallet.', team: 'Part of the team that builds Orien.',
     validator: 'Runs a validator for Orien Network.', early: 'Linked a wallet in Orien’s first month.',
     streak: 'Mined for a full week without a break.', holder: 'Holds at least 10,000 ORN in linked wallets.',
     referrer: 'Invited someone who linked a wallet and mined.', bughunter: 'Reported a wallet issue that was fixed.', collector: 'Owns a collectable.',
   };
-  // … opens a small menu floating by the button, like + in chats; picking a row
-  // goes straight to that step instead of a dialog that only lists the rows.
-  let menu = $state(false);
   // A collectable they show off, when it is one this app knows.
   const piece = $derived.by(() => {
     const shown = profile.featured;
@@ -53,50 +46,23 @@
     return shown && collection ? { collection, n: shown.n } : undefined;
   });
   let look = $state<number>();
-  let trigger = $state<HTMLButtonElement>();
-  function moderate(action: 'report' | 'block') {
-    menu = false;
-    if (f.verify(false)) f.dialog = { kind:'moderate', person:p, action };
-  }
 </script>
 
-{#snippet more()}
-  <button bind:this={trigger} class="icon" class:corner={mini} class:open={menu} aria-label={t('More')} title={t('More')}
-    aria-haspopup="menu" aria-expanded={menu} onclick={() => menu = !menu}><Ellipsis size={mini ? 19 : 16}/></button>
-  {#if menu && trigger}
-    <div class="dropdown profile-more" role="menu" aria-label={p.name} use:lift use:popup={{ trigger, close: () => menu = false, align: 'end' }}>
-      <button role="menuitem" onclick={() => moderate('report')}><span>{t('Report')} {p.name}</span><span class="glyph"><Flag size={16}/></span></button>
-      <button role="menuitem" onclick={() => moderate('block')}><span>{t('Block')} {p.name}</span><span class="glyph"><Ban size={16}/></span></button>
+{#if mini}
+  <div class="hero mini">
+    <div class="top">
+      <div class="banner">{#if p.banner}<Picture file={p.banner} load={f.picture}/>{/if}</div>
+      {#if p.banner}<div class="reflect" aria-hidden="true"><Picture file={p.banner} load={f.picture}/></div>{/if}
+      {#if effectOf(p.look)}<Effect item={effectOf(p.look)!}/>{/if}
+      <div class="face look-seat"><Avatar name={p.name} file={p.picture} look={p.look} size={64} load={f.picture}/></div>
+      {#if p.id !== f.you?.id}<More person={p}/>{/if}
     </div>
-  {/if}
-{/snippet}
-
-{#if !details}
-  <div class="hero" class:mini>
-    {#if mini}
-      <div class="top">
-        <div class="banner">{#if p.banner}<Picture file={p.banner} load={f.picture}/>{/if}</div>
-        {#if p.banner}<div class="reflect" aria-hidden="true"><Picture file={p.banner} load={f.picture}/></div>{/if}
-        {#if effectOf(p.look)}<Effect item={effectOf(p.look)!}/>{/if}
-        <div class="face look-seat"><Avatar name={p.name} file={p.picture} look={p.look} size={64} load={f.picture}/></div>
-        {#if p.id !== f.you?.id}{@render more()}{/if}
-      </div>
-      <div class="who">
-        <h2><span use:named={p.look}>{p.name}</span><Sign look={p.look} size={21}/></h2>
-        {#if p.created}<small>Joined {new Date(p.created * 1000).toLocaleDateString(undefined,{month:'long', year:'numeric'})}</small>{/if}
-      </div>
-    {/if}
-    {#if piece && !mini}
-      <div class="featured">
-        <button class="open" aria-label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)} onclick={() => look = 0}>
-          <GalleryMedia autoplay collection={piece.collection.id} n={piece.n} label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)}/>
-        </button>
-        <small>{pieceName(piece.collection, piece.n)} · {piece.collection.name}</small>
-      </div>
-      <Viewer list={[{ collection: piece.collection.id, n: piece.n }]} bind:index={look} client={f.client} viewer={f.you?.id} tip={f.actions.tip}/>
-    {/if}
+    <div class="who">
+      <h2><span use:named={p.look}>{p.name}</span><Sign look={p.look} size={21}/></h2>
+      {#if p.created}<small>Joined {new Date(p.created * 1000).toLocaleDateString(undefined,{month:'long', year:'numeric'})}</small>{/if}
+    </div>
     {#if p.id !== f.you?.id}
-      <div class="line wrap" class:actions={!mini} class:minibar={mini}>
+      <div class="line wrap minibar">
         {#if social}
           <button class="action glyph-action" disabled={f.pending['follow'+p.id]} aria-label={t(social.you_follow ? 'Following' : 'Follow')} title={t(social.you_follow ? 'Following' : 'Follow')}
             onclick={() => f.follow(p,!social?.you_follow,social)}>
@@ -108,26 +74,29 @@
             if (recipient && f.verify(false)) f.dialog = { kind:'tip', name:p.name, picture:p.picture, to:recipient };
           }}><HandCoins size={17}/></button>
         {/if}
-        {#if mini && f.mention}
+        {#if f.mention}
           <button class="action glyph-action" aria-label={t('Mention')} title={t('Mention')} onclick={() => { f.dialog = undefined; f.mention?.(p.name); }}><AtSign size={17}/></button>
         {/if}
         {#if profile.takes_messages !== false}
           <button class="action glyph-action" aria-label={t('Message')} title={t('Message')} onclick={() => { if (f.verify(false)) f.actions.message({person:p}); }}><MessageCircle size={17}/></button>
         {/if}
-        {#if !mini && f.rays?.active}
-          <button class="action glyph-action" aria-label={t('Gift')} title={format('Buy {0} something from the Rays shop', p.name)} onclick={() => f.openShop(p)}><Gift size={17}/></button>
-        {/if}
-        {#if !mini}{@render more()}{/if}
       </div>
     {/if}
     {#if p.bio}<p class="selectable" dir="auto">{p.bio}</p>{/if}
-    {#if !mini && p.created}
-      <small class="joined">Joined {new Date(p.created * 1000).toLocaleDateString(undefined,{month:'long', year:'numeric'})}</small>
-    {/if}
     <People person={p} counts={social}/>
     <Contacts person={p}/>
-    {#if mini}<button class="action full" onclick={() => f.profile(p.name)}>View profile</button>{/if}
+    <button class="action full" onclick={() => f.profile(p.name)}>View profile</button>
   </div>
+{:else if !details}
+  {#if piece}
+    <div class="featured">
+      <button class="open" aria-label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)} onclick={() => look = 0}>
+        <GalleryMedia autoplay collection={piece.collection.id} n={piece.n} label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)}/>
+      </button>
+      <small>{pieceName(piece.collection, piece.n)} · {piece.collection.name}</small>
+    </div>
+    <Viewer list={[{ collection: piece.collection.id, n: piece.n }]} bind:index={look} client={f.client} viewer={f.you?.id} tip={f.actions.tip}/>
+  {/if}
 {:else}
   {#if profile.mining}
     {@const mining = profile.mining}
@@ -197,17 +166,12 @@
 
 <style>
   .glyph-action { display: inline-grid; place-items: center; min-width: 40px; padding: 0 12px; }
-  .hero .actions .glyph-action, .minibar .glyph-action { min-height: 34px; padding: 0 13px; }
-  .featured { display: grid; gap: 12px; margin-bottom: 14px; }
+  .minibar .glyph-action { min-height: 34px; padding: 0 13px; }
+  .featured { display: grid; gap: 12px; padding: 20px 0 14px; }
   .featured :global(.clip) { border-radius: 12px; border: 1px solid var(--stroke); }
   .featured .open { display: block; padding: 0; width: 100%; text-align: left; border-radius: 12px; }
   .featured small { color: var(--dim); font-size: 12px; }
   .metrics { margin-top: 10px; }
-  .hero { padding: 20px 0 4px; }
-  .hero:not(.mini) { border-bottom: 1px solid var(--divider); padding-bottom: 14px; }
-  .hero .actions { gap: 5px; }
-  .actions .action { min-height: 30px; font-size: 12px; padding: 0 8px; }
-  .joined { display: block; margin-top: 9px; }
   .hero.mini { padding: 0 16px 16px; }
   .top { position: relative; isolation: isolate; margin: 0 -16px; padding-bottom: 32px;
     /* The card holding it rounds its corners (--card-corner) without clipping, so frames can stand out. */
@@ -223,20 +187,6 @@
     -webkit-mask-image: var(--fade), var(--uneven); mask-image: var(--fade), var(--uneven);
     -webkit-mask-composite: source-in; mask-composite: intersect; }
   .banner { height: 96px; overflow: hidden; border-radius: inherit; background: linear-gradient(135deg, var(--selected), var(--panel)); }
-  .corner { position: absolute; z-index: 2; top: 8px; right: 8px; width: 32px; height: 32px;
-    border-radius: 50%; color: #fff; background: #0009; }
-  .corner:enabled:hover { background: #000c; color: #fff; }
-  .corner:focus-visible { outline: 2px solid white; outline-offset: 2px; }
-  @media (pointer: coarse) { .corner { width: 44px; height: 44px; } }
-  .icon.open { color: var(--ink); background: var(--selected); }
-  .corner.open { background: #000c; color: #fff; }
-  .profile-more { min-width: 210px; transform-origin: top right; animation: more-in .16s cubic-bezier(.2, .9, .3, 1.2); }
-  @keyframes more-in { from { opacity: 0; transform: scale(.94); } }
-  @media (prefers-reduced-motion: reduce) { .profile-more { animation: none; } }
-  .profile-more > button { position: relative; justify-content: space-between; }
-  .profile-more > button + button::before { content: ''; position: absolute; top: 0; left: 10px; right: 10px; height: 1px; background: var(--stroke); }
-  .profile-more > button:is(:hover, :focus-visible)::before, .profile-more > button:is(:hover, :focus-visible) + button::before { opacity: 0; }
-  .profile-more .glyph { display: grid; place-items: center; flex: none; width: 18px; height: 18px; color: var(--dim); }
   .face { position: absolute; left: 16px; bottom: 0; border-radius: 50%; box-shadow: 0 0 0 4px var(--rail); line-height: 0; }
   .who { margin: 8px 0 12px; min-width: 0; }
   .who h2 { overflow-wrap: anywhere; display: flex; align-items: center; gap: 7px; }
@@ -248,9 +198,4 @@
   .full { margin-top: 14px; }
   .row.mutual { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: flex-start; }
   .row strong { text-transform: capitalize; }
-  /* iPhone: the profile's buttons share the width evenly, each easy to tap. */
-  :global(.phone) .hero .actions { flex-wrap: nowrap; gap: 8px; margin-top: 4px; }
-  :global(.phone) .actions .action { flex: 1 1 0; min-width: 0; min-height: 38px; padding: 0 4px; justify-content: center;
-    font-size: .875rem; font-weight: 560; border-radius: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  :global(.phone) .actions .icon { flex: none; min-width: 38px; min-height: 38px; }
 </style>
