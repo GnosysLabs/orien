@@ -54,7 +54,7 @@
   .video-card { box-sizing: border-box; display: block; width: 100%; max-width: 420px; margin-top: 7px; padding: 0; border: 1px solid var(--stroke); border-radius: 15px; overflow: hidden; color: var(--ink); background: var(--surface); font: inherit; text-align: left; overflow-wrap: anywhere; }
   button.video-card { cursor: pointer; }
   button.video-card:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-  .tube-screen { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; overflow: hidden; background: radial-gradient(ellipse at 88% 120%, #5568a2, transparent 64%), linear-gradient(125deg, #13141f, #423358); }
+  .tube-screen { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; overflow: hidden; background: var(--screen-art); }
   img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .tube-play { position: relative; display: grid; place-items: center; width: 54px; height: 54px; padding-left: 3px; border-radius: 50%; background: rgba(9, 8, 16, .72); color: white; transition: transform .15s; }
   button.video-card:hover .tube-play { transform: scale(1.08); }

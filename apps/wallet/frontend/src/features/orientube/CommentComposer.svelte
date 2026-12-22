@@ -69,7 +69,7 @@
   .buttons { display:flex; align-items:center; justify-content:flex-end; gap:6px; margin-top:9px; }
   button { font:inherit; font-size:13px; font-weight:560; border:0; border-radius:18px; padding:8px 15px; cursor:pointer; background:transparent; color:var(--ink); }
   button:hover { background:var(--selected); }
-  .send { background:var(--ink); color:var(--ground); }
+  .send { background:var(--ink); color:var(--background); }
   .send:hover { background:var(--ink); opacity:.85; }
   button:disabled { opacity:.45; cursor:default; }
 </style>

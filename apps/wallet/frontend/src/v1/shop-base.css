@@ -5,7 +5,8 @@
    rules stay out. */
 .v1-addon-host, .v1-addon-host * { box-sizing: border-box; }
 .v1-addon-host .v1-shop { font: 14px/1.4 system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; letter-spacing: -0.012em; overflow-wrap: anywhere; isolation: isolate;
-  -webkit-tap-highlight-color: transparent; touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; --rail: var(--surface); }
+  -webkit-tap-highlight-color: transparent; touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; --rail: var(--surface);
+  --screen-art: radial-gradient(ellipse at 88% 120%, color-mix(in srgb, var(--accent) 45%, transparent), transparent 64%), linear-gradient(125deg, var(--surface), var(--selected)); }
 :where(.v1-addon-host) :where(button, input) { appearance: none; -webkit-appearance: none; padding: 0; border: none; margin: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; }
 :where(.v1-addon-host) :where(button:enabled) { cursor: pointer; touch-action: manipulation; }
 :where(.v1-addon-host) textarea { resize: none; }

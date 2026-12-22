@@ -51,18 +51,18 @@
   });
 </script>
 
+{#if f.you && piece}
+  <section class="group featured"><h3>{t('Favorite Collectable')}</h3>
+    <button class="open" aria-label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)} onclick={() => look = 0}>
+      <GalleryMedia autoplay collection={piece.collection.id} n={piece.n} label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)}/>
+    </button>
+    <small>{pieceName(piece.collection, piece.n)} · {piece.collection.name}</small>
+  </section>
+  <Viewer list={[{ collection: piece.collection.id, n: piece.n }]} bind:index={look} client={f.client} viewer={f.you?.id} tip={f.actions.tip}/>
+{/if}
 <section class="group">
   {#if f.you}
     {@const you = f.you}
-    {#if piece}
-      <div class="featured">
-        <button class="open" aria-label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)} onclick={() => look = 0}>
-          <GalleryMedia autoplay collection={piece.collection.id} n={piece.n} label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)}/>
-        </button>
-        <small>{pieceName(piece.collection, piece.n)} · {piece.collection.name}</small>
-      </div>
-      <Viewer list={[{ collection: piece.collection.id, n: piece.n }]} bind:index={look} client={f.client} viewer={f.you?.id} tip={f.actions.tip}/>
-    {/if}
     <button class="line name" onclick={() => f.profile(you.name)}>
       <Avatar name={you.name} file={you.picture} look={you.look} load={f.picture} size={38}/>
       <div><strong use:named={you.look}>{you.name}</strong><Sign look={you.look}/><div class="muted">{you.verified ? t('Your profile') : 'No linked wallet yet'}</div></div>
@@ -146,7 +146,8 @@
 {/if}
 
 <style>
-  .featured { display: grid; gap: 12px; margin-bottom: 14px; }
+  .featured { display: grid; gap: 12px; }
+  .featured h3 { margin: 0; }
   .featured :global(.clip) { border-radius: 12px; border: 1px solid var(--stroke); }
   .featured .open { display: block; padding: 0; width: 100%; text-align: left; border-radius: 12px; }
   .featured small { color: var(--dim); font-size: 12px; }

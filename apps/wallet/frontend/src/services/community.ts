@@ -22,6 +22,8 @@ export type Social = {
 export type Operator = {
   account: string; own_stake: string; staked_behind: string; stakeable: boolean; backers: number;
   commission_set: boolean | null; commission_percent: string;
+  /** What it says about itself, and how many of its latest checkpoints it agreed on. */
+  profile?: { name?: string; bio?: string } | null; served?: number; agreed?: number;
 };
 export type Profile = {
   account: Person & { wallet?: string | null }; wallets: { address: string; name?: string }[]; mining?: Stats | null;

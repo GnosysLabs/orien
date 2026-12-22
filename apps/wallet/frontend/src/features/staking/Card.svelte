@@ -56,7 +56,7 @@
   $effect(() => { who.bio; if (words && bioWidth && !open) tall = words.scrollHeight > words.clientHeight + 1; });
 </script>
 
-<article class:off={!yours && !!session.dir && !listed?.stakeable}>
+<article data-validator={account} class:off={!yours && !!session.dir && !listed?.stakeable}>
   <div class="who">
     <div class="face">
       {#if waiting}<Skeleton width={phone ? '52px' : '74px'} height={phone ? '52px' : '74px'} round/>

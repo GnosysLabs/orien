@@ -36,6 +36,8 @@ type View = {
 };
 type Actions = {
   message: (target: MessageTarget) => void; explorer: (address: string) => void; tip?: Tip;
+  /** A validator on the Staking page, where the wallet has one. */
+  validator?: (address: string) => void;
 };
 const newView = (query: Query, id?: number): View => ({ query, id, posts: [], more: false, scroll: 0 });
 const currentTime = () => Math.floor(Date.now() / 1000);

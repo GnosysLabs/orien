@@ -15,6 +15,8 @@ export type Sharing = {
   /** Opens an OrienTube video, from this chat if it's shared in one.
    *  Absent where OrienTube can't play yet. */
   watch?: (id: string, chat?: MessageTarget) => void;
+  /** Opens someone's page in OrienTube. Absent where OrienTube can't play yet. */
+  creator?: (name: string) => void;
   send?: (destination: Destination, body: string, clientId: string) => Promise<unknown>;
   /** Who can be sent a direct message: with no name, the people last written with. */
   people?: (name: string) => Promise<Person[]>;

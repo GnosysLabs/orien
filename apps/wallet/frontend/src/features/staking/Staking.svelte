@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick, type Snippet } from 'svelte';
+  import { onMount, tick, untrack, type Snippet } from 'svelte';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import { phone } from '../../platform.ts';
@@ -54,6 +54,21 @@
   const owner = $derived(now?.address ?? snapshot.overview.address);
   const hasOwn = $derived(!!(now?.own_stake || now?.own || session.listed(owner)));
 
+  // A validator asked for from someone's profile: scrolled to once the cards are drawn.
+  let wanted = $state<string>();
+  let page = $state<HTMLElement>();
+  export function show(account: string) { opener = undefined; wanted = account; }
+  $effect(() => {
+    const account = wanted;
+    if (!account || !ready) return;
+    untrack(() => { if (unavailable.includes(account)) expanded = true; });
+    wanted = undefined;
+    void tick().then(() => {
+      const card = page?.querySelector(`[data-validator="${CSS.escape(account)}"]`);
+      card?.scrollIntoView({ block: 'center' });
+      card?.animate([{ borderColor: 'var(--accent)' }, { borderColor: 'var(--accent)', offset: .7 }, {}], 2200);
+    });
+  });
   export function refresh() { void session.load(); }
   export function keyboard(event: KeyboardEvent) {
     if (event.key !== 'Escape' || ask) return;
@@ -93,7 +108,7 @@
     </main>
   {/if}
   <!-- Keep the directory mounted so Back restores the same position and expanded cards. -->
-  <main hidden={managing}>
+  <main hidden={managing} bind:this={page}>
     <div class="figs" aria-busy={!now && session.loading}>
       <div><span>{t('Staked')}</span><b>{now ? mask(brief(now.staked)) : '—'}</b></div>
       <div><span>{t('Coming back')}</span><b>{now ? mask(brief(now.coming)) : '—'}</b></div>

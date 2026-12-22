@@ -70,6 +70,15 @@ export function oneVideo<T extends TubeVideo = TubeVideo>(viewer: number, id: st
   });
 }
 
+/** The newest finished videos of one person, and how many they have in all. */
+export async function videosBy<T extends TubeVideo = TubeVideo>(viewer: number, creator: string, ask: Market = direct) {
+  const answer = await ask('POST', '/orientube/feed', { viewer, creator });
+  if (answer?.viewer !== viewer || !Array.isArray(answer.videos)) throw 'unavailable';
+  // A Market from before creators had pages answers with everyone's videos.
+  const videos = (answer.videos as T[]).filter(v => v.creator === creator && v.state === 'ready');
+  return { videos, total: typeof answer.total === 'number' ? answer.total as number : videos.length };
+}
+
 /** One finished video as `viewer` sees it, or undefined if it's gone. Rejects when the list can't be read. */
 export async function findVideo(viewer: number, id: string, ask: Market = direct): Promise<TubeVideo | undefined> {
   const at = (videos: TubeVideo[]) => videos.find(v => v.id === id && v.state === 'ready');

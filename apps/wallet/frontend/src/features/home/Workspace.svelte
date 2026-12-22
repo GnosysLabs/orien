@@ -84,6 +84,7 @@
     open(piece, buy) { shared = { piece, buy, viewer }; pieceIndex = 0; },
     // OrienTube plays only in the Live app for now (docs/orientube.md).
     watch: import.meta.env.VITE_ORIEN_LIVE_VIDEO === 'true' ? watchVideo : undefined,
+    creator: import.meta.env.VITE_ORIEN_LIVE_VIDEO === 'true' ? visitCreator : undefined,
     async send(destination, body, clientId) {
       if (!network || !viewer) throw 'signed-out';
       if (destination === 'community') return network.request(viewer, { kind: 'publish', post: { body } });
@@ -121,7 +122,10 @@
   });
   let tube = $state<OrienTube>();
   // A shared video being watched, and the page it was opened from.
-  let tubeStart = $state.raw<{ id: string; from: typeof page; chat?: MessageTarget }>();
+  let tubeStart = $state.raw<{ id?: string; from: typeof page; chat?: MessageTarget; name?: string }>();
+  // A creator's page asked for from their profile, shown once OrienTube is up.
+  let pendingCreator = $state<string>();
+  $effect(() => { if (tube && pendingCreator) { tube.visit(pendingCreator); pendingCreator = undefined; } });
   $effect(() => { if (page !== 'OrienTube') tubeStart = undefined; });
   function watchVideo(id: string, chat?: MessageTarget) {
     const from = page;
@@ -133,10 +137,18 @@
     tubeStart = { id, from, chat };
     void playing?.watch(id);
   }
+  function visitCreator(name: string) {
+    const from = page;
+    open('OrienTube');
+    if (page !== 'OrienTube') return;
+    tubeStart = { from, name };
+    pendingCreator = name;
+  }
   function leaveTube() {
     const back = tubeStart;
     // Back to the chat it was shared in.
     if (back?.from === 'Messages' && back.chat) openMessages(back.chat);
+    else if (back?.name) showProfile(back.name);
     else if (back?.from) open(back.from);
     else void leavePage();
   }
@@ -149,6 +161,9 @@
   let pendingProfile = $state<string>();
   $effect(() => { if (community && pendingProfile) { community.profile(pendingProfile); pendingProfile = undefined; } });
   // The Rays shop on a tab asked for from another page, opened once Community is up.
+  // A validator asked for from its owner's profile.
+  let pendingValidator = $state<string>();
+  $effect(() => { if (staking && pendingValidator) { staking.show(pendingValidator); pendingValidator = undefined; } });
   let pendingShop = $state<string>();
   $effect(() => { if (community && pendingShop) { community.shop(pendingShop); pendingShop = undefined; } });
   const feedMemory = new FeedMemory();
@@ -686,7 +701,8 @@
         {/key}
       {:else if page === 'Community' && controls?.community}
         <Community bind:this={community} {menu} banner={phone || !banner ? banner : pageBanner} client={network!} memory={feedMemory}
-          initialPost={sharedPost} exit={leavePage} {editProfile} tip={() => tipWallet(controls, snapshot)} message={openMessages} crews={() => { open('Crew'); void tick().then(() => crewPage?.leaderboard()); }}
+          initialPost={sharedPost} exit={leavePage} {editProfile} tip={() => tipWallet(controls, snapshot)} message={openMessages}
+          validator={controls?.staking ? address => { pendingValidator = address; open('Staking'); } : undefined} crews={() => { open('Crew'); void tick().then(() => crewPage?.leaderboard()); }}
           explore={address => { open('Explorer'); void tick().then(() => explorer?.open({ kind: 'address', address })); }}/>
       {:else if page === 'Messages'}
         <Messages bind:this={messages} {mailbox} community={network} feedMemory={feedMemory} viewProfile={showProfile} openShop={showShop} tip={() => tipWallet(controls, snapshot)} owner={snapshot.overview.address} names={Object.fromEntries((snapshot.wallets ?? []).map(w => [w.address, w.name]))} {menu} banner={phone || !banner ? banner : pageBanner} client={chat} exit={leavePage}

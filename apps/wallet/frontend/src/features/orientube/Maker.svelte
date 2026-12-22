@@ -34,7 +34,9 @@
 {#if f.issue && !f.dialog}<p role="alert">{f.issue}</p>{/if}
 
 <style>
-  .maker { display:flex; flex-wrap:wrap; align-items:center; gap:10px 20px; margin-top:14px; }
+  .maker { display:flex; flex-wrap:wrap; align-items:center; gap:10px 20px;
+    /* Hats and ears stand well above the picture. */
+    margin-top:28px; }
   .name { display:flex; align-items:center; gap:11px; min-width:0; padding:0; border:0; background:transparent; color:var(--ink); font:inherit;
     font-size:14px; font-weight:570; line-height:1.3; text-align:left; overflow-wrap:anywhere; cursor:pointer; }
   .name:hover { opacity:.8; }

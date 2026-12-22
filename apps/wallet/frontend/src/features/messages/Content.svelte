@@ -20,6 +20,8 @@
   import Emblem from '../crew/Emblem.svelte';
   import InviteCard from '../crew/InviteCard.svelte';
   import { feed as feedContext, type FeedState } from '../community/feed.svelte.ts';
+  import Story from '../community/Story.svelte';
+  import { headlines, type Post } from '../../services/community.ts';
   import { crewWin } from '../crew/notices.ts';
   import { crewInviteIn } from '../crew/crew.ts';
   import { MediaQuery } from 'svelte/reactivity';
@@ -125,14 +127,17 @@
   {:else if !piece && !tube && !gif && !photos && !message.post}{messageText(message, t)}{/if}
   {#if message.post}
     {@const post = message.post}
+    {@const news = !post.gone && post.kind && post.kind !== 'post' ? headlines[post.kind] : undefined}
     {@const sharedVideo = youtube && !post.gone && post.body && video(post.body)}
     <div class="card post">
       {#if !post.gone && post.author?.banner}<span class="art" aria-hidden="true"><Picture file={post.author.banner} load={picture} label=""/></span>{/if}
       <button class="open" disabled={post.gone} onclick={() => open({ kind: 'post', id: post.id })}>
-        <small class="eyebrow">{t('Community')}</small>
+        <small class="eyebrow">{news ?? t('Community')}</small>
         <span class="who">{#if post.author}<UserLabel person={post.author} load={picture}/>{:else}Orien Network{/if}</span>
-        <span class="said" dir="auto">{post.gone ? t('Not available') : post.body || message.body}</span>
+        {#if !news}<span class="said" dir="auto">{post.gone ? t('Not available') : post.body || message.body}</span>{/if}
       </button>
+      <!-- One of the network's own posts, whole. The card opens it, so nothing inside takes a click. -->
+      {#if news && crewFeed}<div inert><Story post={post as Post}/></div>{/if}
       {#if sharedVideo && sharedVideo !== videoId}{@render player(sharedVideo)}{/if}
       {#if !post.gone && (post.pictures?.length || post.gif)}
         <Media pictures={post.pictures} gif={post.gif} {picture} {open}/>

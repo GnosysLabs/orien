@@ -9,7 +9,7 @@
   import AtSign from '@lucide/svelte/icons/at-sign';
   import { display } from '../../preferences.svelte.ts';
   import { units, type Profile, type Social } from '../../services/community.ts';
-  import { orn, shortAddress } from '../../services/explorer.ts';
+  import { shortAddress } from '../../services/explorer.ts';
   import Avatar from '../messages/Avatar.svelte';
   import Sign from '../looks/Sign.svelte';
   import Effect from '../looks/Effect.svelte';
@@ -19,6 +19,7 @@
   import { feed } from './feed.svelte.ts';
   import People from './People.svelte';
   import More from './More.svelte';
+  import Videos from './Videos.svelte';
   import { recipientOf } from './recipient.ts';
   import GalleryMedia from '../collectables/GalleryMedia.svelte';
   import Viewer from '../collectables/Viewer.svelte';
@@ -29,7 +30,9 @@
   let { profile, social, details = false, mini = false }: { profile: Profile; social?: Social; details?: boolean; mini?: boolean } = $props();
   const f = feed();
   $effect(() => { void refreshCatalog(f.client, f.you?.id); });
-  const { t } = display();
+  const { t, settings } = display();
+  /** Base units as whole ORN, rounded. */
+  const whole = (units: bigint) => ((units + 500_000_000n) / 1_000_000_000n).toLocaleString(settings.language);
   const p = $derived(profile.account);
   const wallets = $derived(profile.wallets.filter(w => /^[0-9a-f]{64}$/i.test(w.address)));
   const recipient = $derived(recipientOf(profile, f.client.offline));
@@ -89,12 +92,12 @@
   </div>
 {:else if !details}
   {#if piece}
-    <div class="featured">
+    <section class="group featured"><h3>{t('Favorite Collectable')}</h3>
       <button class="open" aria-label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)} onclick={() => look = 0}>
         <GalleryMedia autoplay collection={piece.collection.id} n={piece.n} label={piece.collection.name + ' · ' + pieceName(piece.collection, piece.n)}/>
       </button>
       <small>{pieceName(piece.collection, piece.n)} · {piece.collection.name}</small>
-    </div>
+    </section>
     <Viewer list={[{ collection: piece.collection.id, n: piece.n }]} bind:index={look} client={f.client} viewer={f.you?.id} tip={f.actions.tip}/>
   {/if}
 {:else}
@@ -108,6 +111,7 @@
       </div>
     </section>
   {/if}
+  <Videos name={p.name}/>
   {#if social?.known?.people.length}
     <section class="group"><h3>Followed by people you know</h3>
       <button class="row mutual" onclick={() => f.dialog = {kind:'list',person:p,which:'followers'}}>
@@ -130,12 +134,18 @@
       {#if operator}
         <section class="group">
           <h3>{t('Validator')}</h3>
-          <strong>{orn(String(BigInt(operator.own_stake) + BigInt(operator.staked_behind)))} {t('ORN staked')}</strong>
-          <div class="chip-row metrics">
-            <span class="ui-chip">{operator.commission_set ? operator.commission_percent + '%' : '—'} commission</span>
-            <span class="ui-chip">{operator.backers} backers</span>
+          <div class="validator">
+            {#if operator.profile?.name}<strong>{operator.profile.name}</strong>{/if}
+            {#if operator.profile?.bio}<p class="about" dir="auto">{operator.profile.bio}</p>{/if}
+            <dl>
+              <div><dt>{t('ORN staked')}</dt><dd>{whole(BigInt(operator.own_stake || '0') + BigInt(operator.staked_behind || '0'))}</dd></div>
+              <div><dt>{t('Backers')}</dt><dd>{operator.backers.toLocaleString(settings.language)}</dd></div>
+              <div><dt>{t('Commission')}</dt><dd>{operator.commission_set === false ? t('Not set') : operator.commission_set ? operator.commission_percent + '%' : '—'}</dd></div>
+              {#if operator.served}<div><dt>{t('Agreed')}</dt><dd>{Math.floor((operator.agreed ?? 0) / operator.served * 100)}%</dd></div>{/if}
+            </dl>
+            <p>{t(operator.stakeable ? 'Eligible for staking' : 'Not taking new stake right now.')}</p>
+            <button class="action full" onclick={() => (f.actions.validator ?? f.actions.explorer)(operator.account)}>{t('View validator')}</button>
           </div>
-          <p>{operator.stakeable ? 'Runs a validator for Orien Network.' : 'Not taking new stake right now.'}</p>
         </section>
       {/if}
     {:catch}
@@ -167,11 +177,15 @@
 <style>
   .glyph-action { display: inline-grid; place-items: center; min-width: 40px; padding: 0 12px; }
   .minibar .glyph-action { min-height: 34px; padding: 0 13px; }
-  .featured { display: grid; gap: 12px; padding: 20px 0 14px; }
+  .featured { display: grid; gap: 12px; }
+  .featured h3 { margin: 0; }
   .featured :global(.clip) { border-radius: 12px; border: 1px solid var(--stroke); }
   .featured .open { display: block; padding: 0; width: 100%; text-align: left; border-radius: 12px; }
   .featured small { color: var(--dim); font-size: 12px; }
-  .metrics { margin-top: 10px; }
+  .validator .about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+  dl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; margin: 10px 0 12px; }
+  dt { color: var(--dim); font-size: 12px; }
+  dd { margin: 2px 0 0; font-size: 16px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
   .hero.mini { padding: 0 16px 16px; }
   .top { position: relative; isolation: isolate; margin: 0 -16px; padding-bottom: 32px;
     /* The card holding it rounds its corners (--card-corner) without clipping, so frames can stand out. */
@@ -189,13 +203,13 @@
   .banner { height: 96px; overflow: hidden; border-radius: inherit; background: linear-gradient(135deg, var(--selected), var(--panel)); }
   .face { position: absolute; left: 16px; bottom: 0; border-radius: 50%; box-shadow: 0 0 0 4px var(--rail); line-height: 0; }
   .who { margin: 8px 0 12px; min-width: 0; }
-  .who h2 { overflow-wrap: anywhere; display: flex; align-items: center; gap: 7px; }
+  .who h2 { overflow-wrap: anywhere; display: flex; align-items: center; }
   .who small { display: block; margin-top: 2px; }
   .minibar { gap: 6px; }
   .minibar .action { min-height: 30px; font-size: 12px; padding: 0 12px; }
   .hero h2 { font-size: 19px; }
   p { margin-top: 15px; white-space: pre-wrap; font-size: 13px; }
-  .full { margin-top: 14px; }
+  .full { width: 100%; margin-top: 14px; }
   .row.mutual { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: flex-start; }
   .row strong { text-transform: capitalize; }
 </style>

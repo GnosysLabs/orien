@@ -15,7 +15,7 @@
   import { arrange, headlines, units, type Post } from '../../services/community.ts';
   import Avatar from '../messages/Avatar.svelte';
   import { lookOf } from '../looks/known.svelte.ts';
-  import { named } from '../looks/looks.ts';
+  import { frameOf, named } from '../looks/looks.ts';
   import Sign from '../looks/Sign.svelte';
   import { feed } from './feed.svelte.ts';
   import Composer from './Composer.svelte';
@@ -147,7 +147,7 @@
   </div>
 {/snippet}
 
-<article bind:this={article} class:spotlit>
+<article bind:this={article} class:spotlit class:tall={!!frameOf(lookOf(post.author))?.reach}>
   {#if spotlit && post.spotlight}
     <div class="line sun lit"><Sun size={14}/>{countdown(post.spotlight.ends, f.now, format)}</div>
   {/if}
@@ -221,7 +221,9 @@
     .spotlit::before { animation: prism 6s linear infinite; }
   }
   @keyframes prism { to { background-position: -200% 0; } }
-  .line.lit { gap: 6px; margin-bottom: 10px; font-weight: 550; }
+  .line.lit { gap: 6px; margin-bottom: 12px; font-weight: 550; }
+  /* A hat or ears stand up to 44% above the picture. */
+  .tall > :is(.lit, .repost) { margin-bottom: 26px; }
   .repost button, .sun { gap: 4px; }
   @media (max-width: 600px) {
     .main, .thread, .comment .body { margin-left: 0; }

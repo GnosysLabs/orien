@@ -100,7 +100,7 @@
   button { cursor:pointer; color:inherit; font:inherit; border:0; padding:0; background:transparent; }
   .creator { margin-bottom:clamp(24px,3cqi,34px); }
   .cover { position:relative; isolation:isolate; overflow:hidden; height:clamp(120px,24cqi,280px); border-radius:18px;
-    background:radial-gradient(ellipse at 88% 120%,#5568a2,transparent 64%),linear-gradient(125deg,#13141f,#423358); }
+    background:var(--screen-art); }
   .zoom { position:absolute; inset:0; width:100%; height:100%; cursor:zoom-in; }
   .zoom:focus-visible { outline-offset:-4px; border-radius:18px; }
   .card { display:flex; align-items:flex-end; flex-wrap:wrap; gap:12px 18px; padding:0 clamp(14px,2.2cqi,26px); }
@@ -110,7 +110,8 @@
   .face.reach { margin-left:14px; }
   .who { flex:1 1 200px; min-width:0; padding-top:14px; }
   /* Named under .creator so Community's own h2 and button styles don't win: both pages look the same. */
-  .creator h2 { display:flex; align-items:center; gap:9px; margin:0; padding:0; font-size:clamp(23px,3.2cqi,32px); line-height:1.15; font-weight:620; letter-spacing:-.028em; overflow-wrap:anywhere; }
+  .creator h2 { display:flex; align-items:center; margin:0; padding:0; font-size:clamp(23px,3.2cqi,32px); line-height:1.15; font-weight:620; letter-spacing:-.028em; overflow-wrap:anywhere; }
+  .creator h2 :global(.sign) { margin-inline-start:6px; }
   /* Each fact brings its own dot; the one that starts a line is cut off at the edge. */
   .facts { display:flex; flex-wrap:wrap; margin:5px 0 0 -18px; clip-path:inset(-3px -3px -3px 16px); font-size:13.5px; line-height:1.4; color:var(--quiet); }
   .facts > * { display:flex; }

@@ -31,7 +31,7 @@
   import Loading from '../../components/Loading.svelte';
   import './community.css';
 
-  let { menu, banner, client, memory, initialPost, exit, message, explore, tip, crews, editProfile }: {
+  let { menu, banner, client, memory, initialPost, exit, message, explore, validator, tip, crews, editProfile }: {
     menu: Snippet; banner?: Snippet<[boolean?, boolean?]>; client: CommunityClient;
     memory: FeedMemory; initialPost?: number; exit: () => void;
     message: (target: MessageTarget) => void; explore: (address: string) => void; tip?: Tip;
@@ -39,10 +39,12 @@
     crews?: () => void;
     /** Opens your own profile's settings. */
     editProfile?: () => void;
+    /** Opens a validator on the Staking page. */
+    validator?: (address: string) => void;
   } = $props();
   const { settings, t, tr, format } = display();
   const clearRobots = setupRobots();
-  const f = setFeed(untrack(() => new FeedState(client, memory, { message, explorer: explore, tip }, settings.language)));
+  const f = setFeed(untrack(() => new FeedState(client, memory, { message, explorer: explore, tip, validator }, settings.language)));
   f.say = format;
   const v = $derived(f.view);
   let search = $state<Search>();

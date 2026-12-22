@@ -10,6 +10,11 @@
   --divider: var(--line);
 }
 
+/* Behind a video or banner that has no picture, in the theme's own colours. */
+.orien, .orien[data-theme] {
+  --screen-art: radial-gradient(ellipse at 88% 120%, color-mix(in srgb, var(--accent) 45%, transparent), transparent 64%), linear-gradient(125deg, var(--surface), var(--selected));
+}
+
 .orien[data-theme="obsidian"] {
   color-scheme: dark;
   --ground: #0b0b0c;

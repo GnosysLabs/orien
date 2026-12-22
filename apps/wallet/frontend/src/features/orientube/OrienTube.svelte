@@ -102,7 +102,7 @@
   let tab = $state<'latest' | 'following' | 'mine'>('latest');
   const mine = $derived(tab === 'mine');
   // The creator whose page is open, and where Back goes: the video it was opened from, or the list.
-  let creator = $state.raw<{ name: string; from?: Video; top: number; target: string }>();
+  let creator = $state.raw<{ name: string; from?: Video; top: number; target: string; outside?: boolean }>();
   const scope = sharing();
   let shareOpen = $state(false);
   // The shared video this page was opened for, until it plays or turns out to be gone.
@@ -394,9 +394,22 @@
     void tick().then(() => { if (live && creator) backButton?.focus({ preventScroll: true }); });
   }
 
+  /** Someone's page, asked for from their profile: Back returns there. */
+  export function visit(name: string) {
+    if (saving || uploading || editing) return;
+    pending = '';
+    error = '';
+    removing = undefined;
+    if (shown) dock();
+    creator = { name, top: 0, target: '', outside: true };
+    scroll.scrollTop = 0;
+    void tick().then(() => { if (live && creator) backButton?.focus({ preventScroll: true }); });
+  }
+
   async function closeCreator() {
     const page = creator;
     if (!page) return;
+    if (page.outside && leave) { pending = ''; creator = undefined; leave(); return; }
     // A video still opening from this page no longer should.
     pending = '';
     if (page.from) await play(page.from);
@@ -642,7 +655,7 @@
     {@render menu()}
     {#if shown || uploading || editing || creator}
       <button class="return" bind:this={backButton} disabled={publishing || saving} onclick={back}>
-        <ArrowLeft size={17}/>{shown && editing ? t('Back to video') : shown && shown.video.id === start && leave ? t('Back') : creator && (shown || editing) ? format('Back to {0}', creator.name) : creator?.from ? t('Back to video') : mine ? format('Back to {0}', t('My videos')) : tab === 'following' ? format('Back to {0}', t('Following')) : t(query ? 'Back to results' : 'Back to videos')}
+        <ArrowLeft size={17}/>{shown && editing ? t('Back to video') : shown && shown.video.id === start && leave ? t('Back') : creator?.outside && leave && !shown && !editing ? t('Back') : creator && (shown || editing) ? format('Back to {0}', creator.name) : creator?.from ? t('Back to video') : mine ? format('Back to {0}', t('My videos')) : tab === 'following' ? format('Back to {0}', t('Following')) : t(query ? 'Back to results' : 'Back to videos')}
       </button>
     {:else}
       <h1><Clapperboard size={17}/>OrienTube</h1>
@@ -861,7 +874,7 @@
 {/if}
 
 <style>
-  .share-screen { position:relative; display:grid; place-items:center; aspect-ratio:16 / 9; overflow:hidden; color:white; background:radial-gradient(ellipse at 88% 120%,#5568a2,transparent 64%),linear-gradient(125deg,#13141f,#423358); }
+  .share-screen { position:relative; display:grid; place-items:center; aspect-ratio:16 / 9; overflow:hidden; color:var(--ink); background:var(--screen-art); }
   .share-screen img { position:absolute; inset:0; }
   .tube { display:flex; flex-direction:column; height:100%; min-height:0; min-width:0; color:var(--ink); container:tube / inline-size; font-size:14px; }
   header, h1, .tube-row, .pill, .search, .details small, .watch-btn { display:flex; align-items:center; gap:8px; }
@@ -881,7 +894,7 @@
   .tube .pill[aria-label] { padding:0; width:38px; }
   .tube .pill[aria-pressed=true], .tube .pill:not(:disabled):hover { background:var(--selected); }
   .tube .pill[aria-pressed=false] { background:transparent; border-color:transparent; color:var(--quiet); }
-  .tube .pill.publish { color:var(--ground); background:var(--ink); border-color:transparent; }
+  .tube .pill.publish { color:var(--background); background:var(--ink); border-color:transparent; }
   .tube .pill.publish:not(:disabled):hover { background:var(--ink); opacity:.85; }
   .tube [role=alert], .problem { color:var(--danger); }
   .search { margin-left:auto; width:clamp(200px,35%,380px); min-width:0; color:var(--quiet); }
@@ -905,7 +918,8 @@
   .tube .whole:focus-visible { outline-offset:-4px; outline-color:white; }
   .tube .plain { margin-bottom:20px; }
   .toast { width:fit-content; border:1px solid var(--stroke); background:var(--rail); box-shadow:0 4px 15px #0003; border-radius:7px; padding:9px 14px; }
-  .tube .feature, .thumb, .empty { position:relative; overflow:hidden; border-radius:18px; background:radial-gradient(ellipse at 88% 120%,#5568a2,transparent 64%),linear-gradient(125deg,#13141f,#423358); color:white; }
+  .tube .feature, .thumb, .empty { position:relative; overflow:hidden; border-radius:18px; background:var(--screen-art); color:var(--ink); }
+  .tube .feature { color:white; }
   .tube .feature { display:flex; width:100%; text-align:left; align-items:end; min-height:clamp(240px,34cqi,425px); margin-bottom:24px; }
   .tube img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
   .feature::after { content:''; position:absolute; inset:0; background:linear-gradient(85deg,rgba(10,8,20,.92),rgba(10,8,20,.58) 43%,transparent 90%),linear-gradient(transparent 52%,rgba(10,8,20,.47)); }
@@ -951,8 +965,8 @@
   .tools { position:absolute; top:8px; right:8px; display:flex; gap:6px; }
   .tube .tools button { border-radius:50%; display:grid; place-items:center; width:36px; height:36px; background:rgba(9,8,16,.78); color:white; }
   .empty { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; min-height:clamp(260px,40cqi,440px); padding:24px; gap:12px; }
-  .empty p { color:#e0dfed; max-width:35ch; margin:0 0 10px; }
-  .tube .empty .pill { background:white; color:#15151d; }
+  .empty p { color:var(--quiet); max-width:35ch; margin:0 0 10px; }
+  .tube .empty .pill { background:var(--ink); color:var(--background); border-color:transparent; }
   .studio { display:grid; gap:16px; width:min(100%,680px); margin:0 auto; }
   .studio.below { margin:clamp(20px,2.5cqi,28px) 0 0; }
   .studio label:not(.pill) { display:grid; gap:8px; font-weight:550; min-width:0; }

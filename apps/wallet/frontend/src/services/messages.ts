@@ -1,7 +1,7 @@
 import { sharedVideo } from '../features/orientube/share.ts';
 import { sharedPiece } from '../features/collectables/share.ts';
 import { crewNotice, crewWin } from '../features/crew/notices.ts';
-import type { Look, Photo as PostPhoto } from './community.ts';
+import type { Look, Photo as PostPhoto, Post } from './community.ts';
 import type { Label } from '../labels.ts';
 import type { PetFace, PetMessage, PetSaid, PetState, PetSummary } from './pets.ts';
 import type { Sticker, StickerMood } from '../features/pets/stickers.ts';
@@ -52,6 +52,8 @@ export function wheelWin(message: Message): WheelWin | undefined {
 export interface SharedPost {
   id: number; body?: string; author?: Person | null; gone?: boolean; kind?: string;
   replies?: number; reposts?: number; pictures?: PostPhoto[]; gif?: Gif;
+  /** What one of the network's own posts reports: it has no words in `body`. */
+  data?: Post['data']; subject?: Post['subject']; created?: number;
 }
 /** A reaction chip. Only with super reactions: how many people super
  *  reacted with it, when the newest was (unix seconds), and whether you did. */
