@@ -11,8 +11,12 @@ const guid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const link = new RegExp('(?:^|\\n)(https://orien\\.network/community/\\?video=(' + guid + '))$');
 /** The signed player. The app blocks any other address (`orientube_player` in live.rs), so a
  *  change here, even one more parameter, needs the same change there and a new build of the app. */
-export const playerUrl = (library: number, id: string, token: string, expires: number, at: At | undefined = globalThis.location) =>
-  packaged(at) ? `https://orien.network/embed/orientube/#${library}/${id}/${token}/${expires}` : `https://player.mediadelivery.net/embed/${library}/${id}?token=${token}&expires=${expires}&autoplay=true`;
+export const playerUrl = (library: number, id: string, token: string, expires: number, captions?: string | null, at: At | undefined = globalThis.location) => {
+  // Which subtitles it opens with, as Bunny names them.
+  const track = captions && /^[a-z]{2,3}$/.test(captions) ? captions : '';
+  return packaged(at) ? `https://orien.network/embed/orientube/#${library}/${id}/${token}/${expires}${track && '/' + track}`
+    : `https://player.mediadelivery.net/embed/${library}/${id}?token=${token}&expires=${expires}&autoplay=true${track && '&captions=' + track}`;
+};
 /** Where a video that comes back from Android's picture in picture had got to (VideoActivity.kt). */
 export const resume = { id: '', at: 0 };
 /** The bundled app gives Bunny no web address as referrer, and Bunny then refuses to play.

@@ -31,8 +31,9 @@
   import { FeedState, setFeed, type FeedMemory } from '../community/feed.svelte.ts';
   import type { Tip } from '../community/tips.ts';
   import type { CommunityClient, MessageTarget } from '../../services/community.ts';
-  import { display } from '../../preferences.svelte.ts';
+  import { display, packs } from '../../preferences.svelte.ts';
   import Comments from './Comments.svelte';
+  import Dropdown from '../../components/Dropdown.svelte';
   import { autoGrow } from '../../components/autoGrow.ts';
   import MembersOnly from '../../components/MembersOnly.svelte';
   import { direct } from '../orienverse/market.ts';
@@ -46,6 +47,8 @@
     mine: boolean; state: 'ready' | 'processing' | 'failed' | 'held'; seconds: number | null;
     /** Only on the viewer's own videos. */
     description?: string | null;
+    /** The language it's in: what was heard, or until then what they said. */
+    language?: string | null;
     /** Still processing, but Bunny doesn't have the whole file yet. */
     waiting?: boolean;
     views?: number;
@@ -58,7 +61,7 @@
     reviews?: number | null;
     /** Whether older ones follow, and how many there are in all: only for one creator's list. */
     more?: boolean; total?: number | null };
-  type Playback = { description?: string; library: number; token: string; expires: number };
+  type Playback = { description?: string; library: number; token: string; expires: number; captions?: string | null };
 
   // The parent keys this page by account. Never reuse a feed, file or iframe between accounts.
   let { viewer, menu, banner, picture, signIn, start, leave, away = false, reopen, current = () => true, phone = false,
@@ -79,6 +82,7 @@
   const say = display();
   const { settings, t, tr, format } = say;
   const lang = $derived(settings.language);
+  const spoken = Object.entries(packs).map(([value, pack]) => ({ value, label: pack.name, lang: value }));
   const titled = (video: Video) => words.title(lang, video);
   // The video whose own words are shown instead of their translation.
   let original = $state('');
@@ -99,7 +103,7 @@
   });
 
   let feed = $state.raw<Feed>();
-  let active = $state<{ video: Video; src: string; description: string; grant: { library: number; token: string; expires: number } }>();
+  let active = $state<{ video: Video; src: string; description: string; grant: { library: number; token: string; expires: number; captions?: string | null } }>();
   // The video plays on in a corner while the list or another page shows. Its frame never moves
   // in the document, only its style changes: a frame that moves starts over.
   let docked = $state(false);
@@ -137,10 +141,10 @@
   let deciding = $state(false);
   let file = $state.raw<File>();
   let source = $state('');
-  let draft = $state({ title: '', description: '' });
+  let draft = $state(untrack(() => ({ title: '', description: '', language: settings.language })));
   let titleEdited = false;
   // The video being edited. `poster` is a new thumbnail (a JPEG data URL), if one was chosen.
-  let editing = $state<{ video: Video; title: string; description: string; poster: string }>();
+  let editing = $state<{ video: Video; title: string; description: string; language: string; poster: string }>();
   let saving = $state(false);
   let editError = $state('');
   // Publish was pressed and Market is being asked for the permission to upload.
@@ -379,14 +383,14 @@
     pending = video.id;
     error = '';
     try {
-      const { library, token, expires, description = '' } = await call<Playback>('watch', { id: video.id });
+      const { library, token, expires, captions, description = '' } = await call<Playback>('watch', { id: video.id, ...(words.on && { lang }) });
       if (pending !== video.id || uploading || !feed) return;
       if (!Number.isSafeInteger(library) || !/^[a-f0-9]{64}$/.test(token) || !Number.isSafeInteger(expires)) throw Error('Invalid playback permission.');
       playerState = 'loading';
       stopped = docked = false;
       original = '';
       reached = 0;
-      active = { video, description, grant: { library, token, expires }, src: playerUrl(library, video.id, token, expires) };
+      active = { video, description, grant: { library, token, expires, captions }, src: playerUrl(library, video.id, token, expires, captions) };
       scroll.scrollTop = 0;
       await tick();
       if (live && active) backButton?.focus({ preventScroll: true });
@@ -407,8 +411,8 @@
   function pop() {
     if (!phone || !shown || stopped || playerState !== 'ready') return;
     document.dispatchEvent(new CustomEvent('orien-video-leave'));
-    const { library, token, expires } = shown.grant;
-    android()?.popVideo?.(playerUrl(library, shown.video.id, token, expires, { protocol: 'https:', hostname: '' }), shown.video.id, reached);
+    const { library, token, expires, captions } = shown.grant;
+    android()?.popVideo?.(playerUrl(library, shown.video.id, token, expires, captions, { protocol: 'https:', hostname: '' }), shown.video.id, reached);
   }
 
   /** From the corner back to the video's own page. */
@@ -553,7 +557,7 @@
       returnTop = scroll.scrollTop;
       returnTarget = `[data-video="${CSS.escape(video.id)}"]`;
     }
-    editing = { video, title: video.title, description: video.description ?? '', poster: '' };
+    editing = { video, title: video.title, description: video.description ?? '', language: video.language ?? '', poster: '' };
     if (shown) {
       await tick();
       scroll.querySelector('.studio')?.scrollIntoView({ block: 'nearest' });
@@ -601,6 +605,7 @@
     try {
       const saved = await call<Edited>('edit', {
         id: video.id, title: editing.title.trim(), description: editing.description.trim(),
+        ...(editing.language !== (video.language ?? '') && { language: editing.language }),
         ...(poster && { picture: poster.slice(poster.indexOf(',') + 1) }),
       });
       const change = (list: Video[]) => list.map(v => v.id === saved.id ? { ...v, ...saved } : v);
@@ -639,7 +644,7 @@
     if (source) URL.revokeObjectURL(source);
     source = '';
     file = undefined;
-    draft = { title: '', description: '' };
+    draft = { title: '', description: '', language: settings.language };
     titleEdited = false;
     uploadError = '';
     uploading = false;
@@ -647,7 +652,7 @@
 
   async function publish() {
     if (!viewer || !file || !feed?.canUpload || !draft.title.trim() || publishing) return;
-    const said = { title: draft.title.trim(), description: draft.description.trim() };
+    const said = { title: draft.title.trim(), description: draft.description.trim(), language: draft.language };
     publishing = true;
     uploadError = '';
     try {
@@ -710,7 +715,7 @@
   }
 </script>
 
-{#snippet fields(text: { title: string; description: string }, locked: boolean, typed?: () => void)}
+{#snippet fields(text: { title: string; description: string; language: string }, locked: boolean, typed?: () => void)}
   <label>
     <span class="tube-row">{t('Title')} <small aria-hidden="true">{text.title.length}/100</small></span>
     <input class="field" required maxlength="100" placeholder={t('Give your video a title')}
@@ -721,6 +726,12 @@
     <textarea use:autoGrow={text.description} class="field" rows="4" maxlength="2000" placeholder={t('Tell members about your video')}
       disabled={locked} bind:value={text.description}></textarea>
   </label>
+  <div class="spoken">
+    <span>{t('Language spoken in the video')}</span>
+    <Dropdown label={t('Language spoken in the video')} options={spoken} value={text.language} text={spoken.some(l => l.value === text.language) ? undefined : text.language && new Intl.DisplayNames(lang, { type: 'language' }).of(text.language) || t('Choose a language')}
+      disabled={locked} onchange={language => text.language = language}/>
+    <small>{t('Subtitles in every language are made from it.')}</small>
+  </div>
 {/snippet}
 
 {#snippet editor(change: NonNullable<typeof editing>)}
@@ -748,7 +759,7 @@
     <div class="tube-row actions">
       <button class="pill" disabled={saving} onclick={stopEditing}>{t('Cancel')}</button>
       <button class="pill publish" onclick={save} disabled={saving || !change.title.trim() || (!change.poster &&
-        change.title.trim() === change.video.title && change.description.trim() === (change.video.description ?? ''))}>{t(saving ? 'Saving…' : 'Save changes')}</button>
+        change.language === (change.video.language ?? '') && change.title.trim() === change.video.title && change.description.trim() === (change.video.description ?? ''))}>{t(saving ? 'Saving…' : 'Save changes')}</button>
     </div>
   </div>
 {/snippet}
@@ -1143,7 +1154,7 @@
   .empty p { color:var(--quiet); max-width:35ch; margin:0 0 10px; }
   .studio { display:grid; gap:16px; width:min(100%,680px); margin:0 auto; }
   .studio.below { margin:clamp(20px,2.5cqi,28px) 0 0; }
-  .studio label:not(.pill) { display:grid; gap:8px; font-weight:550; min-width:0; }
+  .studio label:not(.pill), .spoken { display:grid; gap:8px; font-weight:550; min-width:0; }
   .cover { display:flex; flex-wrap:wrap; align-items:center; gap:16px; }
   .cover .thumb { width:min(100%,280px); margin:0; }
   .cover .pill { position:relative; overflow:hidden; cursor:pointer; }

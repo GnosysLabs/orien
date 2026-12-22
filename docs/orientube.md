@@ -130,7 +130,34 @@ Titles, descriptions, creators' bios and comments show in the reader's wallet
 language, with "Show original" beside them. The Market translates each once per
 language with the same service, switch ("Translate messages") and daily spending
 limit as Community, and keeps it until the words change. Only what the reader
-may see is translated. Speech in the videos is not transcribed or captioned.
+may see is translated.
+
+## Subtitles
+
+Once a video is up, the Market writes down its speech or singing and translates
+that into every wallet language (`orientube/captions.rs`), then gives Bunny one
+subtitle file per language. The sound comes straight out of Bunny's smallest
+stream, so the server needs no media tools. ElevenLabs Scribe v3 writes it down,
+and the chat's translation model translates it, both through OpenRouter: about
+half a cent a minute for all languages together. Bunny's own
+transcription would cost $0.10 a minute per language; keep it off.
+
+- Creators say which language is spoken, their wallet's unless they choose another.
+  The model hears it for itself; theirs counts where it isn't certain. Correcting
+  it under Edit makes the subtitles again, at most five times.
+- The player opens with subtitles when the reader's wallet is in another language
+  than the video, unless they turned "Translate messages" off. Anyone can turn
+  them on or off in the player. `watch` takes the reader's `lang` and answers
+  with the track to open (`captions`), which goes on the player's address.
+- Bunny's codes have at most three letters: Traditional Chinese is `zht`.
+  Its network keeps a subtitle file for 30 days, whatever replaces it, so ones made
+  again go by another name (`ja`, then `jaa`).
+- Subtitles have their own limit of $3 a day; the rest waits for the next day, newest
+  videos first. Videos over two hours, and ones without words, get none. A failed try
+  is repeated up to eight times, and what was already made is kept.
+- Videos from before subtitles get them too, once the Market starts with this.
+- Publish the website before a wallet that sends a fifth part to
+  `/embed/orientube/`: an older page plays nothing then.
 
 ## Edit a video
 
@@ -201,7 +228,7 @@ rebuilt wallet, because `/orientube/edit` is a new native route.
   is enabled. Descriptions are limited to 2,000 characters and returned only
   with authorized playback, or in the feed for the creator's own videos. A worker checks pending items and handles cleanup
   after account deletion. Keep the library configured for cleanup.
-- No captions, live streaming, separate Contabo archive or paid playback.
+- No live streaming, separate Contabo archive or paid playback.
   Keep independent copies of originals.
 
 ## Checks

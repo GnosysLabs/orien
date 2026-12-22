@@ -30,10 +30,14 @@ fn orientube_player(url: &Url) -> bool {
     let Some((library, rest)) = path.split_once('/') else { return false };
     let Some((id, query)) = rest.split_once("?token=") else { return false };
     let Some((token, expiry)) = query.split_once("&expires=") else { return false };
+    // Which subtitles it opens with, if any.
+    let (expiry, captions) = expiry.split_once("&captions=").map_or((expiry, "en"), |(rest, lang)| (rest, lang));
     let Some(seconds) = expiry.strip_suffix("&autoplay=true") else { return false };
     let number = |s: &str| !s.is_empty() && s.len() < 20 && s.bytes().all(|b| b.is_ascii_digit());
     number(library)
         && number(seconds)
+        && matches!(captions.len(), 2 | 3)
+        && captions.bytes().all(|b| b.is_ascii_lowercase())
         && id.len() == 36
         && id.bytes().enumerate().all(|(i, b)| {
             if matches!(i, 8 | 13 | 18 | 23) { b == b'-' } else { b.is_ascii_hexdigit() }

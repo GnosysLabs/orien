@@ -1,5 +1,6 @@
 //! OrienTube only handles metadata. The wallet uploads directly to Bunny
 //! using a signature for one video. Only Bunny can confirm it is playable.
+mod captions;
 mod comments;
 mod review;
 pub(crate) use review::Decision;
@@ -383,7 +384,8 @@ impl Store {
                     .execute(&format!("ALTER TABLE tube_video ADD COLUMN {column}"), [])?;
             }
         }
-        self.create_review_columns()
+        self.create_review_columns()?;
+        self.create_caption_tables()
     }
 
     /// The bell's lines for videos by people `account` follows: each one
@@ -434,7 +436,7 @@ impl Store {
 
     fn videos(&self, library: &Library, viewer: i64, pick: &Pick) -> Result<Listed> {
         let mut query = self.db.prepare(&format!(
-            "SELECT v.guid,v.title,v.created,v.state,v.seconds,v.poster,a.name,a.id,v.description,v.state='processing' AND NOT v.arrived,v.views,v.held,v.held_by
+            "SELECT v.guid,v.title,v.created,v.state,v.seconds,v.poster,a.name,a.id,v.description,v.state='processing' AND NOT v.arrived,v.views,v.held,v.held_by,coalesce(v.spoken,v.language)
             {LISTED}
             AND (?6 IS NULL OR v.guid=?6)
             AND (?7 IS NULL OR v.id<(SELECT id FROM tube_video WHERE guid=?7))
@@ -462,6 +464,7 @@ impl Store {
             Ok(json!({"id":id, "title":row.get::<_,String>(1)?, "description":description, "created":row.get::<_,i64>(2)?,
                 "state":row.get::<_,String>(3)?, "seconds":row.get::<_,Option<u64>>(4)?, "poster":poster,
                 "creator":row.get::<_,String>(6)?, "mine":mine, "waiting":row.get::<_,bool>(9)?, "views":row.get::<_,i64>(10)?,
+                "language":if mine { row.get::<_,Option<String>>(13)? } else { None },
                 // Its owner is told a moderator's words, not the checker's.
                 "takenDown":mine && row.get::<_,bool>(12)?,
                 "held":if mine && row.get::<_,bool>(12)? { row.get::<_,Option<String>>(11)? } else { None }}))
@@ -615,6 +618,7 @@ pub fn watch(app: Arc<App>) {
     let Some(library) = app.tube.clone() else {
         return;
     };
+    captions::watch(app.clone(), library.clone());
     tokio::spawn(async move {
         let mut counted: Option<Instant> = None;
         loop {
@@ -738,6 +742,8 @@ struct Words {
 struct Selection {
     viewer: i64,
     id: String,
+    /// The reader's language, to open the player with subtitles in it.
+    lang: Option<String>,
 }
 #[derive(Deserialize)]
 struct Draft {
@@ -745,6 +751,8 @@ struct Draft {
     title: String,
     #[serde(default)]
     description: String,
+    /// The language it's in. Wallets from before subtitles don't say.
+    language: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -755,6 +763,8 @@ struct Edit {
     description: String,
     /// A new thumbnail: a JPEG, PNG or WebP as base64.
     picture: Option<String>,
+    /// The language it's in, if its creator changed that.
+    language: Option<String>,
 }
 
 async fn list(
@@ -902,12 +912,20 @@ async fn watch_video(
 ) -> Answer {
     let viewer = member(&app, &headers, input.viewer)?;
     let library = app.tube.as_ref().ok_or(Failure::NotFound)?;
-    let (_, _, description) = app
-        .store()
-        .watchable(library.library_id, &input.id, viewer)?;
+    let (description, captions) = {
+        let store = app.store();
+        let (row, _, description) = store.watchable(library.library_id, &input.id, viewer)?;
+        let captions = match &input.lang {
+            Some(lang) => store.captions_for(row, lang)?,
+            None => None,
+        };
+        (description, captions)
+    };
+    let mut player = library.player(&input.id, now() + 300, description);
+    player["captions"] = json!(captions);
     Ok((
         [(header::CACHE_CONTROL, "private, no-store")],
-        Json(library.player(&input.id, now() + 300, description)),
+        Json(player),
     )
         .into_response())
 }
@@ -971,9 +989,10 @@ async fn create(
         .map_err(|_| unavailable())?
         .map_err(|_| unavailable())?;
     let expires = now() + seconds;
+    let language = draft.language.filter(|lang| crate::translate::language(lang).is_some());
     let stored = app.store().db.execute(
-        "UPDATE tube_video SET guid=?1,state='processing',expires=?3 WHERE id=?2",
-        params![id, row, expires],
+        "UPDATE tube_video SET guid=?1,state='processing',expires=?3,language=?4 WHERE id=?2",
+        params![id, row, expires, language],
     );
     if !matches!(stored, Ok(1)) {
         let _ = tokio::task::spawn_blocking(move || library.remove(&id)).await;
@@ -1058,6 +1077,9 @@ async fn edit(State(app): State<Arc<App>>, headers: HeaderMap, Json(input): Json
     {
         let store = app.store();
         store.forget_words(&id, renamed, described)?;
+        if let Some(lang) = &input.language {
+            store.set_video_language(&id, owner, lang).map_err(refused)?;
+        }
     }
     if renamed {
         // Members only see Market's title. Bunny's copy is for the operator.

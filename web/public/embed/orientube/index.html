@@ -13,15 +13,16 @@
 <body>
 <!-- The phone apps frame this page to play OrienTube videos: inside the app
      Bunny gets no https referrer and refuses. The playback grant comes after
-     the # (library/video/token/expires), so it is never sent to this server.
+     the # (library/video/token/expires, and which subtitles to
+     open with), so it is never sent to this server.
      Anything else shows nothing. Player messages pass through both ways. -->
 <script>
   (function () {
-    var m = /^#(\d{1,19})\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/([0-9a-f]{64})\/(\d{1,19})$/.exec(location.hash);
+    var m = /^#(\d{1,19})\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/([0-9a-f]{64})\/(\d{1,19})(?:\/([a-z]{2,3}))?$/.exec(location.hash);
     if (!m) return;
     var player = 'https://player.mediadelivery.net';
     var f = document.createElement('iframe');
-    f.src = player + '/embed/' + m[1] + '/' + m[2] + '?token=' + m[3] + '&expires=' + m[4] + '&autoplay=true';
+    f.src = player + '/embed/' + m[1] + '/' + m[2] + '?token=' + m[3] + '&expires=' + m[4] + '&autoplay=true' + (m[5] ? '&captions=' + m[5] : '');
     f.title = 'Video';
     f.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
     f.allowFullscreen = true;
