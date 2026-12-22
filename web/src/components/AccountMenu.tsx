@@ -6,12 +6,13 @@ import { useEffect, useRef, useState } from "react";
 import { LogIn, LogOut, Settings, UserRound } from "lucide-react";
 import { ask, profileHref } from "@/lib/market";
 import { SIGNED_IN_OR_OUT, useMe } from "@/lib/useMe";
-import { Avatar } from "./market/Avatar";
+import { rememberMember } from "@/lib/member";
+import { Avatar, avatarSrc } from "./market/Avatar";
 import { openSignIn } from "./market/SignInDialog";
 
 /** The top bar's account corner: your picture, with a menu to edit your
  * profile or sign out, or a Sign in button. */
-export function AccountMenu({ inSidebar = false }: { inSidebar?: boolean } = {}) {
+export function AccountMenu({ inSidebar = false, portal = false }: { inSidebar?: boolean; portal?: boolean } = {}) {
   const pathname = usePathname();
   const { account } = useMe();
   const [open, setOpen] = useState(false);
@@ -34,6 +35,11 @@ export function AccountMenu({ inSidebar = false }: { inSidebar?: boolean } = {})
     };
   }, [open]);
 
+  // What the next page's bar starts from.
+  useEffect(() => {
+    if (account !== undefined) rememberMember(account && avatarSrc(account.name, account.picture));
+  }, [account]);
+
   const signOut = async () => {
     setOpen(false);
     await ask("/signout", "POST").catch(() => {});
@@ -42,8 +48,8 @@ export function AccountMenu({ inSidebar = false }: { inSidebar?: boolean } = {})
     if (pathname.startsWith("/marketplace")) window.location.reload();
   };
 
-  // Nothing until it's known, so the bar doesn't flash Sign in.
-  if (account === undefined) return <div className={inSidebar ? "h-11" : "w-9 sm:w-10"} aria-hidden />;
+  // Until it's known, the bar is drawn as this browser last was: signed in or out.
+  if (account === undefined && inSidebar) return <div className="h-11" aria-hidden />;
 
   if (!account && inSidebar) {
     return (
@@ -59,7 +65,7 @@ export function AccountMenu({ inSidebar = false }: { inSidebar?: boolean } = {})
   }
 
   if (!account) {
-    return (
+    const button = (
       <button
         type="button"
         onClick={openSignIn}
@@ -69,6 +75,19 @@ export function AccountMenu({ inSidebar = false }: { inSidebar?: boolean } = {})
         <LogIn className="h-4 w-4" strokeWidth={2.25} aria-hidden />
         <span className="hidden sm:inline lg:hidden xl:inline">Sign in</span>
       </button>
+    );
+    if (account === null) return button;
+    return (
+      <>
+        <div className="if-guest">{button}</div>
+        {!portal && (
+          <div className="if-member" aria-hidden>
+            <span className="flex h-9 w-9 items-center justify-center sm:h-10 sm:w-10">
+              <span className="member-picture h-[34px] w-[34px] rounded-full border border-line bg-raised" />
+            </span>
+          </div>
+        )}
+      </>
     );
   }
 

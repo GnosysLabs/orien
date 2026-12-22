@@ -380,6 +380,15 @@ const isActive = (item: NavItem, pathname: string) =>
 function MessagesButton() {
   const pathname = usePathname();
   const { account, unread } = useMe();
+  if (account === undefined) {
+    return (
+      <span className="if-member" aria-hidden>
+        <span className="flex h-9 w-9 items-center justify-center text-muted">
+          <MessageCircle className="h-5 w-5" strokeWidth={2} />
+        </span>
+      </span>
+    );
+  }
   if (!account) return null;
   const on = pathname.startsWith("/messages");
   return (
@@ -502,7 +511,7 @@ export function Header() {
             <Link
               href="/try/"
               aria-current={onTry ? "page" : undefined}
-              className="pearl-fill pearl-sheen ml-1.5 hidden h-10 items-center gap-2 whitespace-nowrap rounded-[10px] px-3.5 text-sm font-bold transition hover:brightness-105 xl:flex"
+              className={`${account === undefined ? "if-guest " : ""}pearl-fill pearl-sheen ml-1.5 hidden h-10 items-center gap-2 whitespace-nowrap rounded-[10px] px-3.5 text-sm font-bold transition hover:brightness-105 xl:flex`}
             >
               <Rocket className="h-4 w-4" strokeWidth={2.25} aria-hidden />
               <span>Get started</span>
@@ -511,9 +520,9 @@ export function Header() {
             <LanguagePicker />
             {MARKETPLACE_LIVE && !portal && <MessagesButton />}
             {MARKETPLACE_LIVE && !portal && <NotificationBell />}
-            {MARKETPLACE_LIVE && (!portal || !account) && (
-              <div className="ml-1.5">
-                <AccountMenu />
+            {MARKETPLACE_LIVE && (
+              <div className={!portal || account === null ? "ml-1.5" : account ? "hidden" : "if-guest ml-1.5"}>
+                <AccountMenu portal={portal} />
               </div>
             )}
           </div>

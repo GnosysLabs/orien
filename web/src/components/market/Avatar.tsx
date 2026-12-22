@@ -22,13 +22,16 @@ function robot(name: string): string {
   return uri
 }
 
+/** The address of someone's picture, or of their robot. */
+export const avatarSrc = (name: string, picture: string | null) => (picture ? pictureUrl(picture) : robot(name))
+
 /** Someone's picture, or, when they haven't put one up, their robot. */
 export function Avatar({ name, picture, size = 40 }: { name: string; picture: string | null; size?: number }) {
   const style = { width: size, height: size }
   // eslint-disable-next-line @next/next/no-img-element
   return (
     <img
-      src={picture ? pictureUrl(picture) : robot(name)}
+      src={avatarSrc(name, picture)}
       alt=""
       style={style}
       className="shrink-0 rounded-full border border-line bg-raised object-cover"

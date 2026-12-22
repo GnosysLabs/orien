@@ -24,7 +24,8 @@ async function refresh() {
     const found = await me()
     current = { account: found?.account ?? null, unread: found?.unread ?? 0, notices: found?.notices ?? 0, roomRead: found?.room_read ?? 0 }
   } catch {
-    current = { account: null, unread: 0, notices: 0, roomRead: 0 }
+    // No answer isn't signed out: what is known stays.
+    if (current.account === undefined) current = { account: null, unread: 0, notices: 0, roomRead: 0 }
   }
   listeners.forEach((listener) => listener(current))
 }

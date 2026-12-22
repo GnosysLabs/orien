@@ -191,6 +191,15 @@ export function NotificationBell() {
     }
   };
 
+  if (account === undefined) {
+    return (
+      <span className="if-member" aria-hidden>
+        <span className="flex h-9 w-9 items-center justify-center text-muted">
+          <Bell className="h-5 w-5" strokeWidth={2} />
+        </span>
+      </span>
+    );
+  }
   if (!account) return null;
   return (
     <div ref={box} className="relative">

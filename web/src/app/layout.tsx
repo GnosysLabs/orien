@@ -17,6 +17,7 @@ import { COMMUNITY_LIVE } from '@/lib/brand'
 import { Wordmark } from '@/components/Wordmark'
 import { DISCORD, MARKETPLACE_LIVE, OPERATOR, OPERATOR_URL, SITE_DESCRIPTION, SITE_NAME, SITE_URL, SOURCE_CODE, TAGLINE, X_ACCOUNT, YOUTUBE } from '@/lib/brand'
 import { SHARE_IMAGE } from '@/lib/seo'
+import { MEMBER_SCRIPT } from '@/lib/member'
 import './globals.css'
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
@@ -132,7 +133,10 @@ const SITE_DATA = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${jost.variable} h-full antialiased`}>
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${jost.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: MEMBER_SCRIPT }} />
+      </head>
       <body className="flex min-h-full flex-col print:bg-white">
         <div className="top-glow print:hidden" aria-hidden />
         <script
