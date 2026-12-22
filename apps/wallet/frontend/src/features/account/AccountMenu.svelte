@@ -65,6 +65,7 @@
       </div>
     {/if}
   </div>
+{:else if you === null && portal}<!-- Sign in is in the website's bar, right above. -->
 {:else if you === null}
   <button class="action" onclick={onEdit}>{t('Sign in')}</button>
 {:else}

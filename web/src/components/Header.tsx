@@ -409,7 +409,7 @@ export function Header() {
   const { account } = useMe();
   // The admin dashboard is its own place: just the wordmark.
   const admin = pathname.startsWith("/admin");
-  // The Portal has its own messages, bell and account, right below this bar.
+  // The Portal has its own messages, bell and account, right below this bar. Signing in is here, as on every page.
   const portal = pathname.startsWith(PORTAL);
 
   return (
@@ -511,7 +511,7 @@ export function Header() {
             <LanguagePicker />
             {MARKETPLACE_LIVE && !portal && <MessagesButton />}
             {MARKETPLACE_LIVE && !portal && <NotificationBell />}
-            {MARKETPLACE_LIVE && !portal && (
+            {MARKETPLACE_LIVE && (!portal || !account) && (
               <div className="ml-1.5">
                 <AccountMenu />
               </div>
