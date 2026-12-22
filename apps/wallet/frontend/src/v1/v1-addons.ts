@@ -28,7 +28,7 @@ import { collectablesClient } from './collectables-client.ts';
 import type { Invoke } from './crew-client.ts';
 import V1ProfilePieces from './V1ProfilePieces.svelte';
 import { sharedPiece as pieceIn, captionOf } from '../features/collectables/share.ts';
-import { sharedVideo } from '../features/orientube/share.ts';
+import { resume, sharedVideo } from '../features/orientube/share.ts';
 export { captionOf };
 /** A collectable or an OrienTube video shared in a post or message. */
 export const sharedPiece = (body?: string | null) => pieceIn(body) ?? sharedVideo(body);
@@ -137,7 +137,7 @@ export function openNexus(options: Omit<ComponentProps<typeof V1Nexus>, 'languag
   nexus = { host, app };
 }
 
-let crew: { host: HTMLElement; app: ReturnType<typeof mount> & { follow(link: CrewLink): void; back(): void } } | undefined;
+let crew: { host: HTMLElement; app: ReturnType<typeof mount> & { inside(): boolean; follow(link: CrewLink): void; back(): void } } | undefined;
 export function closeCrew() {
   if (!crew) return;
   const { host, app } = crew;
@@ -171,7 +171,7 @@ export function prepareCollectables(viewer: number | undefined, invoke: Invoke, 
   if (viewer) warmBanners(collectablesClient({ invoke, viewer, current }), viewer);
 }
 
-let tube: { host: HTMLElement; app: ReturnType<typeof mount> & { back(): void; watch(id: string): void } } | undefined;
+let tube: { host: HTMLElement; app: ReturnType<typeof mount> & { inside(): boolean; back(): void; watch(id: string): void } } | undefined;
 export function closeOrienTube() {
   if (!tube) return;
   const { app, host } = tube;
@@ -180,7 +180,8 @@ export function closeOrienTube() {
   host.remove();
 }
 /** Shows a video on the OrienTube page if that's open; says whether it is. */
-export function watchVideo(id: string) {
+export function watchVideo(id: string, at = 0) {
+  Object.assign(resume, { id: at > 0 ? id : '', at });
   if (!tube) return false;
   tube.app.watch(id);
   return true;
@@ -195,7 +196,7 @@ export function openOrienTube(options: Omit<ComponentProps<typeof V1OrienTube>, 
   tube = { host, app };
 }
 
-let collectables: { host: HTMLElement; app: ReturnType<typeof mount> & { back(): void } } | undefined;
+let collectables: { host: HTMLElement; app: ReturnType<typeof mount> & { inside(): boolean; back(): void } } | undefined;
 export function closeCollectables() {
   if (!collectables) return;
   const { host, app } = collectables;
@@ -294,7 +295,7 @@ export function mountEnvelope(host: HTMLElement, view: V1EnvelopeView, picture?:
   };
 }
 
-let village: { host: HTMLElement; app: ReturnType<typeof mount> & { back(): void } } | undefined;
+let village: { host: HTMLElement; app: ReturnType<typeof mount> & { inside(): boolean; back(): void } } | undefined;
 export function closeWorld() {
   if (!village) return;
   const { app, host } = village;
@@ -332,6 +333,14 @@ export function openWorld(options: Omit<ComponentProps<typeof V1World>, 'languag
   document.body.appendChild(host);
   const app = mount(V1World, { target: host, props: { ...options, language: language(), close: closeWorld } });
   village = { host, app };
+}
+/** Whether Back would stay on the open page (a video to its list) rather than
+ *  close it. The iPhone swipe asks, so Home never shows behind a step inside a page. */
+export function backInside() {
+  if (pieceViewer || stickers || portfolio) return false;
+  const page = village ?? crew ?? tube ?? collectables;
+  if (page) return page.app.inside();
+  return !nexus && !!shop?.host.querySelector('.pshop .sheet .done, .pet > .heading [aria-pressed=true]');
 }
 export function back() {
   if (wc?.back()) return true;

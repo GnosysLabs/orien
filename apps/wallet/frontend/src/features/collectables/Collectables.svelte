@@ -126,6 +126,8 @@
       if (id) scroll?.querySelector<HTMLElement>(`[data-id="${id}"]`)?.focus({ preventScroll: true });
     });
   }
+  /** Whether Back stays on this page: from a piece or a collection to the list. */
+  export function inside() { return open !== undefined || !!chosen; }
   export function back() { if (open !== undefined) open = undefined; else if (chosen) home(); else exit(); }
 </script>
 

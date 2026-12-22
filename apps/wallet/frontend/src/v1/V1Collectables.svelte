@@ -24,6 +24,7 @@
   setSharing({ client, get viewer() { return viewer; }, send: untrack(() => sendPiece(invoke, current)), people: untrack(() => findPeople(invoke, () => viewer, current)) });
   let page = $state<ReturnType<typeof Collectables>>();
   /** Back (the arrow, or Android's back): an open piece closes first. */
+  export function inside() { return page?.inside() ?? false; }
   export function back() { if (page) page.back(); else close(); }
 
   onMount(() => {

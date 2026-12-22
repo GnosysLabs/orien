@@ -71,6 +71,7 @@
       }
     }
   };
+  export function inside() { return view?.inside() ?? false; }
   export function back() { view?.back(); }
 </script>
 

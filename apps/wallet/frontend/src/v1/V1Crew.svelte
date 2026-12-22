@@ -25,6 +25,7 @@
   export function follow(next: { slug?: string; code?: string }) { pending = next; }
   /** Back (the arrow, or Android's back): the leaderboard returns to the
    *  crew page it opened over; anywhere else Crew closes. */
+  export function inside() { return crew?.inside() ?? false; }
   export function back() { if (!crew?.back()) close(); }
   $effect(() => {
     if (!crew || !pending) return;

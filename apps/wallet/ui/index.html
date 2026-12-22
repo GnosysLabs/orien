@@ -532,6 +532,9 @@
   body.phone .screen { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
   /* Swiping back: the screen follows the finger, then slides off or back. */
   body.phone .swiping { transition: none; will-change: transform; }
+  /* What slides off when Back stays inside a page: a still copy, over the real page. */
+  .swipe-ghost { pointer-events: none; }
+  .swipe-ghost * { animation: none !important; transition: none !important; }
   body.phone .swipe-settle { transition: transform .2s cubic-bezier(.2, .8, .2, 1); }
   body.phone .screen::-webkit-scrollbar { width: 0; }
   body.phone #swaps, body.phone #swap-sell, body.phone #swap-buy, body.phone #swap-detail, body.phone #mine,
@@ -9089,6 +9092,7 @@
         if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { drop(); return; }
         if (dx < 8) return;
         sw.going = true;
+        if (sw.inside?.()) sw.plate = plateUnder(sw.screen);
         sw.screen.classList.add("swiping");
         if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       }
@@ -9106,14 +9110,75 @@
       const w = s.screen.offsetWidth, speed = s.dx / Math.max(1, Date.now() - s.t);
       const go = s.dx > w / 3 || (speed > 0.5 && s.dx > 40);
       s.screen.classList.remove("swiping");
+      if (go && s.plate) { slideOff(s, w); return; }
       s.screen.classList.add("swipe-settle");
       s.screen.style.transform = go ? `translateX(${w}px)` : "";
       setTimeout(() => {
         s.screen.classList.remove("swipe-settle");
+        s.plate?.remove();
         // Pressing Back gives its own tap of haptic.
-        if (go) s.back.click();
-        s.screen.style.transform = "";
+        if (go) { s.back.click(); away(s.screen); } else s.screen.style.transform = "";
       }, 200);
+    };
+    // A 2.0 page lies over Home. When Back stays inside it (a video to its
+    // list), a plain sheet the page's size covers Home while it's dragged...
+    const plateUnder = (pane) => {
+      const look = getComputedStyle(pane), plate = document.createElement("div");
+      plate.style.cssText = `position:fixed;inset:${look.top} ${look.right} ${look.bottom} ${look.left};z-index:${look.zIndex};background:${look.backgroundColor}`;
+      pane.before(plate);
+      return plate;
+    };
+    // ...and on letting go, a still copy of the old view slides off the page,
+    // which has already gone back underneath.
+    const slideOff = (s, w) => {
+      const ghost = s.screen.cloneNode(true);
+      const was = [s.screen, ...s.screen.querySelectorAll("*")], now = [ghost, ...ghost.querySelectorAll("*")];
+      const scrolled = [];
+      was.forEach((el, i) => {
+        const copy = now[i];
+        copy.removeAttribute("id");
+        copy.removeAttribute("name");
+        if (el.scrollTop || el.scrollLeft) scrolled.push([copy, el.scrollTop, el.scrollLeft]);
+        // Players and moving pictures: a copy would load and play again.
+        if (el.matches("iframe, video, canvas")) {
+          const still = document.createElement("canvas");
+          still.className = copy.className;
+          still.style.cssText = copy.style.cssText;
+          still.style.width = el.offsetWidth + "px";
+          still.style.height = el.offsetHeight + "px";
+          if (el.tagName === "IFRAME") still.style.background = "#000";
+          else try {
+            still.width = el.videoWidth || el.width; still.height = el.videoHeight || el.height;
+            still.getContext("2d").drawImage(el, 0, 0);
+          } catch {}
+          copy.replaceWith(still);
+        }
+      });
+      ghost.classList.add("swipe-ghost");
+      ghost.inert = true;
+      s.screen.after(ghost);
+      for (const [el, top, left] of scrolled) { el.scrollTop = top; el.scrollLeft = left; }
+      s.screen.style.transform = "";
+      s.back.click();
+      void ghost.offsetWidth;
+      ghost.classList.add("swipe-settle");
+      ghost.style.transform = `translateX(${w}px)`;
+      setTimeout(() => { ghost.remove(); s.plate.remove(); }, 220);
+    };
+    // The screen that slid off stays off until the one before it shows: a
+    // profile or a listing is fetched first, and the old screen would flash
+    // up again meanwhile. Settings and the explorer go back within
+    // themselves; a Back that failed says so on the screen, which returns.
+    const away = (screen) => {
+      const home = () => { screen.style.transform = ""; };
+      if (screen.hidden || !screen.classList.contains("screen") || ["settings", "explorer"].includes(screen.id)) return home();
+      const stop = () => { watch.disconnect(); clearTimeout(limit); };
+      const watch = new MutationObserver(() => {
+        if (!screen.style.transform) stop(); // Shown again, as another chat is.
+        else if (screen.hidden || [...screen.querySelectorAll(".problem")].some((p) => !p.hidden)) { stop(); home(); }
+      });
+      const limit = setTimeout(() => { stop(); home(); }, 4000);
+      watch.observe(screen, { attributes: true, attributeFilter: ["hidden", "style"], subtree: true });
     };
     // A finger's moves and lift go to what it first touched. When that is
     // redrawn mid-swipe (Notifications filling in its list, a row's looks
@@ -9136,7 +9201,7 @@
       if (!sw) return;
       const s = sw; sw = null;
       s.off();
-      if (s.going) { s.screen.classList.remove("swiping"); s.screen.style.transform = ""; }
+      if (s.going) { s.screen.classList.remove("swiping"); s.screen.style.transform = ""; s.plate?.remove(); }
     };
     document.addEventListener("touchstart", (e) => {
       drop();
@@ -9147,8 +9212,8 @@
       if (addon) {
         // Not while one of its own cards (Invite, a sheet) is open over it.
         if (!window.OrienV1?.back || addon.querySelector(".layer")) return;
-        const pane = [...addon.children].find((el) => getComputedStyle(el).position === "fixed") || addon;
-        sw = { screen: pane, back: { click: () => window.OrienV1?.back?.() }, x: t.clientX, y: t.clientY, t: Date.now(), dx: 0, going: false, past: false, off: follow(e.target) };
+        const pane = [...addon.children].find((el) => !el.classList.contains("swipe-ghost") && getComputedStyle(el).position === "fixed") || addon;
+        sw = { screen: pane, back: { click: () => window.OrienV1?.back?.() }, inside: () => window.OrienV1?.backInside?.(), x: t.clientX, y: t.clientY, t: Date.now(), dx: 0, going: false, past: false, off: follow(e.target) };
         return;
       }
       if (document.querySelector('[id$="-veil"]:not([hidden])') || document.documentElement.classList.contains("scanning")) return;
@@ -20857,11 +20922,13 @@
       message: (person) => { OrienV1.closeOrienTube(); messagePerson(person, "inbox"); },
       profile: (name) => { OrienV1.closeOrienTube(); openPerson(name, "home"); } });
   }
-  // The return button on an iPhone's picture in picture: the video's page again.
+  // The return button on the phone's picture in picture: the video's page again.
+  // Android says where the video had got to; an iPhone moves it there itself.
   window.addEventListener("orien-video", (event) => {
-    if (!$("lock-veil").hidden || !board.me || window.OrienV1?.watchVideo?.(event.detail)) return;
+    const { id, at } = typeof event.detail === "string" ? { id: event.detail, at: 0 } : event.detail;
+    if (!$("lock-veil").hidden || !board.me || window.OrienV1?.watchVideo?.(id, at)) return;
     for (const close of ["closeNexus", "closeCrew", "closeCollectables", "closePieceViewer", "closeWorld", "closePortfolio", "closeShop"]) window.OrienV1?.[close]?.();
-    openOrienTube(event.detail);
+    openOrienTube(id);
   });
   function openCollectables() {
     if (!handset || !window.OrienV1?.openCollectables || !$("lock-veil").hidden) return;

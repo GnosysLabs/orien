@@ -234,6 +234,8 @@
     return () => { stale = true; };
   });
   export function refresh() { return visit(world?.district); }
+  /** Whether Back stays on this page: something is open over the village. */
+  export function inside() { return !!(adventuring || nesting || housing || quest || selected?.focused); }
   export function back() {
     // A stage sheet in the adventure closes first.
     if (adventuring) { if (!questView?.back()) adventuring = false; }

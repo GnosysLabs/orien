@@ -119,6 +119,8 @@
   export function leaderboard() { inviting = false; editing = false; boardView = true; void loadList(); }
   /** A back step inside Crew: from the leaderboard to the page it opened
    *  over. False when there is nothing to go back to here. */
+  /** Whether Back stays on this page: from a crew's page to the list. */
+  export function inside() { return !!boardView; }
   export function back() { if (!boardView) return false; home(); return true; }
 
   async function act(run: () => Promise<CrewPage>) {

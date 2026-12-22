@@ -13,6 +13,8 @@ const link = new RegExp('(?:^|\\n)(https://orien\\.network/community/\\?video=('
  *  change here, even one more parameter, needs the same change there and a new build of the app. */
 export const playerUrl = (library: number, id: string, token: string, expires: number, at: At | undefined = globalThis.location) =>
   packaged(at) ? `https://orien.network/embed/orientube/#${library}/${id}/${token}/${expires}` : `https://player.mediadelivery.net/embed/${library}/${id}?token=${token}&expires=${expires}&autoplay=true`;
+/** Where a video that comes back from Android's picture in picture had got to (VideoActivity.kt). */
+export const resume = { id: '', at: 0 };
 /** The bundled app gives Bunny no web address as referrer, and Bunny then refuses to play.
  *  There a page on our site holds the player (web/public/embed/orientube). */
 type At = Pick<Location, 'protocol' | 'hostname'>;

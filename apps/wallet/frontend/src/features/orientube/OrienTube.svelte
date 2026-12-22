@@ -13,7 +13,7 @@
   import Share2 from '@lucide/svelte/icons/share-2';
   import ShareDialog from '../collectables/ShareDialog.svelte';
   import { sharing } from '../collectables/share.ts';
-  import { age, duration, newest, oneVideo, playerOrigins, playerUrl, videoLink, views } from './share.ts';
+  import { age, duration, newest, oneVideo, playerOrigins, playerUrl, resume, videoLink, views } from './share.ts';
   import { words } from './words.svelte.ts';
   import Languages from '@lucide/svelte/icons/languages';
   import Expand from '@lucide/svelte/icons/maximize-2';
@@ -98,7 +98,7 @@
   });
 
   let feed = $state.raw<Feed>();
-  let active = $state<{ video: Video; src: string; description: string }>();
+  let active = $state<{ video: Video; src: string; description: string; grant: { library: number; token: string; expires: number } }>();
   // The video plays on in a corner while the list or another page shows. Its frame never moves
   // in the document, only its style changes: a frame that moves starts over.
   let docked = $state(false);
@@ -335,10 +335,18 @@
       if (data?.event === 'ready' || data?.method === 'ready') {
         playerState = 'ready';
         // Player.js, which Bunny speaks: it tells of these only if asked.
-        for (const value of ['play', 'pause', 'ended']) {
+        for (const value of ['play', 'pause', 'ended', ...phone ? ['timeupdate'] : []]) {
           frame.contentWindow?.postMessage(JSON.stringify({ context: 'player.js', version: '0.0.11', method: 'addEventListener', value, listener: value }), event.origin);
         }
-      } else if (data?.event === 'play') stopped = false;
+      } else if (data?.event === 'timeupdate') {
+        if (Number.isFinite(data.value?.seconds)) reached = data.value.seconds;
+        // Not before: Bunny first goes to where it last saw this video itself.
+        if (resume.id && resume.id === active?.video.id) {
+          frame.contentWindow?.postMessage(JSON.stringify({ context: 'player.js', version: '0.0.11', method: 'setCurrentTime', value: resume.at }), event.origin);
+        }
+        resume.id = '';
+      }
+      else if (data?.event === 'play') stopped = false;
       else if (data?.event === 'pause' || data?.event === 'ended') stopped = true;
     }
     function blocked(event: SecurityPolicyViolationEvent) {
@@ -374,7 +382,8 @@
       playerState = 'loading';
       stopped = docked = false;
       original = '';
-      active = { video, description, src: playerUrl(library, video.id, token, expires) };
+      reached = 0;
+      active = { video, description, grant: { library, token, expires }, src: playerUrl(library, video.id, token, expires) };
       scroll.scrollTop = 0;
       await tick();
       if (live && active) backButton?.focus({ preventScroll: true });
@@ -390,9 +399,13 @@
     else docked = true;
   }
 
-  /** Tells the iPhone the playing video's page is closing, before its frame goes (Pip.m). */
+  /** The playing video's page is closing: the phone's picture in picture takes it. An iPhone
+      is told before the frame goes (Pip.m); Android opens a screen of its own (VideoActivity.kt). */
   function pop() {
-    if (phone && shown && !stopped && playerState === 'ready') document.dispatchEvent(new CustomEvent('orien-video-leave'));
+    if (!phone || !shown || stopped || playerState !== 'ready') return;
+    document.dispatchEvent(new CustomEvent('orien-video-leave'));
+    const { library, token, expires } = shown.grant;
+    android()?.popVideo?.(playerUrl(library, shown.video.id, token, expires, { protocol: 'https:', hostname: '' }), shown.video.id, reached);
   }
 
   /** From the corner back to the video's own page. */
@@ -409,18 +422,21 @@
   // Android shrinks the whole app into its picture in picture: the page shows
   // nothing but the video then. iPhones do without the page (Pip.m).
   let pip = $state(false);
+  type Android = { video?: (playing: boolean) => void; popVideo?: (url: string, id: string, at: number) => void };
+  const android = () => phone ? (globalThis as { OrienAndroid?: Android }).OrienAndroid : undefined;
+  /** Seconds into the playing video, for that hand-over. */
+  let reached = 0;
   $effect(() => {
-    const android = phone ? (globalThis as { OrienAndroid?: { video?: (playing: boolean) => void } }).OrienAndroid : undefined;
-    if (!android?.video) return;
+    if (!android()?.video) return;
     const small = (event: Event) => { pip = (event as CustomEvent<boolean>).detail; };
     window.addEventListener('orien-pip', small);
     return () => window.removeEventListener('orien-pip', small);
   });
   $effect(() => {
-    const android = phone ? (globalThis as { OrienAndroid?: { video?: (playing: boolean) => void } }).OrienAndroid : undefined;
-    if (!android?.video) return;
-    android.video(!!shown && playerState === 'ready' && !stopped);
-    return () => android.video?.(false);
+    const app = android();
+    if (!app?.video) return;
+    app.video(!!shown && playerState === 'ready' && !stopped);
+    return () => app.video?.(false);
   });
 
   let player = $state<HTMLDivElement>();
@@ -657,6 +673,12 @@
     return t(video.waiting && !upload ? 'Upload not finished' : 'Processing…');
   }
 
+  /** Whether Back stays on this page: a video, a creator or a form closes to what was under it. */
+  export function inside() {
+    if (removing || shareOpen || reporting || judging || people?.dialog || uploading || editing) return true;
+    if (shown) return !(shown.video.id === start && leave);
+    return !!creator && !(creator.outside && leave);
+  }
   export function back() {
     if (removing) { if (!deleting) removing = undefined; return true; }
     if (shareOpen) { shareOpen = false; return true; }

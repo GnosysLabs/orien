@@ -27,6 +27,7 @@
   setSharing({ client, get viewer() { return viewer; }, send: untrack(() => sendPiece(invoke, current)), people: untrack(() => findPeople(invoke, () => viewer, current)) });
   let page = $state<OrienTube>();
   export function watch(id: string) { void page?.watch(id); }
+  export function inside() { return page?.inside() ?? false; }
   export function back() { if (!page?.back()) close(); }
   onMount(() => {
     const timer = setInterval(() => { if (!current()) close(); }, 500);
