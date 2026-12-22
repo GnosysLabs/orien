@@ -14,6 +14,8 @@
   import ShareDialog from '../collectables/ShareDialog.svelte';
   import { sharing } from '../collectables/share.ts';
   import { age, duration, newest, oneVideo, videoLink, views } from './share.ts';
+  import { words } from './words.svelte.ts';
+  import Languages from '@lucide/svelte/icons/languages';
   import Creator from './Creator.svelte';
   import Maker from './Maker.svelte';
   import Dialog from '../community/Dialog.svelte';
@@ -57,7 +59,20 @@
     picture?: (file: string) => Promise<string>; signIn?: () => void; current?: () => boolean;
   } = $props();
 
-  const { settings, tr, format } = display();
+  const say = display();
+  const { settings, t, tr, format } = say;
+  const lang = $derived(settings.language);
+  const titled = (video: Video) => words.title(lang, video);
+  // The video whose own words are shown instead of their translation.
+  let original = $state('');
+  let switching = $state(false);
+  async function toggleTranslation() {
+    if (!viewer || switching) return;
+    switching = true;
+    try { await words.set(!words.on, viewer, community); }
+    catch (e) { error = reason(e); }
+    finally { switching = false; }
+  }
   const people = untrack(() => community && memory
     ? setFeed(new FeedState(community, memory, { message: target => message?.(target), explorer: () => {}, tip }, settings.language)) : undefined);
   if (people) untrack(() => {
@@ -113,19 +128,24 @@
   const listed = $derived(shelves[key]);
   $effect(() => { if (key) untrack(() => { if (feed) void fill(); }); });
   const videos = $derived((listed?.videos ?? (key === 'following' ? [] : feed?.videos) ?? []).filter(v => creator ? v.state === 'ready' && v.creator === creator.name : (mine ? v.mine : v.state === 'ready') &&
-    (v.title + ' ' + v.creator).toLowerCase().includes(query.trim().toLowerCase())));
+    (v.title + ' ' + titled(v) + ' ' + v.creator).toLowerCase().includes(query.trim().toLowerCase())));
   const featured = $derived(videos.find(v => v.state === 'ready'));
+  $effect(() => {
+    if (!viewer || !words.on) return;
+    words.want(viewer, lang, (active ? [active.video] : videos).filter(v => v.state === 'ready'));
+    if (active?.description) void words.wantDescription(viewer, lang, active.video.id, active.description);
+  });
 
   async function call<T>(action: 'feed' | 'upload' | 'watch' | 'edit' | 'remove' | 'comments', body = {}): Promise<T> {
-    if (!viewer || !live || !current()) throw Error('Sign in to Orien Network.');
+    if (!viewer || !live || !current()) throw Error(t('Sign in to Orien Network.'));
     const answer = await direct('POST', '/orientube/' + action, { viewer, ...body });
-    if (!live || !current()) throw Error('The wallet account changed.');
+    if (!live || !current()) throw Error(t('The wallet account changed.'));
     return answer;
   }
 
   function reason(e: unknown) {
-    if (String(e) === 'route not allowed') return 'This version of Orien Wallet can’t open OrienTube. Quit and reopen the updated app.';
-    return e instanceof Error ? e.message : String(e) === 'unavailable' ? 'Open OrienTube inside Orien Wallet.' : String(e);
+    if (String(e) === 'route not allowed') return t('This version of Orien Wallet can’t open OrienTube. Quit and reopen the updated app.');
+    return e instanceof Error ? tr(e.message) : String(e) === 'unavailable' ? t('Open OrienTube inside Orien Wallet.') : tr(String(e));
   }
 
   /** Reads the open list again as far as it was read, or with `older` its next page. */
@@ -144,7 +164,7 @@
         if (request !== shelfStamp || list !== key) return;
         // A Market from before this existed answers with the feed: keep to what that holds.
         if (typeof answer.total !== 'number') {
-          if (list === 'following') error = 'Following isn’t ready on Orien Network yet. Try again later.';
+          if (list === 'following') error = t('Following isn’t ready on Orien Network yet. Try again later.');
           return;
         }
         found.push(...answer.videos);
@@ -181,12 +201,12 @@
       ?? (feed && feed.videos.length >= newest ? await oneVideo<Video>(viewer, id).catch(() => undefined) : undefined);
     if (!live) return;
     if (video) return play(video);
-    if (feed) error = 'This video isn’t available any more.';
+    if (feed) error = t('This video isn’t available any more.');
   }
 
   /** Plays a video from the bell while this page is already open. */
   export async function watch(id: string) {
-    if (uploading || editing) { people?.toast(uploading ? 'Finish or close your upload first.' : 'Finish editing your video first.'); return; }
+    if (uploading || editing) { people?.toast(t(uploading ? 'Finish or close your upload first.' : 'Finish editing your video first.')); return; }
     shareOpen = false;
     if (active?.video.id !== id) await playById(id);
   }
@@ -198,6 +218,7 @@
   }
 
   onMount(() => {
+    if (viewer) void words.load(viewer, community);
     if (starting) void playById(starting).finally(() => starting = undefined);
     else void refresh();
     const timer = setInterval(() => {
@@ -254,7 +275,8 @@
       if (pending !== video.id || uploading || !feed) return;
       if (!Number.isSafeInteger(library) || !/^[a-f0-9]{64}$/.test(token) || !Number.isSafeInteger(expires)) throw Error('Invalid playback permission.');
       playerState = 'loading';
-      active = { video, description, src: `https://player.mediadelivery.net/embed/${library}/${video.id}?token=${token}&expires=${expires}&autoplay=true` };
+      original = '';
+      active = { video, description, src: `https://player.mediadelivery.net/embed/${library}/${video.id}?token=${token}&expires=${expires}&autoplay=true&lang=${lang.split('-')[0]}` };
       scroll.scrollTop = 0;
       await tick();
       if (live && active) backButton?.focus({ preventScroll: true });
@@ -364,7 +386,7 @@
       const poster = await posterFrom(next);
       if (editing === target) target.poster = poster;
     } catch {
-      if (editing === target) editError = 'Choose a JPEG, PNG or WebP picture under 8 MB.';
+      if (editing === target) editError = t('Choose a JPEG, PNG or WebP picture under 8 MB.');
     }
   }
 
@@ -398,7 +420,7 @@
     source = '';
     file = undefined;
     if (!next.type.startsWith('video/') || !next.size || (!feed?.unlimited && next.size > 1024 ** 3)) {
-      uploadError = feed?.unlimited ? 'Choose a video.' : 'Choose a video up to 1 GB.';
+      uploadError = t(feed?.unlimited ? 'Choose a video' : 'Choose a video up to 1 GB.');
       return;
     }
     uploadError = '';
@@ -422,13 +444,13 @@
 
   async function publish() {
     if (!viewer || !file || !feed?.canUpload || !draft.title.trim() || publishing) return;
-    const words = { title: draft.title.trim(), description: draft.description.trim() };
+    const said = { title: draft.title.trim(), description: draft.description.trim() };
     publishing = true;
     uploadError = '';
     try {
       // Not `call`: once Market has made the video, send it even if this page is gone.
-      const ticket: Ticket = await direct('POST', '/orientube/upload', { viewer, ...words });
-      uploads.start(file, words.title, ticket);
+      const ticket: Ticket = await direct('POST', '/orientube/upload', { viewer, ...said });
+      uploads.start(file, said.title, ticket);
       if (!live) return;
       closeUpload();
       query = '';
@@ -439,15 +461,15 @@
     finally { publishing = false; }
   }
 
-  const stats = (video: Video) => [views(video.views), age(video.created)].filter(Boolean).join(' · ');
+  const stats = (video: Video) => [views(video.views, say), age(video.created, say)].filter(Boolean).join(' · ');
 
   function stage(video: Video) {
     if (video.state === 'ready') return stats(video);
-    if (video.state === 'failed') return 'Upload failed';
+    if (video.state === 'failed') return t('Upload failed');
     const upload = uploads.of(video.id);
-    if (upload?.error) return upload.error;
-    if (upload && !upload.done) return `Uploading · ${upload.progress}%`;
-    return video.waiting && !upload ? 'Upload not finished' : 'Processing…';
+    if (upload?.error) return tr(upload.error);
+    if (upload && !upload.done) return format('Uploading · {0}%', upload.progress);
+    return t(video.waiting && !upload ? 'Upload not finished' : 'Processing…');
   }
 
   export function back() {
@@ -476,45 +498,45 @@
   }
 </script>
 
-{#snippet words(text: { title: string; description: string }, locked: boolean, typed?: () => void)}
+{#snippet fields(text: { title: string; description: string }, locked: boolean, typed?: () => void)}
   <label>
-    <span class="tube-row">Title <small aria-hidden="true">{text.title.length}/100</small></span>
-    <input class="field" required maxlength="100" placeholder="Give your video a title"
+    <span class="tube-row">{t('Title')} <small aria-hidden="true">{text.title.length}/100</small></span>
+    <input class="field" required maxlength="100" placeholder={t('Give your video a title')}
       disabled={locked} bind:value={text.title} oninput={typed}/>
   </label>
   <label>
-    <span class="tube-row"><span>Description <small>(optional)</small></span><small aria-hidden="true">{text.description.length}/2,000</small></span>
-    <textarea use:autoGrow={text.description} class="field" rows="4" maxlength="2000" placeholder="Tell members about your video"
+    <span class="tube-row"><span>{t('Description')} <small>{t('(optional)')}</small></span><small aria-hidden="true">{text.description.length}/2,000</small></span>
+    <textarea use:autoGrow={text.description} class="field" rows="4" maxlength="2000" placeholder={t('Tell members about your video')}
       disabled={locked} bind:value={text.description}></textarea>
   </label>
 {/snippet}
 
 {#snippet editor(change: NonNullable<typeof editing>)}
   <div class="studio" class:below={!!active}>
-    <h2>Edit video</h2>
+    <h2>{t('Edit video')}</h2>
     {#if change.video.state === 'ready'}
       <div class="cover">
         <span class="thumb">
           <Play size={22}/>
           {#if change.poster || change.video.poster}
-            <img src={change.poster || change.video.poster} alt="Thumbnail" onerror={e => (e.currentTarget as HTMLImageElement).hidden = true}/>
+            <img src={change.poster || change.video.poster} alt={t('Thumbnail')} onerror={e => (e.currentTarget as HTMLImageElement).hidden = true}/>
           {/if}
         </span>
         <label class="pill">
-          <ImageUp size={15}/>Change thumbnail
-          <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Thumbnail picture" disabled={saving}
+          <ImageUp size={15}/>{t('Change thumbnail')}
+          <input type="file" accept="image/jpeg,image/png,image/webp" aria-label={t('Change thumbnail')} disabled={saving}
             onchange={e => {void choosePoster(e.currentTarget.files?.[0]); e.currentTarget.value = '';}}/>
         </label>
       </div>
     {:else}
-      <p>You can change the thumbnail when the video finishes processing.</p>
+      <p>{t('You can change the thumbnail when the video finishes processing.')}</p>
     {/if}
-    {@render words(change, saving)}
+    {@render fields(change, saving)}
     {#if editError}<p role="alert">{editError}</p>{/if}
     <div class="tube-row actions">
-      <button class="pill" disabled={saving} onclick={stopEditing}>Cancel</button>
+      <button class="pill" disabled={saving} onclick={stopEditing}>{t('Cancel')}</button>
       <button class="pill publish" onclick={save} disabled={saving || !change.title.trim() || (!change.poster &&
-        change.title.trim() === change.video.title && change.description.trim() === (change.video.description ?? ''))}>{saving ? 'Saving…' : 'Save changes'}</button>
+        change.title.trim() === change.video.title && change.description.trim() === (change.video.description ?? ''))}>{t(saving ? 'Saving…' : 'Save changes')}</button>
     </div>
   </div>
 {/snippet}
@@ -524,7 +546,7 @@
     {@render menu()}
     {#if active || uploading || editing || creator}
       <button class="return" bind:this={backButton} disabled={publishing || saving} onclick={back}>
-        <ArrowLeft size={17}/>{active && editing ? 'Back to video' : active && active.video.id === start && leave ? 'Back' : creator && (active || editing) ? 'Back to ' + creator.name : creator?.from ? 'Back to video' : mine ? 'Back to My videos' : tab === 'following' ? 'Back to Following' : query ? 'Back to results' : 'Back to videos'}
+        <ArrowLeft size={17}/>{active && editing ? t('Back to video') : active && active.video.id === start && leave ? t('Back') : creator && (active || editing) ? format('Back to {0}', creator.name) : creator?.from ? t('Back to video') : mine ? format('Back to {0}', t('My videos')) : tab === 'following' ? format('Back to {0}', t('Following')) : t(query ? 'Back to results' : 'Back to videos')}
       </button>
     {:else}
       <h1><Clapperboard size={17}/>OrienTube</h1>
@@ -535,65 +557,70 @@
   <div class="stream" bind:this={scroll}>
     <div class="inside">
       {#if !viewer}
-        <div class="empty"><Lock size={30}/><h2>Members only</h2>
-          <p>Sign in to Orien Network with your wallet to watch community videos.</p>
-          {#if signIn}<button class="pill publish" onclick={signIn}>Sign in</button>{/if}
+        <div class="empty"><Lock size={30}/><h2>{t('Members only')}</h2>
+          <p>{t('Sign in to Orien Network with your wallet to watch community videos.')}</p>
+          {#if signIn}<button class="pill publish" onclick={signIn}>{t('Sign in')}</button>{/if}
         </div>
       {:else if uploading}
         <div class="studio">
-          <h2>Upload video</h2>
+          <h2>{t('Upload video')}</h2>
           {#if source}
-            <video src={source} controls playsinline preload="metadata" aria-label="Local preview"><track kind="captions"/></video>
+            <video src={source} controls playsinline preload="metadata" aria-label={t('Upload video')}><track kind="captions"/></video>
           {/if}
           <label class="picker" class:replace={!!source}>
-            <Clapperboard size={source ? 16 : 32}/>{source ? 'Choose another video' : 'Choose a video'}
-            <input type="file" accept="video/*" aria-label="Video file" disabled={publishing} onchange={e => {choose(e.currentTarget.files?.[0]); e.currentTarget.value = '';}}/>
-            {#if !source}<small>Local preview{feed?.unlimited ? '' : ' · Up to 1 GB'}</small>{/if}
+            <Clapperboard size={source ? 16 : 32}/>{t(source ? 'Choose another video' : 'Choose a video')}
+            <input type="file" accept="video/*" aria-label={t('Choose a video')} disabled={publishing} onchange={e => {choose(e.currentTarget.files?.[0]); e.currentTarget.value = '';}}/>
+            {#if !source && !feed?.unlimited}<small>{t('Up to 1 GB')}</small>{/if}
           </label>
-          {@render words(draft, publishing, () => titleEdited = true)}
+          {@render fields(draft, publishing, () => titleEdited = true)}
           {#if uploadError}<p role="alert">{uploadError}</p>{/if}
           {#if feed?.canUpload}
-            <p>Members will see this video under your Orien name when processing finishes. Keep Orien Wallet open until it’s uploaded.</p>
-            <button class="pill publish" disabled={publishing || !file || !draft.title.trim()} onclick={publish}>{publishing ? 'Starting…' : 'Publish to OrienTube'}</button>
+            <p>{t('Members will see this video under your Orien name when processing finishes. Keep Orien Wallet open until it’s uploaded.')}</p>
+            <button class="pill publish" disabled={publishing || !file || !draft.title.trim()} onclick={publish}>{t(publishing ? 'Starting…' : 'Publish to OrienTube')}</button>
           {:else if feed}
-            <p>{feed.configured ? 'Publishing is invite-only during the beta.' : 'Publishing isn’t connected yet.'} Your creator code</p>
+            <p>{t(feed.configured ? 'Publishing is invite-only during the beta.' : 'Publishing isn’t connected yet.')} {t('Your creator code')}</p>
             <code>{feed.creatorCode}</code>
           {/if}
         </div>
       {:else if active}
         {@const playing = active.video}
+        {@const plain = original === playing.id}
+        {@const about = words.of(lang, playing.id, active.description)}
         <div class="watch">
           <div class="player">
             {#key active}
-              <iframe use:monitorPlayer title={playing.title} src={active.src} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>
+              <iframe use:monitorPlayer title={titled(playing)} src={active.src} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>
             {/key}
             {#if playerState === 'loading'}
-              <span class="opening" role="status">Loading player…</span>
+              <span class="opening" role="status">{t('Loading…')}</span>
             {:else if playerState === 'blocked'}
-              <span class="opening" role="alert">Wallet blocked the video player. Quit and reopen Orien Wallet Live to refresh its playback permissions.</span>
+              <span class="opening" role="alert">{t('The wallet blocked the video player. Quit and reopen Orien Wallet.')}</span>
             {/if}
           </div>
           {#if playerState === 'slow'}
-            <div class="tube-row"><p role="status">Still waiting for the player?</p>
-              <button class="pill" disabled={!!pending} onclick={() => play(playing)}>Retry playback</button>
+            <div class="tube-row"><p role="status">{t('Still waiting for the player?')}</p>
+              <button class="pill" disabled={!!pending} onclick={() => play(playing)}>{t('Try again')}</button>
             </div>
           {/if}
           {#if editing}
             {@render editor(editing)}
           {:else}
             <div class="info tube-row">
-              <div><h2>{playing.title}</h2>
+              <div><h2 dir="auto">{plain ? playing.title : titled(playing)}</h2>
                 <span class="stats">{stats(playing)}</span>
                 {#if people}<Maker name={playing.creator} {viewer} open={() => openCreator(playing.creator, playing)}/>
                 {:else}<button class="by maker" onclick={() => openCreator(playing.creator, playing)}>{playing.creator}</button>{/if}
               </div>
               <div class="tube-row">
-                {#if scope?.send}<button class="pill" aria-haspopup="dialog" onclick={() => shareOpen = true}><Share2 size={15}/>Share</button>{/if}
-                {#if playing.mine}<button class="pill" onclick={() => edit({ ...playing, description: active?.description })}><Pencil size={15}/>Edit</button>
-                  <button class="pill" onclick={() => askRemove(playing)}><Trash size={15}/>Delete</button>{/if}
+                {#if scope?.send}<button class="pill" aria-haspopup="dialog" onclick={() => shareOpen = true}><Share2 size={15}/>{t('Share')}</button>{/if}
+                {#if playing.mine}<button class="pill" onclick={() => edit({ ...playing, description: active?.description })}><Pencil size={15}/>{t('Edit')}</button>
+                  <button class="pill" onclick={() => askRemove(playing)}><Trash size={15}/>{t('Delete')}</button>{/if}
               </div>
             </div>
-            {#if active.description}<p class="description">{active.description}</p>{/if}
+            {#if active.description}<p class="description" dir="auto">{!plain && about || active.description}</p>{/if}
+            {#if about || words.of(lang, playing.id, playing.title)}
+              <button class="original" onclick={() => original = plain ? '' : playing.id}>{t(plain ? 'Show translation' : 'Show original')}</button>
+            {/if}
           {/if}
           {#if error}<p role="alert">{error}</p>{/if}
           {#key playing.id}
@@ -603,26 +630,28 @@
       {:else if editing}
         {@render editor(editing)}
       {:else if starting}
-        <p role="status">Opening video…</p>
+        <p role="status">{t('Opening…')}</p>
       {:else}
         {#if creator}
           {@const count = listed?.total ?? (feed && !filling ? videos.length : undefined)}
           {#if people}
             {#key creator.name}
               <Creator name={creator.name} {viewer} edit={signIn}
-                videos={count === undefined ? '' : count.toLocaleString() + (count === 1 ? ' video' : ' videos')}/>
+                videos={count === undefined ? '' : count === 1 ? t('1 video') : format('{0} videos', count)}/>
             {/key}
           {:else}<h2 class="plain">{creator.name}</h2>{/if}
         {:else}
           <div class="tube-row toolbar">
             <div class="tube-row">
-              <button class="pill" aria-pressed={tab === 'latest'} onclick={() => show('latest')}>Latest</button>
-              <button class="pill" aria-pressed={tab === 'following'} onclick={() => show('following')}>Following</button>
-              <button class="pill" aria-pressed={mine} onclick={() => show('mine')}>My videos</button>
+              <button class="pill" aria-pressed={tab === 'latest'} onclick={() => show('latest')}>{t('Latest')}</button>
+              <button class="pill" aria-pressed={tab === 'following'} onclick={() => show('following')}>{t('Following')}</button>
+              <button class="pill" aria-pressed={mine} onclick={() => show('mine')}>{t('My videos')}</button>
             </div>
-            <label class="search"><Search size={16}/><input aria-label="Search videos" type="search" placeholder="Search videos or creators" bind:value={query}/></label>
-            <button class="pill" aria-label="Refresh videos" disabled={loading} onclick={refresh}><Refresh size={15}/></button>
-            <button class="pill publish" disabled={!feed} onclick={() => {active = undefined; uploading = true; scroll.scrollTop = 0;}}><Upload size={15}/>Upload</button>
+            <label class="search"><Search size={16}/><input aria-label={t('Search videos or creators')} type="search" placeholder={t('Search videos or creators')} bind:value={query}/></label>
+            <button class="pill" aria-label={t('Translate videos and comments')} title={t('Translate videos and comments')} aria-pressed={words.on}
+              disabled={switching} onclick={toggleTranslation}><Languages size={15}/></button>
+            <button class="pill" aria-label={t('Refresh')} disabled={loading} onclick={refresh}><Refresh size={15}/></button>
+            <button class="pill publish" disabled={!feed} onclick={() => {active = undefined; uploading = true; scroll.scrollTop = 0;}}><Upload size={15}/>{t('Upload')}</button>
           </div>
         {/if}
         {#if error}<p role="alert">{error}</p>{/if}
@@ -630,21 +659,21 @@
           <div class="feature">
             {#if featured.poster}<img src={featured.poster} alt="" onerror={e => (e.currentTarget as HTMLImageElement).hidden = true}/>{/if}
             <!-- The whole picture plays the video; the creator's name on it opens their page. -->
-            <button class="whole" aria-label={'Watch ' + featured.title} onclick={() => play(featured, true)} disabled={!!pending}></button>
-            <span class="details"><small><Lock size={13}/>Latest video{featured.views === undefined ? '' : ' · ' + views(featured.views)}</small><strong>{featured.title}</strong>
+            <button class="whole" aria-label={t('Watch now') + ': ' + titled(featured)} onclick={() => play(featured, true)} disabled={!!pending}></button>
+            <span class="details"><small><Lock size={13}/>{t('Latest video')}{featured.views === undefined ? '' : ' · ' + views(featured.views, say)}</small><strong dir="auto">{titled(featured)}</strong>
               <button class="by" data-creator={featured.id} onclick={() => openCreator(featured.creator, featured)}>{featured.creator}</button>
-              <span class="watch-btn"><Play size={15} fill="currentColor"/>{pending === featured.id ? 'Opening…' : 'Watch now'}</span>
+              <span class="watch-btn"><Play size={15} fill="currentColor"/>{t(pending === featured.id ? 'Opening…' : 'Watch now')}</span>
             </span>
           </div>
         {/if}
-        {#if (loading && !feed) || (filling && !videos.length && !query)}<p role="status">Loading videos…</p>
+        {#if (loading && !feed) || (filling && !videos.length && !query)}<p role="status">{t('Loading…')}</p>
         {:else if !videos.length && !error}
           <div class="empty">
             <Clapperboard size={36}/>
-            <h2>{creator ? 'No videos right now' : query ? 'No matching videos' : mine ? 'No uploads yet' : tab === 'following' ? 'No videos from people you follow' : 'The first screening awaits'}</h2>
-            <p>{creator ? 'New videos will show here.' : query ? 'Try a different title or creator.' : tab === 'following' ? 'Follow a creator and their videos show up here. Your bell tells you about new ones.' : 'Only signed-in members with a verified Orien wallet can browse.'}</p>
+            <h2>{t(creator ? 'No videos right now' : query ? 'No matching videos' : mine ? 'No uploads yet' : tab === 'following' ? 'No videos from people you follow' : 'The first screening awaits')}</h2>
+            <p>{t(creator ? 'New videos will show here.' : query ? 'Try a different title or creator.' : tab === 'following' ? 'Follow a creator and their videos show up here. Your bell tells you about new ones.' : 'Only signed-in members with a verified Orien wallet can browse.')}</p>
             {#if !creator && !query && tab !== 'following' && feed && !feed.canUpload}
-              <button class="pill" onclick={() => uploading = true}>Preview a local video</button>
+              <button class="pill" onclick={() => uploading = true}>{t('Choose a video')}</button>
             {/if}
           </div>
         {:else}
@@ -659,21 +688,21 @@
                     {#if video.poster && video.state === 'ready'}<img src={video.poster} alt="" loading="lazy" onerror={e => (e.currentTarget as HTMLImageElement).hidden = true}/>{/if}
                     {#if video.seconds}<small>{duration(video.seconds)}</small>{/if}
                   </span>
-                  <strong>{video.title}</strong>
+                  <strong dir="auto">{titled(video)}</strong>
                   {#if creator || video.state !== 'ready'}
                     <span>{stage(video)}</span>
                   {/if}
                 </button>
-                {#if sending}<progress value={upload?.progress} max="100" aria-label={'Uploading ' + video.title}></progress>
-                {:else if upload?.error}<button class="pill" onclick={() => upload.send()}>Try again</button>{/if}
+                {#if sending}<progress value={upload?.progress} max="100" aria-label={stage(video)}></progress>
+                {:else if upload?.error}<button class="pill" onclick={() => upload.send()}>{t('Try again')}</button>{/if}
                 {#if !creator && video.state === 'ready'}
                   <button class="by" data-creator={video.id} onclick={() => openCreator(video.creator, video)}>{video.creator}</button>
                   <span class="stats">{stats(video)}</span>
                 {/if}
                 {#if video.mine}
                     <div class="tools">
-                      {#if video.state !== 'failed'}<button aria-label={'Edit ' + video.title} title="Edit" onclick={() => edit(video)}><Pencil size={15}/></button>{/if}
-                      <button aria-label={(sending ? 'Stop uploading ' : 'Delete ') + video.title} title={sending ? 'Stop upload' : 'Delete'} onclick={() => askRemove(video)}><Trash size={15}/></button>
+                      {#if video.state !== 'failed'}<button aria-label={t('Edit') + ': ' + titled(video)} title={t('Edit')} onclick={() => edit(video)}><Pencil size={15}/></button>{/if}
+                      <button aria-label={t(sending ? 'Stop upload' : 'Delete') + ': ' + titled(video)} title={t(sending ? 'Stop upload' : 'Delete')} onclick={() => askRemove(video)}><Trash size={15}/></button>
                     </div>
                 {/if}
               </article>
@@ -681,7 +710,7 @@
           </div>
         {/if}
         {#if listed?.more}
-          <button class="pill older" disabled={filling} onclick={() => fill(true)}>{filling ? 'Loading…' : 'Show older videos'}</button>
+          <button class="pill older" disabled={filling} onclick={() => fill(true)}>{t(filling ? 'Loading…' : 'Show older videos')}</button>
         {/if}
       {/if}
     </div>
@@ -696,20 +725,20 @@
 {#if removing}
   {@const upload = removing.state === 'processing' ? uploads.of(removing.id) : undefined}
   {@const sending = !!upload && !upload.done && !upload.error && !deleting}
-  <Modal title={sending ? 'Stop this upload?' : 'Delete this video?'} subtitle={removing.title} z={42} size="sm" busy={deleting}
+  <Modal title={t(sending ? 'Stop this upload?' : 'Delete this video?')} subtitle={titled(removing)} z={42} size="sm" busy={deleting}
     close={() => removing = undefined}>
-    <p>{sending ? 'The video won’t be published.' : 'It’s removed from OrienTube for everyone. This can’t be undone.'}</p>
+    <p>{t(sending ? 'The video won’t be published.' : 'It’s removed from OrienTube for everyone. This can’t be undone.')}</p>
     {#if removeError}<p class="problem" role="alert">{removeError}</p>{/if}
     {#snippet footer()}
-      <button class="action danger" disabled={deleting} onclick={remove}>{deleting ? 'Deleting…' : sending ? 'Stop upload' : 'Delete'}</button>
-      <button class="action" data-autofocus disabled={deleting} onclick={() => removing = undefined}>Cancel</button>
+      <button class="action danger" disabled={deleting} onclick={remove}>{t(deleting ? 'Deleting…' : sending ? 'Stop upload' : 'Delete')}</button>
+      <button class="action" data-autofocus disabled={deleting} onclick={() => removing = undefined}>{t('Cancel')}</button>
     {/snippet}
   </Modal>
 {/if}
 
 {#if shareOpen && active && viewer}
   {@const video = active.video}
-  <ShareDialog {viewer} url={videoLink(video.id)} name={'OrienTube · ' + video.creator} title={video.title} close={() => shareOpen = false}>
+  <ShareDialog {viewer} url={videoLink(video.id)} name={'OrienTube · ' + video.creator} title={titled(video)} close={() => shareOpen = false}>
     {#snippet preview()}
       <div class="share-screen">
         <Play size={30}/>
@@ -781,6 +810,8 @@
   .info > div { min-width:0; }
   .info > div:last-child { flex:none; }
   .info p { margin:10px 0 0; }
+  .tube .watch .original { margin-top:8px; padding:0; border:0; background:transparent; color:var(--quiet); font:inherit; font-size:12.5px; cursor:pointer; }
+  .tube .watch .original:hover { color:var(--ink); }
   .watch .description { margin:14px 0 0; color:var(--ink); white-space:pre-wrap; user-select:text; -webkit-user-select:text; }
   .shelf { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr)); gap:24px 16px; }
   .tube .older { margin:28px auto 0; }
@@ -824,7 +855,7 @@
     .toolbar .pill { padding:0 10px; min-height:42px; }
     .search { order:1; width:100%; height:42px; }
     .search input { font-size:16px; }
-    .toolbar > .pill[aria-label] { margin-left:auto; }
+    .toolbar > .search + .pill { margin-left:auto; }
     .details { width:100%; }
     .feature::after { background:linear-gradient(transparent,rgba(10,8,20,.7) 48%,rgba(10,8,20,.9)); }
     .shelf { grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr)); }

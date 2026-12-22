@@ -2,8 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { uploadVideo } from '../src/features/orientube/upload.ts'
 import { middle } from '../src/features/orientube/poster.ts'
-import { duration, findVideo, sharedVideo, videoLink, views } from '../src/features/orientube/share.ts'
+import type { Display } from '../src/preferences.svelte.ts'
+import { age, duration, findVideo, sharedVideo, videoLink, views } from '../src/features/orientube/share.ts'
 
+const english: Pick<Display, 't' | 'format' | 'settings'> = { t: key => key, format: (key, ...values) => key.replace('{0}', String(values[0])),
+  settings: { language: 'en' } as Display['settings'] }
+const german: typeof english = { ...english, settings: { language: 'de' } as Display['settings'] }
 const ticket = { id: 'guid', library: 123, signature: 'scoped-ticket', expires: 1800000000 }
 const small = new File(['test'], 'test.mp4', { type: 'video/mp4' })
 const location = '/tusupload/example'
@@ -139,5 +143,11 @@ test('an upload outlives its page, says why it stopped, and can be sent again', 
 });
 
 test('view counts are short, and absent when the Market has none', () => {
-  assert.deepEqual([undefined, 0, 1, 999, 1234, 2500000].map(views), ['', '0 views', '1 view', '999 views', '1.2K views', '2.5M views']);
+  assert.deepEqual([undefined, 0, 1, 999, 1234, 2500000].map(n => views(n, english)), ['', '0 views', '1 view', '999 views', '1.2K views', '2.5M views']);
 });
+
+test('how long ago is said in the reader\'s language', () => {
+  const now = Date.now() / 1000
+  assert.deepEqual([5, 60, 7300, 86400 * 3].map(s => age(now - s, english)), ['Just now', '1 minute ago', '2 hours ago', '3 days ago'])
+  assert.equal(age(now - 7300, german), 'vor 2 Stunden')
+})

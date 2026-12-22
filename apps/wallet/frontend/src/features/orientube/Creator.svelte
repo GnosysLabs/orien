@@ -9,6 +9,7 @@
   import { display } from '../../preferences.svelte.ts';
   import { problem, type Profile, type Social } from '../../services/community.ts';
   import { feed } from '../community/feed.svelte.ts';
+  import { words } from './words.svelte.ts';
   import Follow from './Follow.svelte';
   import Contacts from '../community/Contacts.svelte';
   import Avatar from '../messages/Avatar.svelte';
@@ -32,6 +33,9 @@
     return () => { live = false; };
   });
   const person = $derived(data?.profile.account);
+  let original = $state(false);
+  const bio = $derived(words.of(settings.language, '@' + name, person?.bio));
+  $effect(() => { if (words.on && person?.bio) void words.wantBio(viewer, settings.language, name, person.bio); });
   const mine = $derived(person?.id === viewer);
   const wallets = $derived((data?.profile.wallets ?? []).filter(w => /^[0-9a-f]{64}$/i.test(w.address)).map(w => w.address.toLowerCase()));
   const recipient = $derived(wallets.find(a => a === person?.wallet?.toLowerCase()) ?? wallets[0] ?? (f.client.offline ? person?.tip_to : undefined));
@@ -54,7 +58,7 @@
           {@const { profile, social } = data}
           <button onclick={() => f.dialog = { kind:'list', person:profile.account, which:'followers' }}>
             {social.followers.toLocaleString()} {settings.language !== 'en' ? t('Followers') : social.followers === 1 ? 'follower' : 'followers'}</button>
-          {#if social.follows_you}<span>follows you</span>{/if}
+          {#if social.follows_you}<span>{t('follows you')}</span>{/if}
         {/if}
       </p>
     </div>
@@ -62,7 +66,7 @@
       {@const { social, profile } = data}
       <div class="buttons">
         {#if mine}
-          {#if edit}<button class="pill" onclick={edit}><Pencil size={15}/>Edit profile</button>{/if}
+          {#if edit}<button class="pill" onclick={edit}><Pencil size={15}/>{t('Edit profile')}</button>{/if}
         {:else}
           <Follow {person} {social}/>
           {#if recipient}
@@ -76,7 +80,8 @@
       </div>
     {/if}
   </div>
-  {#if person?.bio}<p class="bio" dir="auto">{person.bio}</p>{/if}
+  {#if person?.bio}<p class="bio" dir="auto">{bio && !original ? bio : person.bio}</p>
+    {#if bio}<button class="tube-original" onclick={() => original = !original}>{t(original ? 'Show translation' : 'Show original')}</button>{/if}{/if}
   {#if person}<Contacts {person}/>{/if}
   {#if issue && !data}<p role="alert">{issue} <button class="again" onclick={() => tries++}>{t('Try again')}</button></p>
   {:else if f.issue && !f.dialog}<p role="alert">{f.issue}</p>{/if}
@@ -106,6 +111,8 @@
   .pill:enabled:hover { background:var(--selected); }
   .round { width:38px; padding:0; }
   .bio { max-width:72ch; margin:16px 0 0; line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; -webkit-user-select:text; }
-  .bio, .creator > :global(.contacts), [role=alert] { margin-inline:clamp(14px,2.2cqi,26px); }
+  .tube-original { display:block; margin-top:6px; font-size:12.5px; color:var(--quiet); }
+  .tube-original:hover { color:var(--ink); }
+  .bio, .tube-original, .creator > :global(.contacts), [role=alert] { margin-inline:clamp(14px,2.2cqi,26px); }
   [role=alert] { color:var(--danger); font-size:13px; }
 </style>

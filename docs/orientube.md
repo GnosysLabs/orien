@@ -70,6 +70,14 @@ lines only to wallets that ask (`videos=1` on `/notices`), and only a wallet tha
 plays OrienTube shows them. Phones get no push. Videos finished before Market kept
 the time (`published`) ring nothing.
 
+## Translation
+
+Titles, descriptions, creators' bios and comments show in the reader's wallet
+language, with "Show original" beside them. The Market translates each once per
+language with the same service, switch ("Translate messages") and daily spending
+limit as Community, and keeps it until the words change. Only what the reader
+may see is translated. Speech in the videos is not transcribed or captioned.
+
 ## Edit a video
 
 Creators can change the title, description and thumbnail of their own
@@ -88,7 +96,7 @@ rebuilt wallet, because `/orientube/edit` is a new native route.
    **Embed view token authentication** and **CDN token authentication**.
    Keep both enabled. The wallet embeds the Bunny player and uses signed
    thumbnail URLs. Allow the Live app’s local origin to embed the player.
-   Keep transcription and translations off.
+   Keep transcription and translations off: Bunny charges $0.10 a minute per language.
 3. Run `python3 deploy/setup-orientube.py` from the repository root in a
    private terminal. Enter the numeric library ID, default CDN hostname,
    invited creator codes, library write API key and token authentication key.
@@ -149,7 +157,7 @@ rebuilt wallet, because `/orientube/edit` is a new native route.
   with authorized playback, or in the feed for the creator's own videos. There is no automated
   review of the video itself. A worker checks pending items and handles cleanup
   after account deletion. Keep the library configured for cleanup.
-- No translations, live streaming, separate Contabo archive or paid playback.
+- No captions, live streaming, separate Contabo archive or paid playback.
   Keep independent copies of originals.
 
 ## Checks

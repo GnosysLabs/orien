@@ -4,6 +4,7 @@ mod comments;
 use crate::api::{Answer, App, Failure, refused, screened};
 use crate::images;
 use crate::store::{Store, clean_text, now};
+use crate::translate::{Place, translate_in};
 use anyhow::{Context, Result, ensure};
 use axum::{
     Json, Router,
@@ -317,6 +318,13 @@ impl Store {
         END;",
         )?;
         self.db.execute_batch(comments::SCHEMA)?;
+        self.db.execute_batch(
+            "CREATE TRIGGER IF NOT EXISTS tube_clear_words AFTER UPDATE OF state ON tube_video
+            WHEN NEW.state='removed' BEGIN
+              DELETE FROM tube_title_translations WHERE message=NEW.id;
+              DELETE FROM tube_description_translations WHERE message=NEW.id;
+            END;",
+        )?;
         let has_description: bool = self.db.query_row(
             "SELECT EXISTS(SELECT 1 FROM pragma_table_info('tube_video') WHERE name='description')",
             [],
@@ -524,6 +532,19 @@ impl Store {
             .optional()?)
     }
 
+    /// The words of an edited video that no longer match their translations.
+    fn forget_words(&self, id: &str, title: bool, description: bool) -> Result<()> {
+        for (changed, table) in [(title, "title"), (description, "description")] {
+            if changed {
+                self.db.execute(
+                    &format!("DELETE FROM tube_{table}_translations WHERE message=(SELECT id FROM tube_video WHERE guid=?1)"),
+                    [id],
+                )?;
+            }
+        }
+        Ok(())
+    }
+
     fn next_cleanup(&self, library: u64, at: u64) -> Result<Option<String>> {
         Ok(self
             .db
@@ -651,6 +672,19 @@ struct Browse {
     id: Option<String>,
     /// The last video of the page before, for the next one.
     before: Option<String>,
+    /// Instead of a list: these videos' words in another language. Part of the
+    /// feed's route, so apps that already may read the feed need no update.
+    translate: Option<Words>,
+}
+#[derive(Deserialize)]
+struct Words {
+    lang: String,
+    ids: Vec<String>,
+    /// The descriptions as well as the titles.
+    #[serde(default)]
+    descriptions: bool,
+    /// What this person says about themselves, by name.
+    bio: Option<String>,
 }
 #[derive(Deserialize)]
 struct Selection {
@@ -681,6 +715,9 @@ async fn list(
     Json(input): Json<Browse>,
 ) -> Answer {
     let viewer = member(&app, &headers, input.viewer)?;
+    if let Some(words) = input.translate {
+        return translate(app, viewer, words).await;
+    }
     let code = app.store().creator_code(viewer)?;
     let mut listed = Listed {
         videos: Vec::new(),
@@ -718,6 +755,57 @@ async fn list(
         "videos":listed.videos,"more":listed.more,"total":total})),
     )
         .into_response())
+}
+
+/// Each video's title, and its description if asked for, in the reader's
+/// language: null where they are in it already. Left out if not translated yet.
+async fn translate(app: Arc<App>, viewer: i64, words: Words) -> Answer {
+    let library = app.tube.as_ref().ok_or(Failure::NotFound)?.library_id;
+    let bio = match &words.bio {
+        Some(name) => app.store().db.query_row(
+            "SELECT id FROM accounts WHERE name=?1 COLLATE NOCASE AND id NOT IN (SELECT account FROM suspended)",
+            [name], |r| r.get::<_, i64>(0)).optional().map_err(anyhow::Error::from)?,
+        None => None,
+    };
+    let videos: Vec<(i64, String)> = {
+        let store = app.store();
+        words
+            .ids
+            .into_iter()
+            .take(40)
+            .filter_map(|id| Some((store.watchable(library, &id, viewer).ok()?.0, id)))
+            .collect()
+    };
+    let answer = tokio::task::spawn_blocking(move || -> Result<Value> {
+        let ids: Vec<i64> = videos.iter().map(|v| v.0).collect();
+        let titles = translate_in(&app, Place::TubeTitle, &words.lang, &ids)?;
+        let descriptions = if words.descriptions {
+            translate_in(&app, Place::TubeDescription, &words.lang, &ids)?
+        } else {
+            Default::default()
+        };
+        let mut found = serde_json::Map::new();
+        for (row, id) in videos {
+            let mut video = serde_json::Map::new();
+            for (name, from) in [("title", &titles), ("description", &descriptions)] {
+                if let Some(body) = from.get(&row) {
+                    video.insert(name.into(), json!(body));
+                }
+            }
+            found.insert(id, Value::Object(video));
+        }
+        let mut answer = json!({"translations":found});
+        if let Some(id) = bio
+            && let Some(body) = translate_in(&app, Place::Bio, &words.lang, &[id])?.get(&id)
+        {
+            answer["bio"] = json!(body);
+        }
+        Ok(answer)
+    })
+    .await
+    .map_err(|e| Failure::Broken(e.into()))?
+    .map_err(refused)?;
+    Ok(([(header::CACHE_CONTROL, "private, no-store")], Json(answer)).into_response())
 }
 
 impl Store {
@@ -874,7 +962,8 @@ async fn edit(State(app): State<Arc<App>>, headers: HeaderMap, Json(input): Json
         }
     };
     let renamed = title != before.title;
-    if renamed || description != before.description {
+    let described = description != before.description;
+    if renamed || described {
         let text = format!("{title}\n{description}");
         screened(&app, "video", move |s| s.message(&text)).await?;
     }
@@ -906,6 +995,10 @@ async fn edit(State(app): State<Arc<App>>, headers: HeaderMap, Json(input): Json
         )?
         .ok_or(Failure::NotFound)?
         .and_then(|file| library.poster(&id, &file, now() + 900).ok());
+    {
+        let store = app.store();
+        store.forget_words(&id, renamed, described)?;
+    }
     if renamed {
         // Members only see Market's title. Bunny's copy is for the operator.
         let (target, name) = (id.clone(), title.clone());
@@ -1423,6 +1516,103 @@ mod tests {
         assert_ne!(ticket["signature"], lib.ticket(ID, 456)["signature"]);
         assert!(guid(ID));
         assert!(!guid("../library"));
+    }
+
+    #[tokio::test]
+    async fn words_are_translated_for_those_who_can_see_them_and_again_after_an_edit() {
+        let folder = Folder::open(&std::env::temp_dir().join("orientube-words-tests")).unwrap();
+        let mut app = App::new(
+            Store::in_memory().unwrap(),
+            folder,
+            "https://orien.network",
+            true,
+            Mailer::log_only(),
+            Screener::off(),
+            Arc::new(Fake::default()),
+            &format!("{:064x}", 1),
+        )
+        .unwrap()
+        .with_translator(crate::translate::Translator::ForTests);
+        let a = sign_in_for_tests(&app, "First");
+        let b = sign_in_for_tests(&app, "Second");
+        let owner = app.store().session(&a).unwrap().unwrap();
+        let other = app.store().session(&b).unwrap().unwrap();
+        app.tube = Some(Arc::new(library()));
+        {
+            let store = app.store();
+            store.db.execute("INSERT INTO tube_video(owner,library,guid,title,description,created,state) VALUES(?1,12,?2,'Clip','same',1,'ready')",params![owner,ID]).unwrap();
+            store.db.execute("INSERT INTO tube_comment(id,video,author,body,created) VALUES(7,1,?1,'Nice',1)",[owner]).unwrap();
+            store
+                .db
+                .execute(
+                    "UPDATE accounts SET bio='I make films' WHERE id=?1",
+                    [owner],
+                )
+                .unwrap();
+        }
+        let name: String = app
+            .store()
+            .db
+            .query_row("SELECT name FROM accounts WHERE id=?1", [owner], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        let app = Arc::new(app);
+        let api = routes().with_state(app.clone());
+        let send = |action: &str, body: Value| {
+            let req = Request::builder()
+                .uri(format!("/api/market/orientube/{action}"))
+                .method("POST")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::COOKIE, format!("{COOKIE}={b}"))
+                .body(Body::from(body.to_string()))
+                .unwrap();
+            let api = api.clone();
+            async move {
+                let res = api.oneshot(req).await.unwrap();
+                let bytes = axum::body::to_bytes(res.into_body(), 1 << 20)
+                    .await
+                    .unwrap();
+                serde_json::from_slice::<Value>(&bytes).unwrap_or_default()
+            }
+        };
+        let words = || {
+            send(
+                "feed",
+                json!({"viewer":other,"translate":{"lang":"ja","ids":[ID,"nothing"],"descriptions":true,"bio":name}}),
+            )
+        };
+        let comments = || {
+            send(
+                "comments",
+                json!({"viewer":other,"id":ID,"action":"translate","lang":"ja","ids":[7,8]}),
+            )
+        };
+        let answer = words().await;
+        assert_eq!(
+            answer["translations"],
+            json!({ID:{"title":"[ja] Clip","description":null}})
+        );
+        assert_eq!(answer["bio"], "[ja] I make films");
+        assert_eq!(comments().await["translations"], json!({"7":"[ja] Nice"}));
+        {
+            let store = app.store();
+            store
+                .edit_video(12, ID, owner, "Renamed", "same", None)
+                .unwrap();
+            store.forget_words(ID, true, false).unwrap();
+            store
+                .db
+                .execute("UPDATE accounts SET bio='same' WHERE id=?1", [owner])
+                .unwrap();
+        }
+        let answer = words().await;
+        assert_eq!(answer["translations"][ID]["title"], "[ja] Renamed");
+        assert_eq!(answer["bio"], Value::Null);
+        // Someone the creator blocked gets nothing, not even what was kept.
+        app.store().block_account(owner, other, true).unwrap();
+        assert_eq!(words().await["translations"], json!({}));
+        assert!(comments().await["translations"].is_null());
     }
 
     #[tokio::test]

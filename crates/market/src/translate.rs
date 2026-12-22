@@ -18,6 +18,9 @@
 //! message and language, leaving out the messages of anyone who turned
 //! translation off.
 //!
+//! OrienTube's comments, titles and descriptions are for members
+//! only, and go through the same translator (see orientube.rs).
+//!
 //! Translations stop for the day once they have cost `DAILY_DOLLARS`, and
 //! messages simply show as written until the next day.
 
@@ -169,6 +172,27 @@ impl Store {
                  PRIMARY KEY (message, lang)
              );
              -- One-time repairs, by name.
+             -- OrienTube: comments, and each video's title and description.
+             CREATE TABLE IF NOT EXISTS tube_comment_translations (
+                 message INTEGER NOT NULL REFERENCES tube_comment(id) ON DELETE CASCADE,
+                 lang TEXT NOT NULL, body TEXT, at INTEGER NOT NULL, PRIMARY KEY (message, lang)
+             );
+             CREATE TABLE IF NOT EXISTS tube_title_translations (
+                 message INTEGER NOT NULL REFERENCES tube_video(id) ON DELETE CASCADE,
+                 lang TEXT NOT NULL, body TEXT, at INTEGER NOT NULL, PRIMARY KEY (message, lang)
+             );
+             CREATE TABLE IF NOT EXISTS tube_description_translations (
+                 message INTEGER NOT NULL REFERENCES tube_video(id) ON DELETE CASCADE,
+                 lang TEXT NOT NULL, body TEXT, at INTEGER NOT NULL, PRIMARY KEY (message, lang)
+             );
+             -- What a creator says about themselves, until they change it.
+             CREATE TABLE IF NOT EXISTS bio_translations (
+                 message INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+                 lang TEXT NOT NULL, body TEXT, at INTEGER NOT NULL, PRIMARY KEY (message, lang)
+             );
+             CREATE TRIGGER IF NOT EXISTS bio_changed AFTER UPDATE OF bio ON accounts WHEN NEW.bio <> OLD.bio BEGIN
+                 DELETE FROM bio_translations WHERE message = NEW.id;
+             END;
              CREATE TABLE IF NOT EXISTS translation_repairs (name TEXT PRIMARY KEY);
              -- People who turned translation off.
              CREATE TABLE IF NOT EXISTS translation_off (
@@ -224,6 +248,27 @@ impl Store {
                  FROM announcements m LEFT JOIN announcement_translations t ON t.message = m.id AND t.lang = ?2
                  WHERE m.id = ?1 AND ?3 = 0 AND ?4 = 0"
             }
+            // OrienTube's: orientube.rs passes only what the reader can see.
+            Place::TubeComment => {
+                "SELECT m.body, t.body, t.message IS NOT NULL
+                 FROM tube_comment m LEFT JOIN tube_comment_translations t ON t.message = m.id AND t.lang = ?2
+                 WHERE m.id = ?1 AND ?3 = 0 AND ?4 = 0"
+            }
+            Place::TubeTitle => {
+                "SELECT m.title, t.body, t.message IS NOT NULL
+                 FROM tube_video m LEFT JOIN tube_title_translations t ON t.message = m.id AND t.lang = ?2
+                 WHERE m.id = ?1 AND m.state = 'ready' AND ?3 = 0 AND ?4 = 0"
+            }
+            Place::TubeDescription => {
+                "SELECT m.description, t.body, t.message IS NOT NULL
+                 FROM tube_video m LEFT JOIN tube_description_translations t ON t.message = m.id AND t.lang = ?2
+                 WHERE m.id = ?1 AND m.state = 'ready' AND ?3 = 0 AND ?4 = 0"
+            }
+            Place::Bio => {
+                "SELECT m.bio, t.body, t.message IS NOT NULL
+                 FROM accounts m LEFT JOIN bio_translations t ON t.message = m.id AND t.lang = ?2
+                 WHERE m.id = ?1 AND ?3 = 0 AND ?4 = 0"
+            }
             // Text in this conversation since the reader last cleared it,
             // theirs too: someone writing to others in their language reads
             // their own words back in the language they chose.
@@ -242,9 +287,9 @@ impl Store {
             }
         };
         let (conversation, cleared) = match place {
-            Place::Room | Place::Post | Place::Announcement => (0, 0),
             Place::Conversation { id, cleared } => (id, cleared),
             Place::Group { id, since } => (id, since),
+            _ => (0, 0),
         };
         for &id in ids {
             let row: Option<(String, Option<Option<String>>)> = self
@@ -280,6 +325,10 @@ impl Store {
             Place::Room => "room_translations",
             Place::Post => "post_translations",
             Place::Announcement => "announcement_translations",
+            Place::TubeComment => "tube_comment_translations",
+            Place::TubeTitle => "tube_title_translations",
+            Place::TubeDescription => "tube_description_translations",
+            Place::Bio => "bio_translations",
             Place::Conversation { .. } => "message_translations",
             Place::Group { .. } => "group_translations",
         };
@@ -370,8 +419,9 @@ pub enum Translator {
 
 impl Translator {
     /// `messages` into `lang`: for each, the translation, or None when it
-    /// is already in that language. Gives what it cost, in dollars.
-    fn translate(&self, lang: &str, messages: &[(i64, String)]) -> Result<(BTreeMap<i64, Option<String>>, f64)> {
+    /// is already in that language. `what` tells the model what they are.
+    /// Gives what it cost, in dollars.
+    fn translate(&self, what: &str, lang: &str, messages: &[(i64, String)]) -> Result<(BTreeMap<i64, Option<String>>, f64)> {
         let key = match self {
             Translator::Off => bail!("translation is off"),
             Translator::ForTests => {
@@ -399,7 +449,7 @@ impl Translator {
             "provider": { "data_collection": "deny" },
             "messages": [
                 { "role": "system", "content": format!(
-                    "You translate messages from a public group chat about the Orien cryptocurrency (ORN) into {name}. \
+                    "You translate {what} into {name}. \
                      The messages may be in any language: Chinese, English, Turkish, Spanish and so on. \
                      The user gives a JSON object of message ids to message texts. Answer with a JSON object with the same ids: \
                      each value is an object {{\"from\": the ISO 639-1 code of the language the message is written in \
@@ -467,12 +517,28 @@ impl Translator {
 /// Which messages: the group chat's, the Community's, the announcements', or one conversation's for one of its
 /// people.
 #[derive(Clone, Copy)]
-enum Place {
+pub(crate) enum Place {
     Room,
     Post,
     Announcement,
+    TubeComment,
+    TubeTitle,
+    TubeDescription,
+    Bio,
     Conversation { id: i64, cleared: i64 },
     Group { id: i64, since: i64 },
+}
+
+impl Place {
+    fn what(self) -> &'static str {
+        match self {
+            Place::TubeComment => "messages from the comments under videos about the Orien cryptocurrency (ORN)",
+            Place::TubeTitle => "messages that are titles of videos in the Orien cryptocurrency (ORN) community",
+            Place::TubeDescription => "messages that are descriptions of videos in the Orien cryptocurrency (ORN) community",
+            Place::Bio => "messages in which members of the Orien cryptocurrency (ORN) community introduce themselves",
+            _ => "messages from a public group chat about the Orien cryptocurrency (ORN)",
+        }
+    }
 }
 
 /// Translations of `ids` into `lang`: the kept ones, and the rest made now
@@ -504,7 +570,7 @@ pub fn group_translate(app: &App, group: i64, reader: i64, lang: &str, ids: &[i6
     translate_in(app, place, lang, ids)
 }
 
-fn translate_in(app: &App, place: Place, lang: &str, ids: &[i64]) -> Result<BTreeMap<i64, Option<String>>> {
+pub(crate) fn translate_in(app: &App, place: Place, lang: &str, ids: &[i64]) -> Result<BTreeMap<i64, Option<String>>> {
     if language(lang).is_none() {
         bail!("no such language");
     }
@@ -521,7 +587,7 @@ fn translate_in(app: &App, place: Place, lang: &str, ids: &[i64]) -> Result<BTre
         if app.store().translation_spent_today()? >= DAILY_DOLLARS {
             break;
         }
-        let (mut done, cost) = match app.translator().translate(lang, batch) {
+        let (mut done, cost) = match app.translator().translate(place.what(), lang, batch) {
             Ok(answer) => answer,
             Err(error) => {
                 eprintln!("group chat translation into {lang}: {error:#}");
@@ -533,7 +599,7 @@ fn translate_in(app: &App, place: Place, lang: &str, ids: &[i64]) -> Result<BTre
         // each on its own.
         let left: Vec<&(i64, String)> = batch.iter().filter(|(id, _)| !done.contains_key(id)).collect();
         for message in left {
-            if let Ok((again, cost)) = app.translator().translate(lang, std::slice::from_ref(message)) {
+            if let Ok((again, cost)) = app.translator().translate(place.what(), lang, std::slice::from_ref(message)) {
                 app.store().add_translation_spend(cost, again.len())?;
                 done.extend(again);
             }
@@ -662,7 +728,7 @@ mod live {
             (8, "Great, glad to hear. Thank you".to_string()),
         ];
         for lang in ["es", "zh", "en", "tr", "ja", "ru", "fr"] {
-            let (got, cost) = translator.translate(lang, &messages).unwrap();
+            let (got, cost) = translator.translate(Place::Room.what(), lang, &messages).unwrap();
             println!("{lang} {cost:.6}: {got:#?}");
             let own = |id: i64| match lang {
                 "zh" => [2, 5].contains(&id),

@@ -1,3 +1,4 @@
+import type { Display } from '../../preferences.svelte.ts';
 import { direct, type Market } from '../orienverse/market.ts';
 
 /** What a shared video's card shows. Playing it needs a separate grant from the Market. */
@@ -22,17 +23,17 @@ export function duration(seconds: number) {
 }
 
 /** How long ago, from unix seconds. */
-export function age(created: number) {
+export function age(created: number, { t, settings }: Pick<Display, 't' | 'settings'>) {
   const seconds = Date.now() / 1000 - created;
-  if (seconds < 60) return 'Just now';
-  const [n, unit] = seconds < 3600 ? [Math.floor(seconds / 60), 'minute']
-    : seconds < 86400 ? [Math.floor(seconds / 3600), 'hour'] : [Math.floor(seconds / 86400), 'day'];
-  return n + ' ' + unit + (n === 1 ? '' : 's') + ' ago';
+  if (seconds < 60) return t('Just now');
+  const [size, unit] = seconds < 3600 ? [60, 'minute'] as const : seconds < 86400 ? [3600, 'hour'] as const : [86400, 'day'] as const;
+  return new Intl.RelativeTimeFormat(settings.language).format(-Math.floor(seconds / size), unit);
 }
 
 /** "1.2K views". Nothing from a Market that doesn't count them. */
-export function views(n?: number) {
-  return n === undefined ? '' : new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n) + (n === 1 ? ' view' : ' views');
+export function views(n: number | undefined, { t, format, settings }: Pick<Display, 't' | 'format' | 'settings'>) {
+  if (n === undefined) return '';
+  return n === 1 ? t('1 view') : format('{0} views', new Intl.NumberFormat(settings.language, { notation: 'compact', maximumFractionDigits: 1 }).format(n));
 }
 
 /** How many videos the Market's list holds: older ones are reached by creator or by id. */

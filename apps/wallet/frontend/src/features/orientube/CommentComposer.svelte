@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { autoGrow } from '../../components/autoGrow.ts';
+  import { display } from '../../preferences.svelte.ts';
   import Avatar from '../messages/Avatar.svelte';
 
   let { viewer, me, picture, busy, submit, cancelReply }: {
@@ -8,11 +9,12 @@
     picture?: (file: string) => Promise<string>; busy: boolean;
     submit: (text: string) => Promise<boolean>; cancelReply?: () => void;
   } = $props();
+  const { t } = display();
   let field: HTMLTextAreaElement;
   let text = $state('');
   let editing = $state(false);
   let posting = $state(false);
-  const label = $derived(cancelReply ? 'Reply' : 'Comment');
+  const label = $derived(t(cancelReply ? 'Reply' : 'Comment'));
   onMount(() => { if (cancelReply) field.focus(); });
 
   function cancel() {
@@ -45,13 +47,13 @@
   <Avatar id={viewer} name={me.name} file={me.picture} load={picture} size={cancelReply ? 28 : 36}/>
   <div class="entry">
     <textarea bind:this={field} rows="1" use:autoGrow={text} maxlength="2000" bind:value={text}
-      aria-label={cancelReply ? 'Add a reply' : 'Add a comment'} placeholder={cancelReply ? 'Add a reply…' : 'Add a comment…'}
+      aria-label={label} placeholder={t(cancelReply ? 'Add a reply…' : 'Add a comment…')}
       readonly={posting} onfocus={() => editing = true} onkeydown={keyboard}></textarea>
     {#if editing || text || cancelReply}
       <div class="buttons">
         {#if text.length >= 1800}<small>{text.length}/2,000</small>{/if}
-        <button disabled={posting} onclick={cancel}>Cancel</button>
-        <button class="send" disabled={busy || !text.trim()} onclick={send}>{posting ? 'Posting…' : label}</button>
+        <button disabled={posting} onclick={cancel}>{t('Cancel')}</button>
+        <button class="send" disabled={busy || !text.trim()} onclick={send}>{posting ? t('Posting…') : label}</button>
       </div>
     {/if}
   </div>

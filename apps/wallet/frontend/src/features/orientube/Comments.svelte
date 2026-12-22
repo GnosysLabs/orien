@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
+  import { display } from '../../preferences.svelte.ts';
+  import { words } from './words.svelte.ts';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ThumbsUp from '@lucide/svelte/icons/thumbs-up';
   import Dropdown from '../../components/Dropdown.svelte';
@@ -20,12 +22,15 @@
   type Action = { action: 'list'; newest: boolean; offset: number; parent?: number }
     | { action: 'post'; body: string; parent?: number }
     | { action: 'delete'; comment: number }
-    | { action: 'like'; comment: number; liked: boolean };
+    | { action: 'like'; comment: number; liked: boolean }
+    | { action: 'translate'; lang: string; ids: number[] };
 
   let { viewer, picture, request, reason }: {
     viewer: number; picture?: (file: string) => Promise<string>;
     request: <T>(payload: Action) => Promise<T>; reason: (error: unknown) => string;
   } = $props();
+  const say = display();
+  const { t, format, settings } = say;
   let me = $state<Profile>();
   let roots = $state<Comment[]>([]);
   let total = $state(0);
@@ -34,6 +39,27 @@
   let busy = $state(false);
   let confirming = $state<number>();
   let failure = $state<{ id?: number; message: string }>();
+
+  // Comments can't be edited, so a translation stays right for as long as it's shown.
+  let translations = $state<Record<number, string | null>>({});
+  let originals = $state<Record<number, boolean>>({});
+  const attempted = new Map<number, number>();
+  let translating = false;
+  async function translate() {
+    if (!words.on || translating) return;
+    const ids = roots.flatMap(c => [c, ...c.children ?? []]).map(c => c.id)
+      .filter(id => !(id in translations) && Date.now() - (attempted.get(id) ?? 0) >= 60_000).slice(0, 40);
+    if (!ids.length) return;
+    translating = true;
+    for (const id of ids) attempted.set(id, Date.now());
+    try { Object.assign(translations, (await request<{ translations: typeof translations }>({ action: 'translate', lang: settings.language, ids })).translations); }
+    catch { /* The original stays readable. */ }
+    finally { translating = false; }
+    void translate();
+  }
+  $effect(() => {
+    if (words.on && roots.length + roots.reduce((n, c) => n + (c.children?.length ?? 0), 0)) untrack(() => void translate());
+  });
 
   // Keep one request in flight, so a stale page cannot undo a like or a deletion.
   async function run(id: number | undefined, task: () => Promise<void>) {
@@ -78,7 +104,7 @@
       await request({ action: 'post', body, parent: parent?.id });
       // A successful post must not be submitted twice if the subsequent read fails.
       try { await list(parent, false, true); }
-      catch { failure = { id: parent?.id, message: 'Posted. Refresh comments to see it.' }; }
+      catch { failure = { id: parent?.id, message: t('Posted. Refresh comments to see it.') }; }
     });
   }
 
@@ -112,23 +138,26 @@
     <div class="content">
       <div class="byline">
         <strong>{item.name}</strong>
-        {#if item.creator}<span class="creator">Creator</span>{/if}
-        <time datetime={new Date(item.created * 1000).toISOString()} title={new Date(item.created * 1000).toLocaleString()}>{age(item.created)}</time>
+        {#if item.creator}<span class="creator">{t('Creator')}</span>{/if}
+        <time datetime={new Date(item.created * 1000).toISOString()} title={new Date(item.created * 1000).toLocaleString(settings.language)}>{age(item.created, say)}</time>
       </div>
-      <p dir="auto">{item.body}</p>
+      <p dir="auto">{(words.on && !originals[item.id] && translations[item.id]) || item.body}</p>
       <div class="actions">
-        <button disabled={busy} aria-label={item.liked ? 'Unlike comment' : 'Like comment'} aria-pressed={item.liked}
+        <button disabled={busy} aria-label={t('Like')} aria-pressed={item.liked}
           onclick={() => like(item)}><ThumbsUp size={15} fill={item.liked ? 'currentColor' : 'none'}/>{item.likes || ''}</button>
         {#if !parent && !item.replying}
-          <button disabled={busy} onclick={() => item.replying = true}>Reply</button>
+          <button disabled={busy} onclick={() => item.replying = true}>{t('Reply')}</button>
+        {/if}
+        {#if words.on && translations[item.id]}
+          <button onclick={() => originals[item.id] = !originals[item.id]}>{t(originals[item.id] ? 'Show translation' : 'Show original')}</button>
         {/if}
         {#if item.canDelete}
           {#if confirming === item.id}
-            <span>{parent ? 'Delete reply?' : 'Delete comment and any replies?'}</span>
-            <button disabled={busy} onclick={() => confirming = undefined}>Cancel</button>
-            <button class="delete" disabled={busy} onclick={() => remove(item, parent)}>Delete</button>
+            <span>{t(parent ? 'Delete reply?' : 'Delete comment and any replies?')}</span>
+            <button disabled={busy} onclick={() => confirming = undefined}>{t('Cancel')}</button>
+            <button class="delete" disabled={busy} onclick={() => remove(item, parent)}>{t('Delete')}</button>
           {:else}
-            <button class="trash" aria-label={parent ? 'Delete reply' : 'Delete comment'} disabled={busy} onclick={() => confirming = item.id}><Trash size={14}/></button>
+            <button class="trash" aria-label={t('Delete')} disabled={busy} onclick={() => confirming = item.id}><Trash size={14}/></button>
           {/if}
         {/if}
       </div>
@@ -139,12 +168,12 @@
       {#if item.replies}
         <button class="replies" disabled={busy} aria-expanded={!!item.expanded}
           onclick={() => item.expanded ? item.expanded = false : run(item.id, () => list(item))}>
-          <ChevronDown size={16}/>{item.replies} {item.replies === 1 ? 'reply' : 'replies'}
+          <ChevronDown size={16}/>{item.replies === 1 ? t('1 reply') : format('{0} replies', item.replies)}
         </button>
         {#if item.expanded && item.children}
           {#each item.children as child (child.id)}{@render row(child, item)}{/each}
           {#if item.children.length < item.replies}
-            <button disabled={busy} onclick={() => run(item.id, () => list(item, true))}>Show more replies</button>
+            <button disabled={busy} onclick={() => run(item.id, () => list(item, true))}>{t('Show more')}</button>
           {/if}
         {/if}
       {/if}
@@ -152,22 +181,22 @@
   </article>
 {/snippet}
 
-<section aria-label="Comments">
+<section aria-label={t('Comments')}>
   <div class="heading">
-    <h3>{me ? total.toLocaleString() + (total === 1 ? ' comment' : ' comments') : 'Comments'}</h3>
-    <Dropdown variant="compact" label="Sort comments" icon={Sort} disabled={busy} value={newest} onchange={value => refresh(value)}
-      options={[{ value: false, label: 'Top comments' }, { value: true, label: 'Newest first' }]}/>
-    <button class="refresh" disabled={busy} aria-label="Refresh comments" onclick={() => refresh()}><Refresh size={15}/></button>
+    <h3>{!me ? t('Comments') : total === 1 ? t('1 comment') : format('{0} comments', total)}</h3>
+    <Dropdown variant="compact" label={t('Sort comments')} icon={Sort} disabled={busy} value={newest} onchange={value => refresh(value)}
+      options={[{ value: false, label: t('Top comments') }, { value: true, label: t('Newest first') }]}/>
+    <button class="refresh" disabled={busy} aria-label={t('Refresh')} onclick={() => refresh()}><Refresh size={15}/></button>
   </div>
   {#if me}
     <CommentComposer {viewer} {me} {picture} {busy} submit={body => post(body)}/>
   {:else if busy}
-    <p role="status">Loading comments…</p>
+    <p role="status">{t('Loading…')}</p>
   {/if}
   {#if failure && !failure.id}<p role="alert">{failure.message}</p>{/if}
   {#each roots as root (root.id)}{@render row(root)}{/each}
   {#if roots.length < count}
-    <button class="more" disabled={busy} onclick={() => run(undefined, () => list(undefined, true))}>Show more comments</button>
+    <button class="more" disabled={busy} onclick={() => run(undefined, () => list(undefined, true))}>{t('Show more')}</button>
   {/if}
 </section>
 

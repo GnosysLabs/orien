@@ -3,10 +3,11 @@
   import { display } from '../../preferences.svelte.ts';
   import { sharing } from '../collectables/share.ts';
   import { duration, findVideo, type TubeVideo } from './share.ts';
+  import { words } from './words.svelte.ts';
 
   // An OrienTube video shared in a post or the group chat.
   let { id, message }: { id: string; message?: number } = $props();
-  const { t } = display();
+  const { t, settings } = display();
   const scope = sharing();
   let found = $state.raw<TubeVideo>();
   let gone = $state(false);
@@ -28,7 +29,8 @@
     findVideo(viewer, wanted).then(video => { if (live) { found = video; gone = !video; } }, () => {});
     return () => { live = false; };
   });
-  const title = $derived(gone ? t('Not available') : found?.title ?? t('OrienTube video'));
+  const title = $derived(gone ? t('Not available') : found ? words.title(settings.language, found) : t('OrienTube video'));
+  $effect(() => { if (words.on && found && scope?.viewer) words.want(scope.viewer, settings.language, [found]); });
   const watch = $derived(gone ? undefined : scope?.watch);
 </script>
 

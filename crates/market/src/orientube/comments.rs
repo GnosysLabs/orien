@@ -65,6 +65,10 @@ enum Action {
     Delete {
         comment: i64,
     },
+    Translate {
+        lang: String,
+        ids: Vec<i64>,
+    },
 }
 
 struct Discussion<'a> {
@@ -196,6 +200,8 @@ impl Discussion<'_> {
                     .map_err(anyhow::Error::from)?;
                 Ok(json!({"deleted":true}))
             }
+            // Answered before this, off the async threads.
+            Action::Translate { .. } => Err(Failure::NotFound),
         }
     }
 }
@@ -239,6 +245,27 @@ pub(super) async fn handle(
         screened(&app, "comment", move |s| s.message(&text)).await?;
         // Screening can take seconds. Recheck both the session and the thread.
         member(&app, &headers, viewer)?;
+    }
+    if let Action::Translate { lang, ids } = input.action {
+        let ids: Vec<i64> = {
+            let store = app.store();
+            let thread = discussion(&store, library, &input.id, viewer)?;
+            ids.into_iter()
+                .take(100)
+                .filter(|id| thread.target(*id, false).is_ok())
+                .collect()
+        };
+        let found = tokio::task::spawn_blocking(move || {
+            translate_in(&app, Place::TubeComment, &lang, &ids)
+        })
+        .await
+        .map_err(|e| Failure::Broken(e.into()))?
+        .map_err(refused)?;
+        return Ok((
+            [(header::CACHE_CONTROL, "private, no-store")],
+            Json(json!({"translations":found})),
+        )
+            .into_response());
     }
     let store = app.store();
     let answer = discussion(&store, library, &input.id, viewer)?.apply(input.action)?;
