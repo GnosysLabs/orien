@@ -23,6 +23,10 @@ pub struct Told {
     /// Offers the person took down here: not news to them.
     #[serde(default)]
     pub withdrawn_here: Vec<i64>,
+    /// How much ORN each buy order still going had bought at the last look,
+    /// as shown. None until a build that tells of part fills looked once.
+    #[serde(default)]
+    pub bought: Option<BTreeMap<String, String>>,
 }
 
 /// How often what still needs the person is said again.
@@ -164,6 +168,29 @@ pub fn news_in(told: &mut Told, rows: &[View], batches: &BTreeMap<String, String
             say(told, format!("short:{}", v.id), format!("Add {short} SOL to this wallet's Solana balance to pay for your {} ORN.", v.orn));
         }
     }
+    // A buy order filled in part: how much more it bought since the last look.
+    let filling: Vec<(&View, &String)> = rows
+        .iter()
+        .filter(|v| v.kind == "book" && v.role == "buy" && !v.finished)
+        .filter_map(|v| Some((v, v.orn_bought.as_ref()?)))
+        .collect();
+    let mut parts_told = Vec::new();
+    if let Some(before) = &told.bought
+        && !first
+    {
+        for (v, bought) in &filling {
+            let (so_far, more) = (number(bought), number(bought) - before.get(&v.id).map_or(0.0, |b| number(b)));
+            // The last part is told as the order filled, once it is done.
+            if more > 1e-9 && so_far < number(&v.orn) {
+                parts_told.push(format!("Your buy order bought {} ORN. That's {bought} of {} ORN so far.", amount(more, 9), v.orn));
+            }
+        }
+    }
+    // An order missing from the rows may only be unread: what it had bought is kept.
+    let mut had = told.bought.take().unwrap_or_default();
+    had.retain(|id, _| !rows.iter().any(|v| v.id == *id && v.finished));
+    had.extend(filling.iter().map(|(v, b)| (v.id.clone(), (*b).clone())));
+    told.bought = Some(had);
     if board_read {
         let now_open: BTreeMap<i64, (String, String)> = rows
             .iter()
@@ -206,6 +233,7 @@ pub fn news_in(told: &mut Told, rows: &[View], batches: &BTreeMap<String, String
         };
         say(told, format!("group:{batch}"), text);
     }
+    out.extend(parts_told);
     if !bought.is_empty() && !first {
         let (orn, sol) = bought.iter().fold((0.0, 0.0), |(o, s), (a, b)| (o + a, s + b));
         out.push(format!("Bought {} ORN for {} SOL. They're in your wallet.", amount(orn, 4), amount(sol, 6)));
@@ -331,6 +359,32 @@ mod tests {
         // Buys, the swaps keeping their offers' numbers; one part stopped.
         let (x, y) = (row("swap-1", "offer", "buy", "done", Some(7)), row("offer-8", "offer", "buy", "cancelled", Some(8)));
         assert_eq!(news_in(&mut told, &[x, y], &batches, true, false, 140), vec!["Bought 1,000 ORN for 0.5 SOL. They're in your wallet.".to_string()]);
+    }
+
+    #[test]
+    fn each_part_of_a_buy_order_is_told_as_it_fills() {
+        let part = |bought: Option<&str>| {
+            let mut v = row("b1", "book", "buy", "open", None);
+            v.orn_bought = bought.map(Into::into);
+            v
+        };
+        // What was bought before this build is learned, not told.
+        let mut told = Told { said: BTreeMap::from([("x".into(), 1)]), ..Default::default() };
+        assert!(news(&mut told, &[part(Some("200"))], true, false, 100).is_empty());
+        assert!(news(&mut told, &[part(Some("200"))], true, false, 110).is_empty());
+        assert_eq!(news(&mut told, &[part(Some("450.5"))], true, false, 120), vec!["Your buy order bought 250.5 ORN. That's 450.5 of 1,000 ORN so far.".to_string()]);
+        // The orders couldn't be read once: nothing is told again after.
+        assert!(news(&mut told, &[], false, false, 130).is_empty());
+        assert!(news(&mut told, &[part(Some("450.5"))], true, false, 140).is_empty());
+        // The last part is told once, as the order filled.
+        assert!(news(&mut told, &[part(Some("1,000"))], true, false, 150).is_empty());
+        let mut done = row("b1", "book", "buy", "done", None);
+        done.finished = true;
+        assert_eq!(news(&mut told, &[done], true, false, 160), vec!["Your buy order is filled: 1,000 ORN are in your wallet.".to_string()]);
+        // A new order's first part is told.
+        let mut other = part(Some("10"));
+        other.id = "b2".into();
+        assert_eq!(news(&mut told, &[other], true, false, 170).len(), 1);
     }
 
     #[test]

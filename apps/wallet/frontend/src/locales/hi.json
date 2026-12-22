@@ -2328,5 +2328,9 @@
   "This offer can't be read just now.": "यह ऑफ़र अभी पढ़ा नहीं जा सकता।",
   "That offer isn't open right now.": "वह ऑफ़र अभी खुला नहीं है।",
   "Any offer": "कोई भी ऑफ़र",
-  "Shared an Exchange offer": "एक्सचेंज का एक ऑफ़र साझा किया"
+  "Shared an Exchange offer": "एक्सचेंज का एक ऑफ़र साझा किया",
+  "Your buy order bought {0} ORN. That's {1} of {2} ORN so far.": "आपके खरीद ऑर्डर ने {0} ORN खरीदे। अब तक {2} में से {1} ORN हो गए।",
+  "took your offer: {0} ORN for {1}": "ने आपका ऑफ़र लिया: {1} में {0} ORN",
+  "bought your {0} ORN for {1}": "ने आपके {0} ORN {1} में खरीदे",
+  "sold {0} ORN to your buy order for {1}": "ने आपके खरीद ऑर्डर पर {0} ORN {1} में बेचे"
 }

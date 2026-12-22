@@ -154,6 +154,7 @@ export const engineTexts = [
   "Sold {0} ORN for {1} SOL. It's in your Solana balance.",
   'Your SOL went back to your Solana balance.',
   'Your buy order is filled: {0} ORN are in your wallet.',
+  "Your buy order bought {0} ORN. That's {1} of {2} ORN so far.",
   'Your buy order stopped.',
   'Your buy order stopped. {0}',
   'A swap stopped.',

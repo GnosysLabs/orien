@@ -2857,6 +2857,18 @@
       "在 Orien 群組聊天中對你的訊息回應了 {0}"
     ],
     [
+      "^took your offer: (.+) ORN for (.+) (SOL|BTC)$",
+      "接受了你的報價：{0} ORN，{1} {2}"
+    ],
+    [
+      "^bought your (.+) ORN for (.+) (SOL|BTC)$",
+      "以 {1} {2} 買下了你的 {0} ORN"
+    ],
+    [
+      "^sold (.+) ORN to your buy order for (.+) (SOL|BTC)$",
+      "以 {1} {2} 向你的買單賣出了 {0} ORN"
+    ],
+    [
       "^tipped you ([0-9.,]+) ORN for your post$",
       "為你的貼文打賞了 {0} ORN"
     ],

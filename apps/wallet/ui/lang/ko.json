@@ -2857,6 +2857,18 @@
       "님이 Orien 그룹 채팅의 내 메시지에 {0}(으)로 반응했어요"
     ],
     [
+      "^took your offer: (.+) ORN for (.+) (SOL|BTC)$",
+      "님이 내 판매 제안을 수락했습니다: {0} ORN, {1} {2}"
+    ],
+    [
+      "^bought your (.+) ORN for (.+) (SOL|BTC)$",
+      "님이 내 {0} ORN을 {1} {2}에 구매했습니다"
+    ],
+    [
+      "^sold (.+) ORN to your buy order for (.+) (SOL|BTC)$",
+      "님이 내 매수 주문에 {0} ORN을 {1} {2}에 판매했습니다"
+    ],
+    [
       "^tipped you ([0-9.,]+) ORN for your post$",
       "님이 내 게시물에 {0} ORN 팁을 보냈어요"
     ],

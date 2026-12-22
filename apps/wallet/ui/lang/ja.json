@@ -2857,6 +2857,18 @@
       "が Orien グループチャットのあなたのメッセージに {0} でリアクションしました"
     ],
     [
+      "^took your offer: (.+) ORN for (.+) (SOL|BTC)$",
+      "があなたのオファーを購入しました：{0} ORN（{1} {2}）"
+    ],
+    [
+      "^bought your (.+) ORN for (.+) (SOL|BTC)$",
+      "があなたの {0} ORN を {1} {2} で購入しました"
+    ],
+    [
+      "^sold (.+) ORN to your buy order for (.+) (SOL|BTC)$",
+      "があなたの買い注文に {0} ORN を {1} {2} で売却しました"
+    ],
+    [
       "^tipped you ([0-9.,]+) ORN for your post$",
       "があなたの投稿に {0} ORN のチップを贈りました"
     ],

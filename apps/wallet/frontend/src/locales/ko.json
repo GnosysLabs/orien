@@ -2328,5 +2328,9 @@
   "This offer can't be read just now.": "지금은 이 주문을 읽을 수 없습니다.",
   "That offer isn't open right now.": "그 주문은 지금 열려 있지 않습니다.",
   "Any offer": "모든 주문",
-  "Shared an Exchange offer": "거래소 주문을 공유했습니다"
+  "Shared an Exchange offer": "거래소 주문을 공유했습니다",
+  "Your buy order bought {0} ORN. That's {1} of {2} ORN so far.": "매수 주문으로 {0} ORN을 샀습니다. 지금까지 {2} ORN 중 {1} ORN입니다.",
+  "took your offer: {0} ORN for {1}": "님이 내 판매 제안을 수락했습니다: {0} ORN, {1}",
+  "bought your {0} ORN for {1}": "님이 내 {0} ORN을 {1}에 구매했습니다",
+  "sold {0} ORN to your buy order for {1}": "님이 내 매수 주문에 {0} ORN을 {1}에 판매했습니다"
 }

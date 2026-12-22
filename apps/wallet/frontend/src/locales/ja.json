@@ -2328,5 +2328,9 @@
   "This offer can't be read just now.": "この注文は現在読み込めません。",
   "That offer isn't open right now.": "その注文は現在開いていません。",
   "Any offer": "すべての注文",
-  "Shared an Exchange offer": "取引所の注文を共有しました"
+  "Shared an Exchange offer": "取引所の注文を共有しました",
+  "Your buy order bought {0} ORN. That's {1} of {2} ORN so far.": "買い注文で {0} ORN を購入しました。これまでに {2} ORN 中 {1} ORN です。",
+  "took your offer: {0} ORN for {1}": "があなたのオファーを購入しました：{0} ORN（{1}）",
+  "bought your {0} ORN for {1}": "があなたの {0} ORN を {1} で購入しました",
+  "sold {0} ORN to your buy order for {1}": "があなたの買い注文に {0} ORN を {1} で売却しました"
 }

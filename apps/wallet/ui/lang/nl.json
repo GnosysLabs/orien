@@ -2857,6 +2857,18 @@
       "reageerde {0} op je bericht in de Orien-groepschat"
     ],
     [
+      "^took your offer: (.+) ORN for (.+) (SOL|BTC)$",
+      "heeft je aanbod aangenomen: {0} ORN voor {1} {2}"
+    ],
+    [
+      "^bought your (.+) ORN for (.+) (SOL|BTC)$",
+      "heeft je {0} ORN gekocht voor {1} {2}"
+    ],
+    [
+      "^sold (.+) ORN to your buy order for (.+) (SOL|BTC)$",
+      "heeft {0} ORN aan je kooporder verkocht voor {1} {2}"
+    ],
+    [
       "^tipped you ([0-9.,]+) ORN for your post$",
       "gaf je een fooi van {0} ORN voor je bericht"
     ],

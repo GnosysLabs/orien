@@ -2857,6 +2857,18 @@
       "bereaksi {0} pada pesan Anda di obrolan grup Orien"
     ],
     [
+      "^took your offer: (.+) ORN for (.+) (SOL|BTC)$",
+      "mengambil penawaran Anda: {0} ORN seharga {1} {2}"
+    ],
+    [
+      "^bought your (.+) ORN for (.+) (SOL|BTC)$",
+      "membeli {0} ORN Anda seharga {1} {2}"
+    ],
+    [
+      "^sold (.+) ORN to your buy order for (.+) (SOL|BTC)$",
+      "menjual {0} ORN ke order beli Anda seharga {1} {2}"
+    ],
+    [
       "^tipped you ([0-9.,]+) ORN for your post$",
       "memberi Anda tip {0} ORN untuk postingan Anda"
     ],

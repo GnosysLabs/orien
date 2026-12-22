@@ -107,6 +107,8 @@ export type Notice = {
   /** An OrienTube video by someone they follow. */
   video?: string;
   conversation?: number; message?: number; listing?: string; name?: string; picture?: string | null; orn?: number;
+  /** A trade on the person's own order: which it was, how far it got, and what was paid (lamports, or sats). */
+  side?: 'sell' | 'buy'; state?: 'taken' | 'done'; coin?: string; amount?: number;
 };
 export type Rays = {
   active: boolean; eligible?: boolean; reason?: string; streak: boolean[]; today: number; daily_cap: number;
