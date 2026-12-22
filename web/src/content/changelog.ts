@@ -35,7 +35,7 @@ export const CHANGELOG: Entry[] = [
       'Share any open offer from the order book, yours or someone else’s, in Community, Orien Group Chat or a direct message. It shows as a card with what is left and the price, and on a computer its button opens that offer on the Exchange.',
       'Make memes in Community, on computers and phones: pick one of 16 scenes with your own Orien in it, write the words and post it. Others can remix it, and each reader sees the words in their wallet’s language.',
       'It is clearer that ORN trades against SOL: market buys are always spent in SOL, and an order’s total shows its worth in your currency beside it. Buying with more SOL than the wallet holds is now refused.',
-      'A dot beside Exchange tells you when someone has placed a new order.',
+      'Hear about it when someone takes your offer or fills part of your buy order: an alert when it happens, and a line in the bell on computers and phones. A dot beside Exchange tells you when someone has placed a new order.',
       'A validator whose vote is suspended shows the ORN really staked with it, marked “Vote suspended”, in the wallet and on the website’s explorer.',
       'WalletConnect’s screens are in every wallet language.',
     ],
