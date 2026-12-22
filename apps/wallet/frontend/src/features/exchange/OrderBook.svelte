@@ -1,16 +1,24 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import Share2 from '@lucide/svelte/icons/share-2';
   import { display } from '../../preferences.svelte.ts';
   import { ago } from './clock.ts';
   import { bookRows, bookTotal, bookUnit, effective, offerSales, ornText, pressure, priceIn, spread, stacked, type Row, type Side } from '../../services/market.ts';
+  import { sharing } from '../collectables/share.ts';
+  import OfferSheet from './OfferSheet.svelte';
   import type { ExchangeSession } from './session.svelte.ts';
+  import { rowCard, type BoardOffer } from './share.ts';
 
   // As an exchange shows it: sell orders above, the cheapest nearest the
-  // middle, the price between, buy orders below. An order fills the form.
+  // middle, the price between, buy orders below. An order fills the form, or is shared.
   let { session, pick }: { session: ExchangeSession; pick: (row: Row, side: Side) => void } = $props();
   const d = display();
   const { t, format, settings } = d;
   let asksList = $state<HTMLDivElement>();
+  const scope = sharing();
+  const share = $derived(!!scope?.send && !!scope.viewer);
+  // Kept as it was when its sheet opened, even when the order leaves the book meanwhile.
+  let sharingNow = $state.raw<BoardOffer>();
 
   const book = $derived(bookRows(session.book?.offers ?? [], session.offersKnown ? offerSales(session.offers) : session.sales));
   const shownMoney = $derived(effective(session.money, session.rates));
@@ -30,29 +38,34 @@
   $effect(() => { void book; void tick().then(() => { if (asksList) asksList.scrollTop = asksList.scrollHeight; }); });
 </script>
 
-<section aria-label={t('Order book')}>
+{#snippet shareRow(row: Row, side: Side)}
+  {#if share}<button type="button" class="share" title={t('Share offer')} aria-label={t('Share offer')} aria-haspopup="dialog"
+    onclick={() => sharingNow = rowCard(row, side)}><Share2 size={13}/></button>{/if}
+{/snippet}
+
+<section class:shares={share} aria-label={t('Order book')}>
   <header><strong>{t('Order book')}</strong></header>
   <div class="cols" aria-hidden="true">
     <span>{format('Price ({0})', code)}</span><span>{t('Size (ORN)')}</span><span>{t('Cumulative')}</span>
   </div>
   <div class="asks" bind:this={asksList}>
     {#each [...levels.asks].reverse() as { row, total: sum, share } (row.id)}
-      <button type="button" class="row ask" class:mine={row.mine} class:off={row.offline} title={row.name ?? ''}
+      <div class="line"><button type="button" class="row ask" class:mine={row.mine} class:off={row.offline} title={row.name ?? ''}
         disabled={row.mine || row.offline} onclick={() => pick(row, 'buy')}>
         <i style:width={(share * 100).toFixed(1) + '%'} aria-hidden="true"></i>
         <span class="price">{unit(row.price)}</span><span class="num">{ornText(row.orn, settings.language)}</span><span class="num dim">{total(sum)}</span>
         {#if row.mine}<em class="tag">{t('Your offer')}</em>{:else if row.offline}<em class="tag">{t('Seller offline')}</em>{/if}
-      </button>
+      </button>{@render shareRow(row, 'sell')}</div>
     {:else}<p class="none">{t('No open sell offers right now')}</p>{/each}
   </div>
   <div class="middle"><b>{middle}</b><span>{note}</span></div>
   <div class="bids">
     {#each levels.bids as { row, total: sum, share } (row.id)}
-      <button type="button" class="row bid" class:mine={row.mine} title={row.name ?? ''} disabled={row.mine} onclick={() => pick(row, 'sell')}>
+      <div class="line"><button type="button" class="row bid" class:mine={row.mine} title={row.name ?? ''} disabled={row.mine} onclick={() => pick(row, 'sell')}>
         <i style:width={(share * 100).toFixed(1) + '%'} aria-hidden="true"></i>
         <span class="price">{unit(row.price)}</span><span class="num">{ornText(row.orn, settings.language)}</span><span class="num dim">{total(sum)}</span>
         {#if row.mine}<em class="tag">{t('Your offer')}</em>{/if}
-      </button>
+      </button>{@render shareRow(row, 'buy')}</div>
     {:else}<p class="none">{t('No open buy offers right now')}</p>{/each}
   </div>
   {#if balance}
@@ -63,6 +76,7 @@
     </div>
   {/if}
 </section>
+{#if sharingNow}<OfferSheet offer={sharingNow} solana={session.rates} close={() => sharingNow = undefined}/>{/if}
 
 <style>
   section { display: flex; flex-direction: column; min-height: 0; height: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; }
@@ -77,6 +91,13 @@
   .asks > :first-child { margin-top: auto; }
   .asks > *, .bids > * { flex: none; }
   .row { position: relative; isolation: isolate; align-items: center; width: 100%; min-height: 29px; align-content: center; text-align: left; color: var(--quiet); border-bottom: 1px solid var(--divider); }
+  .line { position: relative; }
+  /* Each order's share button sits past its numbers, over the row's own background. */
+  .shares .cols, .shares .row { padding-inline-end: 34px; }
+  .share { position: absolute; inset-block: 0; inset-inline-end: 0; z-index: 2; display: grid; place-items: center; width: 32px; color: var(--dim); opacity: .6; }
+  @container (max-width: 1000px) { .shares .cols, .shares .row { padding-inline-end: 28px; } .share { width: 27px; } }
+  .line:hover .share { opacity: 1; }
+  .share:hover, .share:focus-visible { color: var(--ink); opacity: 1; }
   .row > span { position: relative; z-index: 1; white-space: nowrap; }
   .row:enabled:hover { background: var(--surface); }
   .row:disabled { cursor: default; opacity: 1; }

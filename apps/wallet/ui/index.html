@@ -21086,7 +21086,7 @@
     // Messages in the reader's language, as in the group chat: by language,
     // then message id and when it was last edited, so an edit is asked again.
     tr: {}, trTried: {}, trPending: new Set(), orig: new Set(), trBusy: false, trv: 0 };
-  const grpLast = (m) => !m ? "" : m.kind === "gif" ? "Sent a GIF" : m.kind === "photo" ? "Sent a photo" : m.kind === "deleted" ? "This message was deleted" : m.sticker ? "Sent a sticker" : m.body || "";
+  const grpLast = (m) => !m ? "" : m.kind === "gif" ? "Sent a GIF" : m.kind === "photo" ? "Sent a photo" : m.kind === "deleted" ? "This message was deleted" : m.sticker ? "Sent a sticker" : sharedLine(m.body);
   function paintInbox() {
     const signedIn = !!syncInboxOwner();
     $("ib-new").hidden = !signedIn || grp.off;
@@ -25038,9 +25038,12 @@
     const names = !gone && m.kind === "text" ? grpMentions(m) : [];
     const named = you != null && names.some((p) => String(p.id) === String(you));
     const sticker = stickerOf(m);
+    // A shared collectable, video or offer: its caption, then its card instead of the link.
+    const piece = handset && !gone && !sticker && m.kind === "text" && OrienV1.sharedPiece(m.body);
+    const said = piece ? OrienV1.captionOf(piece, grpBody(m)) : grpBody(m);
     const body = gone ? `<div class="rm-body gone">${esc(say("This message was deleted"))}</div>`
       : sticker ? `<div class="rm-sticker">${stickerHtml(sticker)}</div>`
-      : m.kind === "text" ? `<div class="rm-body${big ? ` big e${big}` : ""}${big ? "" : ` ${skin.class}`}" style="${big ? "" : skin.style}">${big || !skin.rain ? "" : lookRain()}${roomRich(grpBody(m) || "", names, you)}${edited}</div>${big ? "" : trPill(m.id, m.body, grp.trPending.has(m.id), !!grpTr(m), !grp.orig.has(m.id), "data-g-orig")}${cmYouTube(m.body)}${crewSlot(crewInviteIn(m.body))}`
+      : m.kind === "text" ? `${piece && !said ? "" : `<div class="rm-body${big ? ` big e${big}` : ""}${big ? "" : ` ${skin.class}`}" style="${big ? "" : skin.style}">${big || !skin.rain ? "" : lookRain()}${roomRich(said || "", names, you)}${edited}</div>${big ? "" : trPill(m.id, m.body, grp.trPending.has(m.id), !!grpTr(m), !grp.orig.has(m.id), "data-g-orig")}`}${cmYouTube(m.body)}${piece ? pieceSlot(piece) : crewSlot(crewInviteIn(m.body))}`
       : m.kind === "photo" ? cmMedia({ pictures: m.pictures || [] })
       : m.kind === "gif" && m.gif && fromKlipy(m.gif.url) ? cmMedia({ gif: m.gif }) : `<div class="rm-body">${esc(m.body || "")}</div>`;
     return `<div class="rm-msg${cont ? " cont" : ""}${q ? " quoted" : ""}${named ? " named" : ""}" data-g="${m.id}">

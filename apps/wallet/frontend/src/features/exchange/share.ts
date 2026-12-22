@@ -1,4 +1,4 @@
-import type { Side } from '../../services/market.ts';
+import type { Row, Side } from '../../services/market.ts';
 import { offerPrice, unitsOf } from '../../services/market.ts';
 import type { Offer, Order, SellOffer } from '../../services/exchange.ts';
 import { ordersPath } from '../../services/newOrders.ts';
@@ -73,6 +73,9 @@ const buyCard = (o: Offer): BoardOffer => {
   const orn = unitsOf(o.orn), total = unitsOf(o.ornTotal) || orn;
   return { side: 'buy', offer: o.id, orn, sol: unitsOf(o.sol), price: offerPrice(o), maker: 0, name: o.name, online: true, filled: Math.max(0, total - orn), total };
 };
+/** Anyone's offer, from its line in the order book. */
+export const rowCard = (row: Row, side: Side): BoardOffer => row.offer ? buyCard(row.offer)
+  : { side, offer: row.id, orn: row.orn, sol: row.sol, price: row.price, maker: 0, name: row.name, online: !row.offline, filled: 0, total: row.orn };
 /** What sharing one of this wallet's orders shows: only an order people can trade with now has a card. */
 export function cardOf(order: Order, offers: readonly SellOffer[], buys: readonly Offer[]): BoardOffer | undefined {
   if (order.stage !== 'open') return;

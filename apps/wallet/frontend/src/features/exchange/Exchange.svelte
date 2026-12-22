@@ -186,7 +186,7 @@
   .trade { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 73fr) minmax(300px, 27fr); }
   .left, .right { display: grid; min-height: 0; min-width: 0; }
   .left { grid-template-rows: minmax(0, 1fr) clamp(180px, 31%, 300px); border-right: 1px solid var(--stroke); }
-  .upper { display: grid; grid-template-columns: minmax(0, 48fr) minmax(238px, 25fr); min-height: 0; min-width: 0; border-bottom: 1px solid var(--stroke); }
+  .upper { display: grid; grid-template-columns: minmax(0, 48fr) minmax(252px, 25fr); min-height: 0; min-width: 0; border-bottom: 1px solid var(--stroke); }
   .right { grid-template-rows: auto minmax(0, 1fr); }
   .cell { min-height: 0; min-width: 0; overflow: hidden; }
   .chart { border-right: 1px solid var(--stroke); }
@@ -204,7 +204,7 @@
      so the order book is never pushed out of view below the fold. */
   @container (max-width: 1029px) {
     .trade { grid-template-columns: minmax(0, 1fr) 268px; }
-    .upper { grid-template-columns: minmax(0, 1fr) minmax(190px, 220px); }
+    .upper { grid-template-columns: minmax(0, 1fr) 246px; }
   }
   /* Narrower still: the chart takes the full width, with the order book and the ticket
      side by side right under it. */
