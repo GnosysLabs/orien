@@ -15,23 +15,24 @@ export const metadata: Metadata = AI_AGENT_LIVE
     })
   : {}
 
-/** The steps, in the words Orien Wallet's own screen uses. */
-const STEPS: [string, React.ReactNode][] = [
+/** The steps, in the words Orien Wallet's own screen uses. Each is one plain
+ * string, so the site's translations can match it whole. */
+const STEPS: [string, string][] = [
   [
     'Open Connect your AI',
-    <>In Orien Wallet on your computer, go to <strong>Settings</strong>, then <strong>Connect your AI</strong>. It is off until you turn it on.</>,
+    'In Orien Wallet on your computer, go to Settings, then Connect your AI. Nothing can use your wallet until you connect it here.',
   ],
   [
     'Connect your AI app',
-    <>Press <strong>Connect</strong> beside the app you use. Orien Wallet adds itself to that app’s settings, so there is nothing else to download.</>,
+    'Press Connect beside the app you use. Orien Wallet adds itself to that app’s settings, so there is nothing else to download.',
   ],
   [
     'Choose how it trades',
-    <>Set <strong>Trade</strong> to <strong>Off</strong>, <strong>Ask me</strong> or <strong>On</strong>, and set your limits. Then approve once with Touch ID or your password.</>,
+    'Trade starts at Off, so your agent can only look. To let it trade, choose Ask me or On, set your limits, and approve once with Touch ID or your password.',
   ],
   [
     'Restart the AI app and ask',
-    <>Close the AI app fully and open it again so it finds Orien. Then ask it, “What are my open orders on Orien?”</>,
+    'Close the AI app fully and open it again so it finds Orien. Then ask it, “What are my open orders on Orien?”',
   ],
 ]
 
@@ -54,7 +55,7 @@ const PERMISSIONS: { icon: LucideIcon; name: string; what: string; say: string[]
   {
     icon: ArrowLeftRight,
     name: 'Trade',
-    what: 'Place orders, change their price and cancel them, within your limits. Off keeps it to looking, Ask me shows you each order to allow first, and On lets it go ahead.',
+    what: 'Place orders, change their price and cancel them, within your limits. With Ask me, you allow each order first. With On, it goes ahead by itself.',
     say: ['Reprice my sells to 0.0072 SOL.', 'Cancel my highest buy order and place it again a little lower.'],
   },
 ]
@@ -67,10 +68,12 @@ const NEVER = [
 ]
 
 const SAFEGUARDS: [string, string][] = [
-  ['Limits', 'You set how much SOL it can spend and how much ORN it can sell in 24 hours. They start at 0.2 SOL and 1,000 ORN, and Orien Wallet refuses anything over them.'],
+  ['Limits', 'You set how much SOL it can spend and how much ORN it can sell in 24 hours. They start at 0.2 SOL and 1,000 ORN. Orders it has open count for as long as they are open.'],
   ['Ask me', 'Orien Wallet shows you each order, and nothing happens unless you allow it. It’s a good way to start.'],
+  ['Sensible prices', 'Orien Wallet refuses to buy at more than one and a half times the price of recent trades, or to sell at less than half of it.'],
+  ['One wallet', 'Trading uses one of your wallets, named under your limits, and no other.'],
   ['What it did', 'A list of everything your agent did, and everything it was refused and why.'],
-  ['Stop', 'One press cuts the agent off. Orders it already placed stay open until you cancel them.'],
+  ['Stop', 'One press cuts the agent off, and trading then waits for you to approve it again. Orders it already placed stay open until you cancel them.'],
 ]
 
 const QUESTIONS: Question[] = [
@@ -84,7 +87,7 @@ const QUESTIONS: Question[] = [
   },
   {
     q: 'Why did it say no to an order?',
-    a: 'Most often the order would go over your limits, or Trade is off. The reason is under What it did in Orien Wallet. You can change both in Settings, Connect your AI.',
+    a: 'Most often the order would go over your limits, its price is far from recent trades, or Trade is off. The reason is under What it did in Orien Wallet. You can change Trade and the limits in Settings, Connect your AI.',
   },
   {
     q: 'Does it keep working while I’m away?',
@@ -99,6 +102,16 @@ const QUESTIONS: Question[] = [
     a: 'Orien charges nothing for it. Orders have the same costs as when you place them yourself, and your AI app may need its own plan.',
   },
 ]
+
+/** A picture of the wallet's own screen. On phones it keeps a readable size
+ * and slides sideways. */
+function Screen({ src, alt, width, height }: { src: string; alt: string; width: number; height: number }) {
+  return (
+    <div className="mt-6 overflow-x-auto rounded-2xl border border-line bg-black">
+      <img src={src} alt={alt} width={width} height={height} loading="lazy" className="block h-auto w-full min-w-[620px]" />
+    </div>
+  )
+}
 
 function Heading({ children, intro }: { children: React.ReactNode; intro?: React.ReactNode }) {
   return (
@@ -171,11 +184,17 @@ export default function ConnectAiPage() {
             </span>
             <div className="min-w-0 flex-1 pt-1">
               <h3 className="text-lg font-bold tracking-tight text-ink">{title}</h3>
-              <p className="mt-2 leading-relaxed text-muted [&_strong]:font-semibold [&_strong]:text-ink">{body}</p>
+              <p className="mt-2 leading-relaxed text-muted">{body}</p>
             </div>
           </li>
         ))}
       </ol>
+      <Screen
+        src="/connect-ai/settings.webp"
+        alt="Connect your AI in Orien Wallet: Claude and Codex are connected, VS Code has a Connect button, and Stop is at the top"
+        width={1832}
+        height={1094}
+      />
 
       <Heading>Apps it works with</Heading>
       <dl className="divide-y divide-line rounded-2xl border border-line bg-surface">
@@ -230,7 +249,12 @@ export default function ConnectAiPage() {
           </div>
         ))}
       </dl>
-
+      <Screen
+        src="/connect-ai/limits.webp"
+        alt="Limits of 0.2 SOL and 1,000 ORN in 24 hours, above a list of what the agent did, with one buy refused for going over the limit"
+        width={1832}
+        height={1182}
+      />
       <p className="mt-6 rounded-2xl border border-line p-6 leading-relaxed text-muted sm:px-8">
         These limits cover what an agent does in Orien Wallet. Some AI apps can also open files and run programs on your
         computer, so read what they ask before you allow it, and never give one your recovery words.
