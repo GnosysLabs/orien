@@ -20864,6 +20864,8 @@
   }
   function openNexus() {
     if (!handset || !view || !$("lock-veil").hidden) return;
+    // A member's own board, as in the computer app.
+    if (!board.me) { signinReturn = "nexus"; resetSignin(); show("board-signin"); return; }
     const address = view.address;
     const viewer = board.me?.id;
     const hidden = !!prefs.hide;
@@ -26245,6 +26247,7 @@
         if (signinReturn === "crew") { signinReturn = "swaps"; await loadBoard();
           const link = crewAfterSignin; crewAfterSignin = null;
           await home(); if (board.me && !$("home").hidden) openCrew(link); return; }
+        if (signinReturn === "nexus") { signinReturn = "swaps"; await loadBoard(); await home(); if (board.me && !$("home").hidden) openNexus(); return; }
         if (signinReturn === "orientube") { signinReturn = "swaps"; await loadBoard(); await home(); if (board.me && !$("home").hidden) openOrienTube(); return; }
         if (signinReturn === "collectables") { signinReturn = "swaps"; await loadBoard(); await home(); if (board.me && !$("home").hidden) openCollectables(); return; }
         if (signinReturn === "messages") { signinReturn = "swaps"; await loadBoard(); openInbox(); return; }

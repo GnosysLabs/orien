@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { onMount, type Snippet } from 'svelte';
+  import { onMount, untrack, type Snippet } from 'svelte';
   import Refresh from '@lucide/svelte/icons/refresh-cw';
   import './reset.css';
   import '../styles/base.css';
   import { Display, setDisplay } from '../preferences.svelte.ts';
   import { Account } from '../features/account/account.svelte.ts';
   import AccountMenu from '../features/account/AccountMenu.svelte';
+  import Loading from '../components/Loading.svelte';
   import Workspace from '../features/home/Workspace.svelte';
   import type { Snapshot, WalletControls } from '../services/wallet.ts';
   import { community } from './community.ts';
@@ -64,9 +65,17 @@
     if (site.__orienLang !== language) site.__orienSetLang?.(language);
   });
   let away = 0;
-  onMount(() => {
-    if (named() && !workspace?.visit(named())) history.replaceState(null, '', location.pathname);
+  // Who is signed in comes first, so a member never sees a page's Members only card go by. A slow line doesn't hold it up for long.
+  let ready = $state(false);
+  $effect(() => { if (account.you !== undefined) ready = true; });
+  $effect(() => {
+    if (!workspace || settled) return;
+    if (named() && !untrack(() => workspace!.visit(named()))) history.replaceState(null, '', location.pathname);
     settled = true;
+  });
+  onMount(() => {
+    void account.refresh();
+    const enough = setTimeout(() => ready = true, 2500);
     void pulse();
     const timer = setInterval(() => { if (!document.hidden) void pulse(); }, 60_000);
     // Signing in or out on another tab of the site counts here as well.
@@ -87,6 +96,7 @@
     window.addEventListener('beforeunload', leaving);
     return () => {
       clearInterval(timer);
+      clearTimeout(enough);
       document.removeEventListener('visibilitychange', seen);
       window.removeEventListener(ACCOUNT, heard);
       window.removeEventListener('orien-lang-change', speaks);
@@ -97,6 +107,7 @@
 
 <svelte:window onpopstate={follow}/>
 <div class="orien portal" data-theme={settings.theme} lang={settings.language}>
+  {#if ready}
   <Workspace bind:this={workspace} {controls} {snapshot} {onpage} {signIn} viewer={account.you?.id} identity={account.you}
     refreshWallet={async () => {}} profileSaved={signed}>
     {#snippet banner(busy: boolean = false, _wide?: boolean, beside?: Snippet)}
@@ -108,6 +119,7 @@
       </div>
     {/snippet}
   </Workspace>
+  {:else}<div class="empty"><Loading/></div>{/if}
 </div>
 
 <style>

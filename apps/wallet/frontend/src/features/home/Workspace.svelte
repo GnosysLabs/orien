@@ -45,6 +45,9 @@
   import type { Destination, Panel } from './panels.ts';
   import Exchanges from '../exchange/Others.svelte';
   import Sidebar from './Sidebar.svelte';
+  import MembersPage from './MembersPage.svelte';
+  import Dashboard from '@lucide/svelte/icons/layout-dashboard';
+  import Flag from '@lucide/svelte/icons/flag';
   import BalanceCard from './BalanceCard.svelte';
   import Inspector from './Inspector.svelte';
   import PieceViewer from '../collectables/Viewer.svelte';
@@ -686,7 +689,10 @@
     </div>
   {:else if page && page !== 'OrienTube'}
     <div class="page" inert={overlay}>
-      {#if page === 'Nexus' && nexus}
+      {#if (page === 'Nexus' || page === 'Crew') && identity === null}
+        <MembersPage title={t(page)} icon={page === 'Nexus' ? Dashboard : Flag} signIn={editProfile} {menu} banner={phone || !banner ? banner : pageBanner}
+          why={page === 'Nexus' ? t('Sign in to Orien Network to open your Nexus board.') : t('Sign in to Orien Network to start or join a crew.')}/>
+      {:else if page === 'Nexus' && nexus}
         {#key nexus}
           <Nexus bind:this={nexusPage} session={nexus} {menu} banner={phone || !banner ? banner : pageBanner} {snapshot} {miner} {controls} {open} exchange={exchangeSession}
             manageRigs={async () => { open('Mining'); await tick(); mining?.showRigs(); }}/>

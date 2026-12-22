@@ -630,7 +630,7 @@
   .rank { text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; color: var(--dim); }
   .num.strong { color: var(--ink); font-weight: 600; }
   .body.board, .find main { align-content: start; }
-  .board { overflow-y: auto; }
+  .board { overflow-y: auto; container: crew / inline-size; }
   .board .intro, .find .intro { padding-block: 22px 18px; border-bottom: 1px solid var(--stroke); }
   .row.yours { background: color-mix(in srgb, #8f7ad6 10%, transparent); }
   em.lock { display: inline-flex; align-items: center; gap: 3px; }
@@ -683,18 +683,27 @@
   /* Desktop: Toast centres it on the whole window. Phone: it sits over the page. */
   :global(.phone) .problem { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); }
   .problem { margin: 0; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 10px; background: var(--panel); border: 1px solid var(--stroke); font-size: 13px; max-width: 90%; }
-  /* Beside the invite column there is no room for every figure: a crew's name comes first. */
-  @media (min-width: 901px) and (max-width: 1240px) {
-    .find .row.list { grid-template-columns: minmax(0, 1fr) 150px 76px 72px; }
-    .find .row.list > :is(:nth-child(3), :nth-child(5), :nth-child(6)) { display: none; }
+  /* The lists go by their own width, not the window's: the sidebar and the invite column take their share first.
+     A crew's name and motto keep their room; the lesser figures go before they do. */
+  @container crew (max-width: 940px) {
+    .row.list { grid-template-columns: minmax(0, 1fr) 150px 76px 72px; }
+    .row.list > :is(:nth-child(3), :nth-child(5), :nth-child(6)) { display: none; }
+    .row.ranked { grid-template-columns: 36px minmax(0, 1fr) 108px 84px 72px; }
+    .row.ranked > :is(:nth-child(3), :nth-child(4)) { display: none; }
+  }
+  @container crew (max-width: 600px) {
+    .row.list { grid-template-columns: minmax(0, 1fr) auto auto; }
+    .row.list > .hours .bar, .row.list > :nth-child(4) { display: none; }
+    .row.ranked { grid-template-columns: 26px minmax(0, 1fr) auto auto; gap: 12px; }
+    .row.ranked > :nth-child(6) { display: none; }
+    .tools { flex-wrap: wrap; }
   }
   @media (max-width: 900px) {
-    .body.find { grid-template-columns: minmax(0, 1fr); }
+    /* One column that scrolls as one: the crews, then starting your own. */
+    .body.find { display: block; overflow-y: auto; }
+    .find :is(main, .start) { overflow: visible; }
     .start { border-left: 0; border-top: 1px solid var(--stroke); }
-    .row:not(.m) { grid-template-columns: minmax(0, 1fr) 90px; }
-    .row:not(.m) > :nth-child(3), .row:not(.m) > :nth-child(4) { display: none; }
-    .row.list { grid-template-columns: minmax(0, 1fr) auto; }
-    .row.list > :nth-child(n+2):not(.go) { display: none; }
     .hero { flex-wrap: wrap; }
   }
+  @media (max-width: 740px) { .seats { display: none; } }
 </style>
