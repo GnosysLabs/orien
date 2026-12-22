@@ -26,6 +26,22 @@ export const PRODUCTS: Record<Product, string> = {
 
 export const CHANGELOG: Entry[] = [
   {
+    date: '2026-12-22',
+    products: ['wallet'],
+    version: '2.4.0',
+    title: 'OrienTube, videos from Orien members inside the wallet',
+    changes: [
+      'OrienTube is in the wallet on computers and phones. Verified members can watch, upload and comment on videos, and each creator has their own page. Follow someone to hear about their new videos.',
+      'Titles, descriptions and comments show in your wallet’s language, and videos with speech or singing get subtitles in every language the wallet has.',
+      'A video keeps playing when you leave its page: in a corner of the window on computers, and in picture in picture on phones.',
+      'Every new video is checked before anyone else can watch it, and you can report a video or a comment to the moderators.',
+      'Share videos and Collectables in a direct message. Videos can also go to Community and Orien Group Chat.',
+      'Alerts for staking rewards, with their own switch in Settings, on computers and phones.',
+      'Profiles show a member’s newest videos and their validator’s details. On computers, Collectables moved under OrienTube in the sidebar, and the public crews list stays readable in smaller windows. Nexus and Crew now ask you to sign in.',
+      'On iPhone, swiping back inside a page no longer flashes the Home screen. On computers, the wallet opens again by itself after a reload, without asking for Touch ID. Payments still ask.',
+    ],
+  },
+  {
     date: '2026-12-21',
     products: ['orien', 'validators'],
     version: '1.12.0',
