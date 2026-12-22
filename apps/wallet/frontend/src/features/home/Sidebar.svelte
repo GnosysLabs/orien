@@ -157,11 +157,20 @@
   nav { position: relative; z-index: 1; background: var(--rail) var(--rail-light, none); height: 100%; display: flex; flex-direction: column; border-right: 1px solid var(--stroke); }
   .rail-head { height: 50px; display: flex; align-items: center; justify-content: end; padding: 0 13px; flex: none; }
   .sections { flex: 1; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; }
-  .links { flex: none; }
+  /* Rows and headings give up height evenly as the window gets shorter, so every link stays in
+     view however many there are. The list only scrolls once they are all at their smallest. */
+  .links { --row: 33px; --tight: 25px; --gap: 1px; flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .links > div { display: flex; }
+  .links > * { flex: 0 1 calc(var(--row) + var(--gap)); min-height: calc(var(--tight) + var(--gap)); }
+  .links .link { min-height: 0; padding-block: 0; margin-block: 0 var(--gap); }
+  .links > .link { flex: 0 1 var(--row); min-height: var(--tight); }
   .link, .wallet, .connection { display: flex; align-items: center; text-align: left; gap: 10px; color: var(--dim); flex: none; }
   .wallet { margin: 11px 14px 15px; padding: 6px; border-radius: 5px; }
   strong { flex: 1; color: var(--ink); font-size: 14px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  h2 { margin: 24px 23px 9px; font-size: 12px; font-weight: 470; color: var(--dim); }
+  .links > h2 { flex-basis: auto; min-height: 24px; margin: 0 23px; display: flex; flex-direction: column; }
+  h2::before { content: ''; flex: 0 1 24px; }
+  h2::after { content: ''; flex: 0 1 9px; }
+  h2 { font-size: 12px; font-weight: 470; color: var(--dim); }
   .link { padding: 6px 11px; margin: 1px 12px; min-height: 33px; font-size: 13px; font-weight: 440; border-radius: 5px; }
   .sections .link { width: calc(100% - 24px); }
   span { flex: 1; white-space: nowrap; }
@@ -175,8 +184,8 @@
   .pair { flex: none; padding: 1px 7px; border: 1px solid var(--stroke); border-radius: 999px;
     font-size: 10.5px; font-style: normal; font-weight: 500; line-height: 16px; letter-spacing: .02em; color: var(--quiet); }
   .pair b { font-weight: 600; color: var(--ink); }
-  .quick { display: flex; align-items: center; padding-right: 9px; }
-  .quick .link { flex: 1; min-width: 0; margin-right: 2px; gap: 7px; }
+  .quick { align-items: center; padding-right: 9px; }
+  .quick .link { align-self: stretch; flex: 1; min-width: 0; margin-right: 2px; gap: 7px; }
   .mining :global(svg) { color: var(--good); }
   small { font: 10.5px Menlo, monospace; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .connection { min-height: 49px; margin-top: 10px; padding: 0 24px; border-top: 1px solid var(--stroke); font-size: 12px; }
@@ -216,7 +225,10 @@
     content: ''; position: absolute; left: -12px; height: 19px; width: 2px;
     background: var(--accent); border-radius: 0 2px 2px 0;
   }
-  hr { margin: 12px auto; border: 0; border-top: 1px solid var(--stroke); width: 24px; }
+  .slim .links { --row: 36px; --tight: 26px; --gap: 4px; }
+  .slim .links .link { height: auto; margin: 0 auto var(--gap); }
+  .links > hr { flex-basis: 25px; min-height: 9px; margin: 0 auto; border: 0; width: 24px;
+    background: linear-gradient(var(--stroke), var(--stroke)) center / 100% 1px no-repeat; }
   .slim .connection { margin-top: 7px; }
   .slim .mark { width: 24px; height: 24px; }
   .slim .ah-beat { left: calc(100% + 4px); margin-top: -3px; width: 6px; height: 6px; }
@@ -229,19 +241,14 @@
   .slim .connection::after { left: 68px; }
   .slim button:hover::after { visibility: visible; transition: visibility 0s .3s; }
   .slim button:focus-visible::after { visibility: visible; }
-  @media (max-height: 736px) {
-    h2 { margin-top: 12px; margin-bottom: 5px; }
+  @media (max-height: 790px) {
     .rail-head { height: 42px; }
     .link { min-height: 30px; }
     .wallet { margin-block: 5px 9px; }
     .connection { margin-top: 4px; min-height: 40px; }
-  }
-  @media (max-height: 650px) {
-    .slim .link { height: 32px; min-height: 32px; margin-block: 2px; }
     .slim .wallet { margin-block: 6px; }
-    hr { margin-block: 6px; }
-    h2 { margin-block: 8px 3px; }
   }
+  @media (max-height: 700px) { .slim .links { --row: 34px; --gap: 1px; } }
   @media (min-height: 600px) { .slim .sections { overflow: visible; } }
-  @media (max-width: 740px) { .link { min-height: 42px; } }
+  @media (max-width: 740px) { .link { min-height: 42px; } .links { --row: 42px; } }
 </style>
