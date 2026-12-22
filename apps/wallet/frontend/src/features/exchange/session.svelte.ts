@@ -5,6 +5,10 @@ import { DAY, isFrame, isMoney, mergeTrades, parseRates, parseSales, parseTrades
 const saved = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
 const save = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* not kept */ } };
 
+/** The orders the book shows: both sides, or only one. */
+export type BookView = 'all' | 'buy' | 'sell';
+const isBookView = (text: unknown): text is BookView => text === 'all' || text === 'buy' || text === 'sell';
+
 type HistoryPage = { swaps?: unknown; more?: unknown };
 /** When the oldest row of a history page finished, whatever its coin: where the next page starts. */
 function oldestAt(rows: unknown): number | null {
@@ -40,6 +44,8 @@ export class ExchangeSession {
   /** The money prices are shown in, and the chart's candle length, kept on this device. */
   money = $state<Money>(isMoney(saved('ex-cur')) ? saved('ex-cur') as Money : 'usd');
   frame = $state<Frame>(isFrame(saved('ex-chart-tf')) ? saved('ex-chart-tf') as Frame : '1h');
+  /** Which side of the order book shows, kept on this device. */
+  bookView = $state<BookView>(isBookView(saved('ex-book-view')) ? saved('ex-book-view') as BookView : 'all');
   /** The day's shared trades goal, in the page's top bar. */
   readonly goal: GoalSession;
   /** Places buy orders; kept here so leaving the page and coming back can't place one twice. */
@@ -60,6 +66,7 @@ export class ExchangeSession {
 
   setMoney(money: Money) { this.money = money; save('ex-cur', money); }
   setFrame(frame: Frame) { this.frame = frame; save('ex-chart-tf', frame); }
+  setBookView(view: BookView) { this.bookView = view; save('ex-book-view', view); }
   dismissRecovered() { this.recovered = undefined; }
   private quick: ReturnType<typeof setInterval> | undefined;
   private again = () => { void this.poller.tick(); };
