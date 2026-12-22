@@ -44,12 +44,12 @@
 
   // Every width is measured as drawn, so the words fit whole in every language.
   let width = $state(0);
-  let wide = $state({ name: 0, count: 0, streak: 0, promise: 0, claim: 0, short: 0, got: 0 });
+  let wide = $state({ count: 0, streak: 0, promise: 0, claim: 0, short: 0, got: 0 });
   /** The prize keeps one width through the day, so the circles stay put when it changes. */
   const roomy = $derived(Math.max(136, wide.promise + 1, wide.claim + 1, wide.got + 1));
-  const size = $derived(goalSize(width, n, { name: wide.name, count: wide.count, streak: wide.streak, prize: roomy }));
+  const size = $derived(goalSize(width, n, { count: wide.count, streak: wide.streak, prize: roomy }));
   const dot = $derived(g.on ? size.dot : 0);
-  const words = $derived(g.on && size.words);
+  const flame = $derived(g.on && size.flame);
   // With the ring: what still fits beside it.
   const ringed = $derived(g.on && !dot && !claimable);
   const counted = $derived(!!dot || width >= 30 + 9 + wide.count);
@@ -100,7 +100,6 @@
 {#if g.on || claimable}
 <div class="goal" class:met bind:clientWidth={width} data-tauri-drag-region>
   <div class="measure" aria-hidden="true" inert>
-    <span bind:offsetWidth={wide.name}>{t('Trades today')}</span>
     <b class="count" bind:offsetWidth={wide.count} style:min-width="{String(n).length * 2 + 1}ch">{g.count}<i>/{n}</i></b>
     <span class="streak" bind:offsetWidth={wide.streak}><Flame size={15}/>{g.streak}</span>
     <span class="promise" bind:offsetWidth={wide.promise}><Ray size={18}/>{reward}</span>
@@ -109,14 +108,14 @@
     <span class="got" bind:offsetWidth={wide.got}><Ray size={18}/>{format('{0} claimed', g.reward)}</span>
   </div>
   {#if width}
-  {#if words && streak > 0}<button type="button" class="streak" title={inRow(streak)} aria-label={inRow(streak)} onclick={toggle}><Flame size={15}/>{streak}</button>{/if}
+  {#if flame && streak > 0}<button type="button" class="streak" title={inRow(streak)} aria-label={inRow(streak)} onclick={toggle}><Flame size={15}/>{streak}</button>{/if}
   {#if dot || ringed}<button type="button" class="open" bind:this={trigger} aria-expanded={open} aria-haspopup="dialog" onclick={toggle}
-    aria-label={format('Trades today: {0} of {1}', g.count, n)}>
+    title={format('Trades today: {0} of {1}', g.count, n)} aria-label={format('Trades today: {0} of {1}', g.count, n)}>
     {#if !dot}
       <svg class="ring" width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
         <circle cx="15" cy="15" r="13"/><circle class="arc" cx="15" cy="15" r="13" pathLength="100" stroke-dasharray="{done / n * 100} 100"/>
       </svg>
-    {:else if words}<span class="name">{t('Trades today')}</span>{/if}
+    {/if}
     {#if counted}<b class="count" style:min-width="{String(n).length * 2 + 1}ch">{g.count}<i>/{n}</i></b>{/if}
   </button>{/if}
 
@@ -184,7 +183,7 @@
   .measure > * { width: max-content; }
   .measure .claim::after { content: none; }
   .open { display: flex; align-items: center; gap: 9px; min-height: 34px; color: var(--dim); flex: none; }
-  .open:hover .name { color: var(--ink); }
+  .open:hover .count i { color: var(--ink); }
   .count { font-weight: 560; color: var(--ink); }
   .count i { font-style: normal; font-weight: 480; color: var(--dim); }
   .ring circle { fill: none; stroke: var(--stroke); stroke-width: 3; }
