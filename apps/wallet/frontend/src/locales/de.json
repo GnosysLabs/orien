@@ -770,7 +770,7 @@
   "Neighborhood": "Viertel",
   "See home": "Haus anzeigen",
   "Owner": "Besitzer",
-  "Orienverse is unavailable right now.": "Orienverse ist gerade nicht verfügbar.",
+  "Orienverse is unavailable right now.": "Das Orienversum ist gerade nicht verfügbar.",
   "No Oriens live here yet.": "Hier wohnen noch keine Oriens.",
   "Zoom out": "Verkleinern",
   "Zoom in": "Vergrößern",
@@ -1801,7 +1801,7 @@
   "Team saved": "Team gespeichert",
   "Update team": "Team aktualisieren",
   "Save team": "Team speichern",
-  "You need an Orien to play. Adopt one in the Orienverse first, then come back.": "Zum Spielen brauchst du ein Orien. Adoptiere zuerst eins im Orienverse und komm dann wieder.",
+  "You need an Orien to play. Adopt one in the Orienverse first, then come back.": "Zum Spielen brauchst du ein Orien. Adoptiere zuerst eins im Orienversum und komm dann wieder.",
   "Challenge a player": "Fordere einen Spieler heraus",
   "The battle plays out by itself, right away: your team against theirs, in calm weather with no class bonus. You can battle the same player for rating {0} times a day.": "Der Kampf läuft sofort von selbst ab: dein Team gegen das andere, bei ruhigem Wetter und ohne Klassenbonus. Gegen denselben Spieler kannst du {0}-mal am Tag um Wertung kämpfen.",
   "Refresh the ranking": "Rangliste aktualisieren",
@@ -2069,5 +2069,6 @@
   "You just posted this comment.": "Diesen Kommentar hast du gerade gesendet.",
   "Please wait a minute before commenting again.": "Bitte warte eine Minute, bevor du wieder kommentierst.",
   "Write a comment of up to 2,000 characters.": "Schreibe einen Kommentar mit höchstens 2.000 Zeichen.",
-  "Never post wallet recovery words.": "Veröffentliche niemals die Wiederherstellungswörter deiner Wallet."
+  "Never post wallet recovery words.": "Veröffentliche niemals die Wiederherstellungswörter deiner Wallet.",
+  "Nexus is hidden while privacy mode is on.": "Nexus ist ausgeblendet, solange der Privatmodus an ist."
 }

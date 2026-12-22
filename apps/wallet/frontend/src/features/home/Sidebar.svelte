@@ -86,7 +86,7 @@
           {#if slim}<hr/>{:else}<h2>{t(group.title)}</h2>{/if}
         {/if}
         {#each group.links as [label, Icon]}
-          {@const caption = label === 'Nexus' ? label : t(label)}
+          {@const caption = t(label)}
           {@const future = ((label === 'Community' || label === 'Crew') && !controls?.community) || (label === 'Exchange' && !controls?.exchanges)
             || (label === 'Orienverse' && !controls?.messages?.world)
             || (label === 'Staking' && !controls?.staking) || (label === 'Apps' && !controls?.apps)}
@@ -115,14 +115,14 @@
             {/if}
           </div>
           {#if label === 'Community' && controls?.community && import.meta.env.VITE_ORIEN_LIVE_VIDEO === 'true'}
-            <button class="link" aria-label="OrienTube" title="OrienTube"
+            <button class="link" aria-label={t('OrienTube')} title={slim ? t('OrienTube') : undefined}
               class:current={panel === 'OrienTube'} aria-current={panel === 'OrienTube' ? 'page' : undefined} onclick={() => open('OrienTube')}>
-              <Clapperboard size={slim ? 18 : 16}/>{#if !slim}<span>OrienTube</span>{/if}
+              <Clapperboard size={slim ? 18 : 16}/>{#if !slim}<span>{t('OrienTube')}</span>{/if}
             </button>
           {/if}
         {/each}
         {#if group.title === 'Network'}
-          <button class="link" aria-label="WalletConnect" title="WalletConnect" class:current={panel === 'WalletConnect'}
+          <button class="link" aria-label="WalletConnect" title={slim ? 'WalletConnect' : undefined} class:current={panel === 'WalletConnect'}
             aria-current={panel === 'WalletConnect' ? 'page' : undefined}
             disabled={!connect} onclick={connect}>
             <ConnectMark size={slim ? 19 : 17}/>{#if !slim}<span>WalletConnect</span>{/if}

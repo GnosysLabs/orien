@@ -770,7 +770,7 @@
   "Neighborhood": "Khu phố",
   "See home": "Xem nhà",
   "Owner": "Chủ nuôi",
-  "Orienverse is unavailable right now.": "Hiện không thể truy cập Orienverse.",
+  "Orienverse is unavailable right now.": "Hiện không thể truy cập Vũ trụ Orien.",
   "No Oriens live here yet.": "Chưa có Orien nào sống ở đây.",
   "Zoom out": "Thu nhỏ",
   "Zoom in": "Phóng to",
@@ -1801,7 +1801,7 @@
   "Team saved": "Đã lưu đội hình",
   "Update team": "Cập nhật đội hình",
   "Save team": "Lưu đội hình",
-  "You need an Orien to play. Adopt one in the Orienverse first, then come back.": "Bạn cần một Orien để chơi. Hãy nhận nuôi một Orien trong Orienverse trước rồi quay lại.",
+  "You need an Orien to play. Adopt one in the Orienverse first, then come back.": "Bạn cần một Orien để chơi. Hãy nhận nuôi một Orien trong Vũ trụ Orien trước rồi quay lại.",
   "Challenge a player": "Thách đấu một người chơi",
   "The battle plays out by itself, right away: your team against theirs, in calm weather with no class bonus. You can battle the same player for rating {0} times a day.": "Trận đấu tự diễn ra ngay lập tức: đội hình của bạn đấu với đội hình của họ, trong thời tiết yên ả và không có thưởng theo hệ. Bạn có thể đấu tính điểm với cùng một người chơi {0} lần mỗi ngày.",
   "Refresh the ranking": "Làm mới bảng xếp hạng",
@@ -2069,5 +2069,6 @@
   "You just posted this comment.": "Bạn vừa đăng bình luận này.",
   "Please wait a minute before commenting again.": "Vui lòng chờ một phút trước khi bình luận tiếp.",
   "Write a comment of up to 2,000 characters.": "Viết bình luận tối đa 2.000 ký tự.",
-  "Never post wallet recovery words.": "Đừng bao giờ đăng các từ khôi phục ví."
+  "Never post wallet recovery words.": "Đừng bao giờ đăng các từ khôi phục ví.",
+  "Nexus is hidden while privacy mode is on.": "Trung tâm bị ẩn khi chế độ riêng tư đang bật."
 }

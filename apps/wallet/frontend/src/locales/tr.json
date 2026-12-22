@@ -770,7 +770,7 @@
   "Neighborhood": "Mahalle",
   "See home": "Evi gör",
   "Owner": "Sahibi",
-  "Orienverse is unavailable right now.": "Orienverse şu anda kullanılamıyor.",
+  "Orienverse is unavailable right now.": "Orien Evreni şu anda kullanılamıyor.",
   "No Oriens live here yet.": "Henüz burada yaşayan bir Orien yok.",
   "Zoom out": "Uzaklaştır",
   "Zoom in": "Yakınlaştır",
@@ -1801,7 +1801,7 @@
   "Team saved": "Takım kaydedildi",
   "Update team": "Takımı güncelle",
   "Save team": "Takımı kaydet",
-  "You need an Orien to play. Adopt one in the Orienverse first, then come back.": "Oynamak için bir Orien gerekir. Önce Orienverse’te bir tane sahiplen, sonra geri gel.",
+  "You need an Orien to play. Adopt one in the Orienverse first, then come back.": "Oynamak için bir Orien gerekir. Önce Orien Evreni’nde bir tane sahiplen, sonra geri gel.",
   "Challenge a player": "Bir oyuncuya meydan oku",
   "The battle plays out by itself, right away: your team against theirs, in calm weather with no class bonus. You can battle the same player for rating {0} times a day.": "Savaş hemen, kendi kendine oynanır: senin takımın onunkine karşı, sakin havada ve sınıf bonusu olmadan. Aynı oyuncuyla puan için günde {0} kez savaşabilirsin.",
   "Refresh the ranking": "Sıralamayı yenile",
@@ -2069,5 +2069,6 @@
   "You just posted this comment.": "Bu yorumu az önce gönderdin.",
   "Please wait a minute before commenting again.": "Tekrar yorum yapmadan önce bir dakika bekle.",
   "Write a comment of up to 2,000 characters.": "En fazla 2.000 karakterlik bir yorum yaz.",
-  "Never post wallet recovery words.": "Cüzdan kurtarma kelimelerini asla paylaşma."
+  "Never post wallet recovery words.": "Cüzdan kurtarma kelimelerini asla paylaşma.",
+  "Nexus is hidden while privacy mode is on.": "Gizlilik modu açıkken Neksus gizlenir."
 }

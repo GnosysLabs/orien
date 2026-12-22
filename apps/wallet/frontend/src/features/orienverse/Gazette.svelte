@@ -63,11 +63,11 @@
   }
 </script>
 
-<Modal title={'Orienverse '+t('Gazette')} size="wide" bare {close} busy={!!sending}>
+<Modal title={t('Orienverse')+' '+t('Gazette')} size="wide" bare {close} busy={!!sending}>
   <div class="paper">
     <div class="mast">
       <small>{district===0 ? 'Ornlandia' : t('Neighborhood')+' '+(district+1)}</small>
-      <h2>Orienverse <em>{t('Gazette')}</em></h2>
+      <h2>{t('Orienverse')} <em>{t('Gazette')}</em></h2>
       <button aria-label={t('Close')} onclick={close} disabled={!!sending}><X size={19}/></button>
     </div>
     <nav>

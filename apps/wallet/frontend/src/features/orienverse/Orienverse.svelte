@@ -311,7 +311,7 @@
 <div class="verse" class:touch>
   <header data-tauri-drag-region>
     {@render menu()}
-    <h1><Planet size={19}/>Orienverse</h1>
+    <h1><Planet size={19}/>{t('Orienverse')}</h1>
     <div class="drag" data-tauri-drag-region></div>
     {#if world && !world.mine && !touch}
       <button class="action" onclick={adopt}>{t('Adopt an Orien')}</button>
@@ -319,7 +319,7 @@
     {#if touch}{@render newspaper()}{@render questButton()}{@render nestingButton()}{/if}
     {@render banner?.(busy)}
   </header>
-  <main aria-label="Orienverse" aria-busy={busy} class:away={adventuring || nesting}>
+  <main aria-label={t('Orienverse')} aria-busy={busy} class:away={adventuring || nesting}>
     <canvas bind:this={canvas} aria-label={t('Drag to explore. Select an Orien or a house to follow its resident.')} class:visible={!!world}></canvas>
     {#if world}
       <div class="hud location" class:linked={!!selected?.focused && !!selected?.resident.friends?.length}>

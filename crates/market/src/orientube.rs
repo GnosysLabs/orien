@@ -325,6 +325,13 @@ impl Store {
               DELETE FROM tube_description_translations WHERE message=NEW.id;
             END;",
         )?;
+        // Titles translated before 2026-12-21 left song names in English:
+        // each is made again, once, the next time someone reads it.
+        self.db.execute_batch(
+            "DELETE FROM tube_title_translations
+             WHERE NOT EXISTS (SELECT 1 FROM translation_repairs WHERE name = 'song-names-2026-12-21');
+             INSERT OR IGNORE INTO translation_repairs (name) VALUES ('song-names-2026-12-21');",
+        )?;
         let has_description: bool = self.db.query_row(
             "SELECT EXISTS(SELECT 1 FROM pragma_table_info('tube_video') WHERE name='description')",
             [],
@@ -1102,6 +1109,24 @@ mod tests {
             creator_codes: vec![],
             unlimited: vec![],
         }
+    }
+
+    #[test]
+    fn titles_translated_before_song_names_were_are_made_again_once() {
+        let store = Store::in_memory().unwrap();
+        let owner = store.create_account("Creator", "one").unwrap().id;
+        store.db.execute("INSERT INTO tube_video(id,library,owner,title,created) VALUES (1,12,?1,'Clip',1)", [owner]).unwrap();
+        let keep = || store.db.execute("INSERT INTO tube_title_translations VALUES (1,'ja','Clip',1)", []).unwrap();
+        let kept = || store.db.query_row("SELECT count(*) FROM tube_title_translations", [], |r| r.get::<_, i64>(0)).unwrap();
+        keep();
+        store.create_video_table().unwrap();
+        assert_eq!(kept(), 1, "a database already repaired keeps its translations");
+        store.db.execute("DELETE FROM translation_repairs WHERE name='song-names-2026-12-21'", []).unwrap();
+        store.create_video_table().unwrap();
+        assert_eq!(kept(), 0);
+        keep();
+        store.create_video_table().unwrap();
+        assert_eq!(kept(), 1);
     }
 
     #[test]

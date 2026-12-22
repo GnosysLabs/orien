@@ -1343,11 +1343,12 @@ export const labels = [
   "Please wait a minute before commenting again.",
   "Write a comment of up to 2,000 characters.",
   "Never post wallet recovery words.",
+  // Page names: written the way each language would say them.
+  'Nexus', 'OrienTube', 'Orienverse', 'Nexus is hidden while privacy mode is on.',
 ] as const;
 
 // Product and theme names retain their spelling across languages.
 export const properNames = [
-  'Orienverse',
   'Orien Network', 'Obsidian', 'Alpenglow', 'Lagoon', 'Nebula', 'Canopy', 'Gilded', 'Sakura', 'Riviera', 'Groove',
   'Moonrise', 'San Francisco', 'Koi', 'Mesa', 'Citrus', 'Drift',
 ] as const;

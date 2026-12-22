@@ -12,7 +12,7 @@ import type { Display } from '../src/preferences.svelte.ts';
 
 // The pack validator can't see a label that never went through t() at all.
 test('wallet forms, staking, gift cards, the exchange, the Rays shop, nesting, houses and the Arena have no untranslated static copy', () => {
-  const literals = new Set(['ORN', 'SOL', 'ORN/SOL', 'ORN / SOL', 'Telegram', 'X', 'Discord', 'https://', '7-orbit-lantern', 'Rays', 'Orien Rays', 'Aa', 'OrienTube']);
+  const literals = new Set(['ORN', 'SOL', 'ORN/SOL', 'ORN / SOL', 'Telegram', 'X', 'Discord', 'https://', '7-orbit-lantern', 'Rays', 'Orien Rays', 'Aa']);
   for (const name of [
     'settings/LinkDevice', 'settings/ProfileEditor', 'settings/Featured', 'settings/Wallets', 'settings/AddWallet',
     'staking/Staking', 'staking/Card', 'staking/Sheet', 'staking/Own', 'messages/Envelope', 'messages/Wheel', 'messages/Wins',

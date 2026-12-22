@@ -658,7 +658,7 @@
         <ArrowLeft size={17}/>{shown && editing ? t('Back to video') : shown && shown.video.id === start && leave ? t('Back') : creator?.outside && leave && !shown && !editing ? t('Back') : creator && (shown || editing) ? format('Back to {0}', creator.name) : creator?.from ? t('Back to video') : mine ? format('Back to {0}', t('My videos')) : tab === 'following' ? format('Back to {0}', t('Following')) : t(query ? 'Back to results' : 'Back to videos')}
       </button>
     {:else}
-      <h1><Clapperboard size={17}/>OrienTube</h1>
+      <h1><Clapperboard size={17}/>{t('OrienTube')}</h1>
     {/if}
     <span class="drag" data-tauri-drag-region></span>
     {@render banner?.(false, true)}
@@ -681,7 +681,7 @@
           </div>
           {#if mini}
             <!-- Dragged by this bar: the picture's own clicks belong to Bunny's controls. -->
-            <div class="bar" role="group" aria-label="OrienTube" onpointerdown={grab}>
+            <div class="bar" role="group" aria-label={t('OrienTube')} onpointerdown={grab}>
               <button class="name" title={t('Back to video')} aria-label={t('Back to video') + ': ' + titled(active.video)} onclick={expand}>
                 <strong dir="auto">{titled(active.video)}</strong><span>{active.video.creator}</span>
               </button>
@@ -863,7 +863,7 @@
 
 {#if shareOpen && active && viewer}
   {@const video = active.video}
-  <ShareDialog {viewer} url={videoLink(video.id)} name={'OrienTube · ' + video.creator} title={titled(video)} close={() => shareOpen = false}>
+  <ShareDialog {viewer} url={videoLink(video.id)} name={t('OrienTube') + ' · ' + video.creator} title={titled(video)} close={() => shareOpen = false}>
     {#snippet preview()}
       <div class="share-screen">
         <Play size={30}/>

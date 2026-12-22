@@ -43,7 +43,7 @@
     {#if found?.seconds}<small>{duration(found.seconds)}</small>{/if}
   </span>
   <span class="tube-info">
-    <small>OrienTube{found ? ' · ' + found.creator : ''}</small>
+    <small>{t('OrienTube')}{found ? ' · ' + found.creator : ''}</small>
     <strong dir="auto">{title}</strong>
     {#if !gone && !watch}<small>{t('Can’t play in this app yet')}</small>{/if}
   </span>

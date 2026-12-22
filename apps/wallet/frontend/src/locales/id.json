@@ -770,7 +770,7 @@
   "Neighborhood": "Lingkungan",
   "See home": "Lihat rumah",
   "Owner": "Pemilik",
-  "Orienverse is unavailable right now.": "Orienverse sedang tidak tersedia.",
+  "Orienverse is unavailable right now.": "Semesta Orien sedang tidak tersedia.",
   "No Oriens live here yet.": "Belum ada Orien yang tinggal di sini.",
   "Zoom out": "Perkecil",
   "Zoom in": "Perbesar",
@@ -1801,7 +1801,7 @@
   "Team saved": "Tim tersimpan",
   "Update team": "Perbarui tim",
   "Save team": "Simpan tim",
-  "You need an Orien to play. Adopt one in the Orienverse first, then come back.": "Kamu butuh Orien untuk bermain. Adopsi satu di Orienverse dulu, lalu kembali ke sini.",
+  "You need an Orien to play. Adopt one in the Orienverse first, then come back.": "Kamu butuh Orien untuk bermain. Adopsi satu di Semesta Orien dulu, lalu kembali ke sini.",
   "Challenge a player": "Tantang seorang pemain",
   "The battle plays out by itself, right away: your team against theirs, in calm weather with no class bonus. You can battle the same player for rating {0} times a day.": "Pertarungan berjalan sendiri, saat itu juga: timmu melawan tim mereka, dalam cuaca tenang tanpa bonus kelas. Kamu bisa bertarung demi skor melawan pemain yang sama {0} kali sehari.",
   "Refresh the ranking": "Segarkan peringkat",
@@ -2069,5 +2069,6 @@
   "You just posted this comment.": "Anda baru saja mengirim komentar ini.",
   "Please wait a minute before commenting again.": "Tunggu satu menit sebelum berkomentar lagi.",
   "Write a comment of up to 2,000 characters.": "Tulis komentar hingga 2.000 karakter.",
-  "Never post wallet recovery words.": "Jangan pernah memposting kata pemulihan dompet."
+  "Never post wallet recovery words.": "Jangan pernah memposting kata pemulihan dompet.",
+  "Nexus is hidden while privacy mode is on.": "Neksus disembunyikan selama mode privasi aktif."
 }

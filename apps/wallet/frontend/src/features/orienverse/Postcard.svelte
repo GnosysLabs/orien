@@ -129,7 +129,7 @@
   <div class="studio">
     <div class="stage">
       {#if card}
-        <img src={card.png} alt={'Orienverse · ' + line} />
+        <img src={card.png} alt={t('Orienverse') + ' · ' + line} />
       {:else}
         <span role="alert">{t('Couldn’t create the postcard. Try again.')}</span>
       {/if}

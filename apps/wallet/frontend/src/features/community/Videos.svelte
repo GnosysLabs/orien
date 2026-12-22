@@ -31,7 +31,7 @@
 
 {#if found && shown.length}
   <section class="group tube">
-    <h3><Clapperboard size={15}/>OrienTube<small>{found.total === 1 ? t('1 video') : format('{0} videos', found.total)}</small></h3>
+    <h3><Clapperboard size={15}/>{t('OrienTube')}<small>{found.total === 1 ? t('1 video') : format('{0} videos', found.total)}</small></h3>
     {#each shown as video, i (video.id)}
       <button class="clip-row" class:first={i === 0} onclick={() => scope?.watch?.(video.id)}>
         <span class="shot">

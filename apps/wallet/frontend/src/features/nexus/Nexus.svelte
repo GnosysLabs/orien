@@ -78,7 +78,7 @@
     exit?:() => void; rigs?:Snippet<[boolean]>; rigsEnabled?:boolean; miner?:MiningSession;
     open:(d:Destination) => void; manageRigs:() => void;
   } = $props();
-  const { settings } = display();
+  const { settings, t } = display();
   let screen = $state<Tile | 'add' | 'board'>('board');
   let editing = $state(false);
   let dragged = $state(-1);
@@ -306,10 +306,10 @@
     {@render menu()}
     {#if exit}
       <button class="icon v1-back" aria-label={editing ? 'Finish editing' : screen === 'board' ? 'Back to wallet' : 'Back to board'} onclick={back}><ChevronLeft size={16} strokeWidth={2}/></button>
-      <h1>{screen === 'board' ? 'Nexus' : screen === 'add' ? 'Add tracker' : trackers[screen][0]}</h1>
+      <h1>{screen === 'board' ? t('Nexus') : screen === 'add' ? 'Add tracker' : trackers[screen][0]}</h1>
     {:else}
     {#if screen !== 'board'}<button class="icon" aria-label="Back to board" onclick={home}><ArrowLeft size={16}/></button>{/if}
-    <h1><Dashboard size={16}/> Nexus</h1>
+    <h1><Dashboard size={16}/> {t('Nexus')}</h1>
     <ChevronRight size={13}/><b>{screen === 'board' ? 'My board' : screen === 'add' ? 'Add tracker' : trackers[screen][0]}</b>
     {/if}
     <div class="drag" data-tauri-drag-region></div>
@@ -329,7 +329,7 @@
   </header>
   <main bind:this={scroller}>
     {#if settings.hidden}
-      <p class="notice">Nexus is hidden while privacy mode is on.</p>
+      <p class="notice">{t('Nexus is hidden while privacy mode is on.')}</p>
     {:else}
       {#if session.state === 'conflict'}
         <div class="notice">This board changed on another device. Your edits are saved here only.

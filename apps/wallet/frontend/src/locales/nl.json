@@ -770,7 +770,7 @@
   "Neighborhood": "Buurt",
   "See home": "Huis bekijken",
   "Owner": "Eigenaar",
-  "Orienverse is unavailable right now.": "Orienverse is momenteel niet beschikbaar.",
+  "Orienverse is unavailable right now.": "Het Orienversum is momenteel niet beschikbaar.",
   "No Oriens live here yet.": "Hier wonen nog geen Oriens.",
   "Zoom out": "Uitzoomen",
   "Zoom in": "Inzoomen",
@@ -1801,7 +1801,7 @@
   "Team saved": "Team opgeslagen",
   "Update team": "Team bijwerken",
   "Save team": "Team opslaan",
-  "You need an Orien to play. Adopt one in the Orienverse first, then come back.": "Je hebt een Orien nodig om te spelen. Adopteer er eerst een in Orienverse en kom dan terug.",
+  "You need an Orien to play. Adopt one in the Orienverse first, then come back.": "Je hebt een Orien nodig om te spelen. Adopteer er eerst een in het Orienversum en kom dan terug.",
   "Challenge a player": "Daag een speler uit",
   "The battle plays out by itself, right away: your team against theirs, in calm weather with no class bonus. You can battle the same player for rating {0} times a day.": "Het gevecht speelt zich meteen vanzelf af: jouw team tegen dat van de ander, bij rustig weer en zonder klassenbonus. Je kunt {0} keer per dag om rating vechten tegen dezelfde speler.",
   "Refresh the ranking": "Ranglijst vernieuwen",
@@ -2069,5 +2069,6 @@
   "You just posted this comment.": "Je hebt deze reactie net geplaatst.",
   "Please wait a minute before commenting again.": "Wacht een minuut voordat je opnieuw reageert.",
   "Write a comment of up to 2,000 characters.": "Schrijf een reactie van maximaal 2.000 tekens.",
-  "Never post wallet recovery words.": "Plaats nooit de herstelwoorden van je wallet."
+  "Never post wallet recovery words.": "Plaats nooit de herstelwoorden van je wallet.",
+  "Nexus is hidden while privacy mode is on.": "Nexus is verborgen zolang de privacymodus aan staat."
 }

@@ -770,7 +770,7 @@
   "Neighborhood": "Quartier",
   "See home": "Voir la maison",
   "Owner": "Propriétaire",
-  "Orienverse is unavailable right now.": "Orienverse est indisponible pour le moment.",
+  "Orienverse is unavailable right now.": "L’Orienvers est indisponible pour le moment.",
   "No Oriens live here yet.": "Aucun Orien ne vit ici pour le moment.",
   "Zoom out": "Zoom arrière",
   "Zoom in": "Zoom avant",
@@ -1801,7 +1801,7 @@
   "Team saved": "Escouade enregistrée",
   "Update team": "Mettre à jour l’escouade",
   "Save team": "Enregistrer l’escouade",
-  "You need an Orien to play. Adopt one in the Orienverse first, then come back.": "Il te faut un Orien pour jouer. Adoptes-en un d’abord dans Orienverse, puis reviens.",
+  "You need an Orien to play. Adopt one in the Orienverse first, then come back.": "Il te faut un Orien pour jouer. Adoptes-en un d’abord dans l’Orienvers, puis reviens.",
   "Challenge a player": "Défie un joueur",
   "The battle plays out by itself, right away: your team against theirs, in calm weather with no class bonus. You can battle the same player for rating {0} times a day.": "Le combat se joue tout seul, tout de suite : ton escouade contre la sienne, par temps calme et sans bonus de classe. Tu peux affronter le même joueur pour la cote {0} fois par jour.",
   "Refresh the ranking": "Actualiser le classement",
@@ -2069,5 +2069,6 @@
   "You just posted this comment.": "Vous venez de publier ce commentaire.",
   "Please wait a minute before commenting again.": "Patientez une minute avant de commenter à nouveau.",
   "Write a comment of up to 2,000 characters.": "Écrivez un commentaire de 2 000 caractères maximum.",
-  "Never post wallet recovery words.": "Ne publiez jamais les mots de récupération de votre wallet."
+  "Never post wallet recovery words.": "Ne publiez jamais les mots de récupération de votre wallet.",
+  "Nexus is hidden while privacy mode is on.": "Nexus est masqué tant que le mode confidentialité est activé."
 }
