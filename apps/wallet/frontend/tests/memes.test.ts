@@ -37,6 +37,12 @@ test('every caption, name and hint is in every language, each its own words', ()
   }
 });
 
+test('nothing mentions blocks: Orien has none, only shares and checkpoints', () => {
+  const block = /block|blok|bloc|bloque|bloğ|khối|блок|ब्लॉक|ブロック|블록|区块|區塊|个块|個塊/i;
+  for (const t of templates) for (const word of [t.name, ...t.text.map(s => s.hint), ...t.ideas.flat()])
+    for (const lang of ['en', ...languages]) assert.doesNotMatch(say(word, lang), block, lang);
+});
+
 test('a ready meme is read in any language without the Market', () => {
   const [first, second] = templates[1]!.ideas[0] as [string, string];
   for (const from of ['en', ...languages]) for (const to of ['en', ...languages]) {
@@ -63,4 +69,14 @@ test('a scene from a newer app is left to its words', () => {
   assert.ok(!drawable({ ...meme, template: 'from-the-future' }));
   assert.ok(!drawable({ ...meme, words: ['hi'] }));
   assert.ok(!drawable(undefined));
+});
+
+test('a scene for two has a stand-in when no friend is in it', () => {
+  const talk = templates.find(t => t.id === 'the-talk')!;
+  // Ids inside a drawing count up, so they differ each time.
+  const oriens = (cast: Meme['actors']) => scene(talk, cast).split('<g data-cast="').slice(1).map(g => g.slice(1).replace(/(orien|meme)\d+/g, ''));
+  const [me, other] = oriens([{ seed: 5 }]);
+  assert.ok(me && other);
+  assert.equal(other, oriens([{ seed: 5 }, { seed: 6, stage: 'Regular' }])[1]);
+  assert.equal(other, oriens([{ seed: 5 }])[1]);
 });

@@ -76,7 +76,7 @@ const nopeYep: Template = {
     { x: 540, y: 554, w: 410, h: 380, hint: 'What I do instead', look: 'sign', color: '#5a2c10', align: 'middle', max: 76 },
   ],
   ideas: [
-    ['Going to bed at a normal hour', 'Just one more block'],
+    ['Going to bed at a normal hour', 'Just one more checkpoint'],
     ['Reading the electricity bill', 'Calling it a heating bill'],
     ['Cleaning the dust off the fans', 'Buying one more fan'],
     ['Making myself dinner', 'Feeding my Orien first'],

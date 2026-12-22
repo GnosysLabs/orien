@@ -72,8 +72,8 @@ const bigWave: Template = {
       ${stroke('M410 662V612', '#7a4524', 6)}${path('M412 612Q436 604 460 620Q436 626 412 640Z', '#ff4a5e')}${path('M318 810Q410 782 502 810Q410 824 318 810Z', '#f3bd6c')}
       ${box(600, 780, 34, 104, u('po'), 8)}${box(848, 780, 34, 104, u('po'), 8)}${path('M576 888Q616 858 660 888ZM824 888Q864 858 908 888Z', '#f3bd6c')}
       ${path('M516 668L978 660L984 850L522 858Z', '#5a2c1a', `opacity=".5" filter="${u('b')}"`)}
-      ${path('M514 654Q514 642 526 642L966 636Q978 636 978 648L984 742H510Z', u('pl'))}${path('M508 746H982L976 830Q976 842 964 842L530 846Q518 846 518 834Z', u('pl'))}
-      ${stroke('M524 648L966 642M518 752H972', '#ffe6bc', 6, 'opacity=".9"')}${stroke('M512 744H982', '#7a4524', 5, 'opacity=".6"')}
+      ${path('M514 654Q514 642 526 642L966 636Q978 636 978 648L976 830Q976 842 964 842L530 846Q518 846 518 834Z', u('pl'))}
+      ${stroke('M524 648L966 642', '#ffe6bc', 6, 'opacity=".9"')}
       ${stroke('M540 690Q600 682 640 692M850 716Q910 708 950 718M544 800Q600 808 650 798M860 792Q910 784 946 794', '#a5642e', 4, 'opacity=".4"')}
       ${[[534, 664], [958, 658], [536, 826], [956, 822]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7" fill="#7a4524"/>`).join('')}
       ${stroke('M40 800Q70 730 106 796', '#ffe0d0', 7)}${path('M30 800H116L104 868Q73 880 42 868Z', u('bk'))}${oval(73, 800, 43, 11, '#ffd07a')}${path('M34 800Q74 770 112 800Z', '#f6bd66')}${stroke('M46 826L52 858', '#ffc0b0', 6, 'opacity=".8"')}
@@ -144,7 +144,7 @@ const threeAm: Template = {
     ['Said good night at 10', 'Group chat found a new fan curve'],
     ['One quick look at my shares', 'Three hours later'],
     ['The rig went quiet', 'Now I cannot sleep'],
-    ['Nobody:', 'Me: is anyone else at checkpoint 41?'],
+    ['Nobody:', 'Me: who else is up for the checkpoint?'],
     ['Almost lost my streak', 'By four minutes'],
     ['147 unread messages', 'All about one fan'],
   ],
