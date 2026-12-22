@@ -84,7 +84,7 @@ const news: Template = {
     ['Local rig makes strange noise', 'Owner turns the music up'],
     ['Miner goes to bed on time', 'Neighbours are worried'],
     ['Fan stops for four seconds', 'Entire group chat awake'],
-    ['Orien fed twice today', 'Denies everything'],
+    ['Orien demands a second dinner', 'Denies everything'],
     ['Streak saved with a minute left', 'Witnesses heard screaming'],
     ['Miner explains checkpoints at dinner', 'Guests leave early'],
   ],
