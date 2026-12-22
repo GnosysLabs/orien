@@ -37,6 +37,12 @@ test('every caption, name and hint is in every language, each its own words', ()
   }
 });
 
+test('nothing mentions blocks: Orien has none, only shares and checkpoints', () => {
+  const block = /block|blok|bloc|bloque|bloğ|khối|блок|ब्लॉक|ブロック|블록|区块|區塊|个块|個塊/i;
+  for (const t of templates) for (const word of [t.name, ...t.text.map(s => s.hint), ...t.ideas.flat()])
+    for (const lang of ['en', ...languages]) assert.doesNotMatch(say(word, lang), block, lang);
+});
+
 test('a ready meme is read in any language without the Market', () => {
   const [first, second] = templates[1]!.ideas[0] as [string, string];
   for (const from of ['en', ...languages]) for (const to of ['en', ...languages]) {

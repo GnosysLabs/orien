@@ -49,7 +49,7 @@ ${E(500, 822, 330, 48, `url(#${id}sh)`)}`,
     return i % 3 ? R(x - 13, y - 7, 30, 14, 5, color, turn) : L(`M${x - 18} ${y}q9 -16 18 0t18 0`, color, 9, turn);
   }) + spark(150, 330, 46, '#fff') + spark(868, 268, 58, '#fff') + spark(880, 700, 34, '#fff'),
   cast: [{ x: 45, y: 62, size: 910, mood: 'happy' }],
-  text: [{ x: 40, y: 20, w: 920, h: 165, hint: 'me after one block' }, { x: 40, y: 815, w: 920, h: 165, hint: 'zero regrets', align: 'bottom' }],
+  text: [{ x: 40, y: 20, w: 920, h: 165, hint: 'me after one share' }, { x: 40, y: 815, w: 920, h: 165, hint: 'zero regrets', align: 'bottom' }],
   ideas: [
     ['Found one share', 'Told the whole group chat'],
     ['Day 1 of my streak', 'Basically a veteran'],
@@ -97,7 +97,7 @@ ${L('M522 -10L478 810', '#1a1420', 22, 'opacity=".25"')}${L('M522 -10L478 810', 
     ['One tidy rig', 'Where does this cable go'],
     ['Working from anywhere', 'Anywhere near the breaker'],
     ['Set it and forget it', 'Day 9 of one loose fan'],
-    ['Quiet weekend', 'Checkpoint 4 will not sync'],
+    ['Quiet weekend', 'Every fan at full speed'],
     ['Warm all winter', 'Warm all July too'],
   ],
 };
@@ -130,7 +130,7 @@ ${mug(330, 756, '#23b8b0')}${mug(672, 756, '#7a58e0')}${E(500, 836, 86, 18, '#ff
   ideas: [
     ['It is only one more rig', 'That is what you said four rigs ago'],
     ['The fans help me sleep', 'The street can hear them'],
-    ['I will stop after one more block', 'It is 3am'],
+    ['I will stop after one more share', 'It is 3am'],
     ['The bill is a rounding error', 'It came in a box'],
     ['I named the validator', 'You forgot my birthday'],
     ['My streak is on day 200', 'Our plants are on day zero'],
@@ -159,7 +159,7 @@ ${puffs(id, [[20, 970, 110], [350, 930, 70], [160, 960, 100], [270, 980, 84], [4
   text: [{ x: 30, y: 16, w: 940, h: 150, hint: 'one share later' }, { x: 30, y: 836, w: 940, h: 150, hint: 'forgot the snacks', align: 'bottom' }],
   ideas: [
     ['Got one Rays point', 'Already packing'],
-    ['Be right back', 'Checking on one more block'],
+    ['Be right back', 'Checking on one more rig'],
     ['The fans hit full speed', 'So did the house'],
     ['I said I had a cooling plan', 'Space is very cold'],
     ['Left the group chat for 5 minutes', '412 unread messages'],
