@@ -23,6 +23,11 @@ export const OPERATOR_URL = 'https://gnosyslabs.xyz'
  * `MARKETPLACE=1 bash deploy/site.sh`. */
 export const MARKETPLACE_LIVE = process.env.NEXT_PUBLIC_MARKETPLACE === '1'
 
+/** Whether Connect Your AI Agent (/advanced/ai/) is on the site: its page and
+ * every link to it. Make it true with the Orien Wallet release that has
+ * Connect your AI. Until then NEXT_PUBLIC_AI_AGENT=1 shows it in a preview. */
+export const AI_AGENT_LIVE = false || process.env.NEXT_PUBLIC_AI_AGENT === '1'
+
 /** The first epoch whose mining shares RandomX judges. Set with the release
  * that switches; the network code's LIVE_RANDOMX_FROM is the same number. */
 export const RANDOMX_FROM = 21
