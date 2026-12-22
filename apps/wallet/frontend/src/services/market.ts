@@ -246,6 +246,8 @@ const unitsIn = (whole: number) => BigInt(Math.round(whole * 1e9));
 export interface Reach {
   /** The worst price on the way, in SOL for one ORN: the limit. */
   price: number; orn: number;
+  /** What they come to, each at its own price. */
+  sol: number;
   /** The order lies deeper than one trade reaches, so this stops before it. */
   short: boolean;
 }
@@ -258,7 +260,7 @@ export function reach(side: readonly Row[], row: Row): Reach {
   const taken = path.slice(0, mostFills);
   // Added up in units, so the amount is every order's whole size to the last decimal.
   const units = taken.reduce((sum, r) => sum + unitsIn(r.orn), 0n);
-  return { price: taken[taken.length - 1]?.price ?? row.price, orn: Number(units) / 1e9, short: path.length > taken.length };
+  return { price: taken[taken.length - 1]?.price ?? row.price, orn: Number(units) / 1e9, sol: taken.reduce((sum, r) => sum + r.sol, 0), short: path.length > taken.length };
 }
 /** Sell offers a buy at a limit takes from, cheapest first. */
 export const metAsks = (offers: readonly SellOffer[], meets: (price: number) => boolean) =>
