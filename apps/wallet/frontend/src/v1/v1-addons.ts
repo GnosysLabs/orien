@@ -14,7 +14,8 @@ export { superBurst, SUPER_PRICE } from '../components/superBurst.ts';
 // (OrienV1.playSendEffect, sendEffectOf, firstPlay, sendEffects).
 import { firstPlay, playSendEffect, sendEffectOf, sendEffects } from '../features/looks/sendEffects.ts';
 export { firstPlay, playSendEffect, sendEffectOf, sendEffects };
-import WalletConnect from '../features/walletconnect/WalletConnect.svelte';
+import type WalletConnect from '../features/walletconnect/WalletConnect.svelte';
+import V1WalletConnect from './V1WalletConnect.svelte';
 import V1Portfolio from './V1Portfolio.svelte';
 import type { ComponentProps } from 'svelte';
 import { packs } from '../preferences.svelte.ts';
@@ -62,10 +63,10 @@ import { envelopeLook, miniWheel, slice, SPECKS, wheelSkin, type WheelSkin } fro
 import { track } from '../features/looks/fit';
 import type { Look, Person, Slot } from '../services/community';
 
-let wc: WalletConnect | undefined;
+let wc: V1WalletConnect | undefined;
 export function walletConnect(options?: ComponentProps<typeof WalletConnect>) {
   if (wc) void unmount(wc);
-  wc = options ? mount(WalletConnect, { target: document.querySelector('main')!, props: options }) : undefined;
+  wc = options ? mount(V1WalletConnect, { target: document.querySelector('main')!, props: { language, options } }) as V1WalletConnect : undefined;
 }
 export function openWalletConnect() { wc?.manage(); }
 export function leaveWalletConnect() { wc?.leave(); }

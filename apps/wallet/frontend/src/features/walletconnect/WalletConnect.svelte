@@ -8,6 +8,8 @@
   import type { ProfileChallenge } from '../../services/management.ts';
   import { checkLinkSite, nativeLink, sameLink, linkMethod, authorized, expired, namespaces, nativeChallenge, nativePayment, orienChain, pairing, paymentMethod, requestsEvm, requestsOrien, sessionChains, sessionMatches, signInMethod, site, switchTarget, unsupported } from './protocol.ts';
   import ConnectMark from './Mark.svelte';
+  import { display } from '../../preferences.svelte.ts';
+  import { callDetails, say } from './copy.ts';
   import Pay from './Pay.svelte';
   import { payLink } from './pay.ts';
   import Connections from './Connections.svelte';
@@ -25,6 +27,8 @@
     passwordRequired?: boolean;
   } = $props();
 
+  const words = display();
+  const { t, tr, format, join } = words;
   type Session = SessionTypes.Struct;
   type Pending = PendingRequestTypes.Struct;
   type Proposal = ProposalTypes.Struct;
@@ -462,7 +466,7 @@
 
 {#if exit}
   <section class="screen" id="walletconnect" data-no-i18n hidden>
-    <div class="topline"><button class="back" aria-label="Back" onclick={exit}><ChevronLeft size={20}/></button>
+    <div class="topline"><button class="back" aria-label={t('Back')} onclick={exit}><ChevronLeft size={20}/></button>
       <ConnectMark size={23}/><h2>WalletConnect</h2>
     </div>
     {#if managing}{@render management()}{/if}
@@ -479,79 +483,81 @@
   <div class="wc-titlebar">
     <ConnectMark size={24}/>
     <strong>WalletConnect</strong>
-    {#if !prompt}<button class="wc-close" aria-label="Close" disabled={busy} onclick={back}><X size={19}/></button>{/if}
+    {#if !prompt}<button class="wc-close" aria-label={t('Close')} disabled={busy} onclick={back}><X size={19}/></button>{/if}
   </div>
   <section>
-    {#if error}<p class="wc-warning" role="alert">{error}</p>{/if}
-    {#if note}<p role="status">{note}</p>{/if}
+    {#if error}<p class="wc-warning" role="alert">{say(error, words)}</p>{/if}
+    {#if note}<p role="status">{say(note, words)}</p>{/if}
     {#if prompt}
-      <h2>{prompt.type === 'proposal' ? 'Connect to this app?' : prompt.link ? 'Link wallet to @' + prompt.link.challenge.name + '?' : prompt.payment ? 'Review ORN payment' : prompt.signIn ? 'Sign in with Orien?' : prompt.target ? 'Switch network?' : prompt.review?.summary.fee ? 'Review transaction' : 'Review signature'}</h2>
+      <h2>{prompt.type === 'proposal' ? t('Connect to this app?') : prompt.link ? format('Link wallet to {0}?', '@' + prompt.link.challenge.name) : prompt.payment ? t('Review ORN payment') : prompt.signIn ? t('Sign in with Orien?') : prompt.target ? t('Switch network?') : prompt.review?.summary.fee ? t('Review transaction') : t('Review signature')}</h2>
       <strong class="wc-domain">{prompt.origin}</strong>
-      {#if prompt.verified}<small>Domain matched by WalletConnect Verify</small>
-      {:else}<p class="wc-warning">Unverified website. Only continue if you recognize this exact domain.</p>{/if}
+      {#if prompt.verified}<small>{t('Domain matched by WalletConnect Verify')}</small>
+      {:else}<p class="wc-warning">{t('Unverified website. Only continue if you recognize this exact domain.')}</p>{/if}
       {#if prompt.type === 'proposal'}
         {#if prompt.approved.orien && prompt.approved.eip155}
-          <p class="wc-warning">This website will know both addresses belong to you.</p>
+          <p class="wc-warning">{t('This website will know both addresses belong to you.')}</p>
         {/if}
-        <small>Requested networks</small><p>{sessionChains(prompt.approved).map(chainName).join(' · ')}</p>
+        <small>{t('Requested networks')}</small><p>{sessionChains(prompt.approved).map(chainName).join(' · ')}</p>
         {#if prompt.approved.orien}
-          <small>ORIEN account</small><code>{orien}</code>
+          <small>{t('ORIEN account')}</small><code>{orien}</code>
           {#if prompt.approved.orien.methods.includes(linkMethod)}
-            <p>You’ll review the username before publishing your receiving addresses.</p>
+            <p>{t('You’ll review the username before publishing your receiving addresses.')}</p>
           {/if}
-          <p>This app can see your ORIEN address.{prompt.approved.orien.methods.includes(signInMethod) ? ' It can request sign-ins.' : ''}{prompt.approved.orien.methods.includes(paymentMethod) ? ' It can request ORN payments.' : ' It cannot request ORN payments.'}</p>
+          <p>{join(t('This app can see your ORIEN address.'), prompt.approved.orien.methods.includes(signInMethod) && t('It can request sign-ins.'),
+            prompt.approved.orien.methods.includes(paymentMethod) ? t('It can request ORN payments.') : t('It cannot request ORN payments.'))}</p>
         {/if}
         {#if prompt.approved.eip155}
-          <small>EVM account</small><code>{address}</code>
-          <small>EVM permissions</small><p>{prompt.approved.eip155.methods.map(m => evmPermissions[m] ?? m).join(' · ') || 'View account'}</p>
+          <small>{t('EVM account')}</small><code>{address}</code>
+          <small>{t('EVM permissions')}</small><p>{prompt.approved.eip155.methods.map(m => tr(evmPermissions[m] ?? m)).join(' · ') || t('View account')}</p>
         {/if}
-        <p>Each sign-in, signature or payment requires your approval.</p>
+        <p>{t('Each sign-in, signature or payment requires your approval.')}</p>
       {:else if prompt.payment}
         <strong class="wc-amount">{prompt.payment.amount} ORN</strong>
-        <small>To</small><code>{prompt.payment.to}</code>
-        <small>From</small><code>{prompt.address}</code>
-        <div class="wc-cost"><span>Network fee</span><span>{prompt.payment.fee} ORN</span></div>
-        <div class="wc-cost"><strong>Total</strong><strong>{prompt.payment.total} ORN</strong></div>
-        <p class="wc-warning">Check the recipient. Sending ORN cannot be undone.</p>
-        {#if passwordRequired}<input type="password" autocomplete="off" placeholder="Wallet password" aria-label="Wallet password" bind:value={password}/>{/if}
+        <small>{t('To')}</small><code>{prompt.payment.to}</code>
+        <small>{t('From')}</small><code>{prompt.address}</code>
+        <div class="wc-cost"><span>{t('Network fee')}</span><span>{prompt.payment.fee} ORN</span></div>
+        <div class="wc-cost"><strong>{t('Total')}</strong><strong>{prompt.payment.total} ORN</strong></div>
+        <p class="wc-warning">{t('Check the recipient. Sending ORN cannot be undone.')}</p>
+        {#if passwordRequired}<input type="password" autocomplete="off" placeholder={t('Wallet password')} aria-label={t('Wallet password')} bind:value={password}/>{/if}
       {:else if prompt.link}
-        <small>{walletName || 'ORIEN wallet'}</small><code>{prompt.address}</code>
-        <p>Your wallet name and your ORN, Solana, Bitcoin and shared EVM addresses will be public under <strong>@{prompt.link.challenge.name}</strong>. Anyone can look up their balances.</p>
-        <p>Linking is free. No ORN will be sent.</p>
-        {#if passwordRequired}<input type="password" autocomplete="off" placeholder="Wallet password" aria-label="Wallet password" bind:value={password}/>{/if}
+        <small>{walletName || t('ORIEN wallet')}</small><code>{prompt.address}</code>
+        {@const [before, after] = t('Your wallet name and your ORN, Solana, Bitcoin and shared EVM addresses will be public under {0}. Anyone can look up their balances.').split('{0}')}
+        <p>{before}<strong>@{prompt.link.challenge.name}</strong>{after}</p>
+        <p>{t('Linking is free. No ORN will be sent.')}</p>
+        {#if passwordRequired}<input type="password" autocomplete="off" placeholder={t('Wallet password')} aria-label={t('Wallet password')} bind:value={password}/>{/if}
       {:else if prompt.signIn}
-        <small>Account</small><code>{prompt.address}</code>
-        <p>Prove you own this Orien address to the website above. No ORN will move.</p>
-        <small>One-time challenge</small><code>{prompt.signIn.nonce}</code>
-        {#if passwordRequired}<input type="password" autocomplete="off" placeholder="Wallet password" aria-label="Wallet password" bind:value={password}/>{/if}
+        <small>{t('Account')}</small><code>{prompt.address}</code>
+        <p>{t('Prove you own this Orien address to the website above. No ORN will move.')}</p>
+        <small>{t('One-time challenge')}</small><code>{prompt.signIn.nonce}</code>
+        {#if passwordRequired}<input type="password" autocomplete="off" placeholder={t('Wallet password')} aria-label={t('Wallet password')} bind:value={password}/>{/if}
       {:else if prompt.target}
-        <small>Account</small><code>{prompt.address}</code>
+        <small>{t('Account')}</small><code>{prompt.address}</code>
         <p>{prompt.network} → {chainName('eip155:'+prompt.target)}</p>
       {:else if prompt.review}
-        <small>Account</small><code>{prompt.address}</code>
+        <small>{t('Account')}</small><code>{prompt.address}</code>
         <small>{prompt.network} · {prompt.item.params.request.method}</small>
         {#if !prompt.review.summary.fee}
-          <p class="wc-warning">Signatures can grant access to assets, including future transfers. Check every field.</p>
+          <p class="wc-warning">{t('Signatures can grant access to assets, including future transfers. Check every field.')}</p>
         {/if}
-        <pre>{prompt.review.details}</pre>
+        <pre>{prompt.review.summary.fee ? callDetails(prompt.review.details, words) : prompt.review.details}</pre>
         {#if prompt.review.summary.fee}
-          <small>{prompt.review.summary.estimate ? 'Estimated fee' : 'Maximum fee'}</small>
+          <small>{prompt.review.summary.estimate ? t('Estimated fee') : t('Maximum fee')}</small>
           <strong>{prompt.review.summary.fee}</strong>
         {/if}
-        {#if passwordRequired}<input type="password" autocomplete="off" placeholder="Wallet password" aria-label="Wallet password" bind:value={password}/>{/if}
+        {#if passwordRequired}<input type="password" autocomplete="off" placeholder={t('Wallet password')} aria-label={t('Wallet password')} bind:value={password}/>{/if}
       {/if}
     {:else if catalog && !catalog.addresses && !error && !busy}
-      <h2>Addresses locked on this device</h2>
-      <p>Unlock once to show balances, activity and receiving addresses for every network. No funds move.</p>
-      {#if passwordRequired}<input type="password" autocomplete="off" placeholder="Wallet password" aria-label="Wallet password" bind:value={password}/>{/if}
-      <button class="wc-primary" disabled={busy} onclick={() => run(() => unlock())}>Unlock addresses</button>
-    {:else if !error && !note}<p>Checking the request…</p>{/if}
+      <h2>{t('Addresses locked on this device')}</h2>
+      <p>{t('Unlock once to show balances, activity and receiving addresses for every network. No funds move.')}</p>
+      {#if passwordRequired}<input type="password" autocomplete="off" placeholder={t('Wallet password')} aria-label={t('Wallet password')} bind:value={password}/>{/if}
+      <button class="wc-primary" disabled={busy} onclick={() => run(() => unlock())}>{t('Unlock addresses')}</button>
+    {:else if !error && !note}<p>{t('Checking the request…')}</p>{/if}
   </section>
   {#if prompt}
     <div class="wc-actions">
-      <button disabled={busy} onclick={() => decide(false)}>Decline</button>
+      <button disabled={busy} onclick={() => decide(false)}>{t('Decline')}</button>
       <button class="wc-primary" disabled={busy || (passwordRequired && prompt.type==='request' && !!(prompt.review || prompt.signIn || prompt.payment || prompt.link) && !password)}
-        onclick={() => decide(true)}>{busy ? 'Please wait…' : prompt.type==='proposal' ? 'Connect' : prompt.link ? 'Link wallet' : prompt.payment ? 'Send ORN' : prompt.signIn ? 'Sign in' : prompt.target ? 'Switch' : prompt.review?.summary.fee ? 'Confirm' : 'Sign'}</button>
+        onclick={() => decide(true)}>{busy ? t('Please wait…') : prompt.type==='proposal' ? t('Connect') : prompt.link ? t('Link wallet') : prompt.payment ? t('Send ORN') : prompt.signIn ? t('Sign in') : prompt.target ? t('Switch') : prompt.review?.summary.fee ? t('Confirm') : t('Sign')}</button>
     </div>
   {/if}
 </dialog>

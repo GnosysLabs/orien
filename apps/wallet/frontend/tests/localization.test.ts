@@ -8,11 +8,14 @@ import { pending } from '../src/labels-pending.ts';
 import { marketMessage, marketTemplates } from '../src/features/pets/copy.ts';
 import { byId, lookWords, signDates } from '../src/features/looks/looks.ts';
 import { stakingMessage, stakingTime } from '../src/features/staking/copy.ts';
+import { callDetails, say } from '../src/features/walletconnect/copy.ts';
 import type { Display } from '../src/preferences.svelte.ts';
 
 // The pack validator can't see a label that never went through t() at all.
 test('wallet forms, staking, gift cards, the exchange, the Rays shop, nesting, houses and the Arena have no untranslated static copy', () => {
-  const literals = new Set(['ORN', 'SOL', 'ORN/SOL', 'ORN / SOL', 'Telegram', 'X', 'Discord', 'https://', '7-orbit-lantern', 'Rays', 'Orien Rays', 'Aa']);
+  const literals = new Set(['ORN', 'SOL', 'ORN/SOL', 'ORN / SOL', 'Telegram', 'X', 'Discord', 'https://', '7-orbit-lantern', 'Rays', 'Orien Rays', 'Aa',
+    // WalletConnect: its names, and the copyright line of its license.
+    'WalletConnect', 'WalletConnect Pay', 'Portions © 2025 Reown, Inc. All Rights Reserved']);
   for (const name of [
     'settings/LinkDevice', 'settings/ProfileEditor', 'settings/Featured', 'settings/Wallets', 'settings/AddWallet',
     'staking/Staking', 'staking/Card', 'staking/Sheet', 'staking/Own', 'messages/Envelope', 'messages/Wheel', 'messages/Wins',
@@ -21,6 +24,7 @@ test('wallet forms, staking, gift cards, the exchange, the Rays shop, nesting, h
     'community/Shop', 'community/Rays', 'community/Spotlight', 'looks/Sample',
     'collectables/Collectables', 'collectables/Clip', 'collectables/Viewer', 'collectables/Details', 'community/Pieces', 'pets/NestingPage', 'pets/TwinAsk', 'battle/Arena', 'battle/Adventure', 'orienverse/House',
     'orientube/OrienTube', 'orientube/Comments', 'orientube/CommentComposer', 'orientube/Creator', 'orientube/Maker', 'orientube/Follow', 'orientube/VideoCard',
+    'walletconnect/Connections', 'walletconnect/WalletConnect', 'walletconnect/Pay',
   ]) {
     const source = readFileSync(new URL('../src/features/' + name + '.svelte', import.meta.url), 'utf8');
     function visit(node: unknown) {
@@ -171,4 +175,46 @@ test('every reason OrienTube gives is translated', () => {
   assert.ok(reasons.length >= 10, String(reasons.length));
   const known = new Set<string>(labels);
   for (const reason of reasons) assert.ok(known.has(reason), 'not a label: ' + reason);
+});
+
+// The wallet's own code speaks English to WalletConnect's screens (features/walletconnect/copy.ts).
+test('everything WalletConnect says is translated: refusals, notices and decoded contract calls', () => {
+  const read = (file: string) => readFileSync(new URL('../' + file, import.meta.url), 'utf8').split('\n#[cfg(test)]')[0]!;
+  const known = new Set<string>(labels);
+  const web = ['WalletConnect.svelte', 'Pay.svelte', 'pay.ts', 'protocol.ts'].map(f => read('src/features/walletconnect/' + f)).join('\n');
+  const said = [
+    ...[...web.matchAll(/(?:throw|note =|status =|error =|unsupported =|expired =|warning =) '([^']+)'/g)].map(m => m[1]!.trim()),
+    ...['dapp.rs'].flatMap(f => [...read('../src/chains/evm/' + f).matchAll(/: &str = "([^"]+)"|^\s+"([A-Z][^"\\{}]+\.)"$/gm)].map(m => m[1] ?? m[2]!)),
+    ...['orien.rs', 'orien/link.rs', 'orien/payment.rs'].flatMap(f => [...read('../src/chains/' + f).matchAll(/"([A-Z][^"\\{}]+\.)"/g)].map(m => m[1]!)),
+  ];
+  assert.ok(said.length > 60, String(said.length));
+  for (const sentence of said) assert.ok(known.has(sentence), 'not a label: ' + sentence);
+  const a = '0x' + 'a1'.repeat(20);
+  const calls = [
+    `Send 1.5 ETH to\n${a}`,
+    `Approve spender\n${a}\nAllowance or NFT ID\nUNLIMITED\nThis may allow future transfers without another prompt.`,
+    `Transfer 500 raw units to\n${a}`, `Transfer from ${a}\nTo ${a}\nRaw amount or NFT ID 7`,
+    `Approve ALL assets in this collection for operator\n${a}`, `Revoke approval for ALL assets in this collection for operator\n${a}`,
+    'Deposit native currency', 'Withdraw 9 raw units',
+    `Exact input swap\nFrom ${a}\nTo ${a}\nPool fee 500\nRecipient ${a}\nInput 5 raw units\nMinimum output 4 raw units\nPrice limit 0\nDeadline 99`,
+    `Route\n${a}\n→ ${a}\n\nContract\n${a}\nNative value 0 ETH\nSelector 0x095ea7b3\nCheck the contract address. Decoding cannot guarantee what it will do.`,
+  ];
+  for (const [code, pack] of Object.entries(readPacks())) {
+    const words = { tr: (text: string) => pack.labels[text as keyof typeof pack.labels] ?? text,
+      format: ((key: string, ...values: unknown[]) => words.tr(key).replace(/\{(\d+)\}/g, (_, i) => String(values[i]))) as Display['format'] };
+    for (const call of calls) {
+      const shown = callDetails(call, words);
+      if (code === 'en') { assert.equal(shown, call); continue; }
+      const values = (text: string) => (text.match(/0x\w+|\d+(?:\.\d+)?/g) ?? []).sort();
+      assert.deepEqual(values(shown), values(call), code);
+      shown.split('\n').forEach((line, i) => {
+        // One word can be the same in both languages: Route, Contract, Selector.
+        if (/[a-z]+ [a-z]+/i.test(call.split('\n')[i]!.replace(/0x\w+|ETH/g, ''))) assert.notEqual(line, call.split('\n')[i], `${code}: ${line}`);
+      });
+    }
+    const lost = 'Broadcast not confirmed. Check Activity before trying again. 0xab12';
+    assert.ok(say(lost, words).endsWith(' 0xab12'));
+    if (code !== 'en') assert.notEqual(say(lost, words), lost);
+    assert.equal(say('Something new', words), 'Something new');
+  }
 });

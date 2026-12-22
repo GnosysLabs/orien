@@ -13,6 +13,8 @@
   import { sessionChains } from './protocol.ts';
   import ConnectMark from './Mark.svelte';
   import license from './LICENSE.md?raw';
+  import { display } from '../../preferences.svelte.ts';
+  import { say } from './copy.ts';
 
   let { menu, banner, walletName, mobile, legacy, visit, sessions, icon, chainName, address, orien, busy, ready,
     error, note, canPay, proposing, camera, scanCode, uri = $bindable(), submit, disconnect, passwordRequired, verify, retry }: {
@@ -27,6 +29,8 @@
     verify: (password: string) => void; retry: () => void;
   } = $props();
 
+  const words = display();
+  const { t, format, join, settings } = words;
   onMount(() => visit());
   let adding = $state(false);
   let payOnly = $state(false);
@@ -40,7 +44,7 @@
   let expanded = $state('');
   let confirming = $state('');
   let terms: HTMLDetailsElement;
-  const date = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  const date = $derived(new Intl.DateTimeFormat(settings.language, { month: 'short', day: 'numeric', year: 'numeric' }));
   const dots: Record<string, string> = {
     'orien:mainnet': '#85dacf', 'eip155:1': '#879aff', 'eip155:137': '#a071f2', 'eip155:42161': '#31a6ed', 'eip155:10': '#fd5462',
     'eip155:8453': '#337aff', 'eip155:56': '#efbc34', 'eip155:43114': '#e94a56',
@@ -61,10 +65,10 @@
 </script>
 
 {#snippet verifyEvm()}
-  <p><b>Addresses locked on this device</b><br>Unlock once to show balances, activity and receiving addresses for every network. No funds move.</p>
+  <p><b>{t('Addresses locked on this device')}</b><br>{t('Unlock once to show balances, activity and receiving addresses for every network. No funds move.')}</p>
   <form onsubmit={event => { event.preventDefault(); verify(password); password = ''; }}>
-    {#if passwordRequired}<input type="password" autocomplete="off" placeholder="Wallet password" aria-label="Wallet password" bind:value={password}/>{/if}
-    <button class="wc-add" disabled={busy || (passwordRequired && !password)}>Unlock addresses</button>
+    {#if passwordRequired}<input type="password" autocomplete="off" placeholder={t('Wallet password')} aria-label={t('Wallet password')} bind:value={password}/>{/if}
+    <button class="wc-add" disabled={busy || (passwordRequired && !password)}>{t('Unlock addresses')}</button>
   </form>
 {/snippet}
 
@@ -82,7 +86,7 @@
         <div class="wc-owner">
           {#if !legacy}<h1><ConnectMark size={30}/>WalletConnect</h1>{/if}
           <div class="wc-account">
-            <Wallet size={16}/><span>{walletName || 'Your wallet'}</span>
+            <Wallet size={16}/><span>{walletName || t('Your wallet')}</span>
             {#if orien}<code>ORN {orien.slice(0,6)}…{orien.slice(-4)}</code>
             {:else if address}<code>{address.slice(0,6)}…{address.slice(-4)}</code>{/if}
           </div>
@@ -90,27 +94,27 @@
         {#if (address || orien) && ready}
           <div class="wc-launch">
             {#if canPay && !adding && !uri}
-              <button disabled={busy} onclick={() => { adding = payOnly = true; }}><CreditCard size={17}/>Pay</button>
+              <button disabled={busy} onclick={() => { adding = payOnly = true; }}><CreditCard size={17}/>{t('Pay')}</button>
             {/if}
             <button class="wc-add" disabled={busy} aria-expanded={adding || !!uri} onclick={togglePairing}>
-              <Plus size={18}/>{adding || uri ? 'Cancel' : 'Connect app'}
+              <Plus size={18}/>{adding || uri ? t('Cancel') : t('Connect app')}
             </button>
           </div>
         {/if}
       </div>
 
-      {#if error}<p class="wc-alert" role="alert">{error}</p>{/if}
-      {#if note}<p class="wc-note" role="status">{note}</p>{/if}
+      {#if error}<p class="wc-alert" role="alert">{say(error, words)}</p>{/if}
+      {#if note}<p class="wc-note" role="status">{say(note, words)}</p>{/if}
       {#if !ready}
-        {#if busy}<p role="status">Connecting…</p>
-        {:else}<button disabled={busy} onclick={retry}>Retry</button>{/if}
+        {#if busy}<p role="status">{t('Connecting…')}</p>
+        {:else}<button disabled={busy} onclick={retry}>{t('Retry')}</button>{/if}
       {:else if !address && !orien}
-        <h2>Verify your account</h2>
+        <h2>{t('Verify your account')}</h2>
         {@render verifyEvm()}
       {:else}
         {#if adding || uri}
           <div class="wc-pair">
-            {#if payOnly}<h2>WalletConnect Pay</h2><p>Scan the merchant’s QR code or paste a payment link.</p>{/if}
+            {#if payOnly}<h2>WalletConnect Pay</h2><p>{t('Scan the merchant’s QR code or paste a payment link.')}</p>{/if}
             <input type="file" hidden capture={mobile ? 'environment' : undefined} accept="image/png,image/jpeg,image/webp"
               bind:this={file} onchange={() => {
                 if (!file) return; const image = file.files?.[0]; file.value = '';
@@ -118,25 +122,25 @@
               }}/>
             <div class="wc-options">
               <button disabled={busy} onclick={() => camera ? scanCode(payOnly) : file?.click()}>
-                <Scan size={18}/>{camera || mobile ? 'Scan QR code' : 'Open QR image'}
+                <Scan size={18}/>{camera || mobile ? t('Scan QR code') : t('Open QR image')}
               </button>
-              <button disabled={busy} onclick={paste}><Clipboard size={17}/>Paste link</button>
+              <button disabled={busy} onclick={paste}><Clipboard size={17}/>{t('Paste link')}</button>
             </div>
             {#if pasting || uri}
               <form onsubmit={event => { event.preventDefault(); submit(payOnly); }}>
-                <input type="password" placeholder={payOnly ? 'Paste payment link' : 'Paste wc: link'} aria-label="WalletConnect link" autocomplete="off"
+                <input type="password" placeholder={payOnly ? t('Paste payment link') : t('Paste wc: link')} aria-label={t('WalletConnect link')} autocomplete="off"
                   autocapitalize="off" spellcheck="false" bind:this={input} bind:value={uri}/>
-                <button class="wc-add" disabled={busy || !uri.trim()}>{payOnly || uri.startsWith('https://pay.walletconnect.com/') ? 'Review' : 'Connect'}</button>
+                <button class="wc-add" disabled={busy || !uri.trim()}>{payOnly || uri.startsWith('https://pay.walletconnect.com/') ? t('Review') : t('Connect')}</button>
               </form>
             {/if}
           </div>
         {/if}
-        <h2>Connected apps <span>{sessions.length}</span></h2>
+        <h2>{t('Connected apps')} <span>{sessions.length}</span></h2>
         {#if !sessions.length}
           <div class="wc-empty">
             <ConnectMark size={35}/>
-            <strong>No connected apps</strong>
-            <p>Use a QR code or a WalletConnect link to connect your first app.</p>
+            <strong>{t('No connected apps')}</strong>
+            <p>{t('Use a QR code or a WalletConnect link to connect your first app.')}</p>
           </div>
         {/if}
         {#each sessions as session (session.topic)}
@@ -156,12 +160,12 @@
                 {/await}
               </span>
               <span class="wc-name"><strong><bdi>{name}</bdi></strong><bdi dir="ltr">{domain}</bdi></span>
-              <span class="wc-state">Connected</span>
+              <span class="wc-state">{t('Connected')}</span>
               <ChevronDown size={17}/>
             </button>
             <div class="wc-meta">
-              <span><Layers size={15}/>{chains.length} {chains.length === 1 ? 'network' : 'networks'}</span>
-              <span>Expires {date.format(session.expiry * 1000)}</span>
+              <span><Layers size={15}/>{chains.length === 1 ? t('1 network') : format('{0} networks', chains.length)}</span>
+              <span>{format('Expires {0}', date.format(session.expiry * 1000))}</span>
             </div>
             {#if active}
               <div class="wc-info">
@@ -170,18 +174,18 @@
                     <span style:--dot={dots[id]}>{chainName(id)}</span>
                   {/each}
                 </div>
-                {#if session.namespaces.orien}<small>ORIEN account</small><code>{orien}</code>{/if}
-                {#if session.namespaces.eip155}<small>EVM account</small><code>{address}</code>{/if}
+                {#if session.namespaces.orien}<small>{t('ORIEN account')}</small><code>{orien}</code>{/if}
+                {#if session.namespaces.eip155}<small>{t('EVM account')}</small><code>{address}</code>{/if}
                 {#if confirming === session.topic}
-                  <p>Disconnect from <bdi>{domain}</bdi>?{session.namespaces.eip155 ? ' Existing token approvals will remain active.' : ''}</p>
+                  <p>{join(format('Disconnect from {0}?', domain), !!session.namespaces.eip155 && t('Existing token approvals will remain active.'))}</p>
                   <div class="wc-options">
-                    <button disabled={busy} onclick={() => confirming = ''}>Cancel</button>
+                    <button disabled={busy} onclick={() => confirming = ''}>{t('Cancel')}</button>
                     <button class="wc-remove" disabled={busy} onclick={() => {
                       disconnect(session.topic); confirming = '';
-                    }}>Disconnect</button>
+                    }}>{t('Disconnect')}</button>
                   </div>
                 {:else}
-                  <button class="wc-remove" disabled={busy} onclick={() => confirming = session.topic}><Unlink size={16}/>Disconnect</button>
+                  <button class="wc-remove" disabled={busy} onclick={() => confirming = session.topic}><Unlink size={16}/>{t('Disconnect')}</button>
                 {/if}
               </div>
             {/if}
@@ -189,13 +193,13 @@
         {/each}
         {#if !address}
           <details>
-            <summary><Layers size={16}/>Ethereum networks and Pay<ChevronDown size={15}/></summary>
+            <summary><Layers size={16}/>{t('Ethereum networks and Pay')}<ChevronDown size={15}/></summary>
             {@render verifyEvm()}
           </details>
         {/if}
       {/if}
       <details bind:this={terms} ontoggle={showTerms}>
-        <summary><FileText size={16}/>WalletConnect license<ChevronDown size={15}/></summary>
+        <summary><FileText size={16}/>{t('WalletConnect license')}<ChevronDown size={15}/></summary>
         <small>Portions © 2025 Reown, Inc. All Rights Reserved</small>
         {#each license.trim().split(/\n\s*\n/) as paragraph}
           <p>{#each paragraph.replaceAll('\\.', '.').split('**') as part, i}{#if i % 2}<strong>{part}</strong>{:else}{part}{/if}{/each}</p>
@@ -265,6 +269,7 @@
   }
   article, .wc-empty { background:var(--wc-card); border-radius:17px; border:1px solid var(--line); margin-bottom:12px; }
   .wc-empty { text-align:center; padding:30px 18px; }
+  .wc-empty :global(svg) { display:block; margin:0 auto; }
   .wc-empty strong { display:block; margin:7px 0 4px; }
   .wc-page .wc-empty p { margin:0 auto; max-width:320px; }
   .wc-page button.wc-row { width:100%; padding:19px; gap:13px; background:transparent; text-align:left; border-radius:16px; color:var(--dim); }

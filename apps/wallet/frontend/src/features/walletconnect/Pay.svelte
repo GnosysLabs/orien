@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import Mark from './Mark.svelte';
+  import { display } from '../../preferences.svelte.ts';
+  import { callDetails, say } from './copy.ts';
   import type { DappRequest, Network, Review } from '../../services/portfolio.ts';
   import { amount, paymentNetwork, paymentCall, formUrl, type Gateway, type Options, type Option } from './pay.ts';
 
@@ -10,6 +12,8 @@
     passwordRequired: boolean; consumed: (binding: string, until?: number) => void; close: () => void;
   } = $props();
 
+  const words = display();
+  const { t, format, settings } = words;
   let dialog: HTMLDialogElement;
   let frame = $state<HTMLIFrameElement>();
   let options = $state.raw<Options>();
@@ -173,41 +177,41 @@
   <div class="pay-head"><Mark size={23}/>WalletConnect Pay</div>
   <section>
     {#if info}
-      <small>Merchant</small><h2><bdi>{info.merchant.name}</bdi></h2>
+      <small>{t('Merchant')}</small><h2><bdi>{info.merchant.name}</bdi></h2>
       <strong>{amount(info.amount)}</strong>
       {#if option}<p>{amount(option.amount)} · {network?.name}</p>{/if}
     {/if}
-    {#if error}<p role="alert">{error}</p>
+    {#if error}<p role="alert">{say(error, words)}</p>
     {:else if status}
-      <p role="status">{status}</p>
+      <p role="status">{say(status, words)}</p>
       {#if receipt}<code>{receipt}</code>{/if}
     {:else if form}
-      <p>Additional information required by WalletConnect Pay</p>
-      <iframe title="WalletConnect Pay information" bind:this={frame} src={form} sandbox="allow-scripts allow-forms allow-same-origin" referrerpolicy="no-referrer"></iframe>
+      <p>{t('Additional information required by WalletConnect Pay')}</p>
+      <iframe title={t('WalletConnect Pay information')} bind:this={frame} src={form} sandbox="allow-scripts allow-forms allow-same-origin" referrerpolicy="no-referrer"></iframe>
     {:else if review}
-      <small>Step {index+1} of {actions.length} · {actions[index]?.method}</small>
+      <small>{format('Step {0} of {1}', index + 1, actions.length)} · {actions[index]?.method}</small>
       <code>{account}</code>
-      <p>Check the amounts, permissions and recipient. Approvals may allow future transfers.</p>
-      <pre>{review.details}</pre>
-      {#if review.summary.fee}<p>{review.summary.estimate ? 'Estimated fee' : 'Maximum fee'} · {review.summary.fee}</p>{/if}
-      {#if passwordRequired}<input type="password" placeholder="Wallet password" aria-label="Wallet password" autocomplete="off" bind:value={password}/>{/if}
+      <p>{t('Check the amounts, permissions and recipient. Approvals may allow future transfers.')}</p>
+      <pre>{review.summary.fee ? callDetails(review.details, words) : review.details}</pre>
+      {#if review.summary.fee}<p>{review.summary.estimate ? t('Estimated fee') : t('Maximum fee')} · {review.summary.fee}</p>{/if}
+      {#if passwordRequired}<input type="password" placeholder={t('Wallet password')} aria-label={t('Wallet password')} autocomplete="off" bind:value={password}/>{/if}
     {:else if info && !option}
-      <small>Pay with</small>
+      <small>{t('Pay with')}</small>
       {#each choices as item}
         <button disabled={busy} onclick={() => run(() => choose(item))}>
           {amount(item.amount)} · {paymentNetwork(item, account, networks)?.name}
-          {#if item.collectData} · Info required{/if}
+          {#if item.collectData} · {t('Info required')}{/if}
         </button>
       {/each}
-      <small>Expires {new Date(info.expiresAt * 1000).toLocaleString()}</small>
-    {:else}<p role="status">Loading payment…</p>{/if}
-    {#if error && data.length > 0}<p>Earlier approvals may remain active. Check Activity.</p>{/if}
+      <small>{format('Expires {0}', new Date(info.expiresAt * 1000).toLocaleString(settings.language))}</small>
+    {:else}<p role="status">{t('Loading payment…')}</p>{/if}
+    {#if error && data.length > 0}<p>{t('Earlier approvals may remain active. Check Activity.')}</p>{/if}
   </section>
   <div class="pay-actions">
-    <button disabled={signing} onclick={back}>{error || done || submitted ? 'Close' : 'Cancel'}</button>
+    <button disabled={signing} onclick={back}>{error || done || submitted ? t('Close') : t('Cancel')}</button>
     {#if review && !error}
       <button class="pay" disabled={busy || (passwordRequired && !password)} onclick={() => run(approve)}>
-        {index + 1 === actions.length ? 'Approve and pay' : 'Approve step'}
+        {index + 1 === actions.length ? t('Approve and pay') : t('Approve step')}
       </button>
     {/if}
   </div>
