@@ -121,8 +121,12 @@
   function watchVideo(id: string, message?: number) {
     const from = page;
     if (from === 'OrienTube') { void tube?.watch(id); return; }
+    // Another video may still be playing in the corner.
+    const playing = tube;
     open('OrienTube');
-    if (page === 'OrienTube') tubeStart = { id, from, message };
+    if (page !== 'OrienTube') return;
+    tubeStart = { id, from, message };
+    void playing?.watch(id);
   }
   function leaveTube() {
     const back = tubeStart;
@@ -531,7 +535,7 @@
       if (overlay && event.key === 'Escape') drawer = false;
       else if (page === 'Nexus' && event.key === 'Escape') nexusPage?.home();
       else if (page === 'WalletConnect' && event.key === 'Escape') void leavePage();
-      else if (!overlay) (apps ?? community ?? messages ?? world ?? tube ?? explorer ?? mining ?? staking ?? exchange)?.keyboard(event);
+      else if (!overlay) (apps ?? community ?? messages ?? world ?? (page === 'OrienTube' ? tube : undefined) ?? explorer ?? mining ?? staking ?? exchange)?.keyboard(event);
       return;
     }
     if (event.key === 'Escape') {
@@ -595,7 +599,7 @@
   {#snippet menu()}
     {#if phone}
       {#if page && page !== 'More' && tab === 'More'}
-        <button class="icon back" aria-label={t('Back')} title={t('Back')} onclick={() => { if (page === 'Orienverse') world?.back(); else if (!tube?.back()) page = 'More'; }}><ChevronLeft size={20}/></button>
+        <button class="icon back" aria-label={t('Back')} title={t('Back')} onclick={() => { if (page === 'Orienverse') world?.back(); else if (page !== 'OrienTube' || !tube?.back()) page = 'More'; }}><ChevronLeft size={20}/></button>
       {/if}
     {:else if slim || !split}
       <button class="icon" disabled={sending} aria-label={t('Open') + ' · ' + t('Wallet')} aria-expanded="false"
@@ -632,7 +636,7 @@
           crew={controls?.community && network && viewer ? { load: () => network!.request(viewer!, { kind: 'crew' }), open: () => open('Crew') } : undefined}/>
       {/key}
     </div>
-  {:else if page}
+  {:else if page && page !== 'OrienTube'}
     <div class="page" inert={overlay}>
       {#if page === 'Nexus' && nexus}
         {#key nexus}
@@ -669,11 +673,6 @@
           <Orienverse bind:this={world} {menu} banner={phone || !banner ? banner : pageBanner} {viewer} {chat} community={network} read={controls.messages.world} picture={profiles.picture} exit={() => { if (phone) page = 'More'; else void leavePage(); }}
             signIn={editProfile} adopt={() => openMessages({ pet: true })}/>
         {/key}
-      {:else if page === 'OrienTube'}
-        {#key viewer}
-          <OrienTube bind:this={tube} start={tubeStart?.id} leave={leaveTube} picture={profiles.picture}
-            community={network} memory={feedMemory} tip={() => tipWallet(controls, snapshot)} message={openMessages} profile={showProfile} {menu} {viewer} signIn={editProfile} banner={phone || !banner ? banner : pageBanner}/>
-        {/key}
       {:else if page === 'Collectables'}
         <Collectables bind:this={collectables} {menu} client={network} {viewer} tip={() => tipWallet(controls, snapshot)} banner={phone || !banner ? banner : pageBanner} exit={() => { if (phone) page = 'More'; else void leavePage(); }}/>
       {:else if page === 'Crew' && controls?.community}
@@ -693,7 +692,7 @@
           sendTo={!settings.hidden && controls?.payments && snapshot.payment ? sendTo : undefined}/>
       {/if}
     </div>
-  {:else}
+  {:else if !page}
   <header data-tauri-drag-region inert={overlay}>
     {#if phone}
       <button bind:this={switcher} class="switcher" disabled={sending} aria-haspopup={canSwitch ? 'dialog' : undefined}
@@ -774,6 +773,15 @@
     {/if}
   </div>
   {/if}
+  <!-- Stays while its video plays, so the video carries on in a corner of every other page. -->
+  {#if page === 'OrienTube' || tube?.watching()}
+    <div class="page tube-page" class:away={page !== 'OrienTube'} inert={overlay}>
+      {#key viewer}
+        <OrienTube bind:this={tube} start={tubeStart?.id} leave={leaveTube} away={page !== 'OrienTube'} reopen={() => open('OrienTube')} picture={profiles.picture}
+          community={network} memory={feedMemory} tip={() => tipWallet(controls, snapshot)} message={openMessages} profile={showProfile} {menu} {viewer} signIn={editProfile} banner={phone || !banner ? banner : pageBanner}/>
+      {/key}
+    </div>
+  {/if}
   {#if phone && !sending}
     <PhoneTabs connect={wc ? () => wc?.manage() : undefined} current={tab} unread={mailbox.unread} choose={chooseTab}/>
   {/if}
@@ -799,6 +807,8 @@
   .message-alert { position: absolute; right: 18px; top: 55px; z-index: 2; background: var(--panel); box-shadow: 0 8px 30px #0004; }
   .wide { --left: 224px; }
   .page { grid-area: 1 / 2 / -1 / -1; min-width: 0; min-height: 0; }
+  /* Over the page, under its dialogs. Hidden but for the small player, so clicks pass through. */
+  .tube-page.away { position: relative; z-index: 1; visibility: hidden; }
   .slim .page { grid-column-start: 1; --inset: var(--left); }
   :global(.desktop:not(.frameless)) .workspace:not(.wide) .page { --traffic: 96px; }
   .slim { --left: 60px; }

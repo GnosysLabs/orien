@@ -16,6 +16,8 @@
   import { age, duration, newest, oneVideo, playerUrl, videoLink, views } from './share.ts';
   import { words } from './words.svelte.ts';
   import Languages from '@lucide/svelte/icons/languages';
+  import Expand from '@lucide/svelte/icons/maximize-2';
+  import X from '@lucide/svelte/icons/x';
   import Creator from './Creator.svelte';
   import Maker from './Maker.svelte';
   import Dialog from '../community/Dialog.svelte';
@@ -31,6 +33,7 @@
   import type { Ticket } from './upload.ts';
   import { uploads } from './uploads.svelte.ts';
   import { posterFrom } from './poster.ts';
+  import { corners } from './corner.svelte.ts';
 
   type Video = {
     id: string; creator: string; title: string; created: number; poster: string | null;
@@ -48,13 +51,15 @@
   type Playback = { description?: string; library: number; token: string; expires: number };
 
   // The parent keys this page by account. Never reuse a feed, file or iframe between accounts.
-  let { viewer, menu, banner, picture, signIn, start, leave, current = () => true,
+  let { viewer, menu, banner, picture, signIn, start, leave, away = false, reopen, current = () => true,
     community, memory, tip, message, profile }: {
     /** For creators' profiles: the same loader Community and Messages use. */
     community?: CommunityClient; memory?: FeedMemory; tip?: Tip;
     message?: (target: MessageTarget) => void; profile?: (name: string) => void;
     /** A video opened from a post or chat: it plays at once, and Back calls `leave`. */
     start?: string; leave?: () => void;
+    /** Another page is showing: only the small player does. */
+    away?: boolean; reopen?: () => void;
     viewer?: number; menu: Snippet; banner?: Snippet<[boolean?, boolean?]>;
     picture?: (file: string) => Promise<string>; signIn?: () => void; current?: () => boolean;
   } = $props();
@@ -83,6 +88,15 @@
 
   let feed = $state.raw<Feed>();
   let active = $state<{ video: Video; src: string; description: string }>();
+  // The video plays on in a corner while the list or another page shows. Its frame never moves
+  // in the document, only its style changes: a frame that moves starts over.
+  let docked = $state(false);
+  const mini = $derived(!!active && (docked || away));
+  const shown = $derived(docked ? undefined : active);
+  // Paused by the viewer, or over: nothing to keep playing.
+  let stopped = $state(false);
+  export const watching = () => !!active;
+  const place = corners();
   let playerState = $state<'loading' | 'ready' | 'blocked' | 'slow'>('loading');
   let pending = $state('');
   let tab = $state<'latest' | 'following' | 'mine'>('latest');
@@ -135,7 +149,7 @@
   const featured = $derived(videos.find(v => v.id === drawn) ?? videos[0]);
   $effect(() => {
     if (!viewer || !words.on) return;
-    words.want(viewer, lang, (active ? [active.video] : videos).filter(v => v.state === 'ready'));
+    words.want(viewer, lang, (shown ? [shown.video] : videos).filter(v => v.state === 'ready'));
     if (active?.description) void words.wantDescription(viewer, lang, active.video.id, active.description);
   });
 
@@ -195,7 +209,7 @@
       const still = result.videos.length >= newest && await oneVideo(viewer, playing, direct).catch(() => true);
       if (live && !still && active?.video.id === playing) active = undefined;
     } catch (e) {
-      if (request === stamp) { feed = active = undefined; shelves = {}; error = reason(e); }
+      if (request === stamp) { feed = undefined; if (!mini) active = undefined; shelves = {}; error = reason(e); }
     } finally { if (request === stamp) loading = false; }
   }
 
@@ -214,6 +228,7 @@
     if (uploading || editing) { people?.toast(t(uploading ? 'Finish or close your upload first.' : 'Finish editing your video first.')); return; }
     shareOpen = false;
     if (active?.video.id !== id) await playById(id);
+    else expand();
   }
 
   function show(next: typeof tab) {
@@ -222,14 +237,28 @@
     error = '';
   }
 
+  let left = false;
+  $effect(() => {
+    const gone = away;
+    untrack(() => {
+      if (gone) {
+        if (stopped) active = undefined;
+        shareOpen = false;
+        if (!deleting) removing = undefined;
+        if (people) people.dialog = undefined;
+      } else if (left) void refresh(); // What it lists may be old by now.
+      left = gone;
+    });
+  });
+
   onMount(() => {
     if (viewer) void words.load(viewer, community);
     if (starting) void playById(starting).finally(() => starting = undefined);
     else void refresh();
     const timer = setInterval(() => {
-      if (!document.hidden && !loading && !editing && feed?.videos.some(v => v.state === 'processing')) void refresh();
+      if (!document.hidden && !away && !loading && !editing && feed?.videos.some(v => v.state === 'processing')) void refresh();
     }, 12000);
-    const visible = () => { if (!document.hidden && !loading && !editing) void refresh(); };
+    const visible = () => { if (!document.hidden && !away && !loading && !editing) void refresh(); };
     document.addEventListener('visibilitychange', visible);
     return () => {
       live = false;
@@ -249,7 +278,14 @@
       if (typeof data === 'string') {
         try { data = JSON.parse(data); } catch { return; }
       }
-      if (data?.event === 'ready' || data?.method === 'ready') playerState = 'ready';
+      if (data?.event === 'ready' || data?.method === 'ready') {
+        playerState = 'ready';
+        // Player.js, which Bunny speaks: it tells of these only if asked.
+        for (const value of ['play', 'pause', 'ended']) {
+          frame.contentWindow?.postMessage(JSON.stringify({ context: 'player.js', version: '0.0.11', method: 'addEventListener', value, listener: value }), event.origin);
+        }
+      } else if (data?.event === 'play') stopped = false;
+      else if (data?.event === 'pause' || data?.event === 'ended') stopped = true;
     }
     function blocked(event: SecurityPolicyViolationEvent) {
       if (event.effectiveDirective === 'frame-src' && event.blockedURI.startsWith('https://player.mediadelivery.net')) {
@@ -269,10 +305,12 @@
 
   async function play(video: Video, feature = false) {
     if (pending || video.state !== 'ready') return;
-    if (!active) {
+    if (!shown) {
       returnTop = scroll.scrollTop;
       returnTarget = feature ? '.whole' : `[data-video="${CSS.escape(video.id)}"]`;
     }
+    // It's playing in the corner already.
+    if (docked && active?.video.id === video.id) return expand();
     pending = video.id;
     error = '';
     try {
@@ -280,6 +318,7 @@
       if (pending !== video.id || uploading || !feed) return;
       if (!Number.isSafeInteger(library) || !/^[a-f0-9]{64}$/.test(token) || !Number.isSafeInteger(expires)) throw Error('Invalid playback permission.');
       playerState = 'loading';
+      stopped = docked = false;
       original = '';
       active = { video, description, src: playerUrl(library, video.id, token, expires) };
       scroll.scrollTop = 0;
@@ -289,6 +328,55 @@
     finally { pending = ''; }
   }
 
+  /** Leaves the video's page. It plays on in the corner, unless it's paused or over. */
+  function dock() {
+    if (stopped) active = undefined;
+    else docked = true;
+  }
+
+  /** From the corner back to the video's own page. */
+  function expand() {
+    if (!active || uploading || (editing && docked)) return;
+    if (docked) {
+      docked = false;
+      scroll.scrollTop = 0;
+    }
+    if (away) reopen?.();
+    void tick().then(() => { if (live && shown) backButton?.focus({ preventScroll: true }); });
+  }
+
+  let player = $state<HTMLDivElement>();
+  let drag = $state.raw<{ id: number; x: number; y: number; dx: number; dy: number; moving: boolean }>();
+  function grab(event: PointerEvent) {
+    if (event.button === 0) drag = { id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dy: 0, moving: false };
+  }
+  function move(event: PointerEvent) {
+    if (!drag || event.pointerId !== drag.id) return;
+    if (!event.buttons) { void drop(); return; }
+    const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+    if (!drag.moving) {
+      if (Math.hypot(dx, dy) < 5) return;
+      // Only now, so a plain click still reaches the button under it.
+      player?.querySelector('.bar')?.setPointerCapture(event.pointerId);
+    }
+    drag = { ...drag, dx, dy, moving: true };
+  }
+  async function drop() {
+    if (!drag) return;
+    const moved = drag.moving;
+    const page = player?.offsetParent?.getBoundingClientRect();
+    if (!moved || !player || !page) { drag = undefined; return; }
+    const from = player.getBoundingClientRect();
+    place.right = from.left + from.width / 2 > page.left + page.width / 2;
+    place.bottom = from.top + from.height / 2 > page.top + page.height / 2;
+    drag = undefined;
+    await tick();
+    const to = player.getBoundingClientRect();
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      player.animate([{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    }
+  }
+
   function openCreator(name: string, video: Video) {
     if (saving) return;
     pending = '';
@@ -296,12 +384,12 @@
     removing = undefined;
     // From one of their own videos, their page is already underneath.
     if (creator?.name === name) {
-      if (active) { active = undefined; restore(); }
+      if (shown) { dock(); restore(); }
       return;
     }
-    creator = active ? { name, from: active.video, top: returnTop, target: returnTarget }
+    creator = shown ? { name, from: shown.video, top: returnTop, target: returnTarget }
       : { name, top: scroll.scrollTop, target: `[data-creator="${CSS.escape(video.id)}"]` };
-    active = undefined;
+    if (shown) dock();
     scroll.scrollTop = 0;
     void tick().then(() => { if (live && creator) backButton?.focus({ preventScroll: true }); });
   }
@@ -316,7 +404,7 @@
     creator = undefined;
     returnTop = page.top;
     returnTarget = page.target;
-    if (!active) restore();
+    if (!shown) restore();
   }
 
   function askRemove(video: Video) {
@@ -339,7 +427,7 @@
         const videos = without(s.videos);
         return [k, { ...s, videos, total: s.total - (s.videos.length - videos.length) }];
       }));
-      if (active?.video.id === id) { active = undefined; restore(); }
+      if (active?.video.id === id) { const page = shown; active = undefined; if (page) restore(); }
       removing = undefined;
       void refresh();
     } catch (e) { removeError = reason(e); }
@@ -351,12 +439,12 @@
     if (saving) return;
     removing = undefined;
     editError = '';
-    if (!active) {
+    if (!shown) {
       returnTop = scroll.scrollTop;
       returnTarget = `[data-video="${CSS.escape(video.id)}"]`;
     }
     editing = { video, title: video.title, description: video.description ?? '', poster: '' };
-    if (active) {
+    if (shown) {
       await tick();
       scroll.querySelector('.studio')?.scrollIntoView({ block: 'nearest' });
       return;
@@ -372,12 +460,12 @@
     // A slow save can go through after the wallet stops waiting for it.
     if (editError) void refresh();
     editError = '';
-    if (!active) restore();
+    if (!shown) restore();
   }
 
   function restore() {
     void tick().then(() => {
-      if (!live || active || editing) return;
+      if (!live || shown || editing) return;
       scroll.scrollTop = returnTop;
       scroll.querySelector<HTMLButtonElement>(returnTarget)?.focus({ preventScroll: true });
     });
@@ -484,9 +572,9 @@
     if (uploading) {
       if (!publishing) closeUpload();
     } else if (editing) stopEditing();
-    else if (active) {
-      const shared = active.video.id === start && leave;
-      active = undefined;
+    else if (shown) {
+      const shared = shown.video.id === start && leave;
+      dock();
       if (shared) shared();
       else {
         restore();
@@ -499,7 +587,7 @@
   }
 
   export function keyboard(event: KeyboardEvent) {
-    if ((active || creator) && !editing && !shareOpen && !removing && !people?.dialog && event.key === 'Escape' && !document.fullscreenElement) back();
+    if ((shown || creator) && !editing && !shareOpen && !removing && !people?.dialog && event.key === 'Escape' && !document.fullscreenElement) back();
   }
 </script>
 
@@ -517,7 +605,7 @@
 {/snippet}
 
 {#snippet editor(change: NonNullable<typeof editing>)}
-  <div class="studio" class:below={!!active}>
+  <div class="studio" class:below={!!shown}>
     <h2>{t('Edit video')}</h2>
     {#if change.video.state === 'ready'}
       <div class="cover">
@@ -546,21 +634,50 @@
   </div>
 {/snippet}
 
-<div class="tube cbx-page">
+<!-- On the window: a quick drag is off the bar before it starts. -->
+<svelte:window onpointermove={move} onpointerup={drop} onpointercancel={drop}/>
+<div class="tube cbx-page" class:away>
   <header data-tauri-drag-region>
+    {#if !away}
     {@render menu()}
-    {#if active || uploading || editing || creator}
+    {#if shown || uploading || editing || creator}
       <button class="return" bind:this={backButton} disabled={publishing || saving} onclick={back}>
-        <ArrowLeft size={17}/>{active && editing ? t('Back to video') : active && active.video.id === start && leave ? t('Back') : creator && (active || editing) ? format('Back to {0}', creator.name) : creator?.from ? t('Back to video') : mine ? format('Back to {0}', t('My videos')) : tab === 'following' ? format('Back to {0}', t('Following')) : t(query ? 'Back to results' : 'Back to videos')}
+        <ArrowLeft size={17}/>{shown && editing ? t('Back to video') : shown && shown.video.id === start && leave ? t('Back') : creator && (shown || editing) ? format('Back to {0}', creator.name) : creator?.from ? t('Back to video') : mine ? format('Back to {0}', t('My videos')) : tab === 'following' ? format('Back to {0}', t('Following')) : t(query ? 'Back to results' : 'Back to videos')}
       </button>
     {:else}
       <h1><Clapperboard size={17}/>OrienTube</h1>
     {/if}
     <span class="drag" data-tauri-drag-region></span>
     {@render banner?.(false, true)}
+    {/if}
   </header>
   <div class="stream" bind:this={scroll}>
     <div class="inside">
+      {#if active}
+        <div class="player" class:mini class:left={!place.right} class:top={!place.bottom} class:moving={!!drag} bind:this={player}
+          style:transform={drag?.moving ? `translate(${drag.dx}px, ${drag.dy}px)` : undefined}>
+          <div class="screen">
+            {#key active}
+              <iframe use:monitorPlayer title={titled(active.video)} src={active.src} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>
+            {/key}
+            {#if playerState === 'loading'}
+              <span class="opening" role="status">{t('Loading…')}</span>
+            {:else if playerState === 'blocked'}
+              <span class="opening" role="alert">{t('The wallet blocked the video player. Quit and reopen Orien Wallet.')}</span>
+            {/if}
+          </div>
+          {#if mini}
+            <!-- Dragged by this bar: the picture's own clicks belong to Bunny's controls. -->
+            <div class="bar" role="group" aria-label="OrienTube" onpointerdown={grab}>
+              <button class="name" title={t('Back to video')} aria-label={t('Back to video') + ': ' + titled(active.video)} onclick={expand}>
+                <strong dir="auto">{titled(active.video)}</strong><span>{active.video.creator}</span>
+              </button>
+              <button class="tool" title={t('Back to video')} aria-label={t('Back to video')} onclick={expand}><Expand size={15}/></button>
+              <button class="tool" title={t('Close')} aria-label={t('Close')} onclick={() => { active = undefined; docked = false; }}><X size={17}/></button>
+            </div>
+          {/if}
+        </div>
+      {/if}
       {#if !viewer}
         <div class="empty"><Lock size={30}/><h2>{t('Members only')}</h2>
           <p>{t('Sign in to Orien Network with your wallet to watch community videos.')}</p>
@@ -587,21 +704,11 @@
             <code>{feed.creatorCode}</code>
           {/if}
         </div>
-      {:else if active}
-        {@const playing = active.video}
+      {:else if shown}
+        {@const playing = shown.video}
         {@const plain = original === playing.id}
-        {@const about = words.of(lang, playing.id, active.description)}
+        {@const about = words.of(lang, playing.id, shown.description)}
         <div class="watch">
-          <div class="player">
-            {#key active}
-              <iframe use:monitorPlayer title={titled(playing)} src={active.src} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>
-            {/key}
-            {#if playerState === 'loading'}
-              <span class="opening" role="status">{t('Loading…')}</span>
-            {:else if playerState === 'blocked'}
-              <span class="opening" role="alert">{t('The wallet blocked the video player. Quit and reopen Orien Wallet.')}</span>
-            {/if}
-          </div>
           {#if playerState === 'slow'}
             <div class="tube-row"><p role="status">{t('Still waiting for the player?')}</p>
               <button class="pill" disabled={!!pending} onclick={() => play(playing)}>{t('Try again')}</button>
@@ -618,11 +725,11 @@
               </div>
               <div class="tube-row">
                 {#if scope?.send}<button class="pill" aria-haspopup="dialog" onclick={() => shareOpen = true}><Share2 size={15}/>{t('Share')}</button>{/if}
-                {#if playing.mine}<button class="pill" onclick={() => edit({ ...playing, description: active?.description })}><Pencil size={15}/>{t('Edit')}</button>
+                {#if playing.mine}<button class="pill" onclick={() => edit({ ...playing, description: shown?.description })}><Pencil size={15}/>{t('Edit')}</button>
                   <button class="pill" onclick={() => askRemove(playing)}><Trash size={15}/>{t('Delete')}</button>{/if}
               </div>
             </div>
-            {#if active.description}<p class="description" dir="auto">{!plain && about || active.description}</p>{/if}
+            {#if shown.description}<p class="description" dir="auto">{!plain && about || shown.description}</p>{/if}
             {#if about || words.of(lang, playing.id, playing.title)}
               <button class="original" onclick={() => original = plain ? '' : playing.id}>{t(plain ? 'Show translation' : 'Show original')}</button>
             {/if}
@@ -656,7 +763,7 @@
             <button class="pill" aria-label={t('Translate videos and comments')} title={t('Translate videos and comments')} aria-pressed={words.on}
               disabled={switching} onclick={toggleTranslation}><Languages size={15}/></button>
             <button class="pill" aria-label={t('Refresh')} disabled={loading} onclick={refresh}><Refresh size={15}/></button>
-            <button class="pill publish" disabled={!feed} onclick={() => {active = undefined; uploading = true; scroll.scrollTop = 0;}}><Upload size={15}/>{t('Upload')}</button>
+            <button class="pill publish" disabled={!feed} onclick={() => {uploading = true; scroll.scrollTop = 0;}}><Upload size={15}/>{t('Upload')}</button>
           </div>
         {/if}
         {#if error}<p role="alert">{error}</p>{/if}
@@ -807,9 +914,25 @@
   .details strong { font-size:clamp(24px,4.6cqi,48px); font-weight:620; line-height:1.1; letter-spacing:-.036em; }
   .watch-btn { margin-top:12px; padding:0 18px; background:white; color:#13141f; }
   .watch { margin-bottom:26px; }
-  .player { position:relative; }
+  .screen { position:relative; }
+  .tube { position:relative; }
+  .tube.away { visibility:hidden; }
+  .player.mini { visibility:visible; position:absolute; z-index:3; right:16px; bottom:16px; width:min(320px,calc(100% - 32px)); overflow:hidden;
+    border:1px solid var(--stroke); border-radius:14px; background:var(--rail); box-shadow:0 12px 40px #0007; }
+  .player.mini.left { right:auto; left:calc(16px + var(--inset,0px)); }
+  .player.mini.top { bottom:auto; top:66px; }
+  .player.mini iframe { border-radius:0; }
+  .player.moving iframe { pointer-events:none; }
+  .bar { display:flex; align-items:center; gap:2px; padding:6px 6px 6px 12px; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
+  .moving .bar { cursor:grabbing; }
+  .tube .bar .name { flex:1; min-width:0; display:grid; gap:1px; text-align:left; cursor:inherit; }
+  .bar .name > * { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .bar strong { font-size:13px; font-weight:570; }
+  .bar span { font-size:12px; color:var(--quiet); }
+  .tube .bar .tool { flex:none; display:grid; place-items:center; width:32px; height:32px; border-radius:9px; color:var(--quiet); }
+  .tube .bar .tool:hover { background:var(--selected); color:var(--ink); }
   .opening { position:absolute; inset:0; display:grid; place-items:center; color:#eee; text-align:center; padding:16px; max-width:48ch; margin:auto; pointer-events:none; }
-  .watch iframe, .studio video { display:block; width:100%; aspect-ratio:16 / 9; background:#050509; border:0; border-radius:14px; }
+  .player iframe, .studio video { display:block; width:100%; aspect-ratio:16 / 9; background:#050509; border:0; border-radius:14px; }
   .info { margin-top:clamp(20px,2.5cqi,28px); }
   .info.tube-row { align-items:start; }
   .info > div { min-width:0; }

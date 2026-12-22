@@ -25,6 +25,12 @@ Latest shows playable videos only. Unfinished attempts appear in My videos.
 Back returns to the previous feed tab, search and scroll position. The 16:9
 Bunny player stays mounted while members browse the discussion.
 
+Leaving a playing video, for the list or any other wallet page, shrinks the
+same player into a corner: top right until it's dragged to another one. Its
+bar opens the video's page again or closes it. A paused or finished video
+just closes. The frame never moves in the document, since that would restart
+it; `OrienTube.svelte` stays mounted, hidden, for as long as it plays.
+
 Market stores comments and likes separately from Community posts. Members
 who can watch a video can comment and reply. Top comments sorts by likes,
 then reply count, then recency. Newest first sorts by recency alone.
