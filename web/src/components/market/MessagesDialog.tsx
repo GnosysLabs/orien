@@ -72,7 +72,7 @@ export function MessagesGate() {
   const close = useCallback(() => {
     setQuery(null)
     // On /messages/ there is nothing behind the window.
-    if (onPage) router.push('/community/')
+    if (onPage) router.push('/')
   }, [onPage, router])
 
   const open = query !== null

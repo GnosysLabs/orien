@@ -14,8 +14,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
         ] as const)
       : []),
     ['/paper/', 0.7, 'monthly'],
-    ['/portal/', 0.8, 'hourly'],
-    ['/community/', 0.8, 'hourly'],
     ['/developers/', 0.7, 'monthly'],
     ['/developers/apps/', 0.7, 'monthly'],
     ['/developers/apps/submit/', 0.5, 'monthly'],

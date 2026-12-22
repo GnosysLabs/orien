@@ -1,13 +1,17 @@
 import Link from 'next/link'
-import { ArrowLeftRight, ArrowRight, Gauge, Pickaxe, Scale, ServerCog, ShieldCheck, Sunrise, Wallet } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import type { Metadata } from 'next'
 import { SupplyCurve } from '@/components/SupplyCurve'
-import { NetworkGlobe } from '@/components/NetworkGlobe'
+import { WalletDownload } from '@/components/WalletDownload'
 import { IPhoneApp } from '@/components/IPhoneApp'
 import { AndroidApp } from '@/components/AndroidApp'
+import { Phone, Shot } from '@/components/home/Shot'
+import { Themes } from '@/components/home/Themes'
+import { VillageVideo } from '@/components/home/VillageVideo'
+import { WalletTour } from '@/components/home/WalletTour'
 import { SiteYouTube } from '@/components/SiteYouTube'
-import { DiscordIcon, YouTubeIcon } from '@/components/Header'
-import { DISCORD, INTRODUCTION_VIDEO, INTRODUCTION_VIDEO_ID } from '@/lib/brand'
+import { DiscordIcon } from '@/components/Header'
+import { DISCORD, INTRODUCTION_VIDEO_ID } from '@/lib/brand'
 
 export const metadata: Metadata = {
   title: { absolute: 'Orien: the quantum-proof cryptocurrency, final in a blink' },
@@ -16,115 +20,234 @@ export const metadata: Metadata = {
 
 const BENEFITS = [
   {
-    icon: Gauge,
     title: 'Final in a blink',
     body: 'A payment is final in about a sixth of a second across the internet. No blocks to wait for, no "confirmations", and never stuck behind anyone else’s payment.',
   },
   {
-    icon: ShieldCheck,
     title: 'Ready for quantum computers',
     body: 'Quantum computers will break the signatures most cryptocurrencies rely on today. Orien’s signatures rest on one well-studied building block, the BLAKE3 hash, which they cannot break that way.',
   },
   {
-    icon: Sunrise,
     title: 'A fair launch from nothing',
     body: 'No pre-mine, no sale, no founder’s share. The network started with zero coins, and every coin is earned. Its start was tied to a Bitcoin block announced in advance, so nobody could mine before everyone else.',
   },
   {
-    icon: Scale,
     title: 'A small, fair fee',
     body: '0.1% of each payment, never more than 1 coin. The same share whatever a coin is worth. Fees go to the validators who keep the network running.',
   },
 ]
 
-const WAYS_IN = [
-  {
-    icon: Pickaxe,
-    title: 'Mine',
-    body: 'Lend your computer’s spare power. Every hour, the new coins are shared out among everyone who did work in that hour.',
-  },
-  {
-    icon: ArrowLeftRight,
-    title: 'Exchange',
-    body: 'Buy ORN with SOL, or sell yours for SOL, directly with another person in about a minute. Either both of you get paid, or both get your coins back.',
-  },
-  {
-    icon: ServerCog,
-    title: 'Run a validator',
-    body: 'Stake 10,000 coins behind a server that checks payments. Validators earn the network’s fees, shared by stake.',
-  },
-  {
-    icon: Wallet,
-    title: 'Pay and get paid',
-    body: 'Make a wallet, send and receive. Each payment comes with a receipt anyone can check for themselves.',
-  },
-]
+/** What else is in the wallet, for the list near the end. */
+const ALSO = [
+  ['Ten networks, one wallet', 'Orien, Solana, Bitcoin, Ethereum, Base, BNB, Arbitrum, Polygon, Avalanche and Optimism.'],
+  ['Payments to people', 'Save contacts and pay by name. Every payment comes with a receipt anyone can check.'],
+  ['Crews', 'Mine and stake as a team, meet weekly goals, and climb the leaderboard.'],
+  ['Your own explorer', 'Every checkpoint, wallet and validator on the network, without leaving the app.'],
+  ['WalletConnect', 'Sign in and pay on other apps, and approve each request yourself.'],
+  ['Open source', 'Read every line of it. Your keys stay on your device.'],
+] as const
+
+/** The phone app's pages, left to right. */
+const PHONES = [
+  ['orientube', 'OrienTube on a phone'],
+  ['messages', 'Orien Group Chat on a phone, with a red envelope of ORN'],
+  ['wallet', 'Orien Wallet’s home screen on a phone'],
+  ['orienverse', 'The Orienverse on a phone, during the lantern festival'],
+  ['collectables', 'Collectables on a phone'],
+] as const
+
+const H2 = 'text-balance text-3xl font-bold leading-[1.08] tracking-tight text-ink sm:text-5xl'
+const BODY = 'mt-5 text-base leading-relaxed text-muted sm:text-lg'
+/** Out of the site's column, to the edges of the window. */
+const WIDE = 'relative left-1/2 w-screen -translate-x-1/2'
 
 export default function HomePage() {
   return (
     <div className="mx-auto max-w-[1040px]">
-      {/* Hero */}
-      <section className="pb-14 pt-5 text-center sm:pb-20 sm:pt-7">
-        <p className="mb-5 text-xs font-semibold uppercase tracking-[0.2em] text-muted">Quantum-proof cryptocurrency</p>
-        <h1 className="mx-auto max-w-3xl text-balance text-4xl font-bold leading-[1.1] tracking-tight text-ink sm:text-6xl">
-          The cryptocurrency that settles in a blink, <span className="pearl-text bg-clip-text text-transparent">built for the quantum age.</span>
+      {/* Hero: the wallet itself */}
+      <section className="pt-5 text-center sm:pt-4">
+        <h1 className="mx-auto max-w-5xl text-balance text-[2.6rem] font-bold leading-[1.02] tracking-[-0.035em] text-ink sm:text-6xl">
+          No other coin <span className="pearl-text bg-clip-text text-transparent">comes with this.</span>
         </h1>
-        <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-muted sm:text-lg">
-          Orien is a new cryptocurrency. Payments are final in a fraction of a second, they never wait in line,
-          and every signature is designed to stay safe when quantum computers arrive.
+        <p className="mx-auto mt-5 max-w-2xl text-balance text-base leading-relaxed text-muted sm:text-lg">
+          Orien is a quantum-proof cryptocurrency that settles in a blink. Its wallet is where you mine it, trade it,
+          send it, and meet everyone else who does.
         </p>
+        <div className="mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
+          <Link href="/try/" className="pearl-fill flex h-12 items-center gap-2 rounded-xl px-6 font-bold transition hover:brightness-105">
+            Get Orien Wallet <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
+          <p className="text-sm text-muted">Free for Mac, Windows, Linux, iPhone and Android</p>
+        </div>
         <IPhoneApp />
         <AndroidApp />
+      </section>
+      <section aria-label="Look around Orien Wallet" className={`${WIDE} mt-12 px-4 md:mt-8`}>
+        <div className="mx-auto max-w-[897px]"><WalletTour /></div>
+      </section>
 
-        {/* The introduction video, from YouTube: our own poster until played, then YouTube's player. */}
-        <div className="mx-auto mt-10 max-w-3xl">
-          <SiteYouTube
-            id={INTRODUCTION_VIDEO_ID}
-            poster="/intro-video-poster.jpg"
-            label="A quantum-proof cryptocurrency you mine on your own computer"
-          />
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              href="/try/"
-              className="pearl-fill flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-bold transition hover:brightness-105"
-            >
-              Get started <ArrowRight className="h-4 w-4" aria-hidden />
-            </Link>
-            <a
-              href={INTRODUCTION_VIDEO}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex h-11 items-center gap-2 rounded-xl border border-line bg-bg px-5 text-sm font-semibold text-ink transition hover:border-pearl"
-            >
-              <YouTubeIcon className="h-4 w-4" /> Watch on YouTube
-            </a>
+      {/* Mine */}
+      <section className="grid items-center gap-10 pt-28 sm:pt-40 lg:grid-cols-[0.8fr_1.2fr] lg:gap-14">
+        <div>
+          <h2 className={H2}>Press one button. Earn ORN.</h2>
+          <p className={BODY}>
+            Mining runs on the computer you already have. The wallet tests your processor, finds its sweet spot, and
+            every hour the new ORN is shared among everyone who worked for it.
+          </p>
+          <p className={BODY}>
+            Rather let your ORN do the work? Stakers share a quarter of every hour’s new coins.
+          </p>
+        </div>
+        <Shot name="mining" crop={[224, 98, 1136, 590]} small={[224, 98, 640, 560]} className="rounded-xl ring-1 ring-white/15 xl:-mr-24"
+          alt="Mining in Orien Wallet: speed, share of the network and the processor’s sweet spot" />
+      </section>
+
+      {/* Trade */}
+      <section className="pt-28 sm:pt-40">
+        <div className="grid gap-x-14 lg:grid-cols-[1.1fr_0.9fr] lg:items-end">
+          <h2 className={H2}>A full exchange, with nobody in the middle.</h2>
+          <p className={BODY}>
+            Live charts, an order book, and trades straight between two wallets. Either both of you get paid, or both
+            get your coins back.
+          </p>
+        </div>
+        <Shot name="exchange" crop={[224, 48, 1136, 580]} small={[224, 48, 545, 580]} className="mt-10 rounded-xl ring-1 ring-white/15 sm:mt-14 xl:-mx-16"
+          alt="ORN and SOL on Orien Wallet’s exchange: price chart, order book and buy form" />
+      </section>
+
+      {/* The Orienverse, moving, from edge to edge */}
+      <section className={`${WIDE} mt-28 sm:mt-40`}>
+        <div className="relative overflow-hidden">
+          <VillageVideo className="block h-[68vh] min-h-[440px] w-full object-cover sm:h-[92vh]" />
+          <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black to-transparent" aria-hidden />
+          <div className="absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black via-black/70 to-transparent" aria-hidden />
+          <div className="absolute inset-x-0 bottom-0 px-4 pb-2">
+            <div className="mx-auto max-w-[1040px]">
+              <h2 className="text-balance text-4xl font-bold leading-[1.02] tracking-[-0.03em] text-white sm:text-7xl">It has its own world.</h2>
+              <p className="mt-4 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg">
+                Adopt an Orien. Feed it, dress it up, give it a house. The village has weather, festivals and a
+                newspaper, and life goes on there while you’re away.
+              </p>
+            </div>
           </div>
         </div>
       </section>
-
-      {/* Benefits */}
-      <section aria-label="Why Orien" className="grid gap-4 sm:grid-cols-2">
-        {BENEFITS.map(({ icon: Icon, title, body }) => (
-          <div key={title} className="rounded-2xl border border-line bg-surface p-6">
-            <Icon className="mb-4 h-6 w-6 text-pearl" strokeWidth={1.75} aria-hidden />
-            <h2 className="mb-2 text-lg font-semibold text-ink">{title}</h2>
-            <p className="text-sm leading-relaxed text-muted">{body}</p>
-          </div>
-        ))}
+      <section className="grid items-center gap-10 pt-16 sm:pt-24 lg:grid-cols-[1.25fr_0.75fr] lg:gap-14">
+        <Shot name="battle" crop={[224, 50, 1136, 800]} small={[224, 112, 600, 690]} className="rounded-xl ring-1 ring-white/15 xl:-ml-24"
+          alt="A battle in the Orienverse between Moss and Echo" />
+        <div>
+          <h2 className="text-balance text-2xl font-bold tracking-tight text-ink sm:text-4xl">Then take it into battle.</h2>
+          <p className={BODY}>
+            Pick your moves, read the skies, and bring a friend’s Orien along. It’s a proper game, and it lives next to
+            your balance.
+          </p>
+        </div>
       </section>
 
-      {/* What makes it different */}
-      <section className="mx-auto max-w-2xl py-20 text-center">
-        <h2 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">No blocks. No waiting in line.</h2>
-        <p className="mt-5 leading-relaxed text-muted">
-          Most cryptocurrencies put every payment in the world into one queue and settle them a block at a time.
-          Orien doesn’t. Each account numbers its own payments, and validators sign off on each one as it arrives. Once
-          an hour they pause for a moment to agree on a snapshot of every balance. That is the only time they need to
-          agree on anything.
+      {/* People */}
+      <section className="pt-28 sm:pt-40">
+        <h2 className={`${H2} max-w-3xl`}>You won’t be holding it alone.</h2>
+        <p className={`${BODY} max-w-2xl`}>
+          Chat with everyone, message a friend, tip a good post, or drop a red envelope and watch people race to open
+          it. Messages arrive in your language, whichever of fifteen that is.
         </p>
-        <Link href="/how-it-works/" className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-pearl hover:underline">
-          Read how it works <ArrowRight className="h-4 w-4" aria-hidden />
-        </Link>
+        <div className="relative mt-10 sm:mt-14">
+          <Shot name="messages" crop={[224, 0, 1136, 850]} small={[552, 0, 640, 850]} className="rounded-xl ring-1 ring-white/15 sm:mr-[16%] xl:-ml-16"
+            alt="Orien Group Chat, with members, OrienBot and someone’s Orien joining in" />
+          <Phone name="messages" className="absolute -bottom-14 right-0 hidden w-[25%] sm:block xl:-right-10"
+            alt="The same chat on a phone, with a red envelope of ORN" />
+        </div>
+      </section>
+
+      {/* Watch and collect */}
+      <section className="grid gap-x-10 gap-y-16 pt-32 sm:pt-52 lg:grid-cols-12">
+        <div className="lg:col-span-7 xl:-ml-16">
+          <Shot name="orientube" crop={[224, 50, 1136, 800]} small={[240, 130, 580, 580]} className="rounded-xl ring-1 ring-white/15" alt="OrienTube: a featured video and the latest from members" />
+          <h2 className="mt-6 text-2xl font-bold tracking-tight text-ink sm:text-3xl">OrienTube</h2>
+          <p className="mt-2 max-w-md leading-relaxed text-muted">
+            Videos from members, right inside the wallet, with subtitles in your language.
+          </p>
+        </div>
+        <div className="lg:col-span-5 xl:-mr-16 lg:pt-40">
+          <Shot name="collectables" crop={[249, 292, 814, 552]} small={[249, 292, 545, 552]} className="rounded-xl ring-1 ring-white/15" alt="Pieces of the collection Genesis At The End" />
+          <h2 className="mt-6 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Collectables</h2>
+          <p className="mt-2 max-w-md leading-relaxed text-muted">
+            Moving art with one owner each. Buy a piece with ORN, show it on your profile, sell it whenever you like.
+          </p>
+        </div>
+      </section>
+
+      {/* Mini apps */}
+      <section className="grid items-center gap-10 pt-28 sm:pt-40 lg:grid-cols-[0.75fr_1.25fr] lg:gap-14">
+        <div>
+          <h2 className={H2}>It even has its own apps.</h2>
+          <p className={BODY}>
+            Sixty thousand books with a librarian. Tarot, shooters, a paper theatre, homepages like it’s 1999. Add one
+            and it opens right inside the wallet on your computer.
+          </p>
+          <Link href="/developers/apps/" className="mt-5 inline-flex items-center gap-1.5 font-semibold text-pearl hover:underline">
+            Make your own <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
+        </div>
+        <Shot name="apps" crop={[250, 170, 730, 640]} className="rounded-xl ring-1 ring-white/15 xl:-mr-24"
+          alt="Mini apps in Orien Wallet: Alexandria, Arcanum Nexus, Curiouser and Cyberscape" />
+      </section>
+
+      {/* The phone app */}
+      <section className={`${WIDE} pt-28 sm:pt-40`}>
+        <div className="mx-auto max-w-[1040px] px-4 text-center">
+          <h2 className={`${H2} mx-auto`}>It fits in your pocket, too.</h2>
+          <p className={`${BODY} mx-auto max-w-xl`}>
+            The same wallet, the same people and the same Orien, on iPhone and Android.
+          </p>
+        </div>
+        <div className="mt-10 flex snap-x snap-mandatory items-start gap-5 overflow-x-auto px-[14vw] pb-16 sm:mt-14 sm:gap-6 lg:justify-center lg:overflow-visible lg:px-6">
+          {PHONES.map(([name, alt], i) => (
+            <Phone key={name} name={name} alt={alt}
+              className={`w-[72vw] max-w-[270px] shrink-0 snap-center lg:w-[17.5vw] ${['lg:mt-20', 'lg:mt-8', 'max-lg:order-first', 'lg:mt-8', 'lg:mt-20'][i]}`} />
+          ))}
+        </div>
+      </section>
+
+      {/* Themes */}
+      <section className="pt-28 sm:pt-40">
+        <h2 className={`${H2} mb-10 sm:mb-14`}>Make it look like yours.</h2>
+        <div className="xl:-mx-16"><Themes /></div>
+      </section>
+
+      {/* Everything else */}
+      <section className="pt-28 sm:pt-40">
+        <h2 className={H2}>And that’s still not all of it.</h2>
+        <dl className="mt-10 grid gap-x-14 sm:mt-14 sm:grid-cols-2">
+          {ALSO.map(([title, body]) => (
+            <div key={title} className="border-t border-line py-6">
+              <dt className="text-lg font-semibold text-ink">{title}</dt>
+              <dd className="mt-1.5 leading-relaxed text-muted">{body}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      {/* The coin itself */}
+      <section className="pt-28 sm:pt-40">
+        <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-14">
+          <div>
+            <h2 className={H2}>The coin underneath is just as good.</h2>
+            <p className={BODY}>No blocks. No waiting in line. Validators sign off on each payment as it arrives.</p>
+            <Link href="/how-it-works/" className="mt-5 inline-flex items-center gap-1.5 font-semibold text-pearl hover:underline">
+              Read how it works <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+          </div>
+          <SiteYouTube id={INTRODUCTION_VIDEO_ID} poster="/intro-video-poster.jpg" label="A quantum-proof cryptocurrency you mine on your own computer" />
+        </div>
+        <dl className="mb-16 mt-14 grid gap-x-14 sm:grid-cols-2">
+          {BENEFITS.map(({ title, body }) => (
+            <div key={title} className="border-t border-line py-6">
+              <dt className="text-lg font-semibold text-ink">{title}</dt>
+              <dd className="mt-1.5 leading-relaxed text-muted">{body}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
 
       {/* The coin */}
@@ -154,25 +277,8 @@ export default function HomePage() {
         <SupplyCurve />
       </section>
 
-      {/* The network, live */}
-      <NetworkGlobe />
-
-      {/* Ways in */}
-      <section className="py-20">
-        <h2 className="text-center text-2xl font-bold tracking-tight text-ink sm:text-3xl">Four ways to take part</h2>
-        <div className="mt-8 grid gap-4 sm:grid-cols-2">
-          {WAYS_IN.map(({ icon: Icon, title, body }) => (
-            <div key={title} className="rounded-2xl border border-line bg-surface p-6">
-              <Icon className="mb-4 h-6 w-6 text-pearl" strokeWidth={1.75} aria-hidden />
-              <h3 className="mb-2 font-semibold text-ink">{title}</h3>
-              <p className="text-sm leading-relaxed text-muted">{body}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
       {/* The community */}
-      <section className="mb-6 flex flex-col items-center gap-6 rounded-3xl border border-line bg-surface p-6 text-center sm:flex-row sm:p-8 sm:text-left">
+      <section className="mt-20 flex flex-col items-center gap-6 rounded-3xl border border-line bg-surface p-6 text-center sm:flex-row sm:p-8 sm:text-left">
         <span className="pearl-fill grid h-14 w-14 shrink-0 place-items-center rounded-2xl" aria-hidden>
           <DiscordIcon className="h-7 w-7" />
         </span>
@@ -193,28 +299,14 @@ export default function HomePage() {
       </section>
 
       {/* Closing invitation */}
-      <section className="mb-6 rounded-3xl border border-line bg-surface px-6 py-12 text-center sm:px-10">
-        <h2 className="text-balance text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-          Every coin is earned. Start earning yours.
+      <section className="pb-24 pt-28 text-center sm:pb-36 sm:pt-44">
+        <h2 className="text-balance text-4xl font-bold leading-[1.02] tracking-[-0.03em] text-ink sm:text-7xl">
+          Come and see for yourself.
         </h2>
-        <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-muted">
-          Make a wallet and start mining in a few minutes, on any computer.
-        </p>
-        <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-          <Link
-            href="/try/"
-            className="pearl-fill flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-bold transition hover:brightness-105"
-          >
-            Get started <ArrowRight className="h-4 w-4" aria-hidden />
-          </Link>
-          <Link
-            href="/how-it-works/"
-            className="flex h-11 items-center rounded-xl border border-line bg-bg px-5 text-sm font-semibold text-ink transition hover:border-pearl"
-          >
-            How it works
-          </Link>
-        </div>
+        <WalletDownload bare />
       </section>
+
+      <p className="pb-6 text-center text-xs text-muted">Screens show sample accounts, balances and prices.</p>
     </div>
   )
 }

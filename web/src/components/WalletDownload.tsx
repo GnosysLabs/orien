@@ -81,13 +81,15 @@ function Hint({ platform }: { platform: Platform }) {
 }
 
 /** Orien Wallet's download: one big button for this device, the others
- * beside it. Picking another device shows its button and its install tip. */
-export function WalletDownload() {
+ * beside it. Picking another device shows its button and its install tip.
+ * `bare` leaves out the box, the icon and the name, for a page that sets its own scene. */
+export function WalletDownload({ bare = false }: { bare?: boolean }) {
   const [platform, setPlatform] = useState<Device | null>(null)
   useEffect(() => setPlatform(detect()), [])
 
   return (
-    <section className="rounded-2xl border border-line bg-surface p-6 text-center sm:p-10">
+    <section className={bare ? 'text-center' : 'rounded-2xl border border-line bg-surface p-6 text-center sm:p-10'}>
+      {!bare && <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/iphone-app-icon.png"
@@ -98,23 +100,24 @@ export function WalletDownload() {
       <p className="mx-auto mt-2 max-w-md leading-relaxed text-muted">
         Hold, send, mine and swap ORN.
       </p>
+      </>}
 
       {platform !== 'other' && (
         <div className="mt-8 flex min-h-12 justify-center">
           {platform ? <MainButton platform={platform} /> : <span className="h-12" aria-hidden />}
         </div>
       )}
-      <p className="mx-auto mt-4 min-h-10 max-w-md text-sm leading-relaxed text-muted">
+      <p className="mx-auto mt-4 min-h-10 max-w-md text-balance text-sm leading-relaxed text-muted">
         {platform === 'other'
           ? 'Orien Wallet is for Mac, Windows, Linux, iPhone and Android. Pick yours below.'
           : platform && <Hint platform={platform} />}
       </p>
 
-      <div className="mt-8 border-t border-line pt-6">
-        <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-muted">
+      <div className={bare ? 'mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-2' : 'mt-8 border-t border-line pt-6'}>
+        <p className={bare ? 'text-sm text-muted' : 'mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-muted'}>
           {platform === 'other' ? 'Available for' : 'Also for'}
         </p>
-        <div className="flex min-h-9 flex-wrap justify-center gap-2">
+        <div className={`flex min-h-9 flex-wrap justify-center ${bare ? 'gap-0.5' : 'gap-2'}`}>
           {(platform ? (Object.keys(NAMES) as Platform[]) : [])
             .filter((other) => other !== platform)
             .map((other) => (
@@ -122,7 +125,9 @@ export function WalletDownload() {
                 key={other}
                 type="button"
                 onClick={() => setPlatform(other)}
-                className="h-9 rounded-lg border border-line bg-bg px-4 text-sm font-semibold text-ink transition hover:border-pearl"
+                className={bare
+                  ? 'h-9 rounded-lg px-2.5 text-sm font-semibold text-ink underline decoration-white/25 underline-offset-4 transition hover:decoration-pearl'
+                  : 'h-9 rounded-lg border border-line bg-bg px-4 text-sm font-semibold text-ink transition hover:border-pearl'}
               >
                 {NAMES[other]}
               </button>

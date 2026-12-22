@@ -7,7 +7,6 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   Activity,
-  AppWindow,
   BookOpen,
   Code2,
   FileText,
@@ -17,6 +16,7 @@ import {
   Monitor,
   Smartphone,
   Terminal,
+  Upload,
   Compass,
   Rocket,
   type LucideIcon,
@@ -26,17 +26,14 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Image as ImageIcon,
-  MessageCircle,
   Newspaper,
   FaceSlightlySmilingPlus,
 } from "lucide-react";
-import { COMMUNITY_LIVE, MARKETPLACE_LIVE } from "@/lib/brand";
+import { MARKETPLACE_LIVE } from "@/lib/brand";
 import { SIDEBAR } from "@/lib/nav";
-import { NotificationBell } from "./NotificationBell";
-import { AccountMenu } from "./AccountMenu";
-import { useMe } from "@/lib/useMe";
 import { Wordmark } from "./Wordmark";
 import { LanguagePicker } from "./LanguagePicker";
+import { DeveloperAccount, onAccountPages } from "./DeveloperAccount";
 import { ANDROID_APK, AndroidInstall } from "./AndroidDownload";
 
 type NavItem = {
@@ -46,13 +43,7 @@ type NavItem = {
   short?: string;
   icon: LucideIcon;
   match?: (pathname: string) => boolean;
-  /** Left out of the phone's bottom bar, which has room for four. */
-  wide?: boolean;
 };
-
-/** The Portal: Orien Wallet's own screens, in the browser, under this bar. It brings its own
- * styles (components/PortalFrame.tsx), so its links load it in full. */
-const PORTAL = "/portal/";
 
 const ITEMS: NavItem[] = [
   {
@@ -72,18 +63,7 @@ const ITEMS: NavItem[] = [
     label: "Explorer",
     icon: Activity,
     match: () => false,
-    wide: true,
   },
-  ...(COMMUNITY_LIVE
-    ? [
-        {
-          href: PORTAL,
-          label: "Portal",
-          icon: AppWindow,
-          match: (p: string) => p.startsWith(PORTAL),
-        },
-      ]
-    : []),
   {
     href: "/try/",
     label: "Get started",
@@ -311,6 +291,7 @@ const ADVANCED: MenuItem[] = [
 const BUILD: MenuItem[] = [
   { href: "/developers/", label: "Developers", detail: "Everything you need to build with Orien", icon: Code2 },
   { href: "/developers/apps/", label: "Orien Mini Apps", detail: "Apps and games that open inside Orien Wallet", icon: FaceSlightlySmilingPlus },
+  { href: "/developers/apps/submit/", label: "Submit an app", detail: "Sign in, send your app and follow its review", icon: Upload },
   { href: "/developers/exchanges/", label: "Exchanges", detail: "Listing ORN: what an exchange needs", icon: Landmark },
   { href: "https://explorer.orien.network/api/", label: "Explorer API", detail: "The network's figures, as JSON", icon: Activity },
   { href: "/brand/", label: "Logos", detail: "The ORN coin icon, as SVG and PNG", icon: ImageIcon },
@@ -357,57 +338,17 @@ export function DiscordIcon({ className = "" }: { className?: string }) {
   );
 }
 
-/** Links in the top bar on their own, beside its menus. */
-const TOP = [PORTAL, "https://explorer.orien.network/"];
+/** On its own at the end of the top bar, after its menus. */
+const EXPLORER = "https://explorer.orien.network/";
 
 const isActive = (item: NavItem, pathname: string) =>
   item.match ? item.match(pathname) : pathname === item.href;
 
-/** Messages, beside the notifications: the inbox, with how many
- * conversations wait unread. For everyone signed in, Market or not. */
-function MessagesButton() {
-  const pathname = usePathname();
-  const { account, unread } = useMe();
-  if (account === undefined) {
-    return (
-      <span className="if-member" aria-hidden>
-        <span className="flex h-9 w-9 items-center justify-center text-muted">
-          <MessageCircle className="h-5 w-5" strokeWidth={2} />
-        </span>
-      </span>
-    );
-  }
-  if (!account) return null;
-  const on = pathname.startsWith("/messages");
-  return (
-    <Link
-      href="/messages/"
-      aria-label={unread > 0 ? `Messages: ${unread} unread` : "Messages"}
-      aria-current={on ? "page" : undefined}
-      title="Messages"
-      className={`relative flex h-9 w-9 items-center justify-center rounded-lg transition hover:bg-raised/60 hover:text-ink ${
-        on ? "bg-raised text-ink" : "text-muted"
-      }`}
-    >
-      <MessageCircle className="h-5 w-5" strokeWidth={2} aria-hidden />
-      {unread > 0 && (
-        <span className="num absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-stop px-1 text-[11px] font-bold leading-none text-white ring-2 ring-bg">
-          {unread > 99 ? "99+" : unread}
-        </span>
-      )}
-    </Link>
-  );
-}
-
 export function Header() {
   const pathname = usePathname();
   const onTry = pathname.startsWith("/try");
-  // Get started is for newcomers: once signed in, people are past it.
-  const { account } = useMe();
   // The admin dashboard is its own place: just the wordmark.
   const admin = pathname.startsWith("/admin");
-  // The Portal has its own messages, bell and account, right below this bar. Signing in is here, as on every page.
-  const portal = pathname.startsWith(PORTAL);
 
   return (
     <header className={`sticky top-0 ${admin ? "z-50" : "z-30"} print:hidden border-b border-line/70 bg-bg/55 backdrop-blur-md ${SIDEBAR && !admin ? "lg:hidden" : ""}`}>
@@ -432,34 +373,16 @@ export function Header() {
             aria-label="Pages"
             className="ml-3 hidden items-center gap-1 lg:flex"
           >
-            {ITEMS.filter((item) => TOP.includes(item.href)).map((item) => {
-              const on = isActive(item, pathname);
-              const Icon = item.icon;
-              const Anchor = item.href === PORTAL ? "a" : Link;
-              return (
-                <Anchor
-                  key={item.href}
-                  href={item.href}
-                  aria-current={on ? "page" : undefined}
-                  className={`relative flex h-9 items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-sm font-semibold transition ${
-                    on
-                      ? "bg-raised text-ink"
-                      : "text-muted hover:bg-raised/60 hover:text-ink"
-                  }`}
-                >
-                  <Icon
-                    className={`hidden h-4 w-4 shrink-0 ${on ? "text-pearl" : ""}`}
-                    strokeWidth={2}
-                    aria-hidden
-                  />
-                  <span>{item.label}</span>
-                </Anchor>
-              );
-            })}
             <NavMenu label="Learn" icon={BookOpen} items={LEARN} on={LEARN.some((i) => pathname.startsWith(i.href))} />
             <NavMenu label="Build" icon={Code2} items={BUILD} on={pathname.startsWith("/developers") || pathname.startsWith("/brand")} />
             <DownloadsMenu />
             <NavMenu label="Advanced" icon={SlidersHorizontal} items={ADVANCED} on={pathname.startsWith("/advanced")} />
+            <a
+              href={EXPLORER}
+              className="flex h-9 items-center whitespace-nowrap rounded-lg px-2.5 text-sm font-semibold text-muted transition hover:bg-raised/60 hover:text-ink"
+            >
+              Explorer
+            </a>
           </nav>
         )}
 
@@ -471,7 +394,7 @@ export function Header() {
               rel="noopener noreferrer"
               aria-label="Join Orien on Discord"
               title="Join Orien on Discord"
-              className="hidden h-9 w-8 items-center justify-center rounded-lg text-muted transition hover:bg-raised/60 hover:text-ink lg:flex"
+              className="hidden h-9 w-8 items-center justify-center rounded-lg text-muted transition hover:bg-raised/60 hover:text-ink xl:flex"
             >
               <DiscordIcon className="h-5 w-5" />
             </a>
@@ -481,7 +404,7 @@ export function Header() {
               rel="noopener noreferrer"
               aria-label="Follow Orien on X"
               title="Follow Orien on X"
-              className="hidden h-9 w-8 items-center justify-center rounded-lg text-muted transition hover:bg-raised/60 hover:text-ink lg:flex"
+              className="hidden h-9 w-8 items-center justify-center rounded-lg text-muted transition hover:bg-raised/60 hover:text-ink xl:flex"
             >
               <XIcon className="h-[18px] w-[18px]" />
             </a>
@@ -491,28 +414,23 @@ export function Header() {
               rel="noopener noreferrer"
               aria-label="Watch Orien on YouTube"
               title="Watch Orien on YouTube"
-              className="hidden h-9 w-8 items-center justify-center rounded-lg text-muted transition hover:bg-raised/60 hover:text-ink lg:flex"
+              className="hidden h-9 w-8 items-center justify-center rounded-lg text-muted transition hover:bg-raised/60 hover:text-ink xl:flex"
             >
               <YouTubeIcon className="h-5 w-5" />
             </a>
-            {!account && (
             <Link
               href="/try/"
               aria-current={onTry ? "page" : undefined}
-              className={`${account === undefined ? "if-guest " : ""}pearl-fill pearl-sheen ml-1.5 hidden h-10 items-center gap-2 whitespace-nowrap rounded-[10px] px-3.5 text-sm font-bold transition hover:brightness-105 xl:flex`}
+              className={`pearl-fill pearl-sheen ml-1.5 hidden h-10 items-center gap-2 whitespace-nowrap rounded-[10px] px-3.5 text-sm font-bold transition hover:brightness-105 ${
+                // Signing in takes its room on the developer pages, until the window is wide enough for both.
+                onAccountPages(pathname) ? "xl:flex" : "lg:flex"
+              }`}
             >
               <Rocket className="h-4 w-4" strokeWidth={2.25} aria-hidden />
               <span>Get started</span>
             </Link>
-            )}
             <LanguagePicker />
-            {MARKETPLACE_LIVE && !portal && <MessagesButton />}
-            {MARKETPLACE_LIVE && !portal && <NotificationBell />}
-            {MARKETPLACE_LIVE && (
-              <div className={!portal || account === null ? "ml-1.5" : account ? "hidden" : "if-guest ml-1.5"}>
-                <AccountMenu portal={portal} />
-              </div>
-            )}
+            <DeveloperAccount />
           </div>
         )}
       </div>
@@ -523,21 +441,17 @@ export function Header() {
 export function BottomNav() {
   const pathname = usePathname();
   if (pathname.startsWith("/admin")) return null;
-  // The changelog is in the footer, as on larger screens.
-  const mobileItems = ITEMS.filter((item) => !item.wide);
-
   return (
     <nav
       aria-label="Mobile navigation"
       className={`fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 print:hidden border-t border-line/70 bg-bg/85 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden`}
     >
-      {mobileItems.map((item) => {
+      {ITEMS.map((item) => {
         const on = isActive(item, pathname);
         const Icon = item.icon;
         const isPrimary = item.href === "/try/";
-        const Anchor = item.href === PORTAL ? "a" : Link;
         return (
-          <Anchor
+          <Link
             key={item.href}
             href={item.href}
             aria-current={on ? "page" : undefined}
@@ -557,7 +471,7 @@ export function BottomNav() {
               />
             )}
             {item.short ?? item.label}
-          </Anchor>
+          </Link>
         );
       })}
     </nav>
@@ -671,7 +585,6 @@ export function Sidebar() {
       </nav>
 
       <div className="shrink-0 space-y-3 border-t border-line/70 p-4">
-        {MARKETPLACE_LIVE && <AccountMenu inSidebar />}
         <div className="flex items-center justify-center gap-1">
           <a
             href={DISCORD}

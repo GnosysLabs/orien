@@ -142,11 +142,6 @@ One account, signed in to with a wallet, for everything around the coin:
 - **The Market**, at [orien.network/marketplace](https://orien.network/marketplace/),
   where people offer work and things for ORN, with profiles, messages and
   a [community](https://orien.network/community/) feed. The design is in `docs/marketplace.md`.
-- **The Portal**, at [orien.network/portal](https://orien.network/portal/): the
-  wallet app's own pages in a browser (Community, Messages, OrienTube,
-  Collectables, Orienverse, Crew and Nexus), without the wallet.
-  It holds no keys and can't move ORN. It is built from
-  `apps/wallet/frontend/src/portal`.
 - **Mini apps.** Small web apps that open inside Orien Wallet on the
   desktop, sign people in, take payments in ORN, SOL or USDC, and keep
   leaderboards. Approved developers submit them:

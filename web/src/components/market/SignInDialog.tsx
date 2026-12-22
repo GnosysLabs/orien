@@ -1,6 +1,6 @@
 'use client'
 
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { takeWalletPass } from '@/lib/market'
@@ -21,7 +21,6 @@ export function openSignIn() {
  * Wallet's extension out of the address, on whatever page it landed. */
 export function SignInGate() {
   const pathname = usePathname()
-  const router = useRouter()
   const { account } = useMe()
   const [open, setOpen] = useState(false)
   // While a pass from Orien Wallet is being used, the browser isn't signed
@@ -39,7 +38,6 @@ export function SignInGate() {
       // Signed in, it stays waiting until the account arrives and closes it.
       if (!ok) return setTaking(false)
       signedIn()
-      if (onAccountPage) router.push('/community/')
     })
     // Once, when the page opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -115,9 +113,6 @@ export function SignInGate() {
             onDone={() => {
               signedIn()
               setOpen(false)
-              // From the account page there is nowhere else to be; everywhere
-              // else, people stay where they were.
-              if (onAccountPage) router.push('/community/')
             }}
           />
         </div>

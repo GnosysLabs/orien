@@ -85,15 +85,6 @@ done
 # without it, they stay off the live site and out of the menus.
 MARKETPLACE="${MARKETPLACE:-0}"
 
-# The Portal (orien.network/portal/) is the wallet's pages in a browser. It is
-# built fresh from apps/wallet/frontend each time, never kept in git.
-echo "Building the Portal into web/public/portal-app/"
-(cd apps/wallet/frontend && { [ -d node_modules ] || pnpm install --frozen-lockfile; } && pnpm build:portal)
-if [ ! -s web/public/portal-app/portal.js ]; then
-    echo "The Portal didn't build, so its link in the menu would lead nowhere." >&2
-    exit 1
-fi
-
 echo "Building static site in web/"
 (cd web && pnpm typecheck && NEXT_PUBLIC_MARKETPLACE="$MARKETPLACE" pnpm build)
 
