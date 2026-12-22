@@ -3,7 +3,7 @@
   import Monitor from '@lucide/svelte/icons/monitor';
   import { untrack } from 'svelte';
   import { display } from '../../preferences.svelte.ts';
-  import { effective, isMoney, ornText, parseRates, priceIn, type Money } from '../../services/market.ts';
+  import { effective, isMoney, namedPrice, ornText, parseRates, priceIn, type Money } from '../../services/market.ts';
   import { sharing } from '../collectables/share.ts';
   import { direct } from '../orienverse/market.ts';
   import { boardPath, findOffer, listed, watchBoard, type Board, type BoardOffer, type OfferRef } from './share.ts';
@@ -49,7 +49,7 @@
   const mine = $derived(!sample && !!offer && !!scope?.viewer && offer.maker === scope.viewer);
   const rates = $derived(parseRates(sample ? sample.solana : board?.solana));
   const money = $derived(effective(chosen, rates));
-  const price = $derived(offer ? (money === 'sol' ? '' : priceIn(offer.price, money, rates, settings.language) + ' · ') + priceIn(offer.price, 'sol', rates) : '—');
+  const price = $derived(offer ? (money === 'sol' ? '' : namedPrice(offer.price, money, rates, settings.language) + ' · ') + priceIn(offer.price, 'sol', rates) : '—');
   const sol = (n: number) => n.toLocaleString(settings.language, n < 1 ? { maximumSignificantDigits: 4 } : { maximumFractionDigits: 4 });
   const trade = $derived(sample ? () => {} : scope?.trade);
   const action = $derived(t(selling ? 'Buy ORN' : 'Sell ORN'));

@@ -69,6 +69,11 @@ export function priceIn(sol: number, chosen: Money, rates: Rates, locale?: strin
   const rate = rateOf(rates, chosen);
   return rate ? money(sol * rate, chosen, locale) : bookUnit(sol) + ' SOL';
 }
+/** A SOL price in the chosen currency, saying which: "$0.00849 USD". Once only, where the money is already written with its code. */
+export function namedPrice(sol: number, chosen: Money, rates: Rates, locale?: string): string {
+  const text = priceIn(sol, chosen, rates, locale), code = chosen.toUpperCase();
+  return !rateOf(rates, chosen) || text.includes(code) ? text : text + ' ' + code;
+}
 /** A price in the chosen currency, typed, as SOL. NaN when it is not a price. */
 export function solFromTyped(text: string, chosen: Money, rates: Rates): number {
   const typed = parseFloat(text.trim().replace(/,/g, ''));
