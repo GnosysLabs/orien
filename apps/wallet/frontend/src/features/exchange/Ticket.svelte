@@ -89,10 +89,12 @@
   // typing dollars out of habit ("100") must not spend all their SOL.
   // The balance is shown to four decimals, so typing it as shown still goes.
   const overspent = $derived(solHeld > 0 && spendSol > solHeld + 1e-4);
-  const spendWorth = $derived.by(() => {
+  /** What an amount of SOL comes to in the chosen currency; in dollars when prices are shown in SOL. */
+  const worth = (sol: number) => {
     const shownIn = money === 'sol' ? 'usd' : money, rate = rateOf(rates, shownIn);
-    return rate && spendSol > 0 ? '≈ ' + formatMoney(spendSol * rate, shownIn, settings.language) : '';
-  });
+    return rate && sol > 0 ? '≈ ' + formatMoney(sol * rate, shownIn, settings.language) : '';
+  };
+  const spendWorth = $derived(worth(spendSol));
 
   // Selling: buy orders filled now, dearest first, within the limit when there is one.
   const plan = $derived.by(() => {
@@ -103,6 +105,7 @@
   });
   const planned = $derived(fillTotals(plan));
   const limitSol = $derived(totalSol(priceSol, ornAmount));
+  const totalWorth = $derived(kind === 'limit' ? worth(Number(limitSol ?? 0)) : '');
   const summary = $derived(planSummary(buyPlan));
 
   // The engine says which sell offers a buy would take; ask again a moment after typing stops.
@@ -406,6 +409,7 @@
     {/if}
     {#if kind === 'limit'}
       <div class="field total"><span>{t('Total (SOL)')}</span><output>{limitSol ? plainNumber(Number(limitSol), 6) : '0'}</output></div>
+      {#if totalWorth}<p class="hint">{totalWorth}</p>{/if}
     {/if}
 
     <div class="share" class:off={!open} class:sell={!buying}>
@@ -420,7 +424,7 @@
     </div>
 
     <div class="status" class:warn={status.warn}>
-      <span>{status.what || status.text}</span>{#if status.value}<span class="val">{status.value}</span>{/if}
+      <span>{status.what || status.text}</span>{#if status.value && status.value !== totalWorth}<span class="val">{status.value}</span>{/if}
     </div>
     {#if status.what && status.text}<p class="note" class:warn={status.warn}>{status.text}</p>{/if}
     {#if swapOffer && swap}
