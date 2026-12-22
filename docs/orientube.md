@@ -18,7 +18,7 @@ On phones OrienTube is on Home's first page (`V1OrienTube.svelte`, with Settings
 the second), and shared videos open it from posts and chats. Its Market routes are
 allowed in `apps/wallet/src/board.rs`.
 
-OrienTube opens inside Orien Wallet, and on the website's Portal (orien.network/portal/, the same pages in a browser). Both show videos only to a signed-in member with a verified wallet: Market decides, not the page, and answers no other website. It has no public page or search listing. The wallet asks Market for the feed and individual playback grants
+OrienTube opens inside Orien Wallet. It shows videos only to a signed-in member with a verified wallet: Market decides, not the page, and answers no other website. It has no public page or search listing. The wallet asks Market for the feed and individual playback grants
 using its existing signed-in session. Members need a verified wallet, and any of
 them can publish. The wallet sends the video from the creator’s device to Bunny
 Stream, which stores, encodes and delivers it. Market handles metadata, signing

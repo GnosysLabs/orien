@@ -1,0 +1,38 @@
+// Which orders on the Orien Exchange this device hasn't shown yet: what the
+// dot beside Exchange in the sidebar stands for.
+
+/** An open order: `key` tells sell offers and buy orders apart, as the market numbers each on its own. */
+export interface OpenOrder { key: string; account: number | null; shown: boolean }
+
+/** The market's page of both sides, and one minute between reads of it. */
+export const ordersPath = 'swaps?coins=sol&sides=sell,buy';
+export const ordersEvery = 60_000;
+/** Seen orders kept: an order taken off and put back is not new again. */
+const KEEP = 1000;
+
+/** The open orders of a market page, or null when it isn't one. */
+export function openOrders(page: unknown): OpenOrder[] | null {
+  const rows = (page as { offers?: unknown } | null)?.offers;
+  if (!Array.isArray(rows)) return null;
+  return rows.flatMap((row: Record<string, unknown> | null) => {
+    // The part of an offer someone took and gave back isn't an order anyone placed.
+    if (!row || !Number.isSafeInteger(row.id) || (row.side !== 'sell' && row.side !== 'buy') || row.parent != null) return [];
+    return [{
+      key: row.side + row.id,
+      account: typeof row.seller === 'number' ? row.seller : null,
+      // The Exchange leaves out sell offers whose wallet is closed, and buy orders not on the book.
+      shown: row.side === 'sell' ? row.seller_online !== false : row.book === true,
+    }];
+  });
+}
+
+/** Whether the Exchange lists an order that wasn't seen here and isn't this account's own. */
+export const anyNew = (orders: OpenOrder[], seen: ReadonlySet<string>, viewer?: number | null) =>
+  orders.some(o => o.shown && !seen.has(o.key) && (viewer == null || o.account !== viewer));
+
+/** The seen orders with these added, the longest unseen dropped first. */
+export function remember(seen: ReadonlySet<string>, orders: OpenOrder[]): Set<string> {
+  const keys = orders.map(o => o.key);
+  const now = new Set(keys);
+  return new Set([...[...seen].filter(key => !now.has(key)), ...keys].slice(-KEEP));
+}

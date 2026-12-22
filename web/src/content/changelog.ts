@@ -27,6 +27,16 @@ export const PRODUCTS: Record<Product, string> = {
 export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-22',
+    products: ['marketplace'],
+    title: 'A new home page, and the Portal has closed',
+    changes: [
+      'The home page of orien.network now shows Orien Wallet itself: click through its pages, watch the Orienverse move and try on every theme, in all 15 languages.',
+      'The Portal, which showed some of the wallet’s pages in a browser, has closed. Everything it had is in Orien Wallet, for Mac, Windows, Linux, iPhone and Android, and old Portal links lead to the download page.',
+      'Signing in on the website is now for developers, at the top of the developer pages: send in a mini app, follow its review, and sign out. Sign in with Orien on other websites works as before.',
+    ],
+  },
+  {
+    date: '2026-12-22',
     products: ['wallet'],
     version: '2.4.0',
     title: 'OrienTube, videos from Orien members inside the wallet',

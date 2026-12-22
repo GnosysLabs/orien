@@ -13,7 +13,6 @@ import { Main, SiteColumn, SiteOnly } from '@/components/SiteOnly'
 import { SIDEBAR } from '@/lib/nav'
 import { SynthriseBadge } from '@/components/SynthriseBadge'
 import { MiningChampBadge } from '@/components/MiningChampBadge'
-import { COMMUNITY_LIVE } from '@/lib/brand'
 import { Wordmark } from '@/components/Wordmark'
 import { DISCORD, MARKETPLACE_LIVE, OPERATOR, OPERATOR_URL, SITE_DESCRIPTION, SITE_NAME, SITE_URL, SOURCE_CODE, TAGLINE, X_ACCOUNT, YOUTUBE } from '@/lib/brand'
 import { SHARE_IMAGE } from '@/lib/seo'
@@ -154,11 +153,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Header />
             <SignInGate />
           </SiteOnly>
-          <SiteOnly portal={false}>
+          <SiteOnly>
             <MessagesGate />
           </SiteOnly>
           <Main>{children}</Main>
-          <SiteOnly portal={false}>
+          <SiteOnly>
           {/* With the sidebar, computers have these links at its foot instead. */}
           <footer className={`border-t border-line px-4 print:hidden pb-24 pt-6 text-center text-xs text-muted ${SIDEBAR ? 'lg:hidden' : 'lg:pb-8'}`}>
             <p className="mb-2 flex items-center justify-center gap-2 font-semibold text-ink/85">
@@ -167,15 +166,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <span>From the Latin <em>oriens</em>, rising</span>
             </p>
             <nav aria-label="Footer" className="mt-3 flex flex-wrap justify-center gap-x-5 gap-y-1">
-              {/* The phone's bottom bar has no room for the explorer: it is here. */}
-              <a href="https://explorer.orien.network/" className="hover:text-ink lg:hidden">
-                Explorer
-              </a>
-              {COMMUNITY_LIVE && (
-                <Link href="/community/" className="hover:text-ink">
-                  Community
-                </Link>
-              )}
               {MARKETPLACE_LIVE && (
                 <a href="#exchanges" className="hover:text-ink">
                   Exchanges
@@ -221,7 +211,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </footer>
           </SiteOnly>
         </SiteColumn>
-        <SiteOnly portal={false}>
+        <SiteOnly>
           <BottomNav />
           <AskOrien />
         </SiteOnly>

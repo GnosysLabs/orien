@@ -175,7 +175,8 @@ function compilePack(pack: Pack) {
   if (Array.isArray(pack._patterns)) {
     for (const [src, rep] of pack._patterns) {
       try {
-        patterns.push({ re: new RegExp(src), rep })
+        // Some packs number their blanks {0}, {1}; the browser wants $1, $2.
+        patterns.push({ re: new RegExp(src), rep: rep.replace(/\{(\d+)\}/g, (_, n) => `$${Number(n) + 1}`) })
       } catch {}
     }
   }

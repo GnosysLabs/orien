@@ -182,10 +182,9 @@ The Mac app above uses `src/desktop` and its own Rust commands. The separate `pn
 
 ## The Portal
 
-`orien.network/portal/` is these pages in a browser, without the wallet: `pnpm build:portal`
-(Vite mode `portal`, `src/portal`). The website's page draws them under its own top bar
-(`web/src/components/PortalFrame.tsx`), and `deploy/site.sh` builds both. Where the app asks Rust,
+The website closed its Portal, and `orien.network/portal/` now sends people to the download page.
+The code still builds: these pages in a browser, without the wallet, with `pnpm build:portal`
+(Vite mode `portal`, `src/portal`). No page on the website shows them. Where the app asks Rust,
 the Portal asks Orien Network itself (`src/portal/network.ts`): a route, limit or refusal
 changed in `src-tauri/src/{community,messages,settings}.rs` changes there too. `portal` in
-`src/platform.ts` leaves out what needs a wallet. To check it, build the site, then
-`pnpm exec vite preview --mode portal --outDir ../../../web/out` serves it against the live site, as a guest.
+`src/platform.ts` leaves out what needs a wallet.
