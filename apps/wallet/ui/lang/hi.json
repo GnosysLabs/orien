@@ -2857,6 +2857,18 @@
       "ने Orien ग्रुप चैट में आपके संदेश पर {0} प्रतिक्रिया दी"
     ],
     [
+      "^took your offer: (.+) ORN for (.+) (SOL|BTC)$",
+      "ने आपका ऑफ़र लिया: {1} {2} में {0} ORN"
+    ],
+    [
+      "^bought your (.+) ORN for (.+) (SOL|BTC)$",
+      "ने आपके {0} ORN {1} {2} में खरीदे"
+    ],
+    [
+      "^sold (.+) ORN to your buy order for (.+) (SOL|BTC)$",
+      "ने आपके खरीद ऑर्डर पर {0} ORN {1} {2} में बेचे"
+    ],
+    [
       "^tipped you ([0-9.,]+) ORN for your post$",
       "ने आपकी पोस्ट के लिए आपको {0} ORN टिप दिए"
     ],

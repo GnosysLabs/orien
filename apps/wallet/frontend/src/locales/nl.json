@@ -2328,5 +2328,9 @@
   "This offer can't be read just now.": "Dit aanbod kan nu niet worden gelezen.",
   "That offer isn't open right now.": "Dat aanbod staat nu niet open.",
   "Any offer": "Elk aanbod",
-  "Shared an Exchange offer": "Heeft een aanbod van de Beurs gedeeld"
+  "Shared an Exchange offer": "Heeft een aanbod van de Beurs gedeeld",
+  "Your buy order bought {0} ORN. That's {1} of {2} ORN so far.": "Je kooporder heeft {0} ORN gekocht. Dat is tot nu toe {1} van {2} ORN.",
+  "took your offer: {0} ORN for {1}": "heeft je aanbod aangenomen: {0} ORN voor {1}",
+  "bought your {0} ORN for {1}": "heeft je {0} ORN gekocht voor {1}",
+  "sold {0} ORN to your buy order for {1}": "heeft {0} ORN aan je kooporder verkocht voor {1}"
 }

@@ -2328,5 +2328,9 @@
   "This offer can't be read just now.": "Dieses Angebot kann gerade nicht gelesen werden.",
   "That offer isn't open right now.": "Dieses Angebot ist gerade nicht offen.",
   "Any offer": "Alle Angebote",
-  "Shared an Exchange offer": "Hat ein Börsenangebot geteilt"
+  "Shared an Exchange offer": "Hat ein Börsenangebot geteilt",
+  "Your buy order bought {0} ORN. That's {1} of {2} ORN so far.": "Deine Kauforder hat {0} ORN gekauft. Das sind bisher {1} von {2} ORN.",
+  "took your offer: {0} ORN for {1}": "hat dein Angebot angenommen: {0} ORN für {1}",
+  "bought your {0} ORN for {1}": "hat deine {0} ORN für {1} gekauft",
+  "sold {0} ORN to your buy order for {1}": "hat {0} ORN für {1} an deine Kauforder verkauft"
 }

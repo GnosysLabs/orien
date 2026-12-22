@@ -2857,6 +2857,18 @@
       "Orien grup sohbetindeki mesajına {0} tepkisi verdi"
     ],
     [
+      "^took your offer: (.+) ORN for (.+) (SOL|BTC)$",
+      "teklifinizi aldı: {1} {2} karşılığında {0} ORN"
+    ],
+    [
+      "^bought your (.+) ORN for (.+) (SOL|BTC)$",
+      "{0} ORN'nizi {1} {2} karşılığında satın aldı"
+    ],
+    [
+      "^sold (.+) ORN to your buy order for (.+) (SOL|BTC)$",
+      "alış emrinize {1} {2} karşılığında {0} ORN sattı"
+    ],
+    [
       "^tipped you ([0-9.,]+) ORN for your post$",
       "gönderin için sana {0} ORN bahşiş verdi"
     ],

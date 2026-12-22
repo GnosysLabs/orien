@@ -2328,5 +2328,9 @@
   "This offer can't be read just now.": "暂时无法读取此挂单。",
   "That offer isn't open right now.": "该挂单当前未开放。",
   "Any offer": "所有挂单",
-  "Shared an Exchange offer": "分享了一笔交易所挂单"
+  "Shared an Exchange offer": "分享了一笔交易所挂单",
+  "Your buy order bought {0} ORN. That's {1} of {2} ORN so far.": "你的买单买入了 {0} ORN。目前已买入 {1} / {2} ORN。",
+  "took your offer: {0} ORN for {1}": "接受了你的报价：{0} ORN，{1}",
+  "bought your {0} ORN for {1}": "以 {1} 买下了你的 {0} ORN",
+  "sold {0} ORN to your buy order for {1}": "以 {1} 向你的买单卖出了 {0} ORN"
 }

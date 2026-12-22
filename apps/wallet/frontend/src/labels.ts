@@ -966,6 +966,8 @@ export const labels = [
   "You can't super react right now: {0}.", 'You already super reacted with this.', 'Super reactions stay.',
   'super reacted {0} to your post', 'super reacted {0} to your reply',
   'super reacted {0} to the network’s post about you', 'super reacted {0} to your message in the Orien group chat',
+  // Trades on the person's own orders, in the bell: a name comes first.
+  'took your offer: {0} ORN for {1}', 'bought your {0} ORN for {1}', 'sold {0} ORN to your buy order for {1}',
   // Shouts in the group chat, and the Market's own words for one that can't start.
   'Shout',
   'End shout',

@@ -1898,6 +1898,18 @@
       "reacted {0} to your message in the Orien group chat"
     ],
     [
+      "^took your offer: (.+) ORN for (.+) (SOL|BTC)$",
+      "took your offer: {0} ORN for {1} {2}"
+    ],
+    [
+      "^bought your (.+) ORN for (.+) (SOL|BTC)$",
+      "bought your {0} ORN for {1} {2}"
+    ],
+    [
+      "^sold (.+) ORN to your buy order for (.+) (SOL|BTC)$",
+      "sold {0} ORN to your buy order for {1} {2}"
+    ],
+    [
       "^tipped you ([0-9.,]+) ORN for your post$",
       "tipped you {0} ORN for your post"
     ],

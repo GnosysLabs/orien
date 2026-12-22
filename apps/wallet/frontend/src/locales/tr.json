@@ -2328,5 +2328,9 @@
   "This offer can't be read just now.": "Bu teklif şu anda okunamıyor.",
   "That offer isn't open right now.": "O teklif şu anda açık değil.",
   "Any offer": "Tüm teklifler",
-  "Shared an Exchange offer": "Bir Borsa teklifi paylaştı"
+  "Shared an Exchange offer": "Bir Borsa teklifi paylaştı",
+  "Your buy order bought {0} ORN. That's {1} of {2} ORN so far.": "Alış emriniz {0} ORN aldı. Şimdiye kadar {2} ORN'nin {1} ORN'si alındı.",
+  "took your offer: {0} ORN for {1}": "teklifinizi aldı: {1} karşılığında {0} ORN",
+  "bought your {0} ORN for {1}": "{0} ORN'nizi {1} karşılığında satın aldı",
+  "sold {0} ORN to your buy order for {1}": "alış emrinize {1} karşılığında {0} ORN sattı"
 }
