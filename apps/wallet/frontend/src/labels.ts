@@ -1594,7 +1594,7 @@ export const labels = [
   'Make a meme', 'Remix', 'Remix {0}’s meme', 'Remix of {0}', 'Another caption', 'Starring',
   'Type right on the picture. Tap an Orien to change its mood.', 'Everyone sees your meme in their own language.',
   'Posted. Everyone reads it in their own language.',
-  'Adopt an Orien to put your own in the picture.', 'Those captions have too many words.',
+  'Adopt an Orien to put your own in the picture.', 'Follow people to put their Oriens in your memes.', 'Those captions have too many words.',
   // The day's trades goal, in the Exchange's top bar. The last four are the Market's own reasons (services/goal.ts).
   'Trades today', 'Trades today: {0} of {1}', 'Trade {0} of {1}', 'The next trade fills this one', '{0} ORN for {1} SOL, {2}', 'Claim',
   'Claim {0}', '{0} claimed', 'When the last circle fills, everyone can claim {0}', 'We did it!', 'One more trade to go',

@@ -51,7 +51,8 @@ let serial = 0;
 export function scene(template: Template, actors: Actor[], moods: (StickerMood | null)[] = [], still = true) {
   const id = 'meme' + (++serial);
   const cast = template.cast.map((c, i) => {
-    const actor = actors[(c.who ?? 0) % actors.length]!;
+    // With no friend in it, a stand-in takes their place, the same one for every reader.
+    const actor = c.who && actors.length === 1 ? { seed: actors[0]!.seed + 1, stage: 'Regular' } : actors[(c.who ?? 0) % actors.length]!;
     const svg = drawOrien(actor.seed, { stage: (actor.stage ?? undefined) as Stage | undefined, evo: actor.evo, outfit: actor.outfit,
       expression: moods[i] ?? c.mood, portrait: true, still })
       .replace('<svg ', `<svg width="${c.size}" height="${c.size}" overflow="visible" `);

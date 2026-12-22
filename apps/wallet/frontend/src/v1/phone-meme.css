@@ -53,7 +53,7 @@ orien-meme .v1-meme.plain { width: min(100%, 240px); margin-top: 8px; }
 }
 /* Typing with the keyboard up: only the picture and Post. */
 @media (max-width: 860px) and (max-height: 580px) {
-  .v1-meme-host .v1-meme .maker:has([contenteditable]:focus) :is(.tip, .picks, .costar, .adopt) { display: none; }
+  .v1-meme-host .v1-meme .maker:has([contenteditable]:focus) :is(.tip, .picks, .costar, .nobody, .adopt) { display: none; }
   .v1-meme-host .v1-meme .maker:has([contenteditable]:focus) .board { width: min(100%, calc(100cqh * var(--ratio))); }
   .v1-meme-host .v1-meme .maker:has([contenteditable]:focus) .go { padding-bottom: 14px; }
 }
