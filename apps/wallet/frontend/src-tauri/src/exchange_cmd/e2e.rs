@@ -61,7 +61,14 @@ impl Local {
     fn request(&self, method: &str, path: &str) -> ureq::Request {
         let request = ureq::request(method, &format!("{}/{path}", self.base)).timeout(Duration::from_secs(60));
         match &self.cookie {
-            Some(cookie) => request.set("Cookie", &format!("orien_market={cookie}")),
+            // Each session comes from an internet address of its own, as two
+            // people's do: the trades goal doesn't count one connection's trades.
+            Some(cookie) => {
+                let home = cookie.bytes().fold(0u32, |sum, b| sum.wrapping_mul(31).wrapping_add(b.into()));
+                request
+                    .set("Cookie", &format!("orien_market={cookie}"))
+                    .set("X-Forwarded-For", &format!("10.{}.{}.{}", (home >> 16) & 255, (home >> 8) & 255, home & 255))
+            }
             None => request,
         }
     }
@@ -365,9 +372,14 @@ impl Party {
     }
 
     fn buy_order(&self, orn: &str, sol: &str) -> Result<String> {
+        self.press_buy(orn, sol, None)
+    }
+
+    /// Place Buy Order, as the press `request` names it.
+    fn press_buy(&self, orn: &str, sol: &str, request: Option<&str>) -> Result<String> {
         let filler = read_book(self.market(), &self.owner)?.filler.ok_or("no filler")?;
         let wallet = self.open();
-        let made = buy_with(&self.ctx, &self.owner, GENERATION, &wallet, Some(&self.password), units(orn), lamports(sol), &filler, None)?;
+        let made = buy_with(&self.ctx, &self.owner, GENERATION, &wallet, Some(&self.password), units(orn), lamports(sol), &filler, request)?;
         Ok(made["id"].as_str().unwrap_or_default().to_string())
     }
 
@@ -1191,12 +1203,129 @@ fn case_12(w: &mut World) {
     );
 }
 
+/// 13: Place Buy Order clicked twice at once, and once more when it is
+/// already open: one order, paid once. It is then sold into and finishes.
+fn case_13(w: &mut World) {
+    let name = "13 double click on Place Buy Order";
+    let everyone = w.all();
+    let before = snapshot(&everyone);
+    let clicks: Vec<Result<String>> = std::thread::scope(|scope| {
+        let made: Vec<_> = (0..2).map(|_| scope.spawn(|| w.buyer.press_buy("5", "0.1", Some("press-13")))).collect();
+        made.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    let order = match (&clicks[0], &clicks[1]) {
+        (Ok(a), Ok(b)) if a == b => a.clone(),
+        _ => return w.record(name, false, format!("the two clicks answered {clicks:?}")),
+    };
+    if !wait_open(w, std::slice::from_ref(&order)) {
+        return w.record(name, false, format!("the order never opened: {:?}", w.buyer.view(&order).map(|v| (v.stage, v.problem))));
+    }
+    let late = w.buyer.press_buy("5", "0.1", Some("press-13"));
+    // Long enough for a second order to be paid and listed, if there was one.
+    std::thread::sleep(Duration::from_secs(20));
+    let orders = w.buyer.views.lock().unwrap().iter().filter(|v| !v.finished).count();
+    let mine: Vec<(i64, u64)> = bids(w).into_iter().filter(|b| b.2 == w.buyer.owner).map(|b| (b.0, b.1)).collect();
+    let spent = before.0[5].0 as i128 - w.buyer.sol_total() as i128;
+    // Once: 0.1 SOL and the order's rent and fees. Twice would be over 0.2.
+    let once = (lamports("0.1") as i128..lamports("0.15") as i128).contains(&spent);
+    if mine.len() != 1 || orders != 1 || !once || late.as_ref().ok() != Some(&order) {
+        return w.record(name, false, format!("{} bids and {orders} orders, {spent} lamports spent; a later click answered {late:?}", mine.len()));
+    }
+    let sale = match w.sellers[0].sell_into(mine[0].0, "5", "sell-13") {
+        Ok(id) => id,
+        Err(e) => return w.record(name, false, format!("could not sell into it: {e}")),
+    };
+    let sold = wait_finished(&w.sellers[0], std::slice::from_ref(&sale), SWAP_LIMIT);
+    let bought = wait_finished(&w.buyer, std::slice::from_ref(&order), Duration::from_secs(300));
+    std::thread::sleep(Duration::from_secs(12));
+    let mut expect = vec![(0i128, 0i128); 6];
+    expect[0] = (lamports("0.1") as i128, -(units("5") as i128));
+    expect[5] = (-(lamports("0.1") as i128), units("5") as i128);
+    let mut slack = vec![1_000_000; 6];
+    slack[0] += SLACK_PER_PART;
+    slack[5] += SLACK_PER_PART;
+    let (ok, said) = check_balances(&everyone, &before, &expect, &slack);
+    w.record(
+        name,
+        all_done(&sold) && all_done(&bought) && ok,
+        format!("3 clicks made 1 order, {spent} lamports spent placing it; sale {}, order {}; {said}", stages(&sold), stages(&bought)),
+    );
+}
+
+/// The day's trades goal, as `party`'s app reads it.
+fn goal(party: &Party) -> Value {
+    party.market().board_get("swaps/goal").unwrap_or_default()
+}
+
+/// Waits until `count` trades fill the goal's circles; the goal then.
+fn wait_goal(party: &Party, count: u64) -> Value {
+    let started = Instant::now();
+    loop {
+        let now = goal(party);
+        if now["count"].as_u64().is_some_and(|n| n >= count) || started.elapsed() > Duration::from_secs(180) {
+            return now;
+        }
+        std::thread::sleep(Duration::from_secs(3));
+    }
+}
+
+/// 14: finished sell offers fill the trades goal's circles, once a day for
+/// the same two people; the goal met, someone who didn't trade claims.
+/// (The goal's day is UTC's: not to be run across midnight UTC.)
+fn case_14(w: &mut World) {
+    let name = "14 sell offers fill the trades goal";
+    let start = goal(&w.buyer);
+    if start["on"].as_bool() != Some(true) || start["count"].as_u64() != Some(0) || start["goal"].as_u64() != Some(3) {
+        return w.record(name, false, format!("the goal starts as {start}"));
+    }
+    // A buy from one seller's offer, to its end.
+    let trade = |w: &World, seller: usize| -> std::result::Result<(), String> {
+        post_all(w, &[(seller, "3", "0.06")])?;
+        let (planned, taken, failed) = w.buyer.market_buy("orn", "3");
+        if planned.parts.len() != 1 || !failed.is_empty() {
+            return Err(format!("planned {} parts; failed {failed:?}", planned.parts.len()));
+        }
+        let seen = wait_finished(&w.buyer, &taken, SWAP_LIMIT);
+        if all_done(&seen) { Ok(()) } else { Err(format!("the trade ended {}", stages(&seen))) }
+    };
+    if let Err(e) = trade(w, 0) {
+        return w.record(name, false, format!("first trade: {e}"));
+    }
+    let first = wait_goal(&w.buyer, 1);
+    let filled = first["count"].as_u64() == Some(1) && first["trades"][0]["lamports"].as_u64() == Some(lamports("0.06")) && first["trades"][0]["orn"].as_u64() == Some(units("3"));
+    if !filled {
+        return w.record(name, false, format!("the finished sell offer didn't fill a circle: {first}"));
+    }
+    // The same two people again: no second circle.
+    if let Err(e) = trade(w, 0) {
+        return w.record(name, false, format!("second trade: {e}"));
+    }
+    std::thread::sleep(Duration::from_secs(60));
+    let again = goal(&w.buyer)["count"].as_u64();
+    for seller in [1, 2] {
+        if let Err(e) = trade(w, seller) {
+            return w.record(name, false, format!("trade with seller {}: {e}", seller + 1));
+        }
+    }
+    let met = wait_goal(&w.buyer, 3);
+    // Seller 5 never traded; it claims, and a second claim adds nothing.
+    let other = w.sellers[4].market();
+    let claim = other.board_post("swaps/goal", json!({}));
+    let twice = other.board_post("swaps/goal", json!({}));
+    let claimed = claim.as_ref().is_ok_and(|c| c["claimed"].as_bool() == Some(true));
+    w.record(
+        name,
+        again == Some(1) && met["met"].as_bool() == Some(true) && met["count"].as_u64() == Some(3) && claimed,
+        format!("circles after 1 trade: 1; after the same two traded again: {again:?}; after 2 more sellers: {}, met {}; claim by someone who didn't trade: {claimed} ({}); again: {}", met["count"], met["met"], claim.map_or_else(|e| e, |c| c["reward"].to_string()), twice.map_or_else(|e| e, |c| c["claimed"].to_string())),
+    );
+}
+
 #[test]
 #[ignore = "needs the local networks e2e/run.sh starts"]
 fn exchange_end_to_end() {
     let wanted: Vec<usize> = var("E2E_CASES").split_whitespace().map(|c| c.parse().unwrap()).collect();
     let alice = Arc::new(Mutex::new(Wallet::open(Path::new(&var("E2E_ALICE")), None).unwrap()));
-    let cases: [fn(&mut World); 12] = [case_1, case_2, case_3, case_4, case_5, case_6, case_7, case_8, case_9, case_10, case_11, case_12];
+    let cases: [fn(&mut World); 14] = [case_1, case_2, case_3, case_4, case_5, case_6, case_7, case_8, case_9, case_10, case_11, case_12, case_13, case_14];
     log(format!("cases {wanted:?} side by side, each with its own Market, 5 sellers and a buyer"));
     let started = Instant::now();
     let runs: Vec<_> = wanted

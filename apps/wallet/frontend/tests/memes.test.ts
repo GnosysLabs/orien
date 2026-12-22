@@ -70,3 +70,13 @@ test('a scene from a newer app is left to its words', () => {
   assert.ok(!drawable({ ...meme, words: ['hi'] }));
   assert.ok(!drawable(undefined));
 });
+
+test('a scene for two has a stand-in when no friend is in it', () => {
+  const talk = templates.find(t => t.id === 'the-talk')!;
+  // Ids inside a drawing count up, so they differ each time.
+  const oriens = (cast: Meme['actors']) => scene(talk, cast).split('<g data-cast="').slice(1).map(g => g.slice(1).replace(/(orien|meme)\d+/g, ''));
+  const [me, other] = oriens([{ seed: 5 }]);
+  assert.ok(me && other);
+  assert.equal(other, oriens([{ seed: 5 }, { seed: 6, stage: 'Regular' }])[1]);
+  assert.equal(other, oriens([{ seed: 5 }])[1]);
+});
