@@ -43,7 +43,6 @@ export const CHANGELOG: Entry[] = [
       'A validator whose vote is suspended shows the ORN really staked with it, marked “Vote suspended”, in the wallet and on the website’s explorer.',
       'WalletConnect’s screens are in every wallet language.',
     ],
-    unreleased: true,
   },
   {
     date: '2026-12-22',
