@@ -531,7 +531,7 @@ export const labels = [
   "Your offer",
   'Share offer', 'Sell offer', 'Buy order', 'Offer from {0}', 'Order from {0}', '{0} of {1} ORN filled',
   "Not on the order book right now", 'It was filled, withdrawn, or has ended.',
-  "You can buy it when the seller's wallet is open again.", 'You can trade it in Orien Wallet on a computer.',
+  "You can buy it when the seller's wallet is open again.", 'Trade on desktop',
   "This offer can't be read just now.", "That offer isn't open right now.", 'Any offer', 'Shared an Exchange offer',
   "Posts a sell offer on the book",
   "Anyone can buy it from the book until you withdraw it.",

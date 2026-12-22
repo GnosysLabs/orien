@@ -2312,7 +2312,7 @@
   "Not on the order book right now": "Şu anda emir defterinde değil",
   "It was filled, withdrawn, or has ended.": "Gerçekleşti, geri çekildi veya sona erdi.",
   "You can buy it when the seller's wallet is open again.": "Satıcının cüzdanı yeniden açıldığında satın alabilirsin.",
-  "You can trade it in Orien Wallet on a computer.": "Bilgisayardaki Orien Wallet'ta alıp satabilirsin.",
+  "Trade on desktop": "Masaüstünde işlem yap",
   "This offer can't be read just now.": "Bu teklif şu anda okunamıyor.",
   "That offer isn't open right now.": "O teklif şu anda açık değil.",
   "Any offer": "Tüm teklifler",

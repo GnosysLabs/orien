@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { captionOf } from '../src/features/collectables/share.ts';
-import { findOffer, offerLine, offerLink, parseBoard, sharedOffer } from '../src/features/exchange/share.ts';
+import { findOffer, offerLine, offerLink, parseBoard, rowCard, sharedOffer } from '../src/features/exchange/share.ts';
+import type { Offer } from '../src/services/exchange.ts';
+import { bookRows } from '../src/services/market.ts';
 
 const url = offerLink({ side: 'sell', offer: 216 });
 const line = offerLine('sell', 1234.5, 0.148264434);
@@ -60,4 +62,12 @@ test('the Market’s list is read for what can be taken now', () => {
 test('an answer that isn’t the list is no answer, and an empty list is one', () => {
   for (const page of [undefined, null, 'busy', 3, {}, { offers: 'none' }, { error: 'closed' }]) assert.equal(parseBoard(page), undefined);
   assert.deepEqual(parseBoard({ offers: [] })?.offers, []);
+});
+
+test('any line of the order book can be shared as its card', () => {
+  const ask = { id: 7, price: 0.0001, orn: 300, sol: 0.03, name: 'Mira', depth: 3, offline: true };
+  assert.deepEqual(rowCard(ask, 'sell'), { side: 'sell', offer: 7, orn: 300, sol: 0.03, price: 0.0001, maker: 0, name: 'Mira', online: false, filled: 0, total: 300 });
+  const book = bookRows([{ id: 7, name: 'Victor', orn: '850', ornTotal: '1000', sol: '0.085', mine: false } as unknown as Offer], []);
+  const bid = rowCard(book.bids[0]!, 'buy');
+  assert.deepEqual([bid.side, bid.offer, bid.name, bid.orn, bid.filled, bid.total, bid.online], ['buy', 7, 'Victor', 850, 150, 1000, true]);
 });

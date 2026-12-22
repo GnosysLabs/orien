@@ -1,5 +1,6 @@
 <script lang="ts">
   import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
+  import Monitor from '@lucide/svelte/icons/monitor';
   import { untrack } from 'svelte';
   import { display } from '../../preferences.svelte.ts';
   import { effective, isMoney, ornText, parseRates, priceIn, type Money } from '../../services/market.ts';
@@ -74,7 +75,7 @@
       {#if mine}<b>{t('Your offer')}</b>{:else if offer && !offer.online}<b>{t('Seller offline')}</b>{/if}</div>
     {#if !mine}
       <div class="act">
-        {#if !trade}<small>{t('You can trade it in Orien Wallet on a computer.')}</small>
+        {#if !trade}<div class="desk"><Monitor size={15}/><span>{t('Trade on desktop')}</span></div>
         {:else if offer && !offer.online}<small>{t("You can buy it when the seller's wallet is open again.")}</small>
         {:else}<button type="button" class="go" class:buy={selling} disabled={!offer} onclick={() => { if (offer) trade(offer); }}>{action}</button>{/if}
       </div>
@@ -98,6 +99,9 @@
   .fact span { min-width: 0; overflow-wrap: anywhere; }
   .fact b { font-weight: 520; color: var(--ink); }
   .act { padding: 12px 15px; }
+  /* On a phone: where the button would be, and where to go instead. */
+  .desk { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 22px; font-size: 14px; font-weight: 560; }
+  .desk :global(svg) { flex: none; color: var(--dim); }
   .act small, .none small { display: block; color: var(--dim); font-size: 12.5px; line-height: 1.45; }
   .none { display: grid; gap: 3px; padding: 14px 15px; }
   .none strong { font-size: 14px; font-weight: 560; }

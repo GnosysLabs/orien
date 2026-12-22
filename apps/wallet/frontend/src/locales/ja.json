@@ -2312,7 +2312,7 @@
   "Not on the order book right now": "現在、注文板にありません",
   "It was filled, withdrawn, or has ended.": "約定、取り下げ、または終了しました。",
   "You can buy it when the seller's wallet is open again.": "売り手のウォレットが再び開くと購入できます。",
-  "You can trade it in Orien Wallet on a computer.": "パソコンの Orien Wallet で取引できます。",
+  "Trade on desktop": "パソコンで取引できます",
   "This offer can't be read just now.": "この注文は現在読み込めません。",
   "That offer isn't open right now.": "その注文は現在開いていません。",
   "Any offer": "すべての注文",
