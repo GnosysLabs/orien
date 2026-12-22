@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { ArrowLeftRight, Ban, Check, Eye, MessageCircle, type LucideIcon } from 'lucide-react'
+import { ArrowLeftRight, Ban, Check, Eye, type LucideIcon } from 'lucide-react'
 import { CopyText } from '@/components/CopyText'
 import { Faq, type Question } from '@/components/Faq'
 import { AI_AGENT_LIVE } from '@/lib/brand'
@@ -10,7 +10,7 @@ export const metadata: Metadata = AI_AGENT_LIVE
   ? pageMeta({
       title: 'Connect Your AI Agent',
       description:
-        'Let Claude, ChatGPT, Codex or another AI agent manage your Exchange orders and post to the Community through Orien Wallet: how to set it up, what to ask for, and the limits that keep your coins safe.',
+        'Let Claude, ChatGPT, Codex or another AI agent look after your Exchange orders through Orien Wallet: how to set it up, what to ask for, and the limits that keep your coins safe.',
       path: '/advanced/ai/',
     })
   : {}
@@ -22,25 +22,25 @@ const STEPS: [string, React.ReactNode][] = [
     <>In Orien Wallet on your computer, go to <strong>Settings</strong>, then <strong>Connect your AI</strong>. It is off until you turn it on.</>,
   ],
   [
-    'Pick your AI app',
+    'Connect your AI app',
     <>Press <strong>Connect</strong> beside the app you use. Orien Wallet adds itself to that app’s settings, so there is nothing else to download.</>,
   ],
   [
-    'Choose what it may do',
-    <>Allow it to look, to trade, to post, or any mix of them, and set the most it may spend in a day. Then approve once with Touch ID or your password.</>,
+    'Choose how it trades',
+    <>Set <strong>Trade</strong> to <strong>Off</strong>, <strong>Ask me</strong> or <strong>On</strong>, and set your limits. Then approve once with Touch ID or your password.</>,
   ],
   [
     'Restart the AI app and ask',
-    <>Close the AI app fully and open it again so it finds Orien. Then ask it, “What’s in my Orien wallet?”</>,
+    <>Close the AI app fully and open it again so it finds Orien. Then ask it, “What are my open orders on Orien?”</>,
   ],
 ]
 
 const APPS: [string, string][] = [
-  ['Claude desktop app', 'One click'],
-  ['Claude Code', 'One click'],
-  ['ChatGPT desktop app', 'One click, shared with Codex'],
-  ['Codex', 'One click, for its command line and editor extension'],
-  ['Cursor and other agents that support MCP', 'Copy one line from Orien Wallet into the app’s settings'],
+  ['Claude', 'The Claude app and Claude Code'],
+  ['Codex', 'Codex and the ChatGPT app'],
+  ['VS Code', 'VS Code and Copilot CLI'],
+  ['Cursor, Antigravity, Gemini CLI, Windsurf and LM Studio', 'One click each, like the ones above'],
+  ['Another app', 'Any app on your computer that works with MCP. Orien Wallet shows what to paste into it.'],
 ]
 
 /** What each permission lets an agent do, with things to say to it. */
@@ -48,35 +48,29 @@ const PERMISSIONS: { icon: LucideIcon; name: string; what: string; say: string[]
   {
     icon: Eye,
     name: 'Look',
-    what: 'See your balances, your open orders, the order book and what has sold. It can’t change anything.',
+    what: 'See your orders, your balances, prices and what has sold. It can’t change anything.',
     say: ['What sold overnight, and for how much?', 'How do my sell orders compare with the cheapest ones?'],
   },
   {
     icon: ArrowLeftRight,
     name: 'Trade',
-    what: 'Place, cancel and reprice your orders on the Exchange, up to your daily limit.',
+    what: 'Place orders, change their price and cancel them, within your limits. Off keeps it to looking, Ask me shows you each order to allow first, and On lets it go ahead.',
     say: ['Reprice my sells to 0.0072 SOL.', 'Cancel my highest buy order and place it again a little lower.'],
-  },
-  {
-    icon: MessageCircle,
-    name: 'Post',
-    what: 'Write posts, reply and react in the Community, and upload videos, all under your name.',
-    say: ['Post this photo to the Community with a short caption.', 'Upload this video and write a good title for it.'],
   },
 ]
 
 const NEVER = [
   'See your recovery words, your keys or your password',
   'Send your coins to anyone',
-  'Raise its own limit or give itself more permissions',
-  'Do anything while Orien Wallet is closed or locked',
+  'Read your messages, or post anything as you',
+  'Raise its own limits or give itself more permissions',
 ]
 
 const SAFEGUARDS: [string, string][] = [
-  ['A daily limit', 'You choose the most it may spend in a day. Orien Wallet does the counting and refuses anything over it, whatever the AI says.'],
-  ['Ask me every time', 'Turn this on to approve each action yourself. It’s a good way to start.'],
-  ['A log', 'Orien Wallet lists everything your agent did and everything it was refused.'],
-  ['A stop button', 'One press cuts the agent off. Orders it already placed stay open until you cancel them.'],
+  ['Limits', 'You set how much SOL it can spend and how much ORN it can sell in 24 hours. They start at 0.2 SOL and 1,000 ORN, and Orien Wallet refuses anything over them.'],
+  ['Ask me', 'Orien Wallet shows you each order, and nothing happens unless you allow it. It’s a good way to start.'],
+  ['What it did', 'A list of everything your agent did, and everything it was refused and why.'],
+  ['Stop', 'One press cuts the agent off. Orders it already placed stay open until you cancel them.'],
 ]
 
 const QUESTIONS: Question[] = [
@@ -90,11 +84,11 @@ const QUESTIONS: Question[] = [
   },
   {
     q: 'Why did it say no to an order?',
-    a: 'Most often the order would go over your daily limit, or the agent doesn’t have the Trade permission. The log in Orien Wallet gives the reason. You can change both in Settings, Connect your AI.',
+    a: 'Most often the order would go over your limits, or Trade is off. The reason is under What it did in Orien Wallet. You can change both in Settings, Connect your AI.',
   },
   {
     q: 'Does it keep working while I’m away?',
-    a: 'It works while Orien Wallet is open and unlocked and your AI app is running. Most AI apps act only when you ask them to, unless you have set up a scheduled task in the app.',
+    a: 'It works while Orien Wallet is open and unlocked and your AI app is running. If you close Orien Wallet and open it again, trading waits for you to approve it once more. Most AI apps act only when you ask them to, unless you have set up a scheduled task in the app.',
   },
   {
     q: 'What does the AI company see?',
@@ -118,7 +112,7 @@ function Heading({ children, intro }: { children: React.ReactNode; intro?: React
 /** One ask, start to finish: what you say, what the wallet checks and does,
  * and what the agent tells you. */
 function Conversation() {
-  const did = ['Cancelled 3 sell orders at 0.0075 SOL', 'Placed them again at 0.0072 SOL', 'Within today’s limit']
+  const did = ['Changed the price of 3 sell orders from 0.0075 to 0.0072 SOL', 'Within your limits']
   return (
     <figure className="mt-10">
       <div className="space-y-4 rounded-2xl border border-line bg-surface p-5 sm:p-8">
@@ -159,8 +153,8 @@ export default function ConnectAiPage() {
           Connect Your AI Agent
         </h1>
         <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-muted">
-          Let Claude, ChatGPT or Codex manage your Exchange orders and post to the Community for you. You set the limits,
-          and your wallet enforces them.
+          Let Claude, ChatGPT or Codex look after your Exchange orders for you. You set the limits, and your wallet
+          enforces them.
         </p>
       </header>
 
@@ -193,7 +187,7 @@ export default function ConnectAiPage() {
         ))}
       </dl>
 
-      <Heading intro="You turn each of these on or off on its own. Ask in your own words, or start with one of these.">
+      <Heading intro="Ask in your own words, or start with one of these.">
         What it can do
       </Heading>
       <div className="divide-y divide-line rounded-2xl border border-line bg-surface">
@@ -224,7 +218,7 @@ export default function ConnectAiPage() {
       </ul>
 
       <Heading
-        intro="An AI agent reads posts and web pages, and someone could write one meant to trick it. So the limits live in your wallet, where the agent can’t change them. The most a tricked agent could spend is what is left of that day’s limit, so set one you’re comfortable with."
+        intro="An AI agent can make mistakes, or be tricked by something it reads elsewhere, such as a web page. So the limits live in your wallet, where the agent can’t change them. The most it could trade away is what is left of them, so set limits you’re comfortable with."
       >
         How your coins stay safe
       </Heading>
@@ -236,6 +230,11 @@ export default function ConnectAiPage() {
           </div>
         ))}
       </dl>
+
+      <p className="mt-6 rounded-2xl border border-line p-6 leading-relaxed text-muted sm:px-8">
+        These limits cover what an agent does in Orien Wallet. Some AI apps can also open files and run programs on your
+        computer, so read what they ask before you allow it, and never give one your recovery words.
+      </p>
 
       <Heading>Questions</Heading>
       <Faq questions={QUESTIONS} />
