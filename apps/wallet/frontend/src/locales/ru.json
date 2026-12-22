@@ -344,6 +344,8 @@
   "The swap board isn't available here.": "Доска обменов здесь недоступна.",
   "could not save the buy order: {0}": "не удалось сохранить заявку на покупку: {0}",
   "a saved Solana key is damaged": "сохранённый ключ Solana повреждён",
+  "Solana isn't answering right now": "Solana сейчас не отвечает",
+  "Only one Solana service is answering right now, and it doesn't show this yet": "Сейчас отвечает только один сервис Solana, и он этого пока не показывает",
   "Could not reach Solana: {0}": "Не удалось связаться с Solana: {0}",
   "no free buy order number": "нет свободного номера заявки на покупку",
   "Could not find a free buy order number. Use Find my funds, then try again.": "Не удалось найти свободный номер заявки на покупку. Нажмите «Найти мои средства» и попробуйте снова.",

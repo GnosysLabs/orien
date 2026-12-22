@@ -3,24 +3,28 @@
 //! that one fails: out of credits or busy (429), failing (5xx), not
 //! answering in time, or giving an answer that makes no sense.
 //!
-//! The free services lag, and one may be at an older block than another,
-//! so their answers are trusted less:
+//! The free services lag, and one may be at an older block than another. One
+//! good answer from them is enough, but "it isn't there" never is:
 //!
-//! - Solana's time, a recent blockhash, sending a transaction and whether
-//!   one landed: one free service's answer will do. Their time only while
-//!   it is no more than 5 minutes behind this server's clock, so a deadline
-//!   never seems further off than it is.
-//! - An account found: only when every free service answers and they all
-//!   hold exactly the same account.
-//! - An account missing: never on one service's word. Only when every free
-//!   service (at least two) says so, and they still all say so at least
-//!   `MISSING_CONFIRM` later by this server's own clock. Until then the read
-//!   is an error ([`NotSeenYet`]), so nothing is closed, finished or
-//!   released that round. A free service behind the others can say an order
-//!   that exists isn't there; closing an order on that would stop this
-//!   server settling it while a seller's ORN are locked for it. The book
-//!   orders' own rule (two "no account" reads 30 s apart in Solana's time)
-//!   still comes on top of this.
+//! - Solana's time, a recent blockhash (the newest any gives), sending a
+//!   transaction and whether one landed: one free service's answer will do.
+//!   Their time only while it is no more than 5 minutes behind this server's
+//!   clock, so a deadline never seems further off than it is.
+//! - An account found: one free service that shows it is enough, whatever the
+//!   others fail to answer or don't show; the newest, if several do. What is
+//!   final on Solana stays so, and waiting for every service held up each
+//!   order whenever one was busy. A service well behind another doesn't
+//!   count, and the only one left counts only while it is close to this
+//!   server's clock.
+//! - An account missing (or no longer the order asked about): never on one
+//!   service's word. Only when at least two free services answer and all of
+//!   them say so, and they still all say so at least `MISSING_CONFIRM` later
+//!   by this server's own clock. Until then the read is an error
+//!   ([`NotSeenYet`]), so nothing is closed, finished or released that round.
+//!   A free service behind the others can say an order that exists isn't
+//!   there; closing an order on that would stop this server settling it while
+//!   a seller's ORN are locked for it. The book orders' own rule (two "no
+//!   account" reads 30 s apart in Solana's time) still comes on top of this.
 //!
 //! What the paid service says is taken as before.
 
@@ -48,9 +52,15 @@ const MISSING_GAP: Duration = Duration::from_secs(300);
 /// further off than it is: ORN are claimed for a buyer only with time left
 /// to pay the seller on Solana.
 const SPARE_TIME_BEHIND: i64 = 300;
+/// A free service's account doesn't count when it is this many slots (about
+/// a minute) older than another's answer.
+const SPARE_BEHIND_SLOTS: u64 = 150;
+/// The only free service whose answer counts must be at most this many
+/// seconds behind this server's own clock (finalized is normally some 15).
+const SPARE_ALONE_BEHIND: i64 = 90;
 
-/// The free services don't (all) show an account, and that isn't confirmed:
-/// the read is put off, never taken as the account being gone.
+/// No free service shows an account, and that isn't confirmed: the read is
+/// put off, never taken as the account being gone.
 #[derive(Debug)]
 pub struct NotSeenYet;
 
@@ -184,9 +194,14 @@ impl OrderSolana {
         self.either(ask, |spare| Ok(answers(ask_each(spare, ask))?.into_iter().flatten().next())).map(|(claimed, _)| claimed)
     }
 
-    /// A recent blockhash.
+    /// A recent blockhash: from the free services the one that lasts longest,
+    /// as one from a service that is behind may have run out already.
     pub fn blockhash(&self) -> Result<[u8; 32]> {
-        self.either(Solana::blockhash, |spare| first(ask_each(spare, Solana::blockhash))).map(|(hash, _)| hash)
+        self.either(Solana::blockhash, |spare| {
+            let given = answers(ask_each(spare, Solana::blockhash_lifetime))?;
+            Ok(given.into_iter().max_by_key(|(_, last)| *last).expect("at least one").0)
+        })
+        .map(|(hash, _)| hash)
     }
 
     /// Sends a signed transaction: through the primary, and through the
@@ -235,7 +250,7 @@ impl OrderSolana {
     /// there, or not what `parse` looks for). From the free services, by
     /// the rules at the top of this file.
     pub fn read<T>(&self, who: &Pubkey, parse: impl Fn(&Account) -> Option<T>) -> Result<Option<T>> {
-        let (found, spare) = self.either(|primary| primary.account(who), |spare| spare_account(spare, who))?;
+        let (found, spare) = self.either(|primary| primary.account(who), |spare| spare_account(spare, who, |account| parse(account).is_some()))?;
         let read = found.as_ref().and_then(parse);
         let mut state = self.state();
         if read.is_some() {
@@ -263,24 +278,38 @@ fn missing_reads(kept: Option<(Instant, Instant)>, now: Instant, confirm: Durati
     ((since, now), now - since >= confirm)
 }
 
-/// The account at `who` as every free service gives it: the same account
-/// from all of them; missing only if all of them (at least two) say so; and
-/// otherwise not seen yet. An error if any of them doesn't answer.
-fn spare_account(spare: &[Solana], who: &Pubkey) -> Result<Option<Account>> {
-    let mut found = Vec::new();
-    for answer in ask_each(spare, |one| one.account(who)) {
-        found.push(answer?);
-    }
-    if found.iter().all(Option::is_some) {
-        if found.windows(2).any(|pair| pair[0] != pair[1]) {
-            bail!("the free Solana services disagree about {}; trying again shortly", solana::text(who));
+/// The account at `who` as the free services give it, when one of them shows
+/// it as `wanted`: the newest one's. None only if at least two answer and
+/// none shows it; one service's "missing" is not seen yet. Services that
+/// don't answer, or are well behind another, don't count, and one left by
+/// itself only while it is close to this server's clock.
+fn spare_account(spare: &[Solana], who: &Pubkey, wanted: impl Fn(&Account) -> bool) -> Result<Option<Account>> {
+    let (mut seen, mut last) = (Vec::new(), None);
+    for (one, answer) in spare.iter().zip(ask_each(spare, |one| one.account_seen(who))) {
+        match answer {
+            Ok((slot, account)) => seen.push((one, slot, account.filter(&wanted))),
+            Err(error) => last = Some(error),
         }
-        return Ok(found.into_iter().next().flatten());
     }
-    if found.len() >= 2 && found.iter().all(Option::is_none) {
-        return Ok(None);
+    let newest = seen.iter().map(|(_, slot, _)| *slot).max().ok_or_else(|| last.unwrap_or_else(|| anyhow!("no Solana service is set")))?;
+    seen.retain(|(_, slot, _)| slot.saturating_add(SPARE_BEHIND_SLOTS) >= newest);
+    if let [(one, slot, Some(_))] = seen.as_slice() {
+        let behind = one.behind(*slot)?;
+        if behind > SPARE_ALONE_BEHIND {
+            bail!("the only free Solana service that answers is {behind} s behind this server; trying again shortly");
+        }
     }
-    Err(anyhow::Error::new(NotSeenYet))
+    let answered = seen.len();
+    let shown: Vec<(u64, Account)> = seen.into_iter().filter_map(|(_, slot, account)| Some((slot, account?))).collect();
+    let Some(newest) = shown.iter().map(|(slot, _)| *slot).max() else {
+        return if answered >= 2 { Ok(None) } else { Err(anyhow::Error::new(NotSeenYet)) };
+    };
+    let mut latest = shown.into_iter().filter(|(slot, _)| *slot == newest).map(|(_, account)| account);
+    let account = latest.next().expect("the newest is one of them");
+    if latest.any(|other| other != account) {
+        bail!("the free Solana services disagree about {}; trying again shortly", solana::text(who));
+    }
+    Ok(Some(account))
 }
 
 /// Each service's answer, in their order, asked at the same time.

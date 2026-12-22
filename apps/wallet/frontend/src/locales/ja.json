@@ -344,6 +344,8 @@
   "The swap board isn't available here.": "ここではスワップボードを利用できません。",
   "could not save the buy order: {0}": "買い注文を保存できませんでした: {0}",
   "a saved Solana key is damaged": "保存された Solana の鍵が壊れています",
+  "Solana isn't answering right now": "Solana が今は応答していません",
+  "Only one Solana service is answering right now, and it doesn't show this yet": "今応答している Solana のサービスは 1 つだけで、まだこれが表示されていません",
   "Could not reach Solana: {0}": "Solana に接続できません: {0}",
   "no free buy order number": "空いている買い注文番号がありません",
   "Could not find a free buy order number. Use Find my funds, then try again.": "空いている買い注文番号が見つかりません。「資金を探す」を使ってから、もう一度お試しください。",

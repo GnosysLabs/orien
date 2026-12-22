@@ -460,9 +460,11 @@ pub fn allocate_take(env: &Env, owner: &str, lists: &Lists, refund: &str, offer:
         let (one_time, lock) = (Keypair::from_secret(&keys.one_time).pubkey(), Keypair::from_secret(&keys.lock).pubkey());
         let reach = |e: anyhow::Error| format!("Could not reach Solana: {e}");
         // Used once and emptied since (a lost journal): its history stays,
-        // and its keys (and lock secret) must never come up again.
+        // and its keys (and lock secret) must never come up again. One
+        // service's word that there's no lock is enough: Solana refuses a
+        // second lock at an address that has one.
         let busy = env.sol.balance(&one_time).map_err(reach)? > 0
-            || env.sol.lock(&lock).map_err(reach)?.is_some()
+            || solana::or_missing(env.sol.lock(&lock)).map_err(reach)?.is_some()
             || env.sol.ever_used(&one_time).map_err(reach)?
             || env.sol.ever_used(&lock).map_err(reach)?;
         if !busy {
@@ -1119,7 +1121,8 @@ pub fn reclaim_lock(sol: &Solana, taken: &Taken, refund: Option<&Pubkey>, sent: 
     let Some(program) = sol.lock_program else { return Ok(false) };
     let (lock_key, one_time) = (key_from_hex(&taken.lock)?, key_from_hex(&taken.one_time)?);
     let at = lock_key.pubkey();
-    let Some(lock) = sol.lock(&at).map_err(|e| e.to_string())? else {
+    // Nothing to ask back, by one service's word too: looked at again next time.
+    let Some(lock) = solana::or_missing(sol.lock(&at)).map_err(|e| e.to_string())? else {
         *sent = None;
         return Ok(false);
     };

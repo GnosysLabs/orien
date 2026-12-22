@@ -344,6 +344,8 @@
   "The swap board isn't available here.": "Takas panosu burada kullanılamıyor.",
   "could not save the buy order: {0}": "alış emri kaydedilemedi: {0}",
   "a saved Solana key is damaged": "kayıtlı bir Solana anahtarı bozuk",
+  "Solana isn't answering right now": "Solana şu anda yanıt vermiyor",
+  "Only one Solana service is answering right now, and it doesn't show this yet": "Şu anda yalnızca bir Solana hizmeti yanıt veriyor ve bunu henüz göstermiyor",
   "Could not reach Solana: {0}": "Solana'ya ulaşılamadı: {0}",
   "no free buy order number": "boş alış emri numarası yok",
   "Could not find a free buy order number. Use Find my funds, then try again.": "Boş alış emri numarası bulunamadı. Fonlarımı bul'u kullanıp tekrar deneyin.",

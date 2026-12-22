@@ -488,8 +488,7 @@ async fn main() -> Result<()> {
     let app = app.with_max_order_lamports((args.max_order_sol.max(0.01) * 1e9) as u64);
     // Where this server reads Solana's buy orders and sends its own
     // transactions: the endpoints named, else the paid one the wallet's
-    // requests use when its key is given, and only it: an account read
-    // counts as missing if any service says so, and the free public ones
+    // requests use when its key is given, and only it: the free public ones
     // lag and slow down under many orders. They are used alone only when
     // there is no key; with one, they stand in only while the paid one
     // fails (--solana-fallback), trusted less (see order_solana.rs).

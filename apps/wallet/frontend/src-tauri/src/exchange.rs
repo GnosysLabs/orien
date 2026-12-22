@@ -495,7 +495,9 @@ fn book_secrets(seed: &[u8; 32]) -> Vec<[u8; 32]> {
 }
 
 /// Whether anything of `derived` was ever used on Solana: SOL at its
-/// one-time address, or the order account.
+/// one-time address, or the order account. When only one Solana service can
+/// say it wasn't, the Market is asked too: it knows this account's orders by
+/// their Solana address, and never lists one address twice.
 fn used(env: &Env, program: &Pubkey, derived: &Derived) -> Result<bool> {
     let one_time = Keypair::from_secret(&derived.one_time).pubkey();
     let order = Keypair::from_secret(&derived.order).pubkey();
@@ -503,12 +505,22 @@ fn used(env: &Env, program: &Pubkey, derived: &Derived) -> Result<bool> {
     if env.sol.balance(&one_time).map_err(reach)? > 0 {
         return Ok(true);
     }
-    if env.sol.book(program, &order).map_err(reach)?.is_some() {
+    let book = env.sol.book(program, &order);
+    let one_says = book.as_ref().is_err_and(solana::one_says_missing);
+    if solana::or_missing(book).map_err(reach)?.is_some() {
         return Ok(true);
     }
     // Used once and emptied since (paid, swept or closed): its history stays,
     // and the number must never come up again.
-    Ok(env.sol.ever_used(&one_time).map_err(reach)? || env.sol.ever_used(&order).map_err(reach)?)
+    if env.sol.ever_used(&one_time).map_err(reach)? || env.sol.ever_used(&order).map_err(reach)? {
+        return Ok(true);
+    }
+    if !one_says {
+        return Ok(false);
+    }
+    let mine = env.market.my_book_orders().map_err(|_| NO_NETWORK.to_string())?;
+    let order = solana::text(&order);
+    Ok(mine["orders"].as_array().is_some_and(|all| all.iter().any(|o| o["order_pubkey"].as_str() == Some(order.as_str()))))
 }
 
 /// The number of the wallet's next buy order: after every number this
@@ -871,10 +883,12 @@ pub fn pay_once(sol: &Solana, own: &[u8; 32], to: &Pubkey, to_pay: u64, paid: &m
         } else {
             // Sent already: wait for it while it can still land. Once it
             // can't, it is forgotten, so the order can be cancelled or paid.
-            match sol.finalized_block_height() {
-                Ok(height) if height > *last => *paid = None,
-                _ => return Ok(0),
+            // Paying again is the one thing a wrong "it isn't there" makes
+            // costly, so this takes two services that say so.
+            if !sol.never_landed(signature, *last).unwrap_or(false) {
+                return Ok(0);
             }
+            *paid = None;
         }
     }
     send_short(sol, &key, to, to_pay - arrived, paid)
@@ -1118,14 +1132,46 @@ pub fn fill_book_order(
     Ok(id)
 }
 
+/// Why an order couldn't be cancelled.
+enum BookRead {
+    /// Only one Solana service answers, and it doesn't show the order.
+    OneSaysGone,
+    Failed(String),
+}
+
+impl From<String> for BookRead {
+    fn from(error: String) -> BookRead {
+        BookRead::Failed(error)
+    }
+}
+
+impl From<&str> for BookRead {
+    fn from(error: &str) -> BookRead {
+        BookRead::Failed(error.into())
+    }
+}
+
+impl From<BookRead> for String {
+    fn from(read: BookRead) -> String {
+        match read {
+            BookRead::OneSaysGone => solana::ONE_SAYS.into(),
+            BookRead::Failed(error) => error,
+        }
+    }
+}
+
 /// Sends a part-filling order's cancel, first giving back any parts whose
 /// time ran out. None: the order is already closed.
-fn book_cancel(sol: &Solana, order: &KeptOrder) -> Result<Option<String>> {
+fn book_cancel(sol: &Solana, order: &KeptOrder) -> std::result::Result<Option<String>, BookRead> {
     let program = solana::address(&order.program).map_err(|e| e.to_string())?;
     let order_pk = solana::address(&order.order_pubkey).map_err(|e| e.to_string())?;
     let buyer_pk = solana::address(&order.buyer_sol).map_err(|e| e.to_string())?;
     let auth = key_from_hex(order.authority_key.as_deref().ok_or("Missing cancel authority key.")?)?;
-    let Some(acct) = sol.book(&program, &order_pk).map_err(|e| format!("Could not check Solana: {e}"))? else {
+    let book = sol.book(&program, &order_pk);
+    if book.as_ref().is_err_and(solana::one_says_missing) {
+        return Err(BookRead::OneSaysGone);
+    }
+    let Some(acct) = book.map_err(|e| format!("Could not check Solana: {e}"))? else {
         return Ok(None);
     };
     let t = sol.time().map_err(|e| format!("Could not check Solana: {e}"))?;
@@ -1133,13 +1179,13 @@ fn book_cancel(sol: &Solana, order: &KeptOrder) -> Result<Option<String>> {
         // Filled or given up, a part's SOL stays held until its time runs
         // out: Solana gives it back only then.
         let minutes = (last - t + 59) / 60;
-        return Err(part_held(minutes));
+        return Err(part_held(minutes).into());
     }
     let mut ixs: Vec<_> = acct.parts.iter().map(|p| books::release(&program, &order_pk, p.slot)).collect();
     ixs.push(books::cancel(&program, &order_pk, &auth.pubkey(), &buyer_pk));
     let bh = sol.blockhash().map_err(|e| e.to_string())?;
     let tx = solana::transaction(&auth, &[], &ixs, bh).map_err(|e| e.to_string())?;
-    sol.send(&tx).map(Some).map_err(|e| format!("Could not send cancel transaction: {e}"))
+    sol.send(&tx).map(Some).map_err(|e| format!("Could not send cancel transaction: {e}").into())
 }
 
 /// Buyer: cancels an order (before it was paid, or while it is open).
@@ -1182,14 +1228,21 @@ pub fn cancel_buy_order(env: &Env, id: &str) -> Result<()> {
                 Ok(())
             }
             OrderStage::Open | OrderStage::Registering | OrderStage::Settling if order.book => {
-                match book_cancel(env.sol, order)? {
-                    Some(sig) => {
+                match book_cancel(env.sol, order) {
+                    Ok(Some(sig)) => {
                         order.sent = Some((sig, env.sol.time().unwrap_or(0)));
                         order.stage = OrderStage::Cancelling;
                     }
+                    // One service says it's gone, and no other can say: left
+                    // to the steps, which cancel it if it is there after all.
+                    Err(BookRead::OneSaysGone) => {
+                        order.sent = None;
+                        order.stage = OrderStage::Cancelling;
+                    }
+                    Err(BookRead::Failed(error)) => return Err(error),
                     // Solana says it's gone: one read isn't believed. The
                     // steps confirm it (two reads 30 s apart) or cancel it.
-                    None => {
+                    Ok(None) => {
                         order.sent = None;
                         if let Ok(t) = env.sol.time() {
                             gone_confirmed(order, t);
@@ -1258,11 +1311,20 @@ fn book_stopped(order: &KeptOrder, why: &str) -> OrderStage {
     }
 }
 
+/// How it is known that an order is gone from Solana.
+#[derive(Clone, Copy)]
+enum Gone {
+    /// This wallet's own cancel landed.
+    Sure,
+    /// Solana says so: believed once two reads agree, or the Market does.
+    Shown,
+    /// Only one Solana service does: believed once the Market agrees.
+    OneSays,
+}
+
 /// A book order Solana says is gone: how it closed and what was bought,
-/// as the Market says. `gone`: known gone for sure (this wallet's own
-/// cancel landed); otherwise Solana's word alone is believed only once two
-/// reads agree. While the Market is still deciding a part: next time.
-fn closed_book(env: &Env, order: &mut KeptOrder, t: i64, gone: bool) {
+/// as the Market says. While the Market is still deciding a part: next time.
+fn closed_book(env: &Env, order: &mut KeptOrder, t: i64, gone: Gone) {
     let state = order.server_id.and_then(|sid| {
         let mine = env.market.my_book_orders().ok()?;
         let found = mine["orders"].as_array()?.iter().find(|o| o["id"].as_i64() == Some(sid))?.clone();
@@ -1271,7 +1333,12 @@ fn closed_book(env: &Env, order: &mut KeptOrder, t: i64, gone: bool) {
         }
         found["state"].as_str().map(str::to_string)
     });
-    if !gone && !matches!(state.as_deref(), Some("done" | "expired" | "cancelled")) && !gone_confirmed(order, t) {
+    let closed = matches!(state.as_deref(), Some("done" | "expired" | "cancelled"));
+    if !match gone {
+        Gone::Sure => true,
+        Gone::Shown => closed || gone_confirmed(order, t),
+        Gone::OneSays => closed,
+    } {
         return;
     }
     order.stage = match state.as_deref() {
@@ -1438,7 +1505,14 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
         }
         (OrderRole::Buyer, OrderStage::Open | OrderStage::Settling) => {
             sweep_one_time(order, sol);
-            match sol.book(&program, &order_pk).map_err(|e| e.to_string())? {
+            let book = sol.book(&program, &order_pk);
+            if book.as_ref().is_err_and(solana::one_says_missing) {
+                // Left as it is, without a word, until a second service (or
+                // the Market) says so too.
+                closed_book(env, order, sol.time().unwrap_or(0), Gone::OneSays);
+                return Ok(());
+            }
+            match book.map_err(|e| e.to_string())? {
                 Some(acct) => {
                     order.gone_seen = None;
                     let t = sol.time().map_err(|e| e.to_string())?;
@@ -1454,7 +1528,7 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
                     Ok(())
                 }
                 None => {
-                    closed_book(env, order, sol.time().unwrap_or(0), false);
+                    closed_book(env, order, sol.time().unwrap_or(0), Gone::Shown);
                     Ok(())
                 }
             }
@@ -1462,12 +1536,20 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
         (OrderRole::Buyer, OrderStage::Cancelling) => {
             sweep_one_time(order, sol);
             let t = sol.time().map_err(|e| e.to_string())?;
-            if sol.book(&program, &order_pk).map_err(|e| e.to_string())?.is_none() {
-                // Gone only once the cancel landed, or two reads agree.
+            let book = sol.book(&program, &order_pk);
+            let one_says = book.as_ref().is_err_and(solana::one_says_missing);
+            if solana::or_missing(book).map_err(|e| e.to_string())?.is_none() {
+                // Gone only once the cancel landed (for good, when only one
+                // service says the order is gone), or two reads agree.
                 // How it closed (this cancel, or by itself just before it,
                 // or fully bought) and what was bought: the Market says.
-                let landed = order.sent.as_ref().is_some_and(|(sig, _)| sol.transaction_status(sig).ok().flatten().is_some_and(|s| s.error.is_none()));
-                closed_book(env, order, t, landed);
+                let cancel = order.sent.as_ref().and_then(|(sig, _)| sol.transaction_status(sig).ok().flatten()).filter(|s| s.error.is_none());
+                let gone = match cancel {
+                    Some(status) if !one_says || status.level == Landed::Finalized => Gone::Sure,
+                    _ if one_says => Gone::OneSays,
+                    _ => Gone::Shown,
+                };
+                closed_book(env, order, t, gone);
                 return Ok(());
             }
             order.gone_seen = None;
@@ -1633,7 +1715,11 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
                 order.reported = true;
             }
             let index = order.index.ok_or("missing part number")?;
-            let acct = sol.book(&program, &order_pk).map_err(|e| e.to_string())?;
+            let book = sol.book(&program, &order_pk);
+            // One service's "gone" is enough where something else shows the
+            // seller was paid; never to give the part up.
+            let one_says = book.as_ref().is_err_and(solana::one_says_missing);
+            let acct = solana::or_missing(book).map_err(|e| e.to_string())?;
             let on_chain = acct.as_ref().and_then(|a| a.parts.iter().find(|p| p.index == index).map(|p| (p.slot, p.deadline, a.terms.buyer)));
             let secret = orien.proven(&LockRef { from: orien.me(), seq }).ok().and_then(|s| s.secret);
             if let Some((slot, deadline, buyer)) = on_chain {
@@ -1688,6 +1774,7 @@ fn step_book(env: &Env, orien: &dyn Orien, order: &mut KeptOrder) -> Result<()> 
                 // and then the ORN come back to this wallet instead.
                 Some("done") if secret.is_some() => order.stage = OrderStage::Done,
                 _ if own_claim => order.stage = OrderStage::Done,
+                _ if one_says => {}
                 Some("released" | "failed") if secret.is_some() => {
                     order.stage = OrderStage::Cancelled { why: "the part's time ran out before its SOL was claimed, so the SOL went back to the buyer".into() }
                 }

@@ -344,6 +344,8 @@
   "The swap board isn't available here.": "여기서는 스왑 보드를 사용할 수 없습니다.",
   "could not save the buy order: {0}": "매수 주문을 저장할 수 없습니다: {0}",
   "a saved Solana key is damaged": "저장된 Solana 키가 손상되었습니다",
+  "Solana isn't answering right now": "지금 Solana가 응답하지 않습니다",
+  "Only one Solana service is answering right now, and it doesn't show this yet": "지금 응답하는 Solana 서비스가 하나뿐이며, 아직 이 내용이 보이지 않습니다",
   "Could not reach Solana: {0}": "Solana에 연결할 수 없습니다: {0}",
   "no free buy order number": "비어 있는 매수 주문 번호가 없습니다",
   "Could not find a free buy order number. Use Find my funds, then try again.": "비어 있는 매수 주문 번호를 찾을 수 없습니다. 내 자금 찾기를 사용한 뒤 다시 시도하세요.",

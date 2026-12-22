@@ -344,6 +344,8 @@
   "The swap board isn't available here.": "Die Tauschbörse ist hier nicht verfügbar.",
   "could not save the buy order: {0}": "die Kauforder konnte nicht gespeichert werden: {0}",
   "a saved Solana key is damaged": "ein gespeicherter Solana-Schlüssel ist beschädigt",
+  "Solana isn't answering right now": "Solana antwortet gerade nicht",
+  "Only one Solana service is answering right now, and it doesn't show this yet": "Gerade antwortet nur ein Solana-Dienst, und er zeigt das noch nicht",
   "Could not reach Solana: {0}": "Solana ist nicht erreichbar: {0}",
   "no free buy order number": "keine freie Kauforder-Nummer",
   "Could not find a free buy order number. Use Find my funds, then try again.": "Keine freie Kauforder-Nummer gefunden. Nutze „Meine Mittel finden“ und versuche es dann erneut.",

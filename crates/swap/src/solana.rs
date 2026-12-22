@@ -1,10 +1,21 @@
 //! Solana, for ORN–SOL swaps and Orien Wallet's SOL.
 //!
-//! Reading: several RPC services, asked the same way the Bitcoin explorers
-//! are (`chain.rs`): answers reused while fresh, a service that says it's busy
-//! (429) or failing (5xx) left alone for a while, and decisions that could
-//! cost someone made only when most of them answer, taking the least
-//! favourable answer.
+//! Reading: several RPC services, all asked at the same time, answers reused
+//! while fresh, and one that says it's busy (429) or failing (5xx) left alone
+//! for a while. What their answers are worth:
+//!
+//! - One good answer is enough. A service that shows an account, a balance
+//!   or a payment is believed by itself: what is final on Solana stays so,
+//!   and waiting for a second one held up every order whenever one of the
+//!   free services was busy.
+//! - A service that is behind doesn't count: one well behind another that
+//!   answered, or, when it's the only one that did, well behind this
+//!   computer's clock.
+//! - "It isn't there" is never taken from one service alone, as a wrong one
+//!   can close a live order or pay twice. It counts once a second service
+//!   says so too; until then the read is an error ([`one_says_missing`]).
+//!   One that does show it settles it at once. The same goes for a payment
+//!   that never landed ([`Solana::never_landed`]).
 //!
 //! Writing: legacy transactions built and signed here, byte by byte, so the
 //! wallet (and the iPhone app) need none of Solana's own large libraries.
@@ -16,7 +27,7 @@ pub mod devnet_usdc;
 pub mod jupiter;
 pub mod profile;
 
-use crate::chain::{MAX_REST, REST, remember, remembered, rest, resting};
+use crate::chain::{MAX_REST, REST, remember, remembered, rest, rest_but_ask_after, resting, wake};
 use anyhow::{Context, Result, anyhow, bail};
 use ed25519_dalek::{Signer, SigningKey};
 use serde_json::{Value, json};
@@ -43,6 +54,51 @@ const BALANCE_FRESH: Duration = Duration::from_secs(2);
 /// How long a service that couldn't be reached is left alone, while others
 /// answer: where one is blocked, it's tried again only this often.
 const UNREACHABLE_REST: Duration = Duration::from_secs(600);
+/// A resting service is asked anyway when no other answers, or when a
+/// "missing" needs a second one, once it has rested this long: after saying
+/// it was busy, and after it couldn't be reached.
+const BUSY_NEEDED: Duration = Duration::from_secs(5);
+const UNREACHABLE_NEEDED: Duration = Duration::from_secs(60);
+/// An answer this many slots (about a minute) behind another service's
+/// doesn't count.
+const BEHIND_SLOTS: u64 = 150;
+/// The only service that answers counts while it is at most this many
+/// seconds behind this computer's clock (its finalized time is normally
+/// some 15 behind).
+const BEHIND_SECONDS: i64 = 120;
+/// Solana's own clock, an account every service has.
+const CLOCK: &str = "SysvarC1ock11111111111111111111111111111111";
+
+/// Only one service answered, and it doesn't show what was asked for: not
+/// known to be missing. See [`one_says_missing`].
+#[derive(Debug)]
+pub struct OneSaysMissing;
+
+/// How an [`one_says_missing`] error reads.
+pub const ONE_SAYS: &str = "Only one Solana service is answering right now, and it doesn't show this yet";
+
+impl std::fmt::Display for OneSaysMissing {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(ONE_SAYS)
+    }
+}
+
+impl std::error::Error for OneSaysMissing {}
+
+/// Whether `error` is one service's word that something isn't there, which
+/// no other service could confirm.
+pub fn one_says_missing(error: &anyhow::Error) -> bool {
+    error.chain().any(|cause| cause.is::<OneSaysMissing>())
+}
+
+/// A read where a wrong "missing" can do no harm: one service's word for it
+/// is enough.
+pub fn or_missing<T>(read: Result<Option<T>>) -> Result<Option<T>> {
+    match read {
+        Err(error) if one_says_missing(&error) => Ok(None),
+        read => read,
+    }
+}
 
 /// Whether asking a service failed on the way there (no connection, no
 /// answer in time) rather than by what it said.
@@ -153,7 +209,7 @@ impl Rpc {
                 // Market's Helius): asked again in seconds, never left
                 // alone for minutes.
                 let length = if self.base == RELAY || self.alone { asked.unwrap_or(3).clamp(1, 5) } else { asked.unwrap_or(REST.as_secs()).clamp(10, MAX_REST.as_secs()) };
-                rest(&self.base, Duration::from_secs(length));
+                rest_but_ask_after(&self.base, Duration::from_secs(length), BUSY_NEEDED);
                 bail!("{} is busy ({code}); asking the other services", self.shown)
             }
             // ureq's own text names the address, and the Market's holds its
@@ -169,7 +225,7 @@ impl Rpc {
         if let Some(error) = parsed.get("error") {
             // Some services say they're busy in the answer itself.
             if error["code"].as_i64() == Some(429) || error["code"].as_i64() == Some(-32429) {
-                rest(&self.base, if self.base == RELAY || self.alone { Duration::from_secs(3) } else { REST });
+                rest_but_ask_after(&self.base, if self.base == RELAY || self.alone { Duration::from_secs(3) } else { REST }, BUSY_NEEDED);
             }
             bail!("{}: {}", self.shown, error["message"].as_str().unwrap_or("an error"));
         }
@@ -179,6 +235,52 @@ impl Rpc {
         }
         Ok(result)
     }
+
+    /// `who`'s account, finalized, and the slot this is from.
+    fn account(&self, who: &Pubkey) -> Result<(u64, Option<Account>)> {
+        let found = self.call("getAccountInfo", json!([text(who), { "commitment": "finalized", "encoding": "base64" }]), Some(FRESH))?;
+        let value = &found["value"];
+        if value.is_null() {
+            return Ok((slot_of(&found), None));
+        }
+        use base64::Engine;
+        let data = value["data"][0].as_str().ok_or_else(|| anyhow!("{} gave no account data", self.shown))?;
+        let account = Account {
+            lamports: value["lamports"].as_u64().ok_or_else(|| anyhow!("no lamports"))?,
+            owner: address(value["owner"].as_str().ok_or_else(|| anyhow!("no owner"))?)?,
+            data: base64::engine::general_purpose::STANDARD.decode(data)?,
+            executable: value["executable"].as_bool().ok_or_else(|| anyhow!("no executable flag"))?,
+        };
+        Ok((slot_of(&found), Some(account)))
+    }
+
+    /// How many seconds an answer of this service's from `slot` is behind
+    /// this computer's clock, by Solana's own clock as the service has it.
+    fn behind(&self, slot: u64) -> Result<i64> {
+        let found = self.call("getAccountInfo", json!([CLOCK, { "commitment": "finalized", "encoding": "base64" }]), Some(Duration::from_secs(30)))?;
+        use base64::Engine;
+        let data = base64::engine::general_purpose::STANDARD.decode(found["value"]["data"][0].as_str().unwrap_or_default())?;
+        let word = |at: usize| -> Option<[u8; 8]> { data.get(at..at + 8)?.try_into().ok() };
+        let (at, time) = word(0).zip(word(32)).ok_or_else(|| anyhow!("{} gave no clock", self.shown))?;
+        let here = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |since| since.as_secs() as i64);
+        // A slot is 400 ms: one answer can come from an older block than the clock did.
+        let older = u64::from_le_bytes(at).saturating_sub(slot) as i64 * 2 / 5;
+        Ok(here - i64::from_le_bytes(time) + older)
+    }
+}
+
+/// The slot an answer is from (0 when the service doesn't say).
+fn slot_of(answer: &Value) -> u64 {
+    answer["context"]["slot"].as_u64().unwrap_or(0)
+}
+
+/// One service's answer that counts (see [`Solana::current`]).
+struct Seen<T> {
+    slot: u64,
+    value: T,
+    /// It stands without a second one even when it says "missing": Orien's
+    /// own service, the only one there is, or the only one asked.
+    alone: bool,
 }
 
 /// An account as Solana holds it.
@@ -236,6 +338,21 @@ pub struct Claimed {
     pub paid: u64,
 }
 
+/// What several services say an address holds, by (slot, lamports): the
+/// newest that shows any SOL there, the least of those from the same slot;
+/// 0 when none does.
+fn latest_held(seen: impl Iterator<Item = (u64, u64)>) -> u64 {
+    seen.filter(|(_, held)| *held > 0).max_by_key(|(slot, held)| (*slot, std::cmp::Reverse(*held))).map_or(0, |(_, held)| held)
+}
+
+/// The answer from the newest slot; of several, the first.
+fn newest<T>(answers: Vec<(u64, T)>) -> T {
+    answers.into_iter().reduce(|best, one| if one.0 > best.0 { one } else { best }).expect("at least one").1
+}
+
+/// Said when no service gave an answer that counts.
+pub const NO_ANSWER: &str = "Solana isn't answering right now";
+
 /// How far along a sent transaction is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Landed {
@@ -285,8 +402,9 @@ impl Solana {
     /// the relay is only asked when both free services turn the wallet away
     /// or can't be reached. With the relay first, every wallet shared one
     /// Helius plan, and when its credits ran out nobody's SOL, USDC or USDT
-    /// showed. Swaps still compare every service, where the relay's answer
-    /// stands alone if the public ones give none.
+    /// showed. Swaps ask every service at once and go by the first good
+    /// answer; a "missing" needs two of them, or the relay's alone if the
+    /// public ones give none.
     pub fn mainnet() -> Solana {
         let [publicnode, solana] = MAINNET_PUBLIC;
         let mut network = Solana::with(&[publicnode, solana, RELAY], Some(address(MAINNET_LOCK_PROGRAM).expect("a valid address")));
@@ -311,52 +429,120 @@ impl Solana {
     /// most to agree. Where the public services can't be reached (some
     /// countries block them, and they turn away many VPNs) a send would
     /// otherwise never get its fee. A wrong answer here can only make the
-    /// send fail: the wallet signs the transfer itself. Swaps keep
-    /// comparing services, since they act on what Solana says another
-    /// person did.
+    /// send fail: the wallet signs the transfer itself. Swaps ask every
+    /// service, since they act on what Solana says another person did.
     pub fn first_answer(mut self) -> Solana {
         self.one = true;
         self
     }
 
-    /// Where most services must agree, Orien's own one's answer stands by
-    /// itself when the others give none. Ours is orien.network's relay; the
-    /// others are free public services, which some countries block.
-    /// Without this, nobody there could buy or sell ORN for SOL. Answers
-    /// are still compared whenever the others do answer, and a public
-    /// service's answer never stands alone.
+    /// Where a second service must agree that something is missing, Orien's
+    /// own one's word stands by itself when the others give none. Ours is
+    /// orien.network's relay; the others are free public services, which
+    /// some countries block. Without this, nobody there could finish buying
+    /// or selling ORN for SOL. A public service's "missing" never stands
+    /// alone.
     pub fn ours_alone_will_do(mut self) -> Solana {
         self.ours_will_do = true;
         self
     }
 
-    fn quorum(&self) -> usize {
-        self.rpcs.len() / 2 + 1
-    }
-
     /// Every service's answer, in their order, asked at the same time: a
     /// service that can't be reached would otherwise hold up the rest for
     /// as long as it takes to give up on it. One that couldn't be reached
-    /// while another answered is then left alone for a while.
+    /// while another answered is then left alone for a while; when none
+    /// answers, the resting ones are asked too.
     fn all<T: Send>(&self, ask: impl Fn(&Rpc) -> Result<T> + Sync) -> Vec<Result<T>> {
-        let results: Vec<Result<T>> = match self.rpcs.as_slice() {
-            [only] => vec![ask(only)],
-            rpcs => {
-                let ask = &ask;
-                std::thread::scope(|scope| {
-                    let asked: Vec<_> = rpcs.iter().map(|rpc| scope.spawn(move || ask(rpc))).collect();
-                    asked.into_iter().map(|one| one.join().unwrap_or_else(|_| Err(anyhow!("a Solana request stopped short")))).collect()
-                })
-            }
-        };
+        let mut results = Self::together(&self.rpcs.iter().collect::<Vec<_>>(), &ask);
+        if !results.iter().any(Result::is_ok) {
+            self.ask_resting(&ask, &mut results);
+        }
+        self.rest_unreachable(&results);
+        results
+    }
+
+    fn together<T: Send>(rpcs: &[&Rpc], ask: &(impl Fn(&Rpc) -> Result<T> + Sync)) -> Vec<Result<T>> {
+        if let [only] = rpcs {
+            return vec![ask(only)];
+        }
+        std::thread::scope(|scope| {
+            let asked: Vec<_> = rpcs.iter().map(|rpc| scope.spawn(move || ask(rpc))).collect();
+            asked.into_iter().map(|one| one.join().unwrap_or_else(|_| Err(anyhow!("a Solana request stopped short")))).collect()
+        })
+    }
+
+    /// Asks the services that didn't answer because they were resting, if
+    /// they have rested long enough to be asked when needed. Whether one
+    /// answered now.
+    fn ask_resting<T: Send>(&self, ask: &(impl Fn(&Rpc) -> Result<T> + Sync), results: &mut [Result<T>]) -> bool {
+        let woken: Vec<usize> = (0..self.rpcs.len()).filter(|&i| results[i].is_err() && wake(&self.rpcs[i].base)).collect();
+        let answers = Self::together(&woken.iter().map(|&i| &self.rpcs[i]).collect::<Vec<_>>(), ask);
+        let mut answered = false;
+        for (i, answer) in woken.into_iter().zip(answers) {
+            answered |= answer.is_ok();
+            results[i] = answer;
+        }
+        answered
+    }
+
+    fn rest_unreachable<T>(&self, results: &[Result<T>]) {
         if results.iter().any(Result::is_ok) {
-            for (rpc, result) in self.rpcs.iter().zip(&results) {
+            for (rpc, result) in self.rpcs.iter().zip(results) {
                 if result.as_ref().is_err_and(unreachable) {
-                    rest(&rpc.base, UNREACHABLE_REST);
+                    rest_but_ask_after(&rpc.base, UNREACHABLE_REST, UNREACHABLE_NEEDED);
                 }
             }
         }
-        results
+    }
+
+    /// The answers that count: every service's but those well behind
+    /// another's. One left by itself (not ours) counts only while it is
+    /// close to this computer's clock. When only one answers and it is a
+    /// `missing`, the resting services are asked as well. An error if none
+    /// counts.
+    fn current<T: Send>(&self, ask: impl Fn(&Rpc) -> Result<(u64, T)> + Sync, missing: impl Fn(&T) -> bool) -> Result<Vec<Seen<T>>> {
+        if self.one {
+            return self.first(ask).map(|(slot, value)| vec![Seen { slot, value, alone: true }]);
+        }
+        let mut results = self.all(&ask);
+        let mut answered = results.iter().filter_map(|r| r.as_ref().ok());
+        if let (Some((_, only)), None) = (answered.next(), answered.next())
+            && missing(only)
+            && self.ask_resting(&ask, &mut results)
+        {
+            self.rest_unreachable(&results);
+        }
+        let newest = results.iter().flatten().map(|(slot, _)| *slot).max().unwrap_or(0);
+        let (mut seen, mut last) = (Vec::new(), None);
+        for (i, result) in results.into_iter().enumerate() {
+            match result {
+                Ok((slot, value)) if slot.saturating_add(BEHIND_SLOTS) >= newest => {
+                    seen.push((i, Seen { slot, value, alone: self.rpcs.len() == 1 || (self.ours_will_do && i == self.ours) }));
+                }
+                Ok(_) => {}
+                Err(error) => last = Some(error),
+            }
+        }
+        if let [(i, only)] = seen.as_slice()
+            && !only.alone
+        {
+            let rpc = &self.rpcs[*i];
+            match rpc.behind(only.slot) {
+                Ok(behind) if behind <= BEHIND_SECONDS => {}
+                Ok(behind) => {
+                    last = Some(anyhow!("{} is {behind} s behind this computer's clock", rpc.shown));
+                    seen.clear();
+                }
+                Err(error) => {
+                    last = Some(error);
+                    seen.clear();
+                }
+            }
+        }
+        if seen.is_empty() {
+            return Err(last.unwrap_or_else(|| anyhow!("no Solana service is set")).context(NO_ANSWER));
+        }
+        Ok(seen.into_iter().map(|(_, seen)| seen).collect())
     }
 
     /// What the services that answer say; an error only if none does.
@@ -403,41 +589,23 @@ impl Solana {
         Err(last.unwrap_or_else(|| anyhow!("no Solana service is set")))
     }
 
-    /// What most services say; an error if too few answer.
-    fn most<T: Send>(&self, ask: impl Fn(&Rpc) -> Result<T> + Sync) -> Result<Vec<T>> {
-        if self.one {
-            return self.first(ask).map(|answer| vec![answer]);
-        }
-        let results = self.all(ask);
-        let ours_stands = self.ours_will_do && results.get(self.ours).is_some_and(Result::is_ok);
-        let (mut answers, mut last) = (Vec::new(), None);
-        for result in results {
-            match result {
-                Ok(answer) => answers.push(answer),
-                Err(error) => last = Some(error),
-            }
-        }
-        if answers.len() < self.quorum() && !ours_stands {
-            return Err(last
-                .unwrap_or_else(|| anyhow!("no Solana service is set"))
-                .context("too few Solana services answered; trying again shortly"));
-        }
-        Ok(answers)
-    }
-
-    /// An address's SOL, in lamports: the least most services report,
-    /// confirmed. For showing a balance and checking one can pay.
+    /// An address's SOL, in lamports, confirmed, as the most up to date
+    /// service has it. For showing a balance and checking one can pay. One
+    /// that shows SOL there is believed over one that shows none.
     pub fn balance(&self, who: &Pubkey) -> Result<u64> {
-        let balances = self.most(|rpc| {
-            let found = rpc.call("getBalance", json!([text(who), { "commitment": "confirmed" }]), Some(BALANCE_FRESH))?;
-            found["value"].as_u64().ok_or_else(|| anyhow!("{} gave no balance", rpc.shown))
-        })?;
-        Ok(balances.into_iter().min().expect("at least one"))
+        let seen = self.current(
+            |rpc| {
+                let found = rpc.call("getBalance", json!([text(who), { "commitment": "confirmed" }]), Some(BALANCE_FRESH))?;
+                Ok((slot_of(&found), found["value"].as_u64().ok_or_else(|| anyhow!("{} gave no balance", rpc.shown))?))
+            },
+            |held| *held == 0,
+        )?;
+        Ok(latest_held(seen.iter().map(|s| (s.slot, s.value))))
     }
 
     /// The SOL of up to 100 addresses at once (one call, so a wide scan stays
-    /// light on the services): per address, the least most services report.
-    /// An address that holds nothing counts 0.
+    /// light on the services), each as [`Solana::balance`] reads it. An
+    /// address that holds nothing counts 0.
     pub fn balances(&self, who: &[Pubkey]) -> Result<Vec<u64>> {
         if who.is_empty() {
             return Ok(Vec::new());
@@ -446,12 +614,15 @@ impl Solana {
             bail!("ask for at most 100 balances at a time");
         }
         let names: Vec<String> = who.iter().map(|k| text(k)).collect();
-        let answers = self.most(|rpc| {
-            let found = rpc.call("getMultipleAccounts", json!([names, { "commitment": "confirmed", "encoding": "base64", "dataSlice": { "offset": 0, "length": 0 } }]), Some(BALANCE_FRESH))?;
-            let values = found["value"].as_array().filter(|v| v.len() == names.len()).ok_or_else(|| anyhow!("{} gave no balances", rpc.shown))?;
-            Ok(values.iter().map(|v| v["lamports"].as_u64().unwrap_or(0)).collect::<Vec<u64>>())
-        })?;
-        Ok((0..who.len()).map(|i| answers.iter().map(|a| a[i]).min().expect("at least one")).collect())
+        let seen = self.current(
+            |rpc| {
+                let found = rpc.call("getMultipleAccounts", json!([names, { "commitment": "confirmed", "encoding": "base64", "dataSlice": { "offset": 0, "length": 0 } }]), Some(BALANCE_FRESH))?;
+                let values = found["value"].as_array().filter(|v| v.len() == names.len()).ok_or_else(|| anyhow!("{} gave no balances", rpc.shown))?;
+                Ok((slot_of(&found), values.iter().map(|v| v["lamports"].as_u64().unwrap_or(0)).collect::<Vec<u64>>()))
+            },
+            |_| false,
+        )?;
+        Ok((0..who.len()).map(|i| latest_held(seen.iter().map(|s| (s.slot, s.value[i])))).collect())
     }
 
     /// An address's SOL for showing in the wallet: the first service that
@@ -483,47 +654,67 @@ impl Solana {
         })
     }
 
-    /// An account, finalized, if most services agree on it exactly; none if
-    /// any of them has none.
+    /// An account, finalized. One service that shows it is enough (the most
+    /// up to date, if several do). None only when a second one agrees that
+    /// it isn't there, or ours says so and no other answers; one service's
+    /// word alone is an error, [`one_says_missing`].
     pub fn account(&self, who: &Pubkey) -> Result<Option<Account>> {
-        let accounts = self.most(|rpc| {
-            let found = rpc.call("getAccountInfo", json!([text(who), { "commitment": "finalized", "encoding": "base64" }]), Some(FRESH))?;
-            let value = &found["value"];
-            if value.is_null() {
-                return Ok(None);
+        self.shown(who, |_| true)
+    }
+
+    /// [`Solana::account`], where an account that isn't `wanted` counts as
+    /// missing: one that closed can be sent a little SOL, and is then there
+    /// again as something else.
+    fn shown(&self, who: &Pubkey, wanted: impl Fn(&Account) -> bool + Sync) -> Result<Option<Account>> {
+        let seen = self.current(|rpc| rpc.account(who).map(|(slot, account)| (slot, account.filter(&wanted))), Option::is_none)?;
+        let (agree, alone) = (seen.len() > 1, seen.iter().any(|s| s.alone));
+        let mut found: Option<(u64, Account)> = None;
+        for one in seen {
+            let Some(account) = one.value else { continue };
+            match &found {
+                Some((slot, other)) if *slot == one.slot && *other != account => {
+                    bail!("the Solana services disagree about {}; trying again shortly", text(who))
+                }
+                Some((slot, _)) if *slot >= one.slot => {}
+                _ => found = Some((one.slot, account)),
             }
-            use base64::Engine;
-            let data = value["data"][0].as_str().ok_or_else(|| anyhow!("{} gave no account data", rpc.shown))?;
-            Ok(Some(Account {
-                lamports: value["lamports"].as_u64().ok_or_else(|| anyhow!("no lamports"))?,
-                owner: address(value["owner"].as_str().ok_or_else(|| anyhow!("no owner"))?)?,
-                data: base64::engine::general_purpose::STANDARD.decode(data)?,
-                executable: value["executable"].as_bool().ok_or_else(|| anyhow!("no executable flag"))?,
-            }))
-        })?;
-        if accounts.iter().any(Option::is_none) {
-            return Ok(None);
         }
-        if accounts.windows(2).any(|pair| pair[0] != pair[1]) {
-            bail!("the Solana services disagree about {}; trying again shortly", text(who));
+        match found {
+            Some((_, account)) => Ok(Some(account)),
+            None if agree || alone => Ok(None),
+            None => Err(anyhow::Error::new(OneSaysMissing)),
         }
-        Ok(accounts.into_iter().next().expect("at least one"))
+    }
+
+    /// An account as one service has it, with the slot it is from and how
+    /// many seconds that is behind this computer's clock: for a caller that
+    /// weighs each service's answer itself.
+    pub fn account_seen(&self, who: &Pubkey) -> Result<(u64, Option<Account>)> {
+        self.first(|rpc| rpc.account(who))
+    }
+
+    /// How many seconds an answer from `slot` is behind this computer's
+    /// clock, by the first service that says.
+    pub fn behind(&self, slot: u64) -> Result<i64> {
+        self.first(|rpc| rpc.behind(slot))
     }
 
     /// The orien-lock lock at `at`, finalized, if there is one.
     pub fn lock(&self, at: &Pubkey) -> Result<Option<Lock>> {
         let program = self.lock_program.ok_or_else(|| anyhow!("SOL swaps are not open on this network yet"))?;
-        Ok(self.account(at)?.and_then(|account| Lock::read(&account, &program)))
+        Ok(self.shown(at, |account| Lock::read(account, &program).is_some())?.and_then(|account| Lock::read(&account, &program)))
     }
 
     /// The orien-order account at `at` owned by `program`, finalized, if open or filled.
     pub fn order(&self, program: &Pubkey, at: &Pubkey) -> Result<Option<crate::order::OrderAccount>> {
-        Ok(self.account(at)?.and_then(|account| crate::order::OrderAccount::read(&account, program)))
+        let read = |account: &Account| crate::order::OrderAccount::read(account, program);
+        Ok(self.shown(at, |account| read(account).is_some())?.as_ref().and_then(read))
     }
 
     /// The orien-book order at `at` owned by `program`, finalized, if open.
     pub fn book(&self, program: &Pubkey, at: &Pubkey) -> Result<Option<crate::book::BookAccount>> {
-        Ok(self.account(at)?.and_then(|account| crate::book::BookAccount::read(&account, program)))
+        let read = |account: &Account| crate::book::BookAccount::read(account, program);
+        Ok(self.shown(at, |account| read(account).is_some())?.as_ref().and_then(read))
     }
 
     /// Solana's clock, finalized: the latest any service reports, so a
@@ -547,13 +738,14 @@ impl Solana {
         Ok(rents.into_iter().max().expect("at least one"))
     }
 
-    /// A recent blockhash, for a new transaction.
+    /// A recent blockhash, for a new transaction: the newest any service
+    /// gives, as one from a service that is behind may have run out.
     pub fn blockhash(&self) -> Result<[u8; 32]> {
         let hashes = self.answers(|rpc| {
             let found = rpc.call("getLatestBlockhash", json!([{ "commitment": "confirmed" }]), None)?;
-            address(found["value"]["blockhash"].as_str().ok_or_else(|| anyhow!("{} gave no blockhash", rpc.shown))?)
+            Ok((slot_of(&found), address(found["value"]["blockhash"].as_str().ok_or_else(|| anyhow!("{} gave no blockhash", rpc.shown))?)?))
         })?;
-        Ok(hashes[0])
+        Ok(newest(hashes))
     }
 
     /// A recent blockhash and the height after which it can no longer land.
@@ -563,13 +755,40 @@ impl Solana {
             let value = &found["value"];
             let hash = address(value["blockhash"].as_str().ok_or_else(|| anyhow!("Solana gave no blockhash"))?)?;
             let last = value["lastValidBlockHeight"].as_u64().ok_or_else(|| anyhow!("Solana gave no transaction expiry"))?;
-            Ok((hash, last))
+            Ok((slot_of(&found), (hash, last)))
         })?;
-        Ok(values[0])
+        Ok(newest(values))
     }
 
+    /// Whether a transaction that could land up to block height `last` never
+    /// did and no longer can, so it may be made again. A wrong yes pays
+    /// twice, so one service's word is never enough: a second one (or ours,
+    /// when no other answers) must be past that height too and not have it,
+    /// or have it as failed. Each is asked both, so one that is behind can't
+    /// say "not here" while another says the time is over. False when any
+    /// shows it landed, or while it isn't known.
+    pub fn never_landed(&self, signature: &str, last: u64) -> Result<bool> {
+        let ask = |rpc: &Rpc| {
+            let height = rpc.call("getBlockHeight", json!([{ "commitment": "finalized" }]), None)?.as_u64().ok_or_else(|| anyhow!("Solana gave no block height"))?;
+            let found = rpc.call("getSignatureStatuses", json!([[signature], { "searchTransactionHistory": true }]), None)?;
+            let status = &found["value"][0];
+            Ok(if !status.is_null() && status["err"].is_null() { Some(false) } else { (height > last).then_some(true) })
+        };
+        if self.one {
+            return Ok(self.first(ask)? == Some(true));
+        }
+        let mut results = self.all(ask);
+        if results.iter().flatten().count() == 1 && self.ask_resting(&ask, &mut results) {
+            self.rest_unreachable(&results);
+        }
+        let ours = self.rpcs.len() == 1 || (self.ours_will_do && matches!(results.get(self.ours), Some(Ok(_))));
+        let answers: Vec<Option<bool>> = results.into_iter().flatten().collect();
+        Ok(answers.iter().all(|gone| *gone == Some(true)) && (answers.len() > 1 || (answers.len() == 1 && ours)))
+    }
+
+    /// The finalized block height: the least any service that answers gives.
     pub fn finalized_block_height(&self) -> Result<u64> {
-        let heights = self.most(|rpc| {
+        let heights = self.answers(|rpc| {
             rpc.call("getBlockHeight", json!([{ "commitment": "finalized" }]), None)?
                 .as_u64()
                 .ok_or_else(|| anyhow!("Solana gave no block height"))
@@ -578,7 +797,7 @@ impl Solana {
     }
 
     pub fn blockhash_valid(&self, blockhash: &Pubkey) -> Result<bool> {
-        let answers = self.most(|rpc| {
+        let answers = self.answers(|rpc| {
             let found = rpc.call("isBlockhashValid", json!([text(blockhash), { "commitment": "confirmed" }]), None)?;
             found["value"].as_bool().ok_or_else(|| anyhow!("Solana did not check the blockhash"))
         })?;
@@ -606,7 +825,7 @@ impl Solana {
         use base64::Engine;
         let (message, _) = legacy_message(payer, instructions, blockhash);
         let wire = base64::engine::general_purpose::STANDARD.encode(message);
-        let fees = self.most(|rpc| {
+        let fees = self.answers(|rpc| {
             let found = rpc.call("getFeeForMessage", json!([wire, { "commitment": "confirmed" }]), None)?;
             found["value"].as_u64().ok_or_else(|| anyhow!("Solana could not quote the fee. Review the transfer again."))
         })?;
@@ -1049,8 +1268,9 @@ mod tests {
 
     #[test]
     fn ours_alone_is_enough_where_the_public_services_cannot_be_reached() {
-        // A swap's questions need most services to agree. With the two
-        // public ones out of reach, ours is taken alone, if that's allowed.
+        // With the two public ones out of reach, ours is taken alone, if
+        // that's allowed, even when its clock can't be read (these pretend
+        // services have none).
         let (ours, blocked_one, blocked_two) = (service(Some(7_000)), nowhere(), nowhere());
         let strict = Solana::with(&[&ours, &blocked_one, &blocked_two], None);
         assert!(strict.balance(&[1; 32]).is_err());
@@ -1060,16 +1280,135 @@ mod tests {
         assert!(resting(&blocked_one).is_some() && resting(&blocked_two).is_some());
         assert!(resting(&ours).is_none());
 
-        // A public service's answer never stands alone: with ours gone and
-        // one public service answering, there's no answer.
+        // A public service's never is: it must show that it's up to date.
         let (gone, public, blocked) = (nowhere(), service(Some(9)), nowhere());
         let network = Solana::with(&[&gone, &public, &blocked], None).ours_alone_will_do();
         assert!(network.balance(&[3; 32]).is_err());
 
-        // When they all answer they're compared as before: the least stands.
+        // When they all answer from the same slot, the least stands.
         let (ours, low, high) = (service(Some(50)), service(Some(40)), service(Some(60)));
         let network = Solana::with(&[&ours, &low, &high], None).ours_alone_will_do();
         assert_eq!(network.balance(&[4; 32]).unwrap(), 40);
+    }
+
+    /// A pretend service whose chain is at `slot` (and block height), `late`
+    /// seconds behind this computer's clock, with `held` lamports at every
+    /// address. With none, it has no accounts and no transactions.
+    fn node(slot: u64, late: i64, held: Option<u64>) -> String {
+        use base64::Engine;
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { continue };
+                let (mut request, mut chunk) = (Vec::new(), [0u8; 2048]);
+                let asked: Value = loop {
+                    if let Some(body) = request.windows(4).position(|four| four == b"\r\n\r\n")
+                        && let Ok(asked) = serde_json::from_slice(&request[body + 4..])
+                    {
+                        break asked;
+                    }
+                    match stream.read(&mut chunk) {
+                        Ok(0) | Err(_) => break Value::Null,
+                        Ok(read) => request.extend_from_slice(&chunk[..read]),
+                    }
+                };
+                let account = |lamports: u64, data: &[u8]| {
+                    json!({ "lamports": lamports, "owner": text(&SYSTEM_PROGRAM), "executable": false,
+                        "data": [base64::engine::general_purpose::STANDARD.encode(data), "base64"] })
+                };
+                let params = &asked["params"];
+                let value = match asked["method"].as_str().unwrap_or("") {
+                    "getAccountInfo" if params[0] == CLOCK => {
+                        let time = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64 - late;
+                        account(1, &[slot.to_le_bytes(), [0; 8], [0; 8], [0; 8], time.to_le_bytes()].concat())
+                    }
+                    "getAccountInfo" => held.map_or(Value::Null, |held| account(held, &[])),
+                    "getBalance" => json!(held.unwrap_or(0)),
+                    "getMultipleAccounts" => json!(vec![held.map(|held| account(held, &[])); params[0].as_array().map_or(0, Vec::len)]),
+                    "getSignatureStatuses" => json!([held.map(|_| json!({ "confirmationStatus": "finalized", "err": null }))]),
+                    "getBlockHeight" => json!(slot),
+                    other => panic!("the pretend service does not know {other}"),
+                };
+                let result = if asked["method"] == "getBlockHeight" { value } else { json!({ "context": { "slot": slot }, "value": value }) };
+                let body = json!({ "jsonrpc": "2.0", "id": 1, "result": result }).to_string();
+                let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            }
+        });
+        at
+    }
+
+    fn through(services: &[&String]) -> Solana {
+        Solana::with(&services.iter().map(|at| at.as_str()).collect::<Vec<_>>(), None)
+    }
+
+    #[test]
+    fn one_good_answer_is_enough() {
+        let (good, gone, silent_too) = (node(1_000, 15, Some(7)), nowhere(), nowhere());
+        for network in [through(&[&good, &gone, &silent_too]), through(&[&gone, &silent_too, &good])] {
+            assert_eq!(network.balance(&[21; 32]).unwrap(), 7);
+            assert_eq!(network.balances(&[[21; 32], [22; 32]]).unwrap(), [7, 7]);
+            assert_eq!(network.account(&[21; 32]).unwrap().unwrap().lamports, 7);
+        }
+        // Over others that say it isn't there, or are behind.
+        let (missing, behind) = (node(1_100, 15, None), node(1_000 - BEHIND_SLOTS, 75, Some(3)));
+        let network = through(&[&missing, &behind, &good]);
+        assert_eq!(network.balance(&[23; 32]).unwrap(), 7);
+        assert_eq!(network.account(&[23; 32]).unwrap().unwrap().lamports, 7);
+    }
+
+    #[test]
+    fn a_service_that_is_behind_does_not_count() {
+        // By itself: against this computer's clock.
+        let (behind, gone) = (node(1_000, BEHIND_SECONDS + 5, Some(7)), nowhere());
+        let network = through(&[&behind, &gone]);
+        for error in [network.balance(&[24; 32]).unwrap_err(), network.account(&[24; 32]).unwrap_err()] {
+            assert_eq!(error.to_string(), NO_ANSWER);
+        }
+        // Next to another: against that one. What it still shows is gone,
+        // and its "missing" doesn't make a second.
+        let there = node(1_000 + BEHIND_SLOTS + 1, 15, None);
+        assert_eq!(through(&[&behind, &there]).balance(&[25; 32]).unwrap(), 0);
+        for old in [behind, node(1_000, 75, None)] {
+            assert!(one_says_missing(&through(&[&old, &there]).account(&[25; 32]).unwrap_err()));
+        }
+    }
+
+    #[test]
+    fn missing_takes_a_second_service() {
+        let (one, two, gone) = (node(1_000, 15, None), node(1_010, 15, None), nowhere());
+        let error = through(&[&one, &gone]).account(&[26; 32]).unwrap_err();
+        assert!(one_says_missing(&error));
+        assert_eq!(error.to_string(), ONE_SAYS);
+        assert_eq!(or_missing::<Account>(Err(error)).unwrap(), None);
+        assert!(or_missing::<Account>(Err(anyhow!("anything else"))).is_err());
+        assert_eq!(through(&[&one, &gone, &two]).account(&[26; 32]).unwrap(), None);
+        // Orien's own, and the only one there is, need no second.
+        assert_eq!(through(&[&one, &gone]).ours_alone_will_do().account(&[26; 32]).unwrap(), None);
+        assert_eq!(through(&[&one]).account(&[26; 32]).unwrap(), None);
+    }
+
+    #[test]
+    fn a_payment_never_landed_only_by_two_services_past_its_time() {
+        let (one, two, early) = (node(1_000, 15, None), node(1_010, 15, None), node(900, 55, None));
+        let (landed, gone) = (node(1_000, 15, Some(1)), nowhere());
+        let says = |services: &[&String], last| through(services).never_landed("x", last).unwrap();
+        assert!(says(&[&one, &gone, &two], 950));
+        assert!(!says(&[&one, &gone], 950), "one service's word");
+        assert!(!says(&[&one, &early], 950), "one of them isn't past its time");
+        assert!(!says(&[&one, &two, &landed], 950), "one has it");
+        assert!(!says(&[&one, &two], 1_005), "it can still land");
+        assert!(through(&[&one, &gone]).ours_alone_will_do().never_landed("x", 950).unwrap());
+    }
+
+    #[test]
+    fn a_busy_service_is_asked_again_within_seconds_when_no_other_answers() {
+        let (busy, gone) = (busy_once(5), nowhere());
+        let network = through(&[&busy, &gone]).ours_alone_will_do();
+        assert!(network.balance(&[27; 32]).is_err(), "busy once");
+        std::thread::sleep(BUSY_NEEDED + Duration::from_millis(200));
+        assert_eq!(network.balance(&[27; 32]).unwrap(), 5);
     }
 
     #[test]
@@ -1117,7 +1456,7 @@ mod tests {
         network.ours = 2;
         let network = network.ours_alone_will_do();
         assert_eq!(network.balance(&[11; 32]).unwrap(), 8_000);
-        // A public service first in the list never stands alone.
+        // A public service first in the list isn't ours.
         let (public, gone_one, gone_two) = (service(Some(9)), nowhere(), nowhere());
         let mut network = Solana::with(&[&public, &gone_one, &gone_two], None);
         network.ours = 2;
@@ -1264,6 +1603,22 @@ mod tests {
             std::thread::sleep(Duration::from_secs(2));
         }
         assert_eq!(read, Some(secret), "the buyer can read the secret back from Solana");
+    }
+
+    /// Each free service answers by itself, close enough to the clock to
+    /// count (reads only): `cargo test -p orien-swap one_free_service -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn one_free_service_is_enough_on_mainnet() {
+        let clock = address(CLOCK).unwrap();
+        for public in MAINNET_PUBLIC {
+            let network = through(&[&public.to_string(), &nowhere()]);
+            let (slot, _) = network.account_seen(&clock).unwrap();
+            println!("{public}: {} s behind", network.behind(slot).unwrap());
+            assert!(network.account(&clock).unwrap().is_some());
+            assert!(network.balance(&clock).unwrap() > 0);
+            assert!(one_says_missing(&network.account(&Keypair::random().pubkey()).unwrap_err()));
+        }
     }
 
     /// One small lock claimed and one refunded on the main network, paid

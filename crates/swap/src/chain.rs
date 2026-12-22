@@ -310,7 +310,13 @@ pub(crate) const MAX_REST: Duration = Duration::from_secs(600);
 /// Recent answers by address, shared by every `Esplora`.
 static ANSWERS: Mutex<Option<HashMap<String, (Instant, String)>>> = Mutex::new(None);
 /// Explorers resting, and until when.
-static RESTING: Mutex<Option<HashMap<String, Instant>>> = Mutex::new(None);
+static RESTING: Mutex<Option<HashMap<String, Rest>>> = Mutex::new(None);
+
+struct Rest {
+    until: Instant,
+    /// From when it may be asked anyway, if nothing else will do (`wake`).
+    needed: Option<Instant>,
+}
 
 pub(crate) fn remembered(url: &str, fresh: Duration) -> Option<String> {
     let guard = ANSWERS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -327,12 +333,36 @@ pub(crate) fn remember(url: &str, answer: &str) {
 
 pub(crate) fn resting(base: &str) -> Option<Instant> {
     let guard = RESTING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    guard.as_ref()?.get(base).copied().filter(|until| *until > Instant::now())
+    guard.as_ref()?.get(base).map(|rest| rest.until).filter(|until| *until > Instant::now())
 }
 
 pub(crate) fn rest(base: &str, length: Duration) {
+    keep_resting(base, length, None);
+}
+
+/// Rests `base`, but lets it be asked again after `needed` when nothing
+/// else answers.
+pub(crate) fn rest_but_ask_after(base: &str, length: Duration, needed: Duration) {
+    keep_resting(base, length, Some(needed));
+}
+
+fn keep_resting(base: &str, length: Duration, needed: Option<Duration>) {
+    let now = Instant::now();
     let mut guard = RESTING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    guard.get_or_insert_with(HashMap::new).insert(base.to_string(), Instant::now() + length);
+    guard.get_or_insert_with(HashMap::new).insert(base.to_string(), Rest { until: now + length, needed: needed.map(|wait| now + wait) });
+}
+
+/// Ends `base`'s rest if it is resting and may be asked when needed.
+/// Whether it did: one caller at a time gets to ask it.
+pub(crate) fn wake(base: &str) -> bool {
+    let now = Instant::now();
+    let mut guard = RESTING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let Some(all) = guard.as_mut() else { return false };
+    let ready = all.get(base).is_some_and(|rest| rest.until > now && rest.needed.is_some_and(|needed| needed <= now));
+    if ready {
+        all.remove(base);
+    }
+    ready
 }
 
 #[derive(Deserialize)]

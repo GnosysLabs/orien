@@ -237,9 +237,9 @@ fn auto_pay(orien: &AppOrien, sol: &Solana, kept: &mut Kept) -> Result<(), Strin
         if sol.transaction_status(signature).ok().flatten().is_some_and(|status| status.error.is_none()) {
             return Ok(());
         }
-        match sol.finalized_block_height() {
-            Ok(height) if height > *last => {}
-            _ => return Ok(()),
+        // Paid again only once two services say it never landed.
+        if !sol.never_landed(signature, *last).unwrap_or(false) {
+            return Ok(());
         }
     }
     let Ok(wallet) = orien_net::keys::Wallet::open(&orien.wallet_file, orien.password.as_deref()) else { return Ok(()) };
