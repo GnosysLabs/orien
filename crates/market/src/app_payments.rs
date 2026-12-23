@@ -179,12 +179,12 @@ fn on_network(payments: &dyn crate::wallets::Payments, from: &str, seq: u64, to:
 
 /// A receipt for this app, as the network shows it now.
 pub fn look(store: &std::sync::Mutex<Store>, payments: &dyn crate::wallets::Payments, app: &str, from: &str, seq: u64) -> Result<Option<Receipt>> {
-    let kept = store.lock().unwrap().app_payment(from, seq)?;
+    let kept = crate::api::lock_store(&store).app_payment(from, seq)?;
     let Some(mut receipt) = kept.filter(|r| r.app == app) else { return Ok(None) };
     if !receipt.settled
         && let Some(amount) = on_network(payments, from, seq, &receipt.to, receipt.epoch)?
     {
-        store.lock().unwrap().app_payment_settled(from, seq, amount)?;
+        crate::api::lock_store(&store).app_payment_settled(from, seq, amount)?;
         receipt.amount = amount.to_string();
         receipt.settled = true;
     }
@@ -230,15 +230,15 @@ mod tests {
         let shop = "a".repeat(64);
         let (payer, proof) = approval(7, &origin("alexandria"), &nonce(4, "book-118"), 1_000);
         let posted = Posted { proof: proof.clone(), to: shop.clone(), amount: "2500000000".into(), memo: "One book".into() };
-        let kept = store.lock().unwrap().record_app_payment("alexandria", &posted, 50, 1_010).unwrap();
+        let kept = crate::api::lock_store(&store).record_app_payment("alexandria", &posted, 50, 1_010).unwrap();
         assert_eq!((kept.from.as_str(), kept.seq, kept.order.as_str(), kept.settled), (payer.as_str(), 4, "book-118", false));
         // The same receipt again is fine; another app can't claim it.
-        assert!(store.lock().unwrap().record_app_payment("alexandria", &posted, 50, 1_020).is_ok());
-        assert!(store.lock().unwrap().record_app_payment("other-app", &posted, 50, 1_020).is_err());
+        assert!(crate::api::lock_store(&store).record_app_payment("alexandria", &posted, 50, 1_020).is_ok());
+        assert!(crate::api::lock_store(&store).record_app_payment("other-app", &posted, 50, 1_020).is_err());
         // Nor can the same payment be named for another order.
         let (_, other_order) = approval(7, &origin("alexandria"), &nonce(4, "book-119"), 1_000);
         let changed = Posted { proof: other_order, to: shop.clone(), amount: "2500000000".into(), memo: String::new() };
-        assert!(store.lock().unwrap().record_app_payment("alexandria", &changed, 50, 1_020).is_err());
+        assert!(crate::api::lock_store(&store).record_app_payment("alexandria", &changed, 50, 1_020).is_err());
 
         // Not on the network yet: not final. Another app's server never sees it.
         let network = Fake::default();

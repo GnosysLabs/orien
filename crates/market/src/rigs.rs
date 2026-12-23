@@ -171,6 +171,8 @@ impl Store {
     /// is that rig again, with a new secret.
     pub fn join_rig(&self, code: &str, name: &str) -> Result<(String, String)> {
         let code = code.trim().to_ascii_uppercase().replace(' ', "");
+        // Codes are plain letters and digits: anything else is no code.
+        ensure!(code.is_ascii(), "that pairing code was not found: copy it again from Orien Wallet, Mining, Your rigs");
         let code = if code.len() == 8 && !code.contains('-') { format!("{}-{}", &code[..4], &code[4..]) } else { code };
         let account: i64 = self
             .db
@@ -668,6 +670,9 @@ mod tests {
         let code = store.rig_code(maya, false).unwrap();
         assert_eq!(store.rig_code(maya, false).unwrap(), code, "the code stays until replaced");
         assert!(store.join_rig("WRONG-CODE", "rig-01").is_err());
+        for typed in ["ééééé", "ABCé1234", "éééé", "", "🦊🦊"] {
+            assert!(store.join_rig(typed, "rig-01").unwrap_err().to_string().contains("not found"), "{typed}");
+        }
         let (id, secret) = store.join_rig(&code.to_lowercase().replace('-', ""), "rig-01").unwrap();
         store.rig_report(&id, &secret, &report(1200.0)).unwrap();
         assert!(store.rig_report(&id, "not the secret", &report(1.0)).is_err());
