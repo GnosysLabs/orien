@@ -119,6 +119,9 @@ export function sampleCommunity(
     make(97,4,'The view from the other side of the world. #sunrise', {pictures:photos.length ? [{name:'sky1',width:640,height:640}] : []}),
     make(96,5,'Looking up a checkpoint? Try https://explorer.orien.network/ #explorer', {link:{url:'https://explorer.orien.network/',title:'Orien Explorer',description:'Browse checkpoints and validators.'}}),
     make(95,6,'A whole week! #mining', {quote:first}),
+    make(90,3,'如果可以选择，你想先看到哪个改进？', {created:now-2900,
+      poll:{options:[{text:'更多语言',votes:null},{text:'更快的钱包，打开就能用',votes:null}],total:4,closed:false,ends:now+500000,voted:null},
+    }),
     make(94,7,'Buenos días a todos los mineros. #mining'),
     make(93,8,'What’s everyone working on this weekend?'),
     make(92,4,'Me waiting for the next checkpoint', {gif:tallGif}),
@@ -283,7 +286,11 @@ export function sampleCommunity(
         ],
       };
       case 'preference': return {on:translation};
-      case 'translate': return {translations:Object.fromEntries(r.ids.map(id => [id,id === 64 ? spoken[r.lang] ?? null : id === 63 && r.lang === 'en' ? 'If you want the invite system to change, please cast your valuable vote' : id === 94 && r.lang === 'en' ? 'Good morning to all the miners. #mining' : null]))};
+      case 'translate': return {translations:Object.fromEntries(r.ids.map(id => [id,id === 64 ? spoken[r.lang] ?? null : id === 94 && r.lang === 'en' ? 'Good morning to all the miners. #mining'
+        : id === 63 && r.lang === 'en' ? 'If you want the invite system to change, please cast your valuable vote'
+        : id === 90 && r.lang === 'en' ? 'If you could choose, which improvement would you like to see first?' : null])),
+        polls:Object.fromEntries(r.ids.filter(id => posts.find(p => p.id === id)?.poll)
+          .map(id => [id, id === 90 && r.lang === 'en' ? ['More languages', 'A faster wallet that opens ready to use'] : null]))};
       case 'set_translation': translation = r.on; return {};
       case 'follow':
         if (r.on) following.add(r.id); else following.delete(r.id);

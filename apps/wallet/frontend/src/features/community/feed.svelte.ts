@@ -100,6 +100,8 @@ export class FeedState {
   scroller = $state<HTMLElement>();
   translating = $state(false);
   translations = $state<Record<number, string | null>>({});
+  /** The answers of polls, by post. */
+  polls = $state<Record<number, string[] | null>>({});
   originals = $state<Record<number, boolean>>({});
   private attempted = new Map<number, number>();
   private translatingNow = false;
@@ -147,6 +149,7 @@ export class FeedState {
     this.view = newView({ only: 'foryou' });
     this.replies = {};
     this.translations = {};
+    this.polls = {};
     this.originals = {};
     ++this.preference;
     ++this.earning;
@@ -436,20 +439,25 @@ export class FeedState {
   async translate() {
     if (!this.translating || this.translatingNow || this.disposed || !this.board) return;
     const ids = new Set<number>();
+    const polls = new Set<number>();
     for (const p of [...this.spotlit, ...this.posts]) {
       const thread = this.replies[p.id];
       for (const row of [p, thread?.open ? thread.items : []].flat()) {
         if (row.kind === 'post' && row.body && !this.spoken(row)) ids.add(row.id);
+        if (row.kind === 'post' && row.poll) polls.add(row.id);
         if (row.quote && !row.quote.gone && row.quote.body && !this.spoken(row.quote)) ids.add(row.quote.id);
       }
     }
-    const batch = [...ids].filter(id => !(id in this.translations) && Date.now() - (this.attempted.get(id) ?? 0) >= 60000).slice(0, 40);
+    const missing = (id: number) => (ids.has(id) && !(id in this.translations)) || (polls.has(id) && !(id in this.polls));
+    const batch = [...new Set([...ids, ...polls])].filter(id => missing(id) && Date.now() - (this.attempted.get(id) ?? 0) >= 60000).slice(0, 40);
     if (!batch.length) return;
     this.translatingNow = true;
     for (const id of batch) this.attempted.set(id, Date.now());
     try {
-      const { translations } = await this.call({ kind: 'translate', lang: this.lang, ids: batch });
-      Object.assign(this.translations, translations);
+      const answer = await this.call({ kind: 'translate', lang: this.lang, ids: batch });
+      Object.assign(this.translations, answer.translations);
+      // A Market without them is not asked again.
+      Object.assign(this.polls, answer.polls ?? Object.fromEntries(batch.filter(id => polls.has(id)).map(id => [id, null])));
     } catch { /* Always keep the original text readable. */ }
     finally { this.translatingNow = false; }
     void this.translate();
@@ -460,6 +468,16 @@ export class FeedState {
 
   text(p: Post) {
     return (this.translating && !this.originals[p.id] && this.translations[p.id]) || p.body;
+  }
+
+  /** Whether the post's words, or its poll's answers, can be read in the person's language. */
+  translated(p: Post) {
+    return this.translating && !!(this.translations[p.id] || this.polls[p.id]);
+  }
+
+  /** What a poll's answer `i` says. Votes go by its place, so its words can change. */
+  answer(p: Post, i: number) {
+    return (this.translating && !this.originals[p.id] && this.polls[p.id]?.[i]) || p.poll!.options[i]!.text;
   }
 
   private accept(page: Page, more: boolean) {

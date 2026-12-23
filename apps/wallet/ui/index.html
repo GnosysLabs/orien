@@ -17969,7 +17969,7 @@
     // Posts and replies in the reader's language, as in the group chat (by
     // language, then post id): made once on the server and kept there for
     // everyone reading in that language.
-    tr: {}, trTried: {}, trPending: new Set(), orig: new Set(), trBusy: false };
+    tr: {}, trPolls: {}, trTried: {}, trPending: new Set(), orig: new Set(), trBusy: false };
   const cmCall = (method, path, body) => invoke("market_call", { method, path: "/community" + path, body: body === undefined ? null : body });
   // For you: People ranked for the reader. A #tag's posts come in order, as
   // People; so does everything from a Market that doesn't rank yet.
@@ -18122,14 +18122,16 @@
   }
   function cmPoll(post) {
     const poll = post.poll, total = Number(poll.total || 0);
+    const said = !cm.orig.has(post.id) && cmTrPoll(post.id) || [];
     const closed = poll.closed || (poll.ends && poll.ends * 1000 <= Date.now());
     const results = closed || poll.voted !== null && poll.voted !== undefined || post.mine;
     const canVote = !results && !!cm.you;
     const rows = (poll.options || []).map((o, i) => {
-      if (!results) return canVote ? `<button class="cm-opt" data-vote="${post.id}" data-opt="${i}">${esc(o.text)}</button>`
-        : `<div class="cm-opt"><span class="txt">${esc(o.text)}</span></div>`;
+      const text = esc(said[i] || o.text);
+      if (!results) return canVote ? `<button class="cm-opt" data-vote="${post.id}" data-opt="${i}">${text}</button>`
+        : `<div class="cm-opt"><span class="txt">${text}</span></div>`;
       const pct = total && o.votes != null ? Math.round((o.votes / total) * 100) : 0;
-      return `<div class="cm-opt${poll.voted === i ? " mine" : ""}"><span class="bar w${Math.round(pct / 5) * 5}"></span><span class="txt">${esc(o.text)}</span><span class="pct">${pct}%</span></div>`;
+      return `<div class="cm-opt${poll.voted === i ? " mine" : ""}"><span class="bar w${Math.round(pct / 5) * 5}"></span><span class="txt">${text}</span><span class="pct">${pct}%</span></div>`;
     }).join("");
     const votes = `${total.toLocaleString()} ${total === 1 ? "vote" : "votes"}`;
     return `<div class="cm-poll">${rows}<div class="cm-poll-foot">${votes} · ${closed ? "Final results" : pollLeft(poll.ends)}</div></div>`;
@@ -18153,21 +18155,24 @@
     for (const slot of linkedSlots(id)) slot.draw();
     if (chat.room) roomPaint(false);
   }
-  const cmTrPill = (p) => p.body ? trPill(p.id, p.body, cm.trPending.has(p.id), !!cmTr(p.id), !cm.orig.has(p.id), "data-cm-orig") : "";
+  // A poll's answers in the reader's language, in the poll's own order.
+  const cmTrPoll = (id) => (translateOn && (cm.trPolls[document.documentElement.lang || "en"] || {})[id]) || null;
+  const cmTrPill = (p) => p.body ? trPill(p.id, p.body, cm.trPending.has(p.id), !!(cmTr(p.id) || cmTrPoll(p.id)), !cm.orig.has(p.id), "data-cm-orig") : "";
   // Every post and reply showing, newest first, sent to be translated once
   // (as the group chat's messages are), then everything is drawn again.
   async function cmTranslate() {
     const lang = document.documentElement.lang || "en";
     if (cm.trBusy || !translateOn) return;
     const kept = cm.tr[lang] || (cm.tr[lang] = {}), tried = cm.trTried[lang] || (cm.trTried[lang] = {});
-    const want = [];
+    const polls = cm.trPolls[lang] || (cm.trPolls[lang] = {});
+    const want = [], asked = new Set();
     // A meme of ready captions needs no translating: this app has them in every language.
     const spoken = (p) => !!p.meme && !!window.OrienV1?.memeSpoken?.(p.meme, lang);
-    const add = (p) => { if (!p || p.hidden || p.kind !== "post") return; if (p.body && !spoken(p)) want.push(p.id); if (p.quote && p.quote.body && p.quote.kind === "post" && !spoken(p.quote)) want.push(p.quote.id); };
+    const add = (p) => { if (!p || p.hidden || p.kind !== "post") return; if (p.body && !spoken(p)) want.push(p.id); if (p.poll) asked.add(p.id); if (p.quote && p.quote.body && p.quote.kind === "post" && !spoken(p.quote)) want.push(p.quote.id); };
     const lists = [cm.pinned ? [cm.pinned] : [], cm.thread && !$("cm-thread").hidden ? [cm.thread] : [], cmSpotNow(), cm.posts];
     if (!$("seller").hidden) lists.push(sl.posts || []);
     for (const list of lists) for (const p of list) { add(p); if (cm.open.has(p.id) || (cm.thread && cm.thread.id === p.id)) for (const r of cm.repliesOf.get(p.id) || []) add(r); }
-    const ids = [...new Set(want)].filter((id) => !(id in kept) && !(Date.now() - (tried[id] || 0) < 60000)).slice(0, 40);
+    const ids = [...new Set(want)].filter((id) => (!(id in kept) || (asked.has(id) && !(id in polls))) && !(Date.now() - (tried[id] || 0) < 60000)).slice(0, 40);
     if (!ids.length) return;
     cm.trBusy = true;
     for (const id of ids) { tried[id] = Date.now(); cm.trPending.add(id); }
@@ -18175,6 +18180,8 @@
     try {
       const a = await mk("POST", "/community/translate", { lang, ids });
       for (const [id, text] of Object.entries(a.translations || {})) kept[id] = text;
+      // A Market from before polls were translated sends none: it isn't asked again.
+      Object.assign(polls, a.polls || Object.fromEntries(ids.filter((id) => asked.has(id)).map((id) => [id, null])));
     } catch {} finally { cm.trBusy = false; for (const id of ids) cm.trPending.delete(id); }
     cmRepaintAll();
   }
@@ -18275,6 +18282,7 @@
     try {
       const a = await cmCall("POST", "/translate", { lang, ids: [post.id] });
       for (const [id, text] of Object.entries(a.translations || {})) kept[id] = text;
+      Object.assign(cm.trPolls[lang] || (cm.trPolls[lang] = {}), a.polls);
     } catch {} finally { cm.trPending.delete(post.id); }
     draw();
   }
@@ -18767,6 +18775,8 @@
     const loaded = Promise.all([feed, cmLoadYou(feed)]);
     if (first) await Promise.race([loaded, new Promise((done) => setTimeout(done, 4000))]);
     show("community");
+    // Translations that came while it was still hidden.
+    if (first) cmPaintFeed();
     cmFitRail();
     requestAnimationFrame(cmFitRail);
     if (first) covered(false);
@@ -22289,6 +22299,7 @@
     try {
       const a = await mk("POST", "/community/translate", { lang, ids });
       for (const [id, text] of Object.entries(a.translations || {})) kept[id] = text;
+      Object.assign(cm.trPolls[lang] || (cm.trPolls[lang] = {}), a.polls);
     } catch {} finally { room.postBusy = false; room.trv++; for (const id of ids) cm.trPending.delete(id); }
     roomPaint(false);
   }

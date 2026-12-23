@@ -132,3 +132,12 @@ test('a post Orien Network turned down never reads as a lost connection', () => 
   assert.match(problem('moderated'), /rules/);
   assert.match(problem('checks-down'), /can’t be checked right now/);
 });
+
+test('a poll\'s answers come translated in the poll\'s own order, and a poll already readable has none', async () => {
+  const client = sampleCommunity(() => 1);
+  const { translations, polls } = await client.request(1, { kind: 'translate', lang: 'en', ids: [90, 99, 94] });
+  assert.ok(translations[90]);
+  assert.equal(polls?.[90]?.length, 2);
+  assert.equal(polls?.[99], null);
+  assert.ok(polls && !(94 in polls), 'a post with no poll has no answers');
+});
