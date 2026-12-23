@@ -20,13 +20,15 @@ if [ "$(systemctl is-active "$UNIT")" != active ]; then
     exit 0
 fi
 
-ORIEN=/var/lib/orien/bin/orien
+# The validator's user may replace this program (it updates itself), so it is
+# run as that user, never as root. Only systemctl here needs root.
+as_orien() { runuser -u orien -- env HOME=/var/lib/orien /var/lib/orien/bin/orien "$@"; }
 # Before orien 1.10.4 there is no ping to ask with.
-if ! "$ORIEN" ping --help >/dev/null 2>&1; then
+if ! as_orien ping --help >/dev/null 2>&1; then
     exit 0
 fi
 
-if "$ORIEN" ping "127.0.0.1:710$N" --wait 20 >/dev/null 2>&1; then
+if as_orien ping "127.0.0.1:710$N" --wait 20 >/dev/null 2>&1; then
     rm -f "$COUNT"
     exit 0
 fi

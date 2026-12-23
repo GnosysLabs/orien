@@ -17,6 +17,11 @@
 # Nothing here touches /var/lib/orien-market except one new database backup
 # beside market.db; the exchange-closed allowlist is compared before and after
 # all the same, and put back if it ever differs.
+#
+# That folder belongs to the service's user, who could leave a link in it to
+# any file on the server. So root never opens a file there: as_market does, as
+# that user, and links are refused. What must pass between the folder and
+# $STAGE, which only root may enter, goes through a pipe that root opens.
 
 set -uo pipefail
 
@@ -35,6 +40,9 @@ HEALTH=http://127.0.0.1:7200/api/market/listings
 # Backups kept of the program and of the database.
 KEEP=5
 
+# Somewhere every user may stand, whichever folder this was started from.
+cd / || exit 1
+
 say() { printf '%s  %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 finish() {
     echo "$1" > "$STAGE/result"
@@ -43,6 +51,10 @@ finish() {
 }
 note_history() { printf '%s %s by=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" "$BY" >> "$HISTORY"; }
 sum() { sha256sum "$1" 2>/dev/null | cut -d' ' -f1; }
+# Runs a command as the service's user, without the lock this script holds.
+as_market() { runuser -u "$SERVICE" -- env HOME=/nonexistent "$@" 9>&-; }
+# Prints a file from the service's folder, if it is a plain file.
+read_data() { [ -f "$1" ] && [ ! -L "$1" ] && as_market timeout 20 cat -- "$1" < /dev/null; }
 main_pid() { systemctl show -p MainPID --value "$SERVICE" 2>/dev/null; }
 
 restarts() { systemctl show -p NRestarts --value "$SERVICE" 2>/dev/null || echo 0; }
@@ -79,16 +91,25 @@ install_program() {
 
 journal_since() { journalctl -u "$SERVICE" --since "@$1" -n "$2" --no-pager -o cat 2>/dev/null | sed 's/^/      | /'; }
 
+# Writes the allowlist beside its place and moves it over what is there, which
+# replaces a link rather than following it.
+put_back_closed() {
+    # shellcheck disable=SC2016
+    as_market sh -c 'umask 077 && new=$(mktemp "$1.XXXXXX") && cat > "$new" && chmod "$2" "$new" && mv -fT "$new" "$1"' \
+        sh "$CLOSED" "$CLOSED_MODE" < "$STAGE/exchange-closed"
+}
+
 # The exchange allowlist must come through exactly as it was.
 keep_closed_file() {
     if [ -e "$STAGE/exchange-closed" ]; then
-        if ! cmp -s "$STAGE/exchange-closed" "$CLOSED"; then
-            cp -p "$STAGE/exchange-closed" "$CLOSED"
+        if read_data "$CLOSED" | cmp -s "$STAGE/exchange-closed" -; then
+            say "exchange-closed kept as it was ($(grep -c . "$STAGE/exchange-closed") lines)"
+        elif put_back_closed; then
             say "exchange-closed had changed during the deploy, so it was put back as it was"
         else
-            say "exchange-closed kept as it was ($(grep -c . "$CLOSED" 2>/dev/null || echo 0) lines)"
+            say "exchange-closed had changed during the deploy and couldn't be put back: look now ($STAGE/exchange-closed is the copy)"
         fi
-    elif [ -e "$CLOSED" ]; then
+    elif [ -e "$CLOSED" ] || [ -L "$CLOSED" ]; then
         say "note: exchange-closed appeared during the deploy (the exchange is now closed); left in place"
     fi
 }
@@ -97,7 +118,8 @@ prune() {
     # shellcheck disable=SC2012
     ls -1t "$BIN".bak-* 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm -f
     # shellcheck disable=SC2012
-    ls -1t "$DB".before-* 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm -f
+    # shellcheck disable=SC2016
+    as_market sh -c 'ls -1t "$1".before-* 2>/dev/null | tail -n "+$2" | xargs -r rm -f' sh "$DB" $((KEEP + 1)) < /dev/null
     # shellcheck disable=SC2012
     ls -1dt "$(dirname "$STAGE")"/*/ 2>/dev/null | tail -n +11 | xargs -r rm -rf
 }
@@ -105,12 +127,21 @@ prune() {
 exec 9> /run/orien-market-deploy.lock
 flock -n 9 || { say "another Market deploy is running on the server"; finish busy 75; }
 
-for tool in curl flock sha256sum systemctl; do
+for tool in curl flock runuser sha256sum systemctl timeout; do
     command -v "$tool" > /dev/null || { say "$tool is missing on the server"; finish failed 1; }
 done
 [ -x "$BIN" ] || { say "$BIN isn't there"; finish failed 1; }
 
-[ -e "$CLOSED" ] && cp -p "$CLOSED" "$STAGE/exchange-closed"
+id "$SERVICE" > /dev/null 2>&1 || { say "there is no user $SERVICE on the server"; finish failed 1; }
+for file in "$DB" "$DB-wal" "$CLOSED"; do
+    [ ! -L "$file" ] || { say "$file is a link, which it should never be: look into it first"; finish failed 1; }
+done
+
+if [ -e "$CLOSED" ]; then
+    CLOSED_MODE=$(stat -c %a "$CLOSED")
+    read_data "$CLOSED" > "$STAGE/exchange-closed" ||
+        { rm -f "$STAGE/exchange-closed"; say "couldn't read exchange-closed as $SERVICE"; finish failed 1; }
+fi
 OLD=$(sum "$BIN")
 WAS=$(cut -d' ' -f1 "$RECORD" 2>/dev/null)
 WAS=${WAS:-unknown}
@@ -169,18 +200,23 @@ cp -p "$BIN" "$BAK" || { say "couldn't back up the program"; finish failed 1; }
 say "program backed up as $(basename "$BAK")"
 
 DBBAK=$DB.before-${COMMIT:0:8}-$(date -u +%Y%m%d-%H%M%S)
+if [ -e "$DBBAK" ] || [ -L "$DBBAK" ]; then
+    say "$DBBAK is already there; clear it first"
+    finish failed 1
+fi
 STARTED=$(date +%s)
 if command -v sqlite3 > /dev/null; then
     # SQLite's own backup: a consistent copy while the Market keeps running.
-    (umask 077 && sqlite3 -cmd ".timeout 20000" "$DB" ".backup '$DBBAK'") ||
-        { rm -f "$DBBAK"; say "couldn't back up the database"; finish failed 1; }
+    (umask 077 && as_market sqlite3 -cmd ".timeout 20000" "$DB" ".backup '$DBBAK'" < /dev/null) ||
+        { as_market rm -f "$DBBAK"; say "couldn't back up the database"; finish failed 1; }
     say "database backed up as $(basename "$DBBAK") ($(du -h "$DBBAK" | cut -f1))"
     say "installing $COMMIT ($REF)"
     install_program "$NEW"
 else
     # Without the sqlite3 tool, copy the database while the Market is stopped.
     systemctl stop "$SERVICE"
-    (umask 077 && cp "$DB" "$DBBAK" && { [ ! -e "$DB-wal" ] || cp "$DB-wal" "$DBBAK-wal"; }) ||
+    # cp -P copies a link as a link, never what it points to.
+    (umask 077 && as_market cp -P "$DB" "$DBBAK" && { [ ! -e "$DB-wal" ] || as_market cp -P "$DB-wal" "$DBBAK-wal"; }) ||
         { say "couldn't back up the database; starting the old program again"; systemctl start "$SERVICE"; finish failed 1; }
     say "database backed up as $(basename "$DBBAK") (copied while stopped)"
     say "installing $COMMIT ($REF)"
@@ -215,7 +251,7 @@ fi
 say "the old program didn't come back healthy either. Last lines from the service:"
 journal_since "$STARTED" 25
 say "if the new program changed the database, the copy from before is $DBBAK:"
-say "  systemctl stop $SERVICE && cp $DBBAK $DB && rm -f $DB-wal $DB-shm && chown $SERVICE:$SERVICE $DB && systemctl start $SERVICE"
+say "  systemctl stop $SERVICE && runuser -u $SERVICE -- sh -c 'umask 077 && cp $DBBAK $DB && rm -f $DB-wal $DB-shm' && systemctl start $SERVICE"
 note_history "rollback-failed commit=$COMMIT ref=$REF back-to=$WAS backup=$BAK db=$DBBAK"
 keep_closed_file
 finish down 3

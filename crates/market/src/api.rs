@@ -20,6 +20,23 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
+/// Locks the store. A request that panicked while holding it leaves the
+/// store usable for everyone else: the lock is taken all the same, and
+/// changes it had begun and not finished are undone first.
+pub(crate) fn lock_store(store: &Mutex<Store>) -> std::sync::MutexGuard<'_, Store> {
+    let guard = store.lock().unwrap_or_else(|poisoned| {
+        store.clear_poison();
+        poisoned.into_inner()
+    });
+    // Nobody lets go of the store with changes half made on purpose.
+    if !guard.db.is_autocommit()
+        && let Err(error) = guard.db.execute_batch("ROLLBACK")
+    {
+        eprintln!("marketplace error: cannot undo unfinished changes: {error}");
+    }
+    guard
+}
+
 /// The cookie that keeps a browser signed in.
 pub const COOKIE: &str = "orien_market";
 
@@ -305,7 +322,7 @@ impl App {
     }
 
     pub(crate) fn store_lock(&self) -> std::sync::MutexGuard<'_, Store> {
-        self.store.lock().unwrap()
+        lock_store(&self.store)
     }
 
     /// Keeps the website's traffic counts in this folder.
@@ -354,7 +371,7 @@ impl App {
     }
 
     pub(crate) fn store(&self) -> std::sync::MutexGuard<'_, Store> {
-        self.store.lock().unwrap()
+        lock_store(&self.store)
     }
 
     /// The store itself, for work that locks it only now and then.
@@ -399,7 +416,7 @@ impl App {
 
     /// Whose each of these verified wallets is, as anyone may see it.
     pub(crate) fn wallet_profiles(&self, addresses: &[String]) -> anyhow::Result<Vec<(String, crate::proofs::WalletProfile)>> {
-        self.store.lock().unwrap().wallet_profiles(addresses, None)
+        lock_store(&self.store).wallet_profiles(addresses, None)
     }
 
     /// A wallet's owner as the apps are told of them.
@@ -431,7 +448,7 @@ impl App {
 
     pub(crate) fn signed_in(&self, headers: &HeaderMap) -> Result<i64, Failure> {
         let token = cookie(headers).ok_or(Failure::SignIn)?;
-        self.store.lock().unwrap().session(&token)?.ok_or(Failure::SignIn)
+        lock_store(&self.store).session(&token)?.ok_or(Failure::SignIn)
     }
 
     pub(crate) fn session_cookie(&self, token: &str, max_age: u64) -> HeaderValue {
@@ -863,7 +880,7 @@ async fn email_start(State(app): State<Arc<App>>, Json(request): Json<EmailStart
     if app.is_review(&email) {
         return Ok(Json(json!({ "sent": email })).into_response());
     }
-    let Some(code) = app.store.lock().unwrap().issue_code(&email).map_err(refused)? else {
+    let Some(code) = lock_store(&app.store).issue_code(&email).map_err(refused)? else {
         // One was sent a moment ago, and still works.
         return Ok(Json(json!({ "sent": email })).into_response());
     };
@@ -873,7 +890,7 @@ async fn email_start(State(app): State<Arc<App>>, Json(request): Json<EmailStart
     if let Err(error) = sent {
         eprintln!("cannot send a sign-in code: {error:#}");
         // The code was not sent, so asking again may send one at once.
-        app.store.lock().unwrap().forget_code(&email)?;
+        lock_store(&app.store).forget_code(&email)?;
         return Err(Failure::Refused(
             "the code could not be sent to that address; check it, or try again in a few minutes".into(),
         ));
@@ -895,7 +912,7 @@ struct EmailFinish {
 async fn email_finish(State(app): State<Arc<App>>, Json(request): Json<EmailFinish>) -> Answer {
     let email = store::email(&request.email).map_err(refused)?;
     let existing = {
-        let store = app.store.lock().unwrap();
+        let store = lock_store(&app.store);
         let existing = store.account_by_email(&email)?;
         if let Some(id) = existing
             && store.is_suspended(id)?
@@ -915,7 +932,7 @@ async fn email_finish(State(app): State<Arc<App>>, Json(request): Json<EmailFini
     if existing.is_none() {
         screened_name(&app, &request.name).await?;
     }
-    let store = app.store.lock().unwrap();
+    let store = lock_store(&app.store);
     app.check_code(&store, &email, &request.code, true)?;
     let account = match existing {
         Some(id) => store.account(id)?.ok_or(Failure::NotFound)?,
@@ -929,7 +946,7 @@ async fn email_finish(State(app): State<Arc<App>>, Json(request): Json<EmailFini
 
 async fn signout(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     if let Some(token) = cookie(&headers) {
-        app.store.lock().unwrap().end_session(&token)?;
+        lock_store(&app.store).end_session(&token)?;
     }
     let mut response = Json(json!({})).into_response();
     response.headers_mut().insert(header::SET_COOKIE, app.session_cookie("", 0));
@@ -939,7 +956,7 @@ async fn signout(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
 /// The signed-in account and all its listings.
 async fn me(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     let id = app.signed_in(&headers)?;
-    let store = app.store.lock().unwrap();
+    let store = lock_store(&app.store);
     let account = store.account(id)?.ok_or(Failure::SignIn)?;
     let listings = store.listings_of(id)?;
     let unread = store.unread(id)?;
@@ -985,9 +1002,9 @@ impl Write {
     fn check(&self, app: &App, sender: i64) -> Result<(), Failure> {
         if let Some(mood) = &self.sticker {
             crate::stickers::alone(&self.body, &self.pictures, self.gif.is_some()).map_err(refused)?;
-            return app.store.lock().unwrap().sticker_check(sender, mood).map(|_| ()).map_err(refused);
+            return lock_store(&app.store).sticker_check(sender, mood).map(|_| ()).map_err(refused);
         }
-        app.store.lock().unwrap().send_effect(sender, self.effect.as_deref()).map_err(refused)?;
+        lock_store(&app.store).send_effect(sender, self.effect.as_deref()).map_err(refused)?;
         if !self.pictures.is_empty() {
             if self.pictures.len() > crate::messages::MAX_PICTURES {
                 return Err(Failure::Refused(format!("a message has at most {} photos", crate::messages::MAX_PICTURES)));
@@ -1012,7 +1029,7 @@ async fn deliver_once(app: &Arc<App>, conversation: i64, sender: i64, request: &
     // A sticker's words are always the same: nothing to screen or preview.
     if let Some(mood) = &request.sticker {
         crate::stickers::alone(&request.body, &request.pictures, request.gif.is_some()).map_err(refused)?;
-        let (message, notice) = app.store.lock().unwrap().send_sticker(conversation, sender, mood, request.reply_to).map_err(refused)?;
+        let (message, notice) = lock_store(&app.store).send_sticker(conversation, sender, mood, request.reply_to).map_err(refused)?;
         app.typing.mark(crate::typing::Place::Conversation(conversation), sender, false);
         return Ok(sent(app, conversation, message, notice));
     }
@@ -1030,13 +1047,13 @@ async fn deliver_once(app: &Arc<App>, conversation: i64, sender: i64, request: &
     // A GIF comes from KLIPY's own filtered search: nothing to read.
     if let Some(gif) = &request.gif {
         let (message, notice) =
-            app.store.lock().unwrap().send_gif(conversation, sender, gif, request.reply_to, request.effect.as_deref()).map_err(refused)?;
+            lock_store(&app.store).send_gif(conversation, sender, gif, request.reply_to, request.effect.as_deref()).map_err(refused)?;
         return Ok(sent(app, conversation, message, notice));
     }
     let body = request.body.as_str();
     let body = Store::message_text(body).map_err(refused)?;
     {
-        let store = app.store.lock().unwrap();
+        let store = lock_store(&app.store);
         store.may_send(conversation, sender).map_err(refused)?;
         store.check_reply(conversation, sender, request.reply_to).map_err(refused)?;
         store.send_effect(sender, request.effect.as_deref()).map_err(refused)?;
@@ -1044,11 +1061,11 @@ async fn deliver_once(app: &Arc<App>, conversation: i64, sender: i64, request: &
     let checked = body.clone();
     screened(app, "message", move |s| s.message(&checked)).await?;
     let (message, notice) =
-        app.store.lock().unwrap().send_text(conversation, sender, &body, request.reply_to, request.effect.as_deref()).map_err(refused)?;
+        lock_store(&app.store).send_text(conversation, sender, &body, request.reply_to, request.effect.as_deref()).map_err(refused)?;
     app.typing.mark(crate::typing::Place::Conversation(conversation), sender, false);
     // The first link's preview, as for a post.
     if let Some(link) = crate::links::first_link(&body)
-        && app.store.lock().unwrap().link_message(message.id, &link).unwrap_or(false)
+        && lock_store(&app.store).link_message(message.id, &link).unwrap_or(false)
     {
         let app = app.clone();
         tokio::task::spawn_blocking(move || crate::community::preview(&app, &link));
@@ -1059,7 +1076,7 @@ async fn deliver_once(app: &Arc<App>, conversation: i64, sender: i64, request: &
 /// Answers with a sent message, and emails the other side if they should be told.
 fn sent(app: &App, conversation: i64, message: crate::messages::Message, notice: Option<crate::messages::Notice>) -> Response {
     // The other side's phones hear about every message.
-    if let Ok(Some((to, from))) = app.store.lock().unwrap().other_side(conversation, message.sender) {
+    if let Ok(Some((to, from))) = lock_store(&app.store).other_side(conversation, message.sender) {
         app.tell(crate::push::Event {
             account: to,
             address: None,
@@ -1087,7 +1104,7 @@ struct Ask {
 
 async fn request_payment(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<Ask>) -> Answer {
     let seller = app.signed_in(&headers)?;
-    let (message, notice) = app.store.lock().unwrap().request_payment(id, seller, request.amount).map_err(refused)?;
+    let (message, notice) = lock_store(&app.store).request_payment(id, seller, request.amount).map_err(refused)?;
     Ok(sent(&app, id, message, notice))
 }
 
@@ -1098,7 +1115,7 @@ struct Paid {
 
 async fn mark_paid(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<Paid>) -> Answer {
     let buyer = app.signed_in(&headers)?;
-    let (message, notice) = app.store.lock().unwrap().mark_paid(id, buyer, request.request).map_err(refused)?;
+    let (message, notice) = lock_store(&app.store).mark_paid(id, buyer, request.request).map_err(refused)?;
     Ok(sent(&app, id, message, notice))
 }
 
@@ -1107,7 +1124,7 @@ async fn message_seller(State(app): State<Arc<App>>, headers: HeaderMap, Path(li
     let buyer = app.signed_in(&headers)?;
     request.check(&app, buyer)?;
     let conversation = {
-        let store = app.store.lock().unwrap();
+        let store = lock_store(&app.store);
         // A block stops a conversation before it is made.
         if let Some(seller) = store.listing(listing)?.map(|l| l.seller)
             && let Some(why) = store.block_between(buyer, seller)?
@@ -1124,7 +1141,7 @@ async fn message_seller(State(app): State<Arc<App>>, headers: HeaderMap, Path(li
 async fn message_person(State(app): State<Arc<App>>, headers: HeaderMap, Path(name): Path<String>, Json(request): Json<Write>) -> Answer {
     let sender = app.signed_in(&headers)?;
     request.check(&app, sender)?;
-    let conversation = app.store.lock().unwrap().direct_conversation(sender, &name).map_err(refused)?;
+    let conversation = lock_store(&app.store).direct_conversation(sender, &name).map_err(refused)?;
     deliver(&app, conversation, sender, &request).await
 }
 
@@ -1151,9 +1168,9 @@ async fn react_to_message(
     Json(given): Json<Reaction>,
 ) -> Answer {
     let account = app.signed_in(&headers)?;
-    let (reacted, sender) = app.store.lock().unwrap().message_reaction(id, account, message, &given.emoji, given.super_).map_err(refused)?;
+    let (reacted, sender) = lock_store(&app.store).message_reaction(id, account, message, &given.emoji, given.super_).map_err(refused)?;
     if reacted.on() && sender != account {
-        let name = app.store.lock().unwrap().account(account)?.map(|a| a.name).unwrap_or_default();
+        let name = lock_store(&app.store).account(account)?.map(|a| a.name).unwrap_or_default();
         let did = if given.super_ { "super reacted" } else { "reacted" };
         app.tell(crate::push::Event {
             account: sender,
@@ -1164,14 +1181,14 @@ async fn react_to_message(
         });
     }
     if given.super_ {
-        return Ok(Json(app.store.lock().unwrap().super_answer(account)?).into_response());
+        return Ok(Json(lock_store(&app.store).super_answer(account)?).into_response());
     }
     Ok(Json(json!({ "on": reacted.on() })).into_response())
 }
 
 async fn conversations(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     let id = app.signed_in(&headers)?;
-    let conversations = app.store.lock().unwrap().conversations(id)?;
+    let conversations = lock_store(&app.store).conversations(id)?;
     Ok(Json(json!({ "conversations": conversations })).into_response())
 }
 
@@ -1183,7 +1200,7 @@ struct Peek {
 
 async fn conversation(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Query(ask): Query<Peek>) -> Answer {
     let account = app.signed_in(&headers)?;
-    let store = app.store.lock().unwrap();
+    let store = lock_store(&app.store);
     let opened = if ask.peek == Some(1) { store.peek(id, account) } else { store.read(id, account) };
     let (conversation, messages) = opened.map_err(|_| Failure::NotFound)?;
     // Each with its link's preview, once there is one.
@@ -1212,12 +1229,12 @@ struct NewWords {
 /// any message is.
 async fn edit_message(State(app): State<Arc<App>>, headers: HeaderMap, Path((id, message)): Path<(i64, i64)>, Json(given): Json<NewWords>) -> Answer {
     let sender = app.signed_in(&headers)?;
-    let body = app.store.lock().unwrap().check_edit(id, sender, message, &given.body).map_err(refused)?;
+    let body = lock_store(&app.store).check_edit(id, sender, message, &given.body).map_err(refused)?;
     let checked = body.clone();
     screened(&app, "message", move |s| s.message(&checked)).await?;
-    let edited = app.store.lock().unwrap().edit_message(id, sender, message, &body).map_err(refused)?;
+    let edited = lock_store(&app.store).edit_message(id, sender, message, &body).map_err(refused)?;
     if let Some(link) = crate::links::first_link(&body)
-        && app.store.lock().unwrap().link_message(message, &link).unwrap_or(false)
+        && lock_store(&app.store).link_message(message, &link).unwrap_or(false)
     {
         let app = app.clone();
         tokio::task::spawn_blocking(move || crate::community::preview(&app, &link));
@@ -1229,7 +1246,7 @@ async fn edit_message(State(app): State<Arc<App>>, headers: HeaderMap, Path((id,
 async fn delete_message(State(app): State<Arc<App>>, headers: HeaderMap, Path((id, message)): Path<(i64, i64)>) -> Answer {
     let sender = app.signed_in(&headers)?;
     let files = {
-        let store = app.store.lock().unwrap();
+        let store = lock_store(&app.store);
         let files = store.message_picture_names(message)?;
         store.delete_message(id, sender, message).map_err(refused)?;
         files
@@ -1254,7 +1271,7 @@ fn yes() -> bool {
 /// The signed-in side is writing in this conversation (or stopped).
 async fn conversation_typing(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(given): Json<TypingNow>) -> Answer {
     let account = app.signed_in(&headers)?;
-    app.store.lock().unwrap().sides(id, account).map_err(|_| Failure::NotFound)?;
+    lock_store(&app.store).sides(id, account).map_err(|_| Failure::NotFound)?;
     app.typing.mark(crate::typing::Place::Conversation(id), account, given.on);
     Ok(Json(json!({})).into_response())
 }
@@ -1262,7 +1279,7 @@ async fn conversation_typing(State(app): State<Arc<App>>, headers: HeaderMap, Pa
 /// Deletes a conversation for the signed-in side only.
 async fn delete_conversation(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
     let account = app.signed_in(&headers)?;
-    app.store.lock().unwrap().delete_conversation(id, account).map_err(|_| Failure::NotFound)?;
+    lock_store(&app.store).delete_conversation(id, account).map_err(|_| Failure::NotFound)?;
     Ok(Json(json!({})).into_response())
 }
 
@@ -1273,7 +1290,7 @@ struct Block {
 
 async fn block(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<Block>) -> Answer {
     let account = app.signed_in(&headers)?;
-    app.store.lock().unwrap().block(id, account, request.block).map_err(refused)?;
+    lock_store(&app.store).block(id, account, request.block).map_err(refused)?;
     Ok(Json(json!({})).into_response())
 }
 
@@ -1287,7 +1304,7 @@ struct DeleteMe {
 async fn delete_me(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Json<DeleteMe>) -> Answer {
     let id = app.signed_in(&headers)?;
     let files = {
-        let store = app.store.lock().unwrap();
+        let store = lock_store(&app.store);
         let account = store.account(id)?.ok_or(Failure::SignIn)?;
         if request.confirm.trim() != account.name {
             return Err(Failure::Refused("type your name exactly as it shows, to confirm".into()));
@@ -1317,7 +1334,7 @@ async fn report(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): 
     if request.kind.starts_with("video") {
         return Err(Failure::NotFound);
     }
-    app.store.lock().unwrap().report(reporter, &request.kind, request.id, &request.reason).map_err(refused)?;
+    lock_store(&app.store).report(reporter, &request.kind, request.id, &request.reason).map_err(refused)?;
     let reason: String = request.reason.trim().chars().take(300).collect();
     let why = if reason.is_empty() { String::new() } else { format!(": “{reason}”") };
     let what = if request.kind == "room" { "group chat message" } else { request.kind.as_str() };
@@ -1502,7 +1519,7 @@ fn exchange_gate(path: &std::path::Path, who: impl FnOnce() -> Option<(i64, Stri
 fn exchange_open(app: &App, headers: &HeaderMap) -> Result<(), Failure> {
     exchange_gate(std::path::Path::new(EXCHANGE_CLOSED), || {
         let id = app.signed_in(headers).ok()?;
-        let name = app.store.lock().unwrap().account(id).ok().flatten()?.name;
+        let name = lock_store(&app.store).account(id).ok().flatten()?.name;
         Some((id, name))
     })
 }
@@ -1517,7 +1534,7 @@ async fn open_swaps(State(app): State<Arc<App>>, Query(board): Query<Board>) -> 
     let want_sells = sides.contains(&"sell");
     let want_buys = sides.contains(&"buy") && coins.contains(&"sol");
     let (sell_offers, wallets, funded_buys) = {
-        let store = app.store.lock().unwrap();
+        let store = lock_store(&app.store);
         let sell_offers = if want_sells { store.open_swaps_in_sides(&coins, &["sell"])? } else { Vec::new() };
         let wallets: Vec<Option<String>> = sell_offers.iter().map(|o| store.offer_wallet(o.id)).collect::<anyhow::Result<_>>()?;
         let funded_buys = if want_buys { store.open_funded_orders()? } else { Vec::new() };
@@ -1576,7 +1593,7 @@ async fn open_swaps(State(app): State<Arc<App>>, Query(board): Query<Board>) -> 
         }
     }
     if want_buys && let Some(chain) = app.book_chain.as_ref() {
-        let books = app.store.lock().unwrap().open_book_orders()?;
+        let books = lock_store(&app.store).open_book_orders()?;
         let filler = chain.filler().map(|f| orien_swap::solana::text(&f));
         // Only orders that can still hold a part long enough to sell into.
         let window = crate::books::fill_window(app.payments.epoch_seconds());
@@ -1646,7 +1663,7 @@ async fn post_swap(State(app): State<Arc<App>>, headers: HeaderMap, Json(request
     let verified = match request.wallet.as_deref() {
         Some(wallet) => {
             let wallet = store::orien_address(wallet).unwrap_or_default();
-            app.store.lock().unwrap().is_verified_wallet(account, &wallet)?
+            lock_store(&app.store).is_verified_wallet(account, &wallet)?
         }
         None => false,
     };
@@ -1672,7 +1689,7 @@ struct AddToSwap {
 async fn add_to_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<AddToSwap>) -> Answer {
     exchange_open(&app, &headers)?;
     let account = app.signed_in(&headers)?;
-    let offer = app.store.lock().unwrap().add_to_offer(account, id, request.orn, request.lamports).map_err(refused)?;
+    let offer = lock_store(&app.store).add_to_offer(account, id, request.orn, request.lamports).map_err(refused)?;
     Ok(Json(json!({ "offer": offer })).into_response())
 }
 
@@ -1685,7 +1702,7 @@ struct MergeSwaps {
 async fn merge_swaps(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<MergeSwaps>) -> Answer {
     exchange_open(&app, &headers)?;
     let account = app.signed_in(&headers)?;
-    let offer = app.store.lock().unwrap().merge_offers(account, id, request.from).map_err(refused)?;
+    let offer = lock_store(&app.store).merge_offers(account, id, request.from).map_err(refused)?;
     Ok(Json(json!({ "offer": offer })).into_response())
 }
 
@@ -1693,9 +1710,9 @@ async fn my_swaps(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     let account = app.signed_in(&headers)?;
     // Orien Wallet asks this every few seconds while open: the seller is
     // there to lock the ORN of an offer someone takes.
-    app.store.lock().unwrap().saw_app(account)?;
+    lock_store(&app.store).saw_app(account)?;
     crate::trades_goal::seen(&app, &headers, account);
-    let mut swaps = app.store.lock().unwrap().my_swaps(account)?;
+    let mut swaps = lock_store(&app.store).my_swaps(account)?;
     // The seller's open offers their wallet can no longer cover: off the
     // board, so they can withdraw it or top the wallet up.
     let asked: Vec<String> =
@@ -1742,7 +1759,7 @@ async fn take_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Pa
         return Err(Failure::Refused("update Orien Wallet to take this offer".into()));
     }
     let (offer, wallet) = {
-        let store = app.store.lock().unwrap();
+        let store = lock_store(&app.store);
         (store.swap_offer(id)?, store.offer_wallet(id)?)
     };
     let coin = offer.as_ref().map(|o| o.coin.as_str()).unwrap_or_default();
@@ -1769,7 +1786,7 @@ async fn take_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Pa
             return Err(Failure::Refused("Your wallet doesn't hold enough ORN for this swap.".into()));
         }
         let (swap, buyer_email, taker_name) = {
-            let store = app.store.lock().unwrap();
+            let store = lock_store(&app.store);
             let swap = store.take_buy_swap(account, id, payout, &seller_wallet).map_err(refused)?;
             // The take is stored: nothing after it may turn it into an error.
             let email = app.after_take(id, "the buyer's email", store.email_of(swap.offer.seller)).flatten();
@@ -1798,7 +1815,7 @@ async fn take_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Pa
     // Only the seller's wallet can lock the ORN: without it open, the buyer
     // would wait for nothing.
     if !online {
-        if app.store.lock().unwrap().not_ready(id).unwrap_or(false) {
+        if lock_store(&app.store).not_ready(id).unwrap_or(false) {
             return Err(Failure::Refused("The seller hasn't approved this offer in their Orien Wallet yet, so it can't be taken right now.".into()));
         }
         return Err(Failure::Refused("The seller's Orien Wallet isn't open right now, so this swap can't start. Try again later.".into()));
@@ -1810,7 +1827,7 @@ async fn take_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Pa
         }
     }
     let (swap, seller_email, taker) = {
-        let store = app.store.lock().unwrap();
+        let store = lock_store(&app.store);
         let address = match request.address {
             Some(address) => address,
             None => store.account(account)?.and_then(|a| a.wallet).ok_or_else(|| {
@@ -1859,7 +1876,7 @@ struct Close {
 async fn release_take(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
     let account = app.signed_in(&headers)?;
     let seller = {
-        let store = app.store.lock().unwrap();
+        let store = lock_store(&app.store);
         let seller = store.swap_offer(id)?.map(|o| o.seller);
         store.release_take(account, id).map_err(refused)?;
         seller
@@ -1880,7 +1897,7 @@ async fn close_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): P
     let account = app.signed_in(&headers)?;
     let short = body.is_some_and(|Json(b)| b.short);
     let (side, buyer) = {
-        let store = app.store.lock().unwrap();
+        let store = lock_store(&app.store);
         let side = store.swap_offer(id)?.map(|o| o.side).unwrap_or_else(|| "sell".into());
         let buyer = store.close_swap_short(account, id, short).map_err(refused)?;
         (side, buyer)
@@ -1904,7 +1921,7 @@ async fn close_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): P
 async fn swap_offer_code(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<OfferCode>) -> Answer {
     let seller = app.signed_in(&headers)?;
     let (swap, orn_buyer, orn_seller_name, buyer_email) = {
-        let store = app.store.lock().unwrap();
+        let store = lock_store(&app.store);
         let swap = store.post_offer_code_from(seller, id, &request.code, request.device.as_deref()).map_err(refused)?;
         let (buyer_id, seller_name) = if swap.offer.side == "buy" {
             (Some(swap.offer.seller), swap.taker_name.clone().unwrap_or_else(|| "The seller".into()))
@@ -1976,20 +1993,20 @@ struct Ready {
 /// The seller's wallet says whether it can lock for an open offer by itself.
 async fn ready_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<Ready>) -> Answer {
     let seller = app.signed_in(&headers)?;
-    app.store.lock().unwrap().set_ready(seller, id, &request.device, request.ready).map_err(refused)?;
+    lock_store(&app.store).set_ready(seller, id, &request.device, request.ready).map_err(refused)?;
     Ok(Json(json!({ "ok": true })).into_response())
 }
 
 /// One of the seller's devices asks to run a taken offer: whether it may.
 async fn run_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<Run>) -> Answer {
     let seller = app.signed_in(&headers)?;
-    let run = app.store.lock().unwrap().run_swap(seller, id, &request.device).map_err(refused)?;
+    let run = lock_store(&app.store).run_swap(seller, id, &request.device).map_err(refused)?;
     Ok(Json(json!({ "run": run })).into_response())
 }
 
 async fn swap_reply_code(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<Code>) -> Answer {
     let buyer = app.signed_in(&headers)?;
-    let swap = app.store.lock().unwrap().post_reply_code(buyer, id, &request.code).map_err(refused)?;
+    let swap = lock_store(&app.store).post_reply_code(buyer, id, &request.code).map_err(refused)?;
     Ok(Json(json!({ "swap": swap })).into_response())
 }
 
@@ -1997,7 +2014,7 @@ async fn swap_reply_code(State(app): State<Arc<App>>, headers: HeaderMap, Path(i
 /// now. Called when a swap finishes and when the history is read, so swaps
 /// settled by waiting are priced too.
 async fn price_finished_swaps(app: &Arc<App>) {
-    let Ok(unpriced) = app.store.lock().unwrap().unpriced_swaps() else { return };
+    let Ok(unpriced) = lock_store(&app.store).unpriced_swaps() else { return };
     if unpriced.is_empty() {
         return;
     }
@@ -2006,7 +2023,7 @@ async fn price_finished_swaps(app: &Arc<App>) {
         for (id, coin, amount) in unpriced {
             let (price, units) = if coin == "sol" { (app.prices.solana(), 1e9) } else { (app.prices.bitcoin(), 1e8) };
             if let Some(price) = price {
-                let _ = app.store.lock().unwrap().price_swap(id, amount as f64 / units * price.usd);
+                let _ = lock_store(&app.store).price_swap(id, amount as f64 / units * price.usd);
             }
         }
     })
@@ -2015,8 +2032,8 @@ async fn price_finished_swaps(app: &Arc<App>) {
 
 /// Keeps the dollar value of finished funded buy orders, at SOL's price now.
 pub(crate) async fn price_finished_orders(app: &Arc<App>) {
-    let Ok(unpriced) = app.store.lock().unwrap().unpriced_funded_orders() else { return };
-    let parts = app.store.lock().unwrap().unpriced_book_parts().unwrap_or_default();
+    let Ok(unpriced) = lock_store(&app.store).unpriced_funded_orders() else { return };
+    let parts = lock_store(&app.store).unpriced_book_parts().unwrap_or_default();
     if unpriced.is_empty() && parts.is_empty() {
         return;
     }
@@ -2024,11 +2041,11 @@ pub(crate) async fn price_finished_orders(app: &Arc<App>) {
     let _ = tokio::task::spawn_blocking(move || {
         let Some(price) = app.prices.solana() else { return };
         for (id, lamports) in unpriced {
-            let _ = app.store.lock().unwrap().price_funded_order(id, lamports as f64 / 1e9 * price.usd);
+            let _ = lock_store(&app.store).price_funded_order(id, lamports as f64 / 1e9 * price.usd);
         }
-        let parts = app.store.lock().unwrap().unpriced_book_parts().unwrap_or_default();
+        let parts = lock_store(&app.store).unpriced_book_parts().unwrap_or_default();
         for (id, lamports) in parts {
-            let _ = app.store.lock().unwrap().price_book_part(id, lamports as f64 / 1e9 * price.usd);
+            let _ = lock_store(&app.store).price_book_part(id, lamports as f64 / 1e9 * price.usd);
         }
     })
     .await;
@@ -2079,7 +2096,7 @@ async fn post_funded_order(State(app): State<Arc<App>>, headers: HeaderMap, Json
 
 async fn my_funded_orders(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     let account = app.signed_in(&headers)?;
-    let orders = app.store.lock().unwrap().my_funded_orders(account)?;
+    let orders = lock_store(&app.store).my_funded_orders(account)?;
     Ok(Json(json!({ "orders": orders })).into_response())
 }
 
@@ -2262,7 +2279,7 @@ async fn sync_funded_order(State(app): State<Arc<App>>, headers: HeaderMap, Path
     .map_err(refused)?;
     if on_chain.is_none() && matches!(order.state.as_str(), "open" | "filled") {
         let next = if order.orn_claimed {
-            app.store.lock().unwrap().mark_funded_done(id, None)?;
+            lock_store(&app.store).mark_funded_done(id, None)?;
             None
         } else if chain_now >= order.expiry {
             Some("expired")
@@ -2270,10 +2287,10 @@ async fn sync_funded_order(State(app): State<Arc<App>>, headers: HeaderMap, Path
             Some("cancelled")
         };
         if let Some(status) = next {
-            app.store.lock().unwrap().close_funded_order(id, status)?;
+            lock_store(&app.store).close_funded_order(id, status)?;
         }
     }
-    let updated = app.store.lock().unwrap().funded_order(id)?;
+    let updated = lock_store(&app.store).funded_order(id)?;
     Ok(Json(json!({ "order": updated })).into_response())
 }
 
@@ -2327,7 +2344,7 @@ async fn my_book_orders(State(app): State<Arc<App>>, headers: HeaderMap) -> Answ
     let account = app.signed_in(&headers)?;
     crate::trades_goal::seen(&app, &headers, account);
     let ((orders, parts), filling) = {
-        let store = app.store.lock().unwrap();
+        let store = lock_store(&app.store);
         (store.my_books(account)?, store.filling_parts(account)?)
     };
     Ok(Json(json!({ "orders": orders, "parts": parts, "filling": filling })).into_response())
@@ -2361,7 +2378,7 @@ async fn reserve_book_part(State(app): State<Arc<App>>, headers: HeaderMap, Path
         .map_err(|e| Failure::Broken(e.into()))?
         .map_err(refused)?;
     // The part is stored and on Solana: the order is best-effort.
-    let order = app.after_take(id, "the order", app.store.lock().unwrap().book_order(id)).flatten();
+    let order = app.after_take(id, "the order", lock_store(&app.store).book_order(id)).flatten();
     Ok(Json(json!({ "part": part, "order": order })).into_response())
 }
 
@@ -2378,7 +2395,7 @@ async fn fill_book_part(State(app): State<Arc<App>>, headers: HeaderMap, Path(id
     let Some(chain) = app.book_chain.clone() else {
         return Err(Failure::Refused("Buy orders that fill in parts are not enabled on this server yet.".into()));
     };
-    let part = app.store.lock().unwrap().book_part(id)?.ok_or_else(|| Failure::Refused("there is no such part".into()))?;
+    let part = lock_store(&app.store).book_part(id)?.ok_or_else(|| Failure::Refused("there is no such part".into()))?;
     if part.seller != seller {
         return Err(Failure::Refused("that part is not yours".into()));
     }
@@ -2394,7 +2411,7 @@ async fn fill_book_part(State(app): State<Arc<App>>, headers: HeaderMap, Path(id
         .await
         .map_err(|e| Failure::Broken(e.into()))?
         .map_err(refused)?;
-    let filled = app.store.lock().unwrap().book_part_locked(id, seller, &lock_from, lock_seq, Some(until)).map_err(refused)?;
+    let filled = lock_store(&app.store).book_part_locked(id, seller, &lock_from, lock_seq, Some(until)).map_err(refused)?;
     // Settle at once rather than at the next tick.
     let background = app.clone();
     tokio::spawn(async move {
@@ -2410,7 +2427,7 @@ async fn fill_book_part(State(app): State<Arc<App>>, headers: HeaderMap, Path(id
 /// its deadline, when the settler releases it).
 async fn abandon_book_part(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
     let seller = app.signed_in(&headers)?;
-    let part = app.store.lock().unwrap().abandon_book_part(id, seller).map_err(refused)?;
+    let part = lock_store(&app.store).abandon_book_part(id, seller).map_err(refused)?;
     Ok(Json(json!({ "part": part })).into_response())
 }
 
@@ -2435,10 +2452,10 @@ async fn swap_history(State(app): State<Arc<App>>, headers: HeaderMap, Query(pag
     price_finished_swaps(&app).await;
     price_finished_orders(&app).await;
     if let Some(account) = own {
-        let swaps = app.store.lock().unwrap().own_trades(account, OWN_TRADES)?;
+        let swaps = lock_store(&app.store).own_trades(account, OWN_TRADES)?;
         return Ok(([(header::CACHE_CONTROL, "private, no-store")], Json(json!({ "swaps": swaps }))).into_response());
     }
-    let store = app.store.lock().unwrap();
+    let store = lock_store(&app.store);
     let mut combined = store.swap_history(page.before, 31)?;
     combined.extend(store.funded_order_history(page.before, 31)?);
     combined.extend(store.book_history(page.before, 31)?);
@@ -2470,13 +2487,13 @@ async fn order_outcomes(State(app): State<Arc<App>>, Query(asked): Query<Outcome
         price_finished_swaps(&app).await;
         price_finished_orders(&app).await;
     }
-    let orders = app.store.lock().unwrap().order_outcomes(&refs)?;
+    let orders = lock_store(&app.store).order_outcomes(&refs)?;
     Ok(([(header::CACHE_CONTROL, "public, max-age=10")], Json(json!({ "orders": orders }))).into_response())
 }
 
 async fn finish_swap(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<Finish2>) -> Answer {
     let account = app.signed_in(&headers)?;
-    let first_done = app.store.lock().unwrap().finish_swap(account, id, request.done).map_err(refused)?;
+    let first_done = lock_store(&app.store).finish_swap(account, id, request.done).map_err(refused)?;
     price_finished_swaps(&app).await;
     // The first wallet to finish tells both people's phones, once.
     if let Some(swap) = first_done {
@@ -2549,7 +2566,7 @@ async fn link_wallet(State(app): State<Arc<App>>, headers: HeaderMap, Json(reque
     // Buyers pay only verified wallets: once one is, the wallet paid at can
     // only become another verified one.
     {
-        let store = app.store.lock().unwrap();
+        let store = lock_store(&app.store);
         if store.wallet_verified(id)? && !store.is_verified_wallet(id, &address)? {
             return Err(Failure::Refused("verify that wallet first, then choose Get paid here".into()));
         }
@@ -2562,7 +2579,7 @@ async fn link_wallet(State(app): State<Arc<App>>, headers: HeaderMap, Json(reque
             )));
         }
     }
-    app.store.lock().unwrap().set_wallet(id, &address).map_err(refused)?;
+    lock_store(&app.store).set_wallet(id, &address).map_err(refused)?;
     Ok(Json(json!({ "wallet": address })).into_response())
 }
 
@@ -2584,7 +2601,7 @@ struct ReportedWallets {
 async fn report_wallets(State(app): State<Arc<App>>, headers: HeaderMap, Json(request): Json<ReportedWallets>) -> Answer {
     let id = app.signed_in(&headers)?;
     let wallets: Vec<(String, String)> = request.wallets.into_iter().map(|w| (w.address, w.name)).collect();
-    let kept = app.store.lock().unwrap().report_wallets(id, &request.device, &wallets).map_err(refused)?;
+    let kept = lock_store(&app.store).report_wallets(id, &request.device, &wallets).map_err(refused)?;
     Ok(Json(json!({ "wallets": kept })).into_response())
 }
 
@@ -2592,7 +2609,7 @@ async fn report_wallets(State(app): State<Arc<App>>, headers: HeaderMap, Json(re
 async fn my_wallets(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     let id = app.signed_in(&headers)?;
     let (wallets, reported) = {
-        let store = app.store.lock().unwrap();
+        let store = lock_store(&app.store);
         (store.account_wallets(id)?, store.reported_wallets(id)?)
     };
     // Only wallets new enough to report themselves can run an offer posted
@@ -2604,7 +2621,7 @@ async fn my_wallets(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
 /// if that was asked for.
 async fn wallet(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     let id = app.signed_in(&headers)?;
-    let store = app.store.lock().unwrap();
+    let store = lock_store(&app.store);
     let account = store.account(id)?.ok_or(Failure::SignIn)?;
     let wallets = store.proofs(id, &app.address)?;
     let proof = wallets.iter().find(|p| Some(&p.address) == account.wallet.as_ref()).cloned();
@@ -2628,7 +2645,7 @@ async fn verify_wallet(State(app): State<Arc<App>>, headers: HeaderMap, body: ax
         serde_json::from_slice(&body).map_err(|_| Failure::Refused("that request is not understood".into()))?
     };
     let epoch = network(&app, |p| p.epoch()).await?;
-    let proof = app.store.lock().unwrap().start_proof(id, choice.address.as_deref(), epoch, &app.address).map_err(refused)?;
+    let proof = lock_store(&app.store).start_proof(id, choice.address.as_deref(), epoch, &app.address).map_err(refused)?;
     let proof = proof.ok_or_else(|| Failure::Refused("link your Orien wallet first, under Your profile".into()))?;
     Ok(Json(json!({ "proof": proof })).into_response())
 }
@@ -2637,7 +2654,7 @@ async fn verify_wallet(State(app): State<Arc<App>>, headers: HeaderMap, body: ax
 async fn remove_verified_wallet(State(app): State<Arc<App>>, headers: HeaderMap, Json(choice): Json<WalletChoice>) -> Answer {
     let id = app.signed_in(&headers)?;
     let address = choice.address.ok_or_else(|| Failure::Refused("say which wallet".into()))?;
-    app.store.lock().unwrap().remove_proof(id, &address).map_err(refused)?;
+    lock_store(&app.store).remove_proof(id, &address).map_err(refused)?;
     Ok(Json(json!({ "ok": true })).into_response())
 }
 
@@ -2651,7 +2668,7 @@ struct ProfileSearch {
 /// ten, and none for under two letters.
 async fn search_profiles(State(app): State<Arc<App>>, headers: HeaderMap, Query(search): Query<ProfileSearch>) -> Answer {
     let viewer = app.signed_in(&headers).ok();
-    let profiles = app.store.lock().unwrap().search_payable(&search.q, viewer)?;
+    let profiles = lock_store(&app.store).search_payable(&search.q, viewer)?;
     Ok(([(header::CACHE_CONTROL, "private, no-store")], Json(json!({ "profiles": profiles }))).into_response())
 }
 
@@ -2660,11 +2677,11 @@ async fn search_profiles(State(app): State<Arc<App>>, headers: HeaderMap, Query(
 /// Wallet".
 async fn wallet_profile(State(app): State<Arc<App>>, headers: HeaderMap, Path(address): Path<String>) -> Answer {
     let viewer = app.signed_in(&headers).ok();
-    let found = app.store.lock().unwrap().wallet_profiles(&[address], viewer);
+    let found = lock_store(&app.store).wallet_profiles(&[address], viewer);
     let (_, profile) = found?.into_iter().next().ok_or(Failure::NotFound)?;
     // The badges too, as in the lookup of many wallets.
-    let badges = app.store.lock().unwrap().badges(profile.id).unwrap_or_default();
-    let look = app.store.lock().unwrap().look(profile.id).unwrap_or(serde_json::Value::Null);
+    let badges = lock_store(&app.store).badges(profile.id).unwrap_or_default();
+    let look = lock_store(&app.store).look(profile.id).unwrap_or(serde_json::Value::Null);
     let mut profile = public_wallet_profile(app.origin(), profile);
     profile["badges"] = json!(badges);
     profile["look"] = look;
@@ -2737,9 +2754,9 @@ async fn lookup_wallets(State(app): State<Arc<App>>, headers: HeaderMap, Json(re
     if request.addresses.len() > crate::proofs::MAX_LOOKUP {
         return Err(Failure::Refused(format!("at most {} addresses at a time", crate::proofs::MAX_LOOKUP)));
     }
-    let found = app.store.lock().unwrap().wallet_profiles(&request.addresses, viewer)?;
+    let found = lock_store(&app.store).wallet_profiles(&request.addresses, viewer)?;
     let profiles: serde_json::Map<String, serde_json::Value> = {
-        let store = app.store.lock().unwrap();
+        let store = lock_store(&app.store);
         found
             .into_iter()
             .map(|(address, profile)| {
@@ -2759,7 +2776,7 @@ async fn lookup_wallets(State(app): State<Arc<App>>, headers: HeaderMap, Json(re
         .filter(|a| a.len() == 64 && a.bytes().all(|b| b.is_ascii_hexdigit()) && !profiles.contains_key(a.as_str()))
         .cloned()
         .collect();
-    let nicknames = app.store.lock().unwrap().nicknames(&orien).unwrap_or_default();
+    let nicknames = lock_store(&app.store).nicknames(&orien).unwrap_or_default();
     Ok(([(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")], Json(json!({ "profiles": profiles, "nicknames": nicknames }))).into_response())
 }
 
@@ -2854,7 +2871,7 @@ async fn edit_profile(State(app): State<Arc<App>>, headers: HeaderMap, Json(requ
     let n = name.clone();
     screened(&app, "profile", move |s| s.profile(&n, &handles)).await?;
     let account = {
-        let store = app.store.lock().unwrap();
+        let store = lock_store(&app.store);
         if let Some(choice) = &request.messages_from {
             store.set_messages_from(id, choice).map_err(refused)?;
         }
@@ -2873,11 +2890,11 @@ async fn set_picture(State(app): State<Arc<App>>, headers: HeaderMap, body: axum
     let checked = jpeg.clone();
     screened(&app, "picture", move |s| s.picture(&checked)).await?;
     let name = app.images.save(&jpeg)?;
-    let old = app.store.lock().unwrap().set_picture(id, &name)?;
+    let old = lock_store(&app.store).set_picture(id, &name)?;
     if let Some(old) = old {
         app.images.remove(&old);
     }
-    let account = app.store.lock().unwrap().account(id)?.ok_or(Failure::SignIn)?;
+    let account = lock_store(&app.store).account(id)?.ok_or(Failure::SignIn)?;
     Ok(Json(json!({ "account": account })).into_response())
 }
 
@@ -2892,26 +2909,26 @@ async fn set_banner(State(app): State<Arc<App>>, headers: HeaderMap, body: axum:
     let checked = jpeg.clone();
     screened(&app, "picture", move |s| s.picture(&checked)).await?;
     let name = app.images.save(&jpeg)?;
-    if let Some(old) = app.store.lock().unwrap().set_banner(id, Some(&name))? {
+    if let Some(old) = lock_store(&app.store).set_banner(id, Some(&name))? {
         app.images.remove(&old);
     }
-    let account = app.store.lock().unwrap().account(id)?.ok_or(Failure::SignIn)?;
+    let account = lock_store(&app.store).account(id)?.ok_or(Failure::SignIn)?;
     Ok(Json(json!({ "account": account })).into_response())
 }
 
 async fn remove_banner(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     let id = app.signed_in(&headers)?;
-    if let Some(old) = app.store.lock().unwrap().set_banner(id, None)? {
+    if let Some(old) = lock_store(&app.store).set_banner(id, None)? {
         app.images.remove(&old);
     }
-    let account = app.store.lock().unwrap().account(id)?.ok_or(Failure::SignIn)?;
+    let account = lock_store(&app.store).account(id)?.ok_or(Failure::SignIn)?;
     Ok(Json(json!({ "account": account })).into_response())
 }
 
 /// A new picture for a listing, sent as the request's whole body.
 async fn add_listing_picture(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, body: axum::body::Bytes) -> Answer {
     let seller = app.signed_in(&headers)?;
-    let listing = app.store.lock().unwrap().listing(id)?.filter(|l| l.seller == seller).ok_or(Failure::NotFound)?;
+    let listing = lock_store(&app.store).listing(id)?.filter(|l| l.seller == seller).ok_or(Failure::NotFound)?;
     if listing.pictures.len() as i64 >= store::MAX_LISTING_PICTURES {
         return Err(Failure::Refused(format!("a listing has at most {} pictures", store::MAX_LISTING_PICTURES)));
     }
@@ -2922,33 +2939,33 @@ async fn add_listing_picture(State(app): State<Arc<App>>, headers: HeaderMap, Pa
     let (checked, title) = (jpeg.clone(), listing.title.clone());
     screened(&app, "picture", move |s| s.listing_picture(&checked, &title)).await?;
     let name = app.images.save(&jpeg)?;
-    if let Err(error) = app.store.lock().unwrap().add_listing_picture(seller, id, &name) {
+    if let Err(error) = lock_store(&app.store).add_listing_picture(seller, id, &name) {
         app.images.remove(&name);
         return Err(refused(error));
     }
-    let listing = app.store.lock().unwrap().listing(id)?.ok_or(Failure::NotFound)?;
+    let listing = lock_store(&app.store).listing(id)?.ok_or(Failure::NotFound)?;
     Ok(Json(json!({ "listing": listing })).into_response())
 }
 
 async fn remove_listing_picture(State(app): State<Arc<App>>, headers: HeaderMap, Path((id, name)): Path<(i64, String)>) -> Answer {
     let seller = app.signed_in(&headers)?;
-    app.store.lock().unwrap().remove_listing_picture(seller, id, &name).map_err(refused)?;
+    lock_store(&app.store).remove_listing_picture(seller, id, &name).map_err(refused)?;
     app.images.remove(&name);
-    let listing = app.store.lock().unwrap().listing(id)?.ok_or(Failure::NotFound)?;
+    let listing = lock_store(&app.store).listing(id)?.ok_or(Failure::NotFound)?;
     Ok(Json(json!({ "listing": listing })).into_response())
 }
 
 async fn make_cover(State(app): State<Arc<App>>, headers: HeaderMap, Path((id, name)): Path<(i64, String)>) -> Answer {
     let seller = app.signed_in(&headers)?;
-    app.store.lock().unwrap().make_cover(seller, id, &name).map_err(refused)?;
-    let listing = app.store.lock().unwrap().listing(id)?.ok_or(Failure::NotFound)?;
+    lock_store(&app.store).make_cover(seller, id, &name).map_err(refused)?;
+    let listing = lock_store(&app.store).listing(id)?.ok_or(Failure::NotFound)?;
     Ok(Json(json!({ "listing": listing })).into_response())
 }
 
 /// A seller's public profile: who they are and what they offer.
 async fn profile(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
     let viewer = app.signed_in(&headers).ok();
-    let store = app.store.lock().unwrap();
+    let store = lock_store(&app.store);
     // A block either way makes them nobody to each other, as for an unknown name.
     if store.is_suspended(id)? || viewer.is_some_and(|v| store.blocked_either(id, v).unwrap_or(false)) {
         return Err(Failure::NotFound);
@@ -2978,21 +2995,21 @@ async fn profile(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path
 
 /// A profile by its name, as /u/NAME shows it.
 async fn user(State(app): State<Arc<App>>, headers: HeaderMap, Path(name): Path<String>) -> Answer {
-    let id = app.store.lock().unwrap().account_by_name(&name)?.ok_or(Failure::NotFound)?;
+    let id = lock_store(&app.store).account_by_name(&name)?.ok_or(Failure::NotFound)?;
     profile(State(app), headers, Path(id)).await
 }
 
 /// The people the signed-in account has blocked, most recent first.
 async fn my_blocks(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     let account = app.signed_in(&headers)?;
-    let blocked = app.store.lock().unwrap().blocked_list(account)?;
+    let blocked = lock_store(&app.store).blocked_list(account)?;
     Ok(Json(json!({ "blocked": blocked })).into_response())
 }
 
 /// Blocks or unblocks a person, everywhere, for the signed-in account.
 async fn block_account(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, Json(request): Json<Block>) -> Answer {
     let account = app.signed_in(&headers)?;
-    app.store.lock().unwrap().block_account(account, id, request.block).map_err(refused)?;
+    lock_store(&app.store).block_account(account, id, request.block).map_err(refused)?;
     Ok(Json(json!({ "blocked": request.block })).into_response())
 }
 
@@ -3021,7 +3038,7 @@ const PAGE: u32 = 30;
 async fn browse(State(app): State<Arc<App>>, headers: HeaderMap, Query(query): Query<Browse>) -> Answer {
     let category = query.category.as_deref().filter(|c| !c.is_empty());
     let viewer = app.signed_in(&headers).ok();
-    let listings = app.store.lock().unwrap().browse_for(viewer, category, query.q.as_deref(), PAGE, query.offset)?;
+    let listings = lock_store(&app.store).browse_for(viewer, category, query.q.as_deref(), PAGE, query.offset)?;
     let more = listings.len() as u32 == PAGE;
     Ok(Json(json!({ "listings": listings, "more": more })).into_response())
 }
@@ -3029,7 +3046,7 @@ async fn browse(State(app): State<Arc<App>>, headers: HeaderMap, Query(query): Q
 /// One listing. A closed one is shown only to its seller.
 async fn listing(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Answer {
     let viewer = app.signed_in(&headers).ok();
-    let store = app.store.lock().unwrap();
+    let store = lock_store(&app.store);
     let listing = store.listing(id)?.ok_or(Failure::NotFound)?;
     if !listing.open && viewer != Some(listing.seller) {
         return Err(Failure::NotFound);
@@ -3047,7 +3064,7 @@ async fn listing(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path
 async fn post_listing(State(app): State<Arc<App>>, headers: HeaderMap, Json(draft): Json<Draft>) -> Answer {
     let seller = app.signed_in(&headers)?;
     let draft = screened_listing(&app, draft).await?;
-    let listing = app.store.lock().unwrap().post(seller, &draft).map_err(refused)?;
+    let listing = lock_store(&app.store).post(seller, &draft).map_err(refused)?;
     Ok((StatusCode::CREATED, Json(json!({ "listing": listing }))).into_response())
 }
 
@@ -3059,7 +3076,7 @@ async fn edit_listing(
 ) -> Answer {
     let seller = app.signed_in(&headers)?;
     let draft = screened_listing(&app, draft).await?;
-    let listing = app.store.lock().unwrap().edit(seller, id, &draft).map_err(refused)?;
+    let listing = lock_store(&app.store).edit(seller, id, &draft).map_err(refused)?;
     Ok(Json(json!({ "listing": listing })).into_response())
 }
 
@@ -3075,7 +3092,7 @@ async fn open_listing(
     Json(request): Json<Open>,
 ) -> Answer {
     let seller = app.signed_in(&headers)?;
-    app.store.lock().unwrap().set_open(seller, id, request.open).map_err(refused)?;
+    lock_store(&app.store).set_open(seller, id, request.open).map_err(refused)?;
     Ok(Json(json!({})).into_response())
 }
 
@@ -3106,7 +3123,7 @@ impl App {
     /// For tests: a fresh sign-in code for `email`, as if it had been sent.
     #[doc(hidden)]
     pub fn code_for_tests(&self, email: &str) -> String {
-        let store = self.store.lock().unwrap();
+        let store = lock_store(&self.store);
         store.forget_codes_for_tests();
         store.issue_code(email).unwrap().unwrap()
     }
@@ -3119,17 +3136,17 @@ impl App {
 /// For tests: reads or changes the store directly.
 #[doc(hidden)]
 pub fn store_for_tests<T>(app: &App, work: impl FnOnce(&Store) -> T) -> T {
-    work(&app.store.lock().unwrap())
+    work(&lock_store(&app.store))
 }
 
 pub fn sign_in_without_wallet_for_tests(app: &App, name: &str) -> String {
-    let store = app.store.lock().unwrap();
+    let store = lock_store(&app.store);
     let account = store.create_account(name, &hex::encode(rand_bytes())).unwrap();
     store.start_session(account.id).unwrap()
 }
 
 pub fn sign_in_for_tests(app: &App, name: &str) -> String {
-    let store = app.store.lock().unwrap();
+    let store = lock_store(&app.store);
     let account = store.create_account(name, &hex::encode(rand_bytes())).unwrap();
     // A verified wallet of its own and a way to be reached, so it can post listings.
     let wallet = hex::encode(rand_bytes()).repeat(2);
@@ -3197,5 +3214,26 @@ mod closed_tests {
         std::fs::create_dir_all(&dir).unwrap();
         assert!(exchange_gate(&dir, || Some((1, "anyone".into()))).is_err());
         let _ = std::fs::remove_dir(&dir);
+    }
+}
+
+#[cfg(test)]
+mod store_lock_tests {
+    use super::*;
+
+    #[test]
+    fn a_panic_halfway_through_a_change_leaves_the_store_working_and_unchanged() {
+        let store = Mutex::new(Store::in_memory().unwrap());
+        let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let store = lock_store(&store);
+            store.db.execute("BEGIN IMMEDIATE", []).unwrap();
+            store.create_account("Maya", "maya").unwrap();
+            panic!("halfway");
+        }));
+        assert!(panicked.is_err() && store.is_poisoned());
+        assert!(lock_store(&store).account_by_name("Maya").unwrap().is_none(), "undone");
+        assert!(!store.is_poisoned() && lock_store(&store).db.is_autocommit());
+        let kept = lock_store(&store).create_account("Maya", "maya").unwrap().id;
+        assert_eq!(lock_store(&store).account_by_name("Maya").unwrap(), Some(kept));
     }
 }

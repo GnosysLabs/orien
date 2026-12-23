@@ -1,0 +1,18 @@
+#!/usr/sbin/nft -f
+# /etc/orien-local-guard.nft, loaded by orien-local-guard.service.
+# Other apps share this server, and any of them can reach 127.0.0.1. Two of
+# Orien's local ports believe whoever connects, so only the programs that
+# need them may:
+#   7201  the founder's dashboard: only root, as tailscaled runs. It believes
+#         the login Tailscale names, which any other program could make up.
+#   7301  the Discord bot's alerts: only root, the Market and the bot itself.
+# It has a table of its own, so it leaves ufw's rules alone.
+table inet orien_local
+delete table inet orien_local
+table inet orien_local {
+    chain output {
+        type filter hook output priority filter; policy accept;
+        oifname "lo" tcp dport 7201 meta skuid != 0 counter reject with tcp reset
+        oifname "lo" tcp dport 7301 meta skuid != { 0, "orien-market", "orien-discord" } counter reject with tcp reset
+    }
+}
