@@ -87,6 +87,7 @@
   "Amount (ORN)": "Bedrag (ORN)",
   "An address, a name or a checkpoint number": "Een adres, een naam of een checkpointnummer",
   "An earlier payment from this wallet had to finish first, so nothing was sent for linking yet. Tap again to send it.": "Een eerdere betaling vanuit deze wallet moest eerst worden afgerond, dus er is nog niets verstuurd ter koppeling. Tik opnieuw om te versturen.",
+  "The first payment may have gone through, so nothing was sent now. Check Activity, then try again later.": "De eerste betaling is misschien al gelukt, dus er is nu niets verstuurd. Bekijk de activiteit en probeer het later opnieuw.",
   "An earlier payment from this wallet had to finish first, so this one wasn't sent yet. Tap Pay again.": "Een eerdere betaling vanuit deze wallet moest eerst worden afgerond, dus deze is nog niet verstuurd. Tik opnieuw op Betalen.",
   "An earlier payment from this wallet had to finish first, so this tip wasn't sent yet. Tap Tip again.": "Een eerdere betaling vanuit deze wallet moest eerst worden afgerond, dus deze fooi is nog niet verstuurd. Tik opnieuw op Fooi.",
   "Another amount": "Ander bedrag",

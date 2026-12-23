@@ -87,6 +87,7 @@
   "Amount (ORN)": "Сумма (ORN)",
   "An address, a name or a checkpoint number": "Адрес, имя или номер контрольной точки",
   "An earlier payment from this wallet had to finish first, so nothing was sent for linking yet. Tap again to send it.": "Сначала должен был завершиться предыдущий платёж с этого кошелька, поэтому транзакция для привязки ещё не отправлена. Нажмите снова, чтобы отправить.",
+  "The first payment may have gone through, so nothing was sent now. Check Activity, then try again later.": "Возможно, первый платёж уже прошёл, поэтому сейчас ничего не отправлено. Проверьте раздел «Активность» и попробуйте позже.",
   "An earlier payment from this wallet had to finish first, so this one wasn't sent yet. Tap Pay again.": "Сначала должен был завершиться предыдущий платёж с этого кошелька, поэтому этот ещё не отправлен. Нажмите «Оплатить» снова.",
   "An earlier payment from this wallet had to finish first, so this tip wasn't sent yet. Tap Tip again.": "Сначала должен был завершиться предыдущий платёж с этого кошелька, поэтому чаевые ещё не отправлены. Нажмите «Чаевые» снова.",
   "Another amount": "Другая сумма",

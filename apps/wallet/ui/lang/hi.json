@@ -87,6 +87,7 @@
   "Amount (ORN)": "राशि (ORN)",
   "An address, a name or a checkpoint number": "कोई पता, नाम या चेकपॉइंट संख्या",
   "An earlier payment from this wallet had to finish first, so nothing was sent for linking yet. Tap again to send it.": "इस वॉलेट से पहले का एक भुगतान पहले पूरा होना था, इसलिए लिंक करने के लिए अभी कुछ नहीं भेजा गया। भेजने के लिए फिर से टैप करें।",
+  "The first payment may have gone through, so nothing was sent now. Check Activity, then try again later.": "हो सकता है कि पहला भुगतान हो चुका हो, इसलिए अभी कुछ नहीं भेजा गया। गतिविधि देखें, फिर बाद में दोबारा कोशिश करें।",
   "An earlier payment from this wallet had to finish first, so this one wasn't sent yet. Tap Pay again.": "इस वॉलेट से पहले का एक भुगतान पहले पूरा होना था, इसलिए यह अभी नहीं भेजा गया। फिर से भुगतान करें पर टैप करें।",
   "An earlier payment from this wallet had to finish first, so this tip wasn't sent yet. Tap Tip again.": "इस वॉलेट से पहले का एक भुगतान पहले पूरा होना था, इसलिए यह टिप अभी नहीं भेजी गई। फिर से टिप पर टैप करें।",
   "Another amount": "अन्य राशि",

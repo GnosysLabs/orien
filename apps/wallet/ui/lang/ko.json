@@ -683,6 +683,7 @@
   "Add another wallet": "다른 지갑 추가",
   "Among members with a linked wallet, by ORN mined.": "지갑을 연결한 회원 기준, 채굴한 ORN 순입니다.",
   "An earlier payment from this wallet had to finish first, so nothing was sent for linking yet. Tap again to send it.": "이 지갑의 이전 결제가 먼저 끝나야 해서 연결 전송이 아직 이루어지지 않았습니다. 다시 탭해 보내세요.",
+  "The first payment may have gone through, so nothing was sent now. Check Activity, then try again later.": "첫 번째 결제가 이미 완료되었을 수 있어 이번에는 아무것도 보내지 않았습니다. 활동을 확인한 뒤 나중에 다시 시도하세요.",
   "An earlier payment from this wallet had to finish first, so this one wasn't sent yet. Tap Pay again.": "이 지갑의 이전 결제가 먼저 끝나야 해서 아직 전송되지 않았습니다. 결제를 다시 탭하세요.",
   "An earlier payment from this wallet had to finish first, so this tip wasn't sent yet. Tap Tip again.": "이 지갑의 이전 결제가 먼저 끝나야 해서 팁이 아직 전송되지 않았습니다. 팁을 다시 탭하세요.",
   "Answers come from an AI and can be wrong. It never needs your recovery words, passwords or keys: never share them with anyone.": "답변은 AI가 생성하므로 틀릴 수 있습니다. 복구 단어, 비밀번호, 개인 키는 절대 필요하지 않으니 누구에게도 공유하지 마세요.",

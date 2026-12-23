@@ -87,6 +87,7 @@
   "Amount (ORN)": "Jumlah (ORN)",
   "An address, a name or a checkpoint number": "Alamat, nama, atau nomor checkpoint",
   "An earlier payment from this wallet had to finish first, so nothing was sent for linking yet. Tap again to send it.": "Pembayaran sebelumnya dari dompet ini harus selesai lebih dulu, jadi belum ada yang dikirim untuk menautkan dompet. Ketuk lagi untuk mengirimkannya.",
+  "The first payment may have gone through, so nothing was sent now. Check Activity, then try again later.": "Pembayaran pertama mungkin sudah berhasil, jadi sekarang tidak ada yang dikirim. Periksa Aktivitas, lalu coba lagi nanti.",
   "An earlier payment from this wallet had to finish first, so this one wasn't sent yet. Tap Pay again.": "Pembayaran sebelumnya dari dompet ini harus selesai lebih dulu, jadi pembayaran ini belum terkirim. Ketuk Bayar lagi.",
   "An earlier payment from this wallet had to finish first, so this tip wasn't sent yet. Tap Tip again.": "Pembayaran sebelumnya dari dompet ini harus selesai lebih dulu, jadi tip ini belum terkirim. Ketuk Beri tip lagi.",
   "Another amount": "Jumlah lain",

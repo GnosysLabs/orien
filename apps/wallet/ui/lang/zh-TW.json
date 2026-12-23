@@ -87,6 +87,7 @@
   "Amount (ORN)": "數量 (ORN)",
   "An address, a name or a checkpoint number": "輸入地址、使用者名稱或檢查點編號",
   "An earlier payment from this wallet had to finish first, so nothing was sent for linking yet. Tap again to send it.": "此錢包之前的一筆轉帳需要先完成，因此連結交易尚未發出。請再次點擊發送。",
+  "The first payment may have gone through, so nothing was sent now. Check Activity, then try again later.": "第一筆付款可能已經成功，因此這次沒有傳送任何內容。請查看動態，稍後再試。",
   "An earlier payment from this wallet had to finish first, so this one wasn't sent yet. Tap Pay again.": "此錢包之前的一筆轉帳需要先完成，因此這筆付款尚未發出。請再次點擊付款。",
   "An earlier payment from this wallet had to finish first, so this tip wasn't sent yet. Tap Tip again.": "此錢包之前的一筆轉帳需要先完成，因此這筆打賞尚未發出。請再次點擊打賞。",
   "Another amount": "其他金額",

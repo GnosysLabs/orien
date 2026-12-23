@@ -87,6 +87,7 @@
   "Amount (ORN)": "Tutar (ORN)",
   "An address, a name or a checkpoint number": "Bir adres, ad veya kontrol noktası numarası",
   "An earlier payment from this wallet had to finish first, so nothing was sent for linking yet. Tap again to send it.": "Bu cüzdandan önceki bir ödemenin önce tamamlanması gerekti, bu yüzden bağlama için henüz bir şey gönderilmedi. Göndermek için tekrar dokunun.",
+  "The first payment may have gone through, so nothing was sent now. Check Activity, then try again later.": "İlk ödeme gerçekleşmiş olabilir, bu yüzden şimdi hiçbir şey gönderilmedi. Etkinliği kontrol et, sonra tekrar dene.",
   "An earlier payment from this wallet had to finish first, so this one wasn't sent yet. Tap Pay again.": "Bu cüzdandan önceki bir ödemenin önce tamamlanması gerekti, bu yüzden bu ödeme henüz gönderilmedi. Tekrar Öde'ye dokunun.",
   "An earlier payment from this wallet had to finish first, so this tip wasn't sent yet. Tap Tip again.": "Bu cüzdandan önceki bir ödemenin önce tamamlanması gerekti, bu yüzden bu bahşiş henüz gönderilmedi. Tekrar Bahşiş'e dokunun.",
   "Another amount": "Başka bir tutar",
