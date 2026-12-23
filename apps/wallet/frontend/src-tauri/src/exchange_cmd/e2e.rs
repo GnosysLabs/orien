@@ -1785,9 +1785,14 @@ fn ai_trades_now(w: &World, c: &mut Checks) -> Result<()> {
     c.is("the best but one's own", ai::best(buyer.market(), &w.sellers[3].owner, true), Ok(Some(lamports("0.02"))));
     c.is("a sale as it is asked", now("sell", "orn", "7", "0.02"), Ok(("sell_now 7 0.16 0.02".into(), orn("7"))));
     c.is("one that would get less than selling now", place("sell", "5", "0.025").is_err_and(|(say, _)| say.contains("Use trade_now")), true);
-    // It traded at 0.02 to 0.022 just now.
-    c.is("too low to sell", place("sell", "5", "0.009").is_err_and(|(say, logged)| logged && say.contains("too far below")), true);
-    c.is("too high to buy", now("buy", "orn", "5", "0.04").is_err_and(|(say, logged)| logged && say.contains("too far above")), true);
+    // It traded at 0.02 to 0.022 just now. The Market lists a trade once it
+    // knows SOL's price in dollars, which it asks Coinbase for.
+    if ai::trades_at(buyer.market())?.is_some() {
+        c.is("too low to sell", place("sell", "5", "0.009").is_err_and(|(say, logged)| logged && say.contains("too far below")), true);
+        c.is("too high to buy", now("buy", "orn", "5", "0.04").is_err_and(|(say, logged)| logged && say.contains("too far above")), true);
+    } else {
+        c.note("NOT CHECKED: prices too far from recent trades, as the Market can't reach Coinbase here".into());
+    }
     let none = ai.sell_now(units("5"), lamports("0.026"));
     c.is(&format!("nobody to sell to above the best ({none:?})"), none.is_err(), true);
     let sold = ai.sell_now(units("7"), lamports("0.02"))?;

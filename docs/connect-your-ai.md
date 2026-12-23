@@ -68,7 +68,7 @@ SOL spent and ORN sold in 24 hours, 0.2 SOL and 1,000 ORN at first.
 
 An AI is refused what a person isn't:
 
-- buying above 1.5 times, or selling below half, of what ORN trades at: the middle of the last nine trades within 30 days, and the last price on Xendris, whichever of the two allows more;
+- buying above 1.5 times, or selling below half, of what ORN trades at: the middle of the last nine trades within 30 days, and the last price on Xendris, whichever of the two allows more (with neither known, only the limits hold);
 - an order that would cost more than taking one that is already there.
 
 ## Testing
