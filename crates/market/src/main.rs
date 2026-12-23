@@ -129,19 +129,16 @@ struct Args {
     /// where the trades goal checks that a swap was really paid.
     #[arg(long, default_value = orien_swap::solana::MAINNET_LOCK_PROGRAM)]
     lock_program: String,
-    /// Solana RPC endpoints for funded buy orders (comma-separated).
+    /// Solana RPC endpoints of your own, asked before the free public ones
+    /// (comma-separated). Without any, only the free ones are asked.
     #[arg(long, value_delimiter = ',')]
     solana_rpc: Vec<String>,
-    /// Solana RPC endpoints the buy orders fall back on when the ones above
-    /// (or Helius) fail, out of credits say (comma-separated; "none" for no
-    /// fallback). Their answers are trusted less: an order is never closed
+    /// The free public Solana RPC endpoints, asked when there are none above
+    /// or those fail (comma-separated; "none" for only the ones above).
+    /// Their answers are trusted less: an order is never closed
     /// on their word alone (see order_solana.rs).
     #[arg(long, value_delimiter = ',', default_values = orien_market::order_solana::PUBLIC)]
     solana_fallback: Vec<String>,
-    /// A file holding the Helius API key the wallet's Solana requests are
-    /// relayed with, at /api/market/solana.
-    #[arg(long)]
-    helius_key: Option<std::path::PathBuf>,
     /// Path to a Solana JSON keypair file paying tiny relay fees for `claim` /
     /// `reopen` / `expire` on funded buy orders.
     #[arg(long)]
@@ -483,35 +480,17 @@ async fn main() -> Result<()> {
         None => String::new(),
     })
     .with_sign_in(args.sign_in_open, args.sign_in_developers.iter().map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).collect());
-    let app = app.with_solana_relay(match &args.helius_key {
-        Some(path) => Some(format!(
-            "https://mainnet.helius-rpc.com/?api-key={}",
-            std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?.trim()
-        )),
-        None => None,
-    });
     let app = app.with_max_order_lamports((args.max_order_sol.max(0.01) * 1e9) as u64);
-    // Where this server reads Solana's buy orders and sends its own
-    // transactions: the endpoints named, else the paid one the wallet's
-    // requests use when its key is given, and only it: the free public ones
-    // lag and slow down under many orders. They are used alone only when
-    // there is no key; with one, they stand in only while the paid one
-    // fails (--solana-fallback), trusted less (see order_solana.rs).
-    let chain_rpcs: Vec<String> = if !args.solana_rpc.is_empty() {
-        args.solana_rpc.clone()
-    } else if let Some(path) = &args.helius_key {
-        let key = std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
-        vec![format!("https://mainnet.helius-rpc.com/?api-key={}", key.trim())]
-    } else {
-        orien_market::order_solana::PUBLIC.map(String::from).to_vec()
-    };
+    // Where this server reads Solana and sends its own transactions: the free
+    // public services, after any named with --solana-rpc (see order_solana.rs).
     let fallback: Vec<&str> = if args.solana_fallback.iter().any(|f| matches!(f.trim(), "" | "none" | "off")) {
         Vec::new()
     } else {
         args.solana_fallback.iter().map(|f| f.trim()).collect()
     };
-    let rpc_refs: Vec<&str> = chain_rpcs.iter().map(String::as_str).collect();
-    let order_solana = Arc::new(orien_market::order_solana::OrderSolana::new(&rpc_refs, &fallback));
+    let own: Vec<&str> = args.solana_rpc.iter().map(String::as_str).collect();
+    anyhow::ensure!(!own.is_empty() || !fallback.is_empty(), "--solana-fallback none needs --solana-rpc: there is no other Solana to ask");
+    let order_solana = Arc::new(orien_market::order_solana::OrderSolana::new(&own, &fallback));
     let app = app.with_swap_chain(Arc::new(orien_market::trades_goal::LiveSwapChain::new(order_solana.clone(), &args.lock_program)?));
     // Sell orders whose ORN are locked: this server takes the SOL for their
     // sellers, and its relayer key pays those claims' fees.

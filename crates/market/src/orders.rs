@@ -116,8 +116,8 @@ pub trait OrderChain: Send + Sync {
 
 /// Live Solana `orien-order` relayer using `orien_swap::solana::Solana`.
 pub struct LiveOrderChain {
-    /// The paid service, and the free ones when it fails: see `order_solana`
-    /// for how far their answers are trusted.
+    /// The free public services, mostly: see `order_solana` for how far their
+    /// answers are trusted.
     solana: Arc<OrderSolana>,
     program: Pubkey,
     relayer: Option<Keypair>,
@@ -1028,10 +1028,9 @@ fn settle_order(app: &Arc<crate::api::App>, chain: &dyn OrderChain, id: i64, t: 
     let order_pk = solana::address(&order.order_pubkey)?;
     let buyer_pk = solana::address(&order.buyer_sol)?;
 
-    // 1. Account already closed on Solana. Taken on one read of the
-    // paid service, as before; a "no account" from the free public
-    // services gets here only once they all said so twice, 30 s apart
-    // (`order_solana`).
+    // 1. Account already closed on Solana. A "no account"
+    // from the free public services gets here only once they all said so
+    // twice, 30 s apart (`order_solana`).
     let Some(acct) = chain.read_order(&order_pk).context("cannot read Solana account")? else {
         if order.state == "filled" {
             return funded_gone(app, chain, &order, t);

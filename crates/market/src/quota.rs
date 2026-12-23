@@ -72,14 +72,6 @@ pub(crate) struct Quotas {
     /// Pictures one account uploads, whatever they are for.
     pictures_hour: Quota,
     pictures_day: Quota,
-    /// What the Solana relay passes on. A wallet left open asks about three
-    /// questions every ten seconds, some 26,000 a day, and only while the
-    /// free services turn it away. Sending is counted apart, so reading
-    /// can't use up what a swap needs to finish.
-    pub(crate) solana_reads: Quota,
-    pub(crate) solana_sends: Quota,
-    /// Solana requests under way at once.
-    pub(crate) solana_busy: Arc<Semaphore>,
     /// Mini app uploads under way at once: each is up to 100 MB in memory.
     pub(crate) app_uploads: Arc<Semaphore>,
 }
@@ -91,9 +83,6 @@ impl Default for Quotas {
             vault_pictures: Quota::new(DAY, 300, 3_000),
             pictures_hour: Quota::new(HOUR, 100, u32::MAX),
             pictures_day: Quota::new(DAY, 400, u32::MAX),
-            solana_reads: Quota::new(DAY, 50_000, 1_000_000),
-            solana_sends: Quota::new(DAY, 2_000, 50_000),
-            solana_busy: Arc::new(Semaphore::new(32)),
             app_uploads: Arc::new(Semaphore::new(2)),
         }
     }

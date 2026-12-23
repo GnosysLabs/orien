@@ -1,5 +1,5 @@
-//! Buy orders while the paid Solana service is out of credits: the free
-//! public services stand in. One that shows an order is enough; a "missing"
+//! Buy orders through the free public Solana services: by themselves, and
+//! where they stand in for a paid one that is out of credits. One that shows an order is enough; a "missing"
 //! from them closes nothing until at least two say so for long enough.
 
 use axum::body::Body;
@@ -104,7 +104,7 @@ fn serve(mut stream: std::net::TcpStream, answer: &Answer, asked: &Mutex<Vec<Str
     let _ = write!(stream, "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
 }
 
-/// Helius once its credits are used up: 429 to everything.
+/// A paid service once its credits are used up: 429 to everything.
 fn out_of_credits() -> Service {
     service(|_, _| Err((429, r#"{"jsonrpc":"2.0","error":{"code":-32429,"message":"max usage reached"},"id":1}"#.into())))
 }
@@ -291,6 +291,23 @@ async fn a_buy_order_registers_and_sells_through_the_free_services_while_the_pai
     assert_eq!((status, refused["error"].as_str()), (StatusCode::BAD_REQUEST, Some("Can't reach Solana right now. Try again in a moment.")));
 }
 
+/// Wallets from before Solana was read straight from the free services still
+/// ask here: told it's busy, whatever they send, and never given an answer
+/// they could take for Solana's.
+#[tokio::test]
+async fn the_address_old_wallets_ask_solana_at_only_says_busy() {
+    let app = market(Arc::new(OrderSolana::new(&[], &[])));
+    let asked = [r#"{"jsonrpc":"2.0","id":1,"method":"getBalance","params":["x"]}"#.to_string(), "not JSON".into(), "x".repeat(3 << 20)];
+    for body in asked {
+        let request = Request::builder().method("POST").uri("/api/market/solana").header(header::CONTENT_TYPE, "application/json").body(Body::from(body)).unwrap();
+        let answer = router(app.clone()).oneshot(request).await.unwrap();
+        assert_eq!(answer.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert!(answer.headers().contains_key(header::RETRY_AFTER));
+        let said: Value = serde_json::from_slice(&answer.into_body().collect().await.unwrap().to_bytes()).unwrap();
+        assert!(said["result"].is_null() && said["error"].is_string(), "{said}");
+    }
+}
+
 const NOT_FINALIZED: &str = "That Solana order isn't finalized yet. Try again in a moment.";
 const NO_SOLANA: &str = "Can't reach Solana right now. Try again in a moment.";
 
@@ -303,10 +320,10 @@ async fn sell_into(app: &Arc<App>, id: i64, seller: &str) -> (StatusCode, Value)
     ask(app, "POST", &format!("/api/market/books/{id}/reserve"), seller, json!({ "seller_sol": solana::text(&[0x33; 32]), "wallet": hex::encode([0xcd; 32]), "orn": 400 * ORN })).await
 }
 
-/// A Market that reads Solana through these two free services, the paid one
-/// being out of credits; a "missing" counts once it held for `wait`.
+/// A Market that reads Solana through these two free services alone, as the
+/// live one does; a "missing" counts once it held for `wait`.
 fn market_on(first: &Service, second: &Service, wait: Duration) -> Arc<App> {
-    market(Arc::new(OrderSolana::new(&[&out_of_credits().url], &[&first.url, &second.url]).missing_confirmed_after(wait)))
+    market(Arc::new(OrderSolana::new(&[], &[&first.url, &second.url]).missing_confirmed_after(wait)))
 }
 
 /// Registers `order` and sells a part of it through the API: both must work.
@@ -349,14 +366,14 @@ async fn a_free_service_far_behind_is_not_believed() {
     new.used = 1;
     let holds = |acct: &BookAccount| HashMap::from([(solana::text(&order), account_json(&book_account(acct)))]);
     let chain = |first: &Service, second: &Service| {
-        LiveBookChain::new(Arc::new(OrderSolana::new(&[&out_of_credits().url], &[&first.url, &second.url])), book::DEVNET_BOOK_PROGRAM, Some(RELAYER)).unwrap()
+        LiveBookChain::new(Arc::new(OrderSolana::new(&[], &[&first.url, &second.url])), book::DEVNET_BOOK_PROGRAM, Some(RELAYER)).unwrap()
     };
     let behind = solana_service_behind(200, clock.clone(), holds(&old));
     let up = solana_service(clock.clone(), holds(&new));
     assert_eq!(chain(&behind, &up).read(&order).unwrap(), Some(new.clone()));
     assert_eq!(chain(&up, &behind).read(&order).unwrap(), Some(new.clone()));
     // The blockhash is the up to date one's too: the other's may have run out.
-    let solana = OrderSolana::new(&[&out_of_credits().url], &[&behind.url, &up.url]);
+    let solana = OrderSolana::new(&[], &[&behind.url, &up.url]);
     assert_eq!(solana.blockhash().unwrap(), [7; 32]);
 
     // One a few blocks behind differs for a moment: the newer copy counts.
@@ -567,7 +584,7 @@ fn a_swaps_claim_tells_who_was_paid_and_how_much_from_any_service_that_has_it() 
         })
     };
     let (free, behind) = (has_it("claim"), service(|_, _| Ok(json!([]))));
-    let solana = OrderSolana::new(&[&out_of_credits().url], &[&behind.url, &free.url]);
+    let solana = OrderSolana::new(&[], &[&behind.url, &free.url]);
     let claimed = solana.claimed(&program, &lock, &hash).unwrap().expect("one service has it");
     assert_eq!((claimed.secret, claimed.seller, claimed.paid), (secret, Some(seller), SOL));
     // Another secret's hash, another program, or an address only named in
