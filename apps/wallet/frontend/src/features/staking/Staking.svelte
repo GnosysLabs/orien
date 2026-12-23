@@ -129,6 +129,7 @@
         {/each}
       </div>
     {/if}
+    <div class="left">
     <div class="figs" aria-busy={!now && session.loading}>
       <div><span>{t('Staked')}</span><b>{now ? mask(brief(now.staked)) : '—'}</b></div>
       <div><span>{t('Coming back')}</span><b>{now ? mask(brief(now.coming)) : '—'}</b></div>
@@ -225,6 +226,7 @@
 
     {#if linkError}<p class="link-error" role="alert">{linkError}</p>{/if}
     </div>
+    </div>
     {#if read}
       <!-- A sidebar of its own on a wide window, a tab on a narrow one. -->
       <aside><Earnings {session} {snapshot} {read} {manager} {market} {picture} choices={offered} bind:picked bind:chosen/></aside>
@@ -248,20 +250,21 @@
   /* Text keeps the gutter; dividing lines reach both edges. */
   main { overflow: auto; margin-left: var(--inset, 0px); --gutter: clamp(22px, 3vw, 54px); --edge: var(--gutter); padding: 0 var(--gutter) 32px; }
   main.page { padding-bottom: 0; }
-  /* The figures and the validators, with the calculator beside both. */
-  main.page:not([hidden]) { container-type: inline-size; }
+  /* The figures and the validators, with the calculator beside both. Each side scrolls
+     by itself, so the calculator stays in view down a long list. */
+  main.page:not([hidden]) { container-type: size; }
   .list { min-width: 0; padding-bottom: 32px; }
   aside { min-width: 0; margin-inline: calc(var(--gutter) * -1); padding: 22px var(--gutter); }
   .views { padding-block: 9px; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); border-bottom: 1px solid var(--stroke); }
   @container (max-width: 859.98px) {
-    .sided:not(.calculator) > aside, .calculator > :is(.figs, .list) { display: none; }
+    .sided:not(.calculator) > aside, .calculator > .left { display: none; }
   }
   @container (min-width: 860px) {
     .views { display: none; }
-    .sided { display: grid; grid-template: "figs side" auto "list side" 1fr / minmax(0, 1fr) 332px; min-height: 100%; }
-    .sided > .figs { grid-area: figs; margin-right: 0; }
-    .sided > .list { grid-area: list; padding-right: var(--gutter); }
-    .sided > aside { grid-area: side; --gutter: 22px; margin: 0 calc(var(--edge) * -1) 0 0; border-left: 1px solid var(--stroke); }
+    .sided { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 332px; height: 100cqh; }
+    .sided > :is(.left, aside) { overflow: auto; overscroll-behavior: contain; }
+    .sided > .left { margin-left: calc(var(--edge) * -1); padding-inline: var(--gutter); }
+    .sided > aside { --gutter: 22px; margin: 0 calc(var(--edge) * -1) 0 0; border-left: 1px solid var(--stroke); }
   }
   .unavailable { display: flex; align-items: center; gap: 6px; margin: 16px auto 0; min-height: 38px; }
   .unavailable[aria-expanded="true"] :global(svg) { transform: rotate(180deg); }

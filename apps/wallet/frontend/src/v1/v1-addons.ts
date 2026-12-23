@@ -74,6 +74,7 @@ import { envelopeLook, miniWheel, slice, SPECKS, wheelSkin, type WheelSkin } fro
 import { refit, track } from '../features/looks/fit';
 export { refit };
 import type { Look, Person, Slot } from '../services/community';
+import V1Earnings, { type Given } from './V1Earnings.svelte';
 
 let wc: V1WalletConnect | undefined;
 export function walletConnect(options?: ComponentProps<typeof WalletConnect>) {
@@ -130,6 +131,17 @@ export function openShop(options: { pet?: { changed: (readThrough?: number) => v
     props: { pet: options.pet, gift: options.gift, language: options.language || 'en', startTab: options.startTab, close },
   });
   shop = { host, app };
+}
+
+let earningsOn: { address: string; app: ReturnType<typeof mount> & { update(given: Given): void } } | undefined;
+/** The staking earnings calculator in the Staking screen's Calculator tab, given that
+ *  screen's figures each time it reads them. Another wallet starts it afresh. */
+export function earnings(target: HTMLElement, given: Given) {
+  if (earningsOn?.address === given.address) { earningsOn.app.update(given); return; }
+  if (earningsOn) void unmount(earningsOn.app);
+  target.classList.add('orien');
+  const app = mount(V1Earnings, { target, props: { language: language(), first: given } }) as NonNullable<typeof earningsOn>['app'];
+  earningsOn = { address: given.address, app };
 }
 
 let nexus: { host: HTMLElement; app: ReturnType<typeof mount> } | undefined;

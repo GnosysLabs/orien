@@ -7381,6 +7381,9 @@
     <section class="screen" id="staking" hidden>
       <div class="topline"><button class="back" data-back aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h2>Staking</h2></div>
       <div class="problem" id="sk-problem" hidden></div>
+      <div class="tabs" id="sk-tabs" role="tablist"><button class="tab on" role="tab" data-sk-tab="list" aria-selected="true">Validators</button><button class="tab" role="tab" data-sk-tab="calc" aria-selected="false">Calculator</button></div>
+      <div id="sk-calc" class="v1-addon-host" data-no-i18n hidden></div>
+      <div id="sk-main">
       <div class="sk-figs"><div><span>Staked</span><b id="sk-total" data-no-i18n>—</b></div><div><span>Coming back</span><b id="sk-coming" data-no-i18n>—</b></div><div><span>Earned</span><b id="sk-earned" data-no-i18n>—</b></div></div>
       <p class="lede" id="sk-intro" hidden>Stake ORN behind a validator to help secure Orien. You earn a share of each hour's fees and new ORN, less the validator's commission.</p>
       <div class="problem" id="sk-dir-problem" hidden></div>
@@ -7396,6 +7399,7 @@
       </div>
       <p class="fineprint" id="sk-mine-note">Staked ORN are not part of your balance. Unstaking takes about a week.</p>
       <p class="fineprint">Orien checks every validator before the app offers it. <a href="#" id="sk-guide">How to run a validator</a></p>
+      </div>
     </section>
 
     <section class="screen" id="sk-own" hidden>
@@ -27725,7 +27729,29 @@
     skMores();
   };
 
+  // The earnings calculator, on a tab of its own (frontend/src/v1/V1Earnings.svelte).
+  // Mounted when first opened, and again for another wallet.
+  function skTab(name) {
+    for (const b of $("sk-tabs").children) { b.classList.toggle("on", b.dataset.skTab === name); b.setAttribute("aria-selected", String(b.dataset.skTab === name)); }
+    $("sk-main").hidden = name !== "list";
+    $("sk-calc").hidden = name !== "calc";
+    $("staking").scrollTop = 0;
+    // Cards drawn while hidden couldn't be measured.
+    if (name === "list") skMores(); else skCalc();
+  }
+  $("sk-tabs").onclick = (e) => { const b = e.target.closest("[data-sk-tab]"); if (b) skTab(b.dataset.skTab); };
+  function skCalc() {
+    if ($("sk-calc").hidden || $("staking").hidden || !view) return;
+    const address = view.address;
+    OrienV1.earnings($("sk-calc"), {
+      address, invoke, hidden: !!prefs.hide, money: exCur(), signedIn: !!board.me,
+      wallets: walletList.map((w) => ({ address: w.address, name: w.name })),
+      now: sk.now?.address === address ? sk.now : undefined, dir: sk.dir || undefined, dirProblem: sk.dirError || "",
+    });
+  }
+
   async function openStaking(manage = false) {
+    skTab("list");
     $("sk-toggle").setAttribute("aria-expanded", "false");
     show("staking");
     if (sk.now && sk.now.address !== view?.address) { sk.now = null; sk.page = null; }
@@ -27785,6 +27811,7 @@
   // Stake made this hour counts at once, and earns from the next checkpoint.
   const skFresh = (b) => b.fresh ? `<ul class="sk-why"><li class="ok">${SK_CLOCK}<div>${esc(skBrief(b.fresh))} ORN of this starts earning next hour.</div></li></ul>` : "";
   function skPaint() {
+    skCalc();
     const n = sk.now?.address === view?.address ? sk.now : null;
     $("sk-total").textContent = n ? skBrief(n.staked) : "—";
     $("sk-coming").textContent = n ? skBrief(n.coming) : "—";
