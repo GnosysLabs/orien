@@ -320,37 +320,49 @@ async fn market_call(
     let cookie = messages::login(&app)
         .map_err(|_| "sign in required".to_string())?
         .ok_or_else(|| "sign in required".to_string())?;
-    let base = std::env::var("ORIEN_MARKET_URL").unwrap_or_else(|_| "https://orien.network".into());
-    let url = format!("{}/api/market{}", base.trim_end_matches('/'), path);
     tauri::async_runtime::spawn_blocking(move || {
-        let agent = ureq::AgentBuilder::new()
-            .timeout(std::time::Duration::from_secs(20))
-            .build();
-        let response = match method.as_str() {
-            "GET" => agent.get(&url).set("Cookie", &format!("orien_market={cookie}")).call(),
-            _ => {
-                let req = agent.post(&url).set("Cookie", &format!("orien_market={cookie}"));
-                match body {
-                    Some(b) => req.send_json(b),
-                    None => req.call(),
-                }
-            }
-        };
-        match response {
-            Ok(res) => res.into_json::<serde_json::Value>().map_err(|e| e.to_string()),
-            Err(ureq::Error::Status(code, res)) => {
-                if let Ok(json) = res.into_json::<serde_json::Value>()
-                    && let Some(msg) = json.get("error").and_then(|v| v.as_str())
-                {
-                    return Err(msg.to_string());
-                }
-                Err(format!("Market returned HTTP {code}"))
-            }
-            Err(e) => Err(e.to_string()),
-        }
+        market_http(&cookie, &method, &path, body).map_err(|(_, why)| why)
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// Asks one Market route as the member signed in with `cookie`, and waits:
+/// `market_call` and `ai::social` say which routes. An error has the answer's
+/// status, or 0 when none came back whole, and why in the Market's words.
+pub(crate) fn market_http(
+    cookie: &str,
+    method: &str,
+    path: &str,
+    body: Option<serde_json::Value>,
+) -> std::result::Result<serde_json::Value, (u16, String)> {
+    let base = std::env::var("ORIEN_MARKET_URL").unwrap_or_else(|_| "https://orien.network".into());
+    let url = format!("{}/api/market{}", base.trim_end_matches('/'), path);
+    let agent = ureq::AgentBuilder::new()
+        .timeout(std::time::Duration::from_secs(20))
+        .build();
+    let response = match method {
+        "GET" => agent.get(&url).set("Cookie", &format!("orien_market={cookie}")).call(),
+        _ => {
+            let req = agent.post(&url).set("Cookie", &format!("orien_market={cookie}"));
+            match body {
+                Some(b) => req.send_json(b),
+                None => req.call(),
+            }
+        }
+    };
+    match response {
+        Ok(res) => res.into_json::<serde_json::Value>().map_err(|e| (0, e.to_string())),
+        Err(ureq::Error::Status(code, res)) => {
+            if let Ok(json) = res.into_json::<serde_json::Value>()
+                && let Some(msg) = json.get("error").and_then(|v| v.as_str())
+            {
+                return Err((code, msg.to_string()));
+            }
+            Err((code, format!("Market returned HTTP {code}")))
+        }
+        Err(e) => Err((0, e.to_string())),
+    }
 }
 
 #[tauri::command]

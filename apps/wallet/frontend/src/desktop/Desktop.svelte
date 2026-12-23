@@ -16,6 +16,7 @@
   import { Account } from '../features/account/account.svelte.ts';
   import { Display, setDisplay, type Preferences } from '../preferences.svelte.ts';
   import { engineTranslations } from '../features/exchange/engine.ts';
+  import { ordersPath } from '../services/newOrders.ts';
   import type { MessageQuery } from '../services/messages.ts';
   import type { Order } from '../services/staking.ts';
   import type { Asset, Snapshot, Unit, WalletControls } from '../services/wallet.ts';
@@ -60,14 +61,16 @@
   };
   // The password prompts on screen. An AI's question waits for them: it would take the keys being typed.
   let typing = $state.raw<number[]>([]);
-  // An AI app set to "Ask me" waits for a yes or no here (Settings, Connect your AI).
+  // An AI app waits for a yes or no here (Settings, Connect your AI).
   const asks: AskHost | undefined = phone ? undefined : bridge && {
     next: after => bridge.core.invoke('ai_ask', { after }),
     open: () => bridge.core.invoke('ai_open'),
-    answer: (id, allow) => bridge.core.invoke('ai_answer', { id, allow }),
+    answer: (id, allow, skip, words) => bridge.core.invoke('ai_answer', { id, allow, skip: skip ?? [], words: words ?? {} }),
   };
+  /** What a SOL is worth, for the amounts in its question: where the Exchange has it from. */
+  const solPrices = () => network<{ solana?: unknown } | null>('exchange_market', { path: ordersPath }).then(page => page?.solana);
   provideAi(phone || !bridge ? undefined : {
-    request: request => network('ai_request', { owner: profile?.overview.address, request }),
+    request: request => network('ai_request', { request }),
   });
   const displayKey = 'orien-wallet-2-appearance';
   function preferences(): Partial<Preferences> {
@@ -579,7 +582,7 @@
   {#if !profile && !phone}<div class="drag" data-tauri-drag-region></div>{/if}
   {#if veiled}<div class="veil" aria-hidden="true"><Mark size={46}/></div>{/if}
   {#if prompts}<PasswordPrompt host={prompts}/>{/if}
-  {#if asks}<AiAsk host={asks} wait={typing.length > 0}/>{/if}
+  {#if asks}<AiAsk host={asks} prices={solPrices} wait={typing.length > 0}/>{/if}
   {#if profile}
     {@const account = controls.community && new Account(controls.community)}
     <Workspace bind:this={workspace} {controls} viewer={account?.you?.id} identity={account?.you} snapshot={{ ...profile, otherAssets, loading: !fresh }} onCurrency={selectCurrency}

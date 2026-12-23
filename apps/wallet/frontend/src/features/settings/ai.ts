@@ -1,6 +1,7 @@
 import type { Label, Template } from '../../labels.ts';
 import type { Display } from '../../preferences.svelte.ts';
-import type { Act, AiApp, AiState, Allowance, Done } from '../../services/ai.ts';
+import type { Act, AiApp, AiState, Done } from '../../services/ai.ts';
+import { priceIn, rateOf, type Money, type Rates } from '../../services/market.ts';
 import { grouped, toUnits } from '../../services/staking.ts';
 import { engineText } from '../exchange/engine.ts';
 
@@ -15,7 +16,9 @@ export function total(act: Act): string | undefined {
 }
 
 /** "Claude wants to place a buy order": the question, before its details. */
-export function askTitle(app: string, act: Act, { format }: Pick<Say, 'format'>): string {
+export function askTitle(app: string, acts: readonly Act[], { format }: Pick<Say, 'format'>): string {
+  const [act] = acts;
+  if (acts.length > 1 || !act) return format('{0} wants to make {1} changes', app, acts.length);
   const selling = act.side === 'sell';
   switch (act.kind) {
     case 'buy_order': return format('{0} wants to place a buy order', app);
@@ -24,25 +27,88 @@ export function askTitle(app: string, act: Act, { format }: Pick<Say, 'format'>)
     case 'sell_now': return format('{0} wants to sell ORN now', app);
     case 'cancel': return format(selling ? '{0} wants to cancel a sell order' : '{0} wants to cancel a buy order', app);
     case 'reprice': return format(selling ? '{0} wants to change the price of a sell order' : '{0} wants to change the price of a buy order', app);
+    case 'post': return format('{0} wants to post to Community', app);
+    case 'reply': return format('{0} wants to reply to {1}', app, act.name);
+    case 'quote': return format('{0} wants to quote {1}', app, act.name);
+    case 'react': return format('{0} wants to react to {1}’s post', app, act.name);
+    case 'repost': return format('{0} wants to repost {1}’s post', app, act.name);
+    case 'delete_post': return format('{0} wants to delete your post', app);
+    case 'upload_video': return format('{0} wants to upload a video', app);
+    case 'edit_video': return format('{0} wants to change a video', app);
   }
 }
 
-/** The figures of an order, one to a line. One that trades at once only knows the worst it can come to. */
-export function askLines(act: Act): { label: Label; value: string; strong?: boolean }[] {
-  const lines: { label: Label; value: string; strong?: boolean }[] = [];
+/** `beside`: the same amount in SOL, which is what an order is fixed in, after the person's own money. */
+type Line = { label: Label; value: string; beside?: string; strong?: boolean };
+type Amount = Pick<Line, 'value' | 'beside'>;
+
+/** SOL, in the money the person has the Exchange in when what a SOL is worth in it is known. */
+export type Worth = (sol: string) => Amount;
+export const inSol: Worth = sol => ({ value: sol + ' SOL' });
+export function worthIn(chosen: Money, rates: Rates, locale?: string): Worth {
+  return sol => {
+    const units = toUnits(sol);
+    return units && rateOf(rates, chosen) ? { value: priceIn(Number(units) / 1e9, chosen, rates, locale), beside: sol + ' SOL' } : inSol(sol);
+  };
+}
+
+/** The most a post can hold, counted as the Community page counts it. */
+export const LONGEST = 500;
+export const lettersIn = (text: string) => Array.from(text).length;
+
+/** Words the person may put differently before they go out. */
+export const rewordable = (act: Act) => !!act.text && (act.kind === 'post' || act.kind === 'reply' || act.kind === 'quote');
+
+/** Whether words can go out as they are now: only photos stand without any, and never in a quote. */
+export const sendable = (act: Act, text: string) =>
+  text.trim() ? lettersIn(text.trim()) <= LONGEST : !!act.pictures && act.kind !== 'quote';
+
+/** The figures of an order, one to a line. One that trades at once only knows the worst it can come to. A post has none but its photos, unless their files are shown. */
+export function askLines(act: Act, worth: Worth = inSol): Line[] {
+  const lines: Line[] = [];
+  if (act.pictures) return act.files?.length ? [] : [{ label: 'Photos', value: String(act.pictures) }];
   const [price, sum]: Label[] = act.kind === 'buy_now' ? ['Highest price per ORN', 'You pay at most']
     : act.kind === 'sell_now' ? ['Lowest price per ORN', 'You get at least']
     : [act.was ? 'New price' : 'Price per ORN', 'Total'];
   if (act.orn) lines.push({ label: 'Amount', value: act.orn + ' ORN' });
-  if (act.was) lines.push({ label: 'Price now', value: act.was + ' SOL' });
-  if (act.price) lines.push({ label: price!, value: act.price + ' SOL', strong: !!act.was });
+  if (act.was) lines.push({ label: 'Price now', ...worth(act.was) });
+  if (act.price) lines.push({ label: price!, ...worth(act.price), strong: !!act.was });
   const sol = total(act);
-  if (sol) lines.push({ label: sum!, value: sol + ' SOL', strong: !act.was });
+  if (sol) lines.push({ label: sum!, ...worth(sol), strong: !act.was });
   return lines;
 }
 
+/** What is said on an order's own line when its price is far from what ORN traded at lately. */
+export function farLine(act: Act, { format }: Pick<Say, 'format'>, worth: Worth = inSol): string | undefined {
+  if (!act.far || !act.recent) return;
+  const { value, beside } = worth(act.recent);
+  // Kept whole: a price never breaks over two lines.
+  const recent = (beside ? `${value} · ${beside}` : value).replaceAll(' ', '\u00a0');
+  return format(act.far === 'above' ? 'Far above recent trades, which were about {0}.' : 'Far below recent trades, which were about {0}.', recent);
+}
+
+/** One change of a list the person allows as a whole: what it is, and its figures. */
+export function listLine(act: Act, d: Pick<Say, 't' | 'format'>, worth: Worth = inSol): { text: string; lines: Line[] } {
+  const selling = act.side === 'sell', lines = askLines(act, worth);
+  switch (act.kind) {
+    case 'buy_order': case 'buy_now': return { text: d.t('Buy ORN'), lines };
+    case 'sell_order': case 'sell_now': return { text: d.t('Sell ORN'), lines };
+    case 'cancel': return { text: d.t(selling ? 'Cancel sell order' : 'Cancel buy order'), lines };
+    case 'reprice': return { text: d.t(selling ? 'Change the price of a sell order' : 'Change the price of a buy order'), lines };
+    default: return { text: triedLine({ ...act, text: undefined, emoji: undefined }, d), lines };
+  }
+}
+
+/** The most a list's new orders can cost and sell: "0.14" SOL and "250" ORN. Left out where there is none. */
+export function listTotals(acts: readonly Act[]): { sol?: string; orn?: string } {
+  const sum = (kinds: Act['kind'][], amount: (act: Act) => string | undefined) =>
+    acts.reduce((all, act) => all + (kinds.includes(act.kind) ? toUnits(amount(act) ?? '') ?? 0n : 0n), 0n);
+  const sol = sum(['buy_order', 'buy_now'], total), orn = sum(['sell_order', 'sell_now'], act => act.orn);
+  return { sol: sol ? grouped(sol) : undefined, orn: orn ? grouped(orn) : undefined };
+}
+
 /** "Placed a buy order: 500 ORN at 0.0039 SOL each": something that was done. */
-export function didLine(act: Act, { format }: Pick<Say, 'format'>): string {
+export function didLine(act: Act, { t, format }: Pick<Say, 't' | 'format'>): string {
   const selling = act.side === 'sell';
   const order = (key: Template) => format(key, act.orn, act.price);
   switch (act.kind) {
@@ -52,6 +118,14 @@ export function didLine(act: Act, { format }: Pick<Say, 'format'>): string {
     case 'sell_now': return format('Sold {0} ORN for {1} SOL', act.orn, total(act));
     case 'cancel': return order(selling ? 'Cancelled a sell order: {0} ORN at {1} SOL each' : 'Cancelled a buy order: {0} ORN at {1} SOL each');
     case 'reprice': return format(selling ? 'Changed the price of a sell order from {0} to {1} SOL' : 'Changed the price of a buy order from {0} to {1} SOL', act.was, act.price);
+    case 'post': return act.text ? format('Posted: “{0}”', act.text) : t('Posted to Community');
+    case 'reply': return act.text ? format('Replied to {0}: “{1}”', act.name, act.text) : format('Replied to {0}', act.name);
+    case 'quote': return format('Quoted {0}: “{1}”', act.name, act.text);
+    case 'react': return format('Reacted {0} to {1}’s post', act.emoji, act.name);
+    case 'repost': return format('Reposted {0}’s post', act.name);
+    case 'delete_post': return act.text ? format('Deleted your post: “{0}”', act.text) : t('Deleted your post');
+    case 'upload_video': return format('Uploaded the video “{0}”', act.text);
+    case 'edit_video': return format('Changed the video “{0}”', act.text);
   }
 }
 
@@ -64,6 +138,14 @@ export function triedLine(act: Act, { t, format }: Pick<Say, 't' | 'format'>): s
     case 'sell_order': case 'sell_now': return format('Sell {0} ORN for {1} SOL', act.orn, total(act));
     case 'cancel': return about(selling ? 'Cancel sell order' : 'Cancel buy order', act.orn && act.orn + ' ORN');
     case 'reprice': return about('Change price', act.orn && act.orn + ' ORN', act.price && act.price + ' SOL');
+    case 'post': return about('Post', act.text);
+    case 'reply': return about('Reply', act.name, act.text);
+    case 'quote': return about('Quote', act.name, act.text);
+    case 'react': return about('React', act.emoji, act.name);
+    case 'repost': return about('Repost', act.name);
+    case 'delete_post': return about('Delete post', act.text);
+    case 'upload_video': return about('Upload video', act.text);
+    case 'edit_video': return about('Edit video', act.text);
   }
 }
 
@@ -80,30 +162,6 @@ export function split(apps: readonly AiApp[]): { here: AiApp[]; missing: AiApp[]
     here: named.filter(app => app.found || app.connected), missing: named.filter(app => !app.found && !app.connected),
     other: apps.find(app => app.id === 'other' && app.connected),
   };
-}
-
-/**
- * A limit as typed, in billionths. "1,000" is a thousand, as the app writes it, but "0,2" is two
- * tenths, as much of the world writes it: read as 2 it would allow ten times what was meant.
- */
-export function readLimit(text: string): bigint | null {
-  const typed = text.trim();
-  if (!typed.includes(',') || /^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(typed)) return toUnits(typed);
-  return /^\d*,\d*$/.test(typed) ? toUnits(typed.replace(',', '.')) : null;
-}
-
-/** How much of a limit is used, from 0 to 1. */
-export function share(used: string, limit: string): number {
-  const a = toUnits(used) ?? 0n, b = toUnits(limit) ?? 0n;
-  return a <= 0n ? 0 : b <= 0n || a >= b ? 1 : Number(a * 1000n / b) / 1000;
-}
-
-/** Whether the computer will ask for Touch ID or the password: only for allowing more than now. */
-export function needsPerson(now: AiState, next: Allowance): boolean {
-  if (next.trade === 'off') return false;
-  const more = (a: string, b: string) => (toUnits(a) ?? 0n) > (toUnits(b) ?? 0n);
-  return now.needsApproval || now.trade === 'off' || (now.trade === 'ask' && next.trade === 'on')
-    || more(next.solDay, now.solDay) || more(next.ornDay, now.ornDay);
 }
 
 /** What another app is given to start this wallet's side: one line, and as its settings file has it. */

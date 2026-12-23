@@ -6,7 +6,7 @@
   import PasswordPrompt, { type Prompt, type PromptHost } from '../desktop/PasswordPrompt.svelte';
   import AiAsk from '../desktop/AiAsk.svelte';
   import { provideAi } from '../services/ai.ts';
-  import { sampleAi, sampleAsk } from './ai.ts';
+  import { sampleAi, sampleAsk, samplePrices } from './ai.ts';
   import sky from '../../../ui/community/welcome.jpg?inline';
   import dawn from '../../../ui/community/record.jpg?inline';
   import { sampleSource, scenarios, type Scenario } from './sample.ts';
@@ -57,7 +57,7 @@
       },
     };
   }
-  // ?ai=none|stopped|approve|unavailable and ?ask=buy|sell|… (preview/ai.ts).
+  // ?ai=none|stopped|unavailable, ?ask=buy|sell|… and ?price=none (preview/ai.ts).
   const query = new URLSearchParams(location.search);
   provideAi(sampleAi(query.get('ai')));
   const question = sampleAsk(query.get('ask'));
@@ -95,7 +95,7 @@
 <App {source} initial={preferences()} onPreferences={save}>
   {#snippet banner(_busy?: boolean, _wide?: boolean, beside?: Snippet)}
     {#if demo}<PasswordPrompt host={demo}/>{/if}
-    {#if question}<AiAsk host={question}/>{/if}
+    {#if question}<AiAsk host={question} prices={samplePrices(query.get('price'))}/>{/if}
     {@render beside?.()}
     <Dropdown variant="plain" label="Preview scenario" icon={FlaskConical} value={scenario}
       options={scenarios.map(value => ({ value, label: value, lang: 'en' }))} onchange={value => scenario = value}/>

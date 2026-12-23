@@ -88,15 +88,38 @@ fn a_part_leaves_enough_of_the_order() {
 }
 
 #[test]
-fn an_ai_stays_near_what_orn_trades_at() {
+fn a_price_far_from_recent_trades_is_said() {
     let known = Some((60, 100));
-    assert!(near(150, false, known).is_ok() && near(151, false, known).is_err());
-    assert!(near(30, true, known).is_ok() && near(29, true, known).is_err());
+    assert_eq!((far(150, false, known), far(151, false, known)), (None, Some(("above", 100))));
+    assert_eq!((far(30, true, known), far(29, true, known)), (None, Some(("below", 60))));
     // A better price than anyone pays is the person's to ask for.
-    assert!(near(1, false, known).is_ok() && near(1_000_000, true, known).is_ok());
-    assert!(near(1_000_000, false, None).is_ok(), "nothing traded to go by");
-    let say = near(31_500, false, Some((10_000, 20_000))).unwrap_err();
-    assert!(say.contains("doesn't let an AI buy above 0.00003 SOL"), "{say}");
+    assert_eq!((far(1, false, known), far(1_000_000, true, known)), (None, None));
+    assert_eq!(far(1_000_000, false, None), None, "nothing traded to go by");
+    let page = Page(json!({ "swaps/history": { "swaps": [{ "at": exchange::now(), "coin": "sol", "orn": SOL, "lamports": SOL / 50 }] } }));
+    let act = warn(&page, SOL / 10, false, Act::default());
+    assert_eq!((act.far.as_deref(), act.recent.as_deref()), (Some("above"), Some("0.02")));
+    assert_eq!(warn(&page, SOL / 50, false, Act::default()), Act::default());
+    // Not known now: no warning, and no reason not to trade.
+    assert_eq!(warn(&Page(json!({})), SOL, false, Act::default()), Act::default());
+}
+
+/// What a list's earlier changes take and free counts for the later ones.
+#[test]
+fn a_list_adds_up() {
+    let plan = |takes, frees| Plan { act: Act::default(), takes, frees, run: Box::new(|_, _| Ok(Value::Null)) };
+    let (sol, orn) = (|lamports| Coins { lamports, orn: 0 }, |orn| Coins { lamports: 0, orn });
+    let mut ahead = Ahead::default();
+    // A buy order cancelled, then half of its SOL used again.
+    ahead.after(&plan(Coins::default(), sol(100)));
+    ahead.after(&plan(sol(50), Coins::default()));
+    assert_eq!((with(10, ahead.lamports), ahead.buys), (60, 1));
+    // One moved to a higher price takes only the difference, and no new deposit.
+    ahead.after(&plan(sol(70), sol(40)));
+    assert_eq!((with(10, ahead.lamports), ahead.buys), (30, 1));
+    ahead.after(&plan(sol(500), Coins::default()));
+    assert_eq!(with(10, ahead.lamports), 0, "never below nothing");
+    ahead.after(&plan(orn(5), orn(7)));
+    assert_eq!(with(1, ahead.orn), 3);
 }
 
 #[test]
@@ -111,7 +134,7 @@ fn one_odd_trade_moves_no_price() {
     assert_eq!(trades_at(&page), Ok(Some((110, 50_000))));
     let old = json!({ "swaps": [row(now - 31 * 86_400, "sol", 7), row(now, "btc", 8)] });
     assert!(recent(&old, now).is_empty());
-    // Neither known: nothing to go by. Not readable: no trade.
+    // Neither known: nothing to go by.
     assert_eq!(trades_at(&Page(json!({ "swaps/history": { "swaps": [] } }))), Ok(None));
     assert!(trades_at(&Page(json!({}))).is_err());
 }
@@ -176,18 +199,4 @@ fn no_words_of_other_people_are_told() {
     let told = [order(&view), trade(&view).unwrap()];
     assert_eq!((told[1]["price"].as_str(), told[1]["side"].as_str()), (Some("0.2"), Some("sell")));
     assert!(!format!("{told:?}").contains("Ignore"));
-}
-
-/// What an AI's sell orders count for, by the board as last read.
-#[test]
-fn a_sell_order_counts_until_it_is_seen_gone() {
-    let one: Counted = serde_json::from_value(json!({ "at": 0, "order": "offer-7", "spend": { "orn": 5 }, "open": true })).unwrap();
-    let look = |open| Ledgers { orders: Vec::new(), swaps: Vec::new(), lapsed: Vec::new(), open };
-    assert_eq!(look(Some(vec![7])).became(&one), Became::Open);
-    assert_eq!(look(None).became(&one), Became::Open, "the board wasn't read yet");
-    assert_eq!(look(Some(vec![8])).became(&one), Became::Unknown);
-    // A sell order taken, which came to nothing.
-    let take: Counted = serde_json::from_value(json!({ "at": 0, "order": "offer-7", "spend": { "lamports": 5 }, "open": true })).unwrap();
-    assert_eq!(look(None).became(&take), Became::Unknown);
-    assert_eq!(Ledgers { lapsed: vec![7], ..look(None) }.became(&take), Became::Ended(Spend::default()));
 }
