@@ -5,7 +5,7 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Dropdown from '../../components/Dropdown.svelte';
   import { display } from '../../preferences.svelte.ts';
-  import { dayStats, effective, menu as moneyMenu, ornText, priceIn, type Money, type Reach, type Row, type Side } from '../../services/market.ts';
+  import { dayStats, effective, menu as moneyMenu, ornText, priceIn, volumeIn, type Money, type Reach, type Row, type Side } from '../../services/market.ts';
   import type { Order } from '../../services/exchange.ts';
   import type { SwapCoin } from '../../services/payments.ts';
   import type { Snapshot, WalletControls } from '../../services/wallet.ts';
@@ -130,7 +130,7 @@
           <div><dt>{t('24h high')}</dt><dd>{day.high !== null ? price(day.high) : '—'}</dd></div>
           <div><dt>{t('24h low')}</dt><dd>{day.low !== null ? price(day.low) : '—'}</dd></div>
           <div><dt>{t('24h volume')} <small>ORN</small></dt><dd>{latest ? ornText(day.orn, settings.language, 0) : '—'}</dd></div>
-          <div><dt>{t('24h volume')} <small>SOL</small></dt><dd>{latest ? ornText(day.sol, settings.language, 2) : '—'}</dd></div>
+          <div><dt>{t('24h volume')} <small>{shownMoney.toUpperCase()}</small></dt><dd>{latest ? volumeIn(day.sol, shownMoney, session.rates, settings.language) : '—'}</dd></div>
         </dl>
         <div class="tools">
           <Dropdown variant="compact" label={t('Currency')} value={shownMoney} options={options}

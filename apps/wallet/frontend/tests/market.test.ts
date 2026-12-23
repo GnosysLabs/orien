@@ -4,7 +4,7 @@ import type { Offer } from '../src/services/exchange.ts';
 import {
   dayStats, pressure, reach, shareOf, stacked,
   age, bestBuy, bookRows, candles, change, chartRange, crosses, effective, localTime, menu, mergeTrades, money, namedPrice, offerPrice,
-  parseRates, parseSales, parseTrades, priceIn, sellPlan, solFromTyped, spread, totalSol, typedFromSol, type Trade,
+  parseRates, parseSales, parseTrades, priceIn, sellPlan, solFromTyped, spread, totalSol, typedFromSol, volumeIn, type Trade,
 } from '../src/services/market.ts';
 
 const buy = (id: number, orn: string, sol: string, mine = false): Offer => ({
@@ -171,6 +171,18 @@ test('buy and sell pressure add up to 100 and are empty without orders', () => {
   assert.deepEqual(pressure({ asks: [row(1)], bids: [row(2)] }), { buy: 67, sell: 33 });
   assert.equal(pressure({ asks: [], bids: [] }), null);
   assert.deepEqual(pressure({ asks: [row(5)], bids: [] }), { buy: 0, sell: 100 });
+});
+
+test('the 24h volume is in the chosen currency', () => {
+  const rates = parseRates({ usd: 150, idr: 2_500_000 });
+  assert.equal(volumeIn(2.5, 'usd', rates, 'en-US'), '$375.00');
+  assert.equal(volumeIn(1.23, 'usd', rates, 'en-US'), '$184.50');
+  assert.equal(volumeIn(82.345, 'usd', rates, 'en-US'), '$12,352');
+  assert.equal(volumeIn(82.345, 'idr', rates, 'en-US').replace(/\s/g, ' '), 'IDR 205.9M');
+  assert.equal(volumeIn(0, 'usd', rates, 'en-US'), '$0');
+  // SOL when it is chosen, or while the chosen money has no rate; the heading says SOL then.
+  assert.equal(volumeIn(82.345, 'sol', rates, 'en-US'), '82.35');
+  assert.equal(volumeIn(82.345, 'eur', rates, 'en-US'), '82.35');
 });
 
 test('the 24h figures roll back from now, as exchanges count them', () => {

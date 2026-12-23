@@ -38,6 +38,7 @@ export const CHANGELOG: Entry[] = [
       'Orien Wallet itself holds it to your limits: 0.2 SOL to spend and 1,000 ORN to sell in 24 hours, unless you change them. It also refuses prices far from recent trades.',
       'Your AI never sees your keys or recovery words. It can’t send your coins, read your messages or use Community. Everything it did is listed, and one button stops it.',
       'A part of a sell order that someone bought just before you cancelled the order now finishes by itself, instead of waiting for your approval.',
+      'The Exchange shows its 24-hour volume in the currency you chose, instead of always in SOL.',
     ],
     unreleased: true,
   },
