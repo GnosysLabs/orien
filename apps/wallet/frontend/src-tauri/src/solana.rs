@@ -20,6 +20,9 @@ pub struct Assets<T> {
 pub struct Balance {
     unit: &'static str,
     balance: Option<String>,
+    /// How far along Solana was where this was read, so an older answer
+    /// never replaces it.
+    slot: Option<u64>,
 }
 
 #[derive(Serialize)]
@@ -83,8 +86,8 @@ fn open(profile: &Profile) -> Result<(String, solana::Pubkey, Solana, solana::Pu
 pub fn balances(profile: Profile) -> Result<Assets<Balance>> {
     let (address, owner, network, mint) = open(&profile)?;
     let (sol, usdc) = std::thread::scope(|scope| {
-        let sol = scope.spawn(|| network.shown_balance(&owner).ok());
-        let usdc = network.token_balance(&owner, &mint).ok();
+        let sol = scope.spawn(|| network.shown_balance_at(&owner).ok());
+        let usdc = network.token_balance_at(&owner, &mint).ok();
         (sol.join().ok().flatten(), usdc)
     });
     Ok(Assets {
@@ -93,11 +96,13 @@ pub fn balances(profile: Profile) -> Result<Assets<Balance>> {
         assets: [
             Balance {
                 unit: "SOL",
-                balance: sol.map(|v| money::show(v.into())),
+                balance: sol.map(|(_, v)| money::show(v.into())),
+                slot: sol.map(|(slot, _)| slot),
             },
             Balance {
                 unit: "USDC",
-                balance: usdc.map(|v| money::show(i128::from(v) * 1000)),
+                balance: usdc.map(|(_, v)| money::show(i128::from(v) * 1000)),
+                slot: usdc.map(|(slot, _)| slot),
             },
         ],
     })

@@ -32,6 +32,7 @@ export const CHANGELOG: Entry[] = [
     changes: [
       'Your SOL and USDC balances no longer wait for your recent Solana activity to load. When Solana’s own service was slow, that could take a minute or more.',
       'Solana activity loads several times faster.',
+      'After you send or swap on Solana, your balance changes as soon as Solana confirms it, even if you close the window.',
     ],
     unreleased: true,
   },
