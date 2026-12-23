@@ -133,6 +133,12 @@ struct Args {
     /// (comma-separated). Without any, only the free ones are asked.
     #[arg(long, value_delimiter = ',')]
     solana_rpc: Vec<String>,
+    /// The same, read from a file: one address a line. For a service whose
+    /// address holds a key, which mustn't be in the command line. Without
+    /// this, "solana-rpc" beside --solana-relayer-key is read if it's there.
+    /// If it can't be used, that is logged and the free ones are asked.
+    #[arg(long, conflicts_with = "solana_rpc")]
+    solana_rpc_file: Option<PathBuf>,
     /// The free public Solana RPC endpoints, asked when there are none above
     /// or those fail (comma-separated; "none" for only the ones above).
     /// Their answers are trusted less: an order is never closed
@@ -482,13 +488,27 @@ async fn main() -> Result<()> {
     .with_sign_in(args.sign_in_open, args.sign_in_developers.iter().map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).collect());
     let app = app.with_max_order_lamports((args.max_order_sol.max(0.01) * 1e9) as u64);
     // Where this server reads Solana and sends its own transactions: the free
-    // public services, after any named with --solana-rpc (see order_solana.rs).
+    // public services, after any of its own (see order_solana.rs).
     let fallback: Vec<&str> = if args.solana_fallback.iter().any(|f| matches!(f.trim(), "" | "none" | "off")) {
         Vec::new()
     } else {
         args.solana_fallback.iter().map(|f| f.trim()).collect()
     };
-    let own: Vec<&str> = args.solana_rpc.iter().map(String::as_str).collect();
+    let beside = args.solana_relayer_key.as_ref().map(|key| key.with_file_name("solana-rpc")).filter(|path| path.exists());
+    let named = match args.solana_rpc_file.clone().or(beside.filter(|_| args.solana_rpc.is_empty())) {
+        Some(path) => match std::fs::read_to_string(&path).map_err(anyhow::Error::from).and_then(|text| orien_market::order_solana::addresses(&text)) {
+            Ok(named) => {
+                println!("Solana is asked through the {} service(s) in {} first", named.len(), path.display());
+                named
+            }
+            Err(error) => {
+                eprintln!("no Solana service of its own is used: {}: {error:#}", path.display());
+                Vec::new()
+            }
+        },
+        None => args.solana_rpc.clone(),
+    };
+    let own: Vec<&str> = named.iter().map(String::as_str).collect();
     anyhow::ensure!(!own.is_empty() || !fallback.is_empty(), "--solana-fallback none needs --solana-rpc: there is no other Solana to ask");
     let order_solana = Arc::new(orien_market::order_solana::OrderSolana::new(&own, &fallback));
     let app = app.with_swap_chain(Arc::new(orien_market::trades_goal::LiveSwapChain::new(order_solana.clone(), &args.lock_program)?));

@@ -27,7 +27,14 @@
 //!   a seller's ORN are locked for it. The book orders' own rule (two "no
 //!   account" reads 30 s apart in Solana's time) still comes on top of this.
 //!
-//! What a service of your own says is taken as it is.
+//! A service of your own is believed the same way: what it shows counts by
+//! itself while it is close to this server's clock, and a "missing" of its
+//! counts as one service's, which the free ones must confirm. Only where
+//! there are no free ones is its word enough.
+//!
+//! Orders with nothing under way are looked at together ([`OrderSolana::look`]):
+//! one request to one service for all of them and Solana's time. Any it
+//! doesn't show is then read by itself, by the rules above.
 
 use anyhow::{Result, anyhow, bail};
 use orien_swap::solana::{self, Account, Pubkey, Solana, TransactionStatus};
@@ -37,6 +44,22 @@ use std::time::{Duration, Instant};
 
 /// The free public Solana services.
 pub const PUBLIC: [&str; 2] = ["https://api.mainnet-beta.solana.com", "https://solana-rpc.publicnode.com"];
+
+/// The services a file names, one a line. What is wrong with it is said
+/// without repeating any of it: an address can hold a key.
+pub fn addresses(text: &str) -> Result<Vec<String>> {
+    let lines: Vec<String> = text.lines().map(|line| line.trim().to_string()).filter(|line| !line.is_empty()).collect();
+    if lines.is_empty() {
+        bail!("it is empty");
+    }
+    for (n, line) in lines.iter().enumerate() {
+        let host = line.strip_prefix("https://").map(|rest| rest.split('/').next().unwrap_or_default());
+        if !host.is_some_and(|host| host.contains('.') && !host.contains('@')) || line.contains(char::is_whitespace) {
+            bail!("line {} is not an https:// address without a user name", n + 1);
+        }
+    }
+    Ok(lines)
+}
 
 /// How long a service of your own is passed over once it fails: asked again
 /// after this, so one that is down or slow to time out doesn't hold up
@@ -177,19 +200,55 @@ impl OrderSolana {
         spare(&self.spare).map(|answer| (answer, true))
     }
 
-    /// Solana's finalized time: the latest any service that answers gives;
-    /// from the free services, only while it isn't far behind this server's
-    /// own clock.
+    /// Solana's finalized time: the latest any service that answers gives,
+    /// only while it isn't far behind this server's own clock.
     pub fn time(&self) -> Result<i64> {
-        self.either(Solana::time, |spare| {
+        let own = |own: &Solana| {
+            let time = own.time()?;
+            if !self.spare.is_empty() && time < here() - SPARE_TIME_BEHIND {
+                bail!("its time is {} s behind this server's", here() - time);
+            }
+            Ok(time)
+        };
+        self.either(own, |spare| {
             let time = answers(ask_each(spare, Solana::time))?.into_iter().max().expect("at least one");
-            let here = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |since| since.as_secs() as i64);
-            if time < here - SPARE_TIME_BEHIND {
-                bail!("the free Solana services' time is {} s behind this server's; trying again shortly", here - time);
+            if time < here() - SPARE_TIME_BEHIND {
+                bail!("the free Solana services' time is {} s behind this server's; trying again shortly", here() - time);
             }
             Ok(time)
         })
         .map(|(time, _)| time)
+    }
+
+    /// Solana's time, and those of `who` that are there, by one request (for
+    /// each 99) to the first service that answers and is close to this
+    /// server's clock. One that isn't in the answer is not known to be gone:
+    /// [`OrderSolana::read`] settles that.
+    pub fn look(&self, who: &[Pubkey]) -> Result<(i64, HashMap<Pubkey, Account>)> {
+        let ask = |one: &Solana| {
+            let (mut time, mut found) = (None, HashMap::new());
+            let none: &[Pubkey] = &[];
+            for some in if who.is_empty() { vec![none] } else { who.chunks(99).collect() } {
+                let (at, accounts) = one.look(some)?;
+                if at < here() - SPARE_ALONE_BEHIND {
+                    bail!("it is {} s behind this server", here() - at);
+                }
+                time = time.max(Some(at));
+                found.extend(some.iter().zip(accounts).filter_map(|(who, account)| Some((*who, account?))));
+            }
+            Ok((time.expect("asked at least once"), found))
+        };
+        self.either(ask, |spare| {
+            let mut last = None;
+            for one in spare {
+                match ask(one) {
+                    Ok(found) => return Ok(found),
+                    Err(error) => last = Some(error),
+                }
+            }
+            Err(last.unwrap_or_else(|| anyhow!("no Solana service is set")))
+        })
+        .map(|(found, _)| found)
     }
 
     /// The claim that took the orien-lock lock at `lock`, if one has. It
@@ -255,10 +314,31 @@ impl OrderSolana {
     }
 
     /// The account at `who`, finalized, as `parse` reads it (None: not
-    /// there, or not what `parse` looks for). From the free services, by
-    /// the rules at the top of this file.
+    /// there, or not what `parse` looks for), by the rules at the top of
+    /// this file.
     pub fn read<T>(&self, who: &Pubkey, parse: impl Fn(&Account) -> Option<T>) -> Result<Option<T>> {
-        let (found, spare) = self.either(|primary| primary.account(who), |spare| spare_account(spare, who, |account| parse(account).is_some()))?;
+        let wanted = |account: &Account| parse(account).is_some();
+        let free = || self.spare.iter().collect::<Vec<_>>();
+        let own = |own: &Solana| {
+            if self.spare.is_empty() {
+                return own.account(who);
+            }
+            let (slot, account) = own.account_seen(who)?;
+            let account = account.filter(&wanted);
+            if account.is_some() {
+                let behind = own.behind(slot)?;
+                if behind > SPARE_ALONE_BEHIND {
+                    bail!("it is {behind} s behind this server");
+                }
+            }
+            Ok(account)
+        };
+        let (mut found, mut spare) = self.either(own, |_| spare_account(&free(), who, wanted))?;
+        if let (None, false, Some(own)) = (&found, spare || self.spare.is_empty(), &self.primary) {
+            // One service's "missing": the free ones have a say.
+            let all: Vec<&Solana> = std::iter::once(own).chain(&self.spare).collect();
+            (found, spare) = (spare_account(&all, who, wanted)?, true);
+        }
         let read = found.as_ref().and_then(parse);
         let mut state = self.state();
         if read.is_some() {
@@ -291,9 +371,9 @@ fn missing_reads(kept: Option<(Instant, Instant)>, now: Instant, confirm: Durati
 /// none shows it; one service's "missing" is not seen yet. Services that
 /// don't answer, or are well behind another, don't count, and one left by
 /// itself only while it is close to this server's clock.
-fn spare_account(spare: &[Solana], who: &Pubkey, wanted: impl Fn(&Account) -> bool) -> Result<Option<Account>> {
+fn spare_account(spare: &[&Solana], who: &Pubkey, wanted: impl Fn(&Account) -> bool) -> Result<Option<Account>> {
     let (mut seen, mut last) = (Vec::new(), None);
-    for (one, answer) in spare.iter().zip(ask_each(spare, |one| one.account_seen(who))) {
+    for (one, answer) in spare.iter().zip(ask_each(spare.iter().copied(), |one| one.account_seen(who))) {
         match answer {
             Ok((slot, account)) => seen.push((one, slot, account.filter(&wanted))),
             Err(error) => last = Some(error),
@@ -320,11 +400,16 @@ fn spare_account(spare: &[Solana], who: &Pubkey, wanted: impl Fn(&Account) -> bo
     Ok(Some(account))
 }
 
+/// This server's own clock.
+fn here() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |since| since.as_secs() as i64)
+}
+
 /// Each service's answer, in their order, asked at the same time.
-fn ask_each<T: Send>(services: &[Solana], ask: impl Fn(&Solana) -> Result<T> + Sync) -> Vec<Result<T>> {
+fn ask_each<'a, T: Send>(services: impl IntoIterator<Item = &'a Solana>, ask: impl Fn(&Solana) -> Result<T> + Sync) -> Vec<Result<T>> {
     let ask = &ask;
     std::thread::scope(|scope| {
-        let asked: Vec<_> = services.iter().map(|one| scope.spawn(move || ask(one))).collect();
+        let asked: Vec<_> = services.into_iter().map(|one| scope.spawn(move || ask(one))).collect();
         asked.into_iter().map(|one| one.join().unwrap_or_else(|_| Err(anyhow!("a Solana request stopped short")))).collect()
     })
 }
@@ -396,6 +481,15 @@ mod tests {
         assert!(!own.shown.contains("secret"), "{}", own.shown);
         let off = OrderSolana::new(&["https://solana.example/?api-key=secret"], &[]);
         assert!(!off.has_fallback());
+    }
+
+    #[test]
+    fn a_file_names_the_services_and_a_wrong_one_is_told_without_its_key() {
+        assert_eq!(addresses("https://a.example/key\n\n https://b.example \n").unwrap(), ["https://a.example/key", "https://b.example"]);
+        for wrong in ["", "\n", "a.example/secret", "http://a.example/secret", "https://me:secret@a.example", "https://a.example/secret more"] {
+            let error = format!("{:#}", addresses(wrong).unwrap_err());
+            assert!(!error.contains("secret"), "{error}");
+        }
     }
 
     #[test]

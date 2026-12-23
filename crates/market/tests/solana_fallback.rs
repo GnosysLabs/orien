@@ -140,6 +140,10 @@ fn solana_service_behind(behind: i64, clock: Arc<AtomicI64>, accounts: HashMap<S
             // The slot is the time, so each time has its own block.
             "getSlot" => json!(clock.load(Ordering::SeqCst)),
             "getBlockTime" => params[0].clone(),
+            "getMultipleAccounts" => {
+                let of = |who: &Value| if who == "SysvarC1ock11111111111111111111111111111111" { clock_json(slot, here() - 15 - behind + clock.load(Ordering::SeqCst) - NOW) } else { accounts.get(who.as_str().unwrap_or_default()).cloned().unwrap_or(Value::Null) };
+                json!({ "context": { "slot": slot }, "value": params[0].as_array().unwrap().iter().map(of).collect::<Vec<_>>() })
+            }
             "getAccountInfo" => json!({ "context": { "slot": slot }, "value": accounts.get(params[0].as_str().unwrap_or_default()).cloned().unwrap_or(Value::Null) }),
             "getLatestBlockhash" => json!({ "context": { "slot": slot }, "value": { "blockhash": solana::text(&[if behind == 0 { 7 } else { 6 }; 32]), "lastValidBlockHeight": slot + 150 } }),
             "sendTransaction" => json!(solana::text(&[8; 64])),
@@ -540,24 +544,85 @@ fn the_free_services_time_is_not_used_when_it_is_far_behind() {
 }
 
 #[test]
-fn a_working_paid_service_is_used_as_before_and_the_free_ones_are_not_asked() {
+fn a_working_paid_service_is_used_alone_but_its_missing_is_not_believed() {
     let clock = Arc::new(AtomicI64::new(NOW));
     let (shown, missing) = ([0x31u8; 32], [0x32u8; 32]);
     let acct = book_order();
     let paid = solana_service(clock.clone(), HashMap::from([(solana::text(&shown), account_json(&book_account(&acct)))]));
-    // The free services would say otherwise, were they asked.
     let theirs = HashMap::from([(solana::text(&missing), account_json(&book_account(&acct)))]);
-    let (first, second) = (solana_service(clock.clone(), theirs.clone()), solana_service(clock.clone(), theirs));
+    let (first, second) = (solana_service(clock.clone(), theirs), solana_service(clock.clone(), HashMap::new()));
     let solana = Arc::new(OrderSolana::new(&[&paid.url], &[&first.url, &second.url]));
     let chain = LiveBookChain::new(solana.clone(), book::DEVNET_BOOK_PROGRAM, Some(RELAYER)).unwrap();
     assert_eq!(chain.read(&shown).unwrap(), Some(acct));
-    // The paid service's "no account" is taken at once, as it always was.
-    assert_eq!(chain.read(&missing).unwrap(), None);
     assert_eq!(chain.now().unwrap(), NOW);
-    let funded = LiveOrderChain::new(solana, order::DEVNET_ORDER_PROGRAM, Some(RELAYER)).unwrap();
-    assert_eq!(funded.read_order(&missing).unwrap(), None);
+    assert_eq!(chain.look(&[shown]).unwrap().1.len(), 1);
     assert_eq!(first.asked_at_all() + second.asked_at_all(), 0, "the free services are only a fallback");
-    assert!(paid.asked("getAccountInfo") >= 2);
+    // Its "no account" is one service's word: a free one shows it.
+    assert!(chain.read(&missing).unwrap().is_some());
+    assert_eq!((first.asked("getAccountInfo"), second.asked("getAccountInfo")), (1, 1));
+    // One nobody shows is gone only once they all still say so later.
+    let funded = LiveOrderChain::new(solana, order::DEVNET_ORDER_PROGRAM, Some(RELAYER)).unwrap();
+    assert!(not_seen_yet(&funded.read_order(&[0x33; 32]).unwrap_err()));
+}
+
+#[test]
+fn a_paid_service_that_is_behind_is_passed_over() {
+    let clock = Arc::new(AtomicI64::new(NOW));
+    let at = [0x34u8; 32];
+    let (old, mut new) = (book_order(), book_order());
+    new.orn_left = 600 * ORN;
+    new.lamports_left = SOL / 10 * 3;
+    let holds = |acct: &BookAccount| HashMap::from([(solana::text(&at), account_json(&book_account(acct)))]);
+    for batch in [true, false] {
+        let (paid, free) = (solana_service_behind(600, clock.clone(), holds(&old)), solana_service(clock.clone(), holds(&new)));
+        let chain = LiveBookChain::new(Arc::new(OrderSolana::new(&[&paid.url], &[&free.url])), book::DEVNET_BOOK_PROGRAM, Some(RELAYER)).unwrap();
+        let seen = if batch { chain.look(&[at]).unwrap().1.remove(&at) } else { chain.read(&at).unwrap() };
+        assert_eq!(seen, Some(new.clone()), "batch: {batch}");
+        assert!(paid.asked_at_all() >= 1);
+    }
+}
+
+#[tokio::test]
+async fn waiting_orders_are_looked_at_in_one_request_and_none_takes_none() {
+    let clock = Arc::new(AtomicI64::new(NOW));
+    let orders: Vec<Pubkey> = (0..7u8).map(|n| [0x71 + n; 32]).collect();
+    let shows: HashMap<_, _> = orders.iter().map(|at| (solana::text(at), account_json(&book_account(&book_order())))).collect();
+    let (own, free) = (solana_service(clock.clone(), shows.clone()), solana_service(clock.clone(), shows));
+    let app = market(Arc::new(OrderSolana::new(&[&own.url], &[&free.url])));
+    let settle = || {
+        let app = app.clone();
+        async move {
+            tokio::task::spawn_blocking(move || {
+                orien_market::books::settle_once(&app).unwrap();
+                orien_market::orders::settle_once(&app).unwrap();
+            })
+            .await
+            .unwrap()
+        }
+    };
+    settle().await;
+    assert_eq!(own.asked_at_all() + free.asked_at_all(), 0, "nothing to look at");
+
+    let sam = sign_in_for_tests(&app, "Sam");
+    let mut ids = Vec::new();
+    for at in &orders {
+        let (status, created) = ask(&app, "POST", "/api/market/books", &sam, json!({ "order_pubkey": solana::text(at), "secrets": secrets_text() })).await;
+        assert_eq!(status, StatusCode::CREATED, "{created}");
+        ids.push(created["order"]["id"].as_i64().unwrap());
+    }
+    let before = own.asked_at_all();
+    settle().await;
+    assert_eq!((own.asked_at_all() - before, own.asked("getMultipleAccounts")), (1, 1), "all seven in one request");
+    assert!(ids.iter().all(|id| book_state(&app, *id) == "open"));
+
+    // One with a part under way is read by itself; the rest still together.
+    let maya = sign_in_for_tests(&app, "Maya");
+    let (status, sold) = sell_into(&app, ids[0], &maya).await;
+    assert_eq!(status, StatusCode::OK, "{sold}");
+    settle().await;
+    assert_eq!(own.asked("getMultipleAccounts"), 2);
+    assert_eq!(part_state(&app, sold["part"]["id"].as_i64().unwrap()), "reserved");
+    assert_eq!(free.asked_at_all(), 0);
 }
 
 /// A claim of `lock` as getTransaction gives it: `paid` to `seller`.

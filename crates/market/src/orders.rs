@@ -1011,6 +1011,10 @@ pub fn settle_once(app: &Arc<crate::api::App>) -> Result<usize> {
     static SETTLING: Mutex<()> = Mutex::new(());
     let _one = SETTLING.lock().unwrap_or_else(|p| p.into_inner());
     let ids = app.store_lock().active_funded_order_ids()?;
+    // With no order there is nothing to ask Solana.
+    if ids.is_empty() {
+        return Ok(0);
+    }
     let mut settled = 0usize;
     let t = chain.now()?;
     for id in ids {
