@@ -4,7 +4,7 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use http_body_util::BodyExt;
 use orien_market::api::{App, COOKIE, router, sign_in_for_tests, sign_in_without_wallet_for_tests, store_for_tests};
-use orien_market::community::{Miner, board, happenings};
+use orien_market::community::{Miner, board, happenings, happenings_from};
 use orien_market::explorer::Mined;
 use orien_market::images::Folder;
 use orien_market::mail::Mailer;
@@ -207,7 +207,7 @@ async fn the_networks_story_is_backfilled_and_dated_at_its_checkpoints() {
     sign_in_for_tests(&app, "Carol");
     let (alice_id, carol_id) = store_for_tests(&app, |s| (s.account_id_for_tests("Alice"), s.account_id_for_tests("Carol")));
     let owners = HashMap::from([(address(1), alice_id), (address(3), carol_id)]);
-    store_for_tests(&app, |s| s.tell(&mined(), &owners).unwrap());
+    store_for_tests(&app, |s| s.tell(&mined(), &happenings_from(&mined(), &owners, 11)).unwrap());
     let (_, feed) = ask(&app, "GET", "/api/market/community/feed", None, None).await;
     let posts = feed["posts"].as_array().unwrap();
     // Newest first by time: Alice's post today, then the news in checkpoint order.
@@ -242,7 +242,7 @@ async fn the_networks_story_is_backfilled_and_dated_at_its_checkpoints() {
     assert!(found["members"].as_array().unwrap().is_empty(), "two letters at least");
     // Told once, nothing is told twice.
     let before = network["posts"].as_array().unwrap().len();
-    store_for_tests(&app, |s| s.tell(&mined(), &owners).unwrap());
+    store_for_tests(&app, |s| s.tell(&mined(), &happenings_from(&mined(), &owners, 11)).unwrap());
     let (_, again) = ask(&app, "GET", "/api/market/community/feed?only=network", None, None).await;
     assert_eq!(again["posts"].as_array().unwrap().len(), before);
 }
@@ -261,15 +261,15 @@ async fn past_days_top_miners_are_filled_in_once_the_rule_knows_them() {
     let closed_the_day = times[&30];
     let mined = Mined { since: 10, upto: 34, by_epoch, times, stakes: None };
     // Told with nobody verified: no top miner of the day, since only members count.
-    store_for_tests(&app, |s| s.tell(&mined, &HashMap::new()).unwrap());
+    store_for_tests(&app, |s| s.tell(&mined, &happenings_from(&mined, &HashMap::new(), 11)).unwrap());
     let (_, feed) = ask(&app, "GET", "/api/market/community/feed?only=network", None, None).await;
     assert!(feed["posts"].as_array().unwrap().iter().all(|p| p["kind"] != "top_day"));
     // Alice verifies address 1 later: the day is filled in, dated at the
     // checkpoint that closed it, with her milestones and streak, each where
     // it happened. Once: told again, nothing is added.
     let owners = HashMap::from([(address(1), alice_id)]);
-    assert_eq!(store_for_tests(&app, |s| s.tell_late(&mined, &owners).unwrap()), 4);
-    assert_eq!(store_for_tests(&app, |s| s.tell_late(&mined, &owners).unwrap()), 0);
+    assert_eq!(store_for_tests(&app, |s| s.tell_late(&mined, &happenings_from(&mined, &owners, 11)).unwrap()), 4);
+    assert_eq!(store_for_tests(&app, |s| s.tell_late(&mined, &happenings_from(&mined, &owners, 11)).unwrap()), 0);
     let (_, feed) = ask(&app, "GET", "/api/market/community/feed?only=network", None, None).await;
     let posts = feed["posts"].as_array().unwrap();
     let tops: Vec<&Value> = posts.iter().filter(|p| p["kind"] == "top_day").collect();
@@ -299,7 +299,7 @@ async fn a_welcome_card_shows_who_verified_its_wallet_since() {
     sign_in_for_tests(&app, "Cara");
     let cara = store_for_tests(&app, |s| s.account_id_for_tests("Cara"));
     // Told while nobody had verified address 3: its face is just the address.
-    store_for_tests(&app, |s| s.tell(&mined(), &HashMap::new()).unwrap());
+    store_for_tests(&app, |s| s.tell(&mined(), &happenings_from(&mined(), &HashMap::new(), 11)).unwrap());
     let face = |feed: &Value| {
         let welcome = feed["posts"].as_array().unwrap().iter().find(|p| p["kind"] == "welcome").expect("a welcome card").clone();
         welcome["data"]["miners"].as_array().unwrap().iter().find(|m| m["address"] == address(3)).expect("c on it").clone()
@@ -824,4 +824,46 @@ async fn the_shop_takes_rays_only_and_still_gives_what_orn_paid_for_before() {
     assert_eq!((line["orn"].as_str(), line["rays"].as_i64()), (Some("400"), Some(0)));
     // Nobody else sees the order.
     assert_eq!(ask(&app, "POST", &path, Some(&sam), None).await.0, StatusCode::NOT_FOUND);
+}
+
+/// A long history, gone over whenever someone verifies a wallet while
+/// everyone waits for nothing: in one pass, saying what each checkpoint says
+/// by itself.
+#[test]
+fn a_long_history_is_gone_over_in_one_pass() {
+    let miners = 150u64;
+    let mut random = 7u64;
+    let mut next = |n: u64| {
+        random = random.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        (random >> 33) % n
+    };
+    let addresses: Vec<String> = (0..miners).map(|n| format!("{n:064x}")).collect();
+    let mut by_epoch = BTreeMap::new();
+    for epoch in 10..=1_000u64 {
+        let here = 10 + epoch * miners / 1_100;
+        let mut paid = Vec::new();
+        for n in 0..here {
+            if next(20) > 0 {
+                paid.push((addresses[n as usize].clone(), (1 + next(30)) * ORN));
+            }
+        }
+        by_epoch.insert(epoch, paid);
+    }
+    let start = 1_795_000_000 - (1_795_000_000 % 86_400);
+    let times = by_epoch.keys().map(|e| (*e, start + e * 3_600)).collect();
+    let mined = Mined { since: 10, upto: 1_000, by_epoch, times, stakes: None };
+    let owners: HashMap<String, i64> = addresses.iter().step_by(2).enumerate().map(|(n, a)| (a.clone(), n as i64 / 2)).collect();
+    let started = std::time::Instant::now();
+    let said = happenings_from(&mined, &owners, 11);
+    assert!(started.elapsed() < std::time::Duration::from_secs(5), "{:?}", started.elapsed());
+    assert_eq!(said.len(), 990);
+    let sorted = |mut said: Vec<(String, Option<i64>, Value)>| {
+        said.sort_by_key(|one| format!("{one:?}"));
+        said
+    };
+    for epoch in [11, 100, 552, 1_000] {
+        let all = said.iter().find(|(e, _)| *e == epoch).unwrap().1.clone();
+        assert_eq!(sorted(all), sorted(happenings(&mined, &owners, epoch)), "{epoch}");
+    }
+    assert!(said.iter().flat_map(|(_, said)| said).filter(|(kind, _, _)| kind == "top_day").count() > 35);
 }

@@ -647,11 +647,12 @@ async fn wheel(State(admin): State<Admin>, headers: HeaderMap) -> Answer {
 
 async fn referrals(State(admin): State<Admin>, headers: HeaderMap) -> Answer {
     admin.admins.check(&headers)?;
+    let required = crate::referrals::funding_required(admin.app.payments().as_ref());
     let store = admin.app.store();
     Ok(Json(json!({
         "campaign": store.referral_campaign()?,
         "payouts": store.referral_payouts()?,
-        "required_funding": crate::referrals::funding_required(admin.app.payments().as_ref()),
+        "required_funding": required,
         "reward": crate::referrals::REWARD,
     })).into_response())
 }

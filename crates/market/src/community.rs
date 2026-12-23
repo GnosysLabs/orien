@@ -224,133 +224,136 @@ fn who(miner: &Miner) -> Value {
     }
 }
 
+/// A post of the network's own: its kind, subject account and data.
+pub type Happening = (String, Option<i64>, Value);
+
 /// What the network says about checkpoint `epoch`: a record, who joined,
-/// milestones, streaks, and yesterday's top miner, as (kind, subject
-/// account, data).
-pub fn happenings(mined: &Mined, owners: &HashMap<String, i64>, epoch: u64) -> Vec<(String, Option<i64>, Value)> {
+/// milestones, streaks, and yesterday's top miner.
+pub fn happenings(mined: &Mined, owners: &HashMap<String, i64>, epoch: u64) -> Vec<Happening> {
+    happenings_from(mined, owners, epoch).into_iter().find(|(e, _)| *e == epoch).map(|(_, said)| said).unwrap_or_default()
+}
+
+/// The same for every checkpoint from `from` on, in one pass over the
+/// records: going over them again for each one took half a minute.
+pub fn happenings_from(mined: &Mined, owners: &HashMap<String, i64>, from: u64) -> Vec<(u64, Vec<Happening>)> {
     let epochs = paid_by_epoch(mined, owners);
-    let Some((_, now_paid)) = epochs.iter().find(|(e, _)| *e == epoch) else { return Vec::new() };
-    let before: Vec<&(u64, HashMap<Miner, u128>)> = epochs.iter().filter(|(e, _)| *e < epoch).collect();
-    let mut said = Vec::new();
-    // Nothing to compare the first hour of the records with.
-    if before.is_empty() {
-        return said;
-    }
-    let paid_at: HashMap<u64, &HashMap<Miner, u128>> = epochs.iter().map(|(e, by)| (*e, by)).collect();
-
-    // A record: more miners paid than any hour before.
-    let addresses = |e: &u64| mined.by_epoch.get(e).map_or(0, |paid| paid.len());
-    let most_before = before.iter().map(|(e, _)| addresses(e)).max().unwrap_or(0);
-    if addresses(&epoch) > most_before {
-        said.push(("record".to_string(), None, json!({ "epoch": epoch, "miners": addresses(&epoch), "before": most_before })));
-    }
-
-    // Who was paid for the first time, in the six-hour block that has just
-    // ended: one welcome card per block, every newcomer on it. The block
-    // the records begin in has nothing to compare with, so it gets none.
     let block = |e: u64| mined.times.get(&e).map(|t| t / BLOCK_SECONDS);
-    if let (Some(now_block), Some(last_block)) = (block(epoch), block(epoch - 1))
-        && now_block != last_block
-    {
-        let in_block: Vec<&(u64, HashMap<Miner, u128>)> = epochs.iter().filter(|(e, _)| block(*e) == Some(last_block)).collect();
-        let first = in_block.first().map(|(e, _)| *e).unwrap_or(epoch);
-        if first > mined.since {
-            let seen_before: HashSet<&Miner> = epochs.iter().filter(|(e, _)| *e < first).flat_map(|(_, by)| by.keys()).collect();
-            let mut fresh: Vec<(&Miner, u128)> = Vec::new();
-            for (_, by) in &in_block {
-                for (miner, amount) in by.iter() {
-                    if seen_before.contains(miner) {
-                        continue;
-                    }
-                    match fresh.iter_mut().find(|(m, _)| *m == miner) {
-                        Some(found) => found.1 += amount,
-                        None => fresh.push((miner, *amount)),
-                    }
-                }
-            }
-            fresh.sort_by(|a, b| {
-                let named = |m: &Miner| matches!(m, Miner::Account(_));
-                named(b.0).cmp(&named(a.0)).then_with(|| b.1.cmp(&a.1)).then_with(|| a.0.cmp(b.0))
-            });
-            if !fresh.is_empty() {
-                let subject = fresh.iter().find_map(|(m, _)| if let Miner::Account(id) = m { Some(*id) } else { None });
-                let faces: Vec<Value> = fresh
-                    .iter()
-                    .take(FACES)
-                    .map(|(m, a)| {
-                        let mut face = who(m);
-                        face["paid"] = json!(a.to_string());
-                        face
-                    })
-                    .collect();
-                let last = in_block.last().map(|(e, _)| *e).unwrap_or(epoch);
-                said.push((
-                    "welcome".to_string(),
-                    subject,
-                    json!({ "epoch": last, "from": first, "to": last, "hours": in_block.len(), "count": fresh.len(), "miners": faces }),
-                ));
-            }
-        }
-    }
-
-    // Milestones and streaks, for people.
-    let mut totals_before: HashMap<&Miner, u128> = HashMap::new();
-    for (_, by) in &before {
-        for (miner, amount) in by {
-            *totals_before.entry(miner).or_default() += amount;
-        }
-    }
-    for (miner, amount) in now_paid {
-        let Miner::Account(id) = miner else { continue };
-        let was = totals_before.get(miner).copied().unwrap_or(0);
-        let is = was + amount;
-        if let Some(mark) = MILESTONES.iter().rev().find(|m| was < **m as u128 * UNIT && is >= **m as u128 * UNIT) {
-            said.push(("milestone".to_string(), Some(*id), json!({ "epoch": epoch, "orn": mark, "mined": is.to_string() })));
-        }
-        let mut streak = 0u64;
-        let mut e = epoch;
-        while paid_at.get(&e).is_some_and(|by| by.contains_key(miner)) {
-            streak += 1;
-            if e == 0 {
-                break;
-            }
-            e -= 1;
-        }
-        if STREAKS.contains(&streak) {
-            said.push(("streak".to_string(), Some(*id), json!({ "epoch": epoch, "hours": streak })));
-        }
-    }
-
-    // The day before this checkpoint's, once it is over: its top miner among
-    // the members, those with a verified wallet, like the leaderboard. The
-    // day's totals count everyone.
     let day = |e: u64| mined.times.get(&e).map(|t| t / 86_400);
-    if let (Some(today), Some(yesterday)) = (day(epoch), day(epoch - 1))
-        && today != yesterday
-    {
-        let mut by_miner: HashMap<&Miner, u128> = HashMap::new();
-        let mut hours = 0u64;
-        for (e, by) in &epochs {
-            if day(*e) == Some(yesterday) {
-                hours += 1;
-                for (miner, amount) in by {
-                    *by_miner.entry(miner).or_default() += amount;
+    let mut found = Vec::new();
+    // From the checkpoints gone over so far: the most miners paid in one,
+    // when each miner was first paid, what each was paid in all, and until
+    // when and for how long without a break.
+    let mut most = 0;
+    let mut first_paid: HashMap<&Miner, u64> = HashMap::new();
+    let mut totals: HashMap<&Miner, u128> = HashMap::new();
+    let mut streaks: HashMap<&Miner, (u64, u64)> = HashMap::new();
+    for (at, (epoch, now_paid)) in epochs.iter().enumerate() {
+        let epoch = *epoch;
+        let addresses = mined.by_epoch.get(&epoch).map_or(0, |paid| paid.len());
+        for miner in now_paid.keys() {
+            let streak = streaks.entry(miner).or_insert((epoch, 0));
+            *streak = (epoch, if streak.1 > 0 && streak.0 + 1 == epoch { streak.1 + 1 } else { 1 });
+        }
+        // Nothing to compare the first hour of the records with.
+        if at > 0 && epoch >= from {
+            let mut said = Vec::new();
+            // A record: more miners paid than any hour before.
+            if addresses > most {
+                said.push(("record".to_string(), None, json!({ "epoch": epoch, "miners": addresses, "before": most })));
+            }
+            if let (Some(now_block), Some(last_block)) = (block(epoch), block(epoch - 1))
+                && now_block != last_block
+            {
+                said.extend(welcome(mined, &epochs, &first_paid, epoch, last_block));
+            }
+            // Milestones and streaks, for people.
+            for (miner, amount) in now_paid {
+                let Miner::Account(id) = miner else { continue };
+                let was = totals.get(miner).copied().unwrap_or(0);
+                let is = was + amount;
+                if let Some(mark) = MILESTONES.iter().rev().find(|m| was < **m as u128 * UNIT && is >= **m as u128 * UNIT) {
+                    said.push(("milestone".to_string(), Some(*id), json!({ "epoch": epoch, "orn": mark, "mined": is.to_string() })));
+                }
+                let streak = streaks[miner].1;
+                if STREAKS.contains(&streak) {
+                    said.push(("streak".to_string(), Some(*id), json!({ "epoch": epoch, "hours": streak })));
                 }
             }
+            if let (Some(today), Some(yesterday)) = (day(epoch), day(epoch - 1))
+                && today != yesterday
+            {
+                let hours = epochs.iter().filter(|(e, _)| day(*e) == Some(yesterday)).map(|(_, by)| by);
+                said.extend(top_day(hours, epoch, yesterday));
+            }
+            found.push((epoch, said));
         }
-        let total: u128 = by_miner.values().sum();
-        let members = by_miner.iter().filter(|(m, _)| matches!(m, Miner::Account(_)));
-        if let Some((top, amount)) = members.max_by(|a, b| a.1.cmp(b.1).then_with(|| b.0.cmp(a.0))) {
-            let subject = if let Miner::Account(id) = top { Some(*id) } else { None };
-            let date = chrono_date(yesterday * 86_400);
-            said.push((
-                "top_day".to_string(),
-                subject,
-                json!({ "epoch": epoch, "day": date, "miner": who(top), "mined": amount.to_string(), "total": total.to_string(), "miners": by_miner.len(), "hours": hours }),
-            ));
+        most = most.max(addresses);
+        for (miner, amount) in now_paid {
+            first_paid.entry(miner).or_insert(epoch);
+            *totals.entry(miner).or_default() += amount;
         }
     }
-    said
+    found
+}
+
+/// Who was paid for the first time, in the six-hour block that has just
+/// ended: one welcome card per block, every newcomer on it. The block the
+/// records begin in has nothing to compare with, so it gets none.
+fn welcome(mined: &Mined, epochs: &[(u64, HashMap<Miner, u128>)], first_paid: &HashMap<&Miner, u64>, epoch: u64, last_block: u64) -> Option<Happening> {
+    let in_block: Vec<&(u64, HashMap<Miner, u128>)> = epochs.iter().filter(|(e, _)| mined.times.get(e).map(|t| t / BLOCK_SECONDS) == Some(last_block)).collect();
+    let first = in_block.first().map(|(e, _)| *e).unwrap_or(epoch);
+    if first <= mined.since {
+        return None;
+    }
+    let mut paid: HashMap<&Miner, u128> = HashMap::new();
+    for (_, by) in &in_block {
+        for (miner, amount) in by {
+            if first_paid.get(miner).is_none_or(|e| *e >= first) {
+                *paid.entry(miner).or_default() += amount;
+            }
+        }
+    }
+    if paid.is_empty() {
+        return None;
+    }
+    let mut fresh: Vec<(&Miner, u128)> = paid.into_iter().collect();
+    fresh.sort_by(|a, b| {
+        let named = |m: &Miner| matches!(m, Miner::Account(_));
+        named(b.0).cmp(&named(a.0)).then_with(|| b.1.cmp(&a.1)).then_with(|| a.0.cmp(b.0))
+    });
+    let subject = fresh.iter().find_map(|(m, _)| if let Miner::Account(id) = m { Some(*id) } else { None });
+    let faces: Vec<Value> = fresh
+        .iter()
+        .take(FACES)
+        .map(|(m, a)| {
+            let mut face = who(m);
+            face["paid"] = json!(a.to_string());
+            face
+        })
+        .collect();
+    let last = in_block.last().map(|(e, _)| *e).unwrap_or(epoch);
+    let data = json!({ "epoch": last, "from": first, "to": last, "hours": in_block.len(), "count": fresh.len(), "miners": faces });
+    Some(("welcome".to_string(), subject, data))
+}
+
+/// The day before this checkpoint's, once it is over: its top miner among
+/// the members, those with a verified wallet, like the leaderboard. The
+/// day's totals count everyone.
+fn top_day<'a>(paid: impl Iterator<Item = &'a HashMap<Miner, u128>>, epoch: u64, day: u64) -> Option<Happening> {
+    let mut by_miner: HashMap<&Miner, u128> = HashMap::new();
+    let mut hours = 0u64;
+    for by in paid {
+        hours += 1;
+        for (miner, amount) in by {
+            *by_miner.entry(miner).or_default() += amount;
+        }
+    }
+    let total: u128 = by_miner.values().sum();
+    let members = by_miner.iter().filter(|(m, _)| matches!(m, Miner::Account(_)));
+    let (top, amount) = members.max_by(|a, b| a.1.cmp(b.1).then_with(|| b.0.cmp(a.0)))?;
+    let subject = if let Miner::Account(id) = top { Some(*id) } else { None };
+    let data = json!({ "epoch": epoch, "day": chrono_date(day * 86_400), "miner": who(top), "mined": amount.to_string(), "total": total.to_string(), "miners": by_miner.len(), "hours": hours });
+    Some(("top_day".to_string(), subject, data))
 }
 
 /// A day as "2026-11-19", from seconds since 1970.
@@ -1423,20 +1426,20 @@ impl Store {
         Ok(())
     }
 
-    /// Posts what the network has to say about checkpoints since the last
-    /// time. The first time, that is every checkpoint the records cover,
-    /// each post dated when its checkpoint was made, so the feed has the
-    /// network's whole story from the start.
-    pub fn tell(&self, mined: &Mined, owners: &HashMap<String, i64>) -> Result<()> {
+    /// Posts what the network has to say about the checkpoints after the last
+    /// one told, up to `upto`. The first time, that is every checkpoint the
+    /// records cover, each post dated when its checkpoint was made, so the
+    /// feed has the network's whole story from the start.
+    pub fn tell(&self, mined: &Mined, said: &[(u64, Vec<Happening>)]) -> Result<()> {
         let told = self.last_told()?.unwrap_or(mined.since);
-        for epoch in (told + 1)..=mined.upto {
-            let at = mined.times.get(&epoch).copied().unwrap_or_else(now);
-            for (kind, subject, data) in happenings(mined, owners, epoch) {
-                self.add_happening(&kind, subject, &data, at)?;
+        for (epoch, said) in said.iter().filter(|(epoch, _)| *epoch > told) {
+            let at = mined.times.get(epoch).copied().unwrap_or_else(now);
+            for (kind, subject, data) in said {
+                self.add_happening(kind, *subject, data, at)?;
             }
-            self.set_told(epoch)?;
+            self.set_told(*epoch)?;
         }
-        Ok(())
+        if mined.upto > told { self.set_told(mined.upto) } else { Ok(()) }
     }
 
     /// Fills in what the network would have said had today's verified
@@ -1446,27 +1449,30 @@ impl Store {
     /// at its own checkpoint, so it sits in the feed where it happened.
     /// A day that already has its top miner keeps it. Nothing is said
     /// twice, a post taken down included, so this can run again and again.
-    pub fn tell_late(&self, mined: &Mined, owners: &HashMap<String, i64>) -> Result<usize> {
+    pub fn tell_late(&self, mined: &Mined, said: &[(u64, Vec<Happening>)]) -> Result<usize> {
+        // What each post there already is about: (kind, account, checkpoint
+        // or day).
+        let mut posted: HashSet<(String, Option<i64>, String)> = self
+            .db
+            .prepare(
+                "SELECT kind, CASE kind WHEN 'top_day' THEN NULL ELSE subject END,
+                        CAST(CASE kind WHEN 'top_day' THEN json_extract(data, '$.day') ELSE json_extract(data, '$.epoch') END AS TEXT)
+                 FROM posts WHERE kind IN ('top_day', 'milestone', 'streak') AND data IS NOT NULL",
+            )?
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get::<_, Option<String>>(2)?.unwrap_or_default())))?
+            .collect::<rusqlite::Result<_>>()?;
         let mut added = 0;
-        for epoch in (mined.since + 1)..=mined.upto {
-            for (kind, subject, data) in happenings(mined, owners, epoch) {
-                let posted: bool = match (kind.as_str(), subject) {
-                    ("top_day", _) => self.db.query_row(
-                        "SELECT COUNT(*) > 0 FROM posts WHERE kind = 'top_day' AND json_extract(data, '$.day') = ?1",
-                        [data["day"].as_str().unwrap_or_default()],
-                        |row| row.get(0),
-                    )?,
-                    ("milestone" | "streak", Some(account)) => self.db.query_row(
-                        "SELECT COUNT(*) > 0 FROM posts WHERE kind = ?1 AND subject = ?2 AND json_extract(data, '$.epoch') = ?3",
-                        params![kind, account, epoch as i64],
-                        |row| row.get(0),
-                    )?,
+        for (epoch, said) in said.iter().filter(|(epoch, _)| *epoch > mined.since) {
+            for (kind, subject, data) in said {
+                let about = match (kind.as_str(), subject) {
+                    ("top_day", _) => (kind.clone(), None, data["day"].as_str().unwrap_or_default().to_string()),
+                    ("milestone" | "streak", Some(_)) => (kind.clone(), *subject, epoch.to_string()),
                     // Records and welcome cards are about everyone, and were said at the time.
-                    _ => true,
+                    _ => continue,
                 };
-                if !posted {
-                    let at = mined.times.get(&epoch).copied().unwrap_or_else(now);
-                    self.add_happening(&kind, subject, &data, at)?;
+                if posted.insert(about) {
+                    let at = mined.times.get(epoch).copied().unwrap_or_else(now);
+                    self.add_happening(kind, *subject, data, at)?;
                     added += 1;
                 }
             }
@@ -1503,16 +1509,23 @@ impl Community {
         if let Err(error) = store.track_crew_mining(&mined, crate::store::now()) {
             eprintln!("crews: could not record mining hours: {error:#}");
         }
-        let (Ok(owners), Ok(names)) = (store.wallet_owners(), store.names()) else { return };
-        if let Err(error) = store.tell(&mined, &owners) {
-            eprintln!("community: could not post the network's news: {error:#}");
-        }
+        let (Ok(owners), Ok(names), Ok(last)) = (store.wallet_owners(), store.names(), store.last_told()) else { return };
+        // Everyone else waits while the store is held, so what there is to
+        // say is worked out without it.
+        drop(store);
         // On start, and whenever someone verifies (or loses) a wallet.
         let mut now_owners: Vec<(String, i64)> = owners.iter().map(|(a, id)| (a.clone(), *id)).collect();
         now_owners.sort();
         let mut told = self.owners_told.lock().unwrap();
-        if told.as_ref() != Some(&now_owners) {
-            match store.tell_late(&mined, &owners) {
+        let late = told.as_ref() != Some(&now_owners);
+        let last = last.unwrap_or(mined.since);
+        let said = if late || mined.upto > last { happenings_from(&mined, &owners, if late { mined.since } else { last } + 1) } else { Vec::new() };
+        let store = app.store();
+        if let Err(error) = store.tell(&mined, &said) {
+            eprintln!("community: could not post the network's news: {error:#}");
+        }
+        if late {
+            match store.tell_late(&mined, &said) {
                 Ok(added) => {
                     if added > 0 {
                         eprintln!("community: filled in {added} posts from before wallets were verified");
