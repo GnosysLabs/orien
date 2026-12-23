@@ -948,10 +948,18 @@ async fn funded_buy_orders_verify_on_chain_settle_automatically_and_never_leak_s
         o.fill_deadline = deadline3;
     }
     // Simulate a filled row whose ORN was never claimed before fill_deadline elapsed.
+    payments.locks.lock().unwrap().push((
+        seller_orien_id,
+        99,
+        orien_ledger::Escrow { to: buyer_orien_id, amount: 100 * ORN, hash, until: 305 },
+    ));
     store_for_tests(&market.app, |s| {
-        s.mark_funded_filled(id3, 1, &solana::text(&seller_sol), &hex::encode(seller_orien), 99, deadline3).unwrap();
+        s.mark_funded_filled(id3, 1, &solana::text(&seller_sol), &hex::encode(seller_orien), 99, deadline3, None).unwrap();
     });
     *chain.clock.lock().unwrap() = deadline3 + 1;
+    let _ = settle_once(&market.app).unwrap();
+    assert!(chain.reopens.lock().unwrap().is_empty(), "not while Orien may still let the lock be claimed");
+    *payments.epoch.lock().unwrap() = 305;
     let _ = settle_once(&market.app).unwrap();
     assert_eq!(chain.reopens.lock().unwrap().as_slice(), &[order_pk3], "server relayed reopen on lapsed fill");
     let reopened = store_for_tests(&market.app, |s| s.funded_order(id3).unwrap().unwrap());
@@ -3166,4 +3174,424 @@ async fn anyone_can_ask_what_became_of_orders_but_not_who_traded() {
     let request = Request::builder().uri(&path).body(Body::empty()).unwrap();
     let response = router(market.app.clone()).oneshot(request).await.unwrap();
     assert_eq!(response.headers()[header::CACHE_CONTROL], "public, max-age=10");
+}
+
+/// Asks as the visitor at `from`.
+async fn ask_from(market: &Market, from: &str, method: &str, path: &str, body: Value) -> (StatusCode, Value) {
+    let request = Request::builder().method(method).uri(path).header("cf-connecting-ip", from).header(header::CONTENT_TYPE, "application/json");
+    let response = router(market.app.clone()).oneshot(request.body(Body::from(body.to_string())).unwrap()).await.unwrap();
+    let status = response.status();
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+}
+
+#[tokio::test]
+async fn a_pairing_is_closed_only_from_where_its_devices_are() {
+    let market = Market::new();
+    let (_, body) = ask_from(&market, "203.0.113.1", "POST", "/api/market/pair", json!({})).await;
+    let mailbox = format!("/api/market/pair/{}", body["code"]);
+    let (status, _) = ask_from(&market, "203.0.113.2", "PUT", &format!("{mailbox}/b"), json!({ "data": "eA==" })).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(ask_from(&market, "198.51.100.9", "DELETE", &mailbox, json!({})).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(ask_from(&market, "203.0.113.1", "GET", &format!("{mailbox}/b"), json!({})).await.0, StatusCode::OK, "still open");
+    assert_eq!(ask_from(&market, "203.0.113.2", "DELETE", &mailbox, json!({})).await.0, StatusCode::OK);
+    assert_eq!(ask_from(&market, "203.0.113.1", "GET", &format!("{mailbox}/b"), json!({})).await.0, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn a_visitor_starts_so_many_vaults_a_day_and_kept_ones_go_on() {
+    let market = Market::new();
+    let write = json!({ "token": "a".repeat(64), "blob": "eA==" });
+    let vault = |i: usize| format!("/api/market/vault/{i:064x}");
+    for i in 0..300 {
+        assert_eq!(ask_from(&market, "203.0.113.1", "PUT", &vault(i), write.clone()).await.0, StatusCode::OK);
+    }
+    let (status, body) = ask_from(&market, "203.0.113.1", "PUT", &vault(300), write.clone()).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(body["error"].as_str().unwrap().contains("tomorrow"), "{body}");
+    assert_eq!(ask_from(&market, "203.0.113.1", "PUT", &vault(5), write.clone()).await.0, StatusCode::OK, "one already kept");
+    assert_eq!(ask_from(&market, "203.0.113.2", "PUT", &vault(300), write.clone()).await.0, StatusCode::OK, "someone else");
+    // Pictures are counted apart.
+    for i in 0..300 {
+        let (status, body) = ask_from(&market, "203.0.113.1", "PUT", &format!("{}/pictures/p", vault(i)), write.clone()).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+    }
+    let (status, _) = ask_from(&market, "203.0.113.1", "PUT", &format!("{}/pictures/p", vault(0)), write).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn another_sites_page_cant_change_anything_on_the_dashboard_or_frame_it() {
+    let market = Market::new();
+    let ask = |method: &str, origin: Option<&str>| {
+        let mut request = Request::builder().method(method).uri("/api/admin/trades-goal").header("host", "vps.example.ts.net:8448").header("tailscale-user-login", "founder@example.com");
+        if let Some(origin) = origin {
+            request = request.header("origin", origin);
+        }
+        orien_market::admin::admin_router(market.app.clone(), orien_market::admin::Admins(Vec::new()), None).oneshot(request.body(Body::empty()).unwrap())
+    };
+    let refused = ask("POST", Some("https://evil.example")).await.unwrap();
+    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+    for origin in [None, Some("https://vps.example.ts.net:8448")] {
+        assert_ne!(ask("POST", origin).await.unwrap().status(), StatusCode::FORBIDDEN);
+    }
+    let page = ask("GET", Some("https://evil.example")).await.unwrap();
+    assert_eq!(page.status(), StatusCode::OK);
+    assert_eq!(page.headers()["x-frame-options"], "DENY");
+    assert_eq!(page.headers()["content-security-policy"], "frame-ancestors 'none'");
+}
+
+/// A whole-fill order of Sam's on a fake Solana, for the old program's tests.
+struct Funded {
+    market: Market,
+    payments: Arc<Fake>,
+    chain: Arc<orien_market::orders::FakeOrderChain>,
+    sam: String,
+    maya: String,
+    hash: [u8; 32],
+}
+
+const FUNDED_NOW: i64 = 1_800_000_000;
+
+fn funded_market() -> Funded {
+    let payments = Arc::new(Fake::default());
+    *payments.epoch.lock().unwrap() = 300;
+    let chain = Arc::new(orien_market::orders::FakeOrderChain::new(FUNDED_NOW));
+    let app = App::new(Store::in_memory().unwrap(), folder(), "https://orien.network", true, Mailer::log_only(), Screener::off(), payments.clone(), MARKET)
+        .unwrap()
+        .with_prices(Prices::fixed_for_tests(65_000.0))
+        .with_order_chain(chain.clone());
+    let market = Market { app: Arc::new(app) };
+    let (sam, maya) = (sign_in_for_tests(&market.app, "Sam"), sign_in_for_tests(&market.app, "Maya"));
+    Funded { market, payments, chain, sam, maya, hash: orien_ledger::types::lock_hash(&[0x55; 32]) }
+}
+
+impl Funded {
+    /// Sam's order at Solana address `[pk; 32]`, and what posting it says.
+    async fn post(&self, pk: u8, max_fill_window: i64) -> (StatusCode, Value) {
+        use orien_swap::order::{OrderAccount, OrderTerms, STATE_OPEN};
+        let terms = OrderTerms {
+            hash: self.hash,
+            buyer: [0x22; 32],
+            authority: [0x22; 32],
+            buyer_orien: [0xab; 32],
+            orn_amount: 100 * BOOK_ORN,
+            amount: 500_000_000,
+            expiry: *self.chain.clock.lock().unwrap() + 7 * 24 * 3600,
+            min_bond: 0,
+            max_fill_window,
+        };
+        let acct = OrderAccount { state: STATE_OPEN, terms, base_lamports: 501_752_600, seller: [0; 32], fill_deadline: 0 };
+        self.chain.orders.lock().unwrap().insert([pk; 32], acct);
+        let body = json!({ "order_pubkey": orien_swap::solana::text(&[pk; 32]), "secret": hex::encode([0x55u8; 32]) });
+        self.market.ask("POST", "/api/market/orders", Some(&self.sam), Some(body)).await
+    }
+
+    async fn reserve(&self, id: i64) -> (StatusCode, Value) {
+        let body = json!({ "seller_sol": orien_swap::solana::text(&[0x33; 32]), "wallet": hex::encode([0xcdu8; 32]) });
+        self.market.ask("POST", &format!("/api/market/orders/{id}/reserve"), Some(&self.maya), Some(body)).await
+    }
+
+    /// Posts an order, has Maya reserve it and records her lock without settling.
+    async fn filled(&self, pk: u8) -> i64 {
+        let (_, created) = self.post(pk, 4 * 3600).await;
+        let id = created["order"]["id"].as_i64().unwrap();
+        let (status, res) = self.reserve(id).await;
+        assert_eq!(status, StatusCode::OK, "{res}");
+        let escrow = orien_ledger::Escrow { to: orien_crypto::Hash32([0xab; 32]), amount: 100 * BOOK_ORN, hash: self.hash, until: 304 };
+        self.payments.locks.lock().unwrap().push((orien_crypto::Hash32([0xcd; 32]), id as u64, escrow));
+        let sol = orien_swap::solana::text(&[0x33; 32]);
+        store_for_tests(&self.market.app, |s| s.mark_funded_filled(id, 2, &sol, &hex::encode([0xcdu8; 32]), id as u64, FUNDED_NOW + 4 * 3600, None).unwrap());
+        id
+    }
+
+    fn settle(&self, t: i64) {
+        *self.chain.clock.lock().unwrap() = t;
+        orien_market::orders::settle_once(&self.market.app).unwrap();
+    }
+
+    fn state(&self, id: i64) -> (String, bool) {
+        let order = store_for_tests(&self.market.app, |s| s.funded_order(id).unwrap().unwrap());
+        (order.state, order.orn_claimed)
+    }
+}
+
+#[tokio::test]
+async fn an_old_orders_seller_is_paid_by_a_claim_that_landed_not_one_sent() {
+    let f = funded_market();
+    let id = f.filled(0x11).await;
+    *f.chain.lose_claims.lock().unwrap() = true;
+    f.settle(FUNDED_NOW);
+    assert_eq!(f.state(id), ("filled".into(), true), "sent, not landed");
+    f.settle(FUNDED_NOW + 60);
+    assert_eq!(f.chain.sent.lock().unwrap().len(), 1, "given time to land");
+    *f.chain.lose_claims.lock().unwrap() = false;
+    f.settle(FUNDED_NOW + 90);
+    assert_eq!(f.chain.sent.lock().unwrap().len(), 2, "sent again");
+    assert_eq!(f.state(id), ("done".into(), true));
+    assert_eq!(f.chain.claims.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn an_old_orders_orn_are_not_claimed_when_its_sol_might_not_follow() {
+    let f = funded_market();
+    // Too near the deadline.
+    let late = f.filled(0x11).await;
+    f.settle(FUNDED_NOW + 4 * 3600 - 600);
+    assert_eq!(f.state(late), ("filled".into(), false));
+    assert!(f.payments.claimed_locks.lock().unwrap().is_empty());
+    // Past it, back on the board only once the lock can't be claimed any more.
+    f.settle(FUNDED_NOW + 4 * 3600);
+    assert!(f.chain.reopens.lock().unwrap().is_empty());
+    *f.payments.epoch.lock().unwrap() = 304;
+    f.settle(FUNDED_NOW + 4 * 3600);
+    assert_eq!(f.state(late), ("open".into(), false));
+    // Reopened on Solana behind this server's back: the SOL isn't held for Maya.
+    let f = funded_market();
+    let gone = f.filled(0x11).await;
+    f.chain.orders.lock().unwrap().get_mut(&[0x11; 32]).unwrap().seller = [0x77; 32];
+    f.settle(FUNDED_NOW);
+    assert_eq!(f.state(gone), ("filled".into(), false));
+    assert!(f.payments.claimed_locks.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn an_old_order_closed_after_its_deadline_is_not_called_paid() {
+    let f = funded_market();
+    let id = f.filled(0x11).await;
+    *f.chain.lose_claims.lock().unwrap() = true;
+    f.settle(FUNDED_NOW);
+    f.settle(FUNDED_NOW + 4 * 3600);
+    f.chain.orders.lock().unwrap().clear();
+    let (_, synced) = f.market.ask("POST", &format!("/api/market/orders/{id}/sync"), Some(&f.maya), None).await;
+    assert_eq!(synced["order"]["state"], "cancelled", "{synced}");
+    // Gone before its deadline: only a claim does that.
+    let f = funded_market();
+    let id = f.filled(0x12).await;
+    *f.chain.lose_claims.lock().unwrap() = true;
+    f.settle(FUNDED_NOW + 60);
+    f.chain.orders.lock().unwrap().clear();
+    f.settle(FUNDED_NOW + 120);
+    assert_eq!(f.state(id), ("done".into(), true));
+}
+
+#[tokio::test]
+async fn an_old_order_is_reserved_only_with_time_to_settle_and_not_again_at_once() {
+    let f = funded_market();
+    let (status, res) = f.post(0x11, 2_399).await;
+    assert_eq!((status, res["error"].as_str()), (StatusCode::BAD_REQUEST, Some("a buy order must give its seller at least 40 minutes")));
+    let (_, created) = f.post(0x12, 2_400).await;
+    let id = created["order"]["id"].as_i64().unwrap();
+    assert_eq!(f.reserve(id).await.0, StatusCode::OK);
+    assert_eq!(f.reserve(id).await.0, StatusCode::OK, "asked again: theirs already");
+    // Never locked: it reopens, and Maya must leave it to others for a while.
+    f.settle(FUNDED_NOW + 2_400);
+    assert_eq!(f.chain.reopens.lock().unwrap().len(), 1);
+    let (status, res) = f.reserve(id).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(res["error"].as_str().unwrap().contains("try again in an hour"), "{res}");
+    // Nor right before the order expires.
+    let (_, created) = f.post(0x13, 4 * 3600).await;
+    *f.chain.clock.lock().unwrap() = FUNDED_NOW + 2_400 + 7 * 24 * 3600 - 2_000;
+    let (status, res) = f.reserve(created["order"]["id"].as_i64().unwrap()).await;
+    assert_eq!((status, res["error"].as_str()), (StatusCode::BAD_REQUEST, Some("This buy order doesn't have enough time left to sell into.")));
+}
+
+#[tokio::test]
+async fn one_account_cant_hold_an_order_with_parts_it_never_locks() {
+    use orien_market::books::settle_once;
+    let book = book_with_window(4 * 3600).await;
+    let (_, first) = book.reserve(&book.maya, 0x33, 100 * BOOK_ORN).await;
+    let (status, _) = book.reserve(&book.maya, 0x33, 100 * BOOK_ORN).await;
+    assert_eq!(status, StatusCode::OK);
+    // Giving one up frees nothing on Solana before its deadline.
+    let part = first["part"]["id"].as_i64().unwrap();
+    assert_eq!(book.market.ask("POST", &format!("/api/market/books/parts/{part}/abandon"), Some(&book.maya), None).await.0, StatusCode::OK);
+    let (status, res) = book.reserve(&book.maya, 0x33, 100 * BOOK_ORN).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(res["error"].as_str().unwrap().contains("already hold 2 parts"), "{res}");
+    assert_eq!(book.reserve(&book.ivy, 0x44, 100 * BOOK_ORN).await.0, StatusCode::OK, "others still can");
+    // Its time out, the order goes to others for an hour.
+    let _ = settle_once(&book.market.app).unwrap();
+    book.set_clock(BOOK_NOW + 4 * 3600);
+    let _ = settle_once(&book.market.app).unwrap();
+    let _ = settle_once(&book.market.app).unwrap();
+    let (status, res) = book.reserve(&book.maya, 0x33, 100 * BOOK_ORN).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(res["error"].as_str().unwrap().contains("try again in an hour"), "{res}");
+    book.set_clock(BOOK_NOW + 5 * 3600);
+    assert_eq!(book.reserve(&book.maya, 0x33, 100 * BOOK_ORN).await.0, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn parts_with_their_orn_locked_dont_count_against_a_seller() {
+    let book = book_with_window(4 * 3600).await;
+    for seq in 0..3 {
+        book.filled_part_of(100 * BOOK_ORN, seq, 304).await;
+    }
+    assert_eq!(book.reserve(&book.maya, 0x33, 100 * BOOK_ORN).await.0, StatusCode::OK);
+}
+
+impl Funded {
+    /// Locks the order's ORN as Maya's lock `seq` until epoch `until`, and
+    /// reports it: the answer.
+    async fn report(&self, id: i64, seq: u64, until: u64) -> (StatusCode, Value) {
+        let escrow = orien_ledger::Escrow { to: orien_crypto::Hash32([0xab; 32]), amount: 100 * BOOK_ORN, hash: self.hash, until };
+        self.payments.locks.lock().unwrap().push((orien_crypto::Hash32([0xcd; 32]), seq, escrow));
+        let body = json!({ "lock_from": hex::encode([0xcdu8; 32]), "lock_seq": seq });
+        self.market.ask("POST", &format!("/api/market/orders/{id}/fill"), Some(&self.maya), Some(body)).await
+    }
+}
+
+#[tokio::test]
+async fn an_old_orders_lock_too_long_or_too_late_is_refused_and_the_buyer_isnt_kept_waiting() {
+    let f = funded_market();
+    let (_, created) = f.post(0x11, 4 * 3600).await;
+    let id = created["order"]["id"].as_i64().unwrap();
+    assert_eq!(f.reserve(id).await.0, StatusCode::OK);
+    let (status, res) = f.report(id, 1, 307).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(res["error"].as_str().unwrap().contains("at most 6 epochs"), "{res}");
+    // With exactly the margin left it can no longer settle.
+    *f.chain.clock.lock().unwrap() = FUNDED_NOW + 4 * 3600 - 600;
+    let (status, res) = f.report(id, 2, 306).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(res["error"].as_str().unwrap().contains("too little time"), "{res}");
+    assert_eq!(f.state(id), ("open".into(), false));
+    // At the deadline the buyer has the order back, whatever the lock says.
+    f.settle(FUNDED_NOW + 4 * 3600);
+    assert_eq!(f.chain.reopens.lock().unwrap().len(), 1);
+    // It isn't sold again while Maya's locks could be claimed with its secret.
+    f.settle(FUNDED_NOW + 6 * 3600);
+    *f.payments.epoch.lock().unwrap() = 306;
+    let ivy = sign_in_for_tests(&f.market.app, "Ivy");
+    let body = json!({ "seller_sol": orien_swap::solana::text(&[0x44; 32]), "wallet": hex::encode([0xceu8; 32]) });
+    let path = format!("/api/market/orders/{id}/reserve");
+    let (status, res) = f.market.ask("POST", &path, Some(&ivy), Some(body.clone())).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(res["error"].as_str().unwrap().contains("still locked"), "{res}");
+    *f.payments.epoch.lock().unwrap() = 307;
+    assert_eq!(f.market.ask("POST", &path, Some(&ivy), Some(body)).await.0, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn an_old_orders_seller_is_paid_only_for_their_own_lock() {
+    let clock = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
+    let f = funded_market();
+    *f.chain.clock.lock().unwrap() = clock;
+    let (_, created) = f.post(0x11, 4 * 3600).await;
+    let id = created["order"]["id"].as_i64().unwrap();
+    assert_eq!(f.reserve(id).await.0, StatusCode::OK);
+    // Maya locks, but her time runs out before she reports it.
+    let escrow = orien_ledger::Escrow { to: orien_crypto::Hash32([0xab; 32]), amount: 100 * BOOK_ORN, hash: f.hash, until: 304 };
+    f.payments.locks.lock().unwrap().push((orien_crypto::Hash32([0xcd; 32]), 1, escrow));
+    let late = clock + 5 * 3600;
+    f.settle(late);
+    assert_eq!(f.chain.reopens.lock().unwrap().len(), 1);
+
+    let ivy = sign_in_for_tests(&f.market.app, "Ivy");
+    let ask = async |who: &str, what: &str, body: Value| f.market.ask("POST", &format!("/api/market/orders/{id}/{what}"), Some(who), Some(body)).await;
+    let sol = orien_swap::solana::text(&[0x44; 32]);
+    let (maya_wallet, ivy_wallet) = (hex::encode([0xcdu8; 32]), hex::encode([0xceu8; 32]));
+    let fill = |wallet: &str| json!({ "lock_from": wallet, "lock_seq": 1 });
+    let refused = |(status, res): (StatusCode, Value), why: &str| {
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(res["error"].as_str().unwrap().contains(why), "{res}");
+    };
+    // Ivy can't pass Maya's lock off as hers, nor reserve with Maya's wallet.
+    refused(ask(&ivy, "fill", fill(&maya_wallet)).await, "haven't reserved");
+    refused(ask(&ivy, "reserve", json!({ "seller_sol": sol, "wallet": maya_wallet })).await, "another account");
+    assert_eq!(ask(&ivy, "reserve", json!({ "seller_sol": sol, "wallet": ivy_wallet })).await.0, StatusCode::OK);
+    refused(ask(&ivy, "fill", fill(&maya_wallet)).await, "isn't from the wallet");
+    // Maya's own late report isn't paid to Ivy, and Ivy's sale waits for it.
+    refused(ask(&f.maya, "fill", fill(&maya_wallet)).await, "ran out");
+    let escrow = orien_ledger::Escrow { to: orien_crypto::Hash32([0xab; 32]), amount: 100 * BOOK_ORN, hash: f.hash, until: 304 };
+    f.payments.locks.lock().unwrap().push((orien_crypto::Hash32([0xce; 32]), 1, escrow));
+    refused(ask(&ivy, "fill", fill(&ivy_wallet)).await, "earlier seller");
+    f.settle(late + 60);
+    assert_eq!(f.state(id), ("open".into(), false));
+    assert!(f.payments.claimed_locks.lock().unwrap().is_empty());
+    assert!(f.chain.claims.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn an_old_order_filled_with_a_long_lock_before_the_limit_goes_back_if_its_secret_never_left() {
+    let clock = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
+    let sol = orien_swap::solana::text(&[0x33; 32]);
+    // Reported `left` seconds before its deadline, with a lock of 700 epochs.
+    let filled = async |left: i64| {
+        let f = funded_market();
+        *f.chain.clock.lock().unwrap() = clock;
+        let (_, created) = f.post(0x11, 4 * 3600).await;
+        let id = created["order"]["id"].as_i64().unwrap();
+        assert_eq!(f.reserve(id).await.0, StatusCode::OK);
+        f.chain.orders.lock().unwrap().get_mut(&[0x11; 32]).unwrap().fill_deadline = clock + left;
+        let _ = f.report(id, 1, 1_000).await;
+        store_for_tests(&f.market.app, |s| s.mark_funded_filled(id, 2, &sol, &hex::encode([0xcdu8; 32]), 1, clock + left, None).unwrap());
+        (f, id)
+    };
+    let (f, id) = filled(60).await;
+    f.settle(clock + 30);
+    assert_eq!(f.state(id), ("filled".into(), false), "not before its deadline");
+    f.settle(clock + 60);
+    assert_eq!((f.state(id), f.chain.reopens.lock().unwrap().len()), (("open".into(), false), 1));
+    assert!(f.payments.claimed_locks.lock().unwrap().is_empty());
+    let ivy = sign_in_for_tests(&f.market.app, "Ivy");
+    let body = json!({ "seller_sol": orien_swap::solana::text(&[0x44; 32]), "wallet": hex::encode([0xceu8; 32]) });
+    assert_eq!(f.market.ask("POST", &format!("/api/market/orders/{id}/reserve"), Some(&ivy), Some(body)).await.0, StatusCode::BAD_REQUEST, "not sold again before the lock ends");
+
+    // Reported in time: a claim may have been tried, so it waits and the founder is told.
+    let (f, id) = filled(3_600).await;
+    f.settle(clock + 3_600);
+    assert_eq!(f.state(id), ("filled".into(), false));
+    assert!(f.chain.reopens.lock().unwrap().is_empty());
+    assert!(f.market.app.alerts().in_trouble(&format!("funded-order-{id}-long-lock")));
+    // Nor does one whose secret is out go back.
+    let (f, id) = filled(60).await;
+    f.payments.claimed_locks.lock().unwrap().push((orien_crypto::Hash32([0xcd; 32]), 1, orien_crypto::Hash32([0xab; 32]), 100 * BOOK_ORN, [0x55; 32]));
+    f.settle(clock + 60);
+    assert_eq!(f.state(id), ("filled".into(), true));
+    assert!(f.chain.reopens.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_reservation_solana_refuses_doesnt_count_against_the_seller() {
+    let f = funded_market();
+    let (_, created) = f.post(0x11, 4 * 3600).await;
+    let id = created["order"]["id"].as_i64().unwrap();
+    let refused = Some("https://x: Transaction simulation failed: Error processing Instruction 0".to_string());
+    *f.chain.fill_error.lock().unwrap() = refused.clone();
+    for _ in 0..101 {
+        let (_, res) = f.reserve(id).await;
+        assert!(res["error"].as_str().unwrap().contains("simulation failed"), "{res}");
+    }
+    *f.chain.fill_error.lock().unwrap() = None;
+    assert_eq!(f.reserve(id).await.0, StatusCode::OK);
+
+    let book = book_with_window(4 * 3600).await;
+    *book.chain.fill_error.lock().unwrap() = refused;
+    let (_, res) = book.reserve(&book.maya, 0x33, 100 * BOOK_ORN).await;
+    assert!(res["error"].as_str().unwrap().contains("Solana didn't take the part"), "{res}");
+    *book.chain.fill_error.lock().unwrap() = None;
+    assert_eq!(book.reserve(&book.maya, 0x33, 100 * BOOK_ORN).await.0, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn a_stranger_cant_lock_an_email_out_of_sign_in() {
+    let market = Market::new();
+    let try_from = |from: &'static str, code: String| {
+        let body = json!({ "email": "maya@example.com", "code": code }).to_string();
+        let request = Request::builder().method("POST").uri("/api/market/email/finish").header(header::CONTENT_TYPE, "application/json").header("cf-connecting-ip", from);
+        router(market.app.clone()).oneshot(request.body(Body::from(body)).unwrap())
+    };
+    let mut code = market.app.code_for_tests("maya@example.com");
+    let bad = |code: &str| if code == "000000" { "111111".to_string() } else { "000000".to_string() };
+    for n in 0..30 {
+        if n % 4 == 0 {
+            code = market.app.another_code_for_tests("maya@example.com");
+        }
+        assert_eq!(try_from("203.0.113.9", bad(&code)).await.unwrap().status(), StatusCode::BAD_REQUEST);
+    }
+    assert_eq!(try_from("203.0.113.9", code.clone()).await.unwrap().status(), StatusCode::BAD_REQUEST, "out of tries, even with the right code");
+    assert_eq!(try_from("198.51.100.4", code).await.unwrap().status(), StatusCode::OK, "someone else still signs in");
 }

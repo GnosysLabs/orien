@@ -319,6 +319,7 @@ pub async fn set_picture(
     if !app.store().is_verified_wallet(account, &address).map_err(refused)? {
         return Err(Failure::Refused("verify this validator's wallet on your account first".into()));
     }
+    app.quotas.picture(account).map_err(refused)?;
     let jpeg = tokio::task::spawn_blocking(move || images::profile_picture(&body))
         .await
         .map_err(|e| Failure::Broken(e.into()))?

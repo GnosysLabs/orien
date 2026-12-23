@@ -14,10 +14,11 @@ serde.workspace = true
 serde_json.workspace = true
 getrandom.workspace = true
 blake3.workspace = true
+chacha20poly1305.workspace = true
 axum = "0.8"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "sync", "time"] }
 futures-util = { version = "0.3", default-features = false }
-rusqlite = { version = "0.37", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled", "fallible_uint"] }
 # Built from source, so the server builds the same on a Mac and for Linux.
 openssl = { version = "0.10", features = ["vendored"] }
 url = "2"
@@ -39,3 +40,5 @@ pulldown-cmark = { version = "0.13", default-features = false, features = ["html
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"
+# A pretend Solana, for whole sales of locked ORN.
+orien-swap = { path = "../swap", features = ["test-sol"] }

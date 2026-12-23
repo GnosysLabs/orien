@@ -6,7 +6,7 @@ import type { ExplorerRead } from './explorer.ts';
 import type { Miner } from './miner.ts';
 import type { Payments, PaymentState } from './payments.ts';
 import type { Stakes } from './staking.ts';
-import type { OrienExchange } from './exchange.ts';
+import type { OrienExchange, Sellable } from './exchange.ts';
 import type { WalletManager } from './management.ts';
 import type { SettingsService } from './settings.ts';
 
@@ -76,6 +76,8 @@ export interface WalletControls {
     /** Orien's own exchange, when this build and wallet can reach it. */
     orien?: OrienExchange;
   };
+  /** What the wallet has free and in sell orders, also where there is no Exchange page (the iPhone). */
+  sellable?(): Promise<Sellable>;
   apps?: AppsClient;
   community?: CommunityClient;
   miner?: Miner;

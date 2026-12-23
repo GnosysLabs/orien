@@ -43,5 +43,25 @@ PrivateDevices=true
 ReadWritePaths=/var/lib/orien-netviz
 UMask=0077
 
+# Nor any part of the system itself: no kernel settings, modules or logs, no
+# clock or hostname, no namespaces, no extra powers, and only the system calls
+# an ordinary service makes. Any other call fails, rather than ending it.
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+CapabilityBoundingSet=
+# Netlink is how name lookups learn which addresses this computer has.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
 [Install]
 WantedBy=multi-user.target

@@ -7,11 +7,11 @@
   import { display } from '../../preferences.svelte.ts';
   import CopyButton from '../../components/CopyButton.svelte';
   import Mark from '../../components/Mark.svelte';
-  import { errorText, pricePerOrn, shown, validAddress, type Order } from '../../services/exchange.ts';
+  import { errorText, orderSale, pricePerOrn, shown, validAddress, type Order } from '../../services/exchange.ts';
   import { toUnits } from '../../services/staking.ts';
   import Loading from '../../components/Loading.svelte';
   import { cancelButton, cancelStatus, idle, tapCancel } from './cancelling.ts';
-  import { approx, exchangeFailure, moving, sample, stageLine } from './copy.ts';
+  import { approx, exchangeFailure, LOCKS, moving, saleLine, saleNote, sample, stageLine } from './copy.ts';
   import { engineText } from './engine.ts';
   import { heldStatus, isHeld, isSelling } from './held.ts';
   import Held from './Held.svelte';
@@ -20,7 +20,7 @@
   import ShareOffer from './ShareOffer.svelte';
 
   // One order or sale: what it is, how far along, and what is asked of the person.
-  let { session, order, back }: { session: ExchangeSession; order?: Order; back: () => void } = $props();
+  let { session, order, gone = false, back }: { session: ExchangeSession; order?: Order; /** It is no longer among the wallet's orders. */ gone?: boolean; back: () => void } = $props();
   const d = display();
   const { t, format, settings } = d;
   let busy = $state(false);
@@ -47,23 +47,34 @@
   // Paying: a buy order waiting for its SOL, or a taken offer the wallet is
   // paying (it pays as soon as the offer is taken).
   const paying = $derived(!!order && buying && (order.stage === 'pay' || (offer && order.stage === 'waiting' && (order.fromWallet || !!order.shortBy))));
-  const stopped = $derived(order?.stage === 'cancelled' || (!!order && cancelling.done.includes(order.id)));
-  const said = $derived(order ? cancelStatus(cancelling, order.id, order.stage) : null);
-  const card = $derived(order && !stopped && !said ? cardOf(order, session.offers, session.book?.offers ?? []) : undefined);
-  const button = $derived(order?.canCancel && !stopped ? cancelButton(cancelling, order.id, 'Cancel') : null);
+  const stopped = $derived(order?.stage === 'cancelled' || (gone && order?.locked && order.stage === 'returning') || (!!order && cancelling.done.includes(order.id)));
+  /** A sell order with its ORN locked: where it stands, from the cancel on as on their way back. */
+  const going = $derived.by(() => {
+    const stage = order && orderSale(order, session.offers);
+    return stage && order && cancelling.done.includes(order.id) ? 'returning' : stage;
+  });
+  /** Its ORN are back: such an order leaves the list. */
+  const returned = $derived(gone && going === 'returning');
+  const sale = $derived(returned ? undefined : going);
+  const said = $derived(order && !going ? cancelStatus(cancelling, order.id, order.stage) : null);
+  const card = $derived(order && !stopped && !said && sale !== 'returning' ? cardOf(order, session.offers, session.book?.offers ?? []) : undefined);
+  const button = $derived(order?.canCancel && !stopped && sale !== 'returning' ? cancelButton(cancelling, order.id, 'Cancel') : null);
   // A take whose SOL is going back: the ORN never arrive, so no step is under way.
-  const halted = $derived(stopped || order?.stage === 'refunding');
+  const halted = $derived(stopped || order?.stage === 'refunding' || sale === 'returning');
   // The checklist: where the order is in it, one line per thing that happens, so every
   // check is ticked as it happens. i < step: done; i === step: under way.
   const step = $derived.by(() => {
     if (!order) return 0;
     const at = (stages: Record<string, number>, otherwise: number) => stages[order.stage] ?? otherwise;
+    if (order.locked) return at({ locking: 0, open: 2, returning: 1, paying: 2, done: 4 }, 0);
     if (offer && selling) return at({ open: 0, approve: 1, locking: 1, reply: 2, paying: 2, claiming: 3, done: 4 }, 1);
     if (offer) return at({ waiting: 0, pay: 1, locking: 1, confirming: 2, claim: 3, refunding: 2, done: 4 }, 0);
     if (buying) return at({ pay: 0, opening: 1, registering: 1, open: 3, settling: 3, cancelling: 3, done: 4 }, 1);
     return at({ reserving: 0, locking: 1, settling: 2, reporting: 2, cancelling: 2, done: 4 }, 1);
   });
-  const steps = $derived(offer && selling
+  const steps = $derived(order?.locked
+    ? [t('Locking your ORN'), t('Live on the order book'), t('SOL arrives in your Solana balance')]
+    : offer && selling
     ? [t('Posted · waiting for a buyer'), t('A buyer took it · locking your ORN'), t('The buyer locks their SOL'), t('SOL arrives in your Solana balance')]
     : offer
     ? [t('The seller locks their ORN'), t('Your SOL is locked for the seller'), t('The seller takes the SOL'), t('Your ORN arrive in your wallet')]
@@ -71,6 +82,8 @@
     ? [t('Waiting for payment'), t('Locking on Solana'), t('Live on the order book'), t('Done · ORN in your wallet')]
     : [t('Reserving the order'), t('Locking your ORN'), t('Finishing the sale'), t('Done · SOL in your Solana balance')]);
   const live = $derived(!!order && buying && order.kind !== 'offer' && order.stage === 'open');
+  /** Nothing is waited for from this wallet: it can be closed. */
+  const resting = $derived(live || sale === 'open');
   const before = $derived(order?.expiry ? new Date(order.expiry * 1000).toLocaleTimeString(settings.language, { hour: 'numeric', minute: '2-digit' }) : '');
   const price = $derived(order ? pricePerOrn(toUnits(order.orn), toUnits(order.sol)) : null);
 
@@ -117,20 +130,24 @@
         <header><strong>{t('Order progress')}</strong></header>
         <ol class="steps">
           {#each steps as label, i}
-            <li class:done={i < step} class:now={i === step && !halted && !live}>
-              {#if i < step}<Check size={15}/>{:else if i === step && !halted && !live}<LoaderCircle size={15} class="spin"/>{:else}<Circle size={15}/>{/if}
+            <li class:done={i < step} class:now={i === step && !halted && !resting}>
+              {#if i < step}<Check size={15}/>{:else if i === step && !halted && !resting}<LoaderCircle size={15} class="spin"/>{:else}<Circle size={15}/>{/if}
               <span>{label}</span>
             </li>
           {/each}
         </ol>
-        <p class="status" class:good={live || order.stage === 'done'} role="status">
-          {#if said}{t(said)}
+        <p class="status" class:good={resting || order.stage === 'done'} role="status">
+          {#if sale && (sale !== 'open' || order.needsApproval)}{saleLine(sale, order, d)}
+          {:else if said}{t(said)}
           {:else if stopped}{t('Stopped')}
           {:else if order.stage === 'done'}{t('✓ Complete')}
-          {:else if live}{t('✓ Live on the order book (safe to leave)')}
+          {:else if resting}{t('✓ Live on the order book (safe to leave)')}
           {:else if isHeld(order)}{t(heldStatus(order, Date.now() / 1000))}
           {:else}{stageLine(order, d)}{/if}
         </p>
+        {#if returned}<p class="fine">{t('Your ORN are back in your balance.')}</p>
+        {:else if sale === 'returning' || (sale && cancelling.confirming === order.id)}{#if !order.problem}<p class="fine">{saleNote(order, d)}</p>{/if}
+        {:else if sale}<p class="fine">{t(LOCKS)}</p>{/if}
         {#if !said && !stopped && (isHeld(order) || isSelling(order))}<div class="about"><Held {order}/></div>{/if}
         {#if stopped && order.cancelledWhy}<p class="fine">{engineText(order.cancelledWhy, d)}</p>{/if}
         {#if live && order.ornBought}<p class="fine">{format('{0} of {1} ORN bought', shown(order.ornBought), shown(order.orn))}</p>{/if}
@@ -153,7 +170,7 @@
             <button class="action" disabled={busy || button.disabled} aria-busy={cancelling.working === order.id} onclick={cancel} onblur={() => { if (cancelling.working === undefined) cancelling = { ...cancelling, confirming: undefined }; }}>
               {button.label !== 'Cancel' ? t(button.label) : order.kind === 'offer' ? t('Cancel order') : live ? t('Cancel buy order & return SOL') : t('Cancel buy order')}</button>
           {/if}
-          <button class="action" class:primary={order.finished || live || stopped} onclick={back}>{order.finished || stopped ? t('Done') : t('Back to Exchange')}</button>
+          <button class="action" class:primary={order.finished || resting || stopped} onclick={back}>{order.finished || stopped ? t('Done') : t('Back to Exchange')}</button>
         </div>
       </section>
 

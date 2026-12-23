@@ -14,7 +14,7 @@
   import SolanaSwapAction from './SolanaSwapAction.svelte';
   import Activity from '../activity/Activity.svelte';
   import { indexActivity, matches, startOfPeriod, type Filter, type Period } from '../activity/activity.ts';
-  import { formatAmount } from '../../services/amount.ts';
+  import { briefAmount, formatAmount } from '../../services/amount.ts';
   import { loadNetworkBalances, payments, type HistoryPage, type Payment, type NetworkHome } from '../../services/portfolio.ts';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import ArrowDownLeft from '@lucide/svelte/icons/arrow-down-left';
@@ -30,7 +30,7 @@
   import type { TransferQuote, TransferReceipt } from '../../services/payments.ts';
   import type { Snapshot, Unit } from '../../services/wallet.ts';
 
-  let { market, snapshot, client, close, select, tab, privacy, present, phoneTransfers, swap, inspect = false,
+  let { market, snapshot, inOrders, client, close, select, tab, privacy, present, phoneTransfers, swap, inspect = false,
     sending = $bindable(false), launch, start = $bindable() }: {
     /** Where the person's currency and its rate come from; dollars without it. */
     market?: ExchangeSession;
@@ -39,10 +39,10 @@
     launch?: (target: TransferTarget) => void; start?: TransferTarget;
     present?: (state: NetworkHome) => void;
     tab?: number; privacy?: () => void;
-    snapshot: Snapshot; client: PortfolioClient; close: () => void;
+    snapshot: Snapshot; /** ORN locked in sell orders, beside the balance. */ inOrders?: string; client: PortfolioClient; close: () => void;
     select: (unit: Unit, action?: 'Send' | 'Receive') => void;
   } = $props();
-  const { settings, t } = display();
+  const { settings, t, format } = display();
   const owner = $derived(snapshot.overview.address);
   const currency = $derived(perDollar(market?.money ?? 'usd', market?.rates ?? {}));
   const cash = $derived(new Intl.NumberFormat(settings.language, { style: 'currency', currency: currency.code.toUpperCase() }));
@@ -77,7 +77,7 @@
   let lookup = 0;
 
   const rows = $derived.by((): Holding[] => {
-    const list: Holding[] = [{ chain: -2, unit: 'ORN', name: 'Orien', balance: snapshot.overview.balance, existing: 'ORN', address: owner }];
+    const list: Holding[] = [{ chain: -2, unit: 'ORN', name: 'Orien', balance: snapshot.overview.balance, inOrders, existing: 'ORN', address: owner }];
     for (const unit of ['SOL', 'USDC', 'USDT'] as const) {
       list.push({ chain: solana, unit, name: 'Solana', address: catalog?.addresses?.solana,
         balance: unit === 'USDT' ? balances[solana]?.USDT ?? null : snapshot.otherAssets?.find(a => a.unit === unit)?.balance ?? null,
@@ -553,6 +553,7 @@
           {#if !settings.hidden && prices[asset.unit] && quantity(asset.balance) !== null}
             <small>{cash.format(quantity(asset.balance)! * prices[asset.unit]!)} {currency.code.toUpperCase()}</small>
           {/if}
+          {#if !settings.hidden && asset.inOrders}<small>{format('{0} ORN in sell orders', briefAmount(asset.inOrders))}</small>{/if}
         </div>
       {/if}
     </div>
@@ -564,7 +565,7 @@
           save();
         }}/>
       <div class="sources">
-        <p>Estimates use CoinGecko and the latest ORN/SOL trade within 24 hours. Totals exclude unpriced assets, unavailable balances and staked ORN. Bitcoin includes confirmed funds only.</p>
+        <p>Estimates use CoinGecko and the latest ORN/SOL trade within 24 hours. Totals count ORN in sell orders, and leave out unpriced assets, unavailable balances and staked ORN. Bitcoin includes confirmed funds only.</p>
         <p>Balances use Blockstream, PublicNode and Orien’s Solana relay. Activity checks public addresses with Blockscout, Routescan, Binplorer or SQD. Payment status may share a transaction ID with the network’s public RPC or dRPC on Polygon. Missing Arbitrum payments may also require an address check with Arbitrum’s public RPC.</p>
       </div>
     {:else}

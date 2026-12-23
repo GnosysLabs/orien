@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
   import ArrowRightLeft from '@lucide/svelte/icons/arrow-right-left';
   import Eye from '@lucide/svelte/icons/eye';
   import EyeOff from '@lucide/svelte/icons/eye-off';
@@ -6,22 +7,24 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
   import ArrowDownLeft from '@lucide/svelte/icons/arrow-down-left';
-  import { formatAmount } from '../../services/amount.ts';
+  import { briefAmount, formatAmount } from '../../services/amount.ts';
   import { display } from '../../preferences.svelte.ts';
-  import type { Panel } from './panels.ts';
+  import type { Destination } from './panels.ts';
   import type { Snippet } from 'svelte';
   import Skeleton from '../../components/Skeleton.svelte';
 
-  let { worth, asset, staked, open, togglePrivacy, canSend, canReceive = true, pending, swap }: {
+  let { worth, asset, staked, inOrders, open, togglePrivacy, canSend, canReceive = true, pending, swap }: {
     /** What the balance comes to in the person's own currency. */
     worth?: Snippet;
     swap?: () => void;
     canSend: boolean; canReceive?: boolean; pending: boolean;
     asset: { unit: string; balance: string | null; loading?: boolean }; staked: string | null;
-    open: (panel: Panel) => void; togglePrivacy: () => void;
+    /** ORN locked in the wallet's sell orders: not in the balance, still the person's. */
+    inOrders?: string;
+    open: (page: Destination) => void; togglePrivacy: () => void;
   } = $props();
   const view = display();
-  const { t, settings } = view;
+  const { t, format, settings } = view;
   // While the wallet is first read, a placeholder rather than a dash.
   const reading = $derived(!settings.hidden && asset.balance === null && !!asset.loading);
   const balance = $derived(settings.hidden ? '••••••' : asset.balance === null ? '—' :
@@ -44,10 +47,19 @@
       {#if reading}<span class="reading"><Skeleton width="100%" height="30px"/></span>{:else}{balance.split('.')[0]}{#if balance.includes('.')}<span>.{balance.split('.')[1]}</span>{/if}{/if}<small>{asset.unit}</small>
     </button>
     {#if !settings.hidden && asset.balance !== null}{@render worth?.()}{/if}
-    {#if !settings.hidden && asset.unit === 'ORN' && staked}
-      <button class="stake" onclick={() => open('Staking')}>
-        <Layers size={14}/>{view.expanded ? formatAmount(staked, true) : staked} {t('ORN staked')}<ChevronRight size={13}/>
-      </button>
+    {#if !settings.hidden && asset.unit === 'ORN' && (staked || inOrders)}
+      <div class="aside">
+        {#if staked}
+          <button class="stake" onclick={() => open('Staking')}>
+            <Layers size={14}/>{view.expanded ? formatAmount(staked, true) : staked} {t('ORN staked')}<ChevronRight size={13}/>
+          </button>
+        {/if}
+        {#if inOrders}
+          <button class="stake" onclick={() => open('Exchange')}>
+            <ArrowLeftRight size={14}/>{format('{0} ORN in sell orders', briefAmount(inOrders, view.expanded))}<ChevronRight size={13}/>
+          </button>
+        {/if}
+      </div>
     {/if}
   </div>
   <div class="actions">
@@ -72,6 +84,7 @@
   .amount .reading { display: inline-block; vertical-align: -3px; width: 168px; max-width: 46vw; }
   .amount.long { font-size: 28px; }
   small { font-size: 18px; letter-spacing: -.018em; color: var(--dim); font-weight: 480; margin-left: 9px; }
+  .aside { display: flex; flex-wrap: wrap; gap: 4px 20px; }
   .stake { font-size: 12.5px; gap: 6px; color: var(--dim); }
   .stake:hover { color: var(--ink); }
   .actions { gap: 8px; flex-wrap: wrap; }

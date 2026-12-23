@@ -32,7 +32,7 @@ pub const MAX_BOOK_ORDERS: i64 = 20;
 const FILL_LANDS_SECONDS: u64 = 300;
 /// ORN are claimed for the buyer only with at least this long left to pay the
 /// seller on Solana: once the buyer has the ORN, the seller's SOL must follow.
-const CLAIM_MARGIN_SECONDS: i64 = 600;
+pub(crate) const CLAIM_MARGIN_SECONDS: i64 = 600;
 /// A part still reserved or filled this long after its deadline is stuck: the
 /// release that should have given it back isn't landing. One still
 /// orn_claimed is stuck too: the seller's SOL claim never landed, and the
@@ -59,6 +59,28 @@ const LOCK_MARGIN_SECONDS: i64 = 1800;
 const LOCK_SIGN_SECONDS: i64 = 1800;
 /// The longest a part is held where its order's own limit isn't known yet.
 const LONGEST_HOLD_SECONDS: i64 = 5 * 3600;
+/// The most parts of one order an account may hold on Solana without having
+/// locked its ORN: an order has only `book::SLOTS` places, and a part given
+/// up still takes one until its deadline.
+const MAX_UNLOCKED_OF_ORDER: i64 = 2;
+/// The most it may hold so over all orders.
+const MAX_UNLOCKED: i64 = 10;
+/// After a part whose ORN never came runs out, how long before the same
+/// account may take another of that order.
+pub(crate) const UNFILLED_COOLDOWN_SECONDS: i64 = 3600;
+/// The most reservations one account makes in a day (UTC) that don't end in
+/// a sale. One Solana refuses isn't counted, and one sold is given back.
+const RESERVATIONS_A_DAY: u64 = 100;
+/// The most reservations one account makes in a day (UTC), sold or not. Two
+/// accounts selling to each other could otherwise spend everyone's share of
+/// the relayer's fees.
+const ALL_RESERVATIONS_A_DAY: u64 = 300;
+/// What the relayer spends on a reservation, in lamports: the fill, and what
+/// ends it (the SOL claim or the release), with one to spare.
+const RESERVATION_FEES: u64 = 3 * orien_swap::sol::FEE;
+/// The most the relayer spends on new reservations in a day (UTC): 0.05 SOL,
+/// some 3,300 of them. Claims, releases and refunds are never held back.
+const RESERVATION_FEES_A_DAY: u64 = 50_000_000;
 /// Said to a seller when an order can't give a part long enough.
 pub const TOO_LITTLE_TIME: &str = "This buy order doesn't have enough time left to sell into.";
 
@@ -75,7 +97,7 @@ pub fn fill_window(epoch_seconds: Option<u64>) -> i64 {
 /// The most epochs past Orien's own a seller's lock may run (`until`): the
 /// wallet locks to latest + 3; more only keeps the buyer's SOL held longer
 /// if this server can't claim in time.
-const MAX_LOCK_EPOCHS: u64 = 6;
+pub(crate) const MAX_LOCK_EPOCHS: u64 = 6;
 
 /// Whether an order with `max_fill_window` (None: not known yet) and
 /// `expiry` can give a part `window` long at time `t`: its deadline,
@@ -104,7 +126,7 @@ fn gone_reads(missing: Option<(i64, i64)>, t: i64) -> ((i64, i64), bool) {
 /// last SOL claim was sent and whether it has landed: `Some(true)` landed
 /// without error, `Some(false)` landed with one, `None` not seen yet.
 #[derive(Debug, PartialEq, Eq)]
-enum ClaimStep {
+pub(crate) enum ClaimStep {
     /// The seller's SOL claim landed: the part is done.
     Done,
     /// Send the SOL claim (again).
@@ -113,7 +135,7 @@ enum ClaimStep {
     Wait,
 }
 
-fn orn_claimed_step(sent: Option<(i64, Option<bool>)>, deadline: i64, t: i64) -> ClaimStep {
+pub(crate) fn orn_claimed_step(sent: Option<(i64, Option<bool>)>, deadline: i64, t: i64) -> ClaimStep {
     let may_send = t + LAST_CLAIM_SECONDS < deadline;
     match sent {
         Some((_, Some(true))) => ClaimStep::Done,
@@ -152,7 +174,7 @@ fn release_slots(on_chain: &[book::Part], parts: &[BookPart], t: i64, cleared: &
 
 /// What Orien says of a filled part's ORN lock.
 #[derive(Debug, PartialEq, Eq)]
-enum LockSays {
+pub(crate) enum LockSays {
     /// Its secret is out: the lock was claimed for the buyer.
     Revealed,
     /// Never claimed, and it can't be any more: a proof of the state at
@@ -169,7 +191,7 @@ enum LockSays {
 /// when the lock was reported (the proven lock's own wins when later).
 /// A secret is readable in the state for `REVEALED_EPOCHS`: past that
 /// (less some slack), a missing one proves nothing.
-fn lock_says(lock: &Result<Option<orien_net::client::ProvenLock>>, until: Option<u64>) -> LockSays {
+pub(crate) fn lock_says(lock: &Result<Option<orien_net::client::ProvenLock>>, until: Option<u64>) -> LockSays {
     let Ok(Some(proven)) = lock else { return LockSays::Unknown };
     if proven.secret.is_some() {
         return LockSays::Revealed;
@@ -188,14 +210,14 @@ fn lock_says(lock: &Result<Option<orien_net::client::ProvenLock>>, until: Option
 /// Whether finding a filled part's secret out is worth an alarm: not while
 /// the seller's SOL can still be claimed (this server's own ORN claim
 /// landed with its answer lost, say), only once it is too late for that.
-fn secret_out_alarms(deadline: i64, t: i64) -> bool {
+pub(crate) fn secret_out_alarms(deadline: i64, t: i64) -> bool {
     t + LAST_CLAIM_SECONDS >= deadline
 }
 
 /// What became of a filled part gone from Solana, by `gone_after_orn_claimed`
 /// (None: seen there before this was kept) and what Orien says.
 #[derive(Debug, PartialEq, Eq)]
-enum FilledGone {
+pub(crate) enum FilledGone {
     /// Claimed for the seller (only a claim takes a part before its
     /// deadline): the seller's wallet claimed it once the secret was out.
     Done,
@@ -210,7 +232,7 @@ enum FilledGone {
     Wait,
 }
 
-fn filled_gone_step(claim_landed: bool, seen: Option<(i64, i64)>, t: i64, says: LockSays) -> FilledGone {
+pub(crate) fn filled_gone_step(claim_landed: bool, seen: Option<(i64, i64)>, t: i64, says: LockSays) -> FilledGone {
     if claim_landed {
         return FilledGone::Done;
     }
@@ -235,7 +257,7 @@ fn filled_gone_step(claim_landed: bool, seen: Option<(i64, i64)>, t: i64, says: 
 /// only released after it. `seen` is its deadline and when it was last
 /// seen there; `t` is Solana's time now. "unsure" when it was last seen
 /// before the deadline and is noticed gone after it.
-fn gone_after_orn_claimed(seen: Option<(i64, i64)>, t: i64) -> &'static str {
+pub(crate) fn gone_after_orn_claimed(seen: Option<(i64, i64)>, t: i64) -> &'static str {
     match seen {
         None => "unsure", // never seen there: no evidence it was claimed
         Some((deadline, at)) if at >= deadline => "released",
@@ -350,6 +372,8 @@ pub struct FakeBookChain {
     pub lose_claims: Mutex<bool>,
     /// Claims sent, by signature, and whether each landed.
     pub claims: Mutex<Vec<(String, bool)>>,
+    /// While set, fills fail with this error.
+    pub fill_error: Mutex<Option<String>>,
 }
 
 impl FakeBookChain {
@@ -364,6 +388,7 @@ impl FakeBookChain {
             expired: Mutex::default(),
             lose_claims: Mutex::default(),
             claims: Mutex::default(),
+            fill_error: Mutex::default(),
         }
     }
 }
@@ -382,6 +407,9 @@ impl BookChain for FakeBookChain {
         Ok(self.orders.lock().unwrap().get(order).cloned())
     }
     fn fill(&self, order: &Pubkey, index: usize, hash: &[u8; 32], proof: &[[u8; 32]; book::DEPTH], seller: &Pubkey, orn: u64, window: i64) -> Result<String> {
+        if let Some(error) = self.fill_error.lock().unwrap().clone() {
+            bail!(error);
+        }
         let t = *self.clock.lock().unwrap();
         let mut map = self.orders.lock().unwrap();
         let acct = map.get_mut(order).ok_or_else(|| anyhow!("no order"))?;
@@ -879,6 +907,36 @@ impl Store {
         self.book_part(self.db.last_insert_rowid())?.ok_or_else(|| anyhow!("just written"))
     }
 
+    /// Whether `seller` may take another part of `order` at Solana time `t`,
+    /// parts there being held for `window`.
+    fn may_reserve_book_part(&self, order: i64, seller: i64, t: i64, window: i64) -> Result<()> {
+        // Still on Solana with no lock reported. Where its deadline was never
+        // read, counted from when it was made.
+        const HELD: &str = "seller = ?1 AND lock_from IS NULL AND (state = 'reserved'
+            OR (state = 'released' AND CASE WHEN seen_deadline IS NULL THEN created + ?3 > ?4 ELSE seen_deadline > ?2 END))";
+        let (all, here): (i64, i64) = self.db.query_row(
+            &format!("SELECT COUNT(*), COALESCE(SUM(order_id = ?5), 0) FROM book_parts WHERE {HELD}"),
+            params![seller, t, window, now() as i64, order],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        if here >= MAX_UNLOCKED_OF_ORDER {
+            bail!("you already hold {here} parts of this order without having locked your ORN; finish those, or wait until their time runs out");
+        }
+        if all >= MAX_UNLOCKED {
+            bail!("you already hold {all} parts of buy orders without having locked your ORN; finish those, or wait until their time runs out");
+        }
+        let lapsed: bool = self.db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM book_parts WHERE order_id = ?1 AND seller = ?2 AND lock_from IS NULL AND state = 'released'
+                AND seen_deadline <= ?3 AND seen_deadline > ?3 - ?4)",
+            params![order, seller, t, UNFILLED_COOLDOWN_SECONDS],
+            |r| r.get(0),
+        )?;
+        if lapsed {
+            bail!("your last part of this order ran out before your ORN were locked; try again in an hour");
+        }
+        Ok(())
+    }
+
     fn set_book_part(&self, id: i64, state: &str) -> Result<()> {
         let finished = matches!(state, "done" | "released" | "failed").then(now);
         self.db.execute(
@@ -968,6 +1026,66 @@ impl Store {
     }
 }
 
+/// What the relayer's fees for new reservations are counted under.
+const RELAYER: &str = "solana reservations";
+
+fn reservations_of(seller: i64) -> String {
+    format!("reservations of {seller}")
+}
+
+fn all_reservations_of(seller: i64) -> String {
+    format!("all reservations of {seller}")
+}
+
+/// Counts one more reservation by `seller` that the relayer pays for, or
+/// refuses it past the day's limits. The day it is counted on.
+pub(crate) fn take_reservation(app: &crate::api::App, seller: i64) -> Result<u64> {
+    let day = now() / 86_400;
+    if app.store_lock().payer_day_take(&all_reservations_of(seller), day, ALL_RESERVATIONS_A_DAY, 1)?.is_none() {
+        bail!("you have sold into as many buy orders as one account can in a day; try again tomorrow");
+    }
+    if app.store_lock().payer_day_take(&reservations_of(seller), day, RESERVATIONS_A_DAY, 1)?.is_none() {
+        app.store_lock().payer_day_give(&all_reservations_of(seller), day, 1)?;
+        bail!("you have taken as many buy orders without selling as one account can in a day; try again tomorrow");
+    }
+    let taken = app.store_lock().payer_day_take(RELAYER, day, RESERVATION_FEES_A_DAY, RESERVATION_FEES)?;
+    match taken {
+        Some(0) => app.alerts().fine(RELAYER, "Buy orders can be sold into again."),
+        Some(_) => {}
+        None => {
+            app.alerts().trouble_every(
+                RELAYER,
+                "The Solana relayer has spent its fees for new reservations today: nobody can sell into a buy order until tomorrow (UTC). What is under way still settles.".into(),
+                std::time::Duration::from_secs(86_400),
+            );
+            let store = app.store_lock();
+            store.payer_day_give(&reservations_of(seller), day, 1)?;
+            store.payer_day_give(&all_reservations_of(seller), day, 1)?;
+            bail!("too many buy orders were taken today; try again tomorrow");
+        }
+    }
+    Ok(day)
+}
+
+/// A reservation counted on `day` that couldn't be sent to Solana. It and
+/// the relayer's fees are given back only when Solana surely took none:
+/// otherwise the day's limits could be passed.
+pub(crate) fn reservation_refused(app: &crate::api::App, seller: i64, day: u64, error: &anyhow::Error) -> Result<()> {
+    if crate::order_solana::refused_unsent(error) {
+        let store = app.store_lock();
+        store.payer_day_give(&reservations_of(seller), day, 1)?;
+        store.payer_day_give(&all_reservations_of(seller), day, 1)?;
+        store.payer_day_give(RELAYER, day, RESERVATION_FEES)?;
+    }
+    Ok(())
+}
+
+/// A reservation of `seller`'s counted on `day` ended in a sale, so it no
+/// longer counts against them. Its fees were spent and still count.
+pub(crate) fn reservation_sold(store: &Store, seller: i64, day: u64) -> Result<()> {
+    store.payer_day_give(&reservations_of(seller), day, 1)
+}
+
 /// Serializes reserving parts, so two sellers never get the same secret.
 static RESERVING: Mutex<()> = Mutex::new(());
 
@@ -1002,12 +1120,15 @@ pub fn reserve(app: &crate::api::App, chain: &dyn BookChain, id: i64, seller: i6
     let lamports = acct.share(orn).ok_or_else(|| {
         anyhow!("sell at least 0.01 SOL worth, and leave at least 0.01 SOL of the order (or fill all of it)")
     })?;
+    app.store_lock().may_reserve_book_part(id, seller, t, window)?;
     let secrets = app.store_lock().book_secrets(id)?;
     let index = app.store_lock().book_free_index(id, acct.used)?.ok_or_else(|| anyhow!("that order has no parts left to give"))?;
     let hash = secrets.hash(index);
+    let day = take_reservation(app, seller)?;
     let part = app.store_lock().insert_book_part(id, index, &hash, seller, &solana::text(seller_sol), orn, lamports)?;
     if let Err(e) = chain.fill(&order_pk, index, &hash, &secrets.proof(index), seller_sol, orn, window) {
         app.store_lock().set_book_part(part.id, "failed")?;
+        reservation_refused(app, seller, day, &e)?;
         return Err(e.context("Solana didn't take the part"));
     }
     Ok(part)
@@ -1264,7 +1385,11 @@ fn send_sol_claim(app: &Arc<crate::api::App>, chain: &dyn BookChain, order: &Boo
 
 /// The seller's SOL claim landed: the part is done, and both are told.
 fn part_done(app: &Arc<crate::api::App>, order: &BookOrder, part: &BookPart) -> Result<()> {
-    app.store_lock().set_book_part(part.id, "done")?;
+    {
+        let store = app.store_lock();
+        store.set_book_part(part.id, "done")?;
+        reservation_sold(&store, part.seller, part.created / 86_400)?;
+    }
     notify(app, order, part);
     Ok(())
 }
@@ -1420,6 +1545,49 @@ pub fn watch(app: Arc<crate::api::App>) {
 #[cfg(test)]
 mod stuck_tests {
     use super::*;
+
+    #[test]
+    fn only_reservations_that_reached_solana_and_didnt_sell_count_against_a_seller() {
+        let folder = std::env::temp_dir().join(format!("reservations-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let network = Arc::new(crate::wallets::Fake::default());
+        let app = crate::api::App::new(Store::in_memory().unwrap(), crate::images::Folder::open(&folder).unwrap(), "https://orien.network", true, crate::mail::Mailer::log_only(), crate::screen::Screener::off(), network, &"0".repeat(64)).unwrap();
+        let spent = |who: &str| -> u64 { app.store_lock().db.query_row("SELECT spent FROM payer_days WHERE wallet = ?1", [who], |r| r.get::<_, i64>(0)).unwrap() as u64 };
+        let refused = anyhow!("https://x: Transaction simulation failed: Error processing Instruction 0");
+        for _ in 0..RESERVATIONS_A_DAY + 5 {
+            let day = take_reservation(&app, 7).unwrap();
+            reservation_refused(&app, 7, day, &refused).unwrap();
+        }
+        assert_eq!((spent(&reservations_of(7)), spent(RELAYER)), (0, 0));
+        // One that may have been taken still counts toward the fees.
+        let day = take_reservation(&app, 7).unwrap();
+        reservation_refused(&app, 7, day, &anyhow!("cannot reach https://x")).unwrap();
+        assert_eq!((spent(&reservations_of(7)), spent(&all_reservations_of(7)), spent(RELAYER)), (1, 1, RESERVATION_FEES));
+        reservation_sold(&app.store_lock(), 7, day).unwrap();
+        // Sales don't count, their fees do.
+        for _ in 0..RESERVATIONS_A_DAY + 5 {
+            let day = take_reservation(&app, 7).unwrap();
+            reservation_sold(&app.store_lock(), 7, day).unwrap();
+        }
+        assert_eq!(spent(RELAYER), (RESERVATIONS_A_DAY + 6) * RESERVATION_FEES);
+        for _ in 0..RESERVATIONS_A_DAY {
+            take_reservation(&app, 7).unwrap();
+        }
+        assert!(take_reservation(&app, 7).unwrap_err().to_string().contains("without selling"));
+        assert_eq!(spent(&all_reservations_of(7)), 2 * RESERVATIONS_A_DAY + 6, "sales too");
+        app.store_lock().db.execute("UPDATE payer_days SET spent = 0 WHERE wallet = ?1", [reservations_of(7)]).unwrap();
+        for _ in 2 * RESERVATIONS_A_DAY + 6..ALL_RESERVATIONS_A_DAY {
+            let day = take_reservation(&app, 7).unwrap();
+            reservation_sold(&app.store_lock(), 7, day).unwrap();
+        }
+        assert!(take_reservation(&app, 7).unwrap_err().to_string().contains("as one account can in a day"));
+        assert!(take_reservation(&app, 8).is_ok());
+        // The relayer's ceiling holds for everyone, and counts against nobody.
+        app.store_lock().db.execute("UPDATE payer_days SET spent = ?2 WHERE wallet = ?1", params![RELAYER, RESERVATION_FEES_A_DAY as i64]).unwrap();
+        assert!(take_reservation(&app, 8).unwrap_err().to_string().contains("too many buy orders were taken today"));
+        assert_eq!(spent(&reservations_of(8)), 1);
+        let _ = std::fs::remove_dir_all(folder);
+    }
 
     #[test]
     fn a_part_is_stuck_only_past_deadline_and_grace_and_once() {

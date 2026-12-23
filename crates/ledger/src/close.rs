@@ -30,7 +30,7 @@ use crate::delegation::{self, Earner};
 use crate::genesis::{Committee, Member, VerifyError};
 use crate::release;
 use crate::state::{Applied, Checked, State};
-use crate::types::{AccountId, Certificate, Order, STAKE_PROOF_LEAF, SignedOrder, Validator, Vote};
+use crate::types::{AccountId, Certificate, Kind, Order, STAKE_PROOF_LEAF, SignedOrder, Validator, Vote};
 use crate::versions::{MOST_NOTICES, Release};
 use crate::work::Math;
 use orien_crypto::keytree::TreeSignature;
@@ -322,14 +322,17 @@ impl Cheat {
                 if message_a == message_b || a.leaf != b.leaf || a.leaf == STAKE_PROOF_LEAF {
                     return None;
                 }
-                committee
-                    .members()
-                    .iter()
-                    .position(|m| {
-                        keytree::verify(&m.root, m.height, a, message_a.as_bytes())
-                            && keytree::verify(&m.root, m.height, b, message_b.as_bytes())
-                    })
-                    .map(|place| place as u16)
+                // A signature is good under one root only, so it is worked
+                // out once and looked for among the validators, instead of
+                // being checked against each of them. Its path is as long as
+                // its tree is high: any other length fits no validator.
+                let height = a.path.len();
+                if b.path.len() != height || !committee.members().iter().any(|m| m.height as usize == height) {
+                    return None;
+                }
+                let root = keytree::recover_root(height as u8, a, message_a.as_bytes())?;
+                let place = committee.members().iter().position(|m| m.root == root && m.height as usize == height)?;
+                keytree::verify(&root, height as u8, b, message_b.as_bytes()).then_some(place as u16)
             }
         }
     }
@@ -348,9 +351,18 @@ impl Statement {
 
     /// Whether any order it carries is of a kind delegation brought.
     pub fn names_delegation(&self) -> bool {
-        let in_evidence = self.evidence.iter().any(|(one, other)| one.order.kind.is_delegation() || other.order.kind.is_delegation());
+        self.names(Kind::is_delegation)
+    }
+
+    /// Whether any order it carries is of a kind locked sales brought.
+    pub fn names_sale(&self) -> bool {
+        self.names(Kind::is_sale)
+    }
+
+    fn names(&self, brought: impl Fn(&Kind) -> bool) -> bool {
+        let in_evidence = self.evidence.iter().any(|(one, other)| brought(&one.order.kind) || brought(&other.order.kind));
         let in_cheats = self.cheats.iter().any(|cheat| match cheat {
-            Cheat::TwoVotes { one, other } => one.0.kind.is_delegation() || other.0.kind.is_delegation(),
+            Cheat::TwoVotes { one, other } => brought(&one.0.kind) || brought(&other.0.kind),
             Cheat::KeyReuse { .. } => false,
         });
         in_evidence || in_cheats
@@ -1196,6 +1208,7 @@ pub fn verify_statement(committee: &Committee, signed: &Signed<Statement>) -> bo
     statement.epoch == committee.epoch()
         && statement.validator == signed.proof.validator
         && (committee.delegating() || !statement.names_delegation())
+        && (committee.selling() || !statement.names_sale())
         && release_fits
         && committee.verify_item(&statement.digest(committee.network()), &signed.proof).is_ok()
 }

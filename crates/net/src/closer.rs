@@ -17,6 +17,7 @@
 //! tests run several of these against each other with no network.
 
 use crate::store::Journal;
+use crate::wire::MAX_FRAME;
 use borsh::{BorshDeserialize, BorshSerialize};
 use orien_crypto::Hash32;
 use orien_ledger::agree::{self, Agreement, Output, Timeout, Verdict};
@@ -339,6 +340,17 @@ impl Closer {
         std::mem::take(&mut self.notes)
     }
 
+    /// Whether a statement leaves room for the others in a proposal, which
+    /// carries them all in one frame. A validator shows far less evidence
+    /// than this (see `MOST_EVIDENCE` in node.rs), so one that sends more
+    /// would only keep the epoch from closing, and is taken as not heard. A
+    /// proposal that got through with such a statement is still judged as
+    /// any other, so this never decides what a checkpoint may hold.
+    fn carries_a_fair_share(&self, statement: &Statement) -> bool {
+        let shown = borsh::object_length(&(&statement.evidence, &statement.cheats)).unwrap_or(usize::MAX);
+        shown <= (MAX_FRAME / 2 / self.weights.len().max(1)).max(MAX_FRAME / 32)
+    }
+
     fn take_statement(&mut self, digest: Hash32, signed: Signed<Statement>) {
         if !self.first.contains_key(&signed.body.validator) {
             let heard = self.first.len() + 1;
@@ -402,7 +414,10 @@ impl Closer {
         match message {
             Message::Statement(signed) => {
                 let digest = signed.body.digest(&self.network);
-                if self.statements.contains_key(&digest) || !close::verify_statement(env.committee, &signed) {
+                if self.statements.contains_key(&digest)
+                    || !self.carries_a_fair_share(&signed.body)
+                    || !close::verify_statement(env.committee, &signed)
+                {
                     return out;
                 }
                 self.record(&Event::Heard(Message::Statement(signed.clone())));

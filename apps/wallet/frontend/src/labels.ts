@@ -570,7 +570,10 @@ export const labels = [
   "You can buy it when the seller's wallet is open again.", 'Trade on desktop',
   "This offer can't be read just now.", "That offer isn't open right now.", 'Any offer', 'Shared an Exchange offer',
   "Posts a sell offer on the book",
-  "Anyone can buy it from the book until you withdraw it.",
+  // Sell orders lock their ORN on the network (docs/locked-sell-orders.md).
+  'Your ORN are locked until they sell or you cancel. You can close the wallet.', 'Locking your ORN…', 'You can list up to {0} ORN. The rest covers fees.',
+  'Locking…', 'Open · ORN locked', 'Coming back…', "Your ORN come back in a moment, or within the hour if the Exchange can't be reached.",
+  'In sell orders', '{0} ORN in sell orders', 'Your ORN are back in your balance.',
   "Sell offer posted. It waits on the book until someone buys it.",
   "Buys {0} ORN for {1} SOL",
   "Only part of this can be bought right now.",

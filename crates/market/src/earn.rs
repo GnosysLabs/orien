@@ -195,7 +195,41 @@ impl Store {
                 -- ended: 'sent' or 'failed'.
                 tried INTEGER,
                 outcome TEXT
+             );
+             -- What each paying wallet has sent of its daily ceiling, by day
+             -- (UTC): see `within_day`.
+             CREATE TABLE IF NOT EXISTS payer_days (
+                wallet TEXT NOT NULL,
+                day INTEGER NOT NULL,
+                spent INTEGER NOT NULL,
+                PRIMARY KEY (wallet, day)
              );",
+        )?;
+        Ok(())
+    }
+
+    /// Counts `amount` toward what `wallet` pays on `day` if that stays
+    /// within `ceiling`. Gives what it had paid that day before, or none
+    /// when it doesn't fit and nothing was counted.
+    pub(crate) fn payer_day_take(&self, wallet: &str, day: u64, ceiling: u64, amount: u64) -> Result<Option<u64>> {
+        let before = self
+            .db
+            .query_row("SELECT spent FROM payer_days WHERE wallet = ?1 AND day = ?2", params![wallet, day as i64], |r| r.get::<_, i64>(0))
+            .optional()?
+            .unwrap_or(0) as u64;
+        let Some(spent) = before.checked_add(amount).filter(|s| *s <= ceiling) else { return Ok(None) };
+        self.db.execute(
+            "INSERT INTO payer_days (wallet, day, spent) VALUES (?1, ?2, ?3) ON CONFLICT (wallet, day) DO UPDATE SET spent = ?3",
+            params![wallet, day as i64, spent as i64],
+        )?;
+        Ok(Some(before))
+    }
+
+    /// Takes back `amount` counted by `payer_day_take` on `day`.
+    pub(crate) fn payer_day_give(&self, wallet: &str, day: u64, amount: u64) -> Result<()> {
+        self.db.execute(
+            "UPDATE payer_days SET spent = MAX(spent - ?3, 0) WHERE wallet = ?1 AND day = ?2",
+            params![wallet, day as i64, amount as i64],
         )?;
         Ok(())
     }
@@ -385,11 +419,11 @@ fn ensure_author(author: &str, x: &str) -> Result<()> {
 /// holds, with the `orien` program, which keeps the wallet's one-time keys
 /// straight. Each round, a claim is first looked for on the network: a
 /// payment of exactly 10 ORN from the campaign wallet to its wallet since
-/// the claim. Only when none is there is one sent. A payment that went
-/// through ("sent") is never sent again, even if the network doesn't show
-/// it yet; the dashboard shows it. After a failed one the wallet first
-/// finishes anything left waiting (`orien resume`), and a new one is sent
-/// only once the network still shows nothing, 15 minutes on.
+/// the claim. Only when none is there is one sent. After a failed one (15
+/// minutes on), or one sent that the network hasn't shown for a day, the
+/// wallet first finishes anything left waiting (`orien resume`), and a new
+/// one is sent only once complete history past that shows no payment (see
+/// `rays::pay_owed`).
 pub struct Payer {
     /// The `orien` program.
     pub program: std::path::PathBuf,
@@ -399,7 +433,38 @@ pub struct Payer {
     pub home: std::path::PathBuf,
 }
 
-const RETRY_AFTER: u64 = 15 * 60;
+/// The most ORN each paying wallet sends in a day (UTC), so that a mistake
+/// can't empty it: well above any day so far, and above any one payment, so
+/// everything owed is paid in the end. Money going back to whoever paid it
+/// isn't counted and never waits.
+pub const RAYS_A_DAY: u64 = 2_000 * UNIT;
+pub const WHEEL_A_DAY: u64 = 2_000 * UNIT;
+pub const REFERRALS_A_DAY: u64 = 700 * UNIT;
+/// Shares of red envelopes: as much as the largest envelope holds.
+pub const ENVELOPES_A_DAY: u64 = 1_000_000 * UNIT;
+
+/// Whether `from` may send `amount` for `what` today, counting it if so.
+/// Past the ceiling the payment waits for the next day, and the founder is
+/// told. No ceiling: always.
+pub(crate) fn within_day(app: &App, from: &orien_ledger::AccountId, what: &str, ceiling: Option<u64>, amount: u64) -> Result<bool> {
+    let Some(ceiling) = ceiling else { return Ok(true) };
+    let wallet = hex::encode(from.as_bytes());
+    let taken = app.store().payer_day_take(&wallet, now() / 86_400, ceiling, amount)?;
+    let kind = format!("payer-day-{wallet}");
+    match taken {
+        Some(0) => app.alerts().fine(&kind, "A paying wallet that had reached its daily ceiling is paying again."),
+        Some(_) => {}
+        None => app.alerts().trouble_every(
+            &kind,
+            format!(
+                "The wallet {wallet} has reached its ceiling of {} ORN a day ({what}). What it still owes waits until tomorrow (UTC); check that these payouts are right.",
+                crate::store::orn(ceiling)
+            ),
+            std::time::Duration::from_secs(86_400),
+        ),
+    }
+    Ok(taken.is_some())
+}
 
 /// The campaign wallet's address, once the payer has read it.
 pub static WALLET: std::sync::OnceLock<String> = std::sync::OnceLock::new();
@@ -466,64 +531,19 @@ impl Payer {
     }
 }
 
-/// The payment numbers of 10 ORN payments from `from` to `to` since `epoch`.
-fn paid(network: &dyn crate::wallets::Payments, from: &orien_ledger::AccountId, to: &orien_ledger::AccountId, epoch: u64) -> Vec<u64> {
-    let mut start = epoch;
-    let mut found = Vec::new();
-    while let Some(history) = network.earnings(to, start) {
-        found.extend(history.entries.into_iter().filter_map(|entry| {
-            let (sender, sequence) = entry.order?;
-            (sender == *from && entry.income == orien_ledger::Income::Payment && entry.amount == REWARD && entry.epoch >= epoch).then_some(sequence)
-        }));
-        let Some(next) = history.next.filter(|next| *next > start) else { break };
-        start = next;
-    }
-    found
-}
-
+/// Finishes claims from before the campaign ended, as the old cash outs are
+/// paid (`rays::pay_owed`): the wallet is the same one.
 pub(crate) fn pay_round(app: &App, payer: &Payer, from: &orien_ledger::AccountId) -> Result<()> {
-    let unpaid = app.store().earn_unpaid()?;
-    if unpaid.is_empty() {
-        return Ok(());
-    }
-    let network = app.payments();
-    // Numbers already given to other claims don't count twice.
-    let mut used: std::collections::HashSet<u64> = app.store().earn_claims()?.iter().filter_map(|c| c.sequence).collect();
-    let mut resumed = false;
-    for claim in unpaid {
-        let to = crate::referrals::address_id(&claim.wallet)?;
-        if let Some(sequence) = paid(network.as_ref(), from, &to, claim.epoch).into_iter().find(|s| !used.contains(s)) {
-            app.store().earn_paid(claim.id, sequence)?;
-            used.insert(sequence);
-            continue;
-        }
-        match claim.outcome.as_deref() {
-            Some("sent") => continue,
-            Some(_) if now().saturating_sub(claim.tried.unwrap_or(0)) < RETRY_AFTER => continue,
-            Some(_) if !resumed => {
-                payer.run(&["resume"])?;
-                resumed = true;
-                // What it finished may be this very payment: look again
-                // next round.
-                continue;
-            }
-            _ => {}
-        }
-        let spendable = network.spendable(from)?;
-        ensure!(spendable >= REWARD + network.payment_fee(REWARD), "the campaign wallet is out of ORN");
-        // Marked before running, so a crash part-way counts as failed and
-        // goes through `resume`, never straight to a second payment.
-        app.store().earn_tried(claim.id, "failed")?;
-        let amount = (REWARD / UNIT).to_string();
-        match payer.run(&["send", "--to", &claim.wallet, "--amount", &amount]) {
-            Ok(_) => app.store().earn_tried(claim.id, "sent")?,
-            Err(error) => {
-                eprintln!("earn: paying claim {} failed: {error:#}", claim.id);
-                return Ok(());
-            }
-        }
-    }
-    Ok(())
+    let unpaid = app.store().earn_unpaid()?.into_iter().map(|c| (c.id, c.wallet, REWARD, c.epoch, c.tried, c.outcome)).collect();
+    let book = crate::rays::Book {
+        what: "claim",
+        paid: Store::earn_paid,
+        tried: Store::earn_tried,
+        sequences: Store::rays_sequences,
+        since: Store::rays_wallet_since,
+        a_day: |_, _| Ok(Some(RAYS_A_DAY)),
+    };
+    crate::rays::pay_owed(app, payer, from, unpaid, &book)
 }
 
 /// Pays claims as they come in, every 30 seconds.
@@ -635,6 +655,24 @@ mod tests {
         store.earn_paid(store.earn_unpaid().unwrap()[0].id, 7).unwrap();
         assert_eq!(store.earn_unpaid().unwrap().len(), 1);
         assert_eq!(store.earn_status(Some(first), "x").unwrap().claim.unwrap().status, "paid");
+    }
+
+    #[test]
+    fn a_paying_wallet_stops_at_its_daily_ceiling_and_goes_on_the_next_day() {
+        let store = Store::in_memory().unwrap();
+        assert_eq!(store.payer_day_take("a", 5, 100, 60).unwrap(), Some(0));
+        assert_eq!(store.payer_day_take("a", 5, 100, 50).unwrap(), None);
+        assert_eq!(store.payer_day_take("a", 5, 100, u64::MAX).unwrap(), None);
+        assert_eq!(store.payer_day_take("a", 5, 100, 40).unwrap(), Some(60), "a smaller one still fits");
+        store.payer_day_give("a", 5, 40).unwrap();
+        assert_eq!(store.payer_day_take("a", 5, 100, 40).unwrap(), Some(60), "given back, it fits again");
+        store.payer_day_give("nobody", 5, 40).unwrap();
+        assert_eq!(store.payer_day_take("b", 5, 100, 50).unwrap(), Some(0), "each wallet has its own");
+        assert_eq!(store.payer_day_take("a", 6, 100, 50).unwrap(), Some(0));
+        // Every payment there can be fits an empty day.
+        assert!(REWARD <= RAYS_A_DAY && crate::referrals::REWARD <= REFERRALS_A_DAY);
+        assert!(crate::wheel::ORN_PRIZES.iter().all(|(prize, _)| *prize <= WHEEL_A_DAY));
+        assert!(crate::envelopes::MAX_ORN <= ENVELOPES_A_DAY);
     }
 
     #[test]

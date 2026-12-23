@@ -17,7 +17,8 @@ pub struct Told {
     /// Each thing said, and when (seconds).
     #[serde(default)]
     pub said: BTreeMap<String, u64>,
-    /// This wallet's offers on the board at the last look: ORN and SOL, as shown.
+    /// This wallet's offers on the board at the last look, by the number
+    /// their rows go by: ORN and SOL, as shown.
     #[serde(default)]
     pub open: BTreeMap<i64, (String, String)>,
     /// Offers the person took down here: not news to them.
@@ -95,10 +96,14 @@ pub fn news_in(told: &mut Told, rows: &[View], batches: &BTreeMap<String, String
             && v.role == "sell"
             && let Some(id) = v.offer
             && matches!(v.stage, "approve" | "locking" | "reply" | "paying" | "claiming")
+            // A locked offer is "locking" while it is listed, not taken.
+            && !(v.locked && v.stage == "locking")
         {
             let who = v.other.as_deref().unwrap_or("Someone");
             let taken = format!("{who} took your offer to sell {} ORN.", v.orn);
-            if v.needs_approval {
+            if v.locked {
+                say(told, format!("taken:{id}"), format!("{who} is buying {} of your ORN for {} SOL. It finishes by itself.", v.orn, v.sol));
+            } else if v.needs_approval {
                 // Said again every 10 minutes while it waits for the person.
                 say(told, format!("approve:taken:{id}"), format!("{taken} Open Orien Wallet and approve to lock your ORN for them."));
                 told.said.entry(format!("taken:{id}")).or_insert(now);
@@ -138,6 +143,8 @@ pub fn news_in(told: &mut Told, rows: &[View], batches: &BTreeMap<String, String
                 };
                 say(told, format!("done:{}", v.id), text);
             }
+            // An offer to sell the Market took down is told as such, below.
+            "cancelled" if v.role == "sell" && super::offers::offer_of(&v.id).is_some() => {}
             "cancelled" => {
                 let text = if !offer && v.role == "buy" {
                     format!("Your buy order stopped.{}", why(v))
@@ -147,6 +154,11 @@ pub fn news_in(told: &mut Told, rows: &[View], batches: &BTreeMap<String, String
                 say(told, format!("stopped:{}", v.id), text);
             }
             _ => {}
+        }
+        // ORN locked for a sell order that this wallet has to finish locking,
+        // or bring back, without an approval kept for it.
+        if v.locked && v.needs_approval && !v.finished {
+            say(told, format!("approve:{}", v.id), format!("Open Orien Wallet and approve: the {} ORN of your sell order wait for it.", v.orn));
         }
         if v.needs_approval && v.role == "buy" && !v.finished {
             say(told, format!("approve:{}", v.id), format!("Approve in Orien Wallet to get your {} ORN.", v.orn));
@@ -192,14 +204,18 @@ pub fn news_in(told: &mut Told, rows: &[View], batches: &BTreeMap<String, String
     had.extend(filling.iter().map(|(v, b)| (v.id.clone(), (*b).clone())));
     told.bought = Some(had);
     if board_read {
+        // By the number its row goes by: a new price gives an order another,
+        // and it is the same order still.
+        let row = |v: &View| super::offers::offer_of(&v.id).or(v.offer);
         let now_open: BTreeMap<i64, (String, String)> = rows
             .iter()
             .filter(|v| v.kind == "offer" && v.role == "sell" && v.stage == "open")
-            .filter_map(|v| Some((v.offer?, (v.orn.clone(), v.sol.clone()))))
+            .filter_map(|v| Some((row(v)?, (v.orn.clone(), v.sol.clone()))))
             .collect();
         let before = std::mem::take(&mut told.open);
         for (id, shown) in &before {
-            let still = now_open.contains_key(id) || rows.iter().any(|v| v.offer == Some(*id));
+            let gone = |v: &View| v.stage == "cancelled" && super::offers::offer_of(&v.id).is_some();
+            let still = now_open.contains_key(id) || rows.iter().any(|v| (v.offer == Some(*id) || row(v) == Some(*id)) && !gone(v));
             // Two of this wallet's offers at one price are merged into one: not withdrawn.
             let merged = now_open.values().any(|other| same_price(other, shown));
             if still || merged {
@@ -341,6 +357,8 @@ mod tests {
             from_wallet: false,
             short_by: None,
             parts: Vec::new(),
+            locked: false,
+            slow: false,
         }
     }
 
@@ -407,6 +425,26 @@ mod tests {
         let mut done = row("swap-1", "offer", "sell", "done", Some(7));
         done.finished = true;
         assert_eq!(news(&mut told, &[done], true, false, 130), vec!["Sold 1,000 ORN for 0.5 SOL. It's in your Solana balance.".to_string()]);
+    }
+
+    /// A part of an offer whose ORN are locked: the Market finishes it, so
+    /// nothing is asked of the person, and "locking" is only being listed.
+    #[test]
+    fn a_part_of_a_locked_offer_is_told_as_bought_and_as_sold() {
+        let locked = |id: &str, stage: &'static str, offer: i64| View { locked: true, ..row(id, "offer", "sell", stage, Some(offer)) };
+        let mut told = Told { said: BTreeMap::from([("x".into(), 1)]), ..Default::default() };
+        assert!(news(&mut told, &[locked("offer-7", "locking", 7)], true, false, 100).is_empty());
+        assert!(news(&mut told, &[locked("offer-7", "open", 7)], true, false, 110).is_empty());
+        let mut part = locked("offer-9", "paying", 9);
+        part.other = Some("Maya".into());
+        let said = news(&mut told, &[locked("offer-7", "open", 7), part.clone()], true, false, 120);
+        assert_eq!(said, vec!["Maya is buying 1,000 of your ORN for 0.5 SOL. It finishes by itself.".to_string()]);
+        (part.stage, part.finished) = ("done", true);
+        let said = news(&mut told, &[locked("offer-7", "open", 7), part], true, false, 130);
+        assert_eq!(said, vec!["Sold 1,000 ORN for 0.5 SOL. It's in your Solana balance.".to_string()]);
+        // One it can't bring back without the person asks for them.
+        let waits = View { needs_approval: true, ..locked("offer-7", "returning", 7) };
+        assert_eq!(news(&mut told, &[waits], true, false, 140), vec!["Open Orien Wallet and approve: the 1,000 ORN of your sell order wait for it.".to_string()]);
     }
 
     #[test]
@@ -496,6 +534,35 @@ mod tests {
         let said = news(&mut told, &[], true, false, 103);
         assert_eq!(said.len(), 2, "3 and 4 left the board: {said:?}");
         assert!(said[0].contains("no longer on the board"));
+    }
+
+    /// A new price gives a sell order another number on the Market: it is the
+    /// same order still, and nothing about it is news.
+    #[test]
+    fn a_new_price_is_no_news() {
+        let mut told = Told::default();
+        let at = |number, sol: &str| View { sol: sol.into(), locked: true, ..row("offer-1", "offer", "sell", "open", Some(number)) };
+        news(&mut told, &[at(1, "0.5")], true, true, 100);
+        for (number, sol) in [(4, "0.6"), (9, "0.7")] {
+            let said = news(&mut told, &[at(number, sol)], true, false, 101);
+            assert!(said.is_empty(), "{said:?}");
+        }
+        assert_eq!(told.open.keys().collect::<Vec<_>>(), [&1]);
+        // Taken down here by the number it has, or by the one it had.
+        told.withdrawn_here.push(1);
+        assert!(news(&mut told, &[], true, false, 102).is_empty());
+    }
+
+    /// An old sell order the Market took down is told once, as one that is no
+    /// longer up, never as a swap that stopped.
+    #[test]
+    fn an_old_order_taken_down_is_told_as_that() {
+        let mut told = Told::default();
+        news(&mut told, &[row("offer-1", "offer", "sell", "open", Some(1))], true, true, 100);
+        let gone = [row("offer-1", "offer", "sell", "cancelled", Some(1))];
+        let said = news(&mut told, &gone, true, false, 101);
+        assert!(said.len() == 1 && said[0].contains("no longer on the board"), "{said:?}");
+        assert!(news(&mut told, &gone, true, false, 102).is_empty());
     }
 
     #[test]

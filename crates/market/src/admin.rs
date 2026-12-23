@@ -124,10 +124,41 @@ pub fn admin_router(app: Arc<App>, admins: Admins, site: Option<&std::path::Path
         .merge(collections::routes())
         .with_state(state)
         .merge(router(app));
-    match site {
+    let routes = match site {
         Some(site) => routes.fallback_service(tower_http::services::ServeDir::new(site)),
         None => routes,
+    };
+    routes.layer(axum::middleware::from_fn(own_pages_only))
+}
+
+/// Whether a request comes from the dashboard's own pages, as the browser
+/// says, or from a program that isn't a browser (Orien Approvals), which
+/// says neither.
+fn from_own_page(headers: &HeaderMap, host: Option<&str>) -> bool {
+    let named = |name: &str| headers.get(name).map(|value| value.to_str().unwrap_or(""));
+    if let Some(origin) = named("origin") {
+        let site = origin.strip_prefix("https://").or_else(|| origin.strip_prefix("http://"));
+        return site.zip(host).is_some_and(|(site, host)| site.eq_ignore_ascii_case(host));
     }
+    named("sec-fetch-site").is_none_or(|from| from == "same-origin")
+}
+
+/// Tailscale adds the visitor's login to any request their browser makes,
+/// whichever site asked for it: so another site's page can't change
+/// anything here, or show the dashboard inside itself.
+async fn own_pages_only(request: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    use axum::http::{HeaderValue, Method, header};
+    let host = request.headers().get(header::HOST).and_then(|value| value.to_str().ok()).or(request.uri().authority().map(|a| a.as_str()));
+    let reads = matches!(*request.method(), Method::GET | Method::HEAD);
+    let mut response = if reads || from_own_page(request.headers(), host) {
+        next.run(request).await
+    } else {
+        Failure::Forbidden("the dashboard takes changes only from its own pages".into()).into_response()
+    };
+    let headers = response.headers_mut();
+    headers.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+    headers.append(header::CONTENT_SECURITY_POLICY, HeaderValue::from_static("frame-ancestors 'none'"));
+    response
 }
 
 type Answer = Result<Response, Failure>;
@@ -783,7 +814,11 @@ async fn sign_exchanges(State(admin): State<Admin>, headers: HeaderMap, Json(bod
 
 async fn approve_app(State(admin): State<Admin>, headers: HeaderMap, Path(id): Path<i64>, Json(signed): Json<Signed>) -> Answer {
     let login = admin.admins.check(&headers)?;
-    let manifest = crate::app_submissions::approve(&admin.app, id, &signed.proof).map_err(refused)?;
+    let app = admin.app.clone();
+    let manifest = tokio::task::spawn_blocking(move || crate::app_submissions::approve(&app, id, &signed.proof))
+        .await
+        .map_err(|e| Failure::Broken(e.into()))?
+        .map_err(refused)?;
     println!("{login} approved {} {} (submission {id})", manifest.id, manifest.version);
     Ok(Json(json!({ "ok": true })).into_response())
 }
@@ -902,7 +937,10 @@ async fn article_picture(State(admin): State<Admin>, headers: HeaderMap, Json(up
     use base64::Engine;
     let data = upload.data.rsplit_once(',').map_or(upload.data.as_str(), |(_, d)| d);
     let bytes = base64::engine::general_purpose::STANDARD.decode(data.trim()).map_err(|_| Failure::Refused("that isn't a picture".into()))?;
-    let (jpeg, _, _) = crate::images::post_picture(&bytes).map_err(refused)?;
+    let (jpeg, _, _) = tokio::task::spawn_blocking(move || crate::images::post_picture(&bytes))
+        .await
+        .map_err(|e| Failure::Broken(e.into()))?
+        .map_err(refused)?;
     let name = admin.app.images().save(&jpeg)?;
     Ok(Json(json!({ "name": name, "url": format!("/api/market/images/{name}") })).into_response())
 }
@@ -1086,4 +1124,27 @@ async fn room_lift(State(admin): State<Admin>, headers: HeaderMap, Path(account)
     admin.admins.check(&headers)?;
     admin.app.store().room_unban(None, account)?.then_some(()).ok_or(Failure::NotFound)?;
     Ok(Json(json!({ "ok": true })).into_response())
+}
+
+#[cfg(test)]
+mod own_page_tests {
+    use super::*;
+
+    #[test]
+    fn only_the_dashboards_own_pages_and_programs_change_things() {
+        let host = "vps.example.ts.net:8448";
+        let from = |pairs: &[(&'static str, &str)]| {
+            let headers: HeaderMap = pairs.iter().map(|(name, value)| (name.parse().unwrap(), value.parse().unwrap())).collect();
+            from_own_page(&headers, Some(host))
+        };
+        assert!(from(&[("origin", "https://vps.example.ts.net:8448"), ("sec-fetch-site", "same-origin")]));
+        assert!(from(&[("sec-fetch-site", "same-origin")]));
+        assert!(from(&[]), "Orien Approvals");
+        for origin in ["https://evil.example", "https://vps.example.ts.net", "https://vps.example.ts.net:8448.evil.example", "null", ""] {
+            assert!(!from(&[("origin", origin)]), "{origin}");
+        }
+        for site in ["cross-site", "same-site", "none"] {
+            assert!(!from(&[("sec-fetch-site", site)]), "{site}");
+        }
+    }
 }

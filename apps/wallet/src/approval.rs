@@ -570,7 +570,9 @@ mod tests {
         fs::create_dir_all(file(&dir)).unwrap();
         let path = file(&dir);
         let back = std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_millis(300));
+            // Between two tries, a tenth of a second apart: at one, it would
+            // find no file at all here instead of a busy one.
+            std::thread::sleep(std::time::Duration::from_millis(250));
             fs::remove_dir(&path).unwrap();
             fs::write(&path, kept).unwrap();
         });

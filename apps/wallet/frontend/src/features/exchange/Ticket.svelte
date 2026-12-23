@@ -12,7 +12,7 @@
   } from '../../services/market.ts';
   import type { SwapCoin } from '../../services/payments.ts';
   import { plain, toUnits } from '../../services/staking.ts';
-  import { exchangeFailure } from './copy.ts';
+  import { exchangeFailure, LOCKS } from './copy.ts';
   import type { ExchangeSession } from './session.svelte.ts';
 
   let { session, orn: ornBalance, sol: solBalance, own, done, coins = [], swap }: {
@@ -47,6 +47,8 @@
   let buyPlan = $state.raw<BuyPlan | null>(null);
   let planning = $state(false);
   let planIssue = $state('');
+  /** Buys that failed: each asks for a new plan, so the price shown next is today's. */
+  let failures = $state(0);
 
   const book = $derived(session.book);
   const rates = $derived(session.rates);
@@ -83,6 +85,10 @@
   // price or better, as 1.x's exMatch; above it, it is posted as a sell offer.
   const takesBid = $derived(!buying && kind === 'limit' && !!best && (!!only || (priceSol > 0 && crosses('sell', priceSol, offerPrice(best), shownAs))));
   const sells = $derived(!buying && (kind === 'market' || takesBid || !!only));
+  /** Placing a sell order: its ORN are locked, and what its trades cost in fees on top of them. */
+  const posts = $derived(!buying && !sells);
+  // The most ORN this sell can be for. The wallet's balance can be newer or older than what the network said of it.
+  const ornMost = $derived(posts && session.sellable ? Math.min(have(session.sellable.most), ornHeld || Infinity) : ornHeld);
 
   const ornAmount = $derived(parseFloat(ornTyped.replace(/,/g, '')));
   const ornUnits = $derived(amount(ornTyped));
@@ -107,6 +113,8 @@
     return only ? sellPlan([best], ornUnits, min) : sellPlan(book.offers, ornUnits, min, price => crosses('sell', priceSol, price, shownAs));
   });
   const planned = $derived(fillTotals(plan));
+  /** More than this wallet can list: it holds less, or needs the rest for fees. */
+  const tooMuch = $derived((ornHeld > 0 || !!session.sellable) && ornAmount > ornMost + 1e-9);
   const limitSol = $derived(totalSol(priceSol, ornAmount));
   const cost = $derived(costOf(met, ornAmount));
   // Orders better than the limit trade at their own price, so the total is theirs, not price times amount.
@@ -128,6 +136,7 @@
   });
   $effect(() => {
     const key = planKey;
+    void failures;
     buyPlan = null; planIssue = '';
     if (!key) { planning = false; return; }
     planning = true;
@@ -187,8 +196,9 @@
     if (kind === 'limit' && !takesBid) {
       if (!(priceSol > 0) || !(ornAmount > 0)) return { text: t('Enter a price and an amount'), warn: false };
       if (ornHeld > 0 && ornAmount > ornHeld + 1e-9) return { text: t('More than this wallet has'), warn: true };
+      if (tooMuch) return { text: !(ornMost > 0) ? t('More than this wallet has') : format('You can list up to {0} ORN. The rest covers fees.', ornText(Math.floor(ornMost * 1e4) / 1e4, settings.language, 4)), warn: true };
       const sol = Number(limitSol ?? 0);
-      return { text: t('Anyone can buy it from the book until you withdraw it.'), what: t('Posts a sell offer on the book'), value: approx(sol), warn: false };
+      return { text: '', what: t('Posts a sell offer on the book'), value: approx(sol), warn: false };
     }
     if (!(ornAmount > 0)) {
       return { text: t('Enter an amount'), warn: false };
@@ -209,8 +219,7 @@
   });
   // Refunds and payouts always go to this wallet's own Solana address, which
   // the wallet makes and uses by itself (1.x): nothing to type.
-  const canPost = $derived(!buying && kind === 'limit' && !takesBid && !!book?.open && book.signedIn && !!ornUnits && !!limitSol
-    && !(ornHeld > 0 && ornAmount > ornHeld + 1e-9));
+  const canPost = $derived(posts && !!book?.open && book.signedIn && !!ornUnits && !!limitSol && !tooMuch);
   const canSell = $derived(sells && !!book?.open && book.signedIn && book.fillerReady && plan.length > 0 && ornHeld >= 0
     && !(ornHeld > 0 && ornAmount > ornHeld + 1e-9));
   const canBuy = $derived.by(() => {
@@ -269,21 +278,21 @@
   const takeExtra = $derived(Number(book?.takeExtraSol ?? 0) || 0);
   const orderExtra = $derived(Number(book?.orderExtraSol ?? 0) || 0);
   const solFree = (extra: number) => Math.max(0, solHeld - extra);
-  const limit = $derived(buying ? Math.min(solFree(takes ? takeExtra : orderExtra) || Infinity, unitsOf(maxOrder) || Infinity) : ornHeld);
+  const limit = $derived(buying ? Math.min(solFree(takes ? takeExtra : orderExtra) || Infinity, unitsOf(maxOrder) || Infinity) : ornMost);
   const base = $derived(Number.isFinite(limit) ? limit : 0);
-  const open = $derived(!buying ? ornHeld > 0 : kind === 'limit' ? base > 0 && priceSol > 0 : solHeld > 0);
+  const open = $derived(!buying ? ornMost > 0 : kind === 'limit' ? base > 0 && priceSol > 0 : solHeld > 0);
   function apply(share: number) {
     if (buying && kind === 'market') {
       spend = share ? plainNumber(Math.floor(solFree(takeExtra) * share / 100 * 1e4) / 1e4, 4) : '';
     } else if (buying) {
       ornTyped = share ? plainNumber(Math.floor(base * share / 100 / priceSol * 1e4) / 1e4, 4) : '';
-    } else ornTyped = share ? plainNumber(Math.floor(ornHeld * share / 100 * 1e4) / 1e4, 4) : '';
+    } else ornTyped = share ? plainNumber(Math.floor(ornMost * share / 100 * 1e4) / 1e4, 4) : '';
   }
   // The share of what is held that the amount in the form comes to, when it is one of the buttons.
   const percent = $derived.by(() => {
     if (!open) return null;
     if (buying && kind === 'market') return shareOf(spendSol, solFree(takeExtra), 1e-4);
-    return shareOf(ornAmount, buying ? base / priceSol : ornHeld, 1e-4);
+    return shareOf(ornAmount, buying ? base / priceSol : ornMost, 1e-4);
   });
   // A buy short of SOL, or a wallet with next to none, and a stablecoin in the
   // wallet: one line offers to swap it to SOL, filled in with what is still
@@ -376,6 +385,8 @@
       if (failure.ask) asking = true;
       if (failure.update) outdated = true;
       issue = failure.text;
+      // Asked for a password, the same order goes on; else the book may have changed under it.
+      if (buying && takes && !failure.ask) { failures++; void session.refresh(); }
     } finally { busy = false; }
   }
   async function update() {
@@ -453,7 +464,8 @@
         <input type="password" bind:value={password} autocomplete="current-password" disabled={busy}/></label>
     {/if}
     {#if issue}<p class="note warn" role="alert">{issue}</p>{/if}
-    {#if notice}<p class="note" role="status">{notice}</p>{/if}
+    {#if notice}<p class="note" role="status">{notice}</p>
+    {:else if posts}<p class="note" role="status">{t(busy ? 'Locking your ORN…' : LOCKS)}</p>{/if}
     {#if outdated}
       <button class="go" class:buy={buying} class:sell={!buying} type="button" disabled={busy} onclick={update}>{#if busy}<span class="spinner"></span>{:else}{t('Update to Latest')}{/if}</button>
     {:else}

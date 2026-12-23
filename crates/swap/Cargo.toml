@@ -28,4 +28,6 @@ orien-swap = { path = ".", features = ["testing"] }
 
 [features]
 # A pretend Bitcoin network for other crates' tests.
-testing = ["bitcoin/bitcoinconsensus"]
+testing = ["bitcoin/bitcoinconsensus", "test-sol"]
+# A pretend Solana, likewise. By itself it builds without Bitcoin Core's code.
+test-sol = []

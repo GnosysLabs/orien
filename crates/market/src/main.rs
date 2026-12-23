@@ -146,6 +146,11 @@ struct Args {
     /// `reopen` / `expire` on funded buy orders.
     #[arg(long)]
     solana_relayer_key: Option<PathBuf>,
+    /// The file with the key the secrets of locked sell orders are sealed
+    /// with in the database: 64 hex characters, made once and never changed
+    /// (default: "sale-key" beside --solana-relayer-key).
+    #[arg(long)]
+    sale_key: Option<PathBuf>,
     /// The Earn campaign's own wallet file, which pays its rewards. Needs
     /// --orien.
     #[arg(long)]
@@ -508,6 +513,17 @@ async fn main() -> Result<()> {
     let rpc_refs: Vec<&str> = chain_rpcs.iter().map(String::as_str).collect();
     let order_solana = Arc::new(orien_market::order_solana::OrderSolana::new(&rpc_refs, &fallback));
     let app = app.with_swap_chain(Arc::new(orien_market::trades_goal::LiveSwapChain::new(order_solana.clone(), &args.lock_program)?));
+    // Sell orders whose ORN are locked: this server takes the SOL for their
+    // sellers, and its relayer key pays those claims' fees.
+    let app = match &args.solana_relayer_key {
+        Some(path) => app.with_seller(orien_market::locked::Seller {
+            sol: Arc::new(orien_market::locked::LiveSol::new(order_solana.clone(), &args.lock_program)?),
+            fee_secret: orien_market::orders::load_relayer_keypair(path)?,
+            cluster: "mainnet".into(),
+        })
+        .with_sale_key(orien_market::locked::SaleKey::read(&args.sale_key.clone().unwrap_or_else(|| path.with_file_name("sale-key")))),
+        None => app,
+    };
     let app = match &args.order_program {
         Some(program_id) => {
             let relayer = match &args.solana_relayer_key {
@@ -559,6 +575,7 @@ async fn main() -> Result<()> {
     orien_market::proofs::watch(app.clone());
     orien_market::orders::watch(app.clone());
     orien_market::books::watch(app.clone());
+    orien_market::locked::watch(app.clone());
     orien_market::badges::watch(app.clone());
     orien_market::trades_goal::watch(app.clone());
     if let Some(wallet) = &args.earn_wallet {

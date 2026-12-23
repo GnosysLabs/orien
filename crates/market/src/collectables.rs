@@ -8,7 +8,10 @@
 //! on the network that the payment settled, then moves the item. To keep a buyer from
 //! paying for something that sells meanwhile, they first take a short hold on it
 //! (`HOLD_FOR`); while it lasts nobody else can hold or buy it and the price can't
-//! change.
+//! change. Every hold is kept, and only a payment made for one of the buyer's own
+//! holds buys the item: see `paid_for`. A payment is known only by its epoch, so one can
+//! still count at its hold's price for a while after the hold ends; the owner can't
+//! change the price or take the item off sale until it no longer can (`payable_until`).
 
 mod activity;
 pub(crate) mod catalog;
@@ -32,6 +35,9 @@ use crate::store::{Store, now, orn};
 pub const HOUSE: &str = "cyph3r";
 /// How long a buyer's hold on an item lasts.
 pub const HOLD_FOR: u64 = 15 * 60;
+/// How long an owner who was told to wait has to change their listing before anybody new
+/// can start buying it.
+const OWNERS_TURN: u64 = 3600;
 /// The most an item may be priced at: a million ORN.
 pub const MOST: u64 = 1_000_000 * 1_000_000_000;
 
@@ -41,6 +47,58 @@ pub struct Item {
     pub owner: i64,
     pub price: Option<u64>,
     pub held_by: Option<i64>,
+}
+
+/// A hold a buyer took: what they were asked to pay, to whom and when.
+#[derive(Debug, Clone, PartialEq)]
+struct Hold {
+    price: u64,
+    at: u64,
+    /// The network's epoch then; none if it couldn't be asked.
+    epoch: Option<u64>,
+    /// The wallet the buyer was told to pay; none for holds from before it was kept.
+    pay_to: Option<String>,
+}
+
+fn hold_row(r: &rusqlite::Row) -> rusqlite::Result<Hold> {
+    Ok(Hold {
+        price: r.get::<_, i64>(0)? as u64,
+        at: r.get::<_, i64>(1)? as u64,
+        epoch: r.get::<_, Option<i64>>(2)?.map(|e| e as u64),
+        pay_to: r.get(3)?,
+    })
+}
+
+/// Whether a payment of `amount` in epoch `paid` was made for `hold`: none if not,
+/// else whether it came while the hold lasted, so its price still counts.
+///
+/// Wallets pay exactly the price they were given, and may pay from a wallet the
+/// account hasn't linked. So from a wallet that isn't the buyer's own (`own`) only
+/// the exact price counts, and never a payment from before the hold.
+fn paid_for(hold: &Hold, own: bool, amount: u64, paid: u64, epoch: u64, epoch_seconds: u64, at: u64) -> Option<bool> {
+    // A hold ends within the epoch after the one it began in. Counted back from
+    // now where its epoch wasn't kept, an epoch either way.
+    let (from, to) = match hold.epoch {
+        Some(e) => (e, e + 1),
+        None => {
+            let ago = at.saturating_sub(hold.at) / epoch_seconds.max(1);
+            (epoch.saturating_sub(ago + 1), epoch.saturating_sub(ago) + 1)
+        }
+    };
+    let enough = if own { amount >= hold.price } else { amount == hold.price };
+    (enough && paid >= from).then_some(paid <= to)
+}
+
+/// When a payment for `hold` can no longer count at its price, at the latest; none if it
+/// already can't. `epoch` is the network's now, none if it can't be asked. The time is
+/// only as good as epochs are regular, so where both epochs are known they decide.
+fn payable_until(hold: &Hold, epoch: Option<u64>, epoch_seconds: u64, at: u64) -> Option<u64> {
+    match (hold.epoch, epoch) {
+        // As `paid_for`: to the end of the epoch after the hold's.
+        (Some(began), Some(now)) => (now <= began + 1).then(|| (hold.at + 2 * epoch_seconds).max(at + 60)),
+        // An epoch more, for what isn't known.
+        _ => Some(hold.at + 3 * epoch_seconds).filter(|until| at < *until),
+    }
 }
 
 impl Store {
@@ -62,7 +120,27 @@ impl Store {
                 orn INTEGER NOT NULL, at INTEGER NOT NULL,
                 PRIMARY KEY (sender, seq)
             );
-            CREATE INDEX IF NOT EXISTS collectable_sales_by_collection ON collectable_sales(collection);",
+            CREATE INDEX IF NOT EXISTS collectable_sales_by_collection ON collectable_sales(collection);
+            CREATE TABLE IF NOT EXISTS collectable_holds (
+                collection TEXT NOT NULL, n INTEGER NOT NULL,
+                buyer INTEGER NOT NULL, seller INTEGER NOT NULL,
+                price INTEGER NOT NULL, at INTEGER NOT NULL,
+                epoch INTEGER, pay_to TEXT,
+                PRIMARY KEY (collection, n, buyer, at)
+            );",
+        )?;
+        let has: bool =
+            self.db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('collectables') WHERE name = 'owners_turn'", [], |r| r.get(0))?;
+        if !has {
+            // Until when nobody new can start buying it, so its owner can change it.
+            self.db.execute("ALTER TABLE collectables ADD COLUMN owners_turn INTEGER NOT NULL DEFAULT 0", [])?;
+        }
+        // Holds taken before they were kept: their buyers may have paid already.
+        self.db.execute(
+            "INSERT OR IGNORE INTO collectable_holds (collection, n, buyer, seller, price, at)
+             SELECT collection, n, hold_by, owner, price, hold_until - ?1 FROM collectables
+             WHERE hold_by IS NOT NULL AND price IS NOT NULL AND hold_until > ?1",
+            [HOLD_FOR as i64],
         )?;
         self.init_catalog()
     }
@@ -123,17 +201,48 @@ impl Store {
         Ok(())
     }
 
-    /// The owner puts an item up for sale at `price` (ORN's smallest units), or takes
-    /// it off sale with `None`. Not while a buyer holds it.
+    /// As `price_collectable`, with the network's epoch not known.
     pub fn set_collectable_price(&self, collection: &str, n: u32, by: i64, price: Option<u64>, at: u64) -> Result<()> {
+        self.price_collectable(collection, n, by, price, None, 3600, at)
+    }
+
+    /// The owner puts an item up for sale at `price` (ORN's smallest units), or takes
+    /// it off sale with `None`. Not while a buyer holds it, nor while a payment for an
+    /// earlier hold could still buy it at the price it has now. Asking then keeps new
+    /// buyers out, so the owner's turn comes however many are waiting.
+    #[allow(clippy::too_many_arguments)]
+    fn price_collectable(&self, collection: &str, n: u32, by: i64, price: Option<u64>, epoch: Option<u64>, epoch_seconds: u64, at: u64) -> Result<()> {
         let item = self.collectable(collection, n, at)?;
         anyhow::ensure!(item.owner == by, "you don't own this collectable");
+        if let Some(until) = self.collectable_payable_until(collection, n, by, epoch, epoch_seconds, at)? {
+            self.db.execute(
+                "UPDATE collectables SET owners_turn = ?3 WHERE collection = ?1 AND n = ?2",
+                params![collection, n, (until + OWNERS_TURN) as i64],
+            )?;
+            anyhow::bail!(
+                "someone started buying this at its current price, and their payment can still arrive. If they don't buy it, you can change it in about {} minutes; nobody else can start buying it until then",
+                (until - at).div_ceil(60)
+            );
+        }
         anyhow::ensure!(item.held_by.is_none(), "someone is buying this right now; try again in a few minutes");
         if let Some(price) = price {
             anyhow::ensure!(price > 0 && price <= MOST, "that isn't a price this can have");
             anyhow::ensure!(!self.verified_wallets(by)?.is_empty(), "verify a wallet first, so buyers have somewhere to pay you");
         }
-        self.save_collectable(collection, &Item { price, ..item }, 0)
+        self.save_collectable(collection, &Item { price, ..item }, 0)?;
+        self.db.execute("UPDATE collectables SET owners_turn = 0 WHERE collection = ?1 AND n = ?2", params![collection, n])?;
+        Ok(())
+    }
+
+    /// When no payment for a hold taken while `seller` owned the item can count at its
+    /// price any more; none if that is so already.
+    fn collectable_payable_until(&self, collection: &str, n: u32, seller: i64, epoch: Option<u64>, epoch_seconds: u64, at: u64) -> Result<Option<u64>> {
+        let mut stmt = self.db.prepare_cached(
+            "SELECT price, at, epoch, pay_to FROM collectable_holds
+             WHERE collection = ?1 AND n = ?2 AND seller = ?3 ORDER BY at DESC LIMIT 50",
+        )?;
+        let holds = stmt.query_map(params![collection, n, seller], hold_row)?.collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(holds.iter().filter_map(|hold| payable_until(hold, epoch, epoch_seconds, at)).max())
     }
 
     /// A buyer holds an item for `HOLD_FOR`. Returns the price and when the hold ends.
@@ -141,6 +250,9 @@ impl Store {
         let item = self.collectable(collection, n, at)?;
         anyhow::ensure!(item.owner != buyer, "you already own this");
         let Some(price) = item.price else { anyhow::bail!("this one isn't for sale") };
+        let owners_turn: i64 =
+            self.db.query_row("SELECT owners_turn FROM collectables WHERE collection = ?1 AND n = ?2", params![collection, n], |r| r.get(0))?;
+        anyhow::ensure!(item.held_by.is_some() || at >= owners_turn as u64, "the owner is about to change this listing; try again later");
         // Older clients start a brand new payment on a second hold, even
         // when the first payment settled but its receipt never arrived.
         // Keep the original deadline and let /buy retry the receipt instead.
@@ -149,7 +261,9 @@ impl Store {
             "you already started buying this piece. Check Activity. If you sent ORN, do not pay again. Otherwise wait for the 15-minute hold to expire"
         );
         anyhow::ensure!(item.held_by.is_none(), "someone else is buying this right now; try again in a few minutes");
-        anyhow::ensure!(!self.verified_wallets(item.owner)?.is_empty(), "the owner has no verified wallet to be paid at");
+        let Some(pay_to) = self.verified_wallets(item.owner)?.into_iter().next().map(|w| w.address) else {
+            anyhow::bail!("the owner has no verified wallet to be paid at")
+        };
         self.check_limit(collection, buyer, at)?;
         // Reserve a slot before authorizing payment, even on two different devices.
         if buyer != self.house()? {
@@ -160,8 +274,41 @@ impl Store {
                 "another purchase in progress would reach this collection's limit");
         }
         let until = at + HOLD_FOR;
+        let tx = self.db.unchecked_transaction()?;
+        tx.execute(
+            "INSERT OR REPLACE INTO collectable_holds (collection, n, buyer, seller, price, at, pay_to) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![collection, n, buyer, item.owner, price as i64, at as i64, pay_to],
+        )?;
         self.save_collectable(collection, &Item { held_by: Some(buyer), ..item }, until)?;
+        tx.commit()?;
         Ok((price, until))
+    }
+
+    /// Keeps the network's epoch when `buyer` took the hold of `at`.
+    fn hold_epoch(&self, collection: &str, n: u32, buyer: i64, at: u64, epoch: u64) -> Result<()> {
+        self.db.execute(
+            "UPDATE collectable_holds SET epoch = ?5 WHERE collection = ?1 AND n = ?2 AND buyer = ?3 AND at = ?4",
+            params![collection, n, buyer, at as i64, epoch as i64],
+        )?;
+        Ok(())
+    }
+
+    /// The holds `buyer` took on an item while `seller` owned it, newest first.
+    fn collectable_holds(&self, collection: &str, n: u32, buyer: i64, seller: i64) -> Result<Vec<Hold>> {
+        let mut stmt = self.db.prepare_cached(
+            "SELECT price, at, epoch, pay_to FROM collectable_holds
+             WHERE collection = ?1 AND n = ?2 AND buyer = ?3 AND seller = ?4 ORDER BY at DESC",
+        )?;
+        let rows = stmt.query_map(params![collection, n, buyer, seller], hold_row)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// The account that has proven `address` its own, if any.
+    fn proven_owner(&self, address: &str) -> Result<Option<i64>> {
+        Ok(self
+            .db
+            .query_row("SELECT account FROM verified_wallets WHERE address = ?1 AND proven IS NOT NULL", [address], |r| r.get(0))
+            .optional()?)
     }
 
     /// How many of a collection an account holds. Items nobody has touched belong to the house.
@@ -244,8 +391,16 @@ impl Store {
     /// Moves an item to its buyer once their payment has been seen on the network.
     /// `paid` is what the owner's wallet received. Returns the previous owner.
     pub fn complete_collectable_sale(&self, collection: &str, n: u32, buyer: i64, sender: &str, seq: u64, paid: u64, at: u64) -> Result<i64> {
+        self.settle_collectable_sale(collection, n, buyer, sender, seq, paid, None, at)
+    }
+
+    /// As `complete_collectable_sale`. `agreed` is the price of the hold the payment
+    /// was made during: it counts even if the owner changed the price or took the
+    /// item off sale once that hold ended.
+    #[allow(clippy::too_many_arguments)]
+    fn settle_collectable_sale(&self, collection: &str, n: u32, buyer: i64, sender: &str, seq: u64, paid: u64, agreed: Option<u64>, at: u64) -> Result<i64> {
         let item = self.collectable(collection, n, at)?;
-        let Some(price) = item.price else { anyhow::bail!("this one is no longer for sale") };
+        let Some(price) = agreed.or(item.price) else { anyhow::bail!("this one is no longer for sale") };
         anyhow::ensure!(item.owner != buyer, "you already own this");
         anyhow::ensure!(
             item.held_by.is_none() || item.held_by == Some(buyer),
@@ -327,7 +482,8 @@ struct Price {
 
 async fn price(State(app): State<Arc<App>>, headers: HeaderMap, Path((collection, n)): Path<(String, u32)>, Json(given): Json<Price>) -> Result<Response, Failure> {
     let me = app.signed_in(&headers)?;
-    app.store().set_collectable_price(&collection, n, me, given.orn, now()).map_err(refuse)?;
+    let (epoch, seconds) = crate::api::network(&app, |p| Ok((p.epoch().ok(), p.epoch_seconds()))).await.unwrap_or((None, None));
+    app.store().price_collectable(&collection, n, me, given.orn, epoch, seconds.unwrap_or(3600), now()).map_err(refuse)?;
     Ok(Json(json!({ "price": given.orn })).into_response())
 }
 
@@ -348,8 +504,13 @@ fn hold_price(headers: &HeaderMap, units: u64) -> serde_json::Value {
 
 async fn hold(State(app): State<Arc<App>>, headers: HeaderMap, Path((collection, n)): Path<(String, u32)>) -> Result<Response, Failure> {
     let me = app.signed_in(&headers)?;
+    let epoch = crate::api::network(&app, |p| p.epoch()).await.ok();
     let store = app.store();
-    let (price, until) = store.hold_collectable(&collection, n, me, now()).map_err(refuse)?;
+    let at = now();
+    let (price, until) = store.hold_collectable(&collection, n, me, at).map_err(refuse)?;
+    if let Some(epoch) = epoch {
+        store.hold_epoch(&collection, n, me, at, epoch)?;
+    }
     let owner = store.collectable(&collection, n, now())?.owner;
     let wallets: Vec<String> = store.verified_wallets(owner)?.into_iter().map(|w| w.address).collect();
     Ok(Json(json!({ "price": hold_price(&headers, price), "until": until, "pay_to": wallets.first() })).into_response())
@@ -364,7 +525,8 @@ struct Buy {
 }
 
 /// A buyer says which payment they made. Once the network shows it settled to one of the
-/// owner's verified wallets for at least the price, the item is theirs.
+/// owner's verified wallets for one of the buyer's holds, the item is theirs, even if
+/// the hold has ended since.
 async fn buy(State(app): State<Arc<App>>, headers: HeaderMap, Path((collection, n)): Path<(String, u32)>, Json(given): Json<Buy>) -> Result<Response, Failure> {
     let me = app.signed_in(&headers)?;
     let sender: orien_ledger::AccountId = given.from.trim().parse().map_err(|_| Failure::Refused("that is not an Orien address".into()))?;
@@ -375,15 +537,34 @@ async fn buy(State(app): State<Arc<App>>, headers: HeaderMap, Path((collection, 
         let name = app.store().account(me)?.map(|a| a.name);
         return Ok(done(name));
     }
-    let wallets: Vec<String> = app.store().verified_wallets(item.owner)?.into_iter().map(|w| w.address).collect();
+    let holds = app.store().collectable_holds(&collection, n, me, item.owner)?;
+    if holds.is_empty() {
+        return Err(Failure::Refused("you haven't started buying this piece from its owner".into()));
+    }
+    let own = match app.store().proven_owner(&sender_hex)? {
+        Some(owner) if owner != me => {
+            return Err(Failure::Refused(
+                "that payment came from a wallet linked to another account. Do not pay again. If it is your wallet, link it to this account and check the payment again".into(),
+            ));
+        }
+        owner => owner == Some(me),
+    };
+    let mut wallets: Vec<String> = app.store().verified_wallets(item.owner)?.into_iter().map(|w| w.address).collect();
+    // Where the buyer was told to pay, even if the owner has unlinked it since.
+    for to in holds.iter().filter_map(|h| h.pay_to.clone()) {
+        if !wallets.contains(&to) {
+            wallets.push(to);
+        }
+    }
     let key = format!("{sender_hex}:{}", given.seq);
     let payments = app.payments();
-    let paid = tokio::task::spawn_blocking(move || -> anyhow::Result<Option<u64>> {
+    let paid = tokio::task::spawn_blocking(move || -> anyhow::Result<Option<(String, u64, u64, u64, u64)>> {
         let epoch = payments.epoch()?;
+        let seconds = payments.epoch_seconds().unwrap_or(3600);
         for wallet in &wallets {
             let Ok(to) = wallet.parse::<orien_ledger::AccountId>() else { continue };
             if let Some(credit) = payments.credits(&to, epoch.saturating_sub(48))?.into_iter().find(|c| !c.mined && c.key == key) {
-                return Ok(Some(credit.amount));
+                return Ok(Some((wallet.clone(), credit.amount, credit.epoch, epoch, seconds)));
             }
         }
         Ok(None)
@@ -391,9 +572,18 @@ async fn buy(State(app): State<Arc<App>>, headers: HeaderMap, Path((collection, 
     .await
     .map_err(|e| Failure::Broken(e.into()))?
     .map_err(|_| Failure::Unavailable("the Orien network is not answering right now; try again in a minute".into()))?;
-    let Some(paid) = paid else {
+    let Some((to, paid, paid_epoch, epoch, seconds)) = paid else {
         return Err(Failure::Refused("that payment to the owner isn't settled on the network yet".into()));
     };
+    let fits: Vec<(u64, bool)> = holds
+        .iter()
+        .filter(|h| h.pay_to.as_ref().is_none_or(|t| *t == to))
+        .filter_map(|h| paid_for(h, own, paid, paid_epoch, epoch, seconds, now()).map(|in_time| (h.price, in_time)))
+        .collect();
+    if fits.is_empty() {
+        return Err(Failure::Refused("that payment wasn't made for this piece: it is from before you started buying it, or not its price".into()));
+    }
+    let agreed = fits.iter().find(|(_, in_time)| *in_time).map(|(price, _)| *price);
     // Another request may have settled during the network lookup. Recheck
     // under the same store lock as the transfer so we notify the seller once.
     let (seller, name) = {
@@ -403,10 +593,10 @@ async fn buy(State(app): State<Arc<App>>, headers: HeaderMap, Path((collection, 
             return Ok(done(Some(name)));
         }
         let current = store.collectable(&collection, n, now())?;
-        if current.owner != item.owner || current.price != item.price {
+        if current.owner != item.owner {
             return Err(Failure::Refused("the listing changed while checking the payment. Do not pay again".into()));
         }
-        let seller = store.complete_collectable_sale(&collection, n, me, &sender_hex, given.seq, paid, now()).map_err(refuse)?;
+        let seller = store.settle_collectable_sale(&collection, n, me, &sender_hex, given.seq, paid, agreed, now()).map_err(refuse)?;
         (seller, name)
     };
     app.tell(crate::push::Event {
@@ -555,6 +745,92 @@ mod tests {
         store.feature_collectable(amy, Some(("1", 1)), 102).unwrap();
         store.feature_collectable(amy, None, 103).unwrap();
         assert_eq!(store.featured_collectable(amy, 103).unwrap(), None);
+    }
+
+    #[test]
+    fn only_a_payment_made_for_the_buyers_own_hold_counts() {
+        let hold = Hold { price: 10, at: 10_000, epoch: Some(50), pay_to: None };
+        let fits = |own, amount, paid| paid_for(&hold, own, amount, paid, 52, 3600, 17_000);
+        assert_eq!(fits(false, 10, 49), None, "from before the hold");
+        assert_eq!(fits(true, 10, 49), None, "even from the buyer's own wallet");
+        assert_eq!(fits(false, 10, 50), Some(true));
+        assert_eq!(fits(false, 10, 51), Some(true));
+        assert_eq!(fits(false, 10, 52), Some(false), "late: only today's price counts");
+        assert_eq!(fits(false, 11, 50), None, "an unlinked wallet pays the exact price");
+        assert_eq!(fits(true, 11, 50), Some(true));
+        assert_eq!(fits(true, 9, 50), None);
+        // Without its epoch, a hold from two hours ago reaches back three.
+        let old = Hold { epoch: None, ..hold.clone() };
+        assert_eq!(paid_for(&old, false, 10, 48, 52, 3600, 17_200), None);
+        assert_eq!(paid_for(&old, false, 10, 49, 52, 3600, 17_200), Some(true));
+    }
+
+    #[test]
+    fn a_buyer_who_paid_in_time_gets_it_after_the_hold_ends() {
+        let store = Store::in_memory().unwrap();
+        let house = person(&store, HOUSE, true);
+        let (amy, bob) = (person(&store, "amy", true), person(&store, "bob", true));
+        store.set_collectable_price("1", 1, house, Some(10), 100).unwrap();
+        store.hold_collectable("1", 1, amy, 100).unwrap();
+        store.hold_epoch("1", 1, amy, 100, 7).unwrap();
+        let holds = store.collectable_holds("1", 1, amy, house).unwrap();
+        assert_eq!((holds.len(), holds[0].price, holds[0].epoch), (1, 10, Some(7)));
+        assert_eq!(holds[0].pay_to.as_deref(), Some(format!("{:0>64}", hex::encode(HOUSE)).as_str()));
+        assert!(store.collectable_holds("1", 1, bob, house).unwrap().is_empty());
+        // The hold can no longer be paid for and the owner takes it off sale, then asks
+        // more: the price paid stands for a buyer who paid in time and says so late.
+        let later = 100 + 2 * 3600;
+        let price = |price, at| store.price_collectable("1", 1, house, price, Some(9), 3600, at);
+        price(None, later).unwrap();
+        assert!(store.complete_collectable_sale("1", 1, amy, "s", 1, 10, later).is_err());
+        price(Some(50), later).unwrap();
+        assert!(store.complete_collectable_sale("1", 1, amy, "s", 1, 10, later).is_err(), "paid late: today's price");
+        assert_eq!(store.settle_collectable_sale("1", 1, amy, "s", 1, 10, Some(10), later).unwrap(), house);
+        assert_eq!(store.collectable("1", 1, later).unwrap().owner, amy);
+    }
+
+    #[test]
+    fn a_price_stays_while_a_hold_can_still_be_paid_for_and_then_its_the_owners_turn() {
+        let store = Store::in_memory().unwrap();
+        let house = person(&store, HOUSE, true);
+        let (amy, bob) = (person(&store, "amy", true), person(&store, "bob", true));
+        store.set_collectable_price("1", 1, house, Some(10), 1_000).unwrap();
+        store.hold_collectable("1", 1, amy, 1_000).unwrap();
+        store.hold_epoch("1", 1, amy, 1_000, 7).unwrap();
+        let price = |price, epoch, at| store.price_collectable("1", 1, house, price, epoch, 3600, at).map_err(|e| e.to_string());
+        // The hold is over, but a payment in epoch 8 still counts at its price.
+        let ended = 1_000 + HOLD_FOR + 1;
+        for (asked, epoch) in [(Some(50), Some(7)), (None, Some(8)), (None, None)] {
+            assert!(price(asked, epoch, ended).unwrap_err().contains("payment can still arrive"));
+        }
+        assert_eq!(store.collectable("1", 1, ended).unwrap().price, Some(10));
+        // Nobody new starts buying it, so the owner isn't kept waiting for ever.
+        assert!(store.hold_collectable("1", 1, bob, ended).unwrap_err().to_string().contains("about to change"));
+        let hold = store.collectable_holds("1", 1, amy, house).unwrap().remove(0);
+        assert_eq!(paid_for(&hold, true, 10, 9, 9, 3600, ended), Some(false), "in epoch 9 its price no longer counts");
+        price(Some(50), Some(9), ended).unwrap();
+        assert_eq!(store.hold_collectable("1", 1, bob, ended).unwrap().0, 50, "on sale again at once");
+        // An owner who never comes back doesn't keep it off the market.
+        assert!(price(None, Some(9), ended + 60).is_err());
+        assert!(store.hold_collectable("1", 1, amy, ended + 60 + 5 * 3600).is_ok());
+        // With no epoch kept, three hours cover any that `paid_for` allows.
+        let old = Hold { price: 10, at: 0, epoch: None, pay_to: None };
+        assert_eq!(payable_until(&old, Some(9), 3600, 3 * 3600 - 1), Some(3 * 3600));
+        assert_eq!(payable_until(&old, Some(9), 3600, 3 * 3600), None);
+    }
+
+    #[test]
+    fn holds_from_before_they_were_kept_are_carried_over() {
+        let store = Store::in_memory().unwrap();
+        let house = person(&store, HOUSE, true);
+        let amy = person(&store, "amy", true);
+        store.set_collectable_price("1", 1, house, Some(10), 5_000).unwrap();
+        store.hold_collectable("1", 1, amy, 5_000).unwrap();
+        store.db.execute("DROP TABLE collectable_holds", []).unwrap();
+        store.create_collectable_tables().unwrap();
+        store.create_collectable_tables().unwrap();
+        let holds = store.collectable_holds("1", 1, amy, house).unwrap();
+        assert_eq!(holds, [Hold { price: 10, at: 5_000, epoch: None, pay_to: None }]);
     }
 
     #[test]

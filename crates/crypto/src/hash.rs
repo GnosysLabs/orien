@@ -124,6 +124,9 @@ pub enum Tag {
     /// The release key's notice that from an epoch on validators must run
     /// a release at least so new.
     Upgrade = 0x53,
+    /// Every sale's locked coins, and its parts in progress, in the state
+    /// root.
+    Sales = 0x54,
 }
 
 /// Hashes `parts` under `tag`. Parts are concatenated without separators, so

@@ -153,13 +153,26 @@ fn genesis() -> Genesis {
 
 fn airdrop(sol: &Solana, to: &solana::Pubkey, amount: u64) {
     let before = sol.balance(to).unwrap_or(0);
-    let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "requestAirdrop", "params": [solana::text(to), amount] });
-    ureq::post(&var("E2E_SOLANA")).send_json(body).expect("an airdrop");
-    for _ in 0..120 {
-        if sol.balance(to).unwrap_or(0) >= before + amount {
-            return;
+    let there = || sol.balance(to).unwrap_or(0) >= before + amount;
+    // On a busy computer the validator can be slow, or lose one: asked for
+    // again only once nothing came of the last, so nobody gets it twice.
+    for _ in 0..4 {
+        if !there() {
+            let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "requestAirdrop", "params": [solana::text(to), amount] });
+            if let Err(e) = ureq::post(&var("E2E_SOLANA")).send_json(body) {
+                log(format!("an airdrop was refused: {e}"));
+            }
         }
-        std::thread::sleep(Duration::from_millis(500));
+        // Final, too: a buy asks for the finalized account, some seconds behind
+        // the balance.
+        let asked = Instant::now();
+        while asked.elapsed() < Duration::from_secs(90) {
+            let settled = matches!(orien_swap::sol::payable(sol, to), Ok(Some(lamports)) if lamports >= before + amount);
+            if settled && there() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
     }
     panic!("the airdrop never arrived");
 }
@@ -321,30 +334,85 @@ impl Party {
         swap.or_else(|| views.iter().find(|v| v.id == id)).cloned()
     }
 
+    /// Its sell orders and sales as the app shows them: the row's name, where
+    /// it stands, and how much for what.
+    fn sells(&self) -> Vec<(String, &'static str, String, String)> {
+        self.views.lock().unwrap().iter().filter(|v| v.role == "sell").map(|v| (v.id.clone(), v.stage, v.orn.clone(), v.sol.clone())).collect()
+    }
+
     fn sol_total(&self) -> u64 {
         self.ctx.sol.balance(&self.own).unwrap() + self.ctx.sol.balance(&self.fee_key).unwrap()
     }
 
-    fn orn(&self) -> u64 {
+    /// ORN it can spend.
+    fn free(&self) -> u64 {
         let client = self.ctx.profile.client();
         client.follow();
         client.account(&self.ctx.profile.address, 0).spendable.unwrap_or(0).max(0) as u64
     }
 
+    /// ORN its sell orders hold on the network, the parts being bought too.
+    fn locked(&self) -> u64 {
+        let client = self.ctx.profile.client();
+        client.follow();
+        (0..20)
+            .find_map(|_| {
+                let sales = client.sales(&self.ctx.profile.address).ok();
+                if sales.is_none() {
+                    std::thread::sleep(Duration::from_millis(500));
+                }
+                sales
+            })
+            .expect("the network says what is locked")
+            .locked()
+    }
+
+    /// All its ORN, listed or not: only trades and fees change it.
+    fn orn(&self) -> u64 {
+        self.free() + self.locked()
+    }
+
+    /// Waits until the sell orders that were cancelled gave their ORN back.
+    fn wait_locked(&self, locked: u64, limit: Duration) -> Option<Duration> {
+        let started = Instant::now();
+        while started.elapsed() < limit {
+            if self.locked() == locked {
+                return Some(started.elapsed());
+            }
+            std::thread::sleep(Duration::from_secs(1));
+        }
+        None
+    }
+
     fn post(&self, orn: &str, sol: &str) -> Result<i64> {
         let _writer = payments::lock_profile(&self.ctx.profile.root)?;
         let wallet = self.open();
-        post_offer_with(&self.ctx, &self.owner, GENERATION, &wallet, Some(&self.password), units(orn), lamports(sol))
+        post_offer_with(&self.ctx, &self.owner, GENERATION, wallet, Some(&self.password), units(orn), lamports(sol))
+    }
+
+    /// A sell order as wallets placed them before ORN were locked: one still
+    /// open, or being bought, when this app came.
+    fn post_old(&self, orn: &str, sol: &str) -> Result<i64> {
+        let payout = solana::text(&self.own);
+        offers::post_unlocked(&self.ctx.env(), &self.owner, &self.ctx.profile.file, units(orn), lamports(sol), &payout, Some(&self.password))
     }
 
     fn plan(&self, by: &str, amount: &str) -> Result<Planned> {
         plan_buy_with(&self.ctx, &self.owner, by, amount, None, None, offers::take_extras(&self.ctx.sol).ok())
     }
 
+    /// Takes `orn` of an offer at the price it has now.
     fn take(&self, offer: i64, orn: &str, batch: &str) -> Result<TakeStarted> {
+        let asks = read_offers(&*self.ctx.market)?;
+        let sol = asks.iter().find(|(v, _)| v.id == offer).map_or(0, |(_, ask)| offers::cost_of(ask, units(orn)));
+        self.take_at(offer, orn, sol, batch)
+    }
+
+    /// Takes `orn` of an offer for the `sol` lamports the person was shown.
+    fn take_at(&self, offer: i64, orn: &str, sol: u64, batch: &str) -> Result<TakeStarted> {
         let _writer = payments::lock_profile(&self.ctx.profile.root)?;
         let wallet = self.open();
-        take_offer_with(&self.ctx, &self.owner, GENERATION, &wallet, Some(&self.password), offer, units(orn), Some(batch))
+        take_offer_with(&self.ctx, &self.owner, GENERATION, &wallet, Some(&self.password), offer, offers::Agreed::shown(units(orn), sol), Some(batch))
     }
 
     /// A market buy as the ticket makes it: planned, then each part taken
@@ -354,7 +422,7 @@ impl Party {
         let batch = format!("batch-{}", exchange::now());
         let (mut taken, mut failed) = (Vec::new(), Vec::new());
         for part in &planned.parts {
-            match self.take(part.offer, &part.orn, &batch) {
+            match self.take_at(part.offer, &part.orn, lamports(&part.sol), &batch) {
                 Ok(started) => taken.push(started.id),
                 Err(e) => failed.push(format!("offer {}: {e}", part.offer)),
             }
@@ -366,7 +434,7 @@ impl Party {
         let _held = self.stepping.lock().unwrap_or_else(|e| e.into_inner());
         let offer = offers::offer_of(id).ok_or("not an offer")?;
         offers::cancel_offer(&self.ctx.env(), &self.owner, &self.ctx.profile.file, offer)?;
-        exchange::news::withdrawn_here(&self.ctx.profile.root, &self.owner, offer);
+        exchange::news::withdrawn_here(&self.ctx.profile.root, &self.owner, offers::row_of(&self.ctx.profile.root, &self.owner, offer));
         Ok(())
     }
 
@@ -604,15 +672,27 @@ impl World {
 }
 
 const SWAP_LIMIT: Duration = Duration::from_secs(600);
+/// How long what a sale's fees didn't take may stay locked: the Market gives
+/// it back once its last part is all done, minutes after the buyer has it.
+const LEFT_OVER: Duration = Duration::from_secs(900);
 
 /// Sell offers posted for a case: board id -> the seller's index.
 type Posted = BTreeMap<i64, usize>;
 
 fn post_all(w: &World, offers: &[(usize, &str, &str)]) -> std::result::Result<Posted, String> {
+    post_each(w, offers, Party::post)
+}
+
+/// The same with orders that locked nothing when they were placed.
+fn post_all_old(w: &World, offers: &[(usize, &str, &str)]) -> std::result::Result<Posted, String> {
+    post_each(w, offers, Party::post_old)
+}
+
+fn post_each(w: &World, offers: &[(usize, &str, &str)], post: fn(&Party, &str, &str) -> Result<i64>) -> std::result::Result<Posted, String> {
     let mut posted = Posted::new();
     for (seller, orn, sol) in offers {
         let s = &w.sellers[*seller];
-        let id = s.post(orn, sol).map_err(|e| format!("{} could not post {orn} ORN for {sol} SOL: {e}", s.name))?;
+        let id = post(s, orn, sol).map_err(|e| format!("{} could not post {orn} ORN for {sol} SOL: {e}", s.name))?;
         posted.insert(id, *seller);
     }
     w.settle(&w.sellers.iter().collect::<Vec<_>>());
@@ -644,7 +724,12 @@ const SLACK_PER_PART: i128 = 3_000_000;
 
 /// A market buy into `offers`, all of which should finish alone.
 fn buy_case(w: &mut World, name: &'static str, offers: &[(usize, &str, &str)], by: &str, amount: &str, parts_wanted: usize, why: Option<&str>) {
-    let posted = match post_all(w, offers) {
+    let posted = post_all(w, offers);
+    buy_posted(w, name, posted, by, amount, parts_wanted, why);
+}
+
+fn buy_posted(w: &mut World, name: &'static str, posted: std::result::Result<Posted, String>, by: &str, amount: &str, parts_wanted: usize, why: Option<&str>) {
+    let posted = match posted {
         Ok(p) => p,
         Err(e) => return w.record(name, false, e),
     };
@@ -685,10 +770,12 @@ fn case_3(w: &mut World) {
     buy_case(w, "3 12 ORN whole + part of 472.85 ORN, why small", &offers, "sol", "0.945522", 2, Some("small"));
 }
 
-/// 4: one take cancelled at once while the others go on.
+/// 4: one take cancelled at once while the others go on, of sell orders placed
+/// before their ORN were locked (the Market locks a part of one of today's at
+/// once, and then the take goes on).
 fn case_4(w: &mut World) {
     let name = "4 cancel one take, others go on";
-    let posted = match post_all(w, &[(2, "6", "0.12"), (3, "6", "0.1201"), (4, "6", "0.1202")]) {
+    let posted = match post_all_old(w, &[(2, "6", "0.12"), (3, "6", "0.1201"), (4, "6", "0.1202")]) {
         Ok(p) => p,
         Err(e) => return w.record(name, false, e),
     };
@@ -727,11 +814,11 @@ fn case_4(w: &mut World) {
     );
 }
 
-/// 5: a seller's app closed (its loop stopped) just as its offer is taken:
-/// that take ends cleanly, the rest finish.
+/// 5: a seller's app closed (its loop stopped) just as its old offer, with
+/// nothing locked, is taken: that take ends cleanly, the rest finish.
 fn case_5(w: &mut World) {
     let name = "5 one seller offline";
-    let posted = match post_all(w, &[(0, "6", "0.13"), (1, "6", "0.1301"), (2, "6", "0.1302")]) {
+    let posted = match post_all_old(w, &[(0, "6", "0.13"), (1, "6", "0.1301"), (2, "6", "0.1302")]) {
         Ok(p) => p,
         Err(e) => return w.record(name, false, e),
     };
@@ -911,12 +998,13 @@ fn case_7(w: &mut World) {
 /// approved here: off the board and not takeable until the seller
 /// approves; then two parts finish alone.
 fn case_8(w: &mut World) {
-    buy_case(w, "8a old offers, approval kept: 2 parts finish alone", &[(4, "5", "0.11"), (4, "5", "0.1101")], "orn", "10", 2, None);
+    let old = post_all_old(w, &[(4, "5", "0.11"), (4, "5", "0.1101")]);
+    buy_posted(w, "8a old offers, approval kept: 2 parts finish alone", old, "orn", "10", 2, None);
     w.tidy();
 
     let name = "8b old offers never approved here";
     let seller = w.sellers[4].clone();
-    let posted = match post_all(w, &[(4, "5", "0.111"), (4, "5", "0.1111")]) {
+    let posted = match post_all_old(w, &[(4, "5", "0.111"), (4, "5", "0.1111")]) {
         Ok(p) => p,
         Err(e) => return w.record(name, false, e),
     };
@@ -1097,7 +1185,7 @@ fn case_9(w: &mut World) {
     );
 }
 
-/// 10: one wallet on two computers. The second (no approvals, its own
+/// 10: one wallet on two computers, with an old offer. The second (no approvals, its own
 /// device id) says not ready; the first says ready, so the offer stays
 /// takeable. With the first closed for over 2 minutes, it is hidden.
 fn case_10(w: &mut World) {
@@ -1106,7 +1194,7 @@ fn case_10(w: &mut World) {
     let two = Arc::new(one.second_device(&format!("{}-device2", one.name)));
     let stop = Arc::new(AtomicBool::new(false));
     let loops = start_loops(std::slice::from_ref(&two), &stop);
-    let id = match one.post("6", "0.14") {
+    let id = match one.post_old("6", "0.14") {
         Ok(id) => id,
         Err(e) => {
             stop.store(true, Ordering::Relaxed);
@@ -1140,7 +1228,7 @@ fn case_10(w: &mut World) {
 fn case_11(w: &mut World) {
     let name = "11 one failed ready call";
     let seller = w.sellers[3].clone();
-    let id = match seller.post("6", "0.15") {
+    let id = match seller.post_old("6", "0.15") {
         Ok(id) => id,
         Err(e) => return w.record(name, false, format!("could not post: {e}")),
     };
@@ -1167,14 +1255,14 @@ fn case_11(w: &mut World) {
     );
 }
 
-/// 12: an open offer of the account's other wallet, which the app doesn't
+/// 12: an old open offer of the account's other wallet, which the app doesn't
 /// step while wallet A is the one open: hidden, a direct take refused;
 /// once wallet B is the one stepping (its approval kept), it is taken.
 fn case_12(w: &mut World) {
     let name = "12 offer of a wallet that isn't selected";
     let a = w.sellers[4].clone();
     let b = Arc::new(a.other_wallet(&format!("{}-walletB", a.name), &w.alice));
-    let id = match b.post("6", "0.16") {
+    let id = match b.post_old("6", "0.16") {
         Ok(id) => id,
         Err(e) => return w.record(name, false, format!("wallet B could not post: {e}")),
     };
@@ -1556,13 +1644,13 @@ fn ai_reprices_the_rest(w: &World, c: &mut Checks) -> Result<()> {
     Ok(())
 }
 
-/// 17: an AI's sell order partly bought, repriced and bought; one that
-/// goes into the person's own order of that price; and one repriced, then
-/// cancelled, just as part of it is bought.
+/// 17: an AI's sell order partly bought, repriced and bought; one next to the
+/// person's own order of that price; and one repriced, then cancelled, just
+/// as part of it is bought. Its ORN are locked all along.
 fn case_17(w: &mut World) {
     let mut checks = Checks::default();
     let ran = ai_sells(w, &mut checks);
-    checks.record(w, "17a AI sell order repriced and bought, and one joined to the person's own", ran);
+    checks.record(w, "17a AI sell order repriced and bought, and one beside the person's own", ran);
     let mut checks = Checks::default();
     let ran = ai_reprices_as_it_sells(w, &mut checks);
     checks.record(w, "17b AI sell order repriced and cancelled just as parts of it are bought", ran);
@@ -1577,23 +1665,27 @@ fn ai_sells(w: &World, c: &mut Checks) -> Result<()> {
     let first = ai.place(true, units("10"), lamports("0.2"))?;
     w.settle(&[seller]);
     c.is("on the board", ask(w, &first), Some((units("10"), lamports("0.2"))));
-    let held = seller.orn();
-    c.is("the ORN it offers can't be sold twice", (ai.can_sell(held - units("10"), 0), ai.can_sell(held - units("10") + 1, 0).is_err()), (Ok(()), true));
-    c.is("but can when it is replaced", ai.can_sell(held, units("10")), Ok(()));
+    let free = seller.free();
+    c.is("the ORN it offers left the balance once", (ai.can_sell(free), ai.can_sell(free + 1).is_err()), (Ok(()), true));
+    let most = money::most_listed(&seller.ctx.profile.genesis.fee, free.into());
+    c.is("the most one more can list", (ai.can_list(most, 0), ai.can_list(most + 1, 0).is_err()), (Ok(()), true));
+    let locked = seller.locked();
     let taken = w.buyer.take(offers::offer_of(&first).unwrap_or_default(), "4", "ai-17")?.id;
     c.is("a part bought", stages(&wait_finished(&w.buyer, &[taken], SWAP_LIMIT)), "done".into());
     let open = ai.open_order(&first)?;
     c.is("left of it", (open.selling, open.orn, open.lamports), (true, units("6"), lamports("0.12")));
 
     let asked = ai::prepare_reprice(&ai, &json!({ "id": first, "price": "0.025" }));
-    c.is("the person is asked", planned(asked), Ok(("reprice sell 6 0.15 0.02 0.025".into(), orn("6"))));
+    c.is("the person is asked", planned(asked), Ok(("reprice sell 6 0.15 0.02 0.025".into(), Coins::default())));
     c.is("and to cancel it", planned(ai::prepare_cancel(&ai, &json!({ "id": first }))), Ok(("cancel sell 6 0.12 0.02".into(), Coins::default())));
     c.is("the same price is refused", planned(ai::prepare_reprice(&ai, &json!({ "id": first, "price": "0.02" }))).is_err(), true);
     let (second, left, cost) = ai.reprice(&first, lamports("0.025"))?;
-    c.is("a new id", first != second, true);
-    c.is("placed again for", (left, cost), (units("6"), lamports("0.15")));
-    w.settle(&[seller]);
+    c.is("a new id", first == second, false);
+    c.is("its new price is for", (left, cost), (units("6"), lamports("0.15")));
     c.is("the board", (ask(w, &first), ask(w, &second)), (None, Some((units("6"), lamports("0.15")))));
+    c.is("the old id names the new one", ai.open_order(&first).err(), Some(format!("That order's price was changed. Its id is now {second}.")));
+    c.is("nothing is changed by the old id", ai.reprice(&first, lamports("0.03")).is_err(), true);
+    c.is("nothing more was locked", seller.locked() < locked, true);
     let (planned, taken, failed) = w.buyer.market_buy("orn", "6");
     c.is("bought", (planned.parts.iter().map(|p| offers::offer_id(p.offer)).collect::<Vec<_>>(), failed), (vec![second.clone()], vec![]));
     c.is("that buy", stages(&wait_finished(&w.buyer, &taken, SWAP_LIMIT)), "done".into());
@@ -1601,13 +1693,19 @@ fn ai_sells(w: &World, c: &mut Checks) -> Result<()> {
 
     // The person's own order, and the AI's of the same price.
     let own = offers::offer_id(seller.post("5", "0.15")?);
-    let joined = ai.place(true, units("4"), lamports("0.12"))?;
-    c.is("it joined the person's order", &joined, &own);
-    w.settle(&[seller]);
-    c.is("one order on the board", ask(w, &own), Some((units("9"), lamports("0.27"))));
+    let beside = ai.place(true, units("4"), lamports("0.12"))?;
+    c.is("two orders on the board", (ask(w, &own), ask(w, &beside)), (Some((units("5"), lamports("0.15"))), Some((units("4"), lamports("0.12")))));
+    // Cancelled, and all of its ORN listed again at once: that waits for them.
     let open = ai.cancel(&own)?;
-    c.is("cancelled with", (open.orn, open.lamports), (units("9"), lamports("0.27")));
+    c.is("cancelled with", (open.orn, open.lamports), (units("5"), lamports("0.15")));
     c.is("off the board", ask(w, &own), None);
+    let most = money::most_listed(&seller.ctx.profile.genesis.fee, (seller.free() + ai.orn_coming()).into());
+    let last = ai.wait_for(true, most, 0).and_then(|()| ai.place(true, most, lamports("40")));
+    c.is(&format!("their ORN can be listed again ({last:?})"), last.is_ok(), true);
+    for id in [Ok(beside), last].into_iter().flatten() {
+        ai.cancel(&id)?;
+    }
+    c.is("all of it came back", seller.wait_locked(0, LEFT_OVER).is_some(), true);
     let expect = [(lamports("0.23") as i128, -(units("10") as i128)), (0, 0), (0, 0), (0, 0), (0, 0), (-(lamports("0.23") as i128), units("10") as i128)];
     c.balances(w, &before, &expect, &[2, 0, 0, 0, 0, 2]);
     Ok(())
@@ -1635,8 +1733,7 @@ fn ai_reprices_as_it_sells(w: &World, c: &mut Checks) -> Result<()> {
     });
     let taken = taken?.id;
     let (second, left, cost) = repriced?;
-    c.is("placed again for what was left", (left, cost), (units("6"), lamports("0.15")));
-    w.settle(&[seller]);
+    c.is("its new price is for what was left", (first == second, left, cost), (false, units("6"), lamports("0.15")));
     c.is("on the board", ask(w, &second), Some((units("6"), lamports("0.15"))));
     // Another part bought, which no step of the wallet's sees before the
     // cancel: it is sold all the same.
@@ -1676,7 +1773,7 @@ fn ai_trades_now(w: &World, c: &mut Checks) -> Result<()> {
     c.is("nobody buys", now("sell", "orn", "5", "0.001").is_err_and(|say| say.contains("no buy orders")), true);
     c.is("an order below the best", place("buy", "5", "0.019"), Ok(("buy_order 5 0.095 0.019".into(), sol("0.095"))));
     c.is("one that would cost more than taking", place("buy", "5", "0.02").is_err_and(|say| say.contains("Use trade_now")), true);
-    c.is("more ORN than there are", place("sell", "9000", "0.03").is_err_and(|say| say.contains("ORN of it is free")), true);
+    c.is("more ORN than there are", place("sell", "9000", "0.03").is_err_and(|say| say.contains("The most it can list is")), true);
     let none = ai.buy_now("orn", "5", lamports("0.019"), lamports("1"));
     c.is(&format!("nothing to buy below the best ({none:?})"), none.is_err(), true);
 
@@ -1686,11 +1783,14 @@ fn ai_trades_now(w: &World, c: &mut Checks) -> Result<()> {
     c.is("bought by ORN", (bought.orn, bought.sol, &bought.early), (units("13"), lamports("0.271"), &None));
     let by_sol = ai.buy_now("sol", "0.1", lamports("0.022"), lamports("0.1"))?;
     c.is("bought by SOL", (by_sol.orn, by_sol.sol, &by_sol.early), (units("4.545454545"), lamports("0.1"), &None));
+    // The Market lets a buyer hold two parts of one order that aren't paid.
+    let first = [bought.ids, by_sol.ids].concat();
+    c.is("the first buys", stages(&wait_finished(buyer, &first, SWAP_LIMIT)), "done,done,done,done".into());
     let some = ai.buy_now("orn", "5", lamports("0.04"), lamports("0.1"))?;
     c.is(&format!("stopped at what was allowed ({:?})", some.early), (some.orn, some.sol, some.early.is_some()), (units("2.454545455"), lamports("0.054"), true));
     let none = ai.buy_now("orn", "5", lamports("0.04"), lamports("0.1"));
     c.is(&format!("an order that costs more than was allowed is left ({none:?})"), none.is_err(), true);
-    let takes = [bought.ids, by_sol.ids, some.ids].concat();
+    let takes = [first, some.ids].concat();
     c.is("the buys", stages(&wait_finished(buyer, &takes, SWAP_LIMIT)), "done,done,done,done,done".into());
 
     let bids = [(3, "4", "0.1"), (4, "6", "0.12")];
@@ -1739,13 +1839,317 @@ fn ai_trades_now(w: &World, c: &mut Checks) -> Result<()> {
     Ok(())
 }
 
+// ---- Sell orders that lock their ORN ---------------------------------------------------------
+
+/// 19: ORN leave the balance when they are listed and can't be sent; with the
+/// seller's wallet closed, a buyer buys part of them and then the rest, and
+/// the SOL is there when it opens again.
+fn case_19(w: &mut World) {
+    let mut checks = Checks::default();
+    let ran = sells_while_closed(w, &mut checks);
+    checks.record(w, "19 a sell order fills with the seller's wallet closed", ran);
+}
+
+fn sells_while_closed(w: &World, c: &mut Checks) -> Result<()> {
+    let seller = &w.sellers[0];
+    let fees = seller.ctx.profile.genesis.fee;
+    let before = snapshot(&w.all());
+    let free = seller.free();
+    let most = money::most_listed(&fees, free.into());
+    let shown = sellable(&seller.ctx.profile)?;
+    c.is("what can be sold", (shown.free, shown.locked, shown.most), (money::show(free.into()), "0".into(), money::show(most.into())));
+    c.is("more than that is refused", seller.post(&money::show((most + 1).into()).replace(',', ""), "40").is_err(), true);
+
+    let started = Instant::now();
+    let listed = free / 2;
+    let id = offers::offer_id(seller.post(&money::show(listed.into()).replace(',', ""), "25")?);
+    c.note(format!("listed in {} s", started.elapsed().as_secs()));
+    let locks = listed + fees.reserve(listed);
+    c.is("the ORN left the balance", (seller.free(), seller.locked()), (free - locks - fees.min, locks));
+    seller.step()?;
+    c.is("the order", seller.view(&id).map(|v| (v.stage, v.locked, v.needs_approval)), Some(("open", true, false)));
+
+    // Listed ORN can't be sent.
+    let client = seller.ctx.profile.client();
+    client.follow();
+    let sent = send::send_order_at(&client, &mut Signing::Here(seller.open()), fees, Kind::Payment, w.buyer.ctx.profile.address, seller.free() + 1, None);
+    c.is(&format!("sending listed ORN is refused ({:?})", sent.as_ref().err()), sent.is_err(), true);
+
+    seller.online.store(false, Ordering::Relaxed);
+    drop(seller.stepping.lock().unwrap_or_else(|e| e.into_inner()));
+    let sol = seller.sol_total();
+    let offer = offers::offer_of(&id).unwrap_or_default();
+    let started = Instant::now();
+    let part = w.buyer.take(offer, "400", "locked-19")?.id;
+    c.is("a part bought", stages(&wait_finished(&w.buyer, &[part], SWAP_LIMIT)), "done".into());
+    c.note(format!("in {} s", started.elapsed().as_secs()));
+    let (left, cost) = ask(w, &id).ok_or("the rest isn't on the board")?;
+    c.is("the rest is for sale", left, listed - units("400"));
+    let rest = w.buyer.take(offer, &money::show(left.into()).replace(',', ""), "locked-19b")?.id;
+    c.is("the rest bought", stages(&wait_finished(&w.buyer, &[rest], SWAP_LIMIT)), "done".into());
+    c.is("off the board", ask(w, &id), None);
+    let paid = lamports("25");
+    c.is(&format!("the SOL came with the wallet closed ({cost} for the rest)"), seller.sol_total() - sol, paid);
+
+    seller.online.store(true, Ordering::Relaxed);
+    w.settle(&[seller]);
+    // The Market notes the trade some seconds after the buyer has the ORN:
+    // until then the last part is still being paid.
+    let shown = || seller.view(&id).map(|v| (v.stage, v.needs_approval));
+    let opened = Instant::now();
+    while shown() == Some(("paying", false)) && opened.elapsed() < Duration::from_secs(120) {
+        std::thread::sleep(Duration::from_secs(1));
+    }
+    c.is("the order when it opens", shown(), Some(("done", false)));
+    c.is("what its fees left over came back", seller.wait_locked(0, LEFT_OVER).is_some(), true);
+    let sold = listed as i128;
+    let expect = [(paid as i128, -sold), (0, 0), (0, 0), (0, 0), (0, 0), (-(paid as i128), sold)];
+    c.balances(w, &before, &expect, &[1, 0, 0, 0, 0, 2]);
+    Ok(())
+}
+
+/// 20: a cancelled order's ORN come back at once from the Market; one with a
+/// part being bought gives the rest back and the part finishes; and with the
+/// Market away the wallet withdraws them itself.
+fn case_20(w: &mut World) {
+    let mut checks = Checks::default();
+    let ran = cancelled_orn_come_back(w, &mut checks);
+    checks.record(w, "20 cancelled sell orders give their ORN back", ran);
+}
+
+fn cancelled_orn_come_back(w: &World, c: &mut Checks) -> Result<()> {
+    let before = snapshot(&w.all());
+    let seller = &w.sellers[0];
+    let id = offers::offer_id(seller.post("100", "2")?);
+    seller.cancel(&id)?;
+    c.is("off the board", ask(w, &id), None);
+    let back = seller.wait_locked(0, Duration::from_secs(60));
+    c.is(&format!("the ORN came back ({back:?})"), back.is_some(), true);
+    w.settle(&[seller]);
+    c.is("the row went", seller.view(&id).map(|v| v.stage), None);
+
+    // A part under way.
+    let second = &w.sellers[1];
+    let id = offers::offer_id(second.post("100", "2")?);
+    let free = second.free();
+    let part = w.buyer.take(offers::offer_of(&id).unwrap_or_default(), "30", "locked-20")?.id;
+    second.cancel(&id)?;
+    let mut back = false;
+    for _ in 0..60 {
+        back = second.free() >= free + units("69");
+        if back {
+            break;
+        }
+        std::thread::sleep(Duration::from_secs(1));
+    }
+    c.is("what nobody was buying came back", back, true);
+    c.is("the part goes on", stages(&wait_finished(&w.buyer, &[part], SWAP_LIMIT)), "done".into());
+    c.is("nothing stays locked", second.wait_locked(0, LEFT_OVER).is_some(), true);
+
+    // The Market gone.
+    let third = &w.sellers[2];
+    let id = offers::offer_id(third.post("100", "2")?);
+    let script = |name: &str| std::process::Command::new("bash").arg(format!("{}/{name}", var("E2E_DIR"))).arg(third.case.to_string()).status().is_ok_and(|s| s.success());
+    c.is("the Market stopped", script("market-stop.sh"), true);
+    c.is("cancelled all the same", third.cancel(&id), Ok(()));
+    let started = Instant::now();
+    let mut said = None;
+    while started.elapsed() < Duration::from_secs(150) {
+        said = third.view(&id).and_then(|v| v.stage_text);
+        if said.as_deref() == Some("Cancelled. Your ORN come back within the hour.") {
+            break;
+        }
+        std::thread::sleep(Duration::from_secs(2));
+    }
+    c.note(format!("withdrawn by the wallet after {} s", started.elapsed().as_secs()));
+    c.is("the order says", said.as_deref(), Some("Cancelled. Your ORN come back within the hour."));
+    let client = third.ctx.profile.client();
+    client.follow();
+    let sales = client.sales(&third.ctx.profile.address)?.sales;
+    c.is("the network has it withdrawn", sales.iter().map(|(_, sale, _)| sale.withdrawn).collect::<Vec<_>>(), vec![true]);
+    c.is("the Market started again", script("market-start.sh"), true);
+    let expect = [(0, 0), (lamports("0.6") as i128, -(units("30") as i128)), (0, 0), (0, 0), (0, 0), (-(lamports("0.6") as i128), units("30") as i128)];
+    c.balances(w, &before, &expect, &[0, 1, 0, 0, 0, 1]);
+    Ok(())
+}
+
+/// 21: a new price keeps the ORN locked and is what a buyer pays; another
+/// computer with the same wallet shows the order, and never locks for it.
+fn case_21(w: &mut World) {
+    let mut checks = Checks::default();
+    let ran = repriced_and_sold(w, &mut checks);
+    checks.record(w, "21 a new price for locked ORN, and a second computer", ran);
+}
+
+fn repriced_and_sold(w: &World, c: &mut Checks) -> Result<()> {
+    let before = snapshot(&w.all());
+    let seller = &w.sellers[0];
+    let id = seller.post("50", "1")?;
+    let (free, locked) = (seller.free(), seller.locked());
+    let now = reprice_with(&seller.ctx, &seller.owner, id, lamports("1.5"), units("50"))?;
+    c.is("the board", (ask(w, &offers::offer_id(id)), ask(w, &offers::offer_id(now))), (None, Some((units("50"), lamports("1.5")))));
+    c.is("nothing was signed", (seller.free(), seller.locked()), (free, locked));
+    let other = Arc::new(seller.second_device(&format!("{}-device2", seller.name)));
+    let stop = Arc::new(AtomicBool::new(false));
+    let loops = start_loops(std::slice::from_ref(&other), &stop);
+    w.settle(&[seller, &other]);
+    // One order on both, under the name it had from the start.
+    for party in [&**seller, &*other] {
+        let rows = party.sells();
+        c.is(&format!("on {}", party.name), rows, vec![(offers::offer_id(id), "open", "50".to_string(), "1.5".to_string())]);
+    }
+    let taken = w.buyer.take(now, "50", "locked-21")?.id;
+    let ended = stages(&wait_finished(&w.buyer, &[taken], SWAP_LIMIT));
+    stop.store(true, Ordering::Relaxed);
+    for l in loops {
+        let _ = l.join();
+    }
+    c.is("bought at the new price", ended, "done".into());
+    c.is("nothing stays locked", seller.wait_locked(0, LEFT_OVER).is_some(), true);
+    let expect = [(lamports("1.5") as i128, -(units("50") as i128)), (0, 0), (0, 0), (0, 0), (0, 0), (-(lamports("1.5") as i128), units("50") as i128)];
+    c.balances(w, &before, &expect, &[1, 0, 0, 0, 0, 1]);
+    Ok(())
+}
+
+/// 22: the price changes between what a buyer was shown and their take: not
+/// a lamport is paid, by whichever number they ask, and they can buy at the
+/// new price once it is shown to them.
+fn case_22(w: &mut World) {
+    let mut checks = Checks::default();
+    let ran = price_changed_before_the_take(w, &mut checks);
+    checks.record(w, "22 a price that changes before the take is never paid", ran);
+}
+
+fn price_changed_before_the_take(w: &World, c: &mut Checks) -> Result<()> {
+    let (seller, buyer) = (&w.sellers[0], &w.buyer);
+    let id = seller.post("50", "1")?;
+    w.settle(&[seller]);
+    let before = snapshot(&w.all());
+    let shown = buyer.plan("orn", "20")?;
+    c.is("shown", part_cost(&shown), vec![(id, units("20"), lamports("0.4"))]);
+    let now = reprice_with(&seller.ctx, &seller.owner, id, lamports("10"), units("50"))?;
+    c.is("a new number", now == id, false);
+    let had = (buyer.sol_total(), buyer.orn());
+    // The number they were shown, the new one, and the new one as a wallet
+    // that didn't look at the board again would ask for it.
+    let part = &shown.parts[0];
+    let refused = |said: Result<TakeStarted>| said.map(|t| t.id).err();
+    c.is("the old number", refused(buyer.take_at(part.offer, &part.orn, lamports(&part.sol), "price-22")).is_some(), true);
+    c.is("the new number at the old price", refused(buyer.take_at(now, &part.orn, lamports(&part.sol), "price-22b")), Some(offers::PRICE_CHANGED.into()));
+    let blind = {
+        let wallet = buyer.open();
+        let agreed = offers::Agreed::shown(units(&part.orn), lamports(&part.sol));
+        offers::take_offer(&buyer.ctx.env(), &buyer.owner, &buyer.ctx.profile.file, now, agreed, &solana::text(&buyer.own), lamports("0.5"), &|i| wallet.order_key(i))
+    };
+    c.is("the Market refuses it too", blind.map(|t| t.offer).err(), Some(offers::PRICE_CHANGED.into()));
+    let asked = buyer.market().board_get("swaps/mine")?;
+    c.is("nothing is held for them", asked["swaps"].as_array().map_or(0, |all| all.iter().filter(|i| i["offer"]["state"] != "closed").count()), 0);
+    w.settle(&[seller, buyer]);
+    c.is("nothing was paid, or is owed", (buyer.sol_total(), buyer.orn(), offers::owed(&buyer.ctx.profile.root, &buyer.owner, CLUSTER)), (had.0, had.1, 0));
+    c.is("the board", ask(w, &offers::offer_id(now)), Some((units("50"), lamports("10"))));
+    // Shown the new price, they buy.
+    let (planned, taken, failed) = buyer.market_buy("orn", "5");
+    c.is("shown now", (part_cost(&planned), failed), (vec![(now, units("5"), lamports("1"))], vec![]));
+    c.is("bought at it", stages(&wait_finished(buyer, &taken, SWAP_LIMIT)), "done".into());
+    let expect = [(lamports("1") as i128, -(units("5") as i128)), (0, 0), (0, 0), (0, 0), (0, 0), (-(lamports("1") as i128), units("5") as i128)];
+    c.balances(w, &before, &expect, &[1, 0, 0, 0, 0, 1]);
+    Ok(())
+}
+
+/// 23: a new price while a part is being bought: that part goes on at the
+/// price it was taken at, the rest sells at the new one, and it is one order
+/// for its seller from the first listing to the last sale.
+fn case_23(w: &mut World) {
+    let mut checks = Checks::default();
+    let ran = repriced_while_a_part_sells(w, &mut checks);
+    checks.record(w, "23 a new price while a part is being bought", ran);
+}
+
+fn repriced_while_a_part_sells(w: &World, c: &mut Checks) -> Result<()> {
+    let (seller, buyer) = (&w.sellers[0], &w.buyer);
+    let before = snapshot(&w.all());
+    let first = seller.post("100", "2")?;
+    w.settle(&[seller]);
+    let locked = seller.locked();
+    let part = buyer.take(first, "40", "price-23")?;
+    let second = reprice_with(&seller.ctx, &seller.owner, first, lamports("1.8"), units("60"))?;
+    let third = reprice_with(&seller.ctx, &seller.owner, second, lamports("2.4"), units("60"))?;
+    w.settle(&[seller]);
+    let rows = seller.sells();
+    let order = (offers::offer_id(first), "open", "60".to_string(), "2.4".to_string());
+    c.is(&format!("one order ({rows:?})"), rows.iter().filter(|row| row.1 == "open").collect::<Vec<_>>(), vec![&order]);
+    c.is("the part goes on", stages(&wait_finished(buyer, std::slice::from_ref(&part.id), SWAP_LIMIT)), "done".into());
+    w.settle(&[seller]);
+    c.is("its price", buyer.view(&part.id).map(|v| (v.orn, v.sol)), Some(("40".into(), "0.8".into())));
+    c.is("the board", ask(w, &offers::offer_id(third)), Some((units("60"), lamports("2.4"))));
+    c.is("locked once", seller.locked() < locked, true);
+    let (planned, taken, failed) = buyer.market_buy("orn", "60");
+    c.is("the rest as shown", (part_cost(&planned), failed), (vec![(third, units("60"), lamports("2.4"))], vec![]));
+    c.is("bought", stages(&wait_finished(buyer, &taken, SWAP_LIMIT)), "done".into());
+    c.is("nothing stays locked", seller.wait_locked(0, LEFT_OVER).is_some(), true);
+    w.settle(&[seller]);
+    let rows = seller.sells();
+    c.is(&format!("the order, sold ({rows:?})"), rows.contains(&(offers::offer_id(first), "done", "60".into(), "2.4".into())), true);
+    c.is("and nothing else but the part", rows.len(), 2);
+    let expect = [(lamports("3.2") as i128, -(units("100") as i128)), (0, 0), (0, 0), (0, 0), (0, 0), (-(lamports("3.2") as i128), units("100") as i128)];
+    c.balances(w, &before, &expect, &[1, 0, 0, 0, 0, 2]);
+    Ok(())
+}
+
+/// 24: in the week after locking starts, an old order whose ORN aren't locked
+/// stays up beside a locked one of the same ORN, and both sell. Once the ORN
+/// are all locked, the old one is off the board and nothing is wrong with it.
+fn case_24(w: &mut World) {
+    let mut checks = Checks::default();
+    let ran = old_order_beside_a_locked_one(w, &mut checks);
+    checks.record(w, "24 an old order beside a locked one", ran);
+}
+
+fn old_order_beside_a_locked_one(w: &World, c: &mut Checks) -> Result<()> {
+    let (seller, buyer) = (&w.sellers[0], &w.buyer);
+    let before = snapshot(&w.all());
+    let old = seller.post_old("100", "2")?;
+    let new = seller.post("100", "3")?;
+    w.settle(&[seller]);
+    let state = |id: i64| seller.view(&offers::offer_id(id)).map(|v| (v.stage, v.locked, v.problem, v.needs_approval));
+    c.is("both are up", (state(old), state(new)), (Some(("open", false, None, false)), Some(("open", true, None, false))));
+    let (planned, taken, failed) = buyer.market_buy("orn", "130");
+    c.is("a buy of both", (part_cost(&planned), failed), (vec![(old, units("100"), lamports("2")), (new, units("30"), lamports("0.9"))], vec![]));
+    c.is("bought", stages(&wait_finished(buyer, &taken, SWAP_LIMIT)), "done,done".into());
+    // An old order of the ORN that are free, and then those locked.
+    let free = seller.free();
+    let old = seller.post_old(&money::show((free / 2).into()).replace(',', ""), "40")?;
+    let most = money::most_listed(&seller.ctx.profile.genesis.fee, free.into());
+    let all = seller.post(&money::show(most.into()).replace(',', ""), "120")?;
+    let started = Instant::now();
+    while started.elapsed() < Duration::from_secs(60) && ask(w, &offers::offer_id(old)).is_some() {
+        std::thread::sleep(Duration::from_secs(2));
+    }
+    w.settle(&[seller]);
+    c.is("only the locked one is on the board", (ask(w, &offers::offer_id(old)), ask(w, &offers::offer_id(all)).is_some()), (None, true));
+    // Off the board, or taken down by the Market: never a problem.
+    let row = state(old);
+    c.is(&format!("nothing is wrong with the old one ({row:?})"), matches!(row, Some(("open" | "cancelled", false, None, false))), true);
+    if row.is_some_and(|row| row.0 == "open") {
+        seller.cancel(&offers::offer_id(old))?;
+    }
+    for id in [new, all] {
+        seller.cancel(&offers::offer_id(id))?;
+    }
+    w.settle(&[seller]);
+    c.is("no order is left", seller.sells().iter().filter(|row| row.1 == "open").count(), 0);
+    let expect = [(lamports("2.9") as i128, -(units("130") as i128)), (0, 0), (0, 0), (0, 0), (0, 0), (-(lamports("2.9") as i128), units("130") as i128)];
+    c.balances(w, &before, &expect, &[2, 0, 0, 0, 0, 2]);
+    Ok(())
+}
+
 #[test]
 #[ignore = "needs the local networks e2e/run.sh starts"]
 fn exchange_end_to_end() {
     let wanted: Vec<usize> = var("E2E_CASES").split_whitespace().map(|c| c.parse().unwrap()).collect();
     let alice = Arc::new(Mutex::new(Wallet::open(Path::new(&var("E2E_ALICE")), None).unwrap()));
-    let cases: [fn(&mut World); 18] =
-        [case_1, case_2, case_3, case_4, case_5, case_6, case_7, case_8, case_9, case_10, case_11, case_12, case_13, case_14, case_15, case_16, case_17, case_18];
+    let cases: [fn(&mut World); 24] =
+        [case_1, case_2, case_3, case_4, case_5, case_6, case_7, case_8, case_9, case_10, case_11, case_12, case_13, case_14, case_15, case_16, case_17, case_18, case_19, case_20, case_21, case_22, case_23, case_24];
     log(format!("cases {wanted:?} side by side, each with its own Market, 5 sellers and a buyer"));
     let started = Instant::now();
     let runs: Vec<_> = wanted
@@ -1755,7 +2159,12 @@ fn exchange_end_to_end() {
             std::thread::Builder::new()
                 .name(format!("case-{n}"))
                 .spawn(move || {
+                    // Opening a wallet takes 64 MB for a moment, and these are
+                    // 7 each: a few cases at a time, or it doesn't fit.
+                    static MAKING: [Mutex<()>; 4] = [const { Mutex::new(()) }; 4];
+                    let turn = MAKING[n % 4].lock().unwrap_or_else(|e| e.into_inner());
                     let mut world = World::new(n, &alice);
+                    drop(turn);
                     let stop = Arc::new(AtomicBool::new(false));
                     let loops = start_loops(&world.all(), &stop);
                     std::thread::sleep(Duration::from_secs(5));

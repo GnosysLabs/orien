@@ -9,7 +9,7 @@ use orien_crypto::Hash32;
 use orien_ledger::close::{self, Decided, Share};
 use orien_ledger::{
     Account, AccountId, Certificate, Committee, Confirmation, Delegations, Escrow, Genesis, Kind, Member, Operator, Order,
-    Receipt, Reject, SignedOrder, Signer, State, Vote, account_root, authorized, delegations_root, lock_hash,
+    Receipt, Reject, Sale, SignedOrder, Signer, State, Vote, account_root, authorized, delegations_root, lock_hash,
 };
 
 /// A locked payment as validators' signatures prove it, resting on no one's
@@ -30,6 +30,36 @@ pub struct ProvenLock {
     /// proof, the answer resting on the lock's certificate) it means only
     /// that no secret was seen.
     pub checked: bool,
+}
+
+/// An account's sales, as validators holding more than two thirds of the
+/// stake agree on them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Selling {
+    pub epoch: u64,
+    /// The first epoch in which this network takes sales.
+    pub from: u64,
+    /// The number of the order that made each sale, the sale, and the coins
+    /// in its parts in progress.
+    pub sales: Vec<(u64, Sale, u64)>,
+}
+
+impl Selling {
+    /// Whether the network takes sales now.
+    pub fn open(&self) -> bool {
+        self.epoch >= self.from
+    }
+
+    /// The sale made as order `seq`, with the coins in its parts in progress.
+    pub fn sale(&self, seq: u64) -> Option<(&Sale, u64)> {
+        self.sales.iter().find(|(number, _, _)| *number == seq).map(|(_, sale, selling)| (sale, *selling))
+    }
+
+    /// Every coin locked for sale: what is left of each sale, and its parts
+    /// in progress.
+    pub fn locked(&self) -> u64 {
+        self.sales.iter().fold(0, |sum, (_, sale, selling)| sum.saturating_add(sale.left.max(0) as u64).saturating_add(*selling))
+    }
 }
 
 /// The validators people can stake behind, as the validators report them.
@@ -672,6 +702,29 @@ impl Client {
         Some(Operators { epoch, from, operators, agreed: committee.has_quorum(stake) })
     }
 
+    /// The coins `account` has locked for sale, as validators holding more
+    /// than two thirds of the stake agree they are now. An error when they
+    /// don't agree yet, as in the moment a sale is changing, or too few
+    /// answer: those on a release from before sales do not.
+    pub fn sales(&self, account: &AccountId) -> Result<Selling, &'static str> {
+        self.follow();
+        let committee = self.committee();
+        type Said = (u64, u64, Vec<(u64, Sale, u64)>);
+        let mut groups: Vec<(Said, u64)> = Vec::new();
+        for (index, answer) in self.ask_all(&Request::Sales(*account)).into_iter().enumerate() {
+            let Ok(Response::Sales { epoch, from, sales }) = answer else { continue };
+            let stake = committee.members().get(index).map_or(0, |member| member.stake);
+            let said = (epoch, from, sales);
+            match groups.iter_mut().find(|(other, _)| *other == said) {
+                Some((_, total)) => *total += stake,
+                None => groups.push((said, stake)),
+            }
+        }
+        let agreed = groups.into_iter().find(|(_, stake)| committee.has_quorum(*stake));
+        let ((epoch, from, sales), _) = agreed.ok_or("validators do not agree yet on what is for sale")?;
+        Ok(Selling { epoch, from, sales })
+    }
+
     /// Why validators would refuse an order to stake behind a validator,
     /// to release coins from behind one, or to set a commission, as far as
     /// the last checkpoint shows. A wallet asks before it signs: an order's
@@ -868,7 +921,8 @@ impl Client {
         }
         let kept = (keep_checked && proven.checked).then(|| proven.clone());
         let Some(certificate) = self.certificate(from, seq) else { return kept };
-        let Kind::Lock { hash, until } = certificate.order.kind else { return None };
+        // A part of a sale is a locked payment like any other.
+        let (Kind::Lock { hash, until } | Kind::Part { hash, until, .. }) = certificate.order.kind else { return None };
         let escrow = Escrow { to: certificate.order.to, amount: certificate.order.amount, hash, until };
         // Final: confirmed afresh, or, for a lock that is no longer the
         // account's newest payment (validators confirm only the newest),

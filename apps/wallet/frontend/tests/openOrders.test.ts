@@ -46,6 +46,21 @@ test('open orders: those under way first, then sells and buys as the book lists 
   assert.deepEqual(openLines(orders, offers, offers, buys).map(l => l.id), ['new', 'old', 'own-4', 'listed', 'top', 'mid', 'low']);
 });
 
+test('a sell order is in the book, and can be shared, only while its ORN are locked', () => {
+  const offers = (['locking', 'open', 'returning'] as const).map((stage, i) => ({ ...sell(i + 1, '100', '0.02', '0.0002'), locked: true, stage }));
+  assert.deepEqual(offerSales(offers).map(o => o.id), [2]);
+  // The same with its order, and by its offer alone.
+  const orders = offers.map(o => order('offer-' + o.id, { kind: 'offer', role: 'sell', offer: o.id, locked: true, stage: o.stage, orn: '100', sol: '0.02' }));
+  for (const lines of [offers.map(o => openLines([], [o], offers, [])[0]!), orders.map(o => orderLine(o, offers, []))]) {
+    assert.deepEqual(lines.map(l => [l.sale, l.row, !!l.card, l.orn]), [
+      ['locking', undefined, false, 100], ['open', 'sell-2', true, 100], ['returning', undefined, false, 100],
+    ]);
+  }
+  // Those on their way in or out come before those that wait.
+  assert.deepEqual(openLines(orders, offers, offers, []).map(l => l.sale), ['locking', 'returning', 'open']);
+  assert.deepEqual(openLines([], offers, offers, []).map(l => l.sale), ['locking', 'returning', 'open']);
+});
+
 test('SOL totals tell close orders apart', () => {
   assert.deepEqual([0.0904, 0.0996, 0.090412345, 1.836, 12.5, 0.3].map(solText), ['0.0904', '0.0996', '0.09041', '1.836', '12.5', '0.3']);
 });

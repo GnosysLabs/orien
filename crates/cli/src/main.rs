@@ -385,6 +385,10 @@ enum Command {
         /// the coins released from this epoch. Refused on the live network
         #[arg(long, hide = true)]
         rehearse_stakers_25_from: Option<u64>,
+        /// Test networks only, for rehearsing an upgrade: take orders that
+        /// lock coins for sale from this epoch. Refused on the live network
+        #[arg(long, hide = true)]
+        rehearse_sales_from: Option<u64>,
         /// Test networks only: the release this validator says it runs, in
         /// place of its own version. Refused on the live network
         #[arg(long, hide = true)]
@@ -586,6 +590,10 @@ enum DevnetCommand {
         /// releases rather than 7%. Left out, the network never does
         #[arg(long)]
         stakers_25_from: Option<u64>,
+        /// The first epoch in which coins may be locked for sale. Left out,
+        /// the network never takes them
+        #[arg(long)]
+        sales_from: Option<u64>,
         /// The key that signs this network's notices of upgrades, as
         /// ROOT:HEIGHT (`orien release keygen` prints both). Left out, the
         /// network takes no notices
@@ -843,6 +851,7 @@ fn run(cli: Cli) -> Result<()> {
             rehearse_resilience_from,
             rehearse_versions_from,
             rehearse_stakers_25_from,
+            rehearse_sales_from,
             rehearse_release,
             rehearse_notice,
         } => {
@@ -855,6 +864,7 @@ fn run(cli: Cli) -> Result<()> {
                 resilience_from: rehearse_resilience_from,
                 versions_from: rehearse_versions_from,
                 stakers_25_from: rehearse_stakers_25_from,
+                sales_from: rehearse_sales_from,
                 release: rehearse_release,
                 notices: rehearse_notice,
             };
@@ -892,6 +902,7 @@ fn run(cli: Cli) -> Result<()> {
             resilience_from,
             versions_from,
             stakers_25_from,
+            sales_from,
             release_key,
         }) => {
             let addresses = match addresses.is_empty() {
@@ -906,6 +917,7 @@ fn run(cli: Cli) -> Result<()> {
                 resilience_from,
                 versions_from,
                 stakers_25_from,
+                sales_from,
                 release_key,
             };
             devnet_init(&dir, &name, &addresses, height, start)
@@ -1393,6 +1405,14 @@ fn what(order: &orien_ledger::Order) -> String {
         Kind::Commission { rate } => {
             format!("order #{seq}: {from} set its validator's commission to {}%", percent(*rate))
         }
+        Kind::Sell { until, .. } => format!("order #{seq}: {from} locked {amount} for sale until epoch {until}"),
+        Kind::Part { seller, seq: number, .. } => {
+            format!("order #{seq}: {amount} of the sale of {} (its order #{number}) held for {}", seller.short(), order.to.short())
+        }
+        Kind::Return { seq: number } => {
+            format!("order #{seq}: {amount} of the sale of {} (its order #{number}) given back", order.to.short())
+        }
+        Kind::Withdraw { seq: number } => format!("order #{seq}: {from} withdrew its sale, order #{number}"),
     }
 }
 
@@ -2438,6 +2458,7 @@ struct Rehearsal {
     resilience_from: Option<u64>,
     versions_from: Option<u64>,
     stakers_25_from: Option<u64>,
+    sales_from: Option<u64>,
     release: Option<String>,
     /// FROM:VERSION:SIGNATURE, as `orien release notice` prints them.
     notices: Vec<String>,
@@ -2477,6 +2498,7 @@ fn node(
     config.resilience_from = rehearsal.resilience_from;
     config.versions_from = rehearsal.versions_from;
     config.stakers_25_from = rehearsal.stakers_25_from;
+    config.sales_from = rehearsal.sales_from;
     config.release_version = match rehearsal.release {
         Some(text) => Some(
             orien_ledger::versions::Version::parse(&text)
@@ -2514,6 +2536,7 @@ struct Start {
     resilience_from: Option<u64>,
     versions_from: Option<u64>,
     stakers_25_from: Option<u64>,
+    sales_from: Option<u64>,
     release_key: Option<orien_ledger::versions::ReleaseKey>,
 }
 
@@ -2576,6 +2599,7 @@ fn devnet_init(dir: &Path, network: &str, addresses: &[String], height: u8, star
     genesis.resilience_from = start.resilience_from;
     genesis.versions_from = start.versions_from;
     genesis.stakers_25_from = start.stakers_25_from;
+    genesis.sales_from = start.sales_from;
     genesis.release_key = start.release_key;
     genesis.validate().map_err(|e| anyhow!("{e}"))?;
     save_genesis(&dir.join("genesis.json"), &genesis)?;
