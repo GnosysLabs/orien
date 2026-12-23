@@ -16,10 +16,15 @@
    * post, reply or quote says can be changed right here before it goes out.
    * Questions queue in order. One the native side gave up on goes away by itself.
    *
+   * Only its two buttons answer it. A click beside it and Escape do nothing: a
+   * no that wasn't meant throws away what the AI prepared.
+   *
    * It can come up while the person is typing or clicking elsewhere, so a
    * stray key never says yes: focus is on the dialog, not on a button, Enter
-   * does nothing there, and for the first moment a click does nothing. In the
-   * words being changed, Enter is a new line and Escape only leaves them.
+   * does nothing there, and for the first moment a click does nothing. Nor does
+   * the click that brings the wallet to the front, which the page gets too
+   * (acceptFirstMouse). In the words being changed, Enter is a new line and
+   * Escape only leaves them.
    */
   let { host, prices, wait = false }: {
     host: AskHost;
@@ -58,7 +63,9 @@
   // Questions that came up before the price was known: they stay in SOL, so nothing moves under the pointer.
   let unpriced = $state.raw<readonly number[]>([]);
   const worth = $derived(ask && !unpriced.includes(ask.id) ? worthIn(money, rates, settings.language) : inSol);
+  // Since when the person has had the question in front of them, and when the button was pressed down.
   let shownAt = 0;
+  let pressedAt = 0;
   // Only a question that wasn't up yet: one that comes in behind it changes nothing here.
   $effect(() => { if (current && !wait) shownAt = performance.now(); });
 
@@ -149,19 +156,20 @@
     await settled();
     part('edit', place)?.focus({ preventScroll: true });
   }
-  const click = (allow: boolean) => { if (performance.now() - shownAt > SETTLE) void answer(allow); };
+  // By when it was pressed, not let go: the window may come to the front in between. A key has no press (detail 0).
+  function click(event: MouseEvent, allow: boolean) {
+    if ((event.detail ? pressedAt : performance.now()) - shownAt > SETTLE) void answer(allow);
+  }
 
   // A dialog of the page may be open underneath, listening for the same keys.
   function keys(event: KeyboardEvent) {
-    if (!queue.length || !frame?.contains(document.activeElement)) return;
+    // With the focus on nothing they are this dialog's; in one on top of it, they aren't.
+    if (!queue.length || !frame || document.activeElement !== document.body && !frame.contains(document.activeElement)) return;
     // The keys of a word still being put together (Japanese, Chinese, Korean) are the field's own.
     if (event.isComposing) event.stopPropagation();
-    else if (event.key === 'Escape' && document.activeElement instanceof HTMLTextAreaElement) {
+    else if (event.key === 'Escape') {
       event.preventDefault(); event.stopPropagation();
-      void written();
-    } else if (event.key === 'Escape') {
-      event.preventDefault(); event.stopPropagation();
-      void answer(false);
+      if (document.activeElement instanceof HTMLTextAreaElement) void written();
     } else if (event.key === 'Tab') {
       event.preventDefault(); event.stopPropagation();
       const stops = [...frame.querySelectorAll<HTMLElement>('input:enabled, textarea:enabled, .ask button:enabled')];
@@ -173,7 +181,7 @@
   $effect(() => { if (current && !wait) frame?.focus({ preventScroll: true }); });
 </script>
 
-<svelte:window onkeydowncapture={keys}/>
+<svelte:window onkeydowncapture={keys} onpointerdowncapture={() => { pressedAt = performance.now(); }} onfocus={() => { shownAt = performance.now(); }}/>
 
 {#snippet figures(lines: ReturnType<typeof askLines>)}
   {#each lines as line}<div class:strong={line.strong}><dt>{t(line.label)}</dt><dd>{@render amount(line)}</dd></div>{/each}
@@ -223,7 +231,7 @@
   {@const [act] = ask.acts}
   {@const many = ask.acts.length > 1}
   {@const kept = ask.acts.length - out.length}
-  <Modal {title} close={() => click(false)} busy={sending} bare z={58} size={many ? 'lg' : 'md'} {leaving} bind:frame>
+  <Modal {title} close={() => {}} busy={sending} bare firm z={58} size={many ? 'lg' : 'md'} {leaving} bind:frame>
     <div class="ask">
       <header>
         <span class="glyph" aria-hidden="true"><Bot size={18}/></span>
@@ -275,8 +283,8 @@
         {@render far(act)}
       {/if}
       <footer>
-        <button type="button" class="no" disabled={sending} onclick={() => click(false)}>{t('Don’t allow')}</button>
-        <button type="button" class="yes" disabled={sending || !kept || stuck} onclick={() => click(true)}>
+        <button type="button" class="no" disabled={sending} onclick={event => click(event, false)}>{t('Don’t allow')}</button>
+        <button type="button" class="yes" disabled={sending || !kept || stuck} onclick={event => click(event, true)}>
           {!many ? t('Allow') : out.length ? format('Allow {0} of {1}', kept, ask.acts.length) : format('Allow all {0}', kept)}
         </button>
       </footer>

@@ -53,7 +53,7 @@ There is no tool that sends coins, swaps, stakes, spends Rays (so no super react
 
 Trading and Community are each off or on, and off at first. On never means without asking:
 
-- Every change waits up to 10 minutes for a yes in the wallet (`AiAsk.svelte`), with the price and the total in the person's currency and in SOL, or the words that would go out. Words can be edited there.
+- Every change waits up to 10 minutes for a yes in the wallet (`AiAsk.svelte`), with the price and the total in the person's currency and in SOL, or the words that would go out. Words can be edited there. Only its two buttons answer: a click beside it, Escape, or the click that brings the wallet to the front do nothing.
 - `make_changes` takes up to 20 changes and asks once. Everything is checked before the question, so if one change isn't possible, none is made. Lines can be taken out. The changes are then made in order, and each stands for itself.
 - Cancelling an order and reacting need no yes: they cost nothing and can be undone. Reactions stop at 200 a day, so an AI that runs away can't flood other people's posts.
 

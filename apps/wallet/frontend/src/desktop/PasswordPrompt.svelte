@@ -163,7 +163,7 @@
 </script>
 
 {#if prompt}
-  <Modal title={prompt.title} close={cancel} {busy} bare z={60} size={prompt.kind === 'backup' ? (phone ? 'md' : 'lg') : 'sm'} {leaving}
+  <Modal title={prompt.title} close={cancel} {busy} bare firm z={60} size={prompt.kind === 'backup' ? (phone ? 'md' : 'lg') : 'sm'} {leaving}
     submit={prompt.kind === 'words' ? undefined : submit} bind:frame>
     {#key prompt.id}
       <div class="prompt" class:wide={prompt.kind === 'backup'} in:fly={{ y: 6, duration: calm ? 0 : 220, easing: cubicOut }}>
