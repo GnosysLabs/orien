@@ -602,6 +602,24 @@ fn reopen_as(app: &AppHandle) -> Option<String> {
     how
 }
 
+// The waiter that opens the new copy once this one (`pid`) has closed, given
+// the app's bundle as `$0`. Right after the close the Mac can still count the
+// app as open, and an `open` then does nothing: so it tries again until the
+// wallet runs. Only the wallet itself counts as running, started with no
+// arguments or at login: AI apps and Firefox keep copies of this same program
+// going for their tools (`--mcp <app>`, `ai::stdio`), and taking one of those
+// for the wallet would leave it closed.
+#[cfg(any(target_os = "macos", all(test, unix)))]
+fn reopen_script(pid: u32, quiet: bool) -> String {
+    format!(
+        "while kill -0 {pid} 2>/dev/null; do sleep 0.2; done; i=0; while [ $i -lt 8 ]; do sleep 1; {RUNNING} >/dev/null && exit 0; /usr/bin/open {}\"$0\"; i=$((i+1)); sleep 2; done",
+        if quiet { "-g " } else { "" }
+    )
+}
+
+#[cfg(any(target_os = "macos", all(test, unix)))]
+const RUNNING: &str = "pgrep -f \"$0/Contents/MacOS/[^ /]+( --background)?\\$\"";
+
 // The same hand-over as 1.x: Tauri's own restart starts a second copy while
 // this one still runs, which on a Mac gets a Dock icon of its own and on Linux
 // finds this copy and quits. So close first, and open the new copy after.
@@ -624,11 +642,7 @@ fn relaunch(app: &AppHandle, quiet: bool) {
             else {
                 app.restart()
             };
-            let script = format!(
-                "while kill -0 {} 2>/dev/null; do sleep 0.2; done; i=0; while [ $i -lt 8 ]; do sleep 1; pgrep -qf \"$0/Contents/MacOS/\" && exit 0; /usr/bin/open {}\"$0\"; i=$((i+1)); sleep 2; done",
-                std::process::id(),
-                if quiet { "-g " } else { "" }
-            );
+            let script = reopen_script(std::process::id(), quiet);
             (script, bundle)
         };
         #[cfg(not(target_os = "macos"))]
@@ -754,6 +768,37 @@ mod tests {
         assert_eq!(fs::read(&path).unwrap(), b"bad");
         fs::remove_file(path).unwrap();
         assert!(!Prefs::default().skip_launch_lock);
+    }
+
+    /// An AI app's copy of the program isn't the wallet: the wallet is still
+    /// opened after an update while one runs.
+    #[cfg(unix)]
+    #[test]
+    fn only_the_wallet_itself_counts_as_reopened() {
+        use std::os::unix::fs::PermissionsExt;
+        let bundle = std::env::temp_dir().join(format!("orien {}/Orien Wallet.app", getrandom::u64().unwrap()));
+        let program = bundle.join("Contents/MacOS/orien-wallet");
+        fs::create_dir_all(program.parent().unwrap()).unwrap();
+        fs::write(&program, "#!/bin/sh\nread wait\n").unwrap();
+        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+        let running = |args: &[&str]| {
+            let mut copy = std::process::Command::new(&program)
+                .args(args)
+                .stdin(std::process::Stdio::piped())
+                .spawn()
+                .unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            let found = std::process::Command::new("/bin/sh").arg("-c").arg(RUNNING).arg(&bundle).output().unwrap();
+            copy.kill().unwrap();
+            copy.wait().unwrap();
+            found.status.success()
+        };
+        assert!(running(&[]));
+        assert!(running(&[crate::login::QUIET]));
+        assert!(!running(&["--mcp", "claude"]));
+        assert!(!running(&["/manifest/network.orien.json", "wallet@orien.network"]), "Firefox's copy");
+        assert!(reopen_script(1, false).contains(RUNNING));
+        fs::remove_dir_all(bundle.parent().unwrap()).unwrap();
     }
 
     #[test]
