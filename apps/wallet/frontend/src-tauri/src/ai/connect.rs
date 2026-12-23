@@ -230,8 +230,8 @@ impl Places {
 
     fn remove(&self, id: &str) -> Result<()> {
         // One at a time, so a file we can't read doesn't keep us in another.
-        let gone = self.files(id).into_iter().map(|file| change(id, &[file], REMOVE_BY_HAND, without));
-        gone.fold(Ok(()), |all, this| all.and(this))
+        let gone: Vec<_> = self.files(id).into_iter().map(|file| change(id, &[file], REMOVE_BY_HAND, without)).collect();
+        gone.into_iter().collect()
     }
 
     fn refresh(&self, connected: &[String], program: &str) {
