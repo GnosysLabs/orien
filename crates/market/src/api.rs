@@ -2315,8 +2315,11 @@ async fn post_book_order(State(app): State<Arc<App>>, headers: HeaderMap, Json(r
 async fn my_book_orders(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer {
     let account = app.signed_in(&headers)?;
     crate::trades_goal::seen(&app, &headers, account);
-    let (orders, parts) = app.store.lock().unwrap().my_books(account)?;
-    Ok(Json(json!({ "orders": orders, "parts": parts })).into_response())
+    let ((orders, parts), filling) = {
+        let store = app.store.lock().unwrap();
+        (store.my_books(account)?, store.filling_parts(account)?)
+    };
+    Ok(Json(json!({ "orders": orders, "parts": parts, "filling": filling })).into_response())
 }
 
 #[derive(Deserialize)]

@@ -57,6 +57,8 @@ const DEFAULT_EPOCH_SECONDS: u64 = 3600;
 /// part's deadline, and the time it may take to finalize and sign the lock.
 const LOCK_MARGIN_SECONDS: i64 = 1800;
 const LOCK_SIGN_SECONDS: i64 = 1800;
+/// The longest a part is held where its order's own limit isn't known yet.
+const LONGEST_HOLD_SECONDS: i64 = 5 * 3600;
 /// Said to a seller when an order can't give a part long enough.
 pub const TOO_LITTLE_TIME: &str = "This buy order doesn't have enough time left to sell into.";
 
@@ -485,6 +487,20 @@ pub struct BookPart {
     pub created: u64,
 }
 
+/// A part of a buyer's own order whose SOL may still be held for a seller,
+/// as that buyer may see it: nothing of who the seller is, nor its hash.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct FillingPart {
+    pub id: i64,
+    pub order: i64,
+    pub index: u8,
+    pub orn: u64,
+    pub lamports: u64,
+    /// As [`BookPart::state`].
+    pub state: String,
+    pub created: u64,
+}
+
 const ORDER: &str = "SELECT o.id, o.buyer, a.name, a.picture,
         (SELECT COUNT(*) FROM swap_offers d WHERE d.state = 'done' AND (d.seller = o.buyer OR d.taker = o.buyer)),
         o.order_pubkey, o.buyer_orien, o.buyer_sol, o.orn_total, o.lamports_total, o.orn_left, o.lamports_left,
@@ -794,6 +810,31 @@ impl Store {
         let mut stmt = self.db.prepare(&format!("{PART} WHERE seller = ?1 ORDER BY updated DESC LIMIT 50"))?;
         let parts = stmt.query_map([account], part_row)?.collect::<rusqlite::Result<_>>()?;
         Ok((orders, parts))
+    }
+
+    /// Parts sellers took of `buyer`'s own open orders, while Solana may
+    /// still hold their SOL: those under way, and those that ended (given up,
+    /// say) within the longest a part can be held, and ten minutes.
+    pub fn filling_parts(&self, buyer: i64) -> Result<Vec<FillingPart>> {
+        let mut stmt = self.db.prepare(
+            "SELECT p.id, p.order_id, p.idx, p.orn, p.lamports, p.state, p.created
+             FROM book_parts p JOIN book_orders o ON o.id = p.order_id
+             WHERE o.buyer = ?1 AND o.state IN ('open', 'closing')
+               AND (p.state IN ('reserved', 'filled', 'orn_claimed') OR p.created + COALESCE(o.max_fill_window, ?2) + 600 > ?3)
+             ORDER BY p.created",
+        )?;
+        let rows = stmt.query_map(params![buyer, LONGEST_HOLD_SECONDS, now()], |r| {
+            Ok(FillingPart {
+                id: r.get(0)?,
+                order: r.get(1)?,
+                index: r.get::<_, i64>(2)? as u8,
+                orn: r.get::<_, i64>(3)? as u64,
+                lamports: r.get::<_, i64>(4)? as u64,
+                state: r.get(5)?,
+                created: r.get::<_, i64>(6)? as u64,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     pub fn book_part(&self, id: i64) -> Result<Option<BookPart>> {

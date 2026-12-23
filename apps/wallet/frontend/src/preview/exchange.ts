@@ -34,7 +34,7 @@ export function sampleExchange(open = true): OrienExchange {
     };
   };
   // Many of one's own, some of the same size at prices close together.
-  const ownBuys: [id: number, orn: number, price: number][] = [[11, 1000, 0.00374], [12, 1000, 0.003735], [13, 500, 0.00365], [14, 1000, 0.00358], [15, 2000, 0.00345], [16, 500, 0.0031]];
+  const ownBuys: [id: number, orn: number, price: number][] = [[11, 1000, 0.00374], [12, 600, 0.003735], [13, 500, 0.00365], [14, 1000, 0.00358], [15, 2000, 0.00345], [16, 500, 0.0031]];
   const book: Book = {
     open, signedIn: true, solUsd: rates.usd, maxOrderSol: '25', minPartSol: '0.01', fillerReady: true,
     offers: [
@@ -113,14 +113,21 @@ export function sampleExchange(open = true): OrienExchange {
       stageText: "This wallet's Solana balance is 0.012 SOL short. Add it to this wallet's Solana address and this app pays by itself." },
     { ...base, id: 'sample-offer-locking', kind: 'offer', offer: 43, role: 'sell', stage: 'locking', orn: '25', sol: '0.05', payout: fake('me'),
       created: now() - 30, stageText: 'A buyer took your offer. Locking your ORN for them; nothing to do.' },
+    // Most of it came; the last seller's wallet never sent.
+    { ...base, id: 'sample-buy-held', role: 'buy', stage: 'settling', serverId: 24, orn: '500', sol: '1.945', ornBought: '395.3144', arrived: '1.945', created: now() - 5400,
+      parts: [{ orn: '104.6856', sol: '0.407227', since: now() - 2700, sendBy: now() - 900, backAt: now() + 11_700, state: 'waiting' }] },
+    // Just taken; the rest is still in the book.
+    { ...base, id: 'sample-buy-taking', role: 'buy', stage: 'settling', serverId: 12, orn: '1000', sol: '3.735', ornBought: '150', arrived: '3.735', created: now() - 7 * 3600,
+      parts: [{ orn: '250', sol: '0.93375', since: now() - 20, sendBy: now() + 1780, backAt: now() + 14_380, state: 'waiting' }] },
     { ...base, id: 'sample-buy-part', role: 'buy', stage: 'open', serverId: 10, orn: '600', sol: '1.98', ornBought: '200', arrived: '1.98',
       created: now() - 3 * 3600, canCancel: true },
     { ...base, id: 'sample-buy-live', role: 'buy', stage: 'open', serverId: 9, orn: '250', sol: '0.85', arrived: '0.85', created: now() - 5 * 3600, canCancel: true },
-    ...ownBuys.map(([serverId, orn, price]): Order => ({ ...base, id: 'sample-buy-own' + serverId, role: 'buy', stage: 'open', serverId, orn: String(orn),
+    ...ownBuys.filter(([id]) => id !== 12).map(([serverId, orn, price]): Order => ({ ...base, id: 'sample-buy-own' + serverId, role: 'buy', stage: 'open', serverId, orn: String(orn),
       sol: String(+(orn * price).toFixed(9)), arrived: String(+(orn * price).toFixed(9)), created: now() - (6 + serverId % 4) * 3600, canCancel: true })),
-    { ...base, id: 'sample-sell-lock', role: 'sell', stage: 'locking', orn: '250', sol: '0.93', payout: fake('me'), created: now() - 240,
-      other: 'Northstar' },
-    { ...base, id: 'sample-sell-settle', role: 'sell', stage: 'settling', orn: '80', sol: '0.3', payout: fake('me'), created: now() - 1200, other: 'Mira Lin' },
+    { ...base, id: 'sample-sell-lock', role: 'sell', stage: 'locking', orn: '250', sol: '0.93', payout: fake('me'), created: now() - 40,
+      other: 'Northstar', parts: [{ orn: '250', sol: '0.93', since: now() - 40, sendBy: now() + 1760, backAt: now() + 14_360, state: 'waiting' }] },
+    { ...base, id: 'sample-sell-settle', role: 'sell', stage: 'reporting', orn: '80', sol: '0.3', payout: fake('me'), created: now() - 90, other: 'Mira Lin',
+      parts: [{ orn: '80', sol: '0.3', since: now() - 90, sendBy: now() + 1710, backAt: now() + 14_310, state: 'sent' }] },
     { ...base, id: 'sample-buy-done', role: 'buy', stage: 'done', orn: '300', sol: '0.93', ornBought: '300', arrived: '0.93', finished: true,
       created: now() - 86_400 },
     { ...base, id: 'sample-sell-done', role: 'sell', stage: 'done', orn: '50', sol: '0.16', payout: fake('me'), finished: true, other: 'Mira Lin',

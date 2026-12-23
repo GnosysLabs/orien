@@ -171,6 +171,7 @@ fn no_words_of_other_people_are_told() {
         offline: false,
         from_wallet: false,
         short_by: None,
+        parts: Vec::new(),
     };
     let told = [order(&view), trade(&view).unwrap()];
     assert_eq!((told[1]["price"].as_str(), told[1]["side"].as_str()), (Some("0.2"), Some("sell")));
