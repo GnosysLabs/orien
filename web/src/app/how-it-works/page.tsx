@@ -42,7 +42,7 @@ const QUESTIONS: Question[] = [
   {
     q: 'How do I get ORN?',
     a: MARKETPLACE_LIVE
-      ? 'Mine it on your own computer with Orien Wallet or the orien command line, or buy it with SOL or Bitcoin from another person through a trustless swap.'
+      ? 'Mine it on your own computer with Orien Wallet or the orien command line, or buy it with SOL from another person on the Exchange in Orien Wallet.'
       : 'Mine it on your own computer with Orien Wallet or the orien command line, or be paid in ORN by someone who has it.',
   },
   {
@@ -267,8 +267,8 @@ export default function HowItWorksPage() {
 
       <Section id="swaps" title="Swapping with SOL and Bitcoin">
         <p>
-          Two people who don’t know each other can swap ORN for SOL, or for Bitcoin, directly, with nobody in the middle and no way
-          for either to cheat. It works with a <strong>locked payment</strong>: ORN that the receiver can only take by
+          Two people who don’t know each other can swap ORN for SOL, or for Bitcoin, without either having to
+          trust the other. It works with a <strong>locked payment</strong>: ORN that the receiver can only take by
           revealing a secret before a deadline, and that otherwise go back to the sender on their own.
         </p>
         <ol className="list-decimal space-y-2 pl-5">
@@ -282,6 +282,12 @@ export default function HowItWorksPage() {
           about a minute; with Bitcoin, 20 to 60 minutes while it confirms. On Solana the SOL wait in Orien’s own lock
           program, which can only pay the two people named in the lock and which nobody can ever change. Both locks use
           SHA-256, which Solana and Bitcoin can check, so the same secret opens both sides.
+        </p>
+        <p>
+          On the Exchange, orders can also fill while their owner’s wallet is closed. For that, Orien’s server holds the
+          secrets that release the ORN in a sell order and the SOL in a buy order, so you trust it to hand them to the
+          right person. Your coins are never deposited with us: they stay locked on the two networks, and you can cancel
+          anytime.
         </p>
       </Section>
 
