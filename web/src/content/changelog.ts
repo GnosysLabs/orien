@@ -32,7 +32,7 @@ export const CHANGELOG: Entry[] = [
     title: 'Let your AI work in Orien Wallet, and see what every trade is waiting for',
     changes: [
       'Connect the AI app on your computer to Orien Wallet in Settings, under Connect your AI. Claude, Codex, Cursor, VS Code, Antigravity, Gemini CLI, Windsurf and LM Studio connect in one click, and any other app that works with MCP can be added by hand.',
-      'Ask it what your orders are doing, or have it place an order, change its price, cancel it, or buy and sell at once. Trading is off until you turn it on.',
+      'Ask it what your orders are doing, or have it place an order, change its price, cancel it, or buy and sell at once. Trading is off until you turn it on. Not every AI app will trade: when we tried, ChatGPT placed orders and the Claude app refused.',
       'Turn on Community and it can read posts, look at their pictures, react, and reply, post or upload videos for you.',
       'Nothing is traded or posted without your OK. You see the price and the total in your currency, or the words, which you can still change. Several changes come as one list with one OK. Cancelling an order and reacting need no OK.',
       'If a price is far from recent trades, you are warned before you say OK.',

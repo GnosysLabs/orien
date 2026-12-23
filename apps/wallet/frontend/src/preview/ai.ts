@@ -9,8 +9,8 @@ export function sampleAi(kind: string | null): AiClient {
   let state: AiState = {
     available: kind !== 'unavailable', running: kind !== 'stopped', trade: !none, community: !none,
     apps: [
-      { id: 'claude', name: 'Claude', note: 'Claude app and Claude Code', found: true, connected: !none, lastSeen: none ? null : ago(4) },
-      { id: 'codex', name: 'Codex', note: 'Codex and the ChatGPT app', found: true, connected: !none, lastSeen: null },
+      { id: 'claude', name: 'Claude', note: 'Claude app and Claude Code', found: true, connected: !none, lastSeen: none ? null : ago(72) },
+      { id: 'codex', name: 'Codex', note: 'Codex and the ChatGPT app', found: true, connected: !none, lastSeen: none ? null : ago(4) },
       { id: 'cursor', name: 'Cursor', found: false, connected: false, lastSeen: null },
       { id: 'vscode', name: 'VS Code', note: 'VS Code and Copilot CLI', found: true, connected: false, lastSeen: null },
       { id: 'antigravity', name: 'Antigravity', found: false, connected: false, lastSeen: null },
@@ -20,16 +20,16 @@ export function sampleAi(kind: string | null): AiClient {
     ],
     line: { command: '/Applications/Orien Wallet.app/Contents/MacOS/orien-wallet', args: ['--mcp', 'other'] },
     log: none ? [] : [
-      { at: ago(4), app: 'claude', ok: true, act: { kind: 'reprice', side: 'sell', orn: '620', was: '0.0041', price: '0.00395' } },
-      { at: ago(26), app: 'claude', ok: true, act: { kind: 'sell_order', orn: '620', sol: '2.542', price: '0.0041' } },
-      { at: ago(58), app: 'claude', ok: true, act: { kind: 'buy_now', orn: '25', sol: '0.0985' } },
+      { at: ago(4), app: 'codex', ok: true, act: { kind: 'reprice', side: 'sell', orn: '620', was: '0.0041', price: '0.00395' } },
+      { at: ago(26), app: 'codex', ok: true, act: { kind: 'sell_order', orn: '620', sol: '2.542', price: '0.0041' } },
+      { at: ago(58), app: 'codex', ok: true, act: { kind: 'buy_now', orn: '25', sol: '0.0985' } },
       { at: ago(72), app: 'claude', ok: true, act: { kind: 'reply', name: 'Mira', text: 'Congrats on the first checkpoint! What are you mining with?' } },
       { at: ago(73), app: 'claude', ok: true, act: { kind: 'react', name: 'Mira', emoji: '🎉' } },
-      { at: ago(130), app: 'claude', ok: false, why: 'The sell orders at that price were gone.', act: { kind: 'buy_now', orn: '200', sol: '0.74', price: '0.0037' } },
-      { at: ago(135), app: 'claude', ok: true, act: { kind: 'buy_order', orn: '13.5', sol: '0.05', price: '0.0037' } },
-      { at: ago(60 * 5), app: 'claude', ok: false, why: 'You didn’t allow it.', act: { kind: 'sell_order', orn: '500', sol: '2.05', price: '0.0041' } },
+      { at: ago(130), app: 'codex', ok: false, why: 'The sell orders at that price were gone.', act: { kind: 'buy_now', orn: '200', sol: '0.74', price: '0.0037' } },
+      { at: ago(135), app: 'codex', ok: true, act: { kind: 'buy_order', orn: '13.5', sol: '0.05', price: '0.0037' } },
+      { at: ago(60 * 5), app: 'codex', ok: false, why: 'You didn’t allow it.', act: { kind: 'sell_order', orn: '500', sol: '2.05', price: '0.0041' } },
       { at: ago(60 * 26), app: 'claude', ok: true, act: { kind: 'upload_video', text: 'My first month of mining, in two minutes' } },
-      { at: ago(60 * 27), app: 'claude', ok: true, act: { kind: 'cancel', side: 'buy', orn: '500', sol: '1.825', price: '0.00365' } },
+      { at: ago(60 * 27), app: 'codex', ok: true, act: { kind: 'cancel', side: 'buy', orn: '500', sol: '1.825', price: '0.00365' } },
     ],
   };
   const wait = (ms: number) => new Promise(done => setTimeout(done, ms));
@@ -100,7 +100,7 @@ export function sampleAsk(names: string | null): AskHost | undefined {
   let waiting: Ask[] = (names ?? '').split(',').flatMap((name, i) => {
     const acts = lists[name] ?? (asks[name] && [asks[name]]);
     // Its name comes with trades, when there are several wallets.
-    return acts ? [{ id: i + 1, app: 'Claude', wallet: acts.some(act => act.price) ? 'Main wallet' : undefined, acts }] : [];
+    return acts ? [{ id: i + 1, app: 'Codex', wallet: acts.some(act => act.price) ? 'Main wallet' : undefined, acts }] : [];
   });
   if (!waiting.length) return;
   return {

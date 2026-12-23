@@ -139,7 +139,7 @@
         {#if app.connected}
           {#if app.lastSeen}<span>{format('Last used {0}', ago(app.lastSeen, view))}</span>
           {:else if app.id === 'other'}<span>{t('Not used yet')}</span>
-          {:else}<span class="next">{format('Restart {0} to finish', name)}</span>{/if}
+          {:else}<span class="next">{format('Restart {0} and start a new chat', name)}</span>{/if}
         {/if}
       </small>
       {@render trouble(app.id)}
@@ -226,6 +226,7 @@
       <span class="txt"><b id="ai-trade">{t('Trade')}</b>
         <small>{t('You press OK for each trade or a whole list. Cancelling never needs an OK.')}</small>
         <small>{t('The first OK after you open Orien Wallet also asks for your password, or Touch ID on a Mac.')}</small>
+        <small>{t('Not every AI app will trade. When we tried, ChatGPT placed orders and the Claude app refused.')}</small>
         {@render trouble('trade')}
       </span>
       {@render offOn('trade', now.trade)}

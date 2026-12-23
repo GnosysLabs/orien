@@ -167,7 +167,7 @@ export default function AdvancedPage() {
             <Bot className="h-5 w-5 shrink-0 text-pearl" strokeWidth={1.75} aria-hidden />
             <div className="min-w-0 flex-1">
               <h2 className="block text-lg font-bold text-ink">Connect Your AI Agent</h2>
-              <span className="block text-sm text-muted">Let Claude, ChatGPT or Codex trade and post for you.</span>
+              <span className="block text-sm text-muted">Let an AI app trade and post for you.</span>
             </div>
           </div>
           <div className="space-y-4 border-t border-line p-6 leading-relaxed text-muted sm:p-8">

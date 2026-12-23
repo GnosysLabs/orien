@@ -285,7 +285,7 @@ const LEARN: MenuItem[] = [
 /** For people running servers and rigs: the command line, mining rigs and validators. */
 const ADVANCED: MenuItem[] = [
   ...(AI_AGENT_LIVE
-    ? [{ href: "/advanced/ai/", label: "Connect Your AI Agent", detail: "Let Claude, ChatGPT or Codex trade and post for you", icon: Bot }]
+    ? [{ href: "/advanced/ai/", label: "Connect Your AI Agent", detail: "Let an AI app trade and post for you", icon: Bot }]
     : []),
   { href: "/advanced/#cli", label: "orien command line", detail: "Mac, Linux and Windows", icon: Terminal },
   { href: "/advanced/#hiveos", label: "Orien for HiveOS", detail: "Mining rigs, as a custom miner", icon: Server },
