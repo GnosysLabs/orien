@@ -2584,5 +2584,6 @@
   "{0} not done": "{0} nicht ausgeführt",
   "Waiting": "Wartet",
   "Show details": "Details anzeigen",
-  "Hide details": "Details ausblenden"
+  "Hide details": "Details ausblenden",
+  "Drag to resize. Double-click to reset.": "Ziehen, um die Größe zu ändern. Doppelklick setzt sie zurück."
 }

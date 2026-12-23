@@ -2584,5 +2584,6 @@
   "{0} not done": "{0}개 실행 안 됨",
   "Waiting": "대기 중",
   "Show details": "자세히 보기",
-  "Hide details": "자세히 숨기기"
+  "Hide details": "자세히 숨기기",
+  "Drag to resize. Double-click to reset.": "드래그해서 크기를 조절하세요. 두 번 클릭하면 원래대로 돌아갑니다."
 }

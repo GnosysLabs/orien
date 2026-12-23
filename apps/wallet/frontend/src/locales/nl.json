@@ -2584,5 +2584,6 @@
   "{0} not done": "{0} niet gedaan",
   "Waiting": "Wacht",
   "Show details": "Details tonen",
-  "Hide details": "Details verbergen"
+  "Hide details": "Details verbergen",
+  "Drag to resize. Double-click to reset.": "Sleep om de grootte te wijzigen. Dubbelklik om te herstellen."
 }

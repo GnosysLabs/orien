@@ -207,7 +207,7 @@
   .note { display: flex; justify-content: space-between; gap: 10px; margin: 0; padding: 10px var(--gx); color: var(--quiet); font-size: 12.5px; border-bottom: 1px solid var(--divider); }
   .note button { color: var(--dim); }
   /* Narrower, an order's status shows under its figures, and only when it is not simply waiting on the book. */
-  @container (max-width: 1200px) {
+  @container (max-width: 876px) {
     .line:not(.bal) { grid-template-columns: 66px 15% 13% 18% minmax(0, 1fr) 14px; column-gap: 12px; row-gap: 3px; }
     .line .status { grid-area: 2 / 2 / auto / 5; padding: 0; font-size: 12px; }
     .line.head .status, .line.live .status { display: none; }

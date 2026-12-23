@@ -2584,5 +2584,6 @@
   "{0} not done": "{0} yapılmadı",
   "Waiting": "Bekliyor",
   "Show details": "Ayrıntıları göster",
-  "Hide details": "Ayrıntıları gizle"
+  "Hide details": "Ayrıntıları gizle",
+  "Drag to resize. Double-click to reset.": "Boyutlandırmak için sürükleyin. Sıfırlamak için çift tıklayın."
 }

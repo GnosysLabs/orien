@@ -2584,5 +2584,6 @@
   "{0} not done": "{0} 件は未実行",
   "Waiting": "待機中",
   "Show details": "詳細を表示",
-  "Hide details": "詳細を隠す"
+  "Hide details": "詳細を隠す",
+  "Drag to resize. Double-click to reset.": "ドラッグしてサイズを変更。ダブルクリックで元に戻ります。"
 }

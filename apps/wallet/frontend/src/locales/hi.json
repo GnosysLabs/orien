@@ -2584,5 +2584,6 @@
   "{0} not done": "{0} नहीं हुए",
   "Waiting": "इंतज़ार में",
   "Show details": "विवरण दिखाएं",
-  "Hide details": "विवरण छिपाएं"
+  "Hide details": "विवरण छिपाएं",
+  "Drag to resize. Double-click to reset.": "आकार बदलने के लिए खींचें। पहले जैसा करने के लिए डबल-क्लिक करें।"
 }

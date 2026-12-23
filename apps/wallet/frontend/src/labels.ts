@@ -564,6 +564,7 @@ export const labels = [
   "You bought",
   "You sold",
   'Buy', 'Sell', 'Fixed in SOL',
+  'Drag to resize. Double-click to reset.',
   'Share offer', 'Sell offer', 'Buy order', 'Offer from {0}', 'Order from {0}', '{0} of {1} ORN filled',
   "Not on the order book right now", 'It was filled, withdrawn, or has ended.',
   'Order filled', 'Trade under way', 'Order withdrawn', 'Order expired', 'Trade not completed', 'Both sides got their coins back.', 'Joined with another order',

@@ -2584,5 +2584,6 @@
   "{0} not done": "{0} 项未完成",
   "Waiting": "等待中",
   "Show details": "显示详情",
-  "Hide details": "隐藏详情"
+  "Hide details": "隐藏详情",
+  "Drag to resize. Double-click to reset.": "拖动可调整大小，双击即可还原。"
 }
