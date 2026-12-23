@@ -21,6 +21,8 @@ The window's side is `features/settings/ConnectAi.svelte` (the settings page) an
 
 Connecting an app makes a random 32-byte key, kept as `<profile folder>/ai-keys/<app>` (readable by this user only). `--mcp <app>` reads it and sends it with each call; the wallet keeps only its hash, in `ai.json`. Disconnecting removes both, and the entry in the app's settings.
 
+Another program running as the same user could read that key, as it could read the AI app's own files. That is why a key opens no more than the tools below, within the person's limits, and why the wallet's password never leaves the wallet.
+
 `POST /ai` on `bridge::port()`, with `X-Orien-AI: <app>` and `X-Orien-AI-Key: <hex>`. A request that names an `Origin` is refused: web pages can't use it.
 
 ```
