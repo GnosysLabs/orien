@@ -110,7 +110,9 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   // Memes from the Community: her own of ready captions, and someone else's, typed in German.
   const [sample] = sampleMemes((id, author, body, extra) => ({ ...extra, id, body, author: people.find(p => p.id === author) ?? people[0] }) as Post, now);
   room.messages.push({ ...message(people[0]!, 0.9, ''), post_only: true, post: sample },
-    { ...message(people[1]!, 0.85, 'Every winter'), post: { id: 64, kind: 'post', body: typedMeme.words.join('\n'), author: people[4], created: now - 7200, replies: 2, reposts: 1, meme: typedMeme } });
+    { ...message(people[1]!, 0.85, 'Every winter'), post: { id: 64, kind: 'post', body: typedMeme.words.join('\n'), author: people[4], created: now - 7200, replies: 2, reposts: 1, meme: typedMeme } },
+    // A post in another language, read in the reader's own.
+    { ...message(people[2]!, 0.8, ''), post_only: true, post: { id: 63, kind: 'post', body: '希望改变邀请机制的请投下你宝贵的一票', author: people[3], created: now - 3600, replies: 0, reposts: 0 } });
   const clock = () => Math.floor(Date.now() / 1000);
   let shout: Omit<Shout, 'left'> | null = shoutParam === 'none' ? null
     : { id: ++next, message: party, started: clock() - 80, ends: clock() - 80 + shoutMinutes * 60 };
@@ -277,7 +279,7 @@ export function sampleMessenger(): Messenger & { sharePost(post: Post, body: str
   const alex = (body: string) => postLine({ kind: 'post', body, author: { id: me.id, name: me.name } });
   direct(people[3]!, [message(people[3]!, 3280, 'Just got home. Thanks again!'),
     message(people[3]!, 12, 'Did you see this one?\n' + alex('My first ORN arrived at sunrise. #sunrise') + '\n' + postLink(98)),
-    message(me, 10, postLink(62)), message(people[3]!, 9, 'A post on Orien\n' + postLink(4))]);
+    message(me, 10, postLink(62)), message(people[3]!, 9, 'A post on Orien\n' + postLink(4)), message(people[3]!, 8, postLink(94))]);
   const last = { ...message(people[4]!, 45, 'The build is ready to try.'), effect: 'send-supernova',
     reactions: [{ emoji: '🚀', count: 3, me: false, names: ['river', 'jules', 'jonah'], super: 1, super_at: now - 40 * 60 }] };
   const group = { id: 2, name: 'Weekend projects', count: 4, last, updated: last.created, unread: true };

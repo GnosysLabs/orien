@@ -54,7 +54,7 @@
 
 {#if text}
   <p dir="auto">{#each linked(text, post.mentions) as part}{#if part.url}<button class="link" title={part.url} onclick={() => open(part.url!)}>{part.text}</button>{:else if part.tag}<button class="link" onclick={() => f.tag(part.tag!)}>{part.text}</button>{:else if part.name}<button class="link" onclick={() => f.dialog = {kind:'card', name:part.name!}}>{part.text}</button>{:else}{part.text}{/if}{/each}</p>
-  {#if f.translating && f.translations[post.id]}
+  {#if f.translated(post)}
     <button class="link muted" onclick={() => f.originals[post.id] = !f.originals[post.id]}>
       {t(f.originals[post.id] ? 'Show translation' : 'Show original')}
     </button>
@@ -95,11 +95,11 @@
         {@const percent = poll.total ? Math.round(100 * (option.votes ?? 0) / poll.total) : 0}
         <div class="result line" class:mine={poll.voted === i}>
           <i style:width={percent + '%'}></i>
-          <span class="grow">{option.text}</span>{#if poll.voted === i}<Check size={15}/>{/if}
+          <span class="grow" dir="auto">{f.answer(post, i)}</span>{#if poll.voted === i}<Check size={15}/>{/if}
           <b>{percent}%</b>
         </div>
       {:else}
-        <button class="action" disabled={f.pending['vote'+post.id]} onclick={() => vote(i)}>{option.text}</button>
+        <button class="action" disabled={f.pending['vote'+post.id]} onclick={() => vote(i)}>{f.answer(post, i)}</button>
       {/if}
     {/each}
     <small>{poll.total.toLocaleString()} {poll.total === 1 ? 'vote' : 'votes'} · {closed ? t('Final results') : left(poll.ends)}</small>

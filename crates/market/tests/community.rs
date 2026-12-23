@@ -593,6 +593,37 @@ async fn posts_carry_photos_or_a_poll() {
 }
 
 #[tokio::test]
+async fn a_polls_answers_are_translated_with_its_post() {
+    let app = Arc::new(Arc::into_inner(market()).unwrap().with_translator(orien_market::translate::Translator::ForTests));
+    let post = |name: &'static str, body: Value| {
+        let app = app.clone();
+        async move {
+            let author = sign_in_for_tests(&app, name);
+            let (status, posted) = ask(&app, "POST", "/api/market/community/posts", Some(&author), Some(body)).await;
+            assert_eq!(status, StatusCode::OK, "{posted}");
+            posted["id"].as_i64().unwrap()
+        }
+    };
+    let poll = post("Alice", json!({ "body": "要改变吗", "poll": { "options": ["保持不变", "增加奖励"], "hours": 24 } })).await;
+    let numbers = post("Sam", json!({ "body": "多少", "poll": { "options": ["1", "2"], "hours": 24 } })).await;
+    let plain = post("Maya", json!({ "body": "早上好" })).await;
+    let wanted = json!({ "lang": "en", "ids": [poll, numbers, plain] });
+    // The second time they are the kept ones.
+    for _ in 0..2 {
+        let (status, answer) = ask(&app, "POST", "/api/market/community/translate", None, Some(wanted.clone())).await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert_eq!(answer["translations"][poll.to_string()], "[en] 要改变吗", "the words stay apart from the answers");
+        // One for each answer, in the poll's order.
+        assert_eq!(answer["polls"][poll.to_string()], json!(["[en] 保持不变", "增加奖励"]));
+        assert_eq!(answer["polls"].get(numbers.to_string()), Some(&Value::Null), "nothing to translate");
+        assert_eq!(answer["polls"].get(plain.to_string()), None, "no poll");
+    }
+    store_for_tests(&app, |store| store.remove_post(poll).unwrap());
+    let (_, answer) = ask(&app, "POST", "/api/market/community/translate", None, Some(wanted)).await;
+    assert_eq!(answer["polls"].get(poll.to_string()), None, "a removed post's poll is gone too");
+}
+
+#[tokio::test]
 async fn a_post_can_carry_a_klipy_gif_and_apps_get_the_key_to_search() {
     let mut random = [0u8; 8];
     getrandom::fill(&mut random).unwrap();

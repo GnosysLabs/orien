@@ -13,7 +13,8 @@
 //!
 //! Community posts and their replies are public like the group chat, and
 //! are translated and kept the same way, per post and language. A meme's
-//! captions are its post's body, one a line, and stay one a line.
+//! captions are its post's body, one a line, and stay one a line. A poll's
+//! answers are translated and kept beside its post's words.
 //!
 //! Group chats (crews among them) are translated for their members, per
 //! message and language, leaving out the messages of anyone who turned
@@ -154,6 +155,14 @@ impl Store {
                  at INTEGER NOT NULL,
                  PRIMARY KEY (message, lang)
              );
+             -- A poll's answers, one a line, in the order of the poll's own.
+             CREATE TABLE IF NOT EXISTS poll_translations (
+                 message INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+                 lang TEXT NOT NULL,
+                 body TEXT,
+                 at INTEGER NOT NULL,
+                 PRIMARY KEY (message, lang)
+             );
              -- The same for Orien Announcements. Kept until the
              -- announcement's words change.
              CREATE TABLE IF NOT EXISTS announcement_translations (
@@ -243,6 +252,12 @@ impl Store {
                  FROM posts m LEFT JOIN post_translations t ON t.message = m.id AND t.lang = ?2
                  WHERE m.id = ?1 AND m.removed = 0 AND m.kind = 'post' AND m.author IS NOT NULL AND ?3 = 0 AND ?4 = 0"
             }
+            // The polls on those posts; the answers are a JSON list.
+            Place::Poll => {
+                "SELECT l.options, t.body, t.message IS NOT NULL
+                 FROM polls l JOIN posts m ON m.id = l.post LEFT JOIN poll_translations t ON t.message = m.id AND t.lang = ?2
+                 WHERE m.id = ?1 AND m.removed = 0 AND m.kind = 'post' AND m.author IS NOT NULL AND ?3 = 0 AND ?4 = 0"
+            }
             // Announcements that are still there.
             Place::Announcement => {
                 "SELECT m.body, t.body, t.message IS NOT NULL
@@ -304,7 +319,11 @@ impl Store {
                         Ok((row.get(0)?, kept.then_some(body)))
                     },
                 )
-                .optional()?;
+                .optional()?
+                .map(|(text, kept): (String, _)| match place {
+                    Place::Poll => (serde_json::from_str::<Vec<String>>(&text).unwrap_or_default().join("\n"), kept),
+                    _ => (text, kept),
+                });
             match row {
                 None => {}
                 Some((_, Some(kept))) => {
@@ -325,6 +344,7 @@ impl Store {
         let table = match place {
             Place::Room => "room_translations",
             Place::Post | Place::Meme => "post_translations",
+            Place::Poll => "poll_translations",
             Place::Announcement => "announcement_translations",
             Place::TubeComment => "tube_comment_translations",
             Place::TubeTitle => "tube_title_translations",
@@ -464,6 +484,12 @@ impl Translator {
             if matches!(place, Place::Meme) && translated.is_some_and(|t| t.lines().count() != original.lines().count()) {
                 continue;
             }
+            // A poll's answers go back on their own votes: one each, none empty.
+            if matches!(place, Place::Poll)
+                && translated.is_some_and(|t| t.lines().count() != original.lines().count() || t.lines().any(|l| l.trim().is_empty()))
+            {
+                continue;
+            }
             // A translation many times longer than its message is not one.
             if translated.is_some_and(|t| t.chars().count() > original.chars().count() * 4 + 200) {
                 continue;
@@ -536,6 +562,8 @@ pub(crate) enum Place {
     Post,
     /// A post that is a meme (memes.rs), kept with the other posts.
     Meme,
+    /// The answers of a post's poll, one a line.
+    Poll,
     Announcement,
     TubeComment,
     TubeTitle,
@@ -552,6 +580,7 @@ impl Place {
             Place::TubeTitle => "messages that are titles of videos in the Orien cryptocurrency (ORN) community",
             Place::TubeDescription => "messages that are descriptions of videos in the Orien cryptocurrency (ORN) community",
             Place::Meme => "messages that are the captions on memes, one caption a line, in the Orien cryptocurrency (ORN) community",
+            Place::Poll => "messages that are the answers people can vote for in a poll, one answer a line, in the Orien cryptocurrency (ORN) community",
             Place::Bio => "messages in which members of the Orien cryptocurrency (ORN) community introduce themselves",
             _ => "messages from a public group chat about the Orien cryptocurrency (ORN)",
         }
@@ -576,6 +605,11 @@ impl Place {
                  Keep the same number of lines in the same order, separated by \\n, even when only some lines need translating. \
                  Keep names and the words Orien, ORN and Rays unchanged."
             }
+            Place::Poll => {
+                "Keep the same number of lines in the same order, separated by \\n, even when only some lines need translating: \
+                 then \"from\" is the language of those lines. \
+                 Keep each answer about as short as it was, with no numbers or marks added. Keep names unchanged."
+            }
             _ => "Keep names unchanged.",
         }
     }
@@ -597,6 +631,13 @@ pub fn post_translate(app: &App, lang: &str, ids: &[i64]) -> Result<BTreeMap<i64
         done.extend(translate_in(app, Place::Meme, lang, &memes)?);
     }
     Ok(done)
+}
+
+/// The answers of the polls on those of `ids` that have one, in the polls'
+/// own order. None: they are in `lang` already.
+pub fn poll_translate(app: &App, lang: &str, ids: &[i64]) -> Result<BTreeMap<i64, Option<Vec<String>>>> {
+    let done = translate_in(app, Place::Poll, lang, ids)?;
+    Ok(done.into_iter().map(|(id, answers)| (id, answers.map(|a| a.lines().map(|l| l.trim().to_string()).collect()))).collect())
 }
 
 /// The same for Orien Announcements.
@@ -687,14 +728,17 @@ async fn translate(State(app): State<Arc<App>>, Json(ask): Json<Ask>) -> Result<
 }
 
 /// Community posts are public too: anyone may ask, and only real,
-/// unremoved posts people wrote are translated, once per language.
+/// unremoved posts people wrote are translated, once per language. A
+/// poll's answers come beside the posts' words, under `polls`.
 async fn translate_posts(State(app): State<Arc<App>>, Json(ask): Json<Ask>) -> Result<Response, Failure> {
     let lang = ask.lang.clone();
-    let answer = tokio::task::spawn_blocking(move || post_translate(&app, &ask.lang, &ask.ids))
-        .await
-        .map_err(|e| Failure::Broken(e.into()))?
-        .map_err(crate::api::refused)?;
-    Ok(Json(json!({ "lang": lang, "translations": as_json(answer) })).into_response())
+    let (posts, polls) = tokio::task::spawn_blocking(move || {
+        Ok((post_translate(&app, &ask.lang, &ask.ids)?, poll_translate(&app, &ask.lang, &ask.ids)?))
+    })
+    .await
+    .map_err(|e| Failure::Broken(e.into()))?
+    .map_err(crate::api::refused)?;
+    Ok(Json(json!({ "lang": lang, "translations": as_json(posts), "polls": as_json(polls) })).into_response())
 }
 
 /// Everyone reads the announcements, signed in or not: anyone may ask, and
@@ -709,8 +753,8 @@ async fn translate_announcements(State(app): State<Arc<App>>, Json(ask): Json<As
     Ok(Json(json!({ "lang": lang, "translations": as_json(answer) })).into_response())
 }
 
-fn as_json(answer: BTreeMap<i64, Option<String>>) -> Map<String, Value> {
-    answer.into_iter().map(|(id, body)| (id.to_string(), json!(body))).collect()
+fn as_json<T: serde::Serialize>(answer: BTreeMap<i64, Option<T>>) -> Map<String, Value> {
+    answer.into_iter().map(|(id, said)| (id.to_string(), json!(said))).collect()
 }
 
 /// One of a conversation's two people asks for its messages in their

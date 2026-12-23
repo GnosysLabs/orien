@@ -41,7 +41,7 @@
     skin?: { class?: string; style?: string; rain?: boolean };
     /** A group's members, for its messages that don't say whom they name. */
     members?: Person[];
-    /** The Market's translation of a shared meme's captions, and whether chats are translated at all. */
+    /** The Market's translation of a shared post's words, and whether chats are translated at all. */
     spoken?: string | null; translating?: boolean;
     youtube: Messenger['youtube'];
     message: Message; translation?: string | null; picture: Messenger['picture']; open: (panel: Panel) => void;

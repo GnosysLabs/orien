@@ -33,6 +33,7 @@
   import TradeAlert from '../exchange/TradeAlert.svelte';
   import { tipWallet } from '../community/tips.ts';
   import { FeedMemory } from '../community/feed.svelte.ts';
+  import { NewPosts } from '../community/newPosts.svelte.ts';
   import { Mailbox, provideMessages, type MessageTarget } from '../messages/mailbox.svelte.ts';
   import Messages from '../messages/Messages.svelte';
   import Explorer from '../explorer/Explorer.svelte';
@@ -354,6 +355,12 @@
     if (market) return untrack(() => newOrders.watch(market));
   });
   $effect(() => { if (page === 'Exchange') return untrack(() => newOrders.visit()); });
+  const newPosts = new NewPosts();
+  $effect(() => {
+    const client = !phone && network, who = viewer ?? null;
+    if (client) return untrack(() => newPosts.watch(client, who));
+  });
+  $effect(() => { if (page === 'Community') return untrack(() => newPosts.visit()); });
   const profiles = $derived(new ActivityProfiles(owner, controls));
   provideProfiles(() => profiles);
   const cursor = $derived(asset.next);
@@ -666,7 +673,7 @@
   {#if !phone && (split || drawer)}
     {#if overlay}<button class="backdrop" aria-label={t('Close')} onclick={() => drawer = false}></button>{/if}
     <div class="rail" class:overlay inert={sending}>
-      <Sidebar connect={wc ? () => { drawer = false; wc?.manage(); } : undefined} messagesUnread={mailbox.unread} ordersNew={!!exchangeSession && newOrders.has(viewer)} {snapshot} {slim} {controls} {miner} panel={page ?? shown} {open} reset={() => page ? leavePage() : reset()}
+      <Sidebar connect={wc ? () => { drawer = false; wc?.manage(); } : undefined} messagesUnread={mailbox.unread} ordersNew={!!exchangeSession && newOrders.has(viewer)} postsNew={newPosts.any} {snapshot} {slim} {controls} {miner} panel={page ?? shown} {open} reset={() => page ? leavePage() : reset()}
         close={() => { if (compact) drawer = false; else settings.collapsed = true; }}/>
     </div>
   {/if}

@@ -27,12 +27,14 @@
   import { display } from '../../preferences.svelte.ts';
   import type { Destination } from './panels.ts';
 
-  let { connect, snapshot, slim, panel, open, close, reset, controls, miner, messagesUnread = false, ordersNew = false }: {
+  let { connect, snapshot, slim, panel, open, close, reset, controls, miner, messagesUnread = false, ordersNew = false, postsNew = false }: {
     connect?: () => void;
     miner?: MiningSession;
     messagesUnread?: boolean;
     /** Orders on the Exchange not looked at yet. */
     ordersNew?: boolean;
+    /** Posts in Community not looked at yet. */
+    postsNew?: boolean;
     snapshot: Snapshot; controls?: WalletControls; slim: boolean; panel: Destination | null; open: (panel: Destination) => void;
     close: () => void; reset: () => void;
   } = $props();
@@ -101,11 +103,11 @@
             || (label === 'Orienverse' && !controls?.messages?.world)
             || (label === 'Staking' && !controls?.staking) || (label === 'Apps' && !controls?.apps)}
           {@const current = label === panel || (label === 'Wallet' && (!panel || panel === 'Payment details'))}
-          {@const unread = label === 'Messages' ? messagesUnread : label === 'Exchange' && ordersNew && !future}
+          {@const unread = label === 'Messages' ? messagesUnread : !future && (label === 'Exchange' ? ordersNew : label === 'Community' && postsNew)}
           {@const full = label === 'Exchange' ? caption + ' · ORN/SOL' : caption}
           <div class:quick={label === 'Mining' && !!quick}>
             <button class="link" class:current class:unread class:mining={label === 'Mining' && !!miner?.active && !settings.hidden} aria-current={current ? 'page' : undefined}
-              aria-label={unread ? full + ' · ' + t(label === 'Exchange' ? 'New orders' : 'Unread') : slim ? full : undefined} disabled={future}
+              aria-label={unread ? full + ' · ' + t(label === 'Exchange' ? 'New orders' : label === 'Community' ? 'New posts' : 'Unread') : slim ? full : undefined} disabled={future}
               title={slim ? caption : future ? t('Not available') : undefined}
               onclick={() => { if (label === 'Wallet') reset(); else if (!future) open(label); }}>
               <Icon size={slim ? 18 : 16}/>
