@@ -5,7 +5,7 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Dropdown from '../../components/Dropdown.svelte';
   import { display } from '../../preferences.svelte.ts';
-  import { dayStats, effective, menu as moneyMenu, ornText, priceIn, volumeIn, type Money, type Reach, type Row, type Side } from '../../services/market.ts';
+  import { dayStats, effective, menu as moneyMenu, moneyName, ornText, priceIn, volumeIn, type Money, type Reach, type Row, type Side } from '../../services/market.ts';
   import type { Order } from '../../services/exchange.ts';
   import type { SwapCoin } from '../../services/payments.ts';
   import type { Snapshot, WalletControls } from '../../services/wallet.ts';
@@ -66,12 +66,8 @@
   const day = $derived(dayStats(session.trades, now));
   const sign = (n: number) => (n > 0 ? '+' : '') + n.toFixed(2) + '%';
   const options = $derived(moneyMenu(session.rates).map(code => ({
-    value: code, label: code === 'sol' ? 'SOL' : `${name(code)} · ${code.toUpperCase()}`,
+    value: code, label: code === 'sol' ? 'SOL' : `${moneyName(code, settings.language)} · ${code.toUpperCase()}`,
   })));
-  function name(code: string) {
-    try { return new Intl.DisplayNames(settings.language, { type: 'currency' }).of(code.toUpperCase()) ?? code.toUpperCase(); }
-    catch { return code.toUpperCase(); }
-  }
 
   export function refresh() { void session.refresh(); }
   /** The Buy side of the form, as after a swap into SOL. */

@@ -4,7 +4,7 @@ import type { Offer } from '../src/services/exchange.ts';
 import {
   dayStats, pressure, reach, shareOf, stacked,
   age, bestBuy, bookRows, candles, change, chartRange, crosses, effective, localTime, menu, mergeTrades, money, namedPrice, offerPrice, ownSides, parseOwnTrades,
-  parseRates, parseSales, parseTrades, priceIn, sellPlan, solFromTyped, spread, totalSol, typedFromSol, volumeIn, type Trade,
+  parseRates, parseSales, ornPrice, parseTrades, perDollar, priceIn, sellPlan, solFromTyped, spread, totalSol, typedFromSol, volumeIn, worthMoney, worthOf, type Trade,
 } from '../src/services/market.ts';
 
 const buy = (id: number, orn: string, sol: string, mine = false): Offer => ({
@@ -231,4 +231,31 @@ test("one's own trades are marked only where the Market says so", () => {
   // A Market from before `mine` answers with everyone's trades: none is taken for one's own.
   assert.deepEqual(parseOwnTrades([row(400, 100, 0.5), row(300, 100, 0.5, true)]), []);
   assert.deepEqual(parseOwnTrades('nope'), []);
+});
+
+test("a balance's worth follows the chosen money, by each coin's own price", () => {
+  const rates = { usd: 150, eur: 135 };
+  assert.equal(worthOf('SOL', 2, 'usd', rates, null), 300);
+  assert.equal(worthOf('SOL', 2, 'eur', rates, null), 270);
+  assert.equal(worthOf('ORN', 1000, 'eur', rates, 0.004), 540);
+  assert.equal(worthOf('ORN', 1000, 'eur', rates, null), null, 'no recent trade, no worth');
+  assert.equal(worthOf('USDC', 100, 'eur', rates, null), 90);
+  assert.equal(worthOf('USDT', 100, 'usd', {}, null), 100, 'a stablecoin needs no rate for dollars');
+  assert.equal(worthOf('BTC', 0.5, 'eur', rates, null, 100_000), 45_000);
+  assert.equal(worthOf('BTC', 0.5, 'eur', rates, null), null, 'a coin with no known price');
+  // Prices in SOL, or in money whose rate isn't known, tell the worth in dollars.
+  assert.equal(worthOf('SOL', 2, 'sol', rates, null), 300);
+  assert.equal(worthMoney('sol', rates), 'usd');
+  assert.equal(worthMoney('jpy', rates), 'usd');
+  assert.deepEqual(perDollar('eur', rates), { code: 'eur', rate: 0.9 });
+  assert.deepEqual(perDollar('eur', {}), { code: 'usd', rate: 1 });
+  for (const amount of [null, 0, NaN]) assert.equal(worthOf('SOL', amount, 'usd', rates, null), null);
+  assert.equal(worthOf('SOL', 1, 'usd', {}, null), null);
+});
+
+test('ORN is priced by its latest trade, only within a day of it', () => {
+  const trades: Trade[] = [{ at: 1_000_000, orn: 10, sol: 0.04, price: 0.004 }, { at: 999_000, orn: 10, sol: 0.05, price: 0.005 }];
+  assert.equal(ornPrice(trades, 1_000_000 + 3600), 0.004);
+  assert.equal(ornPrice(trades, 1_000_000 + 86_401), null);
+  assert.equal(ornPrice([]), null);
 });

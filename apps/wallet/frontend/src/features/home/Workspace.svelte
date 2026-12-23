@@ -52,6 +52,7 @@
   import Dashboard from '@lucide/svelte/icons/layout-dashboard';
   import Flag from '@lucide/svelte/icons/flag';
   import BalanceCard from './BalanceCard.svelte';
+  import Worth from './Worth.svelte';
   import Inspector from './Inspector.svelte';
   import PieceViewer from '../collectables/Viewer.svelte';
   import { setSharing, type Piece } from '../collectables/share.ts';
@@ -342,6 +343,11 @@
   });
   const stakingSession = $derived(controls?.staking && new StakingSession(controls.staking, () => snapshot.entries, owner));
   const exchangeSession = $derived(controls?.exchanges?.orien && owner ? new ExchangeSession(controls.exchanges.orien) : undefined);
+  // The balances' worth: read while the wallet's own page shows them.
+  $effect(() => {
+    const session = !phone && !page && !settings.hidden && exchangeSession;
+    if (session) return untrack(() => session.watchPrices());
+  });
   const newOrders = new NewOrders();
   $effect(() => {
     const market = !phone && controls?.exchanges?.orien;
@@ -631,7 +637,7 @@
 {/if}
 {#if portfolio && controls?.portfolio && !settings.hidden}
   {#key owner}
-    <Portfolio {snapshot} client={controls.portfolio} close={() => portfolio = false}
+    <Portfolio {snapshot} market={exchangeSession} client={controls.portfolio} close={() => portfolio = false}
       launch={target => { portfolio = false; switchChain(target.chain, target); }}
       select={(next, action) => {
         portfolio = false;
@@ -810,7 +816,7 @@
     <main bind:this={main} class:hidden={!split && !!shown} inert={sending}>
       {#if chain !== undefined && controls?.portfolio && !settings.hidden}
         {#key owner + '/' + chain + '/' + launchId}
-          <Portfolio bind:this={networkPanel} inspect bind:sending bind:start {snapshot} swap={chain === -1 && canSwap ? () => swapping = true : pickerSwap} client={controls.portfolio} tab={chain} privacy={togglePrivacy}
+          <Portfolio bind:this={networkPanel} inspect bind:sending bind:start {snapshot} market={exchangeSession} swap={chain === -1 && canSwap ? () => swapping = true : pickerSwap} client={controls.portfolio} tab={chain} privacy={togglePrivacy}
             close={() => chain = undefined} select={(next, action) => {
               changeUnit(next);
               if (action) open(action);
@@ -818,7 +824,9 @@
         {/key}
       {:else}
       <BalanceCard {asset} swap={!phone && canSwap ? () => swapping = true : undefined} staked={snapshot.overview.staked} {open} {togglePrivacy} {canSend}
-        pending={asset.unit === 'ORN' && canSend && !!snapshot.payment?.pending}/>
+        pending={asset.unit === 'ORN' && canSend && !!snapshot.payment?.pending}>
+        {#snippet worth()}{#if exchangeSession}<Worth market={exchangeSession} unit={asset.unit} balance={asset.balance}/>{/if}{/snippet}
+      </BalanceCard>
       {#if networkOf(asset.unit) === 'SOL'}
         <SolanaAssets {choices} swap={pickerSwap} active={asset.unit} change={changeUnit} client={controls?.portfolio}
           owner={snapshot.overview.address} address={snapshot.solanaAddress}

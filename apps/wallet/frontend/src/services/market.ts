@@ -36,6 +36,42 @@ export function menu(rates: Rates): Money[] {
   return ['usd', 'sol', ...currencies.filter(c => c !== 'usd' && rates[c])];
 }
 
+/** The money a balance's worth is told in: the chosen one, or dollars when prices are shown in SOL. */
+export const worthMoney = (chosen: Money, rates: Rates): Fiat => {
+  const shown = effective(chosen, rates);
+  return shown === 'sol' ? 'usd' : shown;
+};
+/** The chosen money and what one dollar is in it; dollars themselves while its rate is unknown. */
+export function perDollar(chosen: Money, rates: Rates): { code: Fiat; rate: number } {
+  const code = worthMoney(chosen, rates);
+  return rates.usd && rates[code] ? { code, rate: rates[code] / rates.usd } : { code: 'usd', rate: 1 };
+}
+/** SOL for one ORN at the latest trade, while that is under a day old. */
+export function ornPrice(trades: readonly Trade[], now = Date.now() / 1000): number | null {
+  const last = trades[0];
+  return last && last.at >= now - DAY ? last.price : null;
+}
+/**
+ * What a balance is worth in the chosen money, or null while that isn't known. ORN goes by its
+ * price in SOL, and any other coin by its price in dollars (a stablecoin's is one).
+ */
+export function worthOf(unit: string, amount: number | null, chosen: Money, rates: Rates,
+  orn: number | null, dollars?: number | null): number | null {
+  if (amount === null || !(amount > 0)) return null;
+  if (unit === 'SOL' || unit === 'ORN') {
+    const rate = rates[worthMoney(chosen, rates)], sol = unit === 'SOL' ? 1 : orn;
+    return rate && sol ? amount * sol * rate : null;
+  }
+  const price = dollars ?? (unit === 'USDC' || unit === 'USDT' ? 1 : null);
+  return price ? amount * price * perDollar(chosen, rates).rate : null;
+}
+/** A currency's own name, in the reader's language. */
+export function moneyName(code: Money, locale?: string): string {
+  const upper = code.toUpperCase();
+  if (code === 'sol') return upper;
+  try { return new Intl.DisplayNames(locale, { type: 'currency' }).of(upper) ?? upper; } catch { return upper; }
+}
+
 /** An amount of money, three figures under 1 and cents above. */
 export function money(value: number, code: string, locale?: string): string {
   try {
