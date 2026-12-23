@@ -6,6 +6,7 @@
 // a network.orien.wallet.test bundle without one refuses to start. Use only
 // --test builds for click-through checks, and only in a throwaway macOS user
 // (with its own login Keychain), never the person's own account.
+// `--live` (the hot-reload app) is kept apart and checked the same way.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -26,7 +27,8 @@ const env = { ...process.env, CARGO_TARGET_DIR: target };
 for (const key of Object.keys(env)) {
   if (key.startsWith('APPLE_') || key.startsWith('TAURI_SIGNING_') || key === 'ORIEN_TEST_ID') delete env[key];
 }
-if (test) env.ORIEN_TEST_ID = identifier;
+// Live keeps its own wallet too, never the installed one's.
+if (test || live) env.ORIEN_TEST_ID = identifier;
 function run(tool, args) {
   execFileSync(tool, args, { cwd: root, stdio: 'inherit', env });
 }
@@ -58,12 +60,12 @@ if (native) {
 if (!readFileSync(resolve(bundle, 'Contents/Resources/icon.icns')).equals(readFileSync(resolve(root, '../../icons/icon.icns')))) {
   throw new Error('App icon differs from Orien Wallet');
 }
-if (test) {
+if (test || live) {
   // The id must be compiled in, or the copy would read the real wallet.
   const exe = execFileSync('plutil', ['-extract', 'CFBundleExecutable', 'raw', resolve(bundle, 'Contents/Info.plist')], { encoding: 'utf8' }).trim();
   const binary = resolve(bundle, 'Contents/MacOS', exe);
   const built = execFileSync(binary, ['--test-id'], { encoding: 'utf8', env: {} }).trim();
-  if (built !== identifier) throw new Error(`Test build is not isolated (got "${built}"). Run cargo clean and rebuild.`);
+  if (built !== identifier) throw new Error(`${productName} is not isolated (got "${built}"). Run cargo clean and rebuild.`);
 }
 // Keep the same RandomX JIT permission when signing the local and Live builds.
 run('codesign', ['--force', '--sign', '-', '--timestamp=none', '--entitlements', resolve(root, '../../Entitlements.plist'), bundle]);

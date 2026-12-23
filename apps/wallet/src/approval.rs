@@ -32,7 +32,11 @@ struct Approved {
 
 #[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
 // Tests never reach the Keychain: approvals keep the password in the file.
-const KEYCHAIN_SERVICE: &str = "network.orien.wallet.offer";
+// Test builds and Live keep their own items (scripts/mac.mjs).
+const KEYCHAIN_SERVICE: &str = match option_env!("ORIEN_TEST_ID") {
+    Some(id) => id,
+    None => "network.orien.wallet.offer",
+};
 
 #[cfg(all(not(test), any(target_os = "macos", target_os = "ios")))]
 fn keychain_get(key: &str) -> security_framework::base::Result<Vec<u8>> {

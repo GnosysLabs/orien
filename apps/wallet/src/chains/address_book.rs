@@ -8,9 +8,8 @@ type Key = Zeroizing<[u8; 32]>;
 const DOMAIN: &str = "network.orien.wallet.receive.v2";
 // Live (the Mac hot-reload app, `--features live`) is signed again, ad hoc,
 // on every Rust rebuild, so macOS no longer lets it read the Keychain key it
-// saved, and it shares the installed wallet's profile folder. It keeps its
-// own key file and its own records, so a rebuild keeps them and the installed
-// wallet's records are never replaced by ones it can't check.
+// saved. It keeps its own key file and its own records, so a rebuild keeps
+// them.
 pub(super) const RECORDS: &str = if cfg!(feature = "live") {
     "receive-v2-live"
 } else {
@@ -73,7 +72,7 @@ fn installation_key(root: &Path, create: bool) -> Option<Key> {
     use std::io::Write;
     #[cfg(test)]
     let dir = root.join(".test-state");
-    // Live's own app folder, outside the shared profile folder.
+    // Live's own app folder, outside its profile folder.
     #[cfg(all(not(test), feature = "live"))]
     let dir = PathBuf::from(std::env::var_os("HOME")?)
         .join("Library/Application Support/network.orien.wallet2.live")
