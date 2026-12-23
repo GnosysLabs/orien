@@ -52,7 +52,7 @@ export function readPacks(): Record<string, Pack> {
         'Run by {0}': pattern('^Run by (.+)$'),
         'The least you can stake is {0} ORN.': pattern('^The least you can stake is ([0-9.,]+) ORN\\.$'),
         'Enter a commission from 0 to {0}.': pattern('^Enter a commission from 0 to (\\d+)\\.$'),
-        "The most you can stake here is {0} ORN. Past that this validator can't earn more, so everyone behind it gets less.": pattern("^The most you can stake here is ([0-9.,]+) ORN\\. Past that this validator can't earn more, so everyone behind it gets less\\.$"),
+        'Only {0} ORN fits.': pattern('^Only ([0-9.,]+) ORN fits\\.$'),
         'The last checkpoint shows {0} behind that validator. Coins staked since then can be released after the next one.': pattern('^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$'),
         'That is more than this wallet holds once the fee of {0} is added. It holds {1}.': pattern('^That is more than this wallet holds once the fee of ([0-9.,]+) is added\\. It holds ([0-9.,]+)\\.$'),
         'This wallet needs {0} ORN for the fee, and holds {1}.': pattern('^This wallet needs ([0-9.,]+) ORN for the fee, and holds ([0-9.,]+)\\.$'),

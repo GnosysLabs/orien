@@ -1467,8 +1467,8 @@
       "Digite uma comissão de 0 a {0}."
     ],
     [
-      "^The most you can stake here is ([0-9.,]+) ORN\\. Past that this validator can't earn more, so everyone behind it gets less\\.$",
-      "O máximo que você pode colocar em stake aqui é {0} ORN. Além disso este validador não pode ganhar mais, então todos atrás dele recebem menos."
+      "^Only ([0-9.,]+) ORN fits\\.$",
+      "Só cabem {0} ORN."
     ],
     [
       "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
@@ -3905,7 +3905,7 @@
   "Your stake": "Seu stake",
   "Staked behind you": "Em stake atrás de você",
   "Backers": "Apoiadores",
-  "Room at full pay": "Espaço com ganho total",
+  "Room left": "Espaço restante",
   "Commission": "Comissão",
   "The share you keep of what ORN staked behind you earn.": "A parte que você fica do que os ORN em stake atrás de você ganham.",
   "Change": "Alterar",
@@ -3922,7 +3922,7 @@
   "It is new, or it has missed recent checkpoints.": "Ele é novo ou perdeu checkpoints recentes.",
   "It runs an old release.": "Ele roda uma versão antiga.",
   "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "Ele não é um dos validadores desta hora, então ORN atrás dele não ganhariam nada.",
-  "It already earns the most it can. More ORN behind it only lowers what everyone there earns.": "Ele já ganha o máximo que pode. Mais ORN atrás dele só reduzem o que todos ali ganham.",
+  "This validator is full.": "Este validador está cheio.",
   "Nobody has put a name to it.": "Ninguém deu um nome a ele.",
   "Its commission is about to rise.": "A comissão dele está prestes a subir.",
   "Its operator hasn't set a commission yet.": "O operador dele ainda não definiu uma comissão.",
@@ -3933,7 +3933,7 @@
   "It keeps up with the checkpoints.": "Ele acompanha os checkpoints.",
   "It runs a current release.": "Ele roda uma versão atual.",
   "It is one of this hour's validators.": "Ele é um dos validadores desta hora.",
-  "More ORN behind it would earn in full.": "Mais ORN atrás dele renderiam por completo.",
+  "It has room for more ORN.": "Ele tem espaço para mais ORN.",
   "It has a name.": "Ele tem um nome.",
   "No commission raise is on the way.": "Nenhum aumento de comissão a caminho.",
   "This validator has stopped. Unstake to get your ORN back.": "Este validador parou. Retire do stake para receber seus ORN de volta.",

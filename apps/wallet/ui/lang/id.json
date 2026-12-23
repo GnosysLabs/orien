@@ -1467,8 +1467,8 @@
       "Masukkan komisi dari 0 hingga {0}."
     ],
     [
-      "^The most you can stake here is ([0-9.,]+) ORN\\. Past that this validator can't earn more, so everyone behind it gets less\\.$",
-      "Paling banyak {0} ORN yang bisa Anda stake di sini. Lebih dari itu penghasilan validator ini tidak bisa bertambah, jadi semua orang di belakangnya mendapat lebih sedikit."
+      "^Only ([0-9.,]+) ORN fits\\.$",
+      "Hanya muat {0} ORN."
     ],
     [
       "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
@@ -3905,7 +3905,7 @@
   "Your stake": "Stake Anda",
   "Staked behind you": "Di-stake di belakang Anda",
   "Backers": "Pendukung",
-  "Room at full pay": "Ruang hasil penuh",
+  "Room left": "Ruang tersisa",
   "Commission": "Komisi",
   "The share you keep of what ORN staked behind you earn.": "Bagian yang Anda simpan dari hasil ORN yang di-stake di belakang Anda.",
   "Change": "Ubah",
@@ -3922,7 +3922,7 @@
   "It is new, or it has missed recent checkpoints.": "Validator ini baru, atau melewatkan checkpoint terakhir.",
   "It runs an old release.": "Validator ini menjalankan rilis lama.",
   "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "Ini bukan salah satu validator jam ini, jadi ORN di belakangnya tidak akan menghasilkan apa pun.",
-  "It already earns the most it can. More ORN behind it only lowers what everyone there earns.": "Penghasilannya sudah maksimal. ORN tambahan di belakangnya hanya mengurangi penghasilan semua orang di sana.",
+  "This validator is full.": "Validator ini sudah penuh.",
   "Nobody has put a name to it.": "Belum ada yang memberinya nama.",
   "Its commission is about to rise.": "Komisinya akan segera naik.",
   "Its operator hasn't set a commission yet.": "Operatornya belum menetapkan komisi.",
@@ -3933,7 +3933,7 @@
   "It keeps up with the checkpoints.": "Validator ini mengikuti checkpoint.",
   "It runs a current release.": "Validator ini menjalankan rilis terkini.",
   "It is one of this hour's validators.": "Ini salah satu validator jam ini.",
-  "More ORN behind it would earn in full.": "ORN tambahan di belakangnya akan menghasilkan penuh.",
+  "It has room for more ORN.": "Masih ada ruang untuk ORN lagi.",
   "It has a name.": "Validator ini punya nama.",
   "No commission raise is on the way.": "Tidak ada kenaikan komisi yang akan datang.",
   "This validator has stopped. Unstake to get your ORN back.": "Validator ini telah berhenti. Cabut stake untuk mendapatkan kembali ORN Anda.",

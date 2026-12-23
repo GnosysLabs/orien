@@ -146,7 +146,7 @@
     <dl>
       {#if ask.action === 'stake'}
         {#if net}<div><dt>{t('Commission')}</dt><dd>{session.rate(ask.validator)}%</dd></div>{/if}
-        {#if room !== undefined}<div><dt>{t('Room at full pay')}</dt><dd>{brief(grouped(room))} ORN</dd></div>{/if}
+        {#if room !== undefined}<div><dt>{t('Room left')}</dt><dd>{brief(grouped(room))} ORN</dd></div>{/if}
         {#if net?.raise}<div><dt>{rise(net.raise)}</dt><dd></dd></div>{/if}
         <div><dt>{t('Unstaking takes')}</dt><dd>{long(now.wait_hours)}</dd></div>
         <div><dt>{t('If it cheats')}</dt><dd>{t('You lose at least 10%')}</dd></div>

@@ -105,7 +105,7 @@
     <div class="nums">
       <span>{t('Commission')} <b>{rated === false ? t('Not set') : rated && rate != null ? rate + '%' : '—'}</b></span>
       {#if listed}<span>{t('Staked')} <b>{brief(grouped(size))}</b></span><span>{t('Backers')} <b>{listed.backers}</b></span>
-        {#if room !== undefined && (listed.stakeable || yours)}<span>{t('Room at full pay')} <b>{brief(grouped(room))}</b></span>{/if}{/if}
+        {#if room !== undefined && (listed.stakeable || yours)}<span>{t('Room left')} <b>{brief(grouped(room))}</b></span>{/if}{/if}
       {#if earned > 0n}<span>{t('Earned')} <b>{brief(grouped(earned))}</b></span>{/if}
       {#if who.website}<span class="web">{t('Website')} {#if openLink}<button class="link" title={who.website} onclick={() => openLink?.(who.website!)}>{site(who.website)}</button>{:else}{site(who.website)}{/if}</span>{/if}
     </div>

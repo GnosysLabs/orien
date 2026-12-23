@@ -80,17 +80,10 @@ impl std::fmt::Display for Caution {
                 f,
                 "that validator is not among this epoch's validators: coins behind it earn nothing until it is"
             ),
-            Caution::Crowded { room: 0 } => write!(
-                f,
-                "that validator already earns the most it can. More ORN behind it only lowers what everyone there \
-                 earns."
-            ),
-            Caution::Crowded { room } => write!(
-                f,
-                "only {} ORN more would earn in full behind that validator. Past that it can't earn more, so \
-                 everyone behind it gets less.",
-                orien_ledger::coins(*room as i128)
-            ),
+            Caution::Crowded { room: 0 } => write!(f, "that validator is full"),
+            Caution::Crowded { room } => {
+                write!(f, "only {} ORN fits behind that validator", orien_ledger::coins(*room as i128))
+            }
         }
     }
 }

@@ -2602,7 +2602,7 @@
   "Per month": "每月",
   "After the validator's {0}% commission.": "已扣除驗證者 {0}% 的佣金。",
   "Added to the {0} ORN you already have there.": "在你已質押於此的 {0} ORN 之外新增。",
-  "A validator can earn on at most an eighth of the vote, and this one is there.": "驗證者最多只能按八分之一的投票權獲得收益，而它已達到上限。",
+  "It has reached an eighth of the vote.": "它已達到八分之一的投票權。",
   "Commission on {0} ORN staked behind you": "質押在你後面的 {0} ORN 的佣金",
   "{0} ORN of your own stake": "你自己質押的 {0} ORN",
   "At today's rate. It goes down as more people stake, so it isn't a promise.": "按今天的收益率計算。質押的人越多，收益率越低，因此這不是承諾。",

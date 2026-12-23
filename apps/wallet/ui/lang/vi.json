@@ -1467,8 +1467,8 @@
       "Nhập hoa hồng từ 0 đến {0}."
     ],
     [
-      "^The most you can stake here is ([0-9.,]+) ORN\\. Past that this validator can't earn more, so everyone behind it gets less\\.$",
-      "Bạn chỉ có thể stake tối đa {0} ORN ở đây. Quá mức đó trình xác thực này không thể kiếm thêm, nên mọi người phía sau nhận ít hơn."
+      "^Only ([0-9.,]+) ORN fits\\.$",
+      "Chỉ còn chỗ cho {0} ORN."
     ],
     [
       "^The last checkpoint shows ([0-9.,]+) behind that validator\\. Coins staked since then can be released after the next one\\.$",
@@ -3905,7 +3905,7 @@
   "Your stake": "Stake của bạn",
   "Staked behind you": "Đã stake phía sau bạn",
   "Backers": "Người ủng hộ",
-  "Room at full pay": "Chỗ còn sinh lời đủ",
+  "Room left": "Chỗ còn lại",
   "Commission": "Hoa hồng",
   "The share you keep of what ORN staked behind you earn.": "Phần bạn giữ lại từ những gì ORN stake phía sau bạn kiếm được.",
   "Change": "Thay đổi",
@@ -3922,7 +3922,7 @@
   "It is new, or it has missed recent checkpoints.": "Nó còn mới, hoặc đã bỏ lỡ các điểm kiểm tra gần đây.",
   "It runs an old release.": "Nó đang chạy bản phát hành cũ.",
   "It isn't one of this hour's validators, so ORN behind it would earn nothing.": "Nó không thuộc các trình xác thực của giờ này, nên ORN phía sau nó sẽ không kiếm được gì.",
-  "It already earns the most it can. More ORN behind it only lowers what everyone there earns.": "Nó đã kiếm được mức tối đa. Thêm ORN phía sau nó chỉ làm giảm phần kiếm được của mọi người ở đó.",
+  "This validator is full.": "Trình xác thực này đã đầy.",
   "Nobody has put a name to it.": "Chưa ai đặt tên cho nó.",
   "Its commission is about to rise.": "Hoa hồng của nó sắp tăng.",
   "Its operator hasn't set a commission yet.": "Người vận hành chưa đặt hoa hồng.",
@@ -3933,7 +3933,7 @@
   "It keeps up with the checkpoints.": "Nó theo kịp các điểm kiểm tra.",
   "It runs a current release.": "Nó đang chạy bản phát hành hiện tại.",
   "It is one of this hour's validators.": "Nó là một trong các trình xác thực của giờ này.",
-  "More ORN behind it would earn in full.": "Thêm ORN phía sau nó vẫn sinh lời đầy đủ.",
+  "It has room for more ORN.": "Nó còn chỗ cho thêm ORN.",
   "It has a name.": "Nó có tên.",
   "No commission raise is on the way.": "Không có đợt tăng hoa hồng nào sắp tới.",
   "This validator has stopped. Unstake to get your ORN back.": "Trình xác thực này đã dừng. Hãy hủy stake để nhận lại ORN của bạn.",

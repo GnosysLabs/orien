@@ -56,15 +56,18 @@ test('staking keeps held and owned validators out of the unavailable group', asy
   const now = await sample.now();
   const { validators } = await sample.validators();
   const held = validators[0]!, available = validators[1]!, unavailable = validators[2]!;
+  // One with no room left is unavailable too.
+  const full = validators[3]!;
+  assert.equal(full.room, '0');
   held.stakeable = false;
   now.address = 'owner';
   validators.push({ ...unavailable, account: now.address });
   assert.deepEqual(stakingGroups(now, now.address, validators), {
-    accounts: [held.account, available.account], unavailable: [unavailable.account],
+    accounts: [held.account, available.account], unavailable: [full.account, unavailable.account],
   });
   unavailable.stakeable = true;
   assert.deepEqual(stakingGroups(now, now.address, validators), {
-    accounts: [held.account, available.account, unavailable.account], unavailable: [],
+    accounts: [held.account, available.account, unavailable.account], unavailable: [full.account],
   });
 });
 
