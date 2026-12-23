@@ -62,7 +62,14 @@ test('every reason not to claim is a label', () => {
 const english = { count: 28, streak: 28, prize: 136 };
 const russian = { count: 28, streak: 28, prize: 172 };
 const taken = (size: ReturnType<typeof goalSize>, n: number, p: typeof english) =>
-  n * (size.dot + size.gap) + p.count + p.prize + 28 + (size.flame ? p.streak + 14 : 0);
+  n * size.dot + (n - 1) * size.gap + p.count + p.prize + 28 + (size.flame ? p.streak + 14 : 0);
+
+test('the last circle ends the line', () => {
+  // Two gaps for three circles, so they fit with exactly that much room.
+  const room = 24 + english.count + english.prize + 28 + 3 * 6 + 2 * 2.52;
+  assert.equal(goalSize(room + .01, 3, english).dot, 6);
+  assert.equal(goalSize(room - .01, 3, english).dot, 0);
+});
 
 test('circles shrink first, then the flame hides, then a ring stands in', () => {
   assert.deepEqual(goalSize(1000, 3, english), { flame: true, dot: 22, gap: 30 });
@@ -79,7 +86,8 @@ test('nothing is wider than its room, in any language and for any goal', () => {
     const size = goalSize(width, n, pieces);
     if (!size.dot) { assert.deepEqual(size, { flame: false, dot: 0, gap: 0 }); continue; }
     assert.ok(taken(size, n, pieces) <= width, `${n} circles in ${width}`);
-    assert.ok(size.gap >= 2.4 && size.gap <= 30);
+    // One circle has no line, so no gap to keep.
+    if (n > 1) assert.ok(size.gap >= 2.4 - 1e-9 && size.gap <= 30);
   }
   // Longer words take their room from the circles, not from themselves.
   assert.ok(goalSize(800, 25, russian).dot < goalSize(800, 25, english).dot);

@@ -14,7 +14,7 @@
   import type { GoalSession } from './goal.svelte.ts';
   import { GAP, goalSize } from './goalSize.ts';
 
-  // The day's trades as circles on one line, ending in the Rays everyone can claim.
+  // The day's trades as circles joined by lines, with the Rays everyone can claim beside them.
   // The circles shrink to fit any goal; with no room left, one ring shows the count.
   // Drawn only once the Market has answered, so the first answer is there already filled.
   let { goal: session }: { goal: GoalSession } = $props();
@@ -126,7 +126,7 @@
         <button type="button" class="node" class:on={i < done} class:next={i === done && !met} tabindex="-1" aria-hidden="true"
           onmouseenter={e => hover(e, i)} onclick={toggle}>
           <span>{#if dot >= 12}<Check size={dot * .62} strokeWidth={3.2}/>{/if}</span>
-        </button><i class="line" class:on={i < done && (i + 1 < done || met)}></i>
+        </button>{#if i + 1 < n}<i class="line" class:on={i + 1 < done}></i>{/if}
       {/each}
     </div>
   {/if}
@@ -204,14 +204,12 @@
   .line { position: relative; flex: none; width: var(--g); height: 2px; background: color-mix(in srgb, var(--dim) 48%, transparent); }
   .line::after { content: ''; position: absolute; inset: 0; background: var(--fill); transform: scaleX(0); transform-origin: left; transition: transform .34s ease-out, background .5s .95s; }
   .line.on::after { transform: none; }
-  /* The goal is met: sunlight runs along the line to the prize. */
+  /* The goal is met: the circles and the lines between them turn to sunlight. */
   .met { --fill: #ffce73; }
   .met .node span { transition: box-shadow .5s .95s, scale .2s; }
-  /* The last stretch reaches the prize after the last circle fills. */
-  .met .line:last-child::after { transition: transform .34s .72s ease-out, background .5s .95s; }
 
   .count { text-align: right; }
-  .prize { display: flex; align-items: center; flex: none; margin-left: -4px; }
+  .prize { display: flex; align-items: center; flex: none; }
   .promise :global(svg), .got :global(svg), .claim :global(svg) { vertical-align: 0; }
   .promise, .got, .claim, .streak { display: inline-flex; align-items: center; gap: 7px; }
   .promise { color: var(--dim); }
