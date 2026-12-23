@@ -3,7 +3,6 @@ import type { Label } from '../labels.ts';
 
 // Connect your AI (docs/connect-your-ai.md): what the desktop says about the AI apps on this
 // computer, and the few things Settings may change. Every request answers the whole new state.
-export type Leave = 'off' | 'ask' | 'on';
 /** One this computer may have, or 'other': any app the person gave `line` to, there once it was connected. */
 export type AiApp = {
   id: string; name: string; note?: string; found: boolean; connected: boolean;
@@ -12,7 +11,8 @@ export type AiApp = {
 };
 /** What an AI is about to do, or did. The window writes the sentence (features/settings/ai.ts). */
 export type Act = {
-  kind: 'buy_order' | 'sell_order' | 'buy_now' | 'sell_now' | 'cancel' | 'reprice';
+  kind: 'buy_order' | 'sell_order' | 'buy_now' | 'sell_now' | 'cancel' | 'reprice'
+    | 'post' | 'reply' | 'quote' | 'react' | 'repost' | 'delete_post' | 'upload_video' | 'edit_video';
   /** Amounts as shown ("1,250.5"). */
   orn?: string; sol?: string;
   /**
@@ -22,41 +22,54 @@ export type Act = {
   price?: string; was?: string;
   /** Which kind of order is repriced or cancelled. */
   side?: 'buy' | 'sell';
+  /** The words posted, or a video's title. */
+  text?: string;
+  /** Whose post it is. */
+  name?: string;
+  emoji?: string; pictures?: number;
+  /** The pictures or the video taken from this computer: each one's full path. */
+  files?: string[];
 };
 export type Done = { at: number; app: string; act: Act; ok: boolean; why?: string };
 export type AiState = {
   /** False in builds an AI app can't be connected to (Live, tests). */
   available: boolean;
   running: boolean;
-  /** Trading was allowed, but the wallet was closed or Stop pressed since: it waits for the person again. */
-  needsApproval: boolean;
-  trade: Leave;
+  /** It may trade. The person allows each change of an order first; only a cancel goes without. */
+  trade: boolean;
+  /** It may read Community, and post there: the person sees everything but reactions before it goes out. */
+  community: boolean;
   solDay: string; ornDay: string; solUsed: string; ornUsed: string;
-  /** The wallet trading is for. */
-  wallet: { name: string; address: string } | null;
   apps: AiApp[];
   /** What another app needs to start this wallet's side of the connection. */
   line: { command: string; args: string[] };
   /** Newest first. */
   log: Done[];
 };
-export type Allowance = Pick<AiState, 'trade' | 'solDay' | 'ornDay'>;
 export type AiRequest =
   | { kind: 'state' }
   | { kind: 'connect' | 'disconnect'; app: string }
-  | ({ kind: 'allow' } & Allowance)
+  | { kind: 'trade' | 'community'; on: boolean }
+  | { kind: 'limits'; solDay: string; ornDay: string }
   | { kind: 'stop' }
   | { kind: 'start' };
 export interface AiClient { request(request: AiRequest): Promise<AiState> }
 
-/** One question to the person: `app` wants to do `act`. */
-export type Ask = { id: number; app: string; act: Act };
+/**
+ * One question to the person: `app` wants to do these, in this order. More than one is a list with one
+ * OK. `wallet` is the name of the one they trade with, given when there are several.
+ */
+export type Ask = { id: number; app: string; wallet?: string; acts: Act[] };
 export type AskHost = {
   /** Waits for a question newer than `after`; null when none came for a while. */
   next(after: number): Promise<Ask | null>;
   /** The questions still waiting: one the native side gave up on is gone. */
   open(): Promise<number[]>;
-  answer(id: number, allow: boolean): Promise<void>;
+  /**
+   * `skip`: the places in `acts` (from 0) the person took out of the list. `words`: by place, what a
+   * post, reply or quote is to say instead, where the person changed it.
+   */
+  answer(id: number, allow: boolean, skip?: number[], words?: Record<number, string>): Promise<void>;
 };
 
 // Settings sits deep inside the page: the desktop hands it the client this way.

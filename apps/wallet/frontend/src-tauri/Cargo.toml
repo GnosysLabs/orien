@@ -64,6 +64,8 @@ anyhow = "1"
 # and Codex's settings, which are TOML.
 dirs = "7"
 toml_edit = "0.25"
+# Pictures of Community posts, made small for it. The Market serves these two.
+image = { version = "0.25", default-features = false, features = ["jpeg", "gif"] }
 tempfile = "3"
 sysinfo = { version = "0.37.2", default-features = false, features = ["system", "disk", "network"] }
 roxmltree = "0.21"

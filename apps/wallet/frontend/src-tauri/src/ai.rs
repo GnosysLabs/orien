@@ -34,6 +34,7 @@ use tauri::AppHandle;
 use zeroize::Zeroizing;
 
 pub mod connect;
+pub mod social;
 pub mod stdio;
 
 pub type Result<T> = std::result::Result<T, String>;
@@ -72,6 +73,12 @@ pub enum Need {
     Look,
     /// Places, changes or cancels orders.
     Trade,
+    /// Reads what members wrote in Community.
+    Community,
+    /// Posts, replies, reacts or uploads there as the person.
+    Post,
+    /// A list of changes, each with its own need (`LIST`).
+    Several,
 }
 
 /// One tool, as the AI is told about it.
@@ -119,7 +126,8 @@ fn check_args(tool: &Tool, args: &Value) -> Result<()> {
 /// kept in the log. The window writes the sentence, in the person's language.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Act {
-    /// buy_order, sell_order, buy_now, sell_now, cancel or reprice.
+    /// buy_order, sell_order, buy_now, sell_now, cancel or reprice; post,
+    /// reply, quote, react, repost, delete_post, upload_video or edit_video.
     pub kind: String,
     /// Amounts as shown ("1,250.5").
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -135,6 +143,19 @@ pub struct Act {
     /// Which kind of order is repriced or cancelled: "buy" or "sell".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub side: Option<String>,
+    /// The words posted, or a video's title.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    /// Whose post it is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emoji: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pictures: Option<usize>,
+    /// The pictures or the video taken from this computer: full paths.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<String>,
 }
 
 /// Coins an order puts at stake, in the smallest units.

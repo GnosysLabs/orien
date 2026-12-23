@@ -80,7 +80,7 @@ fn on_klipy(url: &str) -> bool {
 }
 
 impl Post {
-    fn check(&self) -> Result<()> {
+    pub(crate) fn check(&self) -> Result<()> {
         let photos = !self.pictures.is_empty();
         if let Some(meme) = &self.meme {
             let alone = self.body.trim().is_empty() && !photos && self.gif.is_none() && self.poll.is_none();
@@ -530,7 +530,7 @@ fn gifs(network: &Network, term: &str, page: u32) -> Result<Value> {
 }
 
 impl Request {
-    fn run(
+    pub(crate) fn run(
         self,
         app: &AppHandle,
         generation: u64,

@@ -186,10 +186,13 @@ export const engineTexts = [
   // ai.rs: Connect your AI. The approval prompt, the notice, and why the log says "Not done."
   'let your AI use up to {0} SOL and {1} ORN in 24 hours',
   '{0} wants to change your orders. Open Orien Wallet to answer.',
+  '{0} wants to use Community. Open Orien Wallet to answer.',
   'You didn’t allow it.',
   'You didn’t answer in time.',
+  'You took this out of the list.',
   'You pressed Stop.',
   'Trading was off.',
+  'Community was off for AI apps.',
   'Trading was waiting for your approval.',
   'Another wallet was open.',
   'That would go over your limit of {0} SOL in 24 hours.',

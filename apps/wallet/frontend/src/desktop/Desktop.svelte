@@ -64,7 +64,7 @@
   const asks: AskHost | undefined = phone ? undefined : bridge && {
     next: after => bridge.core.invoke('ai_ask', { after }),
     open: () => bridge.core.invoke('ai_open'),
-    answer: (id, allow) => bridge.core.invoke('ai_answer', { id, allow }),
+    answer: (id, allow, skip, words) => bridge.core.invoke('ai_answer', { id, allow, skip: skip ?? [], words: words ?? {} }),
   };
   provideAi(phone || !bridge ? undefined : {
     request: request => network('ai_request', { owner: profile?.overview.address, request }),

@@ -53,7 +53,7 @@ pub async fn save_postcard(app: AppHandle, generation: u64, png: String) -> Resu
     .map_err(|_| "unavailable")?
 }
 
-pub(super) fn photo_name(name: &str) -> bool {
+pub(crate) fn photo_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 100
         && !name.starts_with('.')
