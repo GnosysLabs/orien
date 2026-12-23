@@ -152,9 +152,8 @@
   section { display: flex; flex-direction: column; min-height: 0; height: 100%; font-variant-numeric: tabular-nums; container-type: inline-size; }
   @container (max-width: 560px) { .read .vol { display: none; } .read { gap: 0 10px; } header { gap: 4px 16px; } }
   @container (max-width: 420px) { .read div:nth-child(2), .read div:nth-child(3) { display: none; } }
-  @container (max-width: 340px) { .read div:first-child { display: none; } }
   header { display: flex; align-items: center; gap: 4px 22px; overflow: hidden; padding: 0 var(--gx); min-height: 42px; flex: none; border-bottom: 1px solid var(--divider); font-size: 12px; color: var(--dim); }
-  .frames { display: flex; gap: 16px; }
+  .frames { flex: none; display: flex; gap: 16px; white-space: nowrap; }
   .frames button { position: relative; min-height: 42px; font-size: 12px; font-weight: 490; color: var(--dim); }
   .frames button:hover, .frames button[aria-pressed=true] { color: var(--ink); }
   .frames button[aria-pressed=true]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); }
@@ -165,6 +164,7 @@
   .read.up dd { color: color-mix(in srgb, var(--good) 70%, var(--quiet)); }
   .read.down dd { color: color-mix(in srgb, var(--danger, #e5675d) 70%, var(--quiet)); }
   .read .vol dd { color: var(--quiet); }
+  @container (max-width: 340px) { .read div:first-child { display: none; } header { gap: 4px 12px; } .frames { gap: 13px; } }
   /* The chart library stacks its canvases with z-index; isolate keeps them under the wallet menu. */
   .body { flex: 1; min-height: 0; position: relative; isolation: isolate; display: flex; flex-direction: column; padding: 4px 0 0 0; }
   .canvas { flex: 1; min-height: 0; position: relative; align-self: stretch; }
