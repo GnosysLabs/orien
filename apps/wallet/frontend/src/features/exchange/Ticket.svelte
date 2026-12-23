@@ -30,8 +30,6 @@
   // Buying opens on a market order; selling on posting a sell order.
   let kind = $state<'market' | 'limit'>('market');
   let spend = $state('');
-  /** An amount to spend the form filled in itself: its text, and the exact SOL it stands for. */
-  let spendPicked = $state.raw<{ text: string; sol: number }>();
   let priceText = $state('');
   let ornTyped = $state('');
   let picked = $state.raw<{ text: string; sol: number }>();
@@ -88,17 +86,17 @@
 
   const ornAmount = $derived(parseFloat(ornTyped.replace(/,/g, '')));
   const ornUnits = $derived(amount(ornTyped));
-  // What is spent is typed in the money prices are shown in; SOL is what pays, so its amount shows right under it.
-  const spendSol = $derived(spendPicked && spendPicked.text === spend.trim() ? spendPicked.sol : solFromTyped(spend, money, rates));
-  // More than the wallet holds is refused, not fitted to its balance: typing
-  // the wrong money out of habit ("100") must not spend all their SOL.
+  // What is spent is typed in SOL, as SOL is what pays; its worth in the chosen currency shows right under it.
+  const spendSol = $derived(solFromTyped(spend, 'sol', rates));
+  // More than the wallet holds is refused, not fitted to its balance: someone
+  // typing dollars out of habit ("100") must not spend all their SOL.
   // The balance is shown to four decimals, so typing it as shown still goes.
   const overspent = $derived(solHeld > 0 && spendSol > solHeld + 1e-4);
-  /** What an amount of SOL comes to in the chosen currency; in dollars when prices are shown in SOL. */
-  const worth = (sol: number) => {
-    const shownIn = money === 'sol' ? 'usd' : money, rate = rateOf(rates, shownIn);
-    return rate && sol > 0 ? '≈ ' + formatMoney(sol * rate, shownIn, settings.language) : '';
-  };
+  // The chosen currency; dollars when prices are shown in SOL.
+  const worthMoney = $derived<Money>(money === 'sol' ? 'usd' : money);
+  const worthRate = $derived(rateOf(rates, worthMoney));
+  /** What an amount of SOL comes to in that currency. */
+  const worth = (sol: number) => worthRate && sol > 0 ? '≈ ' + formatMoney(sol * worthRate, worthMoney, settings.language) : '';
 
   // Selling: buy orders filled now, dearest first, within the limit when there is one.
   const plan = $derived.by(() => {
@@ -115,8 +113,6 @@
   const total = $derived(kind !== 'limit' ? 0 : takesAsk ? cost.sol : takesBid && plan.length ? Number(planned.sol) / 1e9 : Number(limitSol ?? 0));
   const totalWorth = $derived(worth(total));
   const summary = $derived(planSummary(buyPlan));
-  // The SOL a market buy pays: what the offers really come to once that is known, which can be less than typed.
-  const paySol = $derived(summary && !overspent ? summary.sol : spendSol);
 
   // The engine says which sell offers a buy would take; ask again a moment after typing stops.
   const planKey = $derived.by(() => {
@@ -174,7 +170,7 @@
           text: buyPlan?.fitted ? t('The rest of your SOL pays Solana\'s deposit and fees. Most of it comes back.')
             : buyPlan?.capped ? t(cappedReason(buyPlan.why)) : '', warn: false,
           what: format('Buys {0} ORN for {1} SOL', ornText(summary.orn, settings.language, 4), plainNumber(summary.sol, 6)),
-          // A market order's worth is the amount typed, unless it buys for less.
+          // A market order's worth is already under the amount typed, unless it buys for less.
           value: kind === 'market' && !buyPlan?.capped ? '' : approx(summary.sol),
         };
       }
@@ -243,26 +239,16 @@
     return format('≈ {0} SOL per ORN, fixed when you place the order', bookUnit(priceSol));
   });
 
-  // The price and spend boxes say their money, and follow a change of it keeping the same price and SOL.
+  // The price box says its money, and follows a change of it keeping the same price.
   let was: Money = untrack(() => money);
   $effect(() => {
     const now = money;
     if (now === was) return;
     const text = untrack(() => priceText).trim();
     const sol = untrack(() => picked && picked.text === text ? picked.sol : solFromTyped(text, was, rates));
-    const spent = untrack(() => spend).trim();
-    const paid = untrack(() => spendPicked && spendPicked.text === spent ? spendPicked.sol : solFromTyped(spent, was, rates));
     was = now;
-    // Emptied when it can't be carried over: 100 dollars must never turn into 100 SOL.
-    setSpend(paid);
     if (sol > 0) { const next = unit(sol); priceText = next; picked = { text: next, sol }; }
   });
-
-  /** Fills the spend box with an amount of SOL, written in the chosen money. */
-  function setSpend(sol: number) {
-    const text = sol > 0 ? unit(sol) : '';
-    spend = text; spendPicked = text ? { text, sol } : undefined;
-  }
 
   /** An order in the book was clicked: the form takes the other side, at its price, with all there is
    *  down to it. Without `through` it is an offer's card: that offer alone. */
@@ -288,7 +274,7 @@
   const open = $derived(!buying ? ornHeld > 0 : kind === 'limit' ? base > 0 && priceSol > 0 : solHeld > 0);
   function apply(share: number) {
     if (buying && kind === 'market') {
-      setSpend(Math.floor(solFree(takeExtra) * share / 100 * 1e4) / 1e4);
+      spend = share ? plainNumber(Math.floor(solFree(takeExtra) * share / 100 * 1e4) / 1e4, 4) : '';
     } else if (buying) {
       ornTyped = share ? plainNumber(Math.floor(base * share / 100 / priceSol * 1e4) / 1e4, 4) : '';
     } else ornTyped = share ? plainNumber(Math.floor(ornHeld * share / 100 * 1e4) / 1e4, 4) : '';
@@ -418,11 +404,11 @@
         <button type="button" onclick={() => only = undefined}>{t('Any offer')}</button></div>
     {/if}
     {#if buying && kind === 'market'}
-      <label class="field"><span>{format('Spend ({0})', code)}</span>
+      <label class="field"><span>{format('Spend ({0})', 'SOL')}</span>
         <input bind:value={spend} inputmode="decimal" autocomplete="off" placeholder="0"/></label>
-      <p class="hint under"><span>{money === 'sol' || !heldWorth ? heldNote : heldNote + ' ' + heldWorth}</span>{#if money === 'sol'}<span>{worth(spendSol)}</span>{/if}</p>
-      {#if money !== 'sol'}
-        <div class="field total"><span>{t('SOL you pay')}</span><output><span>{paySol > 0 ? plainNumber(paySol, 6) : '0'}</span></output></div>
+      <p class="hint under"><span>{heldNote}{heldWorth ? ' ' + heldWorth : ''}</span></p>
+      {#if worthRate}
+        <div class="field total"><span>{format('Total ({0})', worthMoney.toUpperCase())}</span><output><span>{worth(spendSol) || formatMoney(0, worthMoney, settings.language)}</span></output></div>
       {/if}
     {/if}
     {#if kind === 'limit'}
