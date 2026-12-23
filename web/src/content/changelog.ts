@@ -28,6 +28,7 @@ export const CHANGELOG: Entry[] = [
   {
     date: '2026-12-23',
     products: ['wallet'],
+    version: '2.8.0',
     title: 'Your SOL and USDC show right away',
     changes: [
       'Your SOL and USDC balances no longer wait for your recent Solana activity to load. When Solana’s own service was slow, that could take a minute or more.',
@@ -40,8 +41,9 @@ export const CHANGELOG: Entry[] = [
       'After you allow what your AI app asked for, the wallet shows how far it is on every page: what is done, what is being placed, what waits, and why something wasn’t done.',
       'An open order that isn’t on the public order book yet says so, and what it is waiting for.',
       'New buy orders reach the order book sooner, and the book no longer waits for your own orders to load.',
-      'A share button over the price chart on the Exchange sends a picture of it to the group chat, Community or a direct message.',
+      'A share button over the price chart on the Exchange sends a picture of it to the group chat, Community or a direct message. Shared charts show large enough to read in a chat.',
       'On computers, drag the lines between the Exchange’s panels to make the chart, order book, trade form, recent trades or open orders larger or smaller. The wallet remembers your sizes, and a double-click on a line puts it back.',
+      'On a Mac with an AI app connected, the wallet opens again by itself after an update. Updating from 2.6.0 or 2.7.0 can still leave it closed once: if it doesn’t come back, open it yourself.',
     ],
     unreleased: true,
   },
