@@ -1,0 +1,12 @@
+/* The earnings calculator inside the phone's own Staking screen. */
+#sk-calc { z-index: auto; }
+.v1-addon-host .phone-earnings {
+  --stroke: var(--line); --divider: var(--line); --quiet: var(--dim); --selected: var(--surface-hover);
+  padding: 8px 4px 24px; color: var(--ink);
+}
+.phone-earnings h2 { font: 600 16px/1.3 "Jost", sans-serif; }
+.phone-earnings :is(.amount, .select.full) { min-height: 48px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.phone-earnings .select.full { padding: 0 14px; font-size: 15px; }
+.phone-earnings .amount { padding: 0 14px; }
+.phone-earnings :is(p, small) { font-size: 13px; }
+.phone-earnings .more { min-height: 44px; font-size: 14px; }
